@@ -249,12 +249,25 @@ the lock is for the time between them, and for a job started elsewhere.
 
 ### Heavy runs go through the queue
 
-A whole test suite, a race run, a full build or a browser run goes through
-`jaira queue run <command>`, in testing and before a push: one at a time on
-this machine, over all repositories, output and exit code unchanged. The tests
-of one package or file run directly. Waiting can take longer than a command may
-run in the foreground, so start it in the background; `jaira queue` says who is
-ahead. Never go around it because it is slow.
+A heavy run goes through `jaira queue run --as <kind> <command>`, in testing
+and before a push. Name the kind by what it is, the same word every time:
+
+- `suite` — a whole test suite, a race run
+- `build` — a full build
+- `browser` — a browser or end-to-end run
+- `video` — rendering a video, a demo, an export
+
+jaira measures every run and starts the next of its kind once that fits into
+the free cores and memory, over all repositories; output and exit code stay the
+command's. The tests of one package or file are small: `jaira queue run
+<command>` without `--as` starts them at once, unless the machine is full.
+`jaira queue` shows what each kind took here, who runs, and why somebody waits.
+
+Start a heavy run in the background: it says at which place it waits and about
+how long. While it waits, leave it in the queue and go on with work that does
+not depend on it and does not change what it tests. Move the ticket on only
+with its result. Never leave tests out, and never go around the queue, because
+it is slow.
 
 ### Before you push
 

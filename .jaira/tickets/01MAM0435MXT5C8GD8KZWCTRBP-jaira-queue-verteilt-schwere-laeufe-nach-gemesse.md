@@ -1,7 +1,7 @@
 ---
 id: 01MAM0435MXT5C8GD8KZWCTRBP
 title: "jaira queue verteilt schwere Laeufe nach gemessener Last statt einzeln"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -16,12 +16,15 @@ related: []
 follows: 01MAKPMBPGZG0MQ15F96DPRT1V
 commits: []
 created-at: 2026-12-24T12:23:56Z
-updated-at: 2026-12-24T14:44:51Z
+updated-at: 2026-12-24T15:18:56Z
 updated-by: Sascha
 goal: "Tests, Videos und Builds aller Sessions lasten den Rechner gut aus, ohne ihn zu ueberladen: jaira kennt die Last jeder Art von Lauf und startet nur, was noch hineinpasst."
 claimed-by: NVV6MG-872276
 claimed-at: 2026-12-24T14:02:17Z
 question: ""
+outcome-what: "jaira queue plans heavy runs by the measured cores and memory of their kind (--as); small runs start at once; jaira queue shows load, place, wait and reason; role texts and docs name the kinds"
+outcome-why: "one line for every heavy run was the bottleneck: small runs waited up to 19 minutes on a machine with free cores"
+outcome-resolves: "all ten items, see their proofs; checked concurrency (admission only under registry.lock, race run green), error paths (failed or stopped runs only raise a value, broken loads.json is measured anew), unusual input (kind names, 200 commands kept), permissions (files 0600). Open: macOS and Windows are vetted, not run"
 ---
 
 # Kleine Testlaeufe warten nicht hinter grossen: zweite, leichte Spur in 'jaira queue'
@@ -38,13 +41,16 @@ question: ""
   proof: core/queue/run_unix.go niceness/nicenessSmall, TestQueueRunsAtLowPriority; TestAdmit 'nobody overtakes an earlier heavy one', 'but not for ever'
 - [x] 'jaira queue' zeigt je Lauf Art, erwartete und tatsaechliche Last und den Grund des Wartens; ein Teamlead sieht damit vor dem Start, was ein Lauf kosten wird (--json)
   proof: internal/cli/queue.go newQueueCmd; TestQueueShowsTheLineAndForgetsTheDead, TestQueueSmallRunsPassTheHeavyOnes
-- [ ] Laeuft auf Linux, macOS und Windows; was dort nicht messbar ist, faellt auf den Startwert zurueck; Test
-- [ ] Rollentexte sagen, welche Laeufe durch die Schlange gehen und mit welcher Art, Video-Rendern eingeschlossen; docs/COMMANDS.md und core/release/notes/WCTRBP.md
+- [x] Laeuft auf Linux, macOS und Windows; was dort nicht messbar ist, faellt auf den Startwert zurueck; Test
+  proof: core/queue/load_linux.go, load_darwin.go, load_windows.go; TestAdmit 'a machine that tells nothing', TestTheMachineIsRead. Tests run on Linux only; darwin and windows pass go vet, their run is CI's
+- [x] Rollentexte sagen, welche Laeufe durch die Schlange gehen und mit welcher Art, Video-Rendern eingeschlossen; docs/COMMANDS.md und core/release/notes/WCTRBP.md
+  proof: core/role/builtin/jaira-worker/SKILL.md 'Heavy runs go through the queue', jaira-role-pr, jaira-role-tester, jaira-teamlead; docs/COMMANDS.md; core/release/notes/WCTRBP.md
 - [x] Niemand muss etwas einstellen oder absprechen: die Grenze kommt aus Kernen und Speicher des Rechners, auch Last von Programmen ausserhalb der Schlange zaehlt; Test (decision Alex 2026-12-24)
   proof: core/queue/load.go meter, admit; TestAdmit 'programs outside the queue count', 'memory taken outside counts', TestTheMachineIsRead
 - [x] War ein als klein gestarteter Lauf in Wahrheit schwer, merkt jaira sich das und stellt denselben Befehl beim naechsten Mal in die Schlange, mit einer Zeile warum; Test (decision Alex 2026-12-24)
   proof: core/queue/learn.go heavy, Commands; TestLearn, TestQueueRemembersAHeavyRunCalledSmall
-- [ ] Wer warten muss, erfaehrt Platz und geschaetzte Wartezeit; die Rollentexte sagen dem Worker, was er dann tut: den Lauf in der Schlange lassen, an Unabhaengigem weiterarbeiten, im Ticket erst mit dem Ergebnis weitergehen; keine Tests weglassen
+- [x] Wer warten muss, erfaehrt Platz und geschaetzte Wartezeit; die Rollentexte sagen dem Worker, was er dann tut: den Lauf in der Schlange lassen, an Unabhaengigem weiterarbeiten, im Ticket erst mit dem Ergebnis weitergehen; keine Tests weglassen
+  proof: internal/cli/queue.go waitText, queue.go Ahead, TestAhead, TestQueueShowsTheLineAndForgetsTheDead; jaira-worker/SKILL.md 'leave it in the queue'
 
 ## Options
 
@@ -75,3 +81,7 @@ question: ""
 - **2026-12-24 14:20 · Sascha** — Found out: a test that asks for a heavy place on the real machine waits up to ten minutes on a busy server, as the rule says. Tests therefore fix the machine with JAIRA_TEST_MACHINE ('cores busy total-MB free-MB', core/queue/load.go); not documented for users.
 - **2026-12-24 14:21 · Sascha** — waiting: core/queue tests and the TestQueue part of internal/cli, both behind 'heavy --small' (background tasks of this session) since 14:21
 - **2026-12-24 14:33 · Sascha** — Dead end worth knowing: loads.json lies beside the entries, and live() took every *.json nobody locks for a dead process and removed it, so nothing was ever learned once somebody looked at the queue. live() now matches only the entry names; the core test looks at the queue before it reads what was learned.
+- **2026-12-24 14:47 · Sascha** — waiting: core/role + core/shipped tests and the race run of core/queue (background tasks of this session, behind heavy) since 14:47
+- **2026-12-24 15:02 · Sascha** — core/role: first run red, stopped by my own 8 minute limit on the loaded server, and TestServerWatchBringsTheRoundAfterAGiveBack failed in it (server_test.go:1071). This change touches only role texts there. waiting: the package again in two halves (background tasks of this session) since 15:02
+- **2026-12-24 15:15 · Sascha** — core/role in two halves: only three TestServerWatch* tests red, all 'what was said before is still remembered': quiet() in server_test.go:689 gives the watch 3 seconds. Two of them green on the base 893fad239, but run alone there, so that proves nothing yet. waiting: the same three on both versions at the same time (background tasks) since 15:15
+- **2026-12-24 15:18 · Sascha** — Existing flaw, not of this change and not fixed: TestServerWatch* in core/role fail on a loaded machine, because quiet() (server_test.go:689) gives the watch 3 seconds. Same code: red beside half the package, green twice each on their own.

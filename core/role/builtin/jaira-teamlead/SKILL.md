@@ -328,8 +328,10 @@ limits the tickets with an open agent over all repositories. `spawn.sh` exits 3
 with `no room` and names who holds the places: nothing was started. Tell the
 person in one line which ticket waits, and start it again when one of yours is
 finished, or after 20 minutes. Never close a worker you did not start;
-`--force` only on the person's word. Heavy test runs wait for each other by
-themselves in `jaira queue run`; `jaira queue` shows the line.
+`--force` only on the person's word. Heavy runs - suites, builds, videos - wait
+by themselves in `jaira queue run --as <kind>` until the machine has room;
+`jaira queue` shows what each kind takes here, who runs and why somebody waits.
+Render a video yourself only through it: `jaira queue run --as video <command>`.
 
 ## Here, or on the person's server
 
