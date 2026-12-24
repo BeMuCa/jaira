@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:27:40Z
+updated-at: 2026-12-24T00:27:45Z
 updated-by: Sascha
 claimed-by: NX2CFP-778627
 claimed-at: 2026-12-24T00:02:36Z
@@ -73,3 +73,4 @@ review-gaps: "Gelesen: ganzer Diff. Entfernt schon in der Critique-Runde: reason
 - **2026-12-24 00:23 · Sascha** — critique: core/web/ui/src/pages/waiting/ui/WaitingPage.svelte load(): ein Fehler von /api/phone oder IndexedDB nimmt die ganze Liste mit - loadPhone fuer sich abfangen und den Grund daneben zeigen; ebenso unlock(): ein Browser, der nichts speichert, soll trotzdem offen sein
 core/web/ui/src/pages/waiting/model/waiting.ts reasonText/dodText/huntText sagen Saetze aus texts.ts ein zweites Mal, obwohl texts.ts jetzt mit gebaut wird - t.* aufrufen, die Kopien und den Test, der sie vergleicht, streichen
 - **2026-12-24 00:27 · Sascha** — bughunt: change: core/phone/store.go:336 - class: a waiting decision that can no longer be carried out still counts as "on its way" until a cockpit looks or 24 h pass (keepFor); two ways into it: its session ended, or its phone was removed. Submit asks only for State != Done, and web/phone.go:72 with ui model/decide.ts:65 goes on saying "the decision waits until one is opened", Execute disabled (WaitingPage.svelte:178), although verify will refuse it. docs/PHONE.md says it waits "until the 12 hours are over; the page says that too" - the page does not. Example: no cockpit open, Execute 5 min before the 12 h end, new Face ID after it: a second Execute is refused with "a decision about this ticket is on its way already", 11 h later still; same for a newly registered phone after "phone rm" of the lost one. Nothing wrong is carried out, and opening a cockpit clears it: an edge, no blocker; ran: scratch test in core/phone (Submit, clock past the session, Submit again; and Remove, Register, Submit), both refused
+- **2026-12-24 00:27 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2417 - class: a press that did something without reaching the last lane is reported to the phone with moved=false, which the page writes in red as "Not carried out: ..." (ui model/decide.ts:68); places: heldInSignoff starting the pull request lane (register.tsx:1403-1408), accepting stopped after an approval lane was passed (register.tsx:1282-1291, at != w.lane). Example: board with .jaira/pr-when signoff, accept from the phone: the pull request lane starts and a note is written, the phone shows "Not carried out: <id> stays in signoff: opening the pull request ...". The text behind the colon is right in the first place, the verdict before it is not; an edge, no blocker; read
