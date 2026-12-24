@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { CHOICES, planOf, SEEN_HEADING, type Marks } from '../model/decide';
+  import { CHOICES, planOf, SEEN_HEADING, type Marked } from '../model/decide';
   import { NOTE_MARK, type Card } from '../model/waiting';
 
   let { card, marks = $bindable(), typed = $bindable(), blocked, onexecute }: {
-    card: Card; marks: Marks; typed: string; blocked: boolean; onexecute: () => Promise<void>;
+    card: Card; marks: Marked; typed: string; blocked: boolean; onexecute: () => Promise<void>;
   } = $props();
 
   let refusal = $state('');
@@ -46,8 +46,14 @@
 <label class="field" for="typed-{card.key}">{plan.field.label}</label>
 <textarea id="typed-{card.key}" rows="3" bind:value={typed} placeholder={plan.field.placeholder}></textarea>
 <p class="summary">{plan.summary}</p>
+{#if marks.isChanged}
+  <div class="changed" role="alert">
+    <p>This ticket changed while you had it open. Your marks are kept; look at it again before you press Execute.</p>
+    <button onclick={() => { marks.isChanged = false; refusal = ''; }}>I have looked</button>
+  </div>
+{/if}
 {#if refusal}<p class="error" role="alert">{refusal}</p>{/if}
-<button class="execute" disabled={busy || blocked} onclick={execute}>{busy ? 'sending…' : 'Execute'}</button>
+<button class="execute" disabled={busy || blocked || marks.isChanged} onclick={execute}>{busy ? 'sending…' : 'Execute'}</button>
 
 <style>
   p { margin: 0 0 0.5rem; }
@@ -65,6 +71,8 @@
   textarea { width: 100%; box-sizing: border-box; padding: 0.6rem; font: inherit; color: inherit; background: var(--track); border: 1px solid var(--line); border-radius: 10px; }
   .summary { margin: 0.6rem 0; font-weight: 600; }
   .error { color: var(--error); white-space: pre-line; }
+  .changed { margin-bottom: 0.6rem; padding: 0.6rem 0.7rem; border: 1px solid var(--waiting); border-radius: 10px; }
+  .changed button { width: 100%; }
   .execute { width: 100%; background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 600; }
   .execute:disabled { opacity: 0.5; }
   button:focus-visible, textarea:focus-visible, .seen input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

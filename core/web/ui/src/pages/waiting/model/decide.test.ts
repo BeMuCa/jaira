@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decidedText, isCockpitGone, marksOf, payloadOf, planOf, type Choice, type Decided } from './decide.ts';
+import { carried, decidedText, isCockpitGone, marksOf, payloadOf, planOf, type Choice, type Decided } from './decide.ts';
 import { normalCode } from './passkey.ts';
 import { cardsOf, type Answer } from './waiting.ts';
 
@@ -55,6 +55,33 @@ test('each class of note is preselected as in the cockpit', () => {
 test('a ticked item lets it through', () => {
   const c = card(SEEN);
   assert.equal(planOf(c, { choices: [], seen: [2] }, '').refusal, undefined);
+});
+
+test('a ticket that changes under the marks: they stay with their notes, and nothing goes until the person looked', () => {
+  const at = (stand: string, gaps: string, over = {}) => ({ ...card({ ...SEEN, ...over }, gaps), stand });
+  const first = at('s1', 'note: edge: a\nnote: edge: b');
+  const marked = { ...carried(undefined, first, true), choices: ['accept', 'now'] as Choice[], seen: [2] };
+  assert.equal(marked.isChanged, false);
+  assert.equal(carried(marked, at('s1', 'note: edge: a\nnote: edge: b'), true), marked, 'read again, unchanged');
+
+  // A note written, and nothing else; then a review with other notes, in another order.
+  const noted = carried(marked, at('s2', 'note: edge: a\nnote: edge: b'), false);
+  assert.deepEqual([noted.choices, noted.seen, noted.isChanged], [['accept', 'now'], [2], true]);
+  const reviewed = carried(marked, at('s3', 'blocker: c\nnote: edge: b'), true);
+  assert.deepEqual([reviewed.choices, reviewed.isChanged], [['now', 'now'], true]);
+  // The same words twice are two notes.
+  const twice = at('s1', 'note: edge: a\nnote: edge: a');
+  assert.deepEqual(carried({ ...carried(undefined, twice, true), choices: ['now', 'accept'] }, { ...twice, stand: 's2' }, true).choices, ['now', 'accept']);
+  // An item reworded under the same number is another item.
+  const reworded = { dod_items: [{ n: 2, text: 'seen by a person: the other page', state: 'todo', done: false }] };
+  assert.deepEqual(carried(marked, at('s2', 'none', reworded), true).seen, []);
+
+  // A commit alone counts too, a second change does not clear the first, and a
+  // card nobody had before them is simply new.
+  const untouched = carried(undefined, first, false);
+  assert.equal(carried(untouched, { ...first, commit: 'c2' }, true).isChanged, true);
+  assert.equal(carried(noted, at('s4', 'none'), false).isChanged, true);
+  assert.equal(carried(untouched, at('s2', 'none'), false).isChanged, false);
 });
 
 test('the field asks for what its words will be', () => {

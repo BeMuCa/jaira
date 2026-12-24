@@ -4,7 +4,7 @@
   import { clock } from '@/shared/lib';
   import { fetchPhone, sendDecision } from '../api/phone';
   import { fetchWaiting } from '../api/waiting';
-  import { decidedText, isCockpitGone, isOnItsWay, marksOf, payloadOf, type Marks, type PhoneInfo } from '../model/decide';
+  import { carried, decidedText, isCockpitGone, isOnItsWay, payloadOf, type Marked, type PhoneInfo } from '../model/decide';
   import * as passkey from '../model/passkey';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
   import DecideForm from './DecideForm.svelte';
@@ -42,11 +42,13 @@
     try {
       const [answer, sync] = await Promise.all([fetchWaiting(), fetchSync(), readPhone()]);
       if (n !== loads) return;
+      // The open card stays the open one: another sliding into its place would
+      // sit under a finger on its way to Execute.
+      if (open !== undefined) chosen = open;
       cards = cardsOf(answer);
-      // Marks are about the ticket as it was shown: one that changed gets new ones.
-      for (const c of cards) if (marks[c.key]?.stand !== standOf(c)) marks[c.key] = { stand: standOf(c), ...marksOf(c) };
-      // Words stay through a refusal and a change, and go with the ticket.
-      for (const key of Object.keys(typed)) if (!cards.some((c) => c.key === key)) delete typed[key];
+      for (const c of cards) marks[c.key] = carried(marks[c.key], c, open === c.key || !!typed[c.key]?.trim());
+      // Marks and words stay through a refusal and a change, and go with the ticket.
+      for (const key of Object.keys(marks)) if (!cards.some((c) => c.key === key)) { delete marks[key]; delete typed[key]; }
       me = answer.me;
       problems = answer.problems;
       fetchError = sync.fetch_error ?? '';
@@ -65,10 +67,12 @@
   let ahead = 0;
   // Not a $state: a proxy around the key would not be the key.
   let opened: passkey.Open | undefined;
+  // Whether this browser stores the session: then a lock in another tab, which
+  // deletes it there, holds here too.
+  let isStored = true;
   let until = $state<number>();
-  let marks = $state<Record<string, Marks & { stand: string }>>({});
+  let marks = $state<Record<string, Marked>>({});
   let typed = $state<Record<string, string>>({});
-  const standOf = (c: Card) => `${c.commit} ${c.stand}`;
   const here = () => Math.floor(Date.now() / 1000 + ahead);
 
   const decided = $derived([...(phone?.decisions ?? [])].reverse());
@@ -79,7 +83,7 @@
     if (info.host !== location.hostname || !window.PublicKeyCredential) return;
     ahead = info.now - Date.now() / 1000;
     phone = info;
-    if (opened && (here() >= opened.session.expires || !info.phones.includes(opened.session.phone))) await lock();
+    if (opened && (!info.phones.includes(opened.session.phone) || !(await isOpen()))) await lock();
   }
 
   // Beside the list, never instead of it: without this one can still read.
@@ -89,11 +93,13 @@
   async function unlock() {
     if (!phone) return;
     const o = await passkey.open(phone.host, phone.phones, here() + phone.session_seconds);
+    // A browser that stores nothing stays open until the page is reloaded.
+    isStored = await passkey.keep(o).then(() => true, () => false);
     opened = o;
     until = o.session.expires;
-    // A browser that stores nothing stays open until the page is reloaded.
-    await passkey.keep(o).catch(() => undefined);
   }
+
+  const isOpen = async () => opened !== undefined && here() < opened.session.expires && (!isStored || (await passkey.kept()) !== undefined);
 
   async function lock() {
     opened = until = undefined;
@@ -102,11 +108,21 @@
 
   async function execute(card: Card) {
     const m = marks[card.key];
-    if (!opened || !m || here() >= opened.session.expires) {
+    if (!m || m.isChanged) return;
+    // Put together before anything is waited for: what is signed is what the
+    // person pressed on, whatever is read meanwhile.
+    const payload = payloadOf(card, m, typed[card.key] ?? '', passkey.newId(), here());
+    if (!opened || !(await isOpen())) {
       await lock();
       throw new Error('The page is locked; unlock it with Face ID and press Execute again.');
     }
-    await sendDecision(await passkey.sign(opened, payloadOf(card, m, typed[card.key] ?? '', passkey.newId(), here())));
+    try {
+      await sendDecision(await passkey.sign(opened, payload));
+    } catch (e) {
+      // Refused because the ticket changed, mostly: show it as it is now.
+      void load();
+      throw e;
+    }
     await readPhone();
   }
 

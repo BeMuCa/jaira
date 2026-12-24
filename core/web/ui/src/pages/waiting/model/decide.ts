@@ -13,6 +13,28 @@ export const SEEN_HEADING = t.checkYourself;
 export interface Marks { choices: Choice[]; seen: number[] }
 export const marksOf = (card: Card): Marks => ({ choices: card.notes.map((n) => n.choice), seen: [] });
 
+// The marks with the card they were made on. isChanged: the ticket changed
+// while the person had it before them, and they have not looked again; until
+// they have, nothing is signed.
+export interface Marked extends Marks { card: Card; isChanged: boolean }
+
+// The marks once card was read anew. A choice stays with its note and a tick
+// with its item, by their words; what is new starts as preselected. isLooking:
+// the card is open, or words are typed on it.
+export function carried(old: Marked | undefined, card: Card, isLooking: boolean): Marked {
+  const fresh = { ...marksOf(card), card, isChanged: false };
+  if (old === undefined) return fresh;
+  if (old.card.commit === card.commit && old.card.stand === card.stand) return old;
+  const before = old.card.notes.map((n, i) => ({ text: n.text, choice: old.choices[i] ?? n.choice }));
+  const choices = card.notes.map((n, i) => {
+    const at = before.findIndex((b) => b.text === n.text);
+    return at < 0 ? fresh.choices[i]! : before.splice(at, 1)[0]!.choice;
+  });
+  const ticked = old.card.seen.filter((s) => old.seen.includes(s.n)).map((s) => s.text);
+  const isTouched = old.seen.length > 0 || old.card.notes.some((n, i) => old.choices[i] !== n.choice);
+  return { card, choices, seen: card.seen.filter((s) => ticked.includes(s.text)).map((s) => s.n), isChanged: old.isChanged || isLooking || isTouched };
+}
+
 export interface Plan {
   // What Execute will do, the line before the button.
   summary: string;
