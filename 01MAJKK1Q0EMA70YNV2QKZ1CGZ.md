@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T01:18:03Z
+updated-at: 2026-12-24T01:18:25Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -35,7 +35,7 @@ back-from: signoff
 back-by: person
 back-count: 1
 review-gaps: "Runde 5, nur der Nachtrag gelesen: nichts zu streichen."
-test-verdict: "pass: auf b72e81419 (mit upstream/master) ganze Go-Suite RC=0, Cockpit 1255, Seite 63, dist frisch, shipped-manifest; -race core/phone core/web. Ganzer Weg in Chrome mit virtuellem Authenticator gegen das echte Binary: alle Pruefungen gruen, darunter Ticket geaendert waehrend markiert, Sperren und Oeffnen in einem anderen Tab, abgelaufene Sitzung, falscher Code, Handy entfernt. Zwei Schreiber: 12 gleichzeitige take, eines bekommt die Entscheidung. Nicht geprueft: echtes iPhone, tailscale serve, ein laufendes echtes Cockpit."
+test-verdict: "pass: Runde 5 auf 81f87003c: Seite 68, core/web und core/phone mit -race, internal/cli (Phone|Waiting|Web|Doc) gruen, dist frisch (Cockpit und Go seit der vollen Suite auf b72e81419 unveraendert). Chrome mit virtuellem Authenticator gegen das echte Binary: registrieren, entsperren, Execute, 'decisions take' nimmt sie einmal, das zweite Mal nichts; create und get laufen im Klick selbst; Loeschen des Schluessels zum Scheitern gebracht: Fehler, Seite bleibt offen; nach Ausfuehrung Text und Marken leer. Der Lauf blieb vor dem letzten Umbau des Testskripts manchmal beim Neuladen in Chrome haengen (Server hatte geantwortet), danach 10 von 10 gruen. Nicht geprueft: Safari und Face ID auf einem echten iPhone, tailscale serve, ein laufendes echtes Cockpit."
 hunt-verdict: "pass: bughunt done at b194ca149, 2 change (beide Kanten, kein Blocker, Notizen fuer die Person), 0 pre-existing; Blocker der Runde 3 geschlossen"
 review-verdict: "accept: all seven criteria are met in the code and the blocker of the last review is closed; three small edges, and a real phone is still untried"
 review-round: 5
