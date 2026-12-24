@@ -1,7 +1,7 @@
 ---
 id: 01MAM1RTRFFX787QA47646EQD5
 title: "Handy-Seite antwortet sofort: Execute, Translate und Explain ohne minutenlanges Warten"
-status: critique
+status: optimize
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,14 +22,14 @@ related: []
 follows: 01MAKNP3FGBRC45JF4BTP0HR0G
 commits: []
 created-at: 2026-12-24T12:52:44Z
-updated-at: 2026-12-24T14:14:18Z
+updated-at: 2026-12-24T14:23:45Z
 updated-by: Sascha
 claimed-by: NVV6MG-3608164
 claimed-at: 2026-12-24T12:53:30Z
 outcome-what: "Ein Druck auf /waiting zeigt sofort seinen Schritt; Execute, Translate, Explain und Chats lesen nur ihr Ticket; der Umzug wird sofort gemeldet, die Nacharbeit laeuft nebenher, je Zweig ein pr-Agent; Uebersetzung und Erklaerungen entstehen vorab und liegen auf der Seite bereit."
 outcome-why: "Execute brauchte 62-67 s, Translate 44 s, Explain 22-32 s: vor jedem Druck wurde das ganze Board gelesen, das Modell lief erst nach dem Druck, und 'done' kam erst nach der Nacharbeit."
 outcome-resolves: "DoD 1-6 mit Tests, Messung und Doku; beide Befunde der critique behoben. Offen fuer eine Person: DoD 7 am iPhone."
-review-summary: "1) register.tsx readWaiting gibt json und dir zurueck und legt beides zugleich in readNow ab: zwei Wege fuer dasselbe; nur das Ticket zurueckgeben, readNow ist die eine Quelle. 2) register.tsx prAfterAccept: die Sperre prLanes hat keinen Test; board.test.ts: zwei Tickets eines Zweigs zugleich angenommen starten genau einen pr-Agenten."
+review-summary: "none"
 round: 2
 back-from: critique
 back-by: lane
@@ -82,3 +82,6 @@ back-count: 1
 - **2026-12-24 14:01 · Sascha** — Messung NACHHER (derselbe Rechner, dieselbe Nachspielung): bei Last 14 wie vorher: Translate/Explain vor dem Modell 9,4 s -> 1,3 s (show 1,25 + lanes 0,02); Execute vor dem Umzug 12,3 s -> 2,2 s (show 0,8, lanes 0,05, Gates 1,3, roles 0,08); Umzug unveraendert 3,0 s; bis die Seite 'done' hat, faellt die Nacharbeit (PR-Abfragen, next, note, refreshBoard, ~8 s) weg; Abholen einer Entscheidung 10 s -> 2 s bei offener Seite. Haiku 4,8 s laeuft jetzt vorab. Bei stark belastetem Rechner (spaeterer Lauf): Execute 8,4 s, der alte Weg brauchte da ueber 42 s. Seite im Browser (390 px, Server um 1,5 s verzoegert): Knopf zeigt den Druck nach 1-8 ms; vorab fertige Uebersetzung steht nach 5 ms da, fertige Erklaerung sofort; Execute zeigt sending, waiting, carrying it out, done.
 - **2026-12-24 14:02 · Sascha** — critique: 1) register.tsx readWaiting gibt json und dir zurueck und legt beides zugleich in readNow ab: zwei Wege fuer dasselbe; nur das Ticket zurueckgeben, readNow ist die eine Quelle. 2) register.tsx prAfterAccept: die Sperre prLanes hat keinen Test; board.test.ts: zwei Tickets eines Zweigs zugleich angenommen starten genau einen pr-Agenten. Stehen gelassen: Nacharbeit nebenher, vorab ein Aufruf je Hinweis (Entscheidungen des Workers), Vermerk vor dem Modellaufruf (ein Abbruch kostet nur das Vorab, der Druck fragt selbst).
 - **2026-12-24 14:04 · Sascha** — waiting: Cockpit-Tests gezielt und als ganze Suite (heavy) since 14:04; critique-Befunde sind im Arbeitsbaum behoben, danach committen und critique/optimize
+- **2026-12-24 14:15 · Sascha** — waiting: ganze Cockpit-Suite in 4 Teilen und Seitentests/Build since 14:15. Erster Lauf der ganzen Suite: board.test.ts nach 600 s abgebrochen (Last), 3 Zeitueberschreitungen in cockpit/triage.test.ts, 450 gruen; Dateien, die dieses Ticket nicht anfasst, laufen noch einmal mit
+- **2026-12-24 14:23 · Sascha** — fuer den Teamlead, ganze Cockpit-Suite am letzten Branch: im Lauf dieses Tickets (Last ueber 10, Arbeitsbaum vor dem Merge von 691bcd314) wurde board.test.ts nach 600 s vom Testlaeufer abgebrochen, ohne Ergebnis; Zeitueberschreitung nach 5 s in cockpit.test.ts 'report since the last read, by input class > nothing new: one line, the older count and the all hint' und in triage.test.ts 'a message of another session > reaches the teamlead: a question at the end of an address: ?' und '... options in one line'. 450 andere gruen. Dieses Ticket aendert keine der beiden Dateien; ob Last die Ursache ist, ist nicht belegt.
+- **2026-12-24 14:23 · Sascha** — waiting: Tests der geaenderten Stellen in board.test.ts (Handy, Accept, Acceptance, Give back, mehrere Boards, PR), Seitentests und Build since 14:23; danach Merge von 691bcd314 committen, optimize abschliessen

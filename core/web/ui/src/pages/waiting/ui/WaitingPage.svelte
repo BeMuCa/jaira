@@ -201,7 +201,7 @@
     if (a.kind === 'questions' && a.state === 'done') {
       questions = questionsIn(a.answer);
       for (const q of questions) drafts[questionKey(q)] ??= draftOf(q);
-      for (const { key, answer } of leftOver(drafts, questions)) if (answer === '') delete drafts[key];
+      for (const { key, kept } of leftOver(drafts, questions)) if (kept.length === 0) delete drafts[key];
     }
     // Without it, an older cockpit for one, each press asks as before.
     if (a.kind === 'prepared' && a.state === 'done') prepared = JSON.parse(a.answer) as Prepared;
@@ -229,7 +229,7 @@
   let sentAnswers = $state<Record<string, Question>>({});
   const answerKey = (q: Question) => keyOf('answer', '', questionKey(q));
   const gone = $derived(Object.entries(sentAnswers).filter(([key]) => asks[key] && !questions?.some((q) => answerKey(q) === key)).reverse());
-  const left = $derived(questions ? leftOver(drafts, questions).filter((x) => x.answer !== '' && asks[keyOf('answer', '', x.key)]?.state !== 'asking') : []);
+  const left = $derived(questions ? leftOver(drafts, questions).filter((x) => x.kept.length > 0 && asks[keyOf('answer', '', x.key)]?.state !== 'asking') : []);
   function send(q: Question, answer: string) {
     sentAnswers[answerKey(q)] = q;
     void ask('answer', '', questionKey(q), replyText(q, answer));
@@ -346,10 +346,10 @@
       {#each gone.slice(0, DECIDED_SHOWN) as [key, q] (key)}
         <p class="decided" class:warn={asks[key]!.state === 'failed'} role="status"><b>{q.ask.ticket ?? NO_TICKET}</b> {q.ask.question}: {asks[key]!.state === 'asking' ? 'your answer is on its way…' : asks[key]!.answer}</p>
       {/each}
-      {#each left as { key, ask, answer } (key)}
+      {#each left as { key, ask, kept } (key)}
         <div class="decided warn" role="status">
           <b>{ask.ticket ?? NO_TICKET}</b> {ask.question}: this question is no longer open in these words. Your answer to it is not known to have arrived:
-          <p class="kept">{answer}</p>
+          {#each kept as words, i (i)}<p class="kept">{words}</p>{/each}
           <button class="again" onclick={() => delete drafts[key]}>Discard it</button>
         </div>
       {/each}
@@ -380,8 +380,10 @@
         chatOf={(kind) => asks[keyOf(kind, card.key, '')]} onchat={(kind) => void ask(kind, card.key, '', '')} {now} open={open === card.key} ontoggle={() => (chosen = open === card.key ? null : card.key)}
         decide={until !== undefined && marks[card.key] ? form : undefined} />
       {#snippet form()}
+        {@const last = lastOn(card.key)}
+        {@const isOver = !!isMovedSince(last, listedAt)}
         <DecideForm {card} bind:marks={marks[card.key]!} bind:typed={() => typed[card.key] ?? '', (v) => (typed[card.key] = v)}
-          last={lastOn(card.key)} isOver={isMovedSince(lastOn(card.key), listedAt)} blocked={isOnItsWay(lastOn(card.key)) || isMovedSince(lastOn(card.key), listedAt)} onexecute={() => execute(card)}
+          {last} {isOver} blocked={isOnItsWay(last) || isOver} onexecute={() => execute(card)}
           {tr} explained={(note) => asks[keyOf('explain', card.key, note)]} onexplain={(note) => explain(card, note)} />
       {/snippet}
     {:else}
