@@ -5,12 +5,15 @@
   import LayoutDashboardIcon from '@lucide/svelte/icons/layout-dashboard';
   import { projectHref, ProjectSwitch, type Project } from '@/entities/project';
   import { Badge } from '@/shared/ui/badge';
-  import { countOf, PAGES, type Page } from '../model/pages';
+  import { countOf, PAGES, type Counted, type Page } from '../model/pages';
 
   // project is the key in the address; counted is countOf's.
-  let { projects, project, page, counted, children }: { projects: Project[]; project: string; page: Page; counted?: number; children: Snippet } = $props();
+  let { projects, project, page, counted, children }: { projects: Project[]; project: string; page: Page; counted?: Counted; children: Snippet } = $props();
 
   const ICONS: Record<Page, Component> = { waiting: InboxIcon, overview: LayoutDashboardIcon, epics: LayersIcon };
+  // The entry of the open page loads nothing: a load would drop what was typed.
+  // With a modifier key it still opens a tab of its own.
+  const stay = (e: MouseEvent) => { if (!(e.ctrlKey || e.metaKey || e.shiftKey)) e.preventDefault(); };
   const count = $derived(countOf(projects.find((p) => p.key === project), counted));
 </script>
 
@@ -28,6 +31,7 @@
             <a
               href={projectHref(p.path, project) + p.hash}
               aria-current={p.page === page ? 'page' : undefined}
+              onclick={p.page === page ? stay : undefined}
               class="text-muted-foreground aria-[current]:bg-accent aria-[current]:text-foreground md:text-foreground md:hover:bg-accent relative flex h-13 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium aria-[current]:font-semibold md:h-9 md:touch:h-11 md:flex-row md:justify-start md:gap-2.5 md:px-2.5 md:text-sm"
             >
               <Icon class="size-5 md:size-4" aria-hidden="true" />

@@ -4,7 +4,7 @@
   import { ReviewPage } from '@/pages/review';
   import { WaitingPage } from '@/pages/waiting';
   import { useProject } from '@/shared/api';
-  import { Frame, pageOf } from '@/widgets/frame';
+  import { Frame, pageOf, type Counted } from '@/widgets/frame';
 
   const REFRESH_MS = 60_000;
   const TITLES = { waiting: 'Waiting for me', overview: 'Overview', epics: 'Epics' };
@@ -17,7 +17,7 @@
   let shown = $state.raw<Project>();
   let page = $state(pageOf(location.pathname, location.hash));
   // How many tickets the page below has read as waiting.
-  let counted = $state<number>();
+  let counted = $state.raw<Counted>();
 
   const current = $derived(known?.projects.find((p) => p.key === key));
 
@@ -70,6 +70,6 @@
 
   <!-- 'jaira web' answers both addresses with this one build. -->
   {#if shown}
-    {#if page === 'epics'}<ReviewPage project={shown} />{:else}<WaitingPage project={shown} isOverview={page === 'overview'} oncounted={(n) => (counted = n)} />{/if}
+    {#if page === 'epics'}<ReviewPage project={shown} />{:else}<WaitingPage project={shown} isOverview={page === 'overview'} oncounted={(c) => (counted = c)} />{/if}
   {/if}
 </Frame>

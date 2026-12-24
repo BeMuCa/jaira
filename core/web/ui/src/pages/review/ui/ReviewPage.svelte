@@ -203,7 +203,7 @@
 
 <Dialog.Root bind:open={isOpen}>
   {#if opened}
-    <Dialog.Content showCloseButton={false} class="max-h-[calc(100dvh-4rem)] grid-cols-1 overflow-y-auto pt-0 sm:max-w-3xl">
+    <Dialog.Content showCloseButton={false} class="grid-cols-1 pt-0 sm:max-w-3xl">
       {#key opened}<TicketDetails ticket={opened} onclose={() => (isOpen = false)} />{/key}
     </Dialog.Content>
   {/if}

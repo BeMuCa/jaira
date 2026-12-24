@@ -24,8 +24,9 @@
   import WaitingCard from './WaitingCard.svelte';
 
   // isOverview: the cockpit's Overview, under #overview: a bookmark opens it,
-  // and Back leaves it. oncounted hears how many tickets the list holds.
-  let { project, isOverview, oncounted }: { project: Project; isOverview: boolean; oncounted: (n: number) => void } = $props();
+  // and Back leaves it. oncounted hears how many tickets the list holds
+  // and whether all of it was read.
+  let { project, isOverview, oncounted }: { project: Project; isOverview: boolean; oncounted: (counted: { n: number; isWhole: boolean }) => void } = $props();
 
   const REFRESH_MS = 60_000;
   // While a decision is on its way, what became of it is asked for sooner.
@@ -63,7 +64,7 @@
       // sit under a finger on its way to Execute.
       if (open !== undefined) chosen = open;
       cards = cardsOf(answer);
-      oncounted(cards.length);
+      oncounted({ n: cards.length, isWhole: answer.problems.length === 0 });
       listedAt = from + ahead;
       for (const c of cards) marks[c.key] = carried(marks[c.key], c, open === c.key || !!typed[c.key]?.trim());
       // Marks and words stay through a refusal and a change, and go with the ticket.
