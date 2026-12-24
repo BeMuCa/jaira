@@ -91,13 +91,18 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 	t := time.NewTicker(every)
 	defer t.Stop()
 	use := usage{began: time.Now()}
+	cut := false // a command that was stopped may still exit 0
 	if slot != nil {
-		defer func() { slot.learn(use.whole(cmd.ProcessState)) }()
+		defer func() {
+			took, clean := use.whole(cmd.ProcessState)
+			slot.learn(took, clean && !cut)
+		}()
 	}
 
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
 	stop := func(sig os.Signal) {
+		cut = true
 		reached := 0
 		if atTerminal && sig == syscall.SIGINT {
 			reached = syscall.Getpgrp() // Ctrl-C went to all of it

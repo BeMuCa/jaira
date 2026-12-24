@@ -1,7 +1,7 @@
 ---
 id: 01MAM0435MXT5C8GD8KZWCTRBP
 title: "jaira queue verteilt schwere Laeufe nach gemessener Last statt einzeln"
-status: testing
+status: review
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -16,23 +16,44 @@ related: []
 follows: 01MAKPMBPGZG0MQ15F96DPRT1V
 commits: []
 created-at: 2026-12-24T12:23:56Z
-updated-at: 2026-12-24T16:04:53Z
+updated-at: 2026-12-24T17:56:17Z
 updated-by: Sascha
 goal: "Tests, Videos und Builds aller Sessions lasten den Rechner gut aus, ohne ihn zu ueberladen: jaira kennt die Last jeder Art von Lauf und startet nur, was noch hineinpasst."
-claimed-by: NVV6MG-872276
-claimed-at: 2026-12-24T14:02:17Z
+claimed-by: NVV6MG-3922129
+claimed-at: 2026-12-24T16:12:13Z
 question: ""
-outcome-what: "jaira queue plans heavy runs by the measured cores and memory of their kind (--as); small runs start at once; jaira queue shows load, place, wait and reason; role texts and docs name the kinds; after two hunts: every second of processor time counts once, the plan follows what is learned while waiting, no command line is kept, nested runs count once"
+outcome-what: "jaira queue plans heavy runs by the measured cores and memory of their kind (--as); small runs start at once; jaira queue shows load, place, wait and reason; role texts and docs name the kinds; after two hunts and a review: every second of processor time counts once, the plan follows what is learned while waiting, no command line is kept, nested runs count once, a stopped run is no measurement"
 outcome-why: "one line for every heavy run was the bottleneck: small runs waited up to 19 minutes on a machine with free cores"
-outcome-resolves: "all ten items, see their proofs; the hunts' findings fixed at the cause, shared memory left as an edge. Whole -race run owed; macOS and Windows vetted, not run"
-review-summary: none
-round: 4
-back-from: testing
+outcome-resolves: "all ten items, see their proofs; the review's fix-now closed (TestQueueDoesNotLearnFromAStoppedRun). Whole -race run owed (teamlead); macOS and Windows vetted, not run"
+review-summary: "none"
+round: 5
+back-from: review
 back-by: lane
-back-count: 2
-review-gaps: "loads.json goes through ticket.WriteAtomic/ReadAtomic; left load_other.go: without it the package no longer builds where jaira is not released; left Acquire's two callbacks: the reason for a remembered command has to be said before the wait; second round: nothing to remove"
-test-verdict: "pass: core/queue with -race twice and TestQueue in internal/cli green (RC=0) after the second hunt's fix; earlier rounds: core/settings, release, shipped, scripts green, core/role green but for three TestServerWatch* that miss their own 3 seconds on a loaded server and pass alone; DoD 1-10 checked in the tree; by hand on the built binary: unreaped child 1.5 of 1.5 s, orphans 7.4 of 10 s (limit: up to 2 s each), no command text in loads.json, ten parallel kinds all learned, exit codes 3/127/2/125, kill -9 frees the line. Whole -race run owed (teamlead, after the review); macOS and Windows vetted, not run"
-hunt-verdict: "fail: bughunt done at a840757bb, 2 change (1 blocker: the time of processes that leave the tree unwaited for is lost)"
+back-count: 1
+review-gaps: "lean round over the fix since d4b752a09: nothing to remove"
+test-verdict: "pass: over the fix since d4b752a09 core/queue and TestQueue in internal/cli green (RC=0), without -race by the teamlead's word; whole run owed: the full suite with -race over the last commit, started by the teamlead; macOS and Windows vetted, not run"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 4"
+review-verdict: "accept: every definition-of-done item is met and no blocker found; one small edge (a stopped run that exits 0 is learned) goes back once to be closed"
+review-round: 4
+review-verdict-gaps: |-
+  note: edge: fix-now: core/queue/run_unix.go:410 and run_windows.go:70 - class: a run that was stopped but exits 0 (a command that traps the signal) is learned as a full measurement, though learn() says a stopped run can only show more; a first suite stopped after 4 s was stored as 0.0 cores, 13 MB, so the next ones start side by side. Fix: clean only when no stop signal came (stopped == nil; on Windows nothing in sigs), and a test with a command that traps TERM and exits 0
+  note: edge: core/queue/run_unix.go:369 - class: memory shared between processes counts once per process, so a forking command looks bigger than it is and can be remembered as heavy; errs on the careful side only; needs another measure (PSS), which costs more to read
+  note: edge: core/queue/run_unix.go:349 - class: a child waited for between its own read in /proc and that of its parent counts twice; a window of milliseconds in every two seconds, but one hit adds the whole time of that child; reading parents first does not cure it, own and handed-on time would have to be kept apart
+  note: edge: core/queue/run_unix.go:391 - class: time of an ended child is taken off a living ancestor that never got it (a parent that ignores SIGCHLD), so a little of the ancestor's own work is lost; same cure as the line before
+  note: limit: a process left on its own that lives less than two seconds between two looks is not measured
+  note: limit: after ten minutes a heavy run with no other heavy one beside it starts even without enough free memory, because nobody waits for ever
+  note: limit: macOS and Windows were only vetted here, not run; the test matrix in .github/workflows/ci.yaml runs them on the pull request
+  note: elsewhere: core/role/server_test.go:703 - TestServerWatch* fail on a loaded machine because quiet() gives the watch 3 seconds; there before this change; with 25 seconds they pass
+review-check: |-
+  1. In the repository, on branch feat/wctrbp: go build -o /tmp/jq ./cmd/jaira
+  2. export JAIRA_HOME=/tmp/jq-home JAIRA_TEST_MACHINE='8 0 16000 15000' (an empty queue, and a pretended idle computer with 8 cores)
+  3. /tmp/jq queue run --as video sleep 20 &  - it starts at once
+  4. /tmp/jq queue run --as video sleep 1 &  - it prints 'waiting, 1 ahead ... needs 6.0 cores, 2.0 of 8 are free'
+  5. /tmp/jq queue run echo small  - 'small' appears at once, although a video waits
+  6. /tmp/jq queue  - one line 'running', one 'waiting' with place 2 and the reason, and the free cores and memory
+  7. Wait 25 seconds, then /tmp/jq queue  - 'The queue is free.' and 'kind     video took ...' with the measured values
+  8. unset JAIRA_HOME JAIRA_TEST_MACHINE
+stop-after-fix: "true"
 ---
 
 # Kleine Testlaeufe warten nicht hinter grossen: zweite, leichte Spur in 'jaira queue'
@@ -119,3 +140,18 @@ hunt-verdict: "fail: bughunt done at a840757bb, 2 change (1 blocker: the time of
 - **2026-12-24 15:59 · Sascha** — bughunt: done at a840757bb - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/queue/learn.go core/queue/load.go core/queue/load_darwin.go core/queue/load_linux.go core/queue/load_other.go core/queue/load_windows.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/queue/run_unix_test.go core/queue/run_windows.go core/release/notes/DPRT1V.md core/release/notes/WCTRBP.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_test.go
 - **2026-12-24 16:02 · Sascha** — after the second hunt: the time of a tree is added up from look to look; what a process that ended had is taken off only as far as a living ancestor grew by it, so orphans keep theirs and waited-for children count once (TestUsageCountsEverySecondOnce). /proc is read only for measuring, never for stopping, children before parents, unreaped ones included. Limit: a process left on its own (its parent gone) that lives less than the two seconds between two looks is not seen, and the kernel's count of the command does not have it either. waiting: core/queue with -race and TestQueue (background tasks of this session) since 16:02
 - **2026-12-24 16:04 · Sascha** — critique and optimize, third round, read only the fix of the second hunt: the accounting sits in usage alone, below() is back to what stopping needs; nothing to take out.
+- **2026-12-24 16:04 · Sascha** — waiting: third bug hunt, over the diff since a840757bb (subagent) since 16:04; no code is changed meanwhile
+- **2026-12-24 16:10 · Sascha** — bughunt: change: core/queue/run_unix.go:349 - class: a child that is waited for between its own read in /proc and that of its parent counts twice, in exact with add (line 371); reading children first causes this, the comment at line 335 says the opposite, and the later correction (line 391) finds no growth of the parent to take it from; example: looks {parent 0, child 100}, {parent 100, child 100}, {parent 100} give 200 seconds, not 100. Parents first does not cure it either: that also counts twice, one look later. Edge, not a blocker: at one look in 2 s the window is milliseconds, but one hit adds the whole time of that child, and a kind falls back only by a quarter per run. ran: scratch test on the real usage code, 60 children one after the other beside 400 sleeping processes, a look every 20 ms instead of 2 s: 47.6 s counted, 41.9 s by the kernel, 12 looks above 1.5 cores where one core is the most possible
+- **2026-12-24 16:10 · Sascha** — bughunt: change: core/queue/run_unix.go:391 - class: time of an ended child is taken off the own work of a living ancestor that never got it: a parent that ignores SIGCHLD (the kernel hands nothing on then), or a child whose own parent ended before it; min(cpu, growth of the ancestor) cannot tell own work (utime, stime) from what was handed on (cutime, cstime), though spent() in load_linux.go:42 reads the two apart and adds them up; example: {10: 0, 11 below 10: 5}, {10: 2} gives 5 seconds, not 7. Edge, not a blocker: at most the work of the ancestor in that one look is lost. ran: scratch test, perl with $SIG{CHLD}=IGNORE that works beside its four children, a look every 2 s: 46.4 s counted of 53.5 s the processes report themselves; the same with waitpid: 52.7 of 53.7
+- **2026-12-24 16:10 · Sascha** — hunt report: 2 findings, both change, neither a blocker, notes on WCTRBP | read whole: none; read as a diff since a840757bb: core/queue/run_unix.go, core/queue/run_unix_test.go | not checked: macOS and Windows were read only, not run; not reproduced: exact (run_unix.go:343) looks an ended process up again by its id alone, so an id given to a foreign process within 2 s would be counted as part of the run (pid_max is 4194304 here, 32768 on some machines)
+- **2026-12-24 16:10 · Sascha** — bughunt: done at d4b752a09 - 2 findings (2 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/queue/learn.go core/queue/load.go core/queue/load_darwin.go core/queue/load_linux.go core/queue/load_other.go core/queue/load_windows.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/queue/run_unix_test.go core/queue/run_windows.go core/release/notes/DPRT1V.md core/release/notes/WCTRBP.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_test.go
+- **2026-12-24 16:11 · Sascha** — waiting: review (new agent in its own tab, run-lane.sh) since 16:11; no code is changed meanwhile
+- **2026-12-24 16:26 · Sascha** — review: read whole; one finding confirmed by hand (a stopped run that exits 0 is learned as a full measurement, core/queue/run_unix.go:410), no blocker so far. waiting: core/role in three parts, core/shipped and core/release (background task of this session) since 16:26; core/role in one piece hit go's 600 s limit on the loaded server
+- **2026-12-24 16:57 · Sascha** — review: tests at d4b752a09: core/queue -race, TestQueue in internal/cli, core/shipped, core/release green; vet of core/queue for windows, darwin, freebsd clean. core/role in three parts: one green, two red only in TestServerWatch* with 'still remembered' (load about 20). The same tests with quiet() at 25 s instead of 3 s (go test -overlay, nothing changed in the worktree): green, but one subtest first hit 'timed out waiting for lock on milestones' and was green when run again. This change touches only role texts in core/role.
+- **2026-12-24 16:57 · Sascha** — review: done at d4b752a09
+- **2026-12-24 16:57 · Sascha** — review: fix-now: a run that was stopped but exits 0 is learned as a full measurement (core/queue/run_unix.go:410, run_windows.go:70). Shown by: timeout -s TERM 4 jaira queue run --as suite -- bash -c 'trap "exit 0" TERM; while :; do sleep 0.2; done' - loads.json then has suite with 0.01 cores, 13 MB. Count it as not clean when a stop signal came, and add a test.
+- **2026-12-24 16:57 · Sascha** — stop-after-fix set by the worker: the review's one fix-now is under 50 lines and touches no lock and no parser
+- **2026-12-24 16:58 · Sascha** — waiting: core/queue with -race and TestQueue after the review's fix-now (background tasks of this session) since 16:58; then the lean round and a new review of the delta
+- **2026-12-24 17:31 · Sascha** — teamlead 2026-12-24: DPRT1V was given back by the person; its worker changes core/queue/run_unix.go (SIGTERM after 2 s at most, SIGQUIT, a last search for children) and the count of open tabs. Finish your fix-now and review, then merge feat/dprt1v in when the teamlead names the commit; do not fix these yourself.
+- **2026-12-24 17:44 · Sascha** — owed (teamlead 2026-12-24): go test -race ./... over the last commit, core/queue included, before the person accepts.
+- **2026-12-24 17:44 · Sascha** — decision (teamlead 2026-12-24): the waiting -race run of core/queue over the review's fix is taken out; core/queue runs without -race now, and the race run over the last commit is part of the whole run the teamlead owes. TestQueue in internal/cli is green over this fix already (89 s, RC=0).

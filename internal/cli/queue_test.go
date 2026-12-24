@@ -74,6 +74,12 @@ func TestQueueHelperCommand(t *testing.T) {
 		_ = c.Start()
 		<-sigs
 		os.Exit(0)
+	case "stops0": // on SIGTERM, as if it had finished
+		sigs := make(chan os.Signal, 1)
+		signal.Notify(sigs, syscall.SIGTERM)
+		_ = os.WriteFile(arg, nil, 0o644)
+		<-sigs
+		os.Exit(0)
 	case "leaves255": // a child running, and ends by itself
 		c := exec.Command("bash", "-c", `set -m; "$0" "$1" & wait`, os.Args[0], "-test.run=^TestQueueHelperCommand$")
 		c.Env = append(os.Environ(), "JAIRA_TEST_COMMAND=beat="+arg)
@@ -498,6 +504,35 @@ func TestQueueSmallRunsPassTheHeavyOnes(t *testing.T) {
 	}
 	if k := r.state(t).Kinds["video"]; k.Seconds < 1 {
 		t.Errorf("the video was not measured: %+v", k)
+	}
+}
+
+// A run that was stopped is no measurement, even when its command exits 0.
+func TestQueueDoesNotLearnFromAStoppedRun(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no SIGTERM there")
+	}
+	r := newQueueRig(t)
+	ready := filepath.Join(t.TempDir(), "ready")
+	c := r.run(0, "stops0="+ready)
+	start(t, c)
+	for i := 0; ; i++ {
+		if _, err := os.Stat(ready); err == nil {
+			break
+		}
+		if i == 600 {
+			t.Fatal("the command never started")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if err := c.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Wait(); err != nil {
+		t.Errorf("the command exits 0, the run says %v", err)
+	}
+	if k, learned := r.state(t).Kinds["suite"]; learned {
+		t.Errorf("learned from a stopped run: %+v", k)
 	}
 }
 
