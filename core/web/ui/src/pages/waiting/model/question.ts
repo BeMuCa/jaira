@@ -25,4 +25,11 @@ export const isChanged = (q: Question, d: Draft) => answerOf(q, d) !== '' && d.o
 // else the words typed; '' where there is nothing to send.
 export const answerOf = (q: Question, { picked, typed }: Draft) =>
   (picked !== undefined && q.ask.options.includes(picked) ? picked : typed.trim());
+// The answers begun on questions the list no longer has: answered elsewhere, or
+// asked in other words. on names the question they were meant for.
+export const leftOver = (drafts: Readonly<Record<string, Draft>>, open: readonly Question[]) =>
+  Object.entries(drafts).filter(([key]) => !open.some((q) => questionKey(q) === key)).map(([key, d]) => {
+    const ask = JSON.parse(d.on) as Question['ask'];
+    return { key, ask, answer: answerOf({ title: '', ask }, d) };
+  });
 export const replyText = (q: Question, answer: string) => JSON.stringify({ ask: q.ask, answer });

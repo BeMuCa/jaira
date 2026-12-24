@@ -1,7 +1,7 @@
 ---
 id: 01MAKHB897AB16X4MQ13KTASHP
 title: "jaira web: am Handy auf offene Fragen antworten, Explain und Discuss zum Ticket, vom Cockpit ausgefuehrt"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -25,7 +25,7 @@ related:
 follows: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
 commits: []
 created-at: 2026-12-24T08:05:42Z
-updated-at: 2026-12-24T12:57:08Z
+updated-at: 2026-12-24T13:06:05Z
 updated-by: Sascha
 claimed-by: NVV6MG-2365730
 claimed-at: 2026-12-24T11:49:58Z
@@ -33,13 +33,13 @@ outcome-what: "Die entsperrte Seite /waiting zeigt die offenen Fragen der Chats,
 outcome-why: Fragen aus den Chats liessen sich nur am Rechner beantworten; unterwegs standen die Agenten still.
 outcome-resolves: "DoD 1-7 mit Tests und Doku; 7 bughunt-Befunde und die Endlosabfrage behoben. Offen fuer eine Person: DoD 8 am echten Handy."
 review-summary: "none"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "none removed: overheard() steht neben dem aehnlichen Mithoerer in phoneDecision(), der seine eigene Ansage verwirft und selbst sperrt - zusammengelegt waere er laenger; sonst nichts doppelt, tot oder ungenutzt gefunden"
-test-verdict: "fail: Browser-Lauf (Headless-Chromium, virtueller Authenticator, eigener Port und JAIRA_HOME): die Seite fragte die Fragen ohne Pause immer neu ab (WaitingPage.svelte, Effekt haengt an isAsking); core/web, core/release, core/phone gruen, Seite 92 gruen, Cockpit-Bloecke 166 gruen"
-hunt-verdict: "fail: 7 Befunde, alle change, 1 blocker (Zahl als eigene Antwort wird zur Option)"
+back-count: 2
+review-gaps: "none: leftOver liest die Frage aus Draft.on, kein zweiter Speicher"
+test-verdict: "fail: Tests gruen (core/phone, core/web, core/release, core/mod, Seite 0 fail; Cockpit 186+58, internal/cli Phone|Ask|Web vor dem Merge), aber getippte Worte gehen noch verloren, siehe hunt-verdict"
+hunt-verdict: "fail: bughunt done at 4f08211af, 1 change: begonnene Antwort verschwindet wortlos, wenn die Frage die Liste verlaesst oder neu formuliert wird"
 ---
 
 # jaira web: am Handy auf offene Fragen antworten, Explain und Discuss zum Ticket, vom Cockpit ausgefuehrt
@@ -96,3 +96,9 @@ hunt-verdict: "fail: 7 Befunde, alle change, 1 blocker (Zahl als eigene Antwort 
 - **2026-12-24 12:23 · Sascha** — teamlead 2026-12-24, new rule for the queue: 'heavy' only for whole suites, landings and -race runs of whole packages. A run with at most 2 processes (go test -p 2 with -run, core/web, core/phone, page tests) goes directly with 'nice -n 10' while the load is below 10 (uptime); above that wait or use heavy. Take small runs that wait in heavy now out and start them directly.
 - **2026-12-24 12:30 · Sascha** — waiting: Cockpit-Tests und heavy go test ./internal/cli (Phone|Ask|Web) im Hintergrund since 12:30; alle 7 bughunt-Befunde und die Endlosabfrage sind im Arbeitsbaum behoben, noch nicht committet
 - **2026-12-24 12:57 · Sascha** — Runde 2: alle 7 bughunt-Befunde behoben. 1) Vom Handy zaehlt jede Antwort wortwoertlich, eine Zahl wird nicht zur Option. 2) Kein Mithoeren mehr: openChat und die Notiz melden ihrem eigenen Druck. 3) Fragenliste nur bei sichtbarer Seite, nach der Rueckkehr neu. 4) http.ts trennt Refused von 'nicht erreicht'. 5) Entwurf merkt sich die Frage, wie sie stand. 6) Entwurf ueberlebt Lock, die Seite sagt, dass nichts ging. 7) Antworten des Cockpits gehen per stdin (--answer=-). Dazu die Endlosabfrage. Bekannte Grenze: verweigert die Sitzung den Text spaeter als 5 s, weiss das Handy nichts davon.
+- **2026-12-24 12:58 · Sascha** — waiting: bug hunt Runde 2 (subagent) since 12:58
+- **2026-12-24 13:02 · Sascha** — bughunt: change: core/web/ui/src/pages/waiting/ui/WaitingPage.svelte:199 (put, delete drafts[key]) - class: an answer begun is deleted without a word when its question leaves the list or comes back under another key while the person types; isChanged only covers a new body or options, not a new question text, since askKey holds the text (threads.ts file() rewords an unwritten question on its thread); examples: "Merge now?" becomes "Merge now, CI is red?" at the minute refresh -> the typed text is gone and an empty card stands there; the question is answered at the computer meanwhile -> card and words go and the page does not say why (the list "gone" holds only what was sent); ran: node script with file(), listedAsks(), draftOf/drafted and the pruning of put() copied from line 198-199: draft typed "a long answer" -> typed ""; the case answered at the computer: read
+- **2026-12-24 13:02 · Sascha** — hunt report: 1 finding, change, no blocker, as a note on KTASHP | follow-up hunt: read as a diff since 68e0dadf0 with the functions around it: register.tsx, texts.ts, threads.ts, board.test.ts, the page (WaitingPage, WaitingCard, QuestionCard, ask.ts, question.ts), docs/PHONE.md; new to the change, read whole: http.ts, internal/cli/web_phone.go; api/index.ts and web_phone_test.go only as a diff, internal/cli not as a whole package, dist only checked to hold the new text | not frame-free: the whole ticket (goal, notes) was opened before the role was read; no test suites run (load 32) and nothing tried in a browser or on a phone; that process.run takes stdin: read in the engine types, not run
+- **2026-12-24 13:02 · Sascha** — bughunt: done at 4f08211af - 1 finding (1 change, 0 of them a blocker, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/asks.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/KTASHP.md core/web/ui/dist/assets/index-BJVAnHkg.js core/web/ui/dist/assets/index-BRjhH0Ki.js core/web/ui/dist/assets/index-BmQZFp3C.css core/web/ui/dist/assets/index-DMGNj4lm.css core/web/ui/dist/assets/index-DNoXBmYd.js core/web/ui/dist/assets/index-DeXi5waq.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/question.test.ts core/web/ui/src/pages/waiting/model/question.ts core/web/ui/src/pages/waiting/ui/QuestionCard.svelte core/web/ui/src/pages/waiting/ui/WaitingCard.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/ui/src/shared/api/http.ts core/web/ui/src/shared/api/index.ts docs/PHONE.md internal/cli/web_phone.go internal/cli/web_phone_test.go
+- **2026-12-24 13:03 · Sascha** — testing: class: getippte Worte verschwinden ohne ein Wort (Nachbar von Befund 6 der ersten Runde, darum zurueck); example: 'Merge now?' wird 'Merge now, CI is red?', Entwurf weg; fix: Entwuerfe verschwundener Fragen behalten und zeigen, Test ueber beide Faelle
+- **2026-12-24 13:05 · Sascha** — Runde 3: Entwuerfe verschwundener oder umformulierter Fragen bleiben mit ihrer Frage auf der Seite stehen, bis 'Discard it' (leftOver in model/question.ts); ein angekommener Entwurf wird geleert. Gesehen im Headless-Chromium.

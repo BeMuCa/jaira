@@ -66,6 +66,8 @@ Two boards in one git repository show the same tickets, epics and counts, as
   differently by now, takes no answer, and the page says which.
   If it changes while you are answering, **Send answer** waits until you press **I
   have looked**. What you typed outlives a Lock.
+  If the question goes away or is asked in other words, your answer stays on the
+  page, to copy, until you press **Discard it**.
 - **Explain all** on a ticket, and **Discuss** on one with an open question, start
   the chat the same button starts at the computer. The chat itself runs there,
   not on the phone.
