@@ -243,7 +243,7 @@ func TestHubOutlivesAProjectThatHangs(t *testing.T) {
 			opened := make(chan struct{}, 100)
 			hub := &Hub{
 				Roots: func() []string { return roots },
-				limit: 50 * time.Millisecond,
+				limit: 300 * time.Millisecond,
 				Open: func(root string) (*Handle, error) {
 					hang := func(at string) {
 						if at == where && root == "/a/hangs" {
@@ -279,6 +279,45 @@ func TestHubOutlivesAProjectThatHangs(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A project that always needs longer than a list waits is no project that
+// hangs: from the second list on it shows what the look before found, and one
+// that is quick again shows what waits now.
+func TestHubShowsASlowProjectOneListLater(t *testing.T) {
+	var counts atomic.Int32
+	var isQuick atomic.Bool
+	ended := make(chan struct{}, 100)
+	hub := &Hub{
+		Roots: func() []string { return []string{"/a/slow"} },
+		limit: 300 * time.Millisecond,
+		Open: func(string) (*Handle, error) {
+			return &Handle{Server: &Server{Source: &fakeSource{}}, Waiting: func() (int, string, error) {
+				defer func() { ended <- struct{}{} }()
+				if !isQuick.Load() {
+					time.Sleep(450 * time.Millisecond)
+				}
+				return int(counts.Add(1)), "", nil
+			}}, nil
+		},
+	}
+	defer hub.Close()
+	h := hub.Handler()
+	list := func(want int) {
+		t.Helper()
+		got := projectsOf(t, h).Projects[0]
+		if want == 0 && !strings.Contains(got.Error, "did not answer") || want > 0 && (got.Error != "" || got.Waiting != want) {
+			t.Fatalf("%+v, want %d", got, want)
+		}
+		<-ended
+		time.Sleep(20 * time.Millisecond) // the look ends just after its count
+	}
+	list(0)
+	list(1)
+	list(2)
+	isQuick.Store(true)
+	list(3)
+	list(5)
 }
 
 // What a project was opened with may change: then it is opened again, and what
