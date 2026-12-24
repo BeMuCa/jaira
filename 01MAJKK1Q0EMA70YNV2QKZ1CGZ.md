@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T01:00:01Z
+updated-at: 2026-12-24T01:00:38Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -126,3 +126,4 @@ core/web/ui/src/pages/waiting/model/waiting.ts reasonText/dodText/huntText sagen
 - **2026-12-24 00:55 · Sascha** — waiting: review lane (new agent) since 01:55
 - **2026-12-24 00:59 · Sascha** — review: done at b72e81419
 - **2026-12-24 00:59 · Sascha** — review: the two small edges of the last bug hunt stay plain edges, not fix-now: the last review already spent that one round. Ran green: go tests core/phone, core/web (-race), core/shipped, internal/cli (Web|Phone|Waiting|Decision|Stand|Commit), 63 ui tests, 1255 cockpit tests; a fresh vite build equals ui/dist. Not run again: the browser check
+- **2026-12-24 01:00 · Sascha** — report: /waiting entscheidet am Handy (ok / fix / ticket, Text, Execute), mit Face ID unterschrieben, das Cockpit fuehrt es aus; nach Rueckgabe durch das Review bleiben Marken bei geaendertem Ticket stehen und Execute wartet | signoff, context 153k of 1000k, cache warm 60 min | offen, Person: echtes iPhone mit tailscale serve und echtem Cockpit (review-check 1-11), vor allem ob Safari den Passkey nach der Code-Pruefung noch anlegt; 3 kleine Kanten in review-gaps. Zweig gepusht, kein PR, keine Abnahmeseite: review-check ist die Schrittliste
