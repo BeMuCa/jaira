@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -245,13 +246,13 @@ func TestAnOlderFileThatCannotBeReadIsNotPassedOver(t *testing.T) {
 	if err := os.WriteFile(file, []byte("[]"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Dir(file)
-	if err := os.Chmod(dir, 0); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
-	// Neither root nor Windows is kept out by that.
-	if _, err := os.Stat(file); err != nil {
+	// Windows has no such permission bits, and root is not kept out by them.
+	if runtime.GOOS != "windows" && os.Getuid() != 0 {
+		dir := filepath.Dir(file)
+		if err := os.Chmod(dir, 0); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 		if err := r.Remove("iPhone"); err == nil || !strings.Contains(err.Error(), dir) {
 			t.Errorf("err = %v, want one naming %s", err, dir)
 		}

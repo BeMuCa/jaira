@@ -161,4 +161,8 @@ test('Execute names its step from the press on, and is not offered again while t
   // Not moved, or back on a list read since: it may be decided again.
   assert.equal(label(last({ state: 'done' })), 'Execute');
   assert.equal(label(last({ state: 'done', moved: true }), false, at + 20), 'Execute');
+  // The list was asked for while the cockpit was at it, then after it was over.
+  const slow = last({ state: 'done', moved: true, ended: '2026-12-24T12:00:30Z' });
+  assert.equal(label(slow, false, at + 20), 'done');
+  assert.equal(label(slow, false, at + 31), 'Execute');
 });

@@ -50,6 +50,8 @@ type Record struct {
 	State    string    `json:"state"`
 	Received time.Time `json:"received"`
 	TakenAt  time.Time `json:"taken_at,omitzero"`
+	// EndedAt is when the cockpit first said what became of it.
+	EndedAt time.Time `json:"ended_at,omitzero"`
 	// Moved says whether the ticket moved; Text is what the cockpit said.
 	Moved  bool   `json:"moved"`
 	Text   string `json:"text"`
@@ -246,6 +248,9 @@ func (s *Store) Finish(id string, moved bool, text string) error {
 	}
 	for _, r := range all {
 		if r.ID == id && (r.State == Taken || r.State == Done && r.Moved && moved) {
+			if r.State == Taken {
+				r.EndedAt = s.now().UTC()
+			}
 			r.State, r.Moved, r.Text = Done, moved, text
 			return s.write(r, "decisions", r.ID+".json")
 		}

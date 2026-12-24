@@ -41,8 +41,10 @@ type PhoneDecision struct {
 	// done.
 	State    string    `json:"state"`
 	Received time.Time `json:"received"`
-	Moved    bool      `json:"moved"`
-	Text     string    `json:"text"`
+	// Ended is when it was over; absent until then.
+	Ended time.Time `json:"ended,omitzero"`
+	Moved bool      `json:"moved"`
+	Text  string    `json:"text"`
 }
 
 func (s *Server) handlePhone(w http.ResponseWriter, _ *http.Request) {
@@ -69,7 +71,7 @@ func (s *Server) handlePhone(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	for _, r := range records {
-		d := PhoneDecision{Ticket: r.Ticket, State: r.State, Received: r.Received, Moved: r.Moved, Text: r.Text}
+		d := PhoneDecision{Ticket: r.Ticket, State: r.State, Received: r.Received, Ended: r.EndedAt, Moved: r.Moved, Text: r.Text}
 		if r.Unclear(time.Now()) {
 			d.State = "unclear"
 		}

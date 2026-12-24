@@ -1,7 +1,7 @@
 ---
 id: 01MAM1RTRFFX787QA47646EQD5
 title: "Handy-Seite antwortet sofort: Execute, Translate und Explain ohne minutenlanges Warten"
-status: optimize
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,18 +22,20 @@ related: []
 follows: 01MAKNP3FGBRC45JF4BTP0HR0G
 commits: []
 created-at: 2026-12-24T12:52:44Z
-updated-at: 2026-12-24T14:23:45Z
+updated-at: 2026-12-24T15:16:04Z
 updated-by: Sascha
 claimed-by: NVV6MG-3608164
 claimed-at: 2026-12-24T12:53:30Z
-outcome-what: "Ein Druck auf /waiting zeigt sofort seinen Schritt; Execute, Translate, Explain und Chats lesen nur ihr Ticket; der Umzug wird sofort gemeldet, die Nacharbeit laeuft nebenher, je Zweig ein pr-Agent; Uebersetzung und Erklaerungen entstehen vorab und liegen auf der Seite bereit."
+outcome-what: "Ein Druck auf /waiting zeigt sofort seinen Schritt; Execute, Translate, Explain und Chats lesen nur ihr Ticket, nach den Lanes seines eigenen Boards; der Umzug wird sofort gemeldet, die Nacharbeit laeuft nebenher, je Annahme ein pr-Agent fuer den Zweig; Uebersetzung und Erklaerungen entstehen vorab, jeder Aufruf mit Zeitlimit."
 outcome-why: "Execute brauchte 62-67 s, Translate 44 s, Explain 22-32 s: vor jedem Druck wurde das ganze Board gelesen, das Modell lief erst nach dem Druck, und 'done' kam erst nach der Nacharbeit."
-outcome-resolves: "DoD 1-6 mit Tests, Messung und Doku; beide Befunde der critique behoben. Offen fuer eine Person: DoD 7 am iPhone."
+outcome-resolves: "DoD 1-6 mit Tests, Messung und Doku; die fuenf Befunde des ersten bughunt und der fehlende Windows-Zweig in registry_test.go behoben. Offen fuer eine Person: DoD 7 am iPhone."
 review-summary: "none"
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
+review-gaps: "WaitingPage.svelte: der Stand der letzten Entscheidung wird je Karte einmal gesucht statt viermal. Stehen gelassen: phoneAskOf und decisionWaits lesen dieselbe kurze Antwort je einmal; preparedForPhone nutzt dieselben Speicherschluessel wie Translate und Explain, keine zweite Ablage; prLanes ist noetig, seit die Nacharbeit mehrerer Tickets nebeneinander laeuft."
+hunt-verdict: "fail: 5 change-Befunde bei fe707a609, 1 Blocker (Ticket eines anderen Boards nach den Lanes des Standardboards beurteilt)"
 ---
 
 # Handy-Seite antwortet sofort: Execute, Translate und Explain ohne minutenlanges Warten
@@ -85,3 +87,16 @@ back-count: 1
 - **2026-12-24 14:15 · Sascha** — waiting: ganze Cockpit-Suite in 4 Teilen und Seitentests/Build since 14:15. Erster Lauf der ganzen Suite: board.test.ts nach 600 s abgebrochen (Last), 3 Zeitueberschreitungen in cockpit/triage.test.ts, 450 gruen; Dateien, die dieses Ticket nicht anfasst, laufen noch einmal mit
 - **2026-12-24 14:23 · Sascha** — fuer den Teamlead, ganze Cockpit-Suite am letzten Branch: im Lauf dieses Tickets (Last ueber 10, Arbeitsbaum vor dem Merge von 691bcd314) wurde board.test.ts nach 600 s vom Testlaeufer abgebrochen, ohne Ergebnis; Zeitueberschreitung nach 5 s in cockpit.test.ts 'report since the last read, by input class > nothing new: one line, the older count and the all hint' und in triage.test.ts 'a message of another session > reaches the teamlead: a question at the end of an address: ?' und '... options in one line'. 450 andere gruen. Dieses Ticket aendert keine der beiden Dateien; ob Last die Ursache ist, ist nicht belegt.
 - **2026-12-24 14:23 · Sascha** — waiting: Tests der geaenderten Stellen in board.test.ts (Handy, Accept, Acceptance, Give back, mehrere Boards, PR), Seitentests und Build since 14:23; danach Merge von 691bcd314 committen, optimize abschliessen
+- **2026-12-24 14:26 · Sascha** — waiting: bughunt-Agent (Subagent) und die Tests der geaenderten Teile (Cockpit, Go) since 14:26, Stand fe707a609
+- **2026-12-24 14:49 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1209 (readWaiting) - class: a ticket on another board is judged by the default board's lanes whenever that board is not in lastLook (its last lanes/list read failed or timed out, or no look succeeded yet), so backTo, acceptTo, acceptEnds and acceptWakes come from the wrong board; before this change such a ticket was refused with phoneGone. Example: board web gives signoff back to 'build'; its read failed in the last minute look and works again at the press: Give back from the phone moves the ticket to 'in-progress', the page says it moved. ran: scratch copy of the plugin, claude plugin test: read ok -> move --to build, last read failed -> move --to in-progress
+- **2026-12-24 14:49 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2655 with :2369 (prepareForPhone, reasonFor) - class: a model call without timeoutMs awaited under a module flag; the engine's default is none (its type docs), askHaiku has 90 s, reasonFor has none. Example: one explanation call that never answers leaves 'preparing' true, and nothing is made ahead any more until the cockpit restarts; presses still ask for themselves. ran: scratch plugin test: call 1 hangs, ticket changed, 10 further minutes, no second call
+- **2026-12-24 14:49 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1657 (prLanes) - class: a second need for a pr agent on the same branch within 5 minutes is dropped silently, whether or not the first agent still runs or opened anything; the comment only means tickets accepted at the same time. Example: accepted, sent back, accepted again after 2 minutes, no pull request there yet: no agent starts, and neither the phone nor the teamlead is told (said '', wrong false); the same line serves Accept in the cockpit and landing. ran: scratch plugin test: 2 moves to done, 1 pr spawn, phone text only 'MG677R accepted: done'
+- **2026-12-24 14:49 · Sascha** — bughunt: change: internal/cli/web_phone.go:234 - class: a step that can fail after the irreversible take: TakeAsk marks the ask taken, then an error of Records() returns without printing it, and the ask is lost. Example: one unreadable file in decisions/ (truncated JSON): every translate, explain or answer from the phone is taken and never answered; before this change asks did not read the decisions. ran: go test -overlay scratch test: 'asks take' fails with 'unexpected end of JSON input', the next take gives ask null
+- **2026-12-24 14:49 · Sascha** — bughunt: change: core/web/ui/src/pages/waiting/model/decide.ts:98 (isMovedSince) - class: compares the list's time with when the decision was received, not with when it was over. Example: received 12:00:00, the minute's load asks for the list at 12:00:05 while the cockpit is at it, moved at 12:00:10: the button offers Execute again on the moved ticket until the next load succeeds, for as long as that load is slow or fails. ran: node on the function: isMovedSince false, executeText 'Execute'
+- **2026-12-24 14:49 · Sascha** — hunt report: 5 findings, all change (1 blocker, 4 edges), notes on 46EQD5 | read: the ticket's own diff in full; core/phone/store.go, ask.go, decide.ts, prepared.ts, waiting.ts, WaitingPage.svelte and the phone part of web_phone.go whole; register.tsx (4713 lines) and board.ts only in the functions the change touches or calls, not whole; board.test.ts only as a diff | not as the role asks: I had read the ticket's text (goal, context, notes) before the skill said not to, so these were not fully fresh eyes; not checked: a real phone, a real model call, two real cockpits at once
+- **2026-12-24 14:49 · Sascha** — bughunt: done at fe707a609 - 5 findings (5 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/phone/phone_test.go core/phone/store.go core/release/notes/46EQD5.md core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/decide.test.ts core/web/ui/src/pages/waiting/model/decide.ts core/web/ui/src/pages/waiting/model/prepared.test.ts core/web/ui/src/pages/waiting/model/prepared.ts core/web/ui/src/pages/waiting/ui/DecideForm.svelte core/web/ui/src/pages/waiting/ui/QuestionCard.svelte core/web/ui/src/pages/waiting/ui/WaitingCard.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte docs/PHONE.md internal/cli/web_phone.go internal/cli/web_phone_test.go
+- **2026-12-24 14:52 · Sascha** — in-progress, Runde 2: alle fuenf bughunt-Befunde behoben. Board des Tickets kommt aus dem Ticket selbst, ist es nicht lesbar, wird abgelehnt; jeder Vorab-Modellaufruf endet nach 90 s; prLanes geht nach Reihenfolge (Agent nach dieser Annahme gestartet) statt nach 5 Minuten; ein unlesbarer Entscheid kostet keinen Ask; Entscheid traegt jetzt sein Ende (ended_at, auf der Seite 'ended'). Nicht angefasst: register.tsx classify ruft das Modell auch ohne Zeitlimit, bestand vorher und haengt an keiner Sperre dieses Tickets.
+- **2026-12-24 14:52 · Sascha** — waiting: Go-, Seiten- und Cockpit-Tests der Runde 2 since 14:52
+- **2026-12-24 15:01 · Sascha** — waiting: Wiederholung der 22 Cockpit-Tests mit Zeitueberschreitung unter Last since 15:01; Go (core/phone, core/web, core/release, internal/cli Phone|Ask|Decided|Web|Documented|Stand), vet und 99 Seitentests sind gruen
+- **2026-12-24 15:12 · Sascha** — teamlead 2026-12-24: the full suite on feat/p2kee6 was red in internal/wintrap: core/phone/registry_test.go:249 claims permission bits without a Windows branch. Fix it on this branch (P2KEE6 is accepted), and run './internal/wintrap' before every push. WKMZ1K merges this branch and writes core/shipped/shipped.sha256 once for the whole stack.
+- **2026-12-24 15:14 · Sascha** — waiting: ./internal/wintrap und core/phone since 15:14, registry_test.go hat jetzt den Windows-Zweig; ab jetzt laeuft wintrap vor jedem Push

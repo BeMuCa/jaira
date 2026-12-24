@@ -231,11 +231,10 @@ func newWebAsksCmd() *cobra.Command {
 			}
 			// A cockpit looks here far more often than for decisions: this
 			// tells it that one waits, without a second jaira each time.
+			// Decisions that cannot be read do not cost the ask just taken:
+			// 'decisions take' looks at them, and says what is wrong.
 			records, err := st.Records()
-			if err != nil {
-				return err
-			}
-			waits := slices.ContainsFunc(records, func(r phone.Record) bool { return r.State == phone.Waiting })
+			waits := err != nil || slices.ContainsFunc(records, func(r phone.Record) bool { return r.State == phone.Waiting })
 			out := map[string]any{"ask": nil, "decision_waits": waits}
 			if a != nil {
 				handle := ""

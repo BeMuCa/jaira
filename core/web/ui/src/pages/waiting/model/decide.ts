@@ -68,7 +68,7 @@ export function payloadOf(card: Card, marks: Marks, typed: string, id: string, a
 }
 
 // GET /api/phone.
-export interface Decided { ticket: string; state: 'waiting' | 'taken' | 'unclear' | 'done'; received: string; moved: boolean; text: string }
+export interface Decided { ticket: string; state: 'waiting' | 'taken' | 'unclear' | 'done'; received: string; ended?: string; moved: boolean; text: string }
 export interface PhoneInfo {
   host: string;
   now: number;
@@ -94,8 +94,9 @@ export function executeText(isSending: boolean, last: Decided | undefined, isOve
   if (last?.state === 'taken') return 'the cockpit is carrying it out…';
   return isOver ? 'done' : 'Execute';
 }
-// readAt: when the list was asked for, on the computer's clock.
-export const isMovedSince = (last: Decided | undefined, readAt: number) => last?.state === 'done' && last.moved && Date.parse(last.received) / 1000 >= readAt;
+// readAt: when the list was asked for, on the computer's clock. A list asked
+// for while the cockpit was still at it shows the ticket where it was.
+export const isMovedSince = (last: Decided | undefined, readAt: number) => last?.state === 'done' && last.moved && Date.parse(last.ended ?? last.received) / 1000 >= readAt;
 
 export function decidedText(d: Decided, isGone: boolean, project: string): string {
   switch (d.state) {

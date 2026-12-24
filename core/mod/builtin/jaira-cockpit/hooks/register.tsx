@@ -1204,9 +1204,10 @@ async function readWaiting($: EngineInterface, id: string): Promise<Waiting | un
   const shown = await run($, ['jaira', 'show', id, '--json'], dir)
   if (shown?.exitCode !== 0) return undefined
   const json = withoutWarnings(shown.stdout)
-  // Today's board goes without a name, as in readBoards.
+  // Today's board goes without a name, as in readBoards. A board jaira does
+  // not give is no reason to judge the ticket by today's lanes.
   const on = standOf(json).board || 'default'
-  const name = lastLook?.boards.some(b => b.name === on) ? on : undefined
+  const name = on === 'default' ? undefined : on
   const lanes = await run($, ['jaira', 'lanes', ...boardArgs(name), '--json'], board.dir)
   if (lanes?.exitCode !== 0) return undefined
   const [w] = snapshotOf(lanes.stdout, `{"tickets":[${json}]}`, [], [], me, name).waiting
@@ -1352,6 +1353,7 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
   // After the gates, never before: a ticket an open definition-of-done item
   // still refuses opens no pull request either.
   if (!chained && await heldInSignoff($, w, dir)) return
+  const turn = ++acceptTurns
   const done = await moveTo($, dir, w.id, to, '--force')
   if (movedBefore(done, w.id, to)) {
     await partly(`${w.id} was already in ${to}`)
@@ -1373,7 +1375,7 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
       : undefined
     await say($, h === undefined ? head : h.said ?? t.acceptedBy(head, h.who))
     // A pull request or a landing follows only the move that ends the work.
-    const next = w.acceptEnds ? await afterAccept($, w.id, dir) : { said: [], outcome: {} }
+    const next = w.acceptEnds ? await afterAccept($, w.id, dir, turn) : { said: [], outcome: {} }
     // On the ticket first: a teamlead in another session reads it there, where the cockpit's own session is not its own.
     const noted = await jaira($, dir, ['note', w.id, `cockpit: ${t.acceptedNote(w.lane, to)}${h === undefined ? '' : `; goes on with ${t.whom(h.who)} - ${h.why}`}`])
     if (!noted.ok) await say($, t.acceptNoteLost(w.id, noted))
@@ -1610,9 +1612,9 @@ async function decideStep($: EngineInterface, b: { dir: string; repo: string }, 
 // Accept hands this session, and what of it the teamlead has to act on: a pull
 // request that is not there, tickets that waited for this one, and steps the
 // ticket owes after done.
-async function afterAccept($: EngineInterface, id: string, dir: string): Promise<{ said: string[]; outcome: Outcome }> {
+async function afterAccept($: EngineInterface, id: string, dir: string, turn: number): Promise<{ said: string[]; outcome: Outcome }> {
   if (!board) return { said: [], outcome: {} }
-  const step = await prAfterAccept($, board, id)
+  const step = await prAfterAccept($, board, id, turn)
   // next reads one board, and a ticket may wait for one on another.
   const waited = await Promise.all((lastLook?.boards ?? [{ name: undefined, lanes: '' }]).map(async b => {
     const next = await run($, ['jaira', 'next', '--all', ...boardArgs(b.name), '--json'], dir, 30_000)
@@ -1633,9 +1635,10 @@ async function afterAccept($: EngineInterface, id: string, dir: string): Promise
   }
 }
 
-const PR_LANE_MS = 5 * 60_000
+// Accepts and the pr agents they start, in the order they happened.
+let acceptTurns = 0
 const prLanes = new Map<string, number>()
-async function prAfterAccept($: EngineInterface, b: { dir: string; repo: string }, id: string): Promise<{ said: string; wrong: boolean }> {
+async function prAfterAccept($: EngineInterface, b: { dir: string; repo: string }, id: string, turn: number): Promise<{ said: string; wrong: boolean }> {
   const trees = await run($, ['git', 'worktree', 'list', '--porcelain'], b.dir)
   const decided = await decideStep($, b, id, 'done', trees?.exitCode === 0 ? trees.stdout : '')
   const stuck = async (why: string) => {
@@ -1652,10 +1655,10 @@ async function prAfterAccept($: EngineInterface, b: { dir: string; repo: string 
   // One that waits for the branch's other tickets is as it should be.
   if (step !== 'pr' || branch === undefined) return hint ? said(t.acceptedNoPr(id, hint), (pending ?? []).length === 0) : { said: '', wrong: false }
   // Several tickets of one branch accepted at once each find the others done:
-  // the first starts the one agent the branch needs.
-  const now = await $.clock.now()
-  if (now - (prLanes.get(branch) ?? -Infinity) < PR_LANE_MS) return { said: '', wrong: false }
-  prLanes.set(branch, now)
+  // the first starts the one agent the branch needs. One started before this
+  // ticket was accepted is not that agent.
+  if ((prLanes.get(branch) ?? 0) > turn) return { said: '', wrong: false }
+  prLanes.set(branch, ++acceptTurns)
   const failed = await startPrLane($, b, id, branch, land === true, trees?.exitCode === 0 ? trees.stdout : '')
   if (failed !== undefined) {
     prLanes.delete(branch)
@@ -2366,7 +2369,7 @@ async function reasonFor($: EngineInterface, id: string, title: string, story: S
   let said: string | undefined
   try {
     const ctx = { title, goal: story?.goal ?? '', what: story?.what ?? '', diff: await noteDiff($, id, text) }
-    const result = await $.model.complete({ model: 'haiku', prompt: reasonPrompt(language, ctx, text), maxTokens: 300 })
+    const result = await $.model.complete({ model: 'haiku', prompt: reasonPrompt(language, ctx, text), maxTokens: 300, timeoutMs: MODEL_TIMEOUT_MS })
     said = result.isAnswered ? reasonOf(result.text) : undefined
   } catch {}
   // Read again and written under locked(), as the reports' store writes are:
@@ -2812,10 +2815,10 @@ async function rephrased($: EngineInterface, key: string, language: string, text
 // The cheap model's answer as n texts; undefined where the call fails, gives no
 // answer in time, or the answer does not fit. The longest report takes about a
 // minute.
-const TRANSLATE_TIMEOUT_MS = 90_000
+const MODEL_TIMEOUT_MS = 90_000
 async function askHaiku($: EngineInterface, prompt: string, n: number, maxTokens: number, keepsLines = false): Promise<string[] | undefined> {
   try {
-    const result = await $.model.complete({ model: 'haiku', prompt, maxTokens, timeoutMs: TRANSLATE_TIMEOUT_MS })
+    const result = await $.model.complete({ model: 'haiku', prompt, maxTokens, timeoutMs: MODEL_TIMEOUT_MS })
     return result.isAnswered ? rephrasedOf(result.text, n, keepsLines) : undefined
   } catch {
     return undefined

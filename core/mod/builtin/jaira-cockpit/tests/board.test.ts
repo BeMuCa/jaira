@@ -78,6 +78,8 @@ type World = {
   // The Explain-on-one-note calls, and what each answers; undefined: no
   // answer.
   reasonPrompts: string[]
+  // The timeout each of these calls carried.
+  reasonTimeouts: (number | undefined)[]
   reason?: string
   // What `jaira show --json` adds for a ticket beyond its body and lane, and
   // what `git log --format=%h --name-only --grep=<id>` prints.
@@ -301,6 +303,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     modelCalls: 0,
     prompts: [],
     reasonPrompts: [],
+    reasonTimeouts: [],
     shows: {},
     idLog: '',
     filled: [],
@@ -654,6 +657,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     // and never held: the counts and the holds below are Translate's.
     if (prompt.startsWith('A person decides whether to accept')) {
       w.reasonPrompts.push(prompt)
+      w.reasonTimeouts.push((e as { timeoutMs?: number }).timeoutMs)
       return (w.reason === undefined ? { value: { isAnswered: false } } : { value: { isAnswered: true, text: w.reason, usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } }) as never
     }
     w.modelCalls++
@@ -10107,6 +10111,44 @@ describe('a decision signed on a phone', () => {
     expect(w.ran.filter(r => r[1] === SPAWN && r.includes('pr'))).toHaveLength(1)
   })
 
+  test('a ticket accepted again starts the agent for its pull request again', async ($, on) => {
+    const w = await phone($, on, [decided()], w => { w.ahead = 2 })
+    const started = () => w.ran.filter(r => r[1] === SPAWN && r.includes('pr')).length
+    expect(started()).toBe(1)
+    // Sent back and judged again meanwhile.
+    w.tickets = [REVIEWED, HUMAN]
+    w.decisions = [decided({ id: 'b'.repeat(32) })]
+    await w.clock.advance(120_000)
+    await w.clock.settle()
+    expect(moves(w)).toEqual(['done', 'done'])
+    expect(started()).toBe(2)
+  })
+
+  // Its board gives signoff back to 'build', today's to 'in-progress'.
+  for (const [name, isBack, expected] of [
+    ['could not be read in the last look goes by that board\'s lanes', true, ['build']],
+    ['still cannot be read is not decided by today\'s lanes', false, []],
+  ] as const) {
+    test(`a ticket whose board ${name}`, async ($, on) => {
+      const web = { handle: 'W1W1W1', title: 'page', status: 'signoff', board: 'web', next_lane: 'done', question: '', dod_complete: true, review: REVIEWED.review }
+      const lanes = [
+        { id: 'build', agentic: true, context: '', rejects_to: [] },
+        { id: 'signoff', agentic: false, context: '', human_exit: true, rejects_to: [] },
+        { id: 'done', agentic: false, context: '', terminal: true, rejects_to: [] },
+      ]
+      const w = await phone($, on, [], w => {
+        w.boards.web = { lanes: undefined, tickets: [web], next: [] } as never
+        w.shows.W1W1W1 = web
+      })
+      if (isBack) w.boards.web!.lanes = lanes
+      w.decisions = [decided({ ticket: 'W1W1W1', choices: [{ ...EDGE, choice: 'now' }] })]
+      await w.clock.advance(10_000)
+      await w.clock.settle()
+      expect(moves(w)).toEqual([...expected])
+      expect(told(w)[0]!.moved).toBe(isBack)
+    })
+  }
+
   test('what is lost after the move is still said on the phone', async ($, on) => {
     const w = await phone($, on, [decided()], w => { w.noteFails = true })
     expect(told(w).at(-1)).toMatchObject({ id: ID, moved: true })
@@ -10239,6 +10281,15 @@ describe('Translate and Explain on a phone', () => {
     const said = JSON.parse(told(w).find(x => x.id === 'a'.repeat(32))!.answer)
     expect(said.MG677R.texts).toMatchObject(w.translations!)
     expect(said.MG677R.reasons).toEqual({ [EDGE]: w.reason })
+  })
+
+  // One that never answered would end every later round.
+  test('no call made ahead waits without an end', async ($, on) => {
+    const w = await open($, on, () => {}, true)
+    await minute(w)
+    const limits = [...w.reasonTimeouts, ...w.timeouts ?? []]
+    expect(limits).toHaveLength(calls(w))
+    expect(limits.filter(x => !(x! > 0))).toEqual([])
   })
 
   test('a ticket that changed is made ready anew', async ($, on) => {
