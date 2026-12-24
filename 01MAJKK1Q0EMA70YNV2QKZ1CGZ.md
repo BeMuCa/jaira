@@ -1,7 +1,7 @@
 ---
 id: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
 title: "jaira web: Execute auf der Handy-Seite, mit Face ID unterschrieben und vom Cockpit ausgefuehrt"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:47:24Z
+updated-at: 2026-12-24T00:47:29Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -30,8 +30,8 @@ outcome-what: "Auf /waiting kann ein registriertes Handy entscheiden: ok/fix/tic
 outcome-why: Am Handy konnte man wartende Tickets nur lesen; ein blosser Knopf haette auch einem Agenten gehoert.
 outcome-resolves: "DoD 1-7: siehe Proofs. Geprueft: Nebenlaeufigkeit (12 gleichzeitige Cockpits, eines bekommt sie), Fehlerwege (Cockpit stirbt mittendrin: 'unclear', nie doppelt), ungewoehnliche Eingaben (Pfad als Id, fremde Notizen, kaputte Schluessel), Rechte (Herkunft, Host, Unterschrift, Terminal fuer phone add). Ganzer Weg in Chrome mit virtuellem Authenticator: 24 Pruefungen gruen. Offen: echtes Face ID auf dem iPhone."
 review-summary: "none"
-round: 4
-back-from: review
+round: 5
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "Runde 3, nur der Nachtrag gelesen: nichts zu streichen."
