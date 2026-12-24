@@ -19,18 +19,21 @@ related: []
 follows: 01M5MNX3NGYBHKCQ2YBQ4N1B66
 commits: []
 created-at: 2026-12-24T13:18:16Z
-updated-at: 2026-12-24T14:59:54Z
+updated-at: 2026-12-24T15:32:25Z
 updated-by: Sascha
 claimed-by: NVV6MG-1346645
 claimed-at: 2026-12-24T14:30:10Z
-outcome-what: "A board file .jaira/tests (all, the default, or affected) decides which tests the lanes run; show --for-lane and roles list carry it as tests, tests_rule, tests_source; validate warns on a wrong value; S switches it; testing, optimize and review lanes and five roles follow it; this board is set to affected"
+outcome-what: "A board file .jaira/tests (all, the default, or affected) decides which tests the lanes run, and .jaira/tests-always names quick repository-wide checks every ticket runs under affected; show --for-lane and roles list carry it as tests, tests_rule, tests_source; validate warns on a wrong value; S switches it; testing, optimize and review lanes and six roles follow it; this board is set to affected with two quick checks"
 outcome-why: "Every worker ran the whole suite in its first testing round, so several on one machine blocked each other"
-outcome-resolves: "Each board chooses; under affected the one whole run is jaira-role-pr's before the pull request, and nobody reports finished without it or a green CI, so no test is dropped"
-review-summary: "core/lane/builtin/26-optimize.md: under tests: all the rule speaks of rounds of testing, so 'the tests tests_rule names' leaves optimize without an answer and changes the default; keep 'run the tests' and add only the affected case"
-round: 2
-back-from: critique
+outcome-resolves: "Each board chooses; under affected the one whole run is jaira-role-pr's or the teamlead's before a person accepts the last ticket, and nobody reports finished without it or a green CI, so no test is dropped"
+review-summary: "none"
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
+review-gaps: "none removed; TestsFor keeps its own switch beside PRFor: it also reports invalid, and .jaira/pr is read from the base"
+test-verdict: "fail: DoD 7 (added while testing ran) is not met; the rest passed: affected packages green, wrong and unreadable value named, exercised on a scratch board"
+hunt-verdict: "fail: bughunt done at 74483725a, 4 change findings, no blocker, fixed in the round DoD 7 needs"
 ---
 
 # Board-Einstellung: in den Lanes nur betroffene Tests, die ganze Suite einmal vor dem PR
@@ -48,6 +51,8 @@ back-count: 1
 - [x] Im Einstellungsbildschirm (S) umschaltbar; docs und core/release/notes/<ID>.md
   proof: TestSettingsEnterSwitchesTheTests; docs/COMMANDS.md 'Which tests the lanes run'; core/release/notes/6Z68HG.md
 - [ ] seen by a person: board, S, row 'Tests in the lanes': enter switches between all and affected, value and source stand readable beside it
+- [x] Auch bei 'nur betroffene' laufen in jedem Ticket die schnellen Pruefungen ueber das ganze Repository, die ein Board dafuer nennt; dieses Board nennt internal/wintrap und TestEveryInstalledFileIsAShippedVersion; und die ganze Suite laeuft, bevor eine Person das letzte Ticket des Stapels annimmt; Test
+  proof: .jaira/tests-always; core/settings/settings.go TestsAlways and TestsRule; TestTestsAlwaysAreInTheAffectedRule, TestTestsRuleSaysWhoRunsTheWholeSuite, TestPromptsFollowTheBoardsTestsRule
 
 ## Options
 
@@ -63,3 +68,11 @@ back-count: 1
 - **2026-12-24 14:30 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
 - **2026-12-24 14:31 · Sascha** — decision (worker 2026-12-24): .jaira/tests, one line, 'all' (default, as today) or 'affected'; read off the checkout's disk like .jaira/release, not off the base, because it only says how a lane tests. The rule sentence lives once in core/settings and is carried as tests/tests_rule/tests_source by 'show --for-lane' and 'roles list'; lane and role texts point at it, so a board with its own testing lane gets it too. A wrong or unreadable value falls back to all and is named in tests_source. The one whole run is jaira-role-pr step 3, which already ticks the open suite items (step 4).
 - **2026-12-24 14:58 · Sascha** — critique: core/lane/builtin/26-optimize.md: under tests: all the rule speaks of rounds of testing, so 'the tests tests_rule names' leaves optimize without an answer and changes the default; keep 'run the tests' and add only the affected case
+- **2026-12-24 15:08 · Sascha** — bughunt: change: core/settings/settings.go SetBoardTests (os.WriteFile) - class: a shared board file truncated and rewritten in place, so a parallel reader or a crash/full disk halfway sees an empty file; same pattern older in SetBoardChatModel; example: S writes affected again or over an old value while a worker runs show --for-lane: the worker reads "all - .jaira/tests is there but says nothing" and starts the whole suite; ran: scratch go test in core/settings, writer loop beside TestsFor: 15389 of 25943 reads wrong; fix: ticket.WriteAtomic, which settings.Update already uses. Edge: the window is one write long and the file is written rarely
+- **2026-12-24 15:08 · Sascha** — bughunt: change: core/settings/settings.go TestsRule - class: two shipped texts answer "who runs the whole suite" differently; example: under affected tests_rule says jaira-role-pr runs it "or whoever pushes that branch in its place", while jaira-worker/SKILL.md "Which tests you run" says never, "not before a push", and jaira-dispatcher/SKILL.md "Before anything is pushed" gives it to jaira-role-pr alone; a worker that pushes the branch gets both and either starts the suite the setting is there to avoid or leaves it to nobody; read. Edge: it is still reported as "not run yet"
+- **2026-12-24 15:08 · Sascha** — bughunt: change: core/role/builtin/jaira-role-pr/SKILL.md steps 3-4 - class: a proof that names a commit the run did not cover; example: a stack, role started on the lower branch: step 3 now sends the run to the top branch, step 4 still ticks with "exit 0 at $(git rev-parse --short HEAD)", the HEAD of the lower branch, on which the suite never ran, and a fault in the lower one that the upper one repairs stays hidden; read. Fix: name the commit the suite ran on. Edge
+- **2026-12-24 15:08 · Sascha** — bughunt: change: core/role/builtin/jaira-role-signoff/SKILL.md "DoD" and jaira-role-tester/SKILL.md "On a jaira board" - class: roles that read or tick definition-of-done items were not told of the item affected leaves open on purpose; examples: signoff names only "seen by a person:" as no missing work, so an open "whole suite green" item reads as missing work, and its accept line passes it with --force without naming it; tester may tick an item that is literally "tests pass" after a run of the affected tests only; read. Edge
+- **2026-12-24 15:08 · Sascha** — hunt report: 4 findings, all change, no blocker, all as notes on 6Z68HG | read whole: core/settings/settings.go, internal/tui/settings.go, internal/cli/validate.go, the testing lane, jaira-role-tester; read in part, around the change and its callers: internal/cli/flow.go, internal/cli/roles.go, the optimize and review lanes, the other role texts, tests, docs | could not check: the three text findings are read, no agent was run against them; internal/shipped .gz not unpacked. The hunter ran jaira show before reading its skill and so saw the goal, outcome and notes: this read was not blind
+- **2026-12-24 15:08 · Sascha** — bughunt: done at 74483725a - 4 findings (4 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/optimize.md .jaira/lanes/review.md .jaira/lanes/testing.md .jaira/tests core/lane/builtin/26-optimize.md core/lane/builtin/27-testing.md core/lane/builtin/40-review.md core/release/notes/6Z68HG.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/testsrule_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/lanes/optimize.6bba336cbefb1186.md.gz core/shipped/lanes/optimize.f340d8a1beee6163.md.gz core/shipped/lanes/review.1322acc2cc0597a6.md.gz core/shipped/lanes/testing.87df458b43a1e733.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/flow.go internal/cli/roles.go internal/cli/testsrule_test.go internal/cli/validate.go internal/tui/settings.go internal/tui/settings_test.go
+- **2026-12-24 15:16 · Sascha** — testing: class: a fault outside the touched packages stays unseen until after acceptance; example: DoD 7; fix: .jaira/tests-always, one command per line, a file of its own beside tests (like pr-when beside pr) so the S switch never has to keep foreign lines; carried inside tests_rule; whole suite before a person accepts the last ticket
+- **2026-12-24 15:32 · Sascha** — round 2: all four hunt findings closed: WriteAtomic (chat model too), one answer to who runs the suite (jaira-role-pr or the teamlead, never a worker), the proof names the commit the suite ran on, signoff and tester know the open item. The whole run leaves 'whole suite: green at <sha>' on the tickets, because signoff otherwise only knows CI

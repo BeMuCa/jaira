@@ -207,9 +207,12 @@ field per ticket.
 
 - `all`, the default without the file: the whole suite in the first round of the
   testing lane, and after a fix the tests of what changed.
-- `affected`: only the tests that cover what a ticket changes, in every round.
-  The whole suite runs once, over the last state of the branch or of a stack's
-  top branch, before the pull request; `jaira-role-pr` runs it. Until that run or
+- `affected`: only the tests that cover what a ticket changes, in every round,
+  and the commands `.jaira/tests-always` names, one per line: quick checks over
+  the whole repository, such as a linter or a scan of the sources. The whole
+  suite runs once, over the last state of the branch or of a stack's top branch,
+  before a person accepts the last ticket on it; `jaira-role-pr` or the teamlead
+  runs it. Until that run or
   CI is green nothing counts as finished, and a definition-of-done item that asks
   for the whole suite stays open.
 

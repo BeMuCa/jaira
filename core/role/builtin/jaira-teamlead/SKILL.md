@@ -643,9 +643,11 @@ delete untracked `.jaira/milestones/*.md` copies that equal the base's: git
 refuses to merge over them.
 
 **The whole suite, once.** Where `jaira roles list --json` says
-`tests: affected`, no lane has run it. Have `/jaira-role-pr` run it over the
-last state of the branch, or of the top branch of a stack, before the pull
-request; until that or CI is green, tell nobody the work is finished.
+`tests: affected`, no lane has run it. When the last ticket of the branch, or of
+the stack's top branch, reaches signoff, have `/jaira-role-pr` push it — that
+runs the suite — or run it yourself and `jaira note` it on every ticket of the
+branch or stack: `whole suite: green at <sha>`. Only then put that last ticket
+to the person; until that or CI is green, tell nobody the work is finished.
 
 **Stacking follow-up work on an accepted branch.** A ticket that builds on one
 already accepted but not yet merged does not wait for its CI and its merge.

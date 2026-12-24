@@ -718,14 +718,49 @@ func TestTestsForReadsTheBoardAndNamesAWrongValue(t *testing.T) {
 // Under affected somebody has to run what the lanes leave out: the rule says
 // who, when and over what, and what stays open until then.
 func TestTestsRuleSaysWhoRunsTheWholeSuite(t *testing.T) {
-	rule := settings.TestsRule(settings.TestsAffected)
+	rule := settings.TestsRule(settings.TestsAffected, nil)
 	for _, want := range []string{"never the whole suite", "once, over the last state of the branch", "top branch",
-		"before the pull request", "jaira-role-pr", "CI run", "nobody reports the work as finished", "stays open"} {
+		"before a person accepts the last ticket", "before the pull request", "jaira-role-pr", "CI run", "nobody reports the work as finished", "stays open"} {
 		if !strings.Contains(rule, want) {
 			t.Errorf("the affected rule does not say %q: %s", want, rule)
 		}
 	}
-	if all := settings.TestsRule(settings.TestsAll); !strings.Contains(all, "whole suite in the first round") {
+	if all := settings.TestsRule(settings.TestsAll, nil); !strings.Contains(all, "whole suite in the first round") {
 		t.Errorf("the all rule: %s", all)
+	}
+}
+
+// The quick checks over the whole repository a board names run in every
+// ticket under affected: .jaira/tests-always, one command per line.
+func TestTestsAlwaysAreInTheAffectedRule(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".jaira"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := settings.SetBoardTests(root, settings.TestsAffected); err != nil {
+		t.Fatal(err)
+	}
+	if cmds, err := settings.TestsAlways(root); err != nil || len(cmds) != 0 {
+		t.Errorf("no file: %q, %v, want none", cmds, err)
+	}
+	path := settings.BoardTestsAlwaysPath(root)
+	if err := os.WriteFile(path, []byte("\uFEFF# quick\r\n\r\n go vet ./... \r\nmake scan # all\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmds, err := settings.TestsAlways(root)
+	if err != nil || len(cmds) != 2 || cmds[0] != "go vet ./..." || cmds[1] != "make scan # all" {
+		t.Fatalf("commands: %q, %v", cmds, err)
+	}
+	if rule := settings.TestsRule(settings.TestsAffected, cmds); !strings.Contains(rule, "every round, whatever the ticket changes: `go vet ./...`; `make scan # all`.") {
+		t.Errorf("the rule does not name them: %s", rule)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got, src, invalid := settings.TestsFor(root); got != settings.TestsAffected || !invalid || !strings.Contains(src, "tests-always cannot be read") {
+		t.Errorf("unreadable: %q (%s) invalid=%v", got, src, invalid)
 	}
 }

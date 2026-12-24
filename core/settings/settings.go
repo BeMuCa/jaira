@@ -284,7 +284,7 @@ func SetBoardChatModel(root, model string) error {
 		}
 		return nil
 	}
-	return os.WriteFile(path, []byte(chatModelHeader+model+"\n"), 0o644)
+	return ticket.WriteAtomic(path, []byte(chatModelHeader+model+"\n"))
 }
 
 // ChatModelFor returns the model the chats on the board at root start on,
@@ -371,7 +371,9 @@ var TestsChoices = []string{TestsAll, TestsAffected}
 const testsHeader = `# Which tests the lanes of this board run, for everybody working it: one line.
 #   all       the whole suite in the first round of the testing lane (the default)
 #   affected  only the tests of what a ticket changes; the whole suite runs once,
-#             before the pull request
+#             before a person accepts the last ticket and before the pull
+#             request. .jaira/tests-always names quick checks over the whole
+#             repository that every ticket runs too, one command per line
 `
 
 // BoardTestsPath is where the board at root says which tests its lanes run:
@@ -398,12 +400,42 @@ func TestsFor(root string) (mode, source string, invalid bool) {
 	}
 	switch w := firstLine(string(b)); w {
 	case TestsAll, TestsAffected:
-		return w, "from .jaira/tests, shared with the board", false
+		source = "from .jaira/tests, shared with the board"
+		if _, err := TestsAlways(root); err != nil && w == TestsAffected {
+			return w, fmt.Sprintf("%s; .jaira/tests-always cannot be read: %v", source, err), true
+		}
+		return w, source, false
 	case "":
 		return TestsAll, "the default — .jaira/tests is there but says nothing", true
 	default:
 		return TestsAll, fmt.Sprintf("the default — .jaira/tests says %q, which is neither all nor affected", w), true
 	}
+}
+
+// BoardTestsAlwaysPath is where the board at root names the quick checks over
+// the whole repository that run in every ticket under TestsAffected: one
+// command per line, blank lines and # comments left out.
+func BoardTestsAlwaysPath(root string) string {
+	return filepath.Join(root, ticket.DirName, "tests-always")
+}
+
+// TestsAlways returns the commands BoardTestsAlwaysPath names, none without
+// the file.
+func TestsAlways(root string) ([]string, error) {
+	b, err := os.ReadFile(BoardTestsAlwaysPath(root))
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var cmds []string
+	for _, line := range strings.Split(strings.TrimPrefix(string(b), "\uFEFF"), "\n") {
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+			cmds = append(cmds, line)
+		}
+	}
+	return cmds, nil
 }
 
 // SetBoardTests writes the board's choice; TestsAll removes the file, because
@@ -416,18 +448,23 @@ func SetBoardTests(root, mode string) error {
 		}
 		return nil
 	}
-	return os.WriteFile(path, []byte(testsHeader+mode+"\n"), 0o644)
+	return ticket.WriteAtomic(path, []byte(testsHeader+mode+"\n"))
 }
 
 // TestsRule is what a mode asks of whoever works a ticket. The one wording:
 // 'jaira show --for-lane' and 'jaira roles list' hand it out and the lane and
 // role prompts point at it, so a board with a testing lane of its own is told
-// the same.
-func TestsRule(mode string) string {
+// the same. always is what TestsAlways names.
+func TestsRule(mode string, always []string) string {
 	if mode == TestsAffected {
-		return "run only the tests that cover what this ticket changes, never the whole suite, in every round. " +
-			"The whole suite runs once, over the last state of the branch (of a stack: its top branch), before the pull request; " +
-			"jaira-role-pr runs it, or whoever pushes that branch in its place. " +
+		also := ""
+		if len(always) > 0 {
+			also = "Run these too in every round, whatever the ticket changes: `" + strings.Join(always, "`; `") + "`. "
+		}
+		return "run only the tests that cover what this ticket changes, never the whole suite, in every round. " + also +
+			"The whole suite runs once, over the last state of the branch (of a stack: its top branch), " +
+			"before a person accepts the last ticket on it and before the pull request; " +
+			"jaira-role-pr runs it, or the teamlead, never the worker of a ticket. " +
 			"Until that run or a CI run of the same commit is green, nobody reports the work as finished, " +
 			"and a definition-of-done item that asks for the whole suite stays open: name it in the verdict; it is no finding and sends nothing back."
 	}

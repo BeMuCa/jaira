@@ -12,11 +12,12 @@ import (
 // affected: over the stack's last state, and nobody is done without it.
 func TestPromptsFollowTheBoardsTestsRule(t *testing.T) {
 	for id, wants := range map[string][]string{
-		"jaira-worker":      {"`tests_rule`", "never start the whole suite", "call\nnothing finished"},
-		"jaira-dispatcher":  {"`tests: affected`", "never as finished"},
-		"jaira-role-tester": {"`tests_rule`", "`whole suite: not run`"},
-		"jaira-teamlead":    {"`tests: affected`", "top branch of a stack", "nobody the work is finished"},
-		"jaira-role-pr":     {"`tests: affected`", "run it on the top one", "without this run, or a CI run of the same commit, green"},
+		"jaira-worker":       {"`tests_rule`", "never start the whole suite", "call\nnothing finished"},
+		"jaira-dispatcher":   {"`tests: affected`", "never as finished"},
+		"jaira-role-tester":  {"`tests_rule`", "`whole suite: not run`", "\"tests pass\" item open"},
+		"jaira-teamlead":     {"`tests: affected`", "stack's top branch, reaches signoff", "nobody the work is finished"},
+		"jaira-role-signoff": {"`whole suite: green at <sha>`", "never recommend accept before the run is green"},
+		"jaira-role-pr":      {"`tests: affected`", "run it on the top one", "ready without this run, or a CI run of\n   the same commit, green", "exit 0 at <the commit it ran on>"},
 	} {
 		body, err := File(id, "SKILL.md")
 		if err != nil {

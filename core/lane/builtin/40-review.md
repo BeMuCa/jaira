@@ -61,8 +61,8 @@ Write four things, in this order:
      wrong result, data loss, a crash, a security hole) — whether it was
      written here or came along with copied or moved code. Nothing else is a
      blocker. Under `tests: affected` in the payload an open item that asks
-     for the whole suite is none either: it waits for the run before the pull
-     request.
+     for the whole suite is none either: it waits for the run before the last
+     ticket is accepted.
    - `note: edge:` — a real gap in this change that one short round closes:
      a missing guard, a test of the neighbouring case, a simpler form. Name
      the class and the fix in the line, so whoever carries the ticket can

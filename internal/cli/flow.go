@@ -771,6 +771,8 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	}
 
 	tests, testsSource, _ := settings.TestsFor(s.Root)
+	always, _ := settings.TestsAlways(s.Root) // an error is in testsSource
+	testsRule := settings.TestsRule(tests, always)
 	if g.jsonOut {
 		payload := map[string]any{
 			"ticket_id":  t.ID,
@@ -798,7 +800,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			// blocker_rule for the same reason: every lane gets it, one with
 			// a prompt of the board's own included.
 			"tests":        tests,
-			"tests_rule":   settings.TestsRule(tests),
+			"tests_rule":   testsRule,
 			"tests_source": testsSource,
 			"back":         backJSON(t),
 			// The approvals a person gave, "<lane> by <person>": a lane
@@ -870,7 +872,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	fmt.Fprintf(w, "# Lane: %s   (%s)\n\n", l.Name, head)
 	// The loop brake under the header, for a lane read as plain text.
 	fmt.Fprintf(w, "blockers: %s\n", ticket.BlockerRule(t))
-	fmt.Fprintf(w, "tests: %s (%s) — %s\n", tests, testsSource, settings.TestsRule(tests))
+	fmt.Fprintf(w, "tests: %s (%s) — %s\n", tests, testsSource, testsRule)
 	if t.StopAfterFix {
 		fmt.Fprintf(w, "stop-after-fix: a round after a fix runs the tests only, no new bug hunt\n")
 	}

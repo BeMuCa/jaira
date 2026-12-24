@@ -78,7 +78,7 @@ var settingsEntries = []settingsEntry{
 	},
 	{
 		name:   "Tests in the lanes",
-		desc:   "all: the whole suite in the first round of testing; affected: only the tests of what a ticket changes, and the whole suite once before the pull request. For everybody on this board (.jaira/tests). enter switches",
+		desc:   "all: the whole suite in the first round of testing; affected: only the tests of what a ticket changes, the quick checks .jaira/tests-always names, and the whole suite once before the last ticket is accepted. For everybody on this board (.jaira/tests). enter switches",
 		action: settingsActionTests,
 	},
 	{

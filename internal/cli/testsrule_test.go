@@ -16,6 +16,10 @@ func TestLanePayloadAndRolesListCarryTheBoardsTestsRule(t *testing.T) {
 	t.Setenv("JAIRA_HOME", t.TempDir())
 	dir := lanesTestProject(t)
 	h := fmt.Sprint(jsonCLI(t, dir, "create", "Export", "--goal", "g", "--context", "c", "--dod", "d")["handle"])
+	always := []string{"make scan"}
+	if err := os.WriteFile(settings.BoardTestsAlwaysPath(dir), []byte("make scan\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct {
 		file, mode, source string
 		warned             bool
@@ -31,7 +35,7 @@ func TestLanePayloadAndRolesListCarryTheBoardsTestsRule(t *testing.T) {
 		}
 		for _, args := range [][]string{{"show", h, "--for-lane", "in-progress"}, {"show", h, "--for-lane", "review"}, {"roles", "list"}} {
 			p := jsonCLI(t, dir, args...)
-			if p["tests"] != c.mode || p["tests_rule"] != settings.TestsRule(c.mode) || !strings.Contains(fmt.Sprint(p["tests_source"]), c.source) {
+			if p["tests"] != c.mode || p["tests_rule"] != settings.TestsRule(c.mode, always) || !strings.Contains(fmt.Sprint(p["tests_source"]), c.source) {
 				t.Errorf("file %q, %v: tests=%v rule=%v source=%v", c.file, args, p["tests"], p["tests_rule"], p["tests_source"])
 			}
 			out, err := runCLI(t, dir, args...)

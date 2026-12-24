@@ -76,8 +76,9 @@ repository's instructions say. Carried as release, and where it came from as
 release_source.
 
 And which tests the lanes run: "affected" when the board's .jaira/tests says so
-— only the tests of what a ticket changes, and the whole suite once before the
-pull request — and "all" otherwise, the whole suite in the first round of the
+— only the tests of what a ticket changes and the quick checks .jaira/tests-always
+names, one command per line, and the whole suite once before a person accepts
+the last ticket — and "all" otherwise, the whole suite in the first round of the
 testing lane. Carried as tests, tests_source, which names a value that is
 neither, and tests_rule, the rule in words.
 
@@ -116,6 +117,7 @@ source says so. Without any base the disk is read, and the source says that.`,
 			py, pySource := cur.PythonCommand()
 			release, releaseSource := settings.ReleaseFor(root)
 			tests, testsSource, _ := settings.TestsFor(root)
+			always, _ := settings.TestsAlways(root) // an error is in testsSource
 			checkout := cmp.Or(gitwt.MainCheckout(root), root)
 			machine, clone, maxWorkers, serverWhy := cur.ServerFor(cmp.Or(gitwt.Top(checkout), checkout))
 			pr, prSource, reviewer, prWhen, prWhenSource, err := boardArrival(root, base)
@@ -135,7 +137,7 @@ source says so. Without any base the disk is read, and the source says that.`,
 					"chat_model": chat, "chat_model_source": chatSource,
 					"python": py, "python_source": pySource,
 					"release": release, "release_source": releaseSource,
-					"tests": tests, "tests_source": testsSource, "tests_rule": settings.TestsRule(tests),
+					"tests": tests, "tests_source": testsSource, "tests_rule": settings.TestsRule(tests, always),
 					"pr": pr, "pr_source": prSource, "pr_reviewer": reviewer,
 					"pr_when": prWhen, "pr_when_source": prWhenSource,
 					"server": map[string]any{

@@ -491,8 +491,8 @@ runs the project's own CI gates locally first, as `jaira-worker` describes under
 do not report a pushed branch as ready without its gate result.
 
 Where `jaira roles list --json` says `tests: affected`, those gates are the
-tests of what the ticket changes. The whole suite is `/jaira-role-pr`'s, once,
-before the pull request: until it or CI is green on the branch's last commit,
+tests `tests_rule` there names. The whole suite is `/jaira-role-pr`'s or the
+teamlead's, once, before the last ticket is accepted: until it or CI is green on the branch's last commit,
 report the ticket as `whole suite: not run yet`, never as finished.
 
 ## When to stop and hand back

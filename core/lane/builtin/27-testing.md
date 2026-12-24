@@ -55,7 +55,7 @@ Then your three passes, in this order:
    lane's payload. `tests: all` — the whole suite the first time, and in a
    round after a fix only the tests of what changed since the last hunt (see
    below). `tests: affected` — only the tests that cover what this ticket
-   changes, in the first round too; a definition-of-done item that asks for the
+   changes and the commands `tests_rule` names, in every round; a definition-of-done item that asks for the
    whole suite then stays open, named in `test-verdict`, and is no finding.
    Red here ends the pass — record the failing output verbatim, never a
    summary of it.
@@ -154,7 +154,7 @@ alone never starts a round.
   `git diff --name-only <commit>` touches and the new files
   `git ls-files --others --exclude-standard` lists (a diff does not show a
   file nobody added yet), and passes 2 and 3 and the hunt read only those, so the loop ends; the whole suite ran in the first
-  round (under `tests: affected` it runs before the pull request) and runs
+  round (under `tests: affected` it runs before the last ticket is accepted) and runs
   again in CI. When that commit is not an ancestor of `HEAD`
   (`git merge-base --is-ancestor <commit> HEAD` exits non-zero — the branch
   was rebased; the old commit may still exist, but a diff against it lists
