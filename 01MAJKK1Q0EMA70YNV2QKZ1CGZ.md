@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:34:54Z
+updated-at: 2026-12-24T00:34:58Z
 updated-by: Sascha
 claimed-by: NX2CFP-778627
 claimed-at: 2026-12-24T00:02:36Z
@@ -36,7 +36,7 @@ back-by: lane
 back-count: 1
 review-gaps: "Runde 2, nur der Nachtrag gelesen: nichts zu streichen. Aus Runde 1 bleibt: LANES-Vorlage in zwei Seitentests, phonetest schreibt die unterschriebenen Texte absichtlich selbst aus."
 test-verdict: "pass: Runde 1 ganze Suite gruen (go test ./... RC=0, -race core/phone core/web, Cockpit 1255, Seite 61, dist frisch, shipped-manifest), Runde 2 die betroffenen Teile erneut gruen. DoD 1-7 im Baum geprueft. Ganzer Weg in Chrome mit virtuellem Authenticator gegen das echte Binary: 24 Pruefungen (falscher Code, ohne Nutzerpruefung, Schluessel nicht auslesbar, Ticket geaendert, Sperren, Handy entfernt). Zwei Schreiber: 12 gleichzeitige take, eines bekommt die Entscheidung. Nicht geprueft: echtes iPhone, tailscale serve, ein laufendes echtes Cockpit (Vertrauensfrage von Claude Code)."
-hunt-verdict: "fail: bughunt done at acdf295dd, 2 change (beide Kanten, kein Blocker), 0 pre-existing"
+hunt-verdict: "pass: bughunt done at a3184f4f9, 0 change, 0 pre-existing; Runde 1 hatte 2 Kanten, beide geschlossen"
 ---
 
 # jaira web: Execute auf der Handy-Seite, mit Face ID unterschrieben und vom Cockpit ausgefuehrt
