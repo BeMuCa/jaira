@@ -114,7 +114,7 @@ func TestWebServesTwoProjectsApart(t *testing.T) {
 			var got web.Projects
 			webGet(t, h, "/api/projects", &got)
 			for _, p := range got.Projects {
-				if p.Waiting != 1 || p.Error != "" || p.Problem != "" {
+				if p.Waiting == nil || *p.Waiting != 1 || p.Error != "" || p.Problem != "" {
 					t.Errorf("%+v", p)
 				}
 			}
@@ -237,7 +237,7 @@ func TestWebFollowsARepositoryThatChanges(t *testing.T) {
 		var got web.Projects
 		webGet(t, h, "/api/projects", &got)
 		for _, p := range got.Projects {
-			if "/p/"+p.Key == pathOf(dir) && (p.Error != "" || p.Waiting != waiting) {
+			if "/p/"+p.Key == pathOf(dir) && (p.Error != "" || p.Waiting == nil || *p.Waiting != waiting) {
 				t.Fatalf("%s: %+v, want %d waiting", name, p, waiting)
 			}
 		}

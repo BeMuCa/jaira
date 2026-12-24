@@ -1,7 +1,6 @@
 package web
 
 import (
-	"cmp"
 	"context"
 	"embed"
 	"fmt"
@@ -42,12 +41,14 @@ type Handle struct {
 
 // Project is one project as GET /api/projects lists it.
 type Project struct {
-	Key     string `json:"key"`
-	Name    string `json:"name"`
-	Waiting int    `json:"waiting"`
-	// Problem is why Waiting may be short.
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	// Waiting is null while it is not known, never 0.
+	Waiting *int `json:"waiting"`
+	// Problem is why Waiting may be short, or is not known.
 	Problem string `json:"problem,omitzero"`
-	// Error is why the project cannot be shown.
+	// Error is why the project cannot be shown. One that is open and only slow
+	// to count has none: its page works.
 	Error string `json:"error,omitzero"`
 }
 
@@ -76,7 +77,7 @@ type Hub struct {
 	AllowHost string
 	Log       *log.Logger
 
-	limit    time.Duration // answerWithin, but for tests
+	late     func() <-chan time.Time // answerWithin is over; replaced by tests
 	mu       sync.Mutex
 	projects map[string]*hubProject // by key
 	closed   bool
@@ -89,6 +90,7 @@ type hubProject struct {
 	// nothing, as a project that hangs holds mu.
 	served context.Context
 	drop   context.CancelFunc
+	isOpen atomic.Bool // handle is set; read while an Open that hangs holds mu
 
 	mu        sync.Mutex
 	handle    *Handle
@@ -166,6 +168,7 @@ func (h *Hub) open(p *hubProject) (*Handle, http.Handler, error) {
 		return nil, nil, err
 	}
 	p.handle, p.handler = opened, http.StripPrefix("/p/"+p.key, opened.Server.Handler())
+	p.isOpen.Store(true)
 	if opened.Server.Fetch != nil && p.served.Err() == nil {
 		var fetching context.Context
 		fetching, p.stopFetch = context.WithCancel(p.served)
@@ -185,6 +188,7 @@ func (h *Hub) reopen(p *hubProject) (*Handle, error) {
 	p.mu.Lock()
 	if p.handle == opened {
 		p.handle, p.handler = nil, nil
+		p.isOpen.Store(false)
 		if p.stopFetch != nil {
 			p.stopFetch()
 			p.stopFetch = nil
@@ -214,8 +218,8 @@ func (h *Hub) look(p *hubProject) *look {
 			return err
 		})
 		p.lookMu.Lock()
+		defer p.lookMu.Unlock()
 		p.looking = nil
-		p.lookMu.Unlock()
 		close(l.done)
 	}()
 	return l
@@ -251,23 +255,33 @@ func (h *Hub) Projects() Projects {
 			v.Name += " (" + p.root + ")"
 		}
 	}
-	limit := cmp.Or(h.limit, answerWithin)
-	late, cancel := context.WithTimeout(context.Background(), limit)
-	defer cancel()
+	late := time.After(answerWithin)
+	if h.late != nil {
+		late = h.late()
+	}
+wait:
+	for _, l := range looks {
+		select {
+		case <-l.done:
+		case <-late:
+			break wait
+		}
+	}
 	for i, l := range looks {
 		v := &out.Projects[i]
 		select {
 		case <-l.done:
-		case <-late.Done():
-			// Both may be over; what has answered counts.
-			select {
-			case <-l.done:
-			default:
-				v.Error = fmt.Sprintf("it did not answer within %v; it is asked again with the next look", limit)
-				continue
+			v.Problem, v.Error = l.problem, errText(l.err)
+			if l.err == nil {
+				v.Waiting = &l.waiting
+			}
+		default:
+			if found[i].isOpen.Load() {
+				v.Problem = fmt.Sprintf("it took longer than %v; it is counted again with the next look", answerWithin)
+			} else {
+				v.Error = fmt.Sprintf("it did not answer within %v; it is asked again with the next look", answerWithin)
 			}
 		}
-		v.Waiting, v.Problem, v.Error = l.waiting, l.problem, errText(l.err)
 	}
 	for i, p := range found {
 		switch {
