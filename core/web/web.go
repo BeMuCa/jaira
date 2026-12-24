@@ -339,6 +339,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/phone/code", s.handlePhoneCode)
 	mux.HandleFunc("POST /api/phone", s.handleRegisterPhone)
 	mux.HandleFunc("POST /api/decisions", s.handleDecide)
+	mux.HandleFunc("POST /api/asks", s.handleAsk)
+	mux.HandleFunc("POST /api/asks/answers", s.handleAnswers)
 	dist, err := fs.Sub(distFS, "ui/dist")
 	if err != nil {
 		panic(err)

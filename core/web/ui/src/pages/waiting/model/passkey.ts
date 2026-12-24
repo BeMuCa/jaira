@@ -1,5 +1,5 @@
 // The phone's side of core/phone: Face ID signs a session key once, and that
-// key signs each decision. The key cannot be read out of the browser, not even
+// key signs each press. The key cannot be read out of the browser, not even
 // by this page; "Lock" deletes it.
 //
 // Safari asks for Face ID only straight inside a tap. So whatever takes time is
@@ -45,8 +45,9 @@ export async function open(host: string, phones: readonly string[], { pair, key,
   return { session, signer: pair.privateKey };
 }
 
-export async function sign(o: Open, payload: string) {
-  const signature = base64(await crypto.subtle.sign(ES256, o.signer, utf8(`jaira-decision-v1\n${payload}`)));
+// as says what is signed, so that none passes for another.
+export async function sign(o: Open, as: 'decision' | 'ask' | 'look', payload: string) {
+  const signature = base64(await crypto.subtle.sign(ES256, o.signer, utf8(`jaira-${as}-v1\n${payload}`)));
   return { payload, signature, session: o.session };
 }
 

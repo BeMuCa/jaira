@@ -1,6 +1,7 @@
 // Package phone lets a person decide about a ticket from a phone, and nobody
 // else: which phones may, whether a decision really was signed by one, and the
-// queue the cockpit takes decisions from.
+// queue the cockpit takes decisions from. Beside it a second queue, ask.go: what
+// the page asks the cockpit for, and its answers.
 //
 // Two signatures carry a decision. The phone's passkey, which the phone uses
 // only after Face ID, signs a session key and the hour it ends; that key,
@@ -66,8 +67,8 @@ type Session struct {
 	Signature  []byte `json:"signature"`
 }
 
-// Signed is a decision as the phone sends it. Payload is the JSON of a
-// Decision, kept as the text that was signed.
+// Signed is what the phone sends: Payload is the JSON of a Decision, an Ask or
+// a Look, kept as the text that was signed.
 type Signed struct {
 	Payload   string  `json:"payload"`
 	Signature []byte  `json:"signature"`
@@ -95,7 +96,8 @@ type Decision struct {
 	Typed string `json:"typed"`
 }
 
-var decisionID = regexp.MustCompile(`^[0-9a-f]{32}$`)
+// signedID is the phone's random number for one press.
+var signedID = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 // registerChallenge is what the passkey made with a code answers.
 func registerChallenge(code string) []byte {
@@ -107,7 +109,12 @@ func sessionChallenge(key []byte, expires int64) []byte {
 	return digest("jaira-session-v1\n" + strconv.FormatInt(expires, 10) + "\n" + base64.StdEncoding.EncodeToString(key))
 }
 
-const decisionPrefix = "jaira-decision-v1\n"
+// What a session key signs opens with what it is, so none passes for another.
+const (
+	decisionPrefix = "jaira-decision-v1\n"
+	askPrefix      = "jaira-ask-v1\n"
+	lookPrefix     = "jaira-look-v1\n"
+)
 
 func digest(s string) []byte {
 	h := sha256.Sum256([]byte(s))
@@ -117,6 +124,21 @@ func digest(s string) []byte {
 // verify returns the decision s carries, if one of phones signed it and its
 // session still runs.
 func verify(s Signed, phones []Phone, now time.Time) (Decision, error) {
+	var d Decision
+	if err := open(s, decisionPrefix, phones, now, &d); err != nil {
+		return Decision{}, err
+	}
+	if !signedID.MatchString(d.ID) || d.Ticket == "" || d.Stand == "" {
+		return Decision{}, errUnreadable
+	}
+	return d, nil
+}
+
+var errUnreadable = refuse("what the page sent cannot be read; reload the page")
+
+// open reads the payload of s into v, if one of phones signed it as what
+// prefix names and its session still runs.
+func open(s Signed, prefix string, phones []Phone, now time.Time, v any) error {
 	var by *Phone
 	for i := range phones {
 		if bytes.Equal(phones[i].ID, s.Session.Phone) {
@@ -124,45 +146,44 @@ func verify(s Signed, phones []Phone, now time.Time) (Decision, error) {
 		}
 	}
 	if by == nil {
-		return Decision{}, refuse("this phone is not registered (any more)")
+		return refuse("this phone is not registered (any more)")
 	}
 	ends := time.Unix(s.Session.Expires, 0)
 	if !now.Before(ends) {
-		return Decision{}, refuse("the page was opened more than %d hours ago; open it with Face ID again", int(SessionFor.Hours()))
+		return refuse("the page was opened more than %d hours ago; open it with Face ID again", int(SessionFor.Hours()))
 	}
 	if ends.After(now.Add(SessionFor + time.Minute)) {
-		return Decision{}, refuse("the session is longer than %d hours", int(SessionFor.Hours()))
+		return refuse("the session is longer than %d hours", int(SessionFor.Hours()))
 	}
 	if err := checkClient(s.Session.ClientData, "webauthn.get", sessionChallenge(s.Session.Key, s.Session.Expires), by.Host); err != nil {
-		return Decision{}, err
+		return err
 	}
 	if err := checkAuth(s.Session.AuthData, by.Host); err != nil {
-		return Decision{}, err
+		return err
 	}
 	passkey, err := parseKey(by.Key)
 	if err != nil {
-		return Decision{}, err
+		return err
 	}
 	client := sha256.Sum256(s.Session.ClientData)
 	signed := sha256.Sum256(append(bytes.Clone(s.Session.AuthData), client[:]...))
 	if !ecdsa.VerifyASN1(passkey, signed[:], s.Session.Signature) {
-		return Decision{}, refuse("the session was not signed by the phone %q", by.Name)
+		return refuse("the session was not signed by the phone %q", by.Name)
 	}
 	session, err := parseKey(s.Session.Key)
 	if err != nil {
-		return Decision{}, err
+		return err
 	}
 	// WebCrypto signs as the two numbers side by side, not in ASN.1.
-	if len(s.Signature) != 64 || !ecdsa.Verify(session, digest(decisionPrefix+s.Payload), new(big.Int).SetBytes(s.Signature[:32]), new(big.Int).SetBytes(s.Signature[32:])) {
-		return Decision{}, refuse("the decision was not signed in this session, or was changed since")
+	if len(s.Signature) != 64 || !ecdsa.Verify(session, digest(prefix+s.Payload), new(big.Int).SetBytes(s.Signature[:32]), new(big.Int).SetBytes(s.Signature[32:])) {
+		return refuse("what the page sent was not signed in this session, or was changed since")
 	}
-	var d Decision
 	dec := json.NewDecoder(strings.NewReader(s.Payload))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&d); err != nil || !decisionID.MatchString(d.ID) || d.Ticket == "" || d.Stand == "" {
-		return Decision{}, refuse("the decision cannot be read; reload the page")
+	if dec.Decode(v) != nil {
+		return errUnreadable
 	}
-	return d, nil
+	return nil
 }
 
 func parseKey(spki []byte) (*ecdsa.PublicKey, error) {

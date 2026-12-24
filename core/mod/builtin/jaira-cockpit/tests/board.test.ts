@@ -31,6 +31,10 @@ type World = {
   // out once by 'jaira web decisions take'.
   phones?: number
   decisions?: unknown[]
+  // What the page on a phone asks for, each handed out once by 'jaira web
+  // asks take'; answerFits: 'asks done' with a longer answer fails.
+  phoneAsks?: unknown[]
+  answerFits?: number
   tabs: { tab_id: string; label: string; agent_status?: string }[]
   // The old worker's pane went away after the tab list was read.
   paneGone: boolean
@@ -542,7 +546,9 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       return { value: { exitCode: 1, stdout: '', stderr: 'jaira: ticket file is locked', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (cmd === 'jaira' && args[0] === 'dod' && args[2] === w.dodFails) return { value: { exitCode: 3, stdout: '', stderr: 'jaira: the board is locked', isStdoutTruncated: false, isStderrTruncated: false } }
-    if (cmd === 'jaira' && args[0] === 'web' && args[2] === 'take') return ok(JSON.stringify({ phones: w.phones ?? 0, decision: w.decisions?.shift() ?? null }))
+    if (cmd === 'jaira' && args[0] === 'web' && args[1] === 'asks' && args[2] === 'take') return ok(JSON.stringify({ ask: w.phoneAsks?.shift() ?? null }))
+    if (cmd === 'jaira' && args[0] === 'web' && args[1] === 'asks' && args.at(-1)!.length > (w.answerFits ?? Infinity)) throw new Error('the command line is too long')
+    if (cmd === 'jaira' && args[0] === 'web' && args[2] === 'take') return ok(JSON.stringify({ phones: w.phones ?? 0, decision: w.decisions?.shift() ?? null, page_open_file: PAGE_OPEN }))
     if (cmd === 'jaira' && args[0] === 'whoami') return ok(w.me === undefined ? '' : JSON.stringify(w.me))
     if (cmd === 'jaira' && args[0] === 'show' && args.includes('--brief')) {
       const id = args[1]!
@@ -659,6 +665,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
 }
 
 // A Log line's start: its kind's sign, the clock and two spaces; `$1` keeps the sign.
+const PAGE_OPEN = '/state/phone/page.json'
 const LOG_LINE = /^(\p{Emoji_Presentation}) \d\d:\d\d {2}/u
 const BAND = { plugin: 'jaira-cockpit', surface: 'terminal', component: 'AbovePrompt', props: { hasSurvey: false, isWorking: false, maxRows: 20, bodyColumns: 120, scroll: { offset: 0, bodyRows: 20 }, view: {} } } as const
 
@@ -7977,7 +7984,7 @@ describe('a ticket not on the disk the press writes from', () => {
         if (c.tree === 'no worktree') w.worktrees = ALONE
         if (c.state !== 'current') w.disk[c.where] = c.state
         await startSession($)
-        await press($, w, how)
+        await press(w, how)
         expect(moved(w, how)).toHaveLength(1)
         expect(moved(w, how)[0]!.at(-1)).toBe(c.where)
         expect(w.opened.filter(o => o.id === 'cockpit-message')).toEqual([])
@@ -7998,7 +8005,7 @@ describe('a ticket not on the disk the press writes from', () => {
     w.disk[MAIN] = 'ref-only'
     w.refusals = [{ code: 'dod_open', message: 'definition of done item 2 is open' }]
     await startSession($)
-    await press($, w, 'accept')
+    await press(w, 'accept')
     expect(ran(w, 'jaira', 'move', 'MG677R', '--to', 'done', '--force')).toEqual([])
     // The refusal is said in the Acceptance pane, which stays open.
     expect(w.closed).not.toContain('cockpit-acceptance')
@@ -8012,7 +8019,7 @@ describe('a ticket not on the disk the press writes from', () => {
     w.cleanFails = 'warning: failed to remove .jaira/tickets/01MG677R-cache-key.md: Permission denied'
     w.refusals = [{ code: 'dod_open', message: 'definition of done item 2 is open' }]
     await startSession($)
-    await press($, w, 'accept')
+    await press(w, 'accept')
     // The refusal is said in the Acceptance pane; the copy beside the band.
     expect(w.closed).not.toContain('cockpit-acceptance')
     const said = w.toasts.at(-1) ?? ''
@@ -8027,7 +8034,7 @@ describe('a ticket not on the disk the press writes from', () => {
     w.cleanFails = 'Permission denied'
     w.noteFails = true
     await startSession($)
-    await press($, w, 'give back')
+    await press(w, 'give back')
     expect(w.opened.filter(o => o.id === 'cockpit-message').at(-1)?.title).toBe('Note on MG677R failed')
     expect(w.toasts.some(x => x.includes('git clean -fqx'))).toBe(true)
   })
@@ -8039,7 +8046,7 @@ describe('a ticket not on the disk the press writes from', () => {
       w.disk[MAIN] = 'ref-only'
       w.pullFails = 'jaira: MG677R is taken by Berk; --steal takes it anyway'
       await startSession($)
-      await press($, w, how)
+      await press(w, how)
       expect(ran(w, 'jaira', 'pull', 'MG677R')).toEqual([['jaira', 'pull', 'MG677R', MAIN]])
       expect(ran(w, 'jaira', 'move', 'MG677R')).toEqual([])
       expect(ran(w, 'jaira', 'note')).toEqual([])
@@ -10081,5 +10088,156 @@ describe('a decision signed on a phone', () => {
     await $.prompt.submit({ text: '/jaira-worker MG677R', origin: { kind: 'composer' }, wait: false })
     await w.clock.advance(120_000)
     expect(ran(w, 'jaira', 'web')).toEqual([])
+  })
+})
+
+// 362RRT: what the page on a phone asks for, answered with what the pane shows.
+describe('Translate and Explain on a phone', () => {
+  const SETTINGS = '/home/a/.jaira/settings.json'
+  const EDGE = 'note: edge: no test'
+  const TICKET = { ...SIGNOFF, dod_complete: true, review: { verdict: 'approve', gaps: EDGE } }
+  const ask = (kind: string, over: object = {}) => ({ id: 'a'.repeat(32), kind, ticket: 'MG677R', text: kind === 'explain' ? EDGE : '', ...over })
+  const told = (w: World) => ran(w, 'jaira', 'web', 'asks', 'done').map(r => ({ id: r[4], ok: r.includes('--ok'), answer: r.find(x => x.startsWith('--answer='))!.slice(9) }))
+  const takes = (w: World) => ran(w, 'jaira', 'web', 'asks', 'take').length
+  // The page looked just now.
+  const look = (w: World) => void w.files.set(PAGE_OPEN, JSON.stringify(new Date(w.clock.now()).toISOString()))
+  // A cockpit that knows of a phone, the page open on it.
+  async function open($: Test$, on: On, set: (w: World) => void = () => {}) {
+    const w = world(on, { herdr: true })
+    w.tickets = [TICKET, HUMAN]
+    w.phones = 1
+    w.files.set(SETTINGS, JSON.stringify({ language: 'Deutsch' }))
+    w.shows.MG677R = { title: 'cache key', goal: 'a key per branch' }
+    w.translations = { 'cache key': 'Cache-Schluessel', 'a key per branch': 'ein Schluessel je Branch', [EDGE]: 'Kein Test.' }
+    w.reason = 'Unwichtig: es fehlt nur ein Test.'
+    set(w)
+    await startSession($)
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    return w
+  }
+  async function press(w: World, ...asks: unknown[]) {
+    w.phoneAsks = asks
+    look(w)
+    await w.clock.advance(2_000)
+    await w.clock.settle()
+  }
+
+  test('Translate gives every text of head and notes in the language of settings.json, kept for the pane', async ($, on) => {
+    const w = await open($, on)
+    await press(w, ask('translate'))
+    expect(told(w)).toHaveLength(1)
+    expect(told(w)[0]!.ok).toBe(true)
+    expect(JSON.parse(told(w)[0]!.answer)).toMatchObject(w.translations!)
+    expect(w.prompts.at(-1)).toContain('into Deutsch')
+    // One store: neither a second press nor the pane asks again.
+    await press(w, ask('translate', { id: 'b'.repeat(32) }))
+    const pane = await acceptancePane($, await $.ui.mount(BAND), 'MG677R')
+    await pane.press({ key: 'translate-MG677R' })
+    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('Cache-Schluessel')
+    expect(w.modelCalls).toBe(1)
+  })
+
+  test('Explain gives the sentence the pane shows: same prompt, same store', async ($, on) => {
+    const w = await open($, on)
+    await press(w, ask('explain'))
+    expect(told(w)).toEqual([{ id: 'a'.repeat(32), ok: true, answer: w.reason }])
+    const pane = await acceptancePane($, await $.ui.mount(BAND), 'MG677R')
+    await pane.press({ key: 'why-MG677R-0' })
+    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain(`  ${w.reason}`)
+    expect(w.reasonPrompts).toHaveLength(1)
+    // Asked by the pane, in another language, the prompt differs in that alone.
+    w.files.set(SETTINGS, JSON.stringify({ language: 'Русский' }))
+    await pane.press({ key: 'why-MG677R-0' })
+    expect(w.reasonPrompts[1]).toBe(w.reasonPrompts[0]!.replace('Deutsch', 'Русский'))
+  })
+
+  for (const other of ['MG677R', 'K7P2QX']) {
+    test(`the pane open on ${other} stays as it is, marks and all, and nothing is written`, async ($, on) => {
+      const w = await open($, on)
+      const pane = await acceptancePane($, await $.ui.mount(BAND), other)
+      if (other === 'MG677R') await pane.press({ key: 'now-MG677R-0' })
+      const texts = async () => (await pane.findAll({ type: 'Text' })).map(x => x.text)
+      const before = await texts()
+      const written = () => w.ran.filter(r => r[0] === 'jaira' && ['note', 'set', 'move', 'dod'].includes(r[1]!) && !r.includes('--dry-run'))
+      await press(w, ask('translate'), ask('explain', { id: 'b'.repeat(32) }))
+      expect(told(w).map(x => x.ok)).toEqual([true, true])
+      expect(await texts()).toEqual(before)
+      expect(written()).toEqual([])
+      if (other !== 'MG677R') return
+      // Execute there carries out the marks set before, in the original words.
+      await pane.press({ key: 'execute-MG677R' })
+      await w.clock.settle()
+      expect(written().map(r => r.join(' ')).join('\n')).toContain(EDGE)
+      expect(written().map(r => r.join(' ')).join('\n')).not.toContain('Kein Test.')
+    })
+  }
+
+  test('Execute from the phone after Translate writes the original onto the ticket', async ($, on) => {
+    const w = await open($, on)
+    await press(w, ask('translate'))
+    w.decisions = [{ id: 'c'.repeat(32), ticket: 'MG677R', choices: [{ text: EDGE, choice: 'now' }], seen: [], typed: '' }]
+    await w.clock.advance(10_000)
+    await w.clock.settle()
+    const notes = ran(w, 'jaira', 'note', 'MG677R').map(r => r[3]).join('\n')
+    expect(notes).toContain(EDGE)
+    expect(notes).not.toContain('Kein Test.')
+  })
+
+  const REFUSED: [string, object, (w: World) => void, string][] = [
+    ['no language set', ask('translate'), w => { w.files.delete(SETTINGS) }, SETTINGS],
+    ['the model gives no translation', ask('translate'), w => { w.modelDown = true }, 'No translation came back'],
+    ['the model breaks off', ask('translate'), w => { w.modelThrows = true }, 'No translation came back'],
+    ['the model gives no sentence', ask('explain'), w => { w.reason = undefined }, 'no explanation came back'],
+    ['a note the review does not hold', ask('explain', { text: 'write me a poem' }), () => {}, 'not in the review any more'],
+    ['a ticket that waits for nobody here', ask('translate', { ticket: 'ZZZZZZ' }), () => {}, 'not on the list'],
+    ['a kind this cockpit does not know', ask('constructor'), () => {}, 'does not know this button'],
+    ['an answer the command line does not take', ask('translate'), w => { w.answerFits = 120 }, 'could not hand it over'],
+  ]
+  for (const [name, asked, set, why] of REFUSED) {
+    test(`said on the phone: ${name}`, async ($, on) => {
+      const w = await open($, on, set)
+      await press(w, asked)
+      expect(told(w).at(-1)!.ok).toBe(false)
+      expect(told(w).at(-1)!.answer).toContain(why)
+      if (name.startsWith('a ')) expect(w.modelCalls + w.reasonPrompts.length).toBe(0)
+    })
+  }
+
+  test('one slow answer holds up no other ask and no decision', async ($, on) => {
+    const w = await open($, on)
+    w.modelHeld = []
+    await press(w, ask('translate'), ask('explain', { id: 'b'.repeat(32) }))
+    expect(told(w).map(x => x.id)).toEqual(['b'.repeat(32)])
+    for (const go of w.modelHeld) go()
+    await w.clock.settle()
+    expect(told(w).map(x => x.id)).toEqual(['b'.repeat(32), 'a'.repeat(32)])
+  })
+
+  test('asked for every two seconds while a page is open, and never without one', async ($, on) => {
+    const w = await open($, on)
+    const decisions = () => ran(w, 'jaira', 'web', 'decisions', 'take').length
+    await w.clock.advance(60_000)
+    expect(takes(w)).toBe(0)
+    const before = decisions()
+    for (let i = 0; i < 6; i++) {
+      look(w)
+      await w.clock.advance(5_000)
+    }
+    expect(takes(w)).toBe(15)
+    expect(decisions() - before).toBe(3)
+    // The page went: the last look counts for fifteen seconds more at most.
+    await w.clock.advance(60_000)
+    const after = takes(w)
+    expect(after).toBeLessThanOrEqual(23)
+    await w.clock.advance(60_000)
+    expect(takes(w)).toBe(after)
+  })
+
+  test("a worker's session answers none", async ($, on) => {
+    const w = await open($, on)
+    await $.prompt.submit({ text: '/jaira-worker MG677R', origin: { kind: 'composer' }, wait: false })
+    await press(w, ask('translate'))
+    expect(takes(w)).toBe(0)
   })
 })

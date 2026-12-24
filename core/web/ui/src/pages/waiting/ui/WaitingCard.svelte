@@ -1,10 +1,14 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { asWritten, LABELS, type Asked, type Reader } from '../model/ask';
   import { CLASS_ORDER, NOTE_MARK, dodText, lightText, waited, type Card } from '../model/waiting';
 
   // decide draws the notes itself, each with its choices, where the person may
-  // decide here.
-  let { card, now, open, ontoggle, decide }: { card: Card; now: number; open: boolean; ontoggle: () => void; decide?: Snippet } = $props();
+  // decide here; ontranslate is there then too. tr reads the head's texts as
+  // translation, the last press on Translate, left them.
+  let { card, now, open, ontoggle, decide, tr = asWritten, translation, ontranslate }: {
+    card: Card; now: number; open: boolean; ontoggle: () => void; decide?: Snippet; tr?: Reader; translation?: Asked; ontranslate?: () => void;
+  } = $props();
 
   // "🔴 1 🟡 2": the notes by class, for the folded card.
   const marks = $derived(
@@ -14,8 +18,8 @@
 
 <article class={card.light.color}>
   <button class="head" aria-expanded={open} aria-controls="card-{card.key}" onclick={ontoggle}>
-    <span class="light"><span aria-hidden="true">●</span> {lightText(card.light)}</span>
-    <span class="title">{card.title}</span>
+    <span class="light"><span aria-hidden="true">●</span> {lightText(card.light, tr)}</span>
+    <span class="title">{tr(card.title)}</span>
     <span class="meta">
       <b>{card.id}</b>
       <span>{card.lane}{card.board ? ` (${card.board})` : ''}</span>
@@ -26,10 +30,16 @@
   </button>
   {#if open}
     <div class="body" id="card-{card.key}">
+      {#if ontranslate}
+        <button class="translate" disabled={translation?.state === 'asking'} onclick={ontranslate}>
+          {translation?.state === 'asking' ? LABELS.translating : translation?.state === 'done' ? LABELS.original : LABELS.translate}
+        </button>
+        {#if translation?.state === 'failed'}<p class="error" role="alert">{translation.answer}</p>{/if}
+      {/if}
       {#if card.isAsking}<p><b class="asks">Question:</b> {card.question}</p>{/if}
-      {#if card.goal}<p><b class="goal">Goal:</b> {card.goal}</p>{/if}
-      {#if card.what}<p><b class="done">Done:</b> {card.what}</p>{/if}
-      {#if card.why}<p><b class="asks">Why:</b> {card.why}</p>{/if}
+      {#if card.goal}<p><b class="goal">Goal:</b> {tr(card.goal)}</p>{/if}
+      {#if card.what}<p><b class="done">Done:</b> {tr(card.what)}</p>{/if}
+      {#if card.why}<p><b class="asks">Why:</b> {tr(card.why)}</p>{/if}
       {#if card.question && !card.isAsking}<p class="asks">? {card.question}</p>{/if}
       <p class="muted">{card.hunt} · review: {card.verdict || 'none yet'}</p>
       {#if card.notesLost}<p class="muted">The notes of that review were not kept: a later lane rewrote them.</p>{/if}
@@ -60,6 +70,10 @@
   .meta { display: flex; flex-wrap: wrap; gap: 0.1rem 0.75rem; color: var(--muted); font-size: 0.95rem; }
   .meta b { color: var(--text); font-family: ui-monospace, monospace; }
   .body { padding: 0 0.75rem 0.75rem; }
+  .translate { min-height: 44px; margin-bottom: 0.6rem; padding: 0.4rem 1rem; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+  .translate:disabled { opacity: 0.5; }
+  .translate:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .error { color: var(--error); }
   p { margin: 0 0 0.6rem; }
   .muted { color: var(--muted); }
   .goal { color: var(--accent); }

@@ -12,7 +12,7 @@ import (
 
 // signedPaths take a POST through the proxy: each answers only to a signature
 // or a one-time code, never to whoever merely reached the page.
-var signedPaths = map[string]bool{"/api/phone": true, "/api/phone/code": true, "/api/decisions": true}
+var signedPaths = map[string]bool{"/api/phone": true, "/api/phone/code": true, "/api/decisions": true, "/api/asks": true, "/api/asks/answers": true}
 
 var errPhoneOnly = errors.New("only a page opened through --allow-host over HTTPS decides about tickets")
 
@@ -114,6 +114,39 @@ func (s *Server) handleDecide(w http.ResponseWriter, r *http.Request) {
 		}
 		return now.Holds(d)
 	}))
+}
+
+func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request) {
+	var body phone.Signed
+	if !readBody(w, r, &body) {
+		return
+	}
+	answerPhone(w, s.Phones.SubmitAsk(body))
+}
+
+// PhoneAnswer is one ask on file and what became of it: waiting, taken or done.
+type PhoneAnswer struct {
+	ID     string `json:"id"`
+	State  string `json:"state"`
+	OK     bool   `json:"ok"`
+	Answer string `json:"answer"`
+}
+
+func (s *Server) handleAnswers(w http.ResponseWriter, r *http.Request) {
+	var body phone.Signed
+	if !readBody(w, r, &body) {
+		return
+	}
+	records, err := s.Phones.Answers(body)
+	if err != nil {
+		answerPhone(w, err)
+		return
+	}
+	out := make([]PhoneAnswer, 0, len(records))
+	for _, r := range records {
+		out = append(out, PhoneAnswer{ID: r.ID, State: r.State, OK: r.OK, Answer: r.Answer})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"answers": out})
 }
 
 func readBody(w http.ResponseWriter, r *http.Request, v any) bool {

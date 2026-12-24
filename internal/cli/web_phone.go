@@ -147,7 +147,9 @@ func newWebDecisionsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			out := map[string]any{"phones": len(phones), "decision": nil}
+			// Where the cockpit reads whether an unlocked page is open, and so
+			// whether 'web asks take' is worth starting.
+			out := map[string]any{"phones": len(phones), "decision": nil, "page_open_file": st.PageOpenFile()}
 			// A removed phone may have left a decision, which is closed here
 			// with the reason; without either there is nothing to look at.
 			records, err := st.Records()
@@ -173,6 +175,54 @@ func newWebDecisionsCmd() *cobra.Command {
 			}
 			if d != nil {
 				out["decision"] = map[string]any{"id": d.ID, "ticket": ticket.Handle(d.Ticket), "choices": d.Choices, "seen": d.Seen, "typed": d.Typed}
+			}
+			return emit(cmd.OutOrStdout(), out)
+		},
+	})
+	return cmd
+}
+
+// newWebAsksCmd is the cockpit's side of what the page asks it for; no person
+// types it. A queue of its own beside the decisions: a cockpit that knows no
+// asks takes none, and a decision that takes long holds none up.
+func newWebAsksCmd() *cobra.Command {
+	cmd := &cobra.Command{Use: "asks", Short: "What the page on a phone asks for, for the cockpit to answer", Hidden: true}
+	var ok bool
+	var answer string
+	done := &cobra.Command{
+		Use:   "done <id>",
+		Short: "Record the answer to an ask 'take' handed out",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			s, err := openStore()
+			if err != nil {
+				return err
+			}
+			return phoneFail(phonesOf(s).FinishAsk(args[0], ok, answer))
+		},
+	}
+	done.Flags().BoolVar(&ok, "ok", false, "it was done; without it, the answer says why not")
+	done.Flags().StringVar(&answer, "answer", "", "what the page gets")
+	cmd.AddCommand(done, &cobra.Command{
+		Use:   "take",
+		Short: "Hand out the oldest ask, its signature checked again; each one once",
+		Args:  noArgs(),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			s, err := openStore()
+			if err != nil {
+				return err
+			}
+			a, err := phonesOf(s).TakeAsk()
+			if err != nil {
+				return err
+			}
+			out := map[string]any{"ask": nil}
+			if a != nil {
+				handle := ""
+				if a.Ticket != "" {
+					handle = ticket.Handle(a.Ticket)
+				}
+				out["ask"] = map[string]any{"id": a.ID, "kind": a.Kind, "ticket": handle, "text": a.Text}
 			}
 			return emit(cmd.OutOrStdout(), out)
 		},

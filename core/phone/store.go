@@ -29,8 +29,8 @@ const (
 	UnclearAfter = 10 * time.Minute
 )
 
-// Store is the registered phones, the open code and the decisions of one
-// repository, in Dir.
+// Store is the registered phones, the open code, the decisions and the asks of
+// one repository, in Dir.
 type Store struct {
 	Dir string
 	// Now is the clock, for tests; nil is time.Now.
@@ -49,8 +49,10 @@ func (s *Store) path(name ...string) string {
 }
 
 func (s *Store) lock() (func(), error) {
-	if err := os.MkdirAll(s.path("decisions"), 0o700); err != nil {
-		return nil, err
+	for _, dir := range []string{"decisions", "asks"} {
+		if err := os.MkdirAll(s.path(dir), 0o700); err != nil {
+			return nil, err
+		}
 	}
 	return ticket.LockFile(s.path(".lock"))
 }
@@ -273,25 +275,34 @@ func (r Record) Unclear(now time.Time) bool {
 	return r.State == Taken && now.Sub(r.TakenAt) > UnclearAfter
 }
 
+func (r Record) filed() (string, time.Time) { return r.ID, r.Received }
+
 // Records lists the decisions on file, the oldest first. A file that cannot be
 // read is an error: a decision must not vanish.
-func (s *Store) Records() ([]Record, error) {
-	files, err := filepath.Glob(s.path("decisions", "*.json"))
+func (s *Store) Records() ([]Record, error) { return onFile[Record](s, "decisions") }
+
+// onFile lists the records in dir, the oldest first.
+func onFile[T interface{ filed() (string, time.Time) }](s *Store, dir string) ([]T, error) {
+	files, err := filepath.Glob(s.path(dir, "*.json"))
 	if err != nil {
 		return nil, err
 	}
-	var out []Record
+	var out []T
 	for _, f := range files {
-		var r Record
-		if err := s.read(&r, "decisions", filepath.Base(f)); err != nil {
+		var r T
+		if err := s.read(&r, dir, filepath.Base(f)); err != nil {
 			return nil, err
 		}
 		// Named by its file: what a copy says about itself decides nothing.
-		if r.ID+".json" == filepath.Base(f) {
+		if id, _ := r.filed(); id+".json" == filepath.Base(f) {
 			out = append(out, r)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Received.Before(out[j].Received) })
+	sort.SliceStable(out, func(i, j int) bool {
+		_, a := out[i].filed()
+		_, b := out[j].filed()
+		return a.Before(b)
+	})
 	return out, nil
 }
 
@@ -319,6 +330,14 @@ func (s *Store) Current() ([]Record, error) {
 // returns why not, wrapping ErrRefused.
 type Check func(Decision) error
 
+// signedNow refuses what was signed at another time than now.
+func signedNow(at int64, now time.Time) error {
+	if age := now.Sub(time.Unix(at, 0)); age > signedFor || age < -signedFor {
+		return refuse("this was signed at another time than now; press again")
+	}
+	return nil
+}
+
 // Submit files a decision for the cockpit.
 func (s *Store) Submit(in Signed, check Check) error {
 	phones, err := s.Phones()
@@ -330,8 +349,8 @@ func (s *Store) Submit(in Signed, check Check) error {
 	if err != nil {
 		return err
 	}
-	if age := now.Sub(time.Unix(d.At, 0)); age > signedFor || age < -signedFor {
-		return refuse("the decision was signed at another time than now; press Execute again")
+	if err := signedNow(d.At, now); err != nil {
+		return err
 	}
 	if err := check(d); err != nil {
 		return err

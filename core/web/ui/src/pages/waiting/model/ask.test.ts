@@ -1,0 +1,49 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { askPayload, keyOf, readerOf, settled, type Answer, type Asked } from './ask.ts';
+import { sign, type Open } from './passkey.ts';
+
+const pressed: Asked = { id: 'a', at: 100, isSent: true, state: 'asking', answer: '' };
+const got = (over: Partial<Answer>): Answer[] => [{ id: 'a', state: 'waiting', ok: false, answer: '', ...over }];
+
+// Every way it can end, and that it always does: the button works again.
+const ENDS: [string, Answer[] | string, number, Asked['state'], RegExp][] = [
+  ['answered', got({ state: 'done', ok: true, answer: 'why' }), 102, 'done', /^why$/],
+  ['answered after the page slept', got({ state: 'done', ok: true, answer: 'why' }), 900, 'done', /^why$/],
+  ['the cockpit says why not', got({ state: 'done', answer: 'No language is set.' }), 102, 'failed', /No language/],
+  ['just sent', got({}), 119, 'asking', /^$/],
+  ['no cockpit takes it', got({}), 120, 'failed', /No cockpit took it/],
+  ['being answered', got({ state: 'taken' }), 219, 'asking', /^$/],
+  ['no answer comes', got({ state: 'taken' }), 220, 'failed', /gave no answer/],
+  ['gone from the file', [], 102, 'failed', /not on file/],
+  ['another press answered', got({ id: 'b', state: 'done', ok: true }), 102, 'failed', /not on file/],
+  ['jaira web away for a moment', 'Failed to fetch', 119, 'asking', /^$/],
+  ['jaira web gone', 'Failed to fetch', 120, 'failed', /did not answer: Failed to fetch/],
+];
+for (const [name, answers, now, state, answer] of ENDS) {
+  test(`a press: ${name}`, () => {
+    const a = settled(pressed, answers, now);
+    assert.equal(a.state, state);
+    assert.match(a.answer, answer);
+  });
+}
+
+test('texts are read in the translation once it is there, others and the original as written', () => {
+  const done: Asked = { ...pressed, state: 'done', answer: JSON.stringify({ Login: 'Anmeldung' }) };
+  assert.deepEqual(['Login', 'constructor'].map(readerOf(done)), ['Anmeldung', 'constructor']);
+  for (const a of [undefined, pressed, { ...pressed, state: 'failed' as const, answer: 'x' }]) assert.equal(readerOf(a)('Login'), 'Login');
+});
+
+test('two notes, two tickets and a ticket that changed are presses of their own', () => {
+  assert.equal(new Set([keyOf('explain', 'T', 'a'), keyOf('explain', 'T', 'b'), keyOf('explain', 'U', 'a'), keyOf('translate', 'T', 's1'), keyOf('translate', 'T', 's2')]).size, 5);
+});
+
+// core/phone reads exactly these fields and refuses any other.
+test('what is signed names what it is', async () => {
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
+  const payload = askPayload('explain', 'T', 'note: a', 'a', 5);
+  assert.deepEqual(JSON.parse(payload), { id: 'a', kind: 'explain', ticket: 'T', text: 'note: a', at: 5 });
+  const signed = await sign({ session: {}, signer: pair.privateKey } as Open, 'ask', payload);
+  const holds = (as: string) => crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pair.publicKey, Uint8Array.from(atob(signed.signature), (c) => c.charCodeAt(0)), new TextEncoder().encode(`jaira-${as}-v1\n${payload}`));
+  assert.deepEqual([await holds('ask'), await holds('decision')], [true, false]);
+});

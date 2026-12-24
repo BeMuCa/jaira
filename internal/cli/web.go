@@ -183,7 +183,7 @@ Stop it with Ctrl-C.`,
 	cmd.Flags().IntVar(&port, "port", 0, "port on 127.0.0.1 to listen on (default: a free one)")
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "print the address but do not open a browser")
 	cmd.Flags().StringVar(&allowHost, "allow-host", "", "one more host name to answer, for reading only: the name a private proxy on this machine passes on")
-	cmd.AddCommand(newWebPhoneCmd(), newWebDecisionsCmd())
+	cmd.AddCommand(newWebPhoneCmd(), newWebDecisionsCmd(), newWebAsksCmd())
 	return cmd
 }
 

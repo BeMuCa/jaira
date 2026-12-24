@@ -450,6 +450,10 @@ func TestThePhonesPathsAnswerToAProofOnly(t *testing.T) {
 		want                      int
 	}{
 		{"no signature", name, "/api/decisions", name, origin, 409},
+		{"an ask without signature", name, "/api/asks", name, origin, 409},
+		{"a look without signature", name, "/api/asks/answers", name, origin, 409},
+		{"an ask from another origin", name, "/api/asks", name, []string{"Origin", "https://evil.example"}, 403},
+		{"a look from the page on loopback", name, "/api/asks/answers", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},
 		{"no code", name, "/api/phone/code", name, origin, 409},
 		{"no code to register with", name, "/api/phone", name, origin, 409},
 		{"a proxy that rewrites Host", name, "/api/decisions", "127.0.0.1:7420", append([]string{"X-Forwarded-For", "100.64.0.7"}, origin...), 409},

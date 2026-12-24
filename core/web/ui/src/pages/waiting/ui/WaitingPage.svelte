@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { fetchSync } from '@/entities/sync';
   import { clock } from '@/shared/lib';
-  import { fetchPhone, sendDecision } from '../api/phone';
+  import { fetchAnswers, fetchPhone, sendAsk, sendDecision } from '../api/phone';
   import { fetchWaiting } from '../api/waiting';
+  import { askPayload, keyOf, lookPayload, readerOf, settled, type Answer, type Asked, type Kind } from '../model/ask';
   import { carried, decidedText, isCockpitGone, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked, type PhoneInfo } from '../model/decide';
   import * as passkey from '../model/passkey';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
@@ -114,12 +115,15 @@
   async function readSession() {
     const o = await session.read((s) => here() < s.expires && !!phone?.phones.includes(s.phone));
     until = o?.session.expires;
+    // What the cockpit answered is read only with Face ID.
+    if (!o) asks = {};
     return o;
   }
 
   async function lock() {
     await session.lock();
     until = undefined;
+    asks = {};
     await readPhone();
   }
 
@@ -136,7 +140,7 @@
       throw new Error('The page is locked; unlock it with Face ID and press Execute again.');
     }
     try {
-      await sendDecision(await passkey.sign(o, payload));
+      await sendDecision(await passkey.sign(o, 'decision', payload));
       sent[card.key] = was;
     } catch (e) {
       // Refused because the ticket changed, mostly: show it as it is now.
@@ -145,6 +149,65 @@
     }
     await readPhone();
   }
+
+  // What the cockpit is asked for on this page, by keyOf.
+  let asks = $state<Record<string, Asked>>({});
+  const isAsking = $derived(Object.values(asks).some((a) => a.state === 'asking'));
+  const seconds = () => Date.now() / 1000;
+
+  async function ask(kind: Kind, ticket: string, of: string, text: string) {
+    const key = keyOf(kind, ticket, of);
+    if (asks[key]?.state === 'asking') return;
+    const a: Asked = { id: passkey.newId(), at: seconds(), isSent: false, state: 'asking', answer: '' };
+    asks[key] = a;
+    let next: Asked;
+    try {
+      const o = await readSession();
+      if (!o) return;
+      await sendAsk(await passkey.sign(o, 'ask', askPayload(kind, ticket, text, a.id, here())));
+      next = { ...a, isSent: true };
+    } catch (e) {
+      next = { ...a, state: 'failed', answer: (e as Error).message };
+    }
+    // Gone when the page was locked meanwhile.
+    if (asks[key]?.id === a.id) asks[key] = next;
+  }
+
+  const translate = (card: Card) => {
+    const key = keyOf('translate', card.key, card.stand);
+    if (asks[key]?.state === 'done') delete asks[key];
+    else void ask('translate', card.key, card.stand, '');
+  };
+
+  // Tells the cockpit that an unlocked page is open, so that it takes an ask
+  // at once, and fetches what it answered.
+  const LOOK_MS = 5_000;
+  const ASKING_MS = 1_000;
+  let looking = false;
+  async function look() {
+    if (looking || document.visibilityState !== 'visible') return;
+    looking = true;
+    try {
+      const o = await readSession();
+      if (!o) return;
+      const open = Object.entries(asks).filter(([, a]) => a.state === 'asking' && a.isSent);
+      let got: Answer[] | string;
+      try {
+        got = (await fetchAnswers(await passkey.sign(o, 'look', lookPayload(open.map(([, a]) => a.id), here())))).answers;
+      } catch (e) {
+        got = (e as Error).message;
+      }
+      for (const [key, a] of open) if (asks[key]?.id === a.id) asks[key] = settled(a, got, seconds());
+    } finally {
+      looking = false;
+    }
+  }
+  $effect(() => {
+    if (until === undefined) return;
+    const t = setInterval(look, isAsking ? ASKING_MS : LOOK_MS);
+    untrack(() => void look());
+    return () => clearInterval(t);
+  });
 
   // Asks what became of what was sent, and reads the list again once it is over.
   $effect(() => {
@@ -203,11 +266,14 @@
 
   <main>
     {#each shown as card (card.key)}
-      <WaitingCard {card} {now} open={open === card.key} ontoggle={() => (chosen = open === card.key ? null : card.key)}
+      {@const translation = asks[keyOf('translate', card.key, card.stand)]}
+      {@const tr = readerOf(translation)}
+      <WaitingCard {card} {tr} {translation} ontranslate={until !== undefined ? () => translate(card) : undefined} {now} open={open === card.key} ontoggle={() => (chosen = open === card.key ? null : card.key)}
         decide={until !== undefined && marks[card.key] ? form : undefined} />
       {#snippet form()}
         <DecideForm {card} bind:marks={marks[card.key]!} bind:typed={() => typed[card.key] ?? '', (v) => (typed[card.key] = v)}
-          blocked={isOnItsWay(lastOn(card.key))} onexecute={() => execute(card)} />
+          blocked={isOnItsWay(lastOn(card.key))} onexecute={() => execute(card)}
+          {tr} explained={(note) => asks[keyOf('explain', card.key, note)]} onexplain={(note) => void ask('explain', card.key, note, note)} />
       {/snippet}
     {:else}
       {#if readAt}<p class="empty">{cards.length === 0 ? 'Nothing waits for you.' : 'Nothing of this kind.'}</p>{:else if !error}<p class="empty">Loading…</p>{/if}

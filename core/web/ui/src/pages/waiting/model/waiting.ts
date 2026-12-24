@@ -96,9 +96,9 @@ export type Show = 'all' | 'acceptance' | 'questions';
 export const passes = (c: Card, show: Show) => show === 'all' || (show === 'questions') === (c.question !== '');
 
 // The light and its first reason, as the Acceptance pane writes them.
-export function lightText({ color, reasons }: Light): string {
+export function lightText({ color, reasons }: Light, tr = (text: string) => text): string {
   const first = reasons[0];
-  return `${t.light[color]}: ${first === undefined ? t.lightAccept : t.lightReason(first)}${reasons.length > 1 ? t.lightMore(reasons.length - 1) : ''}`;
+  return `${t.light[color]}: ${first === undefined ? t.lightAccept : tr(t.lightReason(first))}${reasons.length > 1 ? t.lightMore(reasons.length - 1) : ''}`;
 }
 
 export const dodText = ({ done, superseded, total }: Card['dod']) => (total === 0 ? 'no DoD checklist' : t.dodCount(done, total, superseded));

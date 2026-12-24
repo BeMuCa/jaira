@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { LABELS, type Asked, type Reader } from '../model/ask';
   import { CHOICES, choicesOf, planOf, SEEN_HEADING, type Marked } from '../model/decide';
   import { NOTE_MARK, type Card } from '../model/waiting';
 
-  let { card, marks = $bindable(), typed = $bindable(), blocked, onexecute }: {
+  // tr is only how the notes read here: what is signed is the card, as written.
+  let { card, marks = $bindable(), typed = $bindable(), blocked, onexecute, tr, explained, onexplain }: {
     card: Card; marks: Marked; typed: string; blocked: boolean; onexecute: () => Promise<void>;
+    tr: Reader; explained: (note: string) => Asked | undefined; onexplain: (note: string) => void;
   } = $props();
 
   let refusal = $state('');
@@ -33,13 +36,18 @@
 {#if card.notes.length > 0}
   <ul>
     {#each card.notes as note, i (i)}
+      {@const why = explained(note.text)}
       <li>
-        <p id="note-{card.key}-{i}">{NOTE_MARK[note.cls]} {note.text}</p>
+        <p id="note-{card.key}-{i}">{NOTE_MARK[note.cls]} {tr(note.text)}</p>
         <div role="group" aria-labelledby="note-{card.key}-{i}">
           {#each CHOICES as [choice, label] (choice)}
             <button class={choice} aria-pressed={choices[i] === choice} onclick={() => (marks.choices[i] = choice)}>{label}</button>
           {/each}
+          <button aria-describedby="note-{card.key}-{i}" disabled={why?.state === 'asking'} onclick={() => onexplain(note.text)}>{LABELS.explain}</button>
         </div>
+        {#if why}
+          <p class="why" class:error={why.state === 'failed'} role="status">{why.state === 'asking' ? LABELS.explaining : why.answer}</p>
+        {/if}
       </li>
     {/each}
   </ul>
@@ -62,6 +70,9 @@
   li { padding: 0.55rem 0; border-top: 1px solid var(--line); }
   li div { display: flex; gap: 0.5rem; }
   button { flex: 1 1 0; min-height: 44px; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+  button:disabled { opacity: 0.5; }
+  .why { margin: 0.5rem 0 0; }
+  .why:not(.error) { color: var(--muted); }
   button[aria-pressed='true'] { font-weight: 600; box-shadow: inset 0 0 0 2px var(--mark); }
   .accept { --mark: var(--ok); }
   .now { --mark: var(--error); }
@@ -75,6 +86,5 @@
   .changed { margin-bottom: 0.6rem; padding: 0.6rem 0.7rem; border: 1px solid var(--waiting); border-radius: 10px; }
   .changed button { width: 100%; }
   .execute { width: 100%; background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 600; }
-  .execute:disabled { opacity: 0.5; }
   button:focus-visible, textarea:focus-visible, .seen input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 </style>

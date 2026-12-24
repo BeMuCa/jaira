@@ -1543,12 +1543,25 @@ export function executionOf(items: readonly GapItem[], typed: string, acceptTo: 
 export type PhoneDecision = { id: string; ticket: string; choices: { text: string; choice: Choice }[]; seen: number[]; typed: string }
 
 // undefined where the answer is not that command's.
-export function phoneDecisionOf(takeJson: string): { hasPhones: boolean; decision?: PhoneDecision } | undefined {
-  const s = parse<{ phones?: number; decision?: (Partial<PhoneDecision> & { choices?: PhoneDecision['choices'] | null; seen?: number[] | null }) | null }>(takeJson)
+// pageOpenFile: where jaira keeps when an unlocked page was last open; none
+// from a jaira that knows no asks.
+export function phoneDecisionOf(takeJson: string): { hasPhones: boolean; pageOpenFile?: string; decision?: PhoneDecision } | undefined {
+  const s = parse<{ phones?: number; page_open_file?: string; decision?: (Partial<PhoneDecision> & { choices?: PhoneDecision['choices'] | null; seen?: number[] | null }) | null }>(takeJson)
   if (typeof s?.phones !== 'number') return undefined
   const d = s.decision
-  if (!d?.id || !d.ticket) return { hasPhones: s.phones > 0 }
-  return { hasPhones: s.phones > 0, decision: { id: d.id, ticket: d.ticket, choices: d.choices ?? [], seen: d.seen ?? [], typed: d.typed ?? '' } }
+  const known = { hasPhones: s.phones > 0, ...(s.page_open_file ? { pageOpenFile: s.page_open_file } : {}) }
+  if (!d?.id || !d.ticket) return known
+  return { ...known, decision: { id: d.id, ticket: d.ticket, choices: d.choices ?? [], seen: d.seen ?? [], typed: d.typed ?? '' } }
+}
+
+// What the page on a phone asks the cockpit for, off `jaira web asks take
+// --json`: ticket is '' and text is '' where the kind has none.
+export type PhoneAsk = { id: string; kind: string; ticket: string; text: string }
+
+// undefined where nothing is asked, or the answer is not that command's.
+export function phoneAskOf(takeJson: string): PhoneAsk | undefined {
+  const a = parse<{ ask?: Partial<PhoneAsk> | null }>(takeJson)?.ask
+  return a?.id && a.kind ? { id: a.id, kind: a.kind, ticket: a.ticket ?? '', text: a.text ?? '' } : undefined
 }
 
 // The review's notes with the choices made on a phone; undefined where the

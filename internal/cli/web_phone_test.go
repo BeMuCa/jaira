@@ -208,3 +208,58 @@ func TestPhonesAreListedAndRemoved(t *testing.T) {
 		t.Fatalf("removed twice: %s", out)
 	}
 }
+
+// A press on Translate: from the page to the cockpit and its answer back, and
+// nowhere on what anyone at the proxy may read.
+func TestAnAskReachesTheCockpitAndItsAnswerOnlyAnUnlockedPage(t *testing.T) {
+	b := newPhoneBoard(t)
+	id := strings.Repeat("a", 32)
+	in := b.device.Ask(b.open, phone.Ask{ID: id, Kind: "translate", Ticket: b.id, At: time.Now().Unix()})
+	if w := b.post("/api/asks", in); w.Code != 200 {
+		t.Fatalf("ask: %d %s", w.Code, w.Body)
+	}
+	if w := b.post("/api/asks", in); w.Code != 409 {
+		t.Fatalf("the same again: %d %s", w.Code, w.Body)
+	}
+	look := func() web.PhoneAnswer {
+		t.Helper()
+		w := b.post("/api/asks/answers", b.device.Look(b.open, phone.Look{IDs: []string{id}, At: time.Now().Unix()}))
+		var got struct{ Answers []web.PhoneAnswer }
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || w.Code != 200 || len(got.Answers) != 1 {
+			t.Fatalf("look: %d %s", w.Code, w.Body)
+		}
+		return got.Answers[0]
+	}
+	if got := look(); got.State != phone.Waiting {
+		t.Fatalf("without a cockpit: %+v", got)
+	}
+
+	// The cockpit learns from the decisions' take where to see that a page is open.
+	file, _ := jsonOf(t, b.dir, "web", "decisions", "take")["page_open_file"].(string)
+	var at time.Time
+	if raw, err := os.ReadFile(file); err != nil || json.Unmarshal(raw, &at) != nil || time.Since(at) > time.Minute {
+		t.Fatalf("%q: %s, %v", file, raw, err)
+	}
+
+	take := func() map[string]any {
+		a, _ := jsonOf(t, b.dir, "web", "asks", "take")["ask"].(map[string]any)
+		return a
+	}
+	if got := take(); got["id"] != id || got["kind"] != "translate" || got["ticket"] != ticket.Handle(b.id) || got["text"] != "" {
+		t.Fatalf("take = %v", got)
+	}
+	if again := take(); again != nil {
+		t.Fatalf("taken twice: %v", again)
+	}
+	b.cli("web", "asks", "done", id, "--ok", `--answer={"Mine":"-- Meins"}`)
+	if got := look(); got.State != phone.Done || !got.OK || got.Answer != `{"Mine":"-- Meins"}` {
+		t.Fatalf("answer = %+v", got)
+	}
+	r := httptest.NewRequest("GET", "/api/phone", nil)
+	r.Host = phoneHost
+	w := httptest.NewRecorder()
+	b.page.ServeHTTP(w, r)
+	if w.Code != 200 || strings.Contains(w.Body.String(), "Meins") {
+		t.Fatalf("read without Face ID: %d %s", w.Code, w.Body)
+	}
+}

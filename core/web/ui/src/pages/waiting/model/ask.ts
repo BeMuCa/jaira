@@ -1,0 +1,56 @@
+// What the page asks the cockpit for and what came back. The page knows
+// nothing itself: it files an ask, an open cockpit answers it with its own
+// code, and the page shows the answer.
+import { t } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
+
+export type Kind = 'translate' | 'explain';
+export const LABELS = { translate: t.translate, translating: t.translating, original: t.original, explain: t.explain, explaining: t.explaining };
+
+// One press. at is this phone's clock, in seconds; answer is what the cockpit
+// said, or why there is nothing.
+export interface Asked { id: string; at: number; isSent: boolean; state: 'asking' | 'done' | 'failed'; answer: string }
+
+// POST /api/asks/answers.
+export interface Answer { id: string; state: 'waiting' | 'taken' | 'done'; ok: boolean; answer: string }
+
+// The texts the phone signs, at the time on the computer's clock.
+export const askPayload = (kind: Kind, ticket: string, text: string, id: string, at: number) => JSON.stringify({ id, kind, ticket, text, at });
+export const lookPayload = (ids: readonly string[], at: number) => JSON.stringify({ ids, at });
+
+// A cockpit takes an ask within about two seconds; jaira hands none out that
+// is older than a minute.
+const TAKEN_S = 20;
+// A translation may take the cheap model a minute and a half.
+const ANSWERED_S = 120;
+const NOT_TAKEN = 'No cockpit took it. Open a Claude Code session with the jaira cockpit in this repository, or run jaira update there if one is open. Right after a phone was registered it may need a minute. Then press again.';
+
+// The press once the page looked: answers, or why it could not. Whatever goes
+// wrong ends it, so the button works again.
+export function settled(a: Asked, answers: readonly Answer[] | string, now: number): Asked {
+  const failed = (answer: string): Asked => ({ ...a, state: 'failed', answer });
+  const age = now - a.at;
+  if (typeof answers === 'string') return age < TAKEN_S ? a : failed(`jaira web did not answer: ${answers}`);
+  const found = answers.find((x) => x.id === a.id);
+  switch (found?.state) {
+    case 'done': return found.ok ? { ...a, state: 'done', answer: found.answer } : failed(found.answer);
+    case 'waiting': return age < TAKEN_S ? a : failed(NOT_TAKEN);
+    case 'taken': return age < ANSWERED_S ? a : failed('The cockpit took it and gave no answer; press again.');
+    default: return failed('The answer is not on file any more; press again.');
+  }
+}
+
+// Where a press is kept on the page. of tells two of one kind on one ticket
+// apart: the note, or for a translation the ticket's stand, so that one that
+// changed is offered anew.
+export const keyOf = (kind: Kind, ticket: string, of: string) => `${kind}\n${ticket}\n${of}`;
+
+export type Reader = (text: string) => string;
+export const asWritten: Reader = (text) => text;
+
+// Reads a ticket's texts in the translation that came back; one it does not
+// hold stays as written.
+export function readerOf(a: Asked | undefined): Reader {
+  if (a?.state !== 'done') return asWritten;
+  const texts = JSON.parse(a.answer) as Record<string, string>;
+  return (text) => (Object.hasOwn(texts, text) ? texts[text]! : text);
+}

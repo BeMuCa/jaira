@@ -2,7 +2,8 @@
 
 The page `/waiting` of `jaira web` shows what waits for you. A registered phone
 can also press Execute there: ok, fix or ticket on each review note, a text, and
-the cockpit on your computer carries it out as if you had pressed it there.
+the cockpit on your computer carries it out as if you had pressed it there. It
+can also translate a ticket and explain a note.
 
 ## Set it up
 
@@ -28,6 +29,16 @@ carries the decisions out.
   decision waits, until the 12 hours are over; the page says that too.
 - If the ticket changed since you saw it (lane, notes, review, a new commit),
   nothing is done, and the page says so.
+- **Translate** on an unlocked ticket shows its title, goal, what was done and
+  why, the light's reason and the review notes in your language; pressed again
+  it shows the original. The language is `"language": "Deutsch"`, or yours, in
+  `~/.jaira/settings.json` on the computer, the same the cockpit's own Translate
+  uses. Execute always writes the original words onto the ticket.
+- **Explain** beside a review note shows in one sentence why the note matters,
+  the one the cockpit's Acceptance pane shows for it.
+- Both are answered by the open cockpit, which takes a press within about two
+  seconds while the page is open and unlocked. Without one the page says so
+  after 20 seconds, and the button works again.
 - `jaira web phone ls` lists the phones, `jaira web phone rm <name>` removes one.
   Lost the phone? Remove it: what it signed and nobody carried out is refused.
 
@@ -38,6 +49,9 @@ carries the decisions out.
   what you chose, once.
 - The page's server checks the signature when it arrives; jaira checks it again
   when the cockpit takes the decision.
+- Translate and Explain are signed the same way, each press once, and their
+  answers go only to a page that is unlocked: without Face ID nobody makes your
+  cockpit ask a model.
 
 ## What does not
 
