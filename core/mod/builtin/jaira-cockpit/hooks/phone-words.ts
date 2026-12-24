@@ -13,10 +13,12 @@ const MAX_WORDS = 8
 // a colon where one comes soon, never ending on a mark: the rest is a tap away.
 export function inWords(text: string, max = MAX_WORDS): string {
   const words = text.replace(/^[\s\-–•*]+/, '').split(/\s+/).filter(x => x !== '')
-  if (words.length <= max) return words.join(' ')
-  const colon = words.findIndex((x, i) => i >= 2 && x.endsWith(':'))
+  const colon = words.length <= max ? -1 : words.findIndex((x, i) => i >= 2 && x.endsWith(':'))
   return words.slice(0, colon < 0 ? max : Math.min(max, colon + 1)).join(' ').replace(/[\s.,:;…–—(-]+$/, '')
 }
+// Why jaira refused, without the heading it opens with: 'cannot move X to Y:'
+// or any first line that only announces the reasons under it.
+const reasonIn = (why: string) => why.trim().replace(/^cannot move \S+ to [^\s:]+:\s*(?=\S)/, '').replace(/^[^\n]*:[ \t]*\n\s*(?=\S)/, '').split('\n')[0]!
 // A list of tickets in few words.
 const some = (ids: string) => {
   const all = ids.split(/,\s*/).filter(x => x !== '')
@@ -51,7 +53,7 @@ export const HEADS = {
   lookAgain: { look: 'look', head: 'Text has changed', line: () => 'Look again, your input is kept' },
   answerLeft: { look: 'look', head: 'Question has changed', line: () => 'Your answer may not have arrived' },
   // Refused.
-  refused: { look: 'bad', head: 'Not accepted', line: why => inWords(why) },
+  refused: { look: 'bad', head: 'Not accepted', line: why => inWords(reasonIn(why)) },
   needWhy: { look: 'bad', head: 'Not accepted', line: () => 'A blocker needs a reason' },
   nothingToFix: { look: 'bad', head: 'Not accepted', line: () => 'Nothing marked to fix' },
   needAnswer: { look: 'bad', head: 'Not sent', line: () => 'Type your answer first' },
