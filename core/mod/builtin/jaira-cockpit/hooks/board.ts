@@ -41,6 +41,9 @@ export type Waiting = {
   // end the work - a pull request, the signoff hold - and does a question
   // stop being what the ticket waits for.
   acceptEnds: boolean
+  // The board's lanes where a person only answers a question: a ticket that
+  // comes back from there was not up for acceptance (turnOf).
+  questionLanes: string[]
   // Whether an agent works acceptTo: only there does Accept hand the ticket
   // to a worker. Not where the work ends, a person answers, or no one works.
   acceptWakes: boolean
@@ -128,6 +131,9 @@ export function isPersons(lane: Lane): boolean {
   if (lane.human_exit === undefined && lane.requires_question === undefined) return PERSON_LANES.has(lane.id)
   return lane.human_exit === true || lane.requires_question === true
 }
+
+// A person's lane that takes a ticket only for an answer, never for acceptance.
+const isQuestionLane = (lane: Lane) => isPersons(lane) && lane.human_exit !== true && (lane.requires_question === true || lane.id === 'human')
 
 // Where Give back sends a ticket out of the person's lane `from`: walking
 // back along the board, the first lane an agent works that is neither fresh
@@ -339,6 +345,7 @@ export function snapshotOf(
       acceptIdle: next !== undefined && !next.agentic && next.terminal !== true && !isPersons(next),
       acceptWakes: next !== undefined && next.agentic && next.terminal !== true && !isPersons(next),
       backTo: backLaneOf(lanes, t.status),
+      questionLanes: lanes.filter(isQuestionLane).map(l => l.id),
       assignee,
       // Before a review there are no review notes; after a later round's
       // optimize lane rewrote review-gaps they are in the copy jaira kept.
@@ -1330,14 +1337,16 @@ export function returnedOf(showJson: string, isOldVerdict: boolean): Returned | 
 // being 1, and why it last went back; '' where it never did. One more with
 // each return a person made: every way to give back writes one of these two
 // notes, and an agent that takes a ticket back itself writes neither. A
-// question answered is no acceptance. The work's own rounds (Story.round)
+// question answered is no acceptance, in whatever words the answer came:
+// nothing out of one of questionLanes counts. The work's own rounds (Story.round)
 // count every loop of the agents and are another number.
 export type Turn = { round: number; lastBack: string }
-const PERSON_BACK = /^(?:Given back from [^:\n]+?|sent back to \S+ from [^:\n]+?):\s*/
+const PERSON_BACK = /^(?:Given back|sent back to \S+) from ([^\s:]+)[^:\n]*:\s*/
 
-export function turnOf(showJson: string): Turn {
+export function turnOf(showJson: string, questionLanes: readonly string[]): Turn {
   const reasons = notesIn(showJson).flatMap(([first = '', ...rest]) => {
-    if (!PERSON_BACK.test(first)) return []
+    const from = PERSON_BACK.exec(first)?.[1]
+    if (from === undefined || questionLanes.includes(from)) return []
     const lines = [first.replace(PERSON_BACK, ''), ...rest]
     const asked = askedIn(lines)
     if (ANSWERED.test(lines[0]!) || (asked?.isAnswer === true && asked.points.length === 0)) return []

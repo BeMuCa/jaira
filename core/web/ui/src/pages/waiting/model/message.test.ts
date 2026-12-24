@@ -72,6 +72,15 @@ test('a longer text is cut after its first words', () => {
 });
 
 const decided = (over: Partial<Decided>): Decided => ({ ticket: '01MAMHS19TA0PY979EXJRQ4TKC', state: 'done', received: '2026-12-24T17:00:00Z', moved: true, text: 'the whole text', ...over });
+test('a refusal says its reason, not the heading over it', () => {
+  const line = (what: string) => saidOf({ kind: 'refused', what }).line;
+  assert.equal(line('cannot move RQ4TKC to in-progress:\n  - the ticket changed on its ref'), 'the ticket changed on its ref');
+  assert.equal(line('cannot move RQ4TKC to done: an item is open'), 'an item is open');
+  assert.equal(line('2 gates refuse:\n- an item is open\n- no commit names it'), 'an item is open');
+  assert.equal(line('the definition of done is not met: criterion 3 is open'), 'the definition of done is not met');
+  assert.equal(line('cannot move RQ4TKC to done:'), 'cannot move RQ4TKC to done');
+});
+
 test('a decision: head, way, time and the whole text for the details', () => {
   const m = decidedMessage(decided({ ended: '2026-12-24T17:01:00Z', outcome: { kind: 'givenBack', from: 'signoff', to: 'in-progress', round: 2, notes: [{ kind: 'noWorker' }] } }), false, 'shop', 3);
   assert.deepEqual([m.ticket, m.round, m.said.head, m.said.line, m.from, m.to, m.at, m.details], ['RQ4TKC', 2, 'Given back', 'No worker started', 'signoff', 'in-progress', '2026-12-24T17:01:00Z', 'the whole text']);
@@ -80,9 +89,10 @@ test('a decision: head, way, time and the whole text for the details', () => {
   assert.deepEqual(head({ state: 'waiting' }), ['way', 'Sent', '', 3]);
   assert.deepEqual(head({ state: 'waiting' }, true), ['way', 'Sent', 'Open a cockpit in shop', 3]);
   assert.deepEqual(head({ state: 'taken' }), ['way', 'Working on it', '', 3]);
-  assert.deepEqual(head({ state: 'unclear' }), ['unsure', 'Unclear', 'Look at the ticket first', 3]);
-  assert.deepEqual(head({}), ['good', 'Ticket moved', '', 3]);
-  assert.deepEqual(head({ moved: false }), ['unsure', 'Unclear', 'Look at the ticket first', 3]);
+  // Over, perhaps in a round before the card's: no round is better than a wrong one.
+  assert.deepEqual(head({ state: 'unclear' }), ['unsure', 'Unclear', 'Look at the ticket first', undefined]);
+  assert.deepEqual(head({}), ['good', 'Ticket moved', '', undefined]);
+  assert.deepEqual(head({ moved: false }), ['unsure', 'Unclear', 'Look at the ticket first', undefined]);
 });
 
 test('a press that got lost is unclear where it starts something, else pressed again', () => {

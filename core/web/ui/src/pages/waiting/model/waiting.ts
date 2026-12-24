@@ -70,7 +70,7 @@ export function cardsOf(answer: Answer): Card[] {
     notes.sort((a, b) => CLASS_ORDER.indexOf(a.cls) - CLASS_ORDER.indexOf(b.cls));
     const hunt = huntOf(show);
     return [{
-      key: ticket.id, id: w.id, board, lane: w.lane, title: w.title, ...turnOf(show), since: ticket.updated_at ?? undefined,
+      key: ticket.id, id: w.id, board, lane: w.lane, title: w.title, ...turnOf(show, w.questionLanes), since: ticket.updated_at ?? undefined,
       light: lightOf(w, hunt, notes.map((n) => n.cls)),
       goal: story.goal, what: story.what, why: story.why,
       question: w.question, isAsking: waitsForAnswer(w),
