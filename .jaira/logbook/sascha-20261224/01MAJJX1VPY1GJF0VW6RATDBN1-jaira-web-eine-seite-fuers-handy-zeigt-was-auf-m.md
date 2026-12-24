@@ -1,7 +1,7 @@
 ---
 id: 01MAJJX1VPY1GJF0VW6RATDBN1
 title: "jaira web: eine Seite fuers Handy zeigt, was auf mich wartet, mit Accept und Give back"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -23,23 +23,44 @@ commits:
   - 644dd1b773546a339bbd70c7786f63b704cfb74b
   - ef5c2b19d656bbda753bc84def6cf8db5b4f5aed
   - bd07add3febb8e923cb3721b0518a5e1c62c2a07
+  - 8a33e54017d159f29e85c2a9f1952d4501695478
+  - 043acb4b30f068c41e3ad50b4894e97a5e97975a
 created-at: 2026-12-23T23:13:39Z
-updated-at: 2026-12-23T23:54:42Z
+updated-at: 2026-12-24T00:06:54Z
 updated-by: Sascha
 goal: "Eine Person oeffnet am Handy eine Seite von jaira web und sieht, welche Tickets auf sie warten, mit Notizen und Empfehlung. Erster Schnitt: nur lesen."
-claimed-by: NX2CFP-4150571
-claimed-at: 2026-12-23T23:17:20Z
+claimed-by: NX2CFP-618936
+claimed-at: 2026-12-23T23:56:57Z
 outcome-what: "jaira web hat unter /waiting eine Handy-Seite 'Waiting for me': eigene Tickets in Personen-Lanes aller Boards mit Ampel, Ziel, Was, Warum, Notizen, Empfehlung und Frage; was fehlt, wird genannt. --allow-host <name> laesst einen privaten Proxy lesen."
 outcome-why: "Am Handy war nicht zu sehen, was auf eine Person wartet; das Cockpit zeichnet nur im Terminal."
-outcome-resolves: "Punkte 2-9: eigene Adresse, Filter, Karten, Ampel ueber die Funktionen des Cockpits, nur lesend, Tests je Punkt. Runde 2 schliesst die Bughunt- und Critique-Funde."
-review-summary: "none"
-review-gaps: "nothing removed; core/board/gitignore.go worktrees() lists only paths, the new one needs branches and the board's directory, so the two stay apart"
-test-verdict: "pass: Delta seit 644dd1b77: vet, core/web, wintrap, internal/cli Web/Lanes/Brief mit -race gruen, npm test 45/45, Windows-Build"
-hunt-verdict: "fail: bughunt done at bd07add3f, 1 change (Blocker): Store.List gibt fuer mehrere Kopien denselben Zeiger, die Seite bricht weiter"
+outcome-resolves: "Punkte 2-9: eigene Adresse, Filter, Karten, Ampel ueber die Funktionen des Cockpits, nur lesend, Tests je Punkt. Alle Funde von Bughunt und Critique geschlossen."
+review-summary: "jaira web hat unter /waiting eine zweite Seite fuers Handy, oben auf der alten Seite verlinkt. Ein neuer reiner Lese-Endpunkt GET /api/waiting liefert die eigenen Tickets aller Boards, die in einer Lane einer Person liegen, das am laengsten unveraenderte zuerst; jedes Ticket einmal, auch wenn es in zwei Dateien liegt. Die Seite wertet sie mit den importierten Funktionen des Cockpits aus, darum sind Ampel und Notiz-Klassen dieselben; sie zeigt Ziel, Was, Warum, Notizen, Empfehlung und Frage und laesst sich nach Abnahme und Fragen filtern. Was nicht gelesen werden konnte, steht als Zeile auf der Seite. --allow-host <name> laesst genau einen weiteren Hostnamen lesen; Schreiben darueber wird mit 403 abgelehnt, gelauscht wird weiter nur auf 127.0.0.1."
+review-gaps: |-
+  note: limit: "waits" zaehlt ab der letzten Aenderung des Tickets, weil jaira den Eintritt in die Lane nicht festhaelt; steht so in der Hilfe
+  note: limit: ein Proxy, der Host auf 127.0.0.1 umschreibt und keinen X-Forwarded-Header setzt (nginx ohne weitere Einstellung), ist von einem lokalen Aufruf nicht zu unterscheiden; Browser haelt dann noch die Origin-Pruefung ab, einen Aufruf ohne Origin nicht - core/web/web.go guard; tailscale serve reicht den Hostnamen durch
+  note: elsewhere: core/mod/builtin/jaira-cockpit/hooks/register.tsx:804 fragt den Bughunt im Wurzelverzeichnis des Worktrees; liegt das Board in einem Unterordner, kann das Cockpit einen gueltigen Bughunt als veraltet zeigen, die neue Seite nicht - neues Ticket
+test-verdict: "pass: ganze Suite mit -race gruen (644dd1b77), Delta-Tests gruen am HEAD, npm test 45/45, dist gleich, Windows-Build; DoD 2-9 am Baum geprueft; Scratch-Boards: kaputte und doppelte Dateien, belegter Port exit 1, falscher Hostname exit 2, Schreiben 403; die Aenderung schreibt nichts"
+hunt-verdict: "pass: bughunt done at 8a33e5401, 0 change, 0 pre-existing; die 5 Funde der Runden davor sind behoben"
 round: 4
 back-from: testing
 back-by: lane
 back-count: 1
+review-verdict: "accept: alle Punkte der Definition of Done erfuellt, kein Blocker gefunden"
+review-round: 4
+review-verdict-gaps: |-
+  note: limit: "waits" zaehlt ab der letzten Aenderung des Tickets, weil jaira den Eintritt in die Lane nicht festhaelt; steht so in der Hilfe
+  note: limit: ein Proxy, der Host auf 127.0.0.1 umschreibt und keinen X-Forwarded-Header setzt (nginx ohne weitere Einstellung), ist von einem lokalen Aufruf nicht zu unterscheiden; Browser haelt dann noch die Origin-Pruefung ab, einen Aufruf ohne Origin nicht - core/web/web.go guard; tailscale serve reicht den Hostnamen durch
+  note: elsewhere: core/mod/builtin/jaira-cockpit/hooks/register.tsx:804 fragt den Bughunt im Wurzelverzeichnis des Worktrees; liegt das Board in einem Unterordner, kann das Cockpit einen gueltigen Bughunt als veraltet zeigen, die neue Seite nicht - neues Ticket
+review-check: |-
+  1. cd ~/projects/.worktrees/jaira-atdbn1
+  2. go run ./cmd/jaira web --no-open --port 7420 --allow-host phone.example - es erscheint die Adresse http://127.0.0.1:7420/ und eine Zeile, dass phone.example nur lesen darf
+  3. Im Browser http://127.0.0.1:7420/ oeffnen und oben auf "Waiting for me" klicken - die Seite /waiting zeigt deine wartenden Tickets, darunter ATDBN1, sobald es in signoff liegt
+  4. Die Karte ATDBN1 ansehen - oben die Ampel mit Grund, darunter Goal, Done, Why und die Notizen mit weissen und blauen Punkten
+  5. Auf "Questions" tippen - nur Tickets mit offener Frage bleiben, sonst steht dort "Nothing of this kind."
+  6. F12, Geraeteansicht, Breite 360 - nichts scrollt seitlich; dunkles Farbschema einschalten - alles bleibt lesbar
+  7. In einem zweiten Terminal: curl -s -o /dev/null -w "%{http_code}\n" -H "Host: phone.example" http://127.0.0.1:7420/api/waiting - 200
+  8. Dasselbe mit -X POST - 403; dasselbe mit "Host: evil.example" ohne POST - 403
+  9. Strg-C im ersten Terminal beendet die Seite
 ---
 
 # jaira web: eine Seite fuers Handy zeigt, was auf mich wartet, mit Accept und Give back
@@ -111,3 +132,10 @@ Offen in jedem Fall: wer nach Accept den Pull Request und nach Give back den Wor
 - **2026-12-23 23:53 · Sascha** — hunt report: 1 finding, 1 change (blocker), a note on ATDBN1 | read whole: none; read as a diff since 644dd1b77: internal/cli/web_waiting.go and its test, the waiting page (model, card, page), with their callers Store.List, refsync Ahead, HuntCoverage and /api/sync; the committed bundle was compared with a fresh build | not checked: Windows paths in the worktree list, no Windows here
 - **2026-12-23 23:53 · Sascha** — bughunt: done at bd07add3f - 1 finding (1 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/ATDBN1.md core/web/ui/dist/assets/index-3B2XKSBt.js core/web/ui/dist/assets/index-BnS-AZyc.css core/web/ui/dist/assets/index-C9ftKLd7.js core/web/ui/dist/assets/index-CRQE5koy.js core/web/ui/dist/assets/index-JL5MHJeB.js core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/app/styles.css core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/pages/waiting/api/waiting.ts core/web/ui/src/pages/waiting/index.ts core/web/ui/src/pages/waiting/model/waiting.test.ts core/web/ui/src/pages/waiting/model/waiting.ts core/web/ui/src/pages/waiting/ui/WaitingCard.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/waiting.go core/web/web.go core/web/web_test.go docs/COMMANDS.md internal/cli/tickets.go internal/cli/web.go internal/cli/web_source.go internal/cli/web_waiting.go internal/cli/web_waiting_test.go
 - **2026-12-23 23:54 · Sascha** — Runde 4: oncePerTicket entscheidet nach id statt nach Zeiger (Store.List gibt fuer Dateien hinter dem Ref denselben Zeiger mehrfach). Beispiel des Hunters auf einem Scratch-Board mit Remote nachgestellt: eine Karte statt keiner.
+- **2026-12-23 23:55 · Sascha** — waiting: Bughunt Runde 3 (Subagent) since 00:55
+- **2026-12-23 23:56 · Sascha** — hunt report: 0 findings | no module read whole; read as a diff since bd07add3f: internal/cli/web_waiting.go and internal/cli/web_waiting_test.go, with their callers Store.List, Store.newest and Syncer.Ahead; ran: go test ./internal/cli -run 'TestOncePerTicket|TestWebWaiting|TestTicketsTree|TestHuntIsRead' -race -count=3 (exit 0) | not checked: the full test suite and the page in a browser, neither changed by this diff. The hunter ran a plain 'jaira show' by mistake before reading its role and saw the goal and part of the context
+- **2026-12-23 23:56 · Sascha** — bughunt: done at 8a33e5401 - 0 findings (0 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/ATDBN1.md core/web/ui/dist/assets/index-3B2XKSBt.js core/web/ui/dist/assets/index-BnS-AZyc.css core/web/ui/dist/assets/index-C9ftKLd7.js core/web/ui/dist/assets/index-CRQE5koy.js core/web/ui/dist/assets/index-JL5MHJeB.js core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/app/styles.css core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/pages/waiting/api/waiting.ts core/web/ui/src/pages/waiting/index.ts core/web/ui/src/pages/waiting/model/waiting.test.ts core/web/ui/src/pages/waiting/model/waiting.ts core/web/ui/src/pages/waiting/ui/WaitingCard.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/waiting.go core/web/web.go core/web/web_test.go docs/COMMANDS.md internal/cli/tickets.go internal/cli/web.go internal/cli/web_source.go internal/cli/web_waiting.go internal/cli/web_waiting_test.go
+- **2026-12-23 23:56 · Sascha** — waiting: Review (neuer Agent) since 00:56
+- **2026-12-24 00:00 · Sascha** — review: done at 8a33e5401
+- **2026-12-24 00:01 · Sascha** — Teamlead 2026-12-24: angenommen im Auftrag von Alex (00:27, 'tickets nimmst du selbst mit --force an'). Selbst geprueft: Seite bei 390 px echt geladen, kein seitliches Scrollen; Lesen ueber --allow-host 200, Schreiben 403, fremder Host 403.
+- **2026-12-24 00:05 · Sascha** — report: /waiting in jaira web und --allow-host, 4 Commits plus der Merge von upstream/master, der waehrend meiner Gates in den Branch kam (nur verschobene Release-Notizen); nach origin/feat/atdbn1 gepusht, kein PR, keine Abnahmeseite, weil der Teamlead schon angenommen hat | done, context 339k of 1000k, cache warm 60 min | offen: der Bughunt-Pfad im Cockpit bei Board im Unterordner (register.tsx:804) hat noch kein Ticket
