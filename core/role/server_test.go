@@ -133,9 +133,12 @@ exec "` + filepath.Join(strings.SplitN(path, string(os.PathListSeparator), 2)[0]
 	// stands still when the test wants to kill it.
 	r.write(t, "bin/sleep", `#!/usr/bin/env bash
 if [ "$1" = 0 ]; then
+  # Park is read before the look is counted: who counts and then asks to park
+  # always gets one more look.
+  [ ! -e "$RIG/park" ] || set -- 600
   echo look >> "$RIG/looks"
-  [ -e "$RIG/park" ] || exit 0
-  : > "$RIG/parked"; set -- 600
+  [ "$1" != 0 ] || exit 0
+  : > "$RIG/parked"
 fi
 exec "`+sleep+`" "$@"
 `)
