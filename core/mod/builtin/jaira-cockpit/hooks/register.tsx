@@ -20,7 +20,7 @@ import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, wo
 import { HAIKU, HAIKU_ANSWER_TOKENS, HAIKU_RULES, HAIKU_TIMEOUT_MS, fitsHaiku, haikuPrompt, isFiled, isHaikuOn, isMeasured } from './haiku.ts'
 import { drawOverview, headRow, type OverviewTab } from './overview-pane.tsx'
 import {
-  acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, carriersOf, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf,
+  acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, workerStands, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf,
   workerLines, type Who, type Role, type SessionRecord, type Tab,
 } from './sessions.ts'
 import { executeRefusal, fieldTexts, filterWords, type Lost, overviewWords, t } from './texts.ts'
@@ -2626,8 +2626,8 @@ async function workersForPhone($: EngineInterface, share: number): Promise<Phone
   const by = await readWorkers($)
   const found = await read($, workersAtom)
   if (by === undefined || found === null) return { ok: false, answer: t.phoneNoBoard }
-  const carriers = carriersOf(await carrierInput($, by.boards, by.tabs, share))
-  const workers = workerRows(found, await read($, workersSinceAtom), await read($, workersReportsAtom), carriers, await $.clock.now())
+  const stands = workerStands(await standsInput($, by.boards, by.tabs, share))
+  const workers = workerRows(found, await read($, workersSinceAtom), await read($, workersReportsAtom), stands, await $.clock.now())
   return stand($, 'overview-workers', { workers, missing: await read($, workersMissingAtom) })
 }
 
@@ -3194,8 +3194,8 @@ async function spawnWorker($: EngineInterface, script: string[], id: string, pla
   return { ok: false, err, parentWhy: 'no parent session reachable' }
 }
 
-// What carriersOf judges by. tabs: undefined where Herdr could not list them.
-async function carrierInput($: EngineInterface, boards: readonly Board[], tabs: Tab[] | undefined, share: number): Promise<Parameters<typeof carriersOf>[0]> {
+// What workerStands judges by. tabs: undefined where Herdr could not list them.
+async function standsInput($: EngineInterface, boards: readonly Board[], tabs: Tab[] | undefined, share: number): Promise<Parameters<typeof workerStands>[0]> {
   return {
     records: await readRecords($),
     repo: await project($),
@@ -3220,7 +3220,7 @@ async function workers($: EngineInterface, share: number): Promise<string> {
   if (board === null) return [self, t.workersNoBoard].filter(Boolean).join('\n')
   const { boards, missing } = await readBoards($, board.dir)
   const { tabs, listed } = await agentsOf($, board.dir)
-  const lines = workerLines(await carrierInput($, boards, listed ? tabs : undefined, share))
+  const lines = workerLines(await standsInput($, boards, listed ? tabs : undefined, share))
   return [self, lines.length === 0 ? t.workersNone : t.workersTitle, ...lines, ...missing.map(unread)].filter(Boolean).join('\n')
 }
 

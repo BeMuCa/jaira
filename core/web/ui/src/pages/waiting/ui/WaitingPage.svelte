@@ -267,7 +267,8 @@
       } catch (e) {
         got = (e as Error).message;
       }
-      if (typeof got !== 'string' && last.length > 0) {
+      // Not into a page locked meanwhile.
+      if (typeof got !== 'string' && last.length > 0 && until !== undefined) {
         hasLast = true;
         for (const x of got) if (x.kind !== undefined && isView(x.kind)) standFrom(x.kind, x.answer, 0);
       }

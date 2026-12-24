@@ -10464,7 +10464,9 @@ describe('the Overview on a phone', () => {
     await (await $.ui.mount(BAND)).press({ key: 'overview' })
     const p = await $.ui.mount(OVERVIEW)
     if (tab !== undefined) await p.press({ key: `overview-tab-${tab}` })
-    return (await p.findAll({ type: 'Text' })).map(x => x.text)
+    const texts = (await p.findAll({ type: 'Text' })).map(x => x.text)
+    await p.unmount()
+    return texts
   }
 
   test('Workers: every agent as the tab lists it, with context and cache as the workers tool says them', async ($, on) => {

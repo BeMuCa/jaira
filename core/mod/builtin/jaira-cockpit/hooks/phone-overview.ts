@@ -7,7 +7,7 @@ import type { Missing, Waiting } from './board.ts'
 import { heldLabel, isUnread, type Reports } from './filter.ts'
 import { body } from './frame.ts'
 import { durationOf, workerKey, type Overview, type Prs, type Worker } from './overview.ts'
-import type { Carrier } from './sessions.ts'
+import type { WorkerStand } from './sessions.ts'
 
 // One ask for each, so that a forge that answers late holds up no other.
 export type OverviewKind = 'overview-workers' | 'overview-board' | 'overview-prs' | 'overview-reports'
@@ -32,11 +32,11 @@ export type ReportsView = { reports: ReportRow[]; older: number }
 
 export type Views = { 'overview-workers': WorkersView; 'overview-board': BoardView; 'overview-prs': Prs; 'overview-reports': ReportsView }
 
-export function workerRows(workers: readonly Worker[], since: Readonly<Record<string, number>>, reports: Readonly<Record<string, string>>, carriers: readonly Carrier[], now: number): WorkerRow[] {
+export function workerRows(workers: readonly Worker[], since: Readonly<Record<string, number>>, reports: Readonly<Record<string, string>>, found: readonly WorkerStand[], now: number): WorkerRow[] {
   return workers.map(w => ({
     ...w,
     seen: durationOf(now - (since[workerKey(w)] ?? now)),
-    stands: carriers.find(c => c.ticket === w.id && c.role === w.role)?.stands ?? '',
+    stands: found.find(c => c.ticket === w.id && c.role === w.role)?.stands ?? '',
     report: reports[w.id] ?? '',
   }))
 }

@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { dateTime } from '@/shared/lib';
   import type { Asked } from '../model/ask';
-  import { ageOf, clockOf, heldFirst, HISTORY_DAYS, isFresh, PR_GROUPS, reportKey, stamp, TABS, theirsTitle, withBoard, words, type OverviewKind, type Row, type Stands, type Tab } from '../model/overview';
+  import { ageOf, clockOf, heldFirst, HISTORY_DAYS, isFresh, PR_GROUPS, reportKey, TABS, theirsTitle, withBoard, words, type OverviewKind, type Row, type Stands, type Tab } from '../model/overview';
 
   // now is on the computer's clock. askOf: the last press for a view, the
   // reports from the from-th on; onread asks the cockpit for it.

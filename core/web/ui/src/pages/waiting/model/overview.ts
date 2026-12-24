@@ -1,14 +1,13 @@
 // The cockpit's Overview, read only: what an open cockpit last said of each
 // view, and how old that is. The rows and the words are the cockpit's own.
 import { withBoard } from '../../../../../../mod/builtin/jaira-cockpit/hooks/board.ts';
-import { stamp } from '../../../../../../mod/builtin/jaira-cockpit/hooks/filter.ts';
 import { clockOf, HISTORY_DAYS, PR_GROUPS } from '../../../../../../mod/builtin/jaira-cockpit/hooks/overview.ts';
 import type { OverviewKind, ReportRow, ReportsView, Stand, Views, WorkerRow } from '../../../../../../mod/builtin/jaira-cockpit/hooks/phone-overview.ts';
 import { overviewWords, t } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
 
-export type { BoardView, OverviewKind, ReportsView, Stand, WorkerRow } from '../../../../../../mod/builtin/jaira-cockpit/hooks/phone-overview.ts';
-export type { Prs, Row } from '../../../../../../mod/builtin/jaira-cockpit/hooks/overview.ts';
-export { clockOf, HISTORY_DAYS, overviewWords as words, PR_GROUPS, stamp, withBoard };
+export type { OverviewKind, WorkerRow } from '../../../../../../mod/builtin/jaira-cockpit/hooks/phone-overview.ts';
+export type { Row } from '../../../../../../mod/builtin/jaira-cockpit/hooks/overview.ts';
+export { clockOf, HISTORY_DAYS, overviewWords as words, PR_GROUPS, withBoard };
 export const theirsTitle = t.theirs;
 
 export type Tab = 'workers' | 'queue' | 'prs' | 'log' | 'reports';
