@@ -47,6 +47,7 @@ func newSyncer(s *ticket.Store, name func(string) string) *refsync.Syncer {
 	y.IsMine = func(assignee string) bool {
 		return assignee != "" && coreidentity.IsMe(s.Root, assignee)
 	}
+	y.WhoIsMe = func() func(string) bool { return coreidentity.Matcher(s.Root) }
 	y.Name = name
 	s.Recorder = y
 	// And the same syncer supplies what the board can see without having a

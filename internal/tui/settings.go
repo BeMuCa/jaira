@@ -29,6 +29,9 @@ const (
 	// settingsActionLanguage steps the notes language through its choices
 	// in place, the same way.
 	settingsActionLanguage = "language"
+	// settingsActionTests switches which tests the board's lanes run, in
+	// place, the same way.
+	settingsActionTests = "tests"
 	// settingsActionNewTickets opens the lanes new tickets may be created in,
 	// inside this screen.
 	settingsActionNewTickets = "new-tickets"
@@ -74,6 +77,11 @@ var settingsEntries = []settingsEntry{
 		action: settingsActionLanguage,
 	},
 	{
+		name:   "Tests in the lanes",
+		desc:   "all: the whole suite in the first round of testing; affected: only the tests of what a ticket changes, the quick checks .jaira/tests-always names, and the whole suite once before the last ticket is accepted. For everybody on this board (.jaira/tests). enter switches",
+		action: settingsActionTests,
+	},
+	{
 		name:   "New tickets",
 		desc:   "which lanes of this board new tickets may be created in, and what they need there (new-tickets beside the lane files)",
 		action: settingsActionNewTickets,
@@ -115,6 +123,12 @@ type settingsScreen struct {
 	language    string
 	languageErr string
 
+	// tests is which tests the board's lanes run, testsSource where that
+	// came from, and testsErr what went wrong saving the last switch.
+	tests       string
+	testsSource string
+	testsErr    string
+
 	// board is the board shown, whose lanes New tickets is about; newTickets
 	// is that screen while it is open, newTicketsErr why it did not open.
 	board         string
@@ -126,7 +140,25 @@ func newSettingsScreen(root, board string) *settingsScreen {
 	cur := settings.Load()
 	s := &settingsScreen{days: cur.LogbookWindow(), dispatch: cur.DispatchMode(), root: root, board: board, language: string(cur.Language)}
 	s.readChatModel(cur)
+	s.tests, s.testsSource, _ = settings.TestsFor(root)
 	return s
+}
+
+// switchTests flips the board's tests file between all and affected and saves
+// at once. It reads the file again first, as stepChatModel does; a value that
+// is neither counts as all.
+func (s *settingsScreen) switchTests() string {
+	if s.root == "" {
+		return settingsActionNone
+	}
+	cur, _, _ := settings.TestsFor(s.root)
+	if err := settings.SetBoardTests(s.root, stepAfter(settings.TestsChoices, cur)); err != nil {
+		s.testsErr = err.Error()
+		return settingsActionNone
+	}
+	s.tests, s.testsSource, _ = settings.TestsFor(s.root)
+	s.testsErr = ""
+	return settingsActionNone
 }
 
 // readChatModel takes the board's chat model and the one that applies from
@@ -293,6 +325,9 @@ func (s *settingsScreen) key(k string) string {
 		if a == settingsActionLanguage {
 			return s.stepLanguage()
 		}
+		if a == settingsActionTests {
+			return s.switchTests()
+		}
 		if a == settingsActionNewTickets {
 			s.newTicketsErr = ""
 			if n, err := openNewTickets(s.root, s.board); err != nil {
@@ -346,6 +381,9 @@ func (s *settingsScreen) render(width, height int) string {
 			}
 			name += "  " + styMeta.Render(lang)
 		}
+		if e.action == settingsActionTests {
+			name += "  " + styMeta.Render(s.tests+" — "+s.testsSource)
+		}
 		sb.WriteString(truncate(lead+name, w) + "\n")
 		sb.WriteString(styMeta.Render("      "+wrap(e.desc, max(10, w-6), 6)) + "\n")
 		if e.action == settingsActionLogbookDays && s.err != "" {
@@ -359,6 +397,9 @@ func (s *settingsScreen) render(width, height int) string {
 		}
 		if e.action == settingsActionLanguage && s.languageErr != "" {
 			sb.WriteString(styErr.Render("      "+s.languageErr) + "\n")
+		}
+		if e.action == settingsActionTests && s.testsErr != "" {
+			sb.WriteString(styErr.Render("      "+s.testsErr) + "\n")
 		}
 		if e.action == settingsActionNewTickets && s.newTicketsErr != "" {
 			sb.WriteString(styErr.Render("      "+s.newTicketsErr) + "\n")
