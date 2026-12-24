@@ -38,8 +38,8 @@ import { answer as answerThread, answeredBy, answeredLate, answerLine, askKey, a
 // one shortened, /cockpit report);
 // the band above the prompt (tickets waiting for a person with Accept / Give
 // back / Explain / Discuss, context and cache, conversation threads); the
-// cache guard; the status line; the Overview and its Reports tab; the message pane for an
-// error or an explanation; metrics per session. Whatever needs a board — a
+// cache guard; the status line; the Overview and its Reports tab; the message
+// pane for an error or an explanation; metrics per session. Whatever needs a board — a
 // .jaira/ and jaira on PATH — stays out of sight without one; the rest works
 // in any project.
 //
@@ -2824,7 +2824,8 @@ async function clearQuestion($: EngineInterface, dir: string, id: string): Promi
   if (!cleared.ok) await fail($, `${t.answer} ${id}`, t.questionNotCleared(id, cleared), { kind: 'questionStays' })
 }
 
-// The Overview on a phone (WKMZ1K): what the pane's tabs read, and nothing changed by it - a report shown there stays unread here.
+// The Overview on a phone (WKMZ1K): what the pane's tabs read, and nothing
+// changed by it - a report shown there stays unread here.
 async function stand<K extends OverviewKind>($: EngineInterface, data: Views[K]): Promise<PhoneAnswer> {
   return { ok: true, answer: JSON.stringify({ session: await sessionId($), at: await $.clock.now(), data }) }
 }
