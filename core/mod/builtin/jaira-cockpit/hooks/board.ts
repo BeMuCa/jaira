@@ -945,59 +945,21 @@ export function pendingOf(boards: readonly Board[], named: readonly string[], wh
 // Whether a ticket's file is among these logbook paths: filed there from done.
 export const inLogbook = (paths: string, id: string): boolean => new RegExp(`(^"?|[\\\\/])\\.jaira[\\\\/]logbook[\\\\/].*[0-9A-Z]{20}${id}[-.]`, 'm').test(paths)
 
-// The forge jaira-role-pr would open a pull request on: `git config
-// jaira.forge` where it is set, else the host of origin. undefined where
-// neither settles it.
+// The forge origin is on, how gh or glab is told origin, and the host where the
+// tool needs that too. `jaira roles forge` settles it, for reap.sh and
+// jaira-role-pr as well: jaira.forge, ssh aliases and GitHub Enterprise are its
+// business. undefined where there is no origin or the answer is not one.
 export type Forge = 'github' | 'gitlab'
 
-export function forgeOf(forge: string, originUrl: string): Forge | undefined {
-  const on = forge.trim() || (/github\.com/i.test(originUrl) ? 'github' : /gitlab/i.test(originUrl) ? 'gitlab' : '')
-  return on === 'github' || on === 'gitlab' ? on : undefined
+export function originOf(forgeJson: string): { on: Forge; repo: string; host?: string } | undefined {
+  const v = parse<{ forge?: string; repo?: string; host?: string }>(withoutWarnings(forgeJson))
+  return (v?.forge === 'github' || v?.forge === 'gitlab') && v.repo ? { on: v.forge, repo: v.repo, host: v.host || undefined } : undefined
 }
 
-// A git remote URL taken apart, as core/pr's parseRemote does: the host,
-// without user or port, and the repository's path there without .git — for
-// https://, ssh://, git+ssh://, git:// and the scp form [user@]host:path,
-// whatever the user before the @ is called. A GitHub Enterprise remote often
-// reads alice@ghe.example.com:team/app.git, which gh cannot resolve as it
-// stands (XSGWPX). undefined where it names no host or no owner/repo.
-export function parseRemote(raw: string): { host: string; repo: string } | undefined {
-  const s = raw.trim()
-  let host: string
-  let path: string
-  const scheme = s.indexOf('://')
-  if (scheme > 0) {
-    const rest = s.slice(scheme + 3)
-    const slash = rest.indexOf('/')
-    if (slash < 0) return undefined
-    host = rest.slice(0, slash).replace(/^.*@/, '')
-    if (!host.endsWith(']')) host = host.replace(/:[^:]*$/, '')
-    path = rest.slice(slash + 1)
-  } else {
-    const colon = s.indexOf(':')
-    if (colon <= 0 || /[/\\]/.test(s.slice(0, colon))) return undefined
-    host = s.slice(0, colon).replace(/^.*@/, '')
-    // A drive letter, C:/repos/app, is no host.
-    if (host.length === 1) return undefined
-    path = s.slice(colon + 1)
-  }
-  path = path.replace(/^\/+|\/+$/g, '').replace(/\.git$/, '')
-  return host && path.includes('/') ? { host: host.toLowerCase(), repo: path } : undefined
-}
-
-// How gh is told the repository of origin: on a host other than github.com
-// as host/owner/repo — gh's own [HOST/]OWNER/REPO, which `gh repo view` and
-// --repo both take — with that host, which the answers' owner/repo then
-// carry again. github.com — every *.github.com, ssh.github.com among them —
-// and a URL that cannot be taken apart, go as they are: gh reads those itself.
-export function ghRepoOf(originUrl: string): { repo: string; host?: string } {
-  const r = parseRemote(originUrl)
-  return r === undefined || r.host === 'github.com' || r.host.endsWith('.github.com') ? { repo: originUrl } : { repo: `${r.host}/${r.repo}`, host: r.host }
-}
-
-// owner/repo as gh is to be told it on host.
-export function onHost(repo: string, host: string | undefined): string {
-  return host ? `${host}/${repo}` : repo
+// owner/repo as gh or glab is to be told it on host. Three parts are
+// group/sub/project to glab, so there it is an address.
+export function onHost(on: Forge, repo: string, host: string | undefined): string {
+  return !host ? repo : on === 'github' ? `${host}/${repo}` : `https://${host}/${repo}`
 }
 
 // Where a pull request of this branch would be, as jaira-role-pr settles it:
