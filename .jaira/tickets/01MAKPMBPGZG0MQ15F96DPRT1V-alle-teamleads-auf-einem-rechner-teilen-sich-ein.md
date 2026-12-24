@@ -1,7 +1,7 @@
 ---
 id: 01MAKPMBPGZG0MQ15F96DPRT1V
 title: Alle Teamleads auf einem Rechner teilen sich eine Worker-Grenze und eine Schlange fuer schwere Tests
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -25,7 +25,7 @@ related:
   - 01M5MNX3NGYBHKCQ2YBQ4N1B66
 commits: []
 created-at: 2026-12-24T09:38:03Z
-updated-at: 2026-12-24T13:07:23Z
+updated-at: 2026-12-24T13:08:01Z
 updated-by: Sascha
 claimed-by: NVV6MG-3588981
 claimed-at: 2026-12-24T12:52:13Z
@@ -33,7 +33,7 @@ outcome-what: "max-workers in ~/.jaira/settings.json limits the tickets with an 
 outcome-why: Two teamleads overloaded a 4-core server and had to agree on load by message.
 outcome-resolves: "Teamleads on one machine share its load through files and locks under ~/.jaira, without messages."
 review-summary: "none"
-review-gaps: "none: read 5057099a0..6af01134e for duplication, dead code, fluff and cost; nothing to remove"
+review-gaps: "read 6af01134e..4a5f90428 for duplication, dead code, fluff and cost: corrected the comment of endTree, nothing to remove; one ps a second runs only at a terminal"
 test-verdict: "pass: at 6af01134e core/settings, core/shipped, TestQueue*, TestEveryCommandIsDocumented, TestWorkerLimit* green, vet for three systems clean; by hand: killed run shown as running, both waiting ones say so and run after it, server-only broken settings give no refusal, top-level one does"
 hunt-verdict: "fail: bughunt done at 6af01134e, 1 blocker (closing the tab or Ctrl-C at a terminal leaves children with a group of their own running beside the next command), 1 edge (broken settings.json naming max-workers without plain quotes is no limit)"
 round: 5
@@ -154,3 +154,4 @@ angenommen:
 - **2026-12-24 13:02 · Sascha** — bughunt: done at 6af01134e - 2 findings (2 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/queue/lock_unix.go core/queue/lock_windows.go core/queue/queue.go core/queue/run_unix.go core/queue/run_windows.go core/release/notes/DPRT1V.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/run-lane.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/closetab_test.go core/role/reap_test.go core/role/workerlimit_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_test.go internal/cli/roles.go internal/cli/root.go
 - **2026-12-24 13:04 · Sascha** — how the blocker gets fixed: the terminal signals the command's root at the same moment as 'queue run', so a tree read afterwards has lost its root. At a terminal 'queue run' therefore reads the tree every second and keeps it, and passes it to the guard on its input. Ruled out: a pty of its own (far more code), marking by environment variable (macOS hides it). Remaining limit: a child with its own group started less than a second before the stop.
 - **2026-12-24 13:07 · Sascha** — hunt round 4 closed: Ctrl-C, closing the tab and kill -9 of a session leader end children with a group of their own (three new cases, red on 6af01134e); a broken settings.json that names max-workers in any spelling, UTF-16 included, stops a start. Remaining limit: at a terminal, a child with its own group started less than a second before the stop.
+- **2026-12-24 13:07 · Sascha** — critique, fifth pass over 6af01134e..4a5f90428: nothing to send back; the tree goes to the guard over the input it already watches, no second channel.

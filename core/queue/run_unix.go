@@ -167,12 +167,13 @@ func Guard(in io.Reader, command int) {
 	endTree(command, syscall.SIGTERM, found)
 }
 
-// endTree sends sig to root, to everything it started and to those in found, and SIGKILL to what
-// is still there after the grace. The process group alone is not enough:
-// timeout(1), setsid and a shell with job control give what they start a group
-// of its own. So the tree is read off ps, again and again, because a process
-// whose parent has ended is no longer below root; found once, it is remembered.
-// What left the tree before the stop, a daemon, is not part of the run.
+// endTree sends sig to root, to everything it started and to those in found,
+// and SIGKILL to what is still there after the grace. The process group alone
+// is not enough: timeout(1), setsid and a shell with job control give what they
+// start a group of its own. So the tree is read off ps, again and again,
+// because a process whose parent has ended is no longer below root; found once,
+// it is remembered. What left the tree before anybody read it, a daemon, is not
+// part of the run.
 func endTree(root int, sig syscall.Signal, found map[int]bool) {
 	// At a terminal root leads no group and is meant alone.
 	send := func(sig syscall.Signal) error {
