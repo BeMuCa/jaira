@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { projectHref, type Project } from '@/entities/project';
+  import type { Project } from '@/entities/project';
   import { fetchSync } from '@/entities/sync';
   import { Refused } from '@/shared/api';
   import { clock } from '@/shared/lib';
@@ -14,6 +14,8 @@
   import { reasonOn, translationOf, type Prepared } from '../model/prepared';
   import { draftOf, leftOver, NO_TICKET, questionKey, questionsIn, replyText, type Draft, type Question } from '../model/question';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
+  import { Button } from '@/shared/ui/button';
+  import * as Tabs from '@/shared/ui/tabs';
   import DecideForm from './DecideForm.svelte';
   import MessageCard from './MessageCard.svelte';
   import OverviewView from './OverviewView.svelte';
@@ -21,7 +23,9 @@
   import QuestionCard from './QuestionCard.svelte';
   import WaitingCard from './WaitingCard.svelte';
 
-  let { project }: { project: Project } = $props();
+  // isOverview: the cockpit's Overview, under #overview: a bookmark opens it,
+  // and Back leaves it. oncounted hears how many tickets the list holds.
+  let { project, isOverview, oncounted }: { project: Project; isOverview: boolean; oncounted: (n: number) => void } = $props();
 
   const REFRESH_MS = 60_000;
   // While a decision is on its way, what became of it is asked for sooner.
@@ -59,6 +63,7 @@
       // sit under a finger on its way to Execute.
       if (open !== undefined) chosen = open;
       cards = cardsOf(answer);
+      oncounted(cards.length);
       listedAt = from + ahead;
       for (const c of cards) marks[c.key] = carried(marks[c.key], c, open === c.key || !!typed[c.key]?.trim());
       // Marks and words stay through a refusal and a change, and go with the ticket.
@@ -241,9 +246,6 @@
     void ask('answer', '', questionKey(q), replyText(q, answer));
   }
 
-  // The cockpit's Overview, under #overview: a bookmark opens it, and Back
-  // leaves it.
-  let isOverview = $state(location.hash === '#overview');
   // What the cockpit last said of each view; raw, for the lists are long.
   let stands = $state.raw<Stands>({});
   // Whether jaira was asked for the last stands it kept, once per unlocking:
@@ -345,25 +347,17 @@
       for (const key of [QUESTIONS, PREPARED]) if (asks[key]?.state === 'asking') delete asks[key];
       void load();
     };
-    const go = () => { isOverview = location.hash === '#overview'; };
-    addEventListener('hashchange', go);
     document.addEventListener('visibilitychange', back);
     return () => {
       clearInterval(t);
-      removeEventListener('hashchange', go);
       document.removeEventListener('visibilitychange', back);
     };
   });
 </script>
 
-<svelte:head><title>{isOverview ? 'Overview' : 'Waiting for me'} – jaira</title></svelte:head>
-
-<div class="page">
-  <header>
-    <h1>{isOverview ? 'Overview' : 'Waiting for me'}</h1>
-    <span><a href={isOverview ? '#waiting' : '#overview'}>{isOverview ? 'Waiting' : 'Overview'}</a> <a href={projectHref('/', project.key)}>Epics</a></span>
-  </header>
-  {#if readAt && !isOverview}<p class="muted">{me} · read {clock(readAt)}</p>{/if}
+<div class="mx-auto max-w-3xl">
+  <h1>{isOverview ? 'Overview' : 'Waiting for me'}</h1>
+  {#if readAt && !isOverview}<p class="text-muted-foreground">{me} · read {clock(readAt)}</p>{/if}
   {#if error}
     <MessageCard message={messageOf({ kind: 'offline' }, `jaira web did not answer: ${error}.${readAt ? ' The list below may be out of date.' : ''}`, { at: new Date(now).toISOString() })} isAlert />
   {/if}
@@ -383,39 +377,38 @@
   {#if isOverview}
     {#if until !== undefined}
       <OverviewView {stands} now={now + ahead * 1000} askOf={(kind, before) => asks[viewKey(kind, before)]} onread={readView} onopen={openView} />
-    {:else if phone}<p class="empty">Unlock with Face ID to see what runs on the computer.</p>
-    {:else if readAt}<p class="empty">The Overview is shown only on a registered phone, under the name jaira web was given with --allow-host.</p>{/if}
+    {:else if phone}<p class="text-muted-foreground px-4 py-12 text-center">Unlock with Face ID to see what runs on the computer.</p>
+    {:else if readAt}<p class="text-muted-foreground px-4 py-12 text-center">The Overview is shown only on a registered phone, under the name jaira web was given with --allow-host.</p>{/if}
   {:else}
   {#if isLockedOut}<MessageCard message={messageOf({ kind: 'locked' }, 'Nothing was sent: the page is locked. Unlock it with Face ID and press again; what you typed is kept.')} isAlert />{/if}
   {#if until !== undefined}
-    <section aria-label="Questions from the chats">
+    <section class="mt-3" aria-label="Questions from the chats">
       {#each gone.slice(0, DECIDED_SHOWN) as [key, q] (key)}
         <MessageCard message={askedMessage(asks[key]!, q.ask.ticket ?? NO_TICKET, q.ask.question)} />
       {/each}
       {#each left as { key, ask, kept } (key)}
         <MessageCard message={messageOf({ kind: 'answerLeft' }, `${ask.question}\nThis question is no longer open in these words. Your answer to it is not known to have arrived:\n${kept.join('\n')}`, { ticket: ask.ticket ?? NO_TICKET })} />
-        <button class="again" onclick={() => delete drafts[key]}>Discard my answer</button>
+        <Button variant="outline" class="mb-3" onclick={() => delete drafts[key]}>Discard my answer</Button>
       {/each}
       {#if asks[QUESTIONS]?.state === 'failed'}
         <MessageCard message={messageOf({ kind: 'questionsUnread' }, `${questions ? 'The questions below may be out of date.' : 'The open questions of the chats are not known.'} ${asks[QUESTIONS].answer}`, { at: new Date(asks[QUESTIONS].at * 1000).toISOString() })} isAlert />
-        <button class="again" onclick={askQuestions}>Read the questions again</button>
-      {:else if questions === undefined}<p class="muted">Asking the cockpit for the open questions of the chats…</p>
-      {:else if questions.length === 0}<p class="muted">No question from the chats is open.</p>{/if}
+        <Button variant="outline" class="mb-3" onclick={askQuestions}>Read the questions again</Button>
+      {:else if questions === undefined}<p class="text-muted-foreground">Asking the cockpit for the open questions of the chats…</p>
+      {:else if questions.length === 0}<p class="text-muted-foreground">No question from the chats is open.</p>{/if}
       {#each questions ?? [] as q (questionKey(q))}
         <QuestionCard question={q} {now} asked={asks[answerKey(q)]} bind:draft={drafts[questionKey(q)]!} onsend={(answer) => send(q, answer)} />
       {/each}
     </section>
   {/if}
 
-  <nav aria-label="Filter">
+  <Tabs.Root bind:value={() => show, (v) => { show = v as Show; chosen = undefined; }} class="mt-4 gap-3">
+  <Tabs.List aria-label="Filter" class="w-full">
     {#each TABS as [key, label] (key)}
-      <button aria-pressed={show === key} onclick={() => { show = key; chosen = undefined; }}>
-        {label} {cards.filter((c) => passes(c, key)).length}
-      </button>
+      <Tabs.Trigger value={key}>{label} {cards.filter((c) => passes(c, key)).length}</Tabs.Trigger>
     {/each}
-  </nav>
+  </Tabs.List>
 
-  <main>
+  <Tabs.Content tabindex={-1} value={show} class="text-[length:inherit]">
     {#each shown as card (card.key)}
       {@const translation = asks[keyOf('translate', card.key, card.stand)]}
       {@const tr = readerOf(translation)}
@@ -430,28 +423,9 @@
           {tr} explained={(note) => asks[keyOf('explain', card.key, note)]} onexplain={(note) => explain(card, note)} />
       {/snippet}
     {:else}
-      {#if readAt}<p class="empty">{cards.length === 0 ? 'Nothing waits for you.' : 'Nothing of this kind.'}</p>{:else if !error}<p class="empty">Loading…</p>{/if}
+      {#if readAt}<p class="text-muted-foreground px-4 py-12 text-center">{cards.length === 0 ? 'Nothing waits for you.' : 'Nothing of this kind.'}</p>{:else if !error}<p class="text-muted-foreground px-4 py-12 text-center">Loading…</p>{/if}
     {/each}
-  </main>
+  </Tabs.Content>
+  </Tabs.Root>
   {/if}
 </div>
-
-<style>
-  .page { max-width: 640px; margin: 0 auto; font-size: 1rem; overflow-wrap: anywhere; }
-  header span { display: inline-flex; gap: 0.75rem; }
-  header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; }
-  h1 { margin: 0; font-size: 1.6rem; line-height: 1.15; }
-  a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: inherit; }
-  p { margin: 0.25rem 0; }
-  .muted { color: var(--muted); }
-  .empty { padding: 3rem 1rem; text-align: center; color: var(--muted); }
-  .again { min-height: 44px; margin-bottom: 0.6rem; padding: 0.4rem 1rem; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
-  section { margin-top: 0.75rem; }
-  nav { display: flex; gap: 0.5rem; margin: 0.75rem 0 1rem; }
-  nav button {
-    flex: 1 1 auto; min-height: 44px; padding: 0.4rem 0.3rem; font: inherit; color: inherit;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
-  }
-  nav button[aria-pressed='true'] { background: var(--text); border-color: var(--text); color: var(--bg); }
-  nav button:focus-visible, .again:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-</style>

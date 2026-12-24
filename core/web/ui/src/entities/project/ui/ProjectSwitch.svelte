@@ -1,4 +1,7 @@
 <script lang="ts">
+  import ChevronsUpDownIcon from '@lucide/svelte/icons/chevrons-up-down';
+  import { buttonVariants } from '@/shared/ui/button';
+  import * as Popover from '@/shared/ui/popover';
   import { projectHref } from '../model/address';
   import { elsewhereText } from '../model/elsewhere';
   import type { Project } from '../model/types';
@@ -9,37 +12,28 @@
   const elsewhere = $derived(elsewhereText(projects, current));
 </script>
 
-<!-- Links, not buttons: another project is another page, which can be shared. -->
-<details>
-  <summary>
-    <b>{here?.name ?? 'Choose a project'}</b>
-    {#if elsewhere}<span class="muted">{elsewhere}</span>{/if}
-  </summary>
-  <ul>
-    {#each projects as p (p.key)}
-      <li>
-        <a href={projectHref(location.pathname, p.key)} aria-current={p.key === current ? 'page' : undefined}>
-          <span>{p.name}</span>
-          {#if !p.error}<span class="count" class:some={p.waiting}>{p.waiting === null ? 'not counted' : `${p.waiting} waiting`}</span>{/if}
-        </a>
-        {#if p.error}<p class="error">Cannot be opened: {p.error}</p>{/if}
-        {#if p.problem}<p class="error">{p.waiting === null ? 'Not counted' : 'More may wait here'}: {p.problem}</p>{/if}
-      </li>
-    {/each}
-  </ul>
-</details>
-
-<style>
-  details { max-width: 640px; margin: 0 auto 0.75rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 1rem; overflow-wrap: anywhere; }
-  summary, a { min-height: 44px; box-sizing: border-box; padding: 0.55rem 0.8rem; cursor: pointer; }
-  summary .muted { display: inline-block; margin-left: 0.5rem; }
-  ul { margin: 0; padding: 0; list-style: none; }
-  li { border-top: 1px solid var(--line); }
-  a { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; color: inherit; text-decoration: none; }
-  a[aria-current] { font-weight: 600; background: var(--track); }
-  .muted, .count { color: var(--muted); }
-  .count { flex: none; }
-  .count.some { color: var(--waiting); }
-  .error { margin: 0; padding: 0 0.8rem 0.6rem; color: var(--error); white-space: pre-line; }
-  summary:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: 10px; }
-</style>
+<Popover.Root>
+  <Popover.Trigger class={buttonVariants({ variant: 'outline', class: 'h-auto min-h-11 w-full justify-between px-3 py-1.5 text-left whitespace-normal' })}>
+    <span class="min-w-0">
+      <span class="sr-only">Project:</span>
+      <span class="block truncate font-semibold">{here?.name ?? 'Choose a project'}</span>
+      {#if elsewhere}<span class="text-muted-foreground block text-xs font-normal">{elsewhere}</span>{/if}
+    </span>
+    <ChevronsUpDownIcon class="text-muted-foreground" aria-hidden="true" />
+  </Popover.Trigger>
+  <Popover.Content align="start" class="max-h-[70dvh] w-(--bits-popover-anchor-width) overflow-y-auto p-1 md:w-96">
+    <!-- Links, not buttons: another project is another page, which can be shared. -->
+    <ul class="text-base md:text-sm">
+      {#each projects as p (p.key)}
+        <li>
+          <a class="hover:bg-accent aria-[current]:bg-accent flex min-h-11 items-center justify-between gap-3 rounded-md px-2.5 py-1.5 aria-[current]:font-semibold" href={projectHref(location.pathname, p.key) + location.hash} aria-current={p.key === current ? 'page' : undefined}>
+            <span class="min-w-0">{p.name}</span>
+            {#if !p.error}<span class={['shrink-0 text-xs', p.waiting ? 'text-look' : 'text-muted-foreground']}>{p.waiting === null ? 'not counted' : `${p.waiting} waiting`}</span>{/if}
+          </a>
+          {#if p.error}<p class="text-destructive px-2.5 pb-2 text-sm whitespace-pre-line">Cannot be opened: {p.error}</p>{/if}
+          {#if p.problem}<p class="text-destructive px-2.5 pb-2 text-sm whitespace-pre-line">{p.waiting === null ? 'Not counted' : 'More may wait here'}: {p.problem}</p>{/if}
+        </li>
+      {/each}
+    </ul>
+  </Popover.Content>
+</Popover.Root>

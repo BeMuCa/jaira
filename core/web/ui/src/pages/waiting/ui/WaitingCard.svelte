@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { Button } from '@/shared/ui/button';
+  import { Root as CardRoot } from '@/shared/ui/card';
   import MessageCard from './MessageCard.svelte';
   import { askedMessage, asWritten, LABELS, stepText, type Asked, type Reader } from '../model/ask';
   import { CLASS_ORDER, NOTE_MARK, dodText, LAST_BACK, lightText, roundText, waited, type Card } from '../model/waiting';
@@ -14,6 +16,9 @@
     chatOf: (kind: Chat) => Asked | undefined; onchat: (kind: Chat) => void;
   } = $props();
 
+  const TONES = { green: 'tone-good', yellow: 'tone-look', red: 'tone-bad' } as const;
+  const NOTE_TONES = { blocker: 'border-l-bad', edge: 'border-l-look', limit: 'border-l-border', elsewhere: 'border-l-back' } as const;
+
   type Chat = 'explain-ticket' | 'discuss';
   // Discuss is about the ticket's question, as in the cockpit.
   const chats = $derived<[Chat, string][]>([['explain-ticket', LABELS.explainAll], ...(card.question ? [['discuss', LABELS.discuss] as [Chat, string]] : [])]);
@@ -24,13 +29,13 @@
   );
 </script>
 
-<article class={card.light.color}>
-  <button class="head" aria-expanded={open} aria-controls="card-{card.key}" onclick={ontoggle}>
-    <span class="which"><b>{card.id}</b> · {roundText(card.round)}</span>
-    {#if card.lastBack}<span class="back" class:whole={open}>↩ {LAST_BACK} {card.lastBack}</span>{/if}
-    <span class="light"><span aria-hidden="true">●</span> {lightText(card.light, tr)}</span>
-    <span class="title">{tr(card.title)}</span>
-    <span class="meta">
+<CardRoot size="sm" class="{TONES[card.light.color]} mb-3 gap-0 border-l-4 border-l-(--tone) py-0">
+  <button class="hover:bg-accent/50 focus-visible:ring-ring/50 grid w-full grid-cols-1 gap-1 rounded-r-xl p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-inset" aria-expanded={open} aria-controls="card-{card.key}" onclick={ontoggle}>
+    <span class="text-xl font-semibold"><b class="font-mono">{card.id}</b> · {roundText(card.round)}</span>
+    {#if card.lastBack}<span class={['text-back', !open && 'truncate']}>↩ {LAST_BACK} {card.lastBack}</span>{/if}
+    <span class="font-semibold"><span class="text-(--tone)" aria-hidden="true">●</span> {lightText(card.light, tr)}</span>
+    <span class="text-lg leading-snug font-semibold md:text-base">{tr(card.title)}</span>
+    <span class="text-muted-foreground flex flex-wrap gap-x-3 text-sm">
       <span>{card.lane}{card.board ? ` (${card.board})` : ''}</span>
       {#if card.since}<span>waits {waited(card.since, now)}</span>{/if}
       <span>{dodText(card.dod)}</span>
@@ -38,15 +43,15 @@
     </span>
   </button>
   {#if open}
-    <div class="body" id="card-{card.key}">
+    <div class="grid gap-2.5 px-3 pb-3" id="card-{card.key}">
       {#if ontranslate}
-        <div class="presses">
-        <button disabled={translation?.state === 'asking'} onclick={ontranslate}>
+        <div class="flex flex-wrap gap-2">
+        <Button variant="outline" disabled={translation?.state === 'asking'} onclick={ontranslate}>
           {translation?.state === 'asking' ? stepText(translation, LABELS.translating) : translation?.state === 'done' ? LABELS.original : LABELS.translate}
-        </button>
+        </Button>
         {#each chats as [kind, label] (kind)}
           {@const chat = chatOf(kind)}
-          <button disabled={chat?.state === 'asking'} onclick={() => onchat(kind)}>{chat?.state === 'asking' ? stepText(chat, 'starting…') : label}</button>
+          <Button variant="outline" disabled={chat?.state === 'asking'} onclick={() => onchat(kind)}>{chat?.state === 'asking' ? stepText(chat, 'starting…') : label}</Button>
         {/each}
         </div>
         {#if translation?.state === 'failed'}<MessageCard message={askedMessage(translation, card.id)} isAlert />{/if}
@@ -55,58 +60,20 @@
           {#if chat && chat.state !== 'asking'}<MessageCard message={askedMessage(chat, card.id, `${label}:`)} />{/if}
         {/each}
       {/if}
-      {#if card.isAsking}<p><b class="asks">Question:</b> {card.question}</p>{/if}
-      {#if card.goal}<p><b class="goal">Goal:</b> {tr(card.goal)}</p>{/if}
-      {#if card.what}<p><b class="done">Done:</b> {tr(card.what)}</p>{/if}
-      {#if card.why}<p><b class="asks">Why:</b> {tr(card.why)}</p>{/if}
-      {#if card.question && !card.isAsking}<p class="asks">? {card.question}</p>{/if}
-      <p class="muted">{card.hunt} · review: {card.verdict || 'none yet'}</p>
-      {#if card.notesLost}<p class="muted">The notes of that review were not kept: a later lane rewrote them.</p>{/if}
+      {#if card.isAsking}<p><b class="text-look">Question:</b> {card.question}</p>{/if}
+      {#if card.goal}<p><b class="text-back">Goal:</b> {tr(card.goal)}</p>{/if}
+      {#if card.what}<p><b class="text-good">Done:</b> {tr(card.what)}</p>{/if}
+      {#if card.why}<p><b class="text-look">Why:</b> {tr(card.why)}</p>{/if}
+      {#if card.question && !card.isAsking}<p class="text-look">? {card.question}</p>{/if}
+      <p class="text-muted-foreground">{card.hunt} · review: {card.verdict || 'none yet'}</p>
+      {#if card.notesLost}<p class="text-muted-foreground">The notes of that review were not kept: a later lane rewrote them.</p>{/if}
       {#if card.notes.length > 0 && !decide}
         <ul>
-          {#each card.notes as note, i (i)}<li class={note.cls}>{NOTE_MARK[note.cls]} {note.text}</li>{/each}
+          {#each card.notes as note, i (i)}<li class={['border-t border-l-4 py-2 pl-2.5', NOTE_TONES[note.cls]]}>{NOTE_MARK[note.cls]} {note.text}</li>{/each}
         </ul>
       {/if}
-      {#if card.recommendation}<p class="recommendation"><b>Recommendation:</b> {card.recommendation}</p>{/if}
-      {#if decide}<div class="decide">{@render decide()}</div>{/if}
+      {#if card.recommendation}<p class="bg-muted rounded-lg px-3 py-2"><b>Recommendation:</b> {card.recommendation}</p>{/if}
+      {#if decide}<div class="mt-1">{@render decide()}</div>{/if}
     </div>
   {/if}
-</article>
-
-<style>
-  article { margin-bottom: 0.75rem; background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--light); border-radius: 12px; }
-  .green { --light: var(--ok); }
-  .yellow { --light: var(--waiting); }
-  .red { --light: var(--error); }
-  .head {
-    display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; width: 100%; min-height: 44px; padding: 0.75rem; font: inherit; color: inherit;
-    text-align: start; background: none; border: none; border-radius: 12px; cursor: pointer; overflow-wrap: anywhere;
-  }
-  .head:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .light { font-weight: 600; }
-  .light span { color: var(--light); }
-  .title { font-size: 1.15rem; line-height: 1.3; font-weight: 600; }
-  .meta { display: flex; flex-wrap: wrap; gap: 0.1rem 0.75rem; color: var(--muted); font-size: 0.95rem; }
-  .which { font-size: 1.35rem; line-height: 1.2; font-weight: 600; }
-  .which b { font-family: ui-monospace, monospace; }
-  .back { color: var(--accent); }
-  .back:not(.whole) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .body { padding: 0 0.75rem 0.75rem; }
-  .presses { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.6rem; }
-  .presses button { min-height: 44px; padding: 0.4rem 1rem; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
-  .presses button:disabled { opacity: 0.5; }
-  .presses button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  p { margin: 0 0 0.6rem; }
-  .muted { color: var(--muted); }
-  .goal { color: var(--accent); }
-  .done { color: var(--ok); }
-  .asks { color: var(--ask); }
-  ul { list-style: none; margin: 0 0 0.6rem; padding: 0; }
-  li { padding: 0.55rem 0 0.55rem 0.6rem; border-top: 1px solid var(--line); }
-  li.blocker { box-shadow: inset 3px 0 var(--error); }
-  li.edge { box-shadow: inset 3px 0 var(--waiting); }
-  li.limit { box-shadow: inset 3px 0 var(--line); }
-  li.elsewhere { box-shadow: inset 3px 0 var(--accent); }
-  .decide { margin-top: 0.75rem; }
-  .recommendation { margin: 0; padding: 0.6rem 0.7rem; background: var(--track); border-radius: 8px; }
-</style>
+</CardRoot>

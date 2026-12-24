@@ -1,5 +1,7 @@
 <script lang="ts">
   import { clock } from '@/shared/lib';
+  import { Button } from '@/shared/ui/button';
+  import { Input } from '@/shared/ui/input';
   import MessageCard from './MessageCard.svelte';
   import { checkCode, sendPhone } from '../api/phone';
   import { isCockpitGone, type PhoneInfo } from '../model/decide';
@@ -51,12 +53,12 @@
 </script>
 
 {#if info.phones.length > 0}
-  <section>
+  <section class="my-3 flex items-center justify-between gap-3">
     {#if until === undefined}
-      <button class="main" disabled={busy || !isReady} onclick={() => press(onunlock)}>Unlock with Face ID to decide</button>
+      <Button size="lg" class="flex-1" disabled={busy || !isReady} onclick={() => press(onunlock)}>Unlock with Face ID to decide</Button>
     {:else}
       <p>Open until {clock(new Date(until * 1000).toISOString())}</p>
-      <button disabled={busy} onclick={() => press(onlock, 'keyKept')}>Lock</button>
+      <Button variant="outline" disabled={busy} onclick={() => press(onlock, 'keyKept')}>Lock</Button>
     {/if}
   </section>
   {#if until !== undefined && isCockpitGone(info)}
@@ -67,32 +69,16 @@
   <MessageCard message={messageOf({ kind: 'notRegistered' }, "This phone cannot decide yet, only read. To register it for every project, run 'jaira web phone add' on the computer.")} />
 {/if}
 {#if info.enrolling && checked}
-  <section>
-    <button class="main" disabled={busy} onclick={() => press(enrol)}>Register with Face ID</button>
+  <section class="my-3 flex items-center justify-between gap-3">
+    <Button size="lg" class="flex-1" disabled={busy} onclick={() => press(enrol)}>Register with Face ID</Button>
   </section>
 {:else if info.enrolling}
-  <form onsubmit={check}>
-    <label for="code">Register this phone for every project: the code from the computer</label>
-    <div>
-      <input id="code" bind:value={code} required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" />
-      <button class="main" disabled={busy}>Check code</button>
+  <form class="my-3" onsubmit={check}>
+    <label class="mb-1 block" for="code">Register this phone for every project: the code from the computer</label>
+    <div class="flex gap-2">
+      <Input class="font-mono" id="code" bind:value={code} required autocomplete="one-time-code" autocapitalize="characters" spellcheck={false} placeholder="ABCD-EFGH" />
+      <Button type="submit" disabled={busy}>Check code</Button>
     </div>
   </form>
 {/if}
 {#if error}<MessageCard message={error} isAlert />{/if}
-
-<style>
-  section, form div { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-  form { margin: 0.75rem 0; }
-  label { display: block; margin-bottom: 0.3rem; }
-  p { margin: 0.25rem 0; }
-  input {
-    flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0.4rem 0.7rem; box-sizing: border-box; font: inherit;
-    font-family: ui-monospace, monospace; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
-  }
-  button { min-height: 44px; padding: 0.4rem 1rem; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
-  button.main { background: var(--text); border-color: var(--text); color: var(--bg); }
-  section button.main { flex: 1 1 auto; }
-  button:disabled { opacity: 0.5; }
-  button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-</style>
