@@ -26,6 +26,8 @@ decide in. In the others it can read, and the page says so.
 
 Keep a Claude Code session with the jaira cockpit open in each such project: it
 carries out what you decide there, and nothing of another project.
+Two boards in one git repository show the same tickets, epics and counts, as
+`jaira list` does; phones, sessions, decisions and answers stay apart per board.
 
 ## Use it
 
