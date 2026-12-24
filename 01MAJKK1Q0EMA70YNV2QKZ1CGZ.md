@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:22:23Z
+updated-at: 2026-12-24T00:22:27Z
 updated-by: Sascha
 claimed-by: NX2CFP-778627
 claimed-at: 2026-12-24T00:02:36Z
@@ -38,7 +38,8 @@ claimed-at: 2026-12-24T00:02:36Z
   proof: core/phone/verify.go verify + passkey.ts open/lock; TestWhatIsNotSignedByThePhoneIsRefusedTwice (no session, expired, another passkey, another session key, another host, nobody verified)
 - [x] Die Unterschrift gilt einmal, kurz, und nur fuer dieses Ticket, diesen Commit und genau diese Auswahl; Wiederholen und veraenderter Inhalt werden abgelehnt; Test
   proof: core/phone/store.go Submit; TestASignatureCountsOnceAndShortly, 'the choice changed' in TestWhatIsNotSignedByThePhoneIsRefusedTwice
-- [ ] Ein Handy wird nur mit einem Einmalcode registriert, den die Person am Rechner anfordert; der Code verfaellt nach wenigen Minuten und Versuchen; registrierte Handys lassen sich auflisten und entfernen; Test
+- [x] Ein Handy wird nur mit einem Einmalcode registriert, den die Person am Rechner anfordert; der Code verfaellt nach wenigen Minuten und Versuchen; registrierte Handys lassen sich auflisten und entfernen; Test
+  proof: core/phone/store.go NewCode/openCode/Register, internal/cli/web_phone.go; TestACodeRegistersOnePhoneForAFewMinutesAndTries, TestPhonesAreListedAndRemoved
 - [ ] Das Cockpit prueft die Unterschrift selbst noch einmal, bevor es ausfuehrt, fuehrt jede Entscheidung hoechstens einmal aus und schreibt Ergebnis oder Grund der Weigerung zurueck; Test
 - [ ] Hat sich das Ticket seit dem Anzeigen geaendert (Lane, Commit, Notizen), wird nichts ausgefuehrt und die Seite sagt es; laeuft kein Cockpit, bleibt die Entscheidung liegen und die Seite sagt es; Test
 - [ ] Ohne --allow-host und ohne registrierten Passkey aendert sich an jaira web nichts; Hilfe, Release-Notiz und kurze Anleitung nennen auch die bekannte Grenze (jaira move --force)
