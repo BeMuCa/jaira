@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { carried, decidedText, isCockpitGone, marksOf, payloadOf, planOf, type Choice, type Decided } from './decide.ts';
+import { carried, choicesOf, decidedText, isCockpitGone, marksOf, outcomeOf, payloadOf, planOf, type Choice, type Decided } from './decide.ts';
 import { normalCode } from './passkey.ts';
 import { cardsOf, type Answer } from './waiting.ts';
 
@@ -48,8 +48,8 @@ for (const [name, c, choices, typed, summary, refusal] of EXAMPLES) {
 
 test('each class of note is preselected as in the cockpit', () => {
   const c = card({}, 'note: elsewhere: d\nnote: limit: c\nnote: edge: b\nblocker: a');
-  assert.deepEqual(c.notes.map((n, i) => [n.cls, marksOf(c).choices[i]]), c.notes.map((n) => [n.cls, n.choice]));
-  assert.equal(marksOf(c).choices[0], 'now');
+  assert.deepEqual(c.notes.map((n, i) => [n.cls, choicesOf(c, marksOf(c))[i]]), c.notes.map((n) => [n.cls, n.choice]));
+  assert.equal(choicesOf(c, marksOf(c))[0], 'now');
 });
 
 test('a ticked item lets it through', () => {
@@ -68,7 +68,7 @@ test('a ticket that changes under the marks: they stay with their notes, and not
   const noted = carried(marked, at('s2', 'note: edge: a\nnote: edge: b'), false);
   assert.deepEqual([noted.choices, noted.seen, noted.isChanged], [['accept', 'now'], [2], true]);
   const reviewed = carried(marked, at('s3', 'blocker: c\nnote: edge: b'), true);
-  assert.deepEqual([reviewed.choices, reviewed.isChanged], [['now', 'now'], true]);
+  assert.deepEqual([reviewed.choices, choicesOf(reviewed.card, reviewed), reviewed.isChanged], [[undefined, 'now'], ['now', 'now'], true]);
   // The same words twice are two notes.
   const twice = at('s1', 'note: edge: a\nnote: edge: a');
   assert.deepEqual(carried({ ...carried(undefined, twice, true), choices: ['now', 'accept'] }, { ...twice, stand: 's2' }, true).choices, ['now', 'accept']);
@@ -90,8 +90,15 @@ test('a preselection is not a mark: what changes it shows, unless the person cho
   // The same words, preselected another way: a class or a decision written meanwhile.
   const now = { ...card({}, gaps), stand: 's2' };
   now.notes = now.notes.map((n, i) => ({ ...n, choice: (['now', 'later'] as Choice[])[i]! }));
-  assert.deepEqual(carried(carried(undefined, old, true), now, true).choices, ['now', 'later']);
-  assert.deepEqual(carried({ ...carried(undefined, old, true), choices: ['accept', 'now'] }, now, true).choices, ['now', 'now']);
+  const shown = (m: ReturnType<typeof carried>) => choicesOf(m.card, m);
+  assert.deepEqual(shown(carried(carried(undefined, old, true), now, true)), ['now', 'later']);
+  const pressed = { ...carried(undefined, old, true), choices: ['accept', 'now'] as Choice[] };
+  assert.deepEqual(shown(carried(pressed, now, true)), ['accept', 'now'], 'pressed on what was preselected');
+
+  // A press holds however often the preselection comes and goes under it.
+  const first = carried({ ...carried(undefined, old, true), choices: ['now', undefined] }, now, true);
+  const back = carried({ ...first, isChanged: false }, { ...card({}, gaps), stand: 's3' }, false);
+  assert.deepEqual([shown(back), back.isChanged], [['now', 'accept'], true]);
 
   // Two items in the same words are two items; one closed meanwhile hands its tick to nobody.
   const item = (n: number) => ({ n, text: 'seen by a person: the page', state: 'todo', done: false });
@@ -129,4 +136,15 @@ test('what became of a decision, and a cockpit that is not there', () => {
 
 test('a code however it is typed', () => {
   assert.equal(normalCode(' abcd-ef gh'), 'ABCDEFGH');
+});
+
+test('what was sent about a ticket is over once its own decision is, not an older one', () => {
+  const at = Date.parse('2026-01-02T10:00:00Z') / 1000;
+  const d = (ticket: string, received: string, state: Decided['state'], moved: boolean): Decided => ({ ticket, received, state, moved, text: '' });
+  const older = d('A', '2026-01-02T09:59:00Z', 'done', true);
+  assert.equal(outcomeOf([older], 'A', at), undefined);
+  assert.equal(outcomeOf([older, d('B', '2026-01-02T10:00:01Z', 'done', true), d('A', '2026-01-02T10:00:00.5Z', 'taken', false)], 'A', at), undefined);
+  assert.equal(outcomeOf([older, d('A', '2026-01-02T10:00:00.5Z', 'done', true)], 'A', at), true);
+  // Refused, then decided from elsewhere: what was typed here was not carried out.
+  assert.equal(outcomeOf([d('A', '2026-01-02T10:00:00.5Z', 'done', false), d('A', '2026-01-02T10:05:00Z', 'done', true)], 'A', at), false);
 });

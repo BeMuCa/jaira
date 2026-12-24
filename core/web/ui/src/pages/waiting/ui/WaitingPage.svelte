@@ -4,7 +4,7 @@
   import { clock } from '@/shared/lib';
   import { fetchPhone, sendDecision } from '../api/phone';
   import { fetchWaiting } from '../api/waiting';
-  import { carried, decidedText, isCockpitGone, isOnItsWay, payloadOf, type Marked, type PhoneInfo } from '../model/decide';
+  import { carried, decidedText, isCockpitGone, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked, type PhoneInfo } from '../model/decide';
   import * as passkey from '../model/passkey';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
   import DecideForm from './DecideForm.svelte';
@@ -65,14 +65,14 @@
   let phone = $state<PhoneInfo>();
   // The computer's clock less this phone's, in seconds: signatures go by it.
   let ahead = 0;
-  // Not a $state: a proxy around the key would not be the key.
-  let opened: passkey.Open | undefined;
-  // Whether the browser's store has the say about the session: what one tab
-  // unlocks or locks there holds in all of them.
-  let isStored = true;
+  const session = passkey.sessionOf();
+  // The next session's key, made before the tap that asks for Face ID.
+  let ready = $state.raw<passkey.Ready>();
   let until = $state<number>();
   let marks = $state<Record<string, Marked>>({});
   let typed = $state<Record<string, string>>({});
+  // What was sent about a ticket and when, until it is known what became of it.
+  const sent: Record<string, { at: number; typed: string }> = {};
   const here = () => Math.floor(Date.now() / 1000 + ahead);
 
   const decided = $derived([...(phone?.decisions ?? [])].reverse());
@@ -83,7 +83,21 @@
     if (info.host !== location.hostname || !window.PublicKeyCredential) return;
     ahead = info.now - Date.now() / 1000;
     phone = info;
-    await session();
+    clearCarriedOut(info);
+    if (!(await readSession())) ready = await passkey.readyToOpen(here() + info.session_seconds);
+  }
+
+  // What was carried out is not sent a second time should the ticket return.
+  function clearCarriedOut(info: PhoneInfo) {
+    for (const [key, was] of Object.entries(sent)) {
+      const moved = outcomeOf(info.decisions, key, was.at);
+      if (moved === undefined) continue;
+      delete sent[key];
+      if (!moved) continue;
+      if (typed[key] === was.typed) delete typed[key];
+      const m = marks[key];
+      if (m) marks[key] = { ...m, ...marksOf(m.card) };
+    }
   }
 
   // Beside the list, never instead of it: without this one can still read.
@@ -91,27 +105,22 @@
   const readPhone = () => loadPhone().then(() => { phoneError = ''; }, (e: Error) => { phoneError = e.message; });
 
   async function unlock() {
-    if (!phone) return;
-    const o = await passkey.open(phone.host, phone.phones, here() + phone.session_seconds);
-    // A browser that stores nothing stays open until the page is reloaded.
-    isStored = await passkey.keep(o).then(() => true, () => false);
-    opened = o;
-    until = o.session.expires;
+    if (!phone || !ready) return;
+    await session.hold(await passkey.open(phone.host, phone.phones, ready));
+    ready = undefined;
+    await readSession();
   }
 
-  // The session as it is now: ended when its time or its phone is gone.
-  async function session(): Promise<passkey.Open | undefined> {
-    if (isStored) opened = await passkey.kept().catch(() => undefined);
-    if (opened && (here() >= opened.session.expires || !phone?.phones.includes(opened.session.phone))) await lock();
-    until = opened?.session.expires;
-    return opened;
+  async function readSession() {
+    const o = await session.read((s) => here() < s.expires && !!phone?.phones.includes(s.phone));
+    until = o?.session.expires;
+    return o;
   }
 
   async function lock() {
-    // A key that could not be deleted is not picked up again by this tab.
-    await passkey.lock().catch(() => { isStored = false; });
-    // Only now: a read of the store under way would have put it back.
-    opened = until = undefined;
+    await session.lock();
+    until = undefined;
+    await readPhone();
   }
 
   async function execute(card: Card) {
@@ -119,13 +128,16 @@
     if (!m || m.isChanged) return;
     // Put together before anything is waited for: what is signed is what the
     // person pressed on, whatever is read meanwhile.
-    const payload = payloadOf(card, m, typed[card.key] ?? '', passkey.newId(), here());
-    const o = await session();
+    const was = { at: here(), typed: typed[card.key] ?? '' };
+    const payload = payloadOf(card, m, was.typed, passkey.newId(), was.at);
+    const o = await readSession();
     if (!o) {
+      void readPhone();
       throw new Error('The page is locked; unlock it with Face ID and press Execute again.');
     }
     try {
       await sendDecision(await passkey.sign(o, payload));
+      sent[card.key] = was;
     } catch (e) {
       // Refused because the ticket changed, mostly: show it as it is now.
       void load();
@@ -175,7 +187,7 @@
 
   {#if phoneError}<p class="error" role="alert">Deciding on this phone does not work right now: {phoneError}</p>{/if}
   {#if phone}
-    <PhoneBar info={phone} {until} onunlock={unlock} onlock={lock} onregistered={readPhone} />
+    <PhoneBar info={phone} {until} isReady={ready !== undefined} onunlock={unlock} onlock={lock} onregistered={readPhone} />
     {#each decided.slice(0, DECIDED_SHOWN) as d (d.ticket + d.received)}
       <p class="decided" class:warn={d.state === 'unclear' || (d.state === 'done' && !d.moved)} role="status"><b>{d.ticket.slice(-6)}</b> {decidedText(d, isCockpitGone(phone))}</p>
     {/each}

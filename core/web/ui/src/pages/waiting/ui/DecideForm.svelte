@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CHOICES, planOf, SEEN_HEADING, type Marked } from '../model/decide';
+  import { CHOICES, choicesOf, planOf, SEEN_HEADING, type Marked } from '../model/decide';
   import { NOTE_MARK, type Card } from '../model/waiting';
 
   let { card, marks = $bindable(), typed = $bindable(), blocked, onexecute }: {
@@ -9,6 +9,7 @@
   let refusal = $state('');
   let busy = $state(false);
   const plan = $derived(planOf(card, marks, typed));
+  const choices = $derived(choicesOf(card, marks));
 
   async function execute() {
     refusal = plan.refusal ?? '';
@@ -36,7 +37,7 @@
         <p id="note-{card.key}-{i}">{NOTE_MARK[note.cls]} {note.text}</p>
         <div role="group" aria-labelledby="note-{card.key}-{i}">
           {#each CHOICES as [choice, label] (choice)}
-            <button class={choice} aria-pressed={marks.choices[i] === choice} onclick={() => (marks.choices[i] = choice)}>{label}</button>
+            <button class={choice} aria-pressed={choices[i] === choice} onclick={() => (marks.choices[i] = choice)}>{label}</button>
           {/each}
         </div>
       </li>

@@ -1,6 +1,10 @@
 // The phone's side of core/phone: Face ID signs a session key once, and that
 // key signs each decision. The key cannot be read out of the browser, not even
 // by this page; "Lock" deletes it.
+//
+// Safari asks for Face ID only straight inside a tap. So whatever takes time is
+// made ready before it, and open and register call the browser before they wait
+// for anything.
 
 const utf8 = (s: string) => new TextEncoder().encode(s);
 const sha256 = (s: string) => crypto.subtle.digest('SHA-256', utf8(s));
@@ -16,13 +20,20 @@ export const unbase64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCod
 export interface Session { phone: string; key: string; expires: number; auth_data: string; client_data: string; signature: string }
 export interface Open { session: Session; signer: CryptoKey }
 
+// A session key and what Face ID will sign for it.
+export interface Ready { pair: CryptoKeyPair; key: string; expires: number; challenge: ArrayBuffer }
+
 // expires is on the computer's clock, in seconds.
-export async function open(host: string, phones: readonly string[], expires: number): Promise<Open> {
+export async function readyToOpen(expires: number): Promise<Ready> {
   const pair = await crypto.subtle.generateKey(ES256, false, ['sign', 'verify']);
   const key = base64(await crypto.subtle.exportKey('spki', pair.publicKey));
+  return { pair, key, expires, challenge: await sha256(`jaira-session-v1\n${expires}\n${key}`) };
+}
+
+export async function open(host: string, phones: readonly string[], { pair, key, expires, challenge }: Ready): Promise<Open> {
   const got = (await navigator.credentials.get({
     publicKey: {
-      challenge: await sha256(`jaira-session-v1\n${expires}\n${key}`),
+      challenge,
       rpId: host,
       allowCredentials: phones.map((id) => ({ type: 'public-key', id: unbase64(id) })),
       userVerification: 'required',
@@ -39,15 +50,18 @@ export async function sign(o: Open, payload: string) {
   return { payload, signature, session: o.session };
 }
 
-// A new passkey made with a one-time code, as POST /api/phone takes it.
-export async function register(host: string, code: string) {
+export const registerChallenge = (code: string) => sha256(`jaira-register-v1\n${normalCode(code)}`);
+
+// A new passkey made with a one-time code and its registerChallenge, as POST
+// /api/phone takes it.
+export async function register(host: string, code: string, challenge: ArrayBuffer) {
   const made = (await navigator.credentials.create({
     publicKey: {
       rp: { id: host, name: 'jaira' },
       // A random user: a phone keeps one passkey per user and site, and a
       // second board behind the same name must not replace the first.
       user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'jaira', displayName: 'jaira' },
-      challenge: await sha256(`jaira-register-v1\n${normalCode(code)}`),
+      challenge,
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
       authenticatorSelection: { userVerification: 'required' },
       attestation: 'none',
@@ -71,13 +85,51 @@ function db<T>(work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
     opening.onupgradeneeded = () => opening.result.createObjectStore('session');
     opening.onerror = () => failed(opening.error);
     opening.onsuccess = () => {
-      const tx = opening.result.transaction('session', 'readwrite');
-      const asked = work(tx.objectStore('session'));
-      tx.oncomplete = () => { opening.result.close(); done(asked.result); };
-      tx.onabort = tx.onerror = () => { opening.result.close(); failed(tx.error); };
+      try {
+        const tx = opening.result.transaction('session', 'readwrite');
+        const asked = work(tx.objectStore('session'));
+        tx.oncomplete = () => { opening.result.close(); done(asked.result); };
+        tx.onabort = tx.onerror = () => { opening.result.close(); failed(tx.error); };
+      } catch (e) {
+        // Thrown in here it would reach nobody, and the promise never end.
+        opening.result.close();
+        failed(e);
+      }
     };
   });
 }
-export const keep = (o: Open) => db((s) => s.put(o, 'open'));
-export const lock = () => db((s) => s.delete('open'));
-export const kept = () => db<Open | undefined>((s) => s.get('open'));
+const store = {
+  keep: (o: Open) => db((s) => s.put(o, 'open')),
+  kept: () => db<Open | undefined>((s) => s.get('open')),
+  drop: () => db((s) => s.delete('open')),
+};
+
+// The open session as this tab has it. The browser's store has the say: what
+// one tab unlocks or locks there holds in all of them. A browser that stores
+// nothing stays open until the page is reloaded.
+export function sessionOf({ keep, kept, drop } = store) {
+  let opened: Open | undefined;
+  let isStored = true;
+  return {
+    // The session, ended when its time or its phone is gone.
+    async read(isValid: (s: Session) => boolean): Promise<Open | undefined> {
+      if (isStored) opened = await kept().catch(() => opened);
+      if (opened && !isValid(opened.session)) {
+        opened = undefined;
+        await drop().catch(() => undefined);
+      }
+      return opened;
+    },
+    async hold(o: Open) {
+      isStored = await keep(o).then(() => true, () => false);
+      opened = o;
+    },
+    // Throws, and stays open, when the key could not be deleted: a reload
+    // would find it again.
+    async lock() {
+      if (isStored) await drop().catch((e) => { throw new Error(`Still open: the browser did not delete the key (${e?.message ?? e}). Press Lock again, or run 'jaira web phone rm' on the computer.`); });
+      // Only now: a read of the store under way would have put it back.
+      opened = undefined;
+    },
+  };
+}

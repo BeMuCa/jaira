@@ -8,28 +8,29 @@ export type Choice = GapItem['choice'];
 export const CHOICES: readonly [Choice, string][] = [['accept', t.choiceOk], ['now', t.choiceFix], ['later', t.choiceTicket]];
 export const SEEN_HEADING = t.checkYourself;
 
-// The person's marks on a card: a choice per note, in the card's order, and
-// the numbers of the items ticked as seen.
-export interface Marks { choices: Choice[]; seen: number[] }
-export const marksOf = (card: Card): Marks => ({ choices: card.notes.map((n) => n.choice), seen: [] });
+// The person's marks on a card: the choice pressed on a note, in the card's
+// order, undefined where none was and the preselection stands; and the numbers
+// of the items ticked as seen.
+export interface Marks { choices: (Choice | undefined)[]; seen: number[] }
+export const marksOf = (card: Card): Marks => ({ choices: card.notes.map(() => undefined), seen: [] });
+export const choicesOf = (card: Card, marks: Marks): Choice[] => card.notes.map((n, i) => marks.choices[i] ?? n.choice);
 
 // The marks with the card they were made on. isChanged: the ticket changed
 // while the person had it before them, and they have not looked again; until
 // they have, nothing is signed.
 export interface Marked extends Marks { card: Card; isChanged: boolean }
 
-// The marks once card was read anew: preselected afresh, and on top of that only
-// what the person changed, for the notes and items that are still the same.
+// The marks once card was read anew: what the person pressed and ticked, for
+// the notes and items that are still the same.
 // isLooking: the card is open, or words are typed on it.
 export function carried(old: Marked | undefined, card: Card, isLooking: boolean): Marked {
-  const fresh = { ...marksOf(card), card, isChanged: false };
-  if (old === undefined) return fresh;
+  if (old === undefined) return { ...marksOf(card), card, isChanged: false };
   if (old.card.commit === card.commit && old.card.stand === card.stand) return old;
-  const pressed = old.card.notes.map((n, i) => ({ text: n.text, choice: old.choices[i]!, preselected: n.choice })).filter((p) => p.choice !== p.preselected);
-  const isTouched = old.seen.length > 0 || pressed.length > 0;
-  const choices = card.notes.map((n, i) => {
-    const at = pressed.findIndex((p) => p.text === n.text);
-    return at < 0 ? fresh.choices[i]! : pressed.splice(at, 1)[0]!.choice;
+  const isTouched = old.seen.length > 0 || old.choices.some((c) => c !== undefined);
+  const before = old.card.notes.map((n, i) => ({ text: n.text, choice: old.choices[i] }));
+  const choices = card.notes.map((n) => {
+    const at = before.findIndex((b) => b.text === n.text);
+    return at < 0 ? undefined : before.splice(at, 1)[0]!.choice;
   });
   const seen = old.seen.filter((n) => card.seen.some((s) => s.n === n && s.text === old.card.seen.find((o) => o.n === n)?.text));
   return { card, choices, seen, isChanged: old.isChanged || isLooking || isTouched };
@@ -44,7 +45,8 @@ export interface Plan {
 }
 
 export function planOf(card: Card, marks: Marks, typed: string): Plan {
-  const items = card.notes.map((n, i) => ({ ...n, choice: marks.choices[i] ?? n.choice }));
+  const choices = choicesOf(card, marks);
+  const items = card.notes.map((n, i) => ({ ...n, choice: choices[i]! }));
   const unticked = card.seen.filter((s) => !marks.seen.includes(s.n)).map((s) => s.text);
   const e = executionOf(items, typed, card.acceptTo, unticked.length, card.isAsking);
   return {
@@ -57,9 +59,10 @@ export function planOf(card: Card, marks: Marks, typed: string): Plan {
 // The text the phone signs. id is this press's own random number, at the time
 // on the computer's clock.
 export function payloadOf(card: Card, marks: Marks, typed: string, id: string, at: number): string {
+  const choices = choicesOf(card, marks);
   return JSON.stringify({
     id, ticket: card.key, commit: card.commit, stand: card.stand, at,
-    choices: card.notes.map((n, i) => ({ text: n.text, choice: marks.choices[i] ?? n.choice })),
+    choices: card.notes.map((n, i) => ({ text: n.text, choice: choices[i]! })),
     seen: marks.seen, typed,
   });
 }
@@ -91,4 +94,13 @@ export function decidedText(d: Decided, isGone: boolean): string {
     // passed one of several lanes. The text says which.
     case 'done': return `${d.moved ? 'Done' : 'The ticket is not through'}: ${d.text}`;
   }
+}
+
+// What became of the decision sent about a ticket at that time, on the
+// computer's clock: undefined until it is over, then whether the ticket moved.
+// decisions are the oldest first, and no second one is filed while one is on
+// its way, so the first since then is the one sent.
+export function outcomeOf(decisions: readonly Decided[], ticket: string, at: number): boolean | undefined {
+  const d = decisions.find((d) => d.ticket === ticket && Date.parse(d.received) / 1000 >= at);
+  return d?.state === 'done' ? d.moved : undefined;
 }

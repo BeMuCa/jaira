@@ -14,7 +14,7 @@ only there. With Tailscale:
 3. `jaira web phone add iPhone`, typed by you at a terminal. It prints a code,
    valid for 5 minutes and 5 tries.
 4. On the phone open `https://<machine>.<tailnet>.ts.net/waiting`, type the code,
-   press **Register**.
+   press **Check code**, then **Register with Face ID**.
 5. Press **Unlock with Face ID to decide**.
 
 Keep a Claude Code session with the jaira cockpit open in the repository: it
