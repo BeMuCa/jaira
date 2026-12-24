@@ -85,7 +85,7 @@ func TestLearn(t *testing.T) {
 	if e := plan(video); e.Measured || e.Expect != start(box) {
 		t.Errorf("before the first run: %+v", e)
 	}
-	k.learn(plan(video), Load{1, 10, 2}, box, false)
+	k.learn(plan(video), Load{1, 10, 2}, box, false, false)
 	if e := plan(video); e.Measured {
 		t.Errorf("a failed first run that took little was learned: %+v", e.Expect)
 	}
@@ -99,31 +99,52 @@ func TestLearn(t *testing.T) {
 		{Load{2, 1000, 150}, true, Load{5, 2500, 150}},
 		{Load{1, 5000, 3}, false, Load{5, 5000, 150}}, // failed: only more counts
 	} {
-		k.learn(plan(video), c.took, box, c.clean)
+		k.learn(plan(video), c.took, box, c.clean, false)
 		if e := plan(video); e.Expect != c.want || !e.Measured {
 			t.Errorf("after %+v: %+v, want %+v", c.took, e.Expect, c.want)
 		}
 	}
 
-	k.learn(plan(script), Load{7, 100, 5}, box, true)
+	// Given one core of a full machine, it still wants five, or all of it.
+	k.learn(plan(video), Load{1, 5000, 150}, box, true, true)
+	if e := plan(video); e.Expect.Cores != 5 {
+		t.Errorf("a crowded run is learned as %+v", e.Expect)
+	}
+	k.learn(plan(Entry{Kind: "render"}), Load{1, 900, 150}, box, true, true)
+	if e := plan(Entry{Kind: "render"}); e.Expect != (Load{start(box).Cores, 900, 150}) {
+		t.Errorf("a crowded first run is learned as %+v", e.Expect)
+	}
+
+	k.learn(plan(script), Load{7, 100, 5}, box, true, false)
 	if e := plan(script); e.Heavy() {
 		t.Error("five busy seconds made a small run heavy")
 	}
-	k.learn(plan(script), Load{7, 100, 60}, box, true)
+	k.learn(plan(script), Load{7, 100, 60}, box, true, false)
 	if e := plan(script); !e.Heavy() || e.Expect.Cores != 7 {
 		t.Errorf("a small run that was heavy is planned as %+v", e)
 	}
 	for i := 0; i < 9; i++ {
-		k.learn(plan(script), Load{0.1, 10, 60}, box, true)
+		k.learn(plan(script), Load{0.1, 10, 60}, box, true, false)
 	}
 	if e := plan(script); e.Heavy() {
 		t.Errorf("light nine times over and still heavy: %+v", e.Expect)
 	}
 	for i := 0; i < maxCommands+5; i++ {
-		k.learn(Entry{Command: fmt.Sprint(i)}, Load{7, 100, 60}, box, true)
+		k.learn(Entry{Command: fmt.Sprint(i)}, Load{7, 100, 60}, box, true, false)
 	}
 	if len(k.Commands) != maxCommands {
 		t.Errorf("%d commands kept, want %d", len(k.Commands), maxCommands)
+	}
+}
+
+func TestCrowded(t *testing.T) {
+	for _, c := range []struct {
+		busy, cores float64
+		want        bool
+	}{{8, 1, true}, {8, 7, false}, {4, 1, false}} {
+		if got := crowded(Machine{Cores: 8, Busy: c.busy}, Load{Cores: c.cores}); got != c.want {
+			t.Errorf("%+v: %v", c, got)
+		}
 	}
 }
 

@@ -38,8 +38,9 @@ const grace = 10 * time.Second
 // everything the command started: a test run is a tree, and ending only its
 // root left the tests running beside whoever came next. That holds for kill -9
 // too: guard is the command line of a process that calls Guard, to which the
-// command's process id is added. It holds slot's entry, and so its turn, along with this
-// process, so the next one waits, and sees for whom, until the tree is gone.
+// command's process id is added. It holds slot's entry, and so its turn, along
+// with this process, so the next one waits, and sees for whom, until the tree
+// is gone.
 // slot is nil inside another run. At a terminal the command stays in the group
 // the terminal sends Ctrl-C to, which it could not read from otherwise. What the
 // terminal sends ends the command at the same moment as it gets here, too late
@@ -68,9 +69,7 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 	if slot != nil && !slot.e.Heavy() {
 		nice = nicenessSmall
 	}
-	if now, err := syscall.Getpriority(syscall.PRIO_PROCESS, 0); err != nil || runtime.GOOS != "linux" || 20-now < nice {
-		_ = syscall.Setpriority(syscall.PRIO_PROCESS, 0, nice)
-	}
+	_ = syscall.Setpriority(syscall.PRIO_PROCESS, 0, nice)
 	if err := cmd.Start(); err != nil {
 		return 0, err
 	}

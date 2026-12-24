@@ -80,6 +80,9 @@ type Slot struct {
 	entry *os.File
 	meter meter
 	next  time.Time // since when nobody but the machine is in its way
+	// How often the command was looked at, and how often it had to share a
+	// full machine then.
+	looks, crowded int
 }
 
 // Acquire joins the line in dir and returns once it is e's turn. joined is
@@ -269,6 +272,10 @@ func (s *Slot) try() (line []Entry, me int, err error) {
 
 // report writes down what the command takes at the moment.
 func (s *Slot) report(used Load) {
+	s.looks++
+	if crowded(s.meter.read(), used) {
+		s.crowded++
+	}
 	if unlock, err := registry(s.dir); err == nil {
 		s.e.Used = used
 		_ = write(s.entry, s.e)
@@ -281,7 +288,7 @@ func (s *Slot) learn(took Load, clean bool) {
 	if unlock, err := registry(s.dir); err == nil {
 		k := readKnown(s.dir)
 		k.expect(&s.e, s.meter.last) // others may have ended meanwhile
-		k.learn(s.e, took, s.meter.last, clean)
+		k.learn(s.e, took, s.meter.last, clean, 2*s.crowded > s.looks)
 		_ = k.write(s.dir)
 		unlock()
 	}

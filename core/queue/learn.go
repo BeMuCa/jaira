@@ -77,22 +77,29 @@ func (k known) expect(e *Entry, m Machine) {
 	}
 }
 
-// learn takes in what e took. More counts at once, less only by a quarter: a
-// run that had to share the machine shows less than it wants. One that failed
-// or was stopped may have ended early, so it can only show more.
-func (k known) learn(e Entry, took Load, m Machine, clean bool) {
+// crowded says that a run taking used shares a machine without a free core: it
+// gets what is left then, not what it wants. One that fills it alone does not.
+func crowded(m Machine, used Load) bool {
+	return m.Busy >= 0.9*float64(m.Cores) && used.Cores < share*float64(m.Cores)
+}
+
+// learn takes in what e took. More counts at once, less only by a quarter. A
+// run that failed or was stopped may have ended early, so it can only show
+// more, and so can the cores of one on a crowded machine: planned with the
+// little they were given, ever more of a kind would start side by side.
+func (k known) learn(e Entry, took Load, m Machine, clean, crowded bool) {
 	l := e.Expect
-	towards := func(old, new float64) float64 {
-		if new >= old || !e.Measured && clean {
+	towards := func(old, new float64, whole bool) float64 {
+		switch {
+		case new >= old || whole && !e.Measured:
 			return new
-		}
-		if !clean {
+		case !whole:
 			return old
 		}
 		return old - (old-new)/4
 	}
-	l.Cores = towards(l.Cores, took.Cores)
-	l.MemMB = int(towards(float64(l.MemMB), float64(took.MemMB)))
+	l.Cores = towards(l.Cores, took.Cores, clean && !crowded)
+	l.MemMB = int(towards(float64(l.MemMB), float64(took.MemMB), clean))
 	if clean {
 		l.Seconds = took.Seconds
 		if e.Measured && e.Expect.Seconds > 0 {

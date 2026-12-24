@@ -16,15 +16,22 @@ related: []
 follows: 01MAKPMBPGZG0MQ15F96DPRT1V
 commits: []
 created-at: 2026-12-24T12:23:56Z
-updated-at: 2026-12-24T15:18:56Z
+updated-at: 2026-12-24T15:23:19Z
 updated-by: Sascha
 goal: "Tests, Videos und Builds aller Sessions lasten den Rechner gut aus, ohne ihn zu ueberladen: jaira kennt die Last jeder Art von Lauf und startet nur, was noch hineinpasst."
 claimed-by: NVV6MG-872276
 claimed-at: 2026-12-24T14:02:17Z
 question: ""
-outcome-what: "jaira queue plans heavy runs by the measured cores and memory of their kind (--as); small runs start at once; jaira queue shows load, place, wait and reason; role texts and docs name the kinds"
+outcome-what: "jaira queue plans heavy runs by the measured cores and memory of their kind (--as); small runs start at once; jaira queue shows load, place, wait and reason; role texts and docs name the kinds; cores measured on a crowded machine only raise the plan"
 outcome-why: "one line for every heavy run was the bottleneck: small runs waited up to 19 minutes on a machine with free cores"
-outcome-resolves: "all ten items, see their proofs; checked concurrency (admission only under registry.lock, race run green), error paths (failed or stopped runs only raise a value, broken loads.json is measured anew), unusual input (kind names, 200 commands kept), permissions (files 0600). Open: macOS and Windows are vetted, not run"
+outcome-resolves: "all ten items, see their proofs; both critique findings answered. Open: macOS and Windows are vetted, not run"
+review-summary: |-
+  core/queue/learn.go learn: cores measured while other programs filled the machine are what the run was given, not what it wants; a video that got one core is planned with one and three start together. Do not lower (or first-learn) cores from a run on a crowded machine
+  core/queue/run_unix.go Run: the Getpriority check is not needed, the kernel already refuses to raise a priority; call Setpriority alone
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Kleine Testlaeufe warten nicht hinter grossen: zweite, leichte Spur in 'jaira queue'
@@ -85,3 +92,5 @@ outcome-resolves: "all ten items, see their proofs; checked concurrency (admissi
 - **2026-12-24 15:02 · Sascha** — core/role: first run red, stopped by my own 8 minute limit on the loaded server, and TestServerWatchBringsTheRoundAfterAGiveBack failed in it (server_test.go:1071). This change touches only role texts there. waiting: the package again in two halves (background tasks of this session) since 15:02
 - **2026-12-24 15:15 · Sascha** — core/role in two halves: only three TestServerWatch* tests red, all 'what was said before is still remembered': quiet() in server_test.go:689 gives the watch 3 seconds. Two of them green on the base 893fad239, but run alone there, so that proves nothing yet. waiting: the same three on both versions at the same time (background tasks) since 15:15
 - **2026-12-24 15:18 · Sascha** — Existing flaw, not of this change and not fixed: TestServerWatch* in core/role fail on a loaded machine, because quiet() (server_test.go:689) gives the watch 3 seconds. Same code: red beside half the package, green twice each on their own.
+- **2026-12-24 15:19 · Sascha** — critique: 1) core/queue/learn.go learn: cores measured while other programs filled the machine are what the run was given, not what it wants; a video that got one core is planned with one and three start together. Do not lower (or first-learn) cores from a run on a crowded machine. 2) core/queue/run_unix.go Run: the Getpriority check is not needed, the kernel already refuses to raise a priority; call Setpriority alone
+- **2026-12-24 15:20 · Sascha** — critique round 1 answered: cores from a run that shared a full machine for more than half of its looks only ever raise the plan (learn.go crowded). Accepted limit: after ten minutes a heavy run with no other heavy one beside it starts even without enough free memory, because nobody may wait for ever. waiting: race run of core/queue and the TestQueue part of internal/cli (background tasks of this session) since 15:20
