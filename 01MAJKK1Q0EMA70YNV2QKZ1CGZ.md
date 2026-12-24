@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T01:15:47Z
+updated-at: 2026-12-24T01:15:51Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -128,3 +128,4 @@ core/web/ui/src/pages/waiting/model/waiting.ts reasonText/dodText/huntText sagen
 - **2026-12-24 01:00 · Sascha** — report: /waiting entscheidet am Handy (ok / fix / ticket, Text, Execute), mit Face ID unterschrieben, das Cockpit fuehrt es aus; nach Rueckgabe durch das Review bleiben Marken bei geaendertem Ticket stehen und Execute wartet | signoff, context 153k of 1000k, cache warm 60 min | offen, Person: echtes iPhone mit tailscale serve und echtem Cockpit (review-check 1-11), vor allem ob Safari den Passkey nach der Code-Pruefung noch anlegt; 3 kleine Kanten in review-gaps. Zweig gepusht, kein PR, keine Abnahmeseite: review-check ist die Schrittliste
 - **2026-12-24 01:00 · Sascha** — Given back from signoff (Teamlead 2026-12-24), eine Runde, vier Punkte, sonst nichts anfassen: 1) Safari: navigator.credentials.create und get muessen direkt in einem Tippen laufen, ohne vorher auf das Netz zu warten. Code pruefen und Face ID sind zwei Knoepfe: 'Check code' holt die Challenge, danach erscheint 'Register with Face ID'; beim Entsperren die Challenge vorab holen. 2) decide.ts: merken, welche Notizen gedrueckt wurden, statt es aus der Vorauswahl abzuleiten. 3) Lock zeigt einen Fehler, wenn der Schluessel nicht geloescht werden konnte, und behauptet dann nicht 'locked'. 4) Der Text einer Karte wird geleert, sobald ihre Entscheidung ausgefuehrt ist. Je ein Test. Dazu einmal ganz durch mit virtuellem Authenticator: registrieren, entsperren, Execute, 'jaira web decisions take' nimmt sie an, zweites Mal nicht.
 - **2026-12-24 01:15 · Sascha** — Runde 5 (Rueckgabe): 1) Challenge kommt nicht vom Server, sie wird im Browser gerechnet; Schluessel und Challenge entstehen jetzt vor dem Tippen (passkey.ts readyToOpen bei jedem Lesen, registerChallenge nach 'Check code'), open/register rufen Face ID vor jedem await. 2) marks.choices haelt nur Gedruecktes. 3) sessionOf.lock wirft; dabei gefunden: ein Fehler in IndexedDBs onsuccess liess Lock fuer immer haengen, db() faengt ihn. 4) Mit dem Text fallen auch die Marken, sonst wuerden sie ebenso ein zweites Mal gesendet; ein seither geaenderter Text bleibt. Echtes Safari bleibt ungeprueft: Chrome zeigt nur, dass create/get im Klick selbst laufen.
+- **2026-12-24 01:15 · Sascha** — waiting: bug hunt round 5 (subagent) since 02:15
