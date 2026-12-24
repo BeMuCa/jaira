@@ -38,7 +38,7 @@ func ForgeOf(run Run, dir, fallback string) (Forge, error) {
 	forge := strings.ToLower(strings.TrimSpace(string(set)))
 	url, aliased := origin, ""
 	if r, ok := parseRemote(origin); ok && overSSH(origin) {
-		if host := aliasOf(run, dir, r, forge); host != "" {
+		if host := aliasOf(run, dir, r, forge, fallback != ""); host != "" {
 			url, aliased = "https://"+host+"/"+r.Repo, host
 		}
 	}
@@ -87,21 +87,24 @@ func overSSH(url string) bool {
 // gitlab-ssh.internal. So only what cannot be such a name is an alias:
 //   - it stands for github.com or gitlab.com,
 //   - it has no dot (work), or carries the real host in front (ghe.example.com-work),
-//   - it names no forge and the real host does, and nobody set jaira.forge.
+//   - it names no forge, the real host does, and nobody has named one: neither
+//     jaira.forge nor the caller's fallback (told).
+//
+// A HostName without a dot, or an address, is a machine and never a forge's name.
 //
 // An alias with a dot that names a GitLab (gitlab.work) looks like a real name
-// and stays as well.
-func aliasOf(run Run, dir string, r remote, set string) string {
+// and stays as well; one without a dot (gitlab) is always taken for an alias.
+func aliasOf(run Run, dir string, r remote, set string, told bool) string {
 	host := realHost(run, dir, r)
 	named := namedBy(host)
 	switch {
-	case host == "" || host == r.Host || net.ParseIP(host) != nil:
+	case !strings.Contains(host, ".") || host == r.Host || net.ParseIP(host) != nil:
 		return ""
 	case set != "" && named != "" && named != set:
 		return "" // jaira.forge says otherwise, and it wins
 	case host == "github.com" || host == "gitlab.com",
 		!strings.Contains(r.Host, "."), strings.HasPrefix(r.Host, host),
-		set == "" && named != "" && namedBy(r.Host) == "":
+		set == "" && !told && named != "" && namedBy(r.Host) == "":
 		return host
 	}
 	return ""
