@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:51:58Z
+updated-at: 2026-12-24T00:52:02Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -114,3 +114,4 @@ core/web/ui/src/pages/waiting/model/waiting.ts reasonText/dodText/huntText sagen
 - **2026-12-24 00:48 · Sascha** — waiting: bug hunt round 4 (subagent) since 01:48
 - **2026-12-24 00:51 · Sascha** — bughunt: change: core/web/ui/src/pages/waiting/model/decide.ts:28 - class: a person's press is not recorded but derived by comparing the choice with the current preselection, so a press that equals the preselection at any one reading counts as untouched and is dropped at the next change; example: preselected ok, person presses fix, the ticket changes and now preselects fix, person presses 'I have looked' and folds the card, the ticket changes again and preselects ok: the mark is ok and isChanged is false, so no warning (same with a press on a choice that is already preselected, then one change while folded). Not marked blocker: the reopened card shows the new choice and the summary line before Execute; ran: scratch test calling carried() twice (choices [accept], isChanged false)
 - **2026-12-24 00:51 · Sascha** — bughunt: change: core/web/ui/src/pages/waiting/ui/WaitingPage.svelte:112 - class: a failure of the browser store is swallowed and shown as 'locked'; also line 104 (kept() rejecting reads as no session); example: Lock is pressed and the IndexedDB delete fails: the page shows locked without an error, but the session stays stored, so a reload or another tab is open again until it expires. Not marked blocker: it needs a failing store, and the session ends by itself; read (the failure was not provoked in a browser)
+- **2026-12-24 00:52 · Sascha** — hunt report: 2 findings, both change, no blocker, as notes on KZ1CGZ | read whole: none by hand - the one new file, core/web/ui/dist/assets/index-BDsUDo4W.js, is generated and is byte-identical to a fresh build; read as a diff since 6cd6bf4e6: model/decide.ts, model/decide.test.ts, ui/WaitingPage.svelte, dist/index.html, with the code around them | not checked: real browser, Face ID and IndexedDB behaviour on a phone. The hunter ran a plain 'jaira show' by mistake before hunting and saw the ticket's goal and context, so this hunt was not fully blind
