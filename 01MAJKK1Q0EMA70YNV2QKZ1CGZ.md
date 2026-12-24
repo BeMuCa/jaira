@@ -1,7 +1,7 @@
 ---
 id: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
 title: "jaira web: Execute auf der Handy-Seite, mit Face ID unterschrieben und vom Cockpit ausgefuehrt"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:29:23Z
+updated-at: 2026-12-24T00:29:28Z
 updated-by: Sascha
 claimed-by: NX2CFP-778627
 claimed-at: 2026-12-24T00:02:36Z
@@ -30,8 +30,8 @@ outcome-what: "Auf /waiting kann ein registriertes Handy entscheiden: ok/fix/tic
 outcome-why: Am Handy konnte man wartende Tickets nur lesen; ein blosser Knopf haette auch einem Agenten gehoert.
 outcome-resolves: "DoD 1-7: siehe Proofs. Geprueft: Nebenlaeufigkeit (12 gleichzeitige Cockpits, eines bekommt sie), Fehlerwege (Cockpit stirbt mittendrin: 'unclear', nie doppelt), ungewoehnliche Eingaben (Pfad als Id, fremde Notizen, kaputte Schluessel), Rechte (Herkunft, Host, Unterschrift, Terminal fuer phone add). Ganzer Weg in Chrome mit virtuellem Authenticator: 24 Pruefungen gruen. Offen: echtes Face ID auf dem iPhone."
 review-summary: none
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "Gelesen: ganzer Diff. Entfernt schon in der Critique-Runde: reasonText/dodText/huntText (doppelt zu texts.ts). Bewusst gelassen: die LANES-Vorlage steht in waiting.test.ts und decide.test.ts je einmal (zwei Tests, kein gemeinsamer Ort); phonetest schreibt die unterschriebenen Texte ein zweites Mal aus - absichtlich, damit eine Aenderung auf nur einer Seite auffaellt; EpicS-Handler ohne Groessengrenze sind alt."
