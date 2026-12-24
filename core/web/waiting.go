@@ -1,0 +1,48 @@
+package web
+
+import "net/http"
+
+// Waiting is what waits for the person 'jaira web' runs as: the page at
+// /waiting, made to be read on a phone.
+//
+// Lanes and tickets go out in the shape 'jaira lanes --json' and 'jaira show
+// --json' print them in, because the page reads them with the cockpit's own
+// rules (core/mod/builtin/jaira-cockpit/hooks/board.ts): its light and its
+// note classes are the cockpit's code, not a second version of it.
+type Waiting struct {
+	// Me is the name whose tickets these are.
+	Me string `json:"me"`
+	// Lanes are each board's lanes by the board's name, "" for the default.
+	Lanes map[string][]map[string]any `json:"lanes"`
+	// Tickets are the longest waiting first.
+	Tickets []WaitingTicket `json:"tickets"`
+	// Problems are what could not be read, a line each: a ticket missing from
+	// the list because its file or its board is broken must not look like one
+	// that does not wait.
+	Problems []string `json:"problems"`
+}
+
+// WaitingTicket is one ticket in a person's lane. Board is "" on the default
+// board.
+type WaitingTicket struct {
+	Board  string         `json:"board"`
+	Ticket map[string]any `json:"ticket"`
+}
+
+func (s *Server) handleWaiting(w http.ResponseWriter, _ *http.Request) {
+	v, err := s.Source.Waiting()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	if v.Lanes == nil {
+		v.Lanes = map[string][]map[string]any{}
+	}
+	if v.Tickets == nil {
+		v.Tickets = []WaitingTicket{}
+	}
+	if v.Problems == nil {
+		v.Problems = []string{}
+	}
+	writeJSON(w, http.StatusOK, v)
+}

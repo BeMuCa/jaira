@@ -300,8 +300,7 @@ func (w *webSource) Lanes() ([]web.Lane, error) {
 			kind = web.LaneTerminal
 		case l.RequiresBlockedReason:
 			kind = web.LaneParking
-		case l.RequiresHumanExit || l.RequiresQuestion:
-			// a person's lane, as the agent block in CLAUDE.md marks it
+		case personsLane(l):
 			kind = web.LaneHuman
 		}
 		out = append(out, web.Lane{ID: l.ID, Name: l.Name, Kind: kind})
