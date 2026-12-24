@@ -19,28 +19,28 @@ related: []
 follows: 01M5MNX3NGYBHKCQ2YBQ4N1B66
 commits: []
 created-at: 2026-12-24T13:18:16Z
-updated-at: 2026-12-24T15:59:22Z
+updated-at: 2026-12-24T16:10:13Z
 updated-by: Sascha
 claimed-by: NVV6MG-3495575
 claimed-at: 2026-12-24T15:51:41Z
 outcome-what: "A board file .jaira/tests (all, the default, or affected) decides which tests the lanes run, and .jaira/tests-always names quick repository-wide checks every ticket runs under affected; show --for-lane and roles list carry it as tests, tests_rule, tests_source; validate warns on a wrong value; S switches it; testing, optimize and review lanes and six roles follow it; this board is set to affected with two quick checks"
 outcome-why: "Every worker ran the whole suite in its first testing round, so several on one machine blocked each other"
 outcome-resolves: "Each board chooses; under affected the one whole run is jaira-role-pr's or the teamlead's before a person accepts the last ticket, and nobody reports finished without it or a green CI, so no test is dropped"
-review-summary: "A board can now say in one committed line, .jaira/tests, how much its lanes test. Without the file, or with all, everything stays as it was: the whole suite in the first testing round. With affected, a ticket runs only the tests of what it changes, plus the quick commands listed in .jaira/tests-always; the whole suite runs once, by jaira-role-pr or the teamlead, before a person accepts the last ticket. The rule is written in one place in the code and handed to every worker by show --for-lane and roles list; the testing, optimize and review lanes and six roles point at it. A misspelled value counts as all, is named beside the setting, and jaira validate warns. The settings screen (S) switches it. This board is set to affected with two quick checks. The chat-model file is now written atomically too."
-round: 4
-back-from: review
-back-by: lane
+review-summary: "Delta review from b08d3fc38 (4 role-text and test files, 15 lines). On a stack, jaira-role-pr and jaira-role-signoff now compare the commit of 'whole suite: green at <sha>' with the head of the top branch, so a lower branch no longer asks for a second run or shows ?. jaira-teamlead, after running the suite itself, now also ticks the items that waited for it, so the ticket reaches done without --force. The rest is as reviewed before: a board file .jaira/tests (all, the default, or affected) decides which tests the lanes run, .jaira/tests-always names quick checks every ticket runs too, and S switches the setting."
+round: 5
+back-from: signoff
+back-by: person
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: jaira-role-pr/SKILL.md:356-359 and jaira-role-signoff/SKILL.md:119-122 compare the commit of "whole suite: green at <sha>" with the HEAD of the branch being read; on a lower branch of a stack that always differs from the top branch the suite ran on, so the suite runs again and signoff shows ? - for a branch whose head is an ancestor of the top branch, compare with the head of the top branch, in both files
-  note: edge: fix-now: jaira-teamlead/SKILL.md:645-650 lets the teamlead run the whole suite and note it, but not tick the definition-of-done items that waited for it, so the ticket reaches done only with --force - say there to tick them with jaira dod --done --proof, as jaira-role-pr step 4 does
-test-verdict: "pass: round 2 at b08d3fc38, tests of the touched packages (settings, lane, shipped, release, validate, role, cli and tui subsets) RC=0, both tests-always checks RC=0; DoD 1-5 and 7 checked in the tree; on a scratch board: affected taken, a typo and an unreadable file named, validate --strict exit 3; parallel writes leave one whole value; DoD 6 left for the person; whole suite: not run, waits for the teamlead's run"
-hunt-verdict: "pass: bughunt done at b08d3fc38, 1 change, an edge and no blocker (stack: green note checked against the lower branch's HEAD costs an extra run), left as a note for the review; 0 pre-existing"
-review-verdict: "accept: the diff meets every item an agent can tick, no blocker; two small gaps in role texts go back once as fix-now"
-review-round: 3
+  note: edge: jaira-role-pr/SKILL.md:356-359 - on a lower branch it compares only the green commit with the top branch, without asking that the top branch holds this branch's head; a fix committed on the lower branch and not yet merged into the top one then counts as already tested - add the condition jaira-role-signoff/SKILL.md:122-123 has: only where HEAD is an ancestor of the top branch
+  note: limit: the whole suite has not run on this branch; under tests: affected it is due once, before a person accepts the last ticket
+test-verdict: "pass: round 3 at 702bc0fa9, only role texts changed: core/role subset, core/shipped and both tests-always checks RC=0; both fix-now lines read in the tree; the change writes nothing at run time; DoD 6 left for the person; whole suite: not run, waits for the teamlead's run"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 4"
+review-verdict: "accept: both findings of the previous review are closed, no blocker; one edge left in the jaira-role-pr text"
+review-round: 4
 review-verdict-gaps: |-
-  note: edge: fix-now: jaira-role-pr/SKILL.md:356-359 and jaira-role-signoff/SKILL.md:119-122 compare the commit of "whole suite: green at <sha>" with the HEAD of the branch being read; on a lower branch of a stack that always differs from the top branch the suite ran on, so the suite runs again and signoff shows ? - for a branch whose head is an ancestor of the top branch, compare with the head of the top branch, in both files
-  note: edge: fix-now: jaira-teamlead/SKILL.md:645-650 lets the teamlead run the whole suite and note it, but not tick the definition-of-done items that waited for it, so the ticket reaches done only with --force - say there to tick them with jaira dod --done --proof, as jaira-role-pr step 4 does
+  note: edge: jaira-role-pr/SKILL.md:356-359 - on a lower branch it compares only the green commit with the top branch, without asking that the top branch holds this branch's head; a fix committed on the lower branch and not yet merged into the top one then counts as already tested - add the condition jaira-role-signoff/SKILL.md:122-123 has: only where HEAD is an ancestor of the top branch
+  note: limit: the whole suite has not run on this branch; under tests: affected it is due once, before a person accepts the last ticket
 review-check: |-
   1. In a checkout of the branch feat/6z68hg run: go run ./cmd/jaira  - the board opens
   2. Press S  - the Settings screen opens
@@ -50,6 +50,7 @@ review-check: |-
   6. Judge whether value and source are easy to read beside the name  - this is the open item 'seen by a person'
   7. Press esc, then q, and run: git status --short .jaira/tests  - it prints nothing, the file is as before
   8. Run: go run ./cmd/jaira roles list  - one line starts with: tests: affected
+  9. Run: grep -n -A3 'whole suite: green at' core/role/builtin/jaira-teamlead/SKILL.md  - it says to tick the items that waited for the run
 stop-after-fix: "true"
 ---
 
@@ -102,3 +103,8 @@ stop-after-fix: "true"
 - **2026-12-24 15:55 · Sascha** — review: done at b08d3fc38
 - **2026-12-24 15:55 · Sascha** — review: fix-now: (1) jaira-role-pr step 3 and jaira-role-signoff tests check: on a stack compare the green commit with the head of the top branch; (2) jaira-teamlead 'The whole suite, once': after a run of its own also tick the items that waited for it
 - **2026-12-24 15:56 · Sascha** — stop-after-fix set by the worker: two fix-now lines in role texts, no code
+- **2026-12-24 16:00 · Sascha** — waiting: review round 2 (fresh agent, run-lane.sh) since 16:00
+- **2026-12-24 16:01 · Sascha** — review: delta since b08d3fc38; ran green at 702bc0fa9: core/shipped, core/settings, internal/wintrap, core/role -run 'TestsRule|Shipped' (holds the shipped-version check). Whole suite not run, as the board's rule says
+- **2026-12-24 16:01 · Sascha** — review: done at 702bc0fa9
+- **2026-12-24 16:02 · Sascha** — report: a board chooses in .jaira/tests whether its lanes run the whole suite (default) or only the affected tests plus the quick checks of .jaira/tests-always; this board is set to affected | signoff, context 230k of 1000k, cache warm while it works and 60 min after its last answer | open: whole suite: not run yet (teamlead, before the acceptance); DoD 6 for the person, page https://claude.ai/artifact/P9Dfd9cNf7VNWxDZjVYVDD; one edge note: jaira-role-pr on a lower stack branch should also ask that HEAD is an ancestor of the top branch, else an unmerged fix counts as tested
+- **2026-12-24 16:03 · Sascha** — teamlead 2026-12-24: sent back for one line only: jaira-role-pr/SKILL.md:356-359 gets the condition signoff already has (the lower branch's head is an ancestor of the top branch), else an untested fix counts as tested. Then stop-after-fix, no new hunt; the teamlead runs the whole suite over that commit.
