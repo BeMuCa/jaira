@@ -297,3 +297,41 @@ func TestSettingsWritesNeverWipeABrokenFile(t *testing.T) {
 		})
 	}
 }
+
+// TestSettingsEnterSwitchesTheTests: the seventh entry is which tests the
+// board's lanes run. enter flips .jaira/tests between affected and none (all),
+// and a wrong value in it is named on the row and counts as all.
+func TestSettingsEnterSwitchesTheTests(t *testing.T) {
+	m := newTestModel(t, 150, 40)
+	open := func() string {
+		t.Helper()
+		m.key(key("esc"))
+		m.key(key("S"))
+		for range 6 {
+			m.key(key("j"))
+		}
+		return stripANSI(m.settingsScreen.render(150, 40))
+	}
+	if got := open(); !strings.Contains(got, "Tests in the lanes  all — the default") {
+		t.Fatalf("the row does not show the default:\n%s", got)
+	}
+	for _, want := range []string{settings.TestsAffected, settings.TestsAll} {
+		m.key(key("enter"))
+		if got := stripANSI(m.settingsScreen.render(150, 40)); !strings.Contains(got, "Tests in the lanes  "+want) {
+			t.Fatalf("after enter, the row does not read %q:\n%s", want, got)
+		}
+		if got, _, _ := settings.TestsFor(m.store.Root); got != want {
+			t.Fatalf("after enter, the board says %q, want %q", got, want)
+		}
+	}
+	if err := os.WriteFile(settings.BoardTestsPath(m.store.Root), []byte("some\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := open(); !strings.Contains(got, `all — the default — .jaira/tests says "some"`) {
+		t.Fatalf("a wrong value is not named:\n%s", got)
+	}
+	m.key(key("enter"))
+	if got, _, _ := settings.TestsFor(m.store.Root); got != settings.TestsAffected {
+		t.Errorf("enter on a wrong value: %q, want affected", got)
+	}
+}

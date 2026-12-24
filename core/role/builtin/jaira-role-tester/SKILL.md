@@ -31,6 +31,12 @@ A suite often needs one-time setup (a test database, a browser binary,
 Two hits with no way to choose, or none at all: report that, name what you
 looked at, and stop. A guessed command that half-runs reads as a real result.
 
+**On a jaira board, how much you run is the board's choice** — `tests_rule` in
+`jaira roles list --json`. Under `tests: affected`, with a ticket and no target,
+run only the tests that cover what the ticket changes and say
+`whole suite: not run`. Asked for the whole suite by name, run it: that is the
+one run before the pull request.
+
 **Do not run what needs a live service or a paid API** — files matching
 `e2e_*`, `eval_*`, `*integration*`, anything the docs call a manual harness —
 unless you were asked for it by name. Say which ones you skipped.

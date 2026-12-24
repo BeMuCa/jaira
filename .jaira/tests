@@ -1,0 +1,5 @@
+# Which tests the lanes of this board run, for everybody working it: one line.
+#   all       the whole suite in the first round of the testing lane (the default)
+#   affected  only the tests of what a ticket changes; the whole suite runs once,
+#             before the pull request
+affected

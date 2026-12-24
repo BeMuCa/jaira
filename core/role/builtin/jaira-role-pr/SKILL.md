@@ -349,16 +349,19 @@ stops stops the push: report what stopped it and push nothing.
    the repository — its CI workflow, task runner and instructions — never from
    memory; in Go that is `go test ./... -race -count=1`. A generated file or
    checksum list that has to change with the code is the gate nobody
-   remembers; one local run names it. This is the one place the full suite
-   runs: the lanes test only the packages they touched.
+   remembers; one local run names it. Under `tests: affected`
+   (`jaira roles list --json`) this is the one place the full suite runs: the
+   lanes ran only the tests of what each ticket changes. For a stack of
+   branches run it on the top one, which holds the others. Never report the
+   branch as ready without this run, or a CI run of the same commit, green.
    Stops on: a non-zero exit of any of them. Read `$?`, never a grep for
    `FAIL` — a run whose command aborted prints no `FAIL` either. Name the
    first failing test or gate.
 4. **Tick the items that waited for this run.** For every ticket on the
    branch, read its unticked definition-of-done items (`jaira show <ID>
    --json`, `dod_items`). The ones that ask for the full suite or the race
-   run — the testing lane leaves them open on purpose and names them in its
-   `test-verdict` — are true now:
+   run — under `tests: affected` the testing lane leaves them open on purpose
+   and names them in its `test-verdict` — are true now:
    `jaira dod <ID> <n> --done --proof "<the command of step 3> exit 0 at $(git rev-parse --short HEAD)"`
    Without this the ticket reaches done only with `--force`, which hides
    every other open item along with it.

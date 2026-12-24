@@ -75,6 +75,12 @@ on the board — and "worker" otherwise, every ticket bringing its own as the
 repository's instructions say. Carried as release, and where it came from as
 release_source.
 
+And which tests the lanes run: "affected" when the board's .jaira/tests says so
+— only the tests of what a ticket changes, and the whole suite once before the
+pull request — and "all" otherwise, the whole suite in the first round of the
+testing lane. Carried as tests, tests_source, which names a value that is
+neither, and tests_rule, the rule in words.
+
 And who opens a pull request: "agent" when the board's .jaira/pr says so —
 an agent then opens it itself once every ticket on the branch is in done
 ('jaira roles pr-gate' checks that),
@@ -109,6 +115,7 @@ source says so. Without any base the disk is read, and the source says that.`,
 			chat, chatSource := cur.ChatModelFor(root)
 			py, pySource := cur.PythonCommand()
 			release, releaseSource := settings.ReleaseFor(root)
+			tests, testsSource, _ := settings.TestsFor(root)
 			checkout := cmp.Or(gitwt.MainCheckout(root), root)
 			machine, clone, maxWorkers, serverWhy := cur.ServerFor(cmp.Or(gitwt.Top(checkout), checkout))
 			pr, prSource, reviewer, prWhen, prWhenSource, err := boardArrival(root, base)
@@ -128,6 +135,7 @@ source says so. Without any base the disk is read, and the source says that.`,
 					"chat_model": chat, "chat_model_source": chatSource,
 					"python": py, "python_source": pySource,
 					"release": release, "release_source": releaseSource,
+					"tests": tests, "tests_source": testsSource, "tests_rule": settings.TestsRule(tests),
 					"pr": pr, "pr_source": prSource, "pr_reviewer": reviewer,
 					"pr_when": prWhen, "pr_when_source": prWhenSource,
 					"server": map[string]any{
@@ -146,6 +154,7 @@ source says so. Without any base the disk is read, and the source says that.`,
 				cmp.Or(chat, "account default"), chatSource)
 			fmt.Fprintf(w, "python: %s — what the roles run their Python scripts with (%s)\n", py, pySource)
 			fmt.Fprintf(w, "release: %s — who touches the version and the changelog (%s)\n", release, releaseSource)
+			fmt.Fprintf(w, "tests: %s — which tests the lanes run (%s)\n", tests, testsSource)
 			fmt.Fprintf(w, "pr: %s — who opens a pull request (%s); reviewer: %s; opens in: %s (%s)\n",
 				pr, prSource, cmp.Or(reviewer, "none"), prWhen, prWhenSource)
 			// Said only to whoever wrote an entry: without one nothing changes.

@@ -11,6 +11,7 @@ import (
 	"github.com/BeMuCa/jaira/core/board"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/link"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/validate"
 	"github.com/spf13/cobra"
@@ -28,7 +29,8 @@ where damage from a hand edit, a bad merge, or an agent writing something
 unexpected actually shows up — a ticket with an unparseable id, a lane that is
 not installed, a dependency on something that is not there, a file under
 .jaira/ whose name is not valid UTF-8 (macOS cannot check it out; the line
-quotes its exact name for a shell).
+quotes its exact name for a shell), a .jaira/tests that says neither all nor
+affected.
 
 Errors exit 3. Warnings — a backlog ticket that is not specified yet — exit 0,
 because capture is meant to be cheap. Use --strict to fail on those too.`,
@@ -80,6 +82,15 @@ because capture is meant to be cheap. Use --strict to fail on those too.`,
 				problems = append(problems, validate.Problem{
 					Code: "milestones_tracked", Severity: validate.SeverityWarning,
 					Path: milestonesPath, Message: trackedMilestonesMessage,
+				})
+			}
+
+			// A typo here runs the whole suite in every ticket, and nothing
+			// else on the board would say why.
+			if _, source, invalid := settings.TestsFor(s.Root); invalid {
+				problems = append(problems, validate.Problem{
+					Code: "bad_tests", Severity: validate.SeverityWarning,
+					Path: settings.BoardTestsPath(s.Root), Message: "which tests the lanes run is " + source,
 				})
 			}
 
