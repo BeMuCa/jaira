@@ -34,15 +34,19 @@ export function ticketOf(text: string): string | undefined {
   return best
 }
 
-// The one ticket a session's name carries: a worker's is titled after the line
-// that started it ("Jaira-worker KTASHP question routing"), so there a handle
-// needs no digit. A name with none, or with several as a teamlead's may have,
-// says nothing about who sent it.
-const STARTED = new RegExp(`\\bjaira-(?:worker|dispatcher|role-lane)\\s+(${HANDLE})\\b`, 'gi')
+// The ticket a worker's session name carries: it is titled after the line that
+// started it ("Jaira-worker KTASHP question routing", "FSMPVV jaira-worker").
+// Only beside that role: any other name may hold a word that merely looks like
+// a handle (SHA256), or a ticket its session talks about and does not carry.
+// In small letters a handle needs its digit, or "jaira-worker review" has one.
+const ROLE = 'jaira-(?:worker|dispatcher|role-lane)'
+const CARRIED = [new RegExp(`\\b${ROLE}\\s+([0-9a-z]{6})\\b`, 'i'), new RegExp(`\\b([0-9a-z]{6})\\s+${ROLE}\\b`, 'i')]
+const IS_HANDLE = new RegExp(`^${HANDLE}$`)
 export function ticketOfName(name: string): string | undefined {
-  const ids = new Set([...name.matchAll(WITH_DIGIT)].map(m => m[0]))
-  for (const m of name.matchAll(STARTED)) if (m[1] === m[1]!.toUpperCase()) ids.add(m[1]!)
-  return ids.size === 1 ? [...ids][0] : undefined
+  return CARRIED
+    .map(r => r.exec(name)?.[1] ?? '')
+    .map(id => (/\d/.test(id) ? id.toUpperCase() : id))
+    .find(id => IS_HANDLE.test(id) && /[A-Z]/.test(id))
 }
 
 // A report that has to stay whole: a task-notification whose status is not

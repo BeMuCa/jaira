@@ -4707,6 +4707,21 @@ describe('the workers of the board', () => {
     expect(text).toContain("MG677R · signoff · worker · context 80k of 1000k · cache cold · next round: new worker (old worker's prompt cache cold for 10 min)")
   })
 
+  test('the record names the ticket from the start line on, and the next one after another start', async ($, on) => {
+    const w = world(on, { herdr: true })
+    await startSession($)
+    const ticket = () => (w.store.get('session:abcdef12') as { ticket: string; role: string } | undefined)
+    const start = (line: string) => $.prompt.submit({ text: line, origin: { kind: 'composer' }, wait: false })
+    await start('/jaira-worker K7P2QX')
+    expect(ticket()).toMatchObject({ ticket: 'K7P2QX', role: 'worker' })
+    // One lane of the same ticket leaves it the worker's.
+    await start('/jaira-role-lane K7P2QX critique')
+    await answer($, 'done')
+    expect(ticket()).toMatchObject({ ticket: 'K7P2QX', role: 'worker' })
+    await start('/jaira-worker T8QS1Y')
+    expect(ticket()).toMatchObject({ ticket: 'T8QS1Y', role: 'worker' })
+  })
+
   test('a worker writes the board it belongs to and its window into its record', async ($, on) => {
     const w = world(on, { herdr: true })
     await startSession($)
@@ -6239,6 +6254,33 @@ describe('the Reports tab (DY4JXP, WNVF8M)', () => {
     await pane.press({ key: 'overview-tab-reports' })
     expect(await labels(pane)).toEqual(['All reports', 'MG677R', 'K7P2QX'])
     expect(w.opened).toHaveLength(1)
+  })
+
+  test('a tab chosen while the board is read again stands', async ($, on) => {
+    const w = world(on, { store: TWO })
+    const pane = await open($)
+    await pane.press({ key: 'overview-tab-queue' })
+    const again = (await $.ui.mount(BAND)).press({ key: 'overview' })
+    await pane.press({ key: 'overview-tab-log' })
+    await again
+    await w.clock.settle()
+    expect((await pane.find({ key: 'overview-tab-log' }))?.props.variant).toBe('primary')
+    // And so does a ticket's reports, opened from elsewhere before the press.
+    await $.command.run(typed('report MG677R'))
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    expect(await text(pane)).toContain('third, line one')
+  })
+
+  test('a session that carries a ticket finds its board: the other tabs show it', async ($, on) => {
+    const w = world(on, { herdr: true, store: TWO })
+    await startSession($)
+    await $.prompt.submit({ text: '/jaira-worker MG677R', origin: { kind: 'composer' }, wait: false })
+    await $.command.run(typed('report MG677R'))
+    await w.clock.settle()
+    const pane = await $.ui.mount(REPORTS)
+    await pane.press({ key: 'overview-tab-queue' })
+    expect(await text(pane)).not.toContain('No jaira board here.')
+    expect(await text(pane)).not.toContain('could not be read')
   })
 
   test('nothing kept, and a board that cannot be read: the tab is there all the same', async ($, on) => {

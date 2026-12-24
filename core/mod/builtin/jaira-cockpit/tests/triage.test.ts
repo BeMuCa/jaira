@@ -485,6 +485,8 @@ const SENDERS: { name: string; from: string; text: string; ticket: string; recor
   { name: 'a name that says nothing, the session known', from: 'Fix the login', text: BLOCKED, ticket: 'K7P2QX', records: [RECORD('T8QS1Y', 'uds:/run/cc/1.sock'), RECORD('K7P2QX', 'uds:/run/cc/1.sock', 2), RECORD('MG677R', 'uds:/run/cc/2.sock', 3)] },
   { name: 'a name with two tickets: the text decides', from: 'teamlead T8QS1Y K7P2QX', text: FULL, ticket: 'N5Q921' },
   { name: 'a name that says nothing: the text decides', from: 'teamlead', text: FULL, ticket: 'N5Q921' },
+  { name: 'a name with a word like a handle: the text decides', from: 'Fix SHA256 check', text: FULL, ticket: 'N5Q921' },
+  { name: 'a teamlead named after a ticket: the text decides', from: 'Teamlead RQ4TKC release', text: FULL, ticket: 'N5Q921' },
   { name: 'a subagent, no name at all: the text decides', from: '', text: FULL, ticket: 'N5Q921', bare: true },
   { name: 'a status line goes before the sender', from: 'Jaira-worker RQ4TKC', text: 'needs you: accept it\njaira: K7P2QX review -> signoff · verdict: accept', ticket: 'K7P2QX' },
 ]
@@ -501,7 +503,7 @@ describe('a report belongs to the ticket of its sender (WNVF8M)', () => {
     expect(text).toContain('[shortened by jaira-cockpit] RQ4TKC')
     expect(text).toContain('/cockpit report RQ4TKC')
   })
-  for (const [name, ticket] of [['Jaira-worker KTASHP routing', 'KTASHP'], ['jaira-dispatcher ktashp', undefined], ['Jaira-worker review STATUS', undefined], ['N5Q921 and again N5Q921', 'N5Q921'], ['', undefined]] as const) {
+  for (const [name, ticket] of [['Jaira-worker KTASHP routing', 'KTASHP'], ['jaira-dispatcher ktashp', undefined], ['Jaira-worker review STATUS', undefined], ['FSMPVV jaira-worker question routing', 'FSMPVV'], ['Jaira-worker wnvf8m routing', 'WNVF8M'], ['Jaira-worker RQ4TKC SHA256 fix', 'RQ4TKC'], ['Fix SHA256 check', undefined], ['Release plan 2026Q4', undefined], ['Teamlead RQ4TKC release', undefined], ['jaira-worker 123456', undefined], ['', undefined]] as const) {
     test(`the name ${JSON.stringify(name)} carries ${ticket}`, () => expect(ticketOfName(name)).toBe(ticket))
   }
 })

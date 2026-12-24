@@ -531,7 +531,11 @@ async function showReports($: EngineInterface, view: string | null): Promise<voi
 
 // The Overview on its Reports tab, from anywhere else; false where there is no
 // room for the pane. Works without a board too: reports are kept in any project.
-const openReports = ($: EngineInterface, view: string | null): Promise<boolean> => openOverview($, board?.dir, { tab: 'reports', view })
+async function openReports($: EngineInterface, view: string | null): Promise<boolean> {
+  // A session that carries a ticket never looked for the board.
+  if (board === undefined) board = await findBoard($)
+  return openOverview($, board?.dir, { tab: 'reports', view })
+}
 
 // More of the view that stands, or the next ones where no more fit beside
 // them: a Translate at work or failed is left alone.
@@ -2040,14 +2044,16 @@ async function readOverview($: EngineInterface, dir: string): Promise<Overview &
 // for it. false: there is no room for the pane.
 async function openOverview($: EngineInterface, dir: string | undefined, at?: { tab: OverviewTab; view: string | null }): Promise<boolean> {
   overviewDir = dir
-  const tab = at?.tab ?? await read($, overviewTabAtom)
+  // Set before the board is read, which takes seconds: a tab the person
+  // chooses meanwhile stands.
+  if (at !== undefined) await setTab($, at.tab, at.view)
+  else if (!overviewOpen) await setTab($, await read($, overviewTabAtom), null)
   await update($, overviewReadingAtom, () => dir !== undefined)
   const boardRead = (async () => {
     const view = dir === undefined ? null : await readOverview($, dir)
     await update($, overviewAtom, () => view)
   })().catch(() => undefined).finally(() => update($, overviewReadingAtom, () => false))
-  if (tab !== 'reports') await boardRead
-  await setTab($, tab, at?.view ?? null)
+  if ((await read($, overviewTabAtom)) !== 'reports') await boardRead
   const opened = await $.ui.open({ id: OVERVIEW, title: overviewWords.title, focus: true, closeOnEscape: true })
   // Unplaced, the pane is not drawn and hears no close: no frames for it.
   overviewOpen = opened.isPlaced
@@ -2058,7 +2064,7 @@ async function openOverview($: EngineInterface, dir: string | undefined, at?: { 
   }
   void readPrs($)
   await refreshHeld($)
-  await fillTab($, tab)
+  await fillTab($)
   return true
 }
 
@@ -2085,7 +2091,7 @@ async function refreshPrs($: EngineInterface): Promise<void> {
 // A tab of the Overview pane; Reports starts on the list of tickets.
 async function showTab($: EngineInterface, tab: OverviewTab): Promise<void> {
   await setTab($, tab, null)
-  await fillTab($, tab)
+  await fillTab($)
 }
 
 async function setTab($: EngineInterface, tab: OverviewTab, view: string | null): Promise<void> {
@@ -2095,7 +2101,8 @@ async function setTab($: EngineInterface, tab: OverviewTab, view: string | null)
 
 // Workers reads who stands where and starts its frames, every other tab stops
 // them; Reports marks what it shows as read.
-async function fillTab($: EngineInterface, tab: OverviewTab): Promise<void> {
+async function fillTab($: EngineInterface): Promise<void> {
+  const tab = await read($, overviewTabAtom)
   if (tab !== 'workers') stopFrames()
   if (tab === 'reports') await readShown($)
   if (tab !== 'workers') return
@@ -4145,10 +4152,21 @@ export const register: Register = (on, options) => {
 
   on('prompt.submit', async ($, e, next) => {
     if (untouched.delete(e.text)) return enter($, e, next)
-    // The line that starts a worker comes once: heard even while the read of
-    // what this session carries still fails.
-    const isStart = carrying === undefined && !AGENT_ORIGINS.has(e.origin.kind) && startOf(e.text) !== undefined
-    if (!isStart && await carries($)) return next(e)
+    const isCarrying = await carries($)
+    // The line that starts a worker is heard even while the read of what this
+    // session carries still fails, and a later one for another ticket replaces
+    // it. A lane of the ticket a worker carries leaves it the worker's.
+    const start = AGENT_ORIGINS.has(e.origin.kind) ? undefined : startOf(e.text)
+    if (start !== undefined && !(start.role === 'lane' && carrying?.ticket === start.ticket)) {
+      // From here on the session is an agent's: what session.start drew goes.
+      carrying = start
+      await $.store.set(CARRYING_PREFIX + (await sessionId($)), start)
+      await update($, boardAtom, () => null)
+      // Now, not only at the turn's end: what it sends meanwhile is its own.
+      await writeRecord($).catch(() => undefined)
+      return next(e)
+    }
+    if (isCarrying) return next(e)
     if (AGENT_ORIGINS.has(e.origin.kind)) {
       // A background task of this session always reports in its own block.
       if (e.origin.kind === 'task-notification' && !NOTIFICATION.test(e.text)) return enter($, e, next)
@@ -4160,14 +4178,6 @@ export const register: Register = (on, options) => {
       // A row that never came keeps nothing alive for long.
       for (const old of [...shortened.keys()].slice(0, Math.max(0, shortened.size - 20))) shortened.delete(old)
       return enter($, { ...e, text }, next)
-    }
-    const start = startOf(e.text)
-    if (start !== undefined) {
-      // From here on the session is an agent's: what session.start drew goes.
-      carrying = start
-      await $.store.set(CARRYING_PREFIX + (await sessionId($)), start)
-      await update($, boardAtom, () => null)
-      return next(e)
     }
     const held = await guarded($, e.text, e.origin.kind, threshold, usdPerMTok)
     if (held !== undefined) return held
