@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T01:14:25Z
+updated-at: 2026-12-24T01:14:30Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -84,7 +84,8 @@ review-check: |-
   proof: TestWithoutAllowHostThereIsNoPhone, TestAllowHostReadsAndNeverWrites unveraendert gruen; docs/PHONE.md 'What does not', core/release/notes/KZ1CGZ.md, Hilfe in internal/cli/web.go
 - [x] Registrieren und Entsperren rufen Face ID direkt in einem Tippen auf, ohne dazwischen auf das Netz zu warten (Safari); Test (Entscheidung Teamlead 2026-12-24)
   proof: passkey.ts readyToOpen/registerChallenge, PhoneBar.svelte check + enrol, WaitingPage.svelte loadPhone; passkey.test.ts 'Face ID is asked for before anything is waited for, as Safari wants it'
-- [ ] Die drei edge-Notizen der Review vom 2026-12-24 sind behoben: gedrueckte Notizen gemerkt, Lock zeigt Fehler, Text nach Ausfuehrung geleert; je ein Test
+- [x] Die drei edge-Notizen der Review vom 2026-12-24 sind behoben: gedrueckte Notizen gemerkt, Lock zeigt Fehler, Text nach Ausfuehrung geleert; je ein Test
+  proof: decide.ts carried/choicesOf + decide.test.ts 'a preselection is not a mark'; passkey.ts sessionOf.lock + passkey.test.ts 'Lock: a key that could not be deleted is said'; decide.ts outcomeOf, WaitingPage.svelte clearCarriedOut + decide.test.ts 'what was sent about a ticket is over once its own decision is'
 
 ## Options
 
