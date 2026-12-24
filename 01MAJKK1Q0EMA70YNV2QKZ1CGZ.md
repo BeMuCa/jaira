@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:59:42Z
+updated-at: 2026-12-24T00:59:47Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -55,12 +55,13 @@ review-check: |-
   2. In a second terminal run: tailscale serve --bg 7420
   3. Run: jaira web phone add iPhone - it prints a code
   4. On the phone open https://<machine>.<tailnet>.ts.net/waiting, type the code, press Register - Face ID asks, then the button Unlock with Face ID to decide appears
-  5. Press it - ok / fix / ticket buttons appear under each note, and a line Open until ...
-  6. Press fix on a note that was ok - the line above Execute says give back with 1 note to fix. Do not press Execute yet
+  5. Press it - Open until ... appears, and ok / fix / ticket under each note
+  6. Open a test ticket with a note that is on ok and press fix - the line above Execute says give back with 1 note to fix. Do not press Execute yet
   7. On the computer run: jaira note <id> "test" for that ticket
-  8. Switch to another app on the phone and back - the page must say that the ticket changed, and your fix must not have turned into ok unseen. Today it does: the line says Execute: done and nothing else
-  9. With a Claude Code session with the cockpit open in the repository, press fix and Execute - within a minute the page says what became of it, and the ticket is back with its worker
-  10. Press Lock - the ok / fix / ticket buttons are gone until Face ID
+  8. Switch to another app on the phone and back - the card says This ticket changed while you had it open, fix is still marked, Execute is grey
+  9. Press I have looked - Execute can be pressed again
+  10. Open a Claude Code session with the jaira cockpit from this branch in the repository, then press Execute on the phone - within about a minute the page says Done: ..., and the ticket is back in progress. This starts a worker, so use a ticket where that is fine
+  11. Press Lock - the ok / fix / ticket buttons are gone, and a reload does not bring them back
 ---
 
 # jaira web: Execute auf der Handy-Seite, mit Face ID unterschrieben und vom Cockpit ausgefuehrt
