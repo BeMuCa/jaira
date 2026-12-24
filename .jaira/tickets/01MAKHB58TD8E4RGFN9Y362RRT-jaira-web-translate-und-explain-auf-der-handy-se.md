@@ -1,7 +1,7 @@
 ---
 id: 01MAKHB58TD8E4RGFN9Y362RRT
 title: "jaira web: Translate und Explain auf der Handy-Seite, vom Cockpit ausgefuehrt"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -24,13 +24,15 @@ related: []
 follows: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
 commits: []
 created-at: 2026-12-24T08:05:39Z
-updated-at: 2026-12-24T08:29:15Z
+updated-at: 2026-12-24T08:29:55Z
 updated-by: Sascha
 claimed-by: NVV6MG-2228035
 claimed-at: 2026-12-24T08:06:16Z
 outcome-what: "Auf /waiting gibt es nach Face ID Translate (Kopf und Notizen, zweiter Druck Original) und Explain an jeder Notiz. Die Seite legt eine signierte Bitte ab (Art, Ticket, Text; core/phone/ask.go), das offene Cockpit holt sie mit 'jaira web asks take', antwortet mit dem Code seines Acceptance-Fensters und schreibt mit 'asks done' zurueck; nur eine entsperrte Seite liest die Antwort. Das Cockpit fragt alle 2 s, solange die Seite offen ist. Neu: POST /api/asks, POST /api/asks/answers."
 outcome-why: Auf dem Handy standen die Notizen nur im Original; Uebersetzen und Erklaeren gab es nur am Rechner.
 outcome-resolves: "DoD 1-8 mit Proof. Geprueft: Nebenlaeufigkeit (12 Cockpits, eine Abholung; eine langsame Antwort haelt keine andere auf), Fehlerpfade (kein Cockpit, Modell faellt aus, Antwort zu lang), Eingaben (fremde Art, fremde Notiz, id als Pfad), Rechte (keine, fremde, abgelaufene, wiederholte Unterschrift). Offen fuer die Person: Punkt 9, am echten Handy."
+review-summary: none
+review-gaps: "Zusammengelegt: das Lesen der Ablage (onFile fuer Entscheidungen und Bitten), huntIn, toRead, translated und reasonFor je einmal fuer Fenster und Handy. Stehen gelassen: Take und TakeAsk bleiben zwei, weil eine Entscheidung zwischen Abholen und Pruefen git fragt und eine Bitte nicht; texts.ts hat schon vorher zwei Schluessel 'answer'."
 ---
 
 # jaira web: Translate und Explain auf der Handy-Seite, vom Cockpit ausgefuehrt
