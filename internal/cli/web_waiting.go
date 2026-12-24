@@ -46,14 +46,41 @@ func (w *webSource) waiting() (web.Waiting, []*ticket.Ticket, error) {
 	defer w.mu.Unlock()
 	// Read on every call, as cards() does: a rename arrives with any fetch.
 	who := coreidentity.People(w.s.Root)
-	out := web.Waiting{Me: who.Canonical(coreidentity.Current(w.s.Root)), Lanes: map[string][]map[string]any{}}
+	out := web.Waiting{Me: who.Canonical(coreidentity.Current(w.s.Root)), Lanes: map[string][]map[string]any{}, Gone: map[string]bool{}}
+	var pe *ticket.PartialError
 	all, err := w.s.List()
 	if err != nil {
-		var pe *ticket.PartialError
 		if !errors.As(err, &pe) {
 			return web.Waiting{}, nil, err
 		}
 		out.Problems = append(out.Problems, pe.Error())
+	}
+	// A file here that cannot be read may be the newest state of its ticket,
+	// whatever a second file, its ref or the logbook says.
+	unread := map[string]bool{}
+	if pe != nil {
+		for _, p := range pe.Problems {
+			if file, _, ok := strings.Cut(p, ".md: "); ok {
+				unread[ticket.IDFromFilename(file+".md")] = true
+			}
+		}
+	}
+	gone := func(id string) {
+		if !unread[id] {
+			out.Gone[id] = true
+		}
+	}
+	for _, t := range w.s.RejectedOffBoard() {
+		gone(t.ID)
+	}
+	onBoard := map[string]bool{}
+	for _, t := range all {
+		onBoard[t.ID] = true
+	}
+	for id := range w.s.FiledAwayIDs() {
+		if !onBoard[id] {
+			gone(id)
+		}
 	}
 	// Every ticket of mine this cannot place is named, each one: a list that
 	// is short without saying so is what the person would act on.
@@ -69,6 +96,7 @@ func (w *webSource) waiting() (web.Waiting, []*ticket.Ticket, error) {
 	for _, t := range oncePerTicket(all) {
 		assignee := who.Canonical(t.Assignee)
 		if assignee == "" || !strings.EqualFold(assignee, out.Me) {
+			gone(t.ID)
 			continue
 		}
 		// Not BoardOf: a board line no board can have would read as today's.
@@ -92,6 +120,7 @@ func (w *webSource) waiting() (web.Waiting, []*ticket.Ticket, error) {
 			continue
 		}
 		if !personsLane(l) {
+			gone(t.ID)
 			continue
 		}
 		found = append(found, t)

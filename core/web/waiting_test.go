@@ -19,6 +19,7 @@ func TestATicketOffAnIncompleteListIsNotSaidToBeDecided(t *testing.T) {
 		"listed, another one unread":   {Waiting{Tickets: listed, Problems: unread}, ""},
 		"not listed":                   {Waiting{}, "decided"},
 		"not listed, a file is unread": {Waiting{Problems: unread}, "again"},
+		"known gone, another unread":   {Waiting{Problems: unread, Gone: map[string]bool{"01A": true}}, "decided"},
 	} {
 		if got := phone.KindOf(c.w.Holds(d)); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
