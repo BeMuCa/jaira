@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -219,76 +220,100 @@ func TestQueueRunsOneAtATimeOverAllRepositories(t *testing.T) {
 	}
 }
 
-// atTerminal is c with a terminal as its input, made by script(1). The shell
-// around it stays, or the end of the terminal would stop the command as well.
-func atTerminal(t *testing.T, c *exec.Cmd) *exec.Cmd {
+// atTerminal is c with a terminal as its input, made by script(1), and what a
+// person types there. With leader the shell around it is replaced by it;
+// otherwise the shell stays, so that its end is not that of the terminal.
+func atTerminal(t *testing.T, c *exec.Cmd, leader bool) (*exec.Cmd, io.Writer) {
 	t.Helper()
-	line := "'" + strings.Join(c.Args, "' '") + "'; sleep 60"
+	line := "'" + strings.Join(c.Args, "' '") + "'"
+	if leader {
+		line = "exec " + line
+	} else {
+		line += "; sleep 60"
+	}
 	s := exec.Command("script", "-q", "/dev/null", "sh", "-c", line)
 	if runtime.GOOS == "linux" {
 		s = exec.Command("script", "-q", "-c", line, "/dev/null")
 	}
 	s.Dir, s.Env = c.Dir, c.Env
-	if _, err := s.StdinPipe(); err != nil { // open until the test ends
+	keys, err := s.StdinPipe()
+	if err != nil {
 		t.Fatal(err)
 	}
-	return s
+	return s, keys
 }
 
-// Stopping the run ends what its command started, not only the command.
+// Stopping the run ends what its command started, not only the command, also
+// what has a group of its own, as timeout(1), setsid and a shell with job
+// control give it.
 func TestQueueStoppedRunLeavesNothingRunning(t *testing.T) {
-	r := newQueueRig(t)
 	type stop struct {
-		sig      os.Signal
-		tree     string
-		terminal bool
+		how, tree        string
+		terminal, leader bool
 	}
-	stops := map[string]stop{"kill -9": {os.Kill, "tree", false}}
+	stops := []stop{{"kill -9", "tree", false, false}}
 	if runtime.GOOS != "windows" {
-		stops["SIGTERM"] = stop{syscall.SIGTERM, "tree", false}
-		// As timeout(1), setsid and a shell with job control do it.
+		stops = append(stops, stop{"SIGTERM", "tree", false, false})
 		if _, err := exec.LookPath("bash"); err == nil {
-			stops["kill -9, a group of its own"] = stop{os.Kill, "owngroup", false}
-			stops["SIGTERM, a group of its own"] = stop{syscall.SIGTERM, "owngroup", false}
-		}
-		if _, err := exec.LookPath("script"); err == nil {
-			stops["kill -9 at a terminal"] = stop{os.Kill, "tree", true}
-			stops["SIGTERM at a terminal"] = stop{syscall.SIGTERM, "tree", true}
+			stops = append(stops, stop{"kill -9", "owngroup", false, false}, stop{"SIGTERM", "owngroup", false, false})
+			if _, err := exec.LookPath("script"); err == nil {
+				stops = append(stops,
+					stop{"kill -9", "tree", true, false}, stop{"SIGTERM", "tree", true, false},
+					stop{"kill -9", "owngroup", true, true}, stop{"Ctrl-C", "owngroup", true, false},
+					stop{"tab closed", "owngroup", true, false})
+			}
 		}
 	}
-	for name, s := range stops {
-		beat := filepath.Join(t.TempDir(), "beat")
-		read := func() string { b, _ := os.ReadFile(beat); return string(b) }
-		c := r.run(0, s.tree+"="+beat)
-		if s.terminal {
-			c = atTerminal(t, c)
-		}
-		start(t, c)
-		for i := 0; read() == ""; i++ {
-			if i == 300 {
-				t.Fatalf("%s: the command never worked", name)
+	built := newQueueRig(t)
+	for _, s := range stops {
+		t.Run(fmt.Sprintf("%s %s terminal=%v leader=%v", s.how, s.tree, s.terminal, s.leader), func(t *testing.T) {
+			t.Parallel()
+			r := *built
+			r.home = t.TempDir() // a line of its own
+			beat := filepath.Join(t.TempDir(), "beat")
+			read := func() string { b, _ := os.ReadFile(beat); return string(b) }
+			c := r.run(0, s.tree+"="+beat)
+			var keys io.Writer
+			if s.terminal {
+				c, keys = atTerminal(t, c, s.leader)
 			}
-			time.Sleep(50 * time.Millisecond)
-		}
-		run := c.Process
-		if s.terminal {
-			run, _ = os.FindProcess(r.state(t).Running.PID)
-		}
-		if err := run.Signal(s.sig); err != nil {
-			t.Fatal(err)
-		}
-		if !s.terminal {
-			_ = c.Wait()
-		}
-		still := true
-		for i := 0; still && i < 20; i++ {
-			before := read()
-			time.Sleep(500 * time.Millisecond)
-			still = read() != before
-		}
-		if still {
-			t.Errorf("%s: the command's child still works ten seconds later", name)
-		}
+			start(t, c)
+			for i := 0; read() == ""; i++ {
+				if i == 300 {
+					t.Fatal("the command never worked")
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+			if s.terminal {
+				time.Sleep(3 * time.Second) // the tree is read every second there
+			}
+			run, err := os.FindProcess(r.state(t).Running.PID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch s.how {
+			case "kill -9":
+				err = run.Kill()
+			case "SIGTERM":
+				err = run.Signal(syscall.SIGTERM)
+			case "Ctrl-C":
+				_, err = io.WriteString(keys, "\x03")
+			case "tab closed":
+				err = c.Process.Kill()
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			still := true
+			for i := 0; still && i < 20; i++ {
+				before := read()
+				time.Sleep(500 * time.Millisecond)
+				still = read() != before
+			}
+			if still {
+				t.Error("the command's child still works ten seconds later")
+			}
+		})
 	}
 }
 

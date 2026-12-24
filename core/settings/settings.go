@@ -189,10 +189,11 @@ func WorkerLimit() (max int, why string) {
 // mayNameLimit says whether a file that does not parse may set "max-workers" at
 // its top level. It says no only when every mention is certain to be inside
 // another entry: with a bracket or a quote missing, nobody can tell where one
-// ends.
+// ends. The name counts without its quotes, which may be what is broken, and
+// in UTF-16, as PowerShell writes a file.
 func mayNameLimit(file string) bool {
-	const name = `"max-workers"`
-	file = strings.ToLower(file)
+	const name = "max-workers"
+	file = strings.ToLower(strings.ReplaceAll(file, "\x00", ""))
 	depth, nested := 0, 0
 	for i := 0; i < len(file); i++ {
 		switch file[i] {
@@ -201,7 +202,7 @@ func mayNameLimit(file string) bool {
 		case '}', ']':
 			depth--
 		case '"':
-			if depth > 1 && strings.HasPrefix(file[i:], name) {
+			if depth > 1 && strings.HasPrefix(file[i+1:], name+`"`) {
 				nested++
 			}
 			for i++; i < len(file) && file[i] != '"' && file[i] != '\n'; i++ {

@@ -663,6 +663,11 @@ func TestServerForAllowsOnlyWhatTheEntryNames(t *testing.T) {
 	}
 }
 
+// utf16 is ASCII text in the encoding '>' has in Windows PowerShell 5.1.
+func utf16(s string) string {
+	return strings.Join(strings.Split(s, ""), "\x00") + "\x00"
+}
+
 func TestWorkerLimit(t *testing.T) {
 	for file, want := range map[string]struct {
 		max  int
@@ -683,6 +688,12 @@ func TestWorkerLimit(t *testing.T) {
 		`{"server":{"max-workers":2},}`:                    {0, ""},
 		`{"server":{"max-workers":2,}}`:                    {0, ""},
 		`{"dispatch" "worker","server":{"Max-Workers":2}}`: {0, ""},
+		// Broken in the name itself.
+		`{'max-workers': 1}`:                    {0, "does not parse"},
+		`{max-workers: 1}`:                      {0, "does not parse"},
+		`{“max-workers”: 1}`:                    {0, "does not parse"},
+		`{"max-workers: 1}`:                     {0, "does not parse"},
+		"\xff\xfe" + utf16(`{"max-workers":1}`): {0, "does not parse"},
 		// Broken, and both, or nobody can tell which.
 		`{"server":{"max-workers":2,},"max-workers":3}`:    {0, "does not parse"},
 		`{"server":{"projects":{"a":"b"},"max-workers":3}`: {0, "does not parse"},

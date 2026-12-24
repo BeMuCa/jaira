@@ -3,6 +3,7 @@
 package queue
 
 import (
+	"bufio"
 	"fmt"
 	"io"
 	"os"
@@ -33,8 +34,9 @@ const grace = 10 * time.Second
 // command's process id is added. It holds slot's turn and entry along with this
 // process, so the next one waits, and sees for whom, until the tree is gone.
 // slot is nil inside another run. At a terminal the command stays in the group
-// the terminal sends Ctrl-C to, which it could not read from otherwise; it is
-// stopped by its process id then.
+// the terminal sends Ctrl-C to, which it could not read from otherwise. What the
+// terminal sends ends the command at the same moment as it gets here, too late
+// to read the tree, so there the tree is read every second and remembered.
 func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 	sigs := make(chan os.Signal, 4)
 	defer signal.Stop(sigs)
@@ -60,44 +62,66 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 		return 0, err
 	}
 	pid := cmd.Process.Pid
-	if end := startGuard(guard, pid, slot); end != nil {
-		defer end()
+	tell, end := startGuard(guard, pid, slot)
+	defer end()
+	found := map[int]bool{pid: true}
+	var tick <-chan time.Time
+	if atTerminal {
+		t := time.NewTicker(time.Second)
+		defer t.Stop()
+		tick = t.C
 	}
 
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
 	var stopped chan struct{}
+	interrupted := false
 	for {
 		select {
+		case <-tick:
+			if stopped == nil {
+				below(pid, found)
+				tell(found)
+			}
 		case sig := <-sigs:
 			if atTerminal && sig == syscall.SIGINT {
-				continue // Ctrl-C reaches the command by itself
+				// Ctrl-C reaches the command by itself, which may go on.
+				interrupted = true
+				continue
 			}
 			if stopped == nil {
 				stopped = make(chan struct{})
-				go func() { endTree(pid, sig.(syscall.Signal)); close(stopped) }()
+				go func() { endTree(pid, sig.(syscall.Signal), found); close(stopped) }()
 			}
 		case err := <-done:
+			code := 0
+			if cmd.ProcessState != nil {
+				code = cmd.ProcessState.ExitCode()
+				if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+					code = 128 + int(ws.Signal())
+				}
+				err = nil
+			}
+			// The command may be gone before the signal that ended it is
+			// read here: one still waiting, or its exit code, tells.
 			if stopped != nil {
 				<-stopped
+			} else if atTerminal && code != 0 && (interrupted || len(sigs) > 0 || code > 128) {
+				endTree(pid, syscall.SIGTERM, found)
 			}
-			if cmd.ProcessState == nil {
-				return 0, err
-			}
-			if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
-				return 128 + int(ws.Signal()), nil
-			}
-			return cmd.ProcessState.ExitCode(), nil
+			return code, err
 		}
 	}
 }
 
 // startGuard starts the process that outlives a kill -9 of this one. It
-// notices by its input, which the kernel closes with this process. end is nil
-// when it could not be started: the command runs all the same.
-func startGuard(line []string, command int, slot *Slot) (end func()) {
+// notices by its input, which the kernel closes with this process; tell writes
+// the tree known so far there. When it cannot be started the command runs all
+// the same.
+func startGuard(line []string, command int, slot *Slot) (tell func(found map[int]bool), end func()) {
+	tell, end = func(map[int]bool) {}, func() {}
 	if len(line) == 0 {
-		return nil
+		return tell, end
 	}
 	g := exec.Command(line[0], append(line[1:len(line):len(line)], strconv.Itoa(command))...)
 	g.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
@@ -107,9 +131,16 @@ func startGuard(line []string, command int, slot *Slot) (end func()) {
 	}
 	in, err := g.StdinPipe()
 	if err != nil || g.Start() != nil {
-		return nil
+		return tell, end
 	}
-	return func() {
+	tell = func(found map[int]bool) {
+		var b strings.Builder
+		for pid := range found {
+			fmt.Fprint(&b, pid, " ")
+		}
+		_, _ = io.WriteString(in, b.String()+"\n")
+	}
+	return tell, func() {
 		_ = g.Process.Kill() // before its input closes, or it would act
 		_ = g.Wait()
 		in.Close()
@@ -117,19 +148,32 @@ func startGuard(line []string, command int, slot *Slot) (end func()) {
 }
 
 // Guard waits until in ends and then ends the command with everything it
-// started.
+// started, the processes of the last whole line it read included.
 func Guard(in io.Reader, command int) {
-	_, _ = io.Copy(io.Discard, in)
-	endTree(command, syscall.SIGTERM)
+	last := ""
+	for r := bufio.NewReader(in); ; {
+		line, err := r.ReadString('\n')
+		if err != nil {
+			break
+		}
+		last = line
+	}
+	found := map[int]bool{command: true}
+	for _, f := range strings.Fields(last) {
+		if pid, err := strconv.Atoi(f); err == nil && pid > 1 {
+			found[pid] = true
+		}
+	}
+	endTree(command, syscall.SIGTERM, found)
 }
 
-// endTree sends sig to root and to everything it started, and SIGKILL to what
+// endTree sends sig to root, to everything it started and to those in found, and SIGKILL to what
 // is still there after the grace. The process group alone is not enough:
 // timeout(1), setsid and a shell with job control give what they start a group
 // of its own. So the tree is read off ps, again and again, because a process
 // whose parent has ended is no longer below root; found once, it is remembered.
 // What left the tree before the stop, a daemon, is not part of the run.
-func endTree(root int, sig syscall.Signal) {
+func endTree(root int, sig syscall.Signal, found map[int]bool) {
 	// At a terminal root leads no group and is meant alone.
 	send := func(sig syscall.Signal) error {
 		if syscall.Kill(-root, sig) == nil {
@@ -137,61 +181,72 @@ func endTree(root int, sig syscall.Signal) {
 		}
 		return syscall.Kill(root, sig)
 	}
-	found := map[int]bool{root: true}
+	told := map[int]bool{root: true} // by the first send
 	first := true
 	for end := time.Now().Add(grace); ; time.Sleep(100 * time.Millisecond) {
 		// Read before the first signal: that one takes the tree apart.
-		alive, added := below(root, found)
+		alive := below(root, found)
 		if first {
 			_ = send(sig)
 			first = false
 		}
-		for _, pid := range added {
-			_ = syscall.Kill(pid, sig)
+		for _, p := range alive {
+			if p.group != root && !told[p.pid] {
+				told[p.pid] = true
+				_ = syscall.Kill(p.pid, sig)
+			}
 		}
 		if len(alive) == 0 && send(0) != nil {
 			return
 		}
 		if time.Now().After(end) {
 			_ = send(syscall.SIGKILL)
-			for _, pid := range alive {
-				_ = syscall.Kill(pid, syscall.SIGKILL)
+			for _, p := range alive {
+				_ = syscall.Kill(p.pid, syscall.SIGKILL)
 			}
 			return
 		}
 	}
 }
 
-// below adds to found every process under one of them or in root's group. It
-// returns those of found that live, and those outside the group that are new.
-// Without a ps that knows these flags it finds nobody, and the group is all
-// that is stopped.
-func below(root int, found map[int]bool) (alive, added []int) {
-	out, _ := exec.Command("ps", "-A", "-o", "pid=,ppid=,pgid=,stat=").Output()
-	type proc struct{ pid, parent, group int }
-	var all []proc
+type process struct{ pid, parent, group int }
+
+// below adds to found every process under one of them or in root's group, takes
+// out those that ended, whose ids may come back as somebody else's, and returns
+// the ones that live. Without a ps that knows these flags it finds nobody, and
+// the group is all that is stopped.
+func below(root int, found map[int]bool) (alive []process) {
+	ps := exec.Command("ps", "-A", "-o", "pid=,ppid=,pgid=,stat=")
+	ps.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // out of reach of Ctrl-C
+	out, _ := ps.Output()
+	var all []process
 	for _, line := range strings.Split(string(out), "\n") {
-		var p proc
+		var p process
 		var stat string
 		if n, _ := fmt.Sscan(line, &p.pid, &p.parent, &p.group, &stat); n == 4 && !strings.HasPrefix(stat, "Z") {
 			all = append(all, p)
 		}
+	}
+	if len(all) == 0 {
+		return nil
 	}
 	for again := true; again; {
 		again = false
 		for _, p := range all {
 			if !found[p.pid] && (found[p.parent] || p.group == root) {
 				found[p.pid], again = true, true
-				if p.group != root {
-					added = append(added, p.pid)
-				}
 			}
 		}
 	}
 	for _, p := range all {
 		if found[p.pid] {
-			alive = append(alive, p.pid)
+			alive = append(alive, p)
 		}
 	}
-	return alive, added
+	clear(found)
+	found[root] = true
+	for _, p := range alive {
+		found[p.pid] = true
+	}
+	return alive
 }
