@@ -34,6 +34,17 @@ export function ticketOf(text: string): string | undefined {
   return best
 }
 
+// The one ticket a session's name carries: a worker's is titled after the line
+// that started it ("Jaira-worker KTASHP question routing"), so there a handle
+// needs no digit. A name with none, or with several as a teamlead's may have,
+// says nothing about who sent it.
+const STARTED = new RegExp(`\\bjaira-(?:worker|dispatcher|role-lane)\\s+(${HANDLE})\\b`, 'gi')
+export function ticketOfName(name: string): string | undefined {
+  const ids = new Set([...name.matchAll(WITH_DIGIT)].map(m => m[0]))
+  for (const m of name.matchAll(STARTED)) if (m[1] === m[1]!.toUpperCase()) ids.add(m[1]!)
+  return ids.size === 1 ? [...ids][0] : undefined
+}
+
 // A report that has to stay whole: a task-notification whose status is not
 // "completed", or a text that says something broke, was aborted, or waits at
 // an approval dialog — a "completed" status included, since an agent that
@@ -141,10 +152,11 @@ export const SHORT_CHARS = 400
 // options in it, what waits for a person, and where the work stands - the
 // status line, else the report's last line. The agent's own words all of
 // them: a lane or a verdict picked out of free text was wrong often enough.
-export function digest(text: string, said = body(text)): { ticket: string; line: string } | undefined {
+// `of` is the ticket it is kept under: the line names no other one.
+export function digest(text: string, said = body(text), of?: string): { ticket: string; line: string } | undefined {
   if (said.length <= SHORT_CHARS || isFailure(text)) return undefined
   const status = statusLineOf(said)
-  const ticket = status?.ticket ?? ticketOf(text)
+  const ticket = of ?? status?.ticket ?? ticketOf(text)
   if (ticket === undefined) return undefined
   const stands = status === undefined
     ? undefined

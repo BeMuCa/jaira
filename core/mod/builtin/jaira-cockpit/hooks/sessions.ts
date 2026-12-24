@@ -15,6 +15,9 @@ export const RECORD_MAX_AGE_MS = 24 * 60 * 60_000
 
 export type SessionRecord = {
   session: string
+  // Where its messages come from (uds:<socket>); missing in a record of an
+  // older build and where the session has no socket.
+  address?: string
   pane: string
   cwd: string
   // The repository's main working tree, shared by every worktree of it: the
@@ -52,6 +55,12 @@ export function carrierOf(records: readonly SessionRecord[], ticket: string): Se
   return records
     .filter(r => r.ticket === ticket && r.role !== 'lane')
     .sort((a, b) => b.updatedAt - a.updatedAt)[0]
+}
+
+// The ticket of the session a message came from, by its newest record.
+export function ticketAt(records: readonly SessionRecord[], address: string): string | undefined {
+  if (address === '') return undefined
+  return records.filter(r => r.address === address).sort((a, b) => b.updatedAt - a.updatedAt)[0]?.ticket
 }
 
 // Past this share of its model's context window, in percent, an old worker's

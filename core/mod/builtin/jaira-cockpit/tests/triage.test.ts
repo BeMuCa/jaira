@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
 import { stalledOf } from '../hooks/board.ts'
-import { digest, reportLine } from '../hooks/digest.ts'
+import { digest, reportLine, ticketOfName } from '../hooks/digest.ts'
 import { body, peerText } from '../hooks/frame.ts'
 import { capped, clipReport, HELD_PER_TICKET, heldOf, listReports, REPORT_CHARS, REPORTS_PER_TICKET, type Report } from '../hooks/filter.ts'
 import { fitsHaiku, HAIKU_ANSWER_TOKENS, HAIKU_RULES, haikuPrompt, isFiled, isHaikuOn, isMeasured, MESSAGE_BYTES } from '../hooks/haiku.ts'
@@ -244,9 +244,9 @@ describe('a huge text is read in time', () => {
 })
 
 // A session beneath the plugin, which records what entered it.
-function session(on: On) {
+function session(on: On, store: Record<string, unknown> = {}) {
   const entered: string[] = []
-  mock.store(on)
+  mock.store(on, store)
   on('session.id', () => ({ value: 'abcdef123456' }))
   on('session.receive', ($, e) => (entered.push(e.text), { text: e.text }))
   on('prompt.submit', ($, e) => (entered.push(e.text), { text: e.text, origin: e.origin }))
@@ -468,4 +468,40 @@ describe('stalledOf', () => {
     { name: 'a ticket without a time', o: { at: 'never' } },
   ]
   for (const c of quiet) test(`nothing to say: ${c.name}`, () => expect(look(c.o)).toEqual([]))
+})
+
+// WNVF8M: whose report it is. The two messages of 2026-12-24 as they came: each
+// was kept under the ticket it named and not under its sender's.
+const FULL = `needs you: /tmp on this machine is full (tmpfs 7.9 GB, 2.8 MB free at 21:09), so tests fail with "No space left on device" in any session that writes there; red runs since about 21:00 may be that.
+6.9 GB of it are the sessions' folders in /tmp/claude-1001/s; the largest are 934753677165 (872 MB, the session of N5Q921), 951366487459 (470 MB) and 818546838761 (340 MB). I deleted nothing of theirs; whose folders may go is your or the person's call.`
+const BLOCKED = `N5Q921: question - the board keeps the ticket in backlog, blocked by RQ4TKC (in-progress); every move forward is refused.
+1. (Recommended) You drop the blocked_by on N5Q921, 'follows RQ4TKC' stays; I merge feat/rq4tkc before the review as your note says.
+2. It stays blocked: I write the code on the branch and move the lanes once RQ4TKC is in done.`
+const RECORD = (ticket: string, address: string, updatedAt = 1) => ({ session: ticket, address, pane: 'p', cwd: '/', ticket, role: 'worker', lane: '', tokens: 0, ttl: 1, updatedAt })
+const SENDERS: { name: string; from: string; text: string; ticket: string; records?: object[]; bare?: true }[] = [
+  { name: '/tmp is full, sent by RQ4TKC', from: 'Jaira-worker RQ4TKC question routing', text: FULL, ticket: 'RQ4TKC' },
+  { name: 'a blocked ticket, sent by N5Q921', from: 'Jaira-worker N5Q921 SendMessage routing', text: BLOCKED, ticket: 'N5Q921' },
+  { name: 'a handle without a digit in the name', from: 'Jaira-worker KTASHP question routing', text: BLOCKED, ticket: 'KTASHP' },
+  { name: 'a name that says nothing, the session known', from: 'Fix the login', text: BLOCKED, ticket: 'K7P2QX', records: [RECORD('T8QS1Y', 'uds:/run/cc/1.sock'), RECORD('K7P2QX', 'uds:/run/cc/1.sock', 2), RECORD('MG677R', 'uds:/run/cc/2.sock', 3)] },
+  { name: 'a name with two tickets: the text decides', from: 'teamlead T8QS1Y K7P2QX', text: FULL, ticket: 'N5Q921' },
+  { name: 'a name that says nothing: the text decides', from: 'teamlead', text: FULL, ticket: 'N5Q921' },
+  { name: 'a subagent, no name at all: the text decides', from: '', text: FULL, ticket: 'N5Q921', bare: true },
+  { name: 'a status line goes before the sender', from: 'Jaira-worker RQ4TKC', text: 'needs you: accept it\njaira: K7P2QX review -> signoff · verdict: accept', ticket: 'K7P2QX' },
+]
+describe('a report belongs to the ticket of its sender (WNVF8M)', () => {
+  for (const c of SENDERS) test(c.name, async ($, on) => {
+    mock.clock(on, { now: 0 })
+    session(on, Object.fromEntries((c.records ?? []).map((r, i) => [`session:${i}`, r])))
+    await $.session.receive({ origin: PEER, text: c.bare === undefined ? framed(c.text, c.from) : c.text })
+    expect((await $.command.run(typed('report'))).text!.match(/^[0-9A-Z]{6}(?=  )/gm)).toEqual([c.ticket])
+  })
+  test('the line in the chat names the ticket it is kept under', async ($, on) => {
+    session(on)
+    const { text } = await $.session.receive({ origin: PEER, text: framed(`${BLOCKED}\n${LONG}`, 'Jaira-worker RQ4TKC') })
+    expect(text).toContain('[shortened by jaira-cockpit] RQ4TKC')
+    expect(text).toContain('/cockpit report RQ4TKC')
+  })
+  for (const [name, ticket] of [['Jaira-worker KTASHP routing', 'KTASHP'], ['jaira-dispatcher ktashp', undefined], ['Jaira-worker review STATUS', undefined], ['N5Q921 and again N5Q921', 'N5Q921'], ['', undefined]] as const) {
+    test(`the name ${JSON.stringify(name)} carries ${ticket}`, () => expect(ticketOfName(name)).toBe(ticket))
+  }
 })
