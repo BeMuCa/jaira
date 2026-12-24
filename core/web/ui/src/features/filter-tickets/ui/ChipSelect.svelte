@@ -18,6 +18,9 @@
 
   const left = $derived(options.filter((o) => !chips.some((c) => c.value === o)));
 
+  // A value of any length wraps inside its chip instead of widening the page.
+  const VALUE = 'h-auto min-h-7 touch:h-auto touch:min-h-11 min-w-0 shrink text-left whitespace-normal';
+
   let picked = $state('');
 
   // Back on its first line only once Svelte has drawn the pick: in the same
@@ -32,13 +35,13 @@
 <div class="text-muted-foreground grid gap-1 text-sm" role="group" aria-label={label} {title}>
   <span>{label}</span>
   <div class="text-foreground flex flex-wrap items-center gap-1.5">
-    <NativeSelect.Root bind:value={picked} onchange={pick} aria-label="Add a {label.toLowerCase()}">
+    <NativeSelect.Root class="max-w-full" bind:value={picked} onchange={pick} aria-label="Add a {label.toLowerCase()}">
       <NativeSelect.Option value="">{chips.length ? '+ add' : any}</NativeSelect.Option>
       {#each left as o (o)}<NativeSelect.Option value={o} style={colour ? `color: ${colour(o)}` : undefined}>{colour ? '● ' : ''}{o}</NativeSelect.Option>{/each}
     </NativeSelect.Root>
     {#each chips as c (c.value)}
-      <Badge variant="outline" class={['border-input h-auto gap-0 rounded-lg p-0', c.not && 'border-dashed']} style={colour ? `border-left: 4px solid ${colour(c.value)}` : undefined}>
-        <Button variant="ghost" size="sm" class={c.not ? 'text-muted-foreground' : ''} title={c.not ? 'Click to keep only this' : 'Click to leave this out'} onclick={() => (chips = toggleChip(chips, c.value))}>{c.not ? `not ${c.value}` : c.value}</Button>
+      <Badge variant="outline" class={['border-input h-auto max-w-full shrink gap-0 rounded-lg p-0', c.not && 'border-dashed']} style={colour ? `border-left: 4px solid ${colour(c.value)}` : undefined}>
+        <Button variant="ghost" size="sm" class={[VALUE, c.not && 'text-muted-foreground']} title={c.not ? 'Click to keep only this' : 'Click to leave this out'} onclick={() => (chips = toggleChip(chips, c.value))}>{c.not ? `not ${c.value}` : c.value}</Button>
         <Button variant="ghost" size="sm" class="text-muted-foreground" aria-label="Remove {c.value}" onclick={() => (chips = removeChip(chips, c.value))}>×</Button>
       </Badge>
     {/each}
