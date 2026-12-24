@@ -2,26 +2,29 @@
   import { untrack } from 'svelte';
   import { dateTime } from '@/shared/lib';
   import type { Asked } from '../model/ask';
-  import { ageOf, clockOf, heldFirst, HISTORY_DAYS, isFresh, PR_GROUPS, reportKey, TABS, theirsTitle, withBoard, words, type OverviewKind, type Row, type Stands, type Tab } from '../model/overview';
+  import { ageOf, clockOf, daysOf, heldFirst, HISTORY_DAYS, PR_GROUPS, reportKey, TABS, theirsTitle, withBoard, words, type OverviewKind, type Row, type Stands, type Tab } from '../model/overview';
 
-  // now is on the computer's clock. askOf: the last press for a view, the
-  // reports from the from-th on; onread asks the cockpit for it.
-  let { stands, now, askOf, onread }: { stands: Stands; now: number; askOf: (kind: OverviewKind, from: number) => Asked | undefined; onread: (kind: OverviewKind, from: number) => void } = $props();
+  // now is on the computer's clock. askOf: the last press for a view, or for
+  // its older reports, left of which the page lacks; onread asks the cockpit
+  // for it, onopen only where what stands here is not fresh.
+  let { stands, now, askOf, onread, onopen }: {
+    stands: Stands; now: number; askOf: (kind: OverviewKind, left?: number) => Asked | undefined;
+    onread: (kind: OverviewKind, left?: number) => void; onopen: (kind: OverviewKind) => void;
+  } = $props();
 
   let tab = $state<Tab>('workers');
   const kind = $derived(TABS.find(([key]) => key === tab)![2]);
   const stand = $derived(stands[kind]);
-  const asked = $derived(askOf(kind, 0));
+  const asked = $derived(askOf(kind));
   const isReading = $derived(asked?.state === 'asking');
   const reports = $derived(stands['overview-reports']);
-  const older = $derived(askOf('overview-reports', reports?.got ?? 0));
+  const older = $derived(askOf('overview-reports', reports?.data.older ?? 0));
 
   // Once per opening: a view that failed is read again when the person says so.
+  // By the tab: Queue and Log are one read, and each is opened.
   $effect(() => {
-    const k = kind;
-    untrack(() => {
-      if (stand === undefined || !isFresh(stand.at, now)) onread(k, 0);
-    });
+    void tab;
+    untrack(() => onopen(kind));
   });
 </script>
 
@@ -46,7 +49,7 @@
   <p class="muted" role="status">
     {#if stand}As of {dateTime(new Date(stand.at).toISOString())}, {ageOf(stand.at, now)}, read by session {stand.session}{:else if isReading}Asking the cockpit…{:else}Never read yet{/if}
   </p>
-  <button disabled={isReading} onclick={() => onread(kind, 0)}>{isReading ? 'reading…' : 'Reload'}</button>
+  <button disabled={isReading} onclick={() => onread(kind)}>{isReading ? 'reading…' : 'Reload'}</button>
 </div>
 {#if asked?.state === 'failed'}<p class="error" role="alert">{stand ? 'This is the last state known. ' : ''}{asked.answer}</p>{/if}
 
@@ -82,7 +85,7 @@
   {@const view = stands['overview-board'].data}
   {@render unread(view.missing)}
   <h2>{words.history(HISTORY_DAYS)}</h2>
-  {#each view.history as d (d.day)}
+  {#each daysOf(view.history.flatMap((d) => d.events)) as d (d.day)}
     <h3>{d.day}</h3>
     {#each d.events as e (e.kind + e.id)}
       <article>
@@ -117,7 +120,7 @@
     </article>
   {:else}<p class="empty">No agent reports are kept for this project.</p>{/each}
   {#if reports.data.older > 0}
-    <button class="older" disabled={older?.state === 'asking'} onclick={() => onread('overview-reports', reports.got)}>{older?.state === 'asking' ? 'reading…' : `${reports.data.older} older`}</button>
+    <button class="older" disabled={older?.state === 'asking'} onclick={() => onread('overview-reports', reports.data.older)}>{older?.state === 'asking' ? 'reading…' : `${reports.data.older} older`}</button>
     {#if older?.state === 'failed'}<p class="error" role="alert">{older.answer}</p>{/if}
   {/if}
 {/if}

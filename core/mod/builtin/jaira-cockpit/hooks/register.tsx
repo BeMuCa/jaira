@@ -2645,11 +2645,13 @@ async function prsForPhone($: EngineInterface): Promise<PhoneAnswer> {
   return stand<'overview-prs'>($, prs)
 }
 
-// Every ticket's, newest first; the ask says how many the page has already.
+// Every ticket's, newest first; the ask says how many older ones the page still
+// lacks, '' at first. Counted from the old end, which stays where it is while
+// new ones come in on top.
 async function reportsForPhone($: EngineInterface, { text }: PhoneAsk): Promise<PhoneAnswer> {
-  const from = Number(text)
-  if (!Number.isSafeInteger(from) || from < 0) return { ok: false, answer: t.phoneAskUnknown }
+  if (!/^\d{0,9}$/.test(text)) return { ok: false, answer: t.phoneAskUnknown }
   const rows = await locked(async () => keptRows($, await project($)))
+  const from = text === '' ? 0 : Math.max(0, rows.reduce((n, [, kept]) => n + kept.length, 0) - Number(text))
   const { reports, older } = reportsIn(rows, ALL_REPORTS, { from, shown: REPORTS_SHOWN })
   return stand<'overview-reports'>($, { reports: reportRows(reports), older })
 }

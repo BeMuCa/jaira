@@ -1,7 +1,7 @@
 ---
 id: 01MAKHBB6NQHJKNMGA72WKMZ1K
 title: "jaira web: Overview des Cockpits am Handy - Worker, Queue, Pull Requests, Log und Berichte"
-status: testing
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -25,15 +25,20 @@ related:
 follows: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
 commits: []
 created-at: 2026-12-24T08:05:45Z
-updated-at: 2026-12-24T13:42:52Z
+updated-at: 2026-12-24T13:58:16Z
 updated-by: Sascha
 claimed-by: NVV6MG-3186496
 claimed-at: 2026-12-24T12:31:35Z
-outcome-what: "Overview auf /waiting#overview: Workers, Queue, Pull requests, Log, Reports, beantwortet vom offenen Cockpit ueber vier neue Arten der Bitte; jaira behaelt je Art die letzte Antwort"
-outcome-why: "Welche Worker laufen und was ansteht, war nur am Rechner zu sehen"
-outcome-resolves: "DoD 1-8 mit Belegen; 9 schaut eine Person an. Geprueft: zwei Bitten zugleich (ein Lesen, zwei Antworten; der spaeter gefragte Stand bleibt), Fehler (nicht lesbar ueberschreibt den letzten Stand nicht), Eingaben, Rechte (nichts ohne Sitzung)"
+outcome-what: "Overview auf /waiting#overview: Workers, Queue, Pull requests, Log, Reports, beantwortet vom offenen Cockpit ueber vier neue Arten der Bitte; jaira behaelt je Art die letzte Antwort. Zweite Runde: Tage des Log in der Zeitzone des Handys, aeltere Berichte vom alten Ende gezaehlt, jedes Oeffnen eines Tabs liest einen alten Stand neu"
+outcome-why: "Welche Worker laufen und was ansteht, war nur am Rechner zu sehen; die drei Befunde des ersten bug hunt"
+outcome-resolves: "DoD 1-8 mit Belegen; 9 schaut eine Person an"
 review-summary: none
 review-gaps: "stand() ohne den ungenutzten Parameter; readBoards, agentsOf, reportsIn, overviewOf, prsOf, workersOf werden gerufen, nichts nachgebaut; das Lesen der workers-Zahlen ist zwischen Werkzeug und Handy geteilt (standsInput). Gelassen: board wird fuer Workers und Queue getrennt gelesen, je Ansicht eine Bitte ist gewollt (Notiz 1)"
+hunt-verdict: "fail: Tag im Log in der Zeitzone des Rechners, Uhrzeit in der des Handys (blocker); dazu aeltere Berichte nach Position, Oeffnen ohne Neulesen"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # jaira web: Overview des Cockpits am Handy - Worker, Queue, Pull Requests, Log und Berichte
@@ -83,3 +88,10 @@ review-gaps: "stand() ohne den ungenutzten Parameter; readBoards, agentsOf, repo
 - **2026-12-24 13:04 · Sascha** — waiting: Seiten-Build, Browser-Lauf und Cockpit-Tests in heavy since 13:04; feat/ktashp (zweite Runde, 4f08211af) wird gerade eingemischt: Konflikte in WaitingPage.svelte geloest, dist wird neu gebaut, der Merge-Commit steht noch aus
 - **2026-12-24 13:30 · Sascha** — waiting: Cockpit-Tests in einer Kopie (ct.sh, Hintergrundlauf) since 13:27; Seite, Go-Tests und Browser-Lauf sind gruen, beide Merges von feat/ktashp (bis 1ec543d9c) sind auf origin
 - **2026-12-24 13:41 · Sascha** — waiting: Cockpit-Tests nach optimize (heavy --small, wartet auf Last unter 10) since 13:41; danach commit, testing und bug hunt
+- **2026-12-24 13:42 · Sascha** — waiting: bug hunt (Subagent) und Go-Tests des gemischten Standes since 13:42
+- **2026-12-24 13:45 · Sascha** — bughunt: change: blocker: core/web/ui/src/pages/waiting/ui/OverviewView.svelte:89 (heading d.day at line 86, from core/mod/builtin/jaira-cockpit/hooks/overview.ts overviewOf/dayOf, filled by register.tsx boardForPhone) - class: the Log day is worked out in the time zone of the computer, the time beside it (clockOf) in the one of the phone; wherever the two differ, events near midnight stand under the wrong day. Example: computer on UTC (this server), phone in Berlin: a ticket created 2026-12-23T23:30Z is shown as "2026-12-23, 00:30", but it was 2026-12-24 00:30, a day off. ran: overviewOf under TZ=UTC, then clockOf/dayOf on its result under TZ=Europe/Berlin -> "page heading 2026-12-23 time 00:30 | true local day 2026-12-24"
+- **2026-12-24 13:45 · Sascha** — bughunt: change: core/web/ui/src/pages/waiting/model/overview.ts:43-47 (withAnswer, older reports) - class: older reports are fetched by position in a list that grows at its top; once more reports came in than one page holds (10, fewer where reports are long), the next page brings reports newer than the ones shown, and they are put below them. Example: 20 reports, page shows r19..r10; 15 more arrive; "older" gives r19..r10 r24 r23 r22 r21 r20: order wrong, r34..r25 missing without a word, the stand still says the old time. Dedupe covers only a shift smaller than a page. ran: reportsIn + reportRows + withAnswer with 20, then 35 reports, from=10 (output as above, "older 15")
+- **2026-12-24 13:45 · Sascha** — bughunt: change: core/web/ui/src/pages/waiting/ui/OverviewView.svelte:20-25 - class: a view opened with an old stand is not read anew, against docs/PHONE.md ("read when you open it, unless that was less than a minute ago"). Two places: (1) the effect depends on kind, and Queue and Log share overview-board, so going from Queue to Log (or back) never runs it; example: Queue open for an hour, tap Log: an hour old Log, nothing asked. (2) isFresh gets the now of WaitingPage, which moves only with a load each 60 s or an answer: a stand up to about 2 minutes old counts as fresh and reads "just now". Edge: from 1 minute on the age is shown and Reload works. read
+- **2026-12-24 13:45 · Sascha** — hunt report: 3 findings, all change (1 blocker), as notes on WKMZ1K | read whole: core/phone/ask.go, core/web/phone.go, phone-overview.ts, sessions.ts, waiting/model/ask.ts and overview.ts, OverviewView.svelte, WaitingPage.svelte; register.tsx (4648 lines) not whole: the diff, and the phone, Overview, reports and board-reading parts it calls; of the tests only the parts for this change | not checked: page in a real browser or on a phone, no test suite run (load above 10), dist not rebuilt against its sources, rest of register.tsx. The hunter had seen the ticket text (goal, notes) before loading the role, so this was not a hunt without the story
+- **2026-12-24 13:45 · Sascha** — bughunt: done at a63e728d7 - 3 findings (3 change, 0 pre-existing) in 8 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/phone-overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/sessions.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/phone/ask.go core/phone/ask_test.go core/release/notes/WKMZ1K.md core/web/phone.go core/web/ui/dist/assets/index-BRjhH0Ki.js core/web/ui/dist/assets/index-BTaZbdX0.js core/web/ui/dist/assets/index-CHQtDYhW.js core/web/ui/dist/assets/index-CoqvF2uk.css core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/overview.test.ts core/web/ui/src/pages/waiting/model/overview.ts core/web/ui/src/pages/waiting/ui/OverviewView.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte docs/PHONE.md internal/cli/web_phone_test.go
+- **2026-12-24 13:47 · Sascha** — Behoben an der Ursache: Tage des Log bildet die Seite selbst aus denselben Ereignissen (daysOf, overview.ts), aeltere Berichte zaehlen vom alten Ende (die Bitte nennt, wie viele noch fehlen), Oeffnen liest nach dem Tab und nach der Uhr. waiting: Seiten-Build mit Browser-Lauf, Cockpit-Tests und Go-Tests in heavy since 13:47

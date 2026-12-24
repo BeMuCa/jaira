@@ -10558,13 +10558,15 @@ describe('the Overview on a phone', () => {
     const kept = (n: number, more: object = {}) => ({ at: new Date(900_000 - n * 1000).toISOString(), origin: 'peer', session: `s${n % 2}`, text: `report ${n} <x> & "y"\nline two`, ...more })
     const KEYS = { 'report:/repo:MG677R': Array.from({ length: 8 }, (_, i) => kept(i * 2, i === 0 ? { held: true, by: 'haiku' } : {})), 'report:/repo:K7P2QX': Array.from({ length: 7 }, (_, i) => kept(i * 2 + 1, { seen: true })) }
     const w = await open($, on, { ...KEYS, 'report:/other:ZZZZZZ': [kept(0)] })
-    const first = (await view(w, 'reports', '0')).data
+    const first = (await view(w, 'reports')).data
     expect([first.reports.length, first.older]).toEqual([10, 5])
     expect(first.reports.slice(0, 2)).toEqual([
       { ticket: 'MG677R', at: kept(0).at, origin: 'peer', session: 's0', held: heldLabel(KEYS['report:/repo:MG677R'][0] as never), isNew: true, text: 'report 0 <x> & "y"\nline two' },
       { ticket: 'K7P2QX', at: kept(1).at, origin: 'peer', session: 's1', held: '', isNew: false, text: 'report 1 <x> & "y"\nline two' },
     ])
-    const rest = (await view(w, 'reports', '10')).data
+    // A dozen come in meanwhile: the older ones are the same.
+    w.store.set('report:/repo:T8QS1Y', Array.from({ length: 12 }, (_, i) => ({ ...kept(-1 - i), text: 'late' })))
+    const rest = (await view(w, 'reports', String(first.older))).data
     expect([rest.reports.length, rest.older]).toEqual([5, 0])
     expect([...first.reports, ...rest.reports].map((r: { text: string }) => Number(r.text.split(' ')[1]))).toEqual(Array.from({ length: 15 }, (_, i) => i))
     expect(w.store.get('report:/repo:MG677R')).toEqual(KEYS['report:/repo:MG677R'])
@@ -10578,8 +10580,8 @@ describe('the Overview on a phone', () => {
     const long = (n: number) => ({ at: new Date(900_000 - n * 1000).toISOString(), origin: 'peer', session: 's1', text: `${n} ${'x'.repeat(11_990)}` })
     const w = await open($, on, { 'report:/repo:MG677R': Array.from({ length: 10 }, (_, i) => long(i)) })
     const seen: number[] = []
-    for (let older = 1; older > 0;) {
-      const { data } = await view(w, 'reports', String(seen.length))
+    for (let older = -1; older !== 0;) {
+      const { data } = await view(w, 'reports', older < 0 ? '' : String(older))
       expect(data.reports.length).toBeGreaterThan(0)
       seen.push(...data.reports.map((r: { text: string }) => Number(r.text.split(' ')[0])))
       older = data.older

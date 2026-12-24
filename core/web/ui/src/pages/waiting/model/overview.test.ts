@@ -20,11 +20,11 @@ test('the newest stand of a view stays, whichever answer comes last, and one tha
 
 test('older reports join the ones there, none twice; a list read anew since takes none', () => {
   const first = withAnswer({}, 'overview-reports', list(T, 0, 10, 5));
-  // Two came in meanwhile: what was the 8th is the 10th now.
-  const all = withAnswer(first, 'overview-reports', list(T + 9, 8, 15, 0), 10);
-  assert.deepEqual(texts(all), Array.from({ length: 15 }, (_, i) => `report ${i}`));
-  assert.deepEqual([all['overview-reports']!.got, all['overview-reports']!.data.older, all['overview-reports']!.at], [17, 0, T]);
-  assert.equal(withAnswer(all, 'overview-reports', list(T + 9, 10, 15, 0), 10), all);
+  // The computer let go of two old ones: the page starts two higher up.
+  const all = withAnswer(first, 'overview-reports', list(T + 9, 8, 13, 0), 5);
+  assert.deepEqual(texts(all), Array.from({ length: 13 }, (_, i) => `report ${i}`));
+  assert.deepEqual([all['overview-reports']!.data.older, all['overview-reports']!.at], [0, T]);
+  assert.equal(withAnswer(all, 'overview-reports', list(T + 9, 10, 15, 0), 5), all);
   assert.deepEqual(texts(withAnswer(all, 'overview-reports', list(T + 20, 0, 2, 0))), ['report 0', 'report 1']);
 });
 

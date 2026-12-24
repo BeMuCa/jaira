@@ -1,13 +1,13 @@
 // The cockpit's Overview, read only: what an open cockpit last said of each
 // view, and how old that is. The rows and the words are the cockpit's own.
 import { withBoard } from '../../../../../../mod/builtin/jaira-cockpit/hooks/board.ts';
-import { clockOf, HISTORY_DAYS, PR_GROUPS } from '../../../../../../mod/builtin/jaira-cockpit/hooks/overview.ts';
+import { clockOf, daysOf, HISTORY_DAYS, PR_GROUPS } from '../../../../../../mod/builtin/jaira-cockpit/hooks/overview.ts';
 import type { OverviewKind, ReportRow, ReportsView, Stand, Views, WorkerRow } from '../../../../../../mod/builtin/jaira-cockpit/hooks/phone-overview.ts';
 import { overviewWords, t } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
 
 export type { OverviewKind, WorkerRow } from '../../../../../../mod/builtin/jaira-cockpit/hooks/phone-overview.ts';
 export type { Row } from '../../../../../../mod/builtin/jaira-cockpit/hooks/overview.ts';
-export { clockOf, HISTORY_DAYS, overviewWords as words, PR_GROUPS, withBoard };
+export { clockOf, daysOf, HISTORY_DAYS, overviewWords as words, PR_GROUPS, withBoard };
 export const theirsTitle = t.theirs;
 
 export type Tab = 'workers' | 'queue' | 'prs' | 'log' | 'reports';
@@ -21,14 +21,14 @@ export const TABS: readonly [Tab, string, OverviewKind][] = [
 ];
 export const isView = (kind: string): kind is OverviewKind => TABS.some(([, , k]) => k === kind);
 
-// What stands on the page of each view. got: how many reports were fetched,
-// from where the next ones are asked for.
-export type Stands = { [K in OverviewKind]?: Stand<Views[K]> & { got: number } };
+// What stands on the page of each view.
+export type Stands = { [K in OverviewKind]?: Stand<Views[K]> };
 
-// The stands with one more answer in them, asked for from the from-th report.
-// One that cannot be read, one older than what stands there, and older reports
-// to a list that was read anew since change nothing.
-export function withAnswer(stands: Stands, kind: OverviewKind, answer: string, from = 0): Stands {
+// The stands with one more answer in them. left: the older reports it was asked
+// for, as how many the page lacked; undefined for a view read anew. One that
+// cannot be read, one older than what stands there, and older reports to a list
+// that was read anew since change nothing.
+export function withAnswer(stands: Stands, kind: OverviewKind, answer: string, left?: number): Stands {
   let next: Stand<Views[OverviewKind]>;
   try {
     next = JSON.parse(answer) as typeof next;
@@ -36,15 +36,13 @@ export function withAnswer(stands: Stands, kind: OverviewKind, answer: string, f
     return stands;
   }
   if (typeof next?.at !== 'number' || typeof next.data !== 'object' || next.data === null) return stands;
-  const was = stands[kind];
-  const reports = (next.data as Partial<ReportsView>).reports ?? [];
-  if (from === 0) return was !== undefined && was.at > next.at ? stands : { ...stands, [kind]: { ...next, got: reports.length } };
-  if (was?.got !== from) return stands;
-  // A report that came in meanwhile moved the others on by one.
-  const before = (was.data as ReportsView).reports;
-  const has = new Set(before.map(reportKey));
-  const data = { ...(next.data as ReportsView), reports: [...before, ...reports.filter((r) => !has.has(reportKey(r)))] };
-  return { ...stands, [kind]: { ...was, data, got: from + reports.length } };
+  if (left === undefined) return (stands[kind]?.at ?? 0) > next.at ? stands : { ...stands, [kind]: next };
+  const was = stands['overview-reports'];
+  if (was?.data.older !== left) return stands;
+  // One that was let go of on the computer meanwhile moved the others.
+  const has = new Set(was.data.reports.map(reportKey));
+  const { reports, older } = next.data as ReportsView;
+  return { ...stands, 'overview-reports': { ...was, data: { reports: [...was.data.reports, ...reports.filter((r) => !has.has(reportKey(r)))], older } } };
 }
 
 export const reportKey = (r: ReportRow) => `${r.ticket} ${r.at} ${r.session} ${r.text}`;
