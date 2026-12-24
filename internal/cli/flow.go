@@ -226,8 +226,8 @@ one the real move would have returned.`,
 			// which is what one model is compared with another by.
 			worked := ""
 			from, known := env.Lanes.Get(t.Status)
-			if by := strings.TrimSpace(executedBy); by != "" && known && from.Agentic && t.Status != to {
-				worked = fmt.Sprintf("worked: %s on %s", t.Status, by)
+			if by := strings.Join(strings.Fields(executedBy), " "); by != "" && known && from.Agentic && t.Status != to {
+				worked = fmt.Sprintf("worked: %s on %s%s", t.Status, by, workedMark)
 			}
 			res, err := move.Move(s, env, t.ID, move.Request{
 				To:           to,
@@ -335,18 +335,9 @@ one the real move would have returned.`,
 	return cmd
 }
 
-// isWorkedNote says whether text is the note a move leaves about which model
-// worked a lane: one line, naming a lane of the ticket's board. A person's own
-// note may well begin with the same word.
-func isWorkedNote(text string, lanes *lane.Set) bool {
-	rest, ok := strings.CutPrefix(text, "worked: ")
-	id, by, on := strings.Cut(rest, " on ")
-	if !ok || !on || by == "" || strings.Contains(text, "\n") {
-		return false
-	}
-	_, known := lanes.Get(id)
-	return known
-}
+// workedMark ends the note a move leaves about which model worked a lane, so a
+// brief can leave out exactly those and never a person's own note.
+const workedMark = " (by jaira move)"
 
 // nextStepLine names the command that works the lane a ticket has just landed
 // in, so the move itself says what to do next.

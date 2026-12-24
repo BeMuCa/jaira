@@ -931,7 +931,7 @@ there are as notes_total.`,
 				return showForLane(cmd, s, env, t, forLane)
 			}
 			if brief {
-				line, err := compactJSON(ticketBrief(ticketJSON(t, env.Lanes), t.Body, (&gitrepo.Repo{Dir: s.WorkTree()}).LastHunt(t), env.Lanes))
+				line, err := compactJSON(ticketBrief(ticketJSON(t, env.Lanes), t.Body, (&gitrepo.Repo{Dir: s.WorkTree()}).LastHunt(t)))
 				if err != nil {
 					return err
 				}
@@ -972,10 +972,10 @@ const briefNotes = 4
 // proof is most of a chat's context for nothing. spawn.sh used to build it with
 // python3, which a Windows machine may not have (issue #79); notes split where
 // ticket.Notes splits them, at a dated heading, and the fields keep its order.
-func ticketBrief(j map[string]any, body string, hunt *gitrepo.Hunt, lanes *lane.Set) any {
+func ticketBrief(j map[string]any, body string, hunt *gitrepo.Hunt) any {
 	// What a move noted about the model says nothing about the work.
 	said := slices.DeleteFunc(ticket.Notes(body), func(n ticket.Note) bool {
-		return isWorkedNote(n.Text, lanes)
+		return strings.HasSuffix(n.Text, workedMark)
 	})
 	last := []string{}
 	for _, n := range said[max(0, len(said)-briefNotes):] {

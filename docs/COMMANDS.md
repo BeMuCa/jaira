@@ -263,7 +263,7 @@ default.
 and `<kind>_model_source` for all four. A line that names no kind or no model is
 ignored, an effort that is none is dropped, and `jaira validate` warns of both
 (`bad_models`). Which model worked a lane is on the ticket as the note
-`worked: <lane> on <model> <effort>`, left by `jaira move
+`worked: <lane> on <model> <effort> (by jaira move)`, left by `jaira move
 --executed-by` on the way out of an agent's lane.
 
 ### New tickets

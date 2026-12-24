@@ -1,7 +1,7 @@
 ---
 id: 01MAN16V5G9PJK8KMV0KHX1E36
 title: "Modell und Effort der Worker je Projekt waehlen, mit eigener Einstellung im Board"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,7 +20,7 @@ related: []
 follows: 01M658C7SP4V29E95574CXH98W
 commits: []
 created-at: 2026-12-24T22:02:09Z
-updated-at: 2026-12-24T23:26:00Z
+updated-at: 2026-12-24T23:53:57Z
 updated-by: Sascha
 claimed-by: NVV6MG-1648297
 claimed-at: 2026-12-24T22:02:49Z
@@ -31,11 +31,11 @@ executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "round 2, the fix since b23dd14b4: nothing to remove; SetMachineModel and SetBoardModel stay two functions, one edits JSON, the other lines with comments. Round 1: nextModelChoice lost its second return value; the two guards on the model name stay, in settings and in spawn.sh, because the script also runs against an older jaira"
 test-verdict: "pass: affected tests green (core/settings, core/shipped, wintrap, core/role in two parts, internal/tui Settings|NewTickets, internal/cli ForLane|RolesList|MoveNotes), builds for Linux and Windows; DoD 1-7 and 9 checked in the tree; two scratch projects: 'worker sonnet high' in one gives its worker sonnet, the other keeps the account default; a flag as model name and an unreadable file give the account default and a bad_models warning; four writers at once all land; claude --model sonnet --effort high starts on claude-sonnet-5-6. Not run: the whole internal/cli and internal/tui suites (tests: affected). DoD 8, a real worker tab, is the person's"
-hunt-verdict: "fail: bughunt done at e21aace41, 2 change, 1 blocker: move --executed-by panics where the ticket's lane is not installed"
-round: 3
+hunt-verdict: "fail: bughunt done at c46c24a5d, 1 change (edge): the brief guesses from a note's text whether a move wrote it"
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: "0"
 ---
 
 # Modell und Effort der Worker je Projekt waehlen, mit eigener Einstellung im Board
@@ -111,3 +111,9 @@ back-count: 2
 - **2026-12-24 23:14 · Sascha** — bughunt: done at e21aace41 - 2 findings (2 change, 0 pre-existing) in 22 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/CXH98W.md core/release/notes/HX1E36.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/spawnmodel_test.go core/settings/models.go core/settings/models_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 docs/AGENTS.md docs/COMMANDS.md internal/cli/flow.go internal/cli/models_test.go internal/cli/roles.go internal/cli/tickets.go internal/cli/validate.go internal/tui/settings.go internal/tui/settings_test.go
 - **2026-12-24 23:21 · Sascha** — decision (Alex 2026-12-24 23:10, through the teamlead): to signoff tonight for 0.7.0; every edge a hunt or review names is fixed, not left open; limits stay limits; every commit is pushed. Definition of done 8 stays open for a person: a real worker tab on sonnet in one project
 - **2026-12-24 23:25 · Sascha** — optimize round 3: nothing to remove in the fix since e21aace41; review-gaps stands
+- **2026-12-24 23:26 · Sascha** — waiting: bug hunt round 3 (subagent of this session) since 23:26
+- **2026-12-24 23:44 · Sascha** — teamlead 2026-12-24: after hunt round 3 merge upstream/master (1fc9f590b, ZK21KT), rebuild core/web/ui dist if hooks/board.ts or texts.ts changed, then review and signoff
+- **2026-12-24 23:53 · Sascha** — bughunt: change: internal/cli/flow.go:341 (isWorkedNote, used in internal/cli/tickets.go:978) - class: a note a move left is told from a person's note by guessing from its text and the lanes the board has now, so show --brief errs both ways. (a) move notes come back and push real notes out of the newest four: a --executed-by with a line break (note written at flow.go:230 is then two lines), or a lane later taken off the board (by the same check also a ticket moved to a board without that lane, read only); (b) a person's one-line note is dropped when it has the shape "worked: <lane> on ...". examples: four moves with --executed-by "sonnet<newline>high" after a note "real finding": notes_last holds four worked: notes and not the finding; "jaira lanes remove pre-process": three "worked: pre-process on opus high" return; note "worked: review on Windows only, Linux still fails": notes_last is []. Not a blocker: the ticket keeps every note, notes_total counts them, only the brief is wrong. ran: jaira built from c46c24a5d on a scratch board, all three seen
+- **2026-12-24 23:53 · Sascha** — hunt report: 1 finding, 1 change (an edge, no blocker), as a note on HX1E36 | read whole: internal/cli/jsonget_test.go; read as a diff since e21aace41: internal/cli/flow.go, internal/cli/tickets.go, internal/cli/models_test.go, with the functions around them; the other files have no change since then | not run: the ticket moved to another board (read only); go test ran only for the touched tests of internal/cli (green), not the whole suite
+- **2026-12-24 23:53 · Sascha** — bughunt: done at c46c24a5d - 1 finding (1 change, 0 pre-existing) in 23 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/CXH98W.md core/release/notes/HX1E36.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/spawnmodel_test.go core/settings/models.go core/settings/models_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 docs/AGENTS.md docs/COMMANDS.md internal/cli/flow.go internal/cli/jsonget_test.go internal/cli/models_test.go internal/cli/roles.go internal/cli/tickets.go internal/cli/validate.go internal/tui/settings.go internal/tui/settings_test.go
+- **2026-12-24 23:53 · Sascha** — decision (worker 2026-12-24): the guess goes. A move ends its note with the fixed words '(by jaira move)' and writes it on one line; the brief leaves out exactly those. No lane list, no shape of a sentence any more, which is what rounds 2 and 3 kept finding examples for
