@@ -1214,8 +1214,7 @@ async function readWaiting($: EngineInterface, id: string): Promise<Waiting | 'g
   if (!board) return 'unread'
   const dir = await ticketDir($, board, id)
   const shown = await run($, ['jaira', 'show', id, '--json'], dir)
-  // jaira's 5: there is no such ticket (docs/COMMANDS.md, Exit codes).
-  if (shown?.exitCode === 5) return 'gone'
+  // Its 5 is a missing ticket and an unreadable file alike.
   if (shown?.exitCode !== 0) return 'unread'
   const json = withoutWarnings(shown.stdout)
   if (parse(json) === undefined) return 'unread'
