@@ -20,7 +20,8 @@ related: []
 follows: 01MAMQK6E8XC4GNJ6F1FN5Q921
 commits: []
 created-at: 2026-12-24T19:14:11Z
-updated-at: 2026-12-24T19:14:11Z
+updated-at: 2026-12-24T19:28:25Z
+updated-by: Sascha
 ---
 
 # jaira web: Abnahme und Overview fuer Rechner und Handy
