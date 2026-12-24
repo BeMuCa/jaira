@@ -8,7 +8,7 @@
   import { fetchWaiting } from '../api/waiting';
   import { answered, askedMessage, askPayload, inReach, keyOf, lookPayload, ofKey, readerOf, settled, unsent, type Answer, type Asked, type Kind } from '../model/ask';
   import { carried, decidedMessage, isCockpitGone, isMovedSince, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked, type PhoneInfo } from '../model/decide';
-  import { messageOf } from '../model/message';
+  import { listFailed, messageOf } from '../model/message';
   import { isFresh, isView, withAnswer, type OverviewKind, type Stands, TABS as VIEWS } from '../model/overview';
   import * as passkey from '../model/passkey';
   import { reasonOn, translationOf, type Prepared } from '../model/prepared';
@@ -54,6 +54,8 @@
   // Only the load started last may write the page: a slow older answer would
   // put back what the newer one replaced.
   let loads = 0;
+  // Whether the error is jaira web's own answer.
+  let isAnswer = $state(false);
   async function load() {
     const n = ++loads;
     const from = Date.now() / 1000;
@@ -75,7 +77,7 @@
       readAt = new Date().toISOString();
       error = '';
     } catch (e) {
-      if (n === loads) error = (e as Error).message;
+      if (n === loads) { error = (e as Error).message; isAnswer = e instanceof Refused; }
     }
     now = Date.now();
     // Not behind a locked screen: nobody would fetch the answer.
@@ -360,7 +362,7 @@
   <h1>{isOverview ? 'Overview' : 'Waiting for me'}</h1>
   {#if readAt && !isOverview}<p class="text-muted-foreground">{me} · read {clock(readAt)}</p>{/if}
   {#if error}
-    <MessageCard message={messageOf({ kind: 'offline' }, `jaira web did not answer: ${error}.${readAt ? ' The list below may be out of date.' : ''}`, { at: new Date(now).toISOString() })} isAlert />
+    <MessageCard message={listFailed(error, isAnswer, !!readAt, new Date(now).toISOString())} isAlert />
   {/if}
   {#if fetchError && !isOverview}
     <MessageCard message={messageOf({ kind: 'remoteGone' }, `The remote was not reached, so what others wrote since is missing here: ${fetchError}`)} isAlert />

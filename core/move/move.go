@@ -8,6 +8,7 @@
 package move
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -171,14 +172,19 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 			return err
 		}
 		if env.Lanes.SendsBack(t.Status, req.To) {
-			if err := t.Doc().SetRaw(ticket.FieldRound, strconv.Itoa(ticket.CurrentRound(t)+1)); err != nil {
+			// Asked in the round that ends here, before the count goes on.
+			lacks := lacksGivenBack(t, env.Lanes)
+			// On the struct too: what this move writes below belongs to the new
+			// round.
+			t.Round = ticket.CurrentRound(t) + 1
+			if err := t.Doc().SetRaw(ticket.FieldRound, strconv.Itoa(t.Round)); err != nil {
 				return err
 			}
 			byPerson := req.Interactive || req.ByPerson
 			if err := recordBack(t, env.Lanes, t.Status, byPerson); err != nil {
 				return err
 			}
-			if note == "" && byPerson && lacksGivenBack(t, env.Lanes) {
+			if note == "" && byPerson && lacks {
 				note = "Given back from " + t.Status + noReason
 			}
 		}
@@ -273,39 +279,55 @@ func recordBack(t *ticket.Ticket, lanes *lane.Set, from string, byPerson bool) e
 // cockpit and jaira-role-signoff write theirs, a bare 'jaira move' typed at a
 // terminal writes none, and that return would not count.
 func lacksGivenBack(t *ticket.Ticket, lanes *lane.Set) bool {
-	l, ok := lanes.Get(t.Status)
-	return ok && l.RequiresHumanExit && givenBack(t, t.Status) <= atEntry(t)
+	if l, ok := lanes.Get(t.Status); !ok || !l.RequiresHumanExit {
+		return false
+	}
+	notes := ticket.Notes(t.Doc().Body())
+	if before, ok := atEntry(t); ok {
+		return givenBack(notes, t.Status) <= before
+	}
+	// A jaira from before the field moved it in: only the newest note can
+	// tell, and one a bare move wrote belongs to that move.
+	if len(notes) == 0 {
+		return true
+	}
+	last := notes[len(notes)-1:]
+	return givenBack(last, t.Status) == 0 || strings.HasSuffix(strings.TrimSpace(last[0].Text), noReason)
 }
 
-// givenBack counts the ticket's notes of a return out of the lane from.
-func givenBack(t *ticket.Ticket, from string) int {
+// givenBack counts the notes of a return out of the lane from, by the same
+// reading as PERSON_BACK in board.ts: whatever follows the lane's whole name.
+func givenBack(notes []ticket.Note, from string) int {
 	n := 0
-	for _, note := range ticket.Notes(t.Doc().Body()) {
+	for _, note := range notes {
 		rest, ok := strings.CutPrefix(strings.TrimSpace(note.Text), "Given back from "+from)
-		if ok && (strings.HasPrefix(rest, ":") || strings.HasPrefix(rest, " ")) {
+		if ok && (rest == "" || strings.ContainsAny(rest[:1], " \t\r\n:(),")) {
 			n++
 		}
 	}
 	return n
 }
 
-// atEntry is what givenBack was when the ticket came into its lane.
-func atEntry(t *ticket.Ticket) int {
+const entryFormat = "%d before round %d"
+
+// atEntry is what givenBack was when the ticket came into its lane; false
+// where no move wrote it for the round the ticket is in.
+func atEntry(t *ticket.Ticket) (int, bool) {
 	raw, _, _ := t.Doc().Scalar(ticket.FieldGivenBack)
-	n, _ := strconv.Atoi(strings.TrimSpace(raw))
-	return n
+	var n, round int
+	if _, err := fmt.Sscanf(raw, entryFormat, &n, &round); err != nil {
+		return 0, false
+	}
+	return n, round == ticket.CurrentRound(t)
 }
 
 // recordEntry keeps atEntry for a ticket that comes into the lane to.
 func recordEntry(t *ticket.Ticket, lanes *lane.Set, to string) error {
-	l, ok := lanes.Get(to)
-	if !ok || !l.RequiresHumanExit {
+	if l, ok := lanes.Get(to); !ok || !l.RequiresHumanExit {
 		return nil
 	}
-	if n := givenBack(t, to); n != atEntry(t) {
-		return t.Doc().SetRaw(ticket.FieldGivenBack, strconv.Itoa(n))
-	}
-	return nil
+	n := givenBack(ticket.Notes(t.Doc().Body()), to)
+	return t.Doc().SetScalar(ticket.FieldGivenBack, fmt.Sprintf(entryFormat, n, ticket.CurrentRound(t)))
 }
 
 const noReason = ": no reason was typed"

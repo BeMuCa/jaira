@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -252,6 +253,22 @@ func TestBriefSkipsTheHuntOnStopAfterFix(t *testing.T) {
 // How often a person gave a ticket back is read off its notes. A bare move out
 // of signoff at a terminal says so on the ticket; one through a pipe, an
 // agent's, says nothing, and one after its own note does not say it twice.
+// editTicket rewrites the board's one ticket file.
+func editTicket(t *testing.T, dir string, what *regexp.Regexp, with string) {
+	t.Helper()
+	files, _ := filepath.Glob(filepath.Join(dir, ".jaira", "tickets", "*.md"))
+	if len(files) != 1 {
+		t.Fatalf("ticket files: %v", files)
+	}
+	raw, err := os.ReadFile(files[0])
+	if err != nil || !what.Match(raw) {
+		t.Fatalf("%v, or no %s in\n%s", err, what, raw)
+	}
+	if err := os.WriteFile(files[0], what.ReplaceAll(raw, []byte(with)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestMoveBackOutOfSignoffSaysThePersonGaveItBack(t *testing.T) {
 	const size, bare = "Given back from signoff: the size is missing", ""
 	for _, tc := range []struct {
@@ -262,16 +279,25 @@ func TestMoveBackOutOfSignoffSaysThePersonGaveItBack(t *testing.T) {
 		// Notes written after the first return, as the cockpit writes its own.
 		after string
 		want  int
+		// What an older jaira would have left of the second move in.
+		older func(t *testing.T, dir string)
 	}{
-		{"at a terminal", true, [][]string{{}}, bare, 1},
-		{"at a terminal, twice", true, [][]string{{}, {}}, bare, 2},
-		{"announced", true, [][]string{{size}}, bare, 1},
-		{"announced, by hand with a name", true, [][]string{{"Given back from signoff (Alex 2026-12-24): fix it"}}, bare, 1},
-		{"announced, then another note", true, [][]string{{size, "one more thing"}}, bare, 1},
-		{"announced, then once without a word", true, [][]string{{size}, {}}, bare, 2},
-		{"without a word, then announced", true, [][]string{{}, {size}}, bare, 2},
-		{"through a pipe", false, [][]string{{}}, bare, 0},
-		{"the cockpit's note after its move", false, [][]string{{}}, size, 1},
+		{"at a terminal", true, [][]string{{}}, bare, 1, nil},
+		{"at a terminal, twice", true, [][]string{{}, {}}, bare, 2, nil},
+		{"announced", true, [][]string{{size}}, bare, 1, nil},
+		{"announced, by hand with a name", true, [][]string{{"Given back from signoff (Alex 2026-12-24): fix it"}}, bare, 1, nil},
+		{"announced, then another note", true, [][]string{{size, "one more thing"}}, bare, 1, nil},
+		{"announced, then once without a word", true, [][]string{{size}, {}}, bare, 2, nil},
+		{"without a word, then announced", true, [][]string{{}, {size}}, bare, 2, nil},
+		{"announced with a dash", true, [][]string{{"Given back from signoff - the size is missing"}}, bare, 1, nil},
+		{"through a pipe", false, [][]string{{}}, bare, 0, nil},
+		{"the cockpit's note after its move", false, [][]string{{}}, size, 1, nil},
+		{"moved in by a jaira without the field", true, [][]string{{size}, {}}, "worker: done", 2, func(t *testing.T, dir string) {
+			editTicket(t, dir, regexp.MustCompile(`(?m)^given-back:.*\n`), "")
+		}},
+		{"moved in by it, the field of a round before left", true, [][]string{{size}, {}}, "worker: done", 2, func(t *testing.T, dir string) {
+			editTicket(t, dir, regexp.MustCompile(`(?m)^given-back:.*$`), "given-back: 0 before round 1")
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			was := atATerminal
@@ -287,6 +313,9 @@ func TestMoveBackOutOfSignoffSaysThePersonGaveItBack(t *testing.T) {
 			}
 			for i, notes := range tc.stays {
 				run("move", h, "--to", "signoff", "--force")
+				if i == 1 && tc.older != nil {
+					tc.older(t, dir)
+				}
 				for _, note := range notes {
 					run("note", h, note)
 				}
@@ -298,6 +327,46 @@ func TestMoveBackOutOfSignoffSaysThePersonGaveItBack(t *testing.T) {
 			body, _ := jsonCLI(t, dir, "show", h)["body"].(string)
 			if got := strings.Count(body, "Given back from signoff"); got != tc.want {
 				t.Errorf("%d give-back notes, want %d\n%s", got, tc.want, body)
+			}
+		})
+	}
+}
+
+// Back into signoff out of done is a round of its own, and what is given back
+// from there counts once, announced or not.
+func TestGivenBackAfterDoneWasTakenBack(t *testing.T) {
+	const size = "Given back from signoff: the size is missing"
+	for _, tc := range []struct {
+		name  string
+		notes []string
+	}{
+		{"without a word", nil},
+		{"announced, then another note", []string{size, "one more thing"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			was := atATerminal
+			atATerminal = func() bool { return true }
+			t.Cleanup(func() { atATerminal = was })
+
+			dir, h := newModeTicket(t)
+			run := func(args ...string) {
+				t.Helper()
+				if out, err := runCLI(t, dir, args...); err != nil {
+					t.Fatalf("%v: %v\n%s", args, err, out)
+				}
+			}
+			run("move", h, "--to", "signoff", "--force")
+			run("note", h, size)
+			run("move", h, "--to", "in-progress")
+			run("move", h, "--to", "done", "--force")
+			run("move", h, "--to", "signoff", "--force")
+			for _, note := range tc.notes {
+				run("note", h, note)
+			}
+			run("move", h, "--to", "in-progress")
+			body, _ := jsonCLI(t, dir, "show", h)["body"].(string)
+			if got := strings.Count(body, "Given back from signoff"); got != 2 {
+				t.Errorf("%d give-back notes, want 2\n%s", got, body)
 			}
 		})
 	}
