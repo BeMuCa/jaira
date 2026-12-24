@@ -52,9 +52,10 @@ case "$1 $2" in
     for d in "$s"/t*/; do [ -d "$d" ] || continue; printf '%s{"label":"%s"}' "$sep" "$(cat "$d/label")"; sep=,; done
     echo ']}}' ;;
   "pane get")
-    d="$s/t${3#p}"; [ -d "$d" ] || exit 1
+    d="$s/t${3#p}"; [ -d "$d" ] || { echo '{"error":{"code":"pane_not_found"}}' >&2; exit 1; }
     a=""; [ ! -e "$d/claude" ] || a=claude
     echo "{\"result\":{\"pane\":{\"agent\":\"$a\",\"agent_status\":\"idle\",\"tab_id\":\"t${3#p}\"}}}" ;;
+  "tab get") echo "{\"result\":{\"tab\":{\"tab_id\":\"$3\",\"label\":\"$(cat "$s/$3/label")\"}}}" ;;
 esac
 `
 	if err := os.WriteFile(filepath.Join(r.bin, "herdr"), []byte(herdr), 0o755); err != nil {
@@ -244,6 +245,9 @@ func TestWorkerLimitCountsTabsFromBeforeIt(t *testing.T) {
 		code, out := r.spawn(i%2, []string{"AAAAAA", "BBBBBB", "CCCCCC"}[i], lane, flags...)
 		want(t, "before the limit", code, 0, out)
 	}
+	if b, _ := os.ReadFile(filepath.Join(r.repos[0], ".git", "jaira", "panes", "p1")); !strings.Contains(string(b), "\nherdr="+filepath.Join(r.bin, "herdr")+"\n") {
+		t.Errorf("the record does not say which Herdr has the tab:\n%s", b)
+	}
 	limit := func(s string) { os.WriteFile(filepath.Join(r.home, "settings.json"), []byte(s), 0o644) }
 	limit(`{"max-workers": 2}`)
 	code, out := r.spawn(1, "DDDDDD", "worker")
@@ -256,6 +260,37 @@ func TestWorkerLimitCountsTabsFromBeforeIt(t *testing.T) {
 	limit(`{"max-workers": 3}`)
 	code, out = r.spawn(0, "AAAAAA", "worker")
 	want(t, "with one place more", code, 0, out)
+}
+
+// A ticket whose tab was closed and opened again has one place, that of the tab
+// open now, also when the old pane's id belongs to somebody else by then.
+func TestWorkerLimitTabOpenedAgain(t *testing.T) {
+	t.Parallel()
+	r := newLimitRig(t, `{"max-workers": 1}`)
+	start := func(what, ticket string, exit int, texts ...string) {
+		t.Helper()
+		code, out := r.spawn(0, ticket, "worker")
+		want(t, what, code, exit, out, texts...)
+		if strings.Contains(out, "did not answer") {
+			t.Errorf("%s: Herdr has answered\n%s", what, out)
+		}
+	}
+	start("first", "AAAAAA", 0)
+	os.Rename(filepath.Join(r.state, "t1"), filepath.Join(r.state, "gone"))
+	os.Mkdir(filepath.Join(r.state, "t1"), 0o755) // so that the next one is t2
+	os.WriteFile(filepath.Join(r.state, "t1", "label"), []byte("somebody"), 0o644)
+	os.WriteFile(filepath.Join(r.state, "t1", "claude"), nil, 0o644)
+	start("again", "AAAAAA", 0)
+	start("while it is open", "BBBBBB", 3, "AAAAAA in shop")
+	os.Remove(filepath.Join(r.state, "t2", "claude"))
+	start("its claude ended, the old id is somebody else's", "BBBBBB", 0)
+
+	os.RemoveAll(filepath.Join(r.state, "t3"))
+	os.WriteFile(filepath.Join(r.state, "t2", "claude"), nil, 0o644)
+	os.RemoveAll(filepath.Join(r.state, "t1"))
+	start("the old id is nobody's", "CCCCCC", 3, "AAAAAA in shop")
+	os.Remove(filepath.Join(r.state, "t2", "claude"))
+	start("and its claude ended", "CCCCCC", 0)
 }
 
 func TestWorkerLimitSetting(t *testing.T) {

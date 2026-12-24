@@ -439,9 +439,9 @@ func TestQueueQuit(t *testing.T) {
 		t.Skip("no SIGQUIT there")
 	}
 	r := newQueueRig(t)
-	quit := func(what string, ready func(queueState) bool) {
+	quit := func(what string, ready func(queueState) bool, command ...string) {
 		t.Helper()
-		c := exec.Command(r.bin, "queue", "run", "sleep", "60")
+		c := exec.Command(r.bin, append([]string{"queue", "run"}, command...)...)
 		c.Dir, c.Env = r.repos[0], append(os.Environ(), "JAIRA_HOME="+r.home)
 		var said bytes.Buffer
 		c.Stderr = &said
@@ -454,12 +454,13 @@ func TestQueueQuit(t *testing.T) {
 			t.Errorf("%s: %v, stderr %q", what, c.ProcessState, said.String())
 		}
 	}
-	quit("running", func(s queueState) bool { return s.Running != nil })
+	quit("running", func(s queueState) bool { return s.Running != nil }, "sleep", "60")
+	quit("one that ignores it", func(s queueState) bool { return s.Running != nil }, "sh", "-c", "trap '' QUIT; sleep 60; exit 3")
 	done := filepath.Join(t.TempDir(), "done")
 	t.Cleanup(func() { _ = os.WriteFile(done, nil, 0o644) })
 	start(t, r.run(0, "hold="+done))
 	r.until(t, "the holder runs", func(s queueState) bool { return s.Running != nil })
-	quit("waiting", func(s queueState) bool { return len(s.Waiting) == 1 })
+	quit("waiting", func(s queueState) bool { return len(s.Waiting) == 1 }, "sleep", "60")
 }
 
 // Without a stop, what the command left running stays, whatever its exit code.

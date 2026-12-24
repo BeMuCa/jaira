@@ -35,7 +35,9 @@ const patience = 1500 * time.Millisecond
 const markEnv = "JAIRA_QUEUE_RUN"
 
 // Run runs cmd at low priority and returns its exit code, 128+n when signal n
-// ended it, as a shell has it. The turn lasts until the command is gone.
+// ended it, as a shell has it; when a stop had to be followed by SIGTERM or
+// SIGKILL, n is still the signal of the stop. The turn lasts until the command
+// is gone.
 //
 // The command gets a process group of its own, and stopping this process stops
 // everything the command started: a test run is a tree, and ending only its
@@ -88,12 +90,13 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
-	stop := func(sig os.Signal) {
+	var by syscall.Signal // the signal of the stop
+	stop := func(sig syscall.Signal) {
 		reached := 0
 		if atTerminal && (sig == syscall.SIGINT || sig == syscall.SIGQUIT) {
 			reached = syscall.Getpgrp() // Ctrl-C and Ctrl-\ went to all of it
 		}
-		endTree(pid, sig.(syscall.Signal), reached, mark, found)
+		endTree(pid, sig, reached, mark, found)
 	}
 	var stopped chan struct{}
 	for {
@@ -106,7 +109,8 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 		case sig := <-sigs:
 			if stopped == nil {
 				stopped = make(chan struct{})
-				go func() { stop(sig); close(stopped) }()
+				by = sig.(syscall.Signal)
+				go func() { stop(by); close(stopped) }()
 			}
 		case err := <-done:
 			if stopped != nil {
@@ -116,7 +120,8 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 				// it arrives here.
 				select {
 				case sig := <-sigs:
-					stop(sig)
+					by = sig.(syscall.Signal)
+					stop(by)
 				case <-time.After(100 * time.Millisecond):
 				}
 			}
@@ -124,7 +129,11 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 				return 0, err
 			}
 			if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
-				return 128 + int(ws.Signal()), nil
+				n := ws.Signal()
+				if by != 0 && (n == syscall.SIGTERM || n == syscall.SIGKILL) {
+					n = by
+				}
+				return 128 + int(n), nil
 			}
 			return cmd.ProcessState.ExitCode(), nil
 		}

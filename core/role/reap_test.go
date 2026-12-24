@@ -252,7 +252,7 @@ func TestSpawnPausesAsLongAsBeforeWithoutTheVariable(t *testing.T) {
 }
 
 // spawn.sh leaves a record of every tab it opens — the pane, the ticket, the
-// lane, the worktree — in the repository's git directory, where every
+// lane, the worktree, the Herdr — in the repository's git directory, where every
 // worktree of it finds the same one.
 func TestSpawnRecordsItsTabForReap(t *testing.T) {
 	t.Parallel()
@@ -261,9 +261,10 @@ func TestSpawnRecordsItsTabForReap(t *testing.T) {
 	if len(recs) != 2 {
 		t.Fatalf("want a record per tab, got %v", recs)
 	}
+	herdr := "herdr=" + filepath.Join(filepath.Dir(r.closed), "bin", "herdr") + "\n"
 	for i, want := range []string{
-		"pane=p1\nticket=AB12CD\nlane=worker\nworktree=" + r.wt + "\n",
-		"pane=p2\nticket=ab12cd\nlane=review\nworktree=" + r.wt + "\n",
+		"pane=p1\nticket=AB12CD\nlane=worker\nworktree=" + r.wt + "\n" + herdr,
+		"pane=p2\nticket=ab12cd\nlane=review\nworktree=" + r.wt + "\n" + herdr,
 	} {
 		b, err := os.ReadFile(recs[i])
 		if err != nil {

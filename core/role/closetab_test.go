@@ -114,7 +114,7 @@ func TestCloseTabParksAWorkerWhoseTicketIsWithAPerson(t *testing.T) {
 				t.Fatalf("output %q", out)
 			}
 			rec := r.workerRecord(t)
-			if !strings.HasPrefix(rec, "pane=p1\nticket=AB12CD\nlane=worker\nworktree="+r.wt+"\nparked=") {
+			if !strings.HasPrefix(rec, "pane=p1\nticket=AB12CD\nlane=worker\nworktree="+r.wt+"\nherdr=") || !strings.Contains(rec, "\nparked=") {
 				t.Fatalf("record %q", rec)
 			}
 			// Parked twice - given back, carried again, finished again - is one

@@ -107,7 +107,7 @@ the command started is stopped with it and the line is free; what is left gets
 SIGTERM within two seconds and is killed after ten. A 'jaira queue run' inside
 the command runs at once, as part of the same turn.
 
-Exit codes: the command's own; 128+n when signal n ended it; 127 no such
+Exit codes: the command's own; 128+n when signal n ended or stopped it; 127 no such
 command, 126 it cannot be started, 125 the queue itself failed.`,
 		Args: minArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
