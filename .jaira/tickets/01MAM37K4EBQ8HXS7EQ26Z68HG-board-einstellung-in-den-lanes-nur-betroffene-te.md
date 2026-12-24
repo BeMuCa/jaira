@@ -19,13 +19,18 @@ related: []
 follows: 01M5MNX3NGYBHKCQ2YBQ4N1B66
 commits: []
 created-at: 2026-12-24T13:18:16Z
-updated-at: 2026-12-24T14:58:27Z
+updated-at: 2026-12-24T14:59:54Z
 updated-by: Sascha
 claimed-by: NVV6MG-1346645
 claimed-at: 2026-12-24T14:30:10Z
 outcome-what: "A board file .jaira/tests (all, the default, or affected) decides which tests the lanes run; show --for-lane and roles list carry it as tests, tests_rule, tests_source; validate warns on a wrong value; S switches it; testing, optimize and review lanes and five roles follow it; this board is set to affected"
 outcome-why: "Every worker ran the whole suite in its first testing round, so several on one machine blocked each other"
 outcome-resolves: "Each board chooses; under affected the one whole run is jaira-role-pr's before the pull request, and nobody reports finished without it or a green CI, so no test is dropped"
+review-summary: "core/lane/builtin/26-optimize.md: under tests: all the rule speaks of rounds of testing, so 'the tests tests_rule names' leaves optimize without an answer and changes the default; keep 'run the tests' and add only the affected case"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Board-Einstellung: in den Lanes nur betroffene Tests, die ganze Suite einmal vor dem PR
@@ -57,3 +62,4 @@ outcome-resolves: "Each board chooses; under affected the one whole run is jaira
 - **2026-12-24 14:29 · Sascha** — teamlead 2026-12-24, rules on this server: on upstream/master, alone. WCTRBP (feat/wctrbp) and DPRT1V (feat/dprt1v) change the same role texts (jaira-worker, jaira-dispatcher, jaira-teamlead) for the queue: keep your lines there few and in their own paragraph, so the branches merge. Look first how .jaira/pr and .jaira/land hold a board's choice and do it the same way. Work by the new rule yourself already: tests of what the change touches, no whole suite; the teamlead runs that once before the pull request. Push to origin (the fork) after every commit, never to upstream; no pull request. Small runs through 'heavy --small', heavy ones through 'heavy'; TMPDIR=$HOME/.cache/go-tmp; never a test binary built under another name (XP80GG); afterwards look with pgrep for leftovers of your own. Leave jaira-web (7420), jaira-web-preview (7421), ~/.cache/jaira-preview and ~/.jaira alone; own JAIRA_HOME for tests. Never install into ~/.local/bin.
 - **2026-12-24 14:30 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
 - **2026-12-24 14:31 · Sascha** — decision (worker 2026-12-24): .jaira/tests, one line, 'all' (default, as today) or 'affected'; read off the checkout's disk like .jaira/release, not off the base, because it only says how a lane tests. The rule sentence lives once in core/settings and is carried as tests/tests_rule/tests_source by 'show --for-lane' and 'roles list'; lane and role texts point at it, so a board with its own testing lane gets it too. A wrong or unreadable value falls back to all and is named in tests_source. The one whole run is jaira-role-pr step 3, which already ticks the open suite items (step 4).
+- **2026-12-24 14:58 · Sascha** — critique: core/lane/builtin/26-optimize.md: under tests: all the rule speaks of rounds of testing, so 'the tests tests_rule names' leaves optimize without an answer and changes the default; keep 'run the tests' and add only the affected case

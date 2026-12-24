@@ -32,7 +32,7 @@ func TestPromptsFollowTheBoardsTestsRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{"testing": "`tests: affected`", "review": "`tests: affected`", "optimize": "`tests_rule`"}
+	want := map[string]string{"testing": "`tests: affected`", "review": "`tests: affected`", "optimize": "`tests: affected`"}
 	for _, l := range builtins {
 		if w := want[l.ID]; w != "" {
 			if !strings.Contains(l.Prompt, w) {

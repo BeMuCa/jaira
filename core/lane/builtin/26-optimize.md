@@ -42,8 +42,8 @@ Four passes over the diff, in this order:
    hypothetical speed.
 
 Make the changes. This lane edits; it does not only report. After each edit, run
-the tests `tests_rule` in this lane's payload names, and stop if they go red —
-a cleanup that breaks the build is not one.
+the tests — under `tests: affected` in this lane's payload only those that cover
+the change — and stop if they go red: a cleanup that breaks the build is not one.
 
 Write what you removed and what you left into `review-gaps`, so the reader knows
 what was considered rather than only what happened:
