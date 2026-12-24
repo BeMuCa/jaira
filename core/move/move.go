@@ -172,14 +172,19 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 			return err
 		}
 		if env.Lanes.SendsBack(t.Status, req.To) {
-			if err := t.Doc().SetRaw(ticket.FieldRound, strconv.Itoa(ticket.CurrentRound(t)+1)); err != nil {
+			// Asked in the round that ends here, before the count goes on.
+			lacks := lacksGivenBack(t, env.Lanes)
+			// On the struct too: what this move writes below belongs to the new
+			// round.
+			t.Round = ticket.CurrentRound(t) + 1
+			if err := t.Doc().SetRaw(ticket.FieldRound, strconv.Itoa(t.Round)); err != nil {
 				return err
 			}
 			byPerson := req.Interactive || req.ByPerson
 			if err := recordBack(t, env.Lanes, t.Status, byPerson); err != nil {
 				return err
 			}
-			if note == "" && byPerson && lacksGivenBack(t, env.Lanes) {
+			if note == "" && byPerson && lacks {
 				note = "Given back from " + t.Status + noReason
 			}
 		}

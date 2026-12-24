@@ -331,3 +331,43 @@ func TestMoveBackOutOfSignoffSaysThePersonGaveItBack(t *testing.T) {
 		})
 	}
 }
+
+// Back into signoff out of done is a round of its own, and what is given back
+// from there counts once, announced or not.
+func TestGivenBackAfterDoneWasTakenBack(t *testing.T) {
+	const size = "Given back from signoff: the size is missing"
+	for _, tc := range []struct {
+		name  string
+		notes []string
+	}{
+		{"without a word", nil},
+		{"announced, then another note", []string{size, "one more thing"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			was := atATerminal
+			atATerminal = func() bool { return true }
+			t.Cleanup(func() { atATerminal = was })
+
+			dir, h := newModeTicket(t)
+			run := func(args ...string) {
+				t.Helper()
+				if out, err := runCLI(t, dir, args...); err != nil {
+					t.Fatalf("%v: %v\n%s", args, err, out)
+				}
+			}
+			run("move", h, "--to", "signoff", "--force")
+			run("note", h, size)
+			run("move", h, "--to", "in-progress")
+			run("move", h, "--to", "done", "--force")
+			run("move", h, "--to", "signoff", "--force")
+			for _, note := range tc.notes {
+				run("note", h, note)
+			}
+			run("move", h, "--to", "in-progress")
+			body, _ := jsonCLI(t, dir, "show", h)["body"].(string)
+			if got := strings.Count(body, "Given back from signoff"); got != 2 {
+				t.Errorf("%d give-back notes, want 2\n%s", got, body)
+			}
+		})
+	}
+}
