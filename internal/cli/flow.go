@@ -225,8 +225,9 @@ one the real move would have returned.`,
 			// The field holds the last run only; the notes keep every lane's,
 			// which is what one model is compared with another by.
 			worked := ""
-			if by := strings.TrimSpace(executedBy); by != "" {
-				worked = fmt.Sprintf("worked: %s on %s", t.Status, by)
+			from, _ := env.Lanes.Get(t.Status)
+			if by := strings.TrimSpace(executedBy); by != "" && from.Agentic && t.Status != to {
+				worked = fmt.Sprintf("%s%s on %s", workedNote, t.Status, by)
 			}
 			res, err := move.Move(s, env, t.ID, move.Request{
 				To:           to,
@@ -333,6 +334,10 @@ one the real move would have returned.`,
 		"read this lane's structured output as JSON on stdin and validate it against the lane's contract")
 	return cmd
 }
+
+// workedNote starts the note a move leaves about which model worked the lane.
+// A brief leaves these out: they say nothing about the work itself.
+const workedNote = "worked: "
 
 // nextStepLine names the command that works the lane a ticket has just landed
 // in, so the move itself says what to do next.

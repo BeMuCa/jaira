@@ -319,15 +319,7 @@ func (s *settingsScreen) stepModel(key string, machine bool) string {
 	switch {
 	case machine:
 		_, err = settings.Update(func(cur *settings.Settings) {
-			next := nextModelChoice(cur.Models[key])
-			if next.Model == "" {
-				delete(cur.Models, key)
-				return
-			}
-			if cur.Models == nil {
-				cur.Models = settings.Models{}
-			}
-			cur.Models[key] = next
+			cur.SetMachineModel(key, nextModelChoice(cur.MachineModels()[key]))
 		})
 	case s.root == "":
 		return settingsActionNone
@@ -552,7 +544,7 @@ func (s *settingsScreen) modelPlaces(key string) string {
 		}
 		return "none"
 	}
-	return "project: " + say(s.boardModels) + " · this machine: " + say(s.models.Models)
+	return "project: " + say(s.boardModels) + " · this machine: " + say(s.models.MachineModels())
 }
 
 // logbookValue is the logbook-days row's value: the number being typed while

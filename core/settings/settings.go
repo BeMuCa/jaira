@@ -151,8 +151,9 @@ type Settings struct {
 
 	// Models says which model, and at what effort, each kind of agent starts
 	// on. Only this machine's fallback, like ChatModel: a board that names its
-	// own in .jaira/models wins. Read it through ModelFor.
-	Models Models `json:"models,omitempty"`
+	// own in .jaira/models wins. Kept as it stands in the file, like Server.
+	// Read it through ModelFor, write it through SetMachineModel.
+	Models json.RawMessage `json:"models,omitempty"`
 }
 
 // Server is the "server" entry, read.

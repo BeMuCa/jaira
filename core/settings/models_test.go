@@ -1,8 +1,10 @@
 package settings_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -25,11 +27,14 @@ func boardWithModels(t *testing.T, content string) string {
 // Without any setting no agent has a model: everything starts on the account
 // default, and no worker changes to another model by itself.
 func TestModelsNothingConfigured(t *testing.T) {
+	if m, src := (settings.Settings{}).ModelFor("", "Strong"); m.Model != "" || !strings.Contains(src, `"Strong" is neither`) {
+		t.Errorf("a tier of another name: %q (%s)", m, src)
+	}
 	for name, root := range map[string]string{
 		"no board": "", "no file": t.TempDir(), "empty file": boardWithModels(t, ""),
 		"only comments": boardWithModels(t, "# worker sonnet\n\n"),
 	} {
-		for _, key := range append([]string{"no-such-tier"}, settings.ModelKeys...) {
+		for _, key := range settings.ModelKeys {
 			if m, src := (settings.Settings{}).ModelFor(root, key); m != (settings.AgentModel{}) || src != "nothing configured" {
 				t.Errorf("%s, %s: %q (%s), want no model", name, key, m, src)
 			}
@@ -42,10 +47,7 @@ func TestModelsNothingConfigured(t *testing.T) {
 // strong never does.
 func TestModelsBoardBeforeMachine(t *testing.T) {
 	root := boardWithModels(t, "\uFEFF# trial\r\nworker sonnet\r\norchestrator claude-opus-5-6[1m] xhigh # teamlead\r\n")
-	s := settings.Settings{Models: settings.Models{
-		"worker": {Model: "haiku", Effort: "high"},
-		"cheap":  {Model: "haiku"},
-	}}
+	s := settings.Settings{Models: []byte(`{"worker":"haiku high","cheap":{"model":"haiku"}}`)}
 	check := func(root, key, want, from string) {
 		t.Helper()
 		if m, src := s.ModelFor(root, key); m.String() != want || !strings.Contains(src, from) {
@@ -57,7 +59,9 @@ func TestModelsBoardBeforeMachine(t *testing.T) {
 	check(root, "orchestrator", "claude-opus-5-6[1m] xhigh", ".jaira/models")
 	check(root, "strong", "account default", "nothing configured")
 	check("", "worker", "haiku high", "settings.json")
-	s.Models["strong"] = settings.AgentModel{Model: "opus"}
+	// A tier by a project's own name never follows the worker.
+	check(root, "Strong", "account default", "neither strong nor cheap")
+	s.SetMachineModel("strong", settings.AgentModel{Model: "opus"})
 	check(root, "strong", "opus", "settings.json")
 	if _, bad := settings.BoardModels(root); len(bad) != 0 {
 		t.Errorf("a sound file is reported: %q", bad)
@@ -92,7 +96,7 @@ func TestModelsRejectBadValues(t *testing.T) {
 	if m, bad := settings.BoardModels(unreadable); len(m) != 0 || len(bad) != 1 {
 		t.Errorf("unreadable: %v %q", m, bad)
 	}
-	s := settings.Settings{Models: settings.Models{"worker": {Model: "x;rm"}, "strong": {Model: "opus", Effort: "huge"}}}
+	s := settings.Settings{Models: []byte(`{"worker":"x;rm","strong":"opus huge"}`)}
 	if m, _ := s.ModelFor("", "worker"); m.Model != "" {
 		t.Errorf("settings.json, bad model: %q", m)
 	}
@@ -122,6 +126,15 @@ func TestModelsOfAnyShapeKeepTheOtherSettings(t *testing.T) {
 		}
 		if m, _ := s.ModelFor("", "worker"); m.String() != c.want {
 			t.Errorf("%s: worker %q, want %q", c.models, m, c.want)
+		}
+		// Another setting written: what was typed by hand is still there.
+		got, err := settings.Update(func(cur *settings.Settings) { cur.Dispatch = "worker" })
+		if err != nil {
+			t.Fatal(err)
+		}
+		var before, after any
+		if json.Unmarshal([]byte(c.models), &before) != nil || json.Unmarshal(settings.Load().Models, &after) != nil || !reflect.DeepEqual(before, after) {
+			t.Errorf("%s: became %s", c.models, got.Models)
 		}
 	}
 }
@@ -177,5 +190,20 @@ func TestSetBoardModelTwoWritersAtOnce(t *testing.T) {
 	}
 	if _, err := os.Stat(settings.BoardModelsPath(root) + ".lock"); !os.IsNotExist(err) {
 		t.Errorf("the lock file stays: %v", err)
+	}
+}
+
+// Stepping one kind on this machine keeps what is written for the others, an
+// entry nobody can read among them.
+func TestSetMachineModelKeepsTheOthers(t *testing.T) {
+	s := settings.Settings{Models: []byte(`{"cheap":{"model":"haiku","note":"trial"},"worker":3}`)}
+	s.SetMachineModel("strong", settings.AgentModel{Model: "opus"})
+	if got, want := string(s.Models), `{"cheap":{"model":"haiku","note":"trial"},"strong":{"model":"opus"},"worker":3}`; got != want {
+		t.Errorf("set: %s, want %s", got, want)
+	}
+	one := settings.Settings{Models: []byte(`{"strong":"opus"}`)}
+	one.SetMachineModel("strong", settings.AgentModel{})
+	if one.Models != nil {
+		t.Errorf("the last entry taken out leaves %s", one.Models)
 	}
 }

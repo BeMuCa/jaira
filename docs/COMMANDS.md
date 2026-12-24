@@ -239,6 +239,8 @@ strong opus
 | `strong` | the lanes of tier strong, the review among them, each in an agent of its own |
 | `cheap` | the lanes of tier cheap; without an entry the `worker` entry of the same place applies |
 
+A lane whose `model-tier` is neither `strong` nor `cheap` has no model here.
+
 The model is an alias (`sonnet`, `haiku`, `opus`) or a full id, the effort one of
 `low`, `medium`, `high`, `xhigh`, `max`. An entry goes before the same one under
 `"models"` in `~/.jaira/settings.json` (`{"worker": "sonnet high"}`) and counts
@@ -261,7 +263,8 @@ default.
 and `<kind>_model_source` for all four. A line that names no kind or no model is
 ignored, an effort that is none is dropped, and `jaira validate` warns of both
 (`bad_models`). Which model worked a lane is on the ticket as the note
-`worked: <lane> on <model> <effort>`, left by `jaira move --executed-by`.
+`worked: <lane> on <model> <effort>`, left by `jaira move
+--executed-by` on the way out of an agent's lane.
 
 ### New tickets
 

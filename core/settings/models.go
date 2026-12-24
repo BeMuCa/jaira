@@ -51,38 +51,49 @@ func (m AgentModel) String() string {
 	return m.Model + " " + m.Effort
 }
 
-// Models is the "models" entry of settings.json, by kind of agent.
+// Models are the models one place names, by kind of agent.
 type Models map[string]AgentModel
 
-// UnmarshalJSON takes {"worker": {"model": "sonnet", "effort": "high"}} and the
-// short form {"worker": "sonnet high"}. A value of any other shape is read as
-// none rather than failing the whole file, as Language does.
-func (m *Models) UnmarshalJSON(b []byte) error {
-	*m = nil
+// MachineModels reads the "models" entry of settings.json:
+// {"worker": {"model": "sonnet", "effort": "high"}}, or short
+// {"worker": "sonnet high"}. What has any other shape names nothing.
+func (s Settings) MachineModels() Models {
 	var raw map[string]json.RawMessage
-	if json.Unmarshal(b, &raw) != nil {
-		return nil
-	}
+	_ = json.Unmarshal(s.Models, &raw)
+	m := Models{}
 	for key, v := range raw {
 		var e AgentModel
 		var short string
 		if json.Unmarshal(v, &short) == nil {
 			if f := strings.Fields(short); len(f) == 1 || len(f) == 2 {
-				e.Model = f[0]
-				e.Effort = strings.Join(f[1:], "")
+				e = AgentModel{Model: f[0], Effort: strings.Join(f[1:], "")}
 			}
 		} else if json.Unmarshal(v, &e) != nil {
-			e = AgentModel{}
-		}
-		if e.Model == "" {
 			continue
 		}
-		if *m == nil {
-			*m = Models{}
+		if e.Model != "" {
+			m[key] = e
 		}
-		(*m)[key] = e
 	}
-	return nil
+	return m
+}
+
+// SetMachineModel puts m into the "models" entry under key, or takes key out
+// when m names no model. What the entry says for the other kinds stays as it
+// was written, readable or not.
+func (s *Settings) SetMachineModel(key string, m AgentModel) {
+	raw := map[string]json.RawMessage{}
+	if json.Unmarshal(s.Models, &raw) != nil || raw == nil {
+		raw = map[string]json.RawMessage{}
+	}
+	delete(raw, key)
+	if m.Model != "" {
+		raw[key], _ = json.Marshal(m) // two strings always marshal
+	}
+	s.Models = nil
+	if len(raw) > 0 {
+		s.Models, _ = json.Marshal(raw)
+	}
 }
 
 // BoardModelsPath is where the board at root names the models its agents start
@@ -211,11 +222,15 @@ func SetBoardModel(root, key string, m AgentModel) error {
 // cheap without an entry follows worker in the same place, so a project that
 // names only its worker's model has every lane that needs no strong model on
 // it. strong never does: the review is worth nothing on the model it checks.
-// A tier that is none of the kinds is read as cheap.
+// A tier that is none of the kinds names no model: it may be the project's own
+// word for a lane that judges, and must not end up on the worker's.
 func (s Settings) ModelFor(root, key string) (m AgentModel, source string) {
 	keys := []string{key}
-	if key != ModelOrchestrator && key != ModelWorker && key != ModelStrong {
-		keys = []string{ModelCheap, ModelWorker}
+	switch {
+	case key == ModelCheap:
+		keys = append(keys, ModelWorker)
+	case !slices.Contains(ModelKeys, key):
+		return AgentModel{}, fmt.Sprintf("tier %q is neither strong nor cheap, so no model is set for it", key)
 	}
 	var board Models
 	if root != "" {
@@ -226,7 +241,7 @@ func (s Settings) ModelFor(root, key string) (m AgentModel, source string) {
 		source string
 	}{
 		{board, "from .jaira/models, shared with the board"},
-		{s.Models, "from settings.json on this machine"},
+		{s.MachineModels(), "from settings.json on this machine"},
 	} {
 		for _, k := range keys {
 			e := place.models[k]

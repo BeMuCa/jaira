@@ -81,24 +81,33 @@ func TestRolesListAndValidateReadTheBoardModels(t *testing.T) {
 	}
 }
 
-// Every move that says what worked the lane leaves a note naming the lane it
-// left; a move that does not say leaves none.
+// A move out of an agent's lane that says what worked it leaves a note; a move
+// out of a lane without an agent step, or without saying, leaves none. The brief
+// carries the newest notes about the work, never these.
 func TestMoveNotesWhichModelWorkedTheLane(t *testing.T) {
 	lanesTestCatalogue(t)
 	t.Setenv("JAIRA_DEFAULT_BOARD", filepath.Join(t.TempDir(), "none.md"))
 	t.Setenv("JAIRA_HOME", t.TempDir())
 	dir, h := newModeTicket(t)
-	from := jsonCLI(t, dir, "show", h)["status"].(string)
-	for _, args := range [][]string{
-		{"move", h, "--to", "blocked", "--reason", "x", "--executed-by", "sonnet-5-6 high", "--force"},
-		{"move", h, "--to", from, "--force"},
-	} {
+	run := func(args ...string) {
+		t.Helper()
 		if out, err := runCLI(t, dir, args...); err != nil {
 			t.Fatalf("%v: %v\n%s", args, err, out)
 		}
 	}
+	run("note", h, "critique: the finding")
+	const by = "sonnet-5-6 high"
+	run("move", h, "--to", "in-progress", "--force", "--executed-by", by)
+	for range 4 {
+		run("move", h, "--to", "review", "--force", "--executed-by", by)
+		run("move", h, "--to", "in-progress", "--force")
+	}
 	body := jsonCLI(t, dir, "show", h)["body"].(string)
-	if !strings.Contains(body, "worked: "+from+" on sonnet-5-6 high") || strings.Count(body, "worked: ") != 1 {
-		t.Errorf("want one note for %s:\n%s", from, body)
+	if n := strings.Count(body, "worked: in-progress on "+by); n != 4 || strings.Count(body, "worked: ") != 4 {
+		t.Errorf("want four notes, all for in-progress:\n%s", body)
+	}
+	out, err := runCLI(t, dir, "show", h, "--brief")
+	if err != nil || !strings.Contains(out, "critique: the finding") || strings.Contains(out, "worked: ") {
+		t.Errorf("the brief does not carry the finding alone: %v\n%s", err, out)
 	}
 }
