@@ -1,7 +1,7 @@
 ---
 id: 01MAKNP806DQ2JN12FHRP2KEE6
 title: Ein Handy wird einmal registriert und entscheidet in allen Projekten von jaira web
-status: review
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,23 +18,51 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAKNP3FGBRC45JF4BTP0HR0G
-commits: []
+commits:
+  - d260a0a769166c864990ca7d6cbb93fb62b796ff
+  - 1d46e18aaf4bba1fa9a4110e13b0f1d9fce21b4b
+  - 3cf19b697b34e9f8d4b95a2d85eedcfd121138a3
+  - 69edf6669d99c5499fb2a7e66a1ba62e19f093be
+  - ceb3574147e7d026cabff22d06ca3d9a2e60d19a
+  - 8691e89cb2feeeeeac5929f1c7034112da904510
 created-at: 2026-12-24T09:21:36Z
-updated-at: 2026-12-24T12:01:08Z
+updated-at: 2026-12-24T12:50:00Z
 updated-by: Sascha
-claimed-by: NVV6MG-2594005
-claimed-at: 2026-12-24T12:01:08Z
-outcome-what: "Handys und Einmalcode liegen einmal je Rechner (~/.jaira/phone), die Schlange je Projekt unter dessen key; jede Unterschrift nennt das Projekt; alte Registrierungen je Projekt werden uebernommen; die Seite haelt eine Sitzung fuer alle Projekte; ein Handy, das waehrend der Pruefung entfernt wird, entscheidet nicht mehr"
+claimed-by: NVV6MG-3356622
+claimed-at: 2026-12-24T12:40:50Z
+outcome-what: "Handys und Einmalcode liegen einmal je Rechner (~/.jaira/phone), die Schlange je Projekt unter dessen key; jede Unterschrift nennt das Projekt; alte Registrierungen je Projekt werden uebernommen, auch hinter einem Symlink; die Seite haelt eine Sitzung fuer alle Projekte; ein Handy, das waehrend der Pruefung entfernt wird, entscheidet nicht mehr"
 outcome-why: "Ein Handy war nur in dem Projekt bekannt, in dem es registriert wurde; mit mehreren Projekten auf einer Seite haette man sich je Projekt neu registriert und entsperrt"
-outcome-resolves: "Ein Code, eine Registrierung, ein Face ID fuer alle Projekte; eine Entscheidung gilt nur im unterschriebenen Projekt; rm, Sperren und Ablauf gelten ueberall. Runde 2: alle vier Funde des Bughunts behoben, der zu Worktrees ohne Board im Haupt-Checkout als Kommentar richtiggestellt"
-review-summary: none
-review-gaps: "Runde 1: zwei Kommentare, die noch je Projekt registrierte Handys beschrieben (hub.go, passkey.ts). Runde 2: none"
-test-verdict: "pass: core/phone, core/web und die Web- und Handy-Tests von internal/cli gruen bei 69edf6669 (core/phone auch mit -race), Seiten-Tests 86/86, dist passt; DoD 1-6 am Baum geprueft; Browser-Lauf mit virtuellem Authenticator ueber zwei Projekte; Fehlerweg: rm in einem schreibgeschuetzten Ordner endet mit 1 und das Handy bleibt gelistet; vier gleichzeitige Uebernahmen auf einer Kopie der echten Registrierung. Nicht gelaufen: volle Suite und Cockpit-Suite (laut Teamlead einmal fuer den ganzen Stapel), echtes iPhone, macOS, Windows"
-hunt-verdict: "pass: bughunt done at 69edf6669, 1 change (edge: alte Ablage hinter einem Symlink wird uebersehen, Notiz fuer die Person), 0 pre-existing; Runde 1 behoben"
-round: 2
-back-from: testing
+outcome-resolves: "Ein Code, eine Registrierung, ein Face ID fuer alle Projekte; eine Entscheidung gilt nur im unterschriebenen Projekt; rm, Sperren und Ablauf gelten ueberall. Runde 3: fix-now der Review behoben (dirsIn folgt Links, Test TestPhonesBehindALinkAreTakenOver)"
+review-summary: "Delta review from 69edf6669 (44 changed lines; the whole change was read by the review before). What the ticket ships: phones and the one-time code lie once per computer in ~/.jaira/phone, so one registration and one Face ID open every project; the project's name is part of what the phone signs, so a decision for A is refused in B; phones an older jaira registered per project are moved into the one list on first use. New since then: when it looks for those older lists it now also follows a directory that is a link to another place. A link to nothing is skipped, any other error stops with its path instead of hiding a phone. PHONE.md and COMMANDS.md now also say that two boards in one git repository show the same tickets while a signature still counts for one board only."
+review-gaps: |-
+  note: limit: internal/cli/web_phone.go:32 (phonesOf) - where the main checkout has no .jaira, each worktree is a project with a queue of its own, as the page lists it and the comment says; if the main checkout gains or loses its board, what waits under the old key stays there
+  note: limit: a decision no cockpit had taken before the update is not carried over; the release note says to press Execute again
+test-verdict: "pass: core/phone gruen mit TestPhonesBehindALinkAreTakenOver (repo/x und state/x/boards/b verlinkt, toter Link und Datei daneben), Uebernahme und ls/rm in internal/cli gruen; davor bei 69edf6669 alle Web- und Handy-Tests, 86 Seiten-Tests und der Browser-Lauf ueber zwei Projekte. Nicht gelaufen: volle Suite (einmal fuer den Stapel), echtes iPhone, macOS, Windows"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 3; davor bughunt done at 69edf6669, der eine Fund ist behoben"
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
+review-verdict: "accept: the one fix-now finding (linked state directory) is closed with a test, the delta brings no new defect, no blocker"
+review-round: 3
+review-verdict-gaps: |-
+  note: limit: internal/cli/web_phone.go:32 (phonesOf) - where the main checkout has no .jaira, each worktree is a project with a queue of its own, as the page lists it and the comment says; if the main checkout gains or loses its board, what waits under the old key stays there
+  note: limit: a decision no cockpit had taken before the update is not carried over; the release note says to press Execute again
+review-check: |-
+  Before you start: step 2 replaces the jaira you use, and step 4 moves your registered phones into the new list, where an older jaira no longer finds them. You need a phone and two projects, A and B, each with a ticket waiting for you.
+  1. In this branch's checkout run: go build -o /tmp/jaira-p2kee6 ./cmd/jaira
+  2. Stop a running 'jaira web', then run: install /tmp/jaira-p2kee6 ~/.local/bin/jaira
+  3. Open a Claude Code session with the jaira cockpit in A and one in B.
+  4. Run: jaira web phone ls. You see the phone you registered before. If the list is empty, run 'jaira web phone add iPhone' in any folder; you see a code.
+  5. Run: jaira web --no-open --port 7420 --allow-host <machine>.<tailnet>.ts.net, and in a second terminal: tailscale serve --bg 7420
+  6. On the phone open https://<machine>.<tailnet>.ts.net/waiting. With a code from step 4, type it, press Check code, then Register with Face ID.
+  7. Press 'Unlock with Face ID to decide'. You see 'Open until ...'.
+  8. Switch to B at the top. You see 'Open until ...' again, with no second Face ID.
+  9. Press Execute on a ticket in A, then on one in B. Each page says what became of its own ticket, and only that project's cockpit carries it out.
+  10. Press Lock in B, then switch to A. A shows the Unlock button too.
+  11. Unlock again, then on the computer run: jaira web phone rm <name from step 4>. Within a minute the phone can only read, in A and in B.
+  Without a phone: go test ./internal/cli -run 'TestOnePhoneDecidesInEveryProjectAndEachTimeInOne|TestAPhoneRegisteredForOneProjectGoesOn' ends with ok.
+stop-after-fix: "true"
 ---
 
 # Ein Handy wird einmal registriert und entscheidet in allen Projekten von jaira web
@@ -88,3 +116,16 @@ back-count: 1
 - **2026-12-24 11:52 · Sascha** — hunt report: 1 finding, change, an edge and no blocker, as a note on P2KEE6 | nothing read as a first hunt; read as a diff since 1d46e18aa, with the files around it: core/phone ask.go registry.go store.go and tests, core/web hub.go and test, internal/cli web_phone.go and web_hub_test.go, the project switcher (elsewhere.ts, ProjectSwitch.svelte); core/phone and the Hub tests of core/web pass with -race, dist is byte for byte what the sources build | not checked: the page in a real browser, Windows and macOS. Not fully blind: 'jaira show' was run by mistake together with loading the role, so goal, context, outcome and notes were seen before the code
 - **2026-12-24 11:52 · Sascha** — bughunt: done at 69edf6669 - 1 finding (1 change, 0 pre-existing) in 4 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/phone/ask.go core/phone/phone_test.go core/phone/phonetest/phonetest.go core/phone/registry.go core/phone/registry_test.go core/phone/store.go core/phone/verify.go core/release/notes/P0HR0G.md core/release/notes/P2KEE6.md core/web/hub.go core/web/hub_test.go core/web/ui/dist/assets/index-DiVMc7Ih.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/passkey.test.ts core/web/ui/src/pages/waiting/model/passkey.ts core/web/ui/src/pages/waiting/ui/PhoneBar.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/web_test.go docs/COMMANDS.md docs/PHONE.md internal/cli/web.go internal/cli/web_hub_test.go internal/cli/web_phone.go internal/cli/web_phone_test.go
 - **2026-12-24 12:00 · Sascha** — waiting: review (fresh agent in its own tab) since 12:00
+- **2026-12-24 12:23 · Sascha** — teamlead 2026-12-24, new rule for the queue: 'heavy' only for whole suites, landings and -race runs of whole packages. A run with at most 2 processes (go test -p 2 with -run, core/web, core/phone, page tests) goes directly with 'nice -n 10' while the load is below 10 (uptime); above that wait or use heavy. Take small runs that wait in heavy now out and start them directly.
+- **2026-12-24 12:29 · Sascha** — review: checked at 69edf6669: go test core/phone, core/web, core/project and the web and phone tests of internal/cli pass, go vet is clean, 86 page tests pass; not run: a real phone, the rest of internal/cli
+- **2026-12-24 12:29 · Sascha** — review: done at 69edf6669
+- **2026-12-24 12:30 · Sascha** — review: fix-now: core/phone/registry.go:135 (dirsIn) - class: a symlinked state directory is skipped silently; example: ~/.jaira/repo/x linked to another disk, its older phones.json is not taken over; fix: os.Stat instead of DirEntry.IsDir, its error returned unless the target is missing, and a test with a link
+- **2026-12-24 12:32 · Sascha** — stop-after-fix gesetzt: 40 Zeilen, keine Sperre, kein Parser; nur der fix-now-Fund der Review (Symlink in dirsIn) ist behoben, dazu feat/p0hr0g (nur Doku) eingeholt.
+- **2026-12-24 12:35 · Sascha** — waiting: review round 2 (fresh agent in its own tab) since 12:35
+- **2026-12-24 12:40 · Sascha** — review: checked at 8691e89cb: go vet clean, go test core/phone, core/web and -run 'Web|Phone' in internal/cli pass; two boards in one repository get different keys, read in web_phone.go:33 and key.go:16, no test of its own; not run: a real phone, the page tests (no page source changed), the rest of internal/cli
+- **2026-12-24 12:41 · Sascha** — review: done at 8691e89cb
+- **2026-12-24 12:44 · Sascha** — report: ein Handy, einmal registriert, entscheidet mit einem Face ID in allen Projekten; jede Unterschrift gilt nur in ihrem Projekt; alte Registrierungen gehen weiter | signoff, context 318k of 1000k, cache warm while it works and 60 min after its last answer | offen, braucht die Person: Probe am echten Handy, Abnahmeseite https://claude.ai/artifact/8Yij6ozYcJZLJHXBS2STEg (laeuft auf einer Kopie von ~/.jaira). Beim Einspielen: jaira web neu starten, denn die neue Version zieht das iPhone in die neue Ablage um und eine aeltere findet es dort nicht. Nie gelaufen: volle Go-Suite, volle -race-Suite, Cockpit-Suite (einmal fuer den Stapel), macOS, Windows
+- **2026-12-24 12:49 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: internal/cli/web_phone.go:32 (phonesOf) - where the main checkout has no .jaira, each worktree is a project with a queue of its own, as the page lists it and the comment says; if the main checkout gains or loses its board, what waits under the old key stays there
+- note: limit: a decision no cockpit had taken before the update is not carried over; the release note says to press Execute again
+- **2026-12-24 12:50 · Sascha** — cockpit: accepted by the person, signoff -> done

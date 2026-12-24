@@ -1,7 +1,7 @@
 ---
 id: 01MAKHB58TD8E4RGFN9Y362RRT
 title: "jaira web: Translate und Explain auf der Handy-Seite, vom Cockpit ausgefuehrt"
-status: signoff
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,9 +22,13 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
-commits: []
+commits:
+  - 388d25f5834943394cb3226b64b4cf45c78658f1
+  - ed739ad75e649e17e5ed8078f2f1d0665bca0f78
+  - 20345643a73dba9b2cececc6fc321d5bd69f0afd
+  - a4bd1710c50950f6951aa97fe8a6f5627acde4db
 created-at: 2026-12-24T08:05:39Z
-updated-at: 2026-12-24T10:39:49Z
+updated-at: 2026-12-24T12:47:20Z
 updated-by: Sascha
 claimed-by: NVV6MG-3940557
 claimed-at: 2026-12-24T09:47:26Z
@@ -80,7 +84,8 @@ stop-after-fix: "true"
   proof: ask.ts settled, ask.test.ts 'a press: ...'; board.test.ts 'said on the phone: ...'; im Browser: ohne Cockpit nach 20 s Meldung, Knopf wieder an
 - [x] docs/PHONE.md und core/release/notes/<ID>.md nennen Translate und Explain
   proof: docs/PHONE.md 'Use it', core/release/notes/362RRT.md
-- [ ] seen by a person: auf dem Handy nach Face ID Translate und Explain an einem wartenden Ticket druecken; Text in der eigenen Sprache, zweiter Druck zeigt das Original
+- [x] seen by a person: auf dem Handy nach Face ID Translate und Explain an einem wartenden Ticket druecken; Text in der eigenen Sprache, zweiter Druck zeigt das Original
+  proof: seen by Sascha in the cockpit
 
 ## Options
 
@@ -129,3 +134,4 @@ stop-after-fix: "true"
 - **2026-12-24 10:23 · Sascha** — hunt report: 0 findings; the finding of the second hunt (ask.ts:35, time behind a locked screen counted as no network) is fixed at a4bd1710c as far as read and tested | read as a diff since 20345643a with the code around it: ask.ts, ask.test.ts, WaitingPage.svelte; the new dist file by rebuilding it (identical to the commit); nothing read whole | not checked: back() and look() in WaitingPage.svelte only read, no test covers them; on a real phone, whether a look cut off by the lock fails before or after the page is told it is visible again (before: the old lostAt still counts); ask.test.ts ran, 14 pass, nothing else ran. The hunter had seen the ticket's text (jaira show) before reading the rule against it
 - **2026-12-24 10:23 · Sascha** — bughunt: done at a4bd1710c - 0 findings (0 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/phone/ask.go core/phone/ask_test.go core/phone/phonetest/phonetest.go core/phone/store.go core/phone/verify.go core/release/notes/362RRT.md core/web/phone.go core/web/ui/dist/assets/index-Cf3uhsS8.js core/web/ui/dist/assets/index-DmshRFDJ.css core/web/ui/dist/assets/index-EmM1M7ND.js core/web/ui/dist/assets/index-vZcdLpXl.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/api/phone.ts core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/passkey.ts core/web/ui/src/pages/waiting/model/waiting.ts core/web/ui/src/pages/waiting/ui/DecideForm.svelte core/web/ui/src/pages/waiting/ui/WaitingCard.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/web.go core/web/web_test.go docs/PHONE.md internal/cli/web.go internal/cli/web_phone.go internal/cli/web_phone_test.go
 - **2026-12-24 10:39 · Sascha** — teamlead 2026-12-24: worker tab closed to free its slot; branch pushed, report on the ticket. Hunt covers a4bd1710c (0 findings). Waits for the person's try on a real iPhone, planned once together with P0HR0G and P2KEE6. A give-back starts a new worker.
+- **2026-12-24 12:47 · Sascha** — cockpit: accepted by the person, signoff -> done
