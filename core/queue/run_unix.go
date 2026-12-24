@@ -85,7 +85,8 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 			}
 		case sig := <-sigs:
 			if atTerminal && sig == syscall.SIGINT {
-				// Ctrl-C reaches the command by itself, which may go on.
+				// Ctrl-C reaches the command by itself. When that ends,
+				// now or later, it was stopped, whatever its exit code.
 				interrupted = true
 				continue
 			}
@@ -102,11 +103,20 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 				}
 				err = nil
 			}
-			// The command may be gone before the signal that ended it is
-			// read here: one still waiting, or its exit code, tells.
 			if stopped != nil {
 				<-stopped
-			} else if atTerminal && code != 0 && (interrupted || len(sigs) > 0 || code > 128) {
+				return code, err
+			}
+			if atTerminal && !interrupted {
+				// The command may be gone before the signal that ended
+				// it arrives here.
+				select {
+				case <-sigs:
+					interrupted = true
+				case <-time.After(100 * time.Millisecond):
+				}
+			}
+			if interrupted {
 				endTree(pid, syscall.SIGTERM, found)
 			}
 			return code, err

@@ -1,7 +1,7 @@
 ---
 id: 01MAKPMBPGZG0MQ15F96DPRT1V
 title: Alle Teamleads auf einem Rechner teilen sich eine Worker-Grenze und eine Schlange fuer schwere Tests
-status: testing
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -25,7 +25,7 @@ related:
   - 01M5MNX3NGYBHKCQ2YBQ4N1B66
 commits: []
 created-at: 2026-12-24T09:38:03Z
-updated-at: 2026-12-24T13:08:01Z
+updated-at: 2026-12-24T13:14:08Z
 updated-by: Sascha
 claimed-by: NVV6MG-3588981
 claimed-at: 2026-12-24T12:52:13Z
@@ -34,12 +34,12 @@ outcome-why: Two teamleads overloaded a 4-core server and had to agree on load b
 outcome-resolves: "Teamleads on one machine share its load through files and locks under ~/.jaira, without messages."
 review-summary: "none"
 review-gaps: "read 6af01134e..4a5f90428 for duplication, dead code, fluff and cost: corrected the comment of endTree, nothing to remove; one ps a second runs only at a terminal"
-test-verdict: "pass: at 6af01134e core/settings, core/shipped, TestQueue*, TestEveryCommandIsDocumented, TestWorkerLimit* green, vet for three systems clean; by hand: killed run shown as running, both waiting ones say so and run after it, server-only broken settings give no refusal, top-level one does"
-hunt-verdict: "fail: bughunt done at 6af01134e, 1 blocker (closing the tab or Ctrl-C at a terminal leaves children with a group of their own running beside the next command), 1 edge (broken settings.json naming max-workers without plain quotes is no limit)"
-round: 5
+test-verdict: "pass: at 49fef89de core/settings, core/shipped, TestWorkerLimit* green, vet for three systems clean; internal/cli queue tests green at 4a5f90428 (same code)"
+hunt-verdict: "fail: bughunt done at 49fef89de, 3 edges; one of them, a plain exit code above 128 at a terminal ends what the command left running on purpose, is new and a wrong result"
+round: 6
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 review-check: "1. In the worktree of branch feat/dprt1v run: go build -o /tmp/jq ./cmd/jaira  2. In terminal A run: export JAIRA_HOME=/tmp/jqhome; /tmp/jq queue run sleep 30  3. In terminal B, in another repository, run: export JAIRA_HOME=/tmp/jqhome; /tmp/jq queue run echo hello  4. B prints \"jaira queue: waiting, 1 ahead\" and no hello yet  5. In terminal C run: JAIRA_HOME=/tmp/jqhome /tmp/jq queue  - you see one line \"running\" (sleep 30) and one \"waiting\" (echo hello), with repository and time  6. Press Ctrl-C in A: B prints hello within a second  7. Run in C again: \"The queue is free.\"  8. The worker limit, without opening real tabs: go test -count=1 -run TestWorkerLimit ./core/role - it ends with ok; it starts workers in two repositories and checks that the one over the limit is refused by name  9. macOS and Windows: open the CI run of the pull request, the test jobs of all three systems are green; only then tick DoD 6"
 review-verdict: "accept: no blocker; the limit and the queue do what the definition of done asks on Linux, the four fix-now points are closed with tests; DoD 6 waits for the macOS and Windows CI of the pull request"
 review-round: 3
@@ -155,3 +155,9 @@ angenommen:
 - **2026-12-24 13:04 · Sascha** — how the blocker gets fixed: the terminal signals the command's root at the same moment as 'queue run', so a tree read afterwards has lost its root. At a terminal 'queue run' therefore reads the tree every second and keeps it, and passes it to the guard on its input. Ruled out: a pty of its own (far more code), marking by environment variable (macOS hides it). Remaining limit: a child with its own group started less than a second before the stop.
 - **2026-12-24 13:07 · Sascha** — hunt round 4 closed: Ctrl-C, closing the tab and kill -9 of a session leader end children with a group of their own (three new cases, red on 6af01134e); a broken settings.json that names max-workers in any spelling, UTF-16 included, stops a start. Remaining limit: at a terminal, a child with its own group started less than a second before the stop.
 - **2026-12-24 13:07 · Sascha** — critique, fifth pass over 6af01134e..4a5f90428: nothing to send back; the tree goes to the guard over the input it already watches, no second channel.
+- **2026-12-24 13:10 · Sascha** — bughunt: change: core/queue/run_unix.go:109 - class: at a terminal, a command that ends by itself is taken for a stopped one, and what it left running on purpose gets SIGTERM, then SIGKILL after 10s; two ways in: any plain exit code above 128 (code > 128 does not ask whether a signal ended it), and any non-zero exit after an earlier Ctrl-C the command survived (interrupted is never reset). Example: 'setsid sleep 3112 & sleep 2.5; exit 255' (255 is what ssh and exit -1 give) kills the background process, the same command with exit 1 leaves it. ran: 'jaira queue run -- bash -c ...' in a pty, own HOME: exit 1 -> process still there; exit 255 -> gone; Ctrl-C survived at 1.8s, exit 1 later -> gone
+- **2026-12-24 13:10 · Sascha** — bughunt: change: core/queue/run_unix.go:109 - class: at a terminal, a run stopped by Ctrl-C (or by a closing tab, when the end of the command is read before the signal) whose command answers with exit code 0 skips endTree because of code != 0, so what has a process group of its own runs on and the turn goes to the next one beside it. Example: a runner with 'trap "exit 0" INT' and a child under setsid/timeout. ran: 'jaira queue run -- bash -c "trap ... INT; setsid sleep 3114 & sleep 30"' in a pty, Ctrl-C after 2.5s: code 0, the child still runs, 'jaira queue' says free; the same without the trap (code 130) ends the child. The closing-tab half is read, not run
+- **2026-12-24 13:10 · Sascha** — bughunt: change: core/queue/run_unix.go:81 - class: at a terminal the tree is only known as of the last tick, so what got a process group of its own less than a second before Ctrl-C is never found: the command is gone by the time endTree reads ps, the child runs on and the turn is free. Example: a script that starts 'timeout 60 <test>' one after the other, interrupted just after one began. ran: 'jaira queue run -- bash -c "sleep 2.2; setsid sleep 3116 & sleep 30"' in a pty, Ctrl-C after 2.6s: code 130, the child still runs, 'jaira queue' says free; started 2.5s before Ctrl-C it is ended
+- **2026-12-24 13:10 · Sascha** — hunt report: 3 findings, 3 change, no blocker, all as notes on DPRT1V | read whole: none (no new file); read as a diff since 6af01134e, with the code around it: core/queue/run_unix.go, core/settings/settings.go, core/settings/settings_test.go, internal/cli/queue_test.go | not checked: macOS and Windows (only Linux here), the Go tests (testing runs them), a tab closed while the command exits 0 (read only); the hunter saw the ticket's goal and part of its context by a plain 'jaira show' at the start
+- **2026-12-24 13:11 · Sascha** — bughunt: done at 49fef89de - 3 findings (3 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/queue/lock_unix.go core/queue/lock_windows.go core/queue/queue.go core/queue/run_unix.go core/queue/run_windows.go core/release/notes/DPRT1V.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/run-lane.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/closetab_test.go core/role/reap_test.go core/role/workerlimit_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_test.go internal/cli/roles.go internal/cli/root.go
+- **2026-12-24 13:11 · Sascha** — worker decision: no exit code tells any more whether a run was stopped. One rule: a run that got Ctrl-C ends with its whole tree, whatever it answers, also when it went on for a while first; a run that got no signal leaves alone what it left running. Accepted limit: at a terminal the tree is read once a second, a child with its own group younger than that is missed.

@@ -60,12 +60,29 @@ func TestQueueHelperCommand(t *testing.T) {
 		c.Env = append(os.Environ(), "JAIRA_TEST_COMMAND=tree="+arg)
 		_ = c.Run()
 		os.Exit(0)
+	case "answers0": // to Ctrl-C, with a child in a group of its own
+		sigs := make(chan os.Signal, 1)
+		signal.Notify(sigs, os.Interrupt)
+		c := exec.Command("bash", "-c", `set -m; "$0" "$1" & wait`, os.Args[0], "-test.run=^TestQueueHelperCommand$")
+		c.Env = append(os.Environ(), "JAIRA_TEST_COMMAND=beat="+arg)
+		_ = c.Start()
+		<-sigs
+		os.Exit(0)
+	case "leaves255": // a child running, and ends by itself
+		c := exec.Command("bash", "-c", `set -m; "$0" "$1" & wait`, os.Args[0], "-test.run=^TestQueueHelperCommand$")
+		c.Env = append(os.Environ(), "JAIRA_TEST_COMMAND=beat="+arg)
+		_ = c.Start()
+		time.Sleep(3 * time.Second)
+		os.Exit(255)
 	case "beat", "stubborn":
 		if what == "stubborn" {
 			signal.Ignore(syscall.SIGTERM)
 		}
 		for i := 0; i < 1200; i++ {
 			_ = os.WriteFile(arg, []byte(fmt.Sprint(i)), 0o644)
+			if _, err := os.Stat(arg + ".stop"); err == nil {
+				break
+			}
 			time.Sleep(50 * time.Millisecond)
 		}
 		os.Exit(0)
@@ -260,7 +277,7 @@ func TestQueueStoppedRunLeavesNothingRunning(t *testing.T) {
 				stops = append(stops,
 					stop{"kill -9", "tree", true, false}, stop{"SIGTERM", "tree", true, false},
 					stop{"kill -9", "owngroup", true, true}, stop{"Ctrl-C", "owngroup", true, false},
-					stop{"tab closed", "owngroup", true, false})
+					stop{"tab closed", "owngroup", true, false}, stop{"Ctrl-C", "answers0", true, false})
 			}
 		}
 	}
@@ -314,6 +331,28 @@ func TestQueueStoppedRunLeavesNothingRunning(t *testing.T) {
 				t.Error("the command's child still works ten seconds later")
 			}
 		})
+	}
+}
+
+// Without a stop, what the command left running stays, whatever its exit code.
+func TestQueueLeavesWhatTheCommandLeft(t *testing.T) {
+	for _, needs := range []string{"bash", "script"} {
+		if _, err := exec.LookPath(needs); err != nil || runtime.GOOS == "windows" {
+			t.Skip("needs a terminal and job control")
+		}
+	}
+	r := newQueueRig(t)
+	beat := filepath.Join(t.TempDir(), "beat")
+	t.Cleanup(func() { _ = os.WriteFile(beat+".stop", nil, 0o644); time.Sleep(300 * time.Millisecond) })
+	c, _ := atTerminal(t, r.run(0, "leaves255="+beat), false)
+	start(t, c)
+	r.until(t, "the command runs", func(s queueState) bool { return s.Running != nil })
+	r.until(t, "the command ended", func(s queueState) bool { return s.Running == nil })
+	before, err := os.ReadFile(beat)
+	time.Sleep(time.Second)
+	after, _ := os.ReadFile(beat)
+	if err != nil || string(before) == string(after) {
+		t.Errorf("what the command left was stopped (%v)", err)
 	}
 }
 
