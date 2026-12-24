@@ -7,8 +7,8 @@ export type Kind = 'translate' | 'explain';
 export const LABELS = { translate: t.translate, translating: t.translating, original: t.original, explain: t.explain, explaining: t.explaining };
 
 // One press. at is this phone's clock, in seconds; answer is what the cockpit
-// said, or why there is nothing.
-export interface Asked { id: string; at: number; isSent: boolean; state: 'asking' | 'done' | 'failed'; answer: string }
+// said, or why there is nothing. lostAt is since when jaira web did not answer.
+export interface Asked { id: string; at: number; lostAt?: number; isSent: boolean; state: 'asking' | 'done' | 'failed'; answer: string }
 
 // POST /api/asks/answers.
 export interface Answer { id: string; state: 'waiting' | 'taken' | 'done'; ok: boolean; answer: string }
@@ -20,6 +20,8 @@ export const lookPayload = (ids: readonly string[], at: number) => JSON.stringif
 // A cockpit takes an ask within about two seconds; jaira hands none out that
 // is older than a minute.
 const TAKEN_S = 20;
+// How long jaira web may be out of reach: a phone loses its network for a moment.
+const LOST_S = 20;
 // A translation may take the cheap model a minute and a half.
 const ANSWERED_S = 120;
 const NOT_TAKEN = 'No cockpit took it. Open a Claude Code session with the jaira cockpit in this repository, or run jaira update there if one is open. Right after a phone was registered it may need a minute. Then press again.';
@@ -28,13 +30,17 @@ const NOT_TAKEN = 'No cockpit took it. Open a Claude Code session with the jaira
 // wrong ends it, so the button works again.
 export function settled(a: Asked, answers: readonly Answer[] | string, now: number): Asked {
   const failed = (answer: string): Asked => ({ ...a, state: 'failed', answer });
+  if (typeof answers === 'string') {
+    const lostAt = a.lostAt ?? now;
+    return now - lostAt < LOST_S ? { ...a, lostAt } : failed(`jaira web did not answer: ${answers}`);
+  }
   const age = now - a.at;
-  if (typeof answers === 'string') return age < TAKEN_S ? a : failed(`jaira web did not answer: ${answers}`);
+  const going = { ...a, lostAt: undefined };
   const found = answers.find((x) => x.id === a.id);
   switch (found?.state) {
     case 'done': return found.ok ? { ...a, state: 'done', answer: found.answer } : failed(found.answer);
-    case 'waiting': return age < TAKEN_S ? a : failed(NOT_TAKEN);
-    case 'taken': return age < ANSWERED_S ? a : failed('The cockpit took it and gave no answer; press again.');
+    case 'waiting': return age < TAKEN_S ? going : failed(NOT_TAKEN);
+    case 'taken': return age < ANSWERED_S ? going : failed('The cockpit took it and gave no answer; press again.');
     default: return failed('The answer is not on file any more; press again.');
   }
 }

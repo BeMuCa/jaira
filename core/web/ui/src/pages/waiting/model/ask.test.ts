@@ -17,8 +17,6 @@ const ENDS: [string, Answer[] | string, number, Asked['state'], RegExp][] = [
   ['no answer comes', got({ state: 'taken' }), 220, 'failed', /gave no answer/],
   ['gone from the file', [], 102, 'failed', /not on file/],
   ['another press answered', got({ id: 'b', state: 'done', ok: true }), 102, 'failed', /not on file/],
-  ['jaira web away for a moment', 'Failed to fetch', 119, 'asking', /^$/],
-  ['jaira web gone', 'Failed to fetch', 120, 'failed', /did not answer: Failed to fetch/],
 ];
 for (const [name, answers, now, state, answer] of ENDS) {
   test(`a press: ${name}`, () => {
@@ -27,6 +25,18 @@ for (const [name, answers, now, state, answer] of ENDS) {
     assert.match(a.answer, answer);
   });
 }
+
+test('a press outlives a network that is gone for a moment, however old it is, and ends when it stays gone', () => {
+  let a = settled(pressed, got({ state: 'taken' }), 129);
+  a = settled(a, 'Failed to fetch', 130);
+  a = settled(a, 'Failed to fetch', 149);
+  assert.equal(a.state, 'asking');
+  a = settled(a, got({ state: 'taken' }), 150);
+  a = settled(a, 'Failed to fetch', 151);
+  assert.equal(settled(a, 'Failed to fetch', 170).state, 'asking');
+  assert.equal(settled(a, got({ state: 'done', ok: true, answer: 'why' }), 170).answer, 'why');
+  assert.match(settled(a, 'Failed to fetch', 171).answer, /did not answer: Failed to fetch/);
+});
 
 test('texts are read in the translation once it is there, others and the original as written', () => {
   const done: Asked = { ...pressed, state: 'done', answer: JSON.stringify({ Login: 'Anmeldung' }) };

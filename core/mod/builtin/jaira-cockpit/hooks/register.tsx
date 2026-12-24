@@ -2392,9 +2392,11 @@ async function phoneDecisions($: EngineInterface, share: number): Promise<void> 
       const r = await run($, ['jaira', 'web', 'decisions', 'take', '--json'], board.dir, 60_000)
       const taken = r?.exitCode === 0 ? phoneDecisionOf(withoutWarnings(r.stdout)) : undefined
       hasPhones = taken?.hasPhones === true
-      pageOpenFile = taken?.pageOpenFile
+      // One failed look says nothing about the page: it stays watched.
+      if (taken === undefined) return
+      pageOpenFile = taken.pageOpenFile
       await watchPage($)
-      if (taken?.decision === undefined) return
+      if (taken.decision === undefined) return
       await phoneDecision($, taken.decision, share)
     }
   } finally {

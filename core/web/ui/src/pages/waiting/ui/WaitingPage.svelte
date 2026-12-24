@@ -85,7 +85,7 @@
     ahead = info.now - Date.now() / 1000;
     phone = info;
     clearCarriedOut(info);
-    if (!(await readSession())) ready = await passkey.readyToOpen(here() + info.session_seconds);
+    await readSession();
   }
 
   // What was carried out is not sent a second time should the ticket return.
@@ -117,6 +117,8 @@
     until = o?.session.expires;
     // What the cockpit answered is read only with Face ID.
     if (!o) asks = {};
+    // Whoever finds the session over makes the next key: Unlock works at once.
+    if (!o && phone) ready = await passkey.readyToOpen(here() + phone.session_seconds);
     return o;
   }
 

@@ -7984,7 +7984,7 @@ describe('a ticket not on the disk the press writes from', () => {
         if (c.tree === 'no worktree') w.worktrees = ALONE
         if (c.state !== 'current') w.disk[c.where] = c.state
         await startSession($)
-        await press(w, how)
+        await press($, w, how)
         expect(moved(w, how)).toHaveLength(1)
         expect(moved(w, how)[0]!.at(-1)).toBe(c.where)
         expect(w.opened.filter(o => o.id === 'cockpit-message')).toEqual([])
@@ -8005,7 +8005,7 @@ describe('a ticket not on the disk the press writes from', () => {
     w.disk[MAIN] = 'ref-only'
     w.refusals = [{ code: 'dod_open', message: 'definition of done item 2 is open' }]
     await startSession($)
-    await press(w, 'accept')
+    await press($, w, 'accept')
     expect(ran(w, 'jaira', 'move', 'MG677R', '--to', 'done', '--force')).toEqual([])
     // The refusal is said in the Acceptance pane, which stays open.
     expect(w.closed).not.toContain('cockpit-acceptance')
@@ -8019,7 +8019,7 @@ describe('a ticket not on the disk the press writes from', () => {
     w.cleanFails = 'warning: failed to remove .jaira/tickets/01MG677R-cache-key.md: Permission denied'
     w.refusals = [{ code: 'dod_open', message: 'definition of done item 2 is open' }]
     await startSession($)
-    await press(w, 'accept')
+    await press($, w, 'accept')
     // The refusal is said in the Acceptance pane; the copy beside the band.
     expect(w.closed).not.toContain('cockpit-acceptance')
     const said = w.toasts.at(-1) ?? ''
@@ -8034,7 +8034,7 @@ describe('a ticket not on the disk the press writes from', () => {
     w.cleanFails = 'Permission denied'
     w.noteFails = true
     await startSession($)
-    await press(w, 'give back')
+    await press($, w, 'give back')
     expect(w.opened.filter(o => o.id === 'cockpit-message').at(-1)?.title).toBe('Note on MG677R failed')
     expect(w.toasts.some(x => x.includes('git clean -fqx'))).toBe(true)
   })
@@ -8046,7 +8046,7 @@ describe('a ticket not on the disk the press writes from', () => {
       w.disk[MAIN] = 'ref-only'
       w.pullFails = 'jaira: MG677R is taken by Berk; --steal takes it anyway'
       await startSession($)
-      await press(w, how)
+      await press($, w, how)
       expect(ran(w, 'jaira', 'pull', 'MG677R')).toEqual([['jaira', 'pull', 'MG677R', MAIN]])
       expect(ran(w, 'jaira', 'move', 'MG677R')).toEqual([])
       expect(ran(w, 'jaira', 'note')).toEqual([])
@@ -10232,6 +10232,14 @@ describe('Translate and Explain on a phone', () => {
     expect(after).toBeLessThanOrEqual(23)
     await w.clock.advance(60_000)
     expect(takes(w)).toBe(after)
+  })
+
+  test('a failed look for decisions does not stop the asks', async ($, on) => {
+    const w = await open($, on)
+    w.hangs = /decisions take/
+    await w.clock.advance(20_000)
+    await press(w, ask('explain'))
+    expect(told(w).map(x => x.ok)).toEqual([true])
   })
 
   test("a worker's session answers none", async ($, on) => {
