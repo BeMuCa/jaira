@@ -95,8 +95,10 @@ export function executeText(isSending: boolean, last: Decided | undefined, isOve
   return isOver ? 'done' : 'Execute';
 }
 // readAt: when the list was asked for, on the computer's clock. A list asked
-// for while the cockpit was still at it shows the ticket where it was.
-export const isMovedSince = (last: Decided | undefined, readAt: number) => last?.state === 'done' && last.moved && Date.parse(last.ended ?? last.received) / 1000 >= readAt;
+// for while the cockpit was still at it shows the ticket where it was. That
+// clock is known to a second: in doubt the button works again, and a ticket
+// that changed is refused.
+export const isMovedSince = (last: Decided | undefined, readAt: number) => last?.state === 'done' && last.moved && Date.parse(last.ended ?? last.received) / 1000 - 1 >= readAt;
 
 export function decidedText(d: Decided, isGone: boolean, project: string): string {
   switch (d.state) {

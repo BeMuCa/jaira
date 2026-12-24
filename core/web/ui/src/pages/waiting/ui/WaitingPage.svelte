@@ -218,6 +218,7 @@
   // What the person picked and typed, by questionKey; it outlives a Lock.
   let drafts = $state<Record<string, Draft>>({});
   const QUESTIONS = keyOf('questions', '', '');
+  const PREPARED = keyOf('prepared', '', '');
   const askQuestions = () => ask('questions', '', '', '');
   // What the cockpit made ready for Translate and Explain.
   let prepared = $state.raw<Prepared>({});
@@ -305,7 +306,7 @@
       if (document.visibilityState !== 'visible') return;
       for (const [key, a] of Object.entries(asks)) if (a.state === 'asking') asks[key] = inReach(a);
       // What was asked before the screen went dark is too old for a cockpit.
-      if (asks[QUESTIONS]?.state === 'asking') delete asks[QUESTIONS];
+      for (const key of [QUESTIONS, PREPARED]) if (asks[key]?.state === 'asking') delete asks[key];
       void load();
     };
     document.addEventListener('visibilitychange', back);

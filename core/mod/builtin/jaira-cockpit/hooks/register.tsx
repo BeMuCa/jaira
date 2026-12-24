@@ -2658,7 +2658,7 @@ async function prepareForPhone($: EngineInterface): Promise<void> {
       for (const i of r.items) await reasonFor($, w.id, r.story?.title || w.title, r.story, i.text)
     }
     const keys = await markedKeys($, PREPARED_PREFIX)
-    for (const old of keys.slice(0, Math.max(0, keys.length - 100))) await unmark($, old)
+    for (const old of keys.slice(0, Math.max(0, keys.length - KEPT_TICKETS))) await unmark($, old)
   } finally {
     preparing = false
   }
@@ -2746,7 +2746,9 @@ async function closeAcceptance($: EngineInterface, of?: string): Promise<void> {
 // The Verdict pane's order: what stops the ticket first.
 const CLASS_ORDER: readonly NoteClass[] = ['blocker', 'edge', 'limit', 'elsewhere']
 const REPHRASED_PREFIX = 'rephrased:'
-const REPHRASED_TICKETS = 50
+// Of all projects together. What is marked as made ahead goes by it too, or a
+// text that fell out would never be made again.
+const KEPT_TICKETS = 100
 type Rephrased = { language: string; source: string[]; shown: string[] }
 // The newest press of each ticket: a call answered after a later press,
 // or after the pane opened again, shows nothing. No call is held back for one
@@ -2830,7 +2832,7 @@ async function askHaiku($: EngineInterface, prompt: string, n: number, maxTokens
 async function storeNewest($: EngineInterface, prefix: string, key: string, value: unknown): Promise<void> {
   await setLast($, key, value)
   const keys = (await $.store.keys()).filter(k => k.startsWith(prefix))
-  for (const old of keys.slice(0, Math.max(0, keys.length - REPHRASED_TICKETS))) await $.store.delete(old)
+  for (const old of keys.slice(0, Math.max(0, keys.length - KEPT_TICKETS))) await $.store.delete(old)
 }
 
 // The review's notes, each with what it starts as: its class, or how it was

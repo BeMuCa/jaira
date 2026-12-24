@@ -165,4 +165,6 @@ test('Execute names its step from the press on, and is not offered again while t
   const slow = last({ state: 'done', moved: true, ended: '2026-12-24T12:00:30Z' });
   assert.equal(label(slow, false, at + 20), 'done');
   assert.equal(label(slow, false, at + 31), 'Execute');
+  // Right after it, by a clock that lags by less than a second.
+  assert.equal(label(slow, false, at + 29.5), 'Execute');
 });
