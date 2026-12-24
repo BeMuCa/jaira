@@ -125,6 +125,23 @@ exec "` + filepath.Join(strings.SplitN(path, string(os.PathListSeparator), 2)[0]
 `
 	r.write(t, "bin/hc", serverHC)
 	r.write(t, "bin/jaira", jaira)
+	sleep, err := exec.LookPath("sleep")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// After each look watch sleeps JAIRA_WATCH_EVERY, which is 0 here; there it
+	// stands still when the test wants to kill it.
+	r.write(t, "bin/sleep", `#!/usr/bin/env bash
+if [ "$1" = 0 ]; then
+  # Park is read before the look is counted: who counts and then asks to park
+  # always gets one more look.
+  [ ! -e "$RIG/park" ] || set -- 600
+  echo look >> "$RIG/looks"
+  [ "$1" != 0 ] || exit 0
+  : > "$RIG/parked"
+fi
+exec "`+sleep+`" "$@"
+`)
 	r.write(t, "bin-there/hc", serverHCThere)
 	r.write(t, "bin-there/jaira", jaira)
 	r.write(t, "bin-there/claude", "#!/bin/sh\n")
@@ -652,43 +669,58 @@ func TestServerFindsTheWindowsHcUnderWSL(t *testing.T) {
 	}
 }
 
+// watchLimit ends a watch that hangs. It is no measure of a busy machine.
+const watchLimit = 3 * time.Minute
+
 // watchFor runs watch until it ends, or fails after a while.
 func (r *serverRig) watchFor(t *testing.T, args ...string) string {
 	t.Helper()
-	cmd := r.cmd("server.sh", append([]string{"watch"}, args...)...)
-	var out strings.Builder
-	cmd.Stdout, cmd.Stderr = &out, &out
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
+	out, ended := r.watchUntil(t, func() bool { return false }, args...)
+	if !ended {
+		t.Fatalf("watch did not end: %s", out)
 	}
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatalf("watch: %v\n%s", err, out.String())
-		}
-	case <-time.After(60 * time.Second):
-		_ = cmd.Process.Kill()
-		<-done
-		t.Fatalf("watch did not end: %s", out.String())
-	}
-	return out.String()
+	return out
 }
 
-// watchForget lets a watch see the ticket back at work once.
+// watchForget lets a watch see the ticket back at work.
 func (r *serverRig) watchForget(t *testing.T, id string) {
 	t.Helper()
-	r.quiet(t)
-	if _, err := os.Stat(filepath.Join(r.here, ".git", "jaira", "server-seen", id)); err == nil {
+	seen := filepath.Join(r.here, ".git", "jaira", "server-seen", id)
+	forgotten := func() bool {
+		_, err := os.Stat(seen)
+		return os.IsNotExist(err)
+	}
+	looked := r.looks()
+	if out, ended := r.watchUntil(t, func() bool { return r.looks() > looked && forgotten() }); ended {
+		t.Fatalf("watch ended with nothing new: %s", out)
+	}
+	if !forgotten() {
 		t.Fatal("what was said before is still remembered")
 	}
 }
 
-// quiet fails when watch ends by itself within a few looks.
+// looks counts the looks that watches have finished without news.
+func (r *serverRig) looks() int { return strings.Count(r.read("looks"), "\n") }
+
+// quiet fails when watch ends by itself within three looks.
 func (r *serverRig) quiet(t *testing.T) {
 	t.Helper()
-	cmd := r.cmd("server.sh", "watch")
+	want := r.looks() + 3
+	// The look that watch stands still after is the third.
+	if out, ended := r.watchUntil(t, func() bool { return r.looks() >= want-1 }); ended {
+		t.Fatalf("watch ended with nothing new: %s", out)
+	}
+	if r.looks() < want {
+		t.Fatal("watch did not get to three looks")
+	}
+}
+
+// watchUntil runs watch until it ends by itself, which it reports, or until
+// enough holds or watchLimit is over, and then kills it: between two looks, so
+// that no git is cut off and leaves its lock to the next watch.
+func (r *serverRig) watchUntil(t *testing.T, enough func() bool, args ...string) (string, bool) {
+	t.Helper()
+	cmd := r.cmd("server.sh", append([]string{"watch"}, args...)...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var out strings.Builder
 	cmd.Stdout, cmd.Stderr = &out, &out
@@ -697,12 +729,29 @@ func (r *serverRig) quiet(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
-	select {
-	case <-done:
-		t.Fatalf("watch ended with nothing new: %s", out.String())
-	case <-time.After(3 * time.Second):
+	park, parked := filepath.Join(r.tmp, "park"), filepath.Join(r.tmp, "parked")
+	defer func() { _, _ = os.Remove(park), os.Remove(parked) }()
+	limit, parking := time.After(watchLimit), false
+	for {
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatalf("watch: %v\n%s", err, out.String())
+			}
+			return out.String(), true
+		case <-limit:
+		case <-time.After(20 * time.Millisecond):
+			if !parking && enough() {
+				r.write(t, "park", "")
+				parking = true
+			}
+			if _, err := os.Stat(parked); err != nil {
+				continue
+			}
+		}
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 		<-done
+		return out.String(), false
 	}
 }
 
@@ -1250,27 +1299,37 @@ func TestServerWatchForgetsWhenTheTicketIsBackAtWork(t *testing.T) {
 	signoff, work := `{"status":"signoff"}`, `{"status":"in-progress"}`
 	r.write(t, "board/shown", signoff)
 	r.watchFor(t)
-	cmd := r.cmd("server.sh", "watch")
-	cmd.Env = append(cmd.Env, "JAIRA_WATCH_EVERY=1")
-	var out strings.Builder
-	cmd.Stdout = &out
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	time.Sleep(3 * time.Second)
-	r.write(t, "board/shown", work)
 	seen := filepath.Join(r.here, ".git", "jaira", "server-seen", "AB12CD")
-	for i := 0; i < 100; i++ {
-		if _, err := os.Stat(seen); err != nil {
-			break
+	// In one step: watch must not read half a file.
+	show := func(body string) {
+		r.write(t, "board/next", body)
+		if err := os.Rename(filepath.Join(r.tmp, "board", "next"), filepath.Join(r.tmp, "board", "shown")); err != nil {
+			t.Fatal(err)
 		}
-		time.Sleep(100 * time.Millisecond)
 	}
-	r.write(t, "board/shown", signoff)
-	timer := time.AfterFunc(30*time.Second, func() { _ = cmd.Process.Kill() })
-	defer timer.Stop()
-	if err := cmd.Wait(); err != nil || !strings.Contains(out.String(), "AB12CD is in signoff") {
-		t.Errorf("second signoff: %v, said %q", err, out.String())
+	// The first look finds nothing new. One may be under way when the ticket is
+	// shown at work, the next one has to forget: look 21 would do so anyway, as
+	// it asks the machine again.
+	step, looked := 0, r.looks()
+	out, ended := r.watchUntil(t, func() bool {
+		switch step {
+		case 0:
+			if r.looks() > looked {
+				show(work)
+				step, looked = 1, r.looks()
+			}
+		case 1:
+			late := r.looks() >= looked+2
+			if _, err := os.Stat(seen); err == nil {
+				return late
+			}
+			show(signoff)
+			step = 2
+		}
+		return false
+	})
+	if !ended || step != 2 || !strings.Contains(out, "AB12CD is in signoff") {
+		t.Errorf("second signoff: ended %v at step %d, said %q", ended, step, out)
 	}
 }
 

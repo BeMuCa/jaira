@@ -223,6 +223,7 @@ export const t = {
   mayBePending: (id: string, why: string) => `${id} may still be open: ${why}`,
   isRejected: (id: string) => `${id} is rejected, and the branch still carries its work`,
   onNoList: 'no board lists it',
+  noRolesForge: "this jaira does not know 'jaira roles forge'; update it with: jaira self upgrade",
   noForge: (branch: string) => `${branch} has commits to propose, but no pull request can be opened from here: this repository needs an origin on GitHub or GitLab, or git config jaira.forge github (or gitlab).`,
   noRemoteFor: (repo: string) => `Pull requests go to ${repo}, and no remote here points at it: add it with git remote add upstream <its URL>.`,
   landStarted: (id: string, branch: string) => `${id}: landing ${branch} on the default branch in a Herdr tab (no pull requests on this board)`,

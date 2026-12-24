@@ -16,7 +16,7 @@ related: []
 follows: 01MAKPMBPGZG0MQ15F96DPRT1V
 commits: []
 created-at: 2026-12-24T12:23:56Z
-updated-at: 2026-12-24T23:33:57Z
+updated-at: 2026-12-24T23:42:40Z
 updated-by: Sascha
 goal: "Tests, Videos und Builds aller Sessions lasten den Rechner gut aus, ohne ihn zu ueberladen: jaira kennt die Last jeder Art von Lauf und startet nur, was noch hineinpasst."
 claimed-by: NVV6MG-3863350
@@ -211,3 +211,4 @@ stop-after-fix: ""
 - **2026-12-24 23:23 · Sascha** — answer (Alex 2026-12-24, 23:10 UTC): bring the tickets to signoff, accept them yourself when there are no findings, then pull request, merge and release 0.7.0, I allow it without me; asleep for the next 8 hours. The teamlead carries it out once the checks still owed are green.
 - **2026-12-24 23:23 · Sascha** — teamlead 2026-12-24: Alex lets the teamlead accept, merge and release tonight. (1) fix run_unix.go:281/:295 (a cleanup already running in a group of its own at the first look) here if small, with a test; (2) merge upstream/master once it has ZK21KT (#319), docs/COMMANDS.md conflicts; then delta hunt, review, push, report. (1) is small: with any signal but SIGTERM, what has a living parent waits for the SIGTERM at 1.5 s, since the terminal's signal is there before the first look
 - **2026-12-24 23:33 · Sascha** — waiting: stop tests with the old and the new rule (background task, in heavy's line behind the -race run) since 23:33; #319 is not in upstream/master yet
+- **2026-12-24 23:42 · Sascha** — f4aa56173 pushed: Ctrl-C and Ctrl-\ at a terminal, red with the rule of 233616686, green twice now. waiting: the other stop tests, and the merge of #319 (ZK21KT, still open; a background task of this session looks every minute) since 23:42; then merge upstream/master, delta hunt, review

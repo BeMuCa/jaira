@@ -15,6 +15,7 @@ import (
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/pr"
 	"github.com/BeMuCa/jaira/core/role"
 	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -35,7 +36,7 @@ in ~/.jaira/settings.json, a worker who carries it through every lane itself —
 and the agents they hand lanes to. They are compiled into this binary, and
 'jaira roles install' writes them into your agent's skills directory.`,
 	}
-	cmd.AddCommand(newRolesListCmd(), newRolesInstallCmd(), newRolesPRGateCmd())
+	cmd.AddCommand(newRolesListCmd(), newRolesInstallCmd(), newRolesPRGateCmd(), newRolesForgeCmd())
 	return cmd
 }
 
@@ -189,6 +190,37 @@ source says so. Without any base the disk is read, and the source says that.`,
 		},
 	}
 	cmd.Flags().StringVar(&base, "base", "", "read .jaira/pr, pr-when and pr-reviewer as this commit holds them (default: origin's default branch)")
+	return cmd
+}
+
+func newRolesForgeCmd() *cobra.Command {
+	var fallback string
+	cmd := &cobra.Command{
+		Use:   "forge",
+		Short: "Say whether origin is on GitHub or GitLab, and how gh or glab is told it",
+		Long: `Says which forge the repository's origin is on, github or gitlab, and the
+address gh or glab is given for it. git config jaira.forge wins; else the host
+of origin decides. An alias of ~/.ssh/config is looked up with 'ssh -G',
+which connects to nothing, and the address then names the real host. Works
+without a board.
+
+--json carries forge, repo (the address; empty without an origin) and host
+(set where the tool also needs --hostname). Exit 3, reason no_forge, where
+nothing names a forge.`,
+		Args: noArgs(),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			on, err := pr.ForgeOf(prRun, g.dir, fallback)
+			if err != nil {
+				return prFailure(err)
+			}
+			if g.jsonOut {
+				return emit(cmd.OutOrStdout(), on)
+			}
+			fmt.Fprintln(cmd.OutOrStdout(), strings.TrimSpace(on.Forge+" "+on.Repo))
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&fallback, "default", "", "github or gitlab: the answer where neither jaira.forge nor origin names one")
 	return cmd
 }
 
