@@ -40,15 +40,21 @@ const notTaken = (project: string) => `No cockpit took it. Open a Claude Code se
 // page was not looking meanwhile, behind a locked screen.
 export const inReach = (a: Asked): Asked => ({ ...a, lostAt: undefined });
 
+const againOf = (a: Asked) => (ACTS.has(a.kind) ? 'it may have been done all the same, so look at the computer before you press again.' : 'press again.');
+const unreached = (a: Asked, why: string): Asked => ({ ...a, state: 'failed', answer: `jaira web did not answer (${why}); ${againOf(a)}` });
+
+// The press once it could not be sent: isRefused when jaira web said so.
+export const unsent = (a: Asked, why: string, isRefused: boolean): Asked => (isRefused ? { ...a, state: 'failed', answer: why } : unreached(a, why));
+
 // The press once the page looked: answers, or why it could not. Whatever goes
 // wrong ends it, so the button works again.
 export function settled(a: Asked, answers: readonly Answer[] | string, now: number, project: string): Asked {
   const failed = (answer: string): Asked => ({ ...a, state: 'failed', answer });
   const isAct = ACTS.has(a.kind);
-  const again = isAct ? 'it may have been done all the same, so look at the computer before you press again.' : 'press again.';
+  const again = againOf(a);
   if (typeof answers === 'string') {
     const lostAt = a.lostAt ?? now;
-    return now - lostAt < LOST_S ? { ...a, lostAt } : failed(`jaira web did not answer (${answers}); ${again}`);
+    return now - lostAt < LOST_S ? { ...a, lostAt } : unreached(a, answers);
   }
   const age = now - a.at;
   const going = inReach(a);

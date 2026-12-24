@@ -29,6 +29,8 @@ on decides in all of them too. If you do not want that, remove it:
 
 Keep a Claude Code session with the jaira cockpit open in each such project: it
 carries out what you decide there, and nothing of another project.
+Two boards in one git repository show the same tickets, epics and counts, as
+`jaira list` does; what you sign for one board is still refused in the other.
 
 ## Use it
 
@@ -62,6 +64,8 @@ carries out what you decide there, and nothing of another project.
   says so, and the answer is kept in `~/.jaira/questions` on the computer.
 - A question that was answered at the computer meanwhile, or that reads
   differently by now, takes no answer, and the page says which.
+  If it changes while you are answering, **Send answer** waits until you press **I
+  have looked**. What you typed outlives a Lock.
 - **Explain all** on a ticket, and **Discuss** on one with an open question, start
   the chat the same button starts at the computer. The chat itself runs there,
   not on the phone.

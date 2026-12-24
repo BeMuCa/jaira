@@ -1,5 +1,9 @@
 // The one place the page talks to 'jaira web'. Every endpoint answers JSON, and
 // an error answers {"error": "..."} with a non-2xx status.
+// What 'jaira web' itself says no to: it did nothing. Any other failure may have
+// come after it did.
+export class Refused extends Error {}
+
 export async function requestAny<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     ...init,
@@ -7,7 +11,8 @@ export async function requestAny<T>(path: string, init?: RequestInit): Promise<T
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(body.error ?? `${res.status} ${res.statusText}`);
+    if (body.error !== undefined) throw new Refused(body.error);
+    throw new Error(`${res.status} ${res.statusText}`);
   }
   return body as T;
 }

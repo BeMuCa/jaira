@@ -2,14 +2,15 @@
   import { onMount, untrack } from 'svelte';
   import { projectHref, type Project } from '@/entities/project';
   import { fetchSync } from '@/entities/sync';
+  import { Refused } from '@/shared/api';
   import { clock } from '@/shared/lib';
   import { fetchAnswers, fetchPhone, sendAsk, sendDecision } from '../api/phone';
   import { fetchWaiting } from '../api/waiting';
-  import { askPayload, inReach, keyOf, lookPayload, ofKey, readerOf, settled, type Answer, type Asked, type Kind } from '../model/ask';
+  import { askPayload, inReach, keyOf, lookPayload, ofKey, readerOf, settled, unsent, type Answer, type Asked, type Kind } from '../model/ask';
   import { carried, decidedText, isCockpitGone, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked, type PhoneInfo } from '../model/decide';
   import { isView, withAnswer, type OverviewKind, type Stands, TABS as VIEWS } from '../model/overview';
   import * as passkey from '../model/passkey';
-  import { NO_TICKET, questionKey, questionsIn, replyText, type Question } from '../model/question';
+  import { draftOf, NO_TICKET, questionKey, questionsIn, replyText, type Draft, type Question } from '../model/question';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
   import DecideForm from './DecideForm.svelte';
   import OverviewView from './OverviewView.svelte';
@@ -66,7 +67,8 @@
       if (n === loads) error = (e as Error).message;
     }
     now = Date.now();
-    if (until !== undefined) void askQuestions();
+    // Not behind a locked screen: nobody would fetch the answer.
+    if (until !== undefined && document.visibilityState === 'visible') void askQuestions();
   }
 
   // Deciding on this phone. phone stays undefined where nobody can: the page
@@ -168,6 +170,9 @@
   const isAsking = $derived(Object.values(asks).some((a) => a.state === 'asking'));
   const seconds = () => Date.now() / 1000;
 
+  // Why a press did nothing: the session was over.
+  let isLockedOut = $state(false);
+
   async function ask(kind: Kind, ticket: string, of: string, text: string) {
     const key = keyOf(kind, ticket, of);
     if (asks[key]?.state === 'asking') return;
@@ -176,11 +181,11 @@
     let next: Asked;
     try {
       const o = await readSession();
-      if (!o) return;
+      if (!o) { isLockedOut = kind !== 'questions' && !isView(kind); return; }
       await sendAsk(await passkey.sign(o, 'ask', project.key, askPayload(kind, ticket, text, a.id, here(), isView(kind) && of === FIRST)));
       next = { ...a, isSent: true };
     } catch (e) {
-      next = { ...a, state: 'failed', answer: (e as Error).message };
+      next = unsent(a, (e as Error).message, e instanceof Refused);
     }
     // Gone when the page was locked meanwhile.
     if (asks[key]?.id === a.id) put(key, next);
@@ -191,7 +196,11 @@
     asks[key] = a;
     if (a.state === 'asking') return;
     if (isView(a.kind) && a.state === 'done') standFrom(a.kind, a.answer, Number(ofKey(key)));
-    if (a.kind === 'questions' && a.state === 'done') questions = questionsIn(a.answer);
+    if (a.kind === 'questions' && a.state === 'done') {
+      questions = questionsIn(a.answer);
+      for (const q of questions) drafts[questionKey(q)] ??= draftOf(q);
+      for (const key of Object.keys(drafts)) if (!questions.some((q) => questionKey(q) === key)) delete drafts[key];
+    }
     // The list says whether the question is still open.
     if (a.kind === 'answer') void askQuestions();
   }
@@ -199,6 +208,8 @@
   // The open questions of the chats, undefined until the cockpit named them:
   // the last ones stay while it is asked again.
   let questions = $state.raw<Question[]>();
+  // What the person picked and typed, by questionKey; it outlives a Lock.
+  let drafts = $state<Record<string, Draft>>({});
   const QUESTIONS = keyOf('questions', '', '');
   const askQuestions = () => ask('questions', '', '', '');
   // What was answered here, for the outcome of one that left the list.
@@ -265,8 +276,15 @@
   $effect(() => {
     if (until === undefined) return;
     const t = setInterval(look, isAsking ? ASKING_MS : LOOK_MS);
-    untrack(() => { void askQuestions(); void look(); });
+    untrack(() => void look());
     return () => clearInterval(t);
+  });
+  // At once when the page is unlocked, then with every load. Apart from the
+  // looks, which start anew with each ask: it would ask without end.
+  $effect(() => {
+    if (until === undefined) return;
+    isLockedOut = false;
+    untrack(() => void askQuestions());
   });
 
   // Asks what became of what was sent, and reads the list again once it is over.
@@ -288,6 +306,8 @@
       for (const [key, a] of Object.entries(asks)) if (a.state === 'asking') asks[key] = inReach(a);
       // A view is only read: asked for again rather than given up.
       for (const [key, a] of Object.entries(asks)) if (isView(a.kind) && a.state === 'asking') { delete asks[key]; readView(a.kind, Number(ofKey(key))); }
+      // What was asked before the screen went dark is too old for a cockpit.
+      if (asks[QUESTIONS]?.state === 'asking') delete asks[QUESTIONS];
       void load();
     };
     const go = () => { isOverview = location.hash === '#overview'; };
@@ -331,6 +351,7 @@
     {:else if phone}<p class="empty">Unlock with Face ID to see what runs on the computer.</p>
     {:else if readAt}<p class="empty">The Overview is shown only on a registered phone, under the name jaira web was given with --allow-host.</p>{/if}
   {:else}
+  {#if isLockedOut}<p class="error" role="alert">Nothing was sent: the page is locked. Unlock it with Face ID and press again; what you typed is kept.</p>{/if}
   {#if until !== undefined}
     <section aria-label="Questions from the chats">
       {#each gone.slice(0, DECIDED_SHOWN) as [key, q] (key)}
@@ -342,7 +363,7 @@
       {:else if questions === undefined}<p class="muted">Asking the cockpit for the open questions of the chats…</p>
       {:else if questions.length === 0}<p class="muted">No question from the chats is open.</p>{/if}
       {#each questions ?? [] as q (questionKey(q))}
-        <QuestionCard question={q} {now} asked={asks[answerKey(q)]} onsend={(answer) => send(q, answer)} />
+        <QuestionCard question={q} {now} asked={asks[answerKey(q)]} bind:draft={drafts[questionKey(q)]!} onsend={(answer) => send(q, answer)} />
       {/each}
     </section>
   {/if}

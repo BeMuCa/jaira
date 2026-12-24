@@ -355,10 +355,11 @@ export function moved(threads: readonly Thread[], lanes: ReadonlyMap<string, str
 }
 
 // The questions open before a change and gone after it, settled at now by
-// how, or by the person's words in answers (by askKey).
+// how, or by the person's words in answers (by askKey), which may name an
+// option by its number or label unless isAsWritten.
 // A thread missing from after was dropped to keep the list short, not
 // answered: its question settles nothing.
-export function settled(before: readonly Thread[], after: readonly Thread[], now: number, how?: Settled, answers?: ReadonlyMap<string, string>): Ask[] {
+export function settled(before: readonly Thread[], after: readonly Thread[], now: number, how?: Settled, answers?: ReadonlyMap<string, string>, isAsWritten = false): Ask[] {
   const kept = new Set(after.map(t => t.id))
   const still = new Set(after.filter(t => t.question !== undefined).map(t => `${t.id}\n${t.question}`))
   return asksOf(before)
@@ -366,7 +367,7 @@ export function settled(before: readonly Thread[], after: readonly Thread[], now
     .map(a => {
       const said = answers?.get(askKey(a))
       const by = said !== undefined ? 'answered' : how
-      return { ...a, answeredAt: now, ...(by !== undefined ? { settled: by } : {}), ...(said !== undefined ? { answer: chosen(a.options, said) } : {}) }
+      return { ...a, answeredAt: now, ...(by !== undefined ? { settled: by } : {}), ...(said !== undefined ? { answer: isAsWritten ? said : chosen(a.options, said) } : {}) }
     })
 }
 

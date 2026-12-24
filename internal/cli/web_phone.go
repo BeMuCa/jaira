@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -196,16 +197,23 @@ func newWebAsksCmd() *cobra.Command {
 		Use:   "done <id>",
 		Short: "Record the answer to an ask 'take' handed out",
 		Args:  cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
 			if err != nil {
 				return err
+			}
+			if answer == "-" {
+				b, err := io.ReadAll(cmd.InOrStdin())
+				if err != nil {
+					return err
+				}
+				answer = string(b)
 			}
 			return phoneFail(phonesOf(s).FinishAsk(args[0], ok, answer))
 		},
 	}
 	done.Flags().BoolVar(&ok, "ok", false, "it was done; without it, the answer says why not")
-	done.Flags().StringVar(&answer, "answer", "", "what the page gets")
+	done.Flags().StringVar(&answer, "answer", "", "what the page gets; - reads it from standard input")
 	cmd.AddCommand(done, &cobra.Command{
 		Use:   "take",
 		Short: "Hand out the oldest ask, its signature checked again; each one once",

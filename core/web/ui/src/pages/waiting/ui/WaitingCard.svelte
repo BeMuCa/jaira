@@ -47,9 +47,9 @@
         {/each}
         </div>
         {#if translation?.state === 'failed'}<p class="error" role="alert">{translation.answer}</p>{/if}
-        {#each chats as [kind] (kind)}
+        {#each chats as [kind, label] (kind)}
           {@const chat = chatOf(kind)}
-          {#if chat && chat.state !== 'asking'}<p class="chat" class:error={chat.state === 'failed'} role="status">{chat.answer}</p>{/if}
+          {#if chat && chat.state !== 'asking'}<p class="chat" class:error={chat.state === 'failed'} role="status"><b>{label}:</b> {chat.answer}</p>{/if}
         {/each}
       {/if}
       {#if card.isAsking}<p><b class="asks">Question:</b> {card.question}</p>{/if}

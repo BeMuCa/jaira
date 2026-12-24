@@ -124,7 +124,8 @@ func (r *Registry) perProject() ([]string, error) {
 	return out, nil
 }
 
-// dirsIn lists the directories in dir, none where there is no dir.
+// dirsIn lists the directories in dir and the links to one, none where there is
+// no dir. A link to nothing holds nothing.
 func dirsIn(dir string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -132,8 +133,12 @@ func dirsIn(dir string) ([]string, error) {
 	}
 	var out []string
 	for _, e := range entries {
-		if e.IsDir() {
-			out = append(out, filepath.Join(dir, e.Name()))
+		path := filepath.Join(dir, e.Name())
+		switch at, err := os.Stat(path); {
+		case err == nil && at.IsDir():
+			out = append(out, path)
+		case err != nil && !errors.Is(err, os.ErrNotExist):
+			return nil, err
 		}
 	}
 	return out, nil

@@ -198,6 +198,35 @@ func TestPhonesOfEachProjectAreTakenOver(t *testing.T) {
 	}
 }
 
+// An older directory that was moved elsewhere and linked back counts like any
+// other; a link to nothing and a plain file beside it are no error.
+func TestPhonesBehindALinkAreTakenOver(t *testing.T) {
+	for _, at := range []string{"repo/x", "state/x/boards/b"} {
+		home, disk := t.TempDir(), t.TempDir()
+		in := phonetest.New(t, host).Registration("")
+		file := older(t, disk, "moved", phone.Phone{Name: "iPhone", Host: host, ID: in.ID, Key: in.Key})
+		link := filepath.Join(home, filepath.FromSlash(at))
+		if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(filepath.Join(disk, "moved"), link); err != nil {
+			t.Skip("no links here:", err)
+		}
+		if err := os.Symlink(filepath.Join(disk, "gone"), link+"-gone"); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(link+"-file", nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if ps, err := (&phone.Registry{Home: home}).Phones(); err != nil || len(ps) != 1 {
+			t.Errorf("%s: phones = %+v, %v", at, ps, err)
+		}
+		if _, err := os.Stat(file); !os.IsNotExist(err) {
+			t.Errorf("%s: the older file is still there: %v", at, err)
+		}
+	}
+}
+
 // A file that cannot be read may hold a phone somebody is removing: nothing is
 // said to be done, and the error names the file.
 func TestAnOlderFileThatCannotBeReadIsNotPassedOver(t *testing.T) {

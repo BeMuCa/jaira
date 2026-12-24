@@ -25,7 +25,7 @@ related:
 follows: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
 commits: []
 created-at: 2026-12-24T08:05:45Z
-updated-at: 2026-12-24T12:44:03Z
+updated-at: 2026-12-24T13:04:20Z
 updated-by: Sascha
 claimed-by: NVV6MG-3186496
 claimed-at: 2026-12-24T12:31:35Z
@@ -67,3 +67,4 @@ claimed-at: 2026-12-24T12:31:35Z
 - **2026-12-24 12:34 · Sascha** — Entscheidungen des Workers (offen fuer Widerspruch): 1) Vier neue Arten der Bitte (overview-board fuer Queue und Log, overview-prs, overview-workers, overview-reports), je Ansicht eine, damit eine langsame Pull-Request-Abfrage nichts aufhaelt. 2) Der letzte Stand liegt auf dem Rechner, nicht im Browser: jaira behaelt je Projekt und Art die letzte gelungene Antwort, wenn die unterschriebene Bitte es verlangt, und gibt sie nur auf einen unterschriebenen Blick (Look) heraus. Im Browser laege sie nach Lock noch lesbar. 3) Neu gelesen wird beim Oeffnen einer Ansicht und auf Reload, nicht jede Minute: jede Bitte startet jaira am Rechner. 4) Berichte lesen markiert sie nicht als gelesen: hier aendert nichts etwas. 5) Die Filter des Log und das Bild mit Stein und Krabben fehlen am Handy. 6) Kontext und Cache haben nur worker und dispatch, wie im workers-Werkzeug.
 - **2026-12-24 12:42 · Sascha** — Dreimal gegen die Lastregel verstossen: go test ./core/phone ./core/web (Last 26), npm test und npm run build (Last 19) liefen direkt statt ueber heavy. Ab jetzt nur ueber heavy, solange die Last ueber 10 liegt.
 - **2026-12-24 12:44 · Sascha** — waiting: drei Laeufe in der heavy-Schlange (Cockpit-Tests, Go- und Seitentests, Browser-Lauf bei 390 px) since 12:44; Code, Tests, docs/PHONE.md und Release-Note stehen im Arbeitsbaum, noch nichts committet; danach feat/ktashp einmischen, sobald seine zweite Runde da ist
+- **2026-12-24 13:04 · Sascha** — waiting: Seiten-Build, Browser-Lauf und Cockpit-Tests in heavy since 13:04; feat/ktashp (zweite Runde, 4f08211af) wird gerade eingemischt: Konflikte in WaitingPage.svelte geloest, dist wird neu gebaut, der Merge-Commit steht noch aus
