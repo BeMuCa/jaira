@@ -22,25 +22,27 @@ commits:
   - 95dd519edfd22fa4f9b2d9595386622649b1c0b1
   - baa6a79aed82d2f0f98cc4cd267fcb4d6d269f4c
   - 369d73e730b3bd9a893dd23ab4a639113f479538
+  - 52c429e9da36536d4b1790e80faf30c64332c1e2
 created-at: 2026-12-24T09:56:44Z
-updated-at: 2026-12-24T18:48:47Z
+updated-at: 2026-12-24T19:02:13Z
 updated-by: Sascha
 claimed-by: NVV6MG-1760849
 claimed-at: 2026-12-24T17:02:01Z
 outcome-what: "New 'jaira roles forge' (core/pr/forge.go) says which forge origin is on and the address gh/glab take; it resolves a ~/.ssh/config alias with ssh -G. jaira pr, reap.sh, land.sh, the cockpit and jaira-role-pr use it instead of matching the URL themselves."
 outcome-why: "With origin github-jaira:... reap.sh never cleaned up and the cockpit could not check pull requests: the alias names no forge, and gh/glab cannot reach it."
-outcome-resolves: "Aliases of github.com, ssh.github.com and GitLab hosts are recognised without jaira.forge, which still wins; without ssh or on an unknown host the old message stays. Hunt findings of rounds 1 and 2 fixed, each with a test."
+outcome-resolves: "Aliases of github.com, ssh.github.com and GitLab hosts are recognised without jaira.forge, which still wins; without ssh or on an unknown host the old message stays. Hunt findings of rounds 1 to 3 fixed, each with a test; the address guess for names with a dot is gone."
 review-summary: none
 review-gaps: |-
   nothing to remove: the cockpit's own forgeOf, parseRemote and ghRepoOf went with the change; server.sh url_id compares two remotes by name and is another question
   round 2: nothing to remove in the fix
   round 3: nothing to remove in the fix
+  round 4: nothing to remove, the 'told' switch went
 test-verdict: "pass on own passes, see hunt"
-hunt-verdict: "fail: bughunt done at 369d73e73, 2 change (1 blocker)"
-round: 4
+hunt-verdict: "fail: bughunt done at 52c429e9d, 1 change (blocker)"
+round: 5
 back-from: testing
 back-by: lane
-back-count: "0"
+back-count: 1
 ---
 
 # Ein ssh-Alias in origin (github-jaira:...) wird als GitHub oder GitLab erkannt
@@ -99,3 +101,8 @@ back-count: "0"
 - **2026-12-24 18:47 · Sascha** — hunt report: 2 findings, 2 change (1 blocker), notes on ZK21KT | read as a diff since baa6a79ae: forge.go, forge_test.go; no other file changed since | not checked: a live GitLab or GitHub Enterprise, real ssh (a stub was used), the test suite was not run; the hunter had opened the whole ticket before reading the role, so not blind
 - **2026-12-24 18:47 · Sascha** — bughunt: done at 369d73e73 - 2 findings (2 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/pr/forge.go core/pr/forge_test.go core/pr/pr.go core/pr/remote.go core/release/notes/ZK21KT.md core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/scripts/land.sh core/role/forge_test.go core/role/pr_round_test.go core/role/reap_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/roles.go
 - **2026-12-24 18:48 · Sascha** — decision (worker 2026-12-24): the rule that swaps the address of a host with a dot which names no forge goes, and with it the 'told' switch. All three rounds of findings came from guessing whether such a name is an alias. A name with a dot now counts as the host's own: the forge ssh -G names is still recognised, the address stays as written. Only github.com/gitlab.com behind it, a name without a dot, and <real host>-suffix are rewritten.
+- **2026-12-24 18:51 · Sascha** — waiting: bug hunt round 4 (background agent) since 18:51
+- **2026-12-24 19:00 · Sascha** — bughunt: change: blocker: core/pr/forge.go:45-57 - class: an alias without a dot that itself says gitlab, while the real host behind it does not: the URL is rewritten first and namedBy then reads only the rewritten URL and the real host, never the name origin had, so the forge is lost. Example: gitlab:g/p.git with HostName code.example.com (also gitlab-work with git.example.com, gitlab with gitserver): exit 3 no_forge without jaira.forge; with --default github (reap.sh:503, a further repository of a GitHub board) it is github at code.example.com. Before the ticket forgeOf and reap.sh read gitlab off the same origin, so this is a regression; not new in 52c429e9d, 369d73e73 has the same order for a HostName with a dot, earlier rounds missed it. With HostName 10.0.0.5 it is still gitlab. No case in TestForgeOf; what origin itself names has to be asked after the real host and before the fallback; ran: jaira roles forge --json built from HEAD, stub ssh on PATH; the old code and the reap.sh part read
+- **2026-12-24 19:01 · Sascha** — hunt report: 1 finding, 1 change (blocker), a note on ZK21KT | read as a diff since 369d73e73: forge.go, forge_test.go; no other file changed since; callers in reap.sh, land.sh, roles.go, register.tsx only looked up | not checked: a live GitLab or GitHub Enterprise, real ssh (a stub was used), the test suite was not run; the hunter had opened the whole ticket before reading the role, so not blind
+- **2026-12-24 19:01 · Sascha** — bughunt: done at 52c429e9d - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/pr/forge.go core/pr/forge_test.go core/pr/pr.go core/pr/remote.go core/release/notes/ZK21KT.md core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/scripts/land.sh core/role/forge_test.go core/role/pr_round_test.go core/role/reap_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/roles.go
+- **2026-12-24 19:02 · Sascha** — after hunt 4: the forge is read off the ssh host, then origin's own words, then --default; TestForgeOfNeverLosesAForge crosses 8 host names, 10 HostNames, jaira.forge and --default against that order, and found the sibling case github.com-work -> gitlab.example.com.

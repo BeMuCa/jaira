@@ -46,14 +46,11 @@ func ForgeOf(run Run, dir, fallback string) (Forge, error) {
 			url, aliased = "https://"+real+"/"+r.Repo, real
 		}
 	}
-	if forge == "" {
-		forge = namedBy(url)
-	}
-	if forge == "" {
-		forge = namedBy(real)
-	}
-	if forge == "" {
-		forge = strings.ToLower(strings.TrimSpace(fallback))
+	// An alias called gitlab still says so where the host behind it does not.
+	for _, named := range []string{namedBy(real), namedBy(origin), strings.ToLower(strings.TrimSpace(fallback))} {
+		if forge == "" {
+			forge = named
+		}
 	}
 	if forge != "github" && forge != "gitlab" {
 		if noOrigin != nil {

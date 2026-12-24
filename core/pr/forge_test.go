@@ -79,6 +79,36 @@ func TestForgeOf(t *testing.T) {
 	}
 }
 
+// Whatever ssh says, a forge that jaira.forge, else origin's own words named
+// before aliases were looked up is still the answer; only a real host that
+// names the other forge outweighs the words, never jaira.forge.
+func TestForgeOfNeverLosesAForge(t *testing.T) {
+	hosts := []string{"github-jaira", "gitlab", "gitlab-work", "work", "gitlab.work", "github.com-work", "git@gitlab.example.com", "code.example.com"}
+	reals := []string{"", "github.com", "ssh.github.com", "gitlab.com", "altssh.gitlab.com", "gitlab.example.com", "code.example.com", "gitserver", "gitlab", "10.0.0.5"}
+	for _, host := range hosts {
+		for _, real := range reals {
+			for _, set := range []string{"", "github", "gitlab"} {
+				for _, fallback := range []string{"", "github", "gitlab"} {
+					origin := host + ":g/p.git"
+					f := &fake{rules: []rule{{key: ghOrigin, out: origin}, {key: "git config jaira.forge", out: set}, {key: "ssh -G", out: "hostname " + real + "\n"}}}
+					if real == "" {
+						f.rules[2].err = errors.New("no ssh")
+					}
+					want := set
+					for _, w := range []string{namedBy(real), namedBy(origin), fallback} {
+						if want == "" {
+							want = w
+						}
+					}
+					if got, err := ForgeOf(f.run, "", fallback); got.Forge != want || (want == "") != (err != nil) {
+						t.Errorf("%s -> %q, jaira.forge %q, fallback %q: %+v, %v; want %q", origin, real, set, fallback, got, err, want)
+					}
+				}
+			}
+		}
+	}
+}
+
 // ssh matches Host lines by case, so the alias goes as the URL spells it.
 func TestForgeOfKeepsTheAliasCase(t *testing.T) {
 	f := &fake{rules: []rule{{key: ghOrigin, out: "git@Work-GH:me/jaira.git"}, {key: "ssh -G -- Work-GH", out: "hostname github.com\n"}}}
