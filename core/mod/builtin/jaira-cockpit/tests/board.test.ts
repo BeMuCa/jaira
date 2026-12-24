@@ -10817,7 +10817,7 @@ describe('the Overview on a phone', () => {
     const said = "Herdr's tab list could not be read, so the agents in its tabs are missing: herdr: timed out"
     w.tabsFail = 'herdr: timed out'
     await press(w, ask('workers'))
-    expect(told(w).at(-1)).toEqual({ ok: false, answer: said })
+    expect(told(w).at(-1)).toEqual({ ok: false, answer: said, came: 'notRead' })
     const drawn = await pane($, 'workers')
     expect(drawn).toContain(said)
     expect(drawn).not.toContain(overviewWords.noWorkers)
@@ -10850,7 +10850,7 @@ describe('the Overview on a phone', () => {
     expect([ran(w, 'jaira', 'pr').length, told(w).length]).toEqual([before[0]! + 1, before[1]! + 2])
     w.prReads = [`?${JSON.stringify({ error: { code: 1, reason: 'x', message: 'pr: gh: could not\nresolve host' } })}`]
     await press(w, ask('prs'))
-    expect(told(w).at(-1)).toEqual({ ok: false, answer: 'Pull requests could not be read: pr: gh: could not resolve host' })
+    expect(told(w).at(-1)).toEqual({ ok: false, answer: 'Pull requests could not be read: pr: gh: could not resolve host', came: 'notRead' })
   })
 
   test('Reports: held ones too, each with the session it reached; ten at a time, and none counts as read', async ($, on) => {

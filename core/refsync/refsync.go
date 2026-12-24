@@ -56,6 +56,12 @@ type Syncer struct {
 	// hold a second opinion.
 	IsMine func(assignee string) bool
 
+	// WhoIsMe reads who this user is now and returns IsMine for that answer.
+	// A run over every ticket asks it once instead of IsMine for each: that
+	// one reads git's config and the people ref every time. nil falls back to
+	// IsMine.
+	WhoIsMe func() func(assignee string) bool
+
 	// Name is the name a person stored on a ref is reported under: the jaira
 	// name the board's people list gives them, so a refusal says "Robert has
 	// it" where 'jaira list' shows Robert. nil reports names as stored. A
@@ -380,19 +386,16 @@ func (y *Syncer) IncomingMilestones(root string) (wrote, filed []string, renamed
 	if y == nil || y.Usable() != nil {
 		return nil, nil, nil, nil, nil
 	}
-	keys, err := y.Repo.ListMilestones()
+	onRefs, err := y.Repo.ReadMilestones()
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
 	renamed = map[string]string{}
 	// ID keys first: an old name ref's edit is adopted into the ID file in the
 	// same fetch that writes it, whatever the name sorts like.
-	sort.SliceStable(keys, func(i, j int) bool { return milestone.IsID(keys[i]) && !milestone.IsID(keys[j]) })
-	for _, key := range keys {
-		file, content, sha, err := y.Repo.ReadMilestone(key)
-		if err != nil {
-			continue
-		}
+	sort.SliceStable(onRefs, func(i, j int) bool { return milestone.IsID(onRefs[i].Key) && !milestone.IsID(onRefs[j].Key) })
+	for _, m := range onRefs {
+		key, file, content, sha := m.Key, m.File, m.Content, m.SHA
 		ref := milestone.FromBytes(file, content)
 		if milestone.IsID(key) {
 			if ref.ID != key {
@@ -680,6 +683,10 @@ func (y *Syncer) publishUnsent(root string) ([]string, error) {
 	if y == nil || y.Usable() != nil || !y.fetched.Load() {
 		return nil, nil
 	}
+	keys, err := y.Repo.ListMilestones()
+	if err != nil {
+		return nil, err
+	}
 	files := milestoneFiles(root)
 	carriers := map[string]int{}
 	for _, m := range files {
@@ -690,7 +697,7 @@ func (y *Syncer) publishUnsent(root string) ([]string, error) {
 	var sent []string
 	var first error
 	for _, m := range files {
-		if !m.IDNamed || carriers[m.ID] != 1 || y.HasMilestoneRef(m.ID) || y.pendingMilestone(m.ID) {
+		if !m.IDNamed || carriers[m.ID] != 1 || slices.Contains(keys, m.ID) || y.pendingMilestone(m.ID) {
 			continue
 		}
 		content, err := os.ReadFile(filepath.Join(milestone.Dir(root), m.File))
@@ -1254,20 +1261,32 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 		}
 		return nil, err
 	}
-	ids, err := y.Repo.List()
+	hashes, err := y.Repo.ListHashes()
 	if err != nil {
 		return nil, err
 	}
+	ids := slices.Sorted(maps.Keys(hashes))
+	contents, err := y.Repo.ReadMany(ids, hashes)
+	if err != nil {
+		return nil, err
+	}
+	// After the fetch, which may have brought a new people list.
+	isMine := y.IsMine
+	if y.WhoIsMe != nil {
+		isMine = y.WhoIsMe()
+	}
+	local := y.localIDs()
 	known := y.loadSeen()
 	next := make(seen, len(ids))
 	var out []Arrival
 	for _, id := range ids {
-		content, sha, err := y.Repo.Read(id)
-		if err != nil {
+		content, ok := contents[id]
+		if !ok {
 			// A ref whose tree is not a ticket is not worth failing a fetch
 			// over; it is also not something this tool wrote.
 			continue
 		}
+		sha := hashes[id]
 		next[id] = sha
 		a := Arrival{ID: id, SHA: sha, Changed: known[id] != sha}
 		d, err := ticket.ParseDoc(content)
@@ -1286,11 +1305,11 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 				*f.dst = v
 			}
 		}
-		if y.IsMine != nil {
-			a.Mine = y.IsMine(a.Assignee)
+		if isMine != nil {
+			a.Mine = isMine(a.Assignee)
 		}
 		a.Assignee = y.name(a.Assignee)
-		a.Local = y.hasLocal(id)
+		a.Local = local[id]
 		out = append(out, a)
 	}
 	// A ref that has vanished while a file for it is still here is unfinished
@@ -1298,7 +1317,6 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	// reported afterwards. Forgetting it here is what made the report silent —
 	// the fetch that should have raised it had already overwritten the only
 	// evidence.
-	local := y.localIDs()
 	for id, sha := range known {
 		if _, stillThere := next[id]; !stillThere && local[id] {
 			next[id] = sha
@@ -1356,9 +1374,6 @@ func (y *Syncer) localIDs() map[string]bool {
 	}
 	return out
 }
-
-// hasLocal reports whether the working tree holds a file for this ticket.
-func (y *Syncer) hasLocal(id string) bool { return y.localIDs()[id] }
 
 func (y *Syncer) loadSeen() seen {
 	s := seen{}
@@ -2144,7 +2159,7 @@ func (y *Syncer) Ahead(files []*ticket.Ticket) map[string]*ticket.Ticket {
 // decodeRefs reads the wanted refs in one git invocation and caches each
 // decoded ticket under its hash. The caller holds extraMu.
 func (y *Syncer) decodeRefs(wanted []string, hashes map[string]string) error {
-	contents, err := y.Repo.ReadMany(wanted)
+	contents, err := y.Repo.ReadMany(wanted, hashes)
 	if err != nil {
 		return err
 	}
@@ -2262,13 +2277,14 @@ func (y *Syncer) Stranded(landing []string, grace time.Duration) []Stranded {
 	if grace <= 0 {
 		grace = 7 * 24 * time.Hour
 	}
+	hashes, err := y.Repo.ListHashes()
+	if err != nil {
+		return nil
+	}
 	var out []Stranded
 	for id, path := range y.Store.FiledAwayIDs() {
-		if _, err := y.Repo.SHA(id); err != nil {
+		if _, ok := hashes[id]; !ok {
 			continue // no ref: it has already been cleared
-		}
-		if y.Repo.Landed(id, landing) != "" {
-			continue // arrived; the next snapshot run clears the ref
 		}
 		fi, err := os.Stat(path)
 		if err != nil {
@@ -2277,6 +2293,10 @@ func (y *Syncer) Stranded(landing []string, grace time.Duration) []Stranded {
 		age := time.Since(fi.ModTime())
 		if age < grace {
 			continue
+		}
+		// Last, because it walks the history once per ticket and branch.
+		if y.Repo.Landed(id, landing) != "" {
+			continue // arrived; the next snapshot run clears the ref
 		}
 		st := Stranded{ID: id, Path: path, Since: age, Days: int(age.Hours() / 24)}
 		if t, err := y.Store.Load(id); err == nil {
