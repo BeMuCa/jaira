@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:39:26Z
+updated-at: 2026-12-24T00:39:30Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -48,6 +48,17 @@ review-verdict-gaps: |-
   note: edge: fix-now: Lock works in one tab only - a second open tab keeps the session key in memory (WaitingPage.svelte loadPhone checks only the end time and the registered phones) and goes on signing; look at passkey.kept() before signing
   note: limit: jaira web phone add asks for a terminal, which a program running as the same user can fake (script -qec); docs/PHONE.md names that such a program is not stopped
   note: limit: not tried on a real phone, with tailscale serve or with a live cockpit; Chrome with a virtual passkey went through code, Face ID, Execute and take
+review-check: |-
+  1. On the computer, in the repository, run: jaira web --no-open --port 7420 --allow-host <machine>.<tailnet>.ts.net
+  2. In a second terminal run: tailscale serve --bg 7420
+  3. Run: jaira web phone add iPhone - it prints a code
+  4. On the phone open https://<machine>.<tailnet>.ts.net/waiting, type the code, press Register - Face ID asks, then the button Unlock with Face ID to decide appears
+  5. Press it - ok / fix / ticket buttons appear under each note, and a line Open until ...
+  6. Press fix on a note that was ok - the line above Execute says give back with 1 note to fix. Do not press Execute yet
+  7. On the computer run: jaira note <id> "test" for that ticket
+  8. Switch to another app on the phone and back - the page must say that the ticket changed, and your fix must not have turned into ok unseen. Today it does: the line says Execute: done and nothing else
+  9. With a Claude Code session with the cockpit open in the repository, press fix and Execute - within a minute the page says what became of it, and the ticket is back with its worker
+  10. Press Lock - the ok / fix / ticket buttons are gone until Face ID
 ---
 
 # jaira web: Execute auf der Handy-Seite, mit Face ID unterschrieben und vom Cockpit ausgefuehrt
