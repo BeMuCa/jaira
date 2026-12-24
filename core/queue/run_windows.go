@@ -66,9 +66,17 @@ func Run(cmd *exec.Cmd, _ []string, slot *Slot) (int, error) {
 				<-gone
 				if s, mb, ok := jobUsage(job); ok {
 					took := time.Since(began).Seconds()
-					slot.learn(Load{Cores: s / max(0.1, took), MemMB: mb, Seconds: max(1, int(took+0.5))},
-						// A command that was stopped may still exit 0.
-						cmd.ProcessState != nil && cmd.ProcessState.Success() && len(sigs) == 0)
+					clean := cmd.ProcessState != nil && cmd.ProcessState.Success()
+					if clean {
+						// A command that was stopped may still exit 0, and be
+						// gone before the Ctrl-C that ended it arrives here.
+						select {
+						case <-sigs:
+							clean = false
+						case <-time.After(100 * time.Millisecond):
+						}
+					}
+					slot.learn(Load{Cores: s / max(0.1, took), MemMB: mb, Seconds: max(1, int(took+0.5))}, clean)
 				}
 			}()
 		}

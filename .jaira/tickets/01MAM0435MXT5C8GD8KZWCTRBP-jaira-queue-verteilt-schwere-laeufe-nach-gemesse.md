@@ -1,7 +1,7 @@
 ---
 id: 01MAM0435MXT5C8GD8KZWCTRBP
 title: "jaira queue verteilt schwere Laeufe nach gemessener Last statt einzeln"
-status: review
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -16,34 +16,44 @@ related: []
 follows: 01MAKPMBPGZG0MQ15F96DPRT1V
 commits: []
 created-at: 2026-12-24T12:23:56Z
-updated-at: 2026-12-24T17:56:17Z
+updated-at: 2026-12-24T20:14:10Z
 updated-by: Sascha
 goal: "Tests, Videos und Builds aller Sessions lasten den Rechner gut aus, ohne ihn zu ueberladen: jaira kennt die Last jeder Art von Lauf und startet nur, was noch hineinpasst."
-claimed-by: NVV6MG-3922129
-claimed-at: 2026-12-24T16:12:13Z
+claimed-by: NVV6MG-2668745
+claimed-at: 2026-12-24T20:00:22Z
 question: ""
 outcome-what: "jaira queue plans heavy runs by the measured cores and memory of their kind (--as); small runs start at once; jaira queue shows load, place, wait and reason; role texts and docs name the kinds; after two hunts and a review: every second of processor time counts once, the plan follows what is learned while waiting, no command line is kept, nested runs count once, a stopped run is no measurement"
 outcome-why: "one line for every heavy run was the bottleneck: small runs waited up to 19 minutes on a machine with free cores"
 outcome-resolves: "all ten items, see their proofs; the review's fix-now closed (TestQueueDoesNotLearnFromAStoppedRun). Whole -race run owed (teamlead); macOS and Windows vetted, not run"
-review-summary: "none"
-round: 5
-back-from: review
-back-by: lane
+review-summary: "Delta review from d4b752a09 (45 lines, 3 files); the review before it read the whole change. What ships: 'jaira queue run --as <kind>' starts a heavy run only when its cores and memory, as measured for that kind on this machine, still fit beside everything else that runs; small runs start at once, and 'jaira queue' shows load, place, wait and reason. New since then: a run that was stopped by a signal is never taken as a full measurement, even when its command exits 0, so a suite stopped after 4 seconds no longer teaches jaira that suites cost nothing. Checked by hand on the built binary: after a stopped run nothing is stored, after a clean one its values are."
+round: 6
+back-from: signoff
+back-by: person
 back-count: 1
-review-gaps: "lean round over the fix since d4b752a09: nothing to remove"
-test-verdict: "pass: over the fix since d4b752a09 core/queue and TestQueue in internal/cli green (RC=0), without -race by the teamlead's word; whole run owed: the full suite with -race over the last commit, started by the teamlead; macOS and Windows vetted, not run"
-hunt-verdict: "pass: stop-after-fix, no hunt in round 4"
-review-verdict: "accept: every definition-of-done item is met and no blocker found; one small edge (a stopped run that exits 0 is learned) goes back once to be closed"
-review-round: 4
-review-verdict-gaps: |-
-  note: edge: fix-now: core/queue/run_unix.go:410 and run_windows.go:70 - class: a run that was stopped but exits 0 (a command that traps the signal) is learned as a full measurement, though learn() says a stopped run can only show more; a first suite stopped after 4 s was stored as 0.0 cores, 13 MB, so the next ones start side by side. Fix: clean only when no stop signal came (stopped == nil; on Windows nothing in sigs), and a test with a command that traps TERM and exits 0
-  note: edge: core/queue/run_unix.go:369 - class: memory shared between processes counts once per process, so a forking command looks bigger than it is and can be remembered as heavy; errs on the careful side only; needs another measure (PSS), which costs more to read
-  note: edge: core/queue/run_unix.go:349 - class: a child waited for between its own read in /proc and that of its parent counts twice; a window of milliseconds in every two seconds, but one hit adds the whole time of that child; reading parents first does not cure it, own and handed-on time would have to be kept apart
-  note: edge: core/queue/run_unix.go:391 - class: time of an ended child is taken off a living ancestor that never got it (a parent that ignores SIGCHLD), so a little of the ancestor's own work is lost; same cure as the line before
+review-gaps: |-
+  note: edge: core/queue/run_unix.go:374 - class: memory shared between processes counts once per process, so a forking command looks bigger than it is and can be remembered as heavy; errs on the careful side only; needs another measure (PSS), which costs more to read
+  note: edge: core/queue/run_unix.go:354 - class: a child waited for between its own read in /proc and that of its parent counts twice; a window of milliseconds in every two seconds, but one hit adds the whole time of that child; own and handed-on time would have to be kept apart
+  note: edge: core/queue/run_unix.go:396 - class: time of an ended child is taken off a living ancestor that never got it (a parent that ignores SIGCHLD), so a little of the ancestor's own work is lost; same cure as the line before
+  note: edge: core/queue/run_windows.go:71 - class: Ctrl-C reaches the command and jaira separately on Windows; a command that exits 0 before jaira has seen the signal is still learned as a full measurement, by reading only, not run; the unix side waits 100 ms for it, the same wait here would close it
+  note: limit: go test -race over the last commit 17acf5beb has not run; the teamlead owes it before acceptance (note of 17:44); this review ran core/queue and the new test without -race
   note: limit: a process left on its own that lives less than two seconds between two looks is not measured
   note: limit: after ten minutes a heavy run with no other heavy one beside it starts even without enough free memory, because nobody waits for ever
   note: limit: macOS and Windows were only vetted here, not run; the test matrix in .github/workflows/ci.yaml runs them on the pull request
-  note: elsewhere: core/role/server_test.go:703 - TestServerWatch* fail on a loaded machine because quiet() gives the watch 3 seconds; there before this change; with 25 seconds they pass
+  note: elsewhere: core/role/server_test.go:689 - TestServerWatch* fail on a loaded machine because quiet() gives the watch 3 seconds; there before this change; with 25 seconds they pass
+test-verdict: "pass: over the fix since d4b752a09 core/queue and TestQueue in internal/cli green (RC=0), without -race by the teamlead's word; whole run owed: the full suite with -race over the last commit, started by the teamlead; macOS and Windows vetted, not run"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 4"
+review-verdict: "accept: the one finding sent back is fixed and tested, no blocker in the delta; the -race run over the last commit is still owed"
+review-round: 5
+review-verdict-gaps: |-
+  note: edge: core/queue/run_unix.go:374 - class: memory shared between processes counts once per process, so a forking command looks bigger than it is and can be remembered as heavy; errs on the careful side only; needs another measure (PSS), which costs more to read
+  note: edge: core/queue/run_unix.go:354 - class: a child waited for between its own read in /proc and that of its parent counts twice; a window of milliseconds in every two seconds, but one hit adds the whole time of that child; own and handed-on time would have to be kept apart
+  note: edge: core/queue/run_unix.go:396 - class: time of an ended child is taken off a living ancestor that never got it (a parent that ignores SIGCHLD), so a little of the ancestor's own work is lost; same cure as the line before
+  note: edge: core/queue/run_windows.go:71 - class: Ctrl-C reaches the command and jaira separately on Windows; a command that exits 0 before jaira has seen the signal is still learned as a full measurement, by reading only, not run; the unix side waits 100 ms for it, the same wait here would close it
+  note: limit: go test -race over the last commit 17acf5beb has not run; the teamlead owes it before acceptance (note of 17:44); this review ran core/queue and the new test without -race
+  note: limit: a process left on its own that lives less than two seconds between two looks is not measured
+  note: limit: after ten minutes a heavy run with no other heavy one beside it starts even without enough free memory, because nobody waits for ever
+  note: limit: macOS and Windows were only vetted here, not run; the test matrix in .github/workflows/ci.yaml runs them on the pull request
+  note: elsewhere: core/role/server_test.go:689 - TestServerWatch* fail on a loaded machine because quiet() gives the watch 3 seconds; there before this change; with 25 seconds they pass
 review-check: |-
   1. In the repository, on branch feat/wctrbp: go build -o /tmp/jq ./cmd/jaira
   2. export JAIRA_HOME=/tmp/jq-home JAIRA_TEST_MACHINE='8 0 16000 15000' (an empty queue, and a pretended idle computer with 8 cores)
@@ -52,7 +62,9 @@ review-check: |-
   5. /tmp/jq queue run echo small  - 'small' appears at once, although a video waits
   6. /tmp/jq queue  - one line 'running', one 'waiting' with place 2 and the reason, and the free cores and memory
   7. Wait 25 seconds, then /tmp/jq queue  - 'The queue is free.' and 'kind     video took ...' with the measured values
-  8. unset JAIRA_HOME JAIRA_TEST_MACHINE
+  8. timeout -s TERM 4 /tmp/jq queue run --as suite -- bash -c 'trap "exit 0" TERM; while :; do sleep 0.2; done'  - it ends after 4 seconds
+  9. /tmp/jq queue  - no line 'suite took ...': the stopped run was not learned
+  10. unset JAIRA_HOME JAIRA_TEST_MACHINE
 stop-after-fix: "true"
 ---
 
@@ -155,3 +167,11 @@ stop-after-fix: "true"
 - **2026-12-24 17:31 · Sascha** — teamlead 2026-12-24: DPRT1V was given back by the person; its worker changes core/queue/run_unix.go (SIGTERM after 2 s at most, SIGQUIT, a last search for children) and the count of open tabs. Finish your fix-now and review, then merge feat/dprt1v in when the teamlead names the commit; do not fix these yourself.
 - **2026-12-24 17:44 · Sascha** — owed (teamlead 2026-12-24): go test -race ./... over the last commit, core/queue included, before the person accepts.
 - **2026-12-24 17:44 · Sascha** — decision (teamlead 2026-12-24): the waiting -race run of core/queue over the review's fix is taken out; core/queue runs without -race now, and the race run over the last commit is part of the whole run the teamlead owes. TestQueue in internal/cli is green over this fix already (89 s, RC=0).
+- **2026-12-24 17:56 · Sascha** — waiting: review of the fix (new agent in its own tab, run-lane.sh) since 17:56; no code is changed meanwhile
+- **2026-12-24 18:09 · Sascha** — review: done at 17acf5beb
+- **2026-12-24 18:10 · Sascha** — report: jaira queue plans heavy runs by the measured cores and memory of their kind (--as), small runs start at once, jaira queue shows load, place, wait and reason; role texts, docs, notes | signoff, context 317k of 1000k, cache warm 60 min after the last answer | open: whole run owed (go test -race ./... over the last commit, teamlead); merge of feat/dprt1v once the teamlead names the commit, it touches core/queue/run_unix.go too, so review-check and the owed run belong after it; no acceptance page made yet for that reason; 9 note: lines for the person; macOS and Windows tests only run in CI
+- **2026-12-24 18:10 · Sascha** — teamlead 2026-12-24: not ready for the person yet. When DPRT1V is through its review the teamlead names the commit and moves this ticket back to in-progress. Then in one round: (1) merge feat/dprt1v; conflicts are in core/queue/run_unix.go, docs/COMMANDS.md and internal/cli/queue.go, keep both sides' behaviour; (2) close the Windows edge of run_windows.go:71 with the same 100 ms wait as on unix; (3) bug hunt over the new head: the last one covers d4b752a09, 17acf5beb was never hunted; (4) review of the delta. The other three measuring edges stay as they are. The whole race run comes after that, by the teamlead.
+- **2026-12-24 19:58 · Sascha** — Given back from signoff (teamlead 2026-12-24): DPRT1V is through its review at 23c51fa9a (feat/dprt1v, pushed). Do the round written down in the teamlead's note: merge it, the 100 ms wait on Windows, bug hunt over the new head, delta review. No whole suites; go test with -p 2 through 'heavy --small'.
+- **2026-12-24 20:01 · Sascha** — merge of feat/dprt1v 23c51fa9a resolved, not committed yet: cut is gone, 'by' (the signal of the stop) says whether a run was stopped; dprt1v's 1.5 s constant is untilTerm, since queue.go has a patience of its own; its tests start with --as suite and JAIRA_TEST_MACHINE. Windows waits 100 ms after every clean end, not only at a terminal as unix does: there Ctrl-C reaches the console's processes whatever stdin is. waiting: core/queue, TestQueue, shipped, release, worker limit tests (background task of this session) since 20:01
+- **2026-12-24 20:10 · Sascha** — teamlead 2026-12-24: after feat/dprt1v also merge upstream/master (d56027b87, #316 6Z68HG) in the same round, before the hunt; it conflicts in jaira-worker/SKILL.md, settings_test.go, docs/COMMANDS.md. Starts once the tests of the first merge are through
+- **2026-12-24 20:14 · Sascha** — teamlead 2026-12-24: upstream/master is 9f3feed2b now (#317 as well); merge that one instead of d56027b87

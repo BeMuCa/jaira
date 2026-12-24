@@ -9,11 +9,13 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -146,12 +148,12 @@ Everything after the command belongs to it, flags included. It is started
 directly, without a shell. The ticket shown in 'jaira queue' is the one the
 branch names, or --ticket.
 
-When this process is stopped, Ctrl-C and kill -9 included, everything the
-command started is stopped with it and the line is free; what does not end by
-itself is killed after ten seconds. A 'jaira queue run' inside a heavy command
-runs at once, as part of the same turn.
+When this process is stopped, Ctrl-C, Ctrl-\ and kill -9 included, everything
+the command started is stopped with it and the line is free; what is left gets
+SIGTERM within two seconds and is killed after ten. A 'jaira queue run' inside
+a heavy command runs at once, as part of the same turn.
 
-Exit codes: the command's own; 128+n when signal n ended it; 127 no such
+Exit codes: the command's own; 128+n when signal n ended or stopped it; 127 no such
 command, 126 it cannot be started, 125 the queue itself failed.`,
 		Args: minArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -218,6 +220,7 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, args []string) error 
 			Repo: cmp.Or(gitwt.MainCheckout(top), top), Command: strings.Join(args, " "), Queued: time.Now(),
 			Inside: around,
 		}
+		calm := quitQuietly()
 		say := func(format string, a ...any) { fmt.Fprintf(cmd.ErrOrStderr(), "jaira queue: "+format+"\n", a...) }
 		slot, err = queue.Acquire(dir, e, func(e queue.Entry) {
 			if e.Mistaken {
@@ -230,6 +233,7 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, args []string) error 
 			}
 			say("waiting, %d ahead%s%s; %s (see 'jaira queue')", len(ahead), waitText(seconds), first, e.Why)
 		})
+		calm()
 		if err != nil {
 			return own(exitOwnFailure, err)
 		}
@@ -248,6 +252,25 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, args []string) error 
 		return commandExit(code)
 	}
 	return nil
+}
+
+// quitQuietly makes Ctrl-\ end this process as it ends any other, without the
+// stack dump Go prints, until the returned function is called. The kernel takes
+// it out of the line. While the command runs, queue.Run has the signal.
+func quitQuietly() (stop func()) {
+	if signal.Ignored(syscall.SIGQUIT) {
+		return func() {}
+	}
+	quit, over := make(chan os.Signal, 1), make(chan struct{})
+	signal.Notify(quit, syscall.SIGQUIT)
+	go func() {
+		select {
+		case <-quit:
+			os.Exit(128 + int(syscall.SIGQUIT))
+		case <-over:
+		}
+	}()
+	return func() { signal.Stop(quit); close(over) }
 }
 
 func startCode(err error) int {
