@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T01:00:55Z
+updated-at: 2026-12-24T01:14:25Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -82,7 +82,8 @@ review-check: |-
   proof: core/web/waiting.go Holds, internal/cli/web_phone.go standOf/workCommit, decide.ts carried; TestATicketThatMovedOnIsNotDecidedAbout; decide.test.ts 'a ticket that changes under the marks' und 'what became of a decision, and a cockpit that is not there'
 - [x] Ohne --allow-host und ohne registrierten Passkey aendert sich an jaira web nichts; Hilfe, Release-Notiz und kurze Anleitung nennen auch die bekannte Grenze (jaira move --force)
   proof: TestWithoutAllowHostThereIsNoPhone, TestAllowHostReadsAndNeverWrites unveraendert gruen; docs/PHONE.md 'What does not', core/release/notes/KZ1CGZ.md, Hilfe in internal/cli/web.go
-- [ ] Registrieren und Entsperren rufen Face ID direkt in einem Tippen auf, ohne dazwischen auf das Netz zu warten (Safari); Test (Entscheidung Teamlead 2026-12-24)
+- [x] Registrieren und Entsperren rufen Face ID direkt in einem Tippen auf, ohne dazwischen auf das Netz zu warten (Safari); Test (Entscheidung Teamlead 2026-12-24)
+  proof: passkey.ts readyToOpen/registerChallenge, PhoneBar.svelte check + enrol, WaitingPage.svelte loadPhone; passkey.test.ts 'Face ID is asked for before anything is waited for, as Safari wants it'
 - [ ] Die drei edge-Notizen der Review vom 2026-12-24 sind behoben: gedrueckte Notizen gemerkt, Lock zeigt Fehler, Text nach Ausfuehrung geleert; je ein Test
 
 ## Options
