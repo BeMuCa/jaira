@@ -96,7 +96,7 @@ type hubProject struct {
 	stopFetch context.CancelFunc
 
 	lookMu  sync.Mutex
-	looking *look // the last one, under way or done
+	looking *look // the one under way
 }
 
 // look is one count of what waits in a project; the rest is set once done is
@@ -106,7 +106,6 @@ type look struct {
 	waiting int
 	problem string
 	err     error
-	isLate  bool // took longer than a list waits
 }
 
 // list brings the served projects in line with Roots and returns them in its
@@ -197,25 +196,16 @@ func (h *Hub) reopen(p *hubProject) (*Handle, error) {
 }
 
 // look counts what waits in p. One that still runs is joined, so a project
-// that hangs costs one goroutine and not one per list. One that ended too late
-// for its list is answered to the next, which starts another: a project that
-// is always slow shows what waited at the last look instead of nothing.
+// that hangs costs one goroutine and not one per list.
 func (h *Hub) look(p *hubProject) *look {
 	p.lookMu.Lock()
 	defer p.lookMu.Unlock()
-	was := p.looking
-	if was != nil {
-		select {
-		case <-was.done:
-		default:
-			return was
-		}
+	if p.looking != nil {
+		return p.looking
 	}
 	l := &look{done: make(chan struct{})}
 	p.looking = l
-	began := time.Now()
 	go func() {
-		defer close(l.done)
 		l.err = recovered(func() error {
 			opened, err := h.reopen(p)
 			if err == nil {
@@ -223,15 +213,13 @@ func (h *Hub) look(p *hubProject) *look {
 			}
 			return err
 		})
-		l.isLate = time.Since(began) >= h.patience()
+		p.lookMu.Lock()
+		p.looking = nil
+		p.lookMu.Unlock()
+		close(l.done)
 	}()
-	if was != nil && was.isLate {
-		return was
-	}
 	return l
 }
-
-func (h *Hub) patience() time.Duration { return cmp.Or(h.limit, answerWithin) }
 
 // Close ends every fetch loop; the hub serves no project after it.
 func (h *Hub) Close() {
@@ -263,7 +251,7 @@ func (h *Hub) Projects() Projects {
 			v.Name += " (" + p.root + ")"
 		}
 	}
-	limit := h.patience()
+	limit := cmp.Or(h.limit, answerWithin)
 	late, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	for i, l := range looks {
@@ -275,7 +263,8 @@ func (h *Hub) Projects() Projects {
 			select {
 			case <-l.done:
 			default:
-				v.Error = fmt.Sprintf("it did not answer within %v; it is asked again with the next look", limit)
+				// No Error: it may only be slow, and its page then works.
+				v.Problem = fmt.Sprintf("what waits was not counted within %v", limit)
 				continue
 			}
 		}

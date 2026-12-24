@@ -233,7 +233,8 @@ func TestHubFetchesOpenedProjects(t *testing.T) {
 }
 
 // A project that hangs is named after a while and holds up nothing: not the
-// list, not the others, and not the list again once it has left it.
+// list, not the others, and not the list again once it has left it. It has no
+// error, as one that is only slow looks the same and its page works.
 func TestHubOutlivesAProjectThatHangs(t *testing.T) {
 	for _, where := range []string{"open", "count", "stale"} {
 		t.Run(where, func(t *testing.T) {
@@ -263,12 +264,17 @@ func TestHubOutlivesAProjectThatHangs(t *testing.T) {
 			h := hub.Handler()
 			for range 3 {
 				got := projectsOf(t, h)
-				if !strings.Contains(got.Projects[0].Error, "did not answer") || got.Projects[1] != (Project{Key: ProjectKey("/a/app"), Name: "app", Waiting: 3}) {
+				if got.Projects[0].Error != "" || !strings.Contains(got.Projects[0].Problem, "not counted within") || got.Projects[1] != (Project{Key: ProjectKey("/a/app"), Name: "app", Waiting: 3}) {
 					t.Fatalf("%+v", got)
 				}
 			}
 			if len(opened) != 1 {
 				t.Errorf("%d looks hang in one project", len(opened))
+			}
+			if where == "count" {
+				if w := do(t, h, "GET", "/p/"+ProjectKey("/a/hangs")+"/api/lanes", ""); w.Code != 200 {
+					t.Errorf("its own page: %d %s", w.Code, w.Body)
+				}
 			}
 			roots = roots[1:]
 			if got := projectsOf(t, h); len(got.Projects) != 1 || got.Projects[0].Error != "" {
@@ -279,45 +285,6 @@ func TestHubOutlivesAProjectThatHangs(t *testing.T) {
 			}
 		})
 	}
-}
-
-// A project that always needs longer than a list waits is no project that
-// hangs: from the second list on it shows what the look before found, and one
-// that is quick again shows what waits now.
-func TestHubShowsASlowProjectOneListLater(t *testing.T) {
-	var counts atomic.Int32
-	var isQuick atomic.Bool
-	ended := make(chan struct{}, 100)
-	hub := &Hub{
-		Roots: func() []string { return []string{"/a/slow"} },
-		limit: 300 * time.Millisecond,
-		Open: func(string) (*Handle, error) {
-			return &Handle{Server: &Server{Source: &fakeSource{}}, Waiting: func() (int, string, error) {
-				defer func() { ended <- struct{}{} }()
-				if !isQuick.Load() {
-					time.Sleep(450 * time.Millisecond)
-				}
-				return int(counts.Add(1)), "", nil
-			}}, nil
-		},
-	}
-	defer hub.Close()
-	h := hub.Handler()
-	list := func(want int) {
-		t.Helper()
-		got := projectsOf(t, h).Projects[0]
-		if want == 0 && !strings.Contains(got.Error, "did not answer") || want > 0 && (got.Error != "" || got.Waiting != want) {
-			t.Fatalf("%+v, want %d", got, want)
-		}
-		<-ended
-		time.Sleep(20 * time.Millisecond) // the look ends just after its count
-	}
-	list(0)
-	list(1)
-	list(2)
-	isQuick.Store(true)
-	list(3)
-	list(5)
 }
 
 // What a project was opened with may change: then it is opened again, and what
