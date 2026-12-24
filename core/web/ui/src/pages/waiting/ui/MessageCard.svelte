@@ -29,7 +29,7 @@
   .good { --look: var(--ok); }
   .back { --look: var(--accent); }
   .look { --look: var(--waiting); }
-  .bad { --look: var(--error); }
+  .bad, .unsure { --look: var(--error); }
   p { margin: 0; }
   .head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.5rem; }
   .sign { flex: none; width: 1.5rem; height: 1.5rem; line-height: 1.5rem; text-align: center; font-weight: 700; color: var(--bg); background: var(--look); border-radius: 50%; }

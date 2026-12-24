@@ -4,15 +4,18 @@
 // outcome - the cockpit, jaira web, the page itself - names its kind; the
 // words are here alone. The long text goes along as the details.
 
-export type Look = 'way' | 'good' | 'back' | 'look' | 'bad'
+export type Look = 'way' | 'good' | 'back' | 'look' | 'bad' | 'unsure'
 // The sign beside the colour: nobody has to tell the colours apart.
-export const SIGNS: Record<Look, string> = { way: '…', good: '✓', back: '↩', look: '!', bad: '✕' }
+export const SIGNS: Record<Look, string> = { way: '…', good: '✓', back: '↩', look: '!', bad: '✕', unsure: '?' }
 
 const MAX_WORDS = 8
-// The first words of a longer text, the list marks before it taken off.
+// The first words of a longer text, the list marks before it taken off. Cut at
+// a colon where one comes soon, never ending on a mark: the rest is a tap away.
 export function inWords(text: string, max = MAX_WORDS): string {
   const words = text.replace(/^[\s\-–•*]+/, '').split(/\s+/).filter(x => x !== '')
-  return words.length <= max ? words.join(' ') : `${words.slice(0, max).join(' ')}…`
+  if (words.length <= max) return words.join(' ')
+  const colon = words.findIndex((x, i) => i >= 2 && x.endsWith(':'))
+  return words.slice(0, colon < 0 ? max : Math.min(max, colon + 1)).join(' ').replace(/[\s.,:;…–—(-]+$/, '')
 }
 // A list of tickets in few words.
 const some = (ids: string) => {
@@ -57,7 +60,7 @@ export const HEADS = {
   wrongCode: { look: 'bad', head: 'Code not taken', line: () => 'Check the code on the computer' },
   keyKept: { look: 'bad', head: 'Maybe still open', line: () => 'Press Lock again' },
   // Nobody knows. Never said as done or not done.
-  unclear: { look: 'bad', head: 'Unclear', line: () => 'Look at the ticket first' },
+  unclear: { look: 'unsure', head: 'Unclear', line: () => 'Look at the ticket first' },
   // About the page itself.
   offline: { look: 'bad', head: 'No connection', line: () => 'This page may be out of date' },
   remoteGone: { look: 'look', head: 'Remote not reached', line: () => 'News from others may be missing' },
@@ -113,7 +116,7 @@ export function saidOf(o: { kind: string; what?: string; notes?: readonly { kind
   const notes = [...(o.notes ?? [])].map(n => (Object.hasOwn(NOTES, n.kind) ? n : { kind: 'failed' }) as Note).sort((a, b) => NOTE_ORDER.indexOf(a.kind) - NOTE_ORDER.indexOf(b.kind))
   const first = notes[0]
   const base = { look, sign: SIGNS[look], head }
-  if (first === undefined) return { ...base, line: line?.(o.what ?? '') ?? '', isWarning: look === 'look' || look === 'bad' }
+  if (first === undefined) return { ...base, line: line?.(o.what ?? '') ?? '', isWarning: look === 'look' || look === 'bad' || look === 'unsure' }
   const more = new Set(notes.filter(n => NOTES[n.kind].isWarning).map(n => n.kind)).size - 1
   return { ...base, line: `${NOTES[first.kind].line(first.what ?? '')}${more > 0 ? ` (+${more} more)` : ''}`, isWarning: NOTES[first.kind].isWarning }
 }

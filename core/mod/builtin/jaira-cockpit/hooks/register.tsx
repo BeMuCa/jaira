@@ -2567,6 +2567,8 @@ async function carryOutForPhone($: EngineInterface, d: PhoneDecision, share: num
 function outcomeOf(moved: Pick<PhoneOutcome, 'kind' | 'from' | 'to' | 'round'> | undefined, reasons: readonly Reason[]): PhoneOutcome {
   const notes = reasons.filter((x): x is Note => Object.hasOwn(NOTES, x.kind))
   const why = reasons.find((x): x is { kind: HeadKind; what?: string } => Object.hasOwn(HEADS, x.kind))
+  // It moved, and then something went wrong: never a plain 'Accepted'.
+  if (moved !== undefined && why !== undefined) notes.push({ kind: 'failed' })
   return { ...(moved ?? why ?? { kind: 'unclear' }), ...(notes.length > 0 && (moved ?? why) !== undefined ? { notes } : {}) }
 }
 

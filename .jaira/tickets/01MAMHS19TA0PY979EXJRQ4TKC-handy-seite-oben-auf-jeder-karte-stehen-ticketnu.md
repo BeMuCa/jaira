@@ -20,7 +20,7 @@ related: []
 follows: 01MAKHBB6NQHJKNMGA72WKMZ1K
 commits: []
 created-at: 2026-12-24T17:32:28Z
-updated-at: 2026-12-24T19:32:59Z
+updated-at: 2026-12-24T19:36:23Z
 updated-by: Sascha
 claimed-by: NVV6MG-599015
 claimed-at: 2026-12-24T18:35:03Z
@@ -82,3 +82,4 @@ A kind missing here follows the same pattern; details keep today's full sentence
 - **2026-12-24 19:01 · Sascha** — waiting: full plugin tests and internal/cli tests in the heavy queue (this session) since 19:01
 - **2026-12-24 19:14 · Sascha** — answer: Создать эти три тикета для 0.7.0 и начать с первого сразу после RQ4TKC? -> Да, все три в 0.7.0 (Recommended)
 - **2026-12-24 19:32 · Sascha** — decision (teamlead 2026-12-24): no more CSS polish, N5Q921 moves the page to shadcn-svelte; words, outcome parts and round stay. Go and page tests green; plugin tests: board.test.ts not run to its end yet, load makes tests hit their 5 s limit
+- **2026-12-24 19:36 · Sascha** — waiting: all plugin tests in 9 parts, 40 s limit per test, in the heavy queue (this session) since 19:36

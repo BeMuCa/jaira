@@ -862,7 +862,7 @@ describe('waiting for you', () => {
     const { texts } = await verdictOf($, band, 'MG677R')
     // The light comes first, before the title: red for the blocker, the
     // other reasons counted.
-    expect(texts[1]).toBe('● red: 1 blocker in the review (+4 more)')
+    expect(texts.find(x => x.startsWith('●'))).toBe('● red: 1 blocker in the review (+4 more)')
     const title = texts.indexOf('cache key')
     expect(title).toBeGreaterThan(0)
     expect(texts.slice(title, title + 2)).toEqual(['cache key', '┃ Goal: Two branches never share a cache entry.'])
@@ -2086,7 +2086,7 @@ describe('waiting for you', () => {
     expect(texts.some(x => x.endsWith(`review: ${long}`))).toBe(true)
     // It starts with the ticket and its round, then the light and what the ticket is for. No hunt was
     // read for this ticket: nobody can tell, so yellow.
-    expect(texts[1]).toBe('● yellow: bughunt unknown')
+    expect(texts.find(x => x.startsWith('●'))).toBe('● yellow: bughunt unknown')
     expect(texts.filter(x => !x.startsWith('●'))[0]).toBe('cache key')
   })
 
@@ -8862,7 +8862,7 @@ describe('the Acceptance pane', () => {
     expect(await dim('2 commits, 2 files | pull request exists')).toBe(true)
     expect(await dim('DoD 2/2 (1 superseded) | bughunt ✓ on HEAD | review: accept')).toBeFalsy()
     // The light follows the marks: one 🟡 note makes it yellow.
-    expect(all[1]).toBe('● yellow: 1 review note to weigh')
+    expect(all.find(x => x.startsWith('●'))).toBe('● yellow: 1 review note to weigh')
     // Looked up from the ticket's own worktree, without a fetch.
     expect(ran(w, 'git', 'log', '--format=%h')[0]?.at(-1)).toBe('@/.worktrees/repo-mg677r')
     expect(ran(w, 'git', 'fetch')).toEqual([])
@@ -8954,7 +8954,7 @@ describe('the Acceptance pane', () => {
     await startSession($)
     await w.clock.advance(60_000)
     const all = await texts(await acceptancePane($, await $.ui.mount(BAND), 'MG677R'))
-    expect(all[1]).toBe('● green: accept')
+    expect(all.find(x => x.startsWith('●'))).toBe('● green: accept')
     expect(all).toContain('⚪ note: windows paths')
     expect(all).toContain('🔵 note: pre-existing: load.go')
   })

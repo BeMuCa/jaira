@@ -47,6 +47,7 @@ test('every kind has a sign, at most three words and at most one line of eight',
 
 test('the signs differ, so nobody has to tell colours apart', () => {
   assert.equal(new Set(Object.values(SIGNS)).size, Object.keys(SIGNS).length);
+  assert.deepEqual([saidOf({ kind: 'unclear' }).sign, saidOf({ kind: 'refused', what: 'x' }).sign], ['?', '✕']);
 });
 
 test('one line only: what matters most, and how many more', () => {
@@ -63,7 +64,11 @@ test('what the page does not know is unclear, never done', () => {
 
 test('a longer text is cut after its first words', () => {
   assert.equal(inWords('- one two  three'), 'one two three');
-  assert.equal(inWords('one two three four five six seven eight nine'), 'one two three four five six seven eight…');
+  assert.equal(inWords('one two three four five six seven eight nine'), 'one two three four five six seven eight');
+  // Never on a colon or dots; what follows stands under the details.
+  assert.equal(inWords('definition of done item 3 is not ticked: readable at 390 px'), 'definition of done item 3 is not ticked');
+  assert.equal(inWords('the definition of done is not met: criterion 3 is open'), 'the definition of done is not met');
+  assert.equal(inWords('refused: one two three four five six seven, eight'), 'refused: one two three four five six seven');
 });
 
 const decided = (over: Partial<Decided>): Decided => ({ ticket: '01MAMHS19TA0PY979EXJRQ4TKC', state: 'done', received: '2026-12-24T17:00:00Z', moved: true, text: 'the whole text', ...over });
@@ -75,9 +80,9 @@ test('a decision: head, way, time and the whole text for the details', () => {
   assert.deepEqual(head({ state: 'waiting' }), ['way', 'Sent', '', 3]);
   assert.deepEqual(head({ state: 'waiting' }, true), ['way', 'Sent', 'Open a cockpit in shop', 3]);
   assert.deepEqual(head({ state: 'taken' }), ['way', 'Working on it', '', 3]);
-  assert.deepEqual(head({ state: 'unclear' }), ['bad', 'Unclear', 'Look at the ticket first', 3]);
+  assert.deepEqual(head({ state: 'unclear' }), ['unsure', 'Unclear', 'Look at the ticket first', 3]);
   assert.deepEqual(head({}), ['good', 'Ticket moved', '', 3]);
-  assert.deepEqual(head({ moved: false }), ['bad', 'Unclear', 'Look at the ticket first', 3]);
+  assert.deepEqual(head({ moved: false }), ['unsure', 'Unclear', 'Look at the ticket first', 3]);
 });
 
 test('a press that got lost is unclear where it starts something, else pressed again', () => {
