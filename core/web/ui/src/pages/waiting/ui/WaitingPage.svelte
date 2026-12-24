@@ -67,8 +67,8 @@
   let ahead = 0;
   // Not a $state: a proxy around the key would not be the key.
   let opened: passkey.Open | undefined;
-  // Whether this browser stores the session: then a lock in another tab, which
-  // deletes it there, holds here too.
+  // Whether the browser's store has the say about the session: what one tab
+  // unlocks or locks there holds in all of them.
   let isStored = true;
   let until = $state<number>();
   let marks = $state<Record<string, Marked>>({});
@@ -83,7 +83,7 @@
     if (info.host !== location.hostname || !window.PublicKeyCredential) return;
     ahead = info.now - Date.now() / 1000;
     phone = info;
-    if (opened && (!info.phones.includes(opened.session.phone) || !(await isOpen()))) await lock();
+    await session();
   }
 
   // Beside the list, never instead of it: without this one can still read.
@@ -99,11 +99,19 @@
     until = o.session.expires;
   }
 
-  const isOpen = async () => opened !== undefined && here() < opened.session.expires && (!isStored || (await passkey.kept()) !== undefined);
+  // The session as it is now: ended when its time or its phone is gone.
+  async function session(): Promise<passkey.Open | undefined> {
+    if (isStored) opened = await passkey.kept().catch(() => undefined);
+    if (opened && (here() >= opened.session.expires || !phone?.phones.includes(opened.session.phone))) await lock();
+    until = opened?.session.expires;
+    return opened;
+  }
 
   async function lock() {
+    // A key that could not be deleted is not picked up again by this tab.
+    await passkey.lock().catch(() => { isStored = false; });
+    // Only now: a read of the store under way would have put it back.
     opened = until = undefined;
-    await passkey.lock().catch(() => undefined);
   }
 
   async function execute(card: Card) {
@@ -112,12 +120,12 @@
     // Put together before anything is waited for: what is signed is what the
     // person pressed on, whatever is read meanwhile.
     const payload = payloadOf(card, m, typed[card.key] ?? '', passkey.newId(), here());
-    if (!opened || !(await isOpen())) {
-      await lock();
+    const o = await session();
+    if (!o) {
       throw new Error('The page is locked; unlock it with Face ID and press Execute again.');
     }
     try {
-      await sendDecision(await passkey.sign(opened, payload));
+      await sendDecision(await passkey.sign(o, payload));
     } catch (e) {
       // Refused because the ticket changed, mostly: show it as it is now.
       void load();
@@ -137,11 +145,7 @@
   });
 
   onMount(() => {
-    void passkey.kept().catch(() => undefined).then((o) => {
-      opened = o;
-      until = o?.session.expires;
-      void load();
-    });
+    void load();
     const t = setInterval(load, REFRESH_MS);
     // A phone stops the timer while the page is in the background.
     const back = () => { if (document.visibilityState === 'visible') void load(); };

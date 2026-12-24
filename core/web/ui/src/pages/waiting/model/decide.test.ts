@@ -84,6 +84,23 @@ test('a ticket that changes under the marks: they stay with their notes, and not
   assert.equal(carried(untouched, at('s2', 'none'), false).isChanged, false);
 });
 
+test('a preselection is not a mark: what changes it shows, unless the person chose otherwise', () => {
+  const gaps = 'note: edge: a\nnote: edge: b';
+  const old = card({}, gaps);
+  // The same words, preselected another way: a class or a decision written meanwhile.
+  const now = { ...card({}, gaps), stand: 's2' };
+  now.notes = now.notes.map((n, i) => ({ ...n, choice: (['now', 'later'] as Choice[])[i]! }));
+  assert.deepEqual(carried(carried(undefined, old, true), now, true).choices, ['now', 'later']);
+  assert.deepEqual(carried({ ...carried(undefined, old, true), choices: ['accept', 'now'] }, now, true).choices, ['now', 'now']);
+
+  // Two items in the same words are two items; one closed meanwhile hands its tick to nobody.
+  const item = (n: number) => ({ n, text: 'seen by a person: the page', state: 'todo', done: false });
+  const two = carried(undefined, card({ dod_items: [item(3), item(5)] }), true);
+  const at = (...ns: number[]) => ({ ...card({ dod_items: ns.map(item) }), stand: 's2' });
+  assert.deepEqual(carried({ ...two, seen: [3] }, at(3, 5), true).seen, [3]);
+  assert.deepEqual(carried({ ...two, seen: [3] }, at(5), true).seen, []);
+});
+
 test('the field asks for what its words will be', () => {
   const label = (c: ReturnType<typeof card>, choices: Choice[]) => planOf(c, { choices, seen: [] }, '').field.label;
   assert.deepEqual(
