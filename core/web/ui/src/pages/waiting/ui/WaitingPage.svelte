@@ -4,7 +4,7 @@
   import { clock } from '@/shared/lib';
   import { fetchAnswers, fetchPhone, sendAsk, sendDecision } from '../api/phone';
   import { fetchWaiting } from '../api/waiting';
-  import { askPayload, keyOf, lookPayload, readerOf, settled, type Answer, type Asked, type Kind } from '../model/ask';
+  import { askPayload, inReach, keyOf, lookPayload, readerOf, settled, type Answer, type Asked, type Kind } from '../model/ask';
   import { carried, decidedText, isCockpitGone, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked, type PhoneInfo } from '../model/decide';
   import * as passkey from '../model/passkey';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
@@ -199,7 +199,8 @@
       } catch (e) {
         got = (e as Error).message;
       }
-      for (const [key, a] of open) if (asks[key]?.id === a.id) asks[key] = settled(a, got, seconds());
+      // As the press is now: back() may have changed it meanwhile.
+      for (const [key, { id }] of open) if (asks[key]?.id === id) asks[key] = settled(asks[key], got, seconds());
     } finally {
       looking = false;
     }
@@ -225,7 +226,11 @@
     void load();
     const t = setInterval(load, REFRESH_MS);
     // A phone stops the timer while the page is in the background.
-    const back = () => { if (document.visibilityState === 'visible') void load(); };
+    const back = () => {
+      if (document.visibilityState !== 'visible') return;
+      for (const [key, a] of Object.entries(asks)) if (a.state === 'asking') asks[key] = inReach(a);
+      void load();
+    };
     document.addEventListener('visibilitychange', back);
     return () => {
       clearInterval(t);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { askPayload, keyOf, readerOf, settled, type Answer, type Asked } from './ask.ts';
+import { inReach, askPayload, keyOf, readerOf, settled, type Answer, type Asked } from './ask.ts';
 import { sign, type Open } from './passkey.ts';
 
 const pressed: Asked = { id: 'a', at: 100, isSent: true, state: 'asking', answer: '' };
@@ -36,6 +36,14 @@ test('a press outlives a network that is gone for a moment, however old it is, a
   assert.equal(settled(a, 'Failed to fetch', 170).state, 'asking');
   assert.equal(settled(a, got({ state: 'done', ok: true, answer: 'why' }), 170).answer, 'why');
   assert.match(settled(a, 'Failed to fetch', 171).answer, /did not answer: Failed to fetch/);
+});
+
+test('time the page did not look is no time without network', () => {
+  const lost = settled(settled(pressed, got({ state: 'taken' }), 110), 'Failed to fetch', 111);
+  const back = settled(inReach(lost), 'Failed to fetch', 140);
+  assert.equal(back.state, 'asking');
+  assert.equal(settled(back, got({ state: 'done', ok: true, answer: 'why' }), 141).answer, 'why');
+  assert.equal(settled(back, 'Failed to fetch', 160).state, 'failed');
 });
 
 test('texts are read in the translation once it is there, others and the original as written', () => {

@@ -26,6 +26,10 @@ const LOST_S = 20;
 const ANSWERED_S = 120;
 const NOT_TAKEN = 'No cockpit took it. Open a Claude Code session with the jaira cockpit in this repository, or run jaira update there if one is open. Right after a phone was registered it may need a minute. Then press again.';
 
+// The press without the time jaira web was out of reach: it answered, or the
+// page was not looking meanwhile, behind a locked screen.
+export const inReach = (a: Asked): Asked => ({ ...a, lostAt: undefined });
+
 // The press once the page looked: answers, or why it could not. Whatever goes
 // wrong ends it, so the button works again.
 export function settled(a: Asked, answers: readonly Answer[] | string, now: number): Asked {
@@ -35,7 +39,7 @@ export function settled(a: Asked, answers: readonly Answer[] | string, now: numb
     return now - lostAt < LOST_S ? { ...a, lostAt } : failed(`jaira web did not answer: ${answers}`);
   }
   const age = now - a.at;
-  const going = { ...a, lostAt: undefined };
+  const going = inReach(a);
   const found = answers.find((x) => x.id === a.id);
   switch (found?.state) {
     case 'done': return found.ok ? { ...a, state: 'done', answer: found.answer } : failed(found.answer);
