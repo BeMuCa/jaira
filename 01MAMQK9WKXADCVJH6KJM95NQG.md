@@ -20,7 +20,7 @@ related: []
 follows: 01MAMQK6E8XC4GNJ6F1FN5Q921
 commits: []
 created-at: 2026-12-24T19:14:11Z
-updated-at: 2026-12-24T19:28:25Z
+updated-at: 2026-12-24T19:28:28Z
 updated-by: Sascha
 ---
 
@@ -47,4 +47,4 @@ updated-by: Sascha
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-24 19:28 · Sascha** — teamlead 2026-12-24: the mock is in ~/.claude/acceptance/jaira/mock-m95nqg/ (index.html to click, 8 screenshots), sent to Alex, not confirmed yet. Its choices: on the phone an open ticket fills the page; after Execute the result card with 'Next: <ID>'; on the computer text and Execute stay fixed below, the list can be dragged wider; notes carry icon and word. Left open there: unlock on a computer (CHNDPH), Epics, phone registration, connection errors, Queue group 'waiting for <colleague>', 'older' in Reports.
