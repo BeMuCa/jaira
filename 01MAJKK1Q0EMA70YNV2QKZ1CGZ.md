@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:02:14Z
+updated-at: 2026-12-24T00:02:17Z
 updated-by: Sascha
 ---
 
@@ -49,3 +49,4 @@ updated-by: Sascha
 
 ## Progress
 - **2026-12-23 23:26 · Sascha** — Alex 2026-12-24: Face ID einmal beim Oeffnen der Seite, nicht bei jedem Execute; das ersetzt 'jede Entscheidung wird mit dem Passkey unterschrieben' im Kontext. Teamlead: kein blosses Sitzungs-Cookie, sonst koennte ein Agent auf dem Rechner eine Entscheidung direkt ablegen. Der Passkey unterschreibt den Sitzungsschluessel, der Sitzungsschluessel die Entscheidung; das Cockpit prueft beide. 12 Stunden sind der Vorschlag des Teamleads.
+- **2026-12-24 00:02 · Sascha** — Teamlead 2026-12-24: freigegeben fuer heute Nacht, Rechner bleibt bis 08:00 an. Zweig steht auf feat/atdbn1; nach dessen Merge upstream/master hereinholen. Die Seite /waiting und core/web/ui wiederverwenden, Regeln aus jaira-cockpit/hooks/board.ts importieren. WebAuthn moeglichst mit der Go-Standardbibliothek pruefen (ES256), sonst die Abhaengigkeit begruenden. Face ID laesst sich hier nicht echt testen: mit dem virtuellen Authenticator von Chromium pruefen und im Bericht sagen, was am Handy noch zu pruefen ist. Umfang klein halten; waechst eine Regel mit jeder Runde, die kleinere Loesung nehmen. Kein PR. Last: nice -n 19, GOMAXPROCS=4 go test -p 2.
