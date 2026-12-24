@@ -92,19 +92,20 @@ func (r *limitRig) tabs() int {
 	return len(d)
 }
 
-// places are the files that hold a place for the ticket.
-func (r *limitRig) places(t *testing.T, ticket string) (out []string) {
+// closeTabs closes the tabs of the ticket, "" for all of them.
+func (r *limitRig) closeTabs(t *testing.T, ticket string) {
 	t.Helper()
-	all, _ := filepath.Glob(filepath.Join(r.home, "workers", "*.place"))
-	for _, f := range all {
-		if b, _ := os.ReadFile(f); strings.Contains(string(b), "ticket="+ticket+"\n") {
-			out = append(out, f)
+	all, _ := filepath.Glob(filepath.Join(r.state, "t*"))
+	closed := 0
+	for _, d := range all {
+		if b, _ := os.ReadFile(filepath.Join(d, "label")); strings.HasPrefix(string(b), ticket) {
+			os.RemoveAll(d)
+			closed++
 		}
 	}
-	if len(out) == 0 {
-		t.Fatalf("no place for %s in %v", ticket, all)
+	if closed == 0 {
+		t.Fatalf("no tab of %q in %v", ticket, all)
 	}
-	return out
 }
 
 func want(t *testing.T, what string, code, wantCode int, out string, texts ...string) {
@@ -151,9 +152,7 @@ func TestWorkerLimitCountsAllRepositories(t *testing.T) {
 	want(t, "a lane agent of an older worker", code, 0, out)
 	code, out = r.script("spawn.sh", "ababab", "ABABAB", "worker", wt)
 	want(t, "that ticket, which has a place now", code, 0, out)
-	for _, f := range r.places(t, "ABABAB") {
-		os.Remove(f)
-	}
+	r.closeTabs(t, "ABABAB")
 	code, out = r.script("spawn.sh", "ababab", "ABABAB", "worker", wt)
 	want(t, "a worker is no lane agent", code, 3, out, "no room")
 
@@ -184,11 +183,7 @@ func TestWorkerLimitCountsAllRepositories(t *testing.T) {
 	want(t, "two done", code, 0, out)
 
 	// Every tab closed: every place is free.
-	if tabs, _ := filepath.Glob(filepath.Join(r.state, "t*")); len(tabs) > 0 {
-		for _, d := range tabs {
-			os.RemoveAll(d)
-		}
-	}
+	r.closeTabs(t, "")
 	code, out = r.spawn(1, "EEEEEE", "worker")
 	want(t, "after closing the tabs", code, 0, out)
 }
@@ -236,6 +231,33 @@ func TestWorkerLimitFailedStartHoldsNoPlace(t *testing.T) {
 	want(t, "the next one", code, 0, out)
 }
 
+// What was open before the limit was set counts, in every repository, until its
+// tab is closed; a chat does not, and a ticket's closed tab is no place for it.
+func TestWorkerLimitCountsTabsFromBeforeIt(t *testing.T) {
+	t.Parallel()
+	r := newLimitRig(t, `{}`)
+	for i, lane := range []string{"worker", "worker", "explain"} {
+		flags := []string{}
+		if lane == "explain" {
+			flags = append(flags, "--no-worktree")
+		}
+		code, out := r.spawn(i%2, []string{"AAAAAA", "BBBBBB", "CCCCCC"}[i], lane, flags...)
+		want(t, "before the limit", code, 0, out)
+	}
+	limit := func(s string) { os.WriteFile(filepath.Join(r.home, "settings.json"), []byte(s), 0o644) }
+	limit(`{"max-workers": 2}`)
+	code, out := r.spawn(1, "DDDDDD", "worker")
+	want(t, "at the limit", code, 3, out, "2 of 2", "AAAAAA in shop since 20", "BBBBBB in blog since 20")
+	os.RemoveAll(filepath.Join(r.state, "t1"))
+	code, out = r.spawn(1, "DDDDDD", "worker")
+	want(t, "one of them closed", code, 0, out)
+	code, out = r.spawn(0, "AAAAAA", "worker")
+	want(t, "the closed one again", code, 3, out, "BBBBBB in blog", "DDDDDD in blog")
+	limit(`{"max-workers": 3}`)
+	code, out = r.spawn(0, "AAAAAA", "worker")
+	want(t, "with one place more", code, 0, out)
+}
+
 func TestWorkerLimitSetting(t *testing.T) {
 	t.Parallel()
 	r := newLimitRig(t, `{}`)
@@ -243,8 +265,8 @@ func TestWorkerLimitSetting(t *testing.T) {
 		code, out := r.spawn(0, id, "worker")
 		want(t, "without the setting", code, 0, out)
 	}
-	if _, err := os.Stat(filepath.Join(r.home, "workers")); !os.IsNotExist(err) {
-		t.Errorf("without the setting places are written down: %v", err)
+	if held, _ := filepath.Glob(filepath.Join(r.home, "workers", "*.place")); len(held) > 0 {
+		t.Errorf("without the setting places are written down: %v", held)
 	}
 	for _, bad := range []string{`{"max-workers": "two"}`, `{"max-workers": 0}`, `{"max-workers": -1}`, `{"max-workers": 1.5}`, `{"max-workers": 1,}`} {
 		os.WriteFile(filepath.Join(r.home, "settings.json"), []byte(bad), 0o644)
@@ -252,6 +274,7 @@ func TestWorkerLimitSetting(t *testing.T) {
 		want(t, bad, code, 2, out, `"max-workers"`)
 	}
 	// Something else wrong in the file does not lift the limit.
+	r.closeTabs(t, "")
 	os.WriteFile(filepath.Join(r.home, "settings.json"), []byte(`{"max-workers": 1, "dispatch": 5}`), 0o644)
 	code, out := r.spawn(0, "DDDDDD", "worker")
 	want(t, "first under the limit", code, 0, out)

@@ -73,7 +73,8 @@ places. A place belongs to a ticket: the lane agents of one whose worker is
 open need none of their own, and <explain>, <discuss> and <pr> never need one.
 It is free again once the ticket is done, or its tabs are closed or claude in
 them has ended.
-Counted are the tabs started since the limit was set.
+Tabs opened before the limit was set count too, in every repository a worker was
+started in since this jaira came.
 
 Exit codes: 0 started, 1 failed, 2 usage or a setting that cannot be read,
 3 no room, nothing was made.
@@ -343,13 +344,22 @@ take_place() {
   why="$(jaira json get workers.refused --default "" <<<"$cfg")"
   [ -z "$why" ] || { echo "$why" >&2; exit 2; }
   max="$(jaira json get workers.max --default 0 <<<"$cfg")"
-  [ "$max" -gt 0 ] || return 0
-  dir="$(jaira json get workers.dir <<<"$cfg")"
+  dir="$(jaira json get workers.dir --default "" <<<"$cfg")"
+  [ -n "$dir" ] || return 0
   repo="$(git -C "$root" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')"
   repo="${repo:-$root}"
+  # Written with or without a limit: where to look for the tabs that are open
+  # already on the day one is set.
+  { mkdir -p "$dir" && { grep -qxF "$repo" "$dir/repos" || printf '%s\n' "$repo" >>"$dir/repos"; }; } 2>/dev/null || true
+  [ "$max" -gt 0 ] || return 0
   # The handle, the last six characters of a full id.
-  self="$(printf '%s' "$ticket" | tr '[:lower:]' '[:upper:]')"
-  [ "${#self}" != 26 ] || self="${self:20}"
+  handle() {
+    local id
+    id="$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')"
+    [ "${#id}" != 26 ] || id="${id:20}"
+    printf '%s' "$id"
+  }
+  self="$(handle "$ticket")"
 
   # Counting and taking are one step, or two starts at once both find the last
   # place free. Held as the claim above, through fd 7, for this step only.
@@ -368,6 +378,23 @@ take_place() {
   [ "$rc" = 0 ] || { echo "could not take $dir/lock in two minutes: another spawn.sh hangs there" >&2; exit 1; }
 
   field() { sed -n "s/^$1=//p" "$2"; }
+  # A place for every tab spawn.sh wrote down for reap.sh, those from before the
+  # limit among them. One that is closed by now goes again below.
+  adopt() {
+    local r g f t l
+    while IFS= read -r r; do
+      g="$(cd "$r" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null)" && pwd)" || continue
+      for f in "$g"/jaira/panes/*; do
+        [ -f "$f" ] || continue
+        t="$(field ticket "$f")"; l="$(field lane "$f")"
+        case "$l" in ""|explain|discuss|pr) continue ;; esac
+        printf 'ticket=%s\nrepo=%s\nworktree=%s\nsince=%s\nlabel=%s\nherdr=%s\npid=\npane=%s\n' \
+          "$(handle "$t")" "$r" "$(field worktree "$f")" \
+          "$(date -r "$f" +%Y-%m-%dT%H:%M 2>/dev/null || date +%Y-%m-%dT%H:%M)" \
+          "$t/$l" "$k" "$(field pane "$f")" >"$dir/tab-$(handle "$t")-${f##*/}.place"
+      done
+    done <"$dir/repos"
+  }
   # The tickets that hold a place, one line each, without this one.
   holders() {
     for f in "$dir"/*.place; do
@@ -395,7 +422,9 @@ take_place() {
   own_lane() {
     [ "$lane" != worker ] && [ "$lane" != dispatch ] && [ "$(basename "$(dirname "$root")")" = .worktrees ] && [ "$wt" = "$root" ]
   }
-  if [ -z "$force" ] && ! holds && ! own_lane; then
+  k="$herdr"; [ "${herdr##*/}" != herdr-hc.sh ] || k=hc
+  if [ -z "$force" ] && ! own_lane; then
+    adopt
     others="$(holders)"
     if [ "$(grep -c . <<<"$others" || true)" -ge "$max" ]; then
       # Only now is Herdr asked, which takes seconds: a place is given up when
@@ -427,7 +456,7 @@ take_place() {
       others="$(holders)"
     fi
     n="$(grep -c . <<<"$others" || true)"
-    if [ "$n" -ge "$max" ]; then
+    if [ "$n" -ge "$max" ] && ! holds; then
       while IFS= read -r p; do
         k="${p#* in }"; k="${k% since *}"
         names="$names${names:+, }${p%% in *} in ${k##*/} since ${p##* since }"

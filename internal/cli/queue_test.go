@@ -80,6 +80,15 @@ func TestQueueHelperCommand(t *testing.T) {
 		_ = c.Start()
 		time.Sleep(3 * time.Second)
 		os.Exit(255)
+	case "lastchild": // started on the stop, in a session or group of its own, and left alone
+		sigs := make(chan os.Signal, 1)
+		signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
+		_ = os.WriteFile(arg, []byte("ready"), 0o644)
+		<-sigs
+		c := exec.Command("bash", "-c", `set -m; "$0" "$1" & exit 0`, os.Args[0], "-test.run=^TestQueueHelperCommand$")
+		c.Env = append(os.Environ(), "JAIRA_TEST_COMMAND=beat="+arg)
+		_ = c.Run()
+		os.Exit(0)
 	case "beat", "stubborn":
 		if what == "stubborn" {
 			signal.Ignore(syscall.SIGTERM)
@@ -278,13 +287,15 @@ func TestQueueStoppedRunLeavesNothingRunning(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		stops = append(stops, stop{"SIGTERM", "tree", false, false})
 		if _, err := exec.LookPath("bash"); err == nil {
-			stops = append(stops, stop{"kill -9", "owngroup", false, false}, stop{"SIGTERM", "owngroup", false, false})
+			stops = append(stops, stop{"kill -9", "owngroup", false, false}, stop{"SIGTERM", "owngroup", false, false},
+				stop{"SIGTERM", "lastchild", false, false}, stop{"kill -9", "lastchild", false, false})
 			if _, err := exec.LookPath("script"); err == nil {
 				stops = append(stops,
 					stop{"kill -9", "tree", true, false}, stop{"SIGTERM", "tree", true, false},
 					stop{"kill -9", "owngroup", true, true}, stop{"Ctrl-C", "owngroup", true, false},
 					stop{"tab closed", "owngroup", true, false}, stop{"Ctrl-C", "answers0", true, false},
-					stop{"Ctrl-C", "leavesgroup", true, false})
+					stop{"Ctrl-C", "leavesgroup", true, false}, stop{"Ctrl-C", "lastchild", true, false},
+					stop{"Ctrl-\\", "owngroup", true, false})
 			}
 		}
 	}
@@ -322,6 +333,8 @@ func TestQueueStoppedRunLeavesNothingRunning(t *testing.T) {
 				err = run.Signal(syscall.SIGTERM)
 			case "Ctrl-C":
 				_, err = io.WriteString(keys, "\x03")
+			case "Ctrl-\\":
+				_, err = io.WriteString(keys, "\x1c")
 			case "tab closed":
 				err = c.Process.Kill()
 			}
@@ -339,6 +352,114 @@ func TestQueueStoppedRunLeavesNothingRunning(t *testing.T) {
 			}
 		})
 	}
+}
+
+// What is left after a stop is asked to end with SIGTERM within two seconds,
+// also what ignores the signal of the stop, and what a program cleans up with
+// is left to it.
+func TestQueueStoppedRunMayCleanUp(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil || runtime.GOOS == "windows" {
+		t.Skip("needs bash and signals")
+	}
+	background := `(trap '' HUP; trap 'echo clean >"$0"; exit' TERM; echo >"$0.up"; while :; do sleep 0.1; done) & wait`
+	handles := `trap 'echo >/dev/null' INT; trap 'echo clean >"$0"; exit' TERM; echo >"$0.up"; while :; do sleep 0.1; done`
+	slow := `trap 'sleep 3 && echo clean >"$0"; exit' TERM; echo >"$0.up"; while :; do sleep 0.1; done`
+	built := newQueueRig(t)
+	for name, c := range map[string]struct {
+		script, keys string
+		sig          syscall.Signal
+		within       time.Duration
+	}{
+		"background job, Ctrl-C":            {background, "\x03", 0, 4 * time.Second},
+		"background job, Ctrl-\\":           {background, "\x1c", 0, 4 * time.Second},
+		"background job, SIGINT":            {background, "", syscall.SIGINT, 4 * time.Second},
+		"background job, SIGHUP":            {background, "", syscall.SIGHUP, 4 * time.Second},
+		"one that goes on, SIGINT":          {handles, "", syscall.SIGINT, 4 * time.Second},
+		"cleans up for 3 s, SIGTERM":        {slow, "", syscall.SIGTERM, 8 * time.Second},
+		"cleans up for 3 s, SIGINT ignored": {slow, "", syscall.SIGINT, 8 * time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := *built
+			r.home = t.TempDir()
+			file := filepath.Join(t.TempDir(), "file")
+			script := c.script
+			if strings.HasPrefix(name, "cleans up for 3 s, SIGINT") {
+				script = "trap '' INT; " + script
+			}
+			// In a file: atTerminal quotes with the quotes the script has.
+			path := filepath.Join(t.TempDir(), "script")
+			if err := os.WriteFile(path, []byte(strings.ReplaceAll(script, "$0", "$1")), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			run := exec.Command(r.bin, "queue", "run", "bash", path, file)
+			run.Dir, run.Env = r.repos[0], append(os.Environ(), "JAIRA_HOME="+r.home)
+			var keys io.Writer
+			if c.keys != "" {
+				if _, err := exec.LookPath("script"); err != nil {
+					t.Skip("no script(1)")
+				}
+				run, keys = atTerminal(t, run, false)
+			}
+			start(t, run)
+			for i := 0; ; i++ {
+				if _, err := os.Stat(file + ".up"); err == nil {
+					break
+				}
+				if i == 300 {
+					t.Fatal("the command never worked")
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+			var err error
+			if keys != nil {
+				_, err = io.WriteString(keys, c.keys)
+			} else {
+				err = run.Process.Signal(c.sig)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			at := time.Now()
+			r.until(t, "the queue is free", func(s queueState) bool { return s.Running == nil })
+			if took := time.Since(at); took > c.within {
+				t.Errorf("it took %s", took)
+			}
+			if b, _ := os.ReadFile(file); string(b) != "clean\n" {
+				t.Error("it was killed before it could clean up")
+			}
+		})
+	}
+}
+
+// Ctrl-\ ends a run with 131 and without a stack dump of jaira's own, whether
+// its command runs or it still waits.
+func TestQueueQuit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no SIGQUIT there")
+	}
+	r := newQueueRig(t)
+	quit := func(what string, ready func(queueState) bool) {
+		t.Helper()
+		c := exec.Command(r.bin, "queue", "run", "sleep", "60")
+		c.Dir, c.Env = r.repos[0], append(os.Environ(), "JAIRA_HOME="+r.home)
+		var said bytes.Buffer
+		c.Stderr = &said
+		start(t, c)
+		r.until(t, what, ready)
+		time.Sleep(300 * time.Millisecond)
+		_ = c.Process.Signal(syscall.SIGQUIT)
+		_ = c.Wait()
+		if c.ProcessState.ExitCode() != 131 || strings.Contains(said.String(), "goroutine") {
+			t.Errorf("%s: %v, stderr %q", what, c.ProcessState, said.String())
+		}
+	}
+	quit("running", func(s queueState) bool { return s.Running != nil })
+	done := filepath.Join(t.TempDir(), "done")
+	t.Cleanup(func() { _ = os.WriteFile(done, nil, 0o644) })
+	start(t, r.run(0, "hold="+done))
+	r.until(t, "the holder runs", func(s queueState) bool { return s.Running != nil })
+	quit("waiting", func(s queueState) bool { return len(s.Waiting) == 1 })
 }
 
 // Without a stop, what the command left running stays, whatever its exit code.
