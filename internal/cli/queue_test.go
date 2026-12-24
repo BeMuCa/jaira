@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -58,7 +59,10 @@ func TestQueueHelperCommand(t *testing.T) {
 		c.Env = append(os.Environ(), "JAIRA_TEST_COMMAND=tree="+arg)
 		_ = c.Run()
 		os.Exit(0)
-	case "beat":
+	case "beat", "stubborn":
+		if what == "stubborn" {
+			signal.Ignore(syscall.SIGTERM)
+		}
 		for i := 0; i < 1200; i++ {
 			_ = os.WriteFile(arg, []byte(fmt.Sprint(i)), 0o644)
 			time.Sleep(50 * time.Millisecond)
@@ -255,6 +259,40 @@ func TestQueueStoppedRunLeavesNothingRunning(t *testing.T) {
 		if still {
 			t.Errorf("%s: the command's child still works ten seconds later", name)
 		}
+	}
+}
+
+// A command that does not end on SIGTERM keeps the turn after a kill -9 of
+// 'queue run' until it is gone, so the next one never runs beside it.
+func TestQueueTurnLastsUntilTheKilledRunIsGone(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the job object ends it at once there")
+	}
+	r := newQueueRig(t)
+	beat := filepath.Join(t.TempDir(), "beat")
+	c := r.run(0, "stubborn="+beat)
+	start(t, c)
+	for i := 0; ; i++ {
+		if _, err := os.Stat(beat); err == nil {
+			break
+		}
+		if i == 300 {
+			t.Fatal("the command never worked")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	_ = c.Process.Kill()
+	_ = c.Wait()
+	next := r.run(1, "exit7")
+	next.Stdin = strings.NewReader("input")
+	_ = next.Run()
+	at := time.Now()
+	if next.ProcessState.ExitCode() != 7 {
+		t.Fatalf("the next one: %v", next.ProcessState)
+	}
+	time.Sleep(300 * time.Millisecond)
+	if st, err := os.Stat(beat); err != nil || st.ModTime().After(at) {
+		t.Errorf("the killed run still works after the next one has run (%v)", err)
 	}
 }
 

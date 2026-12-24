@@ -18,7 +18,7 @@ import (
 // caught here so the turn lasts until the command is gone. A job object ends
 // everything the command started when this process is ended from outside, so
 // no guard process is needed.
-func Run(cmd *exec.Cmd, _ []string) (int, error) {
+func Run(cmd *exec.Cmd, _ []string, _ *Slot) (int, error) {
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, os.Interrupt)
 	defer signal.Stop(sigs)

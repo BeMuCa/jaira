@@ -92,6 +92,21 @@ func (r *limitRig) tabs() int {
 	return len(d)
 }
 
+// places are the files that hold a place for the ticket.
+func (r *limitRig) places(t *testing.T, ticket string) (out []string) {
+	t.Helper()
+	all, _ := filepath.Glob(filepath.Join(r.home, "workers", "*.place"))
+	for _, f := range all {
+		if b, _ := os.ReadFile(f); strings.Contains(string(b), "ticket="+ticket+"\n") {
+			out = append(out, f)
+		}
+	}
+	if len(out) == 0 {
+		t.Fatalf("no place for %s in %v", ticket, all)
+	}
+	return out
+}
+
 func want(t *testing.T, what string, code, wantCode int, out string, texts ...string) {
 	t.Helper()
 	if code != wantCode {
@@ -125,6 +140,22 @@ func TestWorkerLimitCountsAllRepositories(t *testing.T) {
 	want(t, "a lane of a ticket with a place", code, 0, out)
 	code, out = r.spawn(0, "CCCCCC", "explain", "--no-worktree")
 	want(t, "a chat", code, 0, out)
+
+	// So does the lane agent of a worker older than the limit, which has no
+	// place written down: it is started out of the ticket's own worktree.
+	wt := filepath.Join(filepath.Dir(r.repos[0]), ".worktrees", "shop-ababab")
+	if b, err := exec.Command("git", "-C", r.repos[0], "worktree", "add", "-q", wt).CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, b)
+	}
+	code, out = r.script("spawn.sh", "ababab", "ABABAB", "review", wt)
+	want(t, "a lane agent of an older worker", code, 0, out)
+	code, out = r.script("spawn.sh", "ababab", "ABABAB", "worker", wt)
+	want(t, "that ticket, which has a place now", code, 0, out)
+	for _, f := range r.places(t, "ABABAB") {
+		os.Remove(f)
+	}
+	code, out = r.script("spawn.sh", "ababab", "ABABAB", "worker", wt)
+	want(t, "a worker is no lane agent", code, 3, out, "no room")
 
 	// Herdr mute: nobody is taken for closed.
 	os.WriteFile(filepath.Join(r.state, "down"), nil, 0o644)

@@ -75,7 +75,8 @@ case "$1 $2" in
                 while [ $# -gt 0 ]; do [ "$1" = --label ] && { mkdir -p "$l"; echo "$2" > "$l/$p"; }; shift; done
                 echo "{\"result\":{\"root_pane\":{\"pane_id\":\"$p\"}}}" ;;
   "pane get")   st=idle; [ -f "$l/$3.status" ] && st="$(cat "$l/$3.status")"
-                echo "{\"result\":{\"pane\":{\"agent\":\"claude\",\"agent_status\":\"$st\",\"tab_id\":\"t$3\"}}}" ;;
+                ms=0; [ -f "$l/$3.since" ] && ms="$(cat "$l/$3.since")"
+                echo "{\"result\":{\"pane\":{\"agent\":\"claude\",\"agent_status\":\"$st\",\"status_ms\":$ms,\"tab_id\":\"t$3\"}}}" ;;
   "tab get")    echo "{\"result\":{\"tab\":{\"tab_id\":\"$3\",\"label\":\"$(cat "$l/${3#t}")\"}}}" ;;
   "tab close")  echo "$3" >> "` + r.closed + `" ;;
 esac

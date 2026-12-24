@@ -164,15 +164,19 @@ func WorkerLimit() (max int, why string) {
 	if err != nil {
 		return 0, fmt.Sprintf(`"max-workers" cannot be read: %v`, err)
 	}
-	var all map[string]json.RawMessage
-	if err := json.Unmarshal(b, &all); err != nil {
-		if !strings.Contains(string(b), `"max-workers"`) {
+	// Raw, and nothing beside it: another setting of the wrong type is no
+	// reason to lose this one.
+	var file struct {
+		Max json.RawMessage `json:"max-workers"`
+	}
+	if err := json.Unmarshal(b, &file); err != nil {
+		if !strings.Contains(strings.ToLower(string(b)), `"max-workers"`) {
 			return 0, ""
 		}
 		return 0, fmt.Sprintf(`"max-workers" cannot be read, %s does not parse: %v`, Path(), err)
 	}
-	v, ok := all["max-workers"]
-	if !ok || string(v) == "null" {
+	v := file.Max
+	if len(v) == 0 || string(v) == "null" {
 		return 0, ""
 	}
 	if err := json.Unmarshal(v, &max); err != nil || max < 1 {

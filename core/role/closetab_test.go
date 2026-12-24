@@ -267,6 +267,11 @@ func TestReapClosesAWorkerWaitingForAnAnswer(t *testing.T) {
 	r.write(t, filepath.Join(r.labels, "p1.status"), "working\n")
 	round("at work", "in-progress", "which one?", long, "kept AB12CD: its agent is working")
 	r.write(t, filepath.Join(r.labels, "p1.status"), "idle\n")
+	// The Herdr App says since when the agent has been idle: a person who talked
+	// with it in the tab left nothing on the ticket.
+	r.write(t, filepath.Join(r.labels, "p1.since"), fmt.Sprintln(time.Now().Add(-time.Minute).UnixMilli()))
+	round("talked in the tab", "in-progress", "which one?", long, "kept AB12CD: waits for an answer; its tab closes in")
+	r.write(t, filepath.Join(r.labels, "p1.since"), fmt.Sprintln(time.Now().Add(-long).UnixMilli()))
 	round("after the window", "in-progress", "which one?", long, "closing AB12CD tp1")
 	r.waitClosed(t, "tp1")
 	if out := r.run(t, r.repo, "reap.sh"); strings.Contains(out, "tp1") || strings.Contains(out, "waits for an answer") {

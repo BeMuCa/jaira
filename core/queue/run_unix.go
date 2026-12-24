@@ -30,10 +30,11 @@ const grace = 10 * time.Second
 // everything the command started: a test run is a tree, and ending only its
 // root left the tests running beside whoever came next. That holds for kill -9
 // too: guard is the command line of a process that calls Guard, to which the
-// command's process id is added.
+// command's process id is added. It holds slot's turn along with this process,
+// so the next one waits until the tree is gone. slot is nil inside another run.
 // At a terminal the command stays in the group the terminal sends Ctrl-C to,
 // which it could not read from otherwise, and there is no guard.
-func Run(cmd *exec.Cmd, guard []string) (int, error) {
+func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 	sigs := make(chan os.Signal, 4)
 	defer signal.Stop(sigs)
 	for _, sig := range []os.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP} {
@@ -59,7 +60,7 @@ func Run(cmd *exec.Cmd, guard []string) (int, error) {
 	}
 	pid := cmd.Process.Pid
 	if !atTerminal {
-		if end := startGuard(guard, pid); end != nil {
+		if end := startGuard(guard, pid, slot); end != nil {
 			defer end()
 		}
 	}
@@ -97,12 +98,16 @@ func Run(cmd *exec.Cmd, guard []string) (int, error) {
 // startGuard starts the process that outlives a kill -9 of this one. It
 // notices by its input, which the kernel closes with this process. end is nil
 // when it could not be started: the command runs all the same.
-func startGuard(line []string, command int) (end func()) {
+func startGuard(line []string, command int, slot *Slot) (end func()) {
 	if len(line) == 0 {
 		return nil
 	}
 	g := exec.Command(line[0], append(line[1:len(line):len(line)], strconv.Itoa(command))...)
 	g.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if slot != nil {
+		// A lock belongs to the open file, whoever has it open.
+		g.ExtraFiles = []*os.File{slot.run}
+	}
 	in, err := g.StdinPipe()
 	if err != nil || g.Start() != nil {
 		return nil

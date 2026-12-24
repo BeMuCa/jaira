@@ -662,3 +662,34 @@ func TestServerForAllowsOnlyWhatTheEntryNames(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkerLimit(t *testing.T) {
+	for file, want := range map[string]struct {
+		max  int
+		says string
+	}{
+		"":                               {0, ""},
+		`{}`:                             {0, ""},
+		`{"max-workers":null}`:           {0, ""},
+		`{"max-workers":3}`:              {3, ""},
+		`{"Max-Workers":3}`:              {3, ""},
+		`{"max-workers":3,"dispatch":5}`: {3, ""},
+		`{"server":{"max-workers":2}}`:   {0, ""},
+		`{"max-workers":"3"}`:            {0, "whole number"},
+		`{"max-workers":0}`:              {0, "whole number"},
+		`{"Max-Workers":3,}`:             {0, "does not parse"},
+		`{"dispatch":"worker",}`:         {0, ""},
+	} {
+		home := t.TempDir()
+		t.Setenv("JAIRA_HOME", home)
+		if file != "" {
+			if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(file), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		max, why := settings.WorkerLimit()
+		if max != want.max || (why == "") != (want.says == "") || !strings.Contains(why, want.says) {
+			t.Errorf("%s: %d, %q; want %d, %q", file, max, why, want.max, want.says)
+		}
+	}
+}
