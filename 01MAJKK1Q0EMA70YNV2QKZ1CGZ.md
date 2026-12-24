@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:59:37Z
+updated-at: 2026-12-24T00:59:42Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -42,13 +42,14 @@ review-gaps: |-
   note: limit: jaira web phone add asks for a terminal, which a program running as the same user can fake; docs/PHONE.md says that such a program is not stopped
 test-verdict: "pass: auf b72e81419 (mit upstream/master) ganze Go-Suite RC=0, Cockpit 1255, Seite 63, dist frisch, shipped-manifest; -race core/phone core/web. Ganzer Weg in Chrome mit virtuellem Authenticator gegen das echte Binary: alle Pruefungen gruen, darunter Ticket geaendert waehrend markiert, Sperren und Oeffnen in einem anderen Tab, abgelaufene Sitzung, falscher Code, Handy entfernt. Zwei Schreiber: 12 gleichzeitige take, eines bekommt die Entscheidung. Nicht geprueft: echtes iPhone, tailscale serve, ein laufendes echtes Cockpit."
 hunt-verdict: "pass: bughunt done at b194ca149, 2 change (beide Kanten, kein Blocker, Notizen fuer die Person), 0 pre-existing; Blocker der Runde 3 geschlossen"
-review-verdict: "send-back: DoD 6 - a ticket that changes while the person marks it resets fix to ok without a word, and Execute then accepts it"
-review-round: 3
+review-verdict: "accept: all seven criteria are met in the code and the blocker of the last review is closed; three small edges, and a real phone is still untried"
+review-round: 5
 review-verdict-gaps: |-
-  blocker: DoD 6 - the page refreshes itself (every 60 s and when it comes back to the foreground) and, when the ticket changed, silently puts the marks back to the preselection: WaitingPage.svelte load() replaces marks[c.key] and says nothing. A person marks an edge fix, an agent writes any note, the page refreshes, and Execute now signs ok: the ticket is accepted instead of given back, and the signature holds because it names the new stand. Seen in Chrome against a real jaira web. Ticks on seen items are lost the same way
-  note: edge: fix-now: Lock works in one tab only - a second open tab keeps the session key in memory (WaitingPage.svelte loadPhone checks only the end time and the registered phones) and goes on signing; look at passkey.kept() before signing
-  note: limit: jaira web phone add asks for a terminal, which a program running as the same user can fake (script -qec); docs/PHONE.md names that such a program is not stopped
-  note: limit: not tried on a real phone, with tailscale serve or with a live cockpit; Chrome with a virtual passkey went through code, Face ID, Execute and take
+  note: edge: a press is not recorded, only worked out by comparing it with the preselection (core/web/ui/src/pages/waiting/model/decide.ts:28). Press fix, the ticket changes and now preselects fix itself, press I have looked, fold the card, it changes again and preselects ok: the mark is ok and no warning shows. The card and the line above Execute do show ok. Fix: remember which notes were pressed
+  note: edge: Lock hides a failure of the browser store (WaitingPage.svelte lock()): when the stored key cannot be deleted the page shows locked and no error, but a reload or another tab is open again until the 12 hours end. Fix: show the error
+  note: edge: words typed on a card are cleared only when a refresh sees the ticket gone (WaitingPage.svelte load()). If the ticket is given back and returns while the phone is in the background, or an accept takes it to another lane of yours, the words already carried out are still in the field; the card warns that it changed, but the next Execute would send them again. Fix: clear them once the decision is done and moved
+  note: limit: not tried on a real phone, through tailscale serve or with a live cockpit; open is above all whether Safari still allows the passkey to be made after the code check it waits for (PhoneBar.svelte enrol)
+  note: limit: jaira web phone add asks for a terminal, which a program running as the same user can fake; docs/PHONE.md says that such a program is not stopped
 review-check: |-
   1. On the computer, in the repository, run: jaira web --no-open --port 7420 --allow-host <machine>.<tailnet>.ts.net
   2. In a second terminal run: tailscale serve --bg 7420
