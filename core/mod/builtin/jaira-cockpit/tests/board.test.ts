@@ -132,6 +132,8 @@ type World = {
   dodHangs?: string
   // Any other command that gives none: its argv in one line.
   hangs?: RegExp
+  // `jaira whoami` fails.
+  whoamiFails?: boolean
   // What `jaira whoami --json` says; undefined: it says nothing.
   me?: { identity: string; aliases: string[] }
   // The ticket bodies `jaira show --json` gives, by id.
@@ -557,6 +559,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'jaira' && args[0] === 'web' && args[1] === 'asks' && args[2] === 'take') return ok(JSON.stringify({ ask: w.phoneAsks?.shift() ?? null, decision_waits: (w.decisions?.length ?? 0) > 0 }))
     if (cmd === 'jaira' && args[0] === 'web' && args[1] === 'asks' && (e.init?.stdin ?? '').length > (w.answerFits ?? Infinity)) throw new Error('refused')
     if (cmd === 'jaira' && args[0] === 'web' && args[2] === 'take') return ok(JSON.stringify({ phones: w.phones ?? 0, decision: w.decisions?.shift() ?? null, page_open_file: PAGE_OPEN }))
+    if (cmd === 'jaira' && args[0] === 'whoami' && w.whoamiFails) return refuse('jaira: timed out')
     if (cmd === 'jaira' && args[0] === 'whoami') return ok(w.me === undefined ? '' : JSON.stringify(w.me))
     if (cmd === 'jaira' && args[0] === 'show' && args.includes('--brief')) {
       const id = args[1]!
@@ -2173,6 +2176,23 @@ describe('waiting for you', () => {
     expect(await headLine($)).toBe('0 worker | 0 review | 2 waiting for you | 5h 34%')
     await (await $.ui.mount(BAND)).press({ key: 'overview' })
     expect(await (await $.ui.mount(OVERVIEW)).find({ key: 'overview-theirs' })).toBeUndefined()
+  })
+
+  test('a jaira whoami that failed is asked again, one that answered is not', async ($, on) => {
+    const w = world(on)
+    w.me = { identity: 'Alex', aliases: [] }
+    w.whoamiFails = true
+    w.tickets = [{ ...SIGNOFF, assignee: 'Berk' }, HUMAN]
+    await startSession($)
+    expect(await headLine($)).toBe('0 worker | 0 review | 2 waiting for you | 5h 34%')
+    w.whoamiFails = false
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    expect((await (await $.ui.mount(OVERVIEW)).find({ key: 'overview-theirs' }))?.props.label).toBe('1 waiting for Berk')
+    await w.clock.advance(60_000)
+    expect(await headLine($)).toBe('0 worker | 0 review | 1 waiting for you | 5h 34%')
+    const asked = ran(w, 'jaira', 'whoami').length
+    await w.clock.advance(5 * 60_000)
+    expect(ran(w, 'jaira', 'whoami')).toHaveLength(asked)
   })
 
   test('+N more opens every waiting ticket with its buttons, and show fewer closes them again', async ($, on) => {
