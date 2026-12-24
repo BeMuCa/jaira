@@ -101,7 +101,9 @@ cd into $1 where it is there; never rely on $4.
 A worker's tab that close-tab.sh parked in a person's lane — its record says
 parked= — is handed back to close-tab.sh --reap first, whatever the forge
 says: it closes once the ticket is done or filed away, or the park is older
-than JAIRA_CACHE_WINDOW seconds (default 3600), and its lines
+than JAIRA_CACHE_WINDOW seconds (default 3600). So is the tab of a worker or
+dispatcher whose ticket has an open question: it closes when no answer came
+within that time. Its lines
 ('closing <ticket> <tab>', 'kept <ticket>: ...') are printed as they come.
 
 Output: one line per thing done — 'closed <ticket>/<lane> <pane>', 'tore down
@@ -221,7 +223,15 @@ hget() {
 # forge: a parked tab is closed whether or not a pull request exists.
 if [ -n "$herdr_up" ]; then
   for f in "$panes"/*; do
-    [ -f "$f" ] && grep -q '^parked=' "$f" || continue
+    [ -f "$f" ] || continue
+    if ! grep -q '^parked=' "$f"; then
+      # One that waits for an answer; asked=gone is a tab already closed.
+      case "$(field lane "$f")" in worker|dispatch) ;; *) continue ;; esac
+      [ "$(field asked "$f")" != gone ] || continue
+      w="$(field worktree "$f")"
+      [ -d "$w" ] || continue
+      [ -n "$(jaira -C "$w" show "$(field ticket "$f")" --json 2>/dev/null | jaira json get question --default "" 2>/dev/null || true)" ] || continue
+    fi
     pane="$(field pane "$f")"
     [ "$pane" != "${HERDR_PANE_ID:-${HC_TERMINAL_ID:-}}" ] || continue
     w="$(field worktree "$f")"

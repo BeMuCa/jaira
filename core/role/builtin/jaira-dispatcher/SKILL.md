@@ -185,8 +185,11 @@ has to go looking for.
   with the caller's own session as `<session>`, usually a `uds:` address. Then
   you never ask the person yourself, not even with `AskUserQuestion` at hand.
   Write the question and its numbered options onto the ticket with
-  `jaira note`, send the same to `<session>` with `SendMessage`,
-  and end your turn. The answer comes back as a message, and it is on the
+  `jaira note`, set it (`jaira set <id> question="<in one line>"`), send the
+  same to `<session>` with `SendMessage`, and end your turn. When no answer
+  comes within the hour, `reap.sh` closes your tab and a new dispatcher goes on
+  from the ticket. Clear the question (`jaira set <id> question=`) the moment
+  you have the answer. The answer comes back as a message, and it is on the
   ticket as a note by then; act on it from there. Write the parent's name onto
   the ticket too (`jaira note <id> "parent session: <session>"`) the first time
   you read it: a dispatcher restarted after `jaira resume` has no starting
@@ -384,7 +387,9 @@ Say which one you took. The human needs to know whether the workers outlive you.
    means it timed out and the worker is still running: look at its tab, do not
    start a second one. Exit 5 means the worker stopped on a question and its
    tab is closed: carry the question up as "How you ask" says, then run the
-   lane again.
+   lane again. Exit 6 (`no room`) means nothing was started: run the lane again
+   in ten minutes, never with `--force` of your own. Exit 1 means the start
+   failed: read stderr, a tab may be open already.
 
 2. **Peer sessions** — no Herdr, but `ListAgents` shows live peers. You cannot
    start one; the human does, in its own worktree. Delegate with `SendMessage`

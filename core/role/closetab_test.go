@@ -184,6 +184,10 @@ func TestReapClosesAParkedTabOnceItsCacheIsCold(t *testing.T) {
 		"open question": {func(t *testing.T, r *reapRig) {
 			r.write(t, r.shown, `{"status":"human","question":"which one?"}`)
 			r.env = append(r.env, "JAIRA_CACHE_WINDOW=0")
+		}, false, "kept AB12CD: waits for an answer"},
+		"done with an open question": {func(t *testing.T, r *reapRig) {
+			r.write(t, r.shown, `{"status":"done","question":"which one?"}`)
+			r.env = append(r.env, "JAIRA_CACHE_WINDOW=0")
 		}, false, "kept AB12CD: the ticket has an open question"},
 		// A herdr that gave no answer keeps the park: unparked, no later
 		// round would close the tab.
@@ -228,6 +232,62 @@ func TestReapClosesAParkedTabOnceItsCacheIsCold(t *testing.T) {
 				t.Errorf("second round asked about the closed tab again: %q", out)
 			}
 		})
+	}
+}
+
+// A worker that waits for an answer never parks its tab, so reap.sh starts the
+// window itself when it first sees the question, and closes the tab after it.
+// Another question starts another window; work not committed or an agent at
+// work keeps the tab.
+func TestReapClosesAWorkerWaitingForAnAnswer(t *testing.T) {
+	t.Parallel()
+	r, _ := newCloseTabRig(t)
+	expect := func(what, want string) {
+		t.Helper()
+		if out := r.run(t, r.repo, "reap.sh"); !strings.Contains(out, want) {
+			t.Fatalf("%s: output %q, want %q", what, out, want)
+		}
+		if want != "closing AB12CD tp1" && r.closedTabs() != "" {
+			t.Fatalf("%s: closed %q", what, r.closedTabs())
+		}
+	}
+	// The question was first seen two hours ago.
+	age := func() {
+		t.Helper()
+		rec := r.workerRecord(t)
+		var at, sum int64
+		i := strings.Index(rec, "asked=")
+		if i < 0 {
+			t.Fatalf("no asked= in %q", rec)
+		}
+		if _, err := fmt.Sscanf(rec[i:], "asked=%d %d", &at, &sum); err != nil {
+			t.Fatalf("%v in %q", err, rec)
+		}
+		r.write(t, filepath.Join(r.repo, ".git", "jaira", "panes", "p1"),
+			strings.Replace(rec, fmt.Sprintf("asked=%d", at), fmt.Sprintf("asked=%d", at-7200), 1))
+	}
+
+	r.write(t, r.shown, `{"status":"in-progress","question":""}`)
+	if out := r.run(t, r.repo, "reap.sh"); strings.Contains(out, "kept AB12CD: the ticket is in") {
+		t.Errorf("a worker at work is asked about: %q", out)
+	}
+	r.write(t, r.shown, `{"status":"in-progress","question":"which one?"}`)
+	expect("first seen", "kept AB12CD: waits for an answer")
+	expect("within the window", "kept AB12CD: cache warm for 60 more min")
+	age()
+	r.write(t, r.shown, `{"status":"in-progress","question":"and this one?"}`)
+	expect("another question", "kept AB12CD: waits for an answer")
+	age()
+	r.write(t, filepath.Join(r.wt, "new.go"), "x\n")
+	expect("not committed", "kept AB12CD: uncommitted changes")
+	os.Remove(filepath.Join(r.wt, "new.go"))
+	r.write(t, filepath.Join(r.labels, "p1.status"), "working\n")
+	expect("at work", "kept AB12CD: its agent is working")
+	r.write(t, filepath.Join(r.labels, "p1.status"), "idle\n")
+	expect("after the window", "closing AB12CD tp1")
+	r.waitClosed(t, "tp1")
+	if out := r.run(t, r.repo, "reap.sh"); strings.Contains(out, "tp1") || strings.Contains(out, "waits for an answer") {
+		t.Errorf("asked about the closed tab again: %q", out)
 	}
 }
 

@@ -125,6 +125,10 @@ func Execute(version string) int {
 	if err == nil {
 		return ExitOK
 	}
+	var ran commandExit
+	if errors.As(err, &ran) {
+		return int(ran)
+	}
 	return report(err)
 }
 
@@ -207,7 +211,9 @@ Exit codes:
   2  usage error
   3  a gate refused the operation
   4  unresolved dependencies
-  5  no such ticket, or an ambiguous id prefix`,
+  5  no such ticket, or an ambiguous id prefix
+
+'jaira queue run' passes on the exit code of the command it ran instead.`,
 		Version:       version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -276,6 +282,7 @@ Exit codes:
 		newSnapshotCmd(),
 		newWebCmd(),
 		newPRCmd(),
+		newQueueCmd(),
 	)
 	// Usage errors must exit 2 rather than 1.
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {

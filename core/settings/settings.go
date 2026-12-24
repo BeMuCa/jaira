@@ -148,6 +148,39 @@ type Settings struct {
 	// allows nothing, costs none of the settings beside it, and is still there
 	// after a settings screen wrote the file. Read it through ServerFor.
 	Server json.RawMessage `json:"server,omitempty"`
+
+	// MaxWorkers is how many tickets may have an agent open on this machine at
+	// once, over all repositories. Raw for the same reasons as Server. Read it
+	// through WorkerLimit.
+	MaxWorkers json.RawMessage `json:"max-workers,omitempty"`
+}
+
+// WorkerLimit returns how many tickets may have an agent open on this machine
+// at once, 0 for no limit. why says what is wrong with an entry that is no
+// such number: whoever starts workers stops there, because a limit somebody
+// wrote down and nobody can read is not "no limit".
+func (s Settings) WorkerLimit() (max int, why string) {
+	if len(s.MaxWorkers) == 0 || string(s.MaxWorkers) == "null" {
+		return 0, ""
+	}
+	if err := json.Unmarshal(s.MaxWorkers, &max); err != nil || max < 1 {
+		return 0, fmt.Sprintf(`"max-workers" in %s has to be a whole number of 1 or more, not %s`, Path(), s.MaxWorkers)
+	}
+	return max, ""
+}
+
+// WorkersDir is where spawn.sh writes down who holds one of those places.
+func WorkersDir() string { return beside("workers") }
+
+// QueueDir holds the line 'jaira queue run' waits in, one for the machine.
+func QueueDir() string { return beside("queue") }
+
+func beside(name string) string {
+	path := Path()
+	if path == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(path), name)
 }
 
 // Server is the "server" entry, read.

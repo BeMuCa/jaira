@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Worktree + Herdr pane + claude + role prompt for one jaira lane.
-# Usage: spawn.sh [--on <machine>] [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] [--back <lane>] <slug> <ticket-id> <lane> [repo-root]
+# Usage: spawn.sh [--on <machine>] [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] [--back <lane>] [--force] <slug> <ticket-id> <lane> [repo-root]
 # Prints the pane id on stdout; everything else goes to stderr.
 set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-spawn.sh [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] <slug> <ticket-id> <lane> [repo-root]
+spawn.sh [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] [--force] <slug> <ticket-id> <lane> [repo-root]
 spawn.sh --on <machine> <slug> <ticket-id> worker [repo-root]
 
   --on <machine>  Start the ticket's worker on another machine, one the person
@@ -63,7 +63,20 @@ spawn.sh --on <machine> <slug> <ticket-id> worker [repo-root]
                   work goes on moves the ticket back to - the lane the work is
                   done in on the ticket's board, which the cockpit works out as
                   for Give back. Without it, in-progress.
+  --force         Start although this machine has no room (below).
   -h, --help      This text.
+
+"max-workers" in ~/.jaira/settings.json is how many tickets may have an agent
+open on this machine at once, over all repositories; without it there is no
+limit. At the limit nothing is made: exit 3, and stderr says who holds the
+places. A place belongs to a ticket: the lane agents of one whose worker is
+open need none of their own, and <explain>, <discuss> and <pr> never need one.
+It is free again once the ticket is done, or its tabs are closed or claude in
+them has ended.
+Counted are the tabs started since the limit was set.
+
+Exit codes: 0 started, 1 failed, 2 usage or a setting that cannot be read,
+3 no room, nothing was made.
 
 Five lane names are special. <dispatch> starts the dispatcher itself in the tab
 (/jaira-dispatcher <ticket-id>) instead of one lane's worker; <worker> starts
@@ -116,6 +129,7 @@ machine=""
 others=""
 copy=""
 back="in-progress"
+force=""
 while [ $# -gt 0 ]; do
   case "$1" in --on|--|-h|--help) ;; -*) others="$others $1" ;; esac
   case "$1" in
@@ -126,6 +140,7 @@ while [ $# -gt 0 ]; do
     --no-parent)   parent=""; no_parent=1; shift ;;
     --copy)        copy="${2:?--copy needs a path}"; shift 2 ;;
     --back)        back="${2:?--back needs a lane}"; shift 2 ;;
+    --force)       force=1; shift ;;
     -h|--help)     usage; exit 0 ;;
     --)            shift; break ;;
     -*)            echo "unknown flag: $1" >&2; usage >&2; exit 2 ;;
@@ -149,6 +164,27 @@ fi
 if [ "$parent" = ticket ] && [ "$lane" != worker ]; then
   echo "--parent ticket goes with the lane worker only" >&2; exit 2
 fi
+
+# 3 is the one code that says "no room, nothing was made", and run-lane.sh
+# acts on it: any other command that ends this script with a 3 leaves as 1.
+# The place is given back here when no tab came of it; one with a tab is
+# judged by that tab from now on, not by this process.
+no_room=""
+place=""
+on_exit() {
+  local rc=$?
+  if [ -n "$place" ] && [ -f "$place" ]; then
+    if grep -q '^pane=.' "$place"; then
+      sed 's/^pid=.*/pid=/' "$place" >"$place.new" && mv -f "$place.new" "$place" || true
+    else
+      rm -f "$place"
+    fi
+  fi
+  [ "$rc" != 3 ] || [ -n "$no_room" ] || rc=1
+  exit "$rc"
+}
+trap on_exit EXIT
+
 herdr="${HERDR_BIN_PATH:-herdr}"
 # Herdr App (herdr-core) sets no HERDR_ENV and has no herdr binary: its hc runs
 # the same calls through herdr-hc.sh beside this file. HC_TERMINAL_ID is what
@@ -295,6 +331,119 @@ if [ -n "$want_branch" ] && [ "$wt" != "$root" ] && [ -d "$wt" ]; then
     exit 1
   fi
 fi
+
+# A place among the workers of this machine, where the person set a limit
+# (usage above). Before anything is made. A jaira from before the setting
+# answers nothing, which is no limit.
+take_place() {
+  local cfg max why dir repo f rc=0 self others n names="" p k h="" bin mute="" list pj unsure=""
+  cfg="$(jaira -C "$root" roles list --json 2>/dev/null)" || cfg="{}"
+  why="$(jaira json get workers.refused --default "" <<<"$cfg")"
+  [ -z "$why" ] || { echo "$why" >&2; exit 2; }
+  max="$(jaira json get workers.max --default 0 <<<"$cfg")"
+  [ "$max" -gt 0 ] || return 0
+  dir="$(jaira json get workers.dir <<<"$cfg")"
+  repo="$(git -C "$root" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')"
+  repo="${repo:-$root}"
+  # The handle, the last six characters of a full id.
+  self="$(printf '%s' "$ticket" | tr '[:lower:]' '[:upper:]')"
+  [ "${#self}" != 26 ] || self="${self:20}"
+
+  # Counting and taking are one step, or two starts at once both find the last
+  # place free. Held as the claim above, through fd 7, for this step only.
+  mkdir -p "$dir"
+  if ! { exec 7>>"$dir/lock"; } 2>/dev/null; then
+    echo "cannot open the lock $dir/lock: is $dir writable?" >&2; exit 1
+  fi
+  if command -v flock >/dev/null 2>&1; then
+    flock -w 120 7 || rc=$?
+  elif command -v perl >/dev/null 2>&1; then
+    perl -MFcntl=:flock -e 'alarm 120; open(my $f, ">>&=", 7) or exit 2; flock($f, LOCK_EX) or exit 1' || rc=$?
+  else
+    echo "neither flock nor perl here: two workers started at the same moment" \
+         "may both take the last place" >&2
+  fi
+  [ "$rc" = 0 ] || { echo "could not take $dir/lock in two minutes: another spawn.sh hangs there" >&2; exit 1; }
+
+  field() { sed -n "s/^$1=//p" "$2"; }
+  # The tickets that hold a place, one line each, without this one.
+  holders() {
+    for f in "$dir"/*.place; do
+      [ -f "$f" ] || continue
+      printf '%s in %s since %s\n' "$(field ticket "$f")" "$(field repo "$f")" "$(field since "$f")"
+    done | sort | awk -v me="$self in $repo since " 'index($0, me) != 1 { k = $0; sub(/ since [^ ]*$/, "", k); if (!(k in seen)) { seen[k] = 1; print } }'
+  }
+  holds() {
+    for f in "$dir"/*.place; do
+      [ -f "$f" ] && [ "$(field ticket "$f")" = "$self" ] && [ "$(field repo "$f")" = "$repo" ] && return 0
+    done
+    return 1
+  }
+  ticket_done() {
+    local w shown rc=0
+    w="$(field worktree "$1")"; [ -d "$w" ] || w="$(field repo "$1")"
+    shown="$(jaira -C "$w" show "$(field ticket "$1")" --json 2>/dev/null 7>&- 8>&-)" || rc=$?
+    [ "$rc" != 5 ] || return 0
+    [ "$rc" = 0 ] || return 1
+    [ "$("$(cd "$(dirname "$0")" && pwd)/person-lane.sh" "$w" "$(jaira json get board --default "" <<<"$shown")" \
+      "$(jaira json get status --default "" <<<"$shown")" 7>&- 8>&-)" = terminal ]
+  }
+  # An agent for a lane, started out of the ticket's own worktree, belongs to
+  # the worker there, which may be older than the limit.
+  own_lane() {
+    [ "$lane" != worker ] && [ "$lane" != dispatch ] && [ "$(basename "$(dirname "$root")")" = .worktrees ] && [ "$wt" = "$root" ]
+  }
+  if [ -z "$force" ] && ! holds && ! own_lane; then
+    others="$(holders)"
+    if [ "$(grep -c . <<<"$others" || true)" -ge "$max" ]; then
+      # Only now is Herdr asked, which takes seconds: a place is given up when
+      # its tab is gone or no claude runs in it. A Herdr that does not answer
+      # gives up none: too few workers do less harm than too many. A ticket that is
+      # done or filed away needs no place, whoever still has its tab open.
+      for f in "$dir"/*.place; do
+        [ -f "$f" ] || continue
+        p="$(field pid "$f")"
+        [ -z "$p" ] || ! kill -0 "$p" 2>/dev/null || continue
+        p="$(field pane "$f")"
+        [ -n "$p" ] || { rm -f "$f"; continue; }
+        k="$(field herdr "$f")"
+        # One list for all of a Herdr's tabs: hc asks every terminal for it.
+        if [ "$k" != "$h" ]; then
+          h="$k"; mute=""
+          [ "$k" != hc ] || k="$(cd "$(dirname "$0")" && pwd)/herdr-hc.sh"
+          bin="$k"
+          list="$("$bin" tab list 2>/dev/null 7>&- 8>&-)" || mute=1
+        fi
+        [ -z "$mute" ] || { unsure=1; continue; }
+        # By its label, because an id is handed out again after a restart.
+        if grep -qF "\"$(field label "$f")\"" <<<"$list"; then
+          pj="$("$bin" pane get "$p" 2>/dev/null 7>&- 8>&-)" || { unsure=1; continue; }
+          case "$(jaira json get result.pane.agent --default "" <<<"$pj" 2>/dev/null || true)" in ""|-|null) ;; *) ticket_done "$f" || continue ;; esac
+        fi
+        rm -f "$f"
+      done
+      others="$(holders)"
+    fi
+    n="$(grep -c . <<<"$others" || true)"
+    if [ "$n" -ge "$max" ]; then
+      while IFS= read -r p; do
+        k="${p#* in }"; k="${k% since *}"
+        names="$names${names:+, }${p%% in *} in ${k##*/} since ${p##* since }"
+      done <<<"$others"
+      [ -z "$unsure" ] || echo "Herdr did not answer for every one of them, so some may be closed already: $dir" >&2
+      echo "no room: $n of $max workers are open on this machine ($names): not starting $lane for $ticket." \
+           "Start it again once one is finished; --force starts it anyway" >&2
+      no_room=1
+      exit 3
+    fi
+  fi
+  k="$herdr"; [ "${herdr##*/}" != herdr-hc.sh ] || k=hc
+  place="$dir/$$-$RANDOM.place"
+  printf 'ticket=%s\nrepo=%s\nworktree=%s\nsince=%s\nlabel=%s\nherdr=%s\npid=%s\n' \
+    "$self" "$repo" "$wt" "$(date +%Y-%m-%dT%H:%M)" "$ticket/$lane" "$k" "$$" >"$place"
+  exec 7>&-
+}
+case "$lane" in explain|discuss|pr) ;; *) take_place ;; esac
 
 if [ ! -d "$wt" ]; then
   # A repository that knows what its worktrees need says so in an executable
@@ -539,11 +688,14 @@ pane_is_ours() {
   # close their tab.
   "$herdr" tab close "$tab" >/dev/null 2>&1 || true
   [ -z "$record" ] || rm -f "$record"
+  [ -z "$place" ] || rm -f "$place"
   return 1
 }
 # Before the record below: a refused pane is somebody else's, and a record of
 # it under this ticket would have reap.sh look after the wrong tab.
 pane_is_ours early || exit 1
+
+[ -z "$place" ] || printf 'pane=%s\n' "$pane" >>"$place"
 
 # Which tab belongs to which ticket, for reap.sh: it closes them once the
 # ticket's pull request is merged, and the pane id printed below is gone from

@@ -28,6 +28,11 @@ In this order, stopping at the first hit:
 A suite often needs one-time setup (a test database, a browser binary,
 `test:env`-shaped tasks). If the docs name one, run it once in this worktree.
 
+Run the whole suite as `jaira queue run <command>`, in the background: one
+heavy run at a time on this machine, over all repositories; output and exit
+code stay the command's. `jaira queue` says who is ahead. A few single tests
+run directly.
+
 Two hits with no way to choose, or none at all: report that, name what you
 looked at, and stop. A guessed command that half-runs reads as a real result.
 
