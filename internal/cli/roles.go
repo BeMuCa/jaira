@@ -120,7 +120,7 @@ source says so. Without any base the disk is read, and the source says that.`,
 			if err != nil {
 				return err
 			}
-			limit, limitWhy := cur.WorkerLimit()
+			limit, limitWhy := settings.WorkerLimit()
 			if g.jsonOut {
 				arr := make([]map[string]any, 0, len(roles))
 				for _, r := range roles {

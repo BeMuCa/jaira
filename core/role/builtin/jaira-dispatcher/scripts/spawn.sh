@@ -337,7 +337,9 @@ fi
 # answers nothing, which is no limit.
 take_place() {
   local cfg max why dir repo f rc=0 self others n names="" p k h="" bin mute="" list pj unsure=""
-  cfg="$(jaira -C "$root" roles list --json 2>/dev/null)" || cfg="{}"
+  cfg="$(jaira -C "$root" roles list --json 2>/dev/null)" || {
+    echo "'jaira roles list' failed in $root, so no worker limit is applied" >&2; cfg="{}"
+  }
   why="$(jaira json get workers.refused --default "" <<<"$cfg")"
   [ -z "$why" ] || { echo "$why" >&2; exit 2; }
   max="$(jaira json get workers.max --default 0 <<<"$cfg")"

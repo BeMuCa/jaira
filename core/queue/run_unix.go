@@ -3,12 +3,14 @@
 package queue
 
 import (
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"os/signal"
 	"runtime"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -25,9 +27,10 @@ const grace = 10 * time.Second
 // ended it, as a shell has it. The turn lasts until the command is gone.
 //
 // The command gets a process group of its own, and stopping this process stops
-// the whole group: a test run is a tree, and ending only its root left the
-// tests running beside whoever came next. That holds for kill -9 too: guard is
-// the command line of a process that calls Guard, to which the group is added.
+// everything the command started: a test run is a tree, and ending only its
+// root left the tests running beside whoever came next. That holds for kill -9
+// too: guard is the command line of a process that calls Guard, to which the
+// command's process id is added.
 // At a terminal the command stays in the group the terminal sends Ctrl-C to,
 // which it could not read from otherwise, and there is no guard.
 func Run(cmd *exec.Cmd, guard []string) (int, error) {
@@ -74,7 +77,7 @@ func Run(cmd *exec.Cmd, guard []string) (int, error) {
 				}
 			} else if stopped == nil {
 				stopped = make(chan struct{})
-				go func() { endGroup(pid, sig.(syscall.Signal)); close(stopped) }()
+				go func() { endTree(pid, sig.(syscall.Signal)); close(stopped) }()
 			}
 		case err := <-done:
 			if stopped != nil {
@@ -94,11 +97,11 @@ func Run(cmd *exec.Cmd, guard []string) (int, error) {
 // startGuard starts the process that outlives a kill -9 of this one. It
 // notices by its input, which the kernel closes with this process. end is nil
 // when it could not be started: the command runs all the same.
-func startGuard(line []string, group int) (end func()) {
+func startGuard(line []string, command int) (end func()) {
 	if len(line) == 0 {
 		return nil
 	}
-	g := exec.Command(line[0], append(line[1:len(line):len(line)], strconv.Itoa(group))...)
+	g := exec.Command(line[0], append(line[1:len(line):len(line)], strconv.Itoa(command))...)
 	g.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	in, err := g.StdinPipe()
 	if err != nil || g.Start() != nil {
@@ -111,20 +114,75 @@ func startGuard(line []string, group int) (end func()) {
 	}
 }
 
-// Guard waits until in ends and then ends the process group.
-func Guard(in io.Reader, group int) {
+// Guard waits until in ends and then ends the command with everything it
+// started.
+func Guard(in io.Reader, command int) {
 	_, _ = io.Copy(io.Discard, in)
-	endGroup(group, syscall.SIGTERM)
+	endTree(command, syscall.SIGTERM)
 }
 
-// endGroup sends sig to every process of the group, and SIGKILL to those that
-// are still there after the grace.
-func endGroup(group int, sig syscall.Signal) {
-	_ = syscall.Kill(-group, sig)
-	for end := time.Now().Add(grace); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
-		if syscall.Kill(-group, 0) != nil {
+// endTree sends sig to root and to everything it started, and SIGKILL to what
+// is still there after the grace. The process group alone is not enough:
+// timeout(1), setsid and a shell with job control give what they start a group
+// of its own. So the tree is read off ps, again and again, because a process
+// whose parent has ended is no longer below root; found once, it is remembered.
+// What left the tree before the stop, a daemon, is not part of the run.
+func endTree(root int, sig syscall.Signal) {
+	found := map[int]bool{root: true}
+	first := true
+	for end := time.Now().Add(grace); ; time.Sleep(100 * time.Millisecond) {
+		// Read before the first signal: that one takes the tree apart.
+		alive, added := below(root, found)
+		if first {
+			_ = syscall.Kill(-root, sig)
+			first = false
+		}
+		for _, pid := range added {
+			_ = syscall.Kill(pid, sig)
+		}
+		if len(alive) == 0 && syscall.Kill(-root, 0) != nil {
+			return
+		}
+		if time.Now().After(end) {
+			_ = syscall.Kill(-root, syscall.SIGKILL)
+			for _, pid := range alive {
+				_ = syscall.Kill(pid, syscall.SIGKILL)
+			}
 			return
 		}
 	}
-	_ = syscall.Kill(-group, syscall.SIGKILL)
+}
+
+// below adds to found every process under one of them or in root's group. It
+// returns those of found that live, and those outside the group that are new.
+// Without a ps that knows these flags it finds nobody, and the group is all
+// that is stopped.
+func below(root int, found map[int]bool) (alive, added []int) {
+	out, _ := exec.Command("ps", "-A", "-o", "pid=,ppid=,pgid=,stat=").Output()
+	type proc struct{ pid, parent, group int }
+	var all []proc
+	for _, line := range strings.Split(string(out), "\n") {
+		var p proc
+		var stat string
+		if n, _ := fmt.Sscan(line, &p.pid, &p.parent, &p.group, &stat); n == 4 && !strings.HasPrefix(stat, "Z") {
+			all = append(all, p)
+		}
+	}
+	for again := true; again; {
+		again = false
+		for _, p := range all {
+			if !found[p.pid] && (found[p.parent] || p.group == root) {
+				found[p.pid], again = true, true
+				if p.group != root {
+					added = append(added, p.pid)
+				}
+			}
+		}
+	}
+	for _, p := range all {
+		if found[p.pid] {
+			alive = append(alive, p.pid)
+		}
+	}
+	return alive, added
 }

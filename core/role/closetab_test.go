@@ -235,56 +235,39 @@ func TestReapClosesAParkedTabOnceItsCacheIsCold(t *testing.T) {
 	}
 }
 
-// A worker that waits for an answer never parks its tab, so reap.sh starts the
-// window itself when it first sees the question, and closes the tab after it.
-// Another question starts another window; work not committed or an agent at
-// work keeps the tab.
+// A worker that waits for an answer never parks its tab: its window runs from
+// the last write to the ticket. A question asked again, a note, an agent at
+// work or work not committed keep the tab.
 func TestReapClosesAWorkerWaitingForAnAnswer(t *testing.T) {
 	t.Parallel()
 	r, _ := newCloseTabRig(t)
-	expect := func(what, want string) {
+	round := func(what, status, question string, ago time.Duration, want string) {
 		t.Helper()
-		if out := r.run(t, r.repo, "reap.sh"); !strings.Contains(out, want) {
+		r.write(t, r.shown, fmt.Sprintf(`{"status":%q,"question":%q,"updated_at":%q}`,
+			status, question, time.Now().Add(-ago).UTC().Format(time.RFC3339)))
+		out := r.run(t, r.repo, "reap.sh")
+		if !strings.Contains(out, want) {
 			t.Fatalf("%s: output %q, want %q", what, out, want)
 		}
-		if want != "closing AB12CD tp1" && r.closedTabs() != "" {
+		if want == "" && strings.Contains(out, "kept AB12CD: the ticket is in") {
+			t.Errorf("%s: asked about: %q", what, out)
+		}
+		if !strings.HasPrefix(want, "closing") && r.closedTabs() != "" {
 			t.Fatalf("%s: closed %q", what, r.closedTabs())
 		}
 	}
-	// The question was first seen two hours ago.
-	age := func() {
-		t.Helper()
-		rec := r.workerRecord(t)
-		var at, sum int64
-		i := strings.Index(rec, "asked=")
-		if i < 0 {
-			t.Fatalf("no asked= in %q", rec)
-		}
-		if _, err := fmt.Sscanf(rec[i:], "asked=%d %d", &at, &sum); err != nil {
-			t.Fatalf("%v in %q", err, rec)
-		}
-		r.write(t, filepath.Join(r.repo, ".git", "jaira", "panes", "p1"),
-			strings.Replace(rec, fmt.Sprintf("asked=%d", at), fmt.Sprintf("asked=%d", at-7200), 1))
-	}
-
-	r.write(t, r.shown, `{"status":"in-progress","question":""}`)
-	if out := r.run(t, r.repo, "reap.sh"); strings.Contains(out, "kept AB12CD: the ticket is in") {
-		t.Errorf("a worker at work is asked about: %q", out)
-	}
-	r.write(t, r.shown, `{"status":"in-progress","question":"which one?"}`)
-	expect("first seen", "kept AB12CD: waits for an answer")
-	expect("within the window", "kept AB12CD: cache warm for 60 more min")
-	age()
-	r.write(t, r.shown, `{"status":"in-progress","question":"and this one?"}`)
-	expect("another question", "kept AB12CD: waits for an answer")
-	age()
+	const long = 2 * time.Hour
+	round("at work, no question", "in-progress", "", long, "")
+	round("asked just now", "in-progress", "which one?", 0, "kept AB12CD: waits for an answer; its tab closes in 60 min")
+	round("answered", "in-progress", "", long, "")
+	round("the same asked again", "in-progress", "which one?", time.Minute, "kept AB12CD: waits for an answer")
 	r.write(t, filepath.Join(r.wt, "new.go"), "x\n")
-	expect("not committed", "kept AB12CD: uncommitted changes")
+	round("not committed", "in-progress", "which one?", long, "kept AB12CD: uncommitted changes")
 	os.Remove(filepath.Join(r.wt, "new.go"))
 	r.write(t, filepath.Join(r.labels, "p1.status"), "working\n")
-	expect("at work", "kept AB12CD: its agent is working")
+	round("at work", "in-progress", "which one?", long, "kept AB12CD: its agent is working")
 	r.write(t, filepath.Join(r.labels, "p1.status"), "idle\n")
-	expect("after the window", "closing AB12CD tp1")
+	round("after the window", "in-progress", "which one?", long, "closing AB12CD tp1")
 	r.waitClosed(t, "tp1")
 	if out := r.run(t, r.repo, "reap.sh"); strings.Contains(out, "tp1") || strings.Contains(out, "waits for an answer") {
 		t.Errorf("asked about the closed tab again: %q", out)

@@ -29,9 +29,9 @@ keeps the tab: the same worker carries it again and parks it anew when it
 finishes.
 
 A worker or dispatcher that waits for an answer is not finished, so reap.sh
-asks about it without a park: the first --reap that sees the question writes
-asked=<epoch seconds> into the record, and one after the window closes the tab.
-By then the answer costs a new worker no more than this one, and the tab only
+asks about it without a park. Its window runs from the last write to the ticket
+- the question, a note, an answer - and, in the Herdr App, from when its agent
+last did something, whichever is later. By then the answer costs a new worker no more than this one, and the tab only
 holds a place on the machine. The question, the notes and the commits are what
 the next one goes on from.
 
@@ -206,18 +206,20 @@ if [ -z "$terminal" ]; then
     kept "cache warm until $until, reap.sh closes it after"
   fi
   if [ -n "$question" ]; then
-    # With a checksum of the question: the next one starts a window of its own.
-    sum="$(cksum <<<"$question" | cut -d' ' -f1)"
-    parked="$( (sed -n "s/^asked=\([0-9]*\) $sum\$/\1/p" "$rec" 2>/dev/null || true) | head -1)"
-    if [ -z "$parked" ]; then
-      mark asked "$now $sum"
-      kept "waits for an answer; its tab closes when none comes within $((window / 60)) min"
-    fi
+    # Off the ticket and the agent, not off a mark of its own: a question
+    # answered and asked again, or talked through in the tab, waits anew.
+    at="$(jaira json get updated_at --default "" <<<"$shown")"
+    parked="$(date -u -d "$at" +%s 2>/dev/null || date -u -j -f %Y-%m-%dT%H:%M:%SZ "$at" +%s 2>/dev/null || true)"
+    [ -n "$at" ] && [ -n "$parked" ] || kept "waits for an answer, since when is not known"
+    since="$(jaira json get result.pane.status_ms --default 0 <<<"$paned" 2>/dev/null || true)"
+    case "$since" in ''|*[!0-9]*) since=0 ;; esac
+    [ $((since / 1000)) -le "$parked" ] || parked=$((since / 1000))
   else
     parked="$( (sed -n 's/^parked=//p' "$rec" 2>/dev/null || true) | head -1)"
   fi
   case "$parked" in ''|*[!0-9]*) kept "not parked: its worker did not finish in $lane" ;; esac
   left=$((parked + window - now))
+  [ "$left" -le 0 ] || [ -z "$question" ] || kept "waits for an answer; its tab closes in $(( (left + 59) / 60 )) min without one"
   [ "$left" -le 0 ] || kept "cache warm for $(( (left + 59) / 60 )) more min"
 fi
 # A job still running in the worktree would die with the tab. Asked only

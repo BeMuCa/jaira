@@ -53,6 +53,11 @@ func TestQueueHelperCommand(t *testing.T) {
 		c.Env = append(os.Environ(), "JAIRA_TEST_COMMAND=beat="+arg)
 		_ = c.Run()
 		os.Exit(0)
+	case "owngroup":
+		c := exec.Command("bash", "-c", `set -m; "$0" "$1" & wait`, os.Args[0], "-test.run=^TestQueueHelperCommand$")
+		c.Env = append(os.Environ(), "JAIRA_TEST_COMMAND=tree="+arg)
+		_ = c.Run()
+		os.Exit(0)
 	case "beat":
 		for i := 0; i < 1200; i++ {
 			_ = os.WriteFile(arg, []byte(fmt.Sprint(i)), 0o644)
@@ -213,14 +218,23 @@ func TestQueueRunsOneAtATimeOverAllRepositories(t *testing.T) {
 // Stopping the run ends what its command started, not only the command.
 func TestQueueStoppedRunLeavesNothingRunning(t *testing.T) {
 	r := newQueueRig(t)
-	stops := map[string]os.Signal{"kill -9": os.Kill}
-	if runtime.GOOS != "windows" {
-		stops["SIGTERM"] = syscall.SIGTERM
+	type stop struct {
+		sig  os.Signal
+		tree string
 	}
-	for name, sig := range stops {
+	stops := map[string]stop{"kill -9": {os.Kill, "tree"}}
+	if runtime.GOOS != "windows" {
+		stops["SIGTERM"] = stop{syscall.SIGTERM, "tree"}
+		// As timeout(1), setsid and a shell with job control do it.
+		if _, err := exec.LookPath("bash"); err == nil {
+			stops["kill -9, a group of its own"] = stop{os.Kill, "owngroup"}
+			stops["SIGTERM, a group of its own"] = stop{syscall.SIGTERM, "owngroup"}
+		}
+	}
+	for name, s := range stops {
 		beat := filepath.Join(t.TempDir(), "beat")
 		read := func() string { b, _ := os.ReadFile(beat); return string(b) }
-		c := r.run(0, "tree="+beat)
+		c := r.run(0, s.tree+"="+beat)
 		start(t, c)
 		for i := 0; read() == ""; i++ {
 			if i == 300 {
@@ -228,7 +242,7 @@ func TestQueueStoppedRunLeavesNothingRunning(t *testing.T) {
 			}
 			time.Sleep(50 * time.Millisecond)
 		}
-		if err := c.Process.Signal(sig); err != nil {
+		if err := c.Process.Signal(s.sig); err != nil {
 			t.Fatal(err)
 		}
 		_ = c.Wait()

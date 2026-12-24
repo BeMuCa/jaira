@@ -148,23 +148,35 @@ type Settings struct {
 	// allows nothing, costs none of the settings beside it, and is still there
 	// after a settings screen wrote the file. Read it through ServerFor.
 	Server json.RawMessage `json:"server,omitempty"`
-
-	// MaxWorkers is how many tickets may have an agent open on this machine at
-	// once, over all repositories. Raw for the same reasons as Server. Read it
-	// through WorkerLimit.
-	MaxWorkers json.RawMessage `json:"max-workers,omitempty"`
 }
 
 // WorkerLimit returns how many tickets may have an agent open on this machine
-// at once, 0 for no limit. why says what is wrong with an entry that is no
-// such number: whoever starts workers stops there, because a limit somebody
-// wrote down and nobody can read is not "no limit".
-func (s Settings) WorkerLimit() (max int, why string) {
-	if len(s.MaxWorkers) == 0 || string(s.MaxWorkers) == "null" {
+// at once, over all repositories: "max-workers" in the settings file, 0 for no
+// limit. It reads the file itself rather than through Load, whose defaults for
+// a file that does not parse would be "no limit" here. why says what is wrong
+// with an entry nobody can read, and whoever starts workers stops there. A file
+// that does not parse and never names the setting is no limit, as ever.
+func WorkerLimit() (max int, why string) {
+	b, err := os.ReadFile(Path())
+	if os.IsNotExist(err) || Path() == "" {
 		return 0, ""
 	}
-	if err := json.Unmarshal(s.MaxWorkers, &max); err != nil || max < 1 {
-		return 0, fmt.Sprintf(`"max-workers" in %s has to be a whole number of 1 or more, not %s`, Path(), s.MaxWorkers)
+	if err != nil {
+		return 0, fmt.Sprintf(`"max-workers" cannot be read: %v`, err)
+	}
+	var all map[string]json.RawMessage
+	if err := json.Unmarshal(b, &all); err != nil {
+		if !strings.Contains(string(b), `"max-workers"`) {
+			return 0, ""
+		}
+		return 0, fmt.Sprintf(`"max-workers" cannot be read, %s does not parse: %v`, Path(), err)
+	}
+	v, ok := all["max-workers"]
+	if !ok || string(v) == "null" {
+		return 0, ""
+	}
+	if err := json.Unmarshal(v, &max); err != nil || max < 1 {
+		return 0, fmt.Sprintf(`"max-workers" in %s has to be a whole number of 1 or more, not %s`, Path(), v)
 	}
 	return max, ""
 }

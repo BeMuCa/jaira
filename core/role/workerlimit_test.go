@@ -215,9 +215,15 @@ func TestWorkerLimitSetting(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(r.home, "workers")); !os.IsNotExist(err) {
 		t.Errorf("without the setting places are written down: %v", err)
 	}
-	for _, bad := range []string{`"two"`, `0`, `-1`, `1.5`} {
-		os.WriteFile(filepath.Join(r.home, "settings.json"), []byte(`{"max-workers": `+bad+`}`), 0o644)
+	for _, bad := range []string{`{"max-workers": "two"}`, `{"max-workers": 0}`, `{"max-workers": -1}`, `{"max-workers": 1.5}`, `{"max-workers": 1,}`} {
+		os.WriteFile(filepath.Join(r.home, "settings.json"), []byte(bad), 0o644)
 		code, out := r.spawn(0, "DDDDDD", "worker")
-		want(t, bad, code, 2, out, `"max-workers"`, bad)
+		want(t, bad, code, 2, out, `"max-workers"`)
 	}
+	// Something else wrong in the file does not lift the limit.
+	os.WriteFile(filepath.Join(r.home, "settings.json"), []byte(`{"max-workers": 1, "dispatch": 5}`), 0o644)
+	code, out := r.spawn(0, "DDDDDD", "worker")
+	want(t, "first under the limit", code, 0, out)
+	code, out = r.spawn(0, "EEEEEE", "worker")
+	want(t, "second under the limit", code, 3, out, "no room")
 }

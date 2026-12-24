@@ -121,15 +121,15 @@ command, 126 it cannot be started, 125 the queue itself failed.`,
 // person: it ends the command's processes when 'queue run' itself is killed.
 func newQueueGuardCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:    "guard <process-group>",
+		Use:    "guard <pid>",
 		Hidden: true,
 		Args:   exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			group, err := strconv.Atoi(args[0])
-			if err != nil || group < 2 {
-				return fail(ExitUsage, "usage", "guard: %q is no process group", args[0])
+			pid, err := strconv.Atoi(args[0])
+			if err != nil || pid < 2 {
+				return fail(ExitUsage, "usage", "guard: %q is no process id", args[0])
 			}
-			queue.Guard(cmd.InOrStdin(), group)
+			queue.Guard(cmd.InOrStdin(), pid)
 			return nil
 		},
 	}
