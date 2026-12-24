@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -114,7 +115,7 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 			if atTerminal {
 				tell(found)
 			}
-			if slot != nil && use.add(alive) {
+			if slot != nil && use.add(use.exact(alive)) {
 				slot.report(use.now)
 			}
 		case sig := <-sigs:
@@ -288,9 +289,6 @@ func below(root int, found map[int]bool) (alive []process) {
 	}
 	for _, p := range all {
 		if found[p.pid] {
-			if s, ok := spent(p.pid); ok {
-				p.cpu = s
-			}
 			alive = append(alive, p)
 		}
 	}
@@ -326,9 +324,39 @@ func cpuSeconds(s string) float64 {
 // usage adds up what a tree takes from one look at it to the next.
 type usage struct {
 	began, last time.Time
-	cpu, spent  float64 // seconds of the tree at the last look, and at most
+	tree        map[int]process // at the last look
+	spent       float64         // seconds of all of them, those gone included
 	peakMB      int
 	now         Load
+}
+
+// exact puts the times spent knows into a look, all or none of them. One that
+// ended and was not waited for yet is in no list of below, but still has its
+// time; one that is gone altogether has handed it on. Children, as a rule the
+// higher ids, are read before their parents, so that none is found in both.
+func (u *usage) exact(alive []process) (look []process) {
+	seen := map[int]bool{}
+	for _, p := range alive {
+		seen[p.pid] = true
+	}
+	all := slices.Clone(alive)
+	for pid, p := range u.tree {
+		if !seen[pid] {
+			p.kb = 0
+			all = append(all, p)
+		}
+	}
+	slices.SortFunc(all, func(a, b process) int { return b.pid - a.pid })
+	for _, p := range all {
+		if s, ok := spent(p.pid); ok {
+			p.cpu = s
+			look = append(look, p)
+		}
+	}
+	if len(look) == 0 {
+		return alive // no /proc here
+	}
+	return look
 }
 
 // add takes in one look; false when ps told nothing.
@@ -336,19 +364,38 @@ func (u *usage) add(alive []process) bool {
 	if len(alive) == 0 {
 		return false
 	}
-	at, kb, cpu := time.Now(), 0, 0.0
+	at, kb, spent, tree := time.Now(), 0, 0.0, map[int]process{}
 	for _, p := range alive {
 		kb += p.kb
-		cpu += p.cpu
+		tree[p.pid] = p
+		spent += max(0, p.cpu-u.tree[p.pid].cpu)
+	}
+	// One that ended handed its time on to the parent that waited for it, where
+	// it counts a second time. One without a living ancestor in the tree, a
+	// worker left on its own, did not.
+	handed := map[int]float64{}
+	for pid, p := range u.tree {
+		if _, lives := tree[pid]; lives {
+			continue
+		}
+		up, ok := p, true
+		for steps := 0; ok && steps < len(u.tree); steps++ {
+			if _, lives := tree[up.parent]; lives {
+				handed[up.parent] += p.cpu
+				break
+			}
+			up, ok = u.tree[up.parent]
+		}
+	}
+	for pid, cpu := range handed {
+		spent -= min(cpu, max(0, tree[pid].cpu-u.tree[pid].cpu))
 	}
 	since := u.last
 	if since.IsZero() {
 		since = u.began
 	}
-	// A process that ends hands its time on to its parent, so the sum only
-	// falls when one leaves the tree.
-	cores := max(0, cpu-u.cpu) / max(0.1, at.Sub(since).Seconds())
-	u.last, u.cpu, u.spent = at, cpu, max(u.spent, cpu)
+	cores := spent / max(0.1, at.Sub(since).Seconds())
+	u.last, u.tree, u.spent = at, tree, u.spent+spent
 	u.peakMB = max(u.peakMB, kb/1024)
 	u.now = Load{Cores: cores, MemMB: kb / 1024, Seconds: max(1, int(at.Sub(u.began).Seconds()))}
 	return true
