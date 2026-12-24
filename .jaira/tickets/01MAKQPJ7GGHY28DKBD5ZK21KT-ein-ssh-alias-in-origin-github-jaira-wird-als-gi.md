@@ -23,26 +23,46 @@ commits:
   - baa6a79aed82d2f0f98cc4cd267fcb4d6d269f4c
   - 369d73e730b3bd9a893dd23ab4a639113f479538
   - 52c429e9da36536d4b1790e80faf30c64332c1e2
+  - c34455ddb9d64176fe22d7db81816272f28c23c5
 created-at: 2026-12-24T09:56:44Z
-updated-at: 2026-12-24T19:02:13Z
+updated-at: 2026-12-24T20:38:23Z
 updated-by: Sascha
-claimed-by: NVV6MG-1760849
-claimed-at: 2026-12-24T17:02:01Z
+claimed-by: NVV6MG-3569328
+claimed-at: 2026-12-24T20:38:14Z
 outcome-what: "New 'jaira roles forge' (core/pr/forge.go) says which forge origin is on and the address gh/glab take; it resolves a ~/.ssh/config alias with ssh -G. jaira pr, reap.sh, land.sh, the cockpit and jaira-role-pr use it instead of matching the URL themselves."
 outcome-why: "With origin github-jaira:... reap.sh never cleaned up and the cockpit could not check pull requests: the alias names no forge, and gh/glab cannot reach it."
-outcome-resolves: "Aliases of github.com, ssh.github.com and GitLab hosts are recognised without jaira.forge, which still wins; without ssh or on an unknown host the old message stays. Hunt findings of rounds 1 to 3 fixed, each with a test; the address guess for names with a dot is gone."
-review-summary: none
+outcome-resolves: "Aliases of github.com, ssh.github.com and GitLab hosts are recognised without jaira.forge, which still wins; without ssh or on an unknown host the old message stays. Hunt findings of rounds 1 to 4 fixed, each with a test; the order is crossed over all combinations in TestForgeOfNeverLosesAForge."
+review-summary: "A new command, 'jaira roles forge' (core/pr/forge.go), says whether origin is on GitHub or GitLab and which address gh or glab must be given. It reads git config jaira.forge first, then asks 'ssh -G' for the real host behind an alias of ~/.ssh/config, then reads origin's own words, then --default. An alias such as github-jaira:me/jaira.git becomes https://github.com/me/jaira; a host with a dot in its name keeps its address, unless github.com or gitlab.com is behind it or it is the real host with a suffix. jaira pr, reap.sh, land.sh, the cockpit and jaira-role-pr all use this one answer and dropped their own URL matching. On GitLab behind an alias glab is told host and project, in a fork the parent's. land.sh still refuses GitHub Enterprise. A cockpit beside an older jaira says to update instead of reporting no forge."
 review-gaps: |-
-  nothing to remove: the cockpit's own forgeOf, parseRemote and ghRepoOf went with the change; server.sh url_id compares two remotes by name and is another question
-  round 2: nothing to remove in the fix
-  round 3: nothing to remove in the fix
-  round 4: nothing to remove, the 'told' switch went
-test-verdict: "pass on own passes, see hunt"
-hunt-verdict: "fail: bughunt done at 52c429e9d, 1 change (blocker)"
-round: 5
-back-from: testing
+  note: edge: fix-now: class: a glab api path behind an ssh alias - core/role/builtin/jaira-role-pr/SKILL.md:190 makes <owner/repo> "https://<host>/<owner/repo>" for glab everywhere below, but the glab api lines (from "Name the project as <owner/repo> with its slash written %2F") need the bare project path, else projects/https:%2F%2F... is asked; fix: say in point 3 that the address form is for --repo only, and that a glab api path takes the bare path with --hostname <host>
+  note: limit: whole run owed - on this loaded machine the cockpit suite did not finish (board.test.ts killed at 600 s); of its forge and pull request tests 54 passed, among them all six of this ticket, 10 others ran into the 5 s test timeout, among them "in a fork, ahead counts against the parent's default branch", and the file ended with one unhandled rejection; cause not proven, the teamlead runs the whole suite over the merged state before the release
+  note: limit: a dotted alias in front of a self-hosted GitLab (code.work to gitlab.example.com) is recognised as GitLab, but glab still gets the alias as address; drawn on purpose in definition-of-done item 4
+  note: limit: only plain ssh is asked; core.sshCommand or GIT_SSH_COMMAND with a config of its own is not read
+  note: elsewhere: core/pr/forge.go:68 namedBy looks for github.com and gitlab in the whole URL, path included, so git@gitlab.com:group/github.com-mirror.git is taken for GitHub; the same matching stood in core/pr/pr.go and reap.sh before this change
+test-verdict: "pass: no whole suite (teamlead's rule); core/pr, internal/wintrap, core/shipped, internal/cli PR|Roles|Documented, core/role reap/land/pr/shipped tests green, go vet also for windows; cockpit: every test passed, some only when repeated because they timed out under load; behaviour run with a made-up ssh config: github, altssh.gitlab.com and gitlab.com aliases found, unknown host, no ssh and no origin exit 3, gh failing exits 1; DoD 1-5 checked in the tree; the change writes nothing, so no two writers"
+hunt-verdict: "pass: bughunt done at c34455ddb, 0 change, 0 pre-existing; 1 pre-existing note from round 1 for the person (forge read from the whole URL, path included)"
+round: 6
+back-from: review
 back-by: lane
 back-count: 1
+review-verdict: "accept: the diff meets all five criteria and no blocker was found; go tests of core/pr, core/role (forge, reap, land, pr role), internal/cli (roles, pr) and wintrap pass, and so do this ticket's own cockpit tests; whole cockpit run owed"
+review-round: 5
+review-verdict-gaps: |-
+  note: edge: fix-now: class: a glab api path behind an ssh alias - core/role/builtin/jaira-role-pr/SKILL.md:190 makes <owner/repo> "https://<host>/<owner/repo>" for glab everywhere below, but the glab api lines (from "Name the project as <owner/repo> with its slash written %2F") need the bare project path, else projects/https:%2F%2F... is asked; fix: say in point 3 that the address form is for --repo only, and that a glab api path takes the bare path with --hostname <host>
+  note: limit: whole run owed - on this loaded machine the cockpit suite did not finish (board.test.ts killed at 600 s); of its forge and pull request tests 54 passed, among them all six of this ticket, 10 others ran into the 5 s test timeout, among them "in a fork, ahead counts against the parent's default branch", and the file ended with one unhandled rejection; cause not proven, the teamlead runs the whole suite over the merged state before the release
+  note: limit: a dotted alias in front of a self-hosted GitLab (code.work to gitlab.example.com) is recognised as GitLab, but glab still gets the alias as address; drawn on purpose in definition-of-done item 4
+  note: limit: only plain ssh is asked; core.sshCommand or GIT_SSH_COMMAND with a config of its own is not read
+  note: elsewhere: core/pr/forge.go:68 namedBy looks for github.com and gitlab in the whole URL, path included, so git@gitlab.com:group/github.com-mirror.git is taken for GitHub; the same matching stood in core/pr/pr.go and reap.sh before this change
+review-check: |-
+  1. In the repository run: go build -o /tmp/jaira-zk ./cmd/jaira
+  2. Make a test repository: git init /tmp/zk && git -C /tmp/zk remote add origin git@github.com:me/app.git
+  3. Run: /tmp/jaira-zk -C /tmp/zk roles forge   -> prints "github git@github.com:me/app.git", the address unchanged
+  4. On a machine whose ~/.ssh/config has a Host alias for GitHub (the server has github-jaira), run: git -C /tmp/zk remote set-url origin github-jaira:me/app.git
+  5. Run step 3 again   -> prints "github https://github.com/me/app", not the alias
+  6. Run: git -C /tmp/zk config jaira.forge gitlab, then step 3 again   -> starts with "gitlab": the setting wins
+  7. Run: git -C /tmp/zk config --unset jaira.forge && git -C /tmp/zk remote set-url origin nowhere:me/app.git, then step 3 again   -> "neither GitHub nor GitLab", and echo $? prints 3
+  8. No alias at hand? go test ./core/pr -run TestForgeOf covers steps 3 to 7
+stop-after-fix: "true"
 ---
 
 # Ein ssh-Alias in origin (github-jaira:...) wird als GitHub oder GitLab erkannt
@@ -106,3 +126,12 @@ back-count: 1
 - **2026-12-24 19:01 · Sascha** — hunt report: 1 finding, 1 change (blocker), a note on ZK21KT | read as a diff since 369d73e73: forge.go, forge_test.go; no other file changed since; callers in reap.sh, land.sh, roles.go, register.tsx only looked up | not checked: a live GitLab or GitHub Enterprise, real ssh (a stub was used), the test suite was not run; the hunter had opened the whole ticket before reading the role, so not blind
 - **2026-12-24 19:01 · Sascha** — bughunt: done at 52c429e9d - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/pr/forge.go core/pr/forge_test.go core/pr/pr.go core/pr/remote.go core/release/notes/ZK21KT.md core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/scripts/land.sh core/role/forge_test.go core/role/pr_round_test.go core/role/reap_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/roles.go
 - **2026-12-24 19:02 · Sascha** — after hunt 4: the forge is read off the ssh host, then origin's own words, then --default; TestForgeOfNeverLosesAForge crosses 8 host names, 10 HostNames, jaira.forge and --default against that order, and found the sibling case github.com-work -> gitlab.example.com.
+- **2026-12-24 19:02 · Sascha** — waiting: bug hunt round 5 (background agent) since 19:02
+- **2026-12-24 19:05 · Sascha** — teamlead 2026-12-24: every go test with -p 2, the hunter's too; after hunt round 5 mere edges are noted as limits and the ticket goes to review
+- **2026-12-24 19:23 · Sascha** — hunt report: 0 findings | read as a diff since 52c429e9d: core/pr/forge.go, core/pr/forge_test.go; no other file changed since | ran: go test -p 2 ./core/pr/ (ok) and jaira roles forge --json built from HEAD on 15 origin/HostName/jaira.forge/--default combinations, stub ssh on PATH; seen again, already noted, not new: a dotted alias of a GitLab of its own (github.com-work to gitlab.example.com) keeps its address, and the forge is still read off the path too (work:g/gitlab-ci.git to ghe.example.com is gitlab without jaira.forge) | not checked: a live GitLab or GitHub Enterprise, real ssh, the other test packages; the hunter had opened the whole ticket before reading the role, so not blind
+- **2026-12-24 19:23 · Sascha** — bughunt: done at c34455ddb - 0 findings (0 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/pr/forge.go core/pr/forge_test.go core/pr/pr.go core/pr/remote.go core/release/notes/ZK21KT.md core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/scripts/land.sh core/role/forge_test.go core/role/pr_round_test.go core/role/reap_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/roles.go
+- **2026-12-24 19:24 · Sascha** — waiting: review (fresh agent) since 19:24
+- **2026-12-24 20:10 · Sascha** — teamlead 2026-12-24: after the review's verdict merge upstream/master (d56027b87, #316) in - conflict only in docs/COMMANDS.md -, run the docs test (internal/cli TestEveryCommandIsDocumented), push to origin
+- **2026-12-24 20:37 · Sascha** — review: done at c34455ddb
+- **2026-12-24 20:37 · Sascha** — review: fix-now: core/role/builtin/jaira-role-pr/SKILL.md:190 - the https://<host>/<owner/repo> form is for glab --repo only; say that a glab api path (projects/<owner%2Frepo>) takes the bare project path, with --hostname <host>. Then refresh core/shipped/shipped.sha256. Nothing else is asked for.
+- **2026-12-24 20:38 · Sascha** — stop-after-fix set by the worker: the fix is one paragraph of the role's text

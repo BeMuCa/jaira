@@ -187,8 +187,10 @@ day a different forge.
 2. **`repo`** is how you name `origin` to `gh` and `glab`, never the raw remote
    URL: neither tool knows an ssh alias.
 3. **`host` is usually empty.** Where it is not, the tool has to be told it
-   too: `--hostname <host>` on every `api` call, and `<owner/repo>` below is
-   `<host>/<owner/repo>` for `gh`, `https://<host>/<owner/repo>` for `glab`.
+   too: `--hostname <host>` on every `api` call, and after `--repo` or
+   `repo view` `<owner/repo>` below is `<host>/<owner/repo>` for `gh`,
+   `https://<host>/<owner/repo>` for `glab`. A path of `glab api`
+   (`projects/<owner%2Frepo>/...`) keeps the bare project path.
 4. **Exit 3, `no_forge`** — a forge on a domain of its own, say
    `git.example.de`. Do not guess: a guessed tool fails against the
    wrong forge, and a guessed tool that authenticates against the wrong project
