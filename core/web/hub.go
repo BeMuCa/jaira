@@ -29,8 +29,8 @@ const (
 
 // Handle is one opened project.
 type Handle struct {
-	// Server is the project's own: it holds the store, the sync state and the
-	// phones of this project and of no other.
+	// Server is the project's own: it holds the store, the sync state and what
+	// phones asked for in this project and in no other.
 	Server *Server
 	// Waiting counts what waits there for the person 'jaira web' runs as.
 	// problem says why the count may be short, err why there is none.

@@ -1,7 +1,7 @@
 ---
 id: 01MAKNP806DQ2JN12FHRP2KEE6
 title: Ein Handy wird einmal registriert und entscheidet in allen Projekten von jaira web
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,10 +20,15 @@ related: []
 follows: 01MAKNP3FGBRC45JF4BTP0HR0G
 commits: []
 created-at: 2026-12-24T09:21:36Z
-updated-at: 2026-12-24T11:11:50Z
+updated-at: 2026-12-24T11:16:42Z
 updated-by: Sascha
 claimed-by: NVV6MG-868569
 claimed-at: 2026-12-24T10:41:01Z
+outcome-what: "Handys und Einmalcode liegen einmal je Rechner (~/.jaira/phone), die Schlange je Projekt unter dessen key; jede Unterschrift nennt das Projekt; alte Registrierungen je Projekt werden uebernommen; die Seite haelt eine Sitzung fuer alle Projekte"
+outcome-why: "Ein Handy war nur in dem Projekt bekannt, in dem es registriert wurde; mit mehreren Projekten auf einer Seite haette man sich je Projekt neu registriert und entsperrt"
+outcome-resolves: "Ein Code, eine Registrierung, ein Face ID fuer alle Projekte; eine Entscheidung gilt nur im unterschriebenen Projekt; rm, Sperren und Ablauf gelten ueberall. Geprueft: gleichzeitige Uebernahme, Abbruch mittendrin (erst schreiben, dann loeschen), unlesbare alte Datei, doppelte Namen und Schluessel"
+review-summary: none
+review-gaps: "zwei Kommentare angepasst, die noch je Projekt registrierte Handys beschrieben (hub.go, passkey.ts); sonst nichts: die Sonderablage fuer Boards in Unterordnern und storeOf/clear je Projekt fielen schon mit der Aenderung weg"
 ---
 
 # Ein Handy wird einmal registriert und entscheidet in allen Projekten von jaira web

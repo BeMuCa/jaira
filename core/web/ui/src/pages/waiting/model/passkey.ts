@@ -61,7 +61,7 @@ export async function register(host: string, code: string, challenge: ArrayBuffe
     publicKey: {
       rp: { id: host, name: 'jaira' },
       // A random user: a phone keeps one passkey per user and site, and a
-      // second board behind the same name must not replace the first.
+      // second registration must not replace the first.
       user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'jaira', displayName: 'jaira' },
       challenge,
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
