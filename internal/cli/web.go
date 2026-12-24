@@ -239,7 +239,13 @@ func webRefused() []string {
 // fetch brings and raises the notifications, so the page's fetch and a typed
 // one cannot drift apart, and this long-running process holds no lock across
 // the network round trip.
+//
+// While another worktree's fetch runs it starts none: that one brings the same
+// refs, and the page fetches again a minute later.
 func fetchInChild(root string) error {
+	if refs.FetchRunning() {
+		return nil
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err

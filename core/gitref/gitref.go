@@ -25,9 +25,12 @@ package gitref
 
 import (
 	"bytes"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"os/exec"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -309,6 +312,59 @@ func (r *Repo) ReadMilestone(key string) (file string, content []byte, sha strin
 	return file, content, sha, nil
 }
 
+// MilestoneOnRef is a milestone as its ref carries it: see ReadMilestone.
+type MilestoneOnRef struct {
+	Key, File, SHA string
+	Content        []byte
+}
+
+// ReadMilestones is ReadMilestone for every milestone ref there is, sorted by
+// key, in three git invocations however many there are. A ref that does not
+// carry exactly one .md file is left out.
+func (r *Repo) ReadMilestones() ([]MilestoneOnRef, error) {
+	hashes, err := r.listHashes(MilestonePrefix)
+	if err != nil {
+		return nil, err
+	}
+	keys := slices.Sorted(maps.Keys(hashes))
+	specs := make([]string, len(keys))
+	for i, key := range keys {
+		specs[i] = hashes[key] + "^{tree}"
+	}
+	trees, err := r.catFile(specs)
+	if err != nil {
+		return nil, err
+	}
+	var out []MilestoneOnRef
+	var blobs []string
+	for i, key := range keys {
+		if file, blob, ok := soleEntry(trees[i], len(hashes[key])/2); ok {
+			out = append(out, MilestoneOnRef{Key: key, File: file, SHA: hashes[key]})
+			blobs = append(blobs, blob)
+		}
+	}
+	contents, err := r.catFile(blobs)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Content = contents[i]
+	}
+	return slices.DeleteFunc(out, func(m MilestoneOnRef) bool { return m.Content == nil }), nil
+}
+
+// soleEntry is soleMarkdown for a tree object as cat-file --batch prints it —
+// "<mode> <name>\x00<hash>" for each entry, the hash as hashLen raw bytes —
+// with the blob the one file is.
+func soleEntry(tree []byte, hashLen int) (file, blob string, ok bool) {
+	head, hash, found := bytes.Cut(tree, []byte{0})
+	_, name, named := bytes.Cut(head, []byte(" "))
+	if !found || !named || len(hash) != hashLen || !bytes.HasSuffix(name, []byte(".md")) {
+		return "", "", false
+	}
+	return string(name), hex.EncodeToString(hash), true
+}
+
 // soleMarkdown reads the output of 'ls-tree -z --name-only' over a milestone
 // commit: the one .md file it carries. -z because without it git quotes a
 // name with a space or a non-ASCII letter, and a name somebody gave a file by
@@ -571,36 +627,53 @@ func (r *Repo) Delete(id, lease string) error {
 	return nil
 }
 
-// ReadMany returns the ticket files carried by many refs, in two git
-// invocations rather than two per ticket.
+// ReadMany returns the ticket files carried by many refs, each as the commit
+// hashes names for it holds it (ListHashes), in one git invocation. A ref whose
+// commit carries no such file is missing from the answer.
 //
 // Measured on this project: reading a hundred tickets one at a time costs
 // about a quarter of a second, almost all of it process startup, while one
 // cat-file --batch pass is not measurable. The board reads every ticket on
 // every refresh, so the per-ticket shape would grow into the one thing this
 // tool must never be — slow to open.
-func (r *Repo) ReadMany(ids []string) (map[string][]byte, error) {
+func (r *Repo) ReadMany(ids []string, hashes map[string]string) (map[string][]byte, error) {
+	specs := make([]string, len(ids))
+	for i, id := range ids {
+		specs[i] = hashes[id] + ":" + id + ".md"
+	}
+	contents, err := r.catFile(specs)
+	if err != nil {
+		return nil, err
+	}
 	out := make(map[string][]byte, len(ids))
-	if len(ids) == 0 {
+	for i, id := range ids {
+		if contents[i] != nil {
+			out[id] = contents[i]
+		}
+	}
+	return out, nil
+}
+
+// catFile reads many objects in one git invocation, in the order of specs. One
+// that is missing or ambiguous is nil, an empty one is not.
+func (r *Repo) catFile(specs []string) ([][]byte, error) {
+	out := make([][]byte, len(specs))
+	if len(specs) == 0 {
 		return out, nil
 	}
-	var in strings.Builder
-	for _, id := range ids {
-		fmt.Fprintf(&in, "%s:%s.md\n", RefName(id), id)
-	}
-	stdout, _, err := r.run(in.String(), "cat-file", "--batch")
+	stdout, _, err := r.run(strings.Join(specs, "\n")+"\n", "cat-file", "--batch")
 	if err != nil {
 		if errors.Is(err, ErrNoGit) {
 			return nil, err
 		}
 		return nil, fmt.Errorf("gitref: cat-file --batch: %w", err)
 	}
-	// Each answer is "<sha> blob <size>\n<size bytes>\n", or a line ending in
+	// Each answer is "<sha> <type> <size>\n<size bytes>\n", or a line ending in
 	// "missing" for a ref that has gone. Parsing by the declared size rather
 	// than by scanning for the next header is what makes a ticket containing
 	// the word "blob" harmless.
 	rest := stdout
-	for _, id := range ids {
+	for i := range specs {
 		nl := strings.IndexByte(rest, '\n')
 		if nl < 0 {
 			break
@@ -615,7 +688,7 @@ func (r *Repo) ReadMany(ids []string) (map[string][]byte, error) {
 		if _, err := fmt.Sscanf(fields[2], "%d", &size); err != nil || size > len(rest) {
 			break
 		}
-		out[id] = []byte(rest[:size])
+		out[i] = []byte(rest[:size])
 		rest = rest[size:]
 		rest = strings.TrimPrefix(rest, "\n")
 	}
@@ -625,8 +698,10 @@ func (r *Repo) ReadMany(ids []string) (map[string][]byte, error) {
 // ListHashes is List with the commit each ref points at, in one git invocation.
 // A ref's commit hash is its content's address, so a caller that remembers the
 // hash it last decoded knows without reading anything whether the ticket changed.
-func (r *Repo) ListHashes() (map[string]string, error) {
-	out, err := r.value("for-each-ref", "--format=%(objectname) %(refname)", Prefix)
+func (r *Repo) ListHashes() (map[string]string, error) { return r.listHashes(Prefix) }
+
+func (r *Repo) listHashes(prefix string) (map[string]string, error) {
+	out, err := r.value("for-each-ref", "--format=%(objectname) %(refname)", prefix)
 	if err != nil {
 		return nil, err
 	}
@@ -636,7 +711,7 @@ func (r *Repo) ListHashes() (map[string]string, error) {
 		if !ok {
 			continue
 		}
-		if name := strings.TrimPrefix(ref, Prefix); name != ref && name != "" {
+		if name := strings.TrimPrefix(ref, prefix); name != ref && name != "" {
 			hashes[name] = hash
 		}
 	}

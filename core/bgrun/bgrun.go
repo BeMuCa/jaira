@@ -40,6 +40,11 @@ type Task struct {
 	// background job last ran is this machine's business.
 	Stamp string
 
+	// Lock is the file the run holds while it works (Hold), or "" for a task
+	// that may run twice at once. While it is held the task is not started, and
+	// not stamped either, so the next command asks again.
+	Lock string
+
 	// DisableEnv is the environment variable that turns the task off, and is
 	// also handed to the child as its recursion guard.
 	DisableEnv string
@@ -116,7 +121,7 @@ func (t Task) Due() bool {
 // Spawn stamps the task and starts a detached child, without waiting. It is a
 // no-op when the task is not due, so a caller is one line.
 func (t Task) Spawn() {
-	if !t.Due() {
+	if !t.Due() || (t.Lock != "" && Held(t.Lock)) {
 		return
 	}
 	if err := t.Write(Mark{RanAt: time.Now().UTC()}); err != nil {

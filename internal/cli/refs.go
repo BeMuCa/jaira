@@ -40,6 +40,7 @@ func attachRefs(s *ticket.Store) {
 	refs.IsMine = func(assignee string) bool {
 		return assignee != "" && coreidentity.IsMe(s.Root, assignee)
 	}
+	refs.WhoIsMe = func() func(string) bool { return coreidentity.Matcher(s.Root) }
 	refs.Name = shownName
 	s.Recorder = refs
 	// And the same syncer supplies what the board can see without having a

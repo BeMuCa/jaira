@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -79,6 +80,16 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 			if err := refs.Usable(); err != nil {
 				return fail(ExitError, "no_remote",
 					"this board does not carry tickets on refs: %v", err)
+			}
+			if background {
+				// Whoever started this one looked already; two that looked in
+				// the same instant are told apart here. The wait is for such a
+				// look, which holds the lock for a moment.
+				release, ok := refs.HoldFetch(200 * time.Millisecond)
+				if !ok {
+					return nil
+				}
+				defer release()
 			}
 			// Sent before read, for every worktree of this clone: a write that
 			// found no network is what makes the remote's answer wrong.
