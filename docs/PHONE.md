@@ -28,6 +28,8 @@ on decides in all of them too. If you do not want that, remove it:
 
 Keep a Claude Code session with the jaira cockpit open in each such project: it
 carries out what you decide there, and nothing of another project.
+Two boards in one git repository show the same tickets, epics and counts, as
+`jaira list` does; what you sign for one board is still refused in the other.
 
 ## Use it
 
