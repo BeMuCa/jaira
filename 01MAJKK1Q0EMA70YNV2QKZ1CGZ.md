@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T01:00:42Z
+updated-at: 2026-12-24T01:00:46Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -82,6 +82,7 @@ review-check: |-
   proof: core/web/waiting.go Holds, internal/cli/web_phone.go standOf/workCommit, decide.ts carried; TestATicketThatMovedOnIsNotDecidedAbout; decide.test.ts 'a ticket that changes under the marks' und 'what became of a decision, and a cockpit that is not there'
 - [x] Ohne --allow-host und ohne registrierten Passkey aendert sich an jaira web nichts; Hilfe, Release-Notiz und kurze Anleitung nennen auch die bekannte Grenze (jaira move --force)
   proof: TestWithoutAllowHostThereIsNoPhone, TestAllowHostReadsAndNeverWrites unveraendert gruen; docs/PHONE.md 'What does not', core/release/notes/KZ1CGZ.md, Hilfe in internal/cli/web.go
+- [ ] Registrieren und Entsperren rufen Face ID direkt in einem Tippen auf, ohne dazwischen auf das Netz zu warten (Safari); Test (Entscheidung Teamlead 2026-12-24)
 
 ## Options
 
