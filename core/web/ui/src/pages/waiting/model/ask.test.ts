@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inReach, askPayload, keyOf, readerOf, settled, unsent, type Answer, type Asked } from './ask.ts';
+import { inReach, askPayload, keyOf, readerOf, settled, stepText, unsent, type Answer, type Asked } from './ask.ts';
 import { sign, type Open } from './passkey.ts';
 
 const pressed: Asked = { id: 'a', kind: 'explain', at: 100, isSent: true, state: 'asking', answer: '' };
@@ -80,4 +80,12 @@ test('what is signed names what it is and its project', async () => {
   const signed = await sign({ session: {}, signer: pair.privateKey } as Open, 'ask', 'shop-1a2b3c', payload);
   const holds = (as: string, project = 'shop-1a2b3c') => crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pair.publicKey, Uint8Array.from(atob(signed.signature), (c) => c.charCodeAt(0)), new TextEncoder().encode(`jaira-${as}-v2\n${project}\n${payload}`));
   assert.deepEqual([await holds('ask'), await holds('decision'), await holds('ask', 'tool-1a2b3c')], [true, false, false]);
+});
+
+test('a button names its step from the press on, before anything answered', () => {
+  const now = { ...pressed, isSent: false };
+  assert.equal(stepText(now, 'explaining…'), 'sending…');
+  const sent = settled({ ...now, isSent: true }, got({}), 101, 'shop');
+  assert.equal(stepText(sent, 'explaining…'), 'waiting for the cockpit…');
+  assert.equal(stepText(settled(sent, got({ state: 'taken' }), 102, 'shop'), 'explaining…'), 'explaining…');
 });

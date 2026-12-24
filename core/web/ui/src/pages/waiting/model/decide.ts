@@ -81,9 +81,21 @@ export interface PhoneInfo {
 
 export const isOnItsWay = (d: Decided | undefined) => d?.state === 'waiting' || d?.state === 'taken';
 
-// The cockpit asks every ten seconds, the first time within a minute.
+// The cockpit looks at least every ten seconds, the first time within a minute.
 const COCKPIT_GONE_S = 150;
 export const isCockpitGone = (p: PhoneInfo) => p.cockpit === undefined || p.now - Date.parse(p.cockpit) / 1000 > COCKPIT_GONE_S;
+
+// What Execute says from the touch on: isSending is the page's own, the rest
+// what became of the decision last sent about the ticket. isOver: it moved the
+// ticket, which the list on the page still shows for a moment.
+export function executeText(isSending: boolean, last: Decided | undefined, isOver: boolean): string {
+  if (isSending) return 'sending…';
+  if (last?.state === 'waiting') return 'sent, waiting for the cockpit…';
+  if (last?.state === 'taken') return 'the cockpit is carrying it out…';
+  return isOver ? 'done' : 'Execute';
+}
+// readAt: when the list was asked for, on the computer's clock.
+export const isMovedSince = (last: Decided | undefined, readAt: number) => last?.state === 'done' && last.moved && Date.parse(last.received) / 1000 >= readAt;
 
 export function decidedText(d: Decided, isGone: boolean, project: string): string {
   switch (d.state) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { carried, choicesOf, decidedText, isCockpitGone, marksOf, outcomeOf, payloadOf, planOf, type Choice, type Decided } from './decide.ts';
+import { carried, choicesOf, decidedText, executeText, isCockpitGone, isMovedSince, marksOf, outcomeOf, payloadOf, planOf, type Choice, type Decided } from './decide.ts';
 import { normalCode } from './passkey.ts';
 import { cardsOf, type Answer } from './waiting.ts';
 
@@ -147,4 +147,18 @@ test('what was sent about a ticket is over once its own decision is, not an olde
   assert.equal(outcomeOf([older, d('A', '2026-01-02T10:00:00.5Z', 'done', true)], 'A', at), true);
   // Refused, then decided from elsewhere: what was typed here was not carried out.
   assert.equal(outcomeOf([d('A', '2026-01-02T10:00:00.5Z', 'done', false), d('A', '2026-01-02T10:05:00Z', 'done', true)], 'A', at), false);
+});
+
+test('Execute names its step from the press on, and is not offered again while the list still shows the ticket', () => {
+  const last = (over: Partial<Decided>): Decided => ({ ticket: 'A', state: 'waiting', received: '2026-12-24T12:00:10Z', moved: false, text: '', ...over });
+  const at = Date.parse('2026-12-24T12:00:00Z') / 1000;
+  const label = (d: Decided | undefined, isSending = false, readAt = at) => executeText(isSending, d, isMovedSince(d, readAt));
+  assert.equal(label(undefined), 'Execute');
+  assert.equal(label(undefined, true), 'sending…');
+  assert.match(label(last({})), /waiting for the cockpit/);
+  assert.match(label(last({ state: 'taken' })), /carrying it out/);
+  assert.equal(label(last({ state: 'done', moved: true })), 'done');
+  // Not moved, or back on a list read since: it may be decided again.
+  assert.equal(label(last({ state: 'done' })), 'Execute');
+  assert.equal(label(last({ state: 'done', moved: true }), false, at + 20), 'Execute');
 });

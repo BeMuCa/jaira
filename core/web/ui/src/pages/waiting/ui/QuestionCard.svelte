@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Asked } from '../model/ask';
+  import { stepText, type Asked } from '../model/ask';
   import { answerOf, drafted, isChanged, looked, NO_TICKET, recommendedOf, type Draft, type Question } from '../model/question';
   import { waited } from '../model/waiting';
 
@@ -36,7 +36,7 @@
       <button onclick={() => (draft = looked(question, draft))}>I have looked</button>
     </div>
   {/if}
-  <button class="send" disabled={isOver || changed || answer === ''} onclick={() => onsend(answer)}>{asked?.state === 'asking' ? 'sending…' : 'Send answer'}</button>
+  <button class="send" disabled={isOver || changed || answer === ''} onclick={() => onsend(answer)}>{asked?.state === 'asking' ? stepText(asked, 'passing it on…') : 'Send answer'}</button>
   {#if asked && asked.state !== 'asking'}<p class="outcome" class:error={asked.state === 'failed'} role="status">{asked.answer}</p>{/if}
 </article>
 

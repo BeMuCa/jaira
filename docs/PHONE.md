@@ -40,7 +40,11 @@ Two boards in one git repository show the same tickets, epics and counts, as
   one. Without it, `/waiting` opens the project `jaira web` was started in, or
   the one used last.
 - The line above Execute says what will happen, in the cockpit's words.
-- After Execute the page says what became of it. Without a running cockpit the
+- Every button says at once that your press arrived, and then what is going on:
+  sending, waiting for the cockpit, or what the cockpit is doing.
+- After Execute the page says that the ticket moved as soon as it did. What the
+  cockpit does after that - notes, the next worker, the pull request - goes on by
+  itself; what came of it replaces that line. Without a running cockpit the
   decision waits, until the 12 hours are over; the page says that too.
 - If the ticket changed since you saw it (lane, notes, review, a new commit),
   nothing is done, and the page says so.
@@ -51,9 +55,14 @@ Two boards in one git repository show the same tickets, epics and counts, as
   uses. Execute always writes the original words onto the ticket.
 - **Explain** beside a review note shows in one sentence why the note matters,
   the one the cockpit's Acceptance pane shows for it.
-- Both are answered by the open cockpit, which takes a press within about two
-  seconds while the page is open and unlocked. Without one the page says so
-  after 20 seconds, and the button works again.
+- The open cockpit makes both ready before you press: once a phone is
+  registered it asks the small model about each of the first 20 tickets that wait
+  for you, once per change of a ticket. The unlocked page fetches that every
+  minute, and a press then shows it at once. What is not ready yet is asked when
+  you press.
+- The cockpit takes a press within about two seconds while the page is open and
+  unlocked, Execute too. Without one the page says so after 20 seconds, and
+  Translate and Explain work again.
 - **The questions of your chats**, the list the cockpit shows as "Waiting for
   you", stand above the tickets, read anew every minute. Tap an option (the
   recommended one has a green border) or type your own answer, then press **Send

@@ -130,9 +130,17 @@ func TestAPhonesDecisionReachesTheCockpitAndItsAnswerThePhone(t *testing.T) {
 	if got := b.last(); got.State != phone.Waiting {
 		t.Fatalf("without a cockpit: %+v", got)
 	}
+	// The look for asks says that one waits, until it is taken.
+	waits := func() any { return jsonOf(t, b.dir, "web", "asks", "take")["decision_waits"] }
+	if waits() != true {
+		t.Fatal("a waiting decision was not named")
+	}
 	got := b.take()
 	if got == nil || got["ticket"] != ticket.Handle(b.id) || got["typed"] != "typed" {
 		t.Fatalf("take = %v", got)
+	}
+	if waits() != false {
+		t.Fatal("a taken decision was named as waiting")
 	}
 	if again := b.take(); again != nil {
 		t.Fatalf("taken twice: %v", again)

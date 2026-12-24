@@ -546,7 +546,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       return { value: { exitCode: 1, stdout: '', stderr: 'jaira: ticket file is locked', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (cmd === 'jaira' && args[0] === 'dod' && args[2] === w.dodFails) return { value: { exitCode: 3, stdout: '', stderr: 'jaira: the board is locked', isStdoutTruncated: false, isStderrTruncated: false } }
-    if (cmd === 'jaira' && args[0] === 'web' && args[1] === 'asks' && args[2] === 'take') return ok(JSON.stringify({ ask: w.phoneAsks?.shift() ?? null }))
+    if (cmd === 'jaira' && args[0] === 'web' && args[1] === 'asks' && args[2] === 'take') return ok(JSON.stringify({ ask: w.phoneAsks?.shift() ?? null, decision_waits: (w.decisions?.length ?? 0) > 0 }))
     if (cmd === 'jaira' && args[0] === 'web' && args[1] === 'asks' && (e.init?.stdin ?? '').length > (w.answerFits ?? Infinity)) throw new Error('refused')
     if (cmd === 'jaira' && args[0] === 'web' && args[2] === 'take') return ok(JSON.stringify({ phones: w.phones ?? 0, decision: w.decisions?.shift() ?? null, page_open_file: PAGE_OPEN }))
     if (cmd === 'jaira' && args[0] === 'whoami') return ok(w.me === undefined ? '' : JSON.stringify(w.me))
@@ -559,11 +559,12 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       return { value: { exitCode: w.showExit[args[1]!]!, stdout: '', stderr: 'jaira: show failed', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (cmd === 'jaira' && args[0] === 'show') {
-      const status = (w.tickets.find(x => (x as { handle: string }).handle === args[1]) as { status?: string } | undefined)?.status
+      const row = w.tickets.find(x => (x as { handle: string }).handle === args[1]) as { status?: string } | undefined
+      const status = row?.status
       const isListed = [w, ...Object.values(w.boards)].some(b => b.tickets.some(x => (x as { handle: string }).handle === args[1]))
       const disk = args[1] === (w.diskId ?? 'MG677R') ? w.disk[here] : undefined
       const file = disk === 'ref-only' ? {} : { path: `${e.init?.cwd ?? ''}/.jaira/tickets/01${args[1]}-cache-key.md` }
-      return ok((w.warns ? `${OLDER}\n` : '') + JSON.stringify({ handle: args[1], filed_away: isListed ? '' : `/repo/.jaira/logbook/x/01M21PJ9TQZGG6XTHCPA${args[1]}-x.md`, body: w.bodies[args[1]!] ?? '', ...(status !== undefined ? { status, board: '' } : {}), ...w.shows[args[1]!], 'on-ref-only': disk === 'ref-only', 'behind-ref': disk === 'behind', ...file }))
+      return ok((w.warns ? `${OLDER}\n` : '') + JSON.stringify({ ...row, handle: args[1], filed_away: isListed ? '' : `/repo/.jaira/logbook/x/01M21PJ9TQZGG6XTHCPA${args[1]}-x.md`, body: w.bodies[args[1]!] ?? '', ...(status !== undefined ? { status, board: '' } : {}), ...w.shows[args[1]!], 'on-ref-only': disk === 'ref-only', 'behind-ref': disk === 'behind', ...file }))
     }
     if (cmd === 'git' && args[0] === 'rev-parse' && args[1] === '--abbrev-ref') return w.originHead === undefined ? { value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } } : ok(`${w.originHead}\n`)
     if (cmd === 'git' && args[0] === 'rev-parse') return ok('/repo/.git\n')
@@ -10016,7 +10017,8 @@ describe('a decision signed on a phone', () => {
     const w = await phone($, on, [decided()])
     expect(moves(w)).toEqual(['done'])
     expect(ran(w, 'jaira', 'note', 'MG677R').some(r => r[3]!.startsWith('Accepted from signoff:'))).toBe(true)
-    expect(told(w).map(x => [x.id, x.moved])).toEqual([[ID, true]])
+    // Once as it moved, once with what followed.
+    expect(told(w).map(x => [x.id, x.moved])).toEqual([[ID, true], [ID, true]])
     expect(told(w)[0]!.text).toContain('MG677R')
   })
 
@@ -10062,9 +10064,45 @@ describe('a decision signed on a phone', () => {
     expect(moves(w)).toEqual(['done'])
   })
 
-  test('two decisions are carried out one after the other, each answered', async ($, on) => {
-    const w = await phone($, on, [decided(), decided({ id: 'b'.repeat(32), ticket: 'K7P2QX', choices: [], typed: 'Popup' })])
-    expect(told(w).map(x => x.moved)).toEqual([true, true])
+  const SECOND = decided({ id: 'b'.repeat(32), ticket: 'K7P2QX', choices: [], typed: 'Popup' })
+  test('two decisions are both carried out, each answered', async ($, on) => {
+    const w = await phone($, on, [decided(), SECOND])
+    expect(new Set(told(w).map(x => x.id))).toEqual(new Set([ID, 'b'.repeat(32)]))
+    expect(told(w).every(x => x.moved)).toBe(true)
+  })
+
+  // 46EQD5: what follows the move holds up neither the page nor the next.
+  test('the page hears of the move before the work that follows it, and the next decision does not wait for that', async ($, on) => {
+    const w = await phone($, on, [decided(), SECOND])
+    const at = (...head: string[]) => w.ran.findIndex(r => head.every((x, i) => r[i] === x))
+    const done = at('jaira', 'web', 'decisions', 'done', ID)
+    expect(done).toBeGreaterThan(at('jaira', 'move', 'MG677R', '--to', 'done', '--force'))
+    expect(done).toBeLessThan(at('jaira', 'note', 'MG677R'))
+    expect(told(w).find(x => x.id === ID)!.text).toContain('left signoff')
+    expect(at('jaira', 'move', 'K7P2QX')).toBeLessThan(w.ran.findIndex(r => r[1] === 'note' && r[3]?.startsWith('cockpit: accepted by the person')))
+    // What the rest came to replaces that, each under its own ticket.
+    expect(told(w).filter(x => x.id === ID).at(-1)!.text).toContain('MG677R accepted')
+    expect(told(w).filter(x => x.id !== ID).at(-1)!.text).toContain('K7P2QX')
+    expect(told(w).filter(x => x.id !== ID).at(-1)!.text).not.toContain('MG677R')
+  })
+
+  test('what is lost after the move is still said on the phone', async ($, on) => {
+    const w = await phone($, on, [decided()], w => { w.noteFails = true })
+    expect(told(w).at(-1)).toMatchObject({ id: ID, moved: true })
+    expect(told(w).at(-1)!.text).toContain('ticket file is locked')
+  })
+
+  test('only its own ticket is read before the move, once', async ($, on) => {
+    const w = await phone($, on, [])
+    w.decisions = [decided()]
+    const from = w.ran.length
+    await w.clock.advance(10_000)
+    await w.clock.settle()
+    const ranNow = w.ran.slice(from)
+    const before = ranNow.slice(0, ranNow.findIndex(r => r[1] === 'move' && !r.includes('--dry-run'))).filter(r => r[0] === 'jaira').map(r => r.slice(1, 3).join(' '))
+    expect(before.filter(x => /^(list|boards|next)/.test(x))).toEqual([])
+    expect(before.filter(x => x.startsWith('show'))).toEqual(['show MG677R'])
+    expect(before).toContain('move MG677R')
   })
 
   test('with a phone the queue is asked every ten seconds, without one once a minute', async ($, on) => {
@@ -10102,7 +10140,9 @@ describe('Translate and Explain on a phone', () => {
   // The page looked just now.
   const look = (w: World) => void w.files.set(PAGE_OPEN, JSON.stringify(new Date(w.clock.now()).toISOString()))
   // A cockpit that knows of a phone, the page open on it.
-  async function open($: Test$, on: On, set: (w: World) => void = () => {}) {
+  // isAhead: with a model that answers from the start, so that everything is
+  // made ready; without, each test sees what a press asks for itself.
+  async function open($: Test$, on: On, set: (w: World) => void = () => {}, isAhead = false) {
     const w = world(on, { herdr: true })
     w.tickets = [TICKET, HUMAN]
     w.phones = 1
@@ -10111,9 +10151,15 @@ describe('Translate and Explain on a phone', () => {
     w.translations = { 'cache key': 'Cache-Schluessel', 'a key per branch': 'ein Schluessel je Branch', [EDGE]: 'Kein Test.' }
     w.reason = 'Unwichtig: es fehlt nur ein Test.'
     set(w)
+    const { reason, modelDown } = w
+    if (!isAhead) Object.assign(w, { reason: undefined, modelDown: true })
     await startSession($)
     await w.clock.advance(60_000)
     await w.clock.settle()
+    if (!isAhead) {
+      Object.assign(w, { reason, modelDown, modelCalls: 0 })
+      w.reasonPrompts.length = 0
+    }
     return w
   }
   async function press(w: World, ...asks: unknown[]) {
@@ -10136,6 +10182,73 @@ describe('Translate and Explain on a phone', () => {
     await pane.press({ key: 'translate-MG677R' })
     expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('Cache-Schluessel')
     expect(w.modelCalls).toBe(1)
+  })
+
+  test('a press reads its own ticket and no board', async ($, on) => {
+    const w = await open($, on)
+    const from = w.ran.length
+    await press(w, ask('translate'), ask('explain', { id: 'b'.repeat(32) }))
+    const reads = w.ran.slice(from).filter(r => r[0] === 'jaira' && r[1] !== 'web').map(r => r.slice(1, 3).join(' '))
+    expect(reads.filter(x => !/^(show MG677R|lanes)/.test(x))).toEqual([])
+    expect(told(w).map(x => x.ok)).toEqual([true, true])
+  })
+
+  test('a decision that waits is taken with the next look for asks', async ($, on) => {
+    const w = await open($, on)
+    w.decisions = [{ id: 'c'.repeat(32), ticket: 'MG677R', choices: [{ text: EDGE, choice: 'accept' }], seen: [], typed: '' }]
+    await press(w)
+    expect(ran(w, 'jaira', 'move', 'MG677R').length).toBeGreaterThan(0)
+  })
+
+  // 46EQD5: ready before anybody presses.
+  const minute = async (w: World) => {
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+  }
+  const calls = (w: World) => w.modelCalls + w.reasonPrompts.length
+  test('translation and explanations are made ahead, once, and handed over without a call', async ($, on) => {
+    const w = await open($, on, () => {}, true)
+    await minute(w)
+    const made = calls(w)
+    expect(w.reasonPrompts).toHaveLength(1)
+    await minute(w)
+    expect(calls(w)).toBe(made)
+    await press(w, ask('prepared', { ticket: '' }), ask('translate', { id: 'b'.repeat(32) }), ask('explain', { id: 'c'.repeat(32) }))
+    expect(calls(w)).toBe(made)
+    const said = JSON.parse(told(w).find(x => x.id === 'a'.repeat(32))!.answer)
+    expect(said.MG677R.texts).toMatchObject(w.translations!)
+    expect(said.MG677R.reasons).toEqual({ [EDGE]: w.reason })
+  })
+
+  test('a ticket that changed is made ready anew', async ($, on) => {
+    const w = await open($, on, () => {}, true)
+    await minute(w)
+    const made = w.reasonPrompts.length
+    w.tickets = [{ ...TICKET, updated_at: '2026-12-24T12:00:00Z', review: { verdict: 'approve', gaps: 'note: edge: another' } }, HUMAN]
+    await minute(w)
+    expect(w.reasonPrompts.length).toBe(made + 1)
+  })
+
+  test('a call that failed ahead is not repeated each minute, only by the press', async ($, on) => {
+    const w = await open($, on, w => { w.modelDown = true }, true)
+    await minute(w)
+    const made = w.modelCalls
+    await minute(w)
+    expect(w.modelCalls).toBe(made)
+    w.modelDown = false
+    await press(w, ask('translate'))
+    expect(told(w)[0]!.ok).toBe(true)
+  })
+
+  test('without a phone, and in a worker, nothing is made ahead', async ($, on) => {
+    const w = await open($, on, w => { w.phones = 0 }, true)
+    await minute(w)
+    expect(calls(w)).toBe(0)
+    await $.prompt.submit({ text: '/jaira-worker MG677R', origin: { kind: 'composer' }, wait: false })
+    w.phones = 1
+    await minute(w)
+    await minute(w)
+    expect(calls(w)).toBe(0)
   })
 
   test('Explain gives the sentence the pane shows: same prompt, same store', async ($, on) => {

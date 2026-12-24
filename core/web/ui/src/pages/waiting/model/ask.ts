@@ -3,14 +3,15 @@
 // code, and the page shows the answer.
 import { t } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
 
-export type Kind = 'translate' | 'explain' | 'questions' | 'answer' | 'explain-ticket' | 'discuss';
+export type Kind = 'translate' | 'explain' | 'prepared' | 'questions' | 'answer' | 'explain-ticket' | 'discuss';
 export const LABELS = { translate: t.translate, translating: t.translating, original: t.original, explain: t.explain, explaining: t.explaining, explainAll: t.explainAll, discuss: t.discuss };
 // What an ask of these starts goes on whether or not the page hears of it.
 const ACTS: ReadonlySet<Kind> = new Set<Kind>(['answer', 'explain-ticket', 'discuss']);
 
 // One press. at is this phone's clock, in seconds; answer is what the cockpit
-// said, or why there is nothing. lostAt is since when jaira web did not answer.
-export interface Asked { id: string; kind: Kind; at: number; lostAt?: number; isSent: boolean; state: 'asking' | 'done' | 'failed'; answer: string }
+// said, or why there is nothing. lostAt is since when jaira web did not answer;
+// isTaken once a cockpit is at it.
+export interface Asked { id: string; kind: Kind; at: number; lostAt?: number; isSent: boolean; isTaken?: boolean; state: 'asking' | 'done' | 'failed'; answer: string }
 
 // POST /api/asks/answers.
 export interface Answer { id: string; state: 'waiting' | 'taken' | 'done'; ok: boolean; answer: string }
@@ -59,10 +60,17 @@ export function settled(a: Asked, answers: readonly Answer[] | string, now: numb
   switch (found?.state) {
     case 'done': return found.ok ? { ...a, state: 'done', answer: found.answer } : failed(found.answer);
     case 'waiting': return age < (isAct ? ACT_TAKEN_S : TAKEN_S) ? going : failed(notTaken(project));
-    case 'taken': return age < (isAct ? ACT_ANSWERED_S : ANSWERED_S) ? going : failed(`The cockpit took it and gave no answer; ${again}`);
+    case 'taken': return age < (isAct ? ACT_ANSWERED_S : ANSWERED_S) ? { ...going, isTaken: true } : failed(`The cockpit took it and gave no answer; ${again}`);
     default: return failed(`The answer is not on file any more; ${again}`);
   }
 }
+
+// What a button says while its press is on the way, from the touch on: the page
+// knows each step without waiting for the next. doing is what the cockpit does.
+export const stepText = (a: Asked, doing: string) => (!a.isSent ? 'sending…' : a.isTaken ? doing : 'waiting for the cockpit…');
+
+// A press answered on the spot, by what the page has already.
+export const answered = (kind: Kind, id: string, at: number, answer: string): Asked => ({ id, kind, at, isSent: true, state: 'done', answer });
 
 // Where a press is kept on the page. of tells two of one kind on one ticket
 // apart: the note, the question, or for a translation the ticket's stand, so

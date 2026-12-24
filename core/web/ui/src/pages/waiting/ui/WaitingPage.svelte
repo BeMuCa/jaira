@@ -6,9 +6,10 @@
   import { clock } from '@/shared/lib';
   import { fetchAnswers, fetchPhone, sendAsk, sendDecision } from '../api/phone';
   import { fetchWaiting } from '../api/waiting';
-  import { askPayload, inReach, keyOf, lookPayload, readerOf, settled, unsent, type Answer, type Asked, type Kind } from '../model/ask';
-  import { carried, decidedText, isCockpitGone, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked, type PhoneInfo } from '../model/decide';
+  import { answered, askPayload, inReach, keyOf, lookPayload, readerOf, settled, unsent, type Answer, type Asked, type Kind } from '../model/ask';
+  import { carried, decidedText, isCockpitGone, isMovedSince, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked, type PhoneInfo } from '../model/decide';
   import * as passkey from '../model/passkey';
+  import { reasonOn, translationOf, type Prepared } from '../model/prepared';
   import { draftOf, NO_TICKET, questionKey, questionsIn, replyText, type Draft, type Question } from '../model/question';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
   import DecideForm from './DecideForm.svelte';
@@ -20,7 +21,7 @@
 
   const REFRESH_MS = 60_000;
   // While a decision is on its way, what became of it is asked for sooner.
-  const DECIDED_MS = 3_000;
+  const DECIDED_MS = 1_500;
   const DECIDED_SHOWN = 5;
   const TABS: [Show, string][] = [['all', 'All'], ['acceptance', 'Acceptance'], ['questions', 'Questions']];
 
@@ -46,6 +47,7 @@
   let loads = 0;
   async function load() {
     const n = ++loads;
+    const from = Date.now() / 1000;
     try {
       const [answer, sync] = await Promise.all([fetchWaiting(), fetchSync(), readPhone()]);
       if (n !== loads) return;
@@ -53,6 +55,7 @@
       // sit under a finger on its way to Execute.
       if (open !== undefined) chosen = open;
       cards = cardsOf(answer);
+      listedAt = from + ahead;
       for (const c of cards) marks[c.key] = carried(marks[c.key], c, open === c.key || !!typed[c.key]?.trim());
       // Marks and words stay through a refusal and a change, and go with the ticket.
       for (const key of Object.keys(marks)) if (!cards.some((c) => c.key === key)) { delete marks[key]; delete typed[key]; }
@@ -66,7 +69,7 @@
     }
     now = Date.now();
     // Not behind a locked screen: nobody would fetch the answer.
-    if (until !== undefined && document.visibilityState === 'visible') void askQuestions();
+    if (until !== undefined && document.visibilityState === 'visible') askAhead();
   }
 
   // Deciding on this phone. phone stays undefined where nobody can: the page
@@ -74,6 +77,8 @@
   let phone = $state<PhoneInfo>();
   // The computer's clock less this phone's, in seconds: signatures go by it.
   let ahead = 0;
+  // When the list on screen was asked for, on the computer's clock.
+  let listedAt = $state(0);
   const session = passkey.sessionOf(passkey.store);
   // The next session's key, made before the tap that asks for Face ID.
   let ready = $state.raw<passkey.Ready>();
@@ -124,7 +129,7 @@
     const o = await session.read((s) => here() < s.expires && !!phone?.phones.includes(s.phone));
     until = o?.session.expires;
     // What the cockpit answered is read only with Face ID.
-    if (!o) { asks = {}; questions = undefined; sentAnswers = {}; }
+    if (!o) { asks = {}; questions = undefined; sentAnswers = {}; prepared = {}; }
     // Whoever finds the session over makes the next key: Unlock works at once.
     if (!o && phone) ready = await passkey.readyToOpen(here() + phone.session_seconds);
     return o;
@@ -179,7 +184,7 @@
     let next: Asked;
     try {
       const o = await readSession();
-      if (!o) { isLockedOut = kind !== 'questions'; return; }
+      if (!o) { isLockedOut = kind !== 'questions' && kind !== 'prepared'; return; }
       await sendAsk(await passkey.sign(o, 'ask', project.key, askPayload(kind, ticket, text, a.id, here())));
       next = { ...a, isSent: true };
     } catch (e) {
@@ -198,6 +203,8 @@
       for (const q of questions) drafts[questionKey(q)] ??= draftOf(q);
       for (const key of Object.keys(drafts)) if (!questions.some((q) => questionKey(q) === key)) delete drafts[key];
     }
+    // Without it, an older cockpit for one, each press asks as before.
+    if (a.kind === 'prepared' && a.state === 'done') prepared = JSON.parse(a.answer) as Prepared;
     // The list says whether the question is still open.
     if (a.kind === 'answer') void askQuestions();
   }
@@ -209,6 +216,12 @@
   let drafts = $state<Record<string, Draft>>({});
   const QUESTIONS = keyOf('questions', '', '');
   const askQuestions = () => ask('questions', '', '', '');
+  // What the cockpit made ready for Translate and Explain.
+  let prepared = $state.raw<Prepared>({});
+  function askAhead() {
+    void askQuestions();
+    void ask('prepared', '', '', '');
+  }
   // What was answered here, for the outcome of one that left the list.
   let sentAnswers = $state<Record<string, Question>>({});
   const answerKey = (q: Question) => keyOf('answer', '', questionKey(q));
@@ -220,8 +233,16 @@
 
   const translate = (card: Card) => {
     const key = keyOf('translate', card.key, card.stand);
-    if (asks[key]?.state === 'done') delete asks[key];
+    if (asks[key]?.state === 'done') { delete asks[key]; return; }
+    const ready = translationOf(card, prepared);
+    if (ready !== undefined) asks[key] = answered('translate', key, seconds(), ready);
     else void ask('translate', card.key, card.stand, '');
+  };
+  const explain = (card: Card, note: string) => {
+    const ready = reasonOn(card, note, prepared);
+    const key = keyOf('explain', card.key, note);
+    if (ready !== undefined) asks[key] = answered('explain', key, seconds(), ready);
+    else void ask('explain', card.key, note, note);
   };
 
   // Tells the cockpit that an unlocked page is open, so that it takes an ask
@@ -259,7 +280,7 @@
   $effect(() => {
     if (until === undefined) return;
     isLockedOut = false;
-    untrack(() => void askQuestions());
+    untrack(askAhead);
   });
 
   // Asks what became of what was sent, and reads the list again once it is over.
@@ -349,8 +370,8 @@
         decide={until !== undefined && marks[card.key] ? form : undefined} />
       {#snippet form()}
         <DecideForm {card} bind:marks={marks[card.key]!} bind:typed={() => typed[card.key] ?? '', (v) => (typed[card.key] = v)}
-          blocked={isOnItsWay(lastOn(card.key))} onexecute={() => execute(card)}
-          {tr} explained={(note) => asks[keyOf('explain', card.key, note)]} onexplain={(note) => void ask('explain', card.key, note, note)} />
+          last={lastOn(card.key)} isOver={isMovedSince(lastOn(card.key), listedAt)} blocked={isOnItsWay(lastOn(card.key)) || isMovedSince(lastOn(card.key), listedAt)} onexecute={() => execute(card)}
+          {tr} explained={(note) => asks[keyOf('explain', card.key, note)]} onexplain={(note) => explain(card, note)} />
       {/snippet}
     {:else}
       {#if readAt}<p class="empty">{cards.length === 0 ? 'Nothing waits for you.' : 'Nothing of this kind.'}</p>{:else if !error}<p class="empty">Loading…</p>{/if}
