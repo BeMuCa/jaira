@@ -49,9 +49,9 @@ type AskRecord struct {
 
 var askKind = regexp.MustCompile(`^[a-z][a-z-]{0,31}$`)
 
-func verifyAsk(in Signed, phones []Phone, now time.Time) (Ask, error) {
+func verifyAsk(in Signed, project string, phones []Phone, now time.Time) (Ask, error) {
 	var a Ask
-	if err := open(in, askPrefix, phones, now, &a); err != nil {
+	if err := open(in, askPrefix, project, phones, now, &a); err != nil {
 		return Ask{}, err
 	}
 	if !signedID.MatchString(a.ID) || !askKind.MatchString(a.Kind) {
@@ -67,7 +67,7 @@ func (s *Store) SubmitAsk(in Signed) error {
 		return err
 	}
 	now := s.now()
-	a, err := verifyAsk(in, phones, now)
+	a, err := verifyAsk(in, s.Project, phones, now)
 	if err != nil {
 		return err
 	}
@@ -124,7 +124,7 @@ func (s *Store) TakeAsk() (*Ask, error) {
 		if r.State != Waiting {
 			continue
 		}
-		a, err := verifyAsk(r.Signed, phones, now)
+		a, err := verifyAsk(r.Signed, s.Project, phones, now)
 		switch {
 		case err != nil:
 		case a.ID != r.ID:
@@ -173,7 +173,7 @@ func (s *Store) Answers(in Signed) ([]AskRecord, error) {
 		return nil, err
 	}
 	var l Look
-	if err := open(in, lookPrefix, phones, s.now(), &l); err != nil {
+	if err := open(in, lookPrefix, s.Project, phones, s.now(), &l); err != nil {
 		return nil, err
 	}
 	if err := signedNow(l.At, s.now()); err != nil {

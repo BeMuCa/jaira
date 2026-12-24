@@ -45,9 +45,10 @@ export async function open(host: string, phones: readonly string[], { pair, key,
   return { session, signer: pair.privateKey };
 }
 
-// as says what is signed, so that none passes for another.
-export async function sign(o: Open, as: 'decision' | 'ask' | 'look', payload: string) {
-  const signature = base64(await crypto.subtle.sign(ES256, o.signer, utf8(`jaira-${as}-v1\n${payload}`)));
+// as says what is signed and project where it holds, so that none passes for
+// another: the same session signs in every project.
+export async function sign(o: Open, as: 'decision' | 'ask' | 'look', project: string, payload: string) {
+  const signature = base64(await crypto.subtle.sign(ES256, o.signer, utf8(`jaira-${as}-v2\n${project}\n${payload}`)));
   return { payload, signature, session: o.session };
 }
 
@@ -82,9 +83,9 @@ export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16))
 // without ever showing it: a reload does not ask for Face ID again.
 function db<T>(work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   return new Promise((done, failed) => {
-    const opening = indexedDB.open('jaira-phone', 2);
-    // Version 1 kept one session under a name nothing asks for any more; it
-    // goes, or Lock would leave its key behind.
+    const opening = indexedDB.open('jaira-phone', 3);
+    // Older versions kept sessions under names nothing asks for any more; they
+    // go, or Lock would leave their keys behind.
     opening.onupgradeneeded = () => {
       if (opening.result.objectStoreNames.contains('session')) opening.result.deleteObjectStore('session');
       opening.result.createObjectStore('session');
@@ -104,19 +105,17 @@ function db<T>(work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
     };
   });
 }
-// Each project has a session of its own: a phone is registered per project, and
-// a look at another one must not lock this one. clear drops them all.
-export const storeOf = (project: string) => ({
-  keep: (o: Open) => db((s) => s.put(o, project)),
-  kept: () => db<Open | undefined>((s) => s.get(project)),
-  drop: () => db((s) => s.delete(project)),
-  clear: () => db((s) => s.clear()),
-});
+// One session for every project: what is unlocked or locked in one is in all.
+export const store = {
+  keep: (o: Open) => db((s) => s.put(o, 'open')),
+  kept: () => db<Open | undefined>((s) => s.get('open')),
+  drop: () => db((s) => s.delete('open')),
+};
 
 // The open session as this tab has it. The browser's store has the say: what
 // one tab unlocks or locks there holds in all of them. A browser that stores
 // nothing stays open until the page is reloaded.
-export function sessionOf({ keep, kept, drop, clear }: ReturnType<typeof storeOf>) {
+export function sessionOf({ keep, kept, drop }: typeof store) {
   let opened: Open | undefined;
   let isStored = true;
   return {
@@ -133,16 +132,15 @@ export function sessionOf({ keep, kept, drop, clear }: ReturnType<typeof storeOf
       isStored = await keep(o).then(() => true, () => false);
       opened = o;
     },
-    // Locks every project: the phone may be on its way into other hands.
-    // Throws when the keys could not be deleted, and stays open when its own is
-    // among them: a reload would find it again.
+    // Throws when the key could not be deleted, and stays open when this tab
+    // has it from there: a reload would find it again.
     async lock() {
-      // Asked for even when this tab stored nothing: other projects may have.
-      const failure = await clear().then(() => undefined, (e) => `${e?.message ?? e}`);
+      // Asked for even when this tab stored nothing: another may have.
+      const failure = await drop().then(() => undefined, (e) => `${e?.message ?? e}`);
       if (failure !== undefined && isStored) throw new Error(`Still open: the browser did not delete the key (${failure}). Press Lock again, or run 'jaira web phone rm' on the computer.`);
       // Only now: a read of the store under way would have put it back.
       opened = undefined;
-      if (failure !== undefined) throw new Error(`Locked here, but other projects may still be open: the browser did not delete their keys (${failure}). Open one of them and lock it there, or run 'jaira web phone rm' on the computer.`);
+      if (failure !== undefined) throw new Error(`Locked here, but another tab may still be open: the browser did not delete its key (${failure}). Lock it there, or run 'jaira web phone rm' on the computer.`);
     },
   };
 }

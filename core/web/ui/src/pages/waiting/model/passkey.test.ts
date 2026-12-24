@@ -31,8 +31,7 @@ test('Lock: a key that could not be deleted is said, and the page stays open', a
   const s = sessionOf({
     keep: async (o) => { kept = o; return 'open'; },
     kept: async () => kept,
-    drop: async () => { kept = undefined; },
-    clear: async () => { if (isBroken) throw new Error('disk full'); kept = undefined; },
+    drop: async () => { if (isBroken) throw new Error('disk full'); kept = undefined; },
   });
   await s.hold(held('a'));
   await assert.rejects(s.lock(), /Still open: .*disk full/);
@@ -45,7 +44,7 @@ test('Lock: a key that could not be deleted is said, and the page stays open', a
 test('a session is the one in the store, whichever tab wrote it, and ends when it is not valid', async () => {
   let kept: Open | undefined;
   const gone = async () => { kept = undefined; };
-  const store = { keep: async (o: Open) => { kept = o; return 'open'; }, kept: async () => kept, drop: gone, clear: gone };
+  const store = { keep: async (o: Open) => { kept = o; return 'open'; }, kept: async () => kept, drop: gone };
   const [one, two] = [sessionOf(store), sessionOf(store)];
   await one.hold(held('a'));
   assert.equal((await two.read(valid))?.session.key, 'a');
@@ -58,24 +57,23 @@ test('a session is the one in the store, whichever tab wrote it, and ends when i
 
 test('a browser that stores nothing is open until Lock', async () => {
   const no = () => Promise.reject(new Error('no store'));
-  const s = sessionOf({ keep: no, kept: no, drop: no, clear: no });
+  const s = sessionOf({ keep: no, kept: no, drop: no });
   assert.equal(await s.read(valid), undefined);
   await s.hold(held('a'));
   assert.equal((await s.read(valid))?.session.key, 'a');
-  await assert.rejects(s.lock(), /Locked here, but other projects may still be open: .*no store/);
+  await assert.rejects(s.lock(), /Locked here, but another tab may still be open: .*no store/);
   assert.equal(await s.read(valid), undefined);
 });
 
-test('Lock drops the keys of every project, also when this one could not be stored', async () => {
-  const kept = new Map<string, Open>();
+test('Lock ends the session another tab stored, also when this one could store none', async () => {
+  let kept: Open | undefined;
   let isFull = false;
-  const store = (project: string) => sessionOf({
-    keep: async (o) => { if (isFull) throw new Error('disk full'); kept.set(project, o); return 'open'; },
-    kept: async () => kept.get(project),
-    drop: async () => { kept.delete(project); },
-    clear: async () => kept.clear(),
-  });
-  const [shop, tool] = [store('shop'), store('tool')];
+  const store = {
+    keep: async (o: Open) => { if (isFull) throw new Error('disk full'); kept = o; return 'open'; },
+    kept: async () => kept,
+    drop: async () => { kept = undefined; },
+  };
+  const [shop, tool] = [sessionOf(store), sessionOf(store)];
   await shop.hold(held('a'));
   isFull = true;
   await tool.hold(held('b'));

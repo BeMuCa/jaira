@@ -1115,7 +1115,7 @@ grows by one with every send-back (parking in blocked does not count);
 jaira                      open the home screen: your boards, and what each needs
 jaira board                open the board here directly
 jaira web                  the page in the browser, for every project jaira knows: sort tickets into epics, read a ticket and its notes; /waiting: what waits for you
-jaira web phone add        let a phone decide on /waiting (Face ID) for the project in this folder; ls and rm list and remove phones
+jaira web phone add        let a phone decide on /waiting (Face ID) in every project; ls and rm list and remove phones
 jaira pr [<branch>]        where the branch's pull request stands (threads, CI, reviews); --watch follows it line by line
 jaira init                 prepare a repository
 jaira update               re-apply setup after upgrading

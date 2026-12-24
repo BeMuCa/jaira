@@ -109,12 +109,12 @@ proxy on the same machine can pass the page on to a phone:
 Everybody who reaches that proxy can read the boards of every project in the
 switcher; every change that comes through it is refused.
 
-A phone may decide there as well, once 'jaira web phone add', typed in the
-project's folder, registered it for that project: ok, fix or ticket on each
-note, a text, and Execute, as in the cockpit's Acceptance pane. The phone asks
-for Face ID (or its fingerprint or code) once and stays open for 12 hours or
-until "Lock"; every Execute is signed on the phone, for that ticket as it was
-shown and once only. An open cockpit in that project checks the signature
+A phone may decide there as well, once 'jaira web phone add' registered it, for
+every project in the switcher: ok, fix or ticket on each note, a text, and
+Execute, as in the cockpit's Acceptance pane. The phone asks for Face ID (or
+its fingerprint or code) once and stays open for 12 hours or until "Lock", in
+all projects; every Execute is signed on the phone, for that ticket of that
+project as it was shown and once only. An open cockpit in that project checks the signature
 again, carries the decision out and answers on the page; without one the
 decision waits. Known limit: a program running as your user can still call
 'jaira move --force'; the signature protects the page, not the machine.
@@ -257,7 +257,7 @@ func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, er
 	// remote added or renamed, a board that got its repository.
 	state := func() string {
 		r := gitref.Repo{Dir: root, Remote: settings.Load().RemoteFor(root)}
-		return fmt.Sprintf("%s %t %s", r.Remote, r.Usable() == nil, phonesOf(s).Dir)
+		return fmt.Sprintf("%s %t", r.Remote, r.Usable() == nil)
 	}
 	opened := state()
 	s.Actor = coreidentity.Current(root)

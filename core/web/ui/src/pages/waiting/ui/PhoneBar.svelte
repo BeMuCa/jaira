@@ -61,7 +61,7 @@
   {/if}
 {/if}
 {#if info.phones.length === 0 && !info.enrolling}
-  <p class="warn">This phone cannot decide in {project} yet, only read. To register it there, run <code>jaira web phone add</code> in {project} on the computer.</p>
+  <p class="warn">This phone cannot decide yet, only read. To register it for every project, run <code>jaira web phone add</code> on the computer.</p>
 {/if}
 {#if info.enrolling && checked}
   <section>
@@ -69,7 +69,7 @@
   </section>
 {:else if info.enrolling}
   <form onsubmit={check}>
-    <label for="code">Register this phone for {project}: the code from the computer</label>
+    <label for="code">Register this phone for every project: the code from the computer</label>
     <div>
       <input id="code" bind:value={code} required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" />
       <button class="main" disabled={busy}>Check code</button>

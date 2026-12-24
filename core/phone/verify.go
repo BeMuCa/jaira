@@ -6,7 +6,8 @@
 // Two signatures carry a decision. The phone's passkey, which the phone uses
 // only after Face ID, signs a session key and the hour it ends; that key,
 // which the browser never hands out, signs each decision. So the person looks
-// at the phone once and every press after that is still theirs: a program on
+// at the phone once, for every project of this computer, and every press after
+// that is still theirs, for the one project it names: a program on
 // this machine can read everything stored here and still sign nothing.
 //
 // What it does not stop: a program running as the same user can call
@@ -109,11 +110,13 @@ func sessionChallenge(key []byte, expires int64) []byte {
 	return digest("jaira-session-v1\n" + strconv.FormatInt(expires, 10) + "\n" + base64.StdEncoding.EncodeToString(key))
 }
 
-// What a session key signs opens with what it is, so none passes for another.
+// What a session key signs opens with what it is and the project it is for, so
+// none passes for another: one session opens every project, and the same ticket
+// may be in two.
 const (
-	decisionPrefix = "jaira-decision-v1\n"
-	askPrefix      = "jaira-ask-v1\n"
-	lookPrefix     = "jaira-look-v1\n"
+	decisionPrefix = "jaira-decision-v2\n"
+	askPrefix      = "jaira-ask-v2\n"
+	lookPrefix     = "jaira-look-v2\n"
 )
 
 func digest(s string) []byte {
@@ -121,11 +124,11 @@ func digest(s string) []byte {
 	return h[:]
 }
 
-// verify returns the decision s carries, if one of phones signed it and its
-// session still runs.
-func verify(s Signed, phones []Phone, now time.Time) (Decision, error) {
+// verify returns the decision s carries, if one of phones signed it for
+// project and its session still runs.
+func verify(s Signed, project string, phones []Phone, now time.Time) (Decision, error) {
 	var d Decision
-	if err := open(s, decisionPrefix, phones, now, &d); err != nil {
+	if err := open(s, decisionPrefix, project, phones, now, &d); err != nil {
 		return Decision{}, err
 	}
 	if !signedID.MatchString(d.ID) || d.Ticket == "" || d.Stand == "" {
@@ -137,8 +140,8 @@ func verify(s Signed, phones []Phone, now time.Time) (Decision, error) {
 var errUnreadable = refuse("what the page sent cannot be read; reload the page")
 
 // open reads the payload of s into v, if one of phones signed it as what
-// prefix names and its session still runs.
-func open(s Signed, prefix string, phones []Phone, now time.Time, v any) error {
+// prefix names, for project, and its session still runs.
+func open(s Signed, prefix, project string, phones []Phone, now time.Time, v any) error {
 	var by *Phone
 	for i := range phones {
 		if bytes.Equal(phones[i].ID, s.Session.Phone) {
@@ -175,8 +178,8 @@ func open(s Signed, prefix string, phones []Phone, now time.Time, v any) error {
 		return err
 	}
 	// WebCrypto signs as the two numbers side by side, not in ASN.1.
-	if len(s.Signature) != 64 || !ecdsa.Verify(session, digest(prefix+s.Payload), new(big.Int).SetBytes(s.Signature[:32]), new(big.Int).SetBytes(s.Signature[32:])) {
-		return refuse("what the page sent was not signed in this session, or was changed since")
+	if len(s.Signature) != 64 || !ecdsa.Verify(session, digest(prefix+project+"\n"+s.Payload), new(big.Int).SetBytes(s.Signature[:32]), new(big.Int).SetBytes(s.Signature[32:])) {
+		return refuse("what the page sent was not signed in this session for this project, or was changed since; reload the page")
 	}
 	dec := json.NewDecoder(strings.NewReader(s.Payload))
 	dec.DisallowUnknownFields()

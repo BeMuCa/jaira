@@ -14,23 +14,25 @@ only there. With Tailscale:
 
 1. `jaira web --no-open --port 7420 --allow-host <machine>.<tailnet>.ts.net`
 2. `tailscale serve --bg 7420`
-3. `jaira web phone add iPhone`, typed by you at a terminal in the project's
-   folder. It prints a code, valid for 5 minutes and 5 tries.
-4. On the phone open `https://<machine>.<tailnet>.ts.net/waiting`, choose that
-   project at the top, type the code,
+3. `jaira web phone add iPhone`, typed by you at a terminal, in any folder. It
+   prints a code, valid for 5 minutes and 5 tries.
+4. On the phone open `https://<machine>.<tailnet>.ts.net/waiting`, type the code,
    press **Check code**, then **Register with Face ID**.
 5. Press **Unlock with Face ID to decide**.
 
-A phone is registered per project: repeat steps 3 to 5 for each one you want to
-decide in. In the others it can read, and the page says so.
+That is once for this computer: the phone decides in every project of the
+switcher, also in one that joins it later. A phone registered for a single
+project by an older jaira goes on without a new registration, and from the update
+on decides in all of them too. If you do not want that, remove it:
+`jaira web phone rm <name>`.
 
 Keep a Claude Code session with the jaira cockpit open in each such project: it
 carries out what you decide there, and nothing of another project.
 
 ## Use it
 
-- The page stays open for 12 hours, or until you press **Lock**, which locks
-  every project. Each project is unlocked on its own.
+- One Face ID opens every project, for 12 hours or until you press **Lock** in
+  any of them; both end it in all.
 - The project stands in the address: a bookmark or a shared link opens the same
   one. Without it, `/waiting` opens the project `jaira web` was started in, or
   the one used last.
@@ -49,14 +51,17 @@ carries out what you decide there, and nothing of another project.
 - Both are answered by the open cockpit, which takes a press within about two
   seconds while the page is open and unlocked. Without one the page says so
   after 20 seconds, and the button works again.
-- `jaira web phone ls` lists the phones, `jaira web phone rm <name>` removes one.
-  Lost the phone? Remove it: what it signed and nobody carried out is refused.
+- `jaira web phone ls` lists the phones, `jaira web phone rm <name>` removes every
+  one of that name, for all projects; an older jaira may have registered one phone
+  twice. Lost the phone? Remove it: what it signed and nobody carried out is
+  refused, in every project.
 
 ## What protects it
 
 - Face ID signs a key that lives only in the phone's browser and cannot be read
-  out. That key signs every Execute: for one ticket as you saw it, for exactly
-  what you chose, once.
+  out. That key signs every Execute: for one project, for one ticket as you saw
+  it, for exactly what you chose, once. In another project it is refused, even
+  where the same ticket waits.
 - The page's server checks the signature when it arrives; jaira checks it again
   when the cockpit takes the decision.
 - Translate and Explain are signed the same way, each press once, and their

@@ -12,25 +12,29 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/phone"
+	"github.com/BeMuCa/jaira/core/project"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
 
-// phonesOf is the project's phones and what they asked for: one set for every
-// worktree, so the cockpit finds what 'jaira web' filed whichever checkout each
-// runs in. A board below the top of its repository is a project of its own and
-// has its own: in one queue, the cockpit of either would take what was decided
-// for the other.
-func phonesOf(s *ticket.Store) *phone.Store {
-	dir := s.RepoStateDir()
-	root := s.RealRoot()
-	if below, err := filepath.Rel(gitwt.Top(root), root); err == nil && below != "." {
-		dir = filepath.Join(dir, "boards", web.ProjectKey(filepath.ToSlash(below)))
+// phones are those that may decide on this computer, in every project alike.
+func phones() *phone.Registry {
+	r := &phone.Registry{}
+	if file := settings.Path(); file != "" {
+		r.Home = filepath.Dir(file)
 	}
-	return &phone.Store{Dir: filepath.Join(dir, "phone")}
+	return r
+}
+
+// phonesOf is what phones asked for in the project s belongs to: one queue for
+// every worktree, so the cockpit finds what 'jaira web' filed whichever
+// checkout each runs in, and none for two boards. It goes by the name the page
+// has the project under, which every signature is over.
+func phonesOf(s *ticket.Store) *phone.Store {
+	return &phone.Store{Registry: phones(), Project: web.ProjectKey(project.Board(s.Root))}
 }
 
 func newWebPhoneCmd() *cobra.Command {
@@ -39,8 +43,9 @@ func newWebPhoneCmd() *cobra.Command {
 		Short: "Let a phone decide on the page: register one, list them, remove one",
 		Long: `The phones that may press Execute on the page 'jaira web --allow-host <name>'
 serves at /waiting. 'add' prints a one-time code; type it there on the phone,
-which then makes a passkey (Face ID, fingerprint or the phone's code). docs/PHONE.md
-walks through it.`,
+which then makes a passkey (Face ID, fingerprint or the phone's code). A phone
+decides in every project the page shows, so once is enough and any folder will
+do. docs/PHONE.md walks through it.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
@@ -55,15 +60,11 @@ there. Only at a terminal: an agent's shell is refused.`,
 			if !atATerminal() {
 				return fail(ExitValidation, "needs_human", "a phone is registered by a person at a terminal; run 'jaira web phone add' there yourself")
 			}
-			s, err := openStore()
-			if err != nil {
-				return err
-			}
 			name := "phone"
 			if len(args) == 1 {
 				name = args[0]
 			}
-			code, err := phonesOf(s).NewCode(name)
+			code, err := phones().NewCode(name)
 			if err != nil {
 				return phoneFail(err)
 			}
@@ -75,39 +76,31 @@ there. Only at a terminal: an agent's shell is refused.`,
 		Short: "List the registered phones",
 		Args:  noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			s, err := openStore()
-			if err != nil {
-				return err
-			}
-			phones, err := phonesOf(s).Phones()
+			found, err := phones().Phones()
 			if err != nil {
 				return err
 			}
 			if g.jsonOut {
-				arr := make([]map[string]any, 0, len(phones))
-				for _, p := range phones {
+				arr := make([]map[string]any, 0, len(found))
+				for _, p := range found {
 					arr = append(arr, map[string]any{"name": p.Name, "host": p.Host, "added": p.Added})
 				}
 				return emit(cmd.OutOrStdout(), map[string]any{"phones": arr})
 			}
-			if len(phones) == 0 {
+			if len(found) == 0 {
 				fmt.Fprintln(cmd.OutOrStdout(), "No phone is registered; 'jaira web phone add' registers one.")
 			}
-			for _, p := range phones {
+			for _, p := range found {
 				fmt.Fprintf(cmd.OutOrStdout(), "  %-20s %s   since %s\n", p.Name, p.Host, p.Added.Local().Format("2006-01-02 15:04"))
 			}
 			return nil
 		},
 	}, &cobra.Command{
 		Use:   "rm <name>",
-		Short: "Remove a phone; what it signed and nobody carried out yet is refused",
+		Short: "Remove every phone of that name, for all projects; what it signed and nobody carried out yet is refused",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			s, err := openStore()
-			if err != nil {
-				return err
-			}
-			if err := phonesOf(s).Remove(args[0]); err != nil {
+			if err := phones().Remove(args[0]); err != nil {
 				return phoneFail(err)
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Removed %s.\n", args[0])

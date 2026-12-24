@@ -57,11 +57,11 @@ test('two notes, two tickets and a ticket that changed are presses of their own'
 });
 
 // core/phone reads exactly these fields and refuses any other.
-test('what is signed names what it is', async () => {
+test('what is signed names what it is and its project', async () => {
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
   const payload = askPayload('explain', 'T', 'note: a', 'a', 5);
   assert.deepEqual(JSON.parse(payload), { id: 'a', kind: 'explain', ticket: 'T', text: 'note: a', at: 5 });
-  const signed = await sign({ session: {}, signer: pair.privateKey } as Open, 'ask', payload);
-  const holds = (as: string) => crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pair.publicKey, Uint8Array.from(atob(signed.signature), (c) => c.charCodeAt(0)), new TextEncoder().encode(`jaira-${as}-v1\n${payload}`));
-  assert.deepEqual([await holds('ask'), await holds('decision')], [true, false]);
+  const signed = await sign({ session: {}, signer: pair.privateKey } as Open, 'ask', 'shop-1a2b3c', payload);
+  const holds = (as: string, project = 'shop-1a2b3c') => crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pair.publicKey, Uint8Array.from(atob(signed.signature), (c) => c.charCodeAt(0)), new TextEncoder().encode(`jaira-${as}-v2\n${project}\n${payload}`));
+  assert.deepEqual([await holds('ask'), await holds('decision'), await holds('ask', 'tool-1a2b3c')], [true, false, false]);
 });

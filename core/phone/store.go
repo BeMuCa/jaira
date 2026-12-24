@@ -1,26 +1,13 @@
 package phone
 
 import (
-	"bytes"
-	"crypto/rand"
-	"crypto/subtle"
-	"encoding/base32"
-	"encoding/json"
-	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 	"time"
-
-	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 const (
-	// CodeFor and codeTries bound how long a one-time code can be guessed at.
-	CodeFor   = 5 * time.Minute
-	codeTries = 5
 	// keepFor is how long a decision stays on file: past the end of every
 	// session that could have signed it, so its id cannot be used again.
 	keepFor = 2 * SessionFor
@@ -29,226 +16,24 @@ const (
 	UnclearAfter = 10 * time.Minute
 )
 
-// Store is the registered phones, the open code, the decisions and the asks of
-// one repository, in Dir.
+// Store is the decisions and the asks of one project, and the Registry whose
+// phones sign them. It lies beside the registry, under the project's name.
 type Store struct {
-	Dir string
-	// Now is the clock, for tests; nil is time.Now.
-	Now func() time.Time
-}
-
-func (s *Store) now() time.Time {
-	if s.Now != nil {
-		return s.Now()
-	}
-	return time.Now()
+	*Registry
+	// Project names the project as the page does (web.ProjectKey), which makes
+	// it a directory name too. Every signature is over it.
+	Project string
 }
 
 func (s *Store) path(name ...string) string {
-	return filepath.Join(append([]string{s.Dir}, name...)...)
+	return filepath.Join(append([]string{s.Home, "phone", "projects", s.Project}, name...)...)
 }
 
-func (s *Store) lock() (func(), error) {
-	for _, dir := range []string{"decisions", "asks"} {
-		if err := os.MkdirAll(s.path(dir), 0o700); err != nil {
-			return nil, err
-		}
-	}
-	return ticket.LockFile(s.path(".lock"))
-}
+func (s *Store) lock() (func(), error) { return lockIn(s.path()) }
 
-// read fills v from a file; a missing one leaves it as it is.
-func (s *Store) read(v any, name ...string) error {
-	b, err := ticket.ReadAtomic(s.path(name...))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err == nil {
-		err = json.Unmarshal(b, v)
-	}
-	if err != nil {
-		return fmt.Errorf("%s: %w", s.path(name...), err)
-	}
-	return nil
-}
+func (s *Store) read(v any, name ...string) error { return readFile(s.path(name...), v) }
 
-func (s *Store) write(v any, name ...string) error {
-	b, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
-		return err
-	}
-	return ticket.WriteAtomic(s.path(name...), append(b, '\n'))
-}
-
-// Phones lists the registered phones, the oldest first.
-func (s *Store) Phones() ([]Phone, error) {
-	var out []Phone
-	return out, s.read(&out, "phones.json")
-}
-
-// Remove takes a phone out. What it signed and nobody carried out yet is
-// refused from then on.
-func (s *Store) Remove(name string) error {
-	unlock, err := s.lock()
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	phones, err := s.Phones()
-	if err != nil {
-		return err
-	}
-	for i, p := range phones {
-		if p.Name == name {
-			return s.write(append(phones[:i:i], phones[i+1:]...), "phones.json")
-		}
-	}
-	return refuse("no phone is called %q", name)
-}
-
-type code struct {
-	Name    string    `json:"name"`
-	Hash    []byte    `json:"hash"`
-	Expires time.Time `json:"expires"`
-	Tries   int       `json:"tries"`
-}
-
-// NewCode opens the registration of one phone under name and returns the code
-// to type there. It replaces a code still open.
-func (s *Store) NewCode(name string) (string, error) {
-	name = strings.TrimSpace(name)
-	if name == "" || len(name) > 40 {
-		return "", refuse("a phone needs a name of at most 40 characters")
-	}
-	unlock, err := s.lock()
-	if err != nil {
-		return "", err
-	}
-	defer unlock()
-	phones, err := s.Phones()
-	if err != nil {
-		return "", err
-	}
-	for _, p := range phones {
-		if p.Name == name {
-			return "", refuse("a phone called %q is registered already; remove it or take another name", name)
-		}
-	}
-	raw := make([]byte, 5)
-	if _, err := rand.Read(raw); err != nil {
-		return "", err
-	}
-	plain := base32.StdEncoding.EncodeToString(raw)
-	if err := s.write(code{Name: name, Hash: digest(plain), Expires: s.now().Add(CodeFor)}, "code.json"); err != nil {
-		return "", err
-	}
-	return plain[:4] + "-" + plain[4:], nil
-}
-
-// Enrolling reports whether a code is open.
-func (s *Store) Enrolling() bool {
-	var c code
-	return s.read(&c, "code.json") == nil && c.Name != "" && s.now().Before(c.Expires)
-}
-
-// normalCode is a code as it was made, however the person typed it.
-func normalCode(typed string) string {
-	return strings.ToUpper(strings.NewReplacer("-", "", " ", "").Replace(typed))
-}
-
-// openCode is the open code if typed is it. A wrong one counts as a try. The
-// caller holds the lock.
-func (s *Store) openCode(typed string) (code, error) {
-	var c code
-	if err := s.read(&c, "code.json"); err != nil {
-		return code{}, err
-	}
-	if c.Name == "" || !s.now().Before(c.Expires) {
-		return code{}, refuse("no code is open; run 'jaira web phone add' on the computer")
-	}
-	if subtle.ConstantTimeCompare(digest(normalCode(typed)), c.Hash) == 1 {
-		return c, nil
-	}
-	if c.Tries++; c.Tries >= codeTries {
-		if err := s.closeCode(); err != nil {
-			return code{}, err
-		}
-		return code{}, refuse("wrong code, and the last try; run 'jaira web phone add' again")
-	}
-	if err := s.write(c, "code.json"); err != nil {
-		return code{}, err
-	}
-	return code{}, refuse("wrong code, %d tries left", codeTries-c.Tries)
-}
-
-func (s *Store) closeCode() error {
-	err := os.Remove(s.path("code.json"))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	return err
-}
-
-// CheckCode says whether typed is the open code, so that a phone makes no
-// passkey for a wrong one. The code stays open.
-func (s *Store) CheckCode(typed string) error {
-	unlock, err := s.lock()
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	_, err = s.openCode(typed)
-	return err
-}
-
-// Registration is a new passkey as the browser returned it.
-type Registration struct {
-	Code       string `json:"code"`
-	ID         []byte `json:"id"`
-	Key        []byte `json:"key"`
-	AuthData   []byte `json:"auth_data"`
-	ClientData []byte `json:"client_data"`
-}
-
-// Register adds the phone r describes, for pages under host, and closes the
-// code. It returns the phone's name.
-func (s *Store) Register(r Registration, host string) (string, error) {
-	unlock, err := s.lock()
-	if err != nil {
-		return "", err
-	}
-	defer unlock()
-	c, err := s.openCode(r.Code)
-	if err != nil {
-		return "", err
-	}
-	if err := checkClient(r.ClientData, "webauthn.create", registerChallenge(normalCode(r.Code)), host); err != nil {
-		return "", err
-	}
-	if err := checkAuth(r.AuthData, host); err != nil {
-		return "", err
-	}
-	if len(r.ID) == 0 || !bytes.Equal(credentialID(r.AuthData), r.ID) {
-		return "", refuse("the passkey's answer cannot be read")
-	}
-	if _, err := parseKey(r.Key); err != nil {
-		return "", err
-	}
-	phones, err := s.Phones()
-	if err != nil {
-		return "", err
-	}
-	for _, p := range phones {
-		if bytes.Equal(p.ID, r.ID) {
-			return "", refuse("this phone is registered already, as %q", p.Name)
-		}
-	}
-	// Closed first: a code must not register two phones, whatever fails here.
-	if err := s.closeCode(); err != nil {
-		return "", err
-	}
-	return c.Name, s.write(append(phones, Phone{Name: c.Name, Host: strings.ToLower(host), ID: r.ID, Key: r.Key, Added: s.now().UTC()}), "phones.json")
-}
+func (s *Store) write(v any, name ...string) error { return writeFile(s.path(name...), v) }
 
 // The states of a decision on file.
 const (
@@ -319,7 +104,7 @@ func (s *Store) Current() ([]Record, error) {
 		if r.State != Waiting {
 			continue
 		}
-		if _, err := verify(r.Signed, phones, s.now()); err != nil {
+		if _, err := verify(r.Signed, s.Project, phones, s.now()); err != nil {
 			all[i].State, all[i].Text = Done, err.Error()
 		}
 	}
@@ -345,7 +130,7 @@ func (s *Store) Submit(in Signed, check Check) error {
 		return err
 	}
 	now := s.now()
-	d, err := verify(in, phones, now)
+	d, err := verify(in, s.Project, phones, now)
 	if err != nil {
 		return err
 	}
@@ -393,7 +178,7 @@ func (s *Store) Take(check Check) (*Decision, error) {
 		if r == nil || err != nil {
 			return nil, err
 		}
-		d, err := verify(r.Signed, phones, s.now())
+		d, err := verify(r.Signed, s.Project, phones, s.now())
 		if err == nil && (d.ID != r.ID || d.Ticket != r.Ticket) {
 			err = refuse("the file does not hold the decision it names")
 		}
@@ -449,12 +234,7 @@ func (s *Store) Finish(id string, moved bool, text string) error {
 }
 
 // Look records that a cockpit is there to take decisions.
-func (s *Store) Look() error {
-	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
-		return err
-	}
-	return s.write(s.now().UTC(), "cockpit.json")
-}
+func (s *Store) Look() error { return s.write(s.now().UTC(), "cockpit.json") }
 
 // LastLook is when a cockpit was last there; zero when never.
 func (s *Store) LastLook() time.Time {

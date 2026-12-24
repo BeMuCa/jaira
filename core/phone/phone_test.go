@@ -16,11 +16,16 @@ const host = "board.example.ts.net"
 
 type clock struct{ at time.Time }
 
+func newStore(t *testing.T, c *clock) *phone.Store {
+	return &phone.Store{Registry: &phone.Registry{Home: t.TempDir(), Now: func() time.Time { return c.at }}, Project: "shop"}
+}
+
 func registered(t *testing.T) (*phone.Store, *phonetest.Device, *clock) {
 	t.Helper()
 	c := &clock{at: time.Date(2026, 12, 24, 1, 0, 0, 0, time.UTC)}
-	s := &phone.Store{Dir: t.TempDir(), Now: func() time.Time { return c.at }}
+	s := newStore(t, c)
 	d := phonetest.New(t, host)
+	d.Project = s.Project
 	code, err := s.NewCode("iPhone")
 	if err != nil {
 		t.Fatal(err)
@@ -294,7 +299,7 @@ func TestARemovedPhoneDecidesNothing(t *testing.T) {
 
 func TestACodeRegistersOnePhoneForAFewMinutesAndTries(t *testing.T) {
 	c := &clock{at: time.Unix(1_800_000_000, 0)}
-	s := &phone.Store{Dir: t.TempDir(), Now: func() time.Time { return c.at }}
+	s := newStore(t, c)
 	d := phonetest.New(t, host)
 	refusedWith(t, s.CheckCode("AAAA-AAAA"), "no code is open")
 	code, err := s.NewCode("iPhone")
@@ -366,6 +371,7 @@ func TestADeadDecisionBlocksNothing(t *testing.T) {
 				t.Fatal(err)
 			}
 			d := phonetest.New(t, host)
+			d.Project = s.Project
 			if _, err := s.Register(d.Registration(code), host); err != nil {
 				t.Fatal(err)
 			}

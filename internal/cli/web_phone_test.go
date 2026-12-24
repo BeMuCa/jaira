@@ -41,6 +41,7 @@ func newPhoneBoard(t *testing.T) *phoneBoard {
 	if err != nil {
 		t.Fatal(err)
 	}
+	b.device.Project = phonesOf(s).Project
 	b.page = (&web.Server{Source: newWebSource(s, refs), AllowHost: phoneHost, Phones: phonesOf(s)}).Handler()
 
 	if out, err := runCLI(t, ada, "web", "phone", "add", "iPhone"); err == nil {

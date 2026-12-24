@@ -38,7 +38,7 @@ func testHub(t *testing.T, roots *[]string, start string) (*Hub, map[string]*fak
 				src = &fakeSource{}
 			}
 			return &Handle{
-				Server:  &Server{Source: src, AllowHost: allowed, Phones: &phone.Store{Dir: t.TempDir()}},
+				Server:  &Server{Source: src, AllowHost: allowed, Phones: &phone.Store{Registry: &phone.Registry{Home: t.TempDir()}, Project: ProjectKey(root)}},
 				Waiting: func() (int, string, error) { return len(root), "", nil },
 			}, nil
 		},

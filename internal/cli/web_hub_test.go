@@ -219,8 +219,7 @@ func TestWebListsKnownProjects(t *testing.T) {
 }
 
 // The page runs for days: a repository, a remote, another remote or none, given
-// to a board after it was opened, counts from the next look on, and so does the
-// place its phones are kept in.
+// to a board after it was opened, counts from the next look on.
 func TestWebFollowsARepositoryThatChanges(t *testing.T) {
 	base := webHome(t)
 	ada := soloBoard(t, base, "ada")
@@ -251,18 +250,6 @@ func TestWebFollowsARepositoryThatChanges(t *testing.T) {
 	gitRun(t, dir, "config", "user.name", "ada")
 	gitRun(t, dir, "config", "user.email", "ada@example.test")
 	try("no-remote", 500, 0)
-	s, err := ticket.At(project.Canonical(dir))
-	if err != nil {
-		t.Fatal(err)
-	}
-	code, err := phonesOf(s).NewCode("late")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var info map[string]any
-	if webGet(t, h, pathOf(dir)+"/api/phone", &info); code == "" || info["enrolling"] != true {
-		t.Errorf("the page looks for phones elsewhere: %v", info)
-	}
 	gitRun(t, dir, "remote", "add", "origin", bare)
 	gitRun(t, dir, "fetch", "--quiet", "origin", "+refs/jaira/*:refs/jaira/*")
 	try("first-remote", 200, 1)
@@ -287,9 +274,10 @@ func TestRefusedWriteNamesItsTreeOnThePage(t *testing.T) {
 }
 
 // Two boards with the very same ticket, in two clones and in one repository
-// below each other: what a phone signs for one is taken by its cockpit alone,
-// and the other's page and cockpit refuse it.
-func TestWhatAPhoneSignsReachesItsProjectOnly(t *testing.T) {
+// below each other, and one phone registered once, in neither's folder: it
+// decides in both, what it signs for one is taken by that one's cockpit alone,
+// and the other's page refuses it. Removed, it decides in neither.
+func TestOnePhoneDecidesInEveryProjectAndEachTimeInOne(t *testing.T) {
 	was := atATerminal
 	atATerminal = func() bool { return true }
 	t.Cleanup(func() { atATerminal = was })
@@ -325,49 +313,126 @@ func TestWhatAPhoneSignsReachesItsProjectOnly(t *testing.T) {
 				}
 				return webDoAs(t, h, phoneHost, pathOf(dir)+path, string(b))
 			}
-			sessions := map[string]phone.Session{}
-			devices := map[string]*phonetest.Device{}
-			for _, dir := range []string{one, two} {
-				d := phonetest.New(t, phoneHost)
-				out, err := runCLI(t, dir, "web", "phone", "add", "iPhone")
-				if err != nil {
-					t.Fatalf("phone add: %v\n%s", err, out)
+			d := phonetest.New(t, phoneHost)
+			out, err := runCLI(t, base, "web", "phone", "add", "iPhone")
+			if err != nil {
+				t.Fatalf("phone add: %v\n%s", err, out)
+			}
+			code := strings.Fields(out)[1]
+			// Typed on the page of one project.
+			if w := post(two, "/api/phone", d.Registration(code)); w.Code != 200 {
+				t.Fatalf("register: %d %s", w.Code, w.Body)
+			}
+			session := d.Open(time.Now().Add(phone.SessionFor))
+			dirs := []string{one, two}
+			n := 0
+			// press signs one decision and one ask about the ticket for dir.
+			press := func(dir string) (decision, ask phone.Signed) {
+				t.Helper()
+				var now web.Waiting
+				webGet(t, h, pathOf(dir)+"/api/waiting", &now)
+				if len(now.Tickets) != 1 || now.Tickets[0].Ticket["id"] != id {
+					t.Fatalf("%s waits with %+v", dir, now)
 				}
-				code := strings.Fields(out)[1]
-				if w := post(dir, "/api/phone", d.Registration(code)); w.Code != 200 {
-					t.Fatalf("register: %d %s", w.Code, w.Body)
+				n++
+				pressed := fmt.Sprintf("%032x", n)
+				d.Project = strings.TrimPrefix(pathOf(dir), "/p/")
+				return d.Sign(session, phone.Decision{ID: pressed, Ticket: id, Commit: now.Tickets[0].Commit, Stand: now.Tickets[0].Stand, At: time.Now().Unix()}),
+					d.Ask(session, phone.Ask{ID: pressed, Kind: "explain", Ticket: id, Text: "x", At: time.Now().Unix()})
+			}
+			taken := func(dir, what, one string) bool {
+				t.Helper()
+				return jsonOf(t, dir, "web", what, "take")[one] != nil
+			}
+			for i, dir := range dirs {
+				other := dirs[1-i]
+				decision, ask := press(dir)
+				for path, signed := range map[string]phone.Signed{"/api/decisions": decision, "/api/asks": ask} {
+					if w := post(other, path, signed); w.Code != 409 || !strings.Contains(w.Body.String(), "for this project") {
+						t.Errorf("%s: signed for the other project: %d %s", path, w.Code, w.Body)
+					}
+					if w := post(dir, path, signed); w.Code != 200 {
+						t.Fatalf("%s: %d %s", path, w.Code, w.Body)
+					}
 				}
-				devices[dir], sessions[dir] = d, d.Open(time.Now().Add(phone.SessionFor))
-			}
-			var now web.Waiting
-			webGet(t, h, pathOf(two)+"/api/waiting", &now)
-			if len(now.Tickets) != 1 || now.Tickets[0].Ticket["id"] != id {
-				t.Fatalf("the copy waits with %+v", now)
-			}
-			d := phone.Decision{ID: strings.Repeat("a", 32), Ticket: id, Commit: now.Tickets[0].Commit, Stand: now.Tickets[0].Stand, At: time.Now().Unix()}
-			signed := devices[two].Sign(sessions[two], d)
-			if w := post(one, "/api/decisions", signed); w.Code != 409 || !strings.Contains(w.Body.String(), "not registered") {
-				t.Errorf("signed for the other project: %d %s", w.Code, w.Body)
-			}
-			if w := post(two, "/api/decisions", signed); w.Code != 200 {
-				t.Fatalf("decide: %d %s", w.Code, w.Body)
-			}
-			ask := devices[two].Ask(sessions[two], phone.Ask{ID: strings.Repeat("b", 32), Kind: "explain", Ticket: id, Text: "x", At: time.Now().Unix()})
-			if w := post(two, "/api/asks", ask); w.Code != 200 {
-				t.Fatalf("ask: %d %s", w.Code, w.Body)
-			}
-			for _, c := range []struct {
-				dir  string
-				want bool
-			}{{one, false}, {two, true}} {
-				if got := jsonOf(t, c.dir, "web", "decisions", "take")["decision"] != nil; got != c.want {
-					t.Errorf("cockpit in %s takes the decision: %v", c.dir, got)
+				for _, c := range []string{other, dir} {
+					if got := taken(c, "decisions", "decision"); got != (c == dir) {
+						t.Errorf("cockpit in %s takes the decision for %s: %v", c, dir, got)
+					}
+					if got := taken(c, "asks", "ask"); got != (c == dir) {
+						t.Errorf("cockpit in %s takes the ask for %s: %v", c, dir, got)
+					}
 				}
-				if got := jsonOf(t, c.dir, "web", "asks", "take")["ask"] != nil; got != c.want {
-					t.Errorf("cockpit in %s takes the ask: %v", c.dir, got)
+				mustCLI(t, dir, "web", "decisions", "done", fmt.Sprintf("%032x", n), "--text=done")
+			}
+			for _, dir := range dirs {
+				decision, _ := press(dir)
+				if w := post(dir, "/api/decisions", decision); w.Code != 200 {
+					t.Fatalf("decide: %d %s", w.Code, w.Body)
+				}
+			}
+			mustCLI(t, base, "web", "phone", "rm", "iPhone")
+			for _, dir := range dirs {
+				if taken(dir, "decisions", "decision") {
+					t.Errorf("%s: a removed phone decided", dir)
+				}
+				decision, _ := press(dir)
+				if w := post(dir, "/api/decisions", decision); w.Code != 409 || !strings.Contains(w.Body.String(), "not registered") {
+					t.Errorf("a removed phone: %d %s", w.Code, w.Body)
 				}
 			}
 		})
+	}
+}
+
+// A phone an older jaira registered for one project decides in all of them
+// after the update, also through the cockpit of a worktree.
+func TestAPhoneRegisteredForOneProjectGoesOn(t *testing.T) {
+	base := webHome(t)
+	ada, grace := soloBoard(t, base, "ada"), soloBoard(t, base, "grace")
+	id := waitsIn(t, grace, "Hers")
+	tree := filepath.Join(base, "grace-tree")
+	gitRun(t, grace, "commit", "--quiet", "--allow-empty", "-m", "x")
+	gitRun(t, grace, "worktree", "add", "--quiet", tree)
+	s, err := ticket.At(project.Canonical(ada))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := phonetest.New(t, phoneHost)
+	in := d.Registration("")
+	b, err := json.Marshal([]phone.Phone{{Name: "iPhone", Host: phoneHost, ID: in.ID, Key: in.Key, Added: time.Now()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(s.RepoStateDir(), "phone", "phones.json")
+	if err := os.MkdirAll(filepath.Dir(old), 0o700); err == nil {
+		err = os.WriteFile(old, b, 0o600)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := testWebHub(t, project.Board(grace))
+	var info web.Phone
+	webGet(t, h, pathOf(grace)+"/api/phone", &info)
+	var now web.Waiting
+	webGet(t, h, pathOf(grace)+"/api/waiting", &now)
+	if len(info.Phones) != 1 || len(now.Tickets) != 1 {
+		t.Fatalf("phones %v, waiting %+v", info.Phones, now)
+	}
+	d.Project = strings.TrimPrefix(pathOf(grace), "/p/")
+	signed := d.Sign(d.Open(time.Now().Add(time.Hour)), phone.Decision{ID: strings.Repeat("a", 32), Ticket: id, Commit: now.Tickets[0].Commit, Stand: now.Tickets[0].Stand, At: time.Now().Unix()})
+	body, err := json.Marshal(signed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := webDoAs(t, h, phoneHost, pathOf(grace)+"/api/decisions", string(body)); w.Code != 200 {
+		t.Fatalf("decide: %d %s", w.Code, w.Body)
+	}
+	if got := jsonOf(t, tree, "web", "decisions", "take"); got["decision"] == nil {
+		t.Fatalf("the cockpit in a worktree takes %v", got)
+	}
+	if out, err := runCLI(t, base, "web", "phone", "ls"); err != nil || strings.Count(out, "iPhone") != 1 {
+		t.Fatalf("ls = %s, %v", out, err)
 	}
 }
 

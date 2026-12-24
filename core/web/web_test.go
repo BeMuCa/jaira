@@ -472,7 +472,7 @@ func TestThePhonesPathsAnswerToAProofOnly(t *testing.T) {
 				r.Header.Set(c.hdr[i], c.hdr[i+1])
 			}
 			w := httptest.NewRecorder()
-			(&Server{Source: &fakeSource{}, AllowHost: c.allow, Phones: &phone.Store{Dir: t.TempDir()}}).Handler().ServeHTTP(w, r)
+			(&Server{Source: &fakeSource{}, AllowHost: c.allow, Phones: &phone.Store{Registry: &phone.Registry{Home: t.TempDir()}, Project: "p"}}).Handler().ServeHTTP(w, r)
 			if w.Code != c.want {
 				t.Fatalf("%d %s; want %d", w.Code, w.Body, c.want)
 			}
@@ -482,7 +482,7 @@ func TestThePhonesPathsAnswerToAProofOnly(t *testing.T) {
 
 // Without --allow-host nothing says a phone could decide, whatever is on file.
 func TestWithoutAllowHostThereIsNoPhone(t *testing.T) {
-	st := &phone.Store{Dir: t.TempDir()}
+	st := &phone.Store{Registry: &phone.Registry{Home: t.TempDir()}, Project: "p"}
 	if _, err := st.NewCode("iPhone"); err != nil {
 		t.Fatal(err)
 	}

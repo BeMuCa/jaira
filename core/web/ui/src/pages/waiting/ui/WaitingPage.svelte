@@ -69,7 +69,7 @@
   let phone = $state<PhoneInfo>();
   // The computer's clock less this phone's, in seconds: signatures go by it.
   let ahead = 0;
-  const session = passkey.sessionOf(passkey.storeOf(untrack(() => project.key)));
+  const session = passkey.sessionOf(passkey.store);
   // The next session's key, made before the tap that asks for Face ID.
   let ready = $state.raw<passkey.Ready>();
   let until = $state<number>();
@@ -148,7 +148,7 @@
       throw new Error('The page is locked; unlock it with Face ID and press Execute again.');
     }
     try {
-      await sendDecision(await passkey.sign(o, 'decision', payload));
+      await sendDecision(await passkey.sign(o, 'decision', project.key, payload));
       sent[card.key] = was;
     } catch (e) {
       // Refused because the ticket changed, mostly: show it as it is now.
@@ -172,7 +172,7 @@
     try {
       const o = await readSession();
       if (!o) return;
-      await sendAsk(await passkey.sign(o, 'ask', askPayload(kind, ticket, text, a.id, here())));
+      await sendAsk(await passkey.sign(o, 'ask', project.key, askPayload(kind, ticket, text, a.id, here())));
       next = { ...a, isSent: true };
     } catch (e) {
       next = { ...a, state: 'failed', answer: (e as Error).message };
@@ -201,7 +201,7 @@
       const open = Object.entries(asks).filter(([, a]) => a.state === 'asking' && a.isSent);
       let got: Answer[] | string;
       try {
-        got = (await fetchAnswers(await passkey.sign(o, 'look', lookPayload(open.map(([, a]) => a.id), here())))).answers;
+        got = (await fetchAnswers(await passkey.sign(o, 'look', project.key, lookPayload(open.map(([, a]) => a.id), here())))).answers;
       } catch (e) {
         got = (e as Error).message;
       }

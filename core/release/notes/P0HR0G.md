@@ -2,4 +2,3 @@
 - Start `jaira web` in any folder and switch at the top of the page between all projects jaira knows, on the phone too: each shows how much waits for you there, or why it cannot be opened; add a missing one with `jaira projects add <path>`.
 - Share or bookmark `/waiting?project=<key>` to open one project; plain `/waiting` opens the one `jaira web` was started in, or the one used last.
 - ! Check who reaches the proxy behind `jaira web --allow-host`: it now shows the boards of every project jaira knows on the machine, not only the one it was started in.
-- ! Run `jaira web phone add` in each further project a phone should decide in, and once more for a board that lies below the top of its git repository: phones and what they sign are kept per project.
