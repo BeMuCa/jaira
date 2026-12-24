@@ -341,8 +341,9 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
   const words = peerText(report) ?? body(report)
   // Without a status line it is the sender's own ticket: a worker writes about
   // others too, and the one it names most is often not its own (WNVF8M). Its
-  // words decide only where the sender carries none that is known.
-  const ticket = statusLineOf(said)?.ticket ?? await senderTicket($, report) ?? ticketOf(said)
+  // words decide only where the sender carries none that is known, and a
+  // handle anywhere in its name where they name none either.
+  const ticket = statusLineOf(said)?.ticket ?? await senderTicket($, report) ?? ticketOf(said) ?? ticketOf(peerName(report))
   if (ticket === undefined) return {}
   const row = { at: new Date().toISOString(), origin: source(report, origin, agent), session: await sessionId($), text: report }
   const follow = () => {

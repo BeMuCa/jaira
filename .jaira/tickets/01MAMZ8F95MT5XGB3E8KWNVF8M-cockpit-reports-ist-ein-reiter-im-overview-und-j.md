@@ -19,19 +19,19 @@ related: []
 follows: 01MAMHS19TA0PY979EXJRQ4TKC
 commits: []
 created-at: 2026-12-24T21:28:05Z
-updated-at: 2026-12-24T23:03:58Z
+updated-at: 2026-12-24T23:08:19Z
 updated-by: Sascha
 claimed-by: NVV6MG-838256
 claimed-at: 2026-12-24T21:28:45Z
 outcome-what: "Reports is the Overview's fourth tab with the number of new reports; the separate window is gone and the band buttons, /cockpit report and /cockpit ticket open that tab. A report without a status line is filed under the sender's ticket: the session's record by address (written from the start line on), else a name with the handle beside its role word, else the text."
 outcome-why: "Reports looked like a tab and opened a second window, and two reports of 2026-12-24 stood under each other's ticket."
 outcome-resolves: "Tab, 80 columns, all paths, the two messages and the four hunt findings are tested. Open: a person looks at the four tabs."
-review-summary: none
+review-summary: "register.tsx sorted(): put ticketOf(peerName(report)) back as the last resort after the text"
 review-gaps: "Removed: two over-long comment lines rewrapped, nothing else to take out; no unused import, no orphaned text (noRoomReports and the cockpit-ticket pane went with the change). Left: reportsTab is the old window's drawing moved, not rewritten; readRecords reads the store once per message of another session, which is rare."
 hunt-verdict: "fail: 4 change findings of e62da2a32, 2 blockers (wrong ticket by stale record, by a name that only looks like a handle)"
 test-verdict: "pass: affected groups green on e62da2a32; whole cockpit suite is the teamlead's"
-round: 2
-back-from: testing
+round: 3
+back-from: critique
 back-by: lane
 back-count: 1
 ---
@@ -90,3 +90,4 @@ back-count: 1
 - **2026-12-24 22:38 · Sascha** — hunt report: 4 findings, all change (2 blockers), notes on WNVF8M | read whole: register.tsx, digest.ts, filter.ts, frame.ts, sessions.ts, overview-pane.tsx, phone-overview.ts; read only as the ticket's diff: texts.ts, types/index.d.ts, README.md, WNVF8M.md, triage.test.ts; board.test.ts only in the parts used; shipped.sha256 not read | not checked: a live /clear, a live cross-session message, how a real session is named. The hunter saw the ticket's goal, outcome and notes once (a full jaira show before the skill was read), so its eyes were not fully fresh
 - **2026-12-24 22:38 · Sascha** — bughunt: done at e62da2a32 - 4 findings (4 change, 0 pre-existing) in 7 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/digest.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/frame.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/phone-overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/sessions.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/WNVF8M.md core/shipped/shipped.sha256
 - **2026-12-24 22:40 · Sascha** — Fix round 1, four hunt findings at the cause: a name counts only beside jaira-worker/dispatcher/role-lane (a handle-shaped word alone proves nothing); the record is written on the start line and a later start line for another ticket replaces what the session carries (a single lane of the same ticket does not); the tab is set before the board read, so a later choice stands; openReports looks for the board as workers() does. waiting: tests of these groups (heavy --small) since 22:40
+- **2026-12-24 23:04 · Sascha** — critique: register.tsx sorted() lost the last resort of before: a name with a handle but no role word ('Worker K7P2QX') where the text names no ticket. 3b97afa2b was committed with that test red (triage.test.ts 'without a ticket in its words, the sender names it'); put ticketOf(peerName) back at the end.
