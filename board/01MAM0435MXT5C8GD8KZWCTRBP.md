@@ -1,7 +1,7 @@
 ---
 id: 01MAM0435MXT5C8GD8KZWCTRBP
 title: "jaira queue verteilt schwere Laeufe nach gemessener Last statt einzeln"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -16,7 +16,7 @@ related: []
 follows: 01MAKPMBPGZG0MQ15F96DPRT1V
 commits: []
 created-at: 2026-12-24T12:23:56Z
-updated-at: 2026-12-24T15:51:57Z
+updated-at: 2026-12-24T16:02:29Z
 updated-by: Sascha
 goal: "Tests, Videos und Builds aller Sessions lasten den Rechner gut aus, ohne ihn zu ueberladen: jaira kennt die Last jeder Art von Lauf und startet nur, was noch hineinpasst."
 claimed-by: NVV6MG-872276
@@ -26,13 +26,13 @@ outcome-what: "jaira queue plans heavy runs by the measured cores and memory of 
 outcome-why: "one line for every heavy run was the bottleneck: small runs waited up to 19 minutes on a machine with free cores"
 outcome-resolves: "all ten items, see their proofs; six of the seven hunt findings fixed at the cause, shared memory left as an edge. Whole -race run owed; macOS and Windows vetted, not run"
 review-summary: none
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 review-gaps: "loads.json goes through ticket.WriteAtomic/ReadAtomic; left load_other.go: without it the package no longer builds where jaira is not released; left Acquire's two callbacks: the reason for a remembered command has to be said before the wait; second round: nothing to remove"
 test-verdict: "pass: at a840757bb core/queue with -race three times and TestQueue in internal/cli green (RC=0), core/settings, release, shipped, scripts green, core/role green but for three TestServerWatch* that miss their own 3 seconds on a loaded server and pass alone; DoD 1-10 checked in the tree; by hand: no command text in loads.json, ten parallel kinds all learned, nesting three deep, exit codes 3/127/2/125, kill -9 frees the line. Whole -race run owed (teamlead, after the review); macOS and Windows vetted, not run"
-hunt-verdict: "fail: bughunt done at 5365d830d, 7 change (3 blockers: short processes missing from the load, plan not re-read while waiting, command lines readable in loads.json)"
+hunt-verdict: "fail: bughunt done at a840757bb, 2 change (1 blocker: the time of processes that leave the tree unwaited for is lost)"
 ---
 
 # Kleine Testlaeufe warten nicht hinter grossen: zweite, leichte Spur in 'jaira queue'
@@ -113,3 +113,8 @@ hunt-verdict: "fail: bughunt done at 5365d830d, 7 change (3 blockers: short proc
 - **2026-12-24 15:44 · Sascha** — waiting: core/queue and TestQueue after the hunt's fixes (background tasks of this session) since 15:44
 - **2026-12-24 15:50 · Sascha** — critique and optimize, second round, read only the hunt's fixes: every one sits at its cause and has a test over its class (TestAdmit, TestLearn, TestThePlanFollowsWhatIsLearnedWhileWaiting, TestNoCommandIsKept, TestARunIsMeasuredWithItsChildren/short); nothing left to take out.
 - **2026-12-24 15:51 · Sascha** — waiting: second bug hunt, over the diff since 5365d830d (subagent) since 15:51; no code is changed meanwhile
+- **2026-12-24 15:59 · Sascha** — bughunt: change: blocker: core/queue/run_unix.go:348-351 - class: processor time of a process that leaves the tree without being waited for by a parent in it (its parent had ended: a double fork, "( x & )", a daemonised worker; by reading also a parent that ignores SIGCHLD) is lost: u.spent is only the highest sum of the living, max(u.spent, cpu), no longer added up look by look, and the rusage of the root in whole() does not have it either; so a kind is learned with too few cores and too many of it start side by side, and at the look after such an end the live cores show 0 while others still work; example: four orphaned workers of 3 cpu-seconds one after the other, 12 s in all, are learned as 2.9 s (0.15 cores); the same at 5365d830d: 7.1 s; with waited-for children both are right (12.1 and 12.0 s); blame: a840757bb; ran: scratch test through queue.Run on both commits, script: for i in 1 2 3 4; do ( burn 3 & ); wait for its file; done (exit 0)
+- **2026-12-24 15:59 · Sascha** — bughunt: change: core/queue/run_unix.go:291-293 with 351 - class: the time of a child that ends between the ps snapshot and the read of /proc/<pid>/stat counts twice: its parent is read from /proc and already has it, the child itself is gone there and keeps the value of ps; max(u.spent, cpu) then keeps the wrong sum to the end, and the live cores jump; example: a child of 6 cpu-seconds, then 0.8 s of sleep, is learned as 10.9 s instead of 6; rare, so an edge: with a ps slowed by 0.3 s it came in 2 of 6 or more runs (never at 5365d830d), with the real ps in 0 of 927 looks over 122 children; blame: a840757bb; ran: scratch test through queue.Run with that ps first in PATH
+- **2026-12-24 15:59 · Sascha** — hunt report: 2 findings, both change, 1 of them a blocker, both notes on WCTRBP | read whole: none, follow-up hunt; read as a diff since 5365d830d: core/queue (learn, load*, queue, run_unix and tests), internal/cli/queue.go and its test, docs/COMMANDS.md; the other files of the list did not change since | not checked: whether ps -S on macOS and the BSDs really adds the time of ended children to time= (no such machine here, only go vet for darwin, windows, freebsd); the machine was loaded (load 9-14 on 4 cores), so the measurements compare cpu-seconds and not cores
+- **2026-12-24 15:59 · Sascha** — bughunt: done at a840757bb - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/queue/learn.go core/queue/load.go core/queue/load_darwin.go core/queue/load_linux.go core/queue/load_other.go core/queue/load_windows.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/queue/run_unix_test.go core/queue/run_windows.go core/release/notes/DPRT1V.md core/release/notes/WCTRBP.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_test.go
+- **2026-12-24 16:02 · Sascha** — after the second hunt: the time of a tree is added up from look to look; what a process that ended had is taken off only as far as a living ancestor grew by it, so orphans keep theirs and waited-for children count once (TestUsageCountsEverySecondOnce). /proc is read only for measuring, never for stopping, children before parents, unreaped ones included. Limit: a process left on its own (its parent gone) that lives less than the two seconds between two looks is not seen, and the kernel's count of the command does not have it either. waiting: core/queue with -race and TestQueue (background tasks of this session) since 16:02
