@@ -1,0 +1,23 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { listedAsks, phoneReplyOf } from '../../../../../../mod/builtin/jaira-cockpit/hooks/asks.ts';
+import { answerOf, questionKey, questionsIn, recommendedOf, replyText } from './question.ts';
+
+const ASK = { thread: 1, title: 'cache key', ticket: 'MG677R', question: 'Merge "today"?', body: 'CI is green.\nOne note.', options: ['Yes (Recommended)', 'No'], askedAt: 900_000, askedBy: 'session' };
+const BARE = { thread: 2, title: 'Logo', question: 'Welches Logo — да?', options: [] };
+// As they arrive: through the file the cockpit's answer is kept in.
+const [merge, logo] = questionsIn(JSON.stringify(listedAsks([ASK, BARE])));
+
+test('a question arrives with all the pane shows of it, the recommended option told apart', () => {
+  assert.deepEqual(merge, { title: 'cache key', ask: { thread: 1, question: 'Merge "today"?', askedAt: 900_000, ticket: 'MG677R', body: 'CI is green.\nOne note.', options: ['Yes (Recommended)', 'No'] } });
+  assert.deepEqual([recommendedOf(merge!.ask.options), recommendedOf(logo!.ask.options)], ['Yes (Recommended)', undefined]);
+});
+
+test('the option picked is sent, else the words typed; an option gone since is not', () => {
+  assert.deepEqual([answerOf(merge!, 'No', 'later'), answerOf(merge!, undefined, ' later\n'), answerOf(merge!, 'Maybe', ''), answerOf(logo!, undefined, ' ')], ['No', 'later', '', '']);
+});
+
+test('what is signed is the question as shown, and the cockpit reads it back the same', () => {
+  for (const q of [merge!, logo!]) assert.deepEqual(phoneReplyOf(replyText(q, 'No\n"x"')), { ask: q.ask, answer: 'No\n"x"' });
+  assert.notEqual(questionKey(merge!), questionKey({ ...merge!, ask: { ...merge!.ask, askedAt: 1 } }));
+});

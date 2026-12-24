@@ -10249,3 +10249,171 @@ describe('Translate and Explain on a phone', () => {
     expect(takes(w)).toBe(0)
   })
 })
+
+// KTASHP: the open questions of the project, answered from a phone as in the pane.
+describe('answering and chats from a phone', () => {
+  const LIST = 'questions:/repo'
+  const MERGE = { id: 1, title: 'Merge today?', lines: [], question: 'Merge today?', written: true, body: 'CI is green.', about: 'MG677R', aboutTitle: 'cache key', options: ['Yes (Recommended)', 'No'], askedAt: 900_000, lastTurn: 1, session: 'other123', askedBy: 'other123-full' }
+  const LOGO = { id: 2, title: 'Logo', lines: [], question: 'Which logo?', options: [], askedAt: 800_000, lastTurn: 1, session: 'other123' }
+  const SHOWN = { thread: 1, question: 'Merge today?', askedAt: 900_000, ticket: 'MG677R', body: 'CI is green.', options: ['Yes (Recommended)', 'No'] }
+  const SHOWN_LOGO = { thread: 2, question: 'Which logo?', askedAt: 800_000, options: [] }
+  let presses = 0
+  const ask = (kind: string, over: object = {}) => ({ id: String(++presses).padStart(32, '0'), kind, ticket: '', text: '', ...over })
+  const reply = (answer: string, shown: object = SHOWN) => ask('answer', { text: JSON.stringify({ ask: shown, answer }) })
+  const told = (w: World) => ran(w, 'jaira', 'web', 'asks', 'done').map(r => ({ ok: r.includes('--ok'), answer: r.find(x => x.startsWith('--answer='))!.slice(9) }))
+  const notes = (w: World) => ran(w, 'jaira', 'note').map(r => r.slice(2))
+  async function open($: Test$, on: On, opts: { herdr?: boolean } = { herdr: true }, set: (w: World) => void = () => {}) {
+    const w = world(on, { ...opts, store: { [LIST]: { threads: [MERGE, LOGO], done: [] } } })
+    w.phones = 1
+    set(w)
+    await startSession($)
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    return w
+  }
+  async function press(w: World, ...asks: unknown[]) {
+    w.phoneAsks = asks
+    w.files.set(PAGE_OPEN, JSON.stringify(new Date(w.clock.now()).toISOString()))
+    await w.clock.advance(2_000)
+    await w.clock.settle()
+  }
+  const listed = async (w: World) => {
+    await press(w, ask('questions'))
+    return JSON.parse(told(w).at(-1)!.answer) as { title: string; ask: object }[]
+  }
+
+  test('the open questions, as the pane lists them, and one that came since', async ($, on) => {
+    const w = await open($, on)
+    expect(await listed(w)).toEqual([{ title: 'cache key', ask: SHOWN }, { title: 'Logo', ask: SHOWN_LOGO }])
+    // Another session settled one and asked another.
+    w.store.set(LIST, { threads: [{ ...LOGO, id: 3, question: 'Which colour?' }], done: [] })
+    expect((await listed(w)).map(x => x.ask)).toMatchObject([{ question: 'Which colour?' }])
+    expect(w.modelCalls).toBe(0)
+  })
+
+  for (const [name, said, want] of [
+    ['an option', 'No', 'No'],
+    ['its number', '1', 'Yes (Recommended)'],
+    ['own words, quotes and lines kept', 'only "a"\nand $b; --moved — да', 'only "a"\nand $b; --moved — да'],
+    ['a very long text', 'x'.repeat(20_000), 'x'.repeat(20_000)],
+  ] as const) {
+    test(`${name} goes to the session that asked, onto the ticket, and off the list`, async ($, on) => {
+      const w = await open($, on)
+      await press(w, reply(said))
+      expect(w.sent.map(x => JSON.stringify(x.to)).join()).toContain('other123-full')
+      expect(w.sent.map(x => x.text)).toEqual([`jaira-cockpit: the person answered your question in another session: MG677R Merge today?: ${want}`])
+      expect(w.submitted).toEqual([])
+      expect(notes(w)).toHaveLength(1)
+      expect(notes(w)[0]![0]).toBe('MG677R')
+      expect(notes(w)[0]![1]).toContain('answer: Merge today? -> ')
+      expect(told(w)).toEqual([{ ok: true, answer: 'Your answer went to the session that asked.\nIt is noted on MG677R.' }])
+      expect((await listed(w)).map(x => x.title)).toEqual(['Logo'])
+    })
+  }
+
+  test('that session closed: the answer goes into this one, and the phone hears why', async ($, on) => {
+    const w = await open($, on, undefined, w => { w.sendFails = 'no session other123-full is running' })
+    await press(w, reply('No'))
+    expect(w.submitted).toEqual(['MG677R Merge today?: No'])
+    expect(told(w)[0]!.ok).toBe(true)
+    expect(told(w)[0]!.answer).toContain('could not be reached (no session other123-full is running). Your answer went into the session of the cockpit open on the computer')
+    expect(notes(w)).toHaveLength(1)
+  })
+
+  test('no session takes it: said, and where it is kept', async ($, on) => {
+    const w = await open($, on, undefined, w => { w.sendFails = 'gone' })
+    w.drops = true
+    await press(w, reply('No'))
+    expect(told(w)).toEqual([{ ok: false, answer: 'No session took your answer. It is kept in ~/.jaira/questions on the computer; tell the session there yourself.\nIt is noted on MG677R.' }])
+    const kept = [...w.files].filter(([k]) => k.startsWith('/home/a/.jaira/questions/')).map(([, v]) => JSON.parse(v) as Record<string, unknown>)
+    expect(kept).toMatchObject([{ ticket: 'MG677R', answer: 'No', settled: 'answered' }])
+  })
+
+  test('a question on no ticket and without options is answered into this session, and noted nowhere', async ($, on) => {
+    const w = await open($, on)
+    await press(w, reply('the blue one', SHOWN_LOGO))
+    expect(w.submitted).toEqual(['Logo: the blue one'])
+    expect(notes(w)).toEqual([])
+    expect(told(w)).toEqual([{ ok: true, answer: 'Your answer went into the session of the cockpit open on the computer, which reads it as soon as it is free.' }])
+  })
+
+  test('the ticket refuses the note: the phone hears it beside where the answer went', async ($, on) => {
+    const w = await open($, on, undefined, w => { w.hangs = /^jaira note MG677R/ })
+    await press(w, reply('No'))
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    expect(told(w)[0]!.answer).toContain('Your answer went to the session that asked.\nLook on MG677R whether your answer is there')
+  })
+
+  test('two answers at once: one counts, the other is told which', async ($, on) => {
+    const w = await open($, on)
+    await press(w, reply('No'), reply('Yes (Recommended)'))
+    expect(w.sent).toHaveLength(1)
+    expect(notes(w)).toHaveLength(1)
+    expect(told(w).map(x => x.ok).sort()).toEqual([false, true])
+    expect(told(w).find(x => !x.ok)!.answer).toBe('That question already has an answer: No. A second one was not filed.')
+  })
+
+  const REFUSED: [string, () => object, ($: Test$, w: World) => Promise<void> | void, string][] = [
+    ['answered at the computer meanwhile', () => reply('No'), async ($, w) => {
+      await (await $.ui.mount(ASKS_PANE)).press({ key: 'ask-1-0' })
+      await w.clock.settle()
+    }, 'already has an answer: Yes (Recommended)'],
+    ['settled there without a word', () => reply('No'), async ($, w) => {
+      await (await $.ui.mount(ASKS_PANE)).press({ key: 'ask-1-done' })
+      await w.clock.settle()
+    }, 'no longer open'],
+    ['other text under it by now', () => reply('No'), (_, w) => { w.store.set(LIST, { threads: [{ ...MERGE, body: 'CI is red.' }, LOGO], done: [] }) }, 'reads differently now'],
+    ['other options by now', () => reply('No'), (_, w) => { w.store.set(LIST, { threads: [{ ...MERGE, options: ['No', 'Yes'] }, LOGO], done: [] }) }, 'reads differently now'],
+    ['asked anew since', () => reply('No'), (_, w) => { w.store.set(LIST, { threads: [{ ...MERGE, askedAt: 950_000 }, LOGO], done: [] }) }, 'no longer open'],
+    ['an empty answer', () => reply(' \n'), () => {}, 'empty or cannot be read'],
+    ['no answer at all', () => ask('answer', { text: '{"ask":null}' }), () => {}, 'empty or cannot be read'],
+  ]
+  for (const [name, asked, before, why] of REFUSED) {
+    test(`nothing is done, and the phone hears why: ${name}`, async ($, on) => {
+      const w = await open($, on)
+      await before($, w)
+      const [sent, submitted, noted] = [w.sent.length, w.submitted.length, notes(w).length]
+      await press(w, asked())
+      expect([w.sent.length, w.submitted.length, notes(w).length]).toEqual([sent, submitted, noted])
+      expect(told(w)).toHaveLength(1)
+      expect(told(w)[0]!.ok).toBe(false)
+      expect(told(w)[0]!.answer).toContain(why)
+    })
+  }
+
+  for (const [kind, id, key] of [['explain-ticket', 'MG677R', 'explain'], ['discuss', 'K7P2QX', 'discuss']] as const) {
+    test(`${kind} opens the chat the button in the cockpit opens`, async ($, on) => {
+      const w = await open($, on)
+      await press(w, ask(kind, { ticket: id }))
+      const [started] = ran(w, 'bash', SPAWN)
+      expect(told(w)).toEqual([{ ok: true, answer: `${id}: opened in a Herdr tab of its own` }])
+      const ui = await $.ui.mount(BAND)
+      await (key === 'discuss' ? ui.press({ key: `discuss-${id}` }) : pressExplain($, ui, id))
+      await w.clock.settle()
+      expect(ran(w, 'bash', SPAWN)).toEqual([started, started])
+    })
+    test(`${kind} without Herdr: this session is asked, and the phone hears it`, async ($, on) => {
+      const w = await open($, on, {})
+      await press(w, ask(kind, { ticket: id }))
+      expect(w.submitted).toHaveLength(1)
+      expect(told(w)).toHaveLength(1)
+      expect(told(w)[0]!.ok).toBe(true)
+      expect(told(w)[0]!.answer).toContain(id)
+      // Pressed again while that request is on its way: no second one.
+      await press(w, ask(kind, { ticket: id }))
+      expect(w.submitted).toHaveLength(1)
+      expect(told(w)[1]).toMatchObject({ ok: false, answer: expect.stringContaining('still at work') })
+    })
+  }
+
+  test('a chat that does not open, and one with nothing to talk about, say why', async ($, on) => {
+    const w = await open($, on, undefined, w => { w.hangs = /^bash .*spawn\.sh/ })
+    await press(w, ask('explain-ticket', { ticket: 'MG677R' }))
+    await w.clock.advance(130_000)
+    await w.clock.settle()
+    expect(told(w)).toMatchObject([{ ok: false, answer: expect.stringContaining('Explain MG677R failed') }])
+    await press(w, ask('discuss', { ticket: 'MG677R' }), ask('discuss', { ticket: 'ZZZZZZ' }))
+    expect(told(w).slice(1).map(x => [x.ok, x.answer])).toEqual([[false, 'MG677R has no open question any more; nothing was started'], [false, 'ZZZZZZ is not on the list of what waits for you in the cockpit']])
+  })
+})

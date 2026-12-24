@@ -25,7 +25,7 @@ import {
 } from './sessions.ts'
 import { executeRefusal, fieldTexts, filterWords, overviewWords, t } from './texts.ts'
 import { kindOf, kindOfPress, type Outcome, ROUTE } from './triage.ts'
-import { answerNote, chosen, dialogAnswers, dialogQuestions, openLine, questionsIn, recordOf, type Written } from './asks.ts'
+import { answerNote, chosen, dialogAnswers, dialogQuestions, isAsShown, listedAsks, openLine, phoneReplyOf, questionsIn, recordOf, type Written } from './asks.ts'
 import { answer as answerThread, answeredBy, answeredLate, answerLine, askKey, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, filed, isSame, listThreads, moved, parseFiling, recent, seenBy, settled, tally, titled, untitled, watched, whenOf, type Ask, type Settled, type Thread } from './threads.ts'
 
 // The engine follows `$` only into functions declared in this same file, and
@@ -457,18 +457,19 @@ async function takeAside($: EngineInterface): Promise<{ line: string; undo: () =
 // A line of the cockpit's own that starts a turn. The engine runs no hook of
 // this mod on it, so what went by meanwhile is added here.
 // undo: what was marked as said for this line, taken back where it never entered.
-async function wake($: EngineInterface, text: string, undo?: () => Promise<void>): Promise<void> {
+async function wake($: EngineInterface, text: string, undo?: () => Promise<void>): Promise<boolean> {
   // Before any wait, so that keepWarm sends none beside it.
   const before = woken
   woken = true
   const aside = await takeAside($)
   try {
     const r = await $.prompt.submit({ text: aside === undefined ? text : `${text}\n${aside.line}` })
-    if (r.drop === undefined) return
+    if (r.drop === undefined) return true
   } catch {}
   woken = before
   await aside?.undo()
   await undo?.().catch(() => undefined)
+  return false
 }
 
 // What the person's press came to, for this session, the teamlead's: a line
@@ -1194,12 +1195,12 @@ async function movedFirst($: EngineInterface, what: string, id: string, to: stri
   await refreshBoard($)
 }
 
-// Who hears, beside the person here, what a press says: a decision that came
-// from a phone is answered there.
-const listeners = new Set<(text: string) => void>()
+// Who hears, beside the person here, what a press says: one that came from a
+// phone is answered there.
+const listeners = new Set<(text: string, isFailure: boolean) => void>()
 
 async function say($: EngineInterface, text: string): Promise<void> {
-  for (const hear of listeners) hear(text)
+  for (const hear of listeners) hear(text, false)
   await update($, noticeAtom, () => text)
   $.ui.toast(text)
 }
@@ -1236,7 +1237,7 @@ async function waitingTicket($: EngineInterface, id: string | null): Promise<Wai
 }
 
 async function fail($: EngineInterface, what: string, why: string): Promise<void> {
-  for (const hear of listeners) hear(`${t.failed(what)}: ${why}`)
+  for (const hear of listeners) hear(`${t.failed(what)}: ${why}`, true)
   await update($, noticeAtom, () => null)
   await show($, t.failed(what), why)
 }
@@ -2450,8 +2451,9 @@ async function phoneDecision($: EngineInterface, d: PhoneDecision, share: number
 
 // The page knows nothing itself: a press there files an ask - a kind, a
 // ticket, a text - and the cockpit answers it with what its own button here
-// would show. A new kind is one case in phoneAnswer and a button on the page.
-// An answer writes nothing onto the ticket and touches no pane.
+// would show or do. A new kind is one case in phoneAnswer and a button on the
+// page. Translate and Explain on a note write nothing onto the ticket, and no
+// kind touches a pane.
 type PhoneAnswer = { ok: boolean; answer: string }
 
 // By name, not off a table: the engine lets $ only into a function it can see.
@@ -2459,6 +2461,10 @@ async function phoneAnswer($: EngineInterface, ask: PhoneAsk): Promise<PhoneAnsw
   switch (ask.kind) {
     case 'translate': return translateForPhone($, ask)
     case 'explain': return explainForPhone($, ask)
+    case 'questions': return questionsForPhone($)
+    case 'answer': return answerFromPhone($, ask)
+    case 'explain-ticket': return chatFromPhone($, ask, 'explain')
+    case 'discuss': return chatFromPhone($, ask, 'discuss')
   }
   return { ok: false, answer: t.phoneAskUnknown }
 }
@@ -2544,6 +2550,62 @@ async function explainForPhone($: EngineInterface, { ticket, text }: PhoneAsk): 
   if (!items.some(x => x.text === text)) return { ok: false, answer: t.phoneNoteGone }
   const said = await reasonFor($, w.id, story?.title || w.title, story, text)
   return said === undefined ? { ok: false, answer: t.noReason } : { ok: true, answer: said }
+}
+
+// The open questions as the 'Waiting for you' pane lists them (KTASHP).
+async function questionsForPhone($: EngineInterface): Promise<PhoneAnswer> {
+  await syncThreads($)
+  return { ok: true, answer: JSON.stringify(listedAsks(asksOf(threads))) }
+}
+
+// An answer from there goes the way of a pick in that pane, and only to the
+// question as the person saw it. The list decides which of two answers counts.
+async function answerFromPhone($: EngineInterface, { text }: PhoneAsk): Promise<PhoneAnswer> {
+  const reply = phoneReplyOf(text)
+  if (reply === undefined) return { ok: false, answer: t.phoneAskUnread }
+  const key = askKey(reply.ask)
+  const { value: went, said } = await overheard(reply.ask.ticket, async () => {
+    const [a] = await change($, ts => (asksOf(ts).some(a => isAsShown(a, reply.ask)) ? answerThread(ts, new Set([key]), turn) : ts), 'answered', new Map([[key, reply.answer]]))
+    if (a === undefined) return undefined
+    const reached = await reachOne($, a, answerLine(a, a.answer!), true)
+    // Until it is on the ticket, or was said not to be.
+    await noting
+    return reached
+  })
+  if (went === undefined) {
+    if (asksOf(threads).some(x => askKey(x) === key)) return { ok: false, answer: t.phoneAskChanged }
+    const before = done.find(x => askKey(x) === key)?.answer
+    return { ok: false, answer: before === undefined ? t.askGone : t.askAnswered(before) }
+  }
+  const where = went.to === 'asker' ? t.phoneAskSent : went.to === 'here' ? t.phoneAskHere(went.why) : t.phoneAskNowhere
+  const noted = said.length > 0 ? said.map(x => x.text) : reply.ask.ticket !== undefined ? [t.phoneAskNoted(reply.ask.ticket)] : []
+  return { ok: went.to !== 'nobody', answer: [where, ...noted].join('\n') }
+}
+
+// Explain or Discuss on the whole ticket: the chat the button here opens.
+async function chatFromPhone($: EngineInterface, { ticket }: PhoneAsk, kind: 'explain' | 'discuss'): Promise<PhoneAnswer> {
+  const w = await askedAbout($, ticket)
+  if (w === undefined) return { ok: false, answer: t.phoneAskGone(ticket) }
+  if (kind === 'discuss' && w.question === '') return { ok: false, answer: t.phoneNoQuestion(w.id) }
+  let ran = false
+  const { said } = await overheard(w.id, () => once($, w.id, () => {
+    ran = true
+    return openChat($, w.id, kind, w.backTo)
+  }))
+  if (!ran) return { ok: false, answer: t.phoneChatBusy(w.id) }
+  return { ok: said.length > 0 && !said.some(x => x.isFailure), answer: said.map(x => x.text).join('\n') }
+}
+
+// What a press says about a ticket while it is carried out.
+async function overheard<T>(id: string | undefined, press: () => Promise<T>): Promise<{ value: T; said: { text: string; isFailure: boolean }[] }> {
+  const said: { text: string; isFailure: boolean }[] = []
+  const hear = (text: string, isFailure: boolean) => { if (id !== undefined && text.includes(id)) said.push({ text, isFailure }) }
+  listeners.add(hear)
+  try {
+    return { value: await press(), said }
+  } finally {
+    listeners.delete(hear)
+  }
 }
 
 async function clearQuestion($: EngineInterface, dir: string, id: string): Promise<void> {
@@ -3347,18 +3409,25 @@ async function settle($: EngineInterface, answers: ReadonlyMap<string, string>, 
 // person's own prompt: a sender's name is only claimed, so its cockpit lets
 // the line through whole and makes no more of it.
 async function reach($: EngineInterface, over: readonly Ask[], isPick = false): Promise<void> {
+  for (const a of over) if (a.answer !== undefined) await reachOne($, a, answerLine(a, a.answer), isPick)
+}
+
+// Where the answer went, and why not to another session that asked. A pick
+// into this session waits there until it is free: after WOKEN_MS it counts as
+// taken, and only one refused before that as nobody's.
+const WOKEN_MS = 5_000
+async function reachOne($: EngineInterface, a: Ask, line: string, isPick: boolean): Promise<{ to: 'asker' | 'here' | 'nobody'; why?: string }> {
   const me = await fullId($)
-  for (const a of over) {
-    if (a.answer === undefined) continue
-    const line = answerLine(a, a.answer)
-    let isSent = false
-    if (a.askedBy !== undefined && me !== undefined && a.askedBy !== me) {
-      const sent = await $.session.send({ to: { sessionId: a.askedBy }, text: t.toAsker(line) }).catch(e => ({ isDelivered: false as const, reason: String(e) }))
-      isSent = sent.isDelivered
-      await say($, sent.isDelivered ? t.askSent : t.askerGone(sent.reason))
-    }
-    if (isPick && !isSent) void wake($, line)
+  let why: string | undefined
+  if (a.askedBy !== undefined && me !== undefined && a.askedBy !== me) {
+    const sent = await $.session.send({ to: { sessionId: a.askedBy }, text: t.toAsker(line) }).catch(e => ({ isDelivered: false as const, reason: String(e) }))
+    await say($, sent.isDelivered ? t.askSent : t.askerGone(sent.reason))
+    if (sent.isDelivered) return { to: 'asker' }
+    why = sent.reason
   }
+  if (!isPick) return { to: 'here', why }
+  const isTaken = await Promise.race([wake($, line), new Promise<true>(r => void $.clock.after(WOKEN_MS, () => r(true)))])
+  return { to: isTaken ? 'here' : 'nobody', why }
 }
 
 // What the person said in the session to questions no longer open. One that

@@ -3,12 +3,14 @@
 // code, and the page shows the answer.
 import { t } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
 
-export type Kind = 'translate' | 'explain';
-export const LABELS = { translate: t.translate, translating: t.translating, original: t.original, explain: t.explain, explaining: t.explaining };
+export type Kind = 'translate' | 'explain' | 'questions' | 'answer' | 'explain-ticket' | 'discuss';
+export const LABELS = { translate: t.translate, translating: t.translating, original: t.original, explain: t.explain, explaining: t.explaining, explainAll: t.explainAll, discuss: t.discuss };
+// What an ask of these starts goes on whether or not the page hears of it.
+const ACTS: ReadonlySet<Kind> = new Set<Kind>(['answer', 'explain-ticket', 'discuss']);
 
 // One press. at is this phone's clock, in seconds; answer is what the cockpit
 // said, or why there is nothing. lostAt is since when jaira web did not answer.
-export interface Asked { id: string; at: number; lostAt?: number; isSent: boolean; state: 'asking' | 'done' | 'failed'; answer: string }
+export interface Asked { id: string; kind: Kind; at: number; lostAt?: number; isSent: boolean; state: 'asking' | 'done' | 'failed'; answer: string }
 
 // POST /api/asks/answers.
 export interface Answer { id: string; state: 'waiting' | 'taken' | 'done'; ok: boolean; answer: string }
@@ -20,10 +22,15 @@ export const lookPayload = (ids: readonly string[], at: number) => JSON.stringif
 // A cockpit takes an ask within about two seconds; jaira hands none out that
 // is older than a minute.
 const TAKEN_S = 20;
+// So one that starts something is given up only when none can take it any more,
+// the time it may have been under way included.
+const ACT_TAKEN_S = 75;
 // How long jaira web may be out of reach: a phone loses its network for a moment.
 const LOST_S = 20;
 // A translation may take the cheap model a minute and a half.
 const ANSWERED_S = 120;
+// Opening a chat may take spawn.sh two minutes, after the ticket was pulled.
+const ACT_ANSWERED_S = 180;
 const notTaken = (project: string) => `No cockpit took it. Open a Claude Code session with the jaira cockpit in ${project}, or run jaira update there if one is open. Right after a phone was registered it may need a minute. Then press again.`;
 
 // The press without the time jaira web was out of reach: it answered, or the
@@ -34,24 +41,26 @@ export const inReach = (a: Asked): Asked => ({ ...a, lostAt: undefined });
 // wrong ends it, so the button works again.
 export function settled(a: Asked, answers: readonly Answer[] | string, now: number, project: string): Asked {
   const failed = (answer: string): Asked => ({ ...a, state: 'failed', answer });
+  const isAct = ACTS.has(a.kind);
+  const again = isAct ? 'it may have been done all the same, so look at the computer before you press again.' : 'press again.';
   if (typeof answers === 'string') {
     const lostAt = a.lostAt ?? now;
-    return now - lostAt < LOST_S ? { ...a, lostAt } : failed(`jaira web did not answer: ${answers}`);
+    return now - lostAt < LOST_S ? { ...a, lostAt } : failed(`jaira web did not answer (${answers}); ${again}`);
   }
   const age = now - a.at;
   const going = inReach(a);
   const found = answers.find((x) => x.id === a.id);
   switch (found?.state) {
     case 'done': return found.ok ? { ...a, state: 'done', answer: found.answer } : failed(found.answer);
-    case 'waiting': return age < TAKEN_S ? going : failed(notTaken(project));
-    case 'taken': return age < ANSWERED_S ? going : failed('The cockpit took it and gave no answer; press again.');
-    default: return failed('The answer is not on file any more; press again.');
+    case 'waiting': return age < (isAct ? ACT_TAKEN_S : TAKEN_S) ? going : failed(notTaken(project));
+    case 'taken': return age < (isAct ? ACT_ANSWERED_S : ANSWERED_S) ? going : failed(`The cockpit took it and gave no answer; ${again}`);
+    default: return failed(`The answer is not on file any more; ${again}`);
   }
 }
 
 // Where a press is kept on the page. of tells two of one kind on one ticket
-// apart: the note, or for a translation the ticket's stand, so that one that
-// changed is offered anew.
+// apart: the note, the question, or for a translation the ticket's stand, so
+// that one that changed is offered anew.
 export const keyOf = (kind: Kind, ticket: string, of: string) => `${kind}\n${ticket}\n${of}`;
 
 export type Reader = (text: string) => string;

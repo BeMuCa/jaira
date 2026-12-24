@@ -5,7 +5,8 @@ time; the switcher at the top names every project jaira knows and how much waits
 in each. A registered phone
 can also press Execute there: ok, fix or ticket on each review note, a text, and
 the cockpit on your computer carries it out as if you had pressed it there. It
-can also translate a ticket and explain a note.
+can also translate a ticket, explain a note, answer the open questions of your
+chats, and start Explain or Discuss on a ticket.
 
 ## Set it up
 
@@ -51,6 +52,21 @@ carries out what you decide there, and nothing of another project.
 - Both are answered by the open cockpit, which takes a press within about two
   seconds while the page is open and unlocked. Without one the page says so
   after 20 seconds, and the button works again.
+- **The questions of your chats**, the list the cockpit shows as "Waiting for
+  you", stand above the tickets, read anew every minute. Tap an option (the
+  recommended one has a green border) or type your own answer, then press **Send
+  answer**. It goes where a pick at the computer goes: to the session that asked,
+  and as an `answer:` note onto the ticket.
+- The page says where the answer went. If the session that asked is closed, it
+  goes into the session of the open cockpit instead. If none takes it, the page
+  says so, and the answer is kept in `~/.jaira/questions` on the computer.
+- A question that was answered at the computer meanwhile, or that reads
+  differently by now, takes no answer, and the page says which.
+- **Explain all** on a ticket, and **Discuss** on one with an open question, start
+  the chat the same button starts at the computer. The chat itself runs there,
+  not on the phone.
+- An answer, Explain all or Discuss that no cockpit takes is given up after 75
+  seconds. Until then a cockpit you open may still carry it out.
 - `jaira web phone ls` lists the phones, `jaira web phone rm <name>` removes every
   one of that name, for all projects; an older jaira may have registered one phone
   twice. Lost the phone? Remove it: what it signed and nobody carried out is
@@ -66,7 +82,8 @@ carries out what you decide there, and nothing of another project.
   when the cockpit takes the decision.
 - Translate and Explain are signed the same way, each press once, and their
   answers go only to a page that is unlocked: without Face ID nobody makes your
-  cockpit ask a model.
+  cockpit ask a model, reads the questions of your chats or answers one.
+- An answer is signed together with the question as you saw it, and counts once.
 
 ## What does not
 

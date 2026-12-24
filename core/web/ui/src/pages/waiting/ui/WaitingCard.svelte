@@ -5,10 +5,17 @@
 
   // decide draws the notes itself, each with its choices, where the person may
   // decide here; ontranslate is there then too. tr reads the head's texts as
-  // translation, the last press on Translate, left them.
-  let { card, now, open, ontoggle, decide, tr = asWritten, translation, ontranslate }: {
+  // translation, the last press on Translate, left them. chatOf is the last
+  // press on Explain or Discuss on the whole ticket; the chat itself runs on
+  // the computer.
+  let { card, now, open, ontoggle, decide, tr = asWritten, translation, ontranslate, chatOf, onchat }: {
     card: Card; now: number; open: boolean; ontoggle: () => void; decide?: Snippet; tr?: Reader; translation?: Asked; ontranslate?: () => void;
+    chatOf: (kind: Chat) => Asked | undefined; onchat: (kind: Chat) => void;
   } = $props();
+
+  type Chat = 'explain-ticket' | 'discuss';
+  // Discuss is about the ticket's question, as in the cockpit.
+  const chats = $derived<[Chat, string][]>([['explain-ticket', LABELS.explainAll], ...(card.question ? [['discuss', LABELS.discuss] as [Chat, string]] : [])]);
 
   // "🔴 1 🟡 2": the notes by class, for the folded card.
   const marks = $derived(
@@ -31,10 +38,19 @@
   {#if open}
     <div class="body" id="card-{card.key}">
       {#if ontranslate}
-        <button class="translate" disabled={translation?.state === 'asking'} onclick={ontranslate}>
+        <div class="presses">
+        <button disabled={translation?.state === 'asking'} onclick={ontranslate}>
           {translation?.state === 'asking' ? LABELS.translating : translation?.state === 'done' ? LABELS.original : LABELS.translate}
         </button>
+        {#each chats as [kind, label] (kind)}
+          <button disabled={chatOf(kind)?.state === 'asking'} onclick={() => onchat(kind)}>{chatOf(kind)?.state === 'asking' ? 'starting…' : label}</button>
+        {/each}
+        </div>
         {#if translation?.state === 'failed'}<p class="error" role="alert">{translation.answer}</p>{/if}
+        {#each chats as [kind] (kind)}
+          {@const chat = chatOf(kind)}
+          {#if chat && chat.state !== 'asking'}<p class="chat" class:error={chat.state === 'failed'} role="status">{chat.answer}</p>{/if}
+        {/each}
       {/if}
       {#if card.isAsking}<p><b class="asks">Question:</b> {card.question}</p>{/if}
       {#if card.goal}<p><b class="goal">Goal:</b> {tr(card.goal)}</p>{/if}
@@ -70,10 +86,12 @@
   .meta { display: flex; flex-wrap: wrap; gap: 0.1rem 0.75rem; color: var(--muted); font-size: 0.95rem; }
   .meta b { color: var(--text); font-family: ui-monospace, monospace; }
   .body { padding: 0 0.75rem 0.75rem; }
-  .translate { min-height: 44px; margin-bottom: 0.6rem; padding: 0.4rem 1rem; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
-  .translate:disabled { opacity: 0.5; }
-  .translate:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .presses { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.6rem; }
+  .presses button { min-height: 44px; padding: 0.4rem 1rem; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+  .presses button:disabled { opacity: 0.5; }
+  .presses button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   .error { color: var(--error); }
+  .chat { white-space: pre-line; }
   p { margin: 0 0 0.6rem; }
   .muted { color: var(--muted); }
   .goal { color: var(--accent); }

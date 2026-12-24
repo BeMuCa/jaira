@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { inReach, askPayload, keyOf, readerOf, settled, type Answer, type Asked } from './ask.ts';
 import { sign, type Open } from './passkey.ts';
 
-const pressed: Asked = { id: 'a', at: 100, isSent: true, state: 'asking', answer: '' };
+const pressed: Asked = { id: 'a', kind: 'explain', at: 100, isSent: true, state: 'asking', answer: '' };
 const got = (over: Partial<Answer>): Answer[] => [{ id: 'a', state: 'waiting', ok: false, answer: '', ...over }];
 
 // Every way it can end, and that it always does: the button works again.
@@ -26,6 +26,18 @@ for (const [name, answers, now, state, answer] of ENDS) {
   });
 }
 
+// What it starts goes on without the page: never 'nobody took it' while jaira
+// may still hand it out, and never a plain 'press again' once it was taken.
+for (const kind of ['answer', 'explain-ticket', 'discuss'] as const) {
+  test(`${kind}: given up only when nobody can take it any more, and then with what may have happened`, () => {
+    const at = (answers: Answer[] | string, now: number) => settled({ ...pressed, kind }, answers, now, 'shop');
+    assert.equal(at(got({}), 174).state, 'asking');
+    assert.match(at(got({}), 175).answer, /No cockpit took it/);
+    assert.equal(at(got({ state: 'taken' }), 279).state, 'asking');
+    for (const a of [at(got({ state: 'taken' }), 280), at([], 102), settled(at('Failed to fetch', 100), 'Failed to fetch', 120, 'shop')]) assert.match(a.answer, /may have been done all the same/);
+  });
+}
+
 test('a press outlives a network that is gone for a moment, however old it is, and ends when it stays gone', () => {
   let a = settled(pressed, got({ state: 'taken' }), 129, 'shop');
   a = settled(a, 'Failed to fetch', 130, 'shop');
@@ -35,7 +47,7 @@ test('a press outlives a network that is gone for a moment, however old it is, a
   a = settled(a, 'Failed to fetch', 151, 'shop');
   assert.equal(settled(a, 'Failed to fetch', 170, 'shop').state, 'asking');
   assert.equal(settled(a, got({ state: 'done', ok: true, answer: 'why' }), 170, 'shop').answer, 'why');
-  assert.match(settled(a, 'Failed to fetch', 171, 'shop').answer, /did not answer: Failed to fetch/);
+  assert.match(settled(a, 'Failed to fetch', 171, 'shop').answer, /did not answer \(Failed to fetch\); press again/);
 });
 
 test('time the page did not look is no time without network', () => {

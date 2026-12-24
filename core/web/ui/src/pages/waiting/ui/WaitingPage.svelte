@@ -8,9 +8,11 @@
   import { askPayload, inReach, keyOf, lookPayload, readerOf, settled, type Answer, type Asked, type Kind } from '../model/ask';
   import { carried, decidedText, isCockpitGone, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked, type PhoneInfo } from '../model/decide';
   import * as passkey from '../model/passkey';
+  import { NO_TICKET, questionKey, questionsIn, replyText, type Question } from '../model/question';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
   import DecideForm from './DecideForm.svelte';
   import PhoneBar from './PhoneBar.svelte';
+  import QuestionCard from './QuestionCard.svelte';
   import WaitingCard from './WaitingCard.svelte';
 
   let { project }: { project: Project } = $props();
@@ -62,6 +64,7 @@
       if (n === loads) error = (e as Error).message;
     }
     now = Date.now();
+    if (until !== undefined) void askQuestions();
   }
 
   // Deciding on this phone. phone stays undefined where nobody can: the page
@@ -119,7 +122,7 @@
     const o = await session.read((s) => here() < s.expires && !!phone?.phones.includes(s.phone));
     until = o?.session.expires;
     // What the cockpit answered is read only with Face ID.
-    if (!o) asks = {};
+    if (!o) { asks = {}; questions = undefined; sentAnswers = {}; }
     // Whoever finds the session over makes the next key: Unlock works at once.
     if (!o && phone) ready = await passkey.readyToOpen(here() + phone.session_seconds);
     return o;
@@ -166,7 +169,7 @@
   async function ask(kind: Kind, ticket: string, of: string, text: string) {
     const key = keyOf(kind, ticket, of);
     if (asks[key]?.state === 'asking') return;
-    const a: Asked = { id: passkey.newId(), at: seconds(), isSent: false, state: 'asking', answer: '' };
+    const a: Asked = { id: passkey.newId(), kind, at: seconds(), isSent: false, state: 'asking', answer: '' };
     asks[key] = a;
     let next: Asked;
     try {
@@ -178,7 +181,30 @@
       next = { ...a, state: 'failed', answer: (e as Error).message };
     }
     // Gone when the page was locked meanwhile.
-    if (asks[key]?.id === a.id) asks[key] = next;
+    if (asks[key]?.id === a.id) put(key, next);
+  }
+
+  // An ask as it stands now, and what follows once it is over.
+  function put(key: string, a: Asked) {
+    asks[key] = a;
+    if (a.state === 'asking') return;
+    if (a.kind === 'questions' && a.state === 'done') questions = questionsIn(a.answer);
+    // The list says whether the question is still open.
+    if (a.kind === 'answer') void askQuestions();
+  }
+
+  // The open questions of the chats, undefined until the cockpit named them:
+  // the last ones stay while it is asked again.
+  let questions = $state.raw<Question[]>();
+  const QUESTIONS = keyOf('questions', '', '');
+  const askQuestions = () => ask('questions', '', '', '');
+  // What was answered here, for the outcome of one that left the list.
+  let sentAnswers = $state<Record<string, Question>>({});
+  const answerKey = (q: Question) => keyOf('answer', '', questionKey(q));
+  const gone = $derived(Object.entries(sentAnswers).filter(([key]) => asks[key] && !questions?.some((q) => answerKey(q) === key)).reverse());
+  function send(q: Question, answer: string) {
+    sentAnswers[answerKey(q)] = q;
+    void ask('answer', '', questionKey(q), replyText(q, answer));
   }
 
   const translate = (card: Card) => {
@@ -206,7 +232,7 @@
         got = (e as Error).message;
       }
       // As the press is now: back() may have changed it meanwhile.
-      for (const [key, { id }] of open) if (asks[key]?.id === id) asks[key] = settled(asks[key], got, seconds(), project.name);
+      for (const [key, { id }] of open) if (asks[key]?.id === id) put(key, settled(asks[key], got, seconds(), project.name));
     } finally {
       looking = false;
     }
@@ -214,7 +240,7 @@
   $effect(() => {
     if (until === undefined) return;
     const t = setInterval(look, isAsking ? ASKING_MS : LOOK_MS);
-    untrack(() => void look());
+    untrack(() => { void askQuestions(); void look(); });
     return () => clearInterval(t);
   });
 
@@ -269,6 +295,22 @@
     {/each}
   {/if}
 
+  {#if until !== undefined}
+    <section aria-label="Questions from the chats">
+      {#each gone.slice(0, DECIDED_SHOWN) as [key, q] (key)}
+        <p class="decided" class:warn={asks[key]!.state === 'failed'} role="status"><b>{q.ask.ticket ?? NO_TICKET}</b> {q.ask.question}: {asks[key]!.state === 'asking' ? 'your answer is on its way…' : asks[key]!.answer}</p>
+      {/each}
+      {#if asks[QUESTIONS]?.state === 'failed'}
+        <p class="error" role="alert">{questions ? 'The questions below may be out of date.' : 'The open questions of the chats are not known.'} {asks[QUESTIONS].answer}</p>
+        <button class="again" onclick={askQuestions}>Read the questions again</button>
+      {:else if questions === undefined}<p class="muted">Asking the cockpit for the open questions of the chats…</p>
+      {:else if questions.length === 0}<p class="muted">No question from the chats is open.</p>{/if}
+      {#each questions ?? [] as q (questionKey(q))}
+        <QuestionCard question={q} {now} asked={asks[answerKey(q)]} onsend={(answer) => send(q, answer)} />
+      {/each}
+    </section>
+  {/if}
+
   <nav aria-label="Filter">
     {#each TABS as [key, label] (key)}
       <button aria-pressed={show === key} onclick={() => { show = key; chosen = undefined; }}>
@@ -281,7 +323,8 @@
     {#each shown as card (card.key)}
       {@const translation = asks[keyOf('translate', card.key, card.stand)]}
       {@const tr = readerOf(translation)}
-      <WaitingCard {card} {tr} {translation} ontranslate={until !== undefined ? () => translate(card) : undefined} {now} open={open === card.key} ontoggle={() => (chosen = open === card.key ? null : card.key)}
+      <WaitingCard {card} {tr} {translation} ontranslate={until !== undefined ? () => translate(card) : undefined}
+        chatOf={(kind) => asks[keyOf(kind, card.key, '')]} onchat={(kind) => void ask(kind, card.key, '', '')} {now} open={open === card.key} ontoggle={() => (chosen = open === card.key ? null : card.key)}
         decide={until !== undefined && marks[card.key] ? form : undefined} />
       {#snippet form()}
         <DecideForm {card} bind:marks={marks[card.key]!} bind:typed={() => typed[card.key] ?? '', (v) => (typed[card.key] = v)}
@@ -305,11 +348,13 @@
   .decided { white-space: pre-line; }
   .warn { color: var(--waiting); }
   .empty { padding: 3rem 1rem; text-align: center; color: var(--muted); }
+  .again { min-height: 44px; margin-bottom: 0.6rem; padding: 0.4rem 1rem; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+  section { margin-top: 0.75rem; }
   nav { display: flex; gap: 0.5rem; margin: 0.75rem 0 1rem; }
   nav button {
     flex: 1 1 auto; min-height: 44px; padding: 0.4rem 0.3rem; font: inherit; color: inherit;
     background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
   }
   nav button[aria-pressed='true'] { background: var(--text); border-color: var(--text); color: var(--bg); }
-  nav button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  nav button:focus-visible, .again:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 </style>

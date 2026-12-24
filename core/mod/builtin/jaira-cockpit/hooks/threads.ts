@@ -419,7 +419,7 @@ export function asksTranslatePrompt(language: string, texts: readonly string[]):
 
 // Which question it is: another session may have put a new one on its thread
 // since it was shown, and an answer to the old one is none to that.
-export function askKey(a: Ask): string {
+export function askKey(a: Pick<Ask, 'thread' | 'question' | 'askedAt'>): string {
   return JSON.stringify([a.thread, a.question, a.askedAt ?? null])
 }
 const isAsk = (t: Thread, keys: { has: (key: string) => boolean }) =>
