@@ -774,9 +774,13 @@ async function huntIn($: EngineInterface, id: string, dir: string): Promise<Hunt
   return hunt
 }
 
-// Who the person is, asked of jaira once; undefined where it does not say.
+// Who the person is, asked of jaira until it answered once; undefined where it
+// does not say.
 async function askMe($: EngineInterface, dir: string): Promise<string[] | undefined> {
-  await (askingMe ??= run($, ['jaira', 'whoami', '--json'], dir).then(who => { me = who?.exitCode === 0 ? whoOf(who.stdout) : undefined }))
+  await (askingMe ??= run($, ['jaira', 'whoami', '--json'], dir).then(who => {
+    if (who?.exitCode === 0) me = whoOf(who.stdout)
+    else askingMe = undefined
+  }))
   return me
 }
 
