@@ -863,8 +863,9 @@ describe('waiting for you', () => {
     expect(colours).toContain('"color":"error"')
     // Everything left out of the row is in the Verdict pane, the goal on top.
     const { texts } = await verdictOf($, band, 'MG677R')
-    // The light comes first, before the title: red for the blocker, the
-    // other reasons counted.
+    // The ticket and its round come first, then the light: red for the
+    // blocker, the other reasons counted.
+    expect(texts[0]).toBe('MG677R · round 1')
     expect(texts.find(x => x.startsWith('●'))).toBe('● red: 1 blocker in the review (+4 more)')
     const title = texts.indexOf('cache key')
     expect(title).toBeGreaterThan(0)
@@ -2087,10 +2088,12 @@ describe('waiting for you', () => {
     const pane = await $.ui.mount(ACCEPT('Acceptance of MG677R'))
     const texts = (await pane.findAll({ type: 'Text' })).map(x => x.text)
     expect(texts.some(x => x.endsWith(`review: ${long}`))).toBe(true)
-    // It starts with the ticket and its round, then the light and what the ticket is for. No hunt was
-    // read for this ticket: nobody can tell, so yellow.
+    // It starts with the ticket and its round, then the light, then what the
+    // ticket is for. No hunt was read for this ticket: nobody can tell, so
+    // yellow.
     expect(texts.find(x => x.startsWith('●'))).toBe('● yellow: bughunt unknown')
-    expect(texts.filter(x => !x.startsWith('●'))[0]).toBe('cache key')
+    expect(texts.filter(x => !x.startsWith('●') && !x.startsWith('MG677R'))[0]).toBe('cache key')
+    expect(texts[0]).toBe('MG677R · round 1')
   })
 
   test('the Explain tab closes once its explanation is on the ticket, not on an older one', async ($, on) => {
