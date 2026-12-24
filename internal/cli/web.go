@@ -19,6 +19,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/gitref"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/refsync"
@@ -252,6 +253,13 @@ func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, er
 	if err := readable(); err != nil {
 		return nil, err
 	}
+	// What is read below once and changes under a page that runs for days: a
+	// remote added or renamed, a board that got its repository.
+	state := func() string {
+		r := gitref.Repo{Dir: root, Remote: settings.Load().RemoteFor(root)}
+		return fmt.Sprintf("%s %t %s", r.Remote, r.Usable() == nil, phonesOf(s).Dir)
+	}
+	opened := state()
 	s.Actor = coreidentity.Current(root)
 	src := newWebSource(s, newSyncer(s, nil))
 	srv := &web.Server{Source: src, AllowHost: allowHost, Phones: phonesOf(s)}
@@ -263,7 +271,7 @@ func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, er
 		srv.Push = src.push
 		srv.Refused = src.refused
 	}
-	return &web.Handle{Server: srv, Waiting: func() (int, string, error) {
+	return &web.Handle{Server: srv, Stale: func() bool { return state() != opened }, Waiting: func() (int, string, error) {
 		if err := readable(); err != nil {
 			return 0, "", err
 		}

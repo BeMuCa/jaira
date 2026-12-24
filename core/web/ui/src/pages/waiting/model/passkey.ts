@@ -134,12 +134,15 @@ export function sessionOf({ keep, kept, drop, clear }: ReturnType<typeof storeOf
       opened = o;
     },
     // Locks every project: the phone may be on its way into other hands.
-    // Throws, and stays open, when the key could not be deleted: a reload
-    // would find it again.
+    // Throws when the keys could not be deleted, and stays open when its own is
+    // among them: a reload would find it again.
     async lock() {
-      if (isStored) await clear().catch((e) => { throw new Error(`Still open: the browser did not delete the key (${e?.message ?? e}). Press Lock again, or run 'jaira web phone rm' on the computer.`); });
+      // Asked for even when this tab stored nothing: other projects may have.
+      const failure = await clear().then(() => undefined, (e) => `${e?.message ?? e}`);
+      if (failure !== undefined && isStored) throw new Error(`Still open: the browser did not delete the key (${failure}). Press Lock again, or run 'jaira web phone rm' on the computer.`);
       // Only now: a read of the store under way would have put it back.
       opened = undefined;
+      if (failure !== undefined) throw new Error(`Locked here, but other projects may still be open: the browser did not delete their keys (${failure}). Open one of them and lock it there, or run 'jaira web phone rm' on the computer.`);
     },
   };
 }

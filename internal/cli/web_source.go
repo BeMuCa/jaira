@@ -490,7 +490,7 @@ func (w *webSource) refused() []string {
 	var out []string
 	for _, l := range w.refs.LostRaces() {
 		if l.Unsent() {
-			_, text := lostLine(l.Report)
+			_, text := lostLine(l.Report, w.s)
 			out = append(out, strings.TrimPrefix(text, "jaira: "))
 		}
 	}

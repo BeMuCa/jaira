@@ -1,6 +1,8 @@
 package web
 
 import (
+	"cmp"
+	"context"
 	"embed"
 	"fmt"
 	"io/fs"
@@ -20,6 +22,9 @@ const (
 	// twenty projects do not ask twenty remotes every minute.
 	lookedAt  = 2 * time.Minute
 	idleFetch = 10 * time.Minute
+	// The list waits this long for one project: a git or a disk that hangs
+	// must not hold up the others.
+	answerWithin = 10 * time.Second
 )
 
 // Handle is one opened project.
@@ -30,6 +35,9 @@ type Handle struct {
 	// Waiting counts what waits there for the person 'jaira web' runs as.
 	// problem says why the count may be short, err why there is none.
 	Waiting func() (n int, problem string, err error)
+	// Stale says that what Open read has changed since, so the project has to
+	// be opened again; nil for never. Asked with every list.
+	Stale func() bool
 }
 
 // Project is one project as GET /api/projects lists it.
@@ -68,6 +76,7 @@ type Hub struct {
 	AllowHost string
 	Log       *log.Logger
 
+	limit    time.Duration // answerWithin, but for tests
 	mu       sync.Mutex
 	projects map[string]*hubProject // by key
 	closed   bool
@@ -76,12 +85,27 @@ type Hub struct {
 type hubProject struct {
 	key, name, root string
 	asked           atomic.Int64 // when somebody last looked, in Unix seconds
+	// served ends when the project leaves the list; drop ends it and waits for
+	// nothing, as a project that hangs holds mu.
+	served context.Context
+	drop   context.CancelFunc
 
-	mu      sync.Mutex
-	handle  *Handle
-	handler http.Handler
-	stop    chan struct{}
-	gone    bool
+	mu        sync.Mutex
+	handle    *Handle
+	handler   http.Handler
+	stopFetch context.CancelFunc
+
+	lookMu  sync.Mutex
+	looking *look // the one under way
+}
+
+// look is one count of what waits in a project; the rest is set once done is
+// closed.
+type look struct {
+	done    chan struct{}
+	waiting int
+	problem string
+	err     error
 }
 
 // list brings the served projects in line with Roots and returns them in its
@@ -104,6 +128,7 @@ func (h *Hub) list() []*hubProject {
 		p := was[key]
 		if p == nil {
 			p = &hubProject{key: key, name: baseName(root), root: root}
+			p.served, p.drop = context.WithCancel(context.Background())
 		}
 		delete(was, key)
 		h.projects[key] = p
@@ -141,23 +166,59 @@ func (h *Hub) open(p *hubProject) (*Handle, http.Handler, error) {
 		return nil, nil, err
 	}
 	p.handle, p.handler = opened, http.StripPrefix("/p/"+p.key, opened.Server.Handler())
-	if opened.Server.Fetch != nil && !p.gone {
-		p.stop = make(chan struct{})
+	if opened.Server.Fetch != nil && p.served.Err() == nil {
+		var fetching context.Context
+		fetching, p.stopFetch = context.WithCancel(p.served)
 		go opened.Server.Loop(h.FetchEvery, func(last time.Time) bool {
 			return time.Since(time.Unix(p.asked.Load(), 0)) < lookedAt || time.Since(last) >= idleFetch
-		}, p.stop)
+		}, fetching.Done())
 	}
 	return p.handle, p.handler, nil
 }
 
-func (p *hubProject) drop() {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.gone = true
-	if p.stop != nil {
-		close(p.stop)
-		p.stop = nil
+// reopen opens p, and opens it again when what it was opened with has changed.
+func (h *Hub) reopen(p *hubProject) (*Handle, error) {
+	opened, _, err := h.open(p)
+	if err != nil || opened.Stale == nil || !opened.Stale() {
+		return opened, err
 	}
+	p.mu.Lock()
+	if p.handle == opened {
+		p.handle, p.handler = nil, nil
+		if p.stopFetch != nil {
+			p.stopFetch()
+			p.stopFetch = nil
+		}
+	}
+	p.mu.Unlock()
+	opened, _, err = h.open(p)
+	return opened, err
+}
+
+// look counts what waits in p. One that still runs is joined, so a project
+// that hangs costs one goroutine and not one per list.
+func (h *Hub) look(p *hubProject) *look {
+	p.lookMu.Lock()
+	defer p.lookMu.Unlock()
+	if p.looking != nil {
+		return p.looking
+	}
+	l := &look{done: make(chan struct{})}
+	p.looking = l
+	go func() {
+		l.err = recovered(func() error {
+			opened, err := h.reopen(p)
+			if err == nil {
+				l.waiting, l.problem, err = opened.Waiting()
+			}
+			return err
+		})
+		p.lookMu.Lock()
+		p.looking = nil
+		p.lookMu.Unlock()
+		close(l.done)
+	}()
+	return l
 }
 
 // Close ends every fetch loop; the hub serves no project after it.
@@ -172,7 +233,8 @@ func (h *Hub) Close() {
 }
 
 // Projects lists every project with what waits there. Each is read on its own,
-// so one that cannot be read says why and holds up nothing of the others.
+// so one that cannot be read, or not in time, says why and holds up nothing of
+// the others.
 func (h *Hub) Projects() Projects {
 	found := h.list()
 	out := Projects{Projects: make([]Project, len(found))}
@@ -180,27 +242,33 @@ func (h *Hub) Projects() Projects {
 	for _, p := range found {
 		names[p.name]++
 	}
-	var wg sync.WaitGroup
+	looks := make([]*look, len(found))
 	for i, p := range found {
+		looks[i] = h.look(p)
 		v := &out.Projects[i]
 		v.Key, v.Name = p.key, p.name
 		if names[p.name] > 1 {
 			v.Name += " (" + p.root + ")"
 		}
-		wg.Go(func() {
-			err := recovered(func() error {
-				opened, _, err := h.open(p)
-				if err == nil {
-					v.Waiting, v.Problem, err = opened.Waiting()
-				}
-				return err
-			})
-			if err != nil {
-				v.Error = err.Error()
-			}
-		})
 	}
-	wg.Wait()
+	limit := cmp.Or(h.limit, answerWithin)
+	late, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	for i, l := range looks {
+		v := &out.Projects[i]
+		select {
+		case <-l.done:
+		case <-late.Done():
+			// Both may be over; what has answered counts.
+			select {
+			case <-l.done:
+			default:
+				v.Error = fmt.Sprintf("it did not answer within %v; it is asked again with the next look", limit)
+				continue
+			}
+		}
+		v.Waiting, v.Problem, v.Error = l.waiting, l.problem, errText(l.err)
+	}
 	for i, p := range found {
 		switch {
 		case p.root == h.Start:

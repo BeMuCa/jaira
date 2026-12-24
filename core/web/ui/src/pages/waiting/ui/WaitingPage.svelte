@@ -126,9 +126,12 @@
   }
 
   async function lock() {
-    await session.lock();
-    until = undefined;
-    asks = {};
+    try {
+      await session.lock();
+    } finally {
+      // Whether it is locked, the session says: a Lock may fail in part.
+      await readSession();
+    }
     await readPhone();
   }
 

@@ -352,7 +352,7 @@ func tellLostRaces(all bool) {
 	}
 	var errs []error
 	for _, l := range lost {
-		payload, text := lostLine(l.Report)
+		payload, text := lostLine(l.Report, openedStore)
 		errs = append(errs, warnRef(payload, "%s", text))
 	}
 	if errors.Join(errs...) == nil {
@@ -361,8 +361,8 @@ func tellLostRaces(all bool) {
 }
 
 // lostLine is what is said about a refused write: the payload for --json and the
-// sentence with the next step.
-func lostLine(r refsync.Report) (payload map[string]any, text string) {
+// sentence with the next step. here is the board it is said on.
+func lostLine(r refsync.Report, here *ticket.Store) (payload map[string]any, text string) {
 	key, name := refSubject(r.Kind, r.ID, r.File)
 	if r.Merged {
 		return map[string]any{key: r.ID, "outcome": "merged", "conflicts": r.Conflicts},
@@ -379,7 +379,7 @@ func lostLine(r refsync.Report) (payload map[string]any, text string) {
 	if r.Kept != "" {
 		payload["kept"] = r.Kept
 	}
-	return payload, fmt.Sprintf("jaira: %s was not sent: %s\n  %s", name, line, rejectedAdvice(r))
+	return payload, fmt.Sprintf("jaira: %s was not sent: %s\n  %s", name, line, rejectedAdvice(r, here))
 }
 
 // refSubject names what an outbox report is about: the key an agent reading
@@ -425,7 +425,7 @@ func mergedClashes(cs []milestone.Conflict) string {
 // A ticket's local file is left alone until 'jaira fetch' puts the version that
 // won into it (refsync.TakeRefused), so the command repeated after that lands on
 // top of it. The fetch has to run in the tree that holds the file, which root
-// names when it is not this one. A milestone has no card and no
+// names when it is not here. A milestone has no card and no
 // lane: its refused write stays queued and refsync merges it into the version
 // that won, which flushRefs reports as merged. This advice is for one that was
 // not merged this time: it is merged at the next send, or nothing of it was
@@ -434,7 +434,7 @@ func mergedClashes(cs []milestone.Conflict) string {
 //
 // An epic is merged rather than lost (refsync.rebaseEpic), so it reaches this
 // line only when the merge could not be sent either; the merge stays queued.
-func rejectedAdvice(r refsync.Report) string {
+func rejectedAdvice(r refsync.Report, here *ticket.Store) string {
 	kept := ""
 	if r.Kept != "" {
 		kept = "\n  your version is kept in " + r.Kept
@@ -454,7 +454,7 @@ func rejectedAdvice(r refsync.Report) string {
 		return "the ticket is still there, 'jaira show " + h + "' prints their version; to delete it all the same, take it first: 'jaira pull " + h + "', with --steal when it is somebody else's"
 	}
 	where := ""
-	if r.Root != "" && (openedStore == nil || (&ticket.Store{Root: r.Root}).RealRoot() != openedStore.RealRoot()) {
+	if r.Root != "" && (&ticket.Store{Root: r.Root}).RealRoot() != here.RealRoot() {
 		where = " in " + r.Root
 	}
 	return "run 'jaira fetch'" + where + " to take their version into your file, then repeat your command" + kept

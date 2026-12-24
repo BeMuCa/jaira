@@ -62,6 +62,24 @@ test('a browser that stores nothing is open until Lock', async () => {
   assert.equal(await s.read(valid), undefined);
   await s.hold(held('a'));
   assert.equal((await s.read(valid))?.session.key, 'a');
-  await s.lock();
+  await assert.rejects(s.lock(), /Locked here, but other projects may still be open: .*no store/);
   assert.equal(await s.read(valid), undefined);
+});
+
+test('Lock drops the keys of every project, also when this one could not be stored', async () => {
+  const kept = new Map<string, Open>();
+  let isFull = false;
+  const store = (project: string) => sessionOf({
+    keep: async (o) => { if (isFull) throw new Error('disk full'); kept.set(project, o); return 'open'; },
+    kept: async () => kept.get(project),
+    drop: async () => { kept.delete(project); },
+    clear: async () => kept.clear(),
+  });
+  const [shop, tool] = [store('shop'), store('tool')];
+  await shop.hold(held('a'));
+  isFull = true;
+  await tool.hold(held('b'));
+  await tool.lock();
+  assert.equal(await tool.read(valid), undefined);
+  assert.equal(await shop.read(valid), undefined);
 });

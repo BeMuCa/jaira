@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -228,5 +229,98 @@ func TestHubFetchesOpenedProjects(t *testing.T) {
 	case <-fetched:
 		t.Error("still fetched after the project went")
 	case <-time.After(50 * time.Millisecond):
+	}
+}
+
+// A project that hangs is named after a while and holds up nothing: not the
+// list, not the others, and not the list again once it has left it.
+func TestHubOutlivesAProjectThatHangs(t *testing.T) {
+	for _, where := range []string{"open", "count", "stale"} {
+		t.Run(where, func(t *testing.T) {
+			roots := []string{"/a/hangs", "/a/app"}
+			free := make(chan struct{})
+			defer close(free)
+			opened := make(chan struct{}, 100)
+			hub := &Hub{
+				Roots: func() []string { return roots },
+				limit: 50 * time.Millisecond,
+				Open: func(root string) (*Handle, error) {
+					hang := func(at string) {
+						if at == where && root == "/a/hangs" {
+							opened <- struct{}{}
+							<-free
+						}
+					}
+					hang("open")
+					return &Handle{
+						Server:  &Server{Source: &fakeSource{}},
+						Waiting: func() (int, string, error) { hang("count"); return 3, "", nil },
+						Stale:   func() bool { hang("stale"); return false },
+					}, nil
+				},
+			}
+			defer hub.Close()
+			h := hub.Handler()
+			for range 3 {
+				got := projectsOf(t, h)
+				if !strings.Contains(got.Projects[0].Error, "did not answer") || got.Projects[1] != (Project{Key: ProjectKey("/a/app"), Name: "app", Waiting: 3}) {
+					t.Fatalf("%+v", got)
+				}
+			}
+			if len(opened) != 1 {
+				t.Errorf("%d looks hang in one project", len(opened))
+			}
+			roots = roots[1:]
+			if got := projectsOf(t, h); len(got.Projects) != 1 || got.Projects[0].Error != "" {
+				t.Errorf("after it left: %+v", got)
+			}
+			if w := do(t, h, "GET", "/p/"+ProjectKey("/a/app")+"/api/lanes", ""); w.Code != 200 {
+				t.Errorf("the other project: %d %s", w.Code, w.Body)
+			}
+		})
+	}
+}
+
+// What a project was opened with may change: then it is opened again, and what
+// was opened before is fetched no more.
+func TestHubOpensAChangedProjectAgain(t *testing.T) {
+	var opens, stale atomic.Int32
+	var fetches [2]atomic.Int32
+	hub := &Hub{
+		Roots:      func() []string { return []string{"/a/app"} },
+		FetchEvery: time.Millisecond,
+		Open: func(string) (*Handle, error) {
+			n := opens.Add(1)
+			return &Handle{
+				Server:  &Server{Source: &fakeSource{}, Fetch: func() error { fetches[n-1].Add(1); return nil }},
+				Waiting: func() (int, string, error) { return int(n), "", nil },
+				Stale:   func() bool { return stale.Load() == n },
+			}, nil
+		},
+	}
+	defer hub.Close()
+	h := hub.Handler()
+	look := func(want int) {
+		t.Helper()
+		if got := projectsOf(t, h).Projects[0]; got.Waiting != want {
+			t.Fatalf("%+v, want what opening %d says", got, want)
+		}
+		do(t, h, "GET", "/p/"+ProjectKey("/a/app")+"/api/lanes", "")
+	}
+	look(1)
+	look(1)
+	stale.Store(1)
+	look(2)
+	look(2)
+	for end := time.Now().Add(5 * time.Second); fetches[1].Load() < 3; time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the project opened again is not fetched")
+		}
+	}
+	time.Sleep(20 * time.Millisecond)
+	was := fetches[0].Load()
+	time.Sleep(50 * time.Millisecond)
+	if fetches[0].Load() != was {
+		t.Error("what was opened before is still fetched")
 	}
 }

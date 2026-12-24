@@ -12,9 +12,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/phone"
 	"github.com/BeMuCa/jaira/core/phone/phonetest"
 	"github.com/BeMuCa/jaira/core/project"
+	"github.com/BeMuCa/jaira/core/refsync"
+	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
 
@@ -212,6 +215,74 @@ func TestWebListsKnownProjects(t *testing.T) {
 	}
 	if _, start, all := list(); !strings.Contains(all[0].Error, "tickets") || all[1].Error != "" || "/p/"+start != pathOf(grace) {
 		t.Fatalf("a board without tickets: %+v, start %s", all, start)
+	}
+}
+
+// The page runs for days: a repository, a remote, another remote or none, given
+// to a board after it was opened, counts from the next look on, and so does the
+// place its phones are kept in.
+func TestWebFollowsARepositoryThatChanges(t *testing.T) {
+	base := webHome(t)
+	ada := soloBoard(t, base, "ada")
+	waitsIn(t, ada, "ada's ticket")
+	bare, dir := filepath.Join(base, "ada.git"), filepath.Join(base, "late")
+	if err := os.MkdirAll(filepath.Join(dir, ".jaira", "tickets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := project.Remember(dir); err != nil {
+		t.Fatal(err)
+	}
+	h := testWebHub(t, dir)
+	try := func(name string, want, waiting int) {
+		t.Helper()
+		var got web.Projects
+		webGet(t, h, "/api/projects", &got)
+		for _, p := range got.Projects {
+			if "/p/"+p.Key == pathOf(dir) && (p.Error != "" || p.Waiting != waiting) {
+				t.Fatalf("%s: %+v, want %d waiting", name, p, waiting)
+			}
+		}
+		if w := webDo(t, h, "POST", pathOf(dir)+"/api/epics", `{"name":"`+name+`"}`); w.Code != want || w.Code == 200 && strings.Contains(w.Body.String(), "push_error") {
+			t.Fatalf("%s: %d %s, want %d", name, w.Code, w.Body, want)
+		}
+	}
+	try("no-repository", 500, 0)
+	gitRun(t, dir, "init", "--quiet")
+	gitRun(t, dir, "config", "user.name", "ada")
+	gitRun(t, dir, "config", "user.email", "ada@example.test")
+	try("no-remote", 500, 0)
+	s, err := ticket.At(project.Canonical(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := phonesOf(s).NewCode("late")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var info map[string]any
+	if webGet(t, h, pathOf(dir)+"/api/phone", &info); code == "" || info["enrolling"] != true {
+		t.Errorf("the page looks for phones elsewhere: %v", info)
+	}
+	gitRun(t, dir, "remote", "add", "origin", bare)
+	gitRun(t, dir, "fetch", "--quiet", "origin", "+refs/jaira/*:refs/jaira/*")
+	try("first-remote", 200, 1)
+	gitRun(t, dir, "remote", "rename", "origin", "other")
+	try("renamed-remote", 200, 1)
+	gitRun(t, dir, "remote", "remove", "other")
+	try("removed-remote", 500, 0)
+}
+
+// The advice on a refused write names the tree it was made in, unless that is
+// the board it is said on: the page shows another than the one it was started in.
+func TestRefusedWriteNamesItsTreeOnThePage(t *testing.T) {
+	shown, tree := t.TempDir(), t.TempDir()
+	openedStore = &ticket.Store{Root: tree}
+	t.Cleanup(func() { openedStore = nil })
+	for root, want := range map[string]string{tree: "'jaira fetch' in " + tree + " to", shown: "'jaira fetch' to"} {
+		r := refsync.Report{Result: outbox.Result{Kind: outbox.KindTicket, ID: "A3K9QP"}, Root: root}
+		if _, got := lostLine(r, &ticket.Store{Root: shown}); !strings.Contains(got, want) {
+			t.Errorf("a write from %s: %q, want %q", root, got, want)
+		}
 	}
 }
 
