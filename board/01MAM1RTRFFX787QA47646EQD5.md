@@ -1,7 +1,7 @@
 ---
 id: 01MAM1RTRFFX787QA47646EQD5
 title: "Handy-Seite antwortet sofort: Execute, Translate und Explain ohne minutenlanges Warten"
-status: testing
+status: review
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,7 +22,7 @@ related: []
 follows: 01MAKNP3FGBRC45JF4BTP0HR0G
 commits: []
 created-at: 2026-12-24T12:52:44Z
-updated-at: 2026-12-24T15:18:32Z
+updated-at: 2026-12-24T15:32:20Z
 updated-by: Sascha
 claimed-by: NVV6MG-3608164
 claimed-at: 2026-12-24T12:53:30Z
@@ -35,7 +35,8 @@ back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "Runde 2: nichts zu entfernen; ergaenzt, dass der Test ueber /api/phone das Ende eines Entscheids prueft (ended). Aus Runde 1 stehen gelassen: phoneAskOf und decisionWaits lesen dieselbe kurze Antwort je einmal; preparedForPhone nutzt die Speicherschluessel von Translate und Explain."
-hunt-verdict: "fail: 5 change-Befunde bei fe707a609, 1 Blocker (Ticket eines anderen Boards nach den Lanes des Standardboards beurteilt)"
+hunt-verdict: "pass: bughunt done at e4c78e457, 0 change, 0 pre-existing; die 5 change-Befunde der ersten Runde (fe707a609) sind behoben"
+test-verdict: "pass: am Stand e4c78e457 go test core/phone, core/web, core/release, internal/wintrap und internal/cli (Phone|Ask|Decided|Web|Documented|Stand) RC=0, vet sauber, 99 Seitentests und Build; Cockpit nur die beruehrten Gruppen von board.test.ts, alle gruen, Zeitueberschreitungen unter Last einzeln wiederholt und gruen; die ganze Cockpit-Suite lief NICHT zu Ende (Teamlead, letzter Branch). DoD 1-6 geprueft, 7 bleibt fuer die Person. Echtes Binary: unbekannter Ask und Entscheid exit 3, unlesbarer Entscheid kostet keinen Ask und 'decisions take' meldet ihn mit exit 1; 12 gleichzeitige take geben genau einmal aus (Tests)."
 ---
 
 # Handy-Seite antwortet sofort: Execute, Translate und Explain ohne minutenlanges Warten
@@ -103,3 +104,4 @@ hunt-verdict: "fail: 5 change-Befunde bei fe707a609, 1 Blocker (Ticket eines and
 - **2026-12-24 15:16 · Sascha** — waiting: zweiter bughunt (Subagent) und Tests der Runde 2 am Stand e4c78e457 since 15:16
 - **2026-12-24 15:18 · Sascha** — hunt report: 0 findings | follow-up since fe707a609: register.tsx, board.test.ts, phone_test.go, store.go, decide.ts, decide.test.ts, web_phone.go, web_phone_test.go as a diff with the functions around it; core/phone/registry_test.go read only as a diff although new to the list (a test file, one hunk), core/web/phone.go whole; the built page only checked to hold the change | ran: go test core/phone (cached), internal/wintrap, internal/cli -run 'AnAsk|PhonesDecision' green; isMovedSince in node; jaira show/lanes on a scratch board (board field there, an unknown board exits 2). Not run: the cockpit tests, so the accept order (prLanes) and the board reading in register.tsx are read, not run; no real phone, no real model call, no Windows. Not fully fresh eyes: I read the ticket's text and notes before the skill said not to
 - **2026-12-24 15:18 · Sascha** — bughunt: done at e4c78e457 - 0 findings (0 change, 0 pre-existing) in 12 changed files, follow-up hunt since fe707a609; concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/phone/phone_test.go core/phone/registry_test.go core/phone/store.go core/release/notes/46EQD5.md core/web/phone.go core/web/ui/dist/assets/index-BNugaCfG.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/decide.test.ts core/web/ui/src/pages/waiting/model/decide.ts core/web/ui/src/pages/waiting/model/prepared.test.ts core/web/ui/src/pages/waiting/model/prepared.ts core/web/ui/src/pages/waiting/ui/DecideForm.svelte core/web/ui/src/pages/waiting/ui/QuestionCard.svelte core/web/ui/src/pages/waiting/ui/WaitingCard.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte docs/PHONE.md internal/cli/web_phone.go internal/cli/web_phone_test.go
+- **2026-12-24 15:32 · Sascha** — waiting: review (neuer Agent, run-lane.sh) since 15:32
