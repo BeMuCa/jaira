@@ -24,11 +24,11 @@ export const isView = (kind: string): kind is OverviewKind => TABS.some(([, , k]
 // What stands on the page of each view.
 export type Stands = { [K in OverviewKind]?: Stand<Views[K]> };
 
-// The stands with one more answer in them. left: the older reports it was asked
-// for, as how many the page lacked; undefined for a view read anew. One that
+// The stands with one more answer in them. before: the time of the last report
+// the page had when it asked for older ones; undefined for a view read anew. One that
 // cannot be read, one older than what stands there, and older reports to a list
 // that was read anew since change nothing.
-export function withAnswer(stands: Stands, kind: OverviewKind, answer: string, left?: number): Stands {
+export function withAnswer(stands: Stands, kind: OverviewKind, answer: string, before?: string): Stands {
   let next: Stand<Views[OverviewKind]>;
   try {
     next = JSON.parse(answer) as typeof next;
@@ -36,15 +36,16 @@ export function withAnswer(stands: Stands, kind: OverviewKind, answer: string, l
     return stands;
   }
   if (typeof next?.at !== 'number' || typeof next.data !== 'object' || next.data === null) return stands;
-  if (left === undefined) return (stands[kind]?.at ?? 0) > next.at ? stands : { ...stands, [kind]: next };
+  if (before === undefined) return (stands[kind]?.at ?? 0) > next.at ? stands : { ...stands, [kind]: next };
   const was = stands['overview-reports'];
-  if (was?.data.older !== left) return stands;
-  // One that was let go of on the computer meanwhile moved the others.
+  if (was === undefined || lastAt(was.data) !== before) return stands;
+  // Those of that very time came again.
   const has = new Set(was.data.reports.map(reportKey));
   const { reports, older } = next.data as ReportsView;
   return { ...stands, 'overview-reports': { ...was, data: { reports: [...was.data.reports, ...reports.filter((r) => !has.has(reportKey(r)))], older } } };
 }
 
+export const lastAt = ({ reports }: ReportsView) => reports.at(-1)?.at;
 export const reportKey = (r: ReportRow) => `${r.ticket} ${r.at} ${r.session} ${r.text}`;
 
 // Older than this, a view is read anew when it is opened.

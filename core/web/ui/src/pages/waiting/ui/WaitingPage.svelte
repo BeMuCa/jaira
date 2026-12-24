@@ -200,7 +200,7 @@
   function put(key: string, a: Asked) {
     asks[key] = a;
     if (a.state === 'asking') return;
-    if (isView(a.kind) && a.state === 'done') standFrom(a.kind, a.answer, leftOf(key));
+    if (isView(a.kind) && a.state === 'done') standFrom(a.kind, a.answer, beforeOf(key));
     if (a.kind === 'questions' && a.state === 'done') {
       questions = questionsIn(a.answer);
       for (const q of questions) drafts[questionKey(q)] ??= draftOf(q);
@@ -248,14 +248,14 @@
   // they show while no cockpit answers.
   let hasLast = false;
   const KINDS = [...new Set(VIEWS.map(([, , kind]) => kind))];
-  // left: a press for older reports, of which the page still lacks so many.
-  const viewKey = (kind: OverviewKind, left?: number) => keyOf(kind, '', String(left ?? ''));
-  const leftOf = (key: string) => (ofKey(key) === '' ? undefined : Number(ofKey(key)));
-  function standFrom(kind: OverviewKind, answer: string, left?: number) {
-    stands = withAnswer(stands, kind, answer, left);
+  // before: a press for reports older than that time.
+  const viewKey = (kind: OverviewKind, before = '') => keyOf(kind, '', before);
+  const beforeOf = (key: string) => ofKey(key) || undefined;
+  function standFrom(kind: OverviewKind, answer: string, before?: string) {
+    stands = withAnswer(stands, kind, answer, before);
     now = Date.now();
   }
-  const readView = (kind: OverviewKind, left?: number) => void ask(kind, '', String(left ?? ''), String(left ?? ''));
+  const readView = (kind: OverviewKind, before = '') => void ask(kind, '', before, before);
   function openView(kind: OverviewKind) {
     now = Date.now();
     const at = stands[kind]?.at;
@@ -338,7 +338,7 @@
       if (document.visibilityState !== 'visible') return;
       for (const [key, a] of Object.entries(asks)) if (a.state === 'asking') asks[key] = inReach(a);
       // A view is only read: asked for again rather than given up.
-      for (const [key, a] of Object.entries(asks)) if (isView(a.kind) && a.state === 'asking') { delete asks[key]; readView(a.kind, leftOf(key)); }
+      for (const [key, a] of Object.entries(asks)) if (isView(a.kind) && a.state === 'asking') { delete asks[key]; readView(a.kind, beforeOf(key)); }
       // What was asked before the screen went dark is too old for a cockpit.
       for (const key of [QUESTIONS, PREPARED]) if (asks[key]?.state === 'asking') delete asks[key];
       void load();
@@ -380,7 +380,7 @@
 
   {#if isOverview}
     {#if until !== undefined}
-      <OverviewView {stands} now={now + ahead * 1000} askOf={(kind, left) => asks[viewKey(kind, left)]} onread={readView} onopen={openView} />
+      <OverviewView {stands} now={now + ahead * 1000} askOf={(kind, before) => asks[viewKey(kind, before)]} onread={readView} onopen={openView} />
     {:else if phone}<p class="empty">Unlock with Face ID to see what runs on the computer.</p>
     {:else if readAt}<p class="empty">The Overview is shown only on a registered phone, under the name jaira web was given with --allow-host.</p>{/if}
   {:else}

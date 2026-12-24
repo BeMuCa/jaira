@@ -17,6 +17,7 @@ export type OverviewEvent = OverviewRow & { kind: 'created' | 'parked'; at: stri
 export type Overview = {
   working: OverviewRow[]; queue: OverviewRow[]; parked: OverviewRow[]; history: { day: string; events: OverviewEvent[] }[]; lanes: string[]
   missing: MissingBoard[]
+  theirs: Waiting[]
 }
 // A board that could not be read, '' for any besides the default one: this
 // mirrors hooks/board.ts Missing.
@@ -158,6 +159,8 @@ declare module 'claude-code' {
       workers: Worker[] | null
       // The boards that read left out.
       workersMissing: MissingBoard[]
+      // Why Herdr's tabs are missing from that read; null where they are not.
+      workersUnlisted: string | null
       workersColors: Record<string, string>
       workersHats: Record<string, string>
       workersSince: Record<string, number>

@@ -96,12 +96,15 @@ window shows. It only reads: nothing on the board and no worker changes.
   this cockpit has seen it. For the agent that carries the ticket also its
   context, its prompt cache and who gets the next round, as `/cockpit workers`
   says it. Whoever waits for an approval or an answer stands first, marked.
+  Where Herdr does not list its tabs, the page says so and keeps the last list.
 - **Queue**, **Pull requests** and **Log**: the same lists as in the window. The
   Log's filters are only there.
 - **Reports**: what the agents reported, newest first, ten at a time, with those
   held back from the conversation. Each names the session it reached: with
   several cockpits open, that need not be the one that answers. Reading a report
   here does not mark it as read on the computer.
+  What was reported after you opened the view comes with **Reload**; **older**
+  goes on below the last one shown.
 - Each view says when it was read, how long ago, and by which session. It is read
   when you open it, unless that was less than a minute ago, and on **Reload**.
 - Without an open cockpit the last state fetched from a phone stays, with its age.

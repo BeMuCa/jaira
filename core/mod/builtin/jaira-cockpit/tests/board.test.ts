@@ -10713,6 +10713,49 @@ describe('the Overview on a phone', () => {
     events.forEach((e, i) => expect(log[i]).toContain(`${e.id} | backlog | ${e.title}`))
   })
 
+  // The band reads the board each minute, the Overview when it is asked.
+  test('a ticket that moved since the last minute stands once in the Queue, on the phone and in the pane', async ($, on) => {
+    const berk = { ...WORKING, assignee: 'Berk' }
+    const w = await open($, on, {}, w => {
+      w.me = { identity: 'Alex', aliases: [] }
+      w.tickets = [berk]
+    })
+    const listsOf = async () => {
+      const { data } = await view(w, 'board')
+      return Object.fromEntries(['owed', 'working', 'queue', 'parked', 'theirs'].flatMap(k => data[k].map((r: { id: string }) => [k, r.id])))
+    }
+    for (const [status, list] of [['signoff', 'theirs'], ['in-progress', 'working'], ['signoff', 'theirs'], ['backlog', 'parked']] as const) {
+      w.tickets = [{ ...berk, status }]
+      expect(await listsOf()).toEqual({ [list]: berk.handle })
+      await (await $.ui.mount(BAND)).press({ key: 'overview' })
+      const p = await $.ui.mount(OVERVIEW)
+      const inTheirs = (await p.find({ key: 'overview-theirs' })) !== undefined
+      const inLists = (await p.findAll({ type: 'Text' })).some(x => x.text.startsWith(`${berk.handle} | ${status} | `))
+      expect([inTheirs, inLists]).toEqual([list === 'theirs', list !== 'theirs'])
+      await p.unmount()
+    }
+  })
+
+  test('Workers: a Herdr that does not list its tabs is said, the last whole list and its times stay', async ($, on) => {
+    const w = await open($, on, {}, w => {
+      w.tickets = [{ ...WORKING, assignee: 'Alex' }]
+      w.tabs = [{ tab_id: 'w1:t1', label: 'T8QS1Y/worker', agent_status: 'working' }]
+    })
+    await view(w, 'workers')
+    await w.clock.advance(5 * 60_000)
+    const said = "Herdr's tab list could not be read, so the agents in its tabs are missing: herdr: timed out"
+    w.tabsFail = 'herdr: timed out'
+    await press(w, ask('workers'))
+    expect(told(w).at(-1)).toEqual({ ok: false, answer: said })
+    const drawn = await pane($, 'workers')
+    expect(drawn).toContain(said)
+    expect(drawn).not.toContain(overviewWords.noWorkers)
+    w.tabsFail = undefined
+    const { data } = await view(w, 'workers')
+    expect(data.workers.map((r: { id: string; seen: string }) => [r.id, r.seen])).toEqual([['T8QS1Y', '5m']])
+    expect(await pane($, 'workers')).not.toContain(said)
+  })
+
   test('an empty board is an answer, one of several that cannot be read is named, and none at all is a refusal', async ($, on) => {
     const w = await open($, on, {}, w => { w.tickets = [] })
     expect((await view(w, 'board')).data).toMatchObject({ owed: [], working: [], queue: [], parked: [], theirs: [], history: [], missing: [] })
@@ -10749,13 +10792,17 @@ describe('the Overview on a phone', () => {
       { ticket: 'MG677R', at: kept(0).at, origin: 'peer', session: 's0', held: heldLabel(KEYS['report:/repo:MG677R'][0] as never), isNew: true, text: 'report 0 <x> & "y"\nline two' },
       { ticket: 'K7P2QX', at: kept(1).at, origin: 'peer', session: 's1', held: '', isNew: false, text: 'report 1 <x> & "y"\nline two' },
     ])
-    // A dozen come in meanwhile: the older ones are the same.
-    w.store.set('report:/repo:T8QS1Y', Array.from({ length: 12 }, (_, i) => ({ ...kept(-1 - i), text: 'late' })))
-    const rest = (await view(w, 'reports', String(first.older))).data
-    expect([rest.reports.length, rest.older]).toEqual([5, 0])
+    // A dozen come in meanwhile, and one held up at the cheap model below the
+    // ones shown: the older ones are the same, and that one is among them.
+    w.store.set('report:/repo:T8QS1Y', [...Array.from({ length: 12 }, (_, i) => ({ ...kept(-1 - i), text: 'late' })), { ...kept(12), text: 'report 12.5 held up' }])
+    const rest = (await view(w, 'reports', first.reports.at(-1).at)).data
+    // The last one shown comes again; the page knows it.
+    expect([rest.reports.length, rest.older]).toEqual([7, 0])
+    expect(rest.reports.shift()).toEqual(first.reports.at(-1))
+    expect(rest.reports.splice(rest.reports.findIndex((r: { text: string }) => r.text.includes('held up')), 1)).toHaveLength(1)
     expect([...first.reports, ...rest.reports].map((r: { text: string }) => Number(r.text.split(' ')[1]))).toEqual(Array.from({ length: 15 }, (_, i) => i))
     expect(w.store.get('report:/repo:MG677R')).toEqual(KEYS['report:/repo:MG677R'])
-    for (const bad of ['-1', 'x', '1.5']) {
+    for (const bad of ['-1', 'x', '5', '2026-12-23']) {
       await press(w, ask('reports', bad))
       expect(told(w).at(-1)!.ok).toBe(false)
     }
@@ -10765,10 +10812,13 @@ describe('the Overview on a phone', () => {
     const long = (n: number) => ({ at: new Date(900_000 - n * 1000).toISOString(), origin: 'peer', session: 's1', text: `${n} ${'x'.repeat(11_990)}` })
     const w = await open($, on, { 'report:/repo:MG677R': Array.from({ length: 10 }, (_, i) => long(i)) })
     const seen: number[] = []
+    let before = ''
     for (let older = -1; older !== 0;) {
-      const { data } = await view(w, 'reports', older < 0 ? '' : String(older))
-      expect(data.reports.length).toBeGreaterThan(0)
-      seen.push(...data.reports.map((r: { text: string }) => Number(r.text.split(' ')[0])))
+      const { data } = await view(w, 'reports', before)
+      const fresh = data.reports.filter((r: { at: string }) => r.at !== before)
+      expect(fresh.length).toBeGreaterThan(0)
+      seen.push(...fresh.map((r: { text: string }) => Number(r.text.split(' ')[0])))
+      before = data.reports.at(-1).at
       older = data.older
     }
     expect(seen).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])

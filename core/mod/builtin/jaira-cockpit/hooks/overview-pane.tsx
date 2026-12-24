@@ -24,14 +24,15 @@ function personColor(name: string): string {
 
 export type OverviewTab = 'queue' | 'log' | 'workers'
 // The Workers tab: its agents (null: no board could be read), the boards
-// missing from that read, each
-// ticket's colour and hat, when each agent was first seen (by workerKey),
-// the first line of each ticket's last report, the time now, how many
+// missing from that read, why Herdr's tabs are missing from it (null: they
+// are not), each ticket's colour and hat, when each agent was first seen (by
+// workerKey), the first line of each ticket's last report, the time now, how many
 // frames ago the stone last lost a chunk (-1: none falling), the frame the
 // animation is at, and the pane's room, in cells.
 type WorkersScene = {
   workers: Worker[] | null
   missing: Missing[]
+  unlisted: string | null
   colors: Record<string, string>
   hats: Record<string, string>
   since: Record<string, number>
@@ -363,8 +364,8 @@ export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Ov
   const workers = () => {
     const all = scene.workers
     if (all === null) return [<Text key="workers-unread" dimColor>{w.unread}</Text>]
-    if (all.length === 0) return [<Text key="workers-none" dimColor>{w.noWorkers}</Text>]
-    const picture = sceneRows(scene, all, scene.rows - all.length - scene.missing.length).map((row, y) => {
+    if (all.length === 0) return scene.unlisted !== null ? [] : [<Text key="workers-none" dimColor>{w.noWorkers}</Text>]
+    const picture = sceneRows(scene, all, scene.rows - all.length - scene.missing.length - (scene.unlisted === null ? 0 : 1)).map((row, y) => {
       const runs: { text: string; style: Style }[] = []
       for (const { ch, ...style } of row) {
         const last = runs.at(-1)
@@ -387,6 +388,7 @@ export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Ov
     <Box flexDirection="column">
       {headRow({ Box, Button }, 'overview-top-row', close, [tabButton('queue', w.tabQueue), tabButton('log', w.tabLog), tabButton('workers', w.tabWorkers), reports])}
       {missing.map(m => <Text key={`missing-${m.name}`} color="warning" wrap="truncate-end">{w.boardUnread(m.name, m.why)}</Text>)}
+      {state.tab === 'workers' && scene.unlisted !== null ? <Text key="tabs-unread" color="warning" wrap="truncate-end">{w.tabsUnread(scene.unlisted)}</Text> : null}
       {state.tab === 'queue' ? queue : state.tab === 'log' ? log : workers()}
     </Box>
   )

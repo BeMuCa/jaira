@@ -2,14 +2,14 @@
   import { untrack } from 'svelte';
   import { dateTime } from '@/shared/lib';
   import type { Asked } from '../model/ask';
-  import { ageOf, clockOf, daysOf, heldFirst, HISTORY_DAYS, PR_GROUPS, reportKey, TABS, theirsTitle, withBoard, words, type OverviewKind, type Row, type Stands, type Tab } from '../model/overview';
+  import { ageOf, clockOf, daysOf, heldFirst, HISTORY_DAYS, lastAt, PR_GROUPS, reportKey, TABS, theirsTitle, withBoard, words, type OverviewKind, type Row, type Stands, type Tab } from '../model/overview';
 
   // now is on the computer's clock. askOf: the last press for a view, or for
-  // its older reports, left of which the page lacks; onread asks the cockpit
+  // its reports older than that time; onread asks the cockpit
   // for it, onopen only where what stands here is not fresh.
   let { stands, now, askOf, onread, onopen }: {
-    stands: Stands; now: number; askOf: (kind: OverviewKind, left?: number) => Asked | undefined;
-    onread: (kind: OverviewKind, left?: number) => void; onopen: (kind: OverviewKind) => void;
+    stands: Stands; now: number; askOf: (kind: OverviewKind, before?: string) => Asked | undefined;
+    onread: (kind: OverviewKind, before?: string) => void; onopen: (kind: OverviewKind) => void;
   } = $props();
 
   let tab = $state<Tab>('workers');
@@ -18,7 +18,7 @@
   const asked = $derived(askOf(kind));
   const isReading = $derived(asked?.state === 'asking');
   const reports = $derived(stands['overview-reports']);
-  const older = $derived(askOf('overview-reports', reports?.data.older ?? 0));
+  const older = $derived(askOf('overview-reports', reports && lastAt(reports.data)));
 
   // Once per opening: a view that failed is read again when the person says so.
   // By the tab: Queue and Log are one read, and each is opened.
@@ -120,7 +120,7 @@
     </article>
   {:else}<p class="empty">No agent reports are kept for this project.</p>{/each}
   {#if reports.data.older > 0}
-    <button class="older" disabled={older?.state === 'asking'} onclick={() => onread('overview-reports', reports.data.older)}>{older?.state === 'asking' ? 'reading…' : `${reports.data.older} older`}</button>
+    <button class="older" disabled={older?.state === 'asking'} onclick={() => onread('overview-reports', lastAt(reports.data))}>{older?.state === 'asking' ? 'reading…' : `${reports.data.older} older`}</button>
     {#if older?.state === 'failed'}<p class="error" role="alert">{older.answer}</p>{/if}
   {/if}
 {/if}

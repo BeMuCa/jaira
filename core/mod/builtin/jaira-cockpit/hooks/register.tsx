@@ -16,7 +16,7 @@ import {
 } from './filter.ts'
 import { body, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
-import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, workerKey, workersOf } from './overview.ts'
+import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, workerKey, workersOf, type Overview } from './overview.ts'
 import { HAIKU, HAIKU_ANSWER_TOKENS, HAIKU_RULES, HAIKU_TIMEOUT_MS, fitsHaiku, haikuPrompt, isFiled, isHaikuOn, isMeasured } from './haiku.ts'
 import { drawOverview, headRow, type OverviewTab } from './overview-pane.tsx'
 import {
@@ -91,6 +91,7 @@ const releaseAtom = atom({ plugin: 'jaira-cockpit', key: 'release' } as const, n
 const upgradeAtom = atom({ plugin: 'jaira-cockpit', key: 'upgrade' } as const, null)
 const workersAtom = atom({ plugin: 'jaira-cockpit', key: 'workers' } as const, null)
 const workersMissingAtom = atom({ plugin: 'jaira-cockpit', key: 'workersMissing' } as const, [])
+const workersUnlistedAtom = atom({ plugin: 'jaira-cockpit', key: 'workersUnlisted' } as const, null)
 const workersSinceAtom = atom({ plugin: 'jaira-cockpit', key: 'workersSince' } as const, {})
 const workersReportsAtom = atom({ plugin: 'jaira-cockpit', key: 'workersReports' } as const, {})
 const workersFellAtom = atom({ plugin: 'jaira-cockpit', key: 'workersFell' } as const, -1)
@@ -145,7 +146,7 @@ let board: { dir: string; repo: string } | null | undefined
 // Who the person in this session is, by `jaira whoami`: their name and
 // aliases; undefined until asked, and when jaira could not say.
 let me: string[] | undefined
-let meAsked = false
+let askingMe: Promise<void> | undefined
 // The jaira on PATH, by `jaira --version`: read once a session and again
 // after an update from the band; undefined for a dev build.
 let installed: string | undefined
@@ -195,7 +196,7 @@ const PRS_EVERY_MS = 5 * 60_000
 // longer than READ_FRAMES is not started a second time beside it.
 let reading: Promise<WorkersRead> | undefined
 // What a read of the Workers tab went by; undefined where no board was read.
-type WorkersRead = { boards: Board[]; tabs: Tab[] | undefined } | undefined
+type WorkersRead = { boards: Board[]; tabs: Tab[] | undefined; unlisted: string | undefined } | undefined
 // When reap.sh last ran from here: it asks the forge about every ticket that
 // has a tab, so it runs at most every REAP_EVERY_MS, not with each refresh.
 let reapedAt: number | undefined
@@ -714,14 +715,15 @@ async function findBoard($: EngineInterface): Promise<{ dir: string; repo: strin
 
 // Workers and reviews are the agents that run: Herdr tabs (none where there
 // is no Herdr or its list failed), and this session's own subagents.
-async function agentsOf($: EngineInterface, dir: string): Promise<{ bin: string | undefined; tabs: Tab[]; listed: boolean; agents: Agent[] }> {
+// unlisted: why the list of a Herdr that is there failed: agents are missing.
+async function agentsOf($: EngineInterface, dir: string): Promise<{ bin: string | undefined; tabs: Tab[]; listed: boolean; unlisted?: string; agents: Agent[] }> {
   const bin = await herdr($)
   const listed = bin === undefined ? undefined : await run($, [bin, 'tab', 'list'], dir)
   let agents: Agent[] = []
   try {
     agents = await $.agent.list()
   } catch {}
-  return { bin, tabs: listed?.exitCode === 0 ? tabsOf(listed.stdout) : [], listed: listed?.exitCode === 0, agents }
+  return { bin, tabs: listed?.exitCode === 0 ? tabsOf(listed.stdout) : [], listed: listed?.exitCode === 0, ...(bin === undefined || listed?.exitCode === 0 ? {} : { unlisted: oneLine(output(listed)) }), agents }
 }
 
 // Every board of the repository, the default one first, each with its own
@@ -771,6 +773,12 @@ async function huntIn($: EngineInterface, id: string, dir: string): Promise<Hunt
   return hunt
 }
 
+// Who the person is, asked of jaira once; undefined where it does not say.
+async function askMe($: EngineInterface, dir: string): Promise<string[] | undefined> {
+  await (askingMe ??= run($, ['jaira', 'whoami', '--json'], dir).then(who => { me = who?.exitCode === 0 ? whoOf(who.stdout) : undefined }))
+  return me
+}
+
 async function refreshBoard($: EngineInterface): Promise<void> {
   if (await carries($)) return
   if (board === undefined) {
@@ -788,11 +796,7 @@ async function refreshBoard($: EngineInterface): Promise<void> {
   // Without the default board the band keeps what it last showed.
   if (missing.some(m => m.name === 'default')) return
   const { bin, tabs, agents } = await agentsOf($, board.dir)
-  if (!meAsked) {
-    meAsked = true
-    const who = await run($, ['jaira', 'whoami', '--json'], board.dir)
-    me = who?.exitCode === 0 ? whoOf(who.stdout) : undefined
-  }
+  await askMe($, board.dir)
   const view: BoardView = { waiting: [], theirs: [], counts: { worker: 0, review: 0, person: 0 } }
   const isWhole = missing.length === 0
   for (const b of boards) {
@@ -1990,13 +1994,21 @@ async function toggleMore($: EngineInterface, open: boolean): Promise<void> {
   if (open) await refreshBoard($)
 }
 
+// Every list of the Overview off one read of the boards: a ticket that just
+// moved stands in one of them, not in two or in none. null: no board was read.
+async function readOverview($: EngineInterface, dir: string): Promise<Overview & { theirs: Waiting[] } | null> {
+  const mine = await askMe($, dir)
+  const all = await readBoards($, dir, { next: true })
+  if (all.boards.length === 0) return null
+  return { ...overviewOf(all, await $.clock.now()), theirs: all.boards.flatMap(b => snapshotOf(b.lanes, b.list, [], [], mine, b.name).theirs) }
+}
+
 // The Overview pane, on the board as it is now: read afresh at each press.
 // A board that could not be read is named there, and its tickets are missing;
 // with none read the pane says only that.
 async function openOverview($: EngineInterface, dir: string): Promise<void> {
   overviewDir = dir
-  const all = await readBoards($, dir, { next: true })
-  const view = all.boards.length > 0 ? overviewOf(all, await $.clock.now()) : null
+  const view = await readOverview($, dir)
   await update($, overviewAtom, () => view)
   const opened = await $.ui.open({ id: OVERVIEW, title: overviewWords.title, focus: true, closeOnEscape: true })
   // Unplaced, the pane is not drawn and hears no close: no frames for it.
@@ -2078,8 +2090,8 @@ async function lastReports($: EngineInterface, ids: readonly string[]): Promise<
 // Who is on the boards: their tickets, Herdr's tabs and this session's
 // subagents. A ticket seen before keeps its colour and its hat, an agent
 // the time it was first seen; one gone drops out, unless a board is missing
-// from this read and no other lists its ticket. The stone loses a chunk
-// when the open work at it is less than at the read before.
+// from this read and no other lists its ticket, or Herdr's tabs are. The
+// stone loses a chunk when the open work at it is less than at the read before.
 // One read at a time, as readPrs.
 function readWorkers($: EngineInterface): Promise<WorkersRead> {
   return reading ??= workersRead($).finally(() => { reading = undefined })
@@ -2094,12 +2106,14 @@ async function workersRead($: EngineInterface): Promise<WorkersRead> {
     await update($, workersAtom, () => null)
     return undefined
   }
-  const { tabs, listed: isListed, agents } = await agentsOf($, dir)
+  const { tabs, listed: isListed, unlisted, agents } = await agentsOf($, dir)
+  await update($, workersUnlistedAtom, () => unlisted ?? null)
   const workers = workersOf(boards, tabs, agents)
   const ids = [...new Set(workers.map(f => f.id))]
   const keys = [...new Set(workers.map(workerKey))]
   const listed = new Set(boards.flatMap(b => [...lanesOf(b.list).keys()]))
-  const known = (now: string[], kept: Readonly<Record<string, unknown>>) => (missing.length === 0 ? now : [...new Set([...now, ...Object.keys(kept).filter(k => !listed.has(k.split('/')[0]!))])])
+  const isWhole = missing.length === 0 && unlisted === undefined
+  const known = (now: string[], kept: Readonly<Record<string, unknown>>) => (isWhole ? now : [...new Set([...now, ...Object.keys(kept).filter(k => unlisted !== undefined || !listed.has(k.split('/')[0]!))])])
   const now = await $.clock.now()
   const frameNow = await read($, workersFrameAtom)
   const before = await read($, workersAtom)
@@ -2109,8 +2123,8 @@ async function workersRead($: EngineInterface): Promise<WorkersRead> {
   await update($, workersColorsAtom, kept => pickOf(known(ids, kept), kept, COLORS))
   await update($, workersHatsAtom, kept => pickOf(known(ids, kept), kept, Object.keys(HATS)))
   await update($, workersSinceAtom, kept => Object.fromEntries(known(keys, kept).map(k => [k, kept[k] ?? now])))
-  if (before !== null && missing.length === 0 && stoneOf(workers) < stoneOf(before)) await update($, workersFellAtom, () => frameNow)
-  return { boards, tabs: isListed ? tabs : undefined }
+  if (before !== null && isWhole && stoneOf(workers) < stoneOf(before)) await update($, workersFellAtom, () => frameNow)
+  return { boards, tabs: isListed ? tabs : undefined, unlisted }
 }
 
 // A decision is read once: the pane shows it, the band lets it go.
@@ -2741,15 +2755,16 @@ async function workersForPhone($: EngineInterface, share: number): Promise<Phone
   const by = await readWorkers($)
   const found = await read($, workersAtom)
   if (by === undefined || found === null) return { ok: false, answer: t.phoneNoBoard }
+  // Refused, the last whole list stays on the page beside the reason.
+  if (by.unlisted !== undefined) return { ok: false, answer: overviewWords.tabsUnread(by.unlisted) }
   const stands = workerStands(await standsInput($, by.boards, by.tabs, share))
   const workers = workerRows(found, await read($, workersSinceAtom), await read($, workersReportsAtom), stands, await $.clock.now())
   return stand<'overview-workers'>($, { workers, missing: await read($, workersMissingAtom) })
 }
 
 async function boardForPhone($: EngineInterface): Promise<PhoneAnswer> {
-  const all = await readBoards($, board!.dir, { next: true })
-  if (all.boards.length === 0) return { ok: false, answer: t.phoneNoBoard }
-  return stand<'overview-board'>($, { ...overviewOf(all, await $.clock.now()), theirs: theirRows((await read($, boardAtom))?.theirs ?? []) })
+  const view = await readOverview($, board!.dir)
+  return view === null ? { ok: false, answer: t.phoneNoBoard } : stand<'overview-board'>($, { ...view, theirs: theirRows(view.theirs) })
 }
 
 async function prsForPhone($: EngineInterface): Promise<PhoneAnswer> {
@@ -2760,14 +2775,15 @@ async function prsForPhone($: EngineInterface): Promise<PhoneAnswer> {
   return stand<'overview-prs'>($, prs)
 }
 
-// Every ticket's, newest first; the ask says how many older ones the page still
-// lacks, '' at first. Counted from the old end, which stays where it is while
-// new ones come in on top.
+// Every ticket's, newest first; the ask names the time of the last one the page
+// has, '' at first. By time and not by count: reports come in on top meanwhile,
+// and one held up at the cheap model below those. Those of that very time come
+// again, on top of the ten; the page knows them.
 async function reportsForPhone($: EngineInterface, { text }: PhoneAsk): Promise<PhoneAnswer> {
-  if (!/^\d{0,9}$/.test(text)) return { ok: false, answer: t.phoneAskUnknown }
+  if (text !== '' && !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(text)) return { ok: false, answer: t.phoneAskUnknown }
   const rows = await locked(async () => keptRows($, await project($)))
-  const from = text === '' ? 0 : Math.max(0, rows.reduce((n, [, kept]) => n + kept.length, 0) - Number(text))
-  const { reports, older } = reportsIn(rows, ALL_REPORTS, { from, shown: REPORTS_SHOWN })
+  const times = text === '' ? [] : rows.flatMap(([, kept]) => kept.map(r => r.at))
+  const { reports, older } = reportsIn(rows, ALL_REPORTS, { from: times.filter(at => at > text).length, shown: REPORTS_SHOWN + times.filter(at => at === text).length })
   return stand<'overview-reports'>($, { reports: reportRows(reports), older })
 }
 
@@ -4624,7 +4640,7 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'Pane', requestId: OVERVIEW }, async ($, e) =>
-    drawOverview($.ui.resolve(e), await read($, overviewAtom), await read($, overviewPrsAtom), { rows: (await read($, boardAtom))?.theirs ?? [], open: await read($, theirsOpenAtom) }, { tab: await read($, overviewTabAtom), folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom), kinds: await read($, overviewKindsAtom) }, {
+    drawOverview($.ui.resolve(e), await read($, overviewAtom), await read($, overviewPrsAtom), { rows: (await read($, overviewAtom))?.theirs ?? [], open: await read($, theirsOpenAtom) }, { tab: await read($, overviewTabAtom), folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom), kinds: await read($, overviewKindsAtom) }, {
       close: () => {
         overviewOpen = false
         stopFrames()
@@ -4644,6 +4660,7 @@ export const register: Register = (on, options) => {
     }, {
       workers: await read($, workersAtom),
       missing: await read($, workersMissingAtom),
+      unlisted: await read($, workersUnlistedAtom),
       colors: await read($, workersColorsAtom),
       hats: await read($, workersHatsAtom),
       since: await read($, workersSinceAtom),

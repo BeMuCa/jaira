@@ -1,2 +1,3 @@
 - Press Overview on `/waiting` once the page is unlocked to read on a phone what the cockpit's Overview shows: Workers with context and cache, Queue, Pull requests, Log and the agents' Reports, held back ones too; an open cockpit answers, so restart its Claude Code session after the update.
 - Press Reload there to read a view anew: each says how old it is, and without an open cockpit the last state the phone fetched stays readable.
+- Read the cockpit's Overview window without waiting a minute: a ticket that just moved stands there in one list only, and the Workers tab says when Herdr's tab list could not be read, so that a missing agent is not taken for one that ended.

@@ -506,6 +506,8 @@ export const overviewWords = {
   // A board whose tickets are missing from the pane; '' : jaira could not say
   // which boards there are besides the default one.
   boardUnread: (name: string, why: string) => `${name === '' ? 'Other boards' : `Board ${name}`} could not be read: ${why}`,
+  // Herdr is there and did not list its tabs: the agents in them are unknown.
+  tabsUnread: (why: string) => `Herdr's tab list could not be read, so the agents in its tabs are missing: ${why}`,
   noRoom: 'No room for a pane here: widen the terminal and press Overview again.',
   close: 'Close',
 }
