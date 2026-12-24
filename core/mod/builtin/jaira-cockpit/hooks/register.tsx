@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { ElementTable, EngineInterface, PromptSubmitInput, PromptSubmitResult, Register } from 'claude-code'
 import type { BoardView, CacheState, ThreadTally } from '../types'
 import {
-  acceptTreeFor, asksOfTicket, type Board, type Boards, boardArgs, errorOf, inLogbook, type Missing, withBoard, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, forgeOf, ghRepoOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
+  acceptTreeFor, asksOfTicket, type Board, type Boards, boardArgs, errorOf, inLogbook, type Missing, withBoard, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, originOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
   explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, stalledOf, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
   clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, chosenItems, phoneDecisionOf, type PhoneDecision, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, answered, isSeenLimit, markNew, returnedOf, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
@@ -1437,20 +1437,23 @@ type Target = { on: Forge; repo: string; host?: string; base: string }
 
 // The forge of origin and the repository its pull requests go to - the
 // parent in a fork; undefined where no forge can be told, a string where the
-// forge did not answer. host is set on GitHub Enterprise: every later gh
-// call names the repository as host/owner/repo (onHost), or gh asks
-// github.com for it.
+// forge did not answer. host is set on GitHub Enterprise and behind an ssh
+// alias on GitLab: every later call names it with the repository (onHost), or
+// the tool asks github.com or gitlab.com.
 async function forgeRepo($: EngineInterface, repoDir: string): Promise<{ on: Forge; repo: string; host?: string } | string | undefined> {
-  // Unset, `git config` exits 1 and the host of origin decides.
-  const forge = await run($, ['git', 'config', 'jaira.forge'], repoDir)
-  const origin = await run($, ['git', 'remote', 'get-url', 'origin'], repoDir)
-  const url = origin?.exitCode === 0 ? origin.stdout.trim() : ''
-  const on = url ? forgeOf(forge?.exitCode === 0 ? forge.stdout : '', url) : undefined
-  if (on === undefined) return undefined
-  const asked = on === 'github' ? ghRepoOf(url) : { repo: url }
-  const view = await run($, repoViewCommand(on, asked.repo), repoDir, 30_000)
+  const said = await run($, ['jaira', 'roles', 'forge', '--json'], repoDir)
+  // Exit 3 is jaira's "no forge can be told"; anything else is a failure.
+  if (said?.exitCode === 3) return undefined
+  if (said?.exitCode !== 0) return `jaira roles forge: ${output(said)}`
+  // The mod also runs beside an older jaira, which answers a command it does
+  // not know with the help of 'roles' and exit 0.
+  if (parse(withoutWarnings(said.stdout)) === undefined) return t.noRolesForge
+  const origin = originOf(said.stdout)
+  if (origin === undefined) return undefined
+  const { on, host } = origin
+  const view = await run($, repoViewCommand(on, origin.repo), repoDir, 30_000)
   const repo = view?.exitCode === 0 ? targetRepoOf(on, view.stdout) : undefined
-  return repo === undefined ? `${on === 'github' ? 'gh' : 'glab'} repo view: ${output(view)}` : { on, repo, host: asked.host }
+  return repo === undefined ? `${on === 'github' ? 'gh' : 'glab'} repo view: ${output(view)}` : { on, repo, host }
 }
 
 async function pullTarget($: EngineInterface, repoDir: string): Promise<Target | string | undefined> {
@@ -1458,7 +1461,7 @@ async function pullTarget($: EngineInterface, repoDir: string): Promise<Target |
   if (found === undefined || typeof found === 'string') return found
   const { on, repo, host } = found
   const tool = on === 'github' ? 'gh' : 'glab'
-  const targetView = await run($, repoViewCommand(on, onHost(repo, host)), repoDir, 30_000)
+  const targetView = await run($, repoViewCommand(on, onHost(on, repo, host)), repoDir, 30_000)
   const branch = targetView?.exitCode === 0 ? defaultBranchOf(on, targetView.stdout) : undefined
   if (branch === undefined) return `${tool} repo view ${repo}: ${(targetView?.stderr || 'no default branch').trim()}`
   const remotes = await run($, ['git', 'remote', '-v'], repoDir)
@@ -1559,7 +1562,7 @@ async function decideStep($: EngineInterface, b: { dir: string; repo: string }, 
   }
   if (land) return { step: stepAfterAccept(ahead, pending, false), branch, hint: '', land }
   if (target === undefined) return t.noForge(branch)
-  const cmd = pullRequestsCommand(target.on, onHost(target.repo, target.host), branch)
+  const cmd = pullRequestsCommand(target.on, onHost(target.on, target.repo, target.host), branch)
   const listed = await run($, cmd, b.repo, 30_000)
   const has = listed?.exitCode === 0 ? hasPullRequest(listed.stdout) : undefined
   return { step: stepAfterAccept(ahead, pending, has), branch, hint: has === undefined ? t.prUnchecked(`${cmd[0]}: ${output(listed)}`) : '', has }
@@ -2256,7 +2259,7 @@ async function askPullRequest($: EngineInterface, id: string): Promise<boolean |
   const found = await forgeRepo($, board.repo)
   if (found === undefined) return false
   if (typeof found === 'string') return undefined
-  const listed = await run($, pullRequestsCommand(found.on, onHost(found.repo, found.host), branch), board.repo, 30_000)
+  const listed = await run($, pullRequestsCommand(found.on, onHost(found.on, found.repo, found.host), branch), board.repo, 30_000)
   return listed?.exitCode === 0 ? hasPullRequest(listed.stdout) : undefined
 }
 

@@ -50,10 +50,11 @@ in their path follow the rules above and go with the ticket, and so does the
 branch; a main checkout is looked at, never removed. Any other repository
 inside one of these worktrees — a clone, a submodule — keeps the ticket until
 a person has looked into it and removed it. Which forge a repository is on:
-its own 'git config jaira.forge', else the host of its origin, else
-jaira.forge of the board's repository. On GitLab glab picks the project from
-the repository's remotes: with several, one named upstream goes before origin,
-and only hosts it has a login for count. The forge is asked once per
+its own 'git config jaira.forge', else the host of its origin - an ssh alias
+is looked up - else jaira.forge of the board's repository. On GitLab glab
+picks the project from the repository's remotes, unless origin is an ssh
+alias: with several, one named upstream goes before origin, and only hosts it
+has a login for count. The forge is asked once per
 repository and run about all branches. A repository that is not there, or
 whose forge does not answer, keeps every ticket: 'kept <ticket>: <repo>:
 <reason>'. Under .jaira/pr none, landing on the default branch is what counts
@@ -239,27 +240,34 @@ tsecs="${JAIRA_TEARDOWN_TIMEOUT:-300}"
 case "$tsecs" in ''|*[!0-9]*|0) echo "JAIRA_TEARDOWN_TIMEOUT must be seconds above 0, not '$tsecs'" >&2; exit 2 ;; esac
 main="$(cd "$(git -C "$root" worktree list --porcelain | sed -n '1s/^worktree //p')" && pwd -P)"
 
-# Sets forge, repo, fork, ghhost and ghwhy for the repository $root stands in. A
-# further repository of .jaira/repos calls it with a root of its own.
+# Sets forge, repo, fork, ghhost, glhost, glrepo and ghwhy for the repository
+# $root stands in. A further repository of .jaira/repos calls it with a root of
+# its own.
 # $1 is the forge where neither jaira.forge nor origin names one.
 #
-# The forge decides which tool asks about the pull request — the same ladder
-# jaira-role-pr walks: jaira.forge wins, then the host of origin.
+# The forge decides which tool asks about the pull request. 'jaira roles forge'
+# settles it, for jaira-role-pr and the cockpit as well. glhost and glrepo are
+# set where origin is an ssh alias: glab does not look one up, so it is told.
 #
 # Where the pull requests are, as jaira-role-pr settles it: origin's own
 # repository, or its parent when origin is a fork. Named, never left to gh: in
 # a fork clone without an upstream remote gh asks the fork, which has none.
 read_forge() {
-  local origin gherr view=""
-  repo=""; fork=""; ghwhy=""; ghhost=github.com
-  origin="$(git -C "$root" remote get-url origin 2>/dev/null || true)"
-  forge="$(git -C "$root" config jaira.forge 2>/dev/null || true)"
-  if [ -z "$forge" ]; then
-    case "$origin" in
-      *github.com*) forge=github ;;
-      *gitlab*)     forge=gitlab ;;
-      *)            forge="${1:-}" ;;
-    esac
+  local on origin gherr view=""
+  repo=""; fork=""; ghwhy=""; ghhost=github.com; glhost=""; glrepo=""
+  on="$(jaira -C "$root" roles forge ${1:+--default "$1"} --json 2>/dev/null)" || on='{}'
+  forge="$(jaira json get forge --default "" <<<"$on")"
+  origin="$(jaira json get repo --default "" <<<"$on")"
+  if [ "$forge" = gitlab ]; then
+    glhost="$(jaira json get host --default "" <<<"$on")"
+    if [ -n "$glhost" ]; then
+      # In a fork the merge requests are the parent's. Without an answer origin
+      # is asked, and that fails the same way.
+      view="$(glab repo view "$origin" -F json 2>/dev/null)" || view='{}'
+      glrepo="$(jaira json get forked_from_project.path_with_namespace --default "" <<<"$view")"
+      glrepo="${glrepo:+https://$glhost/$glrepo}"; glrepo="${glrepo:-$origin}"
+      view=""
+    fi
   fi
   if [ "$forge" = github ] && [ -n "$origin" ]; then
     gherr="$(mktemp)"
@@ -290,7 +298,7 @@ merged_head() {
   case "$forge" in
     github) (cd "$root" && gh pr list --head "$1" --state merged --limit 1 --json headRefOid ${repo:+--repo "$repo"}) \
               | jaira json get 0.headRefOid --default "" ;;
-    gitlab) (cd "$root" && glab mr list --source-branch "$1" --merged -F json) \
+    gitlab) (cd "$root" && glab mr list --source-branch "$1" --merged ${glrepo:+-R "$glrepo"} -F json) \
               | jaira json get 0.sha --default "" ;;
   esac
 }
@@ -424,7 +432,7 @@ reposfile="$main/.jaira/repos"
 # not understood to the last entry fails with the reason in why: read as
 # nothing there, it would cost the worktree of work still open.
 ask_forge() {
-  local q="" list="" b s i=0 out err rc=0
+  local q="" list="" b s i=0 out err rc=0 path="${glrepo#https://*/}"
   said=""; why=""
   case "$forge" in
     github)
@@ -451,7 +459,7 @@ ask_forge() {
   err="$(mktemp)"
   case "$forge" in
     github) out="$(cd "$root" && gh api graphql --hostname "$ghhost" -f query="$q" 2>"$err")" || rc=$? ;;
-    gitlab) out="$(cd "$root" && glab api graphql -F p=:fullpath -f query="$q" 2>"$err")" || rc=$? ;;
+    gitlab) out="$(cd "$root" && glab api graphql ${glhost:+--hostname "$glhost"} -F p="${path:-:fullpath}" -f query="$q" 2>"$err")" || rc=$? ;;
   esac
   if [ "$rc" != 0 ]; then
     why="asking $forge failed: $(tr -s '[:space:]' ' ' <"$err" | head -c 300 | sed 's/^ //; s/ $//')"
@@ -473,7 +481,7 @@ ask_forge() {
 
 # Adds what .jaira/repos names on line $1 to the arrays above.
 add_repo() {
-  local name="$1" root d g forge repo fork ghwhy ghhost base="" said="" why=""
+  local name="$1" root d g forge repo fork ghwhy ghhost glhost glrepo base="" said="" why=""
   case "$name" in /*) d="$name" ;; *) d="$main/$name" ;; esac
   root="$d"
   if [ ! -d "$d" ]; then why="$d is not there"
