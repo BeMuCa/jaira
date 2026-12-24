@@ -1,7 +1,7 @@
 ---
 id: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
 title: "jaira web: Execute auf der Handy-Seite, mit Face ID unterschrieben und vom Cockpit ausgefuehrt"
-status: critique
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:23:16Z
+updated-at: 2026-12-24T00:23:21Z
 updated-by: Sascha
 claimed-by: NX2CFP-778627
 claimed-at: 2026-12-24T00:02:36Z
@@ -32,6 +32,10 @@ outcome-resolves: "DoD 1-7: siehe Proofs. Geprueft: Nebenlaeufigkeit (12 gleichz
 review-summary: |-
   core/web/ui/src/pages/waiting/ui/WaitingPage.svelte load(): ein Fehler von /api/phone oder IndexedDB nimmt die ganze Liste mit - loadPhone fuer sich abfangen und den Grund daneben zeigen; ebenso unlock(): ein Browser, der nichts speichert, soll trotzdem offen sein
   core/web/ui/src/pages/waiting/model/waiting.ts reasonText/dodText/huntText sagen Saetze aus texts.ts ein zweites Mal, obwohl texts.ts jetzt mit gebaut wird - t.* aufrufen, die Kopien und den Test, der sie vergleicht, streichen
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # jaira web: Execute auf der Handy-Seite, mit Face ID unterschrieben und vom Cockpit ausgefuehrt
