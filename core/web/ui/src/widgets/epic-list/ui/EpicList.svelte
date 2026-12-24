@@ -61,6 +61,9 @@
     const q = closeQuestion(epic);
     confirmed(q, 'Close it', () => onclose(epic.name, q !== null));
   }
+
+  // A key without a break wraps instead of widening the page.
+  const KEY = 'touch:min-h-8 h-auto min-h-5 max-w-full shrink whitespace-normal';
 </script>
 
 <section class="grid content-start gap-3">
@@ -94,7 +97,7 @@
             <p class="flex flex-wrap gap-1.5">
               {#each epic.external as x (x.key)}
                 <!-- link is set by the server only for an http(s) url. -->
-                {#if x.link}<Badge variant="outline" class="touch:h-8 underline" href={x.link} target="_blank" rel="noopener noreferrer">{x.key}</Badge>{:else}<Badge variant="outline" class="touch:h-8" title={x.url}>{x.key}</Badge>{/if}
+                {#if x.link}<Badge variant="outline" class="{KEY} underline" href={x.link} target="_blank" rel="noopener noreferrer">{x.key}</Badge>{:else}<Badge variant="outline" class={KEY} title={x.url}>{x.key}</Badge>{/if}
               {/each}
             </p>
           {/if}

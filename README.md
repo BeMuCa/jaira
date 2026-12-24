@@ -66,7 +66,7 @@ mixes committed content with scratch state.
   opens a page on 127.0.0.1: drag tickets onto epics, click one to read its
   goal, context, definition of done and notes. Epics need a repository with a
   remote. It starts in any folder and shows every project jaira knows, one at a
-  time: the switcher at the top says how much waits for you in each. Its page
+  time: the switcher in the bar on the left (on a phone at the top) says how much waits for you in each. Its page
   `/waiting` is made for a phone: the tickets of every board that wait for you, with the cockpit's light and the review's notes.
   `--allow-host <name>` lets a private proxy on the same machine, such as
   `tailscale serve`, pass it on, to read only — until you register the phone

@@ -2,7 +2,8 @@
 
 The page `/waiting` of `jaira web` shows what waits for you, one project at a
 time; the switcher at the top names every project jaira knows and how much waits
-in each. A registered phone
+in each, and the bar at the bottom leads to Waiting, Overview and Epics (on a
+computer both stand in one bar on the left). A registered phone
 can also press Execute there: ok, fix or ticket on each review note, a text, and
 the cockpit on your computer carries it out as if you had pressed it there. It
 can also translate a ticket, explain a note, answer the open questions of your
@@ -96,7 +97,7 @@ Two boards in one git repository show the same tickets, epics and counts, as
 
 ## The Overview
 
-**Overview** at the top of the unlocked page shows what the cockpit's Overview
+**Overview** in the bar at the bottom shows, once the page is unlocked, what the cockpit's Overview
 window shows. It only reads: nothing on the board and no worker changes.
 
 - **Workers**: every agent on the board with its ticket, lane, state and how long

@@ -45,8 +45,10 @@ func newWebCmd() *cobra.Command {
 		Use:   "web",
 		Short: "Open the review portal in the browser: every project's epics, their progress, and the tickets in none",
 		Long: `Starts a page on 127.0.0.1 and opens it in the browser. It shows every project
-jaira knows, one at a time: the switcher at the top lists them, each with how
-many tickets wait there for you, or why it cannot be opened. The command starts
+jaira knows, one at a time. The bar on the left has the project switcher, which
+lists them, each with how many tickets wait there for you, or why it cannot be
+opened, and below it the pages: Waiting, Overview and Epics. On a phone the
+switcher is at the top and the pages are at the bottom. The command starts
 in any folder. In a board it opens that one and puts it on the list; anywhere
 else it opens the project used last. A worktree counts as its main checkout. A
 board opened meanwhile, by 'jaira init', 'jaira board' or 'jaira projects add',
@@ -89,7 +91,7 @@ minutes the others, so what a teammate sorted arrives without a reload. The
 page shows when it last synchronised. A push that fails stays queued and goes
 out with the next change.
 
-"Waiting for me", linked at the top and at /waiting, is a page of its own made
+"Waiting for me", under Waiting in the bar and at /waiting, is a page of its own made
 for a phone: every ticket on any board of the project shown that is assigned to
 you and sits in a lane a person moves on, the longest waiting first. Each shows
 what the cockpit's Acceptance pane shows: the light with its first reason,
