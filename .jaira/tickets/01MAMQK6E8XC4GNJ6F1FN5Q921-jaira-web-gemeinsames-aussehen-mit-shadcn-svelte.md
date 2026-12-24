@@ -1,7 +1,7 @@
 ---
 id: 01MAMQK6E8XC4GNJ6F1FN5Q921
 title: "jaira web: gemeinsames Aussehen mit shadcn-svelte, am Rechner und am Handy"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,13 +20,19 @@ related: []
 follows: 01MAMHS19TA0PY979EXJRQ4TKC
 commits: []
 created-at: 2026-12-24T19:14:08Z
-updated-at: 2026-12-24T20:18:13Z
+updated-at: 2026-12-24T20:21:04Z
 updated-by: Sascha
 claimed-by: NVV6MG-2257484
 claimed-at: 2026-12-24T19:46:50Z
 outcome-what: "jaira web runs on shadcn-svelte: one frame with a bar on the left (computer) or at the bottom (phone), all colours in styles.css, every page on the shared components"
 outcome-why: The page was hand-written CSS made for the phone; at the computer it was a narrow column with a few links
 outcome-resolves: "DoD 1-8: components from shared/ui, tokens in one file, Frame with count and project switch, all flows driven in a browser at 390 and 1440 px, dist the same from two folders. Checked: late answers and overlapping loads unchanged, projects that fail or are not counted, long names, no write path changed. Open for a person: 9 and 10"
+review-summary: none
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
+review-gaps: "removed: the label component of shadcn-svelte (nothing used it), its header, description, trigger and close parts, the page's own hashchange listener (App has it). left: the unused button and badge variants, which are the library's own file; the hand-made card head in WaitingCard, a whole-card toggle that no component offers"
 ---
 
 # jaira web: gemeinsames Aussehen mit shadcn-svelte, am Rechner und am Handy
@@ -80,3 +86,6 @@ outcome-resolves: "DoD 1-8: components from shared/ui, tokens in one file, Frame
 Found out: Tailwind without source() also reads the committed dist, so each build would depend on the last; styles.css limits it to src. The shadcn-svelte command line tool is not a dependency: it only brings five state variants, which stand in styles.css; new components come with 'npx shadcn-svelte@1.8.2 add <name> --no-deps'. Our heights (36 px, 44 px for a finger) are edited into shared/ui, so an 'add --overwrite' would lose them.
 confirm() of the browser became the same Dialog. A select that Svelte binds stays blank when its picked option leaves the list: ChipSelect waits a tick.
 Browser run is not in the repo: headless chromium against a seeded board, /api/phone and /api/asks answered by the script with a virtual Face ID.
+- **2026-12-24 20:18 · Sascha** — critique: core/web/ui/index.html + src/app/styles.css: viewport-fit=cover without side insets puts the text under the notch of a phone held sideways; pad body with env(safe-area-inset-left/right)
+core/web/ui/src/widgets/epic-list/ui/EpicList.svelte: the yes button stays pressable while the dialog fades out, a double click writes twice; write only while isAsking
+core/web/ui/src/pages/waiting/ui/OverviewView.svelte: the same two class strings stand six times each; name them once

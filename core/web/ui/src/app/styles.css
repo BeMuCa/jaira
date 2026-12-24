@@ -71,7 +71,7 @@
 @layer base {
   * { @apply border-border outline-ring/50; }
   html { scroll-padding-block: 4.5rem 6rem; }
-  body { @apply bg-background text-foreground text-base md:text-sm; overflow-wrap: anywhere; }
+  body { @apply bg-background text-foreground text-base md:text-sm; overflow-wrap: anywhere; padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
   button:not(:disabled), summary, select { cursor: pointer; }
   h1 { @apply text-xl font-semibold; }
   h2 { @apply text-base font-semibold; }

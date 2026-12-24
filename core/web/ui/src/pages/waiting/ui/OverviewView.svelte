@@ -25,6 +25,8 @@
   const reports = $derived(stands['overview-reports']);
   const older = $derived(askOf('overview-reports', reports && lastAt(reports.data)));
 
+  const ITEM = 'mb-2.5 gap-1 px-(--card-spacing)';
+  const META = 'text-muted-foreground flex flex-wrap items-baseline gap-x-3 text-sm';
   const isHeld = (state: string) => state === 'blocked' || state === 'question';
 
   // Once per opening: a view that failed is read again when the person says so.
@@ -38,8 +40,8 @@
 {#snippet rows(title: string, list: readonly Row[])}
   <h2 class="mt-4 mb-2">{title} ({list.length})</h2>
   {#each list as r (r.id)}
-    <Card.Root size="sm" class="mb-2.5 gap-1 px-(--card-spacing)">
-      <p class="text-muted-foreground flex flex-wrap items-baseline gap-x-3 text-sm"><b class="text-foreground font-mono">{r.id}</b> <span>{withBoard(r.lane, r.board)}</span>{#if r.who} <span>{r.who}</span>{/if}</p>
+    <Card.Root size="sm" class={ITEM}>
+      <p class={META}><b class="text-foreground font-mono">{r.id}</b> <span>{withBoard(r.lane, r.board)}</span>{#if r.who} <span>{r.who}</span>{/if}</p>
       <p>{r.title}</p>
       {#if r.reason}<p class="text-muted-foreground">{r.reason}</p>{/if}
     </Card.Root>
@@ -66,8 +68,8 @@
   {@const view = stands['overview-workers'].data}
   {@render unread(view.missing)}
   {#each heldFirst(view.workers) as w, i (i)}
-    <Card.Root size="sm" class={['mb-2.5 gap-1 px-(--card-spacing)', isHeld(w.state) && 'border-l-look border-l-4']}>
-      <p class="text-muted-foreground flex flex-wrap items-baseline gap-x-3 text-sm"><b class="text-foreground font-mono">{w.id}</b> <span>{withBoard(w.lane, w.board)}</span> <span>{w.role}</span></p>
+    <Card.Root size="sm" class={[ITEM, isHeld(w.state) && 'border-l-look border-l-4']}>
+      <p class={META}><b class="text-foreground font-mono">{w.id}</b> <span>{withBoard(w.lane, w.board)}</span> <span>{w.role}</span></p>
       <p><span class={isHeld(w.state) ? 'bg-look text-background rounded-md px-2 py-0.5 font-semibold' : w.state === 'idle' ? 'text-muted-foreground' : 'font-semibold'}>{words.states[w.state]}</span> <span class="text-muted-foreground">seen for {w.seen}</span></p>
       <p>{w.title}</p>
       {#if w.stands}<p class="text-muted-foreground">{w.stands}</p>{/if}
@@ -80,8 +82,8 @@
   {#if view.theirs.length > 0}
     <h2 class="mt-4 mb-2">{theirsTitle(view.theirs.length, [...new Set(view.theirs.map((x) => x.assignee))])}</h2>
     {#each view.theirs as x (x.id)}
-      <Card.Root size="sm" class="mb-2.5 gap-1 px-(--card-spacing)">
-        <p class="text-muted-foreground flex flex-wrap items-baseline gap-x-3 text-sm"><b class="text-foreground font-mono">{x.id}</b> <span>{withBoard(x.lane, x.board)}</span> <span>{x.assignee}</span>{#if x.verdict} <span>{x.verdict}</span>{/if}</p>
+      <Card.Root size="sm" class={ITEM}>
+        <p class={META}><b class="text-foreground font-mono">{x.id}</b> <span>{withBoard(x.lane, x.board)}</span> <span>{x.assignee}</span>{#if x.verdict} <span>{x.verdict}</span>{/if}</p>
         {#if x.question}<p class="whitespace-pre-wrap">{x.question}</p>{/if}
       </Card.Root>
     {/each}
@@ -97,8 +99,8 @@
   {#each daysOf(view.history.flatMap((d) => d.events)) as d (d.day)}
     <h3 class="text-muted-foreground mt-3 mb-1.5">{d.day}</h3>
     {#each d.events as e (e.kind + e.id)}
-      <Card.Root size="sm" class="mb-2.5 gap-1 px-(--card-spacing)">
-        <p class="text-muted-foreground flex flex-wrap items-baseline gap-x-3 text-sm"><b class="text-foreground font-mono">{e.id}</b> <span>{clockOf(e.at)}</span> <span>{withBoard(e.lane, e.board)}</span></p>
+      <Card.Root size="sm" class={ITEM}>
+        <p class={META}><b class="text-foreground font-mono">{e.id}</b> <span>{clockOf(e.at)}</span> <span>{withBoard(e.lane, e.board)}</span></p>
         <p>{e.title}</p>
         <p class="text-muted-foreground">{e.kind === 'created' ? words.created : words.putBack}{e.who ? words.by + e.who : ''}</p>
       </Card.Root>
@@ -111,8 +113,8 @@
     {#if list.length > 0}
       <h2 class="mt-4 mb-2">{words.prGroups[group]} ({list.length})</h2>
       {#each list as p (p.number)}
-        <Card.Root size="sm" class="mb-2.5 gap-1 px-(--card-spacing)">
-          <p class="text-muted-foreground flex flex-wrap items-baseline gap-x-3 text-sm">{#if p.url}<a class="text-back touch:min-h-11 inline-flex min-w-11 items-center underline" href={p.url} target="_blank" rel="noreferrer">#{p.number}</a>{:else}<b class="text-foreground font-mono">#{p.number}</b>{/if} <span>{p.tickets.length > 0 ? p.tickets.join(', ') : words.prNoTicket}</span>{#if p.draft} <span>{words.prDraft}</span>{/if}</p>
+        <Card.Root size="sm" class={ITEM}>
+          <p class={META}>{#if p.url}<a class="text-back touch:min-h-11 inline-flex min-w-11 items-center underline" href={p.url} target="_blank" rel="noreferrer">#{p.number}</a>{:else}<b class="text-foreground font-mono">#{p.number}</b>{/if} <span>{p.tickets.length > 0 ? p.tickets.join(', ') : words.prNoTicket}</span>{#if p.draft} <span>{words.prDraft}</span>{/if}</p>
           <p>{p.title}</p>
           {#if p.reason}<p class="text-muted-foreground">{p.reason}</p>{/if}
         </Card.Root>
@@ -122,8 +124,8 @@
   {#if all.length === 0}<p class="text-muted-foreground px-4 py-8 text-center">No pull request is open.</p>{/if}
 {:else if tab === 'reports' && reports}
   {#each reports.data.reports as r (reportKey(r))}
-    <Card.Root size="sm" class="mb-2.5 gap-1 px-(--card-spacing)">
-      <p class="text-muted-foreground flex flex-wrap items-baseline gap-x-3 text-sm"><b class="text-foreground font-mono">{r.ticket}</b> <span>{dateTime(r.at)}</span> <span>{r.origin}</span>{#if r.held} <span class="text-look">{r.held}</span>{/if}{#if r.isNew} <span class="text-look">new</span>{/if}</p>
+    <Card.Root size="sm" class={ITEM}>
+      <p class={META}><b class="text-foreground font-mono">{r.ticket}</b> <span>{dateTime(r.at)}</span> <span>{r.origin}</span>{#if r.held} <span class="text-look">{r.held}</span>{/if}{#if r.isNew} <span class="text-look">new</span>{/if}</p>
       <p class="text-muted-foreground">{r.session ? `reached session ${r.session}${r.session === reports.session ? ', the cockpit that answered here' : ''}` : 'session not recorded'}</p>
       <p class="whitespace-pre-wrap">{r.text}</p>
     </Card.Root>

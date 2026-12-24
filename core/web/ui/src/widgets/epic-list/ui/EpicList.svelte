@@ -147,7 +147,8 @@
       <Dialog.Title class="leading-normal font-normal">{question}</Dialog.Title>
       <Dialog.Footer>
         <Button variant="outline" onclick={() => (isAsking = false)}>Cancel</Button>
-        <Button onclick={() => { isAsking = false; write(); }}>{yes}</Button>
+        <!-- Once: the button can still be pressed while the dialog fades out. -->
+        <Button onclick={() => { if (!isAsking) return; isAsking = false; write(); }}>{yes}</Button>
       </Dialog.Footer>
     </Dialog.Content>
   {/if}
