@@ -18,8 +18,15 @@ import (
 	"github.com/charmbracelet/x/term"
 )
 
-// niceness is what the command runs at: behind everything a person is doing.
-const niceness = 10
+// What a command runs at: behind everything a person is doing, and a heavy one
+// behind the small ones.
+const (
+	niceness      = 10
+	nicenessSmall = 5
+)
+
+// measure is how often the tree is read to see what it takes.
+const measure = 2 * time.Second
 
 // grace is how long a stopped command has to end by itself.
 const grace = 10 * time.Second
@@ -31,7 +38,7 @@ const grace = 10 * time.Second
 // everything the command started: a test run is a tree, and ending only its
 // root left the tests running beside whoever came next. That holds for kill -9
 // too: guard is the command line of a process that calls Guard, to which the
-// command's process id is added. It holds slot's turn and entry along with this
+// command's process id is added. It holds slot's entry, and so its turn, along with this
 // process, so the next one waits, and sees for whom, until the tree is gone.
 // slot is nil inside another run. At a terminal the command stays in the group
 // the terminal sends Ctrl-C to, which it could not read from otherwise. What the
@@ -57,7 +64,13 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 	// process lands on the slowed thread. An error leaves the priority as it
 	// is: it was lower already.
 	runtime.LockOSThread()
-	_ = syscall.Setpriority(syscall.PRIO_PROCESS, 0, niceness)
+	nice := niceness
+	if slot != nil && !slot.e.Heavy() {
+		nice = nicenessSmall
+	}
+	if now, err := syscall.Getpriority(syscall.PRIO_PROCESS, 0); err != nil || runtime.GOOS != "linux" || 20-now < nice {
+		_ = syscall.Setpriority(syscall.PRIO_PROCESS, 0, nice)
+	}
 	if err := cmd.Start(); err != nil {
 		return 0, err
 	}
@@ -65,11 +78,16 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 	tell, end := startGuard(guard, pid, slot)
 	defer end()
 	found := map[int]bool{pid: true}
-	var tick <-chan time.Time
+	// Only at a terminal does a stop reach what the ticks have found.
+	seen, every := map[int]bool{pid: true}, measure
 	if atTerminal {
-		t := time.NewTicker(time.Second)
-		defer t.Stop()
-		tick = t.C
+		seen, every = found, time.Second
+	}
+	t := time.NewTicker(every)
+	defer t.Stop()
+	use := usage{began: time.Now()}
+	if slot != nil {
+		defer func() { slot.learn(use.whole(cmd.ProcessState)) }()
 	}
 
 	done := make(chan error, 1)
@@ -84,10 +102,16 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 	var stopped chan struct{}
 	for {
 		select {
-		case <-tick:
-			if stopped == nil {
-				below(pid, found)
+		case <-t.C:
+			if stopped != nil {
+				continue
+			}
+			alive := below(pid, seen)
+			if atTerminal {
 				tell(found)
+			}
+			if slot != nil && use.add(alive) {
+				slot.report(use.now)
 			}
 		case sig := <-sigs:
 			if stopped == nil {
@@ -130,7 +154,7 @@ func startGuard(line []string, command int, slot *Slot) (tell func(found map[int
 	g.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if slot != nil {
 		// A lock belongs to the open file, whoever has it open.
-		g.ExtraFiles = []*os.File{slot.run, slot.entry}
+		g.ExtraFiles = []*os.File{slot.entry}
 	}
 	in, err := g.StdinPipe()
 	if err != nil || g.Start() != nil {
@@ -220,21 +244,26 @@ func endTree(root int, sig syscall.Signal, reached int, found map[int]bool) {
 	}
 }
 
-type process struct{ pid, parent, group int }
+type process struct {
+	pid, parent, group int
+	kb                 int     // of memory
+	cpu                float64 // seconds
+}
 
 // below adds to found every process under one of them or in root's group, takes
 // out those that ended, whose ids may come back as somebody else's, and returns
 // the ones that live. Without a ps that knows these flags it finds nobody, and
 // the group is all that is stopped.
 func below(root int, found map[int]bool) (alive []process) {
-	ps := exec.Command("ps", "-A", "-o", "pid=,ppid=,pgid=,stat=")
+	ps := exec.Command("ps", "-A", "-o", "pid=,ppid=,pgid=,stat=,rss=,time=")
 	ps.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // out of reach of Ctrl-C
 	out, _ := ps.Output()
 	var all []process
 	for _, line := range strings.Split(string(out), "\n") {
 		var p process
-		var stat string
-		if n, _ := fmt.Sscan(line, &p.pid, &p.parent, &p.group, &stat); n == 4 && !strings.HasPrefix(stat, "Z") {
+		var stat, cpu string
+		if n, _ := fmt.Sscan(line, &p.pid, &p.parent, &p.group, &stat, &p.kb, &cpu); n >= 4 && !strings.HasPrefix(stat, "Z") {
+			p.cpu = cpuSeconds(cpu)
 			all = append(all, p)
 		}
 	}
@@ -260,4 +289,78 @@ func below(root int, found map[int]bool) (alive []process) {
 		found[p.pid] = true
 	}
 	return alive
+}
+
+// cpuSeconds reads the time column of ps: [[days-]hours:]minutes:seconds, the
+// seconds with a fraction on macOS.
+func cpuSeconds(s string) float64 {
+	days, rest, found := strings.Cut(s, "-")
+	if !found {
+		days, rest = "0", s
+	}
+	sum, _ := strconv.ParseFloat(days, 64)
+	sum *= 24
+	parts := strings.Split(strings.Replace(rest, ",", ".", 1), ":")
+	for i, p := range parts {
+		v, _ := strconv.ParseFloat(p, 64)
+		if i == 0 && len(parts) == 3 {
+			sum += v
+			continue
+		}
+		sum = sum*60 + v
+	}
+	return sum
+}
+
+// usage adds up what a tree takes from one look at it to the next.
+type usage struct {
+	began, last time.Time
+	cpu         map[int]float64 // of each process at the last look
+	spent       float64         // seconds of all of them, those gone included
+	peakMB      int
+	now         Load
+}
+
+// add takes in one look; false when ps told nothing.
+func (u *usage) add(alive []process) bool {
+	if len(alive) == 0 {
+		return false
+	}
+	at, kb, spent, cpu := time.Now(), 0, 0.0, map[int]float64{}
+	for _, p := range alive {
+		kb += p.kb
+		cpu[p.pid] = p.cpu
+		spent += max(0, p.cpu-u.cpu[p.pid])
+	}
+	since := u.last
+	if since.IsZero() {
+		since = u.began
+	}
+	cores := spent / max(0.1, at.Sub(since).Seconds())
+	if !u.last.IsZero() {
+		cores = (cores + u.now.Cores) / 2 // ps counts whole seconds on Linux
+	}
+	u.last, u.cpu, u.spent = at, cpu, u.spent+spent
+	u.peakMB = max(u.peakMB, kb/1024)
+	u.now = Load{Cores: cores, MemMB: kb / 1024, Seconds: max(1, int(at.Sub(u.began).Seconds()))}
+	return true
+}
+
+// whole is what the run took from its start to its end, and whether it ended
+// well. The kernel's own count has the processes too short-lived for ps.
+func (u *usage) whole(end *os.ProcessState) (Load, bool) {
+	took := time.Since(u.began).Seconds()
+	spent, peak, clean := u.spent, u.peakMB, false
+	if end != nil {
+		clean = end.Success()
+		spent = max(spent, (end.UserTime() + end.SystemTime()).Seconds())
+		if r, ok := end.SysUsage().(*syscall.Rusage); ok {
+			biggest := int(r.Maxrss) / 1024
+			if runtime.GOOS == "darwin" {
+				biggest /= 1024 // bytes there
+			}
+			peak = max(peak, biggest)
+		}
+	}
+	return Load{Cores: spent / max(0.1, took), MemMB: peak, Seconds: max(1, int(took+0.5))}, clean
 }

@@ -1,0 +1,46 @@
+package queue
+
+import (
+	"fmt"
+	"os"
+	"strings"
+)
+
+// ticks is the time all cores together were busy, and all there was.
+func ticks() (busy, total uint64, ok bool) {
+	b, err := os.ReadFile("/proc/stat")
+	if err != nil {
+		return 0, 0, false
+	}
+	line, _, _ := strings.Cut(string(b), "\n")
+	var name string
+	var v [8]uint64 // user nice system idle iowait irq softirq steal
+	if _, err := fmt.Sscan(line, &name, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7]); err != nil {
+		return 0, 0, false
+	}
+	for _, n := range v {
+		total += n
+	}
+	return total - v[3] - v[4], total, true
+}
+
+func busyCores() (float64, bool) { return 0, false }
+
+func memory() (totalMB, freeMB int, ok bool) {
+	b, err := os.ReadFile("/proc/meminfo")
+	if err != nil {
+		return 0, 0, false
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		var name string
+		var kb int
+		_, _ = fmt.Sscan(line, &name, &kb)
+		switch name {
+		case "MemTotal:":
+			totalMB = kb / 1024
+		case "MemAvailable:":
+			freeMB, ok = kb/1024, true
+		}
+	}
+	return totalMB, freeMB, ok && totalMB > 0
+}

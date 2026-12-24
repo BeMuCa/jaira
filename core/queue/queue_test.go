@@ -1,0 +1,208 @@
+package queue
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+)
+
+// box is a machine of 8 cores and 16 GB with nothing else on it.
+var box = Machine{Cores: 8, MemMB: 16000, FreeMB: 15000}
+
+func run(kind string, cores float64, mb int, runs bool) Entry {
+	e := Entry{Kind: kind, Ticket: "AB12CD", Expect: Load{Cores: cores, MemMB: mb, Seconds: 100}}
+	if runs {
+		now := time.Now()
+		e.Started = &now
+	}
+	return e
+}
+
+func TestAdmit(t *testing.T) {
+	on := func(busy float64, free int) Machine { m := box; m.Busy, m.FreeMB = busy, free; return m }
+	video, waitingVideo := run("video", 5, 3000, true), run("video", 5, 3000, false)
+	suite, little := run("suite", 2, 2000, false), run("", 1, 512, false)
+	used := video
+	used.Used = Load{Cores: 5, MemMB: 3000, Seconds: 9}
+	littles := make([]Entry, 8)
+	for i := range littles {
+		littles[i] = run("", 1, 512, true)
+	}
+	for name, c := range map[string]struct {
+		m      Machine
+		line   []Entry // the last one asks
+		waited time.Duration
+		why    string // "" starts
+	}{
+		"a heavy one alone":                       {box, []Entry{waitingVideo}, 0, ""},
+		"two videos are too much together":        {box, []Entry{video, waitingVideo}, 0, "cores"},
+		"and stay so however long it takes":       {box, []Entry{video, waitingVideo}, time.Hour, "cores"},
+		"a suite fits beside a video":             {box, []Entry{video, suite}, 0, ""},
+		"nobody overtakes an earlier heavy one":   {box, []Entry{video, waitingVideo, suite}, time.Hour, "its turn comes after video of AB12CD"},
+		"a small one goes past them all":          {box, []Entry{video, waitingVideo, little}, 0, ""},
+		"what a run uses is not counted twice":    {on(5, 12000), []Entry{used, suite}, 0, ""},
+		"a heavy one's cores do not stop a small": {on(8, 12000), []Entry{func() Entry { e := used; e.Used.Cores = 8; return e }(), little}, 0, ""},
+		"programs outside the queue count":        {on(5, 15000), []Entry{waitingVideo}, 0, "cores"},
+		"but not for ever":                        {on(8, 15000), []Entry{waitingVideo}, patience, ""},
+		"memory taken outside counts":             {on(0, 3000), []Entry{waitingVideo}, 0, "memory"},
+		"memory a run will still take counts":     {on(0, 5500), []Entry{run("build", 1, 3000, true), suite}, 0, "memory"},
+		"a small one waits on a full machine":     {on(8, 15000), []Entry{little}, 0, "all 8 cores"},
+		"a small one waits for memory":            {on(0, 900), []Entry{little}, 0, "memory"},
+		"but not for ever either":                 {on(8, 0), []Entry{little}, patienceSmall, ""},
+		"many small ones at once fill it":         {box, append(littles, little), 0, "all 8 cores"},
+		"more than the machine has still starts":  {box, []Entry{run("suite", 40, 99999, false)}, 0, ""},
+		"a machine that tells nothing":            {Machine{Cores: 8}, []Entry{video, waitingVideo}, 0, "cores"},
+		"nothing known, nothing running":          {Machine{Cores: 1}, []Entry{run("suite", 0.75, 0, false)}, 0, ""},
+	} {
+		why, _ := admit(c.m, c.line, len(c.line)-1, c.waited)
+		if (why == "") != (c.why == "") || !strings.Contains(why, c.why) {
+			t.Errorf("%s: %q, want %q", name, why, c.why)
+		}
+	}
+}
+
+func TestAhead(t *testing.T) {
+	line := []Entry{run("suite", 2, 0, true), run("", 1, 0, true), run("video", 5, 0, false), run("build", 5, 0, false)}
+	if ahead, s := Ahead(line, 3); len(ahead) != 2 || s < 198 || s > 200 {
+		t.Errorf("%d ahead, %d s; want 2 and about 200", len(ahead), s)
+	}
+	line[2].Expect.Seconds = 0
+	if _, s := Ahead(line, 3); s != -1 {
+		t.Errorf("a kind never measured: %d s, want -1", s)
+	}
+}
+
+func TestLearn(t *testing.T) {
+	k := readKnown(t.TempDir())
+	plan := func(e Entry) Entry { k.expect(&e, box); return e }
+	video, script := Entry{Kind: "video"}, Entry{Repo: "/r", Command: "./all.sh"}
+
+	if e := plan(video); e.Measured || e.Expect != start(box) {
+		t.Errorf("before the first run: %+v", e)
+	}
+	k.learn(plan(video), Load{1, 10, 2}, box, false)
+	if e := plan(video); e.Measured {
+		t.Errorf("a failed first run that took little was learned: %+v", e.Expect)
+	}
+	for _, c := range []struct {
+		took  Load
+		clean bool
+		want  Load
+	}{
+		{Load{4, 2000, 100}, true, Load{4, 2000, 100}},
+		{Load{6, 3000, 200}, true, Load{6, 3000, 150}},
+		{Load{2, 1000, 150}, true, Load{5, 2500, 150}},
+		{Load{1, 5000, 3}, false, Load{5, 5000, 150}}, // failed: only more counts
+	} {
+		k.learn(plan(video), c.took, box, c.clean)
+		if e := plan(video); e.Expect != c.want || !e.Measured {
+			t.Errorf("after %+v: %+v, want %+v", c.took, e.Expect, c.want)
+		}
+	}
+
+	k.learn(plan(script), Load{7, 100, 5}, box, true)
+	if e := plan(script); e.Heavy() {
+		t.Error("five busy seconds made a small run heavy")
+	}
+	k.learn(plan(script), Load{7, 100, 60}, box, true)
+	if e := plan(script); !e.Heavy() || e.Expect.Cores != 7 {
+		t.Errorf("a small run that was heavy is planned as %+v", e)
+	}
+	for i := 0; i < 9; i++ {
+		k.learn(plan(script), Load{0.1, 10, 60}, box, true)
+	}
+	if e := plan(script); e.Heavy() {
+		t.Errorf("light nine times over and still heavy: %+v", e.Expect)
+	}
+	for i := 0; i < maxCommands+5; i++ {
+		k.learn(Entry{Command: fmt.Sprint(i)}, Load{7, 100, 60}, box, true)
+	}
+	if len(k.Commands) != maxCommands {
+		t.Errorf("%d commands kept, want %d", len(k.Commands), maxCommands)
+	}
+}
+
+func TestReadKnownSurvivesABrokenFile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "loads.json"), []byte(`{"kinds": [`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	k := readKnown(dir)
+	k.Kinds["suite"] = Load{1, 2, 3}
+	if err := k.write(dir); err != nil || readKnown(dir).Kinds["suite"] != (Load{1, 2, 3}) {
+		t.Errorf("%v, %+v", err, readKnown(dir))
+	}
+}
+
+func TestTheMachineIsRead(t *testing.T) {
+	var m meter
+	got := m.read()
+	if got.Cores < 1 || got.Busy < 0 || got.Busy > float64(got.Cores) {
+		t.Errorf("%+v", got)
+	}
+	switch runtime.GOOS {
+	case "linux", "darwin", "windows":
+		if got.MemMB < 256 || got.FreeMB < 1 || got.FreeMB > got.MemMB {
+			t.Errorf("memory: %+v", got)
+		}
+	}
+}
+
+// The command of the next test: a child that keeps a core and 100 MB busy.
+func TestBurnHelper(t *testing.T) {
+	switch os.Getenv("JAIRA_TEST_BURN") {
+	case "":
+		t.Skip("only as the command of another test")
+	case "parent":
+		c := exec.Command(os.Args[0], "-test.run=^TestBurnHelper$")
+		c.Env = append(os.Environ(), "JAIRA_TEST_BURN=child")
+		if err := c.Run(); err != nil {
+			t.Fatal(err)
+		}
+	case "child":
+		held := make([]byte, 100<<20)
+		for end := time.Now().Add(5 * time.Second); time.Now().Before(end); {
+			for i := 0; i < len(held); i += 512 {
+				held[i]++
+			}
+		}
+	}
+}
+
+func TestARunIsMeasuredWithItsChildren(t *testing.T) {
+	t.Setenv(machineEnv, "8 0 16000 15000")
+	dir := t.TempDir()
+	slot, err := Acquire(dir, Entry{PID: os.Getpid(), Kind: "burn", Queued: time.Now()}, func(Entry) {}, func(Entry, []Entry, int) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := exec.Command(os.Args[0], "-test.run=^TestBurnHelper$")
+	c.Env = append(os.Environ(), "JAIRA_TEST_BURN=parent")
+	live := make(chan Load, 1)
+	go func() {
+		var most Load
+		for i := 0; i < 45; i++ {
+			time.Sleep(100 * time.Millisecond)
+			if line, err := List(dir); err == nil && len(line) == 1 && line[0].Used.MemMB > most.MemMB {
+				most = line[0].Used
+			}
+		}
+		live <- most
+	}()
+	if code, err := Run(c, nil, slot); code != 0 || err != nil {
+		t.Fatal(code, err)
+	}
+	slot.Release()
+	// A machine that is full gives it less than a core.
+	if l := <-live; l.MemMB < 90 || l.Seconds < 1 {
+		t.Errorf("shown while it ran: %+v", l)
+	}
+	if l := readKnown(dir).Kinds["burn"]; l.MemMB < 90 || l.Cores < 0.1 || l.Cores > 3 || l.Seconds < 4 {
+		t.Errorf("learned: %+v", l)
+	}
+}

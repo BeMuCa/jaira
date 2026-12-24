@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -18,12 +19,16 @@ import (
 // caught here so the turn lasts until the command is gone. A job object ends
 // everything the command started when this process is ended from outside, so
 // no guard process is needed.
-func Run(cmd *exec.Cmd, _ []string, _ *Slot) (int, error) {
+func Run(cmd *exec.Cmd, _ []string, slot *Slot) (int, error) {
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, os.Interrupt)
 	defer signal.Stop(sigs)
 
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.BELOW_NORMAL_PRIORITY_CLASS}
+	priority := uint32(windows.BELOW_NORMAL_PRIORITY_CLASS)
+	if slot != nil && !slot.e.Heavy() {
+		priority = windows.NORMAL_PRIORITY_CLASS // before the heavy ones
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: priority}
 	if err := cmd.Start(); err != nil {
 		return 0, err
 	}
@@ -37,12 +42,58 @@ func Run(cmd *exec.Cmd, _ []string, _ *Slot) (int, error) {
 			_ = windows.AssignProcessToJobObject(job, p)
 			windows.CloseHandle(p)
 		}
+		if slot != nil {
+			began, spent := time.Now(), 0.0
+			ended, gone := make(chan struct{}), make(chan struct{})
+			go func() {
+				defer close(gone)
+				t := time.NewTicker(2 * time.Second)
+				defer t.Stop()
+				for last := began; ; {
+					select {
+					case <-ended:
+						return
+					case now := <-t.C:
+						if s, mb, ok := jobUsage(job); ok {
+							slot.report(Load{Cores: (s - spent) / now.Sub(last).Seconds(), MemMB: mb, Seconds: int(now.Sub(began).Seconds())})
+							spent, last = s, now
+						}
+					}
+				}
+			}()
+			defer func() {
+				close(ended)
+				<-gone
+				if s, mb, ok := jobUsage(job); ok {
+					took := time.Since(began).Seconds()
+					slot.learn(Load{Cores: s / max(0.1, took), MemMB: mb, Seconds: max(1, int(took+0.5))},
+						cmd.ProcessState != nil && cmd.ProcessState.Success())
+				}
+			}()
+		}
 	}
 	err := cmd.Wait()
 	if cmd.ProcessState == nil {
 		return 0, err
 	}
 	return cmd.ProcessState.ExitCode(), nil
+}
+
+// jobUsage is the processor time of everything that ran in job, and the most
+// memory it had at once.
+func jobUsage(job windows.Handle) (seconds float64, peakMB int, ok bool) {
+	var times struct {
+		user, kernel, periodUser, periodKernel int64 // in 100 ns
+		faults, processes, active, terminated  uint32
+	}
+	var limits windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+	if windows.QueryInformationJobObject(job, windows.JobObjectBasicAccountingInformation,
+		uintptr(unsafe.Pointer(&times)), uint32(unsafe.Sizeof(times)), nil) != nil ||
+		windows.QueryInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
+			uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits)), nil) != nil {
+		return 0, 0, false
+	}
+	return float64(times.user+times.kernel) / 1e7, int(limits.PeakJobMemoryUsed >> 20), true
 }
 
 func killOnClose(job windows.Handle, on bool) {

@@ -1,0 +1,9 @@
+//go:build !linux && !darwin && !windows
+
+package queue
+
+func ticks() (busy, total uint64, ok bool) { return 0, 0, false }
+
+func busyCores() (float64, bool) { return 0, false }
+
+func memory() (totalMB, freeMB int, ok bool) { return 0, 0, false }

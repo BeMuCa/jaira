@@ -163,7 +163,7 @@ func runQueued(cmd *cobra.Command, forTicket string, args []string) error {
 			PID: os.Getpid(), Ticket: cmp.Or(strings.ToUpper(forTicket), queueTicket()),
 			Repo: cmp.Or(gitwt.MainCheckout(top), top), Command: strings.Join(args, " "), Queued: time.Now(),
 		}
-		slot, err = queue.Acquire(dir, e, func(ahead []queue.Entry) {
+		slot, err = queue.Acquire(dir, e, func(queue.Entry) {}, func(_ queue.Entry, ahead []queue.Entry, _ int) {
 			fmt.Fprintf(cmd.ErrOrStderr(), "jaira queue: waiting, %d ahead; first %s (see 'jaira queue')\n",
 				len(ahead), entryName(ahead[0]))
 		})
