@@ -1,7 +1,7 @@
 ---
 id: 01MAM0435MXT5C8GD8KZWCTRBP
 title: "jaira queue verteilt schwere Laeufe nach gemessener Last statt einzeln"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -16,15 +16,15 @@ related: []
 follows: 01MAKPMBPGZG0MQ15F96DPRT1V
 commits: []
 created-at: 2026-12-24T12:23:56Z
-updated-at: 2026-12-24T20:14:10Z
+updated-at: 2026-12-24T21:03:28Z
 updated-by: Sascha
 goal: "Tests, Videos und Builds aller Sessions lasten den Rechner gut aus, ohne ihn zu ueberladen: jaira kennt die Last jeder Art von Lauf und startet nur, was noch hineinpasst."
 claimed-by: NVV6MG-2668745
 claimed-at: 2026-12-24T20:00:22Z
 question: ""
-outcome-what: "jaira queue plans heavy runs by the measured cores and memory of their kind (--as); small runs start at once; jaira queue shows load, place, wait and reason; role texts and docs name the kinds; after two hunts and a review: every second of processor time counts once, the plan follows what is learned while waiting, no command line is kept, nested runs count once, a stopped run is no measurement"
+outcome-what: "jaira queue plans heavy runs by the measured cores and memory of their kind (--as); small runs start at once; jaira queue shows load, place, wait and reason; role texts and docs name the kinds. This round: feat/dprt1v (23c51fa9a) and upstream/master (9f3feed2b) merged; a run counts as stopped, and is not learned, by the signal of its stop; Windows waits 100 ms for a late Ctrl-C after a clean end; the time limit of TestQueueStoppedRunMayCleanUp is 8 s"
 outcome-why: "one line for every heavy run was the bottleneck: small runs waited up to 19 minutes on a machine with free cores"
-outcome-resolves: "all ten items, see their proofs; the review's fix-now closed (TestQueueDoesNotLearnFromAStoppedRun). Whole -race run owed (teamlead); macOS and Windows vetted, not run"
+outcome-resolves: "all ten items, see their proofs. Affected tests green over both merges; whole -race run owed (teamlead); macOS and Windows vetted, not run"
 review-summary: "Delta review from d4b752a09 (45 lines, 3 files); the review before it read the whole change. What ships: 'jaira queue run --as <kind>' starts a heavy run only when its cores and memory, as measured for that kind on this machine, still fit beside everything else that runs; small runs start at once, and 'jaira queue' shows load, place, wait and reason. New since then: a run that was stopped by a signal is never taken as a full measurement, even when its command exits 0, so a suite stopped after 4 seconds no longer teaches jaira that suites cost nothing. Checked by hand on the built binary: after a stopped run nothing is stored, after a clean one its values are."
 round: 6
 back-from: signoff
@@ -65,7 +65,7 @@ review-check: |-
   8. timeout -s TERM 4 /tmp/jq queue run --as suite -- bash -c 'trap "exit 0" TERM; while :; do sleep 0.2; done'  - it ends after 4 seconds
   9. /tmp/jq queue  - no line 'suite took ...': the stopped run was not learned
   10. unset JAIRA_HOME JAIRA_TEST_MACHINE
-stop-after-fix: "true"
+stop-after-fix: ""
 ---
 
 # Kleine Testlaeufe warten nicht hinter grossen: zweite, leichte Spur in 'jaira queue'
@@ -175,3 +175,5 @@ stop-after-fix: "true"
 - **2026-12-24 20:01 · Sascha** — merge of feat/dprt1v 23c51fa9a resolved, not committed yet: cut is gone, 'by' (the signal of the stop) says whether a run was stopped; dprt1v's 1.5 s constant is untilTerm, since queue.go has a patience of its own; its tests start with --as suite and JAIRA_TEST_MACHINE. Windows waits 100 ms after every clean end, not only at a terminal as unix does: there Ctrl-C reaches the console's processes whatever stdin is. waiting: core/queue, TestQueue, shipped, release, worker limit tests (background task of this session) since 20:01
 - **2026-12-24 20:10 · Sascha** — teamlead 2026-12-24: after feat/dprt1v also merge upstream/master (d56027b87, #316 6Z68HG) in the same round, before the hunt; it conflicts in jaira-worker/SKILL.md, settings_test.go, docs/COMMANDS.md. Starts once the tests of the first merge are through
 - **2026-12-24 20:14 · Sascha** — teamlead 2026-12-24: upstream/master is 9f3feed2b now (#317 as well); merge that one instead of d56027b87
+- **2026-12-24 20:37 · Sascha** — both merges committed (dac953beb, d618d9314). shipped-history.sh --write in the middle of a merge drops the versions of the side being merged (it reads only HEAD's history): the manifest is the union of both sides, 1699 lines. After the first merge core/queue, shipped, release, TestQueue and the worker limit/spawn/reap tests were green. waiting: tests of both merges in four parts (background task of this session) since 20:37
+- **2026-12-24 21:02 · Sascha** — teamlead 2026-12-24: push d618d9314 - pushed to origin/feat/wctrbp. Tests over both merges green in four parts but for one time limit: TestQueueStoppedRunMayCleanUp/SIGHUP took 4.1 s of 4 s at load 15; measured on both sides, 2.4 s as a rule and up to 4.4 s for the same cases on 23c51fa9a, so not the merge; limit goes to 8 s (a kill comes after 10), next commit. waiting: that test again (background task) since 21:02

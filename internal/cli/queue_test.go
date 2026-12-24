@@ -390,15 +390,14 @@ func TestQueueStoppedRunMayCleanUp(t *testing.T) {
 	for name, c := range map[string]struct {
 		script, keys string
 		sig          syscall.Signal
-		within       time.Duration
 	}{
-		"background job, Ctrl-C":            {background, "\x03", 0, 4 * time.Second},
-		"background job, Ctrl-\\":           {background, "\x1c", 0, 4 * time.Second},
-		"background job, SIGINT":            {background, "", syscall.SIGINT, 4 * time.Second},
-		"background job, SIGHUP":            {background, "", syscall.SIGHUP, 4 * time.Second},
-		"one that goes on, SIGINT":          {handles, "", syscall.SIGINT, 4 * time.Second},
-		"cleans up for 3 s, SIGTERM":        {slow, "", syscall.SIGTERM, 8 * time.Second},
-		"cleans up for 3 s, SIGINT ignored": {slow, "", syscall.SIGINT, 8 * time.Second},
+		"background job, Ctrl-C":            {background, "\x03", 0},
+		"background job, Ctrl-\\":           {background, "\x1c", 0},
+		"background job, SIGINT":            {background, "", syscall.SIGINT},
+		"background job, SIGHUP":            {background, "", syscall.SIGHUP},
+		"one that goes on, SIGINT":          {handles, "", syscall.SIGINT},
+		"cleans up for 3 s, SIGTERM":        {slow, "", syscall.SIGTERM},
+		"cleans up for 3 s, SIGINT ignored": {slow, "", syscall.SIGINT},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -444,7 +443,8 @@ func TestQueueStoppedRunMayCleanUp(t *testing.T) {
 			}
 			at := time.Now()
 			r.until(t, "the queue is free", func(s queueState) bool { return len(s.Running) == 0 })
-			if took := time.Since(at); took > c.within {
+			// Well before the ten seconds, with room for a loaded machine.
+			if took := time.Since(at); took > 8*time.Second {
 				t.Errorf("it took %s", took)
 			}
 			if b, _ := os.ReadFile(file); string(b) != "clean\n" {
