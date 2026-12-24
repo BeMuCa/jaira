@@ -386,6 +386,12 @@ func TestQueueStoppedRunMayCleanUp(t *testing.T) {
 	background := `(trap '' HUP; trap 'echo clean >"$0"; exit' TERM; echo >"$0.up"; while :; do sleep 0.1; done) & wait`
 	handles := `trap 'echo >/dev/null' INT; trap 'echo clean >"$0"; exit' TERM; echo >"$0.up"; while :; do sleep 0.1; done`
 	slow := `trap 'sleep 3 && echo clean >"$0"; exit' TERM; echo >"$0.up"; while :; do sleep 0.1; done`
+	// The second program starts after the stop, but is no cleanup of a script
+	// that has not been asked to end yet. On a loaded machine SIGTERM may come
+	// before it is ready to clean up.
+	inTurn := `trap 'if [ ! -e "$0.two" ] || [ "$(cat "$0")" = second ]; then echo clean >"$0"; fi; exit' TERM
+bash -c 'trap "exit 0" INT; echo >"$0.up"; while :; do sleep 0.1; done' x "$0"
+bash -c 'trap "echo second >\"$0\"; exit" TERM; echo >"$0.two"; while :; do sleep 0.1; done' x "$0"`
 	built := newQueueRig(t)
 	for name, c := range map[string]struct {
 		script, keys string
@@ -396,6 +402,7 @@ func TestQueueStoppedRunMayCleanUp(t *testing.T) {
 		"background job, SIGINT":            {background, "", syscall.SIGINT},
 		"background job, SIGHUP":            {background, "", syscall.SIGHUP},
 		"one that goes on, SIGINT":          {handles, "", syscall.SIGINT},
+		"two programs in turn, SIGINT":      {inTurn, "", syscall.SIGINT},
 		"cleans up for 3 s, SIGTERM":        {slow, "", syscall.SIGTERM},
 		"cleans up for 3 s, SIGINT ignored": {slow, "", syscall.SIGINT},
 	} {
@@ -443,8 +450,9 @@ func TestQueueStoppedRunMayCleanUp(t *testing.T) {
 			}
 			at := time.Now()
 			r.until(t, "the queue is free", func(s queueState) bool { return len(s.Running) == 0 })
-			// Well before the ten seconds, with room for a loaded machine.
-			if took := time.Since(at); took > 8*time.Second {
+			// Well before the ten seconds, with room for a loaded machine. One
+			// that cleans up for long shows by its file that it was not killed.
+			if took := time.Since(at); took > 8*time.Second && c.script != slow {
 				t.Errorf("it took %s", took)
 			}
 			if b, _ := os.ReadFile(file); string(b) != "clean\n" {

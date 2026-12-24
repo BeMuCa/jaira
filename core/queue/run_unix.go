@@ -246,7 +246,7 @@ func endTree(root int, sig syscall.Signal, reached int, mark string, found map[i
 		return syscall.Kill(root, sig)
 	}
 	asked := map[int]bool{} // to end, with SIGTERM
-	var before map[int]bool // those there at the first look
+	var helper map[int]bool // by everyone seen: started by one that was asked before
 	start := time.Now()
 	for none := 0; none < 2; time.Sleep(100 * time.Millisecond) {
 		for _, pid := range marked(mark) {
@@ -255,7 +255,7 @@ func endTree(root int, sig syscall.Signal, reached int, mark string, found map[i
 		// Read before the first signal: that one takes the tree apart.
 		alive := below(root, found)
 		took := time.Since(start)
-		if len(alive) == 0 && (before == nil || send(0) != nil) {
+		if len(alive) == 0 && (helper == nil || send(0) != nil) {
 			none++
 		} else {
 			none = 0
@@ -270,22 +270,27 @@ func endTree(root int, sig syscall.Signal, reached int, mark string, found map[i
 			}
 			continue
 		}
-		if before == nil {
-			before = map[int]bool{}
+		if helper == nil {
+			helper = map[int]bool{}
 			group, err := syscall.Getpgid(root)
 			if err != nil || group != reached {
 				_ = send(sig)
 			}
 			for _, p := range alive {
-				before[p.pid] = true
+				helper[p.pid] = false
 				asked[p.pid] = sig == syscall.SIGTERM && (p.pid == root || p.group == root)
 			}
 		}
 		for _, p := range alive {
-			// What one that is ending starts to clean up with is left to it.
-			helper := !before[p.pid] && found[p.parent]
+			if _, seen := helper[p.pid]; !seen {
+				helper[p.pid] = asked[p.parent] || helper[p.parent]
+			}
+		}
+		for _, p := range alive {
 			had := p.pid == root || p.group == root || p.group == reached
-			if !asked[p.pid] && !helper && (!had || took > untilTerm) {
+			// What one that is ending starts to clean up with is left to it.
+			left := helper[p.pid] && found[p.parent]
+			if !asked[p.pid] && !left && (!had || took > untilTerm) {
 				asked[p.pid] = true
 				_ = syscall.Kill(p.pid, syscall.SIGTERM)
 			}
