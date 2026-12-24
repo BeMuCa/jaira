@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:39:30Z
+updated-at: 2026-12-24T00:39:34Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -105,3 +105,4 @@ core/web/ui/src/pages/waiting/model/waiting.ts reasonText/dodText/huntText sagen
 - **2026-12-24 00:34 · Sascha** — hunt report: 0 findings, 0 change | read only as a diff since acdf295dd, with the surrounding code: core/phone/store.go, phone_test.go, core/web/phone.go, register.tsx phoneDecisions, ui decide.ts, decide.test.ts, WaitingPage.svelte, shipped.sha256; no module read whole; ui/dist not read, but a fresh vite build is identical to it; go tests of core/phone (three also with -race), core/web, core/shipped, internal/cli (Phone|Decision) and the 36 waiting ui tests pass | not checked: a real phone (Face ID, Safari), tailscale serve, a live cockpit, the cockpit's own tests; the hunter saw the ticket's full text by mistake before the hunt, so these eyes were not quite fresh
 - **2026-12-24 00:34 · Sascha** — bughunt: done at a3184f4f9 - 0 findings (0 change, 0 pre-existing) in 39 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/phone/export_test.go core/phone/phone_test.go core/phone/phonetest/phonetest.go core/phone/store.go core/phone/verify.go core/release/notes/KZ1CGZ.md core/shipped/shipped.sha256 core/web/phone.go core/web/ui/dist/assets/index-4y8sBKtf.css core/web/ui/dist/assets/index-B8ANNIJw.js core/web/ui/dist/assets/index-C9ftKLd7.js core/web/ui/dist/assets/index-CqQvH878.css core/web/ui/dist/assets/index-ODfSTEog.js core/web/ui/dist/assets/index-PGDICYvH.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/api/phone.ts core/web/ui/src/pages/waiting/model/decide.test.ts core/web/ui/src/pages/waiting/model/decide.ts core/web/ui/src/pages/waiting/model/passkey.ts core/web/ui/src/pages/waiting/model/waiting.test.ts core/web/ui/src/pages/waiting/model/waiting.ts core/web/ui/src/pages/waiting/ui/DecideForm.svelte core/web/ui/src/pages/waiting/ui/PhoneBar.svelte core/web/ui/src/pages/waiting/ui/WaitingCard.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/waiting.go core/web/web.go core/web/web_test.go docs/COMMANDS.md docs/PHONE.md internal/cli/web.go internal/cli/web_phone.go internal/cli/web_phone_test.go internal/cli/web_waiting.go
 - **2026-12-24 00:35 · Sascha** — waiting: review lane (new agent) since 01:35
+- **2026-12-24 00:39 · Sascha** — review: done at a3184f4f9
