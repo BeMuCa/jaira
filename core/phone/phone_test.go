@@ -69,9 +69,15 @@ func TestADecisionGoesFromThePhoneToTheCockpitOnce(t *testing.T) {
 	if err := s.Finish(got.ID, true, "in-progress"); err != nil {
 		t.Fatal(err)
 	}
+	// It moved, and that stays; what followed the move is added.
+	ended := c.at
+	c.at = c.at.Add(time.Minute)
 	refusedWith(t, s.Finish(got.ID, false, "x"), "is being carried out")
+	if err := s.Finish(got.ID, true, "in-progress, note lost"); err != nil {
+		t.Fatal(err)
+	}
 	rs, err := s.Records()
-	if err != nil || len(rs) != 1 || rs[0].State != phone.Done || !rs[0].Moved || rs[0].Text != "in-progress" {
+	if err != nil || len(rs) != 1 || rs[0].State != phone.Done || !rs[0].Moved || rs[0].Text != "in-progress, note lost" || !rs[0].EndedAt.Equal(ended) {
 		t.Fatalf("records = %+v, %v", rs, err)
 	}
 }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { asWritten, LABELS, type Asked, type Reader } from '../model/ask';
+  import { asWritten, LABELS, stepText, type Asked, type Reader } from '../model/ask';
   import { CLASS_ORDER, NOTE_MARK, dodText, lightText, waited, type Card } from '../model/waiting';
 
   // decide draws the notes itself, each with its choices, where the person may
@@ -40,10 +40,11 @@
       {#if ontranslate}
         <div class="presses">
         <button disabled={translation?.state === 'asking'} onclick={ontranslate}>
-          {translation?.state === 'asking' ? LABELS.translating : translation?.state === 'done' ? LABELS.original : LABELS.translate}
+          {translation?.state === 'asking' ? stepText(translation, LABELS.translating) : translation?.state === 'done' ? LABELS.original : LABELS.translate}
         </button>
         {#each chats as [kind, label] (kind)}
-          <button disabled={chatOf(kind)?.state === 'asking'} onclick={() => onchat(kind)}>{chatOf(kind)?.state === 'asking' ? 'starting…' : label}</button>
+          {@const chat = chatOf(kind)}
+          <button disabled={chat?.state === 'asking'} onclick={() => onchat(kind)}>{chat?.state === 'asking' ? stepText(chat, 'starting…') : label}</button>
         {/each}
         </div>
         {#if translation?.state === 'failed'}<p class="error" role="alert">{translation.answer}</p>{/if}

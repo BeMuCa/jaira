@@ -1,7 +1,7 @@
 ---
 id: 01MAKHBB6NQHJKNMGA72WKMZ1K
 title: "jaira web: Overview des Cockpits am Handy - Worker, Queue, Pull Requests, Log und Berichte"
-status: review
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -25,21 +25,46 @@ related:
 follows: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
 commits: []
 created-at: 2026-12-24T08:05:45Z
-updated-at: 2026-12-24T14:25:55Z
+updated-at: 2026-12-24T16:31:21Z
 updated-by: Sascha
-claimed-by: NVV6MG-3186496
-claimed-at: 2026-12-24T12:31:35Z
-outcome-what: "Overview auf /waiting#overview: Workers, Queue, Pull requests, Log, Reports, beantwortet vom offenen Cockpit ueber vier neue Arten der Bitte; jaira behaelt je Art die letzte Antwort. Zweite Runde: Tage des Log in der Zeitzone des Handys, aeltere Berichte vom alten Ende gezaehlt, jedes Oeffnen eines Tabs liest einen alten Stand neu"
-outcome-why: "Welche Worker laufen und was ansteht, war nur am Rechner zu sehen; die drei Befunde des ersten bug hunt"
+claimed-by: NVV6MG-1283399
+claimed-at: 2026-12-24T14:27:19Z
+outcome-what: "Overview auf /waiting#overview: Workers, Queue, Pull requests, Log, Reports, beantwortet vom offenen Cockpit ueber vier neue Arten der Bitte; jaira behaelt je Art die letzte Antwort. Dazu feat/46eqd5 eingemischt und shipped.sha256 fuer den ganzen Stapel geschrieben"
+outcome-why: "Welche Worker laufen und was ansteht, war nur am Rechner zu sehen; letzter Branch des Stapels"
 outcome-resolves: "DoD 1-8 mit Belegen; 9 schaut eine Person an"
-review-summary: none
-review-gaps: "Zweite Runde, nur die drei Korrekturen gelesen: daysOf ist aus overviewOf herausgezogen und nicht nachgebaut, FIRST und das Feld got sind weg, isFresh wird nur noch an einer Stelle gerufen; nichts mehr zu entfernen. Aus Runde 1: stand() ohne den ungenutzten Parameter; board wird fuer Workers und Queue getrennt gelesen, gewollt (Notiz 1)"
+review-summary: |-
+  The phone page has a new view, Overview (/waiting#overview), with five tabs: Workers, Queue, Pull requests, Log and Reports. The page knows nothing itself: opening a tab or pressing Reload sends a signed request, an open cockpit on the computer reads the board with the same functions its own Overview window uses, and sends the rows back with its session and the time of reading. The page shows how old that is and reads a tab anew on opening when it is over a minute old.
+  jaira keeps the last good answer of each view under ~/.jaira/phone and gives it only to a page unlocked with Face ID, so without a cockpit the last state still shows, with its age. Lock clears all of it from the page.
+  Workers adds context, cache and next round as the workers tool says them; whoever waits for an approval or an answer stands first. Reports come ten at a time, held ones included, each with the session it reached, and reading them there marks none as read.
+  In the cockpit two reads (workers, pull requests) can now be waited for, and the workers tool gives its figures as data. Nothing on the board changes.
+review-gaps: |-
+  note: edge: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2651 - "older" can leave out one report: one held up at the cheap model is stored below newer ones after the phone read its first page, and the count from the old end then skips one; nothing is lost in the store, Reload shows it. The fix is to ask for what is older than the last report shown instead of a count
+  note: limit: "seen for" counts from when the answering cockpit first read the workers, so the first opening after a cockpit start says <1m for all, and two cockpits can say different times; docs/PHONE.md says it is this cockpit's time, the Workers tab does the same
+  note: elsewhere: register.tsx:717 agentsOf - where Herdr is there but its tab list fails, the agents in tabs are missing without a word; the Workers tab did that before, the phone now shows the same and keeps it as the last state; new ticket
 hunt-verdict: "pass: bughunt done at 2a4c20e3d, 1 change als Randfall und kein Blocker (ein von Haiku aufgehaltener Bericht, der zwischen erster Seite und 'older' abgelegt wird, fehlt bis Reload), 0 pre-existing; die drei Befunde aus Runde 1 sind behoben"
-round: 2
-back-from: testing
-back-by: lane
+round: 3
+back-from: signoff
+back-by: person
 back-count: 1
 test-verdict: "pass: auf 2a4c20e3d go vet, core/phone (-race), core/web, core/release, core/mod, internal/cli -run Phone|Ask|Web gruen (RC=0), Cockpit-Tests der Overview 36/36; nach dem Merge von 691bcd314 (nur Seite) Build, Seiten-Tests, core/web und Browser-Lauf bei 390 px gegen einen Ersatzserver gruen. DoD 1-8 belegt. Fehlerweg: ohne Cockpit und nach gescheitertem Reload bleibt der letzte Stand mit Alter, ohne Sitzung kommt nichts. Zwei zugleich: FinishAsk schreibt unter der Sperre, der spaeter gefragte Stand bleibt (nicht mit zwei echten Prozessen versucht). Nicht gelaufen: volle Go-, -race- und Cockpit-Suite (kommt ueber den letzten Branch). Offen fuer die Person: DoD 9 am echten Handy"
+review-verdict: "accept: DoD 1-8 hold in code and tests, 9 is the person's; one small edge, no blocker"
+review-round: 2
+review-check: |-
+  Before you start: step 2 replaces the jaira and the cockpit you use. You need the phone you registered (docs/PHONE.md, "Set it up") and a project with at least one running worker.
+  1. In this branch's checkout run: go build -o ~/.cache/jaira-wkmz1k ./cmd/jaira
+  2. Stop a running jaira web. Run: install ~/.cache/jaira-wkmz1k ~/.local/bin/jaira   then: jaira roles install --global   If it names an edited file and stops, nothing of yours was overwritten; ask before using --force.
+  3. Restart the Claude Code session with the cockpit in the project, and start jaira web again as docs/PHONE.md says.
+  4. On the phone open /waiting and tap Overview at the top. Before Face ID you see only "Unlock with Face ID to see what runs on the computer", no data.
+  5. Unlock. (seen by a person, DoD 9) Workers opens. Each agent shows ticket, lane, state and time; a worker also shows context and cache. One that waits for an approval stands first with a coloured edge. Compare with /cockpit workers on the computer.
+  6. Tap Queue, Pull requests and Log. (seen by a person, DoD 9) Each shows the same tickets as the cockpit's Overview window. Nothing scrolls sideways.
+  7. Tap Reports. (seen by a person, DoD 9) Each report names the session it reached, held ones say who held them. If there is a button "N older", tap it: more reports appear below, none twice.
+  8. Tap Reload. (seen by a person, DoD 9) The line above says "just now" and the current time.
+  9. Close every cockpit session of the project, wait two minutes, tap another tab and back. After about 20 seconds the page says no cockpit took it, and the last state stays with its age.
+  10. Press Lock. All of it is gone from the page.
+review-verdict-gaps: |-
+  note: edge: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2651 - "older" can leave out one report: one held up at the cheap model is stored below newer ones after the phone read its first page, and the count from the old end then skips one; nothing is lost in the store, Reload shows it. The fix is to ask for what is older than the last report shown instead of a count
+  note: limit: "seen for" counts from when the answering cockpit first read the workers, so the first opening after a cockpit start says <1m for all, and two cockpits can say different times; docs/PHONE.md says it is this cockpit's time, the Workers tab does the same
+  note: elsewhere: register.tsx:717 agentsOf - where Herdr is there but its tab list fails, the agents in tabs are missing without a word; the Workers tab did that before, the phone now shows the same and keeps it as the last state; new ticket
 ---
 
 # jaira web: Overview des Cockpits am Handy - Worker, Queue, Pull Requests, Log und Berichte
@@ -102,3 +127,12 @@ test-verdict: "pass: auf 2a4c20e3d go vet, core/phone (-race), core/web, core/re
 - **2026-12-24 14:03 · Sascha** — bughunt: done at 2a4c20e3d - 1 findings (1 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/overview.ts core/mod/builtin/jaira-cockpit/hooks/phone-overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/sessions.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/phone/ask.go core/phone/ask_test.go core/release/notes/WKMZ1K.md core/web/phone.go core/web/ui/dist/assets/index-BRjhH0Ki.js core/web/ui/dist/assets/index-BTaZbdX0.js core/web/ui/dist/assets/index-CHQtDYhW.js core/web/ui/dist/assets/index-CoqvF2uk.css core/web/ui/dist/assets/index-Cxaajiue.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/overview.test.ts core/web/ui/src/pages/waiting/model/overview.ts core/web/ui/src/pages/waiting/ui/OverviewView.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte docs/PHONE.md internal/cli/web_phone_test.go
 - **2026-12-24 14:03 · Sascha** — Randfall aus Runde 2 bleibt: 'older' kann einen Bericht auslassen, der erst nach der ersten Seite mit aelterer Zeit abgelegt wurde; im Speicher geht nichts verloren, Reload zeigt ihn. waiting: Go-Tests auf 2a4c20e3d in heavy (Last ueber 10) since 14:03
 - **2026-12-24 14:09 · Sascha** — Go-Tests auf 2a4c20e3d gruen (core/web, release, mod, phone -race, internal/cli Phone|Ask|Web). feat/ktashp hat 691bcd314 bekommen, wird vor review eingemischt; Konflikt nur in dist. waiting: Seiten-Build mit Browser-Lauf since 14:09
+- **2026-12-24 14:26 · Sascha** — waiting: review (neuer Agent, run-lane.sh) since 14:26
+- **2026-12-24 15:12 · Sascha** — teamlead 2026-12-24: this is the last branch of the stack. When 46EQD5 is through its review, merge feat/46eqd5 in, then run scripts/shipped-history.sh --write once: core/role TestEveryInstalledFileIsAShippedVersion is red without the cockpit files' hashes. internal/wintrap has to be green too. Only then signoff.
+- **2026-12-24 15:14 · Sascha** — review: tests on efe16257c: go (core/phone, core/web, core/release, internal/cli Phone|Ask|Overview), page 100, triage 263 and dist rebuilt identical are green. Of board.test.ts only the groups this change touches ran (Overview, workers, Reports, answers from a phone), green in a copy with a 60 s limit per test: at a load of 10-19 the normal 5 s limit ended many of them, and the whole file passed the runner's 600 s, so it was never green in one run here
+- **2026-12-24 15:14 · Sascha** — review: done at efe16257c
+- **2026-12-24 15:15 · Sascha** — review auf efe16257c: accept, kein Blocker. Aus signoff zurueckgeholt, weil signoff laut Notiz des teamlead erst nach dem Merge von feat/46eqd5, shipped-history.sh --write und gruenem core/role und internal/wintrap kommt. waiting: 46EQD5 (steht in in-progress) durch sein review since 15:15
+- **2026-12-24 15:18 · Sascha** — internal/wintrap ist auf diesem Branch rot: core/phone/registry_test.go:249 (aus P2KEE6, Rechte-Bits ohne runtime.GOOS). feat/46eqd5 aendert dieselbe Stelle; nach dem Merge erneut laufen lassen, hier nichts doppelt gerichtet
+- **2026-12-24 16:05 · Sascha** — teamlead 2026-12-24: merge feat/46eqd5 at 331b661b4 now, its last review covers three small fixes and runs beside; if it brings another commit, merge that too. Then shipped-history.sh --write, page build, the quick checks (internal/wintrap, TestEveryInstalledFileIsAShippedVersion), the affected tests, a review of the merge only. Tell the teamlead the commit; the teamlead updates the iPhone preview from this branch and starts the whole suites over it.
+- **2026-12-24 16:06 · Sascha** — Merge von feat/46eqd5 (331b661b4): Konflikte in ask.ts, WaitingPage.svelte, web_phone_test.go, dist; beide Seiten behalten, register.tsx ging ohne Konflikt zusammen. waiting: shipped-history --write, Build, wintrap, core/role und betroffene Tests since 16:06
+- **2026-12-24 16:31 · Sascha** — Merge 46EQD5 geprueft: wintrap, core/shipped, phone, mod, release, core/role TestEveryInstalledFileIsAShippedVersion, internal/cli -run Phone|Ask|Web|Overview|Decided|Decision gruen; Cockpit 172 (Fenster, Accept) + 76 (Handy) gruen; Seite 104, Browser-Lauf 20/20. Ganz core/role lief unter Last in die 10-Minuten-Grenze von go test (TestServerWatch.. liefen noch, keine Meldung eines gescheiterten Tests gesehen), also nicht gruen belegt: in den vollen Lauf des teamlead, mit -timeout darueber

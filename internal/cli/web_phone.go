@@ -9,6 +9,7 @@ import (
 	"io"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -223,11 +224,18 @@ func newWebAsksCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			a, err := phonesOf(s).TakeAsk()
+			st := phonesOf(s)
+			a, err := st.TakeAsk()
 			if err != nil {
 				return err
 			}
-			out := map[string]any{"ask": nil}
+			// A cockpit looks here far more often than for decisions: this
+			// tells it that one waits, without a second jaira each time.
+			// Decisions that cannot be read do not cost the ask just taken:
+			// 'decisions take' looks at them, and says what is wrong.
+			records, err := st.Records()
+			waits := err != nil || slices.ContainsFunc(records, func(r phone.Record) bool { return r.State == phone.Waiting })
+			out := map[string]any{"ask": nil, "decision_waits": waits}
 			if a != nil {
 				handle := ""
 				if a.Ticket != "" {

@@ -5,7 +5,7 @@ import {
   acceptTreeFor, asksOfTicket, type Board, type Boards, boardArgs, errorOf, inLogbook, type Missing, withBoard, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, forgeOf, ghRepoOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
   explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, stalledOf, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
-  clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, chosenItems, phoneAskOf, phoneDecisionOf, type PhoneAsk, type PhoneDecision, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, answered, isSeenLimit, markNew, returnedOf, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
+  clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, chosenItems, decisionWaits, phoneAskOf, phoneDecisionOf, type PhoneAsk, type PhoneDecision, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, answered, isSeenLimit, markNew, returnedOf, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
   IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type Returned, type Story, type NoteClass, type Option, type Waiting,
 } from './board.ts'
 import { cacheView, DEFAULT_NUDGES, dollars, guard, isPersonsPrompt, nudgeDue, ttlMs, windowsUsed } from './cache.ts'
@@ -989,6 +989,8 @@ async function isNudgeDue($: EngineInterface, threshold: number, limit: number):
 // next with it.
 async function eachMinute($: EngineInterface, threshold: number, nudgeLimit: number): Promise<void> {
   await refreshBoard($).catch(() => undefined)
+  // Not waited for: the model may take minutes over many tickets.
+  void prepareForPhone($).catch(() => undefined)
   await wakeForStalled($).catch(() => undefined)
   await wakeForQuestions($).catch(() => undefined)
   await keepWarm($, threshold, nudgeLimit).catch(() => undefined)
@@ -1114,7 +1116,8 @@ type Here = { ok: true; dir: string; copy?: string; leave: () => Promise<void> }
 // commit (acceptTreeFor), and refuses where several do. Branches named after
 // the ticket play no part: only where the commit is decides. A HEAD that
 // reaches all of them needs no carrier: the move runs in the main checkout.
-async function ticketHere($: EngineInterface, b: { dir: string; repo: string }, id: string, carriedTo?: string): Promise<Here> {
+// now: the ticket where it was just read, in that checkout.
+async function ticketHere($: EngineInterface, b: { dir: string; repo: string }, id: string, carriedTo?: string, now?: Look): Promise<Here> {
   const trees = await run($, ['git', 'worktree', 'list', '--porcelain'], b.dir)
   const porcelain = trees?.exitCode === 0 ? trees.stdout : ''
   let own = ownTreeFor(porcelain, id)
@@ -1138,7 +1141,7 @@ async function ticketHere($: EngineInterface, b: { dir: string; repo: string }, 
     const shown = await run($, ['jaira', 'show', id, '--json'], dir)
     return diskOf(shown?.exitCode === 0 ? shown.stdout : '')
   }
-  const before = await disk()
+  const before = now?.dir === dir ? diskOf(now.json) : await disk()
   if (before.state === 'current') return stays
   const pulled = await jaira($, dir, ['pull', id])
   if (!pulled.ok) return { ok: false, why: pulled.why }
@@ -1190,6 +1193,30 @@ async function moveTo($: EngineInterface, dir: string, id: string, to: string, .
 // follow-ups and hand the work out a second time.
 function movedBefore(d: Done, id: string, to: string): boolean {
   return d.ok && d.out.split(/\r?\n/).some(l => l.trim() === `${id} is already in ${to}`)
+}
+
+// One ticket as refreshBoard lists it, read by itself: a press from a phone
+// waits for this alone, not for every board and every other ticket. undefined
+// where it does not wait for the person here, or could not be read.
+// What was read stays with it for the checks before its move (readNow).
+type Look = { dir: string; json: string }
+const readNow = new WeakMap<Waiting, Look>()
+async function readWaiting($: EngineInterface, id: string): Promise<Waiting | undefined> {
+  if (!board) return undefined
+  const dir = await ticketDir($, board, id)
+  const shown = await run($, ['jaira', 'show', id, '--json'], dir)
+  if (shown?.exitCode !== 0) return undefined
+  const json = withoutWarnings(shown.stdout)
+  // Today's board goes without a name, as in readBoards. A board jaira does
+  // not give is no reason to judge the ticket by today's lanes.
+  const on = standOf(json).board || 'default'
+  const name = on === 'default' ? undefined : on
+  const lanes = await run($, ['jaira', 'lanes', ...boardArgs(name), '--json'], board.dir)
+  if (lanes?.exitCode !== 0) return undefined
+  const [w] = snapshotOf(lanes.stdout, `{"tickets":[${json}]}`, [], [], me, name).waiting
+  if (w === undefined) return undefined
+  readNow.set(w, { dir, json })
+  return w
 }
 
 // Someone else's move came first: nothing of this press is written.
@@ -1264,7 +1291,7 @@ type Refused = (why: string) => Promise<void>
 // pane closes then, and does not wait for a new worker to start.
 async function accept($: EngineInterface, w: Waiting, share: number, after?: (dir: string) => Promise<void>, refused?: Refused, before?: (dir: string) => Promise<string | undefined>, onMoved?: () => Promise<void>): Promise<void> {
   if (!board || w.acceptTo === null) return
-  const here = await ticketHere($, board, w.id, w.acceptTo)
+  const here = await ticketHere($, board, w.id, w.acceptTo, readNow.get(w))
   if (!here.ok) {
     await fail($, `${t.accept} ${w.id}`, here.why)
     return
@@ -1329,6 +1356,7 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
   // After the gates, never before: a ticket an open definition-of-done item
   // still refuses opens no pull request either.
   if (!chained && await heldInSignoff($, w, dir)) return
+  const turn = ++acceptTurns
   const done = await moveTo($, dir, w.id, to, '--force')
   if (movedBefore(done, w.id, to)) {
     await partly(`${w.id} was already in ${to}`)
@@ -1350,7 +1378,7 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
       : undefined
     await say($, h === undefined ? head : h.said ?? t.acceptedBy(head, h.who))
     // A pull request or a landing follows only the move that ends the work.
-    const next = w.acceptEnds ? await afterAccept($, w.id, dir) : { said: [], outcome: {} }
+    const next = w.acceptEnds ? await afterAccept($, w.id, dir, turn) : { said: [], outcome: {} }
     // On the ticket first: a teamlead in another session reads it there, where the cockpit's own session is not its own.
     const noted = await jaira($, dir, ['note', w.id, `cockpit: ${t.acceptedNote(w.lane, to)}${h === undefined ? '' : `; goes on with ${t.whom(h.who)} - ${h.why}`}`])
     if (!noted.ok) await say($, t.acceptNoteLost(w.id, noted))
@@ -1587,9 +1615,9 @@ async function decideStep($: EngineInterface, b: { dir: string; repo: string }, 
 // Accept hands this session, and what of it the teamlead has to act on: a pull
 // request that is not there, tickets that waited for this one, and steps the
 // ticket owes after done.
-async function afterAccept($: EngineInterface, id: string, dir: string): Promise<{ said: string[]; outcome: Outcome }> {
+async function afterAccept($: EngineInterface, id: string, dir: string, turn: number): Promise<{ said: string[]; outcome: Outcome }> {
   if (!board) return { said: [], outcome: {} }
-  const step = await prAfterAccept($, board, id)
+  const step = await prAfterAccept($, board, id, turn)
   // next reads one board, and a ticket may wait for one on another.
   const waited = await Promise.all((lastLook?.boards ?? [{ name: undefined, lanes: '' }]).map(async b => {
     const next = await run($, ['jaira', 'next', '--all', ...boardArgs(b.name), '--json'], dir, 30_000)
@@ -1610,7 +1638,10 @@ async function afterAccept($: EngineInterface, id: string, dir: string): Promise
   }
 }
 
-async function prAfterAccept($: EngineInterface, b: { dir: string; repo: string }, id: string): Promise<{ said: string; wrong: boolean }> {
+// Accepts and the pr agents they start, in the order they happened.
+let acceptTurns = 0
+const prLanes = new Map<string, number>()
+async function prAfterAccept($: EngineInterface, b: { dir: string; repo: string }, id: string, turn: number): Promise<{ said: string; wrong: boolean }> {
   const trees = await run($, ['git', 'worktree', 'list', '--porcelain'], b.dir)
   const decided = await decideStep($, b, id, 'done', trees?.exitCode === 0 ? trees.stdout : '')
   const stuck = async (why: string) => {
@@ -1626,8 +1657,16 @@ async function prAfterAccept($: EngineInterface, b: { dir: string; repo: string 
   // No pull request to open: only why not, where there is a reason.
   // One that waits for the branch's other tickets is as it should be.
   if (step !== 'pr' || branch === undefined) return hint ? said(t.acceptedNoPr(id, hint), (pending ?? []).length === 0) : { said: '', wrong: false }
+  // Several tickets of one branch accepted at once each find the others done:
+  // the first starts the one agent the branch needs. One started before this
+  // ticket was accepted is not that agent.
+  if ((prLanes.get(branch) ?? 0) > turn) return { said: '', wrong: false }
+  prLanes.set(branch, ++acceptTurns)
   const failed = await startPrLane($, b, id, branch, land === true, trees?.exitCode === 0 ? trees.stdout : '')
-  if (failed !== undefined) return stuck(failed)
+  if (failed !== undefined) {
+    prLanes.delete(branch)
+    return stuck(failed)
+  }
   return said(land ? t.landStarted(id, branch) : t.prStarted(id, branch), false)
 }
 
@@ -2191,8 +2230,11 @@ type ToRead = { story?: Story; returned?: Returned; items: readonly GapItem[]; l
 
 async function toRead($: EngineInterface, w: Waiting): Promise<ToRead & { items: GapItem[]; json?: string }> {
   const language = languageOf(await settingsJson($))
-  const shown = board ? await run($, ['jaira', 'show', w.id, '--json'], await ticketDir($, board, w.id)) : undefined
-  const json = shown?.exitCode === 0 ? shown.stdout : undefined
+  let json = readNow.get(w)?.json
+  if (json === undefined && board) {
+    const shown = await run($, ['jaira', 'show', w.id, '--json'], await ticketDir($, board, w.id))
+    if (shown?.exitCode === 0) json = shown.stdout
+  }
   const story = json === undefined ? undefined : storyOf(json)
   const returned = json === undefined ? undefined : returnedOf(json, w.reviewedIn !== undefined)
   return {
@@ -2296,6 +2338,7 @@ async function askPullRequest($: EngineInterface, id: string): Promise<boolean |
 // second press asks nothing. A press is the person asking: without a
 // language set the sentence comes in the note's own.
 const REASON_PREFIX = 'reason:'
+const reasonKey = (language: string | undefined, note: string) => `${language ?? ''}\n${note}`
 // What the ticket's own commits - those naming it - changed in the files a
 // note names, in the checkout its code is in; '' where it names none or git
 // has nothing to say. Each name matches at any depth, whole path or not.
@@ -2325,12 +2368,12 @@ async function reasonFor($: EngineInterface, id: string, title: string, story: S
   const language = languageOf(await settingsJson($))
   const key = `${REASON_PREFIX}${id}`
   const kept = ((await $.store.get(key)) ?? {}) as Record<string, string>
-  const keyOfNote = `${language ?? ''}\n${text}`
+  const keyOfNote = reasonKey(language, text)
   if (kept[keyOfNote] !== undefined) return kept[keyOfNote]
   let said: string | undefined
   try {
     const ctx = { title, goal: story?.goal ?? '', what: story?.what ?? '', diff: await noteDiff($, id, text) }
-    const result = await $.model.complete({ model: 'haiku', prompt: reasonPrompt(language, ctx, text), maxTokens: 300 })
+    const result = await $.model.complete({ model: 'haiku', prompt: reasonPrompt(language, ctx, text), maxTokens: 300, timeoutMs: MODEL_TIMEOUT_MS })
     said = result.isAnswered ? reasonOf(result.text) : undefined
   } catch {}
   // Read again and written under locked(), as the reports' store writes are:
@@ -2391,7 +2434,8 @@ async function carryOut($: EngineInterface, w: Waiting, { items, seen, typed, ca
 // each decision out once, its signature and the ticket checked again on the
 // way, so of several open cockpits one gets it and none after a restart.
 // Known limit: it is asked only while a phone is registered, every
-// PHONE_EVERY_MS; the first look after a registration comes with the minute.
+// PHONE_EVERY_MS, and at once where a look for asks found one waiting; the
+// first look after a registration comes with the minute.
 const PHONE_EVERY_MS = 10_000
 let hasPhones = false
 let phoning = false
@@ -2417,7 +2461,24 @@ async function phoneDecisions($: EngineInterface, share: number): Promise<void> 
   }
 }
 
+// The tickets carried out for a phone now: what is said is about the one it
+// names first, for the line on one ticket may name others of its branch.
+const forPhone = new Set<string>()
+const isAbout = (text: string, id: string) => {
+  const [first] = [...forPhone].map(x => ({ x, at: text.indexOf(x) })).filter(({ at }) => at >= 0).sort((a, b) => a.at - b.at)
+  return first?.x === id
+}
+
+// Over once the ticket moved, or did not: the page hears of the move at once,
+// and the next decision waits for nothing that follows it - the notes, the
+// worker, the pull request. What those come to replaces the text on the page.
 async function phoneDecision($: EngineInterface, d: PhoneDecision, share: number): Promise<void> {
+  let onMoved = () => {}
+  const moved = new Promise<void>(done => { onMoved = done })
+  await Promise.race([moved, carryOutForPhone($, d, share, onMoved)])
+}
+
+async function carryOutForPhone($: EngineInterface, d: PhoneDecision, share: number, onMoved: () => void): Promise<void> {
   if (!board) return
   const dir = board.dir
   // What the press said about this ticket is what the phone shows: say and
@@ -2425,38 +2486,42 @@ async function phoneDecision($: EngineInterface, d: PhoneDecision, share: number
   const said: string[] = []
   let moved = false
   let ran = false
-  const hear = (text: string) => { if (text.includes(d.ticket)) said.push(text) }
+  const hear = (text: string) => { if (isAbout(text, d.ticket)) said.push(text) }
+  const tell = (text: string) => jaira($, dir, ['web', 'decisions', 'done', d.id, ...(moved ? ['--moved'] : []), `--text=${text}`])
   try {
-    await refreshBoard($)
-    const w = (await read($, boardAtom))?.waiting.find(x => x.id === d.ticket)
-    const shown = w === undefined ? undefined : await run($, ['jaira', 'show', w.id, '--json'], await ticketDir($, board, w.id))
-    if (w === undefined || shown?.exitCode !== 0) said.push(t.phoneGone(d.ticket))
+    const w = await readWaiting($, d.ticket)
+    if (w === undefined) said.push(t.phoneGone(d.ticket))
     else {
-      const items = chosenItems(itemsOf(w, shown.stdout), d.choices)
-      const seen = waitsForAnswer(w) ? [] : seenItemsOf(shown.stdout).map(x => ({ ...x, checked: d.seen.includes(x.n) }))
+      const { json } = readNow.get(w)!
+      const items = chosenItems(itemsOf(w, json), d.choices)
+      const seen = waitsForAnswer(w) ? [] : seenItemsOf(json).map(x => ({ ...x, checked: d.seen.includes(x.n) }))
       if (items === undefined) said.push(t.phoneOther(w.id))
       else {
         await once($, w.id, async () => {
           ran = true
+          forPhone.add(w.id)
           listeners.add(hear)
           await say($, t.phoneDecided(w.id))
           said.length = 0
           await carryOut($, w, { items, seen, typed: d.typed, canType: true }, share, async why => void said.push(why), async () => {
             moved = true
+            await tell(t.phoneMoved(w.id, w.lane))
+            onMoved()
             await closeAcceptance($, w.id)
           })
         })
         if (!ran) said.push(t.phoneBusy(w.id))
-        else if (said.length === 0) said.push(moved ? t.phoneMoved(w.id, w.lane) : t.phoneSilent(w.id))
+        else if (said.length === 0 && !moved) said.push(t.phoneSilent(w.id))
       }
     }
   } catch (e) {
     said.push(t.phoneBroke(d.ticket, oneLine(e instanceof Error ? e.message : String(e))))
   } finally {
     listeners.delete(hear)
+    if (ran) forPhone.delete(d.ticket)
     await dropNotice($, t.phoneDecided(d.ticket))
   }
-  await jaira($, dir, ['web', 'decisions', 'done', d.id, ...(moved ? ['--moved'] : []), `--text=${said.join('\n')}`])
+  if (said.length > 0) await tell(said.join('\n'))
 }
 
 // ── what the page on a phone asks for (362RRT) ───────────────────────────
@@ -2473,6 +2538,7 @@ async function phoneAnswer($: EngineInterface, ask: PhoneAsk, share: number): Pr
   switch (ask.kind) {
     case 'translate': return translateForPhone($, ask)
     case 'explain': return explainForPhone($, ask)
+    case 'prepared': return preparedForPhone($)
     case 'questions': return questionsForPhone($)
     case 'answer': return answerFromPhone($, ask)
     case 'explain-ticket': return chatFromPhone($, ask, 'explain')
@@ -2520,7 +2586,9 @@ async function phoneAsks($: EngineInterface, share: number): Promise<void> {
     const { dir } = board
     for (;;) {
       const r = await run($, ['jaira', 'web', 'asks', 'take', '--json'], dir)
-      const ask = r?.exitCode === 0 ? phoneAskOf(withoutWarnings(r.stdout)) : undefined
+      const out = r?.exitCode === 0 ? withoutWarnings(r.stdout) : ''
+      if (decisionWaits(out)) void phoneDecisions($, share).catch(() => undefined)
+      const ask = phoneAskOf(out)
       if (ask === undefined) return
       // Not waited for: a slow model holds up no other ask.
       void answerPhone($, dir, ask, share)
@@ -2548,30 +2616,77 @@ async function answerPhone($: EngineInterface, dir: string, ask: PhoneAsk, share
   if (!(await tell(said))) await tell({ ok: false, answer: t.phoneAnswerLost })
 }
 
-// The ticket an ask is about, as the band has it now.
-async function askedAbout($: EngineInterface, id: string): Promise<Waiting | undefined> {
-  await refreshBoard($)
-  return (await read($, boardAtom))?.waiting.find(x => x.id === id)
-}
-
 // Every text of the head and the notes with its translation, as JSON.
 async function translateForPhone($: EngineInterface, { ticket }: PhoneAsk): Promise<PhoneAnswer> {
-  const w = await askedAbout($, ticket)
+  const w = await readWaiting($, ticket)
   if (w === undefined) return { ok: false, answer: t.phoneAskGone(ticket) }
   const r = await toRead($, w)
   if (r.language === undefined) return { ok: false, answer: t.phoneNoLanguage(`${await jairaHome($)}/settings.json`) }
-  const hunt = (await read($, huntsAtom))[w.id] ?? await huntIn($, w.id, await codeDir($, w.id))
-  const shown = await translated($, w, r, r.language, hunt)
+  const shown = await translated($, w, r, r.language, await huntOn($, w.id))
   return shown === undefined ? { ok: false, answer: t.phoneNoTranslation } : { ok: true, answer: JSON.stringify(shown) }
 }
 
+async function huntOn($: EngineInterface, id: string): Promise<HuntState | undefined> {
+  return (await read($, huntsAtom))[id] ?? await huntIn($, id, await codeDir($, id))
+}
+
 async function explainForPhone($: EngineInterface, { ticket, text }: PhoneAsk): Promise<PhoneAnswer> {
-  const w = await askedAbout($, ticket)
+  const w = await readWaiting($, ticket)
   if (w === undefined) return { ok: false, answer: t.phoneAskGone(ticket) }
   const { items, story } = await toRead($, w)
   if (!items.some(x => x.text === text)) return { ok: false, answer: t.phoneNoteGone }
   const said = await reasonFor($, w.id, story?.title || w.title, story, text)
   return said === undefined ? { ok: false, answer: t.noReason } : { ok: true, answer: said }
+}
+
+// What Translate and Explain would say about the tickets a phone shows, asked
+// of the cheap model before anybody presses (46EQD5): with the calls and into
+// the store of a press, so each text is asked about once. Only while a phone
+// is registered, one call at a time, and once for each change of a ticket: a
+// call that failed is asked again by the press.
+const PREPARED_PREFIX = 'prepared:'
+const PREPARED_TICKETS = 20
+let preparing = false
+async function prepareForPhone($: EngineInterface): Promise<void> {
+  if (preparing || !hasPhones || !board || await carries($)) return
+  preparing = true
+  try {
+    const language = languageOf(await settingsJson($))
+    const hunts = await read($, huntsAtom)
+    const changed = new Map((lastLook?.boards ?? []).flatMap(b => parse<{ tickets?: { handle: string; updated_at?: string }[] }>(withoutWarnings(b.list))?.tickets ?? []).map(x => [x.handle, x.updated_at]))
+    const root = await project($)
+    for (const w of ((await read($, boardAtom))?.waiting ?? []).slice(0, PREPARED_TICKETS)) {
+      const key = `${PREPARED_PREFIX}${root}:${w.id}`
+      const stand = [language, changed.get(w.id), hunts[w.id]?.state].join(' ')
+      if (await isMarked($, key, was => was === stand)) continue
+      // Before the calls: another cockpit then leaves this ticket to this one.
+      await mark($, key, stand)
+      const r = await toRead($, w)
+      if (language !== undefined) await translated($, w, r, language, await huntOn($, w.id))
+      for (const i of r.items) await reasonFor($, w.id, r.story?.title || w.title, r.story, i.text)
+    }
+    const keys = await markedKeys($, PREPARED_PREFIX)
+    for (const old of keys.slice(0, Math.max(0, keys.length - KEPT_TICKETS))) await unmark($, old)
+  } finally {
+    preparing = false
+  }
+}
+
+// What of that is there, by ticket, off the store alone: the page shows it on
+// a press without asking again.
+async function preparedForPhone($: EngineInterface): Promise<PhoneAnswer> {
+  const language = languageOf(await settingsJson($))
+  const out: Record<string, { texts: Record<string, string>; reasons: Record<string, string> }> = {}
+  for (const w of (await read($, boardAtom))?.waiting ?? []) {
+    const kept = (await $.store.get(REPHRASED_PREFIX + w.id)) as Rephrased | undefined
+    const said = ((await $.store.get(REASON_PREFIX + w.id)) ?? {}) as Record<string, string>
+    const mine = reasonKey(language, '')
+    out[w.id] = {
+      texts: kept === undefined || kept.language !== language ? {} : Object.fromEntries(kept.source.map((x, i) => [x, kept.shown[i]!])),
+      reasons: Object.fromEntries(Object.entries(said).filter(([k]) => k.startsWith(mine)).map(([k, x]) => [k.slice(mine.length), x])),
+    }
+  }
+  return { ok: true, answer: JSON.stringify(out) }
 }
 
 // The open questions as the 'Waiting for you' pane lists them (KTASHP).
@@ -2602,7 +2717,7 @@ async function answerFromPhone($: EngineInterface, { text }: PhoneAsk): Promise<
 
 // Explain or Discuss on the whole ticket: the chat the button here opens.
 async function chatFromPhone($: EngineInterface, { ticket }: PhoneAsk, kind: 'explain' | 'discuss'): Promise<PhoneAnswer> {
-  const w = await askedAbout($, ticket)
+  const w = await readWaiting($, ticket)
   if (w === undefined) return { ok: false, answer: t.phoneAskGone(ticket) }
   if (kind === 'discuss' && w.question === '') return { ok: false, answer: t.phoneNoQuestion(w.id) }
   let said: PhoneAnswer = { ok: false, answer: t.phoneChatBusy(w.id) }
@@ -2680,7 +2795,10 @@ async function closeAcceptance($: EngineInterface, of?: string): Promise<void> {
 // The Verdict pane's order: what stops the ticket first.
 const CLASS_ORDER: readonly NoteClass[] = ['blocker', 'edge', 'limit', 'elsewhere']
 const REPHRASED_PREFIX = 'rephrased:'
-const REPHRASED_TICKETS = 50
+// Of all projects together. What is marked as made ahead goes by it too, or a
+// text that fell out would never be made again.
+const KEPT_TICKETS = 100
+type Rephrased = { language: string; source: string[]; shown: string[] }
 // The newest press of each ticket: a call answered after a later press,
 // or after the pane opened again, shows nothing. No call is held back for one
 // that waits (decision 22.11.2026: a rule that skips calls kept growing
@@ -2737,7 +2855,7 @@ async function untranslate($: EngineInterface, id: string): Promise<void> {
 // The texts in that language: kept in the store, or asked of the cheap model
 // and kept; undefined where the call fails or its answer does not fit.
 async function rephrased($: EngineInterface, key: string, language: string, texts: readonly string[], prompt: string): Promise<string[] | undefined> {
-  const kept = (await $.store.get(key)) as { language: string; source: string[]; shown: string[] } | undefined
+  const kept = (await $.store.get(key)) as Rephrased | undefined
   if (kept?.language === language && kept.source.length === texts.length && kept.source.every((x, i) => x === texts[i])) return kept.shown
   const shown = await askHaiku($, prompt, texts.length, 4000)
   if (shown === undefined) return undefined
@@ -2748,10 +2866,10 @@ async function rephrased($: EngineInterface, key: string, language: string, text
 // The cheap model's answer as n texts; undefined where the call fails, gives no
 // answer in time, or the answer does not fit. The longest report takes about a
 // minute.
-const TRANSLATE_TIMEOUT_MS = 90_000
+const MODEL_TIMEOUT_MS = 90_000
 async function askHaiku($: EngineInterface, prompt: string, n: number, maxTokens: number, keepsLines = false): Promise<string[] | undefined> {
   try {
-    const result = await $.model.complete({ model: 'haiku', prompt, maxTokens, timeoutMs: TRANSLATE_TIMEOUT_MS })
+    const result = await $.model.complete({ model: 'haiku', prompt, maxTokens, timeoutMs: MODEL_TIMEOUT_MS })
     return result.isAnswered ? rephrasedOf(result.text, n, keepsLines) : undefined
   } catch {
     return undefined
@@ -2763,7 +2881,7 @@ async function askHaiku($: EngineInterface, prompt: string, n: number, maxTokens
 async function storeNewest($: EngineInterface, prefix: string, key: string, value: unknown): Promise<void> {
   await setLast($, key, value)
   const keys = (await $.store.keys()).filter(k => k.startsWith(prefix))
-  for (const old of keys.slice(0, Math.max(0, keys.length - REPHRASED_TICKETS))) await $.store.delete(old)
+  for (const old of keys.slice(0, Math.max(0, keys.length - KEPT_TICKETS))) await $.store.delete(old)
 }
 
 // The review's notes, each with what it starts as: its class, or how it was
@@ -2778,9 +2896,12 @@ function itemsOf(w: Waiting, showJson: string | undefined): GapItem[] {
 
 // The person's answers on the review's notes, carried out. Both read the
 // ticket's lane again first: a second session or a teammate may have decided
-// it since the pane opened, and then nothing is written twice.
+// it since the pane opened, and then nothing is written twice. A press from a
+// phone read it a moment ago (readWaiting).
 async function stillIn($: EngineInterface, w: Waiting, what: string): Promise<{ board: string } | undefined> {
   if (!board) return undefined
+  const now = readNow.get(w)
+  if (now !== undefined) return { board: standOf(now.json).board }
   const shown = await run($, ['jaira', 'show', w.id, '--json'], await ticketDir($, board, w.id))
   const stand = shown?.exitCode === 0 ? standOf(shown.stdout) : undefined
   if (stand?.status === w.lane) return { board: stand.board }

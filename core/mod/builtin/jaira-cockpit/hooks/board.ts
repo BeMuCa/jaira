@@ -1564,6 +1564,9 @@ export function phoneAskOf(takeJson: string): PhoneAsk | undefined {
   return a?.id && a.kind ? { id: a.id, kind: a.kind, ticket: a.ticket ?? '', text: a.text ?? '' } : undefined
 }
 
+// Whether that same answer says that a decision waits too.
+export const decisionWaits = (takeJson: string) => parse<{ decision_waits?: boolean }>(takeJson)?.decision_waits === true
+
 // The review's notes with the choices made on a phone; undefined where the
 // phone answered other notes than these: then nothing it chose may count.
 export function chosenItems(items: readonly GapItem[], choices: PhoneDecision['choices']): GapItem[] | undefined {

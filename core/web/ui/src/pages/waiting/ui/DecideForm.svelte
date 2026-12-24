@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { LABELS, type Asked, type Reader } from '../model/ask';
-  import { CHOICES, choicesOf, planOf, SEEN_HEADING, type Marked } from '../model/decide';
+  import { LABELS, stepText, type Asked, type Reader } from '../model/ask';
+  import { CHOICES, choicesOf, executeText, planOf, type Decided, SEEN_HEADING, type Marked } from '../model/decide';
   import { NOTE_MARK, type Card } from '../model/waiting';
 
   // tr is only how the notes read here: what is signed is the card, as written.
-  let { card, marks = $bindable(), typed = $bindable(), blocked, onexecute, tr, explained, onexplain }: {
-    card: Card; marks: Marked; typed: string; blocked: boolean; onexecute: () => Promise<void>;
+  let { card, marks = $bindable(), typed = $bindable(), last, isOver, blocked, onexecute, tr, explained, onexplain }: {
+    card: Card; marks: Marked; typed: string; last?: Decided; isOver: boolean; blocked: boolean; onexecute: () => Promise<void>;
     tr: Reader; explained: (note: string) => Asked | undefined; onexplain: (note: string) => void;
   } = $props();
 
@@ -43,10 +43,10 @@
           {#each CHOICES as [choice, label] (choice)}
             <button class={choice} aria-pressed={choices[i] === choice} onclick={() => (marks.choices[i] = choice)}>{label}</button>
           {/each}
-          <button aria-describedby="note-{card.key}-{i}" disabled={why?.state === 'asking'} onclick={() => onexplain(note.text)}>{LABELS.explain}</button>
+          <button aria-describedby="note-{card.key}-{i}" disabled={why?.state === 'asking'} onclick={() => onexplain(note.text)}>{why?.state === 'asking' ? stepText(why, LABELS.explaining) : LABELS.explain}</button>
         </div>
-        {#if why}
-          <p class="why" class:error={why.state === 'failed'} role="status">{why.state === 'asking' ? LABELS.explaining : why.answer}</p>
+        {#if why && why.state !== 'asking'}
+          <p class="why" class:error={why.state === 'failed'} role="status">{why.answer}</p>
         {/if}
       </li>
     {/each}
@@ -62,7 +62,7 @@
   </div>
 {/if}
 {#if refusal}<p class="error" role="alert">{refusal}</p>{/if}
-<button class="execute" disabled={busy || blocked || marks.isChanged} onclick={execute}>{busy ? 'sending…' : 'Execute'}</button>
+<button class="execute" disabled={busy || blocked || marks.isChanged} onclick={execute}>{executeText(busy, last, isOver)}</button>
 
 <style>
   p { margin: 0 0 0.5rem; }

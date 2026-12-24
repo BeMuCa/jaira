@@ -130,15 +130,23 @@ func TestAPhonesDecisionReachesTheCockpitAndItsAnswerThePhone(t *testing.T) {
 	if got := b.last(); got.State != phone.Waiting {
 		t.Fatalf("without a cockpit: %+v", got)
 	}
+	// The look for asks says that one waits, until it is taken.
+	waits := func() any { return jsonOf(t, b.dir, "web", "asks", "take")["decision_waits"] }
+	if waits() != true {
+		t.Fatal("a waiting decision was not named")
+	}
 	got := b.take()
 	if got == nil || got["ticket"] != ticket.Handle(b.id) || got["typed"] != "typed" {
 		t.Fatalf("take = %v", got)
+	}
+	if waits() != false {
+		t.Fatal("a taken decision was named as waiting")
 	}
 	if again := b.take(); again != nil {
 		t.Fatalf("taken twice: %v", again)
 	}
 	b.cli("web", "decisions", "done", got["id"].(string), "--moved", "--text=gave it back")
-	if last := b.last(); last.State != phone.Done || !last.Moved || last.Text != "gave it back" {
+	if last := b.last(); last.State != phone.Done || !last.Moved || last.Ended.IsZero() || last.Text != "gave it back" {
 		t.Fatalf("last = %+v", last)
 	}
 }
@@ -306,5 +314,37 @@ func TestTheLastOverviewGoesOnlyToAnUnlockedPage(t *testing.T) {
 		if strings.Contains(w.Body.String(), "secret") {
 			t.Fatalf("%s without Face ID: %d %s", path, w.Code, w.Body)
 		}
+	}
+}
+
+// An ask is handed out once: a decision on file that cannot be read must not
+// cost it, and is left for the look at the decisions to report.
+func TestAnAskIsHandedOutBesideADecisionThatCannotBeRead(t *testing.T) {
+	b := newPhoneBoard(t)
+	if w := b.decide(b.shown()); w.Code != 200 {
+		t.Fatalf("decide: %d %s", w.Code, w.Body)
+	}
+	s, err := openStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := phonesOf(s)
+	files, err := filepath.Glob(filepath.Join(st.Home, "phone", "projects", st.Project, "decisions", "*.json"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("decisions on file: %v, %v", files, err)
+	}
+	if err := os.WriteFile(files[0], []byte(`{"id":`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	id := strings.Repeat("a", 32)
+	if w := b.post("/api/asks", b.device.Ask(b.open, phone.Ask{ID: id, Kind: "translate", Ticket: b.id, At: time.Now().Unix()})); w.Code != 200 {
+		t.Fatalf("ask: %d %s", w.Code, w.Body)
+	}
+	got := jsonOf(t, b.dir, "web", "asks", "take")
+	if a, _ := got["ask"].(map[string]any); a["id"] != id || got["decision_waits"] != true {
+		t.Fatalf("take = %v", got)
+	}
+	if out, err := runCLI(t, b.dir, "web", "decisions", "take"); err == nil {
+		t.Fatalf("the unreadable decision was not reported: %s", out)
 	}
 }
