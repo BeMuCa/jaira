@@ -1,7 +1,7 @@
 ---
 id: 01MAM1RTRFFX787QA47646EQD5
 title: "Handy-Seite antwortet sofort: Execute, Translate und Explain ohne minutenlanges Warten"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,7 +22,7 @@ related: []
 follows: 01MAKNP3FGBRC45JF4BTP0HR0G
 commits: []
 created-at: 2026-12-24T12:52:44Z
-updated-at: 2026-12-24T15:16:04Z
+updated-at: 2026-12-24T15:16:36Z
 updated-by: Sascha
 claimed-by: NVV6MG-3608164
 claimed-at: 2026-12-24T12:53:30Z
@@ -34,7 +34,7 @@ round: 3
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "WaitingPage.svelte: der Stand der letzten Entscheidung wird je Karte einmal gesucht statt viermal. Stehen gelassen: phoneAskOf und decisionWaits lesen dieselbe kurze Antwort je einmal; preparedForPhone nutzt dieselben Speicherschluessel wie Translate und Explain, keine zweite Ablage; prLanes ist noetig, seit die Nacharbeit mehrerer Tickets nebeneinander laeuft."
+review-gaps: "Runde 2: nichts zu entfernen; ergaenzt, dass der Test ueber /api/phone das Ende eines Entscheids prueft (ended). Aus Runde 1 stehen gelassen: phoneAskOf und decisionWaits lesen dieselbe kurze Antwort je einmal; preparedForPhone nutzt die Speicherschluessel von Translate und Explain."
 hunt-verdict: "fail: 5 change-Befunde bei fe707a609, 1 Blocker (Ticket eines anderen Boards nach den Lanes des Standardboards beurteilt)"
 ---
 

@@ -146,7 +146,7 @@ func TestAPhonesDecisionReachesTheCockpitAndItsAnswerThePhone(t *testing.T) {
 		t.Fatalf("taken twice: %v", again)
 	}
 	b.cli("web", "decisions", "done", got["id"].(string), "--moved", "--text=gave it back")
-	if last := b.last(); last.State != phone.Done || !last.Moved || last.Text != "gave it back" {
+	if last := b.last(); last.State != phone.Done || !last.Moved || last.Ended.IsZero() || last.Text != "gave it back" {
 		t.Fatalf("last = %+v", last)
 	}
 }
