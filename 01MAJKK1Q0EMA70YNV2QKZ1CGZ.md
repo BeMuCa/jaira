@@ -1,7 +1,7 @@
 ---
 id: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
 title: "jaira web: Execute auf der Handy-Seite, mit Face ID unterschrieben und vom Cockpit ausgefuehrt"
-status: signoff
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T01:00:51Z
+updated-at: 2026-12-24T01:00:55Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -30,9 +30,9 @@ outcome-what: "Auf /waiting kann ein registriertes Handy entscheiden: ok/fix/tic
 outcome-why: Am Handy konnte man wartende Tickets nur lesen; ein blosser Knopf haette auch einem Agenten gehoert.
 outcome-resolves: "DoD 1-7: siehe Proofs. Geprueft: Nebenlaeufigkeit (12 gleichzeitige Cockpits, eines bekommt sie), Fehlerwege (Cockpit stirbt mittendrin: 'unclear', nie doppelt), ungewoehnliche Eingaben (Pfad als Id, fremde Notizen, kaputte Schluessel), Rechte (Herkunft, Host, Unterschrift, Terminal fuer phone add). Ganzer Weg in Chrome mit virtuellem Authenticator: 24 Pruefungen gruen. Offen: echtes Face ID auf dem iPhone."
 review-summary: "Full review (the diff since a3184f4f9 is over 50 lines). On /waiting a phone registered with a one-time code can now decide about a ticket: ok, fix or ticket on each note, a text, Execute. Face ID signs a session key the browser never hands out, valid 12 hours; that key signs every Execute for one ticket, as it was shown, once. jaira web checks both signatures and files the decision. An open cockpit asks jaira for it, jaira marks it taken and checks the signature and the ticket again, then the cockpit runs its own Execute and writes the result back to the page. So reaching the page is not enough to decide. The blocker of the last review is closed: when a ticket changes while the person marks it, what they chose stays on its note, the card says so, and Execute stays off until they press 'I have looked'. Lock and unlock now hold in every tab."
-round: 5
-back-from: testing
-back-by: lane
+round: 6
+back-from: signoff
+back-by: person
 back-count: 1
 review-gaps: |-
   note: edge: a press is not recorded, only worked out by comparing it with the preselection (core/web/ui/src/pages/waiting/model/decide.ts:28). Press fix, the ticket changes and now preselects fix itself, press I have looked, fold the card, it changes again and preselects ok: the mark is ok and no warning shows. The card and the line above Execute do show ok. Fix: remember which notes were pressed
