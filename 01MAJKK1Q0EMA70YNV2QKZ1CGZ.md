@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:39:21Z
+updated-at: 2026-12-24T00:39:26Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -41,6 +41,13 @@ review-gaps: |-
   note: limit: not tried on a real phone, with tailscale serve or with a live cockpit; Chrome with a virtual passkey went through code, Face ID, Execute and take
 test-verdict: "pass: Runde 1 ganze Suite gruen (go test ./... RC=0, -race core/phone core/web, Cockpit 1255, Seite 61, dist frisch, shipped-manifest), Runde 2 die betroffenen Teile erneut gruen. DoD 1-7 im Baum geprueft. Ganzer Weg in Chrome mit virtuellem Authenticator gegen das echte Binary: 24 Pruefungen (falscher Code, ohne Nutzerpruefung, Schluessel nicht auslesbar, Ticket geaendert, Sperren, Handy entfernt). Zwei Schreiber: 12 gleichzeitige take, eines bekommt die Entscheidung. Nicht geprueft: echtes iPhone, tailscale serve, ein laufendes echtes Cockpit (Vertrauensfrage von Claude Code)."
 hunt-verdict: "pass: bughunt done at a3184f4f9, 0 change, 0 pre-existing; Runde 1 hatte 2 Kanten, beide geschlossen"
+review-verdict: "send-back: DoD 6 - a ticket that changes while the person marks it resets fix to ok without a word, and Execute then accepts it"
+review-round: 3
+review-verdict-gaps: |-
+  blocker: DoD 6 - the page refreshes itself (every 60 s and when it comes back to the foreground) and, when the ticket changed, silently puts the marks back to the preselection: WaitingPage.svelte load() replaces marks[c.key] and says nothing. A person marks an edge fix, an agent writes any note, the page refreshes, and Execute now signs ok: the ticket is accepted instead of given back, and the signature holds because it names the new stand. Seen in Chrome against a real jaira web. Ticks on seen items are lost the same way
+  note: edge: fix-now: Lock works in one tab only - a second open tab keeps the session key in memory (WaitingPage.svelte loadPhone checks only the end time and the registered phones) and goes on signing; look at passkey.kept() before signing
+  note: limit: jaira web phone add asks for a terminal, which a program running as the same user can fake (script -qec); docs/PHONE.md names that such a program is not stopped
+  note: limit: not tried on a real phone, with tailscale serve or with a live cockpit; Chrome with a virtual passkey went through code, Face ID, Execute and take
 ---
 
 # jaira web: Execute auf der Handy-Seite, mit Face ID unterschrieben und vom Cockpit ausgefuehrt
