@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:22:19Z
+updated-at: 2026-12-24T00:22:23Z
 updated-by: Sascha
 claimed-by: NX2CFP-778627
 claimed-at: 2026-12-24T00:02:36Z
@@ -36,7 +36,8 @@ claimed-at: 2026-12-24T00:02:36Z
   proof: core/web/ui/src/pages/waiting/model/decide.ts planOf ruft executionOf, summary und executeRefusal des Cockpits selbst auf; decide.test.ts 'Execute: ...' (11 Beispiele)
 - [x] Die Seite wird einmal mit Face ID (Passkey, Nutzerpruefung verlangt) geoeffnet und bleibt 12 Stunden offen, danach oder nach 'Sperren' fragt sie neu. Beim Oeffnen erzeugt das Handy einen nicht auslesbaren Sitzungsschluessel (WebCrypto, extractable false), den der Passkey unterschreibt; jedes Execute wird damit still unterschrieben, ohne neue Abfrage. Tests: ohne Sitzung, abgelaufen, falscher Schluessel, falscher Host, ohne Nutzerpruefung (Entscheidung Alex 2026-12-24)
   proof: core/phone/verify.go verify + passkey.ts open/lock; TestWhatIsNotSignedByThePhoneIsRefusedTwice (no session, expired, another passkey, another session key, another host, nobody verified)
-- [ ] Die Unterschrift gilt einmal, kurz, und nur fuer dieses Ticket, diesen Commit und genau diese Auswahl; Wiederholen und veraenderter Inhalt werden abgelehnt; Test
+- [x] Die Unterschrift gilt einmal, kurz, und nur fuer dieses Ticket, diesen Commit und genau diese Auswahl; Wiederholen und veraenderter Inhalt werden abgelehnt; Test
+  proof: core/phone/store.go Submit; TestASignatureCountsOnceAndShortly, 'the choice changed' in TestWhatIsNotSignedByThePhoneIsRefusedTwice
 - [ ] Ein Handy wird nur mit einem Einmalcode registriert, den die Person am Rechner anfordert; der Code verfaellt nach wenigen Minuten und Versuchen; registrierte Handys lassen sich auflisten und entfernen; Test
 - [ ] Das Cockpit prueft die Unterschrift selbst noch einmal, bevor es ausfuehrt, fuehrt jede Entscheidung hoechstens einmal aus und schreibt Ergebnis oder Grund der Weigerung zurueck; Test
 - [ ] Hat sich das Ticket seit dem Anzeigen geaendert (Lane, Commit, Notizen), wird nichts ausgefuehrt und die Seite sagt es; laeuft kein Cockpit, bleibt die Entscheidung liegen und die Seite sagt es; Test
