@@ -74,8 +74,14 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
+	stop := func(sig os.Signal) {
+		reached := 0
+		if atTerminal && sig == syscall.SIGINT {
+			reached = syscall.Getpgrp() // Ctrl-C went to all of it
+		}
+		endTree(pid, sig.(syscall.Signal), reached, found)
+	}
 	var stopped chan struct{}
-	interrupted := false
 	for {
 		select {
 		case <-tick:
@@ -84,42 +90,29 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 				tell(found)
 			}
 		case sig := <-sigs:
-			if atTerminal && sig == syscall.SIGINT {
-				// Ctrl-C reaches the command by itself. When that ends,
-				// now or later, it was stopped, whatever its exit code.
-				interrupted = true
-				continue
-			}
 			if stopped == nil {
 				stopped = make(chan struct{})
-				go func() { endTree(pid, sig.(syscall.Signal), found); close(stopped) }()
+				go func() { stop(sig); close(stopped) }()
 			}
 		case err := <-done:
-			code := 0
-			if cmd.ProcessState != nil {
-				code = cmd.ProcessState.ExitCode()
-				if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
-					code = 128 + int(ws.Signal())
-				}
-				err = nil
-			}
 			if stopped != nil {
 				<-stopped
-				return code, err
-			}
-			if atTerminal && !interrupted {
+			} else if atTerminal {
 				// The command may be gone before the signal that ended
 				// it arrives here.
 				select {
-				case <-sigs:
-					interrupted = true
+				case sig := <-sigs:
+					stop(sig)
 				case <-time.After(100 * time.Millisecond):
 				}
 			}
-			if interrupted {
-				endTree(pid, syscall.SIGTERM, found)
+			if cmd.ProcessState == nil {
+				return 0, err
 			}
-			return code, err
+			if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+				return 128 + int(ws.Signal()), nil
+			}
+			return cmd.ProcessState.ExitCode(), nil
 		}
 	}
 }
@@ -174,7 +167,7 @@ func Guard(in io.Reader, command int) {
 			found[pid] = true
 		}
 	}
-	endTree(command, syscall.SIGTERM, found)
+	endTree(command, syscall.SIGTERM, 0, found)
 }
 
 // endTree sends sig to root, to everything it started and to those in found,
@@ -183,8 +176,9 @@ func Guard(in io.Reader, command int) {
 // start a group of its own. So the tree is read off ps, again and again,
 // because a process whose parent has ended is no longer below root; found once,
 // it is remembered. What left the tree before anybody read it, a daemon, is not
-// part of the run.
-func endTree(root int, sig syscall.Signal, found map[int]bool) {
+// part of the run. The process group reached, unless 0, has had sig already: a
+// second Ctrl-C means something else to many programs.
+func endTree(root int, sig syscall.Signal, reached int, found map[int]bool) {
 	// At a terminal root leads no group and is meant alone.
 	send := func(sig syscall.Signal) error {
 		if syscall.Kill(-root, sig) == nil {
@@ -194,17 +188,23 @@ func endTree(root int, sig syscall.Signal, found map[int]bool) {
 	}
 	told := map[int]bool{root: true} // by the first send
 	first := true
+	rest := sig
+	if sig == syscall.SIGINT {
+		rest = syscall.SIGTERM // a shell has its background jobs ignore SIGINT
+	}
 	for end := time.Now().Add(grace); ; time.Sleep(100 * time.Millisecond) {
 		// Read before the first signal: that one takes the tree apart.
 		alive := below(root, found)
 		if first {
-			_ = send(sig)
+			if group, err := syscall.Getpgid(root); err != nil || group != reached {
+				_ = send(sig)
+			}
 			first = false
 		}
 		for _, p := range alive {
-			if p.group != root && !told[p.pid] {
+			if p.group != root && p.group != reached && !told[p.pid] {
 				told[p.pid] = true
-				_ = syscall.Kill(p.pid, sig)
+				_ = syscall.Kill(p.pid, rest)
 			}
 		}
 		if len(alive) == 0 && send(0) != nil {

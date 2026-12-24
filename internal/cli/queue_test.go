@@ -60,6 +60,12 @@ func TestQueueHelperCommand(t *testing.T) {
 		c.Env = append(os.Environ(), "JAIRA_TEST_COMMAND=tree="+arg)
 		_ = c.Run()
 		os.Exit(0)
+	case "leavesgroup": // with its whole tree, as timeout(1) does
+		c := exec.Command("bash", "-c", `set -m; "$0" "$1" & wait`, os.Args[0], "-test.run=^TestQueueHelperCommand$")
+		c.Env = append(os.Environ(), "JAIRA_TEST_COMMAND=beat="+arg)
+		signal.Ignore(os.Interrupt) // of the terminal's group: it is not in it
+		_ = c.Run()
+		os.Exit(0)
 	case "answers0": // to Ctrl-C, with a child in a group of its own
 		sigs := make(chan os.Signal, 1)
 		signal.Notify(sigs, os.Interrupt)
@@ -277,7 +283,8 @@ func TestQueueStoppedRunLeavesNothingRunning(t *testing.T) {
 				stops = append(stops,
 					stop{"kill -9", "tree", true, false}, stop{"SIGTERM", "tree", true, false},
 					stop{"kill -9", "owngroup", true, true}, stop{"Ctrl-C", "owngroup", true, false},
-					stop{"tab closed", "owngroup", true, false}, stop{"Ctrl-C", "answers0", true, false})
+					stop{"tab closed", "owngroup", true, false}, stop{"Ctrl-C", "answers0", true, false},
+					stop{"Ctrl-C", "leavesgroup", true, false})
 			}
 		}
 	}

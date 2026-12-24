@@ -100,10 +100,10 @@ Everything after the command belongs to it, flags included. It is started
 directly, without a shell. The ticket shown in 'jaira queue' is the one the
 branch names, or --ticket.
 
-When this process is stopped, kill -9 included, everything the command started
-is stopped with it and the line is free; what does not end by itself is killed
-after ten seconds. A 'jaira queue run' inside the command runs at once, as part
-of the same turn.
+When this process is stopped, Ctrl-C and kill -9 included, everything the
+command started is stopped with it and the line is free; what does not end by
+itself is killed after ten seconds. A 'jaira queue run' inside the command runs
+at once, as part of the same turn.
 
 Exit codes: the command's own; 128+n when signal n ended it; 127 no such
 command, 126 it cannot be started, 125 the queue itself failed.`,
