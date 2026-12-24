@@ -20,21 +20,44 @@ related: []
 follows: 01MAKNP3FGBRC45JF4BTP0HR0G
 commits: []
 created-at: 2026-12-24T09:21:36Z
-updated-at: 2026-12-24T11:47:00Z
+updated-at: 2026-12-24T12:30:10Z
 updated-by: Sascha
-claimed-by: NVV6MG-868569
-claimed-at: 2026-12-24T10:41:01Z
-outcome-what: "Handys und Einmalcode liegen einmal je Rechner (~/.jaira/phone), die Schlange je Projekt unter dessen key; jede Unterschrift nennt das Projekt; alte Registrierungen je Projekt werden uebernommen; die Seite haelt eine Sitzung fuer alle Projekte"
+claimed-by: NVV6MG-2594005
+claimed-at: 2026-12-24T12:01:08Z
+outcome-what: "Handys und Einmalcode liegen einmal je Rechner (~/.jaira/phone), die Schlange je Projekt unter dessen key; jede Unterschrift nennt das Projekt; alte Registrierungen je Projekt werden uebernommen; die Seite haelt eine Sitzung fuer alle Projekte; ein Handy, das waehrend der Pruefung entfernt wird, entscheidet nicht mehr"
 outcome-why: "Ein Handy war nur in dem Projekt bekannt, in dem es registriert wurde; mit mehreren Projekten auf einer Seite haette man sich je Projekt neu registriert und entsperrt"
-outcome-resolves: "Ein Code, eine Registrierung, ein Face ID fuer alle Projekte; eine Entscheidung gilt nur im unterschriebenen Projekt; rm, Sperren und Ablauf gelten ueberall. Geprueft: gleichzeitige Uebernahme, Abbruch mittendrin (erst schreiben, dann loeschen), unlesbare alte Datei, doppelte Namen und Schluessel"
-review-summary: none
-review-gaps: "zwei Kommentare angepasst, die noch je Projekt registrierte Handys beschrieben (hub.go, passkey.ts); sonst nichts: die Sonderablage fuer Boards in Unterordnern und storeOf/clear je Projekt fielen schon mit der Aenderung weg"
-test-verdict: "fail: DoD 4 - ein Handy, das entfernt wird, waehrend Take prueft, entscheidet noch"
-hunt-verdict: "fail: bughunt done at 1d46e18aa, 2 change (edges), 2 pre-existing, davon einer gegen DoD 4"
-round: 2
-back-from: testing
+outcome-resolves: "Ein Code, eine Registrierung, ein Face ID fuer alle Projekte; eine Entscheidung gilt nur im unterschriebenen Projekt; rm, Sperren und Ablauf gelten ueberall. Runde 2: alle vier Funde des Bughunts behoben, der zu Worktrees ohne Board im Haupt-Checkout als Kommentar richtiggestellt"
+review-summary: "Phones moved from one list per project to one list for the computer (~/.jaira/phone). One code registers a phone, one Face ID opens a 12-hour session, and the browser keeps that one session for every project, so Lock and the expiry end it everywhere. Each press is now signed together with the project's key, and the page's server and the cockpit both check it, so a press for project A is refused in B even for the same ticket id. Decisions and asks wait in a queue per project under the same directory. Phones an older jaira registered per project are moved into the new list at first use and the old files deleted. 'phone rm' removes every phone of that name; the cockpit reads the list again after checking a ticket, so a phone removed meanwhile decides nothing. The merge of P0HR0G adds: a project that is slow to count stays usable and shows 'not counted' instead of an error or 0. Full review at 69edf6669."
+review-gaps: |-
+  note: edge: fix-now: core/phone/registry.go:135 (dirsIn) - a symlinked directory under ~/.jaira/repo, ~/.jaira/state or their boards is skipped without an error, because DirEntry.IsDir does not follow links; its phones.json is not taken over, 'phone ls' is empty and 'phone rm' says no such phone (reproduced); fix: decide with os.Stat, which follows links, return its error unless the target is missing, and add a test with a link
+  note: limit: internal/cli/web_phone.go:32 (phonesOf) - where the main checkout has no .jaira, each worktree is a project with a queue of its own, as the page lists it and the comment says; if the main checkout gains or loses its board, what waits under the old key stays there
+  note: limit: a decision no cockpit had taken before the update is not carried over; the release note says to press Execute again
+test-verdict: "pass: core/phone, core/web und die Web- und Handy-Tests von internal/cli gruen bei 69edf6669 (core/phone auch mit -race), Seiten-Tests 86/86, dist passt; DoD 1-6 am Baum geprueft; Browser-Lauf mit virtuellem Authenticator ueber zwei Projekte; Fehlerweg: rm in einem schreibgeschuetzten Ordner endet mit 1 und das Handy bleibt gelistet; vier gleichzeitige Uebernahmen auf einer Kopie der echten Registrierung. Nicht gelaufen: volle Suite und Cockpit-Suite (laut Teamlead einmal fuer den ganzen Stapel), echtes iPhone, macOS, Windows"
+hunt-verdict: "pass: bughunt done at 69edf6669, 1 change (edge: alte Ablage hinter einem Symlink wird uebersehen, Notiz fuer die Person), 0 pre-existing; Runde 1 behoben"
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
+review-verdict: "accept: every definition-of-done item is met by code and a passing test, no blocker; one small edge (symlinked state directory) goes back once as fix-now"
+review-round: 2
+review-verdict-gaps: |-
+  note: edge: fix-now: core/phone/registry.go:135 (dirsIn) - a symlinked directory under ~/.jaira/repo, ~/.jaira/state or their boards is skipped without an error, because DirEntry.IsDir does not follow links; its phones.json is not taken over, 'phone ls' is empty and 'phone rm' says no such phone (reproduced); fix: decide with os.Stat, which follows links, return its error unless the target is missing, and add a test with a link
+  note: limit: internal/cli/web_phone.go:32 (phonesOf) - where the main checkout has no .jaira, each worktree is a project with a queue of its own, as the page lists it and the comment says; if the main checkout gains or loses its board, what waits under the old key stays there
+  note: limit: a decision no cockpit had taken before the update is not carried over; the release note says to press Execute again
+review-check: |-
+  Before you start: step 2 replaces the jaira you use, and step 4 moves your registered phones into the new list, where an older jaira no longer finds them. You need a phone and two projects, A and B, each with a ticket waiting for you.
+  1. In this branch's checkout run: go build -o /tmp/jaira-p2kee6 ./cmd/jaira
+  2. Stop a running 'jaira web', then run: install /tmp/jaira-p2kee6 ~/.local/bin/jaira
+  3. Open a Claude Code session with the jaira cockpit in A and one in B.
+  4. Run: jaira web phone ls. You see the phone you registered before. If the list is empty, run 'jaira web phone add iPhone' in any folder; you see a code.
+  5. Run: jaira web --no-open --port 7420 --allow-host <machine>.<tailnet>.ts.net, and in a second terminal: tailscale serve --bg 7420
+  6. On the phone open https://<machine>.<tailnet>.ts.net/waiting. With a code from step 4, type it, press Check code, then Register with Face ID.
+  7. Press 'Unlock with Face ID to decide'. You see 'Open until ...'.
+  8. Switch to B at the top. You see 'Open until ...' again, with no second Face ID.
+  9. Press Execute on a ticket in A, then on one in B. Each page says what became of its own ticket, and only that project's cockpit carries it out.
+  10. Press Lock in B, then switch to A. A shows the Unlock button too.
+  11. Unlock again, then on the computer run: jaira web phone rm <name from step 4>. Within a minute the phone can only read, in A and in B.
+  Without a phone: go test ./internal/cli -run 'TestOnePhoneDecidesInEveryProjectAndEachTimeInOne|TestAPhoneRegisteredForOneProjectGoesOn' ends with ok.
 ---
 
 # Ein Handy wird einmal registriert und entscheidet in allen Projekten von jaira web
@@ -83,3 +106,12 @@ back-count: 1
 - **2026-12-24 11:30 · Sascha** — testing: class: das Entfernen eines Handys gilt nicht fuer das, was gerade geprueft oder uebergeben wird; example: Fund des Bughunts zu store.go Take und ask.go TakeAsk (vorbestehend, aber DoD 4 dieses Tickets); fix: Handys nach der Pruefung noch einmal lesen, bzw. unter der Sperre. In derselben Runde: onFile ohne filepath.Glob, perProject meldet einen nicht lesbaren Ordner, und der Kommentar an phonesOf verspricht nur noch, was stimmt (Worktrees ohne Board im Haupt-Checkout sind auf der Seite eigene Projekte).
 - **2026-12-24 11:38 · Sascha** — Browser-Lauf (Headless-Chromium mit virtuellem Authenticator, HTTPS-Proxy, zwei Wegwerf-Projekte, eigenes JAIRA_HOME): einmal registriert und entsperrt in tool, shop ohne zweites Face ID offen, in beiden Execute, jedes Cockpit bekommt nur seine Entscheidung, Lock in tool sperrt shop. Kopie der echten iPhone-Registrierung: nach dem Update ohne neue Registrierung gelistet, vier gleichzeitige Aufrufe, Original unberuehrt.
 - **2026-12-24 11:38 · Sascha** — waiting: affected Go tests after the fix, server load above 100 since 11:38
+- **2026-12-24 11:49 · Sascha** — waiting: bug hunt round 2 (subagent) and affected Go tests since 11:49
+- **2026-12-24 11:52 · Sascha** — bughunt: change: core/phone/registry.go:135 (dirsIn) - class: a directory of ~/.jaira/repo, ~/.jaira/state or their boards that is a symlink is passed over silently, because DirEntry.IsDir does not follow links, though perProject's comment says a place that may hold phones is never missed; example: ~/.jaira/repo/x moved to another disk and linked back: its older phones.json is not adopted, 'phone ls' is empty with no error, 'phone rm iPhone' says no such phone, and once the link is a real directory again the phone is adopted and decides in every project. At 1d46e18aa both were still found (fs.Glob follows links). Edge, not a blocker: jaira makes no such link itself; ran: scratch go test -overlay, repo/x and state/x/boards/b linked (0 phones, nil error; 1 phone each with the old registry.go)
+- **2026-12-24 11:52 · Sascha** — hunt report: 1 finding, change, an edge and no blocker, as a note on P2KEE6 | nothing read as a first hunt; read as a diff since 1d46e18aa, with the files around it: core/phone ask.go registry.go store.go and tests, core/web hub.go and test, internal/cli web_phone.go and web_hub_test.go, the project switcher (elsewhere.ts, ProjectSwitch.svelte); core/phone and the Hub tests of core/web pass with -race, dist is byte for byte what the sources build | not checked: the page in a real browser, Windows and macOS. Not fully blind: 'jaira show' was run by mistake together with loading the role, so goal, context, outcome and notes were seen before the code
+- **2026-12-24 11:52 · Sascha** — bughunt: done at 69edf6669 - 1 finding (1 change, 0 pre-existing) in 4 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/phone/ask.go core/phone/phone_test.go core/phone/phonetest/phonetest.go core/phone/registry.go core/phone/registry_test.go core/phone/store.go core/phone/verify.go core/release/notes/P0HR0G.md core/release/notes/P2KEE6.md core/web/hub.go core/web/hub_test.go core/web/ui/dist/assets/index-DiVMc7Ih.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/passkey.test.ts core/web/ui/src/pages/waiting/model/passkey.ts core/web/ui/src/pages/waiting/ui/PhoneBar.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/web_test.go docs/COMMANDS.md docs/PHONE.md internal/cli/web.go internal/cli/web_hub_test.go internal/cli/web_phone.go internal/cli/web_phone_test.go
+- **2026-12-24 12:00 · Sascha** — waiting: review (fresh agent in its own tab) since 12:00
+- **2026-12-24 12:23 · Sascha** — teamlead 2026-12-24, new rule for the queue: 'heavy' only for whole suites, landings and -race runs of whole packages. A run with at most 2 processes (go test -p 2 with -run, core/web, core/phone, page tests) goes directly with 'nice -n 10' while the load is below 10 (uptime); above that wait or use heavy. Take small runs that wait in heavy now out and start them directly.
+- **2026-12-24 12:29 · Sascha** — review: checked at 69edf6669: go test core/phone, core/web, core/project and the web and phone tests of internal/cli pass, go vet is clean, 86 page tests pass; not run: a real phone, the rest of internal/cli
+- **2026-12-24 12:29 · Sascha** — review: done at 69edf6669
+- **2026-12-24 12:30 · Sascha** — review: fix-now: core/phone/registry.go:135 (dirsIn) - class: a symlinked state directory is skipped silently; example: ~/.jaira/repo/x linked to another disk, its older phones.json is not taken over; fix: os.Stat instead of DirEntry.IsDir, its error returned unless the target is missing, and a test with a link
