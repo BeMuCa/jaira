@@ -290,9 +290,11 @@ func endTree(root int, sig syscall.Signal, reached int, mark string, found map[i
 		for _, p := range alive {
 			had := p.pid == root || p.group == root || p.group == reached
 			// What one that is ending starts to clean up with is left to it, and
-			// until untilTerm nobody knows whether its parent is one.
-			late := !before[p.pid] && found[p.parent]
-			if !asked[p.pid] && !(late && helper[p.pid]) && (!had && !late || took > untilTerm) {
+			// until untilTerm nobody knows whether its parent is one. What the
+			// terminal sends is there before the first look.
+			under := found[p.parent]
+			maybe := under && (!before[p.pid] || sig != syscall.SIGTERM)
+			if !asked[p.pid] && !(under && helper[p.pid]) && (!had && !maybe || took > untilTerm) {
 				asked[p.pid] = true
 				_ = syscall.Kill(p.pid, syscall.SIGTERM)
 			}

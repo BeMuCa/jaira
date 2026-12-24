@@ -1,7 +1,7 @@
 ---
 id: 01MAM0435MXT5C8GD8KZWCTRBP
 title: "jaira queue verteilt schwere Laeufe nach gemessener Last statt einzeln"
-status: critique
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -16,34 +16,47 @@ related: []
 follows: 01MAKPMBPGZG0MQ15F96DPRT1V
 commits: []
 created-at: 2026-12-24T12:23:56Z
-updated-at: 2026-12-24T23:01:28Z
+updated-at: 2026-12-24T23:33:57Z
 updated-by: Sascha
 goal: "Tests, Videos und Builds aller Sessions lasten den Rechner gut aus, ohne ihn zu ueberladen: jaira kennt die Last jeder Art von Lauf und startet nur, was noch hineinpasst."
-claimed-by: NVV6MG-1691866
-claimed-at: 2026-12-24T22:03:56Z
+claimed-by: NVV6MG-3863350
+claimed-at: 2026-12-24T23:33:53Z
 question: ""
 outcome-what: "jaira queue plans heavy runs by the measured cores and memory of their kind (--as); small runs start at once; jaira queue shows load, place, wait and reason; role texts and docs name the kinds. feat/dprt1v and upstream/master are merged. This round: after a stop only what is started by a process already asked to end is left alone as its cleanup; everything else, new ones included, gets SIGTERM within two seconds"
 outcome-why: "one line for every heavy run was the bottleneck: small runs waited up to 19 minutes on a machine with free cores"
 outcome-resolves: "all ten items, see their proofs; the edge given back: TestQueueStoppedRunMayCleanUp 'two programs in turn, SIGINT', and 'cleans up in its own group'. Whole -race run owed (teamlead); macOS and Windows vetted, not run"
-review-summary: "none"
-round: 8
-back-from: testing
-back-by: lane
+review-summary: "Delta review from 734d28b22 (39 changed lines in 2 files, no locking, no parser). What changed: when 'jaira queue run' is stopped, a process that appears after the stop is left alone as a cleanup helper only if the process that started it had already been asked to end with SIGTERM. Before, every new child of a living parent counted as a helper, so a script that simply went on with its next program was killed after ten seconds and nobody could clean up. Now such a program gets SIGTERM after about 1.5 seconds, together with everything else that is left; this also holds for a cleanup in a process group of its own, which is no longer cut off at once. Two new cases of TestQueueStoppedRunMayCleanUp cover both. The rest of the change was read whole by the review at 734d28b22: heavy runs name their kind, jaira measures cores, memory and time of each run and starts the next one only when it fits."
+round: 9
+back-from: signoff
+back-by: person
 back-count: 1
-review-gaps: "delta since 734d28b22 read once with both lists (under 50 lines): one map replaces another, nothing to take out"
-test-verdict: "pass: affected tests over both merges green (core/queue, shipped, release, settings, bgrun, refsync, gitref, lane, wintrap, internal/cli TestQueue|Fetch|Lane|Roles..., internal/tui settings, core/role); one time limit of 4 s was too tight at load 15, now 8 s and green; proofs of all ten items still name what is there. By hand: a second video waits with place and reason, a small run passes it in 0.3 s; false 1, unknown command 127, exit 7 not learned; two runs started at once are both learned; stopped runs are not, nothing stays running. whole -race run: not run yet (teamlead). Windows and macOS only vetted"
-hunt-verdict: "pass: bughunt done at 734d28b22, 1 change and no blocker (edge, note for the person), 0 pre-existing"
-review-verdict: "accept: every definition-of-done item holds in the code and in a run by hand, no blocker; one edge on stopping a script, three on measuring; the -race run is still owed"
-review-round: 6
-review-verdict-gaps: |-
-  note: edge: core/queue/run_unix.go:286 - class: a process started after a stop below a parent that was not asked to end yet is taken for its cleanup helper: it gets no SIGTERM, only the kill after ten seconds, and neither its own nor the parent's cleanup runs, although docs/COMMANDS.md promises SIGTERM within two seconds; seen here: a script with a TERM trap and two programs in turn, SIGINT to jaira queue run, 10.6 s, exit 130, no cleanup; fix: only a child of a parent already asked is a helper, with a test
-  note: edge: core/queue/run_unix.go:441 - class: memory shared between processes counts once per process, so a forking command looks bigger than it is and can be remembered as heavy; errs on the careful side only; needs another measure (PSS), which costs more to read
-  note: edge: core/queue/run_unix.go:421 - class: a child waited for between its own read in /proc and that of its parent counts twice; a window of milliseconds in every two seconds, but one hit adds the whole time of that child; own and handed-on time would have to be kept apart
-  note: edge: core/queue/run_unix.go:463 - class: time of an ended child is taken off a living ancestor that never got it (a parent that ignores SIGCHLD), so a little of the ancestor's own work is lost; same cure as the line before
-  note: limit: go test -race over the last commit 734d28b22 has not run; the teamlead owes it before acceptance; this review ran core/queue, TestQueue, core/settings, core/shipped, core/release and the worker limit and tab tests of core/role without -race, all green
+review-gaps: |-
+  note: elsewhere: core/queue/run_unix.go:281 and :295 - code of DPRT1V, the same at 23c51fa9a: after Ctrl-C at a terminal, a cleanup that a program has already started in a process group of its own (timeout, setsid) before the first look at the tree gets SIGTERM at once instead of after 1.5 s; found by the bug hunt, read here, not run on a terminal
+  note: limit: core/queue/run_unix.go:287 - a program that starts in the moment between a look at the tree and the SIGTERM to its parent still counts as a cleanup helper and is only killed after ten seconds; a window of milliseconds, read, not seen in a run
+  note: limit: a cleanup that a program starts on SIGINT or SIGHUP and that takes longer than 1.5 s gets SIGTERM then; that is item 12 of DPRT1V
+  note: limit: core/queue/run_unix.go:441 - shared memory counts once per process, so a forking command looks bigger than it is; the teamlead keeps it, it errs on the careful side
+  note: limit: core/queue/run_unix.go:421 - a child waited for between its own read in /proc and that of its parent counts twice; a window of milliseconds, the teamlead keeps it
+  note: limit: core/queue/run_unix.go:463 - time of an ended child is taken off a living ancestor that never got it (a parent that ignores SIGCHLD); the teamlead keeps it
+  note: limit: go test -race and the whole suite have not run over 233616686; the teamlead owes them before acceptance; this review ran core/queue and TestQueue in internal/cli without -race, both green
   note: limit: a process left on its own that lives less than two seconds between two looks is not measured
   note: limit: after ten minutes a heavy run with no other heavy one beside it starts even without enough free memory, because nobody waits for ever
-  note: limit: macOS and Windows were only vetted here, not run, the 100 ms wait on Windows included; the test matrix in .github/workflows/ci.yaml runs them on the pull request
+  note: limit: macOS and Windows were only vetted, not run; the test matrix in .github/workflows/ci.yaml runs them on the pull request
+  note: elsewhere: core/role/server_test.go - TestServerWatch* fail on a loaded machine because quiet() gives the watch 3 seconds; there before this change
+test-verdict: "pass: at 233616686 core/queue and all stop tests of internal/cli green, the cleanup test twice, wintrap and shipped versions green; 'two programs in turn' is red with the rule of 734d28b22, 'cleans up in its own group' with that of 302ddbfa3. By hand, six stops: a script that starts a second program after SIGINT ends in 2.3 s and both clean up, a 3 s cleanup after SIGTERM and one under timeout(1) after SIGINT finish, nothing stays running. The rest of the affected tests ran at 734d28b22. whole -race run: not run yet (teamlead). macOS only vetted, Windows unchanged"
+hunt-verdict: "pass: bughunt done at 233616686, 0 change, 1 pre-existing (no blocker, a note for the person)"
+review-verdict: "accept: a stopped script that goes on with another program now ends in about 2 s and both clean up, seen in 3 of 3 runs; no blocker; the whole suite and the -race run are still owed"
+review-round: 8
+review-verdict-gaps: |-
+  note: elsewhere: core/queue/run_unix.go:281 and :295 - code of DPRT1V, the same at 23c51fa9a: after Ctrl-C at a terminal, a cleanup that a program has already started in a process group of its own (timeout, setsid) before the first look at the tree gets SIGTERM at once instead of after 1.5 s; found by the bug hunt, read here, not run on a terminal
+  note: limit: core/queue/run_unix.go:287 - a program that starts in the moment between a look at the tree and the SIGTERM to its parent still counts as a cleanup helper and is only killed after ten seconds; a window of milliseconds, read, not seen in a run
+  note: limit: a cleanup that a program starts on SIGINT or SIGHUP and that takes longer than 1.5 s gets SIGTERM then; that is item 12 of DPRT1V
+  note: limit: core/queue/run_unix.go:441 - shared memory counts once per process, so a forking command looks bigger than it is; the teamlead keeps it, it errs on the careful side
+  note: limit: core/queue/run_unix.go:421 - a child waited for between its own read in /proc and that of its parent counts twice; a window of milliseconds, the teamlead keeps it
+  note: limit: core/queue/run_unix.go:463 - time of an ended child is taken off a living ancestor that never got it (a parent that ignores SIGCHLD); the teamlead keeps it
+  note: limit: go test -race and the whole suite have not run over 233616686; the teamlead owes them before acceptance; this review ran core/queue and TestQueue in internal/cli without -race, both green
+  note: limit: a process left on its own that lives less than two seconds between two looks is not measured
+  note: limit: after ten minutes a heavy run with no other heavy one beside it starts even without enough free memory, because nobody waits for ever
+  note: limit: macOS and Windows were only vetted, not run; the test matrix in .github/workflows/ci.yaml runs them on the pull request
   note: elsewhere: core/role/server_test.go - TestServerWatch* fail on a loaded machine because quiet() gives the watch 3 seconds; there before this change
 review-check: |-
   1. In the repository, on branch feat/wctrbp: go build -o /tmp/jq ./cmd/jaira
@@ -53,8 +66,8 @@ review-check: |-
   5. /tmp/jq queue run echo small  - 'small' appears at once, although a video waits
   6. /tmp/jq queue  - one line 'running', one 'waiting' with 'place 2' and the reason, then the free cores and memory
   7. Wait 25 seconds, then /tmp/jq queue  - 'The queue is free.' and 'kind     video took ...' with the measured values
-  8. timeout -s TERM 4 /tmp/jq queue run --as suite -- bash -c 'trap "exit 0" TERM; while :; do sleep 0.2; done'  - it ends after 4 seconds
-  9. /tmp/jq queue  - no line 'suite took ...': the stopped run was not learned
+  8. timeout -s TERM 4 /tmp/jq queue run --as suite -- bash -c 'trap "exit 0" TERM; while :; do sleep 0.2; done'  - it ends after 4 to 5 seconds
+  9. go test -count=1 -v -run 'TestQueueStoppedRunMayCleanUp' ./internal/cli  - 'two programs in turn, SIGINT' and 'cleans up in its own group' say PASS: this is the last fix, a stopped script ends in about 2 seconds and cleans up
   10. unset JAIRA_HOME JAIRA_TEST_MACHINE
 stop-after-fix: ""
 ---
@@ -187,3 +200,14 @@ stop-after-fix: ""
 - **2026-12-24 22:40 · Sascha** — bughunt: done at 302ddbfa3 - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/queue/learn.go core/queue/load.go core/queue/load_darwin.go core/queue/load_linux.go core/queue/load_other.go core/queue/load_windows.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/queue/run_unix_test.go core/queue/run_windows.go core/release/notes/DPRT1V.md core/release/notes/WCTRBP.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_test.go
 - **2026-12-24 22:43 · Sascha** — back to in-progress by the worker for the hunt's finding, although no blocker: 302ddbfa3 itself brought it in (a cleanup in a group of its own was cut after 0.1 s). A new process with a living parent now waits for the common SIGTERM at 1.5 s like the rest; form 2 of the finding (a cleanup longer than that) stays, it is item 12 of DPRT1V. Hand runs: a background job of a shell has SIGINT ignored, and jaira respects that; start it from python instead. waiting: stop tests in three parts (background task) since 22:43
 - **2026-12-24 22:59 · Sascha** — teamlead 2026-12-24: push (302ddbfa3 pushed); when the next hunt has no blocker go on to review, edges become limits
+- **2026-12-24 23:01 · Sascha** — waiting: bug hunt over the delta since 302ddbfa3 (subagent) since 23:01; no code is changed meanwhile. TMPDIR=~/.cache/wctrbp-tmp
+- **2026-12-24 23:09 · Sascha** — bughunt: pre-existing: core/queue/run_unix.go:281 (acts at :295) - class: at a terminal, the cleanup that a program starts in its own trap for Ctrl-C (Ctrl-\ takes the same path) in a process group of its own (timeout, setsid) still gets SIGTERM at once instead of at 1.5 s: the program has the signal from the terminal before the first look at the tree, so its cleanup is already there at that look, counts as "before", and !had asks it at once; example: trap 'timeout 20 bash -c "sleep 0.7; echo clean >file"; exit 1' INT, Ctrl-C; ran: "jaira queue run bash -c <script>" on a pty, 3 times each for timeout and for setsid -w: 0/6 clean at 233616686, 302ddbfa3, 734d28b22 and also at 23c51fa9a (feat/dprt1v, without this ticket); the same script by kill -INT or kill -HUP without a terminal is clean 12/12 at 233616686, a cleanup in the run's own group is clean at the terminal, too; blame: :281 and :295 were rewritten by this ticket (233616686), the behaviour is that of DPRT1V (db477be67), shown by the run of 23c51fa9a. Nothing stays running, the exit code is right
+- **2026-12-24 23:09 · Sascha** — hunt report: 1 finding, 0 change, 1 pre-existing, 0 blockers, a note on WCTRBP | nothing read whole; read as a diff since 302ddbfa3: core/queue/run_unix.go (endTree and its callers) and internal/cli/queue_test.go; the other files are unchanged | not checked: the go tests were not run by me; macOS not run; Ctrl-\ read only; the hunter saw the ticket's latest notes before it started, so not fully without the ticket's frame
+- **2026-12-24 23:09 · Sascha** — bughunt: done at 233616686 - 1 finding (0 change, 1 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/queue/learn.go core/queue/load.go core/queue/load_darwin.go core/queue/load_linux.go core/queue/load_other.go core/queue/load_windows.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/queue/run_unix_test.go core/queue/run_windows.go core/release/notes/DPRT1V.md core/release/notes/WCTRBP.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_test.go
+- **2026-12-24 23:10 · Sascha** — waiting: review of the delta since 734d28b22 (new agent in its own tab, run-lane.sh) since 23:10; no code is changed meanwhile
+- **2026-12-24 23:15 · Sascha** — review: the give-back of 21:52 is free words, checked: by hand on 233616686, SIGINT to a script with a TERM trap and two programs in turn: 2.0-2.1 s, both cleanups ran, 3 of 3; a cleanup under timeout(1) from an INT trap 3 of 3 clean; a 4 s cleanup from a TERM trap 3 of 3 clean; nothing left running
+- **2026-12-24 23:15 · Sascha** — review: done at 233616686
+- **2026-12-24 23:16 · Sascha** — report: after a stop only what a process already asked to end starts is left alone as its cleanup, everything else gets SIGTERM within two seconds, a cleanup in a group of its own included (302ddbfa3, 233616686, pushed) | signoff, context 227k of 1000k, cache warm 60 min after the last answer | open: whole suite: not run yet (go test -race ./... over 233616686, teamlead); acceptance page after that run; for the person: Ctrl-C at a terminal still cuts a cleanup in a group of its own at once (DPRT1V's code, before this ticket); macOS and Windows tests only run in CI
+- **2026-12-24 23:23 · Sascha** — answer (Alex 2026-12-24, 23:10 UTC): bring the tickets to signoff, accept them yourself when there are no findings, then pull request, merge and release 0.7.0, I allow it without me; asleep for the next 8 hours. The teamlead carries it out once the checks still owed are green.
+- **2026-12-24 23:23 · Sascha** — teamlead 2026-12-24: Alex lets the teamlead accept, merge and release tonight. (1) fix run_unix.go:281/:295 (a cleanup already running in a group of its own at the first look) here if small, with a test; (2) merge upstream/master once it has ZK21KT (#319), docs/COMMANDS.md conflicts; then delta hunt, review, push, report. (1) is small: with any signal but SIGTERM, what has a living parent waits for the SIGTERM at 1.5 s, since the terminal's signal is there before the first look
+- **2026-12-24 23:33 · Sascha** — waiting: stop tests with the old and the new rule (background task, in heavy's line behind the -race run) since 23:33; #319 is not in upstream/master yet

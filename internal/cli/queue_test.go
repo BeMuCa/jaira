@@ -407,6 +407,8 @@ bash -c 'trap "echo second >\"$0\"; exit" TERM; echo >"$0.two"; while :; do slee
 		"one that goes on, SIGINT":          {handles, "", syscall.SIGINT},
 		"two programs in turn, SIGINT":      {inTurn, "", syscall.SIGINT},
 		"cleans up in its own group":        {ownGroup, "", syscall.SIGINT},
+		"its own group, Ctrl-C":             {ownGroup, "\x03", 0},
+		"its own group, Ctrl-\\":            {strings.Replace(ownGroup, " INT;", " QUIT;", 1), "\x1c", 0},
 		"cleans up for 3 s, SIGTERM":        {slow, "", syscall.SIGTERM},
 		"cleans up for 3 s, SIGINT ignored": {slow, "", syscall.SIGINT},
 	} {
