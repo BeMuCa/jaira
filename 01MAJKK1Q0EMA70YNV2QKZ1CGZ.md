@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T01:23:44Z
+updated-at: 2026-12-24T01:23:49Z
 updated-by: Sascha
 claimed-by: NX2CFP-2318367
 claimed-at: 2026-12-24T01:23:39Z
@@ -34,7 +34,11 @@ round: 6
 back-from: signoff
 back-by: person
 back-count: 1
-review-gaps: "Runde 5, nur der Nachtrag gelesen: nichts zu streichen."
+review-gaps: |-
+  note: edge: WaitingPage.svelte clearCarriedOut clears every mark, also one pressed after Execute was sent; seen in Chrome: fix pressed while the cockpit works falls back to ok without the notice that something changed, only the line above Execute shows it; matters when the ticket goes on to another lane that waits for a person; fix: keep the marks that were sent and clear only those
+  note: edge: WaitingPage.svelte execute remembers what was sent only after the answer arrived; seen in Chrome: when the answer is lost on the way, the decision is carried out but its words stay on the card and could be sent again; fix: remember before sending, forget on a refusal
+  note: edge: PhoneBar.svelte enrol uses a code checked earlier; if it ran out or was replaced between the two taps, the phone makes a passkey the computer then refuses, and it stays on the phone; fix: drop the button when the code ends or changes
+  note: limit: real Safari with Face ID on an iPhone is untried; Chrome with a virtual passkey only shows that the browser is asked inside the tap
 test-verdict: "pass: Runde 5 auf 81f87003c: Seite 68, core/web und core/phone mit -race, internal/cli (Phone|Waiting|Web|Doc) gruen, dist frisch (Cockpit und Go seit der vollen Suite auf b72e81419 unveraendert). Chrome mit virtuellem Authenticator gegen das echte Binary: registrieren, entsperren, Execute, 'decisions take' nimmt sie einmal, das zweite Mal nichts; create und get laufen im Klick selbst; Loeschen des Schluessels zum Scheitern gebracht: Fehler, Seite bleibt offen; nach Ausfuehrung Text und Marken leer. Der Lauf blieb vor dem letzten Umbau des Testskripts manchmal beim Neuladen in Chrome haengen (Server hatte geantwortet), danach 10 von 10 gruen. Nicht geprueft: Safari und Face ID auf einem echten iPhone, tailscale serve, ein laufendes echtes Cockpit."
 hunt-verdict: "pass: bughunt done at 81f87003c, 3 change (alle Kanten, kein Blocker, Notizen fuer Review und Person), 0 pre-existing"
 review-verdict: "accept: all seven criteria are met in the code and the blocker of the last review is closed; three small edges, and a real phone is still untried"
