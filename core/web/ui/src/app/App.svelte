@@ -7,6 +7,8 @@
   import { Frame, pageOf, type Counted } from '@/widgets/frame';
 
   const REFRESH_MS = 60_000;
+  // Older than this, the page has missed a read of its own.
+  const COUNTED_MS = 1.5 * REFRESH_MS;
   const TITLES = { waiting: 'Waiting for me', overview: 'Overview', epics: 'Epics' };
 
   let known = $state.raw<Projects>();
@@ -16,14 +18,16 @@
   // must not go because the list failed to name the project once.
   let shown = $state.raw<Project>();
   let page = $state(pageOf(location.pathname, location.hash));
-  // How many tickets the page below has read as waiting.
-  let counted = $state.raw<Counted>();
+  // How many tickets the page below has read as waiting, and when: once its
+  // reads fail or hang, the list of projects is what is known.
+  let counted = $state.raw<Counted & { at: number }>();
 
   const current = $derived(known?.projects.find((p) => p.key === key));
 
   async function load() {
     try {
       known = await fetchProjects();
+      if (counted && Date.now() - counted.at > COUNTED_MS) counted = undefined;
       error = '';
     } catch (e) {
       error = (e as Error).message;
@@ -70,6 +74,6 @@
 
   <!-- 'jaira web' answers both addresses with this one build. -->
   {#if shown}
-    {#if page === 'epics'}<ReviewPage project={shown} />{:else}<WaitingPage project={shown} isOverview={page === 'overview'} oncounted={(c) => (counted = c)} />{/if}
+    {#if page === 'epics'}<ReviewPage project={shown} />{:else}<WaitingPage project={shown} isOverview={page === 'overview'} oncounted={(c) => (counted = { ...c, at: Date.now() })} />{/if}
   {/if}
 </Frame>
