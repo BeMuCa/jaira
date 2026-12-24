@@ -803,6 +803,15 @@ async function sessionLine(ui: { findAll: (q: { type: string }) => Promise<{ tex
 
 const ran = (w: World, ...prefix: string[]) => w.ran.filter(r => prefix.every((p, i) => r[i] === p))
 
+// The --outcome a phone gets beside the text, as kind and notes: 'givenBack
+// noWorker'. A refusal without one reads as unclear on the page.
+const outcomeOf = (r: readonly string[]): { came?: string } => {
+  const flag = r.find(x => x.startsWith('--outcome='))
+  if (flag === undefined) return r.includes('--ok') ? {} : { came: 'MISSING' }
+  const o = JSON.parse(flag.slice(10)) as { kind: string; notes?: { kind: string }[] }
+  return { came: [o.kind, ...(o.notes ?? []).map(n => n.kind)].join(' ') }
+}
+
 describe('waiting for you', () => {
   test('the band lists the tickets in a person\'s lanes, with their verdict', async ($, on) => {
     world(on)
@@ -837,7 +846,7 @@ describe('waiting for you', () => {
       expect(row?.children.length).toBe(1)
     }
     expect(await band.find({ text: /ignores the branch|a test is missing|keep the old key/ })).toBeUndefined()
-    expect(await band.find({ type: 'Text', text: 'MG677R | signoff | DoD ✓ | bughunt ✓ | 1 blocker | 2 notes | review of round 2 | ? ' })).toBeDefined()
+    expect(await band.find({ type: 'Text', text: 'MG677R | signoff | DoD ✓ | bughunt ✓ | 1 blocker | 2 notes | review of pass 2 | ? ' })).toBeDefined()
     // No hunt finished is a cross; a jaira that does not say, or a ticket
     // with no dod_complete, a '?'.
     expect(await band.find({ type: 'Text', text: 'AB12CD | signoff | DoD ✗ | bughunt ✗ | 0 blockers | 0 notes ' })).toBeDefined()
@@ -853,7 +862,7 @@ describe('waiting for you', () => {
     const { texts } = await verdictOf($, band, 'MG677R')
     // The light comes first, before the title: red for the blocker, the
     // other reasons counted.
-    expect(texts[0]).toBe('● red: 1 blocker in the review (+4 more)')
+    expect(texts[1]).toBe('● red: 1 blocker in the review (+4 more)')
     const title = texts.indexOf('cache key')
     expect(title).toBeGreaterThan(0)
     expect(texts.slice(title, title + 2)).toEqual(['cache key', '┃ Goal: Two branches never share a cache entry.'])
@@ -861,7 +870,7 @@ describe('waiting for you', () => {
       expect(texts).toContain(text)
     }
     expect(texts.some(x => x.endsWith(`review: ${verdict}`))).toBe(true)
-    expect(texts.some(x => /review of round 2, changed since/.test(x))).toBe(true)
+    expect(texts.some(x => /review of pass 2, changed since/.test(x))).toBe(true)
   })
 
   test('a hunt\'s fail is a red cross only in a checkout that holds the hunt\'s commit', async ($, on) => {
@@ -887,7 +896,7 @@ describe('waiting for you', () => {
     w.tickets = [{ ...SIGNOFF, round: 3, review_round: 2, review: { verdict: 'back to in-progress: gap 1', gaps: 'removed a helper' } }]
     await startSession($)
     const band = await $.ui.mount(BAND)
-    expect(await band.find({ type: 'Text', text: /MG677R \| signoff \| .*\? blockers \| \? notes \| review of round 2/ })).toBeDefined()
+    expect(await band.find({ type: 'Text', text: /MG677R \| signoff \| .*\? blockers \| \? notes \| review of pass 2/ })).toBeDefined()
     const { texts } = await verdictOf($, band, 'MG677R')
     expect(texts).toContain('The notes of that review were not kept: a later lane rewrote them.')
     expect(texts.some(x => /removed a helper/.test(x))).toBe(false)
@@ -1960,10 +1969,10 @@ describe('waiting for you', () => {
     const band = await $.ui.mount(BAND)
     for (const id of ['OLD123', 'NEW456', 'BLK789']) expect(await band.find({ key: `acceptance-${id}` })).toBeDefined()
     // The row marks it; the Acceptance pane says it whole.
-    expect(await band.find({ type: 'Text', text: /OLD123 \| signoff \| .*review of round 1/ })).toBeDefined()
-    expect(await band.find({ type: 'Text', text: /BLK789 \| signoff \| .*review of round 7/ })).toBeDefined()
-    expect(await band.find({ type: 'Text', text: /review of round 2/ })).toBeUndefined()
-    expect(await (await verdictOf($, band, 'OLD123')).find({ type: 'Text', text: /review of round 1, changed since/ })).toBeDefined()
+    expect(await band.find({ type: 'Text', text: /OLD123 \| signoff \| .*review of pass 1/ })).toBeDefined()
+    expect(await band.find({ type: 'Text', text: /BLK789 \| signoff \| .*review of pass 7/ })).toBeDefined()
+    expect(await band.find({ type: 'Text', text: /review of pass 2/ })).toBeUndefined()
+    expect(await (await verdictOf($, band, 'OLD123')).find({ type: 'Text', text: /review of pass 1, changed since/ })).toBeDefined()
     expect(await (await verdictOf($, band, 'NEW456')).find({ type: 'Text', text: /changed since/ })).toBeUndefined()
   })
 
@@ -2075,9 +2084,9 @@ describe('waiting for you', () => {
     const pane = await $.ui.mount(ACCEPT('Acceptance of MG677R'))
     const texts = (await pane.findAll({ type: 'Text' })).map(x => x.text)
     expect(texts.some(x => x.endsWith(`review: ${long}`))).toBe(true)
-    // It starts with the light, then what the ticket is for. No hunt was
+    // It starts with the ticket and its round, then the light and what the ticket is for. No hunt was
     // read for this ticket: nobody can tell, so yellow.
-    expect(texts[0]).toBe('● yellow: bughunt unknown')
+    expect(texts[1]).toBe('● yellow: bughunt unknown')
     expect(texts.filter(x => !x.startsWith('●'))[0]).toBe('cache key')
   })
 
@@ -8796,6 +8805,21 @@ describe('the Acceptance pane', () => {
   const SETTINGS = '/home/a/.jaira/settings.json'
   const texts = async (pane: { findAll: (q: { type: 'Text' }) => Promise<{ text: string }[]> }) => (await pane.findAll({ type: 'Text' })).map(x => x.text)
 
+  test('the first line names the ticket and its round, the next why it last went back', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets = [SIGNOFF]
+    const given = (at: string, text: string) => `- **2026-12-24 ${at} · Alex** — Given back from signoff: ${text}`
+    w.shows.MG677R = { round: 7, body: `## Progress\n${given('10:00', 'beheben:\n- note: edge: no test')}\n${given('12:00', 'the size is missing')}\n` }
+    await startSession($)
+    await w.clock.advance(60_000)
+    const all = await texts(await acceptancePane($, await $.ui.mount(BAND), 'MG677R'))
+    const at = all.findIndex(x => x === 'MG677R · round 3')
+    expect(at).toBeGreaterThan(-1)
+    expect(at).toBeLessThan(all.findIndex(x => x.startsWith('●')))
+    expect(all).toContain('Last given back: the size is missing')
+    expect(all.some(x => x.startsWith('pass 7'))).toBe(true)
+  })
+
   test('the head says what the ticket is for, what was done and why; the history how it got here', async ($, on) => {
     const w = world(on, { herdr: true })
     w.tickets = [{ ...SIGNOFF, goal: 'Two branches never share a cache entry.', review: { verdict: 'accept', gaps: 'note: a test is missing' } }, HUMAN, WORKING]
@@ -8818,7 +8842,7 @@ describe('the Acceptance pane', () => {
     expect(all).toContain('┃ Goal: Two branches never share a cache entry.')
     expect(all).toContain('┃ Done: the key names the branch')
     expect(all).toContain('┃ Why: two branches shared one entry')
-    expect(all).toContain('round 2 | back 1x from signoff | 3 days')
+    expect(all).toContain('pass 2 | back 1x from signoff | 3 days')
     expect(all).toContain('DoD 2/2 (1 superseded) | bughunt ✓ on HEAD | review: accept')
     expect(all).toContain('2 commits, 2 files | pull request exists')
     expect(all).toContain('Press Acceptance to decide a ticket.')
@@ -8831,14 +8855,14 @@ describe('the Acceptance pane', () => {
     expect(await colour('what')).toContain('"color":"success"')
     expect(await colour('why')).toContain('"color":"warning"')
     const dim = async (text: string) => (await pane.find({ type: 'Text', text }))?.props.dimColor
-    expect(await dim('round 2 | back 1x from signoff | 3 days')).toBe(true)
+    expect(await dim('pass 2 | back 1x from signoff | 3 days')).toBe(true)
     // Where it stands wraps on a line of its own under the title, never cut
     // with the rule.
     expect(await dim('MG677R | signoff')).toBe(true)
     expect(await dim('2 commits, 2 files | pull request exists')).toBe(true)
     expect(await dim('DoD 2/2 (1 superseded) | bughunt ✓ on HEAD | review: accept')).toBeFalsy()
     // The light follows the marks: one 🟡 note makes it yellow.
-    expect(all[0]).toBe('● yellow: 1 review note to weigh')
+    expect(all[1]).toBe('● yellow: 1 review note to weigh')
     // Looked up from the ticket's own worktree, without a fetch.
     expect(ran(w, 'git', 'log', '--format=%h')[0]?.at(-1)).toBe('@/.worktrees/repo-mg677r')
     expect(ran(w, 'git', 'fetch')).toEqual([])
@@ -8930,7 +8954,7 @@ describe('the Acceptance pane', () => {
     await startSession($)
     await w.clock.advance(60_000)
     const all = await texts(await acceptancePane($, await $.ui.mount(BAND), 'MG677R'))
-    expect(all[0]).toBe('● green: accept')
+    expect(all[1]).toBe('● green: accept')
     expect(all).toContain('⚪ note: windows paths')
     expect(all).toContain('🔵 note: pre-existing: load.go')
   })
@@ -10008,7 +10032,7 @@ describe('a decision signed on a phone', () => {
   const ID = 'a'.repeat(32)
   const decided = (over: object = {}) => ({ id: ID, ticket: 'MG677R', choices: [EDGE], seen: null, typed: '', ...over })
   // What the cockpit told the page, by jaira web decisions done.
-  const told = (w: World) => ran(w, 'jaira', 'web', 'decisions', 'done').map(r => ({ id: r[4], moved: r.includes('--moved'), text: r.find(x => x.startsWith('--text='))!.slice(7) }))
+  const told = (w: World) => ran(w, 'jaira', 'web', 'decisions', 'done').map(r => ({ id: r[4], moved: r.includes('--moved'), text: r.find(x => x.startsWith('--text='))!.slice(7), outcome: JSON.parse(r.find(x => x.startsWith('--outcome='))!.slice(10)) as Record<string, unknown> }))
   const moves = (w: World) => ran(w, 'jaira', 'move').filter(r => !r.includes('--dry-run')).map(r => r[4])
   async function phone($: Test$, on: On, decisions: unknown[], set: (w: World) => void = () => {}) {
     const w = world(on, { herdr: true })
@@ -10029,6 +10053,8 @@ describe('a decision signed on a phone', () => {
     // Once as it moved, once with what followed.
     expect(told(w).map(x => [x.id, x.moved])).toEqual([[ID, true], [ID, true]])
     expect(told(w)[0]!.text).toContain('MG677R')
+    expect(told(w)[0]!.outcome).toEqual({ kind: 'accepted', from: 'signoff', to: 'done', round: 1, notes: [{ kind: 'finishing' }] })
+    expect(told(w)[1]!.outcome).toMatchObject({ kind: 'accepted', from: 'signoff', to: 'done' })
   })
 
   test('a note to fix gives it back with the words typed', async ($, on) => {
@@ -10038,6 +10064,8 @@ describe('a decision signed on a phone', () => {
     expect(note).toContain('no test')
     expect(note).toContain('and the size')
     expect(told(w)[0]!.moved).toBe(true)
+    expect(told(w).at(-1)!.outcome).toMatchObject({ kind: 'givenBack', from: 'signoff', to: 'in-progress', round: 1 })
+    expect(told(w).at(-1)!.outcome.notes).toHaveLength(1)
   })
 
   test('an answer goes back with the question cleared', async ($, on) => {
@@ -10045,25 +10073,42 @@ describe('a decision signed on a phone', () => {
     expect(moves(w)).toEqual(['in-progress'])
     expect(ran(w, 'jaira', 'set', 'K7P2QX', 'question=').length).toBe(1)
     expect(told(w)[0]!.moved).toBe(true)
+    expect(told(w)[0]!.outcome.kind).toBe('answerSent')
   })
 
-  const REFUSED: [string, object, (w: World) => void, string][] = [
-    ['an answer without words', { ticket: 'K7P2QX', choices: [] }, () => {}, 'for the answer to its question'],
-    ['a blocker accepted without a reason', { choices: [{ text: 'blocker: loses data', choice: 'accept' }] }, w => { w.tickets = [{ ...REVIEWED, review: { verdict: 'approve', gaps: 'blocker: loses data' } }] }, 'a blocker is not marked fix'],
-    ['an item not ticked as seen', {}, w => { w.shows.MG677R = { dod_items: [{ n: 2, text: 'seen by a person: the page', state: 'todo', done: false }] } }, 'still to check yourself'],
-    ['a gate refuses', {}, w => { w.refusals = [{ code: 'dod_incomplete', message: 'an item is open' }] }, 'an item is open'],
-    ['other notes than these', { choices: [{ text: 'note: edge: another', choice: 'accept' }] }, () => {}, 'read the review\'s notes differently'],
-    ['fewer notes than these', { choices: [] }, () => {}, 'read the review\'s notes differently'],
-    ['a choice nobody offers', { choices: [{ ...EDGE, choice: 'merge' }] }, () => {}, 'read the review\'s notes differently'],
-    ['a ticket that waits for nobody here', { ticket: 'ZZZZZZ' }, () => {}, 'not on the list'],
+  const REFUSED: [string, object, (w: World) => void, string, string][] = [
+    ['an answer without words', { ticket: 'K7P2QX', choices: [] }, () => {}, 'for the answer to its question', 'needAnswer'],
+    ['a blocker accepted without a reason', { choices: [{ text: 'blocker: loses data', choice: 'accept' }] }, w => { w.tickets = [{ ...REVIEWED, review: { verdict: 'approve', gaps: 'blocker: loses data' } }] }, 'a blocker is not marked fix', 'needWhy'],
+    ['an item not ticked as seen', {}, w => { w.shows.MG677R = { dod_items: [{ n: 2, text: 'seen by a person: the page', state: 'todo', done: false }] } }, 'still to check yourself', 'refused'],
+    ['a gate refuses', {}, w => { w.refusals = [{ code: 'dod_incomplete', message: 'an item is open' }] }, 'an item is open', 'refused'],
+    ['other notes than these', { choices: [{ text: 'note: edge: another', choice: 'accept' }] }, () => {}, 'read the review\'s notes differently', 'textChanged'],
+    ['fewer notes than these', { choices: [] }, () => {}, 'read the review\'s notes differently', 'textChanged'],
+    ['a choice nobody offers', { choices: [{ ...EDGE, choice: 'merge' }] }, () => {}, 'read the review\'s notes differently', 'textChanged'],
+    ['a ticket that waits for nobody here', { ticket: 'ZZZZZZ' }, () => {}, 'not on the list', 'decided'],
   ]
-  for (const [name, over, set, why] of REFUSED) {
+  for (const [name, over, set, why, kind] of REFUSED) {
     test(`refused, with the reason on the phone: ${name}`, async ($, on) => {
       const w = await phone($, on, [decided(over)], set)
       expect(moves(w)).toEqual([])
       expect(told(w).length).toBe(1)
       expect(told(w)[0]!.moved).toBe(false)
       expect(told(w)[0]!.text).toContain(why)
+      expect(told(w)[0]!.outcome.kind).toBe(kind)
+    })
+  }
+
+  // The ticket moved, and there is something to know: its kind goes along.
+  const AFTER: [string, object, (w: World) => void, string][] = [
+    ['Herdr\'s tabs could not be read', { choices: [{ ...EDGE, choice: 'now' }] }, w => { w.tabsFail = 'herdr: timed out' }, 'givenBack noWorker'],
+    ['the note was not written', { choices: [{ ...EDGE, choice: 'now' }] }, w => { w.hangs = /^jaira note MG677R Given back/ }, 'givenBack noteLost'],
+  ]
+  for (const [name, over, set, came] of AFTER) {
+    test(`moved, and what is left to know: ${name}`, async ($, on) => {
+      const w = await phone($, on, [decided(over)], set)
+      await w.clock.advance(60_000)
+      await w.clock.settle()
+      const { kind, notes } = told(w).at(-1)!.outcome as { kind: string; notes: { kind: string }[] }
+      expect([kind, ...notes.map(n => n.kind)].join(' ')).toContain(came)
     })
   }
 
@@ -10200,7 +10245,7 @@ describe('Translate and Explain on a phone', () => {
   const EDGE = 'note: edge: no test'
   const TICKET = { ...SIGNOFF, dod_complete: true, review: { verdict: 'approve', gaps: EDGE } }
   const ask = (kind: string, over: object = {}) => ({ id: 'a'.repeat(32), kind, ticket: 'MG677R', text: kind === 'explain' ? EDGE : '', ...over })
-  const told = (w: World) => ran(w, 'jaira', 'web', 'asks', 'done').map(r => ({ id: r[4], ok: r.includes('--ok'), answer: r.find(x => x.startsWith('--answer='))!.slice(9) }))
+  const told = (w: World) => ran(w, 'jaira', 'web', 'asks', 'done').map(r => ({ id: r[4], ok: r.includes('--ok'), answer: r.find(x => x.startsWith('--answer='))!.slice(9), ...outcomeOf(r) }))
   const takes = (w: World) => ran(w, 'jaira', 'web', 'asks', 'take').length
   // The page looked just now.
   const look = (w: World) => void w.files.set(PAGE_OPEN, JSON.stringify(new Date(w.clock.now()).toISOString()))
@@ -10447,7 +10492,7 @@ describe('answering and chats from a phone', () => {
   let presses = 0
   const ask = (kind: string, over: object = {}) => ({ id: String(++presses).padStart(32, '0'), kind, ticket: '', text: '', ...over })
   const reply = (answer: string, shown: object = SHOWN) => ask('answer', { text: JSON.stringify({ ask: shown, answer }) })
-  const told = (w: World) => ran(w, 'jaira', 'web', 'asks', 'done').map(r => ({ ok: r.includes('--ok'), answer: r.find(x => x.startsWith('--answer='))!.slice(9) }))
+  const told = (w: World) => ran(w, 'jaira', 'web', 'asks', 'done').map(r => ({ ok: r.includes('--ok'), answer: r.find(x => x.startsWith('--answer='))!.slice(9), ...outcomeOf(r) }))
   const notes = (w: World) => ran(w, 'jaira', 'note').map(r => r.slice(2))
   async function open($: Test$, on: On, opts: { herdr?: boolean } = { herdr: true }, set: (w: World) => void = () => {}) {
     const w = world(on, { ...opts, store: { [LIST]: { threads: [MERGE, LOGO], done: [] } } })
@@ -10493,7 +10538,7 @@ describe('answering and chats from a phone', () => {
       expect(notes(w)).toHaveLength(1)
       expect(notes(w)[0]![0]).toBe('MG677R')
       expect(notes(w)[0]![1]).toContain('answer: Merge today? -> ')
-      expect(told(w)).toEqual([{ ok: true, answer: 'Your answer went to the session that asked.\nIt is noted on MG677R.' }])
+      expect(told(w)).toEqual([{ ok: true, answer: 'Your answer went to the session that asked.\nIt is noted on MG677R.', came: 'answerSent' }])
       expect((await listed(w)).map(x => x.title)).toEqual(['Logo'])
     })
   }
@@ -10504,6 +10549,7 @@ describe('answering and chats from a phone', () => {
     expect(w.submitted).toEqual(['MG677R Merge today?: No'])
     expect(told(w)[0]!.ok).toBe(true)
     expect(told(w)[0]!.answer).toContain('could not be reached (no session other123-full is running). Your answer went into the session of the cockpit open on the computer')
+    expect(told(w)[0]!.came).toBe('answerSent atCockpit')
     expect(notes(w)).toHaveLength(1)
   })
 
@@ -10511,7 +10557,7 @@ describe('answering and chats from a phone', () => {
     const w = await open($, on, undefined, w => { w.sendFails = 'gone' })
     w.drops = true
     await press(w, reply('No'))
-    expect(told(w)).toEqual([{ ok: false, answer: 'No session took your answer. It is kept in ~/.jaira/questions on the computer; tell the session there yourself.\nIt is noted on MG677R.' }])
+    expect(told(w)).toEqual([{ ok: false, answer: 'No session took your answer. It is kept in ~/.jaira/questions on the computer; tell the session there yourself.\nIt is noted on MG677R.', came: 'unclear' }])
     const kept = [...w.files].filter(([k]) => k.startsWith('/home/a/.jaira/questions/')).map(([, v]) => JSON.parse(v) as Record<string, unknown>)
     expect(kept).toMatchObject([{ ticket: 'MG677R', answer: 'No', settled: 'answered' }])
   })
@@ -10521,7 +10567,7 @@ describe('answering and chats from a phone', () => {
     await press(w, reply('the blue one', SHOWN_LOGO))
     expect(w.submitted).toEqual(['Logo: the blue one'])
     expect(notes(w)).toEqual([])
-    expect(told(w)).toEqual([{ ok: true, answer: 'Your answer went into the session of the cockpit open on the computer, which reads it as soon as it is free.' }])
+    expect(told(w)).toEqual([{ ok: true, answer: 'Your answer went into the session of the cockpit open on the computer, which reads it as soon as it is free.', came: 'answerSent' }])
   })
 
   test('the ticket refuses the note: the phone hears it beside where the answer went', async ($, on) => {
@@ -10530,6 +10576,7 @@ describe('answering and chats from a phone', () => {
     await w.clock.advance(60_000)
     await w.clock.settle()
     expect(told(w)[0]!.answer).toContain('Your answer went to the session that asked.\nLook on MG677R whether your answer is there')
+    expect(told(w)[0]!.came).toBe('answerSent noteLost')
   })
 
   test('two questions on one ticket answered at once: only the one whose note is lost hears of it', async ($, on) => {
@@ -10588,7 +10635,7 @@ describe('answering and chats from a phone', () => {
       const w = await open($, on)
       await press(w, ask(kind, { ticket: id }))
       const [started] = ran(w, 'bash', SPAWN)
-      expect(told(w)).toEqual([{ ok: true, answer: `${id}: opened in a Herdr tab of its own` }])
+      expect(told(w)).toEqual([{ ok: true, answer: `${id}: opened in a Herdr tab of its own`, came: 'chatOpened' }])
       const ui = await $.ui.mount(BAND)
       await (key === 'discuss' ? ui.press({ key: `discuss-${id}` }) : pressExplain($, ui, id))
       await w.clock.settle()
@@ -10604,7 +10651,7 @@ describe('answering and chats from a phone', () => {
       // Pressed again while that request is on its way: no second one.
       await press(w, ask(kind, { ticket: id }))
       expect(w.submitted).toHaveLength(1)
-      expect(told(w)[1]).toMatchObject({ ok: false, answer: expect.stringContaining('still at work') })
+      expect(told(w)[1]).toMatchObject({ ok: false, answer: expect.stringContaining('still at work'), came: 'busy' })
     })
   }
 
@@ -10613,8 +10660,9 @@ describe('answering and chats from a phone', () => {
     await press(w, ask('explain-ticket', { ticket: 'MG677R' }))
     await w.clock.advance(130_000)
     await w.clock.settle()
-    expect(told(w)).toMatchObject([{ ok: false, answer: expect.stringContaining('Explain MG677R failed') }])
+    expect(told(w)).toMatchObject([{ ok: false, answer: expect.stringContaining('Explain MG677R failed'), came: 'unclear' }])
     await press(w, ask('discuss', { ticket: 'MG677R' }), ask('discuss', { ticket: 'ZZZZZZ' }))
+    expect(told(w).slice(1).map(x => x.came)).toEqual(['decided', 'decided'])
     expect(told(w).slice(1).map(x => [x.ok, x.answer])).toEqual([[false, 'MG677R has no open question any more; nothing was started'], [false, 'ZZZZZZ is not on the list of what waits for you in the cockpit']])
   })
 })
@@ -10623,7 +10671,7 @@ describe('answering and chats from a phone', () => {
 describe('the Overview on a phone', () => {
   let presses = 0
   const ask = (view: string, text = '') => ({ id: String(++presses).padStart(32, '0'), kind: `overview-${view}`, ticket: '', text })
-  const told = (w: World) => ran(w, 'jaira', 'web', 'asks', 'done').map(r => ({ ok: r.includes('--ok'), answer: r.find(x => x.startsWith('--answer='))!.slice(9) }))
+  const told = (w: World) => ran(w, 'jaira', 'web', 'asks', 'done').map(r => ({ ok: r.includes('--ok'), answer: r.find(x => x.startsWith('--answer='))!.slice(9), ...outcomeOf(r) }))
   async function open($: Test$, on: On, store: Record<string, unknown> = {}, set: (w: World) => void = () => {}) {
     const w = world(on, { herdr: true, store })
     w.phones = 1

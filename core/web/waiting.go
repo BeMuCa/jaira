@@ -1,7 +1,6 @@
 package web
 
 import (
-	"fmt"
 	"net/http"
 
 	"github.com/BeMuCa/jaira/core/phone"
@@ -46,14 +45,14 @@ func (w Waiting) Holds(d phone.Decision) error {
 			continue
 		}
 		if t.Commit != d.Commit {
-			return fmt.Errorf("%w: the ticket has a newer commit than the one you saw; nothing was done, look again", phone.ErrRefused)
+			return phone.Refuse("textChanged", "the ticket has a newer commit than the one you saw; nothing was done, look again")
 		}
 		if t.Stand != d.Stand {
-			return fmt.Errorf("%w: the ticket changed since you saw it (lane, notes or review); nothing was done, look again", phone.ErrRefused)
+			return phone.Refuse("textChanged", "the ticket changed since you saw it (lane, notes or review); nothing was done, look again")
 		}
 		return nil
 	}
-	return fmt.Errorf("%w: the ticket does not wait for you any more; nothing was done", phone.ErrRefused)
+	return phone.Refuse("decided", "the ticket does not wait for you any more; nothing was done")
 }
 
 func (s *Server) handleWaiting(w http.ResponseWriter, _ *http.Request) {

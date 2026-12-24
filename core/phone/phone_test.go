@@ -66,14 +66,14 @@ func TestADecisionGoesFromThePhoneToTheCockpitOnce(t *testing.T) {
 	if again, err := s.Take(holds); again != nil || err != nil {
 		t.Fatalf("taken twice: %+v, %v", again, err)
 	}
-	if err := s.Finish(got.ID, true, "in-progress"); err != nil {
+	if err := s.Finish(got.ID, true, "in-progress", nil); err != nil {
 		t.Fatal(err)
 	}
 	// It moved, and that stays; what followed the move is added.
 	ended := c.at
 	c.at = c.at.Add(time.Minute)
-	refusedWith(t, s.Finish(got.ID, false, "x"), "is being carried out")
-	if err := s.Finish(got.ID, true, "in-progress, note lost"); err != nil {
+	refusedWith(t, s.Finish(got.ID, false, "x", nil), "is being carried out")
+	if err := s.Finish(got.ID, true, "in-progress, note lost", nil); err != nil {
 		t.Fatal(err)
 	}
 	rs, err := s.Records()
@@ -192,7 +192,7 @@ func TestASignatureCountsOnceAndShortly(t *testing.T) {
 	refusedWith(t, s.Submit(d.Sign(open, c.decision("b")), holds), "on its way")
 	got, _ := s.Take(holds)
 	refusedWith(t, s.Submit(d.Sign(open, c.decision("b")), holds), "on its way")
-	if err := s.Finish(got.ID, true, "ok"); err != nil {
+	if err := s.Finish(got.ID, true, "ok", nil); err != nil {
 		t.Fatal(err)
 	}
 	refusedWith(t, s.Submit(in, holds), "sent already")

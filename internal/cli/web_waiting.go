@@ -150,7 +150,7 @@ func decisionNotes(body string) string {
 	var b strings.Builder
 	b.WriteString(ticket.NoteHeading + "\n")
 	for _, n := range ticket.Notes(body) {
-		for _, lead := range []string{"explain:", "decision:", "Given back from ", "Accepted from "} {
+		for _, lead := range []string{"explain:", "decision:", "Given back from ", "sent back to ", "Accepted from "} {
 			if strings.HasPrefix(n.Text, lead) {
 				b.WriteString(n.Raw + "\n")
 				break

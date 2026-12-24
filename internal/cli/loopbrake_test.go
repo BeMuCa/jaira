@@ -248,3 +248,42 @@ func TestBriefSkipsTheHuntOnStopAfterFix(t *testing.T) {
 		t.Errorf("bughunt is %v, want skipped", b["bughunt"])
 	}
 }
+
+// How often a person gave a ticket back is read off its notes. A bare move out
+// of signoff at a terminal says so on the ticket; one through a pipe, an
+// agent's, says nothing, and one after its own note does not say it twice.
+func TestMoveBackOutOfSignoffSaysThePersonGaveItBack(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		terminal bool
+		note     string
+		want     int
+	}{
+		{"at a terminal", true, "", 1},
+		{"at a terminal, after a note", true, "Given back from signoff: the size is missing", 1},
+		{"through a pipe", false, "", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			was := atATerminal
+			atATerminal = func() bool { return tc.terminal }
+			t.Cleanup(func() { atATerminal = was })
+
+			dir, h := newModeTicket(t)
+			if out, err := runCLI(t, dir, "move", h, "--to", "signoff", "--force"); err != nil {
+				t.Fatalf("move: %v\n%s", err, out)
+			}
+			if tc.note != "" {
+				if out, err := runCLI(t, dir, "note", h, tc.note); err != nil {
+					t.Fatalf("note: %v\n%s", err, out)
+				}
+			}
+			if out, err := runCLI(t, dir, "move", h, "--to", "in-progress"); err != nil {
+				t.Fatalf("move back: %v\n%s", err, out)
+			}
+			body, _ := jsonCLI(t, dir, "show", h)["body"].(string)
+			if got := strings.Count(body, "Given back from signoff: "); got != tc.want {
+				t.Errorf("%d give-back notes, want %d\n%s", got, tc.want, body)
+			}
+		})
+	}
+}

@@ -220,7 +220,7 @@ func (r *Registry) Remove(name string) error {
 	}
 	left := slices.DeleteFunc(slices.Clone(phones), func(p Phone) bool { return p.Name == name })
 	if len(left) == len(phones) {
-		return refuse("no phone is called %q", name)
+		return refuse("wrongCode", "no phone is called %q", name)
 	}
 	return writeFile(r.file("phones.json"), left)
 }
@@ -237,7 +237,7 @@ type code struct {
 func (r *Registry) NewCode(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 40 {
-		return "", refuse("a phone needs a name of at most 40 characters")
+		return "", refuse("wrongCode", "a phone needs a name of at most 40 characters")
 	}
 	unlock, err := r.lock()
 	if err != nil {
@@ -250,7 +250,7 @@ func (r *Registry) NewCode(name string) (string, error) {
 	}
 	for _, p := range phones {
 		if p.Name == name {
-			return "", refuse("a phone called %q is registered already; remove it or take another name", name)
+			return "", refuse("wrongCode", "a phone called %q is registered already; remove it or take another name", name)
 		}
 	}
 	raw := make([]byte, 5)
@@ -283,7 +283,7 @@ func (r *Registry) openCode(typed string) (code, error) {
 		return code{}, err
 	}
 	if c.Name == "" || !r.now().Before(c.Expires) {
-		return code{}, refuse("no code is open; run 'jaira web phone add' on the computer")
+		return code{}, refuse("wrongCode", "no code is open; run 'jaira web phone add' on the computer")
 	}
 	if subtle.ConstantTimeCompare(digest(normalCode(typed)), c.Hash) == 1 {
 		return c, nil
@@ -292,12 +292,12 @@ func (r *Registry) openCode(typed string) (code, error) {
 		if err := r.closeCode(); err != nil {
 			return code{}, err
 		}
-		return code{}, refuse("wrong code, and the last try; run 'jaira web phone add' again")
+		return code{}, refuse("wrongCode", "wrong code, and the last try; run 'jaira web phone add' again")
 	}
 	if err := writeFile(r.file("code.json"), c); err != nil {
 		return code{}, err
 	}
-	return code{}, refuse("wrong code, %d tries left", codeTries-c.Tries)
+	return code{}, refuse("wrongCode", "wrong code, %d tries left", codeTries-c.Tries)
 }
 
 func (r *Registry) closeCode() error {
@@ -348,7 +348,7 @@ func (r *Registry) Register(in Registration, host string) (string, error) {
 		return "", err
 	}
 	if len(in.ID) == 0 || !bytes.Equal(credentialID(in.AuthData), in.ID) {
-		return "", refuse("the passkey's answer cannot be read")
+		return "", refuse("wrongCode", "the passkey's answer cannot be read")
 	}
 	if _, err := parseKey(in.Key); err != nil {
 		return "", err
@@ -359,7 +359,7 @@ func (r *Registry) Register(in Registration, host string) (string, error) {
 	}
 	for _, p := range phones {
 		if bytes.Equal(p.ID, in.ID) {
-			return "", refuse("this phone is registered already, as %q", p.Name)
+			return "", refuse("wrongCode", "this phone is registered already, as %q", p.Name)
 		}
 	}
 	// Closed first: a code must not register two phones, whatever fails here.

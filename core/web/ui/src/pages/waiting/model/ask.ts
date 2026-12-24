@@ -1,6 +1,7 @@
 // What the page asks the cockpit for and what came back. The page knows
 // nothing itself: it files an ask, an open cockpit answers it with its own
 // code, and the page shows the answer.
+import { messageOf, kindOf, type HeadKind, type Message, type Outcome } from './message.ts';
 import type { OverviewKind } from '../../../../../../mod/builtin/jaira-cockpit/hooks/phone-overview.ts';
 import { t } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
 
@@ -11,11 +12,12 @@ const ACTS: ReadonlySet<Kind> = new Set<Kind>(['answer', 'explain-ticket', 'disc
 
 // One press. at is this phone's clock, in seconds; answer is what the cockpit
 // said, or why there is nothing. lostAt is since when jaira web did not answer;
-// isTaken once a cockpit is at it.
-export interface Asked { id: string; kind: Kind; at: number; lostAt?: number; isSent: boolean; isTaken?: boolean; state: 'asking' | 'done' | 'failed'; answer: string }
+// isTaken once a cockpit is at it. outcome is answer in few words, where that
+// is a message.
+export interface Asked { id: string; kind: Kind; at: number; lostAt?: number; isSent: boolean; isTaken?: boolean; state: 'asking' | 'done' | 'failed'; answer: string; outcome?: Outcome | { kind: string } }
 
 // POST /api/asks/answers. With a kind it is the last answer kept of it.
-export interface Answer { id: string; state: 'waiting' | 'taken' | 'done'; ok: boolean; answer: string; kind?: string }
+export interface Answer { id: string; state: 'waiting' | 'taken' | 'done'; ok: boolean; answer: string; outcome?: Outcome; kind?: string }
 
 // The texts the phone signs, at the time on the computer's clock.
 // keep has jaira hold the answer as the last one of its kind, and last asks for
@@ -42,15 +44,20 @@ const notTaken = (project: string) => `No cockpit took it. Open a Claude Code se
 export const inReach = (a: Asked): Asked => ({ ...a, lostAt: undefined });
 
 const againOf = (a: Asked) => (ACTS.has(a.kind) ? 'it may have been done all the same, so look at the computer before you press again.' : 'press again.');
-const unreached = (a: Asked, why: string): Asked => ({ ...a, state: 'failed', answer: `jaira web did not answer (${why}); ${againOf(a)}` });
+// An act that got lost may have been done.
+const lostKind = (a: Asked): HeadKind => (ACTS.has(a.kind) ? 'unclear' : 'again');
+const unreached = (a: Asked, why: string): Asked => ({ ...a, state: 'failed', answer: `jaira web did not answer (${why}); ${againOf(a)}`, outcome: { kind: lostKind(a) } });
 
 // The press once it could not be sent: isRefused when jaira web said so.
-export const unsent = (a: Asked, why: string, isRefused: boolean): Asked => (isRefused ? { ...a, state: 'failed', answer: why } : unreached(a, why));
+export const unsent = (a: Asked, e: Error, isRefused: boolean): Asked => (isRefused ? { ...a, state: 'failed', answer: e.message, outcome: { kind: kindOf(e, 'again') } } : unreached(a, e.message));
+
+// What an ask that was done comes to, from a cockpit that says no more.
+const DONE: Partial<Record<Kind, { kind: HeadKind }>> = { answer: { kind: 'answerSent' }, 'explain-ticket': { kind: 'chatOpened' }, discuss: { kind: 'chatOpened' } };
 
 // The press once the page looked: answers, or why it could not. Whatever goes
 // wrong ends it, so the button works again.
 export function settled(a: Asked, answers: readonly Answer[] | string, now: number, project: string): Asked {
-  const failed = (answer: string): Asked => ({ ...a, state: 'failed', answer });
+  const failed = (answer: string, outcome: Asked['outcome']): Asked => ({ ...a, state: 'failed', answer, outcome });
   const isAct = ACTS.has(a.kind);
   const again = againOf(a);
   if (typeof answers === 'string') {
@@ -61,10 +68,12 @@ export function settled(a: Asked, answers: readonly Answer[] | string, now: numb
   const going = inReach(a);
   const found = answers.find((x) => x.id === a.id);
   switch (found?.state) {
-    case 'done': return found.ok ? { ...a, state: 'done', answer: found.answer } : failed(found.answer);
-    case 'waiting': return age < (isAct ? ACT_TAKEN_S : TAKEN_S) ? going : failed(notTaken(project));
-    case 'taken': return age < (isAct ? ACT_ANSWERED_S : ANSWERED_S) ? { ...going, isTaken: true } : failed(`The cockpit took it and gave no answer; ${again}`);
-    default: return failed(`The answer is not on file any more; ${again}`);
+    case 'done': return found.ok
+      ? { ...a, state: 'done', answer: found.answer, outcome: found.outcome ?? DONE[a.kind] }
+      : failed(found.answer, found.outcome ?? { kind: lostKind(a) });
+    case 'waiting': return age < (isAct ? ACT_TAKEN_S : TAKEN_S) ? going : failed(notTaken(project), { kind: 'again' });
+    case 'taken': return age < (isAct ? ACT_ANSWERED_S : ANSWERED_S) ? { ...going, isTaken: true } : failed(`The cockpit took it and gave no answer; ${again}`, { kind: lostKind(a) });
+    default: return failed(`The answer is not on file any more; ${again}`, { kind: lostKind(a) });
   }
 }
 
@@ -90,4 +99,12 @@ export function readerOf(a: Asked | undefined): Reader {
   if (a?.state !== 'done') return asWritten;
   const texts = JSON.parse(a.answer) as Record<string, string>;
   return (text) => (Object.hasOwn(texts, text) ? texts[text]! : text);
+}
+
+// A press as a message, on its way or over. more: what stands before its text
+// in the details.
+export function askedMessage(a: Asked, ticket?: string, more = ''): Message {
+  const outcome = a.state === 'asking' ? { kind: a.isTaken ? 'working' : 'sent' } : a.outcome ?? { kind: 'unclear' };
+  const text = a.state === 'asking' ? 'Your press is on its way.' : a.answer;
+  return messageOf(outcome, more === '' ? text : `${more}\n${text}`, { ...(ticket === undefined ? {} : { ticket }), at: new Date(a.at * 1000).toISOString() });
 }

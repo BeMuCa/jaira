@@ -64,10 +64,10 @@ func TestAnAskGoesToTheCockpitOnceAndItsAnswerBack(t *testing.T) {
 		t.Fatalf("ask = %+v", a)
 	}
 	id := strings.Repeat("a", 32)
-	if err := s.FinishAsk(id, true, "why"); err != nil {
+	if err := s.FinishAsk(id, true, "why", nil); err != nil {
 		t.Fatal(err)
 	}
-	refusedWith(t, s.FinishAsk(id, false, "x"), "is being answered")
+	refusedWith(t, s.FinishAsk(id, false, "x", nil), "is being answered")
 	if got := answers(t, s, d, c, "a"); got[0].State != phone.Done || !got[0].OK || got[0].Answer != "why" {
 		t.Fatalf("done = %+v", got)
 	}
@@ -215,7 +215,7 @@ func TestTheLastAnswerOfAKindIsKeptForAnUnlockedPage(t *testing.T) {
 	}
 	finish := func(id string, ok bool, answer string) {
 		t.Helper()
-		if err := s.FinishAsk(strings.Repeat(id, 32), ok, answer); err != nil {
+		if err := s.FinishAsk(strings.Repeat(id, 32), ok, answer, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

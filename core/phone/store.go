@@ -53,9 +53,11 @@ type Record struct {
 	// EndedAt is when the cockpit first said what became of it.
 	EndedAt time.Time `json:"ended_at,omitzero"`
 	// Moved says whether the ticket moved; Text is what the cockpit said.
-	Moved  bool   `json:"moved"`
-	Text   string `json:"text"`
-	Signed Signed `json:"signed"`
+	Moved bool   `json:"moved"`
+	Text  string `json:"text"`
+	// Outcome is Text in parts, nil where a cockpit gave none.
+	Outcome *Outcome `json:"outcome,omitempty"`
+	Signed  Signed   `json:"signed"`
 }
 
 // Unclear reports a decision a cockpit took and never reported on.
@@ -112,7 +114,7 @@ func (s *Store) Current() ([]Record, error) {
 			continue
 		}
 		if _, err := verify(r.Signed, s.Project, phones, s.now()); err != nil {
-			all[i].State, all[i].Text = Done, err.Error()
+			all[i].State, all[i].Text, all[i].Outcome = Done, err.Error(), refusedAs(err)
 		}
 	}
 	return all, err
@@ -125,7 +127,7 @@ type Check func(Decision) error
 // signedNow refuses what was signed at another time than now.
 func signedNow(at int64, now time.Time) error {
 	if age := now.Sub(time.Unix(at, 0)); age > signedFor || age < -signedFor {
-		return refuse("this was signed at another time than now; press again")
+		return refuse("again", "this was signed at another time than now; press again")
 	}
 	return nil
 }
@@ -159,13 +161,13 @@ func (s *Store) Submit(in Signed, check Check) error {
 	for _, r := range all {
 		switch {
 		case r.ID == d.ID:
-			return refuse("this decision was sent already")
+			return refuse("unclear", "this decision was sent already")
 		case now.Sub(r.Received) > keepFor:
 			if err := os.Remove(s.path("decisions", r.ID+".json")); err != nil {
 				return err
 			}
 		case r.Ticket == d.Ticket && r.State != Done && !r.Unclear(now):
-			return refuse("a decision about this ticket is on its way already")
+			return refuse("busy", "a decision about this ticket is on its way already")
 		}
 	}
 	return s.write(Record{ID: d.ID, Ticket: d.Ticket, State: Waiting, Received: now.UTC(), Signed: in}, "decisions", d.ID+".json")
@@ -187,7 +189,7 @@ func (s *Store) Take(check Check) (*Decision, error) {
 		}
 		d, err := s.verifyNow(r.Signed)
 		if err == nil && (d.ID != r.ID || d.Ticket != r.Ticket) {
-			err = refuse("the file does not hold the decision it names")
+			err = refuse("again", "the file does not hold the decision it names")
 		}
 		if err == nil {
 			err = check(d)
@@ -199,7 +201,7 @@ func (s *Store) Take(check Check) (*Decision, error) {
 		if err == nil {
 			return &d, nil
 		}
-		if err := s.Finish(r.ID, false, err.Error()); err != nil {
+		if err := s.Finish(r.ID, false, err.Error(), refusedAs(err)); err != nil {
 			return nil, err
 		}
 	}
@@ -235,8 +237,8 @@ func (s *Store) takeOldest() (*Record, error) {
 
 // Finish records what became of a decision Take handed out. One that moved the
 // ticket is finished the moment it did; what came of the work after that
-// replaces its text.
-func (s *Store) Finish(id string, moved bool, text string) error {
+// replaces its text and its outcome.
+func (s *Store) Finish(id string, moved bool, text string, outcome *Outcome) error {
 	unlock, err := s.lock()
 	if err != nil {
 		return err
@@ -251,11 +253,11 @@ func (s *Store) Finish(id string, moved bool, text string) error {
 			if r.State == Taken {
 				r.EndedAt = s.now().UTC()
 			}
-			r.State, r.Moved, r.Text = Done, moved, text
+			r.State, r.Moved, r.Text, r.Outcome = Done, moved, text, outcome
 			return s.write(r, "decisions", r.ID+".json")
 		}
 	}
-	return refuse("no decision %q is being carried out", id)
+	return refuse("again", "no decision %q is being carried out", id)
 }
 
 // Look records that a cockpit is there to take decisions.

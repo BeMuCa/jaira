@@ -45,6 +45,8 @@ type PhoneDecision struct {
 	Ended time.Time `json:"ended,omitzero"`
 	Moved bool      `json:"moved"`
 	Text  string    `json:"text"`
+	// Outcome is Text in parts; absent where a cockpit gave none.
+	Outcome *phone.Outcome `json:"outcome,omitempty"`
 }
 
 func (s *Server) handlePhone(w http.ResponseWriter, _ *http.Request) {
@@ -71,7 +73,7 @@ func (s *Server) handlePhone(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	for _, r := range records {
-		d := PhoneDecision{Ticket: r.Ticket, State: r.State, Received: r.Received, Ended: r.EndedAt, Moved: r.Moved, Text: r.Text}
+		d := PhoneDecision{Ticket: r.Ticket, State: r.State, Received: r.Received, Ended: r.EndedAt, Moved: r.Moved, Text: r.Text, Outcome: r.Outcome}
 		if r.Unclear(time.Now()) {
 			d.State = "unclear"
 		}
@@ -133,7 +135,9 @@ type PhoneAnswer struct {
 	State  string `json:"state"`
 	OK     bool   `json:"ok"`
 	Answer string `json:"answer"`
-	Kind   string `json:"kind,omitempty"`
+	// Outcome is what became of it in parts; absent where a cockpit gave none.
+	Outcome *phone.Outcome `json:"outcome,omitempty"`
+	Kind    string         `json:"kind,omitempty"`
 }
 
 func (s *Server) handleAnswers(w http.ResponseWriter, r *http.Request) {
@@ -148,7 +152,7 @@ func (s *Server) handleAnswers(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]PhoneAnswer, 0, len(records))
 	for _, r := range records {
-		out = append(out, PhoneAnswer{ID: r.ID, State: r.State, OK: r.OK, Answer: r.Answer, Kind: r.Kind})
+		out = append(out, PhoneAnswer{ID: r.ID, State: r.State, OK: r.OK, Answer: r.Answer, Outcome: r.Outcome, Kind: r.Kind})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"answers": out})
 }
@@ -166,7 +170,7 @@ func answerPhone(w http.ResponseWriter, err error) {
 	case err == nil:
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	case errors.Is(err, phone.ErrRefused):
-		writeError(w, http.StatusConflict, err)
+		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "kind": phone.KindOf(err)})
 	default:
 		writeError(w, http.StatusInternalServerError, err)
 	}

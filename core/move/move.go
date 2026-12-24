@@ -152,6 +152,7 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 	}
 
 	from := t.Status
+	note := strings.TrimSpace(req.Note)
 	t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
 		if len(derived) > 0 {
 			merged := ticket.MergeCommits(derived, t.Commits)
@@ -173,14 +174,18 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 			if err := t.Doc().SetRaw(ticket.FieldRound, strconv.Itoa(ticket.CurrentRound(t)+1)); err != nil {
 				return err
 			}
-			if err := recordBack(t, env.Lanes, t.Status, req.Interactive || req.ByPerson); err != nil {
+			byPerson := req.Interactive || req.ByPerson
+			if err := recordBack(t, env.Lanes, t.Status, byPerson); err != nil {
 				return err
+			}
+			if note == "" && byPerson && lacksGivenBack(t, env.Lanes) {
+				note = "Given back from " + t.Status + ": no reason was typed"
 			}
 		}
 		if err := t.Doc().SetScalar(ticket.FieldStatus, req.To); err != nil {
 			return err
 		}
-		if note := strings.TrimSpace(req.Note); note != "" {
+		if note != "" {
 			if err := ticket.AppendNote(t.Doc(), note, time.Now(), req.Actor); err != nil {
 				return err
 			}
@@ -257,6 +262,19 @@ func recordBack(t *ticket.Ticket, lanes *lane.Set, from string, byPerson bool) e
 		return err
 	}
 	return d.SetRaw(ticket.FieldBackCount, strconv.Itoa(n))
+}
+
+// lacksGivenBack reports a ticket a person takes back out of a lane only a
+// person may leave, whose newest note does not say so yet. How often a ticket
+// was given back is read off those notes (turnOf in the cockpit's board.ts):
+// the cockpit and jaira-role-signoff write theirs, a bare 'jaira move' typed
+// at a terminal writes none, and that return would not count.
+func lacksGivenBack(t *ticket.Ticket, lanes *lane.Set) bool {
+	if l, ok := lanes.Get(t.Status); !ok || !l.RequiresHumanExit {
+		return false
+	}
+	notes := ticket.Notes(t.Doc().Body())
+	return len(notes) == 0 || !strings.HasPrefix(notes[len(notes)-1].Text, "Given back from "+t.Status)
 }
 
 // recordApproval keeps the ticket's approved list in step with the move,

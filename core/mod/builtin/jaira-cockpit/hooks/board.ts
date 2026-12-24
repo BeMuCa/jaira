@@ -1326,6 +1326,26 @@ export function returnedOf(showJson: string, isOldVerdict: boolean): Returned | 
   return { points, tellsNew: true, isStale }
 }
 
+// How often the ticket lay before a person for acceptance, the first time
+// being 1, and why it last went back; '' where it never did. One more with
+// each return a person made: every way to give back writes one of these two
+// notes, and an agent that takes a ticket back itself writes neither. A
+// question answered is no acceptance. The work's own rounds (Story.round)
+// count every loop of the agents and are another number.
+export type Turn = { round: number; lastBack: string }
+const PERSON_BACK = /^(?:Given back from [^:\n]+?|sent back to \S+ from [^:\n]+?):\s*/
+
+export function turnOf(showJson: string): Turn {
+  const reasons = notesIn(showJson).flatMap(([first = '', ...rest]) => {
+    if (!PERSON_BACK.test(first)) return []
+    const lines = [first.replace(PERSON_BACK, ''), ...rest]
+    const asked = askedIn(lines)
+    if (ANSWERED.test(lines[0]!) || (asked?.isAnswer === true && asked.points.length === 0)) return []
+    return [asked === undefined || asked.points.length === 0 ? oneLine(lines.join(' ')) : asked.points.map(p => p.replace(/^(?:note|blocker):\s*(?:(?:edge|limit|elsewhere):\s*)?/, '')).join('; ')]
+  })
+  return { round: reasons.length + 1, lastBack: reasons.at(-1) ?? '' }
+}
+
 // The notes with those marked that no earlier decision holds word for word.
 // One the review worded anew reads as new: shown once too often, not hidden.
 export function markNew(items: readonly GapItem[], returned: Returned | undefined): GapItem[] {

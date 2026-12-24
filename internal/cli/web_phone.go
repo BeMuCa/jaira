@@ -119,11 +119,25 @@ func phoneFail(err error) error {
 	return err
 }
 
+const outcomeUsage = `the same in parts, as JSON: {"kind", "what", "from", "to", "round", "notes": [{"kind", "what"}]}`
+
+// outcomeOf reads --outcome, nil where it was not given.
+func outcomeOf(flag string) (*phone.Outcome, error) {
+	if flag == "" {
+		return nil, nil
+	}
+	var o phone.Outcome
+	if err := json.Unmarshal([]byte(flag), &o); err != nil || o.Kind == "" {
+		return nil, fail(ExitUsage, "usage", "--outcome is no JSON object with a kind: %s", flag)
+	}
+	return &o, nil
+}
+
 // newWebDecisionsCmd is the cockpit's side of the queue; no person types it.
 func newWebDecisionsCmd() *cobra.Command {
 	cmd := &cobra.Command{Use: "decisions", Short: "What phones decided, for the cockpit to carry out", Hidden: true}
 	var moved bool
-	var text string
+	var text, outcome string
 	done := &cobra.Command{
 		Use:   "done <id>",
 		Short: "Record what became of a decision 'take' handed out",
@@ -133,11 +147,16 @@ func newWebDecisionsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return phoneFail(phonesOf(s).Finish(args[0], moved, text))
+			parts, err := outcomeOf(outcome)
+			if err != nil {
+				return err
+			}
+			return phoneFail(phonesOf(s).Finish(args[0], moved, text, parts))
 		},
 	}
 	done.Flags().BoolVar(&moved, "moved", false, "the ticket moved")
-	done.Flags().StringVar(&text, "text", "", "what the phone shows")
+	done.Flags().StringVar(&text, "text", "", "what the phone shows as the details")
+	done.Flags().StringVar(&outcome, "outcome", "", outcomeUsage)
 	cmd.AddCommand(done, &cobra.Command{
 		Use:   "take",
 		Short: "Hand out the oldest decision, its signature and its ticket checked again; each one once",
@@ -193,7 +212,7 @@ func newWebDecisionsCmd() *cobra.Command {
 func newWebAsksCmd() *cobra.Command {
 	cmd := &cobra.Command{Use: "asks", Short: "What the page on a phone asks for, for the cockpit to answer", Hidden: true}
 	var ok bool
-	var answer string
+	var answer, outcome string
 	done := &cobra.Command{
 		Use:   "done <id>",
 		Short: "Record the answer to an ask 'take' handed out",
@@ -210,11 +229,16 @@ func newWebAsksCmd() *cobra.Command {
 				}
 				answer = string(b)
 			}
-			return phoneFail(phonesOf(s).FinishAsk(args[0], ok, answer))
+			parts, err := outcomeOf(outcome)
+			if err != nil {
+				return err
+			}
+			return phoneFail(phonesOf(s).FinishAsk(args[0], ok, answer, parts))
 		},
 	}
 	done.Flags().BoolVar(&ok, "ok", false, "it was done; without it, the answer says why not")
 	done.Flags().StringVar(&answer, "answer", "", "what the page gets; - reads it from standard input")
+	done.Flags().StringVar(&outcome, "outcome", "", outcomeUsage)
 	cmd.AddCommand(done, &cobra.Command{
 		Use:   "take",
 		Short: "Hand out the oldest ask, its signature checked again; each one once",

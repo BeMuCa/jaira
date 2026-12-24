@@ -7,6 +7,7 @@
 
 import { type Execution, type LightReason, oneLine, type Reached, type Waiting } from './board.ts'
 import { PRICES } from './prices.ts'
+import type { HeadKind } from './phone-words.ts'
 import type { Who } from './sessions.ts'
 
 // A write that failed, as register.tsx's Done says it.
@@ -42,7 +43,11 @@ export const t = {
   done: 'Done:',
   why: 'Why:',
   historyHeading: 'History',
+  // How often the ticket lay before a person; pass counts the work's own
+  // loops, which are more.
   round: (n: number) => `round ${n}`,
+  lastBack: 'Last given back:',
+  pass: (n: number) => `pass ${n}`,
   backFrom: (count: number, from: string) => `back ${count}x${from ? ` from ${from}` : ''}`,
   age: (ms: number) => {
     const min = Math.max(0, Math.floor(ms / 60_000))
@@ -271,13 +276,13 @@ export const t = {
   bandTitle: 'jaira-cockpit',
   noRoom: 'No room for a pane here: widen the terminal and press Acceptance again.',
   readExplanation: 'Read explanation',
-  reviewedIn: (round: number) => `review of round ${round}, changed since`,
+  reviewedIn: (round: number) => `review of pass ${round}, changed since`,
   // The band's row: one mark per check, counts for the review's findings.
   markDod: 'DoD',
   markHunt: 'bughunt',
   markBlockers: (n: number) => `${n} blocker${n === 1 ? '' : 's'}`,
   markNotes: (n: number) => `${n} note${n === 1 ? '' : 's'}`,
-  markOldReview: (round: number) => `review of round ${round}`,
+  markOldReview: (round: number) => `review of pass ${round}`,
   markBlockersUnknown: '? blockers',
   markNotesUnknown: '? notes',
   // The Acceptance pane: what the ticket is for, then how it got here.
@@ -516,12 +521,14 @@ export const overviewWords = {
 // something: the Acceptance pane and the phone page (jaira web) say the same.
 // unticked: the 'seen by a person' items not ticked yet. canType: whether the
 // surface has a field to type into.
-export function executeRefusal(w: Pick<Waiting, 'id' | 'lane'>, e: Execution, unticked: readonly string[], canType = true): string | undefined {
+// reason: the same for the phone's few words (phone-words.ts).
+export type Refusal = { text: string; reason: { kind: HeadKind; what?: string } }
+export function executeRefusal(w: Pick<Waiting, 'id' | 'lane'>, e: Execution, unticked: readonly string[], canType = true): Refusal | undefined {
   switch (e.step) {
-    case 'noNext': return t.noNext(w.id, w.lane)
-    case 'needAnswer': return canType ? t.needAnswer(w.id, w.lane) : t.needAnswerUntyped(w.id, w.lane)
-    case 'needWhy': return canType ? t.blockerNeedsWhy(w.id) : t.blockerNeedsTyping(w.id)
-    case 'needSeen': return t.seenMissing(w.id, [...unticked])
+    case 'noNext': return { text: t.noNext(w.id, w.lane), reason: { kind: 'nothingToFix' } }
+    case 'needAnswer': return { text: canType ? t.needAnswer(w.id, w.lane) : t.needAnswerUntyped(w.id, w.lane), reason: { kind: 'needAnswer' } }
+    case 'needWhy': return { text: canType ? t.blockerNeedsWhy(w.id) : t.blockerNeedsTyping(w.id), reason: { kind: 'needWhy' } }
+    case 'needSeen': return { text: t.seenMissing(w.id, [...unticked]), reason: { kind: 'refused', what: (unticked[0] ?? '').replace(/^seen by a person:\s*/i, '') } }
   }
   return undefined
 }

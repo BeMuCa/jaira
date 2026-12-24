@@ -34,12 +34,12 @@ for (const kind of ['answer', 'explain-ticket', 'discuss'] as const) {
     assert.equal(at(got({}), 174).state, 'asking');
     assert.match(at(got({}), 175).answer, /No cockpit took it/);
     assert.equal(at(got({ state: 'taken' }), 279).state, 'asking');
-    for (const a of [at(got({ state: 'taken' }), 280), at([], 102), settled(at('Failed to fetch', 100), 'Failed to fetch', 120, 'shop'), unsent({ ...pressed, kind }, 'signal timed out', false)]) assert.match(a.answer, /may have been done all the same/);
+    for (const a of [at(got({ state: 'taken' }), 280), at([], 102), settled(at('Failed to fetch', 100), 'Failed to fetch', 120, 'shop'), unsent({ ...pressed, kind }, new Error('signal timed out'), false)]) assert.match(a.answer, /may have been done all the same/);
   });
 }
 
 test('a press jaira web refused says so and nothing else', () => {
-  assert.equal(unsent({ ...pressed, kind: 'answer' }, 'this was sent already', true).answer, 'this was sent already');
+  assert.equal(unsent({ ...pressed, kind: 'answer' }, new Error('this was sent already'), true).answer, 'this was sent already');
 });
 
 test('a press outlives a network that is gone for a moment, however old it is, and ends when it stays gone', () => {

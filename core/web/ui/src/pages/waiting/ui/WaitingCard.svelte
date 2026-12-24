@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { asWritten, LABELS, stepText, type Asked, type Reader } from '../model/ask';
-  import { CLASS_ORDER, NOTE_MARK, dodText, lightText, waited, type Card } from '../model/waiting';
+  import MessageCard from './MessageCard.svelte';
+  import { askedMessage, asWritten, LABELS, stepText, type Asked, type Reader } from '../model/ask';
+  import { CLASS_ORDER, NOTE_MARK, dodText, LAST_BACK, lightText, roundText, waited, type Card } from '../model/waiting';
 
   // decide draws the notes itself, each with its choices, where the person may
   // decide here; ontranslate is there then too. tr reads the head's texts as
@@ -25,10 +26,11 @@
 
 <article class={card.light.color}>
   <button class="head" aria-expanded={open} aria-controls="card-{card.key}" onclick={ontoggle}>
+    <span class="which"><b>{card.id}</b> · {roundText(card.round)}</span>
+    {#if card.lastBack}<span class="back" class:whole={open}>↩ {LAST_BACK} {card.lastBack}</span>{/if}
     <span class="light"><span aria-hidden="true">●</span> {lightText(card.light, tr)}</span>
     <span class="title">{tr(card.title)}</span>
     <span class="meta">
-      <b>{card.id}</b>
       <span>{card.lane}{card.board ? ` (${card.board})` : ''}</span>
       {#if card.since}<span>waits {waited(card.since, now)}</span>{/if}
       <span>{dodText(card.dod)}</span>
@@ -47,10 +49,10 @@
           <button disabled={chat?.state === 'asking'} onclick={() => onchat(kind)}>{chat?.state === 'asking' ? stepText(chat, 'starting…') : label}</button>
         {/each}
         </div>
-        {#if translation?.state === 'failed'}<p class="error" role="alert">{translation.answer}</p>{/if}
+        {#if translation?.state === 'failed'}<MessageCard message={askedMessage(translation, card.id)} isAlert />{/if}
         {#each chats as [kind, label] (kind)}
           {@const chat = chatOf(kind)}
-          {#if chat && chat.state !== 'asking'}<p class="chat" class:error={chat.state === 'failed'} role="status"><b>{label}:</b> {chat.answer}</p>{/if}
+          {#if chat && chat.state !== 'asking'}<MessageCard message={askedMessage(chat, card.id, `${label}:`)} />{/if}
         {/each}
       {/if}
       {#if card.isAsking}<p><b class="asks">Question:</b> {card.question}</p>{/if}
@@ -77,7 +79,7 @@
   .yellow { --light: var(--waiting); }
   .red { --light: var(--error); }
   .head {
-    display: grid; gap: 0.3rem; width: 100%; min-height: 44px; padding: 0.75rem; font: inherit; color: inherit;
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; width: 100%; min-height: 44px; padding: 0.75rem; font: inherit; color: inherit;
     text-align: start; background: none; border: none; border-radius: 12px; cursor: pointer; overflow-wrap: anywhere;
   }
   .head:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -85,14 +87,15 @@
   .light span { color: var(--light); }
   .title { font-size: 1.15rem; line-height: 1.3; font-weight: 600; }
   .meta { display: flex; flex-wrap: wrap; gap: 0.1rem 0.75rem; color: var(--muted); font-size: 0.95rem; }
-  .meta b { color: var(--text); font-family: ui-monospace, monospace; }
+  .which { font-size: 1.35rem; line-height: 1.2; font-weight: 600; }
+  .which b { font-family: ui-monospace, monospace; }
+  .back { color: var(--accent); }
+  .back:not(.whole) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .body { padding: 0 0.75rem 0.75rem; }
   .presses { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.6rem; }
   .presses button { min-height: 44px; padding: 0.4rem 1rem; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
   .presses button:disabled { opacity: 0.5; }
   .presses button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .error { color: var(--error); }
-  .chat { white-space: pre-line; }
   p { margin: 0 0 0.6rem; }
   .muted { color: var(--muted); }
   .goal { color: var(--accent); }

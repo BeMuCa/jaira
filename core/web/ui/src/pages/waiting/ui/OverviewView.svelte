@@ -1,7 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { dateTime } from '@/shared/lib';
-  import type { Asked } from '../model/ask';
+  import MessageCard from './MessageCard.svelte';
+  import { askedMessage, type Asked } from '../model/ask';
+  import { messageOf } from '../model/message';
   import { ageOf, clockOf, daysOf, heldFirst, HISTORY_DAYS, lastAt, PR_GROUPS, reportKey, TABS, theirsTitle, withBoard, words, type OverviewKind, type Row, type Stands, type Tab } from '../model/overview';
 
   // now is on the computer's clock. askOf: the last press for a view, or for
@@ -51,7 +53,7 @@
   </p>
   <button disabled={isReading} onclick={() => onread(kind)}>{isReading ? 'reading…' : 'Reload'}</button>
 </div>
-{#if asked?.state === 'failed'}<p class="error" role="alert">{stand ? 'This is the last state known. ' : ''}{asked.answer}</p>{/if}
+{#if asked?.state === 'failed'}<MessageCard message={askedMessage(asked, undefined, stand ? 'This is the last state known.' : '')} isAlert />{/if}
 
 {#if tab === 'workers' && stands['overview-workers']}
   {@const view = stands['overview-workers'].data}
@@ -121,12 +123,12 @@
   {:else}<p class="empty">No agent reports are kept for this project.</p>{/each}
   {#if reports.data.older > 0}
     <button class="older" disabled={older?.state === 'asking'} onclick={() => onread('overview-reports', lastAt(reports.data))}>{older?.state === 'asking' ? 'reading…' : `${reports.data.older} older`}</button>
-    {#if older?.state === 'failed'}<p class="error" role="alert">{older.answer}</p>{/if}
+    {#if older?.state === 'failed'}<MessageCard message={askedMessage(older)} isAlert />{/if}
   {/if}
 {/if}
 
 {#snippet unread(missing: readonly { name: string; why: string }[])}
-  {#each missing as m (m.name)}<p class="error" role="alert">{words.boardUnread(m.name, m.why)}</p>{/each}
+  {#each missing as m (m.name)}<MessageCard message={messageOf({ kind: 'noBoard' }, words.boardUnread(m.name, m.why))} isAlert />{/each}
 {/snippet}
 
 <style>
@@ -153,7 +155,6 @@
   .lines { white-space: pre-wrap; }
   .muted { color: var(--muted); }
   .warn { color: var(--waiting); }
-  .error { color: var(--error); }
   .empty { padding: 2rem 1rem; text-align: center; color: var(--muted); }
   .older { width: 100%; }
   button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

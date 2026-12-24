@@ -2,7 +2,14 @@
 // an error answers {"error": "..."} with a non-2xx status.
 // What 'jaira web' itself says no to: it did nothing. Any other failure may have
 // come after it did.
-export class Refused extends Error {}
+// kind names the refusal where there are short words for it.
+export class Refused extends Error {
+  readonly kind?: string;
+  constructor(message: string, kind?: string) {
+    super(message);
+    this.kind = kind;
+  }
+}
 
 export async function requestAny<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -11,7 +18,7 @@ export async function requestAny<T>(path: string, init?: RequestInit): Promise<T
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (body.error !== undefined) throw new Refused(body.error);
+    if (body.error !== undefined) throw new Refused(body.error, body.kind || undefined);
     throw new Error(`${res.status} ${res.statusText}`);
   }
   return body as T;

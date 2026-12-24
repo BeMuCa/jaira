@@ -6,14 +6,16 @@
   import { clock } from '@/shared/lib';
   import { fetchAnswers, fetchPhone, sendAsk, sendDecision } from '../api/phone';
   import { fetchWaiting } from '../api/waiting';
-  import { answered, askPayload, inReach, keyOf, lookPayload, ofKey, readerOf, settled, unsent, type Answer, type Asked, type Kind } from '../model/ask';
-  import { carried, decidedText, isCockpitGone, isMovedSince, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked, type PhoneInfo } from '../model/decide';
+  import { answered, askedMessage, askPayload, inReach, keyOf, lookPayload, ofKey, readerOf, settled, unsent, type Answer, type Asked, type Kind } from '../model/ask';
+  import { carried, decidedMessage, isCockpitGone, isMovedSince, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked, type PhoneInfo } from '../model/decide';
+  import { messageOf } from '../model/message';
   import { isFresh, isView, withAnswer, type OverviewKind, type Stands, TABS as VIEWS } from '../model/overview';
   import * as passkey from '../model/passkey';
   import { reasonOn, translationOf, type Prepared } from '../model/prepared';
   import { draftOf, leftOver, NO_TICKET, questionKey, questionsIn, replyText, type Draft, type Question } from '../model/question';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
   import DecideForm from './DecideForm.svelte';
+  import MessageCard from './MessageCard.svelte';
   import OverviewView from './OverviewView.svelte';
   import PhoneBar from './PhoneBar.svelte';
   import QuestionCard from './QuestionCard.svelte';
@@ -157,7 +159,7 @@
     const o = await readSession();
     if (!o) {
       void readPhone();
-      throw new Error('The page is locked; unlock it with Face ID and press Execute again.');
+      throw new Refused('The page is locked; unlock it with Face ID and press Execute again.', 'locked');
     }
     try {
       await sendDecision(await passkey.sign(o, 'decision', project.key, payload));
@@ -190,7 +192,7 @@
       await sendAsk(await passkey.sign(o, 'ask', project.key, askPayload(kind, ticket, text, a.id, here(), isView(kind) && of === '')));
       next = { ...a, isSent: true };
     } catch (e) {
-      next = unsent(a, (e as Error).message, e instanceof Refused);
+      next = unsent(a, e as Error, e instanceof Refused);
     }
     // Gone when the page was locked meanwhile.
     if (asks[key]?.id === a.id) put(key, next);
@@ -363,18 +365,18 @@
   </header>
   {#if readAt && !isOverview}<p class="muted">{me} · read {clock(readAt)}</p>{/if}
   {#if error}
-    <p class="error" role="alert">jaira web did not answer: {error}.{readAt ? ' The list below may be out of date.' : ''}</p>
+    <MessageCard message={messageOf({ kind: 'offline' }, `jaira web did not answer: ${error}.${readAt ? ' The list below may be out of date.' : ''}`, { at: new Date(now).toISOString() })} isAlert />
   {/if}
   {#if fetchError && !isOverview}
-    <p class="error" role="alert">The remote was not reached, so what others wrote since is missing here: {fetchError}</p>
+    <MessageCard message={messageOf({ kind: 'remoteGone' }, `The remote was not reached, so what others wrote since is missing here: ${fetchError}`)} isAlert />
   {/if}
-  {#each isOverview ? [] : problems as problem, i (i)}<p class="error" role="alert">This list may be incomplete: {problem}</p>{/each}
+  {#if problems.length > 0 && !isOverview}<MessageCard message={messageOf({ kind: 'incomplete' }, ['This list may be incomplete:', ...problems].join('\n'))} isAlert />{/if}
 
-  {#if phoneError}<p class="error" role="alert">Deciding on this phone does not work right now: {phoneError}</p>{/if}
+  {#if phoneError}<MessageCard message={messageOf({ kind: 'cannotDecide' }, `Deciding on this phone does not work right now: ${phoneError}`)} isAlert />{/if}
   {#if phone}
     <PhoneBar project={project.name} info={phone} {until} isReady={ready !== undefined} onunlock={unlock} onlock={lock} onregistered={readPhone} />
     {#each isOverview ? [] : decided.slice(0, DECIDED_SHOWN) as d (d.ticket + d.received)}
-      <p class="decided" class:warn={d.state === 'unclear' || (d.state === 'done' && !d.moved)} role="status"><b>{d.ticket.slice(-6)}</b> {decidedText(d, isCockpitGone(phone), project.name)}</p>
+      <MessageCard message={decidedMessage(d, isCockpitGone(phone), project.name, cards.find((c) => c.key === d.ticket)?.round)} />
     {/each}
   {/if}
 
@@ -384,21 +386,18 @@
     {:else if phone}<p class="empty">Unlock with Face ID to see what runs on the computer.</p>
     {:else if readAt}<p class="empty">The Overview is shown only on a registered phone, under the name jaira web was given with --allow-host.</p>{/if}
   {:else}
-  {#if isLockedOut}<p class="error" role="alert">Nothing was sent: the page is locked. Unlock it with Face ID and press again; what you typed is kept.</p>{/if}
+  {#if isLockedOut}<MessageCard message={messageOf({ kind: 'locked' }, 'Nothing was sent: the page is locked. Unlock it with Face ID and press again; what you typed is kept.')} isAlert />{/if}
   {#if until !== undefined}
     <section aria-label="Questions from the chats">
       {#each gone.slice(0, DECIDED_SHOWN) as [key, q] (key)}
-        <p class="decided" class:warn={asks[key]!.state === 'failed'} role="status"><b>{q.ask.ticket ?? NO_TICKET}</b> {q.ask.question}: {asks[key]!.state === 'asking' ? 'your answer is on its way…' : asks[key]!.answer}</p>
+        <MessageCard message={askedMessage(asks[key]!, q.ask.ticket ?? NO_TICKET, q.ask.question)} />
       {/each}
       {#each left as { key, ask, kept } (key)}
-        <div class="decided warn" role="status">
-          <b>{ask.ticket ?? NO_TICKET}</b> {ask.question}: this question is no longer open in these words. Your answer to it is not known to have arrived:
-          {#each kept as words, i (i)}<p class="kept">{words}</p>{/each}
-          <button class="again" onclick={() => delete drafts[key]}>Discard it</button>
-        </div>
+        <MessageCard message={messageOf({ kind: 'answerLeft' }, `${ask.question}\nThis question is no longer open in these words. Your answer to it is not known to have arrived:\n${kept.join('\n')}`, { ticket: ask.ticket ?? NO_TICKET })} />
+        <button class="again" onclick={() => delete drafts[key]}>Discard my answer</button>
       {/each}
       {#if asks[QUESTIONS]?.state === 'failed'}
-        <p class="error" role="alert">{questions ? 'The questions below may be out of date.' : 'The open questions of the chats are not known.'} {asks[QUESTIONS].answer}</p>
+        <MessageCard message={messageOf({ kind: 'questionsUnread' }, `${questions ? 'The questions below may be out of date.' : 'The open questions of the chats are not known.'} ${asks[QUESTIONS].answer}`, { at: new Date(asks[QUESTIONS].at * 1000).toISOString() })} isAlert />
         <button class="again" onclick={askQuestions}>Read the questions again</button>
       {:else if questions === undefined}<p class="muted">Asking the cockpit for the open questions of the chats…</p>
       {:else if questions.length === 0}<p class="muted">No question from the chats is open.</p>{/if}
@@ -445,10 +444,6 @@
   a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: inherit; }
   p { margin: 0.25rem 0; }
   .muted { color: var(--muted); }
-  .error { color: var(--error); }
-  .decided { white-space: pre-line; }
-  .kept { margin: 0.4rem 0; color: var(--text, inherit); overflow-wrap: anywhere; user-select: text; }
-  .warn { color: var(--waiting); }
   .empty { padding: 3rem 1rem; text-align: center; color: var(--muted); }
   .again { min-height: 44px; margin-bottom: 0.6rem; padding: 0.4rem 1rem; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
   section { margin-top: 0.75rem; }

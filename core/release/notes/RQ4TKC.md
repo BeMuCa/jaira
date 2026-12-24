@@ -1,0 +1,4 @@
+- Read the ticket number and the round on the first line of every card on `/waiting` and in the cockpit's Acceptance window: the round says how often the ticket has come to a person for acceptance, and from round 2 on the line below says why it last went back. Restart the cockpit's Claude Code session and `jaira web` after the update.
+- Read what became of a decision, an answer or a press on `/waiting` as a small card with a sign, a few words and the way the ticket took; press `details` there for the full text.
+- Read `pass N` in the cockpit where it said `round N` for the agents' own loops; `round` now only counts how often a person had the ticket.
+- Find a `Given back from <lane>` note on a ticket that a person moves back out of an acceptance lane with a bare `jaira move`; it is what the round is counted from.

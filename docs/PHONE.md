@@ -63,6 +63,13 @@ Two boards in one git repository show the same tickets, epics and counts, as
 - The cockpit takes a press within about two seconds while the page is open and
   unlocked, Execute too. Without one the page says so after 20 seconds, and
   Translate and Explain work again.
+- The first line of a card names the ticket and its **round**: how often it has
+  come to a person for acceptance. From round 2 on the line below says why it last
+  went back. An agent that takes its ticket back before you decided adds no round.
+- What became of a press is a small card: a sign, the ticket, a few words, the way
+  the ticket took. A line with **⚠** is something you have to know or do. The full
+  text is under **details**. **Unclear** means: look at the ticket before you press
+  again.
 - **The questions of your chats**, the list the cockpit shows as "Waiting for
   you", stand above the tickets, read anew every minute. Tap an option (the
   recommended one has a green border) or type your own answer, then press **Send

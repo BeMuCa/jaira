@@ -49,7 +49,9 @@ type AskRecord struct {
 	// in the shape its kind has, or why not.
 	OK     bool   `json:"ok"`
 	Answer string `json:"answer"`
-	Signed Signed `json:"signed"`
+	// Outcome is what became of it in parts, nil where a cockpit gave none.
+	Outcome *Outcome `json:"outcome,omitempty"`
+	Signed  Signed   `json:"signed"`
 	// Kind is the ask's kind where this is the last answer kept of it, and
 	// empty on the ask itself.
 	Kind string `json:"kind,omitempty"`
@@ -93,7 +95,7 @@ func (s *Store) SubmitAsk(in Signed) error {
 	}
 	for _, r := range all {
 		if r.ID == a.ID {
-			return refuse("this was sent already")
+			return refuse("again", "this was sent already")
 		}
 		if now.Sub(r.Received) > askKept {
 			if err := os.Remove(s.path("asks", r.ID+".json")); err != nil {
@@ -136,15 +138,15 @@ func (s *Store) TakeAsk() (*Ask, error) {
 		switch {
 		case err != nil:
 		case a.ID != r.ID:
-			err = refuse("the file does not hold what it names")
+			err = refuse("again", "the file does not hold what it names")
 		case now.Sub(r.Received) > askWaits:
-			err = refuse("no cockpit took it in time; press again")
+			err = refuse("again", "no cockpit took it in time; press again")
 		}
 		if err == nil {
 			r.State = Taken
 			return &a, s.writeAsk(r)
 		}
-		r.State, r.Answer = Done, err.Error()
+		r.State, r.Answer, r.Outcome = Done, err.Error(), refusedAs(err)
 		if err := s.writeAsk(r); err != nil {
 			return nil, err
 		}
@@ -153,7 +155,7 @@ func (s *Store) TakeAsk() (*Ask, error) {
 }
 
 // FinishAsk records the answer to an ask TakeAsk handed out.
-func (s *Store) FinishAsk(id string, ok bool, answer string) error {
+func (s *Store) FinishAsk(id string, ok bool, answer string, outcome *Outcome) error {
 	unlock, err := s.lock()
 	if err != nil {
 		return err
@@ -165,14 +167,14 @@ func (s *Store) FinishAsk(id string, ok bool, answer string) error {
 	}
 	for _, r := range all {
 		if r.ID == id && r.State == Taken {
-			r.State, r.OK, r.Answer = Done, ok, answer
+			r.State, r.OK, r.Answer, r.Outcome = Done, ok, answer, outcome
 			if err := s.writeAsk(r); err != nil || !ok {
 				return err
 			}
 			return s.keepLast(r)
 		}
 	}
-	return refuse("nothing asked for as %q is being answered", id)
+	return refuse("again", "nothing asked for as %q is being answered", id)
 }
 
 // keepLast files the answer to an ask that wants it kept, unless one asked for

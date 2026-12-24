@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { carried, choicesOf, decidedText, executeText, isCockpitGone, isMovedSince, marksOf, outcomeOf, payloadOf, planOf, type Choice, type Decided } from './decide.ts';
+import { carried, choicesOf, executeText, isCockpitGone, isMovedSince, marksOf, outcomeOf, payloadOf, planOf, type Choice, type Decided } from './decide.ts';
 import { normalCode } from './passkey.ts';
 import { cardsOf, type Answer } from './waiting.ts';
 
@@ -42,7 +42,7 @@ for (const [name, c, choices, typed, summary, refusal] of EXAMPLES) {
     const plan = planOf(c, { ...marks, choices: choices ?? marks.choices }, typed);
     assert.equal(plan.summary, summary);
     if (refusal === undefined) assert.equal(plan.refusal, undefined);
-    else assert.match(plan.refusal ?? '', refusal);
+    else assert.match(plan.refusal?.text ?? '', refusal);
   });
 }
 
@@ -123,13 +123,7 @@ test('what is signed names the ticket, its commit and stand, and every choice', 
   });
 });
 
-test('what became of a decision, and a cockpit that is not there', () => {
-  const d = (over: Partial<Decided>): Decided => ({ ticket: 'x', state: 'waiting', received: '', moved: false, text: 'why', ...over });
-  assert.match(decidedText(d({}), true, 'shop'), /No cockpit is running in shop/);
-  assert.doesNotMatch(decidedText(d({}), false, 'shop'), /No cockpit/);
-  assert.equal(decidedText(d({ state: 'done' }), false, 'shop'), 'The ticket is not through: why');
-  assert.equal(decidedText(d({ state: 'done', moved: true }), false, 'shop'), 'Done: why');
-  assert.match(decidedText(d({ state: 'unclear' }), false, 'shop'), /look at the ticket/);
+test('a cockpit that is not there', () => {
   const info = (cockpit?: string) => ({ host: '', now: Date.parse('2026-12-24T12:00:00Z') / 1000, session_seconds: 0, enrolling: false, phones: [], decisions: [], cockpit });
   assert.deepEqual([undefined, '2026-12-24T11:50:00Z', '2026-12-24T11:59:00Z'].map((at) => isCockpitGone(info(at))), [true, true, false]);
 });

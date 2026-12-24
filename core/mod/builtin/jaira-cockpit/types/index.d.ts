@@ -103,6 +103,7 @@ declare module 'claude-code' {
         pr: boolean
         // What became of the last give-back (board.ts Returned), and whether
         // the limits accepted before are unfolded.
+        turn?: { round: number; lastBack: string }
         returned?: { points: { text: string; state: 'fixed' | 'stays' | 'unclear'; why: string }[]; tellsNew: boolean; isStale: boolean; unmatched?: string }
         showsLimits?: boolean
       } | null

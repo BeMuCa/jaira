@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -146,14 +147,25 @@ func TestAPhonesDecisionReachesTheCockpitAndItsAnswerThePhone(t *testing.T) {
 		t.Fatalf("taken twice: %v", again)
 	}
 	b.cli("web", "decisions", "done", got["id"].(string), "--moved", "--text=gave it back")
-	if last := b.last(); last.State != phone.Done || !last.Moved || last.Ended.IsZero() || last.Text != "gave it back" {
+	if last := b.last(); last.State != phone.Done || !last.Moved || last.Ended.IsZero() || last.Text != "gave it back" || last.Outcome != nil {
 		t.Fatalf("last = %+v", last)
+	}
+	b.cli("web", "decisions", "done", got["id"].(string), "--moved", "--text=no worker", `--outcome={"kind":"givenBack","from":"signoff","to":"in-progress","round":2,"notes":[{"kind":"noWorker"}]}`)
+	want := phone.Outcome{Kind: "givenBack", From: "signoff", To: "in-progress", Round: 2, Notes: []phone.OutcomeNote{{Kind: "noWorker"}}}
+	if last := b.last(); last.Outcome == nil || !reflect.DeepEqual(*last.Outcome, want) {
+		t.Fatalf("outcome = %+v", last.Outcome)
+	}
+	for _, bad := range []string{"{", "{}", "[]"} {
+		if out, err := runCLI(t, b.dir, "web", "decisions", "done", got["id"].(string), "--moved", "--outcome="+bad); err == nil {
+			t.Fatalf("--outcome=%s was taken: %s", bad, out)
+		}
 	}
 }
 
 // Lane, notes and commit: a change to any of them after the ticket was shown
 // refuses the decision, before it is filed and after.
 func TestATicketThatMovedOnIsNotDecidedAbout(t *testing.T) {
+	kinds := map[string]string{"a note": "textChanged", "a review note": "textChanged", "the lane": "decided", "a commit": "textChanged"}
 	for name, change := range map[string]func(*phoneBoard){
 		"a note":        func(b *phoneBoard) { b.cli("note", b.id, "one more thing") },
 		"a review note": func(b *phoneBoard) { b.cli("set", b.id, "review-gaps=blocker: loses data") },
@@ -176,10 +188,10 @@ func TestATicketThatMovedOnIsNotDecidedAbout(t *testing.T) {
 			if got := b.take(); got != nil {
 				t.Fatalf("handed out: %v", got)
 			}
-			if last := b.last(); last.State != phone.Done || last.Moved || !strings.Contains(last.Text, "nothing was done") {
+			if last := b.last(); last.State != phone.Done || last.Moved || !strings.Contains(last.Text, "nothing was done") || last.Outcome == nil || last.Outcome.Kind != kinds[name] {
 				t.Fatalf("last = %+v", last)
 			}
-			if w := b.decide(late); w.Code != 409 || !strings.Contains(w.Body.String(), "nothing was done") {
+			if w := b.decide(late); w.Code != 409 || !strings.Contains(w.Body.String(), "nothing was done") || !strings.Contains(w.Body.String(), `"kind":"`+kinds[name]+`"`) {
 				t.Fatalf("late: %d %s", w.Code, w.Body)
 			}
 		})
@@ -262,10 +274,10 @@ func TestAnAskReachesTheCockpitAndItsAnswerOnlyAnUnlockedPage(t *testing.T) {
 	}
 	// By stdin, and longer than one argument may be.
 	answer := `{"Mine":"-- Meins"}` + strings.Repeat("x", 200_000)
-	if out, err := runCLIStdin(t, b.dir, answer, "web", "asks", "done", id, "--ok", "--answer=-"); err != nil {
+	if out, err := runCLIStdin(t, b.dir, answer, "web", "asks", "done", id, "--ok", "--answer=-", `--outcome={"kind":"answerSent"}`); err != nil {
 		t.Fatalf("done: %v\n%s", err, out)
 	}
-	if got := look(); got.State != phone.Done || !got.OK || got.Answer != answer {
+	if got := look(); got.State != phone.Done || !got.OK || got.Answer != answer || got.Outcome == nil || got.Outcome.Kind != "answerSent" {
 		t.Fatalf("answer = %v %v, %d bytes", got.State, got.OK, len(got.Answer))
 	}
 	r := httptest.NewRequest("GET", "/api/phone", nil)
