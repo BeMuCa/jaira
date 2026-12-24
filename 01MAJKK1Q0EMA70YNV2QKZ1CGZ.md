@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:52:07Z
+updated-at: 2026-12-24T00:55:22Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -35,7 +35,7 @@ back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "Runde 4, nur der Nachtrag gelesen: isOpen und das zweite Lesen der Sitzung in onMount entfernt, sonst nichts zu streichen."
-test-verdict: "fail: Suiten gruen, aber die Jagd fand einen Blocker in decide.ts carried"
+test-verdict: "pass: auf b72e81419 (mit upstream/master) ganze Go-Suite RC=0, Cockpit 1255, Seite 63, dist frisch, shipped-manifest; -race core/phone core/web. Ganzer Weg in Chrome mit virtuellem Authenticator gegen das echte Binary: alle Pruefungen gruen, darunter Ticket geaendert waehrend markiert, Sperren und Oeffnen in einem anderen Tab, abgelaufene Sitzung, falscher Code, Handy entfernt. Zwei Schreiber: 12 gleichzeitige take, eines bekommt die Entscheidung. Nicht geprueft: echtes iPhone, tailscale serve, ein laufendes echtes Cockpit."
 hunt-verdict: "fail: bughunt done at 6cd6bf4e6, 3 change (1 Blocker, 2 Kanten), 0 pre-existing"
 review-verdict: "send-back: DoD 6 - a ticket that changes while the person marks it resets fix to ok without a word, and Execute then accepts it"
 review-round: 3
