@@ -1,6 +1,6 @@
 import type { On, SessionRateLimit } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
-import { answered, decisionLines, acceptTreeFor, questionChoices, backLaneOf, carrierFor, ghRepoOf, parseRemote, pendingOf, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, returnedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
+import { answered, decisionLines, acceptTreeFor, questionChoices, backLaneOf, carrierFor, originOf, onHost, pendingOf, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, returnedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
 import { HAIKU_RULES, MESSAGE_BYTES } from '../hooks/haiku.ts'
 import { reportLine } from '../hooks/digest.ts'
 import { register } from '../hooks/register.tsx'
@@ -150,6 +150,8 @@ type World = {
   prs: unknown[] | null
   origin: string | null
   forge: string
+  // Instead of the answer `jaira roles forge` gives for forge and origin.
+  forgeSays?: { value: { exitCode: number; stdout: string; stderr: string; isStdoutTruncated: boolean; isStderrTruncated: boolean } }
   next: (string | object)[]
   // `git branch --list '*/<slug>'`, read where the ticket has no worktree.
   branches: string[]
@@ -574,7 +576,14 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       if (w.createFails) return failed('jaira: the board is locked')
       return ok(JSON.stringify({ handle: `F${String(w.ran.filter(r => r[0] === 'jaira' && r[1] === 'create').length).padStart(5, '0')}` }))
     }
-    if (cmd === 'git' && args[0] === 'config') return w.forge ? ok(`${w.forge}\n`) : failed('')
+    // What jaira's own tests hold it to (core/pr/forge_test.go), for the origins used here.
+    if (cmd === 'jaira' && args[0] === 'roles' && args[1] === 'forge') {
+      if (w.forgeSays !== undefined) return w.forgeSays
+      const forge = w.forge || (/github\.com/.test(w.origin ?? '') ? 'github' : /gitlab/.test(w.origin ?? '') ? 'gitlab' : '')
+      if (w.origin === null || forge === '') return { value: { exitCode: 3, stdout: '', stderr: 'jaira: pr: no forge', isStdoutTruncated: false, isStderrTruncated: false } }
+      const ghe = /@(ghe[^:]*):(.*)\.git$/.exec(w.origin)
+      return ok(JSON.stringify(ghe ? { forge, repo: `${ghe[1]}/${ghe[2]}`, host: ghe[1] } : { forge, repo: w.origin, host: '' }))
+    }
     if (cmd === 'git' && args[0] === 'remote' && args[1] === 'get-url') return w.origin === null ? failed("error: No such remote 'origin'") : ok(`${w.origin}\n`)
     if ((cmd === 'gh' || cmd === 'glab') && w.prs === null) return failed(`${cmd}: command not found`)
     if ((cmd === 'gh' || cmd === 'glab') && args[1] === 'list' && w.prListFails) return failed("HTTP 401: Bad credentials")
@@ -700,8 +709,8 @@ async function pressChat($: Test$, band: Pressable, kind: string, id: string, w?
 // request look - is no part of the press: dropped, so a test reads what the
 // press itself did.
 const opening = (r: string[]) =>
-  r[0] === 'gh' || r[0] === 'glab' || (r[0] === 'jaira' && r[1] === 'show' && r[3] === '--json') ||
-  (r[0] === 'git' && (['worktree', 'config', 'remote', 'fetch', 'rev-parse'].includes(r[1]!) || (r[1] === 'log' && r[2] === '--format=%h')))
+  r[0] === 'gh' || r[0] === 'glab' || (r[0] === 'jaira' && r[2] === 'forge') || (r[0] === 'jaira' && r[1] === 'show' && r[3] === '--json') ||
+  (r[0] === 'git' && (['worktree', 'remote', 'fetch', 'rev-parse'].includes(r[1]!) || (r[1] === 'log' && r[2] === '--format=%h')))
 // N5ZZP6: what Execute reads, and whether it is drawn dim.
 const executeLabel = async (pane: { find: (q: { key: string }) => Promise<{ props: { label?: string }; children: unknown[] } | undefined> }) => {
   const button = await pane.find({ key: 'execute-MG677R' })
@@ -2219,6 +2228,8 @@ describe('waiting for you', () => {
   })
 })
 
+const forgeAnswer = (a: object) => ({ value: { exitCode: 0, stdout: JSON.stringify(a), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
+
 describe('after Accept', () => {
   const press = async ($: Test$, w?: World) => {
     await startSession($)
@@ -2292,6 +2303,35 @@ describe('after Accept', () => {
     ])
     expect(ran(w, 'git', 'fetch')).toEqual([['git', 'fetch', 'upstream', 'main', '@/repo']])
     expect(prLane(w)).toHaveLength(1)
+  })
+
+  // ZK21KT: the remote is a Host of ~/.ssh/config, which gh and glab cannot reach.
+  test('origin behind an ssh alias: gh is asked for the address jaira roles forge gives, never the alias', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.ahead = 1
+    w.origin = 'github-jaira:acme/repo.git'
+    w.forgeSays = forgeAnswer({ forge: 'github', repo: 'https://github.com/acme/repo', host: '' })
+    await press($, w)
+    expect(ran(w, 'jaira', 'roles', 'forge')[0]).toEqual(['jaira', 'roles', 'forge', '--json', '@/repo'])
+    expect(ran(w, 'gh', 'repo')[0]?.[3]).toBe('https://github.com/acme/repo')
+    expect(prLane(w)).toHaveLength(1)
+  })
+
+  test('a GitLab of its own behind an ssh alias: glab is given the host with every repository', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.ahead = 1
+    w.forgeSays = forgeAnswer({ forge: 'gitlab', repo: 'https://gitlab.example.com/acme/repo', host: 'gitlab.example.com' })
+    await press($, w)
+    expect(ran(w, 'glab', 'mr')[0]?.slice(0, 5)).toEqual(['glab', 'mr', 'list', '--repo', 'https://gitlab.example.com/upstream/repo'])
+  })
+
+  test('jaira roles forge fails: the pull request stays unchecked, with its words', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.ahead = 1
+    w.forgeSays = { value: { exitCode: 2, stdout: '', stderr: 'jaira: unknown command "forge"', isStdoutTruncated: false, isStderrTruncated: false } }
+    await press($, w)
+    expect(ran(w, 'gh')).toEqual([])
+    expect(w.toasts.at(-1)).toContain('jaira roles forge: jaira: unknown command "forge"')
   })
 
   test('a worktree removed after done leaves its branch: the branch is found, checked out again beside the repo, and the pull request opens there', async ($, on) => {
@@ -7916,7 +7956,7 @@ describe('following a pull request (CRASZS)', () => {
       await startSession($)
       const pane = await pressAccept($, await $.ui.mount(BAND), 'MG677R')
       expect(ran(w, 'bash', SPAWN)).toEqual([])
-      expect(ran(w, 'jaira', 'roles')).toEqual([])
+      expect(ran(w, 'jaira', 'roles', 'list')).toEqual([])
       expect(moved(w)).toEqual([])
       // A gate's refusal is said in the Acceptance pane (2V50Y5), not the message pane.
       expect((await pane.findAll({ type: 'Text' })).map(x => x.text).join('\n')).toContain('criterion 1 is still open')
@@ -9204,47 +9244,16 @@ describe('what the person checks themselves', () => {
   })
 })
 
-// Every form git takes for a remote, taken apart as core/pr's parseRemote
-// does (XSGWPX): the user before the @ and the port are no part of the host.
-describe('parseRemote', () => {
-  const cases: [string, { host: string; repo: string } | undefined][] = [
-    ['https://github.com/me/jaira.git', { host: 'github.com', repo: 'me/jaira' }],
-    ['https://token@github.com/me/jaira.git/', { host: 'github.com', repo: 'me/jaira' }],
-    ['https://ghe.example.com:8443/team/app.git', { host: 'ghe.example.com', repo: 'team/app' }],
-    ['ssh://alice@ghe.example.com:2222/team/app.git', { host: 'ghe.example.com', repo: 'team/app' }],
-    ['git+ssh://git@GHE.Example.com/team/app', { host: 'ghe.example.com', repo: 'team/app' }],
-    ['git@github.com:me/jaira', { host: 'github.com', repo: 'me/jaira' }],
-    ['alice@ghe.example.com:team/app.git', { host: 'ghe.example.com', repo: 'team/app' }],
-    ['ghe.example.com:team/app.git', { host: 'ghe.example.com', repo: 'team/app' }],
-    ['git@gitlab.example.com:group/sub/project.git', { host: 'gitlab.example.com', repo: 'group/sub/project' }],
-    ['/srv/git/app.git', undefined],
-    ['C:/repos/app', undefined],
-    ['C:\\repos\\app', undefined],
-    ['https://ghe.example.com/app', undefined],
-    ['git@host:app.git', undefined],
-    ['file:///srv/git/app.git', undefined],
-  ]
-  for (const [url, want] of cases) {
-    test(url, () => {
-      expect(parseRemote(url)).toEqual(want)
-    })
-  }
-})
-
-// A host gh takes for github.com goes to gh as it is, with no host of its own.
-describe('ghRepoOf', () => {
-  const cases: [string, { repo: string; host?: string }][] = [
-    ['alice@ghe.example.com:team/app.git', { repo: 'ghe.example.com/team/app', host: 'ghe.example.com' }],
-    ['git@github.com:me/jaira.git', { repo: 'git@github.com:me/jaira.git' }],
-    ['ssh://git@ssh.github.com:443/me/jaira.git', { repo: 'ssh://git@ssh.github.com:443/me/jaira.git' }],
-    ['https://www.GitHub.com/me/jaira', { repo: 'https://www.GitHub.com/me/jaira' }],
-    ['/srv/git/app.git', { repo: '/srv/git/app.git' }],
-  ]
-  for (const [url, want] of cases) {
-    test(url, () => {
-      expect(ghRepoOf(url)).toEqual(want)
-    })
-  }
+describe('originOf and onHost', () => {
+  test('an answer without a forge or an origin is none', () => {
+    expect(originOf('{"forge":"github","repo":"r","host":""}')).toEqual({ on: 'github', repo: 'r', host: undefined })
+    for (const bad of ['', '{}', '{"forge":"gitea","repo":"r"}', '{"forge":"github","repo":""}']) expect(originOf(bad)).toBeUndefined()
+  })
+  test('the host goes the way each tool takes it', () => {
+    expect(onHost('github', 'o/r', undefined)).toBe('o/r')
+    expect(onHost('github', 'o/r', 'ghe.example.com')).toBe('ghe.example.com/o/r')
+    expect(onHost('gitlab', 'g/s/r', 'gitlab.example.com')).toBe('https://gitlab.example.com/g/s/r')
+  })
 })
 
 // AZ549X: accepted into a lane an agent works, the ticket goes to a worker the
