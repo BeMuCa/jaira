@@ -97,6 +97,21 @@ func TestAPhoneAndItsSessionEndInEveryProject(t *testing.T) {
 	}
 }
 
+// Removed while its decision is being checked: it is not handed out any more.
+func TestAPhoneRemovedDuringTheCheckDecidesNothing(t *testing.T) {
+	s, d, c := registered(t)
+	if err := s.Submit(d.Sign(d.Open(c.at.Add(time.Hour)), c.decision("a")), holds); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Take(func(phone.Decision) error { return s.Remove("iPhone") })
+	if got != nil || err != nil {
+		t.Fatalf("take = %+v, %v", got, err)
+	}
+	if rs, err := s.Records(); err != nil || rs[0].State != phone.Done || !strings.Contains(rs[0].Text, "not registered") {
+		t.Fatalf("records = %+v, %v", rs, err)
+	}
+}
+
 // older files phones where a jaira before this one kept them, each registered
 // by the code of its own project.
 func older(t *testing.T, home, at string, phones ...phone.Phone) string {
@@ -166,6 +181,10 @@ func TestPhonesOfEachProjectAreTakenOver(t *testing.T) {
 		}
 	}
 
+	if rs, err := s.Records(); err != nil || len(rs) != len(devices) {
+		t.Fatalf("records = %+v, %v", rs, err)
+	}
+
 	// Lost: the phone registered in two projects is gone with both passkeys,
 	// also where an older jaira wrote its file once more.
 	older(t, home, "repo/shop-1a2b3c4d", a)
@@ -192,6 +211,20 @@ func TestAnOlderFileThatCannotBeReadIsNotPassedOver(t *testing.T) {
 	for _, err := range []error{err, r.Remove("iPhone")} {
 		if err == nil || !strings.Contains(err.Error(), file) {
 			t.Errorf("err = %v, want one naming %s", err, file)
+		}
+	}
+	if err := os.WriteFile(file, []byte("[]"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Dir(file)
+	if err := os.Chmod(dir, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	// Neither root nor Windows is kept out by that.
+	if _, err := os.Stat(file); err != nil {
+		if err := r.Remove("iPhone"); err == nil || !strings.Contains(err.Error(), dir) {
+			t.Errorf("err = %v, want one naming %s", err, dir)
 		}
 	}
 	if _, err := (&phone.Registry{}).Phones(); err == nil {

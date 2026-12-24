@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -41,6 +40,8 @@ func (r *Registry) now() time.Time {
 }
 
 func (r *Registry) file(name string) string { return filepath.Join(r.Home, "phone", name) }
+
+var errNoHome = errors.New("this user has no home directory to keep phones in")
 
 func lockIn(dir string) (func(), error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -79,7 +80,7 @@ func writeFile(path string, v any) error {
 // elsewhere.
 func (r *Registry) lock() (func(), error) {
 	if r.Home == "" {
-		return nil, errors.New("this user has no home directory to keep phones in")
+		return nil, errNoHome
 	}
 	unlock, err := lockIn(filepath.Join(r.Home, "phone"))
 	if err != nil {
@@ -92,17 +93,50 @@ func (r *Registry) lock() (func(), error) {
 	return unlock, nil
 }
 
-// perProject lists where an older jaira kept each project's phones.
-func (r *Registry) perProject() []string {
-	var out []string
-	for _, at := range []string{"repo/*", "repo/*/boards/*", "state/*", "state/*/boards/*"} {
-		// Not filepath.Glob: Home may hold a character it reads as a pattern.
-		found, _ := fs.Glob(os.DirFS(r.Home), at+"/phone/phones.json")
-		for _, f := range found {
-			out = append(out, filepath.Join(r.Home, filepath.FromSlash(f)))
+// perProject lists where an older jaira kept each project's phones. A place
+// that cannot be looked into is an error, as it may hold some.
+func (r *Registry) perProject() ([]string, error) {
+	var dirs []string
+	for _, kind := range []string{"repo", "state"} {
+		projects, err := dirsIn(filepath.Join(r.Home, kind))
+		if err != nil {
+			return nil, err
+		}
+		dirs = append(dirs, projects...)
+		for _, p := range projects {
+			boards, err := dirsIn(filepath.Join(p, "boards"))
+			if err != nil {
+				return nil, err
+			}
+			dirs = append(dirs, boards...)
 		}
 	}
-	return out
+	var out []string
+	for _, d := range dirs {
+		f := filepath.Join(d, "phone", "phones.json")
+		switch _, err := os.Stat(f); {
+		case err == nil:
+			out = append(out, f)
+		case !errors.Is(err, os.ErrNotExist):
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// dirsIn lists the directories in dir, none where there is no dir.
+func dirsIn(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	var out []string
+	for _, e := range entries {
+		if e.IsDir() {
+			out = append(out, filepath.Join(dir, e.Name()))
+		}
+	}
+	return out, nil
 }
 
 // adopt takes over the phones an older jaira registered per project, and
@@ -110,9 +144,9 @@ func (r *Registry) perProject() []string {
 // the same reason one that cannot be read is an error and not passed over.
 // The caller holds the lock.
 func (r *Registry) adopt() error {
-	files := r.perProject()
-	if len(files) == 0 {
-		return nil
+	files, err := r.perProject()
+	if len(files) == 0 || err != nil {
+		return err
 	}
 	all, err := r.registered()
 	if err != nil {
@@ -143,7 +177,14 @@ func (r *Registry) adopt() error {
 
 // Phones lists the registered phones, the oldest first.
 func (r *Registry) Phones() ([]Phone, error) {
-	if r.Home == "" || len(r.perProject()) > 0 {
+	if r.Home == "" {
+		return nil, errNoHome
+	}
+	old, err := r.perProject()
+	if err != nil {
+		return nil, err
+	}
+	if len(old) > 0 {
 		unlock, err := r.lock()
 		if err != nil {
 			return nil, err

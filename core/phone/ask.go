@@ -106,15 +106,15 @@ func (s *Store) asks() ([]AskRecord, error) { return onFile[AskRecord](s, "asks"
 // each one once and its signature checked again. One that no longer holds is
 // closed with the reason, and the next is looked at.
 func (s *Store) TakeAsk() (*Ask, error) {
-	phones, err := s.Phones()
-	if err != nil {
-		return nil, err
-	}
 	unlock, err := s.lock()
 	if err != nil {
 		return nil, err
 	}
 	defer unlock()
+	phones, err := s.Phones()
+	if err != nil {
+		return nil, err
+	}
 	all, err := s.asks()
 	if err != nil {
 		return nil, err

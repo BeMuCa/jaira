@@ -1,6 +1,7 @@
 package phone
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"sort"
@@ -68,18 +69,22 @@ func (s *Store) Records() ([]Record, error) { return onFile[Record](s, "decision
 
 // onFile lists the records in dir, the oldest first.
 func onFile[T interface{ filed() (string, time.Time) }](s *Store, dir string) ([]T, error) {
-	files, err := filepath.Glob(s.path(dir, "*.json"))
-	if err != nil {
+	files, err := os.ReadDir(s.path(dir))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
 	var out []T
-	for _, f := range files {
+	for _, e := range files {
+		f := e.Name()
+		if filepath.Ext(f) != ".json" {
+			continue
+		}
 		var r T
-		if err := s.read(&r, dir, filepath.Base(f)); err != nil {
+		if err := s.read(&r, dir, f); err != nil {
 			return nil, err
 		}
 		// Named by its file: what a copy says about itself decides nothing.
-		if id, _ := r.filed(); id+".json" == filepath.Base(f) {
+		if id, _ := r.filed(); id+".json" == f {
 			out = append(out, r)
 		}
 	}
@@ -170,20 +175,24 @@ func (s *Store) Submit(in Signed, check Check) error {
 // is closed with the reason, and the next is looked at.
 func (s *Store) Take(check Check) (*Decision, error) {
 	for {
-		phones, err := s.Phones()
-		if err != nil {
+		// Not while the phones cannot be read: it would be closed for that.
+		if _, err := s.Phones(); err != nil {
 			return nil, err
 		}
 		r, err := s.takeOldest()
 		if r == nil || err != nil {
 			return nil, err
 		}
-		d, err := verify(r.Signed, s.Project, phones, s.now())
+		d, err := s.verifyNow(r.Signed)
 		if err == nil && (d.ID != r.ID || d.Ticket != r.Ticket) {
 			err = refuse("the file does not hold the decision it names")
 		}
 		if err == nil {
 			err = check(d)
+		}
+		// Again: check takes its time, and the phone may have been removed.
+		if err == nil {
+			_, err = s.verifyNow(r.Signed)
 		}
 		if err == nil {
 			return &d, nil
@@ -192,6 +201,15 @@ func (s *Store) Take(check Check) (*Decision, error) {
 			return nil, err
 		}
 	}
+}
+
+// verifyNow is verify with the phones registered at this moment.
+func (s *Store) verifyNow(in Signed) (Decision, error) {
+	phones, err := s.Phones()
+	if err != nil {
+		return Decision{}, err
+	}
+	return verify(in, s.Project, phones, s.now())
 }
 
 func (s *Store) takeOldest() (*Record, error) {

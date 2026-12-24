@@ -30,9 +30,9 @@ func phones() *phone.Registry {
 }
 
 // phonesOf is what phones asked for in the project s belongs to: one queue for
-// every worktree, so the cockpit finds what 'jaira web' filed whichever
-// checkout each runs in, and none for two boards. It goes by the name the page
-// has the project under, which every signature is over.
+// each project on the page, under the name it has there, which every signature
+// is over. A worktree counts as its main checkout, so its cockpit finds what
+// was filed there; where that has no board, each worktree is a project itself.
 func phonesOf(s *ticket.Store) *phone.Store {
 	return &phone.Store{Registry: phones(), Project: web.ProjectKey(project.Board(s.Root))}
 }
