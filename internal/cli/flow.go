@@ -222,8 +222,15 @@ one the real move would have returned.`,
 				return reportDryRun(cmd, env, t, to, gate.CheckAdvance(env, t, req), force)
 			}
 
+			// The field holds the last run only; the notes keep every lane's,
+			// which is what one model is compared with another by.
+			worked := ""
+			if by := strings.TrimSpace(executedBy); by != "" {
+				worked = fmt.Sprintf("worked: %s on %s", t.Status, by)
+			}
 			res, err := move.Move(s, env, t.ID, move.Request{
 				To:           to,
+				Note:         worked,
 				Actor:        identity(),
 				ActorAliases: identityAliases(),
 				Force:        force,
@@ -313,7 +320,7 @@ one the real move would have returned.`,
 	f.StringVar(&to, "to", "", "target lane (required)")
 	f.StringVar(&question, "question", "", "the question blocking progress, for the human lane")
 	f.StringVar(&reason, "reason", "", "what the ticket is waiting on, for the blocked lane")
-	f.StringVar(&executedBy, "executed-by", "", "model that performed this run; ownership stays with the assignee")
+	f.StringVar(&executedBy, "executed-by", "", "model and effort that worked the lane being left, e.g. \"sonnet-5-6 high\": the last one stays in the field, each is a note \"worked: <lane> on ...\"; ownership stays with the assignee")
 	f.StringVar(&what, "what", "", "outcome: what was changed")
 	f.StringVar(&why, "why", "", "outcome: why it was needed")
 	f.StringVar(&resolves, "resolves", "", "outcome: how the change satisfies the definition of done")
@@ -773,12 +780,13 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	tests, testsSource, _ := settings.TestsFor(s.Root)
 	always, _ := settings.TestsAlways(s.Root) // an error is in testsSource
 	testsRule := settings.TestsRule(tests, always)
-	// The model a tier runs on is the machine's setting, not the ticket's, so
-	// it is read here and carried beside the tier. A lane with no tier has no
-	// model to carry.
+	// The model a tier runs on is the board's or the machine's setting, not
+	// the ticket's, so it is read here and carried beside the tier. A lane with
+	// no tier has no model to carry.
 	var model settings.AgentModel
+	var modelSource string
 	if l.ModelTier != "" {
-		model, _ = settings.Load().ModelFor(l.ModelTier)
+		model, modelSource = settings.Load().ModelFor(s.Root, l.ModelTier)
 	}
 
 	if g.jsonOut {
@@ -841,6 +849,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 		if l.ModelTier != "" {
 			payload["model"] = model.Model
 			payload["effort"] = model.Effort
+			payload["model_source"] = modelSource
 		}
 		// The uncommitted half rides in a key of its own, and only when there
 		// is one: a key that is always there is read as a field, and an empty
@@ -875,7 +884,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	// reads the plain-text lane prompt rather than --json learns how to run
 	// the lane from this line and nowhere else.
 	head := fmt.Sprintf("tier: %s", dash(l.ModelTier))
-	if l.ModelTier != "" {
+	if model.Model != "" {
 		head = fmt.Sprintf("tier: %s (%s)", l.ModelTier, model)
 	}
 	if t.Mode != "" {

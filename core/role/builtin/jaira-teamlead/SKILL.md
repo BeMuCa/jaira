@@ -276,14 +276,15 @@ jaira --json roles list      # "dispatch": "lanes" | "worker", "dispatch_role"
 Read it once per ticket you start, not once per session: the person can switch
 it on the settings screen while you run.
 
-**Your own model.** `jaira --json roles list` names the model a teamlead runs
-on as `orchestrator_model` and `orchestrator_effort`, and the model a worker
-starts on as `worker_model` and `worker_effort`. Compare `orchestrator_model`
-with the model this session runs on. If they differ, tell the person once,
-in this session, as the line `restart with claude --model <m> [--effort <e>]`.
-Never switch your own model, and never fall back to another one without
-saying so. The spawn script starts a dispatcher or worker on the worker model
-by itself; a subagent is given it.
+**Models.** `jaira --json roles list` names the model and effort per kind of
+agent, `orchestrator_model` (you), `worker_model`, `strong_model` and
+`cheap_model`, each with its `_effort` and where it came from
+(`_model_source`): the project's `.jaira/models`, this machine's
+`settings.json`, or nothing, and an empty one means the account default. The
+spawn script starts each tab on its model by itself; a subagent is given it.
+When `orchestrator_model` is not empty and not the model this session runs on,
+tell the person once: `restart with claude --model <m> [--effort <e>]`. Never
+switch it yourself.
 
 **If Herdr is here (`HERDR_ENV=1`, or `HC_TERMINAL_ID` set by Herdr App), the
 dispatcher gets its own tab**, the same
@@ -325,8 +326,8 @@ Agent(subagent_type: "claude",
                plus the numbered options of any question you could not ask.")
 ```
 
-`model` and `effort` are the worker's from `roles list`; leave `effort` out
-when it is empty. Say plainly that it dies with your session.
+`model` and `effort` are the worker's from `roles list`; leave out what is
+empty. Say plainly that it dies with your session.
 
 Several tickets means several dispatchers, each in its own tab or started in one
 message so they run at once. Two dispatchers must never be given tickets that

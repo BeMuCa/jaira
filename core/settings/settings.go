@@ -150,8 +150,9 @@ type Settings struct {
 	Server json.RawMessage `json:"server,omitempty"`
 
 	// Models says which model, and at what effort, each kind of agent starts
-	// on. Read it through ModelFor.
-	Models map[string]AgentModel `json:"models,omitempty"`
+	// on. Only this machine's fallback, like ChatModel: a board that names its
+	// own in .jaira/models wins. Read it through ModelFor.
+	Models Models `json:"models,omitempty"`
 }
 
 // Server is the "server" entry, read.
@@ -310,9 +311,12 @@ func (s Settings) ChatModelFor(root string) (name, source string) {
 // modelName returns v trimmed, or "" when it is not a model name. spawn.sh
 // puts it into the command line a tab runs, so a value with anything but
 // letters, digits and . _ - [ ] is treated as unset rather than carried into
-// a shell.
+// a shell. Nor does a name start with a dash, which would read as a flag.
 func modelName(v string) string {
-	return word(v, "._-[]")
+	if v = word(v, "._-[]"); strings.HasPrefix(v, "-") {
+		return ""
+	}
+	return v
 }
 
 // word returns v trimmed when it holds nothing but ASCII letters, digits and

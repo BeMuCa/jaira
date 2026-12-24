@@ -84,10 +84,12 @@ neither, and tests_rule, the rule in words.
 
 And which model, at which effort, each agent starts on: the orchestrator (the
 teamlead), the worker (the session that carries a ticket through its lanes),
-and the strong and cheap lanes by their tier. These are the "models" entries in
-~/.jaira/settings.json; without them the teamlead and strong lanes run on opus,
-the worker and cheap lanes on haiku at high effort. Carried as
-orchestrator_model and orchestrator_effort, worker_model and worker_effort.
+and the strong and cheap lanes by their tier. The board's .jaira/models names
+them, one line each and committed, "worker sonnet high"; then "models" in
+settings.json on this machine; else the account default, an empty model. Cheap
+without an entry follows worker. Carried as orchestrator_model,
+orchestrator_effort and orchestrator_model_source, and the same for worker,
+strong and cheap.
 
 And who opens a pull request: "agent" when the board's .jaira/pr says so —
 an agent then opens it itself once every ticket on the branch is in done
@@ -131,10 +133,6 @@ source says so. Without any base the disk is read, and the source says that.`,
 			if err != nil {
 				return err
 			}
-			orch, _ := cur.ModelFor("orchestrator")
-			work, _ := cur.ModelFor("worker")
-			strong, _ := cur.ModelFor("strong")
-			cheap, _ := cur.ModelFor("cheap")
 			if g.jsonOut {
 				arr := make([]map[string]any, 0, len(roles))
 				for _, r := range roles {
@@ -143,7 +141,7 @@ source says so. Without any base the disk is read, and the source says that.`,
 						"files": r.Files,
 					})
 				}
-				return emit(w, map[string]any{
+				out := map[string]any{
 					"roles": arr, "dispatch": cur.DispatchMode(), "dispatch_role": cur.DispatchRole(),
 					"chat_model": chat, "chat_model_source": chatSource,
 					"python": py, "python_source": pySource,
@@ -155,9 +153,12 @@ source says so. Without any base the disk is read, and the source says that.`,
 						"machine": machine, "clone": clone,
 						"max_workers": maxWorkers, "refused": serverWhy,
 					},
-					"orchestrator_model": orch.Model, "orchestrator_effort": orch.Effort,
-					"worker_model": work.Model, "worker_effort": work.Effort,
-				})
+				}
+				for _, k := range settings.ModelKeys {
+					m, source := cur.ModelFor(root, k)
+					out[k+"_model"], out[k+"_effort"], out[k+"_model_source"] = m.Model, m.Effort, source
+				}
+				return emit(w, out)
 			}
 			fmt.Fprintf(w, "%-24s %s\n", "ID", "DESCRIPTION")
 			for _, r := range roles {
@@ -180,8 +181,10 @@ source says so. Without any base the disk is read, and the source says that.`,
 			case len(cur.Server) > 0:
 				fmt.Fprintf(w, "server: none for this project — %s\n", serverWhy)
 			}
-			fmt.Fprintf(w, "models: orchestrator %s, worker %s, strong %s, cheap %s (models in %s)\n",
-				orch, work, strong, cheap, settings.Path())
+			for _, k := range settings.ModelKeys {
+				m, source := cur.ModelFor(root, k)
+				fmt.Fprintf(w, "%s model: %s (%s)\n", k, m, source)
+			}
 			return nil
 		},
 	}

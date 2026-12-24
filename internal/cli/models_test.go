@@ -7,59 +7,98 @@ import (
 	"testing"
 )
 
-// A lane's --for-lane payload names the model its tier runs on, from settings:
-// review is strong and runs on opus at the default, in-progress is cheap and
-// runs on haiku at high effort. A settings.json entry replaces the tier's model.
+func writeBoardModels(t *testing.T, dir, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, ".jaira", "models"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A lane's --for-lane payload names the model its tier runs on: none without a
+// setting, the machine's settings.json, and before it the board's
+// .jaira/models. The review stays on strong while the worker has a smaller one.
 func TestForLaneCarriesTheTierModel(t *testing.T) {
 	lanesTestCatalogue(t)
 	t.Setenv("JAIRA_DEFAULT_BOARD", filepath.Join(t.TempDir(), "none.md"))
 	home := t.TempDir()
 	t.Setenv("JAIRA_HOME", home)
 	dir, h := newModeTicket(t)
-
-	review := jsonCLI(t, dir, "show", h, "--for-lane", "review")
-	if review["model_tier"] != "strong" || review["model"] != "opus" || review["effort"] != "" {
-		t.Errorf("review --json: tier=%v model=%v effort=%v, want strong/opus/empty", review["model_tier"], review["model"], review["effort"])
+	check := func(lane, model, effort, source string) {
+		t.Helper()
+		got := jsonCLI(t, dir, "show", h, "--for-lane", lane)
+		if src, _ := got["model_source"].(string); got["model"] != model || got["effort"] != effort || !strings.Contains(src, source) {
+			t.Errorf("%s: model=%v effort=%v (%v), want %q %q from %s", lane, got["model"], got["effort"], got["model_source"], model, effort, source)
+		}
 	}
-	progress := jsonCLI(t, dir, "show", h, "--for-lane", "in-progress")
-	if progress["model"] != "haiku" || progress["effort"] != "high" {
-		t.Errorf("in-progress --json: model=%v effort=%v, want haiku/high", progress["model"], progress["effort"])
-	}
+	check("review", "", "", "nothing configured")
+	check("in-progress", "", "", "nothing configured")
 
-	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"models":{"strong":{"model":"sonnet","effort":"high"}}}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"models":{"strong":{"model":"opus","effort":"high"},"worker":{"model":"haiku"}}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	review = jsonCLI(t, dir, "show", h, "--for-lane", "review")
-	if review["model"] != "sonnet" || review["effort"] != "high" {
-		t.Errorf("review with settings models.strong: model=%v effort=%v, want sonnet/high", review["model"], review["effort"])
-	}
+	check("review", "opus", "high", "settings.json")
+	check("in-progress", "haiku", "", "settings.json")
+
+	writeBoardModels(t, dir, "worker sonnet high\n")
+	check("review", "opus", "high", "settings.json")
+	check("in-progress", "sonnet", "high", ".jaira/models")
 
 	out, err := runCLI(t, dir, "show", h, "--for-lane", "review")
 	if err != nil {
 		t.Fatalf("show --for-lane review: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "tier: strong (sonnet high)") {
+	if !strings.Contains(out, "tier: strong (opus high)") {
 		t.Errorf("plain-text head does not name the model:\n%s", out)
 	}
 }
 
-// roles list tells a teamlead which model it runs on and which its workers
-// start on, so it can say so when they differ from the session it is in.
-func TestRolesListCarriesTheOrchestratorAndWorkerModel(t *testing.T) {
+// roles list names all four entries and where each came from, and validate
+// names a line of .jaira/models that does not count.
+func TestRolesListAndValidateReadTheBoardModels(t *testing.T) {
+	lanesTestCatalogue(t)
+	t.Setenv("JAIRA_DEFAULT_BOARD", filepath.Join(t.TempDir(), "none.md"))
 	t.Setenv("JAIRA_HOME", t.TempDir())
-	dir := t.TempDir()
+	dir, _ := newModeTicket(t)
 
 	got := jsonCLI(t, dir, "roles", "list")
-	if got["orchestrator_model"] != "opus" || got["orchestrator_effort"] != "" ||
-		got["worker_model"] != "haiku" || got["worker_effort"] != "high" {
-		t.Errorf("roles list --json: %v, want orchestrator opus, worker haiku high", got)
+	for _, k := range []string{"orchestrator", "worker", "strong", "cheap"} {
+		if got[k+"_model"] != "" || got[k+"_effort"] != "" || got[k+"_model_source"] != "nothing configured" {
+			t.Errorf("%s without a setting: %v %v (%v)", k, got[k+"_model"], got[k+"_effort"], got[k+"_model_source"])
+		}
 	}
-
+	writeBoardModels(t, dir, "worker sonnet high\nstrong x;rm\n")
+	got = jsonCLI(t, dir, "roles", "list")
+	if got["worker_model"] != "sonnet" || got["worker_effort"] != "high" || got["cheap_model"] != "sonnet" || got["strong_model"] != "" {
+		t.Errorf("with .jaira/models: %v", got)
+	}
 	out, err := runCLI(t, dir, "roles", "list")
-	if err != nil {
-		t.Fatalf("roles list: %v\n%s", err, out)
+	if err != nil || !strings.Contains(out, "worker model: sonnet high (from .jaira/models, shared with the board)") {
+		t.Errorf("roles list does not name the worker's model: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "models: orchestrator opus, worker haiku high, strong opus, cheap haiku high (models in ") {
-		t.Errorf("roles list does not name the models:\n%s", out)
+	out, err = runCLI(t, dir, "validate")
+	if err != nil || !strings.Contains(out, `line 2: "x;rm" is no model name`) {
+		t.Errorf("validate does not name the bad line: %v\n%s", err, out)
+	}
+}
+
+// Every move that says what worked the lane leaves a note naming the lane it
+// left; a move that does not say leaves none.
+func TestMoveNotesWhichModelWorkedTheLane(t *testing.T) {
+	lanesTestCatalogue(t)
+	t.Setenv("JAIRA_DEFAULT_BOARD", filepath.Join(t.TempDir(), "none.md"))
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	dir, h := newModeTicket(t)
+	from := jsonCLI(t, dir, "show", h)["status"].(string)
+	for _, args := range [][]string{
+		{"move", h, "--to", "blocked", "--reason", "x", "--executed-by", "sonnet-5-6 high", "--force"},
+		{"move", h, "--to", from, "--force"},
+	} {
+		if out, err := runCLI(t, dir, args...); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+	body := jsonCLI(t, dir, "show", h)["body"].(string)
+	if !strings.Contains(body, "worked: "+from+" on sonnet-5-6 high") || strings.Count(body, "worked: ") != 1 {
+		t.Errorf("want one note for %s:\n%s", from, body)
 	}
 }

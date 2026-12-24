@@ -1,27 +1,38 @@
 package settings
 
-import "strings"
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/BeMuCa/jaira/core/ticket"
+)
 
 // AgentModel is the model an agent is started on and the effort it runs at.
-// Model is an alias (opus, sonnet, haiku); Effort is low, medium, high, xhigh,
-// max, or "" for the model's own default.
+// Model is what 'claude --model' takes, an alias (opus, sonnet, haiku) or a
+// full id; Effort is low, medium, high, xhigh, max, or "" for the model's own
+// default. An empty Model is no choice: no --model at all, the account default.
 type AgentModel struct {
 	Model  string `json:"model,omitempty"`
 	Effort string `json:"effort,omitempty"`
 }
 
-// DefaultModels is what an agent starts on when settings.json names nothing for
-// its key: the teamlead on opus, workers and cheap lanes on haiku at high
-// effort, strong lanes on opus.
-var DefaultModels = map[string]AgentModel{
-	"orchestrator": {Model: "opus"},
-	"worker":       {Model: "haiku", Effort: "high"},
-	"strong":       {Model: "opus"},
-	"cheap":        {Model: "haiku", Effort: "high"},
-}
+// The kinds of agent a model can be named for.
+const (
+	ModelOrchestrator = "orchestrator" // the teamlead
+	ModelWorker       = "worker"       // the session that carries a ticket through its lanes
+	ModelStrong       = "strong"       // the lanes of tier strong, the review among them
+	ModelCheap        = "cheap"        // the lanes of tier cheap
+)
 
-// ModelChoices are the values the settings screen steps through, after the
-// default. Anything else is written by hand.
+// ModelKeys are those kinds in the order they are listed.
+var ModelKeys = []string{ModelOrchestrator, ModelWorker, ModelStrong, ModelCheap}
+
+// ModelChoices are the values the settings screen steps through, after none.
+// Anything else is written by hand.
 var ModelChoices = []AgentModel{
 	{Model: "opus"}, {Model: "opus", Effort: "high"},
 	{Model: "sonnet"}, {Model: "sonnet", Effort: "high"},
@@ -29,28 +40,148 @@ var ModelChoices = []AgentModel{
 }
 
 // String is the model and the effort in words a person can type: "opus",
-// "haiku high".
+// "haiku high"; "account default" for no model.
 func (m AgentModel) String() string {
-	if m.Effort == "" {
+	switch {
+	case m.Model == "":
+		return "account default"
+	case m.Effort == "":
 		return m.Model
 	}
 	return m.Model + " " + m.Effort
 }
 
-// ModelFor returns the model an agent of key starts on, and where it came from
-// in words a person can read. A key that is not in DefaultModels is read as
-// worker. An entry in Models whose model is a valid name wins whole; anything
-// else falls back to the default.
-func (s Settings) ModelFor(key string) (m AgentModel, source string) {
-	if _, ok := DefaultModels[key]; !ok {
-		key = "worker"
+// Models is the "models" entry of settings.json, by kind of agent.
+type Models map[string]AgentModel
+
+// UnmarshalJSON takes {"worker": {"model": "sonnet", "effort": "high"}} and the
+// short form {"worker": "sonnet high"}. A value of any other shape is read as
+// none rather than failing the whole file, as Language does.
+func (m *Models) UnmarshalJSON(b []byte) error {
+	*m = nil
+	var raw map[string]json.RawMessage
+	if json.Unmarshal(b, &raw) != nil {
+		return nil
 	}
-	if e, ok := s.Models[key]; ok {
-		if name := modelName(e.Model); name != "" {
-			return AgentModel{Model: name, Effort: effortName(e.Effort)}, "from settings.json on this machine"
+	for key, v := range raw {
+		var e AgentModel
+		var short string
+		if json.Unmarshal(v, &short) == nil {
+			if f := strings.Fields(short); len(f) == 1 || len(f) == 2 {
+				e.Model = f[0]
+				e.Effort = strings.Join(f[1:], "")
+			}
+		} else if json.Unmarshal(v, &e) != nil {
+			e = AgentModel{}
+		}
+		if e.Model == "" {
+			continue
+		}
+		if *m == nil {
+			*m = Models{}
+		}
+		(*m)[key] = e
+	}
+	return nil
+}
+
+// BoardModelsPath is where the board at root names the models its agents start
+// on: one line per kind of agent, "<kind> <model> [<effort>]", blank lines and
+// # comments left out. A line each, because that is what git merges.
+func BoardModelsPath(root string) string {
+	return filepath.Join(root, ticket.DirName, "models")
+}
+
+// BoardModels returns what the board at root names, and what is wrong with the
+// file, one sentence each. A line that names no kind of agent or no model name
+// counts as absent; an effort that is none is dropped and the model kept; of
+// two lines for one kind the first counts.
+func BoardModels(root string) (Models, []string) {
+	b, err := os.ReadFile(BoardModelsPath(root))
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, []string{fmt.Sprintf("cannot be read, so no entry applies: %v", err)}
+	}
+	m := Models{}
+	var bad []string
+	for i, line := range strings.Split(strings.TrimPrefix(string(b), "\uFEFF"), "\n") {
+		line, _, _ = strings.Cut(line, "#")
+		f := strings.Fields(line)
+		if len(f) == 0 {
+			continue
+		}
+		say := func(format string, a ...any) {
+			bad = append(bad, fmt.Sprintf("line %d: ", i+1)+fmt.Sprintf(format, a...))
+		}
+		if !slices.Contains(ModelKeys, f[0]) {
+			say("%q is none of %s; the line is ignored", f[0], strings.Join(ModelKeys, ", "))
+			continue
+		}
+		if len(f) < 2 || len(f) > 3 {
+			say("%s takes a model and an optional effort, as in \"%s sonnet high\"; the line is ignored", f[0], f[0])
+			continue
+		}
+		if modelName(f[1]) == "" {
+			say("%q is no model name; the line is ignored", f[1])
+			continue
+		}
+		if _, twice := m[f[0]]; twice {
+			say("%s is named twice; the first line counts", f[0])
+			continue
+		}
+		e := AgentModel{Model: f[1]}
+		if len(f) == 3 {
+			if e.Effort = effortName(f[2]); e.Effort == "" {
+				say("%q is no effort (low, medium, high, xhigh, max); %s runs without one", f[2], f[1])
+			}
+		}
+		m[f[0]] = e
+	}
+	return m, bad
+}
+
+// ModelFor returns the model an agent of kind key starts on, on the board at
+// root, and where it came from in words a person can read: the board's
+// .jaira/models first, then this machine's settings.json, else no model, the
+// account default. An entry counts whole: one without an effort does not take
+// the other place's. root may be "" outside any board.
+//
+// cheap without an entry follows worker in the same place, so a project that
+// names only its worker's model has every lane that needs no strong model on
+// it. strong never does: the review is worth nothing on the model it checks.
+// A tier that is none of the kinds is read as cheap.
+func (s Settings) ModelFor(root, key string) (m AgentModel, source string) {
+	keys := []string{key}
+	if key != ModelOrchestrator && key != ModelWorker && key != ModelStrong {
+		keys = []string{ModelCheap, ModelWorker}
+	}
+	var board Models
+	if root != "" {
+		board, _ = BoardModels(root)
+	}
+	for _, place := range []struct {
+		models Models
+		source string
+	}{
+		{board, "from .jaira/models, shared with the board"},
+		{s.Models, "from settings.json on this machine"},
+	} {
+		for _, k := range keys {
+			e := place.models[k]
+			name := modelName(e.Model)
+			if name == "" {
+				continue
+			}
+			src := place.source
+			if k != keys[0] {
+				src += ", as the worker"
+			}
+			return AgentModel{Model: name, Effort: effortName(e.Effort)}, src
 		}
 	}
-	return DefaultModels[key], "the default"
+	return AgentModel{}, "nothing configured"
 }
 
 // effortName returns v trimmed when it is an effort level, or "" when it is not.

@@ -359,15 +359,15 @@ func TestSettingsEnterStepsTheModels(t *testing.T) {
 		m.key(key("j"))
 	}
 	screen := func() string { return stripANSI(m.settingsScreen.render(150, 32)) }
-	if got := rowOf(screen(), "Orchestrator model"); !strings.HasSuffix(got, "Orchestrator model  opus (default)") {
+	if got := rowOf(screen(), "Orchestrator model"); !strings.HasSuffix(got, "Orchestrator model  account default — nothing configured") {
 		t.Fatalf("the orchestrator row does not show the default:\n%s", screen())
 	}
-	if got := rowOf(screen(), "Worker model"); !strings.HasSuffix(got, "Worker model  haiku high (default)") {
+	if got := rowOf(screen(), "Worker model"); !strings.HasSuffix(got, "Worker model  account default — nothing configured") {
 		t.Fatalf("the worker row does not show the default:\n%s", screen())
 	}
 	for _, c := range settings.ModelChoices {
 		m.key(key("enter"))
-		if got := rowOf(screen(), "Orchestrator model"); !strings.HasSuffix(got, "Orchestrator model  "+c.String()) {
+		if got := rowOf(screen(), "Orchestrator model"); !strings.HasSuffix(got, "Orchestrator model  "+c.String()+" — from settings.json on this machine") {
 			t.Fatalf("after enter, the row does not read %q:\n%s", c, screen())
 		}
 		if got := settings.Load().Models["orchestrator"]; got != c {
@@ -375,7 +375,7 @@ func TestSettingsEnterStepsTheModels(t *testing.T) {
 		}
 	}
 	m.key(key("enter"))
-	if got := rowOf(screen(), "Orchestrator model"); !strings.HasSuffix(got, "Orchestrator model  opus (default)") {
+	if got := rowOf(screen(), "Orchestrator model"); !strings.HasSuffix(got, "Orchestrator model  account default — nothing configured") {
 		t.Fatalf("the step past the last choice does not restore the default:\n%s", screen())
 	}
 	if got := settings.Load().Models; len(got) != 0 {

@@ -503,11 +503,8 @@ func (s *settingsScreen) render(width, height int) string {
 // modelValue is one model row's value: the model and effort the agent starts
 // on, and "(default)" when settings.json does not name it.
 func (s *settingsScreen) modelValue(key string) string {
-	m, src := s.models.ModelFor(key)
-	if src == "the default" {
-		return m.String() + " (default)"
-	}
-	return m.String()
+	m, src := s.models.ModelFor(s.root, key)
+	return m.String() + " — " + src
 }
 
 // logbookValue is the logbook-days row's value: the number being typed while

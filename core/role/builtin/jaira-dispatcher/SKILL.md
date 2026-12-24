@@ -393,8 +393,9 @@ Say which one you took. The human needs to know whether the workers outlive you.
    actually running.
 
 3. **Subagents** — neither of the above. `Agent` per lane, with `model` and
-   `effort` from that lane's `--for-lane` payload (leave `effort` out when it is
-   empty); run-lane.sh and spawn.sh already pick them under Herdr. They die with
+   `effort` from that lane's `--for-lane` payload (leave out what is empty, but
+   when you run on `worker_model` of `jaira roles list --json` and a strong lane
+   names no model, pass `model: opus`: without one the agent gets yours); run-lane.sh and spawn.sh already pick them under Herdr. They die with
    you, and so does their work in flight, so say that upfront and do not start a
    second ticket on them.
 

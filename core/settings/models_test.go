@@ -1,0 +1,126 @@
+package settings_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/BeMuCa/jaira/core/settings"
+)
+
+func boardWithModels(t *testing.T, content string) string {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".jaira"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings.BoardModelsPath(root), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+// Without any setting no agent has a model: everything starts on the account
+// default, and no worker changes to another model by itself.
+func TestModelsNothingConfigured(t *testing.T) {
+	for name, root := range map[string]string{
+		"no board": "", "no file": t.TempDir(), "empty file": boardWithModels(t, ""),
+		"only comments": boardWithModels(t, "# worker sonnet\n\n"),
+	} {
+		for _, key := range append([]string{"no-such-tier"}, settings.ModelKeys...) {
+			if m, src := (settings.Settings{}).ModelFor(root, key); m != (settings.AgentModel{}) || src != "nothing configured" {
+				t.Errorf("%s, %s: %q (%s), want no model", name, key, m, src)
+			}
+		}
+	}
+}
+
+// The board's entry goes before the machine's and counts whole; what the board
+// does not name comes from the machine. cheap follows worker in the same place,
+// strong never does.
+func TestModelsBoardBeforeMachine(t *testing.T) {
+	root := boardWithModels(t, "\uFEFF# trial\r\nworker sonnet\r\norchestrator claude-opus-5-6[1m] xhigh # teamlead\r\n")
+	s := settings.Settings{Models: settings.Models{
+		"worker": {Model: "haiku", Effort: "high"},
+		"cheap":  {Model: "haiku"},
+	}}
+	check := func(root, key, want, from string) {
+		t.Helper()
+		if m, src := s.ModelFor(root, key); m.String() != want || !strings.Contains(src, from) {
+			t.Errorf("%s: %q (%s), want %q from %s", key, m, src, want, from)
+		}
+	}
+	check(root, "worker", "sonnet", ".jaira/models")
+	check(root, "cheap", "sonnet", ".jaira/models, shared with the board, as the worker")
+	check(root, "orchestrator", "claude-opus-5-6[1m] xhigh", ".jaira/models")
+	check(root, "strong", "account default", "nothing configured")
+	check("", "worker", "haiku high", "settings.json")
+	s.Models["strong"] = settings.AgentModel{Model: "opus"}
+	check(root, "strong", "opus", "settings.json")
+	if _, bad := settings.BoardModels(root); len(bad) != 0 {
+		t.Errorf("a sound file is reported: %q", bad)
+	}
+}
+
+// What is no kind of agent, no model or no effort never comes out of ModelFor,
+// and BoardModels says so.
+func TestModelsRejectBadValues(t *testing.T) {
+	for _, c := range []struct{ line, want, says string }{
+		{"worker x;rm", "account default", "no model name"},
+		{"worker $(id)", "account default", "no model name"},
+		{"worker --dangerously-skip-permissions", "account default", "no model name"},
+		{"worker sonnet huge", "sonnet", "no effort"},
+		{"worker", "account default", "takes a model"},
+		{"worker sonnet high now", "account default", "takes a model"},
+		{"worker: sonnet", "account default", "is none of"},
+		{"worker sonnet\nworker haiku", "sonnet", "named twice"},
+	} {
+		root := boardWithModels(t, c.line+"\n")
+		if m, _ := (settings.Settings{}).ModelFor(root, "worker"); m.String() != c.want {
+			t.Errorf("%q: %q, want %q", c.line, m, c.want)
+		}
+		if _, bad := settings.BoardModels(root); len(bad) != 1 || !strings.Contains(bad[0], c.says) {
+			t.Errorf("%q: reported %q, want one that says %q", c.line, bad, c.says)
+		}
+	}
+	unreadable := t.TempDir()
+	if err := os.MkdirAll(settings.BoardModelsPath(unreadable), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if m, bad := settings.BoardModels(unreadable); len(m) != 0 || len(bad) != 1 {
+		t.Errorf("unreadable: %v %q", m, bad)
+	}
+	s := settings.Settings{Models: settings.Models{"worker": {Model: "x;rm"}, "strong": {Model: "opus", Effort: "huge"}}}
+	if m, _ := s.ModelFor("", "worker"); m.Model != "" {
+		t.Errorf("settings.json, bad model: %q", m)
+	}
+	if m, _ := s.ModelFor("", "strong"); m.String() != "opus" {
+		t.Errorf("settings.json, bad effort: %q, want opus", m)
+	}
+}
+
+// A "models" of the wrong shape costs none of the settings beside it, and the
+// short form reads like a line of .jaira/models.
+func TestModelsOfAnyShapeKeepTheOtherSettings(t *testing.T) {
+	for _, c := range []struct{ models, want string }{
+		{`"sonnet"`, "account default"},
+		{`[1]`, "account default"},
+		{`{"worker": 3, "strong": {"model": 4}}`, "account default"},
+		{`{"worker": "sonnet high", "strong": 1}`, "sonnet high"},
+		{`{"worker": {"model": "haiku", "effort": "low"}}`, "haiku low"},
+	} {
+		home := t.TempDir()
+		t.Setenv("JAIRA_HOME", home)
+		if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"remote":"upstream","models":`+c.models+`}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		s := settings.Load()
+		if s.Remote != "upstream" {
+			t.Errorf("%s: the remote beside it is lost", c.models)
+		}
+		if m, _ := s.ModelFor("", "worker"); m.String() != c.want {
+			t.Errorf("%s: worker %q, want %q", c.models, m, c.want)
+		}
+	}
+}

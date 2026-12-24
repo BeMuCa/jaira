@@ -86,6 +86,10 @@ esac
 			`{}`, "", "&& claude"},
 		{"a model or effort that is no name or level is dropped", "review",
 			`{}`, `{"model":"x;rm -rf ~","effort":"huge"}`, "&& claude"},
+		{"a model that reads as a flag is dropped", "worker",
+			`{"worker_model":"--dangerously-skip-permissions"}`, "", "&& claude"},
+		{"a worker with nothing configured keeps the account default", "worker",
+			`{"worker_model":"","worker_effort":""}`, "", "&& claude"},
 		{"pr starts on none", "pr",
 			`{"worker_model":"sonnet"}`, "", "&& claude"},
 	} {
