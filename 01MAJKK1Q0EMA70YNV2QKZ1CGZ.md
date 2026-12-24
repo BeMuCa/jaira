@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:27:54Z
+updated-at: 2026-12-24T00:29:18Z
 updated-by: Sascha
 claimed-by: NX2CFP-778627
 claimed-at: 2026-12-24T00:02:36Z
@@ -35,6 +35,7 @@ back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "Gelesen: ganzer Diff. Entfernt schon in der Critique-Runde: reasonText/dodText/huntText (doppelt zu texts.ts). Bewusst gelassen: die LANES-Vorlage steht in waiting.test.ts und decide.test.ts je einmal (zwei Tests, kein gemeinsamer Ort); phonetest schreibt die unterschriebenen Texte ein zweites Mal aus - absichtlich, damit eine Aenderung auf nur einer Seite auffaellt; EpicS-Handler ohne Groessengrenze sind alt."
+test-verdict: "fail: die Suiten sind gruen (Go, -race, Seite 61, Cockpit 1255, Manifest, dist), aber zwei kleine Kanten der Bug-Jagd werden in dieser Runde gleich geschlossen"
 ---
 
 # jaira web: Execute auf der Handy-Seite, mit Face ID unterschrieben und vom Cockpit ausgefuehrt
