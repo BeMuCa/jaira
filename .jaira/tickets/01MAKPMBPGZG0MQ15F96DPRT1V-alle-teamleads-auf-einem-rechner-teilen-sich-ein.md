@@ -1,7 +1,7 @@
 ---
 id: 01MAKPMBPGZG0MQ15F96DPRT1V
 title: Alle Teamleads auf einem Rechner teilen sich eine Worker-Grenze und eine Schlange fuer schwere Tests
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -25,21 +25,15 @@ related:
   - 01M5MNX3NGYBHKCQ2YBQ4N1B66
 commits: []
 created-at: 2026-12-24T09:38:03Z
-updated-at: 2026-12-24T18:02:47Z
+updated-at: 2026-12-24T18:03:31Z
 updated-by: Sascha
 claimed-by: NVV6MG-2674782
 claimed-at: 2026-12-24T17:32:42Z
 outcome-what: "max-workers in ~/.jaira/settings.json limits the tickets with an open agent over all repositories, tabs opened before the limit included; spawn.sh refuses with exit 3 'no room'. 'jaira queue run <command>' runs heavy commands one at a time, 'jaira queue [--json]' shows the line. reap.sh closes a worker's tab whose question waited longer than the cache window. This round: after a stop everything left gets SIGTERM after 1.5 s and SIGKILL after 10; Ctrl-\\ is a stop like the others, exit 131, no stack dump, also while waiting; a child that left its parent just before the stop is found by a mark in its environment. Checked: concurrency (two empty looks before the turn ends), error paths (kill -9, tab closed), input (signals ignored or handled), permissions (only own processes' environment is read)."
 outcome-why: Two teamleads overloaded a 4-core server and had to agree on load by message; the person asked for the open edges of the review to be closed.
 outcome-resolves: "Teamleads on one machine share its load through files and locks under ~/.jaira, without messages; DoD 12-15 are tested on Linux, DoD 6 waits for the CI of the pull request."
-review-summary: "Full review of the whole change (it touches locks and a parser), with the three give-back points checked. Two things share a computer between teamleads now, through files and kernel locks under ~/.jaira, without a service. 1) \"max-workers\" in settings.json limits how many tickets have an agent open, over all repositories: spawn.sh counts and takes a place under one lock, refuses with exit 3 'no room' and names who holds the places; a place is free again when the tab or its claude is gone or the ticket is done; lane agents of a ticket that has a place are never refused. 2) 'jaira queue run <command>' runs one heavy command at a time at low priority and passes its output and exit code on; 'jaira queue' shows who runs and who waits. Any stop of 'queue run' (Ctrl-C, SIGTERM, closed tab, kill -9) ends everything the command started, and until that is gone the turn stays taken and is shown. Also, reap.sh closes the tab of a worker whose question had no answer for an hour. Role texts, docs and the release note say so."
-review-gaps: |-
-  note: edge: core/queue/run_unix.go endTree - after Ctrl-C at a terminal, whatever is in the terminal's process group and ignores SIGINT, as background jobs of a shell script do, gets no SIGTERM, only SIGKILL after ten seconds, so its cleanup never runs and the turn is held that long; the same for a command that handles SIGINT when somebody sends SIGINT to "queue run" itself at a terminal (both reproduced: 10.0 s, the second exits 137); nothing survives; fix: send SIGTERM to what is still there after a second or two
-  note: edge: core/queue/run_unix.go Run - SIGQUIT (Ctrl-\) is not caught, so "queue run" prints a Go stack dump of its own and exits 2 instead of 131; the command is still ended by the guard and the queue is free (reproduced); fix: handle it like the other three signals
-  note: limit: DoD 6 is open - only Linux ran; macOS and Windows pass go vet here and their tests run in the CI of the pull request, which the maintainer opens
-  note: limit: only tabs started since the limit was set are counted, as spawn.sh --help says
-  note: limit: at a terminal, a child with a process group of its own that started less than a second before the stop is not found and runs on, as docs/COMMANDS.md says
-  note: limit: a command under "queue run" cannot live on after Ctrl-C, even if it handles it: Ctrl-C is a stop like any other, decided on the ticket
+review-summary: "none"
+review-gaps: "left: the look at the process tree every second beside the environment mark (macOS needs it); two place files for one tab (own and adopted) count once by ticket. Removed: the places() test helper, replaced by closeTabs."
 test-verdict: "pass: on the committed tree TestQueue* and TestEveryCommandIsDocumented green, vet for linux/darwin/windows clean; core/settings, core/shipped green at aa8e5441d and TestWorkerLimit* at 49fef89de, their code unchanged since. By hand on a pty: Ctrl-C ends 'timeout 60 sleep' and a setsid child in 0.2 s, exit 130; every stop tried with and without a terminal; a plain exit 255 leaves the background process alone. DoD 6 open: macOS and Windows not run"
 hunt-verdict: "pass: bughunt done at 893fad239, 0 blocker, 1 change edge (after Ctrl-C a background job that ignores SIGINT gets no SIGTERM, only the kill after ten seconds; note), 0 pre-existing"
 round: 8
@@ -211,3 +205,4 @@ Recommendation: 1 - блокеров нет, тикет можно принят�
 - **2026-12-24 17:31 · Sascha** — Given back from signoff (Alex 2026-12-24): fix all open notes of the review. The four that code can fix are now definition-of-done items. Two stay on purpose: macOS and Windows need the CI of a pull request (DoD 6), and Ctrl-C ends a command under 'queue run' (a stop is a stop). feat/wctrbp builds on this branch and changes core/queue/run_unix.go too: keep the change small and tell the teamlead the commit, WCTRBP merges it.
 - **2026-12-24 17:46 · Sascha** — decision (worker 2026-12-24), how the four open items are closed: 1) after a stop everything that has not had SIGTERM gets it 1.5 s later; exception: a helper that a process started after the stop while cleaning up is left to it until the ten seconds are over, or 'docker compose down' in a trap would be cut off. 2) every run marks the environment of its command (JAIRA_QUEUE_RUN); after a stop processes are searched by that mark too, until two looks find nobody. So a daemon the stopped run left behind ends too. macOS hides the environment of its own programs, those are found only through the process tree. 3) spawn.sh keeps the list of repositories in ~/.jaira/workers/repos, also without a limit, and with a limit reads the tab records reap.sh already uses; a repository where nothing was started since this version is not seen.
 - **2026-12-24 17:46 · Sascha** — waiting: tests of core/role and internal/cli behind other teams' runs in heavy (own background runs) since 17:46
+- **2026-12-24 18:03 · Sascha** — critique, eighth pass over 893fad239..HEAD: nothing to send back. The environment mark does not replace the look every second at a terminal: macOS hides the environment of its own programs, so both stay.

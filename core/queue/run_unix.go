@@ -46,7 +46,8 @@ const markEnv = "JAIRA_QUEUE_RUN"
 // slot is nil inside another run. At a terminal the command stays in the group
 // the terminal sends Ctrl-C to, which it could not read from otherwise. What the
 // terminal sends ends the command at the same moment as it gets here, too late
-// to read the tree, so there the tree is read every second and remembered.
+// to read the tree, so there the tree is read every second and remembered, for
+// what marked cannot see.
 func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 	sigs := make(chan os.Signal, 4)
 	defer signal.Stop(sigs)
