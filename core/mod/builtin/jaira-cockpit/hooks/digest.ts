@@ -34,19 +34,13 @@ export function ticketOf(text: string): string | undefined {
   return best
 }
 
-// The ticket a worker's session name carries: it is titled after the line that
-// started it ("Jaira-worker KTASHP question routing", "FSMPVV jaira-worker").
-// Only beside that role: any other name may hold a word that merely looks like
-// a handle (SHA256), or a ticket its session talks about and does not carry.
-// In small letters a handle needs its digit, or "jaira-worker review" has one.
-const ROLE = 'jaira-(?:worker|dispatcher|role-lane)'
-const CARRIED = [new RegExp(`\\b${ROLE}\\s+([0-9a-z]{6})\\b`, 'i'), new RegExp(`\\b([0-9a-z]{6})\\s+${ROLE}\\b`, 'i')]
-const IS_HANDLE = new RegExp(`^${HANDLE}$`)
-export function ticketOfName(name: string): string | undefined {
-  return CARRIED
-    .map(r => r.exec(name)?.[1] ?? '')
-    .map(id => (/\d/.test(id) ? id.toUpperCase() : id))
-    .find(id => IS_HANDLE.test(id) && /[A-Z]/.test(id))
+// The words of a session's name that may be the ticket it carries. Only a
+// session titled after the line that started it ("Jaira-worker KTASHP question
+// routing") carries one; which of the words is a ticket only jaira can say -
+// SHA256 and "review" are shaped like one too.
+export function handlesOfName(name: string): string[] {
+  if (!/\bjaira-(?:worker|dispatcher|role-lane)\b/i.test(name)) return []
+  return [...new Set(name.toUpperCase().match(new RegExp(`\\b${HANDLE}\\b`, 'g')) ?? [])]
 }
 
 // A report that has to stay whole: a task-notification whose status is not

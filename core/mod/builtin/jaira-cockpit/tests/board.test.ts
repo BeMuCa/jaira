@@ -4718,8 +4718,15 @@ describe('the workers of the board', () => {
     await start('/jaira-role-lane K7P2QX critique')
     await answer($, 'done')
     expect(ticket()).toMatchObject({ ticket: 'K7P2QX', role: 'worker' })
+    // Words shaped like a ticket that are none change nothing.
+    w.showExit = { RESTED: 5 }
+    await start('/jaira-worker rested, go on')
+    expect(ticket()).toMatchObject({ ticket: 'K7P2QX', role: 'worker' })
     await start('/jaira-worker T8QS1Y')
     expect(ticket()).toMatchObject({ ticket: 'T8QS1Y', role: 'worker' })
+    await start('/jaira-role-lane MG677R critique')
+    await start('/jaira-role-lane MG677R testing')
+    expect(ticket()).toMatchObject({ ticket: 'MG677R', role: 'lane', lane: 'testing' })
   })
 
   test('a worker writes the board it belongs to and its window into its record', async ($, on) => {
@@ -10995,5 +11002,51 @@ describe('the Overview on a phone', () => {
       older = data.older
     }
     expect(seen).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+  })
+})
+
+// What another session's message looks like when it arrives.
+const framedAs = (text: string, name: string) =>
+  `<cross-session-message from="uds:/run/cc/1.sock" from-name="${name}" from-mode="prompting">\n${text}\n</cross-session-message>`
+
+// WNVF8M: whose report it is. The two messages of 2026-12-24 as they came: each
+// was kept under the ticket it named and not under its sender's.
+const FULL = `needs you: /tmp on this machine is full (tmpfs 7.9 GB, 2.8 MB free at 21:09), so tests fail with "No space left on device" in any session that writes there; red runs since about 21:00 may be that.
+6.9 GB of it are the sessions' folders in /tmp/claude-1001/s; the largest are 934753677165 (872 MB, the session of N5Q921), 951366487459 (470 MB) and 818546838761 (340 MB). I deleted nothing of theirs; whose folders may go is your or the person's call.`
+const BLOCKED = `N5Q921: question - the board keeps the ticket in backlog, blocked by RQ4TKC (in-progress); every move forward is refused.
+1. (Recommended) You drop the blocked_by on N5Q921, 'follows RQ4TKC' stays; I merge feat/rq4tkc before the review as your note says.
+2. It stays blocked: I write the code on the branch and move the lanes once RQ4TKC is in done.`
+const RECORD = (ticket: string, address: string, updatedAt = 1) => ({ session: ticket, address, pane: 'p', cwd: '/', ticket, role: 'worker', lane: '', tokens: 0, ttl: 1, updatedAt })
+const SENDERS: { name: string; from: string; text: string; ticket: string; records?: object[]; bare?: true }[] = [
+  { name: '/tmp is full, sent by RQ4TKC', from: 'Jaira-worker RQ4TKC question routing', text: FULL, ticket: 'RQ4TKC' },
+  { name: 'a blocked ticket, sent by N5Q921', from: 'Jaira-worker N5Q921 SendMessage routing', text: BLOCKED, ticket: 'N5Q921' },
+  { name: 'a handle without a digit in the name', from: 'Jaira-worker KTASHP question routing', text: BLOCKED, ticket: 'KTASHP' },
+  { name: 'a name that says nothing, the session known', from: 'Fix the login', text: BLOCKED, ticket: 'K7P2QX', records: [RECORD('T8QS1Y', 'uds:/run/cc/1.sock'), RECORD('K7P2QX', 'uds:/run/cc/1.sock', 2), RECORD('MG677R', 'uds:/run/cc/2.sock', 3)] },
+  { name: 'a name with two tickets: the text decides', from: 'teamlead T8QS1Y K7P2QX', text: FULL, ticket: 'N5Q921' },
+  { name: 'a name with a word that is no ticket beside the one that is', from: 'Jaira-worker RQ4TKC sha256 check', text: FULL, ticket: 'RQ4TKC' },
+  { name: 'a worker name whose only handle is no ticket: the text decides', from: 'jaira-worker sha256 check', text: FULL, ticket: 'N5Q921' },
+  { name: 'a session that names several tickets: the text decides', from: 'Teamlead: jaira-worker T8QS1Y, jaira-worker K7P2QX', text: FULL, ticket: 'N5Q921' },
+  { name: 'a record of a ticket that is none: the name decides', from: 'Jaira-worker RQ4TKC', text: FULL, ticket: 'RQ4TKC', records: [RECORD('SHA256', 'uds:/run/cc/1.sock')] },
+  { name: 'a name that says nothing: the text decides', from: 'teamlead', text: FULL, ticket: 'N5Q921' },
+  { name: 'a name with a word like a handle: the text decides', from: 'Fix SHA256 check', text: FULL, ticket: 'N5Q921' },
+  { name: 'a teamlead named after a ticket: the text decides', from: 'Teamlead RQ4TKC release', text: FULL, ticket: 'N5Q921' },
+  { name: 'a subagent, no name at all: the text decides', from: '', text: FULL, ticket: 'N5Q921', bare: true },
+  { name: 'a status line goes before the sender', from: 'Jaira-worker RQ4TKC', text: 'needs you: accept it\njaira: K7P2QX review -> signoff · verdict: accept', ticket: 'K7P2QX' },
+]
+describe('a report belongs to the ticket of its sender (WNVF8M)', () => {
+  for (const c of SENDERS) test(c.name, async ($, on) => {
+    const w = world(on, { store: Object.fromEntries((c.records ?? []).map((r, i) => [`session:${i}`, r])) })
+    w.showExit = { SHA256: 5 }
+    w.noRoom = true
+    await startSession($)
+    await $.session.receive({ origin: ({ kind: 'peer' } as never), text: c.bare === undefined ? framedAs(c.text, c.from) : c.text })
+    expect((await $.command.run(typed('report'))).text!.match(/^[0-9A-Z]{6}(?=  )/gm)).toEqual([c.ticket])
+  })
+  test('the line in the chat names the ticket it is kept under', async ($, on) => {
+    world(on)
+    await startSession($)
+    const { text } = await $.session.receive({ origin: ({ kind: 'peer' } as never), text: framedAs(`${BLOCKED}\n${'The parser reads the header twice. '.repeat(20)}`, 'Jaira-worker RQ4TKC') })
+    expect(text).toContain('[shortened by jaira-cockpit] RQ4TKC')
+    expect(text).toContain('/cockpit report RQ4TKC')
   })
 })

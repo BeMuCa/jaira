@@ -9,7 +9,7 @@ import {
   IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type Returned, type Story, type NoteClass, type Option, type Waiting,
 } from './board.ts'
 import { cacheView, DEFAULT_NUDGES, dollars, guard, isPersonsPrompt, nudgeDue, ttlMs, windowsUsed } from './cache.ts'
-import { digest, reportLine, statusLineOf, ticketOf, ticketOfName } from './digest.ts'
+import { digest, reportLine, statusLineOf, ticketOf, handlesOfName } from './digest.ts'
 import {
   agentName, AGENT_ORIGINS, asideOf, capped, clipReport, fitTranslations, heldLabel, heldOf, DIGESTED, isAgentReport, isAside, isUnread, isUnscoped, keyOf, listReports, NOTIFICATION,
   ALL_REPORTS, projectKeys, reportArgs, reportId, REPORTS_SHOWN, reportsIn, reportTickets, reportTranslatePrompt, rewriteRow, showReport, stamp, ticketOfKey, TICKETS, VIEW_START, type Report, type Reports, type ViewAt,
@@ -270,6 +270,16 @@ async function carries($: EngineInterface): Promise<boolean> {
   return carrying !== undefined
 }
 
+// Whether a start line sets what the session carries: the first one does, a
+// later one for another ticket where there is that ticket ("/jaira-worker
+// resume" names none), and one for the same ticket unless it is a single lane
+// of what a worker carries whole.
+async function isTakenUp($: EngineInterface, start: NonNullable<typeof carrying>): Promise<boolean> {
+  if (carrying === undefined) return true
+  if (carrying.ticket !== start.ticket) return isTicket($, await $.session.cwd(), start.ticket)
+  return start.role !== 'lane' || carrying.role === 'lane'
+}
+
 async function run($: EngineInterface, argv: string[], cwd: string, timeoutMs = 15_000) {
   try {
     return await $.process.run(argv, { cwd, timeoutMs })
@@ -378,12 +388,26 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
   return { text: text.replace(said, () => `${own ?? t.asksFirst(ticket, { question, lane })}\n${rest}`) }
 }
 
+// Whether there is such a ticket: jaira knows, the shape of a word does not.
+async function isTicket($: EngineInterface, dir: string, id: string): Promise<boolean> {
+  return parse<{ handle?: string }>((await run($, ['jaira', 'show', id, '--json'], dir))?.stdout ?? '')?.handle === id
+}
+
 // The ticket the sending session carries: by the record it keeps about itself,
-// else by its name. Best-effort: a store that cannot be read leaves the name.
+// else the one ticket in its name. Neither counts where this board has no such
+// ticket: filed by its words a report is found sooner than under a wrong id.
+// Best-effort: a store that cannot be read leaves the name.
 async function senderTicket($: EngineInterface, report: string): Promise<string | undefined> {
   const address = peerAddress(report)
   const records = address === '' ? [] : await readRecords($).catch(() => [])
-  return ticketAt(records, address) ?? ticketOfName(peerName(report))
+  const kept = ticketAt(records, address)
+  if (!board) return kept
+  const { dir } = board
+  if (kept !== undefined && await isTicket($, dir, kept)) return kept
+  const named = handlesOfName(peerName(report))
+  const real = await Promise.all(named.map(id => isTicket($, dir, id)))
+  const ids = named.filter((_, i) => real[i])
+  return ids.length === 1 ? ids[0] : undefined
 }
 
 // Haiku's word on a message the rules leave unclear: the model that said to
@@ -4155,10 +4179,9 @@ export const register: Register = (on, options) => {
     if (untouched.delete(e.text)) return enter($, e, next)
     const isCarrying = await carries($)
     // The line that starts a worker is heard even while the read of what this
-    // session carries still fails, and a later one for another ticket replaces
-    // it. A lane of the ticket a worker carries leaves it the worker's.
+    // session carries still fails.
     const start = AGENT_ORIGINS.has(e.origin.kind) ? undefined : startOf(e.text)
-    if (start !== undefined && !(start.role === 'lane' && carrying?.ticket === start.ticket)) {
+    if (start !== undefined && await isTakenUp($, start)) {
       // From here on the session is an agent's: what session.start drew goes.
       carrying = start
       await $.store.set(CARRYING_PREFIX + (await sessionId($)), start)

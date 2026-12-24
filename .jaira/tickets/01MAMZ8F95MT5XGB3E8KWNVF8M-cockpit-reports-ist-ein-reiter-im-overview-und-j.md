@@ -1,7 +1,7 @@
 ---
 id: 01MAMZ8F95MT5XGB3E8KWNVF8M
 title: "Cockpit: Reports ist ein Reiter im Overview, und jeder Bericht steht beim Ticket seines Workers"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,19 +19,19 @@ related: []
 follows: 01MAMHS19TA0PY979EXJRQ4TKC
 commits: []
 created-at: 2026-12-24T21:28:05Z
-updated-at: 2026-12-24T23:08:19Z
+updated-at: 2026-12-24T23:42:16Z
 updated-by: Sascha
 claimed-by: NVV6MG-838256
 claimed-at: 2026-12-24T21:28:45Z
-outcome-what: "Reports is the Overview's fourth tab with the number of new reports; the separate window is gone and the band buttons, /cockpit report and /cockpit ticket open that tab. A report without a status line is filed under the sender's ticket: the session's record by address (written from the start line on), else a name with the handle beside its role word, else the text."
+outcome-what: "Reports is the Overview's fourth tab with the number of new reports; the separate window is gone and the band buttons, /cockpit report and /cockpit ticket open that tab. A report without a status line is filed under the sender's ticket - the session's record, else the one word of a worker session's name that jaira knows as a ticket - and only then by its text."
 outcome-why: "Reports looked like a tab and opened a second window, and two reports of 2026-12-24 stood under each other's ticket."
-outcome-resolves: "Tab, 80 columns, all paths, the two messages and the four hunt findings are tested. Open: a person looks at the four tabs."
-review-summary: "register.tsx sorted(): put ticketOf(peerName(report)) back as the last resort after the text"
-review-gaps: "Removed: two over-long comment lines rewrapped, nothing else to take out; no unused import, no orphaned text (noRoomReports and the cockpit-ticket pane went with the change). Left: reportsTab is the old window's drawing moved, not rewritten; readRecords reads the store once per message of another session, which is rare."
-hunt-verdict: "fail: 4 change findings of e62da2a32, 2 blockers (wrong ticket by stale record, by a name that only looks like a handle)"
-test-verdict: "pass: affected groups green on e62da2a32; whole cockpit suite is the teamlead's"
-round: 3
-back-from: critique
+outcome-resolves: "Tab, 80 columns, all paths, the two messages and the findings of both hunts are tested. Open: a person looks at the four tabs."
+review-summary: "none"
+review-gaps: "Round 3, only the fix read: the three name patterns of round 2 are gone, one question to jaira replaces them. Left: reportsTab is the old window's drawing moved, not rewritten."
+hunt-verdict: "fail: bughunt done at b35887106, 3 change (2 blockers: a word that only looks like a ticket, in a later start line and in a name)"
+test-verdict: "pass: affected groups green on b35887106"
+round: 4
+back-from: testing
 back-by: lane
 back-count: 1
 ---
@@ -47,14 +47,14 @@ back-count: 1
 - [x] Alle anderen Wege zu den Berichten (Knoepfe im Band, /cockpit report <ID>) oeffnen das Overview mit diesem Reiter; das alte Fenster gibt es nicht mehr
   proof: board.test.ts '/cockpit report opens the tab on the ticket, or on the list; with no room for a pane it answers in text' and 'held tickets stay on one line'; register.tsx openReports, no cockpit-ticket pane left
 - [x] Ein Bericht ohne Statuszeile gehoert zum Ticket des Absenders (Name oder Tab der Sitzung), erst danach zaehlt der Text; Test mit den beiden Nachrichten vom 2026-12-24
-  proof: triage.test.ts '/tmp is full, sent by RQ4TKC' and 'a blocked ticket, sent by N5Q921'; register.tsx senderTicket
+  proof: board.test.ts '/tmp is full, sent by RQ4TKC' and 'a blocked ticket, sent by N5Q921'; register.tsx senderTicket
 - [x] Kopfzeile passt in 80 Spalten
   proof: board.test.ts 'Overview: the tabs and Close on one line that fits 80 columns' with Reports (240)
 - [ ] seen by a person: Overview geoeffnet, zwischen allen vier Reitern gewechselt
 - [x] core/release/notes/WNVF8M.md
   proof: core/release/notes/WNVF8M.md
 - [x] Eingabeklassen beim Absender: Kennung mit und ohne Ziffer im Namen (N5Q921, KTASHP), Name ohne Ticket aber Sitzung bekannt, Name mit mehreren Tickets (Teamlead), Subagent ohne Namen, Task-Notification; Statuszeile geht immer vor; Kurzfassung im Chat und Ablage nennen dasselbe Ticket
-  proof: triage.test.ts group 'a report belongs to the ticket of its sender (WNVF8M)'; board.test.ts 'the record names the ticket from the start line on, and the next one after another start'
+  proof: board.test.ts group 'a report belongs to the ticket of its sender (WNVF8M)' and 'the record names the ticket from the start line on, and the next one after another start'; triage.test.ts 'the handles in the name of a session (WNVF8M)'
 - [x] Ohne Board und bei nicht lesbarem Board zeigt das Overview den Reiter Reports; Berichte gelten nur als gelesen, solange der Reiter wirklich offen ist
   proof: board.test.ts 'nothing kept, and a board that cannot be read', 'without a board /cockpit report opens the tab too', 'a report that comes in while another tab is shown is counted on the tab and stays new'
 
@@ -91,3 +91,12 @@ back-count: 1
 - **2026-12-24 22:38 · Sascha** — bughunt: done at e62da2a32 - 4 findings (4 change, 0 pre-existing) in 7 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/digest.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/frame.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/phone-overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/sessions.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/WNVF8M.md core/shipped/shipped.sha256
 - **2026-12-24 22:40 · Sascha** — Fix round 1, four hunt findings at the cause: a name counts only beside jaira-worker/dispatcher/role-lane (a handle-shaped word alone proves nothing); the record is written on the start line and a later start line for another ticket replaces what the session carries (a single lane of the same ticket does not); the tab is set before the board read, so a later choice stands; openReports looks for the board as workers() does. waiting: tests of these groups (heavy --small) since 22:40
 - **2026-12-24 23:04 · Sascha** — critique: register.tsx sorted() lost the last resort of before: a name with a handle but no role word ('Worker K7P2QX') where the text names no ticket. 3b97afa2b was committed with that test red (triage.test.ts 'without a ticket in its words, the sender names it'); put ticketOf(peerName) back at the end.
+- **2026-12-24 23:08 · Sascha** — waiting: second bug hunt (background agent, only the fix since e62da2a32) and the affected groups on b35887106 since 23:08
+- **2026-12-24 23:12 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:4160-4163 with core/mod/builtin/jaira-cockpit/hooks/sessions.ts:43 (START takes any six letters or digits as the ticket) - class: a later start command whose first word merely has six characters replaces the ticket the session carries, at once and in its record, which goes before the name and the text. Examples typed into the worker of K7P2QX: '/jaira-worker weiter mit dem Rest' -> WEITER, '/jaira-worker resume' -> RESUME, '/jaira-role-lane review K7P2QX' -> REVIEW. From then on its reports without a status line are filed under a ticket that does not exist, and Give back finds no record of K7P2QX's worker. START is older, but until 3b97afa2b a line after the first start was ignored, so change; the same words in a first start line have the same effect. ran: scratch copy, claude plugin test: session record ticket WEITER, RESUME, REVIEW after the second line
+- **2026-12-24 23:13 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/digest.ts:42-49 (ticketOfName) - class: the first match beside a role word wins without a look at the rest of the name. (1) Several tickets no longer say nothing: 'Teamlead: jaira-worker T8QS1Y, jaira-worker K7P2QX' -> T8QS1Y whatever the message is about; before 3b97afa2b two handles gave undefined and the text decided. (2) A word with a digit in small letters is raised to a handle: 'jaira-worker sha256 check' -> SHA256, 'jaira-worker phase2 plan' -> PHASE2; in capitals before the role: 'CHECK5 jaira-worker skill' -> CHECK5. Only reached where the sender has no record (no Herdr pane, or a session that carries no ticket). ran: scratch copy, claude plugin test: the FULL message (names N5Q921) from each of these four names is listed under T8QS1Y, SHA256, PHASE2, CHECK5
+- **2026-12-24 23:13 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:4161 - class: the exception for a lane of the same ticket also holds where the session carries a single lane itself, not only for a worker as its comment says; example: '/jaira-role-lane K7P2QX critique', then '/jaira-role-lane K7P2QX testing' in the same session: the record stays on critique, and writeMetrics (:3931) books the session under critique. The outcome was the same before 3b97afa2b (never renewed), but the condition that decides it now is this change's, so change. ran: scratch copy, claude plugin test: record lane critique after the second line
+- **2026-12-24 23:13 · Sascha** — hunt report: 3 findings, all change (2 blockers), notes on WNVF8M | nothing read whole this round; read as a diff since e62da2a32 with the functions around it: digest.ts, register.tsx, board.test.ts, triage.test.ts; the other files of the list did not change, shipped.sha256 only checked to hold today's hashes of digest.ts, register.tsx, texts.ts | not checked: a live session, how Claude Code really names sessions; core/move/move.go and loopbrake_test.go came with the merge of RQ4TKC and are not this ticket's. The hunter ran a full jaira show and so saw the goal, outcome and notes: its eyes were not fresh
+- **2026-12-24 23:13 · Sascha** — bughunt: done at b35887106 - 3 findings (3 change, 0 pre-existing) in 4 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/digest.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/frame.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/phone-overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/sessions.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/WNVF8M.md core/shipped/shipped.sha256
+- **2026-12-24 23:13 · Sascha** — Fix round 2, the cause and not one more pattern: what looks like a handle is only a ticket when jaira shows it. The names in a session title and the ticket of a later start line are asked of 'jaira show' on the receiving board; a name counts only for a session titled after its role and only when exactly one of its words is a ticket. Acceptance rule: filing by the text (as before) is the lesser mistake than filing under a ticket that does not exist.
+- **2026-12-24 23:21 · Sascha** — decision (Alex 2026-12-24 23:10, typed by the teamlead into this tab): bring the ticket to signoff tonight; fix every edge a hunt or review names instead of leaving it open, limits stay limits; push each commit; report as soon as it is in signoff.
+- **2026-12-24 23:41 · Sascha** — critique, round 3: only the fix read. isTicket asks jaira once more per message of another session, beside asksOn's own call; accepted, such messages are rare and the answer replaces a guess. Nothing to change.
