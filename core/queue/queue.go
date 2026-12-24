@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"time"
 )
@@ -55,6 +56,9 @@ func (e Entry) key() string { return e.Repo + "\n" + e.Command }
 
 // poll is how often somebody waiting looks whether it is their turn.
 const poll = 500 * time.Millisecond
+
+// entryName is what join calls the file of a process.
+var entryName = regexp.MustCompile(`^\d{20}-\d+\.json$`)
 
 // share is how much of the cores one run has to find free at most: a machine
 // is never quite idle, and one that wants all of it would never start.
@@ -336,7 +340,8 @@ func live(dir, own string) ([]located, error) {
 	}
 	var out []located
 	for _, de := range files {
-		if filepath.Ext(de.Name()) != ".json" {
+		// Only entries: whatever else nobody holds is not a dead process.
+		if !entryName.MatchString(de.Name()) {
 			continue
 		}
 		p := filepath.Join(dir, de.Name())

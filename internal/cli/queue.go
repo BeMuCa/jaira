@@ -6,9 +6,12 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -42,13 +45,17 @@ const queueEnv = "JAIRA_QUEUE_PID"
 func newQueueCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "queue",
-		Short: "Show who runs a heavy command on this machine, and who waits",
-		Long: `Shows the line heavy commands of this machine wait in, all repositories
-together: whose command runs, since when, and who waits, in order. 'jaira
-queue run <command>' joins it.
+		Short: "Show which heavy commands run on this machine, what they take, and who waits",
+		Long: `Shows the heavy commands of this machine, all repositories together: which run,
+which wait, in order, and why; what each was planned with and what it takes now;
+how much of the machine is free, and what each kind of run took here so far -
+which is what the next one will cost. 'jaira queue run <command>' joins it.
 
---json carries running (null when nobody holds the line) and waiting, each with
-pid, ticket, repo, command, queued_at and started_at.
+--json carries running and waiting, each entry with pid, ticket, repo, command,
+kind (empty: small), queued_at, started_at, expected and used (cores, mem_mb,
+seconds), measured (expected comes from earlier runs), mistaken_for_small and
+why; a waiting one also place and wait_seconds (null when nobody can say).
+machine is the computer, kinds what each kind took.
 
 There is no service: the line is ~/.jaira/queue, and a place in it belongs to a
 living process. One that was killed is out of it as soon as its command is gone.`,
@@ -58,23 +65,50 @@ living process. One that was killed is out of it as soon as its command is gone.
 			if err != nil {
 				return err
 			}
-			var running *queue.Entry
-			if len(line) > 0 && line[0].Started != nil {
-				running, line = &line[0], line[1:]
+			machine, kinds := queue.Status(settings.QueueDir())
+			type waits struct {
+				queue.Entry
+				Place   int  `json:"place"`
+				Seconds *int `json:"wait_seconds"`
+			}
+			running, waiting := []queue.Entry{}, []waits{}
+			for i, e := range line {
+				if e.Started != nil {
+					running = append(running, e)
+					continue
+				}
+				ahead, seconds := queue.Ahead(line, i)
+				w := waits{Entry: e, Place: len(ahead) + 1}
+				if seconds >= 0 {
+					w.Seconds = &seconds
+				}
+				waiting = append(waiting, w)
 			}
 			w := cmd.OutOrStdout()
 			if g.jsonOut {
-				return emit(w, map[string]any{"running": running, "waiting": line})
+				return emit(w, map[string]any{"running": running, "waiting": waiting, "machine": machine, "kinds": kinds})
 			}
-			if running == nil && len(line) == 0 {
+			if len(line) == 0 {
 				fmt.Fprintln(w, "The queue is free.")
-				return nil
 			}
-			if running != nil {
-				printEntry(w, "running", *running, *running.Started)
+			for _, e := range running {
+				printEntry(w, "running", e, *e.Started)
+				if e.Used.Seconds > 0 {
+					fmt.Fprintf(w, "         takes %s now\n", loadText(queue.Load{Cores: e.Used.Cores, MemMB: e.Used.MemMB}))
+				}
 			}
-			for _, e := range line {
-				printEntry(w, "waiting", e, e.Queued)
+			for _, e := range waiting {
+				printEntry(w, "waiting", e.Entry, e.Queued)
+				seconds := -1
+				if e.Seconds != nil {
+					seconds = *e.Seconds
+				}
+				fmt.Fprintf(w, "         place %d%s: %s\n", e.Place, waitText(seconds), e.Why)
+			}
+			fmt.Fprintf(w, "machine  %.1f of %d cores busy, %d of %d MB of memory free\n",
+				machine.Busy, machine.Cores, machine.FreeMB, machine.MemMB)
+			for _, k := range slices.Sorted(maps.Keys(kinds)) {
+				fmt.Fprintf(w, "kind     %s took %s\n", k, loadText(kinds[k]))
 			}
 			return nil
 		},
@@ -84,17 +118,29 @@ living process. One that was killed is out of it as soon as its command is gone.
 }
 
 func newQueueRunCmd() *cobra.Command {
-	var forTicket string
+	var forTicket, kind string
 	cmd := &cobra.Command{
-		Use:   "run [--ticket <id>] [--] <command> [args...]",
-		Short: "Run a heavy command when it is its turn: one at a time on this machine",
-		Long: `Runs a heavy command - a whole test suite, a large build - when it is its turn:
-one at a time on this machine, over all repositories, at low priority. Its
+		Use:   "run [--as <kind>] [--ticket <id>] [--] <command> [args...]",
+		Short: "Run a command once the machine has room for it",
+		Long: `Runs a command once the machine has room for it, over all repositories. Its
 input, output and exit code are the command's own; while it has to wait, one
-line on stderr says for whom.
+line on stderr says at which place, about how long, and for what.
 
-  jaira queue run go test ./...
-  jaira queue run -- bash -c 'npm ci && npm test'
+  jaira queue run --as suite go test ./...
+  jaira queue run --as video -- bash -c 'npm ci && npm run render'
+  jaira queue run go test ./core/queue
+
+--as names the kind of a heavy run: suite, video, build, or a word of your own.
+jaira measures the cores, the memory and the time every run takes, its children
+included, and plans the next one of that kind with it; the first is taken for
+most of the machine. It starts when that fits beside what runs already, other
+programs included; heavy runs start in the order they came, at low priority.
+
+Without --as a run is small: it starts at once, before the heavy ones, unless
+the machine is full. One that turns out heavy is remembered, and the same
+command stands in line the next time. Nobody waits for the machine for ever:
+after ten minutes (a small one: two) the next one starts, a heavy one only when
+no other heavy one runs.
 
 Everything after the command belongs to it, flags included. It is started
 directly, without a shell. The ticket shown in 'jaira queue' is the one the
@@ -102,17 +148,18 @@ branch names, or --ticket.
 
 When this process is stopped, Ctrl-C and kill -9 included, everything the
 command started is stopped with it and the line is free; what does not end by
-itself is killed after ten seconds. A 'jaira queue run' inside the command runs
-at once, as part of the same turn.
+itself is killed after ten seconds. A 'jaira queue run' inside a heavy command
+runs at once, as part of the same turn.
 
 Exit codes: the command's own; 128+n when signal n ended it; 127 no such
 command, 126 it cannot be started, 125 the queue itself failed.`,
 		Args: minArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runQueued(cmd, forTicket, args)
+			return runQueued(cmd, forTicket, kind, args)
 		},
 	}
 	cmd.Flags().StringVar(&forTicket, "ticket", "", "the ticket this is for (default: the one the branch names)")
+	cmd.Flags().StringVar(&kind, "as", "", "the kind of a heavy run: suite, video, build, ... (default: a small run)")
 	cmd.Flags().SetInterspersed(false)
 	return cmd
 }
@@ -135,7 +182,14 @@ func newQueueGuardCmd() *cobra.Command {
 	}
 }
 
-func runQueued(cmd *cobra.Command, forTicket string, args []string) error {
+// kindName is what --as takes: one word, so that two spellings are not two kinds.
+var kindName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+
+func runQueued(cmd *cobra.Command, forTicket, kind string, args []string) error {
+	kind = strings.ToLower(kind)
+	if cmd.Flags().Changed("as") && !kindName.MatchString(kind) {
+		return fail(ExitUsage, "usage", "--as %q: one word of letters, digits, - and _, like suite, video or build", kind)
+	}
 	own := func(code int, err error) error {
 		fmt.Fprintf(cmd.ErrOrStderr(), "jaira queue: %v\n", err)
 		return commandExit(code)
@@ -153,19 +207,27 @@ func runQueued(cmd *cobra.Command, forTicket string, args []string) error {
 		return own(exitOwnFailure, errors.New("no home directory to keep the queue in"))
 	}
 	var slot *queue.Slot
-	if !insideQueue(dir) {
+	if !insideQueue(dir, kind) {
 		abs, err := filepath.Abs(g.dir)
 		if err != nil {
 			return own(exitOwnFailure, err)
 		}
 		top := cmp.Or(gitwt.Top(abs), abs)
 		e := queue.Entry{
-			PID: os.Getpid(), Ticket: cmp.Or(strings.ToUpper(forTicket), queueTicket()),
+			PID: os.Getpid(), Kind: kind, Ticket: cmp.Or(strings.ToUpper(forTicket), queueTicket()),
 			Repo: cmp.Or(gitwt.MainCheckout(top), top), Command: strings.Join(args, " "), Queued: time.Now(),
 		}
-		slot, err = queue.Acquire(dir, e, func(queue.Entry) {}, func(_ queue.Entry, ahead []queue.Entry, _ int) {
-			fmt.Fprintf(cmd.ErrOrStderr(), "jaira queue: waiting, %d ahead; first %s (see 'jaira queue')\n",
-				len(ahead), entryName(ahead[0]))
+		say := func(format string, a ...any) { fmt.Fprintf(cmd.ErrOrStderr(), "jaira queue: "+format+"\n", a...) }
+		slot, err = queue.Acquire(dir, e, func(e queue.Entry) {
+			if e.Mistaken {
+				say("queued as a heavy run: this command took %s before (name its kind with --as)", loadText(e.Expect))
+			}
+		}, func(e queue.Entry, ahead []queue.Entry, seconds int) {
+			first := ""
+			if len(ahead) > 0 {
+				first = "; first " + entryName(ahead[0])
+			}
+			say("waiting, %d ahead%s%s; %s (see 'jaira queue')", len(ahead), waitText(seconds), first, e.Why)
 		})
 		if err != nil {
 			return own(exitOwnFailure, err)
@@ -194,15 +256,18 @@ func startCode(err error) int {
 	return exitNotRunnable
 }
 
-// insideQueue says that this runs under the command whose turn it is. The
-// variable alone proves nothing: a server the command left behind still has it.
-func insideQueue(dir string) bool {
+// insideQueue says that this runs under a command whose turn covers it: any
+// run inside a heavy one, a small one inside a small one. The variable alone
+// proves nothing: a server the command left behind still has it.
+func insideQueue(dir, kind string) bool {
 	pid, err := strconv.Atoi(os.Getenv(queueEnv))
 	if err != nil {
 		return false
 	}
 	line, err := queue.List(dir)
-	return err == nil && len(line) > 0 && line[0].Started != nil && line[0].PID == pid
+	return err == nil && slices.ContainsFunc(line, func(e queue.Entry) bool {
+		return e.PID == pid && e.Started != nil && (e.Heavy() || kind == "")
+	})
 }
 
 // queueTicket is the handle of the ticket the branch names, or "". Not through
@@ -220,8 +285,31 @@ func queueTicket() string {
 }
 
 func printEntry(w io.Writer, state string, e queue.Entry, since time.Time) {
-	fmt.Fprintf(w, "%s  since %s (%s)  %s\n", state, since.Local().Format("15:04"),
-		time.Since(since).Round(time.Second), entryName(e))
+	kind, from := cmp.Or(e.Kind, "small"), "assumed, never measured"
+	if e.Mistaken {
+		kind = "heavy, started as small before"
+	}
+	if e.Measured {
+		from = "measured"
+	}
+	fmt.Fprintf(w, "%s  since %s (%s)  %s\n         %s: planned with %s (%s)\n", state, since.Local().Format("15:04"),
+		time.Since(since).Round(time.Second), entryName(e), kind, loadText(e.Expect), from)
+}
+
+func loadText(l queue.Load) string {
+	s := fmt.Sprintf("%.1f cores, %d MB", l.Cores, l.MemMB)
+	if l.Seconds > 0 {
+		s += ", " + (time.Duration(l.Seconds) * time.Second).String()
+	}
+	return s
+}
+
+// waitText is the estimated wait, "" when nobody can say.
+func waitText(seconds int) string {
+	if seconds < 0 {
+		return ""
+	}
+	return ", about " + (time.Duration(seconds) * time.Second).String()
 }
 
 func entryName(e queue.Entry) string {

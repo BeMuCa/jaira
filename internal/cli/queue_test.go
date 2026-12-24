@@ -123,25 +123,40 @@ func newQueueRig(t *testing.T) *queueRig {
 	return r
 }
 
-// run is 'jaira queue run' of the helper command, in repository repo.
+// run is 'jaira queue run --as suite' of the helper command, in repository repo.
 func (r *queueRig) run(repo int, command string, args ...string) *exec.Cmd {
+	return r.small(repo, command, append([]string{"--as", "suite"}, args...)...)
+}
+
+// small is run without a kind.
+func (r *queueRig) small(repo int, command string, args ...string) *exec.Cmd {
 	args = append(append([]string{"queue", "run"}, args...), os.Args[0], "-test.run=^TestQueueHelperCommand$")
 	c := exec.Command(r.bin, args...)
 	c.Dir = r.repos[repo]
-	c.Env = append(os.Environ(), "JAIRA_HOME="+r.home, "JAIRA_TEST_COMMAND="+command)
+	c.Env = append(os.Environ(), "JAIRA_HOME="+r.home, "JAIRA_TEST_COMMAND="+command,
+		"JAIRA_TEST_MACHINE=8 0 16000 15000")
 	return c
 }
 
+type queueLoad struct {
+	Cores   float64
+	MemMB   int `json:"mem_mb"`
+	Seconds int
+}
+
 type queueState struct {
-	Running *struct {
-		PID                   int
-		Ticket, Repo, Command string
-		Started               time.Time `json:"started_at"`
+	Running []struct {
+		PID                         int
+		Ticket, Repo, Command, Kind string
+		Started                     time.Time `json:"started_at"`
+		Expected                    queueLoad
 	}
 	Waiting []struct {
-		PID          int
-		Ticket, Repo string
+		PID, Place              int
+		Ticket, Repo, Kind, Why string
 	}
+	Machine struct{ Cores int }
+	Kinds   map[string]queueLoad
 }
 
 func (r *queueRig) state(t *testing.T) (s queueState) {
@@ -207,7 +222,7 @@ func TestQueueRunIsTransparent(t *testing.T) {
 	if _ = missing.Run(); missing.ProcessState.ExitCode() != 127 {
 		t.Errorf("a missing command exits %d, want 127", missing.ProcessState.ExitCode())
 	}
-	if s := r.state(t); s.Running != nil || len(s.Waiting) != 0 {
+	if s := r.state(t); len(s.Running) != 0 || len(s.Waiting) != 0 {
 		t.Errorf("the queue is not free afterwards: %+v", s)
 	}
 }
@@ -226,8 +241,9 @@ func TestQueueRunsAtLowPriority(t *testing.T) {
 	}
 }
 
-// Six at once out of two repositories: never two commands at a time.
-func TestQueueRunsOneAtATimeOverAllRepositories(t *testing.T) {
+// Six at once out of two repositories, of a kind never measured: each is taken
+// for most of the machine, so never two at a time.
+func TestQueueRunsTheUnmeasuredOneAtATime(t *testing.T) {
 	r := newQueueRig(t)
 	token := filepath.Join(t.TempDir(), "running")
 	var all []*exec.Cmd
@@ -311,7 +327,7 @@ func TestQueueStoppedRunLeavesNothingRunning(t *testing.T) {
 			if s.terminal {
 				time.Sleep(3 * time.Second) // the tree is read every second there
 			}
-			run, err := os.FindProcess(r.state(t).Running.PID)
+			run, err := os.FindProcess(r.state(t).Running[0].PID)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -353,8 +369,8 @@ func TestQueueLeavesWhatTheCommandLeft(t *testing.T) {
 	t.Cleanup(func() { _ = os.WriteFile(beat+".stop", nil, 0o644); time.Sleep(300 * time.Millisecond) })
 	c, _ := atTerminal(t, r.run(0, "leaves255="+beat), false)
 	start(t, c)
-	r.until(t, "the command runs", func(s queueState) bool { return s.Running != nil })
-	r.until(t, "the command ended", func(s queueState) bool { return s.Running == nil })
+	r.until(t, "the command runs", func(s queueState) bool { return len(s.Running) > 0 })
+	r.until(t, "the command ended", func(s queueState) bool { return len(s.Running) == 0 })
 	before, err := os.ReadFile(beat)
 	time.Sleep(time.Second)
 	after, _ := os.ReadFile(beat)
@@ -385,7 +401,7 @@ func TestQueueTurnLastsUntilTheKilledRunIsGone(t *testing.T) {
 	}
 	_ = c.Process.Kill()
 	_ = c.Wait()
-	if s := r.state(t); s.Running == nil || s.Running.Ticket != "AB12CD" {
+	if s := r.state(t); len(s.Running) == 0 || s.Running[0].Ticket != "AB12CD" {
 		t.Errorf("the killed run holds the turn, and the state says %+v", s)
 	}
 	next := r.run(1, "exit7")
@@ -413,7 +429,7 @@ func TestQueueShowsTheLineAndForgetsTheDead(t *testing.T) {
 	t.Cleanup(func() { _ = os.WriteFile(done, nil, 0o644) }) // ends the orphan too
 	holder := r.run(0, "hold="+done, "--ticket", "ab12cd")
 	start(t, holder)
-	r.until(t, "the holder runs", func(s queueState) bool { return s.Running != nil })
+	r.until(t, "the holder runs", func(s queueState) bool { return len(s.Running) > 0 })
 	dies := r.run(1, "hold="+done, "--ticket", "DEAD00")
 	start(t, dies)
 	r.until(t, "one waits", func(s queueState) bool { return len(s.Waiting) == 1 })
@@ -423,9 +439,9 @@ func TestQueueShowsTheLineAndForgetsTheDead(t *testing.T) {
 	start(t, next)
 
 	s := r.until(t, "two wait", func(s queueState) bool { return len(s.Waiting) == 2 })
-	if s.Running.Ticket != "AB12CD" || filepath.Base(s.Running.Repo) != "shop0" || s.Running.PID != holder.Process.Pid ||
-		time.Since(s.Running.Started) > time.Minute || s.Running.Command == "" {
-		t.Errorf("running: %+v", *s.Running)
+	if s.Running[0].Ticket != "AB12CD" || filepath.Base(s.Running[0].Repo) != "shop0" || s.Running[0].PID != holder.Process.Pid ||
+		time.Since(s.Running[0].Started) > time.Minute || s.Running[0].Command == "" {
+		t.Errorf("running: %+v", s.Running[0])
 	}
 	if s.Waiting[0].Ticket != "DEAD00" || s.Waiting[1].Ticket != "EF34GH" || filepath.Base(s.Waiting[1].Repo) != "shop1" {
 		t.Errorf("waiting: %+v", s.Waiting)
@@ -441,7 +457,7 @@ func TestQueueShowsTheLineAndForgetsTheDead(t *testing.T) {
 	_ = dies.Wait()
 	_ = holder.Process.Kill()
 	_ = holder.Wait()
-	s = r.until(t, "the next one runs", func(s queueState) bool { return s.Running != nil && s.Running.Ticket == "EF34GH" })
+	s = r.until(t, "the next one runs", func(s queueState) bool { return len(s.Running) > 0 && s.Running[0].Ticket == "EF34GH" })
 	if len(s.Waiting) != 0 {
 		t.Errorf("still waiting: %+v", s.Waiting)
 	}
@@ -451,5 +467,75 @@ func TestQueueShowsTheLineAndForgetsTheDead(t *testing.T) {
 	}
 	if !strings.Contains(said.String(), "waiting, 2 ahead; first AB12CD in shop0") {
 		t.Errorf("the one waiting said %q", said.String())
+	}
+}
+
+// A small run goes past a heavy one and the line behind it, and a heavy one
+// inside a small one stands in line all the same.
+func TestQueueSmallRunsPassTheHeavyOnes(t *testing.T) {
+	r := newQueueRig(t)
+	done := filepath.Join(t.TempDir(), "done")
+	t.Cleanup(func() { _ = os.WriteFile(done, nil, 0o644) })
+	start(t, r.run(0, "hold="+done, "--as", "video"))
+	r.until(t, "the video runs", func(s queueState) bool { return len(s.Running) == 1 })
+	second := r.run(1, "hold="+done, "--as", "video")
+	start(t, second)
+	s := r.until(t, "the second one waits", func(s queueState) bool { return len(s.Waiting) == 1 && s.Waiting[0].Why != "" })
+	if w := s.Waiting[0]; w.Kind != "video" || w.Place != 2 || s.Running[0].Expected.Cores <= 0 || s.Machine.Cores < 1 {
+		t.Errorf("%+v", s)
+	}
+	small := r.small(1, "exit7")
+	small.Stdin = strings.NewReader("input")
+	if _ = small.Run(); small.ProcessState.ExitCode() != 7 {
+		t.Errorf("the small one: %v", small.ProcessState)
+	}
+	if s := r.state(t); len(s.Running) != 1 || len(s.Waiting) != 1 {
+		t.Errorf("the small one waited for the heavy ones: %+v", s)
+	}
+	_ = os.WriteFile(done, nil, 0o644)
+	if err := second.Wait(); err != nil {
+		t.Error(err)
+	}
+	if k := r.state(t).Kinds["video"]; k.Seconds < 1 {
+		t.Errorf("the video was not measured: %+v", k)
+	}
+}
+
+// What was started as small and was heavy stands in line the next time, and
+// says why.
+func TestQueueRemembersAHeavyRunCalledSmall(t *testing.T) {
+	r := newQueueRig(t)
+	dir := filepath.Join(r.home, "queue")
+	first := r.small(0, "exit7")
+	_ = first.Run()
+	command := strings.Join(first.Args[3:], " ")
+	real, err := filepath.EvalSymlinks(r.repos[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	commands := map[string]any{}
+	for _, repo := range []string{r.repos[0], filepath.ToSlash(r.repos[0]), real, filepath.ToSlash(real)} {
+		commands[repo+"\n"+command] = map[string]any{"cores": 3.5, "mem_mb": 900, "seconds": 60, "at": time.Now()}
+	}
+	loads, _ := json.Marshal(map[string]any{"commands": commands})
+	if err := os.WriteFile(filepath.Join(dir, "loads.json"), loads, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	again := r.small(0, "exit7")
+	var said bytes.Buffer
+	again.Stderr = &said
+	_ = again.Run()
+	if !strings.Contains(said.String(), "queued as a heavy run: this command took 3.5 cores, 900 MB, 1m0s before") {
+		t.Errorf("it said %q", said.String())
+	}
+}
+
+func TestQueueRefusesAKindThatIsNoWord(t *testing.T) {
+	r := newQueueRig(t)
+	for _, kind := range []string{"", "two words", "../x", "-x"} {
+		c := r.small(0, "exit7", "--as="+kind)
+		if _ = c.Run(); c.ProcessState.ExitCode() != ExitUsage {
+			t.Errorf("--as=%q exits %d, want %d", kind, c.ProcessState.ExitCode(), ExitUsage)
+		}
 	}
 }

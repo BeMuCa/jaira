@@ -43,6 +43,7 @@ const moment = 200 * time.Millisecond
 func (m *meter) read() Machine {
 	var set Machine
 	if n, _ := fmt.Sscan(os.Getenv(machineEnv), &set.Cores, &set.Busy, &set.MemMB, &set.FreeMB); n == 4 {
+		m.last = set
 		return set
 	}
 	if m.at.IsZero() {

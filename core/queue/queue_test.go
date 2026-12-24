@@ -198,6 +198,9 @@ func TestARunIsMeasuredWithItsChildren(t *testing.T) {
 		t.Fatal(code, err)
 	}
 	slot.Release()
+	if line, err := List(dir); err != nil || len(line) != 0 { // clears up the dead, and only them
+		t.Errorf("%+v, %v", line, err)
+	}
 	// A machine that is full gives it less than a core.
 	if l := <-live; l.MemMB < 90 || l.Seconds < 1 {
 		t.Errorf("shown while it ran: %+v", l)

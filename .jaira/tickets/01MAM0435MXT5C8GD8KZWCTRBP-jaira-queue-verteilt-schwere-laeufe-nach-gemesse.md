@@ -16,7 +16,7 @@ related: []
 follows: 01MAKPMBPGZG0MQ15F96DPRT1V
 commits: []
 created-at: 2026-12-24T12:23:56Z
-updated-at: 2026-12-24T14:21:16Z
+updated-at: 2026-12-24T14:44:51Z
 updated-by: Sascha
 goal: "Tests, Videos und Builds aller Sessions lasten den Rechner gut aus, ohne ihn zu ueberladen: jaira kennt die Last jeder Art von Lauf und startet nur, was noch hineinpasst."
 claimed-by: NVV6MG-872276
@@ -28,15 +28,22 @@ question: ""
 
 ## Definition of Done
 
-- [ ] Wer einen schweren Lauf startet, nennt seine Art: 'jaira queue run --as video <befehl>' (suite, video, build, ...); ohne Art gilt ein Lauf als klein und startet sofort, ausser der Rechner ist wirklich voll; Test (decision Alex 2026-12-24)
-- [ ] jaira misst jeden Lauf samt Kindprozessen (genutzte Kerne, hoechster Speicher, Dauer) und merkt sich die Werte je Art und Rechner; der naechste Lauf dieser Art wird danach eingeplant, vor der ersten Messung nach einem vorsichtigen Startwert; Test
-- [ ] Gestartet wird, was in die freien Kerne und den freien Speicher passt: zwei Videos, die zusammen zu viel sind, laufen nacheinander, kleine Testlaeufe daneben; Test
-- [ ] Schwere Laeufe laufen mit niedriger Prioritaet und lassen kleine vor; unter den schweren ist zuerst dran, wer zuerst kam, und keiner wartet endlos; Test
-- [ ] 'jaira queue' zeigt je Lauf Art, erwartete und tatsaechliche Last und den Grund des Wartens; ein Teamlead sieht damit vor dem Start, was ein Lauf kosten wird (--json)
+- [x] Wer einen schweren Lauf startet, nennt seine Art: 'jaira queue run --as video <befehl>' (suite, video, build, ...); ohne Art gilt ein Lauf als klein und startet sofort, ausser der Rechner ist wirklich voll; Test (decision Alex 2026-12-24)
+  proof: internal/cli/queue.go --as; TestQueueSmallRunsPassTheHeavyOnes, TestAdmit 'a small one waits on a full machine'
+- [x] jaira misst jeden Lauf samt Kindprozessen (genutzte Kerne, hoechster Speicher, Dauer) und merkt sich die Werte je Art und Rechner; der naechste Lauf dieser Art wird danach eingeplant, vor der ersten Messung nach einem vorsichtigen Startwert; Test
+  proof: core/queue/run_unix.go usage, run_windows.go jobUsage, learn.go; TestARunIsMeasuredWithItsChildren, TestLearn
+- [x] Gestartet wird, was in die freien Kerne und den freien Speicher passt: zwei Videos, die zusammen zu viel sind, laufen nacheinander, kleine Testlaeufe daneben; Test
+  proof: core/queue/queue.go admit; TestAdmit 'two videos are too much together', 'a suite fits beside a video', 'a small one goes past them all'
+- [x] Schwere Laeufe laufen mit niedriger Prioritaet und lassen kleine vor; unter den schweren ist zuerst dran, wer zuerst kam, und keiner wartet endlos; Test
+  proof: core/queue/run_unix.go niceness/nicenessSmall, TestQueueRunsAtLowPriority; TestAdmit 'nobody overtakes an earlier heavy one', 'but not for ever'
+- [x] 'jaira queue' zeigt je Lauf Art, erwartete und tatsaechliche Last und den Grund des Wartens; ein Teamlead sieht damit vor dem Start, was ein Lauf kosten wird (--json)
+  proof: internal/cli/queue.go newQueueCmd; TestQueueShowsTheLineAndForgetsTheDead, TestQueueSmallRunsPassTheHeavyOnes
 - [ ] Laeuft auf Linux, macOS und Windows; was dort nicht messbar ist, faellt auf den Startwert zurueck; Test
 - [ ] Rollentexte sagen, welche Laeufe durch die Schlange gehen und mit welcher Art, Video-Rendern eingeschlossen; docs/COMMANDS.md und core/release/notes/WCTRBP.md
-- [ ] Niemand muss etwas einstellen oder absprechen: die Grenze kommt aus Kernen und Speicher des Rechners, auch Last von Programmen ausserhalb der Schlange zaehlt; Test (decision Alex 2026-12-24)
-- [ ] War ein als klein gestarteter Lauf in Wahrheit schwer, merkt jaira sich das und stellt denselben Befehl beim naechsten Mal in die Schlange, mit einer Zeile warum; Test (decision Alex 2026-12-24)
+- [x] Niemand muss etwas einstellen oder absprechen: die Grenze kommt aus Kernen und Speicher des Rechners, auch Last von Programmen ausserhalb der Schlange zaehlt; Test (decision Alex 2026-12-24)
+  proof: core/queue/load.go meter, admit; TestAdmit 'programs outside the queue count', 'memory taken outside counts', TestTheMachineIsRead
+- [x] War ein als klein gestarteter Lauf in Wahrheit schwer, merkt jaira sich das und stellt denselben Befehl beim naechsten Mal in die Schlange, mit einer Zeile warum; Test (decision Alex 2026-12-24)
+  proof: core/queue/learn.go heavy, Commands; TestLearn, TestQueueRemembersAHeavyRunCalledSmall
 - [ ] Wer warten muss, erfaehrt Platz und geschaetzte Wartezeit; die Rollentexte sagen dem Worker, was er dann tut: den Lauf in der Schlange lassen, an Unabhaengigem weiterarbeiten, im Ticket erst mit dem Ergebnis weitergehen; keine Tests weglassen
 
 ## Options
@@ -52,7 +59,7 @@ question: ""
 - [x] run_unix.go/run_windows.go: Lauf samt Kindern messen (ps rss,time bzw. Job-Objekt), laufend in den Eintrag schreiben, am Ende je Art in loads.json lernen; klein gestartet und schwer gewesen = Befehl merken
 - [x] queue.go: run.lock faellt weg, Zulassung unter registry.lock: schwere streng nach Reihenfolge und nur wenn Kerne und Speicher reichen, der erste schwere startet immer wenn sonst nichts schweres laeuft; kleine sofort, ausser der Rechner ist voll
 - [x] internal/cli/queue.go: --as, Anzeige mit Art, erwarteter und tatsaechlicher Last, Wartegrund, Platz und Wartezeit; --json mit running als Liste und den gelernten Arten
-- [ ] Tests: Zulassung als Tabelle mit festem Rechner, Messen/Lernen und Neueinstufung ueber das echte Binary, vorhandene Tests auf --as umstellen
+- [x] Tests: Zulassung als Tabelle mit festem Rechner, Messen/Lernen und Neueinstufung ueber das echte Binary, vorhandene Tests auf --as umstellen
 - [x] Rollentexte, docs/COMMANDS.md, README, core/release/notes/WCTRBP.md, DPRT1V-Zeile angleichen
 
 ## Progress
@@ -67,3 +74,4 @@ question: ""
 - **2026-12-24 14:07 · Sascha** — decision (teamlead 2026-12-24): option 1, one change of about 1100 lines; every part belongs to an item the person agreed. Tests count in that number. Before the bug hunt, one pass that takes out what no item needs; commit core/queue on its own first, with its tests.
 - **2026-12-24 14:20 · Sascha** — Found out: a test that asks for a heavy place on the real machine waits up to ten minutes on a busy server, as the rule says. Tests therefore fix the machine with JAIRA_TEST_MACHINE ('cores busy total-MB free-MB', core/queue/load.go); not documented for users.
 - **2026-12-24 14:21 · Sascha** — waiting: core/queue tests and the TestQueue part of internal/cli, both behind 'heavy --small' (background tasks of this session) since 14:21
+- **2026-12-24 14:33 · Sascha** — Dead end worth knowing: loads.json lies beside the entries, and live() took every *.json nobody locks for a dead process and removed it, so nothing was ever learned once somebody looked at the queue. live() now matches only the entry names; the core test looks at the queue before it reads what was learned.
