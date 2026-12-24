@@ -1,7 +1,10 @@
 <script lang="ts">
-  import { CLASS_ORDER, NOTE_MARK, dodText, huntText, lightText, waited, type Card } from '../model/waiting';
+  import type { Snippet } from 'svelte';
+  import { CLASS_ORDER, NOTE_MARK, dodText, lightText, waited, type Card } from '../model/waiting';
 
-  let { card, now, open, ontoggle }: { card: Card; now: number; open: boolean; ontoggle: () => void } = $props();
+  // decide draws the notes itself, each with its choices, where the person may
+  // decide here.
+  let { card, now, open, ontoggle, decide }: { card: Card; now: number; open: boolean; ontoggle: () => void; decide?: Snippet } = $props();
 
   // "🔴 1 🟡 2": the notes by class, for the folded card.
   const marks = $derived(
@@ -28,14 +31,15 @@
       {#if card.what}<p><b class="done">Done:</b> {card.what}</p>{/if}
       {#if card.why}<p><b class="asks">Why:</b> {card.why}</p>{/if}
       {#if card.question && !card.isAsking}<p class="asks">? {card.question}</p>{/if}
-      <p class="muted">{huntText(card.hunt)} · review: {card.verdict || 'none yet'}</p>
+      <p class="muted">{card.hunt} · review: {card.verdict || 'none yet'}</p>
       {#if card.notesLost}<p class="muted">The notes of that review were not kept: a later lane rewrote them.</p>{/if}
-      {#if card.notes.length > 0}
+      {#if card.notes.length > 0 && !decide}
         <ul>
           {#each card.notes as note, i (i)}<li class={note.cls}>{NOTE_MARK[note.cls]} {note.text}</li>{/each}
         </ul>
       {/if}
       {#if card.recommendation}<p class="recommendation"><b>Recommendation:</b> {card.recommendation}</p>{/if}
+      {#if decide}<div class="decide">{@render decide()}</div>{/if}
     </div>
   {/if}
 </article>
@@ -67,5 +71,6 @@
   li.edge { box-shadow: inset 3px 0 var(--waiting); }
   li.limit { box-shadow: inset 3px 0 var(--line); }
   li.elsewhere { box-shadow: inset 3px 0 var(--accent); }
+  .decide { margin-top: 0.75rem; }
   .recommendation { margin: 0; padding: 0.6rem 0.7rem; background: var(--track); border-radius: 8px; }
 </style>

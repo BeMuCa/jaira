@@ -1,0 +1,210 @@
+package cli
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/phone"
+	"github.com/BeMuCa/jaira/core/phone/phonetest"
+	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/web"
+)
+
+const phoneHost = "board.example.ts.net"
+
+type phoneBoard struct {
+	t      *testing.T
+	dir    string
+	id     string
+	page   http.Handler
+	device *phonetest.Device
+	open   phone.Session
+	n      int
+}
+
+// newPhoneBoard is a board with one ticket in signoff, its page, and a phone
+// registered by a code from the command line with its session open.
+func newPhoneBoard(t *testing.T) *phoneBoard {
+	t.Helper()
+	ada, _ := twoBoards(t)
+	b := &phoneBoard{t: t, dir: ada, id: createTicket(t, ada, "Mine", "--mine"), device: phonetest.New(t, phoneHost)}
+	b.cli("pull", b.id)
+	b.cli("move", b.id, "--to", "signoff", "--force")
+	g.dir = ada
+	s, err := openStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.page = (&web.Server{Source: newWebSource(s), AllowHost: phoneHost, Phones: phonesOf(s)}).Handler()
+
+	if out, err := runCLI(t, ada, "web", "phone", "add", "iPhone"); err == nil {
+		t.Fatalf("an agent's shell got a code: %s", out)
+	}
+	was := atATerminal
+	atATerminal = func() bool { return true }
+	t.Cleanup(func() { atATerminal = was })
+	code := strings.Fields(b.cli("web", "phone", "add", "iPhone"))[1]
+	if w := b.post("/api/phone/code", map[string]string{"code": code}); w.Code != 200 {
+		t.Fatalf("code: %d %s", w.Code, w.Body)
+	}
+	if w := b.post("/api/phone", b.device.Registration(code)); w.Code != 200 {
+		t.Fatalf("register: %d %s", w.Code, w.Body)
+	}
+	b.open = b.device.Open(time.Now().Add(phone.SessionFor))
+	return b
+}
+
+func (b *phoneBoard) cli(args ...string) string {
+	b.t.Helper()
+	out, err := runAndSend(b.t, b.dir, args...)
+	if err != nil {
+		b.t.Fatalf("%v: %v\n%s", args, err, out)
+	}
+	return out
+}
+
+func (b *phoneBoard) post(path string, body any) *httptest.ResponseRecorder {
+	raw, err := json.Marshal(body)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	r := httptest.NewRequest("POST", path, strings.NewReader(string(raw)))
+	r.Host = phoneHost
+	r.Header.Set("Origin", "https://"+phoneHost)
+	w := httptest.NewRecorder()
+	b.page.ServeHTTP(w, r)
+	return w
+}
+
+// shown is a decision about the ticket as the page shows it now.
+func (b *phoneBoard) shown() phone.Decision {
+	b.t.Helper()
+	var got web.Waiting
+	webGet(b.t, b.page, "/api/waiting", &got)
+	if len(got.Tickets) != 1 || got.Tickets[0].Stand == "" {
+		b.t.Fatalf("waiting = %+v", got)
+	}
+	b.n++
+	return phone.Decision{ID: strings.Repeat(string(rune('a'+b.n)), 32), Ticket: b.id, Commit: got.Tickets[0].Commit, Stand: got.Tickets[0].Stand,
+		At: time.Now().Unix(), Choices: []phone.Choice{{Text: "note: edge: x", Choice: "now"}}, Typed: "typed"}
+}
+
+func (b *phoneBoard) decide(d phone.Decision) *httptest.ResponseRecorder {
+	return b.post("/api/decisions", b.device.Sign(b.open, d))
+}
+
+// take is what the cockpit gets, nil when nothing.
+func (b *phoneBoard) take() map[string]any {
+	b.t.Helper()
+	d, _ := jsonOf(b.t, b.dir, "web", "decisions", "take")["decision"].(map[string]any)
+	return d
+}
+
+func (b *phoneBoard) last() web.PhoneDecision {
+	b.t.Helper()
+	var got web.Phone
+	webGet(b.t, b.page, "/api/phone", &got)
+	if len(got.Decisions) == 0 {
+		b.t.Fatal("no decision on file")
+	}
+	return got.Decisions[len(got.Decisions)-1]
+}
+
+// From the code on the computer to the answer on the phone, and only once.
+func TestAPhonesDecisionReachesTheCockpitAndItsAnswerThePhone(t *testing.T) {
+	b := newPhoneBoard(t)
+	d := b.shown()
+	if w := b.decide(d); w.Code != 200 {
+		t.Fatalf("decide: %d %s", w.Code, w.Body)
+	}
+	if w := b.decide(d); w.Code != 409 {
+		t.Fatalf("the same again: %d %s", w.Code, w.Body)
+	}
+	if got := b.last(); got.State != phone.Waiting {
+		t.Fatalf("without a cockpit: %+v", got)
+	}
+	got := b.take()
+	if got == nil || got["ticket"] != ticket.Handle(b.id) || got["typed"] != "typed" {
+		t.Fatalf("take = %v", got)
+	}
+	if again := b.take(); again != nil {
+		t.Fatalf("taken twice: %v", again)
+	}
+	b.cli("web", "decisions", "done", got["id"].(string), "--moved", "--text=gave it back")
+	if last := b.last(); last.State != phone.Done || !last.Moved || last.Text != "gave it back" {
+		t.Fatalf("last = %+v", last)
+	}
+}
+
+// Lane, notes and commit: a change to any of them after the ticket was shown
+// refuses the decision, before it is filed and after.
+func TestATicketThatMovedOnIsNotDecidedAbout(t *testing.T) {
+	for name, change := range map[string]func(*phoneBoard){
+		"a note":        func(b *phoneBoard) { b.cli("note", b.id, "one more thing") },
+		"a review note": func(b *phoneBoard) { b.cli("set", b.id, "review-gaps=blocker: loses data") },
+		"the lane":      func(b *phoneBoard) { b.cli("move", b.id, "--to", "in-progress") },
+		"a commit": func(b *phoneBoard) {
+			if err := os.WriteFile(filepath.Join(b.dir, "x.go"), []byte("package x\n"), 0o644); err != nil {
+				b.t.Fatal(err)
+			}
+			gitRun(b.t, b.dir, "add", "x.go")
+			gitRun(b.t, b.dir, "commit", "-qm", "fix("+ticket.Handle(b.id)+"): x")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newPhoneBoard(t)
+			filed, late := b.shown(), b.shown()
+			if w := b.decide(filed); w.Code != 200 {
+				t.Fatalf("decide: %d %s", w.Code, w.Body)
+			}
+			change(b)
+			if got := b.take(); got != nil {
+				t.Fatalf("handed out: %v", got)
+			}
+			if last := b.last(); last.State != phone.Done || last.Moved || !strings.Contains(last.Text, "nothing was done") {
+				t.Fatalf("last = %+v", last)
+			}
+			if w := b.decide(late); w.Code != 409 || !strings.Contains(w.Body.String(), "nothing was done") {
+				t.Fatalf("late: %d %s", w.Code, w.Body)
+			}
+		})
+	}
+}
+
+// Reading, fetching or claiming a ticket is no change to what was shown.
+func TestTheStandHoldsWhileNothingIsDecided(t *testing.T) {
+	b := newPhoneBoard(t)
+	before := b.shown()
+	b.cli("show", b.id)
+	b.cli("fetch")
+	b.cli("claim", b.id)
+	if after := b.shown(); after.Stand != before.Stand || after.Commit != before.Commit {
+		t.Fatalf("stand %s → %s, commit %q → %q", before.Stand, after.Stand, before.Commit, after.Commit)
+	}
+}
+
+func TestPhonesAreListedAndRemoved(t *testing.T) {
+	b := newPhoneBoard(t)
+	if out := b.cli("web", "phone", "ls"); !strings.Contains(out, "iPhone") || !strings.Contains(out, phoneHost) {
+		t.Fatalf("ls = %s", out)
+	}
+	if w := b.decide(b.shown()); w.Code != 200 {
+		t.Fatalf("decide: %d %s", w.Code, w.Body)
+	}
+	b.cli("web", "phone", "rm", "iPhone")
+	if got := b.take(); got != nil {
+		t.Fatalf("a removed phone decided: %v", got)
+	}
+	if last := b.last(); !strings.Contains(last.Text, "not registered") {
+		t.Fatalf("last = %+v", last)
+	}
+	if out, err := runCLI(t, b.dir, "web", "phone", "rm", "iPhone"); err == nil {
+		t.Fatalf("removed twice: %s", out)
+	}
+}

@@ -5,7 +5,7 @@ import {
   acceptTreeFor, asksOfTicket, type Board, type Boards, boardArgs, errorOf, inLogbook, type Missing, withBoard, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, forgeOf, ghRepoOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
   explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, stalledOf, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
-  clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, answered, isSeenLimit, markNew, returnedOf, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
+  clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, chosenItems, phoneDecisionOf, type PhoneDecision, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, answered, isSeenLimit, markNew, returnedOf, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
   IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type NoteClass, type Option, type Waiting,
 } from './board.ts'
 import { cacheView, DEFAULT_NUDGES, dollars, guard, isPersonsPrompt, nudgeDue, ttlMs, windowsUsed } from './cache.ts'
@@ -23,7 +23,7 @@ import {
   acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf,
   workerLines, type Who, type Role, type SessionRecord, type Tab,
 } from './sessions.ts'
-import { filterWords, overviewWords, t } from './texts.ts'
+import { executeRefusal, fieldTexts, filterWords, overviewWords, t } from './texts.ts'
 import { kindOf, kindOfPress, type Outcome, ROUTE } from './triage.ts'
 import { answerNote, chosen, dialogAnswers, dialogQuestions, openLine, questionsIn, recordOf, type Written } from './asks.ts'
 import { answer as answerThread, answeredBy, answeredLate, answerLine, askKey, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, filed, isSame, listThreads, moved, parseFiling, recent, seenBy, settled, tally, titled, untitled, watched, whenOf, type Ask, type Settled, type Thread } from './threads.ts'
@@ -1189,7 +1189,12 @@ async function movedFirst($: EngineInterface, what: string, id: string, to: stri
   await refreshBoard($)
 }
 
+// Who hears, beside the person here, what a press says: a decision that came
+// from a phone is answered there.
+const listeners = new Set<(text: string) => void>()
+
 async function say($: EngineInterface, text: string): Promise<void> {
+  for (const hear of listeners) hear(text)
   await update($, noticeAtom, () => text)
   $.ui.toast(text)
 }
@@ -1226,6 +1231,7 @@ async function waitingTicket($: EngineInterface, id: string | null): Promise<Wai
 }
 
 async function fail($: EngineInterface, what: string, why: string): Promise<void> {
+  for (const hear of listeners) hear(`${t.failed(what)}: ${why}`)
   await update($, noticeAtom, () => null)
   await show($, t.failed(what), why)
 }
@@ -2303,10 +2309,7 @@ async function explainNote($: EngineInterface, id: string, title: string, text: 
 // canType: whether the surface has a field to type a reason into (mobile has none).
 async function execute($: EngineInterface, w: Waiting, typed: string, share: number, canType = true): Promise<void> {
   const c = await read($, choosingAtom)
-  const items = c?.id === w.id ? c.items : []
-  const seen = await seenOf($, w.id)
-  const unticked = seen.filter(x => !x.checked)
-  const e = executionOf(items, typed, w.acceptTo, unticked.length, waitsForAnswer(w))
+  const what: Chosen = { items: c?.id === w.id ? c.items : [], seen: await seenOf($, w.id), typed, canType }
   // In the pane while it is still this ticket's, else in the message pane: a
   // refusal nobody sees reads as a move that went through.
   const refuse = async (text: string) => {
@@ -2314,10 +2317,17 @@ async function execute($: EngineInterface, w: Waiting, typed: string, share: num
     await update($, refusalAtom, () => ({ id: w.id, text }))
   }
   await update($, refusalAtom, () => null)
-  if (e.step === 'noNext') return refuse(t.noNext(w.id, w.lane))
-  if (e.step === 'needAnswer') return refuse(canType ? t.needAnswer(w.id, w.lane) : t.needAnswerUntyped(w.id, w.lane))
-  if (e.step === 'needWhy') return refuse(canType ? t.blockerNeedsWhy(w.id) : t.blockerNeedsTyping(w.id))
-  if (e.step === 'needSeen') return refuse(t.seenMissing(w.id, unticked.map(x => x.text)))
+  await carryOut($, w, what, share, refuse, () => closeAcceptance($, w.id))
+}
+
+// What the person chose about a ticket, in the pane or signed on a phone.
+type Chosen = { items: readonly GapItem[]; seen: readonly SeenItem[]; typed: string; canType: boolean }
+
+async function carryOut($: EngineInterface, w: Waiting, { items, seen, typed, canType }: Chosen, share: number, refuse: Refused, onMoved: () => Promise<void>): Promise<void> {
+  const unticked = seen.filter(x => !x.checked).map(x => x.text)
+  const e = executionOf(items, typed, w.acceptTo, unticked.length, waitsForAnswer(w))
+  const refusal = executeRefusal(w, e, unticked, canType)
+  if (refusal !== undefined) return refuse(refusal)
   // The pane closes once the ticket moved, as for Accept: a refusal before
   // that leaves the person's marks in it.
   // PYR4JK: words typed while the ticket waits on its question are the
@@ -2331,10 +2341,81 @@ async function execute($: EngineInterface, w: Waiting, typed: string, share: num
     const first = answers ? (dir: string) => clearQuestion($, dir, w.id) : undefined
     // Without notes too, words alone go under 'beheben:': the next acceptance
     // reads off it that no note stood then (returnedOf).
-    if (items.length === 0) return giveBack($, w.id, w.lane, w.backTo, async dir => (await first?.(dir), answers ? extra : decisionLines([], new Map(), extra)), share, () => closeAcceptance($, w.id))
-    return giveBackWith($, w, items, extra, share, () => closeAcceptance($, w.id), first)
+    if (items.length === 0) return giveBack($, w.id, w.lane, w.backTo, async dir => (await first?.(dir), answers ? extra : decisionLines([], new Map(), extra)), share, onMoved)
+    return giveBackWith($, w, items, extra, share, onMoved, first)
   }
-  await acceptWith($, w, items, e.asksWhy ? typed : '', share, (why, ticked, unsure) => refuse(`${unsure !== undefined ? t.refusedUnsure(w.id, ticked, unsure) : ticked.length === 0 ? t.refused(w.id) : t.refusedTicked(w.id, ticked)}\n${why}`), seen, () => closeAcceptance($, w.id))
+  await acceptWith($, w, items, e.asksWhy ? typed : '', share, (why, ticked, unsure) => refuse(`${unsure !== undefined ? t.refusedUnsure(w.id, ticked, unsure) : ticked.length === 0 ? t.refused(w.id) : t.refusedTicked(w.id, ticked)}\n${why}`), seen, onMoved)
+}
+
+// ── decisions signed on a phone (KZ1CGZ) ─────────────────────────────────
+
+// The page of jaira web files what a person signed there; the cockpit carries
+// it out as if they had pressed Execute here. 'jaira web decisions take' hands
+// each decision out once, its signature and the ticket checked again on the
+// way, so of several open cockpits one gets it and none after a restart.
+// Known limit: it is asked only while a phone is registered, every
+// PHONE_EVERY_MS; the first look after a registration comes with the minute.
+const PHONE_EVERY_MS = 10_000
+let hasPhones = false
+let phoning = false
+
+async function phoneDecisions($: EngineInterface, share: number): Promise<void> {
+  if (phoning || !board) return
+  phoning = true
+  try {
+    if (await carries($)) return
+    for (;;) {
+      const r = await run($, ['jaira', 'web', 'decisions', 'take', '--json'], board.dir, 60_000)
+      const taken = r?.exitCode === 0 ? phoneDecisionOf(withoutWarnings(r.stdout)) : undefined
+      hasPhones = taken?.hasPhones === true
+      if (taken?.decision === undefined) return
+      await phoneDecision($, taken.decision, share)
+    }
+  } finally {
+    phoning = false
+  }
+}
+
+async function phoneDecision($: EngineInterface, d: PhoneDecision, share: number): Promise<void> {
+  if (!board) return
+  const dir = board.dir
+  // What the press said about this ticket is what the phone shows: say and
+  // fail tell the person here at the same time.
+  const said: string[] = []
+  let moved = false
+  let ran = false
+  const hear = (text: string) => { if (text.includes(d.ticket)) said.push(text) }
+  try {
+    await refreshBoard($)
+    const w = (await read($, boardAtom))?.waiting.find(x => x.id === d.ticket)
+    const shown = w === undefined ? undefined : await run($, ['jaira', 'show', w.id, '--json'], await ticketDir($, board, w.id))
+    if (w === undefined || shown?.exitCode !== 0) said.push(t.phoneGone(d.ticket))
+    else {
+      const items = chosenItems(itemsOf(w, shown.stdout), d.choices)
+      const seen = waitsForAnswer(w) ? [] : seenItemsOf(shown.stdout).map(x => ({ ...x, checked: d.seen.includes(x.n) }))
+      if (items === undefined) said.push(t.phoneOther(w.id))
+      else {
+        await once($, w.id, async () => {
+          ran = true
+          listeners.add(hear)
+          await say($, t.phoneDecided(w.id))
+          said.length = 0
+          await carryOut($, w, { items, seen, typed: d.typed, canType: true }, share, async why => void said.push(why), async () => {
+            moved = true
+            await closeAcceptance($, w.id)
+          })
+        })
+        if (!ran) said.push(t.phoneBusy(w.id))
+        else if (said.length === 0) said.push(moved ? t.phoneMoved(w.id, w.lane) : t.phoneSilent(w.id))
+      }
+    }
+  } catch (e) {
+    said.push(t.phoneBroke(d.ticket, oneLine(e instanceof Error ? e.message : String(e))))
+  } finally {
+    listeners.delete(hear)
+    await dropNotice($, t.phoneDecided(d.ticket))
+  }
+  await jaira($, dir, ['web', 'decisions', 'done', d.id, ...(moved ? ['--moved'] : []), `--text=${said.join('\n')}`])
 }
 
 async function clearQuestion($: EngineInterface, dir: string, id: string): Promise<void> {
@@ -3491,12 +3572,16 @@ export const register: Register = (on, options) => {
     // The board moves while nobody types; the countdown moves with the clock.
     $.clock.every(60_000, () => {
       void eachMinute($, threshold, nudgeLimit)
+      void phoneDecisions($, share).catch(() => undefined)
       void refreshHeld($)
       if (reportsOpen) void readShown($)
       void refreshPrs($)
       void syncThreads($)
       void refreshCache($)
       void update($, minuteAtom, n => n + 1)
+    })
+    $.clock.every(PHONE_EVERY_MS, () => {
+      if (hasPhones) void phoneDecisions($, share).catch(() => undefined)
     })
     return started
   })
@@ -3932,8 +4017,7 @@ export const register: Register = (on, options) => {
           ? (
             <Input
               key={`typed-${w.id}`}
-              label={asking ? t.answerLabel : exec.asksWhy ? t.whyLabel : items.length > 0 ? t.moreLabel : t.reasonLabel}
-              placeholder={asking ? t.answerPlaceholder : exec.asksWhy ? t.whyPlaceholder : items.length > 0 ? t.morePlaceholder : t.reasonPlaceholder}
+              {...fieldTexts(asking, exec.asksWhy, items.length > 0)}
               submitLabel={executeLabel}
               {...((items.length === 0 || asking) && seen.length === 0 ? { autoFocus: true as const } : {})}
               onInput={(text: string) => void update($, typedAtom, () => text)}

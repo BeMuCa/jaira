@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { explanationNotes, gapItems, huntOf, lightOf, NOTE_MARK, snapshotOf, type LightReason } from '../../../../../../mod/builtin/jaira-cockpit/hooks/board.ts';
+import { explanationNotes, gapItems, huntOf, lightOf, NOTE_MARK, snapshotOf } from '../../../../../../mod/builtin/jaira-cockpit/hooks/board.ts';
 import { t } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
-import { cardsOf, dodText, huntText, lightText, passes, reasonText, recommendationOf, waited, type Answer } from './waiting.ts';
+import { cardsOf, dodText, lightText, passes, recommendationOf, waited, type Answer } from './waiting.ts';
 
 const LANES = [
   { id: 'in-progress', agentic: true, context: 'shared', human_exit: false, requires_question: false },
@@ -60,15 +60,6 @@ for (const [name, over, want] of EXAMPLES) {
     assert.equal(cockpit, want);
   });
 }
-
-test('every reason reads as in the cockpit', () => {
-  const kinds = ['refused', 'staleHunt', 'noHunt', 'dodIncomplete', 'notReviewed', 'freeVerdict', 'reservation', 'notesUnknown', 'question', 'huntUnknown'] as const;
-  const reasons: LightReason[] = kinds.map((kind) => ({ kind }));
-  for (const n of [1, 2]) reasons.push({ kind: 'blockers', n }, { kind: 'dodOpen', n }, { kind: 'notes', n }, { kind: 'byAPerson', n }, { kind: 'oldReview', round: n });
-  for (const r of reasons) assert.equal(reasonText(r), t.lightReason(r));
-  for (const s of ['ok', 'fail', 'skipped', 'unknown', '']) assert.equal(huntText(s), t.huntOnHead(s));
-  for (const [d, s, n] of [[1, 0, 2], [1, 1, 3]] as const) assert.equal(dodText({ done: d, superseded: s, total: n }), t.dodCount(d, n, s));
-});
 
 test('notes: the four classes, marked as in the cockpit, what stops the ticket first', () => {
   const [card] = cardsOf(answer(ticket(review('note: elsewhere: d\nnote: limit: c\nnote: edge: b\nblocker: a'))));

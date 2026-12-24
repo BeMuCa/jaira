@@ -74,8 +74,8 @@ for a phone: every ticket on any board that is assigned to you and sits in a
 lane a person moves on, the longest waiting first. Each shows what the cockpit's
 Acceptance pane shows: the light with its first reason, goal, what was done and
 why, the definition of done, the review's notes by class, the recommendation of
-its explanation and the question it waits on. It only reads. "Waits" counts from
-the ticket's last change.
+its explanation and the question it waits on. "Waits" counts from the ticket's
+last change. It only reads, until a phone is registered (below).
 
 Every answer with an error, every failed fetch or push and every crash is
 written with its time and cause to a log outside the repository; the command
@@ -91,6 +91,16 @@ proxy on the same machine can pass the page on to a phone:
 
 Everybody who reaches that proxy can read the whole board; every change that
 comes through it is refused.
+
+A phone may decide there as well, once 'jaira web phone add' registered it: ok,
+fix or ticket on each note, a text, and Execute, as in the cockpit's Acceptance
+pane. The phone asks for Face ID (or its fingerprint or code) once and stays
+open for 12 hours or until "Lock"; every Execute is signed on the phone, for
+that ticket as it was shown and once only. An open cockpit on this machine
+checks the signature again, carries the decision out and answers on the page;
+without one the decision waits. Known limit: a program running as your user can
+still call 'jaira move --force'; the signature protects the page, not the
+machine. docs/PHONE.md walks through it.
 
 Stop it with Ctrl-C.`,
 		Args: noArgs(),
@@ -123,7 +133,7 @@ Stop it with Ctrl-C.`,
 				logger = web.NewLogger(logFile)
 			}
 			src := newWebSource(s)
-			srv := &web.Server{Source: src, Log: logger, AllowHost: allowHost}
+			srv := &web.Server{Source: src, Log: logger, AllowHost: allowHost, Phones: phonesOf(s)}
 			if refs.Usable() == nil {
 				root := s.Root
 				srv.Fetch = func() error { return fetchInChild(root) }
@@ -133,7 +143,7 @@ Stop it with Ctrl-C.`,
 			url := "http://" + l.Addr().String() + "/"
 			fmt.Fprintf(cmd.OutOrStdout(), "jaira web: %s  (Ctrl-C to stop)\n", url)
 			if allowHost != "" {
-				fmt.Fprintf(cmd.OutOrStdout(), "jaira web: also answers requests for %s, read only; what waits for you: /waiting\n", allowHost)
+				fmt.Fprintf(cmd.OutOrStdout(), "jaira web: also answers requests for %s, read only; what waits for you: /waiting; to decide there too: jaira web phone add\n", allowHost)
 			}
 			if logPath != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "jaira web: log %s\n", logPath)
@@ -173,6 +183,7 @@ Stop it with Ctrl-C.`,
 	cmd.Flags().IntVar(&port, "port", 0, "port on 127.0.0.1 to listen on (default: a free one)")
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "print the address but do not open a browser")
 	cmd.Flags().StringVar(&allowHost, "allow-host", "", "one more host name to answer, for reading only: the name a private proxy on this machine passes on")
+	cmd.AddCommand(newWebPhoneCmd(), newWebDecisionsCmd())
 	return cmd
 }
 

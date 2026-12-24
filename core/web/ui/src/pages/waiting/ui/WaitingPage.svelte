@@ -2,11 +2,19 @@
   import { onMount } from 'svelte';
   import { fetchSync } from '@/entities/sync';
   import { clock } from '@/shared/lib';
+  import { fetchPhone, sendDecision } from '../api/phone';
   import { fetchWaiting } from '../api/waiting';
+  import { carried, decidedText, isCockpitGone, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked, type PhoneInfo } from '../model/decide';
+  import * as passkey from '../model/passkey';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
+  import DecideForm from './DecideForm.svelte';
+  import PhoneBar from './PhoneBar.svelte';
   import WaitingCard from './WaitingCard.svelte';
 
   const REFRESH_MS = 60_000;
+  // While a decision is on its way, what became of it is asked for sooner.
+  const DECIDED_MS = 3_000;
+  const DECIDED_SHOWN = 5;
   const TABS: [Show, string][] = [['all', 'All'], ['acceptance', 'Acceptance'], ['questions', 'Questions']];
 
   let cards = $state<Card[]>([]);
@@ -32,9 +40,15 @@
   async function load() {
     const n = ++loads;
     try {
-      const [answer, sync] = await Promise.all([fetchWaiting(), fetchSync()]);
+      const [answer, sync] = await Promise.all([fetchWaiting(), fetchSync(), readPhone()]);
       if (n !== loads) return;
+      // The open card stays the open one: another sliding into its place would
+      // sit under a finger on its way to Execute.
+      if (open !== undefined) chosen = open;
       cards = cardsOf(answer);
+      for (const c of cards) marks[c.key] = carried(marks[c.key], c, open === c.key || !!typed[c.key]?.trim());
+      // Marks and words stay through a refusal and a change, and go with the ticket.
+      for (const key of Object.keys(marks)) if (!cards.some((c) => c.key === key)) { delete marks[key]; delete typed[key]; }
       me = answer.me;
       problems = answer.problems;
       fetchError = sync.fetch_error ?? '';
@@ -45,6 +59,102 @@
     }
     now = Date.now();
   }
+
+  // Deciding on this phone. phone stays undefined where nobody can: the page
+  // is not open under the name --allow-host gives.
+  let phone = $state<PhoneInfo>();
+  // The computer's clock less this phone's, in seconds: signatures go by it.
+  let ahead = 0;
+  const session = passkey.sessionOf();
+  // The next session's key, made before the tap that asks for Face ID.
+  let ready = $state.raw<passkey.Ready>();
+  let until = $state<number>();
+  let marks = $state<Record<string, Marked>>({});
+  let typed = $state<Record<string, string>>({});
+  // What was sent about a ticket and when, until it is known what became of it.
+  const sent: Record<string, { at: number; typed: string }> = {};
+  const here = () => Math.floor(Date.now() / 1000 + ahead);
+
+  const decided = $derived([...(phone?.decisions ?? [])].reverse());
+  const lastOn = (key: string) => decided.find((d) => d.ticket === key);
+
+  async function loadPhone() {
+    const info = await fetchPhone();
+    if (info.host !== location.hostname || !window.PublicKeyCredential) return;
+    ahead = info.now - Date.now() / 1000;
+    phone = info;
+    clearCarriedOut(info);
+    if (!(await readSession())) ready = await passkey.readyToOpen(here() + info.session_seconds);
+  }
+
+  // What was carried out is not sent a second time should the ticket return.
+  function clearCarriedOut(info: PhoneInfo) {
+    for (const [key, was] of Object.entries(sent)) {
+      const moved = outcomeOf(info.decisions, key, was.at);
+      if (moved === undefined) continue;
+      delete sent[key];
+      if (!moved) continue;
+      if (typed[key] === was.typed) delete typed[key];
+      const m = marks[key];
+      if (m) marks[key] = { ...m, ...marksOf(m.card) };
+    }
+  }
+
+  // Beside the list, never instead of it: without this one can still read.
+  let phoneError = $state('');
+  const readPhone = () => loadPhone().then(() => { phoneError = ''; }, (e: Error) => { phoneError = e.message; });
+
+  async function unlock() {
+    if (!phone || !ready) return;
+    await session.hold(await passkey.open(phone.host, phone.phones, ready));
+    ready = undefined;
+    await readSession();
+  }
+
+  async function readSession() {
+    const o = await session.read((s) => here() < s.expires && !!phone?.phones.includes(s.phone));
+    until = o?.session.expires;
+    return o;
+  }
+
+  async function lock() {
+    await session.lock();
+    until = undefined;
+    await readPhone();
+  }
+
+  async function execute(card: Card) {
+    const m = marks[card.key];
+    if (!m || m.isChanged) return;
+    // Put together before anything is waited for: what is signed is what the
+    // person pressed on, whatever is read meanwhile.
+    const was = { at: here(), typed: typed[card.key] ?? '' };
+    const payload = payloadOf(card, m, was.typed, passkey.newId(), was.at);
+    const o = await readSession();
+    if (!o) {
+      void readPhone();
+      throw new Error('The page is locked; unlock it with Face ID and press Execute again.');
+    }
+    try {
+      await sendDecision(await passkey.sign(o, payload));
+      sent[card.key] = was;
+    } catch (e) {
+      // Refused because the ticket changed, mostly: show it as it is now.
+      void load();
+      throw e;
+    }
+    await readPhone();
+  }
+
+  // Asks what became of what was sent, and reads the list again once it is over.
+  $effect(() => {
+    if (!decided.some(isOnItsWay)) return;
+    const t = setInterval(async () => {
+      await readPhone();
+      if (!decided.some(isOnItsWay)) void load();
+    }, DECIDED_MS);
+    return () => clearInterval(t);
+  });
 
   onMount(() => {
     void load();
@@ -75,6 +185,14 @@
   {/if}
   {#each problems as problem, i (i)}<p class="error" role="alert">This list may be incomplete: {problem}</p>{/each}
 
+  {#if phoneError}<p class="error" role="alert">Deciding on this phone does not work right now: {phoneError}</p>{/if}
+  {#if phone}
+    <PhoneBar info={phone} {until} isReady={ready !== undefined} onunlock={unlock} onlock={lock} onregistered={readPhone} />
+    {#each decided.slice(0, DECIDED_SHOWN) as d (d.ticket + d.received)}
+      <p class="decided" class:warn={d.state === 'unclear' || (d.state === 'done' && !d.moved)} role="status"><b>{d.ticket.slice(-6)}</b> {decidedText(d, isCockpitGone(phone))}</p>
+    {/each}
+  {/if}
+
   <nav aria-label="Filter">
     {#each TABS as [key, label] (key)}
       <button aria-pressed={show === key} onclick={() => { show = key; chosen = undefined; }}>
@@ -85,7 +203,12 @@
 
   <main>
     {#each shown as card (card.key)}
-      <WaitingCard {card} {now} open={open === card.key} ontoggle={() => (chosen = open === card.key ? null : card.key)} />
+      <WaitingCard {card} {now} open={open === card.key} ontoggle={() => (chosen = open === card.key ? null : card.key)}
+        decide={until !== undefined && marks[card.key] ? form : undefined} />
+      {#snippet form()}
+        <DecideForm {card} bind:marks={marks[card.key]!} bind:typed={() => typed[card.key] ?? '', (v) => (typed[card.key] = v)}
+          blocked={isOnItsWay(lastOn(card.key))} onexecute={() => execute(card)} />
+      {/snippet}
     {:else}
       {#if readAt}<p class="empty">{cards.length === 0 ? 'Nothing waits for you.' : 'Nothing of this kind.'}</p>{:else if !error}<p class="empty">Loading…</p>{/if}
     {/each}
@@ -100,6 +223,8 @@
   p { margin: 0.25rem 0; }
   .muted { color: var(--muted); }
   .error { color: var(--error); }
+  .decided { white-space: pre-line; }
+  .warn { color: var(--waiting); }
   .empty { padding: 3rem 1rem; text-align: center; color: var(--muted); }
   nav { display: flex; gap: 0.5rem; margin: 0.75rem 0 1rem; }
   nav button {

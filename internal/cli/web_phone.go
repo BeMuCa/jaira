@@ -1,0 +1,218 @@
+package cli
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/phone"
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// phonesOf is the repository's phones: one set for every worktree, so the
+// cockpit finds what 'jaira web' filed whichever checkout each runs in.
+func phonesOf(s *ticket.Store) *phone.Store {
+	return &phone.Store{Dir: filepath.Join(s.RepoStateDir(), "phone")}
+}
+
+func newWebPhoneCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "phone",
+		Short: "Let a phone decide on the page: register one, list them, remove one",
+		Long: `The phones that may press Execute on the page 'jaira web --allow-host <name>'
+serves at /waiting. 'add' prints a one-time code; type it there on the phone,
+which then makes a passkey (Face ID, fingerprint or the phone's code). docs/PHONE.md
+walks through it.`,
+		Args: noArgs(),
+		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+	}
+	cmd.AddCommand(&cobra.Command{
+		Use:   "add [name]",
+		Short: "Print a one-time code that registers one phone",
+		Long: `Prints a code that registers one phone, valid for 5 minutes and 5 tries. Open
+/waiting on the phone, through the name given to --allow-host, and type it
+there. Only at a terminal: an agent's shell is refused.`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if !atATerminal() {
+				return fail(ExitValidation, "needs_human", "a phone is registered by a person at a terminal; run 'jaira web phone add' there yourself")
+			}
+			s, err := openStore()
+			if err != nil {
+				return err
+			}
+			name := "phone"
+			if len(args) == 1 {
+				name = args[0]
+			}
+			code, err := phonesOf(s).NewCode(name)
+			if err != nil {
+				return phoneFail(err)
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Code: %s\nOpen /waiting on the phone within %d minutes and type it there.\n", code, int(phone.CodeFor.Minutes()))
+			return nil
+		},
+	}, &cobra.Command{
+		Use:   "ls",
+		Short: "List the registered phones",
+		Args:  noArgs(),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			s, err := openStore()
+			if err != nil {
+				return err
+			}
+			phones, err := phonesOf(s).Phones()
+			if err != nil {
+				return err
+			}
+			if g.jsonOut {
+				arr := make([]map[string]any, 0, len(phones))
+				for _, p := range phones {
+					arr = append(arr, map[string]any{"name": p.Name, "host": p.Host, "added": p.Added})
+				}
+				return emit(cmd.OutOrStdout(), map[string]any{"phones": arr})
+			}
+			if len(phones) == 0 {
+				fmt.Fprintln(cmd.OutOrStdout(), "No phone is registered; 'jaira web phone add' registers one.")
+			}
+			for _, p := range phones {
+				fmt.Fprintf(cmd.OutOrStdout(), "  %-20s %s   since %s\n", p.Name, p.Host, p.Added.Local().Format("2006-01-02 15:04"))
+			}
+			return nil
+		},
+	}, &cobra.Command{
+		Use:   "rm <name>",
+		Short: "Remove a phone; what it signed and nobody carried out yet is refused",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			s, err := openStore()
+			if err != nil {
+				return err
+			}
+			if err := phonesOf(s).Remove(args[0]); err != nil {
+				return phoneFail(err)
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Removed %s.\n", args[0])
+			return nil
+		},
+	})
+	return cmd
+}
+
+func phoneFail(err error) error {
+	if errors.Is(err, phone.ErrRefused) {
+		return fail(ExitValidation, "refused", "%v", err)
+	}
+	return err
+}
+
+// newWebDecisionsCmd is the cockpit's side of the queue; no person types it.
+func newWebDecisionsCmd() *cobra.Command {
+	cmd := &cobra.Command{Use: "decisions", Short: "What phones decided, for the cockpit to carry out", Hidden: true}
+	var moved bool
+	var text string
+	done := &cobra.Command{
+		Use:   "done <id>",
+		Short: "Record what became of a decision 'take' handed out",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			s, err := openStore()
+			if err != nil {
+				return err
+			}
+			return phoneFail(phonesOf(s).Finish(args[0], moved, text))
+		},
+	}
+	done.Flags().BoolVar(&moved, "moved", false, "the ticket moved")
+	done.Flags().StringVar(&text, "text", "", "what the phone shows")
+	cmd.AddCommand(done, &cobra.Command{
+		Use:   "take",
+		Short: "Hand out the oldest decision, its signature and its ticket checked again; each one once",
+		Args:  noArgs(),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			s, err := openStore()
+			if err != nil {
+				return err
+			}
+			st := phonesOf(s)
+			phones, err := st.Phones()
+			if err != nil {
+				return err
+			}
+			out := map[string]any{"phones": len(phones), "decision": nil}
+			// A removed phone may have left a decision, which is closed here
+			// with the reason; without either there is nothing to look at.
+			records, err := st.Records()
+			if err != nil {
+				return err
+			}
+			if len(phones) == 0 && len(records) == 0 {
+				return emit(cmd.OutOrStdout(), out)
+			}
+			if err := st.Look(); err != nil {
+				return err
+			}
+			src := newWebSource(s)
+			d, err := st.Take(func(d phone.Decision) error {
+				now, err := src.Waiting()
+				if err != nil {
+					return err
+				}
+				return now.Holds(d)
+			})
+			if err != nil {
+				return err
+			}
+			if d != nil {
+				out["decision"] = map[string]any{"id": d.ID, "ticket": ticket.Handle(d.Ticket), "choices": d.Choices, "seen": d.Seen, "typed": d.Typed}
+			}
+			return emit(cmd.OutOrStdout(), out)
+		},
+	})
+	return cmd
+}
+
+// standOf is a fingerprint of everything a person decides on: the ticket's
+// text with every note, its lane and where it may go. Not when it was last
+// written, nor where its file lies: a claim or a pull changes neither. Nor by
+// what name a person is shown: a rename the page has not read yet is no change.
+func standOf(t *ticket.Ticket, lanes *lane.Set) string {
+	j := ticketJSON(t, lanes)
+	for _, k := range []string{"updated_at", "updated_by", "on-ref-only", "behind-ref", "creator", "assignee"} {
+		delete(j, k)
+	}
+	b, err := json.Marshal([]any{j, t.Body})
+	if err != nil {
+		// Maps of strings, numbers and lists always marshal.
+		panic(err)
+	}
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
+}
+
+// workCommit is the newest commit of the ticket's work: the checkout it has
+// of its own, and beside it the newest commit on any branch naming its id,
+// for work on a branch no worktree holds. "" without either.
+func workCommit(root, tree, handle string) string {
+	var out []string
+	ask := func(dir string, args ...string) {
+		if b, err := exec.Command("git", append([]string{"-C", dir}, args...)...).Output(); err == nil {
+			if sha := strings.TrimSpace(string(b)); sha != "" {
+				out = append(out, sha)
+			}
+		}
+	}
+	if tree != "" {
+		ask(tree, "rev-parse", "HEAD")
+	}
+	ask(root, "log", "--branches", "--remotes", "-1", "--format=%H", "-F", "--grep="+handle)
+	return strings.Join(out, "+")
+}

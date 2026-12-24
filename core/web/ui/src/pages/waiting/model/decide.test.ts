@@ -1,0 +1,150 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { carried, choicesOf, decidedText, isCockpitGone, marksOf, outcomeOf, payloadOf, planOf, type Choice, type Decided } from './decide.ts';
+import { normalCode } from './passkey.ts';
+import { cardsOf, type Answer } from './waiting.ts';
+
+const LANES = [
+  { id: 'in-progress', agentic: true, context: 'shared', human_exit: false, requires_question: false },
+  { id: 'human', agentic: false, context: 'shared', human_exit: false, requires_question: true },
+  { id: 'review', agentic: true, context: 'fresh', human_exit: false, requires_question: false },
+  { id: 'signoff', agentic: false, context: 'shared', human_exit: true, requires_question: false },
+  { id: 'done', agentic: false, terminal: true, context: 'shared', human_exit: false, requires_question: false },
+];
+function card(over: Record<string, unknown> = {}, gaps = 'none') {
+  const ticket = {
+    id: '01AAAAAA', handle: 'AAAAAA', title: 'Login', status: 'signoff', assignee: 'ada', question: '', dod_complete: true, dod_items: [],
+    next_lane: 'done', next_lanes: ['done'], review: { verdict: 'approve', gaps, verdict_gaps: '' }, round: 1, review_round: 1, body: '', ...over,
+  };
+  const answer: Answer = { me: 'ada', lanes: { '': LANES }, tickets: [{ board: '', commit: 'c1', stand: 's1', ticket }], problems: [] };
+  return cardsOf(answer)[0]!;
+}
+const ASKING = { status: 'human', question: 'A or B?', next_lane: 'review', next_lanes: ['review', 'signoff', 'done'] };
+const SEEN = { dod_items: [{ n: 2, text: 'seen by a person: the page', state: 'todo', done: false }] };
+
+// The examples of the cockpit's own test of executionOf, through the page.
+const EXAMPLES: [string, ReturnType<typeof card>, Choice[] | undefined, string, string, RegExp | undefined][] = [
+  ['nothing open', card(), undefined, '', 'Execute: done', undefined],
+  ['words typed beside no note', card(), undefined, 'no tests', 'Execute: give back with what you typed', undefined],
+  ['an edge as preselected', card({}, 'note: edge: a'), undefined, '', 'Execute: done', undefined],
+  ['a note to fix', card({}, 'note: edge: a'), ['now'], '', 'Execute: give back with 1 note to fix', undefined],
+  ['a note into a ticket', card({}, 'note: edge: a\nnote: elsewhere: b'), ['accept', 'later'], '', 'Execute: done + 1 follow-up ticket', undefined],
+  ['a blocker accepted without a word', card({}, 'blocker: a'), ['accept'], '', 'Execute: type why the blocker is accepted', /a blocker is not marked fix/],
+  ['a blocker accepted with a reason', card({}, 'blocker: a'), ['accept'], 'known', 'Execute: done', undefined],
+  ['a question without an answer', card(ASKING), undefined, '', 'Execute: type your answer to the question first - or mark a note fix', /for the answer to its question/],
+  ['a question answered', card(ASKING), undefined, 'A', 'Execute: send your answer back to the worker', undefined],
+  ['an item not ticked', card(SEEN), undefined, '', 'Execute: tick what you checked above first, then done', /- seen by a person: the page/],
+  ['no lane after this one', card({ next_lane: '', next_lanes: [] }), undefined, '', 'Execute: nothing to accept in this lane - mark a note fix, or type what is missing', /names no lane after it/],
+];
+for (const [name, c, choices, typed, summary, refusal] of EXAMPLES) {
+  test(`Execute: ${name}`, () => {
+    const marks = marksOf(c);
+    const plan = planOf(c, { ...marks, choices: choices ?? marks.choices }, typed);
+    assert.equal(plan.summary, summary);
+    if (refusal === undefined) assert.equal(plan.refusal, undefined);
+    else assert.match(plan.refusal ?? '', refusal);
+  });
+}
+
+test('each class of note is preselected as in the cockpit', () => {
+  const c = card({}, 'note: elsewhere: d\nnote: limit: c\nnote: edge: b\nblocker: a');
+  assert.deepEqual(c.notes.map((n, i) => [n.cls, choicesOf(c, marksOf(c))[i]]), c.notes.map((n) => [n.cls, n.choice]));
+  assert.equal(choicesOf(c, marksOf(c))[0], 'now');
+});
+
+test('a ticked item lets it through', () => {
+  const c = card(SEEN);
+  assert.equal(planOf(c, { choices: [], seen: [2] }, '').refusal, undefined);
+});
+
+test('a ticket that changes under the marks: they stay with their notes, and nothing goes until the person looked', () => {
+  const at = (stand: string, gaps: string, over = {}) => ({ ...card({ ...SEEN, ...over }, gaps), stand });
+  const first = at('s1', 'note: edge: a\nnote: edge: b');
+  const marked = { ...carried(undefined, first, true), choices: ['accept', 'now'] as Choice[], seen: [2] };
+  assert.equal(marked.isChanged, false);
+  assert.equal(carried(marked, at('s1', 'note: edge: a\nnote: edge: b'), true), marked, 'read again, unchanged');
+
+  // A note written, and nothing else; then a review with other notes, in another order.
+  const noted = carried(marked, at('s2', 'note: edge: a\nnote: edge: b'), false);
+  assert.deepEqual([noted.choices, noted.seen, noted.isChanged], [['accept', 'now'], [2], true]);
+  const reviewed = carried(marked, at('s3', 'blocker: c\nnote: edge: b'), true);
+  assert.deepEqual([reviewed.choices, choicesOf(reviewed.card, reviewed), reviewed.isChanged], [[undefined, 'now'], ['now', 'now'], true]);
+  // The same words twice are two notes.
+  const twice = at('s1', 'note: edge: a\nnote: edge: a');
+  assert.deepEqual(carried({ ...carried(undefined, twice, true), choices: ['now', 'accept'] }, { ...twice, stand: 's2' }, true).choices, ['now', 'accept']);
+  // An item reworded under the same number is another item.
+  const reworded = { dod_items: [{ n: 2, text: 'seen by a person: the other page', state: 'todo', done: false }] };
+  assert.deepEqual(carried(marked, at('s2', 'none', reworded), true).seen, []);
+
+  // A commit alone counts too, a second change does not clear the first, and a
+  // card nobody had before them is simply new.
+  const untouched = carried(undefined, first, false);
+  assert.equal(carried(untouched, { ...first, commit: 'c2' }, true).isChanged, true);
+  assert.equal(carried(noted, at('s4', 'none'), false).isChanged, true);
+  assert.equal(carried(untouched, at('s2', 'none'), false).isChanged, false);
+});
+
+test('a preselection is not a mark: what changes it shows, unless the person chose otherwise', () => {
+  const gaps = 'note: edge: a\nnote: edge: b';
+  const old = card({}, gaps);
+  // The same words, preselected another way: a class or a decision written meanwhile.
+  const now = { ...card({}, gaps), stand: 's2' };
+  now.notes = now.notes.map((n, i) => ({ ...n, choice: (['now', 'later'] as Choice[])[i]! }));
+  const shown = (m: ReturnType<typeof carried>) => choicesOf(m.card, m);
+  assert.deepEqual(shown(carried(carried(undefined, old, true), now, true)), ['now', 'later']);
+  const pressed = { ...carried(undefined, old, true), choices: ['accept', 'now'] as Choice[] };
+  assert.deepEqual(shown(carried(pressed, now, true)), ['accept', 'now'], 'pressed on what was preselected');
+
+  // A press holds however often the preselection comes and goes under it.
+  const first = carried({ ...carried(undefined, old, true), choices: ['now', undefined] }, now, true);
+  const back = carried({ ...first, isChanged: false }, { ...card({}, gaps), stand: 's3' }, false);
+  assert.deepEqual([shown(back), back.isChanged], [['now', 'accept'], true]);
+
+  // Two items in the same words are two items; one closed meanwhile hands its tick to nobody.
+  const item = (n: number) => ({ n, text: 'seen by a person: the page', state: 'todo', done: false });
+  const two = carried(undefined, card({ dod_items: [item(3), item(5)] }), true);
+  const at = (...ns: number[]) => ({ ...card({ dod_items: ns.map(item) }), stand: 's2' });
+  assert.deepEqual(carried({ ...two, seen: [3] }, at(3, 5), true).seen, [3]);
+  assert.deepEqual(carried({ ...two, seen: [3] }, at(5), true).seen, []);
+});
+
+test('the field asks for what its words will be', () => {
+  const label = (c: ReturnType<typeof card>, choices: Choice[]) => planOf(c, { choices, seen: [] }, '').field.label;
+  assert.deepEqual(
+    [label(card(), []), label(card({}, 'note: edge: a'), ['accept']), label(card({}, 'blocker: a'), ['accept']), label(card(ASKING), [])],
+    ['What is missing?', 'Anything else?', 'Why accept it with the blocker?', 'Your answer'],
+  );
+});
+
+test('what is signed names the ticket, its commit and stand, and every choice', () => {
+  const c = card(SEEN, 'note: edge: a');
+  assert.deepEqual(JSON.parse(payloadOf(c, { choices: ['now'], seen: [2] }, 'x', 'id1', 7)), {
+    id: 'id1', ticket: '01AAAAAA', commit: 'c1', stand: 's1', at: 7, choices: [{ text: 'note: edge: a', choice: 'now' }], seen: [2], typed: 'x',
+  });
+});
+
+test('what became of a decision, and a cockpit that is not there', () => {
+  const d = (over: Partial<Decided>): Decided => ({ ticket: 'x', state: 'waiting', received: '', moved: false, text: 'why', ...over });
+  assert.match(decidedText(d({}), true), /No cockpit is running/);
+  assert.doesNotMatch(decidedText(d({}), false), /No cockpit/);
+  assert.equal(decidedText(d({ state: 'done' }), false), 'The ticket is not through: why');
+  assert.equal(decidedText(d({ state: 'done', moved: true }), false), 'Done: why');
+  assert.match(decidedText(d({ state: 'unclear' }), false), /look at the ticket/);
+  const info = (cockpit?: string) => ({ host: '', now: Date.parse('2026-12-24T12:00:00Z') / 1000, session_seconds: 0, enrolling: false, phones: [], decisions: [], cockpit });
+  assert.deepEqual([undefined, '2026-12-24T11:50:00Z', '2026-12-24T11:59:00Z'].map((at) => isCockpitGone(info(at))), [true, true, false]);
+});
+
+test('a code however it is typed', () => {
+  assert.equal(normalCode(' abcd-ef gh'), 'ABCDEFGH');
+});
+
+test('what was sent about a ticket is over once its own decision is, not an older one', () => {
+  const at = Date.parse('2026-01-02T10:00:00Z') / 1000;
+  const d = (ticket: string, received: string, state: Decided['state'], moved: boolean): Decided => ({ ticket, received, state, moved, text: '' });
+  const older = d('A', '2026-01-02T09:59:00Z', 'done', true);
+  assert.equal(outcomeOf([older], 'A', at), undefined);
+  assert.equal(outcomeOf([older, d('B', '2026-01-02T10:00:01Z', 'done', true), d('A', '2026-01-02T10:00:00.5Z', 'taken', false)], 'A', at), undefined);
+  assert.equal(outcomeOf([older, d('A', '2026-01-02T10:00:00.5Z', 'done', true)], 'A', at), true);
+  // Refused, then decided from elsewhere: what was typed here was not carried out.
+  assert.equal(outcomeOf([d('A', '2026-01-02T10:00:00.5Z', 'done', false), d('A', '2026-01-02T10:05:00Z', 'done', true)], 'A', at), false);
+});
