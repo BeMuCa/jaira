@@ -76,7 +76,7 @@ test('what became of a decision, and a cockpit that is not there', () => {
   const d = (over: Partial<Decided>): Decided => ({ ticket: 'x', state: 'waiting', received: '', moved: false, text: 'why', ...over });
   assert.match(decidedText(d({}), true), /No cockpit is running/);
   assert.doesNotMatch(decidedText(d({}), false), /No cockpit/);
-  assert.equal(decidedText(d({ state: 'done' }), false), 'Not carried out: why');
+  assert.equal(decidedText(d({ state: 'done' }), false), 'The ticket is not through: why');
   assert.equal(decidedText(d({ state: 'done', moved: true }), false), 'Done: why');
   assert.match(decidedText(d({ state: 'unclear' }), false), /look at the ticket/);
   const info = (cockpit?: string) => ({ host: '', now: Date.parse('2026-12-24T12:00:00Z') / 1000, session_seconds: 0, enrolling: false, phones: [], decisions: [], cockpit });

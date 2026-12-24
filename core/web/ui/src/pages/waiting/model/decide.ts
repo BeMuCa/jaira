@@ -65,6 +65,8 @@ export function decidedText(d: Decided, isGone: boolean): string {
     case 'waiting': return isGone ? 'Sent. No cockpit is running on the computer: the decision waits until one is opened.' : 'Sent, the cockpit takes it in a moment.';
     case 'taken': return 'The cockpit is carrying it out.';
     case 'unclear': return 'The cockpit took it and never said how it ended: look at the ticket before you decide again.';
-    case 'done': return `${d.moved ? 'Done' : 'Not carried out'}: ${d.text}`;
+    // Not moved is no verdict: a press may have opened the pull request, or
+    // passed one of several lanes. The text says which.
+    case 'done': return `${d.moved ? 'Done' : 'The ticket is not through'}: ${d.text}`;
   }
 }

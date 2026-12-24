@@ -348,3 +348,49 @@ func TestACodeRegistersOnePhoneForAFewMinutesAndTries(t *testing.T) {
 		t.Fatalf("phones = %+v, %v", ps, err)
 	}
 }
+
+// A waiting decision nobody can carry out any more is over without a cockpit:
+// it says so, and does not stand in the way of the next one.
+func TestADeadDecisionBlocksNothing(t *testing.T) {
+	for name, end := range map[string]func(*testing.T, *phone.Store, *clock) *phonetest.Device{
+		"its session ended": func(t *testing.T, s *phone.Store, c *clock) *phonetest.Device {
+			c.at = c.at.Add(phone.SessionFor)
+			return nil
+		},
+		"its phone was removed": func(t *testing.T, s *phone.Store, c *clock) *phonetest.Device {
+			if err := s.Remove("iPhone"); err != nil {
+				t.Fatal(err)
+			}
+			code, err := s.NewCode("new one")
+			if err != nil {
+				t.Fatal(err)
+			}
+			d := phonetest.New(t, host)
+			if _, err := s.Register(d.Registration(code), host); err != nil {
+				t.Fatal(err)
+			}
+			return d
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, d, c := registered(t)
+			if err := s.Submit(d.Sign(d.Open(c.at.Add(phone.SessionFor)), c.decision("a")), holds); err != nil {
+				t.Fatal(err)
+			}
+			if other := end(t, s, c); other != nil {
+				d = other
+			}
+			rs, err := s.Current()
+			if err != nil || len(rs) != 1 || rs[0].State != phone.Done || rs[0].Moved || rs[0].Text == "" {
+				t.Fatalf("current = %+v, %v", rs, err)
+			}
+			if err := s.Submit(d.Sign(d.Open(c.at.Add(phone.SessionFor)), c.decision("b")), holds); err != nil {
+				t.Fatal(err)
+			}
+			got, err := s.Take(holds)
+			if err != nil || got == nil || got.ID != strings.Repeat("b", 32) {
+				t.Fatalf("take = %+v, %v", got, err)
+			}
+		})
+	}
+}

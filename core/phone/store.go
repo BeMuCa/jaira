@@ -295,6 +295,26 @@ func (s *Store) Records() ([]Record, error) {
 	return out, nil
 }
 
+// Current is Records as they stand now: a waiting decision whose session ended
+// or whose phone was removed is done for, whether or not a cockpit has looked,
+// and Text says why. The file is left for Take to close.
+func (s *Store) Current() ([]Record, error) {
+	phones, err := s.Phones()
+	if err != nil {
+		return nil, err
+	}
+	all, err := s.Records()
+	for i, r := range all {
+		if r.State != Waiting {
+			continue
+		}
+		if _, err := verify(r.Signed, phones, s.now()); err != nil {
+			all[i].State, all[i].Text = Done, err.Error()
+		}
+	}
+	return all, err
+}
+
 // Check is what must still be true of the ticket a decision is about. It
 // returns why not, wrapping ErrRefused.
 type Check func(Decision) error
@@ -321,7 +341,7 @@ func (s *Store) Submit(in Signed, check Check) error {
 		return err
 	}
 	defer unlock()
-	all, err := s.Records()
+	all, err := s.Current()
 	if err != nil {
 		return err
 	}

@@ -2360,9 +2360,10 @@ let hasPhones = false
 let phoning = false
 
 async function phoneDecisions($: EngineInterface, share: number): Promise<void> {
-  if (phoning || !board || await carries($)) return
+  if (phoning || !board) return
   phoning = true
   try {
+    if (await carries($)) return
     for (;;) {
       const r = await run($, ['jaira', 'web', 'decisions', 'take', '--json'], board.dir, 60_000)
       const taken = r?.exitCode === 0 ? phoneDecisionOf(withoutWarnings(r.stdout)) : undefined

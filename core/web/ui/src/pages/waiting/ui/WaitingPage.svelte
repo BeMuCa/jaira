@@ -157,7 +157,7 @@
   {#if phone}
     <PhoneBar info={phone} {until} onunlock={unlock} onlock={lock} onregistered={readPhone} />
     {#each decided.slice(0, DECIDED_SHOWN) as d (d.ticket + d.received)}
-      <p class="decided" class:error={d.state === 'unclear' || (d.state === 'done' && !d.moved)} role="status"><b>{d.ticket.slice(-6)}</b> {decidedText(d, isCockpitGone(phone))}</p>
+      <p class="decided" class:warn={d.state === 'unclear' || (d.state === 'done' && !d.moved)} role="status"><b>{d.ticket.slice(-6)}</b> {decidedText(d, isCockpitGone(phone))}</p>
     {/each}
   {/if}
 
@@ -192,6 +192,7 @@
   .muted { color: var(--muted); }
   .error { color: var(--error); }
   .decided { white-space: pre-line; }
+  .warn { color: var(--waiting); }
   .empty { padding: 3rem 1rem; text-align: center; color: var(--muted); }
   nav { display: flex; gap: 0.5rem; margin: 0.75rem 0 1rem; }
   nav button {

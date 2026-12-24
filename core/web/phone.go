@@ -63,7 +63,7 @@ func (s *Server) handlePhone(w http.ResponseWriter, _ *http.Request) {
 			out.Phones = append(out.Phones, p.ID)
 		}
 	}
-	records, err := s.Phones.Records()
+	records, err := s.Phones.Current()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
