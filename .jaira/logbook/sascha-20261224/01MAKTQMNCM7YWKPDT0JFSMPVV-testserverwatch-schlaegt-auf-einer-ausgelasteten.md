@@ -1,7 +1,7 @@
 ---
 id: 01MAKTQMNCM7YWKPDT0JFSMPVV
 title: "TestServerWatch... schlaegt auf einer ausgelasteten Maschine fehl: quiet() laesst watch nur eine feste Zeit"
-status: critique
+status: done
 ready: true
 creator: Sascha
 goal: "Die server.sh-Tests sagen auch unter Last nur dann rot, wenn server.sh falsch ist."
@@ -15,34 +15,31 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAKPMBPGZG0MQ15F96DPRT1V
-commits: []
+commits:
+  - 149b44167dd8b39cc82b3ea545f797d873fcbdea
+  - 7b356298e909396cc230efc3ce99273270f27e79
+  - 2fa0fa6fb82c09a932e200a2783f7c037c569c55
 created-at: 2026-12-24T10:49:45Z
-updated-at: 2026-12-24T20:51:33Z
+updated-at: 2026-12-24T23:21:05Z
 assignee: Sascha
 updated-by: Sascha
-claimed-by: NVV6MG-1864565
-claimed-at: 2026-12-24T19:35:42Z
+claimed-by: NVV6MG-239346
+claimed-at: 2026-12-24T21:05:58Z
 outcome-what: "The server.sh watch tests wait for what watch did, not for 3 seconds: watchForget for the remembered file to go, quiet for three finished looks. watch is killed only between two looks."
 outcome-why: "Under load watch did not finish its first look in 3 s, so watchForget was red and quiet passed without having seen anything."
 outcome-resolves: The tests are red under load only when server.sh is wrong.
-review-summary: "Test code only. A sleep stub in the test rig counts each finished look of watch and lets the test stop watch between two looks. quiet now demands three finished looks, watchForget a finished look and the remembered file gone; both used to run watch for a fixed 3 seconds. Every watch has a 3 minute limit against hanging. The test of a whole round steps on what watch did as well, but waits so long for the forgetting that it no longer notices when server.sh forgets only at its 21st look."
-review-gaps: "blocker: DoD 3 - TestServerWatchForgetsWhenTheTicketIsBackAtWork stays green with the rm at server.sh:529 taken out: step 1 (core/role/server_test.go:1320) waits without a bound in looks, and look 21 is a deep one that removes the file at server.sh:532 instead"
-test-verdict: "pass: TestServer -race green at 7b356298e (load 17-18, RC=0); DoD 1-3 checked in the tree; failure path: server.sh without its forgetting turns TestServerWatchForgets red (rc 1); writes nothing outside the test rig, so no two writers. Not run here: the whole -race suite, owed by the CI of the pull request (teamlead's decision)"
-hunt-verdict: "pass: bughunt done at 7b356298e, 0 change, 0 pre-existing; the blocker of round 1 is fixed"
+review-summary: "Delta review from 7b356298e (14 changed lines, core/role/server_test.go only). The test of a ticket that goes back to work no longer waits without a bound for watch to forget it: it counts watch's looks from the moment the ticket is shown at work and stops the watch, red, when the remembered file is still there two looks later. Before, look 21 removed the file for another reason and hid a broken server.sh. That answers the one blocker of the previous review."
+review-gaps: "note: limit: core/role/server_test.go:1318 - a test process that gets no CPU for about 18 looks in a row would miss the bound and see look 21 remove the file; that can only hide a broken server.sh, never turn a right one red"
+test-verdict: "pass: TestServer -race green on the code of 2fa0fa6fb (load 19, RC=0); DoD 1-3 checked in the tree; failure path: server.sh without the rm at line 529, limit unchanged: red 3 of 3. No writes outside the rig. Not run here: the whole -race suite, owed by the CI of the pull request (teamlead's decision)"
+hunt-verdict: "pass: bughunt done at 2fa0fa6fb, 0 change, 0 pre-existing"
 round: 3
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "send-back: DoD 3 - with the forgetting taken out of server.sh:529 the test for it passes; the old test was red there"
-review-round: 2
-review-verdict-gaps: "blocker: DoD 3 - TestServerWatchForgetsWhenTheTicketIsBackAtWork stays green with the rm at server.sh:529 taken out: step 1 (core/role/server_test.go:1320) waits without a bound in looks, and look 21 is a deep one that removes the file at server.sh:532 instead"
-review-check: |-
-  1. In core/role/builtin/jaira-dispatcher/scripts/server.sh line 529 replace rm -f "$seen" by :
-  2. Run: go test -count=1 ./core/role -run TestServerWatchForgetsWhenTheTicketIsBackAtWork
-  3. It has to say FAIL. At 7b356298e it says ok, which is the defect.
-  4. Run: git checkout core/role/builtin/jaira-dispatcher/scripts/server.sh
-  5. Run: go test -count=1 -timeout 30m ./core/role -run TestServer
-  6. It has to say ok, also while the machine is busy.
+review-verdict: "accept: the blocker on DoD 3 is closed - red 3 of 3 without the rm at server.sh:529, TestServer green with the real script at load about 20; no defects found in the delta"
+review-round: 3
+review-verdict-gaps: "note: limit: core/role/server_test.go:1318 - a test process that gets no CPU for about 18 looks in a row would miss the bound and see look 21 remove the file; that can only hide a broken server.sh, never turn a right one red"
+review-check: "There is no screen to look at: only tests changed. Run this in the worktree of feat/fsmpvv.\n1. Run: go test -p 1 -count=1 -timeout 25m ./core/role -run TestServer\n   You see \"ok\" after about 3 to 5 minutes, also while the machine is busy.\n2. Open core/role/builtin/jaira-dispatcher/scripts/server.sh, line 529. Replace  rm -f \"$seen\"  with  :  and save.\n3. Run: go test -p 1 -count=1 ./core/role -run 'TestServerWatchForgetsWhenTheTicketIsBackAtWork$'\n   You see FAIL with \"ended false at step 1\".\n4. Run: git checkout -- core/role/builtin/jaira-dispatcher/scripts/server.sh\n   git status no longer lists server.sh."
 ---
 
 # TestServerWatch... schlaegt auf einer ausgelasteten Maschine fehl: quiet() laesst watch nur eine feste Zeit
@@ -99,3 +96,12 @@ review-check: |-
 - **2026-12-24 20:39 · Sascha** — review: blocker: DoD 3 - TestServerWatchForgetsWhenTheTicketIsBackAtWork stays green with the rm at server.sh:529 taken out: step 1 (core/role/server_test.go:1320) waits without a bound in looks, and look 21 is a deep one that removes the file at server.sh:532 instead. Way out: remember looks() when the ticket is shown at work and fail when the file is not gone within about 3 looks from there (a look may be under way), well before the deep look 21; then run the test against server.sh without the rm at 529 again - the proof on DoD 3 does not hold at 7b356298e
 - **2026-12-24 20:40 · Sascha** — the earlier proof on DoD 3 was wrong: that copy also had watchLimit cut to 20 s, so watch never reached the deep look 21. Now step 1 allows two looks, and the counter-check runs with the limit unchanged, three times
 - **2026-12-24 20:40 · Sascha** — waiting: counter-check and TestServer -race (background shell) since 20:40
+- **2026-12-24 20:52 · Sascha** — waiting: third bug hunt (subagent) since 20:52
+- **2026-12-24 21:04 · Sascha** — hunt report: 0 findings | core/role/server_test.go read as a diff since 7b356298e, with the helpers around it and look/cmd_watch of server.sh; nothing read whole | ran in a copy at load 13-18, go test -p 1 -count=3 -run TestServerWatchForgetsWhenTheTicketIsBackAtWork: green 3 of 3 with the real server.sh, red 3 of 3 (step 1) with the rm at server.sh:529 taken out. Not a blind hunt: the hunter saw the ticket text before the role said not to. Not checked: the full TestServer run, -race, macOS; read only: a test process that gets no CPU for about 18 looks in a row would miss the bound and see the deep look 21, which could only hide a broken server.sh, never make a right one red
+- **2026-12-24 21:04 · Sascha** — bughunt: done at 2fa0fa6fb - 0 findings (0 change, 0 pre-existing) in 1 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/role/server_test.go
+- **2026-12-24 21:05 · Sascha** — waiting: second review agent (own tab, run-lane.sh) since 21:05
+- **2026-12-24 21:06 · Sascha** — waiting: review runs TestServer and the copy of server.sh without its rm (background shell, heavy queue) since 21:06
+- **2026-12-24 21:25 · Sascha** — review: ran at load 16-22: server.sh:529 without its rm, watchLimit unchanged: red 3 of 3 at step 1 (server_test.go:1332), no disk-full message; TestServer on 2fa0fa6fb green in 307 s; go vet clean. -race not run by the review
+- **2026-12-24 21:25 · Sascha** — review: done at 2fa0fa6fb
+- **2026-12-24 21:25 · Sascha** — report: the server.sh watch tests wait for finished looks and for the remembered file to go, not for 3 seconds; only core/role/server_test.go changed | signoff, context 164k of 1000k, cache warm while it works and 60 min after its last answer | open: the acceptance is a person's; the whole -race suite is owed by the CI of the pull request; one limit noted by the review (a test process without CPU for 18 looks could miss a broken server.sh, never redden a right one)
+- **2026-12-24 23:19 · Sascha** — answer (Alex 2026-12-24, about 23:10 UTC): bring the tickets to signoff, accept them yourself when there are no findings, then open the pull request and merge it, I allow it without me; after that make the release. Accepted by the teamlead on this word: no blocker and no open edge, only limits and points of other tickets.
