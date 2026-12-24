@@ -1,7 +1,7 @@
 ---
 id: 01MAKPMBPGZG0MQ15F96DPRT1V
 title: Alle Teamleads auf einem Rechner teilen sich eine Worker-Grenze und eine Schlange fuer schwere Tests
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -25,10 +25,15 @@ related:
   - 01M5MNX3NGYBHKCQ2YBQ4N1B66
 commits: []
 created-at: 2026-12-24T09:38:03Z
-updated-at: 2026-12-24T10:16:22Z
+updated-at: 2026-12-24T10:18:44Z
 updated-by: Sascha
 claimed-by: NVV6MG-3792223
 claimed-at: 2026-12-24T09:38:45Z
+outcome-what: "max-workers in ~/.jaira/settings.json limits the tickets with an open agent over all repositories; spawn.sh refuses with exit 3 'no room' (run-lane.sh 6) and names the holders. 'jaira queue run <command>' runs heavy commands one at a time, 'jaira queue [--json]' shows the line. reap.sh closes a worker's tab whose question waited longer than the cache window. Role texts, docs and release note follow. Checked: concurrency (4 starts for the last place, 6 queued commands), error paths (failed start, mute Herdr, kill of waiter and holder), input (bad setting, missing command), permissions (entries 0600)."
+outcome-why: Two teamleads overloaded a 4-core server and had to agree on load by message.
+outcome-resolves: "Teamleads on one machine share its load through files and locks under ~/.jaira, without messages."
+review-summary: none
+review-gaps: "Folded the 'nobody ahead' case into queue.Acquire (was checked twice). Left: spawn.sh now has three flock/perl blocks (claim, port offset, worker places); they differ in wait time and message, and folding them would touch two locks this ticket does not change."
 ---
 
 # Alle Teamleads auf einem Rechner teilen sich eine Worker-Grenze und eine Schlange fuer schwere Tests
@@ -82,3 +87,4 @@ claimed-at: 2026-12-24T09:38:45Z
 known limit: kill -9 on jaira alone leaves the command running without the queue.
 - **2026-12-24 09:55 · Sascha** — waiting: tests of core/role, core/settings, core/queue and scripts/shipped-history.sh --write (own background runs) since 09:55
 - **2026-12-24 10:16 · Sascha** — DoD 11, decisions: reap.sh starts the window itself when it first sees the question (asked= in the pane record), so nothing hangs on the worker parking. 'Branch safe' means committed: the worktree and the branch stay when a tab closes, so no push is demanded - the same rule as for signoff. Practice notes taken in: a stopped queue run ends its process group (Unix, kill -9 included, through a guard process) or its job object (Windows); a done or filed ticket holds no place even with its tab open. This replaces the 'known limit' of the first note. DoD 6 stays open: only Linux ran here; macOS and Windows compile (go vet) and run in the CI of the pull request.
+- **2026-12-24 10:17 · Sascha** — critique: nothing to send back. Let stand: worker places live in bash (spawn.sh) and the queue in Go - a place outlives the process that takes it and only Herdr knows whether it is still used, the queue belongs to a living process, so one mechanism for both would fit neither; the third flock/perl block in spawn.sh follows the two already there. Known limit: at a terminal (stdin is a tty) a SIGTERM to 'queue run' reaches the command itself, not its whole tree; Ctrl-C reaches all.

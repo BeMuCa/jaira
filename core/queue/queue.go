@@ -47,8 +47,7 @@ type Slot struct {
 }
 
 // Acquire joins the line in dir and returns once it is e's turn. waiting is
-// called once, and only when the turn does not come at once, with everybody
-// ahead.
+// called once, and only when somebody is ahead, with everybody who is.
 func Acquire(dir string, e Entry, waiting func(ahead []Entry)) (*Slot, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
@@ -66,10 +65,11 @@ func Acquire(dir string, e Entry, waiting func(ahead []Entry)) (*Slot, error) {
 		if s.run != nil {
 			return s, nil
 		}
-		if !told && waiting != nil {
+		// Nobody ahead and no turn yet: whoever ran last is just leaving.
+		if !told && len(ahead) > 0 {
 			waiting(ahead)
+			told = true
 		}
-		told = true
 	}
 }
 
