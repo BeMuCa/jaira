@@ -1741,3 +1741,4 @@ b5fe162f3efed849db3590c218f2791d95167c84f749ba92826847b1fc3eb446  core/mod/built
 17f2b8c2cd740a707e5b7a1f92c320a1f108818aeebffa7c3637b7c659f6048f  core/mod/builtin/jaira-cockpit/hooks/sessions.ts
 f948ada94087e9985c0b5f04a425aca8436f2bc2d70165eea00cba5fb4fc6e9b  core/mod/builtin/jaira-cockpit/hooks/texts.ts
 e154a5f4f43926036c3290dc30c4a796e4d752b7bf2d30de77fdcc0513bda94d  core/mod/builtin/jaira-cockpit/types/index.d.ts
+a0701a057995f177353357b2f5e69fb90127010d609904dbd2b4e6c010b1cc88  core/mod/builtin/jaira-cockpit/hooks/register.tsx
