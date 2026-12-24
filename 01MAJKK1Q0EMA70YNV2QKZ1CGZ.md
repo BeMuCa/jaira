@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:22:14Z
+updated-at: 2026-12-24T00:22:19Z
 updated-by: Sascha
 claimed-by: NX2CFP-778627
 claimed-at: 2026-12-24T00:02:36Z
@@ -34,7 +34,8 @@ claimed-at: 2026-12-24T00:02:36Z
 
 - [x] Karte mit ok / fix / ticket je Notiz, Textfeld und Execute; Vorauswahl, Zeile vor dem Knopf und Weigerungen folgen executionOf des Cockpits; Test an denselben Beispielen
   proof: core/web/ui/src/pages/waiting/model/decide.ts planOf ruft executionOf, summary und executeRefusal des Cockpits selbst auf; decide.test.ts 'Execute: ...' (11 Beispiele)
-- [ ] Die Seite wird einmal mit Face ID (Passkey, Nutzerpruefung verlangt) geoeffnet und bleibt 12 Stunden offen, danach oder nach 'Sperren' fragt sie neu. Beim Oeffnen erzeugt das Handy einen nicht auslesbaren Sitzungsschluessel (WebCrypto, extractable false), den der Passkey unterschreibt; jedes Execute wird damit still unterschrieben, ohne neue Abfrage. Tests: ohne Sitzung, abgelaufen, falscher Schluessel, falscher Host, ohne Nutzerpruefung (Entscheidung Alex 2026-12-24)
+- [x] Die Seite wird einmal mit Face ID (Passkey, Nutzerpruefung verlangt) geoeffnet und bleibt 12 Stunden offen, danach oder nach 'Sperren' fragt sie neu. Beim Oeffnen erzeugt das Handy einen nicht auslesbaren Sitzungsschluessel (WebCrypto, extractable false), den der Passkey unterschreibt; jedes Execute wird damit still unterschrieben, ohne neue Abfrage. Tests: ohne Sitzung, abgelaufen, falscher Schluessel, falscher Host, ohne Nutzerpruefung (Entscheidung Alex 2026-12-24)
+  proof: core/phone/verify.go verify + passkey.ts open/lock; TestWhatIsNotSignedByThePhoneIsRefusedTwice (no session, expired, another passkey, another session key, another host, nobody verified)
 - [ ] Die Unterschrift gilt einmal, kurz, und nur fuer dieses Ticket, diesen Commit und genau diese Auswahl; Wiederholen und veraenderter Inhalt werden abgelehnt; Test
 - [ ] Ein Handy wird nur mit einem Einmalcode registriert, den die Person am Rechner anfordert; der Code verfaellt nach wenigen Minuten und Versuchen; registrierte Handys lassen sich auflisten und entfernen; Test
 - [ ] Das Cockpit prueft die Unterschrift selbst noch einmal, bevor es ausfuehrt, fuehrt jede Entscheidung hoechstens einmal aus und schreibt Ergebnis oder Grund der Weigerung zurueck; Test
