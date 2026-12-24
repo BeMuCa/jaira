@@ -2325,6 +2325,15 @@ describe('after Accept', () => {
     expect(ran(w, 'glab', 'mr')[0]?.slice(0, 5)).toEqual(['glab', 'mr', 'list', '--repo', 'https://gitlab.example.com/upstream/repo'])
   })
 
+  test('a jaira too old for roles forge prints help and exits 0: said, never taken for no forge', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.ahead = 1
+    w.forgeSays = { value: { exitCode: 0, stdout: 'Roles are the agent prompts that drive a board\n\nUsage:\n  jaira roles [command]\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    await press($, w)
+    expect(ran(w, 'gh')).toEqual([])
+    expect(w.toasts.at(-1)).toContain('jaira self upgrade')
+  })
+
   test('jaira roles forge fails: the pull request stays unchecked, with its words', async ($, on) => {
     const w = world(on, { herdr: true })
     w.ahead = 1

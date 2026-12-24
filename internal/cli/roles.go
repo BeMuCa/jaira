@@ -180,11 +180,6 @@ without a board.
 nothing names a forge.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			switch fallback {
-			case "", "github", "gitlab":
-			default:
-				return fail(ExitUsage, "usage", "forge: --default %q is neither github nor gitlab", fallback)
-			}
 			on, err := pr.ForgeOf(prRun, g.dir, fallback)
 			if err != nil {
 				return prFailure(err)

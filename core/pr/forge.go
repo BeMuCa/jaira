@@ -2,6 +2,7 @@ package pr
 
 import (
 	"fmt"
+	"net"
 	"strings"
 )
 
@@ -33,28 +34,25 @@ func ForgeOf(run Run, dir, fallback string) (Forge, error) {
 	if noOrigin == nil {
 		origin = strings.TrimSpace(string(out))
 	}
-	url, aliased := origin, ""
-	if r, ok := parseRemote(origin); ok && overSSH(origin) {
-		if aliased = realHost(run, dir, r); aliased != "" {
-			url = "https://" + aliased + "/" + r.Repo
-		}
-	}
 	set, _ := run(dir, "git", "config", "jaira.forge")
 	forge := strings.ToLower(strings.TrimSpace(string(set)))
+	url, aliased := origin, ""
+	if r, ok := parseRemote(origin); ok && overSSH(origin) {
+		if host := aliasOf(run, dir, r, forge); host != "" {
+			url, aliased = "https://"+host+"/"+r.Repo, host
+		}
+	}
 	if forge == "" {
 		forge = namedBy(url)
 	}
 	if forge == "" {
-		forge = fallback
+		forge = strings.ToLower(strings.TrimSpace(fallback))
 	}
 	if forge != "github" && forge != "gitlab" {
 		if noOrigin != nil {
 			return Forge{}, errNoOrigin
 		}
 		return Forge{}, fmt.Errorf("%w: origin %s is neither GitHub nor GitLab — set git config jaira.forge github|gitlab", ErrNoForge, origin)
-	}
-	if aliased != "" && namedBy(url) != forge {
-		url, aliased = origin, "" // jaira.forge says otherwise, and it wins
 	}
 	if forge == "github" {
 		repo, host := ghRepo(url)
@@ -81,11 +79,38 @@ func overSSH(url string) bool {
 	return !ok || strings.Contains(strings.ToLower(scheme), "ssh")
 }
 
-// realHost is the GitHub or GitLab host an ssh alias stands for, or nothing
-// where the host is no alias, stands for another host, or there is no ssh.
-// 'ssh -G' prints what the config makes of a name without connecting. The
-// hosts for ssh over port 443 are named as the forge itself: neither tool has
-// a login for them.
+// aliasOf is the host an ssh alias stands for, or nothing where the remote's
+// host is a name of its own. set is jaira.forge.
+//
+// ssh may be sent to another machine for a real name too, and gh and glab are
+// signed in to the name: gitlab.example.com stays although its HostName is
+// gitlab-ssh.internal. So only what cannot be such a name is an alias:
+//   - it stands for github.com or gitlab.com,
+//   - it has no dot (work), or carries the real host in front (ghe.example.com-work),
+//   - it names no forge and the real host does, and nobody set jaira.forge.
+//
+// An alias with a dot that names a GitLab (gitlab.work) looks like a real name
+// and stays as well.
+func aliasOf(run Run, dir string, r remote, set string) string {
+	host := realHost(run, dir, r)
+	named := namedBy(host)
+	switch {
+	case host == "" || host == r.Host || net.ParseIP(host) != nil:
+		return ""
+	case set != "" && named != "" && named != set:
+		return "" // jaira.forge says otherwise, and it wins
+	case host == "github.com" || host == "gitlab.com",
+		!strings.Contains(r.Host, "."), strings.HasPrefix(r.Host, host),
+		set == "" && named != "" && namedBy(r.Host) == "":
+		return host
+	}
+	return ""
+}
+
+// realHost is where ssh goes for this remote's host, or nothing where that is
+// known without asking or there is no ssh. 'ssh -G' prints what the config
+// makes of a name without connecting. The hosts for ssh over port 443 are named
+// as the forge itself: neither tool has a login for them.
 func realHost(run Run, dir string, r remote) string {
 	// A leading dash would be an option to ssh; git refuses such a host too.
 	if isGitHub(r.Host) || r.Host == "gitlab.com" || strings.HasPrefix(r.Host, "-") {
@@ -95,23 +120,18 @@ func realHost(run Run, dir string, r remote) string {
 	if err != nil {
 		return ""
 	}
-	host := ""
 	for _, line := range strings.Split(string(out), "\n") {
 		if v, ok := strings.CutPrefix(line, "hostname "); ok {
-			host = strings.ToLower(strings.TrimSpace(v))
-			break
+			host := strings.ToLower(strings.TrimSpace(v))
+			switch {
+			case isGitHub(host):
+				return "github.com"
+			case host == "altssh.gitlab.com":
+				return "gitlab.com"
+			}
+			return host
 		}
 	}
-	switch {
-	case isGitHub(host):
-		return "github.com"
-	case host == "gitlab.com" || host == "altssh.gitlab.com":
-		return "gitlab.com"
-	case strings.Contains(host, "gitlab") && !(strings.Contains(r.Host, "gitlab") && strings.Contains(r.Host, ".")):
-		return host
-	}
-	// A GitLab's own name (gitlab.example.com) stays, whatever machine ssh
-	// is sent to for it: the name is the one glab is signed in to.
 	return ""
 }
 

@@ -74,7 +74,15 @@ func TestReapTellsGlabTheProjectBehindAnSSHAlias(t *testing.T) {
 		t.Fatal(err)
 	}
 	glab := filepath.Join(r.tmp, "bin", "glab")
-	r.write(t, glab, "#!/usr/bin/env bash\necho \"$*\" >> '"+r.tmp+"/listed'\necho '[]'\n")
+	r.write(t, glab, "#!/usr/bin/env bash\necho \"$*\" >> '"+r.tmp+"/listed'\n[ \"$1\" = repo ] && exec cat '"+r.tmp+"/forked'\necho '[]'\n")
+	r.write(t, filepath.Join(r.tmp, "forked"), `{"forked_from_project":{"path_with_namespace":"team/app"}}`)
+	r.run(t, r.repo, "reap.sh", "--dry-run")
+	if b, _ = os.ReadFile(filepath.Join(r.tmp, "listed")); !strings.Contains(string(b), "--merged -R https://gitlab.example.com/team/app -F json") {
+		t.Errorf("a fork: want glab told the parent, got:\n%s", b)
+	}
+	if err := os.Remove(filepath.Join(r.tmp, "forked")); err != nil {
+		t.Fatal(err)
+	}
 	r.run(t, r.repo, "reap.sh", "--dry-run")
 	if b, _ = os.ReadFile(filepath.Join(r.tmp, "listed")); !strings.Contains(string(b), "--merged -R https://gitlab.example.com/group/jaira -F json") {
 		t.Errorf("want glab told the project, got:\n%s", b)
@@ -95,5 +103,17 @@ func TestPRRoleAsksJairaForTheForge(t *testing.T) {
 	}
 	if strings.Contains(string(b), "git remote get-url origin") {
 		t.Error("SKILL.md reads the raw remote of origin again")
+	}
+}
+
+// land.sh names no host in its gh calls, so a GitHub Enterprise origin is
+// refused before gh asks github.com for a repository of the same name.
+func TestLandRefusesGitHubEnterprise(t *testing.T) {
+	r := newLandRig(t, "agent", false)
+	wt := r.clone(t, r.ticket(t, "done"))
+	r.git(t, wt, "config", "jaira.forge", "github")
+	r.git(t, wt, "remote", "set-url", "origin", "https://ghe.example.com/team/app.git")
+	if out, code := r.land(t, wt); code != 2 || !strings.Contains(out, "not on github.com") {
+		t.Errorf("exit %d, want 2 before gh is asked:\n%s", code, out)
 	}
 }

@@ -65,7 +65,8 @@ fi
 # origin is a fork — named, never left to gh, which asks the fork otherwise.
 git remote get-url origin >/dev/null 2>&1 || die 2 "no origin remote"
 on="$(jaira roles forge --json 2>/dev/null)" || on='{}'
-[ "$(jaira json get forge --default "" <<<"$on")" = github ] || die 2 "origin is not on GitHub — land.sh speaks gh only; merge by hand"
+# host is set on GitHub Enterprise, which the gh calls below do not name.
+[ "$(jaira json get forge --default "" <<<"$on")$(jaira json get host --default "" <<<"$on")" = github ] || die 2 "origin is not on github.com — land.sh speaks gh only; merge by hand"
 origin="$(jaira json get repo <<<"$on")"
 view="$(gh repo view "$origin" --json isFork,parent,nameWithOwner)" || die 2 "gh repo view $origin did not answer"
 if [ "$(jaira json get isFork --default false <<<"$view")" = true ]; then

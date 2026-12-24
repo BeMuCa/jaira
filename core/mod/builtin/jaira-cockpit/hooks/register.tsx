@@ -1445,6 +1445,9 @@ async function forgeRepo($: EngineInterface, repoDir: string): Promise<{ on: For
   // Exit 3 is jaira's "no forge can be told"; anything else is a failure.
   if (said?.exitCode === 3) return undefined
   if (said?.exitCode !== 0) return `jaira roles forge: ${output(said)}`
+  // The mod also runs beside an older jaira, which answers a command it does
+  // not know with the help of 'roles' and exit 0.
+  if (parse(withoutWarnings(said.stdout)) === undefined) return t.noRolesForge
   const origin = originOf(said.stdout)
   if (origin === undefined) return undefined
   const { on, host } = origin

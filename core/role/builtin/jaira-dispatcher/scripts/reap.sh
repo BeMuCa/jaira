@@ -260,7 +260,14 @@ read_forge() {
   origin="$(jaira json get repo --default "" <<<"$on")"
   if [ "$forge" = gitlab ]; then
     glhost="$(jaira json get host --default "" <<<"$on")"
-    [ -z "$glhost" ] || glrepo="$origin"
+    if [ -n "$glhost" ]; then
+      # In a fork the merge requests are the parent's. Without an answer origin
+      # is asked, and that fails the same way.
+      view="$(glab repo view "$origin" -F json 2>/dev/null)" || view='{}'
+      glrepo="$(jaira json get forked_from_project.path_with_namespace --default "" <<<"$view")"
+      glrepo="${glrepo:+https://$glhost/$glrepo}"; glrepo="${glrepo:-$origin}"
+      view=""
+    fi
   fi
   if [ "$forge" = github ] && [ -n "$origin" ]; then
     gherr="$(mktemp)"
