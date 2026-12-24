@@ -155,6 +155,7 @@ export const t = {
   phoneAskUnknown: 'the cockpit on the computer does not know this button; restart its Claude Code session, or run jaira update there',
   phoneAskBroke: (why: string) => `the cockpit stopped halfway (${why}); press again`,
   phoneNoBoard: 'the cockpit could not read the board on the computer; press Reload to try again',
+  phoneUnread: (id: string) => `${id} could not be read (jaira show or jaira lanes gave no answer); nothing was done, press again`,
   phoneAskGone: (id: string) => `${id} is not on the list of what waits for you in the cockpit`,
   phoneAnswerLost: 'the cockpit had an answer and could not hand it over; read it in the cockpit',
   phoneNoLanguage: (file: string) => `No language is set. Put "language": "Deutsch", or yours, into ${file} on the computer, then press Translate again.`,

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { HEADS, inWords, NOTES, saidOf, SIGNS } from '../../../../../../mod/builtin/jaira-cockpit/hooks/phone-words.ts';
 import { askedMessage, settled, unsent, type Asked } from './ask.ts';
 import { decidedMessage, type Decided } from './decide.ts';
-import { kindOf, messageOf } from './message.ts';
+import { kindOf, listFailed, messageOf } from './message.ts';
 
 const root = new URL('../../../../../../../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
@@ -79,6 +79,12 @@ test('a refusal says its reason, not the heading over it', () => {
   assert.equal(line('2 gates refuse:\n- an item is open\n- no commit names it'), 'an item is open');
   assert.equal(line('the definition of done is not met: criterion 3 is open'), 'the definition of done is not met');
   assert.equal(line('cannot move RQ4TKC to done:'), 'cannot move RQ4TKC to done');
+});
+
+test('a list that failed: out of reach, or answered that the board cannot be read', () => {
+  const said = (isAnswer: boolean) => { const m = listFailed('why', isAnswer, true, ''); return [m.said.head, m.details]; };
+  assert.deepEqual(said(false), ['No connection', 'jaira web did not answer: why. The list below may be out of date.']);
+  assert.deepEqual(said(true), ['Board not read', 'jaira web cannot read the board: why. The list below may be out of date.']);
 });
 
 test('a decision: head, way, time and the whole text for the details', () => {

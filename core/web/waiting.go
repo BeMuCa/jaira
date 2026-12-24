@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/BeMuCa/jaira/core/phone"
 )
@@ -51,6 +52,10 @@ func (w Waiting) Holds(d phone.Decision) error {
 			return phone.Refuse("textChanged", "the ticket changed since you saw it (lane, notes or review); nothing was done, look again")
 		}
 		return nil
+	}
+	if len(w.Problems) > 0 {
+		// It may be the one that could not be read.
+		return phone.Refuse("again", "the ticket is not on the list, and the list is incomplete ("+strings.Join(w.Problems, "; ")+"); nothing was done, press again")
 	}
 	return phone.Refuse("decided", "the ticket does not wait for you any more; nothing was done")
 }

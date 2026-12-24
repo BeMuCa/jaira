@@ -1244,25 +1244,27 @@ function movedBefore(d: Done, id: string, to: string): boolean {
 }
 
 // One ticket as refreshBoard lists it, read by itself: a press from a phone
-// waits for this alone, not for every board and every other ticket. undefined
-// where it does not wait for the person here, or could not be read.
+// waits for this alone, not for every board and every other ticket. 'gone'
+// where it does not wait for the person here, 'unread' where nobody can say.
 // What was read stays with it for the checks before its move (readNow).
 type Look = { dir: string; json: string }
 const readNow = new WeakMap<Waiting, Look>()
-async function readWaiting($: EngineInterface, id: string): Promise<Waiting | undefined> {
-  if (!board) return undefined
+async function readWaiting($: EngineInterface, id: string): Promise<Waiting | 'gone' | 'unread'> {
+  if (!board) return 'unread'
   const dir = await ticketDir($, board, id)
   const shown = await run($, ['jaira', 'show', id, '--json'], dir)
-  if (shown?.exitCode !== 0) return undefined
+  // Its 5 is a missing ticket and an unreadable file alike.
+  if (shown?.exitCode !== 0) return 'unread'
   const json = withoutWarnings(shown.stdout)
+  if (parse(json) === undefined) return 'unread'
   // Today's board goes without a name, as in readBoards. A board jaira does
   // not give is no reason to judge the ticket by today's lanes.
   const on = standOf(json).board || 'default'
   const name = on === 'default' ? undefined : on
   const lanes = await run($, ['jaira', 'lanes', ...boardArgs(name), '--json'], board.dir)
-  if (lanes?.exitCode !== 0) return undefined
+  if (lanes?.exitCode !== 0 || !parse<{ lanes?: unknown[] }>(withoutWarnings(lanes.stdout))?.lanes?.length) return 'unread'
   const [w] = snapshotOf(lanes.stdout, `{"tickets":[${json}]}`, [], [], me, name).waiting
-  if (w === undefined) return undefined
+  if (w === undefined) return 'gone'
   readNow.set(w, { dir, json })
   return w
 }
@@ -2596,7 +2598,8 @@ async function carryOutForPhone($: EngineInterface, d: PhoneDecision, share: num
     jaira($, dir, ['web', 'decisions', 'done', d.id, ...(moved ? ['--moved'] : []), `--text=${text}`, `--outcome=${JSON.stringify(outcomeOf(moved, why))}`])
   try {
     const w = await readWaiting($, d.ticket)
-    if (w === undefined) put(t.phoneGone(d.ticket), { kind: 'decided' })
+    if (w === 'unread') put(t.phoneUnread(d.ticket), { kind: 'again' })
+    else if (w === 'gone') put(t.phoneGone(d.ticket), { kind: 'decided' })
     else {
       const { json } = readNow.get(w)!
       const items = chosenItems(itemsOf(w, json), d.choices)
@@ -2740,9 +2743,11 @@ async function answerPhone($: EngineInterface, dir: string, ask: PhoneAsk, share
 }
 
 // Every text of the head and the notes with its translation, as JSON.
+const notWaiting = (why: 'gone' | 'unread', id: string) => (why === 'gone' ? no('decided', t.phoneAskGone(id)) : no('again', t.phoneUnread(id)))
+
 async function translateForPhone($: EngineInterface, { ticket }: PhoneAsk): Promise<PhoneAnswer> {
   const w = await readWaiting($, ticket)
-  if (w === undefined) return no('decided', t.phoneAskGone(ticket))
+  if (typeof w === 'string') return notWaiting(w, ticket)
   const r = await toRead($, w)
   if (r.language === undefined) return no('noLanguage', t.phoneNoLanguage(`${await jairaHome($)}/settings.json`))
   const shown = await translated($, w, r, r.language, await huntOn($, w.id))
@@ -2755,7 +2760,7 @@ async function huntOn($: EngineInterface, id: string): Promise<HuntState | undef
 
 async function explainForPhone($: EngineInterface, { ticket, text }: PhoneAsk): Promise<PhoneAnswer> {
   const w = await readWaiting($, ticket)
-  if (w === undefined) return no('decided', t.phoneAskGone(ticket))
+  if (typeof w === 'string') return notWaiting(w, ticket)
   const { items, story } = await toRead($, w)
   if (!items.some(x => x.text === text)) return no('textChanged', t.phoneNoteGone)
   const said = await reasonFor($, w.id, story?.title || w.title, story, text)
@@ -2844,7 +2849,7 @@ async function answerFromPhone($: EngineInterface, { text }: PhoneAsk): Promise<
 // Explain or Discuss on the whole ticket: the chat the button here opens.
 async function chatFromPhone($: EngineInterface, { ticket }: PhoneAsk, kind: 'explain' | 'discuss'): Promise<PhoneAnswer> {
   const w = await readWaiting($, ticket)
-  if (w === undefined) return no('decided', t.phoneAskGone(ticket))
+  if (typeof w === 'string') return notWaiting(w, ticket)
   if (kind === 'discuss' && w.question === '') return no('decided', t.phoneNoQuestion(w.id))
   let said = no('busy', t.phoneChatBusy(w.id))
   await once($, w.id, () => openChat($, w.id, kind, w.backTo, (answer, came) => { said = came === 'chatOpened' ? { ok: true, answer, outcome: { kind: came } } : no(came, answer) }))

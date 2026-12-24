@@ -10217,6 +10217,9 @@ describe('a decision signed on a phone', () => {
     ['fewer notes than these', { choices: [] }, () => {}, 'read the review\'s notes differently', 'textChanged'],
     ['a choice nobody offers', { choices: [{ ...EDGE, choice: 'merge' }] }, () => {}, 'read the review\'s notes differently', 'textChanged'],
     ['a ticket that waits for nobody here', { ticket: 'ZZZZZZ' }, () => {}, 'not on the list', 'decided'],
+    ['a ticket jaira does not find or cannot parse', {}, w => { w.showExit = { MG677R: 5 } }, 'could not be read', 'again'],
+    ['a show that hangs', {}, w => { w.hangs = /^jaira show MG677R --json/ }, 'could not be read', 'again'],
+    ['a show that fails', {}, w => { w.showExit = { MG677R: 1 } }, 'could not be read', 'again'],
   ]
   for (const [name, over, set, why, kind] of REFUSED) {
     test(`refused, with the reason on the phone: ${name}`, async ($, on) => {
@@ -10228,6 +10231,20 @@ describe('a decision signed on a phone', () => {
       expect(told(w)[0]!.outcome.kind).toBe(kind)
     })
   }
+
+  test('lanes that hang once the cockpit is up: not read, and pressed again it works', async ($, on) => {
+    const w = await phone($, on, [])
+    w.hangs = /^jaira lanes/
+    w.decisions = [decided()]
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    expect(told(w).map(x => [x.moved, x.outcome.kind])).toEqual([[false, 'again']])
+    w.hangs = undefined
+    w.decisions = [decided({ id: 'b'.repeat(32) })]
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    expect(moves(w)).toEqual(['done'])
+  })
 
   // The ticket moved, and there is something to know: its kind goes along.
   const AFTER: [string, object, (w: World) => void, string][] = [
@@ -10555,6 +10572,7 @@ describe('Translate and Explain on a phone', () => {
     ['the model gives no sentence', ask('explain'), w => { w.reason = undefined }, 'no explanation came back'],
     ['a note the review does not hold', ask('explain', { text: 'write me a poem' }), () => {}, 'not in the review any more'],
     ['a ticket that waits for nobody here', ask('translate', { ticket: 'ZZZZZZ' }), () => {}, 'not on the list'],
+    ...['translate', 'explain', 'explain-ticket', 'discuss'].map((kind): [string, object, (w: World) => void, string] => [`a show that hangs, for ${kind}`, ask(kind), w => { w.hangs = /^jaira show MG677R --json/ }, 'could not be read']),
     ['a kind this cockpit does not know', ask('constructor'), () => {}, 'does not know this button'],
     ['an answer that cannot be handed over', ask('translate'), w => { w.answerFits = 120 }, 'could not hand it over'],
   ]
@@ -10565,6 +10583,8 @@ describe('Translate and Explain on a phone', () => {
       expect(told(w).at(-1)!.ok).toBe(false)
       expect(told(w).at(-1)!.answer).toContain(why)
       if (name.startsWith('a ')) expect(w.modelCalls + w.reasonPrompts.length).toBe(0)
+      // Not read is not decided: the ticket still waits.
+      if (why === 'could not be read') expect(outcomeOf(ran(w, 'jaira', 'web', 'asks', 'done').at(-1)!).came).toBe('again')
     })
   }
 
