@@ -4,8 +4,9 @@
 // change to them makes the committed build stale, which CI reports.
 import {
   decisionsOf, explanationNotes, explanationOf, gapItems, huntOf, lightOf, NOTE_MARK, seenItemsOf, snapshotOf, storyOf, waitsForAnswer,
-  type GapItem, type Light, type LightReason, type NoteClass, type SeenItem,
+  type GapItem, type Light, type NoteClass, type SeenItem,
 } from '../../../../../../mod/builtin/jaira-cockpit/hooks/board.ts';
+import { t } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
 
 export { NOTE_MARK };
 export type { GapItem, NoteClass };
@@ -70,7 +71,7 @@ export function cardsOf(answer: Answer): Card[] {
       light: lightOf(w, hunt, notes.map((n) => n.cls)),
       goal: story.goal, what: story.what, why: story.why,
       question: w.question, isAsking: waitsForAnswer(w),
-      dod: story.dod, hunt: hunt?.state ?? '', verdict: w.verdict,
+      dod: story.dod, hunt: t.huntOnHead(hunt?.state ?? ''), verdict: w.verdict,
       notes, notesLost: !w.findingsKnown, recommendation: recommendationOf(explain),
       acceptTo: w.acceptTo, acceptEnds: w.acceptEnds, seen: waitsForAnswer(w) ? [] : seenItemsOf(show), commit, stand,
     }];
@@ -94,42 +95,13 @@ export function recommendationOf(explain: string | undefined): string {
 export type Show = 'all' | 'acceptance' | 'questions';
 export const passes = (c: Card, show: Show) => show === 'all' || (show === 'questions') === (c.question !== '');
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
-// The light's first reason in the cockpit's words (its texts.ts, lightReason);
-// waiting.test.ts holds the two against each other.
-export function reasonText(r: LightReason): string {
-  switch (r.kind) {
-    case 'refused': return 'the review gives it back';
-    case 'blockers': return `${plural(r.n, 'blocker')} in the review`;
-    case 'staleHunt': return 'bughunt not on HEAD';
-    case 'noHunt': return 'no bughunt yet';
-    case 'dodOpen': return `${plural(r.n, 'DoD item')} open`;
-    case 'dodIncomplete': return 'DoD not complete';
-    case 'notReviewed': return 'not reviewed yet';
-    case 'freeVerdict': return "the verdict uses none of the lane's words";
-    case 'reservation': return 'the review has a reservation';
-    case 'oldReview': return `review of round ${r.round}, changed since`;
-    case 'notesUnknown': return 'review notes not kept';
-    case 'notes': return `${plural(r.n, 'review note')} to weigh`;
-    case 'byAPerson': return `${plural(r.n, "'seen by a person' item")} open`;
-    case 'question': return 'an open question';
-    case 'huntUnknown': return 'bughunt unknown';
-  }
-}
-
+// The light and its first reason, as the Acceptance pane writes them.
 export function lightText({ color, reasons }: Light): string {
   const first = reasons[0];
-  return `${color}: ${first === undefined ? 'accept' : reasonText(first)}${reasons.length > 1 ? ` (+${reasons.length - 1} more)` : ''}`;
+  return `${t.light[color]}: ${first === undefined ? t.lightAccept : t.lightReason(first)}${reasons.length > 1 ? t.lightMore(reasons.length - 1) : ''}`;
 }
 
-export function dodText({ done, superseded, total }: Card['dod']): string {
-  if (total === 0) return 'no DoD checklist';
-  return `DoD ${done}/${total - superseded}${superseded > 0 ? ` (${superseded} superseded)` : ''}`;
-}
-
-export const huntText = (state: string) =>
-  `bughunt ${state === 'ok' ? '✓ on HEAD' : state === 'fail' ? '✗ not on HEAD' : state === 'skipped' ? '– skipped' : '?'}`;
+export const dodText = ({ done, superseded, total }: Card['dod']) => (total === 0 ? 'no DoD checklist' : t.dodCount(done, total, superseded));
 
 // How long ago, to the minute below an hour: a phone is looked at often.
 export function waited(iso: string | undefined, now: number): string {

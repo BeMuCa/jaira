@@ -22,13 +22,20 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:22:45Z
+updated-at: 2026-12-24T00:23:45Z
 updated-by: Sascha
 claimed-by: NX2CFP-778627
 claimed-at: 2026-12-24T00:02:36Z
 outcome-what: "Auf /waiting kann ein registriertes Handy entscheiden: ok/fix/ticket je Notiz, Text, Execute. Face ID oeffnet die Seite fuer 12 Stunden und unterschreibt einen Sitzungsschluessel, der jedes Execute unterschreibt. jaira web prueft und legt die Entscheidung ab, das Cockpit nimmt sie einmal, laesst sie noch einmal pruefen, fuehrt sein eigenes Execute aus und schreibt das Ergebnis zurueck. Neu: jaira web phone add|ls|rm, core/phone, docs/PHONE.md."
 outcome-why: Am Handy konnte man wartende Tickets nur lesen; ein blosser Knopf haette auch einem Agenten gehoert.
 outcome-resolves: "DoD 1-7: siehe Proofs. Geprueft: Nebenlaeufigkeit (12 gleichzeitige Cockpits, eines bekommt sie), Fehlerwege (Cockpit stirbt mittendrin: 'unclear', nie doppelt), ungewoehnliche Eingaben (Pfad als Id, fremde Notizen, kaputte Schluessel), Rechte (Herkunft, Host, Unterschrift, Terminal fuer phone add). Ganzer Weg in Chrome mit virtuellem Authenticator: 24 Pruefungen gruen. Offen: echtes Face ID auf dem iPhone."
+review-summary: |-
+  core/web/ui/src/pages/waiting/ui/WaitingPage.svelte load(): ein Fehler von /api/phone oder IndexedDB nimmt die ganze Liste mit - loadPhone fuer sich abfangen und den Grund daneben zeigen; ebenso unlock(): ein Browser, der nichts speichert, soll trotzdem offen sein
+  core/web/ui/src/pages/waiting/model/waiting.ts reasonText/dodText/huntText sagen Saetze aus texts.ts ein zweites Mal, obwohl texts.ts jetzt mit gebaut wird - t.* aufrufen, die Kopien und den Test, der sie vergleicht, streichen
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # jaira web: Execute auf der Handy-Seite, mit Face ID unterschrieben und vom Cockpit ausgefuehrt
@@ -64,3 +71,5 @@ outcome-resolves: "DoD 1-7: siehe Proofs. Geprueft: Nebenlaeufigkeit (12 gleichz
 - **2026-12-24 00:02 · Sascha** — Teamlead 2026-12-24: freigegeben fuer heute Nacht, Rechner bleibt bis 08:00 an. Zweig steht auf feat/atdbn1; nach dessen Merge upstream/master hereinholen. Die Seite /waiting und core/web/ui wiederverwenden, Regeln aus jaira-cockpit/hooks/board.ts importieren. WebAuthn moeglichst mit der Go-Standardbibliothek pruefen (ES256), sonst die Abhaengigkeit begruenden. Face ID laesst sich hier nicht echt testen: mit dem virtuellen Authenticator von Chromium pruefen und im Bericht sagen, was am Handy noch zu pruefen ist. Umfang klein halten; waechst eine Regel mit jeder Runde, die kleinere Loesung nehmen. Kein PR. Last: nice -n 19, GOMAXPROCS=4 go test -p 2.
 - **2026-12-24 00:02 · Sascha** — parent session: uds:/run/user/1000/cc-socks/4072.sock
 - **2026-12-24 00:05 · Sascha** — Entscheidungen des Workers, je mit Grund (offen fuer Widerspruch): 1) Lesen bleibt wie in ATDBN1 ohne Face ID moeglich; Face ID oeffnet das Entscheiden. Ein Sperrbild nur im Browser waere vorgetaeuschter Schutz. 2) Geprueft wird an einer Stelle, in Go (core/phone): der Server beim Annehmen, und das Cockpit noch einmal ueber 'jaira web decisions take', das die Entscheidung unter einer Sperre als genommen markiert, BEVOR sie geprueft und ausgefuehrt wird - hoechstens einmal, auch nach einem Absturz. 3) 'kurz' heisst: eine Unterschrift muss binnen 2 Minuten beim Server sein; angenommen liegt sie hoechstens bis zum Ende ihrer 12-Stunden-Sitzung. 4) 'phone add' geht nur an einem Terminal (wie move es prueft). 5) Kein CBOR und keine neue Abhaengigkeit: getPublicKey() liefert SPKI, crypto/x509 und crypto/ecdsa reichen; die Attestation ist 'none', das Handy nennt seinen Schluessel so oder so selbst. 6) Face ID am echten Handy bleibt ungeprueft und steht im Bericht (Vorgabe Teamlead), kein eigener DoD-Punkt.
+- **2026-12-24 00:23 · Sascha** — critique: core/web/ui/src/pages/waiting/ui/WaitingPage.svelte load(): ein Fehler von /api/phone oder IndexedDB nimmt die ganze Liste mit - loadPhone fuer sich abfangen und den Grund daneben zeigen; ebenso unlock(): ein Browser, der nichts speichert, soll trotzdem offen sein
+core/web/ui/src/pages/waiting/model/waiting.ts reasonText/dodText/huntText sagen Saetze aus texts.ts ein zweites Mal, obwohl texts.ts jetzt mit gebaut wird - t.* aufrufen, die Kopien und den Test, der sie vergleicht, streichen

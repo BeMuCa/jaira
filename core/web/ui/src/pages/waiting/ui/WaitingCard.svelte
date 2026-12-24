@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { CLASS_ORDER, NOTE_MARK, dodText, huntText, lightText, waited, type Card } from '../model/waiting';
+  import { CLASS_ORDER, NOTE_MARK, dodText, lightText, waited, type Card } from '../model/waiting';
 
   // decide draws the notes itself, each with its choices, where the person may
   // decide here.
@@ -31,7 +31,7 @@
       {#if card.what}<p><b class="done">Done:</b> {card.what}</p>{/if}
       {#if card.why}<p><b class="asks">Why:</b> {card.why}</p>{/if}
       {#if card.question && !card.isAsking}<p class="asks">? {card.question}</p>{/if}
-      <p class="muted">{huntText(card.hunt)} · review: {card.verdict || 'none yet'}</p>
+      <p class="muted">{card.hunt} · review: {card.verdict || 'none yet'}</p>
       {#if card.notesLost}<p class="muted">The notes of that review were not kept: a later lane rewrote them.</p>{/if}
       {#if card.notes.length > 0 && !decide}
         <ul>

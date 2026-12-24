@@ -40,7 +40,7 @@
   async function load() {
     const n = ++loads;
     try {
-      const [answer, sync] = await Promise.all([fetchWaiting(), fetchSync(), loadPhone()]);
+      const [answer, sync] = await Promise.all([fetchWaiting(), fetchSync(), readPhone()]);
       if (n !== loads) return;
       cards = cardsOf(answer);
       // Marks are about the ticket as it was shown: one that changed gets new ones.
@@ -82,17 +82,22 @@
     if (opened && (here() >= opened.session.expires || !info.phones.includes(opened.session.phone))) await lock();
   }
 
+  // Beside the list, never instead of it: without this one can still read.
+  let phoneError = $state('');
+  const readPhone = () => loadPhone().then(() => { phoneError = ''; }, (e: Error) => { phoneError = e.message; });
+
   async function unlock() {
     if (!phone) return;
     const o = await passkey.open(phone.host, phone.phones, here() + phone.session_seconds);
-    await passkey.keep(o);
     opened = o;
     until = o.session.expires;
+    // A browser that stores nothing stays open until the page is reloaded.
+    await passkey.keep(o).catch(() => undefined);
   }
 
   async function lock() {
     opened = until = undefined;
-    await passkey.lock();
+    await passkey.lock().catch(() => undefined);
   }
 
   async function execute(card: Card) {
@@ -102,14 +107,14 @@
       throw new Error('The page is locked; unlock it with Face ID and press Execute again.');
     }
     await sendDecision(await passkey.sign(opened, payloadOf(card, m, typed[card.key] ?? '', passkey.newId(), here())));
-    await loadPhone();
+    await readPhone();
   }
 
   // Asks what became of what was sent, and reads the list again once it is over.
   $effect(() => {
     if (!decided.some(isOnItsWay)) return;
     const t = setInterval(async () => {
-      await loadPhone().catch(() => undefined);
+      await readPhone();
       if (!decided.some(isOnItsWay)) void load();
     }, DECIDED_MS);
     return () => clearInterval(t);
@@ -148,8 +153,9 @@
   {/if}
   {#each problems as problem, i (i)}<p class="error" role="alert">This list may be incomplete: {problem}</p>{/each}
 
+  {#if phoneError}<p class="error" role="alert">Deciding on this phone does not work right now: {phoneError}</p>{/if}
   {#if phone}
-    <PhoneBar info={phone} {until} onunlock={unlock} onlock={lock} onregistered={loadPhone} />
+    <PhoneBar info={phone} {until} onunlock={unlock} onlock={lock} onregistered={readPhone} />
     {#each decided.slice(0, DECIDED_SHOWN) as d (d.ticket + d.received)}
       <p class="decided" class:error={d.state === 'unclear' || (d.state === 'done' && !d.moved)} role="status"><b>{d.ticket.slice(-6)}</b> {decidedText(d, isCockpitGone(phone))}</p>
     {/each}
