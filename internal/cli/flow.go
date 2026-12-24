@@ -773,6 +773,14 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	tests, testsSource, _ := settings.TestsFor(s.Root)
 	always, _ := settings.TestsAlways(s.Root) // an error is in testsSource
 	testsRule := settings.TestsRule(tests, always)
+	// The model a tier runs on is the machine's setting, not the ticket's, so
+	// it is read here and carried beside the tier. A lane with no tier has no
+	// model to carry.
+	var model settings.AgentModel
+	if l.ModelTier != "" {
+		model, _ = settings.Load().ModelFor(l.ModelTier)
+	}
+
 	if g.jsonOut {
 		payload := map[string]any{
 			"ticket_id":  t.ID,
@@ -830,6 +838,10 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 				"send_back": l.VerdictSendBack,
 			}
 		}
+		if l.ModelTier != "" {
+			payload["model"] = model.Model
+			payload["effort"] = model.Effort
+		}
 		// The uncommitted half rides in a key of its own, and only when there
 		// is one: a key that is always there is read as a field, and an empty
 		// one beside every payload trains the reader to skip it.
@@ -863,6 +875,9 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	// reads the plain-text lane prompt rather than --json learns how to run
 	// the lane from this line and nowhere else.
 	head := fmt.Sprintf("tier: %s", dash(l.ModelTier))
+	if l.ModelTier != "" {
+		head = fmt.Sprintf("tier: %s (%s)", l.ModelTier, model)
+	}
 	if t.Mode != "" {
 		head += fmt.Sprintf(", mode: %s", t.Mode)
 	}

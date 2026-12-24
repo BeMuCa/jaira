@@ -148,6 +148,10 @@ type Settings struct {
 	// allows nothing, costs none of the settings beside it, and is still there
 	// after a settings screen wrote the file. Read it through ServerFor.
 	Server json.RawMessage `json:"server,omitempty"`
+
+	// Models says which model, and at what effort, each kind of agent starts
+	// on. Read it through ModelFor.
+	Models map[string]AgentModel `json:"models,omitempty"`
 }
 
 // Server is the "server" entry, read.

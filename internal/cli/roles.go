@@ -82,6 +82,13 @@ the last ticket — and "all" otherwise, the whole suite in the first round of t
 testing lane. Carried as tests, tests_source, which names a value that is
 neither, and tests_rule, the rule in words.
 
+And which model, at which effort, each agent starts on: the orchestrator (the
+teamlead), the worker (the session that carries a ticket through its lanes),
+and the strong and cheap lanes by their tier. These are the "models" entries in
+~/.jaira/settings.json; without them the teamlead and strong lanes run on opus,
+the worker and cheap lanes on haiku at high effort. Carried as
+orchestrator_model and orchestrator_effort, worker_model and worker_effort.
+
 And who opens a pull request: "agent" when the board's .jaira/pr says so —
 an agent then opens it itself once every ticket on the branch is in done
 ('jaira roles pr-gate' checks that),
@@ -124,6 +131,10 @@ source says so. Without any base the disk is read, and the source says that.`,
 			if err != nil {
 				return err
 			}
+			orch, _ := cur.ModelFor("orchestrator")
+			work, _ := cur.ModelFor("worker")
+			strong, _ := cur.ModelFor("strong")
+			cheap, _ := cur.ModelFor("cheap")
 			if g.jsonOut {
 				arr := make([]map[string]any, 0, len(roles))
 				for _, r := range roles {
@@ -144,6 +155,8 @@ source says so. Without any base the disk is read, and the source says that.`,
 						"machine": machine, "clone": clone,
 						"max_workers": maxWorkers, "refused": serverWhy,
 					},
+					"orchestrator_model": orch.Model, "orchestrator_effort": orch.Effort,
+					"worker_model": work.Model, "worker_effort": work.Effort,
 				})
 			}
 			fmt.Fprintf(w, "%-24s %s\n", "ID", "DESCRIPTION")
@@ -167,6 +180,8 @@ source says so. Without any base the disk is read, and the source says that.`,
 			case len(cur.Server) > 0:
 				fmt.Fprintf(w, "server: none for this project — %s\n", serverWhy)
 			}
+			fmt.Fprintf(w, "models: orchestrator %s, worker %s, strong %s, cheap %s (models in %s)\n",
+				orch, work, strong, cheap, settings.Path())
 			return nil
 		},
 	}
