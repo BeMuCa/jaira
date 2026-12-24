@@ -17,6 +17,7 @@ import (
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/move"
 	"github.com/BeMuCa/jaira/core/session"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -769,6 +770,9 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 		}
 	}
 
+	tests, testsSource, _ := settings.TestsFor(s.Root)
+	always, _ := settings.TestsAlways(s.Root) // an error is in testsSource
+	testsRule := settings.TestsRule(tests, always)
 	if g.jsonOut {
 		payload := map[string]any{
 			"ticket_id":  t.ID,
@@ -792,7 +796,13 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			// lane files before an older board could hand it on.
 			"blocker_rule":   ticket.BlockerRule(t),
 			"stop_after_fix": t.StopAfterFix,
-			"back":           backJSON(t),
+			// Which tests this board's lanes run (.jaira/tests), beside
+			// blocker_rule for the same reason: every lane gets it, one with
+			// a prompt of the board's own included.
+			"tests":        tests,
+			"tests_rule":   testsRule,
+			"tests_source": testsSource,
+			"back":         backJSON(t),
 			// The approvals a person gave, "<lane> by <person>": a lane
 			// whose own check needs one reads it here, not off a file.
 			"approved": append([]string{}, t.Approved...),
@@ -862,6 +872,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	fmt.Fprintf(w, "# Lane: %s   (%s)\n\n", l.Name, head)
 	// The loop brake under the header, for a lane read as plain text.
 	fmt.Fprintf(w, "blockers: %s\n", ticket.BlockerRule(t))
+	fmt.Fprintf(w, "tests: %s (%s) — %s\n", tests, testsSource, testsRule)
 	if t.StopAfterFix {
 		fmt.Fprintf(w, "stop-after-fix: a round after a fix runs the tests only, no new bug hunt\n")
 	}

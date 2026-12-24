@@ -353,17 +353,27 @@ stops stops the push: report what stopped it and push nothing.
    and says how long it waits; leave it in the queue, and push only with its
    result. A generated file or
    checksum list that has to change with the code is the gate nobody
-   remembers; one local run names it. This is the one place the full suite
-   runs: the lanes test only the packages they touched.
+   remembers; one local run names it. Under `tests: affected`
+   (`jaira roles list --json`) this is the one place the full suite runs: the
+   lanes ran only the tests of what each ticket changes. For a stack of
+   branches run it on the top one, which holds the others. It is due before a
+   person accepts the last ticket; where a ticket's note `whole suite: green at
+   <sha>` names a commit since which nothing outside `.jaira/` changed
+   (`git diff --quiet <sha> HEAD -- :/ ':(exclude,top).jaira'`; on a lower
+   branch of a stack, the top branch in place of `HEAD`, and only where `HEAD`
+   is an ancestor of it), it has run already. Never report the branch as
+   ready without this run, or a CI run of the same commit, green.
    Stops on: a non-zero exit of any of them. Read `$?`, never a grep for
    `FAIL` — a run whose command aborted prints no `FAIL` either. Name the
    first failing test or gate.
 4. **Tick the items that waited for this run.** For every ticket on the
    branch, read its unticked definition-of-done items (`jaira show <ID>
    --json`, `dod_items`). The ones that ask for the full suite or the race
-   run — the testing lane leaves them open on purpose and names them in its
-   `test-verdict` — are true now:
-   `jaira dod <ID> <n> --done --proof "<the command of step 3> exit 0 at $(git rev-parse --short HEAD)"`
+   run — under `tests: affected` the testing lane leaves them open on purpose
+   and names them in its `test-verdict` — are true now:
+   `jaira dod <ID> <n> --done --proof "<the command of step 3> exit 0 at <the commit it ran on>"`
+   Under `tests: affected` also `jaira note <ID> "whole suite: green at <that
+   commit>"` on every ticket of the branch or stack: signoff reads it.
    Without this the ticket reaches done only with `--force`, which hides
    every other open item along with it.
    Stops on: nothing. An unticked item that is not about the suite is not

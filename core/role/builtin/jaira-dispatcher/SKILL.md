@@ -495,6 +495,11 @@ runs the project's own CI gates locally first, as `jaira-worker` describes under
 "Before you push". Put that line into the brief of the worker that pushes, and
 do not report a pushed branch as ready without its gate result.
 
+Where `jaira roles list --json` says `tests: affected`, those gates are the
+tests `tests_rule` there names. The whole suite is `/jaira-role-pr`'s or the
+teamlead's, once, before the last ticket is accepted: until it or CI is green on the branch's last commit,
+report the ticket as `whole suite: not run yet`, never as finished.
+
 ## When to stop and hand back
 
 Stop and report the moment any of these is true:

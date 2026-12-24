@@ -269,6 +269,14 @@ not depend on it and does not change what it tests. Move the ticket on only
 with its result. Never leave tests out, and never go around the queue, because
 it is slow.
 
+### Which tests you run
+
+`tests_rule` in every lane's payload says it, and the board chose it
+(`.jaira/tests`). Under `tests: affected` you never start the whole suite, not
+in testing and not before a push. An item that asks for it stays open; your
+report says `whole suite: not run yet` in its "what is open" part, and you call
+nothing finished.
+
 ### Before you push
 
 Run the project's own gates locally before every push — the checks its CI runs

@@ -660,6 +660,14 @@ parallel — each merge moves the base the next one has to take in. Before it,
 delete untracked `.jaira/milestones/*.md` copies that equal the base's: git
 refuses to merge over them.
 
+**The whole suite, once.** Where `jaira roles list --json` says
+`tests: affected`, no lane has run it. When the last ticket of the branch, or of
+the stack's top branch, reaches signoff, have `/jaira-role-pr` push it — that
+runs the suite — or run it yourself and `jaira note` it on every ticket of the
+branch or stack: `whole suite: green at <sha>`, and tick the items that waited
+for it, as `/jaira-role-pr` does in its step 4. Only then put that last ticket
+to the person; until that or CI is green, tell nobody the work is finished.
+
 **Stacking follow-up work on an accepted branch.** A ticket that builds on one
 already accepted but not yet merged does not wait for its CI and its merge.
 Branch it from the parent's branch, then start its worker there:

@@ -26,6 +26,10 @@ import (
 // teammate's drop should show up while they still look at it.
 const webFetchEvery = time.Minute
 
+// webFetchArgs is the fetch 'jaira web' starts. It waits for its turn for as
+// long as one interval: after that the next one would be due.
+var webFetchArgs = []string{"fetch", "--background", "--wait", webFetchEvery.String()}
+
 func newWebCmd() *cobra.Command {
 	var port int
 	var noOpen bool
@@ -239,12 +243,17 @@ func webRefused() []string {
 // fetch brings and raises the notifications, so the page's fetch and a typed
 // one cannot drift apart, and this long-running process holds no lock across
 // the network round trip.
+//
+// While another worktree's fetch runs the child waits for that one, and then
+// fetches itself, so what the page says about the last fetch is never about
+// somebody else's. The child waits and not this process: the one that waits is
+// the one that takes the lock, and nobody gets in between.
 func fetchInChild(root string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	c := exec.Command(exe, "-C", root, "fetch", "--background")
+	c := exec.Command(exe, append([]string{"-C", root}, webFetchArgs...)...)
 	// The child would otherwise schedule a background fetch of its own.
 	c.Env = append(os.Environ(), refsync.FetchDisableEnv+"=1")
 	var stderr bytes.Buffer

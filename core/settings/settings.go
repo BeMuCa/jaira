@@ -366,7 +366,7 @@ func SetBoardChatModel(root, model string) error {
 		}
 		return nil
 	}
-	return os.WriteFile(path, []byte(chatModelHeader+model+"\n"), 0o644)
+	return ticket.WriteAtomic(path, []byte(chatModelHeader+model+"\n"))
 }
 
 // ChatModelFor returns the model the chats on the board at root start on,
@@ -438,6 +438,119 @@ func ReleaseFor(root string) (owner, source string) {
 		return ReleaseTeamlead, "from .jaira/release, shared with the board"
 	}
 	return ReleaseWorker, "the default"
+}
+
+// The two values of the board's tests file.
+const (
+	TestsAll      = "all"
+	TestsAffected = "affected"
+)
+
+// TestsChoices are the values the settings screen steps through.
+var TestsChoices = []string{TestsAll, TestsAffected}
+
+// testsHeader is written above the value, for whoever opens the file.
+const testsHeader = `# Which tests the lanes of this board run, for everybody working it: one line.
+#   all       the whole suite in the first round of the testing lane (the default)
+#   affected  only the tests of what a ticket changes; the whole suite runs once,
+#             before a person accepts the last ticket and before the pull
+#             request. .jaira/tests-always names quick checks over the whole
+#             repository that every ticket runs too, one command per line
+`
+
+// BoardTestsPath is where the board at root says which tests its lanes run:
+// a board file like releaseFile, because how a project tests is the project's.
+func BoardTestsPath(root string) string {
+	return filepath.Join(root, ticket.DirName, "tests")
+}
+
+// TestsFor returns TestsAffected when the board at root names it, and TestsAll
+// otherwise, with where it came from. All is the default because it is what
+// ran before there was a choice, and because a typo must never be what leaves
+// tests out. invalid is set when the file is there but cannot be read or names
+// neither value; source then says so.
+func TestsFor(root string) (mode, source string, invalid bool) {
+	if root == "" {
+		return TestsAll, "the default", false
+	}
+	b, err := os.ReadFile(BoardTestsPath(root))
+	if os.IsNotExist(err) {
+		return TestsAll, "the default", false
+	}
+	if err != nil {
+		return TestsAll, fmt.Sprintf("the default — .jaira/tests cannot be read: %v", err), true
+	}
+	switch w := firstLine(string(b)); w {
+	case TestsAll, TestsAffected:
+		source = "from .jaira/tests, shared with the board"
+		if _, err := TestsAlways(root); err != nil && w == TestsAffected {
+			return w, fmt.Sprintf("%s; .jaira/tests-always cannot be read: %v", source, err), true
+		}
+		return w, source, false
+	case "":
+		return TestsAll, "the default — .jaira/tests is there but says nothing", true
+	default:
+		return TestsAll, fmt.Sprintf("the default — .jaira/tests says %q, which is neither all nor affected", w), true
+	}
+}
+
+// BoardTestsAlwaysPath is where the board at root names the quick checks over
+// the whole repository that run in every ticket under TestsAffected: one
+// command per line, blank lines and # comments left out.
+func BoardTestsAlwaysPath(root string) string {
+	return filepath.Join(root, ticket.DirName, "tests-always")
+}
+
+// TestsAlways returns the commands BoardTestsAlwaysPath names, none without
+// the file.
+func TestsAlways(root string) ([]string, error) {
+	b, err := os.ReadFile(BoardTestsAlwaysPath(root))
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var cmds []string
+	for _, line := range strings.Split(strings.TrimPrefix(string(b), "\uFEFF"), "\n") {
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+			cmds = append(cmds, line)
+		}
+	}
+	return cmds, nil
+}
+
+// SetBoardTests writes the board's choice; TestsAll removes the file, because
+// that is what a board without one does.
+func SetBoardTests(root, mode string) error {
+	path := BoardTestsPath(root)
+	if mode == TestsAll {
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	return ticket.WriteAtomic(path, []byte(testsHeader+mode+"\n"))
+}
+
+// TestsRule is what a mode asks of whoever works a ticket. The one wording:
+// 'jaira show --for-lane' and 'jaira roles list' hand it out and the lane and
+// role prompts point at it, so a board with a testing lane of its own is told
+// the same. always is what TestsAlways names.
+func TestsRule(mode string, always []string) string {
+	if mode == TestsAffected {
+		also := ""
+		if len(always) > 0 {
+			also = "Run these too in every round, whatever the ticket changes: `" + strings.Join(always, "`; `") + "`. "
+		}
+		return "run only the tests that cover what this ticket changes, never the whole suite, in every round. " + also +
+			"The whole suite runs once, over the last state of the branch (of a stack: its top branch), " +
+			"before a person accepts the last ticket on it and before the pull request; " +
+			"jaira-role-pr runs it, or the teamlead, never the worker of a ticket. " +
+			"Until that run or a CI run of the same commit is green, nobody reports the work as finished, " +
+			"and a definition-of-done item that asks for the whole suite stays open: name it in the verdict; it is no finding and sends nothing back."
+	}
+	return "run the whole suite in the first round of testing, and in a round after a fix the tests of what changed."
 }
 
 // The three values of the board's pr file. They live in core/board, which
