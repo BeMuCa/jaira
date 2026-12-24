@@ -154,7 +154,6 @@ export const t = {
   phoneNoLanguage: (file: string) => `No language is set. Put "language": "Deutsch", or yours, into ${file} on the computer, then press Translate again.`,
   phoneNoTranslation: 'No translation came back; press Translate again.',
   // KTASHP: what became of an answer, an Explain or a Discuss pressed there.
-  phoneAskSent: 'Your answer went to the session that asked.',
   phoneAskHere: (why?: string) => `${why === undefined ? '' : `The session that asked could not be reached (${oneLine(why).slice(0, 160)}). `}Your answer went into the session of the cockpit open on the computer, which reads it as soon as it is free.`,
   phoneAskNowhere: 'No session took your answer. It is kept in ~/.jaira/questions on the computer; tell the session there yourself.',
   phoneAskNoted: (id: string) => `It is noted on ${id}.`,

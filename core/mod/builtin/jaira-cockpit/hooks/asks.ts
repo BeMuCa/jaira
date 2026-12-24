@@ -149,7 +149,7 @@ export const recommendedOf = (options: readonly string[]) => options.find(o => R
 // person signs with the answer: one that reads differently by now is not the
 // question they answered. Without its title, which is looked up later.
 export type ShownAsk = Pick<Ask, 'thread' | 'question' | 'askedAt' | 'ticket' | 'body' | 'options'>
-export const shownAsk = ({ thread, question, askedAt, ticket, body, options }: Ask): ShownAsk => ({ thread, question, askedAt, ticket, body, options })
+const shownAsk = ({ thread, question, askedAt, ticket, body, options }: Ask): ShownAsk => ({ thread, question, askedAt, ticket, body, options })
 export const isAsShown = (a: Ask, shown: ShownAsk) => JSON.stringify(shownAsk(a)) === JSON.stringify(shown)
 
 // The open questions, as the cockpit hands them to that page.

@@ -25,13 +25,18 @@ related:
 follows: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
 commits: []
 created-at: 2026-12-24T08:05:42Z
-updated-at: 2026-12-24T12:09:24Z
+updated-at: 2026-12-24T12:11:32Z
 updated-by: Sascha
 claimed-by: NVV6MG-2365730
 claimed-at: 2026-12-24T11:49:58Z
 outcome-what: "Die entsperrte Seite /waiting zeigt die offenen Fragen der Chats, schickt eine Option oder eigenen Text unterschrieben ans Cockpit und startet Explain all und Discuss zum Ticket; das Cockpit fuehrt alles mit dem Code seines Fensters aus und sagt der Seite, was daraus wurde."
 outcome-why: Fragen aus den Chats liessen sich nur am Rechner beantworten; unterwegs standen die Agenten still.
-outcome-resolves: "DoD 1-7 mit Tests und Doku; geprueft: zwei Antworten zugleich (die Liste entscheidet), Fehlerwege (Session zu, Notiz verweigert, Chat startet nicht), Eingaben (leer, lang, Sonderzeichen), Rechte (Liste und Ausgang nur nach Face ID). Offen fuer eine Person: DoD 8 am echten Handy."
+outcome-resolves: "DoD 1-7 mit Tests und Doku; beide Befunde der critique behoben. Offen fuer eine Person: DoD 8 am echten Handy."
+review-summary: "core/mod/builtin/jaira-cockpit/hooks/texts.ts: phoneAskSent sagt wortgleich, was askSent schon sagt - askSent nehmen; hooks/asks.ts: shownAsk braucht ausserhalb der Datei niemand - nicht exportieren"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # jaira web: am Handy auf offene Fragen antworten, Explain und Discuss zum Ticket, vom Cockpit ausgefuehrt
@@ -73,3 +78,4 @@ outcome-resolves: "DoD 1-7 mit Tests und Doku; geprueft: zwei Antworten zugleich
 - **2026-12-24 11:50 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
 - **2026-12-24 11:54 · Sascha** — Entscheidungen des Workers (offen fuer Widerspruch): 1) Fragenliste, Antwort, Explain und Discuss sind neue Arten der Bitte aus 362RRT, keine neue Schlange: Unterschrift, einmal und Projekt pruefen core/phone schon. 2) Unterschrieben wird die Frage selbst, wie angezeigt (Text, Optionen, Ticket, Zeit), nicht nur ihre Nummer; das Cockpit vergleicht sie mit der offenen. 3) Am Handy waehlt ein Tippen auf eine Option sie nur aus, 'Send answer' schickt sie: ein Fingertipp beim Scrollen soll keine Agenten starten, und zuruecknehmen geht nicht. 4) Discuss gibt es am Handy nur, wo das Cockpit es zeigt: am Ticket mit offener Frage; Explain an jedem. Das Gespraech selbst laeuft im Tab am Rechner. 5) Eine Bitte, die etwas ausloest, meldet erst nach 75 s 'kein Cockpit': jaira gibt sie bis 60 s noch aus, vorher waere die Meldung falsch. 6) $.prompt.submit kehrt erst zurueck, wenn die Sitzung frei ist: das Handy wartet darauf hoechstens 5 s.
 - **2026-12-24 12:09 · Sascha** — Tests des Cockpits laufen hier unter Last in die 5-s-Grenze je Test; in einer Kopie mit test(name, { timeoutMs: 60_000 }, body) und nur den betroffenen describe-Bloecken sind sie gruen (166).
+- **2026-12-24 12:09 · Sascha** — critique: core/mod/builtin/jaira-cockpit/hooks/texts.ts: phoneAskSent sagt wortgleich, was askSent schon sagt - askSent nehmen; hooks/asks.ts: shownAsk braucht ausserhalb der Datei niemand - nicht exportieren

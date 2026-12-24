@@ -2577,7 +2577,7 @@ async function answerFromPhone($: EngineInterface, { text }: PhoneAsk): Promise<
     const before = done.find(x => askKey(x) === key)?.answer
     return { ok: false, answer: before === undefined ? t.askGone : t.askAnswered(before) }
   }
-  const where = went.to === 'asker' ? t.phoneAskSent : went.to === 'here' ? t.phoneAskHere(went.why) : t.phoneAskNowhere
+  const where = went.to === 'asker' ? t.askSent : went.to === 'here' ? t.phoneAskHere(went.why) : t.phoneAskNowhere
   const noted = said.length > 0 ? said.map(x => x.text) : reply.ask.ticket !== undefined ? [t.phoneAskNoted(reply.ask.ticket)] : []
   return { ok: went.to !== 'nobody', answer: [where, ...noted].join('\n') }
 }
