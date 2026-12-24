@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T01:17:30Z
+updated-at: 2026-12-24T01:17:34Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -130,3 +130,4 @@ core/web/ui/src/pages/waiting/model/waiting.ts reasonText/dodText/huntText sagen
 - **2026-12-24 01:15 · Sascha** — Runde 5 (Rueckgabe): 1) Challenge kommt nicht vom Server, sie wird im Browser gerechnet; Schluessel und Challenge entstehen jetzt vor dem Tippen (passkey.ts readyToOpen bei jedem Lesen, registerChallenge nach 'Check code'), open/register rufen Face ID vor jedem await. 2) marks.choices haelt nur Gedruecktes. 3) sessionOf.lock wirft; dabei gefunden: ein Fehler in IndexedDBs onsuccess liess Lock fuer immer haengen, db() faengt ihn. 4) Mit dem Text fallen auch die Marken, sonst wuerden sie ebenso ein zweites Mal gesendet; ein seither geaenderter Text bleibt. Echtes Safari bleibt ungeprueft: Chrome zeigt nur, dass create/get im Klick selbst laufen.
 - **2026-12-24 01:15 · Sascha** — waiting: bug hunt round 5 (subagent) since 02:15
 - **2026-12-24 01:17 · Sascha** — bughunt: change: core/web/ui/src/pages/waiting/ui/WaitingPage.svelte:167 - class: a decision the computer filed but whose answer never reached the phone is not remembered: sent[...] is set only after sendDecision resolved, so clearCarriedOut never clears it; example: the phone drops the request while the computer checks the ticket, the decision is carried out and moves the ticket on to another lane that waits for a person, and the old words and presses are still on the card, ready to be signed a second time (after 'I have looked'). Same for any network error after the server's write; ran: scratch script with the page's own clearCarriedOut, sent left empty as the catch leaves it - words and press stay
+- **2026-12-24 01:17 · Sascha** — bughunt: change: core/web/ui/src/pages/waiting/ui/WaitingPage.svelte:91 - class: clearCarriedOut wipes marks made after the send, not only the ones that were sent: the words are compared with what was sent, choices and ticks are not (sent holds no marks); example: Execute, then while the cockpit works press 'fix' on a note and fold the card; the ticket moves, the press falls back to the preselected 'ok', and with the card folded isChanged stays false, so nothing says so except the summary line; ran: scratch script with the page's own clearCarriedOut and carried - choice 'now' becomes 'accept', isChanged false
