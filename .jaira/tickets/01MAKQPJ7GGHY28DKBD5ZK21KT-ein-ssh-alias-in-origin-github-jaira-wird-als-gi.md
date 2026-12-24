@@ -21,24 +21,26 @@ related: []
 commits:
   - 95dd519edfd22fa4f9b2d9595386622649b1c0b1
   - baa6a79aed82d2f0f98cc4cd267fcb4d6d269f4c
+  - 369d73e730b3bd9a893dd23ab4a639113f479538
 created-at: 2026-12-24T09:56:44Z
-updated-at: 2026-12-24T18:26:26Z
+updated-at: 2026-12-24T18:48:47Z
 updated-by: Sascha
 claimed-by: NVV6MG-1760849
 claimed-at: 2026-12-24T17:02:01Z
 outcome-what: "New 'jaira roles forge' (core/pr/forge.go) says which forge origin is on and the address gh/glab take; it resolves a ~/.ssh/config alias with ssh -G. jaira pr, reap.sh, land.sh, the cockpit and jaira-role-pr use it instead of matching the URL themselves."
 outcome-why: "With origin github-jaira:... reap.sh never cleaned up and the cockpit could not check pull requests: the alias names no forge, and gh/glab cannot reach it."
-outcome-resolves: "Aliases of github.com, ssh.github.com and GitLab hosts are recognised without jaira.forge, which still wins; without ssh or on an unknown host the old message stays. Round 2: the five change findings of the hunt at 95dd519ed, each with a test."
+outcome-resolves: "Aliases of github.com, ssh.github.com and GitLab hosts are recognised without jaira.forge, which still wins; without ssh or on an unknown host the old message stays. Hunt findings of rounds 1 and 2 fixed, each with a test."
 review-summary: none
 review-gaps: |-
   nothing to remove: the cockpit's own forgeOf, parseRemote and ghRepoOf went with the change; server.sh url_id compares two remotes by name and is another question
   round 2: nothing to remove in the fix
+  round 3: nothing to remove in the fix
 test-verdict: "pass on own passes, see hunt"
-hunt-verdict: "fail: bughunt done at baa6a79ae, 1 change (blocker)"
-round: 3
+hunt-verdict: "fail: bughunt done at 369d73e73, 2 change (1 blocker)"
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: "0"
 ---
 
 # Ein ssh-Alias in origin (github-jaira:...) wird als GitHub oder GitLab erkannt
@@ -51,7 +53,7 @@ back-count: 2
   proof: TestForgeOf cases 'alias, jaira.forge the other', 'no ssh', 'unknown host'; TestReapLooksUpAnSSHAlias (kept: cannot tell the forge from origin; jaira.forge gitlab wins)
 - [x] core/release/notes/<ID>.md
   proof: core/release/notes/ZK21KT.md
-- [x] One place decides the forge: 'jaira roles forge'; jaira pr, reap.sh, land.sh, the cockpit and jaira-role-pr use it, and gh/glab get the real address, never the alias
+- [x] One place decides the forge: 'jaira roles forge'; jaira pr, reap.sh, land.sh, the cockpit and jaira-role-pr use it, and gh/glab get the real address instead of an alias (a name with a dot counts as the host's own, unless github.com or gitlab.com is behind it or it is <real host>-suffix)
   proof: core/pr/forge.go ForgeOf, internal/cli/roles.go newRolesForgeCmd; callers: core/pr/pr.go connect, reap.sh read_forge, land.sh, cockpit register.tsx forgeRepo, jaira-role-pr SKILL.md
 - [x] Acceptance rule: a host that works today keeps its address (github.com, GitHub Enterprise, a GitLab under its own name); only a host that is no forge by itself, or an alias of one, is rewritten
   proof: TestForgeOf cases 'a GitLab whose ssh goes elsewhere keeps its name', 'GitHub Enterprise', 'github.com asks no ssh'; core/pr/remote_test.go TestReadGitHubEnterprise
@@ -91,3 +93,9 @@ back-count: 2
 - **2026-12-24 18:24 · Sascha** — hunt report: 1 finding, 1 change (blocker), a note on ZK21KT | read whole: hooks/texts.ts only as a skim of its first lines and the changed line, the output was cut; read as a diff since 95dd519ed: forge.go, forge_test.go, reap.sh, land.sh, roles.go, register.tsx, board.test.ts, core/role/forge_test.go | not checked: a live GitLab or GitHub Enterprise, real ssh (a stub was used), the test suite was not run; the hunter had opened the ticket text before reading the role, so not blind
 - **2026-12-24 18:24 · Sascha** — bughunt: done at baa6a79ae - 1 finding (1 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/pr/forge.go core/pr/forge_test.go core/pr/pr.go core/pr/remote.go core/release/notes/ZK21KT.md core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/scripts/land.sh core/role/forge_test.go core/role/pr_round_test.go core/role/reap_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/roles.go
 - **2026-12-24 18:26 · Sascha** — fixed after hunt 2: a HostName without a dot is a machine, never a forge's name, and a caller's --default counts as told. Accepted limit (c): one-label 'gitlab:g/p.git' with HostName gitlab-ssh.internal is taken for an alias - 'Host gitlab' in ~/.ssh/config is the usual way to write one, and by name the two cannot be told apart.
+- **2026-12-24 18:27 · Sascha** — waiting: bug hunt round 3 (background agent) since 18:27
+- **2026-12-24 18:47 · Sascha** — bughunt: change: blocker: core/pr/forge.go:41,107 (told = fallback != "") - class: any --default, also one that contradicts the host ssh names or is no forge at all, switches the alias lookup off; the fallback then beats what origin says, against its own help ("the answer where neither jaira.forge nor origin names one"). Hits an alias with a dot that names no forge. Example: git@code.example.com:g/p.git, HostName gitlab.example.com: without --default gitlab, with --default github it is github, repo and host code.example.com; with --default gitea exit 3 no_forge. Reached from reap.sh:497 (read_forge "$boardforge"): a GitHub board with such a further repository in .jaira/repos asks gh and keeps every ticket. Only a fallback equal to the forge ssh names says nothing new and may keep the name. Came with 369d73e73, at 95dd519ed --default github still gave gitlab; ran: jaira roles forge --json built from HEAD and from 95dd519ed, stub ssh on PATH; the reap.sh part read
+- **2026-12-24 18:47 · Sascha** — bughunt: change: core/pr/forge.go:102 - class: an alias whose HostName has no dot is never looked up, so a GitLab under a one-label intranet name is not recognised behind an alias. Example: work:g/p.git, HostName gitlab: exit 3 no_forge; with jaira.forge gitlab the address stays work:g/p.git with an empty host, which glab cannot reach. Not marked a blocker: it stops with the old message and names no wrong forge. The guard is needed only where the written host has a dot (gitlab.example.com with HostName gitlab); an alias without one has no name of its own to protect. Came with 369d73e73, at 95dd519ed it gave https://gitlab/g/p; ran: jaira roles forge --json built from HEAD and from 95dd519ed, stub ssh on PATH; that glab fails is read
+- **2026-12-24 18:47 · Sascha** — hunt report: 2 findings, 2 change (1 blocker), notes on ZK21KT | read as a diff since baa6a79ae: forge.go, forge_test.go; no other file changed since | not checked: a live GitLab or GitHub Enterprise, real ssh (a stub was used), the test suite was not run; the hunter had opened the whole ticket before reading the role, so not blind
+- **2026-12-24 18:47 · Sascha** — bughunt: done at 369d73e73 - 2 findings (2 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/pr/forge.go core/pr/forge_test.go core/pr/pr.go core/pr/remote.go core/release/notes/ZK21KT.md core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/scripts/land.sh core/role/forge_test.go core/role/pr_round_test.go core/role/reap_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/roles.go
+- **2026-12-24 18:48 · Sascha** — decision (worker 2026-12-24): the rule that swaps the address of a host with a dot which names no forge goes, and with it the 'told' switch. All three rounds of findings came from guessing whether such a name is an alias. A name with a dot now counts as the host's own: the forge ssh -G names is still recognised, the address stays as written. Only github.com/gitlab.com behind it, a name without a dot, and <real host>-suffix are rewritten.

@@ -36,14 +36,21 @@ func ForgeOf(run Run, dir, fallback string) (Forge, error) {
 	}
 	set, _ := run(dir, "git", "config", "jaira.forge")
 	forge := strings.ToLower(strings.TrimSpace(string(set)))
-	url, aliased := origin, ""
+	url, aliased, real := origin, "", ""
 	if r, ok := parseRemote(origin); ok && overSSH(origin) {
-		if host := aliasOf(run, dir, r, forge, fallback != ""); host != "" {
-			url, aliased = "https://"+host+"/"+r.Repo, host
+		real = realHost(run, dir, r)
+		if named := namedBy(real); forge != "" && named != "" && named != forge {
+			real = "" // jaira.forge says otherwise, and it wins
+		}
+		if isAlias(r.Host, real) {
+			url, aliased = "https://"+real+"/"+r.Repo, real
 		}
 	}
 	if forge == "" {
 		forge = namedBy(url)
+	}
+	if forge == "" {
+		forge = namedBy(real)
 	}
 	if forge == "" {
 		forge = strings.ToLower(strings.TrimSpace(fallback))
@@ -79,35 +86,21 @@ func overSSH(url string) bool {
 	return !ok || strings.Contains(strings.ToLower(scheme), "ssh")
 }
 
-// aliasOf is the host an ssh alias stands for, or nothing where the remote's
-// host is a name of its own. set is jaira.forge.
-//
-// ssh may be sent to another machine for a real name too, and gh and glab are
-// signed in to the name: gitlab.example.com stays although its HostName is
-// gitlab-ssh.internal. So only what cannot be such a name is an alias:
-//   - it stands for github.com or gitlab.com,
-//   - it has no dot (work), or carries the real host in front (ghe.example.com-work),
-//   - it names no forge, the real host does, and nobody has named one: neither
-//     jaira.forge nor the caller's fallback (told).
-//
-// A HostName without a dot, or an address, is a machine and never a forge's name.
-//
-// An alias with a dot that names a GitLab (gitlab.work) looks like a real name
-// and stays as well; one without a dot (gitlab) is always taken for an alias.
-func aliasOf(run Run, dir string, r remote, set string, told bool) string {
-	host := realHost(run, dir, r)
-	named := namedBy(host)
+// isAlias reports whether host, sent to real by ssh, is an alias that gh and
+// glab have to be told the real host for. ssh may be sent to another machine
+// for a real name too, and the tools are signed in to the name:
+// gitlab.example.com stays although its HostName is gitlab-ssh.internal. So a
+// host with a dot counts as a name of its own, unless github.com or gitlab.com
+// is behind it or it is the real host with something added
+// (ghe.example.com-work). An address is never what a tool is signed in to.
+func isAlias(host, real string) bool {
 	switch {
-	case !strings.Contains(host, ".") || host == r.Host || net.ParseIP(host) != nil:
-		return ""
-	case set != "" && named != "" && named != set:
-		return "" // jaira.forge says otherwise, and it wins
-	case host == "github.com" || host == "gitlab.com",
-		!strings.Contains(r.Host, "."), strings.HasPrefix(r.Host, host),
-		set == "" && !told && named != "" && namedBy(r.Host) == "":
-		return host
+	case real == "" || real == host || net.ParseIP(real) != nil:
+		return false
+	case real == "github.com" || real == "gitlab.com" || !strings.Contains(host, "."):
+		return true
 	}
-	return ""
+	return strings.Contains(real, ".") && strings.HasPrefix(host, real)
 }
 
 // realHost is where ssh goes for this remote's host, or nothing where that is
