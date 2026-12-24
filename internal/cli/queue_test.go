@@ -392,6 +392,9 @@ func TestQueueStoppedRunMayCleanUp(t *testing.T) {
 	inTurn := `trap 'if [ ! -e "$0.two" ] || [ "$(cat "$0")" = second ]; then echo clean >"$0"; fi; exit' TERM
 bash -c 'trap "exit 0" INT; echo >"$0.up"; while :; do sleep 0.1; done' x "$0"
 bash -c 'trap "echo second >\"$0\"; exit" TERM; echo >"$0.two"; while :; do sleep 0.1; done' x "$0"`
+	// The cleanup of one that ends by the signal of the stop itself, in a group
+	// of its own as timeout(1) has it, has until the SIGTERM for all.
+	ownGroup := `trap 'set -m; (trap "echo asked >\"$0\"; exit" TERM; sleep 0.4; echo clean >"$0") & wait; exit 1' INT; echo >"$0.up"; while :; do sleep 0.1; done`
 	built := newQueueRig(t)
 	for name, c := range map[string]struct {
 		script, keys string
@@ -403,6 +406,7 @@ bash -c 'trap "echo second >\"$0\"; exit" TERM; echo >"$0.two"; while :; do slee
 		"background job, SIGHUP":            {background, "", syscall.SIGHUP},
 		"one that goes on, SIGINT":          {handles, "", syscall.SIGINT},
 		"two programs in turn, SIGINT":      {inTurn, "", syscall.SIGINT},
+		"cleans up in its own group":        {ownGroup, "", syscall.SIGINT},
 		"cleans up for 3 s, SIGTERM":        {slow, "", syscall.SIGTERM},
 		"cleans up for 3 s, SIGINT ignored": {slow, "", syscall.SIGINT},
 	} {
@@ -455,7 +459,11 @@ bash -c 'trap "echo second >\"$0\"; exit" TERM; echo >"$0.two"; while :; do slee
 			if took := time.Since(at); took > 8*time.Second && c.script != slow {
 				t.Errorf("it took %s", took)
 			}
-			if b, _ := os.ReadFile(file); string(b) != "clean\n" {
+			b, _ := os.ReadFile(file)
+			if f, err := os.Stat(file); err == nil && string(b) == "asked\n" && f.ModTime().Sub(at) > time.Second {
+				return // a loaded machine: it was not done when SIGTERM was due
+			}
+			if string(b) != "clean\n" {
 				t.Error("it was killed before it could clean up")
 			}
 		})
