@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { askPayload, keyOf, readerOf, settled, type Answer, type Asked } from './ask.ts';
+import { inReach, askPayload, keyOf, readerOf, settled, type Answer, type Asked } from './ask.ts';
 import { sign, type Open } from './passkey.ts';
 
 const pressed: Asked = { id: 'a', at: 100, isSent: true, state: 'asking', answer: '' };
@@ -17,8 +17,6 @@ const ENDS: [string, Answer[] | string, number, Asked['state'], RegExp][] = [
   ['no answer comes', got({ state: 'taken' }), 220, 'failed', /gave no answer/],
   ['gone from the file', [], 102, 'failed', /not on file/],
   ['another press answered', got({ id: 'b', state: 'done', ok: true }), 102, 'failed', /not on file/],
-  ['jaira web away for a moment', 'Failed to fetch', 119, 'asking', /^$/],
-  ['jaira web gone', 'Failed to fetch', 120, 'failed', /did not answer: Failed to fetch/],
 ];
 for (const [name, answers, now, state, answer] of ENDS) {
   test(`a press: ${name}`, () => {
@@ -27,6 +25,26 @@ for (const [name, answers, now, state, answer] of ENDS) {
     assert.match(a.answer, answer);
   });
 }
+
+test('a press outlives a network that is gone for a moment, however old it is, and ends when it stays gone', () => {
+  let a = settled(pressed, got({ state: 'taken' }), 129, 'shop');
+  a = settled(a, 'Failed to fetch', 130, 'shop');
+  a = settled(a, 'Failed to fetch', 149, 'shop');
+  assert.equal(a.state, 'asking');
+  a = settled(a, got({ state: 'taken' }), 150, 'shop');
+  a = settled(a, 'Failed to fetch', 151, 'shop');
+  assert.equal(settled(a, 'Failed to fetch', 170, 'shop').state, 'asking');
+  assert.equal(settled(a, got({ state: 'done', ok: true, answer: 'why' }), 170, 'shop').answer, 'why');
+  assert.match(settled(a, 'Failed to fetch', 171, 'shop').answer, /did not answer: Failed to fetch/);
+});
+
+test('time the page did not look is no time without network', () => {
+  const lost = settled(settled(pressed, got({ state: 'taken' }), 110, 'shop'), 'Failed to fetch', 111, 'shop');
+  const back = settled(inReach(lost), 'Failed to fetch', 140, 'shop');
+  assert.equal(back.state, 'asking');
+  assert.equal(settled(back, got({ state: 'done', ok: true, answer: 'why' }), 141, 'shop').answer, 'why');
+  assert.equal(settled(back, 'Failed to fetch', 160, 'shop').state, 'failed');
+});
 
 test('texts are read in the translation once it is there, others and the original as written', () => {
   const done: Asked = { ...pressed, state: 'done', answer: JSON.stringify({ Login: 'Anmeldung' }) };

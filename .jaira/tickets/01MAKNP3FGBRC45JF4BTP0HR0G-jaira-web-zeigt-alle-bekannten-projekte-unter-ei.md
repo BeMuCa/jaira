@@ -1,7 +1,7 @@
 ---
 id: 01MAKNP3FGBRC45JF4BTP0HR0G
 title: "jaira web zeigt alle bekannten Projekte unter einer Adresse, mit Umschalter, auch am Handy"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -24,13 +24,17 @@ blocked-by: []
 related:
   - 01M6H73BR7PRH6EFWC6REEX2HX
 follows: 01MAKHB58TD8E4RGFN9Y362RRT
-commits: []
+commits:
+  - f712a21f3c5f35d9fd40d86f0a05a19d04b60bde
 created-at: 2026-12-24T09:21:32Z
-updated-at: 2026-12-24T10:12:49Z
+updated-at: 2026-12-24T10:15:46Z
 updated-by: Sascha
 claimed-by: NVV6MG-3546679
 claimed-at: 2026-12-24T09:22:47Z
 question: ""
+outcome-what: "jaira web bedient alle bekannten Projekte unter einer Adresse: je Projekt ein eigener Server unter /p/<key>/ (core/web/hub.go), ein Umschalter mit Zahl oder Grund oben auf beiden Seiten, das Projekt in der Adresse; Start in jedem Ordner; Syncer, Personen und Identitaet je Projekt statt global"
+outcome-why: Ein zweites Projekt brauchte einen zweiten Server und am Handy eine zweite Adresse
+outcome-resolves: "DoD 1-10 mit Beweis am Punkt. Geprueft: Nebenlaeufigkeit (-race, zwei Projekte zugleich), Fehlerwege (kaputtes Projekt, Panik, verschwundenes Projekt), Eingaben (unbekannter Schluessel, Schraegstrich im Namen, gleicher Ordnername), Rechte (jeder Pfad gegen fremden Host und Herkunft; Unterschrift eines anderen Projekts). Offen fuer die Person: das echte Handy"
 ---
 
 # jaira web zeigt alle bekannten Projekte unter einer Adresse, mit Umschalter, auch am Handy
