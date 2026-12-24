@@ -19,7 +19,8 @@
 //     init; a background task nobody asked for must never be something somebody
 //     waits for.
 //   - Never from a test binary, which has no such subcommand and would re-run
-//     its own suite, detached, reaching the network on the way.
+//     its own suite, detached, reaching the network on the way. testing.Testing
+//     knows one by how it was linked; its file can have any name.
 //   - Stdio goes to os.DevNull: a child writing to the terminal after the
 //     parent has exited is the exact failure this design avoids.
 package bgrun
@@ -29,7 +30,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
+	"testing"
 	"time"
 )
 
@@ -123,7 +124,7 @@ func (t Task) Spawn() {
 		return
 	}
 	exe, err := os.Executable()
-	if err != nil || isTestBinary(exe) {
+	if err != nil || testing.Testing() {
 		return
 	}
 	devNull, err := os.OpenFile(os.DevNull, os.O_RDWR, 0)
@@ -139,9 +140,4 @@ func (t Task) Spawn() {
 		cmd.Env = append(os.Environ(), t.DisableEnv+"=1")
 	}
 	_ = cmd.Start()
-}
-
-func isTestBinary(exe string) bool {
-	base := strings.TrimSuffix(filepath.Base(exe), ".exe")
-	return strings.HasSuffix(base, ".test")
 }
