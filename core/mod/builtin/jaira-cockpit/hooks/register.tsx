@@ -2617,7 +2617,7 @@ async function clearQuestion($: EngineInterface, dir: string, id: string): Promi
 
 // The Overview on a phone (WKMZ1K): what the pane's tabs and the Reports window
 // read, and nothing changed by it - a report shown there stays unread here.
-async function stand<K extends OverviewKind>($: EngineInterface, _kind: K, data: Views[K]): Promise<PhoneAnswer> {
+async function stand<K extends OverviewKind>($: EngineInterface, data: Views[K]): Promise<PhoneAnswer> {
   return { ok: true, answer: JSON.stringify({ session: await sessionId($), at: await $.clock.now(), data }) }
 }
 
@@ -2628,13 +2628,13 @@ async function workersForPhone($: EngineInterface, share: number): Promise<Phone
   if (by === undefined || found === null) return { ok: false, answer: t.phoneNoBoard }
   const stands = workerStands(await standsInput($, by.boards, by.tabs, share))
   const workers = workerRows(found, await read($, workersSinceAtom), await read($, workersReportsAtom), stands, await $.clock.now())
-  return stand($, 'overview-workers', { workers, missing: await read($, workersMissingAtom) })
+  return stand<'overview-workers'>($, { workers, missing: await read($, workersMissingAtom) })
 }
 
 async function boardForPhone($: EngineInterface): Promise<PhoneAnswer> {
   const all = await readBoards($, board!.dir, { next: true })
   if (all.boards.length === 0) return { ok: false, answer: t.phoneNoBoard }
-  return stand($, 'overview-board', { ...overviewOf(all, await $.clock.now()), theirs: theirRows((await read($, boardAtom))?.theirs ?? []) })
+  return stand<'overview-board'>($, { ...overviewOf(all, await $.clock.now()), theirs: theirRows((await read($, boardAtom))?.theirs ?? []) })
 }
 
 async function prsForPhone($: EngineInterface): Promise<PhoneAnswer> {
@@ -2642,7 +2642,7 @@ async function prsForPhone($: EngineInterface): Promise<PhoneAnswer> {
   await readPrs($)
   const prs = await read($, overviewPrsAtom)
   if (prs === null || prs.failed !== undefined) return { ok: false, answer: overviewWords.prsFailed(prs?.failed ?? '') }
-  return stand($, 'overview-prs', prs)
+  return stand<'overview-prs'>($, prs)
 }
 
 // Every ticket's, newest first; the ask says how many the page has already.
@@ -2651,7 +2651,7 @@ async function reportsForPhone($: EngineInterface, { text }: PhoneAsk): Promise<
   if (!Number.isSafeInteger(from) || from < 0) return { ok: false, answer: t.phoneAskUnknown }
   const rows = await locked(async () => keptRows($, await project($)))
   const { reports, older } = reportsIn(rows, ALL_REPORTS, { from, shown: REPORTS_SHOWN })
-  return stand($, 'overview-reports', { reports: reportRows(reports), older })
+  return stand<'overview-reports'>($, { reports: reportRows(reports), older })
 }
 
 // The 'seen by a person' items the Acceptance pane lists for this ticket.

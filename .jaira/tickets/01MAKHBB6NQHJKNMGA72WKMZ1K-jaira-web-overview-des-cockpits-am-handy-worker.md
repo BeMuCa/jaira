@@ -1,7 +1,7 @@
 ---
 id: 01MAKHBB6NQHJKNMGA72WKMZ1K
 title: "jaira web: Overview des Cockpits am Handy - Worker, Queue, Pull Requests, Log und Berichte"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -25,13 +25,15 @@ related:
 follows: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
 commits: []
 created-at: 2026-12-24T08:05:45Z
-updated-at: 2026-12-24T13:34:29Z
+updated-at: 2026-12-24T13:42:52Z
 updated-by: Sascha
 claimed-by: NVV6MG-3186496
 claimed-at: 2026-12-24T12:31:35Z
 outcome-what: "Overview auf /waiting#overview: Workers, Queue, Pull requests, Log, Reports, beantwortet vom offenen Cockpit ueber vier neue Arten der Bitte; jaira behaelt je Art die letzte Antwort"
 outcome-why: "Welche Worker laufen und was ansteht, war nur am Rechner zu sehen"
 outcome-resolves: "DoD 1-8 mit Belegen; 9 schaut eine Person an. Geprueft: zwei Bitten zugleich (ein Lesen, zwei Antworten; der spaeter gefragte Stand bleibt), Fehler (nicht lesbar ueberschreibt den letzten Stand nicht), Eingaben, Rechte (nichts ohne Sitzung)"
+review-summary: none
+review-gaps: "stand() ohne den ungenutzten Parameter; readBoards, agentsOf, reportsIn, overviewOf, prsOf, workersOf werden gerufen, nichts nachgebaut; das Lesen der workers-Zahlen ist zwischen Werkzeug und Handy geteilt (standsInput). Gelassen: board wird fuer Workers und Queue getrennt gelesen, je Ansicht eine Bitte ist gewollt (Notiz 1)"
 ---
 
 # jaira web: Overview des Cockpits am Handy - Worker, Queue, Pull Requests, Log und Berichte
@@ -80,3 +82,4 @@ outcome-resolves: "DoD 1-8 mit Belegen; 9 schaut eine Person an. Geprueft: zwei 
 - **2026-12-24 12:44 · Sascha** — waiting: drei Laeufe in der heavy-Schlange (Cockpit-Tests, Go- und Seitentests, Browser-Lauf bei 390 px) since 12:44; Code, Tests, docs/PHONE.md und Release-Note stehen im Arbeitsbaum, noch nichts committet; danach feat/ktashp einmischen, sobald seine zweite Runde da ist
 - **2026-12-24 13:04 · Sascha** — waiting: Seiten-Build, Browser-Lauf und Cockpit-Tests in heavy since 13:04; feat/ktashp (zweite Runde, 4f08211af) wird gerade eingemischt: Konflikte in WaitingPage.svelte geloest, dist wird neu gebaut, der Merge-Commit steht noch aus
 - **2026-12-24 13:30 · Sascha** — waiting: Cockpit-Tests in einer Kopie (ct.sh, Hintergrundlauf) since 13:27; Seite, Go-Tests und Browser-Lauf sind gruen, beide Merges von feat/ktashp (bis 1ec543d9c) sind auf origin
+- **2026-12-24 13:41 · Sascha** — waiting: Cockpit-Tests nach optimize (heavy --small, wartet auf Last unter 10) since 13:41; danach commit, testing und bug hunt
