@@ -22,18 +22,18 @@ export const lookPayload = (ids: readonly string[], at: number) => JSON.stringif
 const TAKEN_S = 20;
 // A translation may take the cheap model a minute and a half.
 const ANSWERED_S = 120;
-const NOT_TAKEN = 'No cockpit took it. Open a Claude Code session with the jaira cockpit in this repository, or run jaira update there if one is open. Right after a phone was registered it may need a minute. Then press again.';
+const notTaken = (project: string) => `No cockpit took it. Open a Claude Code session with the jaira cockpit in ${project}, or run jaira update there if one is open. Right after a phone was registered it may need a minute. Then press again.`;
 
 // The press once the page looked: answers, or why it could not. Whatever goes
 // wrong ends it, so the button works again.
-export function settled(a: Asked, answers: readonly Answer[] | string, now: number): Asked {
+export function settled(a: Asked, answers: readonly Answer[] | string, now: number, project: string): Asked {
   const failed = (answer: string): Asked => ({ ...a, state: 'failed', answer });
   const age = now - a.at;
   if (typeof answers === 'string') return age < TAKEN_S ? a : failed(`jaira web did not answer: ${answers}`);
   const found = answers.find((x) => x.id === a.id);
   switch (found?.state) {
     case 'done': return found.ok ? { ...a, state: 'done', answer: found.answer } : failed(found.answer);
-    case 'waiting': return age < TAKEN_S ? a : failed(NOT_TAKEN);
+    case 'waiting': return age < TAKEN_S ? a : failed(notTaken(project));
     case 'taken': return age < ANSWERED_S ? a : failed('The cockpit took it and gave no answer; press again.');
     default: return failed('The answer is not on file any more; press again.');
   }

@@ -1867,6 +1867,12 @@ func backJSON(t *ticket.Ticket) map[string]any {
 }
 
 func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
+	return ticketJSONAs(t, lanes, shownName)
+}
+
+// ticketJSONAs is ticketJSON with the people shown by name: 'jaira web' serves
+// several boards at once, each with a people list of its own.
+func ticketJSONAs(t *ticket.Ticket, lanes *lane.Set, name func(string) string) map[string]any {
 	_, known := lanes.Get(t.Status)
 	dodComplete, _ := t.DoDComplete()
 	planComplete, _ := t.PlanComplete()
@@ -1885,8 +1891,8 @@ func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
 		"ready":              gate.Ready(t),
 		"on-ref-only":        t.ReadOnly,
 		"behind-ref":         t.BehindRef,
-		"creator":            shownName(t.Creator),
-		"assignee":           shownName(t.Assignee),
+		"creator":            name(t.Creator),
+		"assignee":           name(t.Assignee),
 		"executed_by":        t.ExecutedBy,
 		"mode":               t.Mode,
 		"goal":               t.Goal,
@@ -1936,7 +1942,7 @@ func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
 		"next_lanes": nextLaneIDs(t, lanes),
 		"created_at": nonZero(t.CreatedAt),
 		"updated_at": nonZero(t.UpdatedAt),
-		"updated_by": shownName(t.UpdatedBy),
+		"updated_by": name(t.UpdatedBy),
 	}
 }
 

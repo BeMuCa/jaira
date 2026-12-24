@@ -65,8 +65,9 @@ mixes committed content with scratch state.
   tickets into features and count done X of Y, follow-ups included. `jaira web`
   opens a page on 127.0.0.1: drag tickets onto epics, click one to read its
   goal, context, definition of done and notes. Epics need a repository with a
-  remote. Its page `/waiting` is made for a phone: the tickets of every board
-  that wait for you, with the cockpit's light and the review's notes.
+  remote. It starts in any folder and shows every project jaira knows, one at a
+  time: the switcher at the top says how much waits for you in each. Its page
+  `/waiting` is made for a phone: the tickets of every board that wait for you, with the cockpit's light and the review's notes.
   `--allow-host <name>` lets a private proxy on the same machine, such as
   `tailscale serve`, pass it on, to read only — until you register the phone
   with `jaira web phone add`: then Face ID opens Execute, Translate and Explain
@@ -1113,8 +1114,8 @@ grows by one with every send-back (parking in blocked does not count);
 ```
 jaira                      open the home screen: your boards, and what each needs
 jaira board                open the board here directly
-jaira web                  the page in the browser: sort tickets into epics, read a ticket and its notes; /waiting: what waits for you
-jaira web phone add        let a phone decide on /waiting (Face ID); ls and rm list and remove phones
+jaira web                  the page in the browser, for every project jaira knows: sort tickets into epics, read a ticket and its notes; /waiting: what waits for you
+jaira web phone add        let a phone decide on /waiting (Face ID) for the project in this folder; ls and rm list and remove phones
 jaira pr [<branch>]        where the branch's pull request stands (threads, CI, reviews); --watch follows it line by line
 jaira init                 prepare a repository
 jaira update               re-apply setup after upgrading

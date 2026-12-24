@@ -15,11 +15,9 @@
 package web
 
 import (
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log"
 	"net"
 	"net/http"
@@ -30,9 +28,6 @@ import (
 
 	"github.com/BeMuCa/jaira/core/phone"
 )
-
-//go:embed all:ui/dist
-var distFS embed.FS
 
 // Ticket is one card on the page.
 type Ticket struct {
@@ -216,7 +211,7 @@ type Sync struct {
 	Refused []string `json:"refused,omitempty"`
 }
 
-// Server serves the API and the embedded page.
+// Server serves the API of one project; a Hub puts the page in front of it.
 type Server struct {
 	Source Source
 	// Fetch brings the remote's refs into this clone; Push sends what Assign
@@ -287,9 +282,10 @@ func (s *Server) pushNow() error {
 	return err
 }
 
-// Loop fetches every interval until stop is closed. The first fetch runs at
-// once, so the page opened right after the command shows today's state.
-func (s *Server) Loop(every time.Duration, stop <-chan struct{}) {
+// Loop fetches every interval until stop is closed, but skips one that due says
+// is not needed yet, by when the last fetch was. The first fetch runs at once,
+// so the page opened right after the command shows today's state.
+func (s *Server) Loop(every time.Duration, due func(last time.Time) bool, stop <-chan struct{}) {
 	s.FetchNow()
 	t := time.NewTicker(every)
 	defer t.Stop()
@@ -298,7 +294,12 @@ func (s *Server) Loop(every time.Duration, stop <-chan struct{}) {
 		case <-stop:
 			return
 		case <-t.C:
-			s.FetchNow()
+			s.mu.Lock()
+			last := s.sync.LastFetch
+			s.mu.Unlock()
+			if due(last) {
+				s.FetchNow()
+			}
 		}
 	}
 }
@@ -310,8 +311,7 @@ func errText(err error) string {
 	return err.Error()
 }
 
-// Handler returns the routes: the JSON API under /api/ and the page for
-// everything else.
+// Handler returns the routes of the JSON API under /api/.
 //
 // Every request must name a loopback host. Binding to 127.0.0.1 keeps other
 // machines out, but not a web page in the same browser: through DNS
@@ -341,15 +341,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/decisions", s.handleDecide)
 	mux.HandleFunc("POST /api/asks", s.handleAsk)
 	mux.HandleFunc("POST /api/asks/answers", s.handleAnswers)
-	dist, err := fs.Sub(distFS, "ui/dist")
-	if err != nil {
-		panic(err)
-	}
-	mux.Handle("GET /", http.FileServerFS(dist))
-	// One build serves both pages; it picks by the path.
-	mux.HandleFunc("GET /waiting", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFileFS(w, r, dist, "index.html")
-	})
 	return s.logged(s.guard(mux))
 }
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { projectHref, type Project } from '@/entities/project';
   import { fetchSync } from '@/entities/sync';
   import { clock } from '@/shared/lib';
   import { fetchAnswers, fetchPhone, sendAsk, sendDecision } from '../api/phone';
@@ -11,6 +12,8 @@
   import DecideForm from './DecideForm.svelte';
   import PhoneBar from './PhoneBar.svelte';
   import WaitingCard from './WaitingCard.svelte';
+
+  let { project }: { project: Project } = $props();
 
   const REFRESH_MS = 60_000;
   // While a decision is on its way, what became of it is asked for sooner.
@@ -66,7 +69,7 @@
   let phone = $state<PhoneInfo>();
   // The computer's clock less this phone's, in seconds: signatures go by it.
   let ahead = 0;
-  const session = passkey.sessionOf();
+  const session = passkey.sessionOf(passkey.storeOf(untrack(() => project.key)));
   // The next session's key, made before the tap that asks for Face ID.
   let ready = $state.raw<passkey.Ready>();
   let until = $state<number>();
@@ -197,7 +200,7 @@
       } catch (e) {
         got = (e as Error).message;
       }
-      for (const [key, a] of open) if (asks[key]?.id === a.id) asks[key] = settled(a, got, seconds());
+      for (const [key, a] of open) if (asks[key]?.id === a.id) asks[key] = settled(a, got, seconds(), project.name);
     } finally {
       looking = false;
     }
@@ -237,7 +240,7 @@
 <div class="page">
   <header>
     <h1>Waiting for me</h1>
-    <a href="/">Epics</a>
+    <a href={projectHref('/', project.key)}>Epics</a>
   </header>
   {#if readAt}<p class="muted">{me} · read {clock(readAt)}</p>{/if}
   {#if error}
@@ -250,9 +253,9 @@
 
   {#if phoneError}<p class="error" role="alert">Deciding on this phone does not work right now: {phoneError}</p>{/if}
   {#if phone}
-    <PhoneBar info={phone} {until} isReady={ready !== undefined} onunlock={unlock} onlock={lock} onregistered={readPhone} />
+    <PhoneBar project={project.name} info={phone} {until} isReady={ready !== undefined} onunlock={unlock} onlock={lock} onregistered={readPhone} />
     {#each decided.slice(0, DECIDED_SHOWN) as d (d.ticket + d.received)}
-      <p class="decided" class:warn={d.state === 'unclear' || (d.state === 'done' && !d.moved)} role="status"><b>{d.ticket.slice(-6)}</b> {decidedText(d, isCockpitGone(phone))}</p>
+      <p class="decided" class:warn={d.state === 'unclear' || (d.state === 'done' && !d.moved)} role="status"><b>{d.ticket.slice(-6)}</b> {decidedText(d, isCockpitGone(phone), project.name)}</p>
     {/each}
   {/if}
 

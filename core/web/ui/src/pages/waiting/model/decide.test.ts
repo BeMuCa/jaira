@@ -125,11 +125,11 @@ test('what is signed names the ticket, its commit and stand, and every choice', 
 
 test('what became of a decision, and a cockpit that is not there', () => {
   const d = (over: Partial<Decided>): Decided => ({ ticket: 'x', state: 'waiting', received: '', moved: false, text: 'why', ...over });
-  assert.match(decidedText(d({}), true), /No cockpit is running/);
-  assert.doesNotMatch(decidedText(d({}), false), /No cockpit/);
-  assert.equal(decidedText(d({ state: 'done' }), false), 'The ticket is not through: why');
-  assert.equal(decidedText(d({ state: 'done', moved: true }), false), 'Done: why');
-  assert.match(decidedText(d({ state: 'unclear' }), false), /look at the ticket/);
+  assert.match(decidedText(d({}), true, 'shop'), /No cockpit is running in shop/);
+  assert.doesNotMatch(decidedText(d({}), false, 'shop'), /No cockpit/);
+  assert.equal(decidedText(d({ state: 'done' }), false, 'shop'), 'The ticket is not through: why');
+  assert.equal(decidedText(d({ state: 'done', moved: true }), false, 'shop'), 'Done: why');
+  assert.match(decidedText(d({ state: 'unclear' }), false, 'shop'), /look at the ticket/);
   const info = (cockpit?: string) => ({ host: '', now: Date.parse('2026-12-24T12:00:00Z') / 1000, session_seconds: 0, enrolling: false, phones: [], decisions: [], cockpit });
   assert.deepEqual([undefined, '2026-12-24T11:50:00Z', '2026-12-24T11:59:00Z'].map((at) => isCockpitGone(info(at))), [true, true, false]);
 });

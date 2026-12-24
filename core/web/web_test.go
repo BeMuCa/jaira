@@ -280,31 +280,35 @@ func TestSyncRecordsFetch(t *testing.T) {
 	}
 }
 
-func TestLoopFetchesAtOnceAndStops(t *testing.T) {
+func TestLoopFetchesAtOnceThenWhenDueAndStops(t *testing.T) {
 	fetched := make(chan struct{}, 10)
 	s := &Server{Source: &fakeSource{}, Fetch: func() error { fetched <- struct{}{}; return nil }}
+	asked := make(chan time.Time, 1000)
+	due := func(last time.Time) bool { asked <- last; return len(asked) > 3 }
 	stop := make(chan struct{})
 	done := make(chan struct{})
-	go func() { s.Loop(time.Hour, stop); close(done) }()
+	go func() { s.Loop(time.Millisecond, due, stop); close(done) }()
 	select {
 	case <-fetched:
 	case <-time.After(5 * time.Second):
 		t.Fatal("no fetch at start")
+	}
+	select {
+	case <-fetched:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no fetch once one was due")
+	}
+	if n := len(asked); n < 4 {
+		t.Errorf("fetched after %d ticks; not due before the fourth", n)
+	}
+	if (<-asked).IsZero() {
+		t.Error("due was not told when the last fetch was")
 	}
 	close(stop)
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("loop did not stop")
-	}
-}
-
-// The page itself is embedded: 'go install' has no Node and must still ship it.
-func TestServesEmbeddedPage(t *testing.T) {
-	h := (&Server{Source: &fakeSource{}}).Handler()
-	w := do(t, h, "GET", "/", "")
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `<div id="app">`) {
-		t.Fatalf("index: %d %.200s", w.Code, w.Body)
 	}
 }
 
@@ -366,10 +370,9 @@ func TestAllowHostReadsAndNeverWrites(t *testing.T) {
 		hdr                               []string
 		want                              int
 	}{
-		{"allowed, page", phone, "GET", "/waiting", phone, nil, 200},
 		{"allowed, api", phone, "GET", "/api/waiting", phone, nil, 200},
 		{"allowed, with a port, a dot and other case", phone, "GET", "/api/waiting", "Board.Example.ts.net.:443", nil, 200},
-		{"allowed, HEAD", phone, "HEAD", "/", phone, nil, 200},
+		{"allowed, HEAD", phone, "HEAD", "/api/waiting", phone, nil, 200},
 		{"without the flag", "", "GET", "/api/waiting", phone, nil, 403},
 		{"without the flag, no host", "", "GET", "/api/waiting", "", nil, 403},
 		{"with the flag, no host", phone, "GET", "/api/waiting", "", nil, 403},
@@ -418,13 +421,9 @@ func TestParseAllowHost(t *testing.T) {
 	}
 }
 
-// The page for a phone has an address of its own, and an empty answer is
-// arrays, as everywhere.
-func TestWaitingPageAndEmptyAnswer(t *testing.T) {
+// An empty answer is arrays, as everywhere.
+func TestWaitingEmptyAnswer(t *testing.T) {
 	h := (&Server{Source: &fakeSource{}}).Handler()
-	if w := do(t, h, "GET", "/waiting", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `<div id="app">`) {
-		t.Fatalf("page: %d %.200s", w.Code, w.Body)
-	}
 	want := `{"me":"ada","lanes":{},"tickets":[],"problems":[]}`
 	if got := strings.TrimSpace(do(t, h, "GET", "/api/waiting", "").Body.String()); got != want {
 		t.Fatalf("got %s; want %s", got, want)

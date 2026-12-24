@@ -4,6 +4,7 @@
   import { fetchTicket, fetchUnassigned, type Ticket, type TicketDetail } from '@/entities/ticket';
   import { fetchSync, type SyncState } from '@/entities/sync';
   import { fetchLanes, setLanes } from '@/entities/lane';
+  import { projectHref, withProject, type Project } from '@/entities/project';
   import { assignToEpic, removeFromEpic } from '@/features/assign-to-epic';
   import { closeEpic, reopenEpic } from '@/features/close-epic';
   import { createEpic } from '@/features/create-epic';
@@ -14,6 +15,8 @@
   import { SyncStatus } from '@/widgets/sync-status';
   import { TicketDetails } from '@/widgets/ticket-details';
   import { clock } from '@/shared/lib';
+
+  let { project }: { project: Project } = $props();
 
   // The server fetches once a minute; the page rereads on the same beat, so
   // what a teammate changed shows up without a reload.
@@ -64,7 +67,7 @@
   );
 
   $effect(() => {
-    const q = toQuery(filter);
+    const q = withProject(toQuery(filter), project.key);
     if (q !== location.search) history.replaceState(null, '', location.pathname + q + location.hash);
   });
 
@@ -166,7 +169,7 @@
 
 <header class="top">
   <h1>jaira</h1>
-  <a href="/waiting">Waiting for me</a>
+  <a href={projectHref('/waiting', project.key)}>Waiting for me</a>
   <SyncStatus {sync} />
 </header>
 {#if lostSince}

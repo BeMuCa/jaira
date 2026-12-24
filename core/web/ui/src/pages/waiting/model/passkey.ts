@@ -82,8 +82,13 @@ export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16))
 // without ever showing it: a reload does not ask for Face ID again.
 function db<T>(work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   return new Promise((done, failed) => {
-    const opening = indexedDB.open('jaira-phone', 1);
-    opening.onupgradeneeded = () => opening.result.createObjectStore('session');
+    const opening = indexedDB.open('jaira-phone', 2);
+    // Version 1 kept one session under a name nothing asks for any more; it
+    // goes, or Lock would leave its key behind.
+    opening.onupgradeneeded = () => {
+      if (opening.result.objectStoreNames.contains('session')) opening.result.deleteObjectStore('session');
+      opening.result.createObjectStore('session');
+    };
     opening.onerror = () => failed(opening.error);
     opening.onsuccess = () => {
       try {
@@ -99,16 +104,19 @@ function db<T>(work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
     };
   });
 }
-const store = {
-  keep: (o: Open) => db((s) => s.put(o, 'open')),
-  kept: () => db<Open | undefined>((s) => s.get('open')),
-  drop: () => db((s) => s.delete('open')),
-};
+// Each project has a session of its own: a phone is registered per project, and
+// a look at another one must not lock this one. clear drops them all.
+export const storeOf = (project: string) => ({
+  keep: (o: Open) => db((s) => s.put(o, project)),
+  kept: () => db<Open | undefined>((s) => s.get(project)),
+  drop: () => db((s) => s.delete(project)),
+  clear: () => db((s) => s.clear()),
+});
 
 // The open session as this tab has it. The browser's store has the say: what
 // one tab unlocks or locks there holds in all of them. A browser that stores
 // nothing stays open until the page is reloaded.
-export function sessionOf({ keep, kept, drop } = store) {
+export function sessionOf({ keep, kept, drop, clear }: ReturnType<typeof storeOf>) {
   let opened: Open | undefined;
   let isStored = true;
   return {
@@ -125,10 +133,11 @@ export function sessionOf({ keep, kept, drop } = store) {
       isStored = await keep(o).then(() => true, () => false);
       opened = o;
     },
+    // Locks every project: the phone may be on its way into other hands.
     // Throws, and stays open, when the key could not be deleted: a reload
     // would find it again.
     async lock() {
-      if (isStored) await drop().catch((e) => { throw new Error(`Still open: the browser did not delete the key (${e?.message ?? e}). Press Lock again, or run 'jaira web phone rm' on the computer.`); });
+      if (isStored) await clear().catch((e) => { throw new Error(`Still open: the browser did not delete the key (${e?.message ?? e}). Press Lock again, or run 'jaira web phone rm' on the computer.`); });
       // Only now: a read of the store under way would have put it back.
       opened = undefined;
     },

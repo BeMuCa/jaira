@@ -85,9 +85,9 @@ export const isOnItsWay = (d: Decided | undefined) => d?.state === 'waiting' || 
 const COCKPIT_GONE_S = 150;
 export const isCockpitGone = (p: PhoneInfo) => p.cockpit === undefined || p.now - Date.parse(p.cockpit) / 1000 > COCKPIT_GONE_S;
 
-export function decidedText(d: Decided, isGone: boolean): string {
+export function decidedText(d: Decided, isGone: boolean, project: string): string {
   switch (d.state) {
-    case 'waiting': return isGone ? 'Sent. No cockpit is running on the computer: the decision waits until one is opened.' : 'Sent, the cockpit takes it in a moment.';
+    case 'waiting': return isGone ? `Sent. No cockpit is running in ${project} on the computer: the decision waits until one is opened.` : 'Sent, the cockpit takes it in a moment.';
     case 'taken': return 'The cockpit is carrying it out.';
     case 'unclear': return 'The cockpit took it and never said how it ended: look at the ticket before you decide again.';
     // Not moved is no verdict: a press may have opened the pull request, or

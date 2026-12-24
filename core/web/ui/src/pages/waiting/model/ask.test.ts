@@ -12,7 +12,7 @@ const ENDS: [string, Answer[] | string, number, Asked['state'], RegExp][] = [
   ['answered after the page slept', got({ state: 'done', ok: true, answer: 'why' }), 900, 'done', /^why$/],
   ['the cockpit says why not', got({ state: 'done', answer: 'No language is set.' }), 102, 'failed', /No language/],
   ['just sent', got({}), 119, 'asking', /^$/],
-  ['no cockpit takes it', got({}), 120, 'failed', /No cockpit took it/],
+  ['no cockpit takes it', got({}), 120, 'failed', /No cockpit took it.* in shop,/],
   ['being answered', got({ state: 'taken' }), 219, 'asking', /^$/],
   ['no answer comes', got({ state: 'taken' }), 220, 'failed', /gave no answer/],
   ['gone from the file', [], 102, 'failed', /not on file/],
@@ -22,7 +22,7 @@ const ENDS: [string, Answer[] | string, number, Asked['state'], RegExp][] = [
 ];
 for (const [name, answers, now, state, answer] of ENDS) {
   test(`a press: ${name}`, () => {
-    const a = settled(pressed, answers, now);
+    const a = settled(pressed, answers, now, 'shop');
     assert.equal(a.state, state);
     assert.match(a.answer, answer);
   });

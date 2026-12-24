@@ -1,6 +1,8 @@
 # Deciding on a phone
 
-The page `/waiting` of `jaira web` shows what waits for you. A registered phone
+The page `/waiting` of `jaira web` shows what waits for you, one project at a
+time; the switcher at the top names every project jaira knows and how much waits
+in each. A registered phone
 can also press Execute there: ok, fix or ticket on each review note, a text, and
 the cockpit on your computer carries it out as if you had pressed it there. It
 can also translate a ticket and explain a note.
@@ -12,18 +14,26 @@ only there. With Tailscale:
 
 1. `jaira web --no-open --port 7420 --allow-host <machine>.<tailnet>.ts.net`
 2. `tailscale serve --bg 7420`
-3. `jaira web phone add iPhone`, typed by you at a terminal. It prints a code,
-   valid for 5 minutes and 5 tries.
-4. On the phone open `https://<machine>.<tailnet>.ts.net/waiting`, type the code,
+3. `jaira web phone add iPhone`, typed by you at a terminal in the project's
+   folder. It prints a code, valid for 5 minutes and 5 tries.
+4. On the phone open `https://<machine>.<tailnet>.ts.net/waiting`, choose that
+   project at the top, type the code,
    press **Check code**, then **Register with Face ID**.
 5. Press **Unlock with Face ID to decide**.
 
-Keep a Claude Code session with the jaira cockpit open in the repository: it
-carries the decisions out.
+A phone is registered per project: repeat steps 3 to 5 for each one you want to
+decide in. In the others it can read, and the page says so.
+
+Keep a Claude Code session with the jaira cockpit open in each such project: it
+carries out what you decide there, and nothing of another project.
 
 ## Use it
 
-- The page stays open for 12 hours, or until you press **Lock**.
+- The page stays open for 12 hours, or until you press **Lock**, which locks
+  every project. Each project is unlocked on its own.
+- The project stands in the address: a bookmark or a shared link opens the same
+  one. Without it, `/waiting` opens the project `jaira web` was started in, or
+  the one used last.
 - The line above Execute says what will happen, in the cockpit's words.
 - After Execute the page says what became of it. Without a running cockpit the
   decision waits, until the 12 hours are over; the page says that too.
@@ -58,4 +68,5 @@ carries the decisions out.
 - **A program running as your user on the computer** can call `jaira move --force`,
   or change jaira's own files in `~/.jaira`. The signature protects the page, not
   the machine. Only a user of their own for the agents would.
-- **Reading.** Whoever reaches the proxy can read the whole board, without Face ID.
+- **Reading.** Whoever reaches the proxy can read the boards of every project in the
+  switcher, without Face ID.

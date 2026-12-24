@@ -41,7 +41,7 @@ func newPhoneBoard(t *testing.T) *phoneBoard {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.page = (&web.Server{Source: newWebSource(s), AllowHost: phoneHost, Phones: phonesOf(s)}).Handler()
+	b.page = (&web.Server{Source: newWebSource(s, refs), AllowHost: phoneHost, Phones: phonesOf(s)}).Handler()
 
 	if out, err := runCLI(t, ada, "web", "phone", "add", "iPhone"); err == nil {
 		t.Fatalf("an agent's shell got a code: %s", out)

@@ -43,7 +43,7 @@
 <style>
   .filters { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: end; margin-top: 0.75rem; }
   label, .range { display: grid; gap: 0.15rem; font-size: 0.85rem; color: var(--muted); }
-  .row { display: flex; gap: 0.3rem; align-items: center; }
+  .row { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
   .q { flex: 1 1 14rem; }
   input, select, button { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 0.25rem 0.4rem; }
   button { cursor: pointer; }

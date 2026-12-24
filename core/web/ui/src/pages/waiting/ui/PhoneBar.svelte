@@ -6,8 +6,8 @@
 
   // until is when the open session ends, undefined while the page is locked.
   // isReady: Face ID can be asked for at once.
-  let { info, until, isReady, onunlock, onlock, onregistered }: {
-    info: PhoneInfo; until?: number; isReady: boolean; onunlock: () => Promise<void>; onlock: () => Promise<void>; onregistered: () => void;
+  let { project, info, until, isReady, onunlock, onlock, onregistered }: {
+    project: string; info: PhoneInfo; until?: number; isReady: boolean; onunlock: () => Promise<void>; onlock: () => Promise<void>; onregistered: () => void;
   } = $props();
 
   let code = $state('');
@@ -57,8 +57,11 @@
     {/if}
   </section>
   {#if until !== undefined && isCockpitGone(info)}
-    <p class="warn">No cockpit is running on the computer: what you decide waits until one is opened.</p>
+    <p class="warn">No cockpit is running in {project} on the computer: what you decide waits until one is opened.</p>
   {/if}
+{/if}
+{#if info.phones.length === 0 && !info.enrolling}
+  <p class="warn">This phone cannot decide in {project} yet, only read. To register it there, run <code>jaira web phone add</code> in {project} on the computer.</p>
 {/if}
 {#if info.enrolling && checked}
   <section>
@@ -66,7 +69,7 @@
   </section>
 {:else if info.enrolling}
   <form onsubmit={check}>
-    <label for="code">Register this phone: the code from the computer</label>
+    <label for="code">Register this phone for {project}: the code from the computer</label>
     <div>
       <input id="code" bind:value={code} required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" />
       <button class="main" disabled={busy}>Check code</button>

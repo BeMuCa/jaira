@@ -28,24 +28,31 @@ var refs *refsync.Syncer
 // attachRefs makes every write through this store also queue the ticket for its
 // ref.
 func attachRefs(s *ticket.Store) {
+	refs = newSyncer(s, shownName)
+	openedStore = s
+}
+
+// newSyncer links s to its refs and touches nothing of the process: 'jaira web'
+// has one per board. name is what the syncer prints a person as.
+func newSyncer(s *ticket.Store, name func(string) string) *refsync.Syncer {
 	set := settings.Load()
 	// The machine-wide setting in settings.json is only a default, and this is
 	// the one place per process that resolves it against the repository actually
 	// in front of us. Everything downstream reads the answer
-	// off refs.Repo.Remote rather than resolving it again, so a command costs the
+	// off y.Repo.Remote rather than resolving it again, so a command costs the
 	// git calls once.
-	refs = refsync.New(s, set.RemoteFor(s.Root), s.Actor)
+	y := refsync.New(s, set.RemoteFor(s.Root), s.Actor)
 	// "Me" includes the aliases a person recorded, so core/identity answers it
 	// rather than this package holding a second opinion about who someone is.
-	refs.IsMine = func(assignee string) bool {
+	y.IsMine = func(assignee string) bool {
 		return assignee != "" && coreidentity.IsMe(s.Root, assignee)
 	}
-	refs.Name = shownName
-	s.Recorder = refs
+	y.Name = name
+	s.Recorder = y
 	// And the same syncer supplies what the board can see without having a
 	// file for it, so list, next and show are never half a board.
-	s.Source = refs
-	openedStore = s
+	s.Source = y
+	return y
 }
 
 // fireHook calls the user's script for a move or a claim, for delivery that

@@ -109,7 +109,7 @@ func (w *webSource) waiting() (web.Waiting, []*ticket.Ticket, error) {
 				delete(l, "source")
 			}
 		}
-		j := ticketJSON(t, boards[name].lanes)
+		j := ticketJSONAs(t, boards[name].lanes, who.Canonical)
 		j["assignee"] = out.Me
 		j["body"] = decisionNotes(t.Body)
 		for _, long := range []string{"context", "plan_items", "commits"} {

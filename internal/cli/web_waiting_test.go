@@ -115,7 +115,7 @@ func TestWebWaitingListsMyTicketsOfEveryBoard(t *testing.T) {
 	}
 
 	var got web.Waiting
-	webGet(t, (&web.Server{Source: newWebSource(s)}).Handler(), "/api/waiting", &got)
+	webGet(t, (&web.Server{Source: newWebSource(s, refs)}).Handler(), "/api/waiting", &got)
 	var ids []string
 	for _, x := range got.Tickets {
 		ids = append(ids, x.Board+"/"+x.Ticket["id"].(string))

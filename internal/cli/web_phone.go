@@ -12,15 +12,25 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/phone"
 	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/web"
 )
 
-// phonesOf is the repository's phones: one set for every worktree, so the
-// cockpit finds what 'jaira web' filed whichever checkout each runs in.
+// phonesOf is the project's phones and what they asked for: one set for every
+// worktree, so the cockpit finds what 'jaira web' filed whichever checkout each
+// runs in. A board below the top of its repository is a project of its own and
+// has its own: in one queue, the cockpit of either would take what was decided
+// for the other.
 func phonesOf(s *ticket.Store) *phone.Store {
-	return &phone.Store{Dir: filepath.Join(s.RepoStateDir(), "phone")}
+	dir := s.RepoStateDir()
+	root := s.RealRoot()
+	if below, err := filepath.Rel(gitwt.Top(root), root); err == nil && below != "." {
+		dir = filepath.Join(dir, "boards", web.ProjectKey(filepath.ToSlash(below)))
+	}
+	return &phone.Store{Dir: filepath.Join(dir, "phone")}
 }
 
 func newWebPhoneCmd() *cobra.Command {
@@ -162,7 +172,7 @@ func newWebDecisionsCmd() *cobra.Command {
 			if err := st.Look(); err != nil {
 				return err
 			}
-			src := newWebSource(s)
+			src := newWebSource(s, refs)
 			d, err := st.Take(func(d phone.Decision) error {
 				now, err := src.Waiting()
 				if err != nil {
@@ -235,7 +245,7 @@ func newWebAsksCmd() *cobra.Command {
 // written, nor where its file lies: a claim or a pull changes neither. Nor by
 // what name a person is shown: a rename the page has not read yet is no change.
 func standOf(t *ticket.Ticket, lanes *lane.Set) string {
-	j := ticketJSON(t, lanes)
+	j := ticketJSONAs(t, lanes, func(who string) string { return who })
 	for _, k := range []string{"updated_at", "updated_by", "on-ref-only", "behind-ref", "creator", "assignee"} {
 		delete(j, k)
 	}
