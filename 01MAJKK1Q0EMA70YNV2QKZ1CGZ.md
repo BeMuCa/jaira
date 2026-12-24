@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:42:02Z
+updated-at: 2026-12-24T00:42:06Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -104,3 +104,4 @@ core/web/ui/src/pages/waiting/model/waiting.ts reasonText/dodText/huntText sagen
 - **2026-12-24 00:39 · Sascha** — review: done at a3184f4f9
 - **2026-12-24 00:39 · Sascha** — review: blocker: DoD 6 - WaitingPage.svelte load() replaces the person's marks with the preselection when the stand changed, without a word. Reproduced in Chrome (virtual passkey) against a real jaira web: marked fix, 'jaira note' by an agent, visibilitychange, the summary went from 'give back with 1 note to fix' to 'Execute: done', and 'decisions take' handed out choice accept. Wanted: the card says that the ticket changed since the person marked it, and Execute does nothing until they have seen it; a mark on a note whose text is unchanged should not be lost. Test it. In the same round the fix-now edge from review-gaps: Lock in one tab does not lock another. Ran green: go tests of core/phone and core/web (-race), core/shipped, internal/cli (Web|Phone|Waiting|Decision), 61 ui tests, 1255 cockpit tests (claude plugin test); a fresh vite build equals ui/dist.
 - **2026-12-24 00:41 · Sascha** — Runde 3: Marken bleiben an ihrer Notiz (decide.ts carried), nach einer Aenderung sperrt Execute, bis die Person 'I have looked' drueckt; Sperren gilt in allen Tabs (isOpen liest IndexedDB); Geschwister gefunden und geschlossen: beim Auffrischen klappte die erste Karte von selbst auf, also konnte ein anderes Ticket unter den Finger rutschen. e2e: 32 Pruefungen in Chrome gruen.
+- **2026-12-24 00:42 · Sascha** — waiting: bug hunt round 3 (subagent) since 01:42
