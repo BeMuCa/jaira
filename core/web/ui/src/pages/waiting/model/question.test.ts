@@ -29,12 +29,12 @@ test('a question that reads differently under an answer begun stops it until the
 test('an answer begun is kept when its question is answered elsewhere or asked in other words', () => {
   const key = questionKey(merge!);
   const reworded = { ...merge!, ask: { ...merge!.ask, question: 'Merge now, CI is red?' } };
-  for (const to of [{ typed: ' a long answer ' }, { picked: 'No', typed: '' }]) {
+  for (const to of [{ typed: ' a long answer ' }, { picked: 'No', typed: '' }, { picked: 'No', typed: 'typed first' }]) {
     const drafts = { [key]: drafted(merge!, draftOf(merge!), to), [questionKey(logo!)]: draftOf(logo!) };
-    for (const open of [[logo!], [logo!, reworded]]) assert.deepEqual(leftOver(drafts, open), [{ key, ask: merge!.ask, answer: to.picked ?? 'a long answer' }]);
+    for (const open of [[logo!], [logo!, reworded]]) assert.deepEqual(leftOver(drafts, open), [{ key, ask: merge!.ask, kept: [to.picked, to.typed.trim()].filter(Boolean) }]);
     assert.deepEqual(leftOver(drafts, [merge!, logo!]), []);
   }
-  assert.deepEqual(leftOver({ [key]: draftOf(merge!) }, []).map((x) => x.answer), ['']);
+  assert.deepEqual(leftOver({ [key]: draftOf(merge!) }, []).map((x) => x.kept), [[]]);
 });
 
 test('what is signed is the question as shown, and the cockpit reads it back the same', () => {

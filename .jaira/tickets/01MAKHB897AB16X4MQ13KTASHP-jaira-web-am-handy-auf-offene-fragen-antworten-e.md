@@ -25,21 +25,37 @@ related:
 follows: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
 commits: []
 created-at: 2026-12-24T08:05:42Z
-updated-at: 2026-12-24T13:06:05Z
+updated-at: 2026-12-24T13:59:09Z
 updated-by: Sascha
-claimed-by: NVV6MG-2365730
-claimed-at: 2026-12-24T11:49:58Z
+claimed-by: NVV6MG-3894403
+claimed-at: 2026-12-24T13:08:33Z
 outcome-what: "Die entsperrte Seite /waiting zeigt die offenen Fragen der Chats, schickt eine Option oder eigenen Text unterschrieben ans Cockpit und startet Explain all und Discuss zum Ticket; das Cockpit fuehrt alles mit dem Code seines Fensters aus und sagt der Seite, was daraus wurde."
 outcome-why: Fragen aus den Chats liessen sich nur am Rechner beantworten; unterwegs standen die Agenten still.
 outcome-resolves: "DoD 1-7 mit Tests und Doku; 7 bughunt-Befunde und die Endlosabfrage behoben. Offen fuer eine Person: DoD 8 am echten Handy."
-review-summary: "none"
-round: 4
-back-from: testing
+review-summary: "Full review. The unlocked /waiting page now lists the open questions of the project's chats, with text, options and the recommended one marked. The person picks an option or types an answer and presses Send; the page signs it together with the question as shown. The open cockpit compares that with its own list, takes the question off the list once, sends the answer word for word to the session that asked (or into its own session when that one is closed), notes it on the ticket and tells the page where it went. If the question was answered or changed meanwhile, nothing is sent and the page says why. Explain all and Discuss on a ticket start the same chat as the cockpit's buttons. The cockpit now hands answers over by standard input, so a long list of questions fits. Answers begun on the phone outlive a lock, a changed question and a question that goes away."
+round: 5
+back-from: review
 back-by: lane
-back-count: 2
-review-gaps: "none: leftOver liest die Frage aus Draft.on, kein zweiter Speicher"
-test-verdict: "fail: Tests gruen (core/phone, core/web, core/release, core/mod, Seite 0 fail; Cockpit 186+58, internal/cli Phone|Ask|Web vor dem Merge), aber getippte Worte gehen noch verloren, siehe hunt-verdict"
-hunt-verdict: "fail: bughunt done at 4f08211af, 1 change: begonnene Antwort verschwindet wortlos, wenn die Frage die Liste verlaesst oder neu formuliert wird"
+back-count: 1
+review-gaps: |-
+  note: edge: fix-now: core/web/ui/src/pages/waiting/model/question.ts:33 (leftOver) - words typed before an option was picked are missing from the answer kept on the page once the question closes: it shows only the option, and Discard it deletes the unseen words too, although docs/PHONE.md says what you typed stays to copy; hand out the typed words beside the pick, show both in WaitingPage.svelte, one test with typed then picked
+  note: limit: core/mod/builtin/jaira-cockpit/hooks/register.tsx reachOne - a session that refuses the text later than 5 seconds after it was handed over is not reported to the phone; the ticket notes say so, and the answer is still on the ticket and in ~/.jaira/questions
+test-verdict: "pass: an 1ec543d9c gruen: Seite 95, core/web, core/release; an 4f08211af core/phone, core/mod; vor dem Merge von feat/p2kee6 (aendert danach nur core/phone und docs): internal/cli -run 'Phone|Ask|Web', Cockpit in gekuerzten Kopien mit 60 s je Test 186+58. Headless-Chromium mit Stub-Cockpit, eigenem Port und JAIRA_HOME: Option, eigener Text, abgelehnte Antwort, geaenderte Frage, Lock, Explain all, Discuss, kein Cockpit; zwei gleichzeitige Antworten: genau eine zaehlt (Test). Nicht gelaufen: ganze Cockpit-Suite, ganzes internal/cli, -race; echtes Handy mit echtem Cockpit nicht probiert (DoD 8)"
+hunt-verdict: "pass: bughunt done at 1ec543d9c, 1 change, kein Blocker (Notiz: vor einer gewaehlten Option getippte Worte fehlen in der aufbewahrten Antwort), 0 pre-existing"
+review-verdict: "accept: DoD 1-7 are met by code and tests, no blocker found; DoD 8 is the person's; one small edge goes back once to be closed"
+review-round: 4
+review-verdict-gaps: |-
+  note: edge: fix-now: core/web/ui/src/pages/waiting/model/question.ts:33 (leftOver) - words typed before an option was picked are missing from the answer kept on the page once the question closes: it shows only the option, and Discard it deletes the unseen words too, although docs/PHONE.md says what you typed stays to copy; hand out the typed words beside the pick, show both in WaitingPage.svelte, one test with typed then picked
+  note: limit: core/mod/builtin/jaira-cockpit/hooks/register.tsx reachOne - a session that refuses the text later than 5 seconds after it was handed over is not reported to the phone; the ticket notes say so, and the answer is still on the ticket and in ~/.jaira/questions
+review-check: |-
+  1. On the computer, open a Claude Code session with the jaira cockpit from this branch in the project, and serve this branch's jaira web as docs/PHONE.md "Set it up" says. Ask Claude there to put a question to you with two options, one marked (Recommended). It appears in the cockpit under "Waiting for you".
+  2. On the phone open /waiting and press Unlock with Face ID. The question stands above the tickets, the recommended option has a green border.
+  3. Tap an option. Nothing is sent yet; "Sends:" shows it. Press Send answer. (seen by a person, DoD 8) Within seconds the page says where the answer went, and the question leaves the list on the phone and in the cockpit.
+  4. On the computer, look at the session that asked: your answer stands there. If the question named a ticket, jaira show <id> has a new line starting "answer:".
+  5. Have a second question asked. Wait until the phone shows it, answer it in the cockpit first, then at once on the phone. The phone says it already has an answer; no second one arrives.
+  6. On the phone open a ticket and press Explain all, or Discuss on a ticket with an open question. (seen by a person, DoD 8) The page says the chat was opened, and a new Herdr tab for that ticket is open on the computer.
+  7. Close every cockpit session and press Explain all again. After about 75 seconds the page says that no cockpit took it.
+stop-after-fix: "true"
 ---
 
 # jaira web: am Handy auf offene Fragen antworten, Explain und Discuss zum Ticket, vom Cockpit ausgefuehrt
@@ -102,3 +118,14 @@ hunt-verdict: "fail: bughunt done at 4f08211af, 1 change: begonnene Antwort vers
 - **2026-12-24 13:02 · Sascha** — bughunt: done at 4f08211af - 1 finding (1 change, 0 of them a blocker, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/asks.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/KTASHP.md core/web/ui/dist/assets/index-BJVAnHkg.js core/web/ui/dist/assets/index-BRjhH0Ki.js core/web/ui/dist/assets/index-BmQZFp3C.css core/web/ui/dist/assets/index-DMGNj4lm.css core/web/ui/dist/assets/index-DNoXBmYd.js core/web/ui/dist/assets/index-DeXi5waq.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/question.test.ts core/web/ui/src/pages/waiting/model/question.ts core/web/ui/src/pages/waiting/ui/QuestionCard.svelte core/web/ui/src/pages/waiting/ui/WaitingCard.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/ui/src/shared/api/http.ts core/web/ui/src/shared/api/index.ts docs/PHONE.md internal/cli/web_phone.go internal/cli/web_phone_test.go
 - **2026-12-24 13:03 · Sascha** — testing: class: getippte Worte verschwinden ohne ein Wort (Nachbar von Befund 6 der ersten Runde, darum zurueck); example: 'Merge now?' wird 'Merge now, CI is red?', Entwurf weg; fix: Entwuerfe verschwundener Fragen behalten und zeigen, Test ueber beide Faelle
 - **2026-12-24 13:05 · Sascha** — Runde 3: Entwuerfe verschwundener oder umformulierter Fragen bleiben mit ihrer Frage auf der Seite stehen, bis 'Discard it' (leftOver in model/question.ts); ein angekommener Entwurf wird geleert. Gesehen im Headless-Chromium.
+- **2026-12-24 13:06 · Sascha** — waiting: bug hunt Runde 3 (subagent) since 13:06
+- **2026-12-24 13:07 · Sascha** — bughunt: change: core/web/ui/src/pages/waiting/model/question.ts:33 (leftOver, shown by WaitingPage.svelte:332) - class: the kept answer shows only what Send would have sent, so words typed before an option was picked are left out, while the card kept both and docs/PHONE.md says the answer stays to copy; example: 'a long answer typed first' typed, then No pressed, the question is answered at the computer -> the page keeps only 'No', and Discard it deletes the unseen words too; an edge, no blocker: the pick had already replaced them as what is sent; ran: node script with drafted() and leftOver() -> answer 'No', typed text not in the result
+- **2026-12-24 13:07 · Sascha** — hunt report: 1 finding, change, no blocker, as a note on KTASHP | follow-up hunt, read as a diff since 4f08211af: model/question.ts, question.test.ts, WaitingPage.svelte (with QuestionCard.svelte, ask.ts and answerFromPhone in register.tsx for the paths they meet), docs/PHONE.md; new files are only the built dist, checked to be the one index.html names and to hold the new text, not read | not frame-free: the whole ticket (goal, notes) was opened before the role was read; page logic run only as node (question.test.ts 5/5 and a scratch script), nothing in a browser or on a phone, no cockpit or Go suites
+- **2026-12-24 13:07 · Sascha** — bughunt: done at 1ec543d9c - 1 finding (1 change, 0 of them a blocker, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/asks.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/KTASHP.md core/web/ui/dist/assets/index-4RIgY-vv.css core/web/ui/dist/assets/index-BJVAnHkg.js core/web/ui/dist/assets/index-BRjhH0Ki.js core/web/ui/dist/assets/index-BmQZFp3C.css core/web/ui/dist/assets/index-DMGNj4lm.css core/web/ui/dist/assets/index-DNoXBmYd.js core/web/ui/dist/assets/index-DeXi5waq.js core/web/ui/dist/assets/index-ls8oC5_M.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/question.test.ts core/web/ui/src/pages/waiting/model/question.ts core/web/ui/src/pages/waiting/ui/QuestionCard.svelte core/web/ui/src/pages/waiting/ui/WaitingCard.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/ui/src/shared/api/http.ts core/web/ui/src/shared/api/index.ts docs/PHONE.md internal/cli/web_phone.go internal/cli/web_phone_test.go
+- **2026-12-24 13:07 · Sascha** — waiting: review (neuer Agent, run-lane.sh) since 13:07
+- **2026-12-24 13:12 · Sascha** — waiting: review: go test (core/phone, core/web, internal/cli) und die betroffenen Cockpit-Tests in der heavy-Schlange since 13:12; Seite 95/95 gruen, dist gleich dem Quelltext, Code ganz gelesen, kein Blocker bisher
+- **2026-12-24 13:26 · Sascha** — heavy (Teamlead): 'go test -p 1|2' ohne -race und ./... sowie 'heavy --small <cmd>' (hoechstens 2 Prozesse) laufen neben dem grossen Lauf, solange die Last unter 10 ist; ein schon wartender Lauf muss neu gestartet werden
+- **2026-12-24 13:55 · Sascha** — review: gelaufen an 1ec543d9c: Seite 95/95, dist gleich neu gebautem Quelltext; go test core/phone, core/web, core/release, internal/cli (Phone|Ask|Web) gruen; Cockpit: die betroffenen describe-Bloecke und die kleinen Testdateien gruen (Kopie mit 60 s je Test), der Rest von board.test.ts nicht gelaufen
+- **2026-12-24 13:55 · Sascha** — review: done at 1ec543d9c
+- **2026-12-24 13:56 · Sascha** — review: fix-now: core/web/ui/src/pages/waiting/model/question.ts:33 (leftOver) - getippte Worte neben einer gewaehlten Option fehlen in der aufbewahrten Antwort; beides herausgeben, in WaitingPage.svelte beides zeigen, ein Test: erst getippt, dann Option gewaehlt; dist neu bauen
+- **2026-12-24 13:58 · Sascha** — fix-now der Review behoben, kurzer Umlauf (stop-after-fix=true, von mir gesetzt): leftOver gibt Option und getippte Worte heraus, die Seite zeigt beides; Test 'erst getippt, dann gewaehlt', im Headless-Chromium gesehen
