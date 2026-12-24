@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T01:15:51Z
+updated-at: 2026-12-24T01:17:30Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -129,3 +129,4 @@ core/web/ui/src/pages/waiting/model/waiting.ts reasonText/dodText/huntText sagen
 - **2026-12-24 01:00 · Sascha** — Given back from signoff (Teamlead 2026-12-24), eine Runde, vier Punkte, sonst nichts anfassen: 1) Safari: navigator.credentials.create und get muessen direkt in einem Tippen laufen, ohne vorher auf das Netz zu warten. Code pruefen und Face ID sind zwei Knoepfe: 'Check code' holt die Challenge, danach erscheint 'Register with Face ID'; beim Entsperren die Challenge vorab holen. 2) decide.ts: merken, welche Notizen gedrueckt wurden, statt es aus der Vorauswahl abzuleiten. 3) Lock zeigt einen Fehler, wenn der Schluessel nicht geloescht werden konnte, und behauptet dann nicht 'locked'. 4) Der Text einer Karte wird geleert, sobald ihre Entscheidung ausgefuehrt ist. Je ein Test. Dazu einmal ganz durch mit virtuellem Authenticator: registrieren, entsperren, Execute, 'jaira web decisions take' nimmt sie an, zweites Mal nicht.
 - **2026-12-24 01:15 · Sascha** — Runde 5 (Rueckgabe): 1) Challenge kommt nicht vom Server, sie wird im Browser gerechnet; Schluessel und Challenge entstehen jetzt vor dem Tippen (passkey.ts readyToOpen bei jedem Lesen, registerChallenge nach 'Check code'), open/register rufen Face ID vor jedem await. 2) marks.choices haelt nur Gedruecktes. 3) sessionOf.lock wirft; dabei gefunden: ein Fehler in IndexedDBs onsuccess liess Lock fuer immer haengen, db() faengt ihn. 4) Mit dem Text fallen auch die Marken, sonst wuerden sie ebenso ein zweites Mal gesendet; ein seither geaenderter Text bleibt. Echtes Safari bleibt ungeprueft: Chrome zeigt nur, dass create/get im Klick selbst laufen.
 - **2026-12-24 01:15 · Sascha** — waiting: bug hunt round 5 (subagent) since 02:15
+- **2026-12-24 01:17 · Sascha** — bughunt: change: core/web/ui/src/pages/waiting/ui/WaitingPage.svelte:167 - class: a decision the computer filed but whose answer never reached the phone is not remembered: sent[...] is set only after sendDecision resolved, so clearCarriedOut never clears it; example: the phone drops the request while the computer checks the ticket, the decision is carried out and moves the ticket on to another lane that waits for a person, and the old words and presses are still on the card, ready to be signed a second time (after 'I have looked'). Same for any network error after the server's write; ran: scratch script with the page's own clearCarriedOut, sent left empty as the catch leaves it - words and press stay
