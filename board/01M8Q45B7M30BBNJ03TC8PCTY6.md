@@ -8,7 +8,7 @@ assignee: Berk
 goal: "Das Board sieht mit und ohne z wieder aus wie im alten Stand, den Berk als deutlich besser kennt, und z laesst bei einem Filter ohne Treffer nicht nur leere Streifen uebrig."
 context: |-
   Berk 30.11., zwei Screenshots aus jaira 0.6.10-dggq8q (master + DGGQ8Q):
-  (1) Board requirementsgenie, Filter h2E aktiv, z an: es bleiben nur drei duenne Streifen 'FBBTPIC', 'Optimize' (Cursor) und 'THRHDB' - mehrere leere Lanes sind zu EINEM Streifen mit Anfangsbuchstaben zusammengelegt, auch die Cursor-Lane ist duenn, kein Ticket sichtbar.
+  (1) Board eines anderen Repos, Filter h2E aktiv, z an: es bleiben nur drei duenne Streifen 'FBBTPIC', 'Optimize' (Cursor) und 'THRHDB' - mehrere leere Lanes sind zu EINEM Streifen mit Anfangsbuchstaben zusammengelegt, auch die Cursor-Lane ist duenn, kein Ticket sichtbar.
   (2) Eine Lane (HITL, 1 Ticket) ist ueber die ganze Terminalbreite gezogen, mit einer Strich-Linie unter dem Kopf; links ein Streifen 'FBBTPICOT', rechts ein Streifen 'Review—Human Review—Done—Blocked' mit Strichen zwischen den Lane-Namen.
   Berk: 'das Tickets mit Strich unterteilen auf jeden Fall raus. Wir wollen wirklich die alte Version zurueck. Mit welchem Ticket wurde es so umgestellt?'
   Bekannt: Breitenformel seit 27.08. (QPJNQP) unveraendert, minColWidth=22 internal/tui/view.go:81, thinColWidth=4 :87, boardFit :207-237. Lane-Fokus/zusammengelegte Streifen kamen spaeter (internal/tui/lanefocus.go, Kommentar :44 nennt 22-34). Welche Tickets das eingefuehrt haben, ist Teil dieses Tickets.
@@ -24,8 +24,8 @@ commits:
   - 17cff629a7ea20db6d85daa7b12a8001a86a6040
   - 35b7597d1510848d1adb49e0732a63ac292d000f
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-12-07T11:42:02Z
-updated-by: Berk
+updated-at: 2026-12-22T19:58:10Z
+updated-by: Sascha
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
 outcome-what: "Under z every empty lane is again its own thin strip with its full name (4QMKAF fold reverted in internal/tui/view.go, lanefold_test.go removed); when every lane would be thin (a filter with no hits) the cursor lane stays full."
@@ -93,3 +93,5 @@ stop-after-fix: "true"
 - **2026-11-30 21:18 · Berk** — review: done at 35b7597d1
 - **2026-11-30 21:18 · Berk** — report: 4QMKAF-Faltung zurueck, Cursor-Lane voll bei lauter leeren Lanes (35b7597d1) | signoff | DoD 5 fuer Berk; Ticket-Datei uncommitted im Worktree (Lane ohne Code)
 - **2026-12-07 11:41 · Berk** — Berk accepted in the chat on 07.12.2026 (DoD 5 seen by him), Claude executed the move
+- **2026-12-22 19:57 · Sascha** — Sascha took this ticket over from Berk
+- **2026-12-22 19:58 · Sascha** — Sascha hat nur den Namen eines fremden Projekts aus dem Kontext entfernt (das Repo ist oeffentlich). Das Ticket gehoert weiter Berk, Lane und Inhalt sind unveraendert. Vor der naechsten Aenderung einmal: jaira pull 8PCTY6

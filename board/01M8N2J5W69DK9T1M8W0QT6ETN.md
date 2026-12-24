@@ -7,7 +7,7 @@ creator: Berk
 assignee: Berk
 goal: "Ein Milestone laesst sich von einer Zeile befreien, deren Ticket weg ist; rm lehnt eine solche ID nicht ab, sondern nimmt die Zeile heraus und sagt, dass das Ticket fehlte."
 context: |-
-  Berk, 30.11.2026, Repo requirementsgenie: Ticket AK881R (01M4GMPVZQQHCG7HXEBXAK881R) gibt es nicht mehr - weder Datei noch Ref (am 29.10. abgelehnt, wiederhergestellt, Datei entfernt; Snapshot 01.11. 'removed').
+  Berk, 30.11.2026, in einem anderen Repo: Ticket AK881R (01M4GMPVZQQHCG7HXEBXAK881R) gibt es nicht mehr - weder Datei noch Ref (am 29.10. abgelehnt, wiederhergestellt, Datei entfernt; Snapshot 01.11. 'removed').
   Die Milestones lastenheft-media und paket-import listen die ID noch, die TUI zeigt sie mit 'not on this board'.
   'jaira milestone rm lastenheft-media 01M4GMPVZQQHCG7HXEBXAK881R' lehnt ab: 'does not name a ticket here, so the link would point at nothing'. Der Satz passt zu add, nicht zu rm.
   Es gibt keinen Weg ohne Handedit, eine solche Zeile loszuwerden.
@@ -26,8 +26,8 @@ commits:
   - 5febbb5f682fc4ad79ff5a4b8fce0e76d31edfc4
   - 5de635f75dccbeeade0954a4c1ee532f547ec429
 created-at: 2026-11-30T01:54:25Z
-updated-at: 2026-12-07T10:42:09Z
-updated-by: Berk
+updated-at: 2026-12-22T19:58:06Z
+updated-by: Sascha
 claimed-by: worker-qt6etn
 claimed-at: 2026-11-30T02:33:54Z
 outcome-what: "milestone rm: a name that is no ticket is matched against the milestone's own lines and removed with '(its ticket is missing ...)', --json 'missing'. Round 2: a handle whose ticket is no line here is tried as a line handle first, so a gone line sharing a handle with an existing ticket goes too; a ticket file that is there but cannot be read (body or frontmatter broken) refuses rm with exit 3 unreadable_ticket naming the read error, line kept. add unchanged."
@@ -104,3 +104,5 @@ review-check: |-
 - **2026-11-30 02:38 · Berk** — report: rm takes out a gone line behind a shared handle; an unreadable ticket file refuses rm with its read error (exit 3) | review, not run (brief: stop at review) | review needs a fresh agent
 - **2026-11-30 02:53 · Berk** — review: done at 2a8436498
 - **2026-12-07 10:42 · Berk** — Berk accepted in the chat on 07.12.2026, Claude executed the move
+- **2026-12-22 19:57 · Sascha** — Sascha took this ticket over from Berk
+- **2026-12-22 19:58 · Sascha** — Sascha hat nur den Namen eines fremden Projekts aus dem Kontext entfernt (das Repo ist oeffentlich). Das Ticket gehoert weiter Berk, Lane und Inhalt sind unveraendert. Vor der naechsten Aenderung einmal: jaira pull QT6ETN
