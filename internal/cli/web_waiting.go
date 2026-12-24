@@ -28,9 +28,11 @@ func (w *webSource) Waiting() (web.Waiting, error) {
 	trees := worktrees(w.s.Root)
 	for i, t := range found {
 		dir := w.s.WorkTree()
-		if own := ticketsTree(trees, ticket.Handle(t.ID)); own != "" {
+		own := ticketsTree(trees, ticket.Handle(t.ID))
+		if own != "" {
 			dir = own
 		}
+		out.Tickets[i].Commit = workCommit(w.s.Root, own, ticket.Handle(t.ID))
 		if hunt, known := huntIn(dir, t); known {
 			out.Tickets[i].Ticket["bughunt"] = hunt
 		}
@@ -113,7 +115,7 @@ func (w *webSource) waiting() (web.Waiting, []*ticket.Ticket, error) {
 		for _, long := range []string{"context", "plan_items", "commits"} {
 			delete(j, long)
 		}
-		out.Tickets = append(out.Tickets, web.WaitingTicket{Board: name, Ticket: j})
+		out.Tickets = append(out.Tickets, web.WaitingTicket{Board: name, Stand: standOf(t, boards[name].lanes), Ticket: j})
 	}
 	return out, found, nil
 }

@@ -5,7 +5,7 @@
 // reports in the "language" the person set in their own settings.json
 // (register.tsx translate, translateAsks, translateReports).
 
-import { type LightReason, oneLine, type Reached } from './board.ts'
+import { type Execution, type LightReason, oneLine, type Reached, type Waiting } from './board.ts'
 import { PRICES } from './prices.ts'
 import type { Who } from './sessions.ts'
 
@@ -137,6 +137,15 @@ export const t = {
   blockerNeedsTyping: (id: string) => `${id}: a blocker is not marked fix - accepting it needs a reason typed in a terminal or on the desktop; nothing was accepted`,
   whyLabel: 'Why accept it with the blocker?',
   whyPlaceholder: 'required - goes onto the ticket as a decision',
+  // KZ1CGZ: a decision a phone signed on the page of jaira web, as the page
+  // and the band say what became of it.
+  phoneGone: (id: string) => `${id} is not on the list of what waits for you in this cockpit; nothing was done`,
+  phoneBusy: (id: string) => `${id} is being decided in the cockpit right now; nothing was done, look at the ticket and press Execute again`,
+  phoneOther: (id: string) => `${id}: the page and this cockpit read the review's notes differently; nothing was done - decide in the cockpit, or restart jaira web and it`,
+  phoneMoved: (id: string, lane: string) => `${id} left ${lane}`,
+  phoneSilent: (id: string) => `${id} did not move, and the cockpit has no reason to give; look at the ticket`,
+  phoneBroke: (id: string, why: string) => `${id}: the cockpit stopped halfway (${why}); look at the ticket before you decide again`,
+  phoneDecided: (id: string) => `${id}: carrying out what you decided on the phone`,
   acceptedDespite: 'accepted with a blocker not fixed',
   alreadyIn: (id: string, lane: string) => `${id} is already in ${lane}: someone else decided it meanwhile. Nothing was written.`,
   nothingToFix: (id: string) => `${id}: no note is marked fix now and nothing is typed - mark one, type what is missing, or press Execute to accept`,
@@ -482,4 +491,26 @@ export const overviewWords = {
   boardUnread: (name: string, why: string) => `${name === '' ? 'Other boards' : `Board ${name}`} could not be read: ${why}`,
   noRoom: 'No room for a pane here: widen the terminal and press Overview again.',
   close: 'Close',
+}
+
+// Why Execute does nothing with what the person chose, undefined where it does
+// something: the Acceptance pane and the phone page (jaira web) say the same.
+// unticked: the 'seen by a person' items not ticked yet. canType: whether the
+// surface has a field to type into.
+export function executeRefusal(w: Pick<Waiting, 'id' | 'lane'>, e: Execution, unticked: readonly string[], canType = true): string | undefined {
+  switch (e.step) {
+    case 'noNext': return t.noNext(w.id, w.lane)
+    case 'needAnswer': return canType ? t.needAnswer(w.id, w.lane) : t.needAnswerUntyped(w.id, w.lane)
+    case 'needWhy': return canType ? t.blockerNeedsWhy(w.id) : t.blockerNeedsTyping(w.id)
+    case 'needSeen': return t.seenMissing(w.id, [...unticked])
+  }
+  return undefined
+}
+
+// The label and the placeholder of the field to type into, by what its words
+// would be: the answer, the reason a blocker is accepted, or what is missing.
+export function fieldTexts(isAsking: boolean, asksWhy: boolean, hasNotes: boolean): { label: string; placeholder: string } {
+  if (isAsking) return { label: t.answerLabel, placeholder: t.answerPlaceholder }
+  if (asksWhy) return { label: t.whyLabel, placeholder: t.whyPlaceholder }
+  return hasNotes ? { label: t.moreLabel, placeholder: t.morePlaceholder } : { label: t.reasonLabel, placeholder: t.reasonPlaceholder }
 }

@@ -27,6 +27,10 @@ type World = {
   // Run at each `jaira show`, before it answers.
   onShow?: () => void
   tickets: unknown[]
+  // The phones registered with jaira web, and what they decided, each handed
+  // out once by 'jaira web decisions take'.
+  phones?: number
+  decisions?: unknown[]
   tabs: { tab_id: string; label: string; agent_status?: string }[]
   // The old worker's pane went away after the tab list was read.
   paneGone: boolean
@@ -538,6 +542,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       return { value: { exitCode: 1, stdout: '', stderr: 'jaira: ticket file is locked', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (cmd === 'jaira' && args[0] === 'dod' && args[2] === w.dodFails) return { value: { exitCode: 3, stdout: '', stderr: 'jaira: the board is locked', isStdoutTruncated: false, isStderrTruncated: false } }
+    if (cmd === 'jaira' && args[0] === 'web' && args[2] === 'take') return ok(JSON.stringify({ phones: w.phones ?? 0, decision: w.decisions?.shift() ?? null }))
     if (cmd === 'jaira' && args[0] === 'whoami') return ok(w.me === undefined ? '' : JSON.stringify(w.me))
     if (cmd === 'jaira' && args[0] === 'show' && args.includes('--brief')) {
       const id = args[1]!
@@ -9976,5 +9981,105 @@ describe('the buttons do and say what happened (J5PZMF)', () => {
     await w.clock.advance(120_000)
     await w.clock.settle()
     expect(await (await $.ui.mount(BAND)).find({ key: 'acceptance-MG677R' })).toBeDefined()
+  })
+})
+
+// KZ1CGZ: what a person signed on a phone, carried out as Execute would.
+describe('a decision signed on a phone', () => {
+  const REVIEWED = { ...SIGNOFF, dod_complete: true, review: { verdict: 'approve', gaps: 'note: edge: no test' } }
+  const EDGE = { text: 'note: edge: no test', choice: 'accept' }
+  const ID = 'a'.repeat(32)
+  const decided = (over: object = {}) => ({ id: ID, ticket: 'MG677R', choices: [EDGE], seen: null, typed: '', ...over })
+  // What the cockpit told the page, by jaira web decisions done.
+  const told = (w: World) => ran(w, 'jaira', 'web', 'decisions', 'done').map(r => ({ id: r[4], moved: r.includes('--moved'), text: r.find(x => x.startsWith('--text='))!.slice(7) }))
+  const moves = (w: World) => ran(w, 'jaira', 'move').filter(r => !r.includes('--dry-run')).map(r => r[4])
+  async function phone($: Test$, on: On, decisions: unknown[], set: (w: World) => void = () => {}) {
+    const w = world(on, { herdr: true })
+    w.tickets = [REVIEWED, HUMAN]
+    w.phones = 1
+    w.decisions = decisions
+    set(w)
+    await startSession($)
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    return w
+  }
+
+  test('nothing open accepted: the ticket moves, its notes say how, the phone hears it', async ($, on) => {
+    const w = await phone($, on, [decided()])
+    expect(moves(w)).toEqual(['done'])
+    expect(ran(w, 'jaira', 'note', 'MG677R').some(r => r[3]!.startsWith('Accepted from signoff:'))).toBe(true)
+    expect(told(w).map(x => [x.id, x.moved])).toEqual([[ID, true]])
+    expect(told(w)[0]!.text).toContain('MG677R')
+  })
+
+  test('a note to fix gives it back with the words typed', async ($, on) => {
+    const w = await phone($, on, [decided({ choices: [{ ...EDGE, choice: 'now' }], typed: 'and the size' })])
+    expect(moves(w)).toEqual(['in-progress'])
+    const note = ran(w, 'jaira', 'note', 'MG677R').find(r => r[3]!.startsWith('Given back from signoff:'))![3]!
+    expect(note).toContain('no test')
+    expect(note).toContain('and the size')
+    expect(told(w)[0]!.moved).toBe(true)
+  })
+
+  test('an answer goes back with the question cleared', async ($, on) => {
+    const w = await phone($, on, [decided({ ticket: 'K7P2QX', choices: null, typed: 'Popup' })])
+    expect(moves(w)).toEqual(['in-progress'])
+    expect(ran(w, 'jaira', 'set', 'K7P2QX', 'question=').length).toBe(1)
+    expect(told(w)[0]!.moved).toBe(true)
+  })
+
+  const REFUSED: [string, object, (w: World) => void, string][] = [
+    ['an answer without words', { ticket: 'K7P2QX', choices: [] }, () => {}, 'for the answer to its question'],
+    ['a blocker accepted without a reason', { choices: [{ text: 'blocker: loses data', choice: 'accept' }] }, w => { w.tickets = [{ ...REVIEWED, review: { verdict: 'approve', gaps: 'blocker: loses data' } }] }, 'a blocker is not marked fix'],
+    ['an item not ticked as seen', {}, w => { w.shows.MG677R = { dod_items: [{ n: 2, text: 'seen by a person: the page', state: 'todo', done: false }] } }, 'still to check yourself'],
+    ['a gate refuses', {}, w => { w.refusals = [{ code: 'dod_incomplete', message: 'an item is open' }] }, 'an item is open'],
+    ['other notes than these', { choices: [{ text: 'note: edge: another', choice: 'accept' }] }, () => {}, 'read the review\'s notes differently'],
+    ['fewer notes than these', { choices: [] }, () => {}, 'read the review\'s notes differently'],
+    ['a choice nobody offers', { choices: [{ ...EDGE, choice: 'merge' }] }, () => {}, 'read the review\'s notes differently'],
+    ['a ticket that waits for nobody here', { ticket: 'ZZZZZZ' }, () => {}, 'not on the list'],
+  ]
+  for (const [name, over, set, why] of REFUSED) {
+    test(`refused, with the reason on the phone: ${name}`, async ($, on) => {
+      const w = await phone($, on, [decided(over)], set)
+      expect(moves(w)).toEqual([])
+      expect(told(w).length).toBe(1)
+      expect(told(w)[0]!.moved).toBe(false)
+      expect(told(w)[0]!.text).toContain(why)
+    })
+  }
+
+  test('an item ticked on the phone is ticked on the ticket', async ($, on) => {
+    const w = await phone($, on, [decided({ seen: [2] })], w => { w.shows.MG677R = { dod_items: [{ n: 2, text: 'seen by a person: the page', state: 'todo', done: false }] } })
+    expect(ran(w, 'jaira', 'dod', 'MG677R', '2', '--done').length).toBe(1)
+    expect(moves(w)).toEqual(['done'])
+  })
+
+  test('two decisions are carried out one after the other, each answered', async ($, on) => {
+    const w = await phone($, on, [decided(), decided({ id: 'b'.repeat(32), ticket: 'K7P2QX', choices: [], typed: 'Popup' })])
+    expect(told(w).map(x => x.moved)).toEqual([true, true])
+  })
+
+  test('with a phone the queue is asked every ten seconds, without one once a minute', async ($, on) => {
+    const w = await phone($, on, [])
+    const asks = () => ran(w, 'jaira', 'web', 'decisions', 'take').length
+    const before = asks()
+    await w.clock.advance(30_000)
+    expect(asks() - before).toBe(3)
+    w.phones = 0
+    await w.clock.advance(10_000)
+    const without = asks()
+    await w.clock.advance(60_000)
+    expect(asks() - without).toBe(1)
+  })
+
+  test("a worker's session takes none", async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.phones = 1
+    w.decisions = [decided()]
+    await startSession($)
+    await $.prompt.submit({ text: '/jaira-worker MG677R', origin: { kind: 'composer' }, wait: false })
+    await w.clock.advance(120_000)
+    expect(ran(w, 'jaira', 'web')).toEqual([])
   })
 })

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/BeMuCa/jaira/core/phone"
 )
 
 type fakeSource struct {
@@ -434,5 +436,61 @@ func TestWaitingPageAndEmptyAnswer(t *testing.T) {
 	}
 	if w := do(t, (&Server{Source: &fakeSource{err: errors.New("no board")}}).Handler(), "GET", "/api/waiting", ""); w.Code != 500 {
 		t.Fatalf("broken board: %d", w.Code)
+	}
+}
+
+// A phone's paths take a POST through the proxy, and nothing but them: only
+// from a page of the allowed name over HTTPS, and only with a proof.
+func TestThePhonesPathsAnswerToAProofOnly(t *testing.T) {
+	const name = "board.example.ts.net"
+	origin := []string{"Origin", "https://" + name}
+	cases := []struct {
+		name, allow, target, host string
+		hdr                       []string
+		want                      int
+	}{
+		{"no signature", name, "/api/decisions", name, origin, 409},
+		{"no code", name, "/api/phone/code", name, origin, 409},
+		{"no code to register with", name, "/api/phone", name, origin, 409},
+		{"a proxy that rewrites Host", name, "/api/decisions", "127.0.0.1:7420", append([]string{"X-Forwarded-For", "100.64.0.7"}, origin...), 409},
+		{"on another port", name, "/api/decisions", name + ":8443", []string{"Origin", "https://" + name + ":8443"}, 409},
+		{"without the flag", "", "/api/decisions", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},
+		{"from the page on loopback", name, "/api/decisions", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},
+		{"another host", name, "/api/decisions", "evil.example", origin, 403},
+		{"another origin", name, "/api/decisions", name, []string{"Origin", "https://evil.example"}, 403},
+		{"no origin", name, "/api/decisions", name, nil, 403},
+		{"no https", name, "/api/decisions", name, []string{"Origin", "http://" + name}, 403},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := httptest.NewRequest("POST", c.target, strings.NewReader(`{}`))
+			r.Host = c.host
+			for i := 0; i+1 < len(c.hdr); i += 2 {
+				r.Header.Set(c.hdr[i], c.hdr[i+1])
+			}
+			w := httptest.NewRecorder()
+			(&Server{Source: &fakeSource{}, AllowHost: c.allow, Phones: &phone.Store{Dir: t.TempDir()}}).Handler().ServeHTTP(w, r)
+			if w.Code != c.want {
+				t.Fatalf("%d %s; want %d", w.Code, w.Body, c.want)
+			}
+		})
+	}
+}
+
+// Without --allow-host nothing says a phone could decide, whatever is on file.
+func TestWithoutAllowHostThereIsNoPhone(t *testing.T) {
+	st := &phone.Store{Dir: t.TempDir()}
+	if _, err := st.NewCode("iPhone"); err != nil {
+		t.Fatal(err)
+	}
+	for allow, want := range map[string]bool{"": false, "Board.Example.ts.net": true} {
+		var got Phone
+		w := do(t, (&Server{Source: &fakeSource{}, AllowHost: allow, Phones: st}).Handler(), "GET", "/api/phone", "")
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || w.Code != 200 {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+		if got.Host != strings.ToLower(allow) || got.Enrolling != want {
+			t.Errorf("allow %q: %+v", allow, got)
+		}
 	}
 }

@@ -27,6 +27,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/BeMuCa/jaira/core/phone"
 )
 
 //go:embed all:ui/dist
@@ -228,6 +230,8 @@ type Server struct {
 	// proxy on this machine that passes the page on. It never writes. Empty:
 	// loopback only.
 	AllowHost string
+	// Phones are the phones that may decide under AllowHost; nil for none.
+	Phones *phone.Store
 	// Log records every error answer, failed fetch or push, and panic, with
 	// its time and cause. nil records nothing.
 	Log *log.Logger
@@ -315,7 +319,8 @@ func errText(err error) string {
 // name. Checking Host refuses that, and checking Origin on writes refuses a
 // cross-site form post. AllowHost widens the first check by exactly one name,
 // and for reading only: whoever reaches the proxy in front of it is not known
-// here, so nothing that comes through it may write.
+// here, so nothing that comes through it may write — but for what a phone
+// proves by a signature or a one-time code (signedPaths).
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/epics", s.handleEpics)
@@ -330,6 +335,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/epics/{name}/reopen", s.handleReopen)
 	mux.HandleFunc("GET /api/sync", s.handleSync)
 	mux.HandleFunc("GET /api/waiting", s.handleWaiting)
+	mux.HandleFunc("GET /api/phone", s.handlePhone)
+	mux.HandleFunc("POST /api/phone/code", s.handlePhoneCode)
+	mux.HandleFunc("POST /api/phone", s.handleRegisterPhone)
+	mux.HandleFunc("POST /api/decisions", s.handleDecide)
 	dist, err := fs.Sub(distFS, "ui/dist")
 	if err != nil {
 		panic(err)
@@ -350,12 +359,18 @@ func (s *Server) guard(next http.Handler) http.Handler {
 				http.Error(w, "jaira web answers only on 127.0.0.1", http.StatusForbidden)
 				return
 			}
-			if !reads {
+			if !reads && !signedPaths[r.URL.Path] {
 				writeError(w, http.StatusForbidden, errReadOnlyHost)
 				return
 			}
 		}
-		if !reads {
+		if !reads && signedPaths[r.URL.Path] {
+			if s.Phones == nil || !phone.OriginOf(r.Header.Get("Origin"), s.AllowHost) {
+				writeError(w, http.StatusForbidden, errPhoneOnly)
+				return
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		} else if !reads {
 			if o := r.Header.Get("Origin"); o != "" && !loopbackHost(strings.TrimPrefix(strings.TrimPrefix(o, "http://"), "https://")) {
 				http.Error(w, "cross-origin write refused", http.StatusForbidden)
 				return

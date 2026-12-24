@@ -1537,6 +1537,34 @@ export function executionOf(items: readonly GapItem[], typed: string, acceptTo: 
   return { step, fix, followUps, asksWhy }
 }
 
+// What a person signed on a phone (KZ1CGZ), off `jaira web decisions take
+// --json`: which ticket, their answer on each review note word for word, the
+// definition-of-done items they ticked as seen, and what they typed.
+export type PhoneDecision = { id: string; ticket: string; choices: { text: string; choice: Choice }[]; seen: number[]; typed: string }
+
+// undefined where the answer is not that command's.
+export function phoneDecisionOf(takeJson: string): { hasPhones: boolean; decision?: PhoneDecision } | undefined {
+  const s = parse<{ phones?: number; decision?: (Partial<PhoneDecision> & { choices?: PhoneDecision['choices'] | null; seen?: number[] | null }) | null }>(takeJson)
+  if (typeof s?.phones !== 'number') return undefined
+  const d = s.decision
+  if (!d?.id || !d.ticket) return { hasPhones: s.phones > 0 }
+  return { hasPhones: s.phones > 0, decision: { id: d.id, ticket: d.ticket, choices: d.choices ?? [], seen: d.seen ?? [], typed: d.typed ?? '' } }
+}
+
+// The review's notes with the choices made on a phone; undefined where the
+// phone answered other notes than these: then nothing it chose may count.
+export function chosenItems(items: readonly GapItem[], choices: PhoneDecision['choices']): GapItem[] | undefined {
+  if (items.length !== choices.length) return undefined
+  const out: GapItem[] = []
+  for (const [n, i] of items.entries()) {
+    const c = choices[n]!
+    if (c.text !== i.text || !CHOICES.has(c.choice)) return undefined
+    out.push({ ...i, choice: c.choice })
+  }
+  return out
+}
+const CHOICES: ReadonlySet<string> = new Set<Choice>(['accept', 'now', 'later'])
+
 // The pane's head and history, read off one `jaira show --json`: what the
 // ticket is for, what was done and why, and how it got here. Commits, files,
 // the bug hunt, the pull request and the release note come from elsewhere

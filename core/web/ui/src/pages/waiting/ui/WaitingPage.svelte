@@ -2,11 +2,19 @@
   import { onMount } from 'svelte';
   import { fetchSync } from '@/entities/sync';
   import { clock } from '@/shared/lib';
+  import { fetchPhone, sendDecision } from '../api/phone';
   import { fetchWaiting } from '../api/waiting';
+  import { decidedText, isCockpitGone, isOnItsWay, marksOf, payloadOf, type Marks, type PhoneInfo } from '../model/decide';
+  import * as passkey from '../model/passkey';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
+  import DecideForm from './DecideForm.svelte';
+  import PhoneBar from './PhoneBar.svelte';
   import WaitingCard from './WaitingCard.svelte';
 
   const REFRESH_MS = 60_000;
+  // While a decision is on its way, what became of it is asked for sooner.
+  const DECIDED_MS = 3_000;
+  const DECIDED_SHOWN = 5;
   const TABS: [Show, string][] = [['all', 'All'], ['acceptance', 'Acceptance'], ['questions', 'Questions']];
 
   let cards = $state<Card[]>([]);
@@ -32,9 +40,13 @@
   async function load() {
     const n = ++loads;
     try {
-      const [answer, sync] = await Promise.all([fetchWaiting(), fetchSync()]);
+      const [answer, sync] = await Promise.all([fetchWaiting(), fetchSync(), loadPhone()]);
       if (n !== loads) return;
       cards = cardsOf(answer);
+      // Marks are about the ticket as it was shown: one that changed gets new ones.
+      for (const c of cards) if (marks[c.key]?.stand !== standOf(c)) marks[c.key] = { stand: standOf(c), ...marksOf(c) };
+      // Words stay through a refusal and a change, and go with the ticket.
+      for (const key of Object.keys(typed)) if (!cards.some((c) => c.key === key)) delete typed[key];
       me = answer.me;
       problems = answer.problems;
       fetchError = sync.fetch_error ?? '';
@@ -46,8 +58,69 @@
     now = Date.now();
   }
 
+  // Deciding on this phone. phone stays undefined where nobody can: the page
+  // is not open under the name --allow-host gives.
+  let phone = $state<PhoneInfo>();
+  // The computer's clock less this phone's, in seconds: signatures go by it.
+  let ahead = 0;
+  // Not a $state: a proxy around the key would not be the key.
+  let opened: passkey.Open | undefined;
+  let until = $state<number>();
+  let marks = $state<Record<string, Marks & { stand: string }>>({});
+  let typed = $state<Record<string, string>>({});
+  const standOf = (c: Card) => `${c.commit} ${c.stand}`;
+  const here = () => Math.floor(Date.now() / 1000 + ahead);
+
+  const decided = $derived([...(phone?.decisions ?? [])].reverse());
+  const lastOn = (key: string) => decided.find((d) => d.ticket === key);
+
+  async function loadPhone() {
+    const info = await fetchPhone();
+    if (info.host !== location.hostname || !window.PublicKeyCredential) return;
+    ahead = info.now - Date.now() / 1000;
+    phone = info;
+    if (opened && (here() >= opened.session.expires || !info.phones.includes(opened.session.phone))) await lock();
+  }
+
+  async function unlock() {
+    if (!phone) return;
+    const o = await passkey.open(phone.host, phone.phones, here() + phone.session_seconds);
+    await passkey.keep(o);
+    opened = o;
+    until = o.session.expires;
+  }
+
+  async function lock() {
+    opened = until = undefined;
+    await passkey.lock();
+  }
+
+  async function execute(card: Card) {
+    const m = marks[card.key];
+    if (!opened || !m || here() >= opened.session.expires) {
+      await lock();
+      throw new Error('The page is locked; unlock it with Face ID and press Execute again.');
+    }
+    await sendDecision(await passkey.sign(opened, payloadOf(card, m, typed[card.key] ?? '', passkey.newId(), here())));
+    await loadPhone();
+  }
+
+  // Asks what became of what was sent, and reads the list again once it is over.
+  $effect(() => {
+    if (!decided.some(isOnItsWay)) return;
+    const t = setInterval(async () => {
+      await loadPhone().catch(() => undefined);
+      if (!decided.some(isOnItsWay)) void load();
+    }, DECIDED_MS);
+    return () => clearInterval(t);
+  });
+
   onMount(() => {
-    void load();
+    void passkey.kept().catch(() => undefined).then((o) => {
+      opened = o;
+      until = o?.session.expires;
+      void load();
+    });
     const t = setInterval(load, REFRESH_MS);
     // A phone stops the timer while the page is in the background.
     const back = () => { if (document.visibilityState === 'visible') void load(); };
@@ -75,6 +148,13 @@
   {/if}
   {#each problems as problem, i (i)}<p class="error" role="alert">This list may be incomplete: {problem}</p>{/each}
 
+  {#if phone}
+    <PhoneBar info={phone} {until} onunlock={unlock} onlock={lock} onregistered={loadPhone} />
+    {#each decided.slice(0, DECIDED_SHOWN) as d (d.ticket + d.received)}
+      <p class="decided" class:error={d.state === 'unclear' || (d.state === 'done' && !d.moved)} role="status"><b>{d.ticket.slice(-6)}</b> {decidedText(d, isCockpitGone(phone))}</p>
+    {/each}
+  {/if}
+
   <nav aria-label="Filter">
     {#each TABS as [key, label] (key)}
       <button aria-pressed={show === key} onclick={() => { show = key; chosen = undefined; }}>
@@ -85,7 +165,12 @@
 
   <main>
     {#each shown as card (card.key)}
-      <WaitingCard {card} {now} open={open === card.key} ontoggle={() => (chosen = open === card.key ? null : card.key)} />
+      <WaitingCard {card} {now} open={open === card.key} ontoggle={() => (chosen = open === card.key ? null : card.key)}
+        decide={until !== undefined && marks[card.key] ? form : undefined} />
+      {#snippet form()}
+        <DecideForm {card} bind:marks={marks[card.key]!} bind:typed={() => typed[card.key] ?? '', (v) => (typed[card.key] = v)}
+          blocked={isOnItsWay(lastOn(card.key))} onexecute={() => execute(card)} />
+      {/snippet}
     {:else}
       {#if readAt}<p class="empty">{cards.length === 0 ? 'Nothing waits for you.' : 'Nothing of this kind.'}</p>{:else if !error}<p class="empty">Loading…</p>{/if}
     {/each}
@@ -100,6 +185,7 @@
   p { margin: 0.25rem 0; }
   .muted { color: var(--muted); }
   .error { color: var(--error); }
+  .decided { white-space: pre-line; }
   .empty { padding: 3rem 1rem; text-align: center; color: var(--muted); }
   nav { display: flex; gap: 0.5rem; margin: 0.75rem 0 1rem; }
   nav button {

@@ -3,8 +3,8 @@
 // that is green here and yellow in the terminal would be worse than none. A
 // change to them makes the committed build stale, which CI reports.
 import {
-  decisionsOf, explanationNotes, explanationOf, gapItems, huntOf, lightOf, NOTE_MARK, snapshotOf, storyOf, waitsForAnswer,
-  type GapItem, type Light, type LightReason, type NoteClass,
+  decisionsOf, explanationNotes, explanationOf, gapItems, huntOf, lightOf, NOTE_MARK, seenItemsOf, snapshotOf, storyOf, waitsForAnswer,
+  type GapItem, type Light, type LightReason, type NoteClass, type SeenItem,
 } from '../../../../../../mod/builtin/jaira-cockpit/hooks/board.ts';
 
 export { NOTE_MARK };
@@ -15,7 +15,7 @@ export type { GapItem, NoteClass };
 export interface Answer {
   me: string;
   lanes: Record<string, unknown[]>;
-  tickets: { board: string; ticket: { id: string; handle: string; updated_at?: string | null } & Record<string, unknown> }[];
+  tickets: { board: string; commit?: string; stand?: string; ticket: { id: string; handle: string; updated_at?: string | null } & Record<string, unknown> }[];
   problems: string[];
 }
 
@@ -41,13 +41,21 @@ export interface Card {
   // The review's notes were rewritten by a later lane and not kept.
   notesLost: boolean;
   recommendation: string;
+  // Where an accept takes it, null where nowhere, and whether that ends it.
+  acceptTo: string | null;
+  acceptEnds: boolean;
+  // The definition-of-done items only a person ticks; none while it asks.
+  seen: SeenItem[];
+  // The ticket as shown, which a decision is about.
+  commit: string;
+  stand: string;
 }
 
 // The order the Acceptance pane lists its notes in: what stops the ticket first.
 export const CLASS_ORDER: readonly NoteClass[] = ['blocker', 'edge', 'limit', 'elsewhere'];
 
 export function cardsOf(answer: Answer): Card[] {
-  return answer.tickets.flatMap(({ board, ticket }) => {
+  return answer.tickets.flatMap(({ board, commit = '', stand = '', ticket }) => {
     const show = JSON.stringify(ticket);
     const lanes = JSON.stringify({ lanes: answer.lanes[board] ?? [] });
     const w = snapshotOf(lanes, JSON.stringify({ tickets: [ticket] }), [], [], [answer.me], board || undefined).waiting[0];
@@ -64,6 +72,7 @@ export function cardsOf(answer: Answer): Card[] {
       question: w.question, isAsking: waitsForAnswer(w),
       dod: story.dod, hunt: hunt?.state ?? '', verdict: w.verdict,
       notes, notesLost: !w.findingsKnown, recommendation: recommendationOf(explain),
+      acceptTo: w.acceptTo, acceptEnds: w.acceptEnds, seen: waitsForAnswer(w) ? [] : seenItemsOf(show), commit, stand,
     }];
   });
 }

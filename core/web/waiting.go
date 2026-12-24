@@ -1,6 +1,11 @@
 package web
 
-import "net/http"
+import (
+	"fmt"
+	"net/http"
+
+	"github.com/BeMuCa/jaira/core/phone"
+)
 
 // Waiting is what waits for the person 'jaira web' runs as: the page at
 // /waiting, made to be read on a phone.
@@ -25,8 +30,30 @@ type Waiting struct {
 // WaitingTicket is one ticket in a person's lane. Board is "" on the default
 // board.
 type WaitingTicket struct {
-	Board  string         `json:"board"`
+	Board string `json:"board"`
+	// Commit is the newest commit of the ticket's work, "" without any, and
+	// Stand a fingerprint of the whole ticket: a decision names both, and one
+	// about a ticket that changed since is refused.
+	Commit string         `json:"commit"`
+	Stand  string         `json:"stand"`
 	Ticket map[string]any `json:"ticket"`
+}
+
+// Holds says whether d is still about the ticket as w lists it.
+func (w Waiting) Holds(d phone.Decision) error {
+	for _, t := range w.Tickets {
+		if t.Ticket["id"] != d.Ticket {
+			continue
+		}
+		if t.Commit != d.Commit {
+			return fmt.Errorf("%w: the ticket has a newer commit than the one you saw; nothing was done, look again", phone.ErrRefused)
+		}
+		if t.Stand != d.Stand {
+			return fmt.Errorf("%w: the ticket changed since you saw it (lane, notes or review); nothing was done, look again", phone.ErrRefused)
+		}
+		return nil
+	}
+	return fmt.Errorf("%w: the ticket does not wait for you any more; nothing was done", phone.ErrRefused)
 }
 
 func (s *Server) handleWaiting(w http.ResponseWriter, _ *http.Request) {
