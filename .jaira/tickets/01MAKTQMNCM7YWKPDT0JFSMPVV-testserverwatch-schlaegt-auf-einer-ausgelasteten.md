@@ -17,22 +17,32 @@ related: []
 follows: 01MAKPMBPGZG0MQ15F96DPRT1V
 commits: []
 created-at: 2026-12-24T10:49:45Z
-updated-at: 2026-12-24T19:23:18Z
+updated-at: 2026-12-24T20:51:33Z
 assignee: Sascha
 updated-by: Sascha
-claimed-by: NVV6MG-3842379
-claimed-at: 2026-12-24T18:09:18Z
+claimed-by: NVV6MG-1864565
+claimed-at: 2026-12-24T19:35:42Z
 outcome-what: "The server.sh watch tests wait for what watch did, not for 3 seconds: watchForget for the remembered file to go, quiet for three finished looks. watch is killed only between two looks."
 outcome-why: "Under load watch did not finish its first look in 3 s, so watchForget was red and quiet passed without having seen anything."
 outcome-resolves: The tests are red under load only when server.sh is wrong.
-review-summary: none
-review-gaps: "none: watchFor, quiet and the hand-written loop in TestServerWatchForgets already share watchUntil; nothing orphaned"
-test-verdict: "fail: quiet can go red under load although server.sh is right, see the bughunt note; TestServer -race stopped for the fix"
-hunt-verdict: "fail: bughunt done at 149b44167, 1 change (blocker): the sleep stub counts a look before it checks for park"
-round: 2
-back-from: testing
+review-summary: "Test code only. A sleep stub in the test rig counts each finished look of watch and lets the test stop watch between two looks. quiet now demands three finished looks, watchForget a finished look and the remembered file gone; both used to run watch for a fixed 3 seconds. Every watch has a 3 minute limit against hanging. The test of a whole round steps on what watch did as well, but waits so long for the forgetting that it no longer notices when server.sh forgets only at its 21st look."
+review-gaps: "blocker: DoD 3 - TestServerWatchForgetsWhenTheTicketIsBackAtWork stays green with the rm at server.sh:529 taken out: step 1 (core/role/server_test.go:1320) waits without a bound in looks, and look 21 is a deep one that removes the file at server.sh:532 instead"
+test-verdict: "pass: TestServer -race green at 7b356298e (load 17-18, RC=0); DoD 1-3 checked in the tree; failure path: server.sh without its forgetting turns TestServerWatchForgets red (rc 1); writes nothing outside the test rig, so no two writers. Not run here: the whole -race suite, owed by the CI of the pull request (teamlead's decision)"
+hunt-verdict: "pass: bughunt done at 7b356298e, 0 change, 0 pre-existing; the blocker of round 1 is fixed"
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
+review-verdict: "send-back: DoD 3 - with the forgetting taken out of server.sh:529 the test for it passes; the old test was red there"
+review-round: 2
+review-verdict-gaps: "blocker: DoD 3 - TestServerWatchForgetsWhenTheTicketIsBackAtWork stays green with the rm at server.sh:529 taken out: step 1 (core/role/server_test.go:1320) waits without a bound in looks, and look 21 is a deep one that removes the file at server.sh:532 instead"
+review-check: |-
+  1. In core/role/builtin/jaira-dispatcher/scripts/server.sh line 529 replace rm -f "$seen" by :
+  2. Run: go test -count=1 ./core/role -run TestServerWatchForgetsWhenTheTicketIsBackAtWork
+  3. It has to say FAIL. At 7b356298e it says ok, which is the defect.
+  4. Run: git checkout core/role/builtin/jaira-dispatcher/scripts/server.sh
+  5. Run: go test -count=1 -timeout 30m ./core/role -run TestServer
+  6. It has to say ok, also while the machine is busy.
 ---
 
 # TestServerWatch... schlaegt auf einer ausgelasteten Maschine fehl: quiet() laesst watch nur eine feste Zeit
@@ -44,7 +54,7 @@ back-count: 1
 - [x] quiet() proves finished looks of watch, not elapsed time: a watch that never looked is no pass; no fixed wait decides a watch test
   proof: core/role/server_test.go:706 quiet counts looks from bin/sleep (:134, park read before the count); green with 0.3 s put before and after the count
 - [x] with the forgetting taken out of server.sh the tests still go red
-  proof: TestServerWatchForgetsWhenTheTicketIsBackAtWork red with the rm at server.sh:529 taken out
+  proof: core/role/server_test.go:1322; TestServerWatchForgetsWhenTheTicketIsBackAtWork red 3 of 3 with the rm at server.sh:529 taken out and nothing else changed
 
 ## Options
 
@@ -79,3 +89,13 @@ back-count: 1
 - **2026-12-24 19:12 · Sascha** — bughunt: done at 149b44167 - 1 findings (1 change, 0 pre-existing) in 1 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/role/server_test.go
 - **2026-12-24 19:12 · Sascha** — waiting: after the fix TestServer -race, and the watch tests with 0.3 s between the two steps of the stub (background shell) since 19:12
 - **2026-12-24 19:23 · Sascha** — bughunt finding fixed at the cause: the sleep stub reads park before it counts the look, so counting and then parking always leaves one more look. Proven with 0.3 s between the steps, on either side of the count: green both ways, where the hunter's delay made the old order red at the first quiet
+- **2026-12-24 19:23 · Sascha** — waiting: second bug hunt (subagent) and the run against the broken server.sh (background shell) since 19:23
+- **2026-12-24 19:33 · Sascha** — hunt report: 0 findings | core/role/server_test.go read as a diff since 149b44167, with the helpers around it; nothing read whole | ran: the new sleep stub with a 20 ms poll alone, load 22-24: 0 early parks in 500, 0 in 75 with 0.1 s at each of the three gaps, the old order 25 of 25; ran: go test -p 1 ./core/role -run 'TestServerWatchForgets|TestServerCarriesAQuestionAndItsAnswer' ok. Not a blind hunt: the hunter saw the ticket text before the role said not to. Not checked: the full TestServer run, -race, macOS
+- **2026-12-24 19:33 · Sascha** — bughunt: done at 7b356298e - 0 findings (0 change, 0 pre-existing) in 1 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/role/server_test.go
+- **2026-12-24 19:35 · Sascha** — waiting: review agent (own tab, run-lane.sh) since 19:35
+- **2026-12-24 19:36 · Sascha** — waiting: review runs TestServer and two broken copies of server.sh (background shell, heavy queue) since 19:36
+- **2026-12-24 20:38 · Sascha** — review: ran at load 15-18: TestServer on 7b356298e green in 170 s; server.sh:529 without its rm: the new test green (work shown after look 1, forgotten after look 20; with the real script after look 1), the old test of c3ea457ff red; server.sh:533 let through (says the same news again): quiet red, as it should be
+- **2026-12-24 20:39 · Sascha** — review: done at 7b356298e
+- **2026-12-24 20:39 · Sascha** — review: blocker: DoD 3 - TestServerWatchForgetsWhenTheTicketIsBackAtWork stays green with the rm at server.sh:529 taken out: step 1 (core/role/server_test.go:1320) waits without a bound in looks, and look 21 is a deep one that removes the file at server.sh:532 instead. Way out: remember looks() when the ticket is shown at work and fail when the file is not gone within about 3 looks from there (a look may be under way), well before the deep look 21; then run the test against server.sh without the rm at 529 again - the proof on DoD 3 does not hold at 7b356298e
+- **2026-12-24 20:40 · Sascha** — the earlier proof on DoD 3 was wrong: that copy also had watchLimit cut to 20 s, so watch never reached the deep look 21. Now step 1 allows two looks, and the counter-check runs with the limit unchanged, three times
+- **2026-12-24 20:40 · Sascha** — waiting: counter-check and TestServer -race (background shell) since 20:40

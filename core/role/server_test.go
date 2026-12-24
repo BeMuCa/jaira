@@ -1307,20 +1307,24 @@ func TestServerWatchForgetsWhenTheTicketIsBackAtWork(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// The first look finds nothing new, a later one the ticket at work.
+	// The first look finds nothing new. One may be under way when the ticket is
+	// shown at work, the next one has to forget: look 21 would do so anyway, as
+	// it asks the machine again.
 	step, looked := 0, r.looks()
 	out, ended := r.watchUntil(t, func() bool {
 		switch step {
 		case 0:
 			if r.looks() > looked {
 				show(work)
-				step = 1
+				step, looked = 1, r.looks()
 			}
 		case 1:
-			if _, err := os.Stat(seen); os.IsNotExist(err) {
-				show(signoff)
-				step = 2
+			late := r.looks() >= looked+2
+			if _, err := os.Stat(seen); err == nil {
+				return late
 			}
+			show(signoff)
+			step = 2
 		}
 		return false
 	})
