@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:41:34Z
+updated-at: 2026-12-24T00:41:39Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -76,7 +76,7 @@ review-check: |-
 - [x] Das Cockpit prueft die Unterschrift selbst noch einmal, bevor es ausfuehrt, fuehrt jede Entscheidung hoechstens einmal aus und schreibt Ergebnis oder Grund der Weigerung zurueck; Test
   proof: register.tsx phoneDecisions ueber 'jaira web decisions take' (store.go Take: erst genommen, dann geprueft); TestOneOfManyCockpitsTakesADecision, board.test.ts 'a decision signed on a phone'
 - [x] Hat sich das Ticket seit dem Anzeigen geaendert (Lane, Commit, Notizen), wird nichts ausgefuehrt und die Seite sagt es; laeuft kein Cockpit, bleibt die Entscheidung liegen und die Seite sagt es; Test
-  proof: core/web/waiting.go Holds, internal/cli/web_phone.go standOf/workCommit; TestATicketThatMovedOnIsNotDecidedAbout; decide.test.ts 'what became of a decision, and a cockpit that is not there'
+  proof: core/web/waiting.go Holds, internal/cli/web_phone.go standOf/workCommit, decide.ts carried; TestATicketThatMovedOnIsNotDecidedAbout; decide.test.ts 'a ticket that changes under the marks' und 'what became of a decision, and a cockpit that is not there'
 - [x] Ohne --allow-host und ohne registrierten Passkey aendert sich an jaira web nichts; Hilfe, Release-Notiz und kurze Anleitung nennen auch die bekannte Grenze (jaira move --force)
   proof: TestWithoutAllowHostThereIsNoPhone, TestAllowHostReadsAndNeverWrites unveraendert gruen; docs/PHONE.md 'What does not', core/release/notes/KZ1CGZ.md, Hilfe in internal/cli/web.go
 
