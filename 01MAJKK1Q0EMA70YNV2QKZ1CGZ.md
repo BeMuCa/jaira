@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:22:32Z
+updated-at: 2026-12-24T00:22:36Z
 updated-by: Sascha
 claimed-by: NX2CFP-778627
 claimed-at: 2026-12-24T00:02:36Z
@@ -42,7 +42,8 @@ claimed-at: 2026-12-24T00:02:36Z
   proof: core/phone/store.go NewCode/openCode/Register, internal/cli/web_phone.go; TestACodeRegistersOnePhoneForAFewMinutesAndTries, TestPhonesAreListedAndRemoved
 - [x] Das Cockpit prueft die Unterschrift selbst noch einmal, bevor es ausfuehrt, fuehrt jede Entscheidung hoechstens einmal aus und schreibt Ergebnis oder Grund der Weigerung zurueck; Test
   proof: register.tsx phoneDecisions ueber 'jaira web decisions take' (store.go Take: erst genommen, dann geprueft); TestOneOfManyCockpitsTakesADecision, board.test.ts 'a decision signed on a phone'
-- [ ] Hat sich das Ticket seit dem Anzeigen geaendert (Lane, Commit, Notizen), wird nichts ausgefuehrt und die Seite sagt es; laeuft kein Cockpit, bleibt die Entscheidung liegen und die Seite sagt es; Test
+- [x] Hat sich das Ticket seit dem Anzeigen geaendert (Lane, Commit, Notizen), wird nichts ausgefuehrt und die Seite sagt es; laeuft kein Cockpit, bleibt die Entscheidung liegen und die Seite sagt es; Test
+  proof: core/web/waiting.go Holds, internal/cli/web_phone.go standOf/workCommit; TestATicketThatMovedOnIsNotDecidedAbout; decide.test.ts 'what became of a decision, and a cockpit that is not there'
 - [ ] Ohne --allow-host und ohne registrierten Passkey aendert sich an jaira web nichts; Hilfe, Release-Notiz und kurze Anleitung nennen auch die bekannte Grenze (jaira move --force)
 
 ## Options
