@@ -72,7 +72,7 @@ func TestHubListsProjects(t *testing.T) {
 	if want := "broken: no lanes there|app (/a/app): |panics: panic: boom|app (/b/app): |shop: "; strings.Join(lines, "|") != want {
 		t.Fatalf("got  %s\nwant %s", strings.Join(lines, "|"), want)
 	}
-	if got.Projects[4].Waiting != len("/c/shop") {
+	if n := got.Projects[4].Waiting; n == nil || *n != len("/c/shop") {
 		t.Errorf("shop: %+v", got.Projects[4])
 	}
 	// The last used one that opens, and the one it was started in before any.
@@ -233,22 +233,24 @@ func TestHubFetchesOpenedProjects(t *testing.T) {
 }
 
 // A project that hangs is named after a while and holds up nothing: not the
-// list, not the others, and not the list again once it has left it. It has no
-// error, as one that is only slow looks the same and its page works.
+// list, not the others, and not the list again once it has left it. One that
+// does not open is no start and has an error; one that is open and only not
+// counted has none, its page works, and its count is unknown and not 0.
 func TestHubOutlivesAProjectThatHangs(t *testing.T) {
 	for _, where := range []string{"open", "count", "stale"} {
 		t.Run(where, func(t *testing.T) {
 			roots := []string{"/a/hangs", "/a/app"}
-			free := make(chan struct{})
+			free, hanging := make(chan struct{}), make(chan struct{})
 			defer close(free)
-			opened := make(chan struct{}, 100)
+			var hangs atomic.Int32
 			hub := &Hub{
 				Roots: func() []string { return roots },
-				limit: 300 * time.Millisecond,
 				Open: func(root string) (*Handle, error) {
 					hang := func(at string) {
 						if at == where && root == "/a/hangs" {
-							opened <- struct{}{}
+							if hangs.Add(1) == 1 {
+								close(hanging)
+							}
 							<-free
 						}
 					}
@@ -260,18 +262,44 @@ func TestHubOutlivesAProjectThatHangs(t *testing.T) {
 					}, nil
 				},
 			}
+			// The time is over once the one hangs and the other has answered,
+			// however fast the machine is.
+			hub.late = func() <-chan time.Time {
+				over := make(chan time.Time)
+				hub.mu.Lock()
+				app := hub.projects[ProjectKey("/a/app")]
+				hub.mu.Unlock()
+				go func() {
+					defer close(over)
+					<-hanging
+					for isLooking := true; isLooking; time.Sleep(time.Millisecond) {
+						app.lookMu.Lock()
+						isLooking = app.looking != nil
+						app.lookMu.Unlock()
+					}
+				}()
+				return over
+			}
 			defer hub.Close()
 			h := hub.Handler()
+			start := "/a/hangs"
+			if where == "open" {
+				start = "/a/app"
+			}
 			for range 3 {
 				got := projectsOf(t, h)
-				if got.Projects[0].Error != "" || !strings.Contains(got.Projects[0].Problem, "not counted within") || got.Projects[1] != (Project{Key: ProjectKey("/a/app"), Name: "app", Waiting: 3}) {
-					t.Fatalf("%+v", got)
+				bad, app := got.Projects[0], got.Projects[1]
+				if bad.Waiting != nil || (bad.Error != "") != (where == "open") || (bad.Problem != "") == (where == "open") {
+					t.Fatalf("%+v", bad)
+				}
+				if app.Waiting == nil || *app.Waiting != 3 || app.Error != "" || got.Start != ProjectKey(start) {
+					t.Fatalf("%+v, start %s", app, got.Start)
 				}
 			}
-			if len(opened) != 1 {
-				t.Errorf("%d looks hang in one project", len(opened))
+			if n := hangs.Load(); n != 1 {
+				t.Errorf("%d looks hang in one project", n)
 			}
-			if where == "count" {
+			if where != "open" {
 				if w := do(t, h, "GET", "/p/"+ProjectKey("/a/hangs")+"/api/lanes", ""); w.Code != 200 {
 					t.Errorf("its own page: %d %s", w.Code, w.Body)
 				}
@@ -308,7 +336,7 @@ func TestHubOpensAChangedProjectAgain(t *testing.T) {
 	h := hub.Handler()
 	look := func(want int) {
 		t.Helper()
-		if got := projectsOf(t, h).Projects[0]; got.Waiting != want {
+		if got := projectsOf(t, h).Projects[0]; got.Waiting == nil || *got.Waiting != want {
 			t.Fatalf("%+v, want what opening %d says", got, want)
 		}
 		do(t, h, "GET", "/p/"+ProjectKey("/a/app")+"/api/lanes", "")

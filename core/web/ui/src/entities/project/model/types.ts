@@ -2,8 +2,9 @@
 export interface Project {
   key: string;
   name: string;
-  // How many tickets wait there for the person; problem: why it may be more.
-  waiting: number;
+  // How many tickets wait there for the person, null while that is not known;
+  // problem: why it may be more, or is not known.
+  waiting: number | null;
   problem?: string;
   // Why the project cannot be shown.
   error?: string;

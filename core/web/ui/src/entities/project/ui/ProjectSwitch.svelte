@@ -1,28 +1,29 @@
 <script lang="ts">
   import { projectHref } from '../model/address';
+  import { elsewhereText } from '../model/elsewhere';
   import type { Project } from '../model/types';
 
   let { projects, current }: { projects: Project[]; current: string } = $props();
 
   const here = $derived(projects.find((p) => p.key === current));
-  const elsewhere = $derived(projects.reduce((n, p) => n + (p.key === current ? 0 : p.waiting), 0));
+  const elsewhere = $derived(elsewhereText(projects, current));
 </script>
 
 <!-- Links, not buttons: another project is another page, which can be shared. -->
 <details>
   <summary>
     <b>{here?.name ?? 'Choose a project'}</b>
-    {#if elsewhere > 0}<span class="muted">{elsewhere} waiting elsewhere</span>{/if}
+    {#if elsewhere}<span class="muted">{elsewhere}</span>{/if}
   </summary>
   <ul>
     {#each projects as p (p.key)}
       <li>
         <a href={projectHref(location.pathname, p.key)} aria-current={p.key === current ? 'page' : undefined}>
           <span>{p.name}</span>
-          {#if !p.error}<span class="count" class:some={p.waiting > 0}>{p.waiting} waiting</span>{/if}
+          {#if !p.error}<span class="count" class:some={p.waiting}>{p.waiting === null ? 'not counted' : `${p.waiting} waiting`}</span>{/if}
         </a>
         {#if p.error}<p class="error">Cannot be opened: {p.error}</p>{/if}
-        {#if p.problem}<p class="error">More may wait here: {p.problem}</p>{/if}
+        {#if p.problem}<p class="error">{p.waiting === null ? 'Not counted' : 'More may wait here'}: {p.problem}</p>{/if}
       </li>
     {/each}
   </ul>
