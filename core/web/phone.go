@@ -125,11 +125,13 @@ func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request) {
 }
 
 // PhoneAnswer is one ask on file and what became of it: waiting, taken or done.
+// With a Kind it is the last answer kept of that kind.
 type PhoneAnswer struct {
 	ID     string `json:"id"`
 	State  string `json:"state"`
 	OK     bool   `json:"ok"`
 	Answer string `json:"answer"`
+	Kind   string `json:"kind,omitempty"`
 }
 
 func (s *Server) handleAnswers(w http.ResponseWriter, r *http.Request) {
@@ -144,7 +146,7 @@ func (s *Server) handleAnswers(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]PhoneAnswer, 0, len(records))
 	for _, r := range records {
-		out = append(out, PhoneAnswer{ID: r.ID, State: r.State, OK: r.OK, Answer: r.Answer})
+		out = append(out, PhoneAnswer{ID: r.ID, State: r.State, OK: r.OK, Answer: r.Answer, Kind: r.Kind})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"answers": out})
 }

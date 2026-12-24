@@ -6,7 +6,7 @@ in each. A registered phone
 can also press Execute there: ok, fix or ticket on each review note, a text, and
 the cockpit on your computer carries it out as if you had pressed it there. It
 can also translate a ticket, explain a note, answer the open questions of your
-chats, and start Explain or Discuss on a ticket.
+chats, start Explain or Discuss on a ticket, and show the cockpit's Overview.
 
 ## Set it up
 
@@ -72,6 +72,26 @@ carries out what you decide there, and nothing of another project.
   twice. Lost the phone? Remove it: what it signed and nobody carried out is
   refused, in every project.
 
+## The Overview
+
+**Overview** at the top of the unlocked page shows what the cockpit's Overview
+window shows. It only reads: nothing on the board and no worker changes.
+
+- **Workers**: every agent on the board with its ticket, lane, state and how long
+  this cockpit has seen it. For the agent that carries the ticket also its
+  context, its prompt cache and who gets the next round, as `/cockpit workers`
+  says it. Whoever waits for an approval or an answer stands first, marked.
+- **Queue**, **Pull requests** and **Log**: the same lists as in the window. The
+  Log's filters are only there.
+- **Reports**: what the agents reported, newest first, ten at a time, with those
+  held back from the conversation. Each names the session it reached: with
+  several cockpits open, that need not be the one that answers. Reading a report
+  here does not mark it as read on the computer.
+- Each view says when it was read, how long ago, and by which session. It is read
+  when you open it, unless that was less than a minute ago, and on **Reload**.
+- Without an open cockpit the last state fetched from a phone stays, with its age.
+  It is kept in `~/.jaira/phone` on the computer, not on the phone.
+
 ## What protects it
 
 - Face ID signs a key that lives only in the phone's browser and cannot be read
@@ -82,7 +102,8 @@ carries out what you decide there, and nothing of another project.
   when the cockpit takes the decision.
 - Translate and Explain are signed the same way, each press once, and their
   answers go only to a page that is unlocked: without Face ID nobody makes your
-  cockpit ask a model, reads the questions of your chats or answers one.
+  cockpit ask a model, reads the questions of your chats or answers one, or sees
+  the Overview, its last state included.
 - An answer is signed together with the question as you saw it, and counts once.
 
 ## What does not

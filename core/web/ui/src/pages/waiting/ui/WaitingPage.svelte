@@ -5,12 +5,14 @@
   import { clock } from '@/shared/lib';
   import { fetchAnswers, fetchPhone, sendAsk, sendDecision } from '../api/phone';
   import { fetchWaiting } from '../api/waiting';
-  import { askPayload, inReach, keyOf, lookPayload, readerOf, settled, type Answer, type Asked, type Kind } from '../model/ask';
+  import { askPayload, inReach, keyOf, lookPayload, ofKey, readerOf, settled, type Answer, type Asked, type Kind } from '../model/ask';
   import { carried, decidedText, isCockpitGone, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked, type PhoneInfo } from '../model/decide';
+  import { isView, withAnswer, type OverviewKind, type Stands, TABS as VIEWS } from '../model/overview';
   import * as passkey from '../model/passkey';
   import { NO_TICKET, questionKey, questionsIn, replyText, type Question } from '../model/question';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
   import DecideForm from './DecideForm.svelte';
+  import OverviewView from './OverviewView.svelte';
   import PhoneBar from './PhoneBar.svelte';
   import QuestionCard from './QuestionCard.svelte';
   import WaitingCard from './WaitingCard.svelte';
@@ -122,7 +124,7 @@
     const o = await session.read((s) => here() < s.expires && !!phone?.phones.includes(s.phone));
     until = o?.session.expires;
     // What the cockpit answered is read only with Face ID.
-    if (!o) { asks = {}; questions = undefined; sentAnswers = {}; }
+    if (!o) { asks = {}; questions = undefined; sentAnswers = {}; stands = {}; hasLast = false; }
     // Whoever finds the session over makes the next key: Unlock works at once.
     if (!o && phone) ready = await passkey.readyToOpen(here() + phone.session_seconds);
     return o;
@@ -175,7 +177,7 @@
     try {
       const o = await readSession();
       if (!o) return;
-      await sendAsk(await passkey.sign(o, 'ask', project.key, askPayload(kind, ticket, text, a.id, here())));
+      await sendAsk(await passkey.sign(o, 'ask', project.key, askPayload(kind, ticket, text, a.id, here(), isView(kind) && of === FIRST)));
       next = { ...a, isSent: true };
     } catch (e) {
       next = { ...a, state: 'failed', answer: (e as Error).message };
@@ -188,6 +190,7 @@
   function put(key: string, a: Asked) {
     asks[key] = a;
     if (a.state === 'asking') return;
+    if (isView(a.kind) && a.state === 'done') standFrom(a.kind, a.answer, Number(ofKey(key)));
     if (a.kind === 'questions' && a.state === 'done') questions = questionsIn(a.answer);
     // The list says whether the question is still open.
     if (a.kind === 'answer') void askQuestions();
@@ -207,6 +210,23 @@
     void ask('answer', '', questionKey(q), replyText(q, answer));
   }
 
+  // The cockpit's Overview, under #overview: a bookmark opens it, and Back
+  // leaves it.
+  let isOverview = $state(location.hash === '#overview');
+  // What the cockpit last said of each view; raw, for the lists are long.
+  let stands = $state.raw<Stands>({});
+  // Whether jaira was asked for the last stands it kept, once per unlocking:
+  // they show while no cockpit answers.
+  let hasLast = false;
+  const KINDS = [...new Set(VIEWS.map(([, , kind]) => kind))];
+  // A view's own press; any other number is where older reports start.
+  const FIRST = '0';
+  function standFrom(kind: OverviewKind, answer: string, from: number) {
+    stands = withAnswer(stands, kind, answer, from);
+    now = Date.now();
+  }
+  const readView = (kind: OverviewKind, from: number) => void ask(kind, '', String(from), String(from));
+
   const translate = (card: Card) => {
     const key = keyOf('translate', card.key, card.stand);
     if (asks[key]?.state === 'done') delete asks[key];
@@ -225,11 +245,16 @@
       const o = await readSession();
       if (!o) return;
       const open = Object.entries(asks).filter(([, a]) => a.state === 'asking' && a.isSent);
+      const last = isOverview && !hasLast ? KINDS : [];
       let got: Answer[] | string;
       try {
-        got = (await fetchAnswers(await passkey.sign(o, 'look', project.key, lookPayload(open.map(([, a]) => a.id), here())))).answers;
+        got = (await fetchAnswers(await passkey.sign(o, 'look', project.key, lookPayload(open.map(([, a]) => a.id), here(), last)))).answers;
       } catch (e) {
         got = (e as Error).message;
+      }
+      if (typeof got !== 'string' && last.length > 0) {
+        hasLast = true;
+        for (const x of got) if (x.kind !== undefined && isView(x.kind)) standFrom(x.kind, x.answer, 0);
       }
       // As the press is now: back() may have changed it meanwhile.
       for (const [key, { id }] of open) if (asks[key]?.id === id) put(key, settled(asks[key], got, seconds(), project.name));
@@ -261,40 +286,51 @@
     const back = () => {
       if (document.visibilityState !== 'visible') return;
       for (const [key, a] of Object.entries(asks)) if (a.state === 'asking') asks[key] = inReach(a);
+      // A view is only read: asked for again rather than given up.
+      for (const [key, a] of Object.entries(asks)) if (isView(a.kind) && a.state === 'asking') { delete asks[key]; readView(a.kind, Number(ofKey(key))); }
       void load();
     };
+    const go = () => { isOverview = location.hash === '#overview'; };
+    addEventListener('hashchange', go);
     document.addEventListener('visibilitychange', back);
     return () => {
       clearInterval(t);
+      removeEventListener('hashchange', go);
       document.removeEventListener('visibilitychange', back);
     };
   });
 </script>
 
-<svelte:head><title>Waiting for me – jaira</title></svelte:head>
+<svelte:head><title>{isOverview ? 'Overview' : 'Waiting for me'} – jaira</title></svelte:head>
 
 <div class="page">
   <header>
-    <h1>Waiting for me</h1>
-    <a href={projectHref('/', project.key)}>Epics</a>
+    <h1>{isOverview ? 'Overview' : 'Waiting for me'}</h1>
+    <span><a href={isOverview ? '#waiting' : '#overview'}>{isOverview ? 'Waiting' : 'Overview'}</a> <a href={projectHref('/', project.key)}>Epics</a></span>
   </header>
-  {#if readAt}<p class="muted">{me} · read {clock(readAt)}</p>{/if}
+  {#if readAt && !isOverview}<p class="muted">{me} · read {clock(readAt)}</p>{/if}
   {#if error}
     <p class="error" role="alert">jaira web did not answer: {error}.{readAt ? ' The list below may be out of date.' : ''}</p>
   {/if}
-  {#if fetchError}
+  {#if fetchError && !isOverview}
     <p class="error" role="alert">The remote was not reached, so what others wrote since is missing here: {fetchError}</p>
   {/if}
-  {#each problems as problem, i (i)}<p class="error" role="alert">This list may be incomplete: {problem}</p>{/each}
+  {#each isOverview ? [] : problems as problem, i (i)}<p class="error" role="alert">This list may be incomplete: {problem}</p>{/each}
 
   {#if phoneError}<p class="error" role="alert">Deciding on this phone does not work right now: {phoneError}</p>{/if}
   {#if phone}
     <PhoneBar project={project.name} info={phone} {until} isReady={ready !== undefined} onunlock={unlock} onlock={lock} onregistered={readPhone} />
-    {#each decided.slice(0, DECIDED_SHOWN) as d (d.ticket + d.received)}
+    {#each isOverview ? [] : decided.slice(0, DECIDED_SHOWN) as d (d.ticket + d.received)}
       <p class="decided" class:warn={d.state === 'unclear' || (d.state === 'done' && !d.moved)} role="status"><b>{d.ticket.slice(-6)}</b> {decidedText(d, isCockpitGone(phone), project.name)}</p>
     {/each}
   {/if}
 
+  {#if isOverview}
+    {#if until !== undefined}
+      <OverviewView {stands} now={now + ahead * 1000} askOf={(kind, from) => asks[keyOf(kind, '', String(from))]} onread={readView} />
+    {:else if phone}<p class="empty">Unlock with Face ID to see what runs on the computer.</p>
+    {:else if readAt}<p class="empty">The Overview is shown only on a registered phone, under the name jaira web was given with --allow-host.</p>{/if}
+  {:else}
   {#if until !== undefined}
     <section aria-label="Questions from the chats">
       {#each gone.slice(0, DECIDED_SHOWN) as [key, q] (key)}
@@ -335,10 +371,12 @@
       {#if readAt}<p class="empty">{cards.length === 0 ? 'Nothing waits for you.' : 'Nothing of this kind.'}</p>{:else if !error}<p class="empty">Loading…</p>{/if}
     {/each}
   </main>
+  {/if}
 </div>
 
 <style>
   .page { max-width: 640px; margin: 0 auto; font-size: 1rem; overflow-wrap: anywhere; }
+  header span { display: inline-flex; gap: 0.75rem; }
   header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; }
   h1 { margin: 0; font-size: 1.6rem; line-height: 1.15; }
   a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: inherit; }

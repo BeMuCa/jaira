@@ -1,9 +1,10 @@
 // What the page asks the cockpit for and what came back. The page knows
 // nothing itself: it files an ask, an open cockpit answers it with its own
 // code, and the page shows the answer.
+import type { OverviewKind } from '../../../../../../mod/builtin/jaira-cockpit/hooks/phone-overview.ts';
 import { t } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
 
-export type Kind = 'translate' | 'explain' | 'questions' | 'answer' | 'explain-ticket' | 'discuss';
+export type Kind = 'translate' | 'explain' | 'questions' | 'answer' | 'explain-ticket' | 'discuss' | OverviewKind;
 export const LABELS = { translate: t.translate, translating: t.translating, original: t.original, explain: t.explain, explaining: t.explaining, explainAll: t.explainAll, discuss: t.discuss };
 // What an ask of these starts goes on whether or not the page hears of it.
 const ACTS: ReadonlySet<Kind> = new Set<Kind>(['answer', 'explain-ticket', 'discuss']);
@@ -12,12 +13,14 @@ const ACTS: ReadonlySet<Kind> = new Set<Kind>(['answer', 'explain-ticket', 'disc
 // said, or why there is nothing. lostAt is since when jaira web did not answer.
 export interface Asked { id: string; kind: Kind; at: number; lostAt?: number; isSent: boolean; state: 'asking' | 'done' | 'failed'; answer: string }
 
-// POST /api/asks/answers.
-export interface Answer { id: string; state: 'waiting' | 'taken' | 'done'; ok: boolean; answer: string }
+// POST /api/asks/answers. With a kind it is the last answer kept of it.
+export interface Answer { id: string; state: 'waiting' | 'taken' | 'done'; ok: boolean; answer: string; kind?: string }
 
 // The texts the phone signs, at the time on the computer's clock.
-export const askPayload = (kind: Kind, ticket: string, text: string, id: string, at: number) => JSON.stringify({ id, kind, ticket, text, at });
-export const lookPayload = (ids: readonly string[], at: number) => JSON.stringify({ ids, at });
+// keep has jaira hold the answer as the last one of its kind, and last asks for
+// those of these kinds.
+export const askPayload = (kind: Kind, ticket: string, text: string, id: string, at: number, keep = false) => JSON.stringify({ id, kind, ticket, text, keep, at });
+export const lookPayload = (ids: readonly string[], at: number, last: readonly string[] = []) => JSON.stringify({ ids, last, at });
 
 // A cockpit takes an ask within about two seconds; jaira hands none out that
 // is older than a minute.
@@ -62,6 +65,7 @@ export function settled(a: Asked, answers: readonly Answer[] | string, now: numb
 // apart: the note, the question, or for a translation the ticket's stand, so
 // that one that changed is offered anew.
 export const keyOf = (kind: Kind, ticket: string, of: string) => `${kind}\n${ticket}\n${of}`;
+export const ofKey = (key: string) => key.split('\n').slice(2).join('\n');
 
 export type Reader = (text: string) => string;
 export const asWritten: Reader = (text) => text;

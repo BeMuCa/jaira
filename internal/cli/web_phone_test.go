@@ -264,3 +264,43 @@ func TestAnAskReachesTheCockpitAndItsAnswerOnlyAnUnlockedPage(t *testing.T) {
 		t.Fatalf("read without Face ID: %d %s", w.Code, w.Body)
 	}
 }
+
+// What the Overview showed last is there for a page opened later without a
+// cockpit, and for nobody without Face ID.
+func TestTheLastOverviewGoesOnlyToAnUnlockedPage(t *testing.T) {
+	b := newPhoneBoard(t)
+	id := strings.Repeat("a", 32)
+	if w := b.post("/api/asks", b.device.Ask(b.open, phone.Ask{ID: id, Kind: "overview-workers", Keep: true, At: time.Now().Unix()})); w.Code != 200 {
+		t.Fatalf("ask: %d %s", w.Code, w.Body)
+	}
+	jsonOf(t, b.dir, "web", "asks", "take")
+	b.cli("web", "asks", "done", id, "--ok", `--answer={"data":"secret worker"}`)
+
+	look := phone.Look{Last: []string{"overview-workers", "overview-prs"}, At: time.Now().Unix()}
+	w := b.post("/api/asks/answers", b.device.Look(b.open, look))
+	var got struct{ Answers []web.PhoneAnswer }
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || len(got.Answers) != 1 || got.Answers[0].Kind != "overview-workers" || got.Answers[0].Answer != `{"data":"secret worker"}` {
+		t.Fatalf("last: %d %s", w.Code, w.Body)
+	}
+
+	// Signed by a phone nobody registered, in a session that is over, or not at all.
+	stranger := phonetest.New(t, phoneHost)
+	for name, in := range map[string]any{
+		"another phone": stranger.Look(stranger.Open(time.Now().Add(time.Hour)), look),
+		"session over":  b.device.Look(b.device.Open(time.Now().Add(-time.Minute)), look),
+		"unsigned":      look,
+	} {
+		if w := b.post("/api/asks/answers", in); w.Code < 400 || strings.Contains(w.Body.String(), "secret") {
+			t.Fatalf("%s: %d %s", name, w.Code, w.Body)
+		}
+	}
+	for _, path := range []string{"/api/phone", "/api/waiting", "/api/asks", "/api/asks/answers", "/api/epics"} {
+		r := httptest.NewRequest("GET", path, nil)
+		r.Host = phoneHost
+		w := httptest.NewRecorder()
+		b.page.ServeHTTP(w, r)
+		if strings.Contains(w.Body.String(), "secret") {
+			t.Fatalf("%s without Face ID: %d %s", path, w.Code, w.Body)
+		}
+	}
+}

@@ -1,6 +1,7 @@
 package phone
 
 import (
+	"encoding/json"
 	"os"
 	"regexp"
 	"time"
@@ -25,14 +26,18 @@ type Ask struct {
 	Ticket string `json:"ticket"`
 	// Text is what the kind needs beside the ticket, such as a review note.
 	Text string `json:"text"`
-	At   int64  `json:"at"`
+	// Keep has the answer stay on file as the last one of its kind, for a page
+	// opened later while no cockpit runs.
+	Keep bool  `json:"keep"`
+	At   int64 `json:"at"`
 }
 
-// Look is an unlocked page asking what became of its asks. Without IDs it only
-// says that it is open.
+// Look is an unlocked page asking what became of its asks, and for the last
+// answer kept of some kinds. Without either it only says that it is open.
 type Look struct {
-	IDs []string `json:"ids"`
-	At  int64    `json:"at"`
+	IDs  []string `json:"ids"`
+	Last []string `json:"last"`
+	At   int64    `json:"at"`
 }
 
 // AskRecord is an ask on file and its answer.
@@ -45,6 +50,9 @@ type AskRecord struct {
 	OK     bool   `json:"ok"`
 	Answer string `json:"answer"`
 	Signed Signed `json:"signed"`
+	// Kind is the ask's kind where this is the last answer kept of it, and
+	// empty on the ask itself.
+	Kind string `json:"kind,omitempty"`
 }
 
 var askKind = regexp.MustCompile(`^[a-z][a-z-]{0,31}$`)
@@ -158,15 +166,40 @@ func (s *Store) FinishAsk(id string, ok bool, answer string) error {
 	for _, r := range all {
 		if r.ID == id && r.State == Taken {
 			r.State, r.OK, r.Answer = Done, ok, answer
-			return s.writeAsk(r)
+			if err := s.writeAsk(r); err != nil || !ok {
+				return err
+			}
+			return s.keepLast(r)
 		}
 	}
 	return refuse("nothing asked for as %q is being answered", id)
 }
 
-// Answers is what became of the asks a signed Look names, and records that a
-// page is open. Only who holds the session reads an answer. One no longer on
-// file is left out.
+// keepLast files the answer to an ask that wants it kept, unless one asked for
+// later is there already.
+func (s *Store) keepLast(r AskRecord) error {
+	var a Ask
+	if err := json.Unmarshal([]byte(r.Signed.Payload), &a); err != nil || !a.Keep {
+		return err
+	}
+	if was, ok := s.last(a.Kind); ok && was.Received.After(r.Received) {
+		return nil
+	}
+	r.Kind, r.Signed = a.Kind, Signed{}
+	return s.write(r, "last", a.Kind+".json")
+}
+
+// last is the answer kept of a kind. One that cannot be read counts as none:
+// the next answer replaces it.
+func (s *Store) last(kind string) (AskRecord, bool) {
+	var r AskRecord
+	err := s.read(&r, "last", kind+".json")
+	return r, err == nil && r.Kind == kind
+}
+
+// Answers is what became of the asks a signed Look names, then the last answers
+// it names, and records that a page is open. Only who holds the session reads
+// an answer. One not on file (any more) is left out.
 func (s *Store) Answers(in Signed) ([]AskRecord, error) {
 	phones, err := s.Phones()
 	if err != nil {
@@ -192,6 +225,14 @@ func (s *Store) Answers(in Signed) ([]AskRecord, error) {
 			return nil, err
 		}
 		if r.ID == id {
+			out = append(out, r)
+		}
+	}
+	for _, kind := range l.Last {
+		if !askKind.MatchString(kind) {
+			return nil, errUnreadable
+		}
+		if r, ok := s.last(kind); ok {
 			out = append(out, r)
 		}
 	}

@@ -5,6 +5,8 @@ import { HAIKU_RULES, MESSAGE_BYTES } from '../hooks/haiku.ts'
 import { reportLine } from '../hooks/digest.ts'
 import { register } from '../hooks/register.tsx'
 import { durationOf, prsOf, stoneSize } from '../hooks/overview.ts'
+import { heldLabel } from '../hooks/filter.ts'
+import { overviewWords } from '../hooks/texts.ts'
 import { ANSWERED_MS, answer as answerThread, askKey, answerLine, asksOf, asksTranslatePrompt, classifyPrompt, file, moved, parseFiling, recent, settled, titled, untitled, watched, whenOf, type Filing, type Thread } from '../hooks/threads.ts'
 
 // A world beneath the plugin: a repository at /repo with a board, jaira, git
@@ -10415,5 +10417,157 @@ describe('answering and chats from a phone', () => {
     expect(told(w)).toMatchObject([{ ok: false, answer: expect.stringContaining('Explain MG677R failed') }])
     await press(w, ask('discuss', { ticket: 'MG677R' }), ask('discuss', { ticket: 'ZZZZZZ' }))
     expect(told(w).slice(1).map(x => [x.ok, x.answer])).toEqual([[false, 'MG677R has no open question any more; nothing was started'], [false, 'ZZZZZZ is not on the list of what waits for you in the cockpit']])
+  })
+})
+
+// Each view beside the window at the computer that shows the same.
+describe('the Overview on a phone', () => {
+  let presses = 0
+  const ask = (view: string, text = '') => ({ id: String(++presses).padStart(32, '0'), kind: `overview-${view}`, ticket: '', text })
+  const told = (w: World) => ran(w, 'jaira', 'web', 'asks', 'done').map(r => ({ ok: r.includes('--ok'), answer: r.find(x => x.startsWith('--answer='))!.slice(9) }))
+  async function open($: Test$, on: On, store: Record<string, unknown> = {}, set: (w: World) => void = () => {}) {
+    const w = world(on, { herdr: true, store })
+    w.phones = 1
+    set(w)
+    await startSession($)
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    return w
+  }
+  async function press(w: World, ...asks: unknown[]) {
+    w.phoneAsks = asks
+    w.files.set(PAGE_OPEN, JSON.stringify(new Date(w.clock.now()).toISOString()))
+    await w.clock.advance(2_000)
+    await w.clock.settle()
+  }
+  const view = async (w: World, name: string, text = '') => {
+    await press(w, ask(name, text))
+    const { ok, answer } = told(w).at(-1)!
+    expect(ok).toBe(true)
+    return JSON.parse(answer) as { session: string; at: number; data: any }
+  }
+  const pane = async ($: Test$, tab?: string) => {
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    const p = await $.ui.mount(OVERVIEW)
+    if (tab !== undefined) await p.press({ key: `overview-tab-${tab}` })
+    return (await p.findAll({ type: 'Text' })).map(x => x.text)
+  }
+
+  test('Workers: every agent as the tab lists it, with context and cache as the workers tool says them', async ($, on) => {
+    const record = (session: string, ticket: string, tokens: number) => ({ session, pane: 'p', cwd: '/x', repo: '/repo', ticket, role: 'worker', lane: '', ttl: 3_600_000, window: 1_000_000, lastAnswerAt: 1_000_000, tokens, updatedAt: 1_000_000 })
+    const w = await open($, on, {
+      'session:a': record('a', 'MG677R', 80_000), 'session:b': record('b', 'T8QS1Y', 120_000),
+      'report:/repo:T8QS1Y': [{ at: '2026-12-23T09:00:00.000Z', origin: 'peer', session: 's1', text: 'tests are green\nmore' }],
+    }, w => {
+      w.tickets = [SIGNOFF, HUMAN, { ...WORKING, assignee: 'Alex' }]
+      w.tabs = [
+        { tab_id: 'w1:t1', label: 'T8QS1Y/worker', agent_status: 'blocked' },
+        { tab_id: 'w1:t2', label: 'MG677R/worker', agent_status: 'working' },
+        { tab_id: 'w1:t3', label: 'MG677R/review', agent_status: 'idle' },
+      ]
+    })
+    await view(w, 'workers')
+    await w.clock.advance(5 * 60_000)
+    const { session, at, data } = await view(w, 'workers')
+    expect([session, at]).toEqual(['abcdef12', w.clock.now()])
+    expect(data.missing).toEqual([])
+    const rows = data.workers as { id: string; role: string; lane: string; state: string; seen: string; stands: string; report: string }[]
+    expect(rows.map(r => [r.id, r.lane, r.role, r.state, r.seen, r.report])).toEqual([
+      ['T8QS1Y', 'in-progress', 'worker', 'blocked', '5m', 'tests are green'],
+      ['MG677R', 'signoff', 'review', 'idle', '5m', ''],
+      ['MG677R', 'signoff', 'worker', 'working', '5m', ''],
+    ])
+    const tool = String((await $.tool.call({ tool: 'mcp__jaira-cockpit__workers' })).result).split('\n')
+    for (const r of rows) {
+      if (r.role === 'review') expect(r.stands).toBe('')
+      else expect(tool).toContain(`${r.id} · ${r.lane} · ${r.role} · ${r.stands}`)
+    }
+    const lines = (await pane($, 'workers')).filter(x => /^[A-Z0-9]{6}  /.test(x)).map(x => x.split(/ {2,}/).slice(0, 5))
+    expect(lines).toEqual(rows.map(r => [r.id, r.lane, r.role, overviewWords.states[r.state as 'idle'], r.seen]))
+  })
+
+  test('Queue and Log: the lists the pane shows, one ticket after the other', async ($, on) => {
+    const w = await open($, on, {}, w => {
+      w.me = { identity: 'Alex', aliases: [] }
+      w.tickets = [
+        { ...HUMAN, assignee: 'Berk', question: 'which <b>one</b>?' },
+        { ...WORKING, assignee: 'Alex', updated_at: ago(0.1) },
+        { handle: 'Q1Q1Q1', title: 'queued & "quoted"\non two lines', status: 'critique', assignee: '', updated_at: ago(0.2) },
+        { handle: 'B1B1B1', title: 'later', status: 'backlog', creator: 'Berk', updated_by: 'Berk', updated_at: ago(1), created_at: ago(3) },
+        { handle: 'X1X1X1', title: 'stuck', status: 'blocked', updated_by: 'Alex', blocked_reason: 'waits on Berk', updated_at: ago(15), created_at: ago(30) },
+        { handle: 'D1D1D1', title: 'finished', status: 'done', assignee: 'Alex', updated_at: ago(0.1), after_done_items: [{ n: 1, done: false, state: 'todo', text: 'announce it' }] },
+      ]
+      w.next = ['Q1Q1Q1']
+    })
+    const { data } = await view(w, 'board')
+    const ids = (rows: { id: string }[]) => rows.map(r => r.id)
+    expect({ owed: ids(data.owed), working: ids(data.working), queue: ids(data.queue), parked: ids(data.parked), theirs: ids(data.theirs) })
+      .toEqual({ owed: ['D1D1D1'], working: ['T8QS1Y'], queue: ['Q1Q1Q1'], parked: ['B1B1B1', 'X1X1X1'], theirs: ['K7P2QX'] })
+    const queue = await pane($)
+    for (const r of [...data.owed, ...data.working, ...data.queue, ...data.parked]) expect(queue).toContain(`${r.id} | ${r.lane} | ${r.title}`)
+    const log = (await pane($, 'log')).filter(x => LOG_LINE.test(x))
+    const events = data.history.flatMap((d: { events: object[] }) => d.events) as { id: string; title: string }[]
+    expect(events).toHaveLength(2)
+    expect(log).toHaveLength(2)
+    events.forEach((e, i) => expect(log[i]).toContain(`${e.id} | backlog | ${e.title}`))
+  })
+
+  test('an empty board is an answer, one of several that cannot be read is named, and none at all is a refusal', async ($, on) => {
+    const w = await open($, on, {}, w => { w.tickets = [] })
+    expect((await view(w, 'board')).data).toMatchObject({ owed: [], working: [], queue: [], parked: [], theirs: [], history: [], missing: [] })
+    expect((await view(w, 'workers')).data).toEqual({ workers: [], missing: [] })
+    w.boards.video = { tickets: [] }
+    for (const name of ['board', 'workers']) expect((await view(w, name)).data.missing).toMatchObject([{ name: 'video' }])
+    delete w.boards.video
+    w.listFails = true
+    await press(w, ask('board'), ask('workers'))
+    expect(told(w).slice(-2).map(x => [x.ok, x.answer.includes('could not read the board')])).toEqual([[false, true], [false, true]])
+  })
+
+  test('Pull Requests: the rows the pane shows; not readable is a refusal, so the last ones stay', async ($, on) => {
+    const pr = (number: number, o: object) => ({ number, title: `change ${number}`, state: 'open', url: `https://github.com/acme/repo/pull/${number}`, draft: false, tickets: ['T8QS1Y'], threads: { waiting: 0, answered: 0, resolved: 0 }, ci: 'success', changes_requested: [], settled: true, unsettled: [], ...o })
+    const PRS = JSON.stringify({ prs: [pr(1, {}), pr(2, { ci: 'failure', unsettled: ['CI red'] }), pr(3, { url: 'javascript:alert(1)' })] })
+    const w = await open($, on, {}, w => { w.prReads = [PRS] })
+    expect((await view(w, 'prs')).data).toEqual(prsOf(PRS))
+    // Two at once: one read, two answers.
+    const before = [ran(w, 'jaira', 'pr').length, told(w).length]
+    await press(w, ask('prs'), ask('prs'))
+    expect([ran(w, 'jaira', 'pr').length, told(w).length]).toEqual([before[0]! + 1, before[1]! + 2])
+    w.prReads = [`?${JSON.stringify({ error: { code: 1, reason: 'x', message: 'pr: gh: could not\nresolve host' } })}`]
+    await press(w, ask('prs'))
+    expect(told(w).at(-1)).toEqual({ ok: false, answer: 'Pull requests could not be read: pr: gh: could not resolve host' })
+  })
+
+  test('Reports: held ones too, each with the session it reached; ten at a time, and none counts as read', async ($, on) => {
+    const kept = (n: number, more: object = {}) => ({ at: new Date(900_000 - n * 1000).toISOString(), origin: 'peer', session: `s${n % 2}`, text: `report ${n} <x> & "y"\nline two`, ...more })
+    const KEYS = { 'report:/repo:MG677R': Array.from({ length: 8 }, (_, i) => kept(i * 2, i === 0 ? { held: true, by: 'haiku' } : {})), 'report:/repo:K7P2QX': Array.from({ length: 7 }, (_, i) => kept(i * 2 + 1, { seen: true })) }
+    const w = await open($, on, { ...KEYS, 'report:/other:ZZZZZZ': [kept(0)] })
+    const first = (await view(w, 'reports', '0')).data
+    expect([first.reports.length, first.older]).toEqual([10, 5])
+    expect(first.reports.slice(0, 2)).toEqual([
+      { ticket: 'MG677R', at: kept(0).at, origin: 'peer', session: 's0', held: heldLabel(KEYS['report:/repo:MG677R'][0] as never), isNew: true, text: 'report 0 <x> & "y"\nline two' },
+      { ticket: 'K7P2QX', at: kept(1).at, origin: 'peer', session: 's1', held: '', isNew: false, text: 'report 1 <x> & "y"\nline two' },
+    ])
+    const rest = (await view(w, 'reports', '10')).data
+    expect([rest.reports.length, rest.older]).toEqual([5, 0])
+    expect([...first.reports, ...rest.reports].map((r: { text: string }) => Number(r.text.split(' ')[1]))).toEqual(Array.from({ length: 15 }, (_, i) => i))
+    expect(w.store.get('report:/repo:MG677R')).toEqual(KEYS['report:/repo:MG677R'])
+    for (const bad of ['-1', 'x', '1.5']) {
+      await press(w, ask('reports', bad))
+      expect(told(w).at(-1)!.ok).toBe(false)
+    }
+  })
+
+  test('reports at their longest: fewer a time, and all of them in the end', async ($, on) => {
+    const long = (n: number) => ({ at: new Date(900_000 - n * 1000).toISOString(), origin: 'peer', session: 's1', text: `${n} ${'x'.repeat(11_990)}` })
+    const w = await open($, on, { 'report:/repo:MG677R': Array.from({ length: 10 }, (_, i) => long(i)) })
+    const seen: number[] = []
+    for (let older = 1; older > 0;) {
+      const { data } = await view(w, 'reports', String(seen.length))
+      expect(data.reports.length).toBeGreaterThan(0)
+      seen.push(...data.reports.map((r: { text: string }) => Number(r.text.split(' ')[0])))
+      older = data.older
+    }
+    expect(seen).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
   })
 })

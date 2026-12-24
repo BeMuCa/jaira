@@ -20,11 +20,12 @@ import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, wo
 import { HAIKU, HAIKU_ANSWER_TOKENS, HAIKU_RULES, HAIKU_TIMEOUT_MS, fitsHaiku, haikuPrompt, isFiled, isHaikuOn, isMeasured } from './haiku.ts'
 import { drawOverview, headRow, type OverviewTab } from './overview-pane.tsx'
 import {
-  acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf,
+  acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, carriersOf, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf,
   workerLines, type Who, type Role, type SessionRecord, type Tab,
 } from './sessions.ts'
 import { executeRefusal, fieldTexts, filterWords, overviewWords, t } from './texts.ts'
 import { kindOf, kindOfPress, type Outcome, ROUTE } from './triage.ts'
+import { reportRows, theirRows, workerRows, type OverviewKind, type Views } from './phone-overview.ts'
 import { answerNote, chosen, dialogAnswers, dialogQuestions, isAsShown, listedAsks, openLine, phoneReplyOf, questionsIn, recordOf, type Written } from './asks.ts'
 import { answer as answerThread, answeredBy, answeredLate, answerLine, askKey, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, filed, isSame, listThreads, moved, parseFiling, recent, seenBy, settled, tally, titled, untitled, watched, whenOf, type Ask, type Settled, type Thread } from './threads.ts'
 
@@ -187,12 +188,14 @@ let overviewOpen = false
 // Whether the forge is being asked for the open pull requests right now, and
 // when it last was: it is asked when the Overview opens and, while it stays
 // open, every PRS_EVERY_MS - beside the board, never before it.
-let readingPrs = false
+let readingPrs: Promise<void> | undefined
 let prsReadAt = 0
 const PRS_EVERY_MS = 5 * 60_000
 // Whether the Workers tab is reading the board right now: a read that takes
 // longer than READ_FRAMES is not started a second time beside it.
-let reading = false
+let reading: Promise<WorkersRead> | undefined
+// What a read of the Workers tab went by; undefined where no board was read.
+type WorkersRead = { boards: Board[]; tabs: Tab[] | undefined } | undefined
 // When reap.sh last ran from here: it asks the forge about every ticket that
 // has a tab, so it runs at most every REAP_EVERY_MS, not with each refresh.
 let reapedAt: number | undefined
@@ -1960,18 +1963,18 @@ async function openOverview($: EngineInterface, dir: string): Promise<void> {
 }
 
 // The open pull requests, for the Overview alone: nobody is woken for one.
-async function readPrs($: EngineInterface): Promise<void> {
+// One read at a time: who asks during one gets that one.
+function readPrs($: EngineInterface): Promise<void> {
+  return readingPrs ??= prsRead($).finally(() => { readingPrs = undefined })
+}
+
+async function prsRead($: EngineInterface): Promise<void> {
   const dir = overviewDir
-  if (dir === undefined || readingPrs) return
-  readingPrs = true
-  try {
-    prsReadAt = await $.clock.now()
-    const r = await run($, ['jaira', 'pr', '--all', '--json'], dir, 60_000)
-    const prs = prsOf(r?.stdout ?? '', r?.exitCode === 0 ? undefined : output(r))
-    await update($, overviewPrsAtom, () => prs)
-  } finally {
-    readingPrs = false
-  }
+  if (dir === undefined) return
+  prsReadAt = await $.clock.now()
+  const r = await run($, ['jaira', 'pr', '--all', '--json'], dir, 60_000)
+  const prs = prsOf(r?.stdout ?? '', r?.exitCode === 0 ? undefined : output(r))
+  await update($, overviewPrsAtom, () => prs)
 }
 
 // Each minute: due only while the pane is open.
@@ -2030,36 +2033,37 @@ async function lastReports($: EngineInterface, ids: readonly string[]): Promise<
 // the time it was first seen; one gone drops out, unless a board is missing
 // from this read and no other lists its ticket. The stone loses a chunk
 // when the open work at it is less than at the read before.
-async function readWorkers($: EngineInterface): Promise<void> {
+// One read at a time, as readPrs.
+function readWorkers($: EngineInterface): Promise<WorkersRead> {
+  return reading ??= workersRead($).finally(() => { reading = undefined })
+}
+
+async function workersRead($: EngineInterface): Promise<WorkersRead> {
   const dir = overviewDir
-  if (dir === undefined || reading) return
-  reading = true
-  try {
-    const { boards, missing } = await readBoards($, dir)
-    await update($, workersMissingAtom, () => missing)
-    if (boards.length === 0) {
-      await update($, workersAtom, () => null)
-      return
-    }
-    const { tabs, agents } = await agentsOf($, dir)
-    const workers = workersOf(boards, tabs, agents)
-    const ids = [...new Set(workers.map(f => f.id))]
-    const keys = [...new Set(workers.map(workerKey))]
-    const listed = new Set(boards.flatMap(b => [...lanesOf(b.list).keys()]))
-    const known = (now: string[], kept: Readonly<Record<string, unknown>>) => (missing.length === 0 ? now : [...new Set([...now, ...Object.keys(kept).filter(k => !listed.has(k.split('/')[0]!))])])
-    const now = await $.clock.now()
-    const frameNow = await read($, workersFrameAtom)
-    const before = await read($, workersAtom)
-    const reports = await lastReports($, ids)
-    await update($, workersReportsAtom, () => reports)
-    await update($, workersAtom, () => workers)
-    await update($, workersColorsAtom, kept => pickOf(known(ids, kept), kept, COLORS))
-    await update($, workersHatsAtom, kept => pickOf(known(ids, kept), kept, Object.keys(HATS)))
-    await update($, workersSinceAtom, kept => Object.fromEntries(known(keys, kept).map(k => [k, kept[k] ?? now])))
-    if (before !== null && missing.length === 0 && stoneOf(workers) < stoneOf(before)) await update($, workersFellAtom, () => frameNow)
-  } finally {
-    reading = false
+  if (dir === undefined) return undefined
+  const { boards, missing } = await readBoards($, dir)
+  await update($, workersMissingAtom, () => missing)
+  if (boards.length === 0) {
+    await update($, workersAtom, () => null)
+    return undefined
   }
+  const { tabs, listed: isListed, agents } = await agentsOf($, dir)
+  const workers = workersOf(boards, tabs, agents)
+  const ids = [...new Set(workers.map(f => f.id))]
+  const keys = [...new Set(workers.map(workerKey))]
+  const listed = new Set(boards.flatMap(b => [...lanesOf(b.list).keys()]))
+  const known = (now: string[], kept: Readonly<Record<string, unknown>>) => (missing.length === 0 ? now : [...new Set([...now, ...Object.keys(kept).filter(k => !listed.has(k.split('/')[0]!))])])
+  const now = await $.clock.now()
+  const frameNow = await read($, workersFrameAtom)
+  const before = await read($, workersAtom)
+  const reports = await lastReports($, ids)
+  await update($, workersReportsAtom, () => reports)
+  await update($, workersAtom, () => workers)
+  await update($, workersColorsAtom, kept => pickOf(known(ids, kept), kept, COLORS))
+  await update($, workersHatsAtom, kept => pickOf(known(ids, kept), kept, Object.keys(HATS)))
+  await update($, workersSinceAtom, kept => Object.fromEntries(known(keys, kept).map(k => [k, kept[k] ?? now])))
+  if (before !== null && missing.length === 0 && stoneOf(workers) < stoneOf(before)) await update($, workersFellAtom, () => frameNow)
+  return { boards, tabs: isListed ? tabs : undefined }
 }
 
 // A decision is read once: the pane shows it, the band lets it go.
@@ -2396,7 +2400,7 @@ async function phoneDecisions($: EngineInterface, share: number): Promise<void> 
       // One failed look says nothing about the page: it stays watched.
       if (taken === undefined) return
       pageOpenFile = taken.pageOpenFile
-      await watchPage($)
+      await watchPage($, share)
       if (taken.decision === undefined) return
       await phoneDecision($, taken.decision, share)
     }
@@ -2457,7 +2461,7 @@ async function phoneDecision($: EngineInterface, d: PhoneDecision, share: number
 type PhoneAnswer = { ok: boolean; answer: string }
 
 // By name, not off a table: the engine lets $ only into a function it can see.
-async function phoneAnswer($: EngineInterface, ask: PhoneAsk): Promise<PhoneAnswer> {
+async function phoneAnswer($: EngineInterface, ask: PhoneAsk, share: number): Promise<PhoneAnswer> {
   switch (ask.kind) {
     case 'translate': return translateForPhone($, ask)
     case 'explain': return explainForPhone($, ask)
@@ -2465,6 +2469,10 @@ async function phoneAnswer($: EngineInterface, ask: PhoneAsk): Promise<PhoneAnsw
     case 'answer': return answerFromPhone($, ask)
     case 'explain-ticket': return chatFromPhone($, ask, 'explain')
     case 'discuss': return chatFromPhone($, ask, 'discuss')
+    case 'overview-workers': return workersForPhone($, share)
+    case 'overview-board': return boardForPhone($)
+    case 'overview-prs': return prsForPhone($)
+    case 'overview-reports': return reportsForPhone($, ask)
   }
   return { ok: false, answer: t.phoneAskUnknown }
 }
@@ -2479,8 +2487,8 @@ let takingAsks = false
 let pageWatch: { cancel: () => void } | undefined
 
 // Looks for an open page only while a phone could have one.
-async function watchPage($: EngineInterface): Promise<void> {
-  if (hasPhones && pageOpenFile !== undefined) pageWatch ??= $.clock.every(ASKS_EVERY_MS, () => void phoneAsks($).catch(() => undefined))
+async function watchPage($: EngineInterface, share: number): Promise<void> {
+  if (hasPhones && pageOpenFile !== undefined) pageWatch ??= $.clock.every(ASKS_EVERY_MS, () => void phoneAsks($, share).catch(() => undefined))
   else {
     pageWatch?.cancel()
     pageWatch = undefined
@@ -2496,7 +2504,7 @@ async function isPageOpen($: EngineInterface): Promise<boolean> {
   }
 }
 
-async function phoneAsks($: EngineInterface): Promise<void> {
+async function phoneAsks($: EngineInterface, share: number): Promise<void> {
   if (takingAsks || !board) return
   takingAsks = true
   try {
@@ -2507,17 +2515,17 @@ async function phoneAsks($: EngineInterface): Promise<void> {
       const ask = r?.exitCode === 0 ? phoneAskOf(withoutWarnings(r.stdout)) : undefined
       if (ask === undefined) return
       // Not waited for: a slow model holds up no other ask.
-      void answerPhone($, dir, ask)
+      void answerPhone($, dir, ask, share)
     }
   } finally {
     takingAsks = false
   }
 }
 
-async function answerPhone($: EngineInterface, dir: string, ask: PhoneAsk): Promise<void> {
+async function answerPhone($: EngineInterface, dir: string, ask: PhoneAsk, share: number): Promise<void> {
   let said: PhoneAnswer
   try {
-    said = await phoneAnswer($, ask)
+    said = await phoneAnswer($, ask, share)
   } catch (e) {
     said = { ok: false, answer: t.phoneAskBroke(oneLine(e instanceof Error ? e.message : String(e))) }
   }
@@ -2611,6 +2619,45 @@ async function overheard<T>(id: string | undefined, press: () => Promise<T>): Pr
 async function clearQuestion($: EngineInterface, dir: string, id: string): Promise<void> {
   const cleared = await jaira($, dir, ['set', id, 'question='])
   if (!cleared.ok) await fail($, `${t.answer} ${id}`, t.questionNotCleared(id, cleared))
+}
+
+// The Overview on a phone (WKMZ1K): what the pane's tabs and the Reports window
+// read, and nothing changed by it - a report shown there stays unread here.
+async function stand<K extends OverviewKind>($: EngineInterface, _kind: K, data: Views[K]): Promise<PhoneAnswer> {
+  return { ok: true, answer: JSON.stringify({ session: await sessionId($), at: await $.clock.now(), data }) }
+}
+
+async function workersForPhone($: EngineInterface, share: number): Promise<PhoneAnswer> {
+  overviewDir ??= board!.dir
+  const by = await readWorkers($)
+  const found = await read($, workersAtom)
+  if (by === undefined || found === null) return { ok: false, answer: t.phoneNoBoard }
+  const carriers = carriersOf(await carrierInput($, by.boards, by.tabs, share))
+  const workers = workerRows(found, await read($, workersSinceAtom), await read($, workersReportsAtom), carriers, await $.clock.now())
+  return stand($, 'overview-workers', { workers, missing: await read($, workersMissingAtom) })
+}
+
+async function boardForPhone($: EngineInterface): Promise<PhoneAnswer> {
+  const all = await readBoards($, board!.dir, { next: true })
+  if (all.boards.length === 0) return { ok: false, answer: t.phoneNoBoard }
+  return stand($, 'overview-board', { ...overviewOf(all, await $.clock.now()), theirs: theirRows((await read($, boardAtom))?.theirs ?? []) })
+}
+
+async function prsForPhone($: EngineInterface): Promise<PhoneAnswer> {
+  overviewDir ??= board!.dir
+  await readPrs($)
+  const prs = await read($, overviewPrsAtom)
+  if (prs === null || prs.failed !== undefined) return { ok: false, answer: overviewWords.prsFailed(prs?.failed ?? '') }
+  return stand($, 'overview-prs', prs)
+}
+
+// Every ticket's, newest first; the ask says how many the page has already.
+async function reportsForPhone($: EngineInterface, { text }: PhoneAsk): Promise<PhoneAnswer> {
+  const from = Number(text)
+  if (!Number.isSafeInteger(from) || from < 0) return { ok: false, answer: t.phoneAskUnknown }
+  const rows = await locked(async () => keptRows($, await project($)))
+  const { reports, older } = reportsIn(rows, ALL_REPORTS, { from, shown: REPORTS_SHOWN })
+  return stand($, 'overview-reports', { reports: reportRows(reports), older })
 }
 
 // The 'seen by a person' items the Acceptance pane lists for this ticket.
@@ -3153,6 +3200,18 @@ async function spawnWorker($: EngineInterface, script: string[], id: string, pla
   return { ok: false, err, parentWhy: 'no parent session reachable' }
 }
 
+// What carriersOf judges by. tabs: undefined where Herdr could not list them.
+async function carrierInput($: EngineInterface, boards: readonly Board[], tabs: Tab[] | undefined, share: number): Promise<Parameters<typeof carriersOf>[0]> {
+  return {
+    records: await readRecords($),
+    repo: await project($),
+    ...(tabs === undefined ? {} : { tabs }),
+    lanes: new Map(boards.flatMap(b => [...lanesOf(b.list)].map(([id, lane]) => [id, withBoard(lane, b.name)] as const))),
+    now: await $.clock.now(),
+    share,
+  }
+}
+
 // The workers of this board, for the teamlead (the tool) and a person
 // (/cockpit workers) alike: the asking session first, from its live figures,
 // then every agent carrying a ticket, with whom a new round would go to.
@@ -3166,16 +3225,8 @@ async function workers($: EngineInterface, share: number): Promise<string> {
   if (board === undefined) board = await findBoard($)
   if (board === null) return [self, t.workersNoBoard].filter(Boolean).join('\n')
   const { boards, missing } = await readBoards($, board.dir)
-  const bin = await herdr($)
-  const tabs = bin === undefined ? undefined : await run($, [bin, 'tab', 'list'], board.dir)
-  const lines = workerLines({
-    records: await readRecords($),
-    repo: await project($),
-    ...(tabs?.exitCode === 0 ? { tabs: tabsOf(tabs.stdout) } : {}),
-    lanes: new Map(boards.flatMap(b => [...lanesOf(b.list)].map(([id, lane]) => [id, withBoard(lane, b.name)] as const))),
-    now: await $.clock.now(),
-    share,
-  })
+  const { tabs, listed } = await agentsOf($, board.dir)
+  const lines = workerLines(await carrierInput($, boards, listed ? tabs : undefined, share))
   return [self, lines.length === 0 ? t.workersNone : t.workersTitle, ...lines, ...missing.map(unread)].filter(Boolean).join('\n')
 }
 

@@ -2,6 +2,7 @@ package phone_test
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -195,4 +196,93 @@ func TestARemovedPhoneAsksNothing(t *testing.T) {
 	}
 	_, err := s.Answers(d.Look(open, phone.Look{At: c.at.Unix()}))
 	refusedWith(t, err, "not registered")
+}
+
+// The last answer of a kind outlives its ask, and only an open session reads it.
+func TestTheLastAnswerOfAKindIsKeptForAnUnlockedPage(t *testing.T) {
+	s, d, c := registered(t)
+	open := d.Open(c.at.Add(time.Hour))
+	submit := func(id, kind string, keep bool) {
+		t.Helper()
+		a := c.ask(id)
+		a.Kind, a.Keep = kind, keep
+		if err := s.SubmitAsk(d.Ask(open, a)); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := s.TakeAsk(); err != nil || got == nil {
+			t.Fatalf("take = %+v, %v", got, err)
+		}
+	}
+	finish := func(id string, ok bool, answer string) {
+		t.Helper()
+		if err := s.FinishAsk(strings.Repeat(id, 32), ok, answer); err != nil {
+			t.Fatal(err)
+		}
+	}
+	last := func(kinds ...string) string {
+		t.Helper()
+		got, err := s.Answers(d.Look(d.Open(c.at.Add(time.Hour)), phone.Look{Last: kinds, At: c.at.Unix()}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := []string{}
+		for _, r := range got {
+			if r.State != phone.Done || !r.OK || len(r.Signed.Payload) > 0 {
+				t.Fatalf("last = %+v", r)
+			}
+			out = append(out, r.Kind+"="+r.Answer)
+		}
+		return strings.Join(out, " ")
+	}
+
+	if got := last("view-a", "view-b"); got != "" {
+		t.Fatalf("before any answer: %q", got)
+	}
+	submit("a", "view-a", true)
+	finish("a", true, "one")
+	submit("b", "view-b", false)
+	finish("b", true, "not kept")
+	submit("c", "view-a", true)
+	finish("c", false, "refused")
+	if got := last("view-a", "view-b"); got != "view-a=one" {
+		t.Fatalf("last = %q", got)
+	}
+
+	// Two of a kind at once: the one asked for later stays, whichever ends last.
+	submit("d", "view-a", true)
+	c.at = c.at.Add(time.Second)
+	submit("e", "view-a", true)
+	finish("e", true, "newer")
+	finish("d", true, "older")
+	// Long after the asks themselves went.
+	c.at = c.at.Add(30 * time.Hour)
+	if got := last("view-a"); got != "view-a=newer" {
+		t.Fatalf("last = %q", got)
+	}
+
+	// Without a session that holds, nothing; nor by a name that is no kind.
+	_, err := s.Answers(d.Look(open, phone.Look{Last: []string{"view-a"}, At: c.at.Unix()}))
+	refusedWith(t, err, "hours ago")
+	_, err = s.Answers(d.Look(d.Open(c.at.Add(time.Hour)), phone.Look{Last: []string{"../page"}, At: c.at.Unix()}))
+	if err == nil {
+		t.Fatal("read a file that is no kind's")
+	}
+
+	// A damaged file is none, and the next answer replaces it.
+	files, _ := filepath.Glob(filepath.Join(s.Home, "phone", "projects", "*", "last", "view-a.json"))
+	if len(files) != 1 {
+		t.Fatalf("files = %v", files)
+	}
+	if err := os.WriteFile(files[0], []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := last("view-a"); got != "" {
+		t.Fatalf("damaged: %q", got)
+	}
+	open = d.Open(c.at.Add(time.Hour))
+	submit("f", "view-a", true)
+	finish("f", true, "again")
+	if got := last("view-a"); got != "view-a=again" {
+		t.Fatalf("last = %q", got)
+	}
 }

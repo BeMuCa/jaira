@@ -129,14 +129,15 @@ export function selfLine(tokens: number, window: number | undefined, ttl: number
 // (Herdr's `blocked`), that it waits for one. With Herdr (`tabs` given) only
 // those whose tab is open: a closed tab carries nothing any more. One at work
 // is never judged: nothing is decided about a worker while it works.
-export function workerLines(input: {
+export type Carrier = { ticket: string; lane: string; role: string; stands: string }
+export function carriersOf(input: {
   records: readonly SessionRecord[]
   repo: string
   tabs?: readonly Tab[]
   lanes: ReadonlyMap<string, string>
   now: number
   share: number
-}): string[] {
+}): Carrier[] {
   const { records, repo, tabs, lanes, now, share } = input
   const ours = records.filter(r => r.repo === repo && r.role !== 'lane')
   const tickets = new Set(ours.map(r => r.ticket))
@@ -144,14 +145,14 @@ export function workerLines(input: {
     const [id = '', kind] = tab.label.split('/')
     if ((kind === 'worker' || kind === 'dispatch') && lanes.has(id)) tickets.add(id)
   }
-  const lines: string[] = []
+  const carriers: Carrier[] = []
   for (const ticket of [...tickets].sort()) {
     const tab = tabs === undefined ? undefined : carrierTab(tabs, ticket)
     if (tabs !== undefined && tab === undefined) continue
     const record = carrierOf(ours, ticket)
-    const head = `${ticket} · ${lanes.get(ticket) ?? '?'} · ${record?.role ?? tab?.label.split('/')[1] ?? '?'}`
+    const who = { ticket, lane: lanes.get(ticket) ?? '?', role: record?.role ?? tab?.label.split('/')[1] ?? '?' }
     if (record === undefined) {
-      lines.push(`${head} · nothing recorded (context and cache unknown)`)
+      carriers.push({ ...who, stands: 'nothing recorded (context and cache unknown)' })
       continue
     }
     const left = record.lastAnswerAt === undefined ? 0 : record.lastAnswerAt + record.ttl - now
@@ -161,10 +162,12 @@ export function workerLines(input: {
       : tab?.agent_status === 'working'
       ? 'working: nothing to decide'
       : (c => `next round: ${c.reuse ? 'same worker' : 'new worker'} (${c.why})`)(chooseWorker({ record, tabAlive: claudeIn(tab), now, share }))
-    lines.push(`${head} · ${size(record.tokens, record.window)} · ${cache} · ${next}`)
+    carriers.push({ ...who, stands: `${size(record.tokens, record.window)} · ${cache} · ${next}` })
   }
-  return lines
+  return carriers
 }
+
+export const workerLines = (input: Parameters<typeof carriersOf>[0]) => carriersOf(input).map(c => `${c.ticket} · ${c.lane} · ${c.role} · ${c.stands}`)
 
 // What the cockpit types into a pane leads with this, so the cockpit in that
 // session knows the words are its own and no person's: no cache guard, no
