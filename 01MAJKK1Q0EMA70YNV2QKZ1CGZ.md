@@ -1,7 +1,7 @@
 ---
 id: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
 title: "jaira web: Execute auf der Handy-Seite, mit Face ID unterschrieben und vom Cockpit ausgefuehrt"
-status: signoff
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,9 +20,16 @@ blocked-by:
   - 01MAJJX1VPY1GJF0VW6RATDBN1
 related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
-commits: []
+commits:
+  - 061a8fb4af640bcbf63cac4c817247f4b28e7bd6
+  - acdf295ddda2644a4f00fb50cdf804a5d31980ff
+  - a3184f4f90851123fca651dee8befedb90a1de21
+  - 6cd6bf4e68212cba4280e5d3cb1484126bde1b8b
+  - b194ca149fcf4d36e409f7bc5f61b2c3c56eb77f
+  - b72e81419d06906433709c378c0fc8c0c5cb94a2
+  - 81f87003ce2efc48c3bd44a872f374538df74e9d
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T01:25:44Z
+updated-at: 2026-12-24T01:25:49Z
 updated-by: Sascha
 claimed-by: NX2CFP-2318367
 claimed-at: 2026-12-24T01:23:39Z
