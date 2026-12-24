@@ -355,8 +355,8 @@ stops stops the push: report what stopped it and push nothing.
    branches run it on the top one, which holds the others. It is due before a
    person accepts the last ticket; where a ticket's note `whole suite: green at
    <sha>` names a commit since which nothing outside `.jaira/` changed
-   (`git diff --quiet <sha> HEAD -- :/ ':(exclude,top).jaira'`), it has run
-   already. Never report the branch as ready without this run, or a CI run of
+   (`git diff --quiet <sha> HEAD -- :/ ':(exclude,top).jaira'`; on a lower
+   branch of a stack, the top branch in place of `HEAD`), it has run already. Never report the branch as ready without this run, or a CI run of
    the same commit, green.
    Stops on: a non-zero exit of any of them. Read `$?`, never a grep for
    `FAIL` — a run whose command aborted prints no `FAIL` either. Name the

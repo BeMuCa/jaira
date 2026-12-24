@@ -646,7 +646,8 @@ refuses to merge over them.
 `tests: affected`, no lane has run it. When the last ticket of the branch, or of
 the stack's top branch, reaches signoff, have `/jaira-role-pr` push it — that
 runs the suite — or run it yourself and `jaira note` it on every ticket of the
-branch or stack: `whole suite: green at <sha>`. Only then put that last ticket
+branch or stack: `whole suite: green at <sha>`, and tick the items that waited
+for it, as `/jaira-role-pr` does in its step 4. Only then put that last ticket
 to the person; until that or CI is green, tell nobody the work is finished.
 
 **Stacking follow-up work on an accepted branch.** A ticket that builds on one

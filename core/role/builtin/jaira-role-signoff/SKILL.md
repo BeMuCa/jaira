@@ -119,7 +119,8 @@ work, so a hunt that does not name the head was not done there, and that is ❌.
   that is why
   Where `jaira roles list --json` says `tests: affected`, a note
   `whole suite: green at <sha>` counts like a green CI run when nothing outside
-  `.jaira/` changed since that commit. An open DoD item that asks for the whole
+  `.jaira/` changed between that commit and the head — of the stack's top
+  branch, where `$head` is an ancestor of it. An open DoD item that asks for the whole
   suite is named as waiting for that run, not as missing work. For the last
   ticket of a branch or stack, never recommend accept before the run is green
 - **bug hunt on HEAD** — the last `— bughunt: done at <sha> ` note names

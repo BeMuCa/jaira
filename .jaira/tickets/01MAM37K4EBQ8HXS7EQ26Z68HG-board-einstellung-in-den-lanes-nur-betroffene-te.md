@@ -19,21 +19,38 @@ related: []
 follows: 01M5MNX3NGYBHKCQ2YBQ4N1B66
 commits: []
 created-at: 2026-12-24T13:18:16Z
-updated-at: 2026-12-24T15:32:25Z
+updated-at: 2026-12-24T15:59:22Z
 updated-by: Sascha
-claimed-by: NVV6MG-1346645
-claimed-at: 2026-12-24T14:30:10Z
+claimed-by: NVV6MG-3495575
+claimed-at: 2026-12-24T15:51:41Z
 outcome-what: "A board file .jaira/tests (all, the default, or affected) decides which tests the lanes run, and .jaira/tests-always names quick repository-wide checks every ticket runs under affected; show --for-lane and roles list carry it as tests, tests_rule, tests_source; validate warns on a wrong value; S switches it; testing, optimize and review lanes and six roles follow it; this board is set to affected with two quick checks"
 outcome-why: "Every worker ran the whole suite in its first testing round, so several on one machine blocked each other"
 outcome-resolves: "Each board chooses; under affected the one whole run is jaira-role-pr's or the teamlead's before a person accepts the last ticket, and nobody reports finished without it or a green CI, so no test is dropped"
-review-summary: "none"
-round: 3
-back-from: testing
+review-summary: "A board can now say in one committed line, .jaira/tests, how much its lanes test. Without the file, or with all, everything stays as it was: the whole suite in the first testing round. With affected, a ticket runs only the tests of what it changes, plus the quick commands listed in .jaira/tests-always; the whole suite runs once, by jaira-role-pr or the teamlead, before a person accepts the last ticket. The rule is written in one place in the code and handed to every worker by show --for-lane and roles list; the testing, optimize and review lanes and six roles point at it. A misspelled value counts as all, is named beside the setting, and jaira validate warns. The settings screen (S) switches it. This board is set to affected with two quick checks. The chat-model file is now written atomically too."
+round: 4
+back-from: review
 back-by: lane
 back-count: 1
-review-gaps: "none removed; TestsFor keeps its own switch beside PRFor: it also reports invalid, and .jaira/pr is read from the base"
-test-verdict: "fail: DoD 7 (added while testing ran) is not met; the rest passed: affected packages green, wrong and unreadable value named, exercised on a scratch board"
-hunt-verdict: "fail: bughunt done at 74483725a, 4 change findings, no blocker, fixed in the round DoD 7 needs"
+review-gaps: |-
+  note: edge: fix-now: jaira-role-pr/SKILL.md:356-359 and jaira-role-signoff/SKILL.md:119-122 compare the commit of "whole suite: green at <sha>" with the HEAD of the branch being read; on a lower branch of a stack that always differs from the top branch the suite ran on, so the suite runs again and signoff shows ? - for a branch whose head is an ancestor of the top branch, compare with the head of the top branch, in both files
+  note: edge: fix-now: jaira-teamlead/SKILL.md:645-650 lets the teamlead run the whole suite and note it, but not tick the definition-of-done items that waited for it, so the ticket reaches done only with --force - say there to tick them with jaira dod --done --proof, as jaira-role-pr step 4 does
+test-verdict: "pass: round 2 at b08d3fc38, tests of the touched packages (settings, lane, shipped, release, validate, role, cli and tui subsets) RC=0, both tests-always checks RC=0; DoD 1-5 and 7 checked in the tree; on a scratch board: affected taken, a typo and an unreadable file named, validate --strict exit 3; parallel writes leave one whole value; DoD 6 left for the person; whole suite: not run, waits for the teamlead's run"
+hunt-verdict: "pass: bughunt done at b08d3fc38, 1 change, an edge and no blocker (stack: green note checked against the lower branch's HEAD costs an extra run), left as a note for the review; 0 pre-existing"
+review-verdict: "accept: the diff meets every item an agent can tick, no blocker; two small gaps in role texts go back once as fix-now"
+review-round: 3
+review-verdict-gaps: |-
+  note: edge: fix-now: jaira-role-pr/SKILL.md:356-359 and jaira-role-signoff/SKILL.md:119-122 compare the commit of "whole suite: green at <sha>" with the HEAD of the branch being read; on a lower branch of a stack that always differs from the top branch the suite ran on, so the suite runs again and signoff shows ? - for a branch whose head is an ancestor of the top branch, compare with the head of the top branch, in both files
+  note: edge: fix-now: jaira-teamlead/SKILL.md:645-650 lets the teamlead run the whole suite and note it, but not tick the definition-of-done items that waited for it, so the ticket reaches done only with --force - say there to tick them with jaira dod --done --proof, as jaira-role-pr step 4 does
+review-check: |-
+  1. In a checkout of the branch feat/6z68hg run: go run ./cmd/jaira  - the board opens
+  2. Press S  - the Settings screen opens
+  3. Press j until the row 'Tests in the lanes' is marked  - beside the name it reads: affected — from .jaira/tests, shared with the board
+  4. Press enter  - it now reads: all — the default
+  5. Press enter again  - it reads affected again, with the same source as in step 3
+  6. Judge whether value and source are easy to read beside the name  - this is the open item 'seen by a person'
+  7. Press esc, then q, and run: git status --short .jaira/tests  - it prints nothing, the file is as before
+  8. Run: go run ./cmd/jaira roles list  - one line starts with: tests: affected
+stop-after-fix: "true"
 ---
 
 # Board-Einstellung: in den Lanes nur betroffene Tests, die ganze Suite einmal vor dem PR
@@ -76,3 +93,12 @@ hunt-verdict: "fail: bughunt done at 74483725a, 4 change findings, no blocker, f
 - **2026-12-24 15:08 · Sascha** — bughunt: done at 74483725a - 4 findings (4 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/optimize.md .jaira/lanes/review.md .jaira/lanes/testing.md .jaira/tests core/lane/builtin/26-optimize.md core/lane/builtin/27-testing.md core/lane/builtin/40-review.md core/release/notes/6Z68HG.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/testsrule_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/lanes/optimize.6bba336cbefb1186.md.gz core/shipped/lanes/optimize.f340d8a1beee6163.md.gz core/shipped/lanes/review.1322acc2cc0597a6.md.gz core/shipped/lanes/testing.87df458b43a1e733.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/flow.go internal/cli/roles.go internal/cli/testsrule_test.go internal/cli/validate.go internal/tui/settings.go internal/tui/settings_test.go
 - **2026-12-24 15:16 · Sascha** — testing: class: a fault outside the touched packages stays unseen until after acceptance; example: DoD 7; fix: .jaira/tests-always, one command per line, a file of its own beside tests (like pr-when beside pr) so the S switch never has to keep foreign lines; carried inside tests_rule; whole suite before a person accepts the last ticket
 - **2026-12-24 15:32 · Sascha** — round 2: all four hunt findings closed: WriteAtomic (chat model too), one answer to who runs the suite (jaira-role-pr or the teamlead, never a worker), the proof names the commit the suite ran on, signoff and tester know the open item. The whole run leaves 'whole suite: green at <sha>' on the tickets, because signoff otherwise only knows CI
+- **2026-12-24 15:33 · Sascha** — waiting: bug hunt round 2 (background agent) since 15:33
+- **2026-12-24 15:50 · Sascha** — bughunt: change: core/role/builtin/jaira-role-pr/SKILL.md:356-359 - class: the suite runs on a stack's top branch, but its green note is checked against the HEAD of whichever branch is read; also jaira-role-signoff/SKILL.md:120-122; example: stack low <- top, note 'whole suite: green at <top>' on every ticket: on low 'git diff --quiet <top> HEAD' exits 1, because top holds more code, so jaira-role-pr runs the whole suite again for each lower branch and signoff shows its tests as ? although top is green; ran: the shipped git diff line in a scratch repository (top: exit 0, low: exit 1). Fix: for a stack compare <sha> with the head of the top branch, in both files. Edge: costs extra runs, never lets an untested state through
+- **2026-12-24 15:50 · Sascha** — hunt report: 1 finding, change, edge, no blocker, as a note on 6Z68HG | read as a diff since 74483725a: all listed files; new and read whole: .jaira/tests-always; the two new shipped .gz not unpacked; read around the change: jaira-role-pr, jaira-role-signoff | green: both .jaira/tests-always commands, core/role TestsRule|Shipped, internal/cli BoardsTestsRule, core/settings Tests|ChatModel. Could not check: core/role as a whole package, stopped by me after 9 minutes under load, no result; the finding was shown with git, no agent was run against the role texts. Not blind: I ran the full jaira show before reading the skill and saw goal, outcome and notes
+- **2026-12-24 15:50 · Sascha** — bughunt: done at b08d3fc38 - 1 findings (1 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/optimize.md .jaira/lanes/review.md .jaira/lanes/testing.md .jaira/tests .jaira/tests-always core/lane/builtin/26-optimize.md core/lane/builtin/27-testing.md core/lane/builtin/40-review.md core/release/notes/6Z68HG.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-role-signoff/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/testsrule_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/lanes/optimize.6bba336cbefb1186.md.gz core/shipped/lanes/optimize.f340d8a1beee6163.md.gz core/shipped/lanes/review.0083dd5e85fbe750.md.gz core/shipped/lanes/review.1322acc2cc0597a6.md.gz core/shipped/lanes/testing.87df458b43a1e733.md.gz core/shipped/lanes/testing.fff1a51dab952fca.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/flow.go internal/cli/roles.go internal/cli/testsrule_test.go internal/cli/validate.go internal/tui/settings.go internal/tui/settings_test.go
+- **2026-12-24 15:51 · Sascha** — waiting: review (fresh agent, run-lane.sh) since 15:51
+- **2026-12-24 15:55 · Sascha** — review: ran green at b08d3fc38: core/settings, core/lane, core/board, core/shipped, core/validate, internal/wintrap; core/role -run 'TestsRule|Shipped' and the shipped-version check; internal/tui -run Settings; internal/cli -run 'TestsRule|Validate'; go vet of the four touched packages. A binary built from the branch gives tests, tests_rule and tests_source for this board. Not seen: the S screen live (no tmux here, a pty script got no keys through), only its test. Whole suite: not run, as the board's rule says
+- **2026-12-24 15:55 · Sascha** — review: done at b08d3fc38
+- **2026-12-24 15:55 · Sascha** — review: fix-now: (1) jaira-role-pr step 3 and jaira-role-signoff tests check: on a stack compare the green commit with the head of the top branch; (2) jaira-teamlead 'The whole suite, once': after a run of its own also tick the items that waited for it
+- **2026-12-24 15:56 · Sascha** — stop-after-fix set by the worker: two fix-now lines in role texts, no code
