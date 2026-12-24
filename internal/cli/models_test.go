@@ -75,9 +75,9 @@ func TestRolesListAndValidateReadTheBoardModels(t *testing.T) {
 	if err != nil || !strings.Contains(out, "worker model: sonnet high (from .jaira/models, shared with the board)") {
 		t.Errorf("roles list does not name the worker's model: %v\n%s", err, out)
 	}
-	out, err = runCLI(t, dir, "validate")
-	if err != nil || !strings.Contains(out, `line 2: "x;rm" is no model name`) {
-		t.Errorf("validate does not name the bad line: %v\n%s", err, out)
+	out, _ = runCLI(t, dir, "validate") // the bare test ticket has errors of its own
+	if !strings.Contains(out, `line 2: "x;rm" is no model name`) {
+		t.Errorf("validate does not name the bad line:\n%s", out)
 	}
 }
 

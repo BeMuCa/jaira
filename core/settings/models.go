@@ -142,6 +142,60 @@ func BoardModels(root string) (Models, []string) {
 	return m, bad
 }
 
+// modelsHeader is written above the entries of a new file, for whoever opens it.
+const modelsHeader = `# The model and effort jaira starts this project's agents on, for everybody
+# working it: "<kind> <model> [<effort>]", one line per kind, as in
+#   worker sonnet high
+# Kinds: orchestrator, worker, strong, cheap (without one: as worker).
+# Efforts: low, medium, high, xhigh, max. A kind without a line starts on
+# "models" in each machine's ~/.jaira/settings.json, else the account default.
+`
+
+// SetBoardModel writes the board's entry for key and leaves every other line,
+// comments included, as it stands; no Model takes the entry out. A file with
+// nothing but jaira's own header left in it is removed.
+func SetBoardModel(root, key string, m AgentModel) error {
+	path := BoardModelsPath(root)
+	b, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	text := strings.TrimPrefix(string(b), "\uFEFF")
+	if strings.TrimSpace(text) == "" {
+		text = modelsHeader
+	}
+	entry := strings.TrimSpace(key + " " + m.Model + " " + m.Effort)
+	written := m.Model == ""
+	var out []string
+	for _, line := range strings.Split(strings.TrimRight(text, "\r\n"), "\n") {
+		said, comment, commented := strings.Cut(line, "#")
+		if f := strings.Fields(said); len(f) == 0 || f[0] != key {
+			out = append(out, line)
+			continue
+		}
+		if written {
+			continue
+		}
+		written = true
+		line = entry
+		if commented {
+			line += " #" + comment
+		}
+		out = append(out, line)
+	}
+	if !written {
+		out = append(out, entry)
+	}
+	text = strings.Join(out, "\n") + "\n"
+	if text == modelsHeader {
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	return ticket.WriteAtomic(path, []byte(text))
+}
+
 // ModelFor returns the model an agent of kind key starts on, on the board at
 // root, and where it came from in words a person can read: the board's
 // .jaira/models first, then this machine's settings.json, else no model, the

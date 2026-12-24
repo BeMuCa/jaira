@@ -198,7 +198,7 @@ func TestSettingsEnterStepsTheLanguage(t *testing.T) {
 		t.Helper()
 		m.key(key("esc"))
 		m.key(key("S"))
-		for range 5 {
+		for range 9 {
 			m.key(key("j"))
 		}
 		return stripANSI(m.settingsScreen.render(150, 32))
@@ -259,7 +259,7 @@ func TestSettingsEnterStepsTheLanguage(t *testing.T) {
 }
 
 // TestSettingsWritesNeverWipeABrokenFile: every row of S that writes
-// settings.json - logbook days, agents per ticket, notes language - refuses
+// settings.json - logbook days, agents per ticket, a model, notes language - refuses
 // a file that does not parse, says so on the row, and leaves it as it was.
 func TestSettingsWritesNeverWipeABrokenFile(t *testing.T) {
 	broken := `{"remote":"upstream","hook":"/bin/notify",}`
@@ -270,7 +270,8 @@ func TestSettingsWritesNeverWipeABrokenFile(t *testing.T) {
 	}{
 		{"logbook days", 2, []string{"enter", "1", "enter"}},
 		{"agents per ticket", 3, []string{"enter"}},
-		{"notes language", 5, []string{"enter"}},
+		{"worker model", 6, []string{"m"}},
+		{"notes language", 9, []string{"enter"}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			m := newTestModel(t, 150, 32)
@@ -298,7 +299,7 @@ func TestSettingsWritesNeverWipeABrokenFile(t *testing.T) {
 	}
 }
 
-// TestSettingsEnterSwitchesTheTests: the seventh entry is which tests the
+// TestSettingsEnterSwitchesTheTests: one entry is which tests the
 // board's lanes run. enter flips .jaira/tests between affected and none (all),
 // and a wrong value in it is named on the row and counts as all.
 func TestSettingsEnterSwitchesTheTests(t *testing.T) {
@@ -307,7 +308,7 @@ func TestSettingsEnterSwitchesTheTests(t *testing.T) {
 		t.Helper()
 		m.key(key("esc"))
 		m.key(key("S"))
-		for range 6 {
+		for range 10 {
 			m.key(key("j"))
 		}
 		return stripANSI(m.settingsScreen.render(150, 40))
@@ -346,41 +347,49 @@ func rowOf(screen, name string) string {
 	return ""
 }
 
-// TestSettingsEnterStepsTheModels: the model rows show the model and effort an
-// agent starts on, marked (default) while settings.json does not name it. enter
-// steps one row through settings.ModelChoices and saves at once; the step past
-// the last choice removes the entry, so the default applies again.
-func TestSettingsEnterStepsTheModels(t *testing.T) {
+// TestSettingsStepsTheModels: a model row shows what applies and where it comes
+// from, and below it what the project and this machine say. enter steps the
+// project's .jaira/models and m this machine's settings.json through
+// settings.ModelChoices, saved at once; the step past the last choice removes
+// the entry, so what is behind it applies again.
+func TestSettingsStepsTheModels(t *testing.T) {
 	t.Setenv("JAIRA_HOME", t.TempDir())
-	m := newTestModel(t, 150, 32)
+	m := newTestModel(t, 150, 60)
 	m.key(key("esc"))
 	m.key(key("S"))
-	for settingsEntries[m.settingsScreen.idx].name != "Orchestrator model" {
+	for settingsEntries[m.settingsScreen.idx].key != "worker" {
 		m.key(key("j"))
 	}
-	screen := func() string { return stripANSI(m.settingsScreen.render(150, 32)) }
-	if got := rowOf(screen(), "Orchestrator model"); !strings.HasSuffix(got, "Orchestrator model  account default — nothing configured") {
-		t.Fatalf("the orchestrator row does not show the default:\n%s", screen())
+	check := func(when, value, places string) {
+		t.Helper()
+		screen := stripANSI(m.settingsScreen.render(150, 60))
+		if got := rowOf(screen, "Worker model"); !strings.HasSuffix(got, "Worker model  "+value) {
+			t.Fatalf("%s: the row reads %q, want %q", when, got, value)
+		}
+		if !strings.Contains(screen, places) {
+			t.Fatalf("%s: %q is not on the screen:\n%s", when, places, screen)
+		}
 	}
-	if got := rowOf(screen(), "Worker model"); !strings.HasSuffix(got, "Worker model  account default — nothing configured") {
-		t.Fatalf("the worker row does not show the default:\n%s", screen())
+	const none, machine, project = "account default — nothing configured", " — from settings.json on this machine", " — from .jaira/models, shared with the board"
+	check("at first", none, "project: none · this machine: none")
+	for _, c := range settings.ModelChoices {
+		m.key(key("m"))
+		check("after m", c.String()+machine, "project: none · this machine: "+c.String())
 	}
 	for _, c := range settings.ModelChoices {
 		m.key(key("enter"))
-		if got := rowOf(screen(), "Orchestrator model"); !strings.HasSuffix(got, "Orchestrator model  "+c.String()+" — from settings.json on this machine") {
-			t.Fatalf("after enter, the row does not read %q:\n%s", c, screen())
-		}
-		if got := settings.Load().Models["orchestrator"]; got != c {
-			t.Fatalf("after enter, settings.json orchestrator = %+v, want %+v", got, c)
+		check("after enter", c.String()+project, "project: "+c.String()+" · this machine: haiku high")
+		if got, bad := settings.BoardModels(m.store.Root); got["worker"] != c || len(bad) != 0 {
+			t.Fatalf(".jaira/models: %v %v, want worker %v", got, bad, c)
 		}
 	}
 	m.key(key("enter"))
-	if got := rowOf(screen(), "Orchestrator model"); !strings.HasSuffix(got, "Orchestrator model  account default — nothing configured") {
-		t.Fatalf("the step past the last choice does not restore the default:\n%s", screen())
+	check("past the project's last", "haiku high"+machine, "project: none · this machine: haiku high")
+	if _, err := os.Stat(settings.BoardModelsPath(m.store.Root)); !os.IsNotExist(err) {
+		t.Errorf("a .jaira/models with no entry stays: %v", err)
 	}
-	if got := settings.Load().Models; len(got) != 0 {
-		t.Fatalf("the step past the last choice left settings.json models: %+v", got)
-	}
+	m.key(key("m"))
+	check("past the machine's last", none, "project: none · this machine: none")
 	if m.mode != modeSettings {
 		t.Errorf("stepping must stay on the settings screen, mode = %v", m.mode)
 	}

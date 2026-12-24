@@ -327,7 +327,8 @@ Agent(subagent_type: "claude",
 ```
 
 `model` and `effort` are the worker's from `roles list`; leave out what is
-empty. Say plainly that it dies with your session.
+empty, and for a full id pass its family, `sonnet` for `claude-sonnet-5-6`. Say
+plainly that it dies with your session.
 
 Several tickets means several dispatchers, each in its own tab or started in one
 message so they run at once. Two dispatchers must never be given tickets that

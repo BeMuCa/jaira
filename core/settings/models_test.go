@@ -124,3 +124,34 @@ func TestModelsOfAnyShapeKeepTheOtherSettings(t *testing.T) {
 		}
 	}
 }
+
+// Setting one entry leaves every other line of a hand-written file alone, takes
+// the place of a line that did not count, and drops a second one for the kind.
+func TestSetBoardModelKeepsTheOtherLines(t *testing.T) {
+	root := boardWithModels(t, "# ours\nstrong opus\nworker x;rm # trial\nworker haiku\n")
+	read := func() string {
+		b, err := os.ReadFile(settings.BoardModelsPath(root))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	if err := settings.SetBoardModel(root, "worker", settings.AgentModel{Model: "sonnet", Effort: "high"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := read(), "# ours\nstrong opus\nworker sonnet high # trial\n"; got != want {
+		t.Errorf("set: %q, want %q", got, want)
+	}
+	if err := settings.SetBoardModel(root, "worker", settings.AgentModel{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := read(), "# ours\nstrong opus\n"; got != want {
+		t.Errorf("removed: %q, want %q", got, want)
+	}
+	if err := settings.SetBoardModel(root, "cheap", settings.AgentModel{Model: "haiku"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := read(), "# ours\nstrong opus\ncheap haiku\n"; got != want {
+		t.Errorf("added: %q, want %q", got, want)
+	}
+}

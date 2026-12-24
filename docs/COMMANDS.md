@@ -247,6 +247,9 @@ starts on the account default. The file is read in the ticket's own worktree, li
 every board file: commit it before starting a worker, and a branch made earlier
 has it only once it is merged in.
 
+`S` on the board shows for each kind what applies and where it comes from; `enter`
+steps the project's entry, `m` this machine's.
+
 A worker hands a lane to a new agent only when the lane names a model and it is not
 the one the worker runs on. The effort does not count: a new agent reads the whole
 ticket again, which costs more than another effort gains. So `worker sonnet` alone

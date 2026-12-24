@@ -177,8 +177,9 @@ Then, until you stop:
    back, where the lane found the work wanting). `--executed-by` leaves the note
    `worked: <lane> on <model> <effort>`, by which the person compares models:
    your model id without `claude-` as your system prompt names it, and what
-   `echo $CLAUDE_EFFORT` prints, as in `sonnet-5-6 high`. Every lane's prompt applies to you as written — the critique lane
-   is not lighter because you wrote the code.
+   `echo $CLAUDE_EFFORT` prints, as in `sonnet-5-6 high`. Every lane's
+   prompt applies to you as written — the critique lane is not lighter because
+   you wrote the code.
    Where the ticket's code lives in a second repository, every move carries
    `--commits-from <dir of that repository>`, or its commits stay off the ticket.
 3. **Does the board's testing lane owe no `hunt-verdict`, did the ticket
@@ -389,7 +390,8 @@ the project, or `~/.claude/skills/...` when the roles were installed globally.
 2. **No Herdr** — a subagent: `Agent(subagent_type: "claude", model: <model>,
    effort: <effort>, prompt: "Read the jaira-role-lane skill and work lane
    <lane> of ticket <id>.")`, with `model` and `effort` from the lane's
-   `--for-lane` payload (leave `effort` out when it is empty). Is `model` empty
+   `--for-lane` payload (leave `effort` out when it is empty; for a full id
+   pass its family, `sonnet` for `claude-sonnet-5-6`). Is `model` empty
    there and you run on `worker_model` of `jaira roles list --json`? Then pass
    `model: opus`: without one the agent gets your model, and the review
    would run on the model it is there to check. It dies with
