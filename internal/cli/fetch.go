@@ -30,6 +30,7 @@ var errFetchRunning = errors.New("another background fetch of this repository is
 // checkout, no merge.
 func newFetchCmd() *cobra.Command {
 	var quiet bool
+	var wait time.Duration
 	cmd := &cobra.Command{
 		Use:   "fetch",
 		Short: "Fetch the tickets and milestones travelling on their own git refs",
@@ -87,9 +88,8 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 			}
 			if background {
 				// Whoever started this one looked already; two that looked in
-				// the same instant are told apart here. The wait is for such a
-				// look, which holds the lock for a moment.
-				release, ok := refs.HoldFetch(200 * time.Millisecond)
+				// the same instant are told apart here.
+				release, ok := refs.HoldFetch(wait)
 				if !ok {
 					// An error, because 'jaira web' reads the exit code and
 					// must not show a fetch that did not happen as one.
@@ -186,7 +186,10 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 	}
 	cmd.Flags().BoolVar(&quiet, "quiet", false, "do not raise a desktop notification")
 	cmd.Flags().BoolVar(&background, "background", false, "started by jaira itself: keep what a person has to read for the next command")
+	// The default is for a look at the lock, which holds it for a moment.
+	cmd.Flags().DurationVar(&wait, "wait", 200*time.Millisecond, "with --background: how long to wait for another one to end")
 	_ = cmd.Flags().MarkHidden("background")
+	_ = cmd.Flags().MarkHidden("wait")
 	return cmd
 }
 

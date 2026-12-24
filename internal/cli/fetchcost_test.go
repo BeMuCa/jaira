@@ -158,11 +158,10 @@ func TestOneBackgroundFetchPerRepository(t *testing.T) {
 		if n := fetches(dir); n != 1 {
 			t.Errorf("a typed fetch in %s fetched %d times", filepath.Base(dir), n)
 		}
-		// refs is dir's syncer now, the one 'jaira web' there would use. Were a
-		// child started, it would be this test binary, which fails on -C.
-		// It must not call it a success either: the page shows when it last fetched.
-		if err := fetchInChild(dir, 0); !errors.Is(err, errFetchRunning) {
-			t.Errorf("jaira web in %s: %v, want %v", filepath.Base(dir), err, errFetchRunning)
+		// The one 'jaira web' starts waits for its turn; out of patience it
+		// must not call it a success: the page shows when it last fetched.
+		if out, err := runCLI(t, dir, append(webFetchArgs, "--wait", "50ms")...); !errors.Is(err, errFetchRunning) {
+			t.Errorf("the fetch of jaira web in %s: %v, want %v\n%s", filepath.Base(dir), err, errFetchRunning, out)
 		}
 		// And a due task neither starts nor counts as run.
 		stamp := filepath.Join(refs.RepoState(), "fetch.json")
@@ -172,7 +171,10 @@ func TestOneBackgroundFetchPerRepository(t *testing.T) {
 			t.Errorf("a fetch was started from %s", filepath.Base(dir))
 		}
 	}
-	release()
+	time.AfterFunc(500*time.Millisecond, release)
+	if n := fetches(ada, webFetchArgs[1:]...); n != 1 {
+		t.Errorf("the fetch of jaira web, let in while it waited, fetched %d times", n)
+	}
 	if bgrun.Held(filepath.Join(refs.RepoState(), "fetch.lock")) {
 		t.Error("the lock outlived its holder")
 	}
