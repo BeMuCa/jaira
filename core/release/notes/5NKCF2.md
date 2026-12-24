@@ -1,2 +1,2 @@
 - Expect `jaira fetch` and the background fetch to be done in seconds on a board of several hundred tickets: they start about the same small number of git processes however many tickets there are, where 300 tickets took 1800; there is nothing to set.
-- Only one background fetch runs per repository at a time: while one runs, commands in any of its worktrees and `jaira web` start no second one, and an open board waits up to a minute for it; a `jaira fetch` you type always runs.
+- Only one background fetch runs per repository at a time: while one runs, commands in any of its worktrees and `jaira web` start no second one, and an open board and `jaira web` wait up to a minute for their turn; a `jaira fetch` you type always runs.

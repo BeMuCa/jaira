@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -128,9 +129,10 @@ func TestOneBackgroundFetchPerRepository(t *testing.T) {
 		t.Fatalf("init: %v\n%s", err, out)
 	}
 	log := countGit(t, false)
+	// A background fetch that finds another one running says so and does nothing.
 	fetches := func(dir string, args ...string) (n int) {
 		for _, c := range gitCallsIn(t, log, func() {
-			if out, err := runCLI(t, dir, append([]string{"fetch", "--quiet"}, args...)...); err != nil {
+			if out, err := runCLI(t, dir, append([]string{"fetch", "--quiet"}, args...)...); err != nil && !errors.Is(err, errFetchRunning) {
 				t.Fatalf("fetch: %v\n%s", err, out)
 			}
 		}) {
@@ -158,8 +160,9 @@ func TestOneBackgroundFetchPerRepository(t *testing.T) {
 		}
 		// refs is dir's syncer now, the one 'jaira web' there would use. Were a
 		// child started, it would be this test binary, which fails on -C.
-		if err := fetchInChild(dir); err != nil {
-			t.Errorf("jaira web started a fetch in %s: %v", filepath.Base(dir), err)
+		// It must not call it a success either: the page shows when it last fetched.
+		if err := fetchInChild(dir, 0); !errors.Is(err, errFetchRunning) {
+			t.Errorf("jaira web in %s: %v, want %v", filepath.Base(dir), err, errFetchRunning)
 		}
 		// And a due task neither starts nor counts as run.
 		stamp := filepath.Join(refs.RepoState(), "fetch.json")

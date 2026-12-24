@@ -136,7 +136,7 @@ Stop it with Ctrl-C.`,
 			srv := &web.Server{Source: src, Log: logger, AllowHost: allowHost, Phones: phonesOf(s)}
 			if refs.Usable() == nil {
 				root := s.Root
-				srv.Fetch = func() error { return fetchInChild(root) }
+				srv.Fetch = func() error { return fetchInChild(root, webFetchEvery) }
 				srv.Push = src.push
 				srv.Refused = webRefused
 			}
@@ -240,11 +240,14 @@ func webRefused() []string {
 // one cannot drift apart, and this long-running process holds no lock across
 // the network round trip.
 //
-// While another worktree's fetch runs it starts none: that one brings the same
-// refs, and the page fetches again a minute later.
-func fetchInChild(root string) error {
-	if refs.FetchRunning() {
-		return nil
+// While another worktree's fetch runs it starts none: it waits for that one,
+// up to wait, and then fetches itself, so what the page says about the last
+// fetch is never about somebody else's.
+func fetchInChild(root string, wait time.Duration) error {
+	release, ok := refs.HoldFetch(wait)
+	release() // the child takes it
+	if !ok {
+		return errFetchRunning
 	}
 	exe, err := os.Executable()
 	if err != nil {

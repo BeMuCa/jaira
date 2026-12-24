@@ -1,7 +1,7 @@
 ---
 id: 01MAM8JD25FC1JGW9B105NKCF2
 title: "jaira fetch startet git 1775-mal: 25 Sekunden und die halbe Last eines Servers"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,13 +19,21 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-24T14:51:33Z
-updated-at: 2026-12-24T15:32:33Z
+updated-at: 2026-12-24T15:51:14Z
 updated-by: Sascha
 claimed-by: NVV6MG-1753477
 claimed-at: 2026-12-24T14:52:55Z
-outcome-what: "jaira fetch reads all ticket refs and all milestone refs in one cat-file --batch each, reads who I am once per run, checks filed-away tickets against one ref listing, and one OS file lock per repository lets one background fetch run at a time"
+outcome-what: "jaira fetch reads all ticket refs and all milestone refs in one cat-file --batch each, reads who I am once per run, checks filed-away tickets against one ref listing, and one OS file lock per repository, given up after 5 minutes, lets one background fetch run at a time"
 outcome-why: "a fetch asked git per ticket: 1785 processes and 16-25 s on 294 tickets, started by every session, cockpit and jaira web, often several at once"
-outcome-resolves: "DoD 1: same process count at 10 and 300 tickets, tested. DoD 2: lock tested from two worktrees and jaira web. DoD 3: 2.2 s and 68 processes measured. DoD 4: refsync tests unchanged and green, output identical. DoD 5: note written. Checked: concurrency (lock probe vs start: child waits 200 ms; refs read by commit hash, so a ref moving mid-run cannot mix versions), error paths (no lock possible: runs anyway; killed holder frees the lock), unusual input (file names with spaces, refs without a ticket), permissions (nothing new trusted)"
+outcome-resolves: "DoD 1: same process count at 10 and 300 tickets, tested. DoD 2: lock tested from two worktrees and jaira web. DoD 3: 2.2 s and 68 processes measured. DoD 4: refsync tests unchanged and green, output identical. DoD 5: note written."
+review-summary: none
+review-gaps: "removed hasLocal (last caller went) and FetchRunning (its only caller waits now); left IsMine beside WhoIsMe: Pull and Release ask about one name and existing refsync tests set it; left soleMarkdown beside soleEntry: one reads ls-tree text, the other a raw tree object; left lock.go beside ticket.LockFile: that one waits 5 s, polls a file and counts as dead after 30 s"
+test-verdict: "pass: bgrun, identity, gitref green with -race; refsync, snapshot, release, web, the touched tui and cli tests green; 6 background fetches started at once from two worktrees never overlapped, a killed holder frees the lock, a missing remote exits 1 with the same message as 0.6.16; 16.6 s -> 2.2 s"
+hunt-verdict: "fail: a fetch that hangs in git holds the repository's lock for ever and stops every later background fetch"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # jaira fetch startet git 1775-mal: 25 Sekunden und die halbe Last eines Servers
@@ -58,3 +66,9 @@ outcome-resolves: "DoD 1: same process count at 10 and 300 tickets, tested. DoD 
 - **2026-12-24 14:56 · Sascha** — Before (jaira 0.6.16, 294 ticket refs, load 10-13): 16.6 s wall, 7.2 s user + 5.6 s sys, 1785 git processes. Three N+1s, not one: Incoming (rev-parse + show per ticket, identity x3 per assigned ticket), Stranded (rev-parse for each of ~300 filed-away tickets), IncomingMilestones (rev-parse + ls-tree + show per milestone). Decision: single flight is an OS file lock (flock / LockFileEx) in the per-repository state directory, not store.LockFile - that one is broken after 30 s, and a fetch on a loaded machine runs longer. git children do not inherit it, and it goes with the process.
 - **2026-12-24 15:32 · Sascha** — After, same board (294 ticket refs, load 14): 2.2 s wall, 1.3 s user + 0.3 s sys, 68 git processes (before: 16.6 s, 1785). --json output byte-identical to 0.6.16 once both had seen the same refs. Of the 68, 40 are 5 each for the 8 milestones that still have a ref from before IDs: that number cannot grow, left alone. Left linear on purpose: Stranded asks git (rev-parse + rev-list) per filed ticket that still has its ref AND is past the 7-day grace; here none. The command itself also reads who is acting when it opens the store, before the fetch: the read after it is separate because the fetch can bring a new people list.
 - **2026-12-24 15:32 · Sascha** — Decisions on the single flight: a refused start writes no stamp, so the next command asks again. The open board (TUI) waits up to 1 min for the lock and then fetches anyway, because its own run is what announces arrivals. A typed 'jaira fetch' ignores the lock. Cost: when another worktree's fetch runs, jaira web skips one round (1 min), so its tree's milestone files come a round later; the refs are shared.
+- **2026-12-24 15:33 · Sascha** — waiting: bug hunt (background agent) since 15:33
+- **2026-12-24 15:42 · Sascha** — bughunt: change: blocker: core/bgrun/bgrun.go:124, core/refsync/schedule.go:35 (Lock, used by SpawnFetch and SpawnResend), internal/cli/fetch.go:88 - class: a lock with no upper bound held across a git call that has no timeout (gitref.run is a plain exec.Command, no ssh/http timeout set); one run that hangs stops every background fetch and resend of the repository, in all worktrees, silently, until that process dies. example: git fetch hangs on a dead connection (laptop suspended, ssh without keepalive); the network comes back and the interval is over, but no command starts a fetch, so teammates' tickets stop arriving and unsent writes are not resent; the open board also waits its full minute before each fetch (internal/tui/refs.go:129). 0.6.16 started a new one once the interval was over. ran: a git shim that sleeps on the first fetch, then works; 'jaira list', stamp aged, 'jaira list' again: 0.6.16 = 2 git fetches, this branch = 1 (twice)
+- **2026-12-24 15:42 · Sascha** — bughunt: change: internal/cli/web.go:246 with core/web/web.go:269 - class: a skipped fetch is answered as a successful one; FetchNow sets last_fetch to now and clears fetch_error, whether the running fetch later fails, hangs or not. The child that loses the lock (internal/cli/fetch.go:89, return nil) exits 0 and reads the same way. example: another worktree's fetch hangs; GET /api/sync says last_fetch = now with no error, every minute, though the page has fetched nothing. not marked blocker: with a healthy fetch running the time is off by seconds only; it hides the finding above. ran: same shim, 'jaira web', curl /api/sync: last_fetch 15:35:53 at 15:35:55, 0 git fetches by web
+- **2026-12-24 15:42 · Sascha** — hunt report: 2 findings, both change (1 blocker), as notes here | read whole: core/bgrun, core/gitref/gitref.go, core/refsync/refsync.go and schedule.go, core/identity, internal/cli fetch.go refs.go web.go fetchcost_test.go, internal/tui/refs.go; of the other refsync files only RepoState and noteWaiting in send.go | not confirmed: IncomingMilestones reads all milestone refs before its loop and asks pendingMilestone per file later; a send in another process that moves the ref and settles its entry in between would let the fetch write the older file back. The per-milestone read had the same window; not reproduced. Lock on Windows and macOS only vetted, not run. The hunter had run 'jaira show' before reading its rules, so it had seen the ticket's story and notes: not a fully fresh read
+- **2026-12-24 15:42 · Sascha** — bughunt: done at 5cfd1a9fd - 2 findings (2 change, 0 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/bgrun/bgrun.go core/bgrun/lock.go core/bgrun/lock_test.go core/bgrun/lock_unix.go core/bgrun/lock_windows.go core/gitref/gitref.go core/identity/identity.go core/refsync/refsync.go core/refsync/schedule.go core/release/notes/5NKCF2.md internal/cli/fetch.go internal/cli/fetchcost_test.go internal/cli/refs.go internal/cli/web.go internal/tui/refs.go
+- **2026-12-24 15:50 · Sascha** — Answer to the hunt: (1) the lock is given up after 5 min even if the run still hangs (bgrun.Hold atMost), so a dead connection costs at most that, below the 10 min interval; tested in TestAHungHolderLosesTheLock. Not done: killing the hung process, which could cut a slow but living fetch in the middle of its writes. (2) jaira web now waits up to 1 min for its turn and then fetches itself; when the lock stays taken it shows that as the fetch error. A background child that loses the lock exits 1 for the same reason; nobody else reads its exit code.

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -21,6 +22,9 @@ import (
 // background is whether this process is the detached fetch another command
 // started: nobody reads its output.
 var background bool
+
+// errFetchRunning ends a background fetch that found another one running.
+var errFetchRunning = errors.New("another background fetch of this repository is running")
 
 // newFetchCmd is the read half of ticket refs: one round trip, no branch, no
 // checkout, no merge.
@@ -87,7 +91,9 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 				// look, which holds the lock for a moment.
 				release, ok := refs.HoldFetch(200 * time.Millisecond)
 				if !ok {
-					return nil
+					// An error, because 'jaira web' reads the exit code and
+					// must not show a fetch that did not happen as one.
+					return errFetchRunning
 				}
 				defer release()
 			}
