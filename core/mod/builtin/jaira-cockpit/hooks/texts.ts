@@ -10,7 +10,7 @@ import { PRICES } from './prices.ts'
 import type { Who } from './sessions.ts'
 
 // A write that failed, as register.tsx's Done says it.
-type Lost = { why: string; isUnknown?: boolean }
+export type Lost = { why: string; isUnknown?: boolean }
 
 // A text a person typed, as part of one line: whitespace collapsed (board.ts
 // oneLine), cut at max characters with an ellipsis. Counted in code points:

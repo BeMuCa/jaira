@@ -1,17 +1,17 @@
 <script lang="ts">
   import type { Asked } from '../model/ask';
-  import { answerOf, NO_TICKET, recommendedOf, type Question } from '../model/question';
+  import { answerOf, drafted, isChanged, looked, NO_TICKET, recommendedOf, type Draft, type Question } from '../model/question';
   import { waited } from '../model/waiting';
 
   // asked is what became of the answer last sent. An option is picked first and
-  // sent by Send: a finger that scrolls must not start an agent.
-  let { question, now, asked, onsend }: { question: Question; now: number; asked?: Asked; onsend: (answer: string) => void } = $props();
+  // sent by Send: a finger that scrolls must not start an agent. The draft is the
+  // page's, which keeps it while it is locked.
+  let { question, now, asked, draft = $bindable(), onsend }: { question: Question; now: number; asked?: Asked; draft: Draft; onsend: (answer: string) => void } = $props();
 
-  let picked = $state<string>();
-  let typed = $state('');
   const ask = $derived(question.ask);
   const recommended = $derived(recommendedOf(ask.options));
-  const answer = $derived(answerOf(question, picked, typed));
+  const answer = $derived(answerOf(question, draft));
+  const changed = $derived(isChanged(question, draft));
   const isOver = $derived(asked?.state === 'asking' || asked?.state === 'done');
   const id = $props.id();
 </script>
@@ -23,14 +23,20 @@
   {#if ask.options.length > 0}
     <div class="options" role="group" aria-labelledby="{id}-question">
       {#each ask.options as option, i (i)}
-        <button class:recommended={option === recommended} aria-pressed={picked === option} disabled={isOver} onclick={() => (picked = picked === option ? undefined : option)}>{option}</button>
+        <button class:recommended={option === recommended} aria-pressed={draft.picked === option} disabled={isOver} onclick={() => (draft = drafted(question, draft, { picked: draft.picked === option ? undefined : option, typed: draft.typed }))}>{option}</button>
       {/each}
     </div>
   {/if}
   <label for="{id}-typed">{ask.options.length > 0 ? 'Or in your own words' : 'Your answer'}</label>
-  <textarea id="{id}-typed" rows="2" disabled={isOver} bind:value={typed} oninput={() => (picked = undefined)}></textarea>
+  <textarea id="{id}-typed" rows="2" disabled={isOver} value={draft.typed} oninput={(e) => (draft = drafted(question, draft, { typed: e.currentTarget.value }))}></textarea>
   {#if answer}<p class="sends"><b>Sends:</b> {answer}</p>{/if}
-  <button class="send" disabled={isOver || answer === ''} onclick={() => onsend(answer)}>{asked?.state === 'asking' ? 'sending…' : 'Send answer'}</button>
+  {#if changed && !isOver}
+    <div class="changed" role="alert">
+      <p>This question changed while you were answering it. Your answer is kept; read the question again before you send it.</p>
+      <button onclick={() => (draft = looked(question, draft))}>I have looked</button>
+    </div>
+  {/if}
+  <button class="send" disabled={isOver || changed || answer === ''} onclick={() => onsend(answer)}>{asked?.state === 'asking' ? 'sending…' : 'Send answer'}</button>
   {#if asked && asked.state !== 'asking'}<p class="outcome" class:error={asked.state === 'failed'} role="status">{asked.answer}</p>{/if}
 </article>
 
@@ -49,6 +55,8 @@
   .recommended { border-color: var(--ok); }
   button[aria-pressed='true'] { font-weight: 600; box-shadow: inset 0 0 0 2px var(--accent); }
   .send { text-align: center; background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 600; }
+  .changed { margin-bottom: 0.6rem; padding: 0.6rem 0.7rem; border: 1px solid var(--waiting); border-radius: 10px; }
+  .changed button { text-align: center; }
   .outcome { margin: 0.6rem 0 0; }
   .error { color: var(--error); }
   button:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

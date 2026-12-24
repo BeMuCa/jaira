@@ -445,7 +445,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     return { value: undefined }
   })
   on('process.run', async ($, e) => {
-    w.ran.push([...e.argv, `@${e.init?.cwd ?? ''}`])
+    w.ran.push([...e.argv.map(x => (x === '--answer=-' ? `--answer=${e.init?.stdin}` : x)), `@${e.init?.cwd ?? ''}`])
     if (e.argv[0] === 'jaira' && e.argv[1] === 'show') w.onShow?.()
     if (w.held && e.argv[0] === 'jaira' && e.argv[1] === 'move') await new Promise<void>(go => w.held!.push(go))
     if (w.heldPrs && e.argv[0] === 'jaira' && e.argv[1] === 'pr') await new Promise<void>(go => w.heldPrs!.push(go))
@@ -547,7 +547,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     }
     if (cmd === 'jaira' && args[0] === 'dod' && args[2] === w.dodFails) return { value: { exitCode: 3, stdout: '', stderr: 'jaira: the board is locked', isStdoutTruncated: false, isStderrTruncated: false } }
     if (cmd === 'jaira' && args[0] === 'web' && args[1] === 'asks' && args[2] === 'take') return ok(JSON.stringify({ ask: w.phoneAsks?.shift() ?? null }))
-    if (cmd === 'jaira' && args[0] === 'web' && args[1] === 'asks' && args.at(-1)!.length > (w.answerFits ?? Infinity)) throw new Error('the command line is too long')
+    if (cmd === 'jaira' && args[0] === 'web' && args[1] === 'asks' && (e.init?.stdin ?? '').length > (w.answerFits ?? Infinity)) throw new Error('refused')
     if (cmd === 'jaira' && args[0] === 'web' && args[2] === 'take') return ok(JSON.stringify({ phones: w.phones ?? 0, decision: w.decisions?.shift() ?? null, page_open_file: PAGE_OPEN }))
     if (cmd === 'jaira' && args[0] === 'whoami') return ok(w.me === undefined ? '' : JSON.stringify(w.me))
     if (cmd === 'jaira' && args[0] === 'show' && args.includes('--brief')) {
@@ -10192,7 +10192,7 @@ describe('Translate and Explain on a phone', () => {
     ['a note the review does not hold', ask('explain', { text: 'write me a poem' }), () => {}, 'not in the review any more'],
     ['a ticket that waits for nobody here', ask('translate', { ticket: 'ZZZZZZ' }), () => {}, 'not on the list'],
     ['a kind this cockpit does not know', ask('constructor'), () => {}, 'does not know this button'],
-    ['an answer the command line does not take', ask('translate'), w => { w.answerFits = 120 }, 'could not hand it over'],
+    ['an answer that cannot be handed over', ask('translate'), w => { w.answerFits = 120 }, 'could not hand it over'],
   ]
   for (const [name, asked, set, why] of REFUSED) {
     test(`said on the phone: ${name}`, async ($, on) => {
@@ -10293,7 +10293,7 @@ describe('answering and chats from a phone', () => {
 
   for (const [name, said, want] of [
     ['an option', 'No', 'No'],
-    ['its number', '1', 'Yes (Recommended)'],
+    ['a number, which is no option\'s', '2', '2'],
     ['own words, quotes and lines kept', 'only "a"\nand $b; --moved — да', 'only "a"\nand $b; --moved — да'],
     ['a very long text', 'x'.repeat(20_000), 'x'.repeat(20_000)],
   ] as const) {
@@ -10343,6 +10343,20 @@ describe('answering and chats from a phone', () => {
     await w.clock.advance(60_000)
     await w.clock.settle()
     expect(told(w)[0]!.answer).toContain('Your answer went to the session that asked.\nLook on MG677R whether your answer is there')
+  })
+
+  test('two questions on one ticket answered at once: only the one whose note is lost hears of it', async ($, on) => {
+    const w = await open($, on, undefined, w => { w.hangs = /^jaira note MG677R answer: Merge/ })
+    const [other, shown] = [{ ...LOGO, id: 3, about: 'MG677R', aboutTitle: 'cache key', askedAt: 700_000 }, { ...SHOWN_LOGO, thread: 3, ticket: 'MG677R', askedAt: 700_000 }]
+    w.store.set(LIST, { threads: [MERGE, other], done: [] })
+    await press(w, reply('No'), reply('blue', shown))
+    expect(told(w).map(x => x.answer.includes('Look on MG677R')).sort()).toEqual([false, true])
+  })
+
+  test('a list longer than any command line arrives whole', async ($, on) => {
+    const w = await open($, on)
+    w.store.set(LIST, { threads: [{ ...MERGE, body: 'x'.repeat(200_000) }], done: [] })
+    expect(JSON.stringify(await listed(w)).length).toBeGreaterThan(200_000)
   })
 
   test('two answers at once: one counts, the other is told which', async ($, on) => {

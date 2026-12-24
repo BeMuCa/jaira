@@ -62,6 +62,8 @@ carries out what you decide there, and nothing of another project.
   says so, and the answer is kept in `~/.jaira/questions` on the computer.
 - A question that was answered at the computer meanwhile, or that reads
   differently by now, takes no answer, and the page says which.
+  If it changes while you are answering, **Send answer** waits until you press **I
+  have looked**. What you typed outlives a Lock.
 - **Explain all** on a ticket, and **Discuss** on one with an open question, start
   the chat the same button starts at the computer. The chat itself runs there,
   not on the phone.

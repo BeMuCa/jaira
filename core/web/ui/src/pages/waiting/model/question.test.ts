@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { listedAsks, phoneReplyOf } from '../../../../../../mod/builtin/jaira-cockpit/hooks/asks.ts';
-import { answerOf, questionKey, questionsIn, recommendedOf, replyText } from './question.ts';
+import { answerOf, drafted, draftOf, isChanged, looked, questionKey, questionsIn, recommendedOf, replyText } from './question.ts';
 
 const ASK = { thread: 1, title: 'cache key', ticket: 'MG677R', question: 'Merge "today"?', body: 'CI is green.\nOne note.', options: ['Yes (Recommended)', 'No'], askedAt: 900_000, askedBy: 'session' };
 const BARE = { thread: 2, title: 'Logo', question: 'Welches Logo — да?', options: [] };
@@ -14,7 +14,16 @@ test('a question arrives with all the pane shows of it, the recommended option t
 });
 
 test('the option picked is sent, else the words typed; an option gone since is not', () => {
-  assert.deepEqual([answerOf(merge!, 'No', 'later'), answerOf(merge!, undefined, ' later\n'), answerOf(merge!, 'Maybe', ''), answerOf(logo!, undefined, ' ')], ['No', 'later', '', '']);
+  assert.deepEqual([answerOf(merge!, { picked: 'No', typed: 'later', on: '' }), answerOf(merge!, { typed: ' later\n', on: '' }), answerOf(merge!, { picked: 'Maybe', typed: '', on: '' }), answerOf(logo!, { typed: ' ', on: '' })], ['No', 'later', '', '']);
+});
+
+test('a question that reads differently under an answer begun stops it until the person looked', () => {
+  const red = { ...merge!, ask: { ...merge!.ask, body: 'CI is red.' } };
+  assert.equal(questionKey(red), questionKey(merge!));
+  const begun = drafted(merge!, draftOf(merge!), { picked: 'No', typed: '' });
+  // Going on with it does not hide the change; an answer begun on the new text has none.
+  const on = drafted(red, begun, { typed: 'later' });
+  assert.deepEqual([isChanged(merge!, begun), isChanged(red, begun), isChanged(red, on), isChanged(red, looked(red, on)), isChanged(red, drafted(red, draftOf(merge!), { typed: 'x' }))], [false, true, true, false, false]);
 });
 
 test('what is signed is the question as shown, and the cockpit reads it back the same', () => {

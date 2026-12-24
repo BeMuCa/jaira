@@ -23,7 +23,7 @@ import {
   acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf,
   workerLines, type Who, type Role, type SessionRecord, type Tab,
 } from './sessions.ts'
-import { executeRefusal, fieldTexts, filterWords, overviewWords, t } from './texts.ts'
+import { executeRefusal, fieldTexts, filterWords, type Lost, overviewWords, t } from './texts.ts'
 import { kindOf, kindOfPress, type Outcome, ROUTE } from './triage.ts'
 import { answerNote, chosen, dialogAnswers, dialogQuestions, isAsShown, listedAsks, openLine, phoneReplyOf, questionsIn, recordOf, type Written } from './asks.ts'
 import { answer as answerThread, answeredBy, answeredLate, answerLine, askKey, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, filed, isSame, listThreads, moved, parseFiling, recent, seenBy, settled, tally, titled, untitled, watched, whenOf, type Ask, type Settled, type Thread } from './threads.ts'
@@ -1195,12 +1195,12 @@ async function movedFirst($: EngineInterface, what: string, id: string, to: stri
   await refreshBoard($)
 }
 
-// Who hears, beside the person here, what a press says: one that came from a
-// phone is answered there.
-const listeners = new Set<(text: string, isFailure: boolean) => void>()
+// Who hears, beside the person here, what a press says: a decision that came
+// from a phone is answered there.
+const listeners = new Set<(text: string) => void>()
 
 async function say($: EngineInterface, text: string): Promise<void> {
-  for (const hear of listeners) hear(text, false)
+  for (const hear of listeners) hear(text)
   await update($, noticeAtom, () => text)
   $.ui.toast(text)
 }
@@ -1237,7 +1237,7 @@ async function waitingTicket($: EngineInterface, id: string | null): Promise<Wai
 }
 
 async function fail($: EngineInterface, what: string, why: string): Promise<void> {
-  for (const hear of listeners) hear(`${t.failed(what)}: ${why}`, true)
+  for (const hear of listeners) hear(`${t.failed(what)}: ${why}`)
   await update($, noticeAtom, () => null)
   await show($, t.failed(what), why)
 }
@@ -1873,20 +1873,28 @@ async function parentArgs($: EngineInterface): Promise<string[]> {
 // of its own: the teamlead's chat is not where that conversation belongs.
 // Without Herdr this session is asked instead: Explain by a subagent, which
 // writes the same note a tab would; Discuss here, since a subagent cannot
-// talk with a person.
-async function openChat($: EngineInterface, id: string, kind: 'explain' | 'discuss', back = 'in-progress'): Promise<void | 'hold'> {
+// talk with a person. hear gets what became of the press.
+async function openChat($: EngineInterface, id: string, kind: 'explain' | 'discuss', back = 'in-progress', hear: (text: string, isOpened: boolean) => void = () => {}): Promise<void | 'hold'> {
   const what = `${kind === 'explain' ? t.explain : t.discuss} ${id}`
-  if (!board) return fail($, what, t.noBoard)
+  const failed = (why: string) => {
+    hear(`${t.failed(what)}: ${why}`, false)
+    return fail($, what, why)
+  }
+  const told = (text: string) => {
+    hear(text, true)
+    return say($, text)
+  }
+  if (!board) return failed(t.noBoard)
   // One chat at a time on a ticket a chat holds a copy for: that chat removes
   // the copy when it ends, from under any other chat still writing there —
   // held until the copy was looked at, a minute after the chat was done.
   const holder = [...chats].find(([l, c]) => l.startsWith(`${id}/`) && c.copy !== undefined)
-  if (holder !== undefined) return fail($, what, t.chatHoldsCopy(id, holder[0].split('/')[1] === 'explain' ? t.explain : t.discuss))
+  if (holder !== undefined) return failed(t.chatHoldsCopy(id, holder[0].split('/')[1] === 'explain' ? t.explain : t.discuss))
   // The chat writes its note onto the ticket, which a file on the ref alone
   // or older than the ref refuses: pulled first, as for Accept (76ERHH). A
   // refused pull stops the press; it never steals.
   const here = await ticketHere($, board, id)
-  if (!here.ok) return fail($, what, here.why)
+  if (!here.ok) return failed(here.why)
   const { dir } = here
   const label = `${id}/${kind}`
   // A copy pulled into the main checkout is the chat's to remove, as its last
@@ -1896,14 +1904,14 @@ async function openChat($: EngineInterface, id: string, kind: 'explain' | 'discu
   const opened = async () => chats.set(label, { since: await $.clock.now(), copy })
   if ((await herdr($)) === undefined) {
     await opened()
-    await say($, kind === 'explain' ? t.explainAsked(id) : t.discussHere(id))
+    await told(kind === 'explain' ? t.explainAsked(id) : t.discussHere(id))
     void wake($, kind === 'explain' ? t.explainBySubagent(id, dir, copy) : t.discussInThisChat(id, dir, back, copy))
     return 'hold'
   }
   const script = await spawnScript($)
   if (script === undefined) {
     await here.leave()
-    return fail($, what, t.noSpawn)
+    return failed(t.noSpawn)
   }
   // A Discuss chat sends its decision to this session.
   // It moves the ticket back to the lane Give back would (backLaneOf): a
@@ -1927,9 +1935,9 @@ async function openChat($: EngineInterface, id: string, kind: 'explain' | 'discu
       chats.delete(label)
       await here.leave()
     }
-    return fail($, what, (r?.stderr || r?.stdout || 'spawn.sh did not run').trim())
+    return failed((r?.stderr || r?.stdout || 'spawn.sh did not run').trim())
   }
-  await say($, t.opened(id))
+  await told(t.opened(id))
 }
 
 // '+N more' opens every waiting ticket in the band, with its buttons; the
@@ -2521,9 +2529,15 @@ async function answerPhone($: EngineInterface, dir: string, ask: PhoneAsk): Prom
   } catch (e) {
     said = { ok: false, answer: t.phoneAskBroke(oneLine(e instanceof Error ? e.message : String(e))) }
   }
-  const tell = ({ ok, answer }: PhoneAnswer) => jaira($, dir, ['web', 'asks', 'done', ask.id, ...(ok ? ['--ok'] : []), `--answer=${answer}`])
-  // An answer too long for a command line, on Windows: said, not left open.
-  if (!(await tell(said)).ok) await tell({ ok: false, answer: t.phoneAnswerLost })
+  // By stdin: a list of questions may be longer than a command line.
+  const tell = async ({ ok, answer }: PhoneAnswer) => {
+    try {
+      return (await $.process.run(['jaira', 'web', 'asks', 'done', ask.id, ...(ok ? ['--ok'] : []), '--answer=-'], { cwd: dir, stdin: answer, timeoutMs: 30_000 })).exitCode === 0
+    } catch {
+      return false
+    }
+  }
+  if (!(await tell(said))) await tell({ ok: false, answer: t.phoneAnswerLost })
 }
 
 // The ticket an ask is about, as the band has it now.
@@ -2564,21 +2578,17 @@ async function answerFromPhone($: EngineInterface, { text }: PhoneAsk): Promise<
   const reply = phoneReplyOf(text)
   if (reply === undefined) return { ok: false, answer: t.phoneAskUnread }
   const key = askKey(reply.ask)
-  const { value: went, said } = await overheard(reply.ask.ticket, async () => {
-    const [a] = await change($, ts => (asksOf(ts).some(a => isAsShown(a, reply.ask)) ? answerThread(ts, new Set([key]), turn) : ts), 'answered', new Map([[key, reply.answer]]))
-    if (a === undefined) return undefined
-    const reached = await reachOne($, a, answerLine(a, a.answer!), true)
-    // Until it is on the ticket, or was said not to be.
-    await noting
-    return reached
-  })
-  if (went === undefined) {
+  // As written: the page numbers no options, and says word for word what it sends.
+  const [a] = await change($, ts => (asksOf(ts).some(x => isAsShown(x, reply.ask)) ? answerThread(ts, new Set([key]), turn) : ts), 'answered', new Map([[key, reply.answer]]), true)
+  if (a === undefined) {
     if (asksOf(threads).some(x => askKey(x) === key)) return { ok: false, answer: t.phoneAskChanged }
     const before = done.find(x => askKey(x) === key)?.answer
     return { ok: false, answer: before === undefined ? t.askGone : t.askAnswered(before) }
   }
+  const went = await reachOne($, a, answerLine(a, a.answer!), true)
   const where = went.to === 'asker' ? t.askSent : went.to === 'here' ? t.phoneAskHere(went.why) : t.phoneAskNowhere
-  const noted = said.length > 0 ? said.map(x => x.text) : reply.ask.ticket !== undefined ? [t.phoneAskNoted(reply.ask.ticket)] : []
+  const lost = await notes.get(a)
+  const noted = a.ticket === undefined ? [] : [lost ?? t.phoneAskNoted(a.ticket)]
   return { ok: went.to !== 'nobody', answer: [where, ...noted].join('\n') }
 }
 
@@ -2587,25 +2597,9 @@ async function chatFromPhone($: EngineInterface, { ticket }: PhoneAsk, kind: 'ex
   const w = await askedAbout($, ticket)
   if (w === undefined) return { ok: false, answer: t.phoneAskGone(ticket) }
   if (kind === 'discuss' && w.question === '') return { ok: false, answer: t.phoneNoQuestion(w.id) }
-  let ran = false
-  const { said } = await overheard(w.id, () => once($, w.id, () => {
-    ran = true
-    return openChat($, w.id, kind, w.backTo)
-  }))
-  if (!ran) return { ok: false, answer: t.phoneChatBusy(w.id) }
-  return { ok: said.length > 0 && !said.some(x => x.isFailure), answer: said.map(x => x.text).join('\n') }
-}
-
-// What a press says about a ticket while it is carried out.
-async function overheard<T>(id: string | undefined, press: () => Promise<T>): Promise<{ value: T; said: { text: string; isFailure: boolean }[] }> {
-  const said: { text: string; isFailure: boolean }[] = []
-  const hear = (text: string, isFailure: boolean) => { if (id !== undefined && text.includes(id)) said.push({ text, isFailure }) }
-  listeners.add(hear)
-  try {
-    return { value: await press(), said }
-  } finally {
-    listeners.delete(hear)
-  }
+  let said: PhoneAnswer = { ok: false, answer: t.phoneChatBusy(w.id) }
+  await once($, w.id, () => openChat($, w.id, kind, w.backTo, (answer, ok) => { said = { ok, answer } }))
+  return said
 }
 
 async function clearQuestion($: EngineInterface, dir: string, id: string): Promise<void> {
@@ -3370,13 +3364,13 @@ async function commit($: EngineInterface, f: (l: List, now: number) => List): Pr
 // how: what settled them; answers: the person's words, by askKey. A question
 // asked or settled is recorded, and an answer noted on its ticket. Answers
 // what it settled.
-async function change($: EngineInterface, f: (ts: Thread[], now: number) => Thread[], how?: Settled, answers?: ReadonlyMap<string, string>): Promise<Ask[]> {
+async function change($: EngineInterface, f: (ts: Thread[], now: number) => Thread[], how?: Settled, answers?: ReadonlyMap<string, string>, isAsWritten = false): Promise<Ask[]> {
   let over: Ask[] = []
   const { before, after } = await commit($, (l, now) => {
     const next = f(l.threads, now)
     over = []
     if (next.length === l.threads.length && next.every((x, i) => x === l.threads[i])) return l
-    over = settled(l.threads, next, now, how, answers)
+    over = settled(l.threads, next, now, how, answers, isAsWritten)
     return { threads: next, done: recent([...over, ...l.done], now) }
   })
   if (after === before) return over
@@ -3466,19 +3460,32 @@ async function record($: EngineInterface, a: Ask): Promise<void> {
   }
 }
 
-// An answer goes onto the ticket it is about, wherever it was given.
+// An answer goes onto the ticket it is about, wherever it was given. notes has
+// the line that says why one did not.
 // One after the other, and nobody waits: a note may pull the ticket first.
-let noting: Promise<void> = Promise.resolve()
+let noting: Promise<unknown> = Promise.resolve()
+const notes = new WeakMap<Ask, Promise<string | undefined>>()
 function noteAnswers($: EngineInterface, asks: readonly Ask[]): void {
-  for (const a of asks) if (a.answer !== undefined) noting = noting.then(() => noteAnswer($, a)).catch(() => undefined)
+  for (const a of asks) {
+    if (a.answer === undefined) continue
+    const noted = noting.then(() => noteAnswer($, a)).catch(e => (a.ticket === undefined ? undefined : t.answerNotNoted(a.ticket, { why: String(e), isUnknown: true })))
+    notes.set(a, noted)
+    noting = noted
+  }
 }
-async function noteAnswer($: EngineInterface, a: Ask): Promise<void> {
-  if (!board || a.ticket === undefined) return
+async function noteAnswer($: EngineInterface, a: Ask): Promise<string | undefined> {
+  if (!board || a.ticket === undefined) return undefined
+  const { ticket } = a
+  const lost = async (why: Lost) => {
+    const line = t.answerNotNoted(ticket, why)
+    await say($, line)
+    return line
+  }
   const here = await ticketHere($, board, a.ticket)
-  if (!here.ok) return say($, t.answerNotNoted(a.ticket, here))
+  if (!here.ok) return lost(here)
   try {
     const noted = await jaira($, here.dir, ['note', a.ticket, answerNote(a)])
-    if (!noted.ok) await say($, t.answerNotNoted(a.ticket, noted))
+    return noted.ok ? undefined : await lost(noted)
   } finally {
     await here.leave()
   }

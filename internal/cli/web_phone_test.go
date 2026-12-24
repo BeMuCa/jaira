@@ -252,9 +252,13 @@ func TestAnAskReachesTheCockpitAndItsAnswerOnlyAnUnlockedPage(t *testing.T) {
 	if again := take(); again != nil {
 		t.Fatalf("taken twice: %v", again)
 	}
-	b.cli("web", "asks", "done", id, "--ok", `--answer={"Mine":"-- Meins"}`)
-	if got := look(); got.State != phone.Done || !got.OK || got.Answer != `{"Mine":"-- Meins"}` {
-		t.Fatalf("answer = %+v", got)
+	// By stdin, and longer than one argument may be.
+	answer := `{"Mine":"-- Meins"}` + strings.Repeat("x", 200_000)
+	if out, err := runCLIStdin(t, b.dir, answer, "web", "asks", "done", id, "--ok", "--answer=-"); err != nil {
+		t.Fatalf("done: %v\n%s", err, out)
+	}
+	if got := look(); got.State != phone.Done || !got.OK || got.Answer != answer {
+		t.Fatalf("answer = %v %v, %d bytes", got.State, got.OK, len(got.Answer))
 	}
 	r := httptest.NewRequest("GET", "/api/phone", nil)
 	r.Host = phoneHost
