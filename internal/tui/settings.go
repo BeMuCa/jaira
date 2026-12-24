@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -296,19 +297,17 @@ func (s *settingsScreen) switchDispatch() string {
 }
 
 // nextModelChoice is the entry an agent's model steps on to: the first choice
-// when the file names none, the one after the current choice, and no entry
-// (keep=false) after the last choice. A value written by hand that is none of
-// the choices steps to no entry too, the default.
-func nextModelChoice(now settings.AgentModel, set bool) (next settings.AgentModel, keep bool) {
-	if !set {
-		return settings.ModelChoices[0], true
+// from none, else the one after now, and none after the last choice or from a
+// value written by hand that is none of them.
+func nextModelChoice(now settings.AgentModel) settings.AgentModel {
+	i := slices.Index(settings.ModelChoices, now)
+	switch {
+	case now.Model == "":
+		return settings.ModelChoices[0]
+	case i < 0 || i+1 == len(settings.ModelChoices):
+		return settings.AgentModel{}
 	}
-	for i, c := range settings.ModelChoices {
-		if c == now && i+1 < len(settings.ModelChoices) {
-			return settings.ModelChoices[i+1], true
-		}
-	}
-	return settings.AgentModel{}, false
+	return settings.ModelChoices[i+1]
 }
 
 // stepModel moves one agent's model on to the next of its choices and saves at
@@ -320,9 +319,8 @@ func (s *settingsScreen) stepModel(key string, machine bool) string {
 	switch {
 	case machine:
 		_, err = settings.Update(func(cur *settings.Settings) {
-			now, set := cur.Models[key]
-			next, keep := nextModelChoice(now, set)
-			if !keep {
+			next := nextModelChoice(cur.Models[key])
+			if next.Model == "" {
 				delete(cur.Models, key)
 				return
 			}
@@ -335,9 +333,7 @@ func (s *settingsScreen) stepModel(key string, machine bool) string {
 		return settingsActionNone
 	default:
 		board, _ := settings.BoardModels(s.root)
-		now, set := board[key]
-		next, _ := nextModelChoice(now, set)
-		err = settings.SetBoardModel(s.root, key, next)
+		err = settings.SetBoardModel(s.root, key, nextModelChoice(board[key]))
 	}
 	s.modelErr, s.modelErrKey = "", ""
 	if err != nil {

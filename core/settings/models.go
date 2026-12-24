@@ -156,6 +156,12 @@ const modelsHeader = `# The model and effort jaira starts this project's agents 
 // nothing but jaira's own header left in it is removed.
 func SetBoardModel(root, key string, m AgentModel) error {
 	path := BoardModelsPath(root)
+	// Two settings screens may each write a line of their own at once.
+	unlock, err := ticket.LockFile(path + ".lock")
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	b, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return err

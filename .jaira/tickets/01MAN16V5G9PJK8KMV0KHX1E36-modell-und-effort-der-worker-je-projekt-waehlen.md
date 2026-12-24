@@ -1,7 +1,7 @@
 ---
 id: 01MAN16V5G9PJK8KMV0KHX1E36
 title: "Modell und Effort der Worker je Projekt waehlen, mit eigener Einstellung im Board"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,7 +20,7 @@ related: []
 follows: 01M658C7SP4V29E95574CXH98W
 commits: []
 created-at: 2026-12-24T22:02:09Z
-updated-at: 2026-12-24T22:47:46Z
+updated-at: 2026-12-24T23:04:38Z
 updated-by: Sascha
 claimed-by: NVV6MG-1648297
 claimed-at: 2026-12-24T22:02:49Z
@@ -28,6 +28,8 @@ outcome-what: "feat/CXH98W-models merged with its authors; .jaira/models (kind, 
 outcome-why: A project could not run its workers on another model without changing every project on the machine
 outcome-resolves: "worker sonnet in one project's .jaira/models starts its workers on sonnet and the review on strong or the account default; every other project has no entry and starts as before. Checked: bad and dangerous values, CRLF, byte order mark, wrong JSON shapes, a broken settings.json. Open for a person: the real tab started on sonnet"
 executed-by: opus-5-6 medium
+review-summary: none
+review-gaps: "nextModelChoice lost its second return value and one of its loops (internal/tui/settings.go); Berk's DefaultModels and his tests of them went with the decision of 2026-12-24. Left: the two guards on the model name, in settings and in spawn.sh, because the script also runs against an older jaira"
 ---
 
 # Modell und Effort der Worker je Projekt waehlen, mit eigener Einstellung im Board
@@ -50,7 +52,7 @@ executed-by: opus-5-6 medium
   proof: TestRolesListAndValidateReadTheBoardModels (internal/cli/models_test.go); docs/COMMANDS.md 'Which model the agents start on'; core/release/notes/HX1E36.md
 - [ ] seen by a person: in einem Projekt sonnet gesetzt, der Worker dort startet mit sonnet, in einem anderen Projekt nicht
 - [x] input classes covered by tests: no file, empty file, comments, CRLF and byte order mark, unknown entry, entry named twice, bad model (shell characters, leading dash), bad effort, a settings.json whose models has the wrong shape loses no other setting
-  proof: core/settings/models_test.go TestModelsNothingConfigured, TestModelsBoardBeforeMachine (byte order mark, CRLF, comments), TestModelsRejectBadValues, TestModelsOfAnyShapeKeepTheOtherSettings
+  proof: core/settings/models_test.go TestModelsNothingConfigured, TestModelsBoardBeforeMachine (byte order mark, CRLF, comments), TestModelsRejectBadValues, TestModelsOfAnyShapeKeepTheOtherSettings, TestSetBoardModelTwoWritersAtOnce
 
 ## Options
 
@@ -85,3 +87,6 @@ executed-by: opus-5-6 medium
 - **2026-12-24 22:29 · Sascha** — part one (73d372646) is on origin/feat/hx1e36. Its first test run: core/settings, core/role (spawn.sh), core/shipped, core/release, wintrap green; internal/cli red in one test only, TestRolesListAndValidateReadTheBoardModels, whose assertion was wrong (validate exits 3 over the bare test ticket; the bad_models line it looks for was there). Corrected in the worktree, second run waits in the queue.
 - **2026-12-24 22:35 · Sascha** — waiting: tests of the settings screen and of core/role through heavy (background runs of this session) since 22:35
 - **2026-12-24 22:35 · Sascha** — teamlead 2026-12-24 22:40: probed part one at 73d372646 in two scratch repos with a built binary and spawn.sh of the branch: .jaira/models 'worker sonnet high / strong opus' starts the worker as 'Sonnet 5.6 with high effort' and review resolves to opus; without the file the worker starts on the account default; 'worker x;rm high' is ignored and reported by jaira validate. Not probed: a full worker run through the lanes with the review handed to opus.
+- **2026-12-24 22:48 · Sascha** — b139521ce was pushed before its core/role run was read: that run of the whole package hit go test's 10 minute limit on the loaded machine (no failed assertion seen in what was kept of the log). The affected tests run again in two parts; not green until that is noted here.
+- **2026-12-24 22:48 · Sascha** — critique: read the whole diff against upstream/master, nothing sends it back. Weighed and let stand: a second reader beside ChatModelFor (one line there, four keyed entries here); modelName now refuses a leading dash for the chat model too, the same command line.
+- **2026-12-24 23:04 · Sascha** — core/role green in two parts (Spawn|Chat; Model|Shipped|Skill|Role|Install), core/settings, internal/tui Settings|NewTickets, internal/cli ForLane|RolesList|MoveNotes green: b139521ce had no failing test, its red run was the 10 minute limit. SetBoardModel now takes the store's lock: two settings screens could lose each other's line.

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/settings"
@@ -153,5 +154,28 @@ func TestSetBoardModelKeepsTheOtherLines(t *testing.T) {
 	}
 	if got, want := read(), "# ours\nstrong opus\ncheap haiku\n"; got != want {
 		t.Errorf("added: %q, want %q", got, want)
+	}
+}
+
+// Writers at the same moment, one per kind: every line arrives, and no lock
+// file stays beside the tickets.
+func TestSetBoardModelTwoWritersAtOnce(t *testing.T) {
+	root := boardWithModels(t, "")
+	var wg sync.WaitGroup
+	for _, key := range settings.ModelKeys {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := settings.SetBoardModel(root, key, settings.AgentModel{Model: "sonnet"}); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+	if m, bad := settings.BoardModels(root); len(m) != len(settings.ModelKeys) || len(bad) != 0 {
+		t.Errorf("after four writers: %v %q", m, bad)
+	}
+	if _, err := os.Stat(settings.BoardModelsPath(root) + ".lock"); !os.IsNotExist(err) {
+		t.Errorf("the lock file stays: %v", err)
 	}
 }
