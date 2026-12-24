@@ -2303,7 +2303,7 @@ async function openAcceptance($: EngineInterface, w: Waiting): Promise<void> {
   // person can tick is checked there, not while the work still asks.
   const seen = json === undefined || waitsForAnswer(w) ? [] : seenItemsOf(json)
   await update($, seenAtom, () => (seen.length === 0 ? null : { id: w.id, items: seen }))
-  await update($, storyAtom, () => ({ id: w.id, ...(story !== undefined ? { story } : {}), ...(language !== undefined ? { language } : {}), ...(returned !== undefined ? { returned } : {}), ...(json !== undefined ? { turn: turnOf(json, w.questionLanes) } : {}), release: [], pr: false }))
+  await update($, storyAtom, () => ({ id: w.id, ...(story !== undefined ? { story } : {}), ...(language !== undefined ? { language } : {}), ...(returned !== undefined ? { returned } : {}), ...(json !== undefined ? { turn: turnOf(json, w.questionLanes ?? []) } : {}), release: [], pr: false }))
   const opened = await $.ui.open({ id: ACCEPTANCE, title: t.acceptanceOf(w.id), focus: true, closeOnEscape: true })
   if (!opened.isPlaced) return fail($, t.acceptanceOf(w.id), t.noRoom)
   // The rest fills in while the pane is up, outside the row's lock: Execute
@@ -2545,7 +2545,7 @@ async function carryOutForPhone($: EngineInterface, d: PhoneDecision, share: num
           await say($, t.phoneDecided(w.id))
           said.length = 0
           await carryOut($, w, { items, seen, typed: d.typed, canType: true }, share, async (why, reason) => put(why, reason), async how => {
-            moved = { kind: how, from: w.lane, to: (how === 'accepted' ? w.acceptTo : w.backTo) ?? '', round: turnOf(json, w.questionLanes).round }
+            moved = { kind: how, from: w.lane, to: (how === 'accepted' ? w.acceptTo : w.backTo) ?? '', round: turnOf(json, w.questionLanes ?? []).round }
             await tell(t.phoneMoved(w.id, w.lane), [{ kind: 'finishing' }])
             onMoved()
             await closeAcceptance($, w.id)

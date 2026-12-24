@@ -1341,7 +1341,9 @@ export function returnedOf(showJson: string, isOldVerdict: boolean): Returned | 
 // nothing out of one of questionLanes counts. The work's own rounds (Story.round)
 // count every loop of the agents and are another number.
 export type Turn = { round: number; lastBack: string }
-const PERSON_BACK = /^(?:Given back|sent back to \S+) from ([^\s:]+)[^:\n]*:\s*/
+// Also as a person types it: a name and time in brackets, a dash for the colon.
+// core/move (givenBack) reads the same notes.
+const PERSON_BACK = /^(?:Given back|sent back to \S+) from ([^\s:(),]+)\s*(?:\([^)\n]*\))?\s*[:,–—-]?\s*/
 
 export function turnOf(showJson: string, questionLanes: readonly string[]): Turn {
   const reasons = notesIn(showJson).flatMap(([first = '', ...rest]) => {
