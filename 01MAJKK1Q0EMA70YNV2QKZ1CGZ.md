@@ -1,7 +1,7 @@
 ---
 id: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
 title: "jaira web: Execute auf der Handy-Seite, mit Face ID unterschrieben und vom Cockpit ausgefuehrt"
-status: review
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T00:39:39Z
+updated-at: 2026-12-24T00:39:43Z
 updated-by: Sascha
 claimed-by: NX2CFP-1920988
 claimed-at: 2026-12-24T00:35:28Z
@@ -30,8 +30,8 @@ outcome-what: "Auf /waiting kann ein registriertes Handy entscheiden: ok/fix/tic
 outcome-why: Am Handy konnte man wartende Tickets nur lesen; ein blosser Knopf haette auch einem Agenten gehoert.
 outcome-resolves: "DoD 1-7: siehe Proofs. Geprueft: Nebenlaeufigkeit (12 gleichzeitige Cockpits, eines bekommt sie), Fehlerwege (Cockpit stirbt mittendrin: 'unclear', nie doppelt), ungewoehnliche Eingaben (Pfad als Id, fremde Notizen, kaputte Schluessel), Rechte (Herkunft, Host, Unterschrift, Terminal fuer phone add). Ganzer Weg in Chrome mit virtuellem Authenticator: 24 Pruefungen gruen. Offen: echtes Face ID auf dem iPhone."
 review-summary: "Full review of 061a8fb4a..a3184f4f9. /waiting of jaira web gets ok / fix / ticket per review note, a text field and Execute. A phone is registered with a one-time code from a terminal (5 minutes, 5 tries). Face ID then signs a session key the browser cannot hand out, valid 12 hours; that key signs each decision together with the ticket id, its commit, a fingerprint of the whole ticket and every choice. The server checks both signatures and that the ticket is unchanged, and files the decision; 'jaira web decisions take' marks it taken under a lock, checks everything again and hands it to one cockpit, which runs the same code as its own Execute button and writes the result back for the page. The page takes its preselection, summary line and refusals from the cockpit's own functions. Without --allow-host no phone path accepts anything."
-round: 3
-back-from: testing
+round: 4
+back-from: review
 back-by: lane
 back-count: 1
 review-gaps: |-
