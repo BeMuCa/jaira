@@ -20,7 +20,7 @@ related: []
 follows: 01M658C7SP4V29E95574CXH98W
 commits: []
 created-at: 2026-12-24T22:02:09Z
-updated-at: 2026-12-24T23:12:46Z
+updated-at: 2026-12-24T23:26:00Z
 updated-by: Sascha
 claimed-by: NVV6MG-1648297
 claimed-at: 2026-12-24T22:02:49Z
@@ -31,11 +31,11 @@ executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "round 2, the fix since b23dd14b4: nothing to remove; SetMachineModel and SetBoardModel stay two functions, one edits JSON, the other lines with comments. Round 1: nextModelChoice lost its second return value; the two guards on the model name stay, in settings and in spawn.sh, because the script also runs against an older jaira"
 test-verdict: "pass: affected tests green (core/settings, core/shipped, wintrap, core/role in two parts, internal/tui Settings|NewTickets, internal/cli ForLane|RolesList|MoveNotes), builds for Linux and Windows; DoD 1-7 and 9 checked in the tree; two scratch projects: 'worker sonnet high' in one gives its worker sonnet, the other keeps the account default; a flag as model name and an unreadable file give the account default and a bad_models warning; four writers at once all land; claude --model sonnet --effort high starts on claude-sonnet-5-6. Not run: the whole internal/cli and internal/tui suites (tests: affected). DoD 8, a real worker tab, is the person's"
-hunt-verdict: "fail: bughunt done at b23dd14b4, 3 change: worked: notes push findings out of --brief, unreadable models entries are deleted on save, an unknown tier follows the worker"
-round: 2
+hunt-verdict: "fail: bughunt done at e21aace41, 2 change, 1 blocker: move --executed-by panics where the ticket's lane is not installed"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Modell und Effort der Worker je Projekt waehlen, mit eigener Einstellung im Board
@@ -104,3 +104,10 @@ back-count: 1
 - **2026-12-24 23:07 · Sascha** — bughunt: done at b23dd14b4 - 3 findings (3 change, 0 pre-existing) in 21 files, first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/CXH98W.md core/release/notes/HX1E36.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/spawnmodel_test.go core/settings/models.go core/settings/models_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 docs/AGENTS.md docs/COMMANDS.md internal/cli/flow.go internal/cli/models_test.go internal/cli/roles.go internal/cli/validate.go internal/tui/settings.go internal/tui/settings_test.go
 - **2026-12-24 23:08 · Sascha** — testing: back for all three hunt findings. The tier one breaks definition of done 4 (the review on the worker's model), the brief one takes the findings from explain and discuss; the settings.json one is an edge that rides along.
 - **2026-12-24 23:08 · Sascha** — hunt findings closed at the cause: a worked: note is left only on the way out of an agent's lane and never fills --brief; the models entry of settings.json is kept raw like server, a step changes its own kind only; a tier that is neither strong nor cheap has no model and says so in model_source, instead of following the worker. Affected tests run now.
+- **2026-12-24 23:12 · Sascha** — waiting: bug hunt round 2 (subagent of this session) since 23:12
+- **2026-12-24 23:14 · Sascha** — bughunt: change: blocker: internal/cli/flow.go:229 - class: jaira move with an executed-by value (flag --executed-by, or "executed_by" in the --from-lane JSON) on a ticket whose current lane is not installed on its board: "from, _ := env.Lanes.Get(t.Status)" is nil there and from.Agentic panics, before the gate can refuse or --force can override; without executed-by the same move answers properly. example: status gone-lane, "move <id> --to in-progress --executed-by \"sonnet high\"" with and without --force dies with a nil pointer dereference instead of the refusal "unrecognized lane", nothing is moved; ran: on a scratch board (exit 2, SIGSEGV at flow.go:229; the same move without --executed-by --force: exit 0); blame: e21aace41
+- **2026-12-24 23:14 · Sascha** — bughunt: change: internal/cli/tickets.go:977 - class: a note written by a person or an agent with jaira note that begins with "worked: " is taken for the note of a move, because only the prefix is compared and not the shape "worked: <lane> on <model>"; it is left out of notes_last in show --brief, so the explain and discuss chats never see it. example: "worked: only after raising the timeout to 30s; without it the push hangs" gives notes_last [] with notes_total 1; ran: jaira note + jaira show --brief on a scratch board (exit 0, note missing); blame: e21aace41
+- **2026-12-24 23:14 · Sascha** — hunt report: 2 findings, both change, 1 of them a blocker, both notes on HX1E36 | read whole: internal/cli/tickets.go (new to the list); read as a diff since b23dd14b4: core/settings/models.go, models_test.go, settings.go, docs/COMMANDS.md, internal/cli/flow.go, models_test.go, internal/tui/settings.go; the other files of the list have no change since | not checked: a real agent started through spawn.sh, and the settings screen in a live terminal
+- **2026-12-24 23:14 · Sascha** — bughunt: done at e21aace41 - 2 findings (2 change, 0 pre-existing) in 22 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/CXH98W.md core/release/notes/HX1E36.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/spawnmodel_test.go core/settings/models.go core/settings/models_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 docs/AGENTS.md docs/COMMANDS.md internal/cli/flow.go internal/cli/models_test.go internal/cli/roles.go internal/cli/tickets.go internal/cli/validate.go internal/tui/settings.go internal/tui/settings_test.go
+- **2026-12-24 23:21 · Sascha** — decision (Alex 2026-12-24 23:10, through the teamlead): to signoff tonight for 0.7.0; every edge a hunt or review names is fixed, not left open; limits stay limits; every commit is pushed. Definition of done 8 stays open for a person: a real worker tab on sonnet in one project
+- **2026-12-24 23:25 · Sascha** — optimize round 3: nothing to remove in the fix since e21aace41; review-gaps stands

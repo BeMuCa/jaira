@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -96,6 +97,8 @@ func TestMoveNotesWhichModelWorkedTheLane(t *testing.T) {
 		}
 	}
 	run("note", h, "critique: the finding")
+	run("note", h, "worked: only after raising the timeout, on a slow line")
+	run("note", h, "worked: review on two lines\nof a person's own")
 	const by = "sonnet-5-6 high"
 	run("move", h, "--to", "in-progress", "--force", "--executed-by", by)
 	for range 4 {
@@ -103,11 +106,36 @@ func TestMoveNotesWhichModelWorkedTheLane(t *testing.T) {
 		run("move", h, "--to", "in-progress", "--force")
 	}
 	body := jsonCLI(t, dir, "show", h)["body"].(string)
-	if n := strings.Count(body, "worked: in-progress on "+by); n != 4 || strings.Count(body, "worked: ") != 4 {
-		t.Errorf("want four notes, all for in-progress:\n%s", body)
+	if n := strings.Count(body, "worked: in-progress on "+by); n != 4 || strings.Count(body, "worked: ") != 6 {
+		t.Errorf("want four notes of a move, all for in-progress:\n%s", body)
 	}
 	out, err := runCLI(t, dir, "show", h, "--brief")
-	if err != nil || !strings.Contains(out, "critique: the finding") || strings.Contains(out, "worked: ") {
-		t.Errorf("the brief does not carry the finding alone: %v\n%s", err, out)
+	if err != nil || !strings.Contains(out, "critique: the finding") || strings.Contains(out, by) ||
+		!strings.Contains(out, "only after raising") || !strings.Contains(out, "of a person's own") {
+		t.Errorf("the brief does not carry the three notes and no move's: %v\n%s", err, out)
+	}
+}
+
+// A ticket in a lane its board does not have moves with --executed-by as it
+// does without: refused by the gate, or taken along by --force.
+func TestMoveWithExecutedByOutOfALaneThatIsNotInstalled(t *testing.T) {
+	lanesTestCatalogue(t)
+	t.Setenv("JAIRA_DEFAULT_BOARD", filepath.Join(t.TempDir(), "none.md"))
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	dir, h := newModeTicket(t)
+	path := jsonCLI(t, dir, "show", h)["path"].(string)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := regexp.MustCompile(`(?m)^status: .*$`).ReplaceAll(b, []byte("status: gone-lane"))
+	if err := os.WriteFile(path, gone, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, dir, "move", h, "--to", "in-progress", "--executed-by", "sonnet high"); err == nil {
+		t.Errorf("the gate let it pass:\n%s", out)
+	}
+	if out, err := runCLI(t, dir, "move", h, "--to", "in-progress", "--executed-by", "sonnet high", "--force"); err != nil {
+		t.Errorf("--force: %v\n%s", err, out)
 	}
 }
