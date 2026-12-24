@@ -199,7 +199,7 @@
     if (a.kind === 'questions' && a.state === 'done') {
       questions = questionsIn(a.answer);
       for (const q of questions) drafts[questionKey(q)] ??= draftOf(q);
-      for (const { key, answer } of leftOver(drafts, questions)) if (answer === '') delete drafts[key];
+      for (const { key, kept } of leftOver(drafts, questions)) if (kept.length === 0) delete drafts[key];
     }
     // What arrived is no draft any more.
     const sent = sentAnswers[key];
@@ -219,7 +219,7 @@
   let sentAnswers = $state<Record<string, Question>>({});
   const answerKey = (q: Question) => keyOf('answer', '', questionKey(q));
   const gone = $derived(Object.entries(sentAnswers).filter(([key]) => asks[key] && !questions?.some((q) => answerKey(q) === key)).reverse());
-  const left = $derived(questions ? leftOver(drafts, questions).filter((x) => x.answer !== '' && asks[keyOf('answer', '', x.key)]?.state !== 'asking') : []);
+  const left = $derived(questions ? leftOver(drafts, questions).filter((x) => x.kept.length > 0 && asks[keyOf('answer', '', x.key)]?.state !== 'asking') : []);
   function send(q: Question, answer: string) {
     sentAnswers[answerKey(q)] = q;
     void ask('answer', '', questionKey(q), replyText(q, answer));
@@ -368,10 +368,10 @@
       {#each gone.slice(0, DECIDED_SHOWN) as [key, q] (key)}
         <p class="decided" class:warn={asks[key]!.state === 'failed'} role="status"><b>{q.ask.ticket ?? NO_TICKET}</b> {q.ask.question}: {asks[key]!.state === 'asking' ? 'your answer is on its way…' : asks[key]!.answer}</p>
       {/each}
-      {#each left as { key, ask, answer } (key)}
+      {#each left as { key, ask, kept } (key)}
         <div class="decided warn" role="status">
           <b>{ask.ticket ?? NO_TICKET}</b> {ask.question}: this question is no longer open in these words. Your answer to it is not known to have arrived:
-          <p class="kept">{answer}</p>
+          {#each kept as words, i (i)}<p class="kept">{words}</p>{/each}
           <button class="again" onclick={() => delete drafts[key]}>Discard it</button>
         </div>
       {/each}

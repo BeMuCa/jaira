@@ -1,7 +1,7 @@
 ---
 id: 01MAKHBB6NQHJKNMGA72WKMZ1K
 title: "jaira web: Overview des Cockpits am Handy - Worker, Queue, Pull Requests, Log und Berichte"
-status: critique
+status: review
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -25,7 +25,7 @@ related:
 follows: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
 commits: []
 created-at: 2026-12-24T08:05:45Z
-updated-at: 2026-12-24T13:58:16Z
+updated-at: 2026-12-24T14:25:55Z
 updated-by: Sascha
 claimed-by: NVV6MG-3186496
 claimed-at: 2026-12-24T12:31:35Z
@@ -33,12 +33,13 @@ outcome-what: "Overview auf /waiting#overview: Workers, Queue, Pull requests, Lo
 outcome-why: "Welche Worker laufen und was ansteht, war nur am Rechner zu sehen; die drei Befunde des ersten bug hunt"
 outcome-resolves: "DoD 1-8 mit Belegen; 9 schaut eine Person an"
 review-summary: none
-review-gaps: "stand() ohne den ungenutzten Parameter; readBoards, agentsOf, reportsIn, overviewOf, prsOf, workersOf werden gerufen, nichts nachgebaut; das Lesen der workers-Zahlen ist zwischen Werkzeug und Handy geteilt (standsInput). Gelassen: board wird fuer Workers und Queue getrennt gelesen, je Ansicht eine Bitte ist gewollt (Notiz 1)"
-hunt-verdict: "fail: Tag im Log in der Zeitzone des Rechners, Uhrzeit in der des Handys (blocker); dazu aeltere Berichte nach Position, Oeffnen ohne Neulesen"
+review-gaps: "Zweite Runde, nur die drei Korrekturen gelesen: daysOf ist aus overviewOf herausgezogen und nicht nachgebaut, FIRST und das Feld got sind weg, isFresh wird nur noch an einer Stelle gerufen; nichts mehr zu entfernen. Aus Runde 1: stand() ohne den ungenutzten Parameter; board wird fuer Workers und Queue getrennt gelesen, gewollt (Notiz 1)"
+hunt-verdict: "pass: bughunt done at 2a4c20e3d, 1 change als Randfall und kein Blocker (ein von Haiku aufgehaltener Bericht, der zwischen erster Seite und 'older' abgelegt wird, fehlt bis Reload), 0 pre-existing; die drei Befunde aus Runde 1 sind behoben"
 round: 2
 back-from: testing
 back-by: lane
 back-count: 1
+test-verdict: "pass: auf 2a4c20e3d go vet, core/phone (-race), core/web, core/release, core/mod, internal/cli -run Phone|Ask|Web gruen (RC=0), Cockpit-Tests der Overview 36/36; nach dem Merge von 691bcd314 (nur Seite) Build, Seiten-Tests, core/web und Browser-Lauf bei 390 px gegen einen Ersatzserver gruen. DoD 1-8 belegt. Fehlerweg: ohne Cockpit und nach gescheitertem Reload bleibt der letzte Stand mit Alter, ohne Sitzung kommt nichts. Zwei zugleich: FinishAsk schreibt unter der Sperre, der spaeter gefragte Stand bleibt (nicht mit zwei echten Prozessen versucht). Nicht gelaufen: volle Go-, -race- und Cockpit-Suite (kommt ueber den letzten Branch). Offen fuer die Person: DoD 9 am echten Handy"
 ---
 
 # jaira web: Overview des Cockpits am Handy - Worker, Queue, Pull Requests, Log und Berichte
@@ -95,3 +96,9 @@ back-count: 1
 - **2026-12-24 13:45 · Sascha** — hunt report: 3 findings, all change (1 blocker), as notes on WKMZ1K | read whole: core/phone/ask.go, core/web/phone.go, phone-overview.ts, sessions.ts, waiting/model/ask.ts and overview.ts, OverviewView.svelte, WaitingPage.svelte; register.tsx (4648 lines) not whole: the diff, and the phone, Overview, reports and board-reading parts it calls; of the tests only the parts for this change | not checked: page in a real browser or on a phone, no test suite run (load above 10), dist not rebuilt against its sources, rest of register.tsx. The hunter had seen the ticket text (goal, notes) before loading the role, so this was not a hunt without the story
 - **2026-12-24 13:45 · Sascha** — bughunt: done at a63e728d7 - 3 findings (3 change, 0 pre-existing) in 8 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/phone-overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/sessions.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/phone/ask.go core/phone/ask_test.go core/release/notes/WKMZ1K.md core/web/phone.go core/web/ui/dist/assets/index-BRjhH0Ki.js core/web/ui/dist/assets/index-BTaZbdX0.js core/web/ui/dist/assets/index-CHQtDYhW.js core/web/ui/dist/assets/index-CoqvF2uk.css core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/overview.test.ts core/web/ui/src/pages/waiting/model/overview.ts core/web/ui/src/pages/waiting/ui/OverviewView.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte docs/PHONE.md internal/cli/web_phone_test.go
 - **2026-12-24 13:47 · Sascha** — Behoben an der Ursache: Tage des Log bildet die Seite selbst aus denselben Ereignissen (daysOf, overview.ts), aeltere Berichte zaehlen vom alten Ende (die Bitte nennt, wie viele noch fehlen), Oeffnen liest nach dem Tab und nach der Uhr. waiting: Seiten-Build mit Browser-Lauf, Cockpit-Tests und Go-Tests in heavy since 13:47
+- **2026-12-24 13:59 · Sascha** — waiting: bug hunt Runde 2 (Subagent) und Go-Tests auf 2a4c20e3d since 13:59
+- **2026-12-24 14:03 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2654 - class: older reports are counted from the old end of the list as if nothing were ever added there, but keep() (register.tsx:317-320) inserts a report by the time it came, and one that waited for Haiku is stored after newer ones; example: the phone shows the first page (10 reports, or 4 at 12000 characters each), then a held-up report older than all of those is stored, then 'older' is pressed: one report is skipped and the list ends with 0 older as if complete; Reload and paging anew shows it. Not marked blocker: nothing is lost in the store, and the page must be read within the Haiku wait while a full page of newer reports came in; ran: a script over reportsIn and withAnswer with one late insert (14 kept, 13 shown, 'r3' missing; 9 kept, 8 shown at 12000 characters)
+- **2026-12-24 14:03 · Sascha** — hunt report: 1 finding, 1 of them change (an edge, no blocker), as a note on WKMZ1K | read whole: core/mod/builtin/jaira-cockpit/hooks/overview.ts; read as a diff since a63e728d7: register.tsx, board.test.ts, model/overview.ts and its test, OverviewView.svelte, WaitingPage.svelte, dist (rebuilt from source, identical); web model tests pass | not checked: the page on a real phone, and the cockpit's own test suite was not run
+- **2026-12-24 14:03 · Sascha** — bughunt: done at 2a4c20e3d - 1 findings (1 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/overview.ts core/mod/builtin/jaira-cockpit/hooks/phone-overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/sessions.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/phone/ask.go core/phone/ask_test.go core/release/notes/WKMZ1K.md core/web/phone.go core/web/ui/dist/assets/index-BRjhH0Ki.js core/web/ui/dist/assets/index-BTaZbdX0.js core/web/ui/dist/assets/index-CHQtDYhW.js core/web/ui/dist/assets/index-CoqvF2uk.css core/web/ui/dist/assets/index-Cxaajiue.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/overview.test.ts core/web/ui/src/pages/waiting/model/overview.ts core/web/ui/src/pages/waiting/ui/OverviewView.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte docs/PHONE.md internal/cli/web_phone_test.go
+- **2026-12-24 14:03 · Sascha** — Randfall aus Runde 2 bleibt: 'older' kann einen Bericht auslassen, der erst nach der ersten Seite mit aelterer Zeit abgelegt wurde; im Speicher geht nichts verloren, Reload zeigt ihn. waiting: Go-Tests auf 2a4c20e3d in heavy (Last ueber 10) since 14:03
+- **2026-12-24 14:09 · Sascha** — Go-Tests auf 2a4c20e3d gruen (core/web, release, mod, phone -race, internal/cli Phone|Ask|Web). feat/ktashp hat 691bcd314 bekommen, wird vor review eingemischt; Konflikt nur in dist. waiting: Seiten-Build mit Browser-Lauf since 14:09
