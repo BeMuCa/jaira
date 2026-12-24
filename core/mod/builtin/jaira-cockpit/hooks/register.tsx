@@ -1198,7 +1198,7 @@ function movedBefore(d: Done, id: string, to: string): boolean {
 // What was read stays with it for the checks before its move (readNow).
 type Look = { dir: string; json: string }
 const readNow = new WeakMap<Waiting, Look>()
-async function readWaiting($: EngineInterface, id: string): Promise<(Look & { w: Waiting }) | undefined> {
+async function readWaiting($: EngineInterface, id: string): Promise<Waiting | undefined> {
   if (!board) return undefined
   const dir = await ticketDir($, board, id)
   const shown = await run($, ['jaira', 'show', id, '--json'], dir)
@@ -1212,7 +1212,7 @@ async function readWaiting($: EngineInterface, id: string): Promise<(Look & { w:
   const [w] = snapshotOf(lanes.stdout, `{"tickets":[${json}]}`, [], [], me, name).waiting
   if (w === undefined) return undefined
   readNow.set(w, { dir, json })
-  return { w, dir, json }
+  return w
 }
 
 // Someone else's move came first: nothing of this press is written.
@@ -2482,10 +2482,10 @@ async function carryOutForPhone($: EngineInterface, d: PhoneDecision, share: num
   const hear = (text: string) => { if (isAbout(text, d.ticket)) said.push(text) }
   const tell = (text: string) => jaira($, dir, ['web', 'decisions', 'done', d.id, ...(moved ? ['--moved'] : []), `--text=${text}`])
   try {
-    const now = await readWaiting($, d.ticket)
-    if (now === undefined) said.push(t.phoneGone(d.ticket))
+    const w = await readWaiting($, d.ticket)
+    if (w === undefined) said.push(t.phoneGone(d.ticket))
     else {
-      const { w, json } = now
+      const { json } = readNow.get(w)!
       const items = chosenItems(itemsOf(w, json), d.choices)
       const seen = waitsForAnswer(w) ? [] : seenItemsOf(json).map(x => ({ ...x, checked: d.seen.includes(x.n) }))
       if (items === undefined) said.push(t.phoneOther(w.id))
@@ -2607,7 +2607,7 @@ async function answerPhone($: EngineInterface, dir: string, ask: PhoneAsk): Prom
 
 // Every text of the head and the notes with its translation, as JSON.
 async function translateForPhone($: EngineInterface, { ticket }: PhoneAsk): Promise<PhoneAnswer> {
-  const w = (await readWaiting($, ticket))?.w
+  const w = await readWaiting($, ticket)
   if (w === undefined) return { ok: false, answer: t.phoneAskGone(ticket) }
   const r = await toRead($, w)
   if (r.language === undefined) return { ok: false, answer: t.phoneNoLanguage(`${await jairaHome($)}/settings.json`) }
@@ -2620,7 +2620,7 @@ async function huntOn($: EngineInterface, id: string): Promise<HuntState | undef
 }
 
 async function explainForPhone($: EngineInterface, { ticket, text }: PhoneAsk): Promise<PhoneAnswer> {
-  const w = (await readWaiting($, ticket))?.w
+  const w = await readWaiting($, ticket)
   if (w === undefined) return { ok: false, answer: t.phoneAskGone(ticket) }
   const { items, story } = await toRead($, w)
   if (!items.some(x => x.text === text)) return { ok: false, answer: t.phoneNoteGone }
@@ -2706,7 +2706,7 @@ async function answerFromPhone($: EngineInterface, { text }: PhoneAsk): Promise<
 
 // Explain or Discuss on the whole ticket: the chat the button here opens.
 async function chatFromPhone($: EngineInterface, { ticket }: PhoneAsk, kind: 'explain' | 'discuss'): Promise<PhoneAnswer> {
-  const w = (await readWaiting($, ticket))?.w
+  const w = await readWaiting($, ticket)
   if (w === undefined) return { ok: false, answer: t.phoneAskGone(ticket) }
   if (kind === 'discuss' && w.question === '') return { ok: false, answer: t.phoneNoQuestion(w.id) }
   let said: PhoneAnswer = { ok: false, answer: t.phoneChatBusy(w.id) }

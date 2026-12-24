@@ -185,6 +185,8 @@ type World = {
   dryRunExit: number
   // The terminal has no room for a pane: $.ui.open places nothing.
   noRoom?: boolean
+  // When set, every git fetch waits here until the test lets it go.
+  heldFetches?: (() => void)[]
   // When set, every `jaira pr` waits here until the test lets it go.
   heldPrs?: (() => void)[]
   // When set, every `herdr tab list` waits here until the test lets it go.
@@ -448,6 +450,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     w.ran.push([...e.argv.map(x => (x === '--answer=-' ? `--answer=${e.init?.stdin}` : x)), `@${e.init?.cwd ?? ''}`])
     if (e.argv[0] === 'jaira' && e.argv[1] === 'show') w.onShow?.()
     if (w.held && e.argv[0] === 'jaira' && e.argv[1] === 'move') await new Promise<void>(go => w.held!.push(go))
+    if (w.heldFetches && e.argv[0] === 'git' && e.argv[1] === 'fetch') await new Promise<void>(go => w.heldFetches!.push(go))
     if (w.heldPrs && e.argv[0] === 'jaira' && e.argv[1] === 'pr') await new Promise<void>(go => w.heldPrs!.push(go))
     if (w.heldTabs && e.argv[1] === 'tab' && e.argv[2] === 'list') await new Promise<void>(go => w.heldTabs!.push(go))
     if (w.heldSpawn && e.argv[0] === 'bash' && e.argv[1] === SPAWN) await new Promise<void>(go => w.heldSpawn!.push(go))
@@ -10084,6 +10087,24 @@ describe('a decision signed on a phone', () => {
     expect(told(w).filter(x => x.id === ID).at(-1)!.text).toContain('MG677R accepted')
     expect(told(w).filter(x => x.id !== ID).at(-1)!.text).toContain('K7P2QX')
     expect(told(w).filter(x => x.id !== ID).at(-1)!.text).not.toContain('MG677R')
+  })
+
+  test('two tickets of one branch accepted at once start one agent for its pull request', async ($, on) => {
+    const w = await phone($, on, [decided(), decided({ id: 'b'.repeat(32), ticket: 'ZZ99ZZ' })], w => {
+      w.tickets = [REVIEWED, { ...REVIEWED, handle: 'ZZ99ZZ' }]
+      w.ahead = 2
+      w.subjects = ['feat(MG677R): cache key', 'fix(ZZ99ZZ): on the same branch']
+      w.branchCommits = [{ sha: 'abc123', subject: 'fix(ZZ99ZZ): on the same branch' }]
+      w.holders = ['feat/mg677r']
+      w.heldFetches = []
+    })
+    // Both moved before either looked at the branch.
+    expect(moves(w)).toEqual(['done', 'done'])
+    expect(w.heldFetches).toHaveLength(2)
+    for (const go of w.heldFetches!) go()
+    await w.clock.settle()
+    expect(ran(w, 'gh', 'pr', 'list')).toHaveLength(2)
+    expect(w.ran.filter(r => r[1] === SPAWN && r.includes('pr'))).toHaveLength(1)
   })
 
   test('what is lost after the move is still said on the phone', async ($, on) => {

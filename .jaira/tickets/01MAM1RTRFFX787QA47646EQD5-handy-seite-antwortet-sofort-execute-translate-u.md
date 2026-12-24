@@ -1,7 +1,7 @@
 ---
 id: 01MAM1RTRFFX787QA47646EQD5
 title: "Handy-Seite antwortet sofort: Execute, Translate und Explain ohne minutenlanges Warten"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,18 +22,28 @@ related: []
 follows: 01MAKNP3FGBRC45JF4BTP0HR0G
 commits: []
 created-at: 2026-12-24T12:52:44Z
-updated-at: 2026-12-24T13:51:29Z
+updated-at: 2026-12-24T14:14:18Z
 updated-by: Sascha
 claimed-by: NVV6MG-3608164
 claimed-at: 2026-12-24T12:53:30Z
+outcome-what: "Ein Druck auf /waiting zeigt sofort seinen Schritt; Execute, Translate, Explain und Chats lesen nur ihr Ticket; der Umzug wird sofort gemeldet, die Nacharbeit laeuft nebenher, je Zweig ein pr-Agent; Uebersetzung und Erklaerungen entstehen vorab und liegen auf der Seite bereit."
+outcome-why: "Execute brauchte 62-67 s, Translate 44 s, Explain 22-32 s: vor jedem Druck wurde das ganze Board gelesen, das Modell lief erst nach dem Druck, und 'done' kam erst nach der Nacharbeit."
+outcome-resolves: "DoD 1-6 mit Tests, Messung und Doku; beide Befunde der critique behoben. Offen fuer eine Person: DoD 7 am iPhone."
+review-summary: "1) register.tsx readWaiting gibt json und dir zurueck und legt beides zugleich in readNow ab: zwei Wege fuer dasselbe; nur das Ticket zurueckgeben, readNow ist die eine Quelle. 2) register.tsx prAfterAccept: die Sperre prLanes hat keinen Test; board.test.ts: zwei Tickets eines Zweigs zugleich angenommen starten genau einen pr-Agenten."
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Handy-Seite antwortet sofort: Execute, Translate und Explain ohne minutenlanges Warten
 
 ## Definition of Done
 
-- [ ] Zuerst gemessen: eine Notiz nennt je Schritt von Execute, Translate und Explain die Zeit vorher und nachher auf demselben Rechner
-- [ ] Ein Druck zeigt sofort (unter 200 ms, ohne auf Server oder Cockpit zu warten) auf dem Knopf, dass er angekommen ist, und danach, was gerade laeuft; Test
+- [x] Zuerst gemessen: eine Notiz nennt je Schritt von Execute, Translate und Explain die Zeit vorher und nachher auf demselben Rechner
+  proof: Notizen 'Messung VORHER' und 'Messung NACHHER' auf diesem Ticket
+- [x] Ein Druck zeigt sofort (unter 200 ms, ohne auf Server oder Cockpit zu warten) auf dem Knopf, dass er angekommen ist, und danach, was gerade laeuft; Test
+  proof: core/web/ui/src/pages/waiting/model/ask.test.ts 'a button names its step from the press on, before anything answered'; decide.test.ts 'Execute names its step from the press on, ...'; im Browser gemessen 1-8 ms bei 1,5 s Serververzoegerung (Notiz)
 - [x] Execute meldet der Seite den Umzug, sobald er geschehen ist, nicht erst nach der Nacharbeit; weitere Entscheidungen warten nicht auf die Nacharbeit der vorigen; Test
   proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts 'the page hears of the move before the work that follows it, and the next decision does not wait for that', 'what is lost after the move is still said on the phone'; core/phone/phone_test.go TestADecisionGoesFromThePhoneToTheCockpitOnce
 - [x] Vor Execute, Translate und Explain wird nur das betroffene Ticket gelesen, nicht das ganze Board; die Pruefungen (Unterschrift, Stand, Gates) bleiben; Test
@@ -57,8 +67,8 @@ claimed-at: 2026-12-24T12:53:30Z
 - [x] Cockpit: ein Ticket statt des Boards lesen, fuer Execute, Translate, Explain, Chats; Tests
 - [x] Cockpit: Umzug sofort melden, Nacharbeit nebenher; Tests
 - [x] Cockpit: vorab uebersetzen und erklaeren, Bitte 'prepared' aus dem Speicher; Tests
-- [~] Seite: Knoepfe sagen ihren Schritt, vorab Fertiges sofort zeigen; Tests, Build
-- [ ] docs/PHONE.md, Release-Note, Messung nachher
+- [x] Seite: Knoepfe sagen ihren Schritt, vorab Fertiges sofort zeigen; Tests, Build
+- [x] docs/PHONE.md, Release-Note, Messung nachher
 
 ## Progress
 - **2026-12-24 12:53 · Sascha** — teamlead 2026-12-24, rules on this server: part of the release-0-7-0 stack, on feat/ktashp, whose second round is not committed yet and changes the same files (register.tsx, WaitingPage.svelte), and beside WKMZ1K on the same parent. So measure and plan first; merge feat/ktashp in when its fixes are committed and write code in the shared files only after that. Push to origin (the fork) after every commit, never to upstream; no pull request. Small runs (go test -p 2 with -run, core/web, page tests) directly with nice -n 10 while the load is below 10, else and for whole packages of internal/cli, -race or whole suites 'heavy ...'; TMPDIR=$HOME/.cache/go-tmp; never a test binary built under another name (XP80GG). Do not touch the live page (jaira-web, 7420), nor the preview (jaira-web-preview, 7421, ~/.cache/jaira-preview, session preview-cockpit), nor ~/.jaira: a new build run with the real home moves the phone registration away from the live page. Own port, own JAIRA_HOME. Never install into ~/.local/bin.
@@ -69,3 +79,6 @@ claimed-at: 2026-12-24T12:53:30Z
 - **2026-12-24 13:12 · Sascha** — waiting: Go-, Cockpit- und Seitentests in der heavy-Schlange (vor uns go test ./... von P2KEE6) since 13:14; Code fuer Go, Cockpit und Seite steht im Arbeitsbaum, noch nicht committet
 - **2026-12-24 13:36 · Sascha** — waiting: Cockpit-Tests (phone), go test internal/cli (Phone|Ask|Decided) und Seitentests, warten auf Last unter 10 since 13:36; core/phone ist gruen; danach committen, feat/ktashp 1ec543d9c einmischen, dist bauen
 - **2026-12-24 13:48 · Sascha** — waiting: 5 Cockpit-Tests und Seitentests (heavy --small, Last 15) since 13:48; core/phone und internal/cli gruen, Cockpit phone 60 von 65 gruen (einer davon alte Erwartung, vier Zeitueberschreitung nach 5 s, Ursache noch offen: Last oder Fehler)
+- **2026-12-24 14:01 · Sascha** — Messung NACHHER (derselbe Rechner, dieselbe Nachspielung): bei Last 14 wie vorher: Translate/Explain vor dem Modell 9,4 s -> 1,3 s (show 1,25 + lanes 0,02); Execute vor dem Umzug 12,3 s -> 2,2 s (show 0,8, lanes 0,05, Gates 1,3, roles 0,08); Umzug unveraendert 3,0 s; bis die Seite 'done' hat, faellt die Nacharbeit (PR-Abfragen, next, note, refreshBoard, ~8 s) weg; Abholen einer Entscheidung 10 s -> 2 s bei offener Seite. Haiku 4,8 s laeuft jetzt vorab. Bei stark belastetem Rechner (spaeterer Lauf): Execute 8,4 s, der alte Weg brauchte da ueber 42 s. Seite im Browser (390 px, Server um 1,5 s verzoegert): Knopf zeigt den Druck nach 1-8 ms; vorab fertige Uebersetzung steht nach 5 ms da, fertige Erklaerung sofort; Execute zeigt sending, waiting, carrying it out, done.
+- **2026-12-24 14:02 · Sascha** — critique: 1) register.tsx readWaiting gibt json und dir zurueck und legt beides zugleich in readNow ab: zwei Wege fuer dasselbe; nur das Ticket zurueckgeben, readNow ist die eine Quelle. 2) register.tsx prAfterAccept: die Sperre prLanes hat keinen Test; board.test.ts: zwei Tickets eines Zweigs zugleich angenommen starten genau einen pr-Agenten. Stehen gelassen: Nacharbeit nebenher, vorab ein Aufruf je Hinweis (Entscheidungen des Workers), Vermerk vor dem Modellaufruf (ein Abbruch kostet nur das Vorab, der Druck fragt selbst).
+- **2026-12-24 14:04 · Sascha** — waiting: Cockpit-Tests gezielt und als ganze Suite (heavy) since 14:04; critique-Befunde sind im Arbeitsbaum behoben, danach committen und critique/optimize
