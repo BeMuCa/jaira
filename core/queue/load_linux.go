@@ -1,8 +1,10 @@
 package queue
 
 import (
+	"bytes"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -22,6 +24,26 @@ func ticks() (busy, total uint64, ok bool) {
 		total += n
 	}
 	return total - v[3] - v[4], total, true
+}
+
+// spent is the processor time of a process in seconds, its ended children
+// included, finer than the whole seconds of ps.
+func spent(pid int) (float64, bool) {
+	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+	if err != nil {
+		return 0, false
+	}
+	// The name before it, in brackets, may hold anything.
+	f := strings.Fields(string(b[bytes.LastIndexByte(b, ')')+1:]))
+	if len(f) < 15 {
+		return 0, false
+	}
+	sum := 0
+	for _, v := range f[11:15] { // utime stime cutime cstime
+		n, _ := strconv.Atoi(v)
+		sum += n
+	}
+	return float64(sum) / 100, true // Linux tells every program 100 a second
 }
 
 func busyCores() (float64, bool) { return 0, false }

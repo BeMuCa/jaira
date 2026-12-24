@@ -14,6 +14,9 @@ type Load struct {
 	Cores   float64 `json:"cores"`
 	MemMB   int     `json:"mem_mb"`
 	Seconds int     `json:"seconds"`
+	// Assumed: the cores are still the start value, because every run so far
+	// had to share a full machine.
+	Assumed bool `json:"cores_assumed,omitempty"`
 }
 
 // Machine is what the computer has and what is taken of it, by the queue's runs

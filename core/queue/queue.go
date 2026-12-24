@@ -17,6 +17,8 @@
 package queue
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -45,6 +47,8 @@ type Entry struct {
 	Used     Load `json:"used"`
 	// Mistaken: started as small before, and was heavy.
 	Mistaken bool `json:"mistaken_for_small"`
+	// Inside is the process id of the small run this one was started in.
+	Inside int `json:"inside,omitempty"`
 	// Why is what it waits for.
 	Why string `json:"why"`
 }
@@ -52,7 +56,12 @@ type Entry struct {
 // Heavy says that e stands in line instead of passing it by.
 func (e Entry) Heavy() bool { return e.Kind != "" || e.Mistaken }
 
-func (e Entry) key() string { return e.Repo + "\n" + e.Command }
+// key recognises the command of e again without keeping it: it may carry a
+// password.
+func (e Entry) key() string {
+	sum := sha256.Sum256([]byte(e.Repo + "\n" + e.Command))
+	return hex.EncodeToString(sum[:16])
+}
 
 // poll is how often somebody waiting looks whether it is their turn.
 const poll = 500 * time.Millisecond
@@ -122,6 +131,10 @@ func Acquire(dir string, e Entry, joined func(Entry), waiting func(e Entry, ahea
 func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, blocked bool) {
 	e := line[me]
 	ours, taken, mem, heavies := 0.0, 0.0, m.FreeMB-m.MemMB/20, 0
+	around := map[int]bool{} // runs whose load is that of one inside them
+	for _, l := range line {
+		around[l.Inside] = around[l.Inside] || l.Started != nil && l.Inside != 0
+	}
 	for i, l := range line {
 		if l.Started == nil {
 			if i < me && e.Heavy() && l.Heavy() {
@@ -129,7 +142,14 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 			}
 			continue
 		}
-		ours += l.Used.Cores
+		if around[l.PID] {
+			continue
+		}
+		if l.Used.Seconds > 0 {
+			ours += l.Used.Cores
+		} else {
+			ours += l.Expect.Cores // not looked at yet
+		}
 		mem -= max(0, l.Expect.MemMB-l.Used.MemMB) // what it has is not free any more
 		switch {
 		case l.Heavy():
@@ -251,6 +271,9 @@ func (s *Slot) try() (line []Entry, me int, err error) {
 	if me < 0 {
 		return nil, 0, fmt.Errorf("%s is gone", s.path)
 	}
+	// Others of its kind may have been measured since it came.
+	was := s.e
+	readKnown(s.dir).expect(&s.e, m)
 	line[me] = s.e
 	now := time.Now()
 	if s.next.IsZero() {
@@ -262,11 +285,12 @@ func (s *Slot) try() (line []Entry, me int, err error) {
 	}
 	if why == "" {
 		s.e.Started = &now
-	} else if why == s.e.Why {
-		return line, me, nil
 	}
 	s.e.Why = why
 	line[me] = s.e
+	if s.e == was {
+		return line, me, nil
+	}
 	return line, me, write(s.entry, s.e)
 }
 

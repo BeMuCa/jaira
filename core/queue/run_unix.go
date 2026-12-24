@@ -62,14 +62,19 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 
 	// On Linux a priority belongs to the thread, and a new process gets that
 	// of the thread that starts it. Never unlocked, so no other work of this
-	// process lands on the slowed thread. An error leaves the priority as it
-	// is: it was lower already.
+	// process lands on the slowed thread.
 	runtime.LockOSThread()
 	nice := niceness
 	if slot != nil && !slot.e.Heavy() {
 		nice = nicenessSmall
 	}
-	_ = syscall.Setpriority(syscall.PRIO_PROCESS, 0, nice)
+	now, err := syscall.Getpriority(syscall.PRIO_PROCESS, 0)
+	if runtime.GOOS == "linux" {
+		now = 20 - now // as the kernel hands it out there
+	}
+	if err != nil || now < nice { // root could raise it, too
+		_ = syscall.Setpriority(syscall.PRIO_PROCESS, 0, nice)
+	}
 	if err := cmd.Start(); err != nil {
 		return 0, err
 	}
@@ -246,7 +251,7 @@ func endTree(root int, sig syscall.Signal, reached int, found map[int]bool) {
 type process struct {
 	pid, parent, group int
 	kb                 int     // of memory
-	cpu                float64 // seconds
+	cpu                float64 // seconds, with those of its ended children
 }
 
 // below adds to found every process under one of them or in root's group, takes
@@ -254,7 +259,11 @@ type process struct {
 // the ones that live. Without a ps that knows these flags it finds nobody, and
 // the group is all that is stopped.
 func below(root int, found map[int]bool) (alive []process) {
-	ps := exec.Command("ps", "-A", "-o", "pid=,ppid=,pgid=,stat=,rss=,time=")
+	args := []string{"-A", "-o", "pid=,ppid=,pgid=,stat=,rss=,time="}
+	if runtime.GOOS != "linux" { // there spent does it
+		args = append([]string{"-S"}, args...) // with the time of ended children
+	}
+	ps := exec.Command("ps", args...)
 	ps.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // out of reach of Ctrl-C
 	out, _ := ps.Output()
 	var all []process
@@ -279,6 +288,9 @@ func below(root int, found map[int]bool) (alive []process) {
 	}
 	for _, p := range all {
 		if found[p.pid] {
+			if s, ok := spent(p.pid); ok {
+				p.cpu = s
+			}
 			alive = append(alive, p)
 		}
 	}
@@ -314,8 +326,7 @@ func cpuSeconds(s string) float64 {
 // usage adds up what a tree takes from one look at it to the next.
 type usage struct {
 	began, last time.Time
-	cpu         map[int]float64 // of each process at the last look
-	spent       float64         // seconds of all of them, those gone included
+	cpu, spent  float64 // seconds of the tree at the last look, and at most
 	peakMB      int
 	now         Load
 }
@@ -325,21 +336,19 @@ func (u *usage) add(alive []process) bool {
 	if len(alive) == 0 {
 		return false
 	}
-	at, kb, spent, cpu := time.Now(), 0, 0.0, map[int]float64{}
+	at, kb, cpu := time.Now(), 0, 0.0
 	for _, p := range alive {
 		kb += p.kb
-		cpu[p.pid] = p.cpu
-		spent += max(0, p.cpu-u.cpu[p.pid])
+		cpu += p.cpu
 	}
 	since := u.last
 	if since.IsZero() {
 		since = u.began
 	}
-	cores := spent / max(0.1, at.Sub(since).Seconds())
-	if !u.last.IsZero() {
-		cores = (cores + u.now.Cores) / 2 // ps counts whole seconds on Linux
-	}
-	u.last, u.cpu, u.spent = at, cpu, u.spent+spent
+	// A process that ends hands its time on to its parent, so the sum only
+	// falls when one leaves the tree.
+	cores := max(0, cpu-u.cpu) / max(0.1, at.Sub(since).Seconds())
+	u.last, u.cpu, u.spent = at, cpu, max(u.spent, cpu)
 	u.peakMB = max(u.peakMB, kb/1024)
 	u.now = Load{Cores: cores, MemMB: kb / 1024, Seconds: max(1, int(at.Sub(u.began).Seconds()))}
 	return true

@@ -241,14 +241,14 @@ func TestQueueRunsAtLowPriority(t *testing.T) {
 	}
 }
 
-// Six at once out of two repositories, of a kind never measured: each is taken
-// for most of the machine, so never two at a time.
+// Six at once out of two repositories, each of a kind never measured: it is
+// taken for most of the machine, so never two at a time.
 func TestQueueRunsTheUnmeasuredOneAtATime(t *testing.T) {
 	r := newQueueRig(t)
 	token := filepath.Join(t.TempDir(), "running")
 	var all []*exec.Cmd
 	for i := 0; i < 6; i++ {
-		c := r.run(i%2, "alone="+token)
+		c := r.run(i%2, "alone="+token, "--as", fmt.Sprint("kind", i))
 		start(t, c)
 		all = append(all, c)
 	}
@@ -502,31 +502,18 @@ func TestQueueSmallRunsPassTheHeavyOnes(t *testing.T) {
 }
 
 // What was started as small and was heavy stands in line the next time, and
-// says why.
+// says why. On a machine of 8 MB everything is heavy.
 func TestQueueRemembersAHeavyRunCalledSmall(t *testing.T) {
 	r := newQueueRig(t)
-	dir := filepath.Join(r.home, "queue")
-	first := r.small(0, "exit7")
-	_ = first.Run()
-	command := strings.Join(first.Args[3:], " ")
-	real, err := filepath.EvalSymlinks(r.repos[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	commands := map[string]any{}
-	for _, repo := range []string{r.repos[0], filepath.ToSlash(r.repos[0]), real, filepath.ToSlash(real)} {
-		commands[repo+"\n"+command] = map[string]any{"cores": 3.5, "mem_mb": 900, "seconds": 60, "at": time.Now()}
-	}
-	loads, _ := json.Marshal(map[string]any{"commands": commands})
-	if err := os.WriteFile(filepath.Join(dir, "loads.json"), loads, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	again := r.small(0, "exit7")
-	var said bytes.Buffer
-	again.Stderr = &said
-	_ = again.Run()
-	if !strings.Contains(said.String(), "queued as a heavy run: this command took 3.5 cores, 900 MB, 1m0s before") {
-		t.Errorf("it said %q", said.String())
+	for i, want := range []bool{false, true} {
+		c := r.small(0, "exit7")
+		c.Env = append(c.Env, "JAIRA_TEST_MACHINE=8 0 8 8")
+		var said bytes.Buffer
+		c.Stderr = &said
+		_ = c.Run()
+		if got := strings.Contains(said.String(), "queued as a heavy run: this command took "); got != want {
+			t.Errorf("run %d said %q", i, said.String())
+		}
 	}
 }
 

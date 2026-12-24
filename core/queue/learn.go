@@ -11,8 +11,7 @@ import (
 // known is loads.json: what the runs on this machine have taken so far.
 type known struct {
 	Kinds map[string]Load `json:"kinds"`
-	// Commands are those started as small that were not, by repository and
-	// command.
+	// Commands are those started as small that were not, by Entry.key.
 	Commands map[string]mistaken `json:"commands"`
 }
 
@@ -68,9 +67,10 @@ func (k known) expect(e *Entry, m Machine) {
 		}
 		return
 	}
-	e.Expect = small
-	if c, ok := k.Commands[e.key()]; ok {
-		e.Expect, e.Measured, e.Mistaken = c.Load, true, true
+	c, ok := k.Commands[e.key()]
+	e.Expect, e.Measured, e.Mistaken = c.Load, ok, ok
+	if !ok {
+		e.Expect = small
 	}
 }
 
@@ -85,17 +85,28 @@ func crowded(m Machine, used Load) bool {
 // more, and so can the cores of one on a crowded machine: planned with the
 // little they were given, ever more of a kind would start side by side.
 func (k known) learn(e Entry, took Load, m Machine, clean, crowded bool) {
+	if e.Kind != "" && !e.Measured && !clean {
+		return // the start value is no measurement
+	}
 	l := e.Expect
 	towards := func(old, new float64, whole bool) float64 {
 		switch {
-		case new >= old || whole && !e.Measured:
+		case new >= old:
 			return new
 		case !whole:
 			return old
 		}
 		return old - (old-new)/4
 	}
-	l.Cores = towards(l.Cores, took.Cores, clean && !crowded)
+	whole := clean && !crowded
+	l.Assumed = (l.Assumed || !e.Measured) && !whole && took.Cores < l.Cores
+	if whole && (e.Expect.Assumed || !e.Measured) {
+		l.Cores = took.Cores
+	}
+	l.Cores = towards(l.Cores, took.Cores, whole)
+	if !e.Measured {
+		l.MemMB = took.MemMB
+	}
 	l.MemMB = int(towards(float64(l.MemMB), float64(took.MemMB), clean))
 	if clean {
 		l.Seconds = took.Seconds
@@ -104,9 +115,7 @@ func (k known) learn(e Entry, took Load, m Machine, clean, crowded bool) {
 		}
 	}
 	if e.Kind != "" {
-		if clean || l != e.Expect {
-			k.Kinds[e.Kind] = l
-		}
+		k.Kinds[e.Kind] = l
 		return
 	}
 	if !e.Mistaken {

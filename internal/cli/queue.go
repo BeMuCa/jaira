@@ -207,7 +207,7 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, args []string) error 
 		return own(exitOwnFailure, errors.New("no home directory to keep the queue in"))
 	}
 	var slot *queue.Slot
-	if !insideQueue(dir, kind) {
+	if around, covered := aroundIt(dir, kind); !covered {
 		abs, err := filepath.Abs(g.dir)
 		if err != nil {
 			return own(exitOwnFailure, err)
@@ -216,6 +216,7 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, args []string) error 
 		e := queue.Entry{
 			PID: os.Getpid(), Kind: kind, Ticket: cmp.Or(strings.ToUpper(forTicket), queueTicket()),
 			Repo: cmp.Or(gitwt.MainCheckout(top), top), Command: strings.Join(args, " "), Queued: time.Now(),
+			Inside: around,
 		}
 		say := func(format string, a ...any) { fmt.Fprintf(cmd.ErrOrStderr(), "jaira queue: "+format+"\n", a...) }
 		slot, err = queue.Acquire(dir, e, func(e queue.Entry) {
@@ -256,18 +257,22 @@ func startCode(err error) int {
 	return exitNotRunnable
 }
 
-// insideQueue says that this runs under a command whose turn covers it: any
-// run inside a heavy one, a small one inside a small one. The variable alone
-// proves nothing: a server the command left behind still has it.
-func insideQueue(dir, kind string) bool {
+// aroundIt is the process id of the run this one was started in, 0 for none,
+// and whether that one's turn covers it: a heavy one covers any run, a small
+// one a small one. The variable alone proves nothing: a server the command left
+// behind still has it.
+func aroundIt(dir, kind string) (pid int, covered bool) {
 	pid, err := strconv.Atoi(os.Getenv(queueEnv))
 	if err != nil {
-		return false
+		return 0, false
 	}
-	line, err := queue.List(dir)
-	return err == nil && slices.ContainsFunc(line, func(e queue.Entry) bool {
-		return e.PID == pid && e.Started != nil && (e.Heavy() || kind == "")
-	})
+	line, _ := queue.List(dir)
+	for _, e := range line {
+		if e.PID == pid && e.Started != nil {
+			return pid, e.Heavy() || kind == ""
+		}
+	}
+	return 0, false
 }
 
 // queueTicket is the handle of the ticket the branch names, or "". Not through
@@ -298,6 +303,9 @@ func printEntry(w io.Writer, state string, e queue.Entry, since time.Time) {
 
 func loadText(l queue.Load) string {
 	s := fmt.Sprintf("%.1f cores, %d MB", l.Cores, l.MemMB)
+	if l.Assumed {
+		s = fmt.Sprintf("%.1f cores (assumed), %d MB", l.Cores, l.MemMB)
+	}
 	if l.Seconds > 0 {
 		s += ", " + (time.Duration(l.Seconds) * time.Second).String()
 	}

@@ -12,6 +12,9 @@ import (
 // ticks needs cgo on macOS; busyCores asks ps instead.
 func ticks() (busy, total uint64, ok bool) { return 0, 0, false }
 
+// spent is left to ps, which has fractions of a second here.
+func spent(int) (float64, bool) { return 0, false }
+
 func busyCores() (float64, bool) {
 	out, err := exec.Command("ps", "-A", "-o", "%cpu=").Output()
 	sum := 0.0
