@@ -22,7 +22,7 @@ related: []
 follows: 01MAJJX1VPY1GJF0VW6RATDBN1
 commits: []
 created-at: 2026-12-23T23:25:40Z
-updated-at: 2026-12-24T01:25:40Z
+updated-at: 2026-12-24T01:25:44Z
 updated-by: Sascha
 claimed-by: NX2CFP-2318367
 claimed-at: 2026-12-24T01:23:39Z
@@ -146,3 +146,7 @@ core/web/ui/src/pages/waiting/model/waiting.ts reasonText/dodText/huntText sagen
 - **2026-12-24 01:24 · Sascha** — report: alle vier Punkte der Rueckgabe erledigt (Face ID direkt im Tippen mit zwei Knoepfen, gedrueckte Notizen gemerkt, Lock zeigt Fehler, Text nach Ausfuehrung leer) | signoff, context 212k of 1000k, cache warm 60 min | offen, Person: echtes iPhone mit Safari, tailscale serve und echtem Cockpit (review-check); 3 kleine Kanten in review-gaps. Zweig gepusht, kein PR
 - **2026-12-24 01:25 · Sascha** — live run: noch nicht gelaufen. Ein echtes Cockpit in einem Wegwerf-Repo haelt an der Frage 'Trust this folder?' von Claude Code; die beantwortet eine Person, kein Agent (nicht umgangen). Board liegt bereit, ohne Remote: ein Ticket ohne Notiz, eines mit einer Notiz, beide in signoff.
 - **2026-12-24 01:25 · Sascha** — Teamlead 2026-12-24: angenommen im Auftrag von Alex (00:27, --force erlaubt). Review accept, Bughunt auf 81f87003c ohne Blocker, drei edges bewusst belassen. NICHT geprueft: ein laufendes Cockpit, das eine Entscheidung vom Handy ausfuehrt (haengt an 'Trust this folder?', das beantwortet eine Person), echtes iPhone mit Safari, tailscale serve. Vertretbar, weil ohne --allow-host und registriertes Handy nichts davon laeuft.
+
+## After done
+
+- [ ] Am echten iPhone mit Alex durchgehen: registrieren, Face ID, Execute, ein laufendes Cockpit fuehrt aus; Schritte in review-check
