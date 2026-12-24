@@ -157,6 +157,12 @@ const (
 	FieldBackBy    = "back-by"
 	FieldBackCount = "back-count"
 
+	// FieldGivenBack is how many "Given back from <lane>" notes for a person's
+	// lane the ticket carried when it came into that lane, written by the move
+	// itself. One more by the time a person takes it back means that return is
+	// on record already. Absent means none.
+	FieldGivenBack = "given-back"
+
 	// FieldParent is the ticket this one is a part of — the child names the
 	// parent, never the other way round. A parent field on the child is the
 	// only direction that can always be written: the parent may be in the

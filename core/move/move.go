@@ -185,6 +185,9 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 		if err := t.Doc().SetScalar(ticket.FieldStatus, req.To); err != nil {
 			return err
 		}
+		if err := recordEntry(t, env.Lanes, req.To); err != nil {
+			return err
+		}
 		if note != "" {
 			if err := ticket.AppendNote(t.Doc(), note, time.Now(), req.Actor); err != nil {
 				return err
@@ -265,21 +268,44 @@ func recordBack(t *ticket.Ticket, lanes *lane.Set, from string, byPerson bool) e
 }
 
 // lacksGivenBack reports a ticket a person takes back out of a lane only a
-// person may leave, whose newest note does not say so yet. How often a ticket
-// was given back is read off those notes (turnOf in the cockpit's board.ts):
-// the cockpit and jaira-role-signoff write theirs, a bare 'jaira move' typed
-// at a terminal writes none, and that return would not count. The note such a
-// move left announces that move alone, never the next.
+// person may leave, with no note of this return yet. How often a ticket was
+// given back is read off those notes (turnOf in the cockpit's board.ts): the
+// cockpit and jaira-role-signoff write theirs, a bare 'jaira move' typed at a
+// terminal writes none, and that return would not count.
 func lacksGivenBack(t *ticket.Ticket, lanes *lane.Set) bool {
-	if l, ok := lanes.Get(t.Status); !ok || !l.RequiresHumanExit {
-		return false
+	l, ok := lanes.Get(t.Status)
+	return ok && l.RequiresHumanExit && givenBack(t, t.Status) <= atEntry(t)
+}
+
+// givenBack counts the ticket's notes of a return out of the lane from.
+func givenBack(t *ticket.Ticket, from string) int {
+	n := 0
+	for _, note := range ticket.Notes(t.Doc().Body()) {
+		rest, ok := strings.CutPrefix(strings.TrimSpace(note.Text), "Given back from "+from)
+		if ok && (strings.HasPrefix(rest, ":") || strings.HasPrefix(rest, " ")) {
+			n++
+		}
 	}
-	notes := ticket.Notes(t.Doc().Body())
-	if len(notes) == 0 {
-		return true
+	return n
+}
+
+// atEntry is what givenBack was when the ticket came into its lane.
+func atEntry(t *ticket.Ticket) int {
+	raw, _, _ := t.Doc().Scalar(ticket.FieldGivenBack)
+	n, _ := strconv.Atoi(strings.TrimSpace(raw))
+	return n
+}
+
+// recordEntry keeps atEntry for a ticket that comes into the lane to.
+func recordEntry(t *ticket.Ticket, lanes *lane.Set, to string) error {
+	l, ok := lanes.Get(to)
+	if !ok || !l.RequiresHumanExit {
+		return nil
 	}
-	last := strings.TrimSpace(notes[len(notes)-1].Text)
-	return !strings.HasPrefix(last, "Given back from "+t.Status) || strings.HasSuffix(last, noReason)
+	if n := givenBack(t, to); n != atEntry(t) {
+		return t.Doc().SetRaw(ticket.FieldGivenBack, strconv.Itoa(n))
+	}
+	return nil
 }
 
 const noReason = ": no reason was typed"

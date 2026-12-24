@@ -155,7 +155,12 @@ func TestAnAskCountsOnceAndShortly(t *testing.T) {
 	if err := s.SubmitAsk(in); err != nil {
 		t.Fatal(err)
 	}
-	refusedWith(t, s.SubmitAsk(in), "sent already")
+	again := s.SubmitAsk(in)
+	refusedWith(t, again, "sent already")
+	// It is on file and will be carried out: never "not done".
+	if kind := phone.KindOf(again); kind != "unclear" {
+		t.Errorf("kind = %q, want unclear", kind)
+	}
 	late := d.Ask(open, c.ask("b"))
 	look := d.Look(open, phone.Look{At: c.at.Unix()})
 	c.at = c.at.Add(phone.SignedFor + time.Second)

@@ -253,17 +253,25 @@ func TestBriefSkipsTheHuntOnStopAfterFix(t *testing.T) {
 // of signoff at a terminal says so on the ticket; one through a pipe, an
 // agent's, says nothing, and one after its own note does not say it twice.
 func TestMoveBackOutOfSignoffSaysThePersonGaveItBack(t *testing.T) {
+	const size, bare = "Given back from signoff: the size is missing", ""
 	for _, tc := range []struct {
 		name     string
 		terminal bool
-		note     string
-		times    int
-		want     int
+		// Each stay in signoff: the notes written there, then the move back.
+		stays [][]string
+		// Notes written after the first return, as the cockpit writes its own.
+		after string
+		want  int
 	}{
-		{"at a terminal", true, "", 1, 1},
-		{"at a terminal, twice", true, "", 2, 2},
-		{"at a terminal, after a note", true, "Given back from signoff: the size is missing", 1, 1},
-		{"through a pipe", false, "", 1, 0},
+		{"at a terminal", true, [][]string{{}}, bare, 1},
+		{"at a terminal, twice", true, [][]string{{}, {}}, bare, 2},
+		{"announced", true, [][]string{{size}}, bare, 1},
+		{"announced, by hand with a name", true, [][]string{{"Given back from signoff (Alex 2026-12-24): fix it"}}, bare, 1},
+		{"announced, then another note", true, [][]string{{size, "one more thing"}}, bare, 1},
+		{"announced, then once without a word", true, [][]string{{size}, {}}, bare, 2},
+		{"without a word, then announced", true, [][]string{{}, {size}}, bare, 2},
+		{"through a pipe", false, [][]string{{}}, bare, 0},
+		{"the cockpit's note after its move", false, [][]string{{}}, size, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			was := atATerminal
@@ -271,26 +279,24 @@ func TestMoveBackOutOfSignoffSaysThePersonGaveItBack(t *testing.T) {
 			t.Cleanup(func() { atATerminal = was })
 
 			dir, h := newModeTicket(t)
-			if out, err := runCLI(t, dir, "move", h, "--to", "signoff", "--force"); err != nil {
-				t.Fatalf("move: %v\n%s", err, out)
-			}
-			if tc.note != "" {
-				if out, err := runCLI(t, dir, "note", h, tc.note); err != nil {
-					t.Fatalf("note: %v\n%s", err, out)
+			run := func(args ...string) {
+				t.Helper()
+				if out, err := runCLI(t, dir, args...); err != nil {
+					t.Fatalf("%v: %v\n%s", args, err, out)
 				}
 			}
-			for i := range tc.times {
-				if i > 0 {
-					if out, err := runCLI(t, dir, "move", h, "--to", "signoff", "--force"); err != nil {
-						t.Fatalf("move again: %v\n%s", err, out)
-					}
+			for i, notes := range tc.stays {
+				run("move", h, "--to", "signoff", "--force")
+				for _, note := range notes {
+					run("note", h, note)
 				}
-				if out, err := runCLI(t, dir, "move", h, "--to", "in-progress"); err != nil {
-					t.Fatalf("move back: %v\n%s", err, out)
+				run("move", h, "--to", "in-progress")
+				if i == 0 && tc.after != "" {
+					run("note", h, tc.after)
 				}
 			}
 			body, _ := jsonCLI(t, dir, "show", h)["body"].(string)
-			if got := strings.Count(body, "Given back from signoff: "); got != tc.want {
+			if got := strings.Count(body, "Given back from signoff"); got != tc.want {
 				t.Errorf("%d give-back notes, want %d\n%s", got, tc.want, body)
 			}
 		})

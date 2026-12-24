@@ -95,7 +95,7 @@ func (s *Store) SubmitAsk(in Signed) error {
 	}
 	for _, r := range all {
 		if r.ID == a.ID {
-			return refuse("again", "this was sent already")
+			return refuse("unclear", "this was sent already")
 		}
 		if now.Sub(r.Received) > askKept {
 			if err := os.Remove(s.path("asks", r.ID+".json")); err != nil {

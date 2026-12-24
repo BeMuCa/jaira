@@ -102,8 +102,9 @@ export function executeText(isSending: boolean, last: Decided | undefined, isOve
 export const isMovedSince = (last: Decided | undefined, readAt: number) => last?.state === 'done' && last.moved && Date.parse(last.ended ?? last.received) / 1000 - 1 >= readAt;
 
 // round is what the card on the page says, for a decision still on its way.
+// One that is over may be from a round before: only its own outcome says which.
 export function decidedMessage(d: Decided, isGone: boolean, project: string, round?: number): Message {
-  const more = { ticket: d.ticket.slice(-6), at: d.ended ?? d.received, ...(d.outcome?.round === undefined && round !== undefined ? { round } : {}) };
+  const more = { ticket: d.ticket.slice(-6), at: d.ended ?? d.received, ...((d.state === 'waiting' || d.state === 'taken') && round !== undefined ? { round } : {}) };
   switch (d.state) {
     case 'waiting': return isGone
       ? messageOf({ kind: 'sentNoCockpit', what: project }, `Sent. No cockpit is running in ${project} on the computer: the decision waits until one is opened.`, more)
