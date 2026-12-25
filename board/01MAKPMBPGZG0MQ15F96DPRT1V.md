@@ -37,8 +37,9 @@ commits:
   - 9aa220ab783e33d68bdb783e5e0dbc04ec4625d0
   - 23c51fa9a3adb9040e6ef962d29e08b7f26801bd
   - dac953bebc50f71d44e87b22c327ade7b32382bf
+  - 095642cb7b10d47ab08c9d464c53670a815d9fe4
 created-at: 2026-12-24T09:38:03Z
-updated-at: 2026-12-25T01:33:08Z
+updated-at: 2026-12-25T02:34:54Z
 updated-by: Sascha
 claimed-by: NVV6MG-1530835
 claimed-at: 2026-12-24T19:17:26Z
@@ -83,8 +84,8 @@ review-verdict-gaps: |-
   proof: TestQueueShowsTheLineAndForgetsTheDead (kill of a waiting and of the running one), TestQueueStoppedRunLeavesNothingRunning (also at a terminal), TestQueueTurnLastsUntilTheKilledRunIsGone
 - [x] Man sieht, wer die Schlange haelt, seit wann und wer wartet, mit Ticket und Repo, auch als --json; Test
   proof: internal/cli/queue.go newQueueCmd; TestQueueShowsTheLineAndForgetsTheDead (--json and text)
-- [-] Laeuft auf Linux, macOS und Windows, ohne dass flock installiert sein muss; Test
-  proof: Linux (-race) and Windows green in the CI of pull request #321 at 6ab2a39f0; macOS NOT run: GitHub had no machine three times; Alex on 2026-12-25: merge without it
+- [x] Laeuft auf Linux, macOS und Windows, ohne dass flock installiert sein muss; Test
+  proof: CI of pull request #321 at 1a80215d1: tests green on Linux (-race), Windows and macOS; the locks are the system's own, no flock program
 - [x] Die Skills fuer Teamlead, Worker, Tester und PR sagen, welche Laeufe in die Schlange gehoeren und was bei 'kein Platz' zu tun ist; Prompts bleiben kurz
   proof: SKILL.md of jaira-teamlead ('When this machine is full'), jaira-worker ('Heavy runs go through the queue', exit 6/3), jaira-role-tester, jaira-role-pr step 3, jaira-dispatcher exit 6
 - [x] docs/COMMANDS.md, README und core/release/notes/<ID>.md

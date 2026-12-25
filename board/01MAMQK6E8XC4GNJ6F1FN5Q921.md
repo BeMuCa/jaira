@@ -38,8 +38,13 @@ commits:
   - 5837c78999afff076f50335783ce9b442e1967aa
   - 4bc129aa15e23d895843e192b6def18905611535
   - bfa0c94cdd1c4a0b6d291556f57e1c16fba4309c
+  - 0217c8e81d9ab92106f6fa7f3d3bd1224d1fcb2e
+  - 082a9088b85a967d6dfefbb92357af35220c484b
+  - 6253a6c9655b782e0ee445b9eba273203673fe71
+  - 50e5a435334a4524b6c0de85ea3bac00fc342383
+  - 671214ddc01bfe1aebc7220e2d3e9394f350563d
 created-at: 2026-12-24T19:14:08Z
-updated-at: 2026-12-25T02:09:47Z
+updated-at: 2026-12-25T02:50:38Z
 updated-by: Sascha
 claimed-by: NVV6MG-2939223
 claimed-at: 2026-12-25T01:27:18Z
@@ -197,3 +202,5 @@ DoD 9 and 10 are the person's; Alex allowed to go on without them, leave them un
 - **2026-12-25 02:09 · Sascha** — report: last merge done and pushed at bfa0c94cd: feat/wnvf8m 8279aeb2d, feat/wctrbp 095642cb7; dist built once (same page as before), shipped list whole, nothing either parent listed is missing; affected tests green (cockpit 1353 in parts, 60 s per test) | signoff, context about 240k of 1000k, cache warm 60 min after the last answer | open: one more commit if WNVF8M's delta hunt changes code; DoD 9 and 10 for a person
 - **2026-12-25 02:09 · Sascha** — teamlead 2026-12-25: the edge of the review (12 lines missing in shipped.sha256) is closed at bfa0c94cd; no other edge is open.
 - **2026-12-25 02:09 · Sascha** — answer (Alex 2026-12-24, about 23:10 UTC): bring the tickets to signoff, accept them yourself when there are no findings, then open the pull request and merge it, I allow it without me; after that make the release. Accepted by the teamlead on this word: no blocker and no open edge, only limits and points of other tickets.
+- **2026-12-25 02:35 · Sascha** — feat/wnvf8m c16b2f219 merged (0217c8e81), hashes 082a9088b, dist unchanged by a rebuild; not pushed yet. Red: 3 of 4 parts of board.test.ts not through in 10 min, 2 speed tests in triage (9.1 s and 3.6 s against 3 s) at load 12-14 with 11 of my runs at once. waiting: the same tests in 10 pieces, two at a time (background run of this session) since 02:35
+- **2026-12-25 02:35 · Sascha** — teamlead 2026-12-25: push 082a9088b once its tests are green; then one more merge: upstream/master c7cf46cd3 (#321, macOS fix in it) together with WNVF8M's last commit, when that one is named

@@ -1,7 +1,7 @@
 ---
 id: 01MAN16V5G9PJK8KMV0KHX1E36
 title: "Modell und Effort der Worker je Projekt waehlen, mit eigener Einstellung im Board"
-status: review
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,9 +18,24 @@ tags:
 blocked-by: []
 related: []
 follows: 01M658C7SP4V29E95574CXH98W
-commits: []
+commits:
+  - c486232d7aa73f8e8bf078620fd1057d9779d729
+  - 73d372646d6f14542f30448b012032a721574c3f
+  - b139521ce63d22b9e254317e7be50c8f97e1fa17
+  - b23dd14b41a023492c00c2b02e5b6ad3dfdba271
+  - e21aace4198ba75f6a6a5d840e712d2966ba853e
+  - c46c24a5d591b053dc32f94d2c53ef6fe29e0b0c
+  - 8b41a1424411fbd76216b49c01b3e421c385b575
+  - 5eda67c5efcf6bf2654236678c8babc2685fe229
+  - 4cda0e5b04d659256a8b6d9b7c660f8a2f301fc6
+  - 2e37e5a787975b5acb2d2055c5333e805c1ecc10
+  - fc79b81d3ffff263c664c0477427797e85cfeb1d
+  - b8574734c648ed48074a395958cf4d5991488be4
+  - 41014e10268c3167ae9dccf6d47363da463dc16f
+  - d965b58b8e9925d5b209938077caa3b146d7cacb
+  - 8bb4308fbbc19ea9768b91c90e84d0d60603662c
 created-at: 2026-12-24T22:02:09Z
-updated-at: 2026-12-25T02:03:11Z
+updated-at: 2026-12-25T02:36:17Z
 updated-by: Sascha
 claimed-by: NVV6MG-3588471
 claimed-at: 2026-12-25T02:03:11Z
@@ -28,11 +43,12 @@ outcome-what: "feat/CXH98W-models merged with its authors; .jaira/models (kind, 
 outcome-why: A project could not run its workers on another model without changing every project on the machine
 outcome-resolves: "worker sonnet in one project's .jaira/models starts its workers on sonnet and the review on strong or the account default; every other project has no entry and starts as before. Checked: bad and dangerous values, CRLF, byte order mark, wrong JSON shapes, a broken settings.json. Open for a person: the real tab started on sonnet"
 executed-by: opus-5-6 medium
-review-summary: none
+review-summary: "Full review at d965b58b8 (the fix since the last review touches a parser). A project can now commit .jaira/models, one line per kind of agent (orchestrator, worker, strong, cheap) with a model and an optional effort. It goes before \"models\" in this machine's settings.json; with neither, no model is passed and the agent starts on the account default. spawn.sh asks jaira for the model and starts the tab with it, after a second check that it is a plain model name. A cheap lane without an entry follows the worker, a strong lane such as the review never does. The settings screen shows and steps both places, roles list and show --for-lane carry the values and their source, and a move with --executed-by leaves a note of which model worked the lane. New since the last review: a bad or doubled entry in settings.json, and a settings.json that does not parse, are reported by validate and on the settings screen like a bad line in .jaira/models."
 review-gaps: |-
-  note: edge: core/settings/models.go MachineModels - a bad value under models in ~/.jaira/settings.json (a wrong effort, three words, a wrong shape) is ignored and neither jaira validate nor roles list says so, while the same mistake in .jaira/models is reported; fix: give the machine's entry the same report, which needs a decision where it is shown
   note: limit: enter or m on a value written by hand that is not one of the steps removes that entry; the row's text says other values are written by hand
   note: limit: .jaira/models is read in the ticket's own worktree, so a branch made before the file was committed starts its agents without it; docs/COMMANDS.md says so
+  note: limit: jaira validate --strict on a board now also fails for a bad models entry in this machine's own settings.json; without --strict it only warns
+  note: elsewhere: DPRT1V and WCTRBP - the worker limit and the queue ride on this branch through the merge 2e37e5a78 and are not in master yet; both tickets have a review of their own, their queue code was not read again here
 test-verdict: "pass: at d965b58b8 with master 1fc9f590b and feat/wctrbp 6ab2a39f0 merged in the affected tests are green (core/settings, core/release, wintrap, internal/cli ForLane|Roles|Validate, internal/tui Settings|NewTickets; core/role and core/shipped at 2e37e5a78, unchanged since); DoD 1-7 and 9 checked; sonnet in one scratch project, account default in the other. Not run: the whole suite (tests: affected), it is due before the pull request. DoD 8, a real worker tab, is the person's"
 hunt-verdict: "pass: bughunt done at d965b58b8, 0 findings; every finding of the hunts before is fixed"
 round: 9
@@ -41,12 +57,13 @@ back-by: lane
 back-count: 1
 stop-after-fix: ""
 review-verdict: "accept: the diff meets the definition of done and no blocker was found; point 8, a real worker tab on sonnet, is left for the person"
-review-round: 5
+review-round: 9
 review-verdict-gaps: |-
-  note: edge: core/settings/models.go MachineModels - a bad value under models in ~/.jaira/settings.json (a wrong effort, three words, a wrong shape) is ignored and neither jaira validate nor roles list says so, while the same mistake in .jaira/models is reported; fix: give the machine's entry the same report, which needs a decision where it is shown
   note: limit: enter or m on a value written by hand that is not one of the steps removes that entry; the row's text says other values are written by hand
   note: limit: .jaira/models is read in the ticket's own worktree, so a branch made before the file was committed starts its agents without it; docs/COMMANDS.md says so
-review-check: "1. Open a tab in Herdr. Build this branch into a folder of its own:\n   cd ~/projects/.worktrees/jaira-hx1e36\n   mkdir -p ~/.cache/try-models/bin\n   go build -o ~/.cache/try-models/bin/jaira ./cmd/jaira\n   export PATH=~/.cache/try-models/bin:$PATH\n2. Make two small projects, only the first one on sonnet:\n   for p in with-sonnet without; do mkdir -p ~/.cache/try-models/$p; (cd ~/.cache/try-models/$p; git init -q; jaira init); done\n   echo \"worker sonnet\" > ~/.cache/try-models/with-sonnet/.jaira/models\n3. In each of the two, run: jaira roles list\n   You see in with-sonnet: worker model: sonnet (from .jaira/models, shared with the board)\n   You see in without: worker model: account default (nothing configured)\n   If without names a model \"from settings.json on this machine\", your own settings.json has one: that is right too, it is only not sonnet from this project.\n4. seen by a person (point 8): in each of the two, make a ticket and start its worker. Put the six characters jaira create prints in place of ABC123:\n   jaira create \"Say hello\" --goal \"hello\" --context \"a trial\" --dod \"hello is said\"\n   bash ~/projects/.worktrees/jaira-hx1e36/core/role/builtin/jaira-dispatcher/scripts/spawn.sh --no-worktree --no-parent trial ABC123 worker\n   A new tab opens each time. If claude asks whether to trust the folder, answer it in that tab.\n   You see at the top of the tab from with-sonnet: Sonnet. In the tab from without: the model your claude always starts on.\n   Close both tabs, the worker need not finish.\n5. In with-sonnet run jaira, press S and go down to Worker model.\n   You see: sonnet, from .jaira/models, and below it what the project and this machine say. enter steps the project, m this machine: m changes your real ~/.jaira/settings.json, so step it back to none.\n6. Clean up: rm -rf ~/.cache/try-models"
+  note: limit: jaira validate --strict on a board now also fails for a bad models entry in this machine's own settings.json; without --strict it only warns
+  note: elsewhere: DPRT1V and WCTRBP - the worker limit and the queue ride on this branch through the merge 2e37e5a78 and are not in master yet; both tickets have a review of their own, their queue code was not read again here
+review-check: "1. Open a tab in Herdr. Build this branch into a folder of its own:\n   cd ~/projects/.worktrees/jaira-hx1e36\n   mkdir -p ~/.cache/try-models/bin\n   go build -o ~/.cache/try-models/bin/jaira ./cmd/jaira\n   export PATH=~/.cache/try-models/bin:$PATH\n2. Make two small projects, only the first one on sonnet:\n   for p in with-sonnet without; do mkdir -p ~/.cache/try-models/$p; (cd ~/.cache/try-models/$p; git init -q; jaira init); done\n   echo \"worker sonnet\" > ~/.cache/try-models/with-sonnet/.jaira/models\n3. In each of the two, run: jaira roles list\n   You see in with-sonnet: worker model: sonnet (from .jaira/models, shared with the board)\n   You see in without: worker model: account default (nothing configured)\n   If without names a model \"from settings.json on this machine\", your own settings.json has one: that is right too, it is only not sonnet from this project.\n4. seen by a person (point 8): in each of the two, make a ticket and start its worker. Put the six characters jaira create prints in place of ABC123:\n   jaira create \"Say hello\" --goal \"hello\" --context \"a trial\" --dod \"hello is said\"\n   bash ~/projects/.worktrees/jaira-hx1e36/core/role/builtin/jaira-dispatcher/scripts/spawn.sh --no-worktree --no-parent trial ABC123 worker\n   A new tab opens each time. If claude asks whether to trust the folder, answer it in that tab.\n   You see at the top of the tab from with-sonnet: Sonnet. In the tab from without: the model your claude always starts on.\n   Close both tabs, the worker need not finish.\n5. In with-sonnet run jaira, press S and go down to Worker model.\n   You see: sonnet, from .jaira/models, and below it what the project and this machine say. enter steps the project, m this machine: m changes your real ~/.jaira/settings.json, so step it back to none. Leave with esc and q.\n6. In with-sonnet add a wrong line and check it:\n   echo \"strong opus hihg\" >> .jaira/models\n   jaira validate\n   You see a warning: \"hihg\" is no effort, opus runs without one.\n7. Clean up: rm -rf ~/.cache/try-models"
 question: ""
 ---
 
@@ -68,7 +85,8 @@ question: ""
   proof: TestSettingsStepsTheModels (internal/tui/settings_test.go): enter steps the project, m the machine, the row names the source
 - [x] roles list --json nennt alle vier Eintraege mit Quelle; docs/COMMANDS.md; core/release/notes/<ID>.md
   proof: TestRolesListAndValidateReadTheBoardModels (internal/cli/models_test.go); docs/COMMANDS.md 'Which model the agents start on'; core/release/notes/HX1E36.md
-- [ ] seen by a person: in einem Projekt sonnet gesetzt, der Worker dort startet mit sonnet, in einem anderen Projekt nicht
+- [-] seen by a person: in einem Projekt sonnet gesetzt, der Worker dort startet mit sonnet, in einem anderen Projekt nicht
+  proof: not seen by a person; tried by the teamlead at 73d372646 on 2026-12-24: in a project with 'worker sonnet high' the tab showed 'Sonnet 5.6 with high effort', in one without the file 'Opus 5.6'; Alex allowed acceptance without his own check
 - [x] input classes covered by tests: no file, empty file, comments, CRLF and byte order mark, unknown entry, entry named twice, bad model (shell characters, leading dash), bad effort, a settings.json whose models has the wrong shape loses no other setting
   proof: core/settings/models_test.go TestModelsNothingConfigured, TestModelsBoardBeforeMachine (byte order mark, CRLF, comments), TestModelsRejectBadValues, TestModelsOfAnyShapeKeepTheOtherSettings, TestSetBoardModelTwoWritersAtOnce
 
@@ -173,3 +191,7 @@ The definition of done is right; the loop reads deeper every round: since the re
 - **2026-12-25 02:01 · Sascha** — hunt report: 0 findings | read as a diff since 41014e102: core/settings/models.go, core/settings/models_test.go; the other 21 files have not changed since, no file new to the change | go test ./core/settings green; jaira built from d965b58b8, nine hand-written models entries through roles list and validate on a scratch board: model and effort match the warning each time. Not run: internal/cli, internal/tui and the whole suite. The hunter printed the end of the ticket's notes before reading the rules, so this hunt was not free of its story
 - **2026-12-25 02:01 · Sascha** — bughunt: done at d965b58b8 - 0 findings (0 change, 0 pre-existing) in 23 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/CXH98W.md core/release/notes/HX1E36.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/spawnmodel_test.go core/settings/models.go core/settings/models_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 docs/AGENTS.md docs/COMMANDS.md internal/cli/flow.go internal/cli/jsonget_test.go internal/cli/models_test.go internal/cli/roles.go internal/cli/tickets.go internal/cli/validate.go internal/tui/settings.go internal/tui/settings_test.go
 - **2026-12-25 02:02 · Sascha** — waiting: fresh review (tab HX1E36/review) since 02:02
+- **2026-12-25 02:12 · Sascha** — review: run at d965b58b8: core/settings, core/release, core/shipped, core/move whole; internal/cli, internal/tui, core/role only the tests this change touches; go vet, gofmt; roles list, validate, for-lane and move --executed-by by hand on two scratch boards, broken settings.json files included; merges into upstream/master without conflict. Not run: a real tab, the whole suite
+- **2026-12-25 02:12 · Sascha** — review: done at d965b58b8
+- **2026-12-25 02:12 · Sascha** — report: .jaira/models names model and effort per project for orchestrator, worker, strong and cheap; spawn.sh, --for-lane, roles list and the settings screen follow it, validate warns of bad entries, a move notes which model worked the lane; feat/wctrbp and master 1fc9f590b are merged in | signoff, context 161k of 1000k, cache warm 60 min after the last answer | open: DoD 8, a person sees a real worker tab on sonnet; the whole test suite has not run (tests: affected), due before the pull request; the review names limits only
+- **2026-12-25 02:13 · Sascha** — answer (Alex 2026-12-24, about 23:10 UTC): bring the tickets to signoff, accept them yourself when there are no findings, then open the pull request and merge it, I allow it without me; after that make the release. Accepted by the teamlead on this word: no blocker and no open edge, only limits and points of other tickets.
