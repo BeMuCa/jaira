@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -123,11 +122,7 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 		if atTerminal && (sig == syscall.SIGINT || sig == syscall.SIGQUIT) {
 			reached = syscall.Getpgrp() // Ctrl-C and Ctrl-\ went to all of it
 		}
-		var known map[int]bool
-		if atTerminal && sig != syscall.SIGTERM {
-			known = maps.Clone(found)
-		}
-		endTree(pid, sig, reached, mark, found, known)
+		endTree(pid, sig, reached, mark, found)
 	}
 	var stopped chan struct{}
 	for {
@@ -231,7 +226,7 @@ func Guard(in io.Reader, command int) {
 			found[pid] = true
 		}
 	}
-	endTree(command, syscall.SIGTERM, 0, strings.TrimSpace(mark), found, nil)
+	endTree(command, syscall.SIGTERM, 0, strings.TrimSpace(mark), found)
 }
 
 // endTree ends root and everything it started: root gets sig, what is outside
@@ -241,9 +236,8 @@ func Guard(in io.Reader, command int) {
 // group of its own. So the tree is read off ps, with what carries mark and those
 // in found, again and again until two looks in a row find nobody. The process
 // group reached, unless 0, has had sig already: a second Ctrl-C means something
-// else to many programs. known, unless nil, is who was there before the stop, for
-// one whose signal the tree may have had before the first look.
-func endTree(root int, sig syscall.Signal, reached int, mark string, found, known map[int]bool) {
+// else to many programs.
+func endTree(root int, sig syscall.Signal, reached int, mark string, found map[int]bool) {
 	// At a terminal root leads no group and is meant alone.
 	send := func(sig syscall.Signal) error {
 		if syscall.Kill(-root, sig) == nil {
@@ -252,7 +246,7 @@ func endTree(root int, sig syscall.Signal, reached int, mark string, found, know
 		return syscall.Kill(root, sig)
 	}
 	asked := map[int]bool{}  // to end, with SIGTERM
-	var before map[int]bool  // those there before the stop
+	var before map[int]bool  // those there at the first look
 	helper := map[int]bool{} // by those seen since: started by one that was asked
 	start := time.Now()
 	for none := 0; none < 2; time.Sleep(100 * time.Millisecond) {
@@ -284,7 +278,7 @@ func endTree(root int, sig syscall.Signal, reached int, mark string, found, know
 				_ = send(sig)
 			}
 			for _, p := range alive {
-				before[p.pid] = known == nil || known[p.pid]
+				before[p.pid] = true
 				asked[p.pid] = sig == syscall.SIGTERM && (p.pid == root || p.group == root)
 			}
 		}
