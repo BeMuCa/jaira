@@ -77,39 +77,66 @@ func readEntry(key string, words []string) (e AgentModel, bad string) {
 	return e, bad
 }
 
+type field struct {
+	name  string
+	value json.RawMessage
+}
+
+// fieldsOf is a JSON object field by field as it was written, a name that is
+// there twice included, which decoding into a map or a struct drops without a
+// word. ok is false for anything but an object.
+func fieldsOf(b []byte) (fields []field, ok bool) {
+	dec := json.NewDecoder(bytes.NewReader(b))
+	if open, _ := dec.Token(); open != json.Delim('{') {
+		return nil, false
+	}
+	for dec.More() {
+		var f field
+		name, _ := dec.Token()
+		f.name, _ = name.(string)
+		if dec.Decode(&f.value) != nil {
+			return nil, false
+		}
+		fields = append(fields, f)
+	}
+	return fields, true
+}
+
 // MachineModels reads the "models" entry of settings.json:
 // {"worker": {"model": "sonnet", "effort": "high"}}, or short
 // {"worker": "sonnet high"}, and says what is wrong with it, one sentence each,
-// as BoardModels does.
+// as BoardModels does. Of a name that is there twice the last counts, as
+// everywhere in JSON.
 func (s Settings) MachineModels() (Models, []string) {
 	if len(s.Models) == 0 {
 		return nil, nil
 	}
-	// Read entry by entry and not into a map, which would drop a kind named
-	// twice without a word.
-	dec := json.NewDecoder(bytes.NewReader(s.Models))
-	if open, _ := dec.Token(); open != json.Delim('{') {
+	kinds, ok := fieldsOf(s.Models)
+	if !ok {
 		return nil, []string{`"models" is no object, as in {"worker": "sonnet high"}; no entry applies`}
 	}
 	m, seen := Models{}, map[string]bool{}
 	var bad []string
-	for dec.More() {
-		name, _ := dec.Token()
-		key, _ := name.(string)
-		var raw json.RawMessage
-		if err := dec.Decode(&raw); err != nil {
-			return m, append(bad, err.Error())
-		}
+	for _, kind := range kinds {
+		key := kind.name
 		var words []string
 		var short string
 		var long AgentModel
-		if json.Unmarshal(raw, &short) == nil {
+		if json.Unmarshal(kind.value, &short) == nil {
 			words = strings.Fields(short)
-		} else if json.Unmarshal(raw, &long) == nil {
-			strict := json.NewDecoder(bytes.NewReader(raw))
-			strict.DisallowUnknownFields()
-			if strict.Decode(new(AgentModel)) != nil {
-				bad = append(bad, key+` has a field that is neither "model" nor "effort"; that field is ignored`)
+		} else if json.Unmarshal(kind.value, &long) == nil {
+			parts, _ := fieldsOf(kind.value)
+			had := map[string]bool{}
+			for _, p := range parts {
+				// Decoding takes "Model" for "model" too.
+				name := strings.ToLower(p.name)
+				switch {
+				case name != "model" && name != "effort":
+					bad = append(bad, fmt.Sprintf(`%s has a field %q, which is neither "model" nor "effort"; that field is ignored`, key, p.name))
+				case had[name]:
+					bad = append(bad, fmt.Sprintf("%s names %q twice; the last one counts", key, name))
+				}
+				had[name] = true
 			}
 			words = []string{long.Model}
 			if long.Effort != "" {

@@ -20,7 +20,7 @@ related: []
 follows: 01M658C7SP4V29E95574CXH98W
 commits: []
 created-at: 2026-12-24T22:02:09Z
-updated-at: 2026-12-25T01:15:57Z
+updated-at: 2026-12-25T01:22:58Z
 updated-by: Sascha
 claimed-by: NVV6MG-1829492
 claimed-at: 2026-12-25T00:44:10Z
@@ -34,11 +34,11 @@ review-gaps: |-
   note: limit: enter or m on a value written by hand that is not one of the steps removes that entry; the row's text says other values are written by hand
   note: limit: .jaira/models is read in the ticket's own worktree, so a branch made before the file was committed starts its agents without it; docs/COMMANDS.md says so
 test-verdict: "pass: after the merge with 1fc9f590b the affected tests are green (core/settings, core/shipped, wintrap, core/role Spawn|Chat and Model|Shipped|Skill|Role|Install, internal/tui Settings|NewTickets, internal/cli Move, ForLane|Roles|Brief|JSON|Validate); DoD 1-7 and 9 checked in the tree; two scratch projects: 'worker sonnet high' in one gives its worker sonnet, the other keeps the account default; a flag as model name and an unreadable file give the account default and a bad_models warning; four writers at once all land; claude --model sonnet --effort high starts on claude-sonnet-5-6. Not run: the whole suite (tests: affected), it is due before the pull request. DoD 8, a real worker tab, is the person's"
-hunt-verdict: "fail: bughunt done at fc79b81d3, 1 change (edge): three forms JSON decoding drops are not reported"
-round: 7
+hunt-verdict: "fail: bughunt done at b8574734c, 1 change (edge): a key named twice is reported for a kind only"
+round: 8
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 stop-after-fix: ""
 review-verdict: "accept: the diff meets the definition of done and no blocker was found; point 8, a real worker tab on sonnet, is left for the person"
 review-round: 5
@@ -152,3 +152,9 @@ review-check: "1. Open a tab in Herdr. Build this branch into a folder of its ow
 - **2026-12-25 01:08 · Sascha** — hunt report: 1 finding, 1 change (edge, no blocker), as a note on HX1E36 | read as a diff since 5eda67c5e with the functions around it: models.go, settings.go, validate.go, roles.go, flow.go, tickets.go, tui/settings.go, spawn.sh and the role texts, the merge of feat/wctrbp included; no new file, so none read whole | not checked: the test suites of the merged state, my run was stopped unfinished after 6 minutes on a full machine; spawn.sh was read, not run against a live Herdr; test files and shipped.sha256 not read line by line
 - **2026-12-25 01:08 · Sascha** — bughunt: done at fc79b81d3 - 1 finding (1 change, 0 pre-existing) in 23 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/CXH98W.md core/release/notes/HX1E36.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/spawnmodel_test.go core/settings/models.go core/settings/models_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 docs/AGENTS.md docs/COMMANDS.md internal/cli/flow.go internal/cli/jsonget_test.go internal/cli/models_test.go internal/cli/roles.go internal/cli/tickets.go internal/cli/validate.go internal/tui/settings.go internal/tui/settings_test.go
 - **2026-12-25 01:15 · Sascha** — testing: an unknown field, a kind named twice and a settings.json that does not load are reported now; green: core/settings whole, core/release, wintrap, the shipped-files check, internal/cli ForLane|Roles|Validate, internal/tui Settings|NewTickets
+- **2026-12-25 01:16 · Sascha** — waiting: bug hunt round 6 (subagent of this session) since 01:16
+- **2026-12-25 01:20 · Sascha** — bughunt: change: core/settings/models.go:107 - class: a key named twice in settings.json at a level other than the kind is still dropped without a word (inside the long form, and "models" itself, also as "Models", decoded by core/settings/settings.go:759); only a kind named twice is reported. Examples: {"models":{"worker":{"model":"opus","model":"haiku"}}} starts the worker on haiku; {"models":{"worker":"opus"},"models":{"strong":"opus"}} leaves the worker on the account default; edge, needs a hand-made duplicate key; ran: JAIRA_HOME=<dir> jaira roles list --json and jaira validate --json (no bad_models)
+- **2026-12-25 01:20 · Sascha** — hunt report: 1 finding, 1 change (edge, no blocker), as a note on HX1E36 | read whole: none; read as a diff since fc79b81d3: core/settings/models.go, models_test.go, settings.go, internal/cli/validate.go, models_test.go, internal/tui/settings.go, docs/COMMANDS.md; the other listed files are unchanged since; tests of core/settings and internal/tui pass, of internal/cli only -run "Models|Validate" | not checked: the settings screen by hand, only its code and tests
+- **2026-12-25 01:21 · Sascha** — bughunt: done at b8574734c - 1 finding (1 change, 0 pre-existing) in 23 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/CXH98W.md core/release/notes/HX1E36.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/spawnmodel_test.go core/settings/models.go core/settings/models_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 docs/AGENTS.md docs/COMMANDS.md internal/cli/flow.go internal/cli/jsonget_test.go internal/cli/models_test.go internal/cli/roles.go internal/cli/tickets.go internal/cli/validate.go internal/tui/settings.go internal/tui/settings_test.go
+- **2026-12-25 01:21 · Sascha** — one function reads the fields of an object in order, for all three levels a models entry has: settings.json itself, the kinds, the fields of the long form. Below that there are only strings, so no fourth level is left for a key named twice
+- **2026-12-25 01:22 · Sascha** — testing: a name twice is reported on all three levels; green: core/settings whole, core/release, wintrap, the shipped-files check, internal/cli ForLane|Roles|Validate, internal/tui Settings|NewTickets

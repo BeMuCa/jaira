@@ -739,10 +739,22 @@ func Load() Settings {
 	return s
 }
 
-// LoadProblem says why Load takes nothing from the file that is there, or "".
+// LoadProblem says why Load takes nothing from the file that is there, or only
+// the last of several "models" entries; "" when it does neither.
 func LoadProblem() string {
 	if _, err := load(); err != nil {
 		return fmt.Sprintf("cannot be read, so no setting in it applies: %v", err)
+	}
+	b, _ := os.ReadFile(Path())
+	fields, _ := fieldsOf(b)
+	models := 0
+	for _, f := range fields {
+		if strings.EqualFold(f.name, "models") { // as decoding matches it
+			models++
+		}
+	}
+	if models > 1 {
+		return `"models" is there twice; only the last one counts`
 	}
 	return ""
 }

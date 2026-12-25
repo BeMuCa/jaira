@@ -120,7 +120,8 @@ func TestModelsOfAnyShapeKeepTheOtherSettings(t *testing.T) {
 		{`{"worker": {"effort": "high"}}`, "account default", []string{"no model name"}},
 		{`{"worker": "haiku hihg", "wroker": "opus"}`, "haiku", []string{`"hihg" is no effort`, `"wroker" is none of`}},
 		{`{"worker": {"model": "haiku", "effort": "low"}}`, "haiku low", nil},
-		{`{"worker": {"model": "sonnet", "efort": "high"}}`, "sonnet", []string{"neither"}},
+		{`{"worker": {"model": "sonnet", "efort": "high"}}`, "sonnet", []string{`"efort", which is neither`}},
+		{`{"worker": {"model": "opus", "Model": "haiku"}}`, "haiku", []string{`names "model" twice`}},
 		{`{"worker": "sonnet", "worker": "opus"}`, "opus", []string{"named twice; the last"}},
 		{`{"worker": "sonnet", "worker": 3}`, "account default", []string{"worker takes a model", "named twice"}},
 		{`{}`, "account default", nil},
@@ -239,6 +240,7 @@ func TestLoadProblem(t *testing.T) {
 	for content, bad := range map[string]bool{
 		"": false, " \n": false, `{"models":{"worker":"sonnet"}}`: false,
 		`{"models":{"worker":"sonnet"},}`: true, `{"chat-model":5,"models":{"worker":"sonnet"}}`: true,
+		`{"models":{"worker":"opus"},"Models":{"strong":"opus"}}`: true,
 	} {
 		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 			t.Fatal(err)
