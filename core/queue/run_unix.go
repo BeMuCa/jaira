@@ -340,7 +340,7 @@ type process struct {
 // the group is all that is stopped.
 func below(root int, found map[int]bool) (alive []process) {
 	args := []string{"-A", "-o", "pid=,ppid=,pgid=,stat=,rss=,time="}
-	if runtime.GOOS != "linux" { // there spent does it
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" { // there spent does it
 		args = append([]string{"-S"}, args...) // with the time of ended children
 	}
 	ps := exec.Command("ps", args...)
@@ -427,13 +427,13 @@ func (u *usage) exact(alive []process) (look []process) {
 	}
 	slices.SortFunc(all, func(a, b process) int { return b.pid - a.pid })
 	for _, p := range all {
-		if s, ok := spent(p.pid); ok {
+		if s, ok := spent(p); ok {
 			p.cpu = s
 			look = append(look, p)
 		}
 	}
 	if len(look) == 0 {
-		return alive // no /proc here
+		return alive // the system does not tell spent
 	}
 	return look
 }
