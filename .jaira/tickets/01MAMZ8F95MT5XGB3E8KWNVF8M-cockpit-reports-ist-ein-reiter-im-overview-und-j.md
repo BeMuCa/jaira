@@ -19,21 +19,37 @@ related: []
 follows: 01MAMHS19TA0PY979EXJRQ4TKC
 commits: []
 created-at: 2026-12-24T21:28:05Z
-updated-at: 2026-12-25T00:35:09Z
+updated-at: 2026-12-25T01:05:26Z
 updated-by: Sascha
-claimed-by: NVV6MG-838256
-claimed-at: 2026-12-24T21:28:45Z
+claimed-by: NVV6MG-1673944
+claimed-at: 2026-12-25T00:36:27Z
 outcome-what: "Reports is the Overview's fourth tab with the number of new reports; the separate window is gone and the band buttons, /cockpit report and /cockpit ticket open that tab. A report without a status line is filed under the sender's ticket - the session's own record, else the one ticket in a worker session's name that jaira shows - and only then by its text."
 outcome-why: "Reports looked like a tab and opened a second window, and two reports of 2026-12-24 stood under each other's ticket."
 outcome-resolves: "Tab, 80 columns, all paths, the two messages and the findings of the hunts are tested. Limit by decision: a sender jaira cannot tell for sure goes by the text. Open: a person looks at the four tabs."
 review-summary: "none"
-review-gaps: "note: limit: a report whose sender jaira cannot tell for sure (no record, and no answer, no board or an unreadable ticket file) is filed by its text, as before this ticket (decision teamlead 2026-12-25)."
-hunt-verdict: "fail: bughunt done at a37f15cb4, 2 change, both blockers by the rule: a word of the name counts without jaira's word"
-test-verdict: "pass: affected groups green on a37f15cb4"
-round: 6
-back-from: testing
+review-gaps: |-
+  blocker: core/web/ui/dist is stale - the page of jaira web bundles hooks/texts.ts, which this change edits (tabReports, reading, noRoomReports gone), and dist was not rebuilt; the CI job web-dist (ci.yaml:76) fails on the pull request. Fix: npm ci && npm run build in core/web/ui, commit dist
+  note: limit: a report whose sender jaira cannot tell for sure (no record, and no answer, no board or an unreadable ticket file) is filed by its text, as before this ticket (decision teamlead 2026-12-25).
+hunt-verdict: "pass: four hunts, their findings fixed; the fix of round 4 was not hunted again, by decision (teamlead 2026-12-25); what is left of it is the limit in review-gaps"
+test-verdict: "pass: affected groups green, except one timing test that fails under load only (see note)"
+round: 7
+back-from: review
 back-by: lane
-back-count: "0"
+back-count: 1
+review-verdict: "send-back: core/web/ui/dist is stale, the CI job web-dist fails; the Overview tab and the filing by sender themselves show no defect"
+review-round: 6
+review-verdict-gaps: |-
+  blocker: core/web/ui/dist is stale - the page of jaira web bundles hooks/texts.ts, which this change edits (tabReports, reading, noRoomReports gone), and dist was not rebuilt; the CI job web-dist (ci.yaml:76) fails on the pull request. Fix: npm ci && npm run build in core/web/ui, commit dist
+  note: limit: a report whose sender jaira cannot tell for sure (no record, and no answer, no board or an unreadable ticket file) is filed by its text, as before this ticket (decision teamlead 2026-12-25).
+review-check: |-
+  1. Start a new Claude Code session with this branch's cockpit in a repository with a jaira board.
+  2. Press Overview in the band above the prompt. You see one line: Queue, Log, Workers, Reports, and Close at the right.
+  3. Press Queue, Log, Workers and Reports one after another (definition of done 6, seen by a person). Each opens in the same place, the open one is highlighted, no second window appears.
+  4. On Reports press a ticket. You see its reports in full; the number on the tab goes down by the new ones you just opened.
+  5. Press Back to list. The list of tickets is back.
+  6. Close the Overview and type /cockpit report. The Overview opens on Reports.
+  7. Look at a worker's report that writes about another ticket and has no line starting 'jaira:'. It stands under the ticket of the worker that sent it.
+  8. In core/web/ui run: npm ci && npm run build && git status --short dist. The last command prints nothing.
 ---
 
 # Cockpit: Reports ist ein Reiter im Overview, und jeder Bericht steht beim Ticket seines Workers
@@ -118,3 +134,9 @@ back-count: "0"
 - **2026-12-25 00:17 · Sascha** — decision (teamlead 2026-12-25): fix round 4 is the last one for whose report it is. A report whose sender jaira cannot tell for sure (no answer, no board, unreadable ticket file) is filed by its text, as before this ticket: that is a known limit, not an edge, because it is no worse than today and the report is not lost. Write it as 'note: limit:' and go on to the review when the tests are green.
 - **2026-12-25 00:34 · Sascha** — critique, round 5: only the fix read; it asks jaira less than before and has one rule. Nothing to change.
 - **2026-12-25 00:35 · Sascha** — Tests of fix round 4: board.test.ts groups for reports, records, Reports tab, waiting tickets, workers green; triage.test.ts 271 of 272. Red twice: 'a huge text is read in time "\n"', 3.5 and 4.2 s against a limit of 3 s at load 18; the code it times takes the same CPU time before and after this ticket (7-29 ms in node). Once 'a question of a board that could not be read for a while is not told again' hung for 60 s; green on the rerun and in all five runs before; it touches nothing this ticket changed, cause not found. The whole suite is the teamlead's.
+- **2026-12-25 00:35 · Sascha** — waiting: review (new agent in its own tab, run-lane.sh) since 00:35
+- **2026-12-25 01:03 · Sascha** — review: tests at b822b3c90: page 129 of 129, core/shipped, core/mod, core/release and shipped-history --check green; cockpit asks, cockpit, prices, triage green; board.test.ts whole hit the runner's 600 s limit for a file, so run in four parts: 900 of 902, two 5 s timeouts under load ('a worker that stands still wakes the teamlead once', 'a branch left behind beside the Herdr review branch of it'), both green on a rerun. In that rerun two 'the cache guard' tests timed out the same way; they were green in the first run. dist was rebuilt in a scratch copy: only this ticket's texts differ.
+- **2026-12-25 01:03 · Sascha** — review: done at b822b3c90
+- **2026-12-25 01:03 · Sascha** — review: blocker: core/web/ui/dist is stale - the page of jaira web bundles hooks/texts.ts, which this change edits (tabReports, reading, noRoomReports gone), and dist was not rebuilt; the CI job web-dist (ci.yaml:76) fails on the pull request. Fix: npm ci && npm run build in core/web/ui, commit dist
+- **2026-12-25 01:04 · Sascha** — decision (teamlead 2026-12-25): rebuild dist, commit, push, then straight to signoff; no new hunt, the new review only reads that dist matches (npm run build leaves no diff).
+- **2026-12-25 01:05 · Sascha** — Fix round 5: only core/web/ui/dist rebuilt, npm ci && npm run build; no source changed.
