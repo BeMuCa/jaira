@@ -21,22 +21,22 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-25T13:21:47Z
-updated-at: 2026-12-25T14:30:41Z
+updated-at: 2026-12-25T14:44:38Z
 updated-by: Sascha
 claimed-by: NVV6MG-3234085
 claimed-at: 2026-12-25T13:24:36Z
 executed-by: opus-5-6 medium
-outcome-what: "jaira share takes the old /.jaira/lanes/ line out of .gitignore instead of writing it, so the lanes are committed with the board; it names each lane file another rule keeps out and promises nothing behind a symlink; update and init name a shared board whose lanes are still ignored, update also lane files the team does not have; a clone without tickets/ is a board, recognised by the committed .gitattributes, and reads as empty everywhere"
+outcome-what: "jaira share takes the old /.jaira/lanes/ line out of .gitignore instead of writing it, so the lanes are committed with the board; it asks git which lane files it takes and names the others; update and init name a shared board whose lanes are left out, update also lane files the team does not have; a clone without tickets/ is a board, recognised by the committed .gitattributes, and reads as empty everywhere"
 outcome-why: "A clone of a shared board ran the built-in lanes instead of the board's, and nobody said so; a clone without tickets was no board at all"
 outcome-resolves: "All eight items, see their proofs"
 review-summary: "none"
-round: 4
+round: 5
 back-from: testing
 back-by: lane
-back-count: 2
-review-gaps: "inlined isBoard and isBoardDir, which only forwarded to ticket.HasBoard; ticket.Open went with the directory it created; Untracked and Ignored share one git call; left hasAttributes, a one-line forwarder with many callers"
+back-count: "0"
+review-gaps: "inlined isBoard and isBoardDir, which only forwarded to ticket.HasBoard; Untracked and Ignored share one git call; left hasAttributes, a one-line forwarder with many callers"
 test-verdict: "pass: round 2, affected tests green by exit code (core/ticket, project, gitrepo, refsync, release; internal/cli share/update/milestones subset; internal/tui launcher and browser; wintrap; shipped-version check); built binary: a rule on one lane file is named, without it the lanes go along; read-only clone without tickets lists as empty (exit 0) and gets no directory; two parallel creates both land; --undo says what the pull does to a teammate's lanes. Whole suite: not run yet"
-hunt-verdict: "fail: share promises lanes that lie behind a symlink; an editor's order~ counts as a lane file"
+hunt-verdict: "fail: share and update conclude 'goes along' from 'no rule ignores it'; a nested repository, an unreadable folder and a link are other reasons"
 ---
 
 # jaira share veroeffentlicht auch die Lanes des Boards
@@ -56,7 +56,7 @@ hunt-verdict: "fail: share promises lanes that lie behind a symlink; an editor's
 - [x] A linked worktree whose .jaira came without tickets/ still opens the main checkout's board
   proof: core/ticket/discover_test.go TestDiscoverSharedWorktreeWithoutTicketsUsesMain
 - [x] A rule jaira did not write that still ignores the lane files is named by jaira share instead of claiming they go along
-  proof: internal/cli/sharelanes_test.go TestShareNamesAForeignRuleOnTheLanes, TestLaneStateIsWhatGitHolds, TestShareDoesNotPromiseLinkedLanes
+  proof: internal/cli/sharelanes_test.go TestShareNamesAForeignRuleOnTheLanes, TestShareNamesLaneFilesGitDoesNotTake, TestLaneStateIsWhatGitHolds
 - [x] share, the hint and the release note say that pulling the published lanes replaces a teammate's own ignored lane files
   proof: lanesReplaceNote in internal/cli/update.go, asserted by TestAnOldShareIsToldHowToPublishItsLanes; core/release/notes/V2WXTQ.md
 
@@ -110,3 +110,15 @@ hunt-verdict: "fail: share promises lanes that lie behind a symlink; an editor's
 - **2026-12-25 14:18 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-25 14:29 · Sascha** — waiting: affected cli tests after the symlink fix, the machine is loaded by 16XR9K's run, since 14:29
 - **2026-12-25 14:30 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-25 14:30 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-25 14:31 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-25 14:32 · Sascha** — waiting: bug hunt round 3 (background agent) and the whole suite once (teamlead asked for it) since 14:32; vet, shipped-history, ticket-commits and the Windows build are green
+- **2026-12-25 14:33 · Sascha** — bughunt: change: blocker: internal/cli/update.go:505 (lanesStillIgnored, used by update and init) - class: the error of ignoredLaneFiles is dropped and read as 'nothing is ignored'; since addffe9df a symbolic link among the lane files is such an error, a git that cannot answer is one too; example: a board shared by an older jaira, /.jaira/lanes/ still in .gitignore and only review.md a link: update and init say nothing and give lanes_ignored=false, while git holds none of the 10 lanes and a clone gets none. At 1a9d4d872 the same board got the hint and lanes_ignored=true, so addffe9df took it away. Rare setup, blocker by the letter of the rule (the hint of the definition of done is missing there); ran: jaira update --dry-run --json and jaira init --json with builds of both commits, then git clone
+- **2026-12-25 14:33 · Sascha** — bughunt: change: blocker: internal/cli/share.go:152 (lanesGo) with internal/cli/update.go:512 (ignoredLaneFiles) - class: 'no rule ignores a lane file' is taken for 'git will commit it', but git leaves lane files out for other reasons too, and only the symbolic link is caught; example 1: .jaira/lanes is a git repository of its own: share says '10 lane(s) ... with their order and your edits', lanes_still_ignored=false, ignore_unknown empty, git add takes only a gitlink (it warns itself, exit 0), and the clone has an empty lanes/ and sets up the built-in lanes; example 2: .jaira/lanes cannot be listed (mode 311): share promises '0 lane(s)', because the ReadDir error in core/lane/order.go:38 is dropped. Not new in addffe9df: 1a9d4d872 does example 2 the same, example 1 was run on HEAD only. Rare setups, blocker by the letter of the rule (wrong result); ran: jaira share, git add, commit, clone, jaira lanes
+- **2026-12-25 14:33 · Sascha** — hunt report: 2 findings, both change and both blocker by the letter, both rare setups, as notes here | follow-up hunt: core/lane/order.go, new in the list, read whole to Remove, the end of Remove not read; the diff 1a9d4d872..addffe9df with the functions around it; internal/cli/share.go from the git check on | not checked: Windows, macOS (ProjectFiles compares names byte by byte with git's, a decomposed umlaut could differ there), no test suite run. Not a blind hunt: the hunter ran a plain 'jaira show' before reading the role's rules and saw goal, context, outcome and all earlier notes
+- **2026-12-25 14:34 · Sascha** — bughunt: pre-existing: core/lane/order.go:424 (Remove) - class: a lane file whose name is not its id; Remove deletes <id>.md and takes 'not there' for done; example: the lane review in .jaira/lanes/my-review.md: 'jaira lanes remove review' says 'removed review from this project', exit 0, the file stays and the lane is still on the board, now at the end because its line in order is gone; blame: fb9cf7d0b (before the ticket); ran: mv review.md my-review.md, jaira lanes remove review, jaira lanes
+- **2026-12-25 14:34 · Sascha** — hunt report: replaces the hunt report just above: 3 findings, 2 change (both blocker by the letter, both rare setups) and 1 pre-existing, as notes here | follow-up hunt: core/lane/order.go, new in the list, read whole; the diff 1a9d4d872..addffe9df with the functions around it; internal/cli/share.go from the git check on | not confirmed: Add, Remove and MoveLane read and write the order file without a lock, 15 rounds of four parallel commands lost no line; not checked: Windows, macOS (ProjectFiles compares names byte by byte with git's, a decomposed umlaut could differ there), no test suite run. Not a blind hunt: the hunter ran a plain 'jaira show' before reading the role's rules and saw goal, context, outcome and all earlier notes
+- **2026-12-25 14:34 · Sascha** — bughunt: done at addffe9df - 3 findings (2 change, 1 pre-existing) in 25 files, follow-up hunt since 1a9d4d872; concurrency, error paths, input, permissions checked; files: README.md core/board/board_test.go core/board/exclude_test.go core/board/gitignore.go core/gitrepo/git.go core/lane/corrections.go core/lane/lane.go core/lane/order.go core/project/discover.go core/project/discover_test.go core/project/worktree.go core/release/notes/V2WXTQ.md core/ticket/discover_test.go core/ticket/store.go docs/COMMANDS.md internal/cli/mergedriver.go internal/cli/privateexclude_test.go internal/cli/share.go internal/cli/sharelanes_test.go internal/cli/sharestate_test.go internal/cli/tickets.go internal/cli/update.go internal/cli/web.go internal/tui/browse.go internal/tui/home_refs_test.go
+- **2026-12-25 14:36 · Sascha** — decision (worker 2026-12-25): the negative question 'is a lane file ignored' goes, with its symlink check and its error path; share, update and init ask git the positive one, which lane files it holds or would add, and everything else counts as left out. The findings end because no further reason why git skips a file needs a case of its own. JSON of share: lanes_left_out (a list) replaces lanes_still_ignored.
+- **2026-12-25 14:36 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-25 14:44 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

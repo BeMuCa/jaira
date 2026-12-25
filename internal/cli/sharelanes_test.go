@@ -235,8 +235,8 @@ func TestShareNamesAForeignRuleOnTheLanes(t *testing.T) {
 			t.Errorf("rule %s is not named:\n%s", rule, out)
 		}
 		out, err = runCLI(t, dir, "share", "--json")
-		if err != nil || !strings.Contains(out, `"lanes_still_ignored": true`) {
-			t.Errorf("share --json: %v, want lanes_still_ignored true:\n%s", err, out)
+		if err != nil || strings.Contains(out, `"lanes_left_out": []`) {
+			t.Errorf("share --json: %v, want lanes_left_out filled:\n%s", err, out)
 		}
 	}
 }
@@ -259,27 +259,43 @@ func TestLaneStateIsWhatGitHolds(t *testing.T) {
 	}
 }
 
-// git commits a symbolic link, not the lanes behind it: share says it cannot
-// tell and promises nothing.
-func TestShareDoesNotPromiseLinkedLanes(t *testing.T) {
-	for _, linked := range []string{".jaira/lanes", ".jaira/lanes/review.md"} {
-		dir := privateBoard(t)
-		path := filepath.Join(dir, linked)
-		target := filepath.Join(t.TempDir(), "elsewhere")
-		if err := os.Rename(path, target); err != nil {
-			t.Fatal(err)
+// share promises the lanes only where git takes every lane file's content.
+func TestShareNamesLaneFilesGitDoesNotTake(t *testing.T) {
+	link := func(rel string) func(t *testing.T, dir string) {
+		return func(t *testing.T, dir string) {
+			path, target := filepath.Join(dir, rel), filepath.Join(t.TempDir(), "elsewhere")
+			if err := os.Rename(path, target); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(target, path); err != nil {
+				t.Skipf("no symbolic links here: %v", err)
+			}
 		}
-		if err := os.Symlink(target, path); err != nil {
-			t.Skipf("no symbolic links here: %v", err)
-		}
-		out, err := runCLI(t, dir, "share")
-		if err != nil || strings.Contains(out, "lanes go with the board") || !strings.Contains(out, linked+" is a symbolic link") {
-			t.Errorf("share with %s linked: %v\n%s", linked, err, out)
-		}
-		out, err = runCLI(t, dir, "share", "--json")
-		if err != nil || !strings.Contains(out, `"lanes_still_ignored": null`) || !strings.Contains(out, `"still_ignored": false`) {
-			t.Errorf("share --json with %s linked: %v\n%s", linked, err, out)
-		}
+	}
+	for name, breakIt := range map[string]func(t *testing.T, dir string){
+		"linked directory": link(".jaira/lanes"),
+		"linked file":      link(".jaira/lanes/review.md"),
+		"own repository": func(t *testing.T, dir string) {
+			lanes := filepath.Join(dir, ".jaira", "lanes")
+			gitRun(t, lanes, "init", "--quiet")
+			identify(t, lanes)
+			gitRun(t, lanes, "add", ".")
+			gitRun(t, lanes, "commit", "--quiet", "-m", "lanes")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := privateBoard(t)
+			breakIt(t, dir)
+			out, err := runCLI(t, dir, "share")
+			if err != nil || strings.Contains(out, "lanes go with the board") || !strings.Contains(out, ".jaira/lanes/review.md") {
+				t.Errorf("share: %v\n%s", err, out)
+			}
+			// The hint for an old share does not depend on why git has no lanes.
+			oldShare(t, dir)
+			if out, err := runCLI(t, dir, "update", "--dry-run", "--json"); err != nil || !strings.Contains(out, `"lanes_ignored": true`) {
+				t.Errorf("update: %v\n%s", err, out)
+			}
+		})
 	}
 }
 

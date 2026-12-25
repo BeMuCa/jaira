@@ -494,37 +494,29 @@ func milestonesLine(added, tracked, dry bool) string {
 	return out
 }
 
+const lanesPath = ticket.DirName + "/lanes"
+
 // lanesStillIgnored reports whether this board is shared without its lanes,
 // as 'jaira share' left it up to 0.7.0. Publishing them is a person's
 // decision, so whoever asks says so (lanesIgnoredLine) and changes nothing.
 // The line alone does not decide it: lanes added with 'git add -f' are shared.
 func lanesStillIgnored(s *ticket.Store) bool {
-	if !isShared(s) || !board.LanesIgnored(s.Root) {
-		return false
-	}
-	files, _ := ignoredLaneFiles(s.Root)
-	return len(files) > 0
+	return isShared(s) && board.LanesIgnored(s.Root) && len(lanesLeftOut(s.Root, lane.ProjectFiles(s.Root))) > 0
 }
 
-// ignoredLaneFiles are the files of the board's lanes that a rule keeps out
-// of git. Where one is reached through a symbolic link git holds the link and
-// not the lanes, whatever its rules say, so that is an error.
-func ignoredLaneFiles(root string) ([]string, error) {
-	files := lane.ProjectFiles(root)
-	for _, f := range append([]string{lanesPath}, files...) {
-		if fi, err := os.Lstat(filepath.Join(root, f)); err == nil && fi.Mode()&os.ModeSymlink != 0 {
-			return nil, fmt.Errorf("%s is a symbolic link: git commits the link, not the lanes behind it", f)
+// lanesLeftOut are those of the board's lane files whose content git neither
+// holds nor would add, for whatever reason: a rule ignores them, they lie in
+// a repository of their own, or git takes the link and not what it points to.
+func lanesLeftOut(root string, files []string) []string {
+	held := (&gitrepo.Repo{Dir: root}).Holds(lanesPath)
+	out := []string{}
+	for _, f := range files {
+		fi, err := os.Lstat(filepath.Join(root, f))
+		if err != nil || !fi.Mode().IsRegular() || !slices.Contains(held, f) {
+			out = append(out, f)
 		}
 	}
-	ignored, err := (&gitrepo.Repo{Dir: root}).Ignored(lanesPath)
-	return both(files, ignored), err
-}
-
-const lanesPath = ticket.DirName + "/lanes"
-
-// both is what a and b have in common, in a's order.
-func both(a, b []string) []string {
-	return slices.DeleteFunc(slices.Clone(a), func(f string) bool { return !slices.Contains(b, f) })
+	return out
 }
 
 // lanesIgnoredLine is what update and init say about such a board.
@@ -549,7 +541,8 @@ func uncommittedLanes(s *ticket.Store) []string {
 	if !isShared(s) || !repo.Tracks(lanesPath) {
 		return []string{}
 	}
-	return both(lane.ProjectFiles(s.Root), repo.Untracked(lanesPath))
+	untracked := repo.Untracked(lanesPath)
+	return slices.DeleteFunc(lane.ProjectFiles(s.Root), func(f string) bool { return !slices.Contains(untracked, f) })
 }
 
 func uncommittedLanesLine(files []string) string {

@@ -55,21 +55,16 @@ func (r *Repo) Tracks(path string) bool {
 
 // Untracked lists the files under path, relative to Dir, that git neither
 // tracks nor ignores; none outside a repository or without git.
-func (r *Repo) Untracked(path string) []string {
-	files, _ := r.others(path)
-	return files
-}
+func (r *Repo) Untracked(path string) []string { return r.lsFiles(path, "--others") }
 
-// Ignored lists the files under path, relative to Dir, that a rule keeps out
-// of git. A file git tracks is not among them, whatever the rules say.
-func (r *Repo) Ignored(path string) ([]string, error) {
-	return r.others(path, "--ignored")
-}
+// Holds lists the files under path, relative to Dir, that git tracks or 'git
+// add' would: whatever keeps a file out of git, it is not among them.
+func (r *Repo) Holds(path string) []string { return r.lsFiles(path, "--others", "--cached") }
 
-func (r *Repo) others(path string, flags ...string) ([]string, error) {
+func (r *Repo) lsFiles(path string, which ...string) []string {
 	// -z: git quotes a path with an umlaut otherwise.
-	out, err := r.run(append(append([]string{"ls-files", "--others", "--exclude-standard", "-z"}, flags...), "--", path)...)
-	return strings.FieldsFunc(out, func(c rune) bool { return c == 0 }), err
+	out, _ := r.run(append(append([]string{"ls-files", "--exclude-standard", "-z"}, which...), "--", path)...)
+	return strings.FieldsFunc(out, func(c rune) bool { return c == 0 })
 }
 
 // Root returns the working tree root.
