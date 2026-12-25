@@ -28,8 +28,8 @@ func ticks() (busy, total uint64, ok bool) {
 
 // spent is the processor time of a process in seconds, its ended children
 // included, finer than the whole seconds of ps.
-func spent(pid int) (float64, bool) {
-	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+func spent(p process) (float64, bool) {
+	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", p.pid))
 	if err != nil {
 		return 0, false
 	}
