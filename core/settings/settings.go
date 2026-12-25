@@ -150,6 +150,88 @@ type Settings struct {
 	Server json.RawMessage `json:"server,omitempty"`
 }
 
+// WorkerLimit returns how many tickets may have an agent open on this machine
+// at once, over all repositories: "max-workers" in the settings file, 0 for no
+// limit. It reads the file itself rather than through Load, whose defaults for
+// a file that does not parse would be "no limit" here. why says what is wrong
+// with an entry nobody can read, and whoever starts workers stops there. A file
+// that does not parse and does not name the setting, or names only that of
+// "server", is no limit, as ever.
+func WorkerLimit() (max int, why string) {
+	b, err := os.ReadFile(Path())
+	if os.IsNotExist(err) || Path() == "" {
+		return 0, ""
+	}
+	if err != nil {
+		return 0, fmt.Sprintf(`"max-workers" cannot be read: %v`, err)
+	}
+	// Raw, and nothing beside it: another setting of the wrong type is no
+	// reason to lose this one.
+	var file struct {
+		Max json.RawMessage `json:"max-workers"`
+	}
+	if err := json.Unmarshal(b, &file); err != nil {
+		if !mayNameLimit(string(b)) {
+			return 0, ""
+		}
+		return 0, fmt.Sprintf(`"max-workers" cannot be read, %s does not parse: %v`, Path(), err)
+	}
+	v := file.Max
+	if len(v) == 0 || string(v) == "null" {
+		return 0, ""
+	}
+	if err := json.Unmarshal(v, &max); err != nil || max < 1 {
+		return 0, fmt.Sprintf(`"max-workers" in %s has to be a whole number of 1 or more, not %s`, Path(), v)
+	}
+	return max, ""
+}
+
+// mayNameLimit says whether a file that does not parse may set "max-workers" at
+// its top level. It says no only when every mention is certain to be inside
+// another entry: with a bracket or a quote missing, nobody can tell where one
+// ends. The name counts without its quotes, which may be what is broken, and
+// in UTF-16, as PowerShell writes a file.
+func mayNameLimit(file string) bool {
+	const name = "max-workers"
+	file = strings.ToLower(strings.ReplaceAll(file, "\x00", ""))
+	depth, nested := 0, 0
+	for i := 0; i < len(file); i++ {
+		switch file[i] {
+		case '{', '[':
+			depth++
+		case '}', ']':
+			depth--
+		case '"':
+			if depth > 1 && strings.HasPrefix(file[i+1:], name+`"`) {
+				nested++
+			}
+			for i++; i < len(file) && file[i] != '"' && file[i] != '\n'; i++ {
+				if file[i] == '\\' {
+					i++
+				}
+			}
+			if i >= len(file) || file[i] == '\n' {
+				depth = -1 << 30 // a string that never ends
+			}
+		}
+	}
+	return strings.Contains(file, name) && (depth != 0 || nested < strings.Count(file, name))
+}
+
+// WorkersDir is where spawn.sh writes down who holds one of those places.
+func WorkersDir() string { return beside("workers") }
+
+// QueueDir holds the line 'jaira queue run' waits in, one for the machine.
+func QueueDir() string { return beside("queue") }
+
+func beside(name string) string {
+	path := Path()
+	if path == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(path), name)
+}
+
 // Server is the "server" entry, read.
 type Server struct {
 	// Machine is the name Herdr has for it ('hc machine ls').

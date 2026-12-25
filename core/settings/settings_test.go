@@ -663,6 +663,58 @@ func TestServerForAllowsOnlyWhatTheEntryNames(t *testing.T) {
 	}
 }
 
+// utf16 is ASCII text in the encoding '>' has in Windows PowerShell 5.1.
+func utf16(s string) string {
+	return strings.Join(strings.Split(s, ""), "\x00") + "\x00"
+}
+
+func TestWorkerLimit(t *testing.T) {
+	for file, want := range map[string]struct {
+		max  int
+		says string
+	}{
+		"":                               {0, ""},
+		`{}`:                             {0, ""},
+		`{"max-workers":null}`:           {0, ""},
+		`{"max-workers":3}`:              {3, ""},
+		`{"Max-Workers":3}`:              {3, ""},
+		`{"max-workers":3,"dispatch":5}`: {3, ""},
+		`{"server":{"max-workers":2}}`:   {0, ""},
+		`{"max-workers":"3"}`:            {0, "whole number"},
+		`{"max-workers":0}`:              {0, "whole number"},
+		`{"Max-Workers":3,}`:             {0, "does not parse"},
+		`{"dispatch":"worker",}`:         {0, ""},
+		// Broken, and only another machine's limit in it.
+		`{"server":{"max-workers":2},}`:                    {0, ""},
+		`{"server":{"max-workers":2,}}`:                    {0, ""},
+		`{"dispatch" "worker","server":{"Max-Workers":2}}`: {0, ""},
+		// Broken in the name itself.
+		`{'max-workers': 1}`:                    {0, "does not parse"},
+		`{max-workers: 1}`:                      {0, "does not parse"},
+		`{“max-workers”: 1}`:                    {0, "does not parse"},
+		`{"max-workers: 1}`:                     {0, "does not parse"},
+		"\xff\xfe" + utf16(`{"max-workers":1}`): {0, "does not parse"},
+		// Broken, and both, or nobody can tell which.
+		`{"server":{"max-workers":2,},"max-workers":3}`:    {0, "does not parse"},
+		`{"server":{"projects":{"a":"b"},"max-workers":3}`: {0, "does not parse"},
+		`{"dispatch":"worker, "max-workers":3}`:            {0, "does not parse"},
+		"{\"dispatch\":\"worker,\n\"max-workers\":3}":      {0, "does not parse"},
+		`{"a":"x, "max-workers":3, "b":y"}`:                {0, "does not parse"},
+	} {
+		home := t.TempDir()
+		t.Setenv("JAIRA_HOME", home)
+		if file != "" {
+			if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(file), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		max, why := settings.WorkerLimit()
+		if max != want.max || (why == "") != (want.says == "") || !strings.Contains(why, want.says) {
+			t.Errorf("%s: %d, %q; want %d, %q", file, max, why, want.max, want.says)
+		}
+	}
+}
+
 // Which tests the lanes run is the board's: .jaira/tests. Anything but one of
 // the two words runs everything, as before there was a choice, and is named.
 func TestTestsForReadsTheBoardAndNamesAWrongValue(t *testing.T) {

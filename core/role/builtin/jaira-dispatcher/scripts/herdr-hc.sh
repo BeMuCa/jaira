@@ -175,9 +175,12 @@ case "$cmd" in
     j="$("$hc" get "$1" --json)"
     app="$(jaira json get status.app --default - <<<"$j")"
     [ "$app" = claude-code ] && app=claude
-    printf '{"result":{"pane":{"pane_id":"%s","tab_id":"%s","agent":"%s","agent_status":"%s"}}}\n' \
+    # status_ms: since when it is in that state, which only hc knows.
+    since="$(jaira json get status_ms --default 0 <<<"$j")"
+    case "$since" in ''|*[!0-9]*) since=0 ;; esac
+    printf '{"result":{"pane":{"pane_id":"%s","tab_id":"%s","agent":"%s","agent_status":"%s","status_ms":%s}}}\n' \
       "$(js "$1")" "$(js "$1")" "$(js "$app")" \
-      "$(js "$(jaira json get status.state --default - <<<"$j")")"
+      "$(js "$(jaira json get status.state --default - <<<"$j")")" "$since"
     ;;
   "pane run"|"pane send-text")
     # hc send pastes and presses Enter in one step, and refuses to type into a
