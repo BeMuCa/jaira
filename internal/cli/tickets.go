@@ -103,10 +103,10 @@ on this machine and keeps its .gitignore exactly as it is: it stays shared.`,
 				return emit(cmd.OutOrStdout(), map[string]any{
 					"root": s.Root, "tickets_dir": s.TicketsDir(), "created": created,
 					"private": board.Ignored(s.Root), "gitignore_written": p.Ignored,
-					"milestones_ignored": msIgnored,
-					"state_dir":          s.SessionsDir(),
-					"agent_notes":        p.Notes,
-					"default_board":      db.Path, "lanes": boardLanes.IDs(),
+					"milestones_ignored": msIgnored, "lanes_ignored": lanesStillIgnored(s),
+					"state_dir":     s.SessionsDir(),
+					"agent_notes":   p.Notes,
+					"default_board": db.Path, "lanes": boardLanes.IDs(),
 					"lane_warnings": db.Warnings,
 				})
 			}
@@ -141,6 +141,7 @@ on this machine and keeps its .gitignore exactly as it is: it stays shared.`,
 			} else if line := announceLine(p.Notes); line != "" {
 				fmt.Fprint(cmd.OutOrStdout(), line)
 			}
+			fmt.Fprint(cmd.OutOrStdout(), lanesIgnoredLine(lanesStillIgnored(s)))
 			// Said from the ignore files, not from why init left it alone: a board in
 			// git can still be ignored — after 'share --undo', or in a clone of
 			// one whose ignore line was committed. Neither applies when writing

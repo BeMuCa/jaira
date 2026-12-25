@@ -15,10 +15,7 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-// mergeDriverName is the git merge driver identifier. It appears in both
-// .gitattributes (committed, travels with a clone) and .git/config (local, does
-// not), which is why registration has to happen on the machine.
-const mergeDriverName = "jaira"
+const mergeDriverName = ticket.MergeDriverName
 
 func newMergeDriverCmd() *cobra.Command {
 	cmd := &cobra.Command{

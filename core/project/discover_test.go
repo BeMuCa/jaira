@@ -98,3 +98,18 @@ func TestRememberIsIdempotentAcrossSpellings(t *testing.T) {
 		t.Errorf("the same board was recorded %d times: %+v", len(got), got)
 	}
 }
+
+// A shared board cloned without a ticket has no tickets directory.
+func TestDiscoverFindsAClonedBoardWithoutTickets(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "clone", ".jaira")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".gitattributes"), []byte("tickets/*.md merge=jaira\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := Discover(root, 2); len(got) != 1 || got[0] != filepath.Join(root, "clone") {
+		t.Errorf("Discover = %v, want the clone", got)
+	}
+}

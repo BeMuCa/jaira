@@ -247,7 +247,7 @@ func newWebHub(start, allowHost string, logger *log.Logger) *web.Hub {
 // nothing the process keeps for its own command (g.dir, refs, peopleCache):
 // several projects are served at once.
 func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, error) {
-	s, err := ticket.At(root)
+	s, err := ticket.Open(root)
 	if err != nil {
 		return nil, err
 	}

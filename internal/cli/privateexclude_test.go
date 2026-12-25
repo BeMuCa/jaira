@@ -132,7 +132,7 @@ func TestANewPrivateBoardAndItsWorktreesLeaveGitStatusClean(t *testing.T) {
 	}
 }
 
-func TestShareLiftsTheExcludeAndKeepsLanesPrivate(t *testing.T) {
+func TestShareLiftsTheExcludeAndPublishesTheLanes(t *testing.T) {
 	dir := repoWithCommit(t)
 	if out, err := runCLI(t, dir, "init"); err != nil {
 		t.Fatalf("jaira init: %v\n%s", err, out)
@@ -147,23 +147,23 @@ func TestShareLiftsTheExcludeAndKeepsLanesPrivate(t *testing.T) {
 		t.Errorf("Ignored = true after share")
 	}
 	gi := readIgnore(t, dir)
-	if !strings.Contains(gi, board.LanesIgnoreLine) {
-		t.Errorf(".gitignore = %q, want %s kept private", gi, board.LanesIgnoreLine)
+	if strings.Contains(gi, board.LanesIgnoreLine) {
+		t.Errorf(".gitignore = %q, want no %s", gi, board.LanesIgnoreLine)
 	}
 	if !strings.Contains(gi, "/bin/") {
 		t.Errorf(".gitignore lost the project's own line: %q", gi)
 	}
-	// What git would now take: the board, not its lanes.
+	// What git would now take: the board and its lanes.
 	st := strings.Join(statusOf(t, dir), "\n")
 	if !strings.Contains(st, ".jaira/") {
 		t.Errorf("git status after share shows no .jaira file:\n%s", st)
 	}
-	if strings.Contains(st, ".jaira/lanes/") {
-		t.Errorf("git status after share shows the lanes:\n%s", st)
+	if out := gitOut(t, dir, "ls-files", "--others", "--exclude-standard", ".jaira/lanes"); !strings.Contains(out, ".jaira/lanes/order") {
+		t.Errorf("git does not see the lanes after share:\n%s", out)
 	}
 
 	// And back: --undo excludes it in info/exclude again, .gitignore loses
-	// only the lanes line share added.
+	// only the line share added.
 	if out, err := runCLI(t, dir, "share", "--undo"); err != nil {
 		t.Fatalf("jaira share --undo: %v\n%s", err, out)
 	}

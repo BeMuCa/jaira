@@ -284,22 +284,23 @@ notes are ready to be read by everyone who can clone the repository. `jaira shar
 --undo` makes it private again; nothing about the tickets changes either way, so
 it is not a migration.
 
+The board's lanes go along: `.jaira/lanes/` is committed with the tickets, so
+everybody works the same lanes, in the same order, with your edits. A board
+shared with jaira 0.7.0 or older still keeps them out of git; `jaira update`
+says so, and running `jaira share` once more publishes them.
+
 A teammate then joins with nothing but the README:
 
 ```bash
 git clone <the repository> && cd <it>
 # install jaira as above, then:
-jaira init      # sets the board up on this machine; a shared board stays shared
 jaira fetch     # brings in the tickets that travel on their own refs
 jaira           # opens the board
 ```
 
-`init` is needed even though `.jaira/` came with the clone: git keeps no empty
-directories, so a fresh clone holds only `.jaira/.gitattributes`, and every
-other command answers `run 'jaira init'` until it has run. On a board that is
-already in git it changes nothing in `.gitignore` and says
-`This board is shared`. The field-aware merge driver binds itself on the first
-command after that. Later, when someone has upgraded jaira, `git pull`,
+There is nothing to set up: jaira recognises the clone as a shared board, also
+when no ticket came with it, and binds the field-aware merge driver on the first
+command. Later, when someone has upgraded jaira, `git pull`,
 upgrade your own binary (see [Upgrading](#upgrading)) and run `jaira update`.
 
 The team flow is pull-based. A captured ticket belongs to nobody; whoever pulls
@@ -422,8 +423,8 @@ are the board — all of it, in the order of the `order` file beside them, and
 nothing is added underneath. A new board gets its files written on first use:
 your default board's selection, or the ten shipped lanes. Remove a lane and its
 file goes; the shipped lanes stay on offer in the catalogue, and `jaira lanes
-add` brings one back. The directory is yours and gitignored, so two people on
-one shared board can run two different boards.
+add` brings one back. `jaira share` commits the directory with the tickets, so
+everyone on a shared board runs the same lanes.
 
 Custom lanes are single files in `~/.jaira/lanes/`, the catalogue, so sharing
 one is sending someone the file.

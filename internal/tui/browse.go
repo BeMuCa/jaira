@@ -78,8 +78,7 @@ func (b *browser) goTo(dir string) {
 }
 
 func isBoardDir(dir string) bool {
-	fi, err := os.Stat(filepath.Join(dir, ".jaira", "tickets"))
-	return err == nil && fi.IsDir()
+	return ticket.HasBoard(dir)
 }
 
 func (b *browser) selected() string {

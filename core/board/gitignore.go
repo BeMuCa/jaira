@@ -15,12 +15,10 @@ import (
 // IgnoreLine is the entry that keeps a board private.
 const IgnoreLine = "/.jaira/"
 
-// LanesIgnoreLine keeps a project's own lane directory out of git even once
-// the rest of the board is shared. .jaira/lanes/ is scoped to this machine
-// (see D-03) and was never meant to reach a teammate. This is an ordinary
-// ignore rule on a path outside any ignored tree, not a negation pattern: by
-// the time this line matters, RemoveIgnore has already stopped ignoring
-// .jaira/ itself, so there is no ignored parent to negate out of.
+// LanesIgnoreLine is what 'jaira share' wrote into .gitignore up to 0.7.0, when
+// a board's lanes were each machine's own. Lanes travel with the board now:
+// nothing writes the line any more, 'jaira share' takes it out, and a board
+// that still has it is told so (LanesIgnored).
 const LanesIgnoreLine = "/.jaira/lanes/"
 
 // MilestonesIgnoreLine keeps the milestone files out of git on a shared board.
@@ -35,7 +33,6 @@ const MilestonesIgnoreLine = "/.jaira/milestones/"
 const (
 	privateComment = "# jaira board — private to this machine. Run 'jaira share' to publish it."
 	privateMarker  = "jaira board — private"
-	lanesComment   = "# this project's lane files are this machine's, not the team's"
 	lanesMarker    = "lane files are this machine's"
 	// milestonesComment heads MilestonesIgnoreLine; RemoveMilestonesIgnore
 	// knows it by milestonesMarker.
@@ -222,16 +219,17 @@ func Probe(root string) (inRepo, ignored bool) {
 	return inRepo, exclude != "" && lists(exclude, line)
 }
 
-// GitIgnores is the one answer to "does git ignore this board": it asks git
-// (check-ignore) for the board's .jaira/ and gives back the rule that does it,
+// GitIgnores is the one answer to "does git ignore this part of the board":
+// it asks git (check-ignore) for path, relative to root — ".jaira/" for the
+// board as a whole — and gives back the rule that does it,
 // as "<file>:<line>:<pattern>", or "" when nothing ignores it. Every rule git
 // applies counts — jaira's entry, a person's line in info/exclude, a nested
 // .gitignore, core.excludesFile, a "!/.jaira/" negation — on any git version.
 // A git that cannot answer (exit other than 0 or 1: a symlinked .jaira, no
 // repository) is an error, never "not ignored". Ignored, by contrast, only
 // says whether jaira's own entry is written.
-func GitIgnores(root string) (by string, err error) {
-	cmd := exec.Command("git", "-C", root, "check-ignore", "-v", ".jaira/")
+func GitIgnores(root, path string) (by string, err error) {
+	cmd := exec.Command("git", "-C", root, "check-ignore", "-v", path)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -522,21 +520,18 @@ func dropEntry(path, marker string, match func(string) bool) (changed bool, err 
 	return true, ticket.WriteAtomic(path, []byte(body))
 }
 
-// AddLanesIgnore keeps this project's lane directory private, independent of
-// whether the rest of the board is shared. It goes into the tracked .gitignore:
-// it only matters once the board is shared, and a shared board's .gitignore is
-// committed with it. Idempotent: calling it again once the line is already
-// present reports changed=false and writes nothing.
-func AddLanesIgnore(root string) (changed bool, err error) {
-	return addGitignoreLine(root, lanesComment, LanesIgnoreLine, false)
+// LanesIgnored reports whether the root .gitignore still holds
+// LanesIgnoreLine.
+func LanesIgnored(root string) bool {
+	return hasGitignoreLine(root, LanesIgnoreLine)
 }
 
 // AddMilestonesIgnore puts MilestonesIgnoreLine into the tracked .gitignore,
 // where a shared board's teammates get it with the next pull. It is what
 // 'jaira share', and 'jaira init' and 'jaira update' on a shared board, call;
 // a private board needs no line, its whole .jaira/ is excluded already.
-// Idempotent like AddLanesIgnore. dry reports whether it would write and
-// writes nothing.
+// Idempotent: with the line already there it reports changed=false. dry
+// reports whether it would write and writes nothing.
 func AddMilestonesIgnore(root string, dry bool) (changed bool, err error) {
 	return addGitignoreLine(root, milestonesComment, MilestonesIgnoreLine, dry)
 }
@@ -550,22 +545,28 @@ func RemoveMilestonesIgnore(root string) (changed bool, err error) {
 // addGitignoreLine appends line with its comment to the root .gitignore
 // unless a line there already says it.
 func addGitignoreLine(root, comment, line string, dry bool) (changed bool, err error) {
-	path := filepath.Join(root, ".gitignore")
-	existing, _ := os.ReadFile(path)
-	for _, l := range strings.Split(string(existing), "\n") {
-		if strings.TrimSpace(l) == line {
-			return false, nil
-		}
+	if hasGitignoreLine(root, line) {
+		return false, nil
 	}
 	if dry {
 		return true, nil
 	}
-	return true, appendEntry(path, comment, line)
+	return true, appendEntry(filepath.Join(root, ".gitignore"), comment, line)
 }
 
-// RemoveLanesIgnore removes the lanes-only ignore line. Used by 'share
-// --undo': once the whole board is private again, /.jaira/ already covers
-// .jaira/lanes/, and a leftover line would be a puzzle for the next reader.
+func hasGitignoreLine(root, line string) bool {
+	b, _ := os.ReadFile(filepath.Join(root, ".gitignore"))
+	for _, l := range strings.Split(string(b), "\n") {
+		if strings.TrimSpace(l) == line {
+			return true
+		}
+	}
+	return false
+}
+
+// RemoveLanesIgnore takes the line an older jaira wrote out: for 'share', which
+// publishes the lanes with the board, and for 'share --undo', where /.jaira/
+// covers them and a leftover line would be a puzzle for the next reader.
 func RemoveLanesIgnore(root string) (changed bool, err error) {
 	return dropEntry(filepath.Join(root, ".gitignore"), lanesMarker, func(t string) bool { return t == LanesIgnoreLine })
 }

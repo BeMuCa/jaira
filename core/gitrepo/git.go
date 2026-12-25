@@ -53,6 +53,17 @@ func (r *Repo) Tracks(path string) bool {
 	return err == nil && strings.TrimSpace(out) != ""
 }
 
+// Untracked lists the files under path, relative to Dir, that git neither
+// tracks nor ignores; none outside a repository or without git.
+func (r *Repo) Untracked(path string) []string {
+	// -z: git quotes a path with an umlaut otherwise.
+	out, err := r.run("ls-files", "--others", "--exclude-standard", "-z", "--", path)
+	if err != nil {
+		return nil
+	}
+	return strings.FieldsFunc(out, func(c rune) bool { return c == 0 })
+}
+
 // Root returns the working tree root.
 func (r *Repo) Root() (string, error) {
 	out, err := r.run("rev-parse", "--show-toplevel")

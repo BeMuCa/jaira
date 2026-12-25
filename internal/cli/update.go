@@ -184,6 +184,9 @@ board in a directory whose name starts with a space loses the entry an older
 jaira wrote for it without that space, which excluded nothing; an entry a
 person wrote, or one that names a directory holding a board, stays. A board
 with .jaira/.gitattributes or committed files under .jaira/ is never touched.
+On a board shared by an older jaira, whose .gitignore still keeps the lane files
+out of git, it says so and names 'jaira share', which publishes them. Where the
+lanes are committed, it names the lane files here that are not.
 
 --roles brings the roles, the cockpit mod and the jaira skill up to date in every
 skills directory that already holds the roles: this repository's and your
@@ -280,6 +283,7 @@ installed.`,
 				}
 			}
 			msTracked := milestonesTracked(s.Root)
+			lanesHidden, lanesExtra := lanesStillIgnored(s), uncommittedLanes(s)
 			// Stamp last: if the note had failed, the board would not actually
 			// be prepared by this version, and must not claim to be.
 			if !setup.dry {
@@ -296,6 +300,7 @@ installed.`,
 					"ignore_moved": ignore.moved, "ignore_added": ignore.added, "ignore_unknown": ignore.unknown,
 					"ignore_stale_dropped": ignore.stale,
 					"milestones_ignored":   msIgnored, "milestones_tracked": msTracked,
+					"lanes_ignored": lanesHidden, "lanes_uncommitted": lanesExtra,
 					"notes": entriesJSON(notes),
 				}))
 			}
@@ -312,6 +317,7 @@ installed.`,
 				}
 				fmt.Fprint(w, ignore.line(s.Root, true))
 				fmt.Fprint(w, milestonesLine(msIgnored, msTracked, true))
+				fmt.Fprint(w, lanesIgnoredLine(lanesHidden)+uncommittedLanesLine(lanesExtra))
 				fmt.Fprint(w, hintLines(s.Root, setup.roles, setup.lanes))
 				fmt.Fprintln(w, "nothing was written (--dry-run)")
 				return nil
@@ -325,6 +331,7 @@ installed.`,
 			}
 			fmt.Fprint(w, ignore.line(s.Root, false))
 			fmt.Fprint(w, milestonesLine(msIgnored, msTracked, false))
+			fmt.Fprint(w, lanesIgnoredLine(lanesHidden)+uncommittedLanesLine(lanesExtra))
 			fmt.Fprint(w, hintLines(s.Root, setup.roles, setup.lanes))
 			if len(notes) == 0 {
 				fmt.Fprintf(w, "\nNothing has changed since the version that last set this board up.\n")
@@ -366,7 +373,7 @@ func moveIgnore(s *ticket.Store, dry bool) (ignoreMove, error) {
 	}
 	// git decides whether the board is ignored, and nothing else does. A git
 	// that cannot answer — a symlinked .jaira — leaves everything as it is.
-	by, err := board.GitIgnores(s.Root)
+	by, err := board.GitIgnores(s.Root, ".jaira/")
 	if err != nil {
 		m.unknown = err.Error()
 		return m, nil
@@ -483,4 +490,50 @@ func milestonesLine(added, tracked, dry bool) string {
 		out += "warning: " + trackedMilestonesMessage + "\n"
 	}
 	return out
+}
+
+// lanesStillIgnored reports whether this board is shared without its lanes,
+// as 'jaira share' left it up to 0.7.0. Publishing them is a person's
+// decision, so whoever asks says so (lanesIgnoredLine) and changes nothing.
+func lanesStillIgnored(s *ticket.Store) bool {
+	return isShared(s) && board.LanesIgnored(s.Root)
+}
+
+// lanesIgnoredLine is what update and init say about such a board.
+func lanesIgnoredLine(ignored bool) string {
+	if !ignored {
+		return ""
+	}
+	return fmt.Sprintf("warning: this board is shared, but its lanes are not: an older jaira put %s into .gitignore, so every clone runs lanes of its own. "+
+		"To publish the lanes of this clone, run 'jaira share' here and commit what it names; %s\n", board.LanesIgnoreLine, lanesReplaceNote)
+}
+
+// lanesReplaceNote is what publishing lanes does to clones that had their own:
+// a pull overwrites an ignored file without asking and leaves those the
+// commit does not hold.
+const lanesReplaceNote = "a teammate's own lane files are replaced by them on the next pull, and 'jaira update' there names those that are left over"
+
+// uncommittedLanes are the lane files of a board with committed lanes that
+// git does not have: left over from before the lanes were shared, or added
+// here since. Either way this clone runs lanes the others do not.
+func uncommittedLanes(s *ticket.Store) []string {
+	const dir = ticket.DirName + "/lanes"
+	repo := &gitrepo.Repo{Dir: s.Root}
+	files := []string{}
+	if !isShared(s) || !repo.Tracks(dir) {
+		return files
+	}
+	for _, f := range repo.Untracked(dir) {
+		if strings.HasSuffix(f, ".md") {
+			files = append(files, f)
+		}
+	}
+	return files
+}
+
+func uncommittedLanesLine(files []string) string {
+	if len(files) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("warning: this clone has lanes the shared board does not: %s. Delete the files to run the team's lanes, or commit them to give them to the team\n", strings.Join(files, ", "))
 }

@@ -19,9 +19,7 @@ const MaxScanDepth = 2
 
 // Discover finds boards at most MaxScanDepth levels below root.
 //
-// A board is a directory containing .jaira/tickets, matching how Discover works
-// in the ticket store: the name .jaira alone is not enough, because the user's
-// own configuration lives at ~/.jaira and would otherwise look like a board.
+// What a board is, ticket.HasBoard says, as for Discover in the ticket store.
 func Discover(root string, maxDepth int) []string {
 	if maxDepth <= 0 {
 		maxDepth = MaxScanDepth
@@ -59,8 +57,7 @@ func Discover(root string, maxDepth int) []string {
 }
 
 func isBoard(dir string) bool {
-	fi, err := os.Stat(filepath.Join(dir, ticket.DirName, ticket.TicketsSubdir))
-	return err == nil && fi.IsDir()
+	return ticket.HasBoard(dir)
 }
 
 // skipDir keeps the scan out of directories that never hold a board but do hold

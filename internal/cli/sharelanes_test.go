@@ -1,0 +1,255 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/BeMuCa/jaira/core/board"
+)
+
+// A shared board's lanes travel with it: whoever clones it works the same
+// lanes as whoever shared it.
+
+// ownLanes turns dir's board into one no built-in set matches: a lane gone, two
+// swapped, one prompt edited.
+func ownLanes(t *testing.T, dir string) {
+	t.Helper()
+	for _, args := range [][]string{{"lanes", "remove", "signoff"}, {"lanes", "move", "review", "--left"}} {
+		if out, err := runCLI(t, dir, args...); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+	path := filepath.Join(dir, ".jaira", "lanes", "review.md")
+	mustWrite(t, path, append(mustRead(t, path), "\nour own rule\n"...))
+}
+
+// commitBoard commits what 'jaira share' tells a person to commit.
+func commitBoard(t *testing.T, dir string) {
+	t.Helper()
+	gitRun(t, dir, "add", ".jaira", ".gitignore")
+	gitRun(t, dir, "commit", "--quiet", "-m", "share jaira board")
+}
+
+func cloneOf(t *testing.T, origin string) string {
+	t.Helper()
+	clone := filepath.Join(t.TempDir(), "clone")
+	gitRun(t, filepath.Dir(clone), "clone", "--quiet", origin, clone)
+	return clone
+}
+
+// lanesOf is what 'jaira lanes' says there, less the paths of the files.
+func lanesOf(t *testing.T, dir string) string {
+	t.Helper()
+	out, err := runCLI(t, dir, "lanes", "--json")
+	if err != nil {
+		t.Fatalf("lanes: %v\n%s", err, out)
+	}
+	var p struct {
+		Lanes []map[string]any `json:"lanes"`
+	}
+	if err := json.Unmarshal([]byte(out), &p); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if len(p.Lanes) == 0 {
+		t.Fatalf("no lanes:\n%s", out)
+	}
+	b, err := json.Marshal(p.Lanes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.ReplaceAll(string(b), dir, "")
+}
+
+// laneFiles is every file of the board's lane directory with its content.
+func laneFiles(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	root := filepath.Join(dir, ".jaira", "lanes")
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{}
+	for _, e := range entries {
+		files[e.Name()] = string(mustRead(t, filepath.Join(root, e.Name())))
+	}
+	return files
+}
+
+func sameLanes(t *testing.T, origin, clone string) {
+	t.Helper()
+	if got, want := lanesOf(t, clone), lanesOf(t, origin); got != want {
+		t.Errorf("the clone's lanes differ:\n got  %s\n want %s", got, want)
+	}
+	got, want := laneFiles(t, clone), laneFiles(t, origin)
+	if len(got) != len(want) {
+		t.Errorf("the clone holds %d lane files, the origin %d", len(got), len(want))
+	}
+	for name, w := range want {
+		if got[name] != w {
+			t.Errorf("%s differs in the clone", name)
+		}
+	}
+}
+
+// oldShare gives a shared board the .gitignore line an older 'jaira share'
+// wrote, which kept its lanes out of git.
+func oldShare(t *testing.T, dir string) {
+	t.Helper()
+	path := filepath.Join(dir, ".gitignore")
+	mustWrite(t, path, append(mustRead(t, path), "\n# this project's lane files are this machine's, not the team's\n/.jaira/lanes/\n"...))
+}
+
+func TestACloneOfASharedBoardHasItsLanes(t *testing.T) {
+	origin := privateBoard(t)
+	ownLanes(t, origin)
+	out, err := runCLI(t, origin, "share")
+	if err != nil {
+		t.Fatalf("share: %v\n%s", err, out)
+	}
+	named, commit := strings.Index(out, "lanes go with the board"), strings.Index(out, "git add .jaira")
+	if named < 0 || commit < named {
+		t.Errorf("share does not name the lanes before the commit line:\n%s", out)
+	}
+	commitBoard(t, origin)
+
+	// No 'jaira init' and no ticket: git left .jaira/tickets out of the clone.
+	clone := cloneOf(t, origin)
+	if _, err := os.Stat(filepath.Join(clone, ".jaira", "tickets")); !os.IsNotExist(err) {
+		t.Fatalf("fixture: the clone has a tickets directory (%v)", err)
+	}
+	if out, err := runCLI(t, clone, "list"); err != nil {
+		t.Fatalf("list in a fresh clone: %v\n%s", err, out)
+	}
+	sameLanes(t, origin, clone)
+	if st := gitOut(t, clone, "status", "--porcelain"); st != "" {
+		t.Errorf("the first commands left the clone changed:\n%s", st)
+	}
+	identify(t, clone)
+	if out, err := runCLI(t, clone, "create", "a ticket"); err != nil {
+		t.Errorf("create in a fresh clone: %v\n%s", err, out)
+	}
+}
+
+// A board shared by an older jaira hears that its lanes are not in git and
+// which command publishes them. Nothing but that command does it.
+func TestAnOldShareIsToldHowToPublishItsLanes(t *testing.T) {
+	origin := privateBoard(t)
+	ownLanes(t, origin)
+	if out, err := runCLI(t, origin, "share"); err != nil {
+		t.Fatalf("share: %v\n%s", err, out)
+	}
+	oldShare(t, origin)
+	commitBoard(t, origin)
+	clone := cloneOf(t, origin)
+	if out, err := runCLI(t, clone, "list"); err != nil {
+		t.Fatalf("list: %v\n%s", err, out)
+	}
+	if lanesOf(t, clone) == lanesOf(t, origin) {
+		t.Fatal("fixture: the clone already has the origin's lanes")
+	}
+
+	before := readIgnore(t, origin)
+	for _, args := range [][]string{{"update", "--dry-run"}, {"update"}, {"init"}} {
+		out, err := runCLI(t, origin, args...)
+		if err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+		if !strings.Contains(out, board.LanesIgnoreLine) || !strings.Contains(out, "run 'jaira share'") || !strings.Contains(out, lanesReplaceNote) {
+			t.Errorf("%v does not say how to publish the lanes:\n%s", args, out)
+		}
+		out, err = runCLI(t, origin, append(args, "--json")...)
+		if err != nil || !strings.Contains(out, `"lanes_ignored": true`) {
+			t.Errorf("%v --json: %v, want lanes_ignored true:\n%s", args, err, out)
+		}
+	}
+	if got := readIgnore(t, origin); got != before {
+		t.Errorf("update or init changed .gitignore:\n before %q\n after  %q", before, got)
+	}
+
+	out, err := runCLI(t, origin, "share")
+	if err != nil {
+		t.Fatalf("share again: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, lanesReplaceNote) {
+		t.Errorf("share does not say what a teammate's own lanes become:\n%s", out)
+	}
+	commitBoard(t, origin)
+	// The pull replaces the clone's own files and leaves the lane the origin
+	// removed, which update names.
+	gitRun(t, clone, "pull", "--quiet")
+	const left = ".jaira/lanes/signoff.md"
+	if out, err = runCLI(t, clone, "update"); err != nil || !strings.Contains(out, "lanes the shared board does not: "+left+".") {
+		t.Errorf("update in the clone: %v, want %s named:\n%s", err, left, out)
+	}
+	if err := os.Remove(filepath.Join(clone, left)); err != nil {
+		t.Fatal(err)
+	}
+	sameLanes(t, origin, clone)
+	for _, dir := range []string{origin, clone} {
+		out, err := runCLI(t, dir, "update", "--json")
+		if err != nil || !strings.Contains(out, `"lanes_ignored": false`) || !strings.Contains(out, `"lanes_uncommitted": []`) {
+			t.Errorf("update --json once all is shared: %v\n%s", err, out)
+		}
+	}
+}
+
+func TestShareUndoMakesTheLanesPrivateToo(t *testing.T) {
+	for _, old := range []bool{false, true} {
+		dir := privateBoard(t)
+		if out, err := runCLI(t, dir, "share"); err != nil {
+			t.Fatalf("share: %v\n%s", err, out)
+		}
+		if old {
+			oldShare(t, dir)
+		}
+		commitBoard(t, dir)
+		if out, err := runCLI(t, dir, "share", "--undo"); err != nil {
+			t.Fatalf("share --undo: %v\n%s", err, out)
+		}
+		if got := readIgnore(t, dir); strings.Contains(got, ".jaira") {
+			t.Errorf("old=%v: --undo left a line behind: %q", old, got)
+		}
+		gitRun(t, dir, "rm", "-r", "--quiet", "--cached", ".jaira")
+		gitRun(t, dir, "add", ".gitignore")
+		gitRun(t, dir, "commit", "--quiet", "-m", "private again")
+		if out := gitOut(t, dir, "ls-files", "--cached", "--others", "--exclude-standard", ".jaira"); out != "" {
+			t.Errorf("old=%v: git still sees board files:\n%s", old, out)
+		}
+	}
+}
+
+// share does not claim the lanes go along where a person's own rule, which it
+// leaves alone, keeps them out.
+func TestShareNamesAForeignRuleOnTheLanes(t *testing.T) {
+	for _, rule := range []string{".jaira/lanes", "/.jaira/lanes/*"} {
+		dir := privateBoard(t)
+		mustWrite(t, filepath.Join(dir, ".gitignore"), []byte(rule+"\n"))
+		out, err := runCLI(t, dir, "share")
+		if err != nil {
+			t.Fatalf("share: %v\n%s", err, out)
+		}
+		if !strings.Contains(out, ".gitignore:1:"+rule) || strings.Contains(out, "lanes go with the board") {
+			t.Errorf("rule %s is not named:\n%s", rule, out)
+		}
+		out, err = runCLI(t, dir, "share", "--json")
+		if err != nil || !strings.Contains(out, `"lanes_still_ignored": true`) {
+			t.Errorf("share --json: %v, want lanes_still_ignored true:\n%s", err, out)
+		}
+	}
+}
+
+// 'jaira web' opens a listed board without going through Discover.
+func TestWebOpensACloneWithoutTickets(t *testing.T) {
+	origin := privateBoard(t)
+	if out, err := runCLI(t, origin, "share"); err != nil {
+		t.Fatalf("share: %v\n%s", err, out)
+	}
+	commitBoard(t, origin)
+	clone := cloneOf(t, origin)
+	if _, err := openWebProject(clone, "", nil); err != nil {
+		t.Fatalf("openWebProject: %v", err)
+	}
+}

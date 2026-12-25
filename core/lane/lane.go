@@ -581,8 +581,8 @@ func ProjectLanesActive(root string) bool {
 // those files are the board — all of it, and nothing is added to them. The
 // built-ins are compiled into the binary as the catalogue's standing offer
 // (Installable lists them beside ~/.jaira/lanes); 'jaira lanes add' copies one
-// onto a board, and nothing else does. The directory is per person and
-// gitignored, so two people on one shared board may run two different boards.
+// onto a board, and nothing else does. On a shared board the directory is
+// committed, so a clone runs the lanes it was shared with.
 //
 // A board whose lane directory is empty is set up on first load: the default
 // board's selection, or the built-ins when there is none, are written into the
