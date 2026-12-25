@@ -1,7 +1,7 @@
 ---
 id: 01MAM0435MXT5C8GD8KZWCTRBP
 title: "jaira queue verteilt schwere Laeufe nach gemessener Last statt einzeln"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -32,43 +32,43 @@ commits:
   - f4a0573f38869260936ea7378b15d220126f7c3a
   - 83cf6d8712cf3c0fe04ff984f61547b6375758b8
   - de21108c2035d05c9bc24cbb8dfa103091dfd304
+  - 6ab2a39f0c27e5ffa91a0e877b0f8423965b6bc8
+  - 1a80215d1416136b422b150eb7cf66b075a9cb46
 created-at: 2026-12-24T12:23:56Z
-updated-at: 2026-12-25T01:59:56Z
+updated-at: 2026-12-25T02:34:49Z
 updated-by: Sascha
 goal: "Tests, Videos und Builds aller Sessions lasten den Rechner gut aus, ohne ihn zu ueberladen: jaira kennt die Last jeder Art von Lauf und startet nur, was noch hineinpasst."
-claimed-by: NVV6MG-3353229
-claimed-at: 2026-12-25T01:49:52Z
+claimed-by: NVV6MG-4075864
+claimed-at: 2026-12-25T02:29:26Z
 question: ""
 outcome-what: "jaira queue plans heavy runs by the measured cores and memory of their kind (--as); small runs start at once; jaira queue shows load, place, wait and reason; role texts and docs name the kinds. This round: on macOS the live figure now counts the time of ended children too, read from the kernel (proc_pid_rusage) in core/queue/load_darwin.go, because ps -S does not do it there; Linux and Windows measure as before"
 outcome-why: "one line for every heavy run was the bottleneck: small runs waited up to 19 minutes on a machine with free cores; and the macOS CI of #321 was red, because a run made of short children was shown at 0.07 cores instead of 0.49"
 outcome-resolves: "all ten items, see their proofs; items 2 and 6 for macOS by TestARunIsMeasuredWithItsChildren/short, unchanged, which the CI of #321 has to show green"
-review-summary: "Full review at de21108c2, because the merge of upstream/master changed more than 50 lines since the last review at 233616686; the queue's own code and tests (core/queue, internal/cli/queue.go) are byte for byte those of 233616686. What ships: 'jaira queue run --as <kind>' measures the cores, memory and time of a run with its children, keeps them per kind in ~/.jaira/queue/loads.json, and starts the next heavy run only when that fits beside what already runs, programs outside the queue included; heavy runs start in the order they came. A run without --as is small and starts at once unless the machine is full; one that was heavy after all stands in line the next time and says why. 'jaira queue' shows kind, planned and actual load, place, wait and reason. A stop ends the whole tree: SIGTERM within two seconds, kill after ten. Role texts and docs name the kinds. New since the last review: upstream #318 to #320 merged, and two tries at the Ctrl-C cleanup taken out again, the limit is written in docs/COMMANDS.md."
+review-summary: "Delta review from de21108c2 (4 files, 40 lines of code). On a Mac, \"jaira queue\" showed too little for a running command made of many short programs, because ps there leaves out the time of programs that already ended. jaira now asks the macOS kernel for that time per process, ended children included, as it already did on Linux. A process of another user, which the kernel does not show, keeps the value of ps. Linux and Windows measure as before. What is learned at the end of a run was right already and is unchanged. The test that was red on the Mac was not weakened and is green there now."
 round: 12
 back-from: done
 back-by: person
 back-count: 1
 review-gaps: |-
+  note: limit: core/queue/load_darwin.go:30 - on macOS a process of another user keeps the time ps has, without its ended children; the kernel does not show more
   note: limit: core/queue/run_unix.go:295 - after Ctrl-C or Ctrl-\ at a terminal, a cleanup that a program runs in a process group of its own (timeout, setsid) gets SIGTERM at once; decided by the teamlead 2026-12-24, named in docs/COMMANDS.md
   note: limit: core/queue/run_unix.go:287 - a program that starts in the moment between a look at the tree and the SIGTERM to its parent still counts as a cleanup helper and is only killed after ten seconds; a window of milliseconds, read, not seen in a run
   note: limit: a cleanup that a program starts on SIGINT or SIGHUP and that takes longer than 1.5 s gets SIGTERM then; that is item 12 of DPRT1V
   note: limit: core/queue/run_unix.go - measuring is approximate in rare cases: shared memory counts once per process, a child waited for between two reads counts twice, time of a child whose parent ignores SIGCHLD is taken off an ancestor; the teamlead keeps all three
   note: limit: a process left on its own that lives less than two seconds between two looks is not measured
   note: limit: after ten minutes a heavy run with no other heavy one beside it starts even without enough free memory, because nobody waits for ever
-  note: limit: the whole suite with -race, and any run on macOS and Windows, have not happened over de21108c2; the teamlead leaves them to the CI of the pull request, which has to be green before the merge
-  note: elsewhere: core/role/server_test.go:689 - TestServerWatch* fail on a loaded machine because quiet() gives the watch 3 seconds; there before this change
-test-verdict: "pass: at de21108c2 all TestQueue, core/queue, release and shipped green; the tests the merge of upstream/master touches (pr, bgrun, selfupdate, mod, wintrap, roles and forge in internal/cli, core/role forge, reap, land, worker limit, role texts) green at the same merged state before the revert. whole suite and -race: in the pull request's CI (teamlead). macOS and Windows vetted only"
-hunt-verdict: "pass: de21108c2 holds only hunted code: core/queue as hunted at 233616686 (0 change), the merge as hunted at f4a0573f3, plus one sentence in docs/COMMANDS.md; no new hunt (decision teamlead 2026-12-24)"
-review-verdict: "accept: no blocker; the queue's code is that of 233616686, its tests and those of the touched role scripts and commands are green on Linux without -race, the stop and the line were tried by hand; the -race run and macOS/Windows are left to the pull request's CI"
-review-round: 11
+test-verdict: "pass on Linux: core/queue all green, Queue tests of internal/cli green, go vet ./... 0, vet and build for darwin/arm64 0; by hand a run made of short children shown at 0.3 cores and learned at 0.3, a failing command keeps its exit 3, a missing one 127, a second heavy run waited; nothing new is written by this change. OPEN: macOS itself, the reason of this round, runs in the CI of #321 at 1a80215d1 and is not finished"
+hunt-verdict: "pass: bughunt done at 1a80215d1, 0 change, 0 pre-existing"
+review-verdict: "accept: no blocker, no open edge; core/queue is green on Linux here, and the CI of #321 is green at 1a80215d1 on Linux (-race), Windows and macOS, where the red test now passes"
+review-round: 12
 review-verdict-gaps: |-
+  note: limit: core/queue/load_darwin.go:30 - on macOS a process of another user keeps the time ps has, without its ended children; the kernel does not show more
   note: limit: core/queue/run_unix.go:295 - after Ctrl-C or Ctrl-\ at a terminal, a cleanup that a program runs in a process group of its own (timeout, setsid) gets SIGTERM at once; decided by the teamlead 2026-12-24, named in docs/COMMANDS.md
   note: limit: core/queue/run_unix.go:287 - a program that starts in the moment between a look at the tree and the SIGTERM to its parent still counts as a cleanup helper and is only killed after ten seconds; a window of milliseconds, read, not seen in a run
   note: limit: a cleanup that a program starts on SIGINT or SIGHUP and that takes longer than 1.5 s gets SIGTERM then; that is item 12 of DPRT1V
   note: limit: core/queue/run_unix.go - measuring is approximate in rare cases: shared memory counts once per process, a child waited for between two reads counts twice, time of a child whose parent ignores SIGCHLD is taken off an ancestor; the teamlead keeps all three
   note: limit: a process left on its own that lives less than two seconds between two looks is not measured
   note: limit: after ten minutes a heavy run with no other heavy one beside it starts even without enough free memory, because nobody waits for ever
-  note: limit: the whole suite with -race, and any run on macOS and Windows, have not happened over de21108c2; the teamlead leaves them to the CI of the pull request, which has to be green before the merge
-  note: elsewhere: core/role/server_test.go:689 - TestServerWatch* fail on a loaded machine because quiet() gives the watch 3 seconds; there before this change
 review-check: |-
   1. In the repository, on branch feat/wctrbp: go build -o /tmp/jq ./cmd/jaira
   2. export JAIRA_HOME=/tmp/jq-home JAIRA_TEST_MACHINE='8 0 16000 15000'  - an empty queue, and a pretended idle computer with 8 cores
@@ -77,10 +77,9 @@ review-check: |-
   5. /tmp/jq queue run echo small  - 'small' appears at once, although a video waits
   6. /tmp/jq queue  - one line 'running', one 'waiting' with 'place 2' and the reason, then the free cores and memory
   7. Wait 25 seconds, then /tmp/jq queue  - 'The queue is free.' and 'kind     video took ...' with the measured values
-  8. timeout -s TERM 4 /tmp/jq queue run --as suite -- bash -c 'trap "exit 0" TERM; while :; do sleep 0.2; done'  - it ends after 4 to 5 seconds
-  9. /tmp/jq queue  - there is still no line 'kind     suite': a stopped run is not learned
-  10. go test -count=1 -v -run 'TestQueueStoppedRunMayCleanUp' ./internal/cli  - every line says PASS: a stopped script ends in about 2 seconds and cleans up
-  11. unset JAIRA_HOME JAIRA_TEST_MACHINE
+  8. unset JAIRA_HOME JAIRA_TEST_MACHINE
+  9. The change of this round shows only on a Mac: open https://github.com/BeMuCa/jaira/pull/321/checks and look at 'test (macos-latest)'  - it is green; before this round TestARunIsMeasuredWithItsChildren was red there
+  10. If you have a Mac: go test -count=1 -v -run TestARunIsMeasuredWithItsChildren ./core/queue  - both parts, 'parent' and 'short', say PASS
 stop-after-fix: ""
 ---
 
@@ -250,3 +249,13 @@ So on macOS the live figure misses the time of children that lived shorter than 
 Do: either count them (ps -S / the reaped children's time in read(), if macOS gives it) or, when macOS does not give it, name it as a limit in docs/COMMANDS.md and let the test expect 'shown' only where it can be known. No weaker test on Linux and Windows. Nothing else is touched. There is no Mac here: go vet with GOOS=darwin, and the CI of #321 decides. One narrow hunt, short review, signoff.
 - **2026-12-25 01:59 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
 - **2026-12-25 01:59 · Sascha** — macOS live figure: ps -S is a no-op on today's macOS (Apple's ps reads the u-area that is no longer filled; the red CI run shows it: 0.07 against 0.49). The kernel does keep the ended children's time per process: proc_info call 9 (proc_pid_rusage, rusage_info_v1), read in XNU's kern_exit.c and kern_resource.c - added when the parent waits for the child, grandchildren included, zombies readable, EPERM for another user's process (then ps's own value stays). Unit is ticks of hw.tbfrequency, not nanoseconds. So it is counted, not named as a limit, and the test stays as strict on every system. Checked: concurrency (children read before parents, as on Linux), error paths (call refused or failing = ps as before), odd input (other user's process, zombie), permissions (own user only, read only)
+- **2026-12-25 02:01 · Sascha** — waiting: bug hunt (background agent) and the CI of #321 at 1a80215d1 (macOS) since 02:01
+- **2026-12-25 02:02 · Sascha** — hunt report: 0 findings, 0 change | read as a diff since de21108c2: core/queue/load_darwin.go load_linux.go load_other.go run_unix.go (spent, below, exact, add followed); no new files; macOS call number, flavor, struct layout, EPERM/ESRCH, zombies, child roll-up and hw.tbfrequency compared with Apple's published xnu source; go vet for darwin, linux, freebsd, windows exit 0, go test ./core/queue on linux ok | not checked: nothing was run on a Mac, so the measured seconds themselves and an amd64 binary under Rosetta (which clock rate it is told) are unconfirmed; the hunter had seen the ticket's goal and done-when list before starting, from a 'jaira show' run ahead of reading the role
+- **2026-12-25 02:02 · Sascha** — bughunt: done at 1a80215d1 - 0 findings (0 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/queue/learn.go core/queue/load.go core/queue/load_darwin.go core/queue/load_linux.go core/queue/load_other.go core/queue/load_windows.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/queue/run_unix_test.go core/queue/run_windows.go core/release/notes/DPRT1V.md core/release/notes/WCTRBP.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_test.go
+- **2026-12-25 02:14 · Sascha** — teamlead 2026-12-25: review runs beside the CI of #321, which is not waited for; 1a80215d1 is pushed, the macOS job decides and a red one brings the ticket back
+- **2026-12-25 02:15 · Sascha** — waiting: review of the delta since de21108c2 (new agent, run-lane.sh) and the macOS job of #321 since 02:15
+- **2026-12-25 02:21 · Sascha** — CI of #321 at 1a80215d1: all green, macOS included (9m20s, unchanged test TestARunIsMeasuredWithItsChildren in it), Linux with -race, Windows 3/3; run 51706015689
+- **2026-12-25 02:33 · Sascha** — review: the give-back of 01:49 is free words, checked: the live figure on macOS counts ended children (load_darwin.go:21 spent, proc_info with rusage_info_v1), the test is unchanged and just as strict on every system, macos-latest in the CI of #321 is green at 1a80215d1, core/queue and internal/cli included
+- **2026-12-25 02:33 · Sascha** — review: done at 1a80215d1
+- **2026-12-25 02:34 · Sascha** — report: on macOS the live load of a run counts its ended children, read from the kernel (core/queue/load_darwin.go), test unchanged; CI of #321 green at 1a80215d1 on Linux, Windows and macOS | signoff, context 137k of 1000k, cache warm 60 min after the last answer | open: nothing for a person beyond the acceptance; the ticket file's last state is uncommitted, it goes with the logbook commit; DPRT1V's file was taken back out of the logbook in this worktree by somebody else, left alone
+- **2026-12-25 02:34 · Sascha** — answer (Alex 2026-12-24, about 23:10 UTC): bring the tickets to signoff, accept them yourself when there are no findings, then open the pull request and merge it, I allow it without me; after that make the release. Accepted by the teamlead on this word: no blocker and no open edge, only limits and points of other tickets.
