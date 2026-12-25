@@ -5,6 +5,8 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"syscall"
+	"unsafe"
 
 	"golang.org/x/sys/unix"
 )
@@ -12,8 +14,30 @@ import (
 // ticks needs cgo on macOS; busyCores asks ps instead.
 func ticks() (busy, total uint64, ok bool) { return 0, 0, false }
 
-// spent is left to ps, which has fractions of a second here.
-func spent(int) (float64, bool) { return 0, false }
+// spent is the processor time of a process in seconds, its ended children
+// included, which ps leaves out here whatever its flags. The call is what
+// proc_pid_rusage of the system's library does, without cgo. A process of
+// another user is not shown to it and keeps the time ps has.
+func spent(p process) (float64, bool) {
+	const procInfo, pidRusage, version1 = 336, 9, 1
+	var info struct { // rusage_info_v1
+		_                      [16]byte
+		user, system           uint64
+		_                      [8]uint64
+		childUser, childSystem uint64
+		_                      [4]uint64
+	}
+	_, _, errno := syscall.Syscall6(procInfo, pidRusage, uintptr(p.pid), version1, 0, uintptr(unsafe.Pointer(&info)), 0)
+	if errno == syscall.EPERM {
+		return p.cpu, true
+	}
+	// In ticks of the machine's clock, not in nanoseconds on Apple's processors.
+	hz, err := unix.SysctlUint64("hw.tbfrequency")
+	if errno != 0 || err != nil || hz == 0 {
+		return 0, false
+	}
+	return float64(info.user+info.system+info.childUser+info.childSystem) / float64(hz), true
+}
 
 func busyCores() (float64, bool) {
 	out, err := exec.Command("ps", "-A", "-o", "%cpu=").Output()
