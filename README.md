@@ -962,8 +962,8 @@ changes for anybody.
   the work stands. `/cockpit report <id>` shows held and shortened ones
   whole, on the Overview's Reports tab.
 - A report is filed under the ticket in its status line, else under the ticket
-  its sender works on, and only for a sender without one under the ticket it
-  names most.
+  its sender works on, where that is a ticket of this board, else under the
+  ticket it names most.
 - A worker whose tab is not working and whose ticket had no news for 20 minutes
   is reported to the chat once, in the ticket's parent session where that runs.
 - The ticket goes before the wording: where it has a question set, or sits in a

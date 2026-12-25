@@ -9,7 +9,7 @@ import {
   IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type Returned, type Story, type NoteClass, type Option, type Waiting,
 } from './board.ts'
 import { cacheView, DEFAULT_NUDGES, dollars, guard, isPersonsPrompt, nudgeDue, ttlMs, windowsUsed } from './cache.ts'
-import { digest, reportLine, statusLineOf, ticketOf, handlesOfName } from './digest.ts'
+import { digest, reportLine, statusLineOf, ticketOf } from './digest.ts'
 import {
   agentName, AGENT_ORIGINS, asideOf, capped, clipReport, fitTranslations, heldLabel, heldOf, DIGESTED, isAgentReport, isAside, isUnread, isUnscoped, keyOf, listReports, NOTIFICATION,
   ALL_REPORTS, projectKeys, reportArgs, reportId, REPORTS_SHOWN, reportsIn, reportTickets, reportTranslatePrompt, rewriteRow, showReport, stamp, ticketOfKey, TICKETS, VIEW_START, type Report, type Reports, type ViewAt,
@@ -20,7 +20,7 @@ import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, wo
 import { HAIKU, HAIKU_ANSWER_TOKENS, HAIKU_RULES, HAIKU_TIMEOUT_MS, fitsHaiku, haikuPrompt, isFiled, isHaikuOn, isMeasured } from './haiku.ts'
 import { drawOverview, headRow, type OverviewTab } from './overview-pane.tsx'
 import {
-  acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, workerStands, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf, recordAt,
+  acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, workerStands, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf, ticketAt,
   workerLines, type Who, type Role, type SessionRecord, type Tab,
 } from './sessions.ts'
 import { executeRefusal, fieldTexts, filterWords, type Lost, overviewWords, t } from './texts.ts'
@@ -278,7 +278,7 @@ async function carries($: EngineInterface): Promise<boolean> {
 async function isTakenUp($: EngineInterface, start: NonNullable<typeof carrying>): Promise<boolean> {
   const { ticket, role } = start
   if (carrying?.ticket === ticket) return role !== 'lane' || carrying.role === 'lane'
-  return carrying === undefined || await isTicket($, await $.session.cwd(), ticket) === true
+  return carrying === undefined || await isTicket($, await $.session.cwd(), ticket)
 }
 
 async function run($: EngineInterface, argv: string[], cwd: string, timeoutMs = 15_000) {
@@ -389,30 +389,20 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
   return { text: text.replace(said, () => `${own ?? t.asksFirst(ticket, { question, lane })}\n${rest}`) }
 }
 
-// Whether there is this ticket: true where jaira shows it, false where it says
-// there is none, undefined where it cannot say (no answer, no board). The error
-// stands on stderr, behind what jaira notes there about an older board.
-async function isTicket($: EngineInterface, dir: string, id: string): Promise<boolean | undefined> {
-  const shown = await run($, ['jaira', 'show', id, '--json'], dir)
-  if (parse<{ handle?: string }>(shown?.stdout ?? '')?.handle === id) return true
-  return /"reason":\s*"not_found"/.test(shown?.stderr ?? '') ? false : undefined
+// Whether jaira shows this ticket; false also where it cannot say.
+async function isTicket($: EngineInterface, dir: string, id: string): Promise<boolean> {
+  return parse<{ handle?: string }>((await run($, ['jaira', 'show', id, '--json'], dir))?.stdout ?? '')?.handle === id
 }
 
-// The ticket the sending session carries: by the record it keeps about itself,
-// unless jaira knows no such ticket in the repository the record names (a
-// session begun with "/jaira-worker resume"), else the one ticket in its name
-// that jaira shows here. Otherwise nothing, and the words of the report decide.
-// Best-effort: a store that cannot be read leaves the name.
+// The ticket the sending session carries, by the record it keeps about itself,
+// where that is a ticket of this board. Otherwise nothing, and the words of the
+// report decide: which other session sent it is not guessed at.
 async function senderTicket($: EngineInterface, report: string): Promise<string | undefined> {
   const address = peerAddress(report)
-  const kept = recordAt(address === '' ? [] : await readRecords($).catch(() => []), address)
-  if (kept !== undefined && (kept.repo === undefined || await isTicket($, kept.repo, kept.ticket) !== false)) return kept.ticket
-  if (!board) return undefined
+  if (address === '' || !board) return undefined
   const { dir } = board
-  const named = handlesOfName(peerName(report))
-  const real = await Promise.all(named.map(id => isTicket($, dir, id)))
-  const ids = named.filter((_, i) => real[i])
-  return ids.length === 1 ? ids[0] : undefined
+  const kept = ticketAt(await readRecords($).catch(() => []), address)
+  return kept !== undefined && await isTicket($, dir, kept) ? kept : undefined
 }
 
 // Haiku's word on a message the rules leave unclear: the model that said to

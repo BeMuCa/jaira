@@ -19,21 +19,21 @@ related: []
 follows: 01MAMHS19TA0PY979EXJRQ4TKC
 commits: []
 created-at: 2026-12-24T21:28:05Z
-updated-at: 2026-12-25T02:10:41Z
+updated-at: 2026-12-25T02:37:09Z
 updated-by: Sascha
 claimed-by: NVV6MG-2354976
 claimed-at: 2026-12-25T01:06:28Z
-outcome-what: "Reports is the Overview's fourth tab with the number of new reports; the separate window is gone and the band buttons, /cockpit report and /cockpit ticket open that tab. A report without a status line is filed under the sender's ticket - the session's own record, else the one ticket in a worker session's name that jaira shows - and only then by its text."
+outcome-what: "Reports is the Overview's fourth tab with the number of new reports; the separate window is gone and the band buttons, /cockpit report and /cockpit ticket open that tab. A report without a status line is filed under the ticket of the sender's own record where this board has that ticket, else by its text."
 outcome-why: "Reports looked like a tab and opened a second window, and two reports of 2026-12-24 stood under each other's ticket."
-outcome-resolves: "Tab, 80 columns, all paths, the two messages and the findings of the hunts are tested. Limit by decision: a sender jaira cannot tell for sure goes by the text. Open: a person looks at the four tabs."
+outcome-resolves: "Tab, 80 columns, all paths, the two messages. Limit by decision: any other sender goes by the text, the rest is B59CSN. Open: a person looks at the four tabs."
 review-summary: "none"
-review-gaps: "note: limit: a report whose sender jaira cannot tell for sure (no record, and no answer, no board or an unreadable ticket file) is filed by its text, as before this ticket (decision teamlead 2026-12-25)."
-hunt-verdict: "fail: bughunt done at 8279aeb2d, 1 change, blocker: the sender's ticket is asked on the receiver's board"
-test-verdict: "pass: affected groups green on 8279aeb2d"
-round: 10
+review-gaps: "note: limit: a report without a status line whose sender has no record with a ticket of this board is filed by its text, as before this ticket (decision teamlead 2026-12-25); follow-up B59CSN."
+hunt-verdict: "fail: bughunt done at c16b2f219, 1 change, blocker: another wrong ticket for a report; the teamlead's way out applies"
+test-verdict: "pass: affected groups green on c16b2f219"
+round: 11
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 3
 review-verdict: "accept: the committed dist is exactly what the sources build, the blocker of the last review is closed; no new defect in the delta"
 review-round: 7
 review-verdict-gaps: |-
@@ -62,14 +62,14 @@ question: ""
 - [x] Alle anderen Wege zu den Berichten (Knoepfe im Band, /cockpit report <ID>) oeffnen das Overview mit diesem Reiter; das alte Fenster gibt es nicht mehr
   proof: board.test.ts '/cockpit report opens the tab on the ticket, or on the list; with no room for a pane it answers in text' and 'held tickets stay on one line'; register.tsx openReports, no cockpit-ticket pane left
 - [x] Ein Bericht ohne Statuszeile gehoert zum Ticket des Absenders (Name oder Tab der Sitzung), erst danach zaehlt der Text; Test mit den beiden Nachrichten vom 2026-12-24
-  proof: board.test.ts '/tmp is full, sent by RQ4TKC' and 'a blocked ticket, sent by N5Q921'; register.tsx senderTicket
+  proof: board.test.ts '/tmp is full, sent by RQ4TKC' and 'a blocked ticket, sent by N5Q921'; register.tsx senderTicket; narrowed by decision (teamlead 2026-12-25): the sender's own record on the same board counts, the session's name no longer; the rest is B59CSN.
 - [x] Kopfzeile passt in 80 Spalten
   proof: board.test.ts 'Overview: the tabs and Close on one line that fits 80 columns' with Reports (240)
 - [ ] seen by a person: Overview geoeffnet, zwischen allen vier Reitern gewechselt
 - [x] core/release/notes/WNVF8M.md
   proof: core/release/notes/WNVF8M.md
 - [x] Eingabeklassen beim Absender: Kennung mit und ohne Ziffer im Namen (N5Q921, KTASHP), Name ohne Ticket aber Sitzung bekannt, Name mit mehreren Tickets (Teamlead), Subagent ohne Namen, Task-Notification; Statuszeile geht immer vor; Kurzfassung im Chat und Ablage nennen dasselbe Ticket
-  proof: board.test.ts group 'a report belongs to the ticket of its sender (WNVF8M)' and 'the record names the ticket from the start line on, and the next one after another start'; triage.test.ts 'the handles in the name of a session (WNVF8M)'
+  proof: board.test.ts group 'a report belongs to the ticket of its sender (WNVF8M)', every class named here; narrowed by decision (teamlead 2026-12-25): the sender's own record on the same board counts, the session's name no longer; the rest is B59CSN.
 - [x] Ohne Board und bei nicht lesbarem Board zeigt das Overview den Reiter Reports; Berichte gelten nur als gelesen, solange der Reiter wirklich offen ist
   proof: board.test.ts 'nothing kept, and a board that cannot be read', 'without a board /cockpit report opens the tab too', 'a report that comes in while another tab is shown is counted on the tab and stays new'
 
@@ -162,3 +162,9 @@ question: ""
 - **2026-12-25 02:01 · Sascha** — hunt report: 1 finding, 1 change (blocker), as a note on WNVF8M | read whole: none; read as a diff since f06483bb8: register.tsx, board.test.ts, shipped.sha256, with the surrounding functions and sessions.ts | not checked: two live sessions of two repositories (only the test world); the full board.test.ts was not run, only its 20 sender tests, green at 8279aeb2d; the hunter had seen the ticket goal, context and definition of done by one jaira show too many, and messages of the person to the teamlead, so this was not a hunt without the story
 - **2026-12-25 02:01 · Sascha** — bughunt: done at 8279aeb2d - 1 finding (1 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/digest.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/frame.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/phone-overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/sessions.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/WNVF8M.md core/shipped/shipped.sha256 core/web/ui/dist/assets/index-DDV8sZ9w.js core/web/ui/dist/index.html
 - **2026-12-25 02:02 · Sascha** — Fix round 8: jaira is asked for the ticket of a sender's record in the repository that record names, not on the receiver's board: records are shared by the whole machine. A record without a repository (older build) stands. waiting: test groups (background runs) since 02:02
+- **2026-12-25 02:10 · Sascha** — waiting: delta bug hunt over fix round 8 (background agent), cockpit.test.ts and the Go checks since 02:10
+- **2026-12-25 02:11 · Sascha** — decision (teamlead 2026-12-25): c16b2f219 gets its delta hunt and a short review. When that hunt brings another wrong ticket for a report, stop refining: a report without a status line is then filed by its text as before this ticket, unless the sender's own record names a ticket of this same board; the rest of 'who sent it' goes into a ticket of its own after 0.7.0. The Reports tab itself (what Alex asked for) stays as it is.
+- **2026-12-25 02:13 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:409 (senderTicket; c16b2f219) - class: the record's ticket is asked in SessionRecord.repo, which is the root of the main checkout (project(), :226), not the directory the sender works in (SessionRecord.cwd); jaira answers differently there in two places. Example A, a real ticket is dropped: a shared board without a remote, the ticket file is only in the worker's worktree: jaira show there exit 0, in the main checkout exit 5 not_found; the record is passed over and, with no handle in the name that the receiver's board shows, a report that names N5Q921 is filed under N5Q921. With the receiver in the main checkout this was already so at 8279aeb2d; new in c16b2f219 is that a receiver in the worktree gets it wrong too (read, not run). At f06483bb8 the record stood. Example B, a word that is no ticket counts: the board is in a subdirectory of the repository, a worker started with '/jaira-worker resume': jaira show RESUME in the subdirectory exit 5 not_found, in the root exit 1 no_store, which reads as 'cannot say', so the report is filed under RESUME although the name says RQ4TKC; right at 8279aeb2d. ran: jaira built from this branch in scratch repositories for the exit codes; the sender tests in a scratch copy with both cases added, jaira's answers mocked as measured: at c16b2f219 A receives N5Q921 and B receives RESUME; with register.tsx and sessions.ts of 8279aeb2d A fails the same, B passes
+- **2026-12-25 02:13 · Sascha** — hunt report: 1 finding, 1 change (blocker, wrong ticket; the report is not lost), as a note on WNVF8M | read whole: none; read as a diff since 8279aeb2d: register.tsx, sessions.ts, board.test.ts, shipped.sha256 (its two new hashes match the files), with the surrounding functions; the other listed files did not change | not checked: live sessions, only the test world with mocked jaira answers; the full board.test.ts, only its 20 sender tests, green at c16b2f219. Whether example A falls under the limit already decided is not the hunter's to say. The hunter printed the ticket with its notes before the skill was loaded and had messages of the person to the teamlead: its eyes were not fresh
+- **2026-12-25 02:13 · Sascha** — bughunt: done at c16b2f219 - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/digest.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/frame.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/phone-overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/sessions.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/WNVF8M.md core/shipped/shipped.sha256 core/web/ui/dist/assets/index-DDV8sZ9w.js core/web/ui/dist/index.html
+- **2026-12-25 02:15 · Sascha** — Fix round 9: the teamlead's way out. A report without a status line goes under the ticket of the sender's own record where this board has that ticket, else by its text. The session's name is no longer read for it, jaira is no longer asked anywhere else. waiting: test groups (background runs) since 02:15
