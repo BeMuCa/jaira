@@ -531,6 +531,9 @@ func TestUpdateDecidesByWhatGitIgnores(t *testing.T) {
 						if got.Still != nil || got.Unknown == "" {
 							t.Errorf("share on a symlinked .jaira: still_ignored %s, ignore_unknown %q; want null and a reason", nullableBool(got.Still), got.Unknown)
 						}
+						if out, err := runCLI(t, dir, "share"); err != nil || strings.Contains(out, "lanes go with the board") || strings.Contains(out, "and the lanes:") {
+							t.Errorf("share promises the lanes though git could not answer: %v\n%s", err, out)
+						}
 					case got.Still == nil || *got.Still != wantStill || got.Unknown != "":
 						t.Errorf("share: still_ignored %s, ignore_unknown %q; want %v", nullableBool(got.Still), got.Unknown, wantStill)
 					}

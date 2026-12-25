@@ -21,14 +21,19 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-25T13:21:47Z
-updated-at: 2026-12-25T13:41:16Z
+updated-at: 2026-12-25T13:45:40Z
 updated-by: Sascha
 claimed-by: NVV6MG-3234085
 claimed-at: 2026-12-25T13:24:36Z
 executed-by: opus-5-6 medium
-outcome-what: "jaira share takes the old /.jaira/lanes/ line out of .gitignore instead of writing it, so the lanes are committed with the board; update and init name a shared board whose lanes are still ignored, update also lane files the team does not have; a clone without tickets/ is recognised by the committed .gitattributes"
+outcome-what: "jaira share takes the old /.jaira/lanes/ line out of .gitignore instead of writing it, so the lanes are committed with the board, and promises them only when git answered; update and init name a shared board whose lanes are still ignored, update also lane files the team does not have; a clone without tickets/ is recognised by the committed .gitattributes"
 outcome-why: "A clone of a shared board ran the built-in lanes instead of the board's, and nobody said so; a clone without tickets was no board at all"
-outcome-resolves: "All eight items: real-clone tests compare lanes, order and edits, the old share, --undo, foreign ignore rules and the worktree case. Checked: concurrency (.gitignore writes are atomic; no new shared state), error paths (unwritable .gitignore keeps the board private), unusual input (glob rules, umlaut paths via -z), permissions (no file of a teammate is deleted)"
+outcome-resolves: "All eight items, see their proofs"
+review-summary: "internal/cli/share.go: with git unable to answer (ignore_unknown) lanesIgnoredBy is empty and share still says the lanes go with the board - say it only when git answered; core/ticket/store.go branchRoot comment has an unwrapped line - reflow"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # jaira share veroeffentlicht auch die Lanes des Boards
@@ -73,3 +78,6 @@ outcome-resolves: "All eight items: real-clone tests compare lanes, order and ed
 - **2026-12-25 13:27 · Sascha** — Found: git pull overwrites an IGNORED untracked file without a word (tried with git here). A teammate who changed their own .jaira/lanes on a board an older jaira shared loses that change when they pull the commit that publishes the lanes. Not preventable from share; said in share's output, in the hint and in the release note.
 - **2026-12-25 13:41 · Sascha** — Found by the clone test: a clone from before the lanes were shared keeps lane files the team does not have after the pull (git adds and overwrites, it does not delete), so its board still differs. Not deleted by jaira: it may be the person's own lane. 'jaira update' names them (lanes_uncommitted).
 - **2026-12-25 13:41 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-25 13:41 · Sascha** — critique: internal/cli/share.go: with git unable to answer (ignore_unknown) lanesIgnoredBy is empty and share still says the lanes go with the board - say it only when git answered; core/ticket/store.go branchRoot comment has an unwrapped line - reflow
+- **2026-12-25 13:41 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-25 13:45 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

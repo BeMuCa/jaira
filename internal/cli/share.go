@@ -144,6 +144,7 @@ You still have to commit. jaira does not commit on your behalf.`,
 			if ignoreErr != nil {
 				stillIgnored, lanesStill, unknown = nil, nil, ignoreErr.Error()
 			}
+			lanesGo := unknown == "" && lanesIgnoredBy == ""
 			if g.jsonOut {
 				return emit(w, map[string]any{
 					"shared": true, "unignored": unignored, "lanes": lanes.IDs(),
@@ -154,7 +155,7 @@ You still have to commit. jaira does not commit on your behalf.`,
 				})
 			}
 			if unknown != "" {
-				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: git could not say whether .jaira/ is still ignored (%s)\n", unknown)
+				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: git could not say whether .jaira/ and its lanes are still ignored (%s)\n", unknown)
 			}
 			if ignoredBy != "" {
 				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: a rule jaira did not write still ignores .jaira/ (%s); "+
@@ -170,7 +171,7 @@ You still have to commit. jaira does not commit on your behalf.`,
 			if lanesUnignored {
 				fmt.Fprintf(w, "Took %s out of .gitignore: an older jaira kept the lanes out of git there.\n", board.LanesIgnoreLine)
 			}
-			if lanesIgnoredBy == "" {
+			if lanesGo {
 				fmt.Fprintf(w, "This project's lanes go with the board: %d lane(s) in .jaira/lanes/, with their order and your edits.\n", len(lanes.Lanes))
 				if lanesUnignored {
 					fmt.Fprintf(w, "Publish them from the clone whose lanes the team should have: %s.\n", lanesReplaceNote)
@@ -190,7 +191,7 @@ You still have to commit. jaira does not commit on your behalf.`,
 				count = len(paths)
 			}
 			publish := fmt.Sprintf("%d ticket(s)", count)
-			if lanesIgnoredBy == "" {
+			if lanesGo {
 				publish += " and the lanes"
 			}
 			fmt.Fprintf(w, "\nCommit to publish %s:\n"+

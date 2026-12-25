@@ -31,7 +31,7 @@ func Discover(root string, maxDepth int) []string {
 	var found []string
 	var walk func(dir string, depth int)
 	walk = func(dir string, depth int) {
-		if isBoard(dir) {
+		if ticket.HasBoard(dir) {
 			found = append(found, dir)
 			// A board is not searched for nested boards. Tickets live inside it,
 			// and a repository inside a repository is not this tool's business.
@@ -54,10 +54,6 @@ func Discover(root string, maxDepth int) []string {
 	walk(abs, 0)
 	sort.Strings(found)
 	return found
-}
-
-func isBoard(dir string) bool {
-	return ticket.HasBoard(dir)
 }
 
 // skipDir keeps the scan out of directories that never hold a board but do hold

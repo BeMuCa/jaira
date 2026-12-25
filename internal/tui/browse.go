@@ -66,7 +66,7 @@ func (b *browser) goTo(dir string) {
 			continue
 		}
 		p := filepath.Join(abs, e.Name())
-		b.entries = append(b.entries, browseEntry{name: e.Name(), isBoard: isBoardDir(p)})
+		b.entries = append(b.entries, browseEntry{name: e.Name(), isBoard: ticket.HasBoard(p)})
 	}
 	sort.Slice(b.entries, func(i, j int) bool {
 		// Boards first: they are what the screen is for.
@@ -75,10 +75,6 @@ func (b *browser) goTo(dir string) {
 		}
 		return b.entries[i].name < b.entries[j].name
 	})
-}
-
-func isBoardDir(dir string) bool {
-	return ticket.HasBoard(dir)
 }
 
 func (b *browser) selected() string {
@@ -117,7 +113,7 @@ func (b *browser) key(s string) (added []string, done bool) {
 		if target == "" {
 			target = b.dir
 		}
-		if !isBoardDir(target) {
+		if !ticket.HasBoard(target) {
 			// Offering to create it is the obvious next step, and being told to go
 			// and run a command is exactly the round trip this screen removes.
 			b.pending = target
@@ -134,7 +130,7 @@ func (b *browser) key(s string) (added []string, done bool) {
 		if target == "" {
 			target = b.dir
 		}
-		if isBoardDir(target) {
+		if ticket.HasBoard(target) {
 			b.msg = filepath.Base(target) + " already has a board"
 			return nil, false
 		}

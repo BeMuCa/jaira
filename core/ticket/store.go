@@ -420,14 +420,14 @@ func (s *Store) LogbookDir() string { return filepath.Join(s.branchRoot(), DirNa
 //
 // A shared board's tickets travel on their refs, so its tickets directory is
 // often empty and git leaves it out of a worktree; Discover then falls back to
-// the main checkout's board, which keeps the tickets and the milestones. A logbook file is committed, though, and belongs on the branch
-// the command runs on - written to the main checkout, the ticket's branch
-// never carries it. A private board is excluded from git and leaves no .jaira
-// in a worktree: there the logbook stays on Root, where it outlives the
-// worktree. So does a board git ignores although a worktree still carries its
-// .jaira - one made private with 'share --undo' and not yet removed from the
-// index: a file written there never reaches the branch, and 'git worktree
-// remove' deletes it.
+// the main checkout's board, which keeps the tickets and the milestones. A
+// logbook file is committed, though, and belongs on the branch the command runs
+// on - written to the main checkout, the ticket's branch never carries it. A
+// private board is excluded from git and leaves no .jaira in a worktree: there
+// the logbook stays on Root, where it outlives the worktree. So does a board
+// git ignores although a worktree still carries its .jaira - one made private
+// with 'share --undo' and not yet removed from the index: a file written there
+// never reaches the branch, and 'git worktree remove' deletes it.
 func (s *Store) branchRoot() string {
 	if s.branch == nil {
 		return s.Root
