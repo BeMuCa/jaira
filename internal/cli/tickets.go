@@ -975,7 +975,7 @@ const briefNotes = 4
 func ticketBrief(j map[string]any, body string, hunt *gitrepo.Hunt) any {
 	// What a move noted about the model says nothing about the work.
 	said := slices.DeleteFunc(ticket.Notes(body), func(n ticket.Note) bool {
-		return strings.HasSuffix(n.Text, workedMark)
+		return workedNote.MatchString(n.Text)
 	})
 	last := []string{}
 	for _, n := range said[max(0, len(said)-briefNotes):] {

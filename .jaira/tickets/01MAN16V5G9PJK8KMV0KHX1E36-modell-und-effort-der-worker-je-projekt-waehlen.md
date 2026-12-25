@@ -1,7 +1,7 @@
 ---
 id: 01MAN16V5G9PJK8KMV0KHX1E36
 title: "Modell und Effort der Worker je Projekt waehlen, mit eigener Einstellung im Board"
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,7 +20,7 @@ related: []
 follows: 01M658C7SP4V29E95574CXH98W
 commits: []
 created-at: 2026-12-24T22:02:09Z
-updated-at: 2026-12-24T23:53:57Z
+updated-at: 2026-12-25T00:27:22Z
 updated-by: Sascha
 claimed-by: NVV6MG-1648297
 claimed-at: 2026-12-24T22:02:49Z
@@ -30,12 +30,13 @@ outcome-resolves: "worker sonnet in one project's .jaira/models starts its worke
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "round 2, the fix since b23dd14b4: nothing to remove; SetMachineModel and SetBoardModel stay two functions, one edits JSON, the other lines with comments. Round 1: nextModelChoice lost its second return value; the two guards on the model name stay, in settings and in spawn.sh, because the script also runs against an older jaira"
-test-verdict: "pass: affected tests green (core/settings, core/shipped, wintrap, core/role in two parts, internal/tui Settings|NewTickets, internal/cli ForLane|RolesList|MoveNotes), builds for Linux and Windows; DoD 1-7 and 9 checked in the tree; two scratch projects: 'worker sonnet high' in one gives its worker sonnet, the other keeps the account default; a flag as model name and an unreadable file give the account default and a bad_models warning; four writers at once all land; claude --model sonnet --effort high starts on claude-sonnet-5-6. Not run: the whole internal/cli and internal/tui suites (tests: affected). DoD 8, a real worker tab, is the person's"
-hunt-verdict: "fail: bughunt done at c46c24a5d, 1 change (edge): the brief guesses from a note's text whether a move wrote it"
-round: 4
+test-verdict: "pass: after the merge with 1fc9f590b the affected tests are green (core/settings, core/shipped, wintrap, core/role Spawn|Chat and Model|Shipped|Skill|Role|Install, internal/tui Settings|NewTickets, internal/cli Move, ForLane|Roles|Brief|JSON|Validate); DoD 1-7 and 9 checked in the tree; two scratch projects: 'worker sonnet high' in one gives its worker sonnet, the other keeps the account default; a flag as model name and an unreadable file give the account default and a bad_models warning; four writers at once all land; claude --model sonnet --effort high starts on claude-sonnet-5-6. Not run: the whole suite (tests: affected), it is due before the pull request. DoD 8, a real worker tab, is the person's"
+hunt-verdict: "pass: stop-after-fix, no hunt in this round; four hunts before, last bughunt done at 5eda67c5e, every finding of theirs fixed"
+round: 5
 back-from: testing
 back-by: lane
-back-count: "0"
+back-count: 1
+stop-after-fix: "true"
 ---
 
 # Modell und Effort der Worker je Projekt waehlen, mit eigener Einstellung im Board
@@ -117,3 +118,11 @@ back-count: "0"
 - **2026-12-24 23:53 · Sascha** — hunt report: 1 finding, 1 change (an edge, no blocker), as a note on HX1E36 | read whole: internal/cli/jsonget_test.go; read as a diff since e21aace41: internal/cli/flow.go, internal/cli/tickets.go, internal/cli/models_test.go, with the functions around them; the other files have no change since then | not run: the ticket moved to another board (read only); go test ran only for the touched tests of internal/cli (green), not the whole suite
 - **2026-12-24 23:53 · Sascha** — bughunt: done at c46c24a5d - 1 finding (1 change, 0 pre-existing) in 23 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/CXH98W.md core/release/notes/HX1E36.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/spawnmodel_test.go core/settings/models.go core/settings/models_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 docs/AGENTS.md docs/COMMANDS.md internal/cli/flow.go internal/cli/jsonget_test.go internal/cli/models_test.go internal/cli/roles.go internal/cli/tickets.go internal/cli/validate.go internal/tui/settings.go internal/tui/settings_test.go
 - **2026-12-24 23:53 · Sascha** — decision (worker 2026-12-24): the guess goes. A move ends its note with the fixed words '(by jaira move)' and writes it on one line; the brief leaves out exactly those. No lane list, no shape of a sentence any more, which is what rounds 2 and 3 kept finding examples for
+- **2026-12-24 23:54 · Sascha** — waiting: affected tests after the merge with 1fc9f590b (background run of this session) since 23:54
+- **2026-12-25 00:03 · Sascha** — optimize round 4: isWorkedNote and its lane list went with the fix; nothing else to remove
+- **2026-12-25 00:03 · Sascha** — waiting: bug hunt round 4 (subagent of this session) since 00:03
+- **2026-12-25 00:05 · Sascha** — bughunt: change: internal/cli/tickets.go:978 - class: any note whose text ends in ' (by jaira move)' is taken for the note of a move, because only the ending is compared, neither the beginning 'worked: ' nor that it is one line; it is left out of notes_last in show --brief, against the comment at flow.go:338 ('never a person's own note'). examples: 'status went to blocked without a reason (by jaira move)', and a note of two lines whose last line quotes such a worked: line: both missing, notes_last holds only the third note, notes_total is 4. Not a blocker and unlikely: the words have to stand at the very end, the ticket keeps the note, only the brief is wrong. Beginning, ending and one line compared together would leave only an exact copy of a move's note, which no text check can tell apart. ran: jaira built from 5eda67c5e on a scratch board, both seen; blame: 8b41a1424
+- **2026-12-25 00:05 · Sascha** — hunt report: 1 finding, 1 change (an edge, no blocker), as a note on HX1E36 | nothing read whole, no new file; read as a diff since c46c24a5d: internal/cli/flow.go, tickets.go, jsonget_test.go, models_test.go, roles.go, docs/COMMANDS.md, HX1E36.md, shipped.sha256, and how the merge 5eda67c5e resolved its conflict; core/web and core/mod are the same as 1fc9f590b | executed_by with line breaks through --from-lane gives a note of one line; go test green for the touched tests of internal/cli and for core/settings, core/shipped, core/release, not the whole suite; core/role not run. The hunter printed the whole ticket before reading the rules, so this hunt was not free of its story
+- **2026-12-25 00:05 · Sascha** — bughunt: done at 5eda67c5e - 1 finding (1 change, 0 pre-existing) in 23 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/CXH98W.md core/release/notes/HX1E36.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/spawnmodel_test.go core/settings/models.go core/settings/models_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 docs/AGENTS.md docs/COMMANDS.md internal/cli/flow.go internal/cli/jsonget_test.go internal/cli/models_test.go internal/cli/roles.go internal/cli/tickets.go internal/cli/validate.go internal/tui/settings.go internal/tui/settings_test.go
+- **2026-12-25 00:07 · Sascha** — stop-after-fix set by the worker 2026-12-25: the last fix is a dozen lines in internal/cli, no lock and no file format; its tests run and the fresh review reads it, no fifth hunt
+- **2026-12-25 00:27 · Sascha** — testing: round after the last hunt: internal/cli ModelWorked|Brief|JSON|NotInstalled, wintrap and the shipped-files check green

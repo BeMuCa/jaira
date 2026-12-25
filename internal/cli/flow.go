@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -335,9 +336,12 @@ one the real move would have returned.`,
 	return cmd
 }
 
-// workedMark ends the note a move leaves about which model worked a lane, so a
-// brief can leave out exactly those and never a person's own note.
+// workedMark ends the note a move leaves about which model worked a lane, and
+// workedNote is that note whole, one line from its first word to the mark: what
+// a brief leaves out, and nothing a person writes in words of their own.
 const workedMark = " (by jaira move)"
+
+var workedNote = regexp.MustCompile(`^worked: \S+ on .+` + regexp.QuoteMeta(workedMark) + `$`)
 
 // nextStepLine names the command that works the lane a ticket has just landed
 // in, so the move itself says what to do next.

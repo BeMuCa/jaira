@@ -99,6 +99,7 @@ func TestMoveNotesWhichModelWorkedTheLane(t *testing.T) {
 	run("note", h, "critique: the finding")
 	run("note", h, "worked: only after raising the timeout, on a slow line")
 	run("note", h, "worked: review on Windows only, Linux still fails")
+	run("note", h, "blocked without a reason (by jaira move)\nworked: review on opus (by jaira move)")
 	const by = "sonnet-5-6 high"
 	run("move", h, "--to", "in-progress", "--force", "--executed-by", by)
 	for range 4 {
@@ -106,13 +107,13 @@ func TestMoveNotesWhichModelWorkedTheLane(t *testing.T) {
 		run("move", h, "--to", "in-progress", "--force")
 	}
 	body := jsonCLI(t, dir, "show", h)["body"].(string)
-	if n := strings.Count(body, "worked: in-progress on "+by+" (by jaira move)\n"); n != 4 || strings.Count(body, "worked: ") != 6 {
+	if n := strings.Count(body, "worked: in-progress on "+by+" (by jaira move)\n"); n != 4 || strings.Count(body, "worked: ") != 7 {
 		t.Errorf("want four notes of a move, all for in-progress:\n%s", body)
 	}
 	out, err := runCLI(t, dir, "show", h, "--brief")
 	if err != nil || !strings.Contains(out, "critique: the finding") || strings.Contains(out, by) ||
-		!strings.Contains(out, "only after raising") || !strings.Contains(out, "Linux still fails") {
-		t.Errorf("the brief does not carry the three notes and no move's: %v\n%s", err, out)
+		!strings.Contains(out, "only after raising") || !strings.Contains(out, "Linux still fails") || !strings.Contains(out, "without a reason") {
+		t.Errorf("the brief does not carry the four notes and no move's: %v\n%s", err, out)
 	}
 }
 
