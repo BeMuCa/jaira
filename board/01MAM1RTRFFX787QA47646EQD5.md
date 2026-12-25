@@ -1,7 +1,7 @@
 ---
 id: 01MAM1RTRFFX787QA47646EQD5
 title: "Handy-Seite antwortet sofort: Execute, Translate und Explain ohne minutenlanges Warten"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,34 +20,33 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAKNP3FGBRC45JF4BTP0HR0G
-commits: []
+commits:
+  - 65e23bf98e2aacb1303e190341808af52c98f48b
+  - a476e82c06a7e94b29896e5971d013ba6f421c05
+  - a2ad828060e177db0b1e46941bc17b8755d210e5
+  - fe707a609095bee72b1a8b9607b4ab6c20e85dc7
+  - 18d8feb98a7e744f42e7501d91701a6916574872
+  - e4c78e457357820e96a1d020bc1306778fd83dcd
+  - 331b661b4b6e5f2294978eb33d537f0e22224bb1
 created-at: 2026-12-24T12:52:44Z
-updated-at: 2026-12-24T16:01:36Z
+updated-at: 2026-12-24T17:30:52Z
 updated-by: Sascha
-claimed-by: NVV6MG-3662994
-claimed-at: 2026-12-24T16:00:53Z
+claimed-by: NVV6MG-1423293
+claimed-at: 2026-12-24T16:51:42Z
 outcome-what: "Ein Druck auf /waiting zeigt sofort seinen Schritt; Execute, Translate, Explain und Chats lesen nur ihr Ticket, nach den Lanes seines eigenen Boards; der Umzug wird sofort gemeldet, die Nacharbeit laeuft nebenher, je Annahme ein pr-Agent fuer den Zweig; Uebersetzung und Erklaerungen entstehen vorab, jeder Aufruf mit Zeitlimit."
 outcome-why: "Execute brauchte 62-67 s, Translate 44 s, Explain 22-32 s: vor jedem Druck wurde das ganze Board gelesen, das Modell lief erst nach dem Druck, und 'done' kam erst nach der Nacharbeit."
-outcome-resolves: "DoD 1-6 mit Tests, Messung und Doku; die fuenf Befunde des ersten bughunt und der fehlende Windows-Zweig in registry_test.go behoben. Offen fuer eine Person: DoD 7 am iPhone."
-review-summary: "Die Knoepfe auf /waiting nennen ab der Beruehrung ihren Schritt (sending, waiting for the cockpit, was das Cockpit tut). Das Cockpit liest fuer einen Druck nur noch dieses Ticket und die Lanes seines eigenen Boards, einmal, und nutzt das Gelesene fuer alle Pruefungen vor dem Umzug. Es meldet den Umzug sofort; Notizen, Worker und Pull Request laufen danach nebenher und ersetzen spaeter nur den Text, die naechste Entscheidung wartet nicht mehr darauf. Ist die Seite offen, holt es eine Entscheidung nach rund 2 statt 10 Sekunden ab. Uebersetzung und Erklaerungen der ersten 20 wartenden Tickets fragt es vorab beim kleinen Modell an, einmal je Aenderung und nur mit registriertem Handy; die entsperrte Seite holt sie jede Minute und zeigt sie beim Druck ohne Rueckfrage. Mehrere zugleich angenommene Tickets eines Zweigs starten einen pr-Agenten."
+outcome-resolves: "DoD 1-6 mit Tests, Messung und Doku; bughunt-Befunde, der Windows-Zweig in registry_test.go und die drei fix-now der review behoben. Offen fuer eine Person: DoD 7 am iPhone."
+review-summary: "Delta-Review ab e4c78e457 (25 Zeilen). Seit der letzten Review: Execute ist nach einem Umzug wieder frei, auch wenn die Uhr des Rechners nur ganze Sekunden nennt (1 s Spielraum, Testfall dazu); kommt das Handy aus dem dunklen Bildschirm zurueck, wird eine haengende Bitte um das vorab Fertige verworfen und neu gestellt; Texte und die Vermerke 'vorbereitet' haben dieselbe Grenze von 100 Tickets, damit kein verdraengter Text als fertig gilt. Die ganze Aenderung: ein Druck zeigt sofort seinen Schritt, das Cockpit liest nur das betroffene Ticket, meldet den Umzug vor der Nacharbeit und macht Uebersetzung und Erklaerungen vorab."
 round: 4
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: |-
-  note: edge: fix-now: core/web/ui/src/pages/waiting/model/decide.ts isMovedSince - die Uhr aus /api/phone hat nur ganze Sekunden (core/web/phone.go, Now), ended hat Bruchteile: eine Liste, die bis zu rund 1 s nach dem Umzug geholt wurde, gilt als aelter. Wartet das Ticket auch in der naechsten Lane auf dieselbe Person, steht Execute bis zum naechsten Laden (60 s) gesperrt auf "done"; mit node an der Funktion nachgestellt. Fix: eine Sekunde Spielraum im Vergleich, Testfall dazu
-  note: edge: fix-now: core/web/ui/src/pages/waiting/ui/WaitingPage.svelte back() - verwirft nach dunklem Bildschirm nur eine haengende Bitte questions, nicht prepared: ask() stellt dann keine neue, und bis zu einer Minute lang fragt ein Druck wieder das Cockpit statt sofort zu zeigen. Fix: prepared dort ebenso loeschen
-  note: edge: fix-now: core/mod/builtin/jaira-cockpit/hooks/register.tsx storeNewest/prepareForPhone - der Speicher ist allen Projekten gemeinsam und haelt 50 Tickets, der Vermerk "vorbereitet" 100: warten in mehreren Projekten zusammen mehr als 50, verdraengt das Vorbereiten Texte, die als bereit vermerkt bleiben, und sie werden nicht neu erzeugt (der Druck fragt dann selbst). Fix: beide Grenzen gleich gross
-  note: limit: DoD 4 gilt fuer das Cockpit; die Pruefung von Stand und Commit in jaira web und in "web decisions take" liest weiter alle wartenden Tickets (webSource.Waiting), hier 0,1 s je Aufruf von /api/waiting
-hunt-verdict: "pass: bughunt done at e4c78e457, 0 change, 0 pre-existing; die 5 change-Befunde der ersten Runde (fe707a609) sind behoben"
-test-verdict: "pass: am Stand e4c78e457 go test core/phone, core/web, core/release, internal/wintrap und internal/cli (Phone|Ask|Decided|Web|Documented|Stand) RC=0, vet sauber, 99 Seitentests und Build; Cockpit nur die beruehrten Gruppen von board.test.ts, alle gruen, Zeitueberschreitungen unter Last einzeln wiederholt und gruen; die ganze Cockpit-Suite lief NICHT zu Ende (Teamlead, letzter Branch). DoD 1-6 geprueft, 7 bleibt fuer die Person. Echtes Binary: unbekannter Ask und Entscheid exit 3, unlesbarer Entscheid kostet keinen Ask und 'decisions take' meldet ihn mit exit 1; 12 gleichzeitige take geben genau einmal aus (Tests)."
-review-verdict: "accept: DoD 1-6 erfuellt, kein Blocker; drei kleine Kanten gehen vorher einmal zurueck; DoD 7 prueft eine Person am iPhone"
-review-round: 3
-review-verdict-gaps: |-
-  note: edge: fix-now: core/web/ui/src/pages/waiting/model/decide.ts isMovedSince - die Uhr aus /api/phone hat nur ganze Sekunden (core/web/phone.go, Now), ended hat Bruchteile: eine Liste, die bis zu rund 1 s nach dem Umzug geholt wurde, gilt als aelter. Wartet das Ticket auch in der naechsten Lane auf dieselbe Person, steht Execute bis zum naechsten Laden (60 s) gesperrt auf "done"; mit node an der Funktion nachgestellt. Fix: eine Sekunde Spielraum im Vergleich, Testfall dazu
-  note: edge: fix-now: core/web/ui/src/pages/waiting/ui/WaitingPage.svelte back() - verwirft nach dunklem Bildschirm nur eine haengende Bitte questions, nicht prepared: ask() stellt dann keine neue, und bis zu einer Minute lang fragt ein Druck wieder das Cockpit statt sofort zu zeigen. Fix: prepared dort ebenso loeschen
-  note: edge: fix-now: core/mod/builtin/jaira-cockpit/hooks/register.tsx storeNewest/prepareForPhone - der Speicher ist allen Projekten gemeinsam und haelt 50 Tickets, der Vermerk "vorbereitet" 100: warten in mehreren Projekten zusammen mehr als 50, verdraengt das Vorbereiten Texte, die als bereit vermerkt bleiben, und sie werden nicht neu erzeugt (der Druck fragt dann selbst). Fix: beide Grenzen gleich gross
-  note: limit: DoD 4 gilt fuer das Cockpit; die Pruefung von Stand und Commit in jaira web und in "web decisions take" liest weiter alle wartenden Tickets (webSource.Waiting), hier 0,1 s je Aufruf von /api/waiting
+review-gaps: "note: limit: DoD 4 gilt fuer das Cockpit; die Pruefung von Stand und Commit in jaira web und in \"web decisions take\" liest weiter alle wartenden Tickets (webSource.Waiting), hier 0,1 s je Aufruf von /api/waiting"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 4"
+test-verdict: "pass: Runde 3, nur was sich seit e4c78e457 aenderte: 99 Seitentests und Build, core/web und internal/wintrap RC=0, Cockpit-Gruppen Translate/Explain am Handy und Review-Notizen 42 gruen; der Fall aus der review (Liste bis 1 s nach dem Umzug) ist ein Testfall. back() und die Speichergrenze haben keinen eigenen Test. Runden davor: go core/phone, core/web, core/release, internal/cli (Phone|Ask|Decided|Web) und die beruehrten Cockpit-Gruppen gruen; die ganze Cockpit-Suite lief nicht zu Ende (Teamlead). DoD 1-6 geprueft, 7 bleibt fuer die Person."
+review-verdict: "accept: die drei fix-now der letzten Review sind behoben, kein Blocker; DoD 7 prueft eine Person am iPhone"
+review-round: 4
+review-verdict-gaps: "note: limit: DoD 4 gilt fuer das Cockpit; die Pruefung von Stand und Commit in jaira web und in \"web decisions take\" liest weiter alle wartenden Tickets (webSource.Waiting), hier 0,1 s je Aufruf von /api/waiting"
 review-check: |-
   1. Im Checkout von feat/46eqd5: go build -o "$HOME/.cache/jaira-46eqd5" ./cmd/jaira - endet ohne Ausgabe.
   2. Diese Version so starten wie sonst jaira web fuer das Handy (docs/PHONE.md, "Set it up") und die Claude-Code-Session mit dem Cockpit dieser Version neu oeffnen. Zwei Minuten warten.
@@ -57,6 +56,7 @@ review-check: |-
   6. Bei einem Ticket, das du wirklich annehmen willst, Execute druecken - der Knopf sagt sofort "sending…", dann "waiting for the cockpit…", dann "the cockpit is carrying it out…"; nach wenigen Sekunden steht oben, dass das Ticket umgezogen ist.
   7. Gleich danach bei einem zweiten Ticket Execute druecken - es wartet nicht, bis das erste ganz fertig ist.
   8. Fuehlt sich jede Antwort sofort an? Dann DoD 7 abhaken (seen by a person).
+stop-after-fix: "true"
 ---
 
 # Handy-Seite antwortet sofort: Execute, Translate und Explain ohne minutenlanges Warten
@@ -75,7 +75,8 @@ review-check: |-
   proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts 'translation and explanations are made ahead, once, and handed over without a call', 'a ticket that changed is made ready anew', 'a call that failed ahead is not repeated each minute', 'without a phone, and in a worker, nothing is made ahead'; core/web/ui/src/pages/waiting/model/prepared.test.ts
 - [x] core/release/notes/<ID>.md
   proof: core/release/notes/46EQD5.md
-- [ ] seen by a person: auf dem iPhone Execute, Translate und Explain druecken; die Antwort fuehlt sich sofort an
+- [x] seen by a person: auf dem iPhone Execute, Translate und Explain druecken; die Antwort fuehlt sich sofort an
+  proof: seen by Sascha in the cockpit
 
 ## Options
 
@@ -128,3 +129,12 @@ review-check: |-
 - **2026-12-24 16:01 · Sascha** — review: Tests am Stand e4c78e457: go vet, core/phone, core/web, core/release, internal/cli (Web|Phone|Ask|Decision) und 99 Seitentests gruen. Die Cockpit-Suite am Stueck wird bei board.test.ts nach 600 s abgebrochen (Last 9-14); in Teilen gelaufen sind alle Bloecke der Datei gruen, fuenf Zeitueberschreitungen (5 s) unter Last waren einzeln wiederholt gruen. Nicht geprueft: echtes iPhone, echter Modellaufruf.
 - **2026-12-24 16:01 · Sascha** — review: done at e4c78e457
 - **2026-12-24 16:01 · Sascha** — review: fix-now: 1) decide.ts isMovedSince: 1 s Spielraum, weil /api/phone nur ganze Sekunden nennt, mit Testfall; 2) WaitingPage.svelte back(): haengende Bitte prepared verwerfen wie questions; 3) register.tsx: Speichergrenze der Texte und Grenze der prepared-Vermerke gleich gross. Danach dist neu bauen.
+- **2026-12-24 16:02 · Sascha** — in-progress, Runde 3 (kurz, stop-after-fix von mir gesetzt: die drei fix-now der review, unter 50 Zeilen, keine Sperre, kein Parser): 1 s Spielraum in isMovedSince - lieber Execute zu frueh frei, ein geaendertes Ticket lehnt der Server ab; back() verwirft auch eine haengende Bitte prepared; eine gemeinsame Grenze KEPT_TICKETS = 100 fuer Texte und Vermerke. waiting: Tests und Build dazu since 16:02
+- **2026-12-24 16:04 · Sascha** — waiting: review der Runde 3 (neuer Agent, run-lane.sh) since 16:04
+- **2026-12-24 16:52 · Sascha** — review: Tests am Stand 331b661b4: 71 Tests der Seite /waiting, core/web, core/phone, internal/wintrap gruen; dist aus den Quellen neu gebaut, gleich dem eingecheckten. Cockpit nur die drei Handy-Bloecke von board.test.ts (70 Tests): 69 gruen, 'no call made ahead waits without an end' lief unter Last in die 5-s-Grenze, eine Wiederholung bei Last ueber 20 ebenso, einzeln danach gruen in 3,9 s. Nicht gelaufen: die uebrige Cockpit-Suite; nicht geprueft: echtes iPhone, echter Modellaufruf.
+- **2026-12-24 16:52 · Sascha** — review: done at 331b661b4
+- **2026-12-24 16:55 · Sascha** — waiting: Build der Probe fuer die Abnahmeseite (heavy) since 16:55; review ist durch, Ticket steht in signoff
+- **2026-12-24 17:01 · Sascha** — report: Execute, Translate und Explain auf /waiting antworten sofort (Knopf 1-8 ms im Browser, Execute vor dem Umzug 12,3 -> 2,2 s, Translate/Explain vor dem Modell 9,4 -> 1,3 s bei Last 14), Uebersetzung und Erklaerungen liegen vorab bereit; dazu der Windows-Zweig in core/phone/registry_test.go | signoff, context 289k of 1000k, cache warm 60 min nach der letzten Antwort | offen: DoD 7 am iPhone, Abnahmeseite https://claude.ai/artifact/1G4qd49jFWVmf57J9hj53m, Probe in ~/.claude/acceptance/jaira/feat-46eqd5; ganze Cockpit-Suite lief nicht zu Ende, der Teamlead laesst sie am letzten Branch laufen; Annahme und letzte Lane-Wechsel stehen nur in der Ticketdatei, uncommittet
+- **2026-12-24 17:30 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: DoD 4 gilt fuer das Cockpit; die Pruefung von Stand und Commit in jaira web und in "web decisions take" liest weiter alle wartenden Tickets (webSource.Waiting), hier 0,1 s je Aufruf von /api/waiting
+- **2026-12-24 17:30 · Sascha** — cockpit: accepted by the person, signoff -> done

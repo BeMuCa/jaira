@@ -1,7 +1,7 @@
 ---
 id: 01MAM8JD25FC1JGW9B105NKCF2
 title: "jaira fetch startet git 1775-mal: 25 Sekunden und die halbe Last eines Servers"
-status: testing
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -17,23 +17,46 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 5cfd1a9fd76c70956aecd9cba72cb4adb55582a4
+  - 47be28024bdef9cfe25f97bd1fe328ee35de2a28
+  - 01c48347e627169afda2e5bc6667722ffe37dae9
 created-at: 2026-12-24T14:51:33Z
-updated-at: 2026-12-24T16:02:27Z
+updated-at: 2026-12-24T18:44:43Z
 updated-by: Sascha
-claimed-by: NVV6MG-1753477
-claimed-at: 2026-12-24T14:52:55Z
+claimed-by: NVV6MG-1093515
+claimed-at: 2026-12-24T16:44:41Z
 outcome-what: "jaira fetch reads all ticket refs and all milestone refs in one cat-file --batch each, reads who I am once per run, checks filed-away tickets against one ref listing, and one OS file lock per repository, given up after 5 minutes, lets one background fetch run at a time"
 outcome-why: "a fetch asked git per ticket: 1785 processes and 16-25 s on 294 tickets, started by every session, cockpit and jaira web, often several at once"
 outcome-resolves: "DoD 1: same process count at 10 and 300 tickets, tested. DoD 2: lock tested from two worktrees and jaira web. DoD 3: 2.2 s and 68 processes measured. DoD 4: refsync tests unchanged and green, output identical. DoD 5: note written."
-review-summary: none
-review-gaps: "removed hasLocal (last caller went) and FetchRunning (its only caller waits now); left IsMine beside WhoIsMe: Pull and Release ask about one name and existing refsync tests set it; left soleMarkdown beside soleEntry: one reads ls-tree text, the other a raw tree object; left lock.go beside ticket.LockFile: that one waits 5 s, polls a file and counts as dead after 30 s"
-test-verdict: "pass: bgrun, gitref, identity and the lock tests green with -race; refsync, snapshot, release, web, the touched tui and cli tests green (not the whole suite, by the teamlead's rule; CI runs it); vet clean for linux and windows; on the jaira board 1.8-3.2 s at load 12-14 (0.6.16: 16.6 s), 68 git processes instead of 1785, output identical to 0.6.16; six background fetches at once from two worktrees never overlapped; a killed holder frees the lock; a missing remote exits 1 as before"
-hunt-verdict: "fail: a fetch that hangs in git holds the repository's lock for ever and stops every later background fetch"
-round: 2
-back-from: testing
+review-summary: "Full review of the whole change (it touches locking), at 01c48347e. A fetch used to start several git processes for every ticket. Now it lists all refs once, reads all tickets in one git call and all milestones in two, and after the fetch looks up who you are once instead of once per ticket. Tickets already filed away are checked against that one list. Measured on this board with 295 tickets: 68 git processes and 2.8 s, with output identical to 0.6.16. A lock of the operating system, one per repository, lets one background fetch run at a time, from any worktree or jaira web; it is given up after 5 minutes, so a fetch that hangs does not block the later ones. The fetch that jaira web starts now waits for the lock itself, up to a minute, which closes the edge of the last review: two waiters behind a held lock both fetched and ended without an error. A fetch you type ignores the lock."
+review-gaps: |-
+  note: limit: internal/cli/refs.go:43 - who you are is read twice per command, once when the board is opened and once after the fetch, because the fetch can bring a new people list; the number does not grow with the tickets
+  note: limit: core/refsync/refsync.go:2298 - Stranded still asks git per ticket that is filed away, older than 7 days and still has its ref; normally there are none, and the implementer left it on purpose
+  note: limit: core/refsync/schedule.go:51 - a fetch that hangs loses the lock after 5 minutes but is not killed, so from then on a second one can run beside it; meant that way
+  note: limit: the lock on Windows and macOS is only vetted for those systems, not run there
+  note: elsewhere: core/gitref/gitref.go:231 - git calls to the remote have no time limit, so one dead connection stops the fetching of jaira web until it is restarted; there before this change, ticket EFJ80C
+test-verdict: "pass: this round the lock, fetch, web and flag tests of internal/cli green, vet clean for linux and windows, two waiters behind one holder both fetch (3 of 3 rounds, binary, git fetch slowed to 1 s); earlier rounds: bgrun, gitref, identity and the lock tests green with -race, refsync, snapshot, release, web, touched tui and cli tests green (not the whole suite, by the teamlead's rule; CI runs it); on the jaira board 1.8-3.2 s at load 12-14 (0.6.16: 16.6 s), 68 git processes instead of 1785, output identical"
+hunt-verdict: "pass: bughunt done at 01c48347e, 0 findings (follow-up hunt over the last change; the hunter read the diff and ran the binary, its go tests did not get a slot, they ran here); EFJ80C filed in round 2"
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
+review-verdict: "accept: every definition-of-done item holds, measured and tested; the edge of the last review is closed; no defects found in the change"
+review-round: 3
+review-verdict-gaps: |-
+  note: limit: internal/cli/refs.go:43 - who you are is read twice per command, once when the board is opened and once after the fetch, because the fetch can bring a new people list; the number does not grow with the tickets
+  note: limit: core/refsync/refsync.go:2298 - Stranded still asks git per ticket that is filed away, older than 7 days and still has its ref; normally there are none, and the implementer left it on purpose
+  note: limit: core/refsync/schedule.go:51 - a fetch that hangs loses the lock after 5 minutes but is not killed, so from then on a second one can run beside it; meant that way
+  note: limit: the lock on Windows and macOS is only vetted for those systems, not run there
+  note: elsewhere: core/gitref/gitref.go:231 - git calls to the remote have no time limit, so one dead connection stops the fetching of jaira web until it is restarted; there before this change, ticket EFJ80C
+review-check: |-
+  1. In the repository, on branch feat/5nkcf2, run: go build -o "$HOME/jaira-5nkcf2" ./cmd/jaira  -> it ends without a message
+  2. Run it once to bring everything up to date (this is a real fetch: it also sends what waits to be sent): JAIRA_NO_FETCH=1 "$HOME/jaira-5nkcf2" fetch --quiet  -> a list of tickets
+  3. Run: rm -f "$HOME/trace.json"; time GIT_TRACE2_EVENT="$HOME/trace.json" JAIRA_NO_FETCH=1 "$HOME/jaira-5nkcf2" fetch --json --quiet > /dev/null  -> "real" is a few seconds at most, under 3 on a quiet machine with a quick network
+  4. Run: grep -c '"event":"start"' "$HOME/trace.json"  -> about 70, not over 1500
+  5. Run: go test ./internal/cli -run 'TestAFetchStartsTheSameNumber|TestOneBackgroundFetch'  -> "ok": 10 and 300 tickets cost the same, and no second background fetch starts
+  6. Clean up: rm "$HOME/jaira-5nkcf2" "$HOME/trace.json"
 ---
 
 # jaira fetch startet git 1775-mal: 25 Sekunden und die halbe Last eines Servers
@@ -79,3 +102,20 @@ back-count: 1
 - **2026-12-24 16:01 · Sascha** — bughunt: done at 47be28024 - 2 findings (1 change, 1 pre-existing) in 7 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/bgrun/bgrun.go core/bgrun/lock.go core/bgrun/lock_test.go core/bgrun/lock_unix.go core/bgrun/lock_windows.go core/gitref/gitref.go core/identity/identity.go core/refsync/refsync.go core/refsync/schedule.go core/release/notes/5NKCF2.md internal/cli/fetch.go internal/cli/fetchcost_test.go internal/cli/refs.go internal/cli/web.go internal/tui/refs.go
 - **2026-12-24 16:02 · Sascha** — testing: the hunt's pre-existing finding (git network calls without a time limit) is a ticket of its own now: ['EFJ80C']
 - **2026-12-24 16:02 · Sascha** — testing: note: edge: two waiters both find the lock free, one page of jaira web shows 'another background fetch is running' for a minute although nothing failed; fix if wanted: fetchInChild tries again within its minute when the child lost the lock
+- **2026-12-24 16:02 · Sascha** — waiting: review by a fresh agent (own tab) since 16:02
+- **2026-12-24 16:20 · Sascha** — review: done at 47be28024
+- **2026-12-24 16:20 · Sascha** — review: fix-now: internal/cli/web.go:246 - fetchInChild: when the child lost the lock to another waiter, wait and try again until the minute is over, instead of showing a failed fetch; with a test
+- **2026-12-24 16:34 · Sascha** — review's fix-now closed: the child that jaira web starts waits for the lock itself (hidden flag fetch --wait), the page's process no longer looks at it, so there is no gap between looking and taking. Tried with the binary: two waiters behind one holder, git fetch slowed to 1 s, 3 rounds, both exit 0 each time.
+- **2026-12-24 16:35 · Sascha** — waiting: third bug hunt (background agent) since 16:35
+- **2026-12-24 16:43 · Sascha** — hunt report: 0 findings | read as a diff since 47be28024: internal/cli/fetch.go, internal/cli/web.go, internal/cli/fetchcost_test.go; nothing new to read whole; ran the built binary in a scratch repository: two fetches with --wait 1m behind a held lock both fetched, with --wait 1s and the default they exit 1, jaira web waited and then fetched | not checked: go test of core/bgrun and internal/cli did not get past the heavy queue (load 17-23) and was stopped; Windows locking only read. The hunter saw goal, context and definition of done by mistake (ran jaira show unpiped), so this hunt was not fully blind
+- **2026-12-24 16:43 · Sascha** — bughunt: done at 01c48347e - 0 findings (0 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/bgrun/bgrun.go core/bgrun/lock.go core/bgrun/lock_test.go core/bgrun/lock_unix.go core/bgrun/lock_windows.go core/gitref/gitref.go core/identity/identity.go core/refsync/refsync.go core/refsync/schedule.go core/release/notes/5NKCF2.md internal/cli/fetch.go internal/cli/fetchcost_test.go internal/cli/refs.go internal/cli/web.go internal/tui/refs.go
+- **2026-12-24 16:43 · Sascha** — waiting: second review by a fresh agent (own tab) since 16:43
+- **2026-12-24 17:27 · Sascha** — review: done at 01c48347e
+- **2026-12-24 17:28 · Sascha** — report: jaira fetch asks git once for all refs instead of per ticket (16.6 s and 1785 git processes -> 1.8-3.2 s and 68 on this board under load), and one background fetch runs per repository at a time | signoff, context 284k of 1000k, cache warm 60 min after its last answer | open: acceptance (steps in review-check); limits in review-gaps; git network calls without a time limit are EFJ80C, in backlog without an assignee; the whole test suite was not run here, CI does
+- **2026-12-24 17:35 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: internal/cli/refs.go:43 - who you are is read twice per command, once when the board is opened and once after the fetch, because the fetch can bring a new people list; the number does not grow with the tickets
+- note: limit: core/refsync/refsync.go:2298 - Stranded still asks git per ticket that is filed away, older than 7 days and still has its ref; normally there are none, and the implementer left it on purpose
+- note: limit: core/refsync/schedule.go:51 - a fetch that hangs loses the lock after 5 minutes but is not killed, so from then on a second one can run beside it; meant that way
+- note: limit: the lock on Windows and macOS is only vetted for those systems, not run there
+- note: elsewhere: core/gitref/gitref.go:231 - git calls to the remote have no time limit, so one dead connection stops the fetching of jaira web until it is restarted; there before this change, ticket EFJ80C
+- **2026-12-24 17:35 · Sascha** — cockpit: accepted by the person, signoff -> done

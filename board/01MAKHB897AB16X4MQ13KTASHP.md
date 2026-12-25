@@ -1,7 +1,7 @@
 ---
 id: 01MAKHB897AB16X4MQ13KTASHP
 title: "jaira web: am Handy auf offene Fragen antworten, Explain und Discuss zum Ticket, vom Cockpit ausgefuehrt"
-status: signoff
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -23,9 +23,15 @@ blocked-by: []
 related:
   - 01M6H737KDSDZK78K4KRPB664F
 follows: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
-commits: []
+commits:
+  - 8d4ac91479b4f07f427f6b845257ec0142d388ed
+  - 68e0dadf028fbaee2574f34bbbd16d5fd5afa0ce
+  - 185c4d17f2f7bb96a96ccbb3858c30bd1f053835
+  - 4f08211afb2d1c47679e6ae3d9ffa8a4078372a3
+  - 1ec543d9cc9b85d9046897febf199177900c0409
+  - 691bcd3147549388223a8ecf35a9b357dd8e6595
 created-at: 2026-12-24T08:05:42Z
-updated-at: 2026-12-24T14:28:10Z
+updated-at: 2026-12-24T17:31:22Z
 updated-by: Sascha
 claimed-by: NVV6MG-3894403
 claimed-at: 2026-12-24T13:08:33Z
@@ -73,7 +79,8 @@ stop-after-fix: "true"
   proof: docs/PHONE.md 'The questions of your chats'; core/release/notes/KTASHP.md
 - [x] Eingaben: leere Antwort, sehr langer Text, Sonderzeichen und Zeilenumbrueche, Frage ohne Ticket und ohne Optionen, zwei gleichzeitige Antworten auf dieselbe Frage: genau eine zaehlt, die andere sagt warum nicht; Test
   proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts 'answering and chats from a phone': vier Antwortarten (Option, Zahl, eigene Worte, 20000 Zeichen), 'a question on no ticket and without options', 'two answers at once', 'two questions on one ticket', 'a list longer than any command line', 'an empty answer'
-- [ ] seen by a person: am echten Handy eine offene Frage beantworten und Discuss oder Explain druecken; die Seite sagt, was daraus wurde
+- [x] seen by a person: am echten Handy eine offene Frage beantworten und Discuss oder Explain druecken; die Seite sagt, was daraus wurde
+  proof: seen by Sascha in the cockpit
 
 ## Options
 
@@ -130,3 +137,6 @@ stop-after-fix: "true"
 - **2026-12-24 14:23 · Sascha** — review: gelaufen an 691bcd314: Seite 95/95, dist gleich neu gebautem Quelltext; go test core/phone, core/web, core/release, internal/cli (Phone|Ask|Web) gruen; Cockpit: 59 + 164 Tests der betroffenen describe-Bloecke und asks.test.ts gruen (Kopie mit 60 s je Test), der Rest von board.test.ts nicht gelaufen
 - **2026-12-24 14:23 · Sascha** — review: done at 691bcd314
 - **2026-12-24 14:28 · Sascha** — report: Seite /waiting: Fragen der Chats beantworten, Explain all und Discuss vom Handy, Cockpit fuehrt aus; jaira web asks done nimmt --answer=- von stdin | signoff, context 152k of 1000k, cache warm 60 min | offen: DoD 8 am echten Handy, Abnahmeseite https://claude.ai/artifact/61AA6iWZNG6Gyx5aK3Zej4, eigene Probe in ~/.claude/acceptance/jaira/feat-ktashp (Ports 7499 und 8444); eine Grenze in review-gaps; ganze Cockpit-Suite und -race nicht gelaufen
+- **2026-12-24 17:31 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: core/mod/builtin/jaira-cockpit/hooks/register.tsx reachOne - a session that refuses the text later than 5 seconds after it was handed over is not reported to the phone; the ticket notes say so, and the answer is still on the ticket and in ~/.jaira/questions
+- **2026-12-24 17:31 · Sascha** — cockpit: accepted by the person, signoff -> done
