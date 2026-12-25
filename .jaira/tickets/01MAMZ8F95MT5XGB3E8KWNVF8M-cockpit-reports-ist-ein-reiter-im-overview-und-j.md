@@ -19,7 +19,7 @@ related: []
 follows: 01MAMHS19TA0PY979EXJRQ4TKC
 commits: []
 created-at: 2026-12-24T21:28:05Z
-updated-at: 2026-12-25T01:41:46Z
+updated-at: 2026-12-25T02:10:41Z
 updated-by: Sascha
 claimed-by: NVV6MG-2354976
 claimed-at: 2026-12-25T01:06:28Z
@@ -28,12 +28,12 @@ outcome-why: "Reports looked like a tab and opened a second window, and two repo
 outcome-resolves: "Tab, 80 columns, all paths, the two messages and the findings of the hunts are tested. Limit by decision: a sender jaira cannot tell for sure goes by the text. Open: a person looks at the four tabs."
 review-summary: "none"
 review-gaps: "note: limit: a report whose sender jaira cannot tell for sure (no record, and no answer, no board or an unreadable ticket file) is filed by its text, as before this ticket (decision teamlead 2026-12-25)."
-hunt-verdict: "fail: bughunt done at f06483bb8, 2 change, both blockers: asking jaira at the first start line costs a real worker its record"
-test-verdict: "pass: affected groups green on f06483bb8"
-round: 9
+hunt-verdict: "fail: bughunt done at 8279aeb2d, 1 change, blocker: the sender's ticket is asked on the receiver's board"
+test-verdict: "pass: affected groups green on 8279aeb2d"
+round: 10
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 review-verdict: "accept: the committed dist is exactly what the sources build, the blocker of the last review is closed; no new defect in the delta"
 review-round: 7
 review-verdict-gaps: |-
@@ -157,3 +157,8 @@ question: ""
 - **2026-12-25 01:24 · Sascha** — bughunt: done at f06483bb8 - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/digest.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/frame.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/phone-overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/sessions.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/WNVF8M.md core/shipped/shipped.sha256 core/web/ui/dist/assets/index-DDV8sZ9w.js core/web/ui/dist/index.html
 - **2026-12-25 01:25 · Sascha** — Fix round 7: the first start line is taken at once again, without asking jaira - the wait and a not_found cost a real worker its record and cut the messages sent to it. The edge is closed where it shows: the receiver passes over a record whose ticket jaira says does not exist, and goes on to the name, then the text (register.tsx senderTicket). A record of a real ticket whose file the receiver cannot read falls to the text too: the limit already decided.
 - **2026-12-25 01:27 · Sascha** — waiting: test groups of fix round 7 (background runs) since 01:27
+- **2026-12-25 01:41 · Sascha** — waiting: delta bug hunt over fix round 7 (background agent) since 01:41; the review follows at once, the lane takes no ticket without the hunt's verdict
+- **2026-12-25 02:01 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:411 (senderTicket) - class: a sender record with a real ticket is dropped because the RECEIVER's board does not know it: jaira show runs in the receiver's board.dir, and its not_found is read as "no such ticket", though the record may belong to another repository (records are shared by the whole machine; SessionRecord.repo says which one and is not looked at). The name is then asked on the same wrong board, so the text decides. Example: a worker of repository B, record SHA256 with repo /other, sends the /tmp message that names N5Q921: the report is filed under N5Q921. At f06483bb8 it was filed under the ticket of its sender. By reading only: the message is now also judged by the asks of the ticket it was misfiled under, so an interim report can be held back from the chat, where before the unread ticket made it always pass. Not lost, it stays under Reports of the wrong ticket. ran: the sender tests of board.test.ts in a scratch copy with this one case added: fails at 8279aeb2d (received N5Q921), passes with register.tsx of f06483bb8
+- **2026-12-25 02:01 · Sascha** — hunt report: 1 finding, 1 change (blocker), as a note on WNVF8M | read whole: none; read as a diff since f06483bb8: register.tsx, board.test.ts, shipped.sha256, with the surrounding functions and sessions.ts | not checked: two live sessions of two repositories (only the test world); the full board.test.ts was not run, only its 20 sender tests, green at 8279aeb2d; the hunter had seen the ticket goal, context and definition of done by one jaira show too many, and messages of the person to the teamlead, so this was not a hunt without the story
+- **2026-12-25 02:01 · Sascha** — bughunt: done at 8279aeb2d - 1 finding (1 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/digest.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/frame.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/phone-overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/sessions.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/WNVF8M.md core/shipped/shipped.sha256 core/web/ui/dist/assets/index-DDV8sZ9w.js core/web/ui/dist/index.html
+- **2026-12-25 02:02 · Sascha** — Fix round 8: jaira is asked for the ticket of a sender's record in the repository that record names, not on the receiver's board: records are shared by the whole machine. A record without a repository (older build) stands. waiting: test groups (background runs) since 02:02

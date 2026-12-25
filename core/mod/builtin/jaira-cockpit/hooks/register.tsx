@@ -20,7 +20,7 @@ import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, wo
 import { HAIKU, HAIKU_ANSWER_TOKENS, HAIKU_RULES, HAIKU_TIMEOUT_MS, fitsHaiku, haikuPrompt, isFiled, isHaikuOn, isMeasured } from './haiku.ts'
 import { drawOverview, headRow, type OverviewTab } from './overview-pane.tsx'
 import {
-  acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, workerStands, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf, ticketAt,
+  acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, workerStands, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf, recordAt,
   workerLines, type Who, type Role, type SessionRecord, type Tab,
 } from './sessions.ts'
 import { executeRefusal, fieldTexts, filterWords, type Lost, overviewWords, t } from './texts.ts'
@@ -399,16 +399,16 @@ async function isTicket($: EngineInterface, dir: string, id: string): Promise<bo
 }
 
 // The ticket the sending session carries: by the record it keeps about itself,
-// unless jaira knows no such ticket (a session begun with "/jaira-worker
-// resume"), else the one ticket in its name that jaira shows. Otherwise nothing,
-// and the words of the report decide. Best-effort: a store that cannot be read
-// leaves the name.
+// unless jaira knows no such ticket in the repository the record names (a
+// session begun with "/jaira-worker resume"), else the one ticket in its name
+// that jaira shows here. Otherwise nothing, and the words of the report decide.
+// Best-effort: a store that cannot be read leaves the name.
 async function senderTicket($: EngineInterface, report: string): Promise<string | undefined> {
   const address = peerAddress(report)
-  const kept = ticketAt(address === '' ? [] : await readRecords($).catch(() => []), address)
-  if (!board) return kept
+  const kept = recordAt(address === '' ? [] : await readRecords($).catch(() => []), address)
+  if (kept !== undefined && (kept.repo === undefined || await isTicket($, kept.repo, kept.ticket) !== false)) return kept.ticket
+  if (!board) return undefined
   const { dir } = board
-  if (kept !== undefined && await isTicket($, dir, kept) !== false) return kept
   const named = handlesOfName(peerName(report))
   const real = await Promise.all(named.map(id => isTicket($, dir, id)))
   const ids = named.filter((_, i) => real[i])
