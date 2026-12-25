@@ -193,7 +193,7 @@ type World = {
   dryRunExit: number
   // The terminal has no room for a pane: $.ui.open places nothing.
   noRoom?: boolean
-  // Handles jaira knows no ticket of.
+  // Handles jaira knows no ticket of in /repo.
   showNone?: string[]
   // When set, every git fetch waits here until the test lets it go.
   heldFetches?: (() => void)[]
@@ -570,7 +570,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       return ok((w.warns ? `${OLDER}\n` : '') + JSON.stringify({ id, ...(id in w.hunts ? { bughunt: w.hunts[id] } : {}) }))
     }
     // As jaira prints it, its note about an older board first.
-    if (cmd === 'jaira' && args[0] === 'show' && w.showNone?.includes(args[1]!)) return { value: { exitCode: 5, stdout: '', stderr: `jaira: this board was set up by an older version of jaira\n${JSON.stringify({ error: { code: 5, message: `ticket: not found: ${args[1]}`, reason: 'not_found' } }, null, 2)}\n`, isStdoutTruncated: false, isStderrTruncated: false } }
+    if (cmd === 'jaira' && args[0] === 'show' && w.showNone?.includes(args[1]!) && here.startsWith('@/repo')) return { value: { exitCode: 5, stdout: '', stderr: `jaira: this board was set up by an older version of jaira\n${JSON.stringify({ error: { code: 5, message: `ticket: not found: ${args[1]}`, reason: 'not_found' } }, null, 2)}\n`, isStdoutTruncated: false, isStderrTruncated: false } }
     if (cmd === 'jaira' && args[0] === 'show' && w.showFails?.[args[1]!] !== undefined) return { value: { ...refuse(w.showFails[args[1]!]!.stderr).value, exitCode: w.showFails[args[1]!]!.exitCode } }
     if (cmd === 'jaira' && args[0] === 'show' && w.showExit?.[args[1]!] !== undefined) {
       return { value: { exitCode: w.showExit[args[1]!]!, stdout: '', stderr: 'jaira: show failed', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -11071,7 +11071,7 @@ const FULL = `needs you: /tmp on this machine is full (tmpfs 7.9 GB, 2.8 MB free
 const BLOCKED = `N5Q921: question - the board keeps the ticket in backlog, blocked by RQ4TKC (in-progress); every move forward is refused.
 1. (Recommended) You drop the blocked_by on N5Q921, 'follows RQ4TKC' stays; I merge feat/rq4tkc before the review as your note says.
 2. It stays blocked: I write the code on the branch and move the lanes once RQ4TKC is in done.`
-const RECORD = (ticket: string, address: string, updatedAt = 1) => ({ session: ticket, address, pane: 'p', cwd: '/', ticket, role: 'worker', lane: '', tokens: 0, ttl: 1, updatedAt })
+const RECORD = (ticket: string, address: string, updatedAt = 1, repo: string | undefined = '/repo') => ({ session: ticket, address, pane: 'p', cwd: '/', repo, ticket, role: 'worker', lane: '', tokens: 0, ttl: 1, updatedAt })
 const SENDERS: { name: string; from: string; text: string; ticket: string; records?: object[]; bare?: true }[] = [
   { name: '/tmp is full, sent by RQ4TKC', from: 'Jaira-worker RQ4TKC question routing', text: FULL, ticket: 'RQ4TKC' },
   { name: 'a blocked ticket, sent by N5Q921', from: 'Jaira-worker N5Q921 SendMessage routing', text: BLOCKED, ticket: 'N5Q921' },
@@ -11082,6 +11082,7 @@ const SENDERS: { name: string; from: string; text: string; ticket: string; recor
   { name: 'a worker name whose only handle is no ticket: the text decides', from: 'jaira-worker sha256 check', text: FULL, ticket: 'N5Q921' },
   { name: 'a session that names several tickets: the text decides', from: 'Teamlead: jaira-worker T8QS1Y, jaira-worker K7P2QX', text: FULL, ticket: 'N5Q921' },
   { name: 'a record of a ticket that is none: the name decides', from: 'Jaira-worker RQ4TKC', text: FULL, ticket: 'RQ4TKC', records: [RECORD('SHA256', 'uds:/run/cc/1.sock')] },
+  { name: 'a record of another repository, whose ticket this board does not know', from: 'x', text: FULL, ticket: 'SHA256', records: [RECORD('SHA256', 'uds:/run/cc/1.sock', 1, '/other')] },
   { name: 'a record of a ticket that is none and no name: the text decides', from: 'x', text: FULL, ticket: 'N5Q921', records: [RECORD('SHA256', 'uds:/run/cc/1.sock')] },
   { name: 'a name that says nothing: the text decides', from: 'teamlead', text: FULL, ticket: 'N5Q921' },
   { name: 'a name with a word like a handle: the text decides', from: 'Fix SHA256 check', text: FULL, ticket: 'N5Q921' },

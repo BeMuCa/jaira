@@ -57,10 +57,10 @@ export function carrierOf(records: readonly SessionRecord[], ticket: string): Se
     .sort((a, b) => b.updatedAt - a.updatedAt)[0]
 }
 
-// The ticket of the session a message came from, by its newest record.
-export function ticketAt(records: readonly SessionRecord[], address: string): string | undefined {
+// The newest record of the session a message came from.
+export function recordAt(records: readonly SessionRecord[], address: string): SessionRecord | undefined {
   if (address === '') return undefined
-  return records.filter(r => r.address === address).sort((a, b) => b.updatedAt - a.updatedAt)[0]?.ticket
+  return records.filter(r => r.address === address).sort((a, b) => b.updatedAt - a.updatedAt)[0]
 }
 
 // Past this share of its model's context window, in percent, an old worker's

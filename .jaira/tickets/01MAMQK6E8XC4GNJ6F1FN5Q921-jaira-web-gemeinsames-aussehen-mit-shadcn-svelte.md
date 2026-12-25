@@ -1,7 +1,7 @@
 ---
 id: 01MAMQK6E8XC4GNJ6F1FN5Q921
 title: "jaira web: gemeinsames Aussehen mit shadcn-svelte, am Rechner und am Handy"
-status: signoff
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,9 +18,28 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAMHS19TA0PY979EXJRQ4TKC
-commits: []
+commits:
+  - 790109d00f539a7ed0e0a34797fb664aa22f560c
+  - f919b0c5def58e8f762308aa53d79eb73a16d5df
+  - f902fc4e10b832472c225f1e511f0a5ab64cb66a
+  - 3f75e8b77a52857ace9a20bbca3de4d42257a2bd
+  - 569dc34b3aeb28943f3cec2170cde99ac768b115
+  - e8c7683caf14861199b9d164d81a7db434d34ec2
+  - 10a9dbef97c3f91b4855be8dff5cae8ffc06704b
+  - d03b59ca4182831cc626225b2422ef0448379e04
+  - 068a40d2c4320ba09ac3e3c13577747f58235021
+  - 1f4118a9546575e06326e11c30d8cfacd8b364ed
+  - 16a2c4628ab994ddbcb4990704f0bacdd30fa573
+  - d159e7f40f9a7fb2af043ecf6e1f7a67cf2ed2c5
+  - af90fc4a4978927f053c327068f55fb7a553fe5d
+  - bf994eb040ba5cf985149d8c35acc36fe0e49603
+  - 1f4129145a931eadfdaadcdb08729855c6038a4a
+  - 8c113de75f3042ea3bab2a7b33ef438bf4e722c3
+  - 5837c78999afff076f50335783ce9b442e1967aa
+  - 4bc129aa15e23d895843e192b6def18905611535
+  - bfa0c94cdd1c4a0b6d291556f57e1c16fba4309c
 created-at: 2026-12-24T19:14:08Z
-updated-at: 2026-12-25T01:43:56Z
+updated-at: 2026-12-25T02:09:47Z
 updated-by: Sascha
 claimed-by: NVV6MG-2939223
 claimed-at: 2026-12-25T01:27:18Z
@@ -80,8 +99,10 @@ stop-after-fix: "true"
   proof: core/release/notes/N5Q921.md
 - [x] edges of the frame: no project, one that cannot be opened, waiting not counted, a very long project name or title, 0 waiting and more than 99: nothing overflows at 390 px and nothing is claimed that is not known
   proof: widgets/frame/model/pages.test.ts 'the count claims nothing that is not known'; browser run over none, many, unknown, zero, broken at 390 and 1440 px
-- [ ] seen by a person: on the iPhone the bar at the bottom clears the home indicator, and Unlock with Face ID, Execute and Lock on /waiting work
-- [ ] seen by a person: at the computer a ticket is dragged into an epic and back out in the everyday browser
+- [-] seen by a person: on the iPhone the bar at the bottom clears the home indicator, and Unlock with Face ID, Execute and Lock on /waiting work
+  proof: not checked by a person; Alex allowed acceptance without it on 2026-12-24 (23:10 UTC) and gets it on a list to look at after the release
+- [-] seen by a person: at the computer a ticket is dragged into an epic and back out in the everyday browser
+  proof: not checked by a person; Alex allowed acceptance without it on 2026-12-24 (23:10 UTC) and gets it on a list to look at after the release
 
 ## Options
 
@@ -173,3 +194,6 @@ DoD 9 and 10 are the person's; Alex allowed to go on without them, leave them un
 - **2026-12-25 01:37 · Sascha** — report: long filter chips wrap, the CI message for a stale dist names both source folders, master with ZK21KT, WCTRBP, RQ4TKC (88ee9517e) and WNVF8M (b822b3c90) merged, dist built once, shipped list whole; pushed at 8c113de75 | signoff, context 227k of 1000k, cache warm 60 min after the last answer | open: WNVF8M's f06483bb8 is not in, waits for the teamlead's word (merge, dist conflict, hashes, cockpit tests); DoD 9 and 10 for a person, left unticked, page https://claude.ai/artifact/5H36bZsagfKknge2CuK57Z ; whole suites are the pull request's CI
 - **2026-12-25 01:37 · Sascha** — teamlead 2026-12-25: f06483bb8 is not final, WNVF8M replaces it in its fix round 7; the commit is named when pushed. Then the last merge here: register.tsx, commit, shipped-history --write in a second commit, dist once (its dist conflicts), cockpit tests, push. waiting: that commit since 01:37
 - **2026-12-25 01:43 · Sascha** — teamlead 2026-12-25: last merge: feat/wnvf8m 8279aeb2d and feat/wctrbp 095642cb7; its delta hunt runs beside it, a code change there brings one more commit. waiting: affected tests through heavy since 01:43, then push and one line to the teamlead
+- **2026-12-25 02:09 · Sascha** — report: last merge done and pushed at bfa0c94cd: feat/wnvf8m 8279aeb2d, feat/wctrbp 095642cb7; dist built once (same page as before), shipped list whole, nothing either parent listed is missing; affected tests green (cockpit 1353 in parts, 60 s per test) | signoff, context about 240k of 1000k, cache warm 60 min after the last answer | open: one more commit if WNVF8M's delta hunt changes code; DoD 9 and 10 for a person
+- **2026-12-25 02:09 · Sascha** — teamlead 2026-12-25: the edge of the review (12 lines missing in shipped.sha256) is closed at bfa0c94cd; no other edge is open.
+- **2026-12-25 02:09 · Sascha** — answer (Alex 2026-12-24, about 23:10 UTC): bring the tickets to signoff, accept them yourself when there are no findings, then open the pull request and merge it, I allow it without me; after that make the release. Accepted by the teamlead on this word: no blocker and no open edge, only limits and points of other tickets.
