@@ -62,7 +62,7 @@ func (w *webSource) waiting() (web.Waiting, []*ticket.Ticket, error) {
 	if pe != nil {
 		for _, p := range pe.Problems {
 			if file, _, ok := strings.Cut(p, ".md: "); ok {
-				id := ticket.IDFromFilename(file)
+				id := ticket.NormalizeIDPrefix(ticket.IDFromFilename(file))
 				unread[id] = true
 				unnamed = unnamed || !ticket.ValidID(id)
 			}

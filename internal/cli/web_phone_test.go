@@ -227,6 +227,10 @@ func TestAnUnreadableFileHidesOnlyItsOwnTicket(t *testing.T) {
 			b.cli("move", b.id, "--to", "in-progress")
 			write(b, filepath.Join(filepath.Dir(file(b, b.id)), "mine.md"), "<<<<<<< ours\n")
 		}, "again"},
+		"an unreadable copy named in lower case": {func(b *phoneBoard) {
+			b.cli("move", b.id, "--to", "in-progress")
+			write(b, filepath.Join(filepath.Dir(file(b, b.id)), strings.ToLower(b.id)+"-copy.md"), "<<<<<<< ours\n")
+		}, "again"},
 		"rejected, and a copy in no lane": {func(b *phoneBoard) {
 			path := file(b, b.id)
 			raw, err := os.ReadFile(path)
