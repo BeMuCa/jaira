@@ -20,7 +20,7 @@ related: []
 follows: 01MAMHS19TA0PY979EXJRQ4TKC
 commits: []
 created-at: 2026-12-24T19:14:08Z
-updated-at: 2026-12-24T23:27:55Z
+updated-at: 2026-12-25T00:38:50Z
 updated-by: Sascha
 claimed-by: NVV6MG-3636879
 claimed-at: 2026-12-24T23:24:38Z
@@ -150,3 +150,11 @@ core/web/ui/src/pages/waiting/ui/OverviewView.svelte: the same two class strings
 DoD 9 and 10 are the person's; Alex allowed to go on without them, leave them unticked, the teamlead writes that down.
 - **2026-12-24 23:27 · Sascha** — web-dist of #319: the build is stable (3 clean builds of ea31b2d6a give the same index-llfQcjka.js that CI got). The page imports core/mod/builtin/jaira-cockpit/hooks/texts.ts, ZK21KT added a text there and did not rebuild dist, so its committed dist is stale. The CI message now names both source folders. Asked the parent: 1. (Recommended) wait until #319 is in master and feat/wnvf8m is final, merge once; 2. merge them as they stand now.
 - **2026-12-24 23:27 · Sascha** — decision (teamlead 2026-12-24): option 1 - the teamlead rebuilds dist on feat/zk21kt and says when #319 and WCTRBP are in upstream/master and feat/wnvf8m is final; then one merge here, one dist. Until then: chips and origin/feat/rq4tkc.
+- **2026-12-24 23:31 · Sascha** — waiting: go vet, go test (core, internal/cli selected), npm test, shipped-history after the merge of feat/rq4tkc (background run of this session) since 23:31
+- **2026-12-24 23:45 · Sascha** — in-progress: chips closed at 068a40d2c (key of 60 digits, tag of 48, lane of 60, e-mail of 56 at 320/390/1440 px: page not wider, text not cut, 44 px under a finger; the old dist fails the same check at 320 and 390). feat/rq4tkc merged at 1f4118a95, dist rebuilt. Green there: npm test, go vet core + internal/cli, go test core/move ticket web shipped release mod, internal/cli (-run Loop|GivenBack|MoveBack|Brief|Verdict|Web|Help|Docs), shipped-history. Critique and the later lanes run once, after the last merge, over the change since d03b59ca4.
+- **2026-12-24 23:45 · Sascha** — needs you: say when #319 and WCTRBP are in upstream/master and feat/wnvf8m is final; then: git fetch, merge upstream/master, merge feat/wnvf8m (register.tsx conflicts), build dist once, lanes from critique on
+- **2026-12-25 00:07 · Sascha** — teamlead 2026-12-25: two steps. Now: push, merge upstream/master 1fc9f590b (ZK21KT), run the affected tests. Later on their word: final feat/wnvf8m and feat/rq4tkc, master with WCTRBP (README.md conflicts), dist once, then the lanes.
+- **2026-12-25 00:07 · Sascha** — waiting: affected tests after the merge of master 1fc9f590b (background run of this session) since 00:07; after them the teamlead's word for the final merges
+- **2026-12-25 00:24 · Sascha** — master 1fc9f590b merged at 16a2c4628 (register.tsx: our result shape with a note, master's onHost with the forge; dist rebuilt). Green: npm test, go vet, go test core/pr bgrun selfupdate shipped release web mod move, internal/cli (selected), shipped-history. Red at load 18 and not settled: core/role (10 min limit, server tests running) and the cockpit's tests (8 times a 5 s limit, one speed test, board.test.ts not through in 10 min).
+- **2026-12-25 00:24 · Sascha** — waiting: the two red suites once more, split in 5 parts through heavy (background run of this session) since 00:24; after them the teamlead's word for the final merges
+- **2026-12-25 00:38 · Sascha** — teamlead 2026-12-25: feat/wctrbp (6ab2a39f0) goes in now, before it is in master; RQ4TKC and WNVF8M follow. Merged in a side worktree ~/.cache/jaira-n5q921/mrg as d159e7f40 (README.md: both sides kept), because the running tests read this folder; feat/n5q921 is fast-forwarded to it once they end.
