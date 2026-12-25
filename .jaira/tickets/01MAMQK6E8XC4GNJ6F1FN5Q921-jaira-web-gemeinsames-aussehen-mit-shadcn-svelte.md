@@ -20,7 +20,7 @@ related: []
 follows: 01MAMHS19TA0PY979EXJRQ4TKC
 commits: []
 created-at: 2026-12-24T19:14:08Z
-updated-at: 2026-12-25T01:37:02Z
+updated-at: 2026-12-25T01:43:56Z
 updated-by: Sascha
 claimed-by: NVV6MG-2939223
 claimed-at: 2026-12-25T01:27:18Z
@@ -170,3 +170,6 @@ DoD 9 and 10 are the person's; Alex allowed to go on without them, leave them un
 - **2026-12-25 01:27 · Sascha** — review: the give-back of 23:23 is in free words, so its points carry no numbers: (1) chips wrap, seen at 320 and 390 px; (2) dist is stable, the CI message names its second source; (3) master, WCTRBP, RQ4TKC and WNVF8M up to b822b3c90 are in; f06483bb8 is still to come, see the gaps
 - **2026-12-25 01:27 · Sascha** — review: done at 1f4129145
 - **2026-12-25 01:37 · Sascha** — the review's edge in shipped.sha256 is closed: --write run after the merge commit, 13 lines back, nothing either parent of 1f4129145 listed is missing. After the next merge: commit it first, then --write, then a second commit.
+- **2026-12-25 01:37 · Sascha** — report: long filter chips wrap, the CI message for a stale dist names both source folders, master with ZK21KT, WCTRBP, RQ4TKC (88ee9517e) and WNVF8M (b822b3c90) merged, dist built once, shipped list whole; pushed at 8c113de75 | signoff, context 227k of 1000k, cache warm 60 min after the last answer | open: WNVF8M's f06483bb8 is not in, waits for the teamlead's word (merge, dist conflict, hashes, cockpit tests); DoD 9 and 10 for a person, left unticked, page https://claude.ai/artifact/5H36bZsagfKknge2CuK57Z ; whole suites are the pull request's CI
+- **2026-12-25 01:37 · Sascha** — teamlead 2026-12-25: f06483bb8 is not final, WNVF8M replaces it in its fix round 7; the commit is named when pushed. Then the last merge here: register.tsx, commit, shipped-history --write in a second commit, dist once (its dist conflicts), cockpit tests, push. waiting: that commit since 01:37
+- **2026-12-25 01:43 · Sascha** — teamlead 2026-12-25: last merge: feat/wnvf8m 8279aeb2d and feat/wctrbp 095642cb7; its delta hunt runs beside it, a code change there brings one more commit. waiting: affected tests through heavy since 01:43, then push and one line to the teamlead

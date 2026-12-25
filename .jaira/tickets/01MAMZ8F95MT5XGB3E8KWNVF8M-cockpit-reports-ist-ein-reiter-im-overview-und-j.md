@@ -19,21 +19,36 @@ related: []
 follows: 01MAMHS19TA0PY979EXJRQ4TKC
 commits: []
 created-at: 2026-12-24T21:28:05Z
-updated-at: 2026-12-25T00:35:09Z
+updated-at: 2026-12-25T01:41:46Z
 updated-by: Sascha
-claimed-by: NVV6MG-838256
-claimed-at: 2026-12-24T21:28:45Z
+claimed-by: NVV6MG-2354976
+claimed-at: 2026-12-25T01:06:28Z
 outcome-what: "Reports is the Overview's fourth tab with the number of new reports; the separate window is gone and the band buttons, /cockpit report and /cockpit ticket open that tab. A report without a status line is filed under the sender's ticket - the session's own record, else the one ticket in a worker session's name that jaira shows - and only then by its text."
 outcome-why: "Reports looked like a tab and opened a second window, and two reports of 2026-12-24 stood under each other's ticket."
 outcome-resolves: "Tab, 80 columns, all paths, the two messages and the findings of the hunts are tested. Limit by decision: a sender jaira cannot tell for sure goes by the text. Open: a person looks at the four tabs."
 review-summary: "none"
 review-gaps: "note: limit: a report whose sender jaira cannot tell for sure (no record, and no answer, no board or an unreadable ticket file) is filed by its text, as before this ticket (decision teamlead 2026-12-25)."
-hunt-verdict: "fail: bughunt done at a37f15cb4, 2 change, both blockers by the rule: a word of the name counts without jaira's word"
-test-verdict: "pass: affected groups green on a37f15cb4"
-round: 6
+hunt-verdict: "fail: bughunt done at f06483bb8, 2 change, both blockers: asking jaira at the first start line costs a real worker its record"
+test-verdict: "pass: affected groups green on f06483bb8"
+round: 9
 back-from: testing
 back-by: lane
-back-count: "0"
+back-count: 1
+review-verdict: "accept: the committed dist is exactly what the sources build, the blocker of the last review is closed; no new defect in the delta"
+review-round: 7
+review-verdict-gaps: |-
+  note: limit: a report whose sender jaira cannot tell for sure (no record, and no answer, no board or an unreadable ticket file) is filed by its text, as before this ticket (decision teamlead 2026-12-25).
+  note: edge: core/mod/builtin/jaira-cockpit/hooks/register.tsx:278 (isTakenUp) - the first start line of a session is taken without asking jaira, so a session begun with "/jaira-worker resume" carries RESUME, and its reports without a status line are filed under a ticket that does not exist until a start line with a real ticket follows; fix: ask isTicket for the first line too, and decide what holds when jaira gives no answer.
+review-check: |-
+  1. Start a new Claude Code session with this branch's cockpit in a repository with a jaira board.
+  2. Press Overview in the band above the prompt. You see one line: Queue, Log, Workers, Reports, and Close at the right.
+  3. Press Queue, Log, Workers and Reports one after another (definition of done 6, seen by a person). Each opens in the same place, the open one is highlighted, no second window appears.
+  4. On Reports press a ticket. You see its reports in full; the number on the tab goes down by the new ones you just opened.
+  5. Press Back to list. The list of tickets is back.
+  6. Close the Overview and type /cockpit report. The Overview opens on Reports.
+  7. Look at a worker's report that writes about another ticket and has no line starting 'jaira:'. It stands under the ticket of the worker that sent it.
+  8. In core/web/ui run: npm ci && npm run build && git status --short dist. The last command, git status, prints nothing.
+question: ""
 ---
 
 # Cockpit: Reports ist ein Reiter im Overview, und jeder Bericht steht beim Ticket seines Workers
@@ -118,3 +133,27 @@ back-count: "0"
 - **2026-12-25 00:17 · Sascha** — decision (teamlead 2026-12-25): fix round 4 is the last one for whose report it is. A report whose sender jaira cannot tell for sure (no answer, no board, unreadable ticket file) is filed by its text, as before this ticket: that is a known limit, not an edge, because it is no worse than today and the report is not lost. Write it as 'note: limit:' and go on to the review when the tests are green.
 - **2026-12-25 00:34 · Sascha** — critique, round 5: only the fix read; it asks jaira less than before and has one rule. Nothing to change.
 - **2026-12-25 00:35 · Sascha** — Tests of fix round 4: board.test.ts groups for reports, records, Reports tab, waiting tickets, workers green; triage.test.ts 271 of 272. Red twice: 'a huge text is read in time "\n"', 3.5 and 4.2 s against a limit of 3 s at load 18; the code it times takes the same CPU time before and after this ticket (7-29 ms in node). Once 'a question of a board that could not be read for a while is not told again' hung for 60 s; green on the rerun and in all five runs before; it touches nothing this ticket changed, cause not found. The whole suite is the teamlead's.
+- **2026-12-25 00:35 · Sascha** — waiting: review (new agent in its own tab, run-lane.sh) since 00:35
+- **2026-12-25 01:03 · Sascha** — review: tests at b822b3c90: page 129 of 129, core/shipped, core/mod, core/release and shipped-history --check green; cockpit asks, cockpit, prices, triage green; board.test.ts whole hit the runner's 600 s limit for a file, so run in four parts: 900 of 902, two 5 s timeouts under load ('a worker that stands still wakes the teamlead once', 'a branch left behind beside the Herdr review branch of it'), both green on a rerun. In that rerun two 'the cache guard' tests timed out the same way; they were green in the first run. dist was rebuilt in a scratch copy: only this ticket's texts differ.
+- **2026-12-25 01:03 · Sascha** — review: done at b822b3c90
+- **2026-12-25 01:03 · Sascha** — review: blocker: core/web/ui/dist is stale - the page of jaira web bundles hooks/texts.ts, which this change edits (tabReports, reading, noRoomReports gone), and dist was not rebuilt; the CI job web-dist (ci.yaml:76) fails on the pull request. Fix: npm ci && npm run build in core/web/ui, commit dist
+- **2026-12-25 01:04 · Sascha** — decision (teamlead 2026-12-25): rebuild dist, commit, push, then straight to signoff; no new hunt, the new review only reads that dist matches (npm run build leaves no diff).
+- **2026-12-25 01:05 · Sascha** — Fix round 5: only core/web/ui/dist rebuilt, npm ci && npm run build; no source changed.
+- **2026-12-25 01:05 · Sascha** — waiting: second review (new agent in its own tab, only the dist build) since 01:05
+- **2026-12-25 01:08 · Sascha** — review: delta checks at 3367ff277: clean build in a scratch copy identical to the committed dist; page tests 129 of 129; go test core/web, core/release, core/shipped and shipped-history --check green. The cockpit's own tests were not run again: no cockpit source changed since b822b3c90.
+- **2026-12-25 01:08 · Sascha** — review: done at 3367ff277
+- **2026-12-25 01:09 · Sascha** — question: signoff refuses the ticket: the last bug hunt is at a37f15cb4, and hunted files were committed after it (fix round 4 e4cfee119, the merge b822b3c90, the dist build). The teamlead decided on 2026-12-25 against a new hunt; the gate does not know that. The review is finished with accept, all four fields are written.
+1. (recommended) Run a follow-up /jaira-role-bughunt WNVF8M over a37f15cb4..HEAD, then jaira move WNVF8M --to signoff: the gate passes by its own rule; costs one more round of an agent.
+2. A person runs jaira move WNVF8M --to signoff --force: at once, but fix round 4 stays without a hunt; the review of b822b3c90 has read it.
+- **2026-12-25 01:09 · Sascha** — question to the teamlead: review accepts, but the move into signoff is refused: the last hunt is at a37f15cb4, e4cfee119 came after it. The review also names one edge (register.tsx:278, the first start line is taken without asking jaira: '/jaira-worker resume' carries RESUME). 1. (Recommended) fix the edge, then one follow-up hunt over both, short review, signoff: closes the edge as Alex asked and satisfies the gate; about four more agent and test runs. 2. Only the follow-up hunt at HEAD, the edge stays a note: shorter, one open edge at signoff. 3. A person moves it with --force: fastest, e4cfee119 stays unhunted.
+- **2026-12-25 01:10 · Sascha** — decision (teamlead 2026-12-25): option 1. Fix the edge register.tsx:278 (the first start line counts as a ticket only when it is one, as the later ones already do), then one follow-up hunt over e4cfee119 and this fix, a short review, signoff. This takes back my word against a new hunt: the code changed after the last one. No --force.
+- **2026-12-25 01:10 · Sascha** — Fix round 6: the first start line is dropped only where jaira says there is no such ticket; without an answer it stands, as before - else a worker would lose its record whenever jaira is slow at its start. A later line and a word of a name still need jaira to show the ticket. One function gives the three answers (register.tsx isTicket).
+- **2026-12-25 01:10 · Sascha** — waiting: test groups of fix round 6 (five background runs) since 01:10
+- **2026-12-25 01:15 · Sascha** — critique, round 6: only the fix read; one function with three answers, each caller says in one place what no answer means. Nothing to change.
+- **2026-12-25 01:16 · Sascha** — waiting: follow-up bug hunt over e4cfee119 and the fix (background agent) since 01:16
+- **2026-12-25 01:23 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:281 (isTakenUp, first start line; f06483bb8) with :398 (isTicket) - class: not_found is taken for "there is no such ticket", but jaira answers the same for a real ticket it cannot find here: its ref is not fetched yet (filed in another clone), or its file in this checkout is broken (conflict marker in the frontmatter) or unreadable. Then "/jaira-worker <real id>" as the first line is not taken up, and nothing asks again: the worker counts as a person's session until another start line. It writes no record (missing in the Workers list, its reports have no sure sender), and messages sent to it are sorted as if it were the teamlead: a long instruction arrives cut to a few lines. At a37f15cb4 the first line always stood, so this is new. ran: jaira built from this branch, two scratch clones: jaira show <id> --json in the clone without the ref -> exit 5 not_found, after jaira pull exit 0; conflict marker and chmod 000 -> exit 5 not_found; scratch copy, claude plugin test: with not_found no record, and a 3.9 kB message reaches the worker as 346 characters "[shortened by jaira-cockpit]"; control whole. Read, not run: an interim message ("Next: critique.") on a ticket with no open question would be held back altogether
+- **2026-12-25 01:23 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:280 (await isTicket before carrying is set, called at :4192; f06483bb8) - class: while the first start line waits for jaira show, the session does not yet count as carrying a ticket (carries() false, session.receive :4172 ff.), so whatever arrives meanwhile is treated as sent to a person's session. Example: a teamlead starts a worker and writes to it at once: the message is filed under the ticket in the store and reaches the worker shortened, or with a "question:" line in front. The window is the length of one jaira show: 0.9 s on this board, up to the 15 s limit when jaira hangs; the turn waits as long. At a37f15cb4 the first line was taken up without a wait, so this is new. ran: scratch copy, claude plugin test, a peer message received during the show: 3.9 kB arrives as 346 characters; control, received after the start line: whole
+- **2026-12-25 01:23 · Sascha** — hunt report: 2 findings, both change and blocker by the rule (wrong result), both from f06483bb8 (first start line), notes on WNVF8M; nothing found in e4cfee119 | nothing read whole except by name: read as a diff since a37f15cb4 with the functions around it: register.tsx, board.test.ts; shipped.sha256 holds the hash of today's register.tsx; the two dist files are new to the list but build output: not read, only seen that index.html names the bundle that is there; the other listed files did not change | not checked: a live session, that dist matches a fresh build, the whole test suite. The hunter ran jaira show before the skill was loaded and saw the notes: its eyes were not fresh
+- **2026-12-25 01:24 · Sascha** — bughunt: done at f06483bb8 - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/digest.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/frame.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/phone-overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/sessions.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/WNVF8M.md core/shipped/shipped.sha256 core/web/ui/dist/assets/index-DDV8sZ9w.js core/web/ui/dist/index.html
+- **2026-12-25 01:25 · Sascha** — Fix round 7: the first start line is taken at once again, without asking jaira - the wait and a not_found cost a real worker its record and cut the messages sent to it. The edge is closed where it shows: the receiver passes over a record whose ticket jaira says does not exist, and goes on to the name, then the text (register.tsx senderTicket). A record of a real ticket whose file the receiver cannot read falls to the text too: the limit already decided.
+- **2026-12-25 01:27 · Sascha** — waiting: test groups of fix round 7 (background runs) since 01:27

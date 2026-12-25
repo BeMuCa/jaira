@@ -270,14 +270,15 @@ async function carries($: EngineInterface): Promise<boolean> {
   return carrying !== undefined
 }
 
-// Whether a start line sets what the session carries: the first one does, a
-// later one for another ticket when jaira shows that ticket ("/jaira-worker
+// Whether a start line sets what the session carries: the first one at
+// once - what arrives for a worker must not find a person's session -, a later
+// one for another ticket only when jaira shows that ticket ("/jaira-worker
 // resume" names none), and one for the same ticket unless it is a single lane
 // of what a worker carries whole.
 async function isTakenUp($: EngineInterface, start: NonNullable<typeof carrying>): Promise<boolean> {
-  if (carrying === undefined) return true
-  if (carrying.ticket !== start.ticket) return isTicket($, await $.session.cwd(), start.ticket)
-  return start.role !== 'lane' || carrying.role === 'lane'
+  const { ticket, role } = start
+  if (carrying?.ticket === ticket) return role !== 'lane' || carrying.role === 'lane'
+  return carrying === undefined || await isTicket($, await $.session.cwd(), ticket) === true
 }
 
 async function run($: EngineInterface, argv: string[], cwd: string, timeoutMs = 15_000) {
@@ -388,22 +389,26 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
   return { text: text.replace(said, () => `${own ?? t.asksFirst(ticket, { question, lane })}\n${rest}`) }
 }
 
-// Whether jaira shows this ticket. False also where it cannot say - no answer,
-// no board, an unreadable file: a word only shaped like a ticket is not taken
-// for one on a guess.
-async function isTicket($: EngineInterface, dir: string, id: string): Promise<boolean> {
-  return parse<{ handle?: string }>((await run($, ['jaira', 'show', id, '--json'], dir))?.stdout ?? '')?.handle === id
+// Whether there is this ticket: true where jaira shows it, false where it says
+// there is none, undefined where it cannot say (no answer, no board). The error
+// stands on stderr, behind what jaira notes there about an older board.
+async function isTicket($: EngineInterface, dir: string, id: string): Promise<boolean | undefined> {
+  const shown = await run($, ['jaira', 'show', id, '--json'], dir)
+  if (parse<{ handle?: string }>(shown?.stdout ?? '')?.handle === id) return true
+  return /"reason":\s*"not_found"/.test(shown?.stderr ?? '') ? false : undefined
 }
 
 // The ticket the sending session carries: by the record it keeps about itself,
-// else the one ticket in its name, as far as jaira shows it. Otherwise nothing,
+// unless jaira knows no such ticket (a session begun with "/jaira-worker
+// resume"), else the one ticket in its name that jaira shows. Otherwise nothing,
 // and the words of the report decide. Best-effort: a store that cannot be read
 // leaves the name.
 async function senderTicket($: EngineInterface, report: string): Promise<string | undefined> {
   const address = peerAddress(report)
   const kept = ticketAt(address === '' ? [] : await readRecords($).catch(() => []), address)
-  if (kept !== undefined || !board) return kept
+  if (!board) return kept
   const { dir } = board
+  if (kept !== undefined && await isTicket($, dir, kept) !== false) return kept
   const named = handlesOfName(peerName(report))
   const real = await Promise.all(named.map(id => isTicket($, dir, id)))
   const ids = named.filter((_, i) => real[i])
