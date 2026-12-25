@@ -1,7 +1,7 @@
 ---
 id: 01MAKHBB6NQHJKNMGA72WKMZ1K
 title: "jaira web: Overview des Cockpits am Handy - Worker, Queue, Pull Requests, Log und Berichte"
-status: signoff
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -23,9 +23,19 @@ blocked-by: []
 related:
   - 01M6H731JRQMNRBG1Y9XZMN3MW
 follows: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
-commits: []
+commits:
+  - 7d53f2a4002ac3e4a02af64c09629c9288675159
+  - a79ea9dd983e9aae6c86a039ebb7f2e0fec2a535
+  - 8963b7cfdc9ac63aef0029b22dd49ab5d133a399
+  - ca0e340d2dc3bb206c9b72e2326108fb043cf330
+  - a63e728d7862fa6eca093783c63e5bd889567882
+  - 2a4c20e3d00d3f34faa7ca67821b2557e183459a
+  - efe16257c49c456b110d661212e9c0b6ded3f474
+  - bfcd3407256e922fba3fab2e7fed58485a0d3e9d
+  - 4206adc9ce8758a4a9a172d8ff6f6142ca0a3de2
+  - 76da70a41b94a286ba0c9ecc725819c5ff537342
 created-at: 2026-12-24T08:05:45Z
-updated-at: 2026-12-24T23:23:17Z
+updated-at: 2026-12-25T01:42:36Z
 updated-by: Sascha
 claimed-by: NVV6MG-1937037
 claimed-at: 2026-12-24T19:37:37Z
@@ -82,7 +92,8 @@ review-verdict-gaps: |-
   proof: docs/PHONE.md 'The Overview'; core/release/notes/WKMZ1K.md
 - [x] Eingaben: leeres Board, sehr viele und sehr lange Berichte (nachladen), lange Woerter ohne Umbruch, Zeichen wie < & und Zeilenumbrueche, ein Board von mehreren nicht lesbar, Pull Requests nicht lesbar, zwei Bitten derselben Art zugleich, beschaedigter oder fehlender letzter Stand; Test
   proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts 'an empty board is an answer', 'reports at their longest', 'Pull Requests' (zwei zugleich, nicht lesbar); overview.test.ts 'the newest stand of a view stays'; ask_test.go (beschaedigter letzter Stand); Browser-Lauf mit 180-Zeichen-Woertern und <script>
-- [ ] seen by a person: am echten Handy Overview oeffnen, Workers, Queue, Pull Requests, Log und Reports ansehen und neu laden
+- [-] seen by a person: am echten Handy Overview oeffnen, Workers, Queue, Pull Requests, Log und Reports ansehen und neu laden
+  proof: not checked by a person; Alex allowed acceptance without it on 2026-12-24 (23:10 UTC) and gets it on a list to look at after the release
 - [-] Overview liest sich am Handy auf einen Blick (decision Alex 2026-12-24): oben eine Zeile mit den Zahlen, die zaehlen (arbeiten, warten, fuer mich); Reiter in einer Zeile mit Anzahl; Sperren, Stand und Reload zusammen in einer schmalen Zeile, damit bei 390x844 mindestens drei Eintraege ohne Scrollen sichtbar sind
   proof: teamlead misread the person on 2026-12-24; the wish was about the result lines on /waiting, now in RQ4TKC
 - [-] Jeder Eintrag ist kompakt: Ticketnummer, farbiger Statuspunkt mit Wort, Lane als Marke, Zeit rechts, Titel hoechstens zwei Zeilen; Einzelheiten (Tokens, Cache, Sitzung) erst beim Antippen; der Kontext als schmaler Balken
@@ -177,3 +188,4 @@ angenommen:
 - **2026-12-24 19:38 · Sascha** — review: done at 76da70a41
 - **2026-12-24 19:45 · Sascha** — report: die drei zurueckgegebenen Notizen behoben ('older' nach Zeit, Queue aus einem Lesen, verlorene Tab-Liste wird gesagt), dazu askMe behaelt nur eine gelungene whoami-Antwort; alles auf origin bei 76da70a41 | signoff, context 290k of 1000k, cache warm 60 min nach der letzten Antwort | offen fuer eine Person: DoD 9 am echten Handy, Abnahmeseite Runde 2 https://claude.ai/artifact/RuNp8ajgdYVZZRw6Pcvp3a (Probe auf 76da70a41 neu gebaut); 2 note-Zeilen im review; die ganzen Suiten (-race, core/role, ganze Cockpit-Suite) liefen auf diesem Stand nicht
 - **2026-12-24 23:23 · Sascha** — answer (Alex 2026-12-24, 23:10 UTC): bring the tickets to signoff, accept them yourself when there are no findings, then pull request, merge and release 0.7.0, I allow it without me; asleep for the next 8 hours. The teamlead carries it out once the checks still owed are green.
+- **2026-12-25 01:42 · Sascha** — answer (Alex 2026-12-24, about 23:10 UTC): bring the tickets to signoff, accept them yourself when there are no findings, then open the pull request and merge it, I allow it without me; after that make the release. Accepted by the teamlead on this word: no blocker and no open edge, only limits and points of other tickets.

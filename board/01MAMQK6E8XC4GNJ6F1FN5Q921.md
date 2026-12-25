@@ -1,7 +1,7 @@
 ---
 id: 01MAMQK6E8XC4GNJ6F1FN5Q921
 title: "jaira web: gemeinsames Aussehen mit shadcn-svelte, am Rechner und am Handy"
-status: review
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,41 +18,64 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAMHS19TA0PY979EXJRQ4TKC
-commits: []
+commits:
+  - 790109d00f539a7ed0e0a34797fb664aa22f560c
+  - f919b0c5def58e8f762308aa53d79eb73a16d5df
+  - f902fc4e10b832472c225f1e511f0a5ab64cb66a
+  - 3f75e8b77a52857ace9a20bbca3de4d42257a2bd
+  - 569dc34b3aeb28943f3cec2170cde99ac768b115
+  - e8c7683caf14861199b9d164d81a7db434d34ec2
+  - 10a9dbef97c3f91b4855be8dff5cae8ffc06704b
+  - d03b59ca4182831cc626225b2422ef0448379e04
+  - 068a40d2c4320ba09ac3e3c13577747f58235021
+  - 1f4118a9546575e06326e11c30d8cfacd8b364ed
+  - 16a2c4628ab994ddbcb4990704f0bacdd30fa573
+  - d159e7f40f9a7fb2af043ecf6e1f7a67cf2ed2c5
+  - af90fc4a4978927f053c327068f55fb7a553fe5d
+  - bf994eb040ba5cf985149d8c35acc36fe0e49603
+  - 1f4129145a931eadfdaadcdb08729855c6038a4a
+  - 8c113de75f3042ea3bab2a7b33ef438bf4e722c3
+  - 5837c78999afff076f50335783ce9b442e1967aa
+  - 4bc129aa15e23d895843e192b6def18905611535
+  - bfa0c94cdd1c4a0b6d291556f57e1c16fba4309c
 created-at: 2026-12-24T19:14:08Z
-updated-at: 2026-12-25T01:19:12Z
+updated-at: 2026-12-25T02:09:47Z
 updated-by: Sascha
-claimed-by: NVV6MG-3636879
-claimed-at: 2026-12-24T23:24:38Z
+claimed-by: NVV6MG-2939223
+claimed-at: 2026-12-25T01:27:18Z
 outcome-what: "Fourth pass after the give-back: a long filter chip wraps instead of widening the page (ChipSelect.svelte); the CI's web-dist message names both folders dist is built from; master with ZK21KT, feat/wctrbp, feat/rq4tkc and feat/wnvf8m are merged, dist built once after them. The ticket as a whole: jaira web on shadcn-svelte in one frame, colours in styles.css"
 outcome-why: "The person's give-back: chips of 60 digits scrolled the page sideways at 390 px, web-dist was red on #319, and this branch is the one pull request of the phone stack for 0.7.0"
 outcome-resolves: "DoD 1-8. web-dist was no unstable build: ZK21KT changed hooks/texts.ts, which the page imports, without rebuilding dist. Checked: long key, tag, lane, e-mail at 320, 390, 1440 px; concurrency, permissions, write paths: untouched by the chips. Open for a person: 9 and 10"
-review-summary: "none"
+review-summary: "Full review, not a delta: the merges since d03b59ca4 are far over 50 lines. What ships: jaira web is one page built from shadcn-svelte parts (Tailwind 4, components.json, all colours in styles.css, light and dark by the system). One frame holds every page: a bar on the left at the computer; on a phone the project on top and Waiting, Overview, Epics at the bottom, with the number of waiting tickets. Epics, filters, dragging, Waiting, Overview, Face ID and Lock work as before inside it. New since the last review: a long filter chip wraps instead of widening the page, the CI message for a stale dist names both folders dist is built from, and master (ZK21KT), WCTRBP, RQ4TKC and WNVF8M are merged in with dist built once after them. The code of those tickets was judged in their own reviews; here their merges were read."
 round: 6
 back-from: signoff
 back-by: person
 back-count: 1
-review-gaps: "none: own change since d03b59ca4 is 7 lines; the chip's classes stay beside EpicList's KEY, heights differ (28/44 px against 20/32 px)"
-test-verdict: "pass: at 1f4129145 all RC=0: npm test, go vet ./..., go test core/web shipped release mod, core/role TestEveryInstalled, internal/cli Phone|Waiting|Web|Decid|Stand|Unreadable|Help|Docs, cockpit 1350 tests in parts (60 s per test instead of 5, machine under load), shipped-history; before the last two merges core/role Reap, Server, PR, CloseTab, Limit, core/pr, queue, settings. Rebuild in another folder: same dist. Browser: chips of 48-60 characters wrap at 320, 390, 1440 px, the build before the fix fails the same check at 320 and 390; an unreadable project and failing counts claim nothing false. The chips write nothing. Not run: whole suites (CI does). Left for the person: DoD 9, 10"
-hunt-verdict: "pass: stop-after-fix, no hunt in round 6"
-review-verdict: "accept: no blocker, DoD 1-8 hold, the three edges of the last review are closed; 9 and 10 are the person's; one new small edge with very long filter chips"
-review-round: 5
-review-verdict-gaps: |-
-  note: edge: core/web/ui/src/features/filter-tickets/ui/ChipSelect.svelte - unusual input: a picked filter chip never wraps; at 390 px a key of 60 digits makes the Epics page 1029 px wide, a tag of 48 letters 453 px, an e-mail of 52 letters 438 px; 40 letters fit. Fix: let chip and its button shrink and wrap (max-w-full, h-auto, whitespace-normal), as the key badges in EpicList do
+review-gaps: |-
+  note: edge: core/shipped/shipped.sha256 - the merge 1f4129145 dropped 12 versions feat/wnvf8m had listed (8 of register.tsx, 2 of texts.ts, 2 of digest.ts, among them the state of its last commit e4cfee119): the list was written before the merge was committed, so the history of the merged branch was not read. Whoever installed the cockpit from a build of that branch is told by jaira update that the files were edited, and they are skipped; no release is affected, the CI check passes. Fix: run scripts/shipped-history.sh --write once more AFTER the last merge is committed and commit the result
   note: limit: on a phone the project switch stands at the top of the screen and only Waiting, Overview and Epics at the bottom, as in the mock; DoD 3 and the release note can be read as if all four were at the bottom
   note: limit: going from Epics to Waiting or Overview, or to another project, loads the page anew: text typed into an open epic form is gone without a question, as with the links before
-  note: elsewhere: RQ4TKC - its code rides on this branch up to 8c25f40eb and that ticket is still in progress; what it still changes has to be merged here again
+  note: elsewhere: WNVF8M - its last fix f06483bb8 (register.tsx) is not on this branch yet; merging it conflicts in core/web/ui/dist, so dist has to be built again there
+test-verdict: "pass: at 1f4129145 all RC=0: npm test, go vet ./..., go test core/web shipped release mod, core/role TestEveryInstalled, internal/cli Phone|Waiting|Web|Decid|Stand|Unreadable|Help|Docs, cockpit 1350 tests in parts (60 s per test instead of 5, machine under load), shipped-history; before the last two merges core/role Reap, Server, PR, CloseTab, Limit, core/pr, queue, settings. Rebuild in another folder: same dist. Browser: chips of 48-60 characters wrap at 320, 390, 1440 px, the build before the fix fails the same check at 320 and 390; an unreadable project and failing counts claim nothing false. The chips write nothing. Not run: whole suites (CI does). Left for the person: DoD 9, 10"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 6"
+review-verdict: "accept: no blocker, DoD 1-8 hold, the three points of the give-back are done; 9 and 10 are the person's. One edge: 12 lines are missing in shipped.sha256, closed by one run of the script after the last merge"
+review-round: 6
+review-verdict-gaps: |-
+  note: edge: core/shipped/shipped.sha256 - the merge 1f4129145 dropped 12 versions feat/wnvf8m had listed (8 of register.tsx, 2 of texts.ts, 2 of digest.ts, among them the state of its last commit e4cfee119): the list was written before the merge was committed, so the history of the merged branch was not read. Whoever installed the cockpit from a build of that branch is told by jaira update that the files were edited, and they are skipped; no release is affected, the CI check passes. Fix: run scripts/shipped-history.sh --write once more AFTER the last merge is committed and commit the result
+  note: limit: on a phone the project switch stands at the top of the screen and only Waiting, Overview and Epics at the bottom, as in the mock; DoD 3 and the release note can be read as if all four were at the bottom
+  note: limit: going from Epics to Waiting or Overview, or to another project, loads the page anew: text typed into an open epic form is gone without a question, as with the links before
+  note: elsewhere: WNVF8M - its last fix f06483bb8 (register.tsx) is not on this branch yet; merging it conflicts in core/web/ui/dist, so dist has to be built again there
 review-check: |-
-  1. In the folder of this branch run: go run ./cmd/jaira web --port 7421 - the browser opens with a bar on the left: project, Waiting, Overview, Epics
+  1. In the folder of this branch run: go run ./cmd/jaira web --port 7431 - the browser opens with a bar on the left: project, Waiting, Overview, Epics
   2. Click Waiting, Overview, Epics in turn - each page opens, the open one is marked, a number stands beside Waiting when tickets wait
   3. (DoD 10) On Epics, in your everyday browser, drag a ticket from the left onto an epic - it disappears on the left and the count of the epic goes up
   4. Open 'tickets' in that epic and drag the same ticket back to the left - it is in the left list again
-  5. Switch the system to dark - the page turns dark, all text stays readable
-  6. (DoD 9) Stop the jaira web your phone uses, start this one with the same --port and --allow-host: go run ./cmd/jaira web --no-open --port 7420 --allow-host <the name your phone opens>
-  7. On the iPhone open /waiting - the bar at the bottom stands clear of the line at the lower edge of the screen
-  8. Tap Unlock with Face ID - 'Open until ...' appears. Open a ticket you want to decide, mark it, tap Execute - a card says what became of it
-  9. Tap Lock - the Unlock button is back
-  10. Hold the iPhone sideways and tap a text field on /waiting - the page does not zoom in
+  5. Make the window as narrow as a phone and open http://localhost:7431/?key=999999999999999999999999999999999999999999999999999999999999 - the long number wraps inside its chip, the page does not scroll sideways
+  6. Switch the system to dark - the page turns dark, all text stays readable
+  7. (DoD 9) Stop the jaira web your phone uses, start this one with the same --port and --allow-host: go run ./cmd/jaira web --no-open --port 7420 --allow-host <the name your phone opens>
+  8. On the iPhone open /waiting - the bar at the bottom stands clear of the line at the lower edge of the screen
+  9. Tap Unlock with Face ID - 'Open until ...' appears. Open a ticket you want to decide, mark it, tap Execute - a card says what became of it
+  10. Tap Lock - the Unlock button is back
 stop-after-fix: "true"
 ---
 
@@ -76,8 +99,10 @@ stop-after-fix: "true"
   proof: core/release/notes/N5Q921.md
 - [x] edges of the frame: no project, one that cannot be opened, waiting not counted, a very long project name or title, 0 waiting and more than 99: nothing overflows at 390 px and nothing is claimed that is not known
   proof: widgets/frame/model/pages.test.ts 'the count claims nothing that is not known'; browser run over none, many, unknown, zero, broken at 390 and 1440 px
-- [ ] seen by a person: on the iPhone the bar at the bottom clears the home indicator, and Unlock with Face ID, Execute and Lock on /waiting work
-- [ ] seen by a person: at the computer a ticket is dragged into an epic and back out in the everyday browser
+- [-] seen by a person: on the iPhone the bar at the bottom clears the home indicator, and Unlock with Face ID, Execute and Lock on /waiting work
+  proof: not checked by a person; Alex allowed acceptance without it on 2026-12-24 (23:10 UTC) and gets it on a list to look at after the release
+- [-] seen by a person: at the computer a ticket is dragged into an epic and back out in the everyday browser
+  proof: not checked by a person; Alex allowed acceptance without it on 2026-12-24 (23:10 UTC) and gets it on a list to look at after the release
 
 ## Options
 
@@ -162,3 +187,13 @@ DoD 9 and 10 are the person's; Alex allowed to go on without them, leave them un
 - **2026-12-25 01:06 · Sascha** — teamlead 2026-12-25: feat/wnvf8m final at b822b3c90, merged; dist built once after it. Then affected tests, push, critique to signoff over this ticket's own changes only (chips, merges); the CI of the pull request runs the whole suites. waiting: affected tests through heavy since 01:06
 - **2026-12-25 01:10 · Sascha** — teamlead 2026-12-25: WNVF8M gets one more small fix in register.tsx (the first start line); go on with b822b3c90, take the fix in when its commit is named: merge, shipped-history --write, cockpit tests that cover it. dist does not import register.tsx.
 - **2026-12-25 01:19 · Sascha** — waiting: review (fresh agent in its own tab, run-lane.sh) since 01:19
+- **2026-12-25 01:27 · Sascha** — review: checked at 1f4129145: dist rebuilt from a clean copy, the same; npm test 131 pass; go vet; go test core/web release shipped move ticket pr settings queue bgrun selfupdate and internal/cli (-run Web|Waiting|Phone|Help|Docs|Loop|GivenBack) green; headless chromium on the committed dist at 320, 390, 1440 px: chips, drag, forms, filter, tabs, Execute, Lock, frame edges, all pages light and dark. Not checked: Safari, Firefox, a real iPhone, the cockpit's own tests, core/role, the whole internal/cli suite
+- **2026-12-25 01:27 · Sascha** — review: the give-back of 23:23 is in free words, so its points carry no numbers: (1) chips wrap, seen at 320 and 390 px; (2) dist is stable, the CI message names its second source; (3) master, WCTRBP, RQ4TKC and WNVF8M up to b822b3c90 are in; f06483bb8 is still to come, see the gaps
+- **2026-12-25 01:27 · Sascha** — review: done at 1f4129145
+- **2026-12-25 01:37 · Sascha** — the review's edge in shipped.sha256 is closed: --write run after the merge commit, 13 lines back, nothing either parent of 1f4129145 listed is missing. After the next merge: commit it first, then --write, then a second commit.
+- **2026-12-25 01:37 · Sascha** — report: long filter chips wrap, the CI message for a stale dist names both source folders, master with ZK21KT, WCTRBP, RQ4TKC (88ee9517e) and WNVF8M (b822b3c90) merged, dist built once, shipped list whole; pushed at 8c113de75 | signoff, context 227k of 1000k, cache warm 60 min after the last answer | open: WNVF8M's f06483bb8 is not in, waits for the teamlead's word (merge, dist conflict, hashes, cockpit tests); DoD 9 and 10 for a person, left unticked, page https://claude.ai/artifact/5H36bZsagfKknge2CuK57Z ; whole suites are the pull request's CI
+- **2026-12-25 01:37 · Sascha** — teamlead 2026-12-25: f06483bb8 is not final, WNVF8M replaces it in its fix round 7; the commit is named when pushed. Then the last merge here: register.tsx, commit, shipped-history --write in a second commit, dist once (its dist conflicts), cockpit tests, push. waiting: that commit since 01:37
+- **2026-12-25 01:43 · Sascha** — teamlead 2026-12-25: last merge: feat/wnvf8m 8279aeb2d and feat/wctrbp 095642cb7; its delta hunt runs beside it, a code change there brings one more commit. waiting: affected tests through heavy since 01:43, then push and one line to the teamlead
+- **2026-12-25 02:09 · Sascha** — report: last merge done and pushed at bfa0c94cd: feat/wnvf8m 8279aeb2d, feat/wctrbp 095642cb7; dist built once (same page as before), shipped list whole, nothing either parent listed is missing; affected tests green (cockpit 1353 in parts, 60 s per test) | signoff, context about 240k of 1000k, cache warm 60 min after the last answer | open: one more commit if WNVF8M's delta hunt changes code; DoD 9 and 10 for a person
+- **2026-12-25 02:09 · Sascha** — teamlead 2026-12-25: the edge of the review (12 lines missing in shipped.sha256) is closed at bfa0c94cd; no other edge is open.
+- **2026-12-25 02:09 · Sascha** — answer (Alex 2026-12-24, about 23:10 UTC): bring the tickets to signoff, accept them yourself when there are no findings, then open the pull request and merge it, I allow it without me; after that make the release. Accepted by the teamlead on this word: no blocker and no open edge, only limits and points of other tickets.

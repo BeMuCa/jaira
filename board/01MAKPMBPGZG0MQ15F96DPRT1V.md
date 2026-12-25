@@ -1,7 +1,7 @@
 ---
 id: 01MAKPMBPGZG0MQ15F96DPRT1V
 title: Alle Teamleads auf einem Rechner teilen sich eine Worker-Grenze und eine Schlange fuer schwere Tests
-status: signoff
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -23,9 +23,22 @@ blocked-by: []
 related:
   - 01M5ZJ4WRN0FRAKQCCB805CSWX
   - 01M5MNX3NGYBHKCQ2YBQ4N1B66
-commits: []
+commits:
+  - 805f915674d001bc8cadc1200dcb055f8d380981
+  - aaa7dd3f15aec1f466470142f48390a62ac50392
+  - adc25d526a14b88d29ad3796799a99136f5feae9
+  - 5057099a03a4fac9ab3d58926c3b3754c1681ae4
+  - 6af01134e965a3ffe944d4cdf24b22f9f5c9adc0
+  - 4a5f90428e48baad1b661c4f169ba68747b99dc7
+  - 49fef89de0f5caed6643b01db71bf66966536c00
+  - aa8e5441d6a7c13f99b3af3de42c19a40796c27b
+  - 893fad239523ab032909e133535a2e19dfd4adee
+  - db477be67f7e697a09e41354a8f1668a3de91727
+  - 9aa220ab783e33d68bdb783e5e0dbc04ec4625d0
+  - 23c51fa9a3adb9040e6ef962d29e08b7f26801bd
+  - dac953bebc50f71d44e87b22c327ade7b32382bf
 created-at: 2026-12-24T09:38:03Z
-updated-at: 2026-12-24T23:23:09Z
+updated-at: 2026-12-25T01:33:08Z
 updated-by: Sascha
 claimed-by: NVV6MG-1530835
 claimed-at: 2026-12-24T19:17:26Z
@@ -70,7 +83,8 @@ review-verdict-gaps: |-
   proof: TestQueueShowsTheLineAndForgetsTheDead (kill of a waiting and of the running one), TestQueueStoppedRunLeavesNothingRunning (also at a terminal), TestQueueTurnLastsUntilTheKilledRunIsGone
 - [x] Man sieht, wer die Schlange haelt, seit wann und wer wartet, mit Ticket und Repo, auch als --json; Test
   proof: internal/cli/queue.go newQueueCmd; TestQueueShowsTheLineAndForgetsTheDead (--json and text)
-- [ ] Laeuft auf Linux, macOS und Windows, ohne dass flock installiert sein muss; Test
+- [-] Laeuft auf Linux, macOS und Windows, ohne dass flock installiert sein muss; Test
+  proof: Linux (-race) and Windows green in the CI of pull request #321 at 6ab2a39f0; macOS NOT run: GitHub had no machine three times; Alex on 2026-12-25: merge without it
 - [x] Die Skills fuer Teamlead, Worker, Tester und PR sagen, welche Laeufe in die Schlange gehoeren und was bei 'kein Platz' zu tun ist; Prompts bleiben kurz
   proof: SKILL.md of jaira-teamlead ('When this machine is full'), jaira-worker ('Heavy runs go through the queue', exit 6/3), jaira-role-tester, jaira-role-pr step 3, jaira-dispatcher exit 6
 - [x] docs/COMMANDS.md, README und core/release/notes/<ID>.md
@@ -233,3 +247,4 @@ Recommendation: 1 - блокеров нет, тикет можно принят�
 - **2026-12-24 19:59 · Sascha** — acceptance: stopped by the teamlead on 2026-12-24, it comes after the CI of the pull request for macOS and Windows. State: the page https://claude.ai/artifact/Vi91F7ZLiGJ69PPMq5io5o is still round 1 (893fad239, no marks on it); only the test binary in ~/.claude/acceptance/jaira/feat-dprt1v is already that of 23c51fa9a. To do for round 2: data.json, a step for Ctrl-\ (131), publish to the same address.
 - **2026-12-24 19:59 · Sascha** — report: the four points of the give-back are closed - what is left after a stop gets SIGTERM within 2 s and SIGKILL after 10, Ctrl-\ is a stop with exit 131 and no dump, a child started just before the stop is found, tabs from before the limit count; hunt rounds 8 and 9 done, the blocker of round 8 fixed; affected tests green on Linux, vet for three systems, shipped-history --check ok, full suite not run; pushed to origin, 23c51fa9a is the commit for WCTRBP to merge | signoff, context 281k of 1000k, cache warm 60 min after the last answer | open for the person: pull request, then DoD 6 by the macOS and Windows CI, then the acceptance page round 2; five limits in review-gaps
 - **2026-12-24 23:23 · Sascha** — answer (Alex 2026-12-24, 23:10 UTC): bring the tickets to signoff, accept them yourself when there are no findings, then pull request, merge and release 0.7.0, I allow it without me; asleep for the next 8 hours. The teamlead carries it out once the checks still owed are green.
+- **2026-12-25 01:32 · Sascha** — answer (Alex 2026-12-24, about 23:10 UTC): bring the tickets to signoff, accept them yourself when there are no findings, then open the pull request and merge it, I allow it without me; after that make the release. Accepted by the teamlead on this word: no blocker and no open edge, only limits and points of other tickets.
