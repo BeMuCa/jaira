@@ -122,6 +122,8 @@ func TestModelsOfAnyShapeKeepTheOtherSettings(t *testing.T) {
 		{`{"worker": {"model": "haiku", "effort": "low"}}`, "haiku low", nil},
 		{`{"worker": {"model": "sonnet", "efort": "high"}}`, "sonnet", []string{`"efort", which is neither`}},
 		{`{"worker": {"model": "opus", "Model": "haiku"}}`, "haiku", []string{`names "model" twice`}},
+		{`{"worker": {"model": "opus", "model": null}}`, "account default", []string{`names "model" twice`, "no model name"}},
+		{`{"worker": {"model": "opus", "effort": "high", "effort": null}}`, "opus", []string{`names "effort" twice`}},
 		{`{"worker": "sonnet", "worker": "opus"}`, "opus", []string{"named twice; the last"}},
 		{`{"worker": "sonnet", "worker": 3}`, "account default", []string{"worker takes a model", "named twice"}},
 		{`{}`, "account default", nil},

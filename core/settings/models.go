@@ -121,12 +121,11 @@ func (s Settings) MachineModels() (Models, []string) {
 		key := kind.name
 		var words []string
 		var short string
-		var long AgentModel
 		if json.Unmarshal(kind.value, &short) == nil {
 			words = strings.Fields(short)
-		} else if json.Unmarshal(kind.value, &long) == nil {
+		} else if json.Unmarshal(kind.value, new(AgentModel)) == nil {
 			parts, _ := fieldsOf(kind.value)
-			had := map[string]bool{}
+			had, last := map[string]bool{}, map[string]string{}
 			for _, p := range parts {
 				// Decoding takes "Model" for "model" too.
 				name := strings.ToLower(p.name)
@@ -137,10 +136,15 @@ func (s Settings) MachineModels() (Models, []string) {
 					bad = append(bad, fmt.Sprintf("%s names %q twice; the last one counts", key, name))
 				}
 				had[name] = true
+				// A string of its own each time: decoding null into one that
+				// is set leaves the earlier value.
+				var value string
+				_ = json.Unmarshal(p.value, &value)
+				last[name] = value
 			}
-			words = []string{long.Model}
-			if long.Effort != "" {
-				words = append(words, long.Effort)
+			words = []string{last["model"]}
+			if last["effort"] != "" {
+				words = append(words, last["effort"])
 			}
 		}
 		e, say := readEntry(key, words)
