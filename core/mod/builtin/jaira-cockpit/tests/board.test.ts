@@ -4738,6 +4738,21 @@ describe('the workers of the board', () => {
     expect(ticket()).toMatchObject({ ticket: 'MG677R', role: 'lane', lane: 'testing' })
   })
 
+  test('the first start line counts unless jaira knows no such ticket', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.showNone = ['RESVME']
+    await startSession($)
+    const ticket = () => (w.store.get('session:abcdef12') as { ticket: string } | undefined)?.ticket
+    const start = (line: string) => $.prompt.submit({ text: line, origin: { kind: 'composer' }, wait: false })
+    await start('/jaira-worker resvme')
+    await answer($, 'done')
+    expect(ticket()).toBeUndefined()
+    // Without an answer from jaira the word of the start line stands.
+    w.showExit = { K7P2QX: 1 }
+    await start('/jaira-worker K7P2QX')
+    expect(ticket()).toBe('K7P2QX')
+  })
+
   test('a worker writes the board it belongs to and its window into its record', async ($, on) => {
     const w = world(on, { herdr: true })
     await startSession($)

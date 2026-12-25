@@ -19,28 +19,26 @@ related: []
 follows: 01MAMHS19TA0PY979EXJRQ4TKC
 commits: []
 created-at: 2026-12-24T21:28:05Z
-updated-at: 2026-12-25T01:05:26Z
+updated-at: 2026-12-25T01:15:51Z
 updated-by: Sascha
-claimed-by: NVV6MG-1673944
-claimed-at: 2026-12-25T00:36:27Z
+claimed-by: NVV6MG-2354976
+claimed-at: 2026-12-25T01:06:28Z
 outcome-what: "Reports is the Overview's fourth tab with the number of new reports; the separate window is gone and the band buttons, /cockpit report and /cockpit ticket open that tab. A report without a status line is filed under the sender's ticket - the session's own record, else the one ticket in a worker session's name that jaira shows - and only then by its text."
 outcome-why: "Reports looked like a tab and opened a second window, and two reports of 2026-12-24 stood under each other's ticket."
 outcome-resolves: "Tab, 80 columns, all paths, the two messages and the findings of the hunts are tested. Limit by decision: a sender jaira cannot tell for sure goes by the text. Open: a person looks at the four tabs."
 review-summary: "none"
-review-gaps: |-
-  blocker: core/web/ui/dist is stale - the page of jaira web bundles hooks/texts.ts, which this change edits (tabReports, reading, noRoomReports gone), and dist was not rebuilt; the CI job web-dist (ci.yaml:76) fails on the pull request. Fix: npm ci && npm run build in core/web/ui, commit dist
-  note: limit: a report whose sender jaira cannot tell for sure (no record, and no answer, no board or an unreadable ticket file) is filed by its text, as before this ticket (decision teamlead 2026-12-25).
-hunt-verdict: "pass: four hunts, their findings fixed; the fix of round 4 was not hunted again, by decision (teamlead 2026-12-25); what is left of it is the limit in review-gaps"
-test-verdict: "pass: affected groups green, except one timing test that fails under load only (see note)"
-round: 7
+review-gaps: "note: limit: a report whose sender jaira cannot tell for sure (no record, and no answer, no board or an unreadable ticket file) is filed by its text, as before this ticket (decision teamlead 2026-12-25)."
+hunt-verdict: "pass: four hunts, their findings fixed; since then only the dist build changed, no further hunt by decision (teamlead 2026-12-25)"
+test-verdict: "pass: npm test green, a second npm run build leaves no diff; the rest as in round 5, no code changed"
+round: 8
 back-from: review
 back-by: lane
-back-count: 1
-review-verdict: "send-back: core/web/ui/dist is stale, the CI job web-dist fails; the Overview tab and the filing by sender themselves show no defect"
-review-round: 6
+back-count: 2
+review-verdict: "accept: the committed dist is exactly what the sources build, the blocker of the last review is closed; no new defect in the delta"
+review-round: 7
 review-verdict-gaps: |-
-  blocker: core/web/ui/dist is stale - the page of jaira web bundles hooks/texts.ts, which this change edits (tabReports, reading, noRoomReports gone), and dist was not rebuilt; the CI job web-dist (ci.yaml:76) fails on the pull request. Fix: npm ci && npm run build in core/web/ui, commit dist
   note: limit: a report whose sender jaira cannot tell for sure (no record, and no answer, no board or an unreadable ticket file) is filed by its text, as before this ticket (decision teamlead 2026-12-25).
+  note: edge: core/mod/builtin/jaira-cockpit/hooks/register.tsx:278 (isTakenUp) - the first start line of a session is taken without asking jaira, so a session begun with "/jaira-worker resume" carries RESUME, and its reports without a status line are filed under a ticket that does not exist until a start line with a real ticket follows; fix: ask isTicket for the first line too, and decide what holds when jaira gives no answer.
 review-check: |-
   1. Start a new Claude Code session with this branch's cockpit in a repository with a jaira board.
   2. Press Overview in the band above the prompt. You see one line: Queue, Log, Workers, Reports, and Close at the right.
@@ -49,7 +47,8 @@ review-check: |-
   5. Press Back to list. The list of tickets is back.
   6. Close the Overview and type /cockpit report. The Overview opens on Reports.
   7. Look at a worker's report that writes about another ticket and has no line starting 'jaira:'. It stands under the ticket of the worker that sent it.
-  8. In core/web/ui run: npm ci && npm run build && git status --short dist. The last command prints nothing.
+  8. In core/web/ui run: npm ci && npm run build && git status --short dist. The last command, git status, prints nothing.
+question: ""
 ---
 
 # Cockpit: Reports ist ein Reiter im Overview, und jeder Bericht steht beim Ticket seines Workers
@@ -140,3 +139,14 @@ review-check: |-
 - **2026-12-25 01:03 · Sascha** — review: blocker: core/web/ui/dist is stale - the page of jaira web bundles hooks/texts.ts, which this change edits (tabReports, reading, noRoomReports gone), and dist was not rebuilt; the CI job web-dist (ci.yaml:76) fails on the pull request. Fix: npm ci && npm run build in core/web/ui, commit dist
 - **2026-12-25 01:04 · Sascha** — decision (teamlead 2026-12-25): rebuild dist, commit, push, then straight to signoff; no new hunt, the new review only reads that dist matches (npm run build leaves no diff).
 - **2026-12-25 01:05 · Sascha** — Fix round 5: only core/web/ui/dist rebuilt, npm ci && npm run build; no source changed.
+- **2026-12-25 01:05 · Sascha** — waiting: second review (new agent in its own tab, only the dist build) since 01:05
+- **2026-12-25 01:08 · Sascha** — review: delta checks at 3367ff277: clean build in a scratch copy identical to the committed dist; page tests 129 of 129; go test core/web, core/release, core/shipped and shipped-history --check green. The cockpit's own tests were not run again: no cockpit source changed since b822b3c90.
+- **2026-12-25 01:08 · Sascha** — review: done at 3367ff277
+- **2026-12-25 01:09 · Sascha** — question: signoff refuses the ticket: the last bug hunt is at a37f15cb4, and hunted files were committed after it (fix round 4 e4cfee119, the merge b822b3c90, the dist build). The teamlead decided on 2026-12-25 against a new hunt; the gate does not know that. The review is finished with accept, all four fields are written.
+1. (recommended) Run a follow-up /jaira-role-bughunt WNVF8M over a37f15cb4..HEAD, then jaira move WNVF8M --to signoff: the gate passes by its own rule; costs one more round of an agent.
+2. A person runs jaira move WNVF8M --to signoff --force: at once, but fix round 4 stays without a hunt; the review of b822b3c90 has read it.
+- **2026-12-25 01:09 · Sascha** — question to the teamlead: review accepts, but the move into signoff is refused: the last hunt is at a37f15cb4, e4cfee119 came after it. The review also names one edge (register.tsx:278, the first start line is taken without asking jaira: '/jaira-worker resume' carries RESUME). 1. (Recommended) fix the edge, then one follow-up hunt over both, short review, signoff: closes the edge as Alex asked and satisfies the gate; about four more agent and test runs. 2. Only the follow-up hunt at HEAD, the edge stays a note: shorter, one open edge at signoff. 3. A person moves it with --force: fastest, e4cfee119 stays unhunted.
+- **2026-12-25 01:10 · Sascha** — decision (teamlead 2026-12-25): option 1. Fix the edge register.tsx:278 (the first start line counts as a ticket only when it is one, as the later ones already do), then one follow-up hunt over e4cfee119 and this fix, a short review, signoff. This takes back my word against a new hunt: the code changed after the last one. No --force.
+- **2026-12-25 01:10 · Sascha** — Fix round 6: the first start line is dropped only where jaira says there is no such ticket; without an answer it stands, as before - else a worker would lose its record whenever jaira is slow at its start. A later line and a word of a name still need jaira to show the ticket. One function gives the three answers (register.tsx isTicket).
+- **2026-12-25 01:10 · Sascha** — waiting: test groups of fix round 6 (five background runs) since 01:10
+- **2026-12-25 01:15 · Sascha** — critique, round 6: only the fix read; one function with three answers, each caller says in one place what no answer means. Nothing to change.
