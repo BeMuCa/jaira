@@ -353,7 +353,11 @@ stops stops the push: report what stopped it and push nothing.
    it is not yours alone.
 3. **Run the full suite once, and every other gate CI runs.** Read them off
    the repository — its CI workflow, task runner and instructions — never from
-   memory; in Go that is `go test ./... -race -count=1`. A generated file or
+   memory; in Go that is `go test ./... -race -count=1`. Start each heavy one
+   as `jaira queue run --as suite <command>` (`--as build` for a build), in
+   the background: it starts when the machine has room, exit code unchanged,
+   and says how long it waits; leave it in the queue, and push only with its
+   result. A generated file or
    checksum list that has to change with the code is the gate nobody
    remembers; one local run names it. Under `tests: affected`
    (`jaira roles list --json`) this is the one place the full suite runs: the
