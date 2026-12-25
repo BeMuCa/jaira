@@ -265,8 +265,8 @@ default.
 `model_source`; `jaira roles list --json` carries `<kind>_model`, `<kind>_effort`
 and `<kind>_model_source` for all four. A line that names no kind or no model is
 ignored, an effort that is none is dropped, and `jaira validate` warns of both
-(`bad_models`), in either place, as the settings screen does. Which model worked
-a lane is on the ticket as the note
+(`bad_models`), in either place, as the settings screen does, and of a
+`settings.json` that does not parse. Which model worked a lane is on the ticket as the note
 `worked: <lane> on <model> <effort> (by jaira move)`, left by `jaira move
 --executed-by` on the way out of an agent's lane.
 

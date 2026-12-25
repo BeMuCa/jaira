@@ -110,6 +110,9 @@ because capture is meant to be cheap. Use --strict to fail on those too.`,
 			noteModels(settings.BoardModelsPath(s.Root), badModels)
 			_, badModels = settings.Load().MachineModels()
 			noteModels(settings.Path(), badModels)
+			if why := settings.LoadProblem(); why != "" {
+				noteModels(settings.Path(), []string{why})
+			}
 
 			problems = append(problems, invalidNames(s.Root)...)
 

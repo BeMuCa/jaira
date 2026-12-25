@@ -354,6 +354,9 @@ func (s *settingsScreen) readModels(cur settings.Settings) {
 	}
 	s.machineModels, bad = cur.MachineModels()
 	note("settings.json", bad)
+	if why := settings.LoadProblem(); why != "" {
+		note("settings.json", []string{why})
+	}
 }
 
 // editKey drives the number while it is open: digits type, backspace takes

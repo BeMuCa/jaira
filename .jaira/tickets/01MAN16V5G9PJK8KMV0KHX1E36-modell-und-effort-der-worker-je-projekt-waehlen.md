@@ -20,7 +20,7 @@ related: []
 follows: 01M658C7SP4V29E95574CXH98W
 commits: []
 created-at: 2026-12-24T22:02:09Z
-updated-at: 2026-12-25T01:00:47Z
+updated-at: 2026-12-25T01:15:57Z
 updated-by: Sascha
 claimed-by: NVV6MG-1829492
 claimed-at: 2026-12-25T00:44:10Z
@@ -34,10 +34,10 @@ review-gaps: |-
   note: limit: enter or m on a value written by hand that is not one of the steps removes that entry; the row's text says other values are written by hand
   note: limit: .jaira/models is read in the ticket's own worktree, so a branch made before the file was committed starts its agents without it; docs/COMMANDS.md says so
 test-verdict: "pass: after the merge with 1fc9f590b the affected tests are green (core/settings, core/shipped, wintrap, core/role Spawn|Chat and Model|Shipped|Skill|Role|Install, internal/tui Settings|NewTickets, internal/cli Move, ForLane|Roles|Brief|JSON|Validate); DoD 1-7 and 9 checked in the tree; two scratch projects: 'worker sonnet high' in one gives its worker sonnet, the other keeps the account default; a flag as model name and an unreadable file give the account default and a bad_models warning; four writers at once all land; claude --model sonnet --effort high starts on claude-sonnet-5-6. Not run: the whole suite (tests: affected), it is due before the pull request. DoD 8, a real worker tab, is the person's"
-hunt-verdict: "pass: stop-after-fix, no hunt in this round; four hunts before, last bughunt done at 5eda67c5e, every finding of theirs fixed"
-round: 6
-back-from: signoff
-back-by: person
+hunt-verdict: "fail: bughunt done at fc79b81d3, 1 change (edge): three forms JSON decoding drops are not reported"
+round: 7
+back-from: testing
+back-by: lane
 back-count: 1
 stop-after-fix: ""
 review-verdict: "accept: the diff meets the definition of done and no blocker was found; point 8, a real worker tab on sonnet, is left for the person"
@@ -147,3 +147,8 @@ review-check: "1. Open a tab in Herdr. Build this branch into a folder of its ow
 - **2026-12-25 01:00 · Sascha** — stop-after-fix cleared by the worker 2026-12-25: the fix of the review's edge is about 190 changed lines and rewrites how both places are read, too big for a lean round; it gets its own hunt and a new review
 - **2026-12-25 01:00 · Sascha** — optimize: one readEntry now reads both places, the two copies of the checks are gone; nothing else to remove
 - **2026-12-25 01:00 · Sascha** — testing: after the review's edge, green: core/settings, core/release, wintrap, the shipped-files check, internal/cli ForLane|Roles|Validate, internal/tui Settings|NewTickets. Only comments and one line break in the docs changed after that run, vet and gofmt clean
+- **2026-12-25 01:00 · Sascha** — waiting: bug hunt round 5 (subagent of this session) since 01:00
+- **2026-12-25 01:08 · Sascha** — bughunt: change: core/settings/models.go:84 (MachineModels), reached from internal/cli/validate.go:111 - class: an entry under models in settings.json that JSON decoding drops never reaches the new check, so it does not count and nobody says so; three forms: an unknown field in the long form ({"worker":{"model":"sonnet","efort":"high"}} runs without effort), a kind named twice ({"worker":"sonnet","worker":"opus"} takes the last, while .jaira/models takes the first and warns), and a settings.json that fails to load as a whole (trailing comma, or "chat-model":5 beside it), where Load returns empty settings and every kind falls to the account default; edge, no blocker: only the bad_models warning is missing; ran: jaira validate --strict in a scratch HOME with each file (exit 0, no settings.json line), jaira roles list --json (worker_effort empty; worker_model opus; worker_model empty)
+- **2026-12-25 01:08 · Sascha** — hunt report: 1 finding, 1 change (edge, no blocker), as a note on HX1E36 | read as a diff since 5eda67c5e with the functions around it: models.go, settings.go, validate.go, roles.go, flow.go, tickets.go, tui/settings.go, spawn.sh and the role texts, the merge of feat/wctrbp included; no new file, so none read whole | not checked: the test suites of the merged state, my run was stopped unfinished after 6 minutes on a full machine; spawn.sh was read, not run against a live Herdr; test files and shipped.sha256 not read line by line
+- **2026-12-25 01:08 · Sascha** — bughunt: done at fc79b81d3 - 1 finding (1 change, 0 pre-existing) in 23 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/CXH98W.md core/release/notes/HX1E36.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/spawnmodel_test.go core/settings/models.go core/settings/models_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 docs/AGENTS.md docs/COMMANDS.md internal/cli/flow.go internal/cli/jsonget_test.go internal/cli/models_test.go internal/cli/roles.go internal/cli/tickets.go internal/cli/validate.go internal/tui/settings.go internal/tui/settings_test.go
+- **2026-12-25 01:15 · Sascha** — testing: an unknown field, a kind named twice and a settings.json that does not load are reported now; green: core/settings whole, core/release, wintrap, the shipped-files check, internal/cli ForLane|Roles|Validate, internal/tui Settings|NewTickets

@@ -735,19 +735,35 @@ func Path() string {
 // person's preferences, and refusing to open a board over it would trade a
 // small annoyance for a total one.
 func Load() Settings {
-	var s Settings
+	s, _ := load()
+	return s
+}
+
+// LoadProblem says why Load takes nothing from the file that is there, or "".
+func LoadProblem() string {
+	if _, err := load(); err != nil {
+		return fmt.Sprintf("cannot be read, so no setting in it applies: %v", err)
+	}
+	return ""
+}
+
+func load() (Settings, error) {
 	path := Path()
 	if path == "" {
-		return s
+		return Settings{}, nil
 	}
 	b, err := os.ReadFile(path)
+	if os.IsNotExist(err) || err == nil && strings.TrimSpace(string(b)) == "" {
+		return Settings{}, nil
+	}
+	var s Settings
+	if err == nil {
+		err = json.Unmarshal(b, &s)
+	}
 	if err != nil {
-		return s
+		return Settings{}, err
 	}
-	if err := json.Unmarshal(b, &s); err != nil {
-		return Settings{}
-	}
-	return s
+	return s, nil
 }
 
 // Update changes the settings file with change and returns what it now holds.

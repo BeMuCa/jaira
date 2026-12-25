@@ -1,9 +1,9 @@
 package settings
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -85,19 +85,32 @@ func (s Settings) MachineModels() (Models, []string) {
 	if len(s.Models) == 0 {
 		return nil, nil
 	}
-	var raw map[string]json.RawMessage
-	if json.Unmarshal(s.Models, &raw) != nil {
+	// Read entry by entry and not into a map, which would drop a kind named
+	// twice without a word.
+	dec := json.NewDecoder(bytes.NewReader(s.Models))
+	if open, _ := dec.Token(); open != json.Delim('{') {
 		return nil, []string{`"models" is no object, as in {"worker": "sonnet high"}; no entry applies`}
 	}
-	m := Models{}
+	m, seen := Models{}, map[string]bool{}
 	var bad []string
-	for _, key := range slices.Sorted(maps.Keys(raw)) {
+	for dec.More() {
+		name, _ := dec.Token()
+		key, _ := name.(string)
+		var raw json.RawMessage
+		if err := dec.Decode(&raw); err != nil {
+			return m, append(bad, err.Error())
+		}
 		var words []string
 		var short string
 		var long AgentModel
-		if json.Unmarshal(raw[key], &short) == nil {
+		if json.Unmarshal(raw, &short) == nil {
 			words = strings.Fields(short)
-		} else if json.Unmarshal(raw[key], &long) == nil {
+		} else if json.Unmarshal(raw, &long) == nil {
+			strict := json.NewDecoder(bytes.NewReader(raw))
+			strict.DisallowUnknownFields()
+			if strict.Decode(new(AgentModel)) != nil {
+				bad = append(bad, key+` has a field that is neither "model" nor "effort"; that field is ignored`)
+			}
 			words = []string{long.Model}
 			if long.Effort != "" {
 				words = append(words, long.Effort)
@@ -107,6 +120,11 @@ func (s Settings) MachineModels() (Models, []string) {
 		if say != "" {
 			bad = append(bad, say)
 		}
+		if seen[key] {
+			bad = append(bad, key+" is named twice; the last entry counts")
+		}
+		seen[key] = true
+		delete(m, key)
 		if e.Model != "" {
 			m[key] = e
 		}

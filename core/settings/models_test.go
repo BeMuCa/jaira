@@ -114,12 +114,16 @@ func TestModelsOfAnyShapeKeepTheOtherSettings(t *testing.T) {
 	}{
 		{`"sonnet"`, "account default", []string{"is no object"}},
 		{`[1]`, "account default", []string{"is no object"}},
-		{`{"worker": 3, "strong": {"model": 4}}`, "account default", []string{"strong takes a model", "worker takes a model"}},
+		{`{"worker": 3, "strong": {"model": 4}}`, "account default", []string{"worker takes a model", "strong takes a model"}},
 		{`{"worker": "sonnet high", "strong": 1}`, "sonnet high", []string{"strong takes a model"}},
 		{`{"worker": "claude sonnet high"}`, "account default", []string{"worker takes a model"}},
 		{`{"worker": {"effort": "high"}}`, "account default", []string{"no model name"}},
 		{`{"worker": "haiku hihg", "wroker": "opus"}`, "haiku", []string{`"hihg" is no effort`, `"wroker" is none of`}},
 		{`{"worker": {"model": "haiku", "effort": "low"}}`, "haiku low", nil},
+		{`{"worker": {"model": "sonnet", "efort": "high"}}`, "sonnet", []string{"neither"}},
+		{`{"worker": "sonnet", "worker": "opus"}`, "opus", []string{"named twice; the last"}},
+		{`{"worker": "sonnet", "worker": 3}`, "account default", []string{"worker takes a model", "named twice"}},
+		{`{}`, "account default", nil},
 	} {
 		home := t.TempDir()
 		t.Setenv("JAIRA_HOME", home)
@@ -221,5 +225,26 @@ func TestSetMachineModelKeepsTheOthers(t *testing.T) {
 	one.SetMachineModel("strong", settings.AgentModel{})
 	if one.Models != nil {
 		t.Errorf("the last entry taken out leaves %s", one.Models)
+	}
+}
+
+// A settings.json that does not load as a whole says so; one that is missing or
+// empty is no problem.
+func TestLoadProblem(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	t.Setenv("JAIRA_HOME", filepath.Dir(path))
+	if why := settings.LoadProblem(); why != "" {
+		t.Errorf("no file: %q", why)
+	}
+	for content, bad := range map[string]bool{
+		"": false, " \n": false, `{"models":{"worker":"sonnet"}}`: false,
+		`{"models":{"worker":"sonnet"},}`: true, `{"chat-model":5,"models":{"worker":"sonnet"}}`: true,
+	} {
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if why := settings.LoadProblem(); (why != "") != bad {
+			t.Errorf("%q: %q", content, why)
+		}
 	}
 }

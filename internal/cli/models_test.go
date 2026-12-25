@@ -86,6 +86,12 @@ func TestRolesListAndValidateReadTheBoardModels(t *testing.T) {
 	if out, _ = runCLI(t, dir, "validate"); !strings.Contains(out, `"hihg" is no effort`) {
 		t.Errorf("validate does not name the bad entry of settings.json:\n%s", out)
 	}
+	if err := os.WriteFile(filepath.Join(os.Getenv("JAIRA_HOME"), "settings.json"), []byte(`{"models":{},}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, _ = runCLI(t, dir, "validate"); !strings.Contains(out, "no setting in it applies") {
+		t.Errorf("validate does not name a settings.json that does not parse:\n%s", out)
+	}
 }
 
 // A move out of an agent's lane that says what worked it leaves a note; a move
