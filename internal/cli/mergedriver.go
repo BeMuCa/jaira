@@ -132,10 +132,16 @@ func ensureMergeDriver(root string) (installed bool, err error) {
 // have claimed union too, which git check-attr confirms.
 var tagsUnionLine = fmt.Sprintf("/%s merge=union\n", tag.FileName)
 
+// lanesEOLLine keeps the lane files LF in every clone. Git on Windows checks
+// text out with CRLF by default, and jaira tells a lane it shipped from one a
+// person edited byte by byte: with CRLF every lane would count as edited and
+// 'jaira update --lanes' would leave it behind for good.
+const lanesEOLLine = "lanes/* text eol=lf\n"
+
 // writeGitAttributes points the committed attributes file at the driver, so a
 // teammate's clone knows which files want structural merging.
 //
-// The two lines are checked for separately. A board set up before the tag
+// The lines are checked for separately. A board set up before the tag
 // registry existed already names the ticket driver, and a single "is anything
 // configured" test would leave it without the union line for good.
 func writeGitAttributes(s *ticket.Store) (changed bool, err error) {
@@ -144,11 +150,12 @@ func writeGitAttributes(s *ticket.Store) (changed bool, err error) {
 	header := "# Ticket files are merged field by field by the jaira merge driver.\n" +
 		"# Without it, two people moving the same ticket collide on the status line.\n" +
 		"# The tag registry is one line per tag, so union — keeping both sides — is\n" +
-		"# always right there.\n"
+		"# always right there.\n" +
+		"# Lane files stay LF everywhere: jaira compares them byte by byte.\n"
 
 	existing, readErr := os.ReadFile(path)
 	if readErr != nil {
-		if err := os.WriteFile(path, []byte(header+want+tagsUnionLine), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte(header+want+tagsUnionLine+lanesEOLLine), 0o644); err != nil {
 			return false, err
 		}
 		return true, nil
@@ -172,8 +179,11 @@ func writeGitAttributes(s *ticket.Store) (changed bool, err error) {
 	if !strings.Contains(body, "merge="+mergeDriverName) {
 		missing += want
 	}
-	if !strings.Contains(body, tagsUnionLine) {
-		missing += tagsUnionLine
+	// Without its line ending: a clone on Windows holds this file with CRLF.
+	for _, line := range []string{tagsUnionLine, lanesEOLLine} {
+		if !strings.Contains(body, strings.TrimSuffix(line, "\n")) {
+			missing += line
+		}
 	}
 	if missing == "" {
 		return false, nil

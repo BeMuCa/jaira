@@ -229,15 +229,26 @@ func Probe(root string) (inRepo, ignored bool) {
 // repository) is an error, never "not ignored". Ignored, by contrast, only
 // says whether jaira's own entry is written.
 func GitIgnores(root, path string) (by string, err error) {
-	cmd := exec.Command("git", "-C", root, "check-ignore", "-v", path)
+	// -z goes with --stdin only.
+	cmd := exec.Command("git", "-C", root, "check-ignore", "-v", "-z", "--stdin")
+	cmd.Stdin = strings.NewReader(path + "\x00")
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	var exit *exec.ExitError
 	switch {
 	case err == nil:
-		by, _, _ = strings.Cut(strings.TrimSpace(string(out)), "\t")
-		return by, nil
+		// -z: source, line, pattern and path, each ended by a NUL. The last
+		// rule that matches decides, and -v names it also when it is a
+		// negation, which un-ignores the path.
+		f := strings.Split(string(out), "\x00")
+		if len(f) < 4 {
+			return "", fmt.Errorf("git check-ignore: cannot read %q", out)
+		}
+		if strings.HasPrefix(f[2], "!") {
+			return "", nil
+		}
+		return f[0] + ":" + f[1] + ":" + f[2], nil
 	case errors.As(err, &exit) && exit.ExitCode() == 1:
 		return "", nil
 	}

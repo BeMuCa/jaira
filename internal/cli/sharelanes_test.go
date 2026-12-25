@@ -34,14 +34,16 @@ func commitBoard(t *testing.T, dir string) {
 	gitRun(t, dir, "commit", "--quiet", "-m", "share jaira board")
 }
 
+// cloneOf clones as git on Windows does by default, which checks text files
+// out with CRLF.
 func cloneOf(t *testing.T, origin string) string {
 	t.Helper()
 	clone := filepath.Join(t.TempDir(), "clone")
-	gitRun(t, filepath.Dir(clone), "clone", "--quiet", origin, clone)
+	gitRun(t, filepath.Dir(clone), "clone", "--quiet", "-c", "core.autocrlf=true", origin, clone)
 	return clone
 }
 
-// lanesOf is what 'jaira lanes' says there, less the paths of the files.
+// lanesOf is what 'jaira lanes' says there, less where the files are.
 func lanesOf(t *testing.T, dir string) string {
 	t.Helper()
 	out, err := runCLI(t, dir, "lanes", "--json")
@@ -57,11 +59,14 @@ func lanesOf(t *testing.T, dir string) string {
 	if len(p.Lanes) == 0 {
 		t.Fatalf("no lanes:\n%s", out)
 	}
+	for _, l := range p.Lanes {
+		delete(l, "source")
+	}
 	b, err := json.Marshal(p.Lanes)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strings.ReplaceAll(string(b), dir, "")
+	return string(b)
 }
 
 // laneFiles is every file of the board's lane directory with its content.
@@ -303,7 +308,7 @@ func TestShareNamesLaneFilesGitDoesNotTake(t *testing.T) {
 // Two lane files left out for two reasons each get their own.
 func TestShareGivesEachLaneFileItsReason(t *testing.T) {
 	dir := privateBoard(t)
-	mustWrite(t, filepath.Join(dir, ".gitignore"), []byte(".jaira/lanes/backlog.md\n"))
+	mustWrite(t, filepath.Join(dir, ".gitignore"), []byte("*.md\n!.jaira/**/*.md\n.jaira/lanes/backlog.md\n"))
 	review := filepath.Join(dir, ".jaira", "lanes", "review.md")
 	target := filepath.Join(t.TempDir(), "review.md")
 	if err := os.Rename(review, target); err != nil {
@@ -313,7 +318,7 @@ func TestShareGivesEachLaneFileItsReason(t *testing.T) {
 		t.Skipf("no symbolic links here: %v", err)
 	}
 	out, err := runCLI(t, dir, "share")
-	if err != nil || !strings.Contains(out, "backlog.md (ignored by .gitignore:1:") || !strings.Contains(out, "review.md ('git add' does not") {
+	if err != nil || !strings.Contains(out, "backlog.md (ignored by .gitignore:3:") || !strings.Contains(out, "review.md ('git add' does not") {
 		t.Errorf("share: %v\n%s", err, out)
 	}
 }
