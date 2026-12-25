@@ -21,6 +21,7 @@ type reapRig struct {
 	shown                   string // what 'jaira show AB12CD --json' answers; absent: not found
 	lanes                   string // what 'jaira -C <dir> lanes --json' answers
 	labels                  string // the label of each pane's tab, a file per pane
+	sshcfg                  string // what ssh reads instead of ~/.ssh/config
 	docker                  string // docker.ps and docker.inspect answer the docker stub; docker.down makes it fail
 	env                     []string
 }
@@ -60,7 +61,11 @@ func newReapRig(t *testing.T) *reapRig {
 	r.scripts = filepath.Join(r.scripts, "jaira-dispatcher", "scripts")
 
 	bin := filepath.Join(tmp, "bin")
+	r.sshcfg = filepath.Join(tmp, "ssh_config")
+	r.write(t, r.sshcfg, "")
 	stubs := map[string]string{
+		// The real ssh on a config of the rig's own: ~/.ssh is never read.
+		"ssh": sshStub(r.sshcfg),
 		// A pane per tab create, numbered; its tab is t<pane>, and the tab's
 		// label is kept in labels/<pane>, its agent's state, idle unless
 		// said otherwise, in labels/<pane>.status.
