@@ -20,7 +20,7 @@ related: []
 follows: 01MAMHS19TA0PY979EXJRQ4TKC
 commits: []
 created-at: 2026-12-24T19:14:08Z
-updated-at: 2026-12-25T00:38:50Z
+updated-at: 2026-12-25T00:57:09Z
 updated-by: Sascha
 claimed-by: NVV6MG-3636879
 claimed-at: 2026-12-24T23:24:38Z
@@ -158,3 +158,7 @@ DoD 9 and 10 are the person's; Alex allowed to go on without them, leave them un
 - **2026-12-25 00:24 · Sascha** — master 1fc9f590b merged at 16a2c4628 (register.tsx: our result shape with a note, master's onHost with the forge; dist rebuilt). Green: npm test, go vet, go test core/pr bgrun selfupdate shipped release web mod move, internal/cli (selected), shipped-history. Red at load 18 and not settled: core/role (10 min limit, server tests running) and the cockpit's tests (8 times a 5 s limit, one speed test, board.test.ts not through in 10 min).
 - **2026-12-25 00:24 · Sascha** — waiting: the two red suites once more, split in 5 parts through heavy (background run of this session) since 00:24; after them the teamlead's word for the final merges
 - **2026-12-25 00:38 · Sascha** — teamlead 2026-12-25: feat/wctrbp (6ab2a39f0) goes in now, before it is in master; RQ4TKC and WNVF8M follow. Merged in a side worktree ~/.cache/jaira-n5q921/mrg as d159e7f40 (README.md: both sides kept), because the running tests read this folder; feat/n5q921 is fast-forwarded to it once they end.
+- **2026-12-25 00:43 · Sascha** — feat/wctrbp merged (d159e7f40), shipped.sha256 got the 3 merged cockpit files. Settled: core/role Reap, Server, Forge/Land/PR green in parts, cockpit.test.ts green alone. board.test.ts is slow under load, no hang shown yet: runs now in 4 parts.
+- **2026-12-25 00:43 · Sascha** — waiting: board.test.ts in 4 parts, triage, core/queue settings shipped, core/role and internal/cli parts through heavy (background run of this session) since 00:43; after them final RQ4TKC and WNVF8M from the teamlead
+- **2026-12-25 00:57 · Sascha** — step one done and pushed at af90fc4a4: master 1fc9f590b and feat/wctrbp 6ab2a39f0 are in. All affected tests green, the two red suites too once split: board.test.ts 863 tests in 4 parts, triage 263 (both with 60 s per test instead of 5, in a copy), cockpit.test.ts 86, core/role Reap, Server, Forge/Land/PR/CloseTab/Limit, core/queue settings shipped, internal/cli Queue|Role|Help|Docs. The red before was load, and 3 missing hashes in shipped.sha256 (added).
+- **2026-12-25 00:57 · Sascha** — waiting: feat/rq4tkc and feat/wnvf8m in their final state (teamlead) since 00:57; then merge both, shipped-history --write, dist once, lanes from critique on

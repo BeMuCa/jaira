@@ -10126,7 +10126,7 @@ describe('a decision signed on a phone', () => {
     ['fewer notes than these', { choices: [] }, () => {}, 'read the review\'s notes differently', 'textChanged'],
     ['a choice nobody offers', { choices: [{ ...EDGE, choice: 'merge' }] }, () => {}, 'read the review\'s notes differently', 'textChanged'],
     ['a ticket that waits for nobody here', { ticket: 'ZZZZZZ' }, () => {}, 'not on the list', 'decided'],
-    ['a ticket jaira does not know', {}, w => { w.showExit = { MG677R: 5 } }, 'not on the list', 'decided'],
+    ['a ticket jaira does not find or cannot parse', {}, w => { w.showExit = { MG677R: 5 } }, 'could not be read', 'again'],
     ['a show that hangs', {}, w => { w.hangs = /^jaira show MG677R --json/ }, 'could not be read', 'again'],
     ['a show that fails', {}, w => { w.showExit = { MG677R: 1 } }, 'could not be read', 'again'],
   ]
