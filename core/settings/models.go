@@ -3,6 +3,7 @@ package settings
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -54,28 +55,63 @@ func (m AgentModel) String() string {
 // Models are the models one place names, by kind of agent.
 type Models map[string]AgentModel
 
+// readEntry is one entry of either place: the kind and the words after it,
+// "sonnet" or "sonnet high". What is wrong comes back as a sentence; an entry
+// that then names no model is ignored, an effort that is none is dropped and
+// the model kept.
+func readEntry(key string, words []string) (e AgentModel, bad string) {
+	switch {
+	case !slices.Contains(ModelKeys, key):
+		return e, fmt.Sprintf("%q is none of %s; it is ignored", key, strings.Join(ModelKeys, ", "))
+	case len(words) != 1 && len(words) != 2:
+		return e, fmt.Sprintf("%s takes a model and an optional effort, as in \"sonnet high\"; it is ignored", key)
+	case modelName(words[0]) == "":
+		return e, fmt.Sprintf("%q is no model name; %s is ignored", words[0], key)
+	}
+	e.Model = modelName(words[0])
+	if len(words) == 2 {
+		if e.Effort = effortName(words[1]); e.Effort == "" {
+			bad = fmt.Sprintf("%q is no effort (low, medium, high, xhigh, max); %s runs without one", words[1], e.Model)
+		}
+	}
+	return e, bad
+}
+
 // MachineModels reads the "models" entry of settings.json:
 // {"worker": {"model": "sonnet", "effort": "high"}}, or short
-// {"worker": "sonnet high"}. What has any other shape names nothing.
-func (s Settings) MachineModels() Models {
+// {"worker": "sonnet high"}, and says what is wrong with it, one sentence each,
+// as BoardModels does.
+func (s Settings) MachineModels() (Models, []string) {
+	if len(s.Models) == 0 {
+		return nil, nil
+	}
 	var raw map[string]json.RawMessage
-	_ = json.Unmarshal(s.Models, &raw)
+	if json.Unmarshal(s.Models, &raw) != nil {
+		return nil, []string{`"models" is no object, as in {"worker": "sonnet high"}; no entry applies`}
+	}
 	m := Models{}
-	for key, v := range raw {
-		var e AgentModel
+	var bad []string
+	for _, key := range slices.Sorted(maps.Keys(raw)) {
+		var words []string
 		var short string
-		if json.Unmarshal(v, &short) == nil {
-			if f := strings.Fields(short); len(f) == 1 || len(f) == 2 {
-				e = AgentModel{Model: f[0], Effort: strings.Join(f[1:], "")}
+		var long AgentModel
+		if json.Unmarshal(raw[key], &short) == nil {
+			words = strings.Fields(short)
+		} else if json.Unmarshal(raw[key], &long) == nil {
+			words = []string{long.Model}
+			if long.Effort != "" {
+				words = append(words, long.Effort)
 			}
-		} else if json.Unmarshal(v, &e) != nil {
-			continue
+		}
+		e, say := readEntry(key, words)
+		if say != "" {
+			bad = append(bad, say)
 		}
 		if e.Model != "" {
 			m[key] = e
 		}
 	}
-	return m
+	return m, bad
 }
 
 // SetMachineModel puts m into the "models" entry under key, or takes key out
@@ -123,32 +159,16 @@ func BoardModels(root string) (Models, []string) {
 		if len(f) == 0 {
 			continue
 		}
-		say := func(format string, a ...any) {
-			bad = append(bad, fmt.Sprintf("line %d: ", i+1)+fmt.Sprintf(format, a...))
+		e, say := readEntry(f[0], f[1:])
+		if _, twice := m[f[0]]; twice && e.Model != "" {
+			e, say = AgentModel{}, f[0]+" is named twice; the first line counts"
 		}
-		if !slices.Contains(ModelKeys, f[0]) {
-			say("%q is none of %s; the line is ignored", f[0], strings.Join(ModelKeys, ", "))
-			continue
+		if say != "" {
+			bad = append(bad, fmt.Sprintf("line %d: %s", i+1, say))
 		}
-		if len(f) < 2 || len(f) > 3 {
-			say("%s takes a model and an optional effort, as in \"%s sonnet high\"; the line is ignored", f[0], f[0])
-			continue
+		if e.Model != "" {
+			m[f[0]] = e
 		}
-		if modelName(f[1]) == "" {
-			say("%q is no model name; the line is ignored", f[1])
-			continue
-		}
-		if _, twice := m[f[0]]; twice {
-			say("%s is named twice; the first line counts", f[0])
-			continue
-		}
-		e := AgentModel{Model: f[1]}
-		if len(f) == 3 {
-			if e.Effort = effortName(f[2]); e.Effort == "" {
-				say("%q is no effort (low, medium, high, xhigh, max); %s runs without one", f[2], f[1])
-			}
-		}
-		m[f[0]] = e
 	}
 	return m, bad
 }
@@ -232,6 +252,7 @@ func (s Settings) ModelFor(root, key string) (m AgentModel, source string) {
 	case !slices.Contains(ModelKeys, key):
 		return AgentModel{}, fmt.Sprintf("tier %q is neither strong nor cheap, so no model is set for it", key)
 	}
+	machine, _ := s.MachineModels()
 	var board Models
 	if root != "" {
 		board, _ = BoardModels(root)
@@ -241,19 +262,18 @@ func (s Settings) ModelFor(root, key string) (m AgentModel, source string) {
 		source string
 	}{
 		{board, "from .jaira/models, shared with the board"},
-		{s.MachineModels(), "from settings.json on this machine"},
+		{machine, "from settings.json on this machine"},
 	} {
 		for _, k := range keys {
-			e := place.models[k]
-			name := modelName(e.Model)
-			if name == "" {
+			e, ok := place.models[k]
+			if !ok {
 				continue
 			}
 			src := place.source
 			if k != keys[0] {
 				src += ", as the worker"
 			}
-			return AgentModel{Model: name, Effort: effortName(e.Effort)}, src
+			return e, src
 		}
 	}
 	return AgentModel{}, "nothing configured"

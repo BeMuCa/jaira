@@ -164,15 +164,17 @@ type settingsScreen struct {
 	board         string
 	newTickets    *newTicketsScreen
 	newTicketsErr string
-	// models is settings.json as it stands and boardModels the project's
-	// .jaira/models, for the four model rows; modelsBad is what is wrong with
-	// the latter. modelErr is what went wrong saving the last step, and
-	// modelErrKey the agent whose row it belongs under.
-	models      settings.Settings
-	boardModels settings.Models
-	modelsBad   []string
-	modelErr    string
-	modelErrKey string
+	// models is settings.json as it stands, machineModels what it names and
+	// boardModels what the project's .jaira/models names, for the four model
+	// rows; modelsBad is what is wrong with either. modelErr is what went
+	// wrong saving the last step, and modelErrKey the agent whose row it
+	// belongs under.
+	models        settings.Settings
+	machineModels settings.Models
+	boardModels   settings.Models
+	modelsBad     []string
+	modelErr      string
+	modelErrKey   string
 }
 
 func newSettingsScreen(root, board string) *settingsScreen {
@@ -319,7 +321,8 @@ func (s *settingsScreen) stepModel(key string, machine bool) string {
 	switch {
 	case machine:
 		_, err = settings.Update(func(cur *settings.Settings) {
-			cur.SetMachineModel(key, nextModelChoice(cur.MachineModels()[key]))
+			now, _ := cur.MachineModels()
+			cur.SetMachineModel(key, nextModelChoice(now[key]))
 		})
 	case s.root == "":
 		return settingsActionNone
@@ -338,10 +341,19 @@ func (s *settingsScreen) stepModel(key string, machine bool) string {
 // readModels takes the models of the project and of this machine from the files
 // as they are now.
 func (s *settingsScreen) readModels(cur settings.Settings) {
-	s.models = cur
-	if s.root != "" {
-		s.boardModels, s.modelsBad = settings.BoardModels(s.root)
+	s.models, s.modelsBad = cur, nil
+	note := func(where string, bad []string) {
+		for _, b := range bad {
+			s.modelsBad = append(s.modelsBad, where+" "+b)
+		}
 	}
+	var bad []string
+	if s.root != "" {
+		s.boardModels, bad = settings.BoardModels(s.root)
+		note(".jaira/models", bad)
+	}
+	s.machineModels, bad = cur.MachineModels()
+	note("settings.json", bad)
 }
 
 // editKey drives the number while it is open: digits type, backspace takes
@@ -510,7 +522,7 @@ func (s *settingsScreen) render(width, height int) string {
 		}
 		if e.key == settings.ModelOrchestrator {
 			for _, bad := range s.modelsBad {
-				sb.WriteString(styErr.Render(truncate("      .jaira/models "+bad, w)) + "\n")
+				sb.WriteString(styErr.Render(truncate("      "+bad, w)) + "\n")
 			}
 		}
 		if e.action == settingsActionModel && s.modelErr != "" && e.key == s.modelErrKey {
@@ -544,7 +556,7 @@ func (s *settingsScreen) modelPlaces(key string) string {
 		}
 		return "none"
 	}
-	return "project: " + say(s.boardModels) + " · this machine: " + say(s.models.MachineModels())
+	return "project: " + say(s.boardModels) + " · this machine: " + say(s.machineModels)
 }
 
 // logbookValue is the logbook-days row's value: the number being typed while

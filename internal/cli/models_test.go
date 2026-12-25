@@ -80,6 +80,12 @@ func TestRolesListAndValidateReadTheBoardModels(t *testing.T) {
 	if !strings.Contains(out, `line 2: "x;rm" is no model name`) {
 		t.Errorf("validate does not name the bad line:\n%s", out)
 	}
+	if err := os.WriteFile(filepath.Join(os.Getenv("JAIRA_HOME"), "settings.json"), []byte(`{"models":{"cheap":"haiku hihg"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, _ = runCLI(t, dir, "validate"); !strings.Contains(out, `"hihg" is no effort`) {
+		t.Errorf("validate does not name the bad entry of settings.json:\n%s", out)
+	}
 }
 
 // A move out of an agent's lane that says what worked it leaves a note; a move

@@ -108,12 +108,18 @@ func TestModelsRejectBadValues(t *testing.T) {
 // A "models" of the wrong shape costs none of the settings beside it, and the
 // short form reads like a line of .jaira/models.
 func TestModelsOfAnyShapeKeepTheOtherSettings(t *testing.T) {
-	for _, c := range []struct{ models, want string }{
-		{`"sonnet"`, "account default"},
-		{`[1]`, "account default"},
-		{`{"worker": 3, "strong": {"model": 4}}`, "account default"},
-		{`{"worker": "sonnet high", "strong": 1}`, "sonnet high"},
-		{`{"worker": {"model": "haiku", "effort": "low"}}`, "haiku low"},
+	for _, c := range []struct {
+		models, want string
+		says         []string
+	}{
+		{`"sonnet"`, "account default", []string{"is no object"}},
+		{`[1]`, "account default", []string{"is no object"}},
+		{`{"worker": 3, "strong": {"model": 4}}`, "account default", []string{"strong takes a model", "worker takes a model"}},
+		{`{"worker": "sonnet high", "strong": 1}`, "sonnet high", []string{"strong takes a model"}},
+		{`{"worker": "claude sonnet high"}`, "account default", []string{"worker takes a model"}},
+		{`{"worker": {"effort": "high"}}`, "account default", []string{"no model name"}},
+		{`{"worker": "haiku hihg", "wroker": "opus"}`, "haiku", []string{`"hihg" is no effort`, `"wroker" is none of`}},
+		{`{"worker": {"model": "haiku", "effort": "low"}}`, "haiku low", nil},
 	} {
 		home := t.TempDir()
 		t.Setenv("JAIRA_HOME", home)
@@ -126,6 +132,16 @@ func TestModelsOfAnyShapeKeepTheOtherSettings(t *testing.T) {
 		}
 		if m, _ := s.ModelFor("", "worker"); m.String() != c.want {
 			t.Errorf("%s: worker %q, want %q", c.models, m, c.want)
+		}
+		_, bad := s.MachineModels()
+		if len(bad) != len(c.says) {
+			t.Errorf("%s: reported %q, want %q", c.models, bad, c.says)
+		} else {
+			for i, say := range c.says {
+				if !strings.Contains(bad[i], say) {
+					t.Errorf("%s: reported %q, want %q", c.models, bad[i], say)
+				}
+			}
 		}
 		// Another setting written: what was typed by hand is still there.
 		got, err := settings.Update(func(cur *settings.Settings) { cur.Dispatch = "worker" })
