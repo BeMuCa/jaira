@@ -19,7 +19,7 @@ related: []
 follows: 01MAMHS19TA0PY979EXJRQ4TKC
 commits: []
 created-at: 2026-12-24T21:28:05Z
-updated-at: 2026-12-25T01:15:51Z
+updated-at: 2026-12-25T01:41:46Z
 updated-by: Sascha
 claimed-by: NVV6MG-2354976
 claimed-at: 2026-12-25T01:06:28Z
@@ -28,12 +28,12 @@ outcome-why: "Reports looked like a tab and opened a second window, and two repo
 outcome-resolves: "Tab, 80 columns, all paths, the two messages and the findings of the hunts are tested. Limit by decision: a sender jaira cannot tell for sure goes by the text. Open: a person looks at the four tabs."
 review-summary: "none"
 review-gaps: "note: limit: a report whose sender jaira cannot tell for sure (no record, and no answer, no board or an unreadable ticket file) is filed by its text, as before this ticket (decision teamlead 2026-12-25)."
-hunt-verdict: "pass: four hunts, their findings fixed; since then only the dist build changed, no further hunt by decision (teamlead 2026-12-25)"
-test-verdict: "pass: npm test green, a second npm run build leaves no diff; the rest as in round 5, no code changed"
-round: 8
-back-from: review
+hunt-verdict: "fail: bughunt done at f06483bb8, 2 change, both blockers: asking jaira at the first start line costs a real worker its record"
+test-verdict: "pass: affected groups green on f06483bb8"
+round: 9
+back-from: testing
 back-by: lane
-back-count: 2
+back-count: 1
 review-verdict: "accept: the committed dist is exactly what the sources build, the blocker of the last review is closed; no new defect in the delta"
 review-round: 7
 review-verdict-gaps: |-
@@ -150,3 +150,10 @@ question: ""
 - **2026-12-25 01:10 · Sascha** — Fix round 6: the first start line is dropped only where jaira says there is no such ticket; without an answer it stands, as before - else a worker would lose its record whenever jaira is slow at its start. A later line and a word of a name still need jaira to show the ticket. One function gives the three answers (register.tsx isTicket).
 - **2026-12-25 01:10 · Sascha** — waiting: test groups of fix round 6 (five background runs) since 01:10
 - **2026-12-25 01:15 · Sascha** — critique, round 6: only the fix read; one function with three answers, each caller says in one place what no answer means. Nothing to change.
+- **2026-12-25 01:16 · Sascha** — waiting: follow-up bug hunt over e4cfee119 and the fix (background agent) since 01:16
+- **2026-12-25 01:23 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:281 (isTakenUp, first start line; f06483bb8) with :398 (isTicket) - class: not_found is taken for "there is no such ticket", but jaira answers the same for a real ticket it cannot find here: its ref is not fetched yet (filed in another clone), or its file in this checkout is broken (conflict marker in the frontmatter) or unreadable. Then "/jaira-worker <real id>" as the first line is not taken up, and nothing asks again: the worker counts as a person's session until another start line. It writes no record (missing in the Workers list, its reports have no sure sender), and messages sent to it are sorted as if it were the teamlead: a long instruction arrives cut to a few lines. At a37f15cb4 the first line always stood, so this is new. ran: jaira built from this branch, two scratch clones: jaira show <id> --json in the clone without the ref -> exit 5 not_found, after jaira pull exit 0; conflict marker and chmod 000 -> exit 5 not_found; scratch copy, claude plugin test: with not_found no record, and a 3.9 kB message reaches the worker as 346 characters "[shortened by jaira-cockpit]"; control whole. Read, not run: an interim message ("Next: critique.") on a ticket with no open question would be held back altogether
+- **2026-12-25 01:23 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:280 (await isTicket before carrying is set, called at :4192; f06483bb8) - class: while the first start line waits for jaira show, the session does not yet count as carrying a ticket (carries() false, session.receive :4172 ff.), so whatever arrives meanwhile is treated as sent to a person's session. Example: a teamlead starts a worker and writes to it at once: the message is filed under the ticket in the store and reaches the worker shortened, or with a "question:" line in front. The window is the length of one jaira show: 0.9 s on this board, up to the 15 s limit when jaira hangs; the turn waits as long. At a37f15cb4 the first line was taken up without a wait, so this is new. ran: scratch copy, claude plugin test, a peer message received during the show: 3.9 kB arrives as 346 characters; control, received after the start line: whole
+- **2026-12-25 01:23 · Sascha** — hunt report: 2 findings, both change and blocker by the rule (wrong result), both from f06483bb8 (first start line), notes on WNVF8M; nothing found in e4cfee119 | nothing read whole except by name: read as a diff since a37f15cb4 with the functions around it: register.tsx, board.test.ts; shipped.sha256 holds the hash of today's register.tsx; the two dist files are new to the list but build output: not read, only seen that index.html names the bundle that is there; the other listed files did not change | not checked: a live session, that dist matches a fresh build, the whole test suite. The hunter ran jaira show before the skill was loaded and saw the notes: its eyes were not fresh
+- **2026-12-25 01:24 · Sascha** — bughunt: done at f06483bb8 - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/digest.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/frame.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/phone-overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/sessions.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/WNVF8M.md core/shipped/shipped.sha256 core/web/ui/dist/assets/index-DDV8sZ9w.js core/web/ui/dist/index.html
+- **2026-12-25 01:25 · Sascha** — Fix round 7: the first start line is taken at once again, without asking jaira - the wait and a not_found cost a real worker its record and cut the messages sent to it. The edge is closed where it shows: the receiver passes over a record whose ticket jaira says does not exist, and goes on to the name, then the text (register.tsx senderTicket). A record of a real ticket whose file the receiver cannot read falls to the text too: the limit already decided.
+- **2026-12-25 01:27 · Sascha** — waiting: test groups of fix round 7 (background runs) since 01:27

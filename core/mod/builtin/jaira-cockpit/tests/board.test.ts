@@ -4738,19 +4738,12 @@ describe('the workers of the board', () => {
     expect(ticket()).toMatchObject({ ticket: 'MG677R', role: 'lane', lane: 'testing' })
   })
 
-  test('the first start line counts unless jaira knows no such ticket', async ($, on) => {
+  test('the first start line counts, also where jaira knows no such ticket', async ($, on) => {
     const w = world(on, { herdr: true })
-    w.showNone = ['RESVME']
+    w.showNone = ['K7P2QX']
     await startSession($)
-    const ticket = () => (w.store.get('session:abcdef12') as { ticket: string } | undefined)?.ticket
-    const start = (line: string) => $.prompt.submit({ text: line, origin: { kind: 'composer' }, wait: false })
-    await start('/jaira-worker resvme')
-    await answer($, 'done')
-    expect(ticket()).toBeUndefined()
-    // Without an answer from jaira the word of the start line stands.
-    w.showExit = { K7P2QX: 1 }
-    await start('/jaira-worker K7P2QX')
-    expect(ticket()).toBe('K7P2QX')
+    await $.prompt.submit({ text: '/jaira-worker K7P2QX', origin: { kind: 'composer' }, wait: false })
+    expect(w.store.get('session:abcdef12')).toMatchObject({ ticket: 'K7P2QX', role: 'worker' })
   })
 
   test('a worker writes the board it belongs to and its window into its record', async ($, on) => {
@@ -11070,6 +11063,8 @@ const SENDERS: { name: string; from: string; text: string; ticket: string; recor
   { name: 'a name with a word that is no ticket beside the one that is', from: 'Jaira-worker RQ4TKC sha256 check', text: FULL, ticket: 'RQ4TKC' },
   { name: 'a worker name whose only handle is no ticket: the text decides', from: 'jaira-worker sha256 check', text: FULL, ticket: 'N5Q921' },
   { name: 'a session that names several tickets: the text decides', from: 'Teamlead: jaira-worker T8QS1Y, jaira-worker K7P2QX', text: FULL, ticket: 'N5Q921' },
+  { name: 'a record of a ticket that is none: the name decides', from: 'Jaira-worker RQ4TKC', text: FULL, ticket: 'RQ4TKC', records: [RECORD('SHA256', 'uds:/run/cc/1.sock')] },
+  { name: 'a record of a ticket that is none and no name: the text decides', from: 'x', text: FULL, ticket: 'N5Q921', records: [RECORD('SHA256', 'uds:/run/cc/1.sock')] },
   { name: 'a name that says nothing: the text decides', from: 'teamlead', text: FULL, ticket: 'N5Q921' },
   { name: 'a name with a word like a handle: the text decides', from: 'Fix SHA256 check', text: FULL, ticket: 'N5Q921' },
   { name: 'a teamlead named after a ticket: the text decides', from: 'Teamlead RQ4TKC release', text: FULL, ticket: 'N5Q921' },

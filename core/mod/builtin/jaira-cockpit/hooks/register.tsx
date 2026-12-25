@@ -270,15 +270,15 @@ async function carries($: EngineInterface): Promise<boolean> {
   return carrying !== undefined
 }
 
-// Whether a start line sets what the session carries: the first one unless
-// jaira knows no such ticket ("/jaira-worker resume" names none), a later one
-// for another ticket only when jaira shows that ticket, and one for the same
-// ticket unless it is a single lane of what a worker carries whole.
+// Whether a start line sets what the session carries: the first one at
+// once - what arrives for a worker must not find a person's session -, a later
+// one for another ticket only when jaira shows that ticket ("/jaira-worker
+// resume" names none), and one for the same ticket unless it is a single lane
+// of what a worker carries whole.
 async function isTakenUp($: EngineInterface, start: NonNullable<typeof carrying>): Promise<boolean> {
   const { ticket, role } = start
   if (carrying?.ticket === ticket) return role !== 'lane' || carrying.role === 'lane'
-  const isReal = await isTicket($, await $.session.cwd(), ticket)
-  return carrying === undefined ? isReal !== false : isReal === true
+  return carrying === undefined || await isTicket($, await $.session.cwd(), ticket) === true
 }
 
 async function run($: EngineInterface, argv: string[], cwd: string, timeoutMs = 15_000) {
@@ -399,14 +399,16 @@ async function isTicket($: EngineInterface, dir: string, id: string): Promise<bo
 }
 
 // The ticket the sending session carries: by the record it keeps about itself,
-// else the one ticket in its name, as far as jaira shows it. Otherwise nothing,
+// unless jaira knows no such ticket (a session begun with "/jaira-worker
+// resume"), else the one ticket in its name that jaira shows. Otherwise nothing,
 // and the words of the report decide. Best-effort: a store that cannot be read
 // leaves the name.
 async function senderTicket($: EngineInterface, report: string): Promise<string | undefined> {
   const address = peerAddress(report)
   const kept = ticketAt(address === '' ? [] : await readRecords($).catch(() => []), address)
-  if (kept !== undefined || !board) return kept
+  if (!board) return kept
   const { dir } = board
+  if (kept !== undefined && await isTicket($, dir, kept) !== false) return kept
   const named = handlesOfName(peerName(report))
   const real = await Promise.all(named.map(id => isTicket($, dir, id)))
   const ids = named.filter((_, i) => real[i])
