@@ -191,6 +191,8 @@ type World = {
   dryRunExit: number
   // The terminal has no room for a pane: $.ui.open places nothing.
   noRoom?: boolean
+  // Handles jaira knows no ticket of.
+  showNone?: string[]
   // When set, every git fetch waits here until the test lets it go.
   heldFetches?: (() => void)[]
   // When set, every `jaira pr` waits here until the test lets it go.
@@ -565,6 +567,8 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       const id = args[1]!
       return ok((w.warns ? `${OLDER}\n` : '') + JSON.stringify({ id, ...(id in w.hunts ? { bughunt: w.hunts[id] } : {}) }))
     }
+    // As jaira prints it, its note about an older board first.
+    if (cmd === 'jaira' && args[0] === 'show' && w.showNone?.includes(args[1]!)) return { value: { exitCode: 5, stdout: '', stderr: `jaira: this board was set up by an older version of jaira\n${JSON.stringify({ error: { code: 5, message: `ticket: not found: ${args[1]}`, reason: 'not_found' } }, null, 2)}\n`, isStdoutTruncated: false, isStderrTruncated: false } }
     if (cmd === 'jaira' && args[0] === 'show' && w.showFails?.[args[1]!] !== undefined) return { value: { ...refuse(w.showFails[args[1]!]!.stderr).value, exitCode: w.showFails[args[1]!]!.exitCode } }
     if (cmd === 'jaira' && args[0] === 'show' && w.showExit?.[args[1]!] !== undefined) {
       return { value: { exitCode: w.showExit[args[1]!]!, stdout: '', stderr: 'jaira: show failed', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -4719,9 +4723,11 @@ describe('the workers of the board', () => {
     await answer($, 'done')
     expect(ticket()).toMatchObject({ ticket: 'K7P2QX', role: 'worker' })
     // Words shaped like a ticket that are none change nothing.
-    w.showExit = { RESTED: 5 }
+    w.showNone = ['RESTED']
     await start('/jaira-worker rested, go on')
     expect(ticket()).toMatchObject({ ticket: 'K7P2QX', role: 'worker' })
+    // jaira gives no answer: the line stands.
+    w.showExit = { T8QS1Y: 1 }
     await start('/jaira-worker T8QS1Y')
     expect(ticket()).toMatchObject({ ticket: 'T8QS1Y', role: 'worker' })
     await start('/jaira-role-lane MG677R critique')
@@ -11056,11 +11062,31 @@ const SENDERS: { name: string; from: string; text: string; ticket: string; recor
 describe('a report belongs to the ticket of its sender (WNVF8M)', () => {
   for (const c of SENDERS) test(c.name, async ($, on) => {
     const w = world(on, { store: Object.fromEntries((c.records ?? []).map((r, i) => [`session:${i}`, r])) })
-    w.showExit = { SHA256: 5 }
+    w.showNone = ['SHA256']
     w.noRoom = true
     await startSession($)
     await $.session.receive({ origin: ({ kind: 'peer' } as never), text: c.bare === undefined ? framedAs(c.text, c.from) : c.text })
     expect((await $.command.run(typed('report'))).text!.match(/^[0-9A-Z]{6}(?=  )/gm)).toEqual([c.ticket])
+  })
+  // Without an answer from jaira nothing says that a word is no ticket.
+  for (const [name, from, records, fails, ticket] of [
+    ['the record', 'x', [RECORD('RQ4TKC', 'uds:/run/cc/1.sock')], ['RQ4TKC'], 'RQ4TKC'],
+    ['the name', 'Jaira-worker RQ4TKC', [], ['RQ4TKC'], 'RQ4TKC'],
+    ['one of two tickets in the name', 'Teamlead: jaira-worker T8QS1Y, jaira-worker K7P2QX', [], ['T8QS1Y'], 'N5Q921'],
+  ] as const) test(`jaira does not answer for ${name}`, async ($, on) => {
+    const w = world(on, { store: Object.fromEntries(records.map((r, i) => [`session:${i}`, r])) })
+    w.showExit = Object.fromEntries(fails.map(id => [id, 1]))
+    w.noRoom = true
+    await startSession($)
+    await $.session.receive({ origin: ({ kind: 'peer' } as never), text: framedAs(FULL, from) })
+    expect((await $.command.run(typed('report'))).text!.match(/^[0-9A-Z]{6}(?=  )/gm)).toEqual([ticket])
+  })
+  test('in a project without a board the name counts too', async ($, on) => {
+    const w = world(on, { board: false })
+    w.noRoom = true
+    await startSession($)
+    await $.session.receive({ origin: ({ kind: 'peer' } as never), text: framedAs(FULL, 'Jaira-worker RQ4TKC') })
+    expect((await $.command.run(typed('report'))).text!.match(/^[0-9A-Z]{6}(?=  )/gm)).toEqual(['RQ4TKC'])
   })
   test('the line in the chat names the ticket it is kept under', async ($, on) => {
     world(on)

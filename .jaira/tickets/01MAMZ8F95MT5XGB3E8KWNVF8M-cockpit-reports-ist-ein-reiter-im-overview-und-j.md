@@ -19,21 +19,21 @@ related: []
 follows: 01MAMHS19TA0PY979EXJRQ4TKC
 commits: []
 created-at: 2026-12-24T21:28:05Z
-updated-at: 2026-12-24T23:42:16Z
+updated-at: 2026-12-25T00:03:01Z
 updated-by: Sascha
 claimed-by: NVV6MG-838256
 claimed-at: 2026-12-24T21:28:45Z
-outcome-what: "Reports is the Overview's fourth tab with the number of new reports; the separate window is gone and the band buttons, /cockpit report and /cockpit ticket open that tab. A report without a status line is filed under the sender's ticket - the session's record, else the one word of a worker session's name that jaira knows as a ticket - and only then by its text."
+outcome-what: "Reports is the Overview's fourth tab with the number of new reports; the separate window is gone and the band buttons, /cockpit report and /cockpit ticket open that tab. A report without a status line is filed under the sender's ticket - the session's record, else the one ticket in a worker session's name, dropping only words jaira says are no ticket - and only then by its text."
 outcome-why: "Reports looked like a tab and opened a second window, and two reports of 2026-12-24 stood under each other's ticket."
-outcome-resolves: "Tab, 80 columns, all paths, the two messages and the findings of both hunts are tested. Open: a person looks at the four tabs."
+outcome-resolves: "Tab, 80 columns, all paths, the two messages and the findings of three hunts are tested. Open: a person looks at the four tabs."
 review-summary: "none"
-review-gaps: "Round 3, only the fix read: the three name patterns of round 2 are gone, one question to jaira replaces them. Left: reportsTab is the old window's drawing moved, not rewritten."
-hunt-verdict: "fail: bughunt done at b35887106, 3 change (2 blockers: a word that only looks like a ticket, in a later start line and in a name)"
-test-verdict: "pass: affected groups green on b35887106"
-round: 4
+review-gaps: "Round 4, only the fix read: one function turned round, no line to take away. Left: reportsTab is the old window's drawing moved, not rewritten."
+hunt-verdict: "fail: bughunt done at 2a13aa724, 1 change, blocker: no answer from jaira was taken for 'no such ticket'"
+test-verdict: "pass: affected groups green on 2a13aa724"
+round: 5
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Cockpit: Reports ist ein Reiter im Overview, und jeder Bericht steht beim Ticket seines Workers
@@ -100,3 +100,11 @@ back-count: 1
 - **2026-12-24 23:13 · Sascha** — Fix round 2, the cause and not one more pattern: what looks like a handle is only a ticket when jaira shows it. The names in a session title and the ticket of a later start line are asked of 'jaira show' on the receiving board; a name counts only for a session titled after its role and only when exactly one of its words is a ticket. Acceptance rule: filing by the text (as before) is the lesser mistake than filing under a ticket that does not exist.
 - **2026-12-24 23:21 · Sascha** — decision (Alex 2026-12-24 23:10, typed by the teamlead into this tab): bring the ticket to signoff tonight; fix every edge a hunt or review names instead of leaving it open, limits stay limits; push each commit; report as soon as it is in signoff.
 - **2026-12-24 23:41 · Sascha** — critique, round 3: only the fix read. isTicket asks jaira once more per message of another session, beside asksOn's own call; accepted, such messages are rare and the answer replaces a guess. Nothing to change.
+- **2026-12-24 23:42 · Sascha** — waiting: third bug hunt (background agent, only the fix since b35887106) and the last test groups since 23:42
+- **2026-12-24 23:44 · Sascha** — decision (teamlead 2026-12-24): of hunt round 3 only blockers and edges are fixed, then review and signoff. The branch is merged into feat/n5q921 afterwards; master is not merged here.
+- **2026-12-24 23:53 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:392-394 (isTicket), used at :280 (isTakenUp), :406 and :408 (senderTicket), with :404 (no board) - class: no answer from jaira (15 s limit, a failed run, no readable board) is taken for 'there is no such ticket'; only its not_found says that (exit 5 alone does not: an unreadable file gives it too). (1) :406: sender's record says RQ4TKC, 'jaira show RQ4TKC' hangs -> the FULL message goes under N5Q921, the mistake this ticket is about. (2) :408: 'Teamlead: jaira-worker T8QS1Y, jaira-worker K7P2QX', only T8QS1Y hangs -> K7P2QX counts as the one ticket. (3) :404: board null or not read yet returns only the record, never the name: 'Jaira-worker RQ4TKC' without a record -> N5Q921, in a project without a board and where 'jaira lanes' failed once at the start (it is not looked for again). (4) :280: in the worker of K7P2QX '/jaira-worker T8QS1Y' while show hangs -> not taken up, its record stays on K7P2QX until another start line, so later reports without a status line go there. Until 5a48214d9 none of these asked jaira. ran: scratch copy, claude plugin test: control with a working show passes, all four (the third both ways) fail as described
+- **2026-12-24 23:53 · Sascha** — hunt report: 1 finding, change, blocker, note on WNVF8M | nothing read whole this round; read as a diff since b35887106 with the functions around it: digest.ts, register.tsx, texts.ts, board.test.ts, triage.test.ts; the phone parts of that diff (readWaiting) came with the merge of RQ4TKC and were only skimmed; the other listed files were not read; shipped.sha256 changed and was not checked | not checked: a live session, how often jaira show really runs into its limit. The hunter ran a full jaira show before reading the skill and saw the goal, outcome and notes: its eyes were not fresh
+- **2026-12-24 23:53 · Sascha** — bughunt: done at 2a13aa724 - 1 finding (1 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/digest.ts core/mod/builtin/jaira-cockpit/hooks/filter.ts core/mod/builtin/jaira-cockpit/hooks/frame.ts core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/phone-overview.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/sessions.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/WNVF8M.md core/shipped/shipped.sha256
+- **2026-12-24 23:54 · Sascha** — Fix round 3: the question is turned round. A word is dropped only where jaira itself says not_found (it prints that on stderr, behind its note about an older board); no answer, a failed read or no board leaves it standing (register.tsx isNoTicket). So every failure ends as it did before jaira was asked.
+- **2026-12-24 23:54 · Sascha** — waiting: affected test groups of fix round 3 (three background runs) since 23:54
+- **2026-12-25 00:02 · Sascha** — critique, round 4: only the fix read; the doubt now falls to the side that was there before, nothing to change.

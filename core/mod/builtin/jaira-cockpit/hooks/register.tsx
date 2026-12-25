@@ -271,12 +271,12 @@ async function carries($: EngineInterface): Promise<boolean> {
 }
 
 // Whether a start line sets what the session carries: the first one does, a
-// later one for another ticket where there is that ticket ("/jaira-worker
-// resume" names none), and one for the same ticket unless it is a single lane
+// later one for another ticket unless jaira knows none ("/jaira-worker
+// resume"), and one for the same ticket unless it is a single lane
 // of what a worker carries whole.
 async function isTakenUp($: EngineInterface, start: NonNullable<typeof carrying>): Promise<boolean> {
   if (carrying === undefined) return true
-  if (carrying.ticket !== start.ticket) return isTicket($, await $.session.cwd(), start.ticket)
+  if (carrying.ticket !== start.ticket) return !(await isNoTicket($, await $.session.cwd(), start.ticket))
   return start.role !== 'lane' || carrying.role === 'lane'
 }
 
@@ -388,25 +388,28 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
   return { text: text.replace(said, () => `${own ?? t.asksFirst(ticket, { question, lane })}\n${rest}`) }
 }
 
-// Whether there is such a ticket: jaira knows, the shape of a word does not.
-async function isTicket($: EngineInterface, dir: string, id: string): Promise<boolean> {
-  return parse<{ handle?: string }>((await run($, ['jaira', 'show', id, '--json'], dir))?.stdout ?? '')?.handle === id
+// Whether a word shaped like a ticket is none: only where jaira says so. No
+// answer, a failed read or no board to ask leaves it a ticket. The error stands
+// on stderr, behind whatever jaira notes there about its own version.
+async function isNoTicket($: EngineInterface, dir: string | undefined, id: string): Promise<boolean> {
+  if (dir === undefined) return false
+  const shown = await run($, ['jaira', 'show', id, '--json'], dir)
+  return shown !== undefined && shown.exitCode !== 0 && /"reason":\s*"not_found"/.test(shown.stderr)
 }
 
 // The ticket the sending session carries: by the record it keeps about itself,
-// else the one ticket in its name. Neither counts where this board has no such
+// else the one ticket in its name. Neither counts where jaira knows no such
 // ticket: filed by its words a report is found sooner than under a wrong id.
 // Best-effort: a store that cannot be read leaves the name.
 async function senderTicket($: EngineInterface, report: string): Promise<string | undefined> {
   const address = peerAddress(report)
   const records = address === '' ? [] : await readRecords($).catch(() => [])
   const kept = ticketAt(records, address)
-  if (!board) return kept
-  const { dir } = board
-  if (kept !== undefined && await isTicket($, dir, kept)) return kept
+  const dir = board?.dir
+  if (kept !== undefined && !(await isNoTicket($, dir, kept))) return kept
   const named = handlesOfName(peerName(report))
-  const real = await Promise.all(named.map(id => isTicket($, dir, id)))
-  const ids = named.filter((_, i) => real[i])
+  const none = await Promise.all(named.map(id => isNoTicket($, dir, id)))
+  const ids = named.filter((_, i) => !none[i])
   return ids.length === 1 ? ids[0] : undefined
 }
 
