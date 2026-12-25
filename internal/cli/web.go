@@ -254,6 +254,9 @@ func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, er
 	// Not ticket.Discover: it would go up and open a board above this one.
 	readable := func() error {
 		_, err := os.ReadDir(s.TicketsDir())
+		if os.IsNotExist(err) && ticket.Shared(s.Root) {
+			return nil // a clone of a shared board that holds no ticket yet
+		}
 		return err
 	}
 	if err := readable(); err != nil {
