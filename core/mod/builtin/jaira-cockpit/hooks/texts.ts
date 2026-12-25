@@ -434,7 +434,7 @@ export const t = {
     `jaira-cockpit: ${id} stands still in ${lane}: its worker's tab is ${how} and nothing new came for ${minutes} min. Read its last note (jaira show ${id} --json), then tell the worker to go on or start a new one.`,
   stalledHow: (status: string) => (status === 'blocked' ? 'held at an approval dialog' : status === '-' ? 'open but its claude has ended' : 'idle'),
   paneReports: 'Reports',
-  // The Reports window: the tickets that have some, one ticket's, or all.
+  // The Reports tab: the tickets that have some, one ticket's, or all.
   allReports: 'All reports',
   backToList: 'Back to list',
   reportCount: (n: number, unread: number, last: string) => `${n} report${n === 1 ? '' : 's'}${unread > 0 ? `, ${unread} new` : ''}, last ${last}`,
@@ -442,11 +442,10 @@ export const t = {
   newestReports: 'Newest',
   olderReports: (n: number) => `+${n} older`,
   reportsNotTranslated: (failed: number) => `${failed === 1 ? 'One report' : `${failed} reports`} could not be translated and ${failed === 1 ? 'stands' : 'stand'} here as written.`,
-  noRoomReports: 'No room for a pane here: widen the terminal and press Reports again.',
   paneUsage: 'Usage per agent',
   paneNothing: 'nothing recorded yet',
   usageText:
-    'Usage: /cockpit <subcommand>\n\n  report [id] [all]  full text of the agent reports shortened or held back for a ticket that were not read yet, newest first; all: the older ones too; without an id, the tickets that have some\n  threads            the conversation threads of this session and where each stands\n  ticket <id>        a pane with the ticket\'s reports and what its agents used\n  workers            every agent carrying a ticket of this board: lane, context, cache, and whether a new round goes to it',
+    'Usage: /cockpit <subcommand>\n\n  report [id] [all]  a ticket\'s agent reports on the Overview\'s Reports tab, shortened and held back ones too; without an id, the tickets that have some. Where no pane has room, as text: those not read yet, all: the older ones too\n  threads            the conversation threads of this session and where each stands\n  ticket <id>        the same tab: the ticket\'s reports and what its agents used\n  workers            every agent carrying a ticket of this board: lane, context, cache, and whether a new round goes to it',
 }
 
 // The noise filter's own words: the digest line and /cockpit report.
@@ -495,6 +494,8 @@ export const overviewWords = {
   tabQueue: 'Queue',
   tabLog: 'Log',
   tabWorkers: 'Workers',
+  // With how many nobody has read yet.
+  tabReports: (unread: number) => `Reports${unread > 0 ? ` (${unread})` : ''}`,
   // What an agent on the Workers tab is doing, on its line in so many words.
   states: { working: 'working', idle: 'resting', question: 'waits for an answer', blocked: 'waits for approval' },
   noWorkers: 'No agent on the board right now.',
@@ -509,13 +510,14 @@ export const overviewWords = {
   created: 'created',
   putBack: 'put back',
   by: ' by ',
+  reading: 'The board is being read …',
   unread: 'The board could not be read (jaira lanes, list or next failed).',
   // A board whose tickets are missing from the pane; '' : jaira could not say
   // which boards there are besides the default one.
   boardUnread: (name: string, why: string) => `${name === '' ? 'Other boards' : `Board ${name}`} could not be read: ${why}`,
   // Herdr is there and did not list its tabs: the agents in them are unknown.
   tabsUnread: (why: string) => `Herdr's tab list could not be read, so the agents in its tabs are missing: ${why}`,
-  noRoom: 'No room for a pane here: widen the terminal and press Overview again.',
+  noRoom: 'No room for a pane here: widen the terminal and press again.',
   close: 'Close',
 }
 

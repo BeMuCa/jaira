@@ -20,7 +20,7 @@ related: []
 follows: 01MAMHS19TA0PY979EXJRQ4TKC
 commits: []
 created-at: 2026-12-24T19:14:08Z
-updated-at: 2026-12-25T00:57:09Z
+updated-at: 2026-12-25T01:06:26Z
 updated-by: Sascha
 claimed-by: NVV6MG-3636879
 claimed-at: 2026-12-24T23:24:38Z
@@ -162,3 +162,5 @@ DoD 9 and 10 are the person's; Alex allowed to go on without them, leave them un
 - **2026-12-25 00:43 · Sascha** — waiting: board.test.ts in 4 parts, triage, core/queue settings shipped, core/role and internal/cli parts through heavy (background run of this session) since 00:43; after them final RQ4TKC and WNVF8M from the teamlead
 - **2026-12-25 00:57 · Sascha** — step one done and pushed at af90fc4a4: master 1fc9f590b and feat/wctrbp 6ab2a39f0 are in. All affected tests green, the two red suites too once split: board.test.ts 863 tests in 4 parts, triage 263 (both with 60 s per test instead of 5, in a copy), cockpit.test.ts 86, core/role Reap, Server, Forge/Land/PR/CloseTab/Limit, core/queue settings shipped, internal/cli Queue|Role|Help|Docs. The red before was load, and 3 missing hashes in shipped.sha256 (added).
 - **2026-12-25 00:57 · Sascha** — waiting: feat/rq4tkc and feat/wnvf8m in their final state (teamlead) since 00:57; then merge both, shipped-history --write, dist once, lanes from critique on
+- **2026-12-25 01:02 · Sascha** — teamlead 2026-12-25: RQ4TKC accepted and final at 88ee9517e; merged. waiting: affected tests (cockpit board in 4 parts, core/web, internal/cli Phone|Waiting|Web|..., npm) through heavy since 01:02, then push; after that final WNVF8M from the teamlead, then dist once and the lanes
+- **2026-12-25 01:06 · Sascha** — teamlead 2026-12-25: feat/wnvf8m final at b822b3c90, merged; dist built once after it. Then affected tests, push, critique to signoff over this ticket's own changes only (chips, merges); the CI of the pull request runs the whole suites. waiting: affected tests through heavy since 01:06

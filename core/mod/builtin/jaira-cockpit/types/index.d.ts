@@ -57,10 +57,14 @@ declare module 'claude-code' {
       // person: ...'), open on the ticket the Acceptance pane shows, each
       // with whether the person ticked it there (board.ts SeenItem).
       seen: { id: string; items: { n: number; text: string; checked: boolean }[] } | null
-      // What the Reports window shows: a ticket, '*' for every ticket's
+      // How many reports nobody has read, on the Reports tab's button.
+      unreadReports: number
+      // Whether the Overview's board is being read right now.
+      overviewReading: boolean
+      // What the Reports tab shows: a ticket, '*' for every ticket's
       // reports, null for the list of tickets.
       paneTicket: string | null
-      // The window's reports as it was opened on this view: the first it holds,
+      // The tab's reports as it was opened on this view: the first it holds,
       // how many of all tickets' it asks for (filter.ts ViewAt), and which nobody had read before (filter.ts
       // reportId). drawn moves when the store has something else to show.
       reportsView: { from: number; shown: number; fresh: string[]; drawn: number }
@@ -147,7 +151,7 @@ declare module 'claude-code' {
       // is filtered to — chosen and left out, per row — kept for the session
       // across closing and opening it. New keys, not overviewPeople/Lanes:
       // those held string[] in older builds and may survive a hot reload.
-      overviewTab: 'queue' | 'log' | 'workers'
+      overviewTab: 'queue' | 'log' | 'workers' | 'reports'
       overviewFolded: Record<string, boolean>
       overviewPeopleFilter: { only: string[]; not: string[] }
       overviewLanesFilter: { only: string[]; not: string[] }

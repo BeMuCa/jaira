@@ -193,6 +193,8 @@ type World = {
   dryRunExit: number
   // The terminal has no room for a pane: $.ui.open places nothing.
   noRoom?: boolean
+  // Handles jaira knows no ticket of.
+  showNone?: string[]
   // When set, every git fetch waits here until the test lets it go.
   heldFetches?: (() => void)[]
   // When set, every `jaira pr` waits here until the test lets it go.
@@ -567,6 +569,8 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       const id = args[1]!
       return ok((w.warns ? `${OLDER}\n` : '') + JSON.stringify({ id, ...(id in w.hunts ? { bughunt: w.hunts[id] } : {}) }))
     }
+    // As jaira prints it, its note about an older board first.
+    if (cmd === 'jaira' && args[0] === 'show' && w.showNone?.includes(args[1]!)) return { value: { exitCode: 5, stdout: '', stderr: `jaira: this board was set up by an older version of jaira\n${JSON.stringify({ error: { code: 5, message: `ticket: not found: ${args[1]}`, reason: 'not_found' } }, null, 2)}\n`, isStdoutTruncated: false, isStderrTruncated: false } }
     if (cmd === 'jaira' && args[0] === 'show' && w.showFails?.[args[1]!] !== undefined) return { value: { ...refuse(w.showFails[args[1]!]!.stderr).value, exitCode: w.showFails[args[1]!]!.exitCode } }
     if (cmd === 'jaira' && args[0] === 'show' && w.showExit?.[args[1]!] !== undefined) {
       return { value: { exitCode: w.showExit[args[1]!]!, stdout: '', stderr: 'jaira: show failed', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -1416,8 +1420,10 @@ describe('waiting for you', () => {
     const w = world(on, { herdr: true })
     await startSession($)
     // The band counts a day from the clock beneath; reports carry the wall's.
+    w.noRoom = true
     const { text } = await $.command.run({ command: 'cockpit', args: 'report', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
     expect(text).toContain('No agent reports')
+    w.noRoom = false
     await $.session.receive({ origin: { kind: 'peer' } as never, text: 'T8QS1Y: testing done. Waiting: bug hunt agent.' })
     expect(w.submitted).toEqual([])
     const ui = await $.ui.render(BAND)
@@ -1442,7 +1448,8 @@ describe('waiting for you', () => {
       if (shown === 1) await ui.press({ key: 'held-more' })
       await ui.unmount()
     }
-    expect(w.opened.at(-1)).toMatchObject({ id: 'cockpit-ticket', title: 'Reports' })
+    expect(w.opened.at(-1)).toMatchObject({ id: 'cockpit-overview' })
+    expect(await (await $.ui.mount(OVERVIEW)).find({ key: 'reports-AA11AA' })).toBeDefined()
   })
 
   // DWWQMQ: what the rules leave unclear, Haiku reads - once the person's settings say so.
@@ -1463,6 +1470,7 @@ describe('waiting for you', () => {
     const { model, system, prompt, tools, from, maxTokens, timeoutMs } = w.haikuAsked[0]!
     expect([model, system, prompt, tools, from, maxTokens, timeoutMs]).toEqual(['haiku', HAIKU_RULES, `<message>\n${UNCLEAR}\n</message>`, undefined, undefined, 16, 10_000])
     expect(JSON.stringify(await $.ui.render(BAND))).toContain('T8QS1Y 2 (1 by rule, 1 by Haiku)')
+    w.noRoom = true
     const { text } = await $.command.run({ command: 'cockpit', args: 'report T8QS1Y', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
     expect(text).toContain('held back by claude-haiku-5-5')
     expect(text).toContain('held back by rule')
@@ -1540,6 +1548,7 @@ describe('waiting for you', () => {
     await receive($, 'T8QS1Y: testing done. Waiting: bug hunt agent.')
     answer!()
     await slow
+    w.noRoom = true
     const { text } = await $.command.run({ command: 'cockpit', args: 'report T8QS1Y', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
     expect(text!.indexOf('testing done')).toBeLessThan(text!.indexOf('step 3 of 5'))
   })
@@ -2786,17 +2795,17 @@ describe('the head of every pane', () => {
   }
 
   test('Overview: the tabs and Close on one line that fits 80 columns', async ($, on) => {
-    const w = world(on)
+    const w = world(on, { store: { 'report:/repo:MG677R': Array.from({ length: 240 }, (_, i) => ({ at: '2026-12-23T09:00:00.000Z', origin: 'peer', session: 's1', text: `r${i}` })) } })
     w.tickets = [{ ...WORKING, assignee: 'Alex', updated_at: ago(0.1) }]
     await startSession($)
     await (await $.ui.mount(BAND)).press({ key: 'overview' })
     const pane = await $.ui.mount(OVERVIEW)
     const { left, width } = await headOf(pane, 'overview-top-row')
-    expect(left).toEqual(['Queue', 'Log', 'Workers', 'Reports'])
+    expect(left).toEqual(['Queue', 'Log', 'Workers', 'Reports (240)'])
     expect(width).toBeLessThanOrEqual(80)
   })
 
-  test('Verdict, Give back, Explanation, Message and the ticket pane: Close at the right of a one-line head, first', async ($, on) => {
+  test('Verdict, Give back, Explanation and Message: Close at the right of a one-line head, first', async ($, on) => {
     const w = world(on)
     w.bodies.MG677R = ['## Progress', '', '- **2026-10-12 15:00 · Alex** — explain: The key leaves out the branch.'].join('\n')
     await startSession($)
@@ -2812,16 +2821,12 @@ describe('the head of every pane', () => {
         await (await pressAccept($, band, 'MG677R', w)).unmount()
         return $.ui.mount(MESSAGE('Accept MG677R failed')) as never
       }, 'cockpit-message'],
-      ['ticket', async () => {
-        await $.command.run(typed('ticket MG677R'))
-        return $.ui.mount({ plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-ticket', props: { title: 'Ticket MG677R', isFocused: false, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} } } as never) as never
-      }, 'cockpit-ticket'],
     ]
     for (const [name, open, id] of panes) {
       const pane = await open()
       await first(pane as never, `${name}-head`)
       const { left, width } = await headOf(pane as never, `${name}-head`)
-      expect(left).toEqual(name === 'ticket' ? ['Back to list'] : [])
+      expect(left).toEqual([])
       expect(width).toBeLessThanOrEqual(80)
       await pane.press({ key: `${name}-close` })
       expect(w.closed.at(-1)).toBe(id)
@@ -4147,6 +4152,8 @@ describe('what a press costs the teamlead', () => {
   test('a report call that prints the press tells of it; one that does not leaves the word to the next message', async ($, on) => {
     const w = world(on, { herdr: true })
     await press($, w)
+    // No room for the pane: the call prints.
+    w.noRoom = true
     expect((await $.command.run(REPORT('report MG677R'))).text).toContain(LINE)
     await $.prompt.submit({ text: 'eins', ...PERSON })
     expect(w.contexts.at(-1)).toEqual([])
@@ -4192,6 +4199,7 @@ describe('what a press costs the teamlead', () => {
     expect(w.contexts).toEqual([[`${ASIDE}; interim reports held back (/cockpit report <id>): T8QS1Y 1`]])
     await $.prompt.submit({ text: 'weiter', ...PERSON })
     expect(w.contexts.at(-1)).toEqual([])
+    w.noRoom = true
     const { text } = await $.command.run({ command: 'cockpit', args: 'report MG677R', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
     expect(text).toContain(LINE)
   })
@@ -4364,6 +4372,7 @@ describe('a ticket that waits for somebody', () => {
     await receive($, INTERIM)
     w.storeRefuses = 'report:'
     expect((await receive($, 'T8QS1Y: critique done. Waiting: bug hunt agent.')).text).toContain('critique done')
+    w.noRoom = true
     const { text } = await $.command.run({ command: 'cockpit', args: 'report T8QS1Y all', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
     expect(text).toContain(INTERIM)
   })
@@ -4751,13 +4760,40 @@ describe('the workers of the board', () => {
     expect(text).toContain("MG677R · signoff · worker · context 80k of 1000k · cache cold · next round: new worker (old worker's prompt cache cold for 10 min)")
   })
 
+  test('the record names the ticket from the start line on, and the next one after another start', async ($, on) => {
+    const w = world(on, { herdr: true })
+    await startSession($)
+    const ticket = () => (w.store.get('session:abcdef12') as { ticket: string; role: string } | undefined)
+    const start = (line: string) => $.prompt.submit({ text: line, origin: { kind: 'composer' }, wait: false })
+    await start('/jaira-worker K7P2QX')
+    expect(ticket()).toMatchObject({ ticket: 'K7P2QX', role: 'worker' })
+    // One lane of the same ticket leaves it the worker's.
+    await start('/jaira-role-lane K7P2QX critique')
+    await answer($, 'done')
+    expect(ticket()).toMatchObject({ ticket: 'K7P2QX', role: 'worker' })
+    // Words shaped like a ticket that are none change nothing.
+    w.showNone = ['RESTED']
+    await start('/jaira-worker rested, go on')
+    expect(ticket()).toMatchObject({ ticket: 'K7P2QX', role: 'worker' })
+    // Without an answer from jaira the session keeps what it carries.
+    w.showExit = { T8QS1Y: 1 }
+    await start('/jaira-worker T8QS1Y')
+    expect(ticket()).toMatchObject({ ticket: 'K7P2QX', role: 'worker' })
+    w.showExit = {}
+    await start('/jaira-worker T8QS1Y')
+    expect(ticket()).toMatchObject({ ticket: 'T8QS1Y', role: 'worker' })
+    await start('/jaira-role-lane MG677R critique')
+    await start('/jaira-role-lane MG677R testing')
+    expect(ticket()).toMatchObject({ ticket: 'MG677R', role: 'lane', lane: 'testing' })
+  })
+
   test('a worker writes the board it belongs to and its window into its record', async ($, on) => {
     const w = world(on, { herdr: true })
     await startSession($)
     await $.prompt.submit({ text: '/jaira-worker MG677R --parent jaira-4c', origin: { kind: 'composer' }, wait: false })
     w.usage.tokens = 50_000
     await answer($, 'done')
-    expect(w.store.get('session:abcdef12')).toMatchObject({ repo: '/repo', window: 1_000_000, tokens: 50_000 })
+    expect(w.store.get('session:abcdef12')).toMatchObject({ address: 'uds:/tmp/cc-socks-1000/77.sock', repo: '/repo', window: 1_000_000, tokens: 50_000 })
     // Asked from inside its own turn, it sees itself first.
     expect(String((await $.tool.call({ tool: 'mcp__jaira-cockpit__workers' })).result).split('\n')[0]).toBe(
       'this session: context 50k of 1000k, cache warm while it works and 60 min after its last answer',
@@ -6219,42 +6255,43 @@ describe('metrics and the pane', () => {
     w.files.set('/home/a/.jaira/metrics.csv', 'arm,ticket,run,lane,input_tokens,cache_write_tokens,cache_read_tokens,output_tokens,cost_eq,peak_context,duration_ms,tool_uses,loops,verdict\nworker,MG677R,s1,worker,10,20,30,40,38,90000,600000,12,,\n')
     await $.session.receive({ origin: { kind: 'peer' }, text: 'Ticket MG677R: review -> signoff, review-verdict="approve"' })
     await $.command.run(typed('ticket mg677r'))
-    const pane = await $.ui.mount({ plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-ticket', props: { title: 'Ticket MG677R', isFocused: false, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} } } as never)
+    const pane = await $.ui.mount({ plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-overview', props: { title: 'Board overview', isFocused: false, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} } } as never)
     expect(await pane.find({ type: 'Text', text: /signoff · approve mit Vorbehalt/ })).toBeDefined()
     expect(await pane.find({ type: 'Text', text: 'Ticket MG677R: review -> signoff, review-verdict="approve"' })).toBeDefined()
     expect(await pane.find({ type: 'Text', text: 'worker · cost_eq 38 · peak 90k · 10 min · 12 tools' })).toBeDefined()
   })
 
   test('/cockpit ticket reads the reports: the next report has nothing new, a later one is new', async ($, on) => {
-    world(on)
+    const w = world(on)
     await startSession($)
     await $.session.receive({ origin: { kind: 'peer' }, text: 'Ticket MG677R: review -> signoff, review-verdict="approve"' })
     await $.command.run(typed('ticket MG677R'))
-    const pane = await $.ui.mount({ plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-ticket', props: { title: 'Ticket MG677R', isFocused: false, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} } } as never)
+    const pane = await $.ui.mount({ plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-overview', props: { title: 'Board overview', isFocused: false, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} } } as never)
     expect(await pane.find({ type: 'Text', text: 'Ticket MG677R: review -> signoff, review-verdict="approve"' })).toBeDefined()
+    w.noRoom = true
     expect((await $.command.run(typed('report MG677R'))).text).toStartWith('Nothing new for MG677R')
     await $.session.receive({ origin: { kind: 'peer' }, text: `Ticket MG677R: signoff -> review.\n${'It reads the header once. '.repeat(20)}\nIt goes on.` })
     expect((await $.command.run(typed('report MG677R'))).text).toContain('signoff -> review')
   })
 })
 
-// DY4JXP: the Reports window, opened from the Overview.
-const REPORTS = { plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-ticket', props: { title: 'Reports', isFocused: true, bodyColumns: 100, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as never
+// DY4JXP, WNVF8M: the Reports tab of the Overview.
+const REPORTS = { plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-overview', props: { title: 'Board overview', isFocused: true, bodyColumns: 100, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as never
 
-describe('the Reports window (DY4JXP)', () => {
+describe('the Reports tab (DY4JXP, WNVF8M)', () => {
   const SETTINGS = '/home/a/.jaira/settings.json'
   type Kept = { brief?: string; at: string; origin: string; session: string; text: string; seen?: boolean; held?: boolean; translated?: { language: string; text: string } }
   const kept = (minute: number, text: string, more: Partial<Kept> = {}): Kept => ({ at: `2026-12-23T09:${String(minute).padStart(2, '0')}:00.000Z`, origin: 'peer', session: 's1', text, ...more })
   const KEY = (id: string) => `report:/repo:${id}`
   const reportsOf = (w: World, id: string) => w.store.get(KEY(id)) as Kept[]
-  const labels = async (pane: { findAll: (q: { type: 'Button' }) => Promise<{ props: Record<string, unknown> }[]> }) => (await pane.findAll({ type: 'Button' })).map(b => b.props.label)
+  const labels = async (pane: { findAll: (q: { type: 'Button' }) => Promise<{ props: Record<string, unknown> }[]> }) => (await pane.findAll({ type: 'Button' })).map(b => b.props.label as string).filter(l => !/^(Queue|Log|Workers|Close|Reports.*)$/.test(l))
   const text = async (pane: { find: (q: { type: 'Box' }) => Promise<{ text: string } | undefined> }) => (await pane.find({ type: 'Box' }))!.text
   const said = (x: string) => JSON.stringify([x])
   async function open($: Test$) {
     await startSession($)
     await (await $.ui.mount(BAND)).press({ key: 'overview' })
     const overview = await $.ui.mount(OVERVIEW)
-    await overview.press({ key: 'overview-reports' })
+    await overview.press({ key: 'overview-tab-reports' })
     await overview.unmount()
     return $.ui.mount(REPORTS)
   }
@@ -6263,26 +6300,107 @@ describe('the Reports window (DY4JXP)', () => {
     [KEY('K7P2QX')]: [kept(20, 'second', { held: true, seen: true })],
   }
 
-  test('the button is there with nothing kept, on every tab and on a board that cannot be read', async ($, on) => {
+  const tabOf = async (pane: { find: (q: { key: string }) => Promise<{ props: Record<string, unknown> } | undefined> }) => (await pane.find({ key: 'overview-tab-reports' }))!.props
+
+  test('it is a tab like the others: same place, the open one marked, no second window', async ($, on) => {
+    const w = world(on, { store: TWO })
+    const pane = await open($)
+    expect(w.opened.map(o => o.id)).toEqual(['cockpit-overview'])
+    expect(await tabOf(pane)).toMatchObject({ label: 'Reports (1)', variant: 'primary', dimColor: false })
+    for (const tab of ['log', 'workers', 'queue']) {
+      await pane.press({ key: `overview-tab-${tab}` })
+      expect(await tabOf(pane)).toMatchObject({ label: 'Reports (1)', dimColor: true })
+      expect(await pane.find({ key: 'reports-MG677R' })).toBeUndefined()
+    }
+    await pane.press({ key: 'overview-tab-reports' })
+    await pane.press({ key: 'reports-MG677R' })
+    expect((await tabOf(pane)).label).toBe('Reports')
+    // Pressed on a ticket's reports it leads back to the list.
+    await pane.press({ key: 'overview-tab-reports' })
+    expect(await labels(pane)).toEqual(['All reports', 'MG677R', 'K7P2QX'])
+    expect(w.opened).toHaveLength(1)
+  })
+
+  test('a tab chosen while the board is read again stands', async ($, on) => {
+    const w = world(on, { store: TWO })
+    const pane = await open($)
+    await pane.press({ key: 'overview-tab-queue' })
+    const again = (await $.ui.mount(BAND)).press({ key: 'overview' })
+    await pane.press({ key: 'overview-tab-log' })
+    await again
+    await w.clock.settle()
+    expect((await pane.find({ key: 'overview-tab-log' }))?.props.variant).toBe('primary')
+    // And so does a ticket's reports, opened from elsewhere before the press.
+    await $.command.run(typed('report MG677R'))
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    expect(await text(pane)).toContain('third, line one')
+  })
+
+  test('a session that carries a ticket finds its board: the other tabs show it', async ($, on) => {
+    const w = world(on, { herdr: true, store: TWO })
+    await startSession($)
+    await $.prompt.submit({ text: '/jaira-worker MG677R', origin: { kind: 'composer' }, wait: false })
+    await $.command.run(typed('report MG677R'))
+    await w.clock.settle()
+    const pane = await $.ui.mount(REPORTS)
+    await pane.press({ key: 'overview-tab-queue' })
+    expect(await text(pane)).not.toContain('No jaira board here.')
+    expect(await text(pane)).not.toContain('could not be read')
+  })
+
+  test('nothing kept, and a board that cannot be read: the tab is there all the same', async ($, on) => {
     const w = world(on)
     const pane = await open($)
-    expect(w.opened.at(-1)).toEqual({ id: 'cockpit-ticket', title: 'Reports', focus: true })
     expect(await text(pane)).toContain('No agent reports kept for this project yet.')
-    expect(await labels(pane)).toEqual(['Close'])
-    const overview = await $.ui.mount(OVERVIEW)
-    for (const tab of ['log', 'workers', 'queue']) {
-      await overview.press({ key: `overview-tab-${tab}` })
-      expect(await overview.find({ key: 'overview-reports' })).toBeDefined()
-    }
     w.listFails = true
     await (await $.ui.mount(BAND)).press({ key: 'overview' })
-    expect(await overview.find({ key: 'overview-reports' })).toBeDefined()
+    expect(await text(pane)).toContain('No agent reports kept for this project yet.')
+    await pane.press({ key: 'overview-tab-queue' })
+    expect(await text(pane)).toContain('The board could not be read')
+    await pane.press({ key: 'overview-tab-reports' })
+    expect(await text(pane)).toContain('No agent reports kept for this project yet.')
+  })
+
+  test('without a board /cockpit report opens the tab too, and the others say there is none', async ($, on) => {
+    world(on, { board: false, store: TWO })
+    await startSession($)
+    expect((await $.command.run(typed('report mg677r'))).text).toBe('Ticket MG677R')
+    const pane = await $.ui.mount(REPORTS)
+    expect(await text(pane)).toContain('third, line one')
+    await pane.press({ key: 'overview-tab-queue' })
+    expect(await text(pane)).toContain('No jaira board here.')
+  })
+
+  test('/cockpit report opens the tab on the ticket, or on the list; with no room for a pane it answers in text', async ($, on) => {
+    const w = world(on, { store: TWO })
+    await startSession($)
+    await $.command.run(typed('report'))
+    expect(w.opened.at(-1)).toMatchObject({ id: 'cockpit-overview' })
+    const pane = await $.ui.mount(REPORTS)
+    expect(await labels(pane)).toEqual(['All reports', 'MG677R', 'K7P2QX'])
+    await $.command.run(typed('report MG677R'))
+    expect(await text(pane)).toContain('Ticket MG677R')
+    expect(await text(pane)).toContain('third, line one')
+    w.noRoom = true
+    expect((await $.command.run(typed('report K7P2QX all'))).text).toContain('second')
+  })
+
+  test('a report that comes in while another tab is shown is counted on the tab and stays new', async ($, on) => {
+    const w = world(on, { store: { [KEY('T8QS1Y')]: [kept(1, 'old one', { seen: true })] } })
+    const pane = await open($)
+    await pane.press({ key: 'reports-T8QS1Y' })
+    await pane.press({ key: 'overview-tab-log' })
+    await $.session.receive({ origin: { kind: 'peer' } as never, text: 'T8QS1Y: testing done. Waiting: bug hunt agent.' })
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    expect(reportsOf(w, 'T8QS1Y')[0]!.seen).toBeUndefined()
+    expect((await tabOf(pane)).label).toBe('Reports (1)')
   })
 
   test('lists the tickets, newest first, read ones too; a ticket shows its reports and leads back', async ($, on) => {
     const w = world(on, { store: TWO })
     const pane = await open($)
-    expect(await labels(pane)).toEqual(['All reports', 'Close', 'MG677R', 'K7P2QX'])
+    expect(await labels(pane)).toEqual(['All reports', 'MG677R', 'K7P2QX'])
     expect(await text(pane)).toContain('2 reports, 1 new, last 2026-12-23 09:30')
     expect(await text(pane)).toContain('1 report, last 2026-12-23 09:20')
     // The list alone reads nothing.
@@ -6294,7 +6412,7 @@ describe('the Reports window (DY4JXP)', () => {
     expect(one).not.toContain('second')
     expect(reportsOf(w, 'MG677R').every(r => r.seen)).toBe(true)
     await pane.press({ key: 'reports-back' })
-    expect(await labels(pane)).toEqual(['All reports', 'Close', 'MG677R', 'K7P2QX'])
+    expect(await labels(pane)).toEqual(['All reports', 'MG677R', 'K7P2QX'])
     expect(await text(pane)).toContain('2 reports, last')
   })
 
@@ -6340,7 +6458,7 @@ describe('the Reports window (DY4JXP)', () => {
     expect(w.prompts.at(-1)).toContain('into Русский')
     expect(await text(pane)).toContain('перевод, раз\nдва')
     expect(await text(pane)).not.toContain('third')
-    expect(await labels(pane)).toEqual(['Back to list', 'Original', 'Close'])
+    expect(await labels(pane)).toEqual(['Back to list', 'Original'])
     await pane.press({ key: 'reports-original' })
     expect(await text(pane)).toContain('third, line one')
     // All reports: only the one not translated yet is paid for.
@@ -6492,7 +6610,7 @@ describe('the Reports window (DY4JXP)', () => {
       expect(w.modelCalls).toBe(4)
       w.storeRefuses = undefined
       // Closed, it reads nothing any more.
-      await pane.press({ key: 'ticket-close' })
+      await pane.press({ key: 'overview-close' })
       w.store.set(KEY('T8QS1Y'), [kept(59, 'unseen'), ...reportsOf(w, 'T8QS1Y')])
       await w.clock.advance(60_000)
       await w.clock.settle()
@@ -6568,7 +6686,7 @@ describe('the Reports window (DY4JXP)', () => {
     const w = world(on, { store: TWO })
     const pane = await open($)
     await pane.press({ key: 'reports-MG677R' })
-    expect(await labels(pane)).toEqual(['Back to list', 'Close'])
+    expect(await labels(pane)).toEqual(['Back to list'])
     expect(w.modelCalls).toBe(0)
   })
 
@@ -10931,5 +11049,64 @@ describe('the Overview on a phone', () => {
       older = data.older
     }
     expect(seen).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+  })
+})
+
+// What another session's message looks like when it arrives.
+const framedAs = (text: string, name: string) =>
+  `<cross-session-message from="uds:/run/cc/1.sock" from-name="${name}" from-mode="prompting">\n${text}\n</cross-session-message>`
+
+// WNVF8M: whose report it is. The two messages of 2026-12-24 as they came: each
+// was kept under the ticket it named and not under its sender's.
+const FULL = `needs you: /tmp on this machine is full (tmpfs 7.9 GB, 2.8 MB free at 21:09), so tests fail with "No space left on device" in any session that writes there; red runs since about 21:00 may be that.
+6.9 GB of it are the sessions' folders in /tmp/claude-1001/s; the largest are 934753677165 (872 MB, the session of N5Q921), 951366487459 (470 MB) and 818546838761 (340 MB). I deleted nothing of theirs; whose folders may go is your or the person's call.`
+const BLOCKED = `N5Q921: question - the board keeps the ticket in backlog, blocked by RQ4TKC (in-progress); every move forward is refused.
+1. (Recommended) You drop the blocked_by on N5Q921, 'follows RQ4TKC' stays; I merge feat/rq4tkc before the review as your note says.
+2. It stays blocked: I write the code on the branch and move the lanes once RQ4TKC is in done.`
+const RECORD = (ticket: string, address: string, updatedAt = 1) => ({ session: ticket, address, pane: 'p', cwd: '/', ticket, role: 'worker', lane: '', tokens: 0, ttl: 1, updatedAt })
+const SENDERS: { name: string; from: string; text: string; ticket: string; records?: object[]; bare?: true }[] = [
+  { name: '/tmp is full, sent by RQ4TKC', from: 'Jaira-worker RQ4TKC question routing', text: FULL, ticket: 'RQ4TKC' },
+  { name: 'a blocked ticket, sent by N5Q921', from: 'Jaira-worker N5Q921 SendMessage routing', text: BLOCKED, ticket: 'N5Q921' },
+  { name: 'a handle without a digit in the name', from: 'Jaira-worker KTASHP question routing', text: BLOCKED, ticket: 'KTASHP' },
+  { name: 'a name that says nothing, the session known', from: 'Fix the login', text: BLOCKED, ticket: 'K7P2QX', records: [RECORD('T8QS1Y', 'uds:/run/cc/1.sock'), RECORD('K7P2QX', 'uds:/run/cc/1.sock', 2), RECORD('MG677R', 'uds:/run/cc/2.sock', 3)] },
+  { name: 'a name with two tickets: the text decides', from: 'teamlead T8QS1Y K7P2QX', text: FULL, ticket: 'N5Q921' },
+  { name: 'a name with a word that is no ticket beside the one that is', from: 'Jaira-worker RQ4TKC sha256 check', text: FULL, ticket: 'RQ4TKC' },
+  { name: 'a worker name whose only handle is no ticket: the text decides', from: 'jaira-worker sha256 check', text: FULL, ticket: 'N5Q921' },
+  { name: 'a session that names several tickets: the text decides', from: 'Teamlead: jaira-worker T8QS1Y, jaira-worker K7P2QX', text: FULL, ticket: 'N5Q921' },
+  { name: 'a name that says nothing: the text decides', from: 'teamlead', text: FULL, ticket: 'N5Q921' },
+  { name: 'a name with a word like a handle: the text decides', from: 'Fix SHA256 check', text: FULL, ticket: 'N5Q921' },
+  { name: 'a teamlead named after a ticket: the text decides', from: 'Teamlead RQ4TKC release', text: FULL, ticket: 'N5Q921' },
+  { name: 'a subagent, no name at all: the text decides', from: '', text: FULL, ticket: 'N5Q921', bare: true },
+  { name: 'a status line goes before the sender', from: 'Jaira-worker RQ4TKC', text: 'needs you: accept it\njaira: K7P2QX review -> signoff · verdict: accept', ticket: 'K7P2QX' },
+]
+describe('a report belongs to the ticket of its sender (WNVF8M)', () => {
+  for (const c of SENDERS) test(c.name, async ($, on) => {
+    const w = world(on, { store: Object.fromEntries((c.records ?? []).map((r, i) => [`session:${i}`, r])) })
+    w.showNone = ['SHA256']
+    w.noRoom = true
+    await startSession($)
+    await $.session.receive({ origin: ({ kind: 'peer' } as never), text: c.bare === undefined ? framedAs(c.text, c.from) : c.text })
+    expect((await $.command.run(typed('report'))).text!.match(/^[0-9A-Z]{6}(?=  )/gm)).toEqual([c.ticket])
+  })
+  // Without a word from jaira only the session's own record counts.
+  for (const [name, from, records, board, ticket] of [
+    ['the record', 'x', [RECORD('RQ4TKC', 'uds:/run/cc/1.sock')], true, 'RQ4TKC'],
+    ['the record, no board', 'x', [RECORD('RQ4TKC', 'uds:/run/cc/1.sock')], false, 'RQ4TKC'],
+    ['the name', 'Jaira-worker RQ4TKC', [], true, 'N5Q921'],
+    ['the name, no board', 'jaira-worker banner fix', [], false, 'N5Q921'],
+  ] as const) test(`jaira does not answer for ${name}`, async ($, on) => {
+    const w = world(on, { board, store: Object.fromEntries(records.map((r, i) => [`session:${i}`, r])) })
+    w.showExit = { RQ4TKC: 1 }
+    w.noRoom = true
+    await startSession($)
+    await $.session.receive({ origin: ({ kind: 'peer' } as never), text: framedAs(FULL, from) })
+    expect((await $.command.run(typed('report'))).text!.match(/^[0-9A-Z]{6}(?=  )/gm)).toEqual([ticket])
+  })
+  test('the line in the chat names the ticket it is kept under', async ($, on) => {
+    world(on)
+    await startSession($)
+    const { text } = await $.session.receive({ origin: ({ kind: 'peer' } as never), text: framedAs(`${BLOCKED}\n${'The parser reads the header twice. '.repeat(20)}`, 'Jaira-worker RQ4TKC') })
+    expect(text).toContain('[shortened by jaira-cockpit] RQ4TKC')
+    expect(text).toContain('/cockpit report RQ4TKC')
   })
 })

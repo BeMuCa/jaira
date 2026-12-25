@@ -19,7 +19,7 @@ type SessionAppendInput = Args<'session.append'>
 // held it back, absent where a rule did; `brief` on one the
 // cockpit wrote itself about a press of the person, as it is told later. `told`
 // is set once a later message carried word of it, and names that message.
-// `translated` is what the Reports window's Translate was told, in the
+// `translated` is what the Reports tab's Translate was told, in the
 // language it was asked in and when: on the report itself, so it is paid for
 // once and goes when the report goes, or before it (fitTranslations).
 export type Report = { at: string; origin: string; session: string; text: string; seen?: boolean; held?: boolean; by?: string; brief?: string; told?: string; translated?: { language: string; text: string; at?: string } }
@@ -110,9 +110,9 @@ const HELD_SHOWN_MS = 24 * 60 * 60_000
 type Rows = ReadonlyArray<readonly [string, Report[]]>
 const newestFirst = (rows: Rows) => [...rows].sort(([, a], [, b]) => (b[0]?.at ?? '').localeCompare(a[0]?.at ?? ''))
 
-// ── the Reports window ───────────────────────────────────────────────────
+// ── the Reports tab ──────────────────────────────────────────────────────
 
-// What the window shows: one ticket's reports, or every ticket's.
+// What the tab shows: one ticket's reports, or every ticket's.
 export type Reports = { ticket: string; report: Report }[]
 export const ALL_REPORTS = '*'
 // Every ticket's reports come this many at a time, and as many more a press:
@@ -150,7 +150,7 @@ export function reportsIn(rows: Rows, view: string, { from, shown }: ViewAt): { 
   return { reports, older: all.length - reports.length }
 }
 
-// The window's list: every ticket that has reports, the most recent first.
+// The tab's list: every ticket that has reports, the most recent first.
 export function reportTickets(rows: Rows): { id: string; n: number; unread: number; last: string }[] {
   return newestFirst(rows)
     .filter(([, reports]) => reports.length > 0)

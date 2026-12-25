@@ -34,6 +34,15 @@ export function ticketOf(text: string): string | undefined {
   return best
 }
 
+// The words of a session's name that may be the ticket it carries. Only a
+// session titled after the line that started it ("Jaira-worker KTASHP question
+// routing") carries one; which of the words is a ticket only jaira can say -
+// SHA256 and "review" are shaped like one too.
+export function handlesOfName(name: string): string[] {
+  if (!/\bjaira-(?:worker|dispatcher|role-lane)\b/i.test(name)) return []
+  return [...new Set(name.toUpperCase().match(new RegExp(`\\b${HANDLE}\\b`, 'g')) ?? [])]
+}
+
 // A report that has to stay whole: a task-notification whose status is not
 // "completed", or a text that says something broke, was aborted, or waits at
 // an approval dialog — a "completed" status included, since an agent that
@@ -141,10 +150,11 @@ export const SHORT_CHARS = 400
 // options in it, what waits for a person, and where the work stands - the
 // status line, else the report's last line. The agent's own words all of
 // them: a lane or a verdict picked out of free text was wrong often enough.
-export function digest(text: string, said = body(text)): { ticket: string; line: string } | undefined {
+// `of` is the ticket it is kept under: the line names no other one.
+export function digest(text: string, said = body(text), of?: string): { ticket: string; line: string } | undefined {
   if (said.length <= SHORT_CHARS || isFailure(text)) return undefined
   const status = statusLineOf(said)
-  const ticket = status?.ticket ?? ticketOf(text)
+  const ticket = of ?? status?.ticket ?? ticketOf(text)
   if (ticket === undefined) return undefined
   const stands = status === undefined
     ? undefined

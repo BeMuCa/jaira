@@ -959,7 +959,11 @@ changes for anybody.
   any other value, or taking the line out, switches it off at once.
 - Of what reaches the chat, short reports arrive whole; a long one is marked
   as shortened and keeps its first line, its questions and options, and where
-  the work stands. `/cockpit report <id>` shows held and shortened ones whole.
+  the work stands. `/cockpit report <id>` shows held and shortened ones
+  whole, on the Overview's Reports tab.
+- A report is filed under the ticket in its status line, else under the ticket
+  its sender works on, and only for a sender without one under the ticket it
+  names most.
 - A worker whose tab is not working and whose ticket had no news for 20 minutes
   is reported to the chat once, in the ticket's parent session where that runs.
 - The ticket goes before the wording: where it has a question set, or sits in a
@@ -1001,9 +1005,10 @@ changes for anybody.
   by lane and by kind (created or put back).
   Your teammates' tickets sit in one line on top of its Queue tab (`2 waiting
   for Berk, Carla`) that opens to show them, with **Discuss** only.
-- **Reports**, in the Overview's head, opens the workers' reports, held back or
-  shortened ones too: a list of the tickets that have some, one ticket's, or
-  all of them, newest first; those nobody had read are marked `new`.
+- The Overview's **Reports** tab, with the number of new ones on it, holds the
+  workers' reports, held back or shortened ones too: a list of the tickets that
+  have some, one ticket's, or all of them, newest first; those nobody had read
+  are marked `new`.
   **+n older** goes on to the older ones, **Newest** back.
   **Translate** shows them in the `language` set in `~/.jaira/settings.json`
   (none set: no button). It asks Haiku only when pressed, once per report.
@@ -1046,7 +1051,7 @@ changes for anybody.
   word for word, copied without a model. Your answer is noted on the ticket as
   `answer:`, and every question with its answer is kept on this machine under
   `~/.jaira/questions/`.
-- `/cockpit ticket <id>` opens a pane with a ticket's reports and what its
+- `/cockpit ticket <id>` opens the same tab on a ticket: its reports and what its
   agents used (`~/.jaira/metrics.csv`, one row per session, in the columns of
   `scripts/lane-eval/metrics.sh`).
 - In a session that carries a ticket — the worker, lane or dispatcher a

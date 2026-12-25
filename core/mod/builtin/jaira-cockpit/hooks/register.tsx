@@ -9,18 +9,18 @@ import {
   IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type Returned, type Story, type NoteClass, type Option, type Waiting,
 } from './board.ts'
 import { cacheView, DEFAULT_NUDGES, dollars, guard, isPersonsPrompt, nudgeDue, ttlMs, windowsUsed } from './cache.ts'
-import { digest, reportLine, statusLineOf, ticketOf } from './digest.ts'
+import { digest, reportLine, statusLineOf, ticketOf, handlesOfName } from './digest.ts'
 import {
   agentName, AGENT_ORIGINS, asideOf, capped, clipReport, fitTranslations, heldLabel, heldOf, DIGESTED, isAgentReport, isAside, isUnread, isUnscoped, keyOf, listReports, NOTIFICATION,
   ALL_REPORTS, projectKeys, reportArgs, reportId, REPORTS_SHOWN, reportsIn, reportTickets, reportTranslatePrompt, rewriteRow, showReport, stamp, ticketOfKey, TICKETS, VIEW_START, type Report, type Reports, type ViewAt,
 } from './filter.ts'
-import { body, peerName, peerText, source } from './frame.ts'
+import { body, peerAddress, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
 import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, workerKey, workersOf, type Overview } from './overview.ts'
 import { HAIKU, HAIKU_ANSWER_TOKENS, HAIKU_RULES, HAIKU_TIMEOUT_MS, fitsHaiku, haikuPrompt, isFiled, isHaikuOn, isMeasured } from './haiku.ts'
 import { drawOverview, headRow, type OverviewTab } from './overview-pane.tsx'
 import {
-  acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, workerStands, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf,
+  acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, workerStands, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf, ticketAt,
   workerLines, type Who, type Role, type SessionRecord, type Tab,
 } from './sessions.ts'
 import { executeRefusal, fieldTexts, filterWords, type Lost, overviewWords, t } from './texts.ts'
@@ -38,8 +38,8 @@ import { answer as answerThread, answeredBy, answeredLate, answerLine, askKey, a
 // one shortened, /cockpit report);
 // the band above the prompt (tickets waiting for a person with Accept / Give
 // back / Explain / Discuss, context and cache, conversation threads); the
-// cache guard; the status line; the Reports window; the message pane for an
-// error or an explanation; metrics per session. Whatever needs a board — a
+// cache guard; the status line; the Overview and its Reports tab; the message
+// pane for an error or an explanation; metrics per session. Whatever needs a board — a
 // .jaira/ and jaira on PATH — stays out of sight without one; the rest works
 // in any project.
 //
@@ -62,6 +62,7 @@ const paneAtom = atom({ plugin: 'jaira-cockpit', key: 'paneTicket' } as const, n
 const reportsViewAtom = atom({ plugin: 'jaira-cockpit', key: 'reportsView' } as const, { ...VIEW_START, fresh: [], drawn: 0 })
 const reportsShownAtom = atom({ plugin: 'jaira-cockpit', key: 'reportsShown' } as const, { on: false, busy: false, failed: 0 })
 const minuteAtom = atom({ plugin: 'jaira-cockpit', key: 'minute' } as const, 0)
+const unreadReportsAtom = atom({ plugin: 'jaira-cockpit', key: 'unreadReports' } as const, 0)
 const heldAtom = atom({ plugin: 'jaira-cockpit', key: 'held' } as const, [])
 const noticeAtom = atom({ plugin: 'jaira-cockpit', key: 'notice' } as const, null)
 const noticeOfAtom = atom({ plugin: 'jaira-cockpit', key: 'noticeOf' } as const, null)
@@ -83,6 +84,7 @@ const theirsOpenAtom = atom({ plugin: 'jaira-cockpit', key: 'theirsOpen' } as co
 const busyAtom = atom({ plugin: 'jaira-cockpit', key: 'busy' } as const, {})
 const overviewAtom = atom({ plugin: 'jaira-cockpit', key: 'overview' } as const, null)
 const overviewPrsAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewPrs' } as const, null)
+const overviewReadingAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewReading' } as const, false)
 const overviewTabAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewTab' } as const, 'queue')
 const overviewFoldedAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewFolded' } as const, {})
 const overviewPeopleAtom = atom({ plugin: 'jaira-cockpit', key: 'overviewPeopleFilter' } as const, NO_FILTER)
@@ -100,7 +102,6 @@ const workersColorsAtom = atom({ plugin: 'jaira-cockpit', key: 'workersColors' }
 const workersHatsAtom = atom({ plugin: 'jaira-cockpit', key: 'workersHats' } as const, {})
 const workersFrameAtom = atom({ plugin: 'jaira-cockpit', key: 'workersFrame' } as const, 0)
 
-const PANE = 'cockpit-ticket'
 const MESSAGE = 'cockpit-message'
 const ACCEPTANCE = 'cockpit-acceptance'
 const EXPLANATION = 'cockpit-explanation'
@@ -269,6 +270,16 @@ async function carries($: EngineInterface): Promise<boolean> {
   return carrying !== undefined
 }
 
+// Whether a start line sets what the session carries: the first one does, a
+// later one for another ticket when jaira shows that ticket ("/jaira-worker
+// resume" names none), and one for the same ticket unless it is a single lane
+// of what a worker carries whole.
+async function isTakenUp($: EngineInterface, start: NonNullable<typeof carrying>): Promise<boolean> {
+  if (carrying === undefined) return true
+  if (carrying.ticket !== start.ticket) return isTicket($, await $.session.cwd(), start.ticket)
+  return start.role !== 'lane' || carrying.role === 'lane'
+}
+
 async function run($: EngineInterface, argv: string[], cwd: string, timeoutMs = 15_000) {
   try {
     return await $.process.run(argv, { cwd, timeoutMs })
@@ -323,7 +334,7 @@ async function keep($: EngineInterface, ticket: string, report: Report): Promise
     const tickets = projectKeys(await $.store.keys(), root)
     for (const old of tickets.slice(0, Math.max(0, tickets.length - TICKETS))) await $.store.delete(old)
   })
-  if (reportsOpen) $.clock.after(0, () => void readShown($))
+  if (overviewOpen) $.clock.after(0, () => void readShown($).then(() => refreshHeld($)))
 }
 
 // What becomes of an agent's message: `held` names its ticket, and the message
@@ -338,8 +349,11 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
   const said = peerText(report) ?? report
   // A peer's words are out of their frame: whatever frame they hold is a quote.
   const words = peerText(report) ?? body(report)
-  // The sender's name stands in where its words name no ticket.
-  const ticket = statusLineOf(said)?.ticket ?? ticketOf(said) ?? ticketOf(peerName(report))
+  // Without a status line it is the sender's own ticket: a worker writes about
+  // others too, and the one it names most is often not its own (WNVF8M). Its
+  // words decide only where the sender carries none that is known, and a
+  // handle anywhere in its name where they name none either.
+  const ticket = statusLineOf(said)?.ticket ?? await senderTicket($, report) ?? ticketOf(said) ?? ticketOf(peerName(report))
   if (ticket === undefined) return {}
   const row = { at: new Date().toISOString(), origin: source(report, origin, agent), session: await sessionId($), text: report }
   const follow = () => {
@@ -356,7 +370,7 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
     follow()
     return { held: ticket }
   }
-  const short = digest(said, words)
+  const short = digest(said, words, ticket)
   // One that passes whole is kept too, for the ticket pane and the Workers tab;
   // the conversation has read it, so it is not news.
   await keep($, ticket, short === undefined ? { ...row, seen: true } : row)
@@ -372,6 +386,28 @@ async function sorted($: EngineInterface, text: string, origin: string, agent?: 
   const own = question === '' ? /^needs you: .*$/m.exec(line)?.[0] : undefined
   const rest = own === undefined ? line : line.replace(`${own}\n`, () => '')
   return { text: text.replace(said, () => `${own ?? t.asksFirst(ticket, { question, lane })}\n${rest}`) }
+}
+
+// Whether jaira shows this ticket. False also where it cannot say - no answer,
+// no board, an unreadable file: a word only shaped like a ticket is not taken
+// for one on a guess.
+async function isTicket($: EngineInterface, dir: string, id: string): Promise<boolean> {
+  return parse<{ handle?: string }>((await run($, ['jaira', 'show', id, '--json'], dir))?.stdout ?? '')?.handle === id
+}
+
+// The ticket the sending session carries: by the record it keeps about itself,
+// else the one ticket in its name, as far as jaira shows it. Otherwise nothing,
+// and the words of the report decide. Best-effort: a store that cannot be read
+// leaves the name.
+async function senderTicket($: EngineInterface, report: string): Promise<string | undefined> {
+  const address = peerAddress(report)
+  const kept = ticketAt(address === '' ? [] : await readRecords($).catch(() => []), address)
+  if (kept !== undefined || !board) return kept
+  const { dir } = board
+  const named = handlesOfName(peerName(report))
+  const real = await Promise.all(named.map(id => isTicket($, dir, id)))
+  const ids = named.filter((_, i) => real[i])
+  return ids.length === 1 ? ids[0] : undefined
 }
 
 // Haiku's word on a message the rules leave unclear: the model that said to
@@ -489,31 +525,41 @@ async function tell($: EngineInterface, id: string, line: string, brief: string,
   void wake($, line)
 }
 
-// The held messages nobody has read yet, for the band. Best-effort: a store
-// that cannot be read leaves the row as it is.
+// The held messages nobody has read yet, for the band, and how many reports
+// are new, for the Reports tab. Best-effort: a store that cannot be read
+// leaves both as they are.
 async function refreshHeld($: EngineInterface): Promise<void> {
   try {
     const now = await $.clock.now()
-    const held = await locked(async () => heldOf(await keptRows($, await project($)), now))
-    await update($, heldAtom, () => held)
+    const rows = await locked(async () => keptRows($, await project($)))
+    await update($, heldAtom, () => heldOf(rows, now))
+    await update($, unreadReportsAtom, () => rows.reduce((n, [, kept]) => n + kept.filter(isUnread).length, 0))
   } catch {}
 }
 
-// The Reports window: the list of tickets (null), one ticket's reports, held
-// ones too, or every ticket's (ALL_REPORTS). What it shows in full counts as
-// read, as after report; the list alone marks nothing. Every view starts on
+// A view of the Reports tab: the list of tickets (null), one ticket's reports,
+// held ones too, or every ticket's (ALL_REPORTS). What it shows in full counts
+// as read, as after report; the list alone marks nothing. Every view starts on
 // the original.
-async function openReports($: EngineInterface, view: string | null): Promise<void> {
+async function setReportsView($: EngineInterface, view: string | null): Promise<void> {
   const language = languageOf(await settingsJson($))
   await update($, reportsViewAtom, v => ({ ...VIEW_START, fresh: [], drawn: v.drawn + 1 }))
   await update($, reportsShownAtom, () => ({ ...(language !== undefined ? { language } : {}), on: false, busy: false, failed: 0 }))
   reportsPress++
   await update($, paneAtom, () => view)
-  const title = view === null || view === ALL_REPORTS ? t.paneReports : t.paneTitle(view)
-  const opened = await $.ui.open({ id: PANE, title, focus: true, closeOnEscape: true })
-  reportsOpen = opened.isPlaced
-  if (!opened.isPlaced) return $.ui.toast(t.noRoomReports)
+}
+
+async function showReports($: EngineInterface, view: string | null): Promise<void> {
+  await setReportsView($, view)
   await readShown($)
+}
+
+// The Overview on its Reports tab, from anywhere else; false where there is no
+// room for the pane. Works without a board too: reports are kept in any project.
+async function openReports($: EngineInterface, view: string | null): Promise<boolean> {
+  // A session that carries a ticket never looked for the board.
+  if (board === undefined) board = await findBoard($)
+  return openOverview($, board?.dir, { tab: 'reports', view })
 }
 
 // More of the view that stands, or the next ones where no more fit beside
@@ -528,10 +574,11 @@ async function olderReports($: EngineInterface): Promise<void> {
   await readShown($)
 }
 
-// What the window shows is read, and marked new for as long as this view
-// stands. Run as it opens and, while it is open, for a report that comes in:
-// at once where this session kept it, at the next minute where another did.
+// What the tab shows is read, and marked new for as long as this view stands.
+// Run as it opens and, while it is on screen, for a report that comes in: at
+// once where this session kept it, at the next minute where another did.
 async function readShown($: EngineInterface): Promise<void> {
+  if (!overviewOpen || (await read($, overviewTabAtom)) !== 'reports') return
   const { reports } = await reportsOf($, await read($, paneAtom), await read($, reportsViewAtom))
   const unread = reports.filter(x => x.report.seen !== true)
   const fresh = unread.filter(x => isUnread(x.report)).map(x => reportId(x.ticket, x.report))
@@ -540,14 +587,6 @@ async function readShown($: EngineInterface): Promise<void> {
   const ids = new Set(unread.map(x => reportId(x.ticket, x.report)))
   await changeReports($, (ticket, r) => (ids.has(reportId(ticket, r)) ? { ...r, seen: true } : r))
   await refreshHeld($)
-}
-
-// Whether the Reports window is on screen: placed by its open, until it
-// closes.
-let reportsOpen = false
-function closeReports($: EngineInterface): void {
-  reportsOpen = false
-  void $.ui.close({ id: PANE })
 }
 
 // Best-effort: a store that cannot be read shows no reports.
@@ -580,7 +619,7 @@ async function changeReports($: EngineInterface, change: (ticket: string, r: Rep
   }
 }
 
-// Translate in the Reports window: every report shown, one call of the cheap
+// Translate in the Reports tab: every report shown, one call of the cheap
 // model each - together they do not fit one answer - a few at a time, and
 // each shown as it comes. Never without a press: one that comes in later
 // stands as written, and Translate stays beside Original for it. What was
@@ -2030,20 +2069,33 @@ async function readOverview($: EngineInterface, dir: string): Promise<Overview &
 
 // The Overview pane, on the board as it is now: read afresh at each press.
 // A board that could not be read is named there, and its tickets are missing;
-// with none read the pane says only that.
-async function openOverview($: EngineInterface, dir: string): Promise<void> {
+// with none read the board's tabs say only that. `at` names the tab to open
+// on, else it is the one shown last; Reports needs no board and does not wait
+// for it. false: there is no room for the pane.
+async function openOverview($: EngineInterface, dir: string | undefined, at?: { tab: OverviewTab; view: string | null }): Promise<boolean> {
   overviewDir = dir
-  const view = await readOverview($, dir)
-  await update($, overviewAtom, () => view)
+  // Set before the board is read, which takes seconds: a tab the person
+  // chooses meanwhile stands.
+  if (at !== undefined) await setTab($, at.tab, at.view)
+  else if (!overviewOpen) await setTab($, await read($, overviewTabAtom), null)
+  await update($, overviewReadingAtom, () => dir !== undefined)
+  const boardRead = (async () => {
+    const view = dir === undefined ? null : await readOverview($, dir)
+    await update($, overviewAtom, () => view)
+  })().catch(() => undefined).finally(() => update($, overviewReadingAtom, () => false))
+  if ((await read($, overviewTabAtom)) !== 'reports') await boardRead
   const opened = await $.ui.open({ id: OVERVIEW, title: overviewWords.title, focus: true, closeOnEscape: true })
   // Unplaced, the pane is not drawn and hears no close: no frames for it.
   overviewOpen = opened.isPlaced
   if (!opened.isPlaced) {
     $.ui.toast(overviewWords.noRoom)
-    return stopFrames()
+    stopFrames()
+    return false
   }
   void readPrs($)
-  await showTab($, await read($, overviewTabAtom))
+  await refreshHeld($)
+  await fillTab($)
+  return true
 }
 
 // The open pull requests, for the Overview alone: nobody is woken for one.
@@ -2066,11 +2118,24 @@ async function refreshPrs($: EngineInterface): Promise<void> {
   if (overviewOpen && (await $.clock.now()) - prsReadAt >= PRS_EVERY_MS) await readPrs($)
 }
 
-// A tab of the Overview pane; Workers reads who stands where and starts its
-// frames, every other tab stops them.
+// A tab of the Overview pane; Reports starts on the list of tickets.
 async function showTab($: EngineInterface, tab: OverviewTab): Promise<void> {
+  await setTab($, tab, null)
+  await fillTab($)
+}
+
+async function setTab($: EngineInterface, tab: OverviewTab, view: string | null): Promise<void> {
+  if (tab === 'reports') await setReportsView($, view)
   await update($, overviewTabAtom, () => tab)
-  if (tab !== 'workers') return stopFrames()
+}
+
+// Workers reads who stands where and starts its frames, every other tab stops
+// them; Reports marks what it shows as read.
+async function fillTab($: EngineInterface): Promise<void> {
+  const tab = await read($, overviewTabAtom)
+  if (tab !== 'workers') stopFrames()
+  if (tab === 'reports') await readShown($)
+  if (tab !== 'workers') return
   await readWorkers($)
   // The person may have shown another tab or closed the pane while it read.
   if (!overviewOpen || (await read($, overviewTabAtom)) !== 'workers') return
@@ -2799,8 +2864,8 @@ async function clearQuestion($: EngineInterface, dir: string, id: string): Promi
   if (!cleared.ok) await fail($, `${t.answer} ${id}`, t.questionNotCleared(id, cleared), { kind: 'questionStays' })
 }
 
-// The Overview on a phone (WKMZ1K): what the pane's tabs and the Reports window
-// read, and nothing changed by it - a report shown there stays unread here.
+// The Overview on a phone (WKMZ1K): what the pane's tabs read, and nothing
+// changed by it - a report shown there stays unread here.
 async function stand<K extends OverviewKind>($: EngineInterface, data: Views[K]): Promise<PhoneAnswer> {
   return { ok: true, answer: JSON.stringify({ session: await sessionId($), at: await $.clock.now(), data }) }
 }
@@ -3054,8 +3119,10 @@ async function writeRecord($: EngineInterface): Promise<void> {
   if (!pane) return
   const usage = await $.session.usage()
   const id = await sessionId($)
+  const socket = await $.env.get('CLAUDE_CODE_MESSAGING_SOCKET')
   const record: SessionRecord = {
     session: id,
+    ...(socket ? { address: `uds:${socket}` } : {}),
     pane,
     cwd: await $.session.cwd(),
     repo: await project($),
@@ -3960,6 +4027,64 @@ async function enter($: EngineInterface, e: PromptSubmitInput, next: (e: PromptS
 
 // ── the hooks ────────────────────────────────────────────────────────────
 
+// The Overview's Reports tab: the list, one ticket's reports or everybody's.
+// Only drawn here; readShown marks what it shows as read.
+async function reportsTab($: EngineInterface, { Box, Button, Text }: Pick<ElementTable, 'Box' | 'Button' | 'Text'>) {
+  const view = await read($, paneAtom)
+  const { from, shown, fresh } = await read($, reportsViewAtom)
+  const { language, on: isOn, busy, failed } = await read($, reportsShownAtom)
+  const { reports, older, tickets } = await reportsOf($, view, { from, shown })
+  if (view === null) {
+    return (
+      <Box flexDirection="column">
+        {tickets.length > 0 ? <Box flexDirection="row"><Button key="reports-all" label={t.allReports} onPress={() => void showReports($, ALL_REPORTS)} /></Box> : null}
+        {tickets.length === 0 ? <Text dimColor>{filterWords.none}</Text> : null}
+        {tickets.map(x => (
+          <Box key={`reports-row-${x.id}`} flexDirection="row">
+            <Button key={`reports-${x.id}`} label={x.id} onPress={() => void showReports($, x.id)} />
+            <Text bold={x.unread > 0} dimColor={x.unread === 0} wrap="truncate-end"> {t.reportCount(x.n, x.unread, x.last)}</Text>
+          </Box>
+        ))}
+      </Box>
+    )
+  }
+  const isAll = view === ALL_REPORTS
+  let csv = ''
+  if (!isAll) {
+    try {
+      csv = await $.fs.read(`${await home($)}/.jaira/metrics.csv`)
+    } catch {}
+  }
+  const usage = isAll ? [] : rowsOf(csv, view)
+  const waiting = (await read($, boardAtom))?.waiting.find(w => w.id === view)
+  const isNew = new Set(fresh)
+  const isTranslated = (r: Report) => r.translated !== undefined && r.translated.language === language
+  const canTranslate = language !== undefined && reports.length > 0
+  return (
+    <Box flexDirection="column">
+      <Box flexDirection="row" columnGap={1}>
+        <Button key="reports-back" label={t.backToList} onPress={() => void showReports($, null)} />
+        {from > 0 ? <Button key="reports-newest" label={t.newestReports} onPress={() => void showReports($, view)} /> : null}
+        {canTranslate && (!isOn || busy || !reports.every(x => isTranslated(x.report))) ? <Button key="reports-translate" label={busy ? t.translating : t.translate} onPress={() => void (busy ? undefined : translateReports($))} /> : null}
+        {canTranslate && isOn ? <Button key="reports-original" label={t.original} onPress={() => void showOriginals($)} /> : null}
+      </Box>
+      {waiting !== undefined ? <Text bold>{waiting.lane}{waiting.verdict !== '' ? ` · ${waiting.verdict}` : ''}</Text> : null}
+      <Text bold>{isAll ? t.allReports : t.paneTitle(view)}</Text>
+      {failed > 0 ? <Text color="warning">{t.reportsNotTranslated(failed)}</Text> : null}
+      {reports.length === 0 ? <Text dimColor>{t.paneNothing}</Text> : null}
+      {reports.map(({ ticket, report: r }, i) => (
+        <Box key={`r-${i}`} flexDirection="column">
+          <Text dimColor>── {isAll ? <Text bold>{ticket} · </Text> : null}{stamp(r.at)} · {r.origin}{r.held === true ? ` · ${heldLabel(r)}` : ''}{isUnread(r) || isNew.has(reportId(ticket, r)) ? <Text bold color="warning"> · {t.reportNew}</Text> : null} ──</Text>
+          <Text>{isOn && isTranslated(r) ? r.translated!.text : body(r.text)}</Text>
+        </Box>
+      ))}
+      {older > 0 ? <Box flexDirection="row"><Button key="reports-older" label={t.olderReports(older)} onPress={() => void olderReports($)} /></Box> : null}
+      {isAll ? null : <Text bold>{t.paneUsage}</Text>}
+      {isAll ? null : usage.length === 0 ? <Text dimColor>{t.paneNothing}</Text> : usage.map((u, i) => <Text key={`u-${i}`}>{u}</Text>)}
+    </Box>
+  )
+}
+
 const USAGE_COMMAND = 'cockpit'
 const PLUGIN = 'jaira-cockpit'
 
@@ -4001,7 +4126,7 @@ export const register: Register = (on, options) => {
     await syncThreads($)
     await $.command.register({
       name: USAGE_COMMAND,
-      description: 'The jaira cockpit: report [id], threads, ticket <id>, workers.',
+      description: 'The jaira cockpit: report [id] [all], threads, ticket <id>, workers.',
       argumentHint: 'report [id] | threads | ticket <id> | workers',
       immediate: true,
     })
@@ -4031,7 +4156,7 @@ export const register: Register = (on, options) => {
       void eachMinute($, threshold, nudgeLimit)
       void phoneDecisions($, share).catch(() => undefined)
       void refreshHeld($)
-      if (reportsOpen) void readShown($)
+      void readShown($)
       void refreshPrs($)
       void syncThreads($)
       void refreshCache($)
@@ -4060,10 +4185,20 @@ export const register: Register = (on, options) => {
 
   on('prompt.submit', async ($, e, next) => {
     if (untouched.delete(e.text)) return enter($, e, next)
-    // The line that starts a worker comes once: heard even while the read of
-    // what this session carries still fails.
-    const isStart = carrying === undefined && !AGENT_ORIGINS.has(e.origin.kind) && startOf(e.text) !== undefined
-    if (!isStart && await carries($)) return next(e)
+    const isCarrying = await carries($)
+    // The line that starts a worker is heard even while the read of what this
+    // session carries still fails.
+    const start = AGENT_ORIGINS.has(e.origin.kind) ? undefined : startOf(e.text)
+    if (start !== undefined && await isTakenUp($, start)) {
+      // From here on the session is an agent's: what session.start drew goes.
+      carrying = start
+      await $.store.set(CARRYING_PREFIX + (await sessionId($)), start)
+      await update($, boardAtom, () => null)
+      // Now, not only at the turn's end: what it sends meanwhile is its own.
+      await writeRecord($).catch(() => undefined)
+      return next(e)
+    }
+    if (isCarrying) return next(e)
     if (AGENT_ORIGINS.has(e.origin.kind)) {
       // A background task of this session always reports in its own block.
       if (e.origin.kind === 'task-notification' && !NOTIFICATION.test(e.text)) return enter($, e, next)
@@ -4075,14 +4210,6 @@ export const register: Register = (on, options) => {
       // A row that never came keeps nothing alive for long.
       for (const old of [...shortened.keys()].slice(0, Math.max(0, shortened.size - 20))) shortened.delete(old)
       return enter($, { ...e, text }, next)
-    }
-    const start = startOf(e.text)
-    if (start !== undefined) {
-      // From here on the session is an agent's: what session.start drew goes.
-      carrying = start
-      await $.store.set(CARRYING_PREFIX + (await sessionId($)), start)
-      await update($, boardAtom, () => null)
-      return next(e)
     }
     const held = await guarded($, e.text, e.origin.kind, threshold, usdPerMTok)
     if (held !== undefined) return held
@@ -4149,7 +4276,12 @@ export const register: Register = (on, options) => {
 
   on('command.run', { command: USAGE_COMMAND }, async ($, e) => {
     const [sub = '', ...rest] = (e.args ?? '').trim().split(/\s+/)
-    if (sub === 'report') return { text: await reports($, rest.join(' ')) }
+    // On the Reports tab; as text only where no pane is drawn or has room.
+    if (sub === 'report') {
+      const { ticket } = reportArgs(rest.join(' '))
+      const isShown = await openReports($, ticket === '' ? null : ticket).catch(() => false)
+      return { text: !isShown ? await reports($, rest.join(' ')) : ticket === '' ? t.paneReports : t.paneTitle(ticket) }
+    }
     if (sub === 'workers') return { text: await workers($, share) }
     if (sub === 'threads') return { text: listThreads(threads, turn, t.threadsTitle, t.threadsNone) }
     if (sub === 'ticket' && rest[0]) {
@@ -4702,15 +4834,18 @@ export const register: Register = (on, options) => {
     )
   })
 
-  on('ui.render', { component: 'Pane', requestId: OVERVIEW }, async ($, e) =>
-    drawOverview($.ui.resolve(e), await read($, overviewAtom), await read($, overviewPrsAtom), { rows: (await read($, overviewAtom))?.theirs ?? [], open: await read($, theirsOpenAtom) }, { tab: await read($, overviewTabAtom), folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom), kinds: await read($, overviewKindsAtom) }, {
+  on('ui.render', { component: 'Pane', requestId: OVERVIEW }, async ($, e) => {
+    const elements = $.ui.resolve(e)
+    const tab = await read($, overviewTabAtom)
+    const reports = { unread: await read($, unreadReportsAtom), body: tab === 'reports' ? await reportsTab($, elements) : null }
+    const unread = await read($, overviewReadingAtom) ? overviewWords.reading : overviewDir === undefined ? t.workersNoBoard : overviewWords.unread
+    return drawOverview(elements, await read($, overviewAtom) ?? unread, reports, await read($, overviewPrsAtom), { rows: (await read($, overviewAtom))?.theirs ?? [], open: await read($, theirsOpenAtom) }, { tab, folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom), kinds: await read($, overviewKindsAtom) }, {
       close: () => {
         overviewOpen = false
         stopFrames()
         void $.ui.close({ id: OVERVIEW })
       },
       tab: tab => void showTab($, tab),
-      reports: () => void openReports($, null),
       theirs: () => void update($, theirsOpenAtom, open => !open),
       discuss: w => void once($, w.id, () => openChat($, w.id, 'discuss', w.backTo)),
       fold: key => void update($, overviewFoldedAtom, f => ({ ...f, [key]: !f[key] })),
@@ -4733,7 +4868,8 @@ export const register: Register = (on, options) => {
       frame: await read($, workersFrameAtom),
       columns: e.props.bodyColumns,
       rows: e.props.scroll.bodyRows - OVERVIEW_ROWS,
-    }))
+    })
+  })
 
   // The Workers tab's frames stop with the pane when the person closes it;
   // its own Close button stops them itself, as this hook does not hear it.
@@ -4742,7 +4878,6 @@ export const register: Register = (on, options) => {
       overviewOpen = false
       stopFrames()
     }
-    if (e.id === PANE) reportsOpen = false
     // Closed by key: what a press still has to say no longer fits in it.
     if (e.id === ACCEPTANCE) await update($, givingAtom, () => null)
     return next(e)
@@ -4785,66 +4920,6 @@ export const register: Register = (on, options) => {
           <Button key="upgrade-confirm" label={t.confirmUpgrade(u.to)} onPress={() => void once($, RELEASE, () => upgradeJaira($, dir, u.to))} />
           <Button key="upgrade-cancel" label={t.cancel} autoFocus onPress={() => void $.ui.close({ id: UPGRADE })} />
         </Box>
-      </Box>
-    )
-  })
-
-  // The Reports window: the list, one ticket's reports or everybody's. Only
-  // drawn here; openReports marks what it shows as read.
-  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const view = await read($, paneAtom)
-    const { from, shown, fresh } = await read($, reportsViewAtom)
-    const { language, on: isOn, busy, failed } = await read($, reportsShownAtom)
-    const { Box, Button, Text } = $.ui.resolve(e)
-    const { reports, older, tickets } = await reportsOf($, view, { from, shown })
-    const close = { key: 'ticket-close', label: t.close, onPress: () => closeReports($) }
-    if (view === null) {
-      return (
-        <Box flexDirection="column">
-          {headRow({ Box, Button }, 'ticket-head', close, tickets.length > 0 ? [<Button key="reports-all" label={t.allReports} onPress={() => void openReports($, ALL_REPORTS)} />] : [])}
-          {tickets.length === 0 ? <Text dimColor>{filterWords.none}</Text> : null}
-          {tickets.map(x => (
-            <Box key={`reports-row-${x.id}`} flexDirection="row">
-              <Button key={`reports-${x.id}`} label={x.id} onPress={() => void openReports($, x.id)} />
-              <Text bold={x.unread > 0} dimColor={x.unread === 0} wrap="truncate-end"> {t.reportCount(x.n, x.unread, x.last)}</Text>
-            </Box>
-          ))}
-        </Box>
-      )
-    }
-    const isAll = view === ALL_REPORTS
-    let csv = ''
-    if (!isAll) {
-      try {
-        csv = await $.fs.read(`${await home($)}/.jaira/metrics.csv`)
-      } catch {}
-    }
-    const usage = isAll ? [] : rowsOf(csv, view)
-    const waiting = (await read($, boardAtom))?.waiting.find(w => w.id === view)
-    const isNew = new Set(fresh)
-    const isTranslated = (r: Report) => r.translated !== undefined && r.translated.language === language
-    const canTranslate = language !== undefined && reports.length > 0
-    return (
-      <Box flexDirection="column">
-        {headRow({ Box, Button }, 'ticket-head', close, [
-          <Button key="reports-back" label={t.backToList} onPress={() => void openReports($, null)} />,
-          ...(from > 0 ? [<Button key="reports-newest" label={t.newestReports} onPress={() => void openReports($, view)} />] : []),
-          ...(canTranslate && (!isOn || busy || !reports.every(x => isTranslated(x.report))) ? [<Button key="reports-translate" label={busy ? t.translating : t.translate} onPress={() => void (busy ? undefined : translateReports($))} />] : []),
-          ...(canTranslate && isOn ? [<Button key="reports-original" label={t.original} onPress={() => void showOriginals($)} />] : []),
-        ])}
-        {waiting !== undefined ? <Text bold>{waiting.lane}{waiting.verdict !== '' ? ` · ${waiting.verdict}` : ''}</Text> : null}
-        <Text bold>{isAll ? t.allReports : t.paneReports}</Text>
-        {failed > 0 ? <Text color="warning">{t.reportsNotTranslated(failed)}</Text> : null}
-        {reports.length === 0 ? <Text dimColor>{t.paneNothing}</Text> : null}
-        {reports.map(({ ticket, report: r }, i) => (
-          <Box key={`r-${i}`} flexDirection="column">
-            <Text dimColor>── {isAll ? <Text bold>{ticket} · </Text> : null}{stamp(r.at)} · {r.origin}{r.held === true ? ` · ${heldLabel(r)}` : ''}{isUnread(r) || isNew.has(reportId(ticket, r)) ? <Text bold color="warning"> · {t.reportNew}</Text> : null} ──</Text>
-            <Text>{isOn && isTranslated(r) ? r.translated!.text : body(r.text)}</Text>
-          </Box>
-        ))}
-        {older > 0 ? <Box flexDirection="row"><Button key="reports-older" label={t.olderReports(older)} onPress={() => void olderReports($)} /></Box> : null}
-        {isAll ? null : <Text bold>{t.paneUsage}</Text>}
-        {isAll ? null : usage.length === 0 ? <Text dimColor>{t.paneNothing}</Text> : usage.map((u, i) => <Text key={`u-${i}`}>{u}</Text>)}
       </Box>
     )
   })

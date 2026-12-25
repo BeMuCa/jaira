@@ -1,5 +1,5 @@
 // What the cockpit hands the page on a phone for its Overview (WKMZ1K): the
-// Overview pane's own reads, the Reports window's, and the figures of the
+// Overview pane's own reads, the Reports tab's, and the figures of the
 // workers tool, each with the session that answered and when it read them.
 // Shared with that page, which only draws them. Pure; register.tsx reads.
 
