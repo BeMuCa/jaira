@@ -1,7 +1,7 @@
 ---
 id: 01MAMQK6E8XC4GNJ6F1FN5Q921
 title: "jaira web: gemeinsames Aussehen mit shadcn-svelte, am Rechner und am Handy"
-status: in-progress
+status: review
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,25 +20,21 @@ related: []
 follows: 01MAMHS19TA0PY979EXJRQ4TKC
 commits: []
 created-at: 2026-12-24T19:14:08Z
-updated-at: 2026-12-25T01:10:14Z
+updated-at: 2026-12-25T01:19:12Z
 updated-by: Sascha
 claimed-by: NVV6MG-3636879
 claimed-at: 2026-12-24T23:24:38Z
-outcome-what: "jaira web runs on shadcn-svelte: one frame with a bar on the left (computer) or at the bottom (phone), all colours in styles.css, every page on the shared components"
-outcome-why: The page was hand-written CSS made for the phone; at the computer it was a narrow column with a few links
-outcome-resolves: "DoD 1-8: components from shared/ui, tokens in one file, Frame with count and project switch, all flows driven in a browser at 390 and 1440 px, dist the same from two folders. Checked: late answers and overlapping loads unchanged, projects that fail or are not counted, long names, no write path changed. Open for a person: 9 and 10"
-review-summary: "Full review of the whole change at d03b59ca4 (251 lines since the last one at e8c7683ca, too many for a delta). All pages of jaira web now stand in one frame: a bar on the left at the computer with project switch, Waiting, Overview and Epics; on a phone the switch is on top and the three pages are at the bottom. Buttons, cards, badges, tabs, dialogs and fields come from shadcn-svelte copies in shared/ui, colours stand in one file. The three edges of the last review are closed: fields have 16 px under a finger, a long external key wraps on its epic, help and docs name the new bar. The merge of feat/rq4tkc brought no conflict edits of its own, and the committed dist equals a fresh build in another folder."
+outcome-what: "Fourth pass after the give-back: a long filter chip wraps instead of widening the page (ChipSelect.svelte); the CI's web-dist message names both folders dist is built from; master with ZK21KT, feat/wctrbp, feat/rq4tkc and feat/wnvf8m are merged, dist built once after them. The ticket as a whole: jaira web on shadcn-svelte in one frame, colours in styles.css"
+outcome-why: "The person's give-back: chips of 60 digits scrolled the page sideways at 390 px, web-dist was red on #319, and this branch is the one pull request of the phone stack for 0.7.0"
+outcome-resolves: "DoD 1-8. web-dist was no unstable build: ZK21KT changed hooks/texts.ts, which the page imports, without rebuilding dist. Checked: long key, tag, lane, e-mail at 320, 390, 1440 px; concurrency, permissions, write paths: untouched by the chips. Open for a person: 9 and 10"
+review-summary: "none"
 round: 6
 back-from: signoff
 back-by: person
 back-count: 1
-review-gaps: |-
-  note: edge: core/web/ui/src/features/filter-tickets/ui/ChipSelect.svelte - unusual input: a picked filter chip never wraps; at 390 px a key of 60 digits makes the Epics page 1029 px wide, a tag of 48 letters 453 px, an e-mail of 52 letters 438 px; 40 letters fit. Fix: let chip and its button shrink and wrap (max-w-full, h-auto, whitespace-normal), as the key badges in EpicList do
-  note: limit: on a phone the project switch stands at the top of the screen and only Waiting, Overview and Epics at the bottom, as in the mock; DoD 3 and the release note can be read as if all four were at the bottom
-  note: limit: going from Epics to Waiting or Overview, or to another project, loads the page anew: text typed into an open epic form is gone without a question, as with the links before
-  note: elsewhere: RQ4TKC - its code rides on this branch up to 8c25f40eb and that ticket is still in progress; what it still changes has to be merged here again
-test-verdict: "pass: core/web, internal/cli (help, docs, web), go vet, 125 npm tests green; browser: fields 16 px by touch at 390, 844, 1024 px and 14 px by mouse, a key of 60 digits no longer widens the page at 390 and 1440 px, both red before the fix; writes nothing new; items 9 and 10 left for the person"
-hunt-verdict: "pass: stop-after-fix, no hunt in this round; the change touches no lock and no parser"
+review-gaps: "none: own change since d03b59ca4 is 7 lines; the chip's classes stay beside EpicList's KEY, heights differ (28/44 px against 20/32 px)"
+test-verdict: "pass: at 1f4129145 all RC=0: npm test, go vet ./..., go test core/web shipped release mod, core/role TestEveryInstalled, internal/cli Phone|Waiting|Web|Decid|Stand|Unreadable|Help|Docs, cockpit 1350 tests in parts (60 s per test instead of 5, machine under load), shipped-history; before the last two merges core/role Reap, Server, PR, CloseTab, Limit, core/pr, queue, settings. Rebuild in another folder: same dist. Browser: chips of 48-60 characters wrap at 320, 390, 1440 px, the build before the fix fails the same check at 320 and 390; an unreadable project and failing counts claim nothing false. The chips write nothing. Not run: whole suites (CI does). Left for the person: DoD 9, 10"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 6"
 review-verdict: "accept: no blocker, DoD 1-8 hold, the three edges of the last review are closed; 9 and 10 are the person's; one new small edge with very long filter chips"
 review-round: 5
 review-verdict-gaps: |-
@@ -71,7 +67,7 @@ stop-after-fix: "true"
 - [x] Navigation: am Rechner eine Leiste links, am Handy unten; darin Waiting, Overview, Epics und der Projektwechsel; Zahl der wartenden Tickets sichtbar
   proof: core/web/ui/src/widgets/frame/ui/Frame.svelte; countOf in widgets/frame/model/pages.test.ts
 - [x] Alle vorhandenen Seiten laufen im neuen Rahmen, nichts geht verloren: Epics samt Ziehen und Filtern, Waiting, Overview, Review-Seite, Sperren und Face ID; bestehende Tests gruen
-  proof: npm test 125 pass; browser run: drag in and out, closed epic, create, edit, filter, unlock, Explain, Execute, Lock at 390 and 1440 px
+  proof: npm test green (pass 131); browser run at 1f4129145, 390 and 1440 px: every page and tab, unlock with a virtual key, the five project states, a typed form and filter kept; the acts drag in and out, Execute, Lock were driven at d03b59ca4
 - [x] Nichts wird zur Laufzeit aus dem Netz geladen (Schriften, Symbole); npm ci && npm run build ergibt zweimal dasselbe dist; Groesse vorher und nachher als Notiz
   proof: npm ci && npm run build in this worktree and in another folder with a space in its path: diff -r empty; browser run saw no request to another address
 - [x] Tastatur und Fokus gehen auf jeder Seite; Screenshots aller Seiten bei 390 px und 1440 px, hell und dunkel, gehen an den Teamlead vor der Review
@@ -165,3 +161,4 @@ DoD 9 and 10 are the person's; Alex allowed to go on without them, leave them un
 - **2026-12-25 01:02 · Sascha** — teamlead 2026-12-25: RQ4TKC accepted and final at 88ee9517e; merged. waiting: affected tests (cockpit board in 4 parts, core/web, internal/cli Phone|Waiting|Web|..., npm) through heavy since 01:02, then push; after that final WNVF8M from the teamlead, then dist once and the lanes
 - **2026-12-25 01:06 · Sascha** — teamlead 2026-12-25: feat/wnvf8m final at b822b3c90, merged; dist built once after it. Then affected tests, push, critique to signoff over this ticket's own changes only (chips, merges); the CI of the pull request runs the whole suites. waiting: affected tests through heavy since 01:06
 - **2026-12-25 01:10 · Sascha** — teamlead 2026-12-25: WNVF8M gets one more small fix in register.tsx (the first start line); go on with b822b3c90, take the fix in when its commit is named: merge, shipped-history --write, cockpit tests that cover it. dist does not import register.tsx.
+- **2026-12-25 01:19 · Sascha** — waiting: review (fresh agent in its own tab, run-lane.sh) since 01:19
