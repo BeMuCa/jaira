@@ -25,6 +25,9 @@ type Waiting struct {
 	// the list because its file or its board is broken must not look like one
 	// that does not wait.
 	Problems []string `json:"problems"`
+	// Gone are the ids known not to wait, whatever else could not be read:
+	// read in another lane or as somebody else's, rejected, or filed away.
+	Gone map[string]bool `json:"-"`
 }
 
 // WaitingTicket is one ticket in a person's lane. Board is "" on the default
@@ -53,7 +56,7 @@ func (w Waiting) Holds(d phone.Decision) error {
 		}
 		return nil
 	}
-	if len(w.Problems) > 0 {
+	if len(w.Problems) > 0 && !w.Gone[d.Ticket] {
 		// It may be the one that could not be read.
 		return phone.Refuse("again", "the ticket is not on the list, and the list is incomplete ("+strings.Join(w.Problems, "; ")+"); nothing was done, press again")
 	}
