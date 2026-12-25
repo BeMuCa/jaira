@@ -1,7 +1,7 @@
 ---
 id: 01MAKHB897AB16X4MQ13KTASHP
 title: "jaira web: am Handy auf offene Fragen antworten, Explain und Discuss zum Ticket, vom Cockpit ausgefuehrt"
-status: testing
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -23,30 +23,37 @@ blocked-by: []
 related:
   - 01M6H737KDSDZK78K4KRPB664F
 follows: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
-commits: []
+commits:
+  - 8d4ac91479b4f07f427f6b845257ec0142d388ed
+  - 68e0dadf028fbaee2574f34bbbd16d5fd5afa0ce
+  - 185c4d17f2f7bb96a96ccbb3858c30bd1f053835
+  - 4f08211afb2d1c47679e6ae3d9ffa8a4078372a3
+  - 1ec543d9cc9b85d9046897febf199177900c0409
+  - a79ea9dd983e9aae6c86a039ebb7f2e0fec2a535
+  - 8963b7cfdc9ac63aef0029b22dd49ab5d133a399
+  - a476e82c06a7e94b29896e5971d013ba6f421c05
+  - 691bcd3147549388223a8ecf35a9b357dd8e6595
+  - fe707a609095bee72b1a8b9607b4ab6c20e85dc7
+  - efe16257c49c456b110d661212e9c0b6ded3f474
 created-at: 2026-12-24T08:05:42Z
-updated-at: 2026-12-24T13:59:09Z
+updated-at: 2026-12-25T02:50:11Z
 updated-by: Sascha
 claimed-by: NVV6MG-3894403
 claimed-at: 2026-12-24T13:08:33Z
 outcome-what: "Die entsperrte Seite /waiting zeigt die offenen Fragen der Chats, schickt eine Option oder eigenen Text unterschrieben ans Cockpit und startet Explain all und Discuss zum Ticket; das Cockpit fuehrt alles mit dem Code seines Fensters aus und sagt der Seite, was daraus wurde."
 outcome-why: Fragen aus den Chats liessen sich nur am Rechner beantworten; unterwegs standen die Agenten still.
 outcome-resolves: "DoD 1-7 mit Tests und Doku; 7 bughunt-Befunde und die Endlosabfrage behoben. Offen fuer eine Person: DoD 8 am echten Handy."
-review-summary: "Full review. The unlocked /waiting page now lists the open questions of the project's chats, with text, options and the recommended one marked. The person picks an option or types an answer and presses Send; the page signs it together with the question as shown. The open cockpit compares that with its own list, takes the question off the list once, sends the answer word for word to the session that asked (or into its own session when that one is closed), notes it on the ticket and tells the page where it went. If the question was answered or changed meanwhile, nothing is sent and the page says why. Explain all and Discuss on a ticket start the same chat as the cockpit's buttons. The cockpit now hands answers over by standard input, so a long list of questions fits. Answers begun on the phone outlive a lock, a changed question and a question that goes away."
+review-summary: "Full review, because the last fix changed 73 lines with the built page counted, over the limit for a delta review. The unlocked /waiting page lists the open questions of the project's chats with their text and options, the recommended one marked. The person picks an option or types an answer and presses Send; the page signs it together with the question as shown. The open cockpit compares that with its own list, takes the question off once, passes the answer on word for word to the session that asked (or into its own session when that one is closed), notes it on the ticket and tells the page where it went. If the question was answered or changed meanwhile, nothing is sent and the page says why. Explain all and Discuss start the same chat as the cockpit's buttons. An answer begun on the phone outlives a lock and a question that goes away; new since the last review: the page then shows both the option picked and the words typed, not only the option."
 round: 5
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: |-
-  note: edge: fix-now: core/web/ui/src/pages/waiting/model/question.ts:33 (leftOver) - words typed before an option was picked are missing from the answer kept on the page once the question closes: it shows only the option, and Discard it deletes the unseen words too, although docs/PHONE.md says what you typed stays to copy; hand out the typed words beside the pick, show both in WaitingPage.svelte, one test with typed then picked
-  note: limit: core/mod/builtin/jaira-cockpit/hooks/register.tsx reachOne - a session that refuses the text later than 5 seconds after it was handed over is not reported to the phone; the ticket notes say so, and the answer is still on the ticket and in ~/.jaira/questions
-test-verdict: "pass: an 1ec543d9c gruen: Seite 95, core/web, core/release; an 4f08211af core/phone, core/mod; vor dem Merge von feat/p2kee6 (aendert danach nur core/phone und docs): internal/cli -run 'Phone|Ask|Web', Cockpit in gekuerzten Kopien mit 60 s je Test 186+58. Headless-Chromium mit Stub-Cockpit, eigenem Port und JAIRA_HOME: Option, eigener Text, abgelehnte Antwort, geaenderte Frage, Lock, Explain all, Discuss, kein Cockpit; zwei gleichzeitige Antworten: genau eine zaehlt (Test). Nicht gelaufen: ganze Cockpit-Suite, ganzes internal/cli, -race; echtes Handy mit echtem Cockpit nicht probiert (DoD 8)"
-hunt-verdict: "pass: bughunt done at 1ec543d9c, 1 change, kein Blocker (Notiz: vor einer gewaehlten Option getippte Worte fehlen in der aufbewahrten Antwort), 0 pre-existing"
-review-verdict: "accept: DoD 1-7 are met by code and tests, no blocker found; DoD 8 is the person's; one small edge goes back once to be closed"
-review-round: 4
-review-verdict-gaps: |-
-  note: edge: fix-now: core/web/ui/src/pages/waiting/model/question.ts:33 (leftOver) - words typed before an option was picked are missing from the answer kept on the page once the question closes: it shows only the option, and Discard it deletes the unseen words too, although docs/PHONE.md says what you typed stays to copy; hand out the typed words beside the pick, show both in WaitingPage.svelte, one test with typed then picked
-  note: limit: core/mod/builtin/jaira-cockpit/hooks/register.tsx reachOne - a session that refuses the text later than 5 seconds after it was handed over is not reported to the phone; the ticket notes say so, and the answer is still on the ticket and in ~/.jaira/questions
+review-gaps: "note: limit: core/mod/builtin/jaira-cockpit/hooks/register.tsx reachOne - a session that refuses the text later than 5 seconds after it was handed over is not reported to the phone; the ticket notes say so, and the answer is still on the ticket and in ~/.jaira/questions"
+test-verdict: "pass: 691bcd314 (nur die Seite geaendert): Seite 95/95, core/web und core/release gruen; Headless-Chromium mit Stub-Cockpit: erst getippt, dann gewaehlt, Frage weg: beides steht da, Discard it raeumt es weg. Uebrige Pruefungen an 1ec543d9c, siehe Review. Nicht gelaufen: ganze Cockpit-Suite, ganzes internal/cli, -race; echtes Handy (DoD 8)"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 5"
+review-verdict: "accept: DoD 1-7 are met by code and tests, the fix-now edge of the last review is closed, no blocker found; DoD 8 is the person's"
+review-round: 5
+review-verdict-gaps: "note: limit: core/mod/builtin/jaira-cockpit/hooks/register.tsx reachOne - a session that refuses the text later than 5 seconds after it was handed over is not reported to the phone; the ticket notes say so, and the answer is still on the ticket and in ~/.jaira/questions"
 review-check: |-
   1. On the computer, open a Claude Code session with the jaira cockpit from this branch in the project, and serve this branch's jaira web as docs/PHONE.md "Set it up" says. Ask Claude there to put a question to you with two options, one marked (Recommended). It appears in the cockpit under "Waiting for you".
   2. On the phone open /waiting and press Unlock with Face ID. The question stands above the tickets, the recommended option has a green border.
@@ -55,6 +62,7 @@ review-check: |-
   5. Have a second question asked. Wait until the phone shows it, answer it in the cockpit first, then at once on the phone. The phone says it already has an answer; no second one arrives.
   6. On the phone open a ticket and press Explain all, or Discuss on a ticket with an open question. (seen by a person, DoD 8) The page says the chat was opened, and a new Herdr tab for that ticket is open on the computer.
   7. Close every cockpit session and press Explain all again. After about 75 seconds the page says that no cockpit took it.
+  8. Have one more question asked. On the phone type a few words, then tap an option, and do not send. Answer the question in the cockpit. Within a minute the phone shows that question with both the option and your words, until you press Discard it.
 stop-after-fix: "true"
 ---
 
@@ -76,7 +84,8 @@ stop-after-fix: "true"
   proof: docs/PHONE.md 'The questions of your chats'; core/release/notes/KTASHP.md
 - [x] Eingaben: leere Antwort, sehr langer Text, Sonderzeichen und Zeilenumbrueche, Frage ohne Ticket und ohne Optionen, zwei gleichzeitige Antworten auf dieselbe Frage: genau eine zaehlt, die andere sagt warum nicht; Test
   proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts 'answering and chats from a phone': vier Antwortarten (Option, Zahl, eigene Worte, 20000 Zeichen), 'a question on no ticket and without options', 'two answers at once', 'two questions on one ticket', 'a list longer than any command line', 'an empty answer'
-- [ ] seen by a person: am echten Handy eine offene Frage beantworten und Discuss oder Explain druecken; die Seite sagt, was daraus wurde
+- [x] seen by a person: am echten Handy eine offene Frage beantworten und Discuss oder Explain druecken; die Seite sagt, was daraus wurde
+  proof: seen by Sascha in the cockpit
 
 ## Options
 
@@ -129,3 +138,10 @@ stop-after-fix: "true"
 - **2026-12-24 13:55 · Sascha** — review: done at 1ec543d9c
 - **2026-12-24 13:56 · Sascha** — review: fix-now: core/web/ui/src/pages/waiting/model/question.ts:33 (leftOver) - getippte Worte neben einer gewaehlten Option fehlen in der aufbewahrten Antwort; beides herausgeben, in WaitingPage.svelte beides zeigen, ein Test: erst getippt, dann Option gewaehlt; dist neu bauen
 - **2026-12-24 13:58 · Sascha** — fix-now der Review behoben, kurzer Umlauf (stop-after-fix=true, von mir gesetzt): leftOver gibt Option und getippte Worte heraus, die Seite zeigt beides; Test 'erst getippt, dann gewaehlt', im Headless-Chromium gesehen
+- **2026-12-24 14:00 · Sascha** — waiting: review des Deltas (neuer Agent, run-lane.sh) since 14:00
+- **2026-12-24 14:23 · Sascha** — review: gelaufen an 691bcd314: Seite 95/95, dist gleich neu gebautem Quelltext; go test core/phone, core/web, core/release, internal/cli (Phone|Ask|Web) gruen; Cockpit: 59 + 164 Tests der betroffenen describe-Bloecke und asks.test.ts gruen (Kopie mit 60 s je Test), der Rest von board.test.ts nicht gelaufen
+- **2026-12-24 14:23 · Sascha** — review: done at 691bcd314
+- **2026-12-24 14:28 · Sascha** — report: Seite /waiting: Fragen der Chats beantworten, Explain all und Discuss vom Handy, Cockpit fuehrt aus; jaira web asks done nimmt --answer=- von stdin | signoff, context 152k of 1000k, cache warm 60 min | offen: DoD 8 am echten Handy, Abnahmeseite https://claude.ai/artifact/61AA6iWZNG6Gyx5aK3Zej4, eigene Probe in ~/.claude/acceptance/jaira/feat-ktashp (Ports 7499 und 8444); eine Grenze in review-gaps; ganze Cockpit-Suite und -race nicht gelaufen
+- **2026-12-24 17:31 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: core/mod/builtin/jaira-cockpit/hooks/register.tsx reachOne - a session that refuses the text later than 5 seconds after it was handed over is not reported to the phone; the ticket notes say so, and the answer is still on the ticket and in ~/.jaira/questions
+- **2026-12-24 17:31 · Sascha** — cockpit: accepted by the person, signoff -> done

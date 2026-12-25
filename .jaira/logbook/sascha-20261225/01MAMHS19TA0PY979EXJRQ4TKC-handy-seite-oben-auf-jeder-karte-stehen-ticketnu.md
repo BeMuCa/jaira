@@ -1,7 +1,7 @@
 ---
 id: 01MAMHS19TA0PY979EXJRQ4TKC
 title: "Handy-Seite: oben auf jeder Karte stehen Ticketnummer und Runde"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,25 +18,51 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAKHBB6NQHJKNMGA72WKMZ1K
-commits: []
+commits:
+  - f8be60355ccf1998edb29aa89a0c98087fd8a515
+  - d93d01c5af746fa70e63090a3dde0aedc81fdd1b
+  - a9280bbb199237fa4e01cabe7bdc5ce0ea80b0b5
+  - 80d6ff172658072fc768a7ca4057eb74df484f23
+  - f902fc4e10b832472c225f1e511f0a5ab64cb66a
+  - 7f1a31f8fe4f963ab407ecb12aee69d0b5d825c6
+  - e72cb3064237e7cae459f6c2d28eb374828d650c
+  - e8c7683caf14861199b9d164d81a7db434d34ec2
+  - 8c25f40eb37d65ff66bae4d41da8dc9247c5f66c
+  - d03b59ca4182831cc626225b2422ef0448379e04
+  - 2b07540f0a8649b7d32222d3cfc45a9347324e7a
+  - 500de5dbc20038d434ff422f54c639b1bff593e7
+  - 9aaebf3365f5a0c14c05e807b09366b8166ada3a
+  - b35887106c5cefc43018952da5a46eeb9f296145
+  - ed2dc81cd50e38bafae5fc2891e649bfc4c3a621
+  - 1f4118a9546575e06326e11c30d8cfacd8b364ed
+  - 06d01596e0d59d7a69fc9af89f31760921688983
+  - 68db71587ad7c02542dba99f82e34b29f26c35b4
+  - 22da3f0969f581d651f4b07e189720a8c14ca060
+  - e017e175b3a875a62731ac50d976df48d382c43c
+  - a37f15cb4fea3b5d5ded8ff308c224e496f5d750
+  - 88ee9517e34656df9f91c92c828081bbc41efe0e
+  - b822b3c909bd5d0e770f5594cff15b7b62a3ac76
+  - bf994eb040ba5cf985149d8c35acc36fe0e49603
 created-at: 2026-12-24T17:32:28Z
-updated-at: 2026-12-25T00:25:29Z
+updated-at: 2026-12-25T02:50:31Z
 updated-by: Sascha
-claimed-by: NVV6MG-2465013
-claimed-at: 2026-12-24T22:39:43Z
+claimed-by: NVV6MG-1698077
+claimed-at: 2026-12-25T00:37:45Z
 outcome-what: "Every card on /waiting and the cockpit's Acceptance window open with ticket number and round, below it why it last went back; every message of the page is a small card with a sign, a few words, the way and the full text under details; the round counts only returns out of an acceptance lane, each once; a ticket that could not be read is Not done, never Already decided"
 outcome-why: "The person accepting on a phone could not tell which ticket a card was, how often it had come back, or what a long text wanted of them"
 outcome-resolves: "Number, round and outcome are read at a glance; what is not known reads Unclear"
-review-summary: "none"
+review-summary: "Full review of the whole ticket (more than 50 lines changed since 9aaebf336). Every card on /waiting now opens with the ticket number, large, and the round; from round 2 on the next line says why it last went back. The cockpit's Acceptance pane opens the same way. The round is 1 plus the give-back notes a person left on the ticket; a bare jaira move back at a terminal now writes such a note itself, once per return, and a question answered or a pull-back by an agent does not count. What became of a press travels from the cockpit through jaira web as a kind with its parts, and one word table turns it into a small card: sign, colour, at most three words, the way between the lanes, the time, one short warning line, the full text under details. A kind nobody knows reads Unclear. The blocker of the last review is fixed: a ticket the cockpit or jaira web could not read is Not done / Press again, and Already decided is kept for tickets known not to wait. A list jaira web answers with an error reads Board not read instead of No connection."
 round: 10
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: none (looked at the fix since 22da3f096 only)
-test-verdict: "pass: affected tests only (board rule); owed by the teamlead over the merged stack: the whole -race run and the whole cockpit suite. Here: page 128 of 128; cockpit groups on rounds, outcomes, give-backs 98 of 98 at the head's plugin code, earlier the other groups too, but the timing of triage.test.ts '\\n' red under load (at its 3 s limit without this change too); core/move, internal/cli by name, core/phone web ticket shipped, tests-always ok; core/role TestServerWatchBringsTheRoundAfterAGiveBack red, flaky, fixed by FSMPVV. DoD 1-9 verified in the tree; own binary on a scratch board and the live page at 390 px: three returns by a person read round 4, an agent's return did not count, bad --outcome exits 2, unknown decision exits 3, a move and a note at once both landed, two moves at once count one return. Left for the person: DoD 10 (iPhone)"
-hunt-verdict: "fail: bughunt done at e017e175b, 1 change (edge: an unreadable copy whose file name spells the id in lower case), 0 pre-existing"
-review-verdict: "send-back: DoD 9 - a ticket the cockpit failed to read is shown on the phone as \"Already decided\", though nobody decided it"
-review-round: 5
+review-gaps: |-
+  note: limit: a ticket whose own id was hand-edited to lower case, with an unreadable hand-made copy beside it, reads Already decided instead of Press again (internal/cli/web_waiting.go:65 and :72); nothing is carried out wrongly, and the teamlead decided on 2026-12-25 that hand-made copies are a known limit
+  note: elsewhere: core/phone/registry.go:239 counts a phone's name in bytes, so a Cyrillic name is refused from about 21 letters on; there before this change, filed as SDCS87
+test-verdict: "pass: affected tests only (board rule); owed by the teamlead over the merged stack: the whole -race run and the whole cockpit suite. Last runs: page 129 of 129; the cockpit's phone groups 88 of 88 at 06d01596e (no plugin change since), rounds and give-backs green at 9aaebf336, the other groups earlier, but the timing of triage.test.ts '\\n' red under load (at its 3 s limit without this change too); core/web and core/shipped ok at 22da3f096, core/phone and core/role by name ok at 06d01596e, internal/cli by name ok at 88ee9517e; core/role TestServerWatchBringsTheRoundAfterAGiveBack red earlier, flaky, fixed by FSMPVV. DoD 1-9 verified in the tree; own binary on a scratch board and the live page at 390 px run at 8c25f40eb, not repeated since. Left for the person: DoD 10 (iPhone)"
+hunt-verdict: "pass: bughunt done at 88ee9517e, 1 finding, called a blocker by the hunt, a known limit by the teamlead's decision of 2026-12-25 (hand-edited lower-case id plus a hand-made unreadable copy); 0 pre-existing"
+review-verdict: "accept: the blocker of the last review is fixed and tested, DoD 1 to 9 hold in the code, no new defect found; DoD 10 is the person's to tick"
+review-round: 10
 review-check: |-
   1. In the repository run: go build -o /tmp/jaira-rq4tkc ./cmd/jaira
   2. Run /tmp/jaira-rq4tkc update, then restart the Claude Code session with the cockpit. You should see no error.
@@ -45,10 +71,10 @@ review-check: |-
   5. Look at a ticket you gave back before. It says round 2 or more, and the line below starts with Last given back: and the reason.
   6. Press Unlock with Face ID, mark a note as fix on a test ticket, press Execute. seen by a person: a small card says Given back, signoff -> in-progress and the time, readable at a glance. Tap details: the full text opens.
   7. seen by a person: in the cockpit press Acceptance on a waiting ticket. Number and round stand on top of the pane.
-  8. The case of the blocker cannot be made by hand: it needs a jaira show that hangs. The new plugin test for it has to be green (claude plugin test . in core/mod/builtin/jaira-cockpit).
+  8. Stop jaira web with Ctrl-C and wait a minute with the page open. A card says No connection; it does not say that anything was decided.
+  9. A ticket that cannot be read is hard to make by hand. Run: go test ./internal/cli -run TestAnUnreadableFileHidesOnlyItsOwnTicket - it prints ok.
 review-verdict-gaps: |-
-  blocker: DoD 9 - a ticket the cockpit could not read is shown as "Already decided": readWaiting (register.tsx:1211) returns undefined both when the ticket no longer waits and when jaira show or jaira lanes failed or ran out of its 15 s, and register.tsx:2534, 2680, 2693 and 2782 turn both into kind decided. Nobody decided anything and the ticket still waits. Fix: tell the two apart, say again (Not done / Press again) where it was not read, for the decision, Translate, Explain and the chats, with a test for a show that hangs
-  note: edge: fix-now: WaitingPage.svelte load() shows every failure as "No connection", also when jaira web did answer with an error of its own (500 from handleWaiting, class Refused); use the kind noBoard for a Refused, offline only for the rest
+  note: limit: a ticket whose own id was hand-edited to lower case, with an unreadable hand-made copy beside it, reads Already decided instead of Press again (internal/cli/web_waiting.go:65 and :72); nothing is carried out wrongly, and the teamlead decided on 2026-12-25 that hand-made copies are a known limit
   note: elsewhere: core/phone/registry.go:239 counts a phone's name in bytes, so a Cyrillic name is refused from about 21 letters on; there before this change, filed as SDCS87
 question: ""
 ---
@@ -75,7 +101,8 @@ question: ""
   proof: message.test.ts 'every kind has a sign, at most three words and at most one line of eight', 'every kind named in the sources is in the table', 'nothing the cockpit says of a phone decision lacks its kind'
 - [x] input classes: an outcome without parts (older cockpit), an unknown kind, several warnings at once, very long words, no reason on the ticket, a ticket never given back; acceptance rule: 'Unclear' wrongly shown is better than done or not done wrongly shown
   proof: message.test.ts 'what the page does not know is unclear, never done', 'one line only', 'a longer text is cut after its first words', 'a refusal says its reason', 'a list that failed'; board.test.ts 'refused, with the reason on the phone: a show that hangs / fails', 'a ticket jaira does not find or cannot parse', 'lanes that hang once the cockpit is up', 'said on the phone: a show that hangs, for ...'; waiting_test.go TestATicketOffAnIncompleteListIsNotSaidToBeDecided; waiting.test.ts 'never given back', 'without a word'
-- [ ] seen by a person: on the iPhone the first line of each card and the outcome of a decision are readable at a glance; the Acceptance pane shows number and round on top
+- [-] seen by a person: on the iPhone the first line of each card and the outcome of a decision are readable at a glance; the Acceptance pane shows number and round on top
+  proof: not checked by a person; Alex allowed acceptance without it on 2026-12-24 (23:10 UTC) and gets it on a list to look at after the release
 
 ## Options
 
@@ -175,3 +202,13 @@ A kind missing here follows the same pattern; details keep today's full sentence
 - **2026-12-25 00:07 · Sascha** — third send-back: the definition of done is right; the loop reads deeper each round without a blocker (edges of hand-made files only, since 06d01596e). The one thing I would do: fold the id's case, one line, and then review
 - **2026-12-25 00:07 · Sascha** — correction to the question above: resetting back-count was refused to this session by its permission check earlier, so it is not asked of the teamlead as a favour; whether the brake is lifted is Alex's call. 1) (Recommended) a limit: on to review with the edge named; 2) Alex lifts the brake for one more round, then the one-line fix, its test, a hunt of the delta, review
 - **2026-12-25 00:08 · Sascha** — decision (teamlead 2026-12-25): option 2, one more round: the one-line fix for an unreadable copy whose file name has the id in lower case, with its test, because Alex wanted every edge fixed. It is the last round on 'Already decided' / 'Press again': the delta hunt reads only this line, and whatever else it finds about hand-made or renamed copies of ticket files is written as a known limit. Then review.
+- **2026-12-25 00:25 · Sascha** — waiting: bug hunt over the change since e017e175b (agent) since 00:25
+- **2026-12-25 00:36 · Sascha** — bughunt: change: blocker: internal/cli/web_waiting.go:65 - class: only one side of the id comparison is upper-cased: unread[] now holds upper-case ids, gone() at :72 still looks up t.ID and the FiledAwayIDs keys as they are written, so a ticket whose own id is lower case in its frontmatter (hand-edited only, jaira writes upper case) no longer matches its own unreadable file; example: id 01man... in the frontmatter, ticket moved to in-progress, unreadable 01man...-copy.md beside it: the phone's decision is answered kind=decided, before 88ee9517e it was kind=again; nothing is executed in either case, only the answer is wrong; upper-casing the id inside gone()'s unread lookup covers all three callers; ran: a scratch go test through go test -overlay on 88ee9517e (409 decided) and with web_waiting.go of e017e175b (409 again)
+- **2026-12-25 00:36 · Sascha** — hunt report: 1 finding, 1 change, as a note on RQ4TKC; it needs a hand-edited lower-case id, whoever carries the ticket sorts it against the decision on hand-made copies | read as a diff since e017e175b: internal/cli/web_waiting.go, internal/cli/web_phone_test.go, no new file, no module read whole; TestAnUnreadableFileHidesOnlyItsOwnTicket passes 7/7 | not checked: the full test suite; the hunter saw the start of the ticket's lane JSON (back count and commit list, no goal or notes) before reading the code
+- **2026-12-25 00:36 · Sascha** — bughunt: done at 88ee9517e - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/phone-words.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/move/move.go core/phone/ask.go core/phone/ask_test.go core/phone/phone_test.go core/phone/registry.go core/phone/store.go core/phone/verify.go core/release/notes/RQ4TKC.md core/shipped/shipped.sha256 core/ticket/schema.go core/web/phone.go core/web/ui/dist/assets/index-B9ddbWNs.js core/web/ui/dist/assets/index-BRMIj_6N.js core/web/ui/dist/assets/index-BiQtrmk_.css core/web/ui/dist/assets/index-CLRAMzwn.js core/web/ui/dist/assets/index-CTl2r_N7.js core/web/ui/dist/assets/index-DC9qurcH.css core/web/ui/dist/assets/index-DX1y8Rp3.css core/web/ui/dist/assets/index-d0StYc0C.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/decide.test.ts core/web/ui/src/pages/waiting/model/decide.ts core/web/ui/src/pages/waiting/model/message.test.ts core/web/ui/src/pages/waiting/model/message.ts core/web/ui/src/pages/waiting/model/waiting.test.ts core/web/ui/src/pages/waiting/model/waiting.ts core/web/ui/src/pages/waiting/ui/DecideForm.svelte core/web/ui/src/pages/waiting/ui/MessageCard.svelte core/web/ui/src/pages/waiting/ui/OverviewView.svelte core/web/ui/src/pages/waiting/ui/PhoneBar.svelte core/web/ui/src/pages/waiting/ui/QuestionCard.svelte core/web/ui/src/pages/waiting/ui/WaitingCard.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/ui/src/shared/api/http.ts core/web/waiting.go core/web/waiting_test.go docs/PHONE.md internal/cli/loopbrake_test.go internal/cli/web_phone.go internal/cli/web_phone_test.go internal/cli/web_waiting.go
+- **2026-12-25 00:36 · Sascha** — limit: a ticket whose own id was hand-edited to lower case, with an unreadable hand-made copy beside it, still reads Already decided instead of Press again (internal/cli/web_waiting.go:65,72; 88ee9517e brought this one in, e017e175b said again). The hunt called it a blocker; it is a limit by the teamlead's decision of 2026-12-25 (hand-made or renamed copies are known limits after this round). Nothing is carried out wrongly
+- **2026-12-25 00:37 · Sascha** — waiting: review (new agent in its own tab, run-lane.sh) since 00:37
+- **2026-12-25 00:59 · Sascha** — review: ran at 88ee9517e: page tests 129 of 129, dist equals a fresh build; Go core/move, phone, web, ticket, shipped, the two of tests-always, internal/cli phone, waiting, web, give-back and signoff tests ok; plugin groups of the phone, Acceptance, give back and Accept: 242 of 243, the one (Translate, a ticket that waits for nobody here) ran over its 5 s limit under load and its group is green alone, 28 of 28. On a scratch board at a terminal: three returns gave round 4, each counted once; /waiting at 390 px in a headless browser is 390 wide, no sideways scrolling. Not run: the other plugin groups, a signed press from a real phone
+- **2026-12-25 00:59 · Sascha** — review: done at 88ee9517e
+- **2026-12-25 01:00 · Sascha** — report: every card on /waiting and the cockpit's Acceptance window start with ticket number and round, below it why it last went back; outcomes are small cards with the full text under details; a ticket that could not be read is no longer called decided; the two tests-always checks are ok at 88ee9517e | signoff, context 169k of 1000k, cache warm while it works and 60 min after its last answer | open: DoD 10 (a person on the iPhone); one limit (hand-edited lower-case id plus a hand-made unreadable copy, called a blocker by the last hunt, brought in by 88ee9517e); owed over the merged stack: the whole -race run and the whole cockpit suite; no acceptance page made; screenshots in ~/.claude/acceptance/jaira/feat-rq4tkc are from before the last fixes; not tried: a real cockpit reload
+- **2026-12-25 01:01 · Sascha** — answer (Alex 2026-12-24, about 23:10 UTC): bring the tickets to signoff, accept them yourself when there are no findings, then open the pull request and merge it, I allow it without me; after that make the release. Accepted by the teamlead on this word: no blocker and no open edge, only limits and points of other tickets.

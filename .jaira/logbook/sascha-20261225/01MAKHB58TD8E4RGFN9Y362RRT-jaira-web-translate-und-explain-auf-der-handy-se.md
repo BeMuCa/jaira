@@ -1,7 +1,7 @@
 ---
 id: 01MAKHB58TD8E4RGFN9Y362RRT
 title: "jaira web: Translate und Explain auf der Handy-Seite, vom Cockpit ausgefuehrt"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,36 +22,46 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAJKK1Q0EMA70YNV2QKZ1CGZ
-commits: []
+commits:
+  - 388d25f5834943394cb3226b64b4cf45c78658f1
+  - ed739ad75e649e17e5ed8078f2f1d0665bca0f78
+  - 20345643a73dba9b2cececc6fc321d5bd69f0afd
+  - a4bd1710c50950f6951aa97fe8a6f5627acde4db
+  - c63ffa56109b59c21f9c7288af45ea893d74ad03
 created-at: 2026-12-24T08:05:39Z
-updated-at: 2026-12-24T10:11:13Z
+updated-at: 2026-12-25T02:49:54Z
 updated-by: Sascha
 claimed-by: NVV6MG-3940557
 claimed-at: 2026-12-24T09:47:26Z
 outcome-what: "Auf /waiting gibt es nach Face ID Translate (Kopf und Notizen, zweiter Druck Original) und Explain an jeder Notiz. Die Seite legt eine signierte Bitte ab (Art, Ticket, Text; core/phone/ask.go), das offene Cockpit holt sie mit 'jaira web asks take', antwortet mit dem Code seines Acceptance-Fensters und schreibt mit 'asks done' zurueck; nur eine entsperrte Seite liest die Antwort. Runde 3: die Zeit hinter gesperrtem Bildschirm zaehlt nicht mehr als Zeit ohne Netz."
 outcome-why: Auf dem Handy standen die Notizen nur im Original; Uebersetzen und Erklaeren gab es nur am Rechner.
 outcome-resolves: "DoD 1-8 mit Proof; die Befunde beider bughunt-Runden und das fix-now der Review. Offen fuer die Person: Punkt 9, am echten Handy."
-review-summary: "Full review of 388d25f58..20345643a. An unlocked phone page can now ask the open cockpit for something: each press is signed with the Face ID session as an 'ask' (kind, ticket, text) and filed in a queue of its own beside the decisions (core/phone/ask.go). The cockpit looks at a small file every 2 seconds to see whether a page is open, and only then runs 'jaira web asks take', answers with the same functions its Acceptance pane uses, and hands the answer back with 'asks done'; the page fetches it with a signed look. Two kinds exist: translate (head and review notes, second press shows the original) and explain (one sentence per note). Execute still signs and writes the original words, and an answer touches neither the pane nor the ticket. Every way a press can fail ends with a sentence on the page and a working button."
-review-gaps: "note: edge: fix-now: core/web/ui/src/pages/waiting/model/ask.ts:35 - the 20 s without network are counted from the first failed look even while the page was hidden and did not look; example: network drops at 11 s, phone locked, back at 40 s, the first look fails once more: 'jaira web did not answer', though the answer may be on file; fix: clear lostAt of the presses still asking when the page becomes visible again (WaitingPage.svelte back()), one test, rebuild dist"
-test-verdict: "pass: betroffene Tests gruen an 20345643a: core/phone, core/web, UI 81/81, Build und dist gleich, shipped-history, check-ticket-commits. Cockpit: 32 Handy-Tests und 18 der reparierten Gruppe gruen in einer Kopie mit 60-120 s je Test; mit der ueblichen 5-s-Grenze brechen sie bei Last 20-30 mit Zeitueberschreitung ab. internal/cli (Ask|Phone|Web) und vet samt Windows gruen an ed739ad75, Go-Code seither unveraendert. Im Browser gesehen: Translate, Original, Explain, Execute mit Originaltext, kein Cockpit, Sitzung zu Ende. Zwei Schreiber: 12 Cockpits, eine Abholung. NICHT gelaufen: volle Go-Suite, -race an der ganzen Suite, volle Cockpit-Suite am Endstand (Regel des Teamleads, einmal ueber den release-0-7-0-Stapel); im letzten vollen Cockpit-Lauf liefen 24 weitere Tests ausserhalb des Handy-Teils unter Last in Zeitgrenzen, nicht gegen master verglichen. Kein echtes Cockpit mit Modell, kein echtes Telefon. DoD 9 bleibt fuer die Person."
-hunt-verdict: "pass: bughunt done at 20345643a, 1 change (kein Blocker: Netzausfall und gesperrtes Handy zusammen, zweiter Druck hilft; Notiz), 0 pre-existing"
+review-summary: "Delta review from 20345643a (22 added, 5 removed lines besides the built page). When the phone page becomes visible again, every press still waiting for an answer forgets since when the network was gone, so time behind a locked screen no longer counts towards the 20 seconds after which the page gives up. A look that began before the lock now works on the press as it is afterwards, so it cannot put the old time back. The whole ticket: on /waiting an unlocked phone can press Translate (second press: original) and Explain beside each note; the page files a signed request, the open cockpit on the computer answers it with the code of its Acceptance pane, and only an unlocked page can read the answer."
+review-gaps: "none"
+test-verdict: "pass: Runde 3 an a4bd1710c, nur das Geaenderte: UI 82/82, core/web gruen, Build und dist gleich, check-ticket-commits gruen. Im Browser: Bitte abgeholt, Netz weg, 25 s verborgen, zurueck mit zwei weiteren Fehlblicken: keine Meldung, Antwort erscheint. Runde 2 an 20345643a: core/phone, 32 Handy-Tests und 18 der reparierten Gruppe des Cockpits gruen in einer Kopie mit 60-120 s je Test (die 5-s-Grenze reisst bei Last 20-30). internal/cli (Ask|Phone|Web) und vet samt Windows gruen, Go-Code seither unveraendert. NICHT gelaufen: volle Go-Suite, volles -race, volle Cockpit-Suite am Endstand (Regel des Teamleads: einmal ueber den release-0-7-0-Stapel). Kein echtes Cockpit mit Modell, kein echtes Telefon. DoD 9 bleibt fuer die Person."
+hunt-verdict: "pass: stop-after-fix, no hunt in round 3"
 round: 3
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: definition of done 1-8 hold in the code, no blocker; one small edge to close first"
-review-round: 2
-review-verdict-gaps: "note: edge: fix-now: core/web/ui/src/pages/waiting/model/ask.ts:35 - the 20 s without network are counted from the first failed look even while the page was hidden and did not look; example: network drops at 11 s, phone locked, back at 40 s, the first look fails once more: 'jaira web did not answer', though the answer may be on file; fix: clear lostAt of the presses still asking when the page becomes visible again (WaitingPage.svelte back()), one test, rebuild dist"
+review-verdict: "accept: the one finding of the previous review is fixed and tested; no new defect in the changed lines"
+review-round: 3
+review-verdict-gaps: "none"
 review-check: |-
-  1. On the computer, in the checkout of branch feat/362rrt: go install ./cmd/jaira, then jaira update, then restart the Claude Code session with the cockpit. Expect: the band lists at least one waiting ticket with review notes.
-  2. Put "language": "Deutsch" (or your language) into ~/.jaira/settings.json.
-  3. Run: jaira web --no-open --port 7420 --allow-host <machine>.<tailnet>.ts.net and the tailscale serve line from docs/PHONE.md. If the phone is not registered yet: jaira web phone add.
-  4. On the phone open https://<machine>.<tailnet>.ts.net/waiting and press Unlock with Face ID. Expect: a Translate button on the open ticket and Explain beside each note.
-  5. Seen by a person: press Translate. Expect: title, goal, done, why and the notes in your language, usually within a minute.
-  6. Seen by a person: press the same button again, now called Original. Expect: the original words are back.
-  7. Seen by a person: press Explain beside one note. Expect: one sentence under that note.
-  8. Press the ? button beside the same note in the cockpit's Acceptance pane. Expect: the same sentence.
-  9. Close the Claude Code session and press Explain on another note. Expect: after about 20 seconds 'No cockpit took it', and the button works again.
+  Port 7420 and the plain https address already serve another board on this machine. These steps use 7421 and 8443 and leave it alone.
+  1. In the checkout of branch feat/362rrt run: go build -o ~/.cache/jaira-362rrt/jaira ./cmd/jaira  Expect: no output.
+  2. In the same terminal run: export PATH=~/.cache/jaira-362rrt:$PATH  Then: which jaira  Expect: the path ends in .cache/jaira-362rrt/jaira.
+  3. In the same terminal run: jaira update  Then start a new Claude Code session from it: claude  Expect: the cockpit band lists at least one waiting ticket with review notes.
+  4. Put "language": "Deutsch" (or your language) into ~/.jaira/settings.json.
+  5. In a second terminal, same checkout, repeat step 2, then run: jaira web --no-open --port 7421 --allow-host <machine>.<tailnet>.ts.net  Expect: it says it answers requests for that name.
+  6. In a third terminal, same checkout, repeat step 2, then run: tailscale serve --bg --https=8443 7421  Then: jaira web phone add test  Expect: a code, valid for 5 minutes.
+  7. On the phone open https://<machine>.<tailnet>.ts.net:8443/waiting, type the code, press Check code, then Register with Face ID, then Unlock with Face ID. Expect: a Translate button on the open ticket and Explain beside each note.
+  8. Seen by a person: press Translate. Expect: title, goal, done, why and the notes in your language, usually within a minute.
+  9. Seen by a person: press the same button again, now called Original. Expect: the original words are back.
+  10. Seen by a person: press Explain beside one note. Expect: one sentence under that note.
+  11. On the computer press the ? button beside the same note in the cockpit's Acceptance pane. Expect: the same sentence.
+  12. Close the Claude Code session and press Explain on another note. Expect: after about 20 seconds 'No cockpit took it', and the button works again.
+  13. Clean up: tailscale serve --https=8443 off  Then: jaira web phone rm test  Then stop jaira web with Ctrl+C.
 stop-after-fix: "true"
 ---
 
@@ -75,7 +85,8 @@ stop-after-fix: "true"
   proof: ask.ts settled, ask.test.ts 'a press: ...'; board.test.ts 'said on the phone: ...'; im Browser: ohne Cockpit nach 20 s Meldung, Knopf wieder an
 - [x] docs/PHONE.md und core/release/notes/<ID>.md nennen Translate und Explain
   proof: docs/PHONE.md 'Use it', core/release/notes/362RRT.md
-- [ ] seen by a person: auf dem Handy nach Face ID Translate und Explain an einem wartenden Ticket druecken; Text in der eigenen Sprache, zweiter Druck zeigt das Original
+- [x] seen by a person: auf dem Handy nach Face ID Translate und Explain an einem wartenden Ticket druecken; Text in der eigenen Sprache, zweiter Druck zeigt das Original
+  proof: seen by Sascha in the cockpit
 
 ## Options
 
@@ -117,3 +128,11 @@ stop-after-fix: "true"
 - **2026-12-24 10:06 · Sascha** — review: done at 20345643a
 - **2026-12-24 10:06 · Sascha** — review: fix-now: ask.ts:35 - clear lostAt of the presses still asking when the page becomes visible again (WaitingPage.svelte back()), so time in which the page did not look is not counted as time without network; one test in ask.test.ts, rebuild dist
 - **2026-12-24 10:07 · Sascha** — stop-after-fix von mir (worker) gesetzt: die eine fix-now-Korrektur bleibt unter 50 Zeilen, keine Sperre, kein Parser. Dazu ueber den Vorschlag hinaus: ein Blick, der vor dem Sperren begann, rechnet nach der Rueckkehr mit dem aktuellen Stand, sonst braechte seine alte Kopie lostAt zurueck.
+- **2026-12-24 10:13 · Sascha** — waiting: zweite review durch einen neuen Agenten (eigener Tab) since 10:13
+- **2026-12-24 10:16 · Sascha** — review: delta from 20345643a, ran at a4bd1710c: page tests 82 pass, dist rebuilt identical, go test core/web and core/phone green. Not run: cockpit tests (no cockpit file changed since the last review), -race, a real phone. back() and look() in WaitingPage.svelte were read, no test covers them. The steps in review-check are read off the code, not walked through
+- **2026-12-24 10:16 · Sascha** — review: done at a4bd1710c
+- **2026-12-24 10:18 · Sascha** — report: Translate und Explain auf /waiting: signierte Bitte der entsperrten Seite, das offene Cockpit antwortet mit dem Code seines Acceptance-Fensters; dazu alle Befunde aus zwei bughunt-Runden und das fix-now der Review behoben (letzter Commit a4bd1710c, gepusht nach origin/feat/362rrt) | signoff, context 170k of 1000k, cache warm 60 min nach der letzten Antwort | offen fuer eine Person: Punkt 9 am echten Handy, Abnahmeseite https://claude.ai/artifact/M1EMkF2XRyE9VgJANAk5Lt. Nicht gelaufen: volle Go-Suite, -race, volle Cockpit-Suite am Endstand (einmal ueber den release-0-7-0-Stapel; dort 24 Tests ausserhalb des Handy-Teils ansehen, die hier unter Last in Zeitgrenzen liefen und nicht gegen master verglichen sind)
+- **2026-12-24 10:23 · Sascha** — hunt report: 0 findings; the finding of the second hunt (ask.ts:35, time behind a locked screen counted as no network) is fixed at a4bd1710c as far as read and tested | read as a diff since 20345643a with the code around it: ask.ts, ask.test.ts, WaitingPage.svelte; the new dist file by rebuilding it (identical to the commit); nothing read whole | not checked: back() and look() in WaitingPage.svelte only read, no test covers them; on a real phone, whether a look cut off by the lock fails before or after the page is told it is visible again (before: the old lostAt still counts); ask.test.ts ran, 14 pass, nothing else ran. The hunter had seen the ticket's text (jaira show) before reading the rule against it
+- **2026-12-24 10:23 · Sascha** — bughunt: done at a4bd1710c - 0 findings (0 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/phone/ask.go core/phone/ask_test.go core/phone/phonetest/phonetest.go core/phone/store.go core/phone/verify.go core/release/notes/362RRT.md core/web/phone.go core/web/ui/dist/assets/index-Cf3uhsS8.js core/web/ui/dist/assets/index-DmshRFDJ.css core/web/ui/dist/assets/index-EmM1M7ND.js core/web/ui/dist/assets/index-vZcdLpXl.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/api/phone.ts core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/passkey.ts core/web/ui/src/pages/waiting/model/waiting.ts core/web/ui/src/pages/waiting/ui/DecideForm.svelte core/web/ui/src/pages/waiting/ui/WaitingCard.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/web.go core/web/web_test.go docs/PHONE.md internal/cli/web.go internal/cli/web_phone.go internal/cli/web_phone_test.go
+- **2026-12-24 10:39 · Sascha** — teamlead 2026-12-24: worker tab closed to free its slot; branch pushed, report on the ticket. Hunt covers a4bd1710c (0 findings). Waits for the person's try on a real iPhone, planned once together with P0HR0G and P2KEE6. A give-back starts a new worker.
+- **2026-12-24 12:47 · Sascha** — cockpit: accepted by the person, signoff -> done

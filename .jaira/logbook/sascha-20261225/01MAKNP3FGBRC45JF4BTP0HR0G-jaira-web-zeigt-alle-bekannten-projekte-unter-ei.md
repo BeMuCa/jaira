@@ -1,7 +1,7 @@
 ---
 id: 01MAKNP3FGBRC45JF4BTP0HR0G
 title: "jaira web zeigt alle bekannten Projekte unter einer Adresse, mit Umschalter, auch am Handy"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -26,29 +26,38 @@ related:
 follows: 01MAKHB58TD8E4RGFN9Y362RRT
 commits:
   - f712a21f3c5f35d9fd40d86f0a05a19d04b60bde
+  - c63ffa56109b59c21f9c7288af45ea893d74ad03
+  - 11dee8c84e465653b6e7ccca46db0acb45dc465d
+  - 7a7c5d439bf40c7e2fd072fa7461fe67753fff61
+  - 761b22f9464baa3f3c3d51ee3136ca0b65636220
+  - 2d2fd50523660f9d25698590296a15c68f65ab59
+  - 94465a2cd655b3b2053dc28c41f983dd054376c2
+  - 69edf6669d99c5499fb2a7e66a1ba62e19f093be
+  - 15c094b92d57444aec23cec3e2145a2f7b52eaef
+  - 8691e89cb2feeeeeac5929f1c7034112da904510
 created-at: 2026-12-24T09:21:32Z
-updated-at: 2026-12-24T12:25:59Z
+updated-at: 2026-12-25T02:51:13Z
 updated-by: Sascha
-claimed-by: NVV6MG-2431463
-claimed-at: 2026-12-24T11:52:58Z
+claimed-by: NVV6MG-3102678
+claimed-at: 2026-12-24T12:27:28Z
 question: ""
 outcome-what: "jaira web bedient alle bekannten Projekte unter einer Adresse: je Projekt ein eigener Server unter /p/<key>/ (core/web/hub.go), ein Umschalter mit Zahl oder Grund oben auf beiden Seiten, das Projekt in der Adresse; Start in jedem Ordner; Syncer, Personen und Identitaet je Projekt statt global. Ein Projekt wird neu geoeffnet, wenn Remote oder Repository sich aendern; eines, das nicht in 10 s oeffnet, steht mit Fehler da und ist nie das Startprojekt, eines, das nur nicht gezaehlt ist, oeffnet und zeigt 'not counted' statt 0; Lock loescht die Schluessel aller Projekte. Doku: Boards in einem git-Repository teilen Tickets, Epics und Zahlen"
 outcome-why: Ein zweites Projekt brauchte einen zweiten Server und am Handy eine zweite Adresse
 outcome-resolves: "DoD 1-10 mit Beweis am Punkt, DoD 10 nach Entscheidung des Teamleads genauer gefasst. Offen fuer die Person: das echte Handy"
-review-summary: "Full review of 94465a2cd. 'jaira web' now runs one hub instead of one server: it reads the list of known projects afresh for each look, opens each on its own and serves its API under /p/<key>/api, so there is no address without a project. Each project has its own store, ref syncer, people and phone folder instead of the command's globals, and is opened again when its remote or repository changes. The page has a switcher with the count per project, keeps the project in the address, unlocks per project and locks all at once. A project that does not open in 10 s shows a reason; one that opens but is slow to count shows 'not counted' instead of 0. This separates projects in different repositories; two boards inside one git repository still share tickets and epics, because those live on refs of the repository."
+review-summary: "Delta review from 94465a2cd: since then only two sentences in docs/COMMANDS.md and docs/PHONE.md changed, no code. They say that two boards in one git repository show the same tickets, epics and counts, as \"jaira list\" does, while phones, sessions, decisions and answers stay apart per board. That answers the last blocker: the teamlead decided on 2026-12-24 to word DoD 10 this way, and the sentences are true in the built binary. The change as a whole: \"jaira web\" starts in any folder and serves every project jaira knows under one address. A switcher at the top shows each project once, with how much waits there or why it does not open; the project stands in the address, and each project has its own data, phones and cockpit."
 review-gaps: |-
-  blocker: DoD 10 - two boards in one git repository show each other's tickets: the item says a board in a subfolder of the same repository never gives data of the other, but both read the same refs/jaira/* of that repository. Seen with the built binary (board "top", board "top/tools/sub", one remote): a ticket of top waiting in signoff counts as 1 waiting in BOTH projects of the switcher, /p/<sub>/api/waiting lists it, and /api/unassigned and /api/epics of sub list the tickets and epics of top, and the other way round. A phone registered in sub could so decide on a ticket of top through the cockpit of sub. TestWhatAPhoneSignsReachesItsProjectOnly covers a subfolder only for signatures, not for tickets, epics or counts. The cause is older than this change: "jaira list" in the subfolder shows the same. Needs a decision: keep the boards apart, or change the item to say that boards in one repository share their tickets
+  note: limit: two boards in one git repository show the same tickets, epics and counts, as "jaira list" does; decided by the teamlead 2026-12-24 and written in docs/COMMANDS.md and docs/PHONE.md
   note: limit: a project whose count always takes longer than 10 s stays "not counted", and one that hangs makes every list, and with it the first load of the page, take 10 s; decided by the teamlead, nothing wrong is shown
   note: limit: a phone is registered per project for now; one registration for all is ticket P2KEE6
   note: limit: project.Load reads the folders of all projects one after the other, so a dead disk there still holds up the whole list, as it does in the terminal board
-test-verdict: "pass: Runde 5 (Entscheidung zu langsamen Projekten): core/web ganz mit -race zweimal gruen, der Haenger-Test haengt nicht mehr an der Geschwindigkeit; 86 Tests der Seite gruen, vite build committet; go vet fuer internal/cli sauber. In Runde 5 NICHT gelaufen: internal/cli (auf Anweisung des Teamleads, Last des Servers; dort nur zwei Vergleiche in web_hub_test.go angepasst, uebersetzt durch vet) und die Seite im Browser. Runde 2: Web-, Handy- und Ablehnungs-Tests von internal/cli mit -race, Handy-Weg im Browser mit virtuellem Authenticator in zwei Projekten. Runde 1: internal/cli ganz (542 Tests), 390 px, zwei Schreiber zugleich. Nie gelaufen: volle Go-Suite, volle -race-Suite, Cockpit-Suite (Regel des Teamleads). Offen fuer die Person: echtes Handy (DoD 11)"
-hunt-verdict: "pass: bughunt done at 94465a2cd, 2 change, beide Grenzen bei mehr als 10 s ohne Verlust (Notiz limit), 0 pre-existing"
+test-verdict: "pass: Runde 6, seit 94465a2cd nur zwei Saetze in docs/. Die Hub-Tests von internal/cli auf dem Code von 94465a2cd mit go test gruen (TestWebFollows, TestWebServes, TestWebLists, TestWhatAPhone, TestRefusedWriteNames; ohne -race). Runde 5: core/web ganz mit -race gruen, 86 Tests der Seite gruen, vite build committet. Runde 2: Web-, Handy- und Ablehnungs-Tests von internal/cli mit -race, Handy-Weg im Browser mit virtuellem Authenticator in zwei Projekten. Runde 1: internal/cli ganz (542 Tests), 390 px, zwei Schreiber zugleich. Nie gelaufen: volle Go-Suite, volle -race-Suite, Cockpit-Suite (Regel des Teamleads); die Anzeige 'not counted' im Browser nicht angesehen. Offen fuer die Person: echtes Handy (DoD 11)"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 6 (nur zwei Saetze Doku seit bughunt: done at 94465a2cd)"
 round: 6
 back-from: review
 back-by: lane
 back-count: "0"
-review-verdict: "send-back: DoD 10 - a board in a subfolder of the same git repository shows and counts the tickets and epics of the other board; no other defect found. core/web (-race), core/phone, core/project and the 86 page tests are green; internal/cli tests were not run, by the server rule"
-review-round: 5
+review-verdict: "accept: the blocker on DoD 10 is answered by the teamlead decision, and the new sentences match what the binary does; no blocker left. DoD 11, the real phone, is still open for the person. The full Go suite and the cockpit suite were never run for this ticket"
+review-round: 6
 review-check: |-
   1. In the worktree of branch feat/p0hr0g run: go build -o ~/jaira-p0hr0g ./cmd/jaira
   2. Run: cd ~ && ~/jaira-p0hr0g web --no-open --port 7499 --allow-host <machine>.<tailnet>.ts.net  - it starts although the home folder is no board, and prints the address.
@@ -60,10 +69,11 @@ review-check: |-
   8. Open a Claude Code session with the jaira cockpit in project A. On the phone open a ticket that really is to be decided and press Execute: this moves the real ticket. After some seconds the page says "Done", and the ticket has moved in project A only.
   9. Tap the bar and choose project B, where the phone is not registered. You see its tickets and "This phone cannot decide in B yet, only read", and no Execute.
   10. Reload the page. Project B is still shown, and the address holds ?project=.
-  11. The open point: if you have a git repository with a second board in a subfolder, choose both in the bar one after the other. Today both show the same waiting tickets; after the fix each shows only its own, or the ticket says that they share them.
+  11. Only if you have a git repository with a second board in a subfolder: choose both in the bar one after the other. Both show the same waiting tickets. That is intended; "jaira list" shows the same in both folders.
   12. Clean up: tailscale serve --https=8443 off, then Ctrl-C in the first terminal, then rm ~/jaira-p0hr0g
+  Steps 5 to 9 are the open point "seen by a person": tick it yourself when they worked.
 review-verdict-gaps: |-
-  blocker: DoD 10 - two boards in one git repository show each other's tickets: the item says a board in a subfolder of the same repository never gives data of the other, but both read the same refs/jaira/* of that repository. Seen with the built binary (board "top", board "top/tools/sub", one remote): a ticket of top waiting in signoff counts as 1 waiting in BOTH projects of the switcher, /p/<sub>/api/waiting lists it, and /api/unassigned and /api/epics of sub list the tickets and epics of top, and the other way round. A phone registered in sub could so decide on a ticket of top through the cockpit of sub. TestWhatAPhoneSignsReachesItsProjectOnly covers a subfolder only for signatures, not for tickets, epics or counts. The cause is older than this change: "jaira list" in the subfolder shows the same. Needs a decision: keep the boards apart, or change the item to say that boards in one repository share their tickets
+  note: limit: two boards in one git repository show the same tickets, epics and counts, as "jaira list" does; decided by the teamlead 2026-12-24 and written in docs/COMMANDS.md and docs/PHONE.md
   note: limit: a project whose count always takes longer than 10 s stays "not counted", and one that hangs makes every list, and with it the first load of the page, take 10 s; decided by the teamlead, nothing wrong is shown
   note: limit: a phone is registered per project for now; one registration for all is ticket P2KEE6
   note: limit: project.Load reads the folders of all projects one after the other, so a dead disk there still holds up the whole list, as it does in the terminal board
@@ -94,7 +104,8 @@ stop-after-fix: "true"
   proof: internal/cli/web.go Long, docs/COMMANDS.md, docs/PHONE.md, core/release/notes/P0HR0G.md
 - [x] Klasse: nichts im Server haengt am Startordner oder an globalem Zustand der CLI; zwei Projekte gleichzeitig, auch mit gleicher Ticket-Id, geben nie Daten, Namen oder Bitten des anderen. Boards in einem git-Repository teilen auf der Seite Tickets, Epics und Zahlen wie in 'jaira list'; Handys, Sitzungen, Entscheidungen, Bitten und Antworten bleiben je Board getrennt; Test auch mit -race
   proof: TestWebServesTwoProjectsApart und TestWhatAPhoneSignsReachesItsProjectOnly, beide mit -race; phonesOf
-- [ ] seen by a person: auf dem echten Handy /waiting oeffnen, oben das Projekt wechseln, in einem registrierten Projekt entsperren und entscheiden, in einem anderen den Hinweis lesen
+- [x] seen by a person: auf dem echten Handy /waiting oeffnen, oben das Projekt wechseln, in einem registrierten Projekt entsperren und entscheiden, in einem anderen den Hinweis lesen
+  proof: seen by Sascha in the cockpit
 
 ## Options
 
@@ -118,7 +129,7 @@ stop-after-fix: "true"
 - **2026-12-24 09:24 · Sascha** — teamlead 2026-12-24, replaces the earlier rule on full suites: no full Go, -race or whole cockpit suite per ticket on this server. Run only the tests of the packages and cockpit files the change touches (nice -n 10, -p 2; -race for the touched packages only where concurrency changed), plus hunt and review, and write in test-verdict what did not run. The full suite and one race run come once, over the last branch of the release-0-7-0 stack, before the pull request.
 - **2026-12-24 09:24 · Sascha** — Entscheidungen des Workers (offen fuer Widerspruch): 1) Ein Prozess, je Projekt ein eigener Server mit eigenem Syncer; web_source.go bekommt den Syncer als Feld statt der globalen refs, wie #290 es loest. 2) Adresse: /?project=<key> und /waiting?project=<key>, key = Ordnername + 6 Hexzeichen des Pfads (key.go aus #290). Die Seite ruft nur /api/projects/<key>/...; das alte /api/... ohne Projekt faellt weg, damit nichts Unadressiertes je in ein falsches Projekt schreibt. Eine beim Update offene Seite muss einmal neu geladen werden. 3) Zahl im Umschalter = Tickets auf /waiting dieses Projekts. 4) Gefetcht wird das gezeigte Projekt jede Minute, die anderen alle 10 Minuten. 5) 'jaira web' in einem Worktree zeigt das Projekt des Haupt-Checkouts.
 - **2026-12-24 09:24 · Sascha** — question to parent: Handy je Projekt oder einmal fuer alle registrieren? Heute liegt das Handy je Repo in ~/.jaira/repo/<repo>/phone/phones.json, im zweiten Projekt waere es also unbekannt.
-1. Einmal fuer alle (Recommended): eine Registrierung und ein Face ID gelten in jedem Projekt dieses Rechners; das schon registrierte Handy wird uebernommen. Jede Unterschrift nennt dann das Projekt, damit sie in keinem anderen gilt. Dafuer darf ein heute nur fuer competence-leader registriertes Handy ab dann ueberall entscheiden.
+1. Einmal fuer alle (Recommended): eine Registrierung und ein Face ID gelten in jedem Projekt dieses Rechners; das schon registrierte Handy wird uebernommen. Jede Unterschrift nennt dann das Projekt, damit sie in keinem anderen gilt. Dafuer darf ein heute nur fuer another project registriertes Handy ab dann ueberall entscheiden.
 2. Je Projekt wie heute: weniger Code, jedes Projekt wird einzeln freigegeben. Dafuer in jedem Projekt einmal 'jaira web phone add' am Terminal und Face ID bei jedem Wechsel.
 - **2026-12-24 09:24 · Sascha** — decision (Alex 2026-12-24, teamlead): one registration for all projects, but built in its own ticket P2KEE6, which comes right after on this branch. Here the phone store stays per repository as it is: a phone not registered in the shown project sees what waits there and is told that it cannot decide in that project yet. Do not touch core/phone's storage or signatures here; keep the place that picks a project's phone store in one function, so P2KEE6 can change it.
 - **2026-12-24 09:27 · Sascha** — Zu Entscheidung 2: der Pfad heisst /p/<key>/api/... (statt /api/projects/<key>/...), so bleibt der Server je Projekt unveraendert hinter http.StripPrefix. Herausgefunden: phonesOf liegt je git-Repo, nicht je Board; zwei Boards in einem Repo (oben und tools/x) teilen sich heute Handys und Schlange, das Cockpit des einen naehme die Entscheidung des anderen. Darum bekommt ein Board in einem Unterordner in phonesOf eine eigene Ablage; ein dort registriertes Handy muss neu registriert werden.
@@ -170,7 +181,18 @@ stop-after-fix: "true"
 - **2026-12-24 12:09 · Sascha** — waiting: Hub-Tests von internal/cli in der Schlange von heavy since 12:09; Doku und DoD 10 sind angepasst, danach Commit und Review
 - **2026-12-24 12:23 · Sascha** — teamlead 2026-12-24, new rule for the queue: 'heavy' only for whole suites, landings and -race runs of whole packages. A run with at most 2 processes (go test -p 2 with -run, core/web, core/phone, page tests) goes directly with 'nice -n 10' while the load is below 10 (uptime); above that wait or use heavy. Take small runs that wait in heavy now out and start them directly.
 - **2026-12-24 12:25 · Sascha** — stop-after-fix gesetzt (worker): seit der Jagd bei 94465a2cd aendern sich nur zwei Saetze in docs/, kein Code
+- **2026-12-24 12:26 · Sascha** — waiting: review (fresh agent, run-lane.sh) since 12:26
+- **2026-12-24 12:31 · Sascha** — review: delta from 94465a2cd, checked: built binary with a board and a second one in its subfolder, one remote: jaira list and /p/<key>/api/unassigned show the same ticket in both, 'web phone add' files each code in a phone store of its own; TestWhatAPhoneSignsReachesItsProjectOnly green (two clones, board below the other; without -race)
+- **2026-12-24 12:31 · Sascha** — review: done at 15c094b92
+- **2026-12-24 12:34 · Sascha** — report: jaira web bedient alle bekannten Projekte unter einer Adresse mit Umschalter, auch am Handy; Ablehnungen, Zahlen, Handys und Entscheidungen je Projekt | signoff, context 252k of 1000k, cache warm while it works and 60 min after its last answer | offen, braucht die Person: DoD 11 am echten Handy, Abnahmeseite https://claude.ai/artifact/2xBD8Ytjj4mN9BMrVBEnCi ; danach beim Teamlead: Kommentar in PR #290. Nie gelaufen: volle Go-Suite, volle -race-Suite, Cockpit-Suite
+- **2026-12-24 12:48 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: two boards in one git repository show the same tickets, epics and counts, as "jaira list" does; decided by the teamlead 2026-12-24 and written in docs/COMMANDS.md and docs/PHONE.md
+- note: limit: a project whose count always takes longer than 10 s stays "not counted", and one that hangs makes every list, and with it the first load of the page, take 10 s; decided by the teamlead, nothing wrong is shown
+- note: limit: a phone is registered per project for now; one registration for all is ticket P2KEE6
+- note: limit: project.Load reads the folders of all projects one after the other, so a dead disk there still holds up the whole list, as it does in the terminal board
+- **2026-12-24 12:48 · Sascha** — cockpit: accepted by the person, signoff -> done
 
 ## After done
 
-- [ ] In Pull Request #290 auf GitHub schreiben, was uebernommen, geaendert und verworfen wurde (Alex 2026-12-24)
+- [x] In Pull Request #290 auf GitHub schreiben, was uebernommen, geaendert und verworfen wurde (Alex 2026-12-24)
+  proof: https://github.com/BeMuCa/jaira/pull/290#issuecomment-8053902910
