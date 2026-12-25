@@ -1,7 +1,7 @@
 ---
 id: 01MAPNTQY9RZHPWPYDENV2WXTQ
 title: jaira share veroeffentlicht auch die Lanes des Boards
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,9 +19,16 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 31b4d08cc6ab67b33884ff74d2585caaaddade7e
+  - 97f2d100323e76954602680962425600646aa863
+  - dc840733d4c6e515ccc49181e9d5dc3b22a52df5
+  - 6876c148a470654dff001992b200428a26ec895b
+  - c14146db00e567b261822c6511330e827cf35c91
+  - eb406e55c191b582cbd56f63d082a82906a529ab
+  - 01044ec9128e3be0ada9417acc21fba22d6dc874
 created-at: 2026-12-25T13:21:47Z
-updated-at: 2026-12-25T15:59:35Z
+updated-at: 2026-12-25T16:22:28Z
 updated-by: Sascha
 claimed-by: NVV6MG-1183320
 claimed-at: 2026-12-25T15:39:36Z
@@ -29,38 +36,40 @@ executed-by: opus-5-6 medium
 outcome-what: "jaira share takes the old /.jaira/lanes/ line out of .gitignore instead of writing it, so the lanes are committed with the board and stay LF in every clone; it asks git which lane files it takes and names the others with their reason; update and init name a shared board whose lanes are left out, update also lane files the team does not have; a clone without tickets/ is a board, recognised by the committed .gitattributes, and reads as empty everywhere"
 outcome-why: "A clone of a shared board ran the built-in lanes instead of the board's, and nobody said so; a clone without tickets was no board at all"
 outcome-resolves: "All eight items, see their proofs"
-review-summary: "Full review of the whole change at eb406e55c. 'jaira share' no longer writes /.jaira/lanes/ into .gitignore but takes that line out, so the lane files (lanes, order, edits) are committed with the board and a clone runs the same lanes. Before the commit line it says the lanes go along, and only when git holds or would add every lane file; otherwise it names the files left out, each with its reason. 'jaira update' and 'jaira init' tell a board shared by an older jaira that its lanes are still ignored and that 'jaira share' publishes them; they write nothing for it. 'jaira update' also names lane files the shared board does not have. A clone whose .jaira/ came without tickets/ is recognised by its .gitattributes in the CLI, project scan, board browser and web page, without 'jaira init'; a linked worktree in that state still opens the main checkout's board. The blocker of the last review is closed: jaira web names a missing tickets folder again on a board that is not shared. The affected tests of core, internal/cli and internal/tui are green, and so are both always-run checks."
+review-summary: "Full review (59 changed lines since eb406e55c). 'jaira share' no longer keeps .jaira/lanes/ out of git: it removes the line an older jaira wrote into .gitignore, says before the commit that the lanes go along, and names every lane file git does not take, each with its reason. A clone therefore runs the same lanes, order and edits. It also writes 'lanes/* text eol=lf' into .jaira/.gitattributes, so a Windows clone keeps the files byte for byte. A board shared by an older jaira is told by 'jaira update' and 'jaira init' that its lanes are still ignored and that 'jaira share' publishes them; neither publishes anything. A clone without tickets is recognised by its .jaira/.gitattributes and needs no 'jaira init', while a linked worktree without tickets still opens the main checkout's board. Undo, help texts, README and release note say what a teammate's pull replaces or deletes."
 round: 7
 back-from: review
 back-by: lane
 back-count: 2
 review-gaps: |-
-  note: edge: core/board/gitignore.go:231 (GitIgnores) - class: git check-ignore -v also prints a negated rule and exits 0; with "*.md" and "!.jaira/**/*.md" in .gitignore and review.md a symbolic link, share says "ignored by .gitignore:2:!.jaira/**/*.md" although that rule un-ignores it (reproduced). The files named are right, only the reason is wrong; fix: treat a pattern starting with ! as not ignored
-  note: limit: a pull that publishes the lanes replaces a teammate's own ignored lane files, and a pull after --undo deletes the committed ones; share, the hint and the release note say so
-  note: limit: share checks only .jaira/lanes/; lanes of a named board under .jaira/boards/ were committed before this ticket too, and a rule that ignores them is not named
-  note: elsewhere: core/board/gitignore.go:231 - a .gitignore with CRLF endings and a blank line makes share warn falsely that .jaira/ is ignored, there before this change (bughunt note 13:55)
-  note: elsewhere: core/lane/order.go:424 - "jaira lanes remove <id>" reports success and leaves the lane when its file is not named <id>.md, there before this change (bughunt note 14:34)
-test-verdict: "pass: affected tests green by exit code (internal/cli share, update, web hub; core/lane), TestWebListsKnownProjects among them; vet, shipped-history, ticket-commits and the Windows build green; whole suite: not run yet, the teamlead runs it on GitHub"
-hunt-verdict: "pass: bughunt done at 902449067 (now eb406e55c, same code), 0 blockers, 1 edge left as a note (a negated rule can be named as the reason a lane file stays out), 2 pre-existing noted for the person (CRLF .gitignore false alarm; jaira lanes remove with a file not named after its id)"
-review-verdict: "accept: all eight definition-of-done items hold in the code and in real clones; no blocker, one edge in the wording of a reason. The whole suite is still to run once before acceptance"
-review-round: 6
+  note: edge: internal/cli/mergedriver.go:139 - 'lanes/* text eol=lf' does not cover a named board (.jaira/boards/<name>/lanes/), so a CRLF clone still counts its shipped lanes as edited; fix: a second line 'boards/*/lanes/* text eol=lf'
+  note: edge: internal/cli/update.go:514 - lane files of a named board are not checked: with boards/ in .git/info/exclude share warns of nothing and lanes_left_out is []; fix: lane.ProjectFiles over all boards
+  note: elsewhere: core/board/gitignore.go:231 - a .gitignore with CRLF and a blank line makes share warn that a rule still ignores .jaira/ although git takes the files; there before this change, new ticket
+  note: elsewhere: internal/cli/update.go:422 - with '!/.jaira/' in .gitignore jaira update reports a private board as excluded although git still lists it; there before this change, new ticket
+  note: elsewhere: core/lane/order.go:424 - removing a lane whose file name is not its id reports success and leaves the file; there before this change, new ticket (from the bug hunt, read in the code, not run again)
+test-verdict: "pass: affected tests green by exit code (internal/cli share, update, .gitattributes; core/board, release), the clone tests now with CRLF checkout; vet for Linux and Windows, shipped-history, ticket-commits green; whole suite: not run yet at this commit, CI of pull request 326 after the push"
+hunt-verdict: "pass: bughunt done at 01044ec91, 0 blockers; 1 edge left as a note (lanes of a named board under .jaira/boards/<name>/lanes/ get neither the LF rule nor the warning about left-out files; no worse than before the ticket), 1 pre-existing noted for the person (a private board un-ignored by a negated rule is reported as excluded)"
+review-verdict: "accept: all eight criteria are met and no blocker found; affected tests green here, whole suite green in CI of pull request 326 at 01044ec91 on Linux, Windows and macOS"
+review-round: 7
 review-verdict-gaps: |-
-  note: edge: core/board/gitignore.go:231 (GitIgnores) - class: git check-ignore -v also prints a negated rule and exits 0; with "*.md" and "!.jaira/**/*.md" in .gitignore and review.md a symbolic link, share says "ignored by .gitignore:2:!.jaira/**/*.md" although that rule un-ignores it (reproduced). The files named are right, only the reason is wrong; fix: treat a pattern starting with ! as not ignored
-  note: limit: a pull that publishes the lanes replaces a teammate's own ignored lane files, and a pull after --undo deletes the committed ones; share, the hint and the release note say so
-  note: limit: share checks only .jaira/lanes/; lanes of a named board under .jaira/boards/ were committed before this ticket too, and a rule that ignores them is not named
-  note: elsewhere: core/board/gitignore.go:231 - a .gitignore with CRLF endings and a blank line makes share warn falsely that .jaira/ is ignored, there before this change (bughunt note 13:55)
-  note: elsewhere: core/lane/order.go:424 - "jaira lanes remove <id>" reports success and leaves the lane when its file is not named <id>.md, there before this change (bughunt note 14:34)
+  note: edge: internal/cli/mergedriver.go:139 - 'lanes/* text eol=lf' does not cover a named board (.jaira/boards/<name>/lanes/), so a CRLF clone still counts its shipped lanes as edited; fix: a second line 'boards/*/lanes/* text eol=lf'
+  note: edge: internal/cli/update.go:514 - lane files of a named board are not checked: with boards/ in .git/info/exclude share warns of nothing and lanes_left_out is []; fix: lane.ProjectFiles over all boards
+  note: elsewhere: core/board/gitignore.go:231 - a .gitignore with CRLF and a blank line makes share warn that a rule still ignores .jaira/ although git takes the files; there before this change, new ticket
+  note: elsewhere: internal/cli/update.go:422 - with '!/.jaira/' in .gitignore jaira update reports a private board as excluded although git still lists it; there before this change, new ticket
+  note: elsewhere: core/lane/order.go:424 - removing a lane whose file name is not its id reports success and leaves the file; there before this change, new ticket (from the bug hunt, read in the code, not run again)
 review-check: |-
-  1. In the worktree of feat/v2wxtq run: mkdir -p /tmp/v2wxtq && go build -o /tmp/v2wxtq/jaira ./cmd/jaira
-  2. Run: cd /tmp/v2wxtq && git init -q a && cd a && ../jaira init && ../jaira lanes remove signoff
-  3. Run: ../jaira share - it says 'This project's lanes go with the board' above the 'git add' line
-  4. Run: git add .jaira .gitignore && git -c user.name=t -c user.email=t@example.com commit -qm share && git clone -q . ../b && cd ../b && ../jaira list - it says 'No tickets match', not 'run jaira init'
-  5. Run: ../jaira lanes - the table has no signoff row, as in the first board
-  6. Make it look like an old share: cd ../a && echo '/.jaira/lanes/' >> .gitignore && git rm -rq --cached .jaira/lanes
-  7. Run: ../jaira update | grep '^warning' - it says the lanes are not shared and names 'jaira share'
-  8. Run: ../jaira share - it says 'Took /.jaira/lanes/ out of .gitignore' and that a teammate's own lane files are replaced on the next pull
-  9. Clean up: rm -rf /tmp/v2wxtq
+  1. In this repository, on branch feat/v2wxtq, run: go build -o ~/jaira-v2 ./cmd/jaira
+  2. Run: mkdir ~/lanes-a && cd ~/lanes-a && git init && ~/jaira-v2 init
+  3. Run: echo "MY EDIT" >> .jaira/lanes/review.md
+  4. Run: ~/jaira-v2 share - it says "This project's lanes go with the board: 10 lane(s)" above the commit line
+  5. Run: git add .jaira .gitignore && git commit -m share
+  6. Run: git clone ~/lanes-a ~/lanes-b && cd ~/lanes-b && ~/jaira-v2 list - it says "No tickets match", not "run 'jaira init'"
+  7. Run: tail -1 .jaira/lanes/review.md - you see MY EDIT
+  8. Old board: run: echo "/.jaira/lanes/" >> .gitignore && git rm -r --cached .jaira/lanes && ~/jaira-v2 update --dry-run - a warning says the lanes are not shared and names 'jaira share'
+  9. Run: ~/jaira-v2 share - it says it took /.jaira/lanes/ out of .gitignore
+  10. Run: ~/jaira-v2 share --undo - it says the board is private again and warns that a teammate's pull deletes the lane files
 question: ""
+given-back: 0 before round 7
 ---
 
 # jaira share veroeffentlicht auch die Lanes des Boards
@@ -181,3 +190,21 @@ question: ""
 - **2026-12-25 15:54 · Sascha** — The review accepted, CI on Windows did not: back for the line endings (see the CI note) and the review's edge on negated rules. Its question about the hunt is answered by the new round's hunt.
 - **2026-12-25 15:59 · Sascha** — share writes 'lanes/* text eol=lf' into .jaira/.gitattributes. Rejected: making shipped.Known blind to line endings - role files and the refresh compare bytes too, and the clone would still differ from what was shared. Also fixed on the way: a .gitattributes checked out with CRLF got its union line a second time on 'jaira share', the command old boards are now told to run again.
 - **2026-12-25 15:59 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-25 15:59 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-25 15:59 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-25 16:00 · Sascha** — waiting: bug hunt round 6 (background agent) since 16:00
+- **2026-12-25 16:00 · Sascha** — waiting: bug hunt round 6 (background agent) and CI of pull request 326 at 01044ec91 since 16:00. If the macOS reap test fails again, tell the teamlead; not fixed in this ticket (teamlead).
+- **2026-12-25 16:03 · Sascha** — bughunt: change: internal/cli/mergedriver.go:139 (lanesEOLLine) - class: what the change does for lane files covers .jaira/lanes/ only, never a named board in .jaira/boards/<name>/lanes/; examples: (1) "lanes/* text eol=lf" does not match boards/ops/lanes/review.md, so a clone with core.autocrlf=true holds it with CRLF, and jaira update --lanes skips an untouched older shipped lane there as "edited here", exit 3, while the same file in .jaira/lanes/ is updated; the .gitattributes header ("Lane files stay LF everywhere") and the last line of core/release/notes/V2WXTQ.md promise otherwise; (2) same pattern in internal/cli/update.go:514 (lanesLeftOut) and :568 (uncommittedLanes): with boards/ in .git/info/exclude jaira share warns of nothing, lanes_left_out is [], and the clone has no board ops. Not a blocker: the binary from before the ticket skips the CRLF lane the same way, so nothing got worse, only the new rule and its promise are incomplete; ran: git -c core.autocrlf=true clone of a shared board with boards/ops, jaira update --lanes --dry-run (exit 3; LF clone exit 0), jaira share --json, jaira boards in the clone
+- **2026-12-25 16:03 · Sascha** — bughunt: pre-existing: internal/cli/update.go:422 (ignoreMove.exclude) - class: a private board that a negation un-ignores, where jaira has no entry in info/exclude yet, is reported as excluded; example: "!/.jaira/" in .gitignore and no jaira entry: jaira update says "Excluded this private board in .git/info/exclude" (ignore_added true) and jaira init --json says private true, but .gitignore wins over info/exclude and git status still lists .jaira/; blame: 7e1c61525, 0c153490e (before the ticket), and a binary built from the commit before the ticket does the same; ran: jaira update --json && git status --short .jaira
+- **2026-12-25 16:03 · Sascha** — hunt report: 2 findings, 1 change (no blocker), 1 pre-existing, both as notes on V2WXTQ | the last hunted commit 902449067 is no ancestor of HEAD (branch rewritten), so a first hunt: read whole gitignore.go, share.go, update.go, mergedriver.go, order.go, corrections.go, discover.go, worktree.go; of git.go, web.go, browse.go, store.go, lane.go, tickets.go, README and COMMANDS.md the changed parts and their surroundings, not the whole file; test files not read whole; tried with real clones, a worktree, parallel create and share, share --undo, unreadable and symlinked lanes | not checked: real Windows and macOS (CRLF only through core.autocrlf on Linux), git before 2.31, jaira web in a browser, the test suite (not run). The hunt was not fully blind: the start of jaira show with goal, context and definition of done was printed once before the rules were read
+- **2026-12-25 16:03 · Sascha** — bughunt: done at 01044ec91 - 2 findings (1 change, 1 pre-existing) in 26 files, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/board/board_test.go core/board/exclude_test.go core/board/gitignore.go core/gitrepo/git.go core/lane/corrections.go core/lane/lane.go core/lane/order.go core/project/discover.go core/project/discover_test.go core/project/worktree.go core/release/notes/V2WXTQ.md core/ticket/discover_test.go core/ticket/store.go docs/COMMANDS.md internal/cli/mergedriver.go internal/cli/privateexclude_test.go internal/cli/share.go internal/cli/sharelanes_test.go internal/cli/sharestate_test.go internal/cli/tags_test.go internal/cli/tickets.go internal/cli/update.go internal/cli/web.go internal/tui/browse.go internal/tui/home_refs_test.go
+- **2026-12-25 16:04 · Sascha** — The hunt's edge on named boards is not fixed in this round: it is no blocker and came after the worker decision of 2026-12-25, so it stays a note for the person. Fix if wanted: a second line 'boards/*/lanes/* text eol=lf', and lane.ProjectFiles over all boards.
+- **2026-12-25 16:04 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-25 16:04 · Sascha** — waiting: review (fresh agent in its own tab) and CI of pull request 326 at 01044ec91 since 16:04
+- **2026-12-25 16:07 · Sascha** — waiting: review: affected cli/tui tests and CI of pull request 326 (windows, macos) at 01044ec91; code read, clone scenario tried, core tests, wintrap and the shipped-version test green
+- **2026-12-25 16:19 · Sascha** — CI of pull request 326 at 01044ec91: all green, the whole suite on ubuntu, macOS and windows. The macOS reap test that failed at eb406e55c passed this time. waiting: review (fresh agent in its own tab)
+- **2026-12-25 16:19 · Sascha** — review: done at 01044ec91
+- **2026-12-25 16:19 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-25 16:21 · Sascha** — acceptance page: https://claude.ai/artifact/MadSN2jc4rtjuuQkHb8y9V (6 person steps from 10 review-check steps)
+- **2026-12-25 16:21 · Sascha** — report: jaira share publishes the board's lanes and keeps them LF in every clone; update and init tell an old shared board that its lanes are left out; a clone without tickets is a board | signoff, context 116k of 1000k, cache warm 60 min | open: a person's acceptance; 5 review notes (2 edges on named boards, 3 older faults next to it), no blocker; squash and merge are the teamlead's
+- **2026-12-25 16:22 · Sascha** — Accepted by the teamlead on Alex's word of 2026-12-25: 'Я разрешаю принять эти багфиксы' and 'Без меня'. Review verdict accept, hunt at 01044ec91 covers HEAD, pull request 326 green on Linux, Windows and macOS. The two edges about named boards (.jaira/boards/<name>/lanes) are accepted as known limits.
