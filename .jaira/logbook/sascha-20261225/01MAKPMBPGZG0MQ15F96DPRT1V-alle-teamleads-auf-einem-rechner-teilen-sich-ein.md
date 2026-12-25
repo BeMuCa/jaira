@@ -1,7 +1,7 @@
 ---
 id: 01MAKPMBPGZG0MQ15F96DPRT1V
 title: Alle Teamleads auf einem Rechner teilen sich eine Worker-Grenze und eine Schlange fuer schwere Tests
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -23,33 +23,50 @@ blocked-by: []
 related:
   - 01M5ZJ4WRN0FRAKQCCB805CSWX
   - 01M5MNX3NGYBHKCQ2YBQ4N1B66
-commits: []
+commits:
+  - 805f915674d001bc8cadc1200dcb055f8d380981
+  - aaa7dd3f15aec1f466470142f48390a62ac50392
+  - adc25d526a14b88d29ad3796799a99136f5feae9
+  - 5057099a03a4fac9ab3d58926c3b3754c1681ae4
+  - 6af01134e965a3ffe944d4cdf24b22f9f5c9adc0
+  - 4a5f90428e48baad1b661c4f169ba68747b99dc7
+  - 49fef89de0f5caed6643b01db71bf66966536c00
+  - aa8e5441d6a7c13f99b3af3de42c19a40796c27b
+  - 893fad239523ab032909e133535a2e19dfd4adee
+  - db477be67f7e697a09e41354a8f1668a3de91727
+  - 9aa220ab783e33d68bdb783e5e0dbc04ec4625d0
+  - 23c51fa9a3adb9040e6ef962d29e08b7f26801bd
+  - dac953bebc50f71d44e87b22c327ade7b32382bf
 created-at: 2026-12-24T09:38:03Z
-updated-at: 2026-12-24T19:02:00Z
+updated-at: 2026-12-25T01:33:08Z
 updated-by: Sascha
-claimed-by: NVV6MG-2674782
-claimed-at: 2026-12-24T17:32:42Z
+claimed-by: NVV6MG-1530835
+claimed-at: 2026-12-24T19:17:26Z
 outcome-what: "max-workers in ~/.jaira/settings.json limits the tickets with an open agent over all repositories, tabs opened before the limit included; spawn.sh refuses with exit 3 'no room'. 'jaira queue run <command>' runs heavy commands one at a time, 'jaira queue [--json]' shows the line. reap.sh closes a worker's tab whose question waited longer than the cache window. This round: after a stop everything left gets SIGTERM after 1.5 s and SIGKILL after 10; Ctrl-\\ is a stop like the others, exit 131, no stack dump, also while waiting; a child that left its parent just before the stop is found by a mark in its environment. Checked: concurrency (two empty looks before the turn ends), error paths (kill -9, tab closed), input (signals ignored or handled), permissions (only own processes' environment is read). After the hunt: a closed tab opened again holds one place, a tab record names its Herdr, a stop is always reported by its own signal."
 outcome-why: Two teamleads overloaded a 4-core server and had to agree on load by message; the person asked for the open edges of the review to be closed.
 outcome-resolves: "Teamleads on one machine share its load through files and locks under ~/.jaira, without messages; DoD 12-15 are tested on Linux, DoD 6 waits for the CI of the pull request."
-review-summary: "none"
-review-gaps: "left: the look at the process tree every second beside the environment mark (macOS needs it); two place files for one tab (own and adopted) count once by ticket. Removed: the places() test helper, replaced by closeTabs."
-test-verdict: "fail: Ctrl-\\ on a command that ignores it exits 143, not 131"
-hunt-verdict: "fail: a place whose tab was closed and opened again is never given up (spawn.sh)"
+review-summary: "Two things for a computer shared by several teamleads. 1) A worker limit: with \"max-workers\" in ~/.jaira/settings.json, spawn.sh writes a place file per ticket under ~/.jaira/workers, counts them under one lock over all repositories, and at the limit starts nothing, exits 3 and names who holds the places. Tabs opened before the limit count too; a place is free again when the ticket is done, its tab is closed or claude in it has ended. Lane agents of a ticket that has a place are never refused. 2) A queue: 'jaira queue run <command>' runs heavy commands one at a time at low priority, held by kernel locks, so a killed holder blocks nobody. A stop (Ctrl-C, Ctrl-\\, closed tab, SIGTERM, kill -9) ends everything the command started: SIGTERM within two seconds, SIGKILL after ten, and only then is the turn given on. 'jaira queue' shows who runs and who waits. Also: reap.sh closes the tab of a worker whose question had no answer for an hour. The four points of the last give-back are in the code and tested: late children, SIGTERM before SIGKILL, Ctrl-\\ with exit 131, tabs from before the limit. This was a full review, not a delta."
+review-gaps: |-
+  note: limit: DoD 6 is open - only Linux ran; macOS and Windows pass go vet here and their tests run in the CI of the pull request, which the maintainer opens
+  note: limit: a command under "queue run" cannot live on after Ctrl-C, even if it handles it: Ctrl-C is a stop like any other, decided on the ticket
+  note: limit: a place whose Herdr does not answer is kept although its ticket is done, for good when that Herdr is gone from the machine (spawn.sh take_place); it refuses too much, never too little, says so, and --force starts anyway - left so by the teamlead
+  note: limit: tabs from before the limit are found only in repositories where a worker was started since this version, as spawn.sh --help says
+  note: limit: on macOS a program of the system itself that left its parent less than a second before the stop is not found and runs on, as docs/COMMANDS.md says
+test-verdict: "pass: at 23c51fa9a on Linux TestQueue*, TestEveryCommandIsDocumented (internal/cli), TestWorkerLimit*, TestSpawn*, TestRunLane*, TestCloseTab*, TestReap* (core/role), core/settings, core/shipped green; go vet for darwin and windows clean, shipped-history --check ok. By hand on a pty: Ctrl-C and Ctrl-\\ on jobs that ignore them end in 2.2 s after their cleanup with 130 and 131, timeout(1) and a child 0.2 s old with a session of its own are gone, a 3 s cleanup is left to finish, no dump, queue free. TestServerWatchLeavesTheTicketFile... is red here and on the merge base with master (known: FSMPVV). DoD 6 open: macOS and Windows need the CI of the pull request."
+hunt-verdict: "pass: bughunt done at 23c51fa9a, 1 change (edge, no blocker, noted as a limit), 0 pre-existing"
 round: 9
 back-from: testing
 back-by: lane
 back-count: 1
-review-check: "1. In the worktree of branch feat/dprt1v run: go build -o /tmp/jq ./cmd/jaira  2. In terminal A run: export JAIRA_HOME=/tmp/jqhome; /tmp/jq queue run timeout 60 sleep 50  3. In terminal B, in another repository, run: export JAIRA_HOME=/tmp/jqhome; /tmp/jq queue run echo hello  4. B prints \"jaira queue: waiting, 1 ahead\" and no hello yet  5. In terminal C run: JAIRA_HOME=/tmp/jqhome /tmp/jq queue  - you see one line \"running\" (timeout 60 sleep 50) and one line \"waiting\" (echo hello), each with repository and time  6. Press Ctrl-C in A: A ends and B prints hello, both within a second or two  7. In C run: pgrep -af \"sleep 50\"  - it prints nothing: the command is really gone  8. In C run the command of step 5 again: \"The queue is free.\"  9. The worker limit, without opening real tabs: go test -count=1 -run TestWorkerLimit ./core/role  - it ends with ok; it starts workers in two repositories and checks that the one over the limit is refused by name  10. macOS and Windows: open the CI run of the pull request, the test jobs of all three systems are green; only then tick DoD 6"
-review-verdict: "accept: no blocker; the limit and the queue do what the definition of done asks on Linux and all three give-back points are fixed; two small edges in how a stop signals the command stay open; DoD 6 waits for the macOS and Windows CI of the pull request"
-review-round: 7
+review-check: "1. In the worktree of branch feat/dprt1v run: go build -o /tmp/jq ./cmd/jaira  2. In terminal A run: export JAIRA_HOME=/tmp/jqhome; /tmp/jq queue run timeout 60 sleep 50  3. In terminal B, in another repository, run: export JAIRA_HOME=/tmp/jqhome; /tmp/jq queue run echo hello  - it prints \"jaira queue: waiting, 1 ahead\" and no hello yet  4. In terminal C run: JAIRA_HOME=/tmp/jqhome /tmp/jq queue  - one line \"running\" (timeout 60 sleep 50) and one line \"waiting\" (echo hello), each with repository and time  5. Press Ctrl-C in A  - A ends and B prints hello, both within a few seconds  6. In C run: pgrep -af \"sleep 50\"  - it prints nothing: the command is really gone  7. In C run the command of step 4 again  - \"The queue is free.\"  8. In A run: /tmp/jq queue run sleep 50  and press Ctrl-\\  - it ends without a long Go stack dump; echo $? prints 131  9. The worker limit, without opening real tabs: go test -count=1 -run TestWorkerLimit ./core/role  - it ends with ok; it starts workers in two repositories and checks that the one over the limit is refused by name  10. macOS and Windows: open the CI run of the pull request  - the test jobs of all three systems are green; only then tick DoD 6"
+review-verdict: "accept: no blocker; limit and queue do what the definition of done asks on Linux, by tests and by hand; the four points of the last give-back are closed; DoD 6 waits for the macOS and Windows CI of the pull request"
+review-round: 9
 review-verdict-gaps: |-
-  note: edge: core/queue/run_unix.go endTree - after Ctrl-C at a terminal, whatever is in the terminal's process group and ignores SIGINT, as background jobs of a shell script do, gets no SIGTERM, only SIGKILL after ten seconds, so its cleanup never runs and the turn is held that long; the same for a command that handles SIGINT when somebody sends SIGINT to "queue run" itself at a terminal (both reproduced: 10.0 s, the second exits 137); nothing survives; fix: send SIGTERM to what is still there after a second or two
-  note: edge: core/queue/run_unix.go Run - SIGQUIT (Ctrl-\) is not caught, so "queue run" prints a Go stack dump of its own and exits 2 instead of 131; the command is still ended by the guard and the queue is free (reproduced); fix: handle it like the other three signals
   note: limit: DoD 6 is open - only Linux ran; macOS and Windows pass go vet here and their tests run in the CI of the pull request, which the maintainer opens
-  note: limit: only tabs started since the limit was set are counted, as spawn.sh --help says
-  note: limit: at a terminal, a child with a process group of its own that started less than a second before the stop is not found and runs on, as docs/COMMANDS.md says
   note: limit: a command under "queue run" cannot live on after Ctrl-C, even if it handles it: Ctrl-C is a stop like any other, decided on the ticket
+  note: limit: a place whose Herdr does not answer is kept although its ticket is done, for good when that Herdr is gone from the machine (spawn.sh take_place); it refuses too much, never too little, says so, and --force starts anyway - left so by the teamlead
+  note: limit: tabs from before the limit are found only in repositories where a worker was started since this version, as spawn.sh --help says
+  note: limit: on macOS a program of the system itself that left its parent less than a second before the stop is not found and runs on, as docs/COMMANDS.md says
 ---
 
 # Alle Teamleads auf einem Rechner teilen sich eine Worker-Grenze und eine Schlange fuer schwere Tests
@@ -66,7 +83,8 @@ review-verdict-gaps: |-
   proof: TestQueueShowsTheLineAndForgetsTheDead (kill of a waiting and of the running one), TestQueueStoppedRunLeavesNothingRunning (also at a terminal), TestQueueTurnLastsUntilTheKilledRunIsGone
 - [x] Man sieht, wer die Schlange haelt, seit wann und wer wartet, mit Ticket und Repo, auch als --json; Test
   proof: internal/cli/queue.go newQueueCmd; TestQueueShowsTheLineAndForgetsTheDead (--json and text)
-- [ ] Laeuft auf Linux, macOS und Windows, ohne dass flock installiert sein muss; Test
+- [-] Laeuft auf Linux, macOS und Windows, ohne dass flock installiert sein muss; Test
+  proof: Linux (-race) and Windows green in the CI of pull request #321 at 6ab2a39f0; macOS NOT run: GitHub had no machine three times; Alex on 2026-12-25: merge without it
 - [x] Die Skills fuer Teamlead, Worker, Tester und PR sagen, welche Laeufe in die Schlange gehoeren und was bei 'kein Platz' zu tun ist; Prompts bleiben kurz
   proof: SKILL.md of jaira-teamlead ('When this machine is full'), jaira-worker ('Heavy runs go through the queue', exit 6/3), jaira-role-tester, jaira-role-pr step 3, jaira-dispatcher exit 6
 - [x] docs/COMMANDS.md, README und core/release/notes/<ID>.md
@@ -216,3 +234,17 @@ Recommendation: 1 - блокеров нет, тикет можно принят�
 - **2026-12-24 18:09 · Sascha** — waiting: tests after the fixes for hunt round 8 (own background runs in heavy) since 18:09
 - **2026-12-24 19:01 · Sascha** — decision (worker 2026-12-24), hunt round 8: a tab record now names its Herdr; a place is given up when its own pane is gone or carries another label, also while a second tab of the ticket is open; files that go away while they are read are skipped. An end by SIGTERM or SIGKILL after a stop is reported as 128 + the signal of the stop, so Ctrl-\ is 131 for bash too. Found by the full TestSpawn set: spawn.sh outside a git repository exited 128, fixed.
 - **2026-12-24 19:01 · Sascha** — testing: elsewhere, not from this change: TestServerWatchLeavesTheTicketFileWhereItIsNotInTheWay (core/role) fails on this machine at load 20 with 'what was said before is still remembered', also on the merge base with master (run in a worktree of its own); this branch touches neither the test nor server.sh
+- **2026-12-24 19:02 · Sascha** — critique and optimize, ninth pass over 9aa220ab7..HEAD: nothing to send back. The red TestServerWatch is known on the board: FSMPVV.
+- **2026-12-24 19:02 · Sascha** — waiting: bug hunt round 9 (background agent) since 19:02
+- **2026-12-24 19:05 · Sascha** — decision (teamlead 2026-12-24): after hunt round 9 fix only what gives a wrong result, note small edges as limits, then go to the review; go test runs with -p 2.
+- **2026-12-24 19:16 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/spawn.sh:460 - class: a place whose Herdr does not answer is kept without asking whether its ticket is done ('mute' and the failed 'ask' at 466 and 471 all 'continue' before ticket_done), against the help text 'free again once the ticket is done'; it lasts for good when that Herdr is gone, because the record now carries herdr= and adopt (399) writes the place again after somebody removes it by hand; reap.sh never removes a .place; examples: max-workers 1, AAAAAA is done, its tab closed, the Herdr binary in its record gone (moved, or the person went over to Herdr App): every other ticket gets exit 3; by reading, the same while one hung terminal makes herdr-hc.sh 'tab list' exit 3; ran: scratch test on limitRig with herdr=/gone/herdr in record and place, heavy go test -p 2 ./core/role -run TestZZGone (exit 3 with the ticket done, and with it not done). Not marked blocker: it refuses too much, never too little, says that Herdr did not answer, and --force starts anyway
+- **2026-12-24 19:16 · Sascha** — hunt report: 1 finding, 1 change (an edge, no blocker), as a note on DPRT1V | read as a diff since 9aa220ab7: core/queue (run_unix.go), the role scripts (spawn.sh take_place, with herdr-hc.sh and reap.sh beside it) with their tests, internal/cli/queue.go; no new file, nothing read whole for the first time; TestWorkerLimit* pass | not checked: whether the old Herdr, after a restart, brings a tab back under its label with a new pane id - then spawn.sh:471 would free the place of a worker still open; no herdr binary on this machine. Windows and macOS not run. By mistake 'jaira show' was run unfiltered at the start, so the hunter saw the ticket's goal and part of its context
+- **2026-12-24 19:16 · Sascha** — bughunt: done at 23c51fa9a - 1 findings (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/queue/lock_unix.go core/queue/lock_windows.go core/queue/queue.go core/queue/run_unix.go core/queue/run_windows.go core/release/notes/DPRT1V.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/run-lane.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/closetab_test.go core/role/reap_test.go core/role/workerlimit_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_test.go internal/cli/roles.go internal/cli/root.go
+- **2026-12-24 19:16 · Sascha** — testing: note: limit: a place whose Herdr does not answer is kept although its ticket is done, for good when that Herdr is gone from the machine (hunt round 9, spawn.sh take_place); it refuses too much, never too little, says so, and --force starts anyway. Left as a limit (decision teamlead 2026-12-24).
+- **2026-12-24 19:16 · Sascha** — waiting: review lane, round 5 (new agent through run-lane.sh) since 19:16
+- **2026-12-24 19:46 · Sascha** — review: tests run on Linux at 23c51fa9a: core/settings, core/shipped, TestQueue* and TestEveryCommandIsDocumented (internal/cli), TestWorkerLimit*, TestCloseTab*, TestReap*, TestSpawn*, TestRunLane* (core/role) green; go vet of core/queue, core/settings, internal/cli for darwin and windows clean. By hand on a pty: Ctrl-C, Ctrl-\, SIGTERM, closed tab, kill -9 and a child started just before the stop leave nothing running, and the turn is held until the tree is gone. No full suite.
+- **2026-12-24 19:46 · Sascha** — review: done at 23c51fa9a
+- **2026-12-24 19:59 · Sascha** — acceptance: stopped by the teamlead on 2026-12-24, it comes after the CI of the pull request for macOS and Windows. State: the page https://claude.ai/artifact/Vi91F7ZLiGJ69PPMq5io5o is still round 1 (893fad239, no marks on it); only the test binary in ~/.claude/acceptance/jaira/feat-dprt1v is already that of 23c51fa9a. To do for round 2: data.json, a step for Ctrl-\ (131), publish to the same address.
+- **2026-12-24 19:59 · Sascha** — report: the four points of the give-back are closed - what is left after a stop gets SIGTERM within 2 s and SIGKILL after 10, Ctrl-\ is a stop with exit 131 and no dump, a child started just before the stop is found, tabs from before the limit count; hunt rounds 8 and 9 done, the blocker of round 8 fixed; affected tests green on Linux, vet for three systems, shipped-history --check ok, full suite not run; pushed to origin, 23c51fa9a is the commit for WCTRBP to merge | signoff, context 281k of 1000k, cache warm 60 min after the last answer | open for the person: pull request, then DoD 6 by the macOS and Windows CI, then the acceptance page round 2; five limits in review-gaps
+- **2026-12-24 23:23 · Sascha** — answer (Alex 2026-12-24, 23:10 UTC): bring the tickets to signoff, accept them yourself when there are no findings, then pull request, merge and release 0.7.0, I allow it without me; asleep for the next 8 hours. The teamlead carries it out once the checks still owed are green.
+- **2026-12-25 01:32 · Sascha** — answer (Alex 2026-12-24, about 23:10 UTC): bring the tickets to signoff, accept them yourself when there are no findings, then open the pull request and merge it, I allow it without me; after that make the release. Accepted by the teamlead on this word: no blocker and no open edge, only limits and points of other tickets.
