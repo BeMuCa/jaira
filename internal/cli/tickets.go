@@ -1478,6 +1478,9 @@ func newLanesCmd() *cobra.Command {
 			// rather than reported through a second path.
 			db, _ := lane.LoadDefaultBoard()
 			warnings := append(append([]string{}, lanes.Warnings...), lane.Validate(db, lanes)...)
+			if lanes.LacksFreshLane() {
+				warnings = append(warnings, lane.NoFreshLaneMessage)
+			}
 			// The lanes this binary carries that this board has not installed.
 			// Without this, a board only ever learns of critique, optimize and
 			// testing from someone who already knows they exist: the table
@@ -1967,7 +1970,7 @@ func truncate(s string, n int) string {
 
 // impliedContextNote says why a lane whose file never mentions context: is
 // fresh, in the words both 'jaira lanes' and 'lanes show' print it in.
-const impliedContextNote = "no lane on this board declares a valid context:, so the last agentic lane before the first lane a person owns runs fresh"
+const impliedContextNote = "no lane on this board declares a valid context:, so the last agentic lane before the first lane a person owns, or before the terminal lane where no person owns one, runs fresh"
 
 // invalidContextNote explains the "!" a lane gets in the CONTEXT column when
 // its file sets a value jaira cannot read.

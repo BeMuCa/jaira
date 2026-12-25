@@ -874,7 +874,8 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
 - `/jaira-worker <id>` is the same job done by one agent: it works every lane
   itself and hands only a lane marked `context: fresh` in its lane file — on a
   board where no lane says, the last agentic lane before the first lane a person
-  owns, `review` on the shipped board — to a new agent in a tab of its own.
+  owns, or before the terminal lane where no person owns one; `review` on the
+  shipped board — to a new agent in a tab of its own.
   Turn it on with `"dispatch": "worker"` in `~/.jaira/settings.json`, or on the
   board's settings screen (`S`, "Agents per ticket"); a teamlead then starts it
   instead of the dispatcher. `jaira roles list` says which is set.
