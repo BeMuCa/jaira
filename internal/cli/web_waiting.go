@@ -56,26 +56,32 @@ func (w *webSource) waiting() (web.Waiting, []*ticket.Ticket, error) {
 		out.Problems = append(out.Problems, pe.Error())
 	}
 	// A file here that cannot be read may be the newest state of its ticket,
-	// whatever a second file, its ref or the logbook says.
-	unread := map[string]bool{}
+	// whatever a second file, its ref or the logbook says; of any ticket where
+	// its name does not say which.
+	unread, unnamed := map[string]bool{}, false
 	if pe != nil {
 		for _, p := range pe.Problems {
 			if file, _, ok := strings.Cut(p, ".md: "); ok {
-				unread[ticket.IDFromFilename(file+".md")] = true
+				id := ticket.IDFromFilename(file)
+				unread[id] = true
+				unnamed = unnamed || !ticket.ValidID(id)
 			}
 		}
 	}
 	gone := func(id string) {
-		if !unread[id] {
+		if !unnamed && !unread[id] {
 			out.Gone[id] = true
 		}
 	}
-	for _, t := range w.s.RejectedOffBoard() {
-		gone(t.ID)
-	}
+	// One of these with a file on the board as well is judged by that below.
 	onBoard := map[string]bool{}
 	for _, t := range all {
 		onBoard[t.ID] = true
+	}
+	for _, t := range w.s.RejectedOffBoard() {
+		if !onBoard[t.ID] {
+			gone(t.ID)
+		}
 	}
 	for id := range w.s.FiledAwayIDs() {
 		if !onBoard[id] {

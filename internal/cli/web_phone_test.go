@@ -200,16 +200,21 @@ func TestATicketThatMovedOnIsNotDecidedAbout(t *testing.T) {
 
 // Another ticket's broken file says nothing about this one; its own does.
 func TestAnUnreadableFileHidesOnlyItsOwnTicket(t *testing.T) {
-	breaks := func(b *phoneBoard, id string) {
+	file := func(b *phoneBoard, id string) string {
 		b.t.Helper()
 		files, err := filepath.Glob(filepath.Join(b.dir, ticket.DirName, "tickets", "*"+id+"*.md"))
 		if err != nil || len(files) != 1 {
 			b.t.Fatalf("files of %s: %v %v", id, files, err)
 		}
-		if err := os.WriteFile(files[0], []byte("<<<<<<< ours\n"), 0o644); err != nil {
+		return files[0]
+	}
+	write := func(b *phoneBoard, path, text string) {
+		b.t.Helper()
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
 			b.t.Fatal(err)
 		}
 	}
+	breaks := func(b *phoneBoard, id string) { b.t.Helper(); write(b, file(b, id), "<<<<<<< ours\n") }
 	for name, c := range map[string]struct {
 		change func(*phoneBoard)
 		want   string
@@ -218,6 +223,24 @@ func TestAnUnreadableFileHidesOnlyItsOwnTicket(t *testing.T) {
 		"rejected":   {func(b *phoneBoard) { b.cli("reject", b.id, "--why", "no", "--force") }, "decided"},
 		"filed away": {func(b *phoneBoard) { b.cli("archive", b.id) }, "decided"},
 		"its own":    {func(b *phoneBoard) { breaks(b, b.id) }, "again"},
+		"a file whose name says no ticket": {func(b *phoneBoard) {
+			b.cli("move", b.id, "--to", "in-progress")
+			write(b, filepath.Join(filepath.Dir(file(b, b.id)), "mine.md"), "<<<<<<< ours\n")
+		}, "again"},
+		"rejected, and a copy in no lane": {func(b *phoneBoard) {
+			path := file(b, b.id)
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				b.t.Fatal(err)
+			}
+			astray := strings.Replace(string(raw), "status: signoff", "status: nolane", 1)
+			rejected := strings.Replace(string(raw), "status: signoff", "status: signoff\nrejected-kind: wontfix", 1)
+			if astray == string(raw) {
+				b.t.Fatalf("no lane in %s", raw)
+			}
+			write(b, path, rejected)
+			write(b, filepath.Join(filepath.Dir(path), "z-copy.md"), astray)
+		}, "again"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := newPhoneBoard(t)
