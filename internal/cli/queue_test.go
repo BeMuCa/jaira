@@ -395,6 +395,9 @@ bash -c 'trap "echo second >\"$0\"; exit" TERM; echo >"$0.two"; while :; do slee
 	// The cleanup of one that ends by the signal of the stop itself, in a group
 	// of its own as timeout(1) has it, has until the SIGTERM for all.
 	ownGroup := `trap 'set -m; (trap "echo asked >\"$0\"; exit" TERM; sleep 0.4; echo clean >"$0") & wait; exit 1' INT; echo >"$0.up"; while :; do sleep 0.1; done`
+	// One that waits for a program in a group of its own can clean up only once
+	// that is gone. It runs for some seconds, to be known before the stop.
+	waits := `trap 'echo clean >"$0"; exit 1' INT; timeout 60 bash -c 'sleep 4; echo >"$0.up"; sleep 60' x "$0"`
 	built := newQueueRig(t)
 	for name, c := range map[string]struct {
 		script, keys string
@@ -407,6 +410,8 @@ bash -c 'trap "echo second >\"$0\"; exit" TERM; echo >"$0.two"; while :; do slee
 		"one that goes on, SIGINT":          {handles, "", syscall.SIGINT},
 		"two programs in turn, SIGINT":      {inTurn, "", syscall.SIGINT},
 		"cleans up in its own group":        {ownGroup, "", syscall.SIGINT},
+		"waits for its own group, Ctrl-C":   {waits, "\x03", 0},
+		"waits for its own group, SIGINT":   {waits, "", syscall.SIGINT},
 		"its own group, Ctrl-C":             {ownGroup, "\x03", 0},
 		"its own group, Ctrl-\\":            {strings.Replace(ownGroup, " INT;", " QUIT;", 1), "\x1c", 0},
 		"cleans up for 3 s, SIGTERM":        {slow, "", syscall.SIGTERM},
@@ -414,6 +419,9 @@ bash -c 'trap "echo second >\"$0\"; exit" TERM; echo >"$0.two"; while :; do slee
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
+			if _, err := exec.LookPath("timeout"); err != nil && c.script == waits {
+				t.Skip("no timeout(1)")
+			}
 			r := *built
 			r.home = t.TempDir()
 			file := filepath.Join(t.TempDir(), "file")
