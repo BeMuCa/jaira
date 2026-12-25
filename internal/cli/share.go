@@ -135,18 +135,21 @@ You still have to commit. jaira does not commit on your behalf.`,
 			ignoredBy, ignoreErr := board.GitIgnores(s.Root, ".jaira/")
 			// The lanes file by file: a rule may name a single one of them.
 			keptOut, keptErr := ignoredLaneFiles(s.Root)
-			if ignoreErr == nil {
-				ignoreErr = keptErr
+			if ignoreErr != nil {
+				keptErr = ignoreErr
 			}
 
-			// A git that cannot answer is "unknown", never "not ignored":
-			// still_ignored is null then, and ignore_unknown says why.
+			// What cannot be told is "unknown", never "not ignored": the key
+			// is null then, and ignore_unknown says why.
 			var stillIgnored, lanesStill any = ignoredBy != "", len(keptOut) > 0
 			unknown := ""
 			if ignoreErr != nil {
-				stillIgnored, lanesStill, unknown = nil, nil, ignoreErr.Error()
+				stillIgnored = nil
 			}
-			lanesGo := unknown == "" && len(keptOut) == 0
+			if keptErr != nil {
+				lanesStill, unknown = nil, keptErr.Error()
+			}
+			lanesGo := keptErr == nil && len(keptOut) == 0
 			if g.jsonOut {
 				return emit(w, map[string]any{
 					"shared": true, "unignored": unignored, "lanes": lanes.IDs(),
@@ -156,8 +159,10 @@ You still have to commit. jaira does not commit on your behalf.`,
 					"still_ignored": stillIgnored, "ignore_unknown": unknown,
 				})
 			}
-			if unknown != "" {
-				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: git could not say whether .jaira/ and its lanes are still ignored (%s)\n", unknown)
+			if ignoreErr != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: git could not say whether .jaira/ is still ignored (%s)\n", unknown)
+			} else if keptErr != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: a clone may not get this project's lanes (%s)\n", unknown)
 			}
 			if ignoredBy != "" {
 				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: a rule jaira did not write still ignores .jaira/ (%s); "+

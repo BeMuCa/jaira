@@ -245,7 +245,8 @@ func TestShareNamesAForeignRuleOnTheLanes(t *testing.T) {
 // with 'git add -f' are shared whatever .gitignore says.
 func TestLaneStateIsWhatGitHolds(t *testing.T) {
 	dir := privateBoard(t)
-	mustWrite(t, filepath.Join(dir, ".gitignore"), []byte("*.swp\n"))
+	mustWrite(t, filepath.Join(dir, ".gitignore"), []byte("*.swp\n*~\n"))
+	mustWrite(t, filepath.Join(dir, ".jaira", "lanes", "order~"), nil)
 	mustWrite(t, filepath.Join(dir, ".jaira", "lanes", ".review.md.swp"), nil)
 	if out, err := runCLI(t, dir, "share"); err != nil || !strings.Contains(out, "lanes go with the board") {
 		t.Errorf("share beside an editor file: %v\n%s", err, out)
@@ -255,6 +256,30 @@ func TestLaneStateIsWhatGitHolds(t *testing.T) {
 	commitBoard(t, dir)
 	if out, err := runCLI(t, dir, "update", "--json"); err != nil || !strings.Contains(out, `"lanes_ignored": false`) {
 		t.Errorf("update with force-added lanes: %v\n%s", err, out)
+	}
+}
+
+// git commits a symbolic link, not the lanes behind it: share says it cannot
+// tell and promises nothing.
+func TestShareDoesNotPromiseLinkedLanes(t *testing.T) {
+	for _, linked := range []string{".jaira/lanes", ".jaira/lanes/review.md"} {
+		dir := privateBoard(t)
+		path := filepath.Join(dir, linked)
+		target := filepath.Join(t.TempDir(), "elsewhere")
+		if err := os.Rename(path, target); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, path); err != nil {
+			t.Skipf("no symbolic links here: %v", err)
+		}
+		out, err := runCLI(t, dir, "share")
+		if err != nil || strings.Contains(out, "lanes go with the board") || !strings.Contains(out, linked+" is a symbolic link") {
+			t.Errorf("share with %s linked: %v\n%s", linked, err, out)
+		}
+		out, err = runCLI(t, dir, "share", "--json")
+		if err != nil || !strings.Contains(out, `"lanes_still_ignored": null`) || !strings.Contains(out, `"still_ignored": false`) {
+			t.Errorf("share --json with %s linked: %v\n%s", linked, err, out)
+		}
 	}
 }
 

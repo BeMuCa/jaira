@@ -21,22 +21,22 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-25T13:21:47Z
-updated-at: 2026-12-25T14:14:22Z
+updated-at: 2026-12-25T14:30:41Z
 updated-by: Sascha
 claimed-by: NVV6MG-3234085
 claimed-at: 2026-12-25T13:24:36Z
 executed-by: opus-5-6 medium
-outcome-what: "jaira share takes the old /.jaira/lanes/ line out of .gitignore instead of writing it, so the lanes are committed with the board, and names each lane file another rule keeps out; update and init name a shared board whose lanes are still ignored, update also lane files the team does not have; a clone without tickets/ is a board, recognised by the committed .gitattributes, and reads as empty everywhere"
+outcome-what: "jaira share takes the old /.jaira/lanes/ line out of .gitignore instead of writing it, so the lanes are committed with the board; it names each lane file another rule keeps out and promises nothing behind a symlink; update and init name a shared board whose lanes are still ignored, update also lane files the team does not have; a clone without tickets/ is a board, recognised by the committed .gitattributes, and reads as empty everywhere"
 outcome-why: "A clone of a shared board ran the built-in lanes instead of the board's, and nobody said so; a clone without tickets was no board at all"
 outcome-resolves: "All eight items, see their proofs"
 review-summary: "none"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "inlined isBoard (core/project) and isBoardDir (internal/tui/browse.go), which only forwarded to ticket.HasBoard; AddMilestonesIgnore and LanesIgnored share hasGitignoreLine; left hasAttributes in internal/cli/share.go, a one-line forwarder with many callers"
-test-verdict: "pass: affected tests green by exit code (core/board, ticket, project, gitrepo, release, lane; internal/cli and internal/tui subsets; wintrap; shipped-version check); all 8 items checked in the tree; built binary on a scratch board: board without signoff shared and cloned, clone lists the same 9 lanes without init and stays clean; .gitignore in a read-only folder: exit 1, board stays private, nothing half written; read-only clone: exit 1; two parallel shares both exit 0, one milestones line; worktree uses the main board. Whole suite: not run yet"
-hunt-verdict: "fail: launcher shows a ticketless clone as unreadable; share promises lanes that a rule on single files keeps out"
+back-count: 2
+review-gaps: "inlined isBoard and isBoardDir, which only forwarded to ticket.HasBoard; ticket.Open went with the directory it created; Untracked and Ignored share one git call; left hasAttributes, a one-line forwarder with many callers"
+test-verdict: "pass: round 2, affected tests green by exit code (core/ticket, project, gitrepo, refsync, release; internal/cli share/update/milestones subset; internal/tui launcher and browser; wintrap; shipped-version check); built binary: a rule on one lane file is named, without it the lanes go along; read-only clone without tickets lists as empty (exit 0) and gets no directory; two parallel creates both land; --undo says what the pull does to a teammate's lanes. Whole suite: not run yet"
+hunt-verdict: "fail: share promises lanes that lie behind a symlink; an editor's order~ counts as a lane file"
 ---
 
 # jaira share veroeffentlicht auch die Lanes des Boards
@@ -56,7 +56,7 @@ hunt-verdict: "fail: launcher shows a ticketless clone as unreadable; share prom
 - [x] A linked worktree whose .jaira came without tickets/ still opens the main checkout's board
   proof: core/ticket/discover_test.go TestDiscoverSharedWorktreeWithoutTicketsUsesMain
 - [x] A rule jaira did not write that still ignores the lane files is named by jaira share instead of claiming they go along
-  proof: internal/cli/sharelanes_test.go TestShareNamesAForeignRuleOnTheLanes
+  proof: internal/cli/sharelanes_test.go TestShareNamesAForeignRuleOnTheLanes, TestLaneStateIsWhatGitHolds, TestShareDoesNotPromiseLinkedLanes
 - [x] share, the hint and the release note say that pulling the published lanes replaces a teammate's own ignored lane files
   proof: lanesReplaceNote in internal/cli/update.go, asserted by TestAnOldShareIsToldHowToPublishItsLanes; core/release/notes/V2WXTQ.md
 
@@ -99,3 +99,14 @@ hunt-verdict: "fail: launcher shows a ticketless clone as unreadable; share prom
 - **2026-12-25 13:56 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-25 14:14 · Sascha** — Fixed after the hunt: Store.Paths reads a shared board without tickets/ as empty and nothing creates the directory on a read; ignored lane files are asked of git one by one (Repo.Ignored), for share, update and init; --undo, docs and release note say a teammate's pull deletes the committed lanes. Left: the pre-existing CRLF false alarm of git check-ignore (GitIgnores); the lanes no longer depend on it, only the .jaira/ warning does.
 - **2026-12-25 14:14 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-25 14:14 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-25 14:14 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-25 14:15 · Sascha** — waiting: bug hunt round 2 (background agent) since 14:15
+- **2026-12-25 14:18 · Sascha** — bughunt: change: blocker: internal/cli/share.go:137 and internal/cli/update.go:512 (ignoredLaneFiles) - class: lane files reached through a symlink; git ls-files --others --ignored lists nothing there and exits 0, git commits only the link, and share takes the empty list for 'the lanes go'; example: .jaira/lanes is a link to a directory outside the repository: share says '10 lane(s) ... with their order and your edits', lanes_still_ignored=false, while git holds only the link and in a clone where the target is missing every command that loads lanes, jaira list too, ends with 'mkdir .jaira/lanes: file exists' (exit 1). At 5e69926e6 the same share said ignore_unknown 'beyond a symbolic link' and promised nothing, so 1a9d4d872 brought the false promise in; the broken clone itself follows from the committed link. A single linked lane file (review.md) gets the same promise and is missing in the clone; that one was already so at 5e69926e6. Rare setup, blocker only by the letter of the rule (wrong result); ran: jaira share, commit, clone, jaira lanes, with builds of both commits
+- **2026-12-25 14:18 · Sascha** — bughunt: change: internal/cli/update.go:520 (laneFilesOnly) - class: any file without an extension in .jaira/lanes counts as a lane file, not only the names jaira writes (order, removed, corrections, description ...); it feeds share, lanesStillIgnored and uncommittedLanes; example: .gitignore holds '*~' and an editor left 'order~': share warns that a clone does not run your lanes, sets lanes_still_ignored=true and drops the 'lanes go' lines, although every real lane file is committed; at 5e69926e6 the same board got no warning; ran: jaira share with builds of both commits
+- **2026-12-25 14:18 · Sascha** — hunt report: 2 findings, both change (1 blocker: share promises lanes behind a symlink), as notes here | follow-up hunt: the diff 5e69926e6..1a9d4d872 with the functions around it; core/board/gitignore.go and internal/cli/share.go seen whole again; internal/tui/home_refs_test.go, new in the list, read only as its added test, not whole | not checked: Windows, the TUI on a screen, the web page in a browser. Not a blind hunt: the hunter ran a plain 'jaira show' before reading the role's rules and saw goal, context, outcome and all earlier notes
+- **2026-12-25 14:18 · Sascha** — bughunt: done at 1a9d4d872 - 2 findings (2 change, 0 pre-existing) in 24 files, follow-up hunt since 5e69926e6; concurrency, error paths, input, permissions checked; files: README.md core/board/board_test.go core/board/exclude_test.go core/board/gitignore.go core/gitrepo/git.go core/lane/corrections.go core/lane/lane.go core/project/discover.go core/project/discover_test.go core/project/worktree.go core/release/notes/V2WXTQ.md core/ticket/discover_test.go core/ticket/store.go docs/COMMANDS.md internal/cli/mergedriver.go internal/cli/privateexclude_test.go internal/cli/share.go internal/cli/sharelanes_test.go internal/cli/sharestate_test.go internal/cli/tickets.go internal/cli/update.go internal/cli/web.go internal/tui/browse.go internal/tui/home_refs_test.go
+- **2026-12-25 14:18 · Sascha** — testing: class: the lane files were guessed from git's listing; fix at the cause: core/lane names the files jaira reads there, git is asked about those only, and a symlink among them is 'unknown', never a promise
+- **2026-12-25 14:18 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-25 14:29 · Sascha** — waiting: affected cli tests after the symlink fix, the machine is loaded by 16XR9K's run, since 14:29
+- **2026-12-25 14:30 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

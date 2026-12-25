@@ -5,7 +5,8 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path"
+	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -505,26 +506,25 @@ func lanesStillIgnored(s *ticket.Store) bool {
 	return len(files) > 0
 }
 
-const lanesPath = ticket.DirName + "/lanes"
-
 // ignoredLaneFiles are the files of the board's lanes that a rule keeps out
-// of git.
+// of git. Where one is reached through a symbolic link git holds the link and
+// not the lanes, whatever its rules say, so that is an error.
 func ignoredLaneFiles(root string) ([]string, error) {
-	files, err := (&gitrepo.Repo{Dir: root}).Ignored(lanesPath)
-	return laneFilesOnly(files), err
-}
-
-// laneFilesOnly leaves out what an editor or the system drops beside the
-// lanes: jaira's own files there are *.md, or lists without an extension
-// such as "order".
-func laneFilesOnly(files []string) []string {
-	out := []string{}
-	for _, f := range files {
-		if ext := path.Ext(f); ext == ".md" || ext == "" {
-			out = append(out, f)
+	files := lane.ProjectFiles(root)
+	for _, f := range append([]string{lanesPath}, files...) {
+		if fi, err := os.Lstat(filepath.Join(root, f)); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+			return nil, fmt.Errorf("%s is a symbolic link: git commits the link, not the lanes behind it", f)
 		}
 	}
-	return out
+	ignored, err := (&gitrepo.Repo{Dir: root}).Ignored(lanesPath)
+	return both(files, ignored), err
+}
+
+const lanesPath = ticket.DirName + "/lanes"
+
+// both is what a and b have in common, in a's order.
+func both(a, b []string) []string {
+	return slices.DeleteFunc(slices.Clone(a), func(f string) bool { return !slices.Contains(b, f) })
 }
 
 // lanesIgnoredLine is what update and init say about such a board.
@@ -549,7 +549,7 @@ func uncommittedLanes(s *ticket.Store) []string {
 	if !isShared(s) || !repo.Tracks(lanesPath) {
 		return []string{}
 	}
-	return laneFilesOnly(repo.Untracked(lanesPath))
+	return both(lane.ProjectFiles(s.Root), repo.Untracked(lanesPath))
 }
 
 func uncommittedLanesLine(files []string) string {
