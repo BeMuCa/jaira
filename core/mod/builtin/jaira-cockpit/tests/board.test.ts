@@ -4726,8 +4726,11 @@ describe('the workers of the board', () => {
     w.showNone = ['RESTED']
     await start('/jaira-worker rested, go on')
     expect(ticket()).toMatchObject({ ticket: 'K7P2QX', role: 'worker' })
-    // jaira gives no answer: the line stands.
+    // Without an answer from jaira the session keeps what it carries.
     w.showExit = { T8QS1Y: 1 }
+    await start('/jaira-worker T8QS1Y')
+    expect(ticket()).toMatchObject({ ticket: 'K7P2QX', role: 'worker' })
+    w.showExit = {}
     await start('/jaira-worker T8QS1Y')
     expect(ticket()).toMatchObject({ ticket: 'T8QS1Y', role: 'worker' })
     await start('/jaira-role-lane MG677R critique')
@@ -11052,7 +11055,6 @@ const SENDERS: { name: string; from: string; text: string; ticket: string; recor
   { name: 'a name with a word that is no ticket beside the one that is', from: 'Jaira-worker RQ4TKC sha256 check', text: FULL, ticket: 'RQ4TKC' },
   { name: 'a worker name whose only handle is no ticket: the text decides', from: 'jaira-worker sha256 check', text: FULL, ticket: 'N5Q921' },
   { name: 'a session that names several tickets: the text decides', from: 'Teamlead: jaira-worker T8QS1Y, jaira-worker K7P2QX', text: FULL, ticket: 'N5Q921' },
-  { name: 'a record of a ticket that is none: the name decides', from: 'Jaira-worker RQ4TKC', text: FULL, ticket: 'RQ4TKC', records: [RECORD('SHA256', 'uds:/run/cc/1.sock')] },
   { name: 'a name that says nothing: the text decides', from: 'teamlead', text: FULL, ticket: 'N5Q921' },
   { name: 'a name with a word like a handle: the text decides', from: 'Fix SHA256 check', text: FULL, ticket: 'N5Q921' },
   { name: 'a teamlead named after a ticket: the text decides', from: 'Teamlead RQ4TKC release', text: FULL, ticket: 'N5Q921' },
@@ -11068,25 +11070,19 @@ describe('a report belongs to the ticket of its sender (WNVF8M)', () => {
     await $.session.receive({ origin: ({ kind: 'peer' } as never), text: c.bare === undefined ? framedAs(c.text, c.from) : c.text })
     expect((await $.command.run(typed('report'))).text!.match(/^[0-9A-Z]{6}(?=  )/gm)).toEqual([c.ticket])
   })
-  // Without an answer from jaira nothing says that a word is no ticket.
-  for (const [name, from, records, fails, ticket] of [
-    ['the record', 'x', [RECORD('RQ4TKC', 'uds:/run/cc/1.sock')], ['RQ4TKC'], 'RQ4TKC'],
-    ['the name', 'Jaira-worker RQ4TKC', [], ['RQ4TKC'], 'RQ4TKC'],
-    ['one of two tickets in the name', 'Teamlead: jaira-worker T8QS1Y, jaira-worker K7P2QX', [], ['T8QS1Y'], 'N5Q921'],
+  // Without a word from jaira only the session's own record counts.
+  for (const [name, from, records, board, ticket] of [
+    ['the record', 'x', [RECORD('RQ4TKC', 'uds:/run/cc/1.sock')], true, 'RQ4TKC'],
+    ['the record, no board', 'x', [RECORD('RQ4TKC', 'uds:/run/cc/1.sock')], false, 'RQ4TKC'],
+    ['the name', 'Jaira-worker RQ4TKC', [], true, 'N5Q921'],
+    ['the name, no board', 'jaira-worker banner fix', [], false, 'N5Q921'],
   ] as const) test(`jaira does not answer for ${name}`, async ($, on) => {
-    const w = world(on, { store: Object.fromEntries(records.map((r, i) => [`session:${i}`, r])) })
-    w.showExit = Object.fromEntries(fails.map(id => [id, 1]))
+    const w = world(on, { board, store: Object.fromEntries(records.map((r, i) => [`session:${i}`, r])) })
+    w.showExit = { RQ4TKC: 1 }
     w.noRoom = true
     await startSession($)
     await $.session.receive({ origin: ({ kind: 'peer' } as never), text: framedAs(FULL, from) })
     expect((await $.command.run(typed('report'))).text!.match(/^[0-9A-Z]{6}(?=  )/gm)).toEqual([ticket])
-  })
-  test('in a project without a board the name counts too', async ($, on) => {
-    const w = world(on, { board: false })
-    w.noRoom = true
-    await startSession($)
-    await $.session.receive({ origin: ({ kind: 'peer' } as never), text: framedAs(FULL, 'Jaira-worker RQ4TKC') })
-    expect((await $.command.run(typed('report'))).text!.match(/^[0-9A-Z]{6}(?=  )/gm)).toEqual(['RQ4TKC'])
   })
   test('the line in the chat names the ticket it is kept under', async ($, on) => {
     world(on)
