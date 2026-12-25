@@ -283,8 +283,9 @@ func (s *Store) DuplicateIDs() []string { return s.dupIDs }
 // without its tickets directory, which git leaves out when it is empty, counts
 // as having none: the main checkout holds the tickets.
 //
-// In a clone the same directory without tickets is the board itself, and gets
-// its tickets directory here (see Open).
+// In a clone the same directory without tickets is the board itself. The
+// missing directory is not made here, where it would turn a worktree into a
+// board of its own by reading it: Paths does without, and a write makes it.
 func Discover(dir string) (*Store, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -308,35 +309,15 @@ func Discover(dir string) (*Store, error) {
 			if err != nil {
 				return nil, err
 			}
-			st, err := Open(root)
-			if err != nil {
-				return nil, err
-			}
-			st.tree = filepath.Join(abs, rel)
+			st := &Store{Root: root, tree: filepath.Join(abs, rel)}
 			st.branch = sync.OnceValue(st.findBranchRoot)
 			return st, nil
 		}
 	}
 	if found {
-		return Open(own)
+		return &Store{Root: own}, nil
 	}
 	return nil, ErrNoStore
-}
-
-// Open is the store at root, without looking above it. A clone of a shared
-// board that holds no ticket has no tickets directory, because git keeps no
-// empty ones; it is made here, so that everything reading the board finds it.
-func Open(root string) (*Store, error) {
-	s, err := At(root)
-	if err != nil {
-		return nil, err
-	}
-	if !hasTickets(s.Root) && Shared(s.Root) {
-		if err := os.MkdirAll(s.TicketsDir(), 0o755); err != nil {
-			return nil, err
-		}
-	}
-	return s, nil
 }
 
 // MergeDriverName is the git merge driver identifier. It appears in both
@@ -1185,11 +1166,15 @@ func (s *Store) Init() (created bool, err error) {
 }
 
 // Paths lists ticket files in deterministic order. ULID filenames sort
-// lexicographically by creation time, so this is chronological for free.
+// lexicographically by creation time, so this is chronological for free. A
+// shared board without a tickets directory has none (see HasBoard).
 func (s *Store) Paths() ([]string, error) {
 	entries, err := os.ReadDir(s.TicketsDir())
 	if err != nil {
 		if os.IsNotExist(err) {
+			if Shared(s.Root) {
+				return nil, nil
+			}
 			return nil, ErrNoStore
 		}
 		return nil, err

@@ -247,13 +247,13 @@ func newWebHub(start, allowHost string, logger *log.Logger) *web.Hub {
 // nothing the process keeps for its own command (g.dir, refs, peopleCache):
 // several projects are served at once.
 func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, error) {
-	s, err := ticket.Open(root)
+	s, err := ticket.At(root)
 	if err != nil {
 		return nil, err
 	}
 	// Not ticket.Discover: it would go up and open a board above this one.
 	readable := func() error {
-		_, err := os.ReadDir(s.TicketsDir())
+		_, err := s.Paths()
 		return err
 	}
 	if err := readable(); err != nil {

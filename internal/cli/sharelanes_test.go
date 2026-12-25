@@ -181,7 +181,7 @@ func TestAnOldShareIsToldHowToPublishItsLanes(t *testing.T) {
 	// removed, which update names.
 	gitRun(t, clone, "pull", "--quiet")
 	const left = ".jaira/lanes/signoff.md"
-	if out, err = runCLI(t, clone, "update"); err != nil || !strings.Contains(out, "lanes the shared board does not: "+left+".") {
+	if out, err = runCLI(t, clone, "update"); err != nil || !strings.Contains(out, "lane files the shared board does not: "+left+".") {
 		t.Errorf("update in the clone: %v, want %s named:\n%s", err, left, out)
 	}
 	if err := os.Remove(filepath.Join(clone, left)); err != nil {
@@ -224,7 +224,7 @@ func TestShareUndoMakesTheLanesPrivateToo(t *testing.T) {
 // share does not claim the lanes go along where a person's own rule, which it
 // leaves alone, keeps them out.
 func TestShareNamesAForeignRuleOnTheLanes(t *testing.T) {
-	for _, rule := range []string{".jaira/lanes", "/.jaira/lanes/*"} {
+	for _, rule := range []string{".jaira/lanes", "/.jaira/lanes/*", ".jaira/lanes/review.md", ".jaira/lanes/order"} {
 		dir := privateBoard(t)
 		mustWrite(t, filepath.Join(dir, ".gitignore"), []byte(rule+"\n"))
 		out, err := runCLI(t, dir, "share")
@@ -238,6 +238,23 @@ func TestShareNamesAForeignRuleOnTheLanes(t *testing.T) {
 		if err != nil || !strings.Contains(out, `"lanes_still_ignored": true`) {
 			t.Errorf("share --json: %v, want lanes_still_ignored true:\n%s", err, out)
 		}
+	}
+}
+
+// An ignored editor file beside the lanes is no lane file, and lanes added
+// with 'git add -f' are shared whatever .gitignore says.
+func TestLaneStateIsWhatGitHolds(t *testing.T) {
+	dir := privateBoard(t)
+	mustWrite(t, filepath.Join(dir, ".gitignore"), []byte("*.swp\n"))
+	mustWrite(t, filepath.Join(dir, ".jaira", "lanes", ".review.md.swp"), nil)
+	if out, err := runCLI(t, dir, "share"); err != nil || !strings.Contains(out, "lanes go with the board") {
+		t.Errorf("share beside an editor file: %v\n%s", err, out)
+	}
+	oldShare(t, dir)
+	gitRun(t, dir, "add", "-f", ".jaira/lanes")
+	commitBoard(t, dir)
+	if out, err := runCLI(t, dir, "update", "--json"); err != nil || !strings.Contains(out, `"lanes_ignored": false`) {
+		t.Errorf("update with force-added lanes: %v\n%s", err, out)
 	}
 }
 

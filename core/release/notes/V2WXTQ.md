@@ -2,3 +2,4 @@
 - Expect the lanes in the commit when you share a board: `jaira share` publishes `.jaira/lanes/` with the tickets, so a clone has the same lanes, order and edits; it says so before you commit and names a rule of your own that still ignores them. In `--json`, read `lanes_ignore_removed`, `lanes_still_ignored` and `lanes`; `lanes_ignored` is gone from `jaira share`.
 - Read in `jaira update` and `jaira init` whether a shared board's lanes are still kept out of git (`lanes_ignored` in `--json`); neither command publishes them.
 - Skip `jaira init` after cloning a shared board: every command, `jaira projects add --scan` and the board browser recognise the clone, also when it holds no ticket yet.
+- Copy `.jaira/lanes/` away in every other clone before pulling the commit that takes the board out of git after `jaira share --undo`: the pull deletes the committed lane files there, and jaira then sets up lanes anew.

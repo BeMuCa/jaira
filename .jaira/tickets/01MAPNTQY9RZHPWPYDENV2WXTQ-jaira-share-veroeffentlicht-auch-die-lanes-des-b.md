@@ -21,19 +21,22 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-25T13:21:47Z
-updated-at: 2026-12-25T13:45:40Z
+updated-at: 2026-12-25T14:14:22Z
 updated-by: Sascha
 claimed-by: NVV6MG-3234085
 claimed-at: 2026-12-25T13:24:36Z
 executed-by: opus-5-6 medium
-outcome-what: "jaira share takes the old /.jaira/lanes/ line out of .gitignore instead of writing it, so the lanes are committed with the board, and promises them only when git answered; update and init name a shared board whose lanes are still ignored, update also lane files the team does not have; a clone without tickets/ is recognised by the committed .gitattributes"
+outcome-what: "jaira share takes the old /.jaira/lanes/ line out of .gitignore instead of writing it, so the lanes are committed with the board, and names each lane file another rule keeps out; update and init name a shared board whose lanes are still ignored, update also lane files the team does not have; a clone without tickets/ is a board, recognised by the committed .gitattributes, and reads as empty everywhere"
 outcome-why: "A clone of a shared board ran the built-in lanes instead of the board's, and nobody said so; a clone without tickets was no board at all"
 outcome-resolves: "All eight items, see their proofs"
-review-summary: "internal/cli/share.go: with git unable to answer (ignore_unknown) lanesIgnoredBy is empty and share still says the lanes go with the board - say it only when git answered; core/ticket/store.go branchRoot comment has an unwrapped line - reflow"
-round: 2
-back-from: critique
+review-summary: "none"
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
+review-gaps: "inlined isBoard (core/project) and isBoardDir (internal/tui/browse.go), which only forwarded to ticket.HasBoard; AddMilestonesIgnore and LanesIgnored share hasGitignoreLine; left hasAttributes in internal/cli/share.go, a one-line forwarder with many callers"
+test-verdict: "pass: affected tests green by exit code (core/board, ticket, project, gitrepo, release, lane; internal/cli and internal/tui subsets; wintrap; shipped-version check); all 8 items checked in the tree; built binary on a scratch board: board without signoff shared and cloned, clone lists the same 9 lanes without init and stays clean; .gitignore in a read-only folder: exit 1, board stays private, nothing half written; read-only clone: exit 1; two parallel shares both exit 0, one milestones line; worktree uses the main board. Whole suite: not run yet"
+hunt-verdict: "fail: launcher shows a ticketless clone as unreadable; share promises lanes that a rule on single files keeps out"
 ---
 
 # jaira share veroeffentlicht auch die Lanes des Boards
@@ -47,7 +50,7 @@ back-count: 1
 - [x] jaira share nennt vor dem Commit, dass die Lane-Dateien mitgehen; --undo macht das Board wieder ganz privat
   proof: internal/cli/sharelanes_test.go TestACloneOfASharedBoardHasItsLanes (named before the commit line), TestShareUndoMakesTheLanesPrivateToo
 - [x] Ein Klon eines geteilten Boards ohne Tickets wird als Board erkannt, ohne jaira init
-  proof: internal/cli/sharelanes_test.go TestACloneOfASharedBoardHasItsLanes (list without init), core/ticket/discover_test.go TestDiscoverAClonedBoardWithoutTickets, core/project/discover_test.go TestDiscoverFindsAClonedBoardWithoutTickets
+  proof: internal/cli/sharelanes_test.go TestACloneOfASharedBoardHasItsLanes (list without init) and TestWebOpensACloneWithoutTickets, core/ticket/discover_test.go TestDiscoverAClonedBoardWithoutTickets, core/project/discover_test.go TestDiscoverFindsAClonedBoardWithoutTickets, internal/tui/home_refs_test.go TestDescribeAClonedBoardWithoutTickets
 - [x] Hilfetexte und Doku sagen dasselbe wie das neue Verhalten, Release-Note liegt in core/release/notes
   proof: README.md, docs/COMMANDS.md (init, update, share), help of share and update, core/release/notes/V2WXTQ.md
 - [x] A linked worktree whose .jaira came without tickets/ still opens the main checkout's board
@@ -81,3 +84,18 @@ back-count: 1
 - **2026-12-25 13:41 · Sascha** — critique: internal/cli/share.go: with git unable to answer (ignore_unknown) lanesIgnoredBy is empty and share still says the lanes go with the board - say it only when git answered; core/ticket/store.go branchRoot comment has an unwrapped line - reflow
 - **2026-12-25 13:41 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-25 13:45 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-25 13:45 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-25 13:45 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-25 13:49 · Sascha** — waiting: bug hunt (background agent) since 13:49
+- **2026-12-25 13:55 · Sascha** — bughunt: change: blocker: internal/tui/home.go:223 - class: a reader that opens a board with ticket.At instead of ticket.Open although project.Discover/HasBoard now hand it boards without .jaira/tickets; example: a fresh clone of a shared board with no ticket file is found by the launcher and by 'projects add --scan', but describe() gets ErrNoStore from List and its line says 'unreadable' until some other command has made tickets/ there; also a board whose tickets live only on refs, whose counts then never show; ran: scratch test calling describe(root, catalogue, true) on a root with only .jaira/.gitattributes (err=no .jaira directory found; run 'jaira init'); the web hub uses Open and is fine
+- **2026-12-25 13:55 · Sascha** — bughunt: change: blocker: internal/cli/share.go:137 - class: a person's ignore rule that hits some files in .jaira/lanes/ but not the first lane's: only lanes.Lanes[0] is asked, not every lane file nor 'order'; example: .gitignore holds '.jaira/lanes/review.md' (or 'order'): share says '10 lane(s) ... with their order and your edits', no warning, lanes_still_ignored=false, and the clone has 9 lanes without review; ran: jaira init, share, commit, clone, jaira lanes in the clone
+- **2026-12-25 13:55 · Sascha** — bughunt: change: internal/cli/update.go:498 (lanesStillIgnored, used by update and init) - class: lane state judged by the text line in .gitignore, not by what git tracks; example: a board shared by 0.7.0 whose lanes were committed with 'git add -f' while the line is still there: update says 'its lanes are not [shared] ... every clone runs lanes of its own' and lanes_ignored=true, yet a clone brings the lane files; ran: git add -f .jaira/lanes, commit, jaira update, clone
+- **2026-12-25 13:55 · Sascha** — bughunt: change: core/ticket/store.go:321 (Open at the end of Discover) - class: a read command makes tickets/ in a linked worktree while the main checkout has no board, and hasTickets(own) then pins that worktree to its own board for good; example: share committed on a branch, 'jaira list' in its worktree, branch merged in the main checkout, ticket created there without a remote: main lists it, the worktree says 'No tickets match', while a worktree where no command ran before the merge falls back to the main board; ran: exactly that sequence with git worktree add
+- **2026-12-25 13:55 · Sascha** — bughunt: change: internal/cli/share.go:87-93 (--undo advice) - class: lanes are tracked now, so 'git rm -r --cached .jaira' plus a teammate's pull deletes the teammate's lane files too; example: board without signoff, undo + rm --cached + push, teammate pulls and runs 'jaira update' as the text says: .jaira/lanes is gone and the next load sets up the built-in lanes, order and edits lost (only in git history); with 0.7.0 the ignored lanes survived the same pull; the text says only that tickets show up as untracked; ran: both binaries, bare origin and two clones
+- **2026-12-25 13:55 · Sascha** — bughunt: pre-existing: core/board/gitignore.go:231 (GitIgnores) - class: a .gitignore with CRLF endings and a blank line: git check-ignore -v .jaira/ matches the empty pattern and exits 0; example: 'x\r\n\r\ny\r\n' makes share warn 'a rule jaira did not write still ignores .jaira/ (.gitignore:4:)' and git still adds all files; since this ticket the same false answer also drops the 'lanes go with the board' lines and sets lanes_still_ignored=true; blame: 0c153490e (before the ticket); ran: both binaries, same false warning; git ls-files .jaira shows the files added
+- **2026-12-25 13:55 · Sascha** — hunt report: 6 findings, 5 change (2 blockers: launcher shows a ticketless clone as unreadable; share promises lanes a rule ignores), 1 pre-existing, all as notes here | read whole: internal/cli/share.go, core/board/gitignore.go, core/project/discover.go and worktree.go, core/lane/corrections.go; read in part, around the change and its callers: core/ticket/store.go, core/lane/lane.go, core/gitrepo/git.go, internal/cli/tickets.go, update.go, web.go, mergedriver.go, internal/tui/browse.go; README and COMMANDS as a diff; tests only skimmed | not checked: real Windows, the TUI on a screen (describe called directly), the web page; the hunter saw the ticket's goal, context and DoD by running a plain 'jaira show' at the start, so this was not a fully blind hunt
+- **2026-12-25 13:55 · Sascha** — bughunt: done at 5e69926e6 - 6 findings (5 change, 1 pre-existing) in 23 files, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/board/board_test.go core/board/exclude_test.go core/board/gitignore.go core/gitrepo/git.go core/lane/corrections.go core/lane/lane.go core/project/discover.go core/project/discover_test.go core/project/worktree.go core/release/notes/V2WXTQ.md core/ticket/discover_test.go core/ticket/store.go docs/COMMANDS.md internal/cli/mergedriver.go internal/cli/privateexclude_test.go internal/cli/share.go internal/cli/sharelanes_test.go internal/cli/sharestate_test.go internal/cli/tickets.go internal/cli/update.go internal/cli/web.go internal/tui/browse.go
+- **2026-12-25 13:56 · Sascha** — testing: causes to fix, not the examples: (1) reading must work without tickets/ (Store.Paths), instead of Discover creating it - covers launcher, web, read-only clones and the pinned worktree; (2) which lane files are ignored is asked of git per file, for share, update and init; (3) --undo says what its commit does to a teammate's lanes
+- **2026-12-25 13:56 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-25 14:14 · Sascha** — Fixed after the hunt: Store.Paths reads a shared board without tickets/ as empty and nothing creates the directory on a read; ignored lane files are asked of git one by one (Repo.Ignored), for share, update and init; --undo, docs and release note say a teammate's pull deletes the committed lanes. Left: the pre-existing CRLF false alarm of git check-ignore (GitIgnores); the lanes no longer depend on it, only the .jaira/ warning does.
+- **2026-12-25 14:14 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

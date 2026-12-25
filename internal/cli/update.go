@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -495,8 +496,35 @@ func milestonesLine(added, tracked, dry bool) string {
 // lanesStillIgnored reports whether this board is shared without its lanes,
 // as 'jaira share' left it up to 0.7.0. Publishing them is a person's
 // decision, so whoever asks says so (lanesIgnoredLine) and changes nothing.
+// The line alone does not decide it: lanes added with 'git add -f' are shared.
 func lanesStillIgnored(s *ticket.Store) bool {
-	return isShared(s) && board.LanesIgnored(s.Root)
+	if !isShared(s) || !board.LanesIgnored(s.Root) {
+		return false
+	}
+	files, _ := ignoredLaneFiles(s.Root)
+	return len(files) > 0
+}
+
+const lanesPath = ticket.DirName + "/lanes"
+
+// ignoredLaneFiles are the files of the board's lanes that a rule keeps out
+// of git.
+func ignoredLaneFiles(root string) ([]string, error) {
+	files, err := (&gitrepo.Repo{Dir: root}).Ignored(lanesPath)
+	return laneFilesOnly(files), err
+}
+
+// laneFilesOnly leaves out what an editor or the system drops beside the
+// lanes: jaira's own files there are *.md, or lists without an extension
+// such as "order".
+func laneFilesOnly(files []string) []string {
+	out := []string{}
+	for _, f := range files {
+		if ext := path.Ext(f); ext == ".md" || ext == "" {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 // lanesIgnoredLine is what update and init say about such a board.
@@ -517,23 +545,16 @@ const lanesReplaceNote = "a teammate's own lane files are replaced by them on th
 // git does not have: left over from before the lanes were shared, or added
 // here since. Either way this clone runs lanes the others do not.
 func uncommittedLanes(s *ticket.Store) []string {
-	const dir = ticket.DirName + "/lanes"
 	repo := &gitrepo.Repo{Dir: s.Root}
-	files := []string{}
-	if !isShared(s) || !repo.Tracks(dir) {
-		return files
+	if !isShared(s) || !repo.Tracks(lanesPath) {
+		return []string{}
 	}
-	for _, f := range repo.Untracked(dir) {
-		if strings.HasSuffix(f, ".md") {
-			files = append(files, f)
-		}
-	}
-	return files
+	return laneFilesOnly(repo.Untracked(lanesPath))
 }
 
 func uncommittedLanesLine(files []string) string {
 	if len(files) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("warning: this clone has lanes the shared board does not: %s. Delete the files to run the team's lanes, or commit them to give them to the team\n", strings.Join(files, ", "))
+	return fmt.Sprintf("warning: this clone has lane files the shared board does not: %s. Delete the files to run the team's lanes, or commit them to give them to the team\n", strings.Join(files, ", "))
 }

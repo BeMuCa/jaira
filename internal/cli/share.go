@@ -5,6 +5,7 @@ import (
 	"github.com/BeMuCa/jaira/core/board"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -90,7 +91,9 @@ You still have to commit. jaira does not commit on your behalf.`,
 				// commit has no exclude entry of their own until jaira writes one.
 				fmt.Fprintf(w, "\nThe exclude entry is this clone's only. A teammate who keeps the board\n"+
 					"runs 'jaira update' once after pulling that commit, or their tickets\n"+
-					"show up as untracked files.\n")
+					"show up as untracked files. The pull also deletes the committed files, the\n"+
+					"lanes among them, from their clone: they copy .jaira/lanes/ away before it\n"+
+					"and back after it, or jaira sets up lanes anew.\n")
 				return nil
 			}
 
@@ -130,21 +133,20 @@ You still have to commit. jaira does not commit on your behalf.`,
 			// wrote, such as an unanchored .jaira/ in info/exclude that covers
 			// every board in the repository, stays, and keeps this one out of git.
 			ignoredBy, ignoreErr := board.GitIgnores(s.Root, ".jaira/")
-			// The same for the lanes alone, asked for a file: a rule such as
-			// .jaira/lanes/* does not match the directory.
-			lanesIgnoredBy := ignoredBy
-			if ignoredBy == "" && ignoreErr == nil && len(lanes.Lanes) > 0 {
-				lanesIgnoredBy, ignoreErr = board.GitIgnores(s.Root, ".jaira/lanes/"+lanes.Lanes[0].ID+".md")
+			// The lanes file by file: a rule may name a single one of them.
+			keptOut, keptErr := ignoredLaneFiles(s.Root)
+			if ignoreErr == nil {
+				ignoreErr = keptErr
 			}
 
 			// A git that cannot answer is "unknown", never "not ignored":
 			// still_ignored is null then, and ignore_unknown says why.
-			var stillIgnored, lanesStill any = ignoredBy != "", lanesIgnoredBy != ""
+			var stillIgnored, lanesStill any = ignoredBy != "", len(keptOut) > 0
 			unknown := ""
 			if ignoreErr != nil {
 				stillIgnored, lanesStill, unknown = nil, nil, ignoreErr.Error()
 			}
-			lanesGo := unknown == "" && lanesIgnoredBy == ""
+			lanesGo := unknown == "" && len(keptOut) == 0
 			if g.jsonOut {
 				return emit(w, map[string]any{
 					"shared": true, "unignored": unignored, "lanes": lanes.IDs(),
@@ -160,9 +162,10 @@ You still have to commit. jaira does not commit on your behalf.`,
 			if ignoredBy != "" {
 				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: a rule jaira did not write still ignores .jaira/ (%s); "+
 					"git will not see the tickets until you remove it by hand\n", ignoredBy)
-			} else if lanesIgnoredBy != "" {
-				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: a rule jaira did not write still ignores this project's lane files (%s); "+
-					"a clone runs lanes of its own until you remove it by hand\n", lanesIgnoredBy)
+			} else if len(keptOut) > 0 {
+				rule, _ := board.GitIgnores(s.Root, keptOut[0])
+				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: a rule jaira did not write keeps lane files out of git (%s): %s; "+
+					"a clone does not run the lanes you run until you remove it by hand\n", rule, strings.Join(keptOut, ", "))
 			}
 			fmt.Fprintf(w, "The board is now part of the repository.\n")
 			if unignored {
