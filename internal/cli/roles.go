@@ -88,6 +88,15 @@ the last ticket — and "all" otherwise, the whole suite in the first round of t
 testing lane. Carried as tests, tests_source, which names a value that is
 neither, and tests_rule, the rule in words.
 
+And which model, at which effort, each agent starts on: the orchestrator (the
+teamlead), the worker (the session that carries a ticket through its lanes),
+and the strong and cheap lanes by their tier. The board's .jaira/models names
+them, one line each and committed, "worker sonnet high"; then "models" in
+settings.json on this machine; else the account default, an empty model. Cheap
+without an entry follows worker. Carried as orchestrator_model,
+orchestrator_effort and orchestrator_model_source, and the same for worker,
+strong and cheap.
+
 And who opens a pull request: "agent" when the board's .jaira/pr says so —
 an agent then opens it itself once every ticket on the branch is in done
 ('jaira roles pr-gate' checks that),
@@ -139,7 +148,7 @@ source says so. Without any base the disk is read, and the source says that.`,
 						"files": r.Files,
 					})
 				}
-				return emit(w, map[string]any{
+				out := map[string]any{
 					"roles": arr, "dispatch": cur.DispatchMode(), "dispatch_role": cur.DispatchRole(),
 					"chat_model": chat, "chat_model_source": chatSource,
 					"python": py, "python_source": pySource,
@@ -156,7 +165,12 @@ source says so. Without any base the disk is read, and the source says that.`,
 						// Forward slashes: spawn.sh reads it, in Git Bash too.
 						"dir": filepath.ToSlash(settings.WorkersDir()),
 					},
-				})
+				}
+				for _, k := range settings.ModelKeys {
+					m, source := cur.ModelFor(root, k)
+					out[k+"_model"], out[k+"_effort"], out[k+"_model_source"] = m.Model, m.Effort, source
+				}
+				return emit(w, out)
 			}
 			fmt.Fprintf(w, "%-24s %s\n", "ID", "DESCRIPTION")
 			for _, r := range roles {
@@ -185,6 +199,10 @@ source says so. Without any base the disk is read, and the source says that.`,
 					machine, maxWorkers, clone, settings.Path())
 			case len(cur.Server) > 0:
 				fmt.Fprintf(w, "server: none for this project — %s\n", serverWhy)
+			}
+			for _, k := range settings.ModelKeys {
+				m, source := cur.ModelFor(root, k)
+				fmt.Fprintf(w, "%s model: %s (%s)\n", k, m, source)
 			}
 			return nil
 		},

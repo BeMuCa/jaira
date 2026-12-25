@@ -148,6 +148,12 @@ type Settings struct {
 	// allows nothing, costs none of the settings beside it, and is still there
 	// after a settings screen wrote the file. Read it through ServerFor.
 	Server json.RawMessage `json:"server,omitempty"`
+
+	// Models says which model, and at what effort, each kind of agent starts
+	// on. Only this machine's fallback, like ChatModel: a board that names its
+	// own in .jaira/models wins. Kept as it stands in the file, like Server.
+	// Read it through ModelFor, write it through SetMachineModel.
+	Models json.RawMessage `json:"models,omitempty"`
 }
 
 // WorkerLimit returns how many tickets may have an agent open on this machine
@@ -388,9 +394,12 @@ func (s Settings) ChatModelFor(root string) (name, source string) {
 // modelName returns v trimmed, or "" when it is not a model name. spawn.sh
 // puts it into the command line a tab runs, so a value with anything but
 // letters, digits and . _ - [ ] is treated as unset rather than carried into
-// a shell.
+// a shell. Nor does a name start with a dash, which would read as a flag.
 func modelName(v string) string {
-	return word(v, "._-[]")
+	if v = word(v, "._-[]"); strings.HasPrefix(v, "-") {
+		return ""
+	}
+	return v
 }
 
 // word returns v trimmed when it holds nothing but ASCII letters, digits and
@@ -726,19 +735,47 @@ func Path() string {
 // person's preferences, and refusing to open a board over it would trade a
 // small annoyance for a total one.
 func Load() Settings {
-	var s Settings
+	s, _ := load()
+	return s
+}
+
+// LoadProblem says why Load takes nothing from the file that is there, or only
+// the last of several "models" entries; "" when it does neither.
+func LoadProblem() string {
+	if _, err := load(); err != nil {
+		return fmt.Sprintf("cannot be read, so no setting in it applies: %v", err)
+	}
+	b, _ := os.ReadFile(Path())
+	fields, _ := fieldsOf(b)
+	models := 0
+	for _, f := range fields {
+		if strings.EqualFold(f.name, "models") { // as decoding matches it
+			models++
+		}
+	}
+	if models > 1 {
+		return `"models" is there twice; only the last one counts`
+	}
+	return ""
+}
+
+func load() (Settings, error) {
 	path := Path()
 	if path == "" {
-		return s
+		return Settings{}, nil
 	}
 	b, err := os.ReadFile(path)
+	if os.IsNotExist(err) || err == nil && strings.TrimSpace(string(b)) == "" {
+		return Settings{}, nil
+	}
+	var s Settings
+	if err == nil {
+		err = json.Unmarshal(b, &s)
+	}
 	if err != nil {
-		return s
+		return Settings{}, err
 	}
-	if err := json.Unmarshal(b, &s); err != nil {
-		return Settings{}
-	}
-	return s
+	return s, nil
 }
 
 // Update changes the settings file with change and returns what it now holds.

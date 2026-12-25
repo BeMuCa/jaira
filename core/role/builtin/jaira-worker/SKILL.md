@@ -170,10 +170,16 @@ Then, until you stop:
    it is yours — step 2.
 2. **Read the lane's brief** — `jaira show <id> --for-lane <lane> --json`. It
    carries the prompt, the bounded input, the outputs the lane owes, `mode`,
-   and `context`. Do what the prompt says, produce exactly those outputs, then
-   `jaira move <id> --to <next_lane>` (or back, where the lane found the work
-   wanting). Every lane's prompt applies to you as written — the critique lane
-   is not lighter because you wrote the code.
+   and `context`. Its `model` may name another model than yours: then the lane
+   is not yours, see "A lane on another model" below. Otherwise do what the
+   prompt says, produce exactly those outputs, then
+   `jaira move <id> --to <next_lane> --executed-by "<your model> <effort>"` (or
+   back, where the lane found the work wanting). `--executed-by` leaves the note
+   `worked: <lane> on <model> <effort>`, by which the person compares models:
+   your model id without `claude-` as your system prompt names it, and what
+   `echo $CLAUDE_EFFORT` prints, as in `sonnet-5-6 high`. Every lane's
+   prompt applies to you as written — the critique lane is not lighter because
+   you wrote the code.
    Where the ticket's code lives in a second repository, every move carries
    `--commits-from <dir of that repository>`, or its commits stay off the ticket.
 3. **Does the board's testing lane owe no `hunt-verdict`, did the ticket
@@ -358,6 +364,21 @@ guarantee is gone and nobody can see that it is.
 It runs in your directory, not a worktree of its own: what it judges includes
 your uncommitted work, and while it runs you write nothing.
 
+## A lane on another model
+
+The project can name a model for the strong and the cheap lanes
+(`.jaira/models`, else `settings.json`); `--for-lane` carries it as `model`
+and `effort`. Hand a lane on only when `model` is not empty **and** it is not
+the model this session runs on, as your system prompt names it: `sonnet` is any
+`claude-sonnet-...`, and a suffix like `[1m]` does not count. An empty `model`
+asks for nothing: the lane is yours. Effort alone never hands a lane on: a new
+agent reads the whole ticket again, and that costs more than another effort
+gains.
+
+Move the ticket into the lane, start a new agent on it as "Starting another
+agent" says, wait, and read the outcome off the board. Then go on with the loop
+from the lane the ticket is in. While it runs you write nothing.
+
 ## Starting another agent
 
 You start one for a fresh lane, and in conversational mode for the critique
@@ -390,8 +411,14 @@ the project, or `~/.claude/skills/...` when the roles were installed globally.
    yourself: calling `claude --permission-mode ...` is refused as "Create
    Unsafe Agents", and `command -v herdr` fails on WSL, where
    `$HERDR_BIN_PATH` names the binary.
-2. **No Herdr** — a subagent: `Agent(subagent_type: "claude", prompt: "Read the
-   jaira-role-lane skill and work lane <lane> of ticket <id>.")`. It dies with
+2. **No Herdr** — a subagent: `Agent(subagent_type: "claude", model: <model>,
+   effort: <effort>, prompt: "Read the jaira-role-lane skill and work lane
+   <lane> of ticket <id>.")`, with `model` and `effort` from the lane's
+   `--for-lane` payload (leave `effort` out when it is empty; for a full id
+   pass its family, `sonnet` for `claude-sonnet-5-6`). Is `model` empty
+   there and you run on `worker_model` of `jaira roles list --json`? Then pass
+   `model: opus`: without one the agent gets your model, and the review
+   would run on the model it is there to check. It dies with
    you; say so.
 
 None of these is a way around a permission you were refused. An agent doing

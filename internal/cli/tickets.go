@@ -903,7 +903,7 @@ the files it read, fail when one did, unknown when a file it read is changed
 and not committed - committing the hunted work after the hunt turns it fail
 until the next hunt - and skipped on a stop-after-fix
 ticket whose hunt does not cover HEAD; null without a finished hunt, except
-on a stop-after-fix ticket, where it is skipped with an empty at), the newest four notes as notes_last and how many
+on a stop-after-fix ticket, where it is skipped with an empty at), the newest four notes as notes_last (without the "worked:" notes of a move) and how many
 there are as notes_total.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -973,11 +973,14 @@ const briefNotes = 4
 // python3, which a Windows machine may not have (issue #79); notes split where
 // ticket.Notes splits them, at a dated heading, and the fields keep its order.
 func ticketBrief(j map[string]any, body string, hunt *gitrepo.Hunt) any {
-	notes := []string{}
-	for _, n := range ticket.Notes(body) {
-		notes = append(notes, n.Raw)
+	// What a move noted about the model says nothing about the work.
+	said := slices.DeleteFunc(ticket.Notes(body), func(n ticket.Note) bool {
+		return workedNote.MatchString(n.Text)
+	})
+	last := []string{}
+	for _, n := range said[max(0, len(said)-briefNotes):] {
+		last = append(last, n.Raw)
 	}
-	last := notes[max(0, len(notes)-briefNotes):]
 	return struct {
 		ID         any           `json:"id"`
 		Title      any           `json:"title"`
@@ -987,7 +990,7 @@ func ticketBrief(j map[string]any, body string, hunt *gitrepo.Hunt) any {
 		Bughunt    *gitrepo.Hunt `json:"bughunt"`
 		NotesLast  []string      `json:"notes_last"`
 		NotesTotal int           `json:"notes_total"`
-	}{j["handle"], j["title"], j["goal"], j["question"], j["review"], hunt, last, len(notes)}
+	}{j["handle"], j["title"], j["goal"], j["question"], j["review"], hunt, last, len(ticket.Notes(body))}
 }
 
 // printDetail renders one ticket for a person. notesLast caps how many Progress

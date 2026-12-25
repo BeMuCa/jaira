@@ -200,7 +200,7 @@ field per ticket.
 | `jaira merge-driver` | called by git; not run by hand |
 | `jaira json get <path>` | read one JSON document from stdin and print the value at `<path>`: keys joined by dots, a number for an array element (`result.pane.pane_id`, `items.0`). A string prints without quotes, null prints nothing, anything else prints as compact JSON. A path that is not there, or input that is no JSON, exits 5, unless `--default <v>` names what to print instead. For shell scripts that cannot count on `jq` or `python3` |
 | `jaira hook print` | print a Claude Code Stop-hook snippet for `~/.claude/settings.json` that refuses to end a session while an agentic lane still has work waiting. Opt-in: nothing is installed, and the hook lets the session end when it cannot read a board |
-| `jaira roles list` | the agent role prompts built into this binary — a teamlead, a dispatcher who carries one ticket lane by lane, and the agents they hand lanes to — and which one a teamlead starts for a whole ticket: `"dispatch"` in `~/.jaira/settings.json`, `lanes` (the default, jaira-dispatcher, one new agent per lane) or `worker` (jaira-worker, one agent through every lane). Also the model the cockpit's chats start on. `--json`: `roles`, `dispatch`, `dispatch_role`, `chat_model`, `chat_model_source`, `tests`, `tests_rule`, `tests_source` (see below), `workers`, and more (`--help`). `workers` is the limit `"max-workers"` in `~/.jaira/settings.json` sets: how many tickets may have an agent open on this machine at once, over all repositories (`max`, 0 without a limit; `refused`, what is wrong with the entry; `dir`). Tabs opened before the limit was set count too, in every repository a worker was started in with this version. At the limit `spawn.sh` starts nothing, exits 3 and names who holds the places; `run-lane.sh` exits 6 |
+| `jaira roles list` | the agent role prompts built into this binary — a teamlead, a dispatcher who carries one ticket lane by lane, and the agents they hand lanes to — and which one a teamlead starts for a whole ticket: `"dispatch"` in `~/.jaira/settings.json`, `lanes` (the default, jaira-dispatcher, one new agent per lane) or `worker` (jaira-worker, one agent through every lane). Also the model the cockpit's chats start on. `--json`: `roles`, `dispatch`, `dispatch_role`, `chat_model`, `chat_model_source`, `worker_model` and its like ("Which model the agents start on" below), `tests`, `tests_rule`, `tests_source` (see below), `workers`, and more (`--help`). `workers` is the limit `"max-workers"` in `~/.jaira/settings.json` sets: how many tickets may have an agent open on this machine at once, over all repositories (`max`, 0 without a limit; `refused`, what is wrong with the entry; `dir`). Tabs opened before the limit was set count too, in every repository a worker was started in with this version. At the limit `spawn.sh` starts nothing, exits 3 and names who holds the places; `run-lane.sh` exits 6 |
 | `jaira roles forge` | which forge `origin` is on, `github` or `gitlab`, and the address `gh` or `glab` is given for it; `git config jaira.forge` wins, a host alias of `~/.ssh/config` is looked up with `ssh -G`; `--default <forge>` answers where neither names one, else exit 3. `reap.sh`, `land.sh`, the cockpit and `jaira-role-pr` all ask it |
 | `jaira roles install --project\|--global\|--into <dir>` | write every role as `<skills>/<role-id>/SKILL.md`, with any files it ships beside its prompt, and the jaira-cockpit mod as `<skills>/jaira-cockpit/`: `--project` into `.claude/skills` in this repository, `--global` into `~/.claude/skills`, `--into` a skills directory of your choice. A file you have edited is left as it is and reported, and the command exits 3; `--force` replaces it. A file identical to the built-in one is reported unchanged |
 
@@ -223,6 +223,52 @@ field per ticket.
 --for-lane <lane> --json` and `jaira roles list --json` carry it as `tests`, the
 rule in words as `tests_rule`, and where it came from as `tests_source`. Any other
 value counts as `all`; `tests_source` names it, and `jaira validate` warns.
+
+### Which model the agents start on
+
+`.jaira/models` names a model, and an effort if wanted, per kind of agent, one
+line each, committed and shared with the board:
+
+```
+# trial until January
+worker sonnet high
+strong opus
+```
+
+| Kind | Who starts on it |
+|---|---|
+| `orchestrator` | the teamlead; its session is started by a person, so the role only says when it runs on another model |
+| `worker` | the session that carries a ticket through its lanes, and the dispatcher |
+| `strong` | the lanes of tier strong, the review among them, each in an agent of its own |
+| `cheap` | the lanes of tier cheap; without an entry the `worker` entry of the same place applies |
+
+A lane whose `model-tier` is neither `strong` nor `cheap` has no model here.
+
+The model is an alias (`sonnet`, `haiku`, `opus`) or a full id, the effort one of
+`low`, `medium`, `high`, `xhigh`, `max`. An entry goes before the same one under
+`"models"` in `~/.jaira/settings.json` (`{"worker": "sonnet high"}`) and counts
+whole: one without an effort does not take the other's. With neither, an agent
+starts on the account default. The file is read in the ticket's own worktree, like
+every board file: commit it before starting a worker, and a branch made earlier
+has it only once it is merged in.
+
+`S` on the board shows for each kind what applies and where it comes from; `enter`
+steps the project's entry, `m` this machine's.
+
+A worker hands a lane to a new agent only when the lane names a model and it is not
+the one the worker runs on. The effort does not count: a new agent reads the whole
+ticket again, which costs more than another effort gains. So `worker sonnet` alone
+is one agent for every lane but the review, and the review starts on the account
+default.
+
+`jaira show <id> --for-lane <lane> --json` carries `model`, `effort` and
+`model_source`; `jaira roles list --json` carries `<kind>_model`, `<kind>_effort`
+and `<kind>_model_source` for all four. A line that names no kind or no model is
+ignored, an effort that is none is dropped, and `jaira validate` warns of both
+(`bad_models`), in either place, as the settings screen does, and of a
+`settings.json` that does not parse. Which model worked a lane is on the ticket as the note
+`worked: <lane> on <model> <effort> (by jaira move)`, left by `jaira move
+--executed-by` on the way out of an agent's lane.
 
 ### New tickets
 

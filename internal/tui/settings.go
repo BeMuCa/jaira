@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -35,14 +36,19 @@ const (
 	// settingsActionNewTickets opens the lanes new tickets may be created in,
 	// inside this screen.
 	settingsActionNewTickets = "new-tickets"
+	// settingsActionModel steps one agent's model and effort through
+	// settings.ModelChoices in place; the entry's key says which agent.
+	settingsActionModel = "model"
 )
 
 // settingsEntry is one row in the menu: a name, what pressing enter on it
-// opens, and a one-line description of what it is for.
+// opens, and a one-line description of what it is for. key is the agent a
+// settingsActionModel row is for, as settings.ModelFor takes it.
 type settingsEntry struct {
 	name   string
 	desc   string
 	action string
+	key    string
 }
 
 var settingsEntries = []settingsEntry{
@@ -70,6 +76,30 @@ var settingsEntries = []settingsEntry{
 		name:   "Chat model",
 		desc:   "the model the cockpit's explain and discuss chats start on, for everybody on this board (.jaira/chat-model); without it this machine's chat-model in settings.json, else the account default. enter steps the board's through sonnet, haiku, opus and none; any other model by hand",
 		action: settingsActionChatModel,
+	},
+	{
+		name:   "Orchestrator model",
+		desc:   "model and effort the teamlead session should run on. enter steps the project's (.jaira/models, commit it), m this machine's (settings.json), both through opus, sonnet and haiku, each plain and high, and none; the project's goes first, and with neither the account default applies. Any other by hand",
+		action: settingsActionModel,
+		key:    "orchestrator",
+	},
+	{
+		name:   "Worker model",
+		desc:   "for the session that carries a ticket through its lanes, and the dispatcher; enter and m as above",
+		action: settingsActionModel,
+		key:    "worker",
+	},
+	{
+		name:   "Strong lanes model",
+		desc:   "for lanes of tier strong (brainstorm, pre-process, critique, optimize, review); a worker on another model hands them to a new agent, and without an entry only the review; enter and m as above",
+		action: settingsActionModel,
+		key:    "strong",
+	},
+	{
+		name:   "Cheap lanes model",
+		desc:   "for lanes of tier cheap (in-progress, testing); without an entry the worker's applies; enter and m as above",
+		action: settingsActionModel,
+		key:    "cheap",
 	},
 	{
 		name:   "Notes language",
@@ -134,12 +164,24 @@ type settingsScreen struct {
 	board         string
 	newTickets    *newTicketsScreen
 	newTicketsErr string
+	// models is settings.json as it stands, machineModels what it names and
+	// boardModels what the project's .jaira/models names, for the four model
+	// rows; modelsBad is what is wrong with either. modelErr is what went
+	// wrong saving the last step, and modelErrKey the agent whose row it
+	// belongs under.
+	models        settings.Settings
+	machineModels settings.Models
+	boardModels   settings.Models
+	modelsBad     []string
+	modelErr      string
+	modelErrKey   string
 }
 
 func newSettingsScreen(root, board string) *settingsScreen {
 	cur := settings.Load()
 	s := &settingsScreen{days: cur.LogbookWindow(), dispatch: cur.DispatchMode(), root: root, board: board, language: string(cur.Language)}
 	s.readChatModel(cur)
+	s.readModels(cur)
 	s.tests, s.testsSource, _ = settings.TestsFor(root)
 	return s
 }
@@ -256,6 +298,67 @@ func (s *settingsScreen) switchDispatch() string {
 	return settingsActionNone
 }
 
+// nextModelChoice is the entry an agent's model steps on to: the first choice
+// from none, else the one after now, and none after the last choice or from a
+// value written by hand that is none of them.
+func nextModelChoice(now settings.AgentModel) settings.AgentModel {
+	i := slices.Index(settings.ModelChoices, now)
+	switch {
+	case now.Model == "":
+		return settings.ModelChoices[0]
+	case i < 0 || i+1 == len(settings.ModelChoices):
+		return settings.AgentModel{}
+	}
+	return settings.ModelChoices[i+1]
+}
+
+// stepModel moves one agent's model on to the next of its choices and saves at
+// once: the project's .jaira/models, or with machine this machine's
+// settings.json. Both are read again first, as every write of this screen does.
+// The last step removes the entry, so what is behind it applies again.
+func (s *settingsScreen) stepModel(key string, machine bool) string {
+	var err error
+	switch {
+	case machine:
+		_, err = settings.Update(func(cur *settings.Settings) {
+			now, _ := cur.MachineModels()
+			cur.SetMachineModel(key, nextModelChoice(now[key]))
+		})
+	case s.root == "":
+		return settingsActionNone
+	default:
+		board, _ := settings.BoardModels(s.root)
+		err = settings.SetBoardModel(s.root, key, nextModelChoice(board[key]))
+	}
+	s.modelErr, s.modelErrKey = "", ""
+	if err != nil {
+		s.modelErr, s.modelErrKey = err.Error(), key
+	}
+	s.readModels(settings.Load())
+	return settingsActionNone
+}
+
+// readModels takes the models of the project and of this machine from the files
+// as they are now.
+func (s *settingsScreen) readModels(cur settings.Settings) {
+	s.models, s.modelsBad = cur, nil
+	note := func(where string, bad []string) {
+		for _, b := range bad {
+			s.modelsBad = append(s.modelsBad, where+" "+b)
+		}
+	}
+	var bad []string
+	if s.root != "" {
+		s.boardModels, bad = settings.BoardModels(s.root)
+		note(".jaira/models", bad)
+	}
+	s.machineModels, bad = cur.MachineModels()
+	note("settings.json", bad)
+	if why := settings.LoadProblem(); why != "" {
+		note("settings.json", []string{why})
+	}
+}
+
 // editKey drives the number while it is open: digits type, backspace takes
 // one back, enter saves and esc leaves it as it was. Saving goes through
 // settings.Update, so nothing else in it — a remote, a hook — is written back
@@ -314,6 +417,10 @@ func (s *settingsScreen) key(k string) string {
 		if s.idx > 0 {
 			s.idx--
 		}
+	case "m":
+		if e := settingsEntries[s.idx]; e.action == settingsActionModel {
+			return s.stepModel(e.key, true)
+		}
 	case "enter":
 		a := settingsEntries[s.idx].action
 		if a == settingsActionDispatch {
@@ -337,6 +444,9 @@ func (s *settingsScreen) key(k string) string {
 			}
 			return settingsActionNone
 		}
+		if a == settingsActionModel {
+			return s.stepModel(settingsEntries[s.idx].key, false)
+		}
 		if a != settingsActionLogbookDays {
 			return a
 		}
@@ -351,6 +461,9 @@ func (s *settingsScreen) render(width, height int) string {
 		return s.newTickets.render(w, height)
 	}
 	hints := []string{"enter open", "esc back"}
+	if settingsEntries[s.idx].action == settingsActionModel {
+		hints = []string{"enter step the project's", "m step this machine's", "esc back"}
+	}
 	if s.editing {
 		hints = []string{"0-9 days", "enter save", "esc cancel"}
 	}
@@ -384,7 +497,13 @@ func (s *settingsScreen) render(width, height int) string {
 		if e.action == settingsActionTests {
 			name += "  " + styMeta.Render(s.tests+" — "+s.testsSource)
 		}
+		if e.action == settingsActionModel {
+			name += "  " + styMeta.Render(s.modelValue(e.key))
+		}
 		sb.WriteString(truncate(lead+name, w) + "\n")
+		if e.action == settingsActionModel {
+			sb.WriteString(truncate("      "+s.modelPlaces(e.key), w) + "\n")
+		}
 		sb.WriteString(styMeta.Render("      "+wrap(e.desc, max(10, w-6), 6)) + "\n")
 		if e.action == settingsActionLogbookDays && s.err != "" {
 			sb.WriteString(styErr.Render("      "+s.err) + "\n")
@@ -404,6 +523,14 @@ func (s *settingsScreen) render(width, height int) string {
 		if e.action == settingsActionNewTickets && s.newTicketsErr != "" {
 			sb.WriteString(styErr.Render("      "+s.newTicketsErr) + "\n")
 		}
+		if e.key == settings.ModelOrchestrator {
+			for _, bad := range s.modelsBad {
+				sb.WriteString(styErr.Render(truncate("      "+bad, w)) + "\n")
+			}
+		}
+		if e.action == settingsActionModel && s.modelErr != "" && e.key == s.modelErrKey {
+			sb.WriteString(styErr.Render("      "+s.modelErr) + "\n")
+		}
 		entries = append(entries, strings.TrimSuffix(sb.String(), "\n"))
 	}
 
@@ -415,6 +542,24 @@ func (s *settingsScreen) render(width, height int) string {
 		sb.WriteString("\n" + styMeta.Render(l))
 	}
 	return sb.String()
+}
+
+// modelValue is one model row's value: the model and effort that apply, and
+// where they come from.
+func (s *settingsScreen) modelValue(key string) string {
+	m, src := s.models.ModelFor(s.root, key)
+	return m.String() + " — " + src
+}
+
+// modelPlaces is the line below it: what each of the two places says itself.
+func (s *settingsScreen) modelPlaces(key string) string {
+	say := func(m settings.Models) string {
+		if e, ok := m[key]; ok {
+			return e.String()
+		}
+		return "none"
+	}
+	return "project: " + say(s.boardModels) + " · this machine: " + say(s.machineModels)
 }
 
 // logbookValue is the logbook-days row's value: the number being typed while
