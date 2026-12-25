@@ -7,10 +7,11 @@
 
 import { type Execution, type LightReason, oneLine, type Reached, type Waiting } from './board.ts'
 import { PRICES } from './prices.ts'
+import type { HeadKind } from './phone-words.ts'
 import type { Who } from './sessions.ts'
 
 // A write that failed, as register.tsx's Done says it.
-type Lost = { why: string; isUnknown?: boolean }
+export type Lost = { why: string; isUnknown?: boolean }
 
 // A text a person typed, as part of one line: whitespace collapsed (board.ts
 // oneLine), cut at max characters with an ellipsis. Counted in code points:
@@ -42,7 +43,11 @@ export const t = {
   done: 'Done:',
   why: 'Why:',
   historyHeading: 'History',
+  // How often the ticket lay before a person; pass counts the work's own
+  // loops, which are more.
   round: (n: number) => `round ${n}`,
+  lastBack: 'Last given back:',
+  pass: (n: number) => `pass ${n}`,
   backFrom: (count: number, from: string) => `back ${count}x${from ? ` from ${from}` : ''}`,
   age: (ms: number) => {
     const min = Math.max(0, Math.floor(ms / 60_000))
@@ -142,10 +147,28 @@ export const t = {
   phoneGone: (id: string) => `${id} is not on the list of what waits for you in this cockpit; nothing was done`,
   phoneBusy: (id: string) => `${id} is being decided in the cockpit right now; nothing was done, look at the ticket and press Execute again`,
   phoneOther: (id: string) => `${id}: the page and this cockpit read the review's notes differently; nothing was done - decide in the cockpit, or restart jaira web and it`,
-  phoneMoved: (id: string, lane: string) => `${id} left ${lane}`,
+  phoneMoved: (id: string, lane: string) => `${id} left ${lane}; the cockpit is finishing the rest`,
   phoneSilent: (id: string) => `${id} did not move, and the cockpit has no reason to give; look at the ticket`,
   phoneBroke: (id: string, why: string) => `${id}: the cockpit stopped halfway (${why}); look at the ticket before you decide again`,
   phoneDecided: (id: string) => `${id}: carrying out what you decided on the phone`,
+  // 362RRT: why the page on a phone gets no answer to what it asked for.
+  phoneAskUnknown: 'the cockpit on the computer does not know this button; restart its Claude Code session, or run jaira update there',
+  phoneAskBroke: (why: string) => `the cockpit stopped halfway (${why}); press again`,
+  phoneNoBoard: 'the cockpit could not read the board on the computer; press Reload to try again',
+  phoneUnread: (id: string) => `${id} could not be read (jaira show or jaira lanes gave no answer); nothing was done, press again`,
+  phoneAskGone: (id: string) => `${id} is not on the list of what waits for you in the cockpit`,
+  phoneAnswerLost: 'the cockpit had an answer and could not hand it over; read it in the cockpit',
+  phoneNoLanguage: (file: string) => `No language is set. Put "language": "Deutsch", or yours, into ${file} on the computer, then press Translate again.`,
+  phoneNoTranslation: 'No translation came back; press Translate again.',
+  // KTASHP: what became of an answer, an Explain or a Discuss pressed there.
+  phoneAskHere: (why?: string) => `${why === undefined ? '' : `The session that asked could not be reached (${oneLine(why).slice(0, 160)}). `}Your answer went into the session of the cockpit open on the computer, which reads it as soon as it is free.`,
+  phoneAskNowhere: 'No session took your answer. It is kept in ~/.jaira/questions on the computer; tell the session there yourself.',
+  phoneAskNoted: (id: string) => `It is noted on ${id}.`,
+  phoneAskChanged: 'That question reads differently now. Nothing was sent; look at it again.',
+  phoneAskUnread: 'the answer is empty or cannot be read; nothing was sent',
+  phoneNoQuestion: (id: string) => `${id} has no open question any more; nothing was started`,
+  phoneChatBusy: (id: string) => `a button on ${id} is still at work in the cockpit; nothing was started, press again in a moment`,
+  phoneNoteGone: 'this note is not in the review any more; reload the page',
   acceptedDespite: 'accepted with a blocker not fixed',
   alreadyIn: (id: string, lane: string) => `${id} is already in ${lane}: someone else decided it meanwhile. Nothing was written.`,
   nothingToFix: (id: string) => `${id}: no note is marked fix now and nothing is typed - mark one, type what is missing, or press Execute to accept`,
@@ -255,13 +278,13 @@ export const t = {
   bandTitle: 'jaira-cockpit',
   noRoom: 'No room for a pane here: widen the terminal and press Acceptance again.',
   readExplanation: 'Read explanation',
-  reviewedIn: (round: number) => `review of round ${round}, changed since`,
+  reviewedIn: (round: number) => `review of pass ${round}, changed since`,
   // The band's row: one mark per check, counts for the review's findings.
   markDod: 'DoD',
   markHunt: 'bughunt',
   markBlockers: (n: number) => `${n} blocker${n === 1 ? '' : 's'}`,
   markNotes: (n: number) => `${n} note${n === 1 ? '' : 's'}`,
-  markOldReview: (round: number) => `review of round ${round}`,
+  markOldReview: (round: number) => `review of pass ${round}`,
   markBlockersUnknown: '? blockers',
   markNotesUnknown: '? notes',
   // The Acceptance pane: what the ticket is for, then how it got here.
@@ -411,7 +434,7 @@ export const t = {
     `jaira-cockpit: ${id} stands still in ${lane}: its worker's tab is ${how} and nothing new came for ${minutes} min. Read its last note (jaira show ${id} --json), then tell the worker to go on or start a new one.`,
   stalledHow: (status: string) => (status === 'blocked' ? 'held at an approval dialog' : status === '-' ? 'open but its claude has ended' : 'idle'),
   paneReports: 'Reports',
-  // The Reports window: the tickets that have some, one ticket's, or all.
+  // The Reports tab: the tickets that have some, one ticket's, or all.
   allReports: 'All reports',
   backToList: 'Back to list',
   reportCount: (n: number, unread: number, last: string) => `${n} report${n === 1 ? '' : 's'}${unread > 0 ? `, ${unread} new` : ''}, last ${last}`,
@@ -419,11 +442,10 @@ export const t = {
   newestReports: 'Newest',
   olderReports: (n: number) => `+${n} older`,
   reportsNotTranslated: (failed: number) => `${failed === 1 ? 'One report' : `${failed} reports`} could not be translated and ${failed === 1 ? 'stands' : 'stand'} here as written.`,
-  noRoomReports: 'No room for a pane here: widen the terminal and press Reports again.',
   paneUsage: 'Usage per agent',
   paneNothing: 'nothing recorded yet',
   usageText:
-    'Usage: /cockpit <subcommand>\n\n  report [id] [all]  full text of the agent reports shortened or held back for a ticket that were not read yet, newest first; all: the older ones too; without an id, the tickets that have some\n  threads            the conversation threads of this session and where each stands\n  ticket <id>        a pane with the ticket\'s reports and what its agents used\n  workers            every agent carrying a ticket of this board: lane, context, cache, and whether a new round goes to it',
+    'Usage: /cockpit <subcommand>\n\n  report [id] [all]  a ticket\'s agent reports on the Overview\'s Reports tab, shortened and held back ones too; without an id, the tickets that have some. Where no pane has room, as text: those not read yet, all: the older ones too\n  threads            the conversation threads of this session and where each stands\n  ticket <id>        the same tab: the ticket\'s reports and what its agents used\n  workers            every agent carrying a ticket of this board: lane, context, cache, and whether a new round goes to it',
 }
 
 // The noise filter's own words: the digest line and /cockpit report.
@@ -472,6 +494,8 @@ export const overviewWords = {
   tabQueue: 'Queue',
   tabLog: 'Log',
   tabWorkers: 'Workers',
+  // With how many nobody has read yet.
+  tabReports: (unread: number) => `Reports${unread > 0 ? ` (${unread})` : ''}`,
   // What an agent on the Workers tab is doing, on its line in so many words.
   states: { working: 'working', idle: 'resting', question: 'waits for an answer', blocked: 'waits for approval' },
   noWorkers: 'No agent on the board right now.',
@@ -486,11 +510,14 @@ export const overviewWords = {
   created: 'created',
   putBack: 'put back',
   by: ' by ',
+  reading: 'The board is being read …',
   unread: 'The board could not be read (jaira lanes, list or next failed).',
   // A board whose tickets are missing from the pane; '' : jaira could not say
   // which boards there are besides the default one.
   boardUnread: (name: string, why: string) => `${name === '' ? 'Other boards' : `Board ${name}`} could not be read: ${why}`,
-  noRoom: 'No room for a pane here: widen the terminal and press Overview again.',
+  // Herdr is there and did not list its tabs: the agents in them are unknown.
+  tabsUnread: (why: string) => `Herdr's tab list could not be read, so the agents in its tabs are missing: ${why}`,
+  noRoom: 'No room for a pane here: widen the terminal and press again.',
   close: 'Close',
 }
 
@@ -498,12 +525,14 @@ export const overviewWords = {
 // something: the Acceptance pane and the phone page (jaira web) say the same.
 // unticked: the 'seen by a person' items not ticked yet. canType: whether the
 // surface has a field to type into.
-export function executeRefusal(w: Pick<Waiting, 'id' | 'lane'>, e: Execution, unticked: readonly string[], canType = true): string | undefined {
+// reason: the same for the phone's few words (phone-words.ts).
+export type Refusal = { text: string; reason: { kind: HeadKind; what?: string } }
+export function executeRefusal(w: Pick<Waiting, 'id' | 'lane'>, e: Execution, unticked: readonly string[], canType = true): Refusal | undefined {
   switch (e.step) {
-    case 'noNext': return t.noNext(w.id, w.lane)
-    case 'needAnswer': return canType ? t.needAnswer(w.id, w.lane) : t.needAnswerUntyped(w.id, w.lane)
-    case 'needWhy': return canType ? t.blockerNeedsWhy(w.id) : t.blockerNeedsTyping(w.id)
-    case 'needSeen': return t.seenMissing(w.id, [...unticked])
+    case 'noNext': return { text: t.noNext(w.id, w.lane), reason: { kind: 'nothingToFix' } }
+    case 'needAnswer': return { text: canType ? t.needAnswer(w.id, w.lane) : t.needAnswerUntyped(w.id, w.lane), reason: { kind: 'needAnswer' } }
+    case 'needWhy': return { text: canType ? t.blockerNeedsWhy(w.id) : t.blockerNeedsTyping(w.id), reason: { kind: 'needWhy' } }
+    case 'needSeen': return { text: t.seenMissing(w.id, [...unticked]), reason: { kind: 'refused', what: (unticked[0] ?? '').replace(/^seen by a person:\s*/i, '') } }
   }
   return undefined
 }

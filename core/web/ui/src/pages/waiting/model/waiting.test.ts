@@ -41,7 +41,7 @@ const EXAMPLES: [string, Record<string, unknown>, string][] = [
   ['a hunt this checkout cannot judge', { bughunt: undefined }, 'yellow: bughunt unknown'],
   ['no review', { review: { verdict: '', gaps: '', verdict_gaps: '' }, review_round: 0 }, 'yellow: not reviewed yet'],
   ['a question decides, whatever is red', { ...review('blocker: x'), status: 'human', question: 'A or B?', next_lane: 'review', next_lanes: ['review', 'signoff', 'done'] }, 'yellow: an open question (+1 more)'],
-  ['the verdict of an earlier round', { round: 2, review: { verdict: 'approve', gaps: 'rewritten', verdict_gaps: 'note: edge: kept' } }, 'yellow: review of round 1, changed since (+1 more)'],
+  ['the verdict of an earlier round', { round: 2, review: { verdict: 'approve', gaps: 'rewritten', verdict_gaps: 'note: edge: kept' } }, 'yellow: review of pass 1, changed since (+1 more)'],
 ];
 
 // The two rules side by side: what the page says, and what the cockpit's own
@@ -80,6 +80,31 @@ test('the filter: a question is no acceptance', () => {
   const ids = (show: 'all' | 'acceptance' | 'questions') => cards.filter((c) => passes(c, show)).map((c) => c.id);
   assert.deepEqual([ids('all'), ids('acceptance'), ids('questions')], [['AAAAAA', 'BBBBBB'], ['AAAAAA'], ['BBBBBB']]);
 });
+
+// Round: how often a person had it for acceptance. The number of the agents' own
+// loops (round in jaira show) is another one.
+const GIVEN = 'Given back from signoff: beheben:\n- note: edge: no test\ndazu: and the size\nangenommen:\n- note: limit: slow';
+const ROUNDS: [string, string[], number, string][] = [
+  ['never given back', [], 1, ''],
+  ['given back in the cockpit or on the phone', [GIVEN], 2, 'no test; and the size'],
+  ['given back by hand, with words', ['Given back from signoff (Alex 2026-12-24): fix all open notes'], 2, 'fix all open notes'],
+  ['given back by hand, with a time in the brackets', ['Given back from signoff (Alex 2026-12-24 17:30): fix it'], 2, 'fix it'],
+  ['given back by hand, with a dash', ['Given back from signoff - the size is missing'], 2, 'the size is missing'],
+  ['given back by hand, the lane alone', ['Given back from signoff'], 2, ''],
+  ['given back at a terminal, without a word', ['Given back from signoff: no reason was typed'], 2, 'no reason was typed'],
+  ['given back on the board', ['sent back to in-progress from signoff: the size is missing'], 2, 'the size is missing'],
+  ['given back every way', [GIVEN, 'decision: fine', 'sent back to in-progress from signoff: a', 'Given back from signoff: b'], 4, 'b'],
+  ['taken back by an agent', ['worker: pulled it back from signoff, the build was red', 'cockpit: given back to a new worker - x'], 1, ''],
+  ['a question answered', ['Given back from human: answer to "A or B?": B', 'Given back from human: beheben:\n- answer to "A or B?": B'], 1, ''],
+  ['a question answered in any words, on the board or by hand', ['sent back to in-progress from human: take option A', 'Given back from human: take B', 'Given back from human (Alex): C'], 1, ''],
+  ['a note that only quotes one', ['critique: the note says "Given back from signoff: x"'], 1, ''],
+];
+for (const [name, notes, round, lastBack] of ROUNDS) {
+  test(`the round of a ticket ${name}`, () => {
+    const [card] = cardsOf(answer(ticket({ round: 9, body: `## Progress\n${notes.map(note).join('\n')}\n` })));
+    assert.deepEqual([card!.round, card!.lastBack], [round, lastBack]);
+  });
+}
 
 test('the recommendation, in every shape an explain note has', () => {
   assert.equal(recommendationOf(undefined), '');

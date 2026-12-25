@@ -432,10 +432,10 @@ func TestRefSubjectNamesEachKindTheWayItIsAddressed(t *testing.T) {
 	if key, name := refSubject(outbox.KindMilestone, "next-release", ""); key != "milestone" || name != "next-release" {
 		t.Errorf("an entry an older build queued is (%q, %q), want (%q, %q)", key, name, "milestone", "next-release")
 	}
-	if a := rejectedAdvice(refsync.Report{Result: outbox.Result{Kind: outbox.KindTicket}}); !strings.Contains(a, "'jaira fetch'") || !strings.Contains(a, "repeat your command") {
+	if a := rejectedAdvice(refsync.Report{Result: outbox.Result{Kind: outbox.KindTicket}}, nil); !strings.Contains(a, "'jaira fetch'") || !strings.Contains(a, "repeat your command") {
 		t.Errorf("the ticket advice changed: %q", a)
 	}
-	if a := rejectedAdvice(refsync.Report{Result: outbox.Result{Kind: outbox.KindMilestone}}); strings.Contains(a, "repeat your command") {
+	if a := rejectedAdvice(refsync.Report{Result: outbox.Result{Kind: outbox.KindMilestone}}, nil); strings.Contains(a, "repeat your command") {
 		t.Errorf("the milestone advice is still the ticket's: %q", a)
 	}
 }

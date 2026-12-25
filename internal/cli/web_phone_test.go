@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -41,7 +42,8 @@ func newPhoneBoard(t *testing.T) *phoneBoard {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.page = (&web.Server{Source: newWebSource(s), AllowHost: phoneHost, Phones: phonesOf(s)}).Handler()
+	b.device.Project = phonesOf(s).Project
+	b.page = (&web.Server{Source: newWebSource(s, refs), AllowHost: phoneHost, Phones: phonesOf(s)}).Handler()
 
 	if out, err := runCLI(t, ada, "web", "phone", "add", "iPhone"); err == nil {
 		t.Fatalf("an agent's shell got a code: %s", out)
@@ -129,22 +131,41 @@ func TestAPhonesDecisionReachesTheCockpitAndItsAnswerThePhone(t *testing.T) {
 	if got := b.last(); got.State != phone.Waiting {
 		t.Fatalf("without a cockpit: %+v", got)
 	}
+	// The look for asks says that one waits, until it is taken.
+	waits := func() any { return jsonOf(t, b.dir, "web", "asks", "take")["decision_waits"] }
+	if waits() != true {
+		t.Fatal("a waiting decision was not named")
+	}
 	got := b.take()
 	if got == nil || got["ticket"] != ticket.Handle(b.id) || got["typed"] != "typed" {
 		t.Fatalf("take = %v", got)
+	}
+	if waits() != false {
+		t.Fatal("a taken decision was named as waiting")
 	}
 	if again := b.take(); again != nil {
 		t.Fatalf("taken twice: %v", again)
 	}
 	b.cli("web", "decisions", "done", got["id"].(string), "--moved", "--text=gave it back")
-	if last := b.last(); last.State != phone.Done || !last.Moved || last.Text != "gave it back" {
+	if last := b.last(); last.State != phone.Done || !last.Moved || last.Ended.IsZero() || last.Text != "gave it back" || last.Outcome != nil {
 		t.Fatalf("last = %+v", last)
+	}
+	b.cli("web", "decisions", "done", got["id"].(string), "--moved", "--text=no worker", `--outcome={"kind":"givenBack","from":"signoff","to":"in-progress","round":2,"notes":[{"kind":"noWorker"}]}`)
+	want := phone.Outcome{Kind: "givenBack", From: "signoff", To: "in-progress", Round: 2, Notes: []phone.OutcomeNote{{Kind: "noWorker"}}}
+	if last := b.last(); last.Outcome == nil || !reflect.DeepEqual(*last.Outcome, want) {
+		t.Fatalf("outcome = %+v", last.Outcome)
+	}
+	for _, bad := range []string{"{", "{}", "[]"} {
+		if out, err := runCLI(t, b.dir, "web", "decisions", "done", got["id"].(string), "--moved", "--outcome="+bad); err == nil {
+			t.Fatalf("--outcome=%s was taken: %s", bad, out)
+		}
 	}
 }
 
 // Lane, notes and commit: a change to any of them after the ticket was shown
 // refuses the decision, before it is filed and after.
 func TestATicketThatMovedOnIsNotDecidedAbout(t *testing.T) {
+	kinds := map[string]string{"a note": "textChanged", "a review note": "textChanged", "the lane": "decided", "a commit": "textChanged"}
 	for name, change := range map[string]func(*phoneBoard){
 		"a note":        func(b *phoneBoard) { b.cli("note", b.id, "one more thing") },
 		"a review note": func(b *phoneBoard) { b.cli("set", b.id, "review-gaps=blocker: loses data") },
@@ -167,11 +188,73 @@ func TestATicketThatMovedOnIsNotDecidedAbout(t *testing.T) {
 			if got := b.take(); got != nil {
 				t.Fatalf("handed out: %v", got)
 			}
-			if last := b.last(); last.State != phone.Done || last.Moved || !strings.Contains(last.Text, "nothing was done") {
+			if last := b.last(); last.State != phone.Done || last.Moved || !strings.Contains(last.Text, "nothing was done") || last.Outcome == nil || last.Outcome.Kind != kinds[name] {
 				t.Fatalf("last = %+v", last)
 			}
-			if w := b.decide(late); w.Code != 409 || !strings.Contains(w.Body.String(), "nothing was done") {
+			if w := b.decide(late); w.Code != 409 || !strings.Contains(w.Body.String(), "nothing was done") || !strings.Contains(w.Body.String(), `"kind":"`+kinds[name]+`"`) {
 				t.Fatalf("late: %d %s", w.Code, w.Body)
+			}
+		})
+	}
+}
+
+// Another ticket's broken file says nothing about this one; its own does.
+func TestAnUnreadableFileHidesOnlyItsOwnTicket(t *testing.T) {
+	file := func(b *phoneBoard, id string) string {
+		b.t.Helper()
+		files, err := filepath.Glob(filepath.Join(b.dir, ticket.DirName, "tickets", "*"+id+"*.md"))
+		if err != nil || len(files) != 1 {
+			b.t.Fatalf("files of %s: %v %v", id, files, err)
+		}
+		return files[0]
+	}
+	write := func(b *phoneBoard, path, text string) {
+		b.t.Helper()
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			b.t.Fatal(err)
+		}
+	}
+	breaks := func(b *phoneBoard, id string) { b.t.Helper(); write(b, file(b, id), "<<<<<<< ours\n") }
+	for name, c := range map[string]struct {
+		change func(*phoneBoard)
+		want   string
+	}{
+		"moved on":   {func(b *phoneBoard) { b.cli("move", b.id, "--to", "in-progress") }, "decided"},
+		"rejected":   {func(b *phoneBoard) { b.cli("reject", b.id, "--why", "no", "--force") }, "decided"},
+		"filed away": {func(b *phoneBoard) { b.cli("archive", b.id) }, "decided"},
+		"its own":    {func(b *phoneBoard) { breaks(b, b.id) }, "again"},
+		"a file whose name says no ticket": {func(b *phoneBoard) {
+			b.cli("move", b.id, "--to", "in-progress")
+			write(b, filepath.Join(filepath.Dir(file(b, b.id)), "mine.md"), "<<<<<<< ours\n")
+		}, "again"},
+		"an unreadable copy named in lower case": {func(b *phoneBoard) {
+			b.cli("move", b.id, "--to", "in-progress")
+			write(b, filepath.Join(filepath.Dir(file(b, b.id)), strings.ToLower(b.id)+"-copy.md"), "<<<<<<< ours\n")
+		}, "again"},
+		"rejected, and a copy in no lane": {func(b *phoneBoard) {
+			path := file(b, b.id)
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				b.t.Fatal(err)
+			}
+			astray := strings.Replace(string(raw), "status: signoff", "status: nolane", 1)
+			rejected := strings.Replace(string(raw), "status: signoff", "status: signoff\nrejected-kind: wontfix", 1)
+			if astray == string(raw) {
+				b.t.Fatalf("no lane in %s", raw)
+			}
+			write(b, path, rejected)
+			write(b, filepath.Join(filepath.Dir(path), "z-copy.md"), astray)
+		}, "again"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newPhoneBoard(t)
+			d := b.shown()
+			other := createTicket(t, b.dir, "Other", "--mine")
+			b.cli("pull", other)
+			c.change(b)
+			breaks(b, other)
+			if w := b.decide(d); w.Code != 409 || !strings.Contains(w.Body.String(), `"kind":"`+c.want+`"`) {
+				t.Fatalf("%d %s, want %s", w.Code, w.Body, c.want)
 			}
 		})
 	}
@@ -206,5 +289,136 @@ func TestPhonesAreListedAndRemoved(t *testing.T) {
 	}
 	if out, err := runCLI(t, b.dir, "web", "phone", "rm", "iPhone"); err == nil {
 		t.Fatalf("removed twice: %s", out)
+	}
+}
+
+// A press on Translate: from the page to the cockpit and its answer back, and
+// nowhere on what anyone at the proxy may read.
+func TestAnAskReachesTheCockpitAndItsAnswerOnlyAnUnlockedPage(t *testing.T) {
+	b := newPhoneBoard(t)
+	id := strings.Repeat("a", 32)
+	in := b.device.Ask(b.open, phone.Ask{ID: id, Kind: "translate", Ticket: b.id, At: time.Now().Unix()})
+	if w := b.post("/api/asks", in); w.Code != 200 {
+		t.Fatalf("ask: %d %s", w.Code, w.Body)
+	}
+	if w := b.post("/api/asks", in); w.Code != 409 {
+		t.Fatalf("the same again: %d %s", w.Code, w.Body)
+	}
+	look := func() web.PhoneAnswer {
+		t.Helper()
+		w := b.post("/api/asks/answers", b.device.Look(b.open, phone.Look{IDs: []string{id}, At: time.Now().Unix()}))
+		var got struct{ Answers []web.PhoneAnswer }
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || w.Code != 200 || len(got.Answers) != 1 {
+			t.Fatalf("look: %d %s", w.Code, w.Body)
+		}
+		return got.Answers[0]
+	}
+	if got := look(); got.State != phone.Waiting {
+		t.Fatalf("without a cockpit: %+v", got)
+	}
+
+	// The cockpit learns from the decisions' take where to see that a page is open.
+	file, _ := jsonOf(t, b.dir, "web", "decisions", "take")["page_open_file"].(string)
+	var at time.Time
+	if raw, err := os.ReadFile(file); err != nil || json.Unmarshal(raw, &at) != nil || time.Since(at) > time.Minute {
+		t.Fatalf("%q: %s, %v", file, raw, err)
+	}
+
+	take := func() map[string]any {
+		a, _ := jsonOf(t, b.dir, "web", "asks", "take")["ask"].(map[string]any)
+		return a
+	}
+	if got := take(); got["id"] != id || got["kind"] != "translate" || got["ticket"] != ticket.Handle(b.id) || got["text"] != "" {
+		t.Fatalf("take = %v", got)
+	}
+	if again := take(); again != nil {
+		t.Fatalf("taken twice: %v", again)
+	}
+	// By stdin, and longer than one argument may be.
+	answer := `{"Mine":"-- Meins"}` + strings.Repeat("x", 200_000)
+	if out, err := runCLIStdin(t, b.dir, answer, "web", "asks", "done", id, "--ok", "--answer=-", `--outcome={"kind":"answerSent"}`); err != nil {
+		t.Fatalf("done: %v\n%s", err, out)
+	}
+	if got := look(); got.State != phone.Done || !got.OK || got.Answer != answer || got.Outcome == nil || got.Outcome.Kind != "answerSent" {
+		t.Fatalf("answer = %v %v, %d bytes", got.State, got.OK, len(got.Answer))
+	}
+	r := httptest.NewRequest("GET", "/api/phone", nil)
+	r.Host = phoneHost
+	w := httptest.NewRecorder()
+	b.page.ServeHTTP(w, r)
+	if w.Code != 200 || strings.Contains(w.Body.String(), "Meins") {
+		t.Fatalf("read without Face ID: %d %s", w.Code, w.Body)
+	}
+}
+
+// What the Overview showed last is there for a page opened later without a
+// cockpit, and for nobody without Face ID.
+func TestTheLastOverviewGoesOnlyToAnUnlockedPage(t *testing.T) {
+	b := newPhoneBoard(t)
+	id := strings.Repeat("a", 32)
+	if w := b.post("/api/asks", b.device.Ask(b.open, phone.Ask{ID: id, Kind: "overview-workers", Keep: true, At: time.Now().Unix()})); w.Code != 200 {
+		t.Fatalf("ask: %d %s", w.Code, w.Body)
+	}
+	jsonOf(t, b.dir, "web", "asks", "take")
+	b.cli("web", "asks", "done", id, "--ok", `--answer={"data":"secret worker"}`)
+
+	look := phone.Look{Last: []string{"overview-workers", "overview-prs"}, At: time.Now().Unix()}
+	w := b.post("/api/asks/answers", b.device.Look(b.open, look))
+	var got struct{ Answers []web.PhoneAnswer }
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || len(got.Answers) != 1 || got.Answers[0].Kind != "overview-workers" || got.Answers[0].Answer != `{"data":"secret worker"}` {
+		t.Fatalf("last: %d %s", w.Code, w.Body)
+	}
+
+	// Signed by a phone nobody registered, in a session that is over, or not at all.
+	stranger := phonetest.New(t, phoneHost)
+	for name, in := range map[string]any{
+		"another phone": stranger.Look(stranger.Open(time.Now().Add(time.Hour)), look),
+		"session over":  b.device.Look(b.device.Open(time.Now().Add(-time.Minute)), look),
+		"unsigned":      look,
+	} {
+		if w := b.post("/api/asks/answers", in); w.Code < 400 || strings.Contains(w.Body.String(), "secret") {
+			t.Fatalf("%s: %d %s", name, w.Code, w.Body)
+		}
+	}
+	for _, path := range []string{"/api/phone", "/api/waiting", "/api/asks", "/api/asks/answers", "/api/epics"} {
+		r := httptest.NewRequest("GET", path, nil)
+		r.Host = phoneHost
+		w := httptest.NewRecorder()
+		b.page.ServeHTTP(w, r)
+		if strings.Contains(w.Body.String(), "secret") {
+			t.Fatalf("%s without Face ID: %d %s", path, w.Code, w.Body)
+		}
+	}
+}
+
+// An ask is handed out once: a decision on file that cannot be read must not
+// cost it, and is left for the look at the decisions to report.
+func TestAnAskIsHandedOutBesideADecisionThatCannotBeRead(t *testing.T) {
+	b := newPhoneBoard(t)
+	if w := b.decide(b.shown()); w.Code != 200 {
+		t.Fatalf("decide: %d %s", w.Code, w.Body)
+	}
+	s, err := openStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := phonesOf(s)
+	files, err := filepath.Glob(filepath.Join(st.Home, "phone", "projects", st.Project, "decisions", "*.json"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("decisions on file: %v, %v", files, err)
+	}
+	if err := os.WriteFile(files[0], []byte(`{"id":`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	id := strings.Repeat("a", 32)
+	if w := b.post("/api/asks", b.device.Ask(b.open, phone.Ask{ID: id, Kind: "translate", Ticket: b.id, At: time.Now().Unix()})); w.Code != 200 {
+		t.Fatalf("ask: %d %s", w.Code, w.Body)
+	}
+	got := jsonOf(t, b.dir, "web", "asks", "take")
+	if a, _ := got["ask"].(map[string]any); a["id"] != id || got["decision_waits"] != true {
+		t.Fatalf("take = %v", got)
+	}
+	if out, err := runCLI(t, b.dir, "web", "decisions", "take"); err == nil {
+		t.Fatalf("the unreadable decision was not reported: %s", out)
 	}
 }

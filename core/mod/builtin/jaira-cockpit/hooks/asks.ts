@@ -143,6 +143,30 @@ export function chosen(options: readonly string[], said: string): string {
     ?? words
 }
 
+export const recommendedOf = (options: readonly string[]) => options.find(o => RECOMMENDED.test(o))
+
+// An open question as the page on a phone shows it (KTASHP), and what the
+// person signs with the answer: one that reads differently by now is not the
+// question they answered. Without its title, which is looked up later.
+export type ShownAsk = Pick<Ask, 'thread' | 'question' | 'askedAt' | 'ticket' | 'body' | 'options'>
+const shownAsk = ({ thread, question, askedAt, ticket, body, options }: Ask): ShownAsk => ({ thread, question, askedAt, ticket, body, options })
+export const isAsShown = (a: Ask, shown: ShownAsk) => JSON.stringify(shownAsk(a)) === JSON.stringify(shown)
+
+// The open questions, as the cockpit hands them to that page.
+export type ListedAsk = { title: string; ask: ShownAsk }
+export const listedAsks = (asks: readonly Ask[]): ListedAsk[] => asks.map(a => ({ title: a.title, ask: shownAsk(a) }))
+
+// What that page sends back; undefined where it is not that, or no answer.
+export type PhoneReply = { ask: ShownAsk; answer: string }
+export function phoneReplyOf(text: string): PhoneReply | undefined {
+  try {
+    const r = JSON.parse(text) as Partial<PhoneReply> | null
+    return typeof r?.ask?.question === 'string' && typeof r.answer === 'string' && r.answer.trim() !== '' ? { ask: r.ask, answer: r.answer.trim() } : undefined
+  } catch {
+    return undefined
+  }
+}
+
 const cut = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1)}…`)
 
 // What the note on the ticket says of an answer; the record has it whole.
@@ -167,7 +191,7 @@ export function recordOf(a: Ask, project: string): { path: string; text: string 
   const at = a.askedAt ?? a.answeredAt ?? 0
   const iso = new Date(at).toISOString()
   const repo = (project.split('/').at(-1) ?? '').replace(/[^\w.-]/g, '_')
-  const recommended = a.options.find(o => RECOMMENDED.test(o)) ?? null
+  const recommended = recommendedOf(a.options) ?? null
   const answer = a.answer ?? null
   return {
     path: `${iso.slice(0, 7)}/${iso.replace(/[-:.]/g, '')}-${repo}-${a.thread || a.ticket}.json`,

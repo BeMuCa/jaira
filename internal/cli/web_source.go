@@ -6,14 +6,18 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/epic"
+	"github.com/BeMuCa/jaira/core/gitref"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/link"
+	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
@@ -26,21 +30,21 @@ import (
 type webSource struct {
 	mu sync.Mutex
 	s  *ticket.Store
+	// refs carries this board's writes to its remote.
+	refs *refsync.Syncer
 	// pushing is held by a push, which runs outside mu, and by actAsNow while
 	// it renames who acts: the syncer reads Actor while it flushes.
 	pushing sync.Mutex
 }
 
-func newWebSource(s *ticket.Store) *webSource {
+// newWebSource serves the board of s, whose refs y writes.
+func newWebSource(s *ticket.Store, y *refsync.Syncer) *webSource {
 	// The names the syncer prints are looked up afresh each time, as cards()
 	// does, not through the command's peopleList: the server runs for hours,
-	// and a push flushes outside w.mu, so a shared cache would be read and
-	// reset by two goroutines at once.
-	if refs != nil {
-		root := s.Root
-		refs.Name = func(who string) string { return coreidentity.People(root).Canonical(who) }
-	}
-	return &webSource{s: s}
+	// serves other boards beside this one, and a push flushes outside w.mu.
+	root := s.Root
+	y.Name = func(who string) string { return coreidentity.People(root).Canonical(who) }
+	return &webSource{s: s, refs: y}
 }
 
 // actAsNow settles who a write from the page is made as, again for each one:
@@ -49,25 +53,15 @@ func newWebSource(s *ticket.Store) *webSource {
 // the ref syncer, the author of its ref commits included, follow, so one
 // write never carries two names. Called with w.mu held.
 func (w *webSource) actAsNow() {
-	who := identity()
+	who := coreidentity.Current(w.s.Root)
 	if who == w.s.Actor {
 		return // nobody renamed: no need to wait for a push that may be slow
 	}
 	w.pushing.Lock()
 	defer w.pushing.Unlock()
 	w.s.Actor = who
-	if refs != nil {
-		refs.Actor = who
-		refs.Repo.AuthorName = who
-	}
-}
-
-// push is webPush for the page: it holds pushing so actAsNow cannot change
-// who acts under a flush that is reading it.
-func (w *webSource) push() error {
-	w.pushing.Lock()
-	defer w.pushing.Unlock()
-	return webPush()
+	w.refs.Actor = who
+	w.refs.Repo.AuthorName = who
 }
 
 // signoff is the lane whose tickets the epic's progress counts apart: finished,
@@ -83,7 +77,7 @@ func (w *webSource) board() ([]*ticket.Ticket, *link.Index, []*epic.Epic, error)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	epics, err := epic.LoadAll(epicRefs())
+	epics, err := epic.LoadAll(w.refs)
 	if err != nil && !errors.Is(err, epic.ErrNoRefs) {
 		return nil, nil, nil, err
 	}
@@ -318,7 +312,7 @@ func (w *webSource) CreateEpic(raw, title, description string) error {
 	if err != nil {
 		return fmt.Errorf("%w: %v", web.ErrInvalid, err)
 	}
-	_, err = epic.Create(w.s, epicRefs(), name, title, description, nil)
+	_, err = epic.Create(w.s, w.refs, name, title, description, nil)
 	if errors.Is(err, epic.ErrExists) {
 		return fmt.Errorf("epic %s: %w", name, web.ErrExists)
 	}
@@ -344,12 +338,12 @@ func (w *webSource) SetEpic(name string, edit web.EpicEdit) error {
 	if b := edit.Base; b != nil {
 		p.Base = &epic.Fields{Title: b.Title, Description: b.Description, Body: b.Body}
 	}
-	_, _, err := epic.Set(w.s, epicRefs(), name, p)
+	_, _, err := epic.Set(w.s, w.refs, name, p)
 	switch {
 	case errors.Is(err, epic.ErrNotFound):
 		return fmt.Errorf("no epic %s: %w", name, web.ErrNotFound)
 	case errors.Is(err, epic.ErrChanged):
-		return fmt.Errorf("%s was changed since you opened it; open it again to see what it says now: %w", epic.LabelOf(epicRefs(), name), web.ErrConflict)
+		return fmt.Errorf("%s was changed since you opened it; open it again to see what it says now: %w", epic.LabelOf(w.refs, name), web.ErrConflict)
 	case errors.Is(err, epic.ErrNoTitle):
 		return fmt.Errorf("%v: %w", err, web.ErrInvalid)
 	}
@@ -413,15 +407,15 @@ func (w *webSource) load(id string) (*ticket.Ticket, error) {
 // assign is one write of one epic's ref through epic.Assign, the call 'jaira
 // epic add' and 'jaira epic rm' make.
 func (w *webSource) assign(name, id string, add, force bool) error {
-	_, changed, err := epic.Assign(w.s, epicRefs(), name, []string{id}, add, force)
+	_, changed, err := epic.Assign(w.s, w.refs, name, []string{id}, add, force)
 	if errors.Is(err, epic.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("no epic %s: %w", name, web.ErrNotFound)
 	}
 	if errors.Is(err, epic.ErrClosed) {
-		return fmt.Errorf("%s is closed; confirm to put the ticket in anyway: %w", epic.LabelOf(epicRefs(), name), web.ErrConflict)
+		return fmt.Errorf("%s is closed; confirm to put the ticket in anyway: %w", epic.LabelOf(w.refs, name), web.ErrConflict)
 	}
 	if err == nil && !add && len(changed) == 0 {
-		return fmt.Errorf("it is no member of %s, it counts through follows or parent: %w", epic.LabelOf(epicRefs(), name), web.ErrConflict)
+		return fmt.Errorf("it is no member of %s, it counts through follows or parent: %w", epic.LabelOf(w.refs, name), web.ErrConflict)
 	}
 	return err
 }
@@ -438,9 +432,9 @@ func (w *webSource) SetClosed(name string, closed, force bool) error {
 		if ix, _, err = boardIndex(w.s); err != nil {
 			return err
 		}
-		_, _, err = epic.Close(w.s, epicRefs(), name, ix, force)
+		_, _, err = epic.Close(w.s, w.refs, name, ix, force)
 	} else {
-		_, _, err = epic.Reopen(w.s, epicRefs(), name)
+		_, _, err = epic.Reopen(w.s, w.refs, name)
 	}
 	switch {
 	case errors.Is(err, epic.ErrNotFound):
@@ -449,4 +443,56 @@ func (w *webSource) SetClosed(name string, closed, force bool) error {
 		return fmt.Errorf("%v; confirm to close it anyway: %w", err, web.ErrConflict)
 	}
 	return err
+}
+
+// push sends what a drop queued and says whether it reached the remote.
+//
+// refs.Flush alone does not: an unreachable remote is the state the outbox
+// exists for, so Flush answers it with no error and leaves the entry queued,
+// and an entry git refused is a report, not an error. A command prints those
+// reports as warnings (flushRefs); the page has nowhere to print, so every way
+// of not arriving becomes the error it shows as "push failed".
+//
+// It holds pushing so actAsNow cannot change who acts under a flush that is
+// reading it.
+func (w *webSource) push() error {
+	w.pushing.Lock()
+	defer w.pushing.Unlock()
+	reports, err := w.refs.Flush()
+	if err != nil {
+		return err
+	}
+	for _, r := range reports {
+		// What found no network is counted below, once for all of them, and a
+		// refused ticket is no failed push that is retried: refused shows it.
+		gone := r.Outcome == outbox.Rejected && r.Kind == outbox.KindTicket
+		if r.Outcome != outbox.Sent && !gone && !errors.Is(r.Err, gitref.ErrOffline) {
+			_, name := refSubject(r.Kind, r.ID, r.File)
+			if r.Merged {
+				return fmt.Errorf("%s: someone else wrote it first; the change was merged into theirs and goes out with the next send", name)
+			}
+			if r.Err != nil {
+				return fmt.Errorf("%s is %s: %v", name, r.Outcome, r.Err)
+			}
+			return fmt.Errorf("%s is %s", name, r.Outcome)
+		}
+	}
+	if queued, err := w.refs.Box.List(); err == nil && len(queued) > 0 {
+		return fmt.Errorf("the remote was not reached; %d change(s) wait to be sent", len(queued))
+	}
+	return nil
+}
+
+// refused is what the page shows of the refused writes on file. It only shows
+// them: a page nobody looks at has told nobody, so they stay on file until a
+// command has printed them or a fetch has taken the other version in.
+func (w *webSource) refused() []string {
+	var out []string
+	for _, l := range w.refs.LostRaces() {
+		if l.Unsent() {
+			_, text := lostLine(l.Report, w.s)
+			out = append(out, strings.TrimPrefix(text, "jaira: "))
+		}
+	}
+	return out
 }

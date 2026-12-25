@@ -37,6 +37,8 @@ type Device struct {
 	Origin  string
 	Site    string
 	Flags   byte
+	// Project is the one whose page is open.
+	Project string
 }
 
 // New is a phone nobody registered yet, with a page of host open.
@@ -100,8 +102,22 @@ func (d *Device) Open(expires time.Time) phone.Session {
 
 // Sign is an Execute pressed in session s.
 func (d *Device) Sign(s phone.Session, v phone.Decision) phone.Signed {
+	return d.sign(s, "jaira-decision-v2", v)
+}
+
+// Ask is a button pressed in session s that a cockpit answers.
+func (d *Device) Ask(s phone.Session, v phone.Ask) phone.Signed {
+	return d.sign(s, "jaira-ask-v2", v)
+}
+
+// Look is the page of session s asking for its answers.
+func (d *Device) Look(s phone.Session, v phone.Look) phone.Signed {
+	return d.sign(s, "jaira-look-v2", v)
+}
+
+func (d *Device) sign(s phone.Session, as string, v any) phone.Signed {
 	payload, _ := json.Marshal(v)
-	r, x, err := ecdsa.Sign(rand.Reader, d.Session, digest("jaira-decision-v1\n"+string(payload)))
+	r, x, err := ecdsa.Sign(rand.Reader, d.Session, digest(as+"\n"+d.Project+"\n"+string(payload)))
 	if err != nil {
 		d.t.Fatal(err)
 	}

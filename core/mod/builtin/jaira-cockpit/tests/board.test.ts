@@ -5,6 +5,8 @@ import { HAIKU_RULES, MESSAGE_BYTES } from '../hooks/haiku.ts'
 import { reportLine } from '../hooks/digest.ts'
 import { register } from '../hooks/register.tsx'
 import { durationOf, prsOf, stoneSize } from '../hooks/overview.ts'
+import { heldLabel } from '../hooks/filter.ts'
+import { overviewWords } from '../hooks/texts.ts'
 import { ANSWERED_MS, answer as answerThread, askKey, answerLine, asksOf, asksTranslatePrompt, classifyPrompt, file, moved, parseFiling, recent, settled, titled, untitled, watched, whenOf, type Filing, type Thread } from '../hooks/threads.ts'
 
 // A world beneath the plugin: a repository at /repo with a board, jaira, git
@@ -31,6 +33,10 @@ type World = {
   // out once by 'jaira web decisions take'.
   phones?: number
   decisions?: unknown[]
+  // What the page on a phone asks for, each handed out once by 'jaira web
+  // asks take'; answerFits: 'asks done' with a longer answer fails.
+  phoneAsks?: unknown[]
+  answerFits?: number
   tabs: { tab_id: string; label: string; agent_status?: string }[]
   // The old worker's pane went away after the tab list was read.
   paneGone: boolean
@@ -74,6 +80,8 @@ type World = {
   // The Explain-on-one-note calls, and what each answers; undefined: no
   // answer.
   reasonPrompts: string[]
+  // The timeout each of these calls carried.
+  reasonTimeouts: (number | undefined)[]
   reason?: string
   // What `jaira show --json` adds for a ticket beyond its body and lane, and
   // what `git log --format=%h --name-only --grep=<id>` prints.
@@ -124,6 +132,8 @@ type World = {
   dodHangs?: string
   // Any other command that gives none: its argv in one line.
   hangs?: RegExp
+  // `jaira whoami` fails.
+  whoamiFails?: boolean
   // What `jaira whoami --json` says; undefined: it says nothing.
   me?: { identity: string; aliases: string[] }
   // The ticket bodies `jaira show --json` gives, by id.
@@ -183,6 +193,10 @@ type World = {
   dryRunExit: number
   // The terminal has no room for a pane: $.ui.open places nothing.
   noRoom?: boolean
+  // Handles jaira knows no ticket of.
+  showNone?: string[]
+  // When set, every git fetch waits here until the test lets it go.
+  heldFetches?: (() => void)[]
   // When set, every `jaira pr` waits here until the test lets it go.
   heldPrs?: (() => void)[]
   // When set, every `herdr tab list` waits here until the test lets it go.
@@ -297,6 +311,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     modelCalls: 0,
     prompts: [],
     reasonPrompts: [],
+    reasonTimeouts: [],
     shows: {},
     idLog: '',
     filled: [],
@@ -443,9 +458,10 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     return { value: undefined }
   })
   on('process.run', async ($, e) => {
-    w.ran.push([...e.argv, `@${e.init?.cwd ?? ''}`])
+    w.ran.push([...e.argv.map(x => (x === '--answer=-' ? `--answer=${e.init?.stdin}` : x)), `@${e.init?.cwd ?? ''}`])
     if (e.argv[0] === 'jaira' && e.argv[1] === 'show') w.onShow?.()
     if (w.held && e.argv[0] === 'jaira' && e.argv[1] === 'move') await new Promise<void>(go => w.held!.push(go))
+    if (w.heldFetches && e.argv[0] === 'git' && e.argv[1] === 'fetch') await new Promise<void>(go => w.heldFetches!.push(go))
     if (w.heldPrs && e.argv[0] === 'jaira' && e.argv[1] === 'pr') await new Promise<void>(go => w.heldPrs!.push(go))
     if (w.heldTabs && e.argv[1] === 'tab' && e.argv[2] === 'list') await new Promise<void>(go => w.heldTabs!.push(go))
     if (w.heldSpawn && e.argv[0] === 'bash' && e.argv[1] === SPAWN) await new Promise<void>(go => w.heldSpawn!.push(go))
@@ -544,22 +560,28 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       return { value: { exitCode: 1, stdout: '', stderr: 'jaira: ticket file is locked', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (cmd === 'jaira' && args[0] === 'dod' && args[2] === w.dodFails) return { value: { exitCode: 3, stdout: '', stderr: 'jaira: the board is locked', isStdoutTruncated: false, isStderrTruncated: false } }
-    if (cmd === 'jaira' && args[0] === 'web' && args[2] === 'take') return ok(JSON.stringify({ phones: w.phones ?? 0, decision: w.decisions?.shift() ?? null }))
+    if (cmd === 'jaira' && args[0] === 'web' && args[1] === 'asks' && args[2] === 'take') return ok(JSON.stringify({ ask: w.phoneAsks?.shift() ?? null, decision_waits: (w.decisions?.length ?? 0) > 0 }))
+    if (cmd === 'jaira' && args[0] === 'web' && args[1] === 'asks' && (e.init?.stdin ?? '').length > (w.answerFits ?? Infinity)) throw new Error('refused')
+    if (cmd === 'jaira' && args[0] === 'web' && args[2] === 'take') return ok(JSON.stringify({ phones: w.phones ?? 0, decision: w.decisions?.shift() ?? null, page_open_file: PAGE_OPEN }))
+    if (cmd === 'jaira' && args[0] === 'whoami' && w.whoamiFails) return refuse('jaira: timed out')
     if (cmd === 'jaira' && args[0] === 'whoami') return ok(w.me === undefined ? '' : JSON.stringify(w.me))
     if (cmd === 'jaira' && args[0] === 'show' && args.includes('--brief')) {
       const id = args[1]!
       return ok((w.warns ? `${OLDER}\n` : '') + JSON.stringify({ id, ...(id in w.hunts ? { bughunt: w.hunts[id] } : {}) }))
     }
+    // As jaira prints it, its note about an older board first.
+    if (cmd === 'jaira' && args[0] === 'show' && w.showNone?.includes(args[1]!)) return { value: { exitCode: 5, stdout: '', stderr: `jaira: this board was set up by an older version of jaira\n${JSON.stringify({ error: { code: 5, message: `ticket: not found: ${args[1]}`, reason: 'not_found' } }, null, 2)}\n`, isStdoutTruncated: false, isStderrTruncated: false } }
     if (cmd === 'jaira' && args[0] === 'show' && w.showFails?.[args[1]!] !== undefined) return { value: { ...refuse(w.showFails[args[1]!]!.stderr).value, exitCode: w.showFails[args[1]!]!.exitCode } }
     if (cmd === 'jaira' && args[0] === 'show' && w.showExit?.[args[1]!] !== undefined) {
       return { value: { exitCode: w.showExit[args[1]!]!, stdout: '', stderr: 'jaira: show failed', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (cmd === 'jaira' && args[0] === 'show') {
-      const status = (w.tickets.find(x => (x as { handle: string }).handle === args[1]) as { status?: string } | undefined)?.status
+      const row = w.tickets.find(x => (x as { handle: string }).handle === args[1]) as { status?: string } | undefined
+      const status = row?.status
       const isListed = [w, ...Object.values(w.boards)].some(b => b.tickets.some(x => (x as { handle: string }).handle === args[1]))
       const disk = args[1] === (w.diskId ?? 'MG677R') ? w.disk[here] : undefined
       const file = disk === 'ref-only' ? {} : { path: `${e.init?.cwd ?? ''}/.jaira/tickets/01${args[1]}-cache-key.md` }
-      return ok((w.warns ? `${OLDER}\n` : '') + JSON.stringify({ handle: args[1], filed_away: isListed ? '' : `/repo/.jaira/logbook/x/01M21PJ9TQZGG6XTHCPA${args[1]}-x.md`, body: w.bodies[args[1]!] ?? '', ...(status !== undefined ? { status, board: '' } : {}), ...w.shows[args[1]!], 'on-ref-only': disk === 'ref-only', 'behind-ref': disk === 'behind', ...file }))
+      return ok((w.warns ? `${OLDER}\n` : '') + JSON.stringify({ ...row, handle: args[1], filed_away: isListed ? '' : `/repo/.jaira/logbook/x/01M21PJ9TQZGG6XTHCPA${args[1]}-x.md`, body: w.bodies[args[1]!] ?? '', ...(status !== undefined ? { status, board: '' } : {}), ...w.shows[args[1]!], 'on-ref-only': disk === 'ref-only', 'behind-ref': disk === 'behind', ...file }))
     }
     if (cmd === 'git' && args[0] === 'rev-parse' && args[1] === '--abbrev-ref') return w.originHead === undefined ? { value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } } : ok(`${w.originHead}\n`)
     if (cmd === 'git' && args[0] === 'rev-parse') return ok('/repo/.git\n')
@@ -653,6 +675,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     // and never held: the counts and the holds below are Translate's.
     if (prompt.startsWith('A person decides whether to accept')) {
       w.reasonPrompts.push(prompt)
+      w.reasonTimeouts.push((e as { timeoutMs?: number }).timeoutMs)
       return (w.reason === undefined ? { value: { isAnswered: false } } : { value: { isAnswered: true, text: w.reason, usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } }) as never
     }
     w.modelCalls++
@@ -668,6 +691,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
 }
 
 // A Log line's start: its kind's sign, the clock and two spaces; `$1` keeps the sign.
+const PAGE_OPEN = '/state/phone/page.json'
 const LOG_LINE = /^(\p{Emoji_Presentation}) \d\d:\d\d {2}/u
 const BAND = { plugin: 'jaira-cockpit', surface: 'terminal', component: 'AbovePrompt', props: { hasSurvey: false, isWorking: false, maxRows: 20, bodyColumns: 120, scroll: { offset: 0, bodyRows: 20 }, view: {} } } as const
 
@@ -795,6 +819,15 @@ async function sessionLine(ui: { findAll: (q: { type: string }) => Promise<{ tex
 
 const ran = (w: World, ...prefix: string[]) => w.ran.filter(r => prefix.every((p, i) => r[i] === p))
 
+// The --outcome a phone gets beside the text, as kind and notes: 'givenBack
+// noWorker'. A refusal without one reads as unclear on the page.
+const outcomeOf = (r: readonly string[]): { came?: string } => {
+  const flag = r.find(x => x.startsWith('--outcome='))
+  if (flag === undefined) return r.includes('--ok') ? {} : { came: 'MISSING' }
+  const o = JSON.parse(flag.slice(10)) as { kind: string; notes?: { kind: string }[] }
+  return { came: [o.kind, ...(o.notes ?? []).map(n => n.kind)].join(' ') }
+}
+
 describe('waiting for you', () => {
   test('the band lists the tickets in a person\'s lanes, with their verdict', async ($, on) => {
     world(on)
@@ -829,7 +862,7 @@ describe('waiting for you', () => {
       expect(row?.children.length).toBe(1)
     }
     expect(await band.find({ text: /ignores the branch|a test is missing|keep the old key/ })).toBeUndefined()
-    expect(await band.find({ type: 'Text', text: 'MG677R | signoff | DoD ✓ | bughunt ✓ | 1 blocker | 2 notes | review of round 2 | ? ' })).toBeDefined()
+    expect(await band.find({ type: 'Text', text: 'MG677R | signoff | DoD ✓ | bughunt ✓ | 1 blocker | 2 notes | review of pass 2 | ? ' })).toBeDefined()
     // No hunt finished is a cross; a jaira that does not say, or a ticket
     // with no dod_complete, a '?'.
     expect(await band.find({ type: 'Text', text: 'AB12CD | signoff | DoD ✗ | bughunt ✗ | 0 blockers | 0 notes ' })).toBeDefined()
@@ -843,9 +876,10 @@ describe('waiting for you', () => {
     expect(colours).toContain('"color":"error"')
     // Everything left out of the row is in the Verdict pane, the goal on top.
     const { texts } = await verdictOf($, band, 'MG677R')
-    // The light comes first, before the title: red for the blocker, the
-    // other reasons counted.
-    expect(texts[0]).toBe('● red: 1 blocker in the review (+4 more)')
+    // The ticket and its round come first, then the light: red for the
+    // blocker, the other reasons counted.
+    expect(texts[0]).toBe('MG677R · round 1')
+    expect(texts.find(x => x.startsWith('●'))).toBe('● red: 1 blocker in the review (+4 more)')
     const title = texts.indexOf('cache key')
     expect(title).toBeGreaterThan(0)
     expect(texts.slice(title, title + 2)).toEqual(['cache key', '┃ Goal: Two branches never share a cache entry.'])
@@ -853,7 +887,7 @@ describe('waiting for you', () => {
       expect(texts).toContain(text)
     }
     expect(texts.some(x => x.endsWith(`review: ${verdict}`))).toBe(true)
-    expect(texts.some(x => /review of round 2, changed since/.test(x))).toBe(true)
+    expect(texts.some(x => /review of pass 2, changed since/.test(x))).toBe(true)
   })
 
   test('a hunt\'s fail is a red cross only in a checkout that holds the hunt\'s commit', async ($, on) => {
@@ -879,7 +913,7 @@ describe('waiting for you', () => {
     w.tickets = [{ ...SIGNOFF, round: 3, review_round: 2, review: { verdict: 'back to in-progress: gap 1', gaps: 'removed a helper' } }]
     await startSession($)
     const band = await $.ui.mount(BAND)
-    expect(await band.find({ type: 'Text', text: /MG677R \| signoff \| .*\? blockers \| \? notes \| review of round 2/ })).toBeDefined()
+    expect(await band.find({ type: 'Text', text: /MG677R \| signoff \| .*\? blockers \| \? notes \| review of pass 2/ })).toBeDefined()
     const { texts } = await verdictOf($, band, 'MG677R')
     expect(texts).toContain('The notes of that review were not kept: a later lane rewrote them.')
     expect(texts.some(x => /removed a helper/.test(x))).toBe(false)
@@ -1386,8 +1420,10 @@ describe('waiting for you', () => {
     const w = world(on, { herdr: true })
     await startSession($)
     // The band counts a day from the clock beneath; reports carry the wall's.
+    w.noRoom = true
     const { text } = await $.command.run({ command: 'cockpit', args: 'report', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
     expect(text).toContain('No agent reports')
+    w.noRoom = false
     await $.session.receive({ origin: { kind: 'peer' } as never, text: 'T8QS1Y: testing done. Waiting: bug hunt agent.' })
     expect(w.submitted).toEqual([])
     const ui = await $.ui.render(BAND)
@@ -1412,7 +1448,8 @@ describe('waiting for you', () => {
       if (shown === 1) await ui.press({ key: 'held-more' })
       await ui.unmount()
     }
-    expect(w.opened.at(-1)).toMatchObject({ id: 'cockpit-ticket', title: 'Reports' })
+    expect(w.opened.at(-1)).toMatchObject({ id: 'cockpit-overview' })
+    expect(await (await $.ui.mount(OVERVIEW)).find({ key: 'reports-AA11AA' })).toBeDefined()
   })
 
   // DWWQMQ: what the rules leave unclear, Haiku reads - once the person's settings say so.
@@ -1433,6 +1470,7 @@ describe('waiting for you', () => {
     const { model, system, prompt, tools, from, maxTokens, timeoutMs } = w.haikuAsked[0]!
     expect([model, system, prompt, tools, from, maxTokens, timeoutMs]).toEqual(['haiku', HAIKU_RULES, `<message>\n${UNCLEAR}\n</message>`, undefined, undefined, 16, 10_000])
     expect(JSON.stringify(await $.ui.render(BAND))).toContain('T8QS1Y 2 (1 by rule, 1 by Haiku)')
+    w.noRoom = true
     const { text } = await $.command.run({ command: 'cockpit', args: 'report T8QS1Y', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
     expect(text).toContain('held back by claude-haiku-5-5')
     expect(text).toContain('held back by rule')
@@ -1510,6 +1548,7 @@ describe('waiting for you', () => {
     await receive($, 'T8QS1Y: testing done. Waiting: bug hunt agent.')
     answer!()
     await slow
+    w.noRoom = true
     const { text } = await $.command.run({ command: 'cockpit', args: 'report T8QS1Y', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
     expect(text!.indexOf('testing done')).toBeLessThan(text!.indexOf('step 3 of 5'))
   })
@@ -1952,10 +1991,10 @@ describe('waiting for you', () => {
     const band = await $.ui.mount(BAND)
     for (const id of ['OLD123', 'NEW456', 'BLK789']) expect(await band.find({ key: `acceptance-${id}` })).toBeDefined()
     // The row marks it; the Acceptance pane says it whole.
-    expect(await band.find({ type: 'Text', text: /OLD123 \| signoff \| .*review of round 1/ })).toBeDefined()
-    expect(await band.find({ type: 'Text', text: /BLK789 \| signoff \| .*review of round 7/ })).toBeDefined()
-    expect(await band.find({ type: 'Text', text: /review of round 2/ })).toBeUndefined()
-    expect(await (await verdictOf($, band, 'OLD123')).find({ type: 'Text', text: /review of round 1, changed since/ })).toBeDefined()
+    expect(await band.find({ type: 'Text', text: /OLD123 \| signoff \| .*review of pass 1/ })).toBeDefined()
+    expect(await band.find({ type: 'Text', text: /BLK789 \| signoff \| .*review of pass 7/ })).toBeDefined()
+    expect(await band.find({ type: 'Text', text: /review of pass 2/ })).toBeUndefined()
+    expect(await (await verdictOf($, band, 'OLD123')).find({ type: 'Text', text: /review of pass 1, changed since/ })).toBeDefined()
     expect(await (await verdictOf($, band, 'NEW456')).find({ type: 'Text', text: /changed since/ })).toBeUndefined()
   })
 
@@ -2067,10 +2106,12 @@ describe('waiting for you', () => {
     const pane = await $.ui.mount(ACCEPT('Acceptance of MG677R'))
     const texts = (await pane.findAll({ type: 'Text' })).map(x => x.text)
     expect(texts.some(x => x.endsWith(`review: ${long}`))).toBe(true)
-    // It starts with the light, then what the ticket is for. No hunt was
-    // read for this ticket: nobody can tell, so yellow.
-    expect(texts[0]).toBe('● yellow: bughunt unknown')
-    expect(texts.filter(x => !x.startsWith('●'))[0]).toBe('cache key')
+    // It starts with the ticket and its round, then the light, then what the
+    // ticket is for. No hunt was read for this ticket: nobody can tell, so
+    // yellow.
+    expect(texts.find(x => x.startsWith('●'))).toBe('● yellow: bughunt unknown')
+    expect(texts.filter(x => !x.startsWith('●') && !x.startsWith('MG677R'))[0]).toBe('cache key')
+    expect(texts[0]).toBe('MG677R · round 1')
   })
 
   test('the Explain tab closes once its explanation is on the ticket, not on an older one', async ($, on) => {
@@ -2165,6 +2206,23 @@ describe('waiting for you', () => {
     expect(await headLine($)).toBe('0 worker | 0 review | 2 waiting for you | 5h 34%')
     await (await $.ui.mount(BAND)).press({ key: 'overview' })
     expect(await (await $.ui.mount(OVERVIEW)).find({ key: 'overview-theirs' })).toBeUndefined()
+  })
+
+  test('a jaira whoami that failed is asked again, one that answered is not', async ($, on) => {
+    const w = world(on)
+    w.me = { identity: 'Alex', aliases: [] }
+    w.whoamiFails = true
+    w.tickets = [{ ...SIGNOFF, assignee: 'Berk' }, HUMAN]
+    await startSession($)
+    expect(await headLine($)).toBe('0 worker | 0 review | 2 waiting for you | 5h 34%')
+    w.whoamiFails = false
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    expect((await (await $.ui.mount(OVERVIEW)).find({ key: 'overview-theirs' }))?.props.label).toBe('1 waiting for Berk')
+    await w.clock.advance(60_000)
+    expect(await headLine($)).toBe('0 worker | 0 review | 1 waiting for you | 5h 34%')
+    const asked = ran(w, 'jaira', 'whoami').length
+    await w.clock.advance(5 * 60_000)
+    expect(ran(w, 'jaira', 'whoami')).toHaveLength(asked)
   })
 
   test('+N more opens every waiting ticket with its buttons, and show fewer closes them again', async ($, on) => {
@@ -2737,17 +2795,17 @@ describe('the head of every pane', () => {
   }
 
   test('Overview: the tabs and Close on one line that fits 80 columns', async ($, on) => {
-    const w = world(on)
+    const w = world(on, { store: { 'report:/repo:MG677R': Array.from({ length: 240 }, (_, i) => ({ at: '2026-12-23T09:00:00.000Z', origin: 'peer', session: 's1', text: `r${i}` })) } })
     w.tickets = [{ ...WORKING, assignee: 'Alex', updated_at: ago(0.1) }]
     await startSession($)
     await (await $.ui.mount(BAND)).press({ key: 'overview' })
     const pane = await $.ui.mount(OVERVIEW)
     const { left, width } = await headOf(pane, 'overview-top-row')
-    expect(left).toEqual(['Queue', 'Log', 'Workers', 'Reports'])
+    expect(left).toEqual(['Queue', 'Log', 'Workers', 'Reports (240)'])
     expect(width).toBeLessThanOrEqual(80)
   })
 
-  test('Verdict, Give back, Explanation, Message and the ticket pane: Close at the right of a one-line head, first', async ($, on) => {
+  test('Verdict, Give back, Explanation and Message: Close at the right of a one-line head, first', async ($, on) => {
     const w = world(on)
     w.bodies.MG677R = ['## Progress', '', '- **2026-10-12 15:00 · Alex** — explain: The key leaves out the branch.'].join('\n')
     await startSession($)
@@ -2763,16 +2821,12 @@ describe('the head of every pane', () => {
         await (await pressAccept($, band, 'MG677R', w)).unmount()
         return $.ui.mount(MESSAGE('Accept MG677R failed')) as never
       }, 'cockpit-message'],
-      ['ticket', async () => {
-        await $.command.run(typed('ticket MG677R'))
-        return $.ui.mount({ plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-ticket', props: { title: 'Ticket MG677R', isFocused: false, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} } } as never) as never
-      }, 'cockpit-ticket'],
     ]
     for (const [name, open, id] of panes) {
       const pane = await open()
       await first(pane as never, `${name}-head`)
       const { left, width } = await headOf(pane as never, `${name}-head`)
-      expect(left).toEqual(name === 'ticket' ? ['Back to list'] : [])
+      expect(left).toEqual([])
       expect(width).toBeLessThanOrEqual(80)
       await pane.press({ key: `${name}-close` })
       expect(w.closed.at(-1)).toBe(id)
@@ -4098,6 +4152,8 @@ describe('what a press costs the teamlead', () => {
   test('a report call that prints the press tells of it; one that does not leaves the word to the next message', async ($, on) => {
     const w = world(on, { herdr: true })
     await press($, w)
+    // No room for the pane: the call prints.
+    w.noRoom = true
     expect((await $.command.run(REPORT('report MG677R'))).text).toContain(LINE)
     await $.prompt.submit({ text: 'eins', ...PERSON })
     expect(w.contexts.at(-1)).toEqual([])
@@ -4143,6 +4199,7 @@ describe('what a press costs the teamlead', () => {
     expect(w.contexts).toEqual([[`${ASIDE}; interim reports held back (/cockpit report <id>): T8QS1Y 1`]])
     await $.prompt.submit({ text: 'weiter', ...PERSON })
     expect(w.contexts.at(-1)).toEqual([])
+    w.noRoom = true
     const { text } = await $.command.run({ command: 'cockpit', args: 'report MG677R', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
     expect(text).toContain(LINE)
   })
@@ -4315,6 +4372,7 @@ describe('a ticket that waits for somebody', () => {
     await receive($, INTERIM)
     w.storeRefuses = 'report:'
     expect((await receive($, 'T8QS1Y: critique done. Waiting: bug hunt agent.')).text).toContain('critique done')
+    w.noRoom = true
     const { text } = await $.command.run({ command: 'cockpit', args: 'report T8QS1Y all', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
     expect(text).toContain(INTERIM)
   })
@@ -4702,13 +4760,48 @@ describe('the workers of the board', () => {
     expect(text).toContain("MG677R · signoff · worker · context 80k of 1000k · cache cold · next round: new worker (old worker's prompt cache cold for 10 min)")
   })
 
+  test('the record names the ticket from the start line on, and the next one after another start', async ($, on) => {
+    const w = world(on, { herdr: true })
+    await startSession($)
+    const ticket = () => (w.store.get('session:abcdef12') as { ticket: string; role: string } | undefined)
+    const start = (line: string) => $.prompt.submit({ text: line, origin: { kind: 'composer' }, wait: false })
+    await start('/jaira-worker K7P2QX')
+    expect(ticket()).toMatchObject({ ticket: 'K7P2QX', role: 'worker' })
+    // One lane of the same ticket leaves it the worker's.
+    await start('/jaira-role-lane K7P2QX critique')
+    await answer($, 'done')
+    expect(ticket()).toMatchObject({ ticket: 'K7P2QX', role: 'worker' })
+    // Words shaped like a ticket that are none change nothing.
+    w.showNone = ['RESTED']
+    await start('/jaira-worker rested, go on')
+    expect(ticket()).toMatchObject({ ticket: 'K7P2QX', role: 'worker' })
+    // Without an answer from jaira the session keeps what it carries.
+    w.showExit = { T8QS1Y: 1 }
+    await start('/jaira-worker T8QS1Y')
+    expect(ticket()).toMatchObject({ ticket: 'K7P2QX', role: 'worker' })
+    w.showExit = {}
+    await start('/jaira-worker T8QS1Y')
+    expect(ticket()).toMatchObject({ ticket: 'T8QS1Y', role: 'worker' })
+    await start('/jaira-role-lane MG677R critique')
+    await start('/jaira-role-lane MG677R testing')
+    expect(ticket()).toMatchObject({ ticket: 'MG677R', role: 'lane', lane: 'testing' })
+  })
+
+  test('the first start line counts, also where jaira knows no such ticket', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.showNone = ['K7P2QX']
+    await startSession($)
+    await $.prompt.submit({ text: '/jaira-worker K7P2QX', origin: { kind: 'composer' }, wait: false })
+    expect(w.store.get('session:abcdef12')).toMatchObject({ ticket: 'K7P2QX', role: 'worker' })
+  })
+
   test('a worker writes the board it belongs to and its window into its record', async ($, on) => {
     const w = world(on, { herdr: true })
     await startSession($)
     await $.prompt.submit({ text: '/jaira-worker MG677R --parent jaira-4c', origin: { kind: 'composer' }, wait: false })
     w.usage.tokens = 50_000
     await answer($, 'done')
-    expect(w.store.get('session:abcdef12')).toMatchObject({ repo: '/repo', window: 1_000_000, tokens: 50_000 })
+    expect(w.store.get('session:abcdef12')).toMatchObject({ address: 'uds:/tmp/cc-socks-1000/77.sock', repo: '/repo', window: 1_000_000, tokens: 50_000 })
     // Asked from inside its own turn, it sees itself first.
     expect(String((await $.tool.call({ tool: 'mcp__jaira-cockpit__workers' })).result).split('\n')[0]).toBe(
       'this session: context 50k of 1000k, cache warm while it works and 60 min after its last answer',
@@ -6170,42 +6263,43 @@ describe('metrics and the pane', () => {
     w.files.set('/home/a/.jaira/metrics.csv', 'arm,ticket,run,lane,input_tokens,cache_write_tokens,cache_read_tokens,output_tokens,cost_eq,peak_context,duration_ms,tool_uses,loops,verdict\nworker,MG677R,s1,worker,10,20,30,40,38,90000,600000,12,,\n')
     await $.session.receive({ origin: { kind: 'peer' }, text: 'Ticket MG677R: review -> signoff, review-verdict="approve"' })
     await $.command.run(typed('ticket mg677r'))
-    const pane = await $.ui.mount({ plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-ticket', props: { title: 'Ticket MG677R', isFocused: false, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} } } as never)
+    const pane = await $.ui.mount({ plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-overview', props: { title: 'Board overview', isFocused: false, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} } } as never)
     expect(await pane.find({ type: 'Text', text: /signoff · approve mit Vorbehalt/ })).toBeDefined()
     expect(await pane.find({ type: 'Text', text: 'Ticket MG677R: review -> signoff, review-verdict="approve"' })).toBeDefined()
     expect(await pane.find({ type: 'Text', text: 'worker · cost_eq 38 · peak 90k · 10 min · 12 tools' })).toBeDefined()
   })
 
   test('/cockpit ticket reads the reports: the next report has nothing new, a later one is new', async ($, on) => {
-    world(on)
+    const w = world(on)
     await startSession($)
     await $.session.receive({ origin: { kind: 'peer' }, text: 'Ticket MG677R: review -> signoff, review-verdict="approve"' })
     await $.command.run(typed('ticket MG677R'))
-    const pane = await $.ui.mount({ plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-ticket', props: { title: 'Ticket MG677R', isFocused: false, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} } } as never)
+    const pane = await $.ui.mount({ plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-overview', props: { title: 'Board overview', isFocused: false, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} } } as never)
     expect(await pane.find({ type: 'Text', text: 'Ticket MG677R: review -> signoff, review-verdict="approve"' })).toBeDefined()
+    w.noRoom = true
     expect((await $.command.run(typed('report MG677R'))).text).toStartWith('Nothing new for MG677R')
     await $.session.receive({ origin: { kind: 'peer' }, text: `Ticket MG677R: signoff -> review.\n${'It reads the header once. '.repeat(20)}\nIt goes on.` })
     expect((await $.command.run(typed('report MG677R'))).text).toContain('signoff -> review')
   })
 })
 
-// DY4JXP: the Reports window, opened from the Overview.
-const REPORTS = { plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-ticket', props: { title: 'Reports', isFocused: true, bodyColumns: 100, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as never
+// DY4JXP, WNVF8M: the Reports tab of the Overview.
+const REPORTS = { plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-overview', props: { title: 'Board overview', isFocused: true, bodyColumns: 100, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as never
 
-describe('the Reports window (DY4JXP)', () => {
+describe('the Reports tab (DY4JXP, WNVF8M)', () => {
   const SETTINGS = '/home/a/.jaira/settings.json'
   type Kept = { brief?: string; at: string; origin: string; session: string; text: string; seen?: boolean; held?: boolean; translated?: { language: string; text: string } }
   const kept = (minute: number, text: string, more: Partial<Kept> = {}): Kept => ({ at: `2026-12-23T09:${String(minute).padStart(2, '0')}:00.000Z`, origin: 'peer', session: 's1', text, ...more })
   const KEY = (id: string) => `report:/repo:${id}`
   const reportsOf = (w: World, id: string) => w.store.get(KEY(id)) as Kept[]
-  const labels = async (pane: { findAll: (q: { type: 'Button' }) => Promise<{ props: Record<string, unknown> }[]> }) => (await pane.findAll({ type: 'Button' })).map(b => b.props.label)
+  const labels = async (pane: { findAll: (q: { type: 'Button' }) => Promise<{ props: Record<string, unknown> }[]> }) => (await pane.findAll({ type: 'Button' })).map(b => b.props.label as string).filter(l => !/^(Queue|Log|Workers|Close|Reports.*)$/.test(l))
   const text = async (pane: { find: (q: { type: 'Box' }) => Promise<{ text: string } | undefined> }) => (await pane.find({ type: 'Box' }))!.text
   const said = (x: string) => JSON.stringify([x])
   async function open($: Test$) {
     await startSession($)
     await (await $.ui.mount(BAND)).press({ key: 'overview' })
     const overview = await $.ui.mount(OVERVIEW)
-    await overview.press({ key: 'overview-reports' })
+    await overview.press({ key: 'overview-tab-reports' })
     await overview.unmount()
     return $.ui.mount(REPORTS)
   }
@@ -6214,26 +6308,107 @@ describe('the Reports window (DY4JXP)', () => {
     [KEY('K7P2QX')]: [kept(20, 'second', { held: true, seen: true })],
   }
 
-  test('the button is there with nothing kept, on every tab and on a board that cannot be read', async ($, on) => {
+  const tabOf = async (pane: { find: (q: { key: string }) => Promise<{ props: Record<string, unknown> } | undefined> }) => (await pane.find({ key: 'overview-tab-reports' }))!.props
+
+  test('it is a tab like the others: same place, the open one marked, no second window', async ($, on) => {
+    const w = world(on, { store: TWO })
+    const pane = await open($)
+    expect(w.opened.map(o => o.id)).toEqual(['cockpit-overview'])
+    expect(await tabOf(pane)).toMatchObject({ label: 'Reports (1)', variant: 'primary', dimColor: false })
+    for (const tab of ['log', 'workers', 'queue']) {
+      await pane.press({ key: `overview-tab-${tab}` })
+      expect(await tabOf(pane)).toMatchObject({ label: 'Reports (1)', dimColor: true })
+      expect(await pane.find({ key: 'reports-MG677R' })).toBeUndefined()
+    }
+    await pane.press({ key: 'overview-tab-reports' })
+    await pane.press({ key: 'reports-MG677R' })
+    expect((await tabOf(pane)).label).toBe('Reports')
+    // Pressed on a ticket's reports it leads back to the list.
+    await pane.press({ key: 'overview-tab-reports' })
+    expect(await labels(pane)).toEqual(['All reports', 'MG677R', 'K7P2QX'])
+    expect(w.opened).toHaveLength(1)
+  })
+
+  test('a tab chosen while the board is read again stands', async ($, on) => {
+    const w = world(on, { store: TWO })
+    const pane = await open($)
+    await pane.press({ key: 'overview-tab-queue' })
+    const again = (await $.ui.mount(BAND)).press({ key: 'overview' })
+    await pane.press({ key: 'overview-tab-log' })
+    await again
+    await w.clock.settle()
+    expect((await pane.find({ key: 'overview-tab-log' }))?.props.variant).toBe('primary')
+    // And so does a ticket's reports, opened from elsewhere before the press.
+    await $.command.run(typed('report MG677R'))
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    expect(await text(pane)).toContain('third, line one')
+  })
+
+  test('a session that carries a ticket finds its board: the other tabs show it', async ($, on) => {
+    const w = world(on, { herdr: true, store: TWO })
+    await startSession($)
+    await $.prompt.submit({ text: '/jaira-worker MG677R', origin: { kind: 'composer' }, wait: false })
+    await $.command.run(typed('report MG677R'))
+    await w.clock.settle()
+    const pane = await $.ui.mount(REPORTS)
+    await pane.press({ key: 'overview-tab-queue' })
+    expect(await text(pane)).not.toContain('No jaira board here.')
+    expect(await text(pane)).not.toContain('could not be read')
+  })
+
+  test('nothing kept, and a board that cannot be read: the tab is there all the same', async ($, on) => {
     const w = world(on)
     const pane = await open($)
-    expect(w.opened.at(-1)).toEqual({ id: 'cockpit-ticket', title: 'Reports', focus: true })
     expect(await text(pane)).toContain('No agent reports kept for this project yet.')
-    expect(await labels(pane)).toEqual(['Close'])
-    const overview = await $.ui.mount(OVERVIEW)
-    for (const tab of ['log', 'workers', 'queue']) {
-      await overview.press({ key: `overview-tab-${tab}` })
-      expect(await overview.find({ key: 'overview-reports' })).toBeDefined()
-    }
     w.listFails = true
     await (await $.ui.mount(BAND)).press({ key: 'overview' })
-    expect(await overview.find({ key: 'overview-reports' })).toBeDefined()
+    expect(await text(pane)).toContain('No agent reports kept for this project yet.')
+    await pane.press({ key: 'overview-tab-queue' })
+    expect(await text(pane)).toContain('The board could not be read')
+    await pane.press({ key: 'overview-tab-reports' })
+    expect(await text(pane)).toContain('No agent reports kept for this project yet.')
+  })
+
+  test('without a board /cockpit report opens the tab too, and the others say there is none', async ($, on) => {
+    world(on, { board: false, store: TWO })
+    await startSession($)
+    expect((await $.command.run(typed('report mg677r'))).text).toBe('Ticket MG677R')
+    const pane = await $.ui.mount(REPORTS)
+    expect(await text(pane)).toContain('third, line one')
+    await pane.press({ key: 'overview-tab-queue' })
+    expect(await text(pane)).toContain('No jaira board here.')
+  })
+
+  test('/cockpit report opens the tab on the ticket, or on the list; with no room for a pane it answers in text', async ($, on) => {
+    const w = world(on, { store: TWO })
+    await startSession($)
+    await $.command.run(typed('report'))
+    expect(w.opened.at(-1)).toMatchObject({ id: 'cockpit-overview' })
+    const pane = await $.ui.mount(REPORTS)
+    expect(await labels(pane)).toEqual(['All reports', 'MG677R', 'K7P2QX'])
+    await $.command.run(typed('report MG677R'))
+    expect(await text(pane)).toContain('Ticket MG677R')
+    expect(await text(pane)).toContain('third, line one')
+    w.noRoom = true
+    expect((await $.command.run(typed('report K7P2QX all'))).text).toContain('second')
+  })
+
+  test('a report that comes in while another tab is shown is counted on the tab and stays new', async ($, on) => {
+    const w = world(on, { store: { [KEY('T8QS1Y')]: [kept(1, 'old one', { seen: true })] } })
+    const pane = await open($)
+    await pane.press({ key: 'reports-T8QS1Y' })
+    await pane.press({ key: 'overview-tab-log' })
+    await $.session.receive({ origin: { kind: 'peer' } as never, text: 'T8QS1Y: testing done. Waiting: bug hunt agent.' })
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    expect(reportsOf(w, 'T8QS1Y')[0]!.seen).toBeUndefined()
+    expect((await tabOf(pane)).label).toBe('Reports (1)')
   })
 
   test('lists the tickets, newest first, read ones too; a ticket shows its reports and leads back', async ($, on) => {
     const w = world(on, { store: TWO })
     const pane = await open($)
-    expect(await labels(pane)).toEqual(['All reports', 'Close', 'MG677R', 'K7P2QX'])
+    expect(await labels(pane)).toEqual(['All reports', 'MG677R', 'K7P2QX'])
     expect(await text(pane)).toContain('2 reports, 1 new, last 2026-12-23 09:30')
     expect(await text(pane)).toContain('1 report, last 2026-12-23 09:20')
     // The list alone reads nothing.
@@ -6245,7 +6420,7 @@ describe('the Reports window (DY4JXP)', () => {
     expect(one).not.toContain('second')
     expect(reportsOf(w, 'MG677R').every(r => r.seen)).toBe(true)
     await pane.press({ key: 'reports-back' })
-    expect(await labels(pane)).toEqual(['All reports', 'Close', 'MG677R', 'K7P2QX'])
+    expect(await labels(pane)).toEqual(['All reports', 'MG677R', 'K7P2QX'])
     expect(await text(pane)).toContain('2 reports, last')
   })
 
@@ -6291,7 +6466,7 @@ describe('the Reports window (DY4JXP)', () => {
     expect(w.prompts.at(-1)).toContain('into Русский')
     expect(await text(pane)).toContain('перевод, раз\nдва')
     expect(await text(pane)).not.toContain('third')
-    expect(await labels(pane)).toEqual(['Back to list', 'Original', 'Close'])
+    expect(await labels(pane)).toEqual(['Back to list', 'Original'])
     await pane.press({ key: 'reports-original' })
     expect(await text(pane)).toContain('third, line one')
     // All reports: only the one not translated yet is paid for.
@@ -6443,7 +6618,7 @@ describe('the Reports window (DY4JXP)', () => {
       expect(w.modelCalls).toBe(4)
       w.storeRefuses = undefined
       // Closed, it reads nothing any more.
-      await pane.press({ key: 'ticket-close' })
+      await pane.press({ key: 'overview-close' })
       w.store.set(KEY('T8QS1Y'), [kept(59, 'unseen'), ...reportsOf(w, 'T8QS1Y')])
       await w.clock.advance(60_000)
       await w.clock.settle()
@@ -6519,7 +6694,7 @@ describe('the Reports window (DY4JXP)', () => {
     const w = world(on, { store: TWO })
     const pane = await open($)
     await pane.press({ key: 'reports-MG677R' })
-    expect(await labels(pane)).toEqual(['Back to list', 'Close'])
+    expect(await labels(pane)).toEqual(['Back to list'])
     expect(w.modelCalls).toBe(0)
   })
 
@@ -8828,6 +9003,21 @@ describe('the Acceptance pane', () => {
   const SETTINGS = '/home/a/.jaira/settings.json'
   const texts = async (pane: { findAll: (q: { type: 'Text' }) => Promise<{ text: string }[]> }) => (await pane.findAll({ type: 'Text' })).map(x => x.text)
 
+  test('the first line names the ticket and its round, the next why it last went back', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets = [SIGNOFF]
+    const given = (at: string, text: string) => `- **2026-12-24 ${at} · Alex** — Given back from signoff: ${text}`
+    w.shows.MG677R = { round: 7, body: `## Progress\n${given('10:00', 'beheben:\n- note: edge: no test')}\n${given('12:00', 'the size is missing')}\n` }
+    await startSession($)
+    await w.clock.advance(60_000)
+    const all = await texts(await acceptancePane($, await $.ui.mount(BAND), 'MG677R'))
+    const at = all.findIndex(x => x === 'MG677R · round 3')
+    expect(at).toBeGreaterThan(-1)
+    expect(at).toBeLessThan(all.findIndex(x => x.startsWith('●')))
+    expect(all).toContain('Last given back: the size is missing')
+    expect(all.some(x => x.startsWith('pass 7'))).toBe(true)
+  })
+
   test('the head says what the ticket is for, what was done and why; the history how it got here', async ($, on) => {
     const w = world(on, { herdr: true })
     w.tickets = [{ ...SIGNOFF, goal: 'Two branches never share a cache entry.', review: { verdict: 'accept', gaps: 'note: a test is missing' } }, HUMAN, WORKING]
@@ -8850,7 +9040,7 @@ describe('the Acceptance pane', () => {
     expect(all).toContain('┃ Goal: Two branches never share a cache entry.')
     expect(all).toContain('┃ Done: the key names the branch')
     expect(all).toContain('┃ Why: two branches shared one entry')
-    expect(all).toContain('round 2 | back 1x from signoff | 3 days')
+    expect(all).toContain('pass 2 | back 1x from signoff | 3 days')
     expect(all).toContain('DoD 2/2 (1 superseded) | bughunt ✓ on HEAD | review: accept')
     expect(all).toContain('2 commits, 2 files | pull request exists')
     expect(all).toContain('Press Acceptance to decide a ticket.')
@@ -8863,14 +9053,14 @@ describe('the Acceptance pane', () => {
     expect(await colour('what')).toContain('"color":"success"')
     expect(await colour('why')).toContain('"color":"warning"')
     const dim = async (text: string) => (await pane.find({ type: 'Text', text }))?.props.dimColor
-    expect(await dim('round 2 | back 1x from signoff | 3 days')).toBe(true)
+    expect(await dim('pass 2 | back 1x from signoff | 3 days')).toBe(true)
     // Where it stands wraps on a line of its own under the title, never cut
     // with the rule.
     expect(await dim('MG677R | signoff')).toBe(true)
     expect(await dim('2 commits, 2 files | pull request exists')).toBe(true)
     expect(await dim('DoD 2/2 (1 superseded) | bughunt ✓ on HEAD | review: accept')).toBeFalsy()
     // The light follows the marks: one 🟡 note makes it yellow.
-    expect(all[0]).toBe('● yellow: 1 review note to weigh')
+    expect(all.find(x => x.startsWith('●'))).toBe('● yellow: 1 review note to weigh')
     // Looked up from the ticket's own worktree, without a fetch.
     expect(ran(w, 'git', 'log', '--format=%h')[0]?.at(-1)).toBe('@/.worktrees/repo-mg677r')
     expect(ran(w, 'git', 'fetch')).toEqual([])
@@ -8962,7 +9152,7 @@ describe('the Acceptance pane', () => {
     await startSession($)
     await w.clock.advance(60_000)
     const all = await texts(await acceptancePane($, await $.ui.mount(BAND), 'MG677R'))
-    expect(all[0]).toBe('● green: accept')
+    expect(all.find(x => x.startsWith('●'))).toBe('● green: accept')
     expect(all).toContain('⚪ note: windows paths')
     expect(all).toContain('🔵 note: pre-existing: load.go')
   })
@@ -10009,7 +10199,7 @@ describe('a decision signed on a phone', () => {
   const ID = 'a'.repeat(32)
   const decided = (over: object = {}) => ({ id: ID, ticket: 'MG677R', choices: [EDGE], seen: null, typed: '', ...over })
   // What the cockpit told the page, by jaira web decisions done.
-  const told = (w: World) => ran(w, 'jaira', 'web', 'decisions', 'done').map(r => ({ id: r[4], moved: r.includes('--moved'), text: r.find(x => x.startsWith('--text='))!.slice(7) }))
+  const told = (w: World) => ran(w, 'jaira', 'web', 'decisions', 'done').map(r => ({ id: r[4], moved: r.includes('--moved'), text: r.find(x => x.startsWith('--text='))!.slice(7), outcome: JSON.parse(r.find(x => x.startsWith('--outcome='))!.slice(10)) as Record<string, unknown> }))
   const moves = (w: World) => ran(w, 'jaira', 'move').filter(r => !r.includes('--dry-run')).map(r => r[4])
   async function phone($: Test$, on: On, decisions: unknown[], set: (w: World) => void = () => {}) {
     const w = world(on, { herdr: true })
@@ -10027,8 +10217,11 @@ describe('a decision signed on a phone', () => {
     const w = await phone($, on, [decided()])
     expect(moves(w)).toEqual(['done'])
     expect(ran(w, 'jaira', 'note', 'MG677R').some(r => r[3]!.startsWith('Accepted from signoff:'))).toBe(true)
-    expect(told(w).map(x => [x.id, x.moved])).toEqual([[ID, true]])
+    // Once as it moved, once with what followed.
+    expect(told(w).map(x => [x.id, x.moved])).toEqual([[ID, true], [ID, true]])
     expect(told(w)[0]!.text).toContain('MG677R')
+    expect(told(w)[0]!.outcome).toEqual({ kind: 'accepted', from: 'signoff', to: 'done', round: 1, notes: [{ kind: 'finishing' }] })
+    expect(told(w)[1]!.outcome).toMatchObject({ kind: 'accepted', from: 'signoff', to: 'done' })
   })
 
   test('a note to fix gives it back with the words typed', async ($, on) => {
@@ -10038,6 +10231,8 @@ describe('a decision signed on a phone', () => {
     expect(note).toContain('no test')
     expect(note).toContain('and the size')
     expect(told(w)[0]!.moved).toBe(true)
+    expect(told(w).at(-1)!.outcome).toMatchObject({ kind: 'givenBack', from: 'signoff', to: 'in-progress', round: 1 })
+    expect(told(w).at(-1)!.outcome.notes).toHaveLength(1)
   })
 
   test('an answer goes back with the question cleared', async ($, on) => {
@@ -10045,25 +10240,59 @@ describe('a decision signed on a phone', () => {
     expect(moves(w)).toEqual(['in-progress'])
     expect(ran(w, 'jaira', 'set', 'K7P2QX', 'question=').length).toBe(1)
     expect(told(w)[0]!.moved).toBe(true)
+    expect(told(w)[0]!.outcome.kind).toBe('answerSent')
   })
 
-  const REFUSED: [string, object, (w: World) => void, string][] = [
-    ['an answer without words', { ticket: 'K7P2QX', choices: [] }, () => {}, 'for the answer to its question'],
-    ['a blocker accepted without a reason', { choices: [{ text: 'blocker: loses data', choice: 'accept' }] }, w => { w.tickets = [{ ...REVIEWED, review: { verdict: 'approve', gaps: 'blocker: loses data' } }] }, 'a blocker is not marked fix'],
-    ['an item not ticked as seen', {}, w => { w.shows.MG677R = { dod_items: [{ n: 2, text: 'seen by a person: the page', state: 'todo', done: false }] } }, 'still to check yourself'],
-    ['a gate refuses', {}, w => { w.refusals = [{ code: 'dod_incomplete', message: 'an item is open' }] }, 'an item is open'],
-    ['other notes than these', { choices: [{ text: 'note: edge: another', choice: 'accept' }] }, () => {}, 'read the review\'s notes differently'],
-    ['fewer notes than these', { choices: [] }, () => {}, 'read the review\'s notes differently'],
-    ['a choice nobody offers', { choices: [{ ...EDGE, choice: 'merge' }] }, () => {}, 'read the review\'s notes differently'],
-    ['a ticket that waits for nobody here', { ticket: 'ZZZZZZ' }, () => {}, 'not on the list'],
+  const REFUSED: [string, object, (w: World) => void, string, string][] = [
+    ['an answer without words', { ticket: 'K7P2QX', choices: [] }, () => {}, 'for the answer to its question', 'needAnswer'],
+    ['a blocker accepted without a reason', { choices: [{ text: 'blocker: loses data', choice: 'accept' }] }, w => { w.tickets = [{ ...REVIEWED, review: { verdict: 'approve', gaps: 'blocker: loses data' } }] }, 'a blocker is not marked fix', 'needWhy'],
+    ['an item not ticked as seen', {}, w => { w.shows.MG677R = { dod_items: [{ n: 2, text: 'seen by a person: the page', state: 'todo', done: false }] } }, 'still to check yourself', 'refused'],
+    ['a gate refuses', {}, w => { w.refusals = [{ code: 'dod_incomplete', message: 'an item is open' }] }, 'an item is open', 'refused'],
+    ['other notes than these', { choices: [{ text: 'note: edge: another', choice: 'accept' }] }, () => {}, 'read the review\'s notes differently', 'textChanged'],
+    ['fewer notes than these', { choices: [] }, () => {}, 'read the review\'s notes differently', 'textChanged'],
+    ['a choice nobody offers', { choices: [{ ...EDGE, choice: 'merge' }] }, () => {}, 'read the review\'s notes differently', 'textChanged'],
+    ['a ticket that waits for nobody here', { ticket: 'ZZZZZZ' }, () => {}, 'not on the list', 'decided'],
+    ['a ticket jaira does not find or cannot parse', {}, w => { w.showExit = { MG677R: 5 } }, 'could not be read', 'again'],
+    ['a show that hangs', {}, w => { w.hangs = /^jaira show MG677R --json/ }, 'could not be read', 'again'],
+    ['a show that fails', {}, w => { w.showExit = { MG677R: 1 } }, 'could not be read', 'again'],
   ]
-  for (const [name, over, set, why] of REFUSED) {
+  for (const [name, over, set, why, kind] of REFUSED) {
     test(`refused, with the reason on the phone: ${name}`, async ($, on) => {
       const w = await phone($, on, [decided(over)], set)
       expect(moves(w)).toEqual([])
       expect(told(w).length).toBe(1)
       expect(told(w)[0]!.moved).toBe(false)
       expect(told(w)[0]!.text).toContain(why)
+      expect(told(w)[0]!.outcome.kind).toBe(kind)
+    })
+  }
+
+  test('lanes that hang once the cockpit is up: not read, and pressed again it works', async ($, on) => {
+    const w = await phone($, on, [])
+    w.hangs = /^jaira lanes/
+    w.decisions = [decided()]
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    expect(told(w).map(x => [x.moved, x.outcome.kind])).toEqual([[false, 'again']])
+    w.hangs = undefined
+    w.decisions = [decided({ id: 'b'.repeat(32) })]
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    expect(moves(w)).toEqual(['done'])
+  })
+
+  // The ticket moved, and there is something to know: its kind goes along.
+  const AFTER: [string, object, (w: World) => void, string][] = [
+    ['Herdr\'s tabs could not be read', { choices: [{ ...EDGE, choice: 'now' }] }, w => { w.tabsFail = 'herdr: timed out' }, 'givenBack noWorker'],
+    ['the note was not written', { choices: [{ ...EDGE, choice: 'now' }] }, w => { w.hangs = /^jaira note MG677R Given back/ }, 'givenBack noteLost'],
+  ]
+  for (const [name, over, set, came] of AFTER) {
+    test(`moved, and what is left to know: ${name}`, async ($, on) => {
+      const w = await phone($, on, [decided(over)], set)
+      await w.clock.advance(60_000)
+      await w.clock.settle()
+      const { kind, notes } = told(w).at(-1)!.outcome as { kind: string; notes: { kind: string }[] }
+      expect([kind, ...notes.map(n => n.kind)].join(' ')).toContain(came)
     })
   }
 
@@ -10073,9 +10302,101 @@ describe('a decision signed on a phone', () => {
     expect(moves(w)).toEqual(['done'])
   })
 
-  test('two decisions are carried out one after the other, each answered', async ($, on) => {
-    const w = await phone($, on, [decided(), decided({ id: 'b'.repeat(32), ticket: 'K7P2QX', choices: [], typed: 'Popup' })])
-    expect(told(w).map(x => x.moved)).toEqual([true, true])
+  const SECOND = decided({ id: 'b'.repeat(32), ticket: 'K7P2QX', choices: [], typed: 'Popup' })
+  test('two decisions are both carried out, each answered', async ($, on) => {
+    const w = await phone($, on, [decided(), SECOND])
+    expect(new Set(told(w).map(x => x.id))).toEqual(new Set([ID, 'b'.repeat(32)]))
+    expect(told(w).every(x => x.moved)).toBe(true)
+  })
+
+  // 46EQD5: what follows the move holds up neither the page nor the next.
+  test('the page hears of the move before the work that follows it, and the next decision does not wait for that', async ($, on) => {
+    const w = await phone($, on, [decided(), SECOND])
+    const at = (...head: string[]) => w.ran.findIndex(r => head.every((x, i) => r[i] === x))
+    const done = at('jaira', 'web', 'decisions', 'done', ID)
+    expect(done).toBeGreaterThan(at('jaira', 'move', 'MG677R', '--to', 'done', '--force'))
+    expect(done).toBeLessThan(at('jaira', 'note', 'MG677R'))
+    expect(told(w).find(x => x.id === ID)!.text).toContain('left signoff')
+    expect(at('jaira', 'move', 'K7P2QX')).toBeLessThan(w.ran.findIndex(r => r[1] === 'note' && r[3]?.startsWith('cockpit: accepted by the person')))
+    // What the rest came to replaces that, each under its own ticket.
+    expect(told(w).filter(x => x.id === ID).at(-1)!.text).toContain('MG677R accepted')
+    expect(told(w).filter(x => x.id !== ID).at(-1)!.text).toContain('K7P2QX')
+    expect(told(w).filter(x => x.id !== ID).at(-1)!.text).not.toContain('MG677R')
+  })
+
+  test('two tickets of one branch accepted at once start one agent for its pull request', async ($, on) => {
+    const w = await phone($, on, [decided(), decided({ id: 'b'.repeat(32), ticket: 'ZZ99ZZ' })], w => {
+      w.tickets = [REVIEWED, { ...REVIEWED, handle: 'ZZ99ZZ' }]
+      w.ahead = 2
+      w.subjects = ['feat(MG677R): cache key', 'fix(ZZ99ZZ): on the same branch']
+      w.branchCommits = [{ sha: 'abc123', subject: 'fix(ZZ99ZZ): on the same branch' }]
+      w.holders = ['feat/mg677r']
+      w.heldFetches = []
+    })
+    // Both moved before either looked at the branch.
+    expect(moves(w)).toEqual(['done', 'done'])
+    expect(w.heldFetches).toHaveLength(2)
+    for (const go of w.heldFetches!) go()
+    await w.clock.settle()
+    expect(ran(w, 'gh', 'pr', 'list')).toHaveLength(2)
+    expect(w.ran.filter(r => r[1] === SPAWN && r.includes('pr'))).toHaveLength(1)
+  })
+
+  test('a ticket accepted again starts the agent for its pull request again', async ($, on) => {
+    const w = await phone($, on, [decided()], w => { w.ahead = 2 })
+    const started = () => w.ran.filter(r => r[1] === SPAWN && r.includes('pr')).length
+    expect(started()).toBe(1)
+    // Sent back and judged again meanwhile.
+    w.tickets = [REVIEWED, HUMAN]
+    w.decisions = [decided({ id: 'b'.repeat(32) })]
+    await w.clock.advance(120_000)
+    await w.clock.settle()
+    expect(moves(w)).toEqual(['done', 'done'])
+    expect(started()).toBe(2)
+  })
+
+  // Its board gives signoff back to 'build', today's to 'in-progress'.
+  for (const [name, isBack, expected] of [
+    ['could not be read in the last look goes by that board\'s lanes', true, ['build']],
+    ['still cannot be read is not decided by today\'s lanes', false, []],
+  ] as const) {
+    test(`a ticket whose board ${name}`, async ($, on) => {
+      const web = { handle: 'W1W1W1', title: 'page', status: 'signoff', board: 'web', next_lane: 'done', question: '', dod_complete: true, review: REVIEWED.review }
+      const lanes = [
+        { id: 'build', agentic: true, context: '', rejects_to: [] },
+        { id: 'signoff', agentic: false, context: '', human_exit: true, rejects_to: [] },
+        { id: 'done', agentic: false, context: '', terminal: true, rejects_to: [] },
+      ]
+      const w = await phone($, on, [], w => {
+        w.boards.web = { lanes: undefined, tickets: [web], next: [] } as never
+        w.shows.W1W1W1 = web
+      })
+      if (isBack) w.boards.web!.lanes = lanes
+      w.decisions = [decided({ ticket: 'W1W1W1', choices: [{ ...EDGE, choice: 'now' }] })]
+      await w.clock.advance(10_000)
+      await w.clock.settle()
+      expect(moves(w)).toEqual([...expected])
+      expect(told(w)[0]!.moved).toBe(isBack)
+    })
+  }
+
+  test('what is lost after the move is still said on the phone', async ($, on) => {
+    const w = await phone($, on, [decided()], w => { w.noteFails = true })
+    expect(told(w).at(-1)).toMatchObject({ id: ID, moved: true })
+    expect(told(w).at(-1)!.text).toContain('ticket file is locked')
+  })
+
+  test('only its own ticket is read before the move, once', async ($, on) => {
+    const w = await phone($, on, [])
+    w.decisions = [decided()]
+    const from = w.ran.length
+    await w.clock.advance(10_000)
+    await w.clock.settle()
+    const ranNow = w.ran.slice(from)
+    const before = ranNow.slice(0, ranNow.findIndex(r => r[1] === 'move' && !r.includes('--dry-run'))).filter(r => r[0] === 'jaira').map(r => r.slice(1, 3).join(' '))
+    expect(before.filter(x => /^(list|boards|next)/.test(x))).toEqual([])
+    expect(before.filter(x => x.startsWith('show'))).toEqual(['show MG677R'])
+    expect(before).toContain('move MG677R')
   })
 
   test('with a phone the queue is asked every ten seconds, without one once a minute', async ($, on) => {
@@ -10099,5 +10420,692 @@ describe('a decision signed on a phone', () => {
     await $.prompt.submit({ text: '/jaira-worker MG677R', origin: { kind: 'composer' }, wait: false })
     await w.clock.advance(120_000)
     expect(ran(w, 'jaira', 'web')).toEqual([])
+  })
+})
+
+// 362RRT: what the page on a phone asks for, answered with what the pane shows.
+describe('Translate and Explain on a phone', () => {
+  const SETTINGS = '/home/a/.jaira/settings.json'
+  const EDGE = 'note: edge: no test'
+  const TICKET = { ...SIGNOFF, dod_complete: true, review: { verdict: 'approve', gaps: EDGE } }
+  const ask = (kind: string, over: object = {}) => ({ id: 'a'.repeat(32), kind, ticket: 'MG677R', text: kind === 'explain' ? EDGE : '', ...over })
+  const told = (w: World) => ran(w, 'jaira', 'web', 'asks', 'done').map(r => ({ id: r[4], ok: r.includes('--ok'), answer: r.find(x => x.startsWith('--answer='))!.slice(9), ...outcomeOf(r) }))
+  const takes = (w: World) => ran(w, 'jaira', 'web', 'asks', 'take').length
+  // The page looked just now.
+  const look = (w: World) => void w.files.set(PAGE_OPEN, JSON.stringify(new Date(w.clock.now()).toISOString()))
+  // A cockpit that knows of a phone, the page open on it.
+  // isAhead: with a model that answers from the start, so that everything is
+  // made ready; without, each test sees what a press asks for itself.
+  async function open($: Test$, on: On, set: (w: World) => void = () => {}, isAhead = false) {
+    const w = world(on, { herdr: true })
+    w.tickets = [TICKET, HUMAN]
+    w.phones = 1
+    w.files.set(SETTINGS, JSON.stringify({ language: 'Deutsch' }))
+    w.shows.MG677R = { title: 'cache key', goal: 'a key per branch' }
+    w.translations = { 'cache key': 'Cache-Schluessel', 'a key per branch': 'ein Schluessel je Branch', [EDGE]: 'Kein Test.' }
+    w.reason = 'Unwichtig: es fehlt nur ein Test.'
+    set(w)
+    const { reason, modelDown } = w
+    if (!isAhead) Object.assign(w, { reason: undefined, modelDown: true })
+    await startSession($)
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    if (!isAhead) {
+      Object.assign(w, { reason, modelDown, modelCalls: 0 })
+      w.reasonPrompts.length = 0
+    }
+    return w
+  }
+  async function press(w: World, ...asks: unknown[]) {
+    w.phoneAsks = asks
+    look(w)
+    await w.clock.advance(2_000)
+    await w.clock.settle()
+  }
+
+  test('Translate gives every text of head and notes in the language of settings.json, kept for the pane', async ($, on) => {
+    const w = await open($, on)
+    await press(w, ask('translate'))
+    expect(told(w)).toHaveLength(1)
+    expect(told(w)[0]!.ok).toBe(true)
+    expect(JSON.parse(told(w)[0]!.answer)).toMatchObject(w.translations!)
+    expect(w.prompts.at(-1)).toContain('into Deutsch')
+    // One store: neither a second press nor the pane asks again.
+    await press(w, ask('translate', { id: 'b'.repeat(32) }))
+    const pane = await acceptancePane($, await $.ui.mount(BAND), 'MG677R')
+    await pane.press({ key: 'translate-MG677R' })
+    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('Cache-Schluessel')
+    expect(w.modelCalls).toBe(1)
+  })
+
+  test('a press reads its own ticket and no board', async ($, on) => {
+    const w = await open($, on)
+    const from = w.ran.length
+    await press(w, ask('translate'), ask('explain', { id: 'b'.repeat(32) }))
+    const reads = w.ran.slice(from).filter(r => r[0] === 'jaira' && r[1] !== 'web').map(r => r.slice(1, 3).join(' '))
+    expect(reads.filter(x => !/^(show MG677R|lanes)/.test(x))).toEqual([])
+    expect(told(w).map(x => x.ok)).toEqual([true, true])
+  })
+
+  test('a decision that waits is taken with the next look for asks', async ($, on) => {
+    const w = await open($, on)
+    w.decisions = [{ id: 'c'.repeat(32), ticket: 'MG677R', choices: [{ text: EDGE, choice: 'accept' }], seen: [], typed: '' }]
+    await press(w)
+    expect(ran(w, 'jaira', 'move', 'MG677R').length).toBeGreaterThan(0)
+  })
+
+  // 46EQD5: ready before anybody presses.
+  const minute = async (w: World) => {
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+  }
+  const calls = (w: World) => w.modelCalls + w.reasonPrompts.length
+  test('translation and explanations are made ahead, once, and handed over without a call', async ($, on) => {
+    const w = await open($, on, () => {}, true)
+    await minute(w)
+    const made = calls(w)
+    expect(w.reasonPrompts).toHaveLength(1)
+    await minute(w)
+    expect(calls(w)).toBe(made)
+    await press(w, ask('prepared', { ticket: '' }), ask('translate', { id: 'b'.repeat(32) }), ask('explain', { id: 'c'.repeat(32) }))
+    expect(calls(w)).toBe(made)
+    const said = JSON.parse(told(w).find(x => x.id === 'a'.repeat(32))!.answer)
+    expect(said.MG677R.texts).toMatchObject(w.translations!)
+    expect(said.MG677R.reasons).toEqual({ [EDGE]: w.reason })
+  })
+
+  // One that never answered would end every later round.
+  test('no call made ahead waits without an end', async ($, on) => {
+    const w = await open($, on, () => {}, true)
+    await minute(w)
+    const limits = [...w.reasonTimeouts, ...w.timeouts ?? []]
+    expect(limits).toHaveLength(calls(w))
+    expect(limits.filter(x => !(x! > 0))).toEqual([])
+  })
+
+  test('a ticket that changed is made ready anew', async ($, on) => {
+    const w = await open($, on, () => {}, true)
+    await minute(w)
+    const made = w.reasonPrompts.length
+    w.tickets = [{ ...TICKET, updated_at: '2026-12-24T12:00:00Z', review: { verdict: 'approve', gaps: 'note: edge: another' } }, HUMAN]
+    await minute(w)
+    expect(w.reasonPrompts.length).toBe(made + 1)
+  })
+
+  test('a call that failed ahead is not repeated each minute, only by the press', async ($, on) => {
+    const w = await open($, on, w => { w.modelDown = true }, true)
+    await minute(w)
+    const made = w.modelCalls
+    await minute(w)
+    expect(w.modelCalls).toBe(made)
+    w.modelDown = false
+    await press(w, ask('translate'))
+    expect(told(w)[0]!.ok).toBe(true)
+  })
+
+  test('without a phone, and in a worker, nothing is made ahead', async ($, on) => {
+    const w = await open($, on, w => { w.phones = 0 }, true)
+    await minute(w)
+    expect(calls(w)).toBe(0)
+    await $.prompt.submit({ text: '/jaira-worker MG677R', origin: { kind: 'composer' }, wait: false })
+    w.phones = 1
+    await minute(w)
+    await minute(w)
+    expect(calls(w)).toBe(0)
+  })
+
+  test('Explain gives the sentence the pane shows: same prompt, same store', async ($, on) => {
+    const w = await open($, on)
+    await press(w, ask('explain'))
+    expect(told(w)).toEqual([{ id: 'a'.repeat(32), ok: true, answer: w.reason }])
+    const pane = await acceptancePane($, await $.ui.mount(BAND), 'MG677R')
+    await pane.press({ key: 'why-MG677R-0' })
+    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain(`  ${w.reason}`)
+    expect(w.reasonPrompts).toHaveLength(1)
+    // Asked by the pane, in another language, the prompt differs in that alone.
+    w.files.set(SETTINGS, JSON.stringify({ language: 'Русский' }))
+    await pane.press({ key: 'why-MG677R-0' })
+    expect(w.reasonPrompts[1]).toBe(w.reasonPrompts[0]!.replace('Deutsch', 'Русский'))
+  })
+
+  for (const other of ['MG677R', 'K7P2QX']) {
+    test(`the pane open on ${other} stays as it is, marks and all, and nothing is written`, async ($, on) => {
+      const w = await open($, on)
+      const pane = await acceptancePane($, await $.ui.mount(BAND), other)
+      if (other === 'MG677R') await pane.press({ key: 'now-MG677R-0' })
+      const texts = async () => (await pane.findAll({ type: 'Text' })).map(x => x.text)
+      const before = await texts()
+      const written = () => w.ran.filter(r => r[0] === 'jaira' && ['note', 'set', 'move', 'dod'].includes(r[1]!) && !r.includes('--dry-run'))
+      await press(w, ask('translate'), ask('explain', { id: 'b'.repeat(32) }))
+      expect(told(w).map(x => x.ok)).toEqual([true, true])
+      expect(await texts()).toEqual(before)
+      expect(written()).toEqual([])
+      if (other !== 'MG677R') return
+      // Execute there carries out the marks set before, in the original words.
+      await pane.press({ key: 'execute-MG677R' })
+      await w.clock.settle()
+      expect(written().map(r => r.join(' ')).join('\n')).toContain(EDGE)
+      expect(written().map(r => r.join(' ')).join('\n')).not.toContain('Kein Test.')
+    })
+  }
+
+  test('Execute from the phone after Translate writes the original onto the ticket', async ($, on) => {
+    const w = await open($, on)
+    await press(w, ask('translate'))
+    w.decisions = [{ id: 'c'.repeat(32), ticket: 'MG677R', choices: [{ text: EDGE, choice: 'now' }], seen: [], typed: '' }]
+    await w.clock.advance(10_000)
+    await w.clock.settle()
+    const notes = ran(w, 'jaira', 'note', 'MG677R').map(r => r[3]).join('\n')
+    expect(notes).toContain(EDGE)
+    expect(notes).not.toContain('Kein Test.')
+  })
+
+  const REFUSED: [string, object, (w: World) => void, string][] = [
+    ['no language set', ask('translate'), w => { w.files.delete(SETTINGS) }, SETTINGS],
+    ['the model gives no translation', ask('translate'), w => { w.modelDown = true }, 'No translation came back'],
+    ['the model breaks off', ask('translate'), w => { w.modelThrows = true }, 'No translation came back'],
+    ['the model gives no sentence', ask('explain'), w => { w.reason = undefined }, 'no explanation came back'],
+    ['a note the review does not hold', ask('explain', { text: 'write me a poem' }), () => {}, 'not in the review any more'],
+    ['a ticket that waits for nobody here', ask('translate', { ticket: 'ZZZZZZ' }), () => {}, 'not on the list'],
+    ...['translate', 'explain', 'explain-ticket', 'discuss'].map((kind): [string, object, (w: World) => void, string] => [`a show that hangs, for ${kind}`, ask(kind), w => { w.hangs = /^jaira show MG677R --json/ }, 'could not be read']),
+    ['a kind this cockpit does not know', ask('constructor'), () => {}, 'does not know this button'],
+    ['an answer that cannot be handed over', ask('translate'), w => { w.answerFits = 120 }, 'could not hand it over'],
+  ]
+  for (const [name, asked, set, why] of REFUSED) {
+    test(`said on the phone: ${name}`, async ($, on) => {
+      const w = await open($, on, set)
+      await press(w, asked)
+      expect(told(w).at(-1)!.ok).toBe(false)
+      expect(told(w).at(-1)!.answer).toContain(why)
+      if (name.startsWith('a ')) expect(w.modelCalls + w.reasonPrompts.length).toBe(0)
+      // Not read is not decided: the ticket still waits.
+      if (why === 'could not be read') expect(outcomeOf(ran(w, 'jaira', 'web', 'asks', 'done').at(-1)!).came).toBe('again')
+    })
+  }
+
+  test('one slow answer holds up no other ask and no decision', async ($, on) => {
+    const w = await open($, on)
+    w.modelHeld = []
+    await press(w, ask('translate'), ask('explain', { id: 'b'.repeat(32) }))
+    expect(told(w).map(x => x.id)).toEqual(['b'.repeat(32)])
+    for (const go of w.modelHeld) go()
+    await w.clock.settle()
+    expect(told(w).map(x => x.id)).toEqual(['b'.repeat(32), 'a'.repeat(32)])
+  })
+
+  test('asked for every two seconds while a page is open, and never without one', async ($, on) => {
+    const w = await open($, on)
+    const decisions = () => ran(w, 'jaira', 'web', 'decisions', 'take').length
+    await w.clock.advance(60_000)
+    expect(takes(w)).toBe(0)
+    const before = decisions()
+    for (let i = 0; i < 6; i++) {
+      look(w)
+      await w.clock.advance(5_000)
+    }
+    expect(takes(w)).toBe(15)
+    expect(decisions() - before).toBe(3)
+    // The page went: the last look counts for fifteen seconds more at most.
+    await w.clock.advance(60_000)
+    const after = takes(w)
+    expect(after).toBeLessThanOrEqual(23)
+    await w.clock.advance(60_000)
+    expect(takes(w)).toBe(after)
+  })
+
+  test('a failed look for decisions does not stop the asks', async ($, on) => {
+    const w = await open($, on)
+    w.hangs = /decisions take/
+    await w.clock.advance(20_000)
+    await press(w, ask('explain'))
+    expect(told(w).map(x => x.ok)).toEqual([true])
+  })
+
+  test("a worker's session answers none", async ($, on) => {
+    const w = await open($, on)
+    await $.prompt.submit({ text: '/jaira-worker MG677R', origin: { kind: 'composer' }, wait: false })
+    await press(w, ask('translate'))
+    expect(takes(w)).toBe(0)
+  })
+})
+
+// KTASHP: the open questions of the project, answered from a phone as in the pane.
+describe('answering and chats from a phone', () => {
+  const LIST = 'questions:/repo'
+  const MERGE = { id: 1, title: 'Merge today?', lines: [], question: 'Merge today?', written: true, body: 'CI is green.', about: 'MG677R', aboutTitle: 'cache key', options: ['Yes (Recommended)', 'No'], askedAt: 900_000, lastTurn: 1, session: 'other123', askedBy: 'other123-full' }
+  const LOGO = { id: 2, title: 'Logo', lines: [], question: 'Which logo?', options: [], askedAt: 800_000, lastTurn: 1, session: 'other123' }
+  const SHOWN = { thread: 1, question: 'Merge today?', askedAt: 900_000, ticket: 'MG677R', body: 'CI is green.', options: ['Yes (Recommended)', 'No'] }
+  const SHOWN_LOGO = { thread: 2, question: 'Which logo?', askedAt: 800_000, options: [] }
+  let presses = 0
+  const ask = (kind: string, over: object = {}) => ({ id: String(++presses).padStart(32, '0'), kind, ticket: '', text: '', ...over })
+  const reply = (answer: string, shown: object = SHOWN) => ask('answer', { text: JSON.stringify({ ask: shown, answer }) })
+  const told = (w: World) => ran(w, 'jaira', 'web', 'asks', 'done').map(r => ({ ok: r.includes('--ok'), answer: r.find(x => x.startsWith('--answer='))!.slice(9), ...outcomeOf(r) }))
+  const notes = (w: World) => ran(w, 'jaira', 'note').map(r => r.slice(2))
+  async function open($: Test$, on: On, opts: { herdr?: boolean } = { herdr: true }, set: (w: World) => void = () => {}) {
+    const w = world(on, { ...opts, store: { [LIST]: { threads: [MERGE, LOGO], done: [] } } })
+    w.phones = 1
+    set(w)
+    await startSession($)
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    return w
+  }
+  async function press(w: World, ...asks: unknown[]) {
+    w.phoneAsks = asks
+    w.files.set(PAGE_OPEN, JSON.stringify(new Date(w.clock.now()).toISOString()))
+    await w.clock.advance(2_000)
+    await w.clock.settle()
+  }
+  const listed = async (w: World) => {
+    await press(w, ask('questions'))
+    return JSON.parse(told(w).at(-1)!.answer) as { title: string; ask: object }[]
+  }
+
+  test('the open questions, as the pane lists them, and one that came since', async ($, on) => {
+    const w = await open($, on)
+    expect(await listed(w)).toEqual([{ title: 'cache key', ask: SHOWN }, { title: 'Logo', ask: SHOWN_LOGO }])
+    // Another session settled one and asked another.
+    w.store.set(LIST, { threads: [{ ...LOGO, id: 3, question: 'Which colour?' }], done: [] })
+    expect((await listed(w)).map(x => x.ask)).toMatchObject([{ question: 'Which colour?' }])
+    expect(w.modelCalls).toBe(0)
+  })
+
+  for (const [name, said, want] of [
+    ['an option', 'No', 'No'],
+    ['a number, which is no option\'s', '2', '2'],
+    ['own words, quotes and lines kept', 'only "a"\nand $b; --moved — да', 'only "a"\nand $b; --moved — да'],
+    ['a very long text', 'x'.repeat(20_000), 'x'.repeat(20_000)],
+  ] as const) {
+    test(`${name} goes to the session that asked, onto the ticket, and off the list`, async ($, on) => {
+      const w = await open($, on)
+      await press(w, reply(said))
+      expect(w.sent.map(x => JSON.stringify(x.to)).join()).toContain('other123-full')
+      expect(w.sent.map(x => x.text)).toEqual([`jaira-cockpit: the person answered your question in another session: MG677R Merge today?: ${want}`])
+      expect(w.submitted).toEqual([])
+      expect(notes(w)).toHaveLength(1)
+      expect(notes(w)[0]![0]).toBe('MG677R')
+      expect(notes(w)[0]![1]).toContain('answer: Merge today? -> ')
+      expect(told(w)).toEqual([{ ok: true, answer: 'Your answer went to the session that asked.\nIt is noted on MG677R.', came: 'answerSent' }])
+      expect((await listed(w)).map(x => x.title)).toEqual(['Logo'])
+    })
+  }
+
+  test('that session closed: the answer goes into this one, and the phone hears why', async ($, on) => {
+    const w = await open($, on, undefined, w => { w.sendFails = 'no session other123-full is running' })
+    await press(w, reply('No'))
+    expect(w.submitted).toEqual(['MG677R Merge today?: No'])
+    expect(told(w)[0]!.ok).toBe(true)
+    expect(told(w)[0]!.answer).toContain('could not be reached (no session other123-full is running). Your answer went into the session of the cockpit open on the computer')
+    expect(told(w)[0]!.came).toBe('answerSent atCockpit')
+    expect(notes(w)).toHaveLength(1)
+  })
+
+  test('no session takes it: said, and where it is kept', async ($, on) => {
+    const w = await open($, on, undefined, w => { w.sendFails = 'gone' })
+    w.drops = true
+    await press(w, reply('No'))
+    expect(told(w)).toEqual([{ ok: false, answer: 'No session took your answer. It is kept in ~/.jaira/questions on the computer; tell the session there yourself.\nIt is noted on MG677R.', came: 'unclear' }])
+    const kept = [...w.files].filter(([k]) => k.startsWith('/home/a/.jaira/questions/')).map(([, v]) => JSON.parse(v) as Record<string, unknown>)
+    expect(kept).toMatchObject([{ ticket: 'MG677R', answer: 'No', settled: 'answered' }])
+  })
+
+  test('a question on no ticket and without options is answered into this session, and noted nowhere', async ($, on) => {
+    const w = await open($, on)
+    await press(w, reply('the blue one', SHOWN_LOGO))
+    expect(w.submitted).toEqual(['Logo: the blue one'])
+    expect(notes(w)).toEqual([])
+    expect(told(w)).toEqual([{ ok: true, answer: 'Your answer went into the session of the cockpit open on the computer, which reads it as soon as it is free.', came: 'answerSent' }])
+  })
+
+  test('the ticket refuses the note: the phone hears it beside where the answer went', async ($, on) => {
+    const w = await open($, on, undefined, w => { w.hangs = /^jaira note MG677R/ })
+    await press(w, reply('No'))
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    expect(told(w)[0]!.answer).toContain('Your answer went to the session that asked.\nLook on MG677R whether your answer is there')
+    expect(told(w)[0]!.came).toBe('answerSent noteLost')
+  })
+
+  test('two questions on one ticket answered at once: only the one whose note is lost hears of it', async ($, on) => {
+    const w = await open($, on, undefined, w => { w.hangs = /^jaira note MG677R answer: Merge/ })
+    const [other, shown] = [{ ...LOGO, id: 3, about: 'MG677R', aboutTitle: 'cache key', askedAt: 700_000 }, { ...SHOWN_LOGO, thread: 3, ticket: 'MG677R', askedAt: 700_000 }]
+    w.store.set(LIST, { threads: [MERGE, other], done: [] })
+    await press(w, reply('No'), reply('blue', shown))
+    expect(told(w).map(x => x.answer.includes('Look on MG677R')).sort()).toEqual([false, true])
+  })
+
+  test('a list longer than any command line arrives whole', async ($, on) => {
+    const w = await open($, on)
+    w.store.set(LIST, { threads: [{ ...MERGE, body: 'x'.repeat(200_000) }], done: [] })
+    expect(JSON.stringify(await listed(w)).length).toBeGreaterThan(200_000)
+  })
+
+  test('two answers at once: one counts, the other is told which', async ($, on) => {
+    const w = await open($, on)
+    await press(w, reply('No'), reply('Yes (Recommended)'))
+    expect(w.sent).toHaveLength(1)
+    expect(notes(w)).toHaveLength(1)
+    expect(told(w).map(x => x.ok).sort()).toEqual([false, true])
+    expect(told(w).find(x => !x.ok)!.answer).toBe('That question already has an answer: No. A second one was not filed.')
+  })
+
+  const REFUSED: [string, () => object, ($: Test$, w: World) => Promise<void> | void, string][] = [
+    ['answered at the computer meanwhile', () => reply('No'), async ($, w) => {
+      await (await $.ui.mount(ASKS_PANE)).press({ key: 'ask-1-0' })
+      await w.clock.settle()
+    }, 'already has an answer: Yes (Recommended)'],
+    ['settled there without a word', () => reply('No'), async ($, w) => {
+      await (await $.ui.mount(ASKS_PANE)).press({ key: 'ask-1-done' })
+      await w.clock.settle()
+    }, 'no longer open'],
+    ['other text under it by now', () => reply('No'), (_, w) => { w.store.set(LIST, { threads: [{ ...MERGE, body: 'CI is red.' }, LOGO], done: [] }) }, 'reads differently now'],
+    ['other options by now', () => reply('No'), (_, w) => { w.store.set(LIST, { threads: [{ ...MERGE, options: ['No', 'Yes'] }, LOGO], done: [] }) }, 'reads differently now'],
+    ['asked anew since', () => reply('No'), (_, w) => { w.store.set(LIST, { threads: [{ ...MERGE, askedAt: 950_000 }, LOGO], done: [] }) }, 'no longer open'],
+    ['an empty answer', () => reply(' \n'), () => {}, 'empty or cannot be read'],
+    ['no answer at all', () => ask('answer', { text: '{"ask":null}' }), () => {}, 'empty or cannot be read'],
+  ]
+  for (const [name, asked, before, why] of REFUSED) {
+    test(`nothing is done, and the phone hears why: ${name}`, async ($, on) => {
+      const w = await open($, on)
+      await before($, w)
+      const [sent, submitted, noted] = [w.sent.length, w.submitted.length, notes(w).length]
+      await press(w, asked())
+      expect([w.sent.length, w.submitted.length, notes(w).length]).toEqual([sent, submitted, noted])
+      expect(told(w)).toHaveLength(1)
+      expect(told(w)[0]!.ok).toBe(false)
+      expect(told(w)[0]!.answer).toContain(why)
+    })
+  }
+
+  for (const [kind, id, key] of [['explain-ticket', 'MG677R', 'explain'], ['discuss', 'K7P2QX', 'discuss']] as const) {
+    test(`${kind} opens the chat the button in the cockpit opens`, async ($, on) => {
+      const w = await open($, on)
+      await press(w, ask(kind, { ticket: id }))
+      const [started] = ran(w, 'bash', SPAWN)
+      expect(told(w)).toEqual([{ ok: true, answer: `${id}: opened in a Herdr tab of its own`, came: 'chatOpened' }])
+      const ui = await $.ui.mount(BAND)
+      await (key === 'discuss' ? ui.press({ key: `discuss-${id}` }) : pressExplain($, ui, id))
+      await w.clock.settle()
+      expect(ran(w, 'bash', SPAWN)).toEqual([started, started])
+    })
+    test(`${kind} without Herdr: this session is asked, and the phone hears it`, async ($, on) => {
+      const w = await open($, on, {})
+      await press(w, ask(kind, { ticket: id }))
+      expect(w.submitted).toHaveLength(1)
+      expect(told(w)).toHaveLength(1)
+      expect(told(w)[0]!.ok).toBe(true)
+      expect(told(w)[0]!.answer).toContain(id)
+      // Pressed again while that request is on its way: no second one.
+      await press(w, ask(kind, { ticket: id }))
+      expect(w.submitted).toHaveLength(1)
+      expect(told(w)[1]).toMatchObject({ ok: false, answer: expect.stringContaining('still at work'), came: 'busy' })
+    })
+  }
+
+  test('a chat that does not open, and one with nothing to talk about, say why', async ($, on) => {
+    const w = await open($, on, undefined, w => { w.hangs = /^bash .*spawn\.sh/ })
+    await press(w, ask('explain-ticket', { ticket: 'MG677R' }))
+    await w.clock.advance(130_000)
+    await w.clock.settle()
+    expect(told(w)).toMatchObject([{ ok: false, answer: expect.stringContaining('Explain MG677R failed'), came: 'unclear' }])
+    await press(w, ask('discuss', { ticket: 'MG677R' }), ask('discuss', { ticket: 'ZZZZZZ' }))
+    expect(told(w).slice(1).map(x => x.came)).toEqual(['decided', 'decided'])
+    expect(told(w).slice(1).map(x => [x.ok, x.answer])).toEqual([[false, 'MG677R has no open question any more; nothing was started'], [false, 'ZZZZZZ is not on the list of what waits for you in the cockpit']])
+  })
+})
+
+// Each view beside the window at the computer that shows the same.
+describe('the Overview on a phone', () => {
+  let presses = 0
+  const ask = (view: string, text = '') => ({ id: String(++presses).padStart(32, '0'), kind: `overview-${view}`, ticket: '', text })
+  const told = (w: World) => ran(w, 'jaira', 'web', 'asks', 'done').map(r => ({ ok: r.includes('--ok'), answer: r.find(x => x.startsWith('--answer='))!.slice(9), ...outcomeOf(r) }))
+  async function open($: Test$, on: On, store: Record<string, unknown> = {}, set: (w: World) => void = () => {}) {
+    const w = world(on, { herdr: true, store })
+    w.phones = 1
+    set(w)
+    await startSession($)
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    return w
+  }
+  async function press(w: World, ...asks: unknown[]) {
+    w.phoneAsks = asks
+    w.files.set(PAGE_OPEN, JSON.stringify(new Date(w.clock.now()).toISOString()))
+    await w.clock.advance(2_000)
+    await w.clock.settle()
+  }
+  const view = async (w: World, name: string, text = '') => {
+    await press(w, ask(name, text))
+    const { ok, answer } = told(w).at(-1)!
+    expect(ok).toBe(true)
+    return JSON.parse(answer) as { session: string; at: number; data: any }
+  }
+  const pane = async ($: Test$, tab?: string) => {
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    const p = await $.ui.mount(OVERVIEW)
+    if (tab !== undefined) await p.press({ key: `overview-tab-${tab}` })
+    const texts = (await p.findAll({ type: 'Text' })).map(x => x.text)
+    await p.unmount()
+    return texts
+  }
+
+  test('Workers: every agent as the tab lists it, with context and cache as the workers tool says them', async ($, on) => {
+    const record = (session: string, ticket: string, tokens: number) => ({ session, pane: 'p', cwd: '/x', repo: '/repo', ticket, role: 'worker', lane: '', ttl: 3_600_000, window: 1_000_000, lastAnswerAt: 1_000_000, tokens, updatedAt: 1_000_000 })
+    const w = await open($, on, {
+      'session:a': record('a', 'MG677R', 80_000), 'session:b': record('b', 'T8QS1Y', 120_000),
+      'report:/repo:T8QS1Y': [{ at: '2026-12-23T09:00:00.000Z', origin: 'peer', session: 's1', text: 'tests are green\nmore' }],
+    }, w => {
+      w.tickets = [SIGNOFF, HUMAN, { ...WORKING, assignee: 'Alex' }]
+      w.tabs = [
+        { tab_id: 'w1:t1', label: 'T8QS1Y/worker', agent_status: 'blocked' },
+        { tab_id: 'w1:t2', label: 'MG677R/worker', agent_status: 'working' },
+        { tab_id: 'w1:t3', label: 'MG677R/review', agent_status: 'idle' },
+      ]
+    })
+    await view(w, 'workers')
+    await w.clock.advance(5 * 60_000)
+    const { session, at, data } = await view(w, 'workers')
+    expect([session, at]).toEqual(['abcdef12', w.clock.now()])
+    expect(data.missing).toEqual([])
+    const rows = data.workers as { id: string; role: string; lane: string; state: string; seen: string; stands: string; report: string }[]
+    expect(rows.map(r => [r.id, r.lane, r.role, r.state, r.seen, r.report])).toEqual([
+      ['T8QS1Y', 'in-progress', 'worker', 'blocked', '5m', 'tests are green'],
+      ['MG677R', 'signoff', 'review', 'idle', '5m', ''],
+      ['MG677R', 'signoff', 'worker', 'working', '5m', ''],
+    ])
+    const tool = String((await $.tool.call({ tool: 'mcp__jaira-cockpit__workers' })).result).split('\n')
+    for (const r of rows) {
+      if (r.role === 'review') expect(r.stands).toBe('')
+      else expect(tool).toContain(`${r.id} · ${r.lane} · ${r.role} · ${r.stands}`)
+    }
+    const lines = (await pane($, 'workers')).filter(x => /^[A-Z0-9]{6}  /.test(x)).map(x => x.split(/ {2,}/).slice(0, 5))
+    expect(lines).toEqual(rows.map(r => [r.id, r.lane, r.role, overviewWords.states[r.state as 'idle'], r.seen]))
+  })
+
+  test('Queue and Log: the lists the pane shows, one ticket after the other', async ($, on) => {
+    const w = await open($, on, {}, w => {
+      w.me = { identity: 'Alex', aliases: [] }
+      w.tickets = [
+        { ...HUMAN, assignee: 'Berk', question: 'which <b>one</b>?' },
+        { ...WORKING, assignee: 'Alex', updated_at: ago(0.1) },
+        { handle: 'Q1Q1Q1', title: 'queued & "quoted"\non two lines', status: 'critique', assignee: '', updated_at: ago(0.2) },
+        { handle: 'B1B1B1', title: 'later', status: 'backlog', creator: 'Berk', updated_by: 'Berk', updated_at: ago(1), created_at: ago(3) },
+        { handle: 'X1X1X1', title: 'stuck', status: 'blocked', updated_by: 'Alex', blocked_reason: 'waits on Berk', updated_at: ago(15), created_at: ago(30) },
+        { handle: 'D1D1D1', title: 'finished', status: 'done', assignee: 'Alex', updated_at: ago(0.1), after_done_items: [{ n: 1, done: false, state: 'todo', text: 'announce it' }] },
+      ]
+      w.next = ['Q1Q1Q1']
+    })
+    const { data } = await view(w, 'board')
+    const ids = (rows: { id: string }[]) => rows.map(r => r.id)
+    expect({ owed: ids(data.owed), working: ids(data.working), queue: ids(data.queue), parked: ids(data.parked), theirs: ids(data.theirs) })
+      .toEqual({ owed: ['D1D1D1'], working: ['T8QS1Y'], queue: ['Q1Q1Q1'], parked: ['B1B1B1', 'X1X1X1'], theirs: ['K7P2QX'] })
+    const queue = await pane($)
+    for (const r of [...data.owed, ...data.working, ...data.queue, ...data.parked]) expect(queue).toContain(`${r.id} | ${r.lane} | ${r.title}`)
+    const log = (await pane($, 'log')).filter(x => LOG_LINE.test(x))
+    const events = data.history.flatMap((d: { events: object[] }) => d.events) as { id: string; title: string }[]
+    expect(events).toHaveLength(2)
+    expect(log).toHaveLength(2)
+    events.forEach((e, i) => expect(log[i]).toContain(`${e.id} | backlog | ${e.title}`))
+  })
+
+  // The band reads the board each minute, the Overview when it is asked.
+  test('a ticket that moved since the last minute stands once in the Queue, on the phone and in the pane', async ($, on) => {
+    const berk = { ...WORKING, assignee: 'Berk' }
+    const w = await open($, on, {}, w => {
+      w.me = { identity: 'Alex', aliases: [] }
+      w.tickets = [berk]
+    })
+    const listsOf = async () => {
+      const { data } = await view(w, 'board')
+      return Object.fromEntries(['owed', 'working', 'queue', 'parked', 'theirs'].flatMap(k => data[k].map((r: { id: string }) => [k, r.id])))
+    }
+    for (const [status, list] of [['signoff', 'theirs'], ['in-progress', 'working'], ['signoff', 'theirs'], ['backlog', 'parked']] as const) {
+      w.tickets = [{ ...berk, status }]
+      expect(await listsOf()).toEqual({ [list]: berk.handle })
+      await (await $.ui.mount(BAND)).press({ key: 'overview' })
+      const p = await $.ui.mount(OVERVIEW)
+      const inTheirs = (await p.find({ key: 'overview-theirs' })) !== undefined
+      const inLists = (await p.findAll({ type: 'Text' })).some(x => x.text.startsWith(`${berk.handle} | ${status} | `))
+      expect([inTheirs, inLists]).toEqual([list === 'theirs', list !== 'theirs'])
+      await p.unmount()
+    }
+  })
+
+  test('Workers: a Herdr that does not list its tabs is said, the last whole list and its times stay', async ($, on) => {
+    const w = await open($, on, {}, w => {
+      w.tickets = [{ ...WORKING, assignee: 'Alex' }]
+      w.tabs = [{ tab_id: 'w1:t1', label: 'T8QS1Y/worker', agent_status: 'working' }]
+    })
+    await view(w, 'workers')
+    await w.clock.advance(5 * 60_000)
+    const said = "Herdr's tab list could not be read, so the agents in its tabs are missing: herdr: timed out"
+    w.tabsFail = 'herdr: timed out'
+    await press(w, ask('workers'))
+    expect(told(w).at(-1)).toEqual({ ok: false, answer: said, came: 'notRead' })
+    const drawn = await pane($, 'workers')
+    expect(drawn).toContain(said)
+    expect(drawn).not.toContain(overviewWords.noWorkers)
+    w.tabsFail = undefined
+    const { data } = await view(w, 'workers')
+    expect(data.workers.map((r: { id: string; seen: string }) => [r.id, r.seen])).toEqual([['T8QS1Y', '5m']])
+    expect(await pane($, 'workers')).not.toContain(said)
+  })
+
+  test('an empty board is an answer, one of several that cannot be read is named, and none at all is a refusal', async ($, on) => {
+    const w = await open($, on, {}, w => { w.tickets = [] })
+    expect((await view(w, 'board')).data).toMatchObject({ owed: [], working: [], queue: [], parked: [], theirs: [], history: [], missing: [] })
+    expect((await view(w, 'workers')).data).toEqual({ workers: [], missing: [] })
+    w.boards.video = { tickets: [] }
+    for (const name of ['board', 'workers']) expect((await view(w, name)).data.missing).toMatchObject([{ name: 'video' }])
+    delete w.boards.video
+    w.listFails = true
+    await press(w, ask('board'), ask('workers'))
+    expect(told(w).slice(-2).map(x => [x.ok, x.answer.includes('could not read the board')])).toEqual([[false, true], [false, true]])
+  })
+
+  test('Pull Requests: the rows the pane shows; not readable is a refusal, so the last ones stay', async ($, on) => {
+    const pr = (number: number, o: object) => ({ number, title: `change ${number}`, state: 'open', url: `https://github.com/acme/repo/pull/${number}`, draft: false, tickets: ['T8QS1Y'], threads: { waiting: 0, answered: 0, resolved: 0 }, ci: 'success', changes_requested: [], settled: true, unsettled: [], ...o })
+    const PRS = JSON.stringify({ prs: [pr(1, {}), pr(2, { ci: 'failure', unsettled: ['CI red'] }), pr(3, { url: 'javascript:alert(1)' })] })
+    const w = await open($, on, {}, w => { w.prReads = [PRS] })
+    expect((await view(w, 'prs')).data).toEqual(prsOf(PRS))
+    // Two at once: one read, two answers.
+    const before = [ran(w, 'jaira', 'pr').length, told(w).length]
+    await press(w, ask('prs'), ask('prs'))
+    expect([ran(w, 'jaira', 'pr').length, told(w).length]).toEqual([before[0]! + 1, before[1]! + 2])
+    w.prReads = [`?${JSON.stringify({ error: { code: 1, reason: 'x', message: 'pr: gh: could not\nresolve host' } })}`]
+    await press(w, ask('prs'))
+    expect(told(w).at(-1)).toEqual({ ok: false, answer: 'Pull requests could not be read: pr: gh: could not resolve host', came: 'notRead' })
+  })
+
+  test('Reports: held ones too, each with the session it reached; ten at a time, and none counts as read', async ($, on) => {
+    const kept = (n: number, more: object = {}) => ({ at: new Date(900_000 - n * 1000).toISOString(), origin: 'peer', session: `s${n % 2}`, text: `report ${n} <x> & "y"\nline two`, ...more })
+    const KEYS = { 'report:/repo:MG677R': Array.from({ length: 8 }, (_, i) => kept(i * 2, i === 0 ? { held: true, by: 'haiku' } : {})), 'report:/repo:K7P2QX': Array.from({ length: 7 }, (_, i) => kept(i * 2 + 1, { seen: true })) }
+    const w = await open($, on, { ...KEYS, 'report:/other:ZZZZZZ': [kept(0)] })
+    const first = (await view(w, 'reports')).data
+    expect([first.reports.length, first.older]).toEqual([10, 5])
+    expect(first.reports.slice(0, 2)).toEqual([
+      { ticket: 'MG677R', at: kept(0).at, origin: 'peer', session: 's0', held: heldLabel(KEYS['report:/repo:MG677R'][0] as never), isNew: true, text: 'report 0 <x> & "y"\nline two' },
+      { ticket: 'K7P2QX', at: kept(1).at, origin: 'peer', session: 's1', held: '', isNew: false, text: 'report 1 <x> & "y"\nline two' },
+    ])
+    // A dozen come in meanwhile, and one held up at the cheap model below the
+    // ones shown: the older ones are the same, and that one is among them.
+    w.store.set('report:/repo:T8QS1Y', [...Array.from({ length: 12 }, (_, i) => ({ ...kept(-1 - i), text: 'late' })), { ...kept(12), text: 'report 12.5 held up' }])
+    const rest = (await view(w, 'reports', first.reports.at(-1).at)).data
+    // The last one shown comes again; the page knows it.
+    expect([rest.reports.length, rest.older]).toEqual([7, 0])
+    expect(rest.reports.shift()).toEqual(first.reports.at(-1))
+    expect(rest.reports.splice(rest.reports.findIndex((r: { text: string }) => r.text.includes('held up')), 1)).toHaveLength(1)
+    expect([...first.reports, ...rest.reports].map((r: { text: string }) => Number(r.text.split(' ')[1]))).toEqual(Array.from({ length: 15 }, (_, i) => i))
+    expect(w.store.get('report:/repo:MG677R')).toEqual(KEYS['report:/repo:MG677R'])
+    for (const bad of ['-1', 'x', '5', '2026-12-23']) {
+      await press(w, ask('reports', bad))
+      expect(told(w).at(-1)!.ok).toBe(false)
+    }
+  })
+
+  test('reports at their longest: fewer a time, and all of them in the end', async ($, on) => {
+    const long = (n: number) => ({ at: new Date(900_000 - n * 1000).toISOString(), origin: 'peer', session: 's1', text: `${n} ${'x'.repeat(11_990)}` })
+    const w = await open($, on, { 'report:/repo:MG677R': Array.from({ length: 10 }, (_, i) => long(i)) })
+    const seen: number[] = []
+    let before = ''
+    for (let older = -1; older !== 0;) {
+      const { data } = await view(w, 'reports', before)
+      const fresh = data.reports.filter((r: { at: string }) => r.at !== before)
+      expect(fresh.length).toBeGreaterThan(0)
+      seen.push(...fresh.map((r: { text: string }) => Number(r.text.split(' ')[0])))
+      before = data.reports.at(-1).at
+      older = data.older
+    }
+    expect(seen).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+  })
+})
+
+// What another session's message looks like when it arrives.
+const framedAs = (text: string, name: string) =>
+  `<cross-session-message from="uds:/run/cc/1.sock" from-name="${name}" from-mode="prompting">\n${text}\n</cross-session-message>`
+
+// WNVF8M: whose report it is. The two messages of 2026-12-24 as they came: each
+// was kept under the ticket it named and not under its sender's.
+const FULL = `needs you: /tmp on this machine is full (tmpfs 7.9 GB, 2.8 MB free at 21:09), so tests fail with "No space left on device" in any session that writes there; red runs since about 21:00 may be that.
+6.9 GB of it are the sessions' folders in /tmp/claude-1001/s; the largest are 934753677165 (872 MB, the session of N5Q921), 951366487459 (470 MB) and 818546838761 (340 MB). I deleted nothing of theirs; whose folders may go is your or the person's call.`
+const BLOCKED = `N5Q921: question - the board keeps the ticket in backlog, blocked by RQ4TKC (in-progress); every move forward is refused.
+1. (Recommended) You drop the blocked_by on N5Q921, 'follows RQ4TKC' stays; I merge feat/rq4tkc before the review as your note says.
+2. It stays blocked: I write the code on the branch and move the lanes once RQ4TKC is in done.`
+const RECORD = (ticket: string, address: string, updatedAt = 1) => ({ session: ticket, address, pane: 'p', cwd: '/', ticket, role: 'worker', lane: '', tokens: 0, ttl: 1, updatedAt })
+const SENDERS: { name: string; from: string; text: string; ticket: string; records?: object[]; bare?: true }[] = [
+  { name: '/tmp is full, sent by RQ4TKC', from: 'Jaira-worker RQ4TKC question routing', text: FULL, ticket: 'RQ4TKC', records: [RECORD('RQ4TKC', 'uds:/run/cc/1.sock')] },
+  { name: 'a blocked ticket, sent by N5Q921', from: 'Jaira-worker N5Q921 SendMessage routing', text: BLOCKED, ticket: 'N5Q921', records: [RECORD('N5Q921', 'uds:/run/cc/1.sock')] },
+  { name: 'a handle without a digit', from: 'Jaira-worker KTASHP question routing', text: BLOCKED, ticket: 'KTASHP', records: [RECORD('KTASHP', 'uds:/run/cc/1.sock')] },
+  { name: 'a name that says nothing, the session known', from: 'Fix the login', text: BLOCKED, ticket: 'K7P2QX', records: [RECORD('T8QS1Y', 'uds:/run/cc/1.sock'), RECORD('K7P2QX', 'uds:/run/cc/1.sock', 2), RECORD('MG677R', 'uds:/run/cc/2.sock', 3)] },
+  { name: 'a record whose ticket this board does not know: the text decides', from: 'x', text: FULL, ticket: 'N5Q921', records: [RECORD('SHA256', 'uds:/run/cc/1.sock')] },
+  { name: 'no record, a ticket in the name: the text decides', from: 'Jaira-worker RQ4TKC', text: FULL, ticket: 'N5Q921' },
+  { name: 'no record, several tickets in the name: the text decides', from: 'Teamlead: jaira-worker T8QS1Y, jaira-worker K7P2QX', text: FULL, ticket: 'N5Q921' },
+  { name: 'a subagent, no name at all: the text decides', from: '', text: FULL, ticket: 'N5Q921', bare: true },
+  { name: 'a status line goes before the sender', from: 'Jaira-worker RQ4TKC', text: 'needs you: accept it\njaira: K7P2QX review -> signoff · verdict: accept', ticket: 'K7P2QX', records: [RECORD('RQ4TKC', 'uds:/run/cc/1.sock')] },
+]
+describe('a report belongs to the ticket of its sender (WNVF8M)', () => {
+  for (const c of SENDERS) test(c.name, async ($, on) => {
+    const w = world(on, { store: Object.fromEntries((c.records ?? []).map((r, i) => [`session:${i}`, r])) })
+    w.showNone = ['SHA256']
+    w.noRoom = true
+    await startSession($)
+    await $.session.receive({ origin: ({ kind: 'peer' } as never), text: c.bare === undefined ? framedAs(c.text, c.from) : c.text })
+    expect((await $.command.run(typed('report'))).text!.match(/^[0-9A-Z]{6}(?=  )/gm)).toEqual([c.ticket])
+  })
+  // A record counts only as a ticket of this board.
+  for (const board of [true, false]) test(`the text decides: ${board ? 'jaira gives no answer' : 'no board'}`, async ($, on) => {
+    const w = world(on, { board, store: { 'session:0': RECORD('RQ4TKC', 'uds:/run/cc/1.sock') } })
+    w.showExit = { RQ4TKC: 1 }
+    w.noRoom = true
+    await startSession($)
+    await $.session.receive({ origin: ({ kind: 'peer' } as never), text: framedAs(FULL, 'x') })
+    expect((await $.command.run(typed('report'))).text!.match(/^[0-9A-Z]{6}(?=  )/gm)).toEqual(['N5Q921'])
+  })
+  test('the line in the chat names the ticket it is kept under', async ($, on) => {
+    world(on, { store: { 'session:0': RECORD('RQ4TKC', 'uds:/run/cc/1.sock') } })
+    await startSession($)
+    const { text } = await $.session.receive({ origin: ({ kind: 'peer' } as never), text: framedAs(`${BLOCKED}\n${'The parser reads the header twice. '.repeat(20)}`, 'Jaira-worker RQ4TKC') })
+    expect(text).toContain('[shortened by jaira-cockpit] RQ4TKC')
+    expect(text).toContain('/cockpit report RQ4TKC')
   })
 })

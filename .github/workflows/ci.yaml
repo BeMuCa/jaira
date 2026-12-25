@@ -94,7 +94,7 @@ jobs:
         run: |
           git add -N core/web/ui/dist
           git diff --exit-code -- core/web/ui/dist || {
-            echo "::error::core/web/ui/dist is stale: run 'npm ci && npm run build' in core/web/ui and commit dist"
+            echo "::error::core/web/ui/dist is stale (it is built from core/web/ui/src and from core/mod/builtin/jaira-cockpit/hooks): run 'npm ci && npm run build' in core/web/ui and commit dist"
             exit 1
           }
 

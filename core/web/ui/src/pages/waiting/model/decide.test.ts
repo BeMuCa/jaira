@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { carried, choicesOf, decidedText, isCockpitGone, marksOf, outcomeOf, payloadOf, planOf, type Choice, type Decided } from './decide.ts';
+import { carried, choicesOf, executeText, isCockpitGone, isMovedSince, marksOf, outcomeOf, payloadOf, planOf, type Choice, type Decided } from './decide.ts';
 import { normalCode } from './passkey.ts';
 import { cardsOf, type Answer } from './waiting.ts';
 
@@ -42,7 +42,7 @@ for (const [name, c, choices, typed, summary, refusal] of EXAMPLES) {
     const plan = planOf(c, { ...marks, choices: choices ?? marks.choices }, typed);
     assert.equal(plan.summary, summary);
     if (refusal === undefined) assert.equal(plan.refusal, undefined);
-    else assert.match(plan.refusal ?? '', refusal);
+    else assert.match(plan.refusal?.text ?? '', refusal);
   });
 }
 
@@ -123,13 +123,7 @@ test('what is signed names the ticket, its commit and stand, and every choice', 
   });
 });
 
-test('what became of a decision, and a cockpit that is not there', () => {
-  const d = (over: Partial<Decided>): Decided => ({ ticket: 'x', state: 'waiting', received: '', moved: false, text: 'why', ...over });
-  assert.match(decidedText(d({}), true), /No cockpit is running/);
-  assert.doesNotMatch(decidedText(d({}), false), /No cockpit/);
-  assert.equal(decidedText(d({ state: 'done' }), false), 'The ticket is not through: why');
-  assert.equal(decidedText(d({ state: 'done', moved: true }), false), 'Done: why');
-  assert.match(decidedText(d({ state: 'unclear' }), false), /look at the ticket/);
+test('a cockpit that is not there', () => {
   const info = (cockpit?: string) => ({ host: '', now: Date.parse('2026-12-24T12:00:00Z') / 1000, session_seconds: 0, enrolling: false, phones: [], decisions: [], cockpit });
   assert.deepEqual([undefined, '2026-12-24T11:50:00Z', '2026-12-24T11:59:00Z'].map((at) => isCockpitGone(info(at))), [true, true, false]);
 });
@@ -147,4 +141,24 @@ test('what was sent about a ticket is over once its own decision is, not an olde
   assert.equal(outcomeOf([older, d('A', '2026-01-02T10:00:00.5Z', 'done', true)], 'A', at), true);
   // Refused, then decided from elsewhere: what was typed here was not carried out.
   assert.equal(outcomeOf([d('A', '2026-01-02T10:00:00.5Z', 'done', false), d('A', '2026-01-02T10:05:00Z', 'done', true)], 'A', at), false);
+});
+
+test('Execute names its step from the press on, and is not offered again while the list still shows the ticket', () => {
+  const last = (over: Partial<Decided>): Decided => ({ ticket: 'A', state: 'waiting', received: '2026-12-24T12:00:10Z', moved: false, text: '', ...over });
+  const at = Date.parse('2026-12-24T12:00:00Z') / 1000;
+  const label = (d: Decided | undefined, isSending = false, readAt = at) => executeText(isSending, d, isMovedSince(d, readAt));
+  assert.equal(label(undefined), 'Execute');
+  assert.equal(label(undefined, true), 'sending…');
+  assert.match(label(last({})), /waiting for the cockpit/);
+  assert.match(label(last({ state: 'taken' })), /carrying it out/);
+  assert.equal(label(last({ state: 'done', moved: true })), 'done');
+  // Not moved, or back on a list read since: it may be decided again.
+  assert.equal(label(last({ state: 'done' })), 'Execute');
+  assert.equal(label(last({ state: 'done', moved: true }), false, at + 20), 'Execute');
+  // The list was asked for while the cockpit was at it, then after it was over.
+  const slow = last({ state: 'done', moved: true, ended: '2026-12-24T12:00:30Z' });
+  assert.equal(label(slow, false, at + 20), 'done');
+  assert.equal(label(slow, false, at + 31), 'Execute');
+  // Right after it, by a clock that lags by less than a second.
+  assert.equal(label(slow, false, at + 29.5), 'Execute');
 });

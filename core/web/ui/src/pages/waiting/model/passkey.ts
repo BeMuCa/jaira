@@ -1,5 +1,5 @@
 // The phone's side of core/phone: Face ID signs a session key once, and that
-// key signs each decision. The key cannot be read out of the browser, not even
+// key signs each press. The key cannot be read out of the browser, not even
 // by this page; "Lock" deletes it.
 //
 // Safari asks for Face ID only straight inside a tap. So whatever takes time is
@@ -45,8 +45,10 @@ export async function open(host: string, phones: readonly string[], { pair, key,
   return { session, signer: pair.privateKey };
 }
 
-export async function sign(o: Open, payload: string) {
-  const signature = base64(await crypto.subtle.sign(ES256, o.signer, utf8(`jaira-decision-v1\n${payload}`)));
+// as says what is signed and project where it holds, so that none passes for
+// another: the same session signs in every project.
+export async function sign(o: Open, as: 'decision' | 'ask' | 'look', project: string, payload: string) {
+  const signature = base64(await crypto.subtle.sign(ES256, o.signer, utf8(`jaira-${as}-v2\n${project}\n${payload}`)));
   return { payload, signature, session: o.session };
 }
 
@@ -59,7 +61,7 @@ export async function register(host: string, code: string, challenge: ArrayBuffe
     publicKey: {
       rp: { id: host, name: 'jaira' },
       // A random user: a phone keeps one passkey per user and site, and a
-      // second board behind the same name must not replace the first.
+      // second registration must not replace the first.
       user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'jaira', displayName: 'jaira' },
       challenge,
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
@@ -81,8 +83,13 @@ export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16))
 // without ever showing it: a reload does not ask for Face ID again.
 function db<T>(work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   return new Promise((done, failed) => {
-    const opening = indexedDB.open('jaira-phone', 1);
-    opening.onupgradeneeded = () => opening.result.createObjectStore('session');
+    const opening = indexedDB.open('jaira-phone', 3);
+    // Older versions kept sessions under names nothing asks for any more; they
+    // go, or Lock would leave their keys behind.
+    opening.onupgradeneeded = () => {
+      if (opening.result.objectStoreNames.contains('session')) opening.result.deleteObjectStore('session');
+      opening.result.createObjectStore('session');
+    };
     opening.onerror = () => failed(opening.error);
     opening.onsuccess = () => {
       try {
@@ -98,7 +105,8 @@ function db<T>(work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
     };
   });
 }
-const store = {
+// One session for every project: what is unlocked or locked in one is in all.
+export const store = {
   keep: (o: Open) => db((s) => s.put(o, 'open')),
   kept: () => db<Open | undefined>((s) => s.get('open')),
   drop: () => db((s) => s.delete('open')),
@@ -107,7 +115,7 @@ const store = {
 // The open session as this tab has it. The browser's store has the say: what
 // one tab unlocks or locks there holds in all of them. A browser that stores
 // nothing stays open until the page is reloaded.
-export function sessionOf({ keep, kept, drop } = store) {
+export function sessionOf({ keep, kept, drop }: typeof store) {
   let opened: Open | undefined;
   let isStored = true;
   return {
@@ -124,12 +132,15 @@ export function sessionOf({ keep, kept, drop } = store) {
       isStored = await keep(o).then(() => true, () => false);
       opened = o;
     },
-    // Throws, and stays open, when the key could not be deleted: a reload
-    // would find it again.
+    // Throws when the key could not be deleted, and stays open when this tab
+    // has it from there: a reload would find it again.
     async lock() {
-      if (isStored) await drop().catch((e) => { throw new Error(`Still open: the browser did not delete the key (${e?.message ?? e}). Press Lock again, or run 'jaira web phone rm' on the computer.`); });
+      // Asked for even when this tab stored nothing: another may have.
+      const failure = await drop().then(() => undefined, (e) => `${e?.message ?? e}`);
+      if (failure !== undefined && isStored) throw new Error(`Still open: the browser did not delete the key (${failure}). Press Lock again, or run 'jaira web phone rm' on the computer.`);
       // Only now: a read of the store under way would have put it back.
       opened = undefined;
+      if (failure !== undefined) throw new Error(`Locked here, but another tab may still be open: the browser did not delete its key (${failure}). Lock it there, or run 'jaira web phone rm' on the computer.`);
     },
   };
 }

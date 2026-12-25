@@ -1,8 +1,13 @@
 # Deciding on a phone
 
-The page `/waiting` of `jaira web` shows what waits for you. A registered phone
+The page `/waiting` of `jaira web` shows what waits for you, one project at a
+time; the switcher at the top names every project jaira knows and how much waits
+in each, and the bar at the bottom leads to Waiting, Overview and Epics (on a
+computer both stand in one bar on the left). A registered phone
 can also press Execute there: ok, fix or ticket on each review note, a text, and
-the cockpit on your computer carries it out as if you had pressed it there.
+the cockpit on your computer carries it out as if you had pressed it there. It
+can also translate a ticket, explain a note, answer the open questions of your
+chats, start Explain or Discuss on a ticket, and show the cockpit's Overview.
 
 ## Set it up
 
@@ -11,37 +16,126 @@ only there. With Tailscale:
 
 1. `jaira web --no-open --port 7420 --allow-host <machine>.<tailnet>.ts.net`
 2. `tailscale serve --bg 7420`
-3. `jaira web phone add iPhone`, typed by you at a terminal. It prints a code,
-   valid for 5 minutes and 5 tries.
+3. `jaira web phone add iPhone`, typed by you at a terminal, in any folder. It
+   prints a code, valid for 5 minutes and 5 tries.
 4. On the phone open `https://<machine>.<tailnet>.ts.net/waiting`, type the code,
    press **Check code**, then **Register with Face ID**.
 5. Press **Unlock with Face ID to decide**.
 
-Keep a Claude Code session with the jaira cockpit open in the repository: it
-carries the decisions out.
+That is once for this computer: the phone decides in every project of the
+switcher, also in one that joins it later. A phone registered for a single
+project by an older jaira goes on without a new registration, and from the update
+on decides in all of them too. If you do not want that, remove it:
+`jaira web phone rm <name>`.
+
+Keep a Claude Code session with the jaira cockpit open in each such project: it
+carries out what you decide there, and nothing of another project.
+Two boards in one git repository show the same tickets, epics and counts, as
+`jaira list` does; what you sign for one board is still refused in the other.
 
 ## Use it
 
-- The page stays open for 12 hours, or until you press **Lock**.
+- One Face ID opens every project, for 12 hours or until you press **Lock** in
+  any of them; both end it in all.
+- The project stands in the address: a bookmark or a shared link opens the same
+  one. Without it, `/waiting` opens the project `jaira web` was started in, or
+  the one used last.
 - The line above Execute says what will happen, in the cockpit's words.
-- After Execute the page says what became of it. Without a running cockpit the
+- Every button says at once that your press arrived, and then what is going on:
+  sending, waiting for the cockpit, or what the cockpit is doing.
+- After Execute the page says that the ticket moved as soon as it did. What the
+  cockpit does after that - notes, the next worker, the pull request - goes on by
+  itself; what came of it replaces that line. Without a running cockpit the
   decision waits, until the 12 hours are over; the page says that too.
 - If the ticket changed since you saw it (lane, notes, review, a new commit),
   nothing is done, and the page says so.
-- `jaira web phone ls` lists the phones, `jaira web phone rm <name>` removes one.
-  Lost the phone? Remove it: what it signed and nobody carried out is refused.
+- **Translate** on an unlocked ticket shows its title, goal, what was done and
+  why, the light's reason and the review notes in your language; pressed again
+  it shows the original. The language is `"language": "Deutsch"`, or yours, in
+  `~/.jaira/settings.json` on the computer, the same the cockpit's own Translate
+  uses. Execute always writes the original words onto the ticket.
+- **Explain** beside a review note shows in one sentence why the note matters,
+  the one the cockpit's Acceptance pane shows for it.
+- The open cockpit makes both ready before you press: once a phone is
+  registered it asks the small model about each of the first 20 tickets that wait
+  for you, once per change of a ticket. The unlocked page fetches that every
+  minute, and a press then shows it at once. What is not ready yet is asked when
+  you press.
+- The cockpit takes a press within about two seconds while the page is open and
+  unlocked, Execute too. Without one the page says so after 20 seconds, and
+  Translate and Explain work again.
+- The first line of a card names the ticket and its **round**: how often it has
+  come to a person for acceptance. From round 2 on the line below says why it last
+  went back. An agent that takes its ticket back before you decided adds no round.
+- What became of a press is a small card: a sign, the ticket, a few words, the way
+  the ticket took. A line with **⚠** is something you have to know or do. The full
+  text is under **details**. **Unclear** means: look at the ticket before you press
+  again.
+- **The questions of your chats**, the list the cockpit shows as "Waiting for
+  you", stand above the tickets, read anew every minute. Tap an option (the
+  recommended one has a green border) or type your own answer, then press **Send
+  answer**. It goes where a pick at the computer goes: to the session that asked,
+  and as an `answer:` note onto the ticket.
+- The page says where the answer went. If the session that asked is closed, it
+  goes into the session of the open cockpit instead. If none takes it, the page
+  says so, and the answer is kept in `~/.jaira/questions` on the computer.
+- A question that was answered at the computer meanwhile, or that reads
+  differently by now, takes no answer, and the page says which.
+  If it changes while you are answering, **Send answer** waits until you press **I
+  have looked**. What you typed outlives a Lock.
+  If the question goes away or is asked in other words, your answer stays on the
+  page, to copy, until you press **Discard it**.
+- **Explain all** on a ticket, and **Discuss** on one with an open question, start
+  the chat the same button starts at the computer. The chat itself runs there,
+  not on the phone.
+- An answer, Explain all or Discuss that no cockpit takes is given up after 75
+  seconds. Until then a cockpit you open may still carry it out.
+- `jaira web phone ls` lists the phones, `jaira web phone rm <name>` removes every
+  one of that name, for all projects; an older jaira may have registered one phone
+  twice. Lost the phone? Remove it: what it signed and nobody carried out is
+  refused, in every project.
+
+## The Overview
+
+**Overview** in the bar at the bottom shows, once the page is unlocked, what the cockpit's Overview
+window shows. It only reads: nothing on the board and no worker changes.
+
+- **Workers**: every agent on the board with its ticket, lane, state and how long
+  this cockpit has seen it. For the agent that carries the ticket also its
+  context, its prompt cache and who gets the next round, as `/cockpit workers`
+  says it. Whoever waits for an approval or an answer stands first, marked.
+  Where Herdr does not list its tabs, the page says so and keeps the last list.
+- **Queue**, **Pull requests** and **Log**: the same lists as in the window. The
+  Log's filters are only there.
+- **Reports**: what the agents reported, newest first, ten at a time, with those
+  held back from the conversation. Each names the session it reached: with
+  several cockpits open, that need not be the one that answers. Reading a report
+  here does not mark it as read on the computer.
+  What was reported after you opened the view comes with **Reload**; **older**
+  goes on below the last one shown.
+- Each view says when it was read, how long ago, and by which session. It is read
+  when you open it, unless that was less than a minute ago, and on **Reload**.
+- Without an open cockpit the last state fetched from a phone stays, with its age.
+  It is kept in `~/.jaira/phone` on the computer, not on the phone.
 
 ## What protects it
 
 - Face ID signs a key that lives only in the phone's browser and cannot be read
-  out. That key signs every Execute: for one ticket as you saw it, for exactly
-  what you chose, once.
+  out. That key signs every Execute: for one project, for one ticket as you saw
+  it, for exactly what you chose, once. In another project it is refused, even
+  where the same ticket waits.
 - The page's server checks the signature when it arrives; jaira checks it again
   when the cockpit takes the decision.
+- Translate and Explain are signed the same way, each press once, and their
+  answers go only to a page that is unlocked: without Face ID nobody makes your
+  cockpit ask a model, reads the questions of your chats or answers one, or sees
+  the Overview, its last state included.
+- An answer is signed together with the question as you saw it, and counts once.
 
 ## What does not
 
 - **A program running as your user on the computer** can call `jaira move --force`,
   or change jaira's own files in `~/.jaira`. The signature protects the page, not
   the machine. Only a user of their own for the agents would.
-- **Reading.** Whoever reaches the proxy can read the whole board, without Face ID.
+- **Reading.** Whoever reaches the proxy can read the boards of every project in the
+  switcher, without Face ID.

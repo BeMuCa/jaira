@@ -121,13 +121,19 @@ export function overviewOf({ boards, missing }: Boards, now: number): Overview {
     }
   }
   events.sort((a, b) => newestFirst(a.at, b.at))
+  return { owed, working, queue, parked, history: daysOf(events), lanes: [...new Set(read.flatMap(b => b.lanes.map(l => l.id)))], missing }
+}
+
+// The events, newest first, by the day each was on where they are read: a
+// phone may be in another time zone than the computer.
+export function daysOf(events: readonly Event[]): Day[] {
   const history: Day[] = []
   for (const e of events) {
     const day = dayOf(e.at)
     if (history.at(-1)?.day !== day) history.push({ day, events: [] })
     history.at(-1)!.events.push(e)
   }
-  return { owed, working, queue, parked, history, lanes: [...new Set(read.flatMap(b => b.lanes.map(l => l.id)))], missing }
+  return history
 }
 
 // ── the open pull requests ────────────────────────────────────────────────

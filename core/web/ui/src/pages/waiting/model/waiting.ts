@@ -3,7 +3,7 @@
 // that is green here and yellow in the terminal would be worse than none. A
 // change to them makes the committed build stale, which CI reports.
 import {
-  decisionsOf, explanationNotes, explanationOf, gapItems, huntOf, lightOf, NOTE_MARK, seenItemsOf, snapshotOf, storyOf, waitsForAnswer,
+  decisionsOf, explanationNotes, explanationOf, gapItems, huntOf, lightOf, NOTE_MARK, seenItemsOf, snapshotOf, storyOf, turnOf, waitsForAnswer,
   type GapItem, type Light, type NoteClass, type SeenItem,
 } from '../../../../../../mod/builtin/jaira-cockpit/hooks/board.ts';
 import { t } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
@@ -27,6 +27,9 @@ export interface Card {
   board: string;
   lane: string;
   title: string;
+  // How often it lay here for acceptance, and why it last went back.
+  round: number;
+  lastBack: string;
   since?: string;
   light: Light;
   goal: string;
@@ -67,7 +70,7 @@ export function cardsOf(answer: Answer): Card[] {
     notes.sort((a, b) => CLASS_ORDER.indexOf(a.cls) - CLASS_ORDER.indexOf(b.cls));
     const hunt = huntOf(show);
     return [{
-      key: ticket.id, id: w.id, board, lane: w.lane, title: w.title, since: ticket.updated_at ?? undefined,
+      key: ticket.id, id: w.id, board, lane: w.lane, title: w.title, ...turnOf(show, w.questionLanes), since: ticket.updated_at ?? undefined,
       light: lightOf(w, hunt, notes.map((n) => n.cls)),
       goal: story.goal, what: story.what, why: story.why,
       question: w.question, isAsking: waitsForAnswer(w),
@@ -96,11 +99,13 @@ export type Show = 'all' | 'acceptance' | 'questions';
 export const passes = (c: Card, show: Show) => show === 'all' || (show === 'questions') === (c.question !== '');
 
 // The light and its first reason, as the Acceptance pane writes them.
-export function lightText({ color, reasons }: Light): string {
+export function lightText({ color, reasons }: Light, tr = (text: string) => text): string {
   const first = reasons[0];
-  return `${t.light[color]}: ${first === undefined ? t.lightAccept : t.lightReason(first)}${reasons.length > 1 ? t.lightMore(reasons.length - 1) : ''}`;
+  return `${t.light[color]}: ${first === undefined ? t.lightAccept : tr(t.lightReason(first))}${reasons.length > 1 ? t.lightMore(reasons.length - 1) : ''}`;
 }
 
+export const roundText = (round: number) => t.round(round);
+export const LAST_BACK = t.lastBack;
 export const dodText = ({ done, superseded, total }: Card['dod']) => (total === 0 ? 'no DoD checklist' : t.dodCount(done, total, superseded));
 
 // How long ago, to the minute below an hour: a phone is looked at often.

@@ -1,7 +1,8 @@
 // The Overview pane the band's Overview button opens: the board at a glance
-// (overview.ts reads it), in two tabs. Queue lists in work, queue and put
+// (overview.ts reads it), in four tabs. Queue lists in work, queue and put
 // back one beneath the other, at full width, each folded at its heading;
-// Log is the history of the last days. Only the drawing: register.tsx reads
+// Log is the history of the last days, Workers who is at work, Reports what
+// they sent (register.tsx draws it). Only the drawing: register.tsx reads
 // the board, keeps tab and folds, and hooks the pane, since every call on
 // `$` lives there.
 
@@ -22,16 +23,17 @@ function personColor(name: string): string {
   return COLORS[slotOf(name, COLORS.length)]!
 }
 
-export type OverviewTab = 'queue' | 'log' | 'workers'
+export type OverviewTab = 'queue' | 'log' | 'workers' | 'reports'
 // The Workers tab: its agents (null: no board could be read), the boards
-// missing from that read, each
-// ticket's colour and hat, when each agent was first seen (by workerKey),
-// the first line of each ticket's last report, the time now, how many
+// missing from that read, why Herdr's tabs are missing from it (null: they
+// are not), each ticket's colour and hat, when each agent was first seen (by
+// workerKey), the first line of each ticket's last report, the time now, how many
 // frames ago the stone last lost a chunk (-1: none falling), the frame the
 // animation is at, and the pane's room, in cells.
 type WorkersScene = {
   workers: Worker[] | null
   missing: Missing[]
+  unlisted: string | null
   colors: Record<string, string>
   hats: Record<string, string>
   since: Record<string, number>
@@ -187,7 +189,6 @@ type OverviewState = { tab: OverviewTab; folded: Record<string, boolean>; people
 type OverviewActions = {
   close: () => void
   tab: (tab: OverviewTab) => void
-  reports: () => void
   theirs: () => void
   discuss: (w: Waiting) => void
   fold: (key: string) => void
@@ -204,7 +205,7 @@ type OverviewActions = {
 // each is one line high and hit anywhere on its brackets. The host's own ×
 // stays beside it; a mod cannot size it, so Close is the one to aim at. The
 // row never wraps: the Overview budgets it one row (OVERVIEW_ROWS), and its
-// widest head, the three tabs, Reports and Close, fits an 80-column terminal.
+// widest head, the four tabs and Close, fits an 80-column terminal.
 export function headRow({ Box, Button }: Pick<ElementTable, 'Box' | 'Button'>, key: string, close: { key: string; label: string; onPress: () => void }, left: unknown[] = []) {
   return (
     <Box key={key} flexDirection="row" flexWrap="nowrap" justifyContent="space-between">
@@ -214,19 +215,20 @@ export function headRow({ Box, Button }: Pick<ElementTable, 'Box' | 'Button'>, k
   )
 }
 
-// `view` null: no board could be read. `prs` null: not read yet.
+// `view` a text: no board to show, and why. `reports`: how many are new, and
+// the tab's content while it is shown. `prs` null: not read yet.
 // `theirs`: the tickets that wait for somebody else, folded until pressed.
-export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Overview | null, prs: Prs | null, theirs: { rows: Waiting[]; open: boolean }, state: OverviewState, act: OverviewActions, scene: WorkersScene) {
+export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Overview | string, reports: { unread: number; body: RenderChildren }, prs: Prs | null, theirs: { rows: Waiting[]; open: boolean }, state: OverviewState, act: OverviewActions, scene: WorkersScene) {
   const person = (who: string) => <Text key="who" color={personColor(who)}>{who}</Text>
   const close = { key: 'overview-close', label: w.close, onPress: act.close }
-  // Not a tab: the Reports window opens beside this one, reports there or not.
-  const reports = <Button key="overview-reports" label={t.paneReports} onPress={act.reports} />
-  if (view === null) return <Box flexDirection="column">{headRow({ Box, Button }, 'overview-top-row', close, [reports])}<Text dimColor>{w.unread}</Text></Box>
   // The open tab is drawn as the primary button, in the theme's accent; the
   // others are dimmed.
   const tabButton = (tab: OverviewTab, label: string) => (
     <Button key={`overview-tab-${tab}`} label={label} variant={state.tab === tab ? 'primary' : undefined} dimColor={state.tab !== tab} onPress={() => act.tab(tab)} />
   )
+  const head = headRow({ Box, Button }, 'overview-top-row', close, [tabButton('queue', w.tabQueue), tabButton('log', w.tabLog), tabButton('workers', w.tabWorkers), tabButton('reports', w.tabReports(reports.unread))])
+  if (state.tab === 'reports') return <Box flexDirection="column">{head}{reports.body}</Box>
+  if (typeof view === 'string') return <Box flexDirection="column">{head}<Text dimColor>{view}</Text></Box>
   // A section folds at its heading; open until the person folds it.
   const folding = (key: keyof typeof GROUP, heading: string, n: number, body: () => RenderChildren) => {
     const open = state.folded[key] !== true
@@ -363,8 +365,8 @@ export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Ov
   const workers = () => {
     const all = scene.workers
     if (all === null) return [<Text key="workers-unread" dimColor>{w.unread}</Text>]
-    if (all.length === 0) return [<Text key="workers-none" dimColor>{w.noWorkers}</Text>]
-    const picture = sceneRows(scene, all, scene.rows - all.length - scene.missing.length).map((row, y) => {
+    if (all.length === 0) return scene.unlisted !== null ? [] : [<Text key="workers-none" dimColor>{w.noWorkers}</Text>]
+    const picture = sceneRows(scene, all, scene.rows - all.length - scene.missing.length - (scene.unlisted === null ? 0 : 1)).map((row, y) => {
       const runs: { text: string; style: Style }[] = []
       for (const { ch, ...style } of row) {
         const last = runs.at(-1)
@@ -385,8 +387,9 @@ export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Ov
   const missing = state.tab === 'workers' ? scene.missing : view.missing ?? []
   return (
     <Box flexDirection="column">
-      {headRow({ Box, Button }, 'overview-top-row', close, [tabButton('queue', w.tabQueue), tabButton('log', w.tabLog), tabButton('workers', w.tabWorkers), reports])}
+      {head}
       {missing.map(m => <Text key={`missing-${m.name}`} color="warning" wrap="truncate-end">{w.boardUnread(m.name, m.why)}</Text>)}
+      {state.tab === 'workers' && scene.unlisted !== null ? <Text key="tabs-unread" color="warning" wrap="truncate-end">{w.tabsUnread(scene.unlisted)}</Text> : null}
       {state.tab === 'queue' ? queue : state.tab === 'log' ? log : workers()}
     </Box>
   )

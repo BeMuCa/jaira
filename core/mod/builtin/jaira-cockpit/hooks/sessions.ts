@@ -15,6 +15,9 @@ export const RECORD_MAX_AGE_MS = 24 * 60 * 60_000
 
 export type SessionRecord = {
   session: string
+  // Where its messages come from (uds:<socket>); missing in a record of an
+  // older build and where the session has no socket.
+  address?: string
   pane: string
   cwd: string
   // The repository's main working tree, shared by every worktree of it: the
@@ -52,6 +55,11 @@ export function carrierOf(records: readonly SessionRecord[], ticket: string): Se
   return records
     .filter(r => r.ticket === ticket && r.role !== 'lane')
     .sort((a, b) => b.updatedAt - a.updatedAt)[0]
+}
+
+// The ticket of the session a message came from, by its newest record.
+export function ticketAt(records: readonly SessionRecord[], address: string): string | undefined {
+  return records.filter(r => r.address === address).sort((a, b) => b.updatedAt - a.updatedAt)[0]?.ticket
 }
 
 // Past this share of its model's context window, in percent, an old worker's
@@ -129,14 +137,15 @@ export function selfLine(tokens: number, window: number | undefined, ttl: number
 // (Herdr's `blocked`), that it waits for one. With Herdr (`tabs` given) only
 // those whose tab is open: a closed tab carries nothing any more. One at work
 // is never judged: nothing is decided about a worker while it works.
-export function workerLines(input: {
+export type WorkerStand = { ticket: string; lane: string; role: string; stands: string }
+export function workerStands(input: {
   records: readonly SessionRecord[]
   repo: string
   tabs?: readonly Tab[]
   lanes: ReadonlyMap<string, string>
   now: number
   share: number
-}): string[] {
+}): WorkerStand[] {
   const { records, repo, tabs, lanes, now, share } = input
   const ours = records.filter(r => r.repo === repo && r.role !== 'lane')
   const tickets = new Set(ours.map(r => r.ticket))
@@ -144,14 +153,14 @@ export function workerLines(input: {
     const [id = '', kind] = tab.label.split('/')
     if ((kind === 'worker' || kind === 'dispatch') && lanes.has(id)) tickets.add(id)
   }
-  const lines: string[] = []
+  const found: WorkerStand[] = []
   for (const ticket of [...tickets].sort()) {
     const tab = tabs === undefined ? undefined : carrierTab(tabs, ticket)
     if (tabs !== undefined && tab === undefined) continue
     const record = carrierOf(ours, ticket)
-    const head = `${ticket} · ${lanes.get(ticket) ?? '?'} · ${record?.role ?? tab?.label.split('/')[1] ?? '?'}`
+    const who = { ticket, lane: lanes.get(ticket) ?? '?', role: record?.role ?? tab?.label.split('/')[1] ?? '?' }
     if (record === undefined) {
-      lines.push(`${head} · nothing recorded (context and cache unknown)`)
+      found.push({ ...who, stands: 'nothing recorded (context and cache unknown)' })
       continue
     }
     const left = record.lastAnswerAt === undefined ? 0 : record.lastAnswerAt + record.ttl - now
@@ -161,10 +170,12 @@ export function workerLines(input: {
       : tab?.agent_status === 'working'
       ? 'working: nothing to decide'
       : (c => `next round: ${c.reuse ? 'same worker' : 'new worker'} (${c.why})`)(chooseWorker({ record, tabAlive: claudeIn(tab), now, share }))
-    lines.push(`${head} · ${size(record.tokens, record.window)} · ${cache} · ${next}`)
+    found.push({ ...who, stands: `${size(record.tokens, record.window)} · ${cache} · ${next}` })
   }
-  return lines
+  return found
 }
+
+export const workerLines = (input: Parameters<typeof workerStands>[0]) => workerStands(input).map(c => `${c.ticket} · ${c.lane} · ${c.role} · ${c.stands}`)
 
 // What the cockpit types into a pane leads with this, so the cockpit in that
 // session knows the words are its own and no person's: no cache guard, no

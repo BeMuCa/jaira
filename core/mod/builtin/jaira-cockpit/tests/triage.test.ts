@@ -244,9 +244,9 @@ describe('a huge text is read in time', () => {
 })
 
 // A session beneath the plugin, which records what entered it.
-function session(on: On) {
+function session(on: On, store: Record<string, unknown> = {}) {
   const entered: string[] = []
-  mock.store(on)
+  mock.store(on, store)
   on('session.id', () => ({ value: 'abcdef123456' }))
   on('session.receive', ($, e) => (entered.push(e.text), { text: e.text }))
   on('prompt.submit', ($, e) => (entered.push(e.text), { text: e.text, origin: e.origin }))

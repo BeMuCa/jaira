@@ -16,11 +16,16 @@ const host = "board.example.ts.net"
 
 type clock struct{ at time.Time }
 
+func newStore(t *testing.T, c *clock) *phone.Store {
+	return &phone.Store{Registry: &phone.Registry{Home: t.TempDir(), Now: func() time.Time { return c.at }}, Project: "shop"}
+}
+
 func registered(t *testing.T) (*phone.Store, *phonetest.Device, *clock) {
 	t.Helper()
 	c := &clock{at: time.Date(2026, 12, 24, 1, 0, 0, 0, time.UTC)}
-	s := &phone.Store{Dir: t.TempDir(), Now: func() time.Time { return c.at }}
+	s := newStore(t, c)
 	d := phonetest.New(t, host)
+	d.Project = s.Project
 	code, err := s.NewCode("iPhone")
 	if err != nil {
 		t.Fatal(err)
@@ -61,12 +66,18 @@ func TestADecisionGoesFromThePhoneToTheCockpitOnce(t *testing.T) {
 	if again, err := s.Take(holds); again != nil || err != nil {
 		t.Fatalf("taken twice: %+v, %v", again, err)
 	}
-	if err := s.Finish(got.ID, true, "in-progress"); err != nil {
+	if err := s.Finish(got.ID, true, "in-progress", nil); err != nil {
 		t.Fatal(err)
 	}
-	refusedWith(t, s.Finish(got.ID, false, "x"), "is being carried out")
+	// It moved, and that stays; what followed the move is added.
+	ended := c.at
+	c.at = c.at.Add(time.Minute)
+	refusedWith(t, s.Finish(got.ID, false, "x", nil), "is being carried out")
+	if err := s.Finish(got.ID, true, "in-progress, note lost", nil); err != nil {
+		t.Fatal(err)
+	}
 	rs, err := s.Records()
-	if err != nil || len(rs) != 1 || rs[0].State != phone.Done || !rs[0].Moved || rs[0].Text != "in-progress" {
+	if err != nil || len(rs) != 1 || rs[0].State != phone.Done || !rs[0].Moved || rs[0].Text != "in-progress, note lost" || !rs[0].EndedAt.Equal(ended) {
 		t.Fatalf("records = %+v, %v", rs, err)
 	}
 }
@@ -181,7 +192,7 @@ func TestASignatureCountsOnceAndShortly(t *testing.T) {
 	refusedWith(t, s.Submit(d.Sign(open, c.decision("b")), holds), "on its way")
 	got, _ := s.Take(holds)
 	refusedWith(t, s.Submit(d.Sign(open, c.decision("b")), holds), "on its way")
-	if err := s.Finish(got.ID, true, "ok"); err != nil {
+	if err := s.Finish(got.ID, true, "ok", nil); err != nil {
 		t.Fatal(err)
 	}
 	refusedWith(t, s.Submit(in, holds), "sent already")
@@ -294,7 +305,7 @@ func TestARemovedPhoneDecidesNothing(t *testing.T) {
 
 func TestACodeRegistersOnePhoneForAFewMinutesAndTries(t *testing.T) {
 	c := &clock{at: time.Unix(1_800_000_000, 0)}
-	s := &phone.Store{Dir: t.TempDir(), Now: func() time.Time { return c.at }}
+	s := newStore(t, c)
 	d := phonetest.New(t, host)
 	refusedWith(t, s.CheckCode("AAAA-AAAA"), "no code is open")
 	code, err := s.NewCode("iPhone")
@@ -366,6 +377,7 @@ func TestADeadDecisionBlocksNothing(t *testing.T) {
 				t.Fatal(err)
 			}
 			d := phonetest.New(t, host)
+			d.Project = s.Project
 			if _, err := s.Register(d.Registration(code), host); err != nil {
 				t.Fatal(err)
 			}

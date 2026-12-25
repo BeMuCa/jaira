@@ -43,7 +43,8 @@ test('Lock: a key that could not be deleted is said, and the page stays open', a
 
 test('a session is the one in the store, whichever tab wrote it, and ends when it is not valid', async () => {
   let kept: Open | undefined;
-  const store = { keep: async (o: Open) => { kept = o; return 'open'; }, kept: async () => kept, drop: async () => { kept = undefined; } };
+  const gone = async () => { kept = undefined; };
+  const store = { keep: async (o: Open) => { kept = o; return 'open'; }, kept: async () => kept, drop: gone };
   const [one, two] = [sessionOf(store), sessionOf(store)];
   await one.hold(held('a'));
   assert.equal((await two.read(valid))?.session.key, 'a');
@@ -60,6 +61,23 @@ test('a browser that stores nothing is open until Lock', async () => {
   assert.equal(await s.read(valid), undefined);
   await s.hold(held('a'));
   assert.equal((await s.read(valid))?.session.key, 'a');
-  await s.lock();
+  await assert.rejects(s.lock(), /Locked here, but another tab may still be open: .*no store/);
   assert.equal(await s.read(valid), undefined);
+});
+
+test('Lock ends the session another tab stored, also when this one could store none', async () => {
+  let kept: Open | undefined;
+  let isFull = false;
+  const store = {
+    keep: async (o: Open) => { if (isFull) throw new Error('disk full'); kept = o; return 'open'; },
+    kept: async () => kept,
+    drop: async () => { kept = undefined; },
+  };
+  const [shop, tool] = [sessionOf(store), sessionOf(store)];
+  await shop.hold(held('a'));
+  isFull = true;
+  await tool.hold(held('b'));
+  await tool.lock();
+  assert.equal(await tool.read(valid), undefined);
+  assert.equal(await shop.read(valid), undefined);
 });

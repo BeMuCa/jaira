@@ -1,7 +1,8 @@
 // What Execute on the phone will do and say: the cockpit's own rules and its
 // own words, so a press here and one in the Acceptance pane mean the same.
 import { executionOf, type GapItem } from '../../../../../../mod/builtin/jaira-cockpit/hooks/board.ts';
-import { executeRefusal, fieldTexts, t } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
+import { executeRefusal, fieldTexts, t, type Refusal } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
+import { messageOf, type Message, type Outcome } from './message.ts';
 import type { Card } from './waiting.ts';
 
 export type Choice = GapItem['choice'];
@@ -40,7 +41,7 @@ export interface Plan {
   // What Execute will do, the line before the button.
   summary: string;
   // Why it will do nothing; undefined where it does something.
-  refusal?: string;
+  refusal?: Refusal;
   field: { label: string; placeholder: string };
 }
 
@@ -68,7 +69,7 @@ export function payloadOf(card: Card, marks: Marks, typed: string, id: string, a
 }
 
 // GET /api/phone.
-export interface Decided { ticket: string; state: 'waiting' | 'taken' | 'unclear' | 'done'; received: string; moved: boolean; text: string }
+export interface Decided { ticket: string; state: 'waiting' | 'taken' | 'unclear' | 'done'; received: string; ended?: string; moved: boolean; text: string; outcome?: Outcome }
 export interface PhoneInfo {
   host: string;
   now: number;
@@ -81,18 +82,39 @@ export interface PhoneInfo {
 
 export const isOnItsWay = (d: Decided | undefined) => d?.state === 'waiting' || d?.state === 'taken';
 
-// The cockpit asks every ten seconds, the first time within a minute.
+// The cockpit looks at least every ten seconds, the first time within a minute.
 const COCKPIT_GONE_S = 150;
 export const isCockpitGone = (p: PhoneInfo) => p.cockpit === undefined || p.now - Date.parse(p.cockpit) / 1000 > COCKPIT_GONE_S;
 
-export function decidedText(d: Decided, isGone: boolean): string {
+// What Execute says from the touch on: isSending is the page's own, the rest
+// what became of the decision last sent about the ticket. isOver: it moved the
+// ticket, which the list on the page still shows for a moment.
+export function executeText(isSending: boolean, last: Decided | undefined, isOver: boolean): string {
+  if (isSending) return 'sending…';
+  if (last?.state === 'waiting') return 'sent, waiting for the cockpit…';
+  if (last?.state === 'taken') return 'the cockpit is carrying it out…';
+  return isOver ? 'done' : 'Execute';
+}
+// readAt: when the list was asked for, on the computer's clock. A list asked
+// for while the cockpit was still at it shows the ticket where it was. That
+// clock is known to a second: in doubt the button works again, and a ticket
+// that changed is refused.
+export const isMovedSince = (last: Decided | undefined, readAt: number) => last?.state === 'done' && last.moved && Date.parse(last.ended ?? last.received) / 1000 - 1 >= readAt;
+
+// round is what the card on the page says, for a decision still on its way.
+// One that is over may be from a round before: only its own outcome says which.
+export function decidedMessage(d: Decided, isGone: boolean, project: string, round?: number): Message {
+  const more = { ticket: d.ticket.slice(-6), at: d.ended ?? d.received, ...((d.state === 'waiting' || d.state === 'taken') && round !== undefined ? { round } : {}) };
   switch (d.state) {
-    case 'waiting': return isGone ? 'Sent. No cockpit is running on the computer: the decision waits until one is opened.' : 'Sent, the cockpit takes it in a moment.';
-    case 'taken': return 'The cockpit is carrying it out.';
-    case 'unclear': return 'The cockpit took it and never said how it ended: look at the ticket before you decide again.';
-    // Not moved is no verdict: a press may have opened the pull request, or
-    // passed one of several lanes. The text says which.
-    case 'done': return `${d.moved ? 'Done' : 'The ticket is not through'}: ${d.text}`;
+    case 'waiting': return isGone
+      ? messageOf({ kind: 'sentNoCockpit', what: project }, `Sent. No cockpit is running in ${project} on the computer: the decision waits until one is opened.`, more)
+      : messageOf({ kind: 'sent' }, 'Sent, the cockpit takes it in a moment.', more);
+    case 'taken': return messageOf({ kind: 'working' }, 'The cockpit is carrying it out.', more);
+    case 'unclear': return messageOf({ kind: 'unclear' }, 'The cockpit took it and never said how it ended: look at the ticket before you decide again.', more);
+    // A cockpit that says no more than its text: a ticket that did not move is
+    // no verdict, for the press may have opened the pull request, or passed
+    // one of several lanes.
+    case 'done': return messageOf(d.outcome ?? { kind: d.moved ? 'moved' : 'unclear' }, d.text, more);
   }
 }
 

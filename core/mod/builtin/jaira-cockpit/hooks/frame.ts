@@ -40,6 +40,11 @@ export function peerName(text: string): string {
   return /\bfrom-name="([^"]*)"/.exec(PEER_OPEN.exec(text)?.[0] ?? '')?.[1] ?? ''
 }
 
+// The address it sent from: its session's messaging socket.
+export function peerAddress(text: string): string {
+  return /\bfrom="([^"]*)"/.exec(PEER_OPEN.exec(text)?.[0] ?? '')?.[1] ?? ''
+}
+
 function tag(xml: string, name: string): string | undefined {
   return new RegExp(`<${name}>\\s*([\\s\\S]*?)\\s*</${name}>`).exec(xml)?.[1]
 }
