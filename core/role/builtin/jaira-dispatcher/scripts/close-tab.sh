@@ -28,6 +28,13 @@ park is older than the cache window. A ticket given back to an agent's lane
 keeps the tab: the same worker carries it again and parks it anew when it
 finishes.
 
+A worker or dispatcher that waits for an answer is not finished, so reap.sh
+asks about it without a park. Its window runs from the last write to the ticket
+- the question, a note, an answer - and, in the Herdr App, from when its agent
+last did something, whichever is later. By then the answer costs a new worker no more than this one, and the tab only
+holds a place on the machine. The question, the notes and the commits are what
+the next one goes on from.
+
 It closes only when all of these hold, and otherwise prints
 'kept <ticket>: <reason>' and closes nothing:
   - --parent names a session: without one the report is in this tab, and
@@ -36,8 +43,9 @@ It closes only when all of these hold, and otherwise prints
     the ticket - asks that HEAD is on a remote instead: nobody there sees a
     branch that only this machine has.
   - the ticket sits in a lane a person owns (one that takes a question, or
-    one only a person moves work out of) or in the terminal lane,
-  - the ticket has no open question: a worker waiting for an answer stays,
+    one only a person moves work out of) or in the terminal lane, or --reap
+    asks and it has an open question,
+  - the ticket has no open question, except as above,
   - the directory has no uncommitted changes, as uncommitted.sh beside this
     file counts them - the same rule reap.sh asks (ticket and milestone files
     ride with the next commit and are on the board's refs),
@@ -121,14 +129,15 @@ elif [ "$rc" != 0 ]; then kept "jaira show $t failed (exit $rc)"; fi
 lane="$(jaira json get status --default "" <<<"$shown")"
 board="$(jaira json get board --default "" <<<"$shown")"
 question="$(jaira json get question --default "" <<<"$shown")"
-[ -z "$question" ] || kept "the ticket has an open question"
+[ -z "$question" ] || { [ -n "$reap" ] && [ -z "$filed" ]; } || kept "the ticket has an open question"
 
 terminal="$filed"
 if [ -z "$filed" ]; then
   # In quotes and before the kept below: a failure here is no lane's answer.
   kind="$("$here/person-lane.sh" "$root" "$board" "$lane")" || kept "jaira lanes failed"
   [ "$kind" != terminal ] || terminal=1
-  [ -n "$kind" ] || kept "the ticket is in $lane, not with a person"
+  [ -z "$terminal" ] || [ -z "$question" ] || kept "the ticket has an open question"
+  [ -n "$kind" ] || [ -n "$question" ] || kept "the ticket is in $lane, not with a person"
 fi
 
 d="$("$here/uncommitted.sh" "$root")" || kept "git status failed in $root"
@@ -145,18 +154,20 @@ pane="${rpane:-${HERDR_PANE_ID:-${HC_TERMINAL_ID:-}}}"
 # The record spawn.sh wrote for this pane, named as spawn.sh names it.
 common="$(git -C "$root" rev-parse --git-common-dir)"
 rec="$(cd "$root" && cd "$common" && pwd)/jaira/panes/$(printf '%s' "$pane" | tr -c 'A-Za-z0-9_.-' '_')"
-# The record without its parked= line, or with a new one ($1). Written to a
+# The record without its $1= line, or with a new one ($2). Written to a
 # dot file beside it, which reap.sh's glob does not see, and moved over, so a
 # reap reading it at the same moment sees the old record or the new one.
-park() {
+mark() {
   [ -z "$dry" ] && [ -f "$rec" ] || return 0
   local tmp="${rec%/*}/.${rec##*/}.$$"
-  { grep -v '^parked=' "$rec" || true; [ -z "${1:-}" ] || echo "parked=$1"; } >"$tmp" \
+  { grep -v "^$1=" "$rec" || true; [ -z "${2:-}" ] || echo "$1=$2"; } >"$tmp" \
     && mv -f "$tmp" "$rec"
 }
+# Nothing more to ask about this tab, whichever way it came to be asked.
+forget() { mark parked; [ -z "$question" ] || mark asked gone; }
 # A parked tab that is gone — closed by the person, or its id handed out
 # again after a restart — is not asked about again on the next round.
-gone() { [ -z "$reap" ] || park; kept "$@"; }
+gone() { [ -z "$reap" ] || forget; kept "$@"; }
 # Only herdr's own "not_found" (hc's kind) or "pane_not_found" (old herdr's
 # code) says the tab is gone - not its command_not_found and the like. A
 # herdr that gave no answer keeps the park: read as gone, the record would
@@ -191,12 +202,24 @@ if [ -z "$terminal" ]; then
     # Parked: the worker's last answer is now, so its cache lasts a window.
     [ -f "$rec" ] || kept "no record of pane $pane under jaira/panes: spawn.sh did not open it"
     until="$(date -d "@$((now + window))" +%H:%M 2>/dev/null || date -r "$((now + window))" +%H:%M 2>/dev/null || echo "+${window}s")"
-    park "$now"
+    mark parked "$now"
     kept "cache warm until $until, reap.sh closes it after"
   fi
-  parked="$( (sed -n 's/^parked=//p' "$rec" 2>/dev/null || true) | head -1)"
+  if [ -n "$question" ]; then
+    # Off the ticket and the agent, not off a mark of its own: a question
+    # answered and asked again, or talked through in the tab, waits anew.
+    at="$(jaira json get updated_at --default "" <<<"$shown")"
+    parked="$(date -u -d "$at" +%s 2>/dev/null || date -u -j -f %Y-%m-%dT%H:%M:%SZ "$at" +%s 2>/dev/null || true)"
+    [ -n "$at" ] && [ -n "$parked" ] || kept "waits for an answer, since when is not known"
+    since="$(jaira json get result.pane.status_ms --default 0 <<<"$paned" 2>/dev/null || true)"
+    case "$since" in ''|*[!0-9]*) since=0 ;; esac
+    [ $((since / 1000)) -le "$parked" ] || parked=$((since / 1000))
+  else
+    parked="$( (sed -n 's/^parked=//p' "$rec" 2>/dev/null || true) | head -1)"
+  fi
   case "$parked" in ''|*[!0-9]*) kept "not parked: its worker did not finish in $lane" ;; esac
   left=$((parked + window - now))
+  [ "$left" -le 0 ] || [ -z "$question" ] || kept "waits for an answer; its tab closes in $(( (left + 59) / 60 )) min without one"
   [ "$left" -le 0 ] || kept "cache warm for $(( (left + 59) / 60 )) more min"
 fi
 # A job still running in the worktree would die with the tab. Asked only
@@ -216,7 +239,7 @@ fi
 
 if [ -n "$dry" ]; then echo "would close $t $tab"; exit 0; fi
 echo "closing $t $tab"
-[ -z "$reap" ] || park
+[ -z "$reap" ] || forget
 # A session of its own where there is setsid, so the end of this tab's
 # processes does not take the close down half way (herdr-hc.sh kills, then
 # removes the terminal).

@@ -70,6 +70,11 @@ of its main checkout here:
 Carried as server (machine, clone, max_workers, refused); refused says why not,
 and then the rest is empty. Without an entry everything runs here.
 
+And how many tickets may have an agent open on this machine at once, over all
+repositories: "max-workers" in settings.json, a whole number. spawn.sh starts
+none past it and says who holds the places. Carried as workers (max, 0 for no
+limit; refused, what is wrong with the entry; dir, where the places are kept).
+
 And who touches the repository's version and changelog: "teamlead" when the
 board's .jaira/release says so — one line, committed, shared with everybody
 on the board — and "worker" otherwise, every ticket bringing its own as the
@@ -134,6 +139,7 @@ source says so. Without any base the disk is read, and the source says that.`,
 			if err != nil {
 				return err
 			}
+			limit, limitWhy := settings.WorkerLimit()
 			if g.jsonOut {
 				arr := make([]map[string]any, 0, len(roles))
 				for _, r := range roles {
@@ -153,6 +159,11 @@ source says so. Without any base the disk is read, and the source says that.`,
 					"server": map[string]any{
 						"machine": machine, "clone": clone,
 						"max_workers": maxWorkers, "refused": serverWhy,
+					},
+					"workers": map[string]any{
+						"max": limit, "refused": limitWhy,
+						// Forward slashes: spawn.sh reads it, in Git Bash too.
+						"dir": filepath.ToSlash(settings.WorkersDir()),
 					},
 				}
 				for _, k := range settings.ModelKeys {
@@ -175,6 +186,13 @@ source says so. Without any base the disk is read, and the source says that.`,
 			fmt.Fprintf(w, "pr: %s — who opens a pull request (%s); reviewer: %s; opens in: %s (%s)\n",
 				pr, prSource, cmp.Or(reviewer, "none"), prWhen, prWhenSource)
 			// Said only to whoever wrote an entry: without one nothing changes.
+			switch {
+			case limitWhy != "":
+				fmt.Fprintf(w, "workers: none can start — %s\n", limitWhy)
+			case limit > 0:
+				fmt.Fprintf(w, "workers: up to %d tickets at once on this machine, all repositories together (\"max-workers\" in %s)\n",
+					limit, settings.Path())
+			}
 			switch {
 			case serverWhy == "":
 				fmt.Fprintf(w, "server: %s — up to %d workers may run there, clone %s (\"server\" in %s)\n",

@@ -334,6 +334,19 @@ Several tickets means several dispatchers, each in its own tab or started in one
 message so they run at once. Two dispatchers must never be given tickets that
 share files.
 
+## When this machine is full
+
+All teamleads on this machine share it, so neither its load nor a number of
+workers is agreed on by message. `"max-workers"` in `~/.jaira/settings.json`
+limits the tickets with an open agent over all repositories. `spawn.sh` exits 3
+with `no room` and names who holds the places: nothing was started. Tell the
+person in one line which ticket waits, and start it again when one of yours is
+finished, or after 20 minutes. Never close a worker you did not start;
+`--force` only on the person's word. Heavy runs - suites, builds, videos - wait
+by themselves in `jaira queue run --as <kind>` until the machine has room;
+`jaira queue` shows what each kind takes here, who runs and why somebody waits.
+Render a video yourself only through it: `jaira queue run --as video <command>`.
+
 ## Here, or on the person's server
 
 The person can allow a second machine in `~/.jaira/settings.json`.
@@ -565,6 +578,11 @@ window (an hour), so a ticket given back within it can go to the same worker;
 closes whatever is left once it finds the ticket done and its pull request
 merged.
 You do not close it by hand.
+
+A worker that waits for an answer longer than that window is closed too, and its
+place on the machine is free. Its question stays on the ticket: write the answer
+there (`jaira note`), clear the question (`jaira set <id> question=`), and start
+a new one with `spawn.sh`.
 
 Its worktree outlives it, and by longer than the pull request: `reap.sh` removes
 it only when both hold — the ticket in `done` and the pull request merged.

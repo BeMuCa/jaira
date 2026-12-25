@@ -918,6 +918,14 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
   clone there is recognised by its remotes, over https or ssh alike. The
   cockpit's Give back hands such a ticket to its worker there, or starts a new
   one there; while the machine does not answer, the ticket stays where it is.
+- Several teamleads, one per project, can share a computer without agreeing
+  on anything. `"max-workers": 3` in `~/.jaira/settings.json` lets at most three
+  tickets have an agent open at once, over all repositories; the next start is
+  refused and names who holds the places. Without it there is no limit. And
+  `jaira queue run --as <kind> <command>` runs a heavy command - a test suite, a
+  build, a video - once the computer has the cores and the memory that kind took
+  before; small runs, without `--as`, go past it. `jaira queue` shows who runs,
+  who waits and why.
 - Every question either of them puts to you comes as a choice of two to four
   options, the recommended one first, rather than a paragraph to answer.
 - `jaira roles list` shows the roles the binary you run carries.
@@ -1115,6 +1123,7 @@ jaira                      open the home screen: your boards, and what each need
 jaira board                open the board here directly
 jaira web                  the page in the browser: sort tickets into epics, read a ticket and its notes; /waiting: what waits for you
 jaira web phone add        let a phone decide on /waiting (Face ID); ls and rm list and remove phones
+jaira queue                which heavy commands run on this machine, what they take and who waits; queue run --as <kind> <command> joins the line
 jaira pr [<branch>]        where the branch's pull request stands (threads, CI, reviews); --watch follows it line by line
 jaira init                 prepare a repository
 jaira update               re-apply setup after upgrading

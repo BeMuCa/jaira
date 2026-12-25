@@ -80,7 +80,8 @@ case "$1 $2" in
                 while [ $# -gt 0 ]; do [ "$1" = --label ] && { mkdir -p "$l"; echo "$2" > "$l/$p"; }; shift; done
                 echo "{\"result\":{\"root_pane\":{\"pane_id\":\"$p\"}}}" ;;
   "pane get")   st=idle; [ -f "$l/$3.status" ] && st="$(cat "$l/$3.status")"
-                echo "{\"result\":{\"pane\":{\"agent\":\"claude\",\"agent_status\":\"$st\",\"tab_id\":\"t$3\"}}}" ;;
+                ms=0; [ -f "$l/$3.since" ] && ms="$(cat "$l/$3.since")"
+                echo "{\"result\":{\"pane\":{\"agent\":\"claude\",\"agent_status\":\"$st\",\"status_ms\":$ms,\"tab_id\":\"t$3\"}}}" ;;
   "tab get")    echo "{\"result\":{\"tab\":{\"tab_id\":\"$3\",\"label\":\"$(cat "$l/${3#t}")\"}}}" ;;
   "tab close")  echo "$3" >> "` + r.closed + `" ;;
 esac
@@ -256,7 +257,7 @@ func TestSpawnPausesAsLongAsBeforeWithoutTheVariable(t *testing.T) {
 }
 
 // spawn.sh leaves a record of every tab it opens — the pane, the ticket, the
-// lane, the worktree — in the repository's git directory, where every
+// lane, the worktree, the Herdr — in the repository's git directory, where every
 // worktree of it finds the same one.
 func TestSpawnRecordsItsTabForReap(t *testing.T) {
 	t.Parallel()
@@ -265,9 +266,10 @@ func TestSpawnRecordsItsTabForReap(t *testing.T) {
 	if len(recs) != 2 {
 		t.Fatalf("want a record per tab, got %v", recs)
 	}
+	herdr := "herdr=" + filepath.Join(filepath.Dir(r.closed), "bin", "herdr") + "\n"
 	for i, want := range []string{
-		"pane=p1\nticket=AB12CD\nlane=worker\nworktree=" + r.wt + "\n",
-		"pane=p2\nticket=ab12cd\nlane=review\nworktree=" + r.wt + "\n",
+		"pane=p1\nticket=AB12CD\nlane=worker\nworktree=" + r.wt + "\n" + herdr,
+		"pane=p2\nticket=ab12cd\nlane=review\nworktree=" + r.wt + "\n" + herdr,
 	} {
 		b, err := os.ReadFile(recs[i])
 		if err != nil {
