@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
 import { stalledOf } from '../hooks/board.ts'
-import { digest, handlesOfName, reportLine } from '../hooks/digest.ts'
+import { digest, reportLine } from '../hooks/digest.ts'
 import { body, peerText } from '../hooks/frame.ts'
 import { capped, clipReport, HELD_PER_TICKET, heldOf, listReports, REPORT_CHARS, REPORTS_PER_TICKET, type Report } from '../hooks/filter.ts'
 import { fitsHaiku, HAIKU_ANSWER_TOKENS, HAIKU_RULES, haikuPrompt, isFiled, isHaikuOn, isMeasured, MESSAGE_BYTES } from '../hooks/haiku.ts'
@@ -468,13 +468,4 @@ describe('stalledOf', () => {
     { name: 'a ticket without a time', o: { at: 'never' } },
   ]
   for (const c of quiet) test(`nothing to say: ${c.name}`, () => expect(look(c.o)).toEqual([]))
-})
-
-// WNVF8M: which words of a session's name jaira is asked about.
-describe('the handles in the name of a session (WNVF8M)', () => {
-  for (const [name, ids] of [
-    ['Jaira-worker KTASHP question routing', ['KTASHP']], ['FSMPVV jaira-worker', ['FSMPVV']], ['Jaira-worker wnvf8m routing', ['WNVF8M']],
-    ['Teamlead: jaira-worker T8QS1Y, jaira-worker K7P2QX', ['T8QS1Y', 'K7P2QX']], ['jaira-worker RQ4TKC and RQ4TKC', ['RQ4TKC']],
-    ['Fix SHA256 check', []], ['Teamlead RQ4TKC release', []], ['jaira-worker', []], ['', []],
-  ] as const) test(JSON.stringify(name), () => expect(handlesOfName(name)).toEqual([...ids]))
 })
