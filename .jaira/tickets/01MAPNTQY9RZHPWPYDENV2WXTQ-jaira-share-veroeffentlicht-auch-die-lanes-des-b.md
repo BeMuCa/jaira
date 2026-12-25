@@ -21,22 +21,46 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-25T13:21:47Z
-updated-at: 2026-12-25T14:44:38Z
+updated-at: 2026-12-25T15:30:44Z
 updated-by: Sascha
-claimed-by: NVV6MG-3234085
-claimed-at: 2026-12-25T13:24:36Z
+claimed-by: NVV6MG-491052
+claimed-at: 2026-12-25T15:00:27Z
 executed-by: opus-5-6 medium
-outcome-what: "jaira share takes the old /.jaira/lanes/ line out of .gitignore instead of writing it, so the lanes are committed with the board; it asks git which lane files it takes and names the others; update and init name a shared board whose lanes are left out, update also lane files the team does not have; a clone without tickets/ is a board, recognised by the committed .gitattributes, and reads as empty everywhere"
+outcome-what: "jaira share takes the old /.jaira/lanes/ line out of .gitignore instead of writing it, so the lanes are committed with the board; it asks git which lane files it takes and names the others with their reason; update and init name a shared board whose lanes are left out, update also lane files the team does not have; a clone without tickets/ is a board, recognised by the committed .gitattributes, and reads as empty everywhere"
 outcome-why: "A clone of a shared board ran the built-in lanes instead of the board's, and nobody said so; a clone without tickets was no board at all"
 outcome-resolves: "All eight items, see their proofs"
-review-summary: "none"
-round: 5
-back-from: testing
+review-summary: "jaira share no longer writes /.jaira/lanes/ into .gitignore; it takes an older line out, makes sure lane files exist, asks git which of them it holds or would add, and either says the lanes go along or names the files left out. update and init tell an old shared board that its lanes are still ignored and change nothing; update also names lane files the team does not have. A .jaira whose .gitattributes names the jaira merge driver counts as a board without tickets/, in Discover, the project scan, the TUI browser and jaira web, and reads as empty; a linked worktree in that state still uses the main checkout's board. Tried by hand with a real clone: list, lanes and restore work there without jaira init, and it has the origin's nine lanes."
+round: 6
+back-from: review
 back-by: lane
-back-count: "0"
-review-gaps: "inlined isBoard and isBoardDir, which only forwarded to ticket.HasBoard; Untracked and Ignored share one git call; left hasAttributes, a one-line forwarder with many callers"
-test-verdict: "pass: round 2, affected tests green by exit code (core/ticket, project, gitrepo, refsync, release; internal/cli share/update/milestones subset; internal/tui launcher and browser; wintrap; shipped-version check); built binary: a rule on one lane file is named, without it the lanes go along; read-only clone without tickets lists as empty (exit 0) and gets no directory; two parallel creates both land; --undo says what the pull does to a teammate's lanes. Whole suite: not run yet"
-hunt-verdict: "fail: share and update conclude 'goes along' from 'no rule ignores it'; a nested repository, an unreadable folder and a link are other reasons"
+back-count: 1
+review-gaps: |-
+  blocker: failed gate - TestWebListsKnownProjects (internal/cli/web_hub_test.go:217) fails every time at 261008a9e: openWebProject (internal/cli/web.go:256) now asks s.Paths() instead of os.ReadDir(s.TicketsDir()), so for a listed private board whose tickets/ is gone the page says "no .jaira directory found; run 'jaira init'", although .jaira is there, and no longer names the tickets directory
+  note: edge: fix-now: share gives every left-out lane file the reason of the first one (internal/cli/share.go:164, leftOut[0]): with a rule on backlog.md and review.md a symbolic link it says the rule ignores both; name the reason per file
+  note: edge: fix-now: lane.ProjectFiles (core/lane/order.go:38) drops the ReadDir error: with .jaira/lanes unreadable (mode 311) share --json gives lanes_left_out [] and an empty ignore_unknown, and update --json gives lanes_ignored false on an old share; pass the error on and report it as unknown
+  note: limit: the TUI cannot watch a tickets/ that does not exist yet, so on a ticketless clone the first ticket shows with the periodic rescan (internal/tui/model.go:990)
+  note: elsewhere: core/board/gitignore.go:231 - with a CRLF .gitignore holding a blank line git check-ignore makes share warn falsely that .jaira/ is ignored; there before this change (from the bug hunt, not rerun)
+  note: elsewhere: core/lane/order.go:424 - lanes remove reports success for a lane whose file name is not its id and leaves the file; there before this change (from the bug hunt, not rerun)
+test-verdict: "pass: affected tests green by exit code (internal/cli share/update subset with foreign rules, linked file and folder, nested repository; core/lane, gitrepo, release); vet, shipped-history, ticket-commits, Windows build green; earlier rounds: core/ticket, project, refsync, internal/tui and the built binary on scratch boards"
+hunt-verdict: "pass: bughunt done at 261008a9e, 0 blockers, 2 edges left as notes (unreadable lanes folder in --json; one reason named for lane files left out for two), 2 pre-existing noted for the person (CRLF .gitignore false alarm; jaira lanes remove with a file not named after its id)"
+review-verdict: "send-back: failed gate - TestWebListsKnownProjects fails because of the change in internal/cli/web.go; the definition of done itself is met. Green: core/ticket, project, board, lane, gitrepo, wintrap, the shipped-version test and the affected tui tests; the rest of the affected cli tests showed no other failure. The whole suite has not run yet"
+review-round: 5
+review-verdict-gaps: |-
+  blocker: failed gate - TestWebListsKnownProjects (internal/cli/web_hub_test.go:217) fails every time at 261008a9e: openWebProject (internal/cli/web.go:256) now asks s.Paths() instead of os.ReadDir(s.TicketsDir()), so for a listed private board whose tickets/ is gone the page says "no .jaira directory found; run 'jaira init'", although .jaira is there, and no longer names the tickets directory
+  note: edge: fix-now: share gives every left-out lane file the reason of the first one (internal/cli/share.go:164, leftOut[0]): with a rule on backlog.md and review.md a symbolic link it says the rule ignores both; name the reason per file
+  note: edge: fix-now: lane.ProjectFiles (core/lane/order.go:38) drops the ReadDir error: with .jaira/lanes unreadable (mode 311) share --json gives lanes_left_out [] and an empty ignore_unknown, and update --json gives lanes_ignored false on an old share; pass the error on and report it as unknown
+  note: limit: the TUI cannot watch a tickets/ that does not exist yet, so on a ticketless clone the first ticket shows with the periodic rescan (internal/tui/model.go:990)
+  note: elsewhere: core/board/gitignore.go:231 - with a CRLF .gitignore holding a blank line git check-ignore makes share warn falsely that .jaira/ is ignored; there before this change (from the bug hunt, not rerun)
+  note: elsewhere: core/lane/order.go:424 - lanes remove reports success for a lane whose file name is not its id and leaves the file; there before this change (from the bug hunt, not rerun)
+review-check: |-
+  1. In the repository run: go build -o /tmp/jaira-new ./cmd/jaira
+  2. Run: mkdir /tmp/lanes-try && cd /tmp/lanes-try && git init one && cd one && /tmp/jaira-new init
+  3. Run: /tmp/jaira-new lanes remove signoff
+  4. Run: /tmp/jaira-new share - it says "This project's lanes go with the board: 9 lane(s)" above the commit line
+  5. Run: git add .jaira .gitignore && git commit -m share && cd .. && git clone one two && cd two
+  6. Run: /tmp/jaira-new list - it says "No tickets match.", not "run 'jaira init'"
+  7. Run: /tmp/jaira-new lanes - the table has 9 lanes and no signoff
+  8. Back in the repository run: go test ./internal/cli -run TestWebListsKnownProjects - it must say ok; at 261008a9e it fails
 ---
 
 # jaira share veroeffentlicht auch die Lanes des Boards
@@ -56,7 +80,7 @@ hunt-verdict: "fail: share and update conclude 'goes along' from 'no rule ignore
 - [x] A linked worktree whose .jaira came without tickets/ still opens the main checkout's board
   proof: core/ticket/discover_test.go TestDiscoverSharedWorktreeWithoutTicketsUsesMain
 - [x] A rule jaira did not write that still ignores the lane files is named by jaira share instead of claiming they go along
-  proof: internal/cli/sharelanes_test.go TestShareNamesAForeignRuleOnTheLanes, TestShareNamesLaneFilesGitDoesNotTake, TestLaneStateIsWhatGitHolds
+  proof: internal/cli/sharelanes_test.go TestShareNamesAForeignRuleOnTheLanes, TestShareNamesLaneFilesGitDoesNotTake, TestShareGivesEachLaneFileItsReason, TestLanesThatCannotBeListedAreUnknown, TestLaneStateIsWhatGitHolds
 - [x] share, the hint and the release note say that pulling the published lanes replaces a teammate's own ignored lane files
   proof: lanesReplaceNote in internal/cli/update.go, asserted by TestAnOldShareIsToldHowToPublishItsLanes; core/release/notes/V2WXTQ.md
 
@@ -122,3 +146,19 @@ hunt-verdict: "fail: share and update conclude 'goes along' from 'no rule ignore
 - **2026-12-25 14:36 · Sascha** — decision (worker 2026-12-25): the negative question 'is a lane file ignored' goes, with its symlink check and its error path; share, update and init ask git the positive one, which lane files it holds or would add, and everything else counts as left out. The findings end because no further reason why git skips a file needs a case of its own. JSON of share: lanes_left_out (a list) replaces lanes_still_ignored.
 - **2026-12-25 14:36 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-25 14:44 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-25 14:44 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-25 14:44 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-25 14:45 · Sascha** — waiting: bug hunt round 4 and the whole suite (queued behind 16XR9K) since 14:45
+- **2026-12-25 14:46 · Sascha** — bughunt: change: internal/cli/update.go:504 (lanesStillIgnored) and internal/cli/share.go:136-155 (--json) - class: 'no lane file could be listed' is read as 'no lane file is left out', because lane.ProjectFiles drops the ReadDir error and only share's text output tests for an empty list; example: .jaira/lanes with mode 311: share warns in its text (no lane file could be read), but --json gives lanes_left_out [] and ignore_unknown empty, only lanes [] hints at it; with the old /.jaira/lanes/ line in .gitignore, jaira update --dry-run --json gives lanes_ignored=false, and true again after chmod 755. An edge, not a blocker: such a directory gives this clone no lanes either; ran: jaira share, jaira share --json, jaira update --dry-run --json before and after chmod
+- **2026-12-25 14:46 · Sascha** — bughunt: change: internal/cli/share.go:164 - class: lane files left out for different reasons get the reason of the first one only; example: .gitignore holds .jaira/lanes/backlog.md and review.md is a symbolic link: share says of both '(a rule jaira did not write ignores them, .gitignore:1:.jaira/lanes/backlog.md)'; removing the rule does not bring review.md along. An edge, not a blocker: both files are named and nothing is promised, and the next share gives the other reason; ran: jaira share on that board
+- **2026-12-25 14:46 · Sascha** — hunt report: 2 findings, both change, no blocker, as notes here | follow-up hunt: the diff addffe9df..261008a9e with the functions around it, internal/cli/share.go seen whole; no new file | not a finding: in a sparse checkout without .jaira share still promises the lanes, but the git add it prints refuses loudly (exit 1), so nothing is committed; tried and fine: a nested repository made after the lanes were committed, a deleted lane file, a symlinked .jaira; not checked: Windows, macOS (names compared byte by byte with git's), no test suite run. Not a blind hunt: the hunter ran a plain 'jaira show' before reading the role's rules and saw goal, context, outcome and all earlier notes
+- **2026-12-25 14:46 · Sascha** — bughunt: done at 261008a9e - 2 findings (2 change, 0 pre-existing) in 25 files, follow-up hunt since addffe9df; concurrency, error paths, input, permissions checked; files: README.md core/board/board_test.go core/board/exclude_test.go core/board/gitignore.go core/gitrepo/git.go core/lane/corrections.go core/lane/lane.go core/lane/order.go core/project/discover.go core/project/discover_test.go core/project/worktree.go core/release/notes/V2WXTQ.md core/ticket/discover_test.go core/ticket/store.go docs/COMMANDS.md internal/cli/mergedriver.go internal/cli/privateexclude_test.go internal/cli/share.go internal/cli/sharelanes_test.go internal/cli/sharestate_test.go internal/cli/tickets.go internal/cli/update.go internal/cli/web.go internal/tui/browse.go internal/tui/home_refs_test.go
+- **2026-12-25 14:46 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-25 14:47 · Sascha** — waiting: review (fresh agent in its own tab) and the whole suite (queued behind 16XR9K) since 14:47
+- **2026-12-25 15:00 · Sascha** — waiting: review: affected cli and tui tests, queued behind 16XR9K's runs, since 15:00; the core packages, wintrap and the shipped-version test are green at 261008a9e
+- **2026-12-25 15:19 · Sascha** — review: done at 261008a9e
+- **2026-12-25 15:20 · Sascha** — review: fix-now: (1) share names the reason per left-out lane file, not the first one's for all (internal/cli/share.go:164); (2) lane.ProjectFiles passes the ReadDir error on, so share --json and update --json do not read an unreadable .jaira/lanes as nothing left out (core/lane/order.go:38)
+- **2026-12-25 15:20 · Sascha** — review: blocker: TestWebListsKnownProjects (internal/cli/web_hub_test.go:217) fails every time: openWebProject uses s.Paths() since this ticket, whose ErrNoStore says no .jaira was found and hides that tickets/ is missing. Keep a shared clone without tickets/ readable, and for any other board name the missing tickets directory again; do not loosen the test
+- **2026-12-25 15:20 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-25 15:30 · Sascha** — Fixed after the review: jaira web names a missing tickets folder again on a board that is not shared (web_hub_test.go TestWebListsKnownProjects); each left-out lane file has its own reason; an unreadable lanes folder is unknown in share --json (lanes_left_out null, ignore_unknown) and still gives the hint in update.
+- **2026-12-25 15:30 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

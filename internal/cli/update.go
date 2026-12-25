@@ -501,13 +501,21 @@ const lanesPath = ticket.DirName + "/lanes"
 // decision, so whoever asks says so (lanesIgnoredLine) and changes nothing.
 // The line alone does not decide it: lanes added with 'git add -f' are shared.
 func lanesStillIgnored(s *ticket.Store) bool {
-	return isShared(s) && board.LanesIgnored(s.Root) && len(lanesLeftOut(s.Root, lane.ProjectFiles(s.Root))) > 0
+	if !isShared(s) || !board.LanesIgnored(s.Root) {
+		return false
+	}
+	leftOut, err := lanesLeftOut(s.Root)
+	return err != nil || len(leftOut) > 0
 }
 
 // lanesLeftOut are those of the board's lane files whose content git neither
 // holds nor would add, for whatever reason: a rule ignores them, they lie in
 // a repository of their own, or git takes the link and not what it points to.
-func lanesLeftOut(root string, files []string) []string {
+func lanesLeftOut(root string) ([]string, error) {
+	files, err := lane.ProjectFiles(root)
+	if err != nil {
+		return nil, err
+	}
 	held := (&gitrepo.Repo{Dir: root}).Holds(lanesPath)
 	out := []string{}
 	for _, f := range files {
@@ -516,7 +524,28 @@ func lanesLeftOut(root string, files []string) []string {
 			out = append(out, f)
 		}
 	}
-	return out
+	return out, nil
+}
+
+// leftOutByReason is files as a person reads them, each group of them behind
+// the rule that ignores it or, where none does, the other reason.
+func leftOutByReason(root string, files []string) string {
+	var reasons []string
+	byReason := map[string][]string{}
+	for _, f := range files {
+		why := "'git add' does not take what is in it"
+		if rule, _ := board.GitIgnores(root, f); rule != "" {
+			why = "ignored by " + rule
+		}
+		if byReason[why] == nil {
+			reasons = append(reasons, why)
+		}
+		byReason[why] = append(byReason[why], f)
+	}
+	for i, why := range reasons {
+		reasons[i] = strings.Join(byReason[why], ", ") + " (" + why + ")"
+	}
+	return strings.Join(reasons, "; ")
 }
 
 // lanesIgnoredLine is what update and init say about such a board.
@@ -542,7 +571,11 @@ func uncommittedLanes(s *ticket.Store) []string {
 		return []string{}
 	}
 	untracked := repo.Untracked(lanesPath)
-	return slices.DeleteFunc(lane.ProjectFiles(s.Root), func(f string) bool { return !slices.Contains(untracked, f) })
+	files, err := lane.ProjectFiles(s.Root)
+	if err != nil {
+		return []string{}
+	}
+	return slices.DeleteFunc(files, func(f string) bool { return !slices.Contains(untracked, f) })
 }
 
 func uncommittedLanesLine(files []string) string {

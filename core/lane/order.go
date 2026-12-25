@@ -32,10 +32,14 @@ func removedPath(root string) string { return filepath.Join(ProjectLanesDir(root
 
 // ProjectFiles are the files jaira reads in root's lane directory, as slash
 // paths relative to root: its lanes and the lists beside them. Anything else
-// there, an editor's backup say, is not the board's.
-func ProjectFiles(root string) []string {
+// there, an editor's backup say, is not the board's. No directory is no files;
+// one that cannot be listed is an error.
+func ProjectFiles(root string) ([]string, error) {
 	files := []string{}
-	entries, _ := os.ReadDir(ProjectLanesDir(root))
+	entries, err := os.ReadDir(ProjectLanesDir(root))
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
 	for _, e := range entries {
 		switch name := e.Name(); {
 		case filepath.Ext(name) == ".md", name == orderFileName, name == removedFileName,
@@ -43,7 +47,7 @@ func ProjectFiles(root string) []string {
 			files = append(files, path.Join(ticket.DirName, "lanes", name))
 		}
 	}
-	return files
+	return files, nil
 }
 
 // readIDList reads a plain-text, one-id-per-line file. An absent file is not

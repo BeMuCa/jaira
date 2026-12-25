@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -296,6 +297,45 @@ func TestShareNamesLaneFilesGitDoesNotTake(t *testing.T) {
 				t.Errorf("update: %v\n%s", err, out)
 			}
 		})
+	}
+}
+
+// Two lane files left out for two reasons each get their own.
+func TestShareGivesEachLaneFileItsReason(t *testing.T) {
+	dir := privateBoard(t)
+	mustWrite(t, filepath.Join(dir, ".gitignore"), []byte(".jaira/lanes/backlog.md\n"))
+	review := filepath.Join(dir, ".jaira", "lanes", "review.md")
+	target := filepath.Join(t.TempDir(), "review.md")
+	if err := os.Rename(review, target); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, review); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+	out, err := runCLI(t, dir, "share")
+	if err != nil || !strings.Contains(out, "backlog.md (ignored by .gitignore:1:") || !strings.Contains(out, "review.md ('git add' does not") {
+		t.Errorf("share: %v\n%s", err, out)
+	}
+}
+
+// A lane folder that cannot be listed is unknown, never "nothing left out".
+func TestLanesThatCannotBeListedAreUnknown(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("the mode does not make a folder unreadable here")
+	}
+	dir := privateBoard(t)
+	lanes := filepath.Join(dir, ".jaira", "lanes")
+	if err := os.Chmod(lanes, 0o311); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(lanes, 0o755) })
+	out, err := runCLI(t, dir, "share", "--json")
+	if err != nil || !strings.Contains(out, `"lanes_left_out": null`) || !strings.Contains(out, "permission denied") {
+		t.Errorf("share --json: %v\n%s", err, out)
+	}
+	oldShare(t, dir)
+	if out, err := runCLI(t, dir, "update", "--dry-run", "--json"); err != nil || !strings.Contains(out, `"lanes_ignored": true`) {
+		t.Errorf("update: %v\n%s", err, out)
 	}
 }
 
