@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:40:53Z
+updated-at: 2026-12-26T14:40:57Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -32,7 +32,7 @@ outcome-why: A PM without a terminal could read the board but neither file a tic
 outcome-resolves: A complete ticket is created and assigned in the browser; a refused push is shown and the ticket stays here until it can be sent.
 executed-by: opus-5-6 medium
 review-summary: none
-review-gaps: "round 3: nothing to remove, AddItem's own proof-line check went into itemEnd; round 2: the push log line stood twice, now once in pushed; round 1: a misplaced comment in setfields.go"
+review-gaps: "round 4: nothing to remove; round 3: AddItem's own proof-line check went into itemEnd; round 2: the push log line stood twice, now once in pushed; round 1: a misplaced comment in setfields.go"
 test-verdict: "pass: round 3, two parallel 'dod --add' both land, template of several lines kept whole; whole suite: not run yet; DoD 7 left for the person"
 hunt-verdict: "fail: 1 change blocker at 71540f65b (what counts as a template placeholder is read off the whole item, not off the <...> itself)"
 round: 4
