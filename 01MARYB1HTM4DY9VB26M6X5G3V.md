@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:32:01Z
+updated-at: 2026-12-26T14:59:00Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3137136
@@ -116,3 +116,4 @@ given-back: 0 before round 2
 - **2026-12-26 14:31 · Sascha** — review: done at ffad0291d
 - **2026-12-26 14:31 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:32 · Sascha** — report: the 'jaira update' hint comes once per local day for all worktrees of a repository; --json, --background and --dry-run neither print nor use it up | signoff, context 207k of 1000k, cache warm 60 min | open: whole suite not run yet, Windows not run; two edges and one limit in review-gaps for the person; AGENTS.md/CLAUDE.md uncommitted here, rewritten by the installed jaira 0.7.1
+- **2026-12-26 14:59 · Sascha** — bughunt: change: core/release/release.go:261 - class: a later date's process deletes the mark of a day that is still running in another time zone (or on a clock running behind), so that day's hint comes twice; example: UTC-11 on 12-26 gets the hint, UTC+14 on 12-27 gets it and removes the 12-26 mark, UTC-11 gets the 12-26 hint again, then quiet: 3 hints for 2 dates. core/release/hint_test.go:37 says 'each day's hint comes once' while its limit of 3 lets this through. Edge: one extra line per date change, no loop. Keeping marks up to a day or two old closes it. ran: go test -overlay with a scratch test on ./core/release (12-26 true, 12-27 true, 12-26 true, then false)
