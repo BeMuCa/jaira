@@ -209,10 +209,9 @@ handle_of() {
   [ "${#h}" != 26 ] || h="${h:20}"
   printf '%s' "$h"
 }
-case "$(handle_of "${label%%/*}")/${label#*/}" in
-  "$(handle_of "$t")"/*) ;;
-  *) gone "tab $tab is labelled '$label', not $t/<lane>: spawn.sh did not open it" ;;
-esac
+own=""
+case "$label" in */*) [ "$(handle_of "${label%%/*}")" != "$(handle_of "$t")" ] || own=1 ;; esac
+[ -n "$own" ] || gone "tab $tab is labelled '$label', not $t/<lane>: spawn.sh did not open it"
 
 now="$(date +%s)"
 if [ -z "$terminal" ]; then

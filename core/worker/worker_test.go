@@ -42,9 +42,10 @@ func TestRecordsReadsWhatSpawnWroteDown(t *testing.T) {
 	}
 	old := time.Unix(1000, 0)
 	for name, body := range map[string]string{
-		"bg-1": "pane=bg-1\nticket=AB12CD\nlane=worker\nworktree=/w=1\nherdr=claude-bg\nsince=2000\n",
-		"p1":   "pane=p1\nticket=ab12cd\nlane=review\r\nworktree=/w\n", // before since= and herdr=
-		"half": "pane=p2\n",
+		"bg-1":          "pane=bg-1\nticket=AB12CD\nlane=worker\nworktree=/w=1\nherdr=claude-bg\nsince=2000\n",
+		"p1":            "pane=p1\nticket=ab12cd\nlane=review\r\nworktree=/w\n", // before since= and herdr=
+		"half":          "pane=p2\n",
+		"server-AB12CD": "pane=server-AB12CD\nticket=AB12CD\nlane=worker\nworktree=/w\n",
 	} {
 		p := filepath.Join(dir, name)
 		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {

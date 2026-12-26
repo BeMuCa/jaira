@@ -21,24 +21,44 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T15:55:53Z
+updated-at: 2026-12-26T16:37:14Z
 assignee: Sascha
 updated-by: Sascha
-claimed-by: NVV6MG-1772446
-claimed-at: 2026-12-26T13:17:20Z
+claimed-by: NVV6MG-2173162
+claimed-at: 2026-12-26T16:32:36Z
 executed-by: opus-5-6 medium
 question: ""
 outcome-what: "New command 'jaira worker' with start, ls, logs, stop. start runs the spawn.sh in the binary, one start per ticket at a time, and refuses where a worker or dispatcher already runs; spawn.sh, run-lane.sh, close-tab.sh and reap.sh also handle a background session of Claude Code through the new adapter claude-bg.sh."
 outcome-why: "Without Herdr a worker had no window of its own, and only Herdr knew who runs where."
 outcome-resolves: "One command starts a worker in Herdr or as claude --bg with the same worktree, branch, role, model and parent; ls says how each is doing, logs shows its last lines, stop ends only what jaira started. Trust and permission dialogs are only reported. A real worker carried 6X5G3V to signoff without Herdr."
-review-summary: "none"
-round: 4
-back-from: testing
+review-summary: "New command 'jaira worker': start opens the agent of a ticket through the spawn.sh inside the binary, in a Herdr tab or, without Herdr, as a background session of Claude Code; ls, logs and stop work from the record spawn.sh writes per agent, so nothing jaira did not start is listed or stopped. A small adapter, claude-bg.sh, answers the Herdr calls for a background session, and spawn.sh, run-lane.sh, close-tab.sh and reap.sh use it for records named bg-<id>. Every start of a ticket takes one shared claim, so two starts give one worker. Dialogs are only reported, no permission mode is passed. Outside Herdr spawn.sh now starts a background session instead of refusing."
+round: 5
+back-from: review
 back-by: lane
-back-count: 2
-review-gaps: "nothing removed in round 2; left: the session-id lookup of a background caller stands in spawn.sh and close-tab.sh (the scripts share no library); herdrHere in core/worker repeats the scripts' choice of Herdr for records written before herdr="
-test-verdict: "pass: at c35038ebf build and vet ok, affected tests green (core/role worker, spawn, reap, close-tab, limit; core/worker; wintrap; shipped; cli docs and roles); DoD 1-7 checked in the tree. Seen for real: 6X5G3V carried to signoff by claude --bg; untrusted folder exits 1, nothing recorded; start beside a running worker exits 3, a mistyped lane 2; starts at once or up to 0.8 s apart give one worker; list, logs right on 8 real workers. Whole suite: not run yet"
-hunt-verdict: "fail: 2 blockers - a direct spawn.sh in its setup is not seen by 'worker start', and stop picks the one worker that answers"
+back-count: 1
+review-gaps: |-
+  note: edge: fix-now: close-tab.sh:212 takes a tab labelled just <ID>, without a slash, for the ticket's own, and closes it when a pane id was handed out again; fix: refuse a label without a slash, with a test
+  note: edge: fix-now: spawn.sh, message for a Herdr tab at a dialog: it says "then start this worker again", but after the answer that start exits 3 "runs already" while the open claude never got its request; fix: the message says to run 'jaira worker stop <pane>' (or close the tab) first
+  note: edge: fix-now: core/worker/worker.go Records reads the record server-<ID> that server.sh:475 writes for a ticket brought home from another machine; without Herdr it is listed as unknown, stop exits 1 and start needs --force; fix: skip records whose pane starts with server-, with a test
+  note: edge: internal/cli/workers.go:161 an open Herdr tab whose claude is not up yet reads like one whose claude ended, so 'worker start --parent ticket' repeated after "did not come up" can give two workers in one worktree; fix needs a choice: close the late tab, or let it count as running for a while
+test-verdict: "pass: build and vet ok, affected tests green after the last edit (core/role worker, spawn, limit; wintrap; shipped); reap and close-tab groups, core/worker and cli docs and roles green on the same change before its last line in spawn.sh; DoD 1-7 checked in the tree. Seen for real: 6X5G3V carried to signoff by claude --bg; untrusted folder exits 1, nothing recorded; start beside a running worker exits 3; list and logs right on the real workers here. Whole suite: not run yet"
+hunt-verdict: "pass: 3 rounds, bughunt: done at c4c830aa3, no blocker left; 4 edges as notes"
+review-verdict: "accept: all seven definition-of-done items are met by the diff, affected tests are green, no blocker found; three small edges go back once as fix-now"
+review-round: 4
+review-verdict-gaps: |-
+  note: edge: fix-now: close-tab.sh:212 takes a tab labelled just <ID>, without a slash, for the ticket's own, and closes it when a pane id was handed out again; fix: refuse a label without a slash, with a test
+  note: edge: fix-now: spawn.sh, message for a Herdr tab at a dialog: it says "then start this worker again", but after the answer that start exits 3 "runs already" while the open claude never got its request; fix: the message says to run 'jaira worker stop <pane>' (or close the tab) first
+  note: edge: fix-now: core/worker/worker.go Records reads the record server-<ID> that server.sh:475 writes for a ticket brought home from another machine; without Herdr it is listed as unknown, stop exits 1 and start needs --force; fix: skip records whose pane starts with server-, with a test
+  note: edge: internal/cli/workers.go:161 an open Herdr tab whose claude is not up yet reads like one whose claude ended, so 'worker start --parent ticket' repeated after "did not come up" can give two workers in one worktree; fix needs a choice: close the late tab, or let it count as running for a while
+review-check: |-
+  1. In this branch's worktree run: go build -o /tmp/jw ./cmd/jaira - it ends without output
+  2. Pick a small ticket that may really be worked, and in a plain terminal without Herdr run: /tmp/jw worker start <ID> --no-parent - it prints "Started <ID>/worker as bg-<id> (claude-bg) in <folder>"
+  3. Run: /tmp/jw worker - one line for the ticket, STATE says working (or dialog, with the claude attach line)
+  4. Run: /tmp/jw worker start <ID> --no-parent - it refuses with "runs already"
+  5. Run: /tmp/jw worker logs <ID> -n 10 - the last lines of its screen as plain text
+  6. Run: /tmp/jw worker stop <ID> - it prints "Stopped"; /tmp/jw worker then says gone, and the worktree folder is still there
+  7. Inside Herdr repeat steps 2 to 6 - the same, but a tab opens and closes and STARTER says herdr
+stop-after-fix: "true"
 ---
 
 # jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter
@@ -118,3 +138,25 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 15:38 · Sascha** — waiting: affected tests after the second hunt's fixes (background run of this session) since 15:38
 - **2026-12-26 15:55 · Sascha** — all 4 findings of the hunt at c35038ebf fixed with tests (TestWorkerWaitsForADirectSpawn, TestWorkerNeverGuessesWhichOne, TestWorkerFindsWhatSpawnWasHandedAnyId). The cause of both double-start findings is gone rather than guarded: 'jaira worker start' now holds the same claim file every spawn.sh takes, named by the handle, one for worker and dispatch, and spawn.sh skips its own only when that command calls it. Found beside it and older: jaira reads no lanes in a repository whose path has [ ] * ? - filed as PSQ1H5; until then 'worker start --lane <lane>' refuses there, plain 'worker start' works.
 - **2026-12-26 15:55 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:56 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:56 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:56 · Sascha** — waiting: bug hunt round 3, over the change since c35038ebf (background agent) since 15:56
+- **2026-12-26 15:57 · Sascha** — seen for real: Claude Code ends an idle background session by itself (e5f254a3, idle since 14:32, by 16:10 without pid, state done); 'worker ls' says gone and a new start is allowed, as meant. My check 'worker start 6X5G3V' relied on it still running and so opened a real worker, t177 in Herdr; stopped with 'worker stop t177' within the minute, 6X5G3V stayed in signoff, no commit
+- **2026-12-26 15:58 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/close-tab.sh:212 - class: a tab label without a slash; ${label%%/*} and ${label#*/} both give the whole label then, so a bare handle, slug or full id passes as <ticket>/<lane>. Example: pane p1 was handed out again after a Herdr restart and carries somebody's own tab named just '<ID>': 'close-tab.sh --reap --pane p1 <ID> <worktree>' says 'would close <ID> t1'; the version at c35038ebf kept it ('spawn.sh did not open it'). reap.sh:817 and worker.go Look still compare the whole label. Edge: needs a reused pane id and that very name. ran: scratch test on the worker_test.go stubs, ticket in done, --dry-run, new and old script side by side
+- **2026-12-26 15:58 · Sascha** — bughunt: change: internal/cli/workers.go:161 - class: an open tab whose claude is not up yet looks the same as one whose claude has ended (agent '-', Gone with a tab), and both no longer count as running. Example: 'worker start <id> --parent ticket' in Herdr, claude needs longer than spawn.sh's 20 rounds (about 40 s): exit 1 'claude did not come up'; the start is repeated, exit 0 with a second tab; then the first claude comes up with its request on the command line, and two workers carry the ticket in one worktree. Edge, not a blocker: only --parent ticket puts the request on the command line, any other late claude sits there without one. At c35038ebf the open tab refused the second start. ran: scratch test, herdr stub answering agent '-' for the first tab, both listed afterwards
+- **2026-12-26 15:58 · Sascha** — bughunt: change: internal/cli/workers.go:161 - class: a tab whose start stopped before the request was typed counts as the running worker. Example: in Herdr the new tab stands at a dialog: 'worker start' exits 1 and says 'let them answer it in that pane, then start this worker again' (spawn.sh:1008 ff.); the person answers, the same start exits 3 'runs already, as p1', and p1 is an idle claude that was never asked anything, listed as idle. Way out: 'worker stop p1', then start; no message says that this is needed. ran: scratch test, stub blocked then idle, a1/request empty
+- **2026-12-26 15:58 · Sascha** — bughunt: change: core/worker/worker.go:120 - class: a record without herdr= that is no pane of any Herdr; server.sh:475 writes pane=server-<ID> into jaira/panes for a ticket brought home from another machine, and the new Go reader asks the local Herdr about it. Example: on a machine without herdr 'worker ls' shows it as unknown ('exec: herdr: not found'), 'worker stop <id>' exits 1, and 'worker start <id>' exits 1 every time unless --force is given, which lifts max-workers too. Inside Herdr it reads as gone and start works. The record is older than the ticket, its reader is new. ran: scratch test with that record, both starters
+- **2026-12-26 15:58 · Sascha** — hunt report: 4 findings, 4 change (0 blocker), 0 pre-existing, all as notes here | read whole: nothing, no file is new since c35038ebf; read as a diff since then, with the code around it: workers.go, spawn.sh, close-tab.sh, reap.sh, worker_test.go, and bgrun/lock.go, worker.go, claude-bg.sh, herdr-hc.sh, parts of server.sh for the call paths; shipped.sha256 not read (generated hashes) | not checked: real Herdr and real claude --bg (stubs only); whether the claim taken by jaira and flock(1) exclude each other on macOS and Git Bash. The hunter had printed the whole ticket with 'jaira show' before reading its role, goal, notes and earlier findings included, so this was not a hunt with fresh eyes
+- **2026-12-26 15:58 · Sascha** — bughunt: done at c4c830aa3 - 4 findings (4 change, 0 pre-existing) in 5 modules, follow-up hunt since c35038ebf; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/0BF3AG.md core/role/builtin/jaira-dispatcher/scripts/claude-bg.sh core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/run-lane.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/reap_test.go core/role/role.go core/role/worker_test.go core/shipped/shipped.sha256 core/worker/screen.go core/worker/worker.go core/worker/worker_test.go docs/COMMANDS.md internal/cli/root.go internal/cli/workers.go
+- **2026-12-26 15:59 · Sascha** — testing: note: edge: close-tab.sh takes a tab named just '<ID>', without a lane, for the ticket's own; needs a pane id handed out again and that very name; fix: ask for the slash
+- **2026-12-26 15:59 · Sascha** — testing: note: edge: in Herdr a tab whose claude is not up yet reads like one whose claude ended, so a repeated 'worker start --parent ticket' after 'did not come up' can give two; fix: the late start's tab is closed or still counts
+- **2026-12-26 15:59 · Sascha** — testing: note: edge: after a trust dialog was answered the same start says 'runs already' although that claude was never given its request; way out 'worker stop <pane>', then start; fix: say so in spawn.sh's message
+- **2026-12-26 15:59 · Sascha** — testing: note: edge: server.sh's record server-<ID> (a ticket brought home from another machine) is asked of the local Herdr; without Herdr 'worker start' for that ticket needs --force; fix: skip records of that name
+- **2026-12-26 15:59 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:59 · Sascha** — waiting: review (fresh agent in its own tab, run-lane.sh) since 15:59
+- **2026-12-26 16:33 · Sascha** — review: tests run at c4c830aa3, green: core/worker, core/bgrun, internal/wintrap, core/role (TestWorker*, TestCloseTabStops*, TestSpawnRecords*, TestEveryInstalledFileIsAShippedVersion). The server-<ID> record was tried in a scratch repository: ls unknown, stop exit 1. Real 'claude agents' list: the id is the start of the session id in all 12 entries.
+- **2026-12-26 16:33 · Sascha** — review: done at c4c830aa3
+- **2026-12-26 16:33 · Sascha** — review: fix-now: 1) close-tab.sh:212 refuse a tab label without a slash; 2) spawn.sh dialog message: say 'jaira worker stop <pane>' before starting again; 3) core/worker Records: skip panes named server-<ID>. The fourth edge (late claude in Herdr) needs a choice and stays for the person.
+- **2026-12-26 16:33 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:37 · Sascha** — the review's three fix-now notes closed: close-tab.sh refuses a label without a slash (closetab_test.go), spawn.sh's dialog message names 'jaira worker stop <pane>', Records skips server-<ID> (worker_test.go). stop-after-fix set for this small round. Left for the person: the late claude in Herdr.
+- **2026-12-26 16:37 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

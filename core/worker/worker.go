@@ -81,7 +81,9 @@ func Records(common string) ([]Record, error) {
 			}
 		}
 		r := Record{Pane: kv["pane"], Ticket: kv["ticket"], Lane: kv["lane"], Worktree: kv["worktree"], Herdr: kv["herdr"]}
-		if r.Pane == "" || r.Ticket == "" {
+		// server-<ID> is no terminal: server.sh writes it for reap.sh, for the
+		// worktree of a ticket brought home from another machine.
+		if r.Pane == "" || r.Ticket == "" || strings.HasPrefix(r.Pane, "server-") {
 			continue
 		}
 		if s, err := strconv.ParseInt(kv["since"], 10, 64); err == nil {

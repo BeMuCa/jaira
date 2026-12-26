@@ -1010,7 +1010,8 @@ case "${st:-}" in
   claude\ blocked)
     echo "claude is up in $pane but an approval dialog is waiting:" \
          "report it to the human, let them answer it in that pane," \
-         "then start this worker again" >&2
+         "then close this tab, whose claude was given no request ('jaira worker stop $pane')," \
+         "and start this worker again" >&2
     exit 1 ;;
   *) echo "claude did not come up in pane $pane (tab ${tab:-unknown}, $ticket/$lane) after the wait: state '${st:-none}'" \
           "- look at that tab; 'claude -' means no claude started there, 'none' that Herdr did not answer" >&2
