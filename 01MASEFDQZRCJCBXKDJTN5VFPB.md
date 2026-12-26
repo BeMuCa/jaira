@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T15:59:35Z
+updated-at: 2026-12-26T15:59:38Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -47,6 +47,7 @@ claimed-at: 2026-12-26T15:57:58Z
 
 - [ ] model/view.ts: recall and keep the view and the open lanes, which lanes stand open under a filter; tests first
 - [ ] Board.svelte: switch above the board, stacked lanes from the same markup, ReviewPage passes project and whether a filter narrows
+- [ ] release note, README, rebuild dist
 
 ## Progress
 - **2026-12-26 15:59 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
