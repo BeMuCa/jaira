@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:14:51Z
+updated-at: 2026-12-26T16:16:14Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -90,3 +90,4 @@ back-count: 1
 - **2026-12-26 16:14 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:14 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:14 · Sascha** — waiting: bug hunt round 2 at a257db821 (background agent) since 16:14
+- **2026-12-26 16:16 · Sascha** — bughunt: change: core/web/ui/src/widgets/board/ui/Board.svelte:44 - class: read-modify-write of the kept open lanes from the copy read at mount, without rereading storage, so the last tab to toggle wins; example: tabs A and B of one project both load with no lane open, A unfolds todo, B unfolds review, storage then holds only review and todo is folded after a reload; only keepView was separated from this, keepOpen still writes the whole stale list; ran: a scratch script with recall/toggled/keepOpen over one shared storage (kept [review], exit 1)
