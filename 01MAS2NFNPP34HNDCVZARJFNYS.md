@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:24:31Z
+updated-at: 2026-12-26T18:24:33Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -90,3 +90,4 @@ review-gaps: "took four exports back that nothing outside model/summary.ts uses;
 - **2026-12-26 18:24 · Sascha** — bughunt: change: internal/cli/web.go:310 - class: a child started with bgrun Spawn (core/bgrun/bgrun.go, cmd.Start without Wait) from a process that lives on is never reaped; Spawn is written for a parent that is about to exit, and this call is the first from the long-running jaira web; example: each journal sync leaves one zombie, by default one every 10 minutes per project, until jaira web ends or the process limit is reached and no fetch starts any more; core/web/browser.go:23 does "go cmd.Wait()" for the same reason; ran: jaira web --no-open on a throwaway repository, after 135 s ps shows "Z [jaira] <defunct>" as its child
 - **2026-12-26 18:24 · Sascha** — bughunt: change: internal/cli/web_summary.go:147 - class: the cut to 200 lines goes by the time of the event, while new is told by the line number, so a line written late under an old time can be cut before the page sees that it is new; example: 200 newer events, then a lane change from a machine that was offline for days: the page says "Nothing new" and counts no "more"; edge, not a blocker: it needs 200 told events newer than the late one; ran: happened() with 200 seen events, lines 201, is_cut true: 0 new, more is empty
 - **2026-12-26 18:24 · Sascha** — bughunt: change: core/web/ui/src/pages/waiting/ui/SummaryView.svelte:94 - class: tickets not read (yet) look like no tickets: WaitingPage.svelte:41 starts cards as [] and hands SummaryView nothing that says whether the list was ever read; example: /api/waiting is slow or fails while /api/summary answers: the tab says "Nothing waits for you."; the Waiting tab guards the same sentence with readAt; edge: on a failure a card above the tabs names the error, on a slow read the sentence is wrong only until the list arrives; read
+- **2026-12-26 18:24 · Sascha** — hunt report: 4 findings, all change, 1 of them a blocker, all as notes on RJFNYS | read whole: core/web summary.go, phone.go, web.go, internal/cli web.go, web_source.go, web_summary.go with its test, core/journal, core/bgrun, the waiting page model and views of the change; read in part: core/web/web_test.go, docs/PHONE.md; the built files in ui/dist were not read, only listed | not checked: laneKinds calls lane.Load without the lock Lanes() takes, and Load may write lane files on an old board: no harm shown; the page itself was not run in a browser; Windows not tried
