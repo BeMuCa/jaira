@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:11:35Z
+updated-at: 2026-12-26T16:11:38Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -135,3 +135,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 16:11 · Sascha** — bughunt: change: internal/tui/inbox.go:236-250 chatSent - class: one status line, and the later case overwrites the earlier; example: this computer's key was published and the send then failed (error branch returns first), or the recipient has an unconfirmed key: the person is not told that their key went onto the people list; jaira msg prints it in both cases. read
 - **2026-12-26 16:11 · Sascha** — bughunt: change: core/inbox/box.go:397 badEntry - class: a row for many messages is named after the newest one, so it gets a new key when that one leaves the ref; example: 'one' and 'two' cannot be opened on a second computer and the row is acknowledged; 'two' is taken off the ref first: '1 message cannot be opened' comes back as news. The comment above it promises the opposite. ran: scratch test in core/inbox (0 entries after the ack, 1 after the last line was removed)
 - **2026-12-26 16:11 · Sascha** — bughunt: change: core/people/people.go:331 onlyKeys, used by Alias (:226) and Rename (:278) - class: a line with only keys is taken for a leftover, but it is also the line of every colleague who only opened the board; example: 'people rename alex bob' with bob a real colleague joins the two without a word, where the help of both commands (internal/cli/people.go, 'refused with exit 3') promises a refusal, and no command takes them apart again. Safe for the text: bob's key is unconfirmed afterwards. read
+- **2026-12-26 16:11 · Sascha** — hunt report: 7 findings, all of them change (3 blockers), all as notes on SA3BER | follow-up hunt: read as a diff since cd63f8bff: core/inbox, core/people, internal/tui/inbox.go; read whole: core/inbox/ages.go, internal/cli/people.go; read only as the ticket's own diff: gitref.go, store.go, identity.go, queue.go, tickets.go, root.go, model.go, refsync.go (plus Incoming) | not checked: Windows, a real forge, the whole suite, README and docs/COMMANDS.md; the hunter saw the ticket's story by mistake before reading the code. Not a finding: AGENTS.md and CLAUDE.md are changed and not committed, a regenerated jaira block that drops the lines about 'jaira set', 'dod --add' and unchosen_lanes; look before you commit them
