@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:03:02Z
+updated-at: 2026-12-26T17:03:14Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -26,6 +26,7 @@ outcome-what: "Every text put into a ticket is stored with LF; entries already w
 outcome-why: "A CR inside a value ends the line for YAML: the next write then hit another field or was refused."
 outcome-resolves: "create, set, note, dod and the page store LF; an old ticket with CRs reads and changes without loss. Checked: unusual input (CRLF, CR, mixed, quotes, comments, CRLF files); concurrency and permissions untouched, writes go through the same lock; error paths: a refused write leaves the file as it was."
 executed-by: opus-5-6 medium
+review-summary: none
 ---
 
 # Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
