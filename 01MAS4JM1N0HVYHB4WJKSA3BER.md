@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:30:05Z
+updated-at: 2026-12-26T16:30:08Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -72,7 +72,8 @@ hunt-verdict: "fail: bughunt done at b81fb047f, 3 change (1 blocker: people trus
 - [x] An einen neuen, unbestaetigten Schluessel einer bekannten Person wird nicht verschluesselt, bis 'jaira people trust' ihn bestaetigt; ein neuer Schluessel, den ein schon bestaetigter Schluessel derselben Person unterschrieben hat, braucht keine Bestaetigung; Test (decision Teamlead 2026-12-26)
   proof: core/inbox/trust.go counts/keysOf/Confirm; TestNoEditOfNamesMakesAKeyCount, TestConfirmingAKeySaysNothingAboutOtherNames, TestANewKeyOfAKnownPersonWaitsForConfirmation, TestAKeySignedByAKnownKeyNeedsNoConfirmation
 - [ ] seen by a person: in Comms (Taste i) eine Nachricht an einen Kollegen schicken und empfangen; Meldung ueber einen neuen Schluessel und die Zeile beim ersten Start ansehen
-- [ ] Neben jaira 0.7.2 (jaira msg im Klartext) geht nichts verloren und nichts stuerzt ab, in beide Richtungen, auch bei ersetztem oder geloeschtem Inbox-Ref; Release-Notiz mit '- !'; Test (decision Teamlead 2026-12-26)
+- [x] Neben jaira 0.7.2 (jaira msg im Klartext) geht nichts verloren und nichts stuerzt ab, in beide Richtungen, auch bei ersetztem oder geloeschtem Inbox-Ref; Release-Notiz mit '- !'; Test (decision Teamlead 2026-12-26)
+  proof: TestAPlainMessageOfAnOldJairaIsKeptAsUnproven, TestAnOldJairaIsToldToUpdate, core/release/notes/SA3BER.md; dazu von Hand mit dem 0.7.2-Binary (Notiz)
 
 ## Options
 
