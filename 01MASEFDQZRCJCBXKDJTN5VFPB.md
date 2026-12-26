@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:36:40Z
+updated-at: 2026-12-26T16:36:44Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -116,3 +116,4 @@ stop-after-fix: "true"
 - **2026-12-26 16:24 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:24 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:24 · Sascha** — waiting: review of the fix (fresh agent) since 16:24
+- **2026-12-26 16:36 · Sascha** — review: done at 8ec74b67d
