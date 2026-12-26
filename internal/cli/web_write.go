@@ -37,7 +37,13 @@ func (w *webSource) Form() (web.Form, error) {
 	if err != nil {
 		return web.Form{}, err
 	}
-	out := web.Form{Lane: lanes.NewTicketLane()}
+	// Where makeTicket puts it: a template may name the board.
+	_, tpl, _, _ := templateBody(w.s, "")
+	target, err := boardLanes(w.s, tpl[ticket.FieldBoard])
+	if err != nil {
+		return web.Form{}, err
+	}
+	out := web.Form{Lane: target.NewTicketLane()}
 	for _, r := range countTags(all, lanes, reg) {
 		out.Tags = append(out.Tags, r.name)
 	}
@@ -63,7 +69,7 @@ func (w *webSource) Form() (web.Form, error) {
 
 // CreateTicket makes the ticket with the call 'jaira create' makes, and sends
 // it the way that does: taken by the remote it lives on its ref, refused it
-// keeps its file and stays queued. It lands on today's board and follows
+// keeps its file and stays queued. It lands on today's board, or the one a template names, and follows
 // nothing: the branch this checkout is on says nothing about what somebody
 // writes in a browser.
 func (w *webSource) CreateTicket(in web.NewTicket) (web.Created, error) {

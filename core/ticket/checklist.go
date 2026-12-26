@@ -235,6 +235,15 @@ func AddItem(body string, sec Section, text string) (string, error) {
 	if text == "" {
 		return "", fmt.Errorf("an empty checklist item says nothing; give it text")
 	}
+	// Its further lines are indented, or a later paragraph would be no part of
+	// it and the next item would land in front.
+	more := strings.Split(text, "\n")
+	for i, line := range more {
+		if i > 0 && strings.TrimSpace(line) != "" && line[0] != ' ' && line[0] != '\t' {
+			more[i] = "  " + line
+		}
+	}
+	text = strings.Join(more, "\n")
 	lines := strings.Split(body, "\n")
 	idx := checklistLineIndexes(lines, sec)
 
@@ -256,11 +265,10 @@ func AddItem(body string, sec Section, text string) (string, error) {
 		// lands below the section's own description rather than above it.
 		for insert < len(lines) {
 			t := strings.TrimSpace(lines[insert])
-			if t == "" || strings.HasPrefix(t, "<") {
-				insert++
-				continue
+			if t != "" && !strings.HasPrefix(t, "<") {
+				break
 			}
-			break
+			insert = hintEnd(lines, insert)
 		}
 		out := append([]string{}, lines[:insert]...)
 		out = append(out, "- [ ] "+text, "")
@@ -301,6 +309,24 @@ func itemEnd(lines []string, n int) int {
 		end = i + 1
 	}
 	return end
+}
+
+// hintEnd is the line behind the <...> or <!-- --> that starts at line n; the
+// next line when nothing closes it before the section ends.
+func hintEnd(lines []string, n int) int {
+	t := strings.TrimSpace(lines[n])
+	mark := ">"
+	if strings.HasPrefix(t, "<!--") {
+		mark = "-->"
+	} else if t == "" {
+		return n + 1
+	}
+	for i := n; i < len(lines) && (i == n || !strings.HasPrefix(strings.TrimSpace(lines[i]), "#")); i++ {
+		if strings.HasSuffix(strings.TrimSpace(lines[i]), mark) {
+			return i + 1
+		}
+	}
+	return n + 1
 }
 
 func sectionHeadingLine(lines []string, sec Section) int {

@@ -455,3 +455,37 @@ func TestTheTicketTheRemoteHoldsIsTheOneThatIsChecked(t *testing.T) {
 		}
 	}
 }
+
+// The form names the lane the ticket really lands in: a template may put it on
+// another board.
+func TestTheFormNamesTheLaneOfTheTemplatesBoard(t *testing.T) {
+	ada, _ := twoBoards(t)
+	video := filepath.Join(ada, ".jaira", "boards", "video", "lanes")
+	if err := os.MkdirAll(video, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for p, body := range map[string]string{
+		filepath.Join(video, "script.md"):           "---\nid: script\n---\n",
+		filepath.Join(ada, ".jaira", "template.md"): "---\nboard: video\n---\n# x\n",
+	} {
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, h := pageOn(t, ada)
+	var f web.Form
+	webGet(t, h, "/api/form", &f)
+	var d web.TicketDetail
+	webGet(t, h, "/api/tickets/"+createOn(t, h, wholeTicket).ID, &d)
+	if f.Lane != "script" || d.Lane != "script" {
+		t.Errorf("the form says %q, the ticket is in %q; want script", f.Lane, d.Lane)
+	}
+}
+
+func TestCreateSaysTheRemoteDeniedIt(t *testing.T) {
+	ada, _ := twoBoards(t)
+	refusePushes(t, ada, "You are not allowed to push code to this project.")
+	if got := jsonOf(t, ada, "create", "x")["file-only-reason"]; got != "the remote does not let you write" {
+		t.Errorf("file-only-reason = %v", got)
+	}
+}

@@ -204,6 +204,9 @@ func noRefReason(why error) string {
 	if errors.Is(why, gitref.ErrOffline) {
 		return "the remote could not be reached"
 	}
+	if errors.Is(why, gitref.ErrDenied) {
+		return "the remote does not let you write"
+	}
 	// Everything a reader can act on is already in gitref's own sentence: the
 	// remote name that was looked for, the remotes this repository really has,
 	// and the git config line that settles it. So it is asked for by name —
