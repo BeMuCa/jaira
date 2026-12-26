@@ -1,7 +1,7 @@
 ---
 id: 01MARYB1HTM4DY9VB26M6X5G3V
 title: "Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen"
-status: signoff
+status: done
 ready: true
 creator: Sascha
 goal: "Nach einem Update von jaira sagt der Hinweis einmal am Tag pro Repository Bescheid, statt bei jedem Befehl in jedem Worktree."
@@ -17,9 +17,11 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - a8044c4be94176dab9ff362a73bc1d89d67f518a
+  - ffad0291d7c3c7c2a9e4f87faa7ae762ea07acdb
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T16:33:06Z
+updated-at: 2026-12-26T16:33:21Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3137136
