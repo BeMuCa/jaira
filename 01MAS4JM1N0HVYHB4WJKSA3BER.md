@@ -1,7 +1,7 @@
 ---
 id: 01MAS4JM1N0HVYHB4WJKSA3BER
 title: "jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "Ueber jaira kann man sich schreiben, ohne dass Fremde mitlesen, ohne dass jemand sich als ein anderer ausgibt und ohne dass die Refs wachsen."
@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:38:19Z
+updated-at: 2026-12-26T15:42:08Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -102,3 +102,4 @@ internal/tui/inbox.go mailbox baut die Box ein zweites Mal; refsync.Syncer.Mail 
 core/inbox/box.go tip fragt per Typzusicherung nach Rev; Rev gehoert in das Interface Repo
 internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; eine Konstante in core/inbox
 - **2026-12-26 15:38 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:42 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
