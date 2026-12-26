@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T16:56:33Z
+updated-at: 2026-12-26T16:56:35Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -54,6 +54,12 @@ claimed-at: 2026-12-26T16:55:05Z
 ## Plan
 
 <Steps, in order — filled in by the pre-process step, or by you.>
+
+- [ ] core/people: Claim, Steuerzeichen ablehnen
+- [ ] core/identity: Name pro PC, Current/Aliases, Unnamed
+- [ ] cli: Frage bei jaira/board/init, whoami --set, Nachtragen im Hintergrund
+- [ ] jaira web: API und Formular, dist bauen
+- [ ] Tests, Doku, Release-Notiz
 
 ## Progress
 - **2026-12-26 16:52 · Berk** — Entscheidung der Person 2026-12-26: Name pro PC in der globalen jaira-Ablage; Abfrage beim ersten Start UND beim Einrichten im Terminal; derselbe Name steht im Chat. Soll in den naechsten Sammel-PR (Basis: chore/merge-done-2026-12-26b).
