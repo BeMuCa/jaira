@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T16:56:53Z
+updated-at: 2026-12-26T16:56:55Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2173162
@@ -162,3 +162,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 16:56 · Sascha** — hunt report: 0 findings | read whole (new to the change): core/role/closetab_test.go, core/shipped/lanes/review.cf8c658823904465.md.gz; read as a diff since c4c830aa3: close-tab.sh, spawn.sh, shipped.sha256, worker.go, worker_test.go; the other files are unchanged since | go test ./core/worker ./core/shipped and ./core/role -run 'CloseTab|Spawn|Worker' pass; the whole ./core/role package hit go test's 10 min limit on a loaded machine (load 14, tests still queued), so its other tests are not confirmed here; no real Herdr or claude --bg was driven
 - **2026-12-26 16:56 · Sascha** — bughunt: done at 47e4703b4 - 0 findings (0 change, 0 pre-existing) in 5 modules, follow-up hunt since c4c830aa3; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/0BF3AG.md core/role/builtin/jaira-dispatcher/scripts/claude-bg.sh core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/run-lane.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/closetab_test.go core/role/reap_test.go core/role/role.go core/role/worker_test.go core/shipped/lanes/review.cf8c658823904465.md.gz core/shipped/shipped.sha256 core/worker/screen.go core/worker/worker.go core/worker/worker_test.go docs/COMMANDS.md internal/cli/root.go internal/cli/workers.go
 - **2026-12-26 16:56 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:56 · Sascha** — waiting: review round 2, delta since c4c830aa3 (fresh agent in its own tab, run-lane.sh) since 16:56
