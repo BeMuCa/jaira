@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:45:30Z
+updated-at: 2026-12-26T15:54:06Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -106,3 +106,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 15:43 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:45 · Sascha** — testing: note: edge: Sammelzeile (unopened/forged) bleibt stehen, wenn eine neuere dieselbe Reihe zaehlt; gesehen: '6 messages cannot be opened' neben '5 messages cannot be opened' vom selben Absender; fix: in Received.settled auch alte Sammelzeilen desselben Paars abhaken, die diesmal nicht mehr entstanden sind.
 - **2026-12-26 15:45 · Sascha** — waiting: Bughunter (Agent im Hintergrund) seit 15:45; test-verdict steht.
+- **2026-12-26 15:54 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:77 - class: a known person is remembered only under the main name of their line, so a new line named after one of their aliases counts as a person never seen and its key is trusted at once; example: line 'grace: gracie, <key>', somebody who may push adds 'gracie: <own key>'; Find prefers the main name, so a send to gracie (an old ticket's assignee, for one) is encrypted to the stranger, no warning, no unconfirmed key; a message signed by that key also counts as proven from gracie. ran: scratch test in core/inbox (Receive: 0 entries, Send: no error, the stranger's machine.open returns the text)
