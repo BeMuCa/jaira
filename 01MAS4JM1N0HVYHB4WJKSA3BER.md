@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:36:21Z
+updated-at: 2026-12-26T15:36:26Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -45,7 +45,8 @@ question: ""
   proof: core/inbox/box.go Send; TestARefusedMessageReachesNoRef, TestMsgToAPersonWithoutAKeyIsRefused, TestASendTakesPlainTextOffTheRef
 - [x] Eine gefaelschte oder veraenderte Nachricht wird als solche gezeigt und nie beantwortet; ein neuer Schluessel einer bekannten Person gibt eine Warnung; Test
   proof: core/inbox/box.go Receive; TestAForgedOrChangedMessageIsShownAsSuch, TestAMessageCannotBeTakenOverOrMoved, TestEnterOnAForgedMessageOpensNoChat, TestANewKeyOfAKnownPersonWaitsForConfirmation
-- [ ] Gelesenes verschwindet 7 Tage nach dem Lesen vom Ref, Ungelesenes nach 28 Tagen; der Ref behaelt keine alte Historie; Test (decision Alex 2026-12-26)
+- [x] Gelesenes verschwindet 7 Tage nach dem Lesen vom Ref, Ungelesenes nach 28 Tagen; der Ref behaelt keine alte Historie; Test (decision Alex 2026-12-26)
+  proof: core/inbox/box.go staying/Sweep, core/gitref WriteInbox; TestMessagesLeaveTheRef, TestAnInboxRefKeepsNoHistory
 - [ ] Laenge und Zahl der Nachrichten sind begrenzt; Texte, die wie Passwort oder Token aussehen, werden abgelehnt; Test
 - [ ] Jede Nachricht traegt eine Art (Frage, Antwort, Info, Bitte), worum es geht (Ticket oder Branch) und die Sprache des Textes; Test
 - [ ] docs und core/release/notes/<ID>.md
