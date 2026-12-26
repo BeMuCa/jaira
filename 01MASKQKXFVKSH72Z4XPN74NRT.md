@@ -1,7 +1,7 @@
 ---
 id: 01MASKQKXFVKSH72Z4XPN74NRT
 title: Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "Ein Ticket bleibt heil, egal mit welchen Zeilenenden ein Text hereinkommt."
@@ -17,12 +17,12 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:11:12Z
+updated-at: 2026-12-26T17:11:16Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
 claimed-at: 2026-12-26T16:57:59Z
-outcome-what: "Every text put into a ticket is stored with LF; entries already written with a CR are mended on read; the YAML parser never sees a CR, so its line numbers fit the file."
+outcome-what: "Every text put into a ticket is stored with LF; entries old jaira wrote with a CR are mended on read, the file's bytes stay until a write; the YAML parser never sees a CR, so its line numbers fit the file."
 outcome-why: "A CR inside a value ends the line for YAML: the next write then hit another field or was refused."
 outcome-resolves: "create, set, note, dod and the page store LF; an old ticket with CRs reads and changes without loss. Checked: unusual input (CRLF, CR, mixed, quotes, comments, CRLF files); concurrency and permissions untouched, writes go through the same lock; error paths: a refused write leaves the file as it was."
 executed-by: opus-5-6 medium
@@ -71,3 +71,4 @@ back-count: 1
 - **2026-12-26 17:08 · Sascha** — bughunt: done at 70bd136dd - 2 findings (2 change, 0 pre-existing) in 3 modules, first hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/release/notes/N74NRT.md core/ticket/body.go core/ticket/checklist.go core/ticket/frontmatter.go core/ticket/lineends_test.go core/ticket/schema.go internal/cli/lineends_test.go
 - **2026-12-26 17:09 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:11 · Sascha** — both bughunt blockers fixed at the cause: repairCR mends only values old jaira could write (bare values without quotedChars, quoted ones), line ends in any number of CR stay; Doc.String gives the file's own bytes until something is written, so the freshness check compares the real file. Filed A1TDTY: a trailing space behind a value shifts the parser's column (other cause, there before).
+- **2026-12-26 17:11 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
