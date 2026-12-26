@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:11:47Z
+updated-at: 2026-12-26T16:11:51Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -76,3 +76,4 @@ test-verdict: "pass: affected tests green (internal/cli web and docs, core/web, 
 - **2026-12-26 16:11 · Sascha** — bughunt: change: core/web/ui/src/widgets/board/ui/Board.svelte:27 - class: view and open lanes live only in Board and in the storage, so where the browser refuses its storage every unmount of Board loses them, not only a reload as view.ts:15 says. ReviewPage.svelte:214 unmounts Board as soon as no ticket matches. Example: storage refused, List, open todo, search "zzzz", clear it: the page is back on Swipe. Edge: only with a refused storage. ran: the same browser run, localStorage throwing SecurityError
 - **2026-12-26 16:11 · Sascha** — bughunt: change: core/web/ui/src/widgets/board/ui/Board.svelte:36 - class: read once, written whole without rereading: change() writes the view and all open lanes from the state this tab read at its start, so the last tab overwrites what another one kept, even on a tap on Swipe or List only. Example: two tabs in List, tab A opens todo and review, tab B opens signoff, reload A: only signoff is open. Edge: only the display is lost. ran: the same browser run with two pages in one context
 - **2026-12-26 16:11 · Sascha** — bughunt: change: internal/cli/web.go:68 - class: help text that says something else than the code: "The browser keeps that choice and the open lanes, per project", but Swipe or List is one key for all projects (core/web/ui/src/widgets/board/model/view.ts:12), only the open lanes are per project. Example: List chosen in project shop, project docs opens in List too. Edge. read, and view.test.ts "another project shares the view, not the open lanes"
+- **2026-12-26 16:11 · Sascha** — bughunt: change: CLAUDE.md:51, AGENTS.md:24 - class: not committed: the managed jaira block is replaced by the older text of the installed 0.7.1, although its version line rises from 0.6.3 to 0.7.1. Lost against HEAD: the rule to change a ticket through jaira set and jaira dod, jaira boards create and types, and the optional lanes (unchosen_lanes). Example: a commit with git add -A or -u takes these losses along. Edge as long as both files stay out of the commit. read: git diff -- CLAUDE.md AGENTS.md; the text is still in core/board/announce.go
