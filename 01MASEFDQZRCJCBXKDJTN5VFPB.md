@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:06:27Z
+updated-at: 2026-12-26T16:06:32Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -46,7 +46,7 @@ claimed-at: 2026-12-26T15:57:58Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 - [x] model/view.ts: recall and keep the view and the open lanes, which lanes stand open under a filter; tests first
-- [ ] Board.svelte: switch above the board, stacked lanes from the same markup, ReviewPage passes project and whether a filter narrows
+- [x] Board.svelte: switch above the board, stacked lanes from the same markup, ReviewPage passes project and whether a filter narrows
 - [ ] release note, README, rebuild dist
 - [ ] browser run at 390, 430 and 1440 px, light and dark, with screenshots
 
