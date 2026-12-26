@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:53:06Z
+updated-at: 2026-12-26T16:53:09Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -166,3 +166,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 16:53 · Sascha** — bughunt: change: blocker: internal/tui/inbox.go:225 and :254 - class: the text of a failed chat send is dropped when the chat it was written in is no longer the selected one; sendChat empties the line at once and chatSent puts it back only when chatIdx still names msg.to; example: enter to bob, esc esc, down to grace, then the send fails (inbox full, looks like a secret, offline): the line is empty, the status says only "not sent: inbox full", not to whom, and the text is nowhere. The same after a fetch that renames bob or takes him off the list. Until b81fb047f the text stayed in the line; ran: scratch test in internal/tui, Update(chatSentMsg{to: bob, err}) with grace selected (input "")
 - **2026-12-26 16:53 · Sascha** — bughunt: change: core/inbox/box.go:506 - class: a plain message leaves the ref with the first fetch of any one computer or clone of the recipient, so the others never hear of it, while a sealed one stays until 7 days after the ack; example: grace fetches on her laptop, which keeps the copy and the row; her second computer gets no entry and no copy. A second clone on the same computer shares the copy but gets no row either (read); ran: scratch test in core/inbox with two computers of grace (second: 0 entries, 0 kept)
 - **2026-12-26 16:53 · Sascha** — bughunt: change: internal/cli/messages.go:76 and :84 - class: what an unproven message is about is kept but never shown; parsePlain stores Ticket and leaves About empty, and both the text and the --json output of jaira messages print only About; example: 0.7.2 "jaira msg A3K9QP do this one" is stored with the ticket id and shown as "do this one" with about "", and the inbox row names no ticket either, so the reader cannot tell which ticket is meant; ran: scratch test in core/inbox (kept ticket=01MAS4..., about=""), output code read
+- **2026-12-26 16:53 · Sascha** — bughunt: change: core/inbox/box.go:334 - class: unsigned lines are copied into ~/.jaira/messages.jsonl without a bound, and nothing but --rm, one key at a time, takes them out; anybody who may push can fill it, where a sealed message needs a confirmed key; example: 400 plain lines of 100 KB per push add 38 MB with each fetch, and every fetch reads the whole file again; a text over MaxText (4000) is not cut or refused on the way in; ran: scratch test in core/inbox, three rounds (38, 76, 115 MB)
