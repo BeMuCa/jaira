@@ -22,10 +22,11 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:24Z
-updated-at: 2026-12-26T16:46:05Z
+updated-at: 2026-12-26T16:46:08Z
 updated-by: Sascha
 claimed-by: NVV6MG-1845159
 claimed-at: 2026-12-26T16:23:04Z
+question: "Sollen die 6 Folge-Tickets (T1, T3-T7) wie vorgeschlagen angelegt werden? 1 ja, bauen erst nach Berks Ja (Recommended), 2 erst Berk fragen, 3 nur T3, 4 anders schneiden"
 ---
 
 # Pruefen, ob Tickets ganz auf Refs leben koennen statt als Dateien im Repo (Archiv inklusive)
