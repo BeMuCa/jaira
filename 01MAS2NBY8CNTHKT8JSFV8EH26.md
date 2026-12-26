@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:18:00Z
+updated-at: 2026-12-26T12:46:45Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -104,3 +104,4 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 - **2026-12-26 12:15 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 12:17 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 12:18 · Sascha** — waiting: bug hunt (Subagent) und go test ./internal/cli (heavy-Schlange) since 12:17. Funktion geprueft auf einem Wegwerf-Board: Lane-Wechsel stehen drin, 30 gleichzeitige Zeilen kommen alle an, gesperrter Ordner: Exit 1 und nichts geaendert, ohne Home abgelehnt.
+- **2026-12-26 12:46 · Sascha** — bughunt: change: blocker: core/journal/refs.go:27,42 - class: the first read takes its baseline while the ticket refs are not here yet (none, or only part of them), so the whole past of the board is written as news later; example: in a fresh clone "jaira journal" before the first fetch saves refs.json as {} (not nil, so it counts as a baseline), and the next "jaira fetch" writes every lane change the board ever had - release note and help promise nothing from before. Same without typing journal: maybeFetch (internal/cli/refs.go) starts the fetch and "journal sync --background" side by side, and the second reads the refs without waiting for the first (this race: read). ran: clone, jaira journal, jaira fetch, jaira journal (3 old changes listed); control with fetch first lists none
