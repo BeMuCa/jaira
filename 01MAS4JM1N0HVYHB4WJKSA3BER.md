@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:35:36Z
+updated-at: 2026-12-26T16:35:43Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -161,3 +161,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 16:35 · Sascha** — critique: Durchgang ueber b81fb047f..HEAD: Bestaetigung je Name, Plain als eigene Art und der Hinweistext fuer 0.7.2 schliessen je ihren Befund; kein neuer Befund. master (0.7.2) ist eingemischt. Der Zaehler der Rueckgaben (testing, 3) ist nicht zurueckgesetzt: findet der naechste Hunt einen Blocker, entscheidet der Teamlead.
 - **2026-12-26 16:35 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:35 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:35 · Sascha** — waiting: vierter Bughunt (Agent im Hintergrund) seit 16:35; test-verdict steht.
