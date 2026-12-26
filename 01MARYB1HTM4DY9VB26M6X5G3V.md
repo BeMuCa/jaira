@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:06:31Z
+updated-at: 2026-12-26T14:06:35Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2497230
@@ -73,3 +73,4 @@ test-verdict: "pass: build, vet and affected tests with -race green (RC=0), whol
 - **2026-12-26 14:03 · Sascha** — critique: read the whole diff. Limit let stand: a click in the cockpit that runs jaira without --json (jaira() in hooks/register.tsx) can still use up the day's hint unread; rare beside its polls, which all pass --json.
 - **2026-12-26 14:03 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:03 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:06 · Sascha** — waiting: bug hunt (background agent) since 14:06
