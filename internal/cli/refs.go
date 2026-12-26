@@ -29,6 +29,7 @@ var refs *refsync.Syncer
 // ref.
 func attachRefs(s *ticket.Store) {
 	refs = newSyncer(s, shownName)
+	refs.PR = &refsync.PRPoll{Run: prRun, Look: prLook}
 	openedStore = s
 }
 
@@ -47,6 +48,7 @@ func newSyncer(s *ticket.Store, name func(string) string) *refsync.Syncer {
 	y.IsMine = func(assignee string) bool {
 		return assignee != "" && coreidentity.IsMe(s.Root, assignee)
 	}
+	y.Me = coreidentity.Aliases(s.Root)
 	y.WhoIsMe = func() func(string) bool { return coreidentity.Matcher(s.Root) }
 	y.Name = name
 	s.Recorder = y

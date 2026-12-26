@@ -157,6 +157,8 @@ func (m *Model) render() string {
 		return m.modal(m.notes.render(max(20, m.width-12), m.modalContent()))
 	case modeMilestones:
 		return m.modal(m.renderMilestones())
+	case modeComms:
+		return m.modal(m.renderComms())
 	case modeUsers:
 		return m.modal(m.renderUsers())
 	case modeBoards:
@@ -298,7 +300,6 @@ func (m *Model) renderBoard() string {
 	if panel := m.renderSessions(); panel != "" {
 		b.WriteString(panel)
 	}
-
 	if len(m.cols) == 0 {
 		b.WriteString("\n  No lanes are installed.\n")
 		return b.String()
@@ -897,6 +898,11 @@ func (m *Model) renderCard(t *ticket.Ticket, w int, selected bool) string {
 	if m.unsent[t.ID] {
 		flags = append(flags, styMeta.Render("⇅ unsent"))
 	}
+	// Something was assigned to you, or handed over, about this ticket and has
+	// not been looked at yet. The i list is where it is acked.
+	if mark := m.inboxMarkFor(t.ID); mark != "" {
+		flags = append(flags, mark)
+	}
 	if n, total := checklistProgress(t.PlanItems); total > 0 {
 		flags = append(flags, styMeta.Render(fmt.Sprintf("Plan %d/%d", n, total)))
 	}
@@ -1132,8 +1138,13 @@ func (m *Model) header() string {
 	for _, c := range m.cols {
 		total += len(c.tickets) - c.filed
 	}
-	right := styMeta.Render(fmt.Sprintf("%d tickets", total))
+	tickets := styMeta.Render(fmt.Sprintf("%d tickets", total))
+	right := tickets + "   " + m.commsBlock()
 	gap := m.width - lipgloss.Width(left) - lipgloss.Width(right)
+	if gap < 1 {
+		right = tickets + "   " + m.commsBlockAt("")
+		gap = m.width - lipgloss.Width(left) - lipgloss.Width(right)
+	}
 	if gap < 1 {
 		gap = 1
 	}
@@ -1453,7 +1464,11 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	} else {
 		row("lane", t.Status)
 	}
-	row("assignee", boardPeople.Load().Canonical(t.Assignee))
+	assignee := boardPeople.Load().Canonical(t.Assignee)
+	if from := boardPeople.Load().Handed(t.AssignedBy, t.Assignee); from != "" {
+		assignee = from
+	}
+	row("assignee", assignee)
 	row("creator", boardPeople.Load().Canonical(t.Creator))
 	// A ticket that sat in a lane for three weeks and one touched an hour ago look
 	// identical without this. The board is read to answer "where does this stand",
@@ -1886,6 +1901,7 @@ func (m *Model) renderHelp() string {
 			{"z", "draw lanes with no tickets thin (press again to widen them)"},
 			{"c", "stop or start the band running round the cards being worked on"},
 			{"L", "the milestone roadmap (its keys are further down)"},
+			{"i", "Comms: notifications for you (N) and the chat with your team (C); enter opens an entry, x deletes it, esc closes"},
 		}},
 		{"Change things", [][2]string{
 			{"n", "create a ticket, then fill it in straight away"},

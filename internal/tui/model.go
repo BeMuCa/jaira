@@ -27,6 +27,7 @@ import (
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/milestone"
@@ -68,6 +69,7 @@ const (
 	modeUsers
 	modeLayer
 	modeReleaseNotes
+	modeComms
 	modeBoards
 )
 
@@ -297,6 +299,30 @@ type Model struct {
 	// refused is the line about writes a teammate's beat, "" when none is on
 	// file (refusedLine).
 	refused string
+
+	// inboxEntries is what waits for this person (core/inbox), newest first,
+	// and inboxMarked the ids a card shows the mark for. Both are read on
+	// every reload. commsTab, commsIdx, chatIdx, chatPartners and chatLines
+	// are the Comms view (i): its tab, the cursor in the notification list,
+	// the cursor in the partner list and the conversation it shows. chatFocus
+	// says where the Chat tab's keys go, chatMsgIdx is the message selected in
+	// the conversation, chatInput what is being written, chatSending that a
+	// send is on its way, chatStatus the line about the last send or key, and
+	// chatRefs with chatRefIdx the open list of what a message points at (m).
+	inboxEntries []inbox.Entry
+	inboxMarked  map[string]bool
+	commsTab     commsTab
+	commsIdx     int
+	chatIdx      int
+	chatPartners []string
+	chatLines    []inbox.ChatLine
+	chatFocus    chatFocus
+	chatMsgIdx   int
+	chatInput    string
+	chatSending  bool
+	chatStatus   string
+	chatRefs     []chatRef
+	chatRefIdx   int
 
 	// flashMsg is a line about something that arrived on its own, shown on the
 	// board itself rather than as a screen to dismiss, and forgotten after
@@ -545,6 +571,7 @@ func (m *Model) reload() error {
 		m.sessions = sess
 	}
 	m.refMarks()
+	m.loadInbox()
 	m.refreshLiveClaims()
 	m.rebuild()
 	m.refreshLiveBoards()
@@ -1201,6 +1228,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case animFrameMsg:
 		return m, m.frame()
 
+	case chatSentMsg:
+		m.chatSent(msg)
+		return m, nil
+
 	case refTickMsg:
 		return m, tea.Batch(fetchRefs(m.refSync), refTick())
 
@@ -1364,6 +1395,11 @@ func (m *Model) insertText(text string) {
 	case modeLayer:
 		if l := m.layer; l != nil && (l.stage == stageForm || l.stage == stageRoadName) {
 			l.form.vals[l.form.field] += foldToOneLine(text)
+		}
+
+	case modeComms:
+		if m.commsTab == commsChat && m.chatFocus == chatTyping {
+			m.chatInput += foldToOneLine(text)
 		}
 	}
 }
@@ -1556,6 +1592,9 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case modeMilestones:
 		m.keyTicks(s, "M", m.milestoneNames())
 		return m, nil
+
+	case modeComms:
+		return m, m.keyComms(k)
 
 	case modeLinks:
 		m.keyLinks(s)
@@ -1878,6 +1917,9 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		// The board's second view: the milestones as bubbles, what comes
 		// after what, and how far along each one is.
 		m.openLayer()
+	case "i":
+		// Comms: notifications for you, and the chat with your team.
+		m.openComms()
 	case "/":
 		m.mode = modeFilter
 		m.input = m.filter
@@ -2050,14 +2092,15 @@ func (m *Model) moveCard(d int) {
 // the picker is on its way out, and the page behind it is what the message
 // belongs to. The rest dismiss to the board: the legend and the u/M pickers
 // keep their own way back in returnTo, which a message over them would
-// overwrite.
+// overwrite. Comms keeps the page it was opened over (the board) for the same
+// reason: a message raised in it must not make Comms its own way back.
 func (m *Model) notify(msg string, isErr bool) {
 	m.message, m.isErr = msg, isErr
 	switch m.mode {
 	case modeBoard, modePipeline, modeLaneFocus, modeDetail, modeLinks, modeLayer,
 		modeSettings, modeLanes, modeDefaultBoard, modeProjects:
 		m.returnTo = m.mode
-	case modeMove, modeMessage:
+	case modeMove, modeMessage, modeComms:
 		// Leave returnTo alone.
 	case modeSendBack:
 		// Back to the prompt with what was typed: the send-back keeps its
@@ -2091,6 +2134,20 @@ func (m *Model) openDetail() {
 			return
 		}
 	}
+	m.showDetail(full)
+}
+
+// showDetail opens full's detail. Looking at the ticket is what acks the
+// assignments the inbox held about it, so every way into the detail comes
+// through here.
+func (m *Model) showDetail(full *ticket.Ticket) {
+	m.showDetailWithoutAck(full)
+	m.ackTicket(full.ID)
+}
+
+// showDetailWithoutAck shows full without acking anything: Comms opens a ticket
+// this way, because it acks only the entry it was opened from.
+func (m *Model) showDetailWithoutAck(full *ticket.Ticket) {
 	m.detail = full
 	m.detailFrom = m.mode
 	m.detailScroll = 0
