@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:15:42Z
+updated-at: 2026-12-26T14:15:45Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3137136
@@ -28,7 +28,7 @@ executed-by: opus-5-6 medium
 outcome-what: "The hint to run 'jaira update' is given once per local day for all worktrees of a repository; --json, --background and --dry-run neither print nor use it up."
 outcome-why: "Every new worktree lacks the stamp, so nearly every agent got the line on every command and passed it on."
 outcome-resolves: "One mark per day in the state directory all worktrees share (release.HintToday), taken with O_EXCL."
-review-summary: "The line 'this board was set up by an older version of jaira' is now printed by the first command of a local day only. That command creates an empty file update-hint-<date> in the state directory all worktrees of one clone share (~/.jaira/repo/<key>); a command that finds the file stays silent, and the previous day's file is removed. The file is created exclusively, so of many commands at once one prints. If it cannot be created, the line is printed anyway. Commands with --json, --dry-run or the hidden --background neither print the line nor use up the day. The automatic lane refresh keeps its own stamp per working tree and still says what it changed, also under --json. README and a release note describe it."
+review-summary: "none"
 review-gaps: |-
   note: edge: fix-now: core/release/release.go:257 - the cleanup deletes every mark but its own date, newer ones too, so two processes with different local dates delete each other's mark and every command prints the hint (seen: 6 hints in 6 commands, TZ=Pacific/Kiritimati and TZ=Pacific/Pago_Pago in turn). Fix: remove only marks with a name before today's, plus a test case with two zones
   note: edge: internal/cli/update.go:79 - after the refresh line, which already points at 'jaira update', the next command prints the hint as well (seen with two builds). TestFirstCommandAfterUpgradeReplacesAnUneditedLane in updateauto_test.go demands exactly that, so taking the day's mark there is a rule to decide, not a slip
