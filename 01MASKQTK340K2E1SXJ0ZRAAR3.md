@@ -19,11 +19,11 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:49:07Z
+updated-at: 2026-12-26T17:49:38Z
 assignee: Sascha
 updated-by: Sascha
-claimed-by: NVV6MG-3655125
-claimed-at: 2026-12-26T17:11:42Z
+claimed-by: NVV6MG-1124295
+claimed-at: 2026-12-26T17:49:38Z
 executed-by: opus-5-6 medium
 outcome-what: "Neuer Weg POST /api/changes: ein registriertes Handy legt ein Ticket an oder aendert den Assignee, mit dem Sitzungsschluessel aus Face ID ueber den ganzen Inhalt unterschrieben (core/phone/change.go, core/web/phone.go). Die Formulare unter Board zeigen dort Unlock with Face ID; der Entwurf bleibt je Projekt im Browser, fuer alle Tabs derselbe."
 outcome-why: "Ueber --allow-host las die Seite nur; unterwegs konnte Alex kein Ticket schreiben. Jede Aenderung zaehlt einmal: ihre Nummer bleibt einen Tag auf der Platte, so macht ein verlorener oder vom Browser wiederholter Versand kein zweites Ticket."
