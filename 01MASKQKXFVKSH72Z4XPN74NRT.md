@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:20:55Z
+updated-at: 2026-12-26T17:35:27Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -81,3 +81,4 @@ back-count: 1
 - **2026-12-26 17:20 · Sascha** — bughunt: done at 5111da0d8 - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/release/notes/N74NRT.md core/ticket/body.go core/ticket/checklist.go core/ticket/frontmatter.go core/ticket/lineends_test.go core/ticket/schema.go internal/cli/lineends_test.go
 - **2026-12-26 17:20 · Sascha** — testing: note: edge: a bare value written by hand with a CR between value and comment ('goal: a<CR> # c') reads as 'a' plus a line break; neither jaira nor a line end conversion writes that; fix: trim the CR there too (core/ticket/frontmatter.go, repairCR)
 - **2026-12-26 17:20 · Sascha** — waiting: affected tests, second part since 17:20
+- **2026-12-26 17:35 · Sascha** — waiting: core/role again in two halves (timed out at 10 min under load, no test failed) since 17:35
