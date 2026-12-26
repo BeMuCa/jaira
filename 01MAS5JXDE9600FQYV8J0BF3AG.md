@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T16:32:51Z
+updated-at: 2026-12-26T16:32:57Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2173162
@@ -50,6 +50,14 @@ review-verdict-gaps: |-
   note: edge: fix-now: spawn.sh, message for a Herdr tab at a dialog: it says "then start this worker again", but after the answer that start exits 3 "runs already" while the open claude never got its request; fix: the message says to run 'jaira worker stop <pane>' (or close the tab) first
   note: edge: fix-now: core/worker/worker.go Records reads the record server-<ID> that server.sh:475 writes for a ticket brought home from another machine; without Herdr it is listed as unknown, stop exits 1 and start needs --force; fix: skip records whose pane starts with server-, with a test
   note: edge: internal/cli/workers.go:161 an open Herdr tab whose claude is not up yet reads like one whose claude ended, so 'worker start --parent ticket' repeated after "did not come up" can give two workers in one worktree; fix needs a choice: close the late tab, or let it count as running for a while
+review-check: |-
+  1. In this branch's worktree run: go build -o /tmp/jw ./cmd/jaira - it ends without output
+  2. Pick a small ticket that may really be worked, and in a plain terminal without Herdr run: /tmp/jw worker start <ID> --no-parent - it prints "Started <ID>/worker as bg-<id> (claude-bg) in <folder>"
+  3. Run: /tmp/jw worker - one line for the ticket, STATE says working (or dialog, with the claude attach line)
+  4. Run: /tmp/jw worker start <ID> --no-parent - it refuses with "runs already"
+  5. Run: /tmp/jw worker logs <ID> -n 10 - the last lines of its screen as plain text
+  6. Run: /tmp/jw worker stop <ID> - it prints "Stopped"; /tmp/jw worker then says gone, and the worktree folder is still there
+  7. Inside Herdr repeat steps 2 to 6 - the same, but a tab opens and closes and STARTER says herdr
 ---
 
 # jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter
