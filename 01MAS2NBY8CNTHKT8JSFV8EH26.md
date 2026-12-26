@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:08:35Z
+updated-at: 2026-12-26T12:12:45Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -35,7 +35,8 @@ executed-by: opus-5-6 medium
 
 ## Definition of Done
 
-- [ ] Ein Befehl schreibt eine Zeile mit Zeit, Art (fertig, entschieden, haengt, jetzt, als Naechstes) und Ticketnummer ins Journal des Projekts; alle Worktrees eines Repositorys teilen sich eines; Test
+- [x] Ein Befehl schreibt eine Zeile mit Zeit, Art (fertig, entschieden, haengt, jetzt, als Naechstes) und Ticketnummer ins Journal des Projekts; alle Worktrees eines Repositorys teilen sich eines; Test
+  proof: internal/cli/journal_test.go TestJournalCommands (zwei Worktrees, ein Journal); core/journal/journal_test.go TestTwentyWritersAtOnce
 - [ ] Ein Befehl liest das Journal seit einem Zeitpunkt, als Text und mit --json; Test
 - [ ] Lane-Wechsel, gemergte PRs und Releases stehen ohne Zutun eines Modells darin; Test (decision Alex 2026-12-26)
 - [x] Das Journal liegt nur unter ~/.jaira, nie in git oder auf einem Ref; Test (decision Alex 2026-12-26)
