@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:43:17Z
+updated-at: 2026-12-26T14:44:19Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -34,7 +34,7 @@ executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "round 4: nothing to remove; round 3: AddItem's own proof-line check went into itemEnd; round 2: the push log line stood twice, now once in pushed; round 1: a misplaced comment in setfields.go"
 test-verdict: "pass: round 3, two parallel 'dod --add' both land, template of several lines kept whole; whole suite: not run yet; DoD 7 left for the person"
-hunt-verdict: "fail: 1 change blocker at 71540f65b (what counts as a template placeholder is read off the whole item, not off the <...> itself)"
+hunt-verdict: "fail: 2 change findings at ee6ac651a, 1 blocker (a real template item that is one <link> is deleted)"
 round: 4
 back-from: testing
 back-by: lane
