@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:13:36Z
+updated-at: 2026-12-26T14:13:40Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3137136
@@ -45,6 +45,7 @@ review-verdict-gaps: |-
   note: edge: internal/cli/update.go:92 - a call without --json whose stderr goes to /dev/null uses up the day's hint unread: spawn.sh:782 (show --brief), server.sh:219 and :545 (fetch --quiet), :464 and :485 (pull). It comes back the next day; the fix needs a rule for how such a caller says nobody reads it
   note: limit: 'jaira update' stamps only its own working tree, so a worktree with a board of its own where it never ran still brings one hint a day for the repository
   note: elsewhere: CLAUDE.md and AGENTS.md, uncommitted in this worktree - the installed jaira 0.7.1 rewrote the jaira section and dropped the lines on 'jaira set' and 'jaira dod --add' that core/board/announce.go has; no code of this ticket does it, keep both files out of the commit
+review-check: "All steps in one terminal, in the root of this repository on branch feat/6x5g3v. Nothing touches your real board.\n1. Build an old and a new jaira:\n   T=$(mktemp -d); for v in 9.9.8 9.9.9; do go build -ldflags \"-X main.version=$v\" -o \"$T/$v\" ./cmd/jaira; done\n2. Make a scratch board with the old one, and a worktree beside it:\n   export JAIRA_HOME=\"$T/home\"; git init -q \"$T/r\"; git -C \"$T/r\" commit -q --allow-empty -m i; \"$T/9.9.8\" -C \"$T/r\" init; git -C \"$T/r\" worktree add -q \"$T/w\"; mkdir -p \"$T/w/.jaira/tickets\"\n3. Run: \"$T/9.9.9\" -C \"$T/r\" list --json\n   You see JSON and no line \"set up by an older version of jaira\".\n4. Run: \"$T/9.9.9\" -C \"$T/r\" list\n   You see that line once.\n5. Run the command of step 4 again, then: \"$T/9.9.9\" -C \"$T/w\" list\n   Neither prints the line.\n6. Play the next day by renaming the mark: for f in \"$T\"/home/repo/*/update-hint-*; do mv \"$f\" \"${f%/*}/update-hint-2000-01-01\"; done\n   Run step 4 again: the line is back, once.\n7. Clean up: unset JAIRA_HOME; rm -rf \"$T\""
 ---
 
 # Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen
