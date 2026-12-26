@@ -8,3 +8,4 @@
 - Confirm your own second computer with `jaira people trust <your name> <fingerprint>` on the first one: it signs the new key, and your teammates need not confirm it.
 - Do not answer a `forged or changed message` in `jaira inbox` or Comms: it does not prove who wrote it, and its text is not shown.
 - Acknowledge a message (`x` in Comms, `jaira inbox --ack`) to have it leave the remote after 7 days; any message leaves after 28 days, and your own copy stays.
+- Join two lines jaira made for your two computers with `jaira people alias <name> <other>`: it takes over a line that holds only keys, and your teammates confirm the keys once.

@@ -44,6 +44,7 @@ type chatRef struct {
 // chatSentMsg is the end of a send from the Chat tab.
 type chatSentMsg struct {
 	to   string
+	text string
 	sent inbox.Sent
 	err  error
 }
@@ -225,7 +226,7 @@ func (m *Model) sendChat() tea.Cmd {
 	return func() tea.Msg {
 		mail.About, mail.Ticket = gitrepo.WorkingOn(store)
 		sent, err := box.Send(mail)
-		return chatSentMsg{to: mail.To, sent: sent, err: err}
+		return chatSentMsg{to: mail.To, text: text, sent: sent, err: err}
 	}
 }
 
@@ -237,7 +238,13 @@ func (m *Model) chatSent(msg chatSentMsg) {
 		m.chatStatus = "not sent: " + inbox.Clean(msg.err.Error())
 		return
 	}
-	m.chatInput, m.chatStatus = "", "sent"
+	if strings.TrimSpace(m.chatInput) == msg.text {
+		m.chatInput = "" // what was typed on while it was sent stays
+	}
+	m.chatStatus = "sent"
+	if msg.sent.Published {
+		m.chatStatus = "sent; " + inbox.KeyPublished
+	}
 	if n := len(msg.sent.Unconfirmed); n > 0 {
 		m.chatStatus = inbox.Clean(fmt.Sprintf("sent, but not to a new key of %s: confirm it with jaira people trust", msg.to))
 	}
@@ -390,6 +397,10 @@ func (m *Model) ackEntry(e inbox.Entry) bool {
 // conversation with the one the cursor is on, with its newest message selected.
 // It reads this computer's copy of the messages and fetches nothing.
 func (m *Model) loadChat() {
+	with := ""
+	if m.chatIdx < len(m.chatPartners) {
+		with = m.chatPartners[m.chatIdx]
+	}
 	m.chatPartners, m.chatLines, m.chatMsgIdx = nil, nil, 0
 	box := m.refSync.Mail()
 	if box == nil {
@@ -401,7 +412,16 @@ func (m *Model) loadChat() {
 		return
 	}
 	m.chatPartners = partners
-	m.chatIdx = min(m.chatIdx, max(0, len(partners)-1))
+	// The chat stays with its person when the list around them changes: what is
+	// being typed is for them and for nobody else.
+	if i := slices.Index(partners, with); i >= 0 {
+		m.chatIdx = i
+	} else {
+		m.chatIdx = min(m.chatIdx, max(0, len(partners)-1))
+		if with != "" {
+			m.chatFocus = chatPeople
+		}
+	}
 	if len(partners) == 0 {
 		return
 	}
@@ -522,10 +542,10 @@ func (m *Model) renderNotifications(rows int) string {
 // title, a message's sender and text, or else the kind and the name it is about.
 func commsRowText(e inbox.Entry) string {
 	switch {
-	case e.ID != "":
-		return inbox.Clean(ticket.Handle(e.ID)) + "  " + inbox.Clean(e.Title)
 	case e.Kind == inbox.Message:
 		return inbox.Clean(boardPeople.Load().Canonical(e.From)) + "  " + inbox.Clean(e.Text)
+	case e.ID != "":
+		return inbox.Clean(ticket.Handle(e.ID)) + "  " + inbox.Clean(e.Title)
 	case inbox.AboutMessages(e.Kind):
 		return inbox.Clean(inbox.Label(e.Kind)) + "  " + inbox.Clean(boardPeople.Load().Canonical(e.From))
 	}

@@ -634,6 +634,7 @@ func TestMessagesLeaveTheRef(t *testing.T) {
 	b.now = start.Add(time.Minute)
 	send(t, ada, "grace", "unread")
 	receive(t, grace)
+	receive(t, ada)
 	if err := Ack(grace.Dir, read.Key); err != nil {
 		t.Fatal(err)
 	}
@@ -643,9 +644,12 @@ func TestMessagesLeaveTheRef(t *testing.T) {
 		who   *Box
 		want  int
 	}{
+		{3 * day, ada, 2},
 		{7*day - time.Hour, grace, 2},
 		{7*day + time.Hour, ada, 2}, // the sender cannot know it was read
 		{7*day + time.Hour, grace, 1},
+		{14 * day, ada, 1},
+		{21 * day, ada, 1},
 		{28*day - time.Hour, ada, 1},
 		{28*day + time.Hour, ada, -1},
 	} {
@@ -869,6 +873,148 @@ func TestTheCommandToPasteRunsNothingFromAName(t *testing.T) {
 		out, err := exec.Command(sh, "-c", `jaira() { printf '%s|' "$@"; }; `+cmd).Output()
 		if want := "people|trust|--|" + name + "|ab12|"; err != nil || string(out) != want {
 			t.Errorf("%s gives the shell %q (%v), want %q", cmd, out, err, want)
+		}
+	}
+}
+
+// No wrong clock takes an unread message off the ref: not a slow or a fast one
+// of either side, and not one that jumps while the message waits.
+func TestAWrongClockDeletesNoMessage(t *testing.T) {
+	day := 24 * time.Hour
+	for name, c := range map[string]struct{ sender, before, after time.Duration }{
+		"reader two days slow":    {0, -2 * day, -2 * day},
+		"reader 29 days fast":     {0, 29 * day, 29 * day},
+		"reader's clock jumps":    {0, 0, 29 * day},
+		"reader's clock set back": {0, 400 * day, 0},
+		"sender two days fast":    {2 * day, 0, 0},
+		"sender a year slow":      {-365 * day, 0, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b, ada, grace := pair(t)
+			real := b.now
+			b.now = real.Add(c.sender)
+			send(t, ada, "grace", "hello")
+			for _, off := range []time.Duration{c.before, c.after} {
+				b.now = real.Add(off)
+				if es := receive(t, grace); len(texts(es, Message)) != 1 {
+					t.Errorf("inbox %+v, want the message", es)
+				}
+				if n := onRef(t, grace); n != 1 {
+					t.Errorf("%d on the ref after a fetch at %v, want 1", n, off)
+				}
+			}
+		})
+	}
+}
+
+// Every name of a known person is known: a new line under an alias, or under a
+// name they had before, is nobody new, and its key does not count.
+func TestALineUnderAnotherNameOfAKnownPersonIsNotTrusted(t *testing.T) {
+	for _, name := range []string{"gracie", "grace"} {
+		t.Run(name, func(t *testing.T) {
+			b, ada, grace := pair(t)
+			change := func(fn func(l *people.List) (bool, error)) {
+				t.Helper()
+				fetch(t, ada)
+				if _, _, err := people.Update(ada.Repo, fn); err != nil {
+					t.Fatal(err)
+				}
+			}
+			change(func(l *people.List) (bool, error) { return l.Alias("grace", "gracie") })
+			receive(t, ada)
+			change(func(l *people.List) (bool, error) { return true, l.Rename("grace", "Hopper") })
+			receive(t, ada)
+			eve := b.computer("eve", name)
+			m, err := ensureMachine(eve.Home)
+			if err != nil {
+				t.Fatal(err)
+			}
+			change(func(l *people.List) (bool, error) {
+				p := l.Find("Hopper")
+				p.Aliases = slices.DeleteFunc(p.Aliases, func(a string) bool { return a == name })
+				return l.AddKey(name, m.key().Word)
+			})
+			if es := receive(t, ada); len(texts(es, NewKey)) != 1 {
+				t.Errorf("entries %+v, want a warning about the key", es)
+			}
+			if _, err := ada.Send(mailTo(name, "for grace")); !errors.Is(err, ErrUnconfirmed) {
+				t.Errorf("send to %s: %v, want ErrUnconfirmed", name, err)
+			}
+			grace.Me = []string{"Hopper", "grace"}
+			send(t, ada, "Hopper", "still reaches her")
+			if es := receive(t, grace); len(texts(es, Message)) != 1 {
+				t.Errorf("inbox %+v, want the message", es)
+			}
+		})
+	}
+}
+
+// A row about messages goes when its cause does, is one row however many
+// messages there are, and comes back when the cause does.
+func TestARowAboutMessagesFollowsItsCause(t *testing.T) {
+	b, ada, _ := pair(t)
+	receive(t, ada)
+	grace2 := b.computer("grace2", "grace")
+	publish(t, grace2)
+	for i := range 2 {
+		send(t, grace2, "ada", "from the new one")
+		es := receive(t, ada)
+		if got := texts(es, Unopened); len(got) != 1 || !strings.HasPrefix(got[0], count(i+1, "message")+" ") {
+			t.Fatalf("after message %d: %q, want one row that counts them all", i+1, got)
+		}
+	}
+	fetch(t, ada)
+	m, err := loadMachine(grace2.Home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := m.key()
+	drop := func(l *people.List) (bool, error) {
+		p := l.Find("grace")
+		p.Keys = slices.DeleteFunc(p.Keys, func(w string) bool { return w == k.Word })
+		return true, nil
+	}
+	if _, _, err := people.Update(ada.Repo, drop); err != nil {
+		t.Fatal(err)
+	}
+	if es := receive(t, ada); len(texts(es, NewKey)) != 0 {
+		t.Errorf("%+v, want no warning about a key that is gone", es)
+	}
+	if _, _, err := people.Update(ada.Repo, func(l *people.List) (bool, error) { return l.AddKey("grace", k.Word) }); err != nil {
+		t.Fatal(err)
+	}
+	if es := receive(t, ada); len(texts(es, NewKey)) != 1 {
+		t.Errorf("%+v, want the warning again", es)
+	}
+	if _, err := ada.Confirm("grace", k.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	if es := receive(t, ada); len(texts(es, Message)) != 2 || len(es) != 2 {
+		t.Errorf("%+v, want the two messages and nothing else", es)
+	}
+}
+
+// A message to oneself is one message in the copy.
+func TestAMessageToOneselfIsKeptOnce(t *testing.T) {
+	_, ada, _ := pair(t)
+	send(t, ada, "ada", "note to self")
+	receive(t, ada)
+	if got, err := ada.Chat(Slug("ada")); err != nil || len(got) != 1 {
+		t.Errorf("chat %+v, %v; want one line", got, err)
+	}
+}
+
+// A name whose person has no key that counts any more is free for the next.
+func TestANameOfNobodyWithKeysCanBeLearnedAgain(t *testing.T) {
+	m, err := ensureMachine(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := &known{Keys: map[string]string{}, Names: map[string]string{"grace": "gone"}}
+	p := &people.Person{Name: "grace", Keys: []string{m.key().Word}}
+	for range 2 {
+		if good, fresh := k.keysOf(p, false); len(good) != 1 || len(fresh) != 0 {
+			t.Fatalf("%d keys count and %d do not, want 1 and 0", len(good), len(fresh))
 		}
 	}
 }

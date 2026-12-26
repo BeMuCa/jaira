@@ -14,17 +14,21 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-// KnownKeysFile is what this clone remembers about other people's keys, in the
-// repository's state directory: each key word with the name it was first seen
-// under.
+// KnownKeysFile is what this clone remembers about people's keys, in the
+// repository's state directory.
 const KnownKeysFile = "known-keys.json"
 
 // known is that record. Whoever may push can edit the people list, so a key
 // counts only when this clone has seen it before, when a person confirmed it,
 // or when a key that counts has signed it.
 type known struct {
-	pins map[string]string
-	own  string // the word of this computer's key, "" when it has none
+	// Keys is each key word that counts, with the person it counts for: the name
+	// that person had when first seen, which stays when they are renamed.
+	Keys map[string]string `json:"keys"`
+	// Names is every name such a person has had, aliases too, with that same
+	// first name. A new line under one of them is no new person.
+	Names map[string]string `json:"names"`
+	own   string            // the word of this computer's key, "" when it has none
 }
 
 func lower(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
@@ -37,16 +41,36 @@ func namesOf(p *people.Person) map[string]bool {
 	return names
 }
 
-// pinnedAs lists the names of p that keys were seen under.
-func (k *known) pinnedAs(p *people.Person) []string {
-	names := namesOf(p)
+// withKeys is everybody some key counts for.
+func (k *known) withKeys() map[string]bool {
+	out := map[string]bool{}
+	for _, who := range k.Keys {
+		out[who] = true
+	}
+	return out
+}
+
+// knownAs lists the people with keys that the names of p stand for.
+func (k *known) knownAs(p *people.Person) []string {
+	withKeys := k.withKeys()
 	var out []string
-	for _, n := range k.pins {
-		if names[n] && !slices.Contains(out, n) {
-			out = append(out, n)
+	for n := range namesOf(p) {
+		if who := k.Names[n]; withKeys[who] && !slices.Contains(out, who) {
+			out = append(out, who)
 		}
 	}
 	return out
+}
+
+// remember makes the names of p stand for who, but for those that stand for
+// somebody else with keys. Call it once a key counts for who.
+func (k *known) remember(p *people.Person, who string) {
+	withKeys := k.withKeys()
+	for n := range namesOf(p) {
+		if !withKeys[k.Names[n]] {
+			k.Names[n] = who
+		}
+	}
 }
 
 // keysOf splits the keys on a person's line into the ones that count and the
@@ -61,27 +85,30 @@ func (k *known) keysOf(p *people.Person, mine bool) (good, fresh []Key) {
 	}
 	var all []Key
 	foreign := false
-	names := namesOf(p)
+	at := k.knownAs(p)
 	for _, w := range p.Keys {
 		key, ok := parseKey(w)
 		if !ok {
 			continue
 		}
 		all = append(all, key)
-		if n, ok := k.pins[w]; ok && !names[n] && w != k.own {
+		if who := k.Keys[w]; who != "" && !slices.Contains(at, who) && w != k.own {
 			foreign = true
 		}
 	}
-	at := k.pinnedAs(p)
 	switch {
+	case len(all) == 0:
+		return nil, nil
 	case len(at) == 0 && !foreign:
 		for _, key := range all {
-			k.pins[key.Word] = lower(p.Name)
+			k.Keys[key.Word] = lower(p.Name)
 		}
+		k.remember(p, lower(p.Name))
 		return all, nil
 	case len(at) == 1:
+		k.remember(p, at[0])
 		for _, key := range all {
-			if k.pins[key.Word] == at[0] || mine && key.Word == k.own {
+			if k.Keys[key.Word] == at[0] || mine && key.Word == k.own {
 				good = append(good, key)
 			} else {
 				fresh = append(fresh, key)
@@ -92,7 +119,7 @@ func (k *known) keysOf(p *people.Person, mine bool) (good, fresh []Key) {
 			again = false
 			for i, key := range fresh {
 				if endorsed(key, p.Keys, good) {
-					k.pins[key.Word] = at[0]
+					k.Keys[key.Word] = at[0]
 					good, fresh = append(good, key), slices.Delete(fresh, i, i+1)
 					again = true
 					break
@@ -112,20 +139,24 @@ func (k *known) keysOf(p *people.Person, mine bool) (good, fresh []Key) {
 }
 
 // confirm makes key count for p, on a person's word. Keys that counted for p
-// stay, under p's name of today; in a line that mixed two people only the
-// confirmed key counts.
+// stay; in a line that mixed two people only the confirmed key counts.
 func (k *known) confirm(p *people.Person, key Key) {
-	names, at := namesOf(p), k.pinnedAs(p)
-	for w, n := range k.pins {
-		switch {
-		case !names[n]:
-		case len(at) == 1:
-			k.pins[w] = lower(p.Name)
-		default:
-			delete(k.pins, w)
+	at := k.knownAs(p)
+	if len(at) == 1 {
+		k.Keys[key.Word] = at[0]
+		k.remember(p, at[0])
+		return
+	}
+	for w, who := range k.Keys {
+		if slices.Contains(at, who) {
+			delete(k.Keys, w)
 		}
 	}
-	k.pins[key.Word] = lower(p.Name)
+	who := lower(p.Name)
+	k.Keys[key.Word] = who
+	for n := range namesOf(p) {
+		k.Names[n] = who
+	}
 }
 
 // withKnown runs fn on the record under its lock and writes back what changed.
@@ -141,14 +172,17 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 		return err
 	}
 	defer unlock()
-	k := &known{pins: map[string]string{}}
+	k := &known{}
 	raw, err := ticket.ReadAtomic(path)
 	if err == nil {
-		if err := json.Unmarshal(raw, &k.pins); err != nil || k.pins == nil {
+		if err := json.Unmarshal(raw, k); err != nil || k.Keys == nil || k.Names == nil {
 			return fmt.Errorf("%s does not parse; repair it, or delete it to trust the keys on the people list as they are now", path)
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
+	}
+	if k.Keys == nil {
+		k.Keys, k.Names = map[string]string{}, map[string]string{}
 	}
 	switch m, err := loadMachine(b.Home); {
 	case err == nil:
@@ -159,7 +193,7 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 	if err := fn(k); err != nil {
 		return err
 	}
-	next, err := json.MarshalIndent(k.pins, "", "  ")
+	next, err := json.MarshalIndent(k, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -262,11 +296,11 @@ func (b *Box) publishKey(l *people.List) (bool, error) {
 		}
 	}
 	return wrote, b.withKnown(func(k *known) error {
-		if p := l.Find(me); p != nil && k.pins[word] == "" && len(k.pinnedAs(p)) <= 1 {
-			if at := k.pinnedAs(p); len(at) == 1 {
-				k.pins[word] = at[0]
-			} else {
-				k.pins[word] = lower(p.Name)
+		if p := l.Find(me); p != nil && k.Keys[word] == "" {
+			if at := k.knownAs(p); len(at) <= 1 {
+				who := append(at, lower(p.Name))[0]
+				k.Keys[word] = who
+				k.remember(p, who)
 			}
 		}
 		return nil
@@ -337,7 +371,7 @@ func (b *Box) Confirm(name, fingerprint string) (signed bool, err error) {
 	if err := b.withKnown(func(k *known) error { k.confirm(p, key); return nil }); err != nil {
 		return false, err
 	}
-	if err := ackMatching(b.Dir, func(e Entry) bool { return e.Kind == NewKey && e.Key == newKeyEntry(p.Name, key) }); err != nil {
+	if err := drop(b.Dir, func(e Entry) bool { return e.Kind == NewKey && e.Key == newKeyEntry(p.Name, key) }); err != nil {
 		return false, err
 	}
 	if !b.isMine(l, p.Name) {

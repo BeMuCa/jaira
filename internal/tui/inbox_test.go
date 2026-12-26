@@ -966,3 +966,29 @@ func TestMOpensWhatAMessageMentions(t *testing.T) {
 		t.Errorf("esc in the list: refs %v mode %v focus %v, want back in the conversation", m.chatRefs, m.mode, m.chatFocus)
 	}
 }
+
+// While a reply is on its way another conversation may move the list. The chat
+// stays with its person, and what was typed on meanwhile stays in the line.
+func TestTheChatKeepsItsPersonWhileTheListChanges(t *testing.T) {
+	m := newInboxModel(t, 150, 40)
+	repo := mailRepo(t)
+	m.refSync = &refsync.Syncer{Repo: repo, Store: m.store, Me: identity.Aliases(m.store.Root)}
+	me := m.refSync.Me[0]
+	bob, grace := mailOf(t, repo, "bob"), mailOf(t, repo, "grace")
+	publishKeys(t, m.refSync.Mail(), bob, grace)
+	sendTo(t, grace, me, "hello from grace")
+	take(t, m.refSync.Mail())
+	press(m, "i")
+	press(m, "C")
+	m.chatFocus, m.chatInput, m.chatSending = chatTyping, "first and more", true
+	sendTo(t, bob, me, "hello from bob")
+	take(t, m.refSync.Mail())
+	m.chatSent(chatSentMsg{to: "grace", text: "first"})
+	if len(m.chatPartners) != 2 || m.chatPartners[m.chatIdx] != inbox.Slug("grace") || m.chatInput != "first and more" {
+		t.Errorf("partner %d of %q, line %q; want grace and the line kept", m.chatIdx, m.chatPartners, m.chatInput)
+	}
+	row := commsRowText(inbox.Entry{Kind: inbox.Message, ID: "01MAS4JM1N0HVYHB4WJKSA3BER", From: "grace", Text: "look"})
+	if !strings.Contains(row, "grace") || !strings.Contains(row, "look") {
+		t.Errorf("the row of a message about a ticket is %q", row)
+	}
+}

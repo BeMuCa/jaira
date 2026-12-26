@@ -59,6 +59,10 @@ A signature of our own is needed.
 - Whoever steals a secret key reads every message encrypted to it that was kept anywhere.
 - An old message can be pushed again into another repository in which the same two people write
   to each other. It is still a message its sender wrote.
+- The 28 days are counted by each clone from its own fetches, at most seven days per fetch, so
+  that no wrong clock deletes an unread message. A message may therefore stay longer.
+- jaira lists a computer's git name with its key by itself. `jaira people alias` joins such a
+  line to its person; the others must then confirm the keys once.
 - A key stays on the list until somebody takes it off by hand; there is no command for a lost
   computer yet.
 - Whoever may push can delete messages, and can put a key in the list before anybody has seen

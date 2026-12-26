@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -324,12 +325,11 @@ func AckTicketAssignments(dir, id string) error {
 	})
 }
 
-// ackMatching acks every entry that matches.
-func ackMatching(dir string, match func(Entry) bool) error {
-	return update(dir, func(st *State, now time.Time) { ackWhere(st, now, match) })
+// drop takes every entry that matches out of the inbox without acknowledging it.
+func drop(dir string, match func(Entry) bool) error {
+	return update(dir, func(st *State, _ time.Time) { st.Entries = slices.DeleteFunc(st.Entries, match) })
 }
 
-// ackWhere moves the entries that match into the acked map.
 func ackWhere(st *State, now time.Time, match func(Entry) bool) {
 	kept := []Entry{}
 	for _, e := range st.Entries {

@@ -3,9 +3,11 @@ package inbox
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -150,7 +152,11 @@ func (b *Box) Send(m Mail) (Sent, error) {
 			}
 			content = nil // a ref with no messages file is written anew
 		}
-		lines := b.staying(content, nil)
+		ages, err := b.ages()
+		if err != nil {
+			return done, err
+		}
+		lines := staying(content, func(e envelope) bool { return ages.Of[e.key(to, from)] > unreadFor })
 		if len(lines) >= MaxWaiting {
 			return done, fmt.Errorf("%w in the inbox of %s (%d); they go once they are acknowledged, or after 28 days", ErrFull, m.To, len(lines))
 		}
@@ -194,19 +200,14 @@ func joinLines(lines [][]byte) []byte {
 	return b.Bytes()
 }
 
-// staying is the lines of an inbox that belong on its ref: sealed messages not
-// older than unreadFor and, where read is given, not read more than readFor ago.
-// Anything else goes with the next write, a line of plain text first of all. A
-// time that lies ahead by more than a day is wrong and would never run out.
-func (b *Box) staying(content []byte, read func(envelope) bool) [][]byte {
+// staying is the lines of an inbox that belong on its ref: sealed messages that
+// are not over. A line of plain text never does.
+func staying(content []byte, over func(envelope) bool) [][]byte {
 	var out [][]byte
-	now := b.now()
 	for _, line := range splitLines(content) {
-		e, ok := parseEnvelope(line)
-		if !ok || now.Sub(e.at()) > unreadFor || e.at().Sub(now) > 24*time.Hour || read != nil && read(e) {
-			continue
+		if e, ok := parseEnvelope(line); ok && !over(e) {
+			out = append(out, line)
 		}
-		out = append(out, line)
 	}
 	return out
 }
@@ -219,6 +220,7 @@ const maxRead = 4 * MaxWaiting
 type pairRef struct {
 	to, from string
 	out      bool
+	self     bool // both sides are this user
 	content  []byte
 	lease    string
 	err      error
@@ -239,7 +241,7 @@ func (b *Box) pairs() ([]pairRef, error) {
 		if !ok || from == "" || !mine[to] && !mine[from] {
 			continue
 		}
-		pr := pairRef{to: to, from: from, out: !mine[to]}
+		pr := pairRef{to: to, from: from, out: !mine[to], self: mine[to] && mine[from]}
 		pr.content, pr.lease, pr.err = b.Repo.ReadInbox(to, from)
 		if errors.Is(pr.err, gitref.ErrNoRef) {
 			continue
@@ -253,9 +255,9 @@ func (b *Box) pairs() ([]pairRef, error) {
 type Received struct {
 	// Entries are what the inbox should hold. Recording one twice is harmless.
 	Entries []Entry
-	// settled says whether an earlier NewKey entry needs nobody any more.
-	settled func(Entry) bool
 	pairs   []pairRef
+	// proven are the nameOf of every message that could be opened.
+	proven map[string]bool
 }
 
 // Receive opens every message to and from this user that the clone's refs hold,
@@ -270,19 +272,13 @@ func (b *Box) Receive() (*Received, error) {
 	if err != nil {
 		return nil, err
 	}
-	got := &Received{}
-	unconfirmed := map[string]bool{}
+	got := &Received{proven: map[string]bool{}}
 	for i := range l.People {
 		name := l.People[i].Name
 		for _, k := range r.fresh[lower(name)] {
-			e := Entry{Key: newKeyEntry(name, k), Kind: NewKey, From: name, At: b.now().UTC(), Text: newKeyText(name, k, b.isMine(l, name))}
-			if !unconfirmed[e.Key] {
-				unconfirmed[e.Key] = true
-				got.Entries = append(got.Entries, e)
-			}
+			got.Entries = append(got.Entries, Entry{Key: newKeyEntry(name, k), Kind: NewKey, From: name, At: b.now().UTC(), Text: newKeyText(name, k, b.isMine(l, name))})
 		}
 	}
-	got.settled = func(e Entry) bool { return e.Kind == NewKey && !unconfirmed[e.Key] }
 	if got.pairs, err = b.pairs(); err != nil || len(got.pairs) == 0 {
 		return got, err
 	}
@@ -304,7 +300,7 @@ func (b *Box) Receive() (*Received, error) {
 		sender := NameOf(l, p.from)
 		if p.err != nil {
 			if !p.out {
-				got.Entries = append(got.Entries, badEntry(Forged, p, sender, "this inbox ref holds no messages file", []string{b.tip(p.to, p.from)}))
+				got.Entries = append(got.Entries, badEntry(Forged, "ref", p, sender, "this inbox ref holds no messages file", []string{b.tip(p.to, p.from)}))
 			}
 			continue
 		}
@@ -327,14 +323,15 @@ func (b *Box) Receive() (*Received, error) {
 				continue
 			}
 			key := e.key(p.to, p.from)
-			old, seen := kept[storedID{key, p.out}]
+			old, seen := kept[storedID{key, p.out || p.self}]
 			if seen && (p.out || old.Deleted || b.now().Sub(e.at()) > unreadFor) {
 				continue // stored already; an old one coming back is no news
 			}
 			m, signer, err := me.open(e, p.to, p.from, good, fresh)
 			switch {
 			case err == nil:
-				add = append(add, Stored{Key: key, Board: board, Out: p.out, Mail: &m})
+				got.proven[nameOf(key)] = true
+				add = append(add, Stored{Key: key, Board: board, Out: p.out || p.self, Mail: &m})
 				if !p.out {
 					got.Entries = append(got.Entries, Entry{Key: key, Kind: Message, ID: m.Ticket, From: m.From, At: m.At,
 						Text: m.Text, Ask: m.Ask, About: m.About, Lang: m.Lang})
@@ -351,17 +348,17 @@ func (b *Box) Receive() (*Received, error) {
 			continue // the other side is told; this user wrote nothing here
 		}
 		if n := len(forged); n > 0 {
-			got.Entries = append(got.Entries, badEntry(Forged, p, sender,
+			got.Entries = append(got.Entries, badEntry(Forged, "signature", p, sender,
 				fmt.Sprintf("%s in this inbox %s not signed by %s, or changed on the way. The text is not shown. Do not answer; ask %s another way.",
 					count(n, "message"), isAre(n), sender, sender), forged))
 		}
 		if n := len(plain); n > 0 {
-			got.Entries = append(got.Entries, badEntry(Forged, p, sender,
+			got.Entries = append(got.Entries, badEntry(Forged, "plain", p, sender,
 				fmt.Sprintf("%s in the inbox from %s that no jaira wrote: not encrypted and not signed. The text is not shown. Do not answer.",
 					count(n, "line"), sender), plain))
 		}
 		if n := len(closed); n > 0 {
-			got.Entries = append(got.Entries, badEntry(Unopened, p, sender,
+			got.Entries = append(got.Entries, badEntry(Unopened, "closed", p, sender,
 				fmt.Sprintf("%s cannot be opened on this computer: sent before its key was known to %s. Another computer of yours may have them.",
 					count(n, "message"), sender), closed))
 		}
@@ -371,7 +368,7 @@ func (b *Box) Receive() (*Received, error) {
 		}
 		sort.Strings(fps)
 		for _, fp := range fps {
-			got.Entries = append(got.Entries, badEntry(Unopened, p, sender,
+			got.Entries = append(got.Entries, badEntry(Unopened, fp, p, sender,
 				fmt.Sprintf("%s signed with key %s, which you have not confirmed. Ask %s whether it is theirs, then run: %s",
 					count(len(waiting[fp]), "message"), fp, sender, TrustCommand(sender, fp)), waiting[fp]))
 		}
@@ -396,9 +393,14 @@ func isAre(n int) string {
 // badEntry is one entry for all the messages of an inbox with the same fault, so
 // a ref full of rubbish is one row. The newest of keys names it: it comes back
 // for another message, not when an older one leaves the ref.
-func badEntry(kind Kind, p pairRef, sender, text string, keys []string) Entry {
-	sum := sha256.Sum256([]byte(keys[len(keys)-1]))
-	return Entry{Key: fmt.Sprintf("%s:%s/%s:%x", kind, p.to, p.from, sum[:6]), Kind: kind, From: sender, At: time.Now().UTC(), Text: text}
+func badEntry(kind Kind, fault string, p pairRef, sender, text string, keys []string) Entry {
+	return Entry{Key: fmt.Sprintf("%s:%s/%s:%s:%s", kind, p.to, p.from, fault, nameOf(keys[len(keys)-1])), Kind: kind, From: sender, At: time.Now().UTC(), Text: text}
+}
+
+// nameOf is the short form of a message's key that ends the key of a badEntry.
+func nameOf(key string) string {
+	sum := sha256.Sum256([]byte(key))
+	return hex.EncodeToString(sum[:6])
 }
 
 // TrustCommand is the command that confirms a key, ready to paste. The name comes
@@ -420,27 +422,52 @@ func newKeyText(name string, k Key, mine bool) string {
 	return fmt.Sprintf("%s has a new key %s. Ask them another way whether it is theirs, then run: %s. Until then nothing is encrypted to it.", name, k.Fingerprint(), run)
 }
 
-// Settle acknowledges the new-key entries that need nobody any more: confirmed,
-// signed by a known key, or gone from the list.
+// over says whether an earlier entry about messages no longer holds: the key is
+// confirmed, the message can be opened, or a newer entry counts it too. A
+// forgery stays reported when its line is taken off the ref again, unless the
+// message turns out to be the sender's after all: their key was off the list.
+func (got *Received) over(e Entry) bool {
+	if !AboutMessages(e.Kind) {
+		return false
+	}
+	fault := func(key string) string { return key[:strings.LastIndex(key, ":")+1] }
+	if got.proven[strings.TrimPrefix(e.Key, fault(e.Key))] {
+		return true
+	}
+	newer := false
+	for _, now := range got.Entries {
+		if now.Key == e.Key {
+			return false
+		}
+		newer = newer || fault(now.Key) == fault(e.Key)
+	}
+	return newer || e.Kind != Forged
+}
+
+// Settle takes the entries that are over out of the inbox. They are not
+// acknowledged: the same thing happening again is news again.
 func (b *Box) Settle(got *Received) error {
 	st, err := Load(b.Dir)
 	if err != nil {
 		return err
 	}
-	for _, e := range st.Entries {
-		if got.settled(e) {
-			return ackMatching(b.Dir, got.settled)
-		}
+	if !slices.ContainsFunc(st.Entries, got.over) {
+		return nil
 	}
-	return nil
+	return drop(b.Dir, got.over)
 }
 
 // Sweep takes off the refs what no longer belongs there: messages acknowledged
-// more than seven days ago, any older than 28 days, and lines that are no sealed
-// message. Call it after the entries of got are recorded. It is housekeeping: a
-// write that fails is tried again on the next fetch, by either side.
+// more than seven days ago, any that have been there for 28 days, and lines that
+// are no sealed message. Call it after the entries of got are recorded. It is
+// housekeeping: a write that fails is tried again on the next fetch, by either
+// side.
 func (b *Box) Sweep(got *Received) error {
 	st, err := Load(b.Dir)
+	if err != nil {
+		return err
+	}
+	ages, err := b.grow(got)
 	if err != nil {
 		return err
 	}
@@ -449,11 +476,11 @@ func (b *Box) Sweep(got *Received) error {
 		if p.err != nil {
 			continue
 		}
-		read := func(e envelope) bool {
-			at, ok := st.Acked[e.key(p.to, p.from)]
-			return ok && !p.out && b.now().Sub(at) > readFor
-		}
-		stay := b.staying(p.content, read)
+		stay := staying(p.content, func(e envelope) bool {
+			key := e.key(p.to, p.from)
+			at, read := st.Acked[key]
+			return ages.Of[key] > unreadFor || read && !p.out && b.now().Sub(at) > readFor
+		})
 		if len(stay) == len(splitLines(p.content)) {
 			continue
 		}

@@ -1623,7 +1623,7 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 		if msgs, err = mail.Receive(); err != nil {
 			msgs = nil
 			sum := sha256.Sum256([]byte(err.Error()))
-			entries = append(entries, inbox.Entry{Key: fmt.Sprintf("mail:%x", sum[:6]), Kind: inbox.Unopened, At: time.Now().UTC(), Text: "messages cannot be read here: " + err.Error()})
+			entries = append(entries, inbox.Entry{Key: fmt.Sprintf("mail:unreadable:%x", sum[:6]), Kind: inbox.Unopened, At: time.Now().UTC(), Text: "messages cannot be read here: " + err.Error()})
 		} else {
 			entries = append(entries, msgs.Entries...)
 		}

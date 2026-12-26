@@ -41,3 +41,28 @@ func TestKeyWordsAreNoNames(t *testing.T) {
 		}
 	}
 }
+
+// jaira lists a computer's git name by itself. That line is joined to a person by
+// alias and by rename; a line somebody gave a name of its own is not.
+func TestALineOfKeysAloneCanBeJoined(t *testing.T) {
+	const a, b = KeyPrefix + "v1.a", KeyPrefix + "v1.b"
+	list := func() *List {
+		return &List{People: []Person{{Name: "alex", Keys: []string{b}}, {Name: "Sascha", Aliases: []string{"s"}, Keys: []string{a}}}}
+	}
+	for how, join := range map[string]func(l *List) error{
+		"alias":  func(l *List) error { _, err := l.Alias("s", "alex"); return err },
+		"rename": func(l *List) error { return l.Rename("Sascha", "alex") },
+	} {
+		l := list()
+		if err := join(l); err != nil {
+			t.Fatalf("%s: %v", how, err)
+		}
+		if p := l.Find("alex"); len(l.People) != 1 || !l.Same("alex", "Sascha") || !slices.Equal(p.Keys, []string{a, b}) {
+			t.Errorf("%s: %+v, want one person with both keys", how, l.People)
+		}
+	}
+	l := list()
+	if _, err := l.Alias("alex", "Sascha"); !errors.Is(err, ErrTaken) {
+		t.Errorf("a line with an alias was joined: %v", err)
+	}
+}

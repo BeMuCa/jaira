@@ -1,7 +1,7 @@
 ---
 id: 01MAS4JM1N0HVYHB4WJKSA3BER
 title: "jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref"
-status: testing
+status: critique
 ready: true
 creator: Sascha
 goal: "Ueber jaira kann man sich schreiben, ohne dass Fremde mitlesen, ohne dass jemand sich als ein anderer ausgibt und ohne dass die Refs wachsen."
@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:43:57Z
+updated-at: 2026-12-26T16:07:43Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -36,11 +36,13 @@ outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Rep
 outcome-resolves: "DoD 1-11 mit Test belegt; 12 sieht ein Mensch. Geprueft: Nebenlaeufigkeit (Lease, Sperren, verlorenes Rennen), Fehlerwege (offline, kaputte Schluesseldatei, kaputter Ref), Eingaben (leer, zu lang, Klartext, Muell), Rechte (veraenderte Personenliste, fremde Unterschrift, 0600). Ganze Suite: nicht gelaufen."
 executed-by: opus-5-6 medium
 review-summary: none
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "Entfernt: keyWords (ein Aufrufer), die zweite Aufzaehlung der Nachrichtenarten in Mail.check. Gelassen: sonst nichts Doppeltes oder Ungenutztes gefunden (jede neue Funktion hat einen Aufrufer ausserhalb der Tests)."
+test-verdict: "pass: betroffene Tests gruen (inbox 61, refsync 139, cli 31, tui 29, gitref, people, wintrap, role; RC=0), DoD 1-11 am Baum geprueft. Mit echtem Binary auf einem Wegwerf-Board: Senden, Lesen, Suchen; kein Klartext in den Objekten des Remotes; Unbekannter/Passwort/4001 Zeichen/offline werden mit 3/3/2/3 abgelehnt und kein Ref bewegt sich; zwei gleichzeitige Sender kommen beide an; zweiter Rechner erst nach trust; gefaelschte Zeile ohne Text gezeigt. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
+hunt-verdict: "fail: bughunt done at cd63f8bff, 7 change (3 blocker: Alias als neue Person, Name laesst sich nicht mehr zusammenfuehren, falsche Uhr loescht Nachrichten), 3 pre-existing"
 ---
 
 # jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref
@@ -56,7 +58,7 @@ review-gaps: "Entfernt: keyWords (ein Aufrufer), die zweite Aufzaehlung der Nach
 - [x] Eine gefaelschte oder veraenderte Nachricht wird als solche gezeigt und nie beantwortet; ein neuer Schluessel einer bekannten Person gibt eine Warnung; Test
   proof: core/inbox/box.go Receive; TestAForgedOrChangedMessageIsShownAsSuch, TestAMessageCannotBeTakenOverOrMoved, TestEnterOnAForgedMessageOpensNoChat, TestANewKeyOfAKnownPersonWaitsForConfirmation
 - [x] Gelesenes verschwindet 7 Tage nach dem Lesen vom Ref, Ungelesenes nach 28 Tagen; der Ref behaelt keine alte Historie; Test (decision Alex 2026-12-26)
-  proof: core/inbox/box.go staying/Sweep, core/gitref WriteInbox; TestMessagesLeaveTheRef, TestAnInboxRefKeepsNoHistory
+  proof: core/inbox/box.go staying/Sweep, core/inbox/ages.go, core/gitref WriteInbox; TestMessagesLeaveTheRef, TestAWrongClockDeletesNoMessage, TestAnInboxRefKeepsNoHistory
 - [x] Laenge und Zahl der Nachrichten sind begrenzt; Texte, die wie Passwort oder Token aussehen, werden abgelehnt; Test
   proof: core/inbox/limits.go; TestARefusedMessageReachesNoRef, TestAFullInboxRefusesMore, TestTextsThatLookLikeCredentials
 - [x] Jede Nachricht traegt eine Art (Frage, Antwort, Info, Bitte), worum es geht (Ticket oder Branch) und die Sprache des Textes; Test
@@ -68,7 +70,7 @@ review-gaps: "Entfernt: keyWords (ein Aufrufer), die zweite Aufzaehlung der Nach
 - [x] Ein Rechner traegt seinen Schluessel einmal je Rechner und Board selbst ein (Start des Boards, jaira inbox, jaira msg), nur wo die Refs schon geteilt sind, mit einer Zeile dazu; offline versucht er es spaeter ohne Fehler; Test (decision Teamlead 2026-12-26)
   proof: core/refsync/refsync.go PublishKey, internal/tui/refs.go fetchRefs, internal/cli/inbox.go; TestTheKeyIsPublishedOnceWhereRefsAreShared, TestAKeyThatCouldNotBePublishedOfflineIsTriedAgain
 - [x] An einen neuen, unbestaetigten Schluessel einer bekannten Person wird nicht verschluesselt, bis 'jaira people trust' ihn bestaetigt; ein neuer Schluessel, den ein schon bestaetigter Schluessel derselben Person unterschrieben hat, braucht keine Bestaetigung; Test (decision Teamlead 2026-12-26)
-  proof: core/inbox/trust.go keysOf/Confirm; TestANewKeyOfAKnownPersonWaitsForConfirmation, TestAKeySignedByAKnownKeyNeedsNoConfirmation, TestAnEditedPeopleListGivesNoStrangerTheText
+  proof: core/inbox/trust.go keysOf/confirm; TestANewKeyOfAKnownPersonWaitsForConfirmation, TestAKeySignedByAKnownKeyNeedsNoConfirmation, TestALineUnderAnotherNameOfAKnownPersonIsNotTrusted
 - [ ] seen by a person: in Comms (Taste i) eine Nachricht an einen Kollegen schicken und empfangen; Meldung ueber einen neuen Schluessel und die Zeile beim ersten Start ansehen
 
 ## Options
@@ -103,3 +105,21 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 15:42 · Sascha** — critique: zweiter Durchgang: alle vier Befunde sind behoben (TrustCommand quotet und hat einen Test ueber boese Namen; Syncer.Mail ist die einzige Stelle; Rev steht im Interface; KeyPublished ist eine Konstante).
 - **2026-12-26 15:42 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:43 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:45 · Sascha** — testing: note: edge: Sammelzeile (unopened/forged) bleibt stehen, wenn eine neuere dieselbe Reihe zaehlt; gesehen: '6 messages cannot be opened' neben '5 messages cannot be opened' vom selben Absender; fix: in Received.settled auch alte Sammelzeilen desselben Paars abhaken, die diesmal nicht mehr entstanden sind.
+- **2026-12-26 15:45 · Sascha** — waiting: Bughunter (Agent im Hintergrund) seit 15:45; test-verdict steht.
+- **2026-12-26 15:54 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:77 - class: a known person is remembered only under the main name of their line, so a new line named after one of their aliases counts as a person never seen and its key is trusted at once; example: line 'grace: gracie, <key>', somebody who may push adds 'gracie: <own key>'; Find prefers the main name, so a send to gracie (an old ticket's assignee, for one) is encrypted to the stranger, no warning, no unconfirmed key; a message signed by that key also counts as proven from gracie. ran: scratch test in core/inbox (Receive: 0 entries, Send: no error, the stranger's machine.open returns the text)
+- **2026-12-26 15:54 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:260 (AddKey(me, word), called unasked from the board, jaira inbox and jaira msg) - class: publishing a key creates a people line for every git name not listed yet, and two listed people cannot be joined by any command; example: laptop 'Sascha' and desktop 'alex' both open the board, then 'jaira people alias Sascha alex' and 'jaira people rename alex Sascha' are both refused with ErrTaken; before this change the unlisted name could be aliased. One person stays two until somebody edits the ref by hand. ran: scratch test (PublishKey for both names, then List.Alias and List.Rename)
+- **2026-12-26 15:54 · Sascha** — bughunt: change: blocker: core/inbox/box.go:217 staying, used by Send (box.go:158) and Sweep (box.go:457) - class: one computer's local clock decides what is deleted from the shared ref, and nothing checks that clock; example: a computer whose clock is 2 days slow or 29 days fast fetches once: an unread message sent just now is taken off the ref and the recipient gets nothing. Same class: a sender whose clock is 2 days fast gets 'sent', and the next fetch by a computer with a right clock deletes the message, unread and with no word to either side. ran: scratch test with Box.Now shifted by -48h, +29 days and +48h
+- **2026-12-26 15:54 · Sascha** — bughunt: change: core/inbox/box.go:388 badEntry and core/refsync/refsync.go:1626 (mail: entry) - class: entries that describe a state are recorded like events and never settled; Settle knows only new_key; example: two fetches bring one message each from an unconfirmed key, giving two rows ('1 message...', '2 messages...'); after 'people trust' both messages open, but both rows still say the key is not confirmed. By the same path every further forged message adds a row, and 'messages cannot be read here' stays after the repair. ran: scratch test for the unconfirmed key; read: the forged and mail: rows
+- **2026-12-26 15:54 · Sascha** — bughunt: change: core/inbox/box.go:423 Settle - class: a warning settled because its cause went away is stored as acked, so the same cause coming back is silent for 30 days; example: a stranger's key on grace's line warns, is taken off, a fetch settles it, the key is put back: no new_key entry. Nothing is encrypted to it and a send still names it, only the inbox warning is missing. ran: scratch test (1 warning, 0, then 0 after the second add)
+- **2026-12-26 15:54 · Sascha** — bughunt: change: internal/tui/inbox.go:234 chatSent - class: a result of Send that the caller drops; example: a send from Comms that puts this computer's key on the people list (Sent.Published) says nothing, while jaira msg prints the line for it. read: no use of sent.Published in internal/tui
+- **2026-12-26 15:54 · Sascha** — bughunt: change: core/inbox/box.go:176 and :312 - class: sender and recipient are the same person; Send keeps the copy with out=true and the fetch keeps it again with out=false; example: a message to yourself stands twice in the chat, and by the same path in jaira messages. ran: scratch test (2 chat lines for 1 message)
+- **2026-12-26 15:54 · Sascha** — bughunt: pre-existing: internal/tui/inbox.go:404 loadChat, called by chatSent (:244) - class: the chat partner is held as an index into a list that is rebuilt, and the send reads it again; example: while a reply to grace is on its way a fetch brings a first message from bob; bob sorts before grace, so after 'sent' the cursor is on bob, still in typing mode, and the next line meant for grace goes to bob. Same function, :240: text typed while a send is on its way is thrown away when it succeeds. blame: eb0febd3b, 8b2702f2f (VX6N7V, before the ticket). ran: scratch test in internal/tui (bob receives 'second for grace')
+- **2026-12-26 15:54 · Sascha** — bughunt: pre-existing: internal/tui/inbox.go:525 commsRowText - class: an entry with a ticket id is shown by its title, and a message has none; example: a message about a ticket is the row 'SA3BER' with neither sender nor text. blame: 436aca68d (before the ticket); 'jaira msg <id>' reached it before, but now every message sent from a ticket's branch does. ran: scratch test (row is 'SA3BER  ')
+- **2026-12-26 15:54 · Sascha** — bughunt: pre-existing: internal/tui/refs.go:57 (y.Me), read by core/refsync/refsync.go:1468 - class: who I am is read once when the board starts, although the people list changes while it runs; example: grace is renamed 'Grace Hopper' while her board is open: messages go to the new name's inbox ref, and her board does not list them until it is restarted. blame: y.Me and its use for messages are older than the ticket. read
+- **2026-12-26 15:54 · Sascha** — hunt report: 10 findings, 7 of them change (3 blockers), all as notes on SA3BER | read whole: core/inbox (derive.go not), core/people, internal/cli inbox/msg/messages and most of people.go, internal/tui/inbox.go and refs.go; only the changed parts and their call paths: core/refsync/refsync.go, core/gitref/gitref.go, core/ticket/store.go, core/identity/identity.go, internal/cli/queue.go, tickets.go and root.go, internal/tui/model.go; not read: README.md, docs/COMMANDS.md, AGENTS.md, CLAUDE.md, go.sum, most of the existing tests | not checked: Windows file rights, a real forge (rights to push, hidden refs), age and x/crypto themselves, the whole test suite; the hunter saw the ticket's story by mistake before reading the code
+- **2026-12-26 15:54 · Sascha** — bughunt: done at cd63f8bff - 10 findings (7 change, 3 of them blockers, 3 pre-existing) in 8 modules, first hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: refsync.go, gitref.go, store.go, identity.go, people.go of the cli, queue.go, root.go, tickets.go, model.go, docs, tests; files: core/gitrepo/branchticket.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/release/notes/SA3BER.md core/release/notes/WQNRQN.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/tui/inbox.go internal/tui/refs.go
+- **2026-12-26 15:56 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:58 · Sascha** — waiting: Tests nach den Hunt-Korrekturen seit 15:58. Entscheidung: die 28 Tage zaehlt jeder Klon aus seinen eigenen Fetches (hoechstens 7 Tage je Fetch), weil jede fremde Uhr falsch sein kann. Chat-Partner und Comms-Zeile (pre-existing) mitgemacht: eine Antwort konnte an die falsche Person gehen. Offen bleibt y.Me (Umbenennung bei laufendem Board).
+- **2026-12-26 16:07 · Sascha** — in-progress: alle 7 change-Befunde behoben, dazu Chat-Partner und Comms-Zeile. known-keys.json merkt sich jetzt auch jeden Namen einer Person; people alias/rename nimmt eine Zeile auf, die nur Schluessel traegt; Zeilen ueber Nachrichten verschwinden mit ihrer Ursache, ohne als gelesen zu gelten.
+- **2026-12-26 16:07 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

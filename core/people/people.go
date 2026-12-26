@@ -207,8 +207,8 @@ func (l *List) Handed(by, to string) string {
 
 // Alias gives person one more name. person may itself be any name of a listed
 // person; a person nobody listed yet is added under that name. A name that
-// already means somebody else is refused with ErrTaken: two people are made
-// one by renaming, not by stealing one's name. Reports whether anything
+// already means somebody else is refused with ErrTaken, unless that line holds
+// nothing but keys (onlyKeys): then the two are joined. Reports whether anything
 // changed.
 func (l *List) Alias(person, alias string) (bool, error) {
 	person, alias = strings.TrimSpace(person), strings.TrimSpace(alias)
@@ -223,7 +223,10 @@ func (l *List) Alias(person, alias string) (bool, error) {
 		if p != nil && other == p {
 			return false, nil
 		}
-		return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, alias, other.Name)
+		if p == nil || !onlyKeys(other) {
+			return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, alias, other.Name)
+		}
+		p = l.join(p, other)
 	}
 	if p == nil {
 		if same(person, alias) {
@@ -272,7 +275,10 @@ func (l *List) Rename(old, to string) error {
 		return fmt.Errorf("%w: %q", ErrUnknown, old)
 	}
 	if other := l.Find(to); other != nil && other != p {
-		return fmt.Errorf("%w: %q is a name of %s", ErrTaken, to, other.Name)
+		if !onlyKeys(other) {
+			return fmt.Errorf("%w: %q is a name of %s", ErrTaken, to, other.Name)
+		}
+		p = l.join(p, other)
 	}
 	if p.Name == to {
 		return nil
@@ -317,4 +323,23 @@ func lessFold(a, b string) bool {
 		return la < lb
 	}
 	return a < b
+}
+
+// onlyKeys says whether a line is no more than a name and its keys. jaira adds
+// such a line by itself, for the git name of a computer that publishes its key,
+// so nobody has said yet that it is a person of its own.
+func onlyKeys(p *Person) bool { return len(p.Keys) > 0 && len(p.Aliases) == 0 }
+
+// join moves the keys of other to p, drops other's line and returns p, which
+// has moved. Whether the keys count for p is for each reader to confirm.
+func (l *List) join(p, other *Person) *Person {
+	name := p.Name
+	for _, w := range other.Keys {
+		if !slices.Contains(p.Keys, w) {
+			p.Keys = append(p.Keys, w)
+		}
+	}
+	gone := other.Name
+	l.People = slices.DeleteFunc(l.People, func(x Person) bool { return x.Name == gone })
+	return l.Find(name)
 }
