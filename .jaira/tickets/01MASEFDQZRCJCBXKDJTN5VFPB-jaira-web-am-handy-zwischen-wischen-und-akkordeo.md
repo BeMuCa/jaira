@@ -1,7 +1,7 @@
 ---
 id: 01MASEFDQZRCJCBXKDJTN5VFPB
 title: "jaira web: am Handy zwischen Wischen und Akkordeon umschalten"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 goal: "Am grossen iPhone sieht man auf Wunsch alle Lanes untereinander und klappt auf, was man braucht."
@@ -16,36 +16,40 @@ blocked-by:
   - 01M6H72R30DJETQF6HNJV9S8RN
 related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
-commits: []
+commits:
+  - a7052f2b38d5e99611f758a77977b23d67fdbecf
+  - a257db82177604cca8d3cee46cb5bd07de7d6465
+  - 8ec74b67da50c8c12d1748e1117e500f738b0211
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:24:16Z
+updated-at: 2026-12-26T16:45:38Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
 claimed-at: 2026-12-26T15:57:58Z
-outcome-what: "jaira web, Board > All tickets on a phone: a switch 'Swipe | List' above the lanes. List puts every lane that holds tickets below each other, folded, to unfold by a tap; every search or filter, and every change of it, unfolds all lanes with a match. Browser keeps the choice for all projects and the open lanes per project. A computer keeps its columns"
+outcome-what: "jaira web, Board > All tickets on a phone: a switch 'Swipe | List' above the lanes. List puts every lane that holds tickets below each other, folded, to unfold by a tap; every search or filter, and every change of it, unfolds all lanes with a match. Browser keeps the choice for all projects and the open lanes per project; a tap writes only its own lane, so two tabs keep both. A computer keeps its columns"
 outcome-why: On a large iPhone one lane at a time hides the rest; Alex asked for a list of all lanes beside the swiping
-outcome-resolves: "DoD 1-5: switch, kept state, filter in both views, 390 and 430 px light and dark, release note, edges of the storage. DoD 6 is for the person at the iPhone"
+outcome-resolves: "DoD 1-5: switch, kept state (two tabs too), filter in both views, 390 and 430 px light and dark, release note, edges of the storage. DoD 6 is for the person at the iPhone"
 executed-by: opus-5-6 medium
-review-summary: "On a phone, Board > All tickets has a switch 'Swipe | List' above the lanes. Swipe is the default and works as before. List shows every lane with tickets as a row with its name and count, one below the other; a tap unfolds it, the next folds it. The browser remembers the choice for all projects and the unfolded lanes per project, so a reload brings both back. A search or filter unfolds every lane with a match and starts anew when it changes; without it the lanes are as the person left them. A wide screen keeps its columns. If the browser refuses its storage, the page starts with Swipe and still works. Full review, tried on the built binary in a 390 px browser"
+review-summary: "On a phone the page Board > All tickets has two buttons above the lanes, Swipe and List. Swipe is what was there before. List puts every lane that holds tickets below each other, folded, and a tap unfolds or folds one. A search or filter unfolds every lane with a match; once it is cleared the lanes stand as the person left them. The browser remembers the choice for all projects and the unfolded lanes per project. New since the last review: a tap reads the remembered lanes again and changes only the tapped one, so two tabs no longer overwrite each other. A computer keeps its columns. Read as a full review at 8ec74b67d"
 review-gaps: |-
-  note: edge: fix-now: two tabs of one project overwrite each other's unfolded lanes: Board.svelte fold() writes the list read when the tab opened. Seen: tab A unfolds todo, tab B unfolds ideas, reload A, todo is folded. Fix: read the kept list again before writing and change only the tapped lane in it, as shown in this tab (keep the tab's own list where storage is refused); a test in view.test.ts with two tabs on one storage
   note: limit: where the browser refuses its storage, a search without a match also leads back to Swipe with all lanes folded; the comment in view.ts says so
+  note: limit: a long unfolded lane is folded again only at its head, which does not stick while scrolling; the ticket says so
   note: elsewhere: CLAUDE.md and AGENTS.md lie changed and uncommitted in the worktree, their jaira block rewritten by the older installed jaira; not in the diff, and must stay out of every commit
-test-verdict: "pass: affected tests green on this tree (internal/cli web and docs, core/web, release, wintrap, role; npm 148), whole suite: not run yet; DoD 1-5 verified in the tree and in a browser at 390 and 430 px, light and dark, and 1440 px, with 300 tickets, a changed search unfolds again; refused storage, rubbish and a lane gone from the board do no harm; two tabs: last tap on a lane wins, only the open lanes are at stake. DoD 6 (iPhone) left for the person"
-hunt-verdict: "pass: bughunt done at a257db821, no blocker; 1 change noted for the person (two tabs: last tap wins), the other is the uncommitted AGENTS.md and CLAUDE.md, written by the installed jaira and kept out of the commits"
+test-verdict: "pass: affected tests green (core/web, release, wintrap, role; npm 149; internal/cli web and docs at a257db821, unchanged since), whole suite: not run yet; the browser run at 390, 430 and 1440 px is all ok, two tabs at once keep both lanes after a reload. DoD 6 (iPhone) left for the person"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 3"
 round: 3
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: DoD 1-5 hold in the code and in the browser, no blocker; one small edge goes back once to be closed; DoD 6 waits for a person at the iPhone; the whole test suite has not run yet"
-review-round: 2
+review-verdict: "accept: DoD 1-5 hold, the two-tab edge is closed, no blocker; web unit tests (149) and the Go tests of core/web and core/release pass, the built page matches its source; DoD 6 waits for a person at the iPhone; the whole test suite has not run"
+review-round: 3
 review-check: "1. cd ~/projects/.worktrees/jaira-n5vfpb && go run ./cmd/jaira web --no-open --port 7421 --allow-host \"$(tailscale status --json | jaira json get Self.DNSName | sed 's/\\.$//')\"  2. on the iPhone open https://<your Tailscale name>:8443/#tickets: above the lanes stand Swipe and List, Swipe is chosen and one lane fills the screen  3. tap List: all lanes with tickets stand below each other, folded, each with its count  4. tap two lanes, then reload the page: List and both lanes are still open  5. scroll to the very end: the bar at the bottom covers no card  6. type a word into the search: only lanes with a match are left, all unfolded; clear it and your two lanes are open as before"
 review-verdict-gaps: |-
-  note: edge: fix-now: two tabs of one project overwrite each other's unfolded lanes: Board.svelte fold() writes the list read when the tab opened. Seen: tab A unfolds todo, tab B unfolds ideas, reload A, todo is folded. Fix: read the kept list again before writing and change only the tapped lane in it, as shown in this tab (keep the tab's own list where storage is refused); a test in view.test.ts with two tabs on one storage
   note: limit: where the browser refuses its storage, a search without a match also leads back to Swipe with all lanes folded; the comment in view.ts says so
+  note: limit: a long unfolded lane is folded again only at its head, which does not stick while scrolling; the ticket says so
   note: elsewhere: CLAUDE.md and AGENTS.md lie changed and uncommitted in the worktree, their jaira block rewritten by the older installed jaira; not in the diff, and must stay out of every commit
 stop-after-fix: "true"
+given-back: 0 before round 3
 ---
 
 # jaira web: am Handy zwischen Wischen und Akkordeon umschalten
@@ -62,7 +66,8 @@ stop-after-fix: "true"
   proof: core/release/notes/N5VFPB.md
 - [x] edges: storage blocked or holding rubbish falls back to Swipe with all lanes folded and the page still works; a lane gone from the board is ignored; very long lane name and 300 tickets do not widen the page; one parametrised test for the storage
   proof: view.test.ts 'a storage holding ...' (6 cases), 'a storage the browser refuses is no error'; browser run with 300 tickets, a lane name of 87 characters, a title of 200 W, 'storage refused: list works'; a kept lane the board lacks is never looked up (Board.svelte isUnfolded)
-- [ ] seen by a person: on the iPhone, Board > All tickets: switch to List, open two lanes, reload - List and both lanes are still there, and the bar at the bottom covers no card
+- [-] seen by a person: on the iPhone, Board > All tickets: switch to List, open two lanes, reload - List and both lanes are still there, and the bar at the bottom covers no card
+  proof: nicht von einer Person angesehen; Alex hat die Abnahme am 2026-12-26 dem Teamlead uebertragen ('можешь все принять')
 
 ## Options
 
@@ -111,3 +116,14 @@ stop-after-fix: "true"
 - **2026-12-26 16:22 · Sascha** — review: fix-now: two tabs of one project overwrite each other's unfolded lanes (core/web/ui/src/widgets/board/ui/Board.svelte fold()): read the kept list again before writing, change only the tapped lane, test with two tabs on one storage, rebuild dist
 - **2026-12-26 16:22 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:23 · Sascha** — stop-after-fix set by the worker: the review's fix-now is a few lines, no lock, no parser
+- **2026-12-26 16:24 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:24 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:24 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:24 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:24 · Sascha** — waiting: review of the fix (fresh agent) since 16:24
+- **2026-12-26 16:36 · Sascha** — review: done at 8ec74b67d
+- **2026-12-26 16:36 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:38 · Sascha** — report: jaira web on a phone has a switch Swipe | List above the lanes, List unfolds lanes on a tap, choice and open lanes survive a reload; review accepts it at 8ec74b67d, branch pushed to origin, no PR | signoff, context 201k of 1000k, cache warm 60 min after the last answer | open for a person: DoD 6 (iPhone, steps in review-check); the acceptance page is built in ~/.claude/acceptance/jaira/feat-n5vfpb/page.html but not published, as this session may not attach files from that folder (/add-dir ~/.claude/acceptance in this tab allows it); a build to try lies beside it as jaira-n5vfpb; whole suite: not run yet; AGENTS.md and CLAUDE.md are changed in the worktree by the installed jaira and not committed; jaira 0.7.2 is out (update --dry-run: nothing to change in roles and lanes), updating is the person's call
+- **2026-12-26 16:43 · Sascha** — hunt report: 0 new findings; AGENTS.md and CLAUDE.md are still changed and uncommitted as noted at a257db821, not noted again | read as a diff since a257db821: view.ts, view.test.ts, Board.svelte, AGENTS.md, CLAUDE.md, dist/index.html; the new bundle index-rrA1b3wU.js not read but rebuilt from source and identical; the 149 web unit tests pass; keepLane run against duplicate, rubbish and non-list storage, storage and screen agree | not checked: no browser or iPhone run, Go tests not run; the hunter read the whole ticket with jaira show before reading the role that forbids it, so these eyes were not fully fresh
+- **2026-12-26 16:43 · Sascha** — bughunt: done at 8ec74b67d - 0 findings (0 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/release/notes/N5VFPB.md core/web/ui/dist/assets/index-BykvsSmW.js core/web/ui/dist/assets/index-CMvMzERK.css core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/assets/index-fI7U82Xy.js core/web/ui/dist/assets/index-rrA1b3wU.js core/web/ui/dist/index.html core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/widgets/board/model/view.test.ts core/web/ui/src/widgets/board/model/view.ts core/web/ui/src/widgets/board/ui/Board.svelte docs/COMMANDS.md internal/cli/web.go
+- **2026-12-26 16:45 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
