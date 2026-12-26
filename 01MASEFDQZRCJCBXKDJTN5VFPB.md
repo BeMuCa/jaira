@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:23:02Z
+updated-at: 2026-12-26T16:23:06Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -110,3 +110,4 @@ stop-after-fix: "true"
 - **2026-12-26 16:22 · Sascha** — review: done at a257db821
 - **2026-12-26 16:22 · Sascha** — review: fix-now: two tabs of one project overwrite each other's unfolded lanes (core/web/ui/src/widgets/board/ui/Board.svelte fold()): read the kept list again before writing, change only the tapped lane, test with two tabs on one storage, rebuild dist
 - **2026-12-26 16:22 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:23 · Sascha** — stop-after-fix set by the worker: the review's fix-now is a few lines, no lock, no parser
