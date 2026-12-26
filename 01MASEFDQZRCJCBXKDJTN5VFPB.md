@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:24:21Z
+updated-at: 2026-12-26T16:24:24Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -27,7 +27,7 @@ outcome-what: "jaira web, Board > All tickets on a phone: a switch 'Swipe | List
 outcome-why: On a large iPhone one lane at a time hides the rest; Alex asked for a list of all lanes beside the swiping
 outcome-resolves: "DoD 1-5: switch, kept state (two tabs too), filter in both views, 390 and 430 px light and dark, release note, edges of the storage. DoD 6 is for the person at the iPhone"
 executed-by: opus-5-6 medium
-review-summary: "On a phone, Board > All tickets has a switch 'Swipe | List' above the lanes. Swipe is the default and works as before. List shows every lane with tickets as a row with its name and count, one below the other; a tap unfolds it, the next folds it. The browser remembers the choice for all projects and the unfolded lanes per project, so a reload brings both back. A search or filter unfolds every lane with a match and starts anew when it changes; without it the lanes are as the person left them. A wide screen keeps its columns. If the browser refuses its storage, the page starts with Swipe and still works. Full review, tried on the built binary in a 390 px browser"
+review-summary: "none"
 review-gaps: |-
   note: edge: fix-now: two tabs of one project overwrite each other's unfolded lanes: Board.svelte fold() writes the list read when the tab opened. Seen: tab A unfolds todo, tab B unfolds ideas, reload A, todo is folded. Fix: read the kept list again before writing and change only the tapped lane in it, as shown in this tab (keep the tab's own list where storage is refused); a test in view.test.ts with two tabs on one storage
   note: limit: where the browser refuses its storage, a search without a match also leads back to Swipe with all lanes folded; the comment in view.ts says so
