@@ -404,9 +404,7 @@ func (y *Syncer) settleLocal(id string) error {
 	}
 	if e, ok := y.Box.Pending(id); ok && e.Op == outbox.OpWrite && y.Repo.HadAt(sha, []byte(e.Content)) {
 		if e.Filed {
-			// The remote has more than the filed file: the entry stays, and the
-			// next send tells it (filedAsSent).
-			if now, err := y.Repo.ReadAt(id, sha); err != nil || !sameText(now, []byte(e.Content)) {
+			if err := y.tellFiled(e, sha); err != nil {
 				return err
 			}
 		}
@@ -414,6 +412,24 @@ func (y *Syncer) settleLocal(id string) error {
 		y.noteWaiting()
 	}
 	return err
+}
+
+// tellFiled is filedAsSent for a ticket about to be written on the remote by
+// this command. It is told now, while the ref still says who wrote, and without
+// a refused mark: that is for a file on the board, and the filed one is not.
+func (y *Syncer) tellFiled(e outbox.Entry, sha string) error {
+	now, err := y.Repo.ReadAt(e.ID, sha)
+	if err != nil || sameText(now, []byte(e.Content)) {
+		return err
+	}
+	r := Report{Result: outbox.Result{ID: e.ID, Kind: outbox.KindTicket, Op: e.Op}}
+	if r.Kept, err = y.Box.Keep(e.ID, []byte(e.Content)); err != nil {
+		return err
+	}
+	if r.Winner, err = y.winner(e.ID); err != nil {
+		return err
+	}
+	return y.fileLost(r)
 }
 
 // putBack sends the state here of a ticket that is gone from the remote.

@@ -558,9 +558,10 @@ func TestAFiledTicketIsToldWhatItLacks(t *testing.T) {
 	}
 }
 
-// A pull or a release of a filed ticket sends what waits by itself. What the
-// filed file lacks is told by the send after it.
-func TestAFiledTicketIsToldAfterAPullOrARelease(t *testing.T) {
+// A pull or a release of a filed ticket sends what waits by itself and then
+// writes the ref. What the filed file lacks is told before that, with the name of
+// who wrote it, and leaves no mark on the file the pull puts on the board.
+func TestAFiledTicketIsToldByAPullOrARelease(t *testing.T) {
 	for name, act := range map[string]func(s side, id string) error{
 		"pull":    func(s side, id string) error { _, err := s.syncer.Pull(id, true); return err },
 		"release": func(s side, id string) error { _, err := s.syncer.Release(id, true); return err },
@@ -579,17 +580,41 @@ func TestAFiledTicketIsToldAfterAPullOrARelease(t *testing.T) {
 				if err := act(wt, id); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := wt.syncer.Flush(); err != nil {
-					t.Fatal(err)
+				lost := wt.syncer.LostRaces()
+				if (len(lost) == 1) != changed || len(lost) > 1 {
+					t.Fatalf("told: %+v", lost)
 				}
-				if n := len(wt.syncer.LostRaces()); (n == 1) != changed || n > 1 {
-					t.Errorf("%d told", n)
-				}
-				if changed && !strings.Contains(onRemote(t, remote, id), "ada's context") {
-					t.Error("her change is gone")
+				if changed {
+					if lost[0].Winner == nil || !strings.Contains(lost[0].Winner.Describe(), "ada") {
+						t.Errorf("not ada who is named: %+v", lost[0].Winner)
+					}
+					if b, err := os.ReadFile(lost[0].Kept); err != nil || strings.Contains(string(b), "ada's context") {
+						t.Errorf("the filed version is not kept: %v\n%s", err, b)
+					}
+					if !strings.Contains(onRemote(t, remote, id), "ada's context") {
+						t.Error("her change is gone")
+					}
 				}
 				if _, ok := wt.syncer.Pending(id); ok || wt.syncer.Waiting() {
 					t.Error("something still waits")
+				}
+				if name == "pull" {
+					tk, err := wt.store.Load(id)
+					if err != nil {
+						t.Fatal(err)
+					}
+					b, err := os.ReadFile(tk.Path)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(tk.Path, append(b, "\nby hand\n"...), 0o644); err != nil {
+						t.Fatal(err)
+					}
+					setGoal(t, wt, id, "after")
+					flushSent(t, wt)
+					if now := onRemote(t, remote, id); !strings.Contains(now, "by hand") || !strings.Contains(now, "after") {
+						t.Errorf("a later change did not go out:\n%s", now)
+					}
 				}
 			})
 		}

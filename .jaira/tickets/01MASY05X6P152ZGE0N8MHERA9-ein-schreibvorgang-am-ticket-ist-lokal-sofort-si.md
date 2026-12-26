@@ -27,23 +27,23 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:17Z
-updated-at: 2026-12-26T22:48:29Z
+updated-at: 2026-12-26T23:25:31Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1669644
 claimed-at: 2026-12-26T20:30:16Z
 executed-by: opus-5-6 medium
-outcome-what: "Ein Schreibvorgang am Ticket liegt sofort auf refs/jaira-local/tickets/<ID>, den alle Worktrees eines Klons lesen (core/gitref/local.go, core/refsync/local.go). Gesendet wird von dort, mit dem Stand als Lease, auf dem die Aenderung aufbaut. Laufen zwei Staende auseinander, werden Aenderungen an verschiedenen Feldern zusammengefuehrt, sonst wird abgelehnt und die Fassung aufgehoben. Ein abgelegtes Ticket gilt nur als gesendet, wenn das Remote genau seinen Text hat, sonst wird es gesagt, auch nach pull und release."
+outcome-what: "Ein Schreibvorgang am Ticket liegt sofort auf refs/jaira-local/tickets/<ID>, den alle Worktrees eines Klons lesen (core/gitref/local.go, core/refsync/local.go). Gesendet wird von dort, mit dem Stand als Lease, auf dem die Aenderung aufbaut. Laufen zwei Staende auseinander, werden Aenderungen an verschiedenen Feldern zusammengefuehrt, sonst wird abgelehnt und die Fassung aufgehoben. Ein abgelegtes Ticket gilt nur als gesendet, wenn das Remote genau seinen Text hat, sonst wird es gesagt; pull und release sagen es, bevor sie selbst schreiben."
 outcome-why: "Das Board im Haupt-Checkout sah den Move eines Workers erst nach dem Push, ohne Netz gar nicht."
-outcome-resolves: "DoD 1 bis 7, 9 und 10 mit Tests in core/refsync/local_test.go; zwoelf Funde aus vier Jagden behoben, je mit Test, zwei kleinere bleiben Notiz. DoD 8 (Berks Ja) ist offen und Sache einer Person."
+outcome-resolves: "DoD 1 bis 7, 9 und 10 mit Tests in core/refsync/local_test.go; die Funde aus fuenf Jagden behoben, zwei kleinere aus der vierten bleiben Notiz. DoD 8 (Berks Ja) ist offen und Sache einer Person."
 review-summary: none
-review-gaps: "Runde 4: outbox.queueKind baut nur noch den Eintrag, queue legt ihn ab; MarkFiled und die Suche in mergeLocal sind weg. Gelassen: ofLostChain und hadBefore lesen beide hadCache, ein gemeinsamer Helfer wuerde laenger; der alte Sendeweg in send.go bleibt fuer Eintraege aelterer Builds."
-test-verdict: "pass: Runde 4 auf e7b4e14fd: refsync (162 Tests), merge, outbox mit -race, gitref, snapshot, release, internal/cli (Ref-, Merge-, Logbook-, Milestone-Auswahl), tui, web, wintrap, role gruen; von Hand (Runde 1 und 2): offline, zwei Schreiber, Konflikt mit zweitem Klon, drop, Loeschen, Schreibfehler mit rc 1 ohne Verlust, 0.7.1 daneben. Ganze Suite: nicht gelaufen. DoD 8 offen: Berk"
-hunt-verdict: "fail: bughunt done at e7b4e14fd, 3 change, davon 1 Blocker (settleLocal)"
-round: 5
+review-gaps: "Runde 5: nichts zu kuerzen; settleLocal und filedAsSent vergleichen beide den Text, das eine vor, das andere nach dem Senden. Gelassen: ofLostChain und hadBefore lesen beide hadCache; der alte Sendeweg in send.go bleibt fuer Eintraege aelterer Builds."
+test-verdict: "pass: Runde 5 auf 142730a2d: refsync (163 Tests) mit -race, internal/cli (Pull, Release, Archive, Logbook, Konflikte), wintrap, role gruen; uebrige betroffene Pakete zuletzt auf e7b4e14fd gruen; von Hand: pull und release eines abgelegten Tickets mit und ohne fremde Aenderung, frueher: offline, zwei Schreiber, zweiter Klon, Schreibfehler mit rc 1, 0.7.1 daneben. Ganze Suite: nicht gelaufen. DoD 8 offen: Berk"
+hunt-verdict: "fail: bughunt done at 142730a2d, 4 change, davon 2 Blocker, eine Ursache"
+round: 6
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 question: ""
 ---
 
@@ -162,3 +162,15 @@ Optionen: 1) (Recommended) eine weitere Runde nur fuer diese Korrektur, Jagd nur
 - **2026-12-26 22:31 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 22:48 · Sascha** — settleLocal: der Eintrag eines abgelegten Tickets bleibt nur liegen, wenn das Remote etwas anderes hat als die abgelegte Datei. Ihn immer liegen zu lassen, meldete auch dann 'bob wrote it first', wenn niemand sonst geschrieben hatte: pull und release schreiben danach selbst auf den Ref. Mit dem Binary geprueft: pull und release, mit und ohne fremde Aenderung.
 - **2026-12-26 22:48 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 22:48 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 22:48 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 22:49 · Sascha** — waiting: fuenfte Fehlersuche auf 142730a2d (Agent Bug hunt MHERA9 round 5) since 22:49
+- **2026-12-26 23:11 · Sascha** — bughunt: change: blocker: core/refsync/local.go:406 (with filedAsSent :299, lost.go lost()) - class: an entry kept for the next send is told after Pull or Release has written the ref itself, so the winner read from the ref is this person and not the one whose change the filed file lacks; example: bob archives offline, ada changes the context, bob runs pull (or release), next send: the line says 'bob wrote it first, it is now in backlog' and ada is named nowhere; ran: scratch test via go test -overlay ./core/refsync -run 'TestHuntWinner|TestHuntWinnerRelease' (both print bob)
+- **2026-12-26 23:11 · Sascha** — bughunt: change: blocker: core/refsync/local.go:406 (with filedAsSent :307 Box.Refuse) - class: telling the kept entry of the FILED file sets the refused mark on the ticket id, though Pull has since put a new, current ticket file there; any later change to that file outside the CLI then counts as a version that lost; example: archive offline, ada changes the context, pull, send, add a line to the pulled file by hand, jaira write: refused with 'the last write here was not sent, because somebody else had written the ticket', and TakeRefused (jaira fetch) replaces the file, the hand line is only in the kept copy. Without the send in between the same write passes; ran: scratch test via go test -overlay ./core/refsync -run TestHuntHandEdit (sent=false: nil, sent=true: refused)
+- **2026-12-26 23:11 · Sascha** — bughunt: change: core/refsync/local.go:406 - class: the kept filed entry is replaced by any store write of the pulled ticket before the next send (outbox.queue supersedes it with Filed=false), and then nothing is told; example: archive offline, ada changes the context, pull, set goal, send: 0 told. Her change is on the remote and in the pulled file, only the filed copy lacks it unsaid; ran: scratch test via go test -overlay ./core/refsync -run TestHuntSupersede
+- **2026-12-26 23:11 · Sascha** — bughunt: change: core/refsync/local.go:410 - class: the early return skips noteWaiting, so an entry kept there has no mark in waiting/ when none was set before, and SpawnResend and the other trees do not see it; example: the archiving command is killed before its flush, then pull keeps the entry: Pending=true, Waiting=false, it goes out only with the next write made in this same tree; ran: scratch test via go test -overlay ./core/refsync -run TestHuntMark
+- **2026-12-26 23:11 · Sascha** — hunt report: 4 findings, all change (2 blockers), as notes on MHERA9 | read as a diff since e7b4e14fd: core/refsync/local.go, core/refsync/local_test.go, with their callers; the other 20 files unchanged since | nothing left unchecked; confirmed at the refsync level, not through the built binary
+- **2026-12-26 23:11 · Sascha** — bughunt: done at 142730a2d - 4 findings (4 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/gitref/local.go core/merge/merge.go core/merge/merge_test.go core/outbox/outbox.go core/refsync/behind_test.go core/refsync/local.go core/refsync/local_test.go core/refsync/refsync.go core/refsync/refsync_test.go core/refsync/send.go core/refsync/send_test.go core/refsync/symlink_test.go core/release/notes/MHERA9.md core/snapshot/snapshot.go core/ticket/store.go internal/cli/fetch.go internal/cli/lostraces_test.go internal/cli/resend_test.go internal/cli/snapshot.go internal/tui/refs.go
+- **2026-12-26 23:12 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 23:12 · Sascha** — Alle vier Funde der fuenften Jagd kommen daher, dass das Melden auf das naechste Senden verschoben war: bis dahin hat pull oder release den Ref selbst geschrieben. Abweichung vom Weg in der Entscheidung des Teamleads: settleLocal meldet es jetzt sofort, bevor pull oder release schreibt, und nimmt den Eintrag dann heraus. Damit stimmt der Name, die neue Datei bekommt keinen Vermerk, und nichts wartet.
+- **2026-12-26 23:25 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
