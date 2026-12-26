@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:37:59Z
+updated-at: 2026-12-26T18:38:02Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2344349
@@ -123,3 +123,4 @@ review-check: "1. stop a running jaira web, then: cd ~/projects/.worktrees/jaira
 - **2026-12-26 18:29 · Sascha** — waiting: race tests of internal/cli (web and journal part), place 1 in the queue since 18:20 because the machine is busy
 - **2026-12-26 18:32 · Sascha** — testing done, both verdicts pass. waiting: the fresh review (lane agent in its own tab) since 18:32
 - **2026-12-26 18:32 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 18:38 · Sascha** — review: done at 39ad1297a
