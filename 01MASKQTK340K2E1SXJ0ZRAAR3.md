@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:35:10Z
+updated-at: 2026-12-26T17:35:13Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3655125
@@ -74,3 +74,4 @@ core/web/phone.go:18 errPhoneOnly sagt 'decides about tickets', der Pfad schreib
 - **2026-12-26 17:32 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:32 · Sascha** — waiting: bug hunt (subagent) and internal/cli tests in the heavy queue since 17:32
 - **2026-12-26 17:35 · Sascha** — bughunt: change: blocker: core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte:46 (the $effect that keeps the draft), triggered from :61 - class: two tabs of one project share one localStorage key and the last one to touch its own copy wins, without looking at what is stored, so typed text is lost; example: tab B has an empty New ticket open, tab A types a ticket, B is looked at again: load() assigns draft.ticket anew, the effect runs, keptAs is undefined and removeItem deletes A's draft; A is reloaded or dropped by the phone: the form is empty. By reading only, same cause: a tab still holding a draft another tab already sent stores it again under the used number; ran: jaira web on loopback, headless Chromium, two tabs, visibilitychange dispatched in B: kept 'typed in A' before, nothing after, A's title '' after reload
+- **2026-12-26 17:35 · Sascha** — hunt report: 1 finding, 1 change (blocker), as a note on ZRAAR3 | read whole: core/phone, core/web/{phone,write,web,log}.go, internal/cli/{web,web_write}.go, ui entities/phone, features/write-ticket, shared/api/http.ts; read as a diff or in part: pages/waiting, pages/review, internal/cli/web_phone.go, docs; not read: the built ui/dist bundle, the other core/web files | not checked: a real iPhone/Safari, Windows file locking; no test suite run; the hunter had seen the whole ticket (jaira show) before the skill said not to, so its eyes were not fully fresh
