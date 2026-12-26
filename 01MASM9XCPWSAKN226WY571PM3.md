@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:17:06Z
+updated-at: 2026-12-26T17:17:12Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-26T16:53:49Z
@@ -82,3 +82,4 @@ test-verdict: "pass: core/inbox, internal/tui, internal/cli, core/release green,
 - **2026-12-26 17:11 · Berk** — waiting: bug hunt (agent) since 18:11
 - **2026-12-26 17:17 · Berk** — bughunt: change: blocker: core/inbox/inbox.go:357 (pruneRead) - class: a read key of a derived entry (question:, acceptance:, pr_ready:, milestone_done:) is dropped only by x, never when the entry itself goes away. Two effects: read keys in inbox.json grow with every question or acceptance looked at, without limit; and an entry that returns under the same key is silently already read, so the counter does not rise. Example: 5 questions asked, looked at and answered leave 5 read keys and 0 entries; question 0 asked again shows N0 with 1 entry in the list. Same by construction for pr_ready:<id> (done, sent back, done again) and milestone_done:<id>. TestReadKeysGoWithTheirEntry asserts the keeping, so it does not catch this. ran: scratch test in internal/tui (move ticket to human with a question, i, esc, clear it, five times)
 - **2026-12-26 17:17 · Berk** — bughunt: change: blocker: internal/tui/inbox.go:480 (loadChat; people list from core/inbox/chat.go:54 Partners) - class: a message is read only by opening the conversation with its sender, but messages exist whose sender has no conversation, so Chat n never drops except by x. That is every message sent under one of the reader own names: Partners leaves out pairs where both sides are mine, refsync messageEntries records them. Example: jaira msg <ticket assigned to me> (msg.go sends to the assignee, also when that is the sender); Chat 1, enter on the message lands on the people list, which does not have it, still Chat 1. ran: scratch test with inbox.Send ada to ada, Syncer.Incoming, i, enter: N0 C1 before and after, partners []
+- **2026-12-26 17:17 · Berk** — bughunt: change: internal/tui/inbox.go:73 (loadInbox) and internal/tui/model.go:1816 - class: the Notification tab comes back on screen without readNotifications, which runs only on i, on N, and on a reload while Comms is the mode. Example: enter on a notification opens the ticket, a new entry arrives while the detail is open (mode is modeDetail, so not marked), esc shows the list with it, esc again: the board still says N1 for an entry that was shown. Heals on the next i. Not a blocker. model.go:1816 is old, unclear only in that; the rule that showing means read is new. ran: scratch test, N1 C0 in the list and on the board
