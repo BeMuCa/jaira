@@ -21,11 +21,11 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:32:49Z
+updated-at: 2026-12-26T18:33:23Z
 assignee: Sascha
 updated-by: Sascha
-claimed-by: NVV6MG-1436080
-claimed-at: 2026-12-26T18:02:30Z
+claimed-by: NVV6MG-2344349
+claimed-at: 2026-12-26T18:33:22Z
 executed-by: opus-5-6 medium
 outcome-what: "The Overview starts with a Summary: now, since you were away, waiting for you, next. jaira web reads it from the journal, the board and the question files, answers it only to an unlocked page and names what it could not read."
 outcome-why: After hours away the state had to be pieced together from raw lists that only a running cockpit fills.
