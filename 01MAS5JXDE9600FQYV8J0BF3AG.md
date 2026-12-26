@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T16:37:14Z
+updated-at: 2026-12-26T16:37:18Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2173162
@@ -31,7 +31,7 @@ question: ""
 outcome-what: "New command 'jaira worker' with start, ls, logs, stop. start runs the spawn.sh in the binary, one start per ticket at a time, and refuses where a worker or dispatcher already runs; spawn.sh, run-lane.sh, close-tab.sh and reap.sh also handle a background session of Claude Code through the new adapter claude-bg.sh."
 outcome-why: "Without Herdr a worker had no window of its own, and only Herdr knew who runs where."
 outcome-resolves: "One command starts a worker in Herdr or as claude --bg with the same worktree, branch, role, model and parent; ls says how each is doing, logs shows its last lines, stop ends only what jaira started. Trust and permission dialogs are only reported. A real worker carried 6X5G3V to signoff without Herdr."
-review-summary: "New command 'jaira worker': start opens the agent of a ticket through the spawn.sh inside the binary, in a Herdr tab or, without Herdr, as a background session of Claude Code; ls, logs and stop work from the record spawn.sh writes per agent, so nothing jaira did not start is listed or stopped. A small adapter, claude-bg.sh, answers the Herdr calls for a background session, and spawn.sh, run-lane.sh, close-tab.sh and reap.sh use it for records named bg-<id>. Every start of a ticket takes one shared claim, so two starts give one worker. Dialogs are only reported, no permission mode is passed. Outside Herdr spawn.sh now starts a background session instead of refusing."
+review-summary: "none"
 round: 5
 back-from: review
 back-by: lane
