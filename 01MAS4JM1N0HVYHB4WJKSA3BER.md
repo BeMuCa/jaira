@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:54:24Z
+updated-at: 2026-12-26T15:54:27Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -112,3 +112,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 15:54 · Sascha** — bughunt: change: core/inbox/box.go:388 badEntry and core/refsync/refsync.go:1626 (mail: entry) - class: entries that describe a state are recorded like events and never settled; Settle knows only new_key; example: two fetches bring one message each from an unconfirmed key, giving two rows ('1 message...', '2 messages...'); after 'people trust' both messages open, but both rows still say the key is not confirmed. By the same path every further forged message adds a row, and 'messages cannot be read here' stays after the repair. ran: scratch test for the unconfirmed key; read: the forged and mail: rows
 - **2026-12-26 15:54 · Sascha** — bughunt: change: core/inbox/box.go:423 Settle - class: a warning settled because its cause went away is stored as acked, so the same cause coming back is silent for 30 days; example: a stranger's key on grace's line warns, is taken off, a fetch settles it, the key is put back: no new_key entry. Nothing is encrypted to it and a send still names it, only the inbox warning is missing. ran: scratch test (1 warning, 0, then 0 after the second add)
 - **2026-12-26 15:54 · Sascha** — bughunt: change: internal/tui/inbox.go:234 chatSent - class: a result of Send that the caller drops; example: a send from Comms that puts this computer's key on the people list (Sent.Published) says nothing, while jaira msg prints the line for it. read: no use of sent.Published in internal/tui
+- **2026-12-26 15:54 · Sascha** — bughunt: change: core/inbox/box.go:176 and :312 - class: sender and recipient are the same person; Send keeps the copy with out=true and the fetch keeps it again with out=false; example: a message to yourself stands twice in the chat, and by the same path in jaira messages. ran: scratch test (2 chat lines for 1 message)
