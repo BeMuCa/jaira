@@ -1,0 +1,49 @@
+---
+id: 01MASM9XCPWSAKN226WY571PM3
+title: "Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert"
+status: backlog
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Im Kopf des Boards sieht man auf einen Blick, ob eine Notification oder ein Chat gekommen ist, die Zahl sinkt nach dem Ansehen, und die Liste sagt sofort, welche Art von Meldung wo steht."
+context: |-
+  Heute steht oben rechts nur '@ N' (commsBlock in internal/tui/inbox.go). Man sieht nicht, ob es Notifications oder Chat ist.
+  Die Zahl bleibt gleich, auch nachdem man mit 'i' alles angesehen hat: sie zaehlt alle Eintraege, und nur 'x' nimmt einen weg.
+  Die Liste hat nur zwei Bloecke, YOUR MOVE und FYI; alle Arten stehen darin gemischt.
+  Ausloeser: Wunsch der Person am 26.12.2026, soll in den naechsten Sammel-PR.
+  Bekannt: SA3BER (Kollege, in testing, Branch noch nicht gepusht) aendert dieselbe Datei und core/inbox. Aenderungen klein halten, damit das Zusammenfuehren leicht bleibt.
+definition-of-done: "Der Kopf des Boards zeigt statt '@ N' zwei getrennte Zaehler mit Namen, Notifications und Chat, jeder mit seiner Zahl; bei wenig Platz eine Kurzform, die beide noch unterscheidet; Test"
+tags:
+  - tui
+blocked-by: []
+related: []
+follows: 01M8MATJVWTNTWS8075FVX6N7V
+commits: []
+created-at: 2026-12-26T16:52:50Z
+updated-at: 2026-12-26T16:52:50Z
+---
+
+# Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert
+
+## Definition of Done
+
+- [ ] Der Kopf des Boards zeigt statt '@ N' zwei getrennte Zaehler mit Namen, Notifications und Chat, jeder mit seiner Zahl; bei wenig Platz eine Kurzform, die beide noch unterscheidet; Test
+- [ ] Eine Chat-Nachricht zaehlt nur beim Chat, nicht auch bei den Notifications; Test
+- [ ] Oeffnet man die Notifications ueber i, gelten die gezeigten als gesehen und ihr Zaehler sinkt; die Eintraege bleiben in der Liste, bis x sie loescht; Test
+- [ ] Oeffnet man die Unterhaltung mit einer Person, gelten ihre Nachrichten als gelesen und der Chat-Zaehler sinkt um genau diese; Test
+- [ ] Gesehen und gelesen bleibt nach einem Neustart des Boards erhalten, lokal in diesem Klon; eine neue Meldung erhoeht den Zaehler wieder; Test
+- [ ] Die Notifications sind nach Art in Abschnitte mit Ueberschrift und Anzahl geteilt (was eine Handlung braucht zuerst), Ungesehenes ist erkennbar; Test
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
+- [ ] seen by a person: Kopf, Zaehler vor und nach dem Oeffnen, Abschnitte im Board ansehen
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
