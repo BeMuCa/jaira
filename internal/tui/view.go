@@ -1160,17 +1160,7 @@ func (m *Model) statusBar() string {
 	// letting the bar wrap and push the board off-screen.
 	// "m move" rather than "m lane": the key moves the ticket, and calling it
 	// after its destination read as if m selected a lane to look at.
-	// A toggle names what the next press will do, which is the only way a
-	// hint bar can describe one honestly.
-	zHint := "z thin empty"
-	if m.thinEmpty {
-		zHint = "z widen empty"
-	}
-	cHint := "c animate"
-	if m.anim {
-		cHint = "c still"
-	}
-	keys := []string{"enter open", "l links", "v compact", zHint, cHint, "t tags", "u users", "M milestones", "L roadmap", "n new", "m move", "S settings", "/ filter", "? help", "q quit"}
+	keys := []string{"enter open", "l links", "t tags", "u users", "M milestones", "L roadmap", "n new", "m move", "S settings", "/ filter", "? help", "q quit"}
 	prefix := ""
 	if len(m.warnings) > 0 {
 		prefix += styWarn.Render(fmt.Sprintf("⚠ %d ", len(m.warnings)))
