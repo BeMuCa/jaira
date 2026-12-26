@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T15:23:34Z
+updated-at: 2026-12-26T15:24:49Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -37,7 +37,7 @@ back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "nothing removed in round 2; left: the session-id lookup of a background caller stands in spawn.sh and close-tab.sh (the scripts share no library); herdrHere in core/worker repeats the scripts' choice of Herdr for records written before herdr="
-test-verdict: "pass: build and vet ok; affected tests green (core/role worker, spawn, reap, close-tab, limit; core/worker; wintrap; shipped; cli docs and roles); DoD 1-7 checked in the tree. Seen for real: 6X5G3V carried to signoff by claude --bg; untrusted folder exits 1, nothing recorded; second start exits 3; two starts at once: one runs, the other exits 1. Whole suite: not run yet"
+test-verdict: "pass: at c35038ebf build and vet ok, affected tests green (core/role worker, spawn, reap, close-tab, limit; core/worker; wintrap; shipped; cli docs and roles); DoD 1-7 checked in the tree. Seen for real: 6X5G3V carried to signoff by claude --bg; untrusted folder exits 1, nothing recorded; start beside a running worker exits 3, a mistyped lane 2; starts at once or up to 0.8 s apart give one worker; list, logs right on 8 real workers. Whole suite: not run yet"
 hunt-verdict: "fail: 3 blockers - full ticket id not found again, two starts a second apart both run, a repository path with glob characters"
 ---
 
