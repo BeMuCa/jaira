@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:34:18Z
+updated-at: 2026-12-26T17:34:21Z
 updated-by: Berk
 claimed-by: GFSJHW-1614456
 claimed-at: 2026-12-26T17:29:10Z
@@ -117,3 +117,4 @@ review-check: "1. cd ~/code/X_General/jaira-571PM3 && go run ./cmd/jaira  2. pre
 - **2026-12-26 17:27 · Berk** — bughunt: done at e86d0c345 - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/inbox.go core/inbox/inbox_test.go core/release/notes/571PM3.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
 - **2026-12-26 17:28 · Berk** — testing: note: edge: both findings of round 2 stay as they are, neither is a blocker. A question still open 30 days after it was looked at counts once more: the price of the bound, and it acts as a reminder. A held or unwritable inbox file is tried again on each key in Comms: needs a stale lock (cleared after 30 s) or a read-only state directory.
 - **2026-12-26 17:28 · Berk** — worked: testing on opus-5-6 low (by jaira move)
+- **2026-12-26 17:34 · Berk** — review: done at e86d0c345
