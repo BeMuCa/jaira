@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:39:03Z
+updated-at: 2026-12-26T18:39:07Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2344349
@@ -127,3 +127,4 @@ stop-after-fix: "true"
 - **2026-12-26 18:38 · Sascha** — review: done at 39ad1297a
 - **2026-12-26 18:38 · Sascha** — review: fix-now: (1) WaitingPage.svelte readSummary: an unreadable journal is stored as 0 lines seen, so the next visit marks all old lines as new - do not note a visit when the lines are unknown, with a test; (2) web_summary.go:77/:36: a setup remark about lanes is shown as a lane that could not be read - word it so that it holds for both
 - **2026-12-26 18:38 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 18:39 · Sascha** — stop-after-fix set by the worker: the review asks for two small fix-now edges, under 50 lines, no lock and no parser
