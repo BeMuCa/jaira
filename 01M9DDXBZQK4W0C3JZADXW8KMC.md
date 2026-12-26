@@ -1,7 +1,7 @@
 ---
 id: 01M9DDXBZQK4W0C3JZADXW8KMC
 title: "Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -22,7 +22,7 @@ commits:
   - 9185f58425192d2058b553ac41ced0db62ee292c
   - 37e760ff8e957e2508de50b13a6af92390f5acfb
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:30:00Z
+updated-at: 2026-12-26T17:30:05Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -112,3 +112,4 @@ back-count: 1
 - **2026-12-26 17:27 · Berk** — bughunt: done at 9185f5842 - 5 findings (5 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/identity/identity.go core/identity/name.go core/people/people.go core/people/people_test.go core/release/notes/XW8KMC.md core/web/ui/dist/assets/index-CAg6ynEI.css core/web/ui/dist/assets/index-CsdG8QRF.js core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/features/choose-name/api/name.ts core/web/ui/src/features/choose-name/index.ts core/web/ui/src/features/choose-name/ui/ChooseName.svelte core/web/web.go docs/COMMANDS.md internal/cli/board.go internal/cli/home.go internal/cli/name.go internal/cli/name_test.go internal/cli/tickets.go internal/cli/web.go internal/cli/whoami.go
 - **2026-12-26 17:28 · Berk** — decision (worker 2026-12-26): die people-Liste gewinnt immer, sobald sie den gewaehlten Namen kennt. Gehoert er dort jemand anderem, handelt man auf diesem Board unter dem git-Namen, und 'jaira whoami' sagt warum und nennt den Befehl. Offline wird ein Name, den die lokale Liste schon kennt, abgelehnt statt halb gespeichert. Ersetzt Punkt 5 der Entscheidungen nicht: ein dort unbekannter Name wird weiter im Hintergrund eingetragen, auch wenn das einen bekannten git-Namen umbenennt (Bughunt-Fund 3, geteilter git-Name wie 'vscode', bleibt als Rest: dass der git-Name die Person ist, war schon vorher so).
 - **2026-12-26 17:29 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:30 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
