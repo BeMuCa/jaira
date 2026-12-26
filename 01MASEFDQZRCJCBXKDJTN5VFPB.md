@@ -1,7 +1,7 @@
 ---
 id: 01MASEFDQZRCJCBXKDJTN5VFPB
 title: "jaira web: am Handy zwischen Wischen und Akkordeon umschalten"
-status: review
+status: signoff
 ready: true
 creator: Sascha
 goal: "Am grossen iPhone sieht man auf Wunsch alle Lanes untereinander und klappt auf, was man braucht."
@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:36:44Z
+updated-at: 2026-12-26T16:36:53Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -46,6 +46,7 @@ review-verdict-gaps: |-
   note: limit: a long unfolded lane is folded again only at its head, which does not stick while scrolling; the ticket says so
   note: elsewhere: CLAUDE.md and AGENTS.md lie changed and uncommitted in the worktree, their jaira block rewritten by the older installed jaira; not in the diff, and must stay out of every commit
 stop-after-fix: "true"
+given-back: 0 before round 3
 ---
 
 # jaira web: am Handy zwischen Wischen und Akkordeon umschalten
@@ -117,3 +118,4 @@ stop-after-fix: "true"
 - **2026-12-26 16:24 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:24 · Sascha** — waiting: review of the fix (fresh agent) since 16:24
 - **2026-12-26 16:36 · Sascha** — review: done at 8ec74b67d
+- **2026-12-26 16:36 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
