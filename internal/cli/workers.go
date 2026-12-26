@@ -401,8 +401,12 @@ func liveWorker(ctx context.Context, dir worker.Scripts, id, laneName string) (w
 	runs := func(f found) bool { return f.err == nil && f.agent != worker.Gone }
 	anyRuns := slices.ContainsFunc(had, runs)
 	var left []found
-	for i, f := range had {
-		replaced := slices.ContainsFunc(had[:i], func(n found) bool { return runs(n) && n.rec.Lane == f.rec.Lane })
+	for _, f := range had {
+		// By the time, not the place in the list: within one second the order
+		// says nothing, and two of one role are never started that close.
+		replaced := slices.ContainsFunc(had, func(n found) bool {
+			return runs(n) && n.rec.Lane == f.rec.Lane && !n.rec.Since.Before(f.rec.Since)
+		})
 		if f.err != nil && replaced || f.err == nil && f.agent == worker.Gone && anyRuns {
 			continue
 		}

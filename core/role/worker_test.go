@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -611,6 +612,22 @@ func TestWorkerGoesPastARecordNobodyAnswersFor(t *testing.T) {
 	_, errOut, code := r.run("worker", "start", r.handle, "--no-parent", "--force")
 	if code != 0 {
 		t.Fatalf("start --force: exit %d\n%s", code, errOut)
+	}
+	// Both within one second, as on a fast machine: the file's own time counts
+	// finer than since=, and made the dead one look newer.
+	b, err := os.ReadFile(filepath.Join(panes, "bg-00000001"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, since, _ := strings.Cut(string(b), "since=")
+	since, _, _ = strings.Cut(since, "\n")
+	sec, err := strconv.ParseInt(since, 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	late := time.Unix(sec, 900_000_000)
+	if err := os.Chtimes(filepath.Join(panes, "p9"), late, late); err != nil {
+		t.Fatal(err)
 	}
 	// What the run says about the example must not name its own folder.
 	if !strings.Contains(errOut, "from 'jaira roles install'") || strings.Contains(errOut, "jaira-worker-") {

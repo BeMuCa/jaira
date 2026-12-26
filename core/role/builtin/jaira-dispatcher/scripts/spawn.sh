@@ -342,7 +342,7 @@ if common="$(git -C "$root" rev-parse --git-common-dir 2>/dev/null)" \
   # Named by the handle, however the ticket was spelled, and one for <worker>
   # and <dispatch>: either carries the whole ticket. 'jaira worker start' takes
   # the same file, holds it over its look at what runs already and over this
-  # script, and says so - internal/cli/workers.go claimName.
+  # script, and says so - claimName in the Go code of that command.
   claim="$(printf '%s' "$ticket" | tr '[:lower:]' '[:upper:]')"
   [ "${#claim}" != 26 ] || claim="${claim:20}"
   case "$lane" in dispatch) claim="$claim-WORKER" ;; *) claim="$claim-$(printf '%s' "$lane" | tr '[:lower:]' '[:upper:]')" ;; esac

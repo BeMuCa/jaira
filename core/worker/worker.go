@@ -89,7 +89,7 @@ func Records(common string) ([]Record, error) {
 		if s, err := strconv.ParseInt(kv["since"], 10, 64); err == nil {
 			r.Since = time.Unix(s, 0)
 		} else if st, err := os.Stat(f); err == nil {
-			r.Since = st.ModTime() // written before since= was
+			r.Since = st.ModTime().Truncate(time.Second) // written before since= was, which counts whole seconds
 		}
 		out = append(out, r)
 	}
