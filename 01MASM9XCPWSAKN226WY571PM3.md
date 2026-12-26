@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:39:04Z
+updated-at: 2026-12-26T17:41:10Z
 updated-by: Berk
 claimed-by: GFSJHW-1614456
 claimed-at: 2026-12-26T17:29:10Z
@@ -28,21 +28,24 @@ executed-by: opus-5-6 low
 outcome-what: "The board's head shows Notifications n and Chat n (Nn Cn when narrow) instead of @ n. Showing the Notifications tab marks the shown ones as read, opening a conversation marks that person's messages; the entries stay until x. Read keys are kept in inbox.json of the clone. The notification list is in sections by kind with counts, 'new' on unseen rows, and unread numbers beside the people in Chat."
 outcome-why: "The single @ n did not say whether a notification or a chat had come, never went down after looking, and the list mixed all kinds in two blocks."
 outcome-resolves: "Counters apart and by name: TestTheHeadCountsNotificationsAndChatApart. Drops on opening, survives a restart, rises again: TestOpeningTheNotificationsLowersTheirCounterOnly, TestOpeningAConversationLowersTheChatCounterByItsMessages. Sections: TestTheNotificationListIsInSectionsByKind. Checked: two writers, a failed write (warning, stays unread), unknown kind, several names of one person. Open for a person: item 8."
-review-summary: "none"
-review-gaps: "round 3: one flag and its test, nothing to remove"
+review-summary: "Delta review from e86d0c345 (47 changed lines). The board's head shows two named counters, Notifications n and Chat n (Nn Cn when narrow), instead of @ n. Opening the notifications with i takes the shown ones off the first counter, opening a conversation takes that person's messages off the second; the entries stay listed until x, and the clone remembers it across restarts. The list is in sections by kind with counts and marks unseen rows as new. New in this round: when saving 'read' fails, the board warns once and tries again only after the next reload, so it no longer freezes on every key."
+review-gaps: |-
+  note: limit: a question or acceptance still open 30 days after it was looked at counts as new once more; decided on the ticket, it keeps the read marks bounded
+  note: elsewhere: internal/tui/inbox.go commsIdx - the notification cursor is a list index, so an entry that arrives above it while Comms is open moves the selection, and x or enter then act on another row; there before this ticket, new ticket
+  note: limit: an older installed jaira that writes the same clone's inbox.json does not know the read marks and drops them, so looked-at entries count again until looked at once more; no entry is lost
 test-verdict: "pass: round 3: core/inbox and internal/tui green (RC=0), vet clean; a failed mark is tried once and again after a reload (TestAFailedReadMarkIsNotRetriedOnEveryKey). Items 1-7 and 9 hold as in round 2. Left for the person: item 8. Whole suite not run (tests: affected)"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 3; last hunt at e86d0c345, no blocker"
 round: 3
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: items 1-7 and 9 hold in code, tests and a real run with two clones; no blocker, one fix-now edge (failed read mark retried on every key). Open for the person: item 8. Whole suite not run (tests: affected)"
-review-round: 2
+review-verdict: "accept: the fix-now edge is closed (one warning, no retry until the next reload, tested); items 1-7 and 9 hold, counters checked in a real run on a throwaway board. Open for the person: item 8. Whole suite not run (tests: affected)"
+review-round: 3
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/tui/inbox.go markRead - when the write fails, keyComms tries it again on every key, on the UI thread: with a leftover inbox.lock each key (typing a chat message included) freezes the board 5 s until the lock is 30 s old, and each failure adds the same warning again. Fix: after a failed MarkRead do not try again until the next loadInbox (one flag on Model, reset there), with a test
   note: limit: a question or acceptance still open 30 days after it was looked at counts as new once more; decided on the ticket, it keeps the read marks bounded
   note: elsewhere: internal/tui/inbox.go commsIdx - the notification cursor is a list index, so an entry that arrives above it while Comms is open moves the selection, and x or enter then act on another row; there before this ticket, new ticket
-review-check: "1. cd ~/code/X_General/jaira-571PM3 && go run ./cmd/jaira board  2. look top right: Notifications n and Chat n, each with its own number, highlighted when above zero  3. press i: the list has headings by kind with a count, what needs you first, and unseen rows say new  4. press esc: Notifications is 0, Chat is unchanged  5. press i, then C, then enter on a person with 'n new': the number beside the name goes, and after esc esc Chat is lower by exactly that number  6. press q and start again as in step 1: both numbers are as you left them"
+  note: limit: an older installed jaira that writes the same clone's inbox.json does not know the read marks and drops them, so looked-at entries count again until looked at once more; no entry is lost
+review-check: "1. cd ~/code/X_General/jaira-571PM3 && go build -o /tmp/jaira-571 ./cmd/jaira && eval \"$(bash /tmp/claude-1000/s/072678183298/scratchpad/demo-571.sh /tmp/jaira-571 2>/dev/null | tail -1)\" (builds this change and starts it on a throwaway board; press enter on the start screen)  2. look top right: Notifications 3 and Chat 3, both highlighted  3. press i: headings HANDED TO YOU 2, CHAT MESSAGES 3, MILESTONES AND EPICS 1, each row says new; Notifications is now 0, Chat still 3  4. press C, arrow down to grace, enter: '2 new' beside her name goes and Chat is 1  5. press esc twice, then i: all entries are still listed, none of the notifications says new  6. press esc, make the window narrow (about 45 columns): the head shows N0 C1"
 stop-after-fix: "true"
 ---
 
