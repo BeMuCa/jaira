@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T11:51:56Z
+updated-at: 2026-12-26T11:52:00Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -68,3 +68,4 @@ Weg von: (1) der Teamlead sammelt nach jeder Pause alles neu aus Board, git und 
 Verworfen: nur automatische Eintraege (vollstaendig, aber schlecht zu lesen); alles vom Modell schreiben lassen (kostet Tokens, kann Fakten vergessen); Ablage in git oder auf refs/jaira (Boards koennen oeffentlich sein).
 Gewaehlt: Fakten schreibt jaira, das Journal wird nur ergaenzt, darueber eine kurze Zusammenfassung, die der Teamlead umschreibt.
 Vor dem Uebernehmen pruefen: die Quellen in der Notiz davor stammen aus Suchergebnissen; was im ADR steht, vorher in der Quelle nachlesen.
+- **2026-12-26 11:52 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
