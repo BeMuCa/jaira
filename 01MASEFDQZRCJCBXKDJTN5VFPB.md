@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:06:51Z
+updated-at: 2026-12-26T16:06:56Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -33,7 +33,8 @@ claimed-at: 2026-12-26T15:57:58Z
   proof: core/web/ui/src/widgets/board/ui/Board.svelte (group 'Show lanes as', {#if isList}); view.test.ts 'a tap opens a lane, the next one folds it'; browser run 'swipe is the default', 'list: 5 lanes, all folded', 'folds'
 - [x] Die Wahl und die offenen Lanes bleiben nach dem Neuladen; Suche und Filter gelten in beiden Ansichten; Test
   proof: core/web/ui/src/widgets/board/model/view.ts; view.test.ts 'a reload finds the view and the open lanes again'; browser run 'reload keeps list and both lanes', 'search: only matches', 'search holds in swipe'
-- [ ] Bei 390 und 430 px ohne seitliches Scrollen, hell und dunkel, mit Screenshots geprueft
+- [x] Bei 390 und 430 px ohne seitliches Scrollen, hell und dunkel, mit Screenshots geprueft
+  proof: browser run at 390 and 430 px, light and dark, 'no sideways 0' in both views: ~/.claude/acceptance/jaira/feat-n5vfpb/*.png, browser-run.txt
 - [ ] Release-Notiz unter core/release/notes/<ID>.md
 - [ ] edges: storage blocked or holding rubbish falls back to Swipe with all lanes folded and the page still works; a lane gone from the board is ignored; very long lane name and 300 tickets do not widen the page; one parametrised test for the storage
 - [ ] seen by a person: on the iPhone, Board > All tickets: switch to List, open two lanes, reload - List and both lanes are still there, and the bar at the bottom covers no card
