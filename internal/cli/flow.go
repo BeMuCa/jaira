@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/move"
 	"github.com/BeMuCa/jaira/core/session"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -221,8 +223,16 @@ one the real move would have returned.`,
 				return reportDryRun(cmd, env, t, to, gate.CheckAdvance(env, t, req), force)
 			}
 
+			// The field holds the last run only; the notes keep every lane's,
+			// which is what one model is compared with another by.
+			worked := ""
+			from, known := env.Lanes.Get(t.Status)
+			if by := strings.Join(strings.Fields(executedBy), " "); by != "" && known && from.Agentic && t.Status != to {
+				worked = fmt.Sprintf("worked: %s on %s%s", t.Status, by, workedMark)
+			}
 			res, err := move.Move(s, env, t.ID, move.Request{
 				To:           to,
+				Note:         worked,
 				Actor:        identity(),
 				ActorAliases: identityAliases(),
 				Force:        force,
@@ -274,6 +284,9 @@ one the real move would have returned.`,
 				if res.Filed {
 					out["filed_on_entry"] = true
 				}
+				if len(res.Kept) > 0 {
+					out["kept"] = res.Kept
+				}
 				if res.SettleErr != nil {
 					out["trim_error"] = res.SettleErr.Error()
 				}
@@ -295,6 +308,9 @@ one the real move would have returned.`,
 				fmt.Fprintf(cmd.OutOrStdout(), "%s left for the logbook (%s holds %d) — restore it with 'jaira restore %s'.\n",
 					ticket.Handle(tr.ID), to, res.Holds, filepath.Base(tr.Path))
 			}
+			for _, k := range res.Kept {
+				fmt.Fprintf(cmd.OutOrStdout(), "kept in %s: %s\n", to, k)
+			}
 			if res.SettleErr != nil {
 				fmt.Fprintf(cmd.ErrOrStderr(), "trimming the %s lane failed: %v\n", to, res.SettleErr)
 			}
@@ -306,7 +322,7 @@ one the real move would have returned.`,
 	f.StringVar(&to, "to", "", "target lane (required)")
 	f.StringVar(&question, "question", "", "the question blocking progress, for the human lane")
 	f.StringVar(&reason, "reason", "", "what the ticket is waiting on, for the blocked lane")
-	f.StringVar(&executedBy, "executed-by", "", "model that performed this run; ownership stays with the assignee")
+	f.StringVar(&executedBy, "executed-by", "", "model and effort that worked the lane being left, e.g. \"sonnet-5-6 high\": the last one stays in the field, each is a note \"worked: <lane> on ...\"; ownership stays with the assignee")
 	f.StringVar(&what, "what", "", "outcome: what was changed")
 	f.StringVar(&why, "why", "", "outcome: why it was needed")
 	f.StringVar(&resolves, "resolves", "", "outcome: how the change satisfies the definition of done")
@@ -319,6 +335,13 @@ one the real move would have returned.`,
 		"read this lane's structured output as JSON on stdin and validate it against the lane's contract")
 	return cmd
 }
+
+// workedMark ends the note a move leaves about which model worked a lane, and
+// workedNote is that note whole, one line from its first word to the mark: what
+// a brief leaves out, and nothing a person writes in words of their own.
+const workedMark = " (by jaira move)"
+
+var workedNote = regexp.MustCompile(`^worked: \S+ on .+` + regexp.QuoteMeta(workedMark) + `$`)
 
 // nextStepLine names the command that works the lane a ticket has just landed
 // in, so the move itself says what to do next.
@@ -763,6 +786,18 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 		}
 	}
 
+	tests, testsSource, _ := settings.TestsFor(s.Root)
+	always, _ := settings.TestsAlways(s.Root) // an error is in testsSource
+	testsRule := settings.TestsRule(tests, always)
+	// The model a tier runs on is the board's or the machine's setting, not
+	// the ticket's, so it is read here and carried beside the tier. A lane with
+	// no tier has no model to carry.
+	var model settings.AgentModel
+	var modelSource string
+	if l.ModelTier != "" {
+		model, modelSource = settings.Load().ModelFor(s.Root, l.ModelTier)
+	}
+
 	if g.jsonOut {
 		payload := map[string]any{
 			"ticket_id":  t.ID,
@@ -786,7 +821,13 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			// lane files before an older board could hand it on.
 			"blocker_rule":   ticket.BlockerRule(t),
 			"stop_after_fix": t.StopAfterFix,
-			"back":           backJSON(t),
+			// Which tests this board's lanes run (.jaira/tests), beside
+			// blocker_rule for the same reason: every lane gets it, one with
+			// a prompt of the board's own included.
+			"tests":        tests,
+			"tests_rule":   testsRule,
+			"tests_source": testsSource,
+			"back":         backJSON(t),
 			// The approvals a person gave, "<lane> by <person>": a lane
 			// whose own check needs one reads it here, not off a file.
 			"approved": append([]string{}, t.Approved...),
@@ -813,6 +854,11 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 				"accept":    l.VerdictAccept,
 				"send_back": l.VerdictSendBack,
 			}
+		}
+		if l.ModelTier != "" {
+			payload["model"] = model.Model
+			payload["effort"] = model.Effort
+			payload["model_source"] = modelSource
 		}
 		// The uncommitted half rides in a key of its own, and only when there
 		// is one: a key that is always there is read as a field, and an empty
@@ -847,6 +893,9 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	// reads the plain-text lane prompt rather than --json learns how to run
 	// the lane from this line and nowhere else.
 	head := fmt.Sprintf("tier: %s", dash(l.ModelTier))
+	if model.Model != "" {
+		head = fmt.Sprintf("tier: %s (%s)", l.ModelTier, model)
+	}
 	if t.Mode != "" {
 		head += fmt.Sprintf(", mode: %s", t.Mode)
 	}
@@ -856,6 +905,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	fmt.Fprintf(w, "# Lane: %s   (%s)\n\n", l.Name, head)
 	// The loop brake under the header, for a lane read as plain text.
 	fmt.Fprintf(w, "blockers: %s\n", ticket.BlockerRule(t))
+	fmt.Fprintf(w, "tests: %s (%s) — %s\n", tests, testsSource, testsRule)
 	if t.StopAfterFix {
 		fmt.Fprintf(w, "stop-after-fix: a round after a fix runs the tests only, no new bug hunt\n")
 	}
@@ -925,7 +975,8 @@ func guardOutcome(t *ticket.Ticket, lanes *lane.Set, incoming map[string]string)
 	}
 	for _, field := range []string{ticket.FieldOutcomeWhat, ticket.FieldOutcomeWhy, ticket.FieldOutcomeResolves} {
 		val, have := incoming[field], fieldValue(t, field)
-		if val == "" || have == "" || val == have || slices.Contains(produces, field) {
+		// The store holds ~ where the same text was typed with the home path.
+		if val == "" || have == "" || val == have || ticket.HideHomeIn(val) == have || slices.Contains(produces, field) {
 			continue
 		}
 		return &codedError{

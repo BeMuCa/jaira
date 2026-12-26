@@ -52,11 +52,9 @@ const (
 	// by an earlier build stays restorable.
 	legacyLogbookSubdir = "sync"
 	// SessionsSubdir and locksSubdir live under the user's home directory rather
-	// than inside the repository. tickets/, archive/ and shared/ are the parts of
-	// .jaira/ meant to be committed; lanes/ (see core/lane.ProjectLanesDir) is
-	// this machine's own scoping and stays gitignored even on a shared board
-	// (see core/board.LanesIgnoreLine); sessions and locks stay out of the
-	// repository entirely.
+	// than inside the repository, and stay out of it entirely. On a shared board
+	// .jaira/ is committed, lanes/ included; only milestones/ is not (see
+	// core/board.MilestonesIgnoreLine).
 	SessionsSubdir = "sessions"
 	locksSubdir    = "locks"
 
@@ -291,14 +289,21 @@ func (s *Store) DuplicateIDs() []string { return s.dupIDs }
 // was cut before 'jaira share' put .jaira into git, or the board was never
 // shared - uses the board of the repository's main checkout: the worktree is a
 // second copy of that repository, and its tickets are on the main checkout's
-// board. A worktree that has a board keeps its own.
+// board. A worktree that has a board keeps its own. One whose .jaira came
+// without its tickets directory, which git leaves out when it is empty, counts
+// as having none: the main checkout holds the tickets.
+//
+// In a clone the same directory without tickets is the board itself. The
+// missing directory is not made here, where it would turn a worktree into a
+// board of its own by reading it: Paths does without, and a write makes it.
 func Discover(dir string) (*Store, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, err
 	}
-	if root, ok := boardAbove(abs); ok {
-		return &Store{Root: root}, nil
+	own, found := boardAbove(abs)
+	if found && hasTickets(own) {
+		return &Store{Root: own}, nil
 	}
 	if main := gitwt.MainCheckout(abs); main != "" {
 		// Only a board inside the main checkout: one above the repository is
@@ -319,7 +324,36 @@ func Discover(dir string) (*Store, error) {
 			return st, nil
 		}
 	}
+	if found {
+		return &Store{Root: own}, nil
+	}
 	return nil, ErrNoStore
+}
+
+// MergeDriverName is the git merge driver identifier. It appears in both
+// .gitattributes (committed, travels with a clone) and .git/config (local, does
+// not), which is why registration has to happen on the machine.
+const MergeDriverName = "jaira"
+
+// Shared reports whether root holds the .jaira/.gitattributes that 'jaira
+// share' writes and a clone brings along.
+func Shared(root string) bool {
+	b, err := os.ReadFile(filepath.Join(root, DirName, ".gitattributes"))
+	return err == nil && strings.Contains(string(b), "merge="+MergeDriverName)
+}
+
+// HasBoard reports whether dir itself holds a board: a tickets directory, or
+// the mark of a shared board cloned without one. A directory merely named
+// .jaira is not enough: the user's global config lives at ~/.jaira, lanes
+// included, and matching on the name alone would make the home directory look
+// like a board to anything run underneath it.
+func HasBoard(dir string) bool {
+	return hasTickets(dir) || Shared(dir)
+}
+
+func hasTickets(dir string) bool {
+	fi, err := os.Stat(filepath.Join(dir, DirName, TicketsSubdir))
+	return err == nil && fi.IsDir()
 }
 
 // WorkTree is the working tree git is asked about - its HEAD, its branch, its
@@ -336,12 +370,7 @@ func (s *Store) WorkTree() string {
 // boardAbove is the nearest directory at or above abs that holds a board.
 func boardAbove(abs string) (string, bool) {
 	for {
-		// A board is identified by its tickets directory, not merely by a
-		// directory named .jaira. The user's global config lives at ~/.jaira, so
-		// matching on the name alone would make the home directory look like a
-		// board to anything run underneath it.
-		candidate := filepath.Join(abs, DirName, TicketsSubdir)
-		if fi, err := os.Stat(candidate); err == nil && fi.IsDir() {
+		if HasBoard(abs) {
 			return abs, true
 		}
 		parent := filepath.Dir(abs)
@@ -382,15 +411,14 @@ func (s *Store) LogbookDir() string { return filepath.Join(s.branchRoot(), DirNa
 //
 // A shared board's tickets travel on their refs, so its tickets directory is
 // often empty and git leaves it out of a worktree; Discover then falls back to
-// the main checkout's board, which keeps its machine-local lanes and
-// milestones. A logbook file is committed, though, and belongs on the branch
-// the command runs on - written to the main checkout, the ticket's branch
-// never carries it. A private board is excluded from git and leaves no .jaira
-// in a worktree: there the logbook stays on Root, where it outlives the
-// worktree. So does a board git ignores although a worktree still carries its
-// .jaira - one made private with 'share --undo' and not yet removed from the
-// index: a file written there never reaches the branch, and 'git worktree
-// remove' deletes it.
+// the main checkout's board, which keeps the tickets and the milestones. A
+// logbook file is committed, though, and belongs on the branch the command runs
+// on - written to the main checkout, the ticket's branch never carries it. A
+// private board is excluded from git and leaves no .jaira in a worktree: there
+// the logbook stays on Root, where it outlives the worktree. So does a board
+// git ignores although a worktree still carries its .jaira - one made private
+// with 'share --undo' and not yet removed from the index: a file written there
+// never reaches the branch, and 'git worktree remove' deletes it.
 func (s *Store) branchRoot() string {
 	if s.branch == nil {
 		return s.Root
@@ -505,7 +533,10 @@ func StampRejection(t *Ticket, kind, why, by, duplicateOf string, now time.Time)
 	// One line, however it was typed: the archive listing prints the reason
 	// indented under its file, and a second line would read as an entry of
 	// its own.
-	why = strings.Join(strings.Fields(why), " ")
+	//
+	// The home directory is hidden here and not only in Mutate: a rejection on
+	// the ref never passes the store.
+	why = HideHomeIn(strings.Join(strings.Fields(why), " "))
 	if duplicateOf != "" {
 		kind = RejectDuplicate
 	}
@@ -558,6 +589,10 @@ func (s *Store) Delete(id string) (string, error) {
 	if err := onlyOnRef(t); err != nil {
 		return "", err
 	}
+	// The ref goes with the file, and with it whatever is on it by now.
+	if err := s.CheckFresh(t); err != nil {
+		return "", err
+	}
 	real, err := filepath.EvalSymlinks(t.Path)
 	if err != nil {
 		real = t.Path
@@ -569,6 +604,18 @@ func (s *Store) Delete(id string) (string, error) {
 		os.Remove(t.Path)
 	}
 	return t.Path, s.recordDelete(t.ID)
+}
+
+// AfterDoneOpenError refuses filing a ticket whose after-done checklist still
+// has open items: what was promised after acceptance is not yet kept.
+type AfterDoneOpenError struct {
+	Handle string
+	Open   []string
+}
+
+func (e *AfterDoneOpenError) Error() string {
+	return fmt.Sprintf("%s still owes %d after-done step(s): %s — tick each with 'jaira dod %s <n> --after-done --done', or hand it off with --superseded --proof \"<who has it now>\"",
+		e.Handle, len(e.Open), strings.Join(e.Open, "; "), e.Handle)
 }
 
 // Logbook moves a ticket out of the board and into a dated logbook folder,
@@ -589,6 +636,12 @@ func (s *Store) Logbook(id, folder string) (string, error) {
 	// file away the old ticket over the current one.
 	if err := s.CheckFresh(t); err != nil {
 		return "", err
+	}
+	// Checked here, where every way off the board passes — logbook <id>,
+	// logbook --all, a doorway lane, a lane cap — so none of them can file
+	// away a ticket that still owes something after acceptance.
+	if owes := t.AfterDoneRefusal(); owes != nil {
+		return "", owes
 	}
 	dir := filepath.Join(s.LogbookDir(), filepath.Base(folder))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -989,11 +1042,34 @@ func (s *Store) StateDir() string { return s.stateDir() }
 //
 // Keyed by working tree rather than by repository: two clones of the same project
 // are two separate sets of in-flight work, and a session focused on one has
-// nothing to say about the other.
+// nothing to say about the other. The key is the resolved path: under two
+// spellings one tree had two outboxes, and a write refused in the one went out
+// from the other, over the write that had won.
 func (s *Store) stateDir() string {
 	home, ok := s.stateHome()
 	if !ok {
 		return home
+	}
+	return filepath.Join(home, "state", stateKey(s.RealRoot()))
+}
+
+// RealRoot is Root with its symlinks resolved: the one name a working tree has
+// however it was entered. A tree that cannot be resolved, because it has been
+// removed, keeps the name it is known by.
+func (s *Store) RealRoot() string {
+	if real, err := filepath.EvalSymlinks(s.Root); err == nil {
+		return real
+	}
+	return s.Root
+}
+
+// OldStateDir is where an older build kept this tree's state when it was entered
+// through a symlink: that build keyed the directory by the path as spelled. It is
+// "" when Root is spelled without one. outbox.Adopt takes over what lies there.
+func (s *Store) OldStateDir() string {
+	home, ok := s.stateHome()
+	if !ok || s.RealRoot() == s.Root {
+		return ""
 	}
 	return filepath.Join(home, "state", stateKey(s.Root))
 }
@@ -1100,11 +1176,15 @@ func (s *Store) Init() (created bool, err error) {
 }
 
 // Paths lists ticket files in deterministic order. ULID filenames sort
-// lexicographically by creation time, so this is chronological for free.
+// lexicographically by creation time, so this is chronological for free. A
+// shared board without a tickets directory has none (see HasBoard).
 func (s *Store) Paths() ([]string, error) {
 	entries, err := os.ReadDir(s.TicketsDir())
 	if err != nil {
 		if os.IsNotExist(err) {
+			if Shared(s.Root) {
+				return nil, nil
+			}
 			return nil, ErrNoStore
 		}
 		return nil, err
@@ -1395,10 +1475,20 @@ func (s *Store) filedAwayDirs() []string {
 }
 
 // PartialError reports tickets that could not be read while others succeeded.
-type PartialError struct{ Problems []string }
+// What says what happened to them where that is not reading — a sweep into
+// the logbook leaves tickets on the board for reasons of its own; empty means
+// "could not be read".
+type PartialError struct {
+	Problems []string
+	What     string
+}
 
 func (e *PartialError) Error() string {
-	return fmt.Sprintf("%d ticket(s) could not be read: %s", len(e.Problems), strings.Join(e.Problems, "; "))
+	what := e.What
+	if what == "" {
+		what = "could not be read"
+	}
+	return fmt.Sprintf("%d ticket(s) %s: %s", len(e.Problems), what, strings.Join(e.Problems, "; "))
 }
 
 // readHeader parses a ticket's frontmatter, reading only as much of the file as
@@ -1761,11 +1851,15 @@ func (s *Store) Create(fields map[string]string, lists map[string][]string, body
 	if id == "" {
 		return nil, errors.New("ticket: cannot create without an id")
 	}
-	path := filepath.Join(s.TicketsDir(), Filename(id, fields[FieldTitle]))
+	// The title names the file, so the home directory leaves it here as well.
+	path := filepath.Join(s.TicketsDir(), Filename(id, HideHomeIn(fields[FieldTitle])))
 	if _, err := os.Stat(path); err == nil {
 		return nil, fmt.Errorf("ticket: %s already exists", filepath.Base(path))
 	}
 	d := NewDoc(fields, lists, body)
+	if err := hideHome(nil, d); err != nil {
+		return nil, err
+	}
 	if err := WriteAtomic(path, d.Bytes()); err != nil {
 		return nil, err
 	}
@@ -1822,6 +1916,9 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 		return nil, err
 	}
 	if err := fn(t); err != nil {
+		return nil, err
+	}
+	if err := hideHome(raw, t.doc); err != nil {
 		return nil, err
 	}
 	if err := Touch(t.doc, time.Now()); err != nil {

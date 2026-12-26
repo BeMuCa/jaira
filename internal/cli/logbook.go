@@ -133,7 +133,7 @@ func logbookAll(s *ticket.Store, w, errw io.Writer) error {
 		return fail(ExitValidation, "not_terminal", "this board has no terminal lane, so nothing can be finished into the logbook")
 	}
 	var skipped string
-	filed, err := s.FileLane(terminal.ID, logbookFolder(), func(t *ticket.Ticket) error {
+	filed, kept, err := s.FileLane(terminal.ID, logbookFolder(), func(t *ticket.Ticket) error {
 		_, err := s.StampCommits(t, env.DeriveCommits)
 		return err
 	})
@@ -161,10 +161,16 @@ func logbookAll(s *ticket.Store, w, errw io.Writer) error {
 		// skipping rides along with the result rather than replacing it.
 		// 'move' carries its sweep failure the same way (flow.go, trim_error),
 		// and prose on stderr is the one channel a --json reader does not read.
+		if len(kept) > 0 {
+			res["kept"] = kept
+		}
 		if skipped != "" {
 			res["trim_error"] = skipped
 		}
 		return emit(w, res)
+	}
+	for _, k := range kept {
+		fmt.Fprintf(w, "kept in %s: %s\n", terminal.ID, k)
 	}
 	if len(filed) == 0 {
 		fmt.Fprintf(w, "nothing in %s to file\n", terminal.ID)
@@ -300,6 +306,12 @@ func logbookOut(s *ticket.Store, idArg string, w io.Writer) error {
 		return fail(ExitValidation, "not_terminal",
 			"%s is in %q, not the terminal lane %q — move it there first with 'jaira move %s --to %s'",
 			ticket.Handle(t.ID), t.Status, term.ID, ticket.Handle(t.ID), term.ID)
+	}
+
+	// Before the stamp, which writes the ticket: a refused ticket stays on
+	// the board unchanged. Store.Logbook asks the same, for every other path.
+	if owes := t.AfterDoneRefusal(); owes != nil {
+		return fail(ExitValidation, "after_done_open", "%v", owes)
 	}
 
 	// Stamp before moving: this is the moment every commit is finally known,

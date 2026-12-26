@@ -1,0 +1,353 @@
+package cli
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"maps"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/BeMuCa/jaira/core/gitwt"
+	"github.com/BeMuCa/jaira/core/queue"
+	"github.com/BeMuCa/jaira/core/settings"
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// commandExit is the exit code of a command jaira ran for somebody. Execute
+// passes it on and prints nothing: the command has said what there is to say.
+type commandExit int
+
+func (c commandExit) Error() string { return fmt.Sprintf("exit status %d", int(c)) }
+
+// The codes a shell gives a command it could not run, and the one timeout(1)
+// and nice(1) use for a failure of their own.
+const (
+	exitOwnFailure  = 125
+	exitNotRunnable = 126
+	exitNoCommand   = 127
+)
+
+// queueEnv carries the process id of the 'jaira queue run' a command runs
+// under, so that one inside it does not wait for the turn it is part of.
+const queueEnv = "JAIRA_QUEUE_PID"
+
+func newQueueCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "queue",
+		Short: "Show which heavy commands run on this machine, what they take, and who waits",
+		Long: `Shows the heavy commands of this machine, all repositories together: which run,
+which wait, in order, and why; what each was planned with and what it takes now;
+how much of the machine is free, and what each kind of run took here so far -
+which is what the next one will cost. 'jaira queue run <command>' joins it.
+
+--json carries running and waiting, each entry with pid, ticket, repo, command,
+kind (empty: small), queued_at, started_at, expected and used (cores, mem_mb,
+seconds), measured (expected comes from earlier runs), mistaken_for_small and
+why; a waiting one also place and wait_seconds (null when nobody can say).
+machine is the computer, kinds what each kind took.
+
+There is no service: the line is ~/.jaira/queue, and a place in it belongs to a
+living process. One that was killed is out of it as soon as its command is gone.`,
+		Args: noArgs(),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			line, err := queue.List(settings.QueueDir())
+			if err != nil {
+				return err
+			}
+			machine, kinds := queue.Status(settings.QueueDir())
+			type waits struct {
+				queue.Entry
+				Place   int  `json:"place"`
+				Seconds *int `json:"wait_seconds"`
+			}
+			running, waiting := []queue.Entry{}, []waits{}
+			for i, e := range line {
+				if e.Started != nil {
+					running = append(running, e)
+					continue
+				}
+				ahead, seconds := queue.Ahead(line, i)
+				w := waits{Entry: e, Place: len(ahead) + 1}
+				if seconds >= 0 {
+					w.Seconds = &seconds
+				}
+				waiting = append(waiting, w)
+			}
+			w := cmd.OutOrStdout()
+			if g.jsonOut {
+				return emit(w, map[string]any{"running": running, "waiting": waiting, "machine": machine, "kinds": kinds})
+			}
+			if len(line) == 0 {
+				fmt.Fprintln(w, "The queue is free.")
+			}
+			for _, e := range running {
+				printEntry(w, "running", e, *e.Started)
+				if e.Used.Seconds > 0 {
+					fmt.Fprintf(w, "         takes %s now\n", loadText(queue.Load{Cores: e.Used.Cores, MemMB: e.Used.MemMB}))
+				}
+			}
+			for _, e := range waiting {
+				printEntry(w, "waiting", e.Entry, e.Queued)
+				seconds := -1
+				if e.Seconds != nil {
+					seconds = *e.Seconds
+				}
+				fmt.Fprintf(w, "         place %d%s: %s\n", e.Place, waitText(seconds), e.Why)
+			}
+			fmt.Fprintf(w, "machine  %.1f of %d cores busy, %d of %d MB of memory free\n",
+				machine.Busy, machine.Cores, machine.FreeMB, machine.MemMB)
+			for _, k := range slices.Sorted(maps.Keys(kinds)) {
+				fmt.Fprintf(w, "kind     %s took %s\n", k, loadText(kinds[k]))
+			}
+			return nil
+		},
+	}
+	cmd.AddCommand(newQueueRunCmd(), newQueueGuardCmd())
+	return cmd
+}
+
+func newQueueRunCmd() *cobra.Command {
+	var forTicket, kind string
+	cmd := &cobra.Command{
+		Use:   "run [--as <kind>] [--ticket <id>] [--] <command> [args...]",
+		Short: "Run a command once the machine has room for it",
+		Long: `Runs a command once the machine has room for it, over all repositories. Its
+input, output and exit code are the command's own; while it has to wait, one
+line on stderr says at which place, about how long, and for what.
+
+  jaira queue run --as suite go test ./...
+  jaira queue run --as video -- bash -c 'npm ci && npm run render'
+  jaira queue run go test ./core/queue
+
+--as names the kind of a heavy run: suite, video, build, or a word of your own.
+jaira measures the cores, the memory and the time every run takes, its children
+included, and plans the next one of that kind with it; the first is taken for
+most of the machine. It starts when that fits beside what runs already, other
+programs included; heavy runs start in the order they came, at low priority.
+
+Without --as a run is small: it starts at once, before the heavy ones, unless
+the machine is full. One that turns out heavy is remembered, and the same
+command stands in line the next time. Nobody waits for the machine for ever:
+after ten minutes (a small one: two) the next one starts, a heavy one only when
+no other heavy one runs.
+
+Everything after the command belongs to it, flags included. It is started
+directly, without a shell. The ticket shown in 'jaira queue' is the one the
+branch names, or --ticket.
+
+When this process is stopped, Ctrl-C, Ctrl-\ and kill -9 included, everything
+the command started is stopped with it and the line is free; what is left gets
+SIGTERM within two seconds and is killed after ten. A 'jaira queue run' inside
+a heavy command runs at once, as part of the same turn.
+
+Exit codes: the command's own; 128+n when signal n ended or stopped it; 127 no such
+command, 126 it cannot be started, 125 the queue itself failed.`,
+		Args: minArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runQueued(cmd, forTicket, kind, args)
+		},
+	}
+	cmd.Flags().StringVar(&forTicket, "ticket", "", "the ticket this is for (default: the one the branch names)")
+	cmd.Flags().StringVar(&kind, "as", "", "the kind of a heavy run: suite, video, build, ... (default: a small run)")
+	cmd.Flags().SetInterspersed(false)
+	return cmd
+}
+
+// newQueueGuardCmd is what 'jaira queue run' starts beside its command, never a
+// person: it ends the command's processes when 'queue run' itself is killed.
+func newQueueGuardCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:    "guard <pid>",
+		Hidden: true,
+		Args:   exactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			pid, err := strconv.Atoi(args[0])
+			if err != nil || pid < 2 {
+				return fail(ExitUsage, "usage", "guard: %q is no process id", args[0])
+			}
+			queue.Guard(cmd.InOrStdin(), pid)
+			return nil
+		},
+	}
+}
+
+// kindName is what --as takes: one word, so that two spellings are not two kinds.
+var kindName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+
+func runQueued(cmd *cobra.Command, forTicket, kind string, args []string) error {
+	kind = strings.ToLower(kind)
+	if cmd.Flags().Changed("as") && !kindName.MatchString(kind) {
+		return fail(ExitUsage, "usage", "--as %q: one word of letters, digits, - and _, like suite, video or build", kind)
+	}
+	own := func(code int, err error) error {
+		fmt.Fprintf(cmd.ErrOrStderr(), "jaira queue: %v\n", err)
+		return commandExit(code)
+	}
+	c := exec.Command(args[0], args[1:]...)
+	c.Dir = g.dir
+	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
+	// Before the wait: a typo should not cost a place in the line.
+	if c.Err != nil {
+		return own(startCode(c.Err), c.Err)
+	}
+
+	dir := settings.QueueDir()
+	if dir == "" {
+		return own(exitOwnFailure, errors.New("no home directory to keep the queue in"))
+	}
+	var slot *queue.Slot
+	if around, covered := aroundIt(dir, kind); !covered {
+		abs, err := filepath.Abs(g.dir)
+		if err != nil {
+			return own(exitOwnFailure, err)
+		}
+		top := cmp.Or(gitwt.Top(abs), abs)
+		e := queue.Entry{
+			PID: os.Getpid(), Kind: kind, Ticket: cmp.Or(strings.ToUpper(forTicket), queueTicket()),
+			Repo: cmp.Or(gitwt.MainCheckout(top), top), Command: strings.Join(args, " "), Queued: time.Now(),
+			Inside: around,
+		}
+		calm := quitQuietly()
+		say := func(format string, a ...any) { fmt.Fprintf(cmd.ErrOrStderr(), "jaira queue: "+format+"\n", a...) }
+		slot, err = queue.Acquire(dir, e, func(e queue.Entry) {
+			if e.Mistaken {
+				say("queued as a heavy run: this command took %s before (name its kind with --as)", loadText(e.Expect))
+			}
+		}, func(e queue.Entry, ahead []queue.Entry, seconds int) {
+			first := ""
+			if len(ahead) > 0 {
+				first = "; first " + entryName(ahead[0])
+			}
+			say("waiting, %d ahead%s%s; %s (see 'jaira queue')", len(ahead), waitText(seconds), first, e.Why)
+		})
+		calm()
+		if err != nil {
+			return own(exitOwnFailure, err)
+		}
+		defer slot.Release()
+		c.Env = append(os.Environ(), queueEnv+"="+strconv.Itoa(os.Getpid()))
+	}
+	var guard []string
+	if self, err := os.Executable(); err == nil {
+		guard = []string{self, "queue", "guard"}
+	}
+	code, err := queue.Run(c, guard, slot)
+	if err != nil {
+		return own(startCode(err), err)
+	}
+	if code != 0 {
+		return commandExit(code)
+	}
+	return nil
+}
+
+// quitQuietly makes Ctrl-\ end this process as it ends any other, without the
+// stack dump Go prints, until the returned function is called. The kernel takes
+// it out of the line. While the command runs, queue.Run has the signal.
+func quitQuietly() (stop func()) {
+	if signal.Ignored(syscall.SIGQUIT) {
+		return func() {}
+	}
+	quit, over := make(chan os.Signal, 1), make(chan struct{})
+	signal.Notify(quit, syscall.SIGQUIT)
+	go func() {
+		select {
+		case <-quit:
+			os.Exit(128 + int(syscall.SIGQUIT))
+		case <-over:
+		}
+	}()
+	return func() { signal.Stop(quit); close(over) }
+}
+
+func startCode(err error) int {
+	if errors.Is(err, exec.ErrNotFound) || errors.Is(err, fs.ErrNotExist) {
+		return exitNoCommand
+	}
+	return exitNotRunnable
+}
+
+// aroundIt is the process id of the run this one was started in, 0 for none,
+// and whether that one's turn covers it: a heavy one covers any run, a small
+// one a small one. The variable alone proves nothing: a server the command left
+// behind still has it.
+func aroundIt(dir, kind string) (pid int, covered bool) {
+	pid, err := strconv.Atoi(os.Getenv(queueEnv))
+	if err != nil {
+		return 0, false
+	}
+	line, _ := queue.List(dir)
+	for _, e := range line {
+		if e.PID == pid && e.Started != nil {
+			return pid, e.Heavy() || kind == ""
+		}
+	}
+	return 0, false
+}
+
+// queueTicket is the handle of the ticket the branch names, or "". Not through
+// openStore: what that says on stderr is no part of the command's output.
+func queueTicket() string {
+	s, err := ticket.Discover(g.dir)
+	if err != nil {
+		return ""
+	}
+	id, _ := branchTicket(s)
+	if id == "" {
+		return ""
+	}
+	return ticket.Handle(id)
+}
+
+func printEntry(w io.Writer, state string, e queue.Entry, since time.Time) {
+	kind, from := cmp.Or(e.Kind, "small"), "assumed, never measured"
+	if e.Mistaken {
+		kind = "heavy, started as small before"
+	}
+	if e.Measured {
+		from = "measured"
+	}
+	fmt.Fprintf(w, "%s  since %s (%s)  %s\n         %s: planned with %s (%s)\n", state, since.Local().Format("15:04"),
+		time.Since(since).Round(time.Second), entryName(e), kind, loadText(e.Expect), from)
+}
+
+func loadText(l queue.Load) string {
+	s := fmt.Sprintf("%.1f cores, %d MB", l.Cores, l.MemMB)
+	if l.Assumed {
+		s = fmt.Sprintf("%.1f cores (assumed), %d MB", l.Cores, l.MemMB)
+	}
+	if l.Seconds > 0 {
+		s += ", " + (time.Duration(l.Seconds) * time.Second).String()
+	}
+	return s
+}
+
+// waitText is the estimated wait, "" when nobody can say.
+func waitText(seconds int) string {
+	if seconds < 0 {
+		return ""
+	}
+	return ", about " + (time.Duration(seconds) * time.Second).String()
+}
+
+func entryName(e queue.Entry) string {
+	// One line, whatever script was handed to bash -c.
+	command := []rune(strings.Join(strings.Fields(e.Command), " "))
+	if len(command) > 100 {
+		command = append(command[:99], '…')
+	}
+	return fmt.Sprintf("%s in %s: %s", cmp.Or(e.Ticket, "no ticket"), filepath.Base(e.Repo), string(command))
+}
