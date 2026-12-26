@@ -1,7 +1,7 @@
 ---
 id: 01M6H72T3VH4CJ4NJBBACW2X0F
 title: jaira web legt Tickets an und setzt den Assignee
-status: testing
+status: in-progress
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:12:31Z
+updated-at: 2026-12-26T14:12:36Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -35,6 +35,10 @@ review-summary: none
 review-gaps: "put the stop-after-fix comment in setfields.go back over its own condition; searched for an existing list of known people (none: people.go:167 lists the people file only) and for dead code left by the split of tickets.go (none, vet clean); left the 'jaira create' and 'jaira set' bodies as moved"
 test-verdict: "pass: affected suites green with -race (web, outbox, gitref, cli) and plain (refsync, wintrap, role, lane, release); DoD 1-6 verified; whole suite: not run yet; DoD 7 left for the person"
 hunt-verdict: "fail: 5 change findings at cc6ed3ab9, 4 blockers (template drops DoD items, 'Saved.' read off the board-wide push, second denied ticket gives a false reason, a rejected ticket can be assigned)"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # jaira web legt Tickets an und setzt den Assignee
@@ -95,3 +99,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:11 · Sascha** — bughunt: change: core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte:58 - class: input typed while a create is under way is thrown away; example: the push takes some seconds, the fields stay editable, the person starts the next ticket, and 'ticket = emptyTicket()' after the await clears it; read
 - **2026-12-26 14:12 · Sascha** — hunt report: 5 findings, all change, 4 of them blockers, as notes on CW2X0F | read whole: web_write.go, create.go, setfields.go, web_source.go, web.go, core/web/web.go, write.go, send.go, the write-ticket feature, ReviewPage, TicketDetails, http.ts, tab.ts; read as the change plus the functions on its path, not whole: refsync.go, gitref.go, outbox.go, refs.go, tickets.go, plugin.go, claim.go; dist not read | not checked: the page in a browser, real GitHub/GitLab denials. The hunter had opened the ticket's text before reading this role's rule against it, so the eyes were not fully fresh. The -race run of parallel create, assign and read was clean
 - **2026-12-26 14:12 · Sascha** — bughunt: done at cc6ed3ab9 - 5 findings (5 change, 0 pre-existing) in 11 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/gitref/gitref_internal_test.go core/outbox/outbox.go core/refsync/refsync.go core/refsync/send.go core/release/notes/CW2X0F.md core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/assets/index-D5BMNYAq.css core/web/ui/dist/assets/index-Dqkp7YsP.js core/web/ui/dist/assets/index-DuKeCsrw.js core/web/ui/dist/index.html core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/features/write-ticket/api/write.ts core/web/ui/src/features/write-ticket/index.ts core/web/ui/src/features/write-ticket/model/ticket.test.ts core/web/ui/src/features/write-ticket/model/ticket.ts core/web/ui/src/features/write-ticket/model/types.ts core/web/ui/src/features/write-ticket/ui/AssigneeSelect.svelte core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte core/web/ui/src/pages/review/model/tab.ts core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/shared/api/http.ts core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go core/web/web_test.go core/web/write.go core/web/write_test.go docs/COMMANDS.md internal/cli/claim.go internal/cli/create.go internal/cli/plugin.go internal/cli/plugin_test.go internal/cli/refs.go internal/cli/setfields.go internal/cli/tickets.go internal/cli/web.go internal/cli/web_source.go internal/cli/web_write.go internal/cli/web_write_test.go
+- **2026-12-26 14:12 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
