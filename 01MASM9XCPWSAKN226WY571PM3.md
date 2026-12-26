@@ -1,7 +1,7 @@
 ---
 id: 01MASM9XCPWSAKN226WY571PM3
 title: "Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,11 +20,11 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:38:42Z
+updated-at: 2026-12-26T17:38:45Z
 updated-by: Berk
 claimed-by: GFSJHW-1614456
 claimed-at: 2026-12-26T17:29:10Z
-executed-by: opus-5-6 medium
+executed-by: opus-5-6 low
 outcome-what: "The board's head shows Notifications n and Chat n (Nn Cn when narrow) instead of @ n. Showing the Notifications tab marks the shown ones as read, opening a conversation marks that person's messages; the entries stay until x. Read keys are kept in inbox.json of the clone. The notification list is in sections by kind with counts, 'new' on unseen rows, and unread numbers beside the people in Chat."
 outcome-why: "The single @ n did not say whether a notification or a chat had come, never went down after looking, and the list mixed all kinds in two blocks."
 outcome-resolves: "Counters apart and by name: TestTheHeadCountsNotificationsAndChatApart. Drops on opening, survives a restart, rises again: TestOpeningTheNotificationsLowersTheirCounterOnly, TestOpeningAConversationLowersTheChatCounterByItsMessages. Sections: TestTheNotificationListIsInSectionsByKind. Checked: two writers, a failed write (warning, stays unread), unknown kind, several names of one person. Open for a person: item 8."
@@ -123,3 +123,4 @@ stop-after-fix: "true"
 - **2026-12-26 17:34 · Berk** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:38 · Berk** — fix-now closed: after a failed MarkRead nothing is written again until the next loadInbox (Model.inboxStuck); TestAFailedReadMarkIsNotRetriedOnEveryKey. stop-after-fix set by the worker: under 50 lines, no lock and no parser touched.
 - **2026-12-26 17:38 · Berk** — for the review-check: the person must try this on a throwaway board, never on this repository's own (public remote, real messages, and an older installed jaira that fetches there drops the read marks). Script that builds one with 2 assignments, a milestone, 2 messages from grace and 1 from bob, and prints the line that starts it: bash /tmp/claude-1000/s/072678183298/scratchpad/demo-571.sh /tmp/claude-1000/s/072678183298/scratchpad/jaira-571 (binary: go build -o /tmp/claude-1000/s/072678183298/scratchpad/jaira-571 ./cmd/jaira). Start that line, enter on the launcher; expect Notifications 3, Chat 3; i -> 0 and 3; C, down to grace, enter -> Chat 1; quit and start again -> 0 and 1.
+- **2026-12-26 17:38 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
