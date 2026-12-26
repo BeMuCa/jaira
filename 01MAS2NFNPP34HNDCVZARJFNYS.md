@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:16:46Z
+updated-at: 2026-12-26T18:16:49Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -55,7 +55,7 @@ executed-by: opus-5-6 medium
 - [x] core/web/summary.go: POST /api/summary, signed like a look; Source.Summary; tests for signed, unsigned, loopback
 - [x] internal/cli/web_summary.go: notable journal lines with their number, newest now/next, summary, tickets being worked, open questions of this project, problems; tests
 - [x] start the forge sync beside the fetch of jaira web
-- [ ] model/visit.ts and model/summary.ts: what is new since the last visit, 3 to 7 lines, short sentences; tests
+- [x] model/visit.ts and model/summary.ts: what is new since the last visit, 3 to 7 lines, short sentences; tests
 - [ ] SummaryView.svelte as first tab of OverviewView, read each minute by WaitingPage
 - [ ] docs/PHONE.md, docs/COMMANDS.md if it names the views, release note, rebuild dist
 - [ ] screenshots at 390 and 1440 px, light and dark, with a software passkey against a real jaira web
