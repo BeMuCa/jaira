@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:11:39Z
+updated-at: 2026-12-26T17:20:18Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -76,3 +76,4 @@ back-count: 1
 - **2026-12-26 17:11 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:11 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:11 · Sascha** — waiting: bug hunt round 2 (subagent) and affected tests since 17:11
+- **2026-12-26 17:20 · Sascha** — bughunt: change: core/ticket/frontmatter.go:340 - class: a hand-written bare value with a CR between the value and its comment is taken as a value ending in CR, because the trim before the comment drops only space and tab; the comment above repairCR says a bare value ending in CR is never jaira work. Example: "goal: a<CR> # c" now reads as "a\n" and the next write stores goal: "a\n" # c; the parent of the ticket read "a" and refused the write. Edge, not a blocker: neither old jaira nor a line end conversion writes this, only a hand edit. Hint: trim \r there too. ran: scratch test in core/ticket on HEAD and on 73c37cffa
