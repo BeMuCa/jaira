@@ -558,6 +558,44 @@ func TestAFiledTicketIsToldWhatItLacks(t *testing.T) {
 	}
 }
 
+// A pull or a release of a filed ticket sends what waits by itself. What the
+// filed file lacks is told by the send after it.
+func TestAFiledTicketIsToldAfterAPullOrARelease(t *testing.T) {
+	for name, act := range map[string]func(s side, id string) error{
+		"pull":    func(s side, id string) error { _, err := s.syncer.Pull(id, true); return err },
+		"release": func(s side, id string) error { _, err := s.syncer.Release(id, true); return err },
+	} {
+		for _, changed := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s,changed=%v", name, changed), func(t *testing.T) {
+				_, wt, id, remote := twoTrees(t)
+				online := goOffline(t, wt, remote)
+				if _, err := wt.store.Archive(id); err != nil {
+					t.Fatal(err)
+				}
+				if changed {
+					elsewhereSets(t, remote, id, map[string]string{ticket.FieldContext: "ada's context"})
+				}
+				online()
+				if err := act(wt, id); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := wt.syncer.Flush(); err != nil {
+					t.Fatal(err)
+				}
+				if n := len(wt.syncer.LostRaces()); (n == 1) != changed || n > 1 {
+					t.Errorf("%d told", n)
+				}
+				if changed && !strings.Contains(onRemote(t, remote, id), "ada's context") {
+					t.Error("her change is gone")
+				}
+				if _, ok := wt.syncer.Pending(id); ok || wt.syncer.Waiting() {
+					t.Error("something still waits")
+				}
+			})
+		}
+	}
+}
+
 // Nobody else wrote: filing is sent like any other write, without a word.
 func TestAFiledTicketNobodyElseWroteIsSentSilently(t *testing.T) {
 	main, wt, id, remote := twoTrees(t)

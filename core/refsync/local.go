@@ -403,6 +403,13 @@ func (y *Syncer) settleLocal(id string) error {
 		return err
 	}
 	if e, ok := y.Box.Pending(id); ok && e.Op == outbox.OpWrite && y.Repo.HadAt(sha, []byte(e.Content)) {
+		if e.Filed {
+			// The remote has more than the filed file: the entry stays, and the
+			// next send tells it (filedAsSent).
+			if now, err := y.Repo.ReadAt(id, sha); err != nil || !sameText(now, []byte(e.Content)) {
+				return err
+			}
+		}
 		err = y.Box.Settle(e)
 		y.noteWaiting()
 	}
