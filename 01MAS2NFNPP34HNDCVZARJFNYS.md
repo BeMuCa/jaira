@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:28:08Z
+updated-at: 2026-12-26T18:29:08Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -105,3 +105,4 @@ back-count: 1
 - **2026-12-26 18:27 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 18:27 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 18:28 · Sascha** — waiting: race tests of internal/cli (web and journal part) and the second bug hunt since 18:28
+- **2026-12-26 18:29 · Sascha** — bughunt: change: internal/cli/web_summary.go:77 (worded at :36) - class: lane.Set.Warnings is taken as 'a lane could not be read', but it also carries setup remarks about lanes that were read fine (new-tickets rules, checkContracts, dropped protections, invalid context:, order, no requires-specified, setUp/migration); each shows as 'not every lane could be read, so tickets in it may be missing here' until somebody fixes the setup; example: .jaira/lanes/new-tickets names a lane the board does not have, every lane file is fine: the Summary says it may be incomplete although nothing is missing; edge, not a blocker: the card is false, the four parts above it are right and the real reason stands behind the colon; ran: scratch test on newPhoneBoard, problems [] before, that sentence after writing new-tickets
