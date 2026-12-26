@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T15:59:21Z
+updated-at: 2026-12-26T15:59:24Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -130,3 +130,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 15:58 · Sascha** — bughunt: done at c4c830aa3 - 4 findings (4 change, 0 pre-existing) in 5 modules, follow-up hunt since c35038ebf; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/0BF3AG.md core/role/builtin/jaira-dispatcher/scripts/claude-bg.sh core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/run-lane.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/reap_test.go core/role/role.go core/role/worker_test.go core/shipped/shipped.sha256 core/worker/screen.go core/worker/worker.go core/worker/worker_test.go docs/COMMANDS.md internal/cli/root.go internal/cli/workers.go
 - **2026-12-26 15:59 · Sascha** — testing: note: edge: close-tab.sh takes a tab named just '<ID>', without a lane, for the ticket's own; needs a pane id handed out again and that very name; fix: ask for the slash
 - **2026-12-26 15:59 · Sascha** — testing: note: edge: in Herdr a tab whose claude is not up yet reads like one whose claude ended, so a repeated 'worker start --parent ticket' after 'did not come up' can give two; fix: the late start's tab is closed or still counts
+- **2026-12-26 15:59 · Sascha** — testing: note: edge: after a trust dialog was answered the same start says 'runs already' although that claude was never given its request; way out 'worker stop <pane>', then start; fix: say so in spawn.sh's message
