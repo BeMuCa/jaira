@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:10:18Z
+updated-at: 2026-12-26T14:10:29Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2497230
@@ -83,3 +83,4 @@ hunt-verdict: "pass: bughunt done at a8044c4be, 4 change (all edges, no blocker:
 - **2026-12-26 14:09 · Sascha** — bughunt: done at a8044c4be - 4 findings (4 change, 0 pre-existing) in 2 modules, first hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/release/hint_test.go core/release/notes/6X5G3V.md core/release/release.go internal/cli/root.go internal/cli/update.go internal/cli/update_test.go internal/cli/updatehint_test.go
 - **2026-12-26 14:10 · Sascha** — testing: CLAUDE.md and AGENTS.md in this worktree were rewritten by the installed jaira 0.7.1, not by this ticket; they stay out of every commit.
 - **2026-12-26 14:10 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:10 · Sascha** — waiting: review lane (fresh background agent) since 14:10
