@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T15:59:18Z
+updated-at: 2026-12-26T15:59:21Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -34,6 +34,7 @@ claimed-at: 2026-12-26T15:57:58Z
 - [ ] Bei 390 und 430 px ohne seitliches Scrollen, hell und dunkel, mit Screenshots geprueft
 - [ ] Release-Notiz unter core/release/notes/<ID>.md
 - [ ] edges: storage blocked or holding rubbish falls back to Swipe with all lanes folded and the page still works; a lane gone from the board is ignored; very long lane name and 300 tickets do not widen the page; one parametrised test for the storage
+- [ ] seen by a person: on the iPhone, Board > All tickets: switch to List, open two lanes, reload - List and both lanes are still there, and the bar at the bottom covers no card
 
 ## Options
 
