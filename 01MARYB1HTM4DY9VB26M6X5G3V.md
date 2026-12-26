@@ -21,7 +21,7 @@ commits:
   - a8044c4be94176dab9ff362a73bc1d89d67f518a
   - ffad0291d7c3c7c2a9e4f87faa7ae762ea07acdb
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T16:33:21Z
+updated-at: 2026-12-26T16:41:24Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3137136
@@ -122,3 +122,4 @@ given-back: 0 before round 2
 - **2026-12-26 14:59 · Sascha** — hunt report: 1 finding (1 change, edge, no blocker), a note on 6X5G3V | read as a diff since a8044c4be: core/release/release.go, core/release/hint_test.go, AGENTS.md, CLAUDE.md; nothing read whole, no new file | the uncommitted AGENTS.md/CLAUDE.md change is the one the last round already reported and is still in the worktree; Windows not run
 - **2026-12-26 14:59 · Sascha** — bughunt: done at ffad0291d - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/release/hint_test.go core/release/notes/6X5G3V.md core/release/release.go internal/cli/root.go internal/cli/update.go internal/cli/update_test.go internal/cli/updatehint_test.go
 - **2026-12-26 16:33 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
+- **2026-12-26 16:41 · Sascha** — Teamlead 2026-12-26: abgenommen, aber nicht gemergt. Berk hat denselben Fehler inzwischen mit RNQRJB behoben (0659043ef, in 0.7.2): der Hinweis kommt einmal je Board und Version, --json schweigt. Beide Wege schliessen sich aus; der von Berk ist draussen, kleiner und ruhiger. Rest: ein neuer Worktree zeigt die Zeile noch einmal.
