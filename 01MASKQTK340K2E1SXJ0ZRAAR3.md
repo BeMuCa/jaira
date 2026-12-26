@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:48:40Z
+updated-at: 2026-12-26T17:48:54Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3655125
@@ -34,8 +34,8 @@ back-from: testing
 back-by: lane
 back-count: 2
 review-gaps: "Runde 3: nichts zu entfernen. Runde 1: isAsked und zwei ungenutzte Exporte entfernt; begin (core/phone/change.go) neben SubmitAsk gelassen, andere Fristen und Antworten."
-hunt-verdict: "fail: waehrend des Sendens uebergeht ein Tab, was der andere schreibt"
-test-verdict: "pass: go test -race core/phone core/web, internal/cli Web|Command|Doc, wintrap, role, 155 Seitentests gruen; DoD 1-4 und 6 im Baum geprueft; Browserlauf 17/17; ganze Suite: noch nicht gelaufen; DoD 5 fuer die Person"
+hunt-verdict: "pass: bughunt done at f25a5293e, 1 change (edge, kein Blocker, Notiz fuer Review und Person), 0 pre-existing"
+test-verdict: "pass: core/phone, core/web (-race), internal/cli Web|Command|Doc, wintrap, role und 157 Seitentests gruen; DoD 1-4 und 6 im Baum geprueft; Browserlauf mit virtuellem Face ID 21/21, darin verlorene Antwort, wiederholter Versand, zwei Tabs; ganze Suite: noch nicht gelaufen; DoD 5 (iPhone) fuer die Person"
 ---
 
 # jaira web: ein Ticket vom Handy oder ueber Tailscale anlegen, mit Face ID unterschrieben
