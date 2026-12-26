@@ -1,7 +1,7 @@
 ---
 id: 01MAS2NFNPP34HNDCVZARJFNYS
 title: "jaira web: Tab 'Zusammenfassung' zeigt, was seit dem letzten Besuch geschah, was laeuft und was wartet"
-status: testing
+status: review
 ready: true
 creator: Sascha
 goal: "Wer nach Stunden zurueckkommt, sieht am Handy oder Rechner in einem Blick den Stand, ohne den Teamlead zu fragen."
@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:32:44Z
+updated-at: 2026-12-26T18:32:49Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -110,3 +110,4 @@ back-count: 1
 - **2026-12-26 18:29 · Sascha** — bughunt: done at 39ad1297a - 1 finding (1 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/bgrun/bgrun.go core/release/notes/RJFNYS.md core/web/phone.go core/web/summary.go core/web/ui/dist/assets/index-B8X_UMJL.css core/web/ui/dist/assets/index-Bb3Ji4zF.js core/web/ui/dist/assets/index-BqJwkeba.js core/web/ui/dist/assets/index-_r5MX31n.css core/web/ui/dist/assets/index-pdq2MxJC.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/api/summary.ts core/web/ui/src/pages/waiting/model/overview.test.ts core/web/ui/src/pages/waiting/model/overview.ts core/web/ui/src/pages/waiting/model/summary.test.ts core/web/ui/src/pages/waiting/model/summary.ts core/web/ui/src/pages/waiting/model/visit.test.ts core/web/ui/src/pages/waiting/model/visit.ts core/web/ui/src/pages/waiting/ui/OverviewView.svelte core/web/ui/src/pages/waiting/ui/SummaryView.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/web.go core/web/web_test.go docs/PHONE.md internal/cli/web.go internal/cli/web_source.go internal/cli/web_summary.go internal/cli/web_summary_test.go
 - **2026-12-26 18:29 · Sascha** — waiting: race tests of internal/cli (web and journal part), place 1 in the queue since 18:20 because the machine is busy
 - **2026-12-26 18:32 · Sascha** — testing done, both verdicts pass. waiting: the fresh review (lane agent in its own tab) since 18:32
+- **2026-12-26 18:32 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
