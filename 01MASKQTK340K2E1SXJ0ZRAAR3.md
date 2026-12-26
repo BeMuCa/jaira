@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:44:10Z
+updated-at: 2026-12-26T17:48:29Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3655125
@@ -93,3 +93,4 @@ core/web/phone.go:18 errPhoneOnly sagt 'decides about tickets', der Pfad schreib
 - **2026-12-26 17:44 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:44 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:44 · Sascha** — waiting: bug hunt round 3 (subagent) since 17:44
+- **2026-12-26 17:48 · Sascha** — bughunt: change: core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte:79 (with load(), :59) - edge, not a blocker - class: the form is emptied after a success only while the draft still reads as sent, and the page itself changes the draft during a send, too: load() on coming back drops a tag or an assignee that is offered no more; example: a ticket with the tag foo is being sent, the page is looked at again and foo is gone from /api/form by then: 'ABC123 is created', but the title still stands in the form and in localStorage. Pressed again on the computer itself that is a second ticket; from a phone the used number should refuse it (by reading). Needs the option to vanish within the up to 60 s of one send, so rare; ran: jaira web built from HEAD on loopback, headless Chromium, POST held, visibilitychange dispatched, /api/form answered without the tag (injected): title 'typed in A' kept; same run with the tag still offered: form empty
