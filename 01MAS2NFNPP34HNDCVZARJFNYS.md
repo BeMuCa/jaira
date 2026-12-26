@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:05:36Z
+updated-at: 2026-12-26T18:05:38Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -52,3 +52,4 @@ claimed-at: 2026-12-26T18:02:30Z
 - **2026-12-26 18:02 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
 - **2026-12-26 18:05 · Sascha** — open decisions before the plan: none that needs the person. Settled here, disagree if wrong: (1) The tab is read only on an unlocked page, like the rest of the Overview: docs/PHONE.md promises that nobody reads chat questions or the Overview without Face ID, and ~/.jaira/questions is 0700. A computer gets it with CHNDPH. (2) Headings are English like the whole page; the teamlead's own sentences stay in the person's language. (3) A visit is remembered per browser and project; 30 minutes without looking at the tab start a new one.
 - **2026-12-26 18:05 · Sascha** — found: ~/.jaira/questions holds what the cockpit lists as open, 31 for jaira today, many long answered in the chat (compared with the cockpit's own list: the same ones). The tab therefore shows the newest three and the number of the rest. That questions stay open after a chat answer is the cockpit's fault, not this ticket's.
+- **2026-12-26 18:05 · Sascha** — found: with only 'jaira web' running, merged pull requests never reach the journal: its fetch child runs with JAIRA_NO_FETCH=1, which also stops 'journal sync'. The web process has to start that itself.
