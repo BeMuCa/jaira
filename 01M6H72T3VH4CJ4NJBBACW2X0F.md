@@ -1,7 +1,7 @@
 ---
 id: 01M6H72T3VH4CJ4NJBBACW2X0F
 title: jaira web legt Tickets an und setzt den Assignee
-status: review
+status: in-progress
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:28:14Z
+updated-at: 2026-12-26T15:28:22Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
@@ -42,8 +42,8 @@ review-gaps: |-
   note: elsewhere: new ticket - core/ticket, reading the frontmatter: a tab inside a one-line goal is kept in the file but dropped when read, "x<tab>y" shows as "xy"; that code is not changed here
 test-verdict: "pass: affected suites green with -race at 87f00f474 (ticket, web, cli) and wintrap, role, release; vet, Windows build, npm build and test green; DoD 1-6 verified; run by hand: create, missing fields 400, two writers at once (both land or one 409), refused push shown and kept, bad item number exits 3; whole suite: not run yet; DoD 7 left for the person"
 hunt-verdict: "pass: bughunt done at 87f00f474, 2 change edges and no blocker (notes for the person), 0 pre-existing"
-round: 5
-back-from: testing
+round: 6
+back-from: review
 back-by: lane
 back-count: 1
 question: ""
@@ -174,3 +174,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 15:02 · Sascha** — waiting: review (new agent in its own tab, run-lane.sh) since 15:02
 - **2026-12-26 15:28 · Sascha** — review: done at 87f00f474
 - **2026-12-26 15:28 · Sascha** — review: fix-now: (1) internal/cli/refs.go noRefReason has no case for gitref.ErrDenied, 'jaira create' says 'no usable remote'; (2) internal/cli/web_write.go Form names today's board's lane though .jaira/template.md may name another board; (3) core/ticket/checklist.go AddItem puts items inside a hint of several lines; (4) an item of several unindented paragraphs is split by the next --dod on a board with a template. No blocker, verdict accept; details in review-gaps
+- **2026-12-26 15:28 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
