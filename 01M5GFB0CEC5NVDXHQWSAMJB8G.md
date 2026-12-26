@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:24Z
-updated-at: 2026-12-26T16:45:50Z
+updated-at: 2026-12-26T16:45:54Z
 updated-by: Sascha
 claimed-by: NVV6MG-1845159
 claimed-at: 2026-12-26T16:23:04Z
@@ -90,3 +90,9 @@ Nachstellen (Kern, Fall A gegen B), in einem Klon mit Bare-Remote nach 'jaira in
 R=$(git for-each-ref --format='%(refname)' refs/jaira/tickets)
 C=$(git commit-tree "$R^{tree}" -p $R -m unsent); git update-ref $R $C; git update-ref refs/jaira-local/x $C
 jaira fetch; git rev-parse $R refs/jaira-local/x   # der erste ist zurueckgesetzt, der zweite steht noch
+- **2026-12-26 16:45 · Sascha** — Entscheidungsnotiz (DoD 1), nach der Entscheidung vom 2026-12-26:
+Dateien im Repo leisten: Ticket steht im PR neben dem Code, auf GitHub lesbar, mit grep und ls findbar, dauerhaftes Archiv in der Historie, geht ohne Remote.
+Nur Refs leisten: ein Stand fuer alle Worktrees, kein 'pull it', keine Merge-Konflikte in Ticket-Dateien, kein Commit nur fuer den Stand.
+Verloren ginge bei nur Refs: Ticket im PR, Lesbarkeit auf GitHub, das Archiv (Refs gelandeter Tickets loescht jaira snapshot), Bearbeiten im Editor, und git clone holt die Refs nicht mit.
+Empfehlung: Weg B in der Fassung vom 26.12. Geschrieben wird nur auf den Ref, die Datei ist ein Abzug. Das Archiv bleibt Datei. Fuer den lokalen Stand die Refs vertauscht, siehe Versuch T3.
+Hinweis zur CI: 'Datei gleich Ref' wird fast immer rot, denn der Ref laeuft nach dem Commit weiter (Notizen, Lanes). Pruefen laesst sich, ob die Datei ein Stand ist, den der Ref einmal hatte; das kann gitref.Had schon. Eine von Hand geaenderte Datei faellt damit auf, eine nur aeltere nicht.
