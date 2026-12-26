@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T18:06:28Z
+updated-at: 2026-12-26T18:13:48Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1081171
@@ -26,21 +26,29 @@ outcome-what: "Every text put into a ticket is stored with LF; entries old jaira
 outcome-why: "A CR inside a value ends the line for YAML: the next write then hit another field or was refused."
 outcome-resolves: "create, set, note, dod and the page store LF; an old ticket with CRs reads and changes without loss. Checked: unusual input (CRLF, CR, mixed, quotes, comments, CRLF files); concurrency and permissions untouched, writes go through the same lock; error paths: a refused write leaves the file as it was."
 executed-by: opus-5-6 medium
-review-summary: "none"
-review-gaps: none removed; the hand-made comment and trim code in repairCR gave way to scalarSourceLen
+review-summary: "Full review again (the last fix touches the parser). Every text that goes into a ticket - goal, context and other fields, lists, body, notes, checklist items - gets plain line breaks before it is stored. A ticket an older jaira wrote with a carriage return inside a head value is read with the line break it meant; the file keeps its own bytes until something is written, so the check for a file older than its ref still works. The YAML parser gets a copy without carriage returns, so its line numbers fit the file and a write hits the right field. The last round's fix-now is closed: a carriage return between a value and its comment is dropped, for bare and quoted values alike."
+review-gaps: |-
+  note: edge: core/ticket/frontmatter.go:341 repairCR - a hand-written "goal: one<CR><space>" with no comment keeps a space at the line end, and "jaira set goal=new" then exits 0 and stores "onew"; no jaira and no line end conversion writes such a line. Fix: drop rest when nothing follows, add the case "one<CR><space>" to TestATicketWrittenWithCarriageReturnsIsMended; A1TDTY closes it too
+  note: elsewhere: A1TDTY - the same wrong value without any CR: "assignee: berk " (space at the line end) becomes "bada" after "set assignee=ada"; there before this change
+  note: elsewhere: core/ticket/frontmatter.go SetScalar - a key with only a comment ("goal: # why") cannot be set, refused as not valid YAML, file untouched; there before this change; new ticket
+  note: elsewhere: core/ticket/body.go:40 NewBody - further lines of a --dod with several lines are not indented, so a proof lands between its first and second line; the same with plain LF, there before this change; new ticket
+  note: elsewhere: internal/tui/external.go:92 stores the body from the external editor as it comes, so an editor that saves CRLF leaves CRLF in the body; head and later writes are not harmed; there before this change
 test-verdict: "pass: affected packages green at 808f2b8b6 (RC=0: core/ticket merge refsync move gate milestone epic lane web, internal/cli wintrap, role check); internal/tui and the rest of core/role green at 5111da0d8; DoD 1-3 verified in the tree; 150000 random old-style texts read and change right; scratch board: old CR ticket, CRLF file, two writers, read-only folder; whole suite: not run yet"
 hunt-verdict: "pass: bughunt done at 808f2b8b6, 1 change (edge, hand-written line only, left as a note, falls away with A1TDTY), 1 pre-existing (filed, empty field with a comment)"
 round: 3
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: all three definition-of-done items hold in code, tests and a hand run; one small edge goes back as fix-now"
-review-round: 2
+review-verdict: "accept: all three definition-of-done items hold in code, tests and a hand run, and the last fix-now is closed; one hand-edit edge stays as a note. The whole suite was not run"
+review-round: 3
 review-verdict-gaps: |-
-  note: edge: fix-now: core/ticket/frontmatter.go:340 repairCR - class: a CR that only ends a bare value is taken as part of it when a comment follows; "goal: a<CR> # c" reads as "a" plus a line break and the next write stores that. Fix: trim the CR there too, leave the line alone when no CR is left in the value, and add the case to TestOtherCarriageReturnsStay
-  note: elsewhere: internal/tui/external.go:92 stores the text from the external editor as it comes, so an editor that saves CRLF leaves CRLF in the ticket body; the head and later writes are not harmed; there before this change
+  note: edge: core/ticket/frontmatter.go:341 repairCR - a hand-written "goal: one<CR><space>" with no comment keeps a space at the line end, and "jaira set goal=new" then exits 0 and stores "onew"; no jaira and no line end conversion writes such a line. Fix: drop rest when nothing follows, add the case "one<CR><space>" to TestATicketWrittenWithCarriageReturnsIsMended; A1TDTY closes it too
+  note: elsewhere: A1TDTY - the same wrong value without any CR: "assignee: berk " (space at the line end) becomes "bada" after "set assignee=ada"; there before this change
+  note: elsewhere: core/ticket/frontmatter.go SetScalar - a key with only a comment ("goal: # why") cannot be set, refused as not valid YAML, file untouched; there before this change; new ticket
+  note: elsewhere: core/ticket/body.go:40 NewBody - further lines of a --dod with several lines are not indented, so a proof lands between its first and second line; the same with plain LF, there before this change; new ticket
+  note: elsewhere: internal/tui/external.go:92 stores the body from the external editor as it comes, so an editor that saves CRLF leaves CRLF in the body; head and later writes are not harmed; there before this change
 review-check: |-
-  1. cd ~/projects/.worktrees/jaira-n74nrt && go build -o /tmp/jaira-n74nrt ./cmd/jaira && mkdir -p /tmp/n74nrt-board && cd /tmp/n74nrt-board && git init -q . && /tmp/jaira-n74nrt init - an empty test board is created
+  1. cd ~/projects/.worktrees/jaira-n74nrt && go build -o /tmp/jaira-n74nrt ./cmd/jaira && rm -rf /tmp/n74nrt-board && mkdir /tmp/n74nrt-board && cd /tmp/n74nrt-board && git init -q . && /tmp/jaira-n74nrt init - an empty test board is created
   2. /tmp/jaira-n74nrt create T --goal $'eins\r\nzwei' --context $'a\rb' --dod d --assignee al - it prints "Created" and a six-character id
   3. cat -A .jaira/tickets/*.md - goal and context stand on separate lines, and ^M appears nowhere
   4. /tmp/jaira-n74nrt set <id> assignee=berk - it prints "Updated" and no error
