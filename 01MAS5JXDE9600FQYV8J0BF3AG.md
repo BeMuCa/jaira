@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T14:55:02Z
+updated-at: 2026-12-26T14:58:53Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -91,3 +91,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 14:53 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:54 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:54 · Sascha** — waiting: bug hunt (background agent) since 14:54
+- **2026-12-26 14:58 · Sascha** — bughunt: change: blocker: internal/cli/workers.go:318 - class: a record whose ticket= is not the bare handle; spawn.sh takes a full 26-character id and writes it down as handed in, 'worker ls' shortens it to the handle, liveWorker compares it raw. Example: spawn.sh ... 01MASDNVCPBEPC4Z809J3AVMC3 worker is listed as 3AVMC3 working, but 'worker stop 3AVMC3' and 'logs' say 'started no worker' (exit 5) and 'worker start 3AVMC3' opens a second worker in the same worktree (exit 0). ran: scratch test on the worker_test.go stubs, both listed as working
