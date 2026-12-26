@@ -17,6 +17,7 @@ type fakeSource struct {
 	epics      []Epic
 	unassigned []Ticket
 	assigned   []string
+	open       []Ticket
 	err        error
 	// all is what the last Unassigned call was asked for.
 	all bool
@@ -68,6 +69,7 @@ func (f *fakeSource) SetEpic(name string, edit EpicEdit) error {
 	f.assigned = append(f.assigned, "="+name+"/"+*edit.Title)
 	return nil
 }
+func (f *fakeSource) Open() ([]Ticket, error)   { return f.open, f.err }
 func (f *fakeSource) Lanes() ([]Lane, error)    { return nil, f.err }
 func (f *fakeSource) Waiting() (Waiting, error) { return Waiting{Me: "ada"}, f.err }
 func (f *fakeSource) Ticket(id string) (TicketDetail, error) {
@@ -131,6 +133,25 @@ func TestEmptyListsAreArrays(t *testing.T) {
 	}
 	if got := do(t, h, "GET", "/api/epics", "").Body.String(); !strings.Contains(got, `"tickets":[]`) {
 		t.Fatalf("epics = %s", got)
+	}
+}
+
+// The open tickets have a path of their own beside the single ticket's.
+func TestOpenTickets(t *testing.T) {
+	src := &fakeSource{open: []Ticket{{ID: "B", Handle: "BBBBBB", Title: "loose", Lane: "todo"}}}
+	h := (&Server{Source: src}).Handler()
+	var got []Ticket
+	w := do(t, h, "GET", "/api/tickets", "")
+	if err := json.Unmarshal(w.Body.Bytes(), &got); w.Code != 200 || err != nil || len(got) != 1 || got[0].Lane != "todo" {
+		t.Fatalf("tickets: %d %s (%v)", w.Code, w.Body, err)
+	}
+	src.open = nil
+	if got := strings.TrimSpace(do(t, h, "GET", "/api/tickets", "").Body.String()); got != "[]" {
+		t.Fatalf("no open ticket = %s, want []", got)
+	}
+	src.err = errors.New("no board")
+	if w := do(t, h, "GET", "/api/tickets", ""); w.Code != 500 || !strings.Contains(w.Body.String(), "no board") {
+		t.Fatalf("a source that fails: %d %s", w.Code, w.Body)
 	}
 }
 

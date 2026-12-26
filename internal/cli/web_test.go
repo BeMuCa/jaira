@@ -207,6 +207,73 @@ func TestWebCreatesMovesRemovesAndOpens(t *testing.T) {
 	}
 }
 
+// The board tab lists every open ticket once: in an epic or in none, in a lane
+// this board does not have, on its ref only and in two files; what is finished
+// or filed away is not open.
+func TestWebListsEveryOpenTicketOnce(t *testing.T) {
+	ada, grace := twoBoards(t)
+	inEpic := createTicket(t, ada, "In an epic")
+	jsonOf(t, ada, "epic", "create", "magic-login", "--title", "Login")
+	jsonOf(t, ada, "epic", "add", "magic-login", inEpic)
+	strange := createTicket(t, ada, "In a lane nobody has")
+	twice := createTicket(t, ada, "In two files")
+	finished := createTicket(t, ada, "Finished")
+	filed := createTicket(t, ada, "Filed away")
+	onRef := createTicket(t, grace, "Only on its ref")
+	if out, err := runCLI(t, ada, "fetch"); err != nil {
+		t.Fatalf("fetch: %v\n%s", err, out)
+	}
+
+	g.dir = ada
+	s, err := openStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := func(id string) string {
+		if out, err := runCLI(t, ada, "pull", id); err != nil && !strings.Contains(out, "already") {
+			t.Fatalf("pull: %v\n%s", err, out)
+		}
+		tk, err := s.Load(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tk.Path
+	}
+	fileSays(t, path(strange), "no-such-lane", "2099-01-01T00:00:00Z")
+	fileSays(t, path(finished), "done", "2099-01-01T00:00:00Z")
+	path(filed)
+	fileAway(t, s, filed, filepath.Join(ticket.LogbookSubdir, "al-20261001"), "")
+	old := path(twice)
+	raw, err := os.ReadFile(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := strings.TrimSuffix(old, ".md") + "-again.md"
+	if err := os.WriteFile(second, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fileSays(t, old, "todo", "2098-01-01T00:00:00Z")
+	fileSays(t, second, "in-progress", "2099-01-01T00:00:00Z")
+
+	var open []web.Ticket
+	webGet(t, (&web.Server{Source: newWebSource(s, refs)}).Handler(), "/api/tickets", &open)
+	got := map[string]web.Ticket{}
+	for _, c := range open {
+		got[c.ID] = c
+	}
+	if len(open) != 4 || len(got) != 4 {
+		t.Fatalf("open = %+v; want 4 tickets, each once", open)
+	}
+	for id, want := range map[string]string{inEpic: "backlog", strange: "no-such-lane", twice: "in-progress", onRef: "backlog"} {
+		if got[id].Lane != want {
+			t.Errorf("%s is in %q, want %q", got[id].Title, got[id].Lane, want)
+		}
+	}
+	if got[onRef].Place != "ref" || got[strange].Place != "board" {
+		t.Errorf("places: %q and %q, want ref and board", got[onRef].Place, got[strange].Place)
+	}
+}
+
 // fileAway moves a board ticket's file to dir under .jaira, as filing it
 // does, with extra frontmatter lines put in before the closing delimiter.
 func fileAway(t *testing.T, s *ticket.Store, id, dir, extra string) {

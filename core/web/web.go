@@ -184,6 +184,8 @@ type Source interface {
 	// Unassigned is the open tickets in no epic; with all set, every ticket
 	// in no epic that ever was — finished, logged and archived ones too.
 	Unassigned(all bool) ([]Ticket, error)
+	// Open is every open ticket, in an epic or not, each once.
+	Open() ([]Ticket, error)
 	Ticket(id string) (TicketDetail, error)
 	Lanes() ([]Lane, error)
 	// Waiting is what waits for the person this command runs as.
@@ -325,6 +327,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/epics", s.handleEpics)
 	mux.HandleFunc("GET /api/unassigned", s.handleUnassigned)
+	mux.HandleFunc("GET /api/tickets", s.handleOpen)
 	mux.HandleFunc("GET /api/tickets/{id}", s.handleTicket)
 	mux.HandleFunc("GET /api/lanes", s.handleLanes)
 	mux.HandleFunc("POST /api/epics", s.handleCreateEpic)
@@ -444,6 +447,15 @@ func (s *Server) handleEpics(w http.ResponseWriter, _ *http.Request) {
 
 func (s *Server) handleUnassigned(w http.ResponseWriter, r *http.Request) {
 	tickets, err := s.Source.Unassigned(r.URL.Query().Get("all") == "1")
+	writeTickets(w, tickets, err)
+}
+
+func (s *Server) handleOpen(w http.ResponseWriter, _ *http.Request) {
+	tickets, err := s.Source.Open()
+	writeTickets(w, tickets, err)
+}
+
+func writeTickets(w http.ResponseWriter, tickets []Ticket, err error) {
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return

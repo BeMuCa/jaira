@@ -165,6 +165,33 @@ func (w *webSource) Unassigned(everything bool) ([]web.Ticket, error) {
 	return append(out, filed...), nil
 }
 
+// Open is every open ticket, whatever lane it says: one in a lane this board
+// does not have is still open, and the page must not drop it.
+func (w *webSource) Open() ([]web.Ticket, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	ix, all, err := boardIndex(w.s)
+	if err != nil {
+		return nil, err
+	}
+	who := coreidentity.People(w.s.Root)
+	var out []web.Ticket
+	for _, t := range oncePerTicket(all) {
+		if !ix.Satisfied(t.ID) {
+			out = append(out, card(t, boardPlace(t), who))
+		}
+	}
+	return out, nil
+}
+
+// boardPlace is where a ticket the board lists lies.
+func boardPlace(t *ticket.Ticket) link.Place {
+	if t.ReadOnly {
+		return link.PlaceRef
+	}
+	return link.PlaceBoard
+}
+
 // cards is every ticket this clone knows as the page lists it, by id: the
 // board and the refs from all, the logbook and the archive read here. A filed
 // ticket is read for its frontmatter only, as the link index reads it.
@@ -174,11 +201,7 @@ func (w *webSource) cards(all []*ticket.Ticket, ix *link.Index) map[string]web.T
 	// teammate's 'jaira people rename' arrives with any fetch in between.
 	who := coreidentity.People(w.s.Root)
 	for _, t := range all {
-		place := link.PlaceBoard
-		if t.ReadOnly {
-			place = link.PlaceRef
-		}
-		c := card(t, place, who)
+		c := card(t, boardPlace(t), who)
 		c.Done = ix.Satisfied(t.ID)
 		out[t.ID] = c
 	}
