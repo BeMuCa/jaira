@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T15:56:48Z
+updated-at: 2026-12-26T15:57:04Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -121,3 +121,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 15:56 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:56 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:56 · Sascha** — waiting: bug hunt round 3, over the change since c35038ebf (background agent) since 15:56
+- **2026-12-26 15:57 · Sascha** — seen for real: Claude Code ends an idle background session by itself (e5f254a3, idle since 14:32, by 16:10 without pid, state done); 'worker ls' says gone and a new start is allowed, as meant. My check 'worker start 6X5G3V' relied on it still running and so opened a real worker, t177 in Herdr; stopped with 'worker stop t177' within the minute, 6X5G3V stayed in signoff, no commit
