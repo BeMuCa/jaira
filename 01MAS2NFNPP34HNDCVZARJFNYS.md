@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:27:43Z
+updated-at: 2026-12-26T18:27:46Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -101,3 +101,4 @@ back-count: 1
 - **2026-12-26 18:25 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 18:27 · Sascha** — All four bughunt findings are fixed at their class: what lane files and boards say about themselves is named in the Summary and a ticket in an unreadable lane still counts as worked on (TestADamagedLaneIsNamedInTheSummary); bgrun waits for its child, so a long-running jaira web keeps no zombie (real binary: no defunct child after a sync); the cut goes by the journal line (TestEventsAreWhatAPersonAsksAbout); the tab tells an unread ticket list from an empty one and names what is missing from it (browser run with a slow list).
 - **2026-12-26 18:27 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 18:27 · Sascha** — critique, second pass: read only the answer to the four hunt findings; each is addressed at its class, nothing to add. optimize, second pass: nothing to remove.
