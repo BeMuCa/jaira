@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:38:09Z
+updated-at: 2026-12-26T15:38:13Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -93,3 +93,7 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 15:21 · Sascha** — waiting: betroffene Tests (core, cli, tui) ueber heavy, seit 15:21. Code, Tests, docs und notes stehen im Arbeitsbaum, noch nicht committet. core/inbox lief einmal ganz gruen. Alter Test TestAnAckedMessageDoesNotComeBackAfterPrune ist weg: der Fall (Haken nach 30 Tagen vergessen) steckt jetzt in TestAReplayedMessageIsNoNews.
 - **2026-12-26 15:31 · Sascha** — waiting: zweiter Testlauf (refsync ganz, cli und tui nur Nachrichten) seit 15:31. Der erste brach nach 10 Minuten ab, weil der Server voll war, nicht wegen eines Haengers; seitdem in Teilen und mit laengerer Frist.
 - **2026-12-26 15:37 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:38 · Sascha** — critique: core/inbox/box.go newKeyText, Receive und internal/cli/msg.go drucken 'jaira people trust %q': ein Name aus der Personenliste mit $() laeuft beim Einfuegen in die Shell; einfach quoten, an einer Stelle (inbox.TrustCommand)
+internal/tui/inbox.go mailbox baut die Box ein zweites Mal; refsync.Syncer.Mail gibt es dafuer schon
+core/inbox/box.go tip fragt per Typzusicherung nach Rev; Rev gehoert in das Interface Repo
+internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; eine Konstante in core/inbox
