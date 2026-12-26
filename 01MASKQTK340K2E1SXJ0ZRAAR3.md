@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:57:11Z
+updated-at: 2026-12-26T17:57:14Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1124295
@@ -33,11 +33,7 @@ round: 5
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: |-
-  note: edge: fix-now: core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte:62 - class: the page changes the draft while it is being sent, so the form is not emptied after a success; load() on coming back drops a tag or person no longer offered, the title stays, and on the computer itself a second press makes a second ticket; fix: call offeredOnly only while not busy, and once more after a failed send
-  note: edge: fix-now: core/web/ui/src/features/write-ticket/ui/AssigneeSelect.svelte:33 - class: a load error is never cleared; load() now runs at every return to the page, and one failed fetch when a phone wakes leaves its red text beside a working choice until something is picked; fix: keep the load error in its own variable and empty it after a good load, as unread in NewTicketForm does
-  note: limit: the number of a sent form is kept for 24 hours; a draft whose answer was lost and which is pressed again later than that makes a second ticket (docs/PHONE.md says "within a day")
-  note: limit: two tabs typing in the same second: the last letter typed wins
+review-gaps: "Runde 4 (fix-now): nichts zu entfernen"
 hunt-verdict: "pass: bughunt done at f25a5293e, 1 change (edge, kein Blocker, Notiz fuer Review und Person), 0 pre-existing"
 test-verdict: "pass: core/phone, core/web (-race), internal/cli Web|Command|Doc, wintrap, role und 157 Seitentests gruen; DoD 1-4 und 6 im Baum geprueft; Browserlauf mit virtuellem Face ID 21/21, darin verlorene Antwort, wiederholter Versand, zwei Tabs; ganze Suite: noch nicht gelaufen; DoD 5 (iPhone) fuer die Person"
 review-verdict: "accept: DoD 1-4 and 6 hold in code and tests, no blocker; two small edges go back once as fix-now; DoD 5 is the person's"
