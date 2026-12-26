@@ -1,7 +1,7 @@
 ---
 id: 01MAS5JXDE9600FQYV8J0BF3AG
 title: "jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter"
-status: optimize
+status: testing
 ready: true
 creator: Sascha
 goal: "Wer einen Worker braucht, sagt es jaira, und jaira weiss danach, wo er laeuft und wie es ihm geht, gleich ob er in Herdr oder ohne laeuft."
@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T15:56:05Z
+updated-at: 2026-12-26T15:56:10Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -119,3 +119,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 15:55 · Sascha** — all 4 findings of the hunt at c35038ebf fixed with tests (TestWorkerWaitsForADirectSpawn, TestWorkerNeverGuessesWhichOne, TestWorkerFindsWhatSpawnWasHandedAnyId). The cause of both double-start findings is gone rather than guarded: 'jaira worker start' now holds the same claim file every spawn.sh takes, named by the handle, one for worker and dispatch, and spawn.sh skips its own only when that command calls it. Found beside it and older: jaira reads no lanes in a repository whose path has [ ] * ? - filed as PSQ1H5; until then 'worker start --lane <lane>' refuses there, plain 'worker start' works.
 - **2026-12-26 15:55 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:56 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:56 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
