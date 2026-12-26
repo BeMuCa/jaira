@@ -1,7 +1,7 @@
 ---
 id: 01M9DDXBZQK4W0C3JZADXW8KMC
 title: "Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen"
-status: testing
+status: human
 ready: true
 creator: Berk
 assignee: Berk
@@ -24,7 +24,7 @@ commits:
   - 1cbe3e3c907f4d8622d2d186632af4533b16bce5
   - 45b392cfbe8c14ca6e279afb376cba7f4c491dcd
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:43:44Z
+updated-at: 2026-12-26T17:43:47Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -40,7 +40,7 @@ round: 4
 back-from: testing
 back-by: lane
 back-count: 3
-question: ""
+question: "The last bug hunt found one more blocker, and only for people without a usable git user.name (none, or like 'Doe, Jane'): if they pick a name already on the people list and answer 'yes, that is me', jaira refuses and asks again on every start ('-' or setting a git user.name ends it; nothing wrong is written). 1. (Recommended) Accept that as a limit now and fix it in a follow-up ticket: say 'set a git user.name first' and remember that it asked. 2. Send it back for that fix before it goes into the PR. Smaller edges, in the notes: some messages do not name the missing git name; invisible characters inside a name are allowed."
 review-check: |-
   1. In the worktree of feat/xw8kmc: go build -o /tmp/jaira-xw8 ./cmd/jaira
   2. Throwaway board: mkdir -p /tmp/xw8/home && cd /tmp/xw8 && git init -q --bare r.git && git clone -q r.git repo && cd repo && git config user.name testgit && git config user.email t@example.test
