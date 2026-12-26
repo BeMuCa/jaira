@@ -1,0 +1,41 @@
+---
+id: 01MASKQKXFVKSH72Z4XPN74NRT
+title: Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
+status: backlog
+ready: false
+creator: Sascha
+goal: "Ein Ticket bleibt heil, egal mit welchen Zeilenenden ein Text hereinkommt."
+context: |-
+  Heute wird ein Ziel oder Kontext mit CRLF so geschrieben, wie es kommt. Jede spaetere Aenderung des Tickets scheitert dann oder schreibt in die falsche Zeile; gesehen: 'jaira pull' hinterliess 'assignee: ad2026-12-26T15:16:30Z'.
+  Stelle: core/ticket/frontmatter.go:319 und 717.
+  Schon in 0.7.1 so. Gefunden bei der Pruefung von CW2X0F; das Formular dort loest es nicht aus, 'jaira create --goal' und ein direkter POST schon.
+definition-of-done: "Texte mit CRLF oder einzelnem CR werden beim Schreiben auf LF gebracht; Test ueber create, set, note und den Web-Weg"
+tags:
+  - cli
+blocked-by: []
+related:
+  - 01M6H72T3VH4CJ4NJBBACW2X0F
+commits: []
+created-at: 2026-12-26T16:42:51Z
+updated-at: 2026-12-26T16:42:51Z
+---
+
+# Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
+
+## Definition of Done
+
+- [ ] Texte mit CRLF oder einzelnem CR werden beim Schreiben auf LF gebracht; Test ueber create, set, note und den Web-Weg
+- [ ] Ein schon so geschriebenes Ticket laesst sich lesen und aendern, ohne dass etwas verloren geht; Test
+- [ ] Release-Notiz unter core/release/notes/<ID>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
