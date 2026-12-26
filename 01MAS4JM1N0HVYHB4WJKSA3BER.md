@@ -25,12 +25,12 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:03:20Z
+updated-at: 2026-12-26T15:03:25Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
 claimed-at: 2026-12-26T14:58:55Z
-question: "Zwei Entscheidungen vor dem Bauen: (1) wann veroeffentlicht ein Rechner seinen Schluessel, (2) wird an einen neuen, unbestaetigten Schluessel schon verschluesselt? Optionen in der letzten Notiz."
+question: ""
 ---
 
 # jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref
