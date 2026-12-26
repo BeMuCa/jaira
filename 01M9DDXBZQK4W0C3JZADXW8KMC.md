@@ -21,7 +21,7 @@ related: []
 commits:
   - 9185f58425192d2058b553ac41ced0db62ee292c
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:21:34Z
+updated-at: 2026-12-26T17:21:52Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -29,6 +29,7 @@ executed-by: opus-5-6 medium
 outcome-what: "jaira, jaira board, jaira init und jaira web fragen einmal pro Rechner nach dem Namen; jaira whoami --set <name> setzt ihn. Er liegt in ~/.jaira/name und kommt in die people-Liste jedes Boards."
 outcome-why: "Bisher war der Name git user.name, bis jemand von Hand einen Alias eintrug."
 outcome-resolves: "Alle Punkte ausser den zwei 'seen by a person'. Geprueft: zwei Schreiber (people.Update wiederholt nach verlorenem Rennen), Fehlerpfade (offline, kein Remote, kein Board), ungewoehnliche Eingaben (TestClaim), Rechte (Seite nur auf diesem Rechner, nie die E-Mail)."
+review-summary: none
 ---
 
 # Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen
