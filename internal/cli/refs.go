@@ -142,6 +142,10 @@ func sendFile(y *refsync.Syncer, t *ticket.Ticket) error {
 	if sent, _, err := y.Repo.Read(t.ID); err == nil && bytes.Equal(sent, file) {
 		return nil
 	}
+	if y.Box.Refused(t.ID) != "" {
+		// That flush sent it, and somebody else had written first.
+		return fmt.Errorf("the write is %s: %w", outbox.Rejected, gitref.ErrRaceLost)
+	}
 	return errors.New("nothing was queued for this ticket")
 }
 

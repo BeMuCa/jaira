@@ -241,14 +241,9 @@ func AddItem(body string, sec Section, text string) (string, error) {
 
 	// After the last existing item, so order is the order they were added.
 	if len(idx) > 0 {
-		at := idx[len(idx)-1] + 1
-		// If the last item carries a proof line, the new item must land below
-		// it. Inserting between the item and its own evidence would leave the
-		// proof sitting directly under the new checkbox instead, and it would
-		// silently reattach to the wrong claim on the next parse.
-		if at < len(lines) && isProofLine(strings.TrimSpace(lines[at])) {
-			at++
-		}
+		// Below all of it: a new item between the last one and its second line,
+		// or its proof, would take that line for its own.
+		at := itemEnd(lines, idx[len(idx)-1])
 		out := append([]string{}, lines[:at]...)
 		out = append(out, "- [ ] "+text)
 		out = append(out, lines[at:]...)
@@ -288,6 +283,27 @@ func AddItem(body string, sec Section, text string) (string, error) {
 	return trimmed + "\n\n" + heading + "\n\n- [ ] " + text + "\n", nil
 }
 
+// itemEnd is the line behind the checklist item that starts at line n. As
+// markdown has it, what follows without a blank line belongs to the item, and
+// so does what is indented behind one; a heading or another list item does not.
+func itemEnd(lines []string, n int) int {
+	end := n + 1
+	for i := n + 1; i < len(lines); i++ {
+		line := strings.TrimSpace(lines[i])
+		if line == "" {
+			continue
+		}
+		_, box := parseCheckbox(line)
+		indented := lines[i][0] == ' ' || lines[i][0] == '\t'
+		bullet := strings.HasPrefix(line, "- ") || strings.HasPrefix(line, "* ") || strings.HasPrefix(line, "+ ")
+		if box || strings.HasPrefix(line, "#") || !indented && (bullet || i > end) {
+			break
+		}
+		end = i + 1
+	}
+	return end
+}
+
 // FillItems puts texts into a section of a template's body: in the place of its
 // placeholder items ("- [ ] <criterion>"), and behind the items it really
 // demands. The placeholders stay where there is nothing to put.
@@ -296,22 +312,22 @@ func FillItems(body string, sec Section, texts []string) (string, error) {
 		return body, nil
 	}
 	lines := strings.Split(body, "\n")
-	var placeholders []int
-	for _, n := range checklistLineIndexes(lines, sec) {
-		if it, _ := parseCheckbox(strings.TrimSpace(lines[n])); strings.HasPrefix(it.Text, "<") && strings.HasSuffix(it.Text, ">") {
-			placeholders = append(placeholders, n)
+	at := -1
+	for _, n := range slices.Backward(checklistLineIndexes(lines, sec)) {
+		end := itemEnd(lines, n)
+		it, _ := parseCheckbox(strings.TrimSpace(lines[n]))
+		last := strings.TrimSpace(lines[end-1])
+		if strings.HasPrefix(it.Text, "<") && strings.HasSuffix(last, ">") {
+			lines = slices.Delete(lines, n, end)
+			at = n
 		}
 	}
-	if len(placeholders) > 0 {
-		for _, n := range slices.Backward(placeholders[1:]) {
-			lines = slices.Delete(lines, n, n+1)
-		}
+	if at >= 0 {
 		items := make([]string, len(texts))
 		for i, text := range texts {
 			items[i] = "- [ ] " + strings.TrimSpace(text)
 		}
-		n := placeholders[0]
-		return strings.Join(slices.Replace(lines, n, n+1, items...), "\n"), nil
+		return strings.Join(slices.Insert(lines, at, items...), "\n"), nil
 	}
 	var err error
 	for _, text := range texts {

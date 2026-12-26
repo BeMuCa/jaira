@@ -110,8 +110,11 @@ func (w *webSource) create(in web.NewTicket) (c *madeTicket, warning string, err
 // not take, without the "the write is ..." around the reason.
 func unsent(why error) web.Sending {
 	why = cmp.Or(errors.Unwrap(why), why)
-	return web.Sending{Unsent: why.Error(), Push: why}
+	return web.Sending{Unsent: forPage(why), Push: why}
 }
+
+// forPage is err without the name of the package it comes from.
+func forPage(err error) string { return strings.TrimPrefix(err.Error(), "gitref: ") }
 
 // SetAssignee makes the change 'jaira set <id> assignee=<name>' makes. That
 // command wants the ticket as a file here; most open tickets are on their ref
@@ -198,7 +201,7 @@ func webRefusal(err error) error {
 	case errors.Is(err, ticket.ErrNotFound):
 		return fmt.Errorf("%w: %w", err, web.ErrNotFound)
 	case errors.Is(err, gitref.ErrDenied), errors.Is(err, gitref.ErrOffline), errors.Is(err, refsync.ErrRefused):
-		return fmt.Errorf("%w: %w", err, web.ErrRemote)
+		return fmt.Errorf("%s: %w", forPage(err), web.ErrRemote)
 	}
 	return err
 }

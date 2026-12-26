@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -333,7 +334,7 @@ func TestEveryDeniedWriteSaysWhy(t *testing.T) {
 	allow := refusePushes(t, ada, denial)
 	_, h := pageOn(t, ada)
 	for i := range 3 {
-		if c := createOn(t, h, wholeTicket); !strings.Contains(c.Unsent, denial) {
+		if c := createOn(t, h, wholeTicket); !strings.Contains(c.Unsent, denial) || strings.Contains(c.Unsent, "gitref") {
 			t.Errorf("ticket %d: unsent = %q; want the host's words", i+1, c.Unsent)
 		}
 	}
@@ -381,6 +382,38 @@ func TestTheAnswerToAnAssigneeIsAboutThatTicket(t *testing.T) {
 	}
 	if st := syncOn(t, h); st.PushError == "" {
 		t.Error("the sync record hides the write that is stuck")
+	}
+}
+
+// Another push of the page may send the write between its being queued and its
+// own push. Sent or lost, the answer is about this write.
+func TestAWriteAnotherFlushTookAlong(t *testing.T) {
+	ada, grace := twoBoards(t)
+	id := createTicket(t, ada, "shared")
+	if out, err := runAndSend(t, ada, "pull", id); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := runCLI(t, grace, "fetch"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	_, theirs := pageOn(t, grace)
+	src, _ := pageOn(t, ada)
+	write := func(who string) error {
+		tk, err := src.s.Mutate(id, func(t *ticket.Ticket) error { return t.Doc().SetScalar(ticket.FieldAssignee, who) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = src.push()
+		return sendFile(src.refs, tk)
+	}
+	if err := write("Linus"); err != nil {
+		t.Errorf("sent by the other push: %v", err)
+	}
+	if w := webDo(t, theirs, "PATCH", "/api/tickets/"+id, `{"assignee":"grace","was":"Linus"}`); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if err := write("ada"); !errors.Is(err, gitref.ErrRaceLost) {
+		t.Errorf("lost in the other push: %v; want a lost race", err)
 	}
 }
 
