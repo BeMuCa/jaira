@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:01:20Z
+updated-at: 2026-12-26T14:01:23Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -41,7 +41,8 @@ claimed-at: 2026-12-26T13:36:14Z
   proof: fieldChange in internal/cli/setfields.go, called by 'jaira set' and SetAssignee in internal/cli/web_write.go; TestThePageSetsTheAssignee
 - [x] Wird der Push abgelehnt (z.B. nur Leserecht), zeigt die Seite das lesbar an und das Ticket geht nicht verloren; Test mit einem Remote, das Push verweigert
   proof: TestARefusedPushKeepsTheNewTicket, TestAnAssigneeThatCannotBeWrittenSaysSo (remote with a refusing pre-receive hook); TestDenied (core/gitref); browser: new-refused-*.png
-- [ ] jaira web --help, docs/COMMANDS.md, eine Zeile in core/release/notes/<ID>.md
+- [x] jaira web --help, docs/COMMANDS.md, eine Zeile in core/release/notes/<ID>.md
+  proof: internal/cli/web.go (Long), docs/COMMANDS.md row 'jaira web', core/release/notes/CW2X0F.md
 - [ ] Bad input and rules, each with a test: several fields missing at once, a line break in title or DoD item, a lane that takes no new tickets, a ticket that is only on its ref, one whose assignee somebody changed meanwhile, a filed one, a request through --allow-host (refused, and the form says why)
 - [ ] seen by a person: in jaira web, Board > New ticket: write a ticket and assign it, then change the assignee in the opened ticket; on the phone the form says it only reads
 
