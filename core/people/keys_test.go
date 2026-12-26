@@ -3,6 +3,7 @@ package people
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -42,27 +43,32 @@ func TestKeyWordsAreNoNames(t *testing.T) {
 	}
 }
 
-// jaira lists a computer's git name by itself. That line is joined to a person by
-// alias and by rename; a line somebody gave a name of its own is not.
+// jaira lists a computer's git name by itself. An alias joins that line to a
+// person; a line somebody gave a name of its own is refused, and so is a rename.
 func TestALineOfKeysAloneCanBeJoined(t *testing.T) {
 	const a, b = KeyPrefix + "v1.a", KeyPrefix + "v1.b"
-	list := func() *List {
-		return &List{People: []Person{{Name: "alex", Keys: []string{b}}, {Name: "Sascha", Aliases: []string{"s"}, Keys: []string{a}}}}
+	l := &List{People: []Person{{Name: "alex", Keys: []string{b}}, {Name: "Sascha", Aliases: []string{"s"}, Keys: []string{a}}}}
+	if err := l.Rename("Sascha", "alex"); !errors.Is(err, ErrTaken) {
+		t.Errorf("a rename onto another line: %v, want ErrTaken", err)
 	}
-	for how, join := range map[string]func(l *List) error{
-		"alias":  func(l *List) error { _, err := l.Alias("s", "alex"); return err },
-		"rename": func(l *List) error { return l.Rename("Sascha", "alex") },
-	} {
-		l := list()
-		if err := join(l); err != nil {
-			t.Fatalf("%s: %v", how, err)
-		}
-		if p := l.Find("alex"); len(l.People) != 1 || !l.Same("alex", "Sascha") || !slices.Equal(p.Keys, []string{a, b}) {
-			t.Errorf("%s: %+v, want one person with both keys", how, l.People)
-		}
-	}
-	l := list()
 	if _, err := l.Alias("alex", "Sascha"); !errors.Is(err, ErrTaken) {
 		t.Errorf("a line with an alias was joined: %v", err)
+	}
+	if _, err := l.Alias("s", "alex"); err != nil {
+		t.Fatal(err)
+	}
+	if p := l.Find("alex"); len(l.People) != 1 || p.Name != "Sascha" || !slices.Equal(p.Keys, []string{a, b}) {
+		t.Errorf("%+v, want one person with both keys", l.People)
+	}
+}
+
+func TestFoldAgreesWithEqualFold(t *testing.T) {
+	names := []string{"sascha", "SASCHA", "\u017fascha", "Kai", "\u212aai", "\u03a3", "\u03c3", "\u03c2", "Stra\u00dfe", "strasse", "\u00c4", "\u00e4", "\u0130", "i", ""}
+	for _, x := range names {
+		for _, y := range names {
+			if (Fold(x) == Fold(y)) != strings.EqualFold(x, y) {
+				t.Errorf("%q and %q: Fold %v, EqualFold %v", x, y, Fold(x) == Fold(y), strings.EqualFold(x, y))
+			}
+		}
 	}
 }

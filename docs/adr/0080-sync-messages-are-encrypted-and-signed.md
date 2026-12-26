@@ -36,8 +36,9 @@ A signature of our own is needed.
    person gives a warning, and nothing is encrypted to it until somebody confirms it with
    `jaira people trust <name> <fingerprint>`. One exception: a key that an already known key of
    the same person has signed counts at once. Confirming your own second computer on the first
-   one makes that signature. A line that mixes keys first seen under two people counts as
-   unconfirmed as a whole.
+   one makes that signature. Each clone keeps, per name, the keys
+   that count for it. A key counts for a line of the people list only when every name on the
+   line that has keys has this one, so no edit of names hands anybody's messages on.
 4. **No key, no message.** Without a key of the recipient, nothing is sent and the command says
    what the recipient has to do. A machine publishes its key by itself, once per board, when the
    board is opened or `jaira inbox` or `jaira msg` runs, and says so in one line. It does so only

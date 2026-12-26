@@ -1004,17 +1004,65 @@ func TestAMessageToOneselfIsKeptOnce(t *testing.T) {
 	}
 }
 
-// A name whose person has no key that counts any more is free for the next.
-func TestANameOfNobodyWithKeysCanBeLearnedAgain(t *testing.T) {
-	m, err := ensureMachine(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	k := &known{Keys: map[string]string{}, Names: map[string]string{"grace": "gone"}}
-	p := &people.Person{Name: "grace", Keys: []string{m.key().Word}}
-	for range 2 {
-		if good, fresh := k.keysOf(p, false); len(good) != 1 || len(fresh) != 0 {
-			t.Fatalf("%d keys count and %d do not, want 1 and 0", len(good), len(fresh))
+// Whatever an edit of the people list does with names, a key counts for a name
+// only when it was first there, confirmed for it, or signed by one that counts.
+func TestNoEditOfNamesMakesAKeyCount(t *testing.T) {
+	keyOf := func() Key {
+		m, err := ensureMachine(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
 		}
+		return m.key()
+	}
+	ada, grace, mallory := keyOf(), keyOf(), keyOf()
+	line := func(name string, aliases []string, keys ...Key) *people.Person {
+		p := &people.Person{Name: name, Aliases: aliases}
+		for _, k := range keys {
+			p.Keys = append(p.Keys, k.Word)
+		}
+		return p
+	}
+	start := func() *known {
+		k := &known{keys: map[string][]string{}, own: ada.Word}
+		k.keysOf(line("ada", nil, ada), true)
+		k.keysOf(line("grace", []string{"gracie"}, grace), false)
+		return k
+	}
+	for name, c := range map[string]struct {
+		before func(k *known)
+		line   *people.Person
+		mine   bool
+	}{
+		"a key on her line":          {nil, line("grace", nil, grace, mallory), false},
+		"a line under her alias":     {nil, line("gracie", nil, mallory), false},
+		"a line in another spelling": {nil, line("GRACE", nil, mallory), false},
+		"her name as an alias":       {nil, line("mallory", []string{"grace"}, mallory), false},
+		"a renamed line":             {nil, line("hopper", []string{"grace"}, grace, mallory), false},
+		"a key beside mine":          {func(k *known) { k.keysOf(line("aaa", nil, ada), false) }, line("ada", nil, ada, mallory), true},
+		"a confirmed person's key": {func(k *known) {
+			k.keysOf(line("grace", []string{"gracie", "mallory"}, grace), false)
+			k.accept(line("mallory", nil, mallory), mallory)
+		}, line("grace", nil, grace, mallory), false},
+		"a confirmed person takes her name": {func(k *known) { k.accept(line("mallory", nil, mallory), mallory) }, line("mallory", []string{"grace"}, mallory), false},
+	} {
+		k := start()
+		if c.before != nil {
+			c.before(k)
+		}
+		for range 2 {
+			good, _ := k.keysOf(c.line, c.mine)
+			for _, g := range good {
+				if g.Word == mallory.Word {
+					t.Errorf("%s: the stranger's key counts", name)
+				}
+			}
+		}
+	}
+	k := start()
+	if good, _ := k.keysOf(line("hopper", []string{"grace", "new"}, grace), false); len(good) != 1 {
+		t.Error("her own key does not count after a rename and one more alias")
+	}
+	if good, _ := k.keysOf(line("new", nil, grace), false); len(good) != 1 {
+		t.Error("her own key does not count under the name she got")
 	}
 }

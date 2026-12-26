@@ -234,19 +234,23 @@ func (m *Model) sendChat() tea.Cmd {
 // shows in the conversation; one that did not keeps the line, to send again.
 func (m *Model) chatSent(msg chatSentMsg) {
 	m.chatSending = false
-	if msg.err != nil {
+	switch {
+	case msg.err != nil:
 		m.chatStatus = "not sent: " + inbox.Clean(msg.err.Error())
+	case len(msg.sent.Unconfirmed) > 0:
+		m.chatStatus = inbox.Clean(fmt.Sprintf("sent, but not to a new key of %s: confirm it with jaira people trust", msg.to))
+	default:
+		m.chatStatus = "sent"
+	}
+	if msg.sent.Published {
+		m.chatStatus += "; " + inbox.KeyPublished
+	}
+	if msg.err != nil {
 		return
 	}
-	if strings.TrimSpace(m.chatInput) == msg.text {
-		m.chatInput = "" // what was typed on while it was sent stays
-	}
-	m.chatStatus = "sent"
-	if msg.sent.Published {
-		m.chatStatus = "sent; " + inbox.KeyPublished
-	}
-	if n := len(msg.sent.Unconfirmed); n > 0 {
-		m.chatStatus = inbox.Clean(fmt.Sprintf("sent, but not to a new key of %s: confirm it with jaira people trust", msg.to))
+	// What was typed on while it was sent stays.
+	if rest, ok := strings.CutPrefix(strings.TrimLeft(m.chatInput, " \n"), msg.text); ok {
+		m.chatInput = strings.TrimLeft(rest, " \n")
 	}
 	m.loadChat()
 }

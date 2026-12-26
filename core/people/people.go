@@ -28,6 +28,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // Person is one human: the name jaira writes for them and every other name
@@ -275,10 +276,7 @@ func (l *List) Rename(old, to string) error {
 		return fmt.Errorf("%w: %q", ErrUnknown, old)
 	}
 	if other := l.Find(to); other != nil && other != p {
-		if !onlyKeys(other) {
-			return fmt.Errorf("%w: %q is a name of %s", ErrTaken, to, other.Name)
-		}
-		p = l.join(p, other)
+		return fmt.Errorf("%w: %q is a name of %s", ErrTaken, to, other.Name)
 	}
 	if p.Name == to {
 		return nil
@@ -323,6 +321,18 @@ func lessFold(a, b string) bool {
 		return la < lb
 	}
 	return a < b
+}
+
+// Fold is the one spelling of a name: two names are the same person's exactly
+// when their folds are equal, which is what strings.EqualFold says.
+func Fold(name string) string {
+	return strings.Map(func(r rune) rune {
+		least := r
+		for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+			least = min(least, f)
+		}
+		return least
+	}, name)
 }
 
 // onlyKeys says whether a line is no more than a name and its keys. jaira adds

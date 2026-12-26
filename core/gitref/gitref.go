@@ -33,6 +33,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -1038,6 +1039,9 @@ func (r *Repo) Landed(id string, branches []string) string {
 	return ""
 }
 
+// fetchTries bounds how often a fetch that met another one is redone.
+const fetchTries = 5
+
 // Fetch brings every ticket ref up to date in one roundtrip. The refspec is
 // explicit because the default one does not carry these refs — which is the
 // property that keeps them invisible to people who do not use jaira.
@@ -1052,7 +1056,18 @@ func (r *Repo) Fetch() error {
 	// would mean a board that shows a group nobody here has the file for, or
 	// a file naming tickets that have not arrived — either way a half-state
 	// somebody has to explain.
-	_, errb, err := r.run("", "fetch", "--quiet", "--prune", r.remote(), "+"+Root+"*:"+Root+"*")
+	var errb string
+	var err error
+	// Two fetches in one clone, the board's and a command's, race for the same
+	// refs, and git fails the one that finds a ref moved. The next try sees it
+	// where it is.
+	for try := range fetchTries {
+		_, errb, err = r.run("", "fetch", "--quiet", "--prune", r.remote(), "+"+Root+"*:"+Root+"*")
+		if err == nil || !strings.Contains(errb, "cannot lock ref") {
+			break
+		}
+		time.Sleep(time.Duration(try+1) * 50 * time.Millisecond)
+	}
 	if err != nil {
 		if errors.Is(err, ErrNoGit) {
 			return err

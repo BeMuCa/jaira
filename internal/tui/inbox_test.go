@@ -984,8 +984,8 @@ func TestTheChatKeepsItsPersonWhileTheListChanges(t *testing.T) {
 	sendTo(t, bob, me, "hello from bob")
 	take(t, m.refSync.Mail())
 	m.chatSent(chatSentMsg{to: "grace", text: "first"})
-	if len(m.chatPartners) != 2 || m.chatPartners[m.chatIdx] != inbox.Slug("grace") || m.chatInput != "first and more" {
-		t.Errorf("partner %d of %q, line %q; want grace and the line kept", m.chatIdx, m.chatPartners, m.chatInput)
+	if len(m.chatPartners) != 2 || m.chatPartners[m.chatIdx] != inbox.Slug("grace") || m.chatInput != "and more" {
+		t.Errorf("partner %d of %q, line %q; want grace and what was typed on", m.chatIdx, m.chatPartners, m.chatInput)
 	}
 	row := commsRowText(inbox.Entry{Kind: inbox.Message, ID: "01MAS4JM1N0HVYHB4WJKSA3BER", From: "grace", Text: "look"})
 	if !strings.Contains(row, "grace") || !strings.Contains(row, "look") {

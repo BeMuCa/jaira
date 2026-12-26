@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os/exec"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/gitref"
@@ -136,6 +137,29 @@ func TestTheBoardIsNamedTheSameByEveryURL(t *testing.T) {
 		}
 		if got := ada.Board(); got != want {
 			t.Errorf("%s: %q, want %q", url, got, want)
+		}
+	}
+}
+
+// The board and a command fetch in one clone at the same time. Neither fails for
+// it.
+func TestFetchesAtOnceInOneCloneAllSucceed(t *testing.T) {
+	ada, grace := twoClones(t)
+	lease := ""
+	for i := range 4 {
+		sha, err := ada.WriteInbox("grace", "ada", []byte(strings.Repeat("x\n", i+1)), lease)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lease = sha
+		errs := make(chan error)
+		for range 4 {
+			go func() { errs <- grace.Fetch() }()
+		}
+		for range 4 {
+			if err := <-errs; err != nil {
+				t.Errorf("round %d: %v", i, err)
+			}
 		}
 	}
 }

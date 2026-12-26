@@ -68,8 +68,10 @@ func newPeopleAliasCmd() *cobra.Command {
 name or any name they already have; a name nobody has yet starts a new person
 under it.
 
-A name that already means somebody else is refused with exit 3: two people
-are made one by 'jaira people rename', never by taking a name off one of them.`,
+A name that already means somebody else is refused with exit 3. One line is
+taken over: a name that stands there with message keys and no other name, which
+is what jaira lists by itself for a computer whose git name it does not know. Its
+keys count for others again once they confirm them.`,
 		Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			l, changed, err := updatePeople(func(l *people.List) (bool, error) {

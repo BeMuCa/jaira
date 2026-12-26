@@ -18,145 +18,102 @@ import (
 // repository's state directory.
 const KnownKeysFile = "known-keys.json"
 
-// known is that record. Whoever may push can edit the people list, so a key
-// counts only when this clone has seen it before, when a person confirmed it,
-// or when a key that counts has signed it.
+// known is that record: for each name, the words of the keys that count for it.
+// Whoever may push can edit the people list, so what a line says about who is who
+// proves nothing. A name keeps the keys it was first seen with, and gets another
+// only when a person confirms it or a key that counts has signed it.
 type known struct {
-	// Keys is each key word that counts, with the person it counts for: the name
-	// that person had when first seen, which stays when they are renamed.
-	Keys map[string]string `json:"keys"`
-	// Names is every name such a person has had, aliases too, with that same
-	// first name. A new line under one of them is no new person.
-	Names map[string]string `json:"names"`
-	own   string            // the word of this computer's key, "" when it has none
+	keys map[string][]string
+	own  string // the word of this computer's key, "" when it has none
 }
 
-func lower(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
+func lower(s string) string { return people.Fold(strings.TrimSpace(s)) }
 
-func namesOf(p *people.Person) map[string]bool {
-	names := map[string]bool{lower(p.Name): true}
+func namesOf(p *people.Person) []string {
+	names := []string{lower(p.Name)}
 	for _, a := range p.Aliases {
-		names[lower(a)] = true
+		names = append(names, lower(a))
 	}
 	return names
 }
 
-// withKeys is everybody some key counts for.
-func (k *known) withKeys() map[string]bool {
-	out := map[string]bool{}
-	for _, who := range k.Keys {
-		out[who] = true
-	}
-	return out
-}
-
-// knownAs lists the people with keys that the names of p stand for.
-func (k *known) knownAs(p *people.Person) []string {
-	withKeys := k.withKeys()
-	var out []string
-	for n := range namesOf(p) {
-		if who := k.Names[n]; withKeys[who] && !slices.Contains(out, who) {
-			out = append(out, who)
+// counts says whether key counts for all of p. Every name that has keys must have
+// this one: a line that gives a person one more name must not hand their messages
+// to somebody else, or somebody else's to them.
+func (k *known) counts(p *people.Person, key Key) bool {
+	some := false
+	for _, n := range namesOf(p) {
+		if words := k.keys[n]; slices.Contains(words, key.Word) {
+			some = true
+		} else if len(words) > 0 {
+			return false
 		}
 	}
-	return out
+	return some
 }
 
-// remember makes the names of p stand for who, but for those that stand for
-// somebody else with keys. Call it once a key counts for who.
-func (k *known) remember(p *people.Person, who string) {
-	withKeys := k.withKeys()
-	for n := range namesOf(p) {
-		if !withKeys[k.Names[n]] {
-			k.Names[n] = who
+// accept makes key count for every name of p.
+func (k *known) accept(p *people.Person, key Key) {
+	for _, n := range namesOf(p) {
+		if !slices.Contains(k.keys[n], key.Word) {
+			k.keys[n] = append(k.keys[n], key.Word)
 		}
 	}
+}
+
+// unseen says whether neither a name of p nor one of the keys was seen before.
+func (k *known) unseen(p *people.Person, all []Key) bool {
+	for _, n := range namesOf(p) {
+		if len(k.keys[n]) > 0 {
+			return false
+		}
+	}
+	for _, words := range k.keys {
+		if slices.ContainsFunc(all, func(key Key) bool { return slices.Contains(words, key.Word) }) {
+			return false
+		}
+	}
+	return true
 }
 
 // keysOf splits the keys on a person's line into the ones that count and the
 // ones nobody has confirmed. The first keys ever seen for a person count, and
 // are remembered here; mine says the person is this user.
-//
-// A line that mixes keys first seen under different people is somebody's edit
-// that made two people one, so none of its keys counts until a person says so.
 func (k *known) keysOf(p *people.Person, mine bool) (good, fresh []Key) {
-	if p == nil {
-		return nil, nil
-	}
 	var all []Key
-	foreign := false
-	at := k.knownAs(p)
 	for _, w := range p.Keys {
-		key, ok := parseKey(w)
-		if !ok {
-			continue
-		}
-		all = append(all, key)
-		if who := k.Keys[w]; who != "" && !slices.Contains(at, who) && w != k.own {
-			foreign = true
+		if key, ok := parseKey(w); ok {
+			all = append(all, key)
 		}
 	}
-	switch {
-	case len(all) == 0:
-		return nil, nil
-	case len(at) == 0 && !foreign:
-		for _, key := range all {
-			k.Keys[key.Word] = lower(p.Name)
-		}
-		k.remember(p, lower(p.Name))
-		return all, nil
-	case len(at) == 1:
-		k.remember(p, at[0])
-		for _, key := range all {
-			if k.Keys[key.Word] == at[0] || mine && key.Word == k.own {
-				good = append(good, key)
-			} else {
-				fresh = append(fresh, key)
-			}
-		}
-		// A key signed by one that counts counts too, and may sign the next.
-		for again := true; again; {
-			again = false
-			for i, key := range fresh {
-				if endorsed(key, p.Keys, good) {
-					k.Keys[key.Word] = at[0]
-					good, fresh = append(good, key), slices.Delete(fresh, i, i+1)
-					again = true
-					break
-				}
-			}
-		}
-		return good, fresh
-	}
+	first := k.unseen(p, all)
 	for _, key := range all {
-		if mine && key.Word == k.own {
+		switch {
+		case first || k.counts(p, key):
 			good = append(good, key)
-		} else {
+		default:
 			fresh = append(fresh, key)
 		}
 	}
-	return good, fresh
-}
-
-// confirm makes key count for p, on a person's word. Keys that counted for p
-// stay; in a line that mixed two people only the confirmed key counts.
-func (k *known) confirm(p *people.Person, key Key) {
-	at := k.knownAs(p)
-	if len(at) == 1 {
-		k.Keys[key.Word] = at[0]
-		k.remember(p, at[0])
-		return
-	}
-	for w, who := range k.Keys {
-		if slices.Contains(at, who) {
-			delete(k.Keys, w)
+	// A key signed by one that counts counts too, and may sign the next.
+	for again := true; again; {
+		again = false
+		for i, key := range fresh {
+			if endorsed(key, p.Keys, good) {
+				good, fresh = append(good, key), slices.Delete(fresh, i, i+1)
+				again = true
+				break
+			}
 		}
 	}
-	who := lower(p.Name)
-	k.Keys[key.Word] = who
-	for n := range namesOf(p) {
-		k.Names[n] = who
+	for _, key := range good {
+		k.accept(p, key) // for a name the line has only now, too
 	}
+	// This computer's own key needs nobody's word on its user's line.
+	if i := slices.IndexFunc(fresh, func(key Key) bool { return mine && key.Word == k.own }); i >= 0 {
+		good, fresh = append(good, fresh[i]), slices.Delete(fresh, i, i+1)
+	}
+	return good, fresh
 }
 
 // withKnown runs fn on the record under its lock and writes back what changed.
@@ -172,17 +129,14 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 		return err
 	}
 	defer unlock()
-	k := &known{}
+	k := &known{keys: map[string][]string{}}
 	raw, err := ticket.ReadAtomic(path)
 	if err == nil {
-		if err := json.Unmarshal(raw, k); err != nil || k.Keys == nil || k.Names == nil {
+		if err := json.Unmarshal(raw, &k.keys); err != nil || k.keys == nil {
 			return fmt.Errorf("%s does not parse; repair it, or delete it to trust the keys on the people list as they are now", path)
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
-	}
-	if k.Keys == nil {
-		k.Keys, k.Names = map[string]string{}, map[string]string{}
 	}
 	switch m, err := loadMachine(b.Home); {
 	case err == nil:
@@ -193,7 +147,7 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 	if err := fn(k); err != nil {
 		return err
 	}
-	next, err := json.MarshalIndent(k, "", "  ")
+	next, err := json.MarshalIndent(k.keys, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -296,12 +250,8 @@ func (b *Box) publishKey(l *people.List) (bool, error) {
 		}
 	}
 	return wrote, b.withKnown(func(k *known) error {
-		if p := l.Find(me); p != nil && k.Keys[word] == "" {
-			if at := k.knownAs(p); len(at) <= 1 {
-				who := append(at, lower(p.Name))[0]
-				k.Keys[word] = who
-				k.remember(p, who)
-			}
+		if p := l.Find(me); p != nil {
+			k.accept(p, m.key())
 		}
 		return nil
 	})
@@ -368,7 +318,7 @@ func (b *Box) Confirm(name, fingerprint string) (signed bool, err error) {
 	if key.Word == "" {
 		return false, fmt.Errorf("%w: %s, on the line of %s", ErrNoSuchKey, fingerprint, p.Name)
 	}
-	if err := b.withKnown(func(k *known) error { k.confirm(p, key); return nil }); err != nil {
+	if err := b.withKnown(func(k *known) error { k.accept(p, key); return nil }); err != nil {
 		return false, err
 	}
 	if err := drop(b.Dir, func(e Entry) bool { return e.Kind == NewKey && e.Key == newKeyEntry(p.Name, key) }); err != nil {

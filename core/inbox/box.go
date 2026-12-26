@@ -276,7 +276,11 @@ func (b *Box) Receive() (*Received, error) {
 	for i := range l.People {
 		name := l.People[i].Name
 		for _, k := range r.fresh[lower(name)] {
-			got.Entries = append(got.Entries, Entry{Key: newKeyEntry(name, k), Kind: NewKey, From: name, At: b.now().UTC(), Text: newKeyText(name, k, b.isMine(l, name))})
+			who := name
+			if a := l.People[i].Aliases; len(a) > 0 {
+				who += " (also " + strings.Join(a, ", ") + ")"
+			}
+			got.Entries = append(got.Entries, Entry{Key: newKeyEntry(name, k), Kind: NewKey, From: name, At: b.now().UTC(), Text: newKeyText(name, who, k, b.isMine(l, name))})
 		}
 	}
 	if got.pairs, err = b.pairs(); err != nil || len(got.pairs) == 0 {
@@ -391,8 +395,8 @@ func isAre(n int) string {
 }
 
 // badEntry is one entry for all the messages of an inbox with the same fault, so
-// a ref full of rubbish is one row. The newest of keys names it: it comes back
-// for another message, not when an older one leaves the ref.
+// a ref full of rubbish is one row. The newest of keys names it, so it comes back
+// for another message, and also when the newest leaves the ref before the others.
 func badEntry(kind Kind, fault string, p pairRef, sender, text string, keys []string) Entry {
 	return Entry{Key: fmt.Sprintf("%s:%s/%s:%s:%s", kind, p.to, p.from, fault, nameOf(keys[len(keys)-1])), Kind: kind, From: sender, At: time.Now().UTC(), Text: text}
 }
@@ -414,12 +418,12 @@ func TrustCommand(name, fingerprint string) string {
 // the people list, which it does unasked.
 const KeyPublished = "this computer's message key is on the people list now, so others can write to you ('jaira msg')"
 
-func newKeyText(name string, k Key, mine bool) string {
+func newKeyText(name, who string, k Key, mine bool) string {
 	run := TrustCommand(name, k.Fingerprint())
 	if mine {
 		return fmt.Sprintf("a new key %s stands under your own name. If it is another computer of yours, run here: %s. Until then nothing is encrypted to it.", k.Fingerprint(), run)
 	}
-	return fmt.Sprintf("%s has a new key %s. Ask them another way whether it is theirs, then run: %s. Until then nothing is encrypted to it.", name, k.Fingerprint(), run)
+	return fmt.Sprintf("%s has a new key %s. Ask them another way whether it is theirs, then run: %s. Until then nothing is encrypted to it.", who, k.Fingerprint(), run)
 }
 
 // over says whether an earlier entry about messages no longer holds: the key is
