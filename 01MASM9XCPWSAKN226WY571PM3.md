@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:34:34Z
+updated-at: 2026-12-26T17:38:37Z
 updated-by: Berk
 claimed-by: GFSJHW-1614456
 claimed-at: 2026-12-26T17:29:10Z
@@ -46,6 +46,7 @@ review-verdict-gaps: |-
   note: limit: a question or acceptance still open 30 days after it was looked at counts as new once more; decided on the ticket, it keeps the read marks bounded
   note: elsewhere: internal/tui/inbox.go commsIdx - the notification cursor is a list index, so an entry that arrives above it while Comms is open moves the selection, and x or enter then act on another row; there before this ticket, new ticket
 review-check: "1. cd ~/code/X_General/jaira-571PM3 && go run ./cmd/jaira board  2. look top right: Notifications n and Chat n, each with its own number, highlighted when above zero  3. press i: the list has headings by kind with a count, what needs you first, and unseen rows say new  4. press esc: Notifications is 0, Chat is unchanged  5. press i, then C, then enter on a person with 'n new': the number beside the name goes, and after esc esc Chat is lower by exactly that number  6. press q and start again as in step 1: both numbers are as you left them"
+stop-after-fix: "true"
 ---
 
 # Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert
