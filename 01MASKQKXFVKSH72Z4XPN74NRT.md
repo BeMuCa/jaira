@@ -1,7 +1,7 @@
 ---
 id: 01MASKQKXFVKSH72Z4XPN74NRT
 title: Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
-status: optimize
+status: testing
 ready: true
 creator: Sascha
 goal: "Ein Ticket bleibt heil, egal mit welchen Zeilenenden ein Text hereinkommt."
@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:11:31Z
+updated-at: 2026-12-26T17:11:36Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -74,3 +74,4 @@ back-count: 1
 - **2026-12-26 17:11 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:11 · Sascha** — critique round 2: both findings answered, nothing new. optimize round 2: nothing to remove.
 - **2026-12-26 17:11 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:11 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
