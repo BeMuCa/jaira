@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:11:48Z
+updated-at: 2026-12-26T17:11:51Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-26T16:53:49Z
@@ -30,6 +30,7 @@ outcome-why: "The single @ n did not say whether a notification or a chat had co
 outcome-resolves: "Counters apart and by name: TestTheHeadCountsNotificationsAndChatApart. Drops on opening, survives a restart, rises again: TestOpeningTheNotificationsLowersTheirCounterOnly, TestOpeningAConversationLowersTheChatCounterByItsMessages. Sections: TestTheNotificationListIsInSectionsByKind. Checked: two writers, a failed write (warning, stays unread), unknown kind, several names of one person. Open for a person: item 8."
 review-summary: none
 review-gaps: "read keys copied with maps.Copy instead of a loop, two comments rewrapped; commsBlockAt(sep) went with its only use; nothing else to remove"
+test-verdict: "pass: core/inbox, internal/tui, internal/cli, core/release green, vet also for windows; items 1-7 and 9 checked in the tree; on a throwaway board (120x32): head Notifications 3 Chat 3, after i 0 and 3, after opening grace Chat 1, same after a restart, a new message raises Chat; with the state directory read-only the counters stay at 3 and 3 and nothing is written; a fetch and a board writing at once lose nothing (TestMarkReadBesideARecordLosesNothing). Left for the person: item 8. Whole suite not run (tests: affected)"
 ---
 
 # Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert
