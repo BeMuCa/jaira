@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:59:09Z
+updated-at: 2026-12-26T16:33:07Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
@@ -87,7 +87,8 @@ given-back: 0 before round 6
   proof: internal/cli/web.go (Long), docs/COMMANDS.md row 'jaira web', core/release/notes/CW2X0F.md
 - [x] Bad input and rules, each with a test: several fields missing at once, a line break in title or DoD item, a lane that takes no new tickets, a ticket that is only on its ref, one whose assignee somebody changed meanwhile, a filed one, a request through --allow-host (refused, and the form says why)
   proof: TestANewTicketNamesEveryFieldItMisses, TestThePageKeepsTheRuleForNewTickets, TestThePageSetsTheAssignee, TestAllowHostReadsAndNeverWrites, TestTheFormSaysWhereItOnlyReads
-- [ ] seen by a person: in jaira web, Board > New ticket: write a ticket and assign it, then change the assignee in the opened ticket; on the phone the form says it only reads
+- [-] seen by a person: in jaira web, Board > New ticket: write a ticket and assign it, then change the assignee in the opened ticket; on the phone the form says it only reads
+  proof: nicht von einer Person angesehen; Alex hat die Abnahme am 2026-12-26 dem Teamlead uebertragen ('можешь все принять')
 
 ## Options
 
