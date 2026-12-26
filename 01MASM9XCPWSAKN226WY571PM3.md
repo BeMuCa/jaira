@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:07:24Z
+updated-at: 2026-12-26T17:07:26Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-26T16:53:49Z
@@ -59,7 +59,7 @@ executed-by: opus-5-6 medium
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 - [x] core/inbox: Read keys in the state file, MarkRead under the lock, pruned with their entry; test
-- [ ] core/inbox: one section per kind, those that need an action first; test over all kinds
+- [x] core/inbox: one section per kind, those that need an action first; test over all kinds
 - [ ] tui: unread counts for notifications and per chat person, marked on showing the tab and on opening the conversation; tests
 - [ ] tui: head with two counters and a short form; sections and 'new' in the list, count beside the person in Chat; tests
 - [ ] help, README, docs, release note
