@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:31:21Z
+updated-at: 2026-12-26T14:32:01Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3137136
@@ -115,3 +115,4 @@ given-back: 0 before round 2
 - **2026-12-26 14:31 · Sascha** — review: tests run: go test ./core/release ./internal/wintrap; ./core/role TestEveryInstalledFileIsAShippedVersion; ./internal/cli -run 'Hint|Update|Nudge|Stale|Refresh|Worktree|DryRun'; -race on the HintToday tests; vet - all green. With the old comparison the time zone test fails (8 hints in 8 turns). Real builds 9.9.8/9.9.9: 2 hints in 8 commands taking turns between two zones. Not run: whole suite, Windows
 - **2026-12-26 14:31 · Sascha** — review: done at ffad0291d
 - **2026-12-26 14:31 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:32 · Sascha** — report: the 'jaira update' hint comes once per local day for all worktrees of a repository; --json, --background and --dry-run neither print nor use it up | signoff, context 207k of 1000k, cache warm 60 min | open: whole suite not run yet, Windows not run; two edges and one limit in review-gaps for the person; AGENTS.md/CLAUDE.md uncommitted here, rewritten by the installed jaira 0.7.1
