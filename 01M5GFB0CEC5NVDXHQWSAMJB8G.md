@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:24Z
-updated-at: 2026-12-26T12:15:30Z
+updated-at: 2026-12-26T16:22:23Z
 updated-by: Sascha
 claimed-by: fable-amjb8g
 claimed-at: 2026-11-30T22:37:23Z
@@ -63,3 +63,4 @@ Nicht geprueft: reftable, natives Windows, WSL auf /mnt/c, CPU-Kosten des Ticks,
 Vorschlag Teamlead, noch nicht bestaetigt: die Datei ist nur ein Abzug, jaira schreibt sie aus dem Ref beim Commit; niemand schreibt in sie; die CI vergleicht sie mit dem Ref.
 - **2026-12-26 12:15 · Sascha** — decision (Alex 2026-12-26): der Vorschlag vom selben Tag gilt, die Datei ist ein Abzug aus dem Ref. Er ersetzt die Regel vom 22.12., nach der die Datei erst ab signoff entsteht. Die Folge-Tickets T1 bis T7 sind danach zu schneiden; zuerst der Versuch T3 (lokaler Ref sofort, alte Versionen). Berks Zustimmung steht noch aus.
 - **2026-12-26 12:15 · Sascha** — decision (Alex 2026-12-26): KIs sollen sich auch ohne Ticket Nachrichten schicken koennen, lokal und zwischen Rechnern, ueber einen Ref statt ueber Dateien. Grundlage ist WQNRQN.
+- **2026-12-26 16:22 · Sascha** — Teamlead 2026-12-26: Auftrag an den Worker. 1) Nur der Versuch T3, in Wegwerf-Repos, nie gegen das echte Remote: der lokale Ref bewegt sich sofort, der bestaetigte Stand liegt auf einem zweiten Ref; was tun jaira 0.6.16, 0.7.0 und 0.7.2 auf demselben Board, pushen sie falsch oder geht etwas verloren? Ergebnis mit Zahlen und Befehlen ans Ticket. 2) Danach die Folge-Tickets T1 bis T7 nach der Entscheidung vom 26.12. neu schneiden und als Vorschlag ans Ticket schreiben; anlegen erst nach dem Ja der Person. Kein Produktcode auf dem Branch. Berks Zustimmung zu Weg B fehlt noch.
