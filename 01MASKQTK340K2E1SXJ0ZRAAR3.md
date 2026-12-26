@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:37:26Z
+updated-at: 2026-12-26T17:42:12Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3655125
@@ -84,3 +84,4 @@ core/web/phone.go:18 errPhoneOnly sagt 'decides about tickets', der Pfad schreib
 - **2026-12-26 17:37 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:37 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:37 · Sascha** — waiting: bug hunt round 2 (subagent) since 17:37
+- **2026-12-26 17:42 · Sascha** — bughunt: change: blocker: core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte:80 (catch/finally of submit; the skipped news is takeOver, :47) - class: what another tab writes while this one sends (busy, up to 60 s) is skipped and, when the send fails, never read again: load() on coming back is skipped too while busy; the next change of this tab's older draft then goes over it and the text typed elsewhere is lost, in the store and in the other tab; example: tab B took over A's draft, A sends, B types a goal, A's send fails: with kind 'unclear' draft.id = newId() (:94) overwrites it at once, without a key pressed; with a lost connection the next letter in A does. After a success takeOver does run (:78), only the failure path lacks it; ran: jaira web built from 001bf765f, headless Chromium, two tabs, A's POST held and then failed (409 unclear / connection reset, both injected): the goal typed in B is stored before, empty in the store and in B's form after, both cases
