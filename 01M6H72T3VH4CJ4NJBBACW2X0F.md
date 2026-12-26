@@ -23,7 +23,7 @@ related: []
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T13:39:37Z
+updated-at: 2026-12-26T13:39:41Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -55,6 +55,7 @@ claimed-at: 2026-12-26T13:36:14Z
 - [ ] core/web: GET /api/form, POST /api/tickets, PATCH assignee; internal/cli source; tests
 - [ ] UI: tab New ticket, assignee choice in the opened ticket
 - [ ] help, COMMANDS.md, README, PHONE.md, release note, dist
+- [ ] browser run at 390 and 1440 px, light and dark
 
 ## Progress
 - **2026-12-26 13:35 · Sascha** — Sascha took this ticket over from Berk
