@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:03:44Z
+updated-at: 2026-12-26T14:06:31Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2497230
@@ -30,6 +30,7 @@ outcome-why: "Every new worktree lacks the stamp, so nearly every agent got the 
 outcome-resolves: "One mark per day in the state directory all worktrees share (release.HintToday), taken with O_EXCL."
 review-summary: none
 review-gaps: "none removed. Looked for an existing once-a-day mark: bgrun.Task (core/bgrun) reads then writes, so two processes at once would both speak; HintToday needs O_EXCL. Left: one 'git rev-parse' (RepoStateDir) per command in a tree where 'jaira update' has not run, the price of a mark all worktrees share; none under --json."
+test-verdict: "pass: build, vet and affected tests with -race green (RC=0), whole suite: not run yet; DoD 1-6 verified; real binary on two worktrees: 20 commands at once gave 1 hint, 0 later that day, 1 again next day, 0 after 'jaira update'; --json and --background give none and leave it; unwritable state dir: hint still comes, exit 0"
 ---
 
 # Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen
