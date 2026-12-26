@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T11:55:11Z
+updated-at: 2026-12-26T12:08:08Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -38,7 +38,8 @@ executed-by: opus-5-6 medium
 - [ ] Ein Befehl schreibt eine Zeile mit Zeit, Art (fertig, entschieden, haengt, jetzt, als Naechstes) und Ticketnummer ins Journal des Projekts; alle Worktrees eines Repositorys teilen sich eines; Test
 - [ ] Ein Befehl liest das Journal seit einem Zeitpunkt, als Text und mit --json; Test
 - [ ] Lane-Wechsel, gemergte PRs und Releases stehen ohne Zutun eines Modells darin; Test (decision Alex 2026-12-26)
-- [ ] Das Journal liegt nur unter ~/.jaira, nie in git oder auf einem Ref; Test (decision Alex 2026-12-26)
+- [x] Das Journal liegt nur unter ~/.jaira, nie in git oder auf einem Ref; Test (decision Alex 2026-12-26)
+  proof: core/refsync/journal_test.go TestJournalLeavesGitAlone (Refs, Arbeitsbaum, Remote unveraendert; ohne Home ErrNoHome); core/journal/journal.go Of
 - [ ] Rolle jaira-teamlead: schreibt die Zeile nach jedem Schritt; auf die Frage nach dem Stand liest sie zuerst das Journal und prueft nur nach, was sich geaendert haben kann
 - [ ] Release-Notiz unter core/release/notes/<ID>.md
 - [ ] Neben dem Journal gibt es eine kurze Zusammenfassung, die der Teamlead umschreiben darf, damit sie sich gut liest; das Journal selbst wird nur ergaenzt; Test (decision Alex 2026-12-26)
