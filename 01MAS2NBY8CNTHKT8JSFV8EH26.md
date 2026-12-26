@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:47:01Z
+updated-at: 2026-12-26T12:47:05Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -109,3 +109,4 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 - **2026-12-26 12:46 · Sascha** — bughunt: change: blocker: core/journal/summary.go:223 - class: read-modify-write whose version check cannot see a second writer at the same state: Seen counts journal lines, and writing a summary adds none; example: two sessions both read seen 2, B writes "waiting" with a question for the person, A writes "working" with --seen 2: exit 0, the question is gone, although help and COMMANDS.md promise a refusal when somebody wrote a newer summary since. ran: two "jaira journal summary write --seen 2" in a row (both exit 0, the second stands)
 - **2026-12-26 12:46 · Sascha** — bughunt: change: core/journal/journal.go:162 - class: one entry that cannot be encoded blocks the whole journal, for ever: append fails, refs.json does not move on, every later read tries the same ref again; example: a ref whose updated-at is 9999-12-31T23:59:59-12:00 (year 10000 in UTC): "jaira journal" exits 1 with "year outside of range", lane changes of all other tickets are no longer recorded and "jaira fetch" says nothing. Edge: needs a broken or hostile date on a ref. ran: such a ref pushed, jaira fetch, jaira journal (exit 1)
 - **2026-12-26 12:47 · Sascha** — bughunt: change: core/journal/journal.go:163,273 - class: text from a ref printed to the terminal uncleaned: Text, By and Ref pass OneLine, From and To do not; example: status: "\e]0;PWN\a\e[31mdone" on a ref reaches the terminal as escape codes in "jaira journal" and "journal summary". Edge: needs push rights to the board, and jaira list prints the same today. ran: such a ref pushed, jaira journal | cat -v (raw ESC)
+- **2026-12-26 12:47 · Sascha** — bughunt: change: internal/cli/pr.go:139 - class: tickets List() leaves out are no longer known handles: rejected ones that live only on their ref (or a file here that carries a rejection); the lookup through LoadAnywhere before this change found them, RejectedOffBoard() has them; example: a merged pull request naming a rejected and an open ticket is journalled with the open one only, for good (a pull request is written once), and "jaira pr" uses the same function (that half: read). Edge: only a label is missing. ran: jaira journal sync with a faked gh answer; jaira show still finds the rejected ticket
