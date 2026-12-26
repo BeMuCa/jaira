@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:42:28Z
+updated-at: 2026-12-26T15:42:31Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
@@ -173,3 +173,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 15:37 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:37 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:42 · Sascha** — bughunt: change: internal/cli/web_write.go:39 - class: a board name in .jaira/template.md that does not resolve (deleted, mistyped, malformed) fails all of GET /api/form, which also feeds the assignee select of every ticket; example: "board: gone" in the template: /api/form answers 500, so AssigneeSelect.svelte:46 shows plain text and an error instead of the select, while PATCH assignee itself still answers 200. Before 2aad9bde2 the form did not read the template. Creating is refused anyway (400, same reason); only assigning is lost without need; ran: scratch test through go test -overlay, GET /api/form 200 before the template, 500 after, PATCH 200
+- **2026-12-26 15:42 · Sascha** — bughunt: change: core/ticket/checklist.go:306 - class: a checklist item with a further line that starts with # (shell comment, #123, heading) is not kept whole: itemEnd stops at that line, indented or not, so the next item lands inside it and takes the rest; example: AddItem "run it:\n# make\nand see", then "b" gives "- [ ] run it:", "- [ ] b", "  # make", "  and see". Reached by jaira dod/plan --add and by create --dod on a board with a template; the web form refuses line breaks. No text is lost, it stands under the wrong item. Marked change because itemEnd is from 71540f65b; the older AddItem split such items too; ran: scratch test through go test -overlay ./core/ticket
