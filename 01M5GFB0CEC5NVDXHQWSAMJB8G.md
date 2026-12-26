@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:24Z
-updated-at: 2026-12-26T16:46:01Z
+updated-at: 2026-12-26T16:46:05Z
 updated-by: Sascha
 claimed-by: NVV6MG-1845159
 claimed-at: 2026-12-26T16:23:04Z
@@ -35,7 +35,8 @@ claimed-at: 2026-12-26T16:23:04Z
 - [x] Entscheidungsnotiz: was Dateien im Repo leisten, was nur-Refs leistet, was dabei verloren ginge, mit Empfehlung
   proof: Notiz 'Entscheidungsnotiz (DoD 1)' vom 2026-12-26 auf diesem Ticket
 - [ ] Falls nur-Refs: Folge-Tickets fuer Migration, PR-Ansicht des Tickets und Lesbarkeit auf GitHub angelegt
-- [ ] Entschieden: geschrieben wird nur auf den Ref; die Datei im Repo ist ein Abzug, den jaira beim Commit aus dem Ref erzeugt, niemand schreibt in sie, und die CI vergleicht sie mit dem Ref (decision Alex 2026-12-26)
+- [x] Entschieden: geschrieben wird nur auf den Ref; die Datei im Repo ist ein Abzug, den jaira beim Commit aus dem Ref erzeugt, niemand schreibt in sie, und die CI vergleicht sie mit dem Ref (decision Alex 2026-12-26)
+  proof: decision-Notiz Alex 2026-12-26 12:15 auf diesem Ticket
 
 ## Options
 
