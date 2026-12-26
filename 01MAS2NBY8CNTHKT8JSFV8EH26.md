@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T13:07:21Z
+updated-at: 2026-12-26T13:08:47Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1561511
@@ -32,16 +32,12 @@ executed-by: opus-5-6 medium
 outcome-what: "Neuer Befehl 'jaira journal' (add, summary, summary write, sync): ein privates Journal je Repository unter ~/.jaira. Lane-Wechsel liest jaira aus den Commit-Ketten der Ticket-Refs, gemergte PRs und Releases aus gh/glab, beides auch im Hintergrund. Daneben eine kurze Zusammenfassung mit fester Form und hoechstens 120 Woertern. Rolle jaira-teamlead, README, COMMANDS, ADR 0079, Release-Notiz."
 outcome-why: "Nach Stunden Pause musste der Teamlead alles neu zusammensuchen: langsam, teuer, jedes Mal anders."
 outcome-resolves: "Der Stand steht sofort bereit: 'jaira journal summary' zeigt die Zusammenfassung und nur, was seither geschah."
-review-summary: "Full review of the three commits. New command 'jaira journal' keeps one append-only file per repository under ~/.jaira/repo/<project>/journal, shared by all worktrees. jaira fills it without a model: after every fetch it walks the chain of states on each ticket ref and writes one line per lane change (own and other machines'), and every ten minutes a detached 'jaira journal sync' asks gh or glab for merged pull requests and releases. Only things since the journal began are written, each once. 'journal add' takes done/decided/stuck/now/next with ticket ids; 'journal --since' reads back as text or JSON. 'journal summary' shows the short text plus only the lines since it, one line per ticket for its lane changes; 'summary write' refuses more than 120 words, more than 5 results, a result without a time, and a write over a newer summary. The teamlead role, ADR 0079, COMMANDS.md and the release note describe it. After hours away the state is therefore there to read instead of being gathered again."
+review-summary: "none"
 round: 4
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: |-
-  note: edge: fix-now: internal/cli/journal.go, newJournalSummaryCmd - with no new line the summary is printed without the --seen mark, but a refused write (exit 3, newer summary) sends the writer to exactly this command; it then cannot write except via --json. Fix: print the "Replace it" line in that case too, with a test
-  note: edge: core/refsync/refsync.go ReadJournal - a rejected ticket whose ref goes is written as "backlog -> off the board" with no word of the rejection, and one already in the last lane gets "done -> off the board" when this checkout does not hold its board (LoadBoard error counts as not finished). Fix needs a choice: which line a rejection should get
-  note: limit: changes made offline arrive as one, a ref removed before this clone fetched it leaves only the line "off the board", two clones have a journal each; ADR 0079 says so
-  note: limit: that the summary has no technical words is a rule of the teamlead role, no command checks it; ADR 0079 says so
+review-gaps: none
 test-verdict: "pass: tests: affected gruen (core/journal, pr, refsync, gitref, snapshot, people, cli-Auswahl, wintrap, installierte Rollen); DoD 1-10 im Baum geprueft; am Programm gesehen: frischer Klon meldet nichts Altes, fremder Wechsel kommt an, 30 Zeilen gleichzeitig alle da, zwei Zusammenfassungen gleichzeitig: eine, die andere Exit 3; gesperrter Ordner Exit 1 ohne Aenderung; ganze Suite: not run yet"
 hunt-verdict: "pass: bughunt done at 60c7b08a2, 0 Blocker, 2 Kanten als Notiz (off the board bei fremdem Board oder Ablehnung; --seen fehlt in der Ausgabe, wenn nichts neu ist), 1 frueherer Fund als 469JKD abgelegt"
 review-verdict: "accept: every definition-of-done item is met, the affected tests are green and the command did what it says in a sandbox; no blocker, one small edge to close first"
