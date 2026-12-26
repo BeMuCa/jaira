@@ -23,9 +23,9 @@ commits:
   - 075aed7a1149586400f13a1c0d241390b7c7ff12
   - 878ae7e777bdba21d5be6c6c4c19cb8d2f5c4e81
 created-at: 2026-10-13T13:48:17Z
-updated-at: 2026-10-23T11:29:54Z
-assignee: BeMuCa
-updated-by: BeMuCa
+updated-at: 2026-12-26T12:29:30Z
+assignee: Berk
+updated-by: Berk
 claimed-by: EE-3NX6GL3-4189248
 claimed-at: 2026-10-22T07:55:22Z
 outcome-what: "The generated agent block now says a question-only lane (human) is a person's to answer, after which the agent moves the ticket on itself; a requires-human-exit lane (signoff) keeps 'never on'. The static line says 'a lane that waits for a person's acceptance' instead of 'the human review lane'. CLAUDE.md and AGENTS.md are regenerated."

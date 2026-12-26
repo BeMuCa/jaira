@@ -4,7 +4,7 @@ title: jaira web legt Tickets an und setzt den Assignee
 status: backlog
 ready: true
 creator: berkc
-assignee: berkc
+assignee: "Sascha"
 goal: "Ein PM legt im Browser ein vollstaendiges Ticket an und weist es einem Entwickler zu, ohne Terminal."
 context: |-
   Was heute fehlt: im Browser kann man Tickets nur lesen ('Nothing is edited there', internal/cli/web.go). Anlegen und Zuweisen geht nur mit 'jaira create' / 'jaira assign' im Terminal.
@@ -23,7 +23,8 @@ related: []
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-11-03T17:25:03Z
+updated-at: 2026-12-26T13:36:11Z
+updated-by: Sascha
 ---
 
 # jaira web legt Tickets an und setzt den Assignee
@@ -46,4 +47,9 @@ updated-at: 2026-11-03T17:25:03Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-26 13:35 · Sascha** — Sascha took this ticket over from Berk
+- **2026-12-26 13:35 · Sascha** — Alex 2026-12-26: wir uebernehmen CW2X0F von Berk, es gab noch keinen Code. Der Branch feat/cw2x0f zweigt von feat/v9s8rn ab (V9S8RN, in signoff, noch nicht in master); dessen PR kommt zuerst.
+Aussehen: der Grundrahmen und die Seite Board aus V9S8RN. Vorlage fuer die Logik: PR #290, features/create-ticket (git fetch upstream pull/290/head), nach dem Lesen uebernehmen und Kinan als Quelle nennen.
+Regel aus unserem Kommentar in #290: ein neues Ticket entsteht nur in Lanes, die neue Tickets annehmen (takes_new), ohne Umweg ueber die API. Anlegen geht ueber denselben Weg wie die CLI.
+Offen und als Frage zu stellen, falls noetig: wer vom Handy aus anlegen darf, denn heute ist die Seite dort nur zum Lesen und Entscheidungen werden unterschrieben.
+Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur die betroffenen Tests.

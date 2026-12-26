@@ -25,9 +25,9 @@ commits:
   - 18ccb3db4b4ba09ab0e26e5b1e73387c3b9762ab
   - ef61a77aa7bd5e216cbf930e031a5372c605db7f
 created-at: 2026-11-02T20:13:27Z
-updated-at: 2026-11-23T01:09:47Z
-assignee: BeMuCa
-updated-by: BeMuCa
+updated-at: 2026-12-26T12:29:24Z
+assignee: Berk
+updated-by: Berk
 claimed-by: q9f9w4-driver
 claimed-at: 2026-11-05T17:54:30Z
 outcome-what: "target.go knows eight agents (codex, pi, cursor, gemini-cli, opencode, hermes added) with project/home/also dirs; install.sh and install.ps1 detect agents by home folder and run roles install --agent X --global each, JAIRA_AGENT overrides, no agent writes nothing and says jaira works without one; README and release note updated"

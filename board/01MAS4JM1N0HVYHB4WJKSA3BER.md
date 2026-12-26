@@ -1,0 +1,57 @@
+---
+id: 01MAS4JM1N0HVYHB4WJKSA3BER
+title: "jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref"
+status: backlog
+ready: true
+creator: Sascha
+goal: "Ueber jaira kann man sich schreiben, ohne dass Fremde mitlesen, ohne dass jemand sich als ein anderer ausgibt und ohne dass die Refs wachsen."
+context: |-
+  Heute legt 'jaira msg' (Branch feat/WQNRQN-inbox) Nachrichten im Klartext auf refs/jaira/inbox. Auf einem oeffentlichen Repo liest jeder mit, und nichts loescht sie je.
+  Ausloeser: Alex am 26.12.2026.
+  Loeschen allein reicht nicht: laut GitHub-Doku bleiben ueberschriebene Commits ueber ihre SHA oft erreichbar, dazu kommen Klone und Forks.
+  Vorschlag: filippo.io/age zum Verschluesseln, ein Schluessel je Rechner. Die Idee aus ZQS9X7, SSH-Schluessel zu nehmen, hat Huerden (Passphrase, Agent); ein eigener Schluessel hat sie nicht.
+  Vor dem Bauen pruefen: ob age den Absender beweist. Vermutlich nicht, dann braucht es eine eigene Unterschrift (ed25519).
+  Bekannte Grenzen: Wer wem wann schreibt, bleibt sichtbar. Wer einen geheimen Schluessel stiehlt, kann aufgehobene alte Nachrichten lesen.
+  Schwachstelle: Wer pushen darf, kann in der Personenliste einen fremden Schluessel eintragen. Deshalb merkt sich jaira den ersten und warnt bei einem neuen.
+  Wichtig: zusammen mit WQNRQN nach master, nie WQNRQN allein; sonst liegt Klartext auf dem oeffentlichen Repo.
+definition-of-done: "jaira legt je Rechner einen Schluessel an, der geheime Teil bleibt mit Rechten 0600 unter ~/.jaira; der oeffentliche steht in der Personenliste auf dem Ref; Test"
+tags:
+  - concurrency
+blocked-by:
+  - 01M6HZQN4HSDJ55MYC5AWQNRQN
+related:
+  - 01M8MATD6TCN6MSZ6GS4ZQS9X7
+  - 01MAS4E8694595N3DHNJAHVD53
+  - 01M5GFB0CEC5NVDXHQWSAMJB8G
+commits: []
+created-at: 2026-12-26T12:17:58Z
+updated-at: 2026-12-26T12:23:24Z
+assignee: ""
+updated-by: Sascha
+---
+
+# jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref
+
+## Definition of Done
+
+- [ ] jaira legt je Rechner einen Schluessel an, der geheime Teil bleibt mit Rechten 0600 unter ~/.jaira; der oeffentliche steht in der Personenliste auf dem Ref; Test
+- [ ] Nur die Rechner des Empfaengers und des Absenders koennen den Text lesen; Test liest den Ref mit einem fremden Schluessel
+- [ ] Ohne Schluessel des Empfaengers wird nicht gesendet, mit klarer Meldung; Klartext gelangt nie auf einen Ref; Test
+- [ ] Eine gefaelschte oder veraenderte Nachricht wird als solche gezeigt und nie beantwortet; ein neuer Schluessel einer bekannten Person gibt eine Warnung; Test
+- [ ] Gelesenes verschwindet 7 Tage nach dem Lesen vom Ref, Ungelesenes nach 28 Tagen; der Ref behaelt keine alte Historie; Test (decision Alex 2026-12-26)
+- [ ] Laenge und Zahl der Nachrichten sind begrenzt; Texte, die wie Passwort oder Token aussehen, werden abgelehnt; Test
+- [ ] Jede Nachricht traegt eine Art (Frage, Antwort, Info, Bitte), worum es geht (Ticket oder Branch) und die Sprache des Textes; Test
+- [ ] docs und core/release/notes/<ID>.md
+- [ ] Jede gesendete und empfangene Nachricht liegt als Kopie unter ~/.jaira, mit Rechten 0600, und bleibt dort unbegrenzt: jaira loescht sie nie von selbst, auch nicht, wenn sie vom Ref verschwindet; sie laesst sich durchsuchen und von Hand loeschen; Test (decision Alex 2026-12-26)
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+

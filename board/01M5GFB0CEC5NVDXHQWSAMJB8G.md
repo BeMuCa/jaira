@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:24Z
-updated-at: 2026-12-22T21:43:57Z
+updated-at: 2026-12-26T12:15:30Z
 updated-by: Sascha
 claimed-by: fable-amjb8g
 claimed-at: 2026-11-30T22:37:23Z
@@ -34,6 +34,7 @@ claimed-at: 2026-11-30T22:37:23Z
 
 - [ ] Entscheidungsnotiz: was Dateien im Repo leisten, was nur-Refs leistet, was dabei verloren ginge, mit Empfehlung
 - [ ] Falls nur-Refs: Folge-Tickets fuer Migration, PR-Ansicht des Tickets und Lesbarkeit auf GitHub angelegt
+- [ ] Entschieden: geschrieben wird nur auf den Ref; die Datei im Repo ist ein Abzug, den jaira beim Commit aus dem Ref erzeugt, niemand schreibt in sie, und die CI vergleicht sie mit dem Ref (decision Alex 2026-12-26)
 
 ## Options
 
@@ -58,3 +59,7 @@ Offen fuer Berk: F1 darf ein Board ohne git Dateien behalten; F2 Constraint-Wort
 Nicht geprueft: reftable, natives Windows, WSL auf /mnt/c, CPU-Kosten des Ticks, ob ein alter Build wirklich falsch pusht (aus Code geschlossen).
 - **2026-12-22 21:34 · Berk** — Berk 22.12.2026: an Sascha (Alex) uebergeben. 1K3RA8 ist jetzt durch dieses Ticket blockiert: wird Weg B gewaehlt, loest Folge-Ticket T4 (Schreibbefehle ohne Datei) 1K3RA8 ab; bei Weg A geht 1K3RA8 weiter (Branch feat/1K3RA8).
 - **2026-12-22 21:43 · Sascha** — decision (Alex, 2026-12-22): Weg B. Offene Tickets leben nur auf dem Ref, abgelegte bleiben Dateien im Repo; Weg C ist abgelehnt. Die Datei fuer den PR entsteht erst, wenn das Ticket signoff erreicht hat, durch den, der den PR erstellt, und die CI. Zuerst der Versuch T3 (lokaler Ref sofort, alte Versionen). Die Idee mit den offenen Fragen steht auf dem Ticket, das diesem folgt; Berks Zustimmung steht noch aus.
+- **2026-12-26 12:10 · Sascha** — Alex 2026-12-26, praezisiert Weg B: das Ticket liegt immer auf dem Ref, das ist die eine Wahrheit. Eine Kopie als Datei wird mit committet, damit Commits und PRs mit ihrem Text verstaendlich bleiben. Offen ist fuer Alex, wie man verhindert, dass Ref und Datei auseinanderlaufen.
+Vorschlag Teamlead, noch nicht bestaetigt: die Datei ist nur ein Abzug, jaira schreibt sie aus dem Ref beim Commit; niemand schreibt in sie; die CI vergleicht sie mit dem Ref.
+- **2026-12-26 12:15 · Sascha** — decision (Alex 2026-12-26): der Vorschlag vom selben Tag gilt, die Datei ist ein Abzug aus dem Ref. Er ersetzt die Regel vom 22.12., nach der die Datei erst ab signoff entsteht. Die Folge-Tickets T1 bis T7 sind danach zu schneiden; zuerst der Versuch T3 (lokaler Ref sofort, alte Versionen). Berks Zustimmung steht noch aus.
+- **2026-12-26 12:15 · Sascha** — decision (Alex 2026-12-26): KIs sollen sich auch ohne Ticket Nachrichten schicken koennen, lokal und zwischen Rechnern, ueber einen Ref statt ueber Dateien. Grundlage ist WQNRQN.
