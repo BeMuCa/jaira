@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:28:24Z
+updated-at: 2026-12-26T17:28:30Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-26T16:53:49Z
@@ -31,7 +31,7 @@ outcome-resolves: "Counters apart and by name: TestTheHeadCountsNotificationsAnd
 review-summary: none
 review-gaps: "round 1: two comments rewrapped, commsBlockAt(sep) went with its only use; round 2: one readShown for all places that mark what is on screen; nothing else to remove"
 test-verdict: "pass: round 2: core/inbox and internal/tui green (RC=0), vet clean; new tests for a message without a conversation, a notification shown on the way back, a message shown before it is recorded, read keys pruned after 30 days; items 1-7 and 9 checked. Round 1: internal/cli and core/release green, vet for windows, throwaway board: Notifications 3 Chat 3, after i 0 and 3, after opening one person Chat 1, a new message raises it, read-only state directory leaves both counters as they were. Left for the person: item 8. Whole suite not run (tests: affected)"
-hunt-verdict: "fail: hunt at 763462d25: read keys of board-derived entries grow without limit; a message without a conversation never leaves the Chat counter"
+hunt-verdict: "pass: bughunt done at e86d0c345, 2 change (edges, no blocker, noted), 0 pre-existing; round 1 at 763462d25: 4 change fixed, 1 pre-existing (index cursor) left as a note for the person"
 round: 2
 back-from: testing
 back-by: lane
