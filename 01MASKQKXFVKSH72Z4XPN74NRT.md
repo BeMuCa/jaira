@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T18:06:25Z
+updated-at: 2026-12-26T18:06:28Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1081171
@@ -111,3 +111,4 @@ review-check: |-
 - **2026-12-26 17:58 · Sascha** — testing: note: edge: a hand-written 'goal: one<CR><space>' with no comment keeps a space at the line end and so runs into A1TDTY at the next write of that field; fix: A1TDTY, or drop rest in repairCR when nothing follows (core/ticket/frontmatter.go)
 - **2026-12-26 17:58 · Sascha** — waiting: affected tests since 17:58
 - **2026-12-26 18:06 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 18:06 · Sascha** — waiting: review round 2 (own tab) since 18:06
