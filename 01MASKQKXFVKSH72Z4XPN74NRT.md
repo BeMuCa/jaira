@@ -1,7 +1,7 @@
 ---
 id: 01MASKQKXFVKSH72Z4XPN74NRT
 title: Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
-status: testing
+status: review
 ready: true
 creator: Sascha
 goal: "Ein Ticket bleibt heil, egal mit welchen Zeilenenden ein Text hereinkommt."
@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:42:13Z
+updated-at: 2026-12-26T17:42:21Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -82,3 +82,4 @@ back-count: 1
 - **2026-12-26 17:20 · Sascha** — testing: note: edge: a bare value written by hand with a CR between value and comment ('goal: a<CR> # c') reads as 'a' plus a line break; neither jaira nor a line end conversion writes that; fix: trim the CR there too (core/ticket/frontmatter.go, repairCR)
 - **2026-12-26 17:20 · Sascha** — waiting: affected tests, second part since 17:20
 - **2026-12-26 17:35 · Sascha** — waiting: core/role again in two halves (timed out at 10 min under load, no test failed) since 17:35
+- **2026-12-26 17:42 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
