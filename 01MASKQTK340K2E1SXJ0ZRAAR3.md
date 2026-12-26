@@ -1,7 +1,7 @@
 ---
 id: 01MASKQTK340K2E1SXJ0ZRAAR3
 title: "jaira web: ein Ticket vom Handy oder ueber Tailscale anlegen, mit Face ID unterschrieben"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "Alex legt unterwegs am iPhone ein Ticket an, ohne Terminal und ohne den Teamlead."
@@ -19,12 +19,15 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:28:43Z
+updated-at: 2026-12-26T17:29:29Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3655125
 claimed-at: 2026-12-26T17:11:42Z
 executed-by: opus-5-6 medium
+outcome-what: "Neuer Weg POST /api/changes: ein registriertes Handy legt ein Ticket an oder aendert den Assignee, mit dem Sitzungsschluessel aus Face ID ueber den ganzen Inhalt unterschrieben (core/phone/change.go, core/web/phone.go). Die Formulare unter Board zeigen dort Unlock with Face ID; der Entwurf bleibt je Projekt im Browser."
+outcome-why: "Ueber --allow-host las die Seite nur; unterwegs konnte Alex kein Ticket schreiben. Jede Aenderung zaehlt einmal: ihre Nummer bleibt einen Tag auf der Platte, so macht ein verlorener oder vom Browser wiederholter Versand kein zweites Ticket."
+outcome-resolves: "Alex legt am iPhone unter Board, New ticket ein Ticket an, ohne Terminal, Teamlead oder Cockpit. Geprueft: Nebenlaeufigkeit (8 gleichzeitige Sendungen, eine zaehlt), Fehlerwege (Schreiben scheitert: Nummer wieder frei; Antwort verloren), Eingaben (leer, Zeilenumbruch, unbekannte Felder), Rechte (Signatur, Projekt, Herkunft, Alter)."
 ---
 
 # jaira web: ein Ticket vom Handy oder ueber Tailscale anlegen, mit Face ID unterschrieben
@@ -56,3 +59,4 @@ executed-by: opus-5-6 medium
 - **2026-12-26 17:11 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
 - **2026-12-26 17:13 · Sascha** — Решения (worker 2026-12-26), открытых вопросов к человеку нет: 1) Подпись как у Execute: Face ID открывает сессию на 12 ч, её ключ подписывает каждое нажатие; отдельного Face ID на каждый тикет нет. 2) Пишет сам jaira web, без кокпита: POST /api/writes, префикс jaira-write-v2, payload {id,kind,body,at}; POST/PATCH /api/tickets через прокси остаются закрыты. 3) Номер нажатия живёт вместе с черновиком: потерянный ответ и повторное нажатие не создают второй тикет, сервер называет уже созданный. 4) Черновик лежит в localStorage браузера, по проекту. 5) CLAUDE.md/AGENTS.md переписал установленный jaira 0.7.1 (старее блока в репо) - в коммиты не беру.
 - **2026-12-26 17:28 · Sascha** — Живой прогон: jaira web за HTTPS-прокси, headless Chrome с виртуальным Face ID, 17 проверок зелёные (регистрация, форма, перезагрузка, потерянный ответ, повтор запроса, assignee, Lock/Unlock на Waiting). Находка: Chrome сам повторяет POST, когда рвётся соединение; поэтому сервер на повтор того же текста отдаёт итог первого нажатия, и страница показывает его как успех. Адрес и префикс в итоге: POST /api/changes, jaira-change-v2 (не writes, как в первой заметке).
+- **2026-12-26 17:29 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
