@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:15:58Z
+updated-at: 2026-12-26T14:17:29Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3137136
@@ -30,7 +30,7 @@ outcome-why: "Every new worktree lacks the stamp, so nearly every agent got the 
 outcome-resolves: "One mark per day in the state directory all worktrees share (release.HintToday), taken with O_EXCL."
 review-summary: "none"
 review-gaps: "none; fix of round 2 is one comparison and a test, nothing to remove"
-test-verdict: "pass: build, vet and affected tests with -race green (RC=0), whole suite: not run yet; DoD 1-6 verified; real binary on two worktrees: 20 commands at once gave 1 hint, 0 later that day, 1 again next day, 0 after 'jaira update'; --json and --background give none and leave it; unwritable state dir: hint still comes, exit 0"
+test-verdict: "pass: round 2, build, vet (Linux, Windows) and affected tests with -race green (RC=0), whole suite: not run yet; real binary, 8 commands taking turns between Kiritimati and Pago_Pago: 2 hints, one per date (was one per command)"
 hunt-verdict: "pass: bughunt done at a8044c4be, 4 change (all edges, no blocker: the hint lost or doubled for a day; CLAUDE.md/AGENTS.md left uncommitted on purpose), 0 pre-existing"
 review-verdict: "accept: all six definition-of-done items hold in the tests and with real builds on a scratch board; no blocker, one small edge goes back as fix-now"
 review-round: 1
