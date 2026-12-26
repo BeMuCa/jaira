@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:11:51Z
+updated-at: 2026-12-26T17:17:01Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-26T16:53:49Z
@@ -80,3 +80,4 @@ test-verdict: "pass: core/inbox, internal/tui, internal/cli, core/release green,
 - **2026-12-26 17:08 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-26 17:10 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
 - **2026-12-26 17:11 · Berk** — waiting: bug hunt (agent) since 18:11
+- **2026-12-26 17:17 · Berk** — bughunt: change: blocker: core/inbox/inbox.go:357 (pruneRead) - class: a read key of a derived entry (question:, acceptance:, pr_ready:, milestone_done:) is dropped only by x, never when the entry itself goes away. Two effects: read keys in inbox.json grow with every question or acceptance looked at, without limit; and an entry that returns under the same key is silently already read, so the counter does not rise. Example: 5 questions asked, looked at and answered leave 5 read keys and 0 entries; question 0 asked again shows N0 with 1 entry in the list. Same by construction for pr_ready:<id> (done, sent back, done again) and milestone_done:<id>. TestReadKeysGoWithTheirEntry asserts the keeping, so it does not catch this. ran: scratch test in internal/tui (move ticket to human with a question, i, esc, clear it, five times)
