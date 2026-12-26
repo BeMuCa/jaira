@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:17:43Z
+updated-at: 2026-12-26T14:30:59Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3137136
@@ -28,19 +28,22 @@ executed-by: opus-5-6 medium
 outcome-what: "The hint to run 'jaira update' is given once per local day for all worktrees of a repository; --json, --background and --dry-run neither print nor use it up."
 outcome-why: "Every new worktree lacks the stamp, so nearly every agent got the line on every command and passed it on."
 outcome-resolves: "One mark per day in the state directory all worktrees share (release.HintToday), taken with O_EXCL."
-review-summary: "none"
-review-gaps: "none; fix of round 2 is one comparison and a test, nothing to remove"
-test-verdict: "pass: round 2, build, vet (Linux, Windows) and affected tests with -race green (RC=0), whole suite: not run yet; real binary, 8 commands taking turns between Kiritimati and Pago_Pago: 2 hints, one per date (was one per command)"
-hunt-verdict: "pass: stop-after-fix, no hunt in round 2; round 1 hunted at a8044c4be, 0 blocker"
-review-verdict: "accept: all six definition-of-done items hold in the tests and with real builds on a scratch board; no blocker, one small edge goes back as fix-now"
-review-round: 1
-review-verdict-gaps: |-
-  note: edge: fix-now: core/release/release.go:257 - the cleanup deletes every mark but its own date, newer ones too, so two processes with different local dates delete each other's mark and every command prints the hint (seen: 6 hints in 6 commands, TZ=Pacific/Kiritimati and TZ=Pacific/Pago_Pago in turn). Fix: remove only marks with a name before today's, plus a test case with two zones
+review-summary: "Delta review from a8044c4be. The hint to run 'jaira update' now comes once a day for all worktrees of a repository: the first command of the day creates a mark file named after the local date in the shared state directory, and later commands see it and stay quiet. --json, --background and --dry-run neither print the hint nor use it up. New in this round: the cleanup removes only marks older than today's, so processes in two time zones no longer delete each other's mark; a test covers both orders."
+review-gaps: |-
   note: edge: internal/cli/update.go:79 - after the refresh line, which already points at 'jaira update', the next command prints the hint as well (seen with two builds). TestAutomaticRefresh in updateauto_test.go demands exactly that, so taking the day's mark there is a rule to decide, not a slip
   note: edge: internal/cli/update.go:92 - a call without --json whose stderr goes to /dev/null uses up the day's hint unread: spawn.sh:782 (show --brief), server.sh:219 and :545 (fetch --quiet), :464 and :485 (pull). It comes back the next day; the fix needs a rule for how such a caller says nobody reads it
   note: limit: 'jaira update' stamps only its own working tree, so a worktree with a board of its own where it never ran still brings one hint a day for the repository
   note: elsewhere: CLAUDE.md and AGENTS.md, uncommitted in this worktree - the installed jaira 0.7.1 rewrote the jaira section and dropped the lines on 'jaira set' and 'jaira dod --add' that core/board/announce.go has; no code of this ticket does it, keep both files out of the commit
-review-check: "All steps in one terminal, in the root of this repository on branch feat/6x5g3v. Nothing touches your real board.\n1. Build an old and a new jaira:\n   T=$(mktemp -d); for v in 9.9.8 9.9.9; do go build -ldflags \"-X main.version=$v\" -o \"$T/$v\" ./cmd/jaira; done\n2. Make a scratch board with the old one, and a worktree beside it:\n   export JAIRA_HOME=\"$T/home\"; git init -q \"$T/r\"; git -C \"$T/r\" -c user.name=x -c user.email=x@x commit -q --allow-empty -m i; \"$T/9.9.8\" -C \"$T/r\" init; git -C \"$T/r\" worktree add -q \"$T/w\"; mkdir -p \"$T/w/.jaira/tickets\"\n3. Run: \"$T/9.9.9\" -C \"$T/r\" list --json\n   You see JSON and no line \"set up by an older version of jaira\".\n4. Run: \"$T/9.9.9\" -C \"$T/r\" list\n   You see that line once.\n5. Run the command of step 4 again, then: \"$T/9.9.9\" -C \"$T/w\" list\n   Neither prints the line.\n6. Play the next day by renaming the mark: for f in \"$T\"/home/repo/*/update-hint-*; do mv \"$f\" \"${f%/*}/update-hint-2000-01-01\"; done\n   Run step 4 again: the line is back, once.\n7. Clean up: unset JAIRA_HOME; rm -rf \"$T\""
+test-verdict: "pass: round 2, build, vet (Linux, Windows) and affected tests with -race green (RC=0), whole suite: not run yet; real binary, 8 commands taking turns between Kiritimati and Pago_Pago: 2 hints, one per date (was one per command)"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 2; round 1 hunted at a8044c4be, 0 blocker"
+review-verdict: "accept: the fix-now of round 1 is closed, the new test fails without the fix; all definition-of-done items hold, no blocker. Whole suite not run yet"
+review-round: 2
+review-verdict-gaps: |-
+  note: edge: internal/cli/update.go:79 - after the refresh line, which already points at 'jaira update', the next command prints the hint as well (seen with two builds). TestAutomaticRefresh in updateauto_test.go demands exactly that, so taking the day's mark there is a rule to decide, not a slip
+  note: edge: internal/cli/update.go:92 - a call without --json whose stderr goes to /dev/null uses up the day's hint unread: spawn.sh:782 (show --brief), server.sh:219 and :545 (fetch --quiet), :464 and :485 (pull). It comes back the next day; the fix needs a rule for how such a caller says nobody reads it
+  note: limit: 'jaira update' stamps only its own working tree, so a worktree with a board of its own where it never ran still brings one hint a day for the repository
+  note: elsewhere: CLAUDE.md and AGENTS.md, uncommitted in this worktree - the installed jaira 0.7.1 rewrote the jaira section and dropped the lines on 'jaira set' and 'jaira dod --add' that core/board/announce.go has; no code of this ticket does it, keep both files out of the commit
+review-check: "All steps in one terminal, in the root of this repository on branch feat/6x5g3v. Nothing touches your real board.\n1. Build an old and a new jaira:\n   T=$(mktemp -d); for v in 9.9.8 9.9.9; do go build -ldflags \"-X main.version=$v\" -o \"$T/$v\" ./cmd/jaira; done\n2. Make a scratch board with the old one, and a worktree beside it:\n   export JAIRA_HOME=\"$T/home\"; git init -q \"$T/r\"; git -C \"$T/r\" -c user.name=x -c user.email=x@x commit -q --allow-empty -m i; \"$T/9.9.8\" -C \"$T/r\" init; git -C \"$T/r\" worktree add -q \"$T/w\"; mkdir -p \"$T/w/.jaira/tickets\"\n3. Run: \"$T/9.9.9\" -C \"$T/r\" list --json\n   You see JSON and no line \"set up by an older version of jaira\".\n4. Run: \"$T/9.9.9\" -C \"$T/r\" list\n   You see that line once.\n5. Run the command of step 4 again, then: \"$T/9.9.9\" -C \"$T/w\" list\n   Neither prints the line.\n6. Play the next day by renaming the mark: for f in \"$T\"/home/repo/*/update-hint-*; do mv \"$f\" \"${f%/*}/update-hint-2000-01-01\"; done\n   Run step 4 again: the line is back, once.\n7. Two time zones in turn: rm \"$T\"/home/repo/*/update-hint-*; for i in 1 2 3; do for z in Pacific/Kiritimati Pacific/Pago_Pago; do TZ=$z \"$T/9.9.9\" -C \"$T/r\" list; done; done\n   You see the line at most 3 times in these 6 commands, never in the last 3.\n8. Clean up: unset JAIRA_HOME; rm -rf \"$T\""
 round: 2
 back-from: review
 back-by: lane
