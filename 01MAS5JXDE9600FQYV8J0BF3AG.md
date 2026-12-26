@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T15:59:28Z
+updated-at: 2026-12-26T15:59:31Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -38,7 +38,7 @@ back-by: lane
 back-count: 2
 review-gaps: "nothing removed in round 3; left: the claim's name is built in spawn.sh and in workers.go (two languages, each names the other); the session-id lookup of a background caller stands in spawn.sh and close-tab.sh (the scripts share no library)"
 test-verdict: "pass: build and vet ok, affected tests green after the last edit (core/role worker, spawn, limit; wintrap; shipped); reap and close-tab groups, core/worker and cli docs and roles green on the same change before its last line in spawn.sh; DoD 1-7 checked in the tree. Seen for real: 6X5G3V carried to signoff by claude --bg; untrusted folder exits 1, nothing recorded; start beside a running worker exits 3; list and logs right on the real workers here. Whole suite: not run yet"
-hunt-verdict: "fail: 2 blockers - a direct spawn.sh in its setup is not seen by 'worker start', and stop picks the one worker that answers"
+hunt-verdict: "pass: 3 rounds, bughunt: done at c4c830aa3, no blocker left; 4 edges as notes"
 ---
 
 # jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter
