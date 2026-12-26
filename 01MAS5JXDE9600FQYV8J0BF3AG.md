@@ -1,7 +1,7 @@
 ---
 id: 01MAS5JXDE9600FQYV8J0BF3AG
 title: "jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter"
-status: review
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Wer einen Worker braucht, sagt es jaira, und jaira weiss danach, wo er laeuft und wie es ihm geht, gleich ob er in Herdr oder ohne laeuft."
@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T16:33:10Z
+updated-at: 2026-12-26T16:33:17Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2173162
@@ -32,10 +32,10 @@ outcome-what: "New command 'jaira worker' with start, ls, logs, stop. start runs
 outcome-why: "Without Herdr a worker had no window of its own, and only Herdr knew who runs where."
 outcome-resolves: "One command starts a worker in Herdr or as claude --bg with the same worktree, branch, role, model and parent; ls says how each is doing, logs shows its last lines, stop ends only what jaira started. Trust and permission dialogs are only reported. A real worker carried 6X5G3V to signoff without Herdr."
 review-summary: "New command 'jaira worker': start opens the agent of a ticket through the spawn.sh inside the binary, in a Herdr tab or, without Herdr, as a background session of Claude Code; ls, logs and stop work from the record spawn.sh writes per agent, so nothing jaira did not start is listed or stopped. A small adapter, claude-bg.sh, answers the Herdr calls for a background session, and spawn.sh, run-lane.sh, close-tab.sh and reap.sh use it for records named bg-<id>. Every start of a ticket takes one shared claim, so two starts give one worker. Dialogs are only reported, no permission mode is passed. Outside Herdr spawn.sh now starts a background session instead of refusing."
-round: 4
-back-from: testing
+round: 5
+back-from: review
 back-by: lane
-back-count: 2
+back-count: 1
 review-gaps: |-
   note: edge: fix-now: close-tab.sh:212 takes a tab labelled just <ID>, without a slash, for the ticket's own, and closes it when a pane id was handed out again; fix: refuse a label without a slash, with a test
   note: edge: fix-now: spawn.sh, message for a Herdr tab at a dialog: it says "then start this worker again", but after the answer that start exits 3 "runs already" while the open claude never got its request; fix: the message says to run 'jaira worker stop <pane>' (or close the tab) first
@@ -156,3 +156,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 16:33 · Sascha** — review: tests run at c4c830aa3, green: core/worker, core/bgrun, internal/wintrap, core/role (TestWorker*, TestCloseTabStops*, TestSpawnRecords*, TestEveryInstalledFileIsAShippedVersion). The server-<ID> record was tried in a scratch repository: ls unknown, stop exit 1. Real 'claude agents' list: the id is the start of the session id in all 12 entries.
 - **2026-12-26 16:33 · Sascha** — review: done at c4c830aa3
 - **2026-12-26 16:33 · Sascha** — review: fix-now: 1) close-tab.sh:212 refuse a tab label without a slash; 2) spawn.sh dialog message: say 'jaira worker stop <pane>' before starting again; 3) core/worker Records: skip panes named server-<ID>. The fourth edge (late claude in Herdr) needs a choice and stays for the person.
+- **2026-12-26 16:33 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
