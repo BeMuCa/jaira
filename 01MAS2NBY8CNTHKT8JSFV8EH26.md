@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:13:34Z
+updated-at: 2026-12-26T12:13:39Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -94,3 +94,6 @@ Vor dem Uebernehmen pruefen: die Quellen in der Notiz davor stammen aus Sucherge
 - Die Zusammenfassung wird aus Teilen geschrieben (Lage, Satz, Fertig, Gebraucht, Naechstes), jaira setzt die Form und zaehlt die Woerter. Ueberschriften nach 'language' in settings.json (Deutsch, Russisch, sonst Englisch).
 - **2026-12-26 12:08 · Sascha** — waiting: go test ./internal/cli (heavy-Schlange) since 12:08
 - **2026-12-26 12:13 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:13 · Sascha** — critique: internal/cli/journal.go handlesOf does the job of knownHandles in internal/cli/pr.go a second time - let knownHandles build on it and drop the slow lookup per handle
+core/journal/journal.go key() has one caller, factKey(), and both carry a rule per kind - make it one function
+internal/cli/journal.go the --background flag is held in a variable called quiet - call it background
