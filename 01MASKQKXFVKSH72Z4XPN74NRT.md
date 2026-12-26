@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:48:37Z
+updated-at: 2026-12-26T17:48:41Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1081171
@@ -41,6 +41,12 @@ review-round: 2
 review-verdict-gaps: |-
   note: edge: fix-now: core/ticket/frontmatter.go:340 repairCR - class: a CR that only ends a bare value is taken as part of it when a comment follows; "goal: a<CR> # c" reads as "a" plus a line break and the next write stores that. Fix: trim the CR there too, leave the line alone when no CR is left in the value, and add the case to TestOtherCarriageReturnsStay
   note: elsewhere: internal/tui/external.go:92 stores the text from the external editor as it comes, so an editor that saves CRLF leaves CRLF in the ticket body; the head and later writes are not harmed; there before this change
+review-check: |-
+  1. cd ~/projects/.worktrees/jaira-n74nrt && go build -o /tmp/jaira-n74nrt ./cmd/jaira && mkdir -p /tmp/n74nrt-board && cd /tmp/n74nrt-board && git init -q . && /tmp/jaira-n74nrt init - an empty test board is created
+  2. /tmp/jaira-n74nrt create T --goal $'eins\r\nzwei' --context $'a\rb' --dod d --assignee al - it prints "Created" and a six-character id
+  3. cat -A .jaira/tickets/*.md - goal and context stand on separate lines, and ^M appears nowhere
+  4. /tmp/jaira-n74nrt set <id> assignee=berk - it prints "Updated" and no error
+  5. /tmp/jaira-n74nrt show <id> - the goal is still eins / zwei, the context a / b, the assignee berk
 ---
 
 # Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
