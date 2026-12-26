@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:19:53Z
+updated-at: 2026-12-26T17:19:59Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -35,7 +35,8 @@ executed-by: opus-5-6 medium
   proof: internal/cli/name.go askName, gerufen in board.go, home.go, tickets.go; TestTheNameIsAskedOncePerComputerAndHoldsEverywhere, in tmux vor jaira board gesehen
 - [x] Ohne Terminal, mit --json oder mit JAIRA_SESSION_ID fragt jaira nie und wartet nie auf Eingabe
   proof: internal/cli/name.go askName/forAgent; TestWhoIsNotAsked
-- [ ] Die Antwort landet als Alias in refs/jaira/people; eine lokale, nicht eingecheckte Einstellung merkt sich, dass gefragt wurde, auch bei Ablehnung
+- [x] Die Antwort landet als Alias in refs/jaira/people; eine lokale, nicht eingecheckte Einstellung merkt sich, dass gefragt wurde, auch bei Ablehnung
+  proof: core/people Claim, core/identity/name.go SetMachineName; TestANoIsRemembered, TestTheNameIsAskedOncePerComputerAndHoldsEverywhere
 - [ ] Ein Befehl setzt den eigenen Namen ohne Kenntnis der git-Identitaet (z. B. 'jaira whoami --set <name>')
 - [ ] jaira web fragt einen Nutzer ohne Namen dasselbe
 - [ ] Entschieden und notiert: alte Tickets werden umgeschrieben oder nur ueber den Alias unter dem neuen Namen gelesen
