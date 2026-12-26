@@ -22,7 +22,7 @@ commits:
   - 9185f58425192d2058b553ac41ced0db62ee292c
   - 37e760ff8e957e2508de50b13a6af92390f5acfb
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:33:02Z
+updated-at: 2026-12-26T17:33:41Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -65,7 +65,7 @@ back-count: 2
 - [x] Der gewaehlte Name ist der, unter dem die Person im jaira-Chat und in jaira people steht; Test
   proof: TestTheNameIsAskedOncePerComputerAndHoldsEverywhere: jaira people und Absender in jaira inbox
 - [x] Eingaben: leer, Leerzeichen, Umlaute, Doppelpunkt/Komma/#, Steuerzeichen (Pfeiltasten), CRLF, Ctrl-D; ein unbrauchbarer Name wird abgelehnt und nie gespeichert; ein parametrisierter Test
-  proof: core/people TestClaim; TestANoIsRemembered (CRLF, Ctrl-D)
+  proof: core/people TestClaim; TestTheChosenNameHoldsUnderAnyGitName; TestANoIsRemembered (CRLF, Ctrl-D)
 - [x] Remote nicht erreichbar oder keins da: der Name wird trotzdem gespeichert und gilt; er kommt spaeter in die people-Liste; Test
   proof: TestSettingTheNameNeedsNoRemote
 - [x] Ein Name, der schon einer anderen Person gehoert, wird nie still uebernommen; Test
