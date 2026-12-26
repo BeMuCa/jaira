@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T13:15:04Z
+updated-at: 2026-12-26T13:15:09Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1561511
@@ -37,7 +37,10 @@ round: 4
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: none
+review-gaps: |-
+  note: edge: core/refsync/refsync.go ReadJournal - a rejected ticket whose ref goes is written as "backlog -> off the board" with no word of the rejection, and one already in the last lane gets "done -> off the board" when this checkout does not hold its board (LoadBoard error counts as not finished). Fix needs a choice: which line a rejection should get
+  note: limit: changes made offline arrive as one, a ref removed before this clone fetched it leaves only the line "off the board", two clones have a journal each; ADR 0079 says so
+  note: limit: that the summary has no technical words is a rule of the teamlead role, no command checks it; ADR 0079 says so
 test-verdict: "pass: Runde nach fix-now: 'jaira journal summary' zeigt --seen auch ohne neue Zeilen (TestJournalCommands), cli-Auswahl, wintrap und installierte Rollen gruen, vet und build gruen; ganze Suite: not run yet"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 4"
 review-verdict: "accept: every definition-of-done item is met, the affected tests are green and the command did what it says in a sandbox; no blocker, one small edge to close first"
