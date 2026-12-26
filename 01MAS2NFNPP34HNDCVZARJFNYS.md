@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:16:52Z
+updated-at: 2026-12-26T18:16:55Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -57,7 +57,7 @@ executed-by: opus-5-6 medium
 - [x] start the forge sync beside the fetch of jaira web
 - [x] model/visit.ts and model/summary.ts: what is new since the last visit, 3 to 7 lines, short sentences; tests
 - [x] SummaryView.svelte as first tab of OverviewView, read each minute by WaitingPage
-- [ ] docs/PHONE.md, docs/COMMANDS.md if it names the views, release note, rebuild dist
+- [x] docs/PHONE.md, docs/COMMANDS.md if it names the views, release note, rebuild dist
 - [ ] screenshots at 390 and 1440 px, light and dark, with a software passkey against a real jaira web
 
 ## Progress
