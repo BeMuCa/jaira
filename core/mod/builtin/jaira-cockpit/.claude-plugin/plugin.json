@@ -13,11 +13,16 @@
       "description": "A prompt of yours onto a cold prompt cache is held when the context is at least this many tokens.",
       "default": 30000
     },
+    "cacheWakes": {
+      "type": "number",
+      "title": "Wakes that keep the cache warm",
+      "description": "How many times in a row the teamlead is woken about 10 minutes before its prompt cache runs out, while a ticket of its own is worked on or waits with a question and nothing else happens. 0 turns it off. Only where the cache lives an hour, as on a subscription.",
+      "default": 3
+    },
     "usdPerMTok": {
       "type": "number",
-      "title": "Input price per million tokens",
-      "description": "What the cache guard estimates a cache write with (a write costs 1.25 times this).",
-      "default": 5
+      "title": "Your input price per million tokens",
+      "description": "In US dollars, for the cache guard's estimate; a cache write costs 1.25 times this, 2 times where the cache lives an hour. Leave it empty to use the list price of the model that runs, or 5 for a model the cockpit does not know."
     },
     "workerContextShare": {
       "type": "number",

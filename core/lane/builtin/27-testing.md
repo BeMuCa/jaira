@@ -51,9 +51,14 @@ Then your three passes, in this order:
 
 1. **Gates.** Build everything and run the suite the way this repository
    does it, with the race detector and a cleared cache where that is the house
-   rule — the whole suite the first time, and in a round after a fix only the
-   tests of what changed since the last hunt (see below). Red here ends the
-   pass — record the failing output verbatim, never a summary of it.
+   rule. How much of the suite is the board's choice, `tests_rule` in this
+   lane's payload. `tests: all` — the whole suite the first time, and in a
+   round after a fix only the tests of what changed since the last hunt (see
+   below). `tests: affected` — only the tests that cover what this ticket
+   changes and the commands `tests_rule` names, in every round; a definition-of-done item that asks for the
+   whole suite then stays open, named in `test-verdict`, and is no finding.
+   Red here ends the pass — record the failing output verbatim, never a
+   summary of it.
 2. **The demand.** Take the definition of done item by item and verify each one
    against the working tree, not against the outcome's account. A proof line
    names a file or a test: open that file, run that test. A criterion you could
@@ -97,7 +102,9 @@ already and are no reason to send the ticket back. Every finding is marked:
   the note where it is, for the person who accepts the ticket to decide on
   (`dod --add` is their call, not yours); another subject — file it with
   `jaira create <title> --goal ... --context ... --dod ... --follows <handle>`
-  and say so in a note naming the new ticket.
+  and say so in a note naming the new ticket. Where `jaira boards` lists more
+  than one board, pass `--board <name>` too: the board its subject belongs to,
+  not the one this ticket is on.
 
 Then write `hunt-verdict`:
 
@@ -117,7 +124,7 @@ gate or an unmet definition-of-done item is a wrong result under any rule. Anyth
 a missing guard that breaks nothing yet, a test that covers the example but
 not its neighbour — rides along in the note of a round that goes back anyway.
 Otherwise it is a note on the ticket for the review and the person
-(`jaira note <handle> "testing: note: <class; example; fix>"`, the hunter's own
+(`jaira note <handle> "testing: note: edge: <class; example; fix>"`, the hunter's own
 note where it came from the hunt), counted in a verdict that still passes; it
 alone never starts a round.
 
@@ -147,11 +154,12 @@ alone never starts a round.
   `git diff --name-only <commit>` touches and the new files
   `git ls-files --others --exclude-standard` lists (a diff does not show a
   file nobody added yet), and passes 2 and 3 and the hunt read only those, so the loop ends; the whole suite ran in the first
-  round and runs again in CI. When that commit is not an ancestor of `HEAD`
+  round (under `tests: affected` it runs before the last ticket is accepted) and runs
+  again in CI. When that commit is not an ancestor of `HEAD`
   (`git merge-base --is-ancestor <commit> HEAD` exits non-zero — the branch
   was rebased; the old commit may still exist, but a diff against it lists
-  upstream's files, not the change's), run the whole suite as in the first
-  round, the same test the hunt uses. Then the ticket goes on to review.
+  upstream's files, not the change's), run what the first round
+  runs, the same test the hunt uses. Then the ticket goes on to review.
 - **Pass.** Both fields start with `pass:`. Say what you ran and what you
   saw, and move the ticket on. Never certify what you did not run: "the tests
   probably cover it" is a finding about the tests, not a pass.

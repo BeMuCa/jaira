@@ -1,0 +1,1 @@
+- In the cockpit's Overview, Log tab, press `🆕 created` or `🔙 put back` to see only that kind; a second press leaves the kind out, a third shows both again. It works together with the people and lane rows above it.

@@ -1282,3 +1282,26 @@ func newBoardRoot(t *testing.T) string {
 	}
 	return root
 }
+
+// requires-approval names a lane a person leaves before this one: one that is
+// missing, not a person's exit, or ordered after it can never approve.
+func TestRequiresApprovalWarnings(t *testing.T) {
+	gate := &Lane{ID: "script-approval", RequiresHumanExit: true}
+	plain := &Lane{ID: "todo"}
+	cases := []struct {
+		name  string
+		lanes []*Lane
+		want  string
+	}{
+		{"missing", []*Lane{{ID: "build", RequiresApproval: "nope"}}, "not installed"},
+		{"no human exit", []*Lane{plain, {ID: "build", RequiresApproval: "todo"}}, "not a requires-human-exit lane"},
+		{"after", []*Lane{{ID: "build", RequiresApproval: "script-approval"}, gate}, "ordered after it"},
+		{"fine", []*Lane{gate, {ID: "build", RequiresApproval: "script-approval"}}, ""},
+	}
+	for _, c := range cases {
+		ws := strings.Join(checkContracts(c.lanes), "\n")
+		if c.want == "" && strings.Contains(ws, "requires-approval") || c.want != "" && !strings.Contains(ws, c.want) {
+			t.Errorf("%s: warnings %q", c.name, ws)
+		}
+	}
+}

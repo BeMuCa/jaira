@@ -1,6 +1,7 @@
 package role
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -14,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -73,7 +75,7 @@ func TestBuiltinsAreTheShippedRoles(t *testing.T) {
 var roleFiles = map[string][]string{
 	// run-lane.sh is what the dispatcher starts in the background to wait out
 	// a lane.
-	"jaira-dispatcher": {"scripts/spawn.sh", "scripts/run-lane.sh"},
+	"jaira-dispatcher": {"scripts/spawn.sh", "scripts/run-lane.sh", "scripts/server.sh", "scripts/person-lane.sh"},
 	// pr-round.sh answers one round of review comments when the board lets an
 	// agent open the pull request (JG3REW); pre-push-scan.sh looks for what
 	// must not leave the machine before every push (AX8K02).
@@ -426,47 +428,55 @@ func TestSpawnDiscussReturnsItsDecision(t *testing.T) {
 	if _, err := install(dir, false, true, false); err != nil {
 		t.Fatal(err)
 	}
-	typed := filepath.Join(t.TempDir(), "typed")
-	stub := filepath.Join(t.TempDir(), "herdr")
-	script := `#!/usr/bin/env bash
+	// --back names the lane the work is done in on the ticket's board (a
+	// video board has no in-progress); without it the move goes to in-progress.
+	for _, c := range []struct {
+		flags []string
+		lane  string
+	}{{nil, "in-progress"}, {[]string{"--back", "script"}, "script"}} {
+		typed := filepath.Join(t.TempDir(), "typed")
+		stub := filepath.Join(t.TempDir(), "herdr")
+		script := `#!/usr/bin/env bash
 case "$1 $2" in
   "tab create") echo '{"result":{"root_pane":{"pane_id":"p1"}}}' ;;
   "pane get")   echo '{"result":{"pane":{"agent":"claude","agent_status":"idle","tab_id":"t1"}}}' ;;
   "pane send-text") printf '%s\n' "$4" >> "` + typed + `" ;;
 esac
 `
-	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	spawn := filepath.Join(dir, "jaira-dispatcher", "scripts", "spawn.sh")
-	sock := fakeSocket(t)
-	cmd := exec.Command(bash, spawn, "--no-worktree", "--parent", "uds:"+sock, "ab12cd", "AB12CD", "discuss")
-	cmd.Dir = t.TempDir()
-	cmd.Env = append(os.Environ(), "TMPDIR="+t.TempDir(), "HERDR_ENV=1", "HERDR_BIN_PATH="+stub, "HERDR_WORKSPACE_ID=", "PATH="+jairaPath(t))
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("spawn.sh discuss: %v\n%s", err, out)
-	}
-	got, err := os.ReadFile(typed)
-	if err != nil {
-		t.Fatal(err)
-	}
-	line := chatRequest(t, string(got))
-	for _, want := range []string{
-		`jaira note AB12CD "decision: `,
-		"jaira set AB12CD question=",
-		"jaira move AB12CD --to in-progress (",
-		"SendMessage an uds:" + sock,
-	} {
-		if !strings.Contains(line, want) {
-			t.Errorf("discuss prompt lacks %q:\n%s", want, line)
+		if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
 		}
-	}
-	at := strings.Index(line, "jaira move ")
-	if at < 0 {
-		t.Fatalf("discuss prompt has no move back:\n%s", line)
-	}
-	if move, _, _ := strings.Cut(line[at:], "("); strings.Contains(move, "--what") || strings.Contains(move, "--force") {
-		t.Errorf("the move back must be a bare move, jaira refuses outcome flags on a ticket with an outcome: %q", move)
+		spawn := filepath.Join(dir, "jaira-dispatcher", "scripts", "spawn.sh")
+		sock := fakeSocket(t)
+		args := append([]string{spawn, "--no-worktree", "--parent", "uds:" + sock}, c.flags...)
+		cmd := exec.Command(bash, append(args, "ab12cd", "AB12CD", "discuss")...)
+		cmd.Dir = t.TempDir()
+		cmd.Env = append(os.Environ(), "TMPDIR="+t.TempDir(), "HERDR_ENV=1", "HERDR_BIN_PATH="+stub, "HERDR_WORKSPACE_ID=", "PATH="+jairaPath(t))
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("spawn.sh discuss: %v\n%s", err, out)
+		}
+		got, err := os.ReadFile(typed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		line := chatRequest(t, string(got))
+		for _, want := range []string{
+			`jaira note AB12CD "decision: `,
+			"jaira set AB12CD question=",
+			"jaira move AB12CD --to " + c.lane + " (",
+			"SendMessage an uds:" + sock,
+		} {
+			if !strings.Contains(line, want) {
+				t.Errorf("discuss prompt lacks %q:\n%s", want, line)
+			}
+		}
+		at := strings.Index(line, "jaira move ")
+		if at < 0 {
+			t.Fatalf("discuss prompt has no move back:\n%s", line)
+		}
+		if move, _, _ := strings.Cut(line[at:], "("); strings.Contains(move, "--what") || strings.Contains(move, "--force") {
+			t.Errorf("the move back must be a bare move, jaira refuses outcome flags on a ticket with an outcome: %q", move)
+		}
 	}
 }
 
@@ -603,7 +613,7 @@ esac
 		if err != nil {
 			t.Fatalf("spawn.sh %s without --parent: %v\n%s", lane, err, out)
 		}
-		if !strings.Contains(out, " ab12cd --parent uds:"+own+"\n") {
+		if !strings.Contains(out, " ab12cd --parent uds:"+own+" - every question goes to uds:"+own+" by SendMessage, never by AskUserQuestion\n") {
 			t.Errorf("spawn.sh %s without --parent did not pass the caller's socket:\n%s", lane, out)
 		}
 	}
@@ -670,8 +680,8 @@ esac
 	// "lead" is a name, and the worker gets the address it stands for.
 	config, sock := sessionRegistry(t, "lead")
 	for lane, want := range map[string]string{
-		"worker":   "/jaira-worker ab12cd --parent uds:" + sock,
-		"dispatch": "/jaira-dispatcher ab12cd --parent uds:" + sock,
+		"worker":   "/jaira-worker ab12cd --parent uds:" + sock + " - every question goes to uds:" + sock + " by SendMessage, never by AskUserQuestion",
+		"dispatch": "/jaira-dispatcher ab12cd --parent uds:" + sock + " - every question goes to uds:" + sock + " by SendMessage, never by AskUserQuestion",
 		"review":   "/jaira-role-lane ab12cd review",
 		// A person's chats, which the cockpit mod opens: a plain request,
 		// never a role, so the tab answers and never works the ticket.
@@ -996,6 +1006,173 @@ fi
 	}
 }
 
+// herdr-hc.sh asks every terminal hc ls names for its label. One that does not
+// answer 'hc get' may be a live worker's: left out of a list that exits 0, its
+// tab reads as closed, and Give back starts a second worker beside it (8NWE4P).
+// The list then still comes out, but with exit 3 and the mute terminal on
+// stderr, which every caller already reads as a failed list. A terminal hc
+// reports not_found was removed since hc ls: closed, left out, exit 0.
+func TestHerdrHcTabListSaysWhichTerminalDidNotAnswer(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skipf("no bash on this machine: %v", err)
+	}
+	path := jairaPath(t)
+	dir := t.TempDir()
+	if _, err := install(dir, false, true, false); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(dir, "jaira-dispatcher", "scripts", "herdr-hc.sh")
+	for _, c := range []struct {
+		name, live, mute, gone, hang string
+		lsHangs                      bool
+		listed                       []string // tab ids on stdout, in order
+	}{
+		{"all answer", "t1 t2", "", "", "", false, []string{"t1", "t2"}},
+		{"none live", "", "", "", "", false, nil},
+		{"one mute", "t1 t2 t3", "t2", "", "", false, []string{"t1", "t3"}},
+		{"first mute", "t1 t2", "t1", "", "", false, []string{"t2"}},
+		{"all mute", "t1 t2", "t1 t2", "", "", false, nil},
+		{"removed since ls", "t1 t2", "", "t2", "", false, []string{"t1"}},
+		{"removed and mute", "t1 t2 t3", "t3", "t1", "", false, []string{"t2"}},
+		// QNB5S4: an hc get that never returns counts as mute once
+		// JAIRA_HC_TIMEOUT runs out; it hung the list and every caller before.
+		// What the budget leaves after a hang decides whether the terminals
+		// after it are still asked: each one either lands in the list or is
+		// named as mute. Every caller drops a list that exits 3 anyway.
+		{"one hangs", "t1 t2 t3", "", "", "t2", false, []string{"t1", "t3"}},
+		{"all hang", "t1 t2", "", "", "t1 t2", false, nil},
+		{"hangs and mute", "t1 t2 t3", "t1", "", "t3", false, []string{"t2"}},
+		// The budget is the whole list's: five mute terminals at a deadline
+		// each took the cockpit's 15 s again.
+		{"five hang", "t1 t2 t3 t4 t5 t6", "", "", "t1 t2 t3 t4 t5", false, []string{"t6"}},
+		{"ls hangs", "t1", "", "", "", true, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			bin := t.TempDir()
+			hc := `#!/usr/bin/env bash
+live='` + c.live + `'; mute='` + c.mute + `'; gone='` + c.gone + `'; hang='` + c.hang + `'
+# sleep without exec: what hc leaves behind must not hold the caller's pipes.
+if [ "$1" = ls ]; then
+  ` + map[bool]string{true: "sleep 20", false: ":"}[c.lsHangs] + `
+  sep=""; printf '['; for a in $live; do printf '%s{"address":"%s"}' "$sep" "$a"; sep=","; done; printf ']\n'
+elif [ "$1" = get ]; then
+  if [[ " $mute " == *" $2 "* ]]; then echo '{"error":{"kind":"timeout"}}' >&2; exit 1; fi
+  if [[ " $gone " == *" $2 "* ]]; then echo '{"error":{"kind":"not_found"}}' >&2; exit 3; fi
+  if [[ " $hang " == *" $2 "* ]]; then sleep 20; fi
+  printf '{"address":"%s","labels":{"jaira.tab":"AB12CD/worker"},"status":{"state":"idle"}}\n' "$2"
+fi
+`
+			if err := os.WriteFile(filepath.Join(bin, "hc"), []byte(hc), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command(bash, script, "tab", "list")
+			cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT=2", "PATH="+bin+string(os.PathListSeparator)+path)
+			var stderr strings.Builder
+			cmd.Stderr = &stderr
+			start := time.Now()
+			out, err := cmd.Output()
+			if took := time.Since(start); took > 5*time.Second {
+				t.Errorf("tab list took %s of a 2 s budget: a hung hc was not cut off", took)
+			}
+			code := 0
+			if ee, ok := err.(*exec.ExitError); ok {
+				code = ee.ExitCode()
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			if c.lsHangs {
+				if code == 0 || !strings.Contains(stderr.String(), "hc ls gave no answer") {
+					t.Fatalf("a hung hc ls: exit %d, stderr %q", code, stderr.String())
+				}
+				return
+			}
+			mute := strings.Fields(c.mute + " " + c.hang)
+			if want := map[bool]int{false: 0, true: 3}[len(mute) > 0]; code != want {
+				t.Fatalf("exit %d, want %d\nstdout %s\nstderr %s", code, want, out, stderr.String())
+			}
+			var got struct {
+				Result struct {
+					Tabs []struct {
+						TabID string `json:"tab_id"`
+						Label string `json:"label"`
+					} `json:"tabs"`
+				} `json:"result"`
+			}
+			if err := json.Unmarshal(out, &got); err != nil {
+				t.Fatalf("stdout is not the tab list: %v\n%s", err, out)
+			}
+			var ids []string
+			for _, tab := range got.Result.Tabs {
+				ids = append(ids, tab.TabID)
+				if tab.Label != "AB12CD/worker" {
+					t.Errorf("tab %s: label %q", tab.TabID, tab.Label)
+				}
+			}
+			if c.hang == "" && !slices.Equal(ids, c.listed) {
+				t.Errorf("listed %q, want %q", ids, c.listed)
+			}
+			if c.hang != "" {
+				for _, id := range ids {
+					if !slices.Contains(c.listed, id) {
+						t.Errorf("listed %s, which never answers: %q", id, ids)
+					}
+				}
+				for _, want := range c.listed {
+					if !slices.Contains(ids, want) && !strings.Contains(stderr.String(), " "+want) {
+						t.Errorf("%s is neither listed nor named as mute: %q, stderr %q", want, ids, stderr.String())
+					}
+				}
+			}
+			for _, m := range mute {
+				if !strings.Contains(stderr.String(), " "+m) {
+					t.Errorf("stderr does not name %s: %q", m, stderr.String())
+				}
+			}
+			if len(mute) == 0 && stderr.Len() > 0 {
+				t.Errorf("stderr on a complete list: %q", stderr.String())
+			}
+		})
+	}
+}
+
+// A JAIRA_HC_TIMEOUT sleep refuses killed every hc at once: tab list read every
+// terminal as mute and tab create lost the herdr.space label without a word.
+// It is refused up front instead, the way reap.sh refuses a bad
+// JAIRA_TEARDOWN_TIMEOUT, and hc is never asked.
+func TestHerdrHcRefusesATimeoutThatIsNoSeconds(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skipf("no bash on this machine: %v", err)
+	}
+	path := jairaPath(t)
+	dir := t.TempDir()
+	if _, err := install(dir, false, true, false); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(dir, "jaira-dispatcher", "scripts", "herdr-hc.sh")
+	bin := t.TempDir()
+	asked := filepath.Join(bin, "asked")
+	hc := "#!/usr/bin/env bash\necho \"$@\" >>'" + asked + "'\necho '[]'\n"
+	if err := os.WriteFile(filepath.Join(bin, "hc"), []byte(hc), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []string{"abc", "0", "00", "-1", "1.5", " 3"} {
+		t.Run(v, func(t *testing.T) {
+			cmd := exec.Command(bash, script, "tab", "list")
+			cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT="+v, "PATH="+bin+string(os.PathListSeparator)+path)
+			out, err := cmd.CombinedOutput()
+			ee, ok := err.(*exec.ExitError)
+			if !ok || ee.ExitCode() != 2 || !strings.Contains(string(out), "JAIRA_HC_TIMEOUT must be seconds") {
+				t.Fatalf("JAIRA_HC_TIMEOUT=%q: err %v, output %q", v, err, out)
+			}
+			if b, _ := os.ReadFile(asked); len(b) > 0 {
+				t.Fatalf("hc was asked: %q", b)
+			}
+		})
+	}
+}
+
 // A herdr.exe is the Herdr of WSL and of native Windows alike, so spawn.sh
 // tells the two apart by the machine it runs on (issue #79): in WSL the tab
 // crosses back with wsl.exe --cd; in Git Bash it starts claude where it is,
@@ -1241,6 +1418,238 @@ esac
 	}
 }
 
+// A ticket's work can already ride on a branch: feat/<slug> left behind when
+// its worktree was removed, or a branch of another name the cockpit's Give
+// back found by the commits naming the ticket (QTQW15). spawn.sh checks that
+// branch out again instead of refusing it as git worktree add -b does, a
+// --branch that is missing or a worktree standing on another branch stops it
+// before a tab, and a failed setup never deletes a branch it did not make.
+func TestSpawnTakesUpTheBranchTheWorkRidesOn(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skipf("no bash on this machine: %v", err)
+	}
+	path := jairaPath(t)
+	dir := t.TempDir()
+	if _, err := install(dir, false, true, false); err != nil {
+		t.Fatal(err)
+	}
+	spawn := filepath.Join(dir, "jaira-dispatcher", "scripts", "spawn.sh")
+	git := func(t *testing.T, root string, args ...string) string {
+		t.Helper()
+		b, err := exec.Command("git", append([]string{"-C", root, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, b)
+		}
+		return strings.TrimSpace(string(b))
+	}
+	// A repository whose branch holds one commit naming the ticket.
+	repo := func(t *testing.T, branch, setup string) (root, wt, bin string) {
+		t.Helper()
+		base := t.TempDir()
+		root = filepath.Join(base, "repo")
+		wt = filepath.Join(base, ".worktrees", "repo-ab12cd")
+		bin = t.TempDir()
+		herdr := "#!/usr/bin/env bash\ncase \"$1 $2\" in\n  \"tab create\") touch \"" + filepath.Join(bin, "created") + "\"; echo tab >> \"" + filepath.Join(bin, "tabs") + "\"; echo '{\"result\":{\"root_pane\":{\"pane_id\":\"p1\"}}}' ;;\n  \"pane get\") echo '{\"result\":{\"pane\":{\"agent\":\"claude\",\"agent_status\":\"idle\",\"tab_id\":\"t1\"}}}' ;;\nesac\n"
+		if err := os.WriteFile(filepath.Join(bin, "herdr"), []byte(herdr), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(root, ".jaira"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if setup != "" {
+			if err := os.WriteFile(filepath.Join(root, ".jaira", "worktree-setup"), []byte(setup), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		git(t, root, "init", "-q", "-b", "master")
+		git(t, root, "commit", "-q", "--allow-empty", "-m", "base")
+		git(t, root, "branch", branch)
+		git(t, root, "checkout", "-q", branch)
+		git(t, root, "commit", "-q", "--allow-empty", "-m", "fix(AB12CD): the work")
+		git(t, root, "checkout", "-q", "master")
+		return root, wt, bin
+	}
+	run := func(root, bin string, args ...string) (string, error) {
+		cmd := exec.Command(bash, append([]string{spawn}, append(args, "ab12cd", "AB12CD", "review", root)...)...)
+		cmd.Dir = root
+		cmd.Env = append(os.Environ(), "HERDR_ENV=1", "HERDR_BIN_PATH="+filepath.Join(bin, "herdr"), "HERDR_WORKSPACE_ID=",
+			"JAIRA_NO_WORKTREE=", "JAIRA_SPAWN_PAUSE=0", "PATH="+bin+string(os.PathListSeparator)+path)
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	tabMade := func(bin string) bool {
+		_, err := os.Stat(filepath.Join(bin, "created"))
+		return err == nil
+	}
+
+	for _, c := range []struct {
+		name, branch string
+		args         []string
+	}{
+		{"feat/<slug> left behind", "feat/ab12cd", nil},
+		{"--branch of another name", "fix-login-page", []string{"--branch", "fix-login-page"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root, wt, bin := repo(t, c.branch, "")
+			if out, err := run(root, bin, c.args...); err != nil {
+				t.Fatalf("spawn.sh: %v\n%s", err, out)
+			}
+			if got := git(t, wt, "symbolic-ref", "--short", "HEAD"); got != c.branch {
+				t.Errorf("the worktree stands on %q, want %q", got, c.branch)
+			}
+			if got := git(t, wt, "log", "-1", "--format=%s"); got != "fix(AB12CD): the work" {
+				t.Errorf("the worktree's newest commit is %q, want the ticket's work", got)
+			}
+		})
+	}
+
+	// Two spawns at once on a branch that is there: no -b fails the second,
+	// so the directory itself is claimed, and only one tab opens (QTQW15).
+	for _, args := range [][]string{nil, {"--branch", "fix-login-page"}} {
+		t.Run("two at once "+strings.Join(args, " "), func(t *testing.T) {
+			branch := "feat/ab12cd"
+			if args != nil {
+				branch = "fix-login-page"
+			}
+			root, _, bin := repo(t, branch, "")
+			errs := make(chan error, 2)
+			outs := make(chan string, 2)
+			for i := 0; i < 2; i++ {
+				go func() {
+					out, err := run(root, bin, args...)
+					outs <- out
+					errs <- err
+				}()
+			}
+			failed := 0
+			for i := 0; i < 2; i++ {
+				if <-errs != nil {
+					failed++
+				}
+			}
+			all := <-outs + <-outs
+			tabs, _ := os.ReadFile(filepath.Join(bin, "tabs"))
+			if n := strings.Count(git(t, root, "worktree", "list"), "repo-ab12cd"); n != 1 {
+				t.Errorf("the worktree is registered %d times, want once:\n%s", n, all)
+			}
+			// The second either lost the claim (exit 1, no tab) or came after
+			// the first had made it and reused it, as a respawn does.
+			if failed == 1 && !strings.Contains(all, "another spawn.sh is starting AB12CD/review") && !strings.Contains(all, "is being made by another spawn.sh") {
+				t.Errorf("the losing spawn does not say why:\n%s", all)
+			}
+			if got := strings.Count(string(tabs), "tab"); got != 2-failed {
+				t.Errorf("%d tabs for %d spawns that went through:\n%s", got, 2-failed, all)
+			}
+		})
+	}
+
+	// The first spawn.sh still runs — its worktree folder stands, its tab is
+	// not open yet — when a second one for the same ticket and lane comes:
+	// the second stops before a tab, whatever it finds on disk, and once the
+	// first is done a later spawn is a respawn again (Alex, QTQW15/CRASZS).
+	t.Run("second while the first still runs", func(t *testing.T) {
+		root, wt, bin := repo(t, "feat/ab12cd", "")
+		gate := filepath.Join(bin, "go")
+		// The first spawn's tab create holds until the test opens the gate.
+		// The bound is two minutes, not ten seconds: run out early, it lets
+		// the first finish and the second through on a slow runner (JCBHBE).
+		herdr := "#!/usr/bin/env bash\ncase \"$1 $2\" in\n  \"tab create\") echo tab >> \"" + filepath.Join(bin, "tabs") + "\"; for _ in $(seq 2400); do [ -e \"" + gate + "\" ] && break; sleep 0.05; done; echo '{\"result\":{\"root_pane\":{\"pane_id\":\"p1\"}}}' ;;\n  \"pane get\") echo '{\"result\":{\"pane\":{\"agent\":\"claude\",\"agent_status\":\"idle\",\"tab_id\":\"t1\"}}}' ;;\nesac\n"
+		if err := os.WriteFile(filepath.Join(bin, "herdr"), []byte(herdr), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		type result struct {
+			out string
+			err error
+		}
+		first := make(chan result, 1)
+		go func() {
+			out, err := run(root, bin)
+			first <- result{out, err}
+		}()
+		// A t.Fatal before the gate below would leave the first spawn's stub
+		// waiting out its whole bound: open the gate on every way out.
+		t.Cleanup(func() { _ = os.WriteFile(gate, nil, 0o644) })
+		claim := filepath.Join(root, ".git", "jaira", "spawning", "AB12CD-REVIEW")
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			tabs, _ := os.ReadFile(filepath.Join(bin, "tabs"))
+			if len(tabs) > 0 {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("the first spawn.sh never reached its tab")
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		if _, err := os.Stat(wt); err != nil {
+			t.Fatalf("the first spawn's worktree is not there yet: %v", err)
+		}
+		out, err := run(root, bin)
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) || exit.ExitCode() != 1 || !strings.Contains(out, "another spawn.sh is starting AB12CD/review right now") {
+			t.Errorf("the second spawn went on beside the first: %v\n%s", err, out)
+		}
+		if err := os.WriteFile(gate, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if r := <-first; r.err != nil {
+			t.Fatalf("the first spawn.sh: %v\n%s", r.err, r.out)
+		}
+		if tabs, _ := os.ReadFile(filepath.Join(bin, "tabs")); strings.Count(string(tabs), "tab") != 1 {
+			t.Errorf("%d tabs, want the first spawn's alone", strings.Count(string(tabs), "tab"))
+		}
+		// The claim is a lock, not the file: the kernel let go of it when the
+		// first exited, so a respawn goes through, whatever the file holds —
+		// a pid reused after a restart, or nothing at all.
+		for _, left := range []string{"1\n", ""} {
+			if err := os.WriteFile(claim, []byte(left), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if out, err := run(root, bin); err != nil {
+				t.Errorf("a respawn after the first, past a claim file holding %q: %v\n%s", left, err, out)
+			}
+		}
+	})
+
+	t.Run("--branch that does not exist", func(t *testing.T) {
+		root, wt, bin := repo(t, "feat/ab12cd", "")
+		out, err := run(root, bin, "--branch", "nowhere")
+		if err == nil || !strings.Contains(out, "--branch nowhere: no such branch") {
+			t.Errorf("want a refusal naming the branch, got %v:\n%s", err, out)
+		}
+		if _, err := os.Stat(wt); err == nil || tabMade(bin) {
+			t.Error("a worktree or a tab was made for a branch that does not exist")
+		}
+	})
+
+	t.Run("worktree standing on another branch", func(t *testing.T) {
+		root, wt, bin := repo(t, "fix-login-page", "")
+		git(t, root, "worktree", "add", "-q", wt, "-b", "feat/ab12cd")
+		out, err := run(root, bin, "--branch", "fix-login-page")
+		if err == nil || !strings.Contains(out, "already stands on feat/ab12cd") {
+			t.Errorf("want a refusal naming the branch the worktree stands on, got %v:\n%s", err, out)
+		}
+		if tabMade(bin) {
+			t.Error("a tab was made beside a worktree on another branch")
+		}
+	})
+
+	t.Run("failed setup keeps a branch it did not make", func(t *testing.T) {
+		root, wt, bin := repo(t, "fix-login-page", "#!/usr/bin/env bash\nexit 3\n")
+		out, err := run(root, bin, "--branch", "fix-login-page")
+		if err == nil || !strings.Contains(out, "branch fix-login-page kept") {
+			t.Errorf("want the failed setup to say the branch is kept, got %v:\n%s", err, out)
+		}
+		if _, err := os.Stat(wt); err == nil {
+			t.Error("the worktree of a failed setup is still there")
+		}
+		if got := git(t, root, "log", "-1", "--format=%s", "fix-login-page"); got != "fix(AB12CD): the work" {
+			t.Errorf("the branch lost its work: newest commit %q", got)
+		}
+	})
+}
+
 // Two worktrees of one repository never get the same port offset. 8r8vts and
 // 32ttss hash to the same one (cksum % 40 + 1 = 5); the second takes the next
 // free one instead. A worktree made before offsets were written down still
@@ -1436,24 +1845,41 @@ func TestSpawnOffsetLock(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A spawn.sh killed inside the lock leaves nothing held: its checkout
-	// hook still runs for 5 seconds, yet the next spawn does not wait for it.
-	if err := os.WriteFile(hook, []byte("#!/bin/sh\nsleep 5\n"), 0o755); err != nil {
+	// A spawn.sh killed inside the lock leaves nothing held: its checkout hook
+	// still runs, yet the next spawn does not wait for it. The hook marks that it
+	// started and runs until the test releases it, or a minute has passed.
+	//
+	// The kill waits for that mark, not for the worktree's directory. spawn.sh
+	// makes the directory right before it forks for 'git worktree add', and on
+	// Windows a child whose parent dies in the middle of a fork waits 300 seconds
+	// for it (FORK_WAIT_TIMEOUT in Cygwin's fork.cc, which Git Bash is built on),
+	// with the lock's fd 9 still open: the next spawn then waited 5 minutes.
+	marks := filepath.ToSlash(t.TempDir())
+	started, release, ended := marks+"/started", marks+"/release", marks+"/ended"
+	if err := os.WriteFile(hook, []byte(`#!/bin/sh
+: > '`+started+`'
+i=0
+while [ ! -e '`+release+`' ] && [ $i -lt 60 ]; do sleep 1; i=$((i+1)); done
+: > '`+ended+`'
+`), 0o755); err != nil {
 		t.Fatal(err)
+	}
+	waitFor := func(mark, what string) {
+		t.Helper()
+		for deadline := time.Now().Add(90 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+			if _, err := os.Stat(mark); err == nil {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatal(what)
+			}
+		}
 	}
 	killed := r.spawnCmd("twb0r6")
 	if err := killed.Start(); err != nil {
 		t.Fatal(err)
 	}
-	for deadline := time.Now().Add(10 * time.Second); ; {
-		if _, err := os.Stat(filepath.Join(r.base, ".worktrees", "repo-twb0r6")); err == nil {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("spawn.sh twb0r6 never got as far as making its worktree")
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
+	waitFor(started, "spawn.sh twb0r6 never got as far as its checkout hook")
 	if err := killed.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
@@ -1461,13 +1887,19 @@ func TestSpawnOffsetLock(t *testing.T) {
 	if err := os.Remove(hook); err != nil {
 		t.Fatal(err)
 	}
-	start := time.Now()
-	if out, err := r.spawnCmd("e8x8ye").CombinedOutput(); err != nil {
+	out, err := r.spawnCmd("e8x8ye").CombinedOutput()
+	_, hookEnded := os.Stat(ended)
+	if err := os.WriteFile(release, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err != nil {
 		t.Fatalf("spawn.sh after a killed one: %v\n%s", err, out)
 	}
-	if d := time.Since(start); d > 3*time.Second {
-		t.Errorf("spawn.sh waited %v after a killed spawn.sh: the lock outlived it", d)
+	if hookEnded == nil {
+		t.Error("spawn.sh waited for the checkout hook of a killed spawn.sh: the lock outlived it")
 	}
+	// Nothing of the killed spawn may still run when the test's directories go.
+	waitFor(ended, "the checkout hook of the killed spawn.sh never ended")
 
 	// A directory sits where the lock file goes: it can never be opened, so
 	// spawn.sh stops at once instead of waiting.
@@ -1477,8 +1909,8 @@ func TestSpawnOffsetLock(t *testing.T) {
 	if err := os.Mkdir(lock, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	start = time.Now()
-	out, err := r.spawnCmd("k2x2yk").CombinedOutput()
+	start := time.Now()
+	out, err = r.spawnCmd("k2x2yk").CombinedOutput()
 	if err == nil {
 		t.Fatalf("spawn.sh ran although its lock cannot be made:\n%s", out)
 	}
@@ -1749,6 +2181,102 @@ func TestThirdSendBackGoesToTheTeamleadFirst(t *testing.T) {
 			"`jaira set <id> back-count=0` beside the decision note",
 			"`--force` does not reset the count",
 			"started by the person directly — still moves the",
+		},
+	} {
+		b, err := File(role, skillFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range want {
+			if !strings.Contains(string(b), w) {
+				t.Errorf("%s does not say %q", role, w)
+			}
+		}
+	}
+}
+
+// The third send-back is decided by whoever carries the ticket, once, and only
+// where the product and a person's criteria stay as they are. The worker holds
+// the rule; the dispatcher, the teamlead and the in-progress lane name the same
+// mark, reset and three reasons to ask, or one of them waits for an answer the
+// other no longer gives.
+func TestThirdSendBackRuleReadsTheSameEverywhere(t *testing.T) {
+	flat := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	texts := map[string]string{}
+	for _, role := range []string{"jaira-worker", "jaira-dispatcher", "jaira-teamlead"} {
+		b, err := File(role, skillFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		texts[role] = flat(string(b))
+	}
+	for role, s := range texts {
+		for _, w := range []string{
+			"once per ticket",
+			"decision (worker <",
+			"back-count=0",
+			"standard answer",
+			"correction changes what the product does",
+			"criterion a person decided would go or get weaker",
+		} {
+			if !strings.Contains(strings.ToLower(s), w) {
+				t.Errorf("%s does not say %q", role, w)
+			}
+		}
+	}
+	for _, w := range []string{
+		"## The third send-back",
+		"Which symlinks stay allowed?",
+		"the export keeps the old column names",
+		"Never strike or reword such an item yourself",
+		"when the ticket does not say where it came from",
+	} {
+		if !strings.Contains(texts["jaira-worker"], w) {
+			t.Errorf("jaira-worker does not say %q", w)
+		}
+	}
+	// The last two: "How you ask" sends questions up, and names the exception
+	// both times, or it contradicts the rule further down.
+	for _, w := range []string{
+		`"The third send-back"`,
+		"except a third send-back you may decide yourself",
+		"a third send-back you may not decide yourself",
+	} {
+		if !strings.Contains(texts["jaira-dispatcher"], w) {
+			t.Errorf("jaira-dispatcher does not say %q", w)
+		}
+	}
+	lanes, err := lane.Builtins()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range lanes {
+		if l.ID == "in-progress" && !strings.Contains(flat(l.Prompt), `"The third send-back" in that role`) {
+			t.Error("the in-progress lane stops the worker without pointing at its rule")
+		}
+	}
+}
+
+// A worker on another machine has no parent it can reach: its prompt says that
+// the ticket stands in for one, and the teamlead's says when to start one
+// there and how to answer it.
+func TestRolesCarryAWorkerOnAnotherMachine(t *testing.T) {
+	for role, want := range map[string][]string{
+		"jaira-worker": {
+			"**Started with `--parent ticket`**",
+			"`jaira set <id> question=",
+			"**Push after every commit**",
+			"close-tab.sh --parent ticket",
+		},
+		"jaira-teamlead": {
+			"1. The person said where: there.",
+			"2. `server.refused` is not empty, or the start says `no room`: here.",
+			"3. The ticket needs a screen, Windows, a live cockpit",
+			"4. This computer is overloaded, or the work runs through the night",
+			"5. Otherwise: here.",
+			"Tell the person in one line where and why",
+			"server.sh watch",
+			"server.sh answer <ticket-id>",
 		},
 	} {
 		b, err := File(role, skillFile)
