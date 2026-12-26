@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T14:58:55Z
+updated-at: 2026-12-26T14:59:07Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -60,3 +60,4 @@ claimed-at: 2026-12-26T14:58:55Z
 Reihenfolge: zuerst kurz ein ADR-Entwurf mit Schluesseln, Unterschrift, Format und Aufraeumen; pruefen, ob age den Absender beweist. Fertige Kryptobibliotheken nehmen, nichts selbst erfinden. Offene Entscheidungen, die das Verhalten fuer Menschen aendern, als Frage an den Teamlead.
 Das TUI (Comms-Block, VX6N7V) und jaira msg/inbox lesen und schreiben dieselben Refs: beide muessen danach verschluesselt arbeiten.
 Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur die betroffenen Tests.
+- **2026-12-26 14:59 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
