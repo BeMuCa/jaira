@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:45:25Z
+updated-at: 2026-12-26T14:50:25Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -131,3 +131,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:44 · Sascha** — question to the teamlead: testing has sent this back three times and has a fourth finding, so the limit is reached. Findings of the last round: (1) blocker: a real criterion in .jaira/template.md that is only '<https://...>' is taken for a placeholder and deleted; (2) a placeholder with a further < or > inside stays. Cause of the last three rounds: FillItems guesses which template items are placeholders; only this ticket added that. The definition of done is right, the loop ends when the guess goes. Options: 1 (recommended) remove the guess, new items go behind the template's own, nothing of a template is ever deleted; a '<criterion>' line in a template then stays on a new ticket, as before this ticket. 2 replace only the exact text '<criterion>'. 3 leave it as it is and accept both findings as limits. For 1 and 2 the ticket needs its rounds back. The worker's own try to set back-count=0 was refused by the permission check of its session, so nothing was reset and no code changed since ee6ac651a
 - **2026-12-26 14:44 · Sascha** — decision (teamlead 2026-12-26): das Raten, was in einer Vorlage ein Platzhalter ist, entfaellt. Neue Punkte kommen hinter die der Vorlage, aus einer Vorlage wird nichts geloescht, so wie es vor diesem Ticket war. Grund: die Befunde wachsen alle auf dieser einen Regel, und einen echten Punkt zu verlieren ist schlimmer als ein stehengebliebener Platzhalter.
 - **2026-12-26 14:45 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:50 · Sascha** — round 5: done as the teamlead decided (option 1). FillItems and placeholderEnd are gone, makeTicket appends with AddItem behind the template's own items. Tests: TestAddItemGoesBelowTheWholeLastItem, TestATemplateKeepsEveryItemOfTheDefinitionOfDone (a link-only item and one of two lines stay)
