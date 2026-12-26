@@ -171,6 +171,31 @@ type Model struct {
 	// render would shell out on every keypress.
 	derivedFor  string
 	derivedShas []string
+	// diffFor is the ticket whose diff is loaded, diffRows its patch, diffNote
+	// where the patch came from, diffDir the checkout 'o' opens files in and
+	// diffNotice what the pane says when there are no rows. diffScroll is the
+	// top row of the diff pane and diffFocus gives it the keys. diffSel is the
+	// selected file and diffOpen the file whose rows show, -1 for none. diffScrollFor
+	// is the ticket those two belong to: a reload clears diffFor but keeps the
+	// scroll, and only a different ticket resets it. diffOpened is the 'o'
+	// confirmation in the diff title; like copied it clears on the next key.
+	diffFor       string
+	diffRows      []diffRow
+	diffNote      string
+	diffDir       string
+	diffNotice    paneNotice
+	diffScroll    int
+	diffHScroll   int
+	diffFocus     bool
+	diffSel       int
+	diffOpen      int
+	diffScrollFor string
+	diffOpened    string
+	diffOpenErr   bool
+	// diffLeftW is the ticket column's width once the divider has been dragged, and
+	// diffDrag says a drag is under way.
+	diffLeftW int
+	diffDrag  bool
 
 	// detail holds the fully loaded ticket, since the board only reads
 	// frontmatter for speed.
@@ -549,6 +574,9 @@ func (m *Model) reload() error {
 	// the board refreshes, and a stale memo would keep the sign-off screen
 	// on yesterday's answer (or on "no commits" forever).
 	m.derivedFor = ""
+	// The same reasoning holds for the diff of the open ticket: a push to its
+	// branch changes it, so the next render asks git again. The scroll stays.
+	m.diffFor = ""
 
 	tickets, err := m.store.List()
 	if err != nil {
@@ -1210,6 +1238,22 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.trueColor = msg.Profile == colorprofile.TrueColor
 		return m, nil
 
+	case tea.MouseClickMsg:
+		if msg.Button == tea.MouseLeft && m.mode == modeDetail && m.diffPaneShown() && m.onDiffDivider(msg.X) {
+			m.diffDrag = true
+		}
+		return m, nil
+
+	case tea.MouseMotionMsg:
+		if m.diffDrag {
+			m.diffLeftW = clampDiffLeft(msg.X-2, m.width)
+		}
+		return m, nil
+
+	case tea.MouseReleaseMsg:
+		m.diffDrag = false
+		return m, nil
+
 	case tickMsg:
 		if time.Since(m.fullAt) >= fullReparseEvery {
 			m.store.ForgetAll()
@@ -1286,6 +1330,15 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if err := m.applyExternalEdit(msg.id, msg.path); err != nil {
 			m.notify(err.Error(), true)
+		}
+		return m, nil
+
+	case diffOpenedMsg:
+		if m.mode == modeDetail && m.detail != nil && m.detail.ID == msg.id {
+			m.diffOpened, m.diffOpenErr = msg.text, msg.err != nil
+			if msg.err != nil {
+				m.diffOpened = msg.err.Error()
+			}
 		}
 		return m, nil
 
@@ -1401,6 +1454,10 @@ func (m *Model) insertText(text string) {
 	case modeComms:
 		if m.commsTab == commsChat && m.chatFocus == chatTyping {
 			m.chatInput += foldToOneLine(text)
+		}
+	case modeSettings:
+		if m.settingsScreen != nil {
+			m.settingsScreen.addText(text)
 		}
 	}
 }
@@ -1644,6 +1701,12 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, cmd
 
 	case modeSettings:
+		// While a value is open for typing, only enter, esc and backspace are keys;
+		// every other key is typed text.
+		if m.settingsScreen.open != "" && s != "enter" && s != "esc" && s != "backspace" {
+			m.insertText(k.Text)
+			return m, nil
+		}
 		switch action := m.settingsScreen.key(s); action {
 		case settingsActionBack:
 			m.settingsScreen = nil
@@ -1732,8 +1795,14 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	case modeDetail:
 		m.copied = false
+		m.diffOpened, m.diffOpenErr = "", false
 		switch s {
 		case "esc", "q", "enter":
+			// In the diff pane enter opens the selected file, or closes it again.
+			if s == "enter" && m.diffFocus && m.diffPaneShown() {
+				m.toggleDiffFile()
+				return m, nil
+			}
 			// One level back: out of the split first, onto the ticket the follow-up
 			// was written for, and only then out of the ticket.
 			if m.follow != nil {
@@ -1752,6 +1821,20 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case "tab":
 			if m.follow != nil {
 				m.follow.focusLeft = !m.follow.focusLeft
+			} else if m.diffPaneShown() {
+				m.diffFocus = !m.diffFocus
+			}
+		case "left":
+			if m.diffFocus && m.diffPaneShown() {
+				m.diffPan(-diffPanStep)
+			}
+		case "right":
+			if m.diffFocus && m.diffPaneShown() {
+				m.diffPan(diffPanStep)
+			}
+		case "o":
+			if m.diffPaneShown() {
+				return m, m.openDiffRow()
 			}
 		case "shift+down":
 			m.scrollSrc(1)

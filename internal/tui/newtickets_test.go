@@ -13,11 +13,11 @@ import (
 func TestSettingsNewTickets(t *testing.T) {
 	m := newTestModel(t, 100, 24)
 	m.key(key("S"))
-	for range settingsEntries {
+	for range settingsRow(settingsActionNewTickets) {
 		m.key(key("j"))
 	}
 	screen := func() string { return stripANSI(m.View().Content) }
-	// The last entry of a menu longer than the terminal.
+	// An entry far down a menu longer than the terminal.
 	if out := screen(); !strings.Contains(out, "▌ New tickets") {
 		t.Fatalf("the selected entry is off the screen:\n%s", out)
 	}

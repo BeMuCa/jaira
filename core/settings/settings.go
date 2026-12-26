@@ -153,6 +153,18 @@ type Settings struct {
 	// own in .jaira/models wins. Kept as it stands in the file, like Server.
 	// Read it through ModelFor, write it through SetMachineModel.
 	Models json.RawMessage `json:"models,omitempty"`
+
+	// Editor is the command E opens a ticket with, arguments included ("nvim",
+	// "code --wait"). Split with strings.Fields, as VISUAL and EDITOR are. Empty
+	// means VISUAL, then EDITOR, then git's core.editor, as before there was a
+	// setting.
+	Editor string `json:"editor,omitempty"`
+
+	// IDE is the program o opens a file from the diff with, as a template:
+	// {file} and {line} are filled in inside each whitespace-separated field, so
+	// a path with spaces stays one argument and no shell reads it. Empty means
+	// DefaultIDE. Read it through IDETemplate.
+	IDE string `json:"ide,omitempty"`
 }
 
 // WorkerLimit returns how many tickets may have an agent open on this machine
@@ -283,6 +295,19 @@ func (s Settings) ServerFor(main string) (machine, clone string, max int, why st
 		return refuse(`the clone of %q in the "server" entry of %s has to be an absolute path or start with ~/, not %q`, name, Path(), clone)
 	}
 	return v.Machine, clone, v.MaxWorkers, ""
+}
+
+// DefaultIDE is the template o uses when settings.json names none: VS Code at
+// the line.
+const DefaultIDE = "code -g {file}:{line}"
+
+// IDETemplate is the template o opens a file with: settings.json's, else
+// DefaultIDE.
+func (s Settings) IDETemplate() string {
+	if v := strings.TrimSpace(s.IDE); v != "" {
+		return v
+	}
+	return DefaultIDE
 }
 
 // PythonEnv overrides the python setting for one shell or one machine.
