@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T13:05:56Z
+updated-at: 2026-12-26T13:06:01Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1561511
@@ -37,7 +37,11 @@ round: 3
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "none in Runde 2: state.go ersetzt forge.go und refs.json durch eine Datei; readRefs in internal/cli ist in Syncer.ReadJournal aufgegangen"
+review-gaps: |-
+  note: edge: fix-now: internal/cli/journal.go, newJournalSummaryCmd - with no new line the summary is printed without the --seen mark, but a refused write (exit 3, newer summary) sends the writer to exactly this command; it then cannot write except via --json. Fix: print the "Replace it" line in that case too, with a test
+  note: edge: core/refsync/refsync.go ReadJournal - a rejected ticket whose ref goes is written as "backlog -> off the board" with no word of the rejection, and one already in the last lane gets "done -> off the board" when this checkout does not hold its board (LoadBoard error counts as not finished). Fix needs a choice: which line a rejection should get
+  note: limit: changes made offline arrive as one, a ref removed before this clone fetched it leaves only the line "off the board", two clones have a journal each; ADR 0079 says so
+  note: limit: that the summary has no technical words is a rule of the teamlead role, no command checks it; ADR 0079 says so
 test-verdict: "pass: tests: affected gruen (core/journal, pr, refsync, gitref, snapshot, people, cli-Auswahl, wintrap, installierte Rollen); DoD 1-10 im Baum geprueft; am Programm gesehen: frischer Klon meldet nichts Altes, fremder Wechsel kommt an, 30 Zeilen gleichzeitig alle da, zwei Zusammenfassungen gleichzeitig: eine, die andere Exit 3; gesperrter Ordner Exit 1 ohne Aenderung; ganze Suite: not run yet"
 hunt-verdict: "pass: bughunt done at 60c7b08a2, 0 Blocker, 2 Kanten als Notiz (off the board bei fremdem Board oder Ablehnung; --seen fehlt in der Ausgabe, wenn nichts neu ist), 1 frueherer Fund als 469JKD abgelegt"
 ---
