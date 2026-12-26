@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:11:20Z
+updated-at: 2026-12-26T17:11:24Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -72,3 +72,4 @@ back-count: 1
 - **2026-12-26 17:09 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:11 · Sascha** — both bughunt blockers fixed at the cause: repairCR mends only values old jaira could write (bare values without quotedChars, quoted ones), line ends in any number of CR stay; Doc.String gives the file's own bytes until something is written, so the freshness check compares the real file. Filed A1TDTY: a trailing space behind a value shifts the parser's column (other cause, there before).
 - **2026-12-26 17:11 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:11 · Sascha** — critique round 2: both findings answered, nothing new. optimize round 2: nothing to remove.
