@@ -85,6 +85,10 @@ them has ended.
 Tabs opened before the limit was set count too, in every repository a worker was
 started in since this jaira came.
 
+Less than 1 GB free where Claude Code keeps its session folders (/tmp, or
+CLAUDE_CODE_TMPDIR) is said in one line on stderr when a <worker> or
+<dispatch> starts; the start goes on.
+
 Exit codes: 0 started, 1 failed, 2 usage or a setting that cannot be read,
 3 no room, nothing was made.
 
@@ -550,6 +554,18 @@ take_place() {
   exec 7>&-
 }
 case "$lane" in explain|discuss|pr) ;; *) take_place ;; esac
+
+# Agents put probe repositories and test builds where Claude Code keeps its
+# session folders, /tmp unless CLAUDE_CODE_TMPDIR names another place; on many
+# machines that is a RAM disk. Once it is full, tests of every project fail
+# with "no space left on device", which looks like a fault of the code.
+case "$lane" in worker|dispatch)
+  tmp="${CLAUDE_CODE_TMPDIR:-/tmp}"
+  left="$(df -Pk "$tmp" 2>/dev/null | awk 'NR == 2 { print int($4 / 1024) }')" || left=""
+  if [ -n "$left" ] && [ "$left" -lt 1024 ]; then
+    echo "little room for probes: $tmp has $left MB free; delete what finished sessions left there, or tests fail with 'no space left on device'" >&2
+  fi ;;
+esac
 
 if [ ! -d "$wt" ]; then
   # A repository that knows what its worktrees need says so in an executable

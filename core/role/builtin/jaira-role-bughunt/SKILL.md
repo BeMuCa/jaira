@@ -99,6 +99,18 @@ written onto a ticket costs someone an hour to disprove. For each one:
 - drop it if the path cannot be reached, or if a guard elsewhere already
   holds. Say nothing about the ones you dropped.
 
+**Clear away what you tried it with.** Probe repositories, copies of the sources and test builds are yours to clear
+away: nobody else knows they are finished, and on 2026-12-26 such leftovers
+had filled a server's `/tmp` and made tests of every project fail with "no
+space left on device".
+
+- Small ones go into your scratchpad directory. More than about 100 MB — a
+  build, a clone with its dependencies — does not go under `/tmp` where that is
+  a RAM disk (`df /tmp` names `tmpfs`): make it in
+  `~/.cache/jaira-probes/<ID>` and point `TMPDIR` there for that command.
+- Before your closing line, delete every one you made, by its path, and stop what you
+  started in it. Only your own: a folder you did not make stays.
+
 What is left is a finding: `path:line`, what goes wrong, the input or timing
 that makes it go wrong, and how you confirmed it (`read`, or `ran: <command>`).
 
