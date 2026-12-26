@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:14:55Z
+updated-at: 2026-12-26T14:15:18Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3137136
@@ -50,6 +50,7 @@ round: 2
 back-from: review
 back-by: lane
 back-count: 1
+stop-after-fix: "true"
 ---
 
 # Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen
