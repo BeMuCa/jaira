@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T13:15:13Z
+updated-at: 2026-12-26T13:15:18Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1561511
@@ -50,16 +50,17 @@ review-verdict-gaps: |-
   note: limit: changes made offline arrive as one, a ref removed before this clone fetched it leaves only the line "off the board", two clones have a journal each; ADR 0079 says so
   note: limit: that the summary has no technical words is a rule of the teamlead role, no command checks it; ADR 0079 says so
 review-check: |-
+  These steps leave one test line and a test summary in your real journal.
   1. cd ~/projects/.worktrees/jaira-v8eh26
   2. go build -o /tmp/jj ./cmd/jaira - no output
-  3. /tmp/jj journal add decided --ticket V8EH26 "Test line" - prints the time, 'decided', V8EH26 and your text
-  4. /tmp/jj journal sync - prints 'Journal up to date.'
+  3. /tmp/jj journal add decided --ticket V8EH26 "Test line" - prints the time, decided, V8EH26 and your text
+  4. /tmp/jj journal sync - prints "Journal up to date."
   5. /tmp/jj journal --since 8h - shows your line; lane changes, merges and releases since the journal began stand beside it; the last line says how fresh the merges are
-  6. /tmp/jj journal summary - shows your line under 'New since:' and ends with 'Replace it: ... --seen <mark>'
-  7. /tmp/jj journal summary write --seen <that mark> --state waiting --line "Test." --next "Nothing" - is refused: it says what is needed from you is missing
-  8. the same with --needed "Look at it" --if-yes "done" --if-no "I fix it" - prints the summary, state first
-  9. /tmp/jj journal summary - now says 'Nothing new since.' unless something happened in between
-  10. git status --short - no journal file is listed
+  6. /tmp/jj journal summary - shows your line under "New since:" and ends with "Replace it: ... --seen <mark>"
+  7. /tmp/jj journal summary write --seen <that mark> --state waiting --line "Test." --next "Nothing" - is refused: what is needed from you is missing
+  8. the same command with --needed "Look at it" --if-yes "done" --if-no "I fix it" added - prints the summary, state first
+  9. run the command of step 8 once more - is refused: somebody wrote a newer summary
+  10. /tmp/jj journal summary - says "Nothing new since." (unless something happened in between) and still ends with "Replace it: ... --seen <new mark>"
 stop-after-fix: "true"
 ---
 
