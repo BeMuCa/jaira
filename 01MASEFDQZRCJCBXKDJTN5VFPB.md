@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:43:52Z
+updated-at: 2026-12-26T16:45:29Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -63,7 +63,8 @@ given-back: 0 before round 3
   proof: core/release/notes/N5VFPB.md
 - [x] edges: storage blocked or holding rubbish falls back to Swipe with all lanes folded and the page still works; a lane gone from the board is ignored; very long lane name and 300 tickets do not widen the page; one parametrised test for the storage
   proof: view.test.ts 'a storage holding ...' (6 cases), 'a storage the browser refuses is no error'; browser run with 300 tickets, a lane name of 87 characters, a title of 200 W, 'storage refused: list works'; a kept lane the board lacks is never looked up (Board.svelte isUnfolded)
-- [ ] seen by a person: on the iPhone, Board > All tickets: switch to List, open two lanes, reload - List and both lanes are still there, and the bar at the bottom covers no card
+- [-] seen by a person: on the iPhone, Board > All tickets: switch to List, open two lanes, reload - List and both lanes are still there, and the bar at the bottom covers no card
+  proof: nicht von einer Person angesehen; Alex hat die Abnahme am 2026-12-26 dem Teamlead uebertragen ('можешь все принять')
 
 ## Options
 
