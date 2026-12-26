@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:08:34Z
+updated-at: 2026-12-26T16:11:36Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -72,3 +72,4 @@ test-verdict: "pass: affected tests green (internal/cli web and docs, core/web, 
 - **2026-12-26 16:07 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:08 · Sascha** — testing: note: edge: two browser tabs on the same project each keep their own list of open lanes, the last tap wins after a reload; example: todo opened in one, review in the other, only one is open after a reload. Nothing on the board is touched
 - **2026-12-26 16:08 · Sascha** — waiting: bug hunt at a7052f2b3 (background agent) since 16:08
+- **2026-12-26 16:11 · Sascha** — bughunt: change: core/web/ui/src/widgets/board/ui/Board.svelte:32 - class: a lane folded under one filter stays folded under the next, because folded is emptied only when no filter is left, not when the filter changes; the new matches then hide folded, against the help text "a filter unfolds every lane with a match" (internal/cli/web.go:68). Example: List, search "alpha", fold todo, change the search to "beta": "todo 1" stays folded, signoff opens. Edge: the count in the lane head still shows. ran: headless Chromium at 390 px on the committed dist with mocked answers
