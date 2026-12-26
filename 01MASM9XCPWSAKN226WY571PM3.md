@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:07:06Z
+updated-at: 2026-12-26T17:07:08Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-26T16:53:49Z
@@ -33,7 +33,8 @@ executed-by: opus-5-6 medium
 
 - [x] Der Kopf des Boards zeigt statt '@ N' zwei getrennte Zaehler mit Namen, Notifications und Chat, jeder mit seiner Zahl; bei wenig Platz eine Kurzform, die beide noch unterscheidet; Test
   proof: TestTheHeadCountsNotificationsAndChatApart, TestTheCommsBlockShrinksToItsShortFormWhenTheHeadIsFull (internal/tui/inbox_test.go)
-- [ ] Eine Chat-Nachricht zaehlt nur beim Chat, nicht auch bei den Notifications; Test
+- [x] Eine Chat-Nachricht zaehlt nur beim Chat, nicht auch bei den Notifications; Test
+  proof: TestTheHeadCountsNotificationsAndChatApart
 - [ ] Oeffnet man die Notifications ueber i, gelten die gezeigten als gesehen und ihr Zaehler sinkt; die Eintraege bleiben in der Liste, bis x sie loescht; Test
 - [ ] Oeffnet man die Unterhaltung mit einer Person, gelten ihre Nachrichten als gelesen und der Chat-Zaehler sinkt um genau diese; Test
 - [ ] Gesehen und gelesen bleibt nach einem Neustart des Boards erhalten, lokal in diesem Klon; eine neue Meldung erhoeht den Zaehler wieder; Test
