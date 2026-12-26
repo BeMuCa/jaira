@@ -1,7 +1,7 @@
 ---
 id: 01MAS4JM1N0HVYHB4WJKSA3BER
 title: "jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Ueber jaira kann man sich schreiben, ohne dass Fremde mitlesen, ohne dass jemand sich als ein anderer ausgibt und ohne dass die Refs wachsen."
@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:26:38Z
+updated-at: 2026-12-26T16:26:42Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -36,10 +36,10 @@ outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Rep
 outcome-resolves: "DoD 1-11 mit Test belegt; 12 sieht ein Mensch. Geprueft: Nebenlaeufigkeit (Lease, Sperren, verlorenes Rennen), Fehlerwege (offline, kaputte Schluesseldatei, kaputter Ref), Eingaben (leer, zu lang, Klartext, Muell), Rechte (veraenderte Personenliste, fremde Unterschrift, 0600). Ganze Suite: nicht gelaufen."
 executed-by: opus-5-6 medium
 review-summary: none
-round: 4
+round: 5
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 3
 review-gaps: "Entfernt: keyWords, zweite Aufzaehlung der Arten, ackMatching, die Namens-Zuordnung in known-keys (knownAs, remember, confirm). Gelassen: sonst nichts Doppeltes oder Ungenutztes im Delta."
 test-verdict: "pass: betroffene Tests gruen (inbox 66, refsync 139, cli 31, tui 30, gitref, people, wintrap, release, role; RC=0), DoD 1-11 am Baum geprueft. Echtes Binary: Senden/Lesen/Suchen, kein Klartext auf dem Remote, Ablehnungen 3/3/2/3 ohne Ref-Bewegung, zwei Sender zugleich im selben Klon kommen beide an, gefaelschte Zeile ohne Text. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
 hunt-verdict: "fail: bughunt done at b81fb047f, 3 change (1 blocker: people trust bestaetigt stillschweigend alle Namen der Zeile)"
@@ -152,3 +152,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 16:25 · Sascha** — bughunt: change: internal/tui/inbox.go:252 - edge; class: after a send, the sent text is cut from the front of whatever stands in the line, also when the line was rewritten meanwhile and only begins with the same letters; example: 'yes' is sent, the person deletes it and types 'yesterday I pushed' before the send returns, and the line becomes 'terday I pushed'. Ran: scratch test calling chatSent with text 'yes' and chatInput 'yesterday I pushed'
 - **2026-12-26 16:25 · Sascha** — hunt report: 3 findings, all change, 1 blocker, as notes on SA3BER | read as a diff since 8ab7ad94e, with the surrounding module: trust.go, box.go, people.go, tui/inbox.go, cli/people.go, ADR 0080, and the diff of gitref.go; no module new to the list was read whole | not read whole: refsync.go, gitref.go, store.go, identity.go, queue.go, root.go, tickets.go, model.go (of these, apart from identity.go, only the ticket's own changes and some code around them); docs and tests not hunted. Not a finding, but to know: a known-keys.json written by a build of this branch before b81fb047f is refused as 'does not parse' until it is deleted; no release wrote that format
 - **2026-12-26 16:25 · Sascha** — bughunt: done at b81fb047f - 3 findings (3 change, 1 of them a blocker, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: refsync.go, gitref.go, store.go, identity.go, queue.go, root.go, tickets.go, model.go, docs, tests; files: core/gitrepo/branchticket.go core/inbox/ages.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/release/notes/SA3BER.md core/release/notes/WQNRQN.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/cli/people.go internal/tui/inbox.go internal/tui/refs.go
+- **2026-12-26 16:26 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
