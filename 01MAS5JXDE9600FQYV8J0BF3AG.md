@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T14:59:03Z
+updated-at: 2026-12-26T14:59:06Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -95,3 +95,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 14:58 · Sascha** — bughunt: change: blocker: internal/cli/workers.go:131 - class: check-then-act, the 'runs already' check is made before and outside the claim spawn.sh takes (spawn.sh:341), and spawn.sh does not look again once it has the claim. Example: two 'jaira worker start <id>' 0.6 to 1.2 s apart: the second reads the records before the first wrote its own, gets the claim after the first exited, both exit 0 and two workers write into one worktree. Only a start about 0.3 s later was stopped, by the claim. ran: scratch test, stub 'claude agents' answering in 0.5 s and one old stopped record; 3 of 4 gaps gave two workers
 - **2026-12-26 14:59 · Sascha** — bughunt: change: blocker: core/worker/worker.go:53 - class: filepath.Glob over an unescaped path, so any repository path with glob characters ([ ] * ? \) matches nothing, without an error. Example: repository in .../shop[1]: 'worker start' starts and prints 'as bg-00000001 (herdr) in ' (wrong starter, no worktree), 'worker' says 'No workers here', stop exits 5, a second start opens a second worker. os.ReadDir has no such case. ran: scratch test
 - **2026-12-26 14:59 · Sascha** — bughunt: change: internal/cli/workers.go:326 - class: one record whose starter cannot answer blocks every command that names the ticket, also when it is an old record and the live worker answers. Example: a record with herdr=<path of a herdr since removed>: 'worker start' exits 1 for good, --force included, and with a live bg worker beside it 'worker logs <id>' and 'worker stop <id>' exit 1 too; 'worker stop p9' cannot clear the record either, and reap.sh keeps it while herdr is not reachable. Naming the live worker by its bg- id still works. ran: scratch test (start, logs, stop, stop p9: all exit 1); --force and reap.sh: read
+- **2026-12-26 14:59 · Sascha** — bughunt: change: internal/cli/workers.go:91 - class: --lane is checked against explain, discuss and pr only, not against the lanes of the ticket's board. Example: 'worker start <id> --lane critiqe' exits 0 and starts an agent with '/jaira-role-lane <id> critiqe'. Same check, second gap: the running agent is looked for by lane name only, so '--lane dispatch' beside a running worker exits 0 and two agents carry the whole ticket in one worktree. ran: scratch test, all three listed as working
