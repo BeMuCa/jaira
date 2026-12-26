@@ -21,7 +21,7 @@ related: []
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:01Z
-updated-at: 2026-12-26T13:05:15Z
+updated-at: 2026-12-26T13:14:52Z
 updated-by: Sascha
 claimed-by: NVV6MG-784000
 claimed-at: 2026-12-26T12:11:16Z
@@ -31,13 +31,13 @@ outcome-why: "a ticket inside an epic was only seen there, and there was no plac
 outcome-resolves: "DoD 1-8, proofs on the items; 9 is a person's. Checked: concurrency (reads only, under the source's lock; the load started last writes the page), error paths (failed load says so, 'Loading' until the first answer), unusual input (unknown lane, two files, long names, 255 tickets), permissions (GET only, behind the same host guard)"
 executed-by: opus-5-6 medium
 review-summary: "none"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "nothing to remove in the fix: Open no longer builds the link index it does not need; boardName stays beside lane.BoardOf, which reads a broken board line as today's board"
-test-verdict: "pass: affected tests green (core/web, internal/cli TestWeb and docs, wintrap, core/role, npm 136), whole suite: not run yet; DoD 1-8 verified in the tree and in a browser at 390 and 1440 px (33 checks, 255 open tickets); a server error is shown and the page recovers, a foreign host gets 403, a POST 405; the change writes nothing, so no two writers; DoD 9 left for the person"
-hunt-verdict: "fail: 2 blockers: finished is asked of another file than the one shown, and of today's board instead of the ticket's own; see the bughunt notes"
+back-count: 2
+review-gaps: "took out a guard for filed tickets with an open ref: Syncer.Extra already drops them; nothing else to remove"
+test-verdict: "pass: affected tests green (internal/cli TestWeb, Epic, Link, docs; core/web, link, epic, board, wintrap, role; npm 137 at 8356e1053, page unchanged since), whole suite: not run yet; a ticket in two files says the same in All tickets, in no epic, in its epic and opened, all four orders; browser 36 checks green at 390 and 1440 px; the change writes nothing; DoD 9 left for the person"
+hunt-verdict: "fail: a ticket in two files: lane from the newer, done from the file read last; see the bughunt note of 13:08"
 ---
 
 # jaira web bekommt eine Tab-Leiste; Tab 'Alle Tickets' zeigt jedes offene Ticket in der Spalte seiner Lane
@@ -111,3 +111,14 @@ Decided meanwhile, object if wrong: '/' stays Epics so old links hold, the new t
 - **2026-12-26 13:04 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 13:05 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 13:05 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:05 · Sascha** — waiting: bug hunt round 2 (background agent) since 13:05
+- **2026-12-26 13:08 · Sascha** — bughunt: change: blocker: internal/cli/web_source.go:84 - class: a ticket lying in two files under tickets/ is judged by two different files: the cards are now reduced to the file written last (oncePerTicket), but the index built inside boardIndex still holds whichever file List read last, and everything beside the lane comes from that index: done on the card (cards(), ix.Satisfied), done X of Y (Epics(), epic.Count), the open check of the no-epic list (Unassigned(), epic.Unassigned), and the finished check in SetClosed, which calls boardIndex itself; Ticket() opens a third choice, the first file by name. Example: older file "done", newer file "todo", the older read last: All tickets lists it open in todo; its epic card says lane=todo done=true and the epic 1/1; outside an epic it is missing from "in no epic"; the other way round the card says lane=done done=false and the open epic 0/1, and a finished ticket is listed in "in no epic". In the opened ticket the lane can differ from the card just clicked (card todo, detail done). Counting by the last-read file is older than the ticket; new in 8356e1053 is that card lane and done contradict each other. ran: scratch test over /api/tickets, /api/unassigned, /api/epics and /api/tickets/<id> with both orders of lane and date (2 of 4 orders wrong in the lists)
+- **2026-12-26 13:08 · Sascha** — bughunt: pre-existing: core/link/link.go:200 - class: whether a ticket is finished is asked of the lanes of the default board, whatever board the ticket runs on; reaches the Epics tab through core/epic/epic.go:895 (no-epic list) and core/epic/epic.go:824 (done X of Y), and jaira epic ls through the same calls. Example: board bugs with a terminal lane "fixed" and a working lane "done": a ticket in bugs/fixed is listed as open in "in no epic", one in bugs/done is missing there, while the All tickets tab shows exactly the opposite (correct) for both. blame: ebe430563 and 9cb410a73 (before the ticket); ran: scratch test over /api/tickets and /api/unassigned
+- **2026-12-26 13:08 · Sascha** — hunt report: 2 findings, 1 change (blocker), 1 pre-existing, both as notes on V9S8RN | read as a diff since ad026b180: internal/cli/web_source.go, internal/cli/web.go, core/web/web.go, their tests, the page sources, docs/COMMANDS.md; new to the list: .jaira/tags; the committed dist equals a fresh build | not checked: the page in a real browser, only its sources and the API answers
+- **2026-12-26 13:08 · Sascha** — bughunt: done at 8356e1053 - 2 findings (1 change, 1 pre-existing) in 16 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/tags README.md core/release/notes/V9S8RN.md core/web/ui/dist/assets/index-BK4DXFcX.css core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/assets/index-DNa7X2Hm.js core/web/ui/dist/assets/index-vQoMF1Do.js core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/entities/lane/ui/LaneBadge.svelte core/web/ui/src/entities/ticket/api/tickets.ts core/web/ui/src/entities/ticket/index.ts core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/features/filter-tickets/index.ts core/web/ui/src/features/filter-tickets/model/filter.test.ts core/web/ui/src/features/filter-tickets/model/filter.ts core/web/ui/src/features/filter-tickets/ui/FilterBar.svelte core/web/ui/src/pages/review/model/tab.test.ts core/web/ui/src/pages/review/model/tab.ts core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/widgets/board/index.ts core/web/ui/src/widgets/board/model/columns.test.ts core/web/ui/src/widgets/board/model/columns.ts core/web/ui/src/widgets/board/ui/Board.svelte core/web/ui/src/widgets/frame/model/pages.test.ts core/web/ui/src/widgets/frame/model/pages.ts core/web/ui/src/widgets/frame/ui/Frame.svelte core/web/web.go core/web/web_test.go docs/COMMANDS.md docs/PHONE.md internal/cli/web.go internal/cli/web_source.go internal/cli/web_test.go core/web/ui/dist/assets/index-Dqkp7YsP.js
+- **2026-12-26 13:09 · Sascha** — testing: class: one ticket, two sources that disagree (two files; a ref and a filed copy); example: Epics says lane todo and done at once; fix: at the cause, boardIndex keeps one state per ticket before the index is built. Seen beside it: Open lists a ticket filed in the logbook whose ref still says signoff. The pre-existing finding is J7XP5R.
+- **2026-12-26 13:09 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:14 · Sascha** — Two files: fixed in boardIndex (internal/cli/links.go), so jaira epic and jaira links follow too; the opened ticket reads the same file as its card (webSource.shown). A ticket filed here whose ref is still open needs no guard: Syncer.Extra leaves it out, the test holds it.
+- **2026-12-26 13:14 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:14 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:14 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)

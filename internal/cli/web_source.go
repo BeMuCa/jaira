@@ -81,7 +81,7 @@ func (w *webSource) board() ([]*ticket.Ticket, *link.Index, []*epic.Epic, error)
 	if err != nil && !errors.Is(err, epic.ErrNoRefs) {
 		return nil, nil, nil, err
 	}
-	return oncePerTicket(all), ix, epics, nil
+	return all, ix, epics, nil
 }
 
 func (w *webSource) Epics() ([]web.Epic, error) {
@@ -295,6 +295,34 @@ func rejection(path string, who *people.List) *web.Rejection {
 	return r
 }
 
+// shown is t in the state the lists show: of a ticket in two files the one
+// written last, and the ref where every file is older.
+func (w *webSource) shown(t *ticket.Ticket, path string) (*ticket.Ticket, string, error) {
+	all, err := w.s.List()
+	var pe *ticket.PartialError
+	if err != nil && !errors.As(err, &pe) {
+		return nil, "", err
+	}
+	for _, x := range oncePerTicket(all) {
+		if x.ID != t.ID || x.ReadOnly || x.BehindRef || x.Path == path {
+			continue
+		}
+		raw, err := os.ReadFile(x.Path)
+		if err != nil {
+			return nil, "", err
+		}
+		d, err := ticket.ParseDoc(raw)
+		if err != nil {
+			return nil, "", err
+		}
+		if t, err = ticket.Decode(d, x.Path); err != nil {
+			return nil, "", err
+		}
+		path = x.Path
+	}
+	return w.s.Newest(t), path, nil
+}
+
 // Ticket is one ticket opened on the page, read the way 'jaira show' reads
 // it: past the board, so a finished ticket a card links to still opens. Like
 // the cards, it shows the ref when the file here is older.
@@ -308,7 +336,9 @@ func (w *webSource) Ticket(id string) (web.TicketDetail, error) {
 		}
 		return web.TicketDetail{}, err
 	}
-	t = w.s.Newest(t)
+	if t, path, err = w.shown(t, path); err != nil {
+		return web.TicketDetail{}, err
+	}
 	place := link.PlaceBoard
 	switch {
 	case t.ReadOnly:

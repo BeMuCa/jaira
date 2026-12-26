@@ -222,6 +222,7 @@ func TestWebListsEveryOpenTicketOnce(t *testing.T) {
 	finished := createTicket(t, ada, "Finished")
 	filed := createTicket(t, ada, "Filed away")
 	onRef := createTicket(t, grace, "Only on its ref")
+	filedOnRef := createTicket(t, grace, "Filed here, its ref still open")
 	if out, err := runCLI(t, ada, "fetch"); err != nil {
 		t.Fatalf("fetch: %v\n%s", err, out)
 	}
@@ -247,6 +248,8 @@ func TestWebListsEveryOpenTicketOnce(t *testing.T) {
 	fileSays(t, path(finished), "done", "2099-01-01T00:00:00Z")
 	path(filed)
 	fileAway(t, s, filed, filepath.Join(ticket.LogbookSubdir, "al-20261001"), "")
+	path(filedOnRef)
+	fileAway(t, s, filedOnRef, filepath.Join(ticket.LogbookSubdir, "al-20261001"), "")
 	old := path(twice)
 	raw, err := os.ReadFile(old)
 	if err != nil {
@@ -308,6 +311,29 @@ func TestWebListsEveryOpenTicketOnce(t *testing.T) {
 			webGet(t, h, "/api/tickets", &answer)
 			if shown := slices.ContainsFunc(answer.Tickets, func(x web.Ticket) bool { return x.ID == twice }); shown != c.open {
 				t.Errorf("older file %s, newer %s (%s): shown = %v, want %v", c.first, c.second, filepath.Base(newer), shown, c.open)
+			}
+			// In no epic, in an epic and opened, it is the same ticket.
+			webGet(t, h, "/api/unassigned", &loose)
+			if listed := slices.ContainsFunc(loose, func(x web.Ticket) bool { return x.ID == twice }); listed != c.open {
+				t.Errorf("newer file %s (%s): in no epic = %v, want %v", c.second, filepath.Base(newer), listed, c.open)
+			}
+			var d web.TicketDetail
+			webGet(t, h, "/api/tickets/"+twice, &d)
+			if d.Lane != c.second || d.Place != "board" {
+				t.Errorf("newer file %s (%s): opened it says %s, %s", c.second, filepath.Base(newer), d.Lane, d.Place)
+			}
+			if out, err := runCLI(t, ada, "epic", "add", "magic-login", twice); err != nil {
+				t.Fatalf("epic add: %v\n%s", err, out)
+			}
+			var epics []web.Epic
+			webGet(t, h, "/api/epics", &epics)
+			for _, x := range epics[0].Tickets {
+				if x.ID == twice && (x.Lane != c.second || x.Done == c.open) {
+					t.Errorf("newer file %s (%s): in its epic lane %s, done %v", c.second, filepath.Base(newer), x.Lane, x.Done)
+				}
+			}
+			if out, err := runCLI(t, ada, "epic", "rm", "magic-login", twice); err != nil {
+				t.Fatalf("epic rm: %v\n%s", err, out)
 			}
 		}
 	}
