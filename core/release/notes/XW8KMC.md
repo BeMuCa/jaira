@@ -4,3 +4,4 @@
 - Expect the chosen name to reach the shared people list (refs/jaira/people) of a further repository when you open its board or 'jaira web', together with git's user.name as an alias; your email is never written there. Where the list already gives that name to somebody else, you stay under git's name; 'jaira whoami' says so and names the command to run if that is you.
 - 'jaira web' asks the same question on the page, on this computer only, never through --allow-host.
 - Agents and scripts need no change: with --json, without a terminal, or with JAIRA_SESSION_ID, CLAUDE_SESSION_ID, CLAUDECODE or JAIRA_USER set nobody is asked; 'jaira whoami --json' gains name and name_file.
+- Set a git user.name without colon or comma ('git config --global user.name <name>') if jaira says only this computer knows your chosen name: without one jaira cannot put you on the shared people list, and others do not see that name for you.

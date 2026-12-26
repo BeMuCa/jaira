@@ -309,19 +309,27 @@ func TestANameChosenWithoutTheListNeverTakesAPersonOver(t *testing.T) {
 	}
 }
 
-// Whatever git calls the person, the name they chose holds once it is on the
-// list, and a second choice still finds them.
+// Whatever git calls the person, the name they chose holds here and can be
+// changed. One git names in no way the list can hold stays off the list: an
+// entry nothing ties to them would read as somebody else's.
 func TestTheChosenNameHoldsUnderAnyGitName(t *testing.T) {
-	for _, git := range []string{"Doe, Jane", "team: jane", "#jane", "jane\u202e", ""} {
+	for _, git := range []string{"jane", "Doe, Jane", "team: jane", "#jane", ""} {
 		t.Run(git, func(t *testing.T) {
 			ada, _ := twoBoards(t)
 			t.Setenv("JAIRA_USER", "")
-			t.Setenv("USER", "login")
+			for _, k := range []string{"USER", "USERNAME", "LOGNAME"} {
+				t.Setenv(k, "")
+			}
 			gitRun(t, ada, "config", "user.name", git)
 			for _, name := range []string{"Jane", "Janet"} {
-				typed(t, ada, "", "whoami", "--set", name)
+				out := typed(t, ada, "", "whoami", "--set", name)
+				publishName(ada)
+				listed := coreidentity.People(ada).Find(name) != nil
+				if listed != (git == "jane") || listed == strings.Contains(out, "Only this computer knows it") {
+					t.Fatalf("%s listed: %v\n%s", name, listed, out)
+				}
 				if got := coreidentity.Current(ada); got != name {
-					t.Fatalf("acting as %q after choosing %s; people list:\n%s", got, name, peopleOn(t, ada))
+					t.Fatalf("acting as %q after choosing %s:\n%s", got, name, out)
 				}
 			}
 		})

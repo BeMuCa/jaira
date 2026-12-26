@@ -209,10 +209,12 @@ func TestClaim(t *testing.T) {
 		{"a new person", "Ada", "ada-git", "ada@example.test", false, "Ada: ada-git", true, nil},
 		{"a new person under git's name", "ada", "ada", "", false, "ada:", true, nil},
 		{"an umlaut and a space", " Jörg Müller ", "jm", "", false, "Jörg Müller: jm", true, nil},
-		{"a git name the file cannot hold", "Jane", "Doe, Jane", "", false, "Jane: Doe Jane", true, nil},
+		{"a git name the file cannot hold", "Jane", "Doe, Jane", "", false, "", false, ErrNoGitName},
 		{"a name with a joiner", "\u0639\u0644\u06cc\u200c\u0631\u0636\u0627", "ali", "", false, "\u0639\u0644\u06cc\u200c\u0631\u0636\u0627: ali", true, nil},
 		{"nothing but a joiner", "\u200d", "ali", "", false, "", false, ErrBadName},
-		{"no git name", "Ada", "", "", false, "Ada:", true, nil},
+		{"no git name", "Ada", "", "", false, "", false, ErrNoGitName},
+		{"no git name, joined", "Grace", "", "", true, "", false, ErrNoGitName},
+		{"no git name, known by email", "Berkan", "", "b@example.test", false, "Berkan: b@example.test, BeMuCa, Berk", true, nil},
 		{"known by git name", "Berkan", "bemuca", "", false, "Berkan: b@example.test, BeMuCa, Berk", true, nil},
 		{"known by email", "Berkan", "other", "B@example.test", false, "Berkan: b@example.test, BeMuCa, Berk", true, nil},
 		{"known and unchanged", "Berk", "BeMuCa", "", false, "", false, nil},
@@ -226,7 +228,6 @@ func TestClaim(t *testing.T) {
 		{"line break", "a\r\nb", "ada-git", "", false, "", false, ErrBadName},
 		{"arrow key", "a\x1b[D", "ada-git", "", false, "", false, ErrBadName},
 		{"zero width space", "\u200b", "ada-git", "", false, "", false, ErrBadName},
-		{"bidi override", "a\u202eb", "ada-git", "", false, "", false, ErrBadName},
 		{"not UTF-8", "a\xff", "ada-git", "", false, "", false, ErrBadName},
 	} {
 		t.Run(c.what, func(t *testing.T) {

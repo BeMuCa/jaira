@@ -163,8 +163,8 @@ func nameUnused(name, me string) string {
 		return fmt.Sprintf("the people list calls you %s here; 'jaira whoami --set %q' changes it", me, name)
 	}
 	why := fmt.Sprintf("a name of %s here", p.Name)
-	if peopleList().Find(me) == nil {
-		why += fmt.Sprintf("; if that is you: jaira people alias %q %q", p.Name, people.Storable(me))
+	if peopleList().Find(me) == nil && people.Check(me) == nil {
+		why += fmt.Sprintf("; if that is you: jaira people alias %q %q", p.Name, me)
 	}
 	return why
 }
@@ -172,7 +172,9 @@ func nameUnused(name, me string) string {
 // nameSaved tells the person where their new name stands.
 func nameSaved(name string, pending error) string {
 	line := fmt.Sprintf("jaira calls you %s on every board of this computer.", name)
-	if pending != nil {
+	if errors.Is(pending, people.ErrNoGitName) {
+		line += fmt.Sprintf("\nOnly this computer knows it: %v. Set one without colon or comma (git config --global user.name <name>) and open the board, and others see it too.", pending)
+	} else if pending != nil {
 		line += fmt.Sprintf("\nNot in the people list yet: %v. It gets there when you open a board that has a remote.", pending)
 	}
 	return line
