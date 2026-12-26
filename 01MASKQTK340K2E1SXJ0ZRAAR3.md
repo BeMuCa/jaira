@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:35:16Z
+updated-at: 2026-12-26T17:36:01Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3655125
@@ -34,6 +34,8 @@ back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "Entfernt: isAsked, die Exporte normalCode und Access. Gelassen: begin in core/phone/change.go raeumt aehnlich auf wie SubmitAsk in ask.go, aber mit anderen Fristen und Antworten; die Sitzungslogik von WaitingPage ist nach entities/phone gezogen statt verdoppelt."
+hunt-verdict: "fail: zwei Tabs teilen einen Entwurf, der zuletzt angesehene loescht den Text des anderen"
+test-verdict: "pass: go test -race core/phone core/web, internal/cli Web|Command|Doc, wintrap, role, 155 Seitentests gruen; DoD 1-4 und 6 im Baum geprueft; Browserlauf 17/17; ganze Suite: noch nicht gelaufen; DoD 5 fuer die Person"
 ---
 
 # jaira web: ein Ticket vom Handy oder ueber Tailscale anlegen, mit Face ID unterschrieben
