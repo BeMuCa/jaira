@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:41:16Z
+updated-at: 2026-12-26T17:41:59Z
 updated-by: Berk
 claimed-by: GFSJHW-1614456
 claimed-at: 2026-12-26T17:29:10Z
@@ -45,7 +45,7 @@ review-verdict-gaps: |-
   note: limit: a question or acceptance still open 30 days after it was looked at counts as new once more; decided on the ticket, it keeps the read marks bounded
   note: elsewhere: internal/tui/inbox.go commsIdx - the notification cursor is a list index, so an entry that arrives above it while Comms is open moves the selection, and x or enter then act on another row; there before this ticket, new ticket
   note: limit: an older installed jaira that writes the same clone's inbox.json does not know the read marks and drops them, so looked-at entries count again until looked at once more; no entry is lost
-review-check: "1. cd ~/code/X_General/jaira-571PM3 && go build -o /tmp/jaira-571 ./cmd/jaira && eval \"$(bash /tmp/claude-1000/s/072678183298/scratchpad/demo-571.sh /tmp/jaira-571 2>/dev/null | tail -1)\" (builds this change and starts it on a throwaway board; press enter on the start screen)  2. look top right: Notifications 3 and Chat 3, both highlighted  3. press i: headings HANDED TO YOU 2, CHAT MESSAGES 3, MILESTONES AND EPICS 1, each row says new; Notifications is now 0, Chat still 3  4. press C, arrow down to grace, enter: '2 new' beside her name goes and Chat is 1  5. press esc twice, then i: all entries are still listed, none of the notifications says new  6. press esc, make the window narrow (about 45 columns): the head shows N0 C1"
+review-check: "1. cd ~/code/X_General/jaira-571PM3 && go build -o /tmp/jaira-571 ./cmd/jaira && eval \"$(bash /tmp/claude-1000/s/072678183298/scratchpad/demo-571.sh /tmp/jaira-571 2>/dev/null | tail -1)\" (builds this change and starts it on a throwaway board; press enter on the start screen)  2. look top right: Notifications 3 and Chat 3, both highlighted  3. press i: headings HANDED TO YOU 2, CHAT MESSAGES 3, MILESTONES AND EPICS 1, each row says new; Notifications is now 0, Chat still 3  4. press C, arrow down to grace, enter: '2 new' beside her name goes and Chat is 1  5. press esc twice, then i: all entries are still listed, none of the notifications says new  6. press esc, make the window narrow (about 35 columns): the head shows N0 C1"
 stop-after-fix: "true"
 given-back: 0 before round 3
 ---
