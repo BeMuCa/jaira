@@ -1,7 +1,8 @@
 // Package phone lets a person decide about a ticket from a phone, and nobody
 // else: which phones may, whether a decision really was signed by one, and the
 // queue the cockpit takes decisions from. Beside it a second queue, ask.go: what
-// the page asks the cockpit for, and its answers.
+// the page asks the cockpit for, and its answers. And change.go: what the page
+// writes itself, with no cockpit.
 //
 // Two signatures carry a decision. The phone's passkey, which the phone uses
 // only after Face ID, signs a session key and the hour it ends; that key,
@@ -119,8 +120,8 @@ type Session struct {
 	Signature  []byte `json:"signature"`
 }
 
-// Signed is what the phone sends: Payload is the JSON of a Decision, an Ask or
-// a Look, kept as the text that was signed.
+// Signed is what the phone sends: Payload is the JSON of a Decision, an Ask, a
+// Look or a Change, kept as the text that was signed.
 type Signed struct {
 	Payload   string  `json:"payload"`
 	Signature []byte  `json:"signature"`
@@ -168,6 +169,7 @@ const (
 	decisionPrefix = "jaira-decision-v2\n"
 	askPrefix      = "jaira-ask-v2\n"
 	lookPrefix     = "jaira-look-v2\n"
+	changePrefix   = "jaira-change-v2\n"
 )
 
 func digest(s string) []byte {

@@ -47,7 +47,7 @@ export async function open(host: string, phones: readonly string[], { pair, key,
 
 // as says what is signed and project where it holds, so that none passes for
 // another: the same session signs in every project.
-export async function sign(o: Open, as: 'decision' | 'ask' | 'look', project: string, payload: string) {
+export async function sign(o: Open, as: 'decision' | 'ask' | 'look' | 'change', project: string, payload: string) {
   const signature = base64(await crypto.subtle.sign(ES256, o.signer, utf8(`jaira-${as}-v2\n${project}\n${payload}`)));
   return { payload, signature, session: o.session };
 }

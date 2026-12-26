@@ -1,17 +1,17 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { newId, sign, usePhone, type PhoneInfo } from '@/entities/phone';
   import type { Project } from '@/entities/project';
   import { fetchSync } from '@/entities/sync';
   import { Refused } from '@/shared/api';
   import { clock } from '@/shared/lib';
-  import { fetchAnswers, fetchPhone, sendAsk, sendDecision } from '../api/phone';
+  import { fetchAnswers, sendAsk, sendDecision } from '../api/phone';
   import { fetchSummary } from '../api/summary';
   import { fetchWaiting } from '../api/waiting';
   import { answered, askedMessage, askPayload, inReach, keyOf, lookPayload, ofKey, readerOf, settled, unsent, type Answer, type Asked, type Kind } from '../model/ask';
-  import { carried, decidedMessage, isCockpitGone, isMovedSince, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked, type PhoneInfo } from '../model/decide';
+  import { carried, decidedMessage, isCockpitGone, isMovedSince, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked } from '../model/decide';
   import { listFailed, messageOf } from '../model/message';
   import { isFresh, isView, withAnswer, type OverviewKind, type Stands, VIEWS } from '../model/overview';
-  import * as passkey from '../model/passkey';
   import { reasonOn, translationOf, type Prepared } from '../model/prepared';
   import { draftOf, leftOver, NO_TICKET, questionKey, questionsIn, replyText, type Draft, type Question } from '../model/question';
   import type { Summary } from '../model/summary';
@@ -71,7 +71,7 @@
       if (open !== undefined) chosen = open;
       cards = cardsOf(answer);
       oncounted({ n: cards.length, isWhole: answer.problems.length === 0 });
-      listedAt = from + ahead;
+      listedAt = from + phone.ahead;
       for (const c of cards) marks[c.key] = carried(marks[c.key], c, open === c.key || !!typed[c.key]?.trim());
       // Marks and words stay through a refusal and a change, and go with the ticket.
       for (const key of Object.keys(marks)) if (!cards.some((c) => c.key === key)) { delete marks[key]; delete typed[key]; }
@@ -91,31 +91,22 @@
     }
   }
 
-  // Deciding on this phone. phone stays undefined where nobody can: the page
-  // is not open under the name --allow-host gives.
-  let phone = $state<PhoneInfo>();
-  // The computer's clock less this phone's, in seconds: signatures go by it.
-  let ahead = 0;
+  // Deciding on this phone.
+  const phone = usePhone();
+  const until = $derived(phone.until);
   // When the list on screen was asked for, on the computer's clock.
   let listedAt = $state(0);
-  const session = passkey.sessionOf(passkey.store);
-  // The next session's key, made before the tap that asks for Face ID.
-  let ready = $state.raw<passkey.Ready>();
-  let until = $state<number>();
   let marks = $state<Record<string, Marked>>({});
   let typed = $state<Record<string, string>>({});
   // What was sent about a ticket and when, until it is known what became of it.
   const sent: Record<string, { at: number; typed: string }> = {};
-  const here = () => Math.floor(Date.now() / 1000 + ahead);
 
-  const decided = $derived([...(phone?.decisions ?? [])].reverse());
+  const decided = $derived([...(phone.info?.decisions ?? [])].reverse());
   const lastOn = (key: string) => decided.find((d) => d.ticket === key);
 
   async function loadPhone() {
-    const info = await fetchPhone();
-    if (info.host !== location.hostname || !window.PublicKeyCredential) return;
-    ahead = info.now - Date.now() / 1000;
-    phone = info;
+    const info = await phone.load();
+    if (!info) return;
     clearCarriedOut(info);
     await readSession();
   }
@@ -137,26 +128,16 @@
   let phoneError = $state('');
   const readPhone = () => loadPhone().then(() => { phoneError = ''; }, (e: Error) => { phoneError = e.message; });
 
-  async function unlock() {
-    if (!phone || !ready) return;
-    await session.hold(await passkey.open(phone.host, phone.phones, ready));
-    ready = undefined;
-    await readSession();
-  }
-
   async function readSession() {
-    const o = await session.read((s) => here() < s.expires && !!phone?.phones.includes(s.phone));
-    until = o?.session.expires;
+    const o = await phone.read();
     // What the cockpit answered is read only with Face ID.
     if (!o) { asks = {}; questions = undefined; sentAnswers = {}; prepared = {}; stands = {}; hasLast = false; summary = undefined; }
-    // Whoever finds the session over makes the next key: Unlock works at once.
-    if (!o && phone) ready = await passkey.readyToOpen(here() + phone.session_seconds);
     return o;
   }
 
   async function lock() {
     try {
-      await session.lock();
+      await phone.lock();
     } finally {
       // Whether it is locked, the session says: a Lock may fail in part.
       await readSession();
@@ -169,15 +150,15 @@
     if (!m || m.isChanged) return;
     // Put together before anything is waited for: what is signed is what the
     // person pressed on, whatever is read meanwhile.
-    const was = { at: here(), typed: typed[card.key] ?? '' };
-    const payload = payloadOf(card, m, was.typed, passkey.newId(), was.at);
+    const was = { at: phone.here(), typed: typed[card.key] ?? '' };
+    const payload = payloadOf(card, m, was.typed, newId(), was.at);
     const o = await readSession();
     if (!o) {
       void readPhone();
       throw new Refused('The page is locked; unlock it with Face ID and press Execute again.', 'locked');
     }
     try {
-      await sendDecision(await passkey.sign(o, 'decision', project.key, payload));
+      await sendDecision(await sign(o, 'decision', project.key, payload));
       sent[card.key] = was;
     } catch (e) {
       // Refused because the ticket changed, mostly: show it as it is now.
@@ -198,13 +179,13 @@
   async function ask(kind: Kind, ticket: string, of: string, text: string) {
     const key = keyOf(kind, ticket, of);
     if (asks[key]?.state === 'asking') return;
-    const a: Asked = { id: passkey.newId(), kind, at: seconds(), isSent: false, state: 'asking', answer: '' };
+    const a: Asked = { id: newId(), kind, at: seconds(), isSent: false, state: 'asking', answer: '' };
     asks[key] = a;
     let next: Asked;
     try {
       const o = await readSession();
       if (!o) { isLockedOut = kind !== 'questions' && kind !== 'prepared' && !isView(kind); return; }
-      await sendAsk(await passkey.sign(o, 'ask', project.key, askPayload(kind, ticket, text, a.id, here(), isView(kind) && of === '')));
+      await sendAsk(await sign(o, 'ask', project.key, askPayload(kind, ticket, text, a.id, phone.here(), isView(kind) && of === '')));
       next = { ...a, isSent: true };
     } catch (e) {
       next = unsent(a, e as Error, e instanceof Refused);
@@ -273,7 +254,7 @@
   function openView(kind: OverviewKind) {
     now = Date.now();
     const at = stands[kind]?.at;
-    if (at === undefined || !isFresh(at, now + ahead * 1000)) readView(kind);
+    if (at === undefined || !isFresh(at, now + phone.ahead * 1000)) readView(kind);
   }
 
   // The Summary, read while it is on screen: a look at it is a visit, and what
@@ -289,7 +270,7 @@
     try {
       const o = await readSession();
       if (!o) return;
-      const got = await fetchSummary(await passkey.sign(o, 'look', project.key, lookPayload([], here())));
+      const got = await fetchSummary(await sign(o, 'look', project.key, lookPayload([], phone.here())));
       // Not into a page locked meanwhile, nor over a newer one.
       if (n !== summaryReads || until === undefined) return;
       summary = got;
@@ -333,7 +314,7 @@
       const last = isOverview && !hasLast ? KINDS : [];
       let got: Answer[] | string;
       try {
-        got = (await fetchAnswers(await passkey.sign(o, 'look', project.key, lookPayload(open.map(([, a]) => a.id), here(), last)))).answers;
+        got = (await fetchAnswers(await sign(o, 'look', project.key, lookPayload(open.map(([, a]) => a.id), phone.here(), last)))).answers;
       } catch (e) {
         got = (e as Error).message;
       }
@@ -405,19 +386,19 @@
   {#if problems.length > 0 && !isOverview}<MessageCard message={messageOf({ kind: 'incomplete' }, ['This list may be incomplete:', ...problems].join('\n'))} isAlert />{/if}
 
   {#if phoneError}<MessageCard message={messageOf({ kind: 'cannotDecide' }, `Deciding on this phone does not work right now: ${phoneError}`)} isAlert />{/if}
-  {#if phone}
-    <PhoneBar project={project.name} info={phone} {until} isReady={ready !== undefined} onunlock={unlock} onlock={lock} onregistered={readPhone} />
+  {#if phone.info}
+    <PhoneBar project={project.name} info={phone.info} {until} isReady={phone.isReady} onunlock={phone.unlock} onlock={lock} onregistered={readPhone} />
     {#each isOverview ? [] : decided.slice(0, DECIDED_SHOWN) as d (d.ticket + d.received)}
-      <MessageCard message={decidedMessage(d, isCockpitGone(phone), project.name, cards.find((c) => c.key === d.ticket)?.round)} />
+      <MessageCard message={decidedMessage(d, isCockpitGone(phone.info), project.name, cards.find((c) => c.key === d.ticket)?.round)} />
     {/each}
   {/if}
 
   {#if isOverview}
     {#if until !== undefined}
-      <OverviewView {stands} now={now + ahead * 1000} askOf={(kind, before) => asks[viewKey(kind, before)]} onread={readView} onopen={openView} onsummary={(isShown) => (isSummaryShown = isShown)}>
-        {#snippet summaryTab()}<SummaryView {summary} tickets={readAt ? cards : undefined} unread={problems} now={now + ahead * 1000} {before} error={summaryError} />{/snippet}
+      <OverviewView {stands} now={now + phone.ahead * 1000} askOf={(kind, before) => asks[viewKey(kind, before)]} onread={readView} onopen={openView} onsummary={(isShown) => (isSummaryShown = isShown)}>
+        {#snippet summaryTab()}<SummaryView {summary} tickets={readAt ? cards : undefined} unread={problems} now={now + phone.ahead * 1000} {before} error={summaryError} />{/snippet}
       </OverviewView>
-    {:else if phone}<p class="text-muted-foreground px-4 py-12 text-center">Unlock with Face ID to see what runs on the computer.</p>
+    {:else if phone.info}<p class="text-muted-foreground px-4 py-12 text-center">Unlock with Face ID to see what runs on the computer.</p>
     {:else if readAt}<p class="text-muted-foreground px-4 py-12 text-center">The Overview is shown only on a registered phone, under the name jaira web was given with --allow-host.</p>{/if}
   {:else}
   {#if isLockedOut}<MessageCard message={messageOf({ kind: 'locked' }, 'Nothing was sent: the page is locked. Unlock it with Face ID and press again; what you typed is kept.')} isAlert />{/if}

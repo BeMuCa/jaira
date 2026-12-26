@@ -3,7 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { HEADS, inWords, NOTES, saidOf, SIGNS } from '../../../../../../mod/builtin/jaira-cockpit/hooks/phone-words.ts';
 import { askedMessage, settled, unsent, type Asked } from './ask.ts';
-import { decidedMessage, type Decided } from './decide.ts';
+import type { Decided } from '../../../entities/phone/model/types.ts';
+import { decidedMessage } from './decide.ts';
 import { kindOf, listFailed, messageOf } from './message.ts';
 
 const root = new URL('../../../../../../../', import.meta.url);

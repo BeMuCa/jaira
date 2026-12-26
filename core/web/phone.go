@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -12,9 +13,9 @@ import (
 
 // signedPaths take a POST through the proxy: each answers only to a signature
 // or a one-time code, never to whoever merely reached the page.
-var signedPaths = map[string]bool{"/api/phone": true, "/api/phone/code": true, "/api/decisions": true, "/api/asks": true, "/api/asks/answers": true, "/api/summary": true}
+var signedPaths = map[string]bool{"/api/phone": true, "/api/phone/code": true, "/api/decisions": true, "/api/asks": true, "/api/asks/answers": true, "/api/changes": true, "/api/summary": true}
 
-var errPhoneOnly = errors.New("only a page opened through --allow-host over HTTPS decides about tickets")
+var errPhoneOnly = errors.New("only a page opened through --allow-host over HTTPS signs what it writes")
 
 // Phone is what the page needs to decide on a phone. Host is "" where nobody
 // can: no --allow-host.
@@ -155,6 +156,59 @@ func (s *Server) handleAnswers(w http.ResponseWriter, r *http.Request) {
 		out = append(out, PhoneAnswer{ID: r.ID, State: r.State, OK: r.OK, Answer: r.Answer, Outcome: r.Outcome, Kind: r.Kind})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"answers": out})
+}
+
+// handleChange is what the form of a new ticket and the choice of an assignee
+// send from outside this computer: the same writes, signed by a phone.
+func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
+	var signed phone.Signed
+	if !readBody(w, r, &signed) {
+		return
+	}
+	made, err := s.Phones.Carry(signed, func(c phone.Change) (func() (any, error), error) {
+		switch c.Kind {
+		case "create":
+			var in NewTicket
+			if err := strictly(c.Body, &in); err != nil {
+				return nil, err
+			}
+			return func() (any, error) { return s.create(in) }, in.tidy()
+		case "assign":
+			var in assignment
+			if err := strictly(c.Body, &in); err != nil {
+				return nil, err
+			}
+			return func() (any, error) { return s.assign(in) }, in.check()
+		}
+		return nil, errBody
+	})
+	var before phone.MadeBefore
+	switch {
+	case errors.As(err, &before):
+		// What became of the first: made for the very same change, else before.
+		key := "before"
+		if before.IsSame {
+			key = "made"
+		}
+		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "kind": phone.KindOf(err), key: before.Made})
+	case err != nil:
+		writeFailure(w, err)
+	default:
+		writeJSON(w, http.StatusOK, made)
+	}
+}
+
+var errBody = phone.Refuse("textChanged", "this jaira web does not know what the page sent; reload the page")
+
+// strictly reads a signed body: a field this version would drop was signed too,
+// so it is refused.
+func strictly(raw []byte, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if dec.Decode(v) != nil {
+		return errBody
+	}
+	return nil
 }
 
 func readBody(w http.ResponseWriter, r *http.Request, v any) bool {

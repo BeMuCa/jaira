@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inReach, askPayload, keyOf, readerOf, settled, stepText, unsent, type Answer, type Asked } from './ask.ts';
-import { sign, type Open } from './passkey.ts';
+import { sign, type Open } from '../../../entities/phone/model/passkey.ts';
 
 const pressed: Asked = { id: 'a', kind: 'explain', at: 100, isSent: true, state: 'asking', answer: '' };
 const got = (over: Partial<Answer>): Answer[] => [{ id: 'a', state: 'waiting', ok: false, answer: '', ...over }];

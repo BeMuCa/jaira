@@ -1,11 +1,12 @@
 package web
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"strings"
+
+	"github.com/BeMuCa/jaira/core/phone"
 )
 
 // Form is what the page needs to write a ticket: the names it offers, never a
@@ -16,7 +17,8 @@ type Form struct {
 	People []string `json:"people"`
 	// Lane is where a new ticket lands.
 	Lane string `json:"lane"`
-	// ReadOnly says this address writes nothing (Server.AllowHost).
+	// ReadOnly says this address writes nothing but what a phone signed
+	// (Server.AllowHost).
 	ReadOnly bool `json:"read_only,omitzero"`
 }
 
@@ -90,61 +92,117 @@ func (s *Server) handleForm(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, f)
 }
 
+// badForm is a form that cannot be written as it is; missing names its empty
+// fields.
+type badForm struct {
+	text    string
+	missing []string
+}
+
+func (b badForm) Error() string { return b.text }
+func (b badForm) Unwrap() error { return ErrInvalid }
+
+// tidy trims what was typed, and says what keeps it from being a ticket.
+func (n *NewTicket) tidy() error {
+	n.Title, n.Assignee = strings.TrimSpace(n.Title), strings.TrimSpace(n.Assignee)
+	n.Goal, n.Context = strings.TrimSpace(n.Goal), strings.TrimSpace(n.Context)
+	var dod []string
+	for _, item := range n.DoD {
+		if item = strings.TrimSpace(item); item != "" {
+			dod = append(dod, item)
+		}
+	}
+	n.DoD = dod
+	if missing := n.missing(); len(missing) > 0 {
+		labels := make([]string, len(missing))
+		for i, f := range missing {
+			labels[i] = fieldNames[f]
+		}
+		return badForm{"Still missing: " + strings.Join(labels, ", "), missing}
+	}
+	for _, line := range append([]string{n.Title, n.Assignee}, n.DoD...) {
+		if strings.ContainsAny(line, "\r\n") {
+			return badForm{text: fmt.Sprintf("the title, the assignee and each item of the definition of done are one line; %q has a line break", line)}
+		}
+	}
+	return nil
+}
+
+func (s *Server) create(in NewTicket) (Created, error) {
+	c, err := s.Source.CreateTicket(in)
+	if err == nil && !c.Local {
+		s.pushed(c.Push)
+	}
+	return c, err
+}
+
 func (s *Server) handleCreateTicket(w http.ResponseWriter, r *http.Request) {
 	var in NewTicket
 	if !readBody(w, r, &in) {
 		return
 	}
-	in.Title, in.Assignee = strings.TrimSpace(in.Title), strings.TrimSpace(in.Assignee)
-	in.Goal, in.Context = strings.TrimSpace(in.Goal), strings.TrimSpace(in.Context)
-	var dod []string
-	for _, item := range in.DoD {
-		if item = strings.TrimSpace(item); item != "" {
-			dod = append(dod, item)
-		}
+	err := in.tidy()
+	var c Created
+	if err == nil {
+		c, err = s.create(in)
 	}
-	in.DoD = dod
-	if missing := in.missing(); len(missing) > 0 {
-		labels := make([]string, len(missing))
-		for i, f := range missing {
-			labels[i] = fieldNames[f]
-		}
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Still missing: " + strings.Join(labels, ", "), "missing": missing})
-		return
-	}
-	for _, line := range append([]string{in.Title, in.Assignee}, in.DoD...) {
-		if strings.ContainsAny(line, "\r\n") {
-			writeError(w, http.StatusBadRequest, fmt.Errorf("the title, the assignee and each item of the definition of done are one line; %q has a line break", line))
-			return
-		}
-	}
-	c, err := s.Source.CreateTicket(in)
 	if err != nil {
-		writeError(w, statusOf(err), err)
+		writeFailure(w, err)
 		return
-	}
-	if !c.Local {
-		s.pushed(c.Push)
 	}
 	writeJSON(w, http.StatusOK, c)
 }
 
-func (s *Server) handleSetAssignee(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Assignee *string `json:"assignee"`
-		Was      string  `json:"was"`
+// assignment gives a ticket to somebody, or to nobody. Was is who the page
+// showed.
+type assignment struct {
+	Ticket   string  `json:"ticket"`
+	Assignee *string `json:"assignee"`
+	Was      string  `json:"was"`
+}
+
+func (a assignment) check() error {
+	if a.Ticket == "" || a.Assignee == nil || strings.ContainsAny(*a.Assignee, "\r\n") {
+		return badForm{text: `want {"assignee": "<one name, or empty for nobody>", "was": "<who the page showed>"}`}
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Assignee == nil || strings.ContainsAny(*body.Assignee, "\r\n") {
-		writeError(w, http.StatusBadRequest, errors.New(`want {"assignee": "<one name, or empty for nobody>", "was": "<who the page showed>"}`))
-		return
-	}
-	out, err := s.Source.SetAssignee(r.PathValue("id"), strings.TrimSpace(*body.Assignee), body.Was)
-	if err != nil {
-		writeError(w, statusOf(err), err)
-		return
-	}
-	if !out.Local {
+	return nil
+}
+
+func (s *Server) assign(a assignment) (Sending, error) {
+	out, err := s.Source.SetAssignee(a.Ticket, strings.TrimSpace(*a.Assignee), a.Was)
+	if err == nil && !out.Local {
 		s.pushed(out.Push)
 	}
+	return out, err
+}
+
+func (s *Server) handleSetAssignee(w http.ResponseWriter, r *http.Request) {
+	var in assignment
+	if !readBody(w, r, &in) {
+		return
+	}
+	in.Ticket = r.PathValue("id")
+	err := in.check()
+	var out Sending
+	if err == nil {
+		out, err = s.assign(in)
+	}
+	if err != nil {
+		writeFailure(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// writeFailure answers a write that was not made.
+func writeFailure(w http.ResponseWriter, err error) {
+	var bad badForm
+	switch {
+	case errors.As(err, &bad) && bad.missing != nil:
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": bad.text, "missing": bad.missing})
+	case errors.Is(err, phone.ErrRefused):
+		answerPhone(w, err)
+	default:
+		writeError(w, statusOf(err), err)
+	}
 }

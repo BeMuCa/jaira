@@ -1,10 +1,11 @@
 <script lang="ts">
+  import type { Decided } from '@/entities/phone';
   import CheckIcon from '@lucide/svelte/icons/check';
   import { Button } from '@/shared/ui/button';
   import { Textarea } from '@/shared/ui/textarea';
   import MessageCard from './MessageCard.svelte';
   import { askedMessage, LABELS, stepText, type Asked, type Reader } from '../model/ask';
-  import { CHOICES, choicesOf, executeText, planOf, type Decided, SEEN_HEADING, type Marked } from '../model/decide';
+  import { CHOICES, choicesOf, executeText, planOf, SEEN_HEADING, type Marked } from '../model/decide';
   import { kindOf, messageOf, type Message } from '../model/message';
   import { NOTE_MARK, type Card } from '../model/waiting';
 

@@ -247,8 +247,8 @@ type Server struct {
 	// nil on a board with no remote. Asked for with every sync record.
 	Refused func() []string
 	// AllowHost is one more host name GET requests may name, for a private
-	// proxy on this machine that passes the page on. It never writes. Empty:
-	// loopback only.
+	// proxy on this machine that passes the page on. It writes only what a
+	// phone signed. Empty: loopback only.
 	AllowHost string
 	// Phones are the phones that may decide under AllowHost; nil for none.
 	Phones *phone.Store
@@ -375,6 +375,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/decisions", s.handleDecide)
 	mux.HandleFunc("POST /api/asks", s.handleAsk)
 	mux.HandleFunc("POST /api/asks/answers", s.handleAnswers)
+	mux.HandleFunc("POST /api/changes", s.handleChange)
 	mux.HandleFunc("POST /api/summary", s.handleSummary)
 	return s.logged(s.guard(mux))
 }

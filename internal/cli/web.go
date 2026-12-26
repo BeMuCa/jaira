@@ -133,15 +133,15 @@ prints its path when it starts.
 
 The page listens only on loopback and answers only requests that name a
 loopback host, so neither another machine nor another web site can reach it.
---allow-host <name> answers one more name, for reading only, so that a private
+--allow-host <name> answers one more name, to read, so that a private
 proxy on the same machine can pass the page on to a phone:
 
   jaira web --no-open --port 7420 --allow-host board.example.ts.net
   tailscale serve --bg 7420
 
 Everybody who reaches that proxy can read the boards of every project in the
-switcher; every change that comes through it is refused, a new ticket and an
-assignee included.
+switcher; every change that comes through it is refused, unless a registered
+phone signed it: a decision, an answer, a new ticket, an assignee.
 
 A phone may decide there as well, once 'jaira web phone add' registered it, for
 every project in the switcher: ok, fix or ticket on each note, a text, and
@@ -152,6 +152,11 @@ project as it was shown and once only. An open cockpit in that project checks th
 again, carries the decision out and answers on the page; without one the
 decision waits. Known limit: a program running as your user can still call
 'jaira move --force'; the signature protects the page, not the machine.
+
+Once unlocked, the phone also writes a new ticket and changes the assignee of an
+open one, under Board as on this computer. The phone signs the whole content,
+'jaira web' checks that and writes it itself: no cockpit is needed. What you
+typed into the form stays in the browser until the ticket is there.
 docs/PHONE.md walks through it.
 
 Stop it with Ctrl-C.`,
@@ -189,7 +194,7 @@ Stop it with Ctrl-C.`,
 			url := "http://" + l.Addr().String() + "/"
 			fmt.Fprintf(cmd.OutOrStdout(), "jaira web: %s  (Ctrl-C to stop)\n", url)
 			if allowHost != "" {
-				fmt.Fprintf(cmd.OutOrStdout(), "jaira web: also answers requests for %s, read only; what waits for you: /waiting; to decide there too: jaira web phone add\n", allowHost)
+				fmt.Fprintf(cmd.OutOrStdout(), "jaira web: also answers requests for %s, read only; what waits for you: /waiting; to decide and write tickets there too: jaira web phone add\n", allowHost)
 			}
 			if logPath != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "jaira web: log %s\n", logPath)
@@ -227,7 +232,7 @@ Stop it with Ctrl-C.`,
 	}
 	cmd.Flags().IntVar(&port, "port", 0, "port on 127.0.0.1 to listen on (default: a free one)")
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "print the address but do not open a browser")
-	cmd.Flags().StringVar(&allowHost, "allow-host", "", "one more host name to answer, for reading only: the name a private proxy on this machine passes on")
+	cmd.Flags().StringVar(&allowHost, "allow-host", "", "one more host name to answer, for reading and for what a registered phone signs: the name a private proxy on this machine passes on")
 	cmd.AddCommand(newWebPhoneCmd(), newWebDecisionsCmd(), newWebAsksCmd())
 	return cmd
 }

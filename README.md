@@ -75,7 +75,7 @@ mixes committed content with scratch state.
   `--allow-host <name>` lets a private proxy on the same machine, such as
   `tailscale serve`, pass it on, to read only — until you register the phone
   with `jaira web phone add`: then Face ID opens Execute, Translate,
-  Explain and the open questions of your chats there, and the open cockpit carries them out ([docs/PHONE.md](docs/PHONE.md)).
+  Explain and the open questions of your chats there, and the open cockpit carries them out; a new ticket you write there needs no cockpit ([docs/PHONE.md](docs/PHONE.md)).
   - Use case: sort a backlog into features with the mouse, then see how far
     each feature is.
 - **Lanes are agent steps.** A lane can carry a prompt, a model tier and the

@@ -4,7 +4,7 @@ export interface TicketForm {
   people: string[];
   // Where a new ticket lands.
   lane: string;
-  // This address writes nothing: the page came through --allow-host.
+  // The page came through --allow-host, where only what a phone signed is written.
   read_only?: boolean;
 }
 
@@ -15,6 +15,14 @@ export interface NewTicket {
   dod: string[];
   tags: string[];
   assignee: string;
+}
+
+// A form that is being filled in, as the browser keeps it. id is its number:
+// jaira makes a ticket once per number, so a press repeated after a lost answer
+// makes no second one.
+export interface Draft {
+  id: string;
+  ticket: NewTicket;
 }
 
 // What became of a write. unsent: why the remote did not take it; local: there

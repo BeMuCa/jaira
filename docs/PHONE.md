@@ -7,7 +7,8 @@ computer both stand in one bar on the left). A registered phone
 can also press Execute there: ok, fix or ticket on each review note, a text, and
 the cockpit on your computer carries it out as if you had pressed it there. It
 can also translate a ticket, explain a note, answer the open questions of your
-chats, start Explain or Discuss on a ticket, and show the cockpit's Overview.
+chats, start Explain or Discuss on a ticket, show the cockpit's Overview, and
+write a new ticket.
 
 ## Set it up
 
@@ -95,6 +96,23 @@ Two boards in one git repository show the same tickets, epics and counts, as
   twice. Lost the phone? Remove it: what it signed and nobody carried out is
   refused, in every project.
 
+## Write a ticket
+
+**Board**, tab **New ticket**, is the form of the computer: title, goal, context,
+definition of done, assignee, tags. It works the same on a laptop that opens the
+page over Tailscale and was registered as a phone.
+
+- Press **Unlock with Face ID to create** if the page is locked, then **Create
+  ticket**. The page says which ticket it made. `jaira web` writes it itself: no
+  cockpit has to be open. Its creator is the person `jaira web` runs as.
+- What you type stays in this browser, per project, through an error, a Lock and
+  a reload, until the ticket is there or you empty the form.
+- If the answer got lost on the way, press again: within a day the same form makes
+  no second ticket. If you changed the text meanwhile, the page names the ticket
+  the first press made, and only another press makes a second one.
+- Open a ticket on the board to change its **Assignee**. If somebody else changed
+  it since you opened it, nothing is written, and the page says so.
+
 ## The Overview
 
 **Overview** in the bar at the bottom shows, once the page is unlocked, first a
@@ -147,6 +165,9 @@ on the board and no worker changes.
   answers go only to a page that is unlocked: without Face ID nobody makes your
   cockpit ask a model, reads the questions of your chats or answers one, or sees
   the Overview, its Summary and its last state included.
+- A new ticket and an assignee are signed with their whole content, for one project,
+  and count once. Unsigned, changed on the way, sent a second time or more than two
+  minutes after it was signed, nothing is written.
 - An answer is signed together with the question as you saw it, and counts once.
 
 ## What does not
