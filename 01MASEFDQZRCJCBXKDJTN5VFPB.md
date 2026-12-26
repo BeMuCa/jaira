@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:24:53Z
+updated-at: 2026-12-26T16:36:40Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -27,20 +27,23 @@ outcome-what: "jaira web, Board > All tickets on a phone: a switch 'Swipe | List
 outcome-why: On a large iPhone one lane at a time hides the rest; Alex asked for a list of all lanes beside the swiping
 outcome-resolves: "DoD 1-5: switch, kept state (two tabs too), filter in both views, 390 and 430 px light and dark, release note, edges of the storage. DoD 6 is for the person at the iPhone"
 executed-by: opus-5-6 medium
-review-summary: "none"
-review-gaps: none removed; keepOpen went when keepLane took its place
+review-summary: "On a phone the page Board > All tickets has two buttons above the lanes, Swipe and List. Swipe is what was there before. List puts every lane that holds tickets below each other, folded, and a tap unfolds or folds one. A search or filter unfolds every lane with a match; once it is cleared the lanes stand as the person left them. The browser remembers the choice for all projects and the unfolded lanes per project. New since the last review: a tap reads the remembered lanes again and changes only the tapped one, so two tabs no longer overwrite each other. A computer keeps its columns. Read as a full review at 8ec74b67d"
+review-gaps: |-
+  note: limit: where the browser refuses its storage, a search without a match also leads back to Swipe with all lanes folded; the comment in view.ts says so
+  note: limit: a long unfolded lane is folded again only at its head, which does not stick while scrolling; the ticket says so
+  note: elsewhere: CLAUDE.md and AGENTS.md lie changed and uncommitted in the worktree, their jaira block rewritten by the older installed jaira; not in the diff, and must stay out of every commit
 test-verdict: "pass: affected tests green (core/web, release, wintrap, role; npm 149; internal/cli web and docs at a257db821, unchanged since), whole suite: not run yet; the browser run at 390, 430 and 1440 px is all ok, two tabs at once keep both lanes after a reload. DoD 6 (iPhone) left for the person"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 3"
 round: 3
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: DoD 1-5 hold in the code and in the browser, no blocker; one small edge goes back once to be closed; DoD 6 waits for a person at the iPhone; the whole test suite has not run yet"
-review-round: 2
+review-verdict: "accept: DoD 1-5 hold, the two-tab edge is closed, no blocker; web unit tests (149) and the Go tests of core/web and core/release pass, the built page matches its source; DoD 6 waits for a person at the iPhone; the whole test suite has not run"
+review-round: 3
 review-check: "1. cd ~/projects/.worktrees/jaira-n5vfpb && go run ./cmd/jaira web --no-open --port 7421 --allow-host \"$(tailscale status --json | jaira json get Self.DNSName | sed 's/\\.$//')\"  2. on the iPhone open https://<your Tailscale name>:8443/#tickets: above the lanes stand Swipe and List, Swipe is chosen and one lane fills the screen  3. tap List: all lanes with tickets stand below each other, folded, each with its count  4. tap two lanes, then reload the page: List and both lanes are still open  5. scroll to the very end: the bar at the bottom covers no card  6. type a word into the search: only lanes with a match are left, all unfolded; clear it and your two lanes are open as before"
 review-verdict-gaps: |-
-  note: edge: fix-now: two tabs of one project overwrite each other's unfolded lanes: Board.svelte fold() writes the list read when the tab opened. Seen: tab A unfolds todo, tab B unfolds ideas, reload A, todo is folded. Fix: read the kept list again before writing and change only the tapped lane in it, as shown in this tab (keep the tab's own list where storage is refused); a test in view.test.ts with two tabs on one storage
   note: limit: where the browser refuses its storage, a search without a match also leads back to Swipe with all lanes folded; the comment in view.ts says so
+  note: limit: a long unfolded lane is folded again only at its head, which does not stick while scrolling; the ticket says so
   note: elsewhere: CLAUDE.md and AGENTS.md lie changed and uncommitted in the worktree, their jaira block rewritten by the older installed jaira; not in the diff, and must stay out of every commit
 stop-after-fix: "true"
 ---
