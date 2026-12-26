@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:20:09Z
+updated-at: 2026-12-26T16:20:51Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -41,7 +41,7 @@ back-from: testing
 back-by: lane
 back-count: 2
 review-gaps: "Entfernt: keyWords, zweite Aufzaehlung der Arten, ackMatching, die Namens-Zuordnung in known-keys (knownAs, remember, confirm). Gelassen: sonst nichts Doppeltes oder Ungenutztes im Delta."
-test-verdict: "pass: betroffene Tests gruen (inbox 61, refsync 139, cli 31, tui 29, gitref, people, wintrap, role; RC=0), DoD 1-11 am Baum geprueft. Mit echtem Binary auf einem Wegwerf-Board: Senden, Lesen, Suchen; kein Klartext in den Objekten des Remotes; Unbekannter/Passwort/4001 Zeichen/offline werden mit 3/3/2/3 abgelehnt und kein Ref bewegt sich; zwei gleichzeitige Sender kommen beide an; zweiter Rechner erst nach trust; gefaelschte Zeile ohne Text gezeigt. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
+test-verdict: "pass: betroffene Tests gruen (inbox 66, refsync 139, cli 31, tui 30, gitref, people, wintrap, release, role; RC=0), DoD 1-11 am Baum geprueft. Echtes Binary: Senden/Lesen/Suchen, kein Klartext auf dem Remote, Ablehnungen 3/3/2/3 ohne Ref-Bewegung, zwei Sender zugleich im selben Klon kommen beide an, gefaelschte Zeile ohne Text. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
 hunt-verdict: "fail: bughunt done at 8ab7ad94e, 7 change (3 blocker: dieselbe Klasse, known-keys raet, wer dieselbe Person ist)"
 ---
 
