@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:10:34Z
+updated-at: 2026-12-26T17:11:48Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-26T16:53:49Z
@@ -78,3 +78,4 @@ review-gaps: "read keys copied with maps.Copy instead of a loop, two comments re
 - **2026-12-26 17:07 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-26 17:08 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-26 17:10 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-26 17:11 · Berk** — waiting: bug hunt (agent) since 18:11
