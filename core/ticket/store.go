@@ -1901,7 +1901,7 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	}
 	id := IDFromFilename(filepath.Base(path))
 
-	unlock, err := s.lock(id)
+	unlock, err := s.LockTicket(id)
 	if err != nil {
 		return nil, err
 	}
@@ -1992,6 +1992,36 @@ func (s *Store) lock(id string) (func(), error) {
 		return nil, fmt.Errorf("ticket: timed out waiting for lock on %s", id)
 	}
 	return unlock, err
+}
+
+// LockTicket takes the lock a ticket is written under: this working tree's, which
+// an older jaira knows as well, and then the clone's. A write is checked against
+// the ticket's newest state, made, and put on the local ref every tree reads;
+// with a lock per tree two of them would both pass the check on the same state.
+func (s *Store) LockTicket(id string) (func(), error) {
+	unlock, err := s.lock(id)
+	if err != nil {
+		return nil, err
+	}
+	dir := s.RepoStateDir()
+	if dir == s.stateDir() {
+		return unlock, nil
+	}
+	unlockAll, err := LockIn(dir, id)
+	if err != nil {
+		unlock()
+		return nil, err
+	}
+	return func() { unlockAll(); unlock() }, nil
+}
+
+// LockIn takes a ticket's lock in the state directory dir.
+func LockIn(dir, id string) (func(), error) {
+	dir = filepath.Join(dir, locksSubdir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	return LockFile(filepath.Join(dir, id+".lock"))
 }
 
 // errLockTimeout is lockFile's answer when the lock stayed taken; each caller

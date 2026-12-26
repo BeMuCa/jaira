@@ -1082,12 +1082,16 @@ func (r *Repo) Fetch() error {
 	// would mean a board that shows a group nobody here has the file for, or
 	// a file naming tickets that have not arrived — either way a half-state
 	// somebody has to explain.
+	local := r.tidyLocal()
 	_, errb, err := r.run("", "fetch", "--quiet", "--prune", r.remote(), "+"+Root+"*:"+Root+"*")
 	if err != nil {
 		if errors.Is(err, ErrNoGit) {
 			return err
 		}
 		return classify(errb, err)
+	}
+	if local {
+		r.tidyLocal()
 	}
 	if r.Fetched != nil {
 		r.Fetched()

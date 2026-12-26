@@ -73,12 +73,13 @@ func mustCLI(t *testing.T, dir string, args ...string) {
 	}
 }
 
-// graceWrites puts another version of the ticket on its ref.
+// graceWrites puts another version of the ticket on its ref. Its text is another
+// one as well, so a note made here cannot be merged with it.
 func graceWrites(t *testing.T) func(bare, id string) {
 	return func(bare, id string) {
 		t.Helper()
 		f := remoteTicketFile(t, bare, id)
-		secondWriter(t, bare, t.TempDir(), id, strings.Replace(f, "title: shared", "title: shared by grace", 1))
+		secondWriter(t, bare, t.TempDir(), id, strings.Replace(f, "title: shared", "title: shared by grace", 1)+"\ngrace's line\n")
 	}
 }
 
@@ -275,6 +276,9 @@ func TestAConflictMetByAnotherTicketsCommandIsTold(t *testing.T) {
 						other = tk.ID
 					}
 				}
+				// Created by an older jaira, which keeps it in the outbox alone:
+				// with a local ref, release sends this one ticket and no other.
+				gitRun(t, clone, "update-ref", "-d", gitref.LocalRoot+"tickets/"+other)
 				args = []string{"release", other}
 			}
 			got := stderrOf(t, func() {

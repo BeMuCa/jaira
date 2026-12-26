@@ -280,11 +280,19 @@ func (r *Runner) Drop(id string) error {
 	if r == nil || r.Repo == nil {
 		return errors.New("snapshot: no repository")
 	}
-	lease, err := r.Repo.SHA(id)
+	l, err := r.Repo.Local(id)
 	if err != nil {
 		return err
 	}
-	return r.Repo.Delete(id, lease)
+	if l.Newest() == "" {
+		return gitref.ErrNoRef
+	}
+	if l.Confirmed != "" {
+		if err := r.Repo.Delete(id, l.Confirmed); err != nil {
+			return err
+		}
+	}
+	return r.Repo.DropLocal(id, l)
 }
 
 func diffIDs(before, after []string) (added, removed []string) {

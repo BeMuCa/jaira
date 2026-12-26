@@ -81,6 +81,11 @@ type Result struct {
 	Conflicts []Conflict
 	// Notes explains automatic resolutions, for the caller to log.
 	Notes []string
+	// Contested names the fields both sides changed to different values and a
+	// rule settled, so one side's change is not in Merged. A caller that must
+	// not lose either looks here as well as at Conflicts. updated-at and
+	// updated-by are left out: every write changes them.
+	Contested []string
 }
 
 // Clean reports whether the merge needs no human attention.
@@ -270,6 +275,9 @@ func mergeScalar(key string, bd, od, td *ticket.Doc, res *Result, theirsIsNewer 
 		res.Conflicts = append(res.Conflicts, Conflict{Field: key, Ours: o, Theirs: t, Base: b})
 		return nil
 	}
+	if key != ticket.FieldUpdatedBy {
+		res.Contested = append(res.Contested, key)
+	}
 	if theirsIsNewer {
 		res.Notes = append(res.Notes, fmt.Sprintf("%s: took the newer side (%q over %q)", key, t, o))
 		return set(od, key, t)
@@ -388,6 +396,7 @@ func mergeStatus(bd, od, td *ticket.Doc, lanes *lane.Set, res *Result) error {
 	if t == b {
 		return nil
 	}
+	res.Contested = append(res.Contested, ticket.FieldStatus)
 	po, pt := lanes.Precedence(o), lanes.Precedence(t)
 	if pt > po {
 		res.Notes = append(res.Notes, fmt.Sprintf("status: %q is further along than %q", t, o))

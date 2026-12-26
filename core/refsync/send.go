@@ -47,9 +47,12 @@ func (s sender) push(id string, op outbox.Op, content []byte, lease string) (str
 // ErrSuperseded when it is no longer the queued one; any other error leaves it
 // queued.
 func (s sender) send(id string, op outbox.Op, content []byte, lease string) (string, error) {
-	var sha, tip string
+	sha, done, err := s.sendLocal(id, op, content)
+	if done {
+		return sha, err
+	}
+	var tip string
 	var now []byte
-	var err error
 	e, ok := s.y.Box.Pending(id)
 	contested := ok && e.Contested
 	if contested {

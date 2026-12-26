@@ -919,10 +919,9 @@ func listed(ts []*ticket.Ticket, id string) bool {
 	return false
 }
 
-// A file behind its ref is brought up to it by a pull — unless it holds a write
-// that has not been sent, which the ref cannot contain. That is refused, and
-// the file is left exactly as it was.
-func TestPullLeavesAStaleFileWithAnUnsentWriteAlone(t *testing.T) {
+// A file behind its newest state here is brought up to it by a pull. A write that
+// has not been sent is part of that state, so it is in the file afterwards.
+func TestPullBringsAStaleFileUpToTheUnsentWrite(t *testing.T) {
 	ada, _, _ := twoSides(t)
 	id := create(t, ada, "unsent and stale")
 	// A write stamps updated-at, which create leaves out; the ref needs one
@@ -947,11 +946,11 @@ func TestPullLeavesAStaleFileWithAnUnsentWriteAlone(t *testing.T) {
 	if err := os.WriteFile(tk.Path, []byte(stale), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ada.syncer.Pull(id, false); !errors.Is(err, refsync.ErrUnsent) {
-		t.Fatalf("pull over an unsent write was not refused: %v", err)
+	if _, err := ada.syncer.Pull(id, false); err != nil {
+		t.Fatal(err)
 	}
-	if got, _ := os.ReadFile(tk.Path); string(got) != stale {
-		t.Error("the refused pull changed the file")
+	if got, _ := os.ReadFile(tk.Path); string(got) != string(raw) {
+		t.Errorf("want the file at the unsent write:\n%s", got)
 	}
 }
 

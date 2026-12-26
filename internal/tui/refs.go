@@ -77,6 +77,9 @@ func (m *Model) refMarks() {
 			m.unsent[e.ID] = true
 		}
 	}
+	for _, id := range m.refSync.Unsent() { // written in another working tree
+		m.unsent[id] = true
+	}
 	m.refused = refusedLine(m.refSync.LostRaces())
 }
 
