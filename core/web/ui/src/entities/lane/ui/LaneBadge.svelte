@@ -5,4 +5,4 @@
   let { lane }: { lane: string } = $props();
 </script>
 
-<Badge variant="outline" class="border-current bg-[color-mix(in_oklab,currentColor_12%,transparent)]" style="color: {laneColour(lane)}">{lane}</Badge>
+<Badge variant="outline" class="max-w-40 border-current bg-[color-mix(in_oklab,currentColor_12%,transparent)]" style="color: {laneColour(lane)}" title={lane}><span class="truncate">{lane}</span></Badge>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Component, Snippet } from 'svelte';
   import InboxIcon from '@lucide/svelte/icons/inbox';
-  import LayersIcon from '@lucide/svelte/icons/layers';
+  import SquareKanbanIcon from '@lucide/svelte/icons/square-kanban';
   import LayoutDashboardIcon from '@lucide/svelte/icons/layout-dashboard';
   import { projectHref, ProjectSwitch, type Project } from '@/entities/project';
   import { Badge } from '@/shared/ui/badge';
@@ -10,7 +10,7 @@
   // project is the key in the address; counted is countOf's.
   let { projects, project, page, counted, children }: { projects: Project[]; project: string; page: Page; counted?: Counted; children: Snippet } = $props();
 
-  const ICONS: Record<Page, Component> = { waiting: InboxIcon, overview: LayoutDashboardIcon, epics: LayersIcon };
+  const ICONS: Record<Page, Component> = { waiting: InboxIcon, overview: LayoutDashboardIcon, board: SquareKanbanIcon };
   // The entry of the open page loads nothing: a load would drop what was typed.
   // With a modifier key it still opens a tab of its own.
   const stay = (e: MouseEvent) => { if (!(e.ctrlKey || e.metaKey || e.shiftKey)) e.preventDefault(); };
@@ -18,8 +18,9 @@
 </script>
 
 <!-- One bar in the page: at the left of a computer's screen; on a phone the
-     project stands on top and the pages at the bottom, where the thumb is. -->
-<div class="md:grid md:min-h-dvh md:grid-cols-[15rem_minmax(0,1fr)]">
+     project stands on top and the pages at the bottom, where the thumb is. A page
+     with data-fill in it gets the height of the screen to fill. -->
+<div class="max-md:has-data-fill:flex max-md:has-data-fill:min-h-dvh max-md:has-data-fill:flex-col md:grid md:min-h-dvh md:grid-cols-[15rem_minmax(0,1fr)]">
   {#if projects.length > 0}
     <header class="bg-background md:bg-sidebar sticky top-0 z-10 border-b px-3 py-1.5 md:flex md:h-dvh md:flex-col md:gap-3 md:overflow-y-auto md:border-r md:border-b-0 md:p-3">
       <p class="hidden px-2 font-semibold md:block">jaira</p>
@@ -45,7 +46,7 @@
       {/if}
     </header>
   {/if}
-  <main class="min-w-0 px-3 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:col-start-2 md:px-7 md:pt-5 md:pb-10">
+  <main class="min-w-0 has-data-fill:flex has-data-fill:flex-1 has-data-fill:flex-col px-3 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:col-start-2 md:px-7 md:pt-5 md:pb-10">
     {@render children()}
   </main>
 </div>

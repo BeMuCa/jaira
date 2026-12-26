@@ -60,9 +60,20 @@ type Ticket struct {
 	Rejected string `json:"rejected,omitzero"`
 	// RejectedWhy is the reason 'jaira reject' gave, shown on the card.
 	RejectedWhy string `json:"rejected_why,omitzero"`
+	// Board is the board it runs on, empty for the one Lanes answers.
+	Board string `json:"board,omitzero"`
+	// Question says the ticket waits for an answer.
+	Question bool `json:"question,omitzero"`
 	// BehindRef says the ticket file in this checkout is older than the
 	// ticket's ref, and what the page shows is the ref.
 	BehindRef bool `json:"behind_ref,omitzero"`
+}
+
+// OpenTickets is every open ticket. Problems names the files that could not be
+// read: the list is short of them.
+type OpenTickets struct {
+	Tickets  []Ticket `json:"tickets"`
+	Problems []string `json:"problems"`
 }
 
 // Rejection is why nobody will do a ticket, as 'jaira reject' wrote it.
@@ -184,6 +195,8 @@ type Source interface {
 	// Unassigned is the open tickets in no epic; with all set, every ticket
 	// in no epic that ever was — finished, logged and archived ones too.
 	Unassigned(all bool) ([]Ticket, error)
+	// Open is every open ticket of every board, in an epic or not, each once.
+	Open() (OpenTickets, error)
 	Ticket(id string) (TicketDetail, error)
 	Lanes() ([]Lane, error)
 	// Waiting is what waits for the person this command runs as.
@@ -325,6 +338,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/epics", s.handleEpics)
 	mux.HandleFunc("GET /api/unassigned", s.handleUnassigned)
+	mux.HandleFunc("GET /api/tickets", s.handleOpen)
 	mux.HandleFunc("GET /api/tickets/{id}", s.handleTicket)
 	mux.HandleFunc("GET /api/lanes", s.handleLanes)
 	mux.HandleFunc("POST /api/epics", s.handleCreateEpic)
@@ -452,6 +466,21 @@ func (s *Server) handleUnassigned(w http.ResponseWriter, r *http.Request) {
 		tickets = []Ticket{}
 	}
 	writeJSON(w, http.StatusOK, tickets)
+}
+
+func (s *Server) handleOpen(w http.ResponseWriter, _ *http.Request) {
+	open, err := s.Source.Open()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	if open.Tickets == nil {
+		open.Tickets = []Ticket{}
+	}
+	if open.Problems == nil {
+		open.Problems = []string{}
+	}
+	writeJSON(w, http.StatusOK, open)
 }
 
 // The errors a Source wraps so the handler answers with what went wrong

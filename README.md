@@ -66,8 +66,8 @@ mixes committed content with scratch state.
   - Use case: see what runs, what is next and what was parked, in one place.
 - **Epics and `jaira web`.** `jaira epic create`, `add`, `ls` and `show` group
   tickets into features and count done X of Y, follow-ups included. `jaira web`
-  opens a page on 127.0.0.1: drag tickets onto epics, click one to read its
-  goal, context, definition of done and notes. Epics need a repository with a
+  opens a page on 127.0.0.1: see every open ticket in the column of its lane, or
+  drag tickets onto epics; click one to read its goal, context, definition of done and notes. Epics need a repository with a
   remote. It starts in any folder and shows every project jaira knows, one at a
   time: the switcher in the bar on the left (on a phone at the top) says how much waits for you in each. Its page
   `/waiting` is made for a phone: the tickets of every board that wait for you, with the cockpit's light and the review's notes.
