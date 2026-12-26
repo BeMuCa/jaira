@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T13:40:19Z
+updated-at: 2026-12-26T13:42:03Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -40,7 +40,8 @@ question: ""
 - [ ] jaira zeigt die letzten Zeilen eines Workers und stoppt ihn; gestoppt wird nur, was jaira gestartet hat; Test
 - [ ] Vertrauensdialog und Berechtigungsmodus bleiben Sache der Person: jaira beantwortet sie nie; Test
 - [ ] Ein echter Worker ohne Herdr traegt ein kleines Ticket bis signoff; Ablauf am Ticket notiert
-- [ ] docs und core/release/notes/<ID>.md
+- [x] docs und core/release/notes/<ID>.md
+  proof: docs/COMMANDS.md rows jaira worker*, README.md, core/release/notes/0BF3AG.md
 
 ## Options
 
