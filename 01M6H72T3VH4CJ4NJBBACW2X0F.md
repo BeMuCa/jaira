@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:18:59Z
+updated-at: 2026-12-26T14:19:21Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -32,7 +32,7 @@ outcome-why: A PM without a terminal could read the board but neither file a tic
 outcome-resolves: A complete ticket is created and assigned in the browser; a refused push is shown and the ticket stays here until it can be sent.
 executed-by: opus-5-6 medium
 review-summary: none
-review-gaps: "put the stop-after-fix comment in setfields.go back over its own condition; searched for an existing list of known people (none: people.go:167 lists the people file only) and for dead code left by the split of tickets.go (none, vet clean); left the 'jaira create' and 'jaira set' bodies as moved"
+review-gaps: "round 2: the push log line stood twice (pushNow, sent), now once in pushed; round 1: put a misplaced comment in setfields.go back over its condition, no other code lists the known people"
 test-verdict: "pass: affected suites green with -race (web, outbox, gitref, cli) and plain (refsync, wintrap, role, lane, release); DoD 1-6 verified; whole suite: not run yet; DoD 7 left for the person"
 hunt-verdict: "fail: 5 change findings at cc6ed3ab9, 4 blockers (template drops DoD items, 'Saved.' read off the board-wide push, second denied ticket gives a false reason, a rejected ticket can be assigned)"
 round: 2
