@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:59:51Z
+updated-at: 2026-12-26T17:59:55Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1124295
@@ -33,7 +33,9 @@ round: 5
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: "Runde 4 (fix-now): nichts zu entfernen"
+review-gaps: |-
+  note: limit: the number of a sent form is kept for 24 hours; a draft whose answer was lost and which is pressed again later than that makes a second ticket (docs/PHONE.md says "within a day")
+  note: limit: two tabs typing in the same second: the last letter typed wins
 hunt-verdict: "pass: stop-after-fix, no hunt in round 5"
 test-verdict: "pass: core/phone, core/web, wintrap, role und 157 Seitentests gruen (internal/cli Web|Command|Doc in Runde 1, Go-Code seitdem gleich); Browserlauf mit virtuellem Face ID 24/24, darin beide fix-now; ganze Suite: noch nicht gelaufen; DoD 5 (iPhone) fuer die Person"
 review-verdict: "accept: DoD 1-4 and 6 hold in code and tests, no blocker; two small edges go back once as fix-now; DoD 5 is the person's"
