@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:08:31Z
+updated-at: 2026-12-26T16:08:34Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -71,3 +71,4 @@ test-verdict: "pass: affected tests green (internal/cli web and docs, core/web, 
 - **2026-12-26 16:07 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:07 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:08 · Sascha** — testing: note: edge: two browser tabs on the same project each keep their own list of open lanes, the last tap wins after a reload; example: todo opened in one, review in the other, only one is open after a reload. Nothing on the board is touched
+- **2026-12-26 16:08 · Sascha** — waiting: bug hunt at a7052f2b3 (background agent) since 16:08
