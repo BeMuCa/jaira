@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T11:45:25Z
+updated-at: 2026-12-26T11:45:28Z
 assignee: Sascha
 updated-by: Sascha
 ---
@@ -51,4 +51,10 @@ updated-by: Sascha
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-26 11:45 · Sascha** — Recherche 2026-12-26 (Suchergebnisse, die Quellen nicht im Volltext gelesen), wie man so etwas schreibt. Vorschlag fuer die Schreibregel, von Alex noch nicht bestaetigt:
+- BLUF (Militaer): das Ergebnis oder die noetige Entscheidung steht im ersten Satz. https://en.wikipedia.org/wiki/BLUF_(communication)
+- I-PASS (Schichtuebergabe in Kliniken, von den Uebergabe-Verfahren am besten belegt): ein Wort zur Lage, kurzer Stand, Aufgabenliste, 'wenn X, dann Y'. https://www.ncbi.nlm.nih.gov/books/NBK613742/
+- Google SRE, Incident-Dokument: ein lebendes Dokument, das Wichtigste oben, laufend aktualisiert. https://sre.google/sre-book/incident-response/
+- Keep a Changelog: fuer Menschen, automatische Eintraege sind nur ein Entwurf. https://keepachangelog.com/en/2.0.0/
+- Anthropic, lange laufende Agenten: eine Fortschrittsdatei, die eine neue Session zuerst liest. https://anthropic.com/engineering/effective-harnesses-for-long-running-agents
+Form: 1. Lage in einem Wort (laeuft / wartet auf dich / haengt) und ein Satz. 2. Fertig, hoechstens 5 Zeilen, je das Ergebnis fuer die Person. 3. Wartet auf dich. 4. Als Naechstes, mit 'wenn X, dann Y'. Zusammen hoechstens etwa 120 Woerter, ohne Fachwoerter.
