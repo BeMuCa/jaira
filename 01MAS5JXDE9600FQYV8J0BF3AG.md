@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T14:48:36Z
+updated-at: 2026-12-26T14:48:41Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -79,3 +79,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 14:32 · Sascha** — trial without Herdr (DoD 6): 6X5G3V, started 13:41 with 'jaira worker start 6X5G3V' as claude --bg session bg-e5f254a3, no Herdr variables in it, no permission flag. It ran every lane alone: plan 13:43, code 14:03, bug hunt as subagent 14:06-14:09, review as subagent, one fix-now round, review again, signoff 14:32; 2 commits a8044c4be..ffad0291d. Its report arrived here by SendMessage, so --parent works for a background session. No dialog came up. 'worker ls' lagged a few seconds: claude still said working right after the turn ended. Its roles were the installed ones, older than this change, so close-tab.sh for bg was not exercised in the trial, only in tests. The session is still open for a give-back; 'jaira worker stop 6X5G3V' ends it.
 - **2026-12-26 14:32 · Sascha** — waiting: affected tests in the queue (background run of this session) since 14:32
 - **2026-12-26 14:48 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:48 · Sascha** — critique: internal/cli/workers.go start: a second 'jaira worker start' for a ticket whose worker still runs puts two writers into one worktree - look at the records first and refuse, naming the running one | spawn.sh claude-bg branch: a record that cannot be written ends the script while the session runs on, unlisted and unstoppable - say its id and how to stop it. Let stand: herdrHere in core/worker repeats the scripts' rule for records older than herdr=, without it 40 old records here read as unknown.
