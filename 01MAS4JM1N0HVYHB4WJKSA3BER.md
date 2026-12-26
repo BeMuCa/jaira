@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T14:58:10Z
+updated-at: 2026-12-26T14:58:13Z
 assignee: "Sascha"
 updated-by: Sascha
 ---
@@ -54,4 +54,7 @@ updated-by: Sascha
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-26 14:58 · Sascha** — Teamlead 2026-12-26: WQNRQN ist mit PR #345 in master (c6255d812), also ohne dieses Ticket. Noch ist kein Release damit draussen und kein refs/jaira/inbox auf dem Remote. Bis dieses Ticket in master ist, gibt es kein Release. Alex hat das Vorgehen am 26.12.2026 bestaetigt, auch die Fristen 7 und 28 Tage und die unbegrenzte lokale Kopie.
+Reihenfolge: zuerst kurz ein ADR-Entwurf mit Schluesseln, Unterschrift, Format und Aufraeumen; pruefen, ob age den Absender beweist. Fertige Kryptobibliotheken nehmen, nichts selbst erfinden. Offene Entscheidungen, die das Verhalten fuer Menschen aendern, als Frage an den Teamlead.
+Das TUI (Comms-Block, VX6N7V) und jaira msg/inbox lesen und schreiben dieselben Refs: beide muessen danach verschluesselt arbeiten.
+Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur die betroffenen Tests.
