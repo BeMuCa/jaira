@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:30:08Z
+updated-at: 2026-12-26T16:30:11Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -156,3 +156,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 16:25 · Sascha** — bughunt: done at b81fb047f - 3 findings (3 change, 1 of them a blocker, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: refsync.go, gitref.go, store.go, identity.go, queue.go, root.go, tickets.go, model.go, docs, tests; files: core/gitrepo/branchticket.go core/inbox/ages.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/release/notes/SA3BER.md core/release/notes/WQNRQN.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/cli/people.go internal/tui/inbox.go internal/tui/refs.go
 - **2026-12-26 16:26 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:26 · Sascha** — decision (worker 2026-12-26): people trust bestaetigt nur noch den getippten Namen; traegt die Zeile einen weiteren Namen mit anderen Schluesseln, zaehlt der Schluessel nicht und der Befehl nennt diesen Namen. Damit entfaellt die Regel 'eine Bestaetigung gilt fuer die ganze Zeile', aus der der Befund kam.
+- **2026-12-26 16:30 · Sascha** — in-progress: mit echtem 0.7.2-Binary auf einem Wegwerf-Board gesehen: 0.7.2 zeigt verschluesselte Zeilen als 'encrypted message: update jaira', haengt an ersetzte Refs an, schreibt nach geloeschtem Ref neu, laesst die Schluessel beim Aendern der Personenliste stehen, Exit immer 0. Klartext von 0.7.2 kommt beim neuen Stand als unbewiesen an und bleibt in 'jaira messages', auch wenn der Absender vorher aktualisiert.
