@@ -123,7 +123,9 @@ func (s *Server) handleCreateTicket(w http.ResponseWriter, r *http.Request) {
 		writeError(w, statusOf(err), err)
 		return
 	}
-	s.sent(c.Sending)
+	if !c.Local {
+		s.pushed(c.Push)
+	}
 	writeJSON(w, http.StatusOK, c)
 }
 
@@ -141,17 +143,8 @@ func (s *Server) handleSetAssignee(w http.ResponseWriter, r *http.Request) {
 		writeError(w, statusOf(err), err)
 		return
 	}
-	s.sent(out)
+	if !out.Local {
+		s.pushed(out.Push)
+	}
 	writeJSON(w, http.StatusOK, out)
-}
-
-// sent puts a write that sent itself on the sync record.
-func (s *Server) sent(out Sending) {
-	if out.Local {
-		return
-	}
-	if out.Push != nil {
-		s.logf("push failed: %v", out.Push)
-	}
-	s.pushed(out.Push)
 }

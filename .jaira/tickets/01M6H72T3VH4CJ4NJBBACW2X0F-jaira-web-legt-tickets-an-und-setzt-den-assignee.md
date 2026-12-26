@@ -1,7 +1,7 @@
 ---
 id: 01M6H72T3VH4CJ4NJBBACW2X0F
 title: jaira web legt Tickets an und setzt den Assignee
-status: critique
+status: testing
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:18:46Z
+updated-at: 2026-12-26T14:19:26Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -32,7 +32,7 @@ outcome-why: A PM without a terminal could read the board but neither file a tic
 outcome-resolves: A complete ticket is created and assigned in the browser; a refused push is shown and the ticket stays here until it can be sent.
 executed-by: opus-5-6 medium
 review-summary: none
-review-gaps: "put the stop-after-fix comment in setfields.go back over its own condition; searched for an existing list of known people (none: people.go:167 lists the people file only) and for dead code left by the split of tickets.go (none, vet clean); left the 'jaira create' and 'jaira set' bodies as moved"
+review-gaps: "round 2: the push log line stood twice (pushNow, sent), now once in pushed; round 1: put a misplaced comment in setfields.go back over its condition, no other code lists the known people"
 test-verdict: "pass: affected suites green with -race (web, outbox, gitref, cli) and plain (refsync, wintrap, role, lane, release); DoD 1-6 verified; whole suite: not run yet; DoD 7 left for the person"
 hunt-verdict: "fail: 5 change findings at cc6ed3ab9, 4 blockers (template drops DoD items, 'Saved.' read off the board-wide push, second denied ticket gives a false reason, a rejected ticket can be assigned)"
 round: 2
@@ -102,3 +102,6 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:12 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:18 · Sascha** — fixed the five bughunt findings at their cause: FillItems puts every DoD item into a template's checklist (page and 'jaira create'); SetAssignee sends by itself and answers for this ticket only (Sending: unsent/local, a lost race is 409); sendFile gives a write behind a stopped queue the reason the queue stopped; rejected and unknown-lane checks run inside the change, so on the fetched copy; the form is closed while it is sent. Tests: TestATemplateKeepsEveryItemOfTheDefinitionOfDone, TestFillItems, TestTheAnswerToAnAssigneeIsAboutThatTicket, TestEveryDeniedWriteSaysWhy, TestTheTicketTheRemoteHoldsIsTheOneThatIsChecked; the closed form has no test of its own
 - **2026-12-26 14:18 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:18 · Sascha** — critique round 2: read only the five findings and the change that answered them; each is answered at its cause, nothing to send back
+- **2026-12-26 14:18 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:19 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)

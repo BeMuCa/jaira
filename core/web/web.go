@@ -295,14 +295,15 @@ func (s *Server) pushNow() error {
 	s.pushing.Lock()
 	defer s.pushing.Unlock()
 	err := recovered(s.Push)
-	if err != nil {
-		s.logf("push failed: %v", err)
-	}
 	s.pushed(err)
 	return err
 }
 
+// pushed puts what a push came to into the log and on the sync record.
 func (s *Server) pushed(err error) {
+	if err != nil {
+		s.logf("push failed: %v", err)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sync.LastPush = time.Now()
