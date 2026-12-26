@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:08:20Z
+updated-at: 2026-12-26T12:08:24Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -46,7 +46,8 @@ executed-by: opus-5-6 medium
   proof: core/release/notes/V8EH26.md
 - [x] Neben dem Journal gibt es eine kurze Zusammenfassung, die der Teamlead umschreiben darf, damit sie sich gut liest; das Journal selbst wird nur ergaenzt; Test (decision Alex 2026-12-26)
   proof: core/journal/journal_test.go TestAddOnlyAppends, TestUnreadIsOnlyWhatIsNew; core/journal/summary.go WriteSummary
-- [ ] Das Umschreiben kostet wenig Tokens: der Teamlead liest dafuer nur die alte Zusammenfassung und die Journalzeilen seither, und nur wenn es neue gibt; Test (decision Alex 2026-12-26)
+- [x] Das Umschreiben kostet wenig Tokens: der Teamlead liest dafuer nur die alte Zusammenfassung und die Journalzeilen seither, und nur wenn es neue gibt; Test (decision Alex 2026-12-26)
+  proof: core/journal/journal_test.go TestUnreadIsOnlyWhatIsNew (nur Zeilen seither, Lane-Wechsel je Ticket gefaltet, sonst leer); Rolle: 'Read nothing else for it'
 - [ ] Die Zusammenfassung hat diese Form, zusammen hoechstens 120 Woerter ohne Fachwoerter: zuerst ein Wort zur Lage (Arbeite / Wartet auf dich / Haengt) und ein Satz; Fertig mit hoechstens 5 Zeilen, je Uhrzeit und Ergebnis; Von dir gebraucht; Als Naechstes, mit 'wenn ja, dann ..., wenn nein, dann ...'. Der Befehl lehnt Laengeres ab; Test (decision Alex 2026-12-26)
 - [ ] Ein ADR in docs/adr/ haelt die Entscheidung fest und sagt, wovon wir weggegangen sind und warum, samt der verworfenen Wege und der Quellen aus der Notiz (decision Alex 2026-12-26)
 
