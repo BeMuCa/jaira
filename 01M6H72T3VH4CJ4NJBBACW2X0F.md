@@ -1,7 +1,7 @@
 ---
 id: 01M6H72T3VH4CJ4NJBBACW2X0F
 title: jaira web legt Tickets an und setzt den Assignee
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -23,10 +23,14 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:01:50Z
+updated-at: 2026-12-26T14:02:30Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
+outcome-what: "jaira web: tab New ticket writes a complete ticket, and an opened ticket's assignee can be changed; both run the functions 'jaira create' and 'jaira set' run (makeTicket, fieldChange). A push denied for want of write access is reported as that."
+outcome-why: A PM without a terminal could read the board but neither file a ticket nor give one to a developer.
+outcome-resolves: A complete ticket is created and assigned in the browser; a refused push is shown and the ticket stays here until it can be sent.
+executed-by: opus-5-6 medium
 ---
 
 # jaira web legt Tickets an und setzt den Assignee
@@ -75,3 +79,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 13:41 · Sascha** — blocked-by V9S8RN became related: the teamlead's note of 2026-12-26 starts this ticket on top of its branch, while it is in signoff. The order of the pull requests stays: V9S8RN first.
 - **2026-12-26 14:01 · Sascha** — Found while building: two tickets created at once went out with one push, and the second was reported unsent and kept its file; fixed in fileOnRefOnly, so two parallel 'jaira create' have it too (TestTicketsCreatedAtOnceAreAllSent). A push denied for want of write access was classified as 'remote unreachable'; it is ErrDenied now. Known limits: a typed form is gone on a page reload or a change of project; no choice of board in the form; somebody the board has never seen has to be named once with 'jaira people alias' before they can be chosen. Screenshots: ~/.claude/acceptance/jaira/feat-cw2x0f/*.png, browser script ~/.cache/jaira-cw2x0f/chk/write.mjs.
 - **2026-12-26 14:01 · Sascha** — waiting: affected tests of internal/cli and core/web in the heavy queue (background run of this worker) since 14:01
+- **2026-12-26 14:02 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
