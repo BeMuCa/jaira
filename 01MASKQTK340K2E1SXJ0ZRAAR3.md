@@ -1,7 +1,7 @@
 ---
 id: 01MASKQTK340K2E1SXJ0ZRAAR3
 title: "jaira web: ein Ticket vom Handy oder ueber Tailscale anlegen, mit Face ID unterschrieben"
-status: critique
+status: optimize
 ready: true
 creator: Sascha
 goal: "Alex legt unterwegs am iPhone ein Ticket an, ohne Terminal und ohne den Teamlead."
@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:43:54Z
+updated-at: 2026-12-26T17:44:00Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3655125
@@ -90,3 +90,4 @@ core/web/phone.go:18 errPhoneOnly sagt 'decides about tickets', der Pfad schreib
 - **2026-12-26 17:42 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:43 · Sascha** — Behoben: ein Tab hoert dem anderen jetzt auch waehrend des Sendens zu; gesendet wird eine Kopie, geleert wird nur, was noch so dasteht wie gesendet. Browserlauf 21/21, darin beide Faelle: Senden scheitert und gelingt, waehrend der andere Tab tippt.
 - **2026-12-26 17:43 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:44 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
