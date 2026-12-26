@@ -2,7 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -48,8 +47,8 @@ type chatSentMsg struct{ err error }
 // loadInbox reads what waits for this person: the recorded entries and the ones
 // the board state implies, section by section (see inbox.Section), each newest
 // first. It is a file read plus the tickets and milestones the reload already
-// loaded, so it never touches the network. With the Notification tab open, what
-// it brings is on screen and so counts as read.
+// loaded, so it never touches the network. What it brings
+// onto an open Comms counts as read (readShown).
 func (m *Model) loadInbox() {
 	m.inboxEntries, m.inboxMarked, m.inboxRead = nil, map[string]bool{}, map[string]bool{}
 	st, err := inbox.Load(m.store.RepoStateDir())
@@ -64,15 +63,17 @@ func (m *Model) loadInbox() {
 		b, _ := inbox.Section(m.inboxEntries[j].Kind)
 		return a < b
 	})
-	maps.Copy(m.inboxRead, st.Read)
+	for k := range st.Read {
+		m.inboxRead[k] = true
+	}
 	for _, e := range m.inboxEntries {
 		if e.ID != "" {
 			m.inboxMarked[e.ID] = true
 		}
 	}
 	m.commsIdx = min(m.commsIdx, max(0, len(m.inboxEntries)-1))
-	if m.mode == modeComms && m.commsTab == commsNotification {
-		m.readNotifications()
+	if m.mode == modeComms {
+		m.readShown()
 	}
 }
 
@@ -98,9 +99,20 @@ func (m *Model) markRead(match func(inbox.Entry) bool) []string {
 	return keys
 }
 
-// readNotifications marks what the Notification tab shows as read. A message is
-// not: it is read in the conversation with its sender.
-func (m *Model) readNotifications() {
+// readShown marks what Comms has on screen as read: the notifications, or the
+// messages of the open conversation. A message in the Notification tab stays
+// unread: it is read in the conversation with its sender.
+func (m *Model) readShown() {
+	if m.commsTab == commsChat {
+		if m.chatFocus != chatPeople {
+			m.markRead(func(e inbox.Entry) bool {
+				return e.Kind == inbox.Message && slices.ContainsFunc(m.chatLines, func(l inbox.ChatLine) bool {
+					return !l.Out && l.From == e.From && l.Text == e.Text && l.At.Equal(e.At)
+				})
+			})
+		}
+		return
+	}
 	for _, k := range m.markRead(func(e inbox.Entry) bool { return e.Kind != inbox.Message }) {
 		m.inboxFresh[k] = true
 	}
@@ -174,7 +186,7 @@ func (m *Model) openComms() {
 	m.commsTab = commsNotification
 	m.chatFocus, m.chatInput, m.chatStatus, m.chatRefs = chatPeople, "", "", nil
 	m.inboxFresh = map[string]bool{}
-	m.readNotifications()
+	m.readShown()
 	m.loadChat()
 }
 
@@ -188,6 +200,8 @@ func (m *Model) openComms() {
 // esc goes one step out the same way, and from the people closes Comms. m in a
 // conversation opens what the selected message points at with @.
 func (m *Model) keyComms(k tea.KeyPressMsg) tea.Cmd {
+	// Whatever way the reader came back to Comms, a key here means they saw it.
+	m.readShown()
 	s := cmdKey(k)
 	if m.chatRefs != nil {
 		m.keyChatRefs(s)
@@ -251,7 +265,7 @@ func (m *Model) showCommsTab(tab commsTab) {
 		m.loadChat()
 		return
 	}
-	m.readNotifications()
+	m.readShown()
 }
 
 // keyChatTyping is a key while writing a message: enter sends, esc stops
@@ -411,11 +425,13 @@ func (m *Model) selectedEntry() (inbox.Entry, bool) {
 }
 
 // openCommsEntry is enter on an entry. It removes nothing: only x does. A
-// message opens the chat with the person who wrote it; an entry about a ticket
-// opens the ticket's detail, without acking the ticket's entries.
+// message opens the chat with the person who wrote it, and is read by that even
+// where there is no conversation to open (its sender is the reader, say); an
+// entry about a ticket opens the ticket's detail, without acking the ticket's entries.
 func (m *Model) openCommsEntry(e inbox.Entry) {
 	if e.Kind == inbox.Message {
 		m.openChatWith(e.From)
+		m.markRead(func(x inbox.Entry) bool { return x.Key == e.Key })
 		return
 	}
 	if e.ID == "" {

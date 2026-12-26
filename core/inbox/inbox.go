@@ -192,7 +192,7 @@ type Entry struct {
 type State struct {
 	Entries []Entry              `json:"entries"`
 	Acked   map[string]time.Time `json:"acked,omitempty"`
-	Read    map[string]bool      `json:"read,omitempty"`
+	Read    map[string]time.Time `json:"read,omitempty"`
 	// nil until a fetch has written it; a fetch that listed no ticket writes {}.
 	Seen map[string]string `json:"seen"`
 }
@@ -322,12 +322,12 @@ func Ack(dir string, keys ...string) error {
 // MarkRead remembers that the reader has looked at the entries with these keys.
 // They keep waiting until they are acked.
 func MarkRead(dir string, keys ...string) error {
-	return update(dir, func(st *State, _ time.Time) {
+	return update(dir, func(st *State, now time.Time) {
 		if st.Read == nil {
-			st.Read = map[string]bool{}
+			st.Read = map[string]time.Time{}
 		}
 		for _, k := range keys {
-			st.Read[k] = true
+			st.Read[k] = now
 		}
 	})
 }
@@ -364,14 +364,16 @@ func ackWhere(st *State, now time.Time, match func(Entry) bool) {
 }
 
 // pruneRead forgets the read keys nothing waits under any more. A derived entry
-// is not in the file, so its key is kept until it is acked.
-func pruneRead(st *State) {
+// is not in the file, and another worktree may still show one that is gone here,
+// so its key is kept until it is acked or pruneAfter is over.
+func pruneRead(st *State, now time.Time) {
 	waiting := map[string]bool{}
 	for _, e := range st.Entries {
 		waiting[e.Key] = true
 	}
-	for k := range st.Read {
-		if _, acked := st.Acked[k]; acked || !waiting[k] && !isDerivedKey(k) {
+	for k, t := range st.Read {
+		derived := isDerivedKey(k) && now.Sub(t) <= pruneAfter
+		if _, acked := st.Acked[k]; acked || !waiting[k] && !derived {
 			delete(st.Read, k)
 		}
 	}
@@ -402,7 +404,7 @@ func update(dir string, fn func(st *State, now time.Time)) error {
 			delete(st.Acked, k)
 		}
 	}
-	pruneRead(st)
+	pruneRead(st, now)
 	if st.Entries == nil {
 		st.Entries = []Entry{}
 	}

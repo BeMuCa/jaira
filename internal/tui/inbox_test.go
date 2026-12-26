@@ -169,6 +169,50 @@ func TestOpeningAConversationLowersTheChatCounterByItsMessages(t *testing.T) {
 	}
 }
 
+// A message whose sender the reader has no conversation with, here themselves, is
+// read by enter on it: nothing else could take it off the counter but x.
+func TestEnterReadsAMessageWithoutAConversation(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 150, 40)
+	recordInbox(t, m, messageFrom("ada", 1), messageFrom("ada", 2))
+	press(m, "i")
+	wantCounts(t, m, "Comms open", 0, 2)
+	press(m, "enter")
+	wantCounts(t, m, "enter on one", 0, 1)
+}
+
+// A notification that arrives while a ticket opened from Comms covers the list
+// is on screen after esc, and counts as read once the reader leaves.
+func TestANotificationShownOnTheWayBackIsRead(t *testing.T) {
+	m := newInboxModel(t, 150, 40)
+	tk := focusBacklog(t, m, "Rate limit the login endpoint")
+	recordInbox(t, m, assignedEntry(tk, "alex"))
+	press(m, "i")
+	press(m, "enter")
+	recordInbox(t, m, inbox.Entry{Key: "tk", Kind: inbox.Taken, Title: "one", From: "alex", At: time.Now().UTC()})
+	wantCounts(t, m, "behind the ticket", 1, 0)
+	press(m, "esc")
+	press(m, "esc")
+	if m.mode != modeBoard {
+		t.Fatalf("mode %v, want the board", m.mode)
+	}
+	wantCounts(t, m, "back on the board", 0, 0)
+}
+
+// A message can be in the open conversation before a fetch records it, as after
+// a send. Recorded later, it is read; one the conversation does not show is not.
+func TestAMessageShownBeforeItIsRecordedIsRead(t *testing.T) {
+	m := newInboxModel(t, 150, 40)
+	m.openComms()
+	m.commsTab, m.chatFocus = commsChat, chatConversation
+	shown, later := messageFrom("grace", 1), messageFrom("grace", 2)
+	later.Text = "not on screen yet"
+	m.chatPartners = []string{inbox.Slug("grace")}
+	m.chatLines = []inbox.ChatLine{{Mail: inbox.Mail{At: shown.At, From: shown.From, Text: shown.Text}}}
+	recordInbox(t, m, shown, later)
+	wantCounts(t, m, "both recorded", 0, 1)
+}
+
 // Somebody new in the people list does not move the cursor to another person,
 // so enter opens, and reads, the conversation it is on.
 func TestTheChatCursorStaysOnItsPerson(t *testing.T) {

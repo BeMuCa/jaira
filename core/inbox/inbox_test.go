@@ -376,7 +376,7 @@ func TestMarkReadBesideARecordLosesNothing(t *testing.T) {
 }
 
 // A read key goes when its entry does. A derived entry is not in the file, so
-// its key stays until it is acked.
+// its key stays until it is acked, or for pruneAfter.
 func TestReadKeysGoWithTheirEntry(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := Record(dir, entry("a", "AAAAAA"), entry("b", "BBBBBB")); err != nil {
@@ -401,6 +401,17 @@ func TestReadKeysGoWithTheirEntry(t *testing.T) {
 	}
 	if got := read(); !slices.Equal(got, []string{"b"}) {
 		t.Errorf("read keys %v after acking two, want only b", got)
+	}
+	err := update(dir, func(st *State, now time.Time) {
+		st.Read["b"] = now.Add(-pruneAfter - time.Hour)
+		st.Read["question:AAAAAA:1"] = now.Add(-pruneAfter - time.Hour)
+		st.Read["question:AAAAAA:2"] = now.Add(-time.Hour)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(); !slices.Equal(got, []string{"b", "question:AAAAAA:2"}) {
+		t.Errorf("read keys %v, want what waits and the derived one read lately", got)
 	}
 }
 
