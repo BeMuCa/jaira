@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:29:14Z
+updated-at: 2026-12-26T18:29:36Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -33,7 +33,7 @@ outcome-resolves: "One look at the first tab answers where the project stands, w
 review-summary: none
 review-gaps: "took four exports back that nothing outside model/summary.ts uses; left sameDir beside the unexported one in core/milestone/write.go:328 (three lines, another package) and the claim check beside claimLive in internal/tui/snake.go (it needs the board's own state)"
 test-verdict: "pass: race tests of core/web, core/journal, core/phone green; page run in Chromium against the real server, failure path keeps the last state; 31 open questions read as the cockpit has them"
-hunt-verdict: "fail: a lane file that cannot be read hides tickets and events without a word (blocker), three smaller ones"
+hunt-verdict: "pass: bughunt done at 39ad1297a, 1 change (no blocker: a setup remark about lanes is worded as if tickets were missing; note for the review and the person), 0 pre-existing; the four findings of the first hunt are fixed"
 round: 2
 back-from: testing
 back-by: lane
