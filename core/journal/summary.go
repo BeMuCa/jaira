@@ -7,6 +7,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -41,8 +42,10 @@ type Summary struct {
 	IfNo   string   `json:"if_no"`
 
 	WrittenAt time.Time `json:"written_at"`
-	// Seen is how many journal lines its writer had read.
-	Seen int `json:"seen"`
+	// Seen is how many journal lines its writer had read, Version how many
+	// summaries came before it.
+	Seen    int `json:"seen"`
+	Version int `json:"version"`
 }
 
 type words struct {
@@ -166,8 +169,29 @@ func (e *BadSummary) Error() string {
 	return "the summary is not written:\n  - " + strings.Join(e.Wrong, "\n  - ")
 }
 
-// ErrOldRead means somebody wrote a summary from a newer state of the journal.
+// ErrOldRead means somebody wrote a summary since the one that was read.
 var ErrOldRead = errors.New("somebody wrote a newer summary since you read the journal; read it again: jaira journal summary")
+
+// Mark names what a reader had before them: so many lines, and the so-many-th
+// summary. The lines alone would not do, because a summary adds none, and two
+// writers from one read would overwrite each other unnoticed.
+type Mark struct{ Lines, Version int }
+
+func (m Mark) String() string { return fmt.Sprintf("%d.%d", m.Lines, m.Version) }
+
+// ParseMark reads what String wrote.
+func ParseMark(s string) (m Mark, err error) {
+	lines, version, ok := strings.Cut(s, ".")
+	if ok {
+		if m.Lines, err = strconv.Atoi(lines); err == nil {
+			m.Version, err = strconv.Atoi(version)
+		}
+	}
+	if !ok || err != nil || m.Lines < 0 || m.Version < 0 {
+		return Mark{}, fmt.Errorf("%q is not what 'jaira journal summary' prints, such as 57.3", s)
+	}
+	return m, nil
+}
 
 // Summary is the summary as last written, nil when there is none.
 func (j *Journal) Summary() (*Summary, error) {
@@ -186,24 +210,26 @@ func (j *Journal) Summary() (*Summary, error) {
 }
 
 // Unread is the summary, the lines written after its writer had read, folded,
-// and how many lines the journal holds now: what the next writer names as Seen.
-func (j *Journal) Unread() (s *Summary, news []Entry, seen int, err error) {
+// and the mark the next writer hands to WriteSummary.
+func (j *Journal) Unread() (s *Summary, news []Entry, mark Mark, err error) {
 	if s, err = j.Summary(); err != nil {
-		return nil, nil, 0, err
+		return nil, nil, Mark{}, err
 	}
 	all, err := j.All()
 	if err != nil {
-		return nil, nil, 0, err
+		return nil, nil, Mark{}, err
 	}
 	from := 0
 	if s != nil {
-		from = min(s.Seen, len(all))
+		from, mark.Version = min(s.Seen, len(all)), s.Version
 	}
-	return s, Fold(slices.Clone(all[from:])), len(all), nil
+	mark.Lines = len(all)
+	return s, Fold(slices.Clone(all[from:])), mark, nil
 }
 
-// WriteSummary replaces the summary. The journal itself stays as it is.
-func (j *Journal) WriteSummary(s Summary, language string, now time.Time) error {
+// WriteSummary replaces the summary its writer had read, and no newer one. The
+// journal itself stays as it is.
+func (j *Journal) WriteSummary(s Summary, read Mark, language string, now time.Time) error {
 	s.clean()
 	if wrong := s.Check(language); len(wrong) > 0 {
 		return &BadSummary{wrong}
@@ -213,16 +239,17 @@ func (j *Journal) WriteSummary(s Summary, language string, now time.Time) error 
 		return err
 	}
 	defer unlock()
-	old, _, lines, err := j.Unread()
+	_, _, mark, err := j.Unread()
 	if err != nil {
 		return err
 	}
-	if s.Seen < 0 || s.Seen > lines {
-		return &BadSummary{[]string{fmt.Sprintf("the journal has %d lines, not %d: take the number 'jaira journal summary' prints", lines, s.Seen)}}
+	if read.Lines > mark.Lines || read.Version > mark.Version {
+		return &BadSummary{[]string{fmt.Sprintf("the journal stands at %s, not %s: take what 'jaira journal summary' prints", mark, read)}}
 	}
-	if old != nil && s.Seen < old.Seen {
+	if read.Version < mark.Version {
 		return ErrOldRead
 	}
+	s.Seen, s.Version = read.Lines, read.Version+1
 	s.WrittenAt = now.UTC().Truncate(time.Second)
 	b, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {

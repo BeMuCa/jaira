@@ -158,7 +158,7 @@ whenever something starts to wait for the person:
 
 ```bash
 jaira journal summary      # the old summary and only the lines since
-jaira journal summary write --seen <n> --state <working|waiting|stuck> \
+jaira journal summary write --seen <mark it printed> --state <working|waiting|stuck> \
   --line "<one sentence>" --done "<HH:MM result>" --needed "<what from the person>" \
   --next "<what comes>" --if-yes "<then>" --if-no "<then>"
 ```

@@ -141,6 +141,9 @@ func handlesOf(s *ticket.Store) func(string) bool {
 	for _, t := range all {
 		known[ticket.Handle(t.ID)] = true
 	}
+	for _, t := range s.RejectedOffBoard() {
+		known[ticket.Handle(t.ID)] = true
+	}
 	for id := range s.FiledAwayIDs() {
 		known[ticket.Handle(id)] = true
 	}

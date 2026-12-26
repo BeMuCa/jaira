@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/journal"
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 func TestJournalCommands(t *testing.T) {
@@ -55,7 +56,7 @@ func TestJournalCommands(t *testing.T) {
 		t.Error("an unknown ticket was accepted")
 	}
 
-	write := []string{"journal", "summary", "write", "--seen", "2", "--state", "working", "--line", "Exports are ready.", "--done", "11:45 Large files", "--next", "Invoices"}
+	write := []string{"journal", "summary", "write", "--seen", "2.0", "--state", "working", "--line", "Exports are ready.", "--done", "11:45 Large files", "--next", "Invoices"}
 	mustCLI(t, clone, write...)
 	if out, _ = runCLI(t, tree, "journal", "summary"); !strings.Contains(out, "Working: Exports are ready.") || !strings.Contains(out, "Nothing new since") || strings.Contains(out, "Replace it") {
 		t.Errorf("summary:\n%s", out)
@@ -63,6 +64,14 @@ func TestJournalCommands(t *testing.T) {
 	_, err = runCLI(t, clone, append(write, "--line", strings.Repeat("word ", 120))...)
 	if code, reason := classify(err); code != ExitValidation || reason != "bad_summary" {
 		t.Errorf("too long: exit %d %s", code, reason)
+	}
+	_, err = runCLI(t, clone, write...)
+	if code, reason := classify(err); code != ExitValidation || reason != "newer_summary" {
+		t.Errorf("a second writer from the same read: exit %d %s", code, reason)
+	}
+	_, err = runCLI(t, clone, append(write, "--seen", "x")...)
+	if code, _ := classify(err); code != ExitUsage {
+		t.Errorf("a mark that is none: exit %d", code)
 	}
 }
 
@@ -82,6 +91,22 @@ func TestJournalSyncReadsTheForge(t *testing.T) {
 	mustCLI(t, dir, "journal", "sync")
 	if out, _ = runCLI(t, dir, "journal"); !strings.Contains(out, "not read: gh: gone") {
 		t.Errorf("a forge that fails is not named:\n%s", out)
+	}
+}
+
+// A rejected ticket is off the board and still a ticket of it: a pull request
+// that names it is labelled with it.
+func TestKnownHandlesHoldRejectedOnes(t *testing.T) {
+	clone := cloneWithRemotes(t, "")
+	h := ticketIn(t, clone, "unwanted")
+	mustCLI(t, clone, "reject", h, "--why", "not needed", "--force")
+	s, err := ticket.At(clone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newSyncer(s, nil)
+	if known := handlesOf(s); !known(h) || known("ZZZZZZ") {
+		t.Errorf("known: %v, a made-up one: %v", known(h), known("ZZZZZZ"))
 	}
 }
 

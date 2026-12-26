@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:17:07Z
+updated-at: 2026-12-26T12:56:04Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -33,11 +33,13 @@ outcome-what: "Neuer Befehl 'jaira journal' (add, summary, summary write, sync):
 outcome-why: "Nach Stunden Pause musste der Teamlead alles neu zusammensuchen: langsam, teuer, jedes Mal anders."
 outcome-resolves: "Der Stand steht sofort bereit: 'jaira journal summary' zeigt die Zusammenfassung und nur, was seither geschah."
 review-summary: none
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "knownHandles und das Journal teilen sich eine Handle-Liste (vorher einzeln nachgeschlagen, 10 s); ein Release, das wie sein Tag heisst, steht nur einmal da; ueberfluessiges TrimSpace in core/pr/history.go weg. Stehen gelassen: AddFacts/addFacts (mit und ohne Lock), entriesOrEmpty neben strOrEmpty (anderer Typ)"
+review-gaps: "none in Runde 2: state.go ersetzt forge.go und refs.json durch eine Datei; readRefs in internal/cli ist in Syncer.ReadJournal aufgegangen"
+test-verdict: "fail: Bug-Hunt hat drei Blocker gefunden, siehe hunt-verdict; eigene Laeufe gruen (journal, pr, refsync, cli-Auswahl, wintrap, Rollen)"
+hunt-verdict: "fail: bughunt done at b78722885: 3 Blocker (alte Wechsel als neu, Ref weg vor dem Lesen, zweite Zusammenfassung ueberschreibt), 3 Kanten"
 ---
 
 # Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt
@@ -103,3 +105,19 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 - **2026-12-26 12:14 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 12:15 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 12:17 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:18 · Sascha** — waiting: bug hunt (Subagent) und go test ./internal/cli (heavy-Schlange) since 12:17. Funktion geprueft auf einem Wegwerf-Board: Lane-Wechsel stehen drin, 30 gleichzeitige Zeilen kommen alle an, gesperrter Ordner: Exit 1 und nichts geaendert, ohne Home abgelehnt.
+- **2026-12-26 12:46 · Sascha** — bughunt: change: blocker: core/journal/refs.go:27,42 - class: the first read takes its baseline while the ticket refs are not here yet (none, or only part of them), so the whole past of the board is written as news later; example: in a fresh clone "jaira journal" before the first fetch saves refs.json as {} (not nil, so it counts as a baseline), and the next "jaira fetch" writes every lane change the board ever had - release note and help promise nothing from before. Same without typing journal: maybeFetch (internal/cli/refs.go) starts the fetch and "journal sync --background" side by side, and the second reads the refs without waiting for the first (this race: read). ran: clone, jaira journal, jaira fetch, jaira journal (3 old changes listed); control with fetch first lists none
+- **2026-12-26 12:46 · Sascha** — bughunt: change: blocker: core/refsync/refsync.go:762 - class: a ticket ref goes away before the journal read its last states, and those lane changes are lost for good, silently; the comment "every way to fetch passes here" is not true: core/snapshot/snapshot.go:132, core/refsync/refsync.go:2017, internal/cli/pull.go:58, internal/cli/reject.go:136 and core/people/store.go:53 call Repo.Fetch (with --prune) directly, and snapshot.go:264 then deletes landed refs. Examples: (a) ada moves a ticket to done, files it and it lands on master; the other clone runs "jaira snapshot" (starts by itself beside the first command after a pause): it fetches and reaps the ref, its journal shows none of the 3 changes; (b) a third clone that only fetches after that snapshot has none either: the ref is pruned, its refs.json still names it, nobody says so. ran: both, "jaira journal" prints "Nothing since", ada herself has all 3
+- **2026-12-26 12:46 · Sascha** — bughunt: change: blocker: core/journal/summary.go:223 - class: read-modify-write whose version check cannot see a second writer at the same state: Seen counts journal lines, and writing a summary adds none; example: two sessions both read seen 2, B writes "waiting" with a question for the person, A writes "working" with --seen 2: exit 0, the question is gone, although help and COMMANDS.md promise a refusal when somebody wrote a newer summary since. ran: two "jaira journal summary write --seen 2" in a row (both exit 0, the second stands)
+- **2026-12-26 12:46 · Sascha** — bughunt: change: core/journal/journal.go:162 - class: one entry that cannot be encoded blocks the whole journal, for ever: append fails, refs.json does not move on, every later read tries the same ref again; example: a ref whose updated-at is 9999-12-31T23:59:59-12:00 (year 10000 in UTC): "jaira journal" exits 1 with "year outside of range", lane changes of all other tickets are no longer recorded and "jaira fetch" says nothing. Edge: needs a broken or hostile date on a ref. ran: such a ref pushed, jaira fetch, jaira journal (exit 1)
+- **2026-12-26 12:47 · Sascha** — bughunt: change: core/journal/journal.go:163,273 - class: text from a ref printed to the terminal uncleaned: Text, By and Ref pass OneLine, From and To do not; example: status: "\e]0;PWN\a\e[31mdone" on a ref reaches the terminal as escape codes in "jaira journal" and "journal summary". Edge: needs push rights to the board, and jaira list prints the same today. ran: such a ref pushed, jaira journal | cat -v (raw ESC)
+- **2026-12-26 12:47 · Sascha** — bughunt: change: internal/cli/pr.go:139 - class: tickets List() leaves out are no longer known handles: rejected ones that live only on their ref (or a file here that carries a rejection); the lookup through LoadAnywhere before this change found them, RejectedOffBoard() has them; example: a merged pull request naming a rejected and an open ticket is journalled with the open one only, for good (a pull request is written once), and "jaira pr" uses the same function (that half: read). Edge: only a label is missing. ran: jaira journal sync with a faked gh answer; jaira show still finds the rejected ticket
+- **2026-12-26 12:47 · Sascha** — bughunt: pre-existing: internal/cli/tickets.go:845 - class: a lane name from a ref is printed to the terminal uncleaned; example: status: "\e]0;PWN\a\e[31mdone" makes "jaira list" send escape codes; blame: 29a6fbb83 (before the ticket); ran: jaira list | cat -v (raw ESC)
+- **2026-12-26 12:47 · Sascha** — hunt report: 7 findings, 6 change (3 of them blockers) and 1 pre-existing, all notes on V8EH26 | read whole: core/journal, core/pr/history.go, internal/cli/journal.go; in core/gitref, core/refsync, core/ticket/store.go, internal/cli/pr.go, refs.go, root.go the change and the functions around it, not every line; documents and role text as a diff | not checked: a real gh or glab answer (gh faked, GitLab only read), Windows, the parallel background fetch and sync (read, not run); no go tests run. The ticket text was read before the skill said not to, so this hunt did not start without its story
+- **2026-12-26 12:47 · Sascha** — bughunt: done at b78722885 - 7 findings (6 change, 1 pre-existing) in 9 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/journal/forge.go core/journal/journal.go core/journal/journal_test.go core/journal/refs.go core/journal/summary.go core/pr/history.go core/pr/history_test.go core/refsync/journal_test.go core/refsync/refsync.go core/release/notes/V8EH26.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 core/ticket/store.go docs/COMMANDS.md docs/adr/0079-cli-journal-facts-by-jaira-summary-by-the-teamlead.md internal/cli/journal.go internal/cli/journal_test.go internal/cli/pr.go internal/cli/refs.go internal/cli/root.go
+- **2026-12-26 12:49 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:51 · Sascha** — Behoben, Klasse statt Beispiel: (1) Seit-Zeitpunkt des Journals entscheidet, was Neuigkeit ist, nicht der erste Ref-Stand. (2) Der Leser haengt an gitref.Repo.Fetch selbst, vor jedem Loeschen; ein Ref, der schon vorher weg war, gibt die Zeile 'off the board'. (3) --seen traegt Zeilen UND Nummer der Zusammenfassung (57.3), ein zweiter Schreiber wird abgelehnt. (4,5) Jedes Feld und jede Zeit wird vor dem Schreiben gesaeubert. (6) Abgelehnte Tickets zaehlen als bekannt.
+- **2026-12-26 12:52 · Sascha** — waiting: go test ./internal/cli und ./core/refsync ./core/snapshot since 12:52
+- **2026-12-26 12:55 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:55 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:56 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)

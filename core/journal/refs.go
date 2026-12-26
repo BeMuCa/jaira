@@ -1,9 +1,7 @@
 package journal
 
 import (
-	"encoding/json"
 	"maps"
-	"os"
 	"slices"
 	"time"
 
@@ -11,9 +9,9 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-// refsFile holds the commit of each ticket ref up to which lane changes are
-// in the journal.
-const refsFile = "refs.json"
+// OffBoard stands where a lane would for a ticket whose ref went away before
+// it was seen in a last lane.
+const OffBoard = "off the board"
 
 // ReadRefs writes the lane changes the ticket refs carry and the journal does
 // not hold yet: this machine's and every other one's. A ref is a chain with
@@ -21,44 +19,61 @@ const refsFile = "refs.json"
 // written and by whom. Several changes sent at once are one commit, and the
 // lanes between them are lost.
 //
-// The first run only remembers where the refs stand: a journal starts now, it
-// is not a history of the board.
-func (j *Journal) ReadRefs(repo *gitref.Repo) error {
-	tips, err := repo.ListHashes()
-	if err != nil {
-		return err
-	}
-	unlock, err := j.lock()
-	if err != nil {
-		return err
-	}
-	defer unlock()
-
-	var done map[string]string
-	b, err := os.ReadFile(j.file(refsFile))
-	if err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	if json.Unmarshal(b, &done) == nil && done != nil {
-		if maps.Equal(tips, done) {
-			return nil
-		}
-		chains, err := repo.Chains(tips, done)
+// A ref can also be gone, deleted elsewhere before this clone fetched its last
+// states. They cannot be read any more, so the journal says that the ticket
+// left the board - unless finished says it had reached the end already.
+func (j *Journal) ReadRefs(repo *gitref.Repo, finished func(*ticket.Ticket) bool) error {
+	return j.update(func(st *state) ([]Entry, error) {
+		tips, err := repo.ListHashes()
 		if err != nil {
-			return err
+			return nil, err
+		}
+		if st.Refs == nil || maps.Equal(tips, st.Refs) {
+			st.Refs = tips
+			return nil, nil
 		}
 		var facts []Entry
+		chains, err := repo.Chains(tips, st.Refs)
+		if err != nil {
+			return nil, err
+		}
 		for _, id := range slices.Sorted(maps.Keys(chains)) {
 			facts = append(facts, laneChanges(chains[id])...)
 		}
-		if err := j.addFacts(byTime(facts)); err != nil {
-			return err
+
+		var gone []string
+		for _, id := range slices.Sorted(maps.Keys(st.Refs)) {
+			if tips[id] == "" {
+				gone = append(gone, id)
+			}
 		}
+		last, err := repo.ReadMany(gone, st.Refs)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range gone {
+			if t := decode(last[id]); t != nil && !finished(t) {
+				from := t.Status
+				t.Status, t.UpdatedBy, t.UpdatedAt = OffBoard, "", time.Now()
+				facts = append(facts, LaneChange(t, from))
+			}
+		}
+		st.Refs = tips
+		return facts, nil
+	})
+}
+
+// decode reads one state of a ticket, nil when it says no lane.
+func decode(content []byte) *ticket.Ticket {
+	d, err := ticket.ParseDoc(content)
+	if err != nil {
+		return nil
 	}
-	if b, err = json.Marshal(tips); err != nil {
-		return err
+	t, err := ticket.Decode(d, "")
+	if err != nil || t.Status == "" {
+		return nil
 	}
-	return ticket.WriteAtomic(j.file(refsFile), b)
+	return t
 }
 
 // laneChanges compares each state of a ticket with the one before it. The
@@ -67,12 +82,8 @@ func laneChanges(states [][]byte) []Entry {
 	var out []Entry
 	from := ""
 	for _, content := range states {
-		d, err := ticket.ParseDoc(content)
-		if err != nil {
-			continue
-		}
-		t, err := ticket.Decode(d, "")
-		if err != nil || t.Status == "" {
+		t := decode(content)
+		if t == nil {
 			continue
 		}
 		if from != "" && t.Status != from {
@@ -85,10 +96,6 @@ func laneChanges(states [][]byte) []Entry {
 
 // LaneChange is the line for t having left the lane from.
 func LaneChange(t *ticket.Ticket, from string) Entry {
-	at := t.UpdatedAt
-	if at.IsZero() {
-		at = time.Now()
-	}
-	return Entry{At: at, Kind: Lane, Tickets: []string{ticket.Handle(t.ID)}, Text: t.Title,
+	return Entry{At: t.UpdatedAt, Kind: Lane, Tickets: []string{ticket.Handle(t.ID)}, Text: t.Title,
 		By: t.UpdatedBy, From: from, To: t.Status}
 }

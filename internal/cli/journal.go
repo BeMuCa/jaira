@@ -47,7 +47,9 @@ in the background every ten minutes beside any command. Merged pull requests
 and releases are asked for at the same pace, through gh or glab;
 'jaira journal sync' asks for both now. The journal starts with its first
 read: what happened before is not in it. Lane changes a ticket made while the
-remote could not be reached arrive as one, from the first lane to the last.`,
+remote could not be reached arrive as one, from the first lane to the last. A
+ticket that was finished elsewhere and taken off the remote before this clone
+fetched it stands there as gone "off the board".`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			from, err := parseTimeSince(since, time.Now())
@@ -145,9 +147,10 @@ since - all a session has to read to bring it up to date. The lane changes of
 one ticket are shown as one line there. When nothing is new it says so, and the
 summary stays as it is.
 
-The last line names the command that replaces it, with the number of journal
-lines this read covered. Hand that number on as --seen: a line that arrives
-while the summary is being written is then new to the next reader, not lost.`,
+The last line names the command that replaces it, with a mark of what this read
+covered. Hand it on as --seen: a line that arrives while the summary is being
+written is then new to the next reader, and a summary somebody else wrote
+meanwhile is not overwritten.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			j, err := openJournal()
@@ -164,7 +167,7 @@ while the summary is being written is then new to the next reader, not lost.`,
 				text = sum.Text(string(settings.Load().Language))
 			}
 			if g.jsonOut {
-				return emit(w, map[string]any{"summary": sum, "text": text, "new": entriesOrEmpty(news), "seen": seen, "forge": j.Forge()})
+				return emit(w, map[string]any{"summary": sum, "text": text, "new": entriesOrEmpty(news), "seen": seen.String(), "forge": j.Forge()})
 			}
 			if sum == nil {
 				fmt.Fprintln(w, "No summary yet.")
@@ -179,7 +182,7 @@ while the summary is being written is then new to the next reader, not lost.`,
 			fmt.Fprintln(w, "\nNew since:")
 			printEntries(w, news)
 			printForge(w, j.Forge())
-			fmt.Fprintf(w, "\nReplace it: jaira journal summary write --seen %d ...\n", seen)
+			fmt.Fprintf(w, "\nReplace it: jaira journal summary write --seen %s ...\n", seen)
 			return nil
 		},
 	}
@@ -189,13 +192,14 @@ while the summary is being written is then new to the next reader, not lost.`,
 
 func newJournalSummaryWriteCmd() *cobra.Command {
 	var s journal.Summary
+	var seen string
 	cmd := &cobra.Command{
 		Use:   "write --seen <n> --state <working|waiting|stuck> --line <sentence> --next <text>",
 		Short: "Replace the summary; the journal itself stays as it is",
 		Long: `Writes the summary from its parts, always in the same form: the state in a word
 and one sentence, what is done, what is needed from the person, what comes next.
 
-  jaira journal summary write --seen 57 --state waiting \
+  jaira journal summary write --seen 57.3 --state waiting \
     --line "The export is ready and waits for your look." \
     --done "11:45 Large files can be exported" \
     --needed "Try the export with your own file" \
@@ -211,7 +215,11 @@ knows none of the technical words. The headings follow "language" in
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if !cmd.Flags().Changed("seen") {
-				return fail(ExitUsage, "usage", "summary write needs --seen <n>, the number 'jaira journal summary' prints")
+				return fail(ExitUsage, "usage", "summary write needs --seen <n>, what 'jaira journal summary' prints")
+			}
+			read, err := journal.ParseMark(seen)
+			if err != nil {
+				return fail(ExitUsage, "usage", "summary write: --seen %v", err)
 			}
 			st, err := openStore()
 			if err != nil {
@@ -222,7 +230,7 @@ knows none of the technical words. The headings follow "language" in
 				return err
 			}
 			language := string(settings.Load().Language)
-			err = j.WriteSummary(s, language, time.Now())
+			err = j.WriteSummary(s, read, language, time.Now())
 			var bad *journal.BadSummary
 			switch {
 			case errors.As(err, &bad):
@@ -244,7 +252,7 @@ knows none of the technical words. The headings follow "language" in
 		},
 	}
 	f := cmd.Flags()
-	f.IntVar(&s.Seen, "seen", 0, "how many journal lines you read, as 'jaira journal summary' printed it")
+	f.StringVar(&seen, "seen", "", "what you had read, as 'jaira journal summary' printed it")
 	f.StringVar(&s.State, "state", "", "working, waiting (for the person) or stuck")
 	f.StringVar(&s.Line, "line", "", "one sentence on where it stands")
 	f.StringArrayVar(&s.Done, "done", nil, "a result with its time, \"14:30 ...\"; at most 5 times")
@@ -279,7 +287,7 @@ ran for hours. What cannot be reached is said on stderr and is no error.`,
 			if !background && refs.Usable() == nil && !refs.FetchRefs() {
 				problem = "the remote could not be reached: lane changes from other machines may be missing"
 			}
-			if err := readRefs(j); err != nil {
+			if err := refs.ReadJournal(); err != nil {
 				return err
 			}
 			known := handlesOf(s)
@@ -329,14 +337,7 @@ func openJournal() (*journal.Journal, error) {
 	if err != nil {
 		return nil, err
 	}
-	return j, readRefs(j)
-}
-
-func readRefs(j *journal.Journal) error {
-	if refs.Usable() != nil {
-		return nil // no refs: lane changes are written as they are made
-	}
-	return j.ReadRefs(refs.Repo)
+	return j, refs.ReadJournal()
 }
 
 // parseTimeSince reads a point in time the way a person types it.

@@ -128,6 +128,11 @@ type Repo struct {
 	// with git's "please tell me who you are".
 	AuthorName  string
 	AuthorEmail string
+
+	// Fetched, when set, runs after every fetch that worked and before the
+	// caller goes on. A snapshot fetches a ref and may delete it in the same
+	// run, so whoever has to see what arrived cannot wait for the command.
+	Fetched func()
 }
 
 // Usable reports whether this working tree can carry tickets on refs at all:
@@ -1000,6 +1005,9 @@ func (r *Repo) Fetch() error {
 			return err
 		}
 		return classify(errb, err)
+	}
+	if r.Fetched != nil {
+		r.Fetched()
 	}
 	return nil
 }

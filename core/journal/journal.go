@@ -111,6 +111,25 @@ func OneLine(text string) string {
 	}, strings.ToValidUTF8(text, ""))
 }
 
+// clean is e as it may be stored and printed. Everything in it can come from
+// a ref somebody else pushed: no field may carry control characters, and a
+// time JSON cannot write must not keep every other line out.
+func (e Entry) clean() Entry {
+	e.At = e.At.UTC().Truncate(time.Second)
+	if y := e.At.Year(); e.At.IsZero() || y < 1 || y > 9999 {
+		e.At = time.Now().UTC().Truncate(time.Second)
+	}
+	for _, p := range []*string{&e.Text, &e.By, &e.From, &e.To, &e.Ref} {
+		*p = OneLine(*p)
+	}
+	tickets := []string{}
+	for _, t := range e.Tickets {
+		tickets = append(tickets, OneLine(t))
+	}
+	e.Tickets = tickets
+	return e
+}
+
 // Add appends one line.
 func (j *Journal) Add(e Entry) error {
 	unlock, err := j.lock()
@@ -118,23 +137,14 @@ func (j *Journal) Add(e Entry) error {
 		return err
 	}
 	defer unlock()
-	return j.append([]Entry{e})
+	return j.append([]Entry{e.clean()})
 }
 
-// AddFacts appends those facts the journal does not hold yet.
-func (j *Journal) AddFacts(facts []Entry) error {
+// addFacts appends, under the lock, those facts the journal does not hold yet.
+func (j *Journal) addFacts(facts []Entry) error {
 	if len(facts) == 0 {
 		return nil
 	}
-	unlock, err := j.lock()
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	return j.addFacts(facts)
-}
-
-func (j *Journal) addFacts(facts []Entry) error {
 	have, err := j.All()
 	if err != nil {
 		return err
@@ -143,12 +153,14 @@ func (j *Journal) addFacts(facts []Entry) error {
 	for _, e := range have {
 		seen[e.key()] = true
 	}
-	return j.append(slices.DeleteFunc(slices.Clone(facts), func(e Entry) bool {
-		k := e.key()
-		was := seen[k]
-		seen[k] = true
-		return was
-	}))
+	var add []Entry
+	for _, e := range facts {
+		if !seen[e.key()] {
+			seen[e.key()] = true
+			add = append(add, e)
+		}
+	}
+	return j.append(add)
 }
 
 // append writes under the lock. A last line cut off by a crash is closed
@@ -159,11 +171,6 @@ func (j *Journal) append(entries []Entry) error {
 	}
 	var b bytes.Buffer
 	for _, e := range entries {
-		e.At = e.At.UTC().Truncate(time.Second)
-		e.Text, e.By, e.Ref = OneLine(e.Text), OneLine(e.By), OneLine(e.Ref)
-		if e.Tickets == nil {
-			e.Tickets = []string{}
-		}
 		line, err := json.Marshal(e)
 		if err != nil {
 			return err

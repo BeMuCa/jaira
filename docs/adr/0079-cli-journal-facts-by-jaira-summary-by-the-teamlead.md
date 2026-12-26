@@ -63,8 +63,8 @@ Read in the source on 26.12.2026:
 ## Consequences
 
 - Known limits: changes a ticket made while offline arrive as one, from the first lane to the last;
-  a ref removed before this machine fetched it takes its last changes along; two clones of one
-  repository have a journal each.
+  a ref removed before this machine fetched its last states leaves only the line that the ticket went
+  off the board; two clones of one repository have a journal each.
 - Merges and releases need gh or glab, signed in. Where they cannot be read, the journal says so.
 - That a summary has no technical words is a rule of the role; no command can check it.
 

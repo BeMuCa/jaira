@@ -171,6 +171,10 @@ func New(s *ticket.Store, remote, actor string) *Syncer {
 		filed:    &sync.Map{},
 		SeenPath: filepath.Join(s.StateDir(), "refs-seen.json"),
 	}
+	// The journal is a record beside the board: a failure to write it is no
+	// failure of the fetch, and 'jaira journal' reads the refs again and says
+	// what is wrong.
+	repo.Fetched = func() { _ = y.ReadJournal() }
 	// Here because every command and the board build a syncer before they read
 	// any of that state.
 	y.adoptErr = y.adopt(s)
@@ -758,16 +762,28 @@ func (y *Syncer) fetch() error {
 		err = y.Repo.Fetch()
 	}
 	y.fetched.Store(err == nil)
-	if err == nil && y.Store != nil {
-		// Here, because every way to fetch passes here, and a later fetch may
-		// prune a ref whose changes nobody read. The journal is a record beside
-		// the board: a failure to write it is no failure of the fetch, and
-		// 'jaira journal' reads the refs again and says what is wrong.
-		if j, jerr := journal.Of(y.Store); jerr == nil {
-			_ = j.ReadRefs(y.Repo)
-		}
-	}
 	return err
+}
+
+// ReadJournal writes the lane changes the refs here carry into the journal. It
+// runs after every fetch, and asks no network itself. On a board without a
+// remote there is nothing to read: RecordLane writes those.
+func (y *Syncer) ReadJournal() error {
+	if y == nil || y.Store == nil || y.Usable() != nil {
+		return nil
+	}
+	j, err := journal.Of(y.Store)
+	if err != nil {
+		return err
+	}
+	return j.ReadRefs(y.Repo, func(t *ticket.Ticket) bool {
+		lanes, err := lane.LoadBoard(y.Store.Root, t.Board)
+		if err != nil {
+			return false
+		}
+		l := lanes.Terminal()
+		return l != nil && l.ID == t.Status
+	})
 }
 
 // RecordLane writes a lane change into the journal on a board without a

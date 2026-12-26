@@ -68,6 +68,42 @@ func TestLine(t *testing.T) {
 	}
 }
 
+// Whatever a pushed ticket says, it neither stops the journal nor steers the
+// terminal.
+func TestHostileFactsAreCleaned(t *testing.T) {
+	j := &Journal{Dir: t.TempDir()}
+	far, err := time.Parse(time.RFC3339, "9999-12-31T23:59:59-12:00")
+	if err != nil {
+		t.Fatal(err)
+	}
+	esc := "\x1b]0;x\x07"
+	for _, at := range []time.Time{far, {}, t0.AddDate(-3000, 0, 0)} {
+		bad := Entry{At: at, Kind: Lane, Tickets: []string{esc}, Text: esc, By: esc, From: esc, To: esc, Ref: esc}
+		if err := j.Add(bad); err != nil {
+			t.Errorf("%v: %v", at, err)
+		}
+	}
+	for _, e := range all(t, j) {
+		if strings.ContainsAny(e.Line()+e.By, "\x1b\x07") || time.Since(e.At) > time.Minute {
+			t.Errorf("stored as it came: %+v", e)
+		}
+	}
+	if n := len(all(t, j)); n != 3 {
+		t.Errorf("%d lines, want 3", n)
+	}
+}
+
+func TestParseMark(t *testing.T) {
+	if m, err := ParseMark(Mark{57, 3}.String()); err != nil || m != (Mark{57, 3}) {
+		t.Errorf("%v, %v", m, err)
+	}
+	for _, bad := range []string{"", "57", "57.", ".3", "-1.0", "a.b", "1.2.3"} {
+		if _, err := ParseMark(bad); err == nil {
+			t.Errorf("%q was taken", bad)
+		}
+	}
+}
+
 func TestTwentyWritersAtOnce(t *testing.T) {
 	j := &Journal{Dir: t.TempDir()}
 	var wg sync.WaitGroup
@@ -101,6 +137,9 @@ func TestSinceSortsByWhenItHappened(t *testing.T) {
 // forge that does not answer is recorded, not taken for "nothing merged".
 func TestReadForge(t *testing.T) {
 	j := &Journal{Dir: t.TempDir()}
+	if err := os.WriteFile(j.file("state.json"), []byte(`{"since":"`+t0.Format(time.RFC3339)+`"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	h := &pr.History{Merged: []pr.MergedPR{{Number: 1, Title: "old", At: t0.Add(-time.Hour)}}}
 	ask := func() (*pr.History, error) { return h, nil }
 	if err := j.ReadForge(ask, t0); err != nil {
@@ -122,7 +161,7 @@ func TestReadForge(t *testing.T) {
 		t.Fatalf("entries = %+v", es)
 	}
 	err := j.ReadForge(func() (*pr.History, error) { return nil, errors.New("offline") }, t0.Add(5*time.Hour))
-	if f := j.Forge(); err == nil || f.Problem != "offline" || !f.ReadAt.Equal(t0.Add(4*time.Hour)) || !f.Since.Equal(t0) {
+	if f := j.Forge(); err == nil || f.Problem != "offline" || !f.ReadAt.Equal(t0.Add(4*time.Hour)) {
 		t.Errorf("after a failure: %v, %+v", err, f)
 	}
 }
@@ -136,7 +175,7 @@ func good() Summary {
 
 func TestSummaryForm(t *testing.T) {
 	j := &Journal{Dir: t.TempDir()}
-	if err := j.WriteSummary(good(), "Deutsch", t0); err != nil {
+	if err := j.WriteSummary(good(), Mark{}, "Deutsch", t0); err != nil {
 		t.Fatal(err)
 	}
 	s, err := j.Summary()
@@ -162,6 +201,7 @@ Als Nächstes: It goes out
 		t.Errorf("an unknown language is not English: %s", got)
 	}
 
+	version := Mark{0, 1}
 	for name, change := range map[string]func(*Summary){
 		"use working, waiting or stuck": func(s *Summary) { s.State = "fine" },
 		"one sentence":                  func(s *Summary) { s.Line = " \n" },
@@ -171,13 +211,17 @@ Als Nächstes: It goes out
 		"comes next is missing":         func(s *Summary) { s.Next = "" },
 		"both what happens":             func(s *Summary) { s.IfNo = "" },
 		"on a yes and what on a no":     func(s *Summary) { s.IfYes, s.IfNo = "", "" },
-		"the journal has 0 lines":       func(s *Summary) { s.Seen = 3 },
 	} {
 		s := good()
 		change(&s)
 		var bad *BadSummary
-		if err := j.WriteSummary(s, "Deutsch", t0); !errors.As(err, &bad) || !strings.Contains(err.Error(), strings.TrimPrefix(name, "use working, waiting or ")) {
+		if err := j.WriteSummary(s, version, "Deutsch", t0); !errors.As(err, &bad) || !strings.Contains(err.Error(), strings.TrimPrefix(name, "use working, waiting or ")) {
 			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for _, read := range []Mark{{3, 1}, {0, 2}} {
+		if err := j.WriteSummary(good(), read, "Deutsch", t0); err == nil || !strings.Contains(err.Error(), "stands at 0.1") {
+			t.Errorf("a mark nobody printed, %s: %v", read, err)
 		}
 	}
 	if now, _ := j.Summary(); now.Text("Deutsch") != want {
@@ -191,11 +235,11 @@ func TestSummaryWordLimit(t *testing.T) {
 	s := good()
 	s.Line = "x"
 	s.Line += strings.Repeat(" x", MaxWords-Words(s.Text("Deutsch")))
-	if err := j.WriteSummary(s, "Deutsch", t0); err != nil {
+	if err := j.WriteSummary(s, Mark{}, "Deutsch", t0); err != nil {
 		t.Errorf("%d words: %v", MaxWords, err)
 	}
 	s.Line += " x"
-	if err := j.WriteSummary(s, "Deutsch", t0); err == nil || !strings.Contains(err.Error(), "121 words") {
+	if err := j.WriteSummary(s, Mark{}, "Deutsch", t0); err == nil || !strings.Contains(err.Error(), "121 words") {
 		t.Errorf("121 words: %v", err)
 	}
 }
@@ -213,34 +257,34 @@ func TestUnreadIsOnlyWhatIsNew(t *testing.T) {
 		}
 	}
 	add(Entry{Kind: Done, Text: "one"})
-	_, news, seen, err := j.Unread()
-	if err != nil || len(news) != 1 || seen != 1 {
-		t.Fatalf("first read: %v %d %v", news, seen, err)
+	_, news, first, err := j.Unread()
+	if err != nil || len(news) != 1 || first != (Mark{1, 0}) {
+		t.Fatalf("first read: %v %v %v", news, first, err)
 	}
 	add(Entry{Kind: Now, Text: "arrived meanwhile"})
 	before, _ := os.ReadFile(j.file("journal.jsonl"))
-	s := good()
-	s.Seen = seen
-	if err := j.WriteSummary(s, "", t0); err != nil {
+	if err := j.WriteSummary(good(), first, "", t0); err != nil {
 		t.Fatal(err)
 	}
 	if after, _ := os.ReadFile(j.file("journal.jsonl")); string(after) != string(before) {
 		t.Error("writing the summary changed the journal")
 	}
-	old, news, seen, _ := j.Unread()
+	old, news, second, _ := j.Unread()
 	if old == nil || len(news) != 1 || news[0].Text != "arrived meanwhile" {
 		t.Fatalf("second read: %+v", news)
 	}
-	s.Seen = seen
-	if err := j.WriteSummary(s, "", t0); err != nil {
+	if err := j.WriteSummary(good(), second, "", t0); err != nil {
 		t.Fatal(err)
 	}
 	if _, news, _, _ := j.Unread(); len(news) != 0 {
 		t.Errorf("nothing happened, and yet: %+v", news)
 	}
-	s.Seen = 1
-	if err := j.WriteSummary(s, "", t0); !errors.Is(err, ErrOldRead) {
-		t.Errorf("a summary from an older read: %v", err)
+	// Two writers from one read: the second is refused, though no line was
+	// added in between; so is one from an older read.
+	for _, read := range []Mark{second, first} {
+		if err := j.WriteSummary(good(), read, "", t0); !errors.Is(err, ErrOldRead) {
+			t.Errorf("a summary written from %s: %v", read, err)
+		}
 	}
 	for _, m := range [][2]string{{"todo", "work"}, {"work", "review"}, {"review", "signoff"}} {
 		add(Entry{Kind: Lane, Tickets: []string{"A3K9QP"}, From: m[0], To: m[1]})

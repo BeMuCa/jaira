@@ -87,6 +87,77 @@ func TestJournalHoldsLaneChangesOfAllMachines(t *testing.T) {
 	}
 }
 
+// A clone that opens its journal before it has any ref does not take the
+// board's past for news when the refs arrive.
+func TestJournalStartsNowInAFreshClone(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	id := create(t, ada, "old")
+	fetchAndSend(t, ada)
+	setLane(t, ada, id, "todo")
+	fetchAndSend(t, ada)
+	time.Sleep(1100 * time.Millisecond) // a ticket's times are whole seconds
+	if err := grace.syncer.ReadJournal(); err != nil {
+		t.Fatal(err)
+	}
+	fetchAndSend(t, grace)
+	if got := lanesIn(t, grace); got != "" {
+		t.Errorf("history taken for news: %s", got)
+	}
+	setLane(t, ada, id, "in-progress")
+	fetchAndSend(t, ada)
+	fetchAndSend(t, grace)
+	if got := lanesIn(t, grace); got != "todo>in-progress by ada" {
+		t.Errorf("after a change: %q", got)
+	}
+}
+
+// Whoever fetches, the journal reads what arrived before the ref can go: a
+// snapshot fetches a landed ticket's ref and deletes it in the same run.
+// Where the ref went before this clone fetched it, the journal says so, but
+// not of a ticket it saw finished.
+func TestJournalWhenARefGoesAway(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	ids := []string{create(t, ada, "seen"), create(t, ada, "missed"), create(t, ada, "finished")}
+	fetchAndSend(t, ada)
+	setLane(t, ada, ids[2], "done")
+	fetchAndSend(t, ada)
+	fetchAndSend(t, grace)
+
+	setLane(t, ada, ids[0], "done")
+	fetchAndSend(t, ada)
+	repo := grace.syncer.Repo
+	if err := repo.Fetch(); err != nil { // as core/snapshot does
+		t.Fatal(err)
+	}
+	sha, err := repo.SHA(ids[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Delete(ids[0], sha); err != nil {
+		t.Fatal(err)
+	}
+	if got := lanesIn(t, grace); got != "backlog>done by ada" {
+		t.Errorf("fetched and deleted in one run: %q", got)
+	}
+
+	setLane(t, ada, ids[1], "done")
+	fetchAndSend(t, ada)
+	for _, id := range ids[1:] {
+		sha, err := ada.syncer.Repo.SHA(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := ada.syncer.Repo.Delete(id, sha); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fetchAndSend(t, grace)
+	fetchAndSend(t, grace)
+	if got := lanesIn(t, grace); got != "backlog>done by ada, backlog>off the board by " {
+		t.Errorf("gone before the fetch: %q", got)
+	}
+}
+
 // Without a remote there is no ref to read, so the write itself is recorded.
 func TestJournalOnABoardWithoutRemote(t *testing.T) {
 	ada, _, _ := twoSides(t)
@@ -115,7 +186,7 @@ func TestJournalLeavesGitAlone(t *testing.T) {
 	if err := j.Add(journal.Entry{Kind: journal.Done, Text: "private-word"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := j.WriteSummary(journal.Summary{State: journal.Working, Line: "a", Next: "b", Seen: 1}, "", ticketNow); err != nil {
+	if err := j.WriteSummary(journal.Summary{State: journal.Working, Line: "a", Next: "b"}, journal.Mark{Lines: 1}, "", ticketNow); err != nil {
 		t.Fatal(err)
 	}
 	fetchAndSend(t, ada)
