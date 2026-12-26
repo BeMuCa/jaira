@@ -217,6 +217,16 @@ func (m *Model) keyToday(k chatKey) chatKey {
 	return k
 }
 
+// moveDrafts puts the drafts to people renamed meanwhile under their new names.
+func (m *Model) moveDrafts() {
+	for k, text := range m.chatDrafts {
+		if now := m.keyToday(k); now != k {
+			delete(m.chatDrafts, k)
+			m.setDraft(now, strings.TrimSpace(text+" "+m.chatDrafts[now]))
+		}
+	}
+}
+
 // keyChatTyping is a key while writing a message: enter sends, esc stops
 // writing and keeps what was written, and the rest is text.
 func (m *Model) keyChatTyping(k tea.KeyPressMsg, s string) tea.Cmd {
@@ -275,6 +285,7 @@ func (m *Model) chatSent(msg chatSentMsg) {
 	m.chatSending = false
 	switch {
 	case msg.err != nil:
+		m.moveDrafts()
 		chat := m.keyToday(msg.chat)
 		m.setDraft(chat, strings.TrimSpace(msg.text+" "+m.chatDrafts[chat]))
 		m.chatStatus = "not sent: " + inbox.Clean(msg.err.Error())
@@ -456,12 +467,7 @@ func (m *Model) loadChat() {
 		return
 	}
 	m.chatPartners = partners
-	for k, text := range m.chatDrafts {
-		if now := m.keyToday(k); now != k {
-			delete(m.chatDrafts, k)
-			m.setDraft(now, strings.TrimSpace(text+" "+m.chatDrafts[now]))
-		}
-	}
+	m.moveDrafts()
 	// The chat stays with its person when the list around them changes: what is
 	// being typed is for them and for nobody else.
 	if i := slices.Index(partners, with); i >= 0 {

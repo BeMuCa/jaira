@@ -980,7 +980,7 @@ func TestTypingGoesOnWhileThePersonIsRenamed(t *testing.T) {
 			}
 			m.Update(chatSentMsg{chat: m.chatKey(), to: old, text: "first", err: fmt.Errorf("offline")})
 			m.chatPartners = []string{inbox.Slug("Rear Admiral")}
-			if got := m.chatInput(); got != "first" && got != "first typed on" {
+			if got := m.chatInput(); got != "first typed on" {
 				t.Errorf("the line to Rear Admiral is %q", got)
 			}
 		})

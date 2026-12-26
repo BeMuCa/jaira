@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T20:12:37Z
+updated-at: 2026-12-26T20:29:05Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-4114171
@@ -36,13 +36,13 @@ outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Rep
 outcome-resolves: "DoD 1-11 und 13 mit Tests belegt (siehe proof). Offen fuer Menschen: DoD 12, in Comms (Taste i) senden und empfangen, Meldung ueber neuen Schluessel und Zeile beim ersten Start ansehen."
 executed-by: opus-5-6 medium
 review-summary: "none"
-round: 8
+round: 9
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "Entfernt: doppelte Bereichspruefung in loadChat und sendChat (chatWith macht sie). Gelassen: sonst nichts Doppeltes oder Ungenutztes im Delta seit 674f514f4; size() rechnet die Kopie bei jedem Fetch neu, hoechstens 4 MB."
-test-verdict: "pass: betroffene Tests gruen (inbox, refsync, gitref, people, gitrepo, release, cli-Auswahl, tui-Auswahl, role, shipped, wintrap; RC=0), DoD 1-11 und 13 geprueft. Echte Binaries neben 0.7.2: Klartext mit Ticket, zu lange Zeile bleibt auf dem Ref und der genannte Befehl zeigt sie, Ablehnungen RC=3, zwei Sender zugleich kommen an. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
-hunt-verdict: "fail: bughunt done at 943281b1f, 4 change (1 blocker: Entwurf verliert seine Person, wenn sie beim Tippen umbenannt wird)"
+back-count: 2
+review-gaps: "Entfernt: chatDraft und die zweite Namenssuche in chatName (inbox.NameOf macht sie), doppelte Bereichspruefung in loadChat und sendChat. Gelassen: sonst nichts Doppeltes oder Ungenutztes; size() rechnet die Kopie bei jedem Fetch neu, hoechstens 4 MB."
+test-verdict: "pass: betroffene Tests gruen auf 738168bf6 (inbox, refsync, release, cli-Auswahl, tui-Auswahl, role, wintrap; RC=0), DoD 1-11 und 13 geprueft. Echte Binaries neben 0.7.2: Klartext mit Ticket, zu lange Zeile bleibt auf dem Ref und der genannte Befehl zeigt sie, Ablehnungen RC=3, zwei Sender zugleich kommen an. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
+hunt-verdict: "fail: bughunt done at 738168bf6, 3 change (1 blocker: BySlug und people.Find nennen verschiedene Personen, wenn ein Name zugleich Alias einer anderen ist)"
 ---
 
 # jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref
@@ -196,3 +196,16 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 20:07 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 20:12 · Sascha** — in-progress: Hunt 5 geschlossen, alle vier: (1) Entwurf merkt sich keinen Namen mehr; wer hinter dem Slug steht, sagt inbox.BySlug ueber alle Namen der Person (chatName war ein zweites NameOf und ist weg). (2) Eine quittierte Sammelzeile zaehlt fuer ihre Zeilen, auch wenn die neueste mit --rm geloescht ist; eine neue Zeile zaehlt nur Ungelesenes. (3) Schluessel einer unversiegelten Zeile enthaelt jetzt den Ref. Bleibt: dieselbe Zeile, von Hand in ein zweites Repo mit denselben zwei Personen kopiert, gilt dort als schon gespeichert (bekannte Grenze, wie bei versiegelten im ADR). (4) Der Eingang liest unter allen Namen von heute. Tests: TestTypingGoesOnWhileThePersonIsRenamed, TestAReadLineIsNotReportedAgain, TestTheSameLineOnTwoRefsIsTwoMessages, TestAMessageToANewNameReachesAnOpenBoard.
 - **2026-12-26 20:12 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 20:12 · Sascha** — critique: Delta 943281b1f..HEAD gelesen: jeder der vier Befunde ist an der Ursache behoben; kein neuer Befund.
+- **2026-12-26 20:12 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 20:12 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 20:12 · Sascha** — waiting: sechster Bughunt (Agent im Hintergrund) ueber 943281b1f..HEAD seit 20:12; Tests laufen daneben.
+- **2026-12-26 20:17 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:205 - class: BySlug takes the first line in file order that has the name at all, while people.List.Find (and Canonical, Same) lets a jaira name win over somebody else's alias, so the two disagree whenever a name is one person's jaira name and another's alias; same class through it: core/inbox/trust.go:219 (NameOf), core/inbox/box.go:313 and :321, internal/tui/inbox.go:214 (keyToday) and :656 (chatName). Example: people list 'aaron: ada' above 'ada: <her key>': Find(ada)=ada, NameOf=aaron; ada's genuine messages, the one already received included, are reported to grace as 'not signed by aaron ... Do not answer', and the chat with ada is titled aaron and addresses its send to aaron (whether aaron's keys let it through was not tried). Trigger: 'jaira people alias' and 'rename' refuse such a list (ErrTaken); it takes a hand edit or a push of the ref, which the file header invites and Find's comment handles. ran: scratch tests TestHuntDupSender in core/inbox, TestHuntChatDup in internal/tui
+- **2026-12-26 20:17 · Sascha** — bughunt: change: core/inbox/envelope.go:91 - class: a plain line's key hashes the two sides of the ref but not the board, while the copy (storedID, core/inbox/archive.go) is one file for all boards; example: the same 0.7.2 line on the same pair's ref of two repositories (a mirror, a moved repository, a fork with its refs): the second board reports '1 message ... To read: jaira messages --with ada', but its history is empty, because the line counts as kept already under the first board. By reading only: jaira messages --rm on one board hides the line on the other too, as Forget goes by key alone. ran: scratch test TestHuntTwoBoards (entry shown, History of the second board 0)
+- **2026-12-26 20:17 · Sascha** — bughunt: change: internal/tui/inbox.go:462 - class: two drafts for one person are joined with the old key's text first, whichever was written first; example: bob is renamed robert while a send to him is on its way and 'second' is typed on; the send fails, chatSent puts 'first' under robert, and the next loadChat joins them to 'second first', though chatSent promises the failed text comes before what was typed meanwhile. Nothing is lost, the order is wrong. ran: scratch test TestHuntOrder for the two drafts; the join itself was run as the same expression outside loadChat, which returns early without mail
+- **2026-12-26 20:17 · Sascha** — hunt report: 3 findings, all change, 1 blocker, notes on SA3BER | read as a diff since 943281b1f: core/inbox box, envelope, trust, internal/tui inbox, model; read for context: archive, chat, rows, limits, identity, people, cli msg and messages; of refsync.go, gitref.go, store.go, queue.go, root.go, tickets.go only this ticket's hunks | not read whole: those six and model.go, so defects between their hunks and the rest are unchecked; README and COMMANDS.md not checked. The hunter ran a plain jaira show at the start and saw the beginning of the ticket's text (goal, context, first criteria), so this hunt was not fully blind
+- **2026-12-26 20:17 · Sascha** — bughunt: done at 738168bf6 - 3 findings (3 change, 1 of them a blocker, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: refsync.go, gitref.go, store.go, queue.go, root.go, tickets.go, model.go, docs, tests; files: core/gitrepo/branchticket.go core/identity/identity.go core/inbox/ages.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/release/notes/SA3BER.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/cli/people.go internal/tui/inbox.go internal/tui/refs.go
+- **2026-12-26 20:18 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 20:28 · Sascha** — waiting: Tests der Korrektur zu Hunt 6 (heavy, Maschine voll) seit 20:28.
+- **2026-12-26 20:29 · Sascha** — in-progress: Hunt 6 geschlossen, alle drei: (1) BySlug folgt List.Find: der jaira-Name geht vor dem Alias eines anderen; Test vergleicht beide ueber mehrere Listen (TestASlugAndANameMeanTheSamePerson). (2) Die Kopie unterscheidet nach Board, --rm loescht nur im eigenen (TestTheSameLineInTwoRepositoriesIsKeptForBoth); die in der vorigen Notiz genannte Grenze entfaellt. (3) moveDrafts laeuft vor dem Zuruecklegen, die Reihenfolge stimmt.
+- **2026-12-26 20:29 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

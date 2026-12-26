@@ -857,7 +857,7 @@ func TestAReadLineIsNotReportedAgain(t *testing.T) {
 	if err != nil || len(h) != 2 {
 		t.Fatal(h, err)
 	}
-	if ok, err := Forget(grace.Home, h[1].Key); !ok || err != nil {
+	if ok, err := Forget(grace.Home, grace.Repo.Board(), h[1].Key); !ok || err != nil {
 		t.Fatal(ok, err)
 	}
 	if err := Ack(grace.Dir, h[1].Key); err != nil { // as jaira messages --rm does
@@ -871,7 +871,7 @@ func TestAReadLineIsNotReportedAgain(t *testing.T) {
 	if h, err = History(grace.Home, grace.Repo.Board()); err != nil || len(h) != 2 {
 		t.Fatal(h, err)
 	}
-	if ok, err := Forget(grace.Home, h[1].Key); !ok || err != nil {
+	if ok, err := Forget(grace.Home, grace.Repo.Board(), h[1].Key); !ok || err != nil {
 		t.Fatal(ok, err)
 	}
 	if es := receive(t, grace); len(es) != 0 {
@@ -903,6 +903,55 @@ func TestTheSameLineOnTwoRefsIsTwoMessages(t *testing.T) {
 	h, err := History(grace.Home, grace.Repo.Board())
 	if err != nil || len(h) != 2 || h[0].From == h[1].From {
 		t.Errorf("history %+v, %v; want one from ada and one from eve", h, err)
+	}
+}
+
+// The copy is one file for every repository: a line that is in two of them is in
+// the history of both, and is deleted in one.
+func TestTheSameLineInTwoRepositoriesIsKeptForBoth(t *testing.T) {
+	home := t.TempDir()
+	for range 2 {
+		for _, board := range []string{"one", "two"} {
+			if err := keep(home, Stored{Key: "plain:x", Board: board, Unproven: true, Mail: &Mail{Text: "copied"}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	count := func(board string) int {
+		h, err := History(home, board)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(h)
+	}
+	if count("one") != 1 || count("two") != 1 {
+		t.Errorf("kept %d and %d, want one for each", count("one"), count("two"))
+	}
+	if ok, err := Forget(home, "one", "plain:x"); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if count("one") != 0 || count("two") != 1 {
+		t.Errorf("left %d and %d, want only the other repository's", count("one"), count("two"))
+	}
+}
+
+// A list edited by hand may give one person's jaira name to another as an alias.
+// Whoever reads a slug must mean the person whoever reads the name means.
+func TestASlugAndANameMeanTheSamePerson(t *testing.T) {
+	for _, list := range []string{
+		"aaron: ada\nada: a@example.test\n",
+		"ada: a@example.test\naaron: ada\n",
+		"aaron: Ada L\nbea: Ada L\n",
+		"ada:\n",
+		"",
+	} {
+		l := people.Parse([]byte(list))
+		for _, name := range []string{"ada", "aaron", "Ada L", "a@example.test", "bea", "nobody"} {
+			want, got := l.Find(name), BySlug(l, Slug(name))
+			if (want == nil) != (got == nil) || want != nil && want.Name != got.Name {
+				t.Errorf("%q in %q: Find says %v, BySlug %v", name, list, want, got)
+			}
+		}
 	}
 }
 
@@ -956,7 +1005,7 @@ func TestTheCopyTakesABoundedAmountOfUnprovenText(t *testing.T) {
 	if err != nil || len(h) == 0 || h[0].About != "" || h[0].Ticket != "" {
 		t.Fatalf("%d kept, %v; want some, about no ticket", len(h), err)
 	}
-	if ok, err := Forget(grace.Home, h[0].Key); !ok || err != nil {
+	if ok, err := Forget(grace.Home, grace.Repo.Board(), h[0].Key); !ok || err != nil {
 		t.Fatal(ok, err)
 	}
 	small := size()
@@ -1057,10 +1106,10 @@ func TestTheCopyIsPrivateSearchableAndDeletedOnlyByHand(t *testing.T) {
 	if !h[0].Matches("LOGIN rate") || h[0].Matches("login else") || !h[0].Matches("ada") {
 		t.Error("the search does not find by words in any order")
 	}
-	if ok, err := Forget(grace.Home, s.Key); !ok || err != nil {
+	if ok, err := Forget(grace.Home, grace.Repo.Board(), s.Key); !ok || err != nil {
 		t.Fatalf("delete: %v, %v", ok, err)
 	}
-	if ok, _ := Forget(grace.Home, s.Key); ok {
+	if ok, _ := Forget(grace.Home, grace.Repo.Board(), s.Key); ok {
 		t.Error("a deleted message was deleted again")
 	}
 	raw, _ := os.ReadFile(filepath.Join(grace.Home, ArchiveFile))

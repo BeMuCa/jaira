@@ -201,13 +201,20 @@ func (r *roster) keys(name string) (good, fresh []Key) {
 	return r.good[lower(p.Name)], r.fresh[lower(p.Name)]
 }
 
-// BySlug is the person one of whose names has this slug.
+// BySlug is the person one of whose names has this slug. As in List.Find a jaira
+// name wins over an alias somebody else has.
 func BySlug(l *people.List, slug string) *people.Person {
+	if l == nil {
+		return nil
+	}
 	for i := range l.People {
-		for _, n := range l.Names(l.People[i].Name) {
-			if Slug(n) == slug {
-				return &l.People[i]
-			}
+		if Slug(l.People[i].Name) == slug {
+			return &l.People[i]
+		}
+	}
+	for i := range l.People {
+		if slices.ContainsFunc(l.People[i].Aliases, func(n string) bool { return Slug(n) == slug }) {
+			return &l.People[i]
 		}
 	}
 	return nil
