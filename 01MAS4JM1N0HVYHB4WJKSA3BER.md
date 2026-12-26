@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:19:43Z
+updated-at: 2026-12-26T16:19:47Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -139,3 +139,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 16:11 · Sascha** — bughunt: done at 8ab7ad94e - 7 findings (7 change, 3 of them blockers, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: refsync.go, gitref.go, store.go, identity.go, queue.go, root.go, tickets.go, model.go, docs, tests; files: core/gitrepo/branchticket.go core/inbox/ages.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/release/notes/SA3BER.md core/release/notes/WQNRQN.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/cli/people.go internal/tui/inbox.go internal/tui/refs.go
 - **2026-12-26 16:13 · Sascha** — testing: beide Hunts treffen dieselbe Stelle: known-keys ordnete jedem Schluessel eine erratene Person zu. Das faellt weg. Neu: je Name die Schluessel, die fuer ihn gelten; ein Schluessel gilt fuer eine Zeile nur, wenn jeder ihrer Namen ihn zulaesst.
 - **2026-12-26 16:13 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:19 · Sascha** — in-progress: Hunt 2 behoben. Vertrauen ist jetzt eine Tabelle Name -> Schluessel ohne geratene Personen. people rename lehnt fremde Zeilen wieder ab, nur alias uebernimmt eine reine Schluessel-Zeile. Fetch wiederholt sich bei 'cannot lock ref'. Bewusst gelassen: eine abgehakte Sammelzeile kommt wieder, wenn die neueste ihrer Nachrichten zuerst vom Ref geht (nur doppelt gemeldet, nichts verloren).
