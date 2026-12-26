@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:57:00Z
+updated-at: 2026-12-26T12:59:38Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -122,3 +122,4 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 - **2026-12-26 12:55 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 12:56 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 12:57 · Sascha** — waiting: bug hunt Runde 2 (Subagent) since 12:57
+- **2026-12-26 12:59 · Sascha** — bughunt: change: core/journal/refs.go:55 - class: a ticket that had already reached its end is written as '<lane> -> off the board' when its ref goes, because finished (core/refsync/refsync.go, ReadJournal) knows only the terminal lane of a board this checkout has; two places: (a) LoadBoard fails when the checkout's branch does not hold the ticket's board, and the error counts as not finished; (b) a rejected ticket keeps its old lane and rejected-why/-by, which nobody looks at; examples: 6J7DZJ on board ops got 'done -> off the board' after a checkout of a branch without .jaira/boards/ops; a rejected S8Q3WQ got 'backlog -> off the board' with no word of the rejection; edge: the line still names the lane it came from; ran: sandbox board with a bare remote, move to done, jaira journal, delete the ref on the remote, git fetch --prune, jaira journal; for (b) jaira reject --force, git update-ref -d, jaira journal
