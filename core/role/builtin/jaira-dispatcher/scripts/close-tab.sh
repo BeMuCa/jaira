@@ -13,6 +13,8 @@ close-tab.sh [--dry-run] --reap --pane <pane> <ticket-id> <dir>
 
 The last thing a worker or dispatcher does, after its report reached
 <session> (the --parent it was started with): close the Herdr tab it runs in.
+A worker started without Herdr is a background session of Claude Code; it is
+stopped where a tab would close, and its conversation is kept.
 
 A ticket in the terminal lane closes the tab at once. A ticket in any other
 lane a person owns (signoff, human) may still be given back, and a worker
@@ -148,11 +150,18 @@ if [ "${HERDR_ENV:-}" != 1 ] && [ -n "${HC_TERMINAL_ID:-}" ] \
   && command -v "${HC_BIN:-hc}" >/dev/null 2>&1; then
   herdr="$here/herdr-hc.sh"
 fi
+common="$(git -C "$root" rev-parse --git-common-dir)"
 pane="${rpane:-${HERDR_PANE_ID:-${HC_TERMINAL_ID:-}}}"
-{ [ "${HERDR_ENV:-}" = 1 ] || [ "${herdr##*/}" = herdr-hc.sh ]; } && [ -n "$pane" ] \
+# A background session (claude --bg) is told by its own id, before any terminal
+# variable: Claude Code's background service hands every session the variables
+# of the terminal the service was once started from, so they name a tab that is
+# somebody else's.
+bg="bg-$(printf '%.8s' "${CLAUDE_CODE_SESSION_ID:-}")"
+if [ -z "$rpane" ] && [ -f "$(cd "$root" && cd "$common" && pwd)/jaira/panes/$bg" ]; then pane="$bg"; fi
+case "$pane" in bg-*) herdr="$here/claude-bg.sh" ;; esac
+{ [ "${HERDR_ENV:-}" = 1 ] || case "${herdr##*/}" in herdr-hc.sh|claude-bg.sh) true ;; *) false ;; esac; } && [ -n "$pane" ] \
   || kept "not in a Herdr tab"
 # The record spawn.sh wrote for this pane, named as spawn.sh names it.
-common="$(git -C "$root" rev-parse --git-common-dir)"
 rec="$(cd "$root" && cd "$common" && pwd)/jaira/panes/$(printf '%s' "$pane" | tr -c 'A-Za-z0-9_.-' '_')"
 # The record without its $1= line, or with a new one ($2). Written to a
 # dot file beside it, which reap.sh's glob does not see, and moved over, so a

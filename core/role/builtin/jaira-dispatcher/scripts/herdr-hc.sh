@@ -182,6 +182,12 @@ case "$cmd" in
       "$(js "$1")" "$(js "$1")" "$(js "$app")" \
       "$(js "$(jaira json get status.state --default - <<<"$j")")" "$since"
     ;;
+  "pane read")
+    lines=0
+    p="$1"; shift
+    while [ $# -gt 0 ]; do case "$1" in --lines) lines="$2"; shift 2 ;; *) shift ;; esac; done
+    bounded read "$p" --lines "$lines"
+    ;;
   "pane run"|"pane send-text")
     # hc send pastes and presses Enter in one step, and refuses to type into a
     # program blocked at a dialog.

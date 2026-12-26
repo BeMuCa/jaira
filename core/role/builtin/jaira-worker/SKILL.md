@@ -386,7 +386,13 @@ beside you.
 
 ```bash
 { test "${HERDR_ENV:-}" = 1 || test -n "${HC_TERMINAL_ID:-}"; } && echo herdr
+test -n "${CLAUDE_JOB_DIR:-}" && echo background
 ```
+
+`background` means jaira started you without Herdr, as a background session of
+Claude Code: take 1 below as well, whatever the first line said. `run-lane.sh`
+then starts the agent as a background session too, and every "tab" below is
+that session: a person opens it with `claude attach <id>`.
 
 The scripts are the dispatcher's, not copies: `jaira roles install` writes
 every role into one skills directory, so from this file they are

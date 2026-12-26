@@ -313,7 +313,16 @@ under that name; `$HERDR_BIN_PATH` names it. A dispatcher in a tab outlives you:
 the human can kill your session, start a new teamlead, and the work is still
 running — which is the whole reason the board exists.
 
-Without Herdr, start it as a subagent instead — "the worker skill" in place of
+Without Herdr, `jaira worker start <ticket-id>` starts the worker as a
+background session of Claude Code, and with `--lane dispatch` the dispatcher:
+same worktree, model and parent, and it outlives you like a tab. `jaira worker
+ls` says how each one is doing — in Herdr too — `jaira worker logs <id>` shows
+its last lines, and `jaira worker stop <id>` ends it. `dialog` there is a
+person's to answer: tell them `claude attach <id>`, never answer it. When the
+start is refused because nobody trusted the folder, that is the person's as
+well.
+
+Only where that cannot start (no `claude` on PATH), start it as a subagent — "the worker skill" in place of
 "the dispatcher skill" when the setting says `worker`:
 
 ```

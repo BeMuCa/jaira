@@ -177,6 +177,18 @@ fi
 # A herdr that does not answer cannot tell a closed tab from an open one; read
 # as closed, it would cost the worktree and the record of a tab still open.
 herdr_up=""; "$herdr" tab list >/dev/null 2>&1 && herdr_up=1
+# A record whose pane is bg-<id> is a background session of Claude Code, which
+# claude-bg.sh answers for. 'ask_for <pane>' points $herdr at whoever has that
+# pane, and fails when that one does not answer.
+own_herdr="$herdr"; bg_up=""
+ask_for() {
+  case "$1" in
+    bg-*) herdr="$here/claude-bg.sh"
+          if [ -z "$bg_up" ]; then bg_up=no; "$herdr" tab list >/dev/null 2>&1 && bg_up=yes; fi
+          [ "$bg_up" = yes ] ;;
+    *)    herdr="$own_herdr"; [ -n "$herdr_up" ] ;;
+  esac
+}
 
 field() { sed -n "s/^$1=//p" "$2" | head -1; }
 
@@ -222,27 +234,26 @@ hget() {
 # close-tab.sh --reap holds the rule when it closes: once the ticket is done or
 # filed away, or the park is older than the cache window. Asked before any
 # forge: a parked tab is closed whether or not a pull request exists.
-if [ -n "$herdr_up" ]; then
-  for f in "$panes"/*; do
-    [ -f "$f" ] || continue
-    if ! grep -q '^parked=' "$f"; then
-      # One that waits for an answer; asked=gone is a tab already closed.
-      case "$(field lane "$f")" in worker|dispatch) ;; *) continue ;; esac
-      [ "$(field asked "$f")" != gone ] || continue
-      w="$(field worktree "$f")"
-      [ -d "$w" ] || continue
-      [ -n "$(jaira -C "$w" show "$(field ticket "$f")" --json 2>/dev/null | jaira json get question --default "" 2>/dev/null || true)" ] || continue
-    fi
-    pane="$(field pane "$f")"
-    [ "$pane" != "${HERDR_PANE_ID:-${HC_TERMINAL_ID:-}}" ] || continue
+for f in "$panes"/*; do
+  [ -f "$f" ] || continue
+  ask_for "$(field pane "$f")" || continue
+  if ! grep -q '^parked=' "$f"; then
+    # One that waits for an answer; asked=gone is a tab already closed.
+    case "$(field lane "$f")" in worker|dispatch) ;; *) continue ;; esac
+    [ "$(field asked "$f")" != gone ] || continue
     w="$(field worktree "$f")"
-    [ -d "$w" ] || w="$root"
-    # close-tab.sh would read the ticket off the board of the repository around
-    # the folder, and cannot tell what the worker left there.
-    if ! worktree_of "$w"; then echo "kept $(field ticket "$f"): $why"; continue; fi
-    "$here/close-tab.sh" ${dry:+--dry-run} --reap --pane "$pane" "$(field ticket "$f")" "$w" || true
-  done
-fi
+    [ -d "$w" ] || continue
+    [ -n "$(jaira -C "$w" show "$(field ticket "$f")" --json 2>/dev/null | jaira json get question --default "" 2>/dev/null || true)" ] || continue
+  fi
+  pane="$(field pane "$f")"
+  [ "$pane" != "${HERDR_PANE_ID:-${HC_TERMINAL_ID:-}}" ] || continue
+  w="$(field worktree "$f")"
+  [ -d "$w" ] || w="$root"
+  # close-tab.sh would read the ticket off the board of the repository around
+  # the folder, and cannot tell what the worker left there.
+  if ! worktree_of "$w"; then echo "kept $(field ticket "$f"): $why"; continue; fi
+  "$here/close-tab.sh" ${dry:+--dry-run} --reap --pane "$pane" "$(field ticket "$f")" "$w" || true
+done
 # Physical paths throughout: on macOS the temp directory is a symlink, and git
 # reports the resolved path where cd keeps the one it was given.
 # Seconds a .jaira/worktree-teardown may run before it counts as failed.
@@ -738,7 +749,9 @@ for t in $tickets; do
     done
   fi
   if [ -n "$dirty" ]; then echo "kept $t: ${dirty% }"; continue; fi
-  if [ -z "$herdr_up" ]; then echo "kept $t: herdr not reachable ($herdr)"; continue; fi
+  mute=""
+  for f in "${recs[@]}"; do ask_for "$(field pane "$f")" || { mute="$herdr"; break; }; done
+  if [ -n "$mute" ]; then echo "kept $t: herdr not reachable ($mute)"; continue; fi
 
   # What .jaira/worktree-setup built for a worktree — a container stack, its
   # ports and volumes — .jaira/worktree-teardown takes down again, called with
@@ -784,6 +797,7 @@ for t in $tickets; do
     pane="$(field pane "$f")"; lane="$(field lane "$f")"
     if [ "$pane" = "${HERDR_PANE_ID:-${HC_TERMINAL_ID:-}}" ]; then continue; fi
     gone+=("$f")
+    ask_for "$pane" || true # answered a moment ago, above
     # The person may have closed the tab already; that is the job done. A
     # record outlives its tab by days, and herdr hands its ids out again after
     # a restart: a tab not labelled as spawn.sh labelled ours is somebody
