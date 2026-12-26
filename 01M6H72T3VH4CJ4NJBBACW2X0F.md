@@ -23,7 +23,7 @@ related: []
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T13:39:20Z
+updated-at: 2026-12-26T13:39:23Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -49,6 +49,8 @@ claimed-at: 2026-12-26T13:36:14Z
 ## Plan
 
 <Steps, in order — filled in by the pre-process step, or by you.>
+
+- [ ] createTicket and the field change of 'jaira set' become functions the page can call; CLI output unchanged
 
 ## Progress
 - **2026-12-26 13:35 · Sascha** — Sascha took this ticket over from Berk
