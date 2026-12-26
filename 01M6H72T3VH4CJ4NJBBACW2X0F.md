@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:56:52Z
+updated-at: 2026-12-26T15:56:55Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
@@ -185,3 +185,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 15:43 · Sascha** — testing: note: edge: the three bughunt findings at 2aad9bde2 are no blockers and start no round: a template naming a board that does not exist takes the assignee choice off the page too (fix: the form answers without a lane then); an item's further line, or a hint's, that starts with # ends it too early. Nothing is lost in any of them
 - **2026-12-26 15:43 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:43 · Sascha** — waiting: second review (new agent in its own tab, run-lane.sh) since 15:43
+- **2026-12-26 15:56 · Sascha** — second review ran at 2aad9bde2: affected tests of core/ticket, core/web, core/gitref, core/outbox, core/refsync, internal/cli (by name filter) and both always-checks green; 139 page tests green; dist equals a fresh build; 17 tickets with odd goals (---, quotes, #, 80 KB) created and reassigned over the API of a scratch board, read back unchanged. Not looked at: the page in a real browser
