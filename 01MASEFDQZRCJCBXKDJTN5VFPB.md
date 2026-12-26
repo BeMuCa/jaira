@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:07:42Z
+updated-at: 2026-12-26T16:08:28Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -69,3 +69,4 @@ review-gaps: "none removed; searched for a storage, media-query or toggle helper
 - **2026-12-26 16:07 · Sascha** — critique: read the whole diff, no finding. Left alone: a controlled button instead of the native details EpicList uses, because the toggle event of details also fires when the page opens it and would then be kept as the person's choice.
 - **2026-12-26 16:07 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:07 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:08 · Sascha** — testing: note: edge: two browser tabs on the same project each keep their own list of open lanes, the last tap wins after a reload; example: todo opened in one, review in the other, only one is open after a reload. Nothing on the board is touched
