@@ -231,7 +231,7 @@ func replaceMarker(line string, st State) string {
 // the end of the file is not the same thing — a checkbox only counts inside its
 // heading, and the end of the file is usually some other section.
 func AddItem(body string, sec Section, text string) (string, error) {
-	text = strings.TrimSpace(text)
+	text = strings.TrimSpace(toLF(text))
 	if text == "" {
 		return "", fmt.Errorf("an empty checklist item says nothing; give it text")
 	}

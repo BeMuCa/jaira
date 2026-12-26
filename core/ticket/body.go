@@ -88,7 +88,7 @@ const NoteHeading = "## Progress"
 // happened — and two copies of "where does a note go" would eventually disagree
 // about the answer.
 func AppendNote(d *Doc, text string, now time.Time, who string) error {
-	text = strings.TrimSpace(text)
+	text = strings.TrimSpace(toLF(text))
 	if text == "" {
 		return errors.New("ticket: a note with no text records nothing")
 	}
