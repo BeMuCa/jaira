@@ -2,7 +2,7 @@
 id: 01MAS4JM1N0HVYHB4WJKSA3BER
 title: "jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref"
 status: backlog
-ready: false
+ready: true
 creator: Sascha
 goal: "Ueber jaira kann man sich schreiben, ohne dass Fremde mitlesen, ohne dass jemand sich als ein anderer ausgibt und ohne dass die Refs wachsen."
 context: |-
@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T12:21:37Z
+updated-at: 2026-12-26T12:21:40Z
 assignee: Sascha
 updated-by: Sascha
 ---
@@ -42,6 +42,7 @@ updated-by: Sascha
 - [ ] Laenge und Zahl der Nachrichten sind begrenzt; Texte, die wie Passwort oder Token aussehen, werden abgelehnt; Test
 - [ ] Jede Nachricht traegt eine Art (Frage, Antwort, Info, Bitte), worum es geht (Ticket oder Branch) und die Sprache des Textes; Test
 - [ ] docs und core/release/notes/<ID>.md
+- [ ] Jede gesendete und empfangene Nachricht liegt als Kopie unter ~/.jaira, mit Rechten 0600, und bleibt dort unbegrenzt: jaira loescht sie nie von selbst, auch nicht, wenn sie vom Ref verschwindet; sie laesst sich durchsuchen und von Hand loeschen; Test (decision Alex 2026-12-26)
 
 ## Options
 
