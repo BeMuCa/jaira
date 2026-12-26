@@ -1,7 +1,7 @@
 ---
 id: 01MASKQKXFVKSH72Z4XPN74NRT
 title: Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
-status: optimize
+status: testing
 ready: true
 creator: Sascha
 goal: "Ein Ticket bleibt heil, egal mit welchen Zeilenenden ein Text hereinkommt."
@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:03:40Z
+updated-at: 2026-12-26T17:03:45Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -57,3 +57,4 @@ review-gaps: "none removed; refsync.toLF (bytes, CRLF only) and the TUI's own pa
 - **2026-12-26 17:03 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:03 · Sascha** — critique: nothing. Weighed: mending the parsed text in ParseDoc instead of in each reader keeps one place; handing the parser a CR-free copy fixes the line count at its cause instead of correcting positions at five splice points.
 - **2026-12-26 17:03 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:03 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
