@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T18:13:48Z
+updated-at: 2026-12-26T18:13:51Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1081171
@@ -120,3 +120,4 @@ review-check: |-
 - **2026-12-26 17:58 · Sascha** — waiting: affected tests since 17:58
 - **2026-12-26 18:06 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 18:06 · Sascha** — waiting: review round 2 (own tab) since 18:06
+- **2026-12-26 18:13 · Sascha** — review: ran go test on core/ticket, core/merge, core/refsync, core/release, core/epic, core/milestone, internal/wintrap, the role test and the matching internal/cli tests: all green. By hand: a ticket written by a build of 73c37cffa with CRs took set, note, dod and tag without loss; a CRLF file too. The whole suite was not run.
