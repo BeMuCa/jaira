@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T18:01:44Z
+updated-at: 2026-12-26T18:03:05Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1124295
@@ -121,3 +121,4 @@ core/web/phone.go:18 errPhoneOnly sagt 'decides about tickets', der Pfad schreib
 - **2026-12-26 18:00 · Sascha** — review: done at 4d07cdab4
 - **2026-12-26 18:00 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-26 18:01 · Sascha** — report: registriertes Handy legt Tickets an und aendert den Assignee, unterschrieben, ohne Cockpit (POST /api/changes); Entwurf bleibt im Browser | signoff, context 315k of 1000k, cache warm 60 min | offen: DoD 5 am iPhone (https://claude.ai/artifact/F6aKs8bHgJeeNAJtsSMTcS); whole suite: not run yet; master ist weiter, Merge ohne Konflikt; Branch auf origin gepusht; AGENTS.md/CLAUDE.md im Worktree hat jaira 0.7.1 umgeschrieben, nicht committet
+- **2026-12-26 18:03 · Sascha** — bughunt: change: core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte:58 (fit) with :84 (the emptying after a success) - edge, not a blocker - class: the busy guard only holds in the tab that sends; anything another tab of the project does to the shared draft by itself during the send still makes the sent form read as not sent; example: tab A sends a ticket with the tag foo, tab B holds the same draft and is looked at when /api/form no longer offers foo: B is not busy, its fit() drops the tag and stores the draft, A takes that over, and after 'is created' the title still stands in both tabs. Pressed again on the computer itself that is a second ticket; from a phone the used number should refuse it (by reading). Needs two tabs and a tag or person vanishing within one send (up to 60 s), so very rare; ran: node on the real draft.ts with two keepers on one store (tag offered: emptied; tag gone: not emptied); the Svelte wiring by reading only
