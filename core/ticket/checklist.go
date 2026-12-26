@@ -304,6 +304,34 @@ func itemEnd(lines []string, n int) int {
 	return end
 }
 
+// placeholderEnd is the line behind the placeholder that starts at line n, n when
+// the item there is none. A placeholder is one <...> and nothing else, closed at
+// the end of a line; what is indented below explains it and goes with it.
+func placeholderEnd(lines []string, n int) int {
+	it, _ := parseCheckbox(strings.TrimSpace(lines[n]))
+	text, ok := strings.CutPrefix(it.Text, "<")
+	if !ok {
+		return n
+	}
+	end := itemEnd(lines, n)
+	for i := n; i < end; i++ {
+		if i > n {
+			text = strings.TrimSpace(lines[i])
+		}
+		k := strings.IndexAny(text, "<>")
+		if k < 0 {
+			continue
+		}
+		if text[k:] != ">" {
+			return n
+		}
+		for i++; i < end && (strings.TrimSpace(lines[i]) == "" || lines[i][0] == ' ' || lines[i][0] == '\t'); i++ {
+		}
+		return i
+	}
+	return n
+}
+
 // FillItems puts texts into a section of a template's body: in the place of its
 // placeholder items ("- [ ] <criterion>"), and behind the items it really
 // demands. The placeholders stay where there is nothing to put.
@@ -314,10 +342,7 @@ func FillItems(body string, sec Section, texts []string) (string, error) {
 	lines := strings.Split(body, "\n")
 	at := -1
 	for _, n := range slices.Backward(checklistLineIndexes(lines, sec)) {
-		end := itemEnd(lines, n)
-		it, _ := parseCheckbox(strings.TrimSpace(lines[n]))
-		last := strings.TrimSpace(lines[end-1])
-		if strings.HasPrefix(it.Text, "<") && strings.HasSuffix(last, ">") {
+		if end := placeholderEnd(lines, n); end > n {
 			lines = slices.Delete(lines, n, end)
 			at = n
 		}
