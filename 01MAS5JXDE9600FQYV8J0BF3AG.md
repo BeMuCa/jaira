@@ -27,7 +27,7 @@ commits:
   - c4c830aa310c679d4d9804c854aa5ab2c67f1f5e
   - 47e4703b4651a5ee7bbfe808b982bfb700b348fc
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T17:07:35Z
+updated-at: 2026-12-26T17:07:41Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2173162
@@ -172,3 +172,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 17:04 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:06 · Sascha** — report: jaira worker start|ls|logs|stop, starting in Herdr or as claude --bg through spawn.sh; reviewed twice, accept; four bug hunts, the last without findings | signoff, context 173k of 1000k, cache warm 60 min | open for a person: acceptance https://claude.ai/artifact/GyapTaxox7GwMVRfz3HQnq ; the late claude in Herdr (close its tab, or let it count as running for a while); whole suite: not run yet; branch not pushed; PSQ1H5 filed (no lanes in a repository whose path has glob characters)
 - **2026-12-26 17:07 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
+- **2026-12-26 17:07 · Sascha** — Offene Kante (spaet startendes claude in Herdr, internal/cli/workers.go:161): so angenommen, Teamlead 2026-12-26. Sie kommt als Punkt in MXTWXJ: der Tab gilt nach dem Start eine Weile als laufend.
