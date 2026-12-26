@@ -19,11 +19,11 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:10:29Z
+updated-at: 2026-12-26T14:13:24Z
 assignee: Sascha
 updated-by: Sascha
-claimed-by: NVV6MG-2497230
-claimed-at: 2026-12-26T13:41:40Z
+claimed-by: NVV6MG-3137136
+claimed-at: 2026-12-26T14:13:24Z
 executed-by: opus-5-6 medium
 outcome-what: "The hint to run 'jaira update' is given once per local day for all worktrees of a repository; --json, --background and --dry-run neither print nor use it up."
 outcome-why: "Every new worktree lacks the stamp, so nearly every agent got the line on every command and passed it on."
