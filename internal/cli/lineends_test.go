@@ -1,0 +1,111 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+func boardHere(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	s, err := ticket.At(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// A text with Windows line ends is stored with LF by every way in.
+func TestEveryWayInStoresLF(t *testing.T) {
+	for name, eol := range map[string]string{"CRLF": "\r\n", "CR": "\r"} {
+		t.Run(name, func(t *testing.T) {
+			dir := boardHere(t)
+			text, want := "one"+eol+"two", "one\ntwo"
+			id := jsonOf(t, dir, "create", "T", "--goal", text, "--context", text, "--dod", text, "--assignee", "al")["id"].(string)
+			file := ticketFiles(t, dir)[0]
+			check := func(step string) {
+				t.Helper()
+				raw, err := os.ReadFile(file)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if strings.Contains(string(raw), "\r") {
+					t.Errorf("after %s a carriage return is left:\n%q", step, raw)
+				}
+				if got := jsonOf(t, dir, "show", id); got["goal"] != want || got["context"] != want {
+					t.Errorf("after %s goal = %q, context = %q", step, got["goal"], got["context"])
+				}
+			}
+			check("create")
+			for _, args := range [][]string{
+				{"set", id, "goal=" + text, "context=" + text},
+				{"note", id, text},
+				{"dod", id, "--add", text},
+				{"dod", id, "1", "--text", text},
+				{"set", id, "assignee=berk"},
+			} {
+				if out, err := runCLI(t, dir, args...); err != nil {
+					t.Fatalf("%q: %v\n%s", args, err, out)
+				}
+				check(args[0])
+			}
+		})
+	}
+}
+
+func TestThePageStoresLF(t *testing.T) {
+	for name, eol := range map[string]string{"CRLF": "\r\n", "CR": "\r"} {
+		t.Run(name, func(t *testing.T) {
+			ada, _ := twoBoards(t)
+			_, h := pageOn(t, ada)
+			body, err := json.Marshal(map[string]any{"title": "T", "goal": "one" + eol + "two", "context": "a" + eol + "b", "dod": []string{"d"}, "assignee": "grace"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := createOn(t, h, string(body))
+			raw := gitOut(t, ada, "show", gitref.RefName(c.ID)+":"+c.ID+".md")
+			if strings.Contains(raw, "\r") {
+				t.Errorf("a carriage return is left:\n%q", raw)
+			}
+			if w := webDo(t, h, "PATCH", "/api/tickets/"+c.ID, `{"assignee":"ada","was":"grace"}`); w.Code != 200 {
+				t.Fatalf("assignee: %d %s", w.Code, w.Body)
+			}
+			got := jsonOf(t, ada, "show", c.ID)
+			if got["goal"] != "one\ntwo" || got["context"] != "a\nb" || got["assignee"] != "ada" {
+				t.Errorf("goal = %q, context = %q, assignee = %q", got["goal"], got["context"], got["assignee"])
+			}
+		})
+	}
+}
+
+// A ticket an older jaira wrote with carriage returns can be read and changed.
+func TestATicketWithCarriageReturnsCanBeChanged(t *testing.T) {
+	dir := boardHere(t)
+	id := jsonOf(t, dir, "create", "T", "--goal", "GOAL", "--context", "CONTEXT", "--dod", "d", "--assignee", "al")["id"].(string)
+	file := ticketFiles(t, dir)[0]
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := strings.NewReplacer("GOAL", "\"one\r\\ntwo\"", "CONTEXT", "a\rb").Replace(string(raw))
+	if err := os.WriteFile(file, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"note", id, "n"}, {"set", id, "assignee=berk"}, {"dod", id, "1", "--done", "--proof", "p"}} {
+		if out, err := runCLI(t, dir, args...); err != nil {
+			t.Fatalf("%q: %v\n%s", args, err, out)
+		}
+	}
+	got := jsonOf(t, dir, "show", id)
+	if got["goal"] != "one\ntwo" || got["context"] != "a\nb" || got["assignee"] != "berk" {
+		t.Errorf("goal = %q, context = %q, assignee = %q", got["goal"], got["context"], got["assignee"])
+	}
+}

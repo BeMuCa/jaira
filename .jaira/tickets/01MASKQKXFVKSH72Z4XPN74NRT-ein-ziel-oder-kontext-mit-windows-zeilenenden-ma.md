@@ -1,0 +1,55 @@
+---
+id: 01MASKQKXFVKSH72Z4XPN74NRT
+title: Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
+status: critique
+ready: true
+creator: Sascha
+goal: "Ein Ticket bleibt heil, egal mit welchen Zeilenenden ein Text hereinkommt."
+context: |-
+  Heute wird ein Ziel oder Kontext mit CRLF so geschrieben, wie es kommt. Jede spaetere Aenderung des Tickets scheitert dann oder schreibt in die falsche Zeile; gesehen: 'jaira pull' hinterliess 'assignee: ad2026-12-26T15:16:30Z'.
+  Stelle: core/ticket/frontmatter.go:319 und 717.
+  Schon in 0.7.1 so. Gefunden bei der Pruefung von CW2X0F; das Formular dort loest es nicht aus, 'jaira create --goal' und ein direkter POST schon.
+definition-of-done: "Texte mit CRLF oder einzelnem CR werden beim Schreiben auf LF gebracht; Test ueber create, set, note und den Web-Weg"
+tags:
+  - cli
+blocked-by: []
+related:
+  - 01M6H72T3VH4CJ4NJBBACW2X0F
+commits: []
+created-at: 2026-12-26T16:42:51Z
+updated-at: 2026-12-26T17:03:02Z
+assignee: Sascha
+updated-by: Sascha
+claimed-by: NVV6MG-3215563
+claimed-at: 2026-12-26T16:57:59Z
+outcome-what: "Every text put into a ticket is stored with LF; entries already written with a CR are mended on read; the YAML parser never sees a CR, so its line numbers fit the file."
+outcome-why: "A CR inside a value ends the line for YAML: the next write then hit another field or was refused."
+outcome-resolves: "create, set, note, dod and the page store LF; an old ticket with CRs reads and changes without loss. Checked: unusual input (CRLF, CR, mixed, quotes, comments, CRLF files); concurrency and permissions untouched, writes go through the same lock; error paths: a refused write leaves the file as it was."
+executed-by: opus-5-6 medium
+---
+
+# Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
+
+## Definition of Done
+
+- [x] Texte mit CRLF oder einzelnem CR werden beim Schreiben auf LF gebracht; Test ueber create, set, note und den Web-Weg
+  proof: toLF in core/ticket/frontmatter.go, used by SetScalar, NewDoc, renderList, AppendNote, AddItem; TestEveryLineEndIsStoredAsLF (core/ticket/lineends_test.go), TestEveryWayInStoresLF (create, set, note, dod) and TestThePageStoresLF (internal/cli/lineends_test.go)
+- [x] Ein schon so geschriebenes Ticket laesst sich lesen und aendern, ohne dass etwas verloren geht; Test
+  proof: repairCR and Fields in core/ticket/frontmatter.go; TestATicketWrittenWithCarriageReturnsIsMended, TestAFileWithCRLFIsChangedInPlace, TestOtherCarriageReturnsStay (core/ticket/lineends_test.go), TestATicketWithCarriageReturnsCanBeChanged (internal/cli/lineends_test.go)
+- [x] Release-Notiz unter core/release/notes/<ID>.md
+  proof: core/release/notes/N74NRT.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+- **2026-12-26 16:58 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
+- **2026-12-26 17:00 · Sascha** — decisions (worker, none left for the person): 1. set already turned CR into LF (SetScalar, DF0YD6); create (NewDoc), notes, checklist items and lists did not - one helper toLF for all of them. 2. A ticket already written with a CR inside a value is mended when it is read (repairCR in ParseDoc), so the next write stores it clean; only top-level key lines change, a file with CRLF line ends keeps them. 3. A ticket whose next write already landed on the wrong line ('updated-atberk') has lost that text; nothing can bring it back. 4. AGENTS.md and CLAUDE.md in the worktree were rewritten by the installed jaira 0.7.1 on pull/claim; not part of this ticket, not committed.
+- **2026-12-26 17:02 · Sascha** — Found while testing: the YAML parser also miscounts lines in a file saved with CRLF that has a comment in its head, so a write hit another field ('updated-atberk'). Same fault, so fixed here at the cause: Fields hands the parser a copy without CR. Still refused, not damaged, as with LF: 'set' on a field somebody wrote by hand as a quoted value over several lines.
+- **2026-12-26 17:03 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
