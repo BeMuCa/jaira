@@ -1,7 +1,7 @@
 ---
 id: 01M6H72T3VH4CJ4NJBBACW2X0F
 title: jaira web legt Tickets an und setzt den Assignee
-status: critique
+status: optimize
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:37:04Z
+updated-at: 2026-12-26T15:37:10Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
@@ -177,3 +177,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 15:28 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:36 · Sascha** — round 6: closed exactly the review's four fix-now notes: noRefReason has a case for ErrDenied (TestCreateSaysTheRemoteDeniedIt); Form names the lane of the template's board (TestTheFormNamesTheLaneOfTheTemplatesBoard); AddItem goes behind a hint of several lines (hintEnd) and indents an item's further lines (TestAddItemKeepsOrderAndHint)
 - **2026-12-26 15:37 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:37 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
