@@ -22,9 +22,13 @@ export function recall(project: string, storage = () => localStorage): Kept {
   }
 }
 
-// Each is written alone, so choosing a view leaves the lanes another tab kept.
+// Only what was tapped is written, over what the storage holds by now: another
+// tab may have kept lanes since this one read them.
 export const keepView = (view: View, storage = () => localStorage) => write(VIEW, view, storage);
-export const keepOpen = (project: string, open: string[], storage = () => localStorage) => write(openKey(project), JSON.stringify(open), storage);
+export function keepLane(project: string, id: string, isOpen: boolean, storage = () => localStorage) {
+  const others = recall(project, storage).open.filter((x) => x !== id);
+  write(openKey(project), JSON.stringify(isOpen ? [...others, id] : others), storage);
+}
 
 function write(key: string, value: string, storage: () => Storage) {
   try {

@@ -6,7 +6,7 @@
   import { BoardCard, type Ticket } from '@/entities/ticket';
   import { Button } from '@/shared/ui/button';
   import { columns } from '../model/columns';
-  import { keepOpen, keepView, recall, toggled, type View } from '../model/view';
+  import { keepLane, keepView, recall, toggled, type View } from '../model/view';
 
   let { project, lanes, tickets, filter, onopen }: {
     // The key the open lanes are kept under.
@@ -42,7 +42,7 @@
       return;
     }
     kept = { ...kept, open: toggled(kept.open, id) };
-    keepOpen(project, kept.open);
+    keepLane(project, id, kept.open.includes(id));
   }
 
   const cols = $derived(columns(lanes, tickets));
