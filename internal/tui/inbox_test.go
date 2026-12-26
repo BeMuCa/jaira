@@ -860,8 +860,8 @@ func TestTheChatSendsAReplyAndEscStepsBackOut(t *testing.T) {
 	}
 	typeText(m, "thanks, I look at qxmNC nowZ")
 	pressKey(m, "backspace")
-	if m.chatInput != "thanks, I look at qxmNC now" || m.mode != modeComms || m.commsTab != commsChat {
-		t.Fatalf("typed keys were taken as commands: input %q, mode %v, tab %v", m.chatInput, m.mode, m.commsTab)
+	if m.chatInput() != "thanks, I look at qxmNC now" || m.mode != modeComms || m.commsTab != commsChat {
+		t.Fatalf("typed keys were taken as commands: input %q, mode %v, tab %v", m.chatInput(), m.mode, m.commsTab)
 	}
 	if out := stripANSI(m.render()); !strings.Contains(out, "> thanks, I look at qxmNC now_") {
 		t.Errorf("the line being written is not shown:\n%s", out)
@@ -879,8 +879,8 @@ func TestTheChatSendsAReplyAndEscStepsBackOut(t *testing.T) {
 	if len(got) != 2 || got[1].Text != "thanks, I look at qxmNC now" || got[1].Out || got[1].From != "ada" {
 		t.Fatalf("grace's side of the conversation: %+v, want the reply from ada", got)
 	}
-	if m.chatInput != "" || len(m.chatLines) != 2 || !m.chatLines[1].Out {
-		t.Errorf("after the send: input %q, lines %+v; want an empty line and the reply shown", m.chatInput, m.chatLines)
+	if m.chatInput() != "" || len(m.chatLines) != 2 || !m.chatLines[1].Out {
+		t.Errorf("after the send: input %q, lines %+v; want an empty line and the reply shown", m.chatInput(), m.chatLines)
 	}
 	press(m, "esc")
 	if m.chatFocus != chatConversation || m.mode != modeComms {
@@ -900,11 +900,63 @@ func TestTheChatSendsAReplyAndEscStepsBackOut(t *testing.T) {
 func TestAFailedSendKeepsTheLine(t *testing.T) {
 	m := newInboxModel(t, 120, 35)
 	m.mode, m.commsTab, m.chatFocus = modeComms, commsChat, chatTyping
-	m.chatPartners, m.chatInput = []string{inbox.Slug("grace")}, "hello"
+	m.chatPartners = []string{inbox.Slug("grace")}
 	m.chatSending = true
-	m.Update(chatSentMsg{err: fmt.Errorf("no remote\x1b[31m")})
-	if m.chatInput != "hello" || m.chatSending || !strings.Contains(m.chatStatus, "not sent: no remote") || strings.Contains(m.chatStatus, "\x1b") {
-		t.Errorf("after a failed send: input %q sending %v status %q", m.chatInput, m.chatSending, m.chatStatus)
+	m.Update(chatSentMsg{slug: inbox.Slug("grace"), to: "grace", text: "hello", err: fmt.Errorf("no remote\x1b[31m")})
+	if m.chatInput() != "hello" || m.chatSending || !strings.Contains(m.chatStatus, "not sent: no remote") || strings.Contains(m.chatStatus, "\x1b") {
+		t.Errorf("after a failed send: input %q sending %v status %q", m.chatInput(), m.chatSending, m.chatStatus)
+	}
+}
+
+// What is written to a person is theirs: it waits in the chat with them wherever
+// the reader is when the send fails, also under a new name, and never shows in
+// somebody else's line.
+func TestAnUnsentTextStaysWithItsPerson(t *testing.T) {
+	bob, grace := inbox.Slug("bob"), inbox.Slug("grace")
+	for name, c := range map[string]struct {
+		away func(m *Model)
+		slug string
+	}{
+		"in the chat":           {func(m *Model) {}, bob},
+		"with another person":   {func(m *Model) { m.chatFocus, m.chatIdx = chatPeople, 1 }, bob},
+		"on the other tab":      {func(m *Model) { m.showCommsTab(commsNotification) }, bob},
+		"Comms closed":          {func(m *Model) { m.mode = modeBoard }, bob},
+		"Comms opened again":    {func(m *Model) { m.mode = modeBoard; m.openComms(); m.commsTab = commsChat }, bob},
+		"bob is robert now":     {func(m *Model) { boardPeople.Store(people.Parse([]byte("robert: bob\n"))) }, inbox.Slug("robert")},
+		"bob is off the people": {func(m *Model) { boardPeople.Store(&people.List{}) }, bob},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := newInboxModel(t, 120, 35)
+			before := boardPeople.Load()
+			t.Cleanup(func() { boardPeople.Store(before) })
+			m.mode, m.commsTab, m.chatFocus = modeComms, commsChat, chatTyping
+			m.chatPartners = []string{bob, grace}
+			m.setChatInput("typed on")
+			m.chatSending = true
+			c.away(m)
+			m.chatPartners = []string{c.slug, grace}
+			m.Update(chatSentMsg{slug: bob, to: "bob", text: "first", err: fmt.Errorf("inbox full")})
+			hidden := m.mode != modeComms || m.commsTab != commsChat
+			if other := m.chatIdx == 1; (other || hidden) && !strings.Contains(m.chatStatus, "not sent to bob: inbox full") {
+				t.Errorf("status %q does not say to whom", m.chatStatus)
+			}
+			if hidden && !strings.Contains(m.flashLine(), "not sent to bob") {
+				t.Errorf("the board says %q", m.flashLine())
+			}
+			m.chatIdx = 1
+			if got := m.chatInput(); got != "" {
+				t.Errorf("grace's line is %q", got)
+			}
+			m.chatIdx = 0
+			if got := m.chatInput(); !strings.Contains(got, "first") {
+				t.Errorf("bob's line is %q, want the text back", got)
+			}
+			m.loadChat() // no mail in this fixture: it only renames
+			m.chatPartners = []string{c.slug, grace}
+			if got := m.chatInput(); c.slug == bob && got != "first typed on" {
+				t.Errorf("bob's line is %q, want what was typed on as well", got)
+			}
+		})
 	}
 }
 
@@ -980,12 +1032,13 @@ func TestTheChatKeepsItsPersonWhileTheListChanges(t *testing.T) {
 	take(t, m.refSync.Mail())
 	press(m, "i")
 	press(m, "C")
-	m.chatFocus, m.chatInput, m.chatSending = chatTyping, "and more", true
+	m.chatFocus, m.chatSending = chatTyping, true
+	m.setChatInput("and more")
 	sendTo(t, bob, me, "hello from bob")
 	take(t, m.refSync.Mail())
 	m.chatSent(chatSentMsg{to: "grace", text: "first"})
-	if len(m.chatPartners) != 2 || m.chatPartners[m.chatIdx] != inbox.Slug("grace") || m.chatInput != "and more" {
-		t.Errorf("partner %d of %q, line %q; want grace and what was typed on", m.chatIdx, m.chatPartners, m.chatInput)
+	if len(m.chatPartners) != 2 || m.chatPartners[m.chatIdx] != inbox.Slug("grace") || m.chatInput() != "and more" {
+		t.Errorf("partner %d of %q, line %q; want grace and what was typed on", m.chatIdx, m.chatPartners, m.chatInput())
 	}
 	row := commsRowText(inbox.Entry{Kind: inbox.Message, ID: "01MAS4JM1N0HVYHB4WJKSA3BER", From: "grace", Text: "look"})
 	if !strings.Contains(row, "grace") || !strings.Contains(row, "look") {

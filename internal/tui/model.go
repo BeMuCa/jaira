@@ -306,7 +306,8 @@ type Model struct {
 	// are the Comms view (i): its tab, the cursor in the notification list,
 	// the cursor in the partner list and the conversation it shows. chatFocus
 	// says where the Chat tab's keys go, chatMsgIdx is the message selected in
-	// the conversation, chatInput what is being written, chatSending that a
+	// the conversation, chatDrafts what is written and not sent, by the slug of
+	// the person it is for, chatSending that a
 	// send is on its way, chatStatus the line about the last send or key, and
 	// chatRefs with chatRefIdx the open list of what a message points at (m).
 	inboxEntries []inbox.Entry
@@ -318,7 +319,7 @@ type Model struct {
 	chatLines    []inbox.ChatLine
 	chatFocus    chatFocus
 	chatMsgIdx   int
-	chatInput    string
+	chatDrafts   map[string]chatDraft
 	chatSending  bool
 	chatStatus   string
 	chatRefs     []chatRef
@@ -1406,7 +1407,7 @@ func (m *Model) insertText(text string) {
 
 	case modeComms:
 		if m.commsTab == commsChat && m.chatFocus == chatTyping {
-			m.chatInput += foldToOneLine(text)
+			m.setChatInput(m.chatInput() + foldToOneLine(text))
 		}
 	}
 }

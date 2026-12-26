@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"filippo.io/age"
+
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // Mail is one message. All of it travels encrypted.
@@ -94,12 +96,17 @@ func lineKey(line []byte, to, from string) string {
 }
 
 // parsePlain reads a line jaira 0.7.2 and older wrote: a message in plain text.
+// Anybody may have written it, so a ticket that is no ticket id is left out.
 func parsePlain(line []byte) (Mail, bool) {
 	var m Mail
 	if len(line) > maxLine || json.Unmarshal(line, &m) != nil || strings.TrimSpace(m.Text) == "" {
 		return Mail{}, false
 	}
-	return Mail{At: m.At, Ticket: m.Ticket, Text: m.Text}, true
+	out := Mail{At: m.At, Text: m.Text}
+	if ticket.ValidID(m.Ticket) {
+		out.Ticket, out.About = m.Ticket, ticket.Handle(m.Ticket)
+	}
+	return out, true
 }
 
 // seal encrypts m to the keys and signs it as this computer.

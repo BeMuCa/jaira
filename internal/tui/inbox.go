@@ -41,8 +41,12 @@ type chatRef struct {
 	label       string
 }
 
+// chatDraft is a message being written to a person, or one whose send failed.
+type chatDraft struct{ to, text string }
+
 // chatSentMsg is the end of a send from the Chat tab.
 type chatSentMsg struct {
+	slug string // whose chat it was written in
 	to   string
 	text string
 	sent inbox.Sent
@@ -105,7 +109,7 @@ func (m *Model) openComms() {
 	m.returnTo = m.mode
 	m.mode = modeComms
 	m.commsTab = commsNotification
-	m.chatFocus, m.chatInput, m.chatStatus, m.chatRefs = chatPeople, "", "", nil
+	m.chatFocus, m.chatStatus, m.chatRefs = chatPeople, "", nil
 	m.loadChat()
 }
 
@@ -181,6 +185,37 @@ func (m *Model) showCommsTab(tab commsTab) {
 	}
 }
 
+// chatWith is the slug of the person the chat is with, "" for nobody.
+func (m *Model) chatWith() string {
+	if m.chatIdx >= len(m.chatPartners) {
+		return ""
+	}
+	return m.chatPartners[m.chatIdx]
+}
+
+// chatInput is what is being written to the person the chat is with.
+func (m *Model) chatInput() string { return m.chatDrafts[m.chatWith()].text }
+
+func (m *Model) setChatInput(text string) {
+	m.setDraft(m.chatWith(), chatDraft{to: chatName(m.chatWith()), text: text})
+}
+
+func (m *Model) setDraft(slug string, d chatDraft) {
+	if m.chatDrafts == nil {
+		m.chatDrafts = map[string]chatDraft{}
+	}
+	m.chatDrafts[slug] = d
+}
+
+// slugToday is the slug the chat with the person called name has now, who had
+// slug before: they may have been renamed since.
+func slugToday(slug, name string) string {
+	if p := boardPeople.Load().Find(name); p != nil {
+		return inbox.Slug(p.Name)
+	}
+	return slug
+}
+
 // keyChatTyping is a key while writing a message: enter sends, esc stops
 // writing and keeps what was written, and the rest is text.
 func (m *Model) keyChatTyping(k tea.KeyPressMsg, s string) tea.Cmd {
@@ -190,8 +225,8 @@ func (m *Model) keyChatTyping(k tea.KeyPressMsg, s string) tea.Cmd {
 	case "enter":
 		return m.sendChat()
 	case "backspace":
-		if r := []rune(m.chatInput); len(r) > 0 {
-			m.chatInput = string(r[:len(r)-1])
+		if r := []rune(m.chatInput()); len(r) > 0 {
+			m.setChatInput(string(r[:len(r)-1]))
 		}
 	default:
 		m.insertText(k.Text)
@@ -208,7 +243,7 @@ func (m *Model) keyChatTyping(k tea.KeyPressMsg, s string) tea.Cmd {
 // while the text is empty or a send is still on its way. The send needs the
 // remote, so it runs off the key and reports back with chatSentMsg.
 func (m *Model) sendChat() tea.Cmd {
-	text := strings.TrimSpace(m.chatInput)
+	text := strings.TrimSpace(m.chatInput())
 	box := m.refSync.Mail()
 	switch {
 	case m.chatSending:
@@ -221,23 +256,34 @@ func (m *Model) sendChat() tea.Cmd {
 		return nil
 	}
 	mail := inbox.Mail{To: chatName(m.chatPartners[m.chatIdx]), Text: text, Ask: inbox.GuessAsk(text), Lang: inbox.GuessLang(text)}
-	store := m.store
-	m.chatSending, m.chatStatus, m.chatInput = true, "sending...", ""
+	store, slug := m.store, m.chatWith()
+	m.chatSending, m.chatStatus = true, "sending..."
+	m.setChatInput("")
 	return func() tea.Msg {
 		mail.About, mail.Ticket = gitrepo.WorkingOn(store)
 		sent, err := box.Send(mail)
-		return chatSentMsg{to: mail.To, text: text, sent: sent, err: err}
+		return chatSentMsg{slug: slug, to: mail.To, text: text, sent: sent, err: err}
 	}
 }
 
 // chatSent is a send coming back. A message that arrived shows in the
-// conversation; the text of one that did not goes back into the line, before
-// whatever was typed meanwhile.
+// conversation; the text of one that did not goes back into the line of the
+// person it was for, before whatever was typed to them meanwhile. Where that
+// line is not on the screen the message names the person.
 func (m *Model) chatSent(msg chatSentMsg) {
 	m.chatSending = false
 	switch {
 	case msg.err != nil:
+		slug := slugToday(msg.slug, msg.to)
+		m.setDraft(slug, chatDraft{to: msg.to, text: strings.TrimSpace(msg.text + " " + m.chatDrafts[slug].text)})
 		m.chatStatus = "not sent: " + inbox.Clean(msg.err.Error())
+		away := m.mode != modeComms || m.commsTab != commsChat
+		if away || slug != m.chatWith() {
+			m.chatStatus = "not sent to " + inbox.Clean(msg.to+": "+msg.err.Error()) + "; the text waits in the chat with them"
+		}
+		if away {
+			m.flash(m.chatStatus)
+		}
 	case len(msg.sent.Unconfirmed) > 0:
 		m.chatStatus = inbox.Clean(fmt.Sprintf("sent, but not to a new key of %s: confirm it with jaira people trust", msg.to))
 	default:
@@ -248,11 +294,6 @@ func (m *Model) chatSent(msg chatSentMsg) {
 	}
 	if msg.err == nil {
 		m.loadChat()
-		return
-	}
-	// Back into the line, but only in the chat it was written in.
-	if m.chatIdx < len(m.chatPartners) && chatName(m.chatPartners[m.chatIdx]) == msg.to {
-		m.chatInput = strings.TrimSpace(msg.text + " " + m.chatInput)
 	}
 }
 
@@ -417,6 +458,12 @@ func (m *Model) loadChat() {
 		return
 	}
 	m.chatPartners = partners
+	for slug, d := range m.chatDrafts {
+		if now := slugToday(slug, d.to); now != slug {
+			delete(m.chatDrafts, slug)
+			m.setDraft(now, chatDraft{to: d.to, text: strings.TrimSpace(d.text + " " + m.chatDrafts[now].text)})
+		}
+	}
 	// The chat stays with its person when the list around them changes: what is
 	// being typed is for them and for nobody else.
 	if i := slices.Index(partners, with); i >= 0 {
@@ -643,9 +690,9 @@ func (m *Model) chatComposer() string {
 		status = "   " + m.chatStatus
 	}
 	room := max(4, w-min(lipgloss.Width(status), w/2))
-	line := "> " + inbox.Clean(m.chatInput) + "_"
+	line := "> " + inbox.Clean(m.chatInput()) + "_"
 	if over := lipgloss.Width(line) - room; over > 0 {
-		r := []rune(inbox.Clean(m.chatInput))
+		r := []rune(inbox.Clean(m.chatInput()))
 		line = "> …" + string(r[min(len(r), over+1):]) + "_"
 	}
 	line = truncate(line, room)

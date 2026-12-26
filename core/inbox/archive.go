@@ -39,6 +39,16 @@ type storedID struct {
 
 func (s Stored) id() storedID { return storedID{s.Key, s.Out} }
 
+// maxUnproven bounds, in bytes, the unproven messages in the copy: anybody who
+// may push can write them, and nothing deletes them here but a person.
+const maxUnproven = 4 << 20
+
+// size is how much of the copy s takes.
+func (s Stored) size() int {
+	line, _ := json.Marshal(s)
+	return len(line) + 1
+}
+
 // readArchive returns every line that parses, deleted ones included.
 func readArchive(home string) ([]Stored, []byte, error) {
 	raw, err := ticket.ReadAtomic(filepath.Join(home, ArchiveFile))

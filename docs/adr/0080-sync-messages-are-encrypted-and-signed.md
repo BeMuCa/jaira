@@ -43,12 +43,13 @@ A signature of our own is needed.
    what the recipient has to do. A machine publishes its key by itself, once per board, when the
    board is opened or `jaira inbox` or `jaira msg` runs, and says so in one line. It does so only
    where the board's refs are shared already; offline it tries again later.
-5. **Bad messages.** A line with a wrong signature, a changed ciphertext or plain text is shown
+5. **Bad messages.** A line with a wrong signature or a changed ciphertext is shown
    as forged, without its content. Comms opens no chat from it.
 6. **Cleaning up.** Every write of an inbox ref is a commit without a parent, so the ref carries
    no history. The recipient's jaira removes a message 7 days after it was acknowledged (`x` in
    Comms, `jaira inbox --ack`); either side removes any message after 28 days. An empty ref is
-   deleted.
+   deleted. A line that is not sealed goes by the same rule; its row stands for it when it is
+   acknowledged.
 7. **Local copy.** Every message sent or received is kept under `~/.jaira`, mode 0600, without
    limit. Only a person deletes there. The chat reads this copy, so it outlives the ref.
 8. **Limits.** At most 4000 characters a message and 100 messages waiting in one inbox ref. A
@@ -61,9 +62,11 @@ A signature of our own is needed.
 - An old message can be pushed again into another repository in which the same two people write
   to each other. It is still a message its sender wrote.
 - jaira 0.7.2 shipped `jaira msg` in plain text. A line it wrote is shown as unproven: the entry
-  has no text, the text goes into the local copy with a mark, and only the recipient's jaira
-  takes the line off the ref. 0.7.2 shows a sealed line as a fixed note to update, from two
-  unsigned fields that the new code never reads.
+  has no text and names the ticket, and the text goes into the local copy with a mark. The line
+  stays on the ref like any other, so it is readable there that long. The copy takes at most 4 MB
+  of unproven text, since anybody who may push can write it; a line that is too long (128 KB) or
+  does not fit is not kept, and the entry says how to read it on the ref. 0.7.2 shows a sealed
+  line as a fixed note to update, from two unsigned fields that the new code never reads.
 - The 28 days are counted by each clone from its own fetches, at most seven days per fetch, so
   that no wrong clock deletes an unread message. A message may therefore stay longer.
 - jaira lists a computer's git name with its key by itself. `jaira people alias` joins such a

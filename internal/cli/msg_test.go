@@ -1,9 +1,14 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/BeMuCa/jaira/core/inbox"
 )
 
 // knowPerson puts name on the board's people list, as a teammate who is already
@@ -226,6 +231,36 @@ func TestMessagesListsSearchesAndDeletes(t *testing.T) {
 	found := list(grace, "LOGIN", "--with", "ada")
 	if len(found) != 1 || found[0]["text"] != "rate limit the login" || found[0]["written_by"] != "human" {
 		t.Fatalf("search found %v", found)
+	}
+	// A message of jaira 0.7.2 says what it is about too, where it is a ticket.
+	file := filepath.Join(grace+"-home", inbox.ArchiveFile)
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var old map[string]any
+	if err := json.Unmarshal(raw[:bytes.IndexByte(raw, '\n')], &old); err != nil {
+		t.Fatal(err)
+	}
+	for _, about := range []string{"SA3BER", ""} {
+		old["key"], old["unproven"], old["kind"], old["about"], old["text"] = "plain:"+about, true, "", about, "old "+about
+		line, err := json.Marshal(old)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw = append(append(raw, line...), '\n')
+	}
+	if err := os.WriteFile(file, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, on(t, grace), "messages", "old"); err != nil ||
+		!strings.Contains(out, "unsigned, about SA3BER: old SA3BER") || !strings.Contains(out, "unsigned: old\n") {
+		t.Errorf("messages in plain text: %v\n%s", err, out)
+	}
+	for _, about := range []string{"SA3BER", ""} {
+		if out, err := runCLI(t, on(t, grace), "messages", "--rm", "plain:"+about); err != nil {
+			t.Fatalf("--rm: %v\n%s", err, out)
+		}
 	}
 	key := found[0]["key"].(string)
 	if out, err := runCLI(t, on(t, grace), "messages", "--rm", key); err != nil {

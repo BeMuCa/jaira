@@ -23,7 +23,8 @@ the ones sent from here and the ones every fetch brought. With words, only the
 messages that contain all of them, in the text, a name or what it is about.
 
 The copy is ~/.jaira/` + inbox.ArchiveFile + `, readable by you alone. jaira never deletes
-from it by itself, also not when a message leaves the remote. --rm <key> deletes
+from it by itself, also not when a message leaves the remote. It takes at most
+4 MB of messages that are not proven. --rm <key> deletes
 one message here; a copy on another computer, and one still on the remote, stay
 as they are, and it does not come back here with the next fetch.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -81,13 +82,15 @@ as they are, and it does not come back here with the next fetch.`,
 					continue
 				}
 				out = append(out, nil)
+				what, about := string(m.Ask), " about "
 				if m.Unproven {
-					fmt.Fprintf(w, "%s  %s  %s -> %s  NOT PROVEN, came in plain text and unsigned: %s\n", m.At.Local().Format("2006-01-02 15:04"), m.Key,
-						inbox.Clean(shownName(m.From)), inbox.Clean(shownName(m.To)), inbox.Clean(m.Text))
-					continue
+					what, about = "NOT PROVEN, came in plain text and unsigned", ", about "
 				}
-				fmt.Fprintf(w, "%s  %s  %s -> %s  %s about %s: %s\n", m.At.Local().Format("2006-01-02 15:04"), m.Key,
-					inbox.Clean(shownName(m.From)), inbox.Clean(shownName(m.To)), m.Ask, inbox.Clean(m.About), inbox.Clean(m.Text))
+				if m.About != "" {
+					what += about + inbox.Clean(m.About)
+				}
+				fmt.Fprintf(w, "%s  %s  %s -> %s  %s: %s\n", m.At.Local().Format("2006-01-02 15:04"), m.Key,
+					inbox.Clean(shownName(m.From)), inbox.Clean(shownName(m.To)), what, inbox.Clean(m.Text))
 			}
 			if g.jsonOut {
 				return emit(w, map[string]any{"messages": out})

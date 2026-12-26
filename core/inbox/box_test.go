@@ -4,6 +4,7 @@ import (
 	"crypto/ed25519"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -725,10 +726,11 @@ func TestAFullInboxRefusesMore(t *testing.T) {
 
 // jaira 0.7.2 writes messages in plain text. Such a message is no proven one, and
 // it is not lost either: not when its sender updates and writes again before the
-// recipient has looked, and not when it leaves the ref.
+// recipient has looked, and not when it leaves the ref. What it is about is told
+// where it is a ticket.
 func TestAPlainMessageOfAnOldJairaIsKeptAsUnproven(t *testing.T) {
 	_, ada, grace := pair(t)
-	old := `{"at":"2026-12-26T10:00:00Z","from":"ada","text":"written by 0.7.2"}`
+	old := `{"at":"2026-12-26T10:00:00Z","from":"ada","ticket":"01MAS4JM1N0HVYHB4WJKSA3BER","text":"written by 0.7.2"}`
 	rewrite(t, ada, func([][]byte) [][]byte { return [][]byte{[]byte(old)} })
 	receive(t, ada)
 	send(t, ada, "grace", "sealed")
@@ -738,19 +740,153 @@ func TestAPlainMessageOfAnOldJairaIsKeptAsUnproven(t *testing.T) {
 	for range 2 {
 		es := receive(t, grace)
 		row := texts(es, Plain)
-		if len(es) != 2 || len(row) != 1 || strings.Contains(row[0], "written by 0.7.2") || !strings.Contains(row[0], "jaira messages --with 'ada'") {
+		if len(es) != 2 || len(row) != 1 || strings.Contains(row[0], "written by 0.7.2") || !strings.Contains(row[0], "jaira messages --with 'ada'") || !strings.Contains(row[0], "about SA3BER") {
 			t.Fatalf("entries %+v, want the sealed message and one row about the plain one without its text", es)
 		}
 	}
-	if n := onRef(t, grace); n != 1 {
-		t.Errorf("%d lines on the ref, want only the sealed one", n)
+	if n := onRef(t, grace); n != 2 {
+		t.Errorf("%d lines on the ref, want both until they are read", n)
 	}
 	h, err := History(grace.Home, grace.Repo.Board())
-	if err != nil || len(h) != 2 || !h[0].Unproven || h[0].Text != "written by 0.7.2" || h[0].From != "ada" || h[1].Unproven {
+	if err != nil || len(h) != 2 || !h[0].Unproven || h[0].Text != "written by 0.7.2" || h[0].From != "ada" || h[0].About != "SA3BER" || h[1].Unproven {
 		t.Errorf("history %+v, %v; want the plain text kept as unproven", h, err)
 	}
 	if c, err := grace.Chat(Slug("ada")); err != nil || len(c) != 1 {
 		t.Errorf("chat %+v, %v; want only the sealed message", c, err)
+	}
+}
+
+// plainLine is a message as 0.7.2 writes it.
+func plainLine(t *testing.T, text, ticket string) []byte {
+	t.Helper()
+	line, err := json.Marshal(map[string]any{"at": time.Now().UTC(), "from": "ada", "ticket": ticket, "text": text})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return line
+}
+
+// A line that is not sealed stays on the ref like a sealed one: every computer of
+// the recipient hears of it, seven days after its row was acknowledged it goes,
+// and one nobody read goes after 28 days. A line that came later stays.
+func TestALineThatIsNotSealedLeavesTheRefLikeAnyOther(t *testing.T) {
+	const day = 24 * time.Hour
+	for name, c := range map[string]struct {
+		line func(t *testing.T, n int) []byte
+		kind Kind
+		kept bool
+	}{
+		"plain": {func(t *testing.T, n int) []byte { return plainLine(t, fmt.Sprintf("text %d", n), "") }, Plain, true},
+		"too long": {func(t *testing.T, n int) []byte {
+			return plainLine(t, strings.Repeat("\"\n", 40_000)+fmt.Sprint(n), "")
+		}, Forged, false},
+		"rubbish": {func(t *testing.T, n int) []byte { return fmt.Appendf(nil, "rubbish %d", n) }, Forged, false},
+	} {
+		for _, read := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s, read %v", name, read), func(t *testing.T) {
+				b, ada, grace := pair(t)
+				second := b.computer("grace2", "grace")
+				start := time.Now().UTC()
+				b.now = start
+				push := func(n int) {
+					rewrite(t, ada, func(l [][]byte) [][]byte { return append(l, c.line(t, n)) })
+				}
+				push(1)
+				push(2)
+				for _, x := range []*Box{grace, second} {
+					es := receive(t, x)
+					if len(es) != 1 || es[0].Kind != c.kind || !strings.HasPrefix(es[0].Text, "2 ") {
+						t.Fatalf("%s has %+v, want one row that counts both lines", x.Home, es)
+					}
+					if !c.kept && !strings.Contains(es[0].Text, "git show 'refs/jaira/inbox/") {
+						t.Errorf("%q does not say where the text is", es[0].Text)
+					}
+					h, err := History(x.Home, x.Repo.Board())
+					if err != nil || (len(h) == 2) != c.kept {
+						t.Errorf("%s keeps %d messages, %v; want both: %v", x.Home, len(h), err, c.kept)
+					}
+				}
+				if read {
+					es := receive(t, grace)
+					if err := Ack(grace.Dir, es[0].Key); err != nil {
+						t.Fatal(err)
+					}
+				}
+				push(3)
+				for _, at := range []struct {
+					after      time.Duration
+					read, left int
+				}{
+					{7*day - time.Hour, 3, 3},
+					{7*day + time.Hour, 1, 3},
+					{14 * day, 1, 3},
+					{21 * day, 1, 3},
+					{28*day - 2*time.Hour, 1, 3},
+					{28*day + time.Hour, 1, 1}, // the third was seen first at the first of these times
+				} {
+					b.now = start.Add(at.after)
+					receive(t, grace)
+					want := at.left
+					if read {
+						want = at.read
+					}
+					if got := onRef(t, grace); got != want {
+						t.Errorf("%v later: %d lines on the ref, want %d", at.after, got, want)
+					}
+				}
+			})
+		}
+	}
+}
+
+// Anybody who may push can write unsigned lines, so the copy takes a bounded
+// amount of them. What does not fit is reported and stays on the ref, and a
+// person who deletes makes room.
+func TestTheCopyTakesABoundedAmountOfUnprovenText(t *testing.T) {
+	_, ada, grace := pair(t)
+	const lines = 90
+	for round := range 2 {
+		rewrite(t, ada, func([][]byte) [][]byte {
+			var out [][]byte
+			for i := range lines {
+				out = append(out, plainLine(t, fmt.Sprintf("%d/%d ", round, i)+strings.Repeat("x", 100_000), "no ticket"))
+			}
+			return out
+		})
+		es := receive(t, grace)
+		if got := texts(es, Forged); len(got) == 0 || !strings.Contains(got[len(got)-1], "too many unproven") {
+			t.Fatalf("round %d: %+v, want a row about what is not kept", round, es)
+		}
+	}
+	if n := onRef(t, grace); n != lines {
+		t.Errorf("%d lines on the ref, want all %d", n, lines)
+	}
+	size := func() int64 {
+		fi, err := os.Stat(filepath.Join(grace.Home, ArchiveFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fi.Size()
+	}
+	full := size()
+	if full > maxUnproven {
+		t.Errorf("the copy has %d bytes, want at most %d", full, maxUnproven)
+	}
+	h, err := History(grace.Home, grace.Repo.Board())
+	if err != nil || len(h) == 0 || h[0].About != "" || h[0].Ticket != "" {
+		t.Fatalf("%d kept, %v; want some, about no ticket", len(h), err)
+	}
+	if ok, err := Forget(grace.Home, h[0].Key); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	small := size()
+	receive(t, grace)
+	if now := size(); now <= small || now > maxUnproven+1000 {
+		t.Errorf("the copy has %d bytes after one was deleted, want the room used again", now)
+	}
+	send(t, ada, "grace", "sealed")
+	if got := texts(receive(t, grace), Message); len(got) != 1 {
+		t.Errorf("messages %q, want the sealed one whatever the unproven ones take", got)
 	}
 }
 
