@@ -2,7 +2,7 @@
 id: 01MARYB1HTM4DY9VB26M6X5G3V
 title: "Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen"
 status: backlog
-ready: false
+ready: true
 creator: Sascha
 goal: "Nach einem Update von jaira sagt der Hinweis einmal am Tag pro Repository Bescheid, statt bei jedem Befehl in jedem Worktree."
 context: |-
@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T13:43:35Z
+updated-at: 2026-12-26T13:43:39Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2497230
@@ -34,6 +34,7 @@ claimed-at: 2026-12-26T13:41:40Z
 - [ ] Am naechsten Tag kommt der Hinweis wieder, solange 'jaira update' nicht lief; Test
 - [ ] Das automatische Nachziehen der Lanes laeuft weiter in jedem Arbeitsbaum und meldet, was es geaendert hat; Test
 - [ ] Release-Notiz unter core/release/notes/<ID>.md
+- [ ] Befehle mit --json und --dry-run drucken den Hinweis nicht und verbrauchen ihn nicht (Cockpit und Hintergrund-Fetch wuerden ihn sonst ungelesen schlucken); Test
 
 ## Options
 
