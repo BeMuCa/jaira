@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T18:15:36Z
+updated-at: 2026-12-26T18:16:05Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1081171
@@ -130,3 +130,4 @@ given-back: 0 before round 3
 3. a person moves it with --force - the two files stay changed
 - **2026-12-26 18:15 · Sascha** — report: every text stored in a ticket gets LF, tickets old jaira wrote with a CR are mended on read, writes no longer hit the wrong field in CRLF files | signoff, context 219k of 1000k, cache warm | open: a person accepts; whole suite not run yet; 5 review notes, two of them filed (A1TDTY, BARPBZ); pushed to origin
 jaira: N74NRT backlog -> signoff · branch: feat/n74nrt · commits: 70bd136dd..808f2b8b6 (3) · gates: ok · notes: 5 · verdict: accept, whole suite not run yet
+- **2026-12-26 18:16 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
