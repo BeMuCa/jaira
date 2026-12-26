@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:08:12Z
+updated-at: 2026-12-26T12:08:16Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -42,7 +42,8 @@ executed-by: opus-5-6 medium
   proof: core/refsync/journal_test.go TestJournalLeavesGitAlone (Refs, Arbeitsbaum, Remote unveraendert; ohne Home ErrNoHome); core/journal/journal.go Of
 - [x] Rolle jaira-teamlead: schreibt die Zeile nach jedem Schritt; auf die Frage nach dem Stand liest sie zuerst das Journal und prueft nur nach, was sich geaendert haben kann
   proof: core/role/builtin/jaira-teamlead/SKILL.md Abschnitt 'The journal: where it stands, after hours away'
-- [ ] Release-Notiz unter core/release/notes/<ID>.md
+- [x] Release-Notiz unter core/release/notes/<ID>.md
+  proof: core/release/notes/V8EH26.md
 - [ ] Neben dem Journal gibt es eine kurze Zusammenfassung, die der Teamlead umschreiben darf, damit sie sich gut liest; das Journal selbst wird nur ergaenzt; Test (decision Alex 2026-12-26)
 - [ ] Das Umschreiben kostet wenig Tokens: der Teamlead liest dafuer nur die alte Zusammenfassung und die Journalzeilen seither, und nur wenn es neue gibt; Test (decision Alex 2026-12-26)
 - [ ] Die Zusammenfassung hat diese Form, zusammen hoechstens 120 Woerter ohne Fachwoerter: zuerst ein Wort zur Lage (Arbeite / Wartet auf dich / Haengt) und ein Satz; Fertig mit hoechstens 5 Zeilen, je Uhrzeit und Ergebnis; Von dir gebraucht; Als Naechstes, mit 'wenn ja, dann ..., wenn nein, dann ...'. Der Befehl lehnt Laengeres ab; Test (decision Alex 2026-12-26)
