@@ -1,7 +1,7 @@
 ---
 id: 01M9DDXBZQK4W0C3JZADXW8KMC
 title: "Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,13 +18,17 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 9185f58425192d2058b553ac41ced0db62ee292c
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:21:28Z
+updated-at: 2026-12-26T17:21:34Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
 executed-by: opus-5-6 medium
+outcome-what: "jaira, jaira board, jaira init und jaira web fragen einmal pro Rechner nach dem Namen; jaira whoami --set <name> setzt ihn. Er liegt in ~/.jaira/name und kommt in die people-Liste jedes Boards."
+outcome-why: "Bisher war der Name git user.name, bis jemand von Hand einen Alias eintrug."
+outcome-resolves: "Alle Punkte ausser den zwei 'seen by a person'. Geprueft: zwei Schreiber (people.Update wiederholt nach verlorenem Rennen), Fehlerpfade (offline, kein Remote, kein Board), ungewoehnliche Eingaben (TestClaim), Rechte (Seite nur auf diesem Rechner, nie die E-Mail)."
 ---
 
 # Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen
@@ -87,3 +91,4 @@ executed-by: opus-5-6 medium
 7. Nur der git user.name wird Alias, nie die E-Mail: das Remote kann oeffentlich sein.
 8. jaira web fragt auf der Seite, auch wenn ein Agent den Server gestartet hat: dort sitzt ein Mensch, und der Prozess wartet auf nichts. Ueber den Proxy (--allow-host) wird nicht gefragt.
 - **2026-12-26 16:56 · Berk** — worked: pre-process on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:21 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
