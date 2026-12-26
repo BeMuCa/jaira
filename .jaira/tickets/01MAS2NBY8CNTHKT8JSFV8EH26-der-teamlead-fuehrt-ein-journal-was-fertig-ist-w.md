@@ -1,7 +1,7 @@
 ---
 id: 01MAS2NBY8CNTHKT8JSFV8EH26
 title: "Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt"
-status: testing
+status: done
 ready: true
 creator: Sascha
 goal: "Nach Stunden Pause steht der Stand sofort bereit: die Person und der Teamlead lesen ihn, statt dass der Teamlead alles neu zusammensucht."
@@ -21,9 +21,13 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 6f4c22aee5c5c401bff16296dd047e3f860f129f
+  - b78722885a1149ca7dc7f2126d8114585326ff49
+  - 60c7b08a2d823bf97260bc15f4f1ad0cb04e6b4f
+  - ec5a00e1b7b1552d5a5fcceb9445da2f6f99d90e
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T13:09:00Z
+updated-at: 2026-12-26T16:33:12Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1561511
@@ -32,33 +36,37 @@ executed-by: opus-5-6 medium
 outcome-what: "Neuer Befehl 'jaira journal' (add, summary, summary write, sync): ein privates Journal je Repository unter ~/.jaira. Lane-Wechsel liest jaira aus den Commit-Ketten der Ticket-Refs, gemergte PRs und Releases aus gh/glab, beides auch im Hintergrund. Daneben eine kurze Zusammenfassung mit fester Form und hoechstens 120 Woertern. Rolle jaira-teamlead, README, COMMANDS, ADR 0079, Release-Notiz."
 outcome-why: "Nach Stunden Pause musste der Teamlead alles neu zusammensuchen: langsam, teuer, jedes Mal anders."
 outcome-resolves: "Der Stand steht sofort bereit: 'jaira journal summary' zeigt die Zusammenfassung und nur, was seither geschah."
-review-summary: "none"
+review-summary: "Delta review from 60c7b08a2 (10 changed lines in internal/cli/journal.go and its test). 'jaira journal summary' now ends with the line 'Replace it: ... --seen <mark>' also when nothing is new. A writer refused because somebody wrote a newer summary is sent to this command and now finds the mark there. The rest is as judged before: a private journal under ~/.jaira that records lane changes, merges and releases by itself, takes the teamlead's own lines, and keeps a summary of at most 120 words beside it."
 round: 4
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: none
+review-gaps: |-
+  note: edge: core/refsync/refsync.go ReadJournal - a rejected ticket whose ref goes is written as "backlog -> off the board" with no word of the rejection, and one already in the last lane gets "done -> off the board" when this checkout does not hold its board (LoadBoard error counts as not finished). Fix needs a choice: which line a rejection should get
+  note: limit: changes made offline arrive as one, a ref removed before this clone fetched it leaves only the line "off the board", two clones have a journal each; ADR 0079 says so
+  note: limit: that the summary has no technical words is a rule of the teamlead role, no command checks it; ADR 0079 says so
 test-verdict: "pass: Runde nach fix-now: 'jaira journal summary' zeigt --seen auch ohne neue Zeilen (TestJournalCommands), cli-Auswahl, wintrap und installierte Rollen gruen, vet und build gruen; ganze Suite: not run yet"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 4"
-review-verdict: "accept: every definition-of-done item is met, the affected tests are green and the command did what it says in a sandbox; no blocker, one small edge to close first"
-review-round: 3
+review-verdict: "accept: the one fix-now finding is closed and tested, seen working in a sandbox; affected tests green; no blocker. The whole suite has not run yet"
+review-round: 4
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/cli/journal.go, newJournalSummaryCmd - with no new line the summary is printed without the --seen mark, but a refused write (exit 3, newer summary) sends the writer to exactly this command; it then cannot write except via --json. Fix: print the "Replace it" line in that case too, with a test
   note: edge: core/refsync/refsync.go ReadJournal - a rejected ticket whose ref goes is written as "backlog -> off the board" with no word of the rejection, and one already in the last lane gets "done -> off the board" when this checkout does not hold its board (LoadBoard error counts as not finished). Fix needs a choice: which line a rejection should get
   note: limit: changes made offline arrive as one, a ref removed before this clone fetched it leaves only the line "off the board", two clones have a journal each; ADR 0079 says so
   note: limit: that the summary has no technical words is a rule of the teamlead role, no command checks it; ADR 0079 says so
 review-check: |-
+  These steps leave one test line and a test summary in your real journal.
   1. cd ~/projects/.worktrees/jaira-v8eh26
   2. go build -o /tmp/jj ./cmd/jaira - no output
-  3. /tmp/jj journal add decided --ticket V8EH26 "Test line" - prints the time, 'decided', V8EH26 and your text
-  4. /tmp/jj journal sync - prints 'Journal up to date.'
+  3. /tmp/jj journal add decided --ticket V8EH26 "Test line" - prints the time, decided, V8EH26 and your text
+  4. /tmp/jj journal sync - prints "Journal up to date."
   5. /tmp/jj journal --since 8h - shows your line; lane changes, merges and releases since the journal began stand beside it; the last line says how fresh the merges are
-  6. /tmp/jj journal summary - shows your line under 'New since:' and ends with 'Replace it: ... --seen <mark>'
-  7. /tmp/jj journal summary write --seen <that mark> --state waiting --line "Test." --next "Nothing" - is refused: it says what is needed from you is missing
-  8. the same with --needed "Look at it" --if-yes "done" --if-no "I fix it" - prints the summary, state first
-  9. /tmp/jj journal summary - now says 'Nothing new since.' unless something happened in between
-  10. git status --short - no journal file is listed
+  6. /tmp/jj journal summary - shows your line under "New since:" and ends with "Replace it: ... --seen <mark>"
+  7. /tmp/jj journal summary write --seen <that mark> --state waiting --line "Test." --next "Nothing" - is refused: what is needed from you is missing
+  8. the same command with --needed "Look at it" --if-yes "done" --if-no "I fix it" added - prints the summary, state first
+  9. run the command of step 8 once more - is refused: somebody wrote a newer summary
+  10. /tmp/jj journal summary - says "Nothing new since." (unless something happened in between) and still ends with "Replace it: ... --seen <new mark>"
 stop-after-fix: "true"
+given-back: 0 before round 4
 ---
 
 # Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt
@@ -154,3 +162,12 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 - **2026-12-26 13:07 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 13:08 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 13:08 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:09 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:09 · Sascha** — waiting: review Runde 2 (frischer Agent im Herdr-Tab) since 13:09
+- **2026-12-26 13:15 · Sascha** — review: done at ec5a00e1b
+- **2026-12-26 13:15 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:16 · Sascha** — report: 'jaira journal' haelt fest, was geschah (Lane-Wechsel aller Rechner, gemergte PRs, Releases von selbst; der Teamlead ergaenzt eine Zeile), daneben eine Zusammenfassung mit hoechstens 120 Woertern; Rolle, ADR 0079, Doku, Release-Notiz; Branch feat/v8eh26 bis ec5a00e1b auf origin | signoff, context 342k of 1000k, cache warm 60 min | offen: Person nimmt ab (Schritte in review-check, keine Abnahmeseite gebaut, weil es nur Terminal-Schritte sind); ganze Suite: not run yet (core/role als ganzes Paket lief unter Last ins 10-Minuten-Limit, die betroffenen Tests daraus sind gruen); 1 Kante (abgelehntes Ticket steht als 'off the board'), 2 bekannte Grenzen; im ADR konnte die Quelle NBK613742 (I-PASS) nicht geoeffnet werden, das steht so darin; Folgeticket 469JKD (Steuerzeichen in 'jaira list')
+jaira: V8EH26 backlog -> signoff · branch: feat/v8eh26 · commits: 6f4c22aee..ec5a00e1b (4) · gates: ok · notes: 3 · verdict: accept, whole suite not run yet
+- **2026-12-26 13:18 · Sascha** — hunt report: 0 findings since 60c7b08a2 | read as a diff: internal/cli/journal.go, internal/cli/journal_test.go, with core/journal/summary.go, journal.go and state.go as context; no new file; ran: go test ./core/journal ./internal/cli -run Journal (ok, core/journal has no test matching that name), and the built binary in a scratch repository: a second writer with a used mark is refused (exit 3), 'journal summary' then prints the new mark, writing with it succeeds (exit 0) | not checked: the whole test suite; journal sync against a real gh or glab
+- **2026-12-26 13:18 · Sascha** — bughunt: done at ec5a00e1b - 0 findings (0 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/journal/forge.go core/journal/journal.go core/journal/journal_test.go core/journal/refs.go core/journal/state.go core/journal/summary.go core/pr/history.go core/pr/history_test.go core/refsync/journal_test.go core/refsync/refsync.go core/release/notes/V8EH26.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 core/ticket/store.go docs/COMMANDS.md docs/adr/0079-cli-journal-facts-by-jaira-summary-by-the-teamlead.md internal/cli/journal.go internal/cli/journal_test.go internal/cli/pr.go internal/cli/refs.go internal/cli/root.go
+- **2026-12-26 16:33 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.

@@ -68,6 +68,14 @@ const EpicPrefix = Root + "epics/"
 // EpicRefName is the ref an epic travels on.
 func EpicRefName(name string) string { return EpicPrefix + name }
 
+// RoadPrefix is where a road travels. Like an epic it lives only on its ref:
+// a road is a group of milestones with a title, and nothing in a branch needs
+// to carry it. Its member list is written by whoever places a milestone in it.
+const RoadPrefix = Root + "roads/"
+
+// RoadRefName is the ref a road travels on.
+func RoadRefName(name string) string { return RoadPrefix + name }
+
 // PeopleRef is where the board's people travel: one file, PeopleFile, naming
 // each person once with every other name that means them. One ref for all of
 // them rather than one per person, because a rename turns one person into
@@ -266,6 +274,9 @@ func (r *Repo) MilestoneSHA(name string) (string, error) { return r.refSHA(Miles
 // EpicSHA is the lease for an epic's ref.
 func (r *Repo) EpicSHA(name string) (string, error) { return r.refSHA(EpicRefName(name)) }
 
+// RoadSHA is the lease for a road's ref.
+func (r *Repo) RoadSHA(name string) (string, error) { return r.refSHA(RoadRefName(name)) }
+
 // refSHA is what both of those are: one ref, one compare-and-swap value. The
 // kind of thing on the ref changes nothing about how it is read, which is why
 // the second namespace costs a path segment rather than a second mechanism.
@@ -287,6 +298,13 @@ func (r *Repo) refSHA(ref string) (string, error) {
 func (r *Repo) Read(id string) ([]byte, string, error) {
 	content, sha, err := r.refRead(RefName(id), id+".md")
 	return content, sha, err
+}
+
+// ReadAt returns the ticket file as it was at the ref commit sha. A commit the
+// ref has moved past stays in the object database, so the state a clone last
+// saw can still be compared with the current one.
+func (r *Repo) ReadAt(id, sha string) ([]byte, error) {
+	return r.readEntry(RefName(id), sha, id+".md")
 }
 
 // ReadMilestone returns the file name the local ref carries its milestone
@@ -418,6 +436,17 @@ func (r *Repo) ReadEpicAt(name, sha string) ([]byte, error) {
 	return r.readEntry(EpicRefName(name), sha, name+".md")
 }
 
+// ReadRoad returns the road file carried by the local ref, with its lease.
+func (r *Repo) ReadRoad(name string) ([]byte, string, error) {
+	return r.refRead(RoadRefName(name), name+".md")
+}
+
+// ReadRoadAt returns the road file as one commit of its ref carried it, the
+// same base a lost race is rebased from as ReadEpicAt.
+func (r *Repo) ReadRoadAt(name, sha string) ([]byte, error) {
+	return r.readEntry(RoadRefName(name), sha, name+".md")
+}
+
 // refRead reads the one file a jaira ref carries, named entry at its root. One
 // file per ref rather than a directory, so reading is a single git show and a
 // ref can never hold two answers.
@@ -499,6 +528,12 @@ func (r *Repo) WriteEpic(name string, content []byte, lease string) (string, err
 	return r.refWrite(EpicRefName(name), name+".md", content, lease)
 }
 
+// WriteRoad puts a road file on its ref and pushes it, under the same
+// compare-and-swap as an epic.
+func (r *Repo) WriteRoad(name string, content []byte, lease string) (string, error) {
+	return r.refWrite(RoadRefName(name), name+".md", content, lease)
+}
+
 // PeopleBlob is the blob of the people file the local ref carries, or "" when
 // there is none.
 func (r *Repo) PeopleBlob() string {
@@ -515,6 +550,43 @@ func (r *Repo) ReadPeople() ([]byte, string, error) {
 // compare-and-swap as an epic.
 func (r *Repo) WritePeople(content []byte, lease string) (string, error) {
 	return r.refWrite(PeopleRef, PeopleFile, content, lease)
+}
+
+// InboxPrefix is where inboxes travel: one ref per sender and recipient pair,
+// refs/jaira/inbox/<recipient>/<sender>, both named by the slug of their name.
+// A message is a write to the pair's ref only, so two senders writing to one
+// recipient never contend with each other.
+const InboxPrefix = Root + "inbox/"
+
+// InboxFile is the one file an inbox ref carries: one JSON message per line.
+const InboxFile = "messages"
+
+// InboxRefName is the ref that carries what the sender with slug from wrote to
+// the recipient with slug to.
+func InboxRefName(to, from string) string { return InboxPrefix + to + "/" + from }
+
+// ReadInbox returns the messages file of the pair's inbox, with its lease. An
+// inbox nobody has written to wraps ErrNoRef.
+func (r *Repo) ReadInbox(to, from string) ([]byte, string, error) {
+	return r.refRead(InboxRefName(to, from), InboxFile)
+}
+
+// ReadInboxAt returns the messages file as it was at the inbox commit sha, so a
+// clone can tell which lines arrived after the commit it last saw.
+func (r *Repo) ReadInboxAt(to, from, sha string) ([]byte, error) {
+	return r.readEntry(InboxRefName(to, from), sha, InboxFile)
+}
+
+// WriteInbox puts the messages file on the pair's inbox ref and pushes it, under
+// the same compare-and-swap as the people file.
+func (r *Repo) WriteInbox(to, from string, content []byte, lease string) (string, error) {
+	return r.refWrite(InboxRefName(to, from), InboxFile, content, lease)
+}
+
+// ListInboxPairs returns every inbox ref the clone has, as "<recipient>/<sender>"
+// slugs, in ref order.
+func (r *Repo) ListInboxPairs() ([]string, error) {
+	return r.listNames(InboxPrefix)
 }
 
 // MigratedFromTrailer is the message trailer of the commit that moved a
@@ -704,6 +776,12 @@ func (r *Repo) catFile(specs []string) ([][]byte, error) {
 // A ref's commit hash is its content's address, so a caller that remembers the
 // hash it last decoded knows without reading anything whether the ticket changed.
 func (r *Repo) ListHashes() (map[string]string, error) { return r.listHashes(Prefix) }
+
+// MilestoneHashes is ListHashes for the milestone refs: name to commit.
+func (r *Repo) MilestoneHashes() (map[string]string, error) { return r.listHashes(MilestonePrefix) }
+
+// EpicHashes is ListHashes for the epic refs: name to commit.
+func (r *Repo) EpicHashes() (map[string]string, error) { return r.listHashes(EpicPrefix) }
 
 func (r *Repo) listHashes(prefix string) (map[string]string, error) {
 	out, err := r.value("for-each-ref", "--format=%(objectname) %(refname)", prefix)
@@ -1020,6 +1098,16 @@ func (r *Repo) ListMilestones() ([]string, error) { return r.listNames(Milestone
 
 // ListEpics returns the epic names that have a local ref.
 func (r *Repo) ListEpics() ([]string, error) { return r.listNames(EpicPrefix) }
+
+// CommitAuthor is the author name of one commit: who made the change a ref
+// was moved to.
+func (r *Repo) CommitAuthor(sha string) (string, error) {
+	out, err := r.value("log", "-1", "--format=%an", sha)
+	return strings.TrimSpace(out), err
+}
+
+// ListRoads returns the road names that have a local ref.
+func (r *Repo) ListRoads() ([]string, error) { return r.listNames(RoadPrefix) }
 
 func (r *Repo) listNames(prefix string) ([]string, error) {
 	out, err := r.value("for-each-ref", "--format=%(refname)", prefix)

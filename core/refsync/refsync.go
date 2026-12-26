@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/journal"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/merge"
@@ -57,6 +58,10 @@ type Syncer struct {
 	// hold a second opinion.
 	IsMine func(assignee string) bool
 
+	// Me is every name this user is known by. Incoming reads the inbox ref of
+	// each, so a message sent to any of them arrives here.
+	Me []string
+
 	// WhoIsMe reads who this user is now and returns IsMine for that answer.
 	// A run over every ticket asks it once instead of IsMine for each: that
 	// one reads git's config and the people ref every time. nil falls back to
@@ -72,6 +77,10 @@ type Syncer struct {
 	// SeenPath records which ref SHA was last reported for each ticket, so
 	// being handed a ticket is announced once instead of on every fetch.
 	SeenPath string
+
+	// PR, when set, lets a fetch ask the forge about this user's open pull
+	// requests, at most every PRInterval. nil asks nothing.
+	PR *PRPoll
 
 	// usable caches whether this checkout can carry refs at all. It is asked
 	// once per process rather than per write: the answer is a property of the
@@ -1019,6 +1028,9 @@ func (y *Syncer) Flush() ([]Report, error) {
 		if r.Outcome == outbox.Rejected && r.Kind == outbox.KindEpic {
 			r = y.rebaseEpic(r)
 		}
+		if r.Outcome == outbox.Rejected && r.Kind == outbox.KindRoad {
+			r = y.rebaseRoad(r)
+		}
 		rep := Report{Result: r}
 		if r.Outcome == outbox.Rejected && r.Kind == outbox.KindMilestone {
 			if e, ok := queued[r.ID]; ok && y.Store == nil {
@@ -1275,10 +1287,300 @@ type Arrival struct {
 	// announcing it on every fetch would train the user to ignore the thing.
 	Changed bool `json:"changed"`
 
+	// Recorded says this fetch put a new assignment for this user in the inbox:
+	// the one moment it is news. A ticket that was already waiting there is not.
+	Recorded bool `json:"recorded"`
+
 	// Local says a ticket file for this id exists in the working tree. False
 	// means the ticket reached this clone only on its ref — the case a
 	// teammate's unmerged branch cannot deliver.
 	Local bool `json:"local"`
+}
+
+// seenExists says whether this clone has fetched before: the seen-state file
+// is written by every fetch, so its absence means the first one.
+func (y *Syncer) seenExists() bool {
+	if y.SeenPath == "" {
+		return false
+	}
+	_, err := os.Stat(y.SeenPath)
+	return err == nil
+}
+
+// assignmentEntries says what one ref change hands to me or takes from me.
+// Only a change someone else made counts: my own writes, and notes on a ticket
+// that is already mine, record nothing. prevSHA is the commit this clone last
+// reported, "" when no fetch of any worktree of the clone saw the ticket; the old
+// state is read from it. batch is the fetch that brought the change: every entry
+// of one fetch carries the same one, which lets the inbox show them as one row.
+// A ticket unseen so far is classified against nothing, so an assignment to me
+// by someone else is news whenever its ref first arrives, whatever updated-at says.
+func (y *Syncer) assignmentEntries(isMine func(string) bool, id, prevSHA string, content []byte, sha, batch string) []inbox.Entry {
+	if prevSHA == sha || isMine == nil {
+		return nil
+	}
+	now, ok := decodeTicket(id, content)
+	if !ok {
+		return nil
+	}
+	var was ticket.Ticket
+	if prevSHA != "" {
+		if old, err := y.Repo.ReadAt(id, prevSHA); err == nil {
+			if t, ok := decodeTicket(id, old); ok {
+				was = *t
+			}
+		}
+	}
+	mine := func(who string) bool { return who != "" && isMine(who) }
+	entry := func(kind inbox.Kind, from string) inbox.Entry {
+		return inbox.Entry{
+			Key:    string(kind) + ":" + id + ":" + sha,
+			Kind:   kind,
+			ID:     id,
+			Title:  now.Title,
+			From:   y.name(from),
+			At:     now.UpdatedAt,
+			Batch:  batch,
+			Branch: now.HandoverBranch,
+			Commit: now.HandoverCommit,
+		}
+	}
+	var out []inbox.Entry
+	sender := now.AssignedBy
+	if sender == "" {
+		sender = now.UpdatedBy
+	}
+	if !mine(sender) {
+		// A handover to me again: the assignee stayed me, but a new commit or a new
+		// note reached the ticket from someone else, and nothing else tells me.
+		// The note is the ticket's current one: the write drops it on a plain
+		// assignment, so only a handover still carries one.
+		handover := now.HandoverCommit != was.HandoverCommit || now.HandoverMessage != was.HandoverMessage
+		if mine(now.Assignee) && (!mine(was.Assignee) || handover) {
+			e := entry(inbox.Assigned, sender)
+			e.Text = now.HandoverMessage
+			out = append(out, e)
+		}
+		if mine(was.Assignee) && now.Assignee != "" && !mine(now.Assignee) {
+			out = append(out, entry(inbox.Taken, sender))
+		}
+	}
+	// A give-back or a rejection by someone else of a ticket that is mine. The
+	// person who moved or rejected it is UpdatedBy or Rejected.By; back-by only
+	// says whether a person or a lane sent it.
+	if mine(now.Assignee) || (now.Assignee == "" && mine(now.Creator)) {
+		if now.BackFrom != "" && now.BackFrom != was.BackFrom && slices.Contains([]string{"signoff", "human", "review"}, was.Status) && !mine(now.UpdatedBy) {
+			e := entry(inbox.GaveBack, now.UpdatedBy)
+			e.Text = giveBackWhy(now, &was)
+			out = append(out, e)
+		}
+		if now.Rejected.Kind != "" && was.Rejected.Kind == "" && !mine(now.Rejected.By) {
+			e := entry(inbox.Rejected, now.Rejected.By)
+			e.Text = now.Rejected.Why
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// giveBackWhy is the reason of a give-back: the newest progress note, when this
+// change is the one that added it. A move that carried no note has no reason.
+func giveBackWhy(now, was *ticket.Ticket) string {
+	notes := ticket.Notes(now.Body)
+	if len(notes) == 0 {
+		return ""
+	}
+	last := notes[len(notes)-1]
+	if old := ticket.Notes(was.Body); len(old) > 0 && old[len(old)-1].Raw == last.Raw {
+		return ""
+	}
+	return last.Text
+}
+
+// refsBaselined is the inbox Seen key that says the milestone and epic refs were
+// read once. Until it is there, a fetch records their tips and nothing else, so
+// an upgraded board does not announce every existing milestone as new.
+const refsBaselined = "refs:baselined"
+
+// refEntries reports the milestone and epic refs that arrived since the last
+// fetch, and the milestone that got its after: line since then. prev is the
+// inbox Seen map; the returned tips replace the milestone and epic keys in it,
+// so an unreadable ref keeps what it was.
+func (y *Syncer) refEntries(prev map[string]string, batch string) ([]inbox.Entry, map[string]string) {
+	base := prev[refsBaselined]
+	tips := map[string]string{refsBaselined: base}
+	for k, v := range prev {
+		if strings.HasPrefix(k, "milestone:") || strings.HasPrefix(k, "epic:") {
+			tips[k] = v
+		}
+	}
+	// One for-each-ref per namespace, not a rev-parse per ref: a fetch costs
+	// the same number of git processes however many milestones there are.
+	milestones, errM := y.Repo.MilestoneHashes()
+	epics, errE := y.Repo.EpicHashes()
+	if errM != nil || errE != nil {
+		return nil, tips
+	}
+	tips[refsBaselined] = "1"
+	var out []inbox.Entry
+	for _, name := range slices.Sorted(maps.Keys(milestones)) {
+		sha := milestones[name]
+		k := "milestone:" + name
+		old, known := prev[k]
+		tips[k] = sha
+		if base == "" || old == sha {
+			continue
+		}
+		kind := inbox.NewMilestone
+		if known {
+			if !y.placedSince(name, old) {
+				continue
+			}
+			kind = inbox.Roadmap
+		}
+		if e, ok := y.refEntry(kind, name, sha, batch); ok {
+			out = append(out, e)
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(epics)) {
+		sha := epics[name]
+		k := "epic:" + name
+		_, known := prev[k]
+		tips[k] = sha
+		if base == "" || known {
+			continue
+		}
+		if e, ok := y.refEntry(inbox.NewEpic, name, sha, batch); ok {
+			out = append(out, e)
+		}
+	}
+	return out, tips
+}
+
+// placedSince reports whether milestone name gained its after: line between the
+// commit old and its current tip. An unreadable file is not news.
+func (y *Syncer) placedSince(name, old string) bool {
+	file, was, err := y.Repo.ReadMilestoneFileAt(old)
+	if err != nil {
+		return false
+	}
+	nowFile, now, _, err := y.Repo.ReadMilestone(name)
+	if err != nil {
+		return false
+	}
+	return !milestone.FromBytes(file, was).Placed && milestone.FromBytes(nowFile, now).Placed
+}
+
+// refEntry is one arrival on a milestone or epic ref, sent by the author of the
+// commit the ref now points at. Nothing is recorded for a change I made myself,
+// or when the author cannot be read.
+func (y *Syncer) refEntry(kind inbox.Kind, name, sha, batch string) (inbox.Entry, bool) {
+	author, err := y.Repo.CommitAuthor(sha)
+	if err != nil || y.isMe(author) {
+		return inbox.Entry{}, false
+	}
+	return inbox.Entry{
+		Key:   string(kind) + ":" + name + ":" + sha,
+		Kind:  kind,
+		Title: name,
+		From:  y.name(author),
+		At:    time.Now().UTC(),
+		Batch: batch,
+	}, true
+}
+
+// inboxSeen is the refs-seen key of the inbox ref of one sender to one
+// recipient. Ticket ids are the other keys, and no id has the prefix.
+func inboxSeen(to, from string) string { return "inbox:" + to + "/" + from }
+
+// messageEntries reads the inbox ref of each sender to each of my names and
+// returns the messages that arrived since this clone last fetched it. A line
+// already in the inbox at the commit the clone last saw is not returned, so a
+// message whose acked key has been pruned does not come back. It also returns
+// the commit each inbox is at now, for the seen-state. An inbox nobody has
+// written to is empty, not an error.
+func (y *Syncer) messageEntries(known seen) ([]inbox.Entry, seen, error) {
+	var out []inbox.Entry
+	tips := seen{}
+	// Every inbox ref in one for-each-ref, not one per name I am known by.
+	pairs, err := y.Repo.ListInboxPairs()
+	if err != nil {
+		return nil, nil, err
+	}
+	sendersTo := map[string][]string{}
+	for _, p := range pairs {
+		if to, from, ok := strings.Cut(p, "/"); ok && from != "" {
+			sendersTo[to] = append(sendersTo[to], from)
+		}
+	}
+	done := map[string]bool{}
+	for _, name := range y.Me {
+		to := inbox.Slug(name)
+		if to == "" || done[to] {
+			continue
+		}
+		done[to] = true
+		for _, from := range sendersTo[to] {
+			key := inboxSeen(to, from)
+			content, sha, err := y.Repo.ReadInbox(to, from)
+			if errors.Is(err, gitref.ErrNoRef) {
+				continue
+			}
+			if err != nil {
+				// The ref exists but cannot be read (no messages file, or a tip that
+				// is not a commit). One such ref must not fail every fetch of this
+				// person, so it is shown once, keyed by its tip, and the others go on.
+				// Its tip is kept as the clone last saw it, as an unreadable ticket
+				// ref is.
+				tip := y.Repo.Rev(gitref.InboxRefName(to, from))
+				if tip == "" {
+					tip = fmt.Sprintf("%x", sha256.Sum256([]byte(err.Error())))[:12]
+				}
+				if p, ok := known[key]; ok {
+					tips[key] = p
+				}
+				out = append(out, inbox.Entry{Key: "unreadable-ref:" + to + "/" + from + ":" + tip, Kind: inbox.Message, From: from, Text: "unreadable inbox ref (no messages file)"})
+				continue
+			}
+			tips[key] = sha
+			prev := known[key]
+			if prev == sha {
+				continue
+			}
+			// A first sight has no previous commit, so every line is new: they are
+			// addressed to this user. Lines are keyed by their content, so a line
+			// that was at prev is the same line now.
+			had := map[string]bool{}
+			if prev != "" {
+				if old, err := y.Repo.ReadInboxAt(to, from, prev); err == nil {
+					for _, m := range inbox.Parse(old) {
+						had[m.Key] = true
+					}
+				}
+			}
+			for _, m := range inbox.Parse(content) {
+				if had[m.Key] {
+					continue
+				}
+				if m.Unreadable {
+					out = append(out, inbox.Entry{Key: m.Key, Kind: inbox.Message, From: y.name(from), Text: "unreadable message (not valid JSON)"})
+					continue
+				}
+				out = append(out, inbox.Entry{Key: m.Key, Kind: inbox.Message, ID: m.Ticket, From: m.From, At: m.At, Text: m.Text})
+			}
+		}
+	}
+	return out, tips, nil
+}
+
+// decodeTicket reads a ticket file that a ref carries.
+func decodeTicket(id string, content []byte) (*ticket.Ticket, bool) {
+	d, err := ticket.ParseDoc(content)
+	if err != nil {
+		return nil, false
+	}
+	t, err := ticket.Decode(d, id+".md")
+	return t, err == nil
 }
 
 // seen is the per-clone record of which ref SHA was last reported, so an
@@ -1315,18 +1617,49 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 		isMine = y.WhoIsMe()
 	}
 	local := y.localIDs()
+	// The inbox is shared by every worktree of the clone, so the baseline is
+	// decided for the repository, not for this worktree. Its Seen map says what
+	// each ticket ref was at when a fetch of any worktree last read it; a nil
+	// Seen means no fetch has written one yet. Then this worktree's refs-seen
+	// record (a build before the inbox kept only that) gives the previous
+	// commits. Only with neither is the clone fetching for the first time:
+	// whatever is already assigned to it is not news, so no assignment entry is
+	// recorded for it.
+	var inboxSeen map[string]string
+	if y.Store != nil {
+		st, err := inbox.Load(y.Store.RepoStateDir())
+		if err != nil {
+			return nil, err
+		}
+		inboxSeen = st.Seen
+	}
 	known := y.loadSeen()
+	prev := inboxSeen
+	if prev == nil && y.seenExists() {
+		prev = known
+	}
+	baseline := inboxSeen == nil && !y.seenExists()
+	ticketSeen := make(map[string]string, len(ids))
 	next := make(seen, len(ids))
 	var out []Arrival
+	var entries []inbox.Entry
+	batch := time.Now().UTC().Format(time.RFC3339)
+	owned := map[string]bool{}
+	titles := map[string]string{}
 	for _, id := range ids {
 		content, ok := contents[id]
 		if !ok {
 			// A ref whose tree is not a ticket is not worth failing a fetch
-			// over; it is also not something this tool wrote.
+			// over; it is also not something this tool wrote. It still exists,
+			// so what the clone last saw of it stays.
+			if p, ok := prev[id]; ok {
+				ticketSeen[id] = p
+			}
 			continue
 		}
 		sha := hashes[id]
 		next[id] = sha
+		ticketSeen[id] = sha
 		a := Arrival{ID: id, SHA: sha, Changed: known[id] != sha}
 		d, err := ticket.ParseDoc(content)
 		if err != nil {
@@ -1344,12 +1677,22 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 				*f.dst = v
 			}
 		}
+		titles[id] = a.Title
 		if isMine != nil {
 			a.Mine = isMine(a.Assignee)
+		}
+		if y.PR != nil {
+			creator, _, _ := d.Scalar(ticket.FieldCreator)
+			if mineTicket(isMine, a.Assignee, creator) {
+				owned[ticket.Handle(id)] = true
+			}
 		}
 		a.Assignee = y.name(a.Assignee)
 		a.Local = local[id]
 		out = append(out, a)
+		if !baseline {
+			entries = append(entries, y.assignmentEntries(isMine, id, prev[id], content, sha, batch)...)
+		}
 	}
 	// A ref that has vanished while a file for it is still here is unfinished
 	// business, not history: it is kept in the seen record so it can still be
@@ -1360,6 +1703,42 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 		if _, stillThere := next[id]; !stillThere && local[id] {
 			next[id] = sha
 		}
+	}
+	msgs, tips, err := y.messageEntries(known)
+	if err != nil {
+		return nil, err
+	}
+	entries = append(entries, msgs...)
+	for k, v := range tips {
+		next[k] = v
+	}
+	refs, refTips := y.refEntries(inboxSeen, batch)
+	entries = append(entries, refs...)
+	for k, v := range refTips {
+		ticketSeen[k] = v
+	}
+	polled, commitPR := y.prEntries(ids, owned, titles, batch)
+	entries = append(entries, polled...)
+	// Recorded before the seen-state is saved: if the write fails the next
+	// fetch reports the same change again, instead of it being forgotten here.
+	newly := map[string]bool{}
+	if y.Store != nil {
+		// Written on every fetch, even with nothing new: its Seen map is the
+		// baseline the next fetch of any worktree classifies against.
+		added, err := inbox.RecordFetch(y.Store.RepoStateDir(), ticketSeen, entries...)
+		if err != nil {
+			return nil, err
+		}
+		// The poll record follows its entries: saved only once they are recorded.
+		commitPR()
+		for _, e := range added {
+			if e.Kind == inbox.Assigned {
+				newly[e.ID] = true
+			}
+		}
+	}
+	for i := range out {
+		out[i].Recorded = newly[out[i].ID]
 	}
 	y.saveSeen(next)
 	return out, nil
@@ -1372,6 +1751,18 @@ func (y *Syncer) isMe(who string) bool {
 		return y.IsMine(who)
 	}
 	return strings.EqualFold(strings.TrimSpace(who), strings.TrimSpace(y.Actor))
+}
+
+// mineTicket is a ticket of this user: assigned to them, or unassigned and
+// created by them. isMine is the answer Incoming read once for the whole run.
+func mineTicket(isMine func(string) bool, assignee, creator string) bool {
+	if isMine == nil {
+		return false
+	}
+	if assignee == "" {
+		return creator != "" && isMine(creator)
+	}
+	return isMine(assignee)
 }
 
 // localPath is the file this working tree holds for a ticket, if any.
@@ -1427,6 +1818,24 @@ func (y *Syncer) loadSeen() seen {
 		return seen{}
 	}
 	return s
+}
+
+// noteSeen records the ref as this clone wrote it. Without this a takeover is
+// judged against the last fetch, which can predate this clone's own pull: the
+// previous holder would then never be told. The shared inbox view takes the
+// commit too, but only once an inbox exists, so a pull does not create one, and
+// NoteSeen leaves an inbox no fetch has written as it is. A clone with no seen
+// record keeps none.
+func (y *Syncer) noteSeen(id, sha string) {
+	if y.Store != nil && inbox.Exists(y.Store.RepoStateDir()) {
+		_ = inbox.NoteSeen(y.Store.RepoStateDir(), id, sha)
+	}
+	if !y.seenExists() {
+		return
+	}
+	s := y.loadSeen()
+	s[id] = sha
+	y.saveSeen(s)
 }
 
 // saveSeen records what was just reported. A failure here is silent on purpose:
@@ -1886,6 +2295,19 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 	if err := d.SetScalar(ticket.FieldAssignee, y.Actor); err != nil {
 		return nil, err
 	}
+	// Who put the name there, as Store.Mutate records it: the receiver of a
+	// taken-over ticket reads "from -> to", and the previous holder's 'taken'
+	// entry names the taker as its sender. Only when the name changed: a pull by
+	// the holder keeps the record of who handed the ticket over.
+	if !y.isMe(holder) {
+		if err := d.SetScalar(ticket.FieldAssignedBy, y.Actor); err != nil {
+			return nil, err
+		}
+		// The note the holder was handed with was for the holder, not for us.
+		if err := d.Remove(ticket.FieldHandoverMessage); err != nil {
+			return nil, err
+		}
+	}
 	if err := ticket.Touch(d, time.Now()); err != nil {
 		return nil, err
 	}
@@ -1894,7 +2316,8 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 	}
 	taken := d.Bytes()
 
-	if _, err := y.Repo.Write(id, taken, lease); err != nil {
+	sha, err := y.Repo.Write(id, taken, lease)
+	if err != nil {
 		if errors.Is(err, gitref.ErrRaceLost) {
 			out := &Pulled{ID: id}
 			if w, wErr := y.winner(id); wErr == nil {
@@ -1904,6 +2327,7 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 		}
 		return nil, err
 	}
+	y.noteSeen(id, sha)
 
 	title, _, _ := d.Scalar(ticket.FieldTitle)
 	path := filepath.Join(y.Store.TicketsDir(), ticket.Filename(id, title))

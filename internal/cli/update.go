@@ -30,24 +30,28 @@ var updateInProgress bool
 // Two things, with a stamp each. The first command after an upgrade brings
 // the board's unedited lanes and its jaira section up to date
 // (refreshStaleBoard) and says so in one line. And as long as 'jaira update'
-// has not run under this version, a line points at it: it alone shows the
-// release notes since, including the lines the reader must act on, so the
-// refresh does not take that stamp. The command that refreshed folds the
-// pointer into its own line rather than printing two.
+// has not run under this version, a line points at it, once per board and
+// binary version: it alone shows the release notes since, including the lines
+// the reader must act on, so the refresh does not take that stamp. The
+// "nudged" marker beside the version stamp remembers the pointer was shown.
+// The command that refreshed folds the pointer into its own line rather than
+// printing two.
 //
 // A dev build's version says nothing about what is actually in it, so it
 // never acts: nagging a developer about their own build on every invocation
 // would be pure noise. This writes to os.Stderr directly rather than through
 // cmd's streams, matching bindDriverIfShared, because it must reach the
-// terminal regardless of --json — stdout is reserved for the payload an agent
-// parses.
+// terminal and keep stdout free for the payload an agent parses. A --json
+// call (quiet) is a program, not a person: it neither prints the pointer nor
+// marks it shown, so the next plain call still shows it. The refresh itself
+// runs and reports under --json all the same.
 //
 // Whether a newer *release* is published is a separate question this
 // function deliberately does not answer: the TUI's pill (internal/tui) shows
 // it, and 'jaira next', 'jaira resume', 'jaira claim' and 'jaira move' print
 // it (warnNewerRelease). Not every command, because a line on each of them is
 // noise for the scripts that drive the CLI.
-func nudgeIfStale(s *ticket.Store) {
+func nudgeIfStale(s *ticket.Store, quiet bool) {
 	if release.Current == "dev" || updateInProgress {
 		return
 	}
@@ -60,6 +64,9 @@ func nudgeIfStale(s *ticket.Store) {
 		return
 	}
 	setUp := release.Stamped(dir) == release.Current
+	// The pointer at 'jaira update' is for people: shown once per board and
+	// binary version, and a --json call neither prints nor marks it.
+	point := !setUp && !quiet && release.Nudged(dir) != release.Current
 	if !g.dryRun && release.LanesRefreshed(dir) != release.Current {
 		line, err := refreshStaleBoard(s)
 		if err != nil {
@@ -72,15 +79,18 @@ func nudgeIfStale(s *ticket.Store) {
 			return
 		}
 		if line != "" {
-			if !setUp {
+			if point {
 				line += " — 'jaira update' shows what else changed"
+				_ = release.MarkNudged(dir)
 			}
 			fmt.Fprintln(os.Stderr, line)
 			return
 		}
 	}
-	if !setUp {
+	if point {
 		fmt.Fprintf(os.Stderr, "jaira: this board was set up by an older version of jaira — run 'jaira update' to bring it up to date\n")
+		// A marker that cannot be written only means the pointer shows again.
+		_ = release.MarkNudged(dir)
 	}
 }
 
@@ -453,14 +463,25 @@ func (m ignoreMove) entryLine(root string, dry bool) string {
 }
 
 // writeNotes prints the release notes. A change marked important ("- ! text"
-// in its note file) reads "  ! text" instead of "  - text": plain text, because
-// agents and pipes read this output too.
+// in its note file) reads "  ! text" instead of "  - text", a feature
+// ("- + text") reads "  + text", and a hook ("- > text"), which the release
+// puts before its other changes, reads "  > text": plain text, because agents
+// and pipes read this output too.
 func writeNotes(w io.Writer, notes []release.Entry) {
 	for _, e := range notes {
 		fmt.Fprintf(w, "\n%s\n", e.Version)
 		for _, c := range e.Changes {
-			if text, ok := release.Important(c); ok {
+			if text, ok := release.Hook(c); ok {
+				fmt.Fprintf(w, "  > %s\n", text)
+				continue
+			}
+			rest, feature := release.Feature(c)
+			if text, ok := release.Important(rest); ok {
 				fmt.Fprintf(w, "  ! %s\n", text)
+				continue
+			}
+			if feature {
+				fmt.Fprintf(w, "  + %s\n", rest)
 				continue
 			}
 			fmt.Fprintf(w, "  - %s\n", c)

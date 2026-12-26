@@ -692,6 +692,40 @@ func TestStealingRecordsWhoItWasTakenFrom(t *testing.T) {
 	}
 }
 
+// A pull by the person the ticket is already assigned to leaves the record of
+// who handed it over alone: the assignee did not change.
+func TestAPullByTheHolderKeepsWhoHandedItOver(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	id := sent(t, ada, "handed to grace")
+	assign(t, ada, id, "grace")
+	if _, err := grace.syncer.Pull(id, false); err != nil {
+		t.Fatalf("grace pull: %v", err)
+	}
+	tk, err := grace.store.Load(id)
+	if err != nil {
+		t.Fatalf("grace has no file after pulling: %v", err)
+	}
+	if tk.Assignee != "grace" || tk.AssignedBy != "ada" {
+		t.Errorf("after grace's pull assignee %q, assigned-by %q; want grace, handed over by ada", tk.Assignee, tk.AssignedBy)
+	}
+
+	// The holder is stored under an alias of the puller's name: the same
+	// person, so the pull must not restamp who handed the ticket over.
+	aliased := sent(t, ada, "handed to gracie")
+	assign(t, ada, aliased, "gracie")
+	grace.syncer.IsMine = func(who string) bool { return who == "grace" || who == "gracie" }
+	if _, err := grace.syncer.Pull(aliased, false); err != nil {
+		t.Fatalf("grace pull under an alias: %v", err)
+	}
+	tk, err = grace.store.Load(aliased)
+	if err != nil {
+		t.Fatalf("grace has no file after pulling the aliased ticket: %v", err)
+	}
+	if tk.Assignee != "grace" || tk.AssignedBy != "ada" {
+		t.Errorf("after grace's pull of a ticket held as gracie: assignee %q, assigned-by %q; want grace, handed over by ada", tk.Assignee, tk.AssignedBy)
+	}
+}
+
 // One clone takes a ticket off the board while another still has the file. The
 // vanished ref is the signal, and it has to survive the very fetch that
 // notices it — otherwise the report is silent exactly when it matters.

@@ -90,7 +90,11 @@ seven days: say so in one line.
    dispatcher that could not ask itself hands you its options as a numbered
    list, and a dispatcher you started with `--parent` sends them to you with
    `SendMessage` — its own questions and its workers' alike, because nobody
-   below you asks the person. Put exactly those options to the person, do not
+   below you asks the person. A background subagent you started sends its
+   question to you with `SendMessage` the same way, and it is handled like a
+   dispatcher's question: `AskUserQuestion` with its options unchanged,
+   `jaira note <id>` the answer, then `SendMessage` the answer back to that
+   agent, by its name or id. Put exactly those options to the person, do not
    rewrite them into prose. Each answer goes onto the ticket with
    `jaira note <id>`, and then back down: to a dispatcher that is still
    running, as a `SendMessage` to it; otherwise before you start a fresh
@@ -306,16 +310,17 @@ skill carries the rest.
 jaira --json roles list      # "dispatch": "lanes" | "worker", "dispatch_role"
 ```
 
-- `lanes` — the default: `jaira-dispatcher`, which starts a new agent for
-  every lane. Everything below is written for it.
-- `worker` — the person opted in with `"dispatch": "worker"` in
+- `worker` — the default: `jaira-worker`, which carries the ticket through
+  every lane itself and hands only a lane marked fresh context — `review` on
+  the shipped board — to a new agent. Start it exactly as below, with the lane
+  name `worker` where it says `dispatch`, and `/jaira-worker` where it says
+  `/jaira-dispatcher`. It asks, reports and stops by the same rules, so the rest
+  of this file holds for it unchanged; "dispatcher" below means whichever of the
+  two you started.
+- `lanes` — the person chose it with `"dispatch": "lanes"` in
   `~/.jaira/settings.json` (or on the board's settings screen, `S`):
-  `jaira-worker`, which carries the ticket through every lane itself and hands
-  only a lane marked fresh context — `review` on the shipped board — to a new
-  agent. Start it exactly as below, with the lane name `worker` where it says
-  `dispatch`, and `/jaira-worker` where it says `/jaira-dispatcher`. It asks,
-  reports and stops by the same rules, so the rest of this file holds for it
-  unchanged; "dispatcher" below means whichever of the two you started.
+  `jaira-dispatcher`, which starts a new agent for every lane. Everything below
+  is written for it.
 
 Read it once per ticket you start, not once per session: the person can switch
 it on the settings screen while you run.

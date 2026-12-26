@@ -1,0 +1,1 @@
+- Expect the "board was set up by an older version of jaira" hint only once per board and jaira version, and only on a call without `--json`: run `jaira update` when you see it, because it will not remind you again; a `--json` call (agents, scripts) neither prints it nor uses it up.
