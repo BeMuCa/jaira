@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T13:41:48Z
+updated-at: 2026-12-26T13:43:30Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2497230
@@ -46,3 +46,4 @@ claimed-at: 2026-12-26T13:41:40Z
 
 ## Progress
 - **2026-12-26 13:41 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1756451.sock
+- **2026-12-26 13:43 · Sascha** — decision (plan): the day's mark lives in RepoStateDir (~/.jaira/repo/<key>), which every worktree of a clone shares; taken with O_EXCL on a file named after the local date, so two processes at once print one line without a lock. No version in the mark: two jaira versions on one machine would otherwise print in turns.
