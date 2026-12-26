@@ -1,7 +1,7 @@
 ---
 id: 01MAS4JM1N0HVYHB4WJKSA3BER
 title: "jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "Ueber jaira kann man sich schreiben, ohne dass Fremde mitlesen, ohne dass jemand sich als ein anderer ausgibt und ohne dass die Refs wachsen."
@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:07:40Z
+updated-at: 2026-12-26T16:07:43Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -122,3 +122,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 15:56 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:58 · Sascha** — waiting: Tests nach den Hunt-Korrekturen seit 15:58. Entscheidung: die 28 Tage zaehlt jeder Klon aus seinen eigenen Fetches (hoechstens 7 Tage je Fetch), weil jede fremde Uhr falsch sein kann. Chat-Partner und Comms-Zeile (pre-existing) mitgemacht: eine Antwort konnte an die falsche Person gehen. Offen bleibt y.Me (Umbenennung bei laufendem Board).
 - **2026-12-26 16:07 · Sascha** — in-progress: alle 7 change-Befunde behoben, dazu Chat-Partner und Comms-Zeile. known-keys.json merkt sich jetzt auch jeden Namen einer Person; people alias/rename nimmt eine Zeile auf, die nur Schluessel traegt; Zeilen ueber Nachrichten verschwinden mit ihrer Ursache, ohne als gelesen zu gelten.
+- **2026-12-26 16:07 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
