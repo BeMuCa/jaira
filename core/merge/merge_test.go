@@ -337,3 +337,22 @@ func TestAnUnknownListIsNotDropped(t *testing.T) {
 		t.Errorf("two different lists merged without a word:\n%s", r.Merged)
 	}
 }
+
+// A list somebody turned into something else by hand is not an empty one.
+func TestAListThatIsNoneIsNotReadAsEmpty(t *testing.T) {
+	const at = "2026-08-11T10:00:00Z"
+	base := doc("todo", "berk", "g", at, []string{"01AAA"}, nil)
+	goal := strings.Replace(base, "goal: g", "goal: other", 1)
+	bad := strings.Replace(base, "blocked-by: [01AAA]", "blocked-by: 01BBB", 1)
+	more := doc("todo", "berk", "g", at, []string{"01AAA", "01CCC"}, nil)
+	for name, sides := range map[string][2]string{"theirs": {goal, bad}, "ours": {bad, goal}} {
+		if r := mergeStr(t, base, sides[0], sides[1]); !r.Clean() || !strings.Contains(string(r.Merged), "blocked-by: 01BBB") {
+			t.Errorf("%s: the one change is not taken as written: %v\n%s", name, r.Conflicts, r.Merged)
+		}
+	}
+	for name, sides := range map[string][2]string{"theirs": {more, bad}, "ours": {bad, more}} {
+		if r := mergeStr(t, base, sides[0], sides[1]); r.Clean() {
+			t.Errorf("%s: two changes merged without a word:\n%s", name, r.Merged)
+		}
+	}
+}

@@ -157,6 +157,14 @@ func (y *Syncer) mergeLocal(id string, was gitref.Local) error {
 			return err
 		}
 		if !bytes.Equal(base, theirs) {
+			// Filed away in one of the trees: that file lands as it is, and
+			// what it lacks would leave the board with it.
+			if slices.ContainsFunc(y.waitingTrees(), func(o *Syncer) bool {
+				e, ok := o.Box.Pending(id)
+				return ok && e.Filed
+			}) {
+				return errContested
+			}
 			if merged, err = mergeApart(y.Repo.Dir, base, ours, theirs); err != nil {
 				return err
 			}
@@ -190,15 +198,9 @@ func mergeApart(root string, base, ours, theirs []byte) ([]byte, error) {
 // the state that was merged. Any other file is behind the ref now, and the next
 // write says so. The caller holds the ticket's lock.
 func (y *Syncer) takeMerged(id string, ours, merged []byte) error {
-	if y.Store == nil || bytes.Equal(ours, merged) {
+	path, ok := y.localPath(id)
+	if !ok || bytes.Equal(ours, merged) {
 		return nil
-	}
-	path, onBoard := y.localPath(id)
-	if !onBoard {
-		// Filed away: there is no next write, and this file is what lands.
-		if path = y.Store.FiledAwayIDs()[id]; path == "" {
-			return nil
-		}
 	}
 	have, err := os.ReadFile(path)
 	if err != nil || !sameText(have, ours) {
@@ -208,10 +210,7 @@ func (y *Syncer) takeMerged(id string, ours, merged []byte) error {
 	if !ok {
 		return nil
 	}
-	dst := path
-	if onBoard {
-		dst = filepath.Join(filepath.Dir(path), ticket.Filename(id, t.Title))
-	}
+	dst := filepath.Join(filepath.Dir(path), ticket.Filename(id, t.Title))
 	if err := ticket.WriteAtomic(dst, merged); err != nil {
 		return err
 	}
@@ -221,27 +220,6 @@ func (y *Syncer) takeMerged(id string, ours, merged []byte) error {
 		}
 	}
 	return y.Box.Hold(id, merged)
-}
-
-// takeSent brings a filed file here up to what was sent of its write, which
-// another tree's send may have merged.
-func (y *Syncer) takeSent(id, sha string, content []byte) error {
-	if y.Store == nil {
-		return nil
-	}
-	if _, onBoard := y.localPath(id); onBoard {
-		return nil
-	}
-	sent, err := y.Repo.ReadAt(id, sha)
-	if err != nil || bytes.Equal(sent, content) {
-		return err
-	}
-	unlock, err := y.lockTicket(id)
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	return y.takeMerged(id, content, sent)
 }
 
 // lockTicket is the lock every write of a ticket here is made under, for a tree
@@ -266,7 +244,7 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 	if l.Tip == "" {
 		// Another tree of this clone may have sent it with a write of its own.
 		if op == outbox.OpWrite && s.Repo.HadAt(l.Confirmed, content) {
-			return l.Confirmed, true, s.y.takeSent(id, l.Confirmed, content)
+			return l.Confirmed, true, nil
 		}
 		return "", false, nil
 	}
@@ -310,8 +288,6 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 		if err := s.Repo.RefuseLocal(id, l); err != nil {
 			return "", true, err
 		}
-	case err == nil && op == outbox.OpWrite && sha != "":
-		return sha, true, s.y.takeSent(id, sha, content)
 	case !errors.Is(err, ErrGone):
 		return sha, true, err
 	}

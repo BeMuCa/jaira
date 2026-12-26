@@ -112,6 +112,10 @@ type Entry struct {
 	// before it is pushed, and a delete is not pushed at all.
 	Contested bool `json:"contested,omitempty"`
 
+	// Filed is set on the write of a ticket that has been logged or archived:
+	// its file is on its way into a branch, so nothing is merged into it.
+	Filed bool `json:"filed,omitempty"`
+
 	QueuedAt  time.Time `json:"queued-at"`
 	UpdatedAt time.Time `json:"updated-at"`
 	By        string    `json:"by,omitempty"`
@@ -168,6 +172,22 @@ func (b *Box) legacyPath(id string) string { return filepath.Join(b.Dir, id+".js
 // ticket, so the newer bytes already contain everything the older ones said.
 func (b *Box) Queue(id string, op Op, content []byte, lease, by string) error {
 	return b.queueKind(KindTicket, id, "", op, content, lease, by, nil)
+}
+
+// MarkFiled marks the queued write of a ticket as that of a filed one. The next
+// write of the ticket takes the mark off again.
+func (b *Box) MarkFiled(id string) error {
+	unlock, err := b.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	e, ok := b.Pending(id)
+	if !ok {
+		return nil
+	}
+	e.Filed = true
+	return b.writeEntry(e)
 }
 
 // QueueMilestone files a pending write of a milestone file, under the same

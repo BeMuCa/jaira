@@ -291,7 +291,10 @@ func (y *Syncer) RecordDelete(id string) error {
 // after writing the ticket into the snapshot branch, so at the moment of
 // deletion the ticket exists in two places.
 func (y *Syncer) RecordFiled(id string, content []byte) error {
-	return y.Record(id, content)
+	if err := y.Record(id, content); err != nil || y == nil || y.Usable() != nil {
+		return err
+	}
+	return y.Box.MarkFiled(id)
 }
 
 // RecordMilestone queues a milestone file's current bytes for its ref, under

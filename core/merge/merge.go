@@ -136,6 +136,12 @@ func Merge(base, ours, theirs []byte, lanes *lane.Set) (*Result, error) {
 
 	for _, key := range unionKeys(bd, od, td) {
 		switch {
+		case (listFields[key] || key == ticket.FieldApproved) && !isList(key, bd, od, td):
+			// Edited by hand into something else: read as a list it is empty,
+			// and that would take the good side's values away.
+			if err := mergeOpaque(key, bd, od, td, res); err != nil {
+				return nil, err
+			}
 		case key == ticket.FieldApproved:
 			if err := mergeApproved(bd, od, td, theirsIsNewer); err != nil {
 				return nil, err
@@ -255,6 +261,14 @@ func unionKeys(bd, od, td *ticket.Doc) []string {
 func isCollection(key string, docs ...*ticket.Doc) bool {
 	return slices.ContainsFunc(docs, func(d *ticket.Doc) bool {
 		_, _, err := d.Scalar(key)
+		return err != nil
+	})
+}
+
+// isList reports whether every side that has the key holds a list under it.
+func isList(key string, docs ...*ticket.Doc) bool {
+	return !slices.ContainsFunc(docs, func(d *ticket.Doc) bool {
+		_, err := d.List(key)
 		return err != nil
 	})
 }

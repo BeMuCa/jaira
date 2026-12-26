@@ -498,30 +498,44 @@ func TestAStateThatLostIsShownNowhere(t *testing.T) {
 	}
 }
 
-// The filed file is what lands in the branch: it gets what the send merged, also
-// when another tree sent it.
-func TestAFiledTicketTakesWhatWasMerged(t *testing.T) {
+// The filed file lands in a branch as it is. What somebody else changed
+// meanwhile is not merged on the ref alone, whichever tree sends: it is told.
+func TestAFiledTicketIsNotMerged(t *testing.T) {
 	for _, byOther := range []bool{false, true} {
-		main, wt, id, remote := twoTrees(t)
-		filed, err := wt.store.Logbook(id, "bob-20261226")
-		if err != nil {
-			t.Fatal(err)
-		}
-		elsewhereSets(t, remote, id, map[string]string{ticket.FieldContext: "ada's context"})
-		if byOther {
-			if _, err := main.syncer.Pull(id, false); err != nil {
+		for field, value := range map[string]string{ticket.FieldContext: "ada's context", ticket.FieldStatus: "in-progress"} {
+			main, wt, id, remote := twoTrees(t)
+			online := goOffline(t, wt, remote)
+			setLane(t, wt, id, "done")
+			filed, err := wt.store.Logbook(id, "bob-20261226")
+			if err != nil {
 				t.Fatal(err)
 			}
-			setGoal(t, main, id, "main's goal")
-			flushSent(t, main)
-		}
-		flushSent(t, wt)
-		b, err := os.ReadFile(filed)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if now := onRemote(t, remote, id); !strings.Contains(string(b), "ada's context") || string(b) != now {
-			t.Errorf("by other %v: filed:\n%s\non the remote:\n%s", byOther, b, now)
+			if _, err := wt.syncer.Flush(); err != nil { // as every command ends
+				t.Fatal(err)
+			}
+			before, err := os.ReadFile(filed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			elsewhereSets(t, remote, id, map[string]string{field: value})
+			hers := onRemote(t, remote, id)
+			online()
+			sender := wt
+			if byOther {
+				sender = main
+			}
+			if _, _, err := sender.syncer.FlushAll(); err != nil {
+				t.Fatal(err)
+			}
+			if now := onRemote(t, remote, id); now != hers {
+				t.Errorf("by other %v, %s: her version is not what the remote has:\n%s", byOther, field, now)
+			}
+			if after, err := os.ReadFile(filed); err != nil || string(after) != string(before) {
+				t.Errorf("by other %v, %s: the filed file changed: %v\n%s", byOther, field, err, after)
+			}
+			if n := len(main.syncer.LostRaces()); n != 1 {
+				t.Errorf("by other %v, %s: %d told, want 1", byOther, field, n)
+			}
 		}
 	}
 }
