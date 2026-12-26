@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:05:02Z
+updated-at: 2026-12-26T14:11:47Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -86,3 +86,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:03 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:04 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:05 · Sascha** — waiting: bug hunt (background agent) and race runs in the heavy queue since 14:05. Hand run done on a scratch board: create, missing fields 400, two creates / two assigns / page + command at once (one 409, nothing lost), refused push (502 for an assignee, unsent + file kept for a new ticket, 'jaira fetch' sends it later)
+- **2026-12-26 14:11 · Sascha** — bughunt: change: blocker: internal/cli/create.go:196 (makeTicket, 'if hasTemplate'), reached from internal/cli/web_write.go CreateTicket - class: on a board with .jaira/template.md the template's body replaces the checklist, so every definition-of-done item after the first is dropped without a word, and the template's placeholder item stands as the only criterion; example: the form sends 'the option is there' and 'an invoice goes out', the page answers 'created and sent' with no warning, the ticket has 'definition-of-done: the option is there' and the body '- [ ] <criterion>', the second item is nowhere. The form then empties itself, so the text is gone. 'jaira create --dod a --dod b' had the same loss before this ticket (old internal/cli/tickets.go:424); marked change because the form is a new caller that asks for several items; ran: scratch test in internal/cli, POST /api/tickets with a template.md present, then git show of the ref
