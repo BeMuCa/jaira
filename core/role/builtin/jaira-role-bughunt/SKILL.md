@@ -158,7 +158,9 @@ A finding never becomes a ticket of its own from you.
 **Given paths only** — one ticket per finding, filed so someone who never met
 you can act on it (`jaira create` with `--goal`, `--context`, `--dod`; the
 context leads with what goes wrong and where). On a ticket's branch `follows`
-is set by itself. There is no change to compare with, so no mark.
+is set by itself. There is no change to compare with, so no mark. Where
+`jaira boards` lists more than one board, pass `--board <name>` too: the board
+the finding's subject belongs to, not the one the ticket it follows is on.
 
 **Always last** — one closing line, findings or not, so whoever started you
 knows you have finished and looked. It names the commit you hunted — a later

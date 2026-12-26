@@ -185,8 +185,11 @@ has to go looking for.
   with the caller's own session as `<session>`, usually a `uds:` address. Then
   you never ask the person yourself, not even with `AskUserQuestion` at hand.
   Write the question and its numbered options onto the ticket with
-  `jaira note`, send the same to `<session>` with `SendMessage`,
-  and end your turn. The answer comes back as a message, and it is on the
+  `jaira note`, set it (`jaira set <id> question="<in one line>"`), send the
+  same to `<session>` with `SendMessage`, and end your turn. When no answer
+  comes within the hour, `reap.sh` closes your tab and a new dispatcher goes on
+  from the ticket. Clear the question (`jaira set <id> question=`) the moment
+  you have the answer. The answer comes back as a message, and it is on the
   ticket as a note by then; act on it from there. Write the parent's name onto
   the ticket too (`jaira note <id> "parent session: <session>"`) the first time
   you read it: a dispatcher restarted after `jaira resume` has no starting
@@ -212,7 +215,8 @@ lists come on top of the status line, not in place of it.
 asks the person: it writes its question onto the ticket — a `jaira note` with
 numbered options and the one-line `question` field — and stops in its lane.
 `run-lane.sh` notices that and exits 5. Read the note, then handle it exactly
-like a question of your own, by the rules above. When the answer is on the
+like a question of your own, by the rules above — except a third send-back you
+may decide yourself, see "When to stop and hand back". When the answer is on the
 ticket, clear the field with `jaira set <id> question=` and run the same lane
 again with a fresh worker; it reads the answer off the ticket.
 
@@ -223,7 +227,8 @@ other: `jaira note` it onto the ticket, and, when you have a parent, send it
 one line with `SendMessage` — what was decided, on which ticket. Otherwise the
 teamlead works from a stale picture and asks the person the same thing again.
 A question that comes out of your own work — a worker that stopped, a third
-round of one lane — still goes to the parent, not into the tab.
+send-back you may not decide yourself — still goes to the parent, not into the
+tab.
 
 The answer is a decision, so it goes onto the ticket with `jaira note` before
 anything acts on it — the same rule as step 4 above.
@@ -289,7 +294,9 @@ and nothing else:
 A `change` finding sends the ticket back to `in-progress` and the loop runs to
 silence again, with a new hunt before it leaves; a `pre-existing` one goes to
 the person as a note when it is the ticket's own subject, or into a ticket of
-its own with `--follows <id>` when it is not.
+its own with `--follows <id>` when it is not. Where `jaira boards` lists more
+than one board, pass `--board <name>` too: the board its subject belongs to, not
+the one the ticket it follows is on.
 
 ## Transports: a tab if Herdr is here, otherwise fall back
 
@@ -380,7 +387,9 @@ Say which one you took. The human needs to know whether the workers outlive you.
    means it timed out and the worker is still running: look at its tab, do not
    start a second one. Exit 5 means the worker stopped on a question and its
    tab is closed: carry the question up as "How you ask" says, then run the
-   lane again.
+   lane again. Exit 6 (`no room`) means nothing was started: run the lane again
+   in ten minutes, never with `--force` of your own. Exit 1 means the start
+   failed: read stderr, a tab may be open already.
 
 2. **Peer sessions** — no Herdr, but `ListAgents` shows live peers. You cannot
    start one; the human does, in its own worktree. Delegate with `SendMessage`
@@ -388,9 +397,14 @@ Say which one you took. The human needs to know whether the workers outlive you.
    only sees peers on this machine's socket, which can be fewer than are
    actually running.
 
-3. **Subagents** — neither of the above. `Agent` per lane. They die with you, and
-   so does their work in flight, so say that upfront and do not start a second
-   ticket on them.
+3. **Subagents** — neither of the above. `Agent` per lane, with `model` and
+   `effort` from that lane's `--for-lane` payload (leave out what is empty, and
+   for a full id pass its family, `sonnet` for `claude-sonnet-5-6`; `Agent` takes
+   no other). When you run on `worker_model` of `jaira roles list --json` and a
+   strong lane names no model, pass `model: opus`: without one the agent gets
+   yours. run-lane.sh and spawn.sh already pick them under Herdr. They die with
+   you, and so does their work in flight, so say that upfront and do not start a
+   second ticket on them.
 
 None of the three is a way around a permission you were refused. A worker doing
 what your own session was denied launders that decision — route it back up.
@@ -472,7 +486,9 @@ while the prompt cache is warm (`kept <ticket>: cache warm until HH:MM`), and
 or parks the tab only when the ticket sits in a person's lane or in done, has
 no open question and the worktree holds nothing `uncommitted.sh` counts — it
 lets through only new or changed ticket and milestone files under `.jaira/`, so
-a changed lane, tag or logbook file keeps the tab; otherwise it prints
+a changed lane, tag or logbook file keeps the tab — and nothing `busy.sh`
+sees still runs there (a job, a one-off container, a `jaira-busy` lock);
+otherwise it prints
 `kept <ticket>: <reason>` and the tab stays. A message that did not reach the
 parent means no `--parent` here: the report is then in your tab. Without a
 parent you never run it — the person reads you in this tab.
@@ -484,6 +500,11 @@ runs the project's own CI gates locally first, as `jaira-worker` describes under
 "Before you push". Put that line into the brief of the worker that pushes, and
 do not report a pushed branch as ready without its gate result.
 
+Where `jaira roles list --json` says `tests: affected`, those gates are the
+tests `tests_rule` there names. The whole suite is `/jaira-role-pr`'s or the
+teamlead's, once, before the last ticket is accepted: until it or CI is green on the branch's last commit,
+report the ticket as `whole suite: not run yet`, never as finished.
+
 ## When to stop and hand back
 
 Stop and report the moment any of these is true:
@@ -494,40 +515,36 @@ Stop and report the moment any of these is true:
   the person sees it once, in signoff
 - a worker is sitting at an approval dialog. Read its output, report what it is
   asking, and never answer for the human
-- **the same lane sent work back three times.** Stop there and hand the
-  decision on — to the session that started you when you were started with
+- **the same lane sent work back three times** — unless the standard answer
+  settles it. The rule is `jaira-worker`'s, under "The third send-back", and
+  holds for you unchanged: once per ticket you write the
+  `decision (worker <date>):` note, clear the lane worker's `question`, set
+  `back-count=0` and start in-progress again. Ask instead when the ticket
+  already carries such a note, when the correction changes what the product
+  does, or when a criterion a person decided would go or get weaker.
+
+  To ask, hand it to the session that started you when you were started with
   `--parent`, which is the teamlead and decides first; to the person only
   without one, or when `SendMessage` cannot reach it. With a parent the ticket
   stays in its lane with `jaira set <id> question="<...>"`, never in `human`:
   the teamlead moves it there when it takes the question to the person.
 
-  This one is not yours to argue with: you may write down why you think
-  the loop is healthy — findings shrinking, each one new, none re-raised — and
-  you may not act on that reasoning and run a fourth round. A stop rule you can
-  talk yourself past is not a rule, and the reasoning always sounds good from
-  inside the loop.
-
-  Three rounds does not always mean the definition of done is wrong. The other
-  cause is a loop that converges in size but never terminates, because each pass
-  reads deeper than the last and deeper is always available. Both look identical
-  from here, and only someone outside the loop — the teamlead, or the person —
-  can tell you which one you are in.
-
-  So hand it over as a decision they can take in one word, not as a report
-  they have to take apart first. Three lines: the third round's findings, verbatim;
-  which of those two causes you believe it is and what makes you think so; and
-  the one thing you would do about it. Then ask for yes or no as a choice — see
-  "How you ask" above — and wait. You may
-  recommend, and you may not act on your own recommendation — which is the same
-  rule as above, said for the moment you are most tempted to read it as
-  permission
+  Hand it over as a decision they can take in one word. Three lines: the third
+  round's findings, verbatim; whether the definition of done is wrong or the
+  loop reads deeper every round without ending, and why; the one thing you
+  would do. Then ask for yes or no as a choice — see "How you ask" above — and
+  wait. You may not act on your own recommendation, however healthy the loop
+  looks from inside
 - a worker touched a file outside its worktree, or outside its lane
 
 ## Do not swallow what the human should hear
 
-Report **per lane**, not only at the end. When a lane finishes, pass one line
-upward before starting the next: the lane, and the single thing a person would
-want to know from it. A decision taken, a surprise found, a number measured.
+Report **per lane**, not only at the end. When a lane finishes, write one line
+before starting the next: the lane, and the single thing a person would want to
+know from it. A decision taken, a surprise found, a number measured. Started
+with `--parent`, that line is a `jaira note`, never a message: the parent gets
+a `SendMessage` for a question, a `needs you:`, a failure you cannot get past
+and the report at the end — each one costs it a whole turn.
 
 A dispatcher that stays silent for eight lanes and then summarises has eaten
 everything the human could have reacted to while it was still cheap to react.

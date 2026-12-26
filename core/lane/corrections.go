@@ -30,8 +30,7 @@ func correctionsPath(root string) string {
 // nothing may quietly rewrite it from the built-ins, or a prompt you changed
 // would be reset on the next load. But a lane that shipped with a defect is
 // still on every board made before the fix, and telling each person to delete a
-// line by hand in every checkout — .jaira/lanes/ is gitignored, so the edit does
-// not travel with the repository — is not a fix.
+// line by hand on every one of them is not a fix.
 //
 // The way between them is to keep the repair as small as it can possibly be and
 // to only ever apply it to a file jaira itself wrote:

@@ -125,6 +125,10 @@ func Execute(version string) int {
 	if err == nil {
 		return ExitOK
 	}
+	var ran commandExit
+	if errors.As(err, &ran) {
+		return int(ran)
+	}
 	return report(err)
 }
 
@@ -147,10 +151,16 @@ func classify(err error) (code int, reason string) {
 		// away, so it gets the gate's exit code rather than the
 		// unexpected-error one.
 		return ExitValidation, "on_ref_only"
+	case errors.Is(err, ticket.ErrLeftBehind):
+		// Refused the same way: the ticket is filed away, and the copy here
+		// is not what the board shows.
+		return ExitValidation, "left_behind"
 	case errors.Is(err, ticket.ErrStale):
 		// The same kind of refusal: nothing is wrong with the ticket, the
 		// copy here is behind, and 'jaira pull' brings it up.
 		return ExitValidation, "stale_file"
+	case errors.Is(err, ticket.ErrHomeInCheck):
+		return ExitValidation, "home_in_review_check"
 	case errors.Is(err, ticket.ErrNoStore):
 		return ExitError, "no_store"
 	case errors.Is(err, ticket.ErrUnsafeYAML):
@@ -205,7 +215,9 @@ Exit codes:
   2  usage error
   3  a gate refused the operation
   4  unresolved dependencies
-  5  no such ticket, or an ambiguous id prefix`,
+  5  no such ticket, or an ambiguous id prefix
+
+'jaira queue run' passes on the exit code of the command it ran instead.`,
 		Version:       version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -274,6 +286,7 @@ Exit codes:
 		newSnapshotCmd(),
 		newWebCmd(),
 		newPRCmd(),
+		newQueueCmd(),
 	)
 	// Usage errors must exit 2 rather than 1.
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
