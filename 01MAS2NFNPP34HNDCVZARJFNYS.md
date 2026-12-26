@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:18:00Z
+updated-at: 2026-12-26T18:18:03Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -81,3 +81,4 @@ review-summary: none
 - **2026-12-26 18:17 · Sascha** — The tab 'Pull requests' is called 'PRs' now: six tabs with the long name were wider than 390 px. The mock of M95NQG has the same word.
 - **2026-12-26 18:17 · Sascha** — The screenshot run is no part of the repository: a throwaway Go test served the hub with a phone registered in a temporary home, Playwright pressed the page. Fonts there lack plain digits, so the wide digits in the pictures are not the page's.
 - **2026-12-26 18:17 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 18:18 · Sascha** — critique: read the whole diff, nothing to change. Let stand: a question list read from files beside the one the cockpit answers under Waiting (the tab has to work without a cockpit); on a repository without GitHub or GitLab the tab ends with a card that merges could not be read, as 'jaira journal' says it too.
