@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:48:33Z
+updated-at: 2026-12-26T17:48:37Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1081171
@@ -36,6 +36,11 @@ round: 2
 back-from: testing
 back-by: lane
 back-count: 1
+review-verdict: "accept: all three definition-of-done items hold in code, tests and a hand run; one small edge goes back as fix-now"
+review-round: 2
+review-verdict-gaps: |-
+  note: edge: fix-now: core/ticket/frontmatter.go:340 repairCR - class: a CR that only ends a bare value is taken as part of it when a comment follows; "goal: a<CR> # c" reads as "a" plus a line break and the next write stores that. Fix: trim the CR there too, leave the line alone when no CR is left in the value, and add the case to TestOtherCarriageReturnsStay
+  note: elsewhere: internal/tui/external.go:92 stores the text from the external editor as it comes, so an editor that saves CRLF leaves CRLF in the ticket body; the head and later writes are not harmed; there before this change
 ---
 
 # Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
