@@ -23,10 +23,10 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:02:49Z
+updated-at: 2026-12-26T15:26:50Z
 updated-by: Sascha
-claimed-by: NVV6MG-2356841
-claimed-at: 2026-12-26T13:36:14Z
+claimed-by: NVV6MG-295166
+claimed-at: 2026-12-26T15:26:50Z
 outcome-what: "jaira web: tab New ticket writes a complete ticket, and an opened ticket's assignee can be changed; both run the functions 'jaira create' and 'jaira set' run (makeTicket, fieldChange). A push denied for want of write access is reported as that."
 outcome-why: A PM without a terminal could read the board but neither file a ticket nor give one to a developer.
 outcome-resolves: A complete ticket is created and assigned in the browser; a refused push is shown and the ticket stays here until it can be sent.
