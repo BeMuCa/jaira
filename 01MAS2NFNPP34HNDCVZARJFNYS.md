@@ -1,7 +1,7 @@
 ---
 id: 01MAS2NFNPP34HNDCVZARJFNYS
 title: "jaira web: Tab 'Zusammenfassung' zeigt, was seit dem letzten Besuch geschah, was laeuft und was wartet"
-status: review
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Wer nach Stunden zurueckkommt, sieht am Handy oder Rechner in einem Blick den Stand, ohne den Teamlead zu fragen."
@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:38:05Z
+updated-at: 2026-12-26T18:38:09Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2344349
@@ -38,8 +38,8 @@ review-gaps: |-
   note: limit: questions already answered in the chat can stay listed as open, because the cockpit leaves their files unsettled; the tab shows the newest three and the number of the rest
 test-verdict: "pass: at 39ad1297a race tests of internal/cli (web, phone, journal part), core/web, core/journal, core/phone green, page tests green, vet for Linux and Windows clean, shipped list complete; DoD 1-4 and 6-9 checked in the tree; page run in Chromium against the real server with a software passkey: first visit, return after a pause, slow ticket list, server error, Lock; a damaged lane, summary, journal and question file are named and hide nothing else; the change writes only the browser's own visit mark; whole suite: not run yet; DoD 5 is left for the person"
 hunt-verdict: "pass: bughunt done at 39ad1297a, 1 change (no blocker: a setup remark about lanes is worded as if tickets were missing; note for the review and the person), 0 pre-existing; the four findings of the first hunt are fixed"
-round: 2
-back-from: testing
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
 review-verdict: "accept: the diff meets every definition-of-done item an agent can tick, no blocker; two small edges go back once to be closed first. Affected Go tests, all 160 page tests and a rebuild of dist (identical) are green; the whole suite was not run, and I did not open the page in a browser"
@@ -125,3 +125,4 @@ review-check: "1. stop a running jaira web, then: cd ~/projects/.worktrees/jaira
 - **2026-12-26 18:32 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 18:38 · Sascha** — review: done at 39ad1297a
 - **2026-12-26 18:38 · Sascha** — review: fix-now: (1) WaitingPage.svelte readSummary: an unreadable journal is stored as 0 lines seen, so the next visit marks all old lines as new - do not note a visit when the lines are unknown, with a test; (2) web_summary.go:77/:36: a setup remark about lanes is shown as a lane that could not be read - word it so that it holds for both
+- **2026-12-26 18:38 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
