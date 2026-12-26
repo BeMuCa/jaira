@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:24Z
-updated-at: 2026-12-26T16:23:42Z
+updated-at: 2026-12-26T16:45:50Z
 updated-by: Sascha
 claimed-by: NVV6MG-1845159
 claimed-at: 2026-12-26T16:23:04Z
@@ -65,3 +65,28 @@ Vorschlag Teamlead, noch nicht bestaetigt: die Datei ist nur ein Abzug, jaira sc
 - **2026-12-26 12:15 · Sascha** — decision (Alex 2026-12-26): KIs sollen sich auch ohne Ticket Nachrichten schicken koennen, lokal und zwischen Rechnern, ueber einen Ref statt ueber Dateien. Grundlage ist WQNRQN.
 - **2026-12-26 16:22 · Sascha** — Teamlead 2026-12-26: Auftrag an den Worker. 1) Nur der Versuch T3, in Wegwerf-Repos, nie gegen das echte Remote: der lokale Ref bewegt sich sofort, der bestaetigte Stand liegt auf einem zweiten Ref; was tun jaira 0.6.16, 0.7.0 und 0.7.2 auf demselben Board, pushen sie falsch oder geht etwas verloren? Ergebnis mit Zahlen und Befehlen ans Ticket. 2) Danach die Folge-Tickets T1 bis T7 nach der Entscheidung vom 26.12. neu schneiden und als Vorschlag ans Ticket schreiben; anlegen erst nach dem Ja der Person. Kein Produktcode auf dem Branch. Berks Zustimmung zu Weg B fehlt noch.
 - **2026-12-26 16:23 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
+- **2026-12-26 16:45 · Sascha** — Versuch T3, Ergebnis (2026-12-26): So wie geplant geht es NICHT, mit vertauschten Refs geht es.
+Aufbau: offizielle Release-Binaries 0.6.16, 0.7.0, 0.7.2 (Pruefsummen ok), Wegwerf-Repos mit lokalem Bare-Remote, eigenes HOME; der neue Build ist mit git-Befehlen nachgestellt, es gibt keinen Prototyp in Go. 13 Faelle; je Version dasselbe Ergebnis.
+Ursache: jeder alte Build holt mit 'git fetch --prune +refs/jaira/*:refs/jaira/*' (core/gitref/gitref.go, Fetch). Das setzt jeden vorgezogenen lokalen Ref auf den Remote-Stand zurueck und loescht, was der Remote nicht kennt.
+
+A) wie geplant: refs/jaira/tickets/<ID> sofort, bestaetigter Stand auf refs/jaira-confirmed/
+- ungesendete Aenderung, dann 'jaira fetch' alt: weg, 3 von 3 Versionen, Exit 0, keine Meldung
+- neues, ungesendetes Ticket: der Ref ist geloescht, 3 von 3
+- es reicht 'jaira list' alt: der Hintergrund-Fetch tut dasselbe, 3 von 3; der Hintergrund-Snapshot auch, 3 von 3
+- danach nur noch als loses Commit-Objekt da; nach 'git gc --prune=now' ganz weg, 3 von 3
+- alter Build schreibt: lehnt erst ab (Exit 3, 'pull'); folgt man dem Rat, holt pull den Remote-Stand, die Notiz geht durch, die ungesendete Aenderung fehlt auf dem Remote, 3 von 3
+- lag darunter der Stand eines Kollegen: der alte Schreibvorgang wird als 'jemand anderes war schneller' verworfen, 9 von 9 Laeufen (Kopie bleibt unter outbox/refused)
+- ohne Netz passiert nichts (9 von 9)
+A2) bestaetigter Stand unter refs/jaira/confirmed/: wie A, dazu loescht --prune auch den bestaetigten Ref; der naechste Push des neuen Builds wird abgelehnt, 3 von 3
+B) vertauscht: refs/jaira/tickets/<ID> bleibt der bestaetigte Stand wie heute, der sofortige liegt auf refs/jaira-local/tickets/<ID>
+- in keinem Fall geht eine ungesendete Aenderung verloren, auch nicht nach fetch, list, snapshot und gc, 3 von 3 Versionen
+- alte Builds sehen den ungesendeten Stand nicht, wie heute
+
+Falsch gepusht: kein alter Build hat in A, A2 oder B einen fremden Stand auf dem Remote ueberschrieben; der Lease haelt. R1 trifft also anders zu als vermutet: nicht falsch gepusht, sondern lokal verworfen.
+Regel fuer den neuen Build: der Lease ist der Stand, auf dem die Aenderung aufbaut, nie der gerade bestaetigte. Mein Aufbau nahm zuerst den bestaetigten und hat damit eine Notiz des alten Builds ueberschrieben. Ist der bestaetigte Ref kein Vorfahre des lokalen: zusammenfuehren, nicht pushen.
+Nicht geprueft: echter Prototyp, reftable, Windows, gleichzeitiges Schreiben im selben Moment, Loeschen gelandeter Refs (der lokale Ref braucht dann eine eigene Aufraeumregel), Milestones/Epics/Roads.
+
+Nachstellen (Kern, Fall A gegen B), in einem Klon mit Bare-Remote nach 'jaira init' und 'jaira create'; JAIRA_NO_FETCH=1 JAIRA_NO_SNAPSHOT=1:
+R=$(git for-each-ref --format='%(refname)' refs/jaira/tickets)
+C=$(git commit-tree "$R^{tree}" -p $R -m unsent); git update-ref $R $C; git update-ref refs/jaira-local/x $C
+jaira fetch; git rev-parse $R refs/jaira-local/x   # der erste ist zurueckgesetzt, der zweite steht noch
