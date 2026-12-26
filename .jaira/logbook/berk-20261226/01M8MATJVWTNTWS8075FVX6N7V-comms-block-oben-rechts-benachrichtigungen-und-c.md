@@ -1,7 +1,7 @@
 ---
 id: 01M8MATJVWTNTWS8075FVX6N7V
 title: "Comms-Block oben rechts: Benachrichtigungen und Chat"
-status: signoff
+status: done
 ready: true
 creator: Berk
 assignee: Berk
@@ -23,9 +23,27 @@ tags:
 blocked-by: []
 related: []
 follows: 01M6HZQN4HSDJ55MYC5AWQNRQN
-commits: []
+commits:
+  - c4f03b2c5650f755b876c1add861c10f9d4591e2
+  - 0ec7d5186f220f7c5bce84c5707a026b06509d08
+  - eb0febd3b250c476426f5ef8bf16ea75a40b42f5
+  - 5dfcac663b83ce6a8f8ccdce0f93f5d5ab280c2b
+  - babf79a59a94bf07d390d39c57539b2c89269cbf
+  - 2784fb398e74dd26546fa575a0ccdef678d486eb
+  - 33a4440ad9f27ba0716d9827e52a05c85f2ed8aa
+  - a16c2dfb20851d0dfee88b515388d29251007192
+  - 50090893082802a3fe8c033a468fe3be390fc750
+  - 8d15d3720ceb37785e1ffa03cc24d6b4d5559fa1
+  - 58ea697eaa6501d45fd7c15f3a8af8972dbfa6f0
+  - 752650a05ec15dc6899065d8d862659a8e62acb1
+  - d5b6450acaa90cff95ca79fd7b83b0b83dbf17f9
+  - dcfe988e792f499db04da9297f7cd8c70b0dff27
+  - 64f5a273f079a18005ff780dbae3d57b83d2dc10
+  - 7dc1d4844c7b438ad9df0cedc611b9a867d3aa50
+  - 436aca68dea8d1903e704876731ff21a7b4ea37d
+  - 8b2702f2f43f6a9948ee95efe235059816ad0cbb
 created-at: 2026-11-29T18:59:35Z
-updated-at: 2026-12-13T23:30:43Z
+updated-at: 2026-12-26T12:55:52Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-08T14:43:25Z
@@ -83,13 +101,20 @@ stop-after-fix: "true"
   proof: internal/tui TestEveryNotificationKindIsListed; core/inbox TestAQuestionOnMyHumanTicketIsDerived, TestEachKindNamesItselfInItsLine, TestAMemberAbsentFromTheInputIsFinishedOnlyWhenFiled, TestAPRReadyIsNotDerivedWhenAPullRequestIsKnown, TestAckedDerivedKeysAreNotPruned; internal/cli TestInboxDerivesOverEveryBoard, TestAKnownPullRequestSilencesPRReady; core/refsync TestAGiveBackOfMyTicketRecordsAnEntry, TestAForeignCommentOnMyPullRequestRecordsAnEntry, TestAMergedPullRequestRecordsAnEntry, TestAPullRequestStaysKnownAfterItIsMergedOrClosed
 - [x] PR-Meldungen auch fuer 'als Assignee in einen PR eingetragen' und 'Review von dir angefragt', aus demselben gh/glab-Aufruf alle 15 min; je ein Test
   proof: core/refsync TestAPullRequestAssignedToMeRecordsAnEntry, TestAReviewRequestedFromMeRecordsAnEntry, TestTheFirstPollFiresNoRoleEntries, TestBeingStillAssignedFiresNothingAgain, TestTwoPollsFromTheSameOldRecordGiveOneKey, TestAReassignmentIsReportedAgain, TestAFailedRecordLeavesThePollRecordUnchanged; core/pr TestReadInputClasses, TestReadGitLab (assignees); internal/tui TestEveryNotificationKindIsListed (pr_assigned, pr_review_requested)
-- [ ] Shift+Links und Shift+Rechts wechseln zwischen den Tabs (N) Notification und (C) Chat; N und C gehen weiter
-- [ ] Langer Text im Detail rechts (z.B. ein langer Ticket-Titel) bricht nur im Detailbereich um und laeuft nie in die Liste links; Test reproduziert den Fehler
-- [ ] Enter entfernt keinen Eintrag mehr, nur x; wo der Nutzer es sieht heisst es del statt ack (Hinweiszeile, Hilfe, README/Doku, Release-Notes); Enter oeffnet das Ticket, bei einer Nachricht den Chat mit der Person
-- [ ] Im Notification-Fenster kein j/k: nur Pfeil hoch/runter; j k steht nicht mehr im Hinweis
-- [ ] Zwei Bloecke: oben 'your move' (Frage, Abnahme, zugewiesen, Uebergabe, zurueckgegeben, abgelehnt, Nachrichten), darunter 'FYI' gedimmt; jede Zeile beginnt mit einem ASCII-Zeichen (eine Zelle) fuer die Art
-- [ ] Chat: im TUI antworten. Cursor startet links in der Personenliste; Enter betritt das Gespraech, Enter beginnt zu tippen, Enter sendet; leere Nachricht geht nicht; Esc verlaesst Tippen, dann Gespraech, dann Comms; Senden ueber denselben Weg wie jaira msg
-- [ ] @<handle> im Text verweist auf ein Ticket, @<milestone> auf einen Milestone; m im Gespraech oeffnet den Verweis der gewaehlten Nachricht, bei mehreren ein kleines Popup zur Auswahl; Text bleibt untrusted (inbox.Clean)
+- [x] Shift+Links und Shift+Rechts wechseln zwischen den Tabs (N) Notification und (C) Chat; N und C gehen weiter
+  proof: internal/tui TestShiftArrowsSwitchTheCommsTabs
+- [x] Langer Text im Detail rechts (z.B. ein langer Ticket-Titel) bricht nur im Detailbereich um und laeuft nie in die Liste links; Test reproduziert den Fehler
+  proof: internal/tui TestALongDetailLineWrapsInsideTheDetailPane (120x35, 80x24); fix internal/tui/inbox.go commsDetail
+- [x] Enter entfernt keinen Eintrag mehr, nur x; wo der Nutzer es sieht heisst es del statt ack (Hinweiszeile, Hilfe, README/Doku, Release-Notes); Enter oeffnet das Ticket, bei einer Nachricht den Chat mit der Person
+  proof: internal/tui TestEnterOpensTheTicketAndRemovesNothing, TestEnterOnAMessageOpensTheChatWithItsSender, TestXAcksOnlyTheSelectedEntry; README.md i-line, view.go help, core/release/notes/VX6N7V.md
+- [x] Im Notification-Fenster kein j/k: nur Pfeil hoch/runter; j k steht nicht mehr im Hinweis
+  proof: internal/tui TestTheNotificationListMovesWithTheArrowsOnly
+- [x] Zwei Bloecke: oben 'your move' (Frage, Abnahme, zugewiesen, Uebergabe, zurueckgegeben, abgelehnt, Nachrichten), darunter 'FYI' gedimmt; jede Zeile beginnt mit einem ASCII-Zeichen (eine Zelle) fuer die Art
+  proof: internal/tui TestTheNotificationListPutsYourMoveAboveFYI; core/inbox TestEveryKindHasAMarkerAndABlock
+- [x] Chat: im TUI antworten. Cursor startet links in der Personenliste; Enter betritt das Gespraech, Enter beginnt zu tippen, Enter sendet; leere Nachricht geht nicht; Esc verlaesst Tippen, dann Gespraech, dann Comms; Senden ueber denselben Weg wie jaira msg
+  proof: internal/tui TestTheChatSendsAReplyAndEscStepsBackOut, TestAFailedSendKeepsTheLine
+- [x] @<handle> im Text verweist auf ein Ticket, @<milestone> auf einen Milestone; m im Gespraech oeffnet den Verweis der gewaehlten Nachricht, bei mehreren ein kleines Popup zur Auswahl; Text bleibt untrusted (inbox.Clean)
+  proof: internal/tui TestMOpensWhatAMessageMentions; core/inbox TestMentionsAreTheNamesAfterAnAtSignEachOnce
 
 ## Options
 
@@ -163,3 +188,5 @@ Rejected alternatives: hooking 'jaira move' to record question/acceptance entrie
 - **2026-12-08 14:43 · Berk** — review: done at 50090893
 - **2026-12-08 14:44 · Berk** — worker w-wqnrqn 08.12: VX6N7V in signoff (review accept at 50090893). Gates before push: go vet ./... clean, check-ticket-commits ok, gofmt clean on changed files, merges with origin/master without conflict (git merge-tree). Pushing feat/WQNRQN-inbox (WQNRQN + VX6N7V together). Ticket file's signoff state is not committed (no code commit follows); it rides with the logbook commit. For the person: review-gaps edges (derived card mark, inbox.json/pr-poll.json only grow, PR opened+merged inside one poll keeps pr_ready, release line worded as a record).
 - **2026-12-13 23:30 · Berk** — Wunsch von Berk 14.12. nach Ausprobieren von Comms (vom Teamlead weitergegeben, sinngemaess): 1) Shift+Links/Rechts wechselt zwischen N und C. 2) Bug: im Notification-Tab laeuft ein langer Ticket-Titel im Detail rechts ('ticket: GK1QGT  Die Release-Notes zeigen ... und links/rechts blaettert zwischen den Versionen') nach links in die Liste und schiebt Zeilen nach unten. 3) Enter darf eine Benachrichtigung nicht entfernen, nur x; 'ack' heisst ueberall 'del'; Enter oeffnet weiter das Ticket (gefaellt ihm), bei einer Nachricht den Chat der Person. 4) Kein j/k im Notification-Fenster, nur Pfeiltasten. 5) Zwei Bloecke 'your move' oben und 'FYI' gedimmt darunter, Nachrichten oben, plus ein ASCII-Zeichen pro Zeile fuer die Art (Ideen 1 und 2 aus comms-ideas.md). 6) Im Chat antworten: Enter betritt Gespraech, Enter tippen, Enter senden, leer nicht sendbar, Esc schrittweise zurueck; @<handle>/@<milestone> im Text, m beim Empfaenger oeffnet den Verweis, bei mehreren ein Popup. Nicht im Umfang: was b in einem aus Comms geoeffneten Ticket tut (wartet auf Berks Antwort).
+- **2026-12-13 23:50 · Berk** — Comms v2 gebaut (14.12.): Bloecke via inbox.YourMove, Zeichen via inbox.Marker (core/inbox/inbox.go). Entscheidungen: Assigned (auch Milestone-Zuweisung und Uebergabe) = your move; Taken, MilestoneDone, NewMilestone/Epic/Roadmap, PRMerged/PRClosed = FYI; PRReady/PRComment/PRAssigned/PRReview = your move. Abgelehnt bekommt '!' statt 'x' aus comms-ideas.md, weil x die del-Taste ist. j/k sind in ganz Comms weg (auch Chat), damit eine Regel gilt. CLI 'jaira inbox --ack' bleibt so: Berks Wunsch del betrifft das TUI. Senden im Chat laeuft als tea.Cmd (inbox.Send braucht Fetch+Push), Fehler bleiben in der Zeile, Text bleibt zum erneuten Senden. Milestone-Verweis per @<name> oeffnet die Roadmap-Detailansicht; esc fuehrt dort zur Roadmap, nicht zurueck in Comms.
+- **2026-12-26 12:15 · Sascha** — Sascha took this ticket over from Berk
