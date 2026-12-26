@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T18:13:57Z
+updated-at: 2026-12-26T18:14:10Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1081171
@@ -122,3 +122,7 @@ review-check: |-
 - **2026-12-26 18:06 · Sascha** — waiting: review round 2 (own tab) since 18:06
 - **2026-12-26 18:13 · Sascha** — review: ran go test on core/ticket, core/merge, core/refsync, core/release, core/epic, core/milestone, internal/wintrap, the role test and the matching internal/cli tests: all green. By hand: a ticket written by a build of 73c37cffa with CRs took set, note, dod and tag without loss; a CRLF file too. The whole suite was not run.
 - **2026-12-26 18:13 · Sascha** — review: done at 808f2b8b6
+- **2026-12-26 18:14 · Sascha** — review is finished (accept), only the move to signoff is refused: AGENTS.md and CLAUDE.md lie changed and uncommitted in the worktree (rewritten by the installed jaira 0.7.1, not part of this ticket), and the bug hunt at 808f2b8b6 lists both. What to do with them?
+1. (recommended) take the two files back to HEAD: git restore AGENTS.md CLAUDE.md, then jaira move N74NRT --to signoff - loses only the generated older rule text
+2. commit them - brings rules older than master onto the branch and needs a new hunt
+3. a person moves it with --force - the two files stay changed
