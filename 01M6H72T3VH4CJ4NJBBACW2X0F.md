@@ -17,13 +17,13 @@ definition-of-done: "Tab 'Schreiben': Formular mit Titel, Ziel, Kontext, DoD-Pun
 tags:
   - web
 blocked-by:
-  - V9S8RN
-  - DVPAPE
-related: []
+  - 01M67K6X23DJ7TDVQ6DVDVPAPE
+related:
+  - 01M6H72R30DJETQF6HNJV9S8RN
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T13:39:49Z
+updated-at: 2026-12-26T13:41:23Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
