@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T16:38:05Z
+updated-at: 2026-12-26T16:38:09Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2173162
@@ -158,3 +158,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 16:37 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:37 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:37 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:38 · Sascha** — waiting: bug hunt round 4, over the change since c4c830aa3, which touches the reading of the records (background agent) since 16:38
