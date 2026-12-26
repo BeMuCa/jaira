@@ -1,7 +1,7 @@
 ---
 id: 01M6H72T3VH4CJ4NJBBACW2X0F
 title: jaira web legt Tickets an und setzt den Assignee
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:50:25Z
+updated-at: 2026-12-26T14:50:31Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -132,3 +132,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:44 · Sascha** — decision (teamlead 2026-12-26): das Raten, was in einer Vorlage ein Platzhalter ist, entfaellt. Neue Punkte kommen hinter die der Vorlage, aus einer Vorlage wird nichts geloescht, so wie es vor diesem Ticket war. Grund: die Befunde wachsen alle auf dieser einen Regel, und einen echten Punkt zu verlieren ist schlimmer als ein stehengebliebener Platzhalter.
 - **2026-12-26 14:45 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:50 · Sascha** — round 5: done as the teamlead decided (option 1). FillItems and placeholderEnd are gone, makeTicket appends with AddItem behind the template's own items. Tests: TestAddItemGoesBelowTheWholeLastItem, TestATemplateKeepsEveryItemOfTheDefinitionOfDone (a link-only item and one of two lines stay)
+- **2026-12-26 14:50 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
