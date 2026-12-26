@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:03:18Z
+updated-at: 2026-12-26T14:03:25Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2497230
@@ -28,6 +28,7 @@ executed-by: opus-5-6 medium
 outcome-what: "The hint to run 'jaira update' is given once per local day for all worktrees of a repository; --json, --background and --dry-run neither print nor use it up."
 outcome-why: "Every new worktree lacks the stamp, so nearly every agent got the line on every command and passed it on."
 outcome-resolves: "One mark per day in the state directory all worktrees share (release.HintToday), taken with O_EXCL."
+review-summary: none
 ---
 
 # Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen
