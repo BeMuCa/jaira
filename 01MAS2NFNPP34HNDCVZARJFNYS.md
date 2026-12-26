@@ -1,7 +1,7 @@
 ---
 id: 01MAS2NFNPP34HNDCVZARJFNYS
 title: "jaira web: Tab 'Zusammenfassung' zeigt, was seit dem letzten Besuch geschah, was laeuft und was wartet"
-status: todo
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Wer nach Stunden zurueckkommt, sieht am Handy oder Rechner in einem Blick den Stand, ohne den Teamlead zu fragen."
@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:06:15Z
+updated-at: 2026-12-26T18:07:36Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
