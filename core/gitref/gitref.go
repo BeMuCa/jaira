@@ -789,19 +789,13 @@ func (r *Repo) MilestoneHashes() (map[string]string, error) { return r.listHashe
 func (r *Repo) EpicHashes() (map[string]string, error) { return r.listHashes(EpicPrefix) }
 
 func (r *Repo) listHashes(prefix string) (map[string]string, error) {
-	out, err := r.value("for-each-ref", "--format=%(objectname) %(refname)", prefix)
+	refs, err := r.refs(prefix)
 	if err != nil {
 		return nil, err
 	}
 	hashes := map[string]string{}
-	for _, line := range strings.Split(out, "\n") {
-		hash, ref, ok := strings.Cut(strings.TrimSpace(line), " ")
-		if !ok {
-			continue
-		}
-		if name := strings.TrimPrefix(ref, prefix); name != ref && name != "" {
-			hashes[name] = hash
-		}
+	for _, ref := range refs {
+		hashes[strings.TrimPrefix(ref[1], prefix)] = ref[0]
 	}
 	return hashes, nil
 }

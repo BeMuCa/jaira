@@ -1,7 +1,7 @@
 ---
 id: 01MASY05X6P152ZGE0N8MHERA9
 title: "Ein Schreibvorgang am Ticket ist lokal sofort sichtbar, auch ohne Netz"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 goal: "Jeder Worktree eines Klons sieht eine Aenderung am Ticket sofort, auch offline; gesendet wird danach, und nichts Ungesendetes geht verloren, auch nicht neben aelteren jaira-Versionen."
@@ -27,7 +27,7 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:17Z
-updated-at: 2026-12-26T20:58:19Z
+updated-at: 2026-12-26T21:00:14Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1669644
@@ -36,6 +36,8 @@ executed-by: opus-5-6 medium
 outcome-what: "Ein Schreibvorgang am Ticket liegt sofort auf refs/jaira-local/tickets/<ID>, den alle Worktrees eines Klons lesen (core/gitref/local.go, core/refsync/local.go). Gesendet wird von dort, mit dem Stand als Lease, auf dem die Aenderung aufbaut. Laufen zwei Staende auseinander, werden Aenderungen an verschiedenen Feldern zusammengefuehrt, sonst wird abgelehnt und die Fassung aufgehoben. Die Ticket-Sperre gilt klonweit."
 outcome-why: "Das Board im Haupt-Checkout sah den Move eines Workers erst nach dem Push, ohne Netz gar nicht."
 outcome-resolves: "DoD 1 bis 7, 9 und 10 mit Tests in core/refsync/local_test.go; geprueft: Nebenlaeufigkeit, Fehler auf halbem Weg, alte Builds, geloeschter Worktree. DoD 8 (Berks Ja) ist offen und Sache einer Person."
+review-summary: none
+review-gaps: "listHashes in core/gitref/gitref.go liest jetzt ueber refs() (war doppelt); HadNewest nutzt HadAt; tidyLocal liest den Blob nur noch einmal je Seite und nur, wenn die Historie nicht reicht. Gelassen: der alte Sendeweg in core/refsync/send.go, er sendet Eintraege aelterer Builds."
 ---
 
 # Ein Schreibvorgang am Ticket ist lokal sofort sichtbar, auch ohne Netz
@@ -94,3 +96,6 @@ outcome-resolves: "DoD 1 bis 7, 9 und 10 mit Tests in core/refsync/local_test.go
 Bestehende Konflikt-Tests bauten den Konflikt zwischen zwei Worktrees eines Klons; den gibt es nicht mehr. Sie schreiben jetzt von einem zweiten Klon (elsewhere in send_test.go).
 Mit der echten 0.7.1 in einem Wegwerf-Repo geprueft: offline move und create im Worktree, Liste im Haupt-Checkout zeigt beides; danach fetch, list, snapshot und note mit 0.7.1 im selben Klon, nichts verloren, Remote hat beides.
 - **2026-12-26 20:58 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 20:58 · Sascha** — critique: geprueft gegen die Planungsnotiz. Einfachere Form erwogen: die Outbox fuer Tickets ganz streichen. Bleibt, weil sie sagt, welcher Worktree zu benachrichtigen ist, und weil Eintraege aelterer Builds gesendet werden muessen. Der alte Sendeweg in send.go laeuft nur noch fuer solche Eintraege.
+- **2026-12-26 20:58 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 21:00 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)

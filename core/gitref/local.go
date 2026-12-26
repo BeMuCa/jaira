@@ -161,7 +161,7 @@ func (r *Repo) ReadNewest(id string) ([]byte, string, error) {
 // HadNewest is Had over the newest state here and everything it was made on.
 func (r *Repo) HadNewest(id string, content []byte) bool {
 	l, err := r.Local(id)
-	return err == nil && l.Newest() != "" && r.had(l.Newest(), content)
+	return err == nil && r.HadAt(l.Newest(), content)
 }
 
 // HadAt is Had over one commit and everything it was made on.
@@ -353,9 +353,11 @@ func (r *Repo) tidyLocal() bool {
 			if l.Base != "" && r.IsDeletion(l.Tip) {
 				_ = r.DropLocal(id, l)
 			}
-		case r.Contains(l.Confirmed, l.Tip),
-			r.blobAt(id, l.Tip) != "" && r.blobAt(id, l.Tip) == r.blobAt(id, l.Confirmed):
-			_ = r.DropLocal(id, l)
+		default:
+			ours := r.blobAt(id, l.Tip)
+			if r.Contains(l.Confirmed, l.Tip) || ours != "" && ours == r.blobAt(id, l.Confirmed) {
+				_ = r.DropLocal(id, l)
+			}
 		}
 	}
 	return len(locals) > 0
