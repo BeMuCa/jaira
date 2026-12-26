@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T16:38:09Z
+updated-at: 2026-12-26T16:56:34Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2173162
@@ -159,3 +159,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 16:37 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:37 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:38 · Sascha** — waiting: bug hunt round 4, over the change since c4c830aa3, which touches the reading of the records (background agent) since 16:38
+- **2026-12-26 16:56 · Sascha** — hunt report: 0 findings | read whole (new to the change): core/role/closetab_test.go, core/shipped/lanes/review.cf8c658823904465.md.gz; read as a diff since c4c830aa3: close-tab.sh, spawn.sh, shipped.sha256, worker.go, worker_test.go; the other files are unchanged since | go test ./core/worker ./core/shipped and ./core/role -run 'CloseTab|Spawn|Worker' pass; the whole ./core/role package hit go test's 10 min limit on a loaded machine (load 14, tests still queued), so its other tests are not confirmed here; no real Herdr or claude --bg was driven
