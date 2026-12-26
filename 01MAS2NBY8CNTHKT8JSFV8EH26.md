@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:47:09Z
+updated-at: 2026-12-26T12:47:14Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -111,3 +111,4 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 - **2026-12-26 12:47 · Sascha** — bughunt: change: core/journal/journal.go:163,273 - class: text from a ref printed to the terminal uncleaned: Text, By and Ref pass OneLine, From and To do not; example: status: "\e]0;PWN\a\e[31mdone" on a ref reaches the terminal as escape codes in "jaira journal" and "journal summary". Edge: needs push rights to the board, and jaira list prints the same today. ran: such a ref pushed, jaira journal | cat -v (raw ESC)
 - **2026-12-26 12:47 · Sascha** — bughunt: change: internal/cli/pr.go:139 - class: tickets List() leaves out are no longer known handles: rejected ones that live only on their ref (or a file here that carries a rejection); the lookup through LoadAnywhere before this change found them, RejectedOffBoard() has them; example: a merged pull request naming a rejected and an open ticket is journalled with the open one only, for good (a pull request is written once), and "jaira pr" uses the same function (that half: read). Edge: only a label is missing. ran: jaira journal sync with a faked gh answer; jaira show still finds the rejected ticket
 - **2026-12-26 12:47 · Sascha** — bughunt: pre-existing: internal/cli/tickets.go:845 - class: a lane name from a ref is printed to the terminal uncleaned; example: status: "\e]0;PWN\a\e[31mdone" makes "jaira list" send escape codes; blame: 29a6fbb83 (before the ticket); ran: jaira list | cat -v (raw ESC)
+- **2026-12-26 12:47 · Sascha** — hunt report: 7 findings, 6 change (3 of them blockers) and 1 pre-existing, all notes on V8EH26 | read whole: core/journal, core/pr/history.go, internal/cli/journal.go; in core/gitref, core/refsync, core/ticket/store.go, internal/cli/pr.go, refs.go, root.go the change and the functions around it, not every line; documents and role text as a diff | not checked: a real gh or glab answer (gh faked, GitLab only read), Windows, the parallel background fetch and sync (read, not run); no go tests run. The ticket text was read before the skill said not to, so this hunt did not start without its story
