@@ -1,7 +1,7 @@
 ---
 id: 01MAS4JM1N0HVYHB4WJKSA3BER
 title: "jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Ueber jaira kann man sich schreiben, ohne dass Fremde mitlesen, ohne dass jemand sich als ein anderer ausgibt und ohne dass die Refs wachsen."
@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:13:28Z
+updated-at: 2026-12-26T16:13:32Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -36,10 +36,10 @@ outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Rep
 outcome-resolves: "DoD 1-11 mit Test belegt; 12 sieht ein Mensch. Geprueft: Nebenlaeufigkeit (Lease, Sperren, verlorenes Rennen), Fehlerwege (offline, kaputte Schluesseldatei, kaputter Ref), Eingaben (leer, zu lang, Klartext, Muell), Rechte (veraenderte Personenliste, fremde Unterschrift, 0600). Ganze Suite: nicht gelaufen."
 executed-by: opus-5-6 medium
 review-summary: none
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 review-gaps: "Entfernt: keyWords, zweite Aufzaehlung der Arten, ackMatching. Gelassen: Received.settled ist jetzt eine Methode; im Delta seit cd63f8bff nichts Doppeltes oder Ungenutztes gefunden."
 test-verdict: "pass: betroffene Tests gruen (inbox 61, refsync 139, cli 31, tui 29, gitref, people, wintrap, role; RC=0), DoD 1-11 am Baum geprueft. Mit echtem Binary auf einem Wegwerf-Board: Senden, Lesen, Suchen; kein Klartext in den Objekten des Remotes; Unbekannter/Passwort/4001 Zeichen/offline werden mit 3/3/2/3 abgelehnt und kein Ref bewegt sich; zwei gleichzeitige Sender kommen beide an; zweiter Rechner erst nach trust; gefaelschte Zeile ohne Text gezeigt. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
 hunt-verdict: "fail: bughunt done at 8ab7ad94e, 7 change (3 blocker: dieselbe Klasse, known-keys raet, wer dieselbe Person ist)"
@@ -138,3 +138,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 16:11 · Sascha** — hunt report: 7 findings, all of them change (3 blockers), all as notes on SA3BER | follow-up hunt: read as a diff since cd63f8bff: core/inbox, core/people, internal/tui/inbox.go; read whole: core/inbox/ages.go, internal/cli/people.go; read only as the ticket's own diff: gitref.go, store.go, identity.go, queue.go, tickets.go, root.go, model.go, refsync.go (plus Incoming) | not checked: Windows, a real forge, the whole suite, README and docs/COMMANDS.md; the hunter saw the ticket's story by mistake before reading the code. Not a finding: AGENTS.md and CLAUDE.md are changed and not committed, a regenerated jaira block that drops the lines about 'jaira set', 'dod --add' and unchosen_lanes; look before you commit them
 - **2026-12-26 16:11 · Sascha** — bughunt: done at 8ab7ad94e - 7 findings (7 change, 3 of them blockers, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: refsync.go, gitref.go, store.go, identity.go, queue.go, root.go, tickets.go, model.go, docs, tests; files: core/gitrepo/branchticket.go core/inbox/ages.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/release/notes/SA3BER.md core/release/notes/WQNRQN.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/cli/people.go internal/tui/inbox.go internal/tui/refs.go
 - **2026-12-26 16:13 · Sascha** — testing: beide Hunts treffen dieselbe Stelle: known-keys ordnete jedem Schluessel eine erratene Person zu. Das faellt weg. Neu: je Name die Schluessel, die fuer ihn gelten; ein Schluessel gilt fuer eine Zeile nur, wenn jeder ihrer Namen ihn zulaesst.
+- **2026-12-26 16:13 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
