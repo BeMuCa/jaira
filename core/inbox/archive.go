@@ -32,14 +32,26 @@ type Stored struct {
 	*Mail
 }
 
-// storedID is what a message is kept once under. The board is not part of it: it is
-// how the remote's URL is spelled, and that changes.
+// storedID is what a message is kept once under. The board is part of it because
+// History reads by board: two clones on one computer may spell the remote's URL
+// differently, and each must list the message.
 type storedID struct {
-	key string
-	out bool
+	board, key string
+	out        bool
 }
 
-func (s Stored) id() storedID { return storedID{s.Key, s.Out} }
+func (s Stored) id() storedID { return storedID{s.Board, s.Key, s.Out} }
+
+// deletedKeys are the messages a person deleted. That holds on every board.
+func deletedKeys(all []Stored) map[string]bool {
+	out := map[string]bool{}
+	for _, s := range all {
+		if s.Deleted {
+			out[s.Key] = true
+		}
+	}
+	return out
+}
 
 // maxUnproven bounds, in bytes, the unproven messages in the copy: anybody who
 // may push can write them, and nothing deletes them here but a person.
@@ -114,7 +126,7 @@ func lockArchive(home string) (func(), error) {
 	return ticket.LockFile(filepath.Join(home, ArchiveFile+".lock"))
 }
 
-// keep adds the messages that are not in the copy yet.
+// keep adds the messages that are not in the copy yet and were not deleted from it.
 func keep(home string, add ...Stored) error {
 	if len(add) == 0 {
 		return nil
@@ -128,7 +140,7 @@ func keep(home string, add ...Stored) error {
 	if err != nil {
 		return err
 	}
-	ids := map[storedID]bool{}
+	ids, deleted := map[storedID]bool{}, deletedKeys(have)
 	for _, s := range have {
 		ids[s.id()] = true
 	}
@@ -138,7 +150,7 @@ func keep(home string, add ...Stored) error {
 	}
 	n := 0
 	for _, s := range add {
-		if ids[s.id()] {
+		if ids[s.id()] || deleted[s.Key] {
 			continue
 		}
 		ids[s.id()] = true
@@ -170,8 +182,8 @@ func writeAll(f *os.File, b []byte) error {
 	return f.Sync()
 }
 
-// Forget deletes one message's text from the copy, on every board, and reports whether it was
-// there. Lines it cannot read stay as they are.
+// Forget deletes one message's text from the copy, on every board, and reports
+// whether it was there. Lines it cannot read stay as they are.
 func Forget(home, key string) (bool, error) {
 	unlock, err := lockArchive(home)
 	if err != nil {

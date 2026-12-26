@@ -455,6 +455,14 @@ func TestTheChatTabShowsAReceivedMessage(t *testing.T) {
 	if !strings.Contains(out, "grace") || strings.Contains(out, "grace-") {
 		t.Errorf("the partner is not shown by name:\n%s", out)
 	}
+	// The board still has the names from before a rename that a fetch just brought.
+	before := boardPeople.Load()
+	t.Cleanup(func() { boardPeople.Store(before) })
+	boardPeople.Store(people.Parse([]byte("Old Grace: grace\n")))
+	m.loadChat()
+	if len(m.chatLines) != 1 || m.chatWith() != inbox.Slug("grace") {
+		t.Errorf("with older names the chat is with %q and has %+v", m.chatWith(), m.chatLines)
+	}
 }
 
 // mailOf is the messages of the person called who, on a computer of their own,

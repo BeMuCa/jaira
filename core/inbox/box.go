@@ -259,6 +259,9 @@ type Received struct {
 	// settled are the nameOf of every message that could be opened, and of every
 	// one deleted from the copy.
 	settled map[string]bool
+	// deleted are the keys of the messages deleted from the copy, in this clone or
+	// in another one on this computer.
+	deleted map[string]bool
 }
 
 // Receive opens every message to and from this user that the clone's refs hold,
@@ -284,6 +287,14 @@ func (b *Box) Receive() (*Received, error) {
 			got.Entries = append(got.Entries, Entry{Key: newKeyEntry(name, k), Kind: NewKey, From: name, At: b.now().UTC(), Text: newKeyText(name, who, k, b.isMine(l, name))})
 		}
 	}
+	have, _, err := readArchive(b.Home)
+	if err != nil {
+		return nil, err
+	}
+	got.deleted = deletedKeys(have)
+	for key := range got.deleted {
+		got.settled[nameOf(key)] = true
+	}
 	if got.pairs, err = b.pairs(l); err != nil || len(got.pairs) == 0 {
 		return got, err
 	}
@@ -291,18 +302,14 @@ func (b *Box) Receive() (*Received, error) {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
-	have, _, err := readArchive(b.Home)
-	if err != nil {
-		return nil, err
-	}
 	st, err := Load(b.Dir)
 	if err != nil {
 		return nil, err
 	}
-	kept := map[storedID]Stored{}
+	kept := map[storedID]bool{}
 	unproven := 0
 	for _, s := range have {
-		kept[s.id()] = s
+		kept[s.id()] = true
 		if s.Unproven {
 			unproven += s.size()
 		}
@@ -337,19 +344,17 @@ func (b *Box) Receive() (*Received, error) {
 				if p.out {
 					continue
 				}
-				old, seen := kept[storedID{key, false}]
-				if old.Deleted {
+				if got.deleted[key] {
 					got.rows[key] = badKey(Plain, "old", p, key)
-					got.settled[nameOf(key)] = true
 					continue
 				}
 				m, ok := parsePlain(line)
-				if ok && !seen {
+				if ok && !kept[storedID{board, key, false}] {
 					m.From, m.To = sender, b.me()
 					s := Stored{Key: key, Board: board, Unproven: true, Mail: &m}
 					if ok = unproven+s.size() <= maxUnproven; ok {
 						unproven += s.size()
-						kept[s.id()] = s
+						kept[s.id()] = true
 						add = append(add, s)
 					}
 				}
@@ -364,8 +369,10 @@ func (b *Box) Receive() (*Received, error) {
 				continue
 			}
 			key := e.key(p.to, p.from)
-			old, seen := kept[storedID{key, p.out || p.self}]
-			if seen && (p.out || old.Deleted || b.now().Sub(e.at()) > unreadFor) {
+			if got.deleted[key] {
+				continue
+			}
+			if kept[storedID{board, key, p.out || p.self}] && (p.out || b.now().Sub(e.at()) > unreadFor) {
 				continue // stored already; an old one coming back is no news
 			}
 			m, signer, err := me.open(e, p.to, p.from, good, fresh)
@@ -502,6 +509,9 @@ func newKeyText(name, who string, k Key, mine bool) string {
 // the ref again, unless a forgery turns out to be the sender's after all: their
 // key was off the list.
 func (got *Received) over(e Entry) bool {
+	if got.deleted[e.Key] {
+		return true
+	}
 	if !AboutMessages(e.Kind) {
 		return false
 	}

@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T20:39:33Z
+updated-at: 2026-12-26T23:09:48Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-4114171
@@ -36,13 +36,13 @@ outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Rep
 outcome-resolves: "DoD 1-11 und 13 mit Tests belegt (siehe proof). Offen fuer Menschen: DoD 12, in Comms (Taste i) senden und empfangen, Meldung ueber neuen Schluessel und Zeile beim ersten Start ansehen."
 executed-by: opus-5-6 medium
 review-summary: "none"
-round: 10
+round: 11
 back-from: testing
 back-by: lane
-back-count: "0"
+back-count: 1
 review-gaps: "Entfernt: chatDraft und die zweite Namenssuche in chatName (inbox.NameOf macht sie), doppelte Bereichspruefung in loadChat und sendChat. Gelassen: sonst nichts Doppeltes oder Ungenutztes; size() rechnet die Kopie bei jedem Fetch neu, hoechstens 4 MB."
-test-verdict: "pass: betroffene Tests gruen auf d07071211 (inbox, tui-Auswahl, cli-Auswahl, refsync-Auswahl, role, wintrap; RC=0), DoD 1-11 und 13 geprueft, echte Binaries neben 0.7.2 in beide Richtungen. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
-hunt-verdict: "fail: bughunt done at d07071211, 2 change (1 blocker: jaira messages --rm meldet geloescht, der Text bleibt unter einer anderen Schreibweise der Remote-URL in der Kopie)"
+test-verdict: "pass: betroffene Tests gruen auf e23391446 (inbox, refsync, tui-Auswahl, cli-Auswahl, role/release/gitref/people-Auswahl, wintrap; RC=0), DoD 1-11 und 13 geprueft, echte Binaries neben 0.7.2; --rm nach geaenderter Remote-URL loescht und kommt nicht wieder. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
+hunt-verdict: "fail: bughunt done at e23391446, 2 change (1 blocker: zweiter Klon mit anders geschriebener Remote-URL listet neue Nachrichten nicht)"
 ---
 
 # jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref
@@ -227,3 +227,23 @@ Urteil: die DoD stimmt. Der Blocker kommt aus meiner Korrektur eines kleinen Ran
 - **2026-12-26 20:34 · Sascha** — decision (teamlead 2026-12-26): Weg 1. Die Trennung der Kopie nach Repository (d07071211) kommt wieder heraus, ihr Rand steht als bekannte Grenze im ADR: sie verursacht den Blocker und schliesst nur einen seltenen Fall. Loeschen muss jede Kopie treffen, mit Test ueber eine geaenderte Remote-URL. Der umbenannte Entwurf wird mit einer Zeile behoben. Danach ein Hunt nur ueber dieses Delta; Raender ohne Blocker bleiben Notiz und loesen keine Runde mehr aus. Findet er noch einen Blocker, entscheidet Alex.
 - **2026-12-26 20:39 · Sascha** — in-progress: Weg 1 gebaut: Kopie wieder je Schluessel, nicht je Repository; --rm trifft jede Kopie (TestADeletedMessageIsGoneUnderEverySpellingOfTheRemote, zweimal geaenderte URL und Altbestand). Grenze steht im ADR. Umbenannte Person: moveDrafts benennt auch die Chat-Liste um, TestTypingGoesOnWhileThePersonIsRenamed setzt sie nicht mehr von Hand. master mit #355 eingemischt (3abb53174), shipped.sha256 danach neu erzeugt: unveraendert.
 - **2026-12-26 20:39 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 20:39 · Sascha** — critique: Delta nach dem Merge 3abb53174 gelesen (nur der letzte Commit; der Merge ist upstream): beide Befunde behoben, weniger Code als vorher, kein neuer Befund. Optimize im selben Durchgang: nichts zu entfernen.
+- **2026-12-26 20:39 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 20:39 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 20:39 · Sascha** — waiting: achter Bughunt (Agent im Hintergrund) seit 20:39; Tests laufen daneben.
+- **2026-12-26 20:45 · Sascha** — bughunt: change: blocker: core/inbox/archive.go:42 - class: the copy is deduplicated without the board (storedID, used in keep and in Receive, box.go:340 and :367) but still read by board (History, archive.go:88; so jaira messages, Box.chats, Partners), so a second clone on the same computer whose remote is spelled another way never gets to list a NEW message the first clone fetched; example: clone 1 and clone 2 share ~/.jaira, clone 2 reaches the same remote through an ssh host alias, a port or another path: the message lands in the inbox of clone 2, but its history has 0 messages and its chat no partner, for good. For an unsigned message the row says 'To read: jaira messages --with ada', and that finds nothing there. ADR 0080 names this only for older messages after a URL change and for lines copied by hand into a second repository; before e23391446 the second clone kept its own copy. ran: scratch test through go test -overlay (two clones, one Home, two URL spellings): inbox shows both messages, History=0, Partners=[]
+- **2026-12-26 20:45 · Sascha** — bughunt: change: internal/tui/inbox.go:223 - class: loadChat gets the partners from the current people ref (box.Partners), then moveDrafts rewrites that same slice with the older list in boardPeople, and box.Chat looks the rewritten slug up in the current list again; whenever the ref is newer than boardPeople and the current jaira name was an alias in the old list, the slug goes back to the old name; example: 'Bob B' is an alias of bob, another process runs jaira people rename bob 'Bob B' (or a background fetch has moved the ref and is not reported yet), the reader opens the Chat tab: bob is listed with an empty conversation although it has a message. Edge, not a blocker: it passes once the chat is loaded again after the next fetch report; nothing is lost. ran: scratch test through go test -overlay: 1 line before the rename, 0 lines after it, partner bob-48181acd instead of bob-b-701b970e
+- **2026-12-26 20:45 · Sascha** — hunt report: 2 findings, both change, 1 of them a blocker, as notes on SA3BER | read as a diff since d07071211: archive.go box.go messages.go tui/inbox.go box_test.go inbox_test.go ADR 0080, with archive.go, box.go, rows.go, chat.go, envelope.go around them; refsync.go, gitref.go, store.go, queue.go, root.go, tickets.go, model.go only as this ticket's diff against master, not whole | not checked: those seven files outside the ticket's hunks (too large for this round), README, COMMANDS.md and the other test files; the full test suite was not run; Windows and a real ssh remote were not tried
+- **2026-12-26 20:45 · Sascha** — bughunt: done at e23391446 - 2 findings (2 change, 1 of them a blocker, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: refsync.go, gitref.go, store.go, queue.go, root.go, tickets.go, model.go, README, COMMANDS.md, go.mod, tests; files: core/gitrepo/branchticket.go core/identity/identity.go core/inbox/ages.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/release/notes/SA3BER.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/cli/people.go internal/tui/inbox.go internal/tui/refs.go
+- **2026-12-26 20:45 · Sascha** — question: Hunt 8 findet wieder einen Blocker, darum Halt (Vorgabe Teamlead); das Ticket bleibt in testing.
+Blocker: zwei Klone auf einem Rechner, deren Remote-URL verschieden geschrieben ist (z.B. ssh-Alias). Eine neue Nachricht steht im Eingang beider, aber 'jaira messages' und der Chat zeigen sie nur in dem Klon, der sie zuerst holte. Der Text ist nicht verloren. Rand: wird eine Person umbenannt und der Chat geoeffnet, bevor der naechste Fetch gemeldet ist, ist ihr Chat bis dahin leer.
+Ursache: gespeichert wird je Nachricht, gelesen je Repository. Mein Rat zu Weg 1 war zu kurz gedacht: vorher stimmte das Lesen und das Loeschen nicht, jetzt umgekehrt.
+1) (empfohlen) Je Repository speichern, aber Loeschen und die Loeschmarke gelten fuer alle: dann stimmen Lesen, --rm und 'kommt nicht wieder'. Preis: ein Text liegt bei zwei Schreibweisen doppelt in der eigenen Datei. Kleine Aenderung in archive.go und box.go, der Rand dazu; eine Runde mit Hunt.
+2) So ins Review, beides als bekannte Grenze im ADR: keine Runde; betroffen ist nur, wer zwei Klone mit verschieden geschriebener URL hat.
+3) Repository nicht mehr an der URL erkennen, sondern an etwas im Repo selbst: behebt die Wurzel, ist aber ein groesserer Umbau, eher ein eigenes Ticket.
+- **2026-12-26 22:30 · Sascha** — Alex 2026-12-26 im Chat: 'Сделай ещё круг. Не надо меня ждать.' Entscheidung: Weg 1 von Hunt 8 - je Repository speichern, Loeschen und Loeschmarke gelten fuer alle, mit Tests fuer beide Faelle (zweiter Klon mit anderer Schreibweise sieht neue Nachrichten; Loeschen trifft jede Kopie). Der zweite Fund (Chat nach Umbenennen kurz leer) nur, wenn es eine Zeile ist, sonst Notiz.
+- **2026-12-26 22:31 · Sascha** — decision (teamlead 2026-12-26, von Alex freigegeben): Hunt 8 Option 1. Die Kopie haelt eine Nachricht wieder je Repository, Loeschen und sein Merker gelten fuer alle.
+- **2026-12-26 22:32 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 23:09 · Sascha** — waiting: core/refsync und internal/cli Tests (heavy, Last 18) since 23:09
+- **2026-12-26 23:09 · Sascha** — in-progress: Hunt 8 geschlossen. (1) Kopie wieder je Repository (storedID mit board), der Loeschmerker gilt ueber alle (deletedKeys in keep, Receive, over); geloescht wird damit auch der Text, der im Posteingang eines zweiten Klons noch wartet. TestTwoClonesOnOneComputerBothListAMessage, TestADeletedMessageIsGoneInEveryClone. (2) Chat nach Umbenennung: eine Zeile, moveDrafts vor der neuen Liste; Gegenprobe mit alter Reihenfolge rot.
+- **2026-12-26 23:09 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

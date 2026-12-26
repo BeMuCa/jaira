@@ -470,8 +470,8 @@ func (m *Model) loadChat() {
 		m.warnings = append(m.warnings, "chat: "+err.Error())
 		return
 	}
+	m.moveDrafts() // before the new list, which is by the names of today already
 	m.chatPartners = partners
-	m.moveDrafts()
 	// The chat stays with its person when the list around them changes: what is
 	// being typed is for them and for nobody else.
 	if i := slices.Index(partners, with); i >= 0 {

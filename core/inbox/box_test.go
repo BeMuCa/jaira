@@ -906,68 +906,84 @@ func TestTheSameLineOnTwoRefsIsTwoMessages(t *testing.T) {
 	}
 }
 
-// The remote's URL is written another way later, or in another clone. A message is
-// still kept once, and deleting it deletes it for good, whatever the spelling.
-func TestADeletedMessageIsGoneUnderEverySpellingOfTheRemote(t *testing.T) {
+// secondClone is another clone of the same person on the same computer, which
+// spells the remote's URL differently.
+func secondClone(t *testing.T, b *board, x *Box) *Box {
+	t.Helper()
+	y := b.computer("second", x.Me[0])
+	y.Home = x.Home
+	b.git(repoOf(y).Dir, "remote", "set-url", "origin", b.root+"/second/../board.git")
+	if y.Repo.Board() == x.Repo.Board() {
+		t.Fatalf("both clones are board %q, want two", x.Repo.Board())
+	}
+	return y
+}
+
+func history(t *testing.T, x *Box) []Stored {
+	t.Helper()
+	h, err := History(x.Home, x.Repo.Board())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+// Whichever clone fetches first, each lists the messages: received, sent and in
+// plain text.
+func TestTwoClonesOnOneComputerBothListAMessage(t *testing.T) {
 	b, ada, grace := pair(t)
+	second := secondClone(t, b, grace)
+	rewrite(t, ada, func([][]byte) [][]byte { return [][]byte{plainLine(t, "in plain text", "")} })
+	send(t, ada, "grace", "sealed")
+	send(t, grace, "ada", "answer")
+	for range 2 {
+		for _, x := range []*Box{grace, second} {
+			if got := texts(receive(t, x), Message); len(got) != 1 {
+				t.Errorf("%s: messages %q in the inbox, want one", x.Dir, got)
+			}
+			if h := history(t, x); len(h) != 3 {
+				t.Errorf("%s: history %+v, want each of the three once", x.Dir, h)
+			}
+			if c, err := x.Chat(Slug("ada")); err != nil || len(c) != 2 {
+				t.Errorf("%s: chat %+v, %v; want the message and the answer", x.Dir, c, err)
+			}
+		}
+	}
+}
+
+// Deleting a message in one clone deletes it in the other one too, from the copy
+// and from the inbox, and no fetch of either brings it back.
+func TestADeletedMessageIsGoneInEveryClone(t *testing.T) {
+	b, ada, grace := pair(t)
+	second := secondClone(t, b, grace)
+	third := b.computer("third", "grace")
+	third.Home = grace.Home
+	b.git(repoOf(third).Dir, "remote", "set-url", "origin", b.root+"/third/../board.git")
 	rewrite(t, ada, func([][]byte) [][]byte { return [][]byte{plainLine(t, "plain secret", "")} })
 	send(t, ada, "grace", "sealed secret")
 	receive(t, grace)
-	h, err := History(grace.Home, grace.Repo.Board())
-	if err != nil || len(h) != 2 {
-		t.Fatal(h, err)
+	receive(t, second)
+	h := history(t, grace)
+	if len(h) != 2 {
+		t.Fatalf("history %+v, want two", h)
 	}
-	texts := func() int {
-		raw, err := os.ReadFile(filepath.Join(grace.Home, ArchiveFile))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return strings.Count(string(raw), " secret")
-	}
-	spell := func(url string) {
-		before := grace.Repo.Board()
-		b.git(repoOf(grace).Dir, "remote", "set-url", "origin", url)
-		if grace.Repo.Board() == before {
-			t.Fatalf("%s is the same board name, want another", url)
-		}
-		receive(t, grace)
-	}
-	spell(filepath.Join(b.root, "ada") + "/../board.git")
-	if n := texts(); n != 2 {
-		t.Errorf("%d texts in the copy after the URL changed, want each once", n)
-	}
-	// A copy from before may hold the text under another spelling already.
-	unlock, err := lockArchive(grace.Home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f, err := os.OpenFile(filepath.Join(grace.Home, ArchiveFile), os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, s := range h {
-		s.Board = "other/spelling"
-		line, err := json.Marshal(s)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := f.Write(append(line, '\n')); err != nil {
-			t.Fatal(err)
-		}
-	}
-	f.Close()
-	unlock()
 	for _, s := range h {
 		if ok, err := Forget(grace.Home, s.Key); !ok || err != nil {
 			t.Fatal(ok, err)
 		}
 	}
-	if n := texts(); n != 0 {
-		t.Errorf("%d texts left after the messages were deleted", n)
+	// The third one fetches for the first time after that.
+	for _, x := range []*Box{second, third, grace} {
+		if es := receive(t, x); len(es) != 0 {
+			t.Errorf("%s: the inbox still holds %+v", x.Dir, es)
+		}
+		if h := history(t, x); len(h) != 0 {
+			t.Errorf("%s: history %+v, want nothing", x.Dir, h)
+		}
 	}
-	spell(filepath.Join(b.root, "grace") + "/../board.git")
-	if n := texts(); n != 0 {
-		t.Errorf("%d texts came back with a fetch after the URL changed", n)
+	raw, err := os.ReadFile(filepath.Join(grace.Home, ArchiveFile))
+	if err != nil || strings.Contains(string(raw), " secret") {
+		t.Errorf("a text is still in the copy, or %v:\n%s", err, raw)
 	}
 }
 
