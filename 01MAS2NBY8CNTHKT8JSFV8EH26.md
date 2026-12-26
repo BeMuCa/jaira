@@ -2,7 +2,7 @@
 id: 01MAS2NBY8CNTHKT8JSFV8EH26
 title: "Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt"
 status: backlog
-ready: false
+ready: true
 creator: Sascha
 goal: "Nach Stunden Pause steht der Stand sofort bereit: die Person und der Teamlead lesen ihn, statt dass der Teamlead alles neu zusammensucht."
 context: |-
@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T11:45:18Z
+updated-at: 2026-12-26T11:45:21Z
 assignee: Sascha
 updated-by: Sascha
 ---
@@ -38,6 +38,7 @@ updated-by: Sascha
 - [ ] Das Journal liegt nur unter ~/.jaira, nie in git oder auf einem Ref; Test (decision Alex 2026-12-26)
 - [ ] Rolle jaira-teamlead: schreibt die Zeile nach jedem Schritt; auf die Frage nach dem Stand liest sie zuerst das Journal und prueft nur nach, was sich geaendert haben kann
 - [ ] Release-Notiz unter core/release/notes/<ID>.md
+- [ ] Neben dem Journal gibt es eine kurze Zusammenfassung, die der Teamlead umschreiben darf, damit sie sich gut liest; das Journal selbst wird nur ergaenzt; Test (decision Alex 2026-12-26)
 
 ## Options
 
