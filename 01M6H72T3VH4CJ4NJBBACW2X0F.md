@@ -1,7 +1,7 @@
 ---
 id: 01M6H72T3VH4CJ4NJBBACW2X0F
 title: jaira web legt Tickets an und setzt den Assignee
-status: optimize
+status: testing
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:04:04Z
+updated-at: 2026-12-26T14:04:09Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -84,3 +84,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:02 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:03 · Sascha** — critique: read the whole diff, nothing to send back. Let stand: Rewrite repeats the read-parse-touch-write frame of Release and Reject (house pattern, each differs in what it checks); /api/form beside the filter's people list, because it also offers people who hold no open ticket and says read_only.
 - **2026-12-26 14:03 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:04 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
