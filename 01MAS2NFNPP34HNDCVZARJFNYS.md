@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:37:49Z
+updated-at: 2026-12-26T18:37:54Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2344349
@@ -42,6 +42,13 @@ round: 2
 back-from: testing
 back-by: lane
 back-count: 1
+review-verdict: "accept: the diff meets every definition-of-done item an agent can tick, no blocker; two small edges go back once to be closed first. Affected Go tests, all 160 page tests and a rebuild of dist (identical) are green; the whole suite was not run, and I did not open the page in a browser"
+review-round: 2
+review-verdict-gaps: |-
+  note: edge: fix-now: core/web/ui/src/pages/waiting/ui/WaitingPage.svelte (readSummary) - when the journal cannot be read, jaira web answers lines 0 and the page stores that as what was seen; the next visit then marks every old line as new (ran visited() and happened() with lines 3, 0, 3: all three marked). Fix: say in the answer that the lines are unknown and do not note a visit then; one test
+  note: edge: fix-now: internal/cli/web_summary.go:77 and :36 - every lane warning is shown as "not every lane could be read, so tickets in it may be missing here", also a mere setup remark such as a wrong name in new-tickets. Fix: word it so that it holds for both, for example "the lanes of this board have a problem", with the reason behind it
+  note: edge: internal/cli/web_summary.go eventsOf (isTold) - any earlier done or merged line about a ticket hides its Finished line for good: a partial result written on Monday hides that the ticket was finished on Wednesday (ran eventsOf with a done line three days older: no Finished line). Needs a rule for which line still counts
+  note: limit: questions already answered in the chat can stay listed as open, because the cockpit leaves their files unsettled; the tab shows the newest three and the number of the rest
 ---
 
 # jaira web: Tab 'Zusammenfassung' zeigt, was seit dem letzten Besuch geschah, was laeuft und was wartet
