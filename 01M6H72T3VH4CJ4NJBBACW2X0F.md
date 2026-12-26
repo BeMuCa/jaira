@@ -1,7 +1,7 @@
 ---
 id: 01M6H72T3VH4CJ4NJBBACW2X0F
 title: jaira web legt Tickets an und setzt den Assignee
-status: review
+status: signoff
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:56:57Z
+updated-at: 2026-12-26T15:57:01Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
@@ -68,6 +68,7 @@ review-check: |-
   10. Create another ticket. You see that it is saved on this computer but the remote did not take it, with "you may only read here". The ticket stands under All tickets.
   11. Seen by a person, on the phone: stop with Ctrl-C, run tailscale serve --bg 7420 and ~/jaira-cw2x0f web --port 7420 --allow-host <this computer's tailscale name>. On the phone open that name, Board, New ticket. You see "This address only reads." and no form; an opened ticket shows its assignee as plain text.
   12. Clean up: Ctrl-C, tailscale serve reset (it removes every serve rule of this computer), then delete ~/cw-try, ~/cw-remote.git and ~/jaira-cw2x0f
+given-back: 0 before round 6
 ---
 
 # jaira web legt Tickets an und setzt den Assignee
@@ -187,3 +188,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 15:43 · Sascha** — waiting: second review (new agent in its own tab, run-lane.sh) since 15:43
 - **2026-12-26 15:56 · Sascha** — second review ran at 2aad9bde2: affected tests of core/ticket, core/web, core/gitref, core/outbox, core/refsync, internal/cli (by name filter) and both always-checks green; 139 page tests green; dist equals a fresh build; 17 tickets with odd goals (---, quotes, #, 80 KB) created and reassigned over the API of a scratch board, read back unchanged. Not looked at: the page in a real browser
 - **2026-12-26 15:56 · Sascha** — review: done at 2aad9bde2
+- **2026-12-26 15:57 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
