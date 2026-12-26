@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T11:45:21Z
+updated-at: 2026-12-26T11:45:25Z
 assignee: Sascha
 updated-by: Sascha
 ---
@@ -39,6 +39,7 @@ updated-by: Sascha
 - [ ] Rolle jaira-teamlead: schreibt die Zeile nach jedem Schritt; auf die Frage nach dem Stand liest sie zuerst das Journal und prueft nur nach, was sich geaendert haben kann
 - [ ] Release-Notiz unter core/release/notes/<ID>.md
 - [ ] Neben dem Journal gibt es eine kurze Zusammenfassung, die der Teamlead umschreiben darf, damit sie sich gut liest; das Journal selbst wird nur ergaenzt; Test (decision Alex 2026-12-26)
+- [ ] Das Umschreiben kostet wenig Tokens: der Teamlead liest dafuer nur die alte Zusammenfassung und die Journalzeilen seither, und nur wenn es neue gibt; Test (decision Alex 2026-12-26)
 
 ## Options
 
