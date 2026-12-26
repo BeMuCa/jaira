@@ -23,9 +23,11 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T11:51:53Z
+updated-at: 2026-12-26T11:51:56Z
 assignee: "Sascha"
 updated-by: Sascha
+claimed-by: NVV6MG-335363
+claimed-at: 2026-12-26T11:51:56Z
 ---
 
 # Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt
