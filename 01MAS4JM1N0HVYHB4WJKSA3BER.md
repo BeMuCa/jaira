@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:36:13Z
+updated-at: 2026-12-26T15:36:16Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -41,7 +41,8 @@ question: ""
   proof: core/inbox/keys.go ensureMachine, core/inbox/trust.go publishKey; TestTheCopyIsPrivateSearchableAndDeletedOnlyByHand (0600), TestTheKeyIsPublishedOnceWhereRefsAreShared
 - [x] Nur die Rechner des Empfaengers und des Absenders koennen den Text lesen; Test liest den Ref mit einem fremden Schluessel
   proof: core/inbox/envelope.go seal/open; TestOnlyTheTwoSidesCanReadTheText (fremder Schluessel, und alle Git-Objekte des Remotes ohne Klartext)
-- [ ] Ohne Schluessel des Empfaengers wird nicht gesendet, mit klarer Meldung; Klartext gelangt nie auf einen Ref; Test
+- [x] Ohne Schluessel des Empfaengers wird nicht gesendet, mit klarer Meldung; Klartext gelangt nie auf einen Ref; Test
+  proof: core/inbox/box.go Send; TestARefusedMessageReachesNoRef, TestMsgToAPersonWithoutAKeyIsRefused, TestASendTakesPlainTextOffTheRef
 - [ ] Eine gefaelschte oder veraenderte Nachricht wird als solche gezeigt und nie beantwortet; ein neuer Schluessel einer bekannten Person gibt eine Warnung; Test
 - [ ] Gelesenes verschwindet 7 Tage nach dem Lesen vom Ref, Ungelesenes nach 28 Tagen; der Ref behaelt keine alte Historie; Test (decision Alex 2026-12-26)
 - [ ] Laenge und Zahl der Nachrichten sind begrenzt; Texte, die wie Passwort oder Token aussehen, werden abgelehnt; Test
