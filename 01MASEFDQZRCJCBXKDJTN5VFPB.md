@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:12:28Z
+updated-at: 2026-12-26T16:12:32Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -80,3 +80,4 @@ hunt-verdict: "fail: a lane folded under one search hides the matches of the nex
 - **2026-12-26 16:11 · Sascha** — bughunt: change: CLAUDE.md:51, AGENTS.md:24 - class: not committed: the managed jaira block is replaced by the older text of the installed 0.7.1, although its version line rises from 0.6.3 to 0.7.1. Lost against HEAD: the rule to change a ticket through jaira set and jaira dod, jaira boards create and types, and the optional lanes (unchosen_lanes). Example: a commit with git add -A or -u takes these losses along. Edge as long as both files stay out of the commit. read: git diff -- CLAUDE.md AGENTS.md; the text is still in core/board/announce.go
 - **2026-12-26 16:11 · Sascha** — hunt report: 5 findings, all change, none a blocker, all as notes on N5VFPB | read whole: widgets/board (view, columns, Board, tests), ReviewPage.svelte, internal/cli/web.go; as a diff: docs/COMMANDS.md, release note, CLAUDE.md, AGENTS.md; dist not read but rebuilt, identical to the committed one; npm test 147 of 147 pass | not checked: real iPhone and Safari (only headless Chromium with mocked answers), Go tests not run; not fully blind: the hunter saw the whole ticket with jaira show before reading the role that forbids it
 - **2026-12-26 16:11 · Sascha** — bughunt: done at a7052f2b3 - 5 findings (5 change, 0 pre-existing) in 3 modules, first hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/release/notes/N5VFPB.md core/web/ui/dist/assets/index-BykvsSmW.js core/web/ui/dist/assets/index-CMvMzERK.css core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/index.html core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/widgets/board/model/view.test.ts core/web/ui/src/widgets/board/model/view.ts core/web/ui/src/widgets/board/ui/Board.svelte docs/COMMANDS.md internal/cli/web.go
+- **2026-12-26 16:12 · Sascha** — testing: sent back for the folded lane (a match hidden is a wrong result of the search) and the wrong help sentence; the write of the view that overwrites another tab's lanes goes along. CLAUDE.md and AGENTS.md were changed on disk by jaira itself, not by this ticket, and stay out of every commit
