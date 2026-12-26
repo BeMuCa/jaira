@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T14:53:33Z
+updated-at: 2026-12-26T14:54:03Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -36,6 +36,7 @@ round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "nothing removed; left: the session-id lookup of a background caller stands in spawn.sh and close-tab.sh (5 lines each, the scripts share no library); herdrHere in core/worker repeats the scripts' choice of Herdr for records written before herdr="
 ---
 
 # jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter
