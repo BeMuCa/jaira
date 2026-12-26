@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:20:51Z
+updated-at: 2026-12-26T16:20:56Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -144,3 +144,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 16:19 · Sascha** — critique: Durchgang ueber 8ab7ad94e..HEAD: das Raten der Person ist weg statt noch einmal abgesichert; kein neuer Befund.
 - **2026-12-26 16:20 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:20 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:20 · Sascha** — waiting: dritter Bughunt (Agent im Hintergrund) seit 16:20; test-verdict steht.
