@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:22:18Z
+updated-at: 2026-12-26T16:23:02Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -45,6 +45,7 @@ review-verdict-gaps: |-
   note: edge: fix-now: two tabs of one project overwrite each other's unfolded lanes: Board.svelte fold() writes the list read when the tab opened. Seen: tab A unfolds todo, tab B unfolds ideas, reload A, todo is folded. Fix: read the kept list again before writing and change only the tapped lane in it, as shown in this tab (keep the tab's own list where storage is refused); a test in view.test.ts with two tabs on one storage
   note: limit: where the browser refuses its storage, a search without a match also leads back to Swipe with all lanes folded; the comment in view.ts says so
   note: elsewhere: CLAUDE.md and AGENTS.md lie changed and uncommitted in the worktree, their jaira block rewritten by the older installed jaira; not in the diff, and must stay out of every commit
+stop-after-fix: "true"
 ---
 
 # jaira web: am Handy zwischen Wischen und Akkordeon umschalten
