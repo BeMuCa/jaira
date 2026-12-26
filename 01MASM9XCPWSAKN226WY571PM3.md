@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:38:51Z
+updated-at: 2026-12-26T17:38:53Z
 updated-by: Berk
 claimed-by: GFSJHW-1614456
 claimed-at: 2026-12-26T17:29:10Z
@@ -29,10 +29,7 @@ outcome-what: "The board's head shows Notifications n and Chat n (Nn Cn when nar
 outcome-why: "The single @ n did not say whether a notification or a chat had come, never went down after looking, and the list mixed all kinds in two blocks."
 outcome-resolves: "Counters apart and by name: TestTheHeadCountsNotificationsAndChatApart. Drops on opening, survives a restart, rises again: TestOpeningTheNotificationsLowersTheirCounterOnly, TestOpeningAConversationLowersTheChatCounterByItsMessages. Sections: TestTheNotificationListIsInSectionsByKind. Checked: two writers, a failed write (warning, stays unread), unknown kind, several names of one person. Open for a person: item 8."
 review-summary: "none"
-review-gaps: |-
-  note: edge: fix-now: internal/tui/inbox.go markRead - when the write fails, keyComms tries it again on every key, on the UI thread: with a leftover inbox.lock each key (typing a chat message included) freezes the board 5 s until the lock is 30 s old, and each failure adds the same warning again. Fix: after a failed MarkRead do not try again until the next loadInbox (one flag on Model, reset there), with a test
-  note: limit: a question or acceptance still open 30 days after it was looked at counts as new once more; decided on the ticket, it keeps the read marks bounded
-  note: elsewhere: internal/tui/inbox.go commsIdx - the notification cursor is a list index, so an entry that arrives above it while Comms is open moves the selection, and x or enter then act on another row; there before this ticket, new ticket
+review-gaps: "round 3: one flag and its test, nothing to remove"
 test-verdict: "pass: round 2: core/inbox and internal/tui green (RC=0), vet clean; new tests for a message without a conversation, a notification shown on the way back, a message shown before it is recorded, read keys pruned after 30 days; items 1-7 and 9 checked. Round 1: internal/cli and core/release green, vet for windows, throwaway board: Notifications 3 Chat 3, after i 0 and 3, after opening one person Chat 1, a new message raises it, read-only state directory leaves both counters as they were. Left for the person: item 8. Whole suite not run (tests: affected)"
 hunt-verdict: "pass: bughunt done at e86d0c345, 2 change (edges, no blocker, noted), 0 pre-existing; round 1 at 763462d25: 4 change fixed, 1 pre-existing (index cursor) left as a note for the person"
 round: 3
