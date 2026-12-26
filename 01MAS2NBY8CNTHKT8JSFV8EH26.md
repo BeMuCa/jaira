@@ -1,7 +1,7 @@
 ---
 id: 01MAS2NBY8CNTHKT8JSFV8EH26
 title: "Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt"
-status: testing
+status: review
 ready: true
 creator: Sascha
 goal: "Nach Stunden Pause steht der Stand sofort bereit: die Person und der Teamlead lesen ihn, statt dass der Teamlead alles neu zusammensucht."
@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T13:00:14Z
+updated-at: 2026-12-26T13:00:20Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -126,3 +126,4 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 - **2026-12-26 12:59 · Sascha** — bughunt: change: internal/cli/journal.go:177 - class: the mark that summary write demands is not printed when no line is new, though every summary now raises the version and so voids the old mark; examples: correcting a typo in a summary just written is refused with exit 3 'read it again: jaira journal summary', and that command prints 'Nothing new since.' without a mark; the loser of two writers from one read ends in the same place; only --json (seen) shows it, and the help says the last line names the command; edge: nothing is lost; ran: summary write --seen 2.0 (exit 0), the same again (exit 3), jaira journal summary (no --seen in the output)
 - **2026-12-26 12:59 · Sascha** — hunt report: 2 findings, both change, both edges, no blocker, as notes on V8EH26 | read whole: core/journal/state.go (core/journal/refs.go, summary.go and internal/cli/journal.go nearly whole beside their diff); the other files as a diff since b78722885 | not checked: a real gh/glab answer, Windows, a clock set back after the journal began
 - **2026-12-26 12:59 · Sascha** — bughunt: done at 60c7b08a2 - 2 findings (2 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/journal/forge.go core/journal/journal.go core/journal/journal_test.go core/journal/refs.go core/journal/state.go core/journal/summary.go core/pr/history.go core/pr/history_test.go core/refsync/journal_test.go core/refsync/refsync.go core/release/notes/V8EH26.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 core/ticket/store.go docs/COMMANDS.md docs/adr/0079-cli-journal-facts-by-jaira-summary-by-the-teamlead.md internal/cli/journal.go internal/cli/journal_test.go internal/cli/pr.go internal/cli/refs.go internal/cli/root.go
+- **2026-12-26 13:00 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
