@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:24:37Z
+updated-at: 2026-12-26T16:24:41Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -29,7 +29,7 @@ outcome-resolves: "DoD 1-5: switch, kept state (two tabs too), filter in both vi
 executed-by: opus-5-6 medium
 review-summary: "none"
 review-gaps: none removed; keepOpen went when keepLane took its place
-test-verdict: "pass: affected tests green on this tree (internal/cli web and docs, core/web, release, wintrap, role; npm 148), whole suite: not run yet; DoD 1-5 verified in the tree and in a browser at 390 and 430 px, light and dark, and 1440 px, with 300 tickets, a changed search unfolds again; refused storage, rubbish and a lane gone from the board do no harm; two tabs: last tap on a lane wins, only the open lanes are at stake. DoD 6 (iPhone) left for the person"
+test-verdict: "pass: affected tests green (core/web, release, wintrap, role; npm 149; internal/cli web and docs at a257db821, unchanged since), whole suite: not run yet; the browser run at 390, 430 and 1440 px is all ok, two tabs at once keep both lanes after a reload. DoD 6 (iPhone) left for the person"
 hunt-verdict: "pass: bughunt done at a257db821, no blocker; 1 change noted for the person (two tabs: last tap wins), the other is the uncommitted AGENTS.md and CLAUDE.md, written by the installed jaira and kept out of the commits"
 round: 3
 back-from: review
