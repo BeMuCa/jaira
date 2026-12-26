@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:30:59Z
+updated-at: 2026-12-26T14:31:48Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -33,8 +33,8 @@ outcome-resolves: A complete ticket is created and assigned in the browser; a re
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "round 2: the push log line stood twice (pushNow, sent), now once in pushed; round 1: put a misplaced comment in setfields.go back over its condition, no other code lists the known people"
-test-verdict: "pass: affected suites green with -race (web, outbox, gitref, cli) and plain (refsync, wintrap, role, lane, release); DoD 1-6 verified; whole suite: not run yet; DoD 7 left for the person"
-hunt-verdict: "fail: 5 change findings at cc6ed3ab9, 4 blockers (template drops DoD items, 'Saved.' read off the board-wide push, second denied ticket gives a false reason, a rejected ticket can be assigned)"
+test-verdict: "pass: round 2, affected suites green with -race, scratch board: template keeps every item, second denied ticket names the reason, two assigns at once give one 409; whole suite: not run yet; DoD 7 left for the person"
+hunt-verdict: "fail: 2 change blockers at 016ef9bbb (a write lost in another flush answers 'nothing was queued'; template items over several lines are split)"
 round: 2
 back-from: testing
 back-by: lane
