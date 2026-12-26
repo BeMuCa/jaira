@@ -21,11 +21,11 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T15:59:42Z
+updated-at: 2026-12-26T16:32:36Z
 assignee: Sascha
 updated-by: Sascha
-claimed-by: NVV6MG-1772446
-claimed-at: 2026-12-26T13:17:20Z
+claimed-by: NVV6MG-2173162
+claimed-at: 2026-12-26T16:32:36Z
 executed-by: opus-5-6 medium
 question: ""
 outcome-what: "New command 'jaira worker' with start, ls, logs, stop. start runs the spawn.sh in the binary, one start per ticket at a time, and refuses where a worker or dispatcher already runs; spawn.sh, run-lane.sh, close-tab.sh and reap.sh also handle a background session of Claude Code through the new adapter claude-bg.sh."
