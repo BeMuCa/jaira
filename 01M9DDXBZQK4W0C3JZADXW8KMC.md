@@ -24,7 +24,7 @@ commits:
   - 1cbe3e3c907f4d8622d2d186632af4533b16bce5
   - 45b392cfbe8c14ca6e279afb376cba7f4c491dcd
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:39:24Z
+updated-at: 2026-12-26T17:39:27Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -33,7 +33,7 @@ outcome-what: "jaira, jaira board, jaira init und jaira web fragen einmal pro Re
 outcome-why: "Bisher war der Name git user.name, bis jemand von Hand einen Alias eintrug."
 outcome-resolves: "Alle Punkte ausser den zwei 'seen by a person'. Grenze: ohne brauchbaren git user.name (keiner, oder mit Komma/Doppelpunkt) gilt der Name nur auf diesem Rechner; jaira sagt es."
 review-summary: none
-review-gaps: "none removed in round 3"
+review-gaps: "removed Storable, unseen and the login-name alias"
 test-verdict: "fail: see hunt"
 hunt-verdict: "fail: 3 blockers at 1cbe3e3c9, all from cleaning git names (Storable) and the login name as alias"
 round: 4
