@@ -262,6 +262,7 @@ Exit codes:
 		newNoteCmd(),
 		newReceiptCmd(),
 		newResumeCmd(),
+		newJournalCmd(),
 		newMoveCmd(),
 		newNextCmd(),
 		newLanesCmd(),
