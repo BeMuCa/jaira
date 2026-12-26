@@ -25,12 +25,12 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:53:49Z
+updated-at: 2026-12-26T16:53:52Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
 claimed-at: 2026-12-26T14:58:55Z
-question: ""
+question: "testing hat 3x zurueckgegeben, Hunt 4 fand 2 Blocker: noch eine Runde mit gestrichener Klartext-Sonderregel (empfohlen, 1), Klartext nur melden (2) oder so zum Review (3)?"
 outcome-what: "jaira-Nachrichten werden mit age fuer die bestaetigten Rechner beider Seiten verschluesselt und mit ed25519 unterschrieben. Neu: Schluessel je Rechner, 'jaira people trust', 'jaira messages' (lokale Kopie), --kind/--about/--lang, Grenzen und Passwort-Pruefung. Der Inbox-Ref hat keine Historie; Gelesenes geht nach 7, alles nach 28 Tagen."
 outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Repo liest, und blieben fuer immer. age beweist den Absender nicht, darum die eigene Unterschrift."
 outcome-resolves: "DoD 1-11 mit Test belegt; 12 sieht ein Mensch. Geprueft: Nebenlaeufigkeit (Lease, Sperren, verlorenes Rennen), Fehlerwege (offline, kaputte Schluesseldatei, kaputter Ref), Eingaben (leer, zu lang, Klartext, Muell), Rechte (veraenderte Personenliste, fremde Unterschrift, 0600). Ganze Suite: nicht gelaufen."
