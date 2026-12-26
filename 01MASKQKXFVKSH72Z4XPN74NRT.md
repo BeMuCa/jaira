@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:20:27Z
+updated-at: 2026-12-26T17:20:46Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -29,7 +29,7 @@ executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "none removed; refsync.toLF (bytes, CRLF only) and the TUI's own paste cleanup do a different job and stay"
 test-verdict: "pass: affected tests so far green, scratch board exercised (old CR ticket, two writers, read-only folder)"
-hunt-verdict: "fail: repairCR changes lines jaira never wrote (CR CR LF, flow lists, block headers); a mended document hides from the freshness check"
+hunt-verdict: "pass: bughunt done at 5111da0d8, 1 change (edge, hand-written 'a<CR> # c' only, left as a note), 0 pre-existing; the two blockers of round 1 are fixed"
 round: 2
 back-from: testing
 back-by: lane
