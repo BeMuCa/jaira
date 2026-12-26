@@ -23,7 +23,7 @@ related: []
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T13:39:16Z
+updated-at: 2026-12-26T13:39:20Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -39,6 +39,7 @@ claimed-at: 2026-12-26T13:36:14Z
 - [ ] Wird der Push abgelehnt (z.B. nur Leserecht), zeigt die Seite das lesbar an und das Ticket geht nicht verloren; Test mit einem Remote, das Push verweigert
 - [ ] jaira web --help, docs/COMMANDS.md, eine Zeile in core/release/notes/<ID>.md
 - [ ] Bad input and rules, each with a test: several fields missing at once, a line break in title or DoD item, a lane that takes no new tickets, a ticket that is only on its ref, one whose assignee somebody changed meanwhile, a filed one, a request through --allow-host (refused, and the form says why)
+- [ ] seen by a person: in jaira web, Board > New ticket: write a ticket and assign it, then change the assignee in the opened ticket; on the phone the form says it only reads
 
 ## Options
 
