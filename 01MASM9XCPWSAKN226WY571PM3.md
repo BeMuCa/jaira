@@ -1,7 +1,7 @@
 ---
 id: 01MASM9XCPWSAKN226WY571PM3
 title: "Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert"
-status: review
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,11 +20,11 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:34:23Z
+updated-at: 2026-12-26T17:34:27Z
 updated-by: Berk
 claimed-by: GFSJHW-1614456
 claimed-at: 2026-12-26T17:29:10Z
-executed-by: opus-5-6 low
+executed-by: opus-5-6 medium
 outcome-what: "The board's head shows Notifications n and Chat n (Nn Cn when narrow) instead of @ n. Showing the Notifications tab marks the shown ones as read, opening a conversation marks that person's messages; the entries stay until x. Read keys are kept in inbox.json of the clone. The notification list is in sections by kind with counts, 'new' on unseen rows, and unread numbers beside the people in Chat."
 outcome-why: "The single @ n did not say whether a notification or a chat had come, never went down after looking, and the list mixed all kinds in two blocks."
 outcome-resolves: "Counters apart and by name: TestTheHeadCountsNotificationsAndChatApart. Drops on opening, survives a restart, rises again: TestOpeningTheNotificationsLowersTheirCounterOnly, TestOpeningAConversationLowersTheChatCounterByItsMessages. Sections: TestTheNotificationListIsInSectionsByKind. Checked: two writers, a failed write (warning, stays unread), unknown kind, several names of one person. Open for a person: item 8."
@@ -35,8 +35,8 @@ review-gaps: |-
   note: elsewhere: internal/tui/inbox.go commsIdx - the notification cursor is a list index, so an entry that arrives above it while Comms is open moves the selection, and x or enter then act on another row; there before this ticket, new ticket
 test-verdict: "pass: round 2: core/inbox and internal/tui green (RC=0), vet clean; new tests for a message without a conversation, a notification shown on the way back, a message shown before it is recorded, read keys pruned after 30 days; items 1-7 and 9 checked. Round 1: internal/cli and core/release green, vet for windows, throwaway board: Notifications 3 Chat 3, after i 0 and 3, after opening one person Chat 1, a new message raises it, read-only state directory leaves both counters as they were. Left for the person: item 8. Whole suite not run (tests: affected)"
 hunt-verdict: "pass: bughunt done at e86d0c345, 2 change (edges, no blocker, noted), 0 pre-existing; round 1 at 763462d25: 4 change fixed, 1 pre-existing (index cursor) left as a note for the person"
-round: 2
-back-from: testing
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
 review-verdict: "accept: items 1-7 and 9 hold in code, tests and a real run with two clones; no blocker, one fix-now edge (failed read mark retried on every key). Open for the person: item 8. Whole suite not run (tests: affected)"
@@ -119,3 +119,4 @@ review-check: "1. cd ~/code/X_General/jaira-571PM3 && go run ./cmd/jaira  2. pre
 - **2026-12-26 17:28 · Berk** — worked: testing on opus-5-6 low (by jaira move)
 - **2026-12-26 17:34 · Berk** — review: done at e86d0c345
 - **2026-12-26 17:34 · Berk** — review: fix-now: internal/tui/inbox.go markRead - a failed MarkRead is tried again on every key in Comms, on the UI thread: 5 s freeze per key with a leftover inbox.lock, one more identical warning each. Do not try again until the next loadInbox (one flag, reset there); test
+- **2026-12-26 17:34 · Berk** — worked: review on opus-5-6 medium (by jaira move)
