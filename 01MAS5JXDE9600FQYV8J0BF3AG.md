@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T14:58:53Z
+updated-at: 2026-12-26T14:58:56Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -92,3 +92,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 14:54 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:54 · Sascha** — waiting: bug hunt (background agent) since 14:54
 - **2026-12-26 14:58 · Sascha** — bughunt: change: blocker: internal/cli/workers.go:318 - class: a record whose ticket= is not the bare handle; spawn.sh takes a full 26-character id and writes it down as handed in, 'worker ls' shortens it to the handle, liveWorker compares it raw. Example: spawn.sh ... 01MASDNVCPBEPC4Z809J3AVMC3 worker is listed as 3AVMC3 working, but 'worker stop 3AVMC3' and 'logs' say 'started no worker' (exit 5) and 'worker start 3AVMC3' opens a second worker in the same worktree (exit 0). ran: scratch test on the worker_test.go stubs, both listed as working
+- **2026-12-26 14:58 · Sascha** — bughunt: change: blocker: internal/cli/workers.go:131 - class: check-then-act, the 'runs already' check is made before and outside the claim spawn.sh takes (spawn.sh:341), and spawn.sh does not look again once it has the claim. Example: two 'jaira worker start <id>' 0.6 to 1.2 s apart: the second reads the records before the first wrote its own, gets the claim after the first exited, both exit 0 and two workers write into one worktree. Only a start about 0.3 s later was stopped, by the claim. ran: scratch test, stub 'claude agents' answering in 0.5 s and one old stopped record; 3 of 4 gaps gave two workers
