@@ -21,8 +21,8 @@ commits:
   - a8044c4be94176dab9ff362a73bc1d89d67f518a
   - ffad0291d7c3c7c2a9e4f87faa7ae762ea07acdb
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T16:41:30Z
-assignee: Sascha
+updated-at: 2026-12-26T19:39:54Z
+assignee: ""
 updated-by: Sascha
 claimed-by: NVV6MG-3137136
 claimed-at: 2026-12-26T14:13:24Z
@@ -53,6 +53,10 @@ back-count: 1
 stop-after-fix: "true"
 given-back: 0 before round 2
 question: "reject? reason: RNQRJB von Berk loest es schon, in 0.7.2"
+rejected-kind: obsolete
+rejected-why: "RNQRJB von Berk hat dasselbe schon in 0.7.2 geloest: der Hinweis kommt einmal je Board und Version. Entschieden von Alex am 2026-12-26 im Chat ('да отклони'), vom Teamlead ausgefuehrt."
+rejected-by: Sascha
+rejected-at: "2026-12-26T19:39:54Z"
 ---
 
 # Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen
