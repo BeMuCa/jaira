@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:37:00Z
+updated-at: 2026-12-26T15:37:04Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
@@ -31,7 +31,7 @@ outcome-what: "jaira web: tab New ticket writes a complete ticket, and an opened
 outcome-why: A PM without a terminal could read the board but neither file a ticket nor give one to a developer.
 outcome-resolves: A complete ticket is created and assigned in the browser; a refused push is shown and the ticket stays here until it can be sent.
 executed-by: opus-5-6 medium
-review-summary: "Full review at 87f00f474. jaira web got a third Board tab, New ticket (#new): title, goal, context, several definition-of-done items, assignee and tags; empty needed fields are named. The logic of 'jaira create' and 'jaira set' was taken out of the commands into makeTicket and fieldChange, and the page calls the same functions, so both write the same file. The assignee can be changed in an opened ticket: through the file where there is one here, else straight on its ref (Syncer.Rewrite) after a fetch, and it is refused when the ticket was rejected, sits in an unknown lane, or somebody else changed the assignee meanwhile. A push refused for want of write access is now an error of its own (ErrDenied): the page shows the host's words and the write stays as a file and in the queue. Through --allow-host everything stays read-only. New definition-of-done items go below the whole last item of a board template, which loses nothing."
+review-summary: "none"
 review-gaps: |-
   note: edge: fix-now: internal/cli/refs.go:194 (noRefReason) - class: the new ErrDenied has no case there, so 'jaira create' and its --json field file-only-reason say "this board has no usable remote" when the host only denied the push; the next stderr line says the opposite; over https the old text was "could not be reached"; fix: a case for gitref.ErrDenied that says the remote does not let you write, with a test
   note: edge: fix-now: internal/cli/web_write.go:25 (Form) - class: the form names the lane of today's board, but a .jaira/template.md with "board: video" puts the ticket on that board; ran: the form says "It lands in backlog", the ticket is in lane script; fix: take the lanes of the template's board in Form, as makeTicket does, and correct the comment of CreateTicket ("lands on today's board")
