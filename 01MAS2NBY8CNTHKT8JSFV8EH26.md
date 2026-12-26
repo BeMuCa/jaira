@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T11:55:08Z
+updated-at: 2026-12-26T11:55:11Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -70,3 +70,8 @@ Verworfen: nur automatische Eintraege (vollstaendig, aber schlecht zu lesen); al
 Gewaehlt: Fakten schreibt jaira, das Journal wird nur ergaenzt, darueber eine kurze Zusammenfassung, die der Teamlead umschreibt.
 Vor dem Uebernehmen pruefen: die Quellen in der Notiz davor stammen aus Suchergebnissen; was im ADR steht, vorher in der Quelle nachlesen.
 - **2026-12-26 11:52 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
+- **2026-12-26 11:55 · Sascha** — Offene Entscheidungen, selbst geklaert (keine braucht die Person):
+- Wechsel von anderen Rechnern: jeder Ticket-Ref ist eine Commit-Kette, ein Commit je gesendetem Stand, mit updated_at/updated_by im Ticket. jaira liest die Kette seit dem letzten Mal und hat damit Zeit und Person je Wechsel. Darum schreibt auf einem Board mit Remote NUR der Ref-Leser Lane-Wechsel (auch die eigenen), auf einem Board ohne Remote der Schreibweg selbst. So kann nichts doppelt stehen. Grenze: offline zusammengefasste Zwischenschritte fehlen.
+- Gemergte PRs und Releases kommen aus gh/glab (core/pr), im Hintergrund wie der Fetch; aus git-Merges liesse sich ein Squash nicht sicher erkennen.
+- Ablage: ~/.jaira/repo/<Projekt>/journal/, dort teilen sich alle Worktrees schon heute den Zustand. Ohne Home-Verzeichnis lehnt der Befehl ab statt ins Repo zu schreiben.
+- Die Zusammenfassung wird aus Teilen geschrieben (Lage, Satz, Fertig, Gebraucht, Naechstes), jaira setzt die Form und zaehlt die Woerter. Ueberschriften nach 'language' in settings.json (Deutsch, Russisch, sonst Englisch).
