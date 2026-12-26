@@ -21,7 +21,8 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:53Z
-updated-at: 2026-12-26T16:52:53Z
+updated-at: 2026-12-26T17:46:29Z
+updated-by: Berk
 ---
 
 # Der Chat im Board zeigt alle aktiven Personen des Repos und man kann jeder direkt schreiben
