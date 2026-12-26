@@ -1,7 +1,7 @@
 ---
 id: 01MAS4JM1N0HVYHB4WJKSA3BER
 title: "jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref"
-status: critique
+status: optimize
 ready: true
 creator: Sascha
 goal: "Ueber jaira kann man sich schreiben, ohne dass Fremde mitlesen, ohne dass jemand sich als ein anderer ausgibt und ohne dass die Refs wachsen."
@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:19:57Z
+updated-at: 2026-12-26T16:20:01Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -142,3 +142,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 16:19 · Sascha** — in-progress: Hunt 2 behoben. Vertrauen ist jetzt eine Tabelle Name -> Schluessel ohne geratene Personen. people rename lehnt fremde Zeilen wieder ab, nur alias uebernimmt eine reine Schluessel-Zeile. Fetch wiederholt sich bei 'cannot lock ref'. Bewusst gelassen: eine abgehakte Sammelzeile kommt wieder, wenn die neueste ihrer Nachrichten zuerst vom Ref geht (nur doppelt gemeldet, nichts verloren).
 - **2026-12-26 16:19 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:19 · Sascha** — critique: Durchgang ueber 8ab7ad94e..HEAD: das Raten der Person ist weg statt noch einmal abgesichert; kein neuer Befund.
+- **2026-12-26 16:20 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
