@@ -1,0 +1,49 @@
+---
+id: 01MAS5JXDE9600FQYV8J0BF3AG
+title: "jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter"
+status: backlog
+ready: false
+creator: Sascha
+goal: "Wer einen Worker braucht, sagt es jaira, und jaira weiss danach, wo er laeuft und wie es ihm geht, gleich ob er in Herdr oder ohne laeuft."
+context: |-
+  Heute liegt die Steuerung der Worker in Shell-Skripten der Rollen (spawn.sh, server.sh, reap.sh) und haengt an Herdr: ohne Herdr gibt es keinen eigenen Worker-Tab, und wer wo laeuft, weiss nur Herdr.
+  Wunsch: Alex am 26.12.2026. Starten darf weiter ueber Herdr gehen, Kommunikation und Orchestrierung liegen in jaira.
+  Bekannt: Claude Code hat einen Hintergrundmodus: 'claude --bg', dazu agents, logs, attach, stop. Gelesen in 'claude --help', nicht ausprobiert.
+  Bekannt: Die Skripte enthalten viel Erfahrung, etwa Vertrauensdialog, Speicherpruefung (05CSWX), Berechtigungsmodus (1TFFG2), Elternsitzung (X2TGXG). Nichts davon darf verloren gehen; spawn.sh kann den neuen Befehl zuerst nur umhuellen.
+  Erster von drei: danach der Start von einem anderen Rechner aus, danach die Uebersicht ueber alle Rechner.
+definition-of-done: "Ein jaira-Befehl startet den Worker eines Tickets: Worktree, Branch, Rolle, Modell und Elternsitzung wie heute spawn.sh; Test"
+tags:
+  - roles
+  - cli
+blocked-by: []
+related:
+  - 01M8MATD6TCN6MSZ6GS4ZQS9X7
+  - 01M5MNWDKYJGC78B3EKMX2TGXG
+commits: []
+created-at: 2026-12-26T12:35:37Z
+updated-at: 2026-12-26T12:35:37Z
+---
+
+# jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter
+
+## Definition of Done
+
+- [ ] Ein jaira-Befehl startet den Worker eines Tickets: Worktree, Branch, Rolle, Modell und Elternsitzung wie heute spawn.sh; Test
+- [ ] Der Starter ist austauschbar: Herdr, wo es laeuft, sonst claude --bg; der Rest des Ablaufs ist gleich; Test mit beiden (decision Alex 2026-12-26)
+- [ ] jaira listet die Worker mit Ticket, Lane, Starter, seit wann und Zustand (arbeitet, wartet auf Dialog, Frage, fertig, weg), auch mit --json; Test
+- [ ] jaira zeigt die letzten Zeilen eines Workers und stoppt ihn; gestoppt wird nur, was jaira gestartet hat; Test
+- [ ] Vertrauensdialog und Berechtigungsmodus bleiben Sache der Person: jaira beantwortet sie nie; Test
+- [ ] Ein echter Worker ohne Herdr traegt ein kleines Ticket bis signoff; Ablauf am Ticket notiert
+- [ ] docs und core/release/notes/<ID>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
