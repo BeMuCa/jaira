@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T14:32:52Z
+updated-at: 2026-12-26T14:47:40Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -34,7 +34,8 @@ question: ""
 
 ## Definition of Done
 
-- [ ] Ein jaira-Befehl startet den Worker eines Tickets: Worktree, Branch, Rolle, Modell und Elternsitzung wie heute spawn.sh; Test
+- [x] Ein jaira-Befehl startet den Worker eines Tickets: Worktree, Branch, Rolle, Modell und Elternsitzung wie heute spawn.sh; Test
+  proof: core/role/worker_test.go TestWorkerStartsListsReadsAndStops (worktree, branch, role, model, parent)
 - [ ] Der Starter ist austauschbar: Herdr, wo es laeuft, sonst claude --bg; der Rest des Ablaufs ist gleich; Test mit beiden (decision Alex 2026-12-26)
 - [ ] jaira listet die Worker mit Ticket, Lane, Starter, seit wann und Zustand (arbeitet, wartet auf Dialog, Frage, fertig, weg), auch mit --json; Test
 - [ ] jaira zeigt die letzten Zeilen eines Workers und stoppt ihn; gestoppt wird nur, was jaira gestartet hat; Test
