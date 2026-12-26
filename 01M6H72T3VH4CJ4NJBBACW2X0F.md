@@ -23,7 +23,7 @@ related: []
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T13:36:14Z
+updated-at: 2026-12-26T13:36:17Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -55,3 +55,4 @@ Aussehen: der Grundrahmen und die Seite Board aus V9S8RN. Vorlage fuer die Logik
 Regel aus unserem Kommentar in #290: ein neues Ticket entsteht nur in Lanes, die neue Tickets annehmen (takes_new), ohne Umweg ueber die API. Anlegen geht ueber denselben Weg wie die CLI.
 Offen und als Frage zu stellen, falls noetig: wer vom Handy aus anlegen darf, denn heute ist die Seite dort nur zum Lesen und Entscheidungen werden unterschrieben.
 Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur die betroffenen Tests.
+- **2026-12-26 13:36 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
