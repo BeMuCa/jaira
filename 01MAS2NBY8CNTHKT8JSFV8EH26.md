@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T11:51:06Z
+updated-at: 2026-12-26T11:51:09Z
 assignee: "Sascha"
 updated-by: Sascha
 ---
@@ -40,6 +40,7 @@ updated-by: Sascha
 - [ ] Release-Notiz unter core/release/notes/<ID>.md
 - [ ] Neben dem Journal gibt es eine kurze Zusammenfassung, die der Teamlead umschreiben darf, damit sie sich gut liest; das Journal selbst wird nur ergaenzt; Test (decision Alex 2026-12-26)
 - [ ] Das Umschreiben kostet wenig Tokens: der Teamlead liest dafuer nur die alte Zusammenfassung und die Journalzeilen seither, und nur wenn es neue gibt; Test (decision Alex 2026-12-26)
+- [ ] Die Zusammenfassung hat diese Form, zusammen hoechstens 120 Woerter ohne Fachwoerter: zuerst ein Wort zur Lage (Arbeite / Wartet auf dich / Haengt) und ein Satz; Fertig mit hoechstens 5 Zeilen, je Uhrzeit und Ergebnis; Von dir gebraucht; Als Naechstes, mit 'wenn ja, dann ..., wenn nein, dann ...'. Der Befehl lehnt Laengeres ab; Test (decision Alex 2026-12-26)
 
 ## Options
 
