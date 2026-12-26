@@ -59,10 +59,11 @@ CI. Where a person has to do or answer something first — start a service, run 
 command, allow a push, pick an option — it is never `waiting:`, however much
 you only wait. Send the parent a message whose first line is
 `needs you: <what, in one line>`, every time, and write the same line on the
-ticket. Without a parent, say it in your tab.
+ticket. Without a parent, a background subagent sends it to `main` with
+`SendMessage`; otherwise say it in your tab.
 
-Never send a `waiting:` line to the parent: it wakes a session for a whole turn to
-tell it that nothing is wanted. The cockpit watches your tab and the ticket,
+Never send a `waiting:` line to the parent or to `main`: it wakes a session
+for a whole turn to tell it that nothing is wanted. The cockpit watches your tab and the ticket,
 and wakes the teamlead itself when both stand still for 20 minutes.
 
 What comes back is the hand-back, whatever shape it arrives in: a
@@ -469,9 +470,17 @@ yes-or-no is a choice too.
   tab, as the next case says.
 - **No parent, and `AskUserQuestion` in your session** — the person started
   you directly. Ask with it.
-- **No `AskUserQuestion` at all** — started as a subagent or headless. The
-  options go into your report as a numbered list, recommendation first, on top
-  of the status line, and you stop.
+- **No `AskUserQuestion` and no `--parent`** — started as a subagent or
+  headless. A background subagent asks in one order: first `jaira note` the
+  question with its numbered options, recommendation first, and set the
+  `question` field (`jaira set <id> question="<the question>"`); then send the
+  same text with `SendMessage` to `to="main"`. Accepted means it reached main:
+  keep working on whatever does not depend on the answer. When nothing is
+  left, write a `waiting:` note and end your turn with the options on top of
+  the status line. Only a refused `SendMessage`, or no such tool at all (a
+  foreground subagent, or headless), means the old way: the options go into
+  your report as a numbered list, recommendation first, on top of the status
+  line, and you stop.
 
 ### On another machine: `--parent ticket`
 
@@ -507,6 +516,9 @@ asks the person either: it writes its question onto the ticket (a note with
 numbered options and the `question` field) and stops in its lane. Carry it
 like your own, then clear the field with `jaira set <id> question=` and start a
 new agent on the lane.
+
+An answer from `main` comes back as a message. Note it on the ticket, clear
+the field with `jaira set <id> question=`, and go on.
 
 The person may type into your tab, and that is allowed — answer them there,
 and `jaira note` what was decided before acting on it. When you have a parent,
