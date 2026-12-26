@@ -1861,6 +1861,20 @@ func nextLaneID(t *ticket.Ticket, lanes *lane.Set) string {
 	return ""
 }
 
+// unchosenLanesJSON is show --json's unchosen_lanes: never null, so a reader
+// can range over it without a nil check.
+func unchosenLanesJSON(t *ticket.Ticket, lanes *lane.Set) []map[string]string {
+	out := []map[string]string{}
+	for _, l := range lanes.UnchosenAhead(t) {
+		out = append(out, map[string]string{
+			"lane":   l.ID,
+			"option": l.RequiresOption,
+			"enable": fmt.Sprintf("jaira dod %s --option %s", ticket.Handle(t.ID), ticket.ShellWord(l.RequiresOption)),
+		})
+	}
+	return out
+}
+
 // nextLaneIDs is Set.Ahead as a JSON value: next_lane and every lane after it
 // on the ticket's path, never null.
 func nextLaneIDs(t *ticket.Ticket, lanes *lane.Set) []string {
@@ -1954,6 +1968,12 @@ func ticketJSONAs(t *ticket.Ticket, lanes *lane.Set, name func(string) string) m
 		"back":       backJSON(t),
 		"next_lane":  nextLaneID(t, lanes),
 		"next_lanes": nextLaneIDs(t, lanes),
+
+		// The optional lanes next_lane walks past because this ticket's
+		// Options leave them unticked, each with the command that puts it
+		// on the path — so a driver chooses a plan step instead of missing it.
+		"unchosen_lanes": unchosenLanesJSON(t, lanes),
+
 		"created_at": nonZero(t.CreatedAt),
 		"updated_at": nonZero(t.UpdatedAt),
 		"updated_by": name(t.UpdatedBy),

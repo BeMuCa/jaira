@@ -141,6 +141,25 @@ func TestMoveIntoNoSuchLaneRefused(t *testing.T) {
 	}
 }
 
+// The refusal's enable command must paste as written: an option with a space
+// comes back as one quoted word.
+func TestStepNotChosenQuotesAnOptionWithASpace(t *testing.T) {
+	env := testEnv(t)
+	l, _ := env.Lanes.Get("pre-process")
+	l.RequiresOption = "deep plan"
+	tk := ticketWith("")
+	tk.Status = "todo"
+	for _, v := range CheckAdvance(env, tk, Request{To: "pre-process"}) {
+		if v.Code == CodeStepNotChosen {
+			if !strings.Contains(v.Message, "--option 'deep plan'") {
+				t.Errorf("message %q does not quote the option", v.Message)
+			}
+			return
+		}
+	}
+	t.Fatal("expected a step-not-chosen violation")
+}
+
 // The class: a check that stands only at the terminal lane refuses the person
 // pressing accept, not the agent that left the work unfinished. The plan check
 // therefore also stands on an agent's move into the lane a person releases,
