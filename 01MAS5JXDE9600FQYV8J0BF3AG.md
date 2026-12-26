@@ -21,7 +21,9 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T12:35:37Z
+updated-at: 2026-12-26T13:17:17Z
+assignee: Sascha
+updated-by: Sascha
 ---
 
 # jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter
