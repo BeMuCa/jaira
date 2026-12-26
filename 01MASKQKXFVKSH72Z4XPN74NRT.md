@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:42:21Z
+updated-at: 2026-12-26T17:42:24Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -83,3 +83,4 @@ back-count: 1
 - **2026-12-26 17:20 · Sascha** — waiting: affected tests, second part since 17:20
 - **2026-12-26 17:35 · Sascha** — waiting: core/role again in two halves (timed out at 10 min under load, no test failed) since 17:35
 - **2026-12-26 17:42 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:42 · Sascha** — waiting: review (own tab) since 17:42
