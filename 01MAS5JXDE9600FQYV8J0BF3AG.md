@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T16:32:57Z
+updated-at: 2026-12-26T16:33:02Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2173162
@@ -153,3 +153,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 15:59 · Sascha** — testing: note: edge: server.sh's record server-<ID> (a ticket brought home from another machine) is asked of the local Herdr; without Herdr 'worker start' for that ticket needs --force; fix: skip records of that name
 - **2026-12-26 15:59 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:59 · Sascha** — waiting: review (fresh agent in its own tab, run-lane.sh) since 15:59
+- **2026-12-26 16:33 · Sascha** — review: tests run at c4c830aa3, green: core/worker, core/bgrun, internal/wintrap, core/role (TestWorker*, TestCloseTabStops*, TestSpawnRecords*, TestEveryInstalledFileIsAShippedVersion). The server-<ID> record was tried in a scratch repository: ls unknown, stop exit 1. Real 'claude agents' list: the id is the start of the session id in all 12 entries.
