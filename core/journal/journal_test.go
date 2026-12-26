@@ -56,6 +56,18 @@ func TestALineCutOffIsClosed(t *testing.T) {
 	}
 }
 
+func TestLine(t *testing.T) {
+	for want, e := range map[string]Entry{
+		"release  v1.0.0":                                {Kind: Release, Ref: "v1.0.0", Text: "v1.0.0"},
+		"merged   A3K9QP #12 Export":                     {Kind: Merged, Tickets: []string{"A3K9QP"}, Ref: "#12", Text: "Export"},
+		"lane     A3K9QP todo -> done (3 moves): Export": {Kind: Lane, Tickets: []string{"A3K9QP"}, From: "todo", To: "done", Moves: 3, Text: "Export"},
+	} {
+		if got := e.Line(); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+}
+
 func TestTwentyWritersAtOnce(t *testing.T) {
 	j := &Journal{Dir: t.TempDir()}
 	var wg sync.WaitGroup

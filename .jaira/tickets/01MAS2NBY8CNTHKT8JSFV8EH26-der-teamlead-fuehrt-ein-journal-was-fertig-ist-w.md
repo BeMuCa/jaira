@@ -1,7 +1,7 @@
 ---
 id: 01MAS2NBY8CNTHKT8JSFV8EH26
 title: "Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 goal: "Nach Stunden Pause steht der Stand sofort bereit: die Person und der Teamlead lesen ihn, statt dass der Teamlead alles neu zusammensucht."
@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:13:10Z
+updated-at: 2026-12-26T12:17:07Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -32,6 +32,12 @@ executed-by: opus-5-6 medium
 outcome-what: "Neuer Befehl 'jaira journal' (add, summary, summary write, sync): ein privates Journal je Repository unter ~/.jaira. Lane-Wechsel liest jaira aus den Commit-Ketten der Ticket-Refs, gemergte PRs und Releases aus gh/glab, beides auch im Hintergrund. Daneben eine kurze Zusammenfassung mit fester Form und hoechstens 120 Woertern. Rolle jaira-teamlead, README, COMMANDS, ADR 0079, Release-Notiz."
 outcome-why: "Nach Stunden Pause musste der Teamlead alles neu zusammensuchen: langsam, teuer, jedes Mal anders."
 outcome-resolves: "Der Stand steht sofort bereit: 'jaira journal summary' zeigt die Zusammenfassung und nur, was seither geschah."
+review-summary: none
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
+review-gaps: "knownHandles und das Journal teilen sich eine Handle-Liste (vorher einzeln nachgeschlagen, 10 s); ein Release, das wie sein Tag heisst, steht nur einmal da; ueberfluessiges TrimSpace in core/pr/history.go weg. Stehen gelassen: AddFacts/addFacts (mit und ohne Lock), entriesOrEmpty neben strOrEmpty (anderer Typ)"
 ---
 
 # Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt
@@ -90,3 +96,10 @@ Vor dem Uebernehmen pruefen: die Quellen in der Notiz davor stammen aus Sucherge
 - Die Zusammenfassung wird aus Teilen geschrieben (Lage, Satz, Fertig, Gebraucht, Naechstes), jaira setzt die Form und zaehlt die Woerter. Ueberschriften nach 'language' in settings.json (Deutsch, Russisch, sonst Englisch).
 - **2026-12-26 12:08 · Sascha** — waiting: go test ./internal/cli (heavy-Schlange) since 12:08
 - **2026-12-26 12:13 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:13 · Sascha** — critique: internal/cli/journal.go handlesOf does the job of knownHandles in internal/cli/pr.go a second time - let knownHandles build on it and drop the slow lookup per handle
+core/journal/journal.go key() has one caller, factKey(), and both carry a rule per kind - make it one function
+internal/cli/journal.go the --background flag is held in a variable called quiet - call it background
+- **2026-12-26 12:13 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:14 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:15 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:17 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)

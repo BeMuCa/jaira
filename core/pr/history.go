@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -174,7 +173,7 @@ func gitlabHistory(call func(...string) ([]byte, error), origin string) (*Histor
 		if r.ReleasedAt.After(time.Now()) {
 			continue // announced, not out yet
 		}
-		h.Released = append(h.Released, Released{r.TagName, strings.TrimSpace(r.Name), r.ReleasedAt})
+		h.Released = append(h.Released, Released{r.TagName, r.Name, r.ReleasedAt})
 	}
 	return h, nil
 }

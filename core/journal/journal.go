@@ -62,21 +62,14 @@ type Entry struct {
 	Moves int `json:"moves,omitempty"`
 }
 
-// key is what makes a fact the same fact read twice. The text is left out: a
-// title may be edited in between.
+// key is what makes a fact the same fact read twice. Of a pull request or a
+// release that is its number or tag: the title and the tickets are read again
+// each time, and may have changed.
 func (e Entry) key() string {
-	at := e.At.UTC().Format(time.RFC3339)
 	if e.Kind != Lane {
-		at = "" // a pull request merges once, a tag is released once
+		return string(e.Kind) + " " + e.Ref
 	}
-	return strings.Join([]string{string(e.Kind), strings.Join(e.Tickets, ","), e.From, e.To, e.Ref, at}, "\x00")
-}
-
-func (e Entry) factKey() string {
-	if e.Kind != Lane {
-		e.Tickets = nil // what a pull request carries is read again each time
-	}
-	return e.key()
+	return strings.Join([]string{string(e.Kind), strings.Join(e.Tickets, ","), e.From, e.To, e.At.UTC().Format(time.RFC3339)}, "\x00")
 }
 
 // ErrNoHome means there is no directory outside the repository to write to.
@@ -148,10 +141,10 @@ func (j *Journal) addFacts(facts []Entry) error {
 	}
 	seen := map[string]bool{}
 	for _, e := range have {
-		seen[e.factKey()] = true
+		seen[e.key()] = true
 	}
 	return j.append(slices.DeleteFunc(slices.Clone(facts), func(e Entry) bool {
-		k := e.factKey()
+		k := e.key()
 		was := seen[k]
 		seen[k] = true
 		return was
@@ -283,5 +276,8 @@ func (e Entry) Line() string {
 		}
 		parts = append(parts, move+":")
 	}
-	return strings.Join(append(parts, e.Text), " ")
+	if e.Text != e.Ref { // a release is often named like its tag
+		parts = append(parts, e.Text)
+	}
+	return strings.Join(parts, " ")
 }

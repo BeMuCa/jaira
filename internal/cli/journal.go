@@ -256,7 +256,7 @@ knows none of the technical words. The headings follow "language" in
 }
 
 func newJournalSyncCmd() *cobra.Command {
-	var quiet bool
+	var background bool
 	cmd := &cobra.Command{
 		Use:   "sync",
 		Short: "Bring the journal up to date now, instead of in the background",
@@ -276,16 +276,13 @@ ran for hours. What cannot be reached is said on stderr and is no error.`,
 			}
 			problem := ""
 			// The background fetch has the refs; this one is for the forge.
-			if !quiet && refs.Usable() == nil && !refs.FetchRefs() {
+			if !background && refs.Usable() == nil && !refs.FetchRefs() {
 				problem = "the remote could not be reached: lane changes from other machines may be missing"
 			}
 			if err := readRefs(j); err != nil {
 				return err
 			}
-			known, err := handlesOf(s)
-			if err != nil {
-				return err
-			}
+			known := handlesOf(s)
 			err = j.ReadForge(func() (*pr.History, error) { return pr.ReadHistory(prRun, prLook, g.dir, known) }, time.Now())
 			f := j.Forge()
 			if err != nil && f.Problem == "" {
@@ -304,27 +301,9 @@ ran for hours. What cannot be reached is said on stderr and is no error.`,
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&quiet, "background", false, "started by jaira itself: leave the refs to the background fetch")
+	cmd.Flags().BoolVar(&background, "background", false, "started by jaira itself: leave the refs to the background fetch")
 	_ = cmd.Flags().MarkHidden("background")
 	return cmd
-}
-
-// handlesOf is knownHandles read once for all: a hundred pull requests name
-// hundreds of handles, and looking each one up took ten seconds.
-func handlesOf(s *ticket.Store) (func(string) bool, error) {
-	all, err := s.List()
-	var pe *ticket.PartialError
-	if err != nil && !errors.As(err, &pe) {
-		return nil, err
-	}
-	known := map[string]bool{}
-	for _, t := range all {
-		known[ticket.Handle(t.ID)] = true
-	}
-	for id := range s.FiledAwayIDs() {
-		known[ticket.Handle(id)] = true
-	}
-	return func(h string) bool { return known[h] }, nil
 }
 
 // spawnJournalSync asks the forge in a detached process, at the pace of the
