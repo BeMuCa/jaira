@@ -1,0 +1,177 @@
+package web
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/phone"
+)
+
+// signedPaths take a POST through the proxy: each answers only to a signature
+// or a one-time code, never to whoever merely reached the page.
+var signedPaths = map[string]bool{"/api/phone": true, "/api/phone/code": true, "/api/decisions": true, "/api/asks": true, "/api/asks/answers": true}
+
+var errPhoneOnly = errors.New("only a page opened through --allow-host over HTTPS decides about tickets")
+
+// Phone is what the page needs to decide on a phone. Host is "" where nobody
+// can: no --allow-host.
+type Phone struct {
+	Host string `json:"host"`
+	// Now is this machine's clock, which bounds every signature: a phone's
+	// own may be off.
+	Now int64 `json:"now"`
+	// SessionSeconds is how long a session may last.
+	SessionSeconds int64 `json:"session_seconds"`
+	// Enrolling says a one-time code is open.
+	Enrolling bool `json:"enrolling"`
+	// Phones are the passkeys registered under Host.
+	Phones [][]byte `json:"phones"`
+	// Cockpit is when a cockpit last asked for decisions, zero when never.
+	Cockpit   time.Time       `json:"cockpit,omitzero"`
+	Decisions []PhoneDecision `json:"decisions"`
+}
+
+// PhoneDecision is one decision on file and what became of it.
+type PhoneDecision struct {
+	Ticket string `json:"ticket"`
+	// State is waiting, taken, unclear (taken long ago, and nothing heard) or
+	// done.
+	State    string    `json:"state"`
+	Received time.Time `json:"received"`
+	// Ended is when it was over; absent until then.
+	Ended time.Time `json:"ended,omitzero"`
+	Moved bool      `json:"moved"`
+	Text  string    `json:"text"`
+	// Outcome is Text in parts; absent where a cockpit gave none.
+	Outcome *phone.Outcome `json:"outcome,omitempty"`
+}
+
+func (s *Server) handlePhone(w http.ResponseWriter, _ *http.Request) {
+	out := Phone{Now: time.Now().Unix(), SessionSeconds: int64(phone.SessionFor.Seconds()), Phones: [][]byte{}, Decisions: []PhoneDecision{}}
+	if s.Phones == nil || s.AllowHost == "" {
+		writeJSON(w, http.StatusOK, out)
+		return
+	}
+	// As the browser writes its own: a passkey takes no other spelling.
+	out.Host = strings.ToLower(s.AllowHost)
+	phones, err := s.Phones.Phones()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	for _, p := range phones {
+		if strings.EqualFold(p.Host, s.AllowHost) {
+			out.Phones = append(out.Phones, p.ID)
+		}
+	}
+	records, err := s.Phones.Current()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	for _, r := range records {
+		d := PhoneDecision{Ticket: r.Ticket, State: r.State, Received: r.Received, Ended: r.EndedAt, Moved: r.Moved, Text: r.Text, Outcome: r.Outcome}
+		if r.Unclear(time.Now()) {
+			d.State = "unclear"
+		}
+		out.Decisions = append(out.Decisions, d)
+	}
+	out.Enrolling = s.Phones.Enrolling()
+	out.Cockpit = s.Phones.LastLook()
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handlePhoneCode(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Code string `json:"code"`
+	}
+	if !readBody(w, r, &body) {
+		return
+	}
+	answerPhone(w, s.Phones.CheckCode(body.Code))
+}
+
+func (s *Server) handleRegisterPhone(w http.ResponseWriter, r *http.Request) {
+	var body phone.Registration
+	if !readBody(w, r, &body) {
+		return
+	}
+	name, err := s.Phones.Register(body, s.AllowHost)
+	if err == nil {
+		s.logf("phone %q registered for %s", name, s.AllowHost)
+	}
+	answerPhone(w, err)
+}
+
+func (s *Server) handleDecide(w http.ResponseWriter, r *http.Request) {
+	var body phone.Signed
+	if !readBody(w, r, &body) {
+		return
+	}
+	answerPhone(w, s.Phones.Submit(body, func(d phone.Decision) error {
+		now, err := s.Source.Waiting()
+		if err != nil {
+			return err
+		}
+		return now.Holds(d)
+	}))
+}
+
+func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request) {
+	var body phone.Signed
+	if !readBody(w, r, &body) {
+		return
+	}
+	answerPhone(w, s.Phones.SubmitAsk(body))
+}
+
+// PhoneAnswer is one ask on file and what became of it: waiting, taken or done.
+// With a Kind it is the last answer kept of that kind.
+type PhoneAnswer struct {
+	ID     string `json:"id"`
+	State  string `json:"state"`
+	OK     bool   `json:"ok"`
+	Answer string `json:"answer"`
+	// Outcome is what became of it in parts; absent where a cockpit gave none.
+	Outcome *phone.Outcome `json:"outcome,omitempty"`
+	Kind    string         `json:"kind,omitempty"`
+}
+
+func (s *Server) handleAnswers(w http.ResponseWriter, r *http.Request) {
+	var body phone.Signed
+	if !readBody(w, r, &body) {
+		return
+	}
+	records, err := s.Phones.Answers(body)
+	if err != nil {
+		answerPhone(w, err)
+		return
+	}
+	out := make([]PhoneAnswer, 0, len(records))
+	for _, r := range records {
+		out = append(out, PhoneAnswer{ID: r.ID, State: r.State, OK: r.OK, Answer: r.Answer, Outcome: r.Outcome, Kind: r.Kind})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"answers": out})
+}
+
+func readBody(w http.ResponseWriter, r *http.Request, v any) bool {
+	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+		writeError(w, http.StatusBadRequest, errors.New("the request cannot be read; reload the page"))
+		return false
+	}
+	return true
+}
+
+func answerPhone(w http.ResponseWriter, err error) {
+	switch {
+	case err == nil:
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	case errors.Is(err, phone.ErrRefused):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "kind": phone.KindOf(err)})
+	default:
+		writeError(w, http.StatusInternalServerError, err)
+	}
+}

@@ -1,12 +1,14 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"maps"
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -17,10 +19,18 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
+// background is whether this process is the detached fetch another command
+// started: nobody reads its output.
+var background bool
+
+// errFetchRunning ends a background fetch that found another one running.
+var errFetchRunning = errors.New("another background fetch of this repository is running")
+
 // newFetchCmd is the read half of ticket refs: one round trip, no branch, no
 // checkout, no merge.
 func newFetchCmd() *cobra.Command {
 	var quiet bool
+	var wait time.Duration
 	cmd := &cobra.Command{
 		Use:   "fetch",
 		Short: "Fetch the tickets and milestones travelling on their own git refs",
@@ -55,6 +65,12 @@ the ref carries the whole ticket file, so it is readable with no checkout and
 nothing to merge. Refs are outside refs/heads, so the default refspec does not
 carry them and a teammate who does not use jaira sees none of this.
 
+It sends before it fetches: a write that found no network, made in any worktree
+of this repository, goes out here. And where the remote refused a write because
+somebody else had written the ticket first, it takes their version into the
+ticket file in this worktree, so that the command repeated afterwards adds to
+their change instead of undoing it.
+
 Two milestones that share a name are warned about on stderr, with the rename
 that ends it (--json: milestones_twins); nothing is refused for it.
 
@@ -69,6 +85,48 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 			if err := refs.Usable(); err != nil {
 				return fail(ExitError, "no_remote",
 					"this board does not carry tickets on refs: %v", err)
+			}
+			if background {
+				// Whoever started this one looked already; two that looked in
+				// the same instant are told apart here.
+				release, ok := refs.HoldFetch(wait)
+				if !ok {
+					// An error, because 'jaira web' reads the exit code and
+					// must not show a fetch that did not happen as one.
+					return errFetchRunning
+				}
+				defer release()
+			}
+			// Sent before read, for every worktree of this clone: a write that
+			// found no network is what makes the remote's answer wrong.
+			sent, others, err := refs.FlushAll()
+			if !background {
+				printReports(sent)
+				warnOtherTrees(others)
+			}
+			if err != nil {
+				return err
+			}
+			var taken []*refsync.Pulled
+			if !background {
+				tellLostRaces(true)
+				// Only here, where somebody asked for it: it replaces what
+				// the refused command wrote into the file.
+				var terr error
+				if taken, terr = refs.TakeRefused(); terr != nil {
+					warnRef(map[string]any{"error": terr.Error()},
+						"jaira: warning: a refused ticket file could not take the version on its ref: %v", terr)
+				}
+			}
+			for _, p := range taken {
+				if p.RefGone {
+					warnRef(map[string]any{"ticket": p.ID, "outcome": "ref-gone"},
+						"jaira: %s", refGoneLine(p.ID))
+					continue
+				}
+				warnRef(map[string]any{"ticket": p.ID, "outcome": "taken", "was": p.Was, "now": p.Now, "kept": p.Kept},
+					"jaira: %s holds the version on its ref now (was: %s; now: %s)\n  repeat every command since your last write that was sent; your version is kept in %s",
+					ticket.Handle(p.ID), p.Was, p.Now, p.Kept)
 			}
 			arrivals, err := refs.Incoming()
 			if err != nil {
@@ -127,6 +185,11 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 		},
 	}
 	cmd.Flags().BoolVar(&quiet, "quiet", false, "do not raise a desktop notification")
+	cmd.Flags().BoolVar(&background, "background", false, "started by jaira itself: keep what a person has to read for the next command")
+	// The default is for a look at the lock, which holds it for a moment.
+	cmd.Flags().DurationVar(&wait, "wait", 200*time.Millisecond, "with --background: how long to wait for another one to end")
+	_ = cmd.Flags().MarkHidden("background")
+	_ = cmd.Flags().MarkHidden("wait")
 	return cmd
 }
 

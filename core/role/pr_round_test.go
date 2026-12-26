@@ -468,6 +468,7 @@ func TestPROpenNamesTheHeadItChecked(t *testing.T) {
 		{"ssh://git@github.com/me/r/", "up/r", "me:feat/x"},
 		{"https://github.com/me/r", "me/r", "feat/x"},
 		{"git@github.com:Me/r.git", "me/r", "feat/x"},
+		{"github-jaira:me/r.git", "up/r", "me:feat/x"}, // an ssh alias (ZK21KT)
 	} {
 		// The configured URL is GitHub's; insteadOf sends the push and the
 		// tip check to the bare repository beside the checkout.

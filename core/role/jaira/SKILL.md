@@ -51,7 +51,9 @@ jaira create "Retry the export on a dropped connection" \
 Without it a follow-up looks like an unrelated ticket, and the chain of why is
 gone. It must resolve to a real ticket, so a typo exits 5 rather than writing a
 dead link. `jaira show` and the board's detail pane display it, and it rides in
-`--json` as `follows`.
+`--json` as `follows`. It does not carry the board over: where `jaira boards`
+lists more than one, pass `--board <name>`, the board the new ticket's subject
+belongs to, not the one the ticket it follows is on.
 
 Write the `--context` yourself from the conversation that produced the ticket.
 That field is the whole point: it is what makes the ticket comprehensible later.
@@ -373,7 +375,8 @@ plus `blocked`.
   or `"send-back: ..."` (your conclusion; the word decides where the ticket may
   go — `send-back` lets it go back to in-progress only), and `jaira set <handle> review-check="..."` — how a person checks
   this themselves, as a flow: numbered steps, one action each, exact commands and
-  exact paths, and what they should see. Every other field is an account of what
+  exact paths — relative to the repository or starting with `~/`, never
+  `/home/<name>/...` — and what they should see. Every other field is an account of what
   happened; the check is the only one the reader can act on. All four are
   required before the ticket can leave this lane.
 - **done** — requires the definition-of-done checklist to be fully marked, the

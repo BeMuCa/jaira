@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -174,6 +175,9 @@ lane that vanishes under a ticket would leave it in a lane nothing knows.`,
 			}
 			path, err := lane.Remove(s.Root, set, s, args[0])
 			if err != nil {
+				if errors.Is(err, lane.ErrNoNewTicketLane) {
+					return fail(ExitValidation, "last_new_ticket_lane", "%v", err)
+				}
 				if strings.Contains(err.Error(), "cannot be removed") {
 					return fail(ExitValidation, "lane_occupied", "%v", err)
 				}
