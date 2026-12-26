@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:03:25Z
+updated-at: 2026-12-26T15:03:46Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -46,6 +46,7 @@ question: ""
 - [ ] Jede Nachricht traegt eine Art (Frage, Antwort, Info, Bitte), worum es geht (Ticket oder Branch) und die Sprache des Textes; Test
 - [ ] docs und core/release/notes/<ID>.md
 - [ ] Jede gesendete und empfangene Nachricht liegt als Kopie unter ~/.jaira, mit Rechten 0600, und bleibt dort unbegrenzt: jaira loescht sie nie von selbst, auch nicht, wenn sie vom Ref verschwindet; sie laesst sich durchsuchen und von Hand loeschen; Test (decision Alex 2026-12-26)
+- [ ] Ein Rechner traegt seinen Schluessel einmal je Rechner und Board selbst ein (Start des Boards, jaira inbox, jaira msg), nur wo die Refs schon geteilt sind, mit einer Zeile dazu; offline versucht er es spaeter ohne Fehler; Test (decision Teamlead 2026-12-26)
 
 ## Options
 
