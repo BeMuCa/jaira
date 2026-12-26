@@ -4,7 +4,7 @@ title: jaira web legt Tickets an und setzt den Assignee
 status: backlog
 ready: true
 creator: berkc
-assignee: ""
+assignee: "Sascha"
 goal: "Ein PM legt im Browser ein vollstaendiges Ticket an und weist es einem Entwickler zu, ohne Terminal."
 context: |-
   Was heute fehlt: im Browser kann man Tickets nur lesen ('Nothing is edited there', internal/cli/web.go). Anlegen und Zuweisen geht nur mit 'jaira create' / 'jaira assign' im Terminal.
@@ -23,7 +23,7 @@ related: []
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T13:35:27Z
+updated-at: 2026-12-26T13:36:11Z
 updated-by: Sascha
 ---
 
