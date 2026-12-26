@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:32:17Z
+updated-at: 2026-12-26T17:32:26Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3655125
@@ -33,6 +33,7 @@ round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "Entfernt: isAsked, die Exporte normalCode und Access. Gelassen: begin in core/phone/change.go raeumt aehnlich auf wie SubmitAsk in ask.go, aber mit anderen Fristen und Antworten; die Sitzungslogik von WaitingPage ist nach entities/phone gezogen statt verdoppelt."
 ---
 
 # jaira web: ein Ticket vom Handy oder ueber Tailscale anlegen, mit Face ID unterschrieben
