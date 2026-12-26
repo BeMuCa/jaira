@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T12:23:11Z
+updated-at: 2026-12-26T12:23:19Z
 assignee: "Sascha"
 updated-by: Sascha
 ---
@@ -38,7 +38,7 @@ updated-by: Sascha
 - [ ] Nur die Rechner des Empfaengers und des Absenders koennen den Text lesen; Test liest den Ref mit einem fremden Schluessel
 - [ ] Ohne Schluessel des Empfaengers wird nicht gesendet, mit klarer Meldung; Klartext gelangt nie auf einen Ref; Test
 - [ ] Eine gefaelschte oder veraenderte Nachricht wird als solche gezeigt und nie beantwortet; ein neuer Schluessel einer bekannten Person gibt eine Warnung; Test
-- [ ] Gelesenes verschwindet nach 1 Tag vom Ref, Ungelesenes nach 14 Tagen; der Verlauf bleibt lokal; der Ref behaelt keine alte Historie; Test
+- [ ] Gelesenes verschwindet 7 Tage nach dem Lesen vom Ref, Ungelesenes nach 28 Tagen; der Ref behaelt keine alte Historie; Test (decision Alex 2026-12-26)
 - [ ] Laenge und Zahl der Nachrichten sind begrenzt; Texte, die wie Passwort oder Token aussehen, werden abgelehnt; Test
 - [ ] Jede Nachricht traegt eine Art (Frage, Antwort, Info, Bitte), worum es geht (Ticket oder Branch) und die Sprache des Textes; Test
 - [ ] docs und core/release/notes/<ID>.md
