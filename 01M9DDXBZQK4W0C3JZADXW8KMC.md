@@ -21,7 +21,7 @@ related: []
 commits:
   - 9185f58425192d2058b553ac41ced0db62ee292c
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:22:02Z
+updated-at: 2026-12-26T17:26:54Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -96,3 +96,4 @@ review-gaps: "none removed; nameRepo stands beside peopleRepo on purpose: jaira 
 - **2026-12-26 17:21 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:21 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:22 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:26 · Berk** — bughunt: change: blocker: core/identity/identity.go:58 (currentIn) with internal/cli/name.go:34-46 (chooseName) and core/identity/name.go:98 (Unpublished) - class: a name chosen where the people list was not checked (no board, no remote, remote unreachable) is applied on every board whose list gives that name to somebody else, with no question and no way out: currentIn answers list.Canonical(name) when git's name is unknown (p == nil), Aliases adds all names of that person, Unpublished is false so nothing ever refuses it, and askName does not ask again. chooseName does not look at the local list either when the fetch fails, though it is there. Same through bare 'jaira' outside a board (home.go:22) and through jaira web. Example: a.jones runs 'whoami --set Alex' in an empty folder, then opens a board where Alex is asmith: whoami says 'Acting as: Alex, also me: asmith' and the ownership gate lets him move Alex's ticket. ran (temp HOME, local bare remote): 'jaira move RS6AZ3 --to todo' exits 3 'belongs to Alex' without ~/.jaira/name and exits 0 with it; offline 'whoami --set Alex' exits 0 on a clone whose local list already has Alex/asmith; POST /api/name Sascha offline answers 200, online 409
