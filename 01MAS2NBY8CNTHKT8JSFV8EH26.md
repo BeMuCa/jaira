@@ -1,7 +1,7 @@
 ---
 id: 01MAS2NBY8CNTHKT8JSFV8EH26
 title: "Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt"
-status: review
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Nach Stunden Pause steht der Stand sofort bereit: die Person und der Teamlead lesen ihn, statt dass der Teamlead alles neu zusammensucht."
@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T13:06:26Z
+updated-at: 2026-12-26T13:06:31Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1561511
@@ -33,8 +33,8 @@ outcome-what: "Neuer Befehl 'jaira journal' (add, summary, summary write, sync):
 outcome-why: "Nach Stunden Pause musste der Teamlead alles neu zusammensuchen: langsam, teuer, jedes Mal anders."
 outcome-resolves: "Der Stand steht sofort bereit: 'jaira journal summary' zeigt die Zusammenfassung und nur, was seither geschah."
 review-summary: "Full review of the three commits. New command 'jaira journal' keeps one append-only file per repository under ~/.jaira/repo/<project>/journal, shared by all worktrees. jaira fills it without a model: after every fetch it walks the chain of states on each ticket ref and writes one line per lane change (own and other machines'), and every ten minutes a detached 'jaira journal sync' asks gh or glab for merged pull requests and releases. Only things since the journal began are written, each once. 'journal add' takes done/decided/stuck/now/next with ticket ids; 'journal --since' reads back as text or JSON. 'journal summary' shows the short text plus only the lines since it, one line per ticket for its lane changes; 'summary write' refuses more than 120 words, more than 5 results, a result without a time, and a write over a newer summary. The teamlead role, ADR 0079, COMMANDS.md and the release note describe it. After hours away the state is therefore there to read instead of being gathered again."
-round: 3
-back-from: testing
+round: 4
+back-from: review
 back-by: lane
 back-count: 1
 review-gaps: |-
@@ -152,3 +152,4 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 - **2026-12-26 13:00 · Sascha** — waiting: review (frischer Agent im Herdr-Tab) since 13:00
 - **2026-12-26 13:06 · Sascha** — review: done at 60c7b08a2
 - **2026-12-26 13:06 · Sascha** — review: fix-now: internal/cli/journal.go, newJournalSummaryCmd - print the 'Replace it: ... --seen <mark>' line also when nothing is new, with a test
+- **2026-12-26 13:06 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
