@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:17:21Z
+updated-at: 2026-12-26T18:17:24Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -74,3 +74,4 @@ executed-by: opus-5-6 medium
 - **2026-12-26 18:05 · Sascha** — found: ~/.jaira/questions holds what the cockpit lists as open, 31 for jaira today, many long answered in the chat (compared with the cockpit's own list: the same ones). The tab therefore shows the newest three and the number of the rest. That questions stay open after a chat answer is the cockpit's fault, not this ticket's.
 - **2026-12-26 18:05 · Sascha** — found: with only 'jaira web' running, merged pull requests never reach the journal: its fetch child runs with JAIRA_NO_FETCH=1, which also stops 'journal sync'. The web process has to start that itself.
 - **2026-12-26 18:05 · Sascha** — why line numbers and not times mark what is new: a lane change from another machine is written into the journal long after it happened, with its old time. The journal only grows, so the number of lines seen is exact.
+- **2026-12-26 18:17 · Sascha** — The tab 'Pull requests' is called 'PRs' now: six tabs with the long name were wider than 390 px. The mock of M95NQG has the same word.
