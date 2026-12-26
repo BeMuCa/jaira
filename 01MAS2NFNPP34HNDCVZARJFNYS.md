@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:32:40Z
+updated-at: 2026-12-26T18:32:44Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -109,3 +109,4 @@ back-count: 1
 - **2026-12-26 18:29 · Sascha** — hunt report: 1 finding, change, no blocker, as a note on RJFNYS | follow-up hunt: read as a diff since 697fb40c4 with the functions around it: core/bgrun/bgrun.go, core/web/summary.go, internal/cli/web_summary.go with its test, SummaryView.svelte, WaitingPage.svelte, model/summary.ts; read for the finding: lane loading in core/lane; Summary tests of internal/cli pass | not checked: built files in ui/dist only listed; the page was not run in a browser, the UI tests and the race detector were not run; the hunter had seen the whole ticket through 'jaira show' before reading the role, so this was not a blind look
 - **2026-12-26 18:29 · Sascha** — bughunt: done at 39ad1297a - 1 finding (1 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/bgrun/bgrun.go core/release/notes/RJFNYS.md core/web/phone.go core/web/summary.go core/web/ui/dist/assets/index-B8X_UMJL.css core/web/ui/dist/assets/index-Bb3Ji4zF.js core/web/ui/dist/assets/index-BqJwkeba.js core/web/ui/dist/assets/index-_r5MX31n.css core/web/ui/dist/assets/index-pdq2MxJC.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/api/summary.ts core/web/ui/src/pages/waiting/model/overview.test.ts core/web/ui/src/pages/waiting/model/overview.ts core/web/ui/src/pages/waiting/model/summary.test.ts core/web/ui/src/pages/waiting/model/summary.ts core/web/ui/src/pages/waiting/model/visit.test.ts core/web/ui/src/pages/waiting/model/visit.ts core/web/ui/src/pages/waiting/ui/OverviewView.svelte core/web/ui/src/pages/waiting/ui/SummaryView.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/web.go core/web/web_test.go docs/PHONE.md internal/cli/web.go internal/cli/web_source.go internal/cli/web_summary.go internal/cli/web_summary_test.go
 - **2026-12-26 18:29 · Sascha** — waiting: race tests of internal/cli (web and journal part), place 1 in the queue since 18:20 because the machine is busy
+- **2026-12-26 18:32 · Sascha** — testing done, both verdicts pass. waiting: the fresh review (lane agent in its own tab) since 18:32
