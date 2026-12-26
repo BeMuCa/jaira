@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T16:52:46Z
+updated-at: 2026-12-26T16:52:48Z
 updated-by: Berk
 ---
 
@@ -49,4 +49,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-26 16:52 · Berk** — Entscheidung der Person 2026-12-26: Name pro PC in der globalen jaira-Ablage; Abfrage beim ersten Start UND beim Einrichten im Terminal; derselbe Name steht im Chat. Soll in den naechsten Sammel-PR (Basis: chore/merge-done-2026-12-26b).
