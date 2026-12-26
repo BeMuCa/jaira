@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:01:34Z
+updated-at: 2026-12-26T14:01:37Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -60,7 +60,7 @@ claimed-at: 2026-12-26T13:36:14Z
 - [x] refsync: Rewrite, a change to a ticket that is only on its ref; gitref: a denied push is not 'offline'
 - [x] core/web: GET /api/form, POST /api/tickets, PATCH assignee; internal/cli source; tests
 - [x] UI: tab New ticket, assignee choice in the opened ticket
-- [ ] help, COMMANDS.md, README, PHONE.md, release note, dist
+- [x] help, COMMANDS.md, README, PHONE.md, release note, dist
 - [ ] browser run at 390 and 1440 px, light and dark
 
 ## Progress
