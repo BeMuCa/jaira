@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T13:06:22Z
+updated-at: 2026-12-26T13:06:26Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1561511
@@ -151,3 +151,4 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 - **2026-12-26 13:00 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 13:00 · Sascha** — waiting: review (frischer Agent im Herdr-Tab) since 13:00
 - **2026-12-26 13:06 · Sascha** — review: done at 60c7b08a2
+- **2026-12-26 13:06 · Sascha** — review: fix-now: internal/cli/journal.go, newJournalSummaryCmd - print the 'Replace it: ... --seen <mark>' line also when nothing is new, with a test
