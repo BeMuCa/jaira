@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:20:59Z
+updated-at: 2026-12-26T17:21:06Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -69,7 +69,7 @@ executed-by: opus-5-6 medium
 
 <Steps, in order — filled in by the pre-process step, or by you.>
 
-- [ ] core/people: Claim, Steuerzeichen ablehnen
+- [x] core/people: Claim, Steuerzeichen ablehnen
 - [ ] core/identity: Name pro PC, Current/Aliases, Unnamed
 - [ ] cli: Frage bei jaira/board/init, whoami --set, Nachtragen im Hintergrund
 - [ ] jaira web: API und Formular, dist bauen
