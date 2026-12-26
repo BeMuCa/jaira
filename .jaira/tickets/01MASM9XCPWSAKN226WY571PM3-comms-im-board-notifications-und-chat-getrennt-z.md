@@ -1,0 +1,80 @@
+---
+id: 01MASM9XCPWSAKN226WY571PM3
+title: "Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert"
+status: testing
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Im Kopf des Boards sieht man auf einen Blick, ob eine Notification oder ein Chat gekommen ist, die Zahl sinkt nach dem Ansehen, und die Liste sagt sofort, welche Art von Meldung wo steht."
+context: |-
+  Heute steht oben rechts nur '@ N' (commsBlock in internal/tui/inbox.go). Man sieht nicht, ob es Notifications oder Chat ist.
+  Die Zahl bleibt gleich, auch nachdem man mit 'i' alles angesehen hat: sie zaehlt alle Eintraege, und nur 'x' nimmt einen weg.
+  Die Liste hat nur zwei Bloecke, YOUR MOVE und FYI; alle Arten stehen darin gemischt.
+  Ausloeser: Wunsch der Person am 26.12.2026, soll in den naechsten Sammel-PR.
+  Bekannt: SA3BER (Kollege, in testing, Branch noch nicht gepusht) aendert dieselbe Datei und core/inbox. Aenderungen klein halten, damit das Zusammenfuehren leicht bleibt.
+definition-of-done: "Der Kopf des Boards zeigt statt '@ N' zwei getrennte Zaehler mit Namen, Notifications und Chat, jeder mit seiner Zahl; bei wenig Platz eine Kurzform, die beide noch unterscheidet; Test"
+tags:
+  - tui
+blocked-by: []
+related: []
+follows: 01M8MATJVWTNTWS8075FVX6N7V
+commits: []
+created-at: 2026-12-26T16:52:50Z
+updated-at: 2026-12-26T17:10:34Z
+updated-by: Berk
+claimed-by: 571PM3-worker
+claimed-at: 2026-12-26T16:53:49Z
+executed-by: opus-5-6 low
+outcome-what: "The board's head shows Notifications n and Chat n (Nn Cn when narrow) instead of @ n. Showing the Notifications tab marks the shown ones as read, opening a conversation marks that person's messages; the entries stay until x. Read keys are kept in inbox.json of the clone. The notification list is in sections by kind with counts, 'new' on unseen rows, and unread numbers beside the people in Chat."
+outcome-why: "The single @ n did not say whether a notification or a chat had come, never went down after looking, and the list mixed all kinds in two blocks."
+outcome-resolves: "Counters apart and by name: TestTheHeadCountsNotificationsAndChatApart. Drops on opening, survives a restart, rises again: TestOpeningTheNotificationsLowersTheirCounterOnly, TestOpeningAConversationLowersTheChatCounterByItsMessages. Sections: TestTheNotificationListIsInSectionsByKind. Checked: two writers, a failed write (warning, stays unread), unknown kind, several names of one person. Open for a person: item 8."
+review-summary: none
+review-gaps: "read keys copied with maps.Copy instead of a loop, two comments rewrapped; commsBlockAt(sep) went with its only use; nothing else to remove"
+---
+
+# Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert
+
+## Definition of Done
+
+- [x] Der Kopf des Boards zeigt statt '@ N' zwei getrennte Zaehler mit Namen, Notifications und Chat, jeder mit seiner Zahl; bei wenig Platz eine Kurzform, die beide noch unterscheidet; Test
+  proof: TestTheHeadCountsNotificationsAndChatApart, TestTheCommsBlockShrinksToItsShortFormWhenTheHeadIsFull (internal/tui/inbox_test.go)
+- [x] Eine Chat-Nachricht zaehlt nur beim Chat, nicht auch bei den Notifications; Test
+  proof: TestTheHeadCountsNotificationsAndChatApart
+- [x] Oeffnet man die Notifications ueber i, gelten die gezeigten als gesehen und ihr Zaehler sinkt; die Eintraege bleiben in der Liste, bis x sie loescht; Test
+  proof: TestOpeningTheNotificationsLowersTheirCounterOnly
+- [x] Oeffnet man die Unterhaltung mit einer Person, gelten ihre Nachrichten als gelesen und der Chat-Zaehler sinkt um genau diese; Test
+  proof: TestOpeningAConversationLowersTheChatCounterByItsMessages, TestTheChatCursorStaysOnItsPerson
+- [x] Gesehen und gelesen bleibt nach einem Neustart des Boards erhalten, lokal in diesem Klon; eine neue Meldung erhoeht den Zaehler wieder; Test
+  proof: TestOpeningTheNotificationsLowersTheirCounterOnly (reopened model, new entry counts again), TestOpeningAConversationLowersTheChatCounterByItsMessages
+- [x] Die Notifications sind nach Art in Abschnitte mit Ueberschrift und Anzahl geteilt (was eine Handlung braucht zuerst), Ungesehenes ist erkennbar; Test
+  proof: TestTheNotificationListIsInSectionsByKind
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
+  proof: core/release/notes/571PM3.md; internal/tui/view.go renderHelp, TestHelpListsTheCommsKey, TestHelpExplainsEveryCardMark
+- [ ] seen by a person: Kopf, Zaehler vor und nach dem Oeffnen, Abschnitte im Board ansehen
+- [x] Zwei Schreiber gleichzeitig (Fetch schreibt neue Eintraege, Board markiert gelesen) verlieren nichts; gelesene Schluessel wachsen nicht unbegrenzt; jede Art steht in genau einem Abschnitt, eine unbekannte auch; Test
+  proof: TestMarkReadBesideARecordLosesNothing, TestReadKeysGoWithTheirEntry, TestEveryKindHasOneSection (core/inbox/inbox_test.go)
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] core/inbox: Read keys in the state file, MarkRead under the lock, pruned with their entry; test
+- [x] core/inbox: one section per kind, those that need an action first; test over all kinds
+- [x] tui: unread counts for notifications and per chat person, marked on showing the tab and on opening the conversation; tests
+- [x] tui: head with two counters and a short form; sections and 'new' in the list, count beside the person in Chat; tests
+- [x] help, README, docs, release note
+- [x] look at it on a throwaway board
+
+## Progress
+- **2026-12-26 16:55 · Berk** — decision (main session 2026-12-26): 'opened' for notifications means the Notifications tab was shown with them in it; for chat, the conversation with that person was opened. Seen is separate from deleted: entries stay listed until x. i lands on the Notification tab, so that must not mark chat messages read.
+- **2026-12-26 16:55 · Berk** — decisions (worker): (1) messages stay listed in the Notifications tab as a section of their own, because x lives there and an unreadable message is visible nowhere else; they count only at Chat. (2) Conversation opened = enter on the person or enter on their message; the preview beside the people list does not count. (3) Read keys live in inbox.json (new field read) next to acked: same lock, shared by the worktrees of the clone. (4) An entry seen while Comms is open keeps its 'new' until Comms is opened again, or nobody could see what was new. (5) The 'new' on a card stays as it is: it goes when the ticket is opened.
+- **2026-12-26 17:07 · Berk** — per-person unread for 4PGXHM: Model.unreadFrom(slug) in internal/tui/inbox.go. An entry belongs to a person by the slug of the name it was sent under (sentBy), not by the canonical name: a person with two names has two refs, and opening one must not read the other's.
+- **2026-12-26 17:07 · Berk** — found, not changed: the notification cursor is an index, so an entry that arrives above it while Comms is open moves the selection to another row (as before this ticket).
+- **2026-12-26 17:07 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-26 17:08 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-26 17:10 · Berk** — worked: optimize on opus-5-6 low (by jaira move)

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -45,12 +46,12 @@ type chatRef struct {
 type chatSentMsg struct{ err error }
 
 // loadInbox reads what waits for this person: the recorded entries and the ones
-// the board state implies, those that ask something of the reader first (see
-// inbox.YourMove) and the rest after them, each part newest first. It is a file
-// read plus the tickets and milestones the reload already loaded, so it never
-// touches the network.
+// the board state implies, section by section (see inbox.Section), each newest
+// first. It is a file read plus the tickets and milestones the reload already
+// loaded, so it never touches the network. With the Notification tab open, what
+// it brings is on screen and so counts as read.
 func (m *Model) loadInbox() {
-	m.inboxEntries, m.inboxMarked = nil, map[string]bool{}
+	m.inboxEntries, m.inboxMarked, m.inboxRead = nil, map[string]bool{}, map[string]bool{}
 	st, err := inbox.Load(m.store.RepoStateDir())
 	if err != nil {
 		m.warnings = append(m.warnings, "inbox: "+err.Error())
@@ -59,14 +60,67 @@ func (m *Model) loadInbox() {
 	derived := inbox.DeriveBoard(m.store, m.allTickets, m.milestones, m.isMe, refsync.PRKnown(m.store.RepoStateDir()), time.Now())
 	m.inboxEntries = inbox.Visible(*st, derived)
 	sort.SliceStable(m.inboxEntries, func(i, j int) bool {
-		return inbox.YourMove(m.inboxEntries[i].Kind) && !inbox.YourMove(m.inboxEntries[j].Kind)
+		a, _ := inbox.Section(m.inboxEntries[i].Kind)
+		b, _ := inbox.Section(m.inboxEntries[j].Kind)
+		return a < b
 	})
+	maps.Copy(m.inboxRead, st.Read)
 	for _, e := range m.inboxEntries {
 		if e.ID != "" {
 			m.inboxMarked[e.ID] = true
 		}
 	}
 	m.commsIdx = min(m.commsIdx, max(0, len(m.inboxEntries)-1))
+	if m.mode == modeComms && m.commsTab == commsNotification {
+		m.readNotifications()
+	}
+}
+
+// markRead marks the unread entries that match as read, in the file the
+// worktrees of this clone share, and returns their keys.
+func (m *Model) markRead(match func(inbox.Entry) bool) []string {
+	var keys []string
+	for _, e := range m.inboxEntries {
+		if !m.inboxRead[e.Key] && match(e) {
+			keys = append(keys, e.Key)
+		}
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	if err := inbox.MarkRead(m.store.RepoStateDir(), keys...); err != nil {
+		m.warnings = append(m.warnings, "inbox: "+err.Error())
+		return nil
+	}
+	for _, k := range keys {
+		m.inboxRead[k] = true
+	}
+	return keys
+}
+
+// readNotifications marks what the Notification tab shows as read. A message is
+// not: it is read in the conversation with its sender.
+func (m *Model) readNotifications() {
+	for _, k := range m.markRead(func(e inbox.Entry) bool { return e.Kind != inbox.Message }) {
+		m.inboxFresh[k] = true
+	}
+}
+
+// sentBy says whether e is a message on the inbox ref of the chat partner with
+// this slug. An entry about a ref that cannot be read names the slug itself.
+func sentBy(e inbox.Entry, partner string) bool {
+	return e.Kind == inbox.Message && (e.From == partner || inbox.Slug(e.From) == partner)
+}
+
+// unreadFrom is how many messages from one chat partner are unread.
+func (m *Model) unreadFrom(partner string) int {
+	n := 0
+	for _, e := range m.inboxEntries {
+		if !m.inboxRead[e.Key] && sentBy(e, partner) {
+			n++
+		}
+	}
+	return n
 }
 
 // inboxMarkFor is the mark on a card whose ticket has something waiting.
@@ -77,30 +131,50 @@ func (m *Model) inboxMarkFor(id string) string {
 	return styAsks.Render("new")
 }
 
-// commsBlock is the Comms block in the board's head: how many entries wait
-// unseen. It is in the accent colour when there is one, and dim at none.
+// commsBlock is the Comms block in the board's head: the unread notifications
+// and the unread chat messages, each under its name. A counter is in the accent
+// colour when it is above zero, and dim at none.
 func (m *Model) commsBlock() string {
-	return m.commsBlockAt(" ")
+	return m.commsCounters("Notifications ", "Chat ", "   ")
 }
 
-// commsBlockAt is the block with sep between the mark and the count. A header
-// with no room left shows the short form, sep "" ("@3").
-func (m *Model) commsBlockAt(sep string) string {
-	n := len(m.inboxEntries)
-	text := fmt.Sprintf("@%s%d", sep, n)
-	if n == 0 {
-		return styMeta.Render(text)
+// commsBlockShort is the block for a head with no room left ("N3 C1"), under the
+// keys of the two tabs.
+func (m *Model) commsBlockShort() string {
+	return m.commsCounters("N", "C", " ")
+}
+
+func (m *Model) commsCounters(notifications, chat, sep string) string {
+	nNote, nChat := 0, 0
+	for _, e := range m.inboxEntries {
+		switch {
+		case m.inboxRead[e.Key]:
+		case e.Kind == inbox.Message:
+			nChat++
+		default:
+			nNote++
+		}
 	}
-	return styAsks.Render(text)
+	counter := func(label string, n int) string {
+		text := fmt.Sprintf("%s%d", label, n)
+		if n == 0 {
+			return styMeta.Render(text)
+		}
+		return styAsks.Render(text)
+	}
+	return counter(notifications, nNote) + sep + counter(chat, nChat)
 }
 
-// openComms opens Comms over the board on the Notification tab. Opening it acks
-// nothing: an entry is acked only by x on it.
+// openComms opens Comms over the board on the Notification tab, which marks the
+// notifications as read. Opening it acks nothing: an entry is acked only by x on
+// it.
 func (m *Model) openComms() {
 	m.returnTo = m.mode
 	m.mode = modeComms
 	m.commsTab = commsNotification
 	m.chatFocus, m.chatInput, m.chatStatus, m.chatRefs = chatPeople, "", "", nil
+	m.inboxFresh = map[string]bool{}
+	m.readNotifications()
 	m.loadChat()
 }
 
@@ -152,6 +226,7 @@ func (m *Model) keyComms(k tea.KeyPressMsg) tea.Cmd {
 			}
 		case m.chatFocus == chatPeople && len(m.chatPartners) > 0:
 			m.chatFocus = chatConversation
+			m.loadChat()
 		case m.chatFocus == chatConversation:
 			m.chatFocus, m.chatStatus = chatTyping, ""
 		}
@@ -167,13 +242,16 @@ func (m *Model) keyComms(k tea.KeyPressMsg) tea.Cmd {
 	return nil
 }
 
-// showCommsTab switches to tab; the Chat tab starts on its people list.
+// showCommsTab switches to tab; the Chat tab starts on its people list, and the
+// Notification tab marks what it shows as read.
 func (m *Model) showCommsTab(tab commsTab) {
 	m.commsTab = tab
 	if tab == commsChat {
 		m.chatFocus, m.chatStatus = chatPeople, ""
 		m.loadChat()
+		return
 	}
+	m.readNotifications()
 }
 
 // keyChatTyping is a key while writing a message: enter sends, esc stops
@@ -355,11 +433,10 @@ func (m *Model) openCommsEntry(e inbox.Entry) {
 // who goes by name, or onto the people list when the reader has none with them.
 func (m *Model) openChatWith(name string) {
 	m.showCommsTab(commsChat)
-	for i, p := range m.chatPartners {
-		if p == inbox.Slug(name) || p == inbox.Slug(boardPeople.Load().Canonical(name)) {
-			m.chatIdx = i
+	for _, slug := range []string{name, inbox.Slug(name), inbox.Slug(boardPeople.Load().Canonical(name))} {
+		if i := slices.Index(m.chatPartners, slug); i >= 0 {
+			m.chatIdx, m.chatFocus = i, chatConversation
 			m.loadChat()
-			m.chatFocus = chatConversation
 			return
 		}
 	}
@@ -378,8 +455,14 @@ func (m *Model) ackEntry(e inbox.Entry) bool {
 
 // loadChat reads the people the reader has a conversation with and the
 // conversation with the one the cursor is on, with its newest message selected.
-// It reads the refs this clone has and fetches nothing.
+// The cursor stays on its person when somebody new joins the list. With the
+// conversation open, not only previewed beside the people, its messages count as
+// read. It reads the refs this clone has and fetches nothing.
 func (m *Model) loadChat() {
+	current := ""
+	if m.chatIdx < len(m.chatPartners) {
+		current = m.chatPartners[m.chatIdx]
+	}
 	m.chatPartners, m.chatLines, m.chatMsgIdx = nil, nil, 0
 	if m.refSync == nil || m.refSync.Repo == nil {
 		return
@@ -394,6 +477,9 @@ func (m *Model) loadChat() {
 		return
 	}
 	m.chatPartners = partners
+	if i := slices.Index(partners, current); i >= 0 {
+		m.chatIdx = i
+	}
 	m.chatIdx = min(m.chatIdx, max(0, len(partners)-1))
 	if len(partners) == 0 {
 		return
@@ -405,6 +491,9 @@ func (m *Model) loadChat() {
 	}
 	m.chatLines = lines
 	m.chatMsgIdx = max(0, len(lines)-1)
+	if m.mode == modeComms && m.commsTab == commsChat && m.chatFocus != chatPeople {
+		m.markRead(func(e inbox.Entry) bool { return sentBy(e, partners[m.chatIdx]) })
+	}
 }
 
 // renderComms is the Comms view: the two tabs, the active tab's panes and its
@@ -459,52 +548,49 @@ func rowCosts(n int) []int {
 }
 
 // renderNotifications is the Notification tab: the entries on the left, one
-// line each, in two blocks, "your move" over a dimmed "FYI", and the selected
-// one on the right with every field. A row is the kind's marker, the ticket's
+// line each, in sections by kind (inbox.Section), each under a heading with its
+// count, and the selected one on the right with every field. The sections that
+// ask nothing of the reader are dimmed. A row is the kind's marker, the ticket's
 // handle and title (a message: its sender and text; anything else: its kind and
-// name), and its age. The list scrolls to keep the cursor in rows lines; a
-// block's heading costs the line above its first row.
+// name), "new" on one not seen before, and its age. The list scrolls to keep the
+// cursor in rows lines; a section's heading costs the line above its first row.
 func (m *Model) renderNotifications(rows int) string {
 	if len(m.inboxEntries) == 0 {
 		return styMeta.Render("Nothing waiting for you.") + "\n"
 	}
 	listW := min(max(24, m.commsInner()*2/5), 56)
-	yours := 0
-	for _, e := range m.inboxEntries {
-		if inbox.YourMove(e.Kind) {
-			yours++
-		}
-	}
 	costs := rowCosts(len(m.inboxEntries))
-	if yours > 0 {
-		costs[0]++
-	}
-	if yours < len(costs) {
-		costs[yours]++
+	headings, counts := make([]string, len(costs)), map[string]int{}
+	for i, e := range m.inboxEntries {
+		_, title := inbox.Section(e.Kind)
+		if counts[title]++; counts[title] == 1 {
+			headings[i] = title
+			costs[i]++
+		}
 	}
 	start, end := fitWindow(m.commsIdx, costs, rows)
 	now := time.Now()
 	var list []string
 	for i := start; i < end; i++ {
-		switch {
-		case i == 0 && yours > 0:
-			list = append(list, styLaneTitle.Render(truncate(fmt.Sprintf("YOUR MOVE  %d", yours), listW)))
-		case i == yours:
-			list = append(list, styMeta.Render(truncate(fmt.Sprintf("FYI  %d", len(m.inboxEntries)-yours), listW)))
-		}
 		e := m.inboxEntries[i]
-		age := commsAge(e.At, now)
-		room := listW - 2 - lipgloss.Width(age) - 1
-		line := inbox.Marker(e.Kind) + " " + truncate(commsRowText(e), room-2)
-		line += strings.Repeat(" ", max(1, listW-2-lipgloss.Width(line)-lipgloss.Width(age))) + age
-		switch {
-		case i == m.commsIdx:
-			list = append(list, stySelected.Render("▌ "+line))
-		case inbox.YourMove(e.Kind):
-			list = append(list, "  "+line)
-		default:
-			list = append(list, styMeta.Render("  "+line))
+		heading, row, fresh := styLaneTitle, lipgloss.NewStyle(), styAsks
+		if !inbox.YourMove(e.Kind) {
+			heading, row = styMeta, styMeta
 		}
+		if headings[i] != "" {
+			list = append(list, heading.Render(truncate(fmt.Sprintf("%s  %d", headings[i], counts[headings[i]]), listW)))
+		}
+		gutter, isNew, age := "  ", "", commsAge(e.At, now)
+		if m.inboxFresh[e.Key] || !m.inboxRead[e.Key] {
+			isNew = "new "
+		}
+		if i == m.commsIdx {
+			gutter, row, fresh = "▌ ", stySelected, stySelected
+		}
+		right := lipgloss.Width(isNew + age)
+		line := inbox.Marker(e.Kind) + " " + truncate(commsRowText(e), listW-2-right-1-2)
+		line += strings.Repeat(" ", max(1, listW-2-lipgloss.Width(line)-right))
+		list = append(list, row.Render(gutter+line)+fresh.Render(isNew)+row.Render(age))
 	}
 	e, _ := m.selectedEntry()
 	body := lipgloss.JoinHorizontal(lipgloss.Top, strings.Join(list, "\n"), "   ", m.commsDetail(e, max(20, m.commsInner()-listW-3)))
@@ -615,9 +701,9 @@ func (m *Model) chatComposer() string {
 	return stySelected.Render(line) + styMeta.Render(truncate(status, w-lipgloss.Width(line)))
 }
 
-// renderChat is the Chat tab: the people on the left, and on the right the
-// conversation with the one under the cursor, oldest first. A line the reader
-// wrote starts with "> ". In rows lines the people scroll with the cursor and
+// renderChat is the Chat tab: the people on the left, each with the number of
+// unread messages from them, and on the right the conversation with the one
+// under the cursor, oldest first. A line the reader wrote starts with "> ". In rows lines the people scroll with the cursor and
 // the conversation keeps the selected message in view, the newest one until
 // the reader moves.
 func (m *Model) renderChat(rows int) string {
@@ -626,8 +712,15 @@ func (m *Model) renderChat(rows int) string {
 	}
 	start, end := fitWindow(m.chatIdx, rowCosts(len(m.chatPartners)), rows)
 	people := make([]string, 0, end-start)
+	label := func(partner string) string {
+		name := inbox.Clean(chatName(partner))
+		if n := m.unreadFrom(partner); n > 0 {
+			name += fmt.Sprintf("  %d new", n)
+		}
+		return name
+	}
 	for i := start; i < end; i++ {
-		name := inbox.Clean(chatName(m.chatPartners[i]))
+		name := label(m.chatPartners[i])
 		switch {
 		case i != m.chatIdx:
 			people = append(people, "  "+name)
@@ -642,7 +735,7 @@ func (m *Model) renderChat(rows int) string {
 	// a gutter of one column that marks the selected message.
 	peopleW := 0
 	for _, p := range m.chatPartners {
-		peopleW = max(peopleW, lipgloss.Width(inbox.Clean(chatName(p)))+2)
+		peopleW = max(peopleW, lipgloss.Width(label(p))+2)
 	}
 	convW := max(10, m.commsInner()-peopleW-3-1)
 	var msgs [][]string

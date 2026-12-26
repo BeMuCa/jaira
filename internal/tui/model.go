@@ -325,9 +325,11 @@ type Model struct {
 	// file (refusedLine).
 	refused string
 
-	// inboxEntries is what waits for this person (core/inbox), newest first,
-	// and inboxMarked the ids a card shows the mark for. Both are read on
-	// every reload. commsTab, commsIdx, chatIdx, chatPartners and chatLines
+	// inboxEntries is what waits for this person (core/inbox), by section and
+	// newest first in each, inboxMarked the ids a card shows the mark for, and
+	// inboxRead the keys of the entries already looked at. All are read on
+	// every reload. inboxFresh are the notifications first shown since Comms was
+	// opened: they count as read and still show as new. commsTab, commsIdx, chatIdx, chatPartners and chatLines
 	// are the Comms view (i): its tab, the cursor in the notification list,
 	// the cursor in the partner list and the conversation it shows. chatFocus
 	// says where the Chat tab's keys go, chatMsgIdx is the message selected in
@@ -336,6 +338,8 @@ type Model struct {
 	// chatRefs with chatRefIdx the open list of what a message points at (m).
 	inboxEntries []inbox.Entry
 	inboxMarked  map[string]bool
+	inboxRead    map[string]bool
+	inboxFresh   map[string]bool
 	commsTab     commsTab
 	commsIdx     int
 	chatIdx      int

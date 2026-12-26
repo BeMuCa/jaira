@@ -3,6 +3,7 @@ package inbox
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -333,5 +334,99 @@ func TestEveryKindHasAMarkerAndABlock(t *testing.T) {
 		if YourMove(k) != yours[k] {
 			t.Errorf("YourMove(%s) = %v, want %v", k, YourMove(k), yours[k])
 		}
+	}
+}
+
+// Two processes at once, a fetch recording and a board marking: neither loses
+// what the other wrote.
+func TestMarkReadBesideARecordLosesNothing(t *testing.T) {
+	dir := t.TempDir()
+	const n = 20
+	var first []Entry
+	for i := range n {
+		first = append(first, entry(fmt.Sprintf("old%d", i), "AAAAAA"))
+	}
+	if _, err := Record(dir, first...); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			if err := MarkRead(dir, fmt.Sprintf("old%d", i)); err != nil {
+				t.Error(err)
+			}
+		}()
+		go func() {
+			defer wg.Done()
+			if _, err := Record(dir, entry(fmt.Sprintf("new%d", i), "BBBBBB")); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+	st, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Entries) != 2*n || len(st.Read) != n {
+		t.Errorf("%d entries and %d read keys, want %d and %d", len(st.Entries), len(st.Read), 2*n, n)
+	}
+}
+
+// A read key goes when its entry does. A derived entry is not in the file, so
+// its key stays until it is acked.
+func TestReadKeysGoWithTheirEntry(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := Record(dir, entry("a", "AAAAAA"), entry("b", "BBBBBB")); err != nil {
+		t.Fatal(err)
+	}
+	read := func() []string {
+		t.Helper()
+		st, err := Load(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.Sorted(maps.Keys(st.Read))
+	}
+	if err := MarkRead(dir, "a", "b", "gone", "pr_ready:AAAAAA"); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(); !slices.Equal(got, []string{"a", "b", "pr_ready:AAAAAA"}) {
+		t.Errorf("read keys %v, want those of what waits and the derived one", got)
+	}
+	if err := Ack(dir, "a", "pr_ready:AAAAAA"); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(); !slices.Equal(got, []string{"b"}) {
+		t.Errorf("read keys %v after acking two, want only b", got)
+	}
+}
+
+// Every kind is in one section, the sections that ask something of the reader
+// come first, and a kind this version does not know comes last.
+func TestEveryKindHasOneSection(t *testing.T) {
+	all := []Kind{Assigned, Taken, Message, Question, RejectRequest, Acceptance, PRReady, MilestoneDone, GaveBack,
+		Rejected, NewMilestone, NewEpic, Roadmap, PRComment, PRMerged, PRClosed, PRAssigned, PRReview}
+	in := map[Kind]int{}
+	fyi := false
+	for _, s := range sections {
+		for _, k := range s.kinds {
+			in[k]++
+			if !YourMove(k) {
+				fyi = true
+			} else if fyi {
+				t.Errorf("%s asks something and is listed under %s, below what does not", k, s.title)
+			}
+		}
+	}
+	for _, k := range all {
+		if in[k] != 1 {
+			t.Errorf("%s is in %d sections, want 1", k, in[k])
+		}
+	}
+	if order, title := Section("from_a_newer_jaira"); order != len(sections) || title != "OTHER" {
+		t.Errorf("an unknown kind is under %q at %d, want OTHER at the end", title, order)
 	}
 }

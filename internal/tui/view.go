@@ -1091,7 +1091,7 @@ func (m *Model) header() string {
 	right := tickets + "   " + m.commsBlock()
 	gap := m.width - lipgloss.Width(left) - lipgloss.Width(right)
 	if gap < 1 {
-		right = tickets + "   " + m.commsBlockAt("")
+		right = tickets + "   " + m.commsBlockShort()
 		gap = m.width - lipgloss.Width(left) - lipgloss.Width(right)
 	}
 	if gap < 1 {
@@ -1855,7 +1855,7 @@ func (m *Model) renderHelp() string {
 			{"z", "draw lanes with no tickets thin and skip them with ←/→ (on by default; press again to widen them)"},
 			{"c", "stop or start the band running round the cards being worked on"},
 			{"L", "the milestone roadmap (its keys are further down)"},
-			{"i", "Comms: notifications for you (N) and the chat with your team (C); enter opens an entry, x deletes it, esc closes"},
+			{"i", "Comms: notifications for you (N) and your team chat (C), counted in the head until looked at; enter opens, x deletes, esc closes"},
 		}},
 		{"Change things", [][2]string{
 			{"n", "create a ticket, then fill it in straight away"},

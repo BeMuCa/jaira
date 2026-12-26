@@ -42,23 +42,157 @@ func assignedEntry(tk *ticket.Ticket, from string) inbox.Entry {
 	}
 }
 
-func TestTheCommsBlockCountsUnseenAndTurnsAccentWhenThereIsOne(t *testing.T) {
+// The head counts notifications and chat apart, each under its name and in the
+// accent colour only when it is above zero. A message counts at Chat only.
+func TestTheHeadCountsNotificationsAndChatApart(t *testing.T) {
+	dim, lit := styMeta.Render, styAsks.Render
 	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
-	if out := stripANSI(m.render()); !strings.Contains(out, "@ 0") {
-		t.Fatalf("an empty inbox: no dim @ 0 block in the head:\n%s", out)
+	check := func(when, want, plain string) {
+		t.Helper()
+		if got := m.commsBlock(); got != want {
+			t.Errorf("%s: block %q, want %q", when, got, want)
+		}
+		if out := stripANSI(m.render()); strings.Count(out, plain) != 1 {
+			t.Errorf("%s: %q is not once in the head:\n%s", when, plain, out)
+		}
 	}
-	if m.commsBlock() != styMeta.Render("@ 0") {
-		t.Errorf("an empty inbox: the block is not dim")
+	check("empty", dim("Notifications 0")+"   "+dim("Chat 0"), "Notifications 0   Chat 0")
+	recordInbox(t, m, messageFrom("grace", 1))
+	check("a message", dim("Notifications 0")+"   "+lit("Chat 1"), "Notifications 0   Chat 1")
+	recordInbox(t, m, assignedEntry(tk, "alex"))
+	check("a message and an assignment", lit("Notifications 1")+"   "+lit("Chat 1"), "Notifications 1   Chat 1")
+}
+
+// messageFrom is the inbox entry of message n from a person.
+func messageFrom(who string, n int) inbox.Entry {
+	return inbox.Entry{Key: fmt.Sprintf("msg:%s:%d", who, n), Kind: inbox.Message, From: who, At: time.Now().UTC(), Text: "hi"}
+}
+
+// reopened is the board started again on the same clone.
+func reopened(t *testing.T, m *Model) *Model {
+	t.Helper()
+	again, err := New(m.store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again.width, again.height = m.width, m.height
+	return again
+}
+
+func wantCounts(t *testing.T, m *Model, when string, notifications, chat int) {
+	t.Helper()
+	want := fmt.Sprintf("N%d C%d", notifications, chat)
+	if got := stripANSI(m.commsBlockShort()); got != want {
+		t.Errorf("%s: %s, want %s", when, got, want)
+	}
+}
+
+// Showing the Notification tab takes what it shows off the counter and leaves
+// every entry in the list, marked new until Comms is opened again. Messages stay
+// unread. It holds after a restart, and a new entry counts again.
+func TestOpeningTheNotificationsLowersTheirCounterOnly(t *testing.T) {
+	m := newInboxModel(t, 150, 40)
+	tk := focusBacklog(t, m, "Rate limit the login endpoint")
+	recordInbox(t, m, assignedEntry(tk, "alex"), messageFrom("grace", 1))
+	wantCounts(t, m, "before", 1, 1)
+
+	press(m, "i")
+	wantCounts(t, m, "Comms open", 0, 1)
+	if len(m.inboxEntries) != 2 {
+		t.Fatalf("opening Comms left %d entries, want 2", len(m.inboxEntries))
+	}
+	if n := strings.Count(stripANSI(m.renderNotifications(20)), " new "); n != 2 {
+		t.Errorf("%d rows are marked new on the first look, want both", n)
 	}
 
-	recordInbox(t, m, assignedEntry(tk, "alex"))
-	out := stripANSI(m.render())
-	if !strings.Contains(out, "@ 1") {
-		t.Errorf("one unseen entry: no @ 1 block in the head:\n%s", out)
+	taken := inbox.Entry{Key: "tk1", Kind: inbox.Taken, Title: "one", From: "alex", At: time.Now().UTC()}
+	recordInbox(t, m, taken)
+	wantCounts(t, m, "an entry that arrives while the tab is open", 0, 1)
+
+	press(m, "C")
+	taken.Key = "tk2"
+	recordInbox(t, m, taken)
+	wantCounts(t, m, "an entry that arrives behind the Chat tab", 1, 1)
+	press(m, "N")
+	wantCounts(t, m, "back on the Notification tab", 0, 1)
+	press(m, "esc")
+
+	m = reopened(t, m)
+	wantCounts(t, m, "after a restart", 0, 1)
+	taken.Key = "tk3"
+	recordInbox(t, m, taken)
+	wantCounts(t, m, "a new entry", 1, 1)
+	press(m, "i")
+	if n := strings.Count(stripANSI(m.renderNotifications(20)), " new "); n != 2 {
+		t.Errorf("%d rows are marked new on the second look, want the new entry and the unread message", n)
 	}
-	if m.commsBlock() != styAsks.Render("@ 1") {
-		t.Errorf("one unseen entry: the block is not in the accent colour")
+}
+
+// Opening the conversation with a person, from the people or from their message
+// in the notifications, reads that person's messages and nobody else's. The
+// preview beside the people list reads nothing.
+func TestOpeningAConversationLowersTheChatCounterByItsMessages(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	for _, from := range []string{"the people list", "a notification"} {
+		t.Run(from, func(t *testing.T) {
+			m := newInboxModel(t, 150, 40)
+			recordInbox(t, m, messageFrom("bob", 1), messageFrom("grace", 1), messageFrom("grace", 2))
+			repo := mailRepo(t)
+			m.refSync = &refsync.Syncer{Repo: repo}
+			for _, who := range []string{"bob", "grace"} {
+				if err := inbox.Send(repo, inbox.Slug("ada"), inbox.Slug(who), inbox.Mail{At: time.Now().UTC(), From: who, Text: "hi"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			press(m, "i")
+			if from == "the people list" {
+				press(m, "C")
+				pressKey(m, "down")
+				wantCounts(t, m, "the preview of grace", 0, 3)
+				if out := stripANSI(m.render()); !strings.Contains(out, "grace  2 new") || !strings.Contains(out, "bob  1 new") {
+					t.Errorf("the people do not show their unread messages:\n%s", out)
+				}
+			} else {
+				m.commsIdx = slices.IndexFunc(m.inboxEntries, func(e inbox.Entry) bool { return e.From == "grace" })
+			}
+			press(m, "enter")
+			wantCounts(t, m, "the conversation with grace", 0, 1)
+			if bob, grace := m.unreadFrom(inbox.Slug("bob")), m.unreadFrom(inbox.Slug("grace")); bob != 1 || grace != 0 {
+				t.Errorf("unread: bob %d, grace %d, want 1 and 0", bob, grace)
+			}
+			if len(m.inboxEntries) != 3 {
+				t.Errorf("%d entries left, want all 3", len(m.inboxEntries))
+			}
+			wantCounts(t, reopened(t, m), "after a restart", 0, 1)
+		})
+	}
+}
+
+// Somebody new in the people list does not move the cursor to another person,
+// so enter opens, and reads, the conversation it is on.
+func TestTheChatCursorStaysOnItsPerson(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 150, 40)
+	recordInbox(t, m, messageFrom("bob", 1), messageFrom("grace", 1))
+	repo := mailRepo(t)
+	m.refSync = &refsync.Syncer{Repo: repo}
+	send := func(who string) {
+		t.Helper()
+		if err := inbox.Send(repo, inbox.Slug("ada"), inbox.Slug(who), inbox.Mail{At: time.Now().UTC(), From: who, Text: "hi"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send("grace")
+	press(m, "i")
+	press(m, "C")
+	send("bob")
+	press(m, "enter")
+	if got := m.chatPartners[m.chatIdx]; got != inbox.Slug("grace") {
+		t.Fatalf("enter opened the conversation with %s, want grace", got)
+	}
+	if m.unreadFrom(inbox.Slug("bob")) != 1 || m.unreadFrom(inbox.Slug("grace")) != 0 {
+		t.Errorf("enter on grace read the wrong messages")
 	}
 }
 
@@ -335,18 +469,8 @@ func TestOpeningATicketsDetailLeavesItsMessagesWaiting(t *testing.T) {
 	}
 }
 
-// The Comms block is in the header once, not twice.
-func TestTheCommsBlockRendersOnceInTheHead(t *testing.T) {
-	m := newInboxModel(t, 150, 40)
-	tk := focusBacklog(t, m, "Rate limit the login endpoint")
-	recordInbox(t, m, assignedEntry(tk, "alex"))
-	if n := strings.Count(stripANSI(m.render()), "@ 1"); n != 1 {
-		t.Errorf("the Comms block renders %d times in the head, want once", n)
-	}
-}
-
-// When the header has no room left for the full block, it shrinks to @N; the
-// full form is kept as long as it fits.
+// When the header has no room left for the full block, it shrinks to "N1 C0";
+// the full form is kept as long as it fits.
 func TestTheCommsBlockShrinksToItsShortFormWhenTheHeadIsFull(t *testing.T) {
 	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
@@ -362,9 +486,9 @@ func TestTheCommsBlockShrinksToItsShortFormWhenTheHeadIsFull(t *testing.T) {
 			}
 		}
 		switch {
-		case strings.Contains(head, "@ 1") && full < 0:
+		case strings.Contains(head, "Notifications 1   Chat 0") && full < 0:
 			full = w
-		case strings.Contains(head, "@1") && short < 0:
+		case strings.Contains(head, "N1 C0") && short < 0:
 			short = w
 		}
 	}
@@ -701,10 +825,10 @@ func TestTheNotificationListMovesWithTheArrowsOnly(t *testing.T) {
 	}
 }
 
-// The list is two blocks: what asks something of the reader under YOUR MOVE,
-// messages included, and the rest under FYI below it, dimmed. Each row starts
-// with its kind's marker.
-func TestTheNotificationListPutsYourMoveAboveFYI(t *testing.T) {
+// The list is in sections by kind, each under its heading and count: what asks
+// something of the reader first, the rest below it, dimmed. Each row starts with
+// its kind's marker, and one not seen before says new.
+func TestTheNotificationListIsInSectionsByKind(t *testing.T) {
 	m := newInboxModel(t, 120, 35)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	now := time.Now().UTC()
@@ -712,18 +836,24 @@ func TestTheNotificationListPutsYourMoveAboveFYI(t *testing.T) {
 		inbox.Entry{Key: "ms", Kind: inbox.NewMilestone, Title: "q4-release", From: "alex", At: now},
 		inbox.Entry{Key: "tk", Kind: inbox.Taken, ID: tk.ID, Title: "taken title", From: "alex", At: now.Add(-time.Minute)},
 		inbox.Entry{Key: "gb", Kind: inbox.GaveBack, ID: tk.ID, Title: "given back title", From: "alex", At: now.Add(-2 * time.Hour)},
+		inbox.Entry{Key: "as", Kind: inbox.Assigned, ID: tk.ID, Title: "assigned title", From: "alex", At: now.Add(-3 * time.Hour)},
 		inbox.Entry{Key: "msg:1", Kind: inbox.Message, From: "alex", Text: "hello there", At: now.Add(-3 * 24 * time.Hour)},
 	)
+	if err := inbox.MarkRead(m.store.RepoStateDir(), "as"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
 	press(m, "i")
-	var kinds []inbox.Kind
-	for _, e := range m.inboxEntries {
-		kinds = append(kinds, e.Kind)
+	out := stripANSI(m.renderNotifications(20))
+	h := ticket.Handle(tk.ID)
+	order := []string{
+		"HANDED TO YOU  2", "< " + h + "  given back title", "new 2h", "> " + h + "  assigned title", "3h",
+		"CHAT MESSAGES  1", "@ alex  hello there", "new 3d",
+		"TAKEN OVER  1", "~ " + h + "  taken title", "new 1m",
+		"MILESTONES AND EPICS  1", "+ new milestone  q4-release", "new 0m",
 	}
-	if want := []inbox.Kind{inbox.GaveBack, inbox.Message, inbox.NewMilestone, inbox.Taken}; !slices.Equal(kinds, want) {
-		t.Fatalf("order %v, want %v", kinds, want)
-	}
-	out := stripANSI(m.render())
-	order := []string{"YOUR MOVE  2", "< " + ticket.Handle(tk.ID) + "  given back title", "@ alex  hello there", "FYI  2", "+ new milestone  q4-release", "~ " + ticket.Handle(tk.ID) + "  taken title"}
 	at := -1
 	for _, w := range order {
 		i := strings.Index(out, w)
@@ -732,19 +862,18 @@ func TestTheNotificationListPutsYourMoveAboveFYI(t *testing.T) {
 		}
 		at = i
 	}
-	for _, age := range []string{"2h", "3d"} {
-		if !strings.Contains(out, age) {
-			t.Errorf("no age %q in the list:\n%s", age, out)
-		}
+	if strings.Contains(out, "new 3h") {
+		t.Errorf("an entry seen before still says new:\n%s", out)
 	}
-	m.commsIdx = 0
 	dim, _, _ := strings.Cut(styMeta.Render("x"), "x")
 	for _, l := range strings.Split(m.renderNotifications(20), "\n") {
-		if strings.Contains(l, "taken title") && !strings.HasPrefix(l, dim+"  ~ ") {
-			t.Errorf("the FYI row is not dimmed: %q", l)
+		for _, w := range []string{"~ " + h, "TAKEN OVER"} {
+			if strings.Contains(l, w) && !strings.HasPrefix(l, dim) {
+				t.Errorf("%q asks nothing and is not dimmed: %q", w, l)
+			}
 		}
 		if strings.Contains(l, "hello there") && strings.HasPrefix(l, dim) && dim != "" {
-			t.Errorf("a your-move row is dimmed: %q", l)
+			t.Errorf("a row that asks something is dimmed: %q", l)
 		}
 	}
 }

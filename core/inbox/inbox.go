@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -113,6 +114,34 @@ func YourMove(k Kind) bool {
 	return false
 }
 
+// sections are the headings a list groups its entries under, in the order they
+// are shown: the kinds that ask something of the reader (see YourMove) first.
+var sections = []struct {
+	title string
+	kinds []Kind
+}{
+	{"QUESTIONS", []Kind{Question, RejectRequest}},
+	{"ACCEPTANCE", []Kind{Acceptance}},
+	{"HANDED TO YOU", []Kind{Assigned, GaveBack}},
+	{"REJECTED", []Kind{Rejected}},
+	{"PULL REQUESTS", []Kind{PRReady, PRComment, PRAssigned, PRReview}},
+	{"CHAT MESSAGES", []Kind{Message}},
+	{"TAKEN OVER", []Kind{Taken}},
+	{"PULL REQUESTS CLOSED", []Kind{PRMerged, PRClosed}},
+	{"MILESTONES AND EPICS", []Kind{NewMilestone, NewEpic, Roadmap, MilestoneDone}},
+}
+
+// Section is the heading a kind is listed under and its place among the
+// headings. An unknown kind goes under OTHER, after all of them.
+func Section(k Kind) (order int, title string) {
+	for i, s := range sections {
+		if slices.Contains(s.kinds, k) {
+			return i, s.title
+		}
+	}
+	return len(sections), "OTHER"
+}
+
 // Marker is the one ASCII character a list row starts with for a kind. An
 // unknown kind has a blank.
 func Marker(k Kind) string {
@@ -155,13 +184,15 @@ type Entry struct {
 	Text   string    `json:"text,omitempty"`
 }
 
-// State is the whole inbox file: what waits, the keys already acked, and the
-// commit each ticket ref was at when a fetch last read it (Seen). Seen is shared
-// by every worktree of the clone, so a fetch in any of them classifies a ref
-// change against what the others already reported.
+// State is the whole inbox file: what waits, the keys already acked, the keys
+// looked at and not acked (Read), and the commit each ticket ref was at when a
+// fetch last read it (Seen). Seen is shared by every worktree of the clone, so a
+// fetch in any of them classifies a ref change against what the others already
+// reported.
 type State struct {
 	Entries []Entry              `json:"entries"`
 	Acked   map[string]time.Time `json:"acked,omitempty"`
+	Read    map[string]bool      `json:"read,omitempty"`
 	// nil until a fetch has written it; a fetch that listed no ticket writes {}.
 	Seen map[string]string `json:"seen"`
 }
@@ -288,6 +319,19 @@ func Ack(dir string, keys ...string) error {
 	})
 }
 
+// MarkRead remembers that the reader has looked at the entries with these keys.
+// They keep waiting until they are acked.
+func MarkRead(dir string, keys ...string) error {
+	return update(dir, func(st *State, _ time.Time) {
+		if st.Read == nil {
+			st.Read = map[string]bool{}
+		}
+		for _, k := range keys {
+			st.Read[k] = true
+		}
+	})
+}
+
 // AckTicket acks every entry about one ticket.
 func AckTicket(dir, id string) error {
 	return update(dir, func(st *State, now time.Time) {
@@ -319,8 +363,22 @@ func ackWhere(st *State, now time.Time, match func(Entry) bool) {
 	st.Entries = kept
 }
 
+// pruneRead forgets the read keys nothing waits under any more. A derived entry
+// is not in the file, so its key is kept until it is acked.
+func pruneRead(st *State) {
+	waiting := map[string]bool{}
+	for _, e := range st.Entries {
+		waiting[e.Key] = true
+	}
+	for k := range st.Read {
+		if _, acked := st.Acked[k]; acked || !waiting[k] && !isDerivedKey(k) {
+			delete(st.Read, k)
+		}
+	}
+}
+
 // update takes the lock, applies fn to the stored state, prunes old acks and
-// writes the file back atomically.
+// read keys and writes the file back atomically.
 func update(dir string, fn func(st *State, now time.Time)) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -344,6 +402,7 @@ func update(dir string, fn func(st *State, now time.Time)) error {
 			delete(st.Acked, k)
 		}
 	}
+	pruneRead(st)
 	if st.Entries == nil {
 		st.Entries = []Entry{}
 	}
