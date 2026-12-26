@@ -1372,18 +1372,17 @@ func (y *Syncer) refEntries(prev map[string]string, batch string) ([]inbox.Entry
 			tips[k] = v
 		}
 	}
-	milestones, errM := y.Repo.ListMilestones()
-	epics, errE := y.Repo.ListEpics()
+	// One for-each-ref per namespace, not a rev-parse per ref: a fetch costs
+	// the same number of git processes however many milestones there are.
+	milestones, errM := y.Repo.MilestoneHashes()
+	epics, errE := y.Repo.EpicHashes()
 	if errM != nil || errE != nil {
 		return nil, tips
 	}
 	tips[refsBaselined] = "1"
 	var out []inbox.Entry
-	for _, name := range milestones {
-		sha, err := y.Repo.MilestoneSHA(name)
-		if err != nil {
-			continue
-		}
+	for _, name := range slices.Sorted(maps.Keys(milestones)) {
+		sha := milestones[name]
 		k := "milestone:" + name
 		old, known := prev[k]
 		tips[k] = sha
@@ -1401,11 +1400,8 @@ func (y *Syncer) refEntries(prev map[string]string, batch string) ([]inbox.Entry
 			out = append(out, e)
 		}
 	}
-	for _, name := range epics {
-		sha, err := y.Repo.EpicSHA(name)
-		if err != nil {
-			continue
-		}
+	for _, name := range slices.Sorted(maps.Keys(epics)) {
+		sha := epics[name]
 		k := "epic:" + name
 		_, known := prev[k]
 		tips[k] = sha
@@ -1464,6 +1460,17 @@ func inboxSeen(to, from string) string { return "inbox:" + to + "/" + from }
 func (y *Syncer) messageEntries(known seen) ([]inbox.Entry, seen, error) {
 	var out []inbox.Entry
 	tips := seen{}
+	// Every inbox ref in one for-each-ref, not one per name I am known by.
+	pairs, err := y.Repo.ListInboxPairs()
+	if err != nil {
+		return nil, nil, err
+	}
+	sendersTo := map[string][]string{}
+	for _, p := range pairs {
+		if to, from, ok := strings.Cut(p, "/"); ok && from != "" {
+			sendersTo[to] = append(sendersTo[to], from)
+		}
+	}
 	done := map[string]bool{}
 	for _, name := range y.Me {
 		to := inbox.Slug(name)
@@ -1471,11 +1478,7 @@ func (y *Syncer) messageEntries(known seen) ([]inbox.Entry, seen, error) {
 			continue
 		}
 		done[to] = true
-		senders, err := y.Repo.ListInboxSenders(to)
-		if err != nil {
-			return nil, nil, err
-		}
-		for _, from := range senders {
+		for _, from := range sendersTo[to] {
 			key := inboxSeen(to, from)
 			content, sha, err := y.Repo.ReadInbox(to, from)
 			if errors.Is(err, gitref.ErrNoRef) {

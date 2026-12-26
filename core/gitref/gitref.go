@@ -750,6 +750,12 @@ func (r *Repo) catFile(specs []string) ([][]byte, error) {
 // hash it last decoded knows without reading anything whether the ticket changed.
 func (r *Repo) ListHashes() (map[string]string, error) { return r.listHashes(Prefix) }
 
+// MilestoneHashes is ListHashes for the milestone refs: name to commit.
+func (r *Repo) MilestoneHashes() (map[string]string, error) { return r.listHashes(MilestonePrefix) }
+
+// EpicHashes is ListHashes for the epic refs: name to commit.
+func (r *Repo) EpicHashes() (map[string]string, error) { return r.listHashes(EpicPrefix) }
+
 func (r *Repo) listHashes(prefix string) (map[string]string, error) {
 	out, err := r.value("for-each-ref", "--format=%(objectname) %(refname)", prefix)
 	if err != nil {
