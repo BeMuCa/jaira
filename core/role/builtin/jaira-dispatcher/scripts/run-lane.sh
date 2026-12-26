@@ -21,7 +21,9 @@ run-lane.sh [--no-worktree] [--keep] [--timeout <minutes>] <ticket-id> <lane> [r
 Exit codes: 0 the lane is finished and the tab closed (or kept), 3 timed out,
 4 the worker is at an approval dialog — its tab stays open for the human,
 5 the worker stopped on a question — it is in the ticket's question field and
-its notes; the tab is closed (or kept), and the lane runs again once answered.
+its notes; the tab is closed (or kept), and the lane runs again once answered,
+6 no room on this machine: nothing was started, run the lane again later,
+1 spawn.sh failed otherwise; a tab may be open already.
 USAGE
 }
 
@@ -43,6 +45,13 @@ done
 ticket="${1:?ticket id}"; lane="${2:?lane}"
 root="$(cd "${3:-$PWD}" && pwd)"
 herdr="${HERDR_BIN_PATH:-herdr}"
+# Herdr App (herdr-core) sets no HERDR_ENV and has no herdr binary: its hc runs
+# the same calls through herdr-hc.sh beside this file. HC_TERMINAL_ID is what
+# the app exports into every terminal it starts.
+if [ "${HERDR_ENV:-}" != 1 ] && [ -n "${HC_TERMINAL_ID:-}" ] \
+  && command -v "${HC_BIN:-hc}" >/dev/null 2>&1; then
+  herdr="$(cd "$(dirname "$0")" && pwd)/herdr-hc.sh"
+fi
 # Beside this file, not under ~/.claude/skills: roles are installed into a
 # project's .claude/skills as well, and a hard-coded home path misses those.
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -66,7 +75,10 @@ flags=()
 [ "$no_worktree" = 1 ] && flags+=(--no-worktree)
 # spawn.sh types the lane command itself once claude is idle; sending a prompt
 # of our own after it would hand the worker the lane a second time.
-pane="$("$here/spawn.sh" ${flags[@]+"${flags[@]}"} "$slug" "$ticket" "$lane" "$root")"
+# Its codes are not this script's: 3 there is "no room", here a timeout.
+rc=0
+pane="$("$here/spawn.sh" ${flags[@]+"${flags[@]}"} "$slug" "$ticket" "$lane" "$root")" || rc=$?
+case "$rc" in 0) ;; 3) exit 6 ;; *) exit 1 ;; esac
 echo "pane $pane"
 
 board="$wt"; [ -d "$wt/.jaira" ] || board="$root"

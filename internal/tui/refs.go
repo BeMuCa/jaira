@@ -3,6 +3,7 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/notify"
+	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -33,7 +35,11 @@ type refFetchedMsg struct {
 	// merged names the milestones whose queued edit the remote refused and
 	// that were merged into the version that won.
 	merged []string
-	err    error
+	// warn is a milestone written here whose ref write could not be queued:
+	// the fetch worked, so it is not err, but the milestone will not reach
+	// anybody until it is, and nothing else would say so.
+	warn *milestone.RecordError
+	err  error
 }
 
 // newSyncer wires the board's ticket writes to the refs they travel on, with
@@ -43,6 +49,8 @@ func newSyncer(s *ticket.Store, me string) *refsync.Syncer {
 	y.IsMine = func(assignee string) bool {
 		return assignee != "" && identity.IsMe(s.Root, assignee)
 	}
+	y.WhoIsMe = func() func(string) bool { return identity.Matcher(s.Root) }
+	y.Name = func(who string) string { return boardPeople.Load().Canonical(who) }
 	s.Source = y
 	return y
 }
@@ -56,6 +64,7 @@ func newSyncer(s *ticket.Store, me string) *refsync.Syncer {
 // hands them to List like any other ticket, so they are cards.
 func (m *Model) refMarks() {
 	m.unsent = map[string]bool{}
+	m.refused = ""
 	if m.refSync == nil || m.refSync.Usable() != nil {
 		return
 	}
@@ -64,6 +73,44 @@ func (m *Model) refMarks() {
 			m.unsent[e.ID] = true
 		}
 	}
+	m.refused = refusedLine(m.refSync.LostRaces())
+}
+
+// refusedLine says which writes the remote refused because somebody else had
+// written first, and what to do. The board shows it for as long as they are on
+// file and never takes them off: a board nobody looks at has told nobody. A
+// 'jaira fetch' tells the rest and ends it.
+func refusedLine(lost []refsync.LostRace) string {
+	var who, kept []string
+	for _, l := range lost {
+		if !l.Unsent() {
+			continue
+		}
+		name := ticket.Handle(l.ID)
+		if l.Kind == outbox.KindMilestone {
+			name, _, _ = milestone.FileIdentity(strings.TrimSuffix(l.File, ".md"))
+		}
+		if l.Winner != nil && l.Winner.UpdatedBy != "" {
+			name += " (" + l.Winner.UpdatedBy + " wrote it first)"
+		} else if l.Winner == nil && l.Kind == outbox.KindTicket {
+			name += " (taken off its ref)"
+		}
+		list := &who
+		if l.Op == outbox.OpDelete {
+			list = &kept // no file here a fetch could bring up
+		}
+		if !slices.Contains(*list, name) {
+			*list = append(*list, name)
+		}
+	}
+	var parts []string
+	if len(who) > 0 {
+		parts = append(parts, "not sent, run 'jaira fetch' and repeat: "+strings.Join(who, ", "))
+	}
+	if len(kept) > 0 {
+		parts = append(parts, "not deleted, 'jaira show' prints their version: "+strings.Join(kept, ", "))
+	}
+	return strings.Join(parts, " · ")
 }
 
 // fetchRefs asks the remote what the ticket refs now say, off the update loop.
@@ -77,6 +124,10 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 		return nil
 	}
 	return func() tea.Msg {
+		// After a background fetch of another process rather than beside it.
+		// This one still runs, late if need be: it is what tells the board.
+		release, _ := y.HoldFetch(time.Minute)
+		defer release()
 		// Send before reading. The board queues every write it makes and had
 		// no other moment to send them: Flush ran only after a CLI command, so
 		// somebody working a whole day in the board left the team looking at
@@ -106,9 +157,9 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 		ms, err := y.FetchMilestones(y.Store)
 		var re *milestone.RecordError
 		if errors.As(err, &re) {
-			err = nil // written here, only the queueing failed: best effort, as in the CLI
+			err = nil // written here, only the queueing failed: a warning, as in the CLI
 		}
-		return refFetchedMsg{arrivals: arrivals, milestones: ms, merged: merged, err: err}
+		return refFetchedMsg{arrivals: arrivals, milestones: ms, merged: merged, warn: re, err: err}
 	}
 }
 
@@ -128,6 +179,9 @@ func (m *Model) announceMilestones(f refsync.MilestonesFetched, merged []string)
 	}
 	if len(f.Moved) > 0 {
 		parts = append(parts, fmt.Sprintf("moved %d milestone file(s) to ID names", len(f.Moved)))
+	}
+	if len(f.Published) > 0 {
+		parts = append(parts, "milestones queued for the remote for the first time: "+strings.Join(f.Published, ", "))
 	}
 	if len(f.Conflicts) > 0 {
 		parts = append(parts, fmt.Sprintf("%d milestone edit(s) of an older build clashed with yours, yours kept", len(f.Conflicts)))

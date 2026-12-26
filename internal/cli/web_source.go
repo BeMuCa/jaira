@@ -6,12 +6,18 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/epic"
+	"github.com/BeMuCa/jaira/core/gitref"
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/link"
+	"github.com/BeMuCa/jaira/core/outbox"
+	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
@@ -24,9 +30,43 @@ import (
 type webSource struct {
 	mu sync.Mutex
 	s  *ticket.Store
+	// refs carries this board's writes to its remote.
+	refs *refsync.Syncer
+	// pushing is held by a push, which runs outside mu, and by actAsNow while
+	// it renames who acts: the syncer reads Actor while it flushes.
+	pushing sync.Mutex
 }
 
-func newWebSource(s *ticket.Store) *webSource { return &webSource{s: s} }
+// newWebSource serves the board of s, whose refs y writes.
+func newWebSource(s *ticket.Store, y *refsync.Syncer) *webSource {
+	// The names the syncer prints are looked up afresh each time, as cards()
+	// does, not through the command's peopleList: the server runs for hours,
+	// serves other boards beside this one, and a push flushes outside w.mu.
+	root := s.Root
+	y.Name = func(who string) string { return coreidentity.People(root).Canonical(who) }
+	return &webSource{s: s, refs: y}
+}
+
+// actAsNow settles who a write from the page is made as, again for each one:
+// the server runs for hours, and a 'jaira people alias' or 'rename' a fetch
+// brought in since it started names the person differently now. The store and
+// the ref syncer, the author of its ref commits included, follow, so one
+// write never carries two names. Called with w.mu held.
+func (w *webSource) actAsNow() {
+	who := coreidentity.Current(w.s.Root)
+	if who == w.s.Actor {
+		return // nobody renamed: no need to wait for a push that may be slow
+	}
+	w.pushing.Lock()
+	defer w.pushing.Unlock()
+	w.s.Actor = who
+	w.refs.Actor = who
+	w.refs.Repo.AuthorName = who
+}
+
+// signoff is the lane whose tickets the epic's progress counts apart: finished,
+// waiting for a person to accept them. A board without it counts none.
+const signoff = "signoff"
 
 // board loads the open tickets, the index that says which are finished, and
 // the epics, through the same helpers 'jaira epic ls' uses. A board with
@@ -37,7 +77,7 @@ func (w *webSource) board() ([]*ticket.Ticket, *link.Index, []*epic.Epic, error)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	epics, err := epic.LoadAll(epicRefs())
+	epics, err := epic.LoadAll(w.refs)
 	if err != nil && !errors.Is(err, epic.ErrNoRefs) {
 		return nil, nil, nil, err
 	}
@@ -55,13 +95,23 @@ func (w *webSource) Epics() ([]web.Epic, error) {
 	out := make([]web.Epic, 0, len(epics))
 	for _, e := range epics {
 		p := epic.Count(e, ix)
-		v := web.Epic{Name: e.Name, Title: e.Title, Description: e.Description, Done: p.Done, Total: p.Total}
+		v := web.Epic{Name: e.Name, Title: e.Title, Description: e.Description, Body: e.Body(), Text: e.Text(), Done: p.Done, Total: p.Total, Closed: e.Closed, External: []web.External{}}
+		for _, x := range e.Externals() {
+			ext := web.External{Key: x.Key, URL: x.URL}
+			if epic.LinkableURL(x.URL) {
+				ext.Link = x.URL
+			}
+			v.External = append(v.External, ext)
+		}
 		for _, t := range p.Tickets {
 			c, ok := cards[t.ID]
 			if !ok {
 				c = web.Ticket{ID: t.ID, Handle: ticket.Handle(t.ID), Title: t.Title, Lane: t.Lane}
 			}
-			c.Done, c.Direct = t.Done, t.Direct
+			c.Done, c.Direct, c.Via = t.Done, t.Direct, t.Via
+			if c.Lane == signoff {
+				v.Signoff++
+			}
 			v.Tickets = append(v.Tickets, c)
 		}
 		out = append(out, v)
@@ -120,12 +170,15 @@ func (w *webSource) Unassigned(everything bool) ([]web.Ticket, error) {
 // ticket is read for its frontmatter only, as the link index reads it.
 func (w *webSource) cards(all []*ticket.Ticket, ix *link.Index) map[string]web.Ticket {
 	out := make(map[string]web.Ticket, len(all))
+	// Read on every listing, not once: the server runs for hours, and a
+	// teammate's 'jaira people rename' arrives with any fetch in between.
+	who := coreidentity.People(w.s.Root)
 	for _, t := range all {
 		place := link.PlaceBoard
 		if t.ReadOnly {
 			place = link.PlaceRef
 		}
-		c := card(t, place)
+		c := card(t, place, who)
 		c.Done = ix.Satisfied(t.ID)
 		out[t.ID] = c
 	}
@@ -138,24 +191,26 @@ func (w *webSource) cards(all []*ticket.Ticket, ix *link.Index) map[string]web.T
 			continue
 		}
 		place := link.PlaceOf(path)
-		c := card(t, place)
+		c := card(t, place, who)
 		c.Done = ix.Satisfied(id)
 		if place == link.PlaceLogbook {
 			c.FiledAt, _ = ticket.LogbookFolderDay(filepath.Base(filepath.Dir(path)), time.Local)
-		} else if r := rejection(path); r != nil {
-			c.Rejected, c.FiledAt = r.Kind, r.At
+		} else if r := rejection(path, who); r != nil {
+			c.Rejected, c.RejectedWhy, c.FiledAt = r.Kind, r.Why, r.At
 		}
 		out[id] = c
 	}
 	return out
 }
 
-func card(t *ticket.Ticket, place link.Place) web.Ticket {
+// card is one ticket as the page lists it, its people under the jaira names
+// who gives them.
+func card(t *ticket.Ticket, place link.Place, who *people.List) web.Ticket {
 	return web.Ticket{
 		ID: t.ID, Handle: ticket.Handle(t.ID), Title: t.Title, Lane: t.Status, Direct: true,
 		Place: string(place), Goal: t.Goal, Tags: t.Tags,
-		Creator: t.Creator, Assignee: t.Assignee, UpdatedBy: t.UpdatedBy,
-		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
+		Creator: who.Canonical(t.Creator), Assignee: who.Canonical(t.Assignee), UpdatedBy: who.Canonical(t.UpdatedBy),
+		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, BehindRef: t.BehindRef,
 	}
 }
 
@@ -163,7 +218,7 @@ func card(t *ticket.Ticket, place link.Place) web.Ticket {
 // never rejected. The keys are read straight off the frontmatter rather than
 // through ticket.Ticket, so a ticket rejected by a newer build shows its
 // reason here too.
-func rejection(path string) *web.Rejection {
+func rejection(path string, who *people.List) *web.Rejection {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil
@@ -180,7 +235,7 @@ func rejection(path string) *web.Rejection {
 		v, _, _ := f.Scalar(key)
 		return v
 	}
-	r := &web.Rejection{Kind: str("rejected-kind"), Why: str("rejected-why"), By: str("rejected-by")}
+	r := &web.Rejection{Kind: str("rejected-kind"), Why: str("rejected-why"), By: who.Canonical(str("rejected-by"))}
 	if r.Kind == "" {
 		return nil
 	}
@@ -189,7 +244,8 @@ func rejection(path string) *web.Rejection {
 }
 
 // Ticket is one ticket opened on the page, read the way 'jaira show' reads
-// it: past the board, so a finished ticket a card links to still opens.
+// it: past the board, so a finished ticket a card links to still opens. Like
+// the cards, it shows the ref when the file here is older.
 func (w *webSource) Ticket(id string) (web.TicketDetail, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -200,6 +256,7 @@ func (w *webSource) Ticket(id string) (web.TicketDetail, error) {
 		}
 		return web.TicketDetail{}, err
 	}
+	t = w.s.Newest(t)
 	place := link.PlaceBoard
 	switch {
 	case t.ReadOnly:
@@ -207,9 +264,9 @@ func (w *webSource) Ticket(id string) (web.TicketDetail, error) {
 	case w.s.FiledAwayIDs()[t.ID] == path:
 		place = link.PlaceOf(path)
 	}
-	d := web.TicketDetail{ID: t.ID, Handle: ticket.Handle(t.ID), Title: t.Title, Lane: t.Status, Place: string(place), Goal: t.Goal, Context: t.Context}
+	d := web.TicketDetail{ID: t.ID, Handle: ticket.Handle(t.ID), Title: t.Title, Lane: t.Status, Place: string(place), Goal: t.Goal, Context: t.Context, BehindRef: t.BehindRef}
 	if place == link.PlaceArchive {
-		d.Rejected = rejection(path)
+		d.Rejected = rejection(path, coreidentity.People(w.s.Root))
 	}
 	for _, it := range t.DoDItems {
 		d.DoD = append(d.DoD, web.Check{Text: it.Text, Done: it.Checked()})
@@ -237,8 +294,7 @@ func (w *webSource) Lanes() ([]web.Lane, error) {
 			kind = web.LaneTerminal
 		case l.RequiresBlockedReason:
 			kind = web.LaneParking
-		case l.RequiresHumanExit || l.RequiresQuestion:
-			// a person's lane, as the agent block in CLAUDE.md marks it
+		case personsLane(l):
 			kind = web.LaneHuman
 		}
 		out = append(out, web.Lane{ID: l.ID, Name: l.Name, Kind: kind})
@@ -251,13 +307,45 @@ func (w *webSource) Lanes() ([]web.Lane, error) {
 func (w *webSource) CreateEpic(raw, title, description string) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	w.actAsNow()
 	name, _, err := epic.NormalizeName(raw)
 	if err != nil {
 		return fmt.Errorf("%w: %v", web.ErrInvalid, err)
 	}
-	_, err = epic.Create(w.s, epicRefs(), name, title, description, nil)
+	_, err = epic.Create(w.s, w.refs, name, title, description, nil)
 	if errors.Is(err, epic.ErrExists) {
 		return fmt.Errorf("epic %s: %w", name, web.ErrExists)
+	}
+	return err
+}
+
+// SetEpic rewrites an epic's title, description and text through epic.Set,
+// the call 'jaira epic set' makes. The page always sends what it read, so an
+// editor left open while somebody else saved answers 409 instead of
+// overwriting them.
+func (w *webSource) SetEpic(name string, edit web.EpicEdit) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.actAsNow()
+	p := epic.Patch{Title: edit.Title, Description: edit.Description, Body: edit.Body, DropExternal: edit.DropExternal}
+	for _, raw := range edit.AddExternal {
+		x, err := epic.ParseExternal(raw)
+		if err != nil {
+			return fmt.Errorf("%v: %w", err, web.ErrInvalid)
+		}
+		p.AddExternal = append(p.AddExternal, x)
+	}
+	if b := edit.Base; b != nil {
+		p.Base = &epic.Fields{Title: b.Title, Description: b.Description, Body: b.Body}
+	}
+	_, _, err := epic.Set(w.s, w.refs, name, p)
+	switch {
+	case errors.Is(err, epic.ErrNotFound):
+		return fmt.Errorf("no epic %s: %w", name, web.ErrNotFound)
+	case errors.Is(err, epic.ErrChanged):
+		return fmt.Errorf("%s was changed since you opened it; open it again to see what it says now: %w", epic.LabelOf(w.refs, name), web.ErrConflict)
+	case errors.Is(err, epic.ErrNoTitle):
+		return fmt.Errorf("%v: %w", err, web.ErrInvalid)
 	}
 	return err
 }
@@ -268,20 +356,21 @@ func (w *webSource) CreateEpic(raw, title, description string) error {
 // the error says which of the two writes it was. The page sends the full id
 // it was given, but a handle is resolved too, the way 'jaira epic add'
 // resolves one.
-func (w *webSource) Assign(name, from, id string) error {
+func (w *webSource) Assign(name, from, id string, force bool) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	w.actAsNow()
 	t, err := w.load(id)
 	if err != nil {
 		return err
 	}
-	if err := w.assign(name, t.ID, true); err != nil {
+	if err := w.assign(name, t.ID, true, force); err != nil {
 		return fmt.Errorf("adding %s to %s: %w", ticket.Handle(t.ID), name, err)
 	}
 	if from == "" || from == name {
 		return nil
 	}
-	if err := w.assign(from, t.ID, false); err != nil {
+	if err := w.assign(from, t.ID, false, false); err != nil {
 		return fmt.Errorf("%s is in %s now, but taking it out of %s failed: %w", ticket.Handle(t.ID), name, from, err)
 	}
 	return nil
@@ -292,18 +381,23 @@ func (w *webSource) Assign(name, from, id string) error {
 func (w *webSource) Unassign(name, id string) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	w.actAsNow()
 	t, err := w.load(id)
 	if err != nil {
 		return err
 	}
-	if err := w.assign(name, t.ID, false); err != nil {
+	if err := w.assign(name, t.ID, false, false); err != nil {
 		return fmt.Errorf("taking %s out of %s: %w", ticket.Handle(t.ID), name, err)
 	}
 	return nil
 }
 
+// load resolves a ticket wherever it lies, filed away included, the way
+// 'jaira epic add' and 'jaira epic rm' resolve one: a logbook or archived
+// ticket still has its line in an epic, and the page must be able to take it
+// out as the command can.
 func (w *webSource) load(id string) (*ticket.Ticket, error) {
-	t, err := w.s.Load(id)
+	t, _, err := w.s.LoadAnywhere(id)
 	if errors.Is(err, ticket.ErrNotFound) {
 		return nil, fmt.Errorf("ticket %s: %w", id, web.ErrNotFound)
 	}
@@ -312,13 +406,93 @@ func (w *webSource) load(id string) (*ticket.Ticket, error) {
 
 // assign is one write of one epic's ref through epic.Assign, the call 'jaira
 // epic add' and 'jaira epic rm' make.
-func (w *webSource) assign(name, id string, add bool) error {
-	_, changed, err := epic.Assign(w.s, epicRefs(), name, []string{id}, add)
+func (w *webSource) assign(name, id string, add, force bool) error {
+	_, changed, err := epic.Assign(w.s, w.refs, name, []string{id}, add, force)
 	if errors.Is(err, epic.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("no epic %s: %w", name, web.ErrNotFound)
 	}
+	if errors.Is(err, epic.ErrClosed) {
+		return fmt.Errorf("%s is closed; confirm to put the ticket in anyway: %w", epic.LabelOf(w.refs, name), web.ErrConflict)
+	}
 	if err == nil && !add && len(changed) == 0 {
-		return fmt.Errorf("it is no member of %s, it counts through follows or parent: %w", name, web.ErrConflict)
+		return fmt.Errorf("it is no member of %s, it counts through follows or parent: %w", epic.LabelOf(w.refs, name), web.ErrConflict)
 	}
 	return err
+}
+
+// SetClosed closes an epic through epic.Close or opens it through
+// epic.Reopen, the calls 'jaira epic close' and 'jaira epic reopen' make.
+func (w *webSource) SetClosed(name string, closed, force bool) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.actAsNow()
+	var err error
+	if closed {
+		var ix *link.Index
+		if ix, _, err = boardIndex(w.s); err != nil {
+			return err
+		}
+		_, _, err = epic.Close(w.s, w.refs, name, ix, force)
+	} else {
+		_, _, err = epic.Reopen(w.s, w.refs, name)
+	}
+	switch {
+	case errors.Is(err, epic.ErrNotFound):
+		return fmt.Errorf("no epic %s: %w", name, web.ErrNotFound)
+	case errors.Is(err, epic.ErrUnfinished):
+		return fmt.Errorf("%v; confirm to close it anyway: %w", err, web.ErrConflict)
+	}
+	return err
+}
+
+// push sends what a drop queued and says whether it reached the remote.
+//
+// refs.Flush alone does not: an unreachable remote is the state the outbox
+// exists for, so Flush answers it with no error and leaves the entry queued,
+// and an entry git refused is a report, not an error. A command prints those
+// reports as warnings (flushRefs); the page has nowhere to print, so every way
+// of not arriving becomes the error it shows as "push failed".
+//
+// It holds pushing so actAsNow cannot change who acts under a flush that is
+// reading it.
+func (w *webSource) push() error {
+	w.pushing.Lock()
+	defer w.pushing.Unlock()
+	reports, err := w.refs.Flush()
+	if err != nil {
+		return err
+	}
+	for _, r := range reports {
+		// What found no network is counted below, once for all of them, and a
+		// refused ticket is no failed push that is retried: refused shows it.
+		gone := r.Outcome == outbox.Rejected && r.Kind == outbox.KindTicket
+		if r.Outcome != outbox.Sent && !gone && !errors.Is(r.Err, gitref.ErrOffline) {
+			_, name := refSubject(r.Kind, r.ID, r.File)
+			if r.Merged {
+				return fmt.Errorf("%s: someone else wrote it first; the change was merged into theirs and goes out with the next send", name)
+			}
+			if r.Err != nil {
+				return fmt.Errorf("%s is %s: %v", name, r.Outcome, r.Err)
+			}
+			return fmt.Errorf("%s is %s", name, r.Outcome)
+		}
+	}
+	if queued, err := w.refs.Box.List(); err == nil && len(queued) > 0 {
+		return fmt.Errorf("the remote was not reached; %d change(s) wait to be sent", len(queued))
+	}
+	return nil
+}
+
+// refused is what the page shows of the refused writes on file. It only shows
+// them: a page nobody looks at has told nobody, so they stay on file until a
+// command has printed them or a fetch has taken the other version in.
+func (w *webSource) refused() []string {
+	var out []string
+	for _, l := range w.refs.LostRaces() {
+		if l.Unsent() {
+			_, text := lostLine(l.Report, w.s)
+			out = append(out, strings.TrimPrefix(text, "jaira: "))
+		}
+	}
+	return out
 }

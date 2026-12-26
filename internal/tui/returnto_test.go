@@ -85,11 +85,11 @@ func TestMessageDismissesToThePageItWasRaisedOn(t *testing.T) {
 		{"open ticket", openTicketInLaneFocus, modeDetail},
 		{"board", func(t *testing.T, m *Model) { m.mode = modeBoard }, modeBoard},
 		{"settings", func(t *testing.T, m *Model) {
-			m.settingsScreen = newSettingsScreen(m.store.Root)
+			m.settingsScreen = newSettingsScreen(m.store.Root, "")
 			m.mode = modeSettings
 		}, modeSettings},
 		{"lane editor", func(t *testing.T, m *Model) {
-			m.settingsScreen = newSettingsScreen(m.store.Root)
+			m.settingsScreen = newSettingsScreen(m.store.Root, "")
 			m.laneScreen = newLaneScreen(m.store, m.lanes)
 			m.mode = modeLanes
 		}, modeLanes},
@@ -98,7 +98,7 @@ func TestMessageDismissesToThePageItWasRaisedOn(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			m.settingsScreen = newSettingsScreen(m.store.Root)
+			m.settingsScreen = newSettingsScreen(m.store.Root, "")
 			m.board = newDefaultBoardScreen(m.lanes, db)
 			m.mode = modeDefaultBoard
 		}, modeDefaultBoard},
@@ -184,6 +184,12 @@ func TestMoveFromAnOpenTicketLeavesItOpenAndFresh(t *testing.T) {
 
 	press(m, "m")
 	m.moveTarget = laneOrder(t, m, "todo")
+	press(m, "enter")
+	// Out of a person's lane and backwards: the move asks what is still open.
+	if m.mode != modeSendBack {
+		t.Fatalf("a send-back out of human did not ask for its reason: mode = %v", m.mode)
+	}
+	typeInto(m, "needs a spec first")
 	press(m, "enter")
 
 	if m.mode != modeDetail {

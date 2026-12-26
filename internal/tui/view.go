@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -72,6 +74,9 @@ var (
 	styAsks      = lipgloss.NewStyle().Foreground(colWarn).Bold(true)
 	styReview    = lipgloss.NewStyle().Foreground(colAccent).Bold(true)
 	styDoing     = lipgloss.NewStyle().Foreground(colAgentic).Bold(true)
+	// The release pill: a newer release exists. Filled, so it is the one
+	// thing on the head that reads as a badge rather than as text.
+	styPill = lipgloss.NewStyle().Background(colAccent).Foreground(lipgloss.Color("16")).Padding(0, 1)
 )
 
 const minColWidth = 22
@@ -92,7 +97,9 @@ const thinColWidth = 4
 // that already fit themselves lose nothing to this; the ones that never did
 // stop being able to break the layout at all.
 func (m *Model) View() tea.View {
+	start := time.Now()
 	out := m.render()
+	m.lastRender = time.Since(start)
 	if m.width > 0 && m.height > 0 {
 		out = clampBlock(out, m.width, m.height)
 	}
@@ -141,10 +148,14 @@ func (m *Model) render() string {
 		return m.modal(m.renderMessage())
 	case modeLegend:
 		return m.modal(m.renderLegend())
+	case modeReleaseNotes:
+		return m.modal(m.notes.render(max(20, m.width-12), m.modalContent()))
 	case modeMilestones:
 		return m.modal(m.renderMilestones())
 	case modeUsers:
 		return m.modal(m.renderUsers())
+	case modeBoards:
+		return m.modal(m.renderBoards())
 	case modeLinks:
 		if m.links != nil {
 			return m.modalOver(m.renderLinks(), m.links.from)
@@ -168,6 +179,10 @@ func (m *Model) render() string {
 		if m.returnTo == modeDetail && m.detail != nil {
 			return m.clipToWindow(m.detailBody(m.detail, max(20, m.width)), m.rejectPrompt()+" · esc cancel")
 		}
+	case modeSendBack:
+		if m.sendingBack != nil && m.sendingBack.back == modeDetail && m.detail != nil {
+			return m.clipToWindow(m.detailBody(m.detail, max(20, m.width)), m.sendBackPrompt()+" · esc cancel")
+		}
 	case modeDropBoard:
 		if m.drop != nil {
 			return m.drop.render(m.width, m.height)
@@ -184,7 +199,8 @@ type boardWindow struct {
 	start int          // first rendered lane, an index into m.cols
 	end   int          // one past the last rendered lane
 	thin  map[int]bool // lanes drawn at thinColWidth because they hold no tickets
-	colW  int          // content width of every other column
+	fold  map[int]int  // first lane of a run of thin lanes drawn as one strip → one past its last
+	colW  int          // rendered width (border included) of every other column
 }
 
 // boardFit is the single place that decides how the lanes are laid out: which
@@ -193,35 +209,67 @@ type boardWindow struct {
 // and with the toggle on it is drawn thin to say that it holds nothing — an
 // earlier version dropped it instead, which read as if the lane did not exist.
 func (m *Model) boardFit(width int) boardWindow {
-	costs := make([]int, len(m.cols))
 	thin := map[int]bool{}
 	for i, c := range m.cols {
-		// A column is budgeted at its width plus two cells — the margin the
-		// full columns have always been laid out with.
-		costs[i] = minColWidth + 2
 		if m.thinEmpty && len(c.tickets) == 0 {
 			thin[i] = true
-			costs[i] = thinColWidth + 2
 		}
 	}
-	start, end := fitWindow(m.laneIdx, costs, width)
+	// Neighbouring thin lanes share one strip: six empty lanes in a row cost
+	// six borders otherwise, a good part of the width the cards wanted. The
+	// lane holding the cursor never folds — it stays a strip of its own, so
+	// h and l over empty lanes still show where you are. A folded run is one
+	// unit for fitWindow, so the window never starts or ends inside it.
+	type unit struct{ from, to int }
+	var units []unit
+	cur := 0
+	for i := 0; i < len(m.cols); {
+		j := i + 1
+		if thin[i] && i != m.laneIdx {
+			for j < len(m.cols) && thin[j] && j != m.laneIdx {
+				j++
+			}
+		}
+		if i <= m.laneIdx && m.laneIdx < j {
+			cur = len(units)
+		}
+		units = append(units, unit{i, j})
+		i = j
+	}
+	if len(units) == 0 {
+		return boardWindow{thin: thin, colW: minColWidth}
+	}
+	// A column is budgeted at its rendered width: lipgloss's Width is the
+	// whole box, border included, and the columns are joined with no gap.
+	costs := make([]int, len(units))
+	for k, u := range units {
+		costs[k] = minColWidth
+		if thin[u.from] {
+			costs[k] = thinColWidth
+		}
+	}
+	us, ue := fitWindow(cur, costs, width)
 
 	// The full columns stretch to fill what the thin ones leave: a capped
 	// column width left the right third of a wide terminal blank, which read
 	// as wasted screen rather than as a decision.
+	fold := map[int]int{}
 	full, thinCells := 0, 0
-	for i := start; i < end; i++ {
-		if thin[i] {
-			thinCells += thinColWidth + 2
-		} else {
+	for _, u := range units[us:ue] {
+		if !thin[u.from] {
 			full++
+			continue
+		}
+		thinCells += thinColWidth
+		if u.to-u.from > 1 {
+			fold[u.from] = u.to
 		}
 	}
 	colW := minColWidth
 	if full > 0 {
-		colW = max(minColWidth, (width-thinCells)/full-2)
+		colW = max(minColWidth, (width-thinCells)/full)
 	}
-	return boardWindow{start: start, end: end, thin: thin, colW: colW}
+	return boardWindow{start: units[us].from, end: units[ue-1].to, thin: thin, fold: fold, colW: colW}
 }
 
 func (m *Model) renderBoard() string {
@@ -229,9 +277,12 @@ func (m *Model) renderBoard() string {
 	// The running version, top left, before anything on the board is read —
 	// see versionLine() in updatecheck.go for what it says. It gets a row of
 	// its own rather than the head line's left end (which the ticket count
-	// shares) so that a line can be hung underneath it without pushing the
-	// board bar down.
+	// shares) so that the release pill can hang underneath it; the pill
+	// pushes the head line and the board bar down one row (headLines counts it).
 	head := truncate(m.versionLine, m.width)
+	if m.releasePill != "" {
+		head += "\n" + m.releasePill
+	}
 	b.WriteString(head + "\n")
 	b.WriteString(m.header())
 	b.WriteString("\n")
@@ -291,8 +342,13 @@ func (m *Model) renderBoard() string {
 	rendered := make([]string, 0, win.end-win.start)
 	for ci := win.start; ci < win.end; ci++ {
 		if win.thin[ci] {
-			rendered = append(rendered, m.renderThinColumn(ci, bodyHeight))
+			to := ci + 1
+			if f, ok := win.fold[ci]; ok {
+				to = f
+			}
+			rendered = append(rendered, m.renderThinColumn(ci, to, bodyHeight))
 			x += lipgloss.Width(rendered[len(rendered)-1])
+			ci = to - 1
 			continue
 		}
 		col, rows := m.renderColumn(ci, win.colW, bodyHeight)
@@ -452,23 +508,48 @@ func fitWindow(idx int, costs []int, budget int) (start, end int) {
 	return start, end
 }
 
-// renderThinColumn draws a lane that holds nothing at thinColWidth: its name
-// down the column, one letter per line, so it still reads as a step in the
-// process while the room for cards goes to the lanes that have some. No count
-// — being drawn thin is what says zero.
-func (m *Model) renderThinColumn(idx, h int) string {
-	col := m.cols[idx]
-	style := m.columnStyle(idx, thinColWidth, h)
-	title := col.lane.Name
-	if col.lane.Unknown {
-		title = "? " + title
+// renderThinColumn draws the lanes from..to-1, which hold nothing, as one strip
+// at thinColWidth: their names down the column, one letter per line, so they
+// still read as steps in the process while the room for cards goes to the
+// lanes that have some. No count — being drawn thin is what says zero. Several
+// lanes in one strip are parted by a '─' row; when their names do not fit the
+// height, each gives only its initial, so a short terminal still shows every
+// lane the strip holds.
+func (m *Model) renderThinColumn(from, to, h int) string {
+	style := m.columnStyle(from, thinColWidth, h)
+	var names [][]rune
+	for i := from; i < to; i++ {
+		title := m.cols[i].lane.Name
+		if m.cols[i].lane.Unknown {
+			title = "? " + title
+		}
+		names = append(names, []rune(title))
+	}
+	var rows []string
+	for k, n := range names {
+		if k > 0 {
+			rows = append(rows, "─")
+		}
+		for _, r := range n {
+			rows = append(rows, string(r))
+		}
+	}
+	if len(names) > 1 && len(rows) > h {
+		rows = rows[:0]
+		// From the name itself: an unknown lane's "? " would make every one
+		// of them read "?".
+		for i := from; i < to; i++ {
+			if n := []rune(m.cols[i].lane.Name); len(n) > 0 {
+				rows = append(rows, string(n[0]))
+			}
+		}
 	}
 	var body strings.Builder
-	for i, r := range []rune(title) {
+	for i, r := range rows {
 		if i >= h {
 			break
 		}
-		body.WriteString(styLaneTitle.Render(" "+string(r)) + "\n")
+		body.WriteString(styLaneTitle.Render(" "+r) + "\n")
 	}
 	return style.Render(clampBlock(body.String(), thinColWidth, h))
 }
@@ -609,12 +690,10 @@ func (m *Model) renderCardBlock(t *ticket.Ticket, w int, selected, alt bool) str
 	slots := m.cardColors(t)
 	right := m.milestoneColors(t)
 
-	// The selection fill and the glow still follow the first tag alone: the
-	// card is filled in one colour, and slot 1 is the ticket's primary one.
 	bgParams := ""
 	switch {
 	case selected:
-		_, bgParams = m.selectionFill(slots[0].colour, slots[0].coloured)
+		_, bgParams = m.selectionFill()
 	case m.isLogged(t):
 		bgParams = m.logbookShade(alt)
 	default:
@@ -633,8 +712,16 @@ func (m *Model) renderCardBlock(t *ticket.Ticket, w int, selected, alt bool) str
 	inner := max(1, w-2)
 	content := strings.TrimSuffix(m.renderCard(t, inner, selected), "\n")
 
+	lines := strings.Split(content, "\n")
+	var snake map[int]map[int]bool
+	var snakeBG string
+	if k := m.snakeOf(t); k != snakeNone {
+		snake = m.snakeCells(t.ID, w, len(lines))
+		snakeBG = snakeParams(k)
+	}
+
 	var b strings.Builder
-	for i, line := range strings.Split(content, "\n") {
+	for i, line := range lines {
 		// A slot with no colour — an absent tag, or a tag with no registry
 		// line — gets the card's own shade, so the text still lines up with
 		// every other card in the lane.
@@ -645,6 +732,24 @@ func (m *Model) renderCardBlock(t *ticket.Ticket, w int, selected, alt bool) str
 		rightParams := bgParams
 		if right[i].coloured {
 			rightParams = "5;" + strconv.Itoa(right[i].colour)
+		}
+		if row := snake[i]; row != nil {
+			if row[0] {
+				barParams = snakeBG
+			}
+			if row[w-1] {
+				rightParams = snakeBG
+			}
+			b.WriteString(paintRow(barParams, " "))
+			b.WriteString(paintCells(padDisplay(line, inner), inner, func(c int) string {
+				if row[c+1] {
+					return snakeBG
+				}
+				return bgParams
+			}))
+			b.WriteString(paintRow(rightParams, " "))
+			b.WriteString("\n")
+			continue
 		}
 		b.WriteString(paintRow(barParams, " "))
 		b.WriteString(paintRow(bgParams, padDisplay(line, inner)))
@@ -754,7 +859,7 @@ func (m *Model) renderCard(t *ticket.Ticket, w int, selected bool) string {
 	// never who. Your own changes are not marked: the marker is about the other
 	// person, and one that fired on everything would be read as decoration.
 	if !m.isMe(t.UpdatedBy) && strings.TrimSpace(t.UpdatedBy) != "" {
-		flags = append(flags, styAsks.Render("✎ "+truncate(t.UpdatedBy, 10)))
+		flags = append(flags, styAsks.Render("✎ "+truncate(boardPeople.Load().Canonical(t.UpdatedBy), 10)))
 	}
 	// On its ref and not on this disk. It is shown like any other card, and
 	// deliberately so — hiding a ticket somebody assigned you would make the
@@ -762,6 +867,14 @@ func (m *Model) renderCard(t *ticket.Ticket, w int, selected bool) string {
 	// until it is pulled, so the card says which command does that.
 	if t.ReadOnly {
 		flags = append(flags, styAsks.Render("⇢ pull"))
+	}
+	// The file here is older than its ref, so the card shows the ref's state
+	// — a move made in another worktree or by a teammate — and says the file
+	// needs a pull before anything here can write it. First, because it says
+	// whose state every other flag on the card describes, and a narrow column
+	// truncates from the end.
+	if t.BehindRef {
+		flags = append([]string{styAsks.Render("⇣ pull")}, flags...)
 	}
 	// Written here, not yet on the remote. It is not an error and not a
 	// conflict: the ticket is correct on this machine and has not left it, and
@@ -789,10 +902,11 @@ func (m *Model) renderCard(t *ticket.Ticket, w int, selected bool) string {
 		// board can hold teammates' claims, and whose lane a card sits in is
 		// exactly what you scan for before touching it. @ plus colour, so the
 		// state never rests on colour alone.
-		if strings.EqualFold(t.Assignee, m.me) {
-			meta += styMeta.Render(" " + truncate(t.Assignee, max(3, w-14)))
+		who := boardPeople.Load().Canonical(t.Assignee)
+		if boardPeople.Load().Same(t.Assignee, m.me) {
+			meta += styMeta.Render(" " + truncate(who, max(3, w-14)))
 		} else {
-			meta += styWarn.Render(" @" + truncate(t.Assignee, max(3, w-15)))
+			meta += styWarn.Render(" @" + truncate(who, max(3, w-15)))
 		}
 	}
 
@@ -945,8 +1059,8 @@ func stripChecklistSections(body string) string {
 		if strings.HasPrefix(trimmed, "#") {
 			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
 			skipping = false
-			for _, h := range append(append([]string{}, ticket.PlanHeadings()...), ticket.DoDHeadings()...) {
-				if strings.Contains(heading, h) {
+			for _, hs := range [][]string{ticket.PlanHeadings(), ticket.DoDHeadings(), ticket.AfterDoneHeadings()} {
+				if ticket.HeadingIn(heading, hs) {
 					skipping = true
 					break
 				}
@@ -1038,22 +1152,15 @@ func (m *Model) statusBar() string {
 	if m.mode == modeReject {
 		return truncate(m.rejectPrompt(), m.width)
 	}
+	if m.mode == modeSendBack {
+		return truncate(m.sendBackPrompt(), m.width)
+	}
 
 	// Hints are dropped from the right as the terminal narrows, rather than
 	// letting the bar wrap and push the board off-screen.
 	// "m move" rather than "m lane": the key moves the ticket, and calling it
 	// after its destination read as if m selected a lane to look at.
-	// A toggle names what the next press will do, which is the only way a
-	// hint bar can describe one honestly.
-	zHint := "z thin empty"
-	if m.thinEmpty {
-		zHint = "z widen empty"
-	}
-	cHint := "c glow"
-	if m.glow {
-		cHint = "c plain"
-	}
-	keys := []string{"enter open", "l links", "v compact", zHint, cHint, "t tags", "u users", "M milestones", "L roadmap", "n new", "m move", "S settings", "/ filter", "? help", "q quit"}
+	keys := []string{"enter open", "l links", "t tags", "u users", "M milestones", "L roadmap", "n new", "m move", "S settings", "/ filter", "? help", "q quit"}
 	prefix := ""
 	if len(m.warnings) > 0 {
 		prefix += styWarn.Render(fmt.Sprintf("⚠ %d ", len(m.warnings)))
@@ -1081,6 +1188,10 @@ func (m *Model) statusBar() string {
 		} else {
 			lines[i] = styMeta.Render(l)
 		}
+	}
+	if m.refused != "" {
+		// A line of its own: it stays until it is dealt with.
+		lines = append([]string{truncate(styWarn.Render("⚠ "+m.refused), m.width)}, lines...)
 	}
 	return strings.Join(lines, "\n")
 }
@@ -1259,6 +1370,31 @@ func wrapField(v string, width, indent int) string {
 	return strings.Join(out, "\n"+strings.Repeat(" ", indent))
 }
 
+// oneStepPerLine lays a review-check written inline ("1. a  2. b  3. c") out one
+// step per line. The stored field is not rewritten; this only changes how it is
+// shown. Text that already has line breaks, or does not start at step 1, is
+// returned as it is. A step is split where the next number in sequence follows
+// as " N. "; a step whose own text contains that is split there too, so such a
+// check has to be written one step per line.
+func oneStepPerLine(s string) string {
+	s = strings.TrimSpace(s)
+	if strings.Contains(s, "\n") || !strings.HasPrefix(s, "1. ") {
+		return s
+	}
+	var out []string
+	rest := s
+	for n := 2; ; n++ {
+		i := strings.Index(rest, fmt.Sprintf(" %d. ", n))
+		if i < 0 {
+			break
+		}
+		out = append(out, strings.TrimSpace(rest[:i]))
+		rest = rest[i+1:]
+	}
+	out = append(out, strings.TrimSpace(rest))
+	return strings.Join(out, "\n")
+}
+
 // detailBody builds an open ticket's content at a given width, so the same
 // rendering serves the full screen and one half of the split follow-up view.
 func (m *Model) detailBody(t *ticket.Ticket, width int) string {
@@ -1272,6 +1408,25 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 		}
 		fmt.Fprintf(&b, "%s %s\n", styMeta.Render(fmt.Sprintf("%-12s", k)), wrapField(v, max(10, width-14), 13))
 	}
+	owed := gate.OwedBy(m.lanes, t)
+	srcs := gate.DeclaredBy(m.lanes)
+	declared := func(f declaredField) {
+		if strings.TrimSpace(f.value) != "" {
+			row(f.label, sourced(srcs, f.field, f.value))
+			return
+		}
+		if l, ok := owed[f.field]; ok {
+			owedRow(&b, f.label, l, width)
+		}
+	}
+	// On a ticket waiting on a person, the check is what they do first, so it
+	// opens the pane, above the identity rows. Only there: on other lanes the
+	// check stays in the Review group after the verdict.
+	l, onHuman := m.lanes.Get(t.Status)
+	onHuman = onHuman && (l.RequiresQuestion || l.RequiresHumanExit)
+	if onHuman {
+		declared(declaredField{"try it", ticket.FieldReviewCheck, oneStepPerLine(t.ReviewCheck)})
+	}
 	if m.copied {
 		row("id", t.ID+styOK.Render("  copied"))
 	} else {
@@ -1284,8 +1439,8 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	} else {
 		row("lane", t.Status)
 	}
-	row("assignee", t.Assignee)
-	row("creator", t.Creator)
+	row("assignee", boardPeople.Load().Canonical(t.Assignee))
+	row("creator", boardPeople.Load().Canonical(t.Creator))
 	// A ticket that sat in a lane for three weeks and one touched an hour ago look
 	// identical without this. The board is read to answer "where does this stand",
 	// and how long it has stood there is part of that answer — especially for a
@@ -1318,8 +1473,6 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	// Suppressing it made a ticket that reached review unworked look exactly
 	// like one that had been through every lane — nothing on the screen said
 	// what was owed, which is the first thing a reviewer needs to know.
-	owed := gate.OwedBy(m.lanes, t)
-	srcs := gate.DeclaredBy(m.lanes)
 	// A group appears when any of its fields carries something to show: a
 	// value, or a debt.
 	shown := func(fs []declaredField) bool {
@@ -1332,15 +1485,6 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 			}
 		}
 		return false
-	}
-	declared := func(f declaredField) {
-		if strings.TrimSpace(f.value) != "" {
-			row(f.label, sourced(srcs, f.field, f.value))
-			return
-		}
-		if l, ok := owed[f.field]; ok {
-			owedRow(&b, f.label, l, width)
-		}
 	}
 	// The same, in the prose rhythm: the blank line is written only when the
 	// row itself will be, or an unowed empty field leaves a gap behind.
@@ -1388,7 +1532,9 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 		{"summary", ticket.FieldReviewSummary, t.ReviewSummary},
 		{"gaps", ticket.FieldReviewGaps, t.ReviewGaps},
 		{"verdict", ticket.FieldReviewVerdict, t.ReviewVerdict},
-		{"check", ticket.FieldReviewCheck, t.ReviewCheck},
+	}
+	if !onHuman {
+		review = append(review, declaredField{"check", ticket.FieldReviewCheck, t.ReviewCheck})
 	}
 	if shown(outcome) {
 		b.WriteString("\n" + styLaneTitle.Render("Outcome") + "\n")
@@ -1425,6 +1571,7 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	}
 	renderChecklist(&b, "plan", t.PlanItems, width)
 	renderChecklist(&b, "done when", t.DoDItems, width)
+	renderChecklist(&b, "after done", t.AfterDoneItems, width)
 
 	renderBodySections(&b, dropLeadingTitle(stripChecklistSections(t.Body)), width)
 	return b.String()
@@ -1553,12 +1700,30 @@ func (g *gitStat) of(shas []string) (string, error) {
 	// Every sha, not the first: the heading over this block says "Commits",
 	// and a five-commit ticket whose stat shows one misrepresents the change
 	// more politely than the plain sha list ever would.
-	args := append([]string{"-C", g.root, "show", "--stat=120", "--format=%h %s"}, shas...)
-	out, err := exec.Command("git", args...).Output()
-	if err != nil {
-		return "", err
+	// Only commit ids reach git: commits: is hand-editable, and an entry such
+	// as "--output=<path>" would be read as an option (see gitrepo.IsSHA).
+	// A commit recorded from a second repository ("<repo>@<sha>") is not in
+	// this git; it is named after the stat, so a ticket with local commits too
+	// does not show it as having none there.
+	args := []string{"-C", g.root, "show", "--stat=120", "--format=%h %s"}
+	n := len(args)
+	var elsewhere []string
+	for _, sha := range shas {
+		if gitrepo.IsSHA(sha) {
+			args = append(args, sha)
+		} else if name, _, ok := gitrepo.ForeignCommit(sha); ok {
+			elsewhere = append(elsewhere, sha+"  (in repository "+name+")")
+		}
 	}
-	return strings.TrimRight(string(out), "\n"), nil
+	var stat string
+	if len(args) > n {
+		out, err := exec.Command("git", args...).Output()
+		if err != nil {
+			return "", err
+		}
+		stat = strings.TrimRight(string(out), "\n")
+	}
+	return strings.Join(slices.DeleteFunc(append([]string{stat}, elsewhere...), func(s string) bool { return s == "" }), "\n"), nil
 }
 
 // colorizeDiff highlights a patch without pulling in a syntax-highlighting
@@ -1667,7 +1832,7 @@ func (m *Model) renderProjects() string {
 			name = stySelected.Render(name)
 		}
 		cur := ""
-		if p.Root == m.store.Root {
+		if p.Root == m.projectRoot {
 			cur = styMeta.Render("  (current)")
 		}
 		b.WriteString(marker + name + cur + "\n")
@@ -1705,7 +1870,7 @@ func (m *Model) renderHelp() string {
 			{"esc", "clear the filter"},
 			{"y", "copy the full ticket id (detail pane)"},
 			{"z", "draw lanes with no tickets thin (press again to widen them)"},
-			{"c", "fill the selected card in its tag's colour (press again for plain grey)"},
+			{"c", "stop or start the band running round the cards being worked on"},
 			{"L", "the milestone roadmap (its keys are further down)"},
 		}},
 		{"Change things", [][2]string{
@@ -1720,7 +1885,7 @@ func (m *Model) renderHelp() string {
 			{"x R", "archive the selected ticket; R: reject it with a one-line reason (restore brings either back)"},
 			{"X", "on an open ticket: delete its file, after typing the handle back"},
 			{"r", "reload from disk now"},
-			{"p b", "switch to another board; b: this repository's next board, its own lanes and only its tickets"},
+			{"p b ⇧↓↑", "switch to another board; b: this repository's boards, space marks one active; shift+↓↑: next / previous active one"},
 			{"x", "in that list: remove a board, choosing what goes (default no)"},
 			{"S", "settings: lanes (read a prompt, use it, publish it), the default board, and how many days of the logbook the terminal lane shows"},
 		}},
@@ -1763,6 +1928,7 @@ func (m *Model) renderHelp() string {
 		{styAgentic.Render("sonnet"), "the model that last ran a lane on it"},
 		{styMeta.Render("@name"), "who owns the outcome"},
 		{styOK.Render("⎙ filed 4 Oct"), "in the logbook, filed that day: read-only, 'jaira restore' brings it back"},
+		{snakeLegend(snakeAgent, "▬") + snakeLegend(snakeReview, "▬") + snakeLegend(snakeHuman, "▬") + " worked", "a band runs round the card: an agent works it, a fresh agent reviews it, or it waits for a person (c stops it moving)"},
 	} {
 		fmt.Fprintf(&b, "  %s  %s\n", padDisplay(k[0], 11), styledWrap(styMeta, k[1], max(9, m.width-17), 15))
 	}
@@ -1777,6 +1943,7 @@ func (m *Model) renderHelp() string {
 		{"← → ↑ ↓", "the nearest bubble or [+] in that direction"},
 		{"enter", "on a bubble: its goal and its tickets — enter opens one, b shows the board filtered to it, esc comes back"},
 		{"enter", "on a [+]: n a new milestone there, c connect one that exists"},
+		{"↑ enter", "from a swimlane's top ↑ reaches its header: enter names the road it is, esc cancels; a lane nobody named is Road-1, Road-2 …"},
 		{"e", "edit a milestone's name, goal and what it comes after (comma-separated; empty makes it the top of a swimlane); a new name renames it everywhere"},
 		{"c", "give it the next colour no other milestone has"},
 		{"x", "take it off the roadmap, after y: its tickets stay, what came after it moves up"},

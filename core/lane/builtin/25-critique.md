@@ -7,7 +7,8 @@ precedence: 45
 agentic: true
 model-tier: strong
 rejects-to: in-progress
-input-requires: [goal, definition-of-done, outcome-what, outcome-resolves, diff]
+max-rounds: 3
+input-requires: [goal, definition-of-done, outcome-what, outcome-resolves, diff, notes]
 output-produces: [review-summary]
 creator: BeMuCa
 default-board: false
@@ -19,7 +20,14 @@ Criticise this implementation. Do not check whether it works — that is the
 review lane's job, later. Ask whether it should have been built this way at all.
 
 You are given the ticket's goal, its definition of done, the implementer's
-account, and the diff. Judge the diff.
+account, the diff, and the ticket's notes. Judge the diff.
+
+**Read the notes before you read the diff.** They are where every earlier pass
+wrote down what it checked, what it found and what it explicitly let stand — a
+pass that skips them re-reads a corner an earlier one already cleared and
+reports it as new. A finding a note records as repaired is repaired; a
+trade-off a note records as accepted is closed. Say which note you are standing
+on when you leave something alone, so the pass after you can do the same.
 
 Ask, in this order:
 
@@ -59,6 +67,25 @@ Then:
 - **Nothing left to say.** Write `review-summary="none"` explicitly — an empty
   field means nobody looked — and move the ticket on to the next lane.
 
+**A small change is critiqued and optimized in one pass.** When what you
+judge changes fewer than 50 lines outside `.jaira/` — the diff on a first
+pass; after a review sent the work back, the fix since the commit in its
+`review: done at <commit>` note, when that commit is an ancestor of `HEAD`
+(`git merge-base --is-ancestor <commit> HEAD`; otherwise the diff) —
+counted with `git diff --shortstat <commit> -- :/ ':(exclude,top).jaira'`,
+and no untracked file outside `.jaira/` (`git ls-files --others
+--exclude-standard -- :/ ':(exclude,top).jaira'` prints nothing, which
+`--shortstat` does not count) — and it touches no locking or parser (file
+locks, reading a file format, parsing command output), read it once with
+both lists —
+the four questions above and the optimize lane's four passes (`jaira show
+<handle> --for-lane optimize --json` hands you its prompt). Findings of your
+own send the ticket back as above, and optimize waits for the next round.
+Nothing to say: write `review-summary="none"`, carry out optimize's passes on
+the same reading — its edits, its test run and its `review-gaps` — and move
+the ticket through `optimize` on to the lane after it. From 50 lines up the
+lanes stay two.
+
 Four rules for this lane:
 
 **A finding names a file and a concrete alternative.** "Could be cleaner",
@@ -67,24 +94,29 @@ say which file and what to put there instead, you have not found anything. Do no
 approve a diff you did not read, and do not manufacture a finding to look
 thorough — both produce a critique nobody can act on.
 
-**The loop ends when a pass finds nothing.** Every pass after the first reads a
-diff that already answers the last pass's findings. A pass that produces no
-finding — by the rule above — is where this lane is done: write
-`review-summary="none"` and move the ticket on. That is the expected way out, not
-a failure of nerve. Do not re-raise a finding the implementer addressed, and do
-not re-open a trade-off you let stand on an earlier pass.
+**Every pass after the first reads less than the one before.** The first pass
+reads the whole diff, and it is the only pass that does. A later pass reads two
+things and nothing else: the findings of the pass before it, and the change that
+answered them. Whether each of those findings was addressed is the entire
+question. Do not go back over the parts of the diff nobody raised a finding
+about — looking again at code you already let stand always turns something up,
+because deeper is always available, and a lane fed that way shrinks its findings
+every round without ever reaching zero.
 
-**The first pass fixes the surface.** Read the whole diff on it — every file,
-every hunk, including a shell script or a fixture that arrived alongside the
-code. What you did not read on the first pass, you do not raise later. Each pass
-after the first reads two things and nothing else: whether the last pass's
-findings were addressed, and what those repairs themselves changed.
+A defect the repair itself introduced is a finding on a later pass, and only
+when it breaks the definition of done. "This could now be simpler too", on a
+line that satisfies the criteria, is not one — it is the first pass reopening
+itself under another name.
 
-This is what stops a loop that is not oscillating from running for ever. A pass
-that opens a file for the first time on round four will find something — deeper
-is always available — and the finding is honest, but it cost three rounds of
-someone else's work to reach what was visible at the start. A file you skimmed
-counts as read. Holding a finding back for a later pass is not thoroughness.
+The area therefore shrinks every round, which is what ends the loop, and it is
+also what makes the loop affordable: the first pass pays a strong model to read
+the whole diff, and every pass after it pays for a handful of lines.
+
+**The loop ends when a pass finds nothing.** A pass that produces no finding —
+by the rules above — is where this lane is done: write `review-summary="none"`
+and move the ticket on. That is the expected way out, not a failure of nerve. Do
+not re-raise a finding the implementer addressed, and do not re-open a trade-off
+you let stand on an earlier pass.
 
 **Do not fix it yourself.** This lane says what is wrong; the implementing lane
 changes it. Reviewing your own repair in the same breath is how a critique stops

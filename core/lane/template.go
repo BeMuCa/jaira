@@ -18,7 +18,9 @@ model-tier: strong               # a local alias (e.g. cheap, strong) — NOT a 
 context: ""                      # optional. fresh: a new agent that has seen nothing of the ticket's
                                   # work runs this lane — a reviewer, say. shared: the agent carrying
                                   # the ticket runs it. Set on no lane, the last agentic lane before the
-                                  # first lane with requires-human-exit counts as fresh.
+                                  # first lane a person owns (requires-human-exit, not
+                                  # requires-question) counts as fresh, or before the terminal lane
+                                  # where no person owns one.
 terminal: false                  # true marks the lane where signed-off work lands.
 holds: 0                         # optional, terminal lane only: a move landing here files the oldest beyond the newest N into the logbook. 0 = unlimited.
 logbook-on-entry: false          # optional, terminal lane only: a move landing here files the ticket straight into the logbook, commits stamped.
@@ -32,6 +34,12 @@ rejects-to: ""                   # the lane work goes back to when this one find
                                   # back edge. Must name an installed lane, and not this one. A list —
                                   # [in-progress, human] — declares two back edges: a flaw goes back to
                                   # be fixed, a decision goes to a person.
+# max-rounds: 3                  # optional, a whole number above 0: how many times in a row this lane may
+                                  # send work back; the next send-back is refused: the teamlead decides, or a
+                                  # person in the lane it names. Leave it out for no limit.
+# agents: 1                      # optional, a whole number from 1 to 9: how many agents run this prompt; on a lane
+                                  # that changes code one after another, each on the previous one's result; on a lane
+                                  # that only reads in parallel, findings united into one result.
 input-requires: [goal]           # ticket fields assembled into a subagent's bounded input.
 output-produces: [outcome]       # ticket fields the subagent must return before it can move on.
 creator: you                     # optional provenance; left empty if you'd rather not say.

@@ -1,18 +1,103 @@
+/* source: only the sources are read for class names. Without it Tailwind also
+   reads dist, and a build would depend on the one before it. */
+@import 'tailwindcss' source('../');
+@source not '../**/*.test.ts';
+@import 'tw-animate-css';
+
+/* Every colour of the page is here: the neutral theme of shadcn-svelte, with
+   muted-foreground a shade darker (4.5:1 on grey too), and the five looks of
+   a message. */
 :root {
-  --bg: #f7f7f5; --panel: #ffffff; --card: #fbfbfa; --text: #1d1d1b;
-  --muted: #6b6b66; --line: #deded8; --track: #ececE6; --accent: #2f6fde; --error: #b3261e;
+  color-scheme: light;
+  --radius: 0.625rem;
+  --background: oklch(1 0 0); --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0); --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0); --popover-foreground: var(--foreground);
+  --primary: oklch(0.205 0 0); --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0); --secondary-foreground: var(--foreground);
+  --muted: oklch(0.97 0 0); --muted-foreground: oklch(0.5 0 0);
+  --accent: oklch(0.955 0 0); --accent-foreground: var(--foreground);
+  --destructive: var(--bad);
+  --border: oklch(0.922 0 0); --input: oklch(0.87 0 0); --ring: oklch(0.6 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --good: oklch(0.48 0.12 150); --back: oklch(0.5 0.17 258); --look: oklch(0.51 0.11 70); --bad: oklch(0.52 0.2 27); --way: oklch(0.47 0 0);
+  /* Lightness and chroma of the lanes; their hues are in entities/lane. */
   --lane-l: 0.5; --lane-c: 0.15;
-  color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #161615; --panel: #1f1f1d; --card: #262624; --text: #ebebe6;
-    --muted: #9a9a93; --line: #34342f; --track: #2c2c29; --accent: #7aa7ff; --error: #f2b8b5;
+    color-scheme: dark;
+    --background: oklch(0.145 0 0); --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0); --popover: oklch(0.205 0 0);
+    --primary: oklch(0.922 0 0); --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --muted: oklch(0.269 0 0); --muted-foreground: oklch(0.735 0 0);
+    --accent: oklch(0.269 0 0);
+    --border: oklch(1 0 0 / 12%); --input: oklch(1 0 0 / 20%); --ring: oklch(0.65 0 0);
+    --sidebar: oklch(0.185 0 0);
+    --good: oklch(0.8 0.14 150); --back: oklch(0.77 0.11 255); --look: oklch(0.83 0.13 78); --bad: oklch(0.76 0.13 22); --way: oklch(0.75 0 0);
     --lane-l: 0.8; --lane-c: 0.12;
   }
 }
-body {
-  margin: 0; padding: 1rem; background: var(--bg); color: var(--text);
-  font: 15px/1.45 system-ui, sans-serif;
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px); --radius-lg: var(--radius); --radius-xl: calc(var(--radius) + 4px); --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background); --color-foreground: var(--foreground);
+  --color-card: var(--card); --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-good: var(--good); --color-back: var(--back); --color-look: var(--look); --color-bad: var(--bad); --color-way: var(--way);
 }
-h2 { font-size: 1rem; margin: 0 0 0.6rem; }
+
+/* The states of bits-ui, as shadcn-svelte's own tailwind.css names them; that
+   file comes with the whole command line tool. */
+@custom-variant data-open (&:where([data-state='open']));
+@custom-variant data-closed (&:where([data-state='closed']));
+@custom-variant data-active (&:where([data-state='active']));
+@custom-variant data-horizontal (&:where([data-orientation='horizontal']));
+@custom-variant data-vertical (&:where([data-orientation='vertical']));
+
+/* Where a finger presses: controls are 44 px high there. */
+@custom-variant touch {
+  @media (width < 48rem), (pointer: coarse) { @slot; }
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { scroll-padding-block: 4.5rem 6rem; }
+  body { @apply bg-background text-foreground text-base md:text-sm; overflow-wrap: anywhere; padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+  button:not(:disabled), summary, select { cursor: pointer; }
+  h1 { @apply text-xl font-semibold; }
+  h2 { @apply text-base font-semibold; }
+  h3 { @apply text-sm font-semibold; }
+  :is(summary, a, input[type='checkbox']):focus-visible { @apply ring-ring/50 rounded-sm ring-3 outline-none; }
+  input[type='checkbox'] { accent-color: var(--primary); }
+}
+
+/* What a card, a sign or a word stands for: --tone is its colour. */
+@layer components {
+  .tone-good { --tone: var(--good); }
+  .tone-back { --tone: var(--back); }
+  .tone-look { --tone: var(--look); }
+  .tone-bad, .tone-unsure { --tone: var(--bad); }
+  .tone-way { --tone: var(--way); }
+}
+
+/* A text somebody wrote in markdown. */
+@layer components {
+  .md :is(h1, h2, h3) { @apply mt-3 mb-1 text-sm font-semibold; }
+  .md :is(p, ul, ol, pre, table, blockquote) { @apply my-1.5; }
+  .md ul { @apply list-disc pl-5; }
+  .md ol { @apply list-decimal pl-5; }
+  .md a { @apply underline; }
+  .md pre { @apply bg-muted overflow-x-auto rounded-md p-2; }
+  .md code { @apply font-mono text-[0.9em]; }
+  .md blockquote { @apply border-l-2 pl-3; }
+  .md :is(th, td) { @apply border px-2 py-0.5 text-left; }
+}

@@ -75,7 +75,7 @@ func TestHomeCountsTicketsThatLiveOnlyOnTheirRef(t *testing.T) {
 	if _, err := bobSync.Incoming(); err != nil {
 		t.Fatal(err)
 	}
-	// The case from demo-video: refs, and not a single ticket file.
+	// The case from the video project: refs, and not a single ticket file.
 	if e := describe(bob.Root, catalogue(t), true); e.Err != nil || e.Total != 2 || e.Open != 1 {
 		t.Fatalf("a board with refs and no files: %d open / %d (err %v), want 1 open / 2", e.Open, e.Total, e.Err)
 	}
@@ -169,5 +169,23 @@ func TestHomeShowsAPlaceholderUntilItHasCounted(t *testing.T) {
 	out = stripANSI(h.render())
 	if !strings.Contains(out, "1 open / 1") || strings.Contains(out, "… open") {
 		t.Errorf("after counting, the row does not show the count:\n%s", out)
+	}
+}
+
+// A clone of a shared board without a ticket has no tickets directory; the
+// launcher lists it as an empty board, not as one it cannot read.
+func TestDescribeAClonedBoardWithoutTickets(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".jaira"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".jaira", ".gitattributes"), []byte("tickets/*.md merge=jaira\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, counted := range []bool{false, true} {
+		if e := describe(root, catalogue(t), counted); e.Err != nil || e.Total != 0 {
+			t.Errorf("counted=%v: Err = %v, Total = %d; want an empty board", counted, e.Err, e.Total)
+		}
 	}
 }

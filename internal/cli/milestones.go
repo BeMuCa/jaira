@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -46,11 +48,10 @@ on is named after the ID, and every command takes a milestone as its name, its
 ID or ` + "`<name>-<ID>`" + ` — a name two milestones carry is refused (exit 3) with
 both forms to run it again with.
 
-It is a file rather than a field on each ticket because of what happens at the
-end of a round: the work that did not finish has to appear in the next one, and
-a per-ticket marker means touching every ticket one at a time. Here you open
-the next milestone's file and move the unfinished lines into it — one edit
-instead of twenty.
+It is a file rather than a field on each ticket: one file lists a round's
+tickets and reads in a diff. Work that did not finish stays in the milestone it
+was planned in; nothing moves it on. A finished round is filed with
+'jaira logbook'.
 
 The file is hand-editable and reads in a diff, like a ticket. The file name IS
 the milestone's name — ` + "`jaira milestone rename <old> <new>`" + ` renames it, since
@@ -202,6 +203,9 @@ a milestone on this board, and the arrows may not form a loop.`,
 			}
 			fmt.Fprintf(w, "Milestone %q created with %d ticket(s): %s\n",
 				name, len(ms.Members()), ms.Path(s.Root))
+			if !cmd.Flags().Changed("after") {
+				fmt.Fprintf(w, "It is in the milestone picker (M), not on the roadmap (L): 'jaira milestone set %s --after <a,b>' puts it there; the first milestone has nothing to follow, so '--after \"\"' makes it a swimlane of its own.\n", name)
+			}
 			return nil
 		},
 	}
@@ -235,7 +239,11 @@ func newMilestoneRmCmd() *cobra.Command {
 		Use:   "rm <name> <id>...",
 		Short: "Take tickets out of a milestone",
 		Long: `Removes one line per ticket from the milestone's file, in one write, leaving
-every other line exactly where it was.
+every other line exactly where it was. A line whose ticket no longer exists
+goes the same way, named by its id or handle — also when another ticket
+carries the same handle — and the output says the ticket was missing. A
+ticket file that is there but cannot be read is not missing: rm names the read
+error and leaves its line.
 
 The milestone itself stays standing, even when its last ticket leaves. A
 milestone goes away on command and never on its own — an empty one is still a
@@ -456,13 +464,60 @@ func editMembers(cmd *cobra.Command, args []string, add bool) error {
 	if err != nil {
 		return err
 	}
-	ids, err := resolveAll(s, args[1:])
-	if err != nil {
-		return err
+	// add refuses a name that is no ticket: the line would point at nothing.
+	// rm is the way such a line goes again, so there a name that is no ticket
+	// is matched against the milestone's own lines instead. A ticket that is
+	// there but cannot be read is not gone: rm names the read error.
+	var ids []string
+	type rmName struct{ arg, id string } // id empty: no ticket answers to arg
+	var names []rmName
+	for _, a := range args[1:] {
+		if add {
+			id, err := resolveRef(s, a)
+			if err != nil {
+				return err
+			}
+			ids = append(ids, id)
+			continue
+		}
+		t, _, err := s.LoadAnywhere(a)
+		switch {
+		case err == nil:
+			names = append(names, rmName{a, t.ID})
+		case errors.Is(err, ticket.ErrNotFound) || errors.Is(err, ticket.ErrAmbiguous):
+			names = append(names, rmName{a, ""})
+		default:
+			return unreadableTicket(a, err)
+		}
 	}
 
-	var touched []string
+	var touched, missing []string
 	ms, err := milestone.Edit(s.Root, s, refs, name, func(ms *milestone.Milestone) error {
+		for _, n := range names {
+			// A name whose ticket is no line here may still be the handle of a
+			// line whose own ticket is gone: that line is what rm was asked for.
+			if n.id != "" && ms.Has(n.id) {
+				ids = append(ids, n.id)
+				continue
+			}
+			id, ok := memberNamed(ms, n.arg)
+			if !ok {
+				if n.id != "" {
+					ids = append(ids, n.id) // a ticket, just not in here
+					continue
+				}
+				return fail(ExitValidation, "no_such_ticket",
+					"%q names no ticket here and no single line of milestone %q", n.arg, ms.Name)
+			}
+			gone, err := ticketGone(s, id)
+			if err != nil {
+				return unreadableTicket(ticket.Handle(id), err)
+			}
+			ids = append(ids, id)
+			if gone && !slices.Contains(missing, id) {
+				missing = append(missing, id)
+			}
+		}
 		for _, id := range ids {
 			changed := false
 			if add {
@@ -484,6 +539,9 @@ func editMembers(cmd *cobra.Command, args []string, add bool) error {
 	if g.jsonOut {
 		out := milestoneJSON(ms, s.Root, nil)
 		out["changed"] = strOrEmpty(touched)
+		if len(missing) > 0 {
+			out["missing"] = missing
+		}
 		return emit(w, out)
 	}
 	label := milestoneLabel(s.Root, ms)
@@ -496,7 +554,11 @@ func editMembers(cmd *cobra.Command, args []string, add bool) error {
 		return nil
 	}
 	for _, id := range touched {
-		fmt.Fprintf(w, "%s %s %q\n", ticket.Handle(id), verb, label)
+		note := ""
+		if slices.Contains(missing, id) {
+			note = " (its ticket is missing: no file, no ref, not filed)"
+		}
+		fmt.Fprintf(w, "%s %s %q%s\n", ticket.Handle(id), verb, label, note)
 	}
 	fmt.Fprintf(w, "%s now holds %d ticket(s).\n", label, len(ms.Members()))
 	return nil
@@ -627,10 +689,8 @@ func refuseIfFiled(s *ticket.Store, name, inLogbook string) error {
 // milestone themselves (logbook, restore, fetch); create, add and rm go through
 // milestone.Create and milestone.Edit, which record it. Best effort, see
 // warnIfRecordOnly.
-func recordMilestone(ms *milestone.Milestone) {
-	if err := refs.RecordMilestone(ms.ID, ms.FileName(), ms.Bytes()); err != nil {
-		warnIfRecordOnly(&milestone.RecordError{Name: ms.Name, Err: err})
-	}
+func recordMilestone(ms *milestone.Milestone) error {
+	return refs.RecordMilestone(ms.ID, ms.FileName(), ms.Bytes())
 }
 
 // migrateHeld moves milestone files written before IDs existed to their ID
@@ -638,6 +698,19 @@ func recordMilestone(ms *milestone.Milestone) {
 // milestone outside milestone.Edit and milestone.Create (logbook, restore; a
 // fetch moves them in refs.FetchMilestones). It returns what moved.
 func migrateHeld(s *ticket.Store) ([]string, error) {
+	// First the files that fell behind their refs, as milestone.Edit does:
+	// logbook's gate and restore's write read the file next.
+	if err := refs.CatchUpMilestones(s.Root); err != nil {
+		return nil, err
+	}
+	// One ID in two files is a person's to sort out, not a file for logbook
+	// or restore to pick (8TT890). It refuses after the catch-up, which
+	// clears a stale copy beside a renamed file itself, and before Migrate,
+	// which could move an old-format file a refused restore has to put back.
+	// Migrate makes no pair: it only removes an old file whose ID file is there.
+	if err := milestone.CheckTwinFiles(s.Root); err != nil {
+		return nil, err
+	}
 	res, err := milestone.Migrate(s.Root, refs)
 	err = warnIfRecordOnly(err)
 	reportConflicts(res.Conflicts)
@@ -661,9 +734,9 @@ func migrateMilestones(s *ticket.Store) error {
 	// ref is born with it. No network means no fetch, and the move goes ahead:
 	// the base it records lets the next fetch adopt that edit.
 	if milestone.Pending(s.Root) && refs.FetchRefs() {
-		_, _, _, moved, conflicts, err := fetchMilestones(s)
-		reportMigrated(moved)
-		reportConflicts(conflicts)
+		res, err := fetchMilestones(s)
+		reportMigrated(res.Moved)
+		reportConflicts(res.Conflicts)
 		return err
 	}
 	unlock, err := s.Lock(milestoneLockName)
@@ -734,7 +807,7 @@ func warnIfRecordOnly(err error) error {
 		return err
 	}
 	warnRef(map[string]any{"milestone": re.Name, "error": re.Err.Error()},
-		"jaira: warning: milestone %q was written here but could not be queued for the remote: %v", re.Name, re.Err)
+		"jaira: warning: %s", re.Warning())
 	return nil
 }
 
@@ -773,6 +846,59 @@ func editRefusal(s *ticket.Store, name string, err error, inLogbook string) erro
 	default:
 		return err
 	}
+}
+
+// ticketGone says whether the ticket behind a milestone line is gone: no
+// file, no ref, not filed. A ticket file that is there but cannot be read is
+// not gone; its read error comes back instead. The board's index skips a file
+// whose frontmatter does not parse, so such a file is found by its name, which
+// starts with the id.
+func ticketGone(s *ticket.Store, id string) (bool, error) {
+	_, _, err := s.LoadAnywhere(id)
+	if err == nil {
+		return false, nil
+	}
+	if !errors.Is(err, ticket.ErrNotFound) {
+		return false, err
+	}
+	paths, err := s.Paths()
+	if err != nil {
+		return false, err
+	}
+	for _, p := range paths {
+		if !strings.HasPrefix(filepath.Base(p), id) {
+			continue
+		}
+		if _, err := ticket.LoadHeader(p); err != nil {
+			return false, fmt.Errorf("%s: %w", filepath.Base(p), err)
+		}
+		return false, fmt.Errorf("%s declares no ticket id jaira can read", filepath.Base(p))
+	}
+	return true, nil
+}
+
+// unreadableTicket refuses rm for a name whose ticket file is there but
+// cannot be read: taking its line out as "missing" would say something untrue.
+func unreadableTicket(name string, err error) error {
+	return fail(ExitValidation, "unreadable_ticket",
+		"%q names a ticket jaira cannot read (%v) — fix the file, then run rm again", name, err)
+}
+
+// memberNamed finds the one line of ms that ref names, by full id or by
+// handle, in any case. It is how rm reaches a line whose ticket is gone: the
+// name finds no ticket, or finds another ticket with the same handle that is
+// no line of ms.
+func memberNamed(ms *milestone.Milestone, ref string) (string, bool) {
+	found := ""
+	for _, id := range ms.Members() {
+		if strings.EqualFold(id, ref) || strings.EqualFold(ticket.Handle(id), ref) {
+			if found != "" && found != id {
+				return "", false
+			}
+			found = id
+		}
+	}
+	return found, found != ""
 }
 
 // resolveAll turns handles, prefixes and full ids into full ids, refusing the
@@ -866,4 +992,18 @@ func milestoneKey(raw string) (string, error) {
 func refuseAmbiguous(amb *milestone.AmbiguousError) error {
 	return fail(ExitValidation, "milestone_ambiguous",
 		"%v — nothing was written; run it again with one of them", amb)
+}
+
+// milestonesPath is where a board keeps its milestone files, relative to its root.
+var milestonesPath = filepath.ToSlash(filepath.Join(ticket.DirName, milestone.Subdir))
+
+// trackedMilestonesMessage is what update and validate say about
+// milestone files somebody committed.
+var trackedMilestonesMessage = "milestone files are committed under " + milestonesPath + "/: they travel on their refs, and a committed copy only adds commits and merge conflicts; " +
+	"take them out of git with: git rm -r --cached " + milestonesPath + " && git commit -m \"stop committing jaira milestones\""
+
+// milestonesTracked reports whether git tracks a file under the board's
+// milestone directory.
+func milestonesTracked(root string) bool {
+	return (&gitrepo.Repo{Dir: root}).Tracks(milestonesPath)
 }

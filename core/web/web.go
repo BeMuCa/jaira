@@ -15,20 +15,19 @@
 package web
 
 import (
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
+	"log"
 	"net"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
-)
 
-//go:embed all:ui/dist
-var distFS embed.FS
+	"github.com/BeMuCa/jaira/core/phone"
+)
 
 // Ticket is one card on the page.
 type Ticket struct {
@@ -40,6 +39,9 @@ type Ticket struct {
 	// Direct is false for a ticket that belongs to an epic only because it
 	// follows, or is a child of, one of its members.
 	Direct bool `json:"direct"`
+	// Via is, for a ticket that is not Direct, the id of the member it is
+	// counted through: the line that would have to go to take it out.
+	Via string `json:"via,omitzero"`
 	// Place is where the ticket lies: board, ref, logbook or archive. A
 	// filed ticket is shown, never dragged.
 	Place string `json:"place"`
@@ -56,6 +58,11 @@ type Ticket struct {
 	FiledAt time.Time `json:"filed_at,omitzero"`
 	// Rejected is the kind of no, for a ticket 'jaira reject' archived.
 	Rejected string `json:"rejected,omitzero"`
+	// RejectedWhy is the reason 'jaira reject' gave, shown on the card.
+	RejectedWhy string `json:"rejected_why,omitzero"`
+	// BehindRef says the ticket file in this checkout is older than the
+	// ticket's ref, and what the page shows is the ref.
+	BehindRef bool `json:"behind_ref,omitzero"`
 }
 
 // Rejection is why nobody will do a ticket, as 'jaira reject' wrote it.
@@ -66,14 +73,59 @@ type Rejection struct {
 	At   time.Time `json:"at,omitzero"`
 }
 
-// Epic is one function of the product with its progress.
+// Epic is one function of the product with its progress. Body is its
+// markdown text as the file has it, for the editor; Text is the same as a
+// person reads it, without the heading that repeats the title and without
+// comments, for the page.
 type Epic struct {
-	Name        string   `json:"name"`
-	Title       string   `json:"title"`
-	Description string   `json:"description"`
-	Done        int      `json:"done"`
-	Total       int      `json:"total"`
-	Tickets     []Ticket `json:"tickets"`
+	Name        string `json:"name"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Body        string `json:"body"`
+	Text        string `json:"text"`
+	Done        int    `json:"done"`
+	// Signoff counts the tickets waiting in the signoff lane for a person to
+	// accept them; they are not in Done.
+	Signoff int      `json:"signoff"`
+	Total   int      `json:"total"`
+	Tickets []Ticket `json:"tickets"`
+	// Closed is an epic 'jaira epic close' closed: it takes a ticket only
+	// with force, and the page hides it unless asked to show it.
+	Closed bool `json:"closed"`
+	// External are the keys of the tasks in another system the epic stands
+	// for. Link is the URL when it is one the page may open, empty when the
+	// file carries none or something else.
+	External []External `json:"external"`
+}
+
+// External is one key of a task in another system, as the epic carries it.
+type External struct {
+	Key  string `json:"key"`
+	URL  string `json:"url"`
+	Link string `json:"link,omitzero"`
+}
+
+// EpicFields are what a person writes about an epic.
+type EpicFields struct {
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Body        string `json:"body"`
+}
+
+// EpicEdit rewrites an epic: a nil field stays as it is. Base is what the
+// editor read; a field it changes that somebody else changed since is
+// refused with ErrConflict, and nothing is written.
+type EpicEdit struct {
+	Title       *string     `json:"title"`
+	Description *string     `json:"description"`
+	Body        *string     `json:"body"`
+	Base        *EpicFields `json:"base"`
+	// AddExternal puts keys on the epic or relinks one it carries, each
+	// "<KEY> [<URL>]"; DropExternal takes keys off. The editor sends what
+	// changed against what it read, so two editors adding a key each both
+	// keep theirs.
+	AddExternal  []string `json:"add_external"`
+	DropExternal []string `json:"drop_external"`
 }
 
 // Lane is one lane of the board, in the board's order. Kind is what the
@@ -119,6 +171,8 @@ type TicketDetail struct {
 	Notes   []Note  `json:"notes"`
 	// Rejected is nil for a ticket that was never rejected.
 	Rejected *Rejection `json:"rejected,omitempty"`
+	// BehindRef: as on Ticket.
+	BehindRef bool `json:"behind_ref,omitzero"`
 }
 
 // Source is where the page's data comes from and where a change goes.
@@ -132,11 +186,19 @@ type Source interface {
 	Unassigned(all bool) ([]Ticket, error)
 	Ticket(id string) (TicketDetail, error)
 	Lanes() ([]Lane, error)
+	// Waiting is what waits for the person this command runs as.
+	Waiting() (Waiting, error)
 	CreateEpic(name, title, description string) error
+	SetEpic(name string, edit EpicEdit) error
 	// Assign puts a ticket into epic; with from set it takes it out of that
-	// epic as well, which is a move.
-	Assign(epic, from, ticketID string) error
+	// epic as well, which is a move. A closed epic refuses it with
+	// ErrConflict unless force is set, and stays closed when it is.
+	Assign(epic, from, ticketID string, force bool) error
 	Unassign(epic, ticketID string) error
+	// SetClosed closes an epic or opens it again. Closing one that still
+	// counts an unfinished ticket is refused with ErrConflict unless force
+	// is set.
+	SetClosed(epic string, closed, force bool) error
 }
 
 // Sync is what the page says about the last round trip to the remote.
@@ -145,15 +207,29 @@ type Sync struct {
 	FetchError string    `json:"fetch_error,omitzero"`
 	LastPush   time.Time `json:"last_push,omitzero"`
 	PushError  string    `json:"push_error,omitzero"`
+	// Refused are the writes somebody else beat, a line each with what to do.
+	Refused []string `json:"refused,omitempty"`
 }
 
-// Server serves the API and the embedded page.
+// Server serves the API of one project; a Hub puts the page in front of it.
 type Server struct {
 	Source Source
 	// Fetch brings the remote's refs into this clone; Push sends what Assign
 	// queued. Either may be nil on a board with no remote.
 	Fetch func() error
 	Push  func() error
+	// Refused lists the writes the remote refused that nobody has dealt with;
+	// nil on a board with no remote. Asked for with every sync record.
+	Refused func() []string
+	// AllowHost is one more host name GET requests may name, for a private
+	// proxy on this machine that passes the page on. It never writes. Empty:
+	// loopback only.
+	AllowHost string
+	// Phones are the phones that may decide under AllowHost; nil for none.
+	Phones *phone.Store
+	// Log records every error answer, failed fetch or push, and panic, with
+	// its time and cause. nil records nothing.
+	Log *log.Logger
 
 	mu   sync.Mutex
 	sync Sync
@@ -165,8 +241,12 @@ type Server struct {
 // SyncState returns a copy of the sync record.
 func (s *Server) SyncState() Sync {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.sync
+	st := s.sync
+	s.mu.Unlock()
+	if s.Refused != nil {
+		st.Refused = s.Refused()
+	}
+	return st
 }
 
 // FetchNow runs one fetch and records its outcome. It is what the background
@@ -175,7 +255,10 @@ func (s *Server) FetchNow() {
 	if s.Fetch == nil {
 		return
 	}
-	err := s.Fetch()
+	err := recovered(s.Fetch)
+	if err != nil {
+		s.logf("fetch failed: %v", err)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sync.LastFetch = time.Now()
@@ -188,7 +271,10 @@ func (s *Server) pushNow() error {
 	}
 	s.pushing.Lock()
 	defer s.pushing.Unlock()
-	err := s.Push()
+	err := recovered(s.Push)
+	if err != nil {
+		s.logf("push failed: %v", err)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sync.LastPush = time.Now()
@@ -196,9 +282,10 @@ func (s *Server) pushNow() error {
 	return err
 }
 
-// Loop fetches every interval until stop is closed. The first fetch runs at
-// once, so the page opened right after the command shows today's state.
-func (s *Server) Loop(every time.Duration, stop <-chan struct{}) {
+// Loop fetches every interval until stop is closed, but skips one that due says
+// is not needed yet, by when the last fetch was. The first fetch runs at once,
+// so the page opened right after the command shows today's state.
+func (s *Server) Loop(every time.Duration, due func(last time.Time) bool, stop <-chan struct{}) {
 	s.FetchNow()
 	t := time.NewTicker(every)
 	defer t.Stop()
@@ -207,7 +294,12 @@ func (s *Server) Loop(every time.Duration, stop <-chan struct{}) {
 		case <-stop:
 			return
 		case <-t.C:
-			s.FetchNow()
+			s.mu.Lock()
+			last := s.sync.LastFetch
+			s.mu.Unlock()
+			if due(last) {
+				s.FetchNow()
+			}
 		}
 	}
 }
@@ -219,14 +311,16 @@ func errText(err error) string {
 	return err.Error()
 }
 
-// Handler returns the routes: the JSON API under /api/ and the page for
-// everything else.
+// Handler returns the routes of the JSON API under /api/.
 //
 // Every request must name a loopback host. Binding to 127.0.0.1 keeps other
 // machines out, but not a web page in the same browser: through DNS
 // rebinding a foreign site can reach a port on loopback under its own host
 // name. Checking Host refuses that, and checking Origin on writes refuses a
-// cross-site form post.
+// cross-site form post. AllowHost widens the first check by exactly one name,
+// and for reading only: whoever reaches the proxy in front of it is not known
+// here, so nothing that comes through it may write — but for what a phone
+// proves by a signature or a one-time code (signedPaths).
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/epics", s.handleEpics)
@@ -234,32 +328,90 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/tickets/{id}", s.handleTicket)
 	mux.HandleFunc("GET /api/lanes", s.handleLanes)
 	mux.HandleFunc("POST /api/epics", s.handleCreateEpic)
+	mux.HandleFunc("PATCH /api/epics/{name}", s.handleSetEpic)
 	mux.HandleFunc("POST /api/epics/{name}/tickets", s.handleAssign)
 	mux.HandleFunc("DELETE /api/epics/{name}/tickets/{id}", s.handleUnassign)
+	mux.HandleFunc("POST /api/epics/{name}/close", s.handleClose)
+	mux.HandleFunc("POST /api/epics/{name}/reopen", s.handleReopen)
 	mux.HandleFunc("GET /api/sync", s.handleSync)
-	dist, err := fs.Sub(distFS, "ui/dist")
-	if err != nil {
-		panic(err)
-	}
-	mux.Handle("GET /", http.FileServerFS(dist))
-	return guard(mux)
+	mux.HandleFunc("GET /api/waiting", s.handleWaiting)
+	mux.HandleFunc("GET /api/phone", s.handlePhone)
+	mux.HandleFunc("POST /api/phone/code", s.handlePhoneCode)
+	mux.HandleFunc("POST /api/phone", s.handleRegisterPhone)
+	mux.HandleFunc("POST /api/decisions", s.handleDecide)
+	mux.HandleFunc("POST /api/asks", s.handleAsk)
+	mux.HandleFunc("POST /api/asks/answers", s.handleAnswers)
+	return s.logged(s.guard(mux))
 }
 
-func guard(next http.Handler) http.Handler {
+func (s *Server) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reads := r.Method == http.MethodGet || r.Method == http.MethodHead
 		if !loopbackHost(r.Host) {
-			http.Error(w, "jaira web answers only on 127.0.0.1", http.StatusForbidden)
-			return
+			if !s.allowedHost(r.Host) {
+				http.Error(w, "jaira web answers only on 127.0.0.1", http.StatusForbidden)
+				return
+			}
+			if !reads && !signedPaths[r.URL.Path] {
+				writeError(w, http.StatusForbidden, errReadOnlyHost)
+				return
+			}
 		}
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		if !reads && signedPaths[r.URL.Path] {
+			if s.Phones == nil || !phone.OriginOf(r.Header.Get("Origin"), s.AllowHost) {
+				writeError(w, http.StatusForbidden, errPhoneOnly)
+				return
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		} else if !reads {
 			if o := r.Header.Get("Origin"); o != "" && !loopbackHost(strings.TrimPrefix(strings.TrimPrefix(o, "http://"), "https://")) {
 				http.Error(w, "cross-origin write refused", http.StatusForbidden)
+				return
+			}
+			// A proxy may put its upstream's name, 127.0.0.1, into Host. What
+			// it adds beside it still says the request came through one.
+			if s.AllowHost != "" && proxied(r) {
+				writeError(w, http.StatusForbidden, errReadOnlyHost)
 				return
 			}
 		}
 		next.ServeHTTP(w, r)
 	})
 }
+
+var errReadOnlyHost = errors.New("this address only reads; change the board where 'jaira web' runs")
+
+func proxied(r *http.Request) bool {
+	for _, h := range []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Real-Ip"} {
+		if r.Header.Get(h) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Server) allowedHost(hostport string) bool {
+	host, _, err := net.SplitHostPort(hostport)
+	if err != nil {
+		host = hostport
+	}
+	return s.AllowHost != "" && strings.EqualFold(strings.TrimSuffix(host, "."), s.AllowHost)
+}
+
+// ParseAllowHost checks the name for Server.AllowHost: a bare host name or IP
+// address, without scheme, port, path or wildcard.
+func ParseAllowHost(raw string) (string, error) {
+	name := strings.TrimSuffix(raw, ".")
+	if ip := net.ParseIP(name); ip != nil && ip.To4() != nil {
+		return name, nil
+	}
+	if !hostNameRe.MatchString(name) {
+		return "", fmt.Errorf("%q is no host name: want one name like board.example.ts.net, without http://, port, path or *", raw)
+	}
+	return name, nil
+}
+
+var hostNameRe = regexp.MustCompile(`^(?i)[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$`)
 
 func loopbackHost(hostport string) bool {
 	host, _, err := net.SplitHostPort(hostport)
@@ -365,16 +517,46 @@ func (s *Server) handleCreateEpic(w http.ResponseWriter, r *http.Request) {
 	s.write(w, s.Source.CreateEpic(body.Name, body.Title, body.Description))
 }
 
-func (s *Server) handleAssign(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		ID   string `json:"id"`
-		From string `json:"from"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.ID == "" {
-		writeError(w, http.StatusBadRequest, fmt.Errorf(`want {"id": "<ticket id>", "from": "<epic it leaves, if any>"}`))
+func (s *Server) handleSetEpic(w http.ResponseWriter, r *http.Request) {
+	var edit EpicEdit
+	if err := json.NewDecoder(r.Body).Decode(&edit); err != nil ||
+		edit.Title == nil && edit.Description == nil && edit.Body == nil && len(edit.AddExternal) == 0 && len(edit.DropExternal) == 0 {
+		writeError(w, http.StatusBadRequest, fmt.Errorf(`want {"title": ..., "description": ..., "body": ..., "add_external": [...], "drop_external": [...], "base": <what the editor read>}`))
 		return
 	}
-	s.write(w, s.Source.Assign(r.PathValue("name"), body.From, body.ID))
+	s.write(w, s.Source.SetEpic(r.PathValue("name"), edit))
+}
+
+func (s *Server) handleAssign(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID    string `json:"id"`
+		From  string `json:"from"`
+		Force bool   `json:"force"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.ID == "" {
+		writeError(w, http.StatusBadRequest, fmt.Errorf(`want {"id": "<ticket id>", "from": "<epic it leaves, if any>", "force": <true into a closed epic>}`))
+		return
+	}
+	s.write(w, s.Source.Assign(r.PathValue("name"), body.From, body.ID, body.Force))
+}
+
+// handleClose closes an epic. The body is optional: {"force": true} closes
+// one that still counts unfinished tickets.
+func (s *Server) handleClose(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Force bool `json:"force"`
+	}
+	if r.ContentLength != 0 {
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeError(w, http.StatusBadRequest, fmt.Errorf(`want {"force": <true to close with unfinished tickets>} or no body`))
+			return
+		}
+	}
+	s.write(w, s.Source.SetClosed(r.PathValue("name"), true, body.Force))
+}
+
+func (s *Server) handleReopen(w http.ResponseWriter, r *http.Request) {
+	s.write(w, s.Source.SetClosed(r.PathValue("name"), false, false))
 }
 
 func (s *Server) handleUnassign(w http.ResponseWriter, r *http.Request) {

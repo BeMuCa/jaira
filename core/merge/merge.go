@@ -20,6 +20,7 @@ package merge
 import (
 	"bytes"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -130,6 +131,10 @@ func Merge(base, ours, theirs []byte, lanes *lane.Set) (*Result, error) {
 
 	for _, key := range unionKeys(bd, od, td) {
 		switch {
+		case key == ticket.FieldApproved:
+			if err := mergeApproved(bd, od, td, theirsIsNewer); err != nil {
+				return nil, err
+			}
 		case listFields[key]:
 			if err := mergeList(key, bd, od, td, res); err != nil {
 				return nil, err
@@ -153,7 +158,7 @@ func Merge(base, ours, theirs []byte, lanes *lane.Set) (*Result, error) {
 		case key == ticket.FieldExternal:
 			// Never interpreted, so never merged: whichever side changed it wins,
 			// and if both did it is a conflict the tool has no basis to resolve.
-			if err := mergeOpaque(key, bd, od, td, res, theirsIsNewer); err != nil {
+			if err := mergeOpaque(key, bd, od, td, res); err != nil {
 				return nil, err
 			}
 		default:
@@ -273,49 +278,22 @@ func mergeScalar(key string, bd, od, td *ticket.Doc, res *Result, theirsIsNewer 
 	return nil
 }
 
-func mergeOpaque(key string, bd, od, td *ticket.Doc, res *Result, theirsIsNewer bool) error {
-	// Opaque blocks are compared as raw text since their shape is unknown.
-	b, o, t := rawBlock(bd, key), rawBlock(od, key), rawBlock(td, key)
+func mergeOpaque(key string, bd, od, td *ticket.Doc, res *Result) error {
+	// Compared as written, since jaira does not know the value's shape. A
+	// change on one side wins; a change on both is a conflict, because jaira
+	// has no basis to choose between two values it never interprets.
+	b, o, t := bd.Entry(key), od.Entry(key), td.Entry(key)
 	if o == t || t == b {
 		return nil
 	}
 	if o == b {
-		res.Conflicts = append(res.Conflicts, Conflict{
-			Field: key, Ours: o, Theirs: t, Base: b,
-		})
-		res.Notes = append(res.Notes,
-			key+": changed on the other side only, but jaira cannot rewrite an opaque block safely")
+		if err := od.SetEntry(key, t); err != nil {
+			res.Conflicts = append(res.Conflicts, Conflict{Field: key, Ours: o, Theirs: t, Base: b})
+		}
 		return nil
 	}
 	res.Conflicts = append(res.Conflicts, Conflict{Field: key, Ours: o, Theirs: t, Base: b})
 	return nil
-}
-
-// rawBlock extracts the text of a nested block so it can be compared without
-// being interpreted.
-func rawBlock(d *ticket.Doc, key string) string {
-	fm := d.Frontmatter()
-	lines := strings.Split(fm, "\n")
-	start := -1
-	for i, l := range lines {
-		if strings.HasPrefix(l, key+":") {
-			start = i
-			break
-		}
-	}
-	if start < 0 {
-		return ""
-	}
-	end := start + 1
-	for end < len(lines) {
-		l := lines[end]
-		if l == "" || strings.HasPrefix(l, " ") || strings.HasPrefix(l, "\t") || strings.HasPrefix(l, "-") {
-			end++
-			continue
-		}
-		break
-	}
-	return strings.Join(lines[start:end], "\n")
 }
 
 func mergeList(key string, bd, od, td *ticket.Doc, res *Result) error {
@@ -357,6 +335,41 @@ func mergeList(key string, bd, od, td *ticket.Doc, res *Result) error {
 		res.Notes = append(res.Notes, fmt.Sprintf("%s: unioned, adding %s", key, strings.Join(added, ", ")))
 	}
 	return od.SetList(key, out)
+}
+
+// mergeApproved merges the approvals a requires-approval gate reads. Unlike
+// mergeList it honours a removal made on one side alone: a send-back takes
+// an approval off, and the union would bring it back on the next merge,
+// letting a ticket into a lane whose approval was withdrawn. An entry
+// either side added stays, so a person's approval made on the other side is
+// never lost. Merged as a scalar, one side's list would win whole.
+func mergeApproved(bd, od, td *ticket.Doc, theirsIsNewer bool) error {
+	o, _ := od.List(ticket.FieldApproved)
+	t, _ := td.List(ticket.FieldApproved)
+	b, _ := bd.List(ticket.FieldApproved)
+	// The newer side first: where both approved the same lane, one approval
+	// per lane stands, as ticket.WithApproval keeps it, and it is the newer.
+	first, second := o, t
+	if theirsIsNewer {
+		first, second = t, o
+	}
+	out := []string{}
+	for _, v := range append(append([]string{}, first...), second...) {
+		if contains(out, v) || contains(b, v) && (!contains(o, v) || !contains(t, v)) {
+			continue
+		}
+		if l := ticket.ApprovalLane(v); l != "" && slices.ContainsFunc(out, func(x string) bool { return ticket.ApprovalLane(x) == l }) {
+			continue
+		}
+		out = append(out, v)
+	}
+	if equal(out, o) {
+		return nil
+	}
+	if len(out) == 0 {
+		return od.Remove(ticket.FieldApproved)
+	}
+	return od.SetList(ticket.FieldApproved, out)
 }
 
 // mergeStatus resolves a lane collision by progress rather than by recency.
