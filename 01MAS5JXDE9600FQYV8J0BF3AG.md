@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T13:20:52Z
+updated-at: 2026-12-26T13:39:38Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -54,3 +54,9 @@ executed-by: opus-5-6 medium
 - **2026-12-26 13:17 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
 - **2026-12-26 13:20 · Sascha** — decision (worker 2026-12-26): one command group `jaira worker start|ls|logs|stop`. `start` runs the spawn.sh compiled into the binary, so trust dialog, room limit, permission mode, parent session, port offset stay in one place and nothing is lost; spawn.sh is not rewritten in Go. The starter is a small adapter script beside herdr-hc.sh (claude-bg.sh) that answers the same tab/pane calls. Record of what jaira started: the existing jaira/panes/ file in the git common directory, now with since= and herdr=claude-bg.
 - **2026-12-26 13:20 · Sascha** — measured, claude 2.1.358: `claude --bg` in a folder nobody trusted exits 1 with "Workspace not trusted. Run claude in <dir> once", starts nothing - so jaira only passes that on. It prints an 8-hex id = first 8 of the session id. `claude agents --json --all` carries id, name, status, state. After `claude stop` `claude logs` says session not found, rc 1. A background session INHERITS HC_TERMINAL_ID of whoever started it: a script that trusts it (close-tab.sh) would act on the starter's own tab.
+- **2026-12-26 13:39 · Sascha** — question for the teamlead: DoD 6 wants a real worker without Herdr to carry a small ticket to signoff. Which ticket may it take?
+1) W5F31W - show --for-lane says at a person's lane that an agent cannot leave it (Recommended): one DoD item, output text only, real work that is wanted anyway
+2) D4ETTS - the outdated agent block reports itself where work happens: one DoD item, touches more places
+3) another ticket you name
+4) a throwaway ticket in a scratch repository: a person first has to run claude there once and trust the folder
+Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 need no person. The run costs one worker plus one review.
