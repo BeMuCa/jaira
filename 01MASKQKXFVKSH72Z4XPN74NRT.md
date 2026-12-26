@@ -1,7 +1,7 @@
 ---
 id: 01MASKQKXFVKSH72Z4XPN74NRT
 title: Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
-status: testing
+status: review
 ready: true
 creator: Sascha
 goal: "Ein Ticket bleibt heil, egal mit welchen Zeilenenden ein Text hereinkommt."
@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T18:06:20Z
+updated-at: 2026-12-26T18:06:25Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1081171
@@ -110,3 +110,4 @@ review-check: |-
 - **2026-12-26 17:58 · Sascha** — bughunt: done at 808f2b8b6 - 2 findings (1 change, 1 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/release/notes/N74NRT.md core/ticket/body.go core/ticket/checklist.go core/ticket/frontmatter.go core/ticket/lineends_test.go core/ticket/schema.go internal/cli/lineends_test.go
 - **2026-12-26 17:58 · Sascha** — testing: note: edge: a hand-written 'goal: one<CR><space>' with no comment keeps a space at the line end and so runs into A1TDTY at the next write of that field; fix: A1TDTY, or drop rest in repairCR when nothing follows (core/ticket/frontmatter.go)
 - **2026-12-26 17:58 · Sascha** — waiting: affected tests since 17:58
+- **2026-12-26 18:06 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
