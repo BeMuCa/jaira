@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:31:40Z
+updated-at: 2026-12-26T15:36:09Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -37,7 +37,8 @@ question: ""
 
 ## Definition of Done
 
-- [ ] jaira legt je Rechner einen Schluessel an, der geheime Teil bleibt mit Rechten 0600 unter ~/.jaira; der oeffentliche steht in der Personenliste auf dem Ref; Test
+- [x] jaira legt je Rechner einen Schluessel an, der geheime Teil bleibt mit Rechten 0600 unter ~/.jaira; der oeffentliche steht in der Personenliste auf dem Ref; Test
+  proof: core/inbox/keys.go ensureMachine, core/inbox/trust.go publishKey; TestTheCopyIsPrivateSearchableAndDeletedOnlyByHand (0600), TestTheKeyIsPublishedOnceWhereRefsAreShared
 - [ ] Nur die Rechner des Empfaengers und des Absenders koennen den Text lesen; Test liest den Ref mit einem fremden Schluessel
 - [ ] Ohne Schluessel des Empfaengers wird nicht gesendet, mit klarer Meldung; Klartext gelangt nie auf einen Ref; Test
 - [ ] Eine gefaelschte oder veraenderte Nachricht wird als solche gezeigt und nie beantwortet; ein neuer Schluessel einer bekannten Person gibt eine Warnung; Test
