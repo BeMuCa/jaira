@@ -88,6 +88,12 @@ const (
 	// day ninety.
 	FieldBlockedReason = "blocked-reason"
 
+	// FieldParkedFrom is the lane a ticket was in when it was parked. Parking
+	// returns work to the lane it left, and a gate judging the move out of the
+	// parking lane needs to know which lane that was: without it a ticket could
+	// walk around a lane's receipt by going through blocked.
+	FieldParkedFrom = "parked-from"
+
 	// FieldReviewVerdict is the reviewer's conclusion, kept separate from
 	// outcome-resolves. The implementer writes what it believes it achieved and
 	// the reviewer judges the diff; storing both in one field destroys the pair
