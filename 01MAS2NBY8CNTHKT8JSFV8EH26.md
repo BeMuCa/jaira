@@ -1,7 +1,7 @@
 ---
 id: 01MAS2NBY8CNTHKT8JSFV8EH26
 title: "Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "Nach Stunden Pause steht der Stand sofort bereit: die Person und der Teamlead lesen ihn, statt dass der Teamlead alles neu zusammensucht."
@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:13:45Z
+updated-at: 2026-12-26T12:14:54Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -102,3 +102,4 @@ Vor dem Uebernehmen pruefen: die Quellen in der Notiz davor stammen aus Sucherge
 core/journal/journal.go key() has one caller, factKey(), and both carry a rule per kind - make it one function
 internal/cli/journal.go the --background flag is held in a variable called quiet - call it background
 - **2026-12-26 12:13 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:14 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
