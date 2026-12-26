@@ -1,7 +1,7 @@
 ---
 id: 01MASKQTK340K2E1SXJ0ZRAAR3
 title: "jaira web: ein Ticket vom Handy oder ueber Tailscale anlegen, mit Face ID unterschrieben"
-status: review
+status: signoff
 ready: true
 creator: Sascha
 goal: "Alex legt unterwegs am iPhone ein Ticket an, ohne Terminal und ohne den Teamlead."
@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T18:00:11Z
+updated-at: 2026-12-26T18:00:16Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1124295
@@ -45,6 +45,7 @@ review-verdict-gaps: |-
   note: limit: two tabs typing in the same second: the last letter typed wins
 review-check: "1. cd ~/projects/.worktrees/jaira-zraar3 && N=\"$(tailscale status --json | jaira json get Self.DNSName)\" && go run ./cmd/jaira web --no-open --port 7421 --allow-host \"${N%.}\"  2. on the registered iPhone open https://<that name>:8443/ (tailscale serve already passes 8443 on to 7421), then Board, tab New ticket: the form shows, with the button \"Unlock with Face ID to create\"  3. type a title and reload the page: the title is still there  4. unlock with Face ID, fill in the rest and press Create ticket: the page says \"<ID> is created and sent.\" and the form is empty (this is a real ticket on the board; this step is DoD 5)  5. press Open <ID> and choose another assignee: \"Saved.\" appears  6. on the computer run jaira show <ID>: goal, context, definition of done and the new assignee are what you typed"
 stop-after-fix: "true"
+given-back: 0 before round 5
 ---
 
 # jaira web: ein Ticket vom Handy oder ueber Tailscale anlegen, mit Face ID unterschrieben
@@ -118,3 +119,4 @@ core/web/phone.go:18 errPhoneOnly sagt 'decides about tickets', der Pfad schreib
 - **2026-12-26 17:57 · Sascha** — waiting: fresh review of the fix (run-lane.sh) since 17:57
 - **2026-12-26 18:00 · Sascha** — review: delta f25a5293e..4d07cdab4, both fix-now points fixed: 1) NewTicketForm.svelte fit() runs only while not busy and again after the send; 2) AssigneeSelect.svelte keeps the load error in unread and empties it after a good load. Green: core/phone, core/web, core/release, wintrap, role test, 157 UI tests; a rebuild gives core/web/ui/dist byte for byte. AGENTS.md and CLAUDE.md in the worktree are the older installed jaira's rewrite: do not commit them.
 - **2026-12-26 18:00 · Sascha** — review: done at 4d07cdab4
+- **2026-12-26 18:00 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
