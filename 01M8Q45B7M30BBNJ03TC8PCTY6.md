@@ -21,11 +21,12 @@ related:
   - 01M8Q25SYR3VMVA095G5T6P2AV
 follows: 01M8N2J01TWTRC731TWMDGGQ8Q
 commits:
+  - eea00d16c070b659e21b64a23ee5c00b0704c6bb
   - 17cff629a7ea20db6d85daa7b12a8001a86a6040
   - 35b7597d1510848d1adb49e0732a63ac292d000f
 created-at: 2026-11-30T21:00:51Z
-updated-at: 2026-12-22T19:58:10Z
-updated-by: Sascha
+updated-at: 2026-12-26T16:11:42Z
+updated-by: Berk
 claimed-by: 8pcty6-worker
 claimed-at: 2026-11-30T21:04:08Z
 outcome-what: "Under z every empty lane is again its own thin strip with its full name (4QMKAF fold reverted in internal/tui/view.go, lanefold_test.go removed); when every lane would be thin (a filter with no hits) the cursor lane stays full."
