@@ -1,0 +1,77 @@
+---
+id: 01MAS2NBY8CNTHKT8JSFV8EH26
+title: "Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt"
+status: in-progress
+ready: true
+creator: Sascha
+goal: "Nach Stunden Pause steht der Stand sofort bereit: die Person und der Teamlead lesen ihn, statt dass der Teamlead alles neu zusammensucht."
+context: |-
+  Heute sucht der Teamlead nach einer Pause alles neu zusammen, wenn die Person fragt 'was hast du gemacht, wo stehst du?'.
+  Folge: Die Antwort dauert, kostet Tokens und faellt jedes Mal anders aus.
+  Ausloeser: Alex am 26.12.2026.
+  Was es schon gibt: Notizen und report:-Zeilen je Ticket, 'jaira resume', ~/.jaira/questions fuer offene Fragen, die Reports des Cockpits. Nirgends steht in einfachen Worten der Stand ueber alle Tickets.
+  Vorschlag, von Alex angenommen: ein Journal je Projekt.
+  - Fakten schreibt jaira selbst, ohne Modell: Lane-Wechsel, gemergter PR, Release.
+  - Der Teamlead ergaenzt eine Zeile, wenn etwas fertig, entschieden oder haengen geblieben ist, dazu 'jetzt' und 'als Naechstes'.
+  Ablage: auf dem Rechner unter ~/.jaira, nicht in git und nicht auf refs/jaira. Ein Board kann oeffentlich sein, das Journal ist privat.
+  Vor dem Bauen klaeren: Woher kommen Wechsel, die ein anderer Rechner geschrieben hat? jaira speichert keine Zeit je Lane-Wechsel.
+definition-of-done: "Ein Befehl schreibt eine Zeile mit Zeit, Art (fertig, entschieden, haengt, jetzt, als Naechstes) und Ticketnummer ins Journal des Projekts; alle Worktrees eines Repositorys teilen sich eines; Test"
+tags:
+  - roles
+  - cli
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-26T11:44:31Z
+updated-at: 2026-12-26T11:55:11Z
+assignee: "Sascha"
+updated-by: Sascha
+claimed-by: NVV6MG-335363
+claimed-at: 2026-12-26T11:51:56Z
+executed-by: opus-5-6 medium
+---
+
+# Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt
+
+## Definition of Done
+
+- [ ] Ein Befehl schreibt eine Zeile mit Zeit, Art (fertig, entschieden, haengt, jetzt, als Naechstes) und Ticketnummer ins Journal des Projekts; alle Worktrees eines Repositorys teilen sich eines; Test
+- [ ] Ein Befehl liest das Journal seit einem Zeitpunkt, als Text und mit --json; Test
+- [ ] Lane-Wechsel, gemergte PRs und Releases stehen ohne Zutun eines Modells darin; Test (decision Alex 2026-12-26)
+- [ ] Das Journal liegt nur unter ~/.jaira, nie in git oder auf einem Ref; Test (decision Alex 2026-12-26)
+- [ ] Rolle jaira-teamlead: schreibt die Zeile nach jedem Schritt; auf die Frage nach dem Stand liest sie zuerst das Journal und prueft nur nach, was sich geaendert haben kann
+- [ ] Release-Notiz unter core/release/notes/<ID>.md
+- [ ] Neben dem Journal gibt es eine kurze Zusammenfassung, die der Teamlead umschreiben darf, damit sie sich gut liest; das Journal selbst wird nur ergaenzt; Test (decision Alex 2026-12-26)
+- [ ] Das Umschreiben kostet wenig Tokens: der Teamlead liest dafuer nur die alte Zusammenfassung und die Journalzeilen seither, und nur wenn es neue gibt; Test (decision Alex 2026-12-26)
+- [ ] Die Zusammenfassung hat diese Form, zusammen hoechstens 120 Woerter ohne Fachwoerter: zuerst ein Wort zur Lage (Arbeite / Wartet auf dich / Haengt) und ein Satz; Fertig mit hoechstens 5 Zeilen, je Uhrzeit und Ergebnis; Von dir gebraucht; Als Naechstes, mit 'wenn ja, dann ..., wenn nein, dann ...'. Der Befehl lehnt Laengeres ab; Test (decision Alex 2026-12-26)
+- [ ] Ein ADR in docs/adr/ haelt die Entscheidung fest und sagt, wovon wir weggegangen sind und warum, samt der verworfenen Wege und der Quellen aus der Notiz (decision Alex 2026-12-26)
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+- **2026-12-26 11:45 · Sascha** — Recherche 2026-12-26 (Suchergebnisse, die Quellen nicht im Volltext gelesen), wie man so etwas schreibt. Vorschlag fuer die Schreibregel, von Alex noch nicht bestaetigt:
+- BLUF (Militaer): das Ergebnis oder die noetige Entscheidung steht im ersten Satz. https://en.wikipedia.org/wiki/BLUF_(communication)
+- I-PASS (Schichtuebergabe in Kliniken, von den Uebergabe-Verfahren am besten belegt): ein Wort zur Lage, kurzer Stand, Aufgabenliste, 'wenn X, dann Y'. https://www.ncbi.nlm.nih.gov/books/NBK613742/
+- Google SRE, Incident-Dokument: ein lebendes Dokument, das Wichtigste oben, laufend aktualisiert. https://sre.google/sre-book/incident-response/
+- Keep a Changelog: fuer Menschen, automatische Eintraege sind nur ein Entwurf. https://keepachangelog.com/en/2.0.0/
+- Anthropic, lange laufende Agenten: eine Fortschrittsdatei, die eine neue Session zuerst liest. https://anthropic.com/engineering/effective-harnesses-for-long-running-agents
+Form: 1. Lage in einem Wort (laeuft / wartet auf dich / haengt) und ein Satz. 2. Fertig, hoechstens 5 Zeilen, je das Ergebnis fuer die Person. 3. Wartet auf dich. 4. Als Naechstes, mit 'wenn X, dann Y'. Zusammen hoechstens etwa 120 Woerter, ohne Fachwoerter.
+- **2026-12-26 11:51 · Sascha** — Alex 2026-12-26: Form der Zusammenfassung bestaetigt, Bau freigegeben, dazu ein ADR 'wovon wir weggegangen sind'.
+Stoff fuer den ADR.
+Weg von: (1) der Teamlead sammelt nach jeder Pause alles neu aus Board, git und PRs: langsam, teuer, jedes Mal anders. (2) Der Stand steht nur im Chat und ist nach einer Zusammenfassung der Session oder ihrem Ende weg. (3) Der Overview zeigt rohe Listen, die eine laufende Cockpit-Session liefern muss.
+Verworfen: nur automatische Eintraege (vollstaendig, aber schlecht zu lesen); alles vom Modell schreiben lassen (kostet Tokens, kann Fakten vergessen); Ablage in git oder auf refs/jaira (Boards koennen oeffentlich sein).
+Gewaehlt: Fakten schreibt jaira, das Journal wird nur ergaenzt, darueber eine kurze Zusammenfassung, die der Teamlead umschreibt.
+Vor dem Uebernehmen pruefen: die Quellen in der Notiz davor stammen aus Suchergebnissen; was im ADR steht, vorher in der Quelle nachlesen.
+- **2026-12-26 11:52 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
+- **2026-12-26 11:55 · Sascha** — Offene Entscheidungen, selbst geklaert (keine braucht die Person):
+- Wechsel von anderen Rechnern: jeder Ticket-Ref ist eine Commit-Kette, ein Commit je gesendetem Stand, mit updated_at/updated_by im Ticket. jaira liest die Kette seit dem letzten Mal und hat damit Zeit und Person je Wechsel. Darum schreibt auf einem Board mit Remote NUR der Ref-Leser Lane-Wechsel (auch die eigenen), auf einem Board ohne Remote der Schreibweg selbst. So kann nichts doppelt stehen. Grenze: offline zusammengefasste Zwischenschritte fehlen.
+- Gemergte PRs und Releases kommen aus gh/glab (core/pr), im Hintergrund wie der Fetch; aus git-Merges liesse sich ein Squash nicht sicher erkennen.
+- Ablage: ~/.jaira/repo/<Projekt>/journal/, dort teilen sich alle Worktrees schon heute den Zustand. Ohne Home-Verzeichnis lehnt der Befehl ab statt ins Repo zu schreiben.
+- Die Zusammenfassung wird aus Teilen geschrieben (Lage, Satz, Fertig, Gebraucht, Naechstes), jaira setzt die Form und zaehlt die Woerter. Ueberschriften nach 'language' in settings.json (Deutsch, Russisch, sonst Englisch).

@@ -1,0 +1,44 @@
+---
+id: 01MARYB1HTM4DY9VB26M6X5G3V
+title: "Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen"
+status: backlog
+ready: false
+creator: Sascha
+goal: "Nach einem Update von jaira sagt der Hinweis einmal am Tag pro Repository Bescheid, statt bei jedem Befehl in jedem Worktree."
+context: |-
+  Heute druckt jeder jaira-Befehl auf stderr 'this board was set up by an older version of jaira', bis 'jaira update' in genau diesem Arbeitsbaum lief.
+  Folge: Ein neuer Worktree hat den Stempel nicht. Fast jeder Agent bekommt die Zeile bei jedem Aufruf und meldet sie weiter.
+  Aufgefallen: 25.12.2026, Probelauf mit mehreren Agenten in eigenen Worktrees. Im Code nachgelesen, nicht nachgestellt.
+  Ursache: nudgeIfStale (internal/cli/update.go) vergleicht release.Stamped(StateDir) mit release.Current. Der Stempel (core/release/release.go, Stamp) liegt je Arbeitsbaum und nie in git. 'jaira update' im Haupt-Checkout hilft den Worktrees also nicht.
+  Bleiben muss: Der Hinweis selbst, denn nur 'jaira update' zeigt die Release-Notes mit den Zeilen, die Handeln verlangen. Ebenso das automatische Nachziehen der Lanes je Arbeitsbaum (Stempel lanes-refreshed).
+  Gemeldet, aber offen: Der Hinweis soll auch in einem Checkout kommen, in dem 'jaira update' schon lief. Dafuer gibt es noch keine Erklaerung.
+definition-of-done: "Zwei Befehle am selben Tag drucken den Hinweis zusammen einmal, auch aus zwei Worktrees desselben Repositorys; Test"
+tags:
+  - cli
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-26T10:28:59Z
+updated-at: 2026-12-26T10:28:59Z
+---
+
+# Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen
+
+## Definition of Done
+
+- [ ] Zwei Befehle am selben Tag drucken den Hinweis zusammen einmal, auch aus zwei Worktrees desselben Repositorys; Test
+- [ ] Am naechsten Tag kommt der Hinweis wieder, solange 'jaira update' nicht lief; Test
+- [ ] Das automatische Nachziehen der Lanes laeuft weiter in jedem Arbeitsbaum und meldet, was es geaendert hat; Test
+- [ ] Release-Notiz unter core/release/notes/<ID>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
