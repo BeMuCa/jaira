@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:17:18Z
+updated-at: 2026-12-26T18:17:21Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -48,7 +48,8 @@ executed-by: opus-5-6 medium
   proof: internal/cli/web_summary_test.go TestTheSummaryIsAnsweredOnlyToASignedLook
 - [x] No journal, no summary, a broken question file, an unreadable journal: the rest is still shown and the tab says what is missing; test
   proof: internal/cli/web_summary_test.go TestABrokenFileLeavesTheRestOfTheSummary; TestTheSummaryNeedsNoSession (nothing written yet)
-- [ ] Merged pull requests and releases reach the journal while only 'jaira web' runs
+- [x] Merged pull requests and releases reach the journal while only 'jaira web' runs
+  proof: internal/cli/web.go openWebProject calls spawnJournalSync; real binary: journal-sync.json is written with only 'jaira web' running, not with JAIRA_NO_FETCH=1
 
 ## Options
 
