@@ -1,7 +1,7 @@
 ---
 id: 01MASKQTK340K2E1SXJ0ZRAAR3
 title: "jaira web: ein Ticket vom Handy oder ueber Tailscale anlegen, mit Face ID unterschrieben"
-status: review
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Alex legt unterwegs am iPhone ein Ticket an, ohne Terminal und ohne den Teamlead."
@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:54:23Z
+updated-at: 2026-12-26T17:54:27Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1124295
@@ -29,10 +29,10 @@ outcome-what: "Neuer Weg POST /api/changes: ein registriertes Handy legt ein Tic
 outcome-why: "Ueber --allow-host las die Seite nur; unterwegs konnte Alex kein Ticket schreiben. Jede Aenderung zaehlt einmal: ihre Nummer bleibt einen Tag auf der Platte, so macht ein verlorener oder vom Browser wiederholter Versand kein zweites Ticket."
 outcome-resolves: "Alex legt am iPhone unter Board, New ticket ein Ticket an, ohne Terminal, Teamlead oder Cockpit. Beide Funde der Hunt behoben, auch waehrend des Sendens."
 review-summary: "A registered phone can now write a new ticket and change an open ticket's assignee on the Board page of jaira web. After Face ID the browser signs the whole form, a random number and the time for one project, and sends it to the new POST /api/changes. jaira web checks the signature, the age (2 minutes) and the number, then writes through the same code as the form on the computer; no cockpit takes part. The number is filed before the write: a second send is refused, and if the content is the same the page gets the ticket the first one made. The form is kept in the browser per project with every letter, tabs share it, and it is emptied only once the ticket is there. The passkey code moved from the Waiting page to a shared place; Waiting works as before."
-round: 4
-back-from: testing
+round: 5
+back-from: review
 back-by: lane
-back-count: 2
+back-count: 1
 review-gaps: |-
   note: edge: fix-now: core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte:62 - class: the page changes the draft while it is being sent, so the form is not emptied after a success; load() on coming back drops a tag or person no longer offered, the title stays, and on the computer itself a second press makes a second ticket; fix: call offeredOnly only while not busy, and once more after a failed send
   note: edge: fix-now: core/web/ui/src/features/write-ticket/ui/AssigneeSelect.svelte:33 - class: a load error is never cleared; load() now runs at every return to the page, and one failed fetch when a phone wakes leaves its red text beside a working choice until something is picked; fix: keep the load error in its own variable and empty it after a good load, as unread in NewTicketForm does
@@ -112,3 +112,4 @@ core/web/phone.go:18 errPhoneOnly sagt 'decides about tickets', der Pfad schreib
 - **2026-12-26 17:49 · Sascha** — waiting: fresh review (run-lane.sh) since 17:49
 - **2026-12-26 17:54 · Sascha** — review: done at f25a5293e
 - **2026-12-26 17:54 · Sascha** — review: fix-now: 1) NewTicketForm.svelte:62 - offeredOnly only while not busy, and once more after a failed send, so a form that was sent is always emptied. 2) AssigneeSelect.svelte:33 - keep the load error in its own variable and empty it after a good load. Then rebuild core/web/ui/dist. No blocker; core/phone, core/web, core/release, internal/cli (Web|Phone), wintrap, role and 157 UI tests green, dist matches the sources.
+- **2026-12-26 17:54 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
