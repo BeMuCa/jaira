@@ -1,7 +1,7 @@
 ---
 id: 01MASM9XCPWSAKN226WY571PM3
 title: "Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert"
-status: testing
+status: review
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:39:01Z
+updated-at: 2026-12-26T17:39:04Z
 updated-by: Berk
 claimed-by: GFSJHW-1614456
 claimed-at: 2026-12-26T17:29:10Z
@@ -123,3 +123,4 @@ stop-after-fix: "true"
 - **2026-12-26 17:38 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-26 17:38 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-26 17:38 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-26 17:39 · Berk** — worked: testing on opus-5-6 low (by jaira move)
