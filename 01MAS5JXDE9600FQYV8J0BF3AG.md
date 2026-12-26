@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T15:38:13Z
+updated-at: 2026-12-26T15:55:50Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -116,3 +116,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 15:34 · Sascha** — bughunt: done at c35038ebf - 4 findings (4 change, 0 pre-existing) in 8 modules, follow-up hunt since 55301c673; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/0BF3AG.md core/role/builtin/jaira-dispatcher/scripts/claude-bg.sh core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/run-lane.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/reap_test.go core/role/role.go core/role/worker_test.go core/shipped/shipped.sha256 core/worker/screen.go core/worker/worker.go core/worker/worker_test.go docs/COMMANDS.md internal/cli/root.go internal/cli/workers.go
 - **2026-12-26 15:35 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:38 · Sascha** — waiting: affected tests after the second hunt's fixes (background run of this session) since 15:38
+- **2026-12-26 15:55 · Sascha** — all 4 findings of the hunt at c35038ebf fixed with tests (TestWorkerWaitsForADirectSpawn, TestWorkerNeverGuessesWhichOne, TestWorkerFindsWhatSpawnWasHandedAnyId). The cause of both double-start findings is gone rather than guarded: 'jaira worker start' now holds the same claim file every spawn.sh takes, named by the handle, one for worker and dispatch, and spawn.sh skips its own only when that command calls it. Found beside it and older: jaira reads no lanes in a repository whose path has [ ] * ? - filed as PSQ1H5; until then 'worker start --lane <lane>' refuses there, plain 'worker start' works.
