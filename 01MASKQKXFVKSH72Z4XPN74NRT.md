@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:02:56Z
+updated-at: 2026-12-26T17:02:59Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -47,3 +47,4 @@ claimed-at: 2026-12-26T16:57:59Z
 ## Progress
 - **2026-12-26 16:58 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
 - **2026-12-26 17:00 · Sascha** — decisions (worker, none left for the person): 1. set already turned CR into LF (SetScalar, DF0YD6); create (NewDoc), notes, checklist items and lists did not - one helper toLF for all of them. 2. A ticket already written with a CR inside a value is mended when it is read (repairCR in ParseDoc), so the next write stores it clean; only top-level key lines change, a file with CRLF line ends keeps them. 3. A ticket whose next write already landed on the wrong line ('updated-atberk') has lost that text; nothing can bring it back. 4. AGENTS.md and CLAUDE.md in the worktree were rewritten by the installed jaira 0.7.1 on pull/claim; not part of this ticket, not committed.
+- **2026-12-26 17:02 · Sascha** — Found while testing: the YAML parser also miscounts lines in a file saved with CRLF that has a comment in its head, so a write hit another field ('updated-atberk'). Same fault, so fixed here at the cause: Fields hands the parser a copy without CR. Still refused, not damaged, as with LF: 'set' on a field somebody wrote by hand as a quoted value over several lines.
