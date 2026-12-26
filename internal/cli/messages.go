@@ -41,7 +41,7 @@ as they are, and it does not come back here with the next fetch.`,
 				if len(args) > 0 || with != "" {
 					return fail(ExitUsage, "usage", "--rm takes one key and nothing beside it")
 				}
-				found, err := inbox.Forget(box.Home, box.Repo.Board(), rm)
+				found, err := inbox.Forget(box.Home, rm)
 				if err != nil {
 					return fail(ExitError, "error", "%v", err)
 				}

@@ -337,7 +337,7 @@ func (b *Box) Receive() (*Received, error) {
 				if p.out {
 					continue
 				}
-				old, seen := kept[storedID{board, key, false}]
+				old, seen := kept[storedID{key, false}]
 				if old.Deleted {
 					got.rows[key] = badKey(Plain, "old", p, key)
 					got.settled[nameOf(key)] = true
@@ -364,7 +364,7 @@ func (b *Box) Receive() (*Received, error) {
 				continue
 			}
 			key := e.key(p.to, p.from)
-			old, seen := kept[storedID{board, key, p.out || p.self}]
+			old, seen := kept[storedID{key, p.out || p.self}]
 			if seen && (p.out || old.Deleted || b.now().Sub(e.at()) > unreadFor) {
 				continue // stored already; an old one coming back is no news
 			}

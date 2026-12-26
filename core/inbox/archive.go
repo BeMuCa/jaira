@@ -32,14 +32,14 @@ type Stored struct {
 	*Mail
 }
 
-// storedID is what a message is kept once under: the copy is one file for every
-// repository, and the same line in two of them is in the history of both.
+// storedID is what a message is kept once under. The board is not part of it: it is
+// how the remote's URL is spelled, and that changes.
 type storedID struct {
-	board, key string
-	out        bool
+	key string
+	out bool
 }
 
-func (s Stored) id() storedID { return storedID{s.Board, s.Key, s.Out} }
+func (s Stored) id() storedID { return storedID{s.Key, s.Out} }
 
 // maxUnproven bounds, in bytes, the unproven messages in the copy: anybody who
 // may push can write them, and nothing deletes them here but a person.
@@ -170,9 +170,9 @@ func writeAll(f *os.File, b []byte) error {
 	return f.Sync()
 }
 
-// Forget deletes one message of a board from the copy, its text at least, and reports whether it was
+// Forget deletes one message's text from the copy, on every board, and reports whether it was
 // there. Lines it cannot read stay as they are.
-func Forget(home, board, key string) (bool, error) {
+func Forget(home, key string) (bool, error) {
 	unlock, err := lockArchive(home)
 	if err != nil {
 		return false, err
@@ -185,7 +185,7 @@ func Forget(home, board, key string) (bool, error) {
 	lines, found := bytes.Split(raw, []byte("\n")), false
 	for i, line := range lines {
 		s, ok := parseStored(line)
-		if !ok || s.Key != key || s.Board != board || s.Deleted {
+		if !ok || s.Key != key || s.Deleted {
 			continue
 		}
 		found = true

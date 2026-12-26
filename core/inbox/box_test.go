@@ -857,7 +857,7 @@ func TestAReadLineIsNotReportedAgain(t *testing.T) {
 	if err != nil || len(h) != 2 {
 		t.Fatal(h, err)
 	}
-	if ok, err := Forget(grace.Home, grace.Repo.Board(), h[1].Key); !ok || err != nil {
+	if ok, err := Forget(grace.Home, h[1].Key); !ok || err != nil {
 		t.Fatal(ok, err)
 	}
 	if err := Ack(grace.Dir, h[1].Key); err != nil { // as jaira messages --rm does
@@ -871,7 +871,7 @@ func TestAReadLineIsNotReportedAgain(t *testing.T) {
 	if h, err = History(grace.Home, grace.Repo.Board()); err != nil || len(h) != 2 {
 		t.Fatal(h, err)
 	}
-	if ok, err := Forget(grace.Home, grace.Repo.Board(), h[1].Key); !ok || err != nil {
+	if ok, err := Forget(grace.Home, h[1].Key); !ok || err != nil {
 		t.Fatal(ok, err)
 	}
 	if es := receive(t, grace); len(es) != 0 {
@@ -906,32 +906,68 @@ func TestTheSameLineOnTwoRefsIsTwoMessages(t *testing.T) {
 	}
 }
 
-// The copy is one file for every repository: a line that is in two of them is in
-// the history of both, and is deleted in one.
-func TestTheSameLineInTwoRepositoriesIsKeptForBoth(t *testing.T) {
-	home := t.TempDir()
-	for range 2 {
-		for _, board := range []string{"one", "two"} {
-			if err := keep(home, Stored{Key: "plain:x", Board: board, Unproven: true, Mail: &Mail{Text: "copied"}}); err != nil {
-				t.Fatal(err)
-			}
-		}
+// The remote's URL is written another way later, or in another clone. A message is
+// still kept once, and deleting it deletes it for good, whatever the spelling.
+func TestADeletedMessageIsGoneUnderEverySpellingOfTheRemote(t *testing.T) {
+	b, ada, grace := pair(t)
+	rewrite(t, ada, func([][]byte) [][]byte { return [][]byte{plainLine(t, "plain secret", "")} })
+	send(t, ada, "grace", "sealed secret")
+	receive(t, grace)
+	h, err := History(grace.Home, grace.Repo.Board())
+	if err != nil || len(h) != 2 {
+		t.Fatal(h, err)
 	}
-	count := func(board string) int {
-		h, err := History(home, board)
+	texts := func() int {
+		raw, err := os.ReadFile(filepath.Join(grace.Home, ArchiveFile))
 		if err != nil {
 			t.Fatal(err)
 		}
-		return len(h)
+		return strings.Count(string(raw), " secret")
 	}
-	if count("one") != 1 || count("two") != 1 {
-		t.Errorf("kept %d and %d, want one for each", count("one"), count("two"))
+	spell := func(url string) {
+		before := grace.Repo.Board()
+		b.git(repoOf(grace).Dir, "remote", "set-url", "origin", url)
+		if grace.Repo.Board() == before {
+			t.Fatalf("%s is the same board name, want another", url)
+		}
+		receive(t, grace)
 	}
-	if ok, err := Forget(home, "one", "plain:x"); !ok || err != nil {
-		t.Fatal(ok, err)
+	spell(filepath.Join(b.root, "ada") + "/../board.git")
+	if n := texts(); n != 2 {
+		t.Errorf("%d texts in the copy after the URL changed, want each once", n)
 	}
-	if count("one") != 0 || count("two") != 1 {
-		t.Errorf("left %d and %d, want only the other repository's", count("one"), count("two"))
+	// A copy from before may hold the text under another spelling already.
+	unlock, err := lockArchive(grace.Home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(filepath.Join(grace.Home, ArchiveFile), os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range h {
+		s.Board = "other/spelling"
+		line, err := json.Marshal(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Write(append(line, '\n')); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.Close()
+	unlock()
+	for _, s := range h {
+		if ok, err := Forget(grace.Home, s.Key); !ok || err != nil {
+			t.Fatal(ok, err)
+		}
+	}
+	if n := texts(); n != 0 {
+		t.Errorf("%d texts left after the messages were deleted", n)
+	}
+	spell(filepath.Join(b.root, "grace") + "/../board.git")
+	if n := texts(); n != 0 {
+		t.Errorf("%d texts came back with a fetch after the URL changed", n)
 	}
 }
 
@@ -1005,7 +1041,7 @@ func TestTheCopyTakesABoundedAmountOfUnprovenText(t *testing.T) {
 	if err != nil || len(h) == 0 || h[0].About != "" || h[0].Ticket != "" {
 		t.Fatalf("%d kept, %v; want some, about no ticket", len(h), err)
 	}
-	if ok, err := Forget(grace.Home, grace.Repo.Board(), h[0].Key); !ok || err != nil {
+	if ok, err := Forget(grace.Home, h[0].Key); !ok || err != nil {
 		t.Fatal(ok, err)
 	}
 	small := size()
@@ -1106,10 +1142,10 @@ func TestTheCopyIsPrivateSearchableAndDeletedOnlyByHand(t *testing.T) {
 	if !h[0].Matches("LOGIN rate") || h[0].Matches("login else") || !h[0].Matches("ada") {
 		t.Error("the search does not find by words in any order")
 	}
-	if ok, err := Forget(grace.Home, grace.Repo.Board(), s.Key); !ok || err != nil {
+	if ok, err := Forget(grace.Home, s.Key); !ok || err != nil {
 		t.Fatalf("delete: %v, %v", ok, err)
 	}
-	if ok, _ := Forget(grace.Home, grace.Repo.Board(), s.Key); ok {
+	if ok, _ := Forget(grace.Home, s.Key); ok {
 		t.Error("a deleted message was deleted again")
 	}
 	raw, _ := os.ReadFile(filepath.Join(grace.Home, ArchiveFile))

@@ -67,6 +67,10 @@ A signature of our own is needed.
   of unproven text, since anybody who may push can write it; a line that is too long (128 KB) or
   does not fit is not kept, and the entry says how to read it on the ref. 0.7.2 shows a sealed
   line as a fixed note to update, from two unsigned fields that the new code never reads.
+- The local copy keeps a message once, whatever repository it came from, and `--rm` deletes every
+  copy of it. So a line somebody copies by hand to the same two people in a second repository is
+  reported there, but `jaira messages` shows it only in the first. The history of a repository is
+  found by its remote's URL: under another spelling of it the older messages are not listed.
 - The 28 days are counted by each clone from its own fetches, at most seven days per fetch, so
   that no wrong clock deletes an unread message. A message may therefore stay longer.
 - jaira lists a computer's git name with its key by itself. `jaira people alias` joins such a

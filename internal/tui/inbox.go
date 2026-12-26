@@ -217,8 +217,12 @@ func (m *Model) keyToday(k chatKey) chatKey {
 	return k
 }
 
-// moveDrafts puts the drafts to people renamed meanwhile under their new names.
+// moveDrafts puts the chats with people renamed meanwhile, and the drafts to them,
+// under their new names.
 func (m *Model) moveDrafts() {
+	for i, slug := range m.chatPartners {
+		m.chatPartners[i] = m.keyToday(chatKey{m.store.Root, slug}).slug
+	}
 	for k, text := range m.chatDrafts {
 		if now := m.keyToday(k); now != k {
 			delete(m.chatDrafts, k)

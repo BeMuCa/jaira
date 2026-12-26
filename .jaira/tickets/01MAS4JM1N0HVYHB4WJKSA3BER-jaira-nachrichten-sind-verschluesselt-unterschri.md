@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T20:29:05Z
+updated-at: 2026-12-26T20:39:33Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-4114171
@@ -36,13 +36,13 @@ outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Rep
 outcome-resolves: "DoD 1-11 und 13 mit Tests belegt (siehe proof). Offen fuer Menschen: DoD 12, in Comms (Taste i) senden und empfangen, Meldung ueber neuen Schluessel und Zeile beim ersten Start ansehen."
 executed-by: opus-5-6 medium
 review-summary: "none"
-round: 9
+round: 10
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: "0"
 review-gaps: "Entfernt: chatDraft und die zweite Namenssuche in chatName (inbox.NameOf macht sie), doppelte Bereichspruefung in loadChat und sendChat. Gelassen: sonst nichts Doppeltes oder Ungenutztes; size() rechnet die Kopie bei jedem Fetch neu, hoechstens 4 MB."
-test-verdict: "pass: betroffene Tests gruen auf 738168bf6 (inbox, refsync, release, cli-Auswahl, tui-Auswahl, role, wintrap; RC=0), DoD 1-11 und 13 geprueft. Echte Binaries neben 0.7.2: Klartext mit Ticket, zu lange Zeile bleibt auf dem Ref und der genannte Befehl zeigt sie, Ablehnungen RC=3, zwei Sender zugleich kommen an. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
-hunt-verdict: "fail: bughunt done at 738168bf6, 3 change (1 blocker: BySlug und people.Find nennen verschiedene Personen, wenn ein Name zugleich Alias einer anderen ist)"
+test-verdict: "pass: betroffene Tests gruen auf d07071211 (inbox, tui-Auswahl, cli-Auswahl, refsync-Auswahl, role, wintrap; RC=0), DoD 1-11 und 13 geprueft, echte Binaries neben 0.7.2 in beide Richtungen. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
+hunt-verdict: "fail: bughunt done at d07071211, 2 change (1 blocker: jaira messages --rm meldet geloescht, der Text bleibt unter einer anderen Schreibweise der Remote-URL in der Kopie)"
 ---
 
 # jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref
@@ -209,3 +209,21 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 20:28 · Sascha** — waiting: Tests der Korrektur zu Hunt 6 (heavy, Maschine voll) seit 20:28.
 - **2026-12-26 20:29 · Sascha** — in-progress: Hunt 6 geschlossen, alle drei: (1) BySlug folgt List.Find: der jaira-Name geht vor dem Alias eines anderen; Test vergleicht beide ueber mehrere Listen (TestASlugAndANameMeanTheSamePerson). (2) Die Kopie unterscheidet nach Board, --rm loescht nur im eigenen (TestTheSameLineInTwoRepositoriesIsKeptForBoth); die in der vorigen Notiz genannte Grenze entfaellt. (3) moveDrafts laeuft vor dem Zuruecklegen, die Reihenfolge stimmt.
 - **2026-12-26 20:29 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 20:29 · Sascha** — critique: Delta 738168bf6..HEAD gelesen, die drei Befunde sind an der Ursache behoben; kein neuer.
+- **2026-12-26 20:29 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 20:29 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 20:29 · Sascha** — waiting: siebter Bughunt (Agent im Hintergrund) ueber 738168bf6..HEAD seit 20:29; Tests laufen daneben.
+- **2026-12-26 20:33 · Sascha** — bughunt: change: blocker: core/inbox/archive.go:42 (id), :188 (Forget), core/inbox/box.go:340 and :367, core/gitref/gitref.go boardName - class: the copy is keyed by how the remote URL is spelled, so one repository under two spellings (ssh host alias, ssh port, upper/lower case of the path, renamed repository) is two boards; since d07071211 deduplication and --rm depend on it too. Example: the same bare remote as <root>/board.git and <root>/x/../board.git: after set-url the history is empty; the next fetch stores the text a second time; jaira messages --rm then reports success ("Deleted ... from this computer") while the text is still in messages.jsonl under the other spelling; after one more set-url the deleted message comes back with the next fetch, which the help text rules out. Before d07071211 --rm removed every copy of the key and its tombstone held under any spelling. Blocker because a deletion is reported that did not happen; the trigger is a changed URL or two clones with different spellings. ran: scratch test in core/inbox (history 1 -> 0 after set-url, text in file 2 after fetch, 1 after rm, 2 after set-url and fetch) and boardName on 5 spellings of one GitHub repository (5 different names)
+- **2026-12-26 20:33 · Sascha** — bughunt: change: internal/tui/inbox.go:288 (chatSent) with :221 (moveDrafts) - class: moveDrafts moves drafts to the new slug while chatPartners still holds the old one; loadChat replaces chatPartners in the same step, chatSent on a failed send does not, and a fetch that brings a rename (model.go:1278) reloads the people but not the chat. Example: chat with grace open, "first" is on its way, "typed on" is in the line, a fetch renames grace to Rear Admiral, the send fails: the line on screen turns empty in the middle of typing; " and more" goes under the old slug, enter would send that fragment alone, and the next loadChat joins them in the wrong order as "and more first typed on". Nothing is lost and the status line says where the text is, so an edge. TestTypingGoesOnWhileThePersonIsRenamed misses it because it sets chatPartners by hand before it looks. ran: scratch test in internal/tui (screen "", then "and more first typed on")
+- **2026-12-26 20:33 · Sascha** — hunt report: 2 findings, both change, 1 of them a blocker, as notes on SA3BER | read as a diff since 738168bf6 with the code around it: archive.go, box.go, trust.go, messages.go, tui/inbox.go; no module was read whole in this round | not read whole: refsync.go, gitref.go, store.go, queue.go, root.go, tickets.go, model.go (only this ticket's hunks and the code around them), docs and tests; nothing was run on Windows; the hunter saw the goal and context of the ticket by mistake before starting, so the eyes were not entirely fresh; go test -race ./core/inbox passes
+- **2026-12-26 20:33 · Sascha** — bughunt: done at d07071211 - 2 findings (2 change, 1 of them a blocker, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: refsync.go, gitref.go, store.go, queue.go, root.go, tickets.go, model.go, docs, tests; files: core/gitrepo/branchticket.go core/identity/identity.go core/inbox/ages.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/release/notes/SA3BER.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/cli/people.go internal/tui/inbox.go internal/tui/refs.go
+- **2026-12-26 20:33 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 20:33 · Sascha** — question: testing hat zum dritten Mal zurueckgegeben (Hunt 5, 6, 7).
+Befunde Runde 3: (a) blocker: die Kopie unterscheidet seit d07071211 nach Repository, und das heisst nach Schreibweise der Remote-URL; nach geaenderter URL liegt ein Text doppelt, --rm meldet 'Deleted' und laesst eine Kopie stehen. (b) edge: wird eine Person umbenannt, waehrend eine Sendung laeuft und scheitert, ist die Chat-Zeile bis zum naechsten Laden leer; nichts geht verloren.
+Urteil: die DoD stimmt. Der Blocker kommt aus meiner Korrektur eines kleinen Randes aus Hunt 6 (dieselbe Klartext-Zeile, von Hand in ein zweites Repo kopiert), nicht aus dem Entwurf.
+1) (empfohlen) Die Trennung nach Repository wieder herausnehmen: --rm loescht wie vorher jede Kopie des Schluessels; der kleine Rand steht als bekannte Grenze im ADR. Dazu (b) mit einer Zeile (Chat nach jeder Sendung neu laden). Danach ein Hunt nur ueber dieses Delta; was kein Blocker ist, bleibt Notiz.
+2) Trennung behalten, --rm loescht den Schluessel in allen Repositories: schliesst den Rand aus Hunt 6, aber Texte liegen nach einer URL-Aenderung doppelt, und ein geloeschter kann mit dem naechsten Fetch wiederkommen.
+3) So ins Review, Blocker offen fuer Alex: keine weitere Runde, aber --rm luegt in diesem Fall.
+- **2026-12-26 20:34 · Sascha** — decision (teamlead 2026-12-26): Weg 1. Die Trennung der Kopie nach Repository (d07071211) kommt wieder heraus, ihr Rand steht als bekannte Grenze im ADR: sie verursacht den Blocker und schliesst nur einen seltenen Fall. Loeschen muss jede Kopie treffen, mit Test ueber eine geaenderte Remote-URL. Der umbenannte Entwurf wird mit einer Zeile behoben. Danach ein Hunt nur ueber dieses Delta; Raender ohne Blocker bleiben Notiz und loesen keine Runde mehr aus. Findet er noch einen Blocker, entscheidet Alex.
+- **2026-12-26 20:39 · Sascha** — in-progress: Weg 1 gebaut: Kopie wieder je Schluessel, nicht je Repository; --rm trifft jede Kopie (TestADeletedMessageIsGoneUnderEverySpellingOfTheRemote, zweimal geaenderte URL und Altbestand). Grenze steht im ADR. Umbenannte Person: moveDrafts benennt auch die Chat-Liste um, TestTypingGoesOnWhileThePersonIsRenamed setzt sie nicht mehr von Hand. master mit #355 eingemischt (3abb53174), shipped.sha256 danach neu erzeugt: unveraendert.
+- **2026-12-26 20:39 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
