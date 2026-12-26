@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:27:47Z
+updated-at: 2026-12-26T17:27:53Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-26T16:53:49Z
@@ -102,3 +102,4 @@ back-count: 1
 - **2026-12-26 17:25 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
 - **2026-12-26 17:25 · Berk** — waiting: bug hunt round 2 (agent) since 18:25
 - **2026-12-26 17:27 · Berk** — bughunt: change: core/inbox/inbox.go:375 (pruneRead) - class: the read key of a derived entry (question:, acceptance:, pr_ready:, milestone_done:) is dropped 30 days after it was read even while the entry still waits, and nothing renews its time; the next write of inbox.json (any fetch) drops it. Example: a question looked at on day 0 and still open on day 31 counts at Notifications again and shows 'new' although nothing came in; one look heals it for 30 more days. Acked derived keys are kept past pruneAfter for exactly this reason (derive.go:198). Not marked a blocker: rare, and a look heals it. ran: scratch test in core/inbox, read time set back 30 days and 1 hour: Read is empty after the write; that the entry then counts as unread is read in commsCounters
+- **2026-12-26 17:27 · Berk** — bughunt: change: internal/tui/inbox.go:204 (keyComms calls readShown on every key) - class: when marking read fails, the entries stay unread, so every key in Comms tries the write again, on the UI thread; before e86d0c345 it was tried on i, on N and on a reload only. Two effects: with inbox.lock held or left behind by a killed process, each key freezes the board for the 5 s lock timeout until the lock is 30 s old (stale), arrows and typing in a conversation included; with a state directory that cannot be written, each key adds one more identical warning to the count in the footer. Example: leftover inbox.lock, then i, down, up: 5.0 s each. Not a blocker: needs a failing write, no data lost. ran: scratch tests in internal/tui (fresh lock file: 5.02 s, 5.01 s, 5.02 s, and 2, 3, 4 warnings; directory 0555: 2 to 6 warnings over five keys)
