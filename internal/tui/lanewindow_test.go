@@ -205,18 +205,30 @@ func TestLaneFocusIgnoresTheToggle(t *testing.T) {
 	}
 }
 
-// The hint bar names the key in both states.
-func TestHintBarNamesTheToggleInBothStates(t *testing.T) {
+// The hint bar under the board does not carry v, z or c in any state; the
+// keys still work and the help names them.
+func TestHintBarOmitsCompactThinAndStill(t *testing.T) {
 	m := newTestModel(t, 240, 40)
-	out := stripANSI(m.render())
-	if !strings.Contains(out, "z thin empty") {
-		t.Errorf("hint bar does not offer 'z thin empty':\n%s", out)
+	check := func(state string) {
+		out := stripANSI(m.render())
+		for _, h := range []string{"v compact", "z thin empty", "z widen empty", "c still", "c animate"} {
+			if strings.Contains(out, h) {
+				t.Errorf("%s: hint bar still shows %q:\n%s", state, h, out)
+			}
+		}
 	}
-
+	check("default")
 	m.key(key("z"))
-	out = stripANSI(m.render())
-	if !strings.Contains(out, "z widen empty") {
-		t.Errorf("hint bar does not offer 'z widen empty' once lanes are thin:\n%s", out)
+	check("thin lanes")
+	m.key(key("c"))
+	check("animation toggled")
+
+	m.height = 400
+	out := stripANSI(m.renderHelp())
+	for _, h := range []string{"draw lanes with no tickets thin", "band running round the cards", "the whole flow at a glance"} {
+		if !strings.Contains(out, h) {
+			t.Errorf("help no longer explains %q", h)
+		}
 	}
 }
 

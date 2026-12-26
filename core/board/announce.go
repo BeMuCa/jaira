@@ -54,6 +54,11 @@ const agentNote = "## Task tracking: jaira\n" +
 	"- a ticket you find while working another one follows on from it: on that\n" +
 	"  ticket's branch (`feat/a3k9qp`) `jaira create` sets `follows` to it by itself and\n" +
 	"  says so; `--follows none` when the new ticket is unrelated\n" +
+	"- a ticket changes after capture through the CLI, never through a note:\n" +
+	"  `jaira set <id> goal=\"<...>\" context=\"<...>\"` rewrites the goal and the\n" +
+	"  context, `jaira dod <id> --add \"<criterion>\"` appends a definition-of-done\n" +
+	"  item and `jaira dod <id> <n> --text \"<...>\"` rewords one; the numbers and\n" +
+	"  proofs of the items already there stay as they are\n" +
 	"- `jaira list --actionable --json` — everything that could be started right now\n" +
 	"- `jaira next --json` — the single next actionable ticket\n" +
 	"- `jaira tags` — the tags this board already uses, with how many open tickets\n" +
@@ -313,6 +318,9 @@ func laneSection(facts []LaneFact) string {
 		"has answered. The next lane is `next_lane` in `jaira show <id> --json`: it\n" +
 		"passes a lane that only takes a question by, so a ticket with nothing to\n" +
 		"decide goes on to the model review and reaches a person once, at the end.\n" +
+		"It also walks past an optional lane whose option the ticket leaves unticked;\n" +
+		"`unchosen_lanes` beside it names each one and the `jaira dod <id> --option <name>`\n" +
+		"that puts it on the path.\n" +
 		"Told an agent should work it, hand it to a subagent that babysits the ticket\n" +
 		"through the same route.")
 	return b.String()

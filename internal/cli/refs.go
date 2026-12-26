@@ -405,6 +405,8 @@ func refSubject(kind outbox.Kind, id, file string) (key, name string) {
 		return "milestone", milestone.FromBytes(file, nil).Name
 	case outbox.KindEpic:
 		return "epic", id
+	case outbox.KindRoad:
+		return "road", id
 	}
 	return "ticket", ticket.Handle(id)
 }
@@ -435,8 +437,9 @@ func mergedClashes(cs []milestone.Conflict) string {
 // left to send. Telling a milestone writer their file is unchanged would be
 // describing a ticket to them.
 //
-// An epic is merged rather than lost (refsync.rebaseEpic), so it reaches this
-// line only when the merge could not be sent either; the merge stays queued.
+// An epic and a road are merged rather than lost (refsync.rebaseEpic and
+// refsync.rebaseRoad), so they reach this line only when the merge could not be
+// sent either; the merge stays queued.
 func rejectedAdvice(r refsync.Report, here *ticket.Store) string {
 	kept := ""
 	if r.Kept != "" {
@@ -448,7 +451,7 @@ func rejectedAdvice(r refsync.Report, here *ticket.Store) string {
 	switch r.Kind {
 	case outbox.KindMilestone:
 		return "the remote's version wins; your edit stays queued and is merged into it at the next send, unless there is nothing of it left to send"
-	case outbox.KindEpic:
+	case outbox.KindEpic, outbox.KindRoad:
 		return "your change is merged onto theirs and stays queued; it goes out with your next command"
 	}
 	if r.Op == outbox.OpDelete {

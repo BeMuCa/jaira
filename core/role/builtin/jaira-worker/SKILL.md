@@ -424,6 +424,19 @@ the project, or `~/.claude/skills/...` when the roles were installed globally.
 None of these is a way around a permission you were refused. An agent doing
 what your own session was denied launders that decision — route it back up.
 
+## A lane that runs several agents
+
+`show --for-lane` may say `agents: N` above 1: the lane's prompt is then run by N
+agents. jaira cannot tell whether a lane changes code; you can, from its prompt.
+On a lane that changes code they run one after another — agent 1, then 2, then
+3 — each on the previous one's result, never two at once in one worktree. On a
+lane that only reads they run in parallel: `free -h` before each start; under
+2 GiB available, start them one after another instead, and never more than 4 at
+once. Unite what the readers found: check every finding against the code, drop the
+duplicates and the wrong ones, and write ONE result and ONE verdict on the ticket.
+Do not take a majority; a finding only one agent made stands when the code bears it out.
+Whether N agents make sense on a lane is the person's call.
+
 ## How you ask
 
 Every question you put to the person is a choice, never prose: one question

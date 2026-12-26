@@ -453,14 +453,25 @@ func (m ignoreMove) entryLine(root string, dry bool) string {
 }
 
 // writeNotes prints the release notes. A change marked important ("- ! text"
-// in its note file) reads "  ! text" instead of "  - text": plain text, because
-// agents and pipes read this output too.
+// in its note file) reads "  ! text" instead of "  - text", a feature
+// ("- + text") reads "  + text", and a hook ("- > text"), which the release
+// puts before its other changes, reads "  > text": plain text, because agents
+// and pipes read this output too.
 func writeNotes(w io.Writer, notes []release.Entry) {
 	for _, e := range notes {
 		fmt.Fprintf(w, "\n%s\n", e.Version)
 		for _, c := range e.Changes {
-			if text, ok := release.Important(c); ok {
+			if text, ok := release.Hook(c); ok {
+				fmt.Fprintf(w, "  > %s\n", text)
+				continue
+			}
+			rest, feature := release.Feature(c)
+			if text, ok := release.Important(rest); ok {
 				fmt.Fprintf(w, "  ! %s\n", text)
+				continue
+			}
+			if feature {
+				fmt.Fprintf(w, "  + %s\n", rest)
 				continue
 			}
 			fmt.Fprintf(w, "  - %s\n", c)

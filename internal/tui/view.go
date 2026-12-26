@@ -1171,17 +1171,7 @@ func (m *Model) statusBar() string {
 	// letting the bar wrap and push the board off-screen.
 	// "m move" rather than "m lane": the key moves the ticket, and calling it
 	// after its destination read as if m selected a lane to look at.
-	// A toggle names what the next press will do, which is the only way a
-	// hint bar can describe one honestly.
-	zHint := "z thin empty"
-	if m.thinEmpty {
-		zHint = "z widen empty"
-	}
-	cHint := "c animate"
-	if m.anim {
-		cHint = "c still"
-	}
-	keys := []string{"enter open", "l links", "v compact", zHint, cHint, "t tags", "u users", "M milestones", "L roadmap", "n new", "m move", "S settings", "/ filter", "? help", "q quit"}
+	keys := []string{"enter open", "l links", "t tags", "u users", "M milestones", "L roadmap", "n new", "m move", "S settings", "/ filter", "? help", "q quit"}
 	prefix := ""
 	if len(m.warnings) > 0 {
 		prefix += styWarn.Render(fmt.Sprintf("⚠ %d ", len(m.warnings)))
@@ -1391,6 +1381,31 @@ func wrapField(v string, width, indent int) string {
 	return strings.Join(out, "\n"+strings.Repeat(" ", indent))
 }
 
+// oneStepPerLine lays a review-check written inline ("1. a  2. b  3. c") out one
+// step per line. The stored field is not rewritten; this only changes how it is
+// shown. Text that already has line breaks, or does not start at step 1, is
+// returned as it is. A step is split where the next number in sequence follows
+// as " N. "; a step whose own text contains that is split there too, so such a
+// check has to be written one step per line.
+func oneStepPerLine(s string) string {
+	s = strings.TrimSpace(s)
+	if strings.Contains(s, "\n") || !strings.HasPrefix(s, "1. ") {
+		return s
+	}
+	var out []string
+	rest := s
+	for n := 2; ; n++ {
+		i := strings.Index(rest, fmt.Sprintf(" %d. ", n))
+		if i < 0 {
+			break
+		}
+		out = append(out, strings.TrimSpace(rest[:i]))
+		rest = rest[i+1:]
+	}
+	out = append(out, strings.TrimSpace(rest))
+	return strings.Join(out, "\n")
+}
+
 // detailBody builds an open ticket's content at a given width, so the same
 // rendering serves the full screen and one half of the split follow-up view.
 func (m *Model) detailBody(t *ticket.Ticket, width int) string {
@@ -1403,6 +1418,25 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 			return
 		}
 		fmt.Fprintf(&b, "%s %s\n", styMeta.Render(fmt.Sprintf("%-12s", k)), wrapField(v, max(10, width-14), 13))
+	}
+	owed := gate.OwedBy(m.lanes, t)
+	srcs := gate.DeclaredBy(m.lanes)
+	declared := func(f declaredField) {
+		if strings.TrimSpace(f.value) != "" {
+			row(f.label, sourced(srcs, f.field, f.value))
+			return
+		}
+		if l, ok := owed[f.field]; ok {
+			owedRow(&b, f.label, l, width)
+		}
+	}
+	// On a ticket waiting on a person, the check is what they do first, so it
+	// opens the pane, above the identity rows. Only there: on other lanes the
+	// check stays in the Review group after the verdict.
+	l, onHuman := m.lanes.Get(t.Status)
+	onHuman = onHuman && (l.RequiresQuestion || l.RequiresHumanExit)
+	if onHuman {
+		declared(declaredField{"try it", ticket.FieldReviewCheck, oneStepPerLine(t.ReviewCheck)})
 	}
 	if m.copied {
 		row("id", t.ID+styOK.Render("  copied"))
@@ -1454,8 +1488,6 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	// Suppressing it made a ticket that reached review unworked look exactly
 	// like one that had been through every lane — nothing on the screen said
 	// what was owed, which is the first thing a reviewer needs to know.
-	owed := gate.OwedBy(m.lanes, t)
-	srcs := gate.DeclaredBy(m.lanes)
 	// A group appears when any of its fields carries something to show: a
 	// value, or a debt.
 	shown := func(fs []declaredField) bool {
@@ -1468,15 +1500,6 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 			}
 		}
 		return false
-	}
-	declared := func(f declaredField) {
-		if strings.TrimSpace(f.value) != "" {
-			row(f.label, sourced(srcs, f.field, f.value))
-			return
-		}
-		if l, ok := owed[f.field]; ok {
-			owedRow(&b, f.label, l, width)
-		}
 	}
 	// The same, in the prose rhythm: the blank line is written only when the
 	// row itself will be, or an unowed empty field leaves a gap behind.
@@ -1524,7 +1547,9 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 		{"summary", ticket.FieldReviewSummary, t.ReviewSummary},
 		{"gaps", ticket.FieldReviewGaps, t.ReviewGaps},
 		{"verdict", ticket.FieldReviewVerdict, t.ReviewVerdict},
-		{"check", ticket.FieldReviewCheck, t.ReviewCheck},
+	}
+	if !onHuman {
+		review = append(review, declaredField{"check", ticket.FieldReviewCheck, t.ReviewCheck})
 	}
 	if shown(outcome) {
 		b.WriteString("\n" + styLaneTitle.Render("Outcome") + "\n")
@@ -1934,6 +1959,7 @@ func (m *Model) renderHelp() string {
 		{"← → ↑ ↓", "the nearest bubble or [+] in that direction"},
 		{"enter", "on a bubble: its goal and its tickets — enter opens one, b shows the board filtered to it, esc comes back"},
 		{"enter", "on a [+]: n a new milestone there, c connect one that exists"},
+		{"↑ enter", "from a swimlane's top ↑ reaches its header: enter names the road it is, esc cancels; a lane nobody named is Road-1, Road-2 …"},
 		{"e", "edit a milestone's name, goal and what it comes after (comma-separated; empty makes it the top of a swimlane); a new name renames it everywhere"},
 		{"c", "give it the next colour no other milestone has"},
 		{"x", "take it off the roadmap, after y: its tickets stay, what came after it moves up"},
