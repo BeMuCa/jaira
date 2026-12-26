@@ -23,7 +23,7 @@ commits:
   - 37e760ff8e957e2508de50b13a6af92390f5acfb
   - 1cbe3e3c907f4d8622d2d186632af4533b16bce5
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:36:12Z
+updated-at: 2026-12-26T17:37:12Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -34,7 +34,7 @@ outcome-resolves: "Alle Punkte ausser den zwei 'seen by a person'. Runde 3: ein 
 review-summary: none
 review-gaps: "none removed in round 3"
 test-verdict: "fail: see hunt"
-hunt-verdict: "fail: a git name the people file cannot hold loses the chosen name once it is published"
+hunt-verdict: "fail: 3 blockers at 1cbe3e3c9, all from cleaning git names (Storable) and the login name as alias"
 round: 3
 back-from: testing
 back-by: lane
