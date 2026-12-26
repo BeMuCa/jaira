@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T18:14:10Z
+updated-at: 2026-12-26T18:14:13Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1081171
@@ -53,6 +53,7 @@ review-check: |-
   3. cat -A .jaira/tickets/*.md - goal and context stand on separate lines, and ^M appears nowhere
   4. /tmp/jaira-n74nrt set <id> assignee=berk - it prints "Updated" and no error
   5. /tmp/jaira-n74nrt show <id> - the goal is still eins / zwei, the context a / b, the assignee berk
+question: "Restore AGENTS.md and CLAUDE.md (rewritten by jaira 0.7.1) to HEAD, so the finished review can move to signoff?"
 ---
 
 # Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
