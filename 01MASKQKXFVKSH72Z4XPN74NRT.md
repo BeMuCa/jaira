@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:11:36Z
+updated-at: 2026-12-26T17:11:39Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -75,3 +75,4 @@ back-count: 1
 - **2026-12-26 17:11 · Sascha** — critique round 2: both findings answered, nothing new. optimize round 2: nothing to remove.
 - **2026-12-26 17:11 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:11 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:11 · Sascha** — waiting: bug hunt round 2 (subagent) and affected tests since 17:11
