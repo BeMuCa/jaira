@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T16:56:37Z
+updated-at: 2026-12-26T16:56:49Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2173162
@@ -38,7 +38,7 @@ back-by: lane
 back-count: 1
 review-gaps: nothing removed in the fix round
 test-verdict: "pass: at 47e4703b4 build and vet ok, affected tests green (core/role worker, spawn, run-lane, close-tab; core/worker; wintrap; shipped); reap group, limit and cli docs and roles green on c4c830aa3 or the change before its last line; DoD 1-7 checked in the tree. Seen for real: 6X5G3V carried to signoff by claude --bg; untrusted folder exits 1, nothing recorded; start beside a running worker exits 3; list and logs right on the real workers here. Whole suite: not run yet"
-hunt-verdict: "pass: 3 rounds, bughunt: done at c4c830aa3, no blocker left; 4 edges as notes"
+hunt-verdict: "pass: 4 rounds, bughunt: done at 47e4703b4, 0 findings in the last"
 review-verdict: "accept: all seven definition-of-done items are met by the diff, affected tests are green, no blocker found; three small edges go back once as fix-now"
 review-round: 4
 review-verdict-gaps: |-
