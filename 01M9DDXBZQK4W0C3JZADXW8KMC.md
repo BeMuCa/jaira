@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T16:56:29Z
+updated-at: 2026-12-26T16:56:31Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -52,3 +52,12 @@ claimed-at: 2026-12-26T16:55:05Z
 
 ## Progress
 - **2026-12-26 16:52 · Berk** — Entscheidung der Person 2026-12-26: Name pro PC in der globalen jaira-Ablage; Abfrage beim ersten Start UND beim Einrichten im Terminal; derselbe Name steht im Chat. Soll in den naechsten Sammel-PR (Basis: chore/merge-done-2026-12-26b).
+- **2026-12-26 16:56 · Berk** — decisions (worker 2026-12-26), all open to disagreement:
+1. Der Name liegt in ~/.jaira/name (eine Zeile; Datei da = schon gefragt, nur Kommentar = abgelehnt). Nicht in settings.json: core/settings haengt ueber refsync an core/identity, das waere ein Import-Kreis.
+2. Alte Tickets werden NICHT umgeschrieben, nur ueber den Alias unter dem neuen Namen gelesen (wie core/people es schon tut).
+3. Gefragt wird bei jaira, jaira board und jaira init, als eine Zeile im Terminal vor der TUI. Nie bei --json, ohne Terminal, mit JAIRA_USER, JAIRA_SESSION_ID, CLAUDE_SESSION_ID oder CLAUDECODE.
+4. Enter nimmt den git-Namen, '-' oder Ctrl-D lehnt ab; beides wird gemerkt. Ctrl-C bricht ab und merkt nichts.
+5. In einem weiteren Repo landet der Name beim ersten Oeffnen des Boards im Hintergrund in refs/jaira/people - nur wenn er dort noch niemandem gehoert. So benennen sich zwei Rechner mit verschiedenen Namen nie endlos gegenseitig um.
+6. Gehoert der Name schon jemandem: am Terminal und in jaira web Rueckfrage 'bist du das?'; whoami --set lehnt mit exit 3 ab und nennt den Befehl.
+7. Nur der git user.name wird Alias, nie die E-Mail: das Remote kann oeffentlich sein.
+8. jaira web fragt auf der Seite, auch wenn ein Agent den Server gestartet hat: dort sitzt ein Mensch, und der Prozess wartet auf nichts. Ueber den Proxy (--allow-host) wird nicht gefragt.
