@@ -1,7 +1,7 @@
 ---
 id: 01M6H72T3VH4CJ4NJBBACW2X0F
 title: jaira web legt Tickets an und setzt den Assignee
-status: testing
+status: in-progress
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:31:48Z
+updated-at: 2026-12-26T14:31:54Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -35,10 +35,10 @@ review-summary: none
 review-gaps: "round 2: the push log line stood twice (pushNow, sent), now once in pushed; round 1: put a misplaced comment in setfields.go back over its condition, no other code lists the known people"
 test-verdict: "pass: round 2, affected suites green with -race, scratch board: template keeps every item, second denied ticket names the reason, two assigns at once give one 409; whole suite: not run yet; DoD 7 left for the person"
 hunt-verdict: "fail: 2 change blockers at 016ef9bbb (a write lost in another flush answers 'nothing was queued'; template items over several lines are split)"
-round: 2
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # jaira web legt Tickets an und setzt den Assignee
@@ -110,3 +110,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:30 · Sascha** — bughunt: change: blocker: core/ticket/checklist.go FillItems (and AddItem, which it calls) - class: in a .jaira/template.md whose definition-of-done item runs over more than one line, only the '- [ ]' line is seen as the item: new items are put between it and its continuation, whose words then stand under the last new item; and a placeholder '<...>' that wraps is not recognised, so it stays as a criterion nobody can tick. Examples: '- [ ] The docs say it,' + '  in German too' with items A, B becomes 'The docs say it, / A / B / in German too'; '- [ ] <A checkable statement,' + '  readable by anyone>' stays, with its second line under B. AddItem alone ('jaira dod --add') did this before; marked change because create and the form reach it with a template for the first time; ran: scratch test in internal/cli, POST /api/tickets with each template, git show of the ref
 - **2026-12-26 14:30 · Sascha** — hunt report: 2 findings, both change, both blockers, as notes on CW2X0F | follow-up hunt: read only the diff since cc6ed3ab9 with the functions around it (refs.go, web_write.go, create.go, core/web/write.go, web.go, web_source.go, the write-ticket feature, ReviewPage, TicketDetails); checklist.go and fillitems_test.go are new to the change and read whole | not checked: the page in a browser, the built dist files. The ticket's text, notes included, was opened before the role's rule against it was read, so the eyes were not fully fresh
 - **2026-12-26 14:30 · Sascha** — bughunt: done at 016ef9bbb - 2 findings (2 change, 0 pre-existing) in 11 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/gitref/gitref_internal_test.go core/outbox/outbox.go core/refsync/refsync.go core/refsync/send.go core/release/notes/CW2X0F.md core/ticket/checklist.go core/ticket/fillitems_test.go core/web/ui/dist/assets/index-Bphn8wdH.js core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/assets/index-D5BMNYAq.css core/web/ui/dist/assets/index-Dqkp7YsP.js core/web/ui/dist/assets/index-DuKeCsrw.js core/web/ui/dist/index.html core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/features/write-ticket/api/write.ts core/web/ui/src/features/write-ticket/index.ts core/web/ui/src/features/write-ticket/model/ticket.test.ts core/web/ui/src/features/write-ticket/model/ticket.ts core/web/ui/src/features/write-ticket/model/types.ts core/web/ui/src/features/write-ticket/ui/AssigneeSelect.svelte core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte core/web/ui/src/pages/review/model/tab.ts core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/shared/api/http.ts core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go core/web/web_test.go core/web/write.go core/web/write_test.go docs/COMMANDS.md internal/cli/claim.go internal/cli/create.go internal/cli/plugin.go internal/cli/plugin_test.go internal/cli/refs.go internal/cli/setfields.go internal/cli/tickets.go internal/cli/web.go internal/cli/web_source.go internal/cli/web_write.go internal/cli/web_write_test.go
+- **2026-12-26 14:31 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
