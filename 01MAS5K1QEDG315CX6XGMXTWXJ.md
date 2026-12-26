@@ -23,7 +23,9 @@ related:
   - 01MAS4E8694595N3DHNJAHVD53
 commits: []
 created-at: 2026-12-26T12:35:41Z
-updated-at: 2026-12-26T12:35:41Z
+updated-at: 2026-12-26T17:10:08Z
+assignee: Sascha
+updated-by: Sascha
 ---
 
 # Ein Teamlead startet und steuert Worker auf einem anderen Rechner ueber jaira-Nachrichten, ohne ssh
