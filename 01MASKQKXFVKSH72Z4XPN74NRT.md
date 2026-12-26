@@ -17,9 +17,11 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T16:57:56Z
+updated-at: 2026-12-26T16:57:59Z
 assignee: Sascha
 updated-by: Sascha
+claimed-by: NVV6MG-3215563
+claimed-at: 2026-12-26T16:57:59Z
 ---
 
 # Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
