@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:20:56Z
+updated-at: 2026-12-26T16:22:16Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -145,3 +145,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 16:20 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:20 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:20 · Sascha** — waiting: dritter Bughunt (Agent im Hintergrund) seit 16:20; test-verdict steht.
+- **2026-12-26 16:22 · Sascha** — Teamlead 2026-12-26: Berk hat 0.7.2 veroeffentlicht, mit jaira msg im Klartext (die Release-Notiz warnt davor). Folgen fuer dieses Ticket: 0.7.2 ist jetzt draussen und schreibt Klartext auf refs/jaira/inbox. Es muss feststehen und getestet sein, was der neue Stand mit solchen Nachrichten tut und was 0.7.2 mit verschluesselten macht (nicht abstuerzen, nichts loeschen). Die Release-Notiz bekommt eine '- !'-Zeile: alle auf dem Board muessen aktualisieren. Bis heute 16:22 lag keine Nachricht auf dem Remote.
