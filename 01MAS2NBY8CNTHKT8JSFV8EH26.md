@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T13:06:31Z
+updated-at: 2026-12-26T13:07:04Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1561511
@@ -62,6 +62,7 @@ review-check: |-
   8. the same with --needed "Look at it" --if-yes "done" --if-no "I fix it" - prints the summary, state first
   9. /tmp/jj journal summary - now says 'Nothing new since.' unless something happened in between
   10. git status --short - no journal file is listed
+stop-after-fix: "true"
 ---
 
 # Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt
