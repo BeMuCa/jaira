@@ -82,11 +82,11 @@ mixes committed content with scratch state.
   move work on out of it. See [Lanes are pipeline stages](#lanes-are-pipeline-stages).
   - Use case: a cheap model implements, a strong model reviews, a person
     accepts.
-- **One agent per ticket.** Set `"dispatch": "worker"` in
-  `~/.jaira/settings.json`, or switch "Agents per ticket" under `S` on the
-  board, then run `jaira roles install --force`. One agent then carries a whole
+- **One agent per ticket.** This is the default. One agent carries a whole
   ticket through every lane; only the fresh-context lane (`review` on the
-  shipped board) gets a new agent.
+  shipped board) gets a new agent. Set `"dispatch": "lanes"` in
+  `~/.jaira/settings.json`, or switch "Agents per ticket" under `S` on the
+  board, to get one new agent per lane instead.
   - Use case: keep one agent's context from plan to tests, instead of a new
     agent per lane.
 - **Several milestones at once.** `M` on the board opens the milestone picker.
@@ -217,7 +217,8 @@ two copies: the install script writes `~/.local/bin`, `go install` writes
 
 ### Bringing a board up to date
 
-A newer binary on an older board says so on every command:
+A newer binary on an older board says so once per board and jaira version,
+on the first command after the upgrade:
 `this board was set up by an older version of jaira — run 'jaira update'`.
 Run it in the repository:
 
@@ -504,6 +505,42 @@ outside.
 
 A teammate without your `critique` lane still sees those tickets, in a read-only
 passthrough column. Hiding them would be the worse failure.
+
+### A lane that runs a skill or a script
+
+A lane can name a skill, a repository script, or both, and can hold a ticket in
+the lane until a receipt says the side effect happened:
+
+```markdown
+---
+id: send-summary
+name: Send summary
+after: in-progress
+agentic: true
+model-tier: cheap
+skill: ponytail
+script: scripts/send-summary.sh
+receipt: required
+---
+Send the summary of this ticket once, then stop.
+```
+
+- `skill` names a skill installed for this repository or for you. The prompt body
+  is then only the extra instruction beside it, so it may be left empty.
+- `script` is a path inside the repository. jaira never runs it. `jaira show
+  <id> --for-lane send-summary --json` hands the agent the command, with
+  `JAIRA_IDEMPOTENCY_KEY` set, and the agent runs it from the repository root.
+- `receipt: required` keeps the ticket in the lane until `jaira receipt <id>
+  <result>` has written the receipt for this round. The key is
+  `<ticket id>-<lane>-r<round>`. A send back into the lane is a new round and may
+  run again on purpose.
+- The script passes the key to its provider, which can then refuse a repeat. If a
+  session dies between the send and the receipt, the receipt is missing and the
+  script runs again with the same key. jaira cannot tell whether the first send
+  happened, so the provider has to refuse the repeat.
+- A script holds no secrets. It reads its own from the environment, a config
+  directory or a keychain. Nothing in the lane file, the ticket, a note or the
+  repository may contain one.
 
 ## Tickets travel on their own git refs
 
@@ -861,9 +898,9 @@ left alone and reported, and `--force` replaces it too.
 | Skill | What it does |
 |---|---|
 | `jaira` | Teaches the agent the CLI. Not a role, but `roles install` writes it beside them as `jaira/SKILL.md`. |
-| `/jaira-teamlead` | Plans with you and starts one dispatcher per ticket. Writes no code. |
-| `/jaira-dispatcher <id>` | Carries one ticket lane by lane to the next lane a person owns, one worker per lane. |
-| `/jaira-worker <id>` | Opt-in alternative to the dispatcher: carries the ticket through every lane itself, and only a lane marked `context: fresh` gets a new agent. |
+| `/jaira-teamlead` | Plans with you and starts one worker per ticket (a dispatcher with `"dispatch": "lanes"`). Writes no code. |
+| `/jaira-dispatcher <id>` | Carries one ticket lane by lane to the next lane a person owns, one worker per lane. A teamlead starts it only with `"dispatch": "lanes"`. |
+| `/jaira-worker <id>` | The default: carries the ticket through every lane itself, and only a lane marked `context: fresh` gets a new agent. |
 | `/jaira-role-lane <id> <lane>` | Works exactly one lane, then stops. |
 | `/jaira-role-brainstorm <idea>` | Turns an idea into tickets, or says it is not one. |
 | `/jaira-role-research <question>` | Finds the facts out first, each with its source and confidence. |
@@ -887,11 +924,12 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
   board where no lane says, the last agentic lane before the first lane a person
   owns, or before the terminal lane where no person owns one; `review` on the
   shipped board — to a new agent in a tab of its own.
-  Turn it on with `"dispatch": "worker"` in `~/.jaira/settings.json`, or on the
-  board's settings screen (`S`, "Agents per ticket"); a teamlead then starts it
-  instead of the dispatcher. `jaira roles list` says which is set.
+  It is the default: a teamlead starts it instead of the dispatcher unless
+  `~/.jaira/settings.json` says `"dispatch": "lanes"`, or the board's settings
+  screen (`S`, "Agents per ticket") is switched to lanes. `jaira roles list`
+  says which is set.
 - `/jaira-teamlead` is for several tickets at once: it decides the order, says
-  what is not worth doing, and starts one dispatcher per ticket.
+  what is not worth doing, and starts one worker per ticket.
 - `/jaira-role-acceptance <id>...` turns the tickets waiting for you into one
   page to accept them on: the tests already run, setup written once per block,
   and one scenario per block whose steps name the tickets they prove. You mark
@@ -1154,6 +1192,7 @@ jaira links <id>           every ticket connected to this one, wherever it lives
 jaira set <id> k=v...      set fields
 jaira tags                 the tags this board uses; read it before you tag anything
 jaira boards               the boards of this repository and what each is for; read it before you create
+jaira boards create <name> add a board: --description (required), --type from 'jaira boards types'
 jaira tag <id> <name>...   add tags to a ticket
 jaira milestone ls         the board's milestones; read it before you create one
 jaira milestone <cmd>      create, add, rm, set (--after: the Milestone Roadmap), rename (the name only), assign <name> <person> (every open ticket to one person)
@@ -1163,6 +1202,7 @@ jaira road ls              the roadmap swimlanes and the milestones each lists
 jaira road <cmd>           create, add, rm, set — a road is a swimlane, kept on its own ref
 jaira dod <id> <n>         mark a checklist item --doing / --done / --todo / --superseded
 jaira note <id> <text>     record what you worked out, so a later session can pick it up
+jaira receipt <id> <result> record that a receipt-required lane's side effect happened, once per round
 jaira validate             check every ticket on the board for damage
 jaira logbook <id>         file a finished ticket under today, commits stamped
 jaira logbook <milestone>  file a milestone once every ticket in it is finished
