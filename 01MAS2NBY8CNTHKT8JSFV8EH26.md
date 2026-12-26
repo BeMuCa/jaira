@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T11:51:13Z
+updated-at: 2026-12-26T11:51:17Z
 assignee: "Sascha"
 updated-by: Sascha
 ---
@@ -60,3 +60,9 @@ updated-by: Sascha
 - Keep a Changelog: fuer Menschen, automatische Eintraege sind nur ein Entwurf. https://keepachangelog.com/en/2.0.0/
 - Anthropic, lange laufende Agenten: eine Fortschrittsdatei, die eine neue Session zuerst liest. https://anthropic.com/engineering/effective-harnesses-for-long-running-agents
 Form: 1. Lage in einem Wort (laeuft / wartet auf dich / haengt) und ein Satz. 2. Fertig, hoechstens 5 Zeilen, je das Ergebnis fuer die Person. 3. Wartet auf dich. 4. Als Naechstes, mit 'wenn X, dann Y'. Zusammen hoechstens etwa 120 Woerter, ohne Fachwoerter.
+- **2026-12-26 11:51 · Sascha** — Alex 2026-12-26: Form der Zusammenfassung bestaetigt, Bau freigegeben, dazu ein ADR 'wovon wir weggegangen sind'.
+Stoff fuer den ADR.
+Weg von: (1) der Teamlead sammelt nach jeder Pause alles neu aus Board, git und PRs: langsam, teuer, jedes Mal anders. (2) Der Stand steht nur im Chat und ist nach einer Zusammenfassung der Session oder ihrem Ende weg. (3) Der Overview zeigt rohe Listen, die eine laufende Cockpit-Session liefern muss.
+Verworfen: nur automatische Eintraege (vollstaendig, aber schlecht zu lesen); alles vom Modell schreiben lassen (kostet Tokens, kann Fakten vergessen); Ablage in git oder auf refs/jaira (Boards koennen oeffentlich sein).
+Gewaehlt: Fakten schreibt jaira, das Journal wird nur ergaenzt, darueber eine kurze Zusammenfassung, die der Teamlead umschreibt.
+Vor dem Uebernehmen pruefen: die Quellen in der Notiz davor stammen aus Suchergebnissen; was im ADR steht, vorher in der Quelle nachlesen.
