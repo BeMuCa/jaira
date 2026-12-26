@@ -21,7 +21,7 @@ related: []
 commits:
   - 9185f58425192d2058b553ac41ced0db62ee292c
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:27:09Z
+updated-at: 2026-12-26T17:28:18Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -31,6 +31,8 @@ outcome-why: "Bisher war der Name git user.name, bis jemand von Hand einen Alias
 outcome-resolves: "Alle Punkte ausser den zwei 'seen by a person'. Geprueft: zwei Schreiber (people.Update wiederholt nach verlorenem Rennen), Fehlerpfade (offline, kein Remote, kein Board), ungewoehnliche Eingaben (TestClaim), Rechte (Seite nur auf diesem Rechner, nie die E-Mail)."
 review-summary: none
 review-gaps: "none removed; nameRepo stands beside peopleRepo on purpose: jaira web and the background publish must not touch the process-wide refs/peopleCache"
+test-verdict: "fail: whole cli/tui run still going; see hunt"
+hunt-verdict: "fail: a name chosen offline makes you somebody else on a board; an offline choice of an own alias never takes effect"
 ---
 
 # Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen
