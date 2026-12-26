@@ -1,7 +1,7 @@
 ---
 id: 01MAS5JXDE9600FQYV8J0BF3AG
 title: "jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter"
-status: signoff
+status: done
 ready: true
 creator: Sascha
 goal: "Wer einen Worker braucht, sagt es jaira, und jaira weiss danach, wo er laeuft und wie es ihm geht, gleich ob er in Herdr oder ohne laeuft."
@@ -19,9 +19,15 @@ blocked-by: []
 related:
   - 01M8MATD6TCN6MSZ6GS4ZQS9X7
   - 01M5MNWDKYJGC78B3EKMX2TGXG
-commits: []
+commits:
+  - 3e57d429306002520b59746f6994dd810edfdcce
+  - da1e1643a2fcfbbfc80aa7ac98bbe8db291ab783
+  - 55301c673a1de27e6f9efb063e2a51871da85cdd
+  - c35038ebfb63d7aba6159c6e55046169d7d8884f
+  - c4c830aa310c679d4d9804c854aa5ab2c67f1f5e
+  - 47e4703b4651a5ee7bbfe808b982bfb700b348fc
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T17:07:30Z
+updated-at: 2026-12-26T17:07:35Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2173162
