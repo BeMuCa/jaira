@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:07:10Z
+updated-at: 2026-12-26T17:07:12Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-26T16:53:49Z
@@ -37,7 +37,8 @@ executed-by: opus-5-6 medium
   proof: TestTheHeadCountsNotificationsAndChatApart
 - [x] Oeffnet man die Notifications ueber i, gelten die gezeigten als gesehen und ihr Zaehler sinkt; die Eintraege bleiben in der Liste, bis x sie loescht; Test
   proof: TestOpeningTheNotificationsLowersTheirCounterOnly
-- [ ] Oeffnet man die Unterhaltung mit einer Person, gelten ihre Nachrichten als gelesen und der Chat-Zaehler sinkt um genau diese; Test
+- [x] Oeffnet man die Unterhaltung mit einer Person, gelten ihre Nachrichten als gelesen und der Chat-Zaehler sinkt um genau diese; Test
+  proof: TestOpeningAConversationLowersTheChatCounterByItsMessages, TestTheChatCursorStaysOnItsPerson
 - [ ] Gesehen und gelesen bleibt nach einem Neustart des Boards erhalten, lokal in diesem Klon; eine neue Meldung erhoeht den Zaehler wieder; Test
 - [ ] Die Notifications sind nach Art in Abschnitte mit Ueberschrift und Anzahl geteilt (was eine Handlung braucht zuerst), Ungesehenes ist erkennbar; Test
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
