@@ -21,12 +21,13 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T13:20:52Z
+updated-at: 2026-12-26T13:42:10Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
 claimed-at: 2026-12-26T13:17:20Z
 executed-by: opus-5-6 medium
+question: ""
 ---
 
 # jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter
@@ -38,8 +39,9 @@ executed-by: opus-5-6 medium
 - [ ] jaira listet die Worker mit Ticket, Lane, Starter, seit wann und Zustand (arbeitet, wartet auf Dialog, Frage, fertig, weg), auch mit --json; Test
 - [ ] jaira zeigt die letzten Zeilen eines Workers und stoppt ihn; gestoppt wird nur, was jaira gestartet hat; Test
 - [ ] Vertrauensdialog und Berechtigungsmodus bleiben Sache der Person: jaira beantwortet sie nie; Test
-- [ ] Ein echter Worker ohne Herdr traegt ein kleines Ticket bis signoff; Ablauf am Ticket notiert
-- [ ] docs und core/release/notes/<ID>.md
+- [~] Ein echter Worker ohne Herdr traegt ein kleines Ticket bis signoff; Ablauf am Ticket notiert
+- [x] docs und core/release/notes/<ID>.md
+  proof: docs/COMMANDS.md rows jaira worker*, README.md, core/release/notes/0BF3AG.md
 
 ## Options
 
@@ -54,3 +56,13 @@ executed-by: opus-5-6 medium
 - **2026-12-26 13:17 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
 - **2026-12-26 13:20 · Sascha** — decision (worker 2026-12-26): one command group `jaira worker start|ls|logs|stop`. `start` runs the spawn.sh compiled into the binary, so trust dialog, room limit, permission mode, parent session, port offset stay in one place and nothing is lost; spawn.sh is not rewritten in Go. The starter is a small adapter script beside herdr-hc.sh (claude-bg.sh) that answers the same tab/pane calls. Record of what jaira started: the existing jaira/panes/ file in the git common directory, now with since= and herdr=claude-bg.
 - **2026-12-26 13:20 · Sascha** — measured, claude 2.1.358: `claude --bg` in a folder nobody trusted exits 1 with "Workspace not trusted. Run claude in <dir> once", starts nothing - so jaira only passes that on. It prints an 8-hex id = first 8 of the session id. `claude agents --json --all` carries id, name, status, state. After `claude stop` `claude logs` says session not found, rc 1. A background session INHERITS HC_TERMINAL_ID of whoever started it: a script that trusts it (close-tab.sh) would act on the starter's own tab.
+- **2026-12-26 13:39 · Sascha** — question for the teamlead: DoD 6 wants a real worker without Herdr to carry a small ticket to signoff. Which ticket may it take?
+1) W5F31W - show --for-lane says at a person's lane that an agent cannot leave it (Recommended): one DoD item, output text only, real work that is wanted anyway
+2) D4ETTS - the outdated agent block reports itself where work happens: one DoD item, touches more places
+3) another ticket you name
+4) a throwaway ticket in a scratch repository: a person first has to run claude there once and trust the folder
+Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 need no person. The run costs one worker plus one review.
+- **2026-12-26 13:39 · Sascha** — waiting: affected tests in the queue (background run of this session) since 13:39
+- **2026-12-26 13:39 · Sascha** — found out: spawn.sh in auto mode must recognise a background caller by its session id (record bg-<id>), or its review would open in the Herdr tab bar of whoever started Claude Code's service. Work left: tick DoD 1-5 and 7 with proofs once tests are green, commit code + ticket, then DoD 6 with the ticket the teamlead names.
+- **2026-12-26 13:40 · Sascha** — decision (teamlead 2026-12-26): der Probelauf ohne Herdr traegt 6X5G3V bis signoff, nicht W5F31W: W5F31W gehoert Berk, 6X5G3V ist unser eigenes, klein und schon im Plan. Der Worker laeuft im Berechtigungsmodus, den spawn.sh auch sonst nimmt; waehrend er arbeitet, laufen in 0BF3AG keine schweren Tests.
+- **2026-12-26 13:42 · Sascha** — waiting: trial worker 6X5G3V (bg-e5f254a3, claude --bg, no Herdr variables, no permission flag) since 13:41. Started with 'jaira worker start 6X5G3V' from feat/6x5g3v at upstream/master 1f6c9b79f; its parent is this session. No heavy tests here until it is in signoff; then: affected tests of core/role, dod 1-5 with proofs, commit.
