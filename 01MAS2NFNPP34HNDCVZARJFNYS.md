@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:21:12Z
+updated-at: 2026-12-26T18:24:23Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -86,3 +86,4 @@ review-gaps: "took four exports back that nothing outside model/summary.ts uses;
 - **2026-12-26 18:18 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 18:18 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 18:21 · Sascha** — waiting: race tests of the web and journal part of internal/cli, and the bug hunt (background agent) since 18:21
+- **2026-12-26 18:24 · Sascha** — bughunt: change: blocker: internal/cli/web_summary.go:64 - class: laneKinds drops what lane.Load and lane.LoadBoard say about lanes they could not read (their error, and the warnings in the Set), so every fact keyed by such a lane (working at :81, eventsOf at :111) vanishes and Problems stays empty; example: a damaged .jaira/lanes/in-progress.md: a claimed ticket is gone and the page says "No ticket is being worked on", with a damaged signoff.md, blocked.md or done.md the lines "Waits for a person", "Blocked", "Finished" are gone too; ran: scratch test on newPhoneBoard, one claimed ticket, then all lane files damaged: before working=[Held in-progress] events=1 problems=[], after working=[] events=0 problems=[]
