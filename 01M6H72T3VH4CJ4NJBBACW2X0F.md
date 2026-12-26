@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:01:43Z
+updated-at: 2026-12-26T14:01:50Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -74,3 +74,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 13:39 · Sascha** — decisions (worker, none left for the person): 1. The phone stays read-only: --allow-host refuses every unsigned write already, creating there would need a signed kind of its own; the form says so there. 2. The lane is not a choice in the form: a ticket goes where 'jaira create' puts it (NewTicketLane), through gate.Create, so takes_new holds. 3. It goes on today's board and follows nothing: the branch the checkout happens to be on says nothing about what a PM writes. 4. All four fields goal, context, DoD, assignee are required on the page, unlike in the CLI. 5. Tab label 'New ticket' (#new), English like the rest of the page. 6. Most tickets have no file, only a ref, and 'jaira set' refuses those: the page writes the ref with the same change function, fetch first and under a lease, as release and reject do. 7. PR #290 (Kinan) read: its split into one create function shared by CLI and page is taken over, its two-step draft form is not.
 - **2026-12-26 13:41 · Sascha** — blocked-by V9S8RN became related: the teamlead's note of 2026-12-26 starts this ticket on top of its branch, while it is in signoff. The order of the pull requests stays: V9S8RN first.
 - **2026-12-26 14:01 · Sascha** — Found while building: two tickets created at once went out with one push, and the second was reported unsent and kept its file; fixed in fileOnRefOnly, so two parallel 'jaira create' have it too (TestTicketsCreatedAtOnceAreAllSent). A push denied for want of write access was classified as 'remote unreachable'; it is ErrDenied now. Known limits: a typed form is gone on a page reload or a change of project; no choice of board in the form; somebody the board has never seen has to be named once with 'jaira people alias' before they can be chosen. Screenshots: ~/.claude/acceptance/jaira/feat-cw2x0f/*.png, browser script ~/.cache/jaira-cw2x0f/chk/write.mjs.
+- **2026-12-26 14:01 · Sascha** — waiting: affected tests of internal/cli and core/web in the heavy queue (background run of this worker) since 14:01
