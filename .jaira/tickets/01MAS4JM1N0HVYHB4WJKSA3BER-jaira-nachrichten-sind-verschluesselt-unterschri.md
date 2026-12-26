@@ -1,7 +1,7 @@
 ---
 id: 01MAS4JM1N0HVYHB4WJKSA3BER
 title: "jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref"
-status: testing
+status: critique
 ready: true
 creator: Sascha
 goal: "Ueber jaira kann man sich schreiben, ohne dass Fremde mitlesen, ohne dass jemand sich als ein anderer ausgibt und ohne dass die Refs wachsen."
@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T19:56:54Z
+updated-at: 2026-12-26T20:12:37Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-4114171
@@ -36,13 +36,13 @@ outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Rep
 outcome-resolves: "DoD 1-11 und 13 mit Tests belegt (siehe proof). Offen fuer Menschen: DoD 12, in Comms (Taste i) senden und empfangen, Meldung ueber neuen Schluessel und Zeile beim ersten Start ansehen."
 executed-by: opus-5-6 medium
 review-summary: "none"
-round: 7
-back-from: critique
+round: 8
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "Entfernt: doppelte Bereichspruefung in loadChat und sendChat (chatWith macht sie). Gelassen: sonst nichts Doppeltes oder Ungenutztes im Delta seit 674f514f4; size() rechnet die Kopie bei jedem Fetch neu, hoechstens 4 MB."
-test-verdict: "pass: betroffene Tests gruen auf dem mit master gemischten Stand (inbox 68, refsync 139, cli 31, tui 30, gitref, people, wintrap, release, role; RC=0), DoD 1-11 und 13 am Baum geprueft. Echte Binaries: Senden/Lesen/Suchen, kein Klartext auf dem Remote, Ablehnungen 3/3/2/3, zwei Sender zugleich, und gemischt mit 0.7.2 in beide Richtungen ohne Absturz und Verlust. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
-hunt-verdict: "fail: bughunt done at 674f514f4, 5 change (2 blocker: zu lange 0.7.2-Zeile wird ohne Kopie vom Ref geloescht; Text einer fehlgeschlagenen Chat-Sendung geht beim Wechsel der Person verloren)"
+test-verdict: "pass: betroffene Tests gruen (inbox, refsync, gitref, people, gitrepo, release, cli-Auswahl, tui-Auswahl, role, shipped, wintrap; RC=0), DoD 1-11 und 13 geprueft. Echte Binaries neben 0.7.2: Klartext mit Ticket, zu lange Zeile bleibt auf dem Ref und der genannte Befehl zeigt sie, Ablehnungen RC=3, zwei Sender zugleich kommen an. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
+hunt-verdict: "fail: bughunt done at 943281b1f, 4 change (1 blocker: Entwurf verliert seine Person, wenn sie beim Tippen umbenannt wird)"
 ---
 
 # jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref
@@ -186,3 +186,13 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 19:55 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 19:56 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 19:56 · Sascha** — testing: das eigene Delta seit dem letzten Hunt (674f514f4) sind die Commits nach dem Merge 86505a577; der Merge selbst bringt nur upstream/master (PRs 349-354, dort schon geprueft) und den aufgeloesten Konflikt in internal/cli/tickets.go und create.go.
+- **2026-12-26 19:56 · Sascha** — waiting: fuenfter Bughunt (Agent im Hintergrund) seit 19:56; Tests und Handprobe laufen daneben.
+- **2026-12-26 20:06 · Sascha** — bughunt: change: blocker: internal/tui/inbox.go:203 - data loss, in a narrow window. class: a chat draft remembers its person by chatName(slug), which for a slug no longer on the people list is only Unslug(slug); for any name with a space, umlaut or other folded character that is not a name of the person, so keyToday (inbox.go:219, used in loadChat:465 and chatSent) cannot find who they are now. example: writing to "Grace Hopper", a fetch brings her rename to "Rear Admiral", one more key is typed: the draft gets to="grace-hopper", a send goes to that name and cannot succeed, and once the chat is loaded again the line to Rear Admiral is empty while the text sits under the old slug, out of reach. A name that equals its slug ("grace") is fine, and so is a rename with no key typed after it, which is why the existing tests pass. ran: scratch test TestHuntRenameTyping via go test -overlay ./internal/tui ("grace": input "long draft goes on" after reload; "Grace Hopper": input "")
+- **2026-12-26 20:06 · Sascha** — bughunt: change: core/inbox/box.go:331 (with acked, box.go:551) - class: a line deleted from the copy gets no got.rows entry, so an acknowledgement carried by the row it named is lost for the older lines. example: two plain lines from ada, row acked, then jaira messages --rm of the newer one: the next fetch raises the row again for the older line, and 8 days after the ack both lines are still on the ref (they stay until the 28 days). ran: scratch test TestHuntRmNewest via go test -overlay ./core/inbox (1 entry again, 2 lines on the ref on day 8)
+- **2026-12-26 20:06 · Sascha** — bughunt: change: core/inbox/box.go:330 - class: the key of an unsealed line is a hash of the line alone (envelope.go:94), without recipient, sender or board, and the new "seen" check takes any copy with that key for this one. example: the same line on grace/ada and then on grace/eve: the inbox says "1 message from eve ... To read: jaira messages --with eve", but the copy holds it only as from ada, so that command shows nothing. By reading, the same holds for a line on a second board, and one deleted with --rm is silent on the other ref too. Needs somebody to copy a line, jaira does not. ran: scratch test TestHuntSameLineTwoRefs via go test -overlay ./core/inbox
+- **2026-12-26 20:06 · Sascha** — bughunt: change: core/refsync/refsync.go:1507 - class: the mailbox uses y.Me, read once when the board was opened, while the tickets of the same fetch use WhoIsMe (line 1566). example: a teammate renames grace to "Grace Hopper" while her board is open; a message sent to the new name is in no inbox of that board until it is opened again. Not lost: it stays on the ref and arrives then. Mark unclear: the ticket wrote this line, but the code it replaced read y.Me as well, so the behaviour is probably older. ran: scratch test TestHuntRenamedMe via go test -overlay ./core/inbox (0 messages with the old names, 1 with the new)
+- **2026-12-26 20:06 · Sascha** — hunt report: 4 findings, all change, 1 of them a blocker, as notes here | read as a diff since 674f514f4: core/inbox, internal/tui/inbox.go, internal/cli/messages.go, ADR 0080, the release note; read whole again for context: core/inbox (box, envelope, inbox, archive, ages, chat, limits, rows, trust, keys) | not read whole: refsync.go, gitref.go, store.go, identity.go, queue.go, root.go, tickets.go, model.go (only what the ticket and the merge changed there, and the mail path), README, COMMANDS.md, tests; nothing run against a real 0.7.2 or GitHub. The hunter saw the head of the ticket (goal, start of the context) by running jaira show before the skill was loaded, so this hunt was not fully blind
+- **2026-12-26 20:06 · Sascha** — bughunt: done at 943281b1f - 4 findings (4 change, 1 of them a blocker, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: refsync.go, gitref.go, store.go, identity.go, queue.go, root.go, tickets.go, model.go, docs, tests; files: core/gitrepo/branchticket.go core/inbox/ages.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/release/notes/SA3BER.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/cli/people.go internal/tui/inbox.go internal/tui/refs.go
+- **2026-12-26 20:07 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 20:12 · Sascha** — in-progress: Hunt 5 geschlossen, alle vier: (1) Entwurf merkt sich keinen Namen mehr; wer hinter dem Slug steht, sagt inbox.BySlug ueber alle Namen der Person (chatName war ein zweites NameOf und ist weg). (2) Eine quittierte Sammelzeile zaehlt fuer ihre Zeilen, auch wenn die neueste mit --rm geloescht ist; eine neue Zeile zaehlt nur Ungelesenes. (3) Schluessel einer unversiegelten Zeile enthaelt jetzt den Ref. Bleibt: dieselbe Zeile, von Hand in ein zweites Repo mit denselben zwei Personen kopiert, gilt dort als schon gespeichert (bekannte Grenze, wie bei versiegelten im ADR). (4) Der Eingang liest unter allen Namen von heute. Tests: TestTypingGoesOnWhileThePersonIsRenamed, TestAReadLineIsNotReportedAgain, TestTheSameLineOnTwoRefsIsTwoMessages, TestAMessageToANewNameReachesAnOpenBoard.
+- **2026-12-26 20:12 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

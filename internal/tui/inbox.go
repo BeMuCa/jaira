@@ -41,9 +41,6 @@ type chatRef struct {
 	label       string
 }
 
-// chatDraft is a message being written to a person, or one whose send failed.
-type chatDraft struct{ to, text string }
-
 // chatKey is a chat: the board it is on and the slug of the other person.
 type chatKey struct{ board, slug string }
 
@@ -197,26 +194,24 @@ func (m *Model) chatWith() string {
 }
 
 // chatInput is what is being written to the person the chat is with.
-func (m *Model) chatInput() string { return m.chatDrafts[m.chatKey()].text }
+func (m *Model) chatInput() string { return m.chatDrafts[m.chatKey()] }
 
-func (m *Model) setChatInput(text string) {
-	m.setDraft(m.chatKey(), chatDraft{to: chatName(m.chatWith()), text: text})
-}
+func (m *Model) setChatInput(text string) { m.setDraft(m.chatKey(), text) }
 
 // chatKey is the chat the cursor is on.
 func (m *Model) chatKey() chatKey { return chatKey{m.store.Root, m.chatWith()} }
 
-func (m *Model) setDraft(k chatKey, d chatDraft) {
+func (m *Model) setDraft(k chatKey, text string) {
 	if m.chatDrafts == nil {
-		m.chatDrafts = map[chatKey]chatDraft{}
+		m.chatDrafts = map[chatKey]string{}
 	}
-	m.chatDrafts[k] = d
+	m.chatDrafts[k] = text
 }
 
-// keyToday is the key the chat k with the person called name has now: they may
-// have been renamed since. Of another board than the open one nothing is known.
-func (m *Model) keyToday(k chatKey, name string) chatKey {
-	if p := boardPeople.Load().Find(name); p != nil && k.board == m.store.Root {
+// keyToday is the key the chat k has now: the person may have been renamed since.
+// Of another board than the open one nothing is known.
+func (m *Model) keyToday(k chatKey) chatKey {
+	if p := inbox.BySlug(boardPeople.Load(), k.slug); p != nil && k.board == m.store.Root {
 		k.slug = inbox.Slug(p.Name)
 	}
 	return k
@@ -280,8 +275,8 @@ func (m *Model) chatSent(msg chatSentMsg) {
 	m.chatSending = false
 	switch {
 	case msg.err != nil:
-		chat := m.keyToday(msg.chat, msg.to)
-		m.setDraft(chat, chatDraft{to: msg.to, text: strings.TrimSpace(msg.text + " " + m.chatDrafts[chat].text)})
+		chat := m.keyToday(msg.chat)
+		m.setDraft(chat, strings.TrimSpace(msg.text+" "+m.chatDrafts[chat]))
 		m.chatStatus = "not sent: " + inbox.Clean(msg.err.Error())
 		away := m.mode != modeComms || m.commsTab != commsChat
 		if away || chat != m.chatKey() {
@@ -449,7 +444,7 @@ func (m *Model) ackEntry(e inbox.Entry) bool {
 // conversation with the one the cursor is on, with its newest message selected.
 // It reads this computer's copy of the messages and fetches nothing.
 func (m *Model) loadChat() {
-	with := m.chatWith()
+	with := m.keyToday(m.chatKey()).slug
 	m.chatPartners, m.chatLines, m.chatMsgIdx = nil, nil, 0
 	box := m.refSync.Mail()
 	if box == nil {
@@ -461,10 +456,10 @@ func (m *Model) loadChat() {
 		return
 	}
 	m.chatPartners = partners
-	for k, d := range m.chatDrafts {
-		if now := m.keyToday(k, d.to); now != k {
+	for k, text := range m.chatDrafts {
+		if now := m.keyToday(k); now != k {
 			delete(m.chatDrafts, k)
-			m.setDraft(now, chatDraft{to: d.to, text: strings.TrimSpace(d.text + " " + m.chatDrafts[now].text)})
+			m.setDraft(now, strings.TrimSpace(text+" "+m.chatDrafts[now]))
 		}
 	}
 	// The chat stays with its person when the list around them changes: what is
@@ -657,16 +652,8 @@ func (m *Model) commsDetail(e inbox.Entry, width int) string {
 	return b.String()
 }
 
-// chatName is the name a chat partner is shown by: the people-list name whose
-// slug it is, else the slug without the hash inbox.Slug adds.
-func chatName(slug string) string {
-	for _, p := range boardPeople.Load().Sorted() {
-		if inbox.Slug(p.Name) == slug {
-			return p.Name
-		}
-	}
-	return inbox.Unslug(slug)
-}
+// chatName is the name a chat partner is shown by.
+func chatName(slug string) string { return inbox.NameOf(boardPeople.Load(), slug) }
 
 // chatHints are the Chat tab's keys where its focus is.
 func (m *Model) chatHints() []string {

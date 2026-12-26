@@ -319,7 +319,7 @@ type Model struct {
 	chatLines    []inbox.ChatLine
 	chatFocus    chatFocus
 	chatMsgIdx   int
-	chatDrafts   map[chatKey]chatDraft
+	chatDrafts   map[chatKey]string
 	chatSending  bool
 	chatStatus   string
 	chatRefs     []chatRef

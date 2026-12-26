@@ -961,6 +961,32 @@ func TestAnUnsentTextStaysWithItsPerson(t *testing.T) {
 	}
 }
 
+// A fetch renames the person while a text to them is being typed, and typing goes
+// on before the chat is loaded again: the text is theirs under the new name, and
+// so is the send.
+func TestTypingGoesOnWhileThePersonIsRenamed(t *testing.T) {
+	for _, old := range []string{"grace", "Grace Hopper", "Jürgen Groß", "grace@example.test"} {
+		t.Run(old, func(t *testing.T) {
+			m := newInboxModel(t, 120, 35)
+			before := boardPeople.Load()
+			t.Cleanup(func() { boardPeople.Store(before) })
+			m.mode, m.commsTab, m.chatFocus = modeComms, commsChat, chatTyping
+			m.chatPartners = []string{inbox.Slug(old)}
+			m.setChatInput("typed")
+			boardPeople.Store(people.Parse([]byte("Rear Admiral: " + old + "\n")))
+			m.setChatInput(m.chatInput() + " on")
+			if got := chatName(m.chatWith()); got != "Rear Admiral" {
+				t.Errorf("a send goes to %q", got)
+			}
+			m.Update(chatSentMsg{chat: m.chatKey(), to: old, text: "first", err: fmt.Errorf("offline")})
+			m.chatPartners = []string{inbox.Slug("Rear Admiral")}
+			if got := m.chatInput(); got != "first" && got != "first typed on" {
+				t.Errorf("the line to Rear Admiral is %q", got)
+			}
+		})
+	}
+}
+
 // Another board has a bob too. What was written to the first one never stands in
 // the line to him, and is still there when the reader comes back.
 func TestAnUnsentTextStaysOnItsBoard(t *testing.T) {

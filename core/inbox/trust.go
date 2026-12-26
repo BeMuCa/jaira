@@ -201,8 +201,8 @@ func (r *roster) keys(name string) (good, fresh []Key) {
 	return r.good[lower(p.Name)], r.fresh[lower(p.Name)]
 }
 
-// bySlug is the person one of whose names has this slug.
-func bySlug(l *people.List, slug string) *people.Person {
+// BySlug is the person one of whose names has this slug.
+func BySlug(l *people.List, slug string) *people.Person {
 	for i := range l.People {
 		for _, n := range l.Names(l.People[i].Name) {
 			if Slug(n) == slug {
@@ -216,7 +216,7 @@ func bySlug(l *people.List, slug string) *people.Person {
 // NameOf is the name of the person a slug stands for: the people list's, else
 // what the slug keeps of it.
 func NameOf(l *people.List, slug string) string {
-	if p := bySlug(l, slug); p != nil {
+	if p := BySlug(l, slug); p != nil {
 		return p.Name
 	}
 	return Unslug(slug)

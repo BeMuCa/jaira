@@ -86,12 +86,13 @@ func parseEnvelope(line []byte) (envelope, bool) {
 	return e, e.V == 1 && e.By != "" && e.Box != "" && e.Sig != "" && !e.at().IsZero()
 }
 
-// lineKey is the key of any line of an inbox ref, sealed or not.
+// lineKey is the key of any line of an inbox ref, sealed or not. The same line on
+// another ref is another message.
 func lineKey(line []byte, to, from string) string {
 	if e, ok := parseEnvelope(line); ok {
 		return e.key(to, from)
 	}
-	sum := sha256.Sum256(line)
+	sum := sha256.Sum256(append([]byte(to+"\n"+from+"\n"), line...))
 	return "plain:" + hex.EncodeToString(sum[:10])
 }
 

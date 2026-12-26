@@ -839,6 +839,86 @@ func TestALineThatIsNotSealedLeavesTheRefLikeAnyOther(t *testing.T) {
 	}
 }
 
+// A row that was acknowledged stays so for the lines it counted, whatever comes
+// after it or is deleted from the copy.
+func TestAReadLineIsNotReportedAgain(t *testing.T) {
+	b, ada, grace := pair(t)
+	push := func(text string) {
+		rewrite(t, ada, func(l [][]byte) [][]byte { return append(l, plainLine(t, text, "")) })
+	}
+	b.now = time.Now().UTC()
+	push("one")
+	push("two")
+	es := receive(t, grace)
+	if err := Ack(grace.Dir, es[0].Key); err != nil {
+		t.Fatal(err)
+	}
+	h, err := History(grace.Home, grace.Repo.Board())
+	if err != nil || len(h) != 2 {
+		t.Fatal(h, err)
+	}
+	if ok, err := Forget(grace.Home, h[1].Key); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if err := Ack(grace.Dir, h[1].Key); err != nil { // as jaira messages --rm does
+		t.Fatal(err)
+	}
+	if es := receive(t, grace); len(es) != 0 {
+		t.Errorf("%+v, want no word about lines that were read", es)
+	}
+	push("gone")
+	receive(t, grace)
+	if h, err = History(grace.Home, grace.Repo.Board()); err != nil || len(h) != 2 {
+		t.Fatal(h, err)
+	}
+	if ok, err := Forget(grace.Home, h[1].Key); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if es := receive(t, grace); len(es) != 0 {
+		t.Errorf("%+v, want no word about a text that was deleted here", es)
+	}
+	push("three")
+	if got := texts(receive(t, grace), Plain); len(got) != 1 || !strings.HasPrefix(got[0], "1 message ") {
+		t.Errorf("%q, want one row about the new line alone", got)
+	}
+	b.now = b.now.Add(8 * 24 * time.Hour)
+	receive(t, grace)
+	if n := onRef(t, grace); n != 2 {
+		t.Errorf("%d lines on the ref, want only the two nobody acknowledged", n)
+	}
+}
+
+// The same bytes on two refs are two messages: each is kept as from the person
+// whose ref it is on.
+func TestTheSameLineOnTwoRefsIsTwoMessages(t *testing.T) {
+	_, ada, grace := pair(t)
+	line := append(plainLine(t, "copied", ""), '\n')
+	fetch(t, ada)
+	for _, from := range []string{"ada", "eve"} {
+		if _, err := ada.Repo.WriteInbox(Slug("grace"), Slug(from), line, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	receive(t, grace)
+	h, err := History(grace.Home, grace.Repo.Board())
+	if err != nil || len(h) != 2 || h[0].From == h[1].From {
+		t.Errorf("history %+v, %v; want one from ada and one from eve", h, err)
+	}
+}
+
+// Somebody renames the user while their board is open: what is sent to the new
+// name arrives there all the same.
+func TestAMessageToANewNameReachesAnOpenBoard(t *testing.T) {
+	_, ada, grace := pair(t)
+	if _, _, err := people.Update(ada.Repo, func(l *people.List) (bool, error) { return true, l.Rename("grace", "Grace Hopper") }); err != nil {
+		t.Fatal(err)
+	}
+	send(t, ada, "Grace Hopper", "hello")
+	if got := texts(receive(t, grace), Message); len(got) != 1 {
+		t.Errorf("messages %q, want the one to the new name", got)
+	}
+}
+
 // Anybody who may push can write unsigned lines, so the copy takes a bounded
 // amount of them. What does not fit is reported and stays on the ref, and a
 // person who deletes makes room.

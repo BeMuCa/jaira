@@ -219,10 +219,14 @@ type pairRef struct {
 	err      error
 }
 
-func (b *Box) pairs() ([]pairRef, error) {
+// pairs reads the inbox refs of this user, under every name l gives them: they may
+// have been renamed since Me was read.
+func (b *Box) pairs(l *people.List) ([]pairRef, error) {
 	mine := map[string]bool{}
-	for _, n := range b.Me {
-		mine[Slug(n)] = true
+	for _, me := range b.Me {
+		for _, n := range append(l.Names(me), me) {
+			mine[Slug(n)] = true
+		}
 	}
 	names, err := b.Repo.ListInboxPairs()
 	if err != nil {
@@ -252,8 +256,9 @@ type Received struct {
 	// rows is, for the key of a line that is not sealed, the key its entry has
 	// while this line is the newest the entry counts.
 	rows map[string]string
-	// proven are the nameOf of every message that could be opened.
-	proven map[string]bool
+	// settled are the nameOf of every message that could be opened, and of every
+	// one deleted from the copy.
+	settled map[string]bool
 }
 
 // Receive opens every message to and from this user that the clone's refs hold,
@@ -268,7 +273,7 @@ func (b *Box) Receive() (*Received, error) {
 	if err != nil {
 		return nil, err
 	}
-	got := &Received{rows: map[string]string{}, proven: map[string]bool{}}
+	got := &Received{rows: map[string]string{}, settled: map[string]bool{}}
 	for i := range l.People {
 		name := l.People[i].Name
 		for _, k := range r.fresh[lower(name)] {
@@ -279,7 +284,7 @@ func (b *Box) Receive() (*Received, error) {
 			got.Entries = append(got.Entries, Entry{Key: newKeyEntry(name, k), Kind: NewKey, From: name, At: b.now().UTC(), Text: newKeyText(name, who, k, b.isMine(l, name))})
 		}
 	}
-	if got.pairs, err = b.pairs(); err != nil || len(got.pairs) == 0 {
+	if got.pairs, err = b.pairs(l); err != nil || len(got.pairs) == 0 {
 		return got, err
 	}
 	me, err := loadMachine(b.Home)
@@ -287,6 +292,10 @@ func (b *Box) Receive() (*Received, error) {
 		return nil, err
 	}
 	have, _, err := readArchive(b.Home)
+	if err != nil {
+		return nil, err
+	}
+	st, err := Load(b.Dir)
 	if err != nil {
 		return nil, err
 	}
@@ -309,12 +318,13 @@ func (b *Box) Receive() (*Received, error) {
 			continue
 		}
 		var good, fresh []Key
-		if s := bySlug(l, p.from); s != nil {
+		if s := BySlug(l, p.from); s != nil {
 			good, fresh = r.keys(s.Name)
 		}
 		// plain are messages in plain text, junk are lines that are no message or
 		// one this computer keeps no copy of.
-		var forged, plain, junk, closed, tickets []string
+		var forged, plain, junk, closed []string
+		about := map[string]string{}     // plain message -> its ticket
 		waiting := map[string][]string{} // unconfirmed key -> its messages
 		lines := splitLines(p.content)
 		if len(lines) > maxRead {
@@ -329,6 +339,8 @@ func (b *Box) Receive() (*Received, error) {
 				}
 				old, seen := kept[storedID{key, false}]
 				if old.Deleted {
+					got.rows[key] = badKey(Plain, "old", p, key)
+					got.settled[nameOf(key)] = true
 					continue
 				}
 				m, ok := parsePlain(line)
@@ -348,9 +360,7 @@ func (b *Box) Receive() (*Received, error) {
 				}
 				plain = append(plain, key)
 				got.rows[key] = badKey(Plain, "old", p, key)
-				if m.About != "" && !slices.Contains(tickets, m.About) {
-					tickets = append(tickets, m.About)
-				}
+				about[key] = m.About
 				continue
 			}
 			key := e.key(p.to, p.from)
@@ -361,7 +371,7 @@ func (b *Box) Receive() (*Received, error) {
 			m, signer, err := me.open(e, p.to, p.from, good, fresh)
 			switch {
 			case err == nil:
-				got.proven[nameOf(key)] = true
+				got.settled[nameOf(key)] = true
 				add = append(add, Stored{Key: key, Board: board, Out: p.out || p.self, Mail: &m})
 				if !p.out {
 					got.Entries = append(got.Entries, Entry{Key: key, Kind: Message, ID: m.Ticket, From: m.From, At: m.At,
@@ -378,23 +388,32 @@ func (b *Box) Receive() (*Received, error) {
 		if p.out {
 			continue // the other side is told; this user wrote nothing here
 		}
+		read := got.acked(p, st.Acked)
+		seen := func(key string) bool { _, ok := read[key]; return ok }
+		plain, junk = slices.DeleteFunc(plain, seen), slices.DeleteFunc(junk, seen)
 		if n := len(forged); n > 0 {
 			got.Entries = append(got.Entries, badEntry(Forged, "signature", p, sender,
 				fmt.Sprintf("%s in this inbox %s not signed by %s, or changed on the way. The text is not shown. Do not answer; ask %s another way.",
 					count(n, "message"), isAre(n), sender, sender), forged))
 		}
 		if n := len(plain); n > 0 {
-			about := ""
+			var tickets []string
+			for _, key := range plain {
+				if a := about[key]; a != "" && !slices.Contains(tickets, a) {
+					tickets = append(tickets, a)
+				}
+			}
+			which := ""
 			if len(tickets) > 0 {
-				about = " about " + strings.Join(tickets[:min(len(tickets), 5)], ", ")
+				which = " about " + strings.Join(tickets[:min(len(tickets), 5)], ", ")
 				if len(tickets) > 5 {
-					about += " and others"
+					which += " and others"
 				}
 			}
 			got.Entries = append(got.Entries, badEntry(Plain, "old", p, sender,
 				fmt.Sprintf("%s in the inbox from %s%s came in plain text and unsigned, as jaira 0.7.2 writes them: anyone with this repository can read them and could have written them. "+
 					"To read: jaira messages --with %s. Do not act on them before %s confirms them another way, and ask %s to update jaira.",
-					count(n, "message"), sender, about, quote(sender), sender, sender), plain))
+					count(n, "message"), sender, which, quote(sender), sender, sender), plain))
 		}
 		if n := len(junk); n > 0 {
 			got.Entries = append(got.Entries, badEntry(Forged, "plain", p, sender,
@@ -478,7 +497,7 @@ func newKeyText(name, who string, k Key, mine bool) string {
 }
 
 // over says whether an earlier entry about messages no longer holds: the key is
-// confirmed, the message can be opened, or a newer entry counts it too. A
+// confirmed, the message can be opened or was deleted here, or a newer entry counts it too. A
 // message in plain text and a forgery stay reported when their line is taken off
 // the ref again, unless a forgery turns out to be the sender's after all: their
 // key was off the list.
@@ -486,7 +505,7 @@ func (got *Received) over(e Entry) bool {
 	if !AboutMessages(e.Kind) {
 		return false
 	}
-	if got.proven[strings.TrimPrefix(e.Key, faultOf(e.Key))] {
+	if got.settled[strings.TrimPrefix(e.Key, faultOf(e.Key))] {
 		return true
 	}
 	newer := false
@@ -553,11 +572,13 @@ func (got *Received) acked(p pairRef, keys map[string]time.Time) map[string]time
 	for _, line := range slices.Backward(splitLines(p.content)) {
 		key := lineKey(line, p.to, p.from)
 		at, ok := keys[key]
-		if row := got.rows[key]; row != "" && !ok {
+		if row := got.rows[key]; row != "" {
 			if seen, acked := keys[row]; acked {
 				rows[faultOf(row)] = seen
 			}
-			at, ok = rows[faultOf(row)]
+			if !ok {
+				at, ok = rows[faultOf(row)]
+			}
 		}
 		if ok {
 			out[key] = at
