@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:53:09Z
+updated-at: 2026-12-26T16:53:12Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -167,3 +167,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 16:53 · Sascha** — bughunt: change: core/inbox/box.go:506 - class: a plain message leaves the ref with the first fetch of any one computer or clone of the recipient, so the others never hear of it, while a sealed one stays until 7 days after the ack; example: grace fetches on her laptop, which keeps the copy and the row; her second computer gets no entry and no copy. A second clone on the same computer shares the copy but gets no row either (read); ran: scratch test in core/inbox with two computers of grace (second: 0 entries, 0 kept)
 - **2026-12-26 16:53 · Sascha** — bughunt: change: internal/cli/messages.go:76 and :84 - class: what an unproven message is about is kept but never shown; parsePlain stores Ticket and leaves About empty, and both the text and the --json output of jaira messages print only About; example: 0.7.2 "jaira msg A3K9QP do this one" is stored with the ticket id and shown as "do this one" with about "", and the inbox row names no ticket either, so the reader cannot tell which ticket is meant; ran: scratch test in core/inbox (kept ticket=01MAS4..., about=""), output code read
 - **2026-12-26 16:53 · Sascha** — bughunt: change: core/inbox/box.go:334 - class: unsigned lines are copied into ~/.jaira/messages.jsonl without a bound, and nothing but --rm, one key at a time, takes them out; anybody who may push can fill it, where a sealed message needs a confirmed key; example: 400 plain lines of 100 KB per push add 38 MB with each fetch, and every fetch reads the whole file again; a text over MaxText (4000) is not cut or refused on the way in; ran: scratch test in core/inbox, three rounds (38, 76, 115 MB)
+- **2026-12-26 16:53 · Sascha** — hunt report: 5 findings, 5 of them change, 2 of these blockers, all as notes on SA3BER | read as a diff since b81fb047f: core/inbox, core/people, core/gitrepo/branchticket.go, internal/cli inbox/messages/msg/people, internal/tui inbox/refs, the ADR and the note; of refsync.go, gitref.go, store.go, identity.go, queue.go, root.go, tickets.go, model.go only what differs from upstream/master and the functions around it, not the whole files | not checked: README.md, docs/COMMANDS.md, go.mod and go.sum, and the tests as modules; Windows; a real 0.7.2 binary against this build, its code was only read
