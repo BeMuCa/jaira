@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:02:57Z
+updated-at: 2026-12-26T14:03:18Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2497230
@@ -67,3 +67,4 @@ outcome-resolves: "One mark per day in the state directory all worktrees share (
 - **2026-12-26 13:43 · Sascha** — decision (plan): a command with --json neither prints the hint nor uses it up. Reason: the cockpit polls 'list/lanes/boards --json' every few seconds and cuts the line out (OLDER_BUILD in core/mod/builtin/jaira-cockpit/hooks/board.ts), and background fetch/snapshot run with --json into /dev/null; the first of them each day would swallow the one hint and nobody would read it. --dry-run is silent too: it promised to write nothing, so it could not mark the day. The lane-refresh line still comes under --json.
 - **2026-12-26 13:43 · Sascha** — decision (plan): 'jaira update' keeps stamping only its own working tree. A worktree where it never ran still gives the repository one hint a day, also when update ran in the main checkout. Smallest reading of the ticket; the alternative is a stamp per repository.
 - **2026-12-26 14:02 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:03 · Sascha** — critique: read the whole diff. Limit let stand: a click in the cockpit that runs jaira without --json (jaira() in hooks/register.tsx) can still use up the day's hint unread; rare beside its polls, which all pass --json.
