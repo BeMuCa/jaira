@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:43:57Z
+updated-at: 2026-12-26T15:45:18Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -103,3 +103,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 15:42 · Sascha** — critique: zweiter Durchgang: alle vier Befunde sind behoben (TrustCommand quotet und hat einen Test ueber boese Namen; Syncer.Mail ist die einzige Stelle; Rev steht im Interface; KeyPublished ist eine Konstante).
 - **2026-12-26 15:42 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:43 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:45 · Sascha** — testing: note: edge: Sammelzeile (unopened/forged) bleibt stehen, wenn eine neuere dieselbe Reihe zaehlt; gesehen: '6 messages cannot be opened' neben '5 messages cannot be opened' vom selben Absender; fix: in Received.settled auch alte Sammelzeilen desselben Paars abhaken, die diesmal nicht mehr entstanden sind.
