@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:07:37Z
+updated-at: 2026-12-26T16:07:40Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -121,3 +121,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 15:54 · Sascha** — bughunt: done at cd63f8bff - 10 findings (7 change, 3 of them blockers, 3 pre-existing) in 8 modules, first hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: refsync.go, gitref.go, store.go, identity.go, people.go of the cli, queue.go, root.go, tickets.go, model.go, docs, tests; files: core/gitrepo/branchticket.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/release/notes/SA3BER.md core/release/notes/WQNRQN.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/tui/inbox.go internal/tui/refs.go
 - **2026-12-26 15:56 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:58 · Sascha** — waiting: Tests nach den Hunt-Korrekturen seit 15:58. Entscheidung: die 28 Tage zaehlt jeder Klon aus seinen eigenen Fetches (hoechstens 7 Tage je Fetch), weil jede fremde Uhr falsch sein kann. Chat-Partner und Comms-Zeile (pre-existing) mitgemacht: eine Antwort konnte an die falsche Person gehen. Offen bleibt y.Me (Umbenennung bei laufendem Board).
+- **2026-12-26 16:07 · Sascha** — in-progress: alle 7 change-Befunde behoben, dazu Chat-Partner und Comms-Zeile. known-keys.json merkt sich jetzt auch jeden Namen einer Person; people alias/rename nimmt eine Zeile auf, die nur Schluessel traegt; Zeilen ueber Nachrichten verschwinden mit ihrer Ursache, ohne als gelesen zu gelten.
