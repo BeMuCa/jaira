@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:54:17Z
+updated-at: 2026-12-26T15:54:21Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -110,3 +110,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 15:54 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:260 (AddKey(me, word), called unasked from the board, jaira inbox and jaira msg) - class: publishing a key creates a people line for every git name not listed yet, and two listed people cannot be joined by any command; example: laptop 'Sascha' and desktop 'alex' both open the board, then 'jaira people alias Sascha alex' and 'jaira people rename alex Sascha' are both refused with ErrTaken; before this change the unlisted name could be aliased. One person stays two until somebody edits the ref by hand. ran: scratch test (PublishKey for both names, then List.Alias and List.Rename)
 - **2026-12-26 15:54 · Sascha** — bughunt: change: blocker: core/inbox/box.go:217 staying, used by Send (box.go:158) and Sweep (box.go:457) - class: one computer's local clock decides what is deleted from the shared ref, and nothing checks that clock; example: a computer whose clock is 2 days slow or 29 days fast fetches once: an unread message sent just now is taken off the ref and the recipient gets nothing. Same class: a sender whose clock is 2 days fast gets 'sent', and the next fetch by a computer with a right clock deletes the message, unread and with no word to either side. ran: scratch test with Box.Now shifted by -48h, +29 days and +48h
 - **2026-12-26 15:54 · Sascha** — bughunt: change: core/inbox/box.go:388 badEntry and core/refsync/refsync.go:1626 (mail: entry) - class: entries that describe a state are recorded like events and never settled; Settle knows only new_key; example: two fetches bring one message each from an unconfirmed key, giving two rows ('1 message...', '2 messages...'); after 'people trust' both messages open, but both rows still say the key is not confirmed. By the same path every further forged message adds a row, and 'messages cannot be read here' stays after the repair. ran: scratch test for the unconfirmed key; read: the forged and mail: rows
+- **2026-12-26 15:54 · Sascha** — bughunt: change: core/inbox/box.go:423 Settle - class: a warning settled because its cause went away is stored as acked, so the same cause coming back is silent for 30 days; example: a stranger's key on grace's line warns, is taken off, a fetch settles it, the key is put back: no new_key entry. Nothing is encrypted to it and a send still names it, only the inbox warning is missing. ran: scratch test (1 warning, 0, then 0 after the second add)
