@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:21:21Z
+updated-at: 2026-12-26T15:31:40Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -70,3 +70,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 15:03 · Sascha** — decision (teamlead 2026-12-26): 1: 1, 2: 1. Zu 1: folgt aus dem, was Alex bestaetigt hat: jaira legt den Schluessel selbst an und der oeffentliche Teil steht in der Personenliste. Nur einmal je Rechner und Board, nur wo die Refs schon geteilt werden, mit einer Zeile, die es sagt; ohne Netz spaeter noch einmal, nie als Fehler. Zu 2: ein untergeschobener Schluessel darf nie mitlesen. Ist der neue Schluessel von einem schon vertrauten Schluessel derselben Person unterschrieben (zweiter eigener Rechner), braucht es keine Bestaetigung; sonst nur mit jaira people trust. Alex sieht beides bei der Abnahme und kann es aendern.
 - **2026-12-26 15:06 · Sascha** — Plan: 1) gitref: Inbox-Ref ohne Eltern-Commit, leer = Ref weg. 2) people: Schluesselwoerter in der Zeile. 3) core/inbox: keys, trust, envelope, limits, archive, box (senden, empfangen, aufraeumen). 4) refsync.Incoming ueber die Box. 5) CLI msg/inbox/messages/people trust. 6) TUI Comms. 7) Tests, docs, notes. Merker je Klon in RepoStateDir/known-keys.json: Schluessel -> Name, unter dem er zuerst gesehen wurde; Zeilen, die Schluessel aus zwei Namen mischen, gelten ganz als unbestaetigt.
 - **2026-12-26 15:21 · Sascha** — waiting: betroffene Tests (core, cli, tui) ueber heavy, seit 15:21. Code, Tests, docs und notes stehen im Arbeitsbaum, noch nicht committet. core/inbox lief einmal ganz gruen. Alter Test TestAnAckedMessageDoesNotComeBackAfterPrune ist weg: der Fall (Haken nach 30 Tagen vergessen) steckt jetzt in TestAReplayedMessageIsNoNews.
+- **2026-12-26 15:31 · Sascha** — waiting: zweiter Testlauf (refsync ganz, cli und tui nur Nachrichten) seit 15:31. Der erste brach nach 10 Minuten ab, weil der Server voll war, nicht wegen eines Haengers; seitdem in Teilen und mit laengerer Frist.
