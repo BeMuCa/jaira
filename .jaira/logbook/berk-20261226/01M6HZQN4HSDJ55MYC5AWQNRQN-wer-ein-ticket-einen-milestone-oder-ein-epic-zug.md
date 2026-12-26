@@ -1,7 +1,7 @@
 ---
 id: 01M6HZQN4HSDJ55MYC5AWQNRQN
 title: "Wer ein Ticket, einen Milestone oder ein Epic zugewiesen bekommt, sieht das im Board als Nachricht"
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: Berk
@@ -15,9 +15,63 @@ tags:
   - tui
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 5c34bfb00507c6f50262e7f15ad760205a75d7f0
+  - 294aa5dea60fe73162d25cade2848c3ef548a0cd
+  - b12eb5542e857bfb3fd37ecaf6678a921140f4c2
+  - 1fdc329738b2796f6008edfa62cbe4dec2a5ad7c
+  - 5c3b4ea5f595226b74d8435377df436c42f36629
+  - cc5f791adb925e5bee850462737e6a3c2658b859
+  - f81235e4e432f58965ec4c9fd1aa0b7ecc430da2
+  - 5886c6b14f4011271d428375751a7e1ff839f71b
+  - 0972b4df1c9008f7ef4e5ab31507e24c5214b913
+  - 7711062636f31333acd7ee826fa391ad2ef73324
+  - da42dfea9e957c7ab1f114db1f87913060530ce6
+  - 812d1503471f3ef81f13cd88f96d08bbad358699
+  - f222bf9c57a765df94ce5cbedf73f5ba60b758c8
+  - 30b4a55d58d19324cb468edbe75950b3b50ff595
+  - ffd43816e829bce88d4574ce58c1efb9e7d65bae
+  - 2a6ade45f04c37d3b98853ac35498c5774880e07
+  - b24172b1a92d7c39e10b6dc1c1132ab64ea73f94
+  - 1d784d287e74a62aa4c3668dddd94665c70b6bdd
+  - 58e157861623e7af7c8c3b90f85b18de2e5017f3
+  - ed1fd67ab33ae88ddcbd77392b14925d31b73661
+  - 7c5e401e3b60351b05f807e043f0eed84665455b
+  - dc8bbc3cb92a16983230e4eaaf19e5adf1e01139
+  - b98428b02e01547726c5209152109f0495d602e5
+  - cc8297e8d6f829cb6af84c0d23f32830e392c4cc
+  - 5455270a32ce4cdd434e3b5d40683e12fe62011d
+  - bc3cdd3ee5cd9aceadb801067c04a7763c0f4c3a
+  - c8b2cbfc724947e7fc99749098042bdfd30728ef
+  - aa08d9806e7e6da10b01fed672ac7e036cb5cd96
+  - c4f6f1836bbc08e3248f03530465cc48a27a9a0e
+  - ce9d351d67674579a42ae818cc7a4dd5e8149fe1
+  - 7966b6c5dd47c401dd953322ceaa462ba586a51f
+  - b3df104f785bb9a84dbc1ca7d27bc2476295f9ee
+  - 4fdbf8f9a5d8cb45988214be24850cb8bfdefd61
+  - b0f65206a9269d78ebe6afa545de3ef9863623b7
+  - 80d62463c6a24071f1b0a29c7dca61bb86aa804f
+  - 7051f3d8d40b4f8909e76e3342e3fb23edb0f121
+  - 2e09f2d315f6c14d737850a82eeb78e9eb2423df
+  - 7121fbb59f0031257e344d627f6b2cf972a18d5e
+  - fa52de76ef306194901282bfbfdf983e47fd0cd6
+  - 6cb194c2d6bae856d44afd60c46ded68f64cf0e6
+  - 62f5c2bb7dc17acec06d875103871c6428d45edc
+  - 4a6dcae93d2001708a236624edf2d50de95a75ed
+  - 407e0eb1ec7b90894e6902639fea4a70300170a8
+  - c96f89213f2312fee08815900c32de5185d89516
+  - cb4b8b7b2897ea645915cabf5b4b1f942f2e81f5
+  - 17088e12abe4e832b2f9f6cdcf48e464fbe8ace6
+  - c439f94b837495006b8c021ec51055c865ed04ca
+  - 7061d8f41840c60fa10489c792c7847eb497e045
+  - 98d1eff0f79fbd915a1efa86eb011c549c78ad03
+  - a67f6a716e6fdb4c4c416ecada2e53db978b848d
+  - f33fd38ab01965074a7513d1c0a296fa53364678
+  - c4f03b2c5650f755b876c1add861c10f9d4591e2
+  - f5aeb65d1ed4337ccc260a3199f831f125fbe1ee
+  - df8cd3a836e13301f1063aee2942842be024308b
 created-at: 2026-11-04T00:35:52Z
-updated-at: 2026-12-01T15:37:44Z
+updated-at: 2026-12-26T12:55:48Z
 updated-by: Berk
 claimed-by: w-wqnrqn
 claimed-at: 2026-12-01T15:34:50Z
@@ -374,3 +428,9 @@ Left standing: handover git add -A is DoD 11 (WIP commit) and design F; pull/tak
 - **2026-12-01 15:30 · Berk** — testing: note: edge: the unreadable-ref entry always reads '(no messages file)'; class: the text names one cause while refsync.go:1241 comment covers two (no messages file, or a tip that is not a commit); example: a ref whose tip is a blob shows as 'message from ghostblob: unreadable inbox ref (no messages file)'; fix: say 'unreadable inbox ref' only, or name both causes in the text. Not a blocker: fetch exits 0, valid messages arrive, one entry per ref, no duplicate on a second fetch.
 - **2026-12-01 15:36 · Berk** — review: done at f33fd38ab
 - **2026-12-01 15:37 · Berk** — worker w-wqnrqn: WQNRQN in signoff (review accept at f33fd38ab). Gates before push: go vet ./... clean; scripts/check-ticket-commits.sh ok; touched packages green (lanes + my own run of core/inbox core/refsync internal/tui). scripts/shipped-history.sh --check fails only because origin/master is 56 commits ahead with 6 release versions this branch has not merged; the branch does not touch core/shipped/shipped.sha256 and merges with origin/master without conflict (git merge-tree), so the PR merge ref carries master's list. Pushing feat/WQNRQN-inbox. The ticket file's signoff state rides with VX6N7V's first code commit on this branch. Open for the person at signoff: DoD 20 (seen in a real terminal) and the review notes.
+- **2026-12-13 23:15 · Berk** — tui inbox tests: 12 failures were stale fixtures, not product code. The fixture's done ticket derives pr_ready (finished, no PR) by design, so the 'empty inbox' tests saw an extra entry; newInboxModel now acks it. Times in the failure output mix UTC/CET only in the printout; ordering is by instant. Comms icon replaced by ASCII (@ n, card 'new') under VX6N7V.
+- **2026-12-26 12:15 · Sascha** — Sascha took this ticket over from Berk
+- **2026-12-26 12:15 · Sascha** — Alex 2026-12-26: wir uebernehmen WQNRQN und VX6N7V von Berk und bringen feat/WQNRQN-inbox nach master; Alex sagt es Berk. Stand: 619 Commits hinter master, Konflikte in core/refsync/refsync.go, core/ticket/store.go, docs/COMMANDS.md, internal/cli/refs.go, internal/tui/refs.go. Arbeit auf einem eigenen Branch auf unserem Fork, Berks Branch bleibt unberuehrt. Nach dem Merge gelten Tests, Bughunt und Review von damals nicht mehr und laufen neu; die Abnahme macht eine Person.
+- **2026-12-26 12:18 · Sascha** — Teamlead 2026-12-26: nicht allein nach master, nur zusammen mit SA3BER (Verschluesselung und Aufraeumen), sonst liegt Klartext auf dem oeffentlichen Repo.
+- **2026-12-26 12:20 · Sascha** — Alex 2026-12-26: Berk bringt den Branch gerade selbst nach master, wir uebernehmen WQNRQN und VX6N7V also doch nicht. Bitte an Berk: jaira msg legt heute Klartext auf den Ref, und dieses Repo ist oeffentlich. Verschluesselung und Aufraeumen baut SA3BER darauf auf; bis dahin kein Release mit jaira msg.
+- **2026-12-26 12:27 · Berk** — 26.12: berkc hat WQNRQN+VX6N7V zum Mergen freigegeben; mit --force nach done. DoD 20 (banner, card marker, i-list) blieb offen: banner und i-list hat VX6N7V entfernt, ersetzt durch Comms-Block (B).
