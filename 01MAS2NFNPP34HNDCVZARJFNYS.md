@@ -1,0 +1,48 @@
+---
+id: 01MAS2NFNPP34HNDCVZARJFNYS
+title: "jaira web: Tab 'Zusammenfassung' zeigt, was seit dem letzten Besuch geschah, was laeuft und was wartet"
+status: backlog
+ready: false
+creator: Sascha
+goal: "Wer nach Stunden zurueckkommt, sieht am Handy oder Rechner in einem Blick den Stand, ohne den Teamlead zu fragen."
+context: |-
+  Heute zeigt der Overview auf /waiting rohe Listen: Workers, Queue, Pull requests, Log, Reports. Was fertig wurde und was als Naechstes kommt, muss man sich daraus selbst zusammenreimen.
+  Dazu holt die Seite diese Listen bei einer laufenden Cockpit-Session. Laeuft keine, steht dort nur der letzte bekannte Stand.
+  Ausloeser: Alex am 26.12.2026.
+  Vorschlag, von Alex angenommen: ein neuer erster Tab im Overview mit vier Teilen: Jetzt, Seit du weg warst (3 bis 7 kurze Zeilen mit Zeit und Ticketnummer), Wartet auf dich, Als Naechstes.
+  Die Daten kommen aus dem Journal in V8EH26 und den offenen Fragen in ~/.jaira/questions, beides vom Server gelesen.
+  Achtung: M95NQG baut dieselbe Overview-Ansicht um (OverviewView.svelte). Nicht gleichzeitig bauen; der Entwurf in M95NQG soll den neuen Tab beruecksichtigen.
+definition-of-done: "Der Tab ist der erste im Overview und zeigt die vier Teile in einfachen, kurzen Saetzen; Test (decision Alex 2026-12-26)"
+tags:
+  - web
+blocked-by:
+  - 01MAS2NBY8CNTHKT8JSFV8EH26
+related:
+  - 01MAMQK9WKXADCVJH6KJM95NQG
+commits: []
+created-at: 2026-12-26T11:44:35Z
+updated-at: 2026-12-26T11:44:35Z
+---
+
+# jaira web: Tab 'Zusammenfassung' zeigt, was seit dem letzten Besuch geschah, was laeuft und was wartet
+
+## Definition of Done
+
+- [ ] Der Tab ist der erste im Overview und zeigt die vier Teile in einfachen, kurzen Saetzen; Test (decision Alex 2026-12-26)
+- [ ] Neues seit dem letzten Besuch ist hervorgehoben; Test
+- [ ] Der Tab zeigt den Stand auch, wenn keine Teamlead-Session laeuft; Test (decision Alex 2026-12-26)
+- [ ] Bei 390 und 1440 px ohne seitliches Scrollen, hell und dunkel, mit Screenshots geprueft
+- [ ] seen by a person: nach einer Pause am Handy geoeffnet, der Stand war ohne Nachfrage klar
+- [ ] docs/PHONE.md und core/release/notes/<ID>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
