@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:36:53Z
+updated-at: 2026-12-26T16:38:05Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -119,3 +119,4 @@ given-back: 0 before round 3
 - **2026-12-26 16:24 · Sascha** — waiting: review of the fix (fresh agent) since 16:24
 - **2026-12-26 16:36 · Sascha** — review: done at 8ec74b67d
 - **2026-12-26 16:36 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:38 · Sascha** — report: jaira web on a phone has a switch Swipe | List above the lanes, List unfolds lanes on a tap, choice and open lanes survive a reload; review accepts it at 8ec74b67d, branch pushed to origin, no PR | signoff, context 201k of 1000k, cache warm 60 min after the last answer | open for a person: DoD 6 (iPhone, steps in review-check); the acceptance page is built in ~/.claude/acceptance/jaira/feat-n5vfpb/page.html but not published, as this session may not attach files from that folder (/add-dir ~/.claude/acceptance in this tab allows it); a build to try lies beside it as jaira-n5vfpb; whole suite: not run yet; AGENTS.md and CLAUDE.md are changed in the worktree by the installed jaira and not committed; jaira 0.7.2 is out (update --dry-run: nothing to change in roles and lanes), updating is the person's call
