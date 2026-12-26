@@ -6,15 +6,8 @@
   const label = $derived(signoff > 0 ? `${done} done · ${signoff} in signoff of ${total}` : `${done} of ${total} done`);
 </script>
 
-<div class="progress" title={label}>
-  <div class="bar" style:width="{pct(done)}%"></div>
-  <div class="bar signoff" style:left="{pct(done)}%" style:width="{pct(signoff)}%"></div>
-  <span>{label}</span>
+<div class="bg-muted relative h-6 overflow-hidden rounded-md" title={label}>
+  <div class="bg-back/30 absolute inset-y-0 left-0" style:width="{pct(done)}%"></div>
+  <div class="bg-look/40 absolute inset-y-0" style:left="{pct(done)}%" style:width="{pct(signoff)}%"></div>
+  <span class="relative px-2 text-xs leading-6">{label}</span>
 </div>
-
-<style>
-  .progress { position: relative; height: 1.4rem; border-radius: 4px; background: var(--track); overflow: hidden; }
-  .bar { position: absolute; inset: 0 auto 0 0; background: var(--accent); opacity: 0.35; }
-  .signoff { background: var(--waiting); }
-  span { position: relative; padding: 0 0.5rem; font-size: 0.85rem; line-height: 1.4rem; }
-</style>

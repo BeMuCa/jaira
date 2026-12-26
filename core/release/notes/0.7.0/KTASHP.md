@@ -1,0 +1,2 @@
+- Answer the open questions of your chats on `/waiting` once the page is unlocked: tap an option or type your own answer, then press Send answer; an open cockpit passes it to the session that asked and notes it on the ticket, so restart its Claude Code session after the update.
+- Press Explain all on a ticket there, or Discuss on one with an open question, to start the same chat on the computer as the button in the cockpit; the page says what became of it.

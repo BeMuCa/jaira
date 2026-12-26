@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/gitref"
@@ -219,11 +220,13 @@ func Same(a, b string) bool {
 
 // IsMe reports whether who names the person acting in dir, under any of their
 // aliases.
-func IsMe(dir, who string) bool {
-	for _, a := range Aliases(dir) {
-		if Same(a, who) {
-			return true
-		}
+func IsMe(dir, who string) bool { return Matcher(dir)(who) }
+
+// Matcher is IsMe for many names: it reads who is acting once, here, and the
+// function it returns runs no git.
+func Matcher(dir string) func(who string) bool {
+	aliases := Aliases(dir)
+	return func(who string) bool {
+		return slices.ContainsFunc(aliases, func(a string) bool { return Same(a, who) })
 	}
-	return false
 }

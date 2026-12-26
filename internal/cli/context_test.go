@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -173,4 +174,56 @@ func setLaneContext(t *testing.T, dir, id, value string) {
 	if err := os.WriteFile(p, []byte(strings.Replace(string(b), "---\n", "---\ncontext: "+value+"\n", 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// A board on which agents judge their own work says so in one line in 'jaira
+// lanes' and 'jaira validate'. It may be the board's choice (context:
+// shared), so neither fails, --strict included. A board that lost its
+// person's lanes is not such a board: its review runs fresh by default.
+func TestABoardWithoutAFreshLaneSaysSo(t *testing.T) {
+	lanesTestCatalogue(t)
+	t.Setenv("JAIRA_DEFAULT_BOARD", filepath.Join(t.TempDir(), "none.md"))
+	dir := addVideoBoard(t, t.TempDir())
+	for _, id := range []string{"human", "signoff"} {
+		if out, err := runLanes(t, dir, "remove", id); err != nil {
+			t.Fatalf("lanes remove %s: %v\n%s", id, err, out)
+		}
+	}
+	// boards are the ones validate names; 'jaira lanes' speaks of today's.
+	check := func(boards ...string) {
+		t.Helper()
+		out, err := runLanes(t, dir, "--json")
+		if err != nil {
+			t.Fatalf("lanes --json: %v\n%s", err, out)
+		}
+		var payload struct {
+			Warnings []string `json:"warnings"`
+		}
+		if err := json.Unmarshal([]byte(out), &payload); err != nil {
+			t.Fatalf("invalid json: %v\n%s", err, out)
+		}
+		want := slices.Contains(boards, "default")
+		if got := slices.Contains(payload.Warnings, lane.NoFreshLaneMessage); got != want {
+			t.Errorf("lanes warns about no fresh lane = %v, want %v: %v", got, want, payload.Warnings)
+		}
+		out, err = runCLI(t, dir, "validate", "--strict")
+		if err != nil {
+			t.Fatalf("validate --strict: %v\n%s", err, out)
+		}
+		line := "warning board " + strings.Join(boards, ", ") + ": " + lane.NoFreshLaneMessage
+		if n := strings.Count(out, lane.NoFreshLaneMessage); n != min(len(boards), 1) || n == 1 && !strings.Contains(out, line) {
+			t.Errorf("validate should name the boards %v in one line:\n%s", boards, out)
+		}
+		if got := fmt.Sprint(jsonCLI(t, dir, "validate")["no_fresh_lane"]); got != fmt.Sprint(boards) {
+			t.Errorf("validate --json no_fresh_lane = %v, want %v", got, boards)
+		}
+	}
+	check() // the video board has no agentic lane, so nobody judges there
+	setLaneContext(t, dir, "review", "shared")
+	check("default")
+	render := filepath.Join(dir, ".jaira", "boards", "video", "lanes", "render.md")
+	if err := os.WriteFile(render, []byte("---\nid: render\nagentic: true\nmodel-tier: cheap\ncontext: shared\nafter: script\nprecedence: 20\n---\n# Prompt\n\nRender it.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	check("default", "video")
 }

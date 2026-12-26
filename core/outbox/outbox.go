@@ -103,6 +103,12 @@ type Entry struct {
 	// replaced Content in the meantime.
 	Migration *Migration `json:"migration,omitempty"`
 
+	// Contested is set on a write that waited in one of a tree's two outboxes
+	// while the other held a refusal of the same ticket, or for a delete anything
+	// about it (Adopt). Its lease may be the very write that won, so it is judged
+	// before it is pushed, and a delete is not pushed at all.
+	Contested bool `json:"contested,omitempty"`
+
 	QueuedAt  time.Time `json:"queued-at"`
 	UpdatedAt time.Time `json:"updated-at"`
 	By        string    `json:"by,omitempty"`
@@ -214,6 +220,11 @@ func (b *Box) queueKind(kind Kind, key, file string, op Op, content []byte, leas
 		e.QueuedAt = old.QueuedAt
 		if e.Migration == nil && e.Lease == "" {
 			e.Migration = old.Migration
+		}
+	}
+	if kind == KindTicket && op == OpWrite {
+		if err := b.editTrackLocked(key, func(t *track) { t.hold(content) }); err != nil {
+			return err
 		}
 	}
 	return b.writeEntry(e)
@@ -546,6 +557,11 @@ type Result struct {
 	File string
 }
 
+// ErrSuperseded is a sender's answer for an entry that is no longer the queued
+// one: another process has dealt with it, or a newer write replaced it. There is
+// nothing to tell and nothing to take off the queue.
+var ErrSuperseded = errors.New("outbox: a newer write replaced this one")
+
 // Flush sends what it can and reports each entry.
 //
 // It stops at the first unreachable remote instead of walking the rest of the
@@ -571,6 +587,10 @@ func (b *Box) Flush(s Sender) ([]Result, error) {
 			if err := b.settle(e, &sha); err != nil {
 				return results, err
 			}
+			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Sent})
+		case errors.Is(sendErr, ErrSuperseded):
+			// Not this one's to settle: what is queued now, if anything is, keeps
+			// its lease and goes out by itself.
 			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Sent})
 		case errors.Is(sendErr, gitref.ErrRaceLost):
 			// A refused milestone or epic write stays queued: its caller merges

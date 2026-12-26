@@ -147,4 +147,5 @@ on the answer.
 If you rewrite or extend a context, write it as if the reader has mild ADHD and
 knows none of what you know: what is wrong first, short concrete lines with one
 point each, names and paths rather than adjectives, no jargon and no preamble.
+A path is relative to the repository or starts with `~/`.
 Someone should be able to act after the first two lines.
