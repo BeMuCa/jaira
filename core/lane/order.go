@@ -1,8 +1,10 @@
 package lane
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -27,6 +29,26 @@ const removedFileName = "removed"
 
 func orderPath(root string) string   { return filepath.Join(ProjectLanesDir(root), orderFileName) }
 func removedPath(root string) string { return filepath.Join(ProjectLanesDir(root), removedFileName) }
+
+// ProjectFiles are the files jaira reads in root's lane directory, as slash
+// paths relative to root: its lanes and the lists beside them. Anything else
+// there, an editor's backup say, is not the board's. No directory is no files;
+// one that cannot be listed is an error.
+func ProjectFiles(root string) ([]string, error) {
+	files := []string{}
+	entries, err := os.ReadDir(ProjectLanesDir(root))
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	for _, e := range entries {
+		switch name := e.Name(); {
+		case filepath.Ext(name) == ".md", name == orderFileName, name == removedFileName,
+			name == correctionsFileName, name == descriptionFileName, name == newTicketsFileName:
+			files = append(files, path.Join(ticket.DirName, "lanes", name))
+		}
+	}
+	return files, nil
+}
 
 // readIDList reads a plain-text, one-id-per-line file. An absent file is not
 // an error: it returns a nil slice.
@@ -389,6 +411,19 @@ func Remove(root string, set *Set, store *ticket.Store, id string) (string, erro
 	l, ok := set.Get(id)
 	if !ok {
 		return "", fmt.Errorf("no lane %q is part of this project", id)
+	}
+	// Its line in new-tickets goes with it. Saved first: the last lane that
+	// takes new tickets is refused there, before anything is removed.
+	err = UpdateNewTickets(root, "", func(now *Set, rule map[string][]string) bool {
+		_, named := now.newTickets[id]
+		delete(rule, id)
+		return named
+	})
+	if errors.Is(err, ErrNoNewTicketLane) {
+		return "", fmt.Errorf("lane %q cannot be removed: %w; open another one in %s first", id, err, NewTicketsPath(root, ""))
+	}
+	if err != nil {
+		return "", err
 	}
 	path := filepath.Join(ProjectLanesDir(root), l.ID+".md")
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {

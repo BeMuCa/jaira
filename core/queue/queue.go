@@ -1,0 +1,429 @@
+// Package queue decides when the heavy commands of a machine run, whatever
+// repository they belong to: each starts once what its kind takes, as measured
+// on earlier runs, fits into the cores and the memory that are free. A command
+// without a kind is small and starts at once unless the machine is full.
+//
+// There is no service behind it, only files under ~/.jaira/queue and locks the
+// kernel holds. Everyone in the line has a file of its own and keeps it locked
+// for as long as the process lives, so an entry whose lock can be had belongs
+// to nobody any more: a killed process leaves nothing anybody has to clear up.
+//
+//	registry.lock  held for moments, around every look at the entries
+//	<time>-<pid>.json  one per process in the line, in the order it came
+//	loads.json     what each kind of run took on this machine
+//
+// Who runs is written into the entries, and only under registry.lock, so two
+// never take the same free cores.
+package queue
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"time"
+)
+
+// Entry is one process in the line.
+type Entry struct {
+	PID     int       `json:"pid"`
+	Ticket  string    `json:"ticket"`
+	Repo    string    `json:"repo"`
+	Command string    `json:"command"`
+	Queued  time.Time `json:"queued_at"`
+	// Started is when its command got its turn; nil while it waits.
+	Started *time.Time `json:"started_at"`
+	// Kind is what the caller named it: suite, video, build. Empty is small.
+	Kind string `json:"kind"`
+	// Expect is what it is planned with, Measured whether that comes from
+	// earlier runs, Used what it takes at the moment.
+	Expect   Load `json:"expected"`
+	Measured bool `json:"measured"`
+	Used     Load `json:"used"`
+	// Mistaken: started as small before, and was heavy.
+	Mistaken bool `json:"mistaken_for_small"`
+	// Inside is the process id of the small run this one was started in.
+	Inside int `json:"inside,omitempty"`
+	// Why is what it waits for.
+	Why string `json:"why"`
+}
+
+// Heavy says that e stands in line instead of passing it by.
+func (e Entry) Heavy() bool { return e.Kind != "" || e.Mistaken }
+
+// key recognises the command of e again without keeping it: it may carry a
+// password.
+func (e Entry) key() string {
+	sum := sha256.Sum256([]byte(e.Repo + "\n" + e.Command))
+	return hex.EncodeToString(sum[:16])
+}
+
+// poll is how often somebody waiting looks whether it is their turn.
+const poll = 500 * time.Millisecond
+
+// entryName is what join calls the file of a process.
+var entryName = regexp.MustCompile(`^\d{20}-\d+\.json$`)
+
+// share is how much of the cores one run has to find free at most: a machine
+// is never quite idle, and one that wants all of it would never start.
+const share = 0.75
+
+// Whoever could be next but does not fit starts all the same after this long,
+// a heavy one only when no other heavy one runs: what fills the machine may be
+// a program that never ends.
+const (
+	patience      = 10 * time.Minute
+	patienceSmall = 2 * time.Minute
+)
+
+// Slot is a place in the line, and the turn. Release gives it back.
+type Slot struct {
+	dir   string
+	path  string
+	e     Entry
+	entry *os.File
+	meter meter
+	next  time.Time // since when nobody but the machine is in its way
+	// How often the command was looked at, and how often it had to share a
+	// full machine then.
+	looks, crowded int
+}
+
+// Acquire joins the line in dir and returns once it is e's turn. joined is
+// called with e as it is planned; waiting once, and only when it has to wait,
+// with e, those ahead and the seconds that will take, -1 when nobody can say.
+func Acquire(dir string, e Entry, joined func(Entry), waiting func(e Entry, ahead []Entry, seconds int)) (*Slot, error) {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	s := &Slot{dir: dir}
+	readKnown(dir).expect(&e, s.meter.read())
+	s.e = e
+	if err := s.join(e); err != nil {
+		return nil, err
+	}
+	joined(e)
+	for told := false; ; time.Sleep(poll) {
+		line, me, err := s.try()
+		if err != nil {
+			s.Release()
+			return nil, err
+		}
+		if s.e.Started != nil {
+			return s, nil
+		}
+		if !told {
+			ahead, seconds := Ahead(line, me)
+			waiting(s.e, ahead, seconds)
+			told = true
+		}
+	}
+}
+
+// admit says what line[me] has to wait for, "" when it can start. waited is
+// for how long only the machine has been in its way; blocked is true while it
+// is another heavy run instead.
+func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, blocked bool) {
+	e := line[me]
+	ours, taken, mem, heavies := 0.0, 0.0, m.FreeMB-m.MemMB/20, 0
+	around := map[int]bool{} // runs whose load is that of one inside them
+	for _, l := range line {
+		around[l.Inside] = around[l.Inside] || l.Started != nil && l.Inside != 0
+	}
+	for i, l := range line {
+		if l.Started == nil {
+			if i < me && e.Heavy() && l.Heavy() {
+				return "its turn comes after " + l.name(), true
+			}
+			continue
+		}
+		if around[l.PID] {
+			continue
+		}
+		if l.Used.Seconds > 0 {
+			ours += l.Used.Cores
+		} else {
+			ours += l.Expect.Cores // not looked at yet
+		}
+		mem -= max(0, l.Expect.MemMB-l.Used.MemMB) // what it has is not free any more
+		switch {
+		case l.Heavy():
+			heavies++
+			if e.Heavy() { // a small one goes before it by priority
+				taken += max(l.Expect.Cores, l.Used.Cores)
+			}
+		case l.Used.Seconds > 0:
+			taken += l.Used.Cores
+		default:
+			taken += l.Expect.Cores
+		}
+	}
+	free := max(0, float64(m.Cores)-taken-max(0, m.Busy-ours))
+	if e.Heavy() {
+		if heavies == 0 && waited >= patience {
+			return "", false
+		}
+		if need := min(e.Expect.Cores, share*float64(m.Cores)); need > free {
+			return fmt.Sprintf("needs %.1f cores, %.1f of %d are free", need, free, m.Cores), heavies > 0
+		}
+	} else {
+		if waited >= patienceSmall {
+			return "", false
+		}
+		if free <= 0 {
+			return fmt.Sprintf("all %d cores are taken", m.Cores), false
+		}
+	}
+	if need := min(e.Expect.MemMB, m.MemMB*4/5); m.MemMB > 0 && need > mem {
+		return fmt.Sprintf("needs %d MB of memory, %d MB are free", need, max(0, mem)), e.Heavy() && heavies > 0
+	}
+	return "", false
+}
+
+// Ahead is who goes before line[me], those running included, and in how many
+// seconds they are done one after the other; -1 when nobody can say.
+func Ahead(line []Entry, me int) (ahead []Entry, seconds int) {
+	running, queued, unknown := 0, 0, !line[me].Heavy()
+	for i, l := range line {
+		if i == me || l.Heavy() != line[me].Heavy() || l.Started == nil && i > me {
+			continue
+		}
+		ahead = append(ahead, l)
+		left := l.Expect.Seconds
+		if l.Started != nil {
+			left -= int(time.Since(*l.Started).Seconds())
+			running = max(running, left)
+		} else {
+			queued += left
+		}
+		// Not measured yet, or longer at it than ever before.
+		unknown = unknown || left <= 0
+	}
+	if unknown || len(ahead) == 0 {
+		return ahead, -1
+	}
+	return ahead, running + queued
+}
+
+func (e Entry) name() string {
+	n := e.Kind
+	if n == "" {
+		n = "a run"
+	}
+	if e.Ticket != "" {
+		n += " of " + e.Ticket
+	}
+	return n
+}
+
+// join puts e at the end of the line.
+func (s *Slot) join(e Entry) error {
+	unlock, err := registry(s.dir)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	s.path = filepath.Join(s.dir, fmt.Sprintf("%020d-%d.json", e.Queued.UnixNano(), e.PID))
+	f, err := os.OpenFile(s.path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	s.entry = f
+	ok, err := tryLock(f)
+	if err == nil && !ok {
+		err = errors.New("somebody else holds it")
+	}
+	if err == nil {
+		err = write(f, e)
+	}
+	if err != nil {
+		f.Close()
+		os.Remove(s.path)
+		return fmt.Errorf("%s: %w", s.path, err)
+	}
+	return nil
+}
+
+// try takes the turn when s fits, and writes down why it does not otherwise.
+func (s *Slot) try() (line []Entry, me int, err error) {
+	m := s.meter.read()
+	unlock, err := registry(s.dir)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer unlock()
+	all, err := live(s.dir, s.path)
+	if err != nil {
+		return nil, 0, err
+	}
+	me = -1
+	for i, l := range all {
+		if l.path == s.path {
+			me = i
+		}
+		line = append(line, l.Entry)
+	}
+	if me < 0 {
+		return nil, 0, fmt.Errorf("%s is gone", s.path)
+	}
+	// Others of its kind may have been measured since it came.
+	was := s.e
+	readKnown(s.dir).expect(&s.e, m)
+	line[me] = s.e
+	now := time.Now()
+	if s.next.IsZero() {
+		s.next = now
+	}
+	why, blocked := admit(m, line, me, now.Sub(s.next))
+	if blocked {
+		s.next = time.Time{}
+	}
+	if why == "" {
+		s.e.Started = &now
+	}
+	s.e.Why = why
+	line[me] = s.e
+	if s.e == was {
+		return line, me, nil
+	}
+	return line, me, write(s.entry, s.e)
+}
+
+// report writes down what the command takes at the moment.
+func (s *Slot) report(used Load) {
+	s.looks++
+	if crowded(s.meter.read(), used) {
+		s.crowded++
+	}
+	if unlock, err := registry(s.dir); err == nil {
+		s.e.Used = used
+		_ = write(s.entry, s.e)
+		unlock()
+	}
+}
+
+// learn keeps what the command took for the next one of its kind.
+func (s *Slot) learn(took Load, clean bool) {
+	if unlock, err := registry(s.dir); err == nil {
+		k := readKnown(s.dir)
+		k.expect(&s.e, s.meter.last) // others may have ended meanwhile
+		k.learn(s.e, took, s.meter.last, clean, 2*s.crowded > s.looks)
+		_ = k.write(s.dir)
+		unlock()
+	}
+}
+
+// Release leaves the line. Closing the file is what lets go of the lock.
+func (s *Slot) Release() {
+	unlock, err := registry(s.dir)
+	s.entry.Close()
+	os.Remove(s.path)
+	if err == nil {
+		unlock()
+	}
+}
+
+// Status is the machine as it is now and what each kind of run takes on it.
+func Status(dir string) (Machine, map[string]Load) {
+	var m meter
+	return m.read(), readKnown(dir).Kinds
+}
+
+// List returns everybody in the line in dir, those running first.
+func List(dir string) ([]Entry, error) {
+	out := []Entry{}
+	if _, err := os.Stat(dir); os.IsNotExist(err) {
+		return out, nil
+	}
+	unlock, err := registry(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	line, err := live(dir, "")
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range line {
+		out = append(out, l.Entry)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Started != nil && out[j].Started == nil })
+	return out, nil
+}
+
+type located struct {
+	Entry
+	path string
+}
+
+// live reads the line in order and removes the entries whose process is gone.
+// own is the caller's entry, which is not probed. The registry lock has to be
+// held: an entry just made and not locked yet would be taken for a dead one.
+func live(dir, own string) ([]located, error) {
+	files, err := os.ReadDir(dir) // sorted by name, which is by arrival
+	if err != nil {
+		return nil, err
+	}
+	var out []located
+	for _, de := range files {
+		// Only entries: whatever else nobody holds is not a dead process.
+		if !entryName.MatchString(de.Name()) {
+			continue
+		}
+		p := filepath.Join(dir, de.Name())
+		if p != own {
+			f, err := os.OpenFile(p, os.O_RDWR, 0)
+			if err != nil {
+				return nil, err
+			}
+			dead, err := tryLock(f)
+			f.Close()
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", p, err)
+			}
+			if dead {
+				os.Remove(p)
+				continue
+			}
+		}
+		l := located{path: p}
+		// One that does not parse still has a living process behind it, so it
+		// keeps its place, only without a name.
+		if b, err := os.ReadFile(p); err == nil {
+			_ = json.Unmarshal(b, &l.Entry)
+		}
+		out = append(out, l)
+	}
+	return out, nil
+}
+
+// registry takes the lock every look at the entries happens under.
+func registry(dir string) (unlock func(), err error) {
+	path := filepath.Join(dir, "registry.lock")
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		return nil, err
+	}
+	if err := waitLock(f); err != nil {
+		f.Close()
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return func() { f.Close() }, nil
+}
+
+func write(f *os.File, e Entry) error {
+	b, err := json.Marshal(e)
+	if err != nil {
+		return err
+	}
+	if err := f.Truncate(0); err != nil {
+		return err
+	}
+	_, err = f.WriteAt(append(b, '\n'), 0)
+	return err
+}

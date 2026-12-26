@@ -67,6 +67,7 @@ const (
 	modeUsers
 	modeLayer
 	modeReleaseNotes
+	modeBoards
 )
 
 // Model is the board's state.
@@ -107,8 +108,11 @@ type Model struct {
 	mode   mode
 	filter string
 	// boardName is which of the repository's boards is shown: "" is today's,
-	// .jaira/lanes/, otherwise a directory under .jaira/boards/. b picks it.
+	// .jaira/lanes/, otherwise a directory under .jaira/boards/. shift+up/down
+	// steps through the active ones, and the window b opens picks any.
 	boardName string
+	// boards is the window b opens on the board; see boardwindow.go.
+	boards boardsWindow
 	// allTickets is every board's tickets, m.tickets only the shown board's:
 	// a blocker or a parent may sit on another board, and the link index has
 	// to find it.
@@ -286,6 +290,9 @@ type Model struct {
 	// unsent holds the ids whose write has not reached the remote yet,
 	// refreshed from disk on every reload, never from the network.
 	unsent map[string]bool
+	// refused is the line about writes a teammate's beat, "" when none is on
+	// file (refusedLine).
+	refused string
 
 	// flashMsg is a line about something that arrived on its own, shown on the
 	// board itself rather than as a screen to dismiss, and forgotten after
@@ -1527,6 +1534,10 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.keyTicks(s, "u", m.userNames())
 		return m, nil
 
+	case modeBoards:
+		m.keyBoards(s)
+		return m, nil
+
 	case modeMilestones:
 		m.keyTicks(s, "M", m.milestoneNames())
 		return m, nil
@@ -1829,9 +1840,17 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.openTicks(modeMilestones, "milestone")
 		}
 	case "b":
-		// Not F: f is the follow-up on an open ticket. b there follows a
-		// blocker, which is the detail view's own key and never reaches here.
-		m.nextBoard()
+		// The window of every board. Not F: f is the follow-up on an open
+		// ticket. The detail view has a b of its own, which never reaches
+		// here.
+		m.openBoards()
+	case "shift+down":
+		// shift, because the arrows alone already move between lanes and
+		// cards. The open ticket scrolls on shift+arrows instead, in its own
+		// handler.
+		m.stepBoard(1)
+	case "shift+up":
+		m.stepBoard(-1)
 	case "u":
 		// Next to the milestone picker in purpose: narrowing the board to
 		// some of the people on it, through the same one filter.
@@ -1879,7 +1898,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.notify("Reloaded", false)
 		}
 	case "S":
-		m.settingsScreen = newSettingsScreen(m.store.Root)
+		m.settingsScreen = newSettingsScreen(m.store.Root, m.boardName)
 		m.mode = modeSettings
 	}
 	return m, nil
@@ -2029,6 +2048,12 @@ func (m *Model) notify(msg string, isErr bool) {
 		// Back to the prompt with what was typed: the send-back keeps its
 		// own way back in sendingBack.
 		m.returnTo = modeSendBack
+	case modeEdit:
+		// A draft is on no disk: a refused save goes back to what was typed.
+		m.returnTo = modeBoard
+		if m.editDraft() != nil {
+			m.returnTo = modeEdit
+		}
 	default:
 		m.returnTo = modeBoard
 	}
@@ -2258,7 +2283,7 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 		m.notify(err.Error(), true)
 		return
 	}
-	trimMsg := settleMessage(res.Trimmed, res.Filed, res.Holds, target.ID)
+	trimMsg := settleMessage(res.Trimmed, res.Kept, res.Filed, res.Holds, target.ID)
 	trimErr := res.SettleErr
 	m.finishMove(full.ID)
 	if m.mode == modeMessage {
@@ -2335,7 +2360,7 @@ func (m *Model) forceMove() {
 		ticket.Handle(p.ticketID), p.target.Name, len(p.refusals))
 	b.WriteString(refusalBullets(p.refusals))
 
-	trimMsg := settleMessage(res.Trimmed, res.Filed, res.Holds, p.target.ID)
+	trimMsg := settleMessage(res.Trimmed, res.Kept, res.Filed, res.Holds, p.target.ID)
 	trimErr := res.SettleErr
 	m.finishMove(p.ticketID)
 	if m.mode == modeMessage {
@@ -2376,8 +2401,8 @@ func (m *Model) settlePrepare() func(*ticket.Ticket) error {
 // oldest beyond the newest Holds. The message names every ticket that left —
 // including the ones already gone when an error stopped the loop, so even a
 // partial sweep is never silent.
-func settleMessage(trimmed []ticket.Trimmed, filed bool, holds int, laneID string) string {
-	if len(trimmed) == 0 {
+func settleMessage(trimmed []ticket.Trimmed, kept []string, filed bool, holds int, laneID string) string {
+	if len(trimmed) == 0 && len(kept) == 0 {
 		return ""
 	}
 	var b strings.Builder
@@ -2389,6 +2414,10 @@ func settleMessage(trimmed []ticket.Trimmed, filed bool, holds int, laneID strin
 		}
 		fmt.Fprintf(&b, "%s left for the logbook (%s holds %d) — restore it with 'jaira restore %s'.\n",
 			ticket.Handle(tr.ID), laneID, holds, filepath.Base(tr.Path))
+	}
+	// Kept on purpose, so said plainly beside what left — never as a failure.
+	for _, k := range kept {
+		fmt.Fprintf(&b, "kept in %s: %s\n", laneID, k)
 	}
 	return b.String()
 }
@@ -2419,15 +2448,14 @@ func (m *Model) finishMove(id string) {
 	m.detail = full
 }
 
-// createTicket adds a ticket to the default lane straight from the board.
+// createTicket adds a ticket to the lane new ones go to straight from the board.
 func (m *Model) createTicket(title string) {
 	now := time.Now()
 	me := identity.Current(m.store.Root)
-	def := m.lanes.Default()
 	fields := map[string]string{
 		ticket.FieldID:      ticket.NewID(now),
 		ticket.FieldTitle:   title,
-		ticket.FieldStatus:  def.ID,
+		ticket.FieldStatus:  m.lanes.NewTicketLane(),
 		ticket.FieldReady:   "false",
 		ticket.FieldCreator: me,
 		// Unassigned on purpose, same as the CLI's create: capturing and
@@ -2448,7 +2476,11 @@ func (m *Model) createTicket(title string) {
 	// tickets created against it.
 	db, _ := lane.LoadDefaultBoard()
 	body := ticket.NewBody(title, nil, lane.ResolveOptions(m.lanes, db))
-	t, err := m.store.Create(fields, lists, body)
+	if gate.CheckNew(m.lanes, fields, lists, body) != nil {
+		m.openDraft(nil, fields, lists, body)
+		return
+	}
+	t, err := gate.Create(m.store, m.lanes, fields, lists, body)
 	if err != nil {
 		m.notify(err.Error(), true)
 		return
@@ -2620,27 +2652,4 @@ func (m *Model) refRejected(msg refRejectedMsg) {
 		text += "\n\n" + refsync.HeldByWarning(h, msg.heldBy)
 	}
 	m.notify(text, false)
-}
-
-// nextBoard shows the repository's next board, in the order today's board
-// first and then the others by name, wrapping around. With only today's board
-// there is nothing to switch to, and the note says how another one comes
-// about.
-func (m *Model) nextBoard() {
-	boards := append([]string{""}, lane.Boards(m.store.Root)...)
-	if len(boards) == 1 {
-		m.notify("This repository has one board.\n\nAnother is a directory of lane files: .jaira/boards/<name>/lanes/.", false)
-		return
-	}
-	next := boards[0]
-	for i, b := range boards {
-		if b == m.boardName {
-			next = boards[(i+1)%len(boards)]
-		}
-	}
-	m.boardName = next
-	m.laneIdx, m.cardIdx = 0, 0
-	if err := m.reload(); err != nil {
-		m.notify(err.Error(), true)
-	}
 }

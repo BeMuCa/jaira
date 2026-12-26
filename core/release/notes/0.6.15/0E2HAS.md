@@ -1,0 +1,1 @@
+- Leave the teamlead session open while its workers run: about 10 minutes before its prompt cache runs out the cockpit sends it one short look at the board, at most three times in a row, so the next message does not write the whole context again; set the plugin option `cacheWakes` to another number, or to 0 to turn it off.

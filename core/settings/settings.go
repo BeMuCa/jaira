@@ -140,6 +140,150 @@ type Settings struct {
 	// (issue #79). Empty means python3. JAIRA_PYTHON in the environment wins
 	// over it. Read it through PythonCommand.
 	Python string `json:"python,omitempty"`
+
+	// Server allows a teamlead to start workers on another machine: which
+	// one, for which projects, and how many at once. It lives here and not on
+	// the board, because it is one person's machine and one person's
+	// permission. Kept as it stands in the file: an entry that does not parse
+	// allows nothing, costs none of the settings beside it, and is still there
+	// after a settings screen wrote the file. Read it through ServerFor.
+	Server json.RawMessage `json:"server,omitempty"`
+
+	// Models says which model, and at what effort, each kind of agent starts
+	// on. Only this machine's fallback, like ChatModel: a board that names its
+	// own in .jaira/models wins. Kept as it stands in the file, like Server.
+	// Read it through ModelFor, write it through SetMachineModel.
+	Models json.RawMessage `json:"models,omitempty"`
+}
+
+// WorkerLimit returns how many tickets may have an agent open on this machine
+// at once, over all repositories: "max-workers" in the settings file, 0 for no
+// limit. It reads the file itself rather than through Load, whose defaults for
+// a file that does not parse would be "no limit" here. why says what is wrong
+// with an entry nobody can read, and whoever starts workers stops there. A file
+// that does not parse and does not name the setting, or names only that of
+// "server", is no limit, as ever.
+func WorkerLimit() (max int, why string) {
+	b, err := os.ReadFile(Path())
+	if os.IsNotExist(err) || Path() == "" {
+		return 0, ""
+	}
+	if err != nil {
+		return 0, fmt.Sprintf(`"max-workers" cannot be read: %v`, err)
+	}
+	// Raw, and nothing beside it: another setting of the wrong type is no
+	// reason to lose this one.
+	var file struct {
+		Max json.RawMessage `json:"max-workers"`
+	}
+	if err := json.Unmarshal(b, &file); err != nil {
+		if !mayNameLimit(string(b)) {
+			return 0, ""
+		}
+		return 0, fmt.Sprintf(`"max-workers" cannot be read, %s does not parse: %v`, Path(), err)
+	}
+	v := file.Max
+	if len(v) == 0 || string(v) == "null" {
+		return 0, ""
+	}
+	if err := json.Unmarshal(v, &max); err != nil || max < 1 {
+		return 0, fmt.Sprintf(`"max-workers" in %s has to be a whole number of 1 or more, not %s`, Path(), v)
+	}
+	return max, ""
+}
+
+// mayNameLimit says whether a file that does not parse may set "max-workers" at
+// its top level. It says no only when every mention is certain to be inside
+// another entry: with a bracket or a quote missing, nobody can tell where one
+// ends. The name counts without its quotes, which may be what is broken, and
+// in UTF-16, as PowerShell writes a file.
+func mayNameLimit(file string) bool {
+	const name = "max-workers"
+	file = strings.ToLower(strings.ReplaceAll(file, "\x00", ""))
+	depth, nested := 0, 0
+	for i := 0; i < len(file); i++ {
+		switch file[i] {
+		case '{', '[':
+			depth++
+		case '}', ']':
+			depth--
+		case '"':
+			if depth > 1 && strings.HasPrefix(file[i+1:], name+`"`) {
+				nested++
+			}
+			for i++; i < len(file) && file[i] != '"' && file[i] != '\n'; i++ {
+				if file[i] == '\\' {
+					i++
+				}
+			}
+			if i >= len(file) || file[i] == '\n' {
+				depth = -1 << 30 // a string that never ends
+			}
+		}
+	}
+	return strings.Contains(file, name) && (depth != 0 || nested < strings.Count(file, name))
+}
+
+// WorkersDir is where spawn.sh writes down who holds one of those places.
+func WorkersDir() string { return beside("workers") }
+
+// QueueDir holds the line 'jaira queue run' waits in, one for the machine.
+func QueueDir() string { return beside("queue") }
+
+func beside(name string) string {
+	path := Path()
+	if path == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(path), name)
+}
+
+// Server is the "server" entry, read.
+type Server struct {
+	// Machine is the name Herdr has for it ('hc machine ls').
+	Machine string `json:"machine"`
+	// MaxWorkers is how many worker tabs may be open there at once, over all
+	// projects.
+	MaxWorkers int `json:"max-workers"`
+	// Projects maps the folder name of a project's main checkout here to the
+	// path of its clone on the machine, absolute or starting with ~/.
+	Projects map[string]string `json:"projects"`
+}
+
+// ServerFor returns the machine, the clone there and the limit for the project
+// whose main checkout is the folder main, or why no worker of it may be
+// started on a server. An entry that is not whole allows nothing: a limit
+// nobody wrote down is not "no limit".
+func (s Settings) ServerFor(main string) (machine, clone string, max int, why string) {
+	refuse := func(format string, a ...any) (string, string, int, string) {
+		return "", "", 0, fmt.Sprintf(format, a...)
+	}
+	if len(s.Server) == 0 || string(s.Server) == "null" {
+		return refuse(`no "server" entry in %s`, Path())
+	}
+	var v Server
+	if err := json.Unmarshal(s.Server, &v); err != nil {
+		return refuse(`the "server" entry in %s does not parse: %v`, Path(), err)
+	}
+	if v.Machine == "" || word(v.Machine, "._-") != v.Machine || strings.HasPrefix(v.Machine, "-") {
+		return refuse(`"server" in %s names no machine: "machine" is a name from 'hc machine ls'`, Path())
+	}
+	if v.MaxWorkers < 1 {
+		return refuse(`"server" in %s allows no workers: set "max-workers" to 1 or more`, Path())
+	}
+	if main == "" {
+		return refuse("not in a board, so in no project the \"server\" entry of %s could name", Path())
+	}
+	name := filepath.Base(main)
+	clone = strings.TrimSpace(v.Projects[name])
+	if clone == "" {
+		return refuse(`project %q is not under "projects" in the "server" entry of %s`, name, Path())
+	}
+	// Paths on the machine, which is a Unix one: never filepath.
+	if !strings.HasPrefix(clone, "/") && !strings.HasPrefix(clone, "~/") || strings.ContainsAny(clone, "\n\r") {
+		return refuse(`the clone of %q in the "server" entry of %s has to be an absolute path or start with ~/, not %q`, name, Path(), clone)
+	}
+	return v.Machine, clone, v.MaxWorkers, ""
 }
 
 // PythonEnv overrides the python setting for one shell or one machine.
@@ -228,7 +372,7 @@ func SetBoardChatModel(root, model string) error {
 		}
 		return nil
 	}
-	return os.WriteFile(path, []byte(chatModelHeader+model+"\n"), 0o644)
+	return ticket.WriteAtomic(path, []byte(chatModelHeader+model+"\n"))
 }
 
 // ChatModelFor returns the model the chats on the board at root start on,
@@ -250,9 +394,12 @@ func (s Settings) ChatModelFor(root string) (name, source string) {
 // modelName returns v trimmed, or "" when it is not a model name. spawn.sh
 // puts it into the command line a tab runs, so a value with anything but
 // letters, digits and . _ - [ ] is treated as unset rather than carried into
-// a shell.
+// a shell. Nor does a name start with a dash, which would read as a flag.
 func modelName(v string) string {
-	return word(v, "._-[]")
+	if v = word(v, "._-[]"); strings.HasPrefix(v, "-") {
+		return ""
+	}
+	return v
 }
 
 // word returns v trimmed when it holds nothing but ASCII letters, digits and
@@ -300,6 +447,119 @@ func ReleaseFor(root string) (owner, source string) {
 		return ReleaseTeamlead, "from .jaira/release, shared with the board"
 	}
 	return ReleaseWorker, "the default"
+}
+
+// The two values of the board's tests file.
+const (
+	TestsAll      = "all"
+	TestsAffected = "affected"
+)
+
+// TestsChoices are the values the settings screen steps through.
+var TestsChoices = []string{TestsAll, TestsAffected}
+
+// testsHeader is written above the value, for whoever opens the file.
+const testsHeader = `# Which tests the lanes of this board run, for everybody working it: one line.
+#   all       the whole suite in the first round of the testing lane (the default)
+#   affected  only the tests of what a ticket changes; the whole suite runs once,
+#             before a person accepts the last ticket and before the pull
+#             request. .jaira/tests-always names quick checks over the whole
+#             repository that every ticket runs too, one command per line
+`
+
+// BoardTestsPath is where the board at root says which tests its lanes run:
+// a board file like releaseFile, because how a project tests is the project's.
+func BoardTestsPath(root string) string {
+	return filepath.Join(root, ticket.DirName, "tests")
+}
+
+// TestsFor returns TestsAffected when the board at root names it, and TestsAll
+// otherwise, with where it came from. All is the default because it is what
+// ran before there was a choice, and because a typo must never be what leaves
+// tests out. invalid is set when the file is there but cannot be read or names
+// neither value; source then says so.
+func TestsFor(root string) (mode, source string, invalid bool) {
+	if root == "" {
+		return TestsAll, "the default", false
+	}
+	b, err := os.ReadFile(BoardTestsPath(root))
+	if os.IsNotExist(err) {
+		return TestsAll, "the default", false
+	}
+	if err != nil {
+		return TestsAll, fmt.Sprintf("the default — .jaira/tests cannot be read: %v", err), true
+	}
+	switch w := firstLine(string(b)); w {
+	case TestsAll, TestsAffected:
+		source = "from .jaira/tests, shared with the board"
+		if _, err := TestsAlways(root); err != nil && w == TestsAffected {
+			return w, fmt.Sprintf("%s; .jaira/tests-always cannot be read: %v", source, err), true
+		}
+		return w, source, false
+	case "":
+		return TestsAll, "the default — .jaira/tests is there but says nothing", true
+	default:
+		return TestsAll, fmt.Sprintf("the default — .jaira/tests says %q, which is neither all nor affected", w), true
+	}
+}
+
+// BoardTestsAlwaysPath is where the board at root names the quick checks over
+// the whole repository that run in every ticket under TestsAffected: one
+// command per line, blank lines and # comments left out.
+func BoardTestsAlwaysPath(root string) string {
+	return filepath.Join(root, ticket.DirName, "tests-always")
+}
+
+// TestsAlways returns the commands BoardTestsAlwaysPath names, none without
+// the file.
+func TestsAlways(root string) ([]string, error) {
+	b, err := os.ReadFile(BoardTestsAlwaysPath(root))
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var cmds []string
+	for _, line := range strings.Split(strings.TrimPrefix(string(b), "\uFEFF"), "\n") {
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+			cmds = append(cmds, line)
+		}
+	}
+	return cmds, nil
+}
+
+// SetBoardTests writes the board's choice; TestsAll removes the file, because
+// that is what a board without one does.
+func SetBoardTests(root, mode string) error {
+	path := BoardTestsPath(root)
+	if mode == TestsAll {
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	return ticket.WriteAtomic(path, []byte(testsHeader+mode+"\n"))
+}
+
+// TestsRule is what a mode asks of whoever works a ticket. The one wording:
+// 'jaira show --for-lane' and 'jaira roles list' hand it out and the lane and
+// role prompts point at it, so a board with a testing lane of its own is told
+// the same. always is what TestsAlways names.
+func TestsRule(mode string, always []string) string {
+	if mode == TestsAffected {
+		also := ""
+		if len(always) > 0 {
+			also = "Run these too in every round, whatever the ticket changes: `" + strings.Join(always, "`; `") + "`. "
+		}
+		return "run only the tests that cover what this ticket changes, never the whole suite, in every round. " + also +
+			"The whole suite runs once, over the last state of the branch (of a stack: its top branch), " +
+			"before a person accepts the last ticket on it and before the pull request; " +
+			"jaira-role-pr runs it, or the teamlead, never the worker of a ticket. " +
+			"Until that run or a CI run of the same commit is green, nobody reports the work as finished, " +
+			"and a definition-of-done item that asks for the whole suite stays open: name it in the verdict; it is no finding and sends nothing back."
+	}
+	return "run the whole suite in the first round of testing, and in a round after a fix the tests of what changed."
 }
 
 // The three values of the board's pr file. They live in core/board, which
@@ -475,19 +735,47 @@ func Path() string {
 // person's preferences, and refusing to open a board over it would trade a
 // small annoyance for a total one.
 func Load() Settings {
-	var s Settings
+	s, _ := load()
+	return s
+}
+
+// LoadProblem says why Load takes nothing from the file that is there, or only
+// the last of several "models" entries; "" when it does neither.
+func LoadProblem() string {
+	if _, err := load(); err != nil {
+		return fmt.Sprintf("cannot be read, so no setting in it applies: %v", err)
+	}
+	b, _ := os.ReadFile(Path())
+	fields, _ := fieldsOf(b)
+	models := 0
+	for _, f := range fields {
+		if strings.EqualFold(f.name, "models") { // as decoding matches it
+			models++
+		}
+	}
+	if models > 1 {
+		return `"models" is there twice; only the last one counts`
+	}
+	return ""
+}
+
+func load() (Settings, error) {
 	path := Path()
 	if path == "" {
-		return s
+		return Settings{}, nil
 	}
 	b, err := os.ReadFile(path)
+	if os.IsNotExist(err) || err == nil && strings.TrimSpace(string(b)) == "" {
+		return Settings{}, nil
+	}
+	var s Settings
+	if err == nil {
+		err = json.Unmarshal(b, &s)
+	}
 	if err != nil {
-		return s
+		return Settings{}, err
 	}
-	if err := json.Unmarshal(b, &s); err != nil {
-		return Settings{}
-	}
-	return s
+	return s, nil
 }
 
 // Update changes the settings file with change and returns what it now holds.
