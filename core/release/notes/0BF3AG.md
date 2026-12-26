@@ -1,0 +1,4 @@
+- Start the worker of a ticket with `jaira worker start <id>`: it opens a Herdr tab where there is Herdr, else a background session of Claude Code (`claude --bg`), with worktree, branch, model and parent as before; `--starter herdr` or `--starter claude-bg` chooses.
+- See with `jaira worker` which agents jaira started in this repository and whether each works, stands at a dialog, has a question, is done or gone; `jaira worker logs <id>` prints its last lines, `jaira worker stop <id>` ends it.
+- Answer trust and permission dialogs of a background worker yourself with `claude attach <id>`: jaira only says that one waits.
+- Run `jaira update --roles` to get the scripts for it: `spawn.sh` outside Herdr now starts a background session instead of stopping with "not inside a Herdr pane"; pass `--starter herdr` where it should stop as before.

@@ -80,6 +80,8 @@ rc=0
 pane="$("$here/spawn.sh" ${flags[@]+"${flags[@]}"} "$slug" "$ticket" "$lane" "$root")" || rc=$?
 case "$rc" in 0) ;; 3) exit 6 ;; *) exit 1 ;; esac
 echo "pane $pane"
+# Without Herdr spawn.sh started a background session: claude-bg.sh answers.
+case "$pane" in bg-*) herdr="$here/claude-bg.sh" ;; esac
 
 board="$wt"; [ -d "$wt/.jaira" ] || board="$root"
 # JSON is read with 'jaira json get', never python3, which a Windows machine
