@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:07:16Z
+updated-at: 2026-12-26T17:07:19Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-26T16:53:49Z
@@ -43,7 +43,8 @@ executed-by: opus-5-6 medium
   proof: TestOpeningTheNotificationsLowersTheirCounterOnly (reopened model, new entry counts again), TestOpeningAConversationLowersTheChatCounterByItsMessages
 - [x] Die Notifications sind nach Art in Abschnitte mit Ueberschrift und Anzahl geteilt (was eine Handlung braucht zuerst), Ungesehenes ist erkennbar; Test
   proof: TestTheNotificationListIsInSectionsByKind
-- [ ] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
+  proof: core/release/notes/571PM3.md; internal/tui/view.go renderHelp, TestHelpListsTheCommsKey, TestHelpExplainsEveryCardMark
 - [ ] seen by a person: Kopf, Zaehler vor und nach dem Oeffnen, Abschnitte im Board ansehen
 - [ ] Zwei Schreiber gleichzeitig (Fetch schreibt neue Eintraege, Board markiert gelesen) verlieren nichts; gelesene Schluessel wachsen nicht unbegrenzt; jede Art steht in genau einem Abschnitt, eine unbekannte auch; Test
 
