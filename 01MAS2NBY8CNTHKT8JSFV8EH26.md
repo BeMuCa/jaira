@@ -1,7 +1,7 @@
 ---
 id: 01MAS2NBY8CNTHKT8JSFV8EH26
 title: "Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt"
-status: critique
+status: optimize
 ready: true
 creator: Sascha
 goal: "Nach Stunden Pause steht der Stand sofort bereit: die Person und der Teamlead lesen ihn, statt dass der Teamlead alles neu zusammensucht."
@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:55:42Z
+updated-at: 2026-12-26T12:55:49Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -119,3 +119,4 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 - **2026-12-26 12:51 · Sascha** — Behoben, Klasse statt Beispiel: (1) Seit-Zeitpunkt des Journals entscheidet, was Neuigkeit ist, nicht der erste Ref-Stand. (2) Der Leser haengt an gitref.Repo.Fetch selbst, vor jedem Loeschen; ein Ref, der schon vorher weg war, gibt die Zeile 'off the board'. (3) --seen traegt Zeilen UND Nummer der Zusammenfassung (57.3), ein zweiter Schreiber wird abgelehnt. (4,5) Jedes Feld und jede Zeit wird vor dem Schreiben gesaeubert. (6) Abgelehnte Tickets zaehlen als bekannt.
 - **2026-12-26 12:52 · Sascha** — waiting: go test ./internal/cli und ./core/refsync ./core/snapshot since 12:52
 - **2026-12-26 12:55 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:55 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
