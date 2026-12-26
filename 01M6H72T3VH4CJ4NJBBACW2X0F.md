@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:56:39Z
+updated-at: 2026-12-26T15:56:44Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
@@ -32,7 +32,13 @@ outcome-why: A PM without a terminal could read the board but neither file a tic
 outcome-resolves: A complete ticket is created and assigned in the browser; a refused push is shown and the ticket stays here until it can be sent.
 executed-by: opus-5-6 medium
 review-summary: "Full review of all 8 commits at 2aad9bde2 (the change since 87f00f474 is over 50 lines and touches the checklist parser). jaira web has a third tab on Board, 'New ticket': a form for title, goal, context, definition of done, assignee and tags. It names every empty field. The ticket is made by makeTicket, the same function 'jaira create' now calls, so both write the same file. An opened ticket has a select for its assignee; it runs the change 'jaira set' runs, on the file here or straight on the ref, and refuses when somebody else changed the assignee, rejected the ticket or moved it to an unknown lane meanwhile. A push the host denies is now told apart from a dead network; the page shows the host's words, and a new ticket stays as a file and in the queue. Through --allow-host the page only reads and says so. The last round closed the four fix-now notes of the previous review: the reason 'jaira create' gives, the lane the form names, items behind a hint of several lines, items of several paragraphs."
-review-gaps: "round 6: nothing to remove. note: limit: a '- [ ] <placeholder>' line in .jaira/template.md stays on every new ticket (teamlead's decision of 2026-12-26). note: elsewhere: two older faults of core/ticket/frontmatter.go found by the review: a CRLF in goal or context breaks later writes, a tab in a one-line goal is dropped when read"
+review-gaps: |-
+  note: edge: internal/cli/web_write.go:42 (Form) - class: a .jaira/template.md that names a board that does not exist fails all of GET /api/form, so the assignee of an opened ticket cannot be chosen either, though assigning itself would work; the page shows the error; fix: answer the form without a lane then
+  note: edge: core/ticket/checklist.go:306 (itemEnd) - class: a further line of an item that starts with # ends the item too early, so the next 'jaira dod --add', or --dod on a board with a template, lands inside it; no text is lost; the page sends one-line items only; fix: end only at an unindented heading
+  note: edge: core/ticket/checklist.go:315 (hintEnd) - class: a template hint with a line that starts with #, text behind --> or an inner line ending in > is not skipped whole, so new items stand inside it and a markdown view hides them; jaira still counts them; fix: search a comment for --> anywhere, up to the next real heading
+  note: limit: a "- [ ] <placeholder>" line in .jaira/template.md stays on every new ticket (teamlead's decision of 2026-12-26); the release note says to take it out
+  note: elsewhere: new ticket - core/ticket/frontmatter.go:319 and 717: a goal or context with a CRLF line break is written, and every later change of that ticket fails or writes into the wrong line (ran: 'jaira pull' left "assignee: ad2026-12-26T15:16:30Z"); the failure is the same in 0.7.1; the form cannot cause it, a browser sends LF, but a direct POST or 'jaira create --goal' can
+  note: elsewhere: new ticket - core/ticket, reading the frontmatter: a tab inside a one-line goal is kept in the file but dropped when read, "x<tab>y" shows as "xy"; that code is not changed here
 test-verdict: "pass: at 2aad9bde2 affected suites green with -race (ticket, cli), wintrap, role, vet and Windows vet; the four fix-now cases run by hand on a scratch board, two parallel 'dod --add' both land, bad item number exits 3; UI unchanged since the npm build and test at 87f00f474; whole suite: not run yet; DoD 7 left for the person"
 hunt-verdict: "pass: bughunt done at 2aad9bde2, 3 change edges and no blocker (notes for the person), 0 pre-existing"
 round: 6
