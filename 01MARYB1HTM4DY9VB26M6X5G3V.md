@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T13:43:43Z
+updated-at: 2026-12-26T13:43:47Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2497230
@@ -45,6 +45,8 @@ claimed-at: 2026-12-26T13:41:40Z
 ## Plan
 
 <Steps, in order — filled in by the pre-process step, or by you.>
+
+- [ ] Tagesmarke in core/release: HintToday(dir, now), O_EXCL-Datei je Datum, aeltere Marken weg; Tests
 
 ## Progress
 - **2026-12-26 13:41 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1756451.sock
