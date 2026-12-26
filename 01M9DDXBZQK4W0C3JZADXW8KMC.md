@@ -1,7 +1,7 @@
 ---
 id: 01M9DDXBZQK4W0C3JZADXW8KMC
 title: "Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen"
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,7 +21,7 @@ related: []
 commits:
   - 9185f58425192d2058b553ac41ced0db62ee292c
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:28:18Z
+updated-at: 2026-12-26T17:28:23Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -33,6 +33,10 @@ review-summary: none
 review-gaps: "none removed; nameRepo stands beside peopleRepo on purpose: jaira web and the background publish must not touch the process-wide refs/peopleCache"
 test-verdict: "fail: whole cli/tui run still going; see hunt"
 hunt-verdict: "fail: a name chosen offline makes you somebody else on a board; an offline choice of an own alias never takes effect"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen
