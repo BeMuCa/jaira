@@ -1,7 +1,7 @@
 ---
 id: 01MASEFDQZRCJCBXKDJTN5VFPB
 title: "jaira web: am Handy zwischen Wischen und Akkordeon umschalten"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "Am grossen iPhone sieht man auf Wunsch alle Lanes untereinander und klappt auf, was man braucht."
@@ -18,14 +18,14 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:14:14Z
+updated-at: 2026-12-26T16:14:19Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
 claimed-at: 2026-12-26T15:57:58Z
-outcome-what: "jaira web, Board > All tickets on a phone: a switch 'Swipe | List' above the lanes. List puts every lane that holds tickets below each other, folded, to unfold by a tap; a search or filter unfolds all lanes with a match. Browser keeps the choice for all projects and the open lanes per project. A computer keeps its columns"
+outcome-what: "jaira web, Board > All tickets on a phone: a switch 'Swipe | List' above the lanes. List puts every lane that holds tickets below each other, folded, to unfold by a tap; every search or filter, and every change of it, unfolds all lanes with a match. Browser keeps the choice for all projects and the open lanes per project. A computer keeps its columns"
 outcome-why: On a large iPhone one lane at a time hides the rest; Alex asked for a list of all lanes beside the swiping
-outcome-resolves: "DoD 1-5: switch, kept state, filter in both views, 390 and 430 px light and dark, release note, edges of the storage. Checked: concurrency (two tabs: the last tap wins, only a view is at stake), error paths (storage refused, full, rubbish), input (long names, 300 tickets), permissions (nothing sent, nothing written to the board). DoD 6 is for the person at the iPhone"
+outcome-resolves: "DoD 1-5: switch, kept state, filter in both views, 390 and 430 px light and dark, release note, edges of the storage. DoD 6 is for the person at the iPhone"
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "none removed; searched for a storage, media-query or toggle helper in core/web/ui/src: there is none to reuse. The card list of both views is one snippet"
@@ -86,3 +86,4 @@ back-count: 1
 - **2026-12-26 16:11 · Sascha** — bughunt: done at a7052f2b3 - 5 findings (5 change, 0 pre-existing) in 3 modules, first hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/release/notes/N5VFPB.md core/web/ui/dist/assets/index-BykvsSmW.js core/web/ui/dist/assets/index-CMvMzERK.css core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/index.html core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/widgets/board/model/view.test.ts core/web/ui/src/widgets/board/model/view.ts core/web/ui/src/widgets/board/ui/Board.svelte docs/COMMANDS.md internal/cli/web.go
 - **2026-12-26 16:12 · Sascha** — testing: sent back for the folded lane (a match hidden is a wrong result of the search) and the wrong help sentence; the write of the view that overwrites another tab's lanes goes along. CLAUDE.md and AGENTS.md were changed on disk by jaira itself, not by this ticket, and stay out of every commit
 - **2026-12-26 16:12 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:14 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
