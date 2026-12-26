@@ -20,7 +20,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-09T12:54:33Z
+updated-at: 2026-12-26T16:52:44Z
+updated-by: Berk
 ---
 
 # Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen
