@@ -1,7 +1,7 @@
 ---
 id: 01M9DDXBZQK4W0C3JZADXW8KMC
 title: "Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,15 +20,16 @@ blocked-by: []
 related: []
 commits:
   - 9185f58425192d2058b553ac41ced0db62ee292c
+  - 37e760ff8e957e2508de50b13a6af92390f5acfb
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:29:38Z
+updated-at: 2026-12-26T17:30:00Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
 executed-by: opus-5-6 medium
-outcome-what: "jaira, jaira board, jaira init und jaira web fragen einmal pro Rechner nach dem Namen; jaira whoami --set <name> setzt ihn. Er liegt in ~/.jaira/name und kommt in die people-Liste jedes Boards."
+outcome-what: "jaira, jaira board, jaira init und jaira web fragen einmal pro Rechner nach dem Namen; jaira whoami --set <name> setzt ihn. Er liegt in ~/.jaira/name und kommt in die people-Liste jedes Boards, die ihn noch nicht kennt."
 outcome-why: "Bisher war der Name git user.name, bis jemand von Hand einen Alias eintrug."
-outcome-resolves: "Alle Punkte ausser den zwei 'seen by a person'. Geprueft: zwei Schreiber (people.Update wiederholt nach verlorenem Rennen), Fehlerpfade (offline, kein Remote, kein Board), ungewoehnliche Eingaben (TestClaim), Rechte (Seite nur auf diesem Rechner, nie die E-Mail)."
+outcome-resolves: "Alle Punkte ausser den zwei 'seen by a person'. Runde 2: beide Blocker des Bughunts behoben (Liste gewinnt, Offline-Wahl eines bekannten Namens wird abgelehnt), unsichtbare Zeichen und '-' abgelehnt, jaira web traegt nach."
 review-summary: none
 review-gaps: "none removed; nameRepo stands beside peopleRepo on purpose: jaira web and the background publish must not touch the process-wide refs/peopleCache"
 test-verdict: "fail: whole cli/tui run still going; see hunt"
@@ -110,3 +111,4 @@ back-count: 1
 - **2026-12-26 17:27 · Berk** — hunt report: 5 findings, all change, 2 of them blockers, notes on XW8KMC | read whole: core/identity identity.go and name.go, core/people people.go and store.go, internal/cli name.go, board.go, home.go, ChooseName.svelte, name.ts, App.svelte; read in the parts the change meets: core/web/web.go, internal/cli/web.go, tickets.go, whoami.go; not read whole: README.md, docs/COMMANDS.md, the built dist files, the test files | not checked: the question in a real browser, a remote over ssh that asks for a passphrase while the TUI is open, Windows; no go tests run, everything was tried with a built binary, temp HOME and a local bare remote. Frame not fresh: jaira show of the whole ticket was read before the skill's rule against it was loaded
 - **2026-12-26 17:27 · Berk** — bughunt: done at 9185f5842 - 5 findings (5 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/identity/identity.go core/identity/name.go core/people/people.go core/people/people_test.go core/release/notes/XW8KMC.md core/web/ui/dist/assets/index-CAg6ynEI.css core/web/ui/dist/assets/index-CsdG8QRF.js core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/features/choose-name/api/name.ts core/web/ui/src/features/choose-name/index.ts core/web/ui/src/features/choose-name/ui/ChooseName.svelte core/web/web.go docs/COMMANDS.md internal/cli/board.go internal/cli/home.go internal/cli/name.go internal/cli/name_test.go internal/cli/tickets.go internal/cli/web.go internal/cli/whoami.go
 - **2026-12-26 17:28 · Berk** — decision (worker 2026-12-26): die people-Liste gewinnt immer, sobald sie den gewaehlten Namen kennt. Gehoert er dort jemand anderem, handelt man auf diesem Board unter dem git-Namen, und 'jaira whoami' sagt warum und nennt den Befehl. Offline wird ein Name, den die lokale Liste schon kennt, abgelehnt statt halb gespeichert. Ersetzt Punkt 5 der Entscheidungen nicht: ein dort unbekannter Name wird weiter im Hintergrund eingetragen, auch wenn das einen bekannten git-Namen umbenennt (Bughunt-Fund 3, geteilter git-Name wie 'vscode', bleibt als Rest: dass der git-Name die Person ist, war schon vorher so).
+- **2026-12-26 17:29 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
