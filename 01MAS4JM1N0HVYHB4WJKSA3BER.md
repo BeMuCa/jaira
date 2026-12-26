@@ -1,7 +1,7 @@
 ---
 id: 01MAS4JM1N0HVYHB4WJKSA3BER
 title: "jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref"
-status: optimize
+status: testing
 ready: true
 creator: Sascha
 goal: "Ueber jaira kann man sich schreiben, ohne dass Fremde mitlesen, ohne dass jemand sich als ein anderer ausgibt und ohne dass die Refs wachsen."
@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:07:56Z
+updated-at: 2026-12-26T16:08:06Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -125,3 +125,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 16:07 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:07 · Sascha** — critique: dritter Durchgang ueber cd63f8bff..HEAD: jeder Befund ist an der Ursache behoben, kein neuer Mechanismus ohne Anlass; ages.go ist noetig, weil keiner Uhr zu trauen ist.
 - **2026-12-26 16:07 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:08 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
