@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T16:56:55Z
+updated-at: 2026-12-26T17:04:42Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2173162
@@ -31,29 +31,26 @@ question: ""
 outcome-what: "New command 'jaira worker' with start, ls, logs, stop. start runs the spawn.sh in the binary, one start per ticket at a time, and refuses where a worker or dispatcher already runs; spawn.sh, run-lane.sh, close-tab.sh and reap.sh also handle a background session of Claude Code through the new adapter claude-bg.sh."
 outcome-why: "Without Herdr a worker had no window of its own, and only Herdr knew who runs where."
 outcome-resolves: "One command starts a worker in Herdr or as claude --bg with the same worktree, branch, role, model and parent; ls says how each is doing, logs shows its last lines, stop ends only what jaira started. Trust and permission dialogs are only reported. A real worker carried 6X5G3V to signoff without Herdr."
-review-summary: "none"
+review-summary: "Full review at 47e4703b4 (the round since c4c830aa3 is small, but changes how the worker records are read). New command 'jaira worker': start opens the worker of a ticket in its own worktree and branch, as a Herdr tab where there is Herdr, else as a background session of Claude Code (claude --bg); ls shows every agent jaira started and whether it works, stands at a dialog, has a question, is done or gone; logs prints its last lines; stop ends it. The start still runs the role's spawn.sh, so model, parent, place limit and trust rules stay as they were; jaira knows its workers from the record spawn.sh writes per agent and touches nothing without one. Two starts for one ticket share one lock, so only one worker comes up. The last round closed the previous review's three small edges: close-tab.sh no longer takes a tab named by the ticket alone for its own, the message at a dialog says to close that tab before starting again, and the record of a ticket brought home from another machine is no longer listed as a worker."
 round: 5
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: nothing removed in the fix round
+review-gaps: "note: edge: internal/cli/workers.go:161 an open Herdr tab whose claude is not up yet reads like one whose claude ended, so 'worker start --parent ticket' repeated after \"did not come up\" can give two workers in one worktree; fix needs a choice: close the late tab, or let it count as running for a while"
 test-verdict: "pass: at 47e4703b4 build and vet ok, affected tests green (core/role worker, spawn, run-lane, close-tab; core/worker; wintrap; shipped); reap group, limit and cli docs and roles green on c4c830aa3 or the change before its last line; DoD 1-7 checked in the tree. Seen for real: 6X5G3V carried to signoff by claude --bg; untrusted folder exits 1, nothing recorded; start beside a running worker exits 3; list and logs right on the real workers here. Whole suite: not run yet"
 hunt-verdict: "pass: 4 rounds, bughunt: done at 47e4703b4, 0 findings in the last"
-review-verdict: "accept: all seven definition-of-done items are met by the diff, affected tests are green, no blocker found; three small edges go back once as fix-now"
-review-round: 4
-review-verdict-gaps: |-
-  note: edge: fix-now: close-tab.sh:212 takes a tab labelled just <ID>, without a slash, for the ticket's own, and closes it when a pane id was handed out again; fix: refuse a label without a slash, with a test
-  note: edge: fix-now: spawn.sh, message for a Herdr tab at a dialog: it says "then start this worker again", but after the answer that start exits 3 "runs already" while the open claude never got its request; fix: the message says to run 'jaira worker stop <pane>' (or close the tab) first
-  note: edge: fix-now: core/worker/worker.go Records reads the record server-<ID> that server.sh:475 writes for a ticket brought home from another machine; without Herdr it is listed as unknown, stop exits 1 and start needs --force; fix: skip records whose pane starts with server-, with a test
-  note: edge: internal/cli/workers.go:161 an open Herdr tab whose claude is not up yet reads like one whose claude ended, so 'worker start --parent ticket' repeated after "did not come up" can give two workers in one worktree; fix needs a choice: close the late tab, or let it count as running for a while
+review-verdict: "accept: all seven definition-of-done items are met, the three fix-now edges are closed, affected tests are green at 47e4703b4, no blocker; one edge needs a person's choice; the whole suite is still to run before the last acceptance"
+review-round: 5
+review-verdict-gaps: "note: edge: internal/cli/workers.go:161 an open Herdr tab whose claude is not up yet reads like one whose claude ended, so 'worker start --parent ticket' repeated after \"did not come up\" can give two workers in one worktree; fix needs a choice: close the late tab, or let it count as running for a while"
 review-check: |-
   1. In this branch's worktree run: go build -o /tmp/jw ./cmd/jaira - it ends without output
-  2. Pick a small ticket that may really be worked, and in a plain terminal without Herdr run: /tmp/jw worker start <ID> --no-parent - it prints "Started <ID>/worker as bg-<id> (claude-bg) in <folder>"
-  3. Run: /tmp/jw worker - one line for the ticket, STATE says working (or dialog, with the claude attach line)
+  2. Pick a small ticket that may really be worked. In a plain terminal without Herdr run: /tmp/jw worker start <ID> --no-parent - it prints "Started <ID>/worker as bg-<id> (claude-bg) in <folder>"
+  3. Run: /tmp/jw worker - one line for the ticket; STATE says working, or dialog with the 'claude attach' line below it
   4. Run: /tmp/jw worker start <ID> --no-parent - it refuses with "runs already"
   5. Run: /tmp/jw worker logs <ID> -n 10 - the last lines of its screen as plain text
-  6. Run: /tmp/jw worker stop <ID> - it prints "Stopped"; /tmp/jw worker then says gone, and the worktree folder is still there
-  7. Inside Herdr repeat steps 2 to 6 - the same, but a tab opens and closes and STARTER says herdr
+  6. Run: /tmp/jw worker stop <ID> - it prints "Stopped"
+  7. Run: /tmp/jw worker - the line now says gone, and the worktree folder is still there
+  8. Inside Herdr repeat steps 2 to 7 - the same, but a tab opens and closes and STARTER says herdr
 stop-after-fix: "true"
 ---
 
