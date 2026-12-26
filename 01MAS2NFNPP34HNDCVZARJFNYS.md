@@ -1,7 +1,7 @@
 ---
 id: 01MAS2NFNPP34HNDCVZARJFNYS
 title: "jaira web: Tab 'Zusammenfassung' zeigt, was seit dem letzten Besuch geschah, was laeuft und was wartet"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Wer nach Stunden zurueckkommt, sieht am Handy oder Rechner in einem Blick den Stand, ohne den Teamlead zu fragen."
@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:25:03Z
+updated-at: 2026-12-26T18:25:07Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -34,6 +34,10 @@ review-summary: none
 review-gaps: "took four exports back that nothing outside model/summary.ts uses; left sameDir beside the unexported one in core/milestone/write.go:328 (three lines, another package) and the claim check beside claimLive in internal/tui/snake.go (it needs the board's own state)"
 test-verdict: "pass: race tests of core/web, core/journal, core/phone green; page run in Chromium against the real server, failure path keeps the last state; 31 open questions read as the cockpit has them"
 hunt-verdict: "fail: a lane file that cannot be read hides tickets and events without a word (blocker), three smaller ones"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # jaira web: Tab 'Zusammenfassung' zeigt, was seit dem letzten Besuch geschah, was laeuft und was wartet
@@ -94,3 +98,4 @@ hunt-verdict: "fail: a lane file that cannot be read hides tickets and events wi
 - **2026-12-26 18:24 · Sascha** — bughunt: change: core/web/ui/src/pages/waiting/ui/SummaryView.svelte:94 - class: tickets not read (yet) look like no tickets: WaitingPage.svelte:41 starts cards as [] and hands SummaryView nothing that says whether the list was ever read; example: /api/waiting is slow or fails while /api/summary answers: the tab says "Nothing waits for you."; the Waiting tab guards the same sentence with readAt; edge: on a failure a card above the tabs names the error, on a slow read the sentence is wrong only until the list arrives; read
 - **2026-12-26 18:24 · Sascha** — hunt report: 4 findings, all change, 1 of them a blocker, all as notes on RJFNYS | read whole: core/web summary.go, phone.go, web.go, internal/cli web.go, web_source.go, web_summary.go with its test, core/journal, core/bgrun, the waiting page model and views of the change; read in part: core/web/web_test.go, docs/PHONE.md; the built files in ui/dist were not read, only listed | not checked: laneKinds calls lane.Load without the lock Lanes() takes, and Load may write lane files on an old board: no harm shown; the page itself was not run in a browser; Windows not tried
 - **2026-12-26 18:24 · Sascha** — bughunt: done at 697fb40c4 - 4 findings (4 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/RJFNYS.md core/web/phone.go core/web/summary.go core/web/ui/dist/assets/index-B8X_UMJL.css core/web/ui/dist/assets/index-Bb3Ji4zF.js core/web/ui/dist/assets/index-BqJwkeba.js core/web/ui/dist/assets/index-_r5MX31n.css core/web/ui/dist/index.html core/web/ui/src/pages/waiting/api/summary.ts core/web/ui/src/pages/waiting/model/overview.test.ts core/web/ui/src/pages/waiting/model/overview.ts core/web/ui/src/pages/waiting/model/summary.test.ts core/web/ui/src/pages/waiting/model/summary.ts core/web/ui/src/pages/waiting/model/visit.test.ts core/web/ui/src/pages/waiting/model/visit.ts core/web/ui/src/pages/waiting/ui/OverviewView.svelte core/web/ui/src/pages/waiting/ui/SummaryView.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/web.go core/web/web_test.go docs/PHONE.md internal/cli/web.go internal/cli/web_source.go internal/cli/web_summary.go internal/cli/web_summary_test.go
+- **2026-12-26 18:25 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
