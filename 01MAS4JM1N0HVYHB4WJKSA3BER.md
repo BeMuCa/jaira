@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:11:18Z
+updated-at: 2026-12-26T16:11:21Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -129,3 +129,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 16:08 · Sascha** — testing: class: zwei gleichzeitige Fetches in einem Klon, einer bricht mit gits 'cannot lock ref' ab; example: 'jaira msg' zweimal zugleich, einer endet mit 'gitref: error: cannot lock ref refs/jaira/people: is at ... but expected ...' (nicht gesendet, Exit ungleich 0); fix: Repo.Fetch versucht es bei diesem Fehler ein paar Mal neu, Test mit parallelen Fetches.
 - **2026-12-26 16:08 · Sascha** — waiting: zweiter Bughunt (Agent im Hintergrund) seit 16:08; danach kommt der Fetch-Fix.
 - **2026-12-26 16:11 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:146 (confirm), same in :122 (signed keys) - class: a name once seen on a person's line stands for that person for good, so a key confirmed for somebody else who has that name is stored as a key of the first person; example: mallory is an alias on grace's line for one fetch, then gets a line of her own; 'people trust mallory <fp>', which is right, stores her key as grace's; when she then puts that key on grace's line it counts at once: no new-key warning, Sent.Unconfirmed empty, and she reads what is sent to grace (and can sign as grace). ran: scratch test in core/inbox (Confirm mallory, AddKey on grace, Send to grace; mallory's machine.open returns the text)
+- **2026-12-26 16:11 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:95 (w != k.own) with the case below it - class: this computer's own key is let through on any line and is then stored as that line's person; the user, whose only key it was, counts as never seen, and every key on their own line is trusted at once; example: somebody who may push writes 'aaa: <ada's key>' and adds their own key to ada's line; ada's next fetch warns of nothing, and every message ada sends to anybody is encrypted to the stranger too. Seen with a user who has one computer. ran: scratch test in core/inbox (0 warnings, the stranger's machine.open returns a message from ada to grace)
