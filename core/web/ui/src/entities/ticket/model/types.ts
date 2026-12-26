@@ -24,8 +24,18 @@ export interface Ticket {
   rejected?: string;
   // Why, as 'jaira reject' wrote it.
   rejected_why?: string;
+  // The board it runs on, when that is not the one the page's lanes are of.
+  board?: string;
+  // It waits for an answer.
+  question?: boolean;
   // The ticket file in this checkout is older than the ref; this is the ref.
   behind_ref?: boolean;
+}
+
+// Every open ticket; problems names the files that could not be read.
+export interface OpenTickets {
+  tickets: Ticket[];
+  problems: string[];
 }
 
 export type Place = 'board' | 'ref' | 'logbook' | 'archive';
@@ -51,7 +61,7 @@ export interface Note {
   text: string;
 }
 
-// A ticket opened on the page: what 'jaira show' says about it, read only.
+// A ticket opened on the page: what 'jaira show' says about it.
 export interface TicketDetail {
   id: string;
   handle: string;
@@ -60,6 +70,8 @@ export interface TicketDetail {
   place: Place;
   goal: string;
   context: string;
+  // Empty for nobody.
+  assignee: string;
   dod: Check[];
   notes: Note[];
   rejected?: Rejection;

@@ -110,6 +110,10 @@ func reason(err error) string {
 	return strings.TrimPrefix(err.Error(), gitref.ErrRaceLost.Error()+": ")
 }
 
+// ErrRefused means the server said no to a push for a reason of its own, a hook
+// or a protected ref, and nobody else had written.
+var ErrRefused = errors.New("the remote refused it")
+
 // refused reads what the ref holds after a refusal: its content and tip, both
 // empty when there is no ref. A ref still at the lease lost no race — the
 // server refused the push for a reason of its own — and that comes back as an
@@ -120,7 +124,7 @@ func (s sender) refused(id, lease string, cause error) ([]byte, string, error) {
 		return nil, "", err
 	}
 	if tip == lease {
-		return nil, "", fmt.Errorf("the remote refused it: %s", reason(cause))
+		return nil, "", fmt.Errorf("%w: %s", ErrRefused, reason(cause))
 	}
 	return now, tip, nil
 }

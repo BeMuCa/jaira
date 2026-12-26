@@ -91,7 +91,7 @@ Exit codes: 0 started, 1 failed, 2 usage or a setting that cannot be read,
 Five lane names are special. <dispatch> starts the dispatcher itself in the tab
 (/jaira-dispatcher <ticket-id>) instead of one lane's worker; <worker> starts
 the worker that carries the whole ticket itself (/jaira-worker <ticket-id>),
-which is what a teamlead passes when settings.json says "dispatch": "worker".
+which is what a teamlead passes unless settings.json says "dispatch": "lanes".
 <explain> and <discuss> open a chat for a person about the ticket — the review
 finding explained, or the ticket's open question talked through — and are what
 the jaira-cockpit mod's buttons start, with --no-worktree. They start claude on
@@ -840,7 +840,8 @@ brief=""
 if [ "$lane" = explain ] || [ "$lane" = discuss ]; then
   chat_model="$(jaira -C "$wt" roles list --json 2>/dev/null \
     | jaira json get chat_model 2>/dev/null)" || chat_model=""
-  brief="$(jaira -C "$wt" show "$ticket" --brief 2>/dev/null)" || brief=""
+  # --json keeps this silent call from using up the one-time stale-board hint.
+  brief="$(jaira -C "$wt" show "$ticket" --brief --json 2>/dev/null)" || brief=""
 fi
 # Their request, brief included, runs to thousands of characters, and typed
 # into the tab it lost its middle on the way herdr.exe -> wsl.exe -> claude

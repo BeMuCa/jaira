@@ -3,12 +3,15 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // newPeopleCmd exists because one human used to appear on a board under every
@@ -41,7 +44,15 @@ once, so it needs the board's remote; two people writing at once both arrive.`,
 			if err != nil {
 				return fail(ExitError, "error", "%v", err)
 			}
-			return printPeople(cmd, l)
+			s, err := openStore()
+			if err != nil {
+				return err
+			}
+			active, err := activePeople(s, l)
+			if err != nil {
+				return fail(ExitError, "error", "%v", err)
+			}
+			return printPeople(cmd, l, active)
 		},
 	}
 	cmd.AddCommand(newPeopleAliasCmd(), newPeopleRenameCmd())
@@ -163,8 +174,46 @@ func updatePeople(change func(*people.List) (bool, error)) (*people.List, bool, 
 	return nil, false, fail(ExitError, "error", "%v", err)
 }
 
-func printPeople(cmd *cobra.Command, l *people.List) error {
+// activePeople names who this board is working with now, as the list gives them:
+// whoever is assigned to or created a ticket here, and whoever committed to the
+// repository in the last 30 days. A name the list does not know is kept as it
+// is. A git author counts by email only when the list knows that email.
+func activePeople(s *ticket.Store, l *people.List) ([]string, error) {
+	tickets, err := s.List()
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	var names []string
+	add := func(name string) {
+		name = l.Canonical(name)
+		key := strings.ToLower(name)
+		if name == "" || seen[key] {
+			return
+		}
+		seen[key] = true
+		names = append(names, name)
+	}
+	for _, t := range tickets {
+		add(t.Assignee)
+		add(t.Creator)
+	}
+	repo := gitrepo.Repo{Dir: s.Root}
+	for _, a := range repo.RecentAuthors("30.days") {
+		add(a.Name)
+		if l.Find(a.Email) != nil {
+			add(a.Email)
+		}
+	}
+	sort.Slice(names, func(i, j int) bool { return strings.ToLower(names[i]) < strings.ToLower(names[j]) })
+	return names, nil
+}
+
+func printPeople(cmd *cobra.Command, l *people.List, active []string) error {
 	sorted := l.Sorted()
+	if active == nil {
+		active = []string{}
+	}
 	if g.jsonOut {
 		if sorted == nil {
 			sorted = []people.Person{}
@@ -174,13 +223,12 @@ func printPeople(cmd *cobra.Command, l *people.List) error {
 				sorted[i].Aliases = []string{}
 			}
 		}
-		return emit(cmd.OutOrStdout(), map[string]any{"people": sorted, "ref": gitref.PeopleRef})
+		return emit(cmd.OutOrStdout(), map[string]any{"people": sorted, "active": active, "ref": gitref.PeopleRef})
 	}
 	w := cmd.OutOrStdout()
 	if len(sorted) == 0 {
 		fmt.Fprintln(w, "Nobody is named yet: everybody acts under their git user.name.")
 		fmt.Fprintln(w, "'jaira people alias <name> <git-name|email>' starts the list.")
-		return nil
 	}
 	for _, p := range sorted {
 		if len(p.Aliases) == 0 {
@@ -188,6 +236,9 @@ func printPeople(cmd *cobra.Command, l *people.List) error {
 			continue
 		}
 		fmt.Fprintf(w, "%s — also %s\n", p.Name, strings.Join(p.Aliases, ", "))
+	}
+	if len(active) > 0 {
+		fmt.Fprintf(w, "\nactive (assigned, created or committed in the last 30 days): %s\n", strings.Join(active, ", "))
 	}
 	return nil
 }

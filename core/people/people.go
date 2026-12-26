@@ -171,6 +171,16 @@ func (l *List) Same(a, b string) bool {
 	return same(l.Canonical(a), l.Canonical(b))
 }
 
+// Handed reads "from -> to" for a ticket whose assignee somebody else set: the
+// person who set it, then the person who holds it. It is "" when nobody
+// recorded who set it, when nobody holds it, or when both are the same person.
+func (l *List) Handed(by, to string) string {
+	if strings.TrimSpace(by) == "" || strings.TrimSpace(to) == "" || l.Same(by, to) {
+		return ""
+	}
+	return l.Canonical(by) + " -> " + l.Canonical(to)
+}
+
 // Alias gives person one more name. person may itself be any name of a listed
 // person; a person nobody listed yet is added under that name. A name that
 // already means somebody else is refused with ErrTaken: two people are made

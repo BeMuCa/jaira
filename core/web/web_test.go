@@ -17,6 +17,7 @@ type fakeSource struct {
 	epics      []Epic
 	unassigned []Ticket
 	assigned   []string
+	open       OpenTickets
 	err        error
 	// all is what the last Unassigned call was asked for.
 	all bool
@@ -68,8 +69,18 @@ func (f *fakeSource) SetEpic(name string, edit EpicEdit) error {
 	f.assigned = append(f.assigned, "="+name+"/"+*edit.Title)
 	return nil
 }
-func (f *fakeSource) Lanes() ([]Lane, error)    { return nil, f.err }
-func (f *fakeSource) Waiting() (Waiting, error) { return Waiting{Me: "ada"}, f.err }
+func (f *fakeSource) Form() (Form, error) { return Form{}, f.err }
+func (f *fakeSource) CreateTicket(n NewTicket) (Created, error) {
+	f.assigned = append(f.assigned, fmt.Sprintf("ticket:%+v", n))
+	return Created{ID: "N", Handle: "N", Sending: Sending{Local: true}}, f.err
+}
+func (f *fakeSource) SetAssignee(id, assignee, was string) (Sending, error) {
+	f.assigned = append(f.assigned, was+">"+assignee+"@"+id)
+	return Sending{Local: true}, f.err
+}
+func (f *fakeSource) Open() (OpenTickets, error) { return f.open, f.err }
+func (f *fakeSource) Lanes() ([]Lane, error)     { return nil, f.err }
+func (f *fakeSource) Waiting() (Waiting, error)  { return Waiting{Me: "ada"}, f.err }
 func (f *fakeSource) Ticket(id string) (TicketDetail, error) {
 	if id != "A" {
 		return TicketDetail{}, fmt.Errorf("ticket %s: %w", id, ErrNotFound)
@@ -131,6 +142,25 @@ func TestEmptyListsAreArrays(t *testing.T) {
 	}
 	if got := do(t, h, "GET", "/api/epics", "").Body.String(); !strings.Contains(got, `"tickets":[]`) {
 		t.Fatalf("epics = %s", got)
+	}
+}
+
+// The open tickets have a path of their own beside the single ticket's.
+func TestOpenTickets(t *testing.T) {
+	src := &fakeSource{open: OpenTickets{Tickets: []Ticket{{ID: "B", Handle: "BBBBBB", Title: "loose", Lane: "todo"}}, Problems: []string{"x.md: broken"}}}
+	h := (&Server{Source: src}).Handler()
+	var got OpenTickets
+	w := do(t, h, "GET", "/api/tickets", "")
+	if err := json.Unmarshal(w.Body.Bytes(), &got); w.Code != 200 || err != nil || len(got.Tickets) != 1 || got.Tickets[0].Lane != "todo" || len(got.Problems) != 1 {
+		t.Fatalf("tickets: %d %s (%v)", w.Code, w.Body, err)
+	}
+	src.open = OpenTickets{}
+	if got := strings.TrimSpace(do(t, h, "GET", "/api/tickets", "").Body.String()); got != `{"tickets":[],"problems":[]}` {
+		t.Fatalf("no open ticket = %s, want empty lists", got)
+	}
+	src.err = errors.New("no board")
+	if w := do(t, h, "GET", "/api/tickets", ""); w.Code != 500 || !strings.Contains(w.Body.String(), "no board") {
+		t.Fatalf("a source that fails: %d %s", w.Code, w.Body)
 	}
 }
 
@@ -384,6 +414,8 @@ func TestAllowHostReadsAndNeverWrites(t *testing.T) {
 		{"write, loopback origin", phone, "POST", "/api/epics/login/tickets", phone, []string{"Origin", "http://127.0.0.1:7420"}, 403},
 		{"delete", phone, "DELETE", "/api/epics/login/tickets/B", phone, nil, 403},
 		{"patch", phone, "PATCH", "/api/epics/login", phone, nil, 403},
+		{"a new ticket", phone, "POST", "/api/tickets", phone, []string{"Origin", "https://" + phone}, 403},
+		{"an assignee", phone, "PATCH", "/api/tickets/A", phone, []string{"Origin", "https://" + phone}, 403},
 		{"write through a proxy that rewrites Host", phone, "POST", "/api/epics/login/tickets", "127.0.0.1:7420", forwarded, 403},
 		{"read through such a proxy", phone, "GET", "/api/waiting", "127.0.0.1:7420", forwarded, 200},
 		{"local write stays, flag set", phone, "POST", "/api/epics/login/tickets", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 200},

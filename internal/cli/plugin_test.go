@@ -294,7 +294,7 @@ func TestBoardEventsDoNotWaitForThePlugin(t *testing.T) {
 
 	stop := queueEvents()
 	start := time.Now()
-	firePlugins("move", s, tk, "backlog", env.Lanes)
+	firePlugins("move", s, tk, "backlog", env.Lanes, shownName)
 	if took := time.Since(start); took > time.Second {
 		stop()
 		t.Fatalf("a queued event held the caller for %v", took)
@@ -308,7 +308,7 @@ func TestBoardEventsDoNotWaitForThePlugin(t *testing.T) {
 	}
 
 	// The CLI: no queue, so the plugin has run when firePlugins returns.
-	firePlugins("move", s, tk, "backlog", env.Lanes)
+	firePlugins("move", s, tk, "backlog", env.Lanes, shownName)
 	if raw, _ := os.ReadFile(ran); string(raw) != "x\nx\n" {
 		t.Fatalf("without a queue the plugin ran %q by the time firePlugins returned", raw)
 	}

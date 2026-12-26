@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { countOf, pageOf, type Counted } from './pages.ts';
 
 test('the address says the page', () => {
-  assert.equal(pageOf('/', ''), 'epics');
-  assert.equal(pageOf('/', '#overview'), 'epics');
+  assert.equal(pageOf('/', ''), 'board');
+  assert.equal(pageOf('/', '#tickets'), 'board');
   assert.equal(pageOf('/waiting', ''), 'waiting');
   assert.equal(pageOf('/waiting', '#waiting'), 'waiting');
   assert.equal(pageOf('/waiting', '#overview'), 'overview');
