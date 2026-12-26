@@ -1,7 +1,7 @@
 ---
 id: 01MAS2NBY8CNTHKT8JSFV8EH26
 title: "Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt"
-status: optimize
+status: testing
 ready: true
 creator: Sascha
 goal: "Nach Stunden Pause steht der Stand sofort bereit: die Person und der Teamlead lesen ihn, statt dass der Teamlead alles neu zusammensucht."
@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:55:55Z
+updated-at: 2026-12-26T12:56:04Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -120,3 +120,4 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 - **2026-12-26 12:52 · Sascha** — waiting: go test ./internal/cli und ./core/refsync ./core/snapshot since 12:52
 - **2026-12-26 12:55 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 12:55 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:56 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
