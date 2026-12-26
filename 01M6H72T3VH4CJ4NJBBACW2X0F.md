@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:28:22Z
+updated-at: 2026-12-26T15:36:54Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
@@ -175,3 +175,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 15:28 · Sascha** — review: done at 87f00f474
 - **2026-12-26 15:28 · Sascha** — review: fix-now: (1) internal/cli/refs.go noRefReason has no case for gitref.ErrDenied, 'jaira create' says 'no usable remote'; (2) internal/cli/web_write.go Form names today's board's lane though .jaira/template.md may name another board; (3) core/ticket/checklist.go AddItem puts items inside a hint of several lines; (4) an item of several unindented paragraphs is split by the next --dod on a board with a template. No blocker, verdict accept; details in review-gaps
 - **2026-12-26 15:28 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:36 · Sascha** — round 6: closed exactly the review's four fix-now notes: noRefReason has a case for ErrDenied (TestCreateSaysTheRemoteDeniedIt); Form names the lane of the template's board (TestTheFormNamesTheLaneOfTheTemplatesBoard); AddItem goes behind a hint of several lines (hintEnd) and indents an item's further lines (TestAddItemKeepsOrderAndHint)
