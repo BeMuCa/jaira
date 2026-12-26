@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:58:37Z
+updated-at: 2026-12-26T17:58:41Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1081171
@@ -109,3 +109,4 @@ review-check: |-
 - **2026-12-26 17:58 · Sascha** — hunt report: 2 findings, 1 change (edge) and 1 pre-existing, as notes on N74NRT | follow-up: core/ticket/frontmatter.go and core/ticket/lineends_test.go read as a diff since 5111da0d8 with the functions around it; 200000 random values run against HEAD and 5111da0d8, go test ./core/ticket green; AGENTS.md and CLAUDE.md are still uncommitted and drop rules master has, keep them out of the commit | not checked: a real Windows checkout, the internal/cli tests; the hunter saw the ticket text (jaira show) before the code, so not unbriefed
 - **2026-12-26 17:58 · Sascha** — bughunt: done at 808f2b8b6 - 2 findings (1 change, 1 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/release/notes/N74NRT.md core/ticket/body.go core/ticket/checklist.go core/ticket/frontmatter.go core/ticket/lineends_test.go core/ticket/schema.go internal/cli/lineends_test.go
 - **2026-12-26 17:58 · Sascha** — testing: note: edge: a hand-written 'goal: one<CR><space>' with no comment keeps a space at the line end and so runs into A1TDTY at the next write of that field; fix: A1TDTY, or drop rest in repairCR when nothing follows (core/ticket/frontmatter.go)
+- **2026-12-26 17:58 · Sascha** — waiting: affected tests since 17:58
