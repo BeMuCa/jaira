@@ -550,12 +550,6 @@ func (r *Repo) WriteInbox(to, from string, content []byte, lease string) (string
 	return r.refWrite(InboxRefName(to, from), InboxFile, content, lease)
 }
 
-// ListInboxSenders returns the slugs of the senders that have an inbox ref to
-// the recipient with slug to, in ref order.
-func (r *Repo) ListInboxSenders(to string) ([]string, error) {
-	return r.listNames(InboxPrefix + to + "/")
-}
-
 // ListInboxPairs returns every inbox ref the clone has, as "<recipient>/<sender>"
 // slugs, in ref order.
 func (r *Repo) ListInboxPairs() ([]string, error) {

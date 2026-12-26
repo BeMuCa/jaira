@@ -68,12 +68,12 @@ func TestTwoSendersWriteToOneRecipientOnTwoRefs(t *testing.T) {
 	if err := ada.Fetch(); err != nil {
 		t.Fatal(err)
 	}
-	senders, err := ada.ListInboxSenders("grace")
+	pairs, err := ada.ListInboxPairs()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(senders, []string{"ada", "carol"}) {
-		t.Fatalf("senders of grace's inbox: %v, want [ada carol]", senders)
+	if !slices.Equal(pairs, []string{"grace/ada", "grace/carol"}) {
+		t.Fatalf("inbox pairs: %v, want [grace/ada grace/carol]", pairs)
 	}
 	if got, _, err := ada.ReadInbox("grace", "ada"); err != nil || !bytes.Equal(got, []byte("from ada\n")) {
 		t.Errorf("read from ada: %q, %v", got, err)
