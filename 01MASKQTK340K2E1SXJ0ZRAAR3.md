@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:54:42Z
+updated-at: 2026-12-26T17:55:34Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1124295
@@ -48,6 +48,7 @@ review-verdict-gaps: |-
   note: limit: the number of a sent form is kept for 24 hours; a draft whose answer was lost and which is pressed again later than that makes a second ticket (docs/PHONE.md says "within a day")
   note: limit: two tabs typing in the same second: the last letter typed wins
 review-check: "1. cd ~/projects/.worktrees/jaira-zraar3 && N=\"$(tailscale status --json | jaira json get Self.DNSName)\" && go run ./cmd/jaira web --no-open --port 7421 --allow-host \"${N%.}\"  2. on the registered iPhone open https://<that name>:8443/ (tailscale serve already passes 8443 on to 7421), then Board, tab New ticket: the form shows, with the button \"Unlock with Face ID to create\"  3. type a title and reload the page: the title is still there  4. unlock with Face ID, fill in the rest and press Create ticket: the page says \"<ID> is created and sent.\" and the form is empty (this is a real ticket on the board; this step is DoD 5)  5. press Open <ID> and choose another assignee: \"Saved.\" appears  6. on the computer run jaira show <ID>: goal, context, definition of done and the new assignee are what you typed"
+stop-after-fix: "true"
 ---
 
 # jaira web: ein Ticket vom Handy oder ueber Tailscale anlegen, mit Face ID unterschrieben
