@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:15:07Z
+updated-at: 2026-12-26T12:15:13Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -37,6 +37,7 @@ round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "knownHandles und das Journal teilen sich eine Handle-Liste (vorher einzeln nachgeschlagen, 10 s); ein Release, das wie sein Tag heisst, steht nur einmal da; ueberfluessiges TrimSpace in core/pr/history.go weg. Stehen gelassen: AddFacts/addFacts (mit und ohne Lock), entriesOrEmpty neben strOrEmpty (anderer Typ)"
 ---
 
 # Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt
