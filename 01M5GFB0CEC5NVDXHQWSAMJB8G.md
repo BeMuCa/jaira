@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:24Z
-updated-at: 2026-12-26T12:10:18Z
+updated-at: 2026-12-26T12:15:21Z
 updated-by: Sascha
 claimed-by: fable-amjb8g
 claimed-at: 2026-11-30T22:37:23Z
@@ -34,6 +34,7 @@ claimed-at: 2026-11-30T22:37:23Z
 
 - [ ] Entscheidungsnotiz: was Dateien im Repo leisten, was nur-Refs leistet, was dabei verloren ginge, mit Empfehlung
 - [ ] Falls nur-Refs: Folge-Tickets fuer Migration, PR-Ansicht des Tickets und Lesbarkeit auf GitHub angelegt
+- [ ] Entschieden: geschrieben wird nur auf den Ref; die Datei im Repo ist ein Abzug, den jaira beim Commit aus dem Ref erzeugt, niemand schreibt in sie, und die CI vergleicht sie mit dem Ref (decision Alex 2026-12-26)
 
 ## Options
 
