@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:02:21Z
+updated-at: 2026-12-26T15:02:25Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -61,3 +61,4 @@ Reihenfolge: zuerst kurz ein ADR-Entwurf mit Schluesseln, Unterschrift, Format u
 Das TUI (Comms-Block, VX6N7V) und jaira msg/inbox lesen und schreiben dieselben Refs: beide muessen danach verschluesselt arbeiten.
 Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur die betroffenen Tests.
 - **2026-12-26 14:59 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
+- **2026-12-26 15:02 · Sascha** — ADR-Entwurf: docs/adr/0080-sync-messages-are-encrypted-and-signed.md. Geprueft: age beweist den Absender nicht (sagt der Autor selbst), darum eigene ed25519-Unterschrift aus der Go-Standardbibliothek. age v1.4.0 zieht nur hpke und x/crypto nach. Auf upstream gibt es noch keinen refs/jaira/inbox.
