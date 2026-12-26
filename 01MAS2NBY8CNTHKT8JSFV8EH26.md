@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T13:18:25Z
+updated-at: 2026-12-26T16:33:06Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1561511
@@ -166,3 +166,4 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 jaira: V8EH26 backlog -> signoff · branch: feat/v8eh26 · commits: 6f4c22aee..ec5a00e1b (4) · gates: ok · notes: 3 · verdict: accept, whole suite not run yet
 - **2026-12-26 13:18 · Sascha** — hunt report: 0 findings since 60c7b08a2 | read as a diff: internal/cli/journal.go, internal/cli/journal_test.go, with core/journal/summary.go, journal.go and state.go as context; no new file; ran: go test ./core/journal ./internal/cli -run Journal (ok, core/journal has no test matching that name), and the built binary in a scratch repository: a second writer with a used mark is refused (exit 3), 'journal summary' then prints the new mark, writing with it succeeds (exit 0) | not checked: the whole test suite; journal sync against a real gh or glab
 - **2026-12-26 13:18 · Sascha** — bughunt: done at ec5a00e1b - 0 findings (0 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/journal/forge.go core/journal/journal.go core/journal/journal_test.go core/journal/refs.go core/journal/state.go core/journal/summary.go core/pr/history.go core/pr/history_test.go core/refsync/journal_test.go core/refsync/refsync.go core/release/notes/V8EH26.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 core/ticket/store.go docs/COMMANDS.md docs/adr/0079-cli-journal-facts-by-jaira-summary-by-the-teamlead.md internal/cli/journal.go internal/cli/journal_test.go internal/cli/pr.go internal/cli/refs.go internal/cli/root.go
+- **2026-12-26 16:33 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
