@@ -265,11 +265,15 @@ func isCollection(key string, docs ...*ticket.Doc) bool {
 	})
 }
 
-// isList reports whether every side that has the key holds a list under it.
+// isList reports whether every side that has the key holds a list under it, or
+// nothing.
 func isList(key string, docs ...*ticket.Doc) bool {
 	return !slices.ContainsFunc(docs, func(d *ticket.Doc) bool {
-		_, err := d.List(key)
-		return err != nil
+		if _, err := d.List(key); err == nil {
+			return false
+		}
+		v, _, err := d.Scalar(key)
+		return err != nil || v != ""
 	})
 }
 

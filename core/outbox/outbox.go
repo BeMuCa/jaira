@@ -113,7 +113,7 @@ type Entry struct {
 	Contested bool `json:"contested,omitempty"`
 
 	// Filed is set on the write of a ticket that has been logged or archived:
-	// its file is on its way into a branch, so nothing is merged into it.
+	// its file lands in a branch as it is, so anything else on the ref is told.
 	Filed bool `json:"filed,omitempty"`
 
 	QueuedAt  time.Time `json:"queued-at"`
@@ -174,20 +174,9 @@ func (b *Box) Queue(id string, op Op, content []byte, lease, by string) error {
 	return b.queueKind(KindTicket, id, "", op, content, lease, by, nil)
 }
 
-// MarkFiled marks the queued write of a ticket as that of a filed one. The next
-// write of the ticket takes the mark off again.
-func (b *Box) MarkFiled(id string) error {
-	unlock, err := b.lock()
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	e, ok := b.Pending(id)
-	if !ok {
-		return nil
-	}
-	e.Filed = true
-	return b.writeEntry(e)
+// QueueFiled is Queue for the final state of a ticket that has been filed away.
+func (b *Box) QueueFiled(id string, content []byte, lease, by string) error {
+	return b.queue(Entry{ID: id, Kind: KindTicket, Op: OpWrite, Content: string(content), Lease: lease, By: by, Filed: true})
 }
 
 // QueueMilestone files a pending write of a milestone file, under the same
@@ -224,40 +213,41 @@ func (b *Box) QueueMigration(key, file string, migrated []byte, from, by string)
 	return b.queueKind(KindMilestone, key, file, OpWrite, migrated, "", by, &Migration{File: file, Content: string(migrated), From: from})
 }
 
-// queueKind is what all of those are.
 func (b *Box) queueKind(kind Kind, key, file string, op Op, content []byte, lease, by string, mig *Migration) error {
-	if strings.TrimSpace(key) == "" {
+	return b.queue(Entry{ID: key, Kind: kind, File: file, Op: op, Content: string(content), Lease: lease, By: by, Migration: mig})
+}
+
+// queue is what all of those are.
+func (b *Box) queue(e Entry) error {
+	if strings.TrimSpace(e.ID) == "" {
 		return errors.New("outbox: no id")
 	}
-	ref := gitref.RefName(key)
-	switch kind {
+	switch e.Kind {
 	case KindMilestone:
-		ref = gitref.MilestoneRefName(key)
+		e.Ref = gitref.MilestoneRefName(e.ID)
 	case KindEpic:
-		ref = gitref.EpicRefName(key)
+		e.Ref = gitref.EpicRefName(e.ID)
 	case KindRoad:
-		ref = gitref.RoadRefName(key)
+		e.Ref = gitref.RoadRefName(e.ID)
+	default:
+		e.Ref = gitref.RefName(e.ID)
 	}
-	now := time.Now().UTC()
-	e := Entry{
-		ID: key, Op: op, Ref: ref, Kind: kind,
-		Lease: lease, Content: string(content), File: file,
-		QueuedAt: now, UpdatedAt: now, By: by, Migration: mig,
-	}
+	e.QueuedAt = time.Now().UTC()
+	e.UpdatedAt = e.QueuedAt
 	unlock, err := b.lock()
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	if old, ok := b.pendingKind(kind, key); ok {
+	if old, ok := b.pendingKind(e.Kind, e.ID); ok {
 		e.Lease = old.Lease
 		e.QueuedAt = old.QueuedAt
 		if e.Migration == nil && e.Lease == "" {
 			e.Migration = old.Migration
 		}
 	}
-	if kind == KindTicket && op == OpWrite {
-		if err := b.editTrackLocked(key, func(t *track) { t.hold(content) }); err != nil {
+	if e.Kind == KindTicket && e.Op == OpWrite {
+		if err := b.editTrackLocked(e.ID, func(t *track) { t.hold([]byte(e.Content)) }); err != nil {
 			return err
 		}
 	}

@@ -356,3 +356,13 @@ func TestAListThatIsNoneIsNotReadAsEmpty(t *testing.T) {
 		}
 	}
 }
+
+// Nothing behind the colon is an empty list.
+func TestAnEmptyKeyIsAnEmptyList(t *testing.T) {
+	const at = "2026-08-11T10:00:00Z"
+	base := strings.Replace(doc("todo", "berk", "g", at, nil, nil), "blocked-by: []", "blocked-by:", 1)
+	r := mergeStr(t, base, doc("todo", "berk", "g", at, []string{"01BBB"}, nil), doc("todo", "berk", "g", at, []string{"01CCC"}, nil))
+	if got := string(r.Merged); !r.Clean() || !strings.Contains(got, "01BBB") || !strings.Contains(got, "01CCC") {
+		t.Errorf("not united: %v\n%s", r.Conflicts, got)
+	}
+}

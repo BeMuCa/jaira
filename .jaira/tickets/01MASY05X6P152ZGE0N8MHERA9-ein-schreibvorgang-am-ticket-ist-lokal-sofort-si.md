@@ -27,23 +27,23 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:17Z
-updated-at: 2026-12-26T21:28:17Z
+updated-at: 2026-12-26T21:43:08Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1669644
 claimed-at: 2026-12-26T20:30:16Z
 executed-by: opus-5-6 medium
-outcome-what: "Ein Schreibvorgang am Ticket liegt sofort auf refs/jaira-local/tickets/<ID>, den alle Worktrees eines Klons lesen (core/gitref/local.go, core/refsync/local.go). Gesendet wird von dort, mit dem Stand als Lease, auf dem die Aenderung aufbaut. Laufen zwei Staende auseinander, werden Aenderungen an verschiedenen Feldern zusammengefuehrt, sonst wird abgelehnt und die Fassung aufgehoben; ein abgelegtes Ticket wird nie zusammengefuehrt. Wartende Loeschungen und einseitig entfernte Listenwerte sind abgedeckt."
+outcome-what: "Ein Schreibvorgang am Ticket liegt sofort auf refs/jaira-local/tickets/<ID>, den alle Worktrees eines Klons lesen (core/gitref/local.go, core/refsync/local.go). Gesendet wird von dort, mit dem Stand als Lease, auf dem die Aenderung aufbaut. Laufen zwei Staende auseinander, werden Aenderungen an verschiedenen Feldern zusammengefuehrt, sonst wird abgelehnt und die Fassung aufgehoben. Ein abgelegtes Ticket gilt nur als gesendet, wenn das Remote genau seinen Text hat, sonst wird es gesagt."
 outcome-why: "Das Board im Haupt-Checkout sah den Move eines Workers erst nach dem Push, ohne Netz gar nicht."
-outcome-resolves: "DoD 1 bis 7, 9 und 10 mit Tests in core/refsync/local_test.go; acht Funde aus zwei Jagden behoben, je mit Test. DoD 8 (Berks Ja) ist offen und Sache einer Person."
+outcome-resolves: "DoD 1 bis 7, 9 und 10 mit Tests in core/refsync/local_test.go; elf Funde aus drei Jagden behoben, je mit Test. DoD 8 (Berks Ja) ist offen und Sache einer Person."
 review-summary: none
-review-gaps: "Runde 2: queued und DropUnsent teilen sich waitingTrees, takeSent nutzt takeMerged. Gelassen: ofLostChain und hadBefore lesen beide hadCache, aber hadBefore prueft vor dem Speichern noch einmal, ein gemeinsamer Helfer wuerde laenger. Runde 1: listHashes liest ueber refs(), HadNewest ueber HadAt; der alte Sendeweg in send.go bleibt fuer Eintraege aelterer Builds."
-test-verdict: "pass: Runde 2 auf f8bfd4c17: refsync 161 Tests, merge, gitref, snapshot, journal, outbox mit -race, internal/cli (Ref-, Merge-, Logbook-Auswahl), tui, web, wintrap, role gruen; von Hand: offline drop, offline loeschen und schreiben (rc 3), Loeschen und Schreiben zugleich (eines abgewiesen, nichts verloren), drop ohne Netz rc 1 und Ref bleibt. Ganze Suite: nicht gelaufen. DoD 8 offen: Berk"
-hunt-verdict: "fail: bughunt done at f8bfd4c17, 3 change, alle Blocker"
-round: 3
+review-gaps: "Runde 3: takeSent und der Zweig fuer abgelegte Dateien sind weg; nichts weiter zu kuerzen. Runde 2: queued und DropUnsent teilen sich waitingTrees. Gelassen: ofLostChain und hadBefore lesen beide hadCache, ein gemeinsamer Helfer wuerde laenger; der alte Sendeweg in send.go bleibt fuer Eintraege aelterer Builds."
+test-verdict: "pass: Runde 3 auf 7ac735c92: refsync 161 Tests, merge, outbox, release mit -race, gitref, snapshot, journal, ticket (Auswahl), internal/cli (Ref-, Merge-, Logbook-Auswahl), tui, web, wintrap, role gruen; von Hand (Runde 1 und 2): offline, zwei Schreiber, Konflikt mit zweitem Klon, drop, Loeschen, Schreibfehler mit rc 1 ohne Verlust, 0.7.1 daneben. Ganze Suite: nicht gelaufen. DoD 8 offen: Berk"
+hunt-verdict: "fail: bughunt done at 7ac735c92, 3 change, davon 2 Blocker"
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 3
 ---
 
 # Ein Schreibvorgang am Ticket ist lokal sofort sichtbar, auch ohne Netz
@@ -130,3 +130,15 @@ Umgebung: /tmp (tmpfs, 7,9 GB) ist voll; Tests von internal/cli liefen deshalb m
 - **2026-12-26 21:21 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 21:28 · Sascha** — Jagd auf f8bfd4c17, drei Blocker, zwei mit derselben Ursache: die Ergaenzung der abgelegten Datei. Sie ist ganz wieder draussen (takeSent weg). Stattdessen traegt der Outbox-Eintrag eines abgelegten Tickets 'filed' (outbox.MarkFiled); solange so einer in irgendeinem Worktree wartet, wird nicht zusammengefuehrt, sondern abgewiesen und gesagt, wie vor diesem Ticket. Dritter Fund: eine Liste, die jemand von Hand zu etwas anderem gemacht hat, gilt nicht mehr als leer (mergeOpaque).
 - **2026-12-26 21:28 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 21:28 · Sascha** — critique, Runde 3: nur die Antwort auf die drei Funde gelesen; die Ursache ist entfernt statt bewacht, kein Einwand.
+- **2026-12-26 21:28 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 21:28 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 21:28 · Sascha** — waiting: dritte Fehlersuche auf 7ac735c92 (Agent Bug hunt MHERA9 round 3) since 21:28
+- **2026-12-26 21:31 · Sascha** — bughunt: change: blocker: core/refsync/local.go:246 (sendLocal, l.Tip empty), with tidyLocal in core/gitref/local.go - class: a filing that does not change the ticket's text never reaches the Filed check in mergeLocal: the fetch at the start of the send drops the local ref, because its text equals the confirmed one, and after that fetch the entry counts as sent, because the remote's history holds its text; example: a lane with 'holds' (TrimLane, no commits stamp) files a done ticket that was sent before, ada has moved it back to in-progress on the remote and this clone has not fetched that: the flush reports sent, no lost race is on file, and the filed file, which lands in the branch, still says done. The same with her context. 'jaira logbook <id>' stamps updated-at first and is not hit. Before this ticket the write was refused and told; ran: scratch test (TrimLane with holds 1, elsewhereSets, FlushAll), silent at 7ac735c92, one lost race told at f632334c1
+- **2026-12-26 21:31 · Sascha** — bughunt: change: blocker: core/refsync/refsync.go:293 (RecordFiled) and core/refsync/local.go:162 (waitingTrees) - class: the Filed mark is found only in trees that have a file in the waiting directory, and that is written in Flush, not when the ticket is filed; a send from another tree in between sees no entry (queued says no as well), takes the ref for an orphan and merges it; example: a worktree files a ticket and is killed before its flush, or 'jaira logbook --all' is still running, ada changes the context, the main checkout flushes: it merges, the worktree's own flush then reports sent, nobody is told and the filed file lacks ada's context. Needs that timing or a kill. TestAFiledTicketIsNotMerged flushes once after filing and so does not see it; ran: scratch test (setLane, Logbook, elsewhereSets, main FlushAll, wt FlushAll without a flush in between), silent at 7ac735c92, told at f632334c1
+- **2026-12-26 21:31 · Sascha** — bughunt: change: core/merge/merge.go:139 (isList) - class: a list field with nothing behind the colon (null) counts as not a list, since Doc.List errors on it, so additions on both sides are a conflict now where they were a union; example: base 'blocked-by:', ours [01BBB], theirs [01CCC]: conflict on blocked-by with only 01BBB in the field, before the ticket both were in it. Nothing is lost, theirs is parked in conflict-theirs-blocked-by; jaira itself writes [], so it takes a hand edit; ran: scratch test on merge.Merge at 7ac735c92 and f632334c1
+- **2026-12-26 21:31 · Sascha** — hunt report: 3 findings, 3 change, 2 of them blockers, all as notes on MHERA9 | read whole: core/outbox/outbox.go and track.go (outbox.go is new to the change); read as a diff since f8bfd4c17 with the functions around it: core/merge/merge.go, core/refsync/local.go, refsync.go, their tests | not checked: core/outbox/adopt.go with a Filed entry, a real older jaira binary, Windows, the full test suite; the second blocker was run as a sequence, not with two live processes; the hunter ran 'jaira show' on the ticket before reading the role and so saw its goal, context and notes: the eyes were not fresh
+- **2026-12-26 21:31 · Sascha** — bughunt: done at 7ac735c92 - 3 findings (3 change, 0 pre-existing) in 4 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/gitref/local.go core/merge/merge.go core/merge/merge_test.go core/outbox/outbox.go core/refsync/behind_test.go core/refsync/local.go core/refsync/local_test.go core/refsync/refsync.go core/refsync/refsync_test.go core/refsync/send.go core/refsync/send_test.go core/refsync/symlink_test.go core/release/notes/MHERA9.md core/snapshot/snapshot.go core/ticket/store.go internal/cli/fetch.go internal/cli/lostraces_test.go internal/cli/resend_test.go internal/cli/snapshot.go internal/tui/refs.go
+- **2026-12-26 21:33 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 21:33 · Sascha** — Dritte Rueckgabe aus testing. Die Pruefung auf abgelegte Tickets beim Zusammenfuehren kommt weg: sie musste raten, ob irgendwo abgelegt wurde, und kam je nach Zeitpunkt zu spaet; daraus kamen die Funde der zweiten und dritten Jagd. Statt dessen eine Regel an der Stelle, an der ueber den Eintrag entschieden wird: er gilt nur als gesendet, wenn das Remote genau seinen Text hat, sonst wird es gesagt. Der Zaehler der Rueckgaben bleibt stehen (3 von 3): eine vierte entscheidet der Teamlead oder eine Person.
+- **2026-12-26 21:43 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

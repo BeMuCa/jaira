@@ -157,14 +157,6 @@ func (y *Syncer) mergeLocal(id string, was gitref.Local) error {
 			return err
 		}
 		if !bytes.Equal(base, theirs) {
-			// Filed away in one of the trees: that file lands as it is, and
-			// what it lacks would leave the board with it.
-			if slices.ContainsFunc(y.waitingTrees(), func(o *Syncer) bool {
-				e, ok := o.Box.Pending(id)
-				return ok && e.Filed
-			}) {
-				return errContested
-			}
 			if merged, err = mergeApart(y.Repo.Dir, base, ours, theirs); err != nil {
 				return err
 			}
@@ -244,7 +236,7 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 	if l.Tip == "" {
 		// Another tree of this clone may have sent it with a write of its own.
 		if op == outbox.OpWrite && s.Repo.HadAt(l.Confirmed, content) {
-			return l.Confirmed, true, nil
+			return l.Confirmed, true, s.filedAsSent(id, l.Confirmed, content)
 		}
 		return "", false, nil
 	}
@@ -288,6 +280,8 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 		if err := s.Repo.RefuseLocal(id, l); err != nil {
 			return "", true, err
 		}
+	case err == nil && op == outbox.OpWrite:
+		return sha, true, s.filedAsSent(id, sha, content)
 	case !errors.Is(err, ErrGone):
 		return sha, true, err
 	}
@@ -297,6 +291,23 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 		}
 	}
 	return "", true, s.lost(id, op)
+}
+
+// filedAsSent judges the entry of a filed ticket. Its file lands in a branch as
+// it is and has no next write, so where the remote has anything else, merged or
+// written on top, whichever tree sent it, that is told like a write that lost.
+func (s sender) filedAsSent(id, sha string, content []byte) error {
+	if e, ok := s.y.Box.Pending(id); !ok || !e.Filed {
+		return nil
+	}
+	now, err := s.Repo.ReadAt(id, sha)
+	if err != nil || sameText(now, content) {
+		return err
+	}
+	if _, err := s.y.Box.Refuse(id, content); err != nil {
+		return err
+	}
+	return s.lost(id, outbox.OpWrite)
 }
 
 // sendOrphans sends the local refs no working tree has an outbox entry for: an

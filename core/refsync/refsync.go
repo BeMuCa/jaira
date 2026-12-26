@@ -229,6 +229,10 @@ func (y *Syncer) adopted() error {
 // between, and leased on that, a write that never saw the teammate's version
 // would go over it. Leased on the older SHA it is refused and judged instead.
 func (y *Syncer) Record(id string, content []byte) error {
+	return y.record(id, content, false)
+}
+
+func (y *Syncer) record(id string, content []byte, filed bool) error {
 	if y == nil || y.Usable() != nil {
 		// A board without a repository or without a remote does not carry
 		// tickets on refs. Saying so on every single write would be noise, and
@@ -243,7 +247,12 @@ func (y *Syncer) Record(id string, content []byte) error {
 	// A write still waiting that knew the ticket on the remote has not been told
 	// yet that it is gone there.
 	e, waits := y.Box.Pending(id)
-	if err := y.Box.Queue(id, outbox.OpWrite, content, j.lease, y.Actor); err != nil {
+	if filed {
+		err = y.Box.QueueFiled(id, content, j.lease, y.Actor)
+	} else {
+		err = y.Box.Queue(id, outbox.OpWrite, content, j.lease, y.Actor)
+	}
+	if err != nil {
 		return err
 	}
 	y.dirty = true
@@ -291,10 +300,7 @@ func (y *Syncer) RecordDelete(id string) error {
 // after writing the ticket into the snapshot branch, so at the moment of
 // deletion the ticket exists in two places.
 func (y *Syncer) RecordFiled(id string, content []byte) error {
-	if err := y.Record(id, content); err != nil || y == nil || y.Usable() != nil {
-		return err
-	}
-	return y.Box.MarkFiled(id)
+	return y.record(id, content, true)
 }
 
 // RecordMilestone queues a milestone file's current bytes for its ref, under
