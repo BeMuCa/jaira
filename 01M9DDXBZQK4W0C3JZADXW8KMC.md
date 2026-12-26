@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:20:46Z
+updated-at: 2026-12-26T17:20:52Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -53,7 +53,8 @@ executed-by: opus-5-6 medium
   proof: TestTheNameIsAskedOncePerComputerAndHoldsEverywhere: jaira people und Absender in jaira inbox
 - [x] Eingaben: leer, Leerzeichen, Umlaute, Doppelpunkt/Komma/#, Steuerzeichen (Pfeiltasten), CRLF, Ctrl-D; ein unbrauchbarer Name wird abgelehnt und nie gespeichert; ein parametrisierter Test
   proof: core/people TestClaim; TestANoIsRemembered (CRLF, Ctrl-D)
-- [ ] Remote nicht erreichbar oder keins da: der Name wird trotzdem gespeichert und gilt; er kommt spaeter in die people-Liste; Test
+- [x] Remote nicht erreichbar oder keins da: der Name wird trotzdem gespeichert und gilt; er kommt spaeter in die people-Liste; Test
+  proof: TestSettingTheNameNeedsNoRemote
 - [ ] Ein Name, der schon einer anderen Person gehoert, wird nie still uebernommen; Test
 - [ ] seen by a person: jaira board im eigenen Terminal fragt einmal vor dem Board, das Board oeffnet danach sauber und fragt beim zweiten Start nicht mehr
 - [ ] seen by a person: jaira web zeigt die Namensfrage auf der Seite und sie verschwindet nach der Antwort
