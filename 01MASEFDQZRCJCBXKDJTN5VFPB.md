@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:43:48Z
+updated-at: 2026-12-26T16:43:52Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -121,3 +121,4 @@ given-back: 0 before round 3
 - **2026-12-26 16:36 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:38 · Sascha** — report: jaira web on a phone has a switch Swipe | List above the lanes, List unfolds lanes on a tap, choice and open lanes survive a reload; review accepts it at 8ec74b67d, branch pushed to origin, no PR | signoff, context 201k of 1000k, cache warm 60 min after the last answer | open for a person: DoD 6 (iPhone, steps in review-check); the acceptance page is built in ~/.claude/acceptance/jaira/feat-n5vfpb/page.html but not published, as this session may not attach files from that folder (/add-dir ~/.claude/acceptance in this tab allows it); a build to try lies beside it as jaira-n5vfpb; whole suite: not run yet; AGENTS.md and CLAUDE.md are changed in the worktree by the installed jaira and not committed; jaira 0.7.2 is out (update --dry-run: nothing to change in roles and lanes), updating is the person's call
 - **2026-12-26 16:43 · Sascha** — hunt report: 0 new findings; AGENTS.md and CLAUDE.md are still changed and uncommitted as noted at a257db821, not noted again | read as a diff since a257db821: view.ts, view.test.ts, Board.svelte, AGENTS.md, CLAUDE.md, dist/index.html; the new bundle index-rrA1b3wU.js not read but rebuilt from source and identical; the 149 web unit tests pass; keepLane run against duplicate, rubbish and non-list storage, storage and screen agree | not checked: no browser or iPhone run, Go tests not run; the hunter read the whole ticket with jaira show before reading the role that forbids it, so these eyes were not fully fresh
+- **2026-12-26 16:43 · Sascha** — bughunt: done at 8ec74b67d - 0 findings (0 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/release/notes/N5VFPB.md core/web/ui/dist/assets/index-BykvsSmW.js core/web/ui/dist/assets/index-CMvMzERK.css core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/assets/index-fI7U82Xy.js core/web/ui/dist/assets/index-rrA1b3wU.js core/web/ui/dist/index.html core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/widgets/board/model/view.test.ts core/web/ui/src/widgets/board/model/view.ts core/web/ui/src/widgets/board/ui/Board.svelte docs/COMMANDS.md internal/cli/web.go
