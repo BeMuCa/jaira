@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T13:08:57Z
+updated-at: 2026-12-26T13:09:00Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1561511
@@ -38,8 +38,8 @@ back-from: review
 back-by: lane
 back-count: 1
 review-gaps: none
-test-verdict: "pass: tests: affected gruen (core/journal, pr, refsync, gitref, snapshot, people, cli-Auswahl, wintrap, installierte Rollen); DoD 1-10 im Baum geprueft; am Programm gesehen: frischer Klon meldet nichts Altes, fremder Wechsel kommt an, 30 Zeilen gleichzeitig alle da, zwei Zusammenfassungen gleichzeitig: eine, die andere Exit 3; gesperrter Ordner Exit 1 ohne Aenderung; ganze Suite: not run yet"
-hunt-verdict: "pass: bughunt done at 60c7b08a2, 0 Blocker, 2 Kanten als Notiz (off the board bei fremdem Board oder Ablehnung; --seen fehlt in der Ausgabe, wenn nichts neu ist), 1 frueherer Fund als 469JKD abgelegt"
+test-verdict: "pass: Runde nach fix-now: 'jaira journal summary' zeigt --seen auch ohne neue Zeilen (TestJournalCommands), cli-Auswahl, wintrap und installierte Rollen gruen, vet und build gruen; ganze Suite: not run yet"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 4"
 review-verdict: "accept: every definition-of-done item is met, the affected tests are green and the command did what it says in a sandbox; no blocker, one small edge to close first"
 review-round: 3
 review-verdict-gaps: |-
