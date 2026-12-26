@@ -21,21 +21,23 @@ related: []
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:01Z
-updated-at: 2026-12-26T12:47:47Z
+updated-at: 2026-12-26T13:05:15Z
 updated-by: Sascha
 claimed-by: NVV6MG-784000
 claimed-at: 2026-12-26T12:11:16Z
 question: ""
-outcome-what: "jaira web: the page Epics is now Board with the tabs 'All tickets' (new: every open ticket in the column of its lane, GET /api/tickets) and 'Epics' (as before); tab in the address as a hash, one filter for both; on a phone one lane at a time with a row of lanes to jump, filters behind a button"
+outcome-what: "jaira web: the page Epics is now Board with the tabs 'All tickets' (new: every open ticket of every board in the column of its lane, GET /api/tickets, unread files named) and 'Epics' (as before); tab in the address as a hash, one filter for both; on a phone one lane at a time with a row of lanes to jump, filters behind a button"
 outcome-why: "a ticket inside an epic was only seen there, and there was no place for the views the follow-up tickets build"
 outcome-resolves: "DoD 1-8, proofs on the items; 9 is a person's. Checked: concurrency (reads only, under the source's lock; the load started last writes the page), error paths (failed load says so, 'Loading' until the first answer), unusual input (unknown lane, two files, long names, 255 tickets), permissions (GET only, behind the same host guard)"
 executed-by: opus-5-6 medium
 review-summary: "none"
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "made the Column type private, nobody imports it; BoardCard and TicketCard stay two: one drags, names its lane and its epic member, the other does none of it; Open in web_source.go shares card() and boardPlace() with cards(), but does not read the filed tickets it would drop"
+review-gaps: "nothing to remove in the fix: Open no longer builds the link index it does not need; boardName stays beside lane.BoardOf, which reads a broken board line as today's board"
+test-verdict: "pass: affected tests green (core/web, internal/cli TestWeb and docs, wintrap, core/role, npm 136), whole suite: not run yet; DoD 1-8 verified in the tree and in a browser at 390 and 1440 px (33 checks, 255 open tickets); a server error is shown and the page recovers, a foreign host gets 403, a POST 405; the change writes nothing, so no two writers; DoD 9 left for the person"
+hunt-verdict: "fail: 2 blockers: finished is asked of another file than the one shown, and of today's board instead of the ticket's own; see the bughunt notes"
 ---
 
 # jaira web bekommt eine Tab-Leiste; Tab 'Alle Tickets' zeigt jedes offene Ticket in der Spalte seiner Lane
@@ -45,15 +47,15 @@ review-gaps: "made the Column type private, nobody imports it; BoardCard and Tic
 - [x] Tab-Leiste oben; die heutige Epic-Ansicht liegt unveraendert unter einem Tab 'Epics'; Test in core/web
   proof: core/web/ui/src/pages/review/ui/ReviewPage.svelte (Tabs.Content value=epics); core/web/ui/src/pages/review/model/tab.test.ts; TestOpenTickets in core/web/web_test.go
 - [x] Tab 'Alle Tickets': jedes offene Ticket des Boards genau einmal, in Spalten in der Lane-Reihenfolge von /api/lanes, mit derselben Filterleiste; Test fuer einen neuen GET-Endpunkt
-  proof: TestWebListsEveryOpenTicketOnce (internal/cli/web_test.go), TestOpenTickets (core/web/web_test.go), core/web/ui/src/widgets/board/model/columns.test.ts; FilterBar shared in ReviewPage.svelte
+  proof: TestWebListsEveryOpenTicketOnce, TestWebListsOpenTicketsOfEveryBoard (internal/cli/web_test.go), TestOpenTickets (core/web/web_test.go), widgets/board/model/columns.test.ts; FilterBar shared in ReviewPage.svelte
 - [x] Der gewaehlte Tab steht in der Adresse; ein Link oeffnet denselben Tab
-  proof: core/web/ui/src/pages/review/model/tab.test.ts; browser run: #tickets, #epics, Back and Forward
+  proof: pages/review/model/tab.test.ts; browser run: #tickets, #epics, Back and Forward with a filter changed in between
 - [x] jaira web --help und docs/COMMANDS.md beschreiben die Tabs; eine Zeile in core/release/notes/<ID>.md
   proof: internal/cli/web.go (Long), docs/COMMANDS.md row 'jaira web', core/release/notes/V9S8RN.md
 - [x] Die Seite folgt dem Grundrahmen aus N5Q921 (shadcn-svelte) und ist am Rechner und am Handy gut zu bedienen; bei 390 und 1440 px geprueft, hell und dunkel, mit Screenshots (decision Alex 2026-12-26: eigenes UI/UX nach Standards)
   proof: browser run at 390 and 1440 px, light and dark: ~/.claude/acceptance/jaira/feat-v9s8rn/*.png
 - [x] edges of the board: 0 tickets, 300 tickets, a lane /api/lanes does not have, a very long title, tag or lane name, a ticket with two files: nothing is lost or shown twice, and at 390 px the page does not scroll sideways
-  proof: columns.test.ts (300 tickets, unknown lane); TestWebListsEveryOpenTicketOnce (two files); browser run with 255 open tickets, a title of 220 W, a tag of 90 and a lane of 87 characters: no sideways scroll at 390 px
+  proof: columns.test.ts (300 tickets, unknown lane, lane of another board); TestWebListsEveryOpenTicketOnce (two files, either newer); browser run with 254 open tickets, a title of 220 W, a tag of 90 and a lane of 87 characters, a broken file: no sideways scroll at 390 px
 - [x] Der Menuepunkt heisst Board, darueber stehen die Tabs 'All tickets' und 'Epics', wie im Entwurf desktop-tabs (decision Alex 2026-12-26)
   proof: core/web/ui/src/widgets/frame/model/pages.ts (PAGES), core/web/ui/src/pages/review/model/tab.ts (TABS); ~/.claude/acceptance/jaira/feat-v9s8rn/tickets-desktop-light.png
 - [x] Am Handy steht eine Lane auf einmal, seitlich zu wischen, oben eine Reihe Lanes mit Zahl zum Springen, wie im Entwurf phone-A (decision Alex 2026-12-26)
@@ -96,3 +98,16 @@ Decided meanwhile, object if wrong: '/' stays Epics so old links hold, the new t
 - **2026-12-26 12:47 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 12:47 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 12:47 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:48 · Sascha** — waiting: bug hunt (background agent) since 12:48
+- **2026-12-26 12:52 · Sascha** — bughunt: change: blocker: internal/cli/web_source.go:180 - class: Open picks the shown file with oncePerTicket (newest updated-at wins) but asks ix.Satisfied, whose index keeps the file listed last, so for a ticket in two files the lane shown and the finished check can come from different files; examples: older file says done and is listed last, newer says todo: the open ticket is missing from All tickets; the other way round a finished ticket is listed, in the column done. TestWebListsEveryOpenTicketOnce misses it, as both its files are open; ran: scratch board with <id>-x.md and <id>-x-zz.md, GET /api/tickets
+- **2026-12-26 12:52 · Sascha** — bughunt: change: blocker: internal/cli/web_source.go:172 - class: in a repository with more than one board every ticket is judged by the lanes of today's board (boardIndex, Lanes); web_waiting.go:109-116 does it per board. Example: a ticket on board bugs in its terminal lane fixed is listed as open, in a column "? fixed", which the help calls a lane the board does not have; an open one of bugs in backlog stands in the column of the default board, and nothing on the card names its board. The old list /api/unassigned has the same check, the new endpoint repeats it; ran: board bugs with done renamed to fixed, GET /api/tickets
+- **2026-12-26 12:52 · Sascha** — bughunt: change: core/web/ui/src/pages/review/ui/ReviewPage.svelte:179 - class: a tab change is a history entry of its own, but the filter is written only into the current one and hashchange reads only the tab, so after Back or Forward the address and the filter on the page differ; example: #tickets without filter, tab Epics, search "bug", Back: the address has no q, the page still filters by bug (2 cards), a reload shows 4; a link copied there shows another list than the page; ran: headless Chromium at 1440 and 390 px
+- **2026-12-26 12:52 · Sascha** — bughunt: change: internal/cli/web_source.go:172 - class: a ticket file that cannot be read is dropped without a word (boardIndex swallows PartialError, internal/cli/links.go:119-123; Epics and Unassigned do so too since before), while All tickets says it shows every open ticket and "No open ticket on this board." when none is left; Waiting names such files (web_waiting.go:60-70). Example: a ticket with broken frontmatter is not in the answer, and the answer carries no hint; ran: GET /api/tickets with one broken file (200, ticket missing)
+- **2026-12-26 12:52 · Sascha** — bughunt: pre-existing: internal/cli/web_source.go:131-136 - class: /api/unassigned lists a ticket in two files twice under one id, and UnassignedList.svelte:22 keys by id; example: one ticket in two files: Svelte throws each_key_duplicate and the tab Epics stays at "Loading…", its tickets never show; blame: 81e879eddd (before the ticket); ran: headless Chromium on #epics. oncePerTicket is there already
+- **2026-12-26 12:52 · Sascha** — hunt report: 5 findings, 4 change (2 of them blockers) and 1 pre-existing, all as notes here | read whole: core/web/web.go, core/web/hub.go, internal/cli/web.go, internal/cli/web_source.go and the page sources of the change; read in part: core/link/link.go, core/ticket/store.go, internal/cli/web_waiting.go; the built dist and the test and doc files not read as code | the hunter saw the ticket text once by mistake before reading the code, so not fully unbriefed; swiping on a real iPhone (Safari) not checked, only Chromium headless; go and node suites not run
+- **2026-12-26 12:52 · Sascha** — bughunt: done at ad026b180 - 5 findings (4 change, 1 pre-existing) in 34 files, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/V9S8RN.md core/web/ui/dist/assets/index-BK4DXFcX.css core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/assets/index-DNa7X2Hm.js core/web/ui/dist/assets/index-vQoMF1Do.js core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/entities/lane/ui/LaneBadge.svelte core/web/ui/src/entities/ticket/api/tickets.ts core/web/ui/src/entities/ticket/index.ts core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/features/filter-tickets/index.ts core/web/ui/src/features/filter-tickets/model/filter.test.ts core/web/ui/src/features/filter-tickets/model/filter.ts core/web/ui/src/features/filter-tickets/ui/FilterBar.svelte core/web/ui/src/pages/review/model/tab.test.ts core/web/ui/src/pages/review/model/tab.ts core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/widgets/board/index.ts core/web/ui/src/widgets/board/model/columns.test.ts core/web/ui/src/widgets/board/model/columns.ts core/web/ui/src/widgets/board/ui/Board.svelte core/web/ui/src/widgets/frame/model/pages.test.ts core/web/ui/src/widgets/frame/model/pages.ts core/web/ui/src/widgets/frame/ui/Frame.svelte core/web/web.go core/web/web_test.go docs/COMMANDS.md docs/PHONE.md internal/cli/web.go internal/cli/web_source.go internal/cli/web_test.go
+- **2026-12-26 12:53 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:04 · Sascha** — Answer to the bug hunt: finished is now read off the very file shown, by the lanes of the ticket's own board; tickets of other boards stay in the list and name their board, as leaving them out would hide work; unread files are named above the lanes. Back: Chromium sends no hashchange when the filter in the address differs too, so the tab itself stayed wrong; popstate it is. The double ticket on Epics is fixed too (oncePerTicket in board()); Epics by board and its unread files are J7XP5R.
+- **2026-12-26 13:04 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:05 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:05 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)

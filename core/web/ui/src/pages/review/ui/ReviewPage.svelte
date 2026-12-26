@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { fetchEpics, type Epic } from '@/entities/epic';
-  import { fetchTicket, fetchTickets, fetchUnassigned, type Ticket, type TicketDetail } from '@/entities/ticket';
+  import { fetchTicket, fetchTickets, fetchUnassigned, type OpenTickets, type Ticket, type TicketDetail } from '@/entities/ticket';
   import { fetchSync, type SyncState } from '@/entities/sync';
   import { fetchLanes, setLanes, type Lane } from '@/entities/lane';
   import { withProject, type Project } from '@/entities/project';
@@ -33,7 +33,7 @@
   // The tickets of each tab, undefined until its first answer: until then the
   // page does not say there are none.
   let unassigned = $state<Ticket[]>();
-  let tickets = $state.raw<Ticket[]>();
+  let opens = $state.raw<OpenTickets>();
   let lanes = $state.raw<Lane[]>([]);
   let tab = $state(tabOf(location.hash));
   let sync = $state<SyncState>({});
@@ -46,7 +46,8 @@
   // opens the same list.
   let filter = $state(fromQuery(location.search));
 
-  const options = $derived(choices(tab === 'tickets' ? (tickets ?? []) : [...(unassigned ?? []), ...epics.flatMap((e) => e.tickets)]));
+  const tickets = $derived(opens?.tickets ?? []);
+  const options = $derived(choices(tab === 'tickets' ? tickets : [...(unassigned ?? []), ...epics.flatMap((e) => e.tickets)]));
   // The keys a ticket carries are those of every epic counting it, closed
   // ones too: the key asks what was done for a task, not what is open.
   const keysOf = $derived.by(() => {
@@ -65,7 +66,7 @@
   });
   const shown = $derived((unassigned ?? []).filter((t) => matches(t, filter, keysOf.get(t.id))));
   const openFilter = $derived(openOnly(filter));
-  const shownOpen = $derived((tickets ?? []).filter((t) => matches(t, openFilter, keysOf.get(t.id))));
+  const shownOpen = $derived(tickets.filter((t) => matches(t, openFilter, keysOf.get(t.id))));
   // An epic none of whose tickets match has nothing to show while a filter
   // narrows the page; unfiltered, every epic stays, empty ones too. A key
   // filter shows the epics carrying the key, not every epic sharing a ticket
@@ -77,10 +78,11 @@
       .filter((e) => !narrows(filter) || e.tickets.length > 0),
   );
 
-  $effect(() => {
+  function writeAddress() {
     const q = withProject(toQuery(filter), project.key);
     if (q !== location.search) history.replaceState(null, '', location.pathname + q + location.hash);
-  });
+  }
+  $effect(writeAddress);
 
   // Whether the server is asked for the filed tickets as well. Derived, so
   // only a change of the answer reloads, not every chip.
@@ -101,11 +103,10 @@
     const n = ++loads;
     try {
       // The epics on both tabs: the key filter reads them.
-      const isTickets = tab === 'tickets';
-      const answers = await Promise.all([fetchEpics(), isTickets ? fetchTickets() : fetchUnassigned(filed), fetchSync(), fetchLanes()]);
+      const answers = await Promise.all([fetchEpics(), tab === 'tickets' ? fetchTickets() : fetchUnassigned(filed), fetchSync(), fetchLanes()]);
       if (n !== loads) return;
       [epics, , sync, lanes] = answers;
-      if (isTickets) tickets = answers[1];
+      if ('problems' in answers[1]) opens = answers[1];
       else unassigned = answers[1];
       setLanes(lanes);
       error = '';
@@ -176,12 +177,15 @@
   onMount(() => {
     const t = setInterval(load, REFRESH_MS);
     const h = setInterval(heartbeat, HEARTBEAT_MS);
-    const go = () => { tab = tabOf(location.hash); };
-    addEventListener('hashchange', go);
+    // Back may lead to an entry from before the filter: the filter stays, so
+    // the address has to say it there too.
+    // popstate: where the filter differs as well, no hashchange comes.
+    const go = () => { tab = tabOf(location.hash); writeAddress(); };
+    addEventListener('popstate', go);
     return () => {
       clearInterval(t);
       clearInterval(h);
-      removeEventListener('hashchange', go);
+      removeEventListener('popstate', go);
     };
   });
 </script>
@@ -203,16 +207,20 @@
 <FilterBar bind:filter lanes={options.lanes} tags={options.tags} people={options.people} keys={keyOptions} isOpenOnly={tab === 'tickets'} />
 {#if error}<p class="text-destructive mt-3" role="alert">{error}</p>{/if}
 <Tabs.Content tabindex={-1} value="tickets" class="mt-4 flex min-w-0 flex-col gap-2 text-[length:inherit]">
+  {#if opens?.problems.length}
+    <details class="text-destructive text-sm"><summary>Problems with ticket files: {opens.problems.length}. The list may be short.</summary>
+      <ul>{#each opens.problems as p, i (i)}<li>{p}</li>{/each}</ul></details>
+  {/if}
   {#if shownOpen.length > 0}
     <Board {lanes} tickets={shownOpen} onopen={open} />
   {:else}
-    <p class="text-muted-foreground">{!tickets ? 'Loading…' : narrows(openFilter) ? 'No open ticket matches the filter.' : 'No open ticket on this board.'}</p>
+    <p class="text-muted-foreground">{!opens ? (error ? '' : 'Loading…') : narrows(openFilter) ? 'No open ticket matches the filter.' : opens.problems.length ? 'No open ticket could be read.' : 'No open ticket.'}</p>
   {/if}
 </Tabs.Content>
 <Tabs.Content tabindex={-1} value="epics" class="mx-auto mt-5 grid w-full max-w-7xl gap-6 text-[length:inherit] lg:grid-cols-2">
   <UnassignedList
     tickets={shown}
-    empty={!unassigned ? 'Loading…' : narrows(filter) ? 'No ticket in no epic matches the filter.' : 'Every open ticket belongs to an epic.'}
+    empty={!unassigned ? (error ? '' : 'Loading…') : narrows(filter) ? 'No ticket in no epic matches the filter.' : 'Every open ticket belongs to an epic.'}
     onopen={open}
     onremove={(epic, id) => change(() => removeFromEpic(epic, id))}
   />

@@ -16,6 +16,7 @@
   <p class="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
     <span class="font-mono">{ticket.handle}</span>
     <span title={ticket.assignee}>{ticket.assignee ? shortAssignee(ticket.assignee) : 'nobody'}</span>
+    {#if ticket.board}<span>board {ticket.board}</span>{/if}
     {#if ticket.question}<strong class="text-look">question</strong>{/if}
     {#if ticket.place === 'ref'}<span>{PLACE_LABELS.ref}</span>{/if}
     {#if ticket.behind_ref}<span class="text-look relative z-1" title={behindRef(ticket.handle)}>file behind ref</span>{/if}

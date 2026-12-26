@@ -81,7 +81,7 @@ func (w *webSource) board() ([]*ticket.Ticket, *link.Index, []*epic.Epic, error)
 	if err != nil && !errors.Is(err, epic.ErrNoRefs) {
 		return nil, nil, nil, err
 	}
-	return all, ix, epics, nil
+	return oncePerTicket(all), ix, epics, nil
 }
 
 func (w *webSource) Epics() ([]web.Epic, error) {
@@ -165,23 +165,50 @@ func (w *webSource) Unassigned(everything bool) ([]web.Ticket, error) {
 	return append(out, filed...), nil
 }
 
-// Open is every open ticket, whatever lane it says: one in a lane this board
-// does not have is still open, and the page must not drop it.
-func (w *webSource) Open() ([]web.Ticket, error) {
+// Open is every open ticket of every board. Finished is what stands in the
+// terminal lane of its own board; one whose lane or board nobody has here is
+// open, and the page must not drop it.
+func (w *webSource) Open() (web.OpenTickets, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	ix, all, err := boardIndex(w.s)
+	var out web.OpenTickets
+	all, err := w.s.List()
 	if err != nil {
-		return nil, err
+		var pe *ticket.PartialError
+		if !errors.As(err, &pe) {
+			return out, err
+		}
+		out.Problems = pe.Problems
 	}
 	who := coreidentity.People(w.s.Root)
-	var out []web.Ticket
+	boards := map[string]*lane.Set{}
 	for _, t := range oncePerTicket(all) {
-		if !ix.Satisfied(t.ID) {
-			out = append(out, card(t, boardPlace(t), who))
+		lanes, seen := boards[t.Board]
+		if !seen {
+			lanes, err = lane.LoadBoard(w.s.Root, t.Board)
+			if err != nil && t.Board == "" {
+				return web.OpenTickets{}, err
+			}
+			boards[t.Board] = lanes
 		}
+		if lanes != nil {
+			if l, ok := lanes.Get(t.Status); ok && l.Terminal {
+				continue
+			}
+		}
+		out.Tickets = append(out.Tickets, card(t, boardPlace(t), who))
 	}
 	return out, nil
+}
+
+// boardName is the board t runs on, "" for today's; a board line no board can
+// have is shown as it stands.
+func boardName(t *ticket.Ticket) string {
+	name, err := lane.NormalizeBoard(t.Board)
+	if err != nil {
+		return t.Board
+	}
+	return name
 }
 
 // boardPlace is where a ticket the board lists lies.
@@ -234,6 +261,7 @@ func card(t *ticket.Ticket, place link.Place, who *people.List) web.Ticket {
 		Place: string(place), Goal: t.Goal, Tags: t.Tags,
 		Creator: who.Canonical(t.Creator), Assignee: who.Canonical(t.Assignee), UpdatedBy: who.Canonical(t.UpdatedBy),
 		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, BehindRef: t.BehindRef,
+		Board:    boardName(t),
 		Question: strings.TrimSpace(t.Question) != "",
 	}
 }

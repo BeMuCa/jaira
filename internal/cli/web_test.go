@@ -2,10 +2,12 @@ package cli
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -257,8 +259,10 @@ func TestWebListsEveryOpenTicketOnce(t *testing.T) {
 	fileSays(t, old, "todo", "2098-01-01T00:00:00Z")
 	fileSays(t, second, "in-progress", "2099-01-01T00:00:00Z")
 
-	var open []web.Ticket
-	webGet(t, (&web.Server{Source: newWebSource(s, refs)}).Handler(), "/api/tickets", &open)
+	h := (&web.Server{Source: newWebSource(s, refs)}).Handler()
+	var answer web.OpenTickets
+	webGet(t, h, "/api/tickets", &answer)
+	open := answer.Tickets
 	got := map[string]web.Ticket{}
 	for _, c := range open {
 		got[c.ID] = c
@@ -276,6 +280,36 @@ func TestWebListsEveryOpenTicketOnce(t *testing.T) {
 	}
 	if got[onRef].Place != "ref" || got[strange].Place != "board" {
 		t.Errorf("places: %q and %q, want ref and board", got[onRef].Place, got[strange].Place)
+	}
+	if len(answer.Problems) == 0 {
+		t.Error("nothing says that a ticket lies in two files")
+	}
+	var loose []web.Ticket
+	webGet(t, h, "/api/unassigned", &loose)
+	n := 0
+	for _, c := range loose {
+		if c.ID == twice {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("the ticket in two files is listed %d times in no epic, want once", n)
+	}
+
+	// Whichever of its files List reads last, the one shown says if it is open.
+	for _, c := range []struct {
+		first, second string
+		open          bool
+	}{{"done", "todo", true}, {"todo", "done", false}} {
+		for _, newer := range []string{old, second} {
+			older := map[string]string{old: second, second: old}[newer]
+			fileSays(t, older, c.first, "2098-01-01T00:00:00Z")
+			fileSays(t, newer, c.second, "2099-01-01T00:00:00Z")
+			webGet(t, h, "/api/tickets", &answer)
+			if shown := slices.ContainsFunc(answer.Tickets, func(x web.Ticket) bool { return x.ID == twice }); shown != c.open {
+				t.Errorf("older file %s, newer %s (%s): shown = %v, want %v", c.first, c.second, filepath.Base(newer), shown, c.open)
+			}
+		}
 	}
 }
 
@@ -307,6 +341,84 @@ func fileAway(t *testing.T, s *ticket.Store, id, dir, extra string) {
 	}
 	if err := os.Remove(from); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Every ticket is judged by the lanes of its own board and names it, and a file
+// that cannot be read is named instead of missing in silence.
+func TestWebListsOpenTicketsOfEveryBoard(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("JAIRA_HOME", filepath.Join(dir, "home"))
+	if out, err := runCLI(t, dir, "init"); err != nil {
+		t.Fatalf("init: %v\n%s", err, out)
+	}
+	lanes := filepath.Join(dir, ticket.DirName, "boards", "bugs", "lanes")
+	if err := os.MkdirAll(lanes, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{
+		"found.md": "---\nid: found\nname: Found\n---\n",
+		"done.md":  "---\nid: done\nname: Checking\n---\n",
+		"fixed.md": "---\nid: fixed\nname: Fixed\nterminal: true\n---\n",
+		"order":    "found\ndone\nfixed\n",
+	} {
+		if err := os.WriteFile(filepath.Join(lanes, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g.dir = dir
+	s, err := openStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{}
+	add := func(title, board, status string, open bool) {
+		id := createTicket(t, dir, title)
+		tk, err := s.Load(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := os.ReadFile(tk.Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, err := ticket.ParseDoc(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for k, v := range map[string]string{"board": board, "status": status} {
+			if err := d.SetScalar(k, v); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(tk.Path, d.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if open {
+			want[title] = board + "/" + status
+		}
+	}
+	add("open here", "", "todo", true)
+	add("finished here", "", "done", false)
+	add("open there", "bugs", "found", true)
+	add("in a lane that is terminal only here", "bugs", "done", true)
+	add("finished there", "bugs", "fixed", false)
+	add("on a board that is gone", "gone", "done", true)
+	if err := os.WriteFile(filepath.Join(s.TicketsDir(), "01MAZZZZZZZZZZZZZZZZZZZZZZ-broken.md"), []byte("---\nid: [\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var got web.OpenTickets
+	webGet(t, (&web.Server{Source: newWebSource(s, refs)}).Handler(), "/api/tickets", &got)
+	have := map[string]string{}
+	for _, c := range got.Tickets {
+		have[c.Title] = c.Board + "/" + c.Lane
+	}
+	if !maps.Equal(have, want) {
+		t.Errorf("open = %v\nwant   %v", have, want)
+	}
+	if len(got.Problems) != 1 || !strings.Contains(got.Problems[0], "broken") {
+		t.Errorf("problems = %q; want the broken file named", got.Problems)
 	}
 }
 

@@ -25,3 +25,11 @@ test('no ticket is lost or shown twice, the terminal lane included', () => {
   assert.equal(shown.length, 300);
   assert.equal(new Set(shown).size, 300);
 });
+
+test('a lane of another board names that board, and a lane both have is one column', () => {
+  const on = (t: Ticket, board: string): Ticket => ({ ...t, board });
+  assert.deepEqual(shape(LANES, [on(ticket('A', 'fixing'), 'bugs'), on(ticket('B', 'todo'), 'bugs'), on(ticket('C', 'fixing'), 'art'), ticket('D', 'todo')]), [
+    ['todo', 'BD'], ['review', ''], ['blocked', ''], ['fixing (art, bugs)', 'AC'],
+  ]);
+  assert.deepEqual(shape([], [on(ticket('A', 'x'), 'bugs'), ticket('B', 'x')]), [['? x', 'AB']]);
+});

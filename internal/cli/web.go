@@ -59,7 +59,9 @@ Board has two tabs on top. "All tickets" shows every open ticket of the project
 once, in an epic or not, in a column per lane in the board's order; it only
 reads. A lane with no open ticket is a narrow column, finished tickets are not
 shown, and a ticket in a lane the board does not have stands in a column of its
-own at the end, marked "?". Click a card to read the ticket. On a phone one lane
+own at the end, marked "?". Tickets of the other boards of the repository are
+there too, each card naming its board. A ticket file that cannot be read is
+named above the lanes. Click a card to read the ticket. On a phone one lane
 fills the screen: swipe sideways for the next, or tap a lane in the row above,
 which gives each lane that holds tickets with their number. "Epics" is the view
 described next, and what the address without a tab opens. The tab stands in the
