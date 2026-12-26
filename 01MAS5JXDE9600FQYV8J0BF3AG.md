@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T15:35:55Z
+updated-at: 2026-12-26T15:38:13Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -115,3 +115,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 15:34 · Sascha** — hunt report: 4 findings, 4 change (2 blocker), 0 pre-existing, all as notes here | read whole: nothing, no file is new since 55301c673; read as a diff since then, with the code around it: close-tab.sh, herdr-hc.sh, reap.sh, spawn.sh, worker_test.go, worker.go, COMMANDS.md, workers.go; shipped.sha256 not read (generated hashes) | not checked: real Herdr and real claude --bg (stubs only); two starts with the same lane and spelling where spawn.sh ends between the look and the claim of 'worker start' (window under a second, not tried); macOS and Git Bash. The hunter had printed the whole ticket with 'jaira show' before reading its role, goal, notes and earlier findings included, so this was not a hunt with fresh eyes
 - **2026-12-26 15:34 · Sascha** — bughunt: done at c35038ebf - 4 findings (4 change, 0 pre-existing) in 8 modules, follow-up hunt since 55301c673; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/0BF3AG.md core/role/builtin/jaira-dispatcher/scripts/claude-bg.sh core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/run-lane.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/reap_test.go core/role/role.go core/role/worker_test.go core/shipped/shipped.sha256 core/worker/screen.go core/worker/worker.go core/worker/worker_test.go docs/COMMANDS.md internal/cli/root.go internal/cli/workers.go
 - **2026-12-26 15:35 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:38 · Sascha** — waiting: affected tests after the second hunt's fixes (background run of this session) since 15:38
