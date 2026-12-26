@@ -2,7 +2,7 @@
 id: 01MAS2NFNPP34HNDCVZARJFNYS
 title: "jaira web: Tab 'Zusammenfassung' zeigt, was seit dem letzten Besuch geschah, was laeuft und was wartet"
 status: backlog
-ready: false
+ready: true
 creator: Sascha
 goal: "Wer nach Stunden zurueckkommt, sieht am Handy oder Rechner in einem Blick den Stand, ohne den Teamlead zu fragen."
 context: |-
@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:05:41Z
+updated-at: 2026-12-26T18:05:44Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -38,6 +38,7 @@ claimed-at: 2026-12-26T18:02:30Z
 - [ ] Bei 390 und 1440 px ohne seitliches Scrollen, hell und dunkel, mit Screenshots geprueft
 - [ ] seen by a person: nach einer Pause am Handy geoeffnet, der Stand war ohne Nachfrage klar
 - [ ] docs/PHONE.md und core/release/notes/<ID>.md
+- [ ] Without a valid signature nothing of the journal or the questions is answered, not on 127.0.0.1 either; test
 
 ## Options
 
