@@ -1,7 +1,7 @@
 ---
 id: 01MASEFDQZRCJCBXKDJTN5VFPB
 title: "jaira web: am Handy zwischen Wischen und Akkordeon umschalten"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "Am grossen iPhone sieht man auf Wunsch alle Lanes untereinander und klappt auf, was man braucht."
@@ -18,11 +18,15 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:07:06Z
+updated-at: 2026-12-26T16:07:10Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
 claimed-at: 2026-12-26T15:57:58Z
+outcome-what: "jaira web, Board > All tickets on a phone: a switch 'Swipe | List' above the lanes. List puts every lane that holds tickets below each other, folded, to unfold by a tap; a search or filter unfolds all lanes with a match. Browser keeps the choice for all projects and the open lanes per project. A computer keeps its columns"
+outcome-why: On a large iPhone one lane at a time hides the rest; Alex asked for a list of all lanes beside the swiping
+outcome-resolves: "DoD 1-5: switch, kept state, filter in both views, 390 and 430 px light and dark, release note, edges of the storage. Checked: concurrency (two tabs: the last tap wins, only a view is at stake), error paths (storage refused, full, rubbish), input (long names, 300 tickets), permissions (nothing sent, nothing written to the board). DoD 6 is for the person at the iPhone"
+executed-by: opus-5-6 medium
 ---
 
 # jaira web: am Handy zwischen Wischen und Akkordeon umschalten
@@ -59,3 +63,4 @@ claimed-at: 2026-12-26T15:57:58Z
 - **2026-12-26 15:59 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
 - **2026-12-26 15:59 · Sascha** — decisions settled without a person, object if wrong: (1) the switch 'Swipe | List' shows only below 768 px, a computer keeps its columns. (2) First visit to List: every lane folded; the counts show what is there. (3) While a search or filter narrows, List opens every lane with a match, as the Epics tab does with epics; after clearing it the lanes are back as the person left them. (4) Empty lanes are left out in List as in Swipe. (5) Stored in the browser (localStorage), not in the address: Swipe/List for all projects, open lanes per project. A shared link does not carry it.
 - **2026-12-26 16:07 · Sascha** — Chosen while building: the list scrolls with the page, not inside a box, so the search moves away and leaves the cards the room. Known limit: a lane with 150 cards is folded again only at its head, which does not stick while scrolling. The switch is one more row of 44 px above the swipe view.
+- **2026-12-26 16:07 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
