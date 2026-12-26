@@ -1,7 +1,7 @@
 ---
 id: 01MAS4JM1N0HVYHB4WJKSA3BER
 title: "jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "Ueber jaira kann man sich schreiben, ohne dass Fremde mitlesen, ohne dass jemand sich als ein anderer ausgibt und ohne dass die Refs wachsen."
@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:30:11Z
+updated-at: 2026-12-26T16:30:15Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -157,3 +157,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 16:26 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:26 · Sascha** — decision (worker 2026-12-26): people trust bestaetigt nur noch den getippten Namen; traegt die Zeile einen weiteren Namen mit anderen Schluesseln, zaehlt der Schluessel nicht und der Befehl nennt diesen Namen. Damit entfaellt die Regel 'eine Bestaetigung gilt fuer die ganze Zeile', aus der der Befund kam.
 - **2026-12-26 16:30 · Sascha** — in-progress: mit echtem 0.7.2-Binary auf einem Wegwerf-Board gesehen: 0.7.2 zeigt verschluesselte Zeilen als 'encrypted message: update jaira', haengt an ersetzte Refs an, schreibt nach geloeschtem Ref neu, laesst die Schluessel beim Aendern der Personenliste stehen, Exit immer 0. Klartext von 0.7.2 kommt beim neuen Stand als unbewiesen an und bleibt in 'jaira messages', auch wenn der Absender vorher aktualisiert.
+- **2026-12-26 16:30 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
