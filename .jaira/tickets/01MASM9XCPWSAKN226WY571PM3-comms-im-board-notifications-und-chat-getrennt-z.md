@@ -20,22 +20,30 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:25:14Z
+updated-at: 2026-12-26T17:39:01Z
 updated-by: Berk
-claimed-by: 571PM3-worker
-claimed-at: 2026-12-26T16:53:49Z
+claimed-by: GFSJHW-1614456
+claimed-at: 2026-12-26T17:29:10Z
 executed-by: opus-5-6 low
 outcome-what: "The board's head shows Notifications n and Chat n (Nn Cn when narrow) instead of @ n. Showing the Notifications tab marks the shown ones as read, opening a conversation marks that person's messages; the entries stay until x. Read keys are kept in inbox.json of the clone. The notification list is in sections by kind with counts, 'new' on unseen rows, and unread numbers beside the people in Chat."
 outcome-why: "The single @ n did not say whether a notification or a chat had come, never went down after looking, and the list mixed all kinds in two blocks."
 outcome-resolves: "Counters apart and by name: TestTheHeadCountsNotificationsAndChatApart. Drops on opening, survives a restart, rises again: TestOpeningTheNotificationsLowersTheirCounterOnly, TestOpeningAConversationLowersTheChatCounterByItsMessages. Sections: TestTheNotificationListIsInSectionsByKind. Checked: two writers, a failed write (warning, stays unread), unknown kind, several names of one person. Open for a person: item 8."
-review-summary: none
-review-gaps: "round 1: two comments rewrapped, commsBlockAt(sep) went with its only use; round 2: one readShown for all places that mark what is on screen; nothing else to remove"
-test-verdict: "pass: core/inbox, internal/tui, internal/cli, core/release green, vet also for windows; items 1-7 and 9 checked in the tree; on a throwaway board (120x32): head Notifications 3 Chat 3, after i 0 and 3, after opening grace Chat 1, same after a restart, a new message raises Chat; with the state directory read-only the counters stay at 3 and 3 and nothing is written; a fetch and a board writing at once lose nothing (TestMarkReadBesideARecordLosesNothing). Left for the person: item 8. Whole suite not run (tests: affected)"
-hunt-verdict: "fail: hunt at 763462d25: read keys of board-derived entries grow without limit; a message without a conversation never leaves the Chat counter"
-round: 2
-back-from: testing
+review-summary: "none"
+review-gaps: "round 3: one flag and its test, nothing to remove"
+test-verdict: "pass: round 3: core/inbox and internal/tui green (RC=0), vet clean; a failed mark is tried once and again after a reload (TestAFailedReadMarkIsNotRetriedOnEveryKey). Items 1-7 and 9 hold as in round 2. Left for the person: item 8. Whole suite not run (tests: affected)"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 3; last hunt at e86d0c345, no blocker"
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
+review-verdict: "accept: items 1-7 and 9 hold in code, tests and a real run with two clones; no blocker, one fix-now edge (failed read mark retried on every key). Open for the person: item 8. Whole suite not run (tests: affected)"
+review-round: 2
+review-verdict-gaps: |-
+  note: edge: fix-now: internal/tui/inbox.go markRead - when the write fails, keyComms tries it again on every key, on the UI thread: with a leftover inbox.lock each key (typing a chat message included) freezes the board 5 s until the lock is 30 s old, and each failure adds the same warning again. Fix: after a failed MarkRead do not try again until the next loadInbox (one flag on Model, reset there), with a test
+  note: limit: a question or acceptance still open 30 days after it was looked at counts as new once more; decided on the ticket, it keeps the read marks bounded
+  note: elsewhere: internal/tui/inbox.go commsIdx - the notification cursor is a list index, so an entry that arrives above it while Comms is open moves the selection, and x or enter then act on another row; there before this ticket, new ticket
+review-check: "1. cd ~/code/X_General/jaira-571PM3 && go run ./cmd/jaira board  2. look top right: Notifications n and Chat n, each with its own number, highlighted when above zero  3. press i: the list has headings by kind with a count, what needs you first, and unseen rows say new  4. press esc: Notifications is 0, Chat is unchanged  5. press i, then C, then enter on a person with 'n new': the number beside the name goes, and after esc esc Chat is lower by exactly that number  6. press q and start again as in step 1: both numbers are as you left them"
+stop-after-fix: "true"
 ---
 
 # Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert
@@ -100,3 +108,18 @@ back-count: 1
 - **2026-12-26 17:25 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-26 17:25 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-26 17:25 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-26 17:25 · Berk** — waiting: bug hunt round 2 (agent) since 18:25
+- **2026-12-26 17:27 · Berk** — bughunt: change: core/inbox/inbox.go:375 (pruneRead) - class: the read key of a derived entry (question:, acceptance:, pr_ready:, milestone_done:) is dropped 30 days after it was read even while the entry still waits, and nothing renews its time; the next write of inbox.json (any fetch) drops it. Example: a question looked at on day 0 and still open on day 31 counts at Notifications again and shows 'new' although nothing came in; one look heals it for 30 more days. Acked derived keys are kept past pruneAfter for exactly this reason (derive.go:198). Not marked a blocker: rare, and a look heals it. ran: scratch test in core/inbox, read time set back 30 days and 1 hour: Read is empty after the write; that the entry then counts as unread is read in commsCounters
+- **2026-12-26 17:27 · Berk** — bughunt: change: internal/tui/inbox.go:204 (keyComms calls readShown on every key) - class: when marking read fails, the entries stay unread, so every key in Comms tries the write again, on the UI thread; before e86d0c345 it was tried on i, on N and on a reload only. Two effects: with inbox.lock held or left behind by a killed process, each key freezes the board for the 5 s lock timeout until the lock is 30 s old (stale), arrows and typing in a conversation included; with a state directory that cannot be written, each key adds one more identical warning to the count in the footer. Example: leftover inbox.lock, then i, down, up: 5.0 s each. Not a blocker: needs a failing write, no data lost. ran: scratch tests in internal/tui (fresh lock file: 5.02 s, 5.01 s, 5.02 s, and 2, 3, 4 warnings; directory 0555: 2 to 6 warnings over five keys)
+- **2026-12-26 17:27 · Berk** — hunt report: 2 findings, both change, no blocker, as notes on 571PM3 | follow-up hunt: read as the diff 763462d25..e86d0c345 with the functions around it (core/inbox/inbox.go, internal/tui/inbox.go and their tests); README, release note, model.go, view.go unchanged since; nothing new to read whole | not blind: the whole ticket was printed with jaira show in the same step that loaded the skill, so goal, dod, outcome and earlier notes, the 30-day decision included, were seen. Not a finding, but to know: Read changed from bool to time, so an inbox.json written by a build of 763462d25 no longer parses and is set aside as inbox.json.corrupt with its entries and acks (ran); no release wrote that format and no inbox.json under ~/.jaira/repo here has it. Ran: go test ./core/inbox and the Comms, chat and notification tests of internal/tui, green; the full internal/tui suite was not run, nor Windows or a real terminal
+- **2026-12-26 17:27 · Berk** — bughunt: done at e86d0c345 - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/inbox.go core/inbox/inbox_test.go core/release/notes/571PM3.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
+- **2026-12-26 17:28 · Berk** — testing: note: edge: both findings of round 2 stay as they are, neither is a blocker. A question still open 30 days after it was looked at counts once more: the price of the bound, and it acts as a reminder. A held or unwritable inbox file is tried again on each key in Comms: needs a stale lock (cleared after 30 s) or a read-only state directory.
+- **2026-12-26 17:28 · Berk** — worked: testing on opus-5-6 low (by jaira move)
+- **2026-12-26 17:34 · Berk** — review: done at e86d0c345
+- **2026-12-26 17:34 · Berk** — review: fix-now: internal/tui/inbox.go markRead - a failed MarkRead is tried again on every key in Comms, on the UI thread: 5 s freeze per key with a leftover inbox.lock, one more identical warning each. Do not try again until the next loadInbox (one flag, reset there); test
+- **2026-12-26 17:34 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:38 · Berk** — fix-now closed: after a failed MarkRead nothing is written again until the next loadInbox (Model.inboxStuck); TestAFailedReadMarkIsNotRetriedOnEveryKey. stop-after-fix set by the worker: under 50 lines, no lock and no parser touched.
+- **2026-12-26 17:38 · Berk** — for the review-check: the person must try this on a throwaway board, never on this repository's own (public remote, real messages, and an older installed jaira that fetches there drops the read marks). Script that builds one with 2 assignments, a milestone, 2 messages from grace and 1 from bob, and prints the line that starts it: bash /tmp/claude-1000/s/072678183298/scratchpad/demo-571.sh /tmp/claude-1000/s/072678183298/scratchpad/jaira-571 (binary: go build -o /tmp/claude-1000/s/072678183298/scratchpad/jaira-571 ./cmd/jaira). Start that line, enter on the launcher; expect Notifications 3, Chat 3; i -> 0 and 3; C, down to grace, enter -> Chat 1; quit and start again -> 0 and 1.
+- **2026-12-26 17:38 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-26 17:38 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-26 17:38 · Berk** — worked: optimize on opus-5-6 low (by jaira move)

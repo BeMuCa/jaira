@@ -50,6 +50,7 @@ type chatSentMsg struct{ err error }
 // loaded, so it never touches the network. What it brings
 // onto an open Comms counts as read (readShown).
 func (m *Model) loadInbox() {
+	m.inboxStuck = false
 	m.inboxEntries, m.inboxMarked, m.inboxRead = nil, map[string]bool{}, map[string]bool{}
 	st, err := inbox.Load(m.store.RepoStateDir())
 	if err != nil {
@@ -78,8 +79,13 @@ func (m *Model) loadInbox() {
 }
 
 // markRead marks the unread entries that match as read, in the file the
-// worktrees of this clone share, and returns their keys.
+// worktrees of this clone share, and returns their keys. A write that failed is
+// tried again after the next reload, not on every key: it can wait seconds for
+// the file's lock.
 func (m *Model) markRead(match func(inbox.Entry) bool) []string {
+	if m.inboxStuck {
+		return nil
+	}
 	var keys []string
 	for _, e := range m.inboxEntries {
 		if !m.inboxRead[e.Key] && match(e) {
@@ -90,6 +96,7 @@ func (m *Model) markRead(match func(inbox.Entry) bool) []string {
 		return nil
 	}
 	if err := inbox.MarkRead(m.store.RepoStateDir(), keys...); err != nil {
+		m.inboxStuck = true
 		m.warnings = append(m.warnings, "inbox: "+err.Error())
 		return nil
 	}

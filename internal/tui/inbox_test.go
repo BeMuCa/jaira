@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"os"
 	"slices"
 
 	"os/exec"
@@ -211,6 +212,41 @@ func TestAMessageShownBeforeItIsRecordedIsRead(t *testing.T) {
 	m.chatLines = []inbox.ChatLine{{Mail: inbox.Mail{At: shown.At, From: shown.From, Text: shown.Text}}}
 	recordInbox(t, m, shown, later)
 	wantCounts(t, m, "both recorded", 0, 1)
+}
+
+// Marking as read that fails is tried once, not on every key, and again after
+// the next reload.
+func TestAFailedReadMarkIsNotRetriedOnEveryKey(t *testing.T) {
+	m := newInboxModel(t, 150, 40)
+	tk := focusBacklog(t, m, "Rate limit the login endpoint")
+	recordInbox(t, m, assignedEntry(tk, "alex"))
+	// A directory in the file's place: neither read nor written, on any platform.
+	path := filepath.Join(m.store.RepoStateDir(), inbox.FileName)
+	if err := os.Rename(path, path+".away"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m.warnings = nil
+	press(m, "i")
+	pressKey(m, "down")
+	pressKey(m, "up")
+	// The fixture is no git repository, so the chat adds a warning of its own.
+	if n := strings.Count(strings.Join(m.warnings, "\n"), "inbox: "); n != 1 {
+		t.Errorf("%d inbox warnings after three keys, want 1: %q", n, m.warnings)
+	}
+	wantCounts(t, m, "nothing written", 1, 0)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(path+".away", path); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	wantCounts(t, m, "after a reload", 0, 0)
 }
 
 // Somebody new in the people list does not move the cursor to another person,
