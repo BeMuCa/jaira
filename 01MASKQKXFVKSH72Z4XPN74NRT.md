@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:08:17Z
+updated-at: 2026-12-26T17:08:58Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -28,6 +28,8 @@ outcome-resolves: "create, set, note, dod and the page store LF; an old ticket w
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "none removed; refsync.toLF (bytes, CRLF only) and the TUI's own paste cleanup do a different job and stay"
+test-verdict: "pass: affected tests so far green, scratch board exercised (old CR ticket, two writers, read-only folder)"
+hunt-verdict: "fail: repairCR changes lines jaira never wrote (CR CR LF, flow lists, block headers); a mended document hides from the freshness check"
 ---
 
 # Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
