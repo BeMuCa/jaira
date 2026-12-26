@@ -141,6 +141,11 @@ type Repo struct {
 	// with git's "please tell me who you are".
 	AuthorName  string
 	AuthorEmail string
+
+	// Fetched, when set, runs after every fetch that worked and before the
+	// caller goes on. A snapshot fetches a ref and may delete it in the same
+	// run, so whoever has to see what arrived cannot wait for the command.
+	Fetched func()
 }
 
 // Usable reports whether this working tree can carry tickets on refs at all:
@@ -801,6 +806,69 @@ func (r *Repo) listHashes(prefix string) (map[string]string, error) {
 	return hashes, nil
 }
 
+// Chains returns, for every ticket whose ref moved from the commit in since,
+// the states its ref carried: the one at that commit first, then each newer
+// one, oldest first. A ticket since does not name starts at its first state,
+// and one whose old commit is gone starts at the first state still there. Two
+// git invocations, however many refs moved.
+func (r *Repo) Chains(tips, since map[string]string) (map[string][][]byte, error) {
+	var revs strings.Builder
+	moved := map[string]bool{}
+	for id, tip := range tips {
+		if since[id] == tip {
+			continue
+		}
+		moved[id] = true
+		revs.WriteString(tip + "\n")
+		if old := since[id]; old != "" {
+			revs.WriteString("^" + old + "\n")
+		}
+	}
+	if len(moved) == 0 {
+		return nil, nil
+	}
+	out, errb, err := r.run(revs.String(), "rev-list", "--parents", "--ignore-missing", "--stdin")
+	if err != nil {
+		return nil, fmt.Errorf("gitref: rev-list: %s: %w", strings.TrimSpace(errb), err)
+	}
+	parent := map[string]string{}
+	for line := range strings.Lines(out) {
+		if f := strings.Fields(line); len(f) > 1 {
+			parent[f[0]] = f[1]
+		} else if len(f) == 1 {
+			parent[f[0]] = ""
+		}
+	}
+	var ids, specs []string
+	for _, id := range slices.Sorted(maps.Keys(moved)) {
+		var chain []string
+		for c := tips[id]; c != ""; {
+			chain = append(chain, c)
+			next, listed := parent[c]
+			if !listed {
+				break // the commit since names, or a missing one
+			}
+			c = next
+		}
+		slices.Reverse(chain)
+		for _, c := range chain {
+			ids = append(ids, id)
+			specs = append(specs, c+":"+id+".md")
+		}
+	}
+	contents, err := r.catFile(specs)
+	if err != nil {
+		return nil, err
+	}
+	chains := map[string][][]byte{}
+	for i, id := range ids {
+		if contents[i] != nil {
+			chains[id] = append(chains[id], contents[i])
+		}
+	}
+	return chains, nil
+}
+
 // BlobsOf resolves the blob each ticket ref carries, in one git invocation.
 //
 // A snapshot reuses these blobs rather than hashing the content again: the
@@ -1020,6 +1088,9 @@ func (r *Repo) Fetch() error {
 			return err
 		}
 		return classify(errb, err)
+	}
+	if r.Fetched != nil {
+		r.Fetched()
 	}
 	return nil
 }

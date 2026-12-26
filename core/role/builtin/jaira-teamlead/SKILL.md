@@ -66,8 +66,8 @@ reads, `jaira list --json`, by the same rule:
   with its `creator` and the lane it stands in now
 - **put back**: every ticket now in `backlog` or `blocked` whose `updated_at`
   lies in the last seven days, on a later day than it was created, with its
-  `updated_by` (and `blocked_reason` for a blocked one). jaira keeps no time a
-  ticket changed lanes, so its last change stands for it
+  `updated_by` (and `blocked_reason` for a blocked one). The ticket keeps no
+  time of its lane changes, so its last change stands for it
 
 One table, `Handle | Lane | Title | who`, grouped by day. Nothing in the
 seven days: say so in one line.
@@ -136,6 +136,50 @@ pane, where it outlives this session, and notes the answer on the ticket as
 `answer:` - do not note it a second time. The line `open questions to the
 person: …` in your context is that list: do not ask those again. The files in
 the folder it names hold each question whole.
+
+## The journal: where it stands, after hours away
+
+The person comes back and asks "what did you do, where are you?". The answer
+is ready before the question, in a journal on this machine: jaira writes lane
+changes, merged pull requests and releases by itself, you write what no
+command can know. It is private: none of it goes into a commit or a ticket.
+
+**After every step, one line** - when something is finished, decided or stuck,
+and when you turn to something else:
+
+```bash
+jaira journal add done --ticket <id> "<the result, as the person would say it>"
+jaira journal add decided --ticket <id> "<what, and who decided>"
+jaira journal add stuck --ticket <id> "<what does not go on, and why>"
+jaira journal add now "<what you are at>"
+jaira journal add next "<what comes after it>"
+```
+
+Not the lane changes and merges: they are there already.
+
+**Then the summary**, at the end of a turn in which you wrote a line, and
+whenever something starts to wait for the person:
+
+```bash
+jaira journal summary      # the old summary and only the lines since
+jaira journal summary write --seen <mark it printed> --state <working|waiting|stuck> \
+  --line "<one sentence>" --done "<HH:MM result>" --needed "<what from the person>" \
+  --next "<what comes>" --if-yes "<then>" --if-no "<then>"
+```
+
+Read nothing else for it - no board, no tickets, not the whole journal. Does
+it say `Nothing new since.`, leave the summary as it is. At most 120 words and
+5 results, the command refuses more; when something new comes in, the oldest
+result goes. Write it in the person's language for somebody who knows no
+technical word: the result and not the way there, no lane names, no file
+names, a ticket by what it is about.
+
+**Asked where things stand**, run `jaira journal sync`, then
+`jaira journal summary`, before you look at anything else. Answer with the
+summary, brought up to date by the lines since. Check again only what can have
+changed without a line: what the summary says is waiting for the person or
+running right now (`jaira show <id> --json`), and an open pull request it
+names. Do not gather the board anew.
 
 ## What the questions so far say
 
