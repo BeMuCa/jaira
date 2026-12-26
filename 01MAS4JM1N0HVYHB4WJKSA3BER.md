@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:54:32Z
+updated-at: 2026-12-26T15:54:36Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -115,3 +115,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 15:54 · Sascha** — bughunt: change: core/inbox/box.go:176 and :312 - class: sender and recipient are the same person; Send keeps the copy with out=true and the fetch keeps it again with out=false; example: a message to yourself stands twice in the chat, and by the same path in jaira messages. ran: scratch test (2 chat lines for 1 message)
 - **2026-12-26 15:54 · Sascha** — bughunt: pre-existing: internal/tui/inbox.go:404 loadChat, called by chatSent (:244) - class: the chat partner is held as an index into a list that is rebuilt, and the send reads it again; example: while a reply to grace is on its way a fetch brings a first message from bob; bob sorts before grace, so after 'sent' the cursor is on bob, still in typing mode, and the next line meant for grace goes to bob. Same function, :240: text typed while a send is on its way is thrown away when it succeeds. blame: eb0febd3b, 8b2702f2f (VX6N7V, before the ticket). ran: scratch test in internal/tui (bob receives 'second for grace')
 - **2026-12-26 15:54 · Sascha** — bughunt: pre-existing: internal/tui/inbox.go:525 commsRowText - class: an entry with a ticket id is shown by its title, and a message has none; example: a message about a ticket is the row 'SA3BER' with neither sender nor text. blame: 436aca68d (before the ticket); 'jaira msg <id>' reached it before, but now every message sent from a ticket's branch does. ran: scratch test (row is 'SA3BER  ')
+- **2026-12-26 15:54 · Sascha** — bughunt: pre-existing: internal/tui/refs.go:57 (y.Me), read by core/refsync/refsync.go:1468 - class: who I am is read once when the board starts, although the people list changes while it runs; example: grace is renamed 'Grace Hopper' while her board is open: messages go to the new name's inbox ref, and her board does not list them until it is restarted. blame: y.Me and its use for messages are older than the ticket. read
