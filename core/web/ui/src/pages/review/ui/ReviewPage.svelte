@@ -10,6 +10,7 @@
   import { createEpic } from '@/features/create-epic';
   import { setEpic, type EpicEdit } from '@/features/edit-epic';
   import { FilterBar, choices, epicPasses, fromQuery, matches, narrows, openOnly, toQuery, wantsFiled } from '@/features/filter-tickets';
+  import { NewTicketForm } from '@/features/write-ticket';
   import { Board } from '@/widgets/board';
   import { EpicList } from '@/widgets/epic-list';
   import { UnassignedList } from '@/widgets/unassigned-list';
@@ -204,7 +205,7 @@
     jaira web has not answered since {clock(lostSince)} — is the command still running? What you see may be out of date; retrying every {HEARTBEAT_MS / 1000} s.
   </p>
 {/if}
-<FilterBar bind:filter lanes={options.lanes} tags={options.tags} people={options.people} keys={keyOptions} isOpenOnly={tab === 'tickets'} />
+{#if tab !== 'new'}<FilterBar bind:filter lanes={options.lanes} tags={options.tags} people={options.people} keys={keyOptions} isOpenOnly={tab === 'tickets'} />{/if}
 {#if error}<p class="text-destructive mt-3" role="alert">{error}</p>{/if}
 <Tabs.Content tabindex={-1} value="tickets" class="mt-4 flex min-w-0 flex-col gap-2 text-[length:inherit]">
   {#if opens?.problems.length}
@@ -236,12 +237,15 @@
     onremove={(epic, id) => change(() => removeFromEpic(epic, id))}
   />
 </Tabs.Content>
+<Tabs.Content tabindex={-1} value="new" class="mt-5 w-full max-w-3xl text-[length:inherit]">
+  <NewTicketForm isShown={tab === 'new'} oncreated={load} onopen={open} />
+</Tabs.Content>
 </Tabs.Root>
 
 <Dialog.Root bind:open={isOpen}>
   {#if opened}
     <Dialog.Content showCloseButton={false} class="grid-cols-1 pt-0 sm:max-w-3xl">
-      {#key opened}<TicketDetails ticket={opened} onclose={() => (isOpen = false)} />{/key}
+      {#key opened}<TicketDetails ticket={opened} onclose={() => (isOpen = false)} onchanged={load} />{/key}
     </Dialog.Content>
   {/if}
 </Dialog.Root>

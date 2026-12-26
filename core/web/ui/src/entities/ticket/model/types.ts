@@ -61,7 +61,7 @@ export interface Note {
   text: string;
 }
 
-// A ticket opened on the page: what 'jaira show' says about it, read only.
+// A ticket opened on the page: what 'jaira show' says about it.
 export interface TicketDetail {
   id: string;
   handle: string;
@@ -70,6 +70,8 @@ export interface TicketDetail {
   place: Place;
   goal: string;
   context: string;
+  // Empty for nobody.
+  assignee: string;
   dod: Check[];
   notes: Note[];
   rejected?: Rejection;

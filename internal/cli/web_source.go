@@ -346,7 +346,8 @@ func (w *webSource) Ticket(id string) (web.TicketDetail, error) {
 	case w.s.FiledAwayIDs()[t.ID] == path:
 		place = link.PlaceOf(path)
 	}
-	d := web.TicketDetail{ID: t.ID, Handle: ticket.Handle(t.ID), Title: t.Title, Lane: t.Status, Place: string(place), Goal: t.Goal, Context: t.Context, BehindRef: t.BehindRef}
+	d := web.TicketDetail{ID: t.ID, Handle: ticket.Handle(t.ID), Title: t.Title, Lane: t.Status, Place: string(place), Goal: t.Goal, Context: t.Context, BehindRef: t.BehindRef,
+		Assignee: coreidentity.People(w.s.Root).Canonical(t.Assignee)}
 	if place == link.PlaceArchive {
 		d.Rejected = rejection(path, coreidentity.People(w.s.Root))
 	}
@@ -540,6 +541,11 @@ func (w *webSource) SetClosed(name string, closed, force bool) error {
 func (w *webSource) push() error {
 	w.pushing.Lock()
 	defer w.pushing.Unlock()
+	return w.flush()
+}
+
+// flush is push for a caller that holds pushing.
+func (w *webSource) flush() error {
 	reports, err := w.refs.Flush()
 	if err != nil {
 		return err
@@ -559,8 +565,13 @@ func (w *webSource) push() error {
 			return fmt.Errorf("%s is %s", name, r.Outcome)
 		}
 	}
+	return w.queued("the remote was not reached; ")
+}
+
+// queued says how many changes wait to be sent, nil when none does.
+func (w *webSource) queued(why string) error {
 	if queued, err := w.refs.Box.List(); err == nil && len(queued) > 0 {
-		return fmt.Errorf("the remote was not reached; %d change(s) wait to be sent", len(queued))
+		return fmt.Errorf("%s%d change(s) wait to be sent", why, len(queued))
 	}
 	return nil
 }

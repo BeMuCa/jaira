@@ -171,15 +171,17 @@ type Note struct {
 
 // TicketDetail is what the page shows of one ticket when it is opened.
 type TicketDetail struct {
-	ID      string  `json:"id"`
-	Handle  string  `json:"handle"`
-	Title   string  `json:"title"`
-	Lane    string  `json:"lane"`
-	Place   string  `json:"place"`
-	Goal    string  `json:"goal"`
-	Context string  `json:"context"`
-	DoD     []Check `json:"dod"`
-	Notes   []Note  `json:"notes"`
+	ID      string `json:"id"`
+	Handle  string `json:"handle"`
+	Title   string `json:"title"`
+	Lane    string `json:"lane"`
+	Place   string `json:"place"`
+	Goal    string `json:"goal"`
+	Context string `json:"context"`
+	// Assignee is under the name the people list gives, empty for nobody.
+	Assignee string  `json:"assignee"`
+	DoD      []Check `json:"dod"`
+	Notes    []Note  `json:"notes"`
 	// Rejected is nil for a ticket that was never rejected.
 	Rejected *Rejection `json:"rejected,omitempty"`
 	// BehindRef: as on Ticket.
@@ -201,6 +203,14 @@ type Source interface {
 	Lanes() ([]Lane, error)
 	// Waiting is what waits for the person this command runs as.
 	Waiting() (Waiting, error)
+	Form() (Form, error)
+	// CreateTicket is 'jaira create'. It and SetAssignee send by themselves,
+	// because the person is told what became of this very write. An error means
+	// there is no ticket.
+	CreateTicket(NewTicket) (Created, error)
+	// SetAssignee gives a ticket to somebody, or to nobody. was is who the
+	// page showed; somebody else by now is refused with ErrConflict.
+	SetAssignee(ticketID, assignee, was string) (Sending, error)
 	CreateEpic(name, title, description string) error
 	SetEpic(name string, edit EpicEdit) error
 	// Assign puts a ticket into epic; with from set it takes it out of that
@@ -285,6 +295,12 @@ func (s *Server) pushNow() error {
 	s.pushing.Lock()
 	defer s.pushing.Unlock()
 	err := recovered(s.Push)
+	s.pushed(err)
+	return err
+}
+
+// pushed puts what a push came to into the log and on the sync record.
+func (s *Server) pushed(err error) {
 	if err != nil {
 		s.logf("push failed: %v", err)
 	}
@@ -292,7 +308,6 @@ func (s *Server) pushNow() error {
 	defer s.mu.Unlock()
 	s.sync.LastPush = time.Now()
 	s.sync.PushError = errText(err)
-	return err
 }
 
 // Loop fetches every interval until stop is closed, but skips one that due says
@@ -340,6 +355,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/unassigned", s.handleUnassigned)
 	mux.HandleFunc("GET /api/tickets", s.handleOpen)
 	mux.HandleFunc("GET /api/tickets/{id}", s.handleTicket)
+	mux.HandleFunc("GET /api/form", s.handleForm)
+	mux.HandleFunc("POST /api/tickets", s.handleCreateTicket)
+	mux.HandleFunc("PATCH /api/tickets/{id}", s.handleSetAssignee)
 	mux.HandleFunc("GET /api/lanes", s.handleLanes)
 	mux.HandleFunc("POST /api/epics", s.handleCreateEpic)
 	mux.HandleFunc("PATCH /api/epics/{name}", s.handleSetEpic)
@@ -384,7 +402,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			}
 			// A proxy may put its upstream's name, 127.0.0.1, into Host. What
 			// it adds beside it still says the request came through one.
-			if s.AllowHost != "" && proxied(r) {
+			if s.readOnly(r) {
 				writeError(w, http.StatusForbidden, errReadOnlyHost)
 				return
 			}
@@ -394,6 +412,11 @@ func (s *Server) guard(next http.Handler) http.Handler {
 }
 
 var errReadOnlyHost = errors.New("this address only reads; change the board where 'jaira web' runs")
+
+// readOnly reports whether r came in through the proxy AllowHost is for.
+func (s *Server) readOnly(r *http.Request) bool {
+	return !loopbackHost(r.Host) || s.AllowHost != "" && proxied(r)
+}
 
 func proxied(r *http.Request) bool {
 	for _, h := range []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Real-Ip"} {
@@ -502,6 +525,8 @@ func statusOf(err error) int {
 		return http.StatusConflict
 	case errors.Is(err, ErrInvalid):
 		return http.StatusBadRequest
+	case errors.Is(err, ErrRemote):
+		return http.StatusBadGateway
 	}
 	return http.StatusInternalServerError
 }

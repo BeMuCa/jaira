@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -92,33 +93,62 @@ func fireHook(name string, s *ticket.Store, t *ticket.Ticket) {
 // the signature: a bare false is what let 'jaira create' choose the file mode in
 // silence, so that seventeen tickets were written to disk and no command said
 // so. The caller prints this.
-func fileOnRefOnly(t *ticket.Ticket) (onRefOnly bool, why error) {
+func fileOnRefOnly(y *refsync.Syncer, t *ticket.Ticket) (onRefOnly bool, why error) {
 	if t == nil {
 		return false, nil
 	}
-	if err := refs.Usable(); err != nil {
+	if err := y.Usable(); err != nil {
 		return false, err
 	}
-	reports, err := refs.Flush()
-	if err != nil {
+	if err := sendFile(y, t); err != nil {
 		return false, err
+	}
+	if err := os.Remove(t.Path); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// sendFile sends what is queued and says what became of t, a ticket with a file
+// here: nil once its ref says what the file says.
+func sendFile(y *refsync.Syncer, t *ticket.Ticket) error {
+	reports, err := y.Flush()
+	if err != nil {
+		return err
 	}
 	for _, r := range reports {
-		if r.ID != t.ID {
-			continue
+		switch {
+		case r.ID != t.ID:
+		case r.Outcome == outbox.Sent:
+			return nil
+		case r.Err != nil:
+			return fmt.Errorf("the write is %s: %w", r.Outcome, r.Err)
+		default:
+			return fmt.Errorf("the write is %s", r.Outcome)
 		}
-		if r.Outcome != outbox.Sent {
-			if r.Err != nil {
-				return false, fmt.Errorf("the write is %s: %w", r.Outcome, r.Err)
-			}
-			return false, fmt.Errorf("the write is %s", r.Outcome)
-		}
-		if err := os.Remove(t.Path); err != nil {
-			return false, err
-		}
-		return true, nil
 	}
-	return false, errors.New("nothing was queued for this ticket")
+	if _, waits := y.Pending(t.ID); waits {
+		// The queue stopped at an earlier write, for a reason that holds for
+		// every write behind it.
+		if len(reports) > 0 && reports[len(reports)-1].Err != nil {
+			return fmt.Errorf("the write is %s: %w", outbox.Unsent, reports[len(reports)-1].Err)
+		}
+		return errors.New("the write waits to be sent")
+	}
+	// Another flush of this board may have taken it along: two tickets created at
+	// once, and the first to send sends both.
+	file, err := os.ReadFile(t.Path)
+	if err != nil {
+		return err
+	}
+	if sent, _, err := y.Repo.Read(t.ID); err == nil && bytes.Equal(sent, file) {
+		return nil
+	}
+	if y.Box.Refused(t.ID) != "" {
+		// That flush sent it, and somebody else had written first.
+		return fmt.Errorf("the write is %s: %w", outbox.Rejected, gitref.ErrRaceLost)
+	}
+	return errors.New("nothing was queued for this ticket")
 }
 
 // putOnRef is fileOnRefOnly for a ticket that already exists as a file: it
@@ -143,7 +173,7 @@ func putOnRef(t *ticket.Ticket) (onRefOnly bool, why error) {
 	if err := refs.Record(t.ID, content); err != nil {
 		return false, err
 	}
-	return fileOnRefOnly(t)
+	return fileOnRefOnly(refs, t)
 }
 
 // noRefReason renders why a ticket is not on a ref as the line a person can act
@@ -175,6 +205,9 @@ func noRefReason(why error) string {
 	}
 	if errors.Is(why, gitref.ErrOffline) {
 		return "the remote could not be reached"
+	}
+	if errors.Is(why, gitref.ErrDenied) {
+		return "the remote does not let you write"
 	}
 	// Everything a reader can act on is already in gitref's own sentence: the
 	// remote name that was looked for, the remotes this repository really has,
