@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:35:43Z
+updated-at: 2026-12-26T16:52:56Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -162,3 +162,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 16:35 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:35 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:35 · Sascha** — waiting: vierter Bughunt (Agent im Hintergrund) seit 16:35; test-verdict steht.
+- **2026-12-26 16:52 · Sascha** — bughunt: change: blocker: core/inbox/envelope.go:97 (parsePlain), deleted by core/inbox/box.go:506 (Sweep, got.plain) - class: a line that cannot be read as a message is taken off the ref although no copy of it was kept, unlike a plain message; example: a 0.7.2 message of 120000 typed characters with quotes and line breaks is 142 KB as JSON, over maxLine (128 KB), so it is reported as "1 line ... that no jaira wrote", 0 copies are kept and the ref is deleted: the text is gone for good. 0.7.2 had no length limit; ran: scratch test in core/inbox with one such line on the ref, then receive (kept 0, ref gone)
