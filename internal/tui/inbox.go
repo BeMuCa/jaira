@@ -261,7 +261,7 @@ func (m *Model) sendChat() tea.Cmd {
 		m.chatStatus = "not sent: messages travel on a git ref, and this board has no repository"
 		return nil
 	}
-	mail := inbox.Mail{To: chatName(m.chatPartners[m.chatIdx]), Text: text, Ask: inbox.GuessAsk(text), Lang: inbox.GuessLang(text)}
+	mail := inbox.Mail{To: chatName(m.chatWith()), Text: text, Ask: inbox.GuessAsk(text), Lang: inbox.GuessLang(text)}
 	store, chat := m.store, m.chatKey()
 	m.chatSending, m.chatStatus = true, "sending..."
 	m.setChatInput("")
@@ -449,10 +449,7 @@ func (m *Model) ackEntry(e inbox.Entry) bool {
 // conversation with the one the cursor is on, with its newest message selected.
 // It reads this computer's copy of the messages and fetches nothing.
 func (m *Model) loadChat() {
-	with := ""
-	if m.chatIdx < len(m.chatPartners) {
-		with = m.chatPartners[m.chatIdx]
-	}
+	with := m.chatWith()
 	m.chatPartners, m.chatLines, m.chatMsgIdx = nil, nil, 0
 	box := m.refSync.Mail()
 	if box == nil {

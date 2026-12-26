@@ -1,7 +1,7 @@
 ---
 id: 01MAS4JM1N0HVYHB4WJKSA3BER
 title: "jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 goal: "Ueber jaira kann man sich schreiben, ohne dass Fremde mitlesen, ohne dass jemand sich als ein anderer ausgibt und ohne dass die Refs wachsen."
@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T19:55:10Z
+updated-at: 2026-12-26T19:56:54Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-4114171
@@ -35,12 +35,12 @@ outcome-what: "jaira-Nachrichten werden mit age fuer die bestaetigten Rechner be
 outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Repo liest, und blieben fuer immer. age beweist den Absender nicht, darum die eigene Unterschrift."
 outcome-resolves: "DoD 1-11 und 13 mit Tests belegt (siehe proof). Offen fuer Menschen: DoD 12, in Comms (Taste i) senden und empfangen, Meldung ueber neuen Schluessel und Zeile beim ersten Start ansehen."
 executed-by: opus-5-6 medium
-review-summary: "internal/tui/inbox.go chatDrafts: Schluessel ist nur die Person; switchBoard (internal/tui/model.go:452) tauscht die Ablage im selben Model, also stuende ein Text aus Projekt A in der Zeile derselben Person in Projekt B, und eine fehlgeschlagene Sendung kaeme dort an. Schluessel aus Board und Person machen."
+review-summary: "none"
 round: 7
 back-from: critique
 back-by: lane
 back-count: 1
-review-gaps: "Entfernt: keyWords, zweite Aufzaehlung der Arten, ackMatching, die geratene Personen-Zuordnung in known-keys. Gelassen: sonst nichts Doppeltes oder Ungenutztes gefunden; Fetch-Wiederholung und LC_ALL=C in gitref gelten fuer alle Refs."
+review-gaps: "Entfernt: doppelte Bereichspruefung in loadChat und sendChat (chatWith macht sie). Gelassen: sonst nichts Doppeltes oder Ungenutztes im Delta seit 674f514f4; size() rechnet die Kopie bei jedem Fetch neu, hoechstens 4 MB."
 test-verdict: "pass: betroffene Tests gruen auf dem mit master gemischten Stand (inbox 68, refsync 139, cli 31, tui 30, gitref, people, wintrap, release, role; RC=0), DoD 1-11 und 13 am Baum geprueft. Echte Binaries: Senden/Lesen/Suchen, kein Klartext auf dem Remote, Ablehnungen 3/3/2/3, zwei Sender zugleich, und gemischt mit 0.7.2 in beide Richtungen ohne Absturz und Verlust. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
 hunt-verdict: "fail: bughunt done at 674f514f4, 5 change (2 blocker: zu lange 0.7.2-Zeile wird ohne Kopie vom Ref geloescht; Text einer fehlgeschlagenen Chat-Sendung geht beim Wechsel der Person verloren)"
 ---
@@ -182,3 +182,7 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 19:53 · Sascha** — critique: internal/tui/inbox.go chatDrafts: Schluessel ist nur die Person; switchBoard (internal/tui/model.go:452) tauscht die Ablage im selben Model, also stuende ein Text aus Projekt A in der Zeile derselben Person in Projekt B, und eine fehlgeschlagene Sendung kaeme dort an. Schluessel aus Board und Person machen.
 - **2026-12-26 19:53 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 19:55 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 19:55 · Sascha** — critique: zweiter Durchgang (80accf425): Entwurf haengt an Board und Person, Test TestAnUnsentTextStaysOnItsBoard; kein neuer Befund.
+- **2026-12-26 19:55 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 19:56 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 19:56 · Sascha** — testing: das eigene Delta seit dem letzten Hunt (674f514f4) sind die Commits nach dem Merge 86505a577; der Merge selbst bringt nur upstream/master (PRs 349-354, dort schon geprueft) und den aufgeloesten Konflikt in internal/cli/tickets.go und create.go.
