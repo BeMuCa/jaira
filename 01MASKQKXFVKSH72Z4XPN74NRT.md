@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:11:09Z
+updated-at: 2026-12-26T17:11:12Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -70,3 +70,4 @@ back-count: 1
 - **2026-12-26 17:08 · Sascha** — hunt report: 2 findings, both change and blocker, as notes on N74NRT | read whole: core/ticket/frontmatter.go, body.go, checklist.go, NewDoc and the end of schema.go, both test files, the release note; read in part: the rest of schema.go, store.go, refsync.go, merge.go; AGENTS.md and CLAUDE.md as a diff | not checked: a real Windows checkout, the TUI editor path; the hunter saw the ticket text (jaira show) before reading the code, so not fully unbriefed
 - **2026-12-26 17:08 · Sascha** — bughunt: done at 70bd136dd - 2 findings (2 change, 0 pre-existing) in 3 modules, first hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/release/notes/N74NRT.md core/ticket/body.go core/ticket/checklist.go core/ticket/frontmatter.go core/ticket/lineends_test.go core/ticket/schema.go internal/cli/lineends_test.go
 - **2026-12-26 17:09 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:11 · Sascha** — both bughunt blockers fixed at the cause: repairCR mends only values old jaira could write (bare values without quotedChars, quoted ones), line ends in any number of CR stay; Doc.String gives the file's own bytes until something is written, so the freshness check compares the real file. Filed A1TDTY: a trailing space behind a value shifts the parser's column (other cause, there before).
