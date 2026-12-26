@@ -23,8 +23,10 @@ related: []
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T13:36:11Z
+updated-at: 2026-12-26T13:36:14Z
 updated-by: Sascha
+claimed-by: NVV6MG-2356841
+claimed-at: 2026-12-26T13:36:14Z
 ---
 
 # jaira web legt Tickets an und setzt den Assignee
