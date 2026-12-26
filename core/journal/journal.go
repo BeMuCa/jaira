@@ -79,8 +79,10 @@ var ErrNoHome = errors.New("no home directory: the journal is private and is not
 type Journal struct{ Dir string }
 
 // Of is the journal of the repository s belongs to.
-func Of(s *ticket.Store) (*Journal, error) {
-	dir := s.RepoStateDir()
+func Of(s *ticket.Store) (*Journal, error) { return In(s, s.RepoStateDir()) }
+
+// In is Of for a caller that already knows s.RepoStateDir(), which asks git.
+func In(s *ticket.Store, dir string) (*Journal, error) {
 	if rel, err := filepath.Rel(filepath.Join(s.Root, ticket.DirName), dir); err == nil && filepath.IsLocal(rel) {
 		return nil, ErrNoHome
 	}

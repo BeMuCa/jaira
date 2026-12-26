@@ -781,7 +781,7 @@ func (y *Syncer) ReadJournal() error {
 	if y == nil || y.Store == nil || y.Usable() != nil {
 		return nil
 	}
-	j, err := journal.Of(y.Store)
+	j, err := journal.In(y.Store, y.RepoState())
 	if err != nil {
 		return err
 	}
@@ -1627,7 +1627,7 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	// recorded for it.
 	var inboxSeen map[string]string
 	if y.Store != nil {
-		st, err := inbox.Load(y.Store.RepoStateDir())
+		st, err := inbox.Load(y.RepoState())
 		if err != nil {
 			return nil, err
 		}
@@ -1725,7 +1725,7 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	if y.Store != nil {
 		// Written on every fetch, even with nothing new: its Seen map is the
 		// baseline the next fetch of any worktree classifies against.
-		added, err := inbox.RecordFetch(y.Store.RepoStateDir(), ticketSeen, entries...)
+		added, err := inbox.RecordFetch(y.RepoState(), ticketSeen, entries...)
 		if err != nil {
 			return nil, err
 		}
