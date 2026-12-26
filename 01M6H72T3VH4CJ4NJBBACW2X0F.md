@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:27:50Z
+updated-at: 2026-12-26T15:28:08Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
@@ -172,3 +172,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:55 · Sascha** — testing: hunt of round 5 found two edges in how a template's checklist takes new items (a hint over several lines in an empty section; a --dod of several unindented paragraphs). Nothing is lost, neither is a blocker, no new round. waiting: race runs since 14:55
 - **2026-12-26 15:02 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:02 · Sascha** — waiting: review (new agent in its own tab, run-lane.sh) since 15:02
+- **2026-12-26 15:28 · Sascha** — review: done at 87f00f474
