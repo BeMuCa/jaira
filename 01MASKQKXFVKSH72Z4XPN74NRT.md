@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:03:50Z
+updated-at: 2026-12-26T17:08:06Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -59,3 +59,4 @@ review-gaps: "none removed; refsync.toLF (bytes, CRLF only) and the TUI's own pa
 - **2026-12-26 17:03 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:03 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:03 · Sascha** — waiting: bug hunt (subagent) and affected tests since 17:03
+- **2026-12-26 17:08 · Sascha** — bughunt: change: blocker: core/ticket/frontmatter.go:312 - class: repairCR rewrites every top-level "key: value" line that holds a CR, also ones jaira never wrote: a CR that is only part of the line end (file with CR CR LF ends, a double Windows conversion), a block header, a flow list; it turns them into a quoted string. Examples: "status: backlog<CR><CR><LF>" becomes status "backlog\n" (unrecognized lane, move and set refused), "tags: []<CR><CR><LF>" becomes a string, "goal: |<CR><CR><LF>" becomes "|\n" and the head no longer parses, "tags: [a,<CR>b]" is no longer a list. Before the change these files read correctly (note was refused, file untouched); now jaira note exits 0 and stores the damaged id, status and lists for good. Hint: old jaira always quoted a value ending in CR, so an unquoted trailing CR is never its work. ran: same ticket through the parent commit and HEAD, sed "s/$/\r\r/" on the file, then jaira list, set, note (exit 0) and cat -A
