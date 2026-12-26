@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T17:04:42Z
+updated-at: 2026-12-26T17:04:50Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2173162
@@ -160,3 +160,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 16:56 · Sascha** — bughunt: done at 47e4703b4 - 0 findings (0 change, 0 pre-existing) in 5 modules, follow-up hunt since c4c830aa3; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/0BF3AG.md core/role/builtin/jaira-dispatcher/scripts/claude-bg.sh core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/run-lane.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/closetab_test.go core/role/reap_test.go core/role/role.go core/role/worker_test.go core/shipped/lanes/review.cf8c658823904465.md.gz core/shipped/shipped.sha256 core/worker/screen.go core/worker/worker.go core/worker/worker_test.go docs/COMMANDS.md internal/cli/root.go internal/cli/workers.go
 - **2026-12-26 16:56 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:56 · Sascha** — waiting: review round 2, delta since c4c830aa3 (fresh agent in its own tab, run-lane.sh) since 16:56
+- **2026-12-26 17:04 · Sascha** — review: tests run at 47e4703b4, green: core/worker, core/bgrun, core/shipped, internal/wintrap, core/role (TestWorker*, TestCloseTab*, TestSpawnRecords*, TestEveryInstalledFileIsAShippedVersion). For real in Herdr: 'worker ls' and 'worker logs' of a build of this commit answer right, 'worker stop' of an unknown ticket exits 5. claude --bg not started for real in this round.
