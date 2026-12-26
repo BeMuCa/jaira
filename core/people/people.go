@@ -127,11 +127,13 @@ func (l *List) Sorted() []Person {
 
 // Find is the person a name means — their jaira name or any alias, ignoring
 // case and surrounding space — or nil. A hand-edited file that gives one
-// alias to two people answers with the first of them in file order.
+// alias to two people answers with the first of them in file order. A name the
+// file cannot hold is found by the form Claim wrote of it.
 func (l *List) Find(name string) *Person {
 	if l == nil || strings.TrimSpace(name) == "" {
 		return nil
 	}
+	name = Storable(name)
 	for i := range l.People {
 		if same(l.People[i].Name, name) {
 			return &l.People[i]
@@ -275,11 +277,28 @@ func (l *List) Claim(name, gitName, email string, join bool) (bool, error) {
 	if other == nil {
 		l.People = append(l.People, Person{Name: name})
 	}
-	if check(strings.TrimSpace(gitName)) != nil {
-		return other == nil, nil // "Doe, Jane" cannot stand in the file
+	alias := Storable(gitName)
+	if alias == "" {
+		return other == nil, nil
 	}
-	added, err := l.Alias(name, gitName)
+	added, err := l.Alias(name, alias)
 	return added || other == nil, err
+}
+
+// Storable is name as the file can hold it: git's "Doe, Jane" is "Doe Jane".
+// A usable name comes back as it is.
+func Storable(name string) string {
+	name = strings.TrimSpace(name)
+	if check(name) == nil {
+		return name
+	}
+	name = strings.Map(func(r rune) rune {
+		if r == ':' || r == ',' || unseen(r) {
+			return ' '
+		}
+		return r
+	}, strings.ToValidUTF8(name, " "))
+	return strings.Join(strings.Fields(strings.TrimLeft(name, "# ")), " ")
 }
 
 // Check says why name cannot be a jaira name, or nil.
@@ -294,11 +313,16 @@ func check(name string) error {
 		return fmt.Errorf("%w: %q carries a colon, a comma or a line break, which the people file splits on", ErrBadName, name)
 	case strings.HasPrefix(name, "#"):
 		return fmt.Errorf("%w: %q starts with #, which the people file reads as a comment", ErrBadName, name)
-	case !utf8.ValidString(name), strings.ContainsFunc(name, func(r rune) bool { return !unicode.IsGraphic(r) }):
+	case !utf8.ValidString(name), strings.ContainsFunc(name, unseen), !strings.ContainsFunc(name, unicode.IsGraphic):
 		return fmt.Errorf("%w: %q carries a character that cannot be seen", ErrBadName, name)
 	}
 	return nil
 }
+
+// unseen is a character that shows nothing, so that a name carrying it could
+// pass for another. The two joiners change how the letters beside them are
+// drawn; Persian names and emoji need them.
+func unseen(r rune) bool { return !unicode.IsGraphic(r) && r != '\u200c' && r != '\u200d' }
 
 func same(a, b string) bool { return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b)) }
 

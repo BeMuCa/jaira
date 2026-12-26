@@ -75,8 +75,11 @@ func raw(dir string) string {
 			return v
 		}
 	}
-	return "unknown"
+	return unknown
 }
+
+// unknown is who acts where nothing names anybody.
+const unknown = "unknown"
 
 func gitConfig(dir, key string) string {
 	out, err := exec.Command("git", "-C", dir, "config", key).Output()

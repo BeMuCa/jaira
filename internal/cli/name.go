@@ -162,7 +162,11 @@ func nameUnused(name, me string) string {
 	case p == peopleList().Find(me):
 		return fmt.Sprintf("the people list calls you %s here; 'jaira whoami --set %q' changes it", me, name)
 	}
-	return fmt.Sprintf("a name of %s here; if that is you: jaira people alias %q %q", p.Name, p.Name, me)
+	why := fmt.Sprintf("a name of %s here", p.Name)
+	if peopleList().Find(me) == nil {
+		why += fmt.Sprintf("; if that is you: jaira people alias %q %q", p.Name, people.Storable(me))
+	}
+	return why
 }
 
 // nameSaved tells the person where their new name stands.

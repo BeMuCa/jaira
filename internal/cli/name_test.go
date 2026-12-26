@@ -308,3 +308,22 @@ func TestANameChosenWithoutTheListNeverTakesAPersonOver(t *testing.T) {
 		t.Fatalf("a refused name was kept: %q", got)
 	}
 }
+
+// Whatever git calls the person, the name they chose holds once it is on the
+// list, and a second choice still finds them.
+func TestTheChosenNameHoldsUnderAnyGitName(t *testing.T) {
+	for _, git := range []string{"Doe, Jane", "team: jane", "#jane", "jane\u202e", ""} {
+		t.Run(git, func(t *testing.T) {
+			ada, _ := twoBoards(t)
+			t.Setenv("JAIRA_USER", "")
+			t.Setenv("USER", "login")
+			gitRun(t, ada, "config", "user.name", git)
+			for _, name := range []string{"Jane", "Janet"} {
+				typed(t, ada, "", "whoami", "--set", name)
+				if got := coreidentity.Current(ada); got != name {
+					t.Fatalf("acting as %q after choosing %s; people list:\n%s", got, name, peopleOn(t, ada))
+				}
+			}
+		})
+	}
+}

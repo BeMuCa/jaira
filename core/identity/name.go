@@ -88,8 +88,12 @@ func Unpublished(dir string) bool {
 }
 
 // Claim is the people.Update change that gives the person acting in dir name;
-// join as in people.List.Claim.
+// join as in people.List.Claim. Without a git name they are who raw says, as
+// in Current, but never "unknown", which would be everybody.
 func Claim(dir, name string, join bool) func(*people.List) (bool, error) {
-	gitName, email := gitConfig(dir, "user.name"), gitConfig(dir, "user.email")
+	gitName, email := raw(dir), gitConfig(dir, "user.email")
+	if gitName == unknown {
+		gitName = ""
+	}
 	return func(l *people.List) (bool, error) { return l.Claim(name, gitName, email, join) }
 }

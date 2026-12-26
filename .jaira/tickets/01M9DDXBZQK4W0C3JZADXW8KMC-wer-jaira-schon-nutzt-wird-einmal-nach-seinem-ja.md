@@ -20,23 +20,24 @@ blocked-by: []
 related: []
 commits:
   - 9185f58425192d2058b553ac41ced0db62ee292c
+  - 37e760ff8e957e2508de50b13a6af92390f5acfb
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:29:38Z
+updated-at: 2026-12-26T17:33:41Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
 executed-by: opus-5-6 medium
-outcome-what: "jaira, jaira board, jaira init und jaira web fragen einmal pro Rechner nach dem Namen; jaira whoami --set <name> setzt ihn. Er liegt in ~/.jaira/name und kommt in die people-Liste jedes Boards."
+outcome-what: "jaira, jaira board, jaira init und jaira web fragen einmal pro Rechner nach dem Namen; jaira whoami --set <name> setzt ihn. Er liegt in ~/.jaira/name und kommt in die people-Liste jedes Boards, die ihn noch nicht kennt."
 outcome-why: "Bisher war der Name git user.name, bis jemand von Hand einen Alias eintrug."
-outcome-resolves: "Alle Punkte ausser den zwei 'seen by a person'. Geprueft: zwei Schreiber (people.Update wiederholt nach verlorenem Rennen), Fehlerpfade (offline, kein Remote, kein Board), ungewoehnliche Eingaben (TestClaim), Rechte (Seite nur auf diesem Rechner, nie die E-Mail)."
+outcome-resolves: "Alle Punkte ausser den zwei 'seen by a person'. Runde 2: beide Blocker des Bughunts behoben (Liste gewinnt, Offline-Wahl eines bekannten Namens wird abgelehnt), unsichtbare Zeichen und '-' abgelehnt, jaira web traegt nach."
 review-summary: none
-review-gaps: "none removed; nameRepo stands beside peopleRepo on purpose: jaira web and the background publish must not touch the process-wide refs/peopleCache"
-test-verdict: "fail: whole cli/tui run still going; see hunt"
-hunt-verdict: "fail: a name chosen offline makes you somebody else on a board; an offline choice of an own alias never takes effect"
-round: 2
+review-gaps: "none removed in round 2"
+test-verdict: "fail: see hunt"
+hunt-verdict: "fail: a git name the people file cannot hold loses the chosen name once it is published"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen
@@ -64,7 +65,7 @@ back-count: 1
 - [x] Der gewaehlte Name ist der, unter dem die Person im jaira-Chat und in jaira people steht; Test
   proof: TestTheNameIsAskedOncePerComputerAndHoldsEverywhere: jaira people und Absender in jaira inbox
 - [x] Eingaben: leer, Leerzeichen, Umlaute, Doppelpunkt/Komma/#, Steuerzeichen (Pfeiltasten), CRLF, Ctrl-D; ein unbrauchbarer Name wird abgelehnt und nie gespeichert; ein parametrisierter Test
-  proof: core/people TestClaim; TestANoIsRemembered (CRLF, Ctrl-D)
+  proof: core/people TestClaim; TestTheChosenNameHoldsUnderAnyGitName; TestANoIsRemembered (CRLF, Ctrl-D)
 - [x] Remote nicht erreichbar oder keins da: der Name wird trotzdem gespeichert und gilt; er kommt spaeter in die people-Liste; Test
   proof: TestSettingTheNameNeedsNoRemote
 - [x] Ein Name, der schon einer anderen Person gehoert, wird nie still uebernommen; Test
@@ -110,3 +111,11 @@ back-count: 1
 - **2026-12-26 17:27 · Berk** — hunt report: 5 findings, all change, 2 of them blockers, notes on XW8KMC | read whole: core/identity identity.go and name.go, core/people people.go and store.go, internal/cli name.go, board.go, home.go, ChooseName.svelte, name.ts, App.svelte; read in the parts the change meets: core/web/web.go, internal/cli/web.go, tickets.go, whoami.go; not read whole: README.md, docs/COMMANDS.md, the built dist files, the test files | not checked: the question in a real browser, a remote over ssh that asks for a passphrase while the TUI is open, Windows; no go tests run, everything was tried with a built binary, temp HOME and a local bare remote. Frame not fresh: jaira show of the whole ticket was read before the skill's rule against it was loaded
 - **2026-12-26 17:27 · Berk** — bughunt: done at 9185f5842 - 5 findings (5 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/identity/identity.go core/identity/name.go core/people/people.go core/people/people_test.go core/release/notes/XW8KMC.md core/web/ui/dist/assets/index-CAg6ynEI.css core/web/ui/dist/assets/index-CsdG8QRF.js core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/features/choose-name/api/name.ts core/web/ui/src/features/choose-name/index.ts core/web/ui/src/features/choose-name/ui/ChooseName.svelte core/web/web.go docs/COMMANDS.md internal/cli/board.go internal/cli/home.go internal/cli/name.go internal/cli/name_test.go internal/cli/tickets.go internal/cli/web.go internal/cli/whoami.go
 - **2026-12-26 17:28 · Berk** — decision (worker 2026-12-26): die people-Liste gewinnt immer, sobald sie den gewaehlten Namen kennt. Gehoert er dort jemand anderem, handelt man auf diesem Board unter dem git-Namen, und 'jaira whoami' sagt warum und nennt den Befehl. Offline wird ein Name, den die lokale Liste schon kennt, abgelehnt statt halb gespeichert. Ersetzt Punkt 5 der Entscheidungen nicht: ein dort unbekannter Name wird weiter im Hintergrund eingetragen, auch wenn das einen bekannten git-Namen umbenennt (Bughunt-Fund 3, geteilter git-Name wie 'vscode', bleibt als Rest: dass der git-Name die Person ist, war schon vorher so).
+- **2026-12-26 17:29 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:30 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:30 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:32 · Berk** — bughunt: change: blocker: core/identity/identity.go:49 (currentIn) with core/people/people.go:277-281 (Claim) - class: a git name that cannot stand as an alias (carries a comma, colon or an invisible character such as a joined emoji, or no git user.name at all): Claim puts the person on the list WITHOUT an alias, and since 37e760ff8 currentIn ignores the chosen name as soon as the list has it, so the name stops working the moment it is published; tickets go on under git's name, a second 'whoami --set' is refused with exit 3 as 'a name of Jane', and the command whoami names is refused too (people alias Jane 'Doe, Jane': exit 2), so there is no way out. Example: git name 'Doe, Jane', 'jaira whoami --set Jane' prints 'jaira calls you Jane on every board', exit 0; whoami says 'Acting as: Doe, Jane ... not used: a name of Jane here', jaira create writes creator 'Doe, Jane'. Chosen offline it works until 'jaira board' publishes it, then it reverts. Same with no user.name (acts as $USER) and with join=true, where Claim answers no change and no error. ran: all of it (join only read) with a temp HOME and a local bare remote; the build of 9185f5842 says 'Acting as: Jane' on the same data, so round 2 brought it in; control 'plain' works. TestClaim covers the list only, not who is acting afterwards
+- **2026-12-26 17:32 · Berk** — bughunt: change: core/people/people.go:297 (check) - class: visible names that need a joining character (Unicode Cf: zero width non-joiner in Persian, zero width joiner in emoji) are now refused, and not only for the new question: check also serves the existing 'jaira people alias' and 'rename', which took them before. Example: people alias with a Persian name holding U+200C: exit 0 on the build of 9185f5842, exit 2 'carries a character that cannot be seen' now. ran: both builds, temp HOME, local bare remote. An edge: refusing them may be the intended price against look-alike names, but the release note does not name the change for people alias/rename
+- **2026-12-26 17:32 · Berk** — bughunt: change: internal/cli/name.go:157 (nameUnused) - class: the command whoami offers is always 'people alias <owner> <me>', also where the list already has the person under another entry; there it can only be refused. Example: list has 'Paula: plain' and 'Seed2: s2', git name plain, chosen name Seed2: whoami prints 'if that is you: jaira people alias "Seed2" "Paula"', running it exits 3 '"Paula" is a name of Paula'. ran: exactly that, temp HOME, local bare remote. An edge: wrong advice, nothing is written
+- **2026-12-26 17:32 · Berk** — hunt report: 3 findings, all change, 1 of them a blocker, as notes on XW8KMC | follow-up hunt: only the diff 9185f5842..37e760ff8 and the functions around it, no new file in the list, no module read whole | not checked: the page of jaira web in a browser, and the join=true path only by reading; no test packages run (RAM). The hunter had seen the ticket's text through one 'jaira show' before the skill was loaded, so this hunt was not fully unbriefed
+- **2026-12-26 17:32 · Berk** — bughunt: done at 37e760ff8 - 3 findings (3 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/identity/identity.go core/identity/name.go core/people/people.go core/people/people_test.go core/release/notes/XW8KMC.md core/web/ui/dist/assets/index-CAg6ynEI.css core/web/ui/dist/assets/index-CsdG8QRF.js core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/features/choose-name/api/name.ts core/web/ui/src/features/choose-name/index.ts core/web/ui/src/features/choose-name/ui/ChooseName.svelte core/web/web.go docs/COMMANDS.md internal/cli/board.go internal/cli/home.go internal/cli/name.go internal/cli/name_test.go internal/cli/tickets.go internal/cli/web.go internal/cli/whoami.go
