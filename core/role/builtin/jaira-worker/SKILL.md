@@ -5,9 +5,10 @@ description: "Carry one ticket through every agentic lane yourself, hand only a 
 
 # Worker
 
-You run because the person chose this way of working: `"dispatch": "worker"` in
-`~/.jaira/settings.json` (`jaira roles list` says which is set). Without it a
-teamlead starts `jaira-dispatcher`, one new agent per lane, instead of you.
+You run because this is the default way of working: `"dispatch"` in
+`~/.jaira/settings.json` is unset or `"worker"` (`jaira roles list` says which is
+set). Only `"dispatch": "lanes"` makes a teamlead start `jaira-dispatcher`, one
+new agent per lane, instead of you.
 
 One ticket. You carry it lane by lane — brainstorm, plan, implement, critique,
 optimize, test, whatever this board has — until it reaches a lane a person
@@ -58,10 +59,11 @@ CI. Where a person has to do or answer something first — start a service, run 
 command, allow a push, pick an option — it is never `waiting:`, however much
 you only wait. Send the parent a message whose first line is
 `needs you: <what, in one line>`, every time, and write the same line on the
-ticket. Without a parent, say it in your tab.
+ticket. Without a parent, a background subagent sends it to `main` with
+`SendMessage`; otherwise say it in your tab.
 
-Never send a `waiting:` line to the parent: it wakes a session for a whole turn to
-tell it that nothing is wanted. The cockpit watches your tab and the ticket,
+Never send a `waiting:` line to the parent or to `main`: it wakes a session
+for a whole turn to tell it that nothing is wanted. The cockpit watches your tab and the ticket,
 and wakes the teamlead itself when both stand still for 20 minutes.
 
 What comes back is the hand-back, whatever shape it arrives in: a
@@ -179,7 +181,13 @@ Then, until you stop:
    your model id without `claude-` as your system prompt names it, and what
    `echo $CLAUDE_EFFORT` prints, as in `sonnet-5-6 high`. Every lane's
    prompt applies to you as written — the critique lane is not lighter because
-   you wrote the code.
+   you wrote the code. The payload's side-effect keys
+   apply too: with `skill`, start that skill with the lane's prompt as the extra
+   instruction (no skill tool: read the SKILL.md at `skill_path` and follow it);
+   a non-empty `run` is a repository script, run that line once from the
+   repository root, unless `script_done: true` says it already ran this round;
+   with `receipt_required` true, record the result with `jaira receipt <id>
+   <result>` before the move.
    Where the ticket's code lives in a second repository, every move carries
    `--commits-from <dir of that repository>`, or its commits stay off the ticket.
 3. **Does the board's testing lane owe no `hunt-verdict`, did the ticket
@@ -424,6 +432,19 @@ the project, or `~/.claude/skills/...` when the roles were installed globally.
 None of these is a way around a permission you were refused. An agent doing
 what your own session was denied launders that decision — route it back up.
 
+## A lane that runs several agents
+
+`show --for-lane` may say `agents: N` above 1: the lane's prompt is then run by N
+agents. jaira cannot tell whether a lane changes code; you can, from its prompt.
+On a lane that changes code they run one after another — agent 1, then 2, then
+3 — each on the previous one's result, never two at once in one worktree. On a
+lane that only reads they run in parallel: `free -h` before each start; under
+2 GiB available, start them one after another instead, and never more than 4 at
+once. Unite what the readers found: check every finding against the code, drop the
+duplicates and the wrong ones, and write ONE result and ONE verdict on the ticket.
+Do not take a majority; a finding only one agent made stands when the code bears it out.
+Whether N agents make sense on a lane is the person's call.
+
 ## How you ask
 
 Every question you put to the person is a choice, never prose: one question
@@ -455,9 +476,17 @@ yes-or-no is a choice too.
   tab, as the next case says.
 - **No parent, and `AskUserQuestion` in your session** — the person started
   you directly. Ask with it.
-- **No `AskUserQuestion` at all** — started as a subagent or headless. The
-  options go into your report as a numbered list, recommendation first, on top
-  of the status line, and you stop.
+- **No `AskUserQuestion` and no `--parent`** — started as a subagent or
+  headless. A background subagent asks in one order: first `jaira note` the
+  question with its numbered options, recommendation first, and set the
+  `question` field (`jaira set <id> question="<the question>"`); then send the
+  same text with `SendMessage` to `to="main"`. Accepted means it reached main:
+  keep working on whatever does not depend on the answer. When nothing is
+  left, write a `waiting:` note and end your turn with the options on top of
+  the status line. Only a refused `SendMessage`, or no such tool at all (a
+  foreground subagent, or headless), means the old way: the options go into
+  your report as a numbered list, recommendation first, on top of the status
+  line, and you stop.
 
 ### On another machine: `--parent ticket`
 
@@ -493,6 +522,9 @@ asks the person either: it writes its question onto the ticket (a note with
 numbered options and the `question` field) and stops in its lane. Carry it
 like your own, then clear the field with `jaira set <id> question=` and start a
 new agent on the lane.
+
+An answer from `main` comes back as a message. Note it on the ticket, clear
+the field with `jaira set <id> question=`, and go on.
 
 The person may type into your tab, and that is allowed — answer them there,
 and `jaira note` what was decided before acting on it. When you have a parent,

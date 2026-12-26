@@ -41,6 +41,14 @@ something to read and not an order: the critique lane's own prompt tells you to
 writes the section below takes away from you. Read it for what the lane is
 meant to judge, and leave its outputs to the dispatcher that started you.
 
+A lane that writes follows the payload's side-effect keys too. When it carries
+`skill`, start that skill with the lane's prompt as the extra instruction; with
+no skill tool, read the SKILL.md at `skill_path` and follow it the same way. A
+non-empty `run` is a repository script: run that line once, from the repository
+root. `script_done: true` means it already ran for this round, so do not run it
+again. When `receipt_required` is true, record the result with
+`jaira receipt <id> <result>` before you move on.
+
 Does your lane judge that payload's diff? The ordinary `critique`, `testing`
 and `review` lanes do — and the payload names what it was built from. Its
 `commits` field lists the SHAs the diff covers and `commits_source` says where
@@ -325,6 +333,25 @@ So write it as the last line in your pane, with only the status line (see
 "Boundaries") below it, set no `question` field and no note, and stop. The
 dispatcher reads your pane when its wait comes back without the lane having
 moved.
+
+## A lane with several agents
+
+When the lane you were handed says `agents: N` above 1, its prompt is run by N
+agents, not one. jaira cannot tell whether a lane changes code, so you decide it
+from the prompt:
+
+- **The lane changes code** (it edits, implements, cleans up): run the agents one
+  after another — agent 1, then 2, then 3 — each on the previous one's result,
+  never two at once in one worktree. The last one's state is the lane's result.
+- **The lane only reads** (it judges, reviews, tests): give each the same bounded
+  input and run them in parallel. Run `free -h` before each start; under 2 GiB
+  available, run them one after another, and never more than 4 at once. When they
+  are all done, unite the findings: check each against the code, drop the
+  duplicates and the wrong ones, and write ONE result and ONE verdict to the
+  ticket, not one per agent. Do not count votes; a finding only one agent made
+  stands when the code shows it.
+
+Whether N agents make sense on a lane is the person's call, not yours.
 
 ## Boundaries
 

@@ -88,6 +88,7 @@ type PR struct {
 	// CI is success, failure, pending or none, for the head commit HeadSHA.
 	CI               string   `json:"ci"`
 	HeadSHA          string   `json:"head_sha"`
+	Assignees        []string `json:"assignees"`
 	ReviewRequested  []string `json:"review_requested"`
 	ChangesRequested []string `json:"changes_requested"`
 	Approved         []string `json:"approved"`
@@ -108,6 +109,14 @@ type Query struct {
 	// request is labelled only with handles it knows, so a branch fix/master
 	// or a subject feat(UPDATE) names no ticket. Nil takes every handle.
 	Known func(handle string) bool
+}
+
+// Exec is the Run jaira uses: it runs name in dir and returns its standard
+// output, which is how git, gh and glab are reached.
+func Exec(dir, name string, args ...string) ([]byte, error) {
+	c := exec.Command(name, args...)
+	c.Dir = dir
+	return c.Output()
 }
 
 // Read asks the forge of the repository in q.Dir for its open pull requests.

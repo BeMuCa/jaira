@@ -92,17 +92,17 @@ func (r *Repo) Commits(shas []string) ([]Commit, error) {
 			continue
 		}
 		if !IsSHA(sha) {
-			out = append(out, Commit{SHA: sha, Short: shortSHA(sha)})
+			out = append(out, Commit{SHA: sha, Short: ShortSHA(sha)})
 			continue
 		}
 		line, err := r.run("show", "-s", "--format=%H%x1f%h%x1f%s%x1f%an%x1f%aI", sha)
 		if err != nil {
-			out = append(out, Commit{SHA: sha, Short: shortSHA(sha)})
+			out = append(out, Commit{SHA: sha, Short: ShortSHA(sha)})
 			continue
 		}
 		parts := strings.Split(strings.TrimSpace(line), "\x1f")
 		if len(parts) < 5 {
-			out = append(out, Commit{SHA: sha, Short: shortSHA(sha)})
+			out = append(out, Commit{SHA: sha, Short: ShortSHA(sha)})
 			continue
 		}
 		out = append(out, Commit{SHA: parts[0], Short: parts[1], Subject: parts[2], Author: parts[3], Date: parts[4]})
@@ -218,6 +218,19 @@ func (r *Repo) Branch() string {
 	return strings.TrimSpace(out)
 }
 
+// FirstAuthor is the author name of the oldest commit touching path, which
+// is the commit that created it: who made a board, read off its lanes
+// directory. "" when nothing under path is committed yet, outside a
+// repository, or without git.
+func (r *Repo) FirstAuthor(path string) string {
+	out, err := r.run("log", "--reverse", "--format=%an", "--", path)
+	if err != nil {
+		return ""
+	}
+	first, _, _ := strings.Cut(out, "\n")
+	return strings.TrimSpace(first)
+}
+
 // IsSHA reports whether s is a commit id: 4 to 64 hex digits. The shas these
 // functions take come from a ticket's hand-editable commits: field, and a git
 // argument is an option when it starts with a dash — "--output=<path>" in that
@@ -234,7 +247,8 @@ func IsSHA(s string) bool {
 	return true
 }
 
-func shortSHA(s string) string {
+// ShortSHA is a commit id as a person reads it.
+func ShortSHA(s string) string {
 	if len(s) > 7 {
 		return s[:7]
 	}
@@ -480,4 +494,138 @@ func (r *Repo) huntedSpecs(commit string, paths []string) ([]string, error) {
 		specs = append(specs, ":(top,literal)"+p)
 	}
 	return specs, nil
+}
+
+// Dirty reports whether a tracked file has a change, staged or not. Untracked
+// files do not count: a handover commits only what git already tracks.
+func (r *Repo) Dirty() (bool, error) {
+	out, err := r.run("status", "--porcelain", "--untracked-files=no")
+	return strings.TrimSpace(out) != "", err
+}
+
+// CommitTracked stages the changes to tracked files and commits them. It is the
+// one place a handover turns uncommitted work into a commit the receiver can
+// check out. Untracked files stay out: the handover pushes this commit, so a
+// file git was never told about (a scratch credentials file, say) must not
+// travel with it.
+func (r *Repo) CommitTracked(message string) error {
+	if _, err := r.run("add", "-u"); err != nil {
+		return err
+	}
+	_, err := r.run("commit", "--quiet", "-m", message)
+	return err
+}
+
+// Push sends branch to remote and sets it as the branch's upstream. It fails
+// when the remote refuses, and nothing about the local branch changes then.
+func (r *Repo) Push(remote, branch string) error {
+	_, err := r.run("push", "--quiet", "-u", remote, branch)
+	return err
+}
+
+// RemoteBranches lists the branches remote has as last fetched, by bare name.
+func (r *Repo) RemoteBranches(remote string) []string {
+	out, err := r.run("for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/"+remote+"/")
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for _, n := range strings.Split(strings.TrimSpace(out), "\n") {
+		if n = strings.TrimSpace(n); n != "" && n != "HEAD" {
+			names = append(names, n)
+		}
+	}
+	return names
+}
+
+// CheckedOut reports whether some worktree of this repository has branch
+// checked out. git refuses a second checkout of one branch, so a new worktree
+// for it can only be made when this is false.
+func (r *Repo) CheckedOut(branch string) bool {
+	out, err := r.run("worktree", "list", "--porcelain")
+	return err == nil && strings.Contains(out, "\nbranch refs/heads/"+branch+"\n")
+}
+
+// AddWorktree fetches branch from remote and checks it out in a new worktree
+// at path. A local branch of that name is brought up to the remote's first when
+// it is behind, and used as it is when it is ahead; a local branch that has
+// diverged is refused, and no worktree is made. Without a local branch of that
+// name, one is created to track the remote's. A branch that is checked out in
+// some worktree already is refused before anything moves, so no caller can
+// move a checked-out branch under its worktree.
+func (r *Repo) AddWorktree(path, remote, branch string) error {
+	if err := r.CheckBranch(branch); err != nil {
+		return err
+	}
+	if r.CheckedOut(branch) {
+		return fmt.Errorf("branch %s is already checked out in a worktree, so no worktree was made for it", branch)
+	}
+	if _, err := r.run("fetch", "--quiet", "--", remote, branch); err != nil {
+		return err
+	}
+	if _, err := r.run("show-ref", "--verify", "--quiet", "refs/heads/"+branch); err == nil {
+		if err := r.fastForward(branch, remote+"/"+branch); err != nil {
+			return err
+		}
+		_, err = r.run("worktree", "add", "--", path, branch)
+		return err
+	}
+	_, err := r.run("worktree", "add", "--track", "-b", branch, "--", path, remote+"/"+branch)
+	return err
+}
+
+// CheckBranch refuses a name that is not a branch name: one git would read as an
+// option, or that check-ref-format --branch rejects. A caller checks before it
+// runs any git command with the name.
+func (r *Repo) CheckBranch(name string) error {
+	if !strings.HasPrefix(name, "-") {
+		if _, err := r.run("check-ref-format", "--branch", name); err == nil {
+			return nil
+		}
+	}
+	return fmt.Errorf("branch %q is not a branch name; nothing was checked out", name)
+}
+
+// fastForward moves the local branch to upstream when the local branch is an
+// ancestor of it. A local branch that is ahead of upstream is left as it is; one
+// that has diverged from it is refused, and nothing is moved.
+func (r *Repo) fastForward(branch, upstream string) error {
+	localOut, err := r.run("rev-parse", "refs/heads/"+branch)
+	if err != nil {
+		return err
+	}
+	upstreamOut, err := r.run("rev-parse", upstream)
+	if err != nil {
+		return err
+	}
+	local, remote := strings.TrimSpace(localOut), strings.TrimSpace(upstreamOut)
+	baseOut, baseErr := r.run("merge-base", local, remote)
+	base := strings.TrimSpace(baseOut)
+	switch {
+	case baseErr != nil || (base != local && base != remote):
+		return fmt.Errorf("local branch %s has diverged from %s, so no worktree was made; move or delete the local branch and pull again", branch, upstream)
+	case base == local && local != remote:
+		_, err := r.run("update-ref", "refs/heads/"+branch, remote, local)
+		return err
+	}
+	return nil
+}
+
+// Author is who wrote a commit, as git records it.
+type Author struct{ Name, Email string }
+
+// RecentAuthors lists the author of every commit since the given git date (for
+// example "30.days"), one entry per commit. A repository with no history has no
+// authors, and that is an answer, not an error.
+func (r *Repo) RecentAuthors(since string) []Author {
+	out, err := r.run("log", "--since="+since, "--format=%an%x1f%ae")
+	if err != nil || strings.TrimSpace(out) == "" {
+		return nil
+	}
+	var authors []Author
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+		name, email, _ := strings.Cut(line, "\x1f")
+		authors = append(authors, Author{Name: name, Email: email})
+	}
+	return authors
 }

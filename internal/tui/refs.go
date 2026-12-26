@@ -3,6 +3,7 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/notify"
 	"github.com/BeMuCa/jaira/core/outbox"
+	"github.com/BeMuCa/jaira/core/pr"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -46,9 +48,11 @@ type refFetchedMsg struct {
 // the same settings and the same idea of "me" the CLI uses.
 func newSyncer(s *ticket.Store, me string) *refsync.Syncer {
 	y := refsync.New(s, settings.Load().RemoteFor(s.Root), me)
+	y.PR = &refsync.PRPoll{Run: pr.Exec, Look: exec.LookPath}
 	y.IsMine = func(assignee string) bool {
 		return assignee != "" && identity.IsMe(s.Root, assignee)
 	}
+	y.Me = identity.Aliases(s.Root)
 	y.WhoIsMe = func() func(string) bool { return identity.Matcher(s.Root) }
 	y.Name = func(who string) string { return boardPeople.Load().Canonical(who) }
 	s.Source = y
@@ -198,26 +202,19 @@ func refTick() tea.Cmd {
 
 type refTickMsg struct{}
 
-// announceArrivals says what arrived, and raises a desktop notification for a
-// ticket that has just become mine.
+// announceArrivals raises a desktop notification for each ticket this fetch put
+// in the inbox as assigned to this user. The banner on the board shows it from
+// then on until it is acked.
 //
-// Only mine, and only changed: a ticket that has been assigned to me since last
-// week is not news, and a board that pops up on every fetch teaches the user to
-// ignore it.
+// Only what this fetch recorded is news: a ticket that was already waiting, or a
+// note on a ticket that is already mine, raises nothing.
 func (m *Model) announceArrivals(arrivals []refsync.Arrival) {
-	notifyOK := settings.Load().NotifyEnabled()
-	var mine []refsync.Arrival
-	for _, a := range arrivals {
-		if a.Mine && a.Changed {
-			mine = append(mine, a)
-		}
-	}
-	if len(mine) == 0 {
+	if !settings.Load().NotifyEnabled() {
 		return
 	}
-	for _, a := range mine {
-		if !notifyOK {
-			break
+	for _, a := range arrivals {
+		if !a.Recorded {
+			continue
 		}
 		title := a.Title
 		if title == "" {
@@ -225,13 +222,4 @@ func (m *Model) announceArrivals(arrivals []refsync.Arrival) {
 		}
 		notify.Send("jaira: a ticket is yours", fmt.Sprintf("%s — %s", ticket.Handle(a.ID), title))
 	}
-	// Shown as a line on the board, never as a screen of its own. An arrival is
-	// news the person did not ask for, arriving while they are in the middle of
-	// something: taking the screen for it would interrupt them and could
-	// swallow the keystroke they were already typing.
-	if len(mine) == 1 {
-		m.flash(fmt.Sprintf("%s is yours: %s", ticket.Handle(mine[0].ID), mine[0].Title))
-		return
-	}
-	m.flash(fmt.Sprintf("%d tickets were assigned to you", len(mine)))
 }

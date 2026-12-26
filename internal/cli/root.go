@@ -151,6 +151,10 @@ func classify(err error) (code int, reason string) {
 		// away, so it gets the gate's exit code rather than the
 		// unexpected-error one.
 		return ExitValidation, "on_ref_only"
+	case errors.Is(err, ticket.ErrLeftBehind):
+		// Refused the same way: the ticket is filed away, and the copy here
+		// is not what the board shows.
+		return ExitValidation, "left_behind"
 	case errors.Is(err, ticket.ErrStale):
 		// The same kind of refusal: nothing is wrong with the ticket, the
 		// copy here is behind, and 'jaira pull' brings it up.
@@ -247,6 +251,7 @@ Exit codes:
 		newTagCmd(),
 		newMilestoneCmd(),
 		newEpicCmd(),
+		newRoadCmd(),
 		newDoDCmd(),
 		newValidateCmd(),
 		newArchiveCmd(),
@@ -255,6 +260,7 @@ Exit codes:
 		newRejectCmd(),
 		newLogbookCmd(),
 		newNoteCmd(),
+		newReceiptCmd(),
 		newResumeCmd(),
 		newMoveCmd(),
 		newNextCmd(),
@@ -272,6 +278,10 @@ Exit codes:
 		newProjectsCmd(),
 		newWhoamiCmd(),
 		newPeopleCmd(),
+		newInboxCmd(),
+		newMsgCmd(),
+		newHandoverCmd(),
+		newTakeCmd(),
 		newShareCmd(),
 		newUpdateCmd(),
 		newSelfCmd(),
@@ -310,7 +320,7 @@ func openStore() (*ticket.Store, error) {
 	// so a ticket reaches whoever it was assigned to without a shared branch.
 	attachRefs(s)
 	bindDriverIfShared(s)
-	nudgeIfStale(s)
+	nudgeIfStale(s, g.jsonOut)
 	nudgeSkillsIfStale()
 	return s, nil
 }
