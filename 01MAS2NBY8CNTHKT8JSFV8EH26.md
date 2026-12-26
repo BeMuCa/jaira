@@ -23,7 +23,9 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T11:44:31Z
+updated-at: 2026-12-26T11:45:18Z
+assignee: Sascha
+updated-by: Sascha
 ---
 
 # Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt
