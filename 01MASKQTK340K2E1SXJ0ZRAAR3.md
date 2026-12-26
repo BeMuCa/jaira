@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:57:21Z
+updated-at: 2026-12-26T17:57:31Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1124295
@@ -34,8 +34,8 @@ back-from: review
 back-by: lane
 back-count: 1
 review-gaps: "Runde 4 (fix-now): nichts zu entfernen"
-hunt-verdict: "pass: bughunt done at f25a5293e, 1 change (edge, kein Blocker, Notiz fuer Review und Person), 0 pre-existing"
-test-verdict: "pass: core/phone, core/web (-race), internal/cli Web|Command|Doc, wintrap, role und 157 Seitentests gruen; DoD 1-4 und 6 im Baum geprueft; Browserlauf mit virtuellem Face ID 21/21, darin verlorene Antwort, wiederholter Versand, zwei Tabs; ganze Suite: noch nicht gelaufen; DoD 5 (iPhone) fuer die Person"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 5"
+test-verdict: "pass: core/phone, core/web, wintrap, role und 157 Seitentests gruen (internal/cli Web|Command|Doc in Runde 1, Go-Code seitdem gleich); Browserlauf mit virtuellem Face ID 24/24, darin beide fix-now; ganze Suite: noch nicht gelaufen; DoD 5 (iPhone) fuer die Person"
 review-verdict: "accept: DoD 1-4 and 6 hold in code and tests, no blocker; two small edges go back once as fix-now; DoD 5 is the person's"
 review-round: 4
 review-verdict-gaps: |-
