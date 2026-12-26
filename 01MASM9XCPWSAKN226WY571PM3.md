@@ -1,7 +1,7 @@
 ---
 id: 01MASM9XCPWSAKN226WY571PM3
 title: "Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,11 +20,14 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:07:39Z
+updated-at: 2026-12-26T17:07:42Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-26T16:53:49Z
-executed-by: opus-5-6 medium
+executed-by: opus-5-6 low
+outcome-what: "The board's head shows Notifications n and Chat n (Nn Cn when narrow) instead of @ n. Showing the Notifications tab marks the shown ones as read, opening a conversation marks that person's messages; the entries stay until x. Read keys are kept in inbox.json of the clone. The notification list is in sections by kind with counts, 'new' on unseen rows, and unread numbers beside the people in Chat."
+outcome-why: "The single @ n did not say whether a notification or a chat had come, never went down after looking, and the list mixed all kinds in two blocks."
+outcome-resolves: "Counters apart and by name: TestTheHeadCountsNotificationsAndChatApart. Drops on opening, survives a restart, rises again: TestOpeningTheNotificationsLowersTheirCounterOnly, TestOpeningAConversationLowersTheChatCounterByItsMessages. Sections: TestTheNotificationListIsInSectionsByKind. Checked: two writers, a failed write (warning, stays unread), unknown kind, several names of one person. Open for a person: item 8."
 ---
 
 # Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert
@@ -70,3 +73,4 @@ executed-by: opus-5-6 medium
 - **2026-12-26 16:55 · Berk** — decisions (worker): (1) messages stay listed in the Notifications tab as a section of their own, because x lives there and an unreadable message is visible nowhere else; they count only at Chat. (2) Conversation opened = enter on the person or enter on their message; the preview beside the people list does not count. (3) Read keys live in inbox.json (new field read) next to acked: same lock, shared by the worktrees of the clone. (4) An entry seen while Comms is open keeps its 'new' until Comms is opened again, or nobody could see what was new. (5) The 'new' on a card stays as it is: it goes when the ticket is opened.
 - **2026-12-26 17:07 · Berk** — per-person unread for 4PGXHM: Model.unreadFrom(slug) in internal/tui/inbox.go. An entry belongs to a person by the slug of the name it was sent under (sentBy), not by the canonical name: a person with two names has two refs, and opening one must not read the other's.
 - **2026-12-26 17:07 · Berk** — found, not changed: the notification cursor is an index, so an entry that arrives above it while Comms is open moves the selection to another row (as before this ticket).
+- **2026-12-26 17:07 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
