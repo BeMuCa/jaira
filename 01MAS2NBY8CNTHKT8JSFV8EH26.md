@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T13:15:27Z
+updated-at: 2026-12-26T13:16:04Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1561511
@@ -162,3 +162,5 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 - **2026-12-26 13:09 · Sascha** — waiting: review Runde 2 (frischer Agent im Herdr-Tab) since 13:09
 - **2026-12-26 13:15 · Sascha** — review: done at ec5a00e1b
 - **2026-12-26 13:15 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:16 · Sascha** — report: 'jaira journal' haelt fest, was geschah (Lane-Wechsel aller Rechner, gemergte PRs, Releases von selbst; der Teamlead ergaenzt eine Zeile), daneben eine Zusammenfassung mit hoechstens 120 Woertern; Rolle, ADR 0079, Doku, Release-Notiz; Branch feat/v8eh26 bis ec5a00e1b auf origin | signoff, context 342k of 1000k, cache warm 60 min | offen: Person nimmt ab (Schritte in review-check, keine Abnahmeseite gebaut, weil es nur Terminal-Schritte sind); ganze Suite: not run yet (core/role als ganzes Paket lief unter Last ins 10-Minuten-Limit, die betroffenen Tests daraus sind gruen); 1 Kante (abgelehntes Ticket steht als 'off the board'), 2 bekannte Grenzen; im ADR konnte die Quelle NBK613742 (I-PASS) nicht geoeffnet werden, das steht so darin; Folgeticket 469JKD (Steuerzeichen in 'jaira list')
+jaira: V8EH26 backlog -> signoff · branch: feat/v8eh26 · commits: 6f4c22aee..ec5a00e1b (4) · gates: ok · notes: 3 · verdict: accept, whole suite not run yet
