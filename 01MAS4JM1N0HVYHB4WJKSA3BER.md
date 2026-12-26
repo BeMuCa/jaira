@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:45:18Z
+updated-at: 2026-12-26T15:45:23Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -41,6 +41,7 @@ back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "Entfernt: keyWords (ein Aufrufer), die zweite Aufzaehlung der Nachrichtenarten in Mail.check. Gelassen: sonst nichts Doppeltes oder Ungenutztes gefunden (jede neue Funktion hat einen Aufrufer ausserhalb der Tests)."
+test-verdict: "pass: betroffene Tests gruen (inbox 61, refsync 139, cli 31, tui 29, gitref, people, wintrap, role; RC=0), DoD 1-11 am Baum geprueft. Mit echtem Binary auf einem Wegwerf-Board: Senden, Lesen, Suchen; kein Klartext in den Objekten des Remotes; Unbekannter/Passwort/4001 Zeichen/offline werden mit 3/3/2/3 abgelehnt und kein Ref bewegt sich; zwei gleichzeitige Sender kommen beide an; zweiter Rechner erst nach trust; gefaelschte Zeile ohne Text gezeigt. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
 ---
 
 # jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref
