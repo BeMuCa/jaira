@@ -1,0 +1,50 @@
+---
+id: 01MAS2NBY8CNTHKT8JSFV8EH26
+title: "Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt"
+status: backlog
+ready: false
+creator: Sascha
+goal: "Nach Stunden Pause steht der Stand sofort bereit: die Person und der Teamlead lesen ihn, statt dass der Teamlead alles neu zusammensucht."
+context: |-
+  Heute sucht der Teamlead nach einer Pause alles neu zusammen, wenn die Person fragt 'was hast du gemacht, wo stehst du?'.
+  Folge: Die Antwort dauert, kostet Tokens und faellt jedes Mal anders aus.
+  Ausloeser: Alex am 26.12.2026.
+  Was es schon gibt: Notizen und report:-Zeilen je Ticket, 'jaira resume', ~/.jaira/questions fuer offene Fragen, die Reports des Cockpits. Nirgends steht in einfachen Worten der Stand ueber alle Tickets.
+  Vorschlag, von Alex angenommen: ein Journal je Projekt.
+  - Fakten schreibt jaira selbst, ohne Modell: Lane-Wechsel, gemergter PR, Release.
+  - Der Teamlead ergaenzt eine Zeile, wenn etwas fertig, entschieden oder haengen geblieben ist, dazu 'jetzt' und 'als Naechstes'.
+  Ablage: auf dem Rechner unter ~/.jaira, nicht in git und nicht auf refs/jaira. Ein Board kann oeffentlich sein, das Journal ist privat.
+  Vor dem Bauen klaeren: Woher kommen Wechsel, die ein anderer Rechner geschrieben hat? jaira speichert keine Zeit je Lane-Wechsel.
+definition-of-done: "Ein Befehl schreibt eine Zeile mit Zeit, Art (fertig, entschieden, haengt, jetzt, als Naechstes) und Ticketnummer ins Journal des Projekts; alle Worktrees eines Repositorys teilen sich eines; Test"
+tags:
+  - roles
+  - cli
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-26T11:44:31Z
+updated-at: 2026-12-26T11:44:31Z
+---
+
+# Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt
+
+## Definition of Done
+
+- [ ] Ein Befehl schreibt eine Zeile mit Zeit, Art (fertig, entschieden, haengt, jetzt, als Naechstes) und Ticketnummer ins Journal des Projekts; alle Worktrees eines Repositorys teilen sich eines; Test
+- [ ] Ein Befehl liest das Journal seit einem Zeitpunkt, als Text und mit --json; Test
+- [ ] Lane-Wechsel, gemergte PRs und Releases stehen ohne Zutun eines Modells darin; Test (decision Alex 2026-12-26)
+- [ ] Das Journal liegt nur unter ~/.jaira, nie in git oder auf einem Ref; Test (decision Alex 2026-12-26)
+- [ ] Rolle jaira-teamlead: schreibt die Zeile nach jedem Schritt; auf die Frage nach dem Stand liest sie zuerst das Journal und prueft nur nach, was sich geaendert haben kann
+- [ ] Release-Notiz unter core/release/notes/<ID>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
