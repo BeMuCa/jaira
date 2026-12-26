@@ -1,7 +1,7 @@
 ---
 id: 01MASKQTK340K2E1SXJ0ZRAAR3
 title: "jaira web: ein Ticket vom Handy oder ueber Tailscale anlegen, mit Face ID unterschrieben"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Alex legt unterwegs am iPhone ein Ticket an, ohne Terminal und ohne den Teamlead."
@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:36:01Z
+updated-at: 2026-12-26T17:36:05Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3655125
@@ -29,8 +29,8 @@ outcome-what: "Neuer Weg POST /api/changes: ein registriertes Handy legt ein Tic
 outcome-why: "Ueber --allow-host las die Seite nur; unterwegs konnte Alex kein Ticket schreiben. Jede Aenderung zaehlt einmal: ihre Nummer bleibt einen Tag auf der Platte, so macht ein verlorener oder vom Browser wiederholter Versand kein zweites Ticket."
 outcome-resolves: "Alex legt am iPhone unter Board, New ticket ein Ticket an, ohne Terminal, Teamlead oder Cockpit. Beide Critique-Punkte behoben."
 review-summary: none
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "Entfernt: isAsked, die Exporte normalCode und Access. Gelassen: begin in core/phone/change.go raeumt aehnlich auf wie SubmitAsk in ask.go, aber mit anderen Fristen und Antworten; die Sitzungslogik von WaitingPage ist nach entities/phone gezogen statt verdoppelt."
@@ -78,3 +78,4 @@ core/web/phone.go:18 errPhoneOnly sagt 'decides about tickets', der Pfad schreib
 - **2026-12-26 17:35 · Sascha** — bughunt: change: blocker: core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte:46 (the $effect that keeps the draft), triggered from :61 - class: two tabs of one project share one localStorage key and the last one to touch its own copy wins, without looking at what is stored, so typed text is lost; example: tab B has an empty New ticket open, tab A types a ticket, B is looked at again: load() assigns draft.ticket anew, the effect runs, keptAs is undefined and removeItem deletes A's draft; A is reloaded or dropped by the phone: the form is empty. By reading only, same cause: a tab still holding a draft another tab already sent stores it again under the used number; ran: jaira web on loopback, headless Chromium, two tabs, visibilitychange dispatched in B: kept 'typed in A' before, nothing after, A's title '' after reload
 - **2026-12-26 17:35 · Sascha** — hunt report: 1 finding, 1 change (blocker), as a note on ZRAAR3 | read whole: core/phone, core/web/{phone,write,web,log}.go, internal/cli/{web,web_write}.go, ui entities/phone, features/write-ticket, shared/api/http.ts; read as a diff or in part: pages/waiting, pages/review, internal/cli/web_phone.go, docs; not read: the built ui/dist bundle, the other core/web files | not checked: a real iPhone/Safari, Windows file locking; no test suite run; the hunter had seen the whole ticket (jaira show) before the skill said not to, so its eyes were not fully fresh
 - **2026-12-26 17:35 · Sascha** — bughunt: done at 7a20222b0 - 1 finding (1 change, 0 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/phone/change.go core/phone/change_test.go core/phone/phonetest/phonetest.go core/phone/verify.go core/release/notes/ZRAAR3.md core/web/change_test.go core/web/phone.go core/web/ui/dist/assets/index-BDU8-Ihz.js core/web/ui/dist/assets/index-DiyujzHh.js core/web/ui/dist/assets/index-i-SIY02l.js core/web/ui/dist/index.html core/web/ui/src/entities/phone/api/phone.ts core/web/ui/src/entities/phone/index.ts core/web/ui/src/entities/phone/model/passkey.test.ts core/web/ui/src/entities/phone/model/passkey.ts core/web/ui/src/entities/phone/model/phone.svelte.ts core/web/ui/src/entities/phone/model/types.ts core/web/ui/src/features/write-ticket/api/write.ts core/web/ui/src/features/write-ticket/model/draft.test.ts core/web/ui/src/features/write-ticket/model/draft.ts core/web/ui/src/features/write-ticket/model/types.ts core/web/ui/src/features/write-ticket/model/writer.svelte.ts core/web/ui/src/features/write-ticket/ui/AssigneeSelect.svelte core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte core/web/ui/src/features/write-ticket/ui/UnlockButton.svelte core/web/ui/src/pages/waiting/api/phone.ts core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/decide.test.ts core/web/ui/src/pages/waiting/model/decide.ts core/web/ui/src/pages/waiting/model/message.test.ts core/web/ui/src/pages/waiting/ui/DecideForm.svelte core/web/ui/src/pages/waiting/ui/PhoneBar.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/ui/src/shared/api/http.ts core/web/ui/src/shared/api/index.ts core/web/web.go core/web/web_test.go core/web/write.go docs/COMMANDS.md docs/PHONE.md internal/cli/web.go
+- **2026-12-26 17:36 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
