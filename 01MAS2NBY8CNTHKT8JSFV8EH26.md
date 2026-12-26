@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:14:54Z
+updated-at: 2026-12-26T12:15:00Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -32,10 +32,7 @@ executed-by: opus-5-6 medium
 outcome-what: "Neuer Befehl 'jaira journal' (add, summary, summary write, sync): ein privates Journal je Repository unter ~/.jaira. Lane-Wechsel liest jaira aus den Commit-Ketten der Ticket-Refs, gemergte PRs und Releases aus gh/glab, beides auch im Hintergrund. Daneben eine kurze Zusammenfassung mit fester Form und hoechstens 120 Woertern. Rolle jaira-teamlead, README, COMMANDS, ADR 0079, Release-Notiz."
 outcome-why: "Nach Stunden Pause musste der Teamlead alles neu zusammensuchen: langsam, teuer, jedes Mal anders."
 outcome-resolves: "Der Stand steht sofort bereit: 'jaira journal summary' zeigt die Zusammenfassung und nur, was seither geschah."
-review-summary: |-
-  internal/cli/journal.go handlesOf does the job of knownHandles in internal/cli/pr.go a second time - let knownHandles build on it and drop the slow lookup per handle
-  core/journal/journal.go key() has one caller, factKey(), and both carry a rule per kind - make it one function
-  internal/cli/journal.go the --background flag is held in a variable called quiet - call it background
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
