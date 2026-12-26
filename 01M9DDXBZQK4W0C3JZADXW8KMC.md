@@ -24,7 +24,7 @@ commits:
   - 1cbe3e3c907f4d8622d2d186632af4533b16bce5
   - 45b392cfbe8c14ca6e279afb376cba7f4c491dcd
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:43:42Z
+updated-at: 2026-12-26T17:43:44Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -41,6 +41,14 @@ back-from: testing
 back-by: lane
 back-count: 3
 question: ""
+review-check: |-
+  1. In the worktree of feat/xw8kmc: go build -o /tmp/jaira-xw8 ./cmd/jaira
+  2. Throwaway board: mkdir -p /tmp/xw8/home && cd /tmp/xw8 && git init -q --bare r.git && git clone -q r.git repo && cd repo && git config user.name testgit && git config user.email t@example.test
+  3. In that folder: export HOME=/tmp/xw8/home; unset JAIRA_SESSION_ID CLAUDECODE CLAUDE_SESSION_ID JAIRA_USER; /tmp/jaira-xw8 init. It asks 'What should jaira call you?' with [testgit] offered. Type a name, press Enter.
+  4. /tmp/jaira-xw8 board opens cleanly and asks nothing (q, then y closes it). /tmp/jaira-xw8 people shows your name with 'also testgit'.
+  5. To see the question before the board: rm /tmp/xw8/home/.jaira/name, git config user.name other, then /tmp/jaira-xw8 board.
+  6. Page: rm /tmp/xw8/home/.jaira/name, git config user.name third, then /tmp/jaira-xw8 web. The question stands above the page and goes away after Save.
+  Limit to judge: people without a usable git user.name (none, or one with comma or colon like 'Doe, Jane') do not get their chosen name shown to others. It holds on their computer only, and jaira says so.
 ---
 
 # Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen
