@@ -24,7 +24,7 @@ commits:
   - 1cbe3e3c907f4d8622d2d186632af4533b16bce5
   - 45b392cfbe8c14ca6e279afb376cba7f4c491dcd
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:43:10Z
+updated-at: 2026-12-26T17:43:40Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -34,7 +34,7 @@ outcome-why: "Bisher war der Name git user.name, bis jemand von Hand einen Alias
 outcome-resolves: "Alle Punkte ausser den zwei 'seen by a person'. Grenze: ohne brauchbaren git user.name (keiner, oder mit Komma/Doppelpunkt) gilt der Name nur auf diesem Rechner; jaira sagt es."
 review-summary: none
 review-gaps: "removed Storable, unseen and the login-name alias"
-test-verdict: "fail: see hunt"
+test-verdict: "pass with limits: people, identity, web, inbox, release, tui green on 37e760ff8, people and identity plus the 12 name/people tests of internal/cli green on 45b392cfb; prompt seen in tmux, jaira web by curl; the full internal/cli run is not finished; no browser here; both 'seen by a person' items open"
 hunt-verdict: "fail: 3 blockers at 1cbe3e3c9, all from cleaning git names (Storable) and the login name as alias"
 round: 4
 back-from: testing
