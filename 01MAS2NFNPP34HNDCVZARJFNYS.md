@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:33:23Z
+updated-at: 2026-12-26T18:37:44Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2344349
@@ -30,7 +30,7 @@ executed-by: opus-5-6 medium
 outcome-what: "The Overview starts with a Summary: now, since you were away, waiting for you, next. jaira web reads it from the journal, the board and the question files, answers it only to an unlocked page and names what it could not read."
 outcome-why: After hours away the state had to be pieced together from raw lists that only a running cockpit fills.
 outcome-resolves: "One look at the first tab answers where the project stands, with no session on the computer."
-review-summary: none
+review-summary: "The Overview on the phone opens with a new first tab, Summary, in four parts: what runs now, what happened since the last visit (3 to 7 lines, new ones marked), what waits for the person, and what comes next. jaira web builds it on the computer from the private journal, the tickets and the question files, so no Claude Code session has to run; it answers only a page unlocked with Face ID, and names each source it could not read while still showing the rest. The browser remembers per project how many journal lines were seen; 30 minutes away start a new visit. jaira web now also asks GitHub or GitLab for merges and releases itself, and background children are waited for, so none stays as a zombie."
 review-gaps: "took four exports back that nothing outside model/summary.ts uses; left sameDir beside the unexported one in core/milestone/write.go:328 (three lines, another package) and the claim check beside claimLive in internal/tui/snake.go (it needs the board's own state)"
 test-verdict: "pass: at 39ad1297a race tests of internal/cli (web, phone, journal part), core/web, core/journal, core/phone green, page tests green, vet for Linux and Windows clean, shipped list complete; DoD 1-4 and 6-9 checked in the tree; page run in Chromium against the real server with a software passkey: first visit, return after a pause, slow ticket list, server error, Lock; a damaged lane, summary, journal and question file are named and hide nothing else; the change writes only the browser's own visit mark; whole suite: not run yet; DoD 5 is left for the person"
 hunt-verdict: "pass: bughunt done at 39ad1297a, 1 change (no blocker: a setup remark about lanes is worded as if tickets were missing; note for the review and the person), 0 pre-existing; the four findings of the first hunt are fixed"
