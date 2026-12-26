@@ -1,7 +1,7 @@
 ---
 id: 01MASEFDQZRCJCBXKDJTN5VFPB
 title: "jaira web: am Handy zwischen Wischen und Akkordeon umschalten"
-status: optimize
+status: testing
 ready: true
 creator: Sascha
 goal: "Am grossen iPhone sieht man auf Wunsch alle Lanes untereinander und klappt auf, was man braucht."
@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:07:35Z
+updated-at: 2026-12-26T16:07:42Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -68,3 +68,4 @@ review-gaps: "none removed; searched for a storage, media-query or toggle helper
 - **2026-12-26 16:07 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:07 · Sascha** — critique: read the whole diff, no finding. Left alone: a controlled button instead of the native details EpicList uses, because the toggle event of details also fires when the page opens it and would then be kept as the person's choice.
 - **2026-12-26 16:07 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:07 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
