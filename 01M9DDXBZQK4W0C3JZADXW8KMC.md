@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:20:28Z
+updated-at: 2026-12-26T17:20:34Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -47,7 +47,8 @@ executed-by: opus-5-6 medium
   proof: core/release/notes/XW8KMC.md
 - [x] Der Name gilt pro PC: er steht einmal in der globalen jaira-Ablage (~/.jaira) und gilt in jedem Repo auf diesem Rechner; ein zweites Repo fragt nicht noch einmal; Test
   proof: ~/.jaira/name, core/identity/name.go; TestTheNameIsAskedOncePerComputerAndHoldsEverywhere (zweites Repo)
-- [ ] Auch die Einrichtung im Terminal (jaira init und was dort zum Einrichten gehoert) fragt nach dem Namen, nach denselben Regeln: nur mit Terminal, git-Name als Vorschlag, hoechstens einmal pro PC; Test
+- [x] Auch die Einrichtung im Terminal (jaira init und was dort zum Einrichten gehoert) fragt nach dem Namen, nach denselben Regeln: nur mit Terminal, git-Name als Vorschlag, hoechstens einmal pro PC; Test
+  proof: internal/cli/tickets.go newInitCmd ruft askName; TestTheNameIsAskedOncePerComputerAndHoldsEverywhere, TestWhoIsNotAsked
 - [ ] Der gewaehlte Name ist der, unter dem die Person im jaira-Chat und in jaira people steht; Test
 - [ ] Eingaben: leer, Leerzeichen, Umlaute, Doppelpunkt/Komma/#, Steuerzeichen (Pfeiltasten), CRLF, Ctrl-D; ein unbrauchbarer Name wird abgelehnt und nie gespeichert; ein parametrisierter Test
 - [ ] Remote nicht erreichbar oder keins da: der Name wird trotzdem gespeichert und gilt; er kommt spaeter in die people-Liste; Test
