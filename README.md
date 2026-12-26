@@ -1227,7 +1227,7 @@ jaira tasks                emit the board as a task list
 jaira resolve <id>         settle the fields a merge could not resolve
 jaira projects             boards you have opened
 jaira projects add <path>  register a board (--scan searches two levels down)
-jaira whoami               the identity jaira acts as, and the state of this board
+jaira whoami               the identity jaira acts as, and the state of this board; --set <name> chooses your name on this computer
 jaira people               who is who: each person's jaira name and the names that mean them (alias, rename)
 jaira inbox                what was handed to you (tickets assigned or taken over, messages) and what the board asks of you; the board's i key shows it as Comms; --ack <key|id> or --all clears it
 jaira msg <person|id> <text>  a message into a person's inbox, or to the assignee of a ticket (needs the remote)

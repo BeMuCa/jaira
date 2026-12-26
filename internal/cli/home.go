@@ -19,6 +19,7 @@ import (
 // for something glanced at constantly — `jaira board` remains the direct route
 // and is documented as such.
 func runHome(cmd *cobra.Command) error {
+	askName(cmd, g.dir)
 	for {
 		// Anything under the working directory counts as a board worth offering
 		// even if it has never been opened, so a fresh clone shows up without
@@ -51,6 +52,7 @@ func openBoardAt(dir string) error {
 		return err
 	}
 	project.Remember(s.Root)
+	go publishName(s.Root)
 
 	m, err := tui.New(s)
 	if err != nil {

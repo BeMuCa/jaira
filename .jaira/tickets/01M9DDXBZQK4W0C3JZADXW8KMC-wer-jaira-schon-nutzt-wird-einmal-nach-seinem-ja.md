@@ -1,0 +1,89 @@
+---
+id: 01M9DDXBZQK4W0C3JZADXW8KMC
+title: "Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen"
+status: in-progress
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Jeder Mensch auf einem Board waehlt seinen jaira-Namen selbst, einmal, ohne die people-Liste von Hand zu pflegen."
+context: |-
+  Heute fragt jaira niemanden nach seinem Namen. Der Name ist git user.name, ausser jemand hat dich mit 'jaira people alias' eingetragen.
+  Folgt auf DVPAPE (abgelegt 23.11., Release 0.6.6). Es hat nur die people-Liste auf refs/jaira/people geliefert, dazu 'jaira people alias/rename' und 'jaira whoami' (core/identity/identity.go Current).
+  Drei DoD-Punkte von DVPAPE wurden fallengelassen: Abfrage beim ersten Start, lokale nicht eingecheckte Einstellung, Abfrage in jaira web.
+  Auf diesem Board hat Sascha am 24.11. mit seinen Befehlen 'Berk: BeMuCa, berkc' angelegt (Commits 244a87c1b bis f35141c1b). Berk selbst hat das nie gewaehlt.
+  Berk am 09.12.: 'wir sollten das umsetzen damit das ticket fertig ist'.
+  Agenten laufen ohne Terminal: sie duerfen nie gefragt werden und nie haengen bleiben.
+definition-of-done: "Startet ein Mensch jaira interaktiv (TUI, Terminal) und steht seine git-Identitaet in keinem people-Eintrag, fragt jaira einmal nach dem Namen, mit dem git-Namen als Vorschlag"
+tags:
+  - cli
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-09T12:54:33Z
+updated-at: 2026-12-26T17:21:28Z
+updated-by: Berk
+claimed-by: XW8KMC-worker
+claimed-at: 2026-12-26T16:55:05Z
+executed-by: opus-5-6 medium
+---
+
+# Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen
+
+## Definition of Done
+
+- [x] Startet ein Mensch jaira interaktiv (TUI, Terminal) und steht seine git-Identitaet in keinem people-Eintrag, fragt jaira einmal nach dem Namen, mit dem git-Namen als Vorschlag
+  proof: internal/cli/name.go askName, gerufen in board.go, home.go, tickets.go; TestTheNameIsAskedOncePerComputerAndHoldsEverywhere, in tmux vor jaira board gesehen
+- [x] Ohne Terminal, mit --json oder mit JAIRA_SESSION_ID fragt jaira nie und wartet nie auf Eingabe
+  proof: internal/cli/name.go askName/forAgent; TestWhoIsNotAsked
+- [x] Die Antwort landet als Alias in refs/jaira/people; eine lokale, nicht eingecheckte Einstellung merkt sich, dass gefragt wurde, auch bei Ablehnung
+  proof: core/people Claim, core/identity/name.go SetMachineName; TestANoIsRemembered, TestTheNameIsAskedOncePerComputerAndHoldsEverywhere
+- [x] Ein Befehl setzt den eigenen Namen ohne Kenntnis der git-Identitaet (z. B. 'jaira whoami --set <name>')
+  proof: jaira whoami --set: internal/cli/name.go setOwnName; TestSettingTheNameNeedsNoRemote
+- [x] jaira web fragt einen Nutzer ohne Namen dasselbe
+  proof: core/web/web.go handleAskName/handleSetName, ChooseName.svelte; TestTheWebPageAsksOnce, laufender Server per curl geprueft
+- [x] Entschieden und notiert: alte Tickets werden umgeschrieben oder nur ueber den Alias unter dem neuen Namen gelesen
+  proof: Notiz decisions Punkt 2: nur ueber den Alias gelesen, nie umgeschrieben
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md
+  proof: core/release/notes/XW8KMC.md
+- [x] Der Name gilt pro PC: er steht einmal in der globalen jaira-Ablage (~/.jaira) und gilt in jedem Repo auf diesem Rechner; ein zweites Repo fragt nicht noch einmal; Test
+  proof: ~/.jaira/name, core/identity/name.go; TestTheNameIsAskedOncePerComputerAndHoldsEverywhere (zweites Repo)
+- [x] Auch die Einrichtung im Terminal (jaira init und was dort zum Einrichten gehoert) fragt nach dem Namen, nach denselben Regeln: nur mit Terminal, git-Name als Vorschlag, hoechstens einmal pro PC; Test
+  proof: internal/cli/tickets.go newInitCmd ruft askName; TestTheNameIsAskedOncePerComputerAndHoldsEverywhere, TestWhoIsNotAsked
+- [x] Der gewaehlte Name ist der, unter dem die Person im jaira-Chat und in jaira people steht; Test
+  proof: TestTheNameIsAskedOncePerComputerAndHoldsEverywhere: jaira people und Absender in jaira inbox
+- [x] Eingaben: leer, Leerzeichen, Umlaute, Doppelpunkt/Komma/#, Steuerzeichen (Pfeiltasten), CRLF, Ctrl-D; ein unbrauchbarer Name wird abgelehnt und nie gespeichert; ein parametrisierter Test
+  proof: core/people TestClaim; TestANoIsRemembered (CRLF, Ctrl-D)
+- [x] Remote nicht erreichbar oder keins da: der Name wird trotzdem gespeichert und gilt; er kommt spaeter in die people-Liste; Test
+  proof: TestSettingTheNameNeedsNoRemote
+- [x] Ein Name, der schon einer anderen Person gehoert, wird nie still uebernommen; Test
+  proof: TestANameOfSomebodyElseNeedsAYes, TestTheWebPageAsksOnce
+- [ ] seen by a person: jaira board im eigenen Terminal fragt einmal vor dem Board, das Board oeffnet danach sauber und fragt beim zweiten Start nicht mehr
+- [ ] seen by a person: jaira web zeigt die Namensfrage auf der Seite und sie verschwindet nach der Antwort
+
+## Options
+
+- [ ] brainstorm
+- [x] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] core/people: Claim, Steuerzeichen ablehnen
+- [x] core/identity: Name pro PC, Current/Aliases, Unnamed
+- [x] cli: Frage bei jaira/board/init, whoami --set, Nachtragen im Hintergrund
+- [x] jaira web: API und Formular, dist bauen
+- [x] Tests, Doku, Release-Notiz
+
+## Progress
+- **2026-12-26 16:52 · Berk** — Entscheidung der Person 2026-12-26: Name pro PC in der globalen jaira-Ablage; Abfrage beim ersten Start UND beim Einrichten im Terminal; derselbe Name steht im Chat. Soll in den naechsten Sammel-PR (Basis: chore/merge-done-2026-12-26b).
+- **2026-12-26 16:56 · Berk** — decisions (worker 2026-12-26), all open to disagreement:
+1. Der Name liegt in ~/.jaira/name (eine Zeile; Datei da = schon gefragt, nur Kommentar = abgelehnt). Nicht in settings.json: core/settings haengt ueber refsync an core/identity, das waere ein Import-Kreis.
+2. Alte Tickets werden NICHT umgeschrieben, nur ueber den Alias unter dem neuen Namen gelesen (wie core/people es schon tut).
+3. Gefragt wird bei jaira, jaira board und jaira init, als eine Zeile im Terminal vor der TUI. Nie bei --json, ohne Terminal, mit JAIRA_USER, JAIRA_SESSION_ID, CLAUDE_SESSION_ID oder CLAUDECODE.
+4. Enter nimmt den git-Namen, '-' oder Ctrl-D lehnt ab; beides wird gemerkt. Ctrl-C bricht ab und merkt nichts.
+5. In einem weiteren Repo landet der Name beim ersten Oeffnen des Boards im Hintergrund in refs/jaira/people - nur wenn er dort noch niemandem gehoert. So benennen sich zwei Rechner mit verschiedenen Namen nie endlos gegenseitig um.
+6. Gehoert der Name schon jemandem: am Terminal und in jaira web Rueckfrage 'bist du das?'; whoami --set lehnt mit exit 3 ab und nennt den Befehl.
+7. Nur der git user.name wird Alias, nie die E-Mail: das Remote kann oeffentlich sein.
+8. jaira web fragt auf der Seite, auch wenn ein Agent den Server gestartet hat: dort sitzt ein Mensch, und der Prozess wartet auf nichts. Ueber den Proxy (--allow-host) wird nicht gefragt.
+- **2026-12-26 16:56 · Berk** — worked: pre-process on opus-5-6 medium (by jaira move)

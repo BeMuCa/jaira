@@ -22,6 +22,8 @@ func newBoardCmd() *cobra.Command {
 				return err
 			}
 			project.Remember(s.Root)
+			askName(cmd, s.Root)
+			go publishName(s.Root)
 
 			m, err := tui.New(s)
 			if err != nil {

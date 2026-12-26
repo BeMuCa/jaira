@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/gitref"
@@ -193,5 +194,50 @@ func TestAnOfflineWriteIsRefused(t *testing.T) {
 	}
 	if r.sha != 0 {
 		t.Fatal("written although offline")
+	}
+}
+
+func TestClaim(t *testing.T) {
+	const file = "Berk: BeMuCa, b@example.test\nGrace: gh\n"
+	for _, c := range []struct {
+		what, name, git, email string
+		join                   bool
+		want                   string
+		changed                bool
+		err                    error
+	}{
+		{"a new person", "Ada", "ada-git", "ada@example.test", false, "Ada: ada-git", true, nil},
+		{"a new person under git's name", "ada", "ada", "", false, "ada:", true, nil},
+		{"an umlaut and a space", " Jörg Müller ", "jm", "", false, "Jörg Müller: jm", true, nil},
+		{"a git name the file cannot hold", "Jane", "Doe, Jane", "", false, "Jane:", true, nil},
+		{"no git name", "Ada", "", "", false, "Ada:", true, nil},
+		{"known by git name", "Berkan", "bemuca", "", false, "Berkan: b@example.test, BeMuCa, Berk", true, nil},
+		{"known by email", "Berkan", "other", "B@example.test", false, "Berkan: b@example.test, BeMuCa, Berk", true, nil},
+		{"known and unchanged", "Berk", "BeMuCa", "", false, "", false, nil},
+		{"somebody else's name", "gh", "ada-git", "", false, "", false, ErrTaken},
+		{"somebody else's name, joined", "Grace", "ada-git", "", true, "Grace: ada-git, gh", true, nil},
+		{"a listed person takes nobody's name by joining", "Grace", "BeMuCa", "", true, "", false, ErrTaken},
+		{"empty", "  ", "ada-git", "", false, "", false, ErrBadName},
+		{"colon", "a:b", "ada-git", "", false, "", false, ErrBadName},
+		{"comma", "a,b", "ada-git", "", false, "", false, ErrBadName},
+		{"comment", "#a", "ada-git", "", false, "", false, ErrBadName},
+		{"line break", "a\r\nb", "ada-git", "", false, "", false, ErrBadName},
+		{"arrow key", "a\x1b[D", "ada-git", "", false, "", false, ErrBadName},
+		{"not UTF-8", "a\xff", "ada-git", "", false, "", false, ErrBadName},
+	} {
+		t.Run(c.what, func(t *testing.T) {
+			l := Parse([]byte(file))
+			changed, err := l.Claim(c.name, c.git, c.email, c.join)
+			if !errors.Is(err, c.err) || err == nil && changed != c.changed {
+				t.Fatalf("Claim = %v, %v; want %v, %v", changed, err, c.changed, c.err)
+			}
+			got := string(l.Bytes())
+			if c.want == "" && got != string(Parse([]byte(file)).Bytes()) {
+				t.Fatalf("the list changed:\n%s", got)
+			}
+			if !strings.Contains(got, c.want+"\n") {
+				t.Fatalf("no line %q in\n%s", c.want, got)
+			}
+		})
 	}
 }

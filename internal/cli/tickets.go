@@ -152,6 +152,7 @@ on this machine and keeps its .gitignore exactly as it is: it stays shared.`,
 			case shared:
 				fmt.Fprintf(cmd.OutOrStdout(), "\nThis board is shared: it is already in git, so it was not made private.\n")
 			}
+			askName(cmd, s.Root)
 			return nil
 		},
 	}

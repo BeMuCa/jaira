@@ -240,6 +240,12 @@ type Server struct {
 	AllowHost string
 	// Phones are the phones that may decide under AllowHost; nil for none.
 	Phones *phone.Store
+	// AskName says whether the person this command runs as should be asked what
+	// jaira calls them, and the name to offer. SetName takes the answer, ""
+	// for a no; a name of somebody else is ErrConflict unless join is set.
+	// Both nil: nobody is asked.
+	AskName func() (suggested string, ask bool)
+	SetName func(name string, join bool) error
 	// Log records every error answer, failed fetch or push, and panic, with
 	// its time and cause. nil records nothing.
 	Log *log.Logger
@@ -347,6 +353,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/epics/{name}/tickets/{id}", s.handleUnassign)
 	mux.HandleFunc("POST /api/epics/{name}/close", s.handleClose)
 	mux.HandleFunc("POST /api/epics/{name}/reopen", s.handleReopen)
+	mux.HandleFunc("GET /api/name", s.handleAskName)
+	mux.HandleFunc("POST /api/name", s.handleSetName)
 	mux.HandleFunc("GET /api/sync", s.handleSync)
 	mux.HandleFunc("GET /api/waiting", s.handleWaiting)
 	mux.HandleFunc("GET /api/phone", s.handlePhone)
@@ -603,6 +611,38 @@ func (s *Server) write(w http.ResponseWriter, err error) {
 		return
 	}
 	writeJSON(w, http.StatusOK, s.SyncState())
+}
+
+// handleAskName asks only on this computer: whoever reads through the proxy may
+// be somebody else, and could not answer.
+func (s *Server) handleAskName(w http.ResponseWriter, r *http.Request) {
+	var out struct {
+		Ask       bool   `json:"ask"`
+		Suggested string `json:"suggested"`
+	}
+	if s.AskName != nil && loopbackHost(r.Host) && !proxied(r) {
+		out.Suggested, out.Ask = s.AskName()
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleSetName(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name *string `json:"name"`
+		Join bool    `json:"join"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Name == nil || s.SetName == nil {
+		writeError(w, http.StatusBadRequest, fmt.Errorf(`want {"name": "<your name, empty for none>", "join": <true when the name is yours already>}`))
+		return
+	}
+	if err := s.SetName(*body.Name, body.Join); errors.Is(err, ErrConflict) {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "kind": "name-taken"})
+		return
+	} else if err != nil {
+		writeError(w, statusOf(err), err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (s *Server) handleSync(w http.ResponseWriter, _ *http.Request) {

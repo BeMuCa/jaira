@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { fetchProjects, projectIn, withProject, type Project, type Projects } from '@/entities/project';
+  import { ChooseName } from '@/features/choose-name';
   import { ReviewPage } from '@/pages/review';
   import { WaitingPage } from '@/pages/waiting';
   import { useProject } from '@/shared/api';
@@ -74,6 +75,7 @@
 
   <!-- 'jaira web' answers both addresses with this one build. -->
   {#if shown}
+    <ChooseName />
     {#if page === 'board'}<ReviewPage project={shown} />{:else}<WaitingPage project={shown} isOverview={page === 'overview'} oncounted={(c) => (counted = { ...c, at: Date.now() })} />{/if}
   {/if}
 </Frame>

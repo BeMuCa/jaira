@@ -26,9 +26,10 @@ import (
 // decides where they go. Keeping them in one command is also what keeps this
 // tool small; a second 'status' would be a second place to look for one answer.
 func newWhoamiCmd() *cobra.Command {
-	return &cobra.Command{
+	var set string
+	cmd := &cobra.Command{
 		Use:   "whoami",
-		Short: "Show the identity jaira acts as, and the state of this board",
+		Short: "Show the identity jaira acts as, and the state of this board; --set chooses your name",
 		Long: `Prints the name jaira attributes work to, followed by every other string it
 treats as the same person: git's user.email as well as user.name, plus anything
 listed in the alias file. With JAIRA_USER set, only that name and its names
@@ -40,6 +41,14 @@ far as the gates are concerned, and moving it will be refused. Add the name to
 the alias file rather than passing --force to every move — under JAIRA_USER,
 with 'jaira people alias'.
 
+--set <name> chooses the name jaira shows for you: on your tickets, in the chat
+and in 'jaira people'. It is kept once per computer, in ~/.jaira/name, and holds
+in every repository on it; the board's people list gets it too, with git's
+user.name as an alias, so tickets written before are shown under it without
+being rewritten. A name of somebody else is refused with exit 3. At a terminal,
+'jaira', 'jaira board' and 'jaira init' ask for it once where the people list
+does not know you; they never ask an agent, a script or under --json.
+
 Inside a board it also prints where tickets go: the remote this board uses and
 where that name came from, the remotes this repository actually has, whether
 tickets travel on refs or stay as files, and how many tickets exist on this disk
@@ -47,6 +56,9 @@ only. A board that has quietly stopped carrying tickets on refs says so here,
 before a ticket is written rather than after.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if cmd.Flags().Changed("set") {
+				return setOwnName(cmd, set)
+			}
 			me := identity()
 			aliases := coreidentity.Aliases(g.dir)
 			path := coreidentity.AliasesPath()
@@ -59,6 +71,7 @@ before a ticket is written rather than after.`,
 				payload := map[string]any{
 					"identity": me, "aliases": aliases, "alias_file": path,
 					"alias_file_read": !coreidentity.ByEnv(),
+					"name":            coreidentity.MachineName(), "name_file": coreidentity.NamePath(),
 				}
 				if st != nil {
 					payload["board"] = st.Root
@@ -92,6 +105,9 @@ before a ticket is written rather than after.`,
 				path += " (not read under JAIRA_USER)"
 			}
 			fmt.Fprintf(w, "Alias file:  %s\n", dash(path))
+			if name := coreidentity.MachineName(); name != "" {
+				fmt.Fprintf(w, "Chosen name: %s (%s)\n", name, coreidentity.NamePath())
+			}
 			if st == nil {
 				return nil
 			}
@@ -114,6 +130,8 @@ before a ticket is written rather than after.`,
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&set, "set", "", "the name jaira shows for you on every board of this computer")
+	return cmd
 }
 
 // boardGit is the git side of this board, gathered in one place so the text and

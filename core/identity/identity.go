@@ -16,8 +16,9 @@ import (
 
 // Current determines who is acting: the jaira name the board's people list
 // gives this person, found by git's user.name or user.email. A person the list
-// does not know acts under git's configured name, so tickets are attributed
-// the same way commits are. dir scopes the git lookup to a particular
+// does not know acts under the name chosen on this computer (MachineName), and
+// without one under git's configured name, so tickets are attributed the same
+// way commits are. dir scopes the git lookup to a particular
 // repository.
 func Current(dir string) string {
 	return currentIn(People(dir), raw(dir), gitConfig(dir, "user.email"))
@@ -29,14 +30,26 @@ func Current(dir string) string {
 // JAIRA_USER, when set, is the only name looked up: it says who is acting on
 // purpose, and git's email belongs to whoever configured this checkout — a
 // second agent or a teammate borrowing it must not become that person.
+//
+// The list wins over the name chosen on this computer wherever it knows both,
+// so 'jaira people rename' reaches everybody. A chosen name the list has never
+// heard of is one that has not travelled yet, and applies here already.
 func currentIn(list *people.List, raw, email string) string {
-	if p := list.Find(raw); p != nil {
-		return p.Name
-	}
-	if !ByEnv() {
-		if p := list.Find(email); p != nil {
+	p := list.Find(raw)
+	if ByEnv() {
+		if p != nil {
 			return p.Name
 		}
+		return raw
+	}
+	if p == nil {
+		p = list.Find(email)
+	}
+	if name := MachineName(); name != "" && (p == nil || list.Find(name) == nil) {
+		return list.Canonical(name)
+	}
+	if p != nil {
+		return p.Name
 	}
 	return raw
 }
@@ -144,15 +157,18 @@ func Slug(name string) string {
 // own tickets were not yours, which trained the habit of passing --force to
 // every move. $JAIRA_HOME relocates it, as it does the rest of the per-user
 // state.
-func AliasesPath() string {
+func AliasesPath() string { return userFile("identity") }
+
+// userFile is a file of the per-user jaira directory, or "" without a home.
+func userFile(name string) string {
 	if v := os.Getenv("JAIRA_HOME"); v != "" {
-		return filepath.Join(v, "identity")
+		return filepath.Join(v, name)
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(home, ".jaira", "identity")
+	return filepath.Join(home, ".jaira", name)
 }
 
 // Aliases lists every string that means "me", starting with Current(dir) so the
@@ -195,6 +211,15 @@ func Aliases(dir string) []string {
 		return out
 	}
 	add(email)
+	// The person the list knows by git, where the name chosen on this computer
+	// has not reached the list yet: their tickets are this person's.
+	known := rawName
+	if list.Find(known) == nil {
+		known = email
+	}
+	for _, n := range list.Names(known) {
+		add(n)
+	}
 	if p := AliasesPath(); p != "" {
 		if raw, err := os.ReadFile(p); err == nil {
 			for _, line := range strings.Split(string(raw), "\n") {

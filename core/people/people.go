@@ -28,6 +28,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Person is one human: the name jaira writes for them and every other name
@@ -244,6 +246,45 @@ func (l *List) Rename(old, to string) error {
 	return nil
 }
 
+// Claim makes name the jaira name of the person acting, whom git calls
+// gitName and email. Somebody the list knows by either is renamed; somebody it
+// does not know is added, with gitName as an alias. The email is only looked
+// up, never written: the list may travel on a public remote. A name of
+// somebody else is refused with ErrTaken, unless join says they are the same
+// person and gitName is one more name of theirs. Reports whether anything
+// changed.
+func (l *List) Claim(name, gitName, email string, join bool) (bool, error) {
+	name = strings.TrimSpace(name)
+	if err := check(name); err != nil {
+		return false, err
+	}
+	me := l.Find(gitName)
+	if me == nil {
+		me = l.Find(email)
+	}
+	if me != nil {
+		if me.Name == name {
+			return false, nil
+		}
+		return true, l.Rename(me.Name, name)
+	}
+	other := l.Find(name)
+	if other != nil && !join {
+		return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, name, other.Name)
+	}
+	if other == nil {
+		l.People = append(l.People, Person{Name: name})
+	}
+	if check(strings.TrimSpace(gitName)) != nil {
+		return other == nil, nil // "Doe, Jane" cannot stand in the file
+	}
+	added, err := l.Alias(name, gitName)
+	return added || other == nil, err
+}
+
+// Check says why name cannot be a jaira name, or nil.
+func Check(name string) error { return check(strings.TrimSpace(name)) }
+
 // check refuses a name the line format cannot carry.
 func check(name string) error {
 	switch {
@@ -253,6 +294,8 @@ func check(name string) error {
 		return fmt.Errorf("%w: %q carries a colon, a comma or a line break, which the people file splits on", ErrBadName, name)
 	case strings.HasPrefix(name, "#"):
 		return fmt.Errorf("%w: %q starts with #, which the people file reads as a comment", ErrBadName, name)
+	case strings.ContainsFunc(name, unicode.IsControl), !utf8.ValidString(name):
+		return fmt.Errorf("%w: %q carries a control character", ErrBadName, name)
 	}
 	return nil
 }
