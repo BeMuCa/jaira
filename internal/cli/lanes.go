@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"github.com/BeMuCa/jaira/core/board"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // writeConflictError classes an error from Export/Publish/Adopt as a gate
@@ -79,7 +81,7 @@ brought up to date after a jaira upgrade changed it.`,
 					return err
 				}
 			}
-			refreshAgentNote(cmd, s.Root)
+			refreshAgentNote(cmd, s)
 			w := cmd.OutOrStdout()
 			if g.jsonOut {
 				return emit(w, map[string]any{"id": l.ID, "path": dst})
@@ -124,7 +126,7 @@ that is what puts it on the board.`,
 				}
 				return err
 			}
-			refreshAgentNote(cmd, s.Root)
+			refreshAgentNote(cmd, s)
 			w := cmd.OutOrStdout()
 			if g.jsonOut {
 				return emit(w, map[string]any{"id": args[0], "path": dst, "after": after, "warnings": warnings})
@@ -173,6 +175,9 @@ lane that vanishes under a ticket would leave it in a lane nothing knows.`,
 			}
 			path, err := lane.Remove(s.Root, set, s, args[0])
 			if err != nil {
+				if errors.Is(err, lane.ErrNoNewTicketLane) {
+					return fail(ExitValidation, "last_new_ticket_lane", "%v", err)
+				}
 				if strings.Contains(err.Error(), "cannot be removed") {
 					return fail(ExitValidation, "lane_occupied", "%v", err)
 				}
@@ -181,7 +186,7 @@ lane that vanishes under a ticket would leave it in a lane nothing knows.`,
 				}
 				return err
 			}
-			refreshAgentNote(cmd, s.Root)
+			refreshAgentNote(cmd, s)
 			w := cmd.OutOrStdout()
 			if g.jsonOut {
 				return emit(w, map[string]any{"id": args[0], "path": path})
@@ -226,7 +231,7 @@ Moving past either end is a no-op, not an error.`,
 				}
 				return err
 			}
-			refreshAgentNote(cmd, s.Root)
+			refreshAgentNote(cmd, s)
 			w := cmd.OutOrStdout()
 			if g.jsonOut {
 				return emit(w, map[string]any{"id": args[0], "delta": delta})
@@ -463,12 +468,12 @@ looking empty.`,
 // Best-effort and quiet: a lane command's own success does not depend on an
 // agent file being writable, and a failure here is reported rather than turned
 // into a failed lane operation.
-func refreshAgentNote(cmd *cobra.Command, root string) {
-	lanes, err := lane.Load(root)
+func refreshAgentNote(cmd *cobra.Command, s *ticket.Store) {
+	lanes, err := lane.Load(s.Root)
 	if err != nil {
 		return
 	}
-	if _, err := board.AnnounceInAgentFiles(root, lanes.Facts()); err != nil {
+	if _, err := board.AnnounceInAgentFiles(s.WorkTree(), lanes.Facts()); err != nil {
 		fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: the lanes changed but the agent note could not be updated: %v\n", err)
 	}
 }

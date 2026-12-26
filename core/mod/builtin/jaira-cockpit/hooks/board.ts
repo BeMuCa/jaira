@@ -4,10 +4,12 @@
 // so it is the same in both dispatch modes and with Herdr tabs. register.tsx
 // runs the commands; this file only reads what they printed.
 
-import type { Tab } from './sessions.ts'
+import { carrierTab, type Tab } from './sessions.ts'
 
 export type Waiting = {
   id: string
+  // The board it is on; absent on the default board.
+  board?: string
   title: string
   // What the ticket is for, so a pane about it starts with the why.
   goal: string
@@ -25,10 +27,33 @@ export type Waiting = {
   // tick ('seen by a person: ...') and every other one; undefined where jaira
   // listed no items.
   dodOpen?: { person: number; other: number }
-  // Where Accept moves it: the ticket's next lane, when that lane is the
-  // board's terminal one (signoff -> done); null where the next lane is
-  // still work to do (human -> review), so a press never skips a review.
+  // Where Accept moves it: the ticket's next lane, terminal (signoff ->
+  // done) or not (script-approval -> build, human -> review: M5JSE9) - one
+  // step, so a press never skips a lane; null where jaira named none.
   acceptTo: string | null
+  // The approval lanes Accept passes through on its way to acceptTo, in
+  // order (6E52FW): where the next lane is one a person alone lets out of
+  // too (draft-approval -> voice-approval -> voice), one press approves them
+  // all, a move each, so every one gets its own approved entry and no gate
+  // is skipped. Empty where the next lane is no such lane.
+  acceptVia: string[]
+  // Whether acceptTo is the board's terminal lane: only there does Accept
+  // end the work - a pull request, the signoff hold - and does a question
+  // stop being what the ticket waits for.
+  acceptEnds: boolean
+  // The board's lanes where a person only answers a question: a ticket that
+  // comes back from there was not up for acceptance (turnOf).
+  questionLanes: string[]
+  // Whether an agent works acceptTo: only there does Accept hand the ticket
+  // to a worker. Not where the work ends, a person answers, or no one works.
+  acceptWakes: boolean
+  // Accept puts it into a lane nobody works by itself (todo): someone has to
+  // take it on from there.
+  acceptIdle?: boolean
+  // Where Give back moves it: the lane that does the work before the
+  // person's lane it sits in (backLaneOf) - in-progress on the shipped
+  // board, build before draft-approval on a video board (PGXJG0).
+  backTo: string
   // Whose it is; '' for nobody's.
   assignee: string
   // The review's findings, one per line: its blocker lines, and every other
@@ -50,6 +75,12 @@ export type Counts = { worker: number; review: number; person: number }
 
 export type Lane = {
   id: string; agentic: boolean; terminal?: boolean; context: string; human_exit?: boolean; requires_question?: boolean
+  // The lane a person must have approved the ticket out of before it enters
+  // this one; '' or absent for none (6E52FW).
+  requires_approval?: string
+  // Where a loop lane sends work back (critique, optimize, testing); null
+  // for any other lane, absent from a jaira before PGXJG0.
+  rejects_to?: string[] | null
   verdicts?: { accept?: string[]; send_back?: string[] }
 }
 export type VerdictWay = 'accept' | 'sendBack' | 'other'
@@ -61,6 +92,9 @@ type Ticket = {
   dod_complete?: boolean
   dod_items?: Item[]
   next_lane?: string
+  // next_lane and every lane after it on this ticket's own path; absent from
+  // a jaira before J5PZMF.
+  next_lanes?: string[]
   question?: string
   assignee?: string
   // verdict_gaps: review-gaps as the review left them beside its verdict,
@@ -70,6 +104,10 @@ type Ticket = {
   // absent: unknown, a verdict from before jaira counted rounds).
   round?: number
   review_round?: number
+  updated_at?: string
+  // The tickets it waits for, by id or handle.
+  blocked_by?: string[]
+  after_done_items?: Item[]
 }
 
 export function parse<T>(json: string): T | undefined {
@@ -94,6 +132,30 @@ export function isPersons(lane: Lane): boolean {
   return lane.human_exit === true || lane.requires_question === true
 }
 
+// A person's lane that takes a ticket only for an answer, never for acceptance.
+const isQuestionLane = (lane: Lane) => isPersons(lane) && lane.human_exit !== true && (lane.requires_question === true || lane.id === 'human')
+
+// Where Give back sends a ticket out of the person's lane `from`: walking
+// back along the board, the first lane an agent works that is neither fresh
+// (the review judges, it does not do the work) nor a person's - and where
+// that is a loop lane, the first lane it sends work back to that an agent
+// works on this board (a rejects_to naming a missing or a person's lane is
+// passed by; none left: the loop lane itself). The shipped board:
+// signoff <- review (fresh) <- human <- testing -> in-progress. A video
+// board: draft-approval <- build. A jaira that lists no rejects_to cannot
+// tell a loop lane from the work's: there, and where the walk finds
+// nothing, in-progress as before.
+export function backLaneOf(lanes: readonly Lane[], from: string): string {
+  if (!lanes.some(l => l.rejects_to !== undefined)) return 'in-progress'
+  const works = (l: Lane | undefined) => l !== undefined && l.agentic && l.context !== 'fresh' && !isPersons(l)
+  for (let i = lanes.findIndex(l => l.id === from) - 1; i >= 0; i--) {
+    const l = lanes[i]!
+    if (!works(l)) continue
+    return (l.rejects_to ?? []).find(to => works(lanes.find(x => x.id === to))) ?? l.id
+  }
+  return 'in-progress'
+}
+
 // The boards `jaira boards --json` names besides today's, whose tickets the
 // band reads with --board. Today's board is read without it, so a jaira
 // that knows no boards still shows that one.
@@ -101,6 +163,29 @@ export function otherBoardsOf(boardsJson: string): string[] {
   const boards = parse<{ boards?: { name?: string }[] }>(withoutWarnings(boardsJson))?.boards ?? []
   return boards.map(b => (b.name ?? '').trim()).filter(n => n !== '' && n !== 'default')
 }
+
+// One board as jaira printed it: its lanes, its tickets and, where asked for,
+// `next --all` ('' elsewhere). name is absent on the default board.
+export type Board = { name?: string; lanes: string; list: string; next: string }
+// A board that could not be read, and what jaira said.
+export type Missing = { name: string; why: string }
+export type Boards = { boards: Board[]; missing: Missing[] }
+
+// Why a jaira command failed, off what it printed without its warnings: the
+// error --json gives, else the text itself, in one line.
+export function errorOf(said: string): { message: string; reason?: string } {
+  const text = withoutWarnings(said)
+  const error = parse<{ error?: { message?: string; reason?: string } } | null>(text)?.error
+  return { message: oneLine(error?.message ?? text).slice(0, 200), ...(error?.reason === undefined ? {} : { reason: error.reason }) }
+}
+
+// What picks a board in a jaira command: nothing for the default one, so a
+// jaira that knows no boards still reads that.
+export const boardArgs = (name: string | undefined): string[] => (name === undefined ? [] : ['--board', name])
+
+// A ticket's lane, or handle, with its board behind it where that is not the
+// default one.
+export const withBoard = (what: string, board: string | undefined): string => (board === undefined ? what : `${what} (${board})`)
 
 export type Agent = { description: string; name?: string; status: string }
 
@@ -111,6 +196,86 @@ export const WORKING = new Set(['pending', 'running', 'waiting'])
 // A Herdr tab whose agent is in its turn: at work, or held at an approval
 // dialog (`blocked`) that ends only when a person answers it.
 export const IN_TURN = new Set(['working', 'blocked'])
+
+// The tickets of `jaira next --all` that waited for `id`: what its Accept made
+// startable. next lists only those that wait for nothing more. One in a
+// person's lane is the person's, not a start. undefined: unreadable.
+export function unblockedBy(nextJson: string, lanesJson: string, id: string): string[] | undefined {
+  const tickets = parse<{ tickets: Ticket[] | null }>(nextJson)
+  if (tickets === undefined) return undefined
+  const persons = new Set((parse<{ lanes: Lane[] }>(lanesJson)?.lanes ?? []).filter(isPersons).map(l => l.id))
+  return (tickets.tickets ?? []).filter(x => !persons.has(x.status) && (x.blocked_by ?? []).some(b => b.slice(-6).toUpperCase() === id)).map(x => x.handle)
+}
+
+// The after-done items still open on a ticket, from `jaira show --json`.
+export function owedOf(showJson: string): string[] {
+  return (parse<Ticket>(showJson)?.after_done_items ?? []).filter(isOpen).map(i => oneLine(i.text))
+}
+
+// What a ticket itself waits for, whatever is written about it: the question
+// set on it, or the person whose lane it sits in. lanes: what `jaira lanes`
+// printed for each board; a lane none of them knows is judged by its name.
+export type Asks = { question: string; lane?: string }
+export function asksOfTicket(showJson: string, lanes: readonly string[]): Asks | undefined {
+  const x = parse<Ticket>(showJson)
+  if (x === undefined) return undefined
+  const known = lanes.flatMap(l => parse<{ lanes: Lane[] }>(l)?.lanes ?? []).find(l => l.id === x.status)
+  const isTheirs = known === undefined ? PERSON_LANES.has(x.status) : isPersons(known)
+  return { question: oneLine(x.question), ...(isTheirs ? { lane: x.status } : {}) }
+}
+
+// Whether an assignee is this person (`me`, their names) or nobody; without
+// `me` everybody's counts.
+const mineOr = (me?: readonly string[]) => {
+  const names = new Set((me ?? []).map(n => n.toLowerCase()))
+  return (assignee: string | undefined) => {
+    const who = (assignee ?? '').trim().toLowerCase()
+    return me === undefined || who === '' || names.has(who)
+  }
+}
+
+// The tickets with a question set, of this person or nobody's.
+export function questionsOf(listJson: string, me?: readonly string[]): { id: string; question: string }[] {
+  const isMine = mineOr(me)
+  return (parse<{ tickets: Ticket[] }>(listJson)?.tickets ?? [])
+    .filter(x => oneLine(x.question) !== '' && isMine(x.assignee))
+    .map(x => ({ id: x.handle, question: oneLine(x.question) }))
+}
+
+// How long a worker may stand still before the teamlead hears of it.
+export const STALLED_MS = 20 * 60_000
+
+export type Stalled = { id: string; lane: string; status: string; since: number }
+
+// The tickets whose worker stands still: in a lane an agent works, the
+// worker's tab open and not working, no other tab of the ticket at work - a
+// fresh review runs in its own while the worker waits - and neither the
+// ticket nor the worker heard of for STALLED_MS. since is the last sign of
+// either; answeredAt says when the ticket's worker last ended a turn. A tab
+// without a status says nothing, and a ticket with a question is told of by that.
+export function stalledOf(lanesJson: string, listJson: string, tabs: readonly Tab[], now: number, answeredAt: (id: string) => number | undefined): Stalled[] {
+  const lanes = new Map((parse<{ lanes: Lane[] }>(lanesJson)?.lanes ?? []).map(l => [l.id, l]))
+  const out: Stalled[] = []
+  for (const t of parse<{ tickets: Ticket[] }>(listJson)?.tickets ?? []) {
+    const lane = lanes.get(t.status)
+    if (lane === undefined || !lane.agentic || lane.terminal === true || isPersons(lane) || oneLine(t.question) !== '') continue
+    const own = tabs.filter(x => x.label.startsWith(`${t.handle}/`))
+    const status = carrierTab(own, t.handle)?.agent_status
+    if (status === undefined || own.some(x => x.agent_status === 'working')) continue
+    const since = Math.max(Date.parse(t.updated_at ?? ''), answeredAt(t.handle) ?? 0)
+    // Number.isNaN: a ticket without a time is never judged.
+    if (Number.isNaN(since) || now - since < STALLED_MS) continue
+    out.push({ id: t.handle, lane: t.status, status, since })
+  }
+  return out
+}
+
+// The tickets an agent works on right now, by their Herdr tabs; a chat the
+// person opened from the band is no work.
+export function runningOf(listJson: string, tabs: readonly Tab[]): { id: string; lane: string }[] {
+  const busy = new Set(tabs.filter(x => x.agent_status === 'working').map(x => x.label.split('/')).filter(([, kind = '']) => !PERSONS_TABS.has(kind)).map(([id]) => id))
+  return (parse<{ tickets: Ticket[] }>(listJson)?.tickets ?? []).filter(x => busy.has(x.handle)).map(x => ({ id: x.handle, lane: x.status }))
+}
 
 // The tickets waiting in a lane a person owns: those of the person this
 // session is (`me`, their name and aliases from `jaira whoami`) or of nobody,
@@ -127,11 +292,13 @@ export function snapshotOf(
   tabs: readonly Tab[],
   agents: readonly Agent[],
   me?: readonly string[],
+  board?: string,
 ): { waiting: Waiting[]; theirs: Waiting[]; counts: Counts } {
-  const mine = new Set((me ?? []).map(n => n.toLowerCase()))
+  const isMineOr = mineOr(me)
   const lanes = parse<{ lanes: Lane[] }>(lanesJson)?.lanes ?? []
   const tickets = parse<{ tickets: Ticket[] }>(listJson)?.tickets ?? []
   const byId = new Map(lanes.map(l => [l.id, l]))
+  const approvals = new Set(lanes.map(l => l.requires_approval ?? '').filter(a => a !== ''))
   const words = lanes.flatMap(l => (l.verdicts === undefined ? [] : [l.verdicts]))
   const waiting: Waiting[] = []
   const theirs: Waiting[] = []
@@ -140,13 +307,30 @@ export function snapshotOf(
     const lane = byId.get(t.status)
     if (lane === undefined || !isPersons(lane)) continue
     const assignee = (t.assignee ?? '').trim()
-    const isMine = me === undefined || assignee === '' || mine.has(assignee.toLowerCase())
+    const isMine = isMineOr(assignee)
     if (isMine) counts.person++
-    const next = t.next_lane === undefined ? undefined : byId.get(t.next_lane)
+    // Through every approval lane in a row, to the first lane after them.
+    // An approval lane is one a lane's requires-approval names: a person's
+    // hold no gate reads - signoff - is never passed on the way. Which lane
+    // comes after is jaira's to say (next_lanes): a lane that only takes a
+    // question, or one the ticket opted out of, is on no path. A jaira that
+    // does not say it leaves the next lane that takes more than a question.
+    const via: string[] = []
+    let next = t.next_lane === undefined ? undefined : byId.get(t.next_lane)
+    while (next !== undefined && next.human_exit === true && next.terminal !== true && approvals.has(next.id) && !via.includes(next.id)) {
+      const at = next
+      const after = t.next_lanes !== undefined
+        ? byId.get(t.next_lanes[t.next_lanes.indexOf(at.id) + 1] ?? '')
+        : lanes.slice(lanes.indexOf(at) + 1).find(l => l.requires_question !== true)
+      if (after === undefined) break
+      via.push(next.id)
+      next = after
+    }
     const into = isMine ? waiting : theirs
     const verdict = oneLine(t.review?.verdict)
     into.push({
       id: t.handle,
+      ...(board === undefined ? {} : { board }),
       title: t.title,
       goal: (t.goal ?? '').trim(),
       lane: t.status,
@@ -155,7 +339,13 @@ export function snapshotOf(
       question: oneLine(t.question),
       ...(typeof t.dod_complete === 'boolean' ? { dodComplete: t.dod_complete } : {}),
       ...(t.dod_items !== undefined && t.dod_items.length > 0 ? { dodOpen: dodOpenOf(t.dod_items) } : {}),
-      acceptTo: next?.terminal === true ? next.id : null,
+      acceptTo: next?.id ?? null,
+      acceptVia: via,
+      acceptEnds: next?.terminal === true,
+      acceptIdle: next !== undefined && !next.agentic && next.terminal !== true && !isPersons(next),
+      acceptWakes: next !== undefined && next.agentic && next.terminal !== true && !isPersons(next),
+      backTo: backLaneOf(lanes, t.status),
+      questionLanes: lanes.filter(isQuestionLane).map(l => l.id),
       assignee,
       // Before a review there are no review notes; after a later round's
       // optimize lane rewrote review-gaps they are in the copy jaira kept.
@@ -232,7 +422,7 @@ function wayOf(verdict: string, words: NonNullable<Lane['verdicts']>[]): Verdict
 export type Item = { n?: number; done?: boolean; state?: string; text?: string }
 
 // The items still open: neither done nor superseded.
-const isOpen = (i: Item) => i.state !== 'superseded' && i.done !== true
+export const isOpen = (i: Item) => i.state !== 'superseded' && i.done !== true
 export function openOf(items: readonly Item[] | undefined): number {
   return (items ?? []).filter(isOpen).length
 }
@@ -326,7 +516,7 @@ export function lightOf(w: Waiting, hunt: HuntState | undefined, classes?: reado
   // A ticket waiting on a question in a lane that does not end the work
   // (human: Accept would not move it to done) is there for the answer, not
   // for acceptance: the question decides, yellow, whatever else is open.
-  if (w.question !== '' && w.acceptTo === null) {
+  if (waitsForAnswer(w)) {
     return { color: 'yellow', reasons: [{ kind: 'question' }, ...red, ...yellow.filter(r => r.kind !== 'question')] }
   }
   const color = red.length > 0 ? 'red' : yellow.length > 0 ? 'yellow' : 'green'
@@ -388,7 +578,7 @@ export function withoutWarnings(text: string): string {
 // refusal, or undefined when the human exit (needs_human) is the only one.
 // That one Accept stands for; every other gate holds, as for a move made by
 // hand in the board. An error that lists no refusals is a refusal of its own.
-export function otherRefusal(errorJson: string): string | undefined {
+export function otherRefusal(errorJson: string, also: readonly string[] = []): string | undefined {
   type Refused = { error?: { message?: string; violations?: { code?: string; message?: string }[] } }
   const text = withoutWarnings(errorJson)
   let error: Refused['error']
@@ -398,7 +588,7 @@ export function otherRefusal(errorJson: string): string | undefined {
     return text || 'jaira refused the move'
   }
   if (error?.violations === undefined) return error?.message || 'jaira refused the move'
-  const others = error.violations.filter(v => v.code !== 'needs_human')
+  const others = error.violations.filter(v => v.code !== 'needs_human' && !also.includes(v.code ?? ''))
   return others.length === 0 ? undefined : others.map(v => v.message ?? v.code).join('\n')
 }
 
@@ -456,6 +646,11 @@ export function explanationNotes(showJson: string): { text: string; decided?: st
 // ticket]` — and the recommendation as a part of its own, so the pane can
 // colour each. A line in neither shape stays a text part: an older note reads
 // as it always did.
+// Whether an answer reached the worker that carries a ticket (register.tsx
+// toWorker): typed into its tab, held by a worker that runs but could not
+// be typed into, or no worker runs.
+export type Reached = { to: string } | { held: string } | { none: string }
+
 export type Action = 'giveBack' | 'accept'
 export type Option = { key: string; text: string; action?: Action }
 export type NoteClass = 'blocker' | 'edge' | 'limit' | 'elsewhere'
@@ -509,6 +704,31 @@ function partOf(l: string): Part {
   return { kind: 'text', text: l }
 }
 
+// An open question on a ticket, as an explanation the pane offers as a
+// choice (6E52FW): its numbered options, each a row to pick, or Yes and No
+// where it names none. The question field is one line, so the options are
+// read inline - "Ship it? 1) as is 2) after the fix" - and only a run that
+// counts 1), 2), ... from one with two or more is a choice: a lone "1)" in
+// the prose, or numbers out of order, leave the question whole.
+const INLINE_OPTION = /(?:^|\s)\(?([1-9])\)\s+/g
+export function questionChoices(question: string, yes: string, no: string): string {
+  const q = oneLine(question)
+  const marks = [...q.matchAll(INLINE_OPTION)]
+  const run: RegExpMatchArray[] = []
+  for (const m of marks) {
+    if (m[1] === String(run.length + 1)) run.push(m)
+    else if (m[1] === '1' && run.length < 2) run.splice(0, run.length, m)
+  }
+  if (run.length < 2) return `${q}\n1) ${yes}\n2) ${no}`
+  const lead = q.slice(0, run[0]!.index).trim()
+  const options = run.map((m, i) => {
+    const start = m.index! + m[0].length
+    const end = i + 1 < run.length ? run[i + 1]!.index! : q.length
+    return `${i + 1}) ${q.slice(start, end).trim()}`
+  })
+  return [...(lead === '' ? [] : [lead]), ...options].join('\n')
+}
+
 export function explanationOf(text: string): Explanation {
   const lines = text.split('\n').map(l => l.trim()).filter(l => l !== '')
   const parts: Part[] = lines.map(partOf)
@@ -555,6 +775,12 @@ export function diskOf(showJson: string): { state: 'ref-only' | 'behind' | 'curr
   const t = parse<{ 'on-ref-only'?: boolean; 'behind-ref'?: boolean; path?: string }>(withoutWarnings(showJson))
   const state = t?.['on-ref-only'] ? 'ref-only' : t?.['behind-ref'] ? 'behind' : 'current'
   return { state, path: t?.path ?? '' }
+}
+
+// A ticket's title out of `jaira show --json`; undefined where it says none.
+export function titleOf(showJson: string): string | undefined {
+  const title = parse<{ title?: unknown }>(withoutWarnings(showJson))?.title
+  return typeof title === 'string' && title.trim() !== '' ? title.trim() : undefined
 }
 
 function ticketsTree(trees: Worktree[], id: string): Worktree | undefined {
@@ -705,72 +931,42 @@ export function commitNaming(log: string, id: string): string | undefined {
   return undefined
 }
 
-// Which of those are not in the terminal lane yet — or, given several lanes,
-// in none of them (signoff up to done, where .jaira/pr-when says signoff) —
-// off `jaira list --json`. A handle the board does not list is filed away in the logbook — past done
-// — or no ticket of this board, and holds nothing up.
-export function pendingOf(listJson: string, named: readonly string[], arrived: string | readonly string[]): string[] {
-  const tickets = parse<{ tickets?: { handle?: string; status?: string }[] }>(withoutWarnings(listJson))?.tickets ?? []
-  const lanes = typeof arrived === 'string' ? [arrived] : arrived
-  return named.filter(id => {
-    const status = tickets.find(t => t.handle === id)?.status
-    return status !== undefined && !lanes.includes(status)
-  })
+// Which of those have not arrived yet: not in their own board's terminal lane
+// — or, from signoff on (.jaira/pr-when says signoff), in no lane from signoff
+// up to it, where their board has one — as 'jaira roles pr-gate' reads them.
+// unknown: the ones no board lists. Such a handle is filed away in the
+// logbook — past done — or no ticket at all, or on a board that was not read:
+// jaira has to be asked.
+export function pendingOf(boards: readonly Board[], named: readonly string[], when: 'signoff' | 'done'): { pending: string[]; unknown: string[] } {
+  const found = new Map<string, string | undefined>()
+  for (const b of boards) {
+    const terminal = parse<{ lanes?: Lane[] }>(withoutWarnings(b.lanes))?.lanes?.find(l => l.terminal === true)?.id
+    const arrived = terminal === undefined ? [] : [terminal, ...(when === 'signoff' ? lanesBetween(b.lanes, 'signoff', terminal) : [])]
+    for (const t of parse<{ tickets?: { handle?: string; status?: string }[] }>(withoutWarnings(b.list))?.tickets ?? []) {
+      if (t.handle !== undefined && named.includes(t.handle)) found.set(t.handle, arrived.includes(t.status ?? '') ? undefined : withBoard(t.handle, b.name))
+    }
+  }
+  return { pending: named.flatMap(id => found.get(id) ?? []), unknown: named.filter(id => !found.has(id)) }
 }
 
-// The forge jaira-role-pr would open a pull request on: `git config
-// jaira.forge` where it is set, else the host of origin. undefined where
-// neither settles it.
+// Whether a ticket's file is among these logbook paths: filed there from done.
+export const inLogbook = (paths: string, id: string): boolean => new RegExp(`(^"?|[\\\\/])\\.jaira[\\\\/]logbook[\\\\/].*[0-9A-Z]{20}${id}[-.]`, 'm').test(paths)
+
+// The forge origin is on, how gh or glab is told origin, and the host where the
+// tool needs that too. `jaira roles forge` settles it, for reap.sh and
+// jaira-role-pr as well: jaira.forge, ssh aliases and GitHub Enterprise are its
+// business. undefined where there is no origin or the answer is not one.
 export type Forge = 'github' | 'gitlab'
 
-export function forgeOf(forge: string, originUrl: string): Forge | undefined {
-  const on = forge.trim() || (/github\.com/i.test(originUrl) ? 'github' : /gitlab/i.test(originUrl) ? 'gitlab' : '')
-  return on === 'github' || on === 'gitlab' ? on : undefined
+export function originOf(forgeJson: string): { on: Forge; repo: string; host?: string } | undefined {
+  const v = parse<{ forge?: string; repo?: string; host?: string }>(withoutWarnings(forgeJson))
+  return (v?.forge === 'github' || v?.forge === 'gitlab') && v.repo ? { on: v.forge, repo: v.repo, host: v.host || undefined } : undefined
 }
 
-// A git remote URL taken apart, as core/pr's parseRemote does: the host,
-// without user or port, and the repository's path there without .git — for
-// https://, ssh://, git+ssh://, git:// and the scp form [user@]host:path,
-// whatever the user before the @ is called. A GitHub Enterprise remote often
-// reads alice@ghe.example.com:team/app.git, which gh cannot resolve as it
-// stands (XSGWPX). undefined where it names no host or no owner/repo.
-export function parseRemote(raw: string): { host: string; repo: string } | undefined {
-  const s = raw.trim()
-  let host: string
-  let path: string
-  const scheme = s.indexOf('://')
-  if (scheme > 0) {
-    const rest = s.slice(scheme + 3)
-    const slash = rest.indexOf('/')
-    if (slash < 0) return undefined
-    host = rest.slice(0, slash).replace(/^.*@/, '')
-    if (!host.endsWith(']')) host = host.replace(/:[^:]*$/, '')
-    path = rest.slice(slash + 1)
-  } else {
-    const colon = s.indexOf(':')
-    if (colon <= 0 || /[/\\]/.test(s.slice(0, colon))) return undefined
-    host = s.slice(0, colon).replace(/^.*@/, '')
-    // A drive letter, C:/repos/app, is no host.
-    if (host.length === 1) return undefined
-    path = s.slice(colon + 1)
-  }
-  path = path.replace(/^\/+|\/+$/g, '').replace(/\.git$/, '')
-  return host && path.includes('/') ? { host: host.toLowerCase(), repo: path } : undefined
-}
-
-// How gh is told the repository of origin: on a host other than github.com
-// as host/owner/repo — gh's own [HOST/]OWNER/REPO, which `gh repo view` and
-// --repo both take — with that host, which the answers' owner/repo then
-// carry again. github.com — every *.github.com, ssh.github.com among them —
-// and a URL that cannot be taken apart, go as they are: gh reads those itself.
-export function ghRepoOf(originUrl: string): { repo: string; host?: string } {
-  const r = parseRemote(originUrl)
-  return r === undefined || r.host === 'github.com' || r.host.endsWith('.github.com') ? { repo: originUrl } : { repo: `${r.host}/${r.repo}`, host: r.host }
-}
-
-// owner/repo as gh is to be told it on host.
-export function onHost(repo: string, host: string | undefined): string {
-  return host ? `${host}/${repo}` : repo
+// owner/repo as gh or glab is to be told it on host. Three parts are
+// group/sub/project to glab, so there it is an address.
+export function onHost(on: Forge, repo: string, host: string | undefined): string {
+  return !host ? repo : on === 'github' ? `${host}/${repo}` : `https://${host}/${repo}`
 }
 
 // Where a pull request of this branch would be, as jaira-role-pr settles it:
@@ -893,7 +1089,8 @@ export function upgradeCheckOf(json: string): { current: string; latest: string;
 export type Choice = 'now' | 'later' | 'accept'
 // follow: the ticket an earlier follow-up decision already created, so a
 // second acceptance that keeps it a follow-up creates no second ticket.
-export type GapItem = { text: string; cls: NoteClass; choice: Choice; earlier?: Choice; follow?: string }
+// isNew: written since the person last gave the ticket back (markNew).
+export type GapItem = { text: string; cls: NoteClass; choice: Choice; earlier?: Choice; follow?: string; isNew?: true }
 export type Decided = { choice: Choice; follow?: string }
 
 // A finding as the review lane writes it: 'blocker:' or 'note:', bare or in
@@ -979,6 +1176,26 @@ export function decisionLines(items: readonly GapItem[], follows: ReadonlyMap<st
   return out.join('\n')
 }
 
+// The answer to the question a ticket waits on, as Execute writes it: what the
+// person typed, but nothing to fix.
+export const answered = (question: string, text: string): string => `answer to "${question}": ${text}`
+const ANSWERED = /^answer to ".*": /
+
+// What decisionLines wrote under 'beheben:', read back: the points to fix, in
+// order, and whether the question was answered. undefined where a line there
+// is not of its shape - a list written by hand is not guessed at.
+function askedIn(lines: readonly string[]): { points: string[]; isAnswer: boolean } | undefined {
+  const texts: string[] = []
+  let heading: string | undefined
+  for (const l of lines.filter(x => x !== '')) {
+    if (Object.values(HEADINGS).includes(l)) heading = l
+    else if (heading === undefined || !(l.startsWith('- ') || l.startsWith(EXTRA))) return undefined
+    else if (heading === HEADINGS.now) texts.push(l.slice(l.startsWith(EXTRA) ? EXTRA.length : 2))
+  }
+  const points = texts.filter(x => !ANSWERED.test(x))
+  return { points, isAnswer: points.length < texts.length }
+}
+
 // A note the cockpit wrote when a person gave a ticket back or accepted it
 // with decisions, in the shape decisionLines writes, after its first words.
 const DECIDED_LEAD = /^(?:Given back|Accepted) from [^:\s]+:\s*/
@@ -1012,6 +1229,107 @@ export function decisionsOf(showJson: string): Map<string, Decided> {
     } else if (!line.startsWith(EXTRA)) inNote = false
   }
   return out
+}
+
+// ── what became of a give-back (V7Q8J5) ─────────────────────────────────
+
+// One point the person gave back, and what the review after it says became
+// of it: only the review's own word makes it fixed, never a likeness between
+// this text and a new note. why: the reason it gave.
+export type Point = { text: string; state: 'fixed' | 'stays' | 'unclear'; why: string }
+// The last give-back. tellsNew: its note lists the review notes that stood
+// then, so one in no decision is new. isStale: no review since. unmatched: the
+// text of one without points the cockpit wrote, which no answer can be
+// matched to.
+export type Returned = { points: Point[]; tellsNew: boolean; isStale: boolean; unmatched?: string }
+
+const REVIEWED = /^review: (?:done at |given back \d+:)/i
+const POINT_ANSWER = /^review: given back (\d+):\s*(.*)$/i
+const POINT_STATE = /^(fixed|stays|unclear)(?:\s+[-–—]\s+(.*))?$/i
+// The lane goes with it only as the cockpit writes it: 'signoff (by hand): x' is a give-back too.
+const GIVEN_FROM = /^Given back from (?:[^:\s]+:\s*)?/
+
+// Every note of the ticket in order, each its lines, the stamp taken off.
+function notesIn(showJson: string): string[][] {
+  const out: string[][] = []
+  let isIn = false
+  for (const l of (parse<{ body?: string }>(withoutWarnings(showJson))?.body ?? '').split(/\r?\n/)) {
+    if (NOTE_START.test(l)) {
+      out.push([l.replace(NOTE_START, '').trim()])
+      isIn = true
+    } else if (/^#+\s/.test(l)) isIn = false
+    else if (isIn) out.at(-1)!.push(l.trim())
+  }
+  return out
+}
+
+// Read off the notes of `jaira show --json`: the newest 'Given back from' note
+// with a point to fix (askedIn); one that only answers a question is passed
+// by, any other without points is said to be unmatched rather than an older
+// list shown in its place. The review counts by the same rule
+// (core/lane/builtin/40-review.md) and answers point n, from 1, with 'review:
+// given back <n>: fixed|stays|unclear - <why>', the newest winning. An answer
+// in any other form leaves its point unclear: wrongly unclear is better than
+// wrongly fixed. isOldVerdict: the verdict is an earlier round's
+// (Waiting.reviewedIn). undefined: never given back.
+export function returnedOf(showJson: string, isOldVerdict: boolean): Returned | undefined {
+  const notes = notesIn(showJson)
+  const isGiven = (n: string[]) => GIVEN_FROM.test(n[0]!)
+  const linesOf = ([first = '', ...rest]: string[]) => [first.replace(GIVEN_FROM, ''), ...rest]
+  const onlyAnswers = (lines: string[]) => ANSWERED.test(lines[0]!) || askedIn(lines)?.isAnswer === true
+  const at = notes.findLastIndex(n => isGiven(n) && ((askedIn(linesOf(n))?.points.length ?? 0) > 0 || !onlyAnswers(linesOf(n))))
+  if (at < 0) return undefined
+  const since = notes.slice(notes.findLastIndex(isGiven) + 1)
+  const isStale = isOldVerdict && !since.some(n => REVIEWED.test(n[0]!))
+  const lines = linesOf(notes[at]!)
+  const points = (askedIn(lines)?.points ?? []).map((text): Point => ({ text, state: 'unclear', why: '' }))
+  if (points.length === 0) return { points, tellsNew: false, isStale, unmatched: oneLine(lines.join(' ')) }
+  for (const [head = ''] of notes.slice(at + 1)) {
+    const [, n, said = ''] = POINT_ANSWER.exec(head) ?? []
+    const point = points[Number(n) - 1]
+    if (point === undefined) continue
+    const [, state = 'unclear', why = ''] = POINT_STATE.exec(said.trim()) ?? [, 'unclear', said]
+    point.state = state.toLowerCase() as Point['state']
+    point.why = why.trim()
+  }
+  return { points, tellsNew: true, isStale }
+}
+
+// How often the ticket lay before a person for acceptance, the first time
+// being 1, and why it last went back; '' where it never did. One more with
+// each return a person made: every way to give back writes one of these two
+// notes, and an agent that takes a ticket back itself writes neither. A
+// question answered is no acceptance, in whatever words the answer came:
+// nothing out of one of questionLanes counts. The work's own rounds (Story.round)
+// count every loop of the agents and are another number.
+export type Turn = { round: number; lastBack: string }
+// Also as a person types it: a name and time in brackets, a dash for the colon.
+// core/move (givenBack) reads the same notes.
+const PERSON_BACK = /^(?:Given back|sent back to \S+) from ([^\s:(),]+)\s*(?:\([^)\n]*\))?\s*[:,–—-]?\s*/
+
+export function turnOf(showJson: string, questionLanes: readonly string[]): Turn {
+  const reasons = notesIn(showJson).flatMap(([first = '', ...rest]) => {
+    const from = PERSON_BACK.exec(first)?.[1]
+    if (from === undefined || questionLanes.includes(from)) return []
+    const lines = [first.replace(PERSON_BACK, ''), ...rest]
+    const asked = askedIn(lines)
+    if (ANSWERED.test(lines[0]!) || (asked?.isAnswer === true && asked.points.length === 0)) return []
+    return [asked === undefined || asked.points.length === 0 ? oneLine(lines.join(' ')) : asked.points.map(p => p.replace(/^(?:note|blocker):\s*(?:(?:edge|limit|elsewhere):\s*)?/, '')).join('; ')]
+  })
+  return { round: reasons.length + 1, lastBack: reasons.at(-1) ?? '' }
+}
+
+// The notes with those marked that no earlier decision holds word for word.
+// One the review worded anew reads as new: shown once too often, not hidden.
+export function markNew(items: readonly GapItem[], returned: Returned | undefined): GapItem[] {
+  if (returned === undefined || !returned.tellsNew || returned.isStale) return [...items]
+  return items.map(i => (i.earlier === undefined ? { ...i, isNew: true } : i))
+}
+
+// Whether a note folds into the line of limits seen before: accepted then,
+// and still. One turned to fix or ticket stays in sight, for Execute acts on it.
+export function isSeenLimit(i: GapItem): boolean {
+  return i.cls === 'limit' && i.earlier === 'accept' && i.choice === 'accept'
 }
 
 // The handle `jaira create --json` printed, for the follow-up line.
@@ -1078,16 +1396,33 @@ export function sameAddress(a: string, b: string): boolean {
 
 // One pull request as `jaira pr --json` prints it, as far as the cockpit
 // reads it.
-export type PullRequest = { number: number; url: string; tickets: string[]; settled: boolean; unsettled: string[] }
+// ci: success, failure, pending or none. threads: the review threads not
+// resolved yet. changes: who asked for changes.
+export type PullRequest = {
+  number: number; url: string; title: string; tickets: string[]; draft: boolean
+  ci: string; threads: number; changes: string[]; settled: boolean; unsettled: string[]
+}
+type PrintedPr = Partial<Omit<PullRequest, 'threads' | 'changes'>> & { state?: string; threads?: { waiting?: number; answered?: number } | null; changes_requested?: string[] | null }
 
 // The open pull requests `jaira pr --json` lists; undefined where the
 // answer is not that command's.
 export function pullRequestsOf(prJson: string): PullRequest[] | undefined {
-  const st = parse<{ prs?: (Partial<PullRequest> & { state?: string })[] }>(withoutWarnings(prJson))
+  const st = parse<{ prs?: PrintedPr[] }>(withoutWarnings(prJson))
   if (!Array.isArray(st?.prs)) return undefined
   return st.prs
     .filter(p => typeof p.number === 'number' && (p.state ?? 'open') === 'open')
-    .map(p => ({ number: p.number!, url: p.url ?? '', tickets: p.tickets ?? [], settled: p.settled === true, unsettled: p.unsettled ?? [] }))
+    .map(p => ({
+      number: p.number!,
+      url: p.url ?? '',
+      title: oneLine(p.title),
+      tickets: p.tickets ?? [],
+      draft: p.draft === true,
+      ci: p.ci ?? 'none',
+      threads: (p.threads?.waiting ?? 0) + (p.threads?.answered ?? 0),
+      changes: p.changes_requested ?? [],
+      settled: p.settled === true,
+      unsettled: p.unsettled ?? [],
+    }))
 }
 
 // When a board's pull request opens, from `jaira roles list --json`:
@@ -1146,15 +1481,16 @@ export function translatePrompt(language: string, head: readonly string[], notes
 
 // The model's answer as one shown text per note, or undefined when it is no
 // array of exactly that many non-empty strings: a note shown wrong, or two
-// notes swapped, is worse than the original text.
-export function rephrasedOf(answer: string, n: number): string[] | undefined {
+// notes swapped, is worse than the original text. Each on one line, unless
+// keepsLines: a report's lines are part of it.
+export function rephrasedOf(answer: string, n: number, keepsLines = false): string[] | undefined {
   const start = answer.indexOf('[')
   const end = answer.lastIndexOf(']')
   if (start < 0 || end <= start) return undefined
   const out = parse<unknown>(answer.slice(start, end + 1))
   if (!Array.isArray(out) || out.length !== n) return undefined
   if (!out.every(x => typeof x === 'string' && oneLine(x) !== '')) return undefined
-  return out.map(x => oneLine(x as string))
+  return out.map(x => (keepsLines ? (x as string).trim() : oneLine(x as string)))
 }
 
 // ── the Acceptance pane ─────────────────────────────────────────────────
@@ -1165,23 +1501,78 @@ export function rephrasedOf(answer: string, n: number): string[] | undefined {
 // such note are what is missing, and give it back too. A blocker not marked
 // fix now is accepted only with a reason, which the field then asks for: its
 // words are that reason, not work to do. Nothing to fix accepts — through the
-// same gates as Accept — where the next lane ends the work; in a lane that
-// does not (human -> review) there is nothing to accept: words typed give it
-// back, nothing typed does nothing. An accept with 'seen by a person' items
+// same gates as Accept, into the next lane whether or not it ends the work
+// (M5JSE9); where jaira named no next lane there is nothing to accept: words
+// typed give it back, nothing typed does nothing. A question still open in a
+// lane that does not end the work (human) is what the ticket waits
+// for - jaira keeps it on the ticket past the move - so it is answered
+// first, whether or not jaira names a lane after it (PYR4JK): words typed
+// are the answer, and go back to the worker with the question cleared;
+// nothing typed waits for them. An accept with 'seen by a person' items
 // still unticked in the pane (unseen) is no accept yet: it waits for them.
-export type Step = 'giveBack' | 'accept' | 'needWhy' | 'notTerminal' | 'needSeen'
+export type Step = 'giveBack' | 'answer' | 'accept' | 'needWhy' | 'noNext' | 'needAnswer' | 'needSeen'
 export type Execution = { step: Step; fix: number; followUps: number; asksWhy: boolean }
 
-export function executionOf(items: readonly GapItem[], typed: string, acceptTo: string | null, unseen = 0): Execution {
+// Whether the ticket waits on a question in a lane that does not end the
+// work: the answer comes before any accept (lightOf, executionOf).
+export function waitsForAnswer(w: Pick<Waiting, 'question' | 'acceptEnds'>): boolean {
+  return w.question !== '' && !w.acceptEnds
+}
+
+export function executionOf(items: readonly GapItem[], typed: string, acceptTo: string | null, unseen = 0, waiting = false): Execution {
   const fix = items.filter(i => i.choice === 'now').length
   const followUps = items.filter(i => i.choice === 'later' && i.follow === undefined).length
   // Only where the ticket can be accepted at all: elsewhere words typed are
   // what is missing, never a reason to accept.
-  const asksWhy = acceptTo !== null && fix === 0 && items.some(i => i.cls === 'blocker' && i.choice !== 'now')
+  const asksWhy = acceptTo !== null && !waiting && fix === 0 && items.some(i => i.cls === 'blocker' && i.choice !== 'now')
   const words = typed.trim() !== ''
-  const step: Step = fix > 0 || (words && !asksWhy) ? 'giveBack' : acceptTo === null ? 'notTerminal' : asksWhy && !words ? 'needWhy' : unseen > 0 ? 'needSeen' : 'accept'
+  const step: Step = fix > 0 ? 'giveBack' : waiting ? (words ? 'answer' : 'needAnswer') : words && !asksWhy ? 'giveBack' : acceptTo === null ? 'noNext' : asksWhy && !words ? 'needWhy' : unseen > 0 ? 'needSeen' : 'accept'
   return { step, fix, followUps, asksWhy }
 }
+
+// What a person signed on a phone (KZ1CGZ), off `jaira web decisions take
+// --json`: which ticket, their answer on each review note word for word, the
+// definition-of-done items they ticked as seen, and what they typed.
+export type PhoneDecision = { id: string; ticket: string; choices: { text: string; choice: Choice }[]; seen: number[]; typed: string }
+
+// undefined where the answer is not that command's.
+// pageOpenFile: where jaira keeps when an unlocked page was last open; none
+// from a jaira that knows no asks.
+export function phoneDecisionOf(takeJson: string): { hasPhones: boolean; pageOpenFile?: string; decision?: PhoneDecision } | undefined {
+  const s = parse<{ phones?: number; page_open_file?: string; decision?: (Partial<PhoneDecision> & { choices?: PhoneDecision['choices'] | null; seen?: number[] | null }) | null }>(takeJson)
+  if (typeof s?.phones !== 'number') return undefined
+  const d = s.decision
+  const known = { hasPhones: s.phones > 0, ...(s.page_open_file ? { pageOpenFile: s.page_open_file } : {}) }
+  if (!d?.id || !d.ticket) return known
+  return { ...known, decision: { id: d.id, ticket: d.ticket, choices: d.choices ?? [], seen: d.seen ?? [], typed: d.typed ?? '' } }
+}
+
+// What the page on a phone asks the cockpit for, off `jaira web asks take
+// --json`: ticket is '' and text is '' where the kind has none.
+export type PhoneAsk = { id: string; kind: string; ticket: string; text: string }
+
+// undefined where nothing is asked, or the answer is not that command's.
+export function phoneAskOf(takeJson: string): PhoneAsk | undefined {
+  const a = parse<{ ask?: Partial<PhoneAsk> | null }>(takeJson)?.ask
+  return a?.id && a.kind ? { id: a.id, kind: a.kind, ticket: a.ticket ?? '', text: a.text ?? '' } : undefined
+}
+
+// Whether that same answer says that a decision waits too.
+export const decisionWaits = (takeJson: string) => parse<{ decision_waits?: boolean }>(takeJson)?.decision_waits === true
+
+// The review's notes with the choices made on a phone; undefined where the
+// phone answered other notes than these: then nothing it chose may count.
+export function chosenItems(items: readonly GapItem[], choices: PhoneDecision['choices']): GapItem[] | undefined {
+  if (items.length !== choices.length) return undefined
+  const out: GapItem[] = []
+  for (const [n, i] of items.entries()) {
+    const c = choices[n]!
+    if (c.text !== i.text || !CHOICES.has(c.choice)) return undefined
+    out.push({ ...i, choice: c.choice })
+  }
+  return out
+}
+const CHOICES: ReadonlySet<string> = new Set<Choice>(['accept', 'now', 'later'])
 
 // The pane's head and history, read off one `jaira show --json`: what the
 // ticket is for, what was done and why, and how it got here. Commits, files,

@@ -80,8 +80,6 @@ func (y *Syncer) RecordRoad(name string, content []byte) error {
 func (y *Syncer) rebaseRoad(r outbox.Result) outbox.Result {
 	return y.rebaseRef(r, refKind{
 		pending: y.Box.PendingRoad,
-		queue:   y.Box.QueueRoad,
-		drop:    y.Box.DropRoad,
 		readAt:  y.Repo.ReadRoadAt,
 		read:    y.Repo.ReadRoad,
 		write:   y.Repo.WriteRoad,

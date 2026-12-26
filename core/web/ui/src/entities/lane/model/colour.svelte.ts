@@ -31,7 +31,7 @@ export function laneColour(id: string): string {
     }
     if (l.kind === 'work') work++;
   }
-  return 'var(--muted)';
+  return 'var(--muted-foreground)';
 }
 
 // Lane ids in the board's order, unknown ones after them by name.

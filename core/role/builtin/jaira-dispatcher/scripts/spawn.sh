@@ -1,13 +1,20 @@
 #!/usr/bin/env bash
 # Worktree + Herdr pane + claude + role prompt for one jaira lane.
-# Usage: spawn.sh [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] <slug> <ticket-id> <lane> [repo-root]
+# Usage: spawn.sh [--on <machine>] [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] [--back <lane>] [--force] <slug> <ticket-id> <lane> [repo-root]
 # Prints the pane id on stdout; everything else goes to stderr.
 set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-spawn.sh [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] <slug> <ticket-id> <lane> [repo-root]
+spawn.sh [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] [--force] <slug> <ticket-id> <lane> [repo-root]
+spawn.sh --on <machine> <slug> <ticket-id> worker [repo-root]
 
+  --on <machine>  Start the ticket's worker on another machine, one the person
+                  allowed in "server" of ~/.jaira/settings.json: worktree,
+                  branch and tab are made there, by the spawn.sh installed
+                  there, and the ticket is what the two sides talk over. Only
+                  with the lane <worker> and without the other flags. Prints
+                  <machine>/<terminal>. See server.sh --help beside this file.
   --no-worktree   Start the worker in the repository directory itself: no
                   worktree, no branch of its own. For a one-lane job that
                   belongs on the branch already checked out. Two workers then
@@ -33,7 +40,13 @@ spawn.sh [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [-
                   the decision. Without it, <dispatch> and <worker> get the
                   session this script runs in. A name is passed on as its
                   uds: address, and one that names no running session stops
-                  the spawn before a tab is made.
+                  the spawn before a tab is made. The word 'ticket', only
+                  with <worker>, stands for a parent no socket reaches, on
+                  another machine: the worker puts its questions and its
+                  report on the ticket. Its request then goes onto claude's
+                  command line, so it is still there after a person has
+                  answered 'Trust this folder?' in the tab, and such a dialog
+                  is said on stderr instead of failing the spawn.
   --no-parent     No parent at all, not even this session: the dispatcher or
                   worker asks in its own tab. The cockpit passes it when its
                   own session has no messaging socket to hand on, and Give
@@ -46,7 +59,25 @@ spawn.sh [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [-
                   removes it itself as its very last step, after its last
                   jaira write: only the chat knows when that is, and a copy
                   left there hides the ticket's ref.
+  --back <lane>   Only with the lane <discuss>: the lane a decision that the
+                  work goes on moves the ticket back to - the lane the work is
+                  done in on the ticket's board, which the cockpit works out as
+                  for Give back. Without it, in-progress.
+  --force         Start although this machine has no room (below).
   -h, --help      This text.
+
+"max-workers" in ~/.jaira/settings.json is how many tickets may have an agent
+open on this machine at once, over all repositories; without it there is no
+limit. At the limit nothing is made: exit 3, and stderr says who holds the
+places. A place belongs to a ticket: the lane agents of one whose worker is
+open need none of their own, and <explain>, <discuss> and <pr> never need one.
+It is free again once the ticket is done, or its tabs are closed or claude in
+them has ended.
+Tabs opened before the limit was set count too, in every repository a worker was
+started in since this jaira came.
+
+Exit codes: 0 started, 1 failed, 2 usage or a setting that cannot be read,
+3 no room, nothing was made.
 
 Five lane names are special. <dispatch> starts the dispatcher itself in the tab
 (/jaira-dispatcher <ticket-id>) instead of one lane's worker; <worker> starts
@@ -60,7 +91,10 @@ the account's default — and get the part of the ticket they need in their
 prompt. <pr> starts /jaira-role-pr <ticket-id> --by-person: the cockpit's Accept
 starts it when a person accepted a ticket whose branch has no pull request yet,
 and nothing else may.
-Every other lane name starts /jaira-role-lane <ticket-id> <lane>.
+Every other lane name starts /jaira-role-lane <ticket-id> <lane>. Each agent
+starts on the model and effort the project's .jaira/models gives it, else
+"models" in ~/.jaira/settings.json, else the account's default: the dispatcher
+and worker on the worker model, a lane on its tier's.
 
 A new worktree is set up by the repository's own .jaira/worktree-setup when it
 is there and executable, called as
@@ -95,14 +129,22 @@ no_worktree="${JAIRA_NO_WORKTREE:-}"
 parent=""
 no_parent=""
 want_branch=""
+machine=""
+others=""
 copy=""
+back="in-progress"
+force=""
 while [ $# -gt 0 ]; do
+  case "$1" in --on|--|-h|--help) ;; -*) others="$others $1" ;; esac
   case "$1" in
+    --on)          machine="${2:?--on needs a machine name}"; shift 2 ;;
     --no-worktree) no_worktree=1; shift ;;
     --branch)      want_branch="${2:?--branch needs a branch name}"; shift 2 ;;
     --parent)      parent="${2:?--parent needs a session name}"; no_parent=""; shift 2 ;;
     --no-parent)   parent=""; no_parent=1; shift ;;
     --copy)        copy="${2:?--copy needs a path}"; shift 2 ;;
+    --back)        back="${2:?--back needs a lane}"; shift 2 ;;
+    --force)       force=1; shift ;;
     -h|--help)     usage; exit 0 ;;
     --)            shift; break ;;
     -*)            echo "unknown flag: $1" >&2; usage >&2; exit 2 ;;
@@ -116,6 +158,37 @@ root="${4:-$PWD}"
 # root handed in as C:\... would otherwise reach .jaira/worktree-setup next to
 # a /c/... worktree. Where root already is an absolute path, nothing changes.
 root="$(cd "$root" && pwd)" || { echo "no such directory: ${4:-$PWD}" >&2; exit 1; }
+if [ -n "$machine" ]; then
+  [ "$lane" = worker ] && [ -z "$others" ] || {
+    echo "--on starts whole tickets only: spawn.sh --on $machine $slug $ticket worker, with no other flag" >&2
+    exit 2
+  }
+  exec "$(cd "$(dirname "$0")" && pwd)/server.sh" start "$machine" "$slug" "$ticket" "$root"
+fi
+if [ "$parent" = ticket ] && [ "$lane" != worker ]; then
+  echo "--parent ticket goes with the lane worker only" >&2; exit 2
+fi
+
+# 3 is the one code that says "no room, nothing was made", and run-lane.sh
+# acts on it: any other command that ends this script with a 3 leaves as 1.
+# The place is given back here when no tab came of it; one with a tab is
+# judged by that tab from now on, not by this process.
+no_room=""
+place=""
+on_exit() {
+  local rc=$?
+  if [ -n "$place" ] && [ -f "$place" ]; then
+    if grep -q '^pane=.' "$place"; then
+      sed 's/^pid=.*/pid=/' "$place" >"$place.new" && mv -f "$place.new" "$place" || true
+    else
+      rm -f "$place"
+    fi
+  fi
+  [ "$rc" != 3 ] || [ -n "$no_room" ] || rc=1
+  exit "$rc"
+}
+trap on_exit EXIT
+
 herdr="${HERDR_BIN_PATH:-herdr}"
 # Herdr App (herdr-core) sets no HERDR_ENV and has no herdr binary: its hc runs
 # the same calls through herdr-hc.sh beside this file. HC_TERMINAL_ID is what
@@ -129,6 +202,8 @@ fi
 # send them to a herdr binary that is not there.
 [ "${HERDR_ENV:-}" = 1 ] || [ "${herdr##*/}" = herdr-hc.sh ] \
   || { echo "not inside a Herdr pane" >&2; exit 1; }
+# How the files that name a tab say which Herdr has it.
+herdr_name="$herdr"; [ "${herdr##*/}" != herdr-hc.sh ] || herdr_name=hc
 
 # Every JSON below is read with 'jaira json get', so a jaira from before it —
 # the roles reinstalled, the binary not — would fail right after 'tab create'
@@ -156,7 +231,7 @@ if [ -z "$parent" ] && [ -z "$no_parent" ] && { [ "$lane" = dispatch ] || [ "$la
   parent="uds:$CLAUDE_CODE_MESSAGING_SOCKET"
 fi
 case "$parent" in
-  "") ;;
+  ""|ticket) ;;
   uds:*)
     [ -e "${parent#uds:}" ] || {
       echo "--parent $parent: no session listens there. Leave --parent out to" \
@@ -195,6 +270,23 @@ if [ "$no_worktree" = 1 ] \
   wt="$root"
 else
   wt="$(cd "$root/.." && pwd)/.worktrees/$(basename "$root")-$slug"
+fi
+
+# A ticket whose worker runs on another machine has its worktree and its commits
+# there: a second worker here would do the same work beside it.
+if { [ "$lane" = worker ] || [ "$lane" = dispatch ]; } \
+  && common="$(git -C "$root" rev-parse --git-common-dir 2>/dev/null)"; then
+  # The record is named by the handle, the last six characters of a full id.
+  rec="$(printf '%s' "$ticket" | tr '[:lower:]' '[:upper:]')"
+  [ "${#rec}" != 26 ] || rec="${rec:20}"
+  rec="$(cd "$root" && cd "$common" && pwd)/jaira/server/$rec"
+  if [ -f "$rec" ]; then
+    m="$(sed -n 's/^machine=//p' "$rec")"
+    echo "$ticket is worked on $m, its worktree is there: start it there again with" \
+         "spawn.sh --on $m, or write to its worker with server.sh answer. To go on here," \
+         "push its branch there, close it there, and remove $rec" >&2
+    exit 1
+  fi
 fi
 
 # One spawn.sh per ticket and lane at a time. A second one started while the
@@ -245,6 +337,168 @@ if [ -n "$want_branch" ] && [ "$wt" != "$root" ] && [ -d "$wt" ]; then
     exit 1
   fi
 fi
+
+# A place among the workers of this machine, where the person set a limit
+# (usage above). Before anything is made. A jaira from before the setting
+# answers nothing, which is no limit.
+take_place() {
+  local cfg max why dir repo f rc=0 self others n names="" p k h="" bin mute="" list said label agent unsure=""
+  cfg="$(jaira -C "$root" roles list --json 2>/dev/null)" || {
+    echo "'jaira roles list' failed in $root, so no worker limit is applied" >&2; cfg="{}"
+  }
+  why="$(jaira json get workers.refused --default "" <<<"$cfg")"
+  [ -z "$why" ] || { echo "$why" >&2; exit 2; }
+  max="$(jaira json get workers.max --default 0 <<<"$cfg")"
+  dir="$(jaira json get workers.dir --default "" <<<"$cfg")"
+  [ -n "$dir" ] || return 0
+  repo="$(git -C "$root" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')" || true
+  repo="${repo:-$root}"
+  # Written with or without a limit: where to look for the tabs that are open
+  # already on the day one is set.
+  { mkdir -p "$dir" && { grep -qxF "$repo" "$dir/repos" || printf '%s\n' "$repo" >>"$dir/repos"; }; } 2>/dev/null || true
+  [ "$max" -gt 0 ] || return 0
+  # The handle, the last six characters of a full id.
+  handle() {
+    local id
+    id="$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')"
+    [ "${#id}" != 26 ] || id="${id:20}"
+    printf '%s' "$id"
+  }
+  self="$(handle "$ticket")"
+
+  # Counting and taking are one step, or two starts at once both find the last
+  # place free. Held as the claim above, through fd 7, for this step only.
+  mkdir -p "$dir"
+  if ! { exec 7>>"$dir/lock"; } 2>/dev/null; then
+    echo "cannot open the lock $dir/lock: is $dir writable?" >&2; exit 1
+  fi
+  if command -v flock >/dev/null 2>&1; then
+    flock -w 120 7 || rc=$?
+  elif command -v perl >/dev/null 2>&1; then
+    perl -MFcntl=:flock -e 'alarm 120; open(my $f, ">>&=", 7) or exit 2; flock($f, LOCK_EX) or exit 1' || rc=$?
+  else
+    echo "neither flock nor perl here: two workers started at the same moment" \
+         "may both take the last place" >&2
+  fi
+  [ "$rc" = 0 ] || { echo "could not take $dir/lock in two minutes: another spawn.sh hangs there" >&2; exit 1; }
+
+  # Nothing for a file that is gone: reap.sh and other spawn.sh remove theirs
+  # at any moment.
+  field() { sed -n "s/^$1=//p" "$2" 2>/dev/null || true; }
+  # A place for every tab spawn.sh wrote down for reap.sh, those from before the
+  # limit among them. One that is closed by now goes again below.
+  adopt() {
+    local r g f t l c h
+    got() { sed -n "s/^$1=//p" <<<"$c"; }
+    while IFS= read -r r; do
+      g="$(cd "$r" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null)" && pwd)" || continue
+      for f in "$g"/jaira/panes/*; do
+        c="$(cat "$f" 2>/dev/null)" || continue
+        t="$(got ticket)"; l="$(got lane)"; h="$(got herdr)"
+        case "$l" in ""|explain|discuss|pr) continue ;; esac
+        printf 'ticket=%s\nrepo=%s\nworktree=%s\nsince=%s\nlabel=%s\nherdr=%s\npid=\npane=%s\n' \
+          "$(handle "$t")" "$r" "$(got worktree)" \
+          "$(date -r "$f" +%Y-%m-%dT%H:%M 2>/dev/null || date +%Y-%m-%dT%H:%M)" \
+          "$t/$l" "${h:-$herdr_name}" "$(got pane)" >"$dir/tab-$(handle "$t")-${f##*/}.place"
+      done
+    done <"$dir/repos"
+  }
+  # The tickets that hold a place, one line each, without this one.
+  holders() {
+    for f in "$dir"/*.place; do
+      p="$(field ticket "$f")"
+      [ -n "$p" ] || continue
+      printf '%s in %s since %s\n' "$p" "$(field repo "$f")" "$(field since "$f")"
+    done | sort | awk -v me="$self in $repo since " 'index($0, me) != 1 { k = $0; sub(/ since [^ ]*$/, "", k); if (!(k in seen)) { seen[k] = 1; print } }'
+  }
+  holds() {
+    for f in "$dir"/*.place; do
+      [ -f "$f" ] && [ "$(field ticket "$f")" = "$self" ] && [ "$(field repo "$f")" = "$repo" ] && return 0
+    done
+    return 1
+  }
+  ticket_done() {
+    local w shown rc=0
+    w="$(field worktree "$1")"; [ -d "$w" ] || w="$(field repo "$1")"
+    shown="$(jaira -C "$w" show "$(field ticket "$1")" --json 2>/dev/null 7>&- 8>&-)" || rc=$?
+    [ "$rc" != 5 ] || return 0
+    [ "$rc" = 0 ] || return 1
+    [ "$("$(cd "$(dirname "$0")" && pwd)/person-lane.sh" "$w" "$(jaira json get board --default "" <<<"$shown")" \
+      "$(jaira json get status --default "" <<<"$shown")" 7>&- 8>&-)" = terminal ]
+  }
+  # What Herdr says about a pane or a tab, {} when it says there is none; fails
+  # when it says nothing. Its not_found is read as in reap.sh.
+  ask() {
+    said="$("$bin" "$1" get "$2" 2>/dev/null 7>&- 8>&-)" && return 0
+    said="$("$bin" "$1" get "$2" 2>&1 7>&- 8>&-)" && return 0
+    case "$said" in *'"not_found"'*|*'"'"$1"'_not_found"'*) said="{}" ;; *) return 1 ;; esac
+  }
+  # An agent for a lane, started out of the ticket's own worktree, belongs to
+  # the worker there, which may be older than the limit.
+  own_lane() {
+    [ "$lane" != worker ] && [ "$lane" != dispatch ] && [ "$(basename "$(dirname "$root")")" = .worktrees ] && [ "$wt" = "$root" ]
+  }
+  if [ -z "$force" ] && ! own_lane; then
+    adopt
+    others="$(holders)"
+    if [ "$(grep -c . <<<"$others" || true)" -ge "$max" ]; then
+      # Only now is Herdr asked, which takes seconds: a place is given up when
+      # its tab is gone or no claude runs in it. A Herdr that does not answer
+      # gives up none: too few workers do less harm than too many. A ticket that is
+      # done or filed away needs no place, whoever still has its tab open.
+      for f in "$dir"/*.place; do
+        [ -f "$f" ] || continue
+        p="$(field pid "$f")"
+        [ -z "$p" ] || ! kill -0 "$p" 2>/dev/null || continue
+        p="$(field pane "$f")"
+        [ -n "$p" ] || { rm -f "$f"; continue; }
+        k="$(field herdr "$f")"
+        # One list for all of a Herdr's tabs: hc asks every terminal for it.
+        if [ "$k" != "$h" ]; then
+          h="$k"; mute=""
+          [ "$k" != hc ] || k="$(cd "$(dirname "$0")" && pwd)/herdr-hc.sh"
+          bin="$k"
+          list="$("$bin" tab list 2>/dev/null 7>&- 8>&-)" || mute=1
+        fi
+        [ -z "$mute" ] || { unsure=1; continue; }
+        # By its label, because an id is handed out again after a restart, and
+        # by its pane, because a ticket's tab may have been closed and opened again.
+        label="$(field label "$f")"
+        if grep -qF "\"$label\"" <<<"$list"; then
+          ask pane "$p" || { unsure=1; continue; }
+          agent="$(jaira json get result.pane.agent --default "" <<<"$said" 2>/dev/null || true)"
+          case "$agent" in
+            ""|-|null) ;;
+            *)
+              ask tab "$(jaira json get result.pane.tab_id --default "" <<<"$said" 2>/dev/null || true)" || { unsure=1; continue; }
+              if [ "$(jaira json get result.tab.label --default "" <<<"$said" 2>/dev/null || true)" = "$label" ]; then
+                ticket_done "$f" || continue
+              fi ;;
+          esac
+        fi
+        rm -f "$f"
+      done
+      others="$(holders)"
+    fi
+    n="$(grep -c . <<<"$others" || true)"
+    if [ "$n" -ge "$max" ] && ! holds; then
+      while IFS= read -r p; do
+        k="${p#* in }"; k="${k% since *}"
+        names="$names${names:+, }${p%% in *} in ${k##*/} since ${p##* since }"
+      done <<<"$others"
+      [ -z "$unsure" ] || echo "Herdr did not answer for every one of them, so some may be closed already: $dir" >&2
+      echo "no room: $n of $max workers are open on this machine ($names): not starting $lane for $ticket." \
+           "Start it again once one is finished; --force starts it anyway" >&2
+      no_room=1
+      exit 3
+    fi
+  fi
+  place="$dir/$$-$RANDOM.place"
+  printf 'ticket=%s\nrepo=%s\nworktree=%s\nsince=%s\nlabel=%s\nherdr=%s\npid=%s\n' \
+    "$self" "$repo" "$wt" "$(date +%Y-%m-%dT%H:%M)" "$ticket/$lane" "$herdr_name" "$$" >"$place"
+  exec 7>&-
+}
+case "$lane" in explain|discuss|pr) ;; *) take_place ;; esac
 
 if [ ! -d "$wt" ]; then
   # A repository that knows what its worktrees need says so in an executable
@@ -489,11 +743,14 @@ pane_is_ours() {
   # close their tab.
   "$herdr" tab close "$tab" >/dev/null 2>&1 || true
   [ -z "$record" ] || rm -f "$record"
+  [ -z "$place" ] || rm -f "$place"
   return 1
 }
 # Before the record below: a refused pane is somebody else's, and a record of
 # it under this ticket would have reap.sh look after the wrong tab.
 pane_is_ours early || exit 1
+
+[ -z "$place" ] || printf 'pane=%s\n' "$pane" >>"$place"
 
 # Which tab belongs to which ticket, for reap.sh: it closes them once the
 # ticket's pull request is merged, and the pane id printed below is gone from
@@ -507,7 +764,7 @@ if common="$(git -C "$wt" rev-parse --git-common-dir 2>/dev/null)" \
   && gitdir="$(cd "$wt" && cd "$common" && pwd)"; then
   mkdir -p "$gitdir/jaira/panes"
   record="$gitdir/jaira/panes/$(printf '%s' "$pane" | tr -c 'A-Za-z0-9_.-' '_')"
-  printf 'pane=%s\nticket=%s\nlane=%s\nworktree=%s\n' "$pane" "$ticket" "$lane" "$wt" > "$record"
+  printf 'pane=%s\nticket=%s\nlane=%s\nworktree=%s\nherdr=%s\n' "$pane" "$ticket" "$lane" "$wt" "$herdr_name" > "$record"
 fi
 
 # <explain> and <discuss> write a few lines for a person, so they start on the
@@ -522,8 +779,6 @@ brief=""
 if [ "$lane" = explain ] || [ "$lane" = discuss ]; then
   chat_model="$(jaira -C "$wt" roles list --json 2>/dev/null \
     | jaira json get chat_model 2>/dev/null)" || chat_model=""
-  # It lands in a command line: only a model name passes.
-  [[ "$chat_model" =~ ^[][A-Za-z0-9._-]*$ ]] || chat_model=""
   brief="$(jaira -C "$wt" show "$ticket" --brief 2>/dev/null)" || brief=""
 fi
 # Their request, brief included, runs to thousands of characters, and typed
@@ -556,7 +811,32 @@ if [ "$lane" = explain ] || [ "$lane" = discuss ]; then
     fi
   fi
 fi
-claude="claude${chat_model:+ --model '$chat_model'}${chat_dir:+ '--allowedTools=$chat_rule'}"
+# The model and effort the agent starts on. The dispatcher and a worker start on
+# the worker model 'jaira roles list' names; any other lane starts on the model
+# its tier has, which 'jaira show --for-lane' names (.jaira/models, else
+# settings.json "models"); where neither names one, no flag and the account
+# default. explain and discuss keep the chat model above, with no effort;
+# pr starts on none. Anything that is no model name or effort level is dropped
+# rather than carried into the command line.
+model=""
+effort=""
+case "$lane" in
+  explain|discuss) model="$chat_model" ;;
+  pr) ;;
+  dispatch|worker)
+    roles="$(jaira -C "$wt" roles list --json 2>/dev/null)" || roles=""
+    model="$(jaira json get worker_model --default "" <<<"$roles" 2>/dev/null)" || model=""
+    effort="$(jaira json get worker_effort --default "" <<<"$roles" 2>/dev/null)" || effort=""
+    ;;
+  *)
+    lane_json="$(jaira -C "$wt" show "$ticket" --for-lane "$lane" --json 2>/dev/null)" || lane_json=""
+    model="$(jaira json get model --default "" <<<"$lane_json" 2>/dev/null)" || model=""
+    effort="$(jaira json get effort --default "" <<<"$lane_json" 2>/dev/null)" || effort=""
+    ;;
+esac
+[[ "$model" =~ ^([][A-Za-z0-9._][][A-Za-z0-9._-]*)?$ ]] || model=""
+[[ "$effort" =~ ^(low|medium|high|xhigh|max)?$ ]] || effort=""
+claude="claude${model:+ --model '$model'}${effort:+ --effort $effort}${chat_dir:+ '--allowedTools=$chat_rule'}"
 
 # The tab's shell runs on the machine Herdr itself runs on. When that is Windows
 # and this script runs in WSL, that shell has no /home/... at all: --cwd is
@@ -575,9 +855,21 @@ claude="claude${chat_model:+ --model '$chat_model'}${chat_dir:+ '--allowedTools=
 # needs no quotes — only letters, digits and . _ - [ ] pass.
 case "$on" in
   wsl)     start="wsl.exe --cd '$wt' -- bash -lic \"$claude\"" ;;
-  windows) start="claude${chat_model:+ --model $chat_model}${chat_dir:+ \"--allowedTools=$chat_rule\"}" ;;
+  windows) start="claude${model:+ --model $model}${effort:+ --effort $effort}${chat_dir:+ \"--allowedTools=$chat_rule\"}" ;;
   *)       start="cd '$cwd' && $claude" ;;
 esac
+
+# A parent on another machine: nobody is there to type the request again once a
+# person has answered the trust dialog, so claude gets it on its command line.
+by_ticket=""
+if [ "$parent" = ticket ]; then
+  by_ticket="/jaira-worker $ticket --parent ticket - every question goes onto the ticket, never to AskUserQuestion; push the branch after every commit, never with force, a push that fails is a note and the work goes on"
+  case "$on" in
+    windows) start="$start \"$by_ticket\"" ;;
+    wsl)     start="wsl.exe --cd '$wt' -- bash -lic \"$claude '$by_ticket'\"" ;;
+    *)       start="$start '$by_ticket'" ;;
+  esac
+fi
 
 "$herdr" pane run "$pane" "$start" >/dev/null 8>&-
 
@@ -589,7 +881,18 @@ for _ in $(seq 20); do
   pj="$("$herdr" pane get "$pane" 2>/dev/null)" || { st=""; continue; }
   st="$(jaira json get result.pane.agent --default - <<<"$pj") $(jaira json get result.pane.agent_status --default - <<<"$pj")"
   case "$st" in claude\ idle|claude\ done) break ;; esac
+  [ -z "$by_ticket" ] || case "$st" in claude\ working|claude\ blocked) break ;; esac
 done
+if [ -n "$by_ticket" ]; then
+  case "${st:-}" in
+    claude\ blocked) echo "claude waits at a dialog in $pane, 'Trust this folder?' or a permission:" \
+                          "a person answers it in that tab, then the worker goes on by itself" >&2 ;;
+    claude\ idle|claude\ done|claude\ working) ;;
+    *) echo "claude did not come up in pane $pane ($ticket/$lane): state '${st:-none}'" >&2; exit 1 ;;
+  esac
+  echo "$pane"
+  exit 0
+fi
 # Only the two states the loop breaks on may pass. Anything else — above all
 # Herdr's `blocked`, its state for a detected approval dialog — must stop here:
 # the send-keys below would answer that dialog on the human's behalf, and this
@@ -641,7 +944,7 @@ elif [ "$lane" = explain ]; then
 elif [ "$lane" = discuss ]; then
   src=" (jaira show $ticket --json: das Feld question und die letzten Notes)"
   [ -z "$brief" ] || src=""
-  prompt="Ticket $ticket wartet auf eine Entscheidung von mir$src. Erklaere mir die Frage und die Optionen in einfachen Worten und frag mich. Wenn ich entschieden habe: schreibe die Entscheidung in einem Satz mit jaira note $ticket \"decision: <Entscheidung>\" an das Ticket und leere die Frage mit jaira set $ticket question=. Heisst die Entscheidung, dass weitergearbeitet wird, bewege das Ticket selbst zurueck, genau so: jaira move $ticket --to in-progress (ohne --what/--why/--resolves: das Ticket hat sein Ergebnis schon, und die Entscheidung steht in der Note). In die naechste Lane annehmen nur, wenn ich ausdruecklich ja dazu sage.${parent:+ Schicke danach eine Zeile mit der Entscheidung per SendMessage an $parent.} Aendere keinen Code. Der Tab schliesst sich danach von selbst. Antworte in der Sprache, in der ich mit dir spreche."
+  prompt="Ticket $ticket wartet auf eine Entscheidung von mir$src. Erklaere mir die Frage und die Optionen in einfachen Worten und frag mich. Wenn ich entschieden habe: schreibe die Entscheidung in einem Satz mit jaira note $ticket \"decision: <Entscheidung>\" an das Ticket und leere die Frage mit jaira set $ticket question=. Heisst die Entscheidung, dass weitergearbeitet wird, bewege das Ticket selbst zurueck, genau so: jaira move $ticket --to $back (ohne --what/--why/--resolves: das Ticket hat sein Ergebnis schon, und die Entscheidung steht in der Note). In die naechste Lane annehmen nur, wenn ich ausdruecklich ja dazu sage.${parent:+ Schicke danach eine Zeile mit der Entscheidung per SendMessage an $parent.} Aendere keinen Code. Der Tab schliesst sich danach von selbst. Antworte in der Sprache, in der ich mit dir spreche."
 else
   prompt="/jaira-role-lane $ticket $lane"
 fi

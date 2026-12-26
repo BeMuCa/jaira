@@ -19,7 +19,8 @@
 //     init; a background task nobody asked for must never be something somebody
 //     waits for.
 //   - Never from a test binary, which has no such subcommand and would re-run
-//     its own suite, detached, reaching the network on the way.
+//     its own suite, detached, reaching the network on the way. testing.Testing
+//     knows one by how it was linked; its file can have any name.
 //   - Stdio goes to os.DevNull: a child writing to the terminal after the
 //     parent has exited is the exact failure this design avoids.
 package bgrun
@@ -29,7 +30,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
+	"testing"
 	"time"
 )
 
@@ -39,6 +40,11 @@ type Task struct {
 	// board's state directory — never inside the repository, because when a
 	// background job last ran is this machine's business.
 	Stamp string
+
+	// Lock is the file the run holds while it works (Hold), or "" for a task
+	// that may run twice at once. While it is held the task is not started, and
+	// not stamped either, so the next command asks again.
+	Lock string
 
 	// DisableEnv is the environment variable that turns the task off, and is
 	// also handed to the child as its recursion guard.
@@ -116,14 +122,14 @@ func (t Task) Due() bool {
 // Spawn stamps the task and starts a detached child, without waiting. It is a
 // no-op when the task is not due, so a caller is one line.
 func (t Task) Spawn() {
-	if !t.Due() {
+	if !t.Due() || (t.Lock != "" && Held(t.Lock)) {
 		return
 	}
 	if err := t.Write(Mark{RanAt: time.Now().UTC()}); err != nil {
 		return
 	}
 	exe, err := os.Executable()
-	if err != nil || isTestBinary(exe) {
+	if err != nil || testing.Testing() {
 		return
 	}
 	devNull, err := os.OpenFile(os.DevNull, os.O_RDWR, 0)
@@ -139,9 +145,4 @@ func (t Task) Spawn() {
 		cmd.Env = append(os.Environ(), t.DisableEnv+"=1")
 	}
 	_ = cmd.Start()
-}
-
-func isTestBinary(exe string) bool {
-	base := strings.TrimSuffix(filepath.Base(exe), ".exe")
-	return strings.HasSuffix(base, ".test")
 }

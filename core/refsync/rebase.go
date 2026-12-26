@@ -16,8 +16,6 @@ const rebaseAttempts = 3
 // and the merge that keeps both sides' member changes.
 type refKind struct {
 	pending func(name string) (outbox.Entry, bool)
-	queue   func(name string, content []byte, lease, by string) error
-	drop    func(name string) error
 	readAt  func(name, sha string) ([]byte, error)
 	read    func(name string) ([]byte, string, error)
 	write   func(name string, content []byte, lease string) (string, error)
@@ -59,7 +57,10 @@ func (y *Syncer) rebaseRef(r outbox.Result, k refKind) outbox.Result {
 		_, err = k.write(name, merged, lease)
 		switch {
 		case err == nil:
-			r.Outcome, r.Err = outbox.Sent, k.drop(name)
+			// Only the entry read above goes: an edit queued during the push
+			// was made on ours, not on the merge, and stays leased where it
+			// is, to lose the next push and be merged in turn.
+			r.Outcome, r.Err = outbox.Sent, y.Box.Settle(e)
 			return r
 		case errors.Is(err, gitref.ErrRaceLost):
 			// Somebody wrote it again between our read and our push: their
@@ -77,13 +78,9 @@ func (y *Syncer) rebaseRef(r outbox.Result, k refKind) outbox.Result {
 	// Not sent: queue what we have, leased on the ref it was merged onto, so
 	// the next command tries again and loses the race to every write it has
 	// not merged yet — not on the ref as it stands now, which after the fetch
-	// above may hold a write this text never saw. The box keeps the lease of
-	// an entry that is there, so the refused one goes first, and comes back
-	// if the merge cannot be queued.
-	if err := k.drop(name); err != nil {
-		r.Err = err
-	} else if err := k.queue(name, ours, oursLease, y.Actor); err != nil {
-		_ = k.queue(name, []byte(e.Content), e.Lease, e.By)
+	// above may hold a write this text never saw. It replaces only the entry
+	// read above: an edit queued since stays, and is merged on the next try.
+	if err := y.Box.Replace(e, ours, oursLease, y.Actor); err != nil {
 		r.Err = err
 	} else {
 		y.dirty = true

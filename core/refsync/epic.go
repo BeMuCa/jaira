@@ -8,6 +8,7 @@ import (
 	"github.com/BeMuCa/jaira/core/epic"
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/outbox"
+	"github.com/BeMuCa/jaira/core/road"
 )
 
 // The Syncer is where epics are kept: they live on refs only, so the ref and
@@ -75,13 +76,29 @@ func (y *Syncer) RecordEpic(name string, content []byte) error {
 	return nil
 }
 
+// mergeEpics unites two unsent edits of one epic, or of one road, made in two
+// outboxes of one tree: newer's changes since its lease, put onto older. The
+// result builds on older's lease. With that state unreadable every member of
+// both is kept.
+func (y *Syncer) mergeEpics(older, newer outbox.Entry) []byte {
+	readAt, merge := y.Repo.ReadEpicAt, epic.Merge
+	if newer.Kind == outbox.KindRoad {
+		readAt, merge = y.Repo.ReadRoadAt, road.Merge
+	}
+	var base []byte
+	if newer.Lease != "" {
+		if b, err := readAt(newer.ID, newer.Lease); err == nil {
+			base = b
+		}
+	}
+	return merge(newer.ID, base, []byte(newer.Content), []byte(older.Content))
+}
+
 // rebaseEpic answers a lost race for an epic by merging it (epic.Merge), since
 // an epic has no local file to fall back on.
 func (y *Syncer) rebaseEpic(r outbox.Result) outbox.Result {
 	return y.rebaseRef(r, refKind{
 		pending: y.Box.PendingEpic,
-		queue:   y.Box.QueueEpic,
-		drop:    y.Box.DropEpic,
 		readAt:  y.Repo.ReadEpicAt,
 		read:    y.Repo.ReadEpic,
 		write:   y.Repo.WriteEpic,
