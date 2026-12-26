@@ -2380,6 +2380,66 @@ func (y *Syncer) Release(id string, force bool) (*Released, error) {
 	return out, nil
 }
 
+// Rewrite applies change to a ticket that lives only on its ref: what
+// ticket.Store's Mutate is for one with a file. It brings no file here, so a
+// field of a ticket nobody works can be changed without taking the ticket over.
+//
+// Synchronous like Release and Reject, for their reason. Nothing is written
+// when change refuses or the push does: gitref.ErrRaceLost says somebody else
+// wrote the ref in between, any other error that the remote did not take it.
+func (y *Syncer) Rewrite(id string, change func(*ticket.Ticket) error) (*ticket.Ticket, error) {
+	if y == nil || y.Store == nil {
+		return nil, errors.New("refsync: no board here")
+	}
+	if err := y.Usable(); err != nil {
+		return nil, err
+	}
+	if _, ok := y.localPath(id); ok {
+		return nil, fmt.Errorf("refsync: %s has a file here; change it through the store", ticket.Handle(id))
+	}
+	if _, ok := y.Pending(id); ok {
+		return nil, fmt.Errorf("%w: send it first ('jaira fetch' sends what is queued)", ErrUnsent)
+	}
+	if err := y.fetch(); err != nil {
+		return nil, err
+	}
+	content, lease, err := y.Repo.Read(id)
+	if errors.Is(err, gitref.ErrNoRef) {
+		return nil, fmt.Errorf("%s: %w", ticket.Handle(id), ticket.ErrNotFound)
+	}
+	if err != nil {
+		return nil, err
+	}
+	d, err := ticket.ParseDoc(content)
+	if err != nil {
+		return nil, fmt.Errorf("refsync: the ref for %s does not carry a ticket: %w", id, err)
+	}
+	t, err := ticket.Decode(d, "")
+	if err != nil {
+		return nil, err
+	}
+	if err := change(t); err != nil {
+		return nil, err
+	}
+	if err := ticket.Touch(d, time.Now()); err != nil {
+		return nil, err
+	}
+	if err := ticket.TouchBy(d, y.Actor); err != nil {
+		return nil, err
+	}
+	if _, err := y.Repo.Write(id, d.Bytes(), lease); err != nil {
+		if errors.Is(err, gitref.ErrRaceLost) {
+			// A server's own refusal looks like a lost race until the ref is
+			// read again.
+			if _, _, rerr := (sender{y.Repo, y}).refused(id, lease, err); rerr != nil {
+				return nil, rerr
+			}
+		}
+		return nil, err
+	}
+	return ticket.Decode(d, "")
+}
+
 // ErrAlreadyRejected means the ref already carries a rejection.
 var ErrAlreadyRejected = errors.New("refsync: the ticket is already rejected")
 
