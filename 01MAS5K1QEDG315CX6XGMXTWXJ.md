@@ -2,7 +2,7 @@
 id: 01MAS5K1QEDG315CX6XGMXTWXJ
 title: "Ein Teamlead startet und steuert Worker auf einem anderen Rechner ueber jaira-Nachrichten, ohne ssh"
 status: backlog
-ready: false
+ready: true
 creator: Sascha
 goal: "Alex sagt am Laptop 'starte AB12CD auf dem Server'; der Worker laeuft dort, und Fragen und Ergebnis kommen von selbst zurueck."
 context: |-
@@ -23,7 +23,7 @@ related:
   - 01MAS4E8694595N3DHNJAHVD53
 commits: []
 created-at: 2026-12-26T12:35:41Z
-updated-at: 2026-12-26T17:10:08Z
+updated-at: 2026-12-26T17:10:11Z
 assignee: Sascha
 updated-by: Sascha
 ---
@@ -40,6 +40,7 @@ updated-by: Sascha
 - [ ] Gestartet, neue Lane, Frage, fertig und abgestuerzt kommen von selbst beim Absender an; Test
 - [ ] seen by a person: vom Laptop aus ein Ticket auf dem Server gestartet, eine Frage beantwortet, das Ergebnis erhalten, ohne ssh
 - [ ] docs, ADR zum Sicherheitsmodell und core/release/notes/<ID>.md
+- [ ] Ein Herdr-Tab, dessen claude noch nicht hochgekommen ist, gilt nach dem Start eine Weile als laufend; ein zweiter 'worker start' oeffnet keinen zweiten Worker im selben Worktree; Test (offene Kante aus 0BF3AG, internal/cli/workers.go:161; decision Teamlead 2026-12-26)
 
 ## Options
 
