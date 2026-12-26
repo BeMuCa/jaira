@@ -1,7 +1,7 @@
 ---
 id: 01MARYB1HTM4DY9VB26M6X5G3V
 title: "Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen"
-status: optimize
+status: testing
 ready: true
 creator: Sascha
 goal: "Nach einem Update von jaira sagt der Hinweis einmal am Tag pro Repository Bescheid, statt bei jedem Befehl in jedem Worktree."
@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:03:38Z
+updated-at: 2026-12-26T14:03:44Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2497230
@@ -71,3 +71,4 @@ review-gaps: "none removed. Looked for an existing once-a-day mark: bgrun.Task (
 - **2026-12-26 14:02 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:03 · Sascha** — critique: read the whole diff. Limit let stand: a click in the cockpit that runs jaira without --json (jaira() in hooks/register.tsx) can still use up the day's hint unread; rare beside its polls, which all pass --json.
 - **2026-12-26 14:03 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:03 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
