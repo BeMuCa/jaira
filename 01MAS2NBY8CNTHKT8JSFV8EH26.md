@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:08:08Z
+updated-at: 2026-12-26T12:08:12Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -40,7 +40,8 @@ executed-by: opus-5-6 medium
 - [ ] Lane-Wechsel, gemergte PRs und Releases stehen ohne Zutun eines Modells darin; Test (decision Alex 2026-12-26)
 - [x] Das Journal liegt nur unter ~/.jaira, nie in git oder auf einem Ref; Test (decision Alex 2026-12-26)
   proof: core/refsync/journal_test.go TestJournalLeavesGitAlone (Refs, Arbeitsbaum, Remote unveraendert; ohne Home ErrNoHome); core/journal/journal.go Of
-- [ ] Rolle jaira-teamlead: schreibt die Zeile nach jedem Schritt; auf die Frage nach dem Stand liest sie zuerst das Journal und prueft nur nach, was sich geaendert haben kann
+- [x] Rolle jaira-teamlead: schreibt die Zeile nach jedem Schritt; auf die Frage nach dem Stand liest sie zuerst das Journal und prueft nur nach, was sich geaendert haben kann
+  proof: core/role/builtin/jaira-teamlead/SKILL.md Abschnitt 'The journal: where it stands, after hours away'
 - [ ] Release-Notiz unter core/release/notes/<ID>.md
 - [ ] Neben dem Journal gibt es eine kurze Zusammenfassung, die der Teamlead umschreiben darf, damit sie sich gut liest; das Journal selbst wird nur ergaenzt; Test (decision Alex 2026-12-26)
 - [ ] Das Umschreiben kostet wenig Tokens: der Teamlead liest dafuer nur die alte Zusammenfassung und die Journalzeilen seither, und nur wenn es neue gibt; Test (decision Alex 2026-12-26)
