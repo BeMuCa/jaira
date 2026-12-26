@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:54:27Z
+updated-at: 2026-12-26T15:54:30Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -113,3 +113,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 15:54 · Sascha** — bughunt: change: core/inbox/box.go:423 Settle - class: a warning settled because its cause went away is stored as acked, so the same cause coming back is silent for 30 days; example: a stranger's key on grace's line warns, is taken off, a fetch settles it, the key is put back: no new_key entry. Nothing is encrypted to it and a send still names it, only the inbox warning is missing. ran: scratch test (1 warning, 0, then 0 after the second add)
 - **2026-12-26 15:54 · Sascha** — bughunt: change: internal/tui/inbox.go:234 chatSent - class: a result of Send that the caller drops; example: a send from Comms that puts this computer's key on the people list (Sent.Published) says nothing, while jaira msg prints the line for it. read: no use of sent.Published in internal/tui
 - **2026-12-26 15:54 · Sascha** — bughunt: change: core/inbox/box.go:176 and :312 - class: sender and recipient are the same person; Send keeps the copy with out=true and the fetch keeps it again with out=false; example: a message to yourself stands twice in the chat, and by the same path in jaira messages. ran: scratch test (2 chat lines for 1 message)
+- **2026-12-26 15:54 · Sascha** — bughunt: pre-existing: internal/tui/inbox.go:404 loadChat, called by chatSent (:244) - class: the chat partner is held as an index into a list that is rebuilt, and the send reads it again; example: while a reply to grace is on its way a fetch brings a first message from bob; bob sorts before grace, so after 'sent' the cursor is on bob, still in typing mode, and the next line meant for grace goes to bob. Same function, :240: text typed while a send is on its way is thrown away when it succeeds. blame: eb0febd3b, 8b2702f2f (VX6N7V, before the ticket). ran: scratch test in internal/tui (bob receives 'second for grace')
