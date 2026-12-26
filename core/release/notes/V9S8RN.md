@@ -1,0 +1,3 @@
+- Open "Board" in `jaira web`, where "Epics" stood in the bar: its new tab "All tickets" shows every open ticket in the column of its lane, on a phone one lane at a time to swipe; the epics are unchanged under the tab "Epics".
+- Share a tab of `jaira web` by its address: `#tickets` and `#epics` open that tab with its filters, and a link without either still opens Epics.
+- Tap "Filter" on a phone to reach the filters of `jaira web` other than the search; the button says how many are set.

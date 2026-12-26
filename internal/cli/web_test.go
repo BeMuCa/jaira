@@ -239,6 +239,8 @@ func TestWebListsEveryOpenTicketOnce(t *testing.T) {
 		}
 		return tk.Path
 	}
+	path(strange)
+	jsonOf(t, ada, "set", strange, "question=Which one?")
 	fileSays(t, path(strange), "no-such-lane", "2099-01-01T00:00:00Z")
 	fileSays(t, path(finished), "done", "2099-01-01T00:00:00Z")
 	path(filed)
@@ -268,6 +270,9 @@ func TestWebListsEveryOpenTicketOnce(t *testing.T) {
 		if got[id].Lane != want {
 			t.Errorf("%s is in %q, want %q", got[id].Title, got[id].Lane, want)
 		}
+	}
+	if !got[strange].Question || got[inEpic].Question {
+		t.Errorf("question: %v and %v, want only the one that asks", got[strange].Question, got[inEpic].Question)
 	}
 	if got[onRef].Place != "ref" || got[strange].Place != "board" {
 		t.Errorf("places: %q and %q, want ref and board", got[onRef].Place, got[strange].Place)

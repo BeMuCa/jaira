@@ -7,18 +7,21 @@ export interface Column {
   tickets: Ticket[];
 }
 
-// The lanes of the board as columns, in its order. A ticket in a lane the board
-// does not have is never dropped: that lane follows the others as '? <lane>'.
-// Open tickets are never in the terminal lane, so it is left out while empty.
+// The lanes of the board as columns, in its order, titled by their id as every
+// badge and the lane filter say it. A ticket in a lane the board does not have
+// is never dropped: those lanes follow by name, as '? <lane>'. Open tickets are
+// never in the terminal lane, so it is left out while empty.
 export function columns(lanes: Lane[], tickets: Ticket[]): Column[] {
-  const byLane = new Map<string, Ticket[]>(lanes.map((l) => [l.id, []]));
+  const byLane = new Map<string, Ticket[]>();
   for (const t of tickets) {
     const own = byLane.get(t.lane);
     if (own) own.push(t);
     else byLane.set(t.lane, [t]);
   }
-  const known = new Map(lanes.map((l) => [l.id, l]));
-  return [...byLane]
-    .filter(([id, own]) => own.length > 0 || known.get(id)?.kind !== 'terminal')
-    .map(([id, own]) => ({ id, title: known.get(id)?.name ?? `? ${id || 'no lane'}`, tickets: own }));
+  const known = lanes
+    .map((l) => ({ id: l.id, title: l.id, tickets: byLane.get(l.id) ?? [] }))
+    .filter((c, i) => c.tickets.length > 0 || lanes[i].kind !== 'terminal');
+  const ids = new Set(lanes.map((l) => l.id));
+  const unknown = [...byLane.keys()].filter((id) => !ids.has(id)).sort((a, b) => a.localeCompare(b));
+  return [...known, ...unknown.map((id) => ({ id, title: `? ${id || 'no lane'}`, tickets: byLane.get(id)! }))];
 }

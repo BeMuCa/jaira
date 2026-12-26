@@ -234,6 +234,7 @@ func card(t *ticket.Ticket, place link.Place, who *people.List) web.Ticket {
 		Place: string(place), Goal: t.Goal, Tags: t.Tags,
 		Creator: who.Canonical(t.Creator), Assignee: who.Canonical(t.Assignee), UpdatedBy: who.Canonical(t.UpdatedBy),
 		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, BehindRef: t.BehindRef,
+		Question: strings.TrimSpace(t.Question) != "",
 	}
 }
 

@@ -43,11 +43,11 @@ func newWebCmd() *cobra.Command {
 	var allowHost string
 	cmd := &cobra.Command{
 		Use:   "web",
-		Short: "Open the review portal in the browser: every project's epics, their progress, and the tickets in none",
+		Short: "Open the review portal in the browser: every project's open tickets by lane, and its epics with their progress",
 		Long: `Starts a page on 127.0.0.1 and opens it in the browser. It shows every project
 jaira knows, one at a time. The bar on the left has the project switcher, which
 lists them, each with how many tickets wait there for you, or why it cannot be
-opened, and below it the pages: Waiting, Overview and Epics. On a phone the
+opened, and below it the pages: Waiting, Overview and Board. On a phone the
 switcher is at the top and the pages are at the bottom. The command starts
 in any folder. In a board it opens that one and puts it on the list; anywhere
 else it opens the project used last. A worktree counts as its main checkout. A
@@ -55,7 +55,18 @@ board opened meanwhile, by 'jaira init', 'jaira board' or 'jaira projects add',
 appears within a minute, without a restart. The project stands in the address
 as ?project=<key>, so a reload or a shared link opens the same one.
 
-On the right are the epics, each with its description and how many of its
+Board has two tabs on top. "All tickets" shows every open ticket of the project
+once, in an epic or not, in a column per lane in the board's order; it only
+reads. A lane with no open ticket is a narrow column, finished tickets are not
+shown, and a ticket in a lane the board does not have stands in a column of its
+own at the end, marked "?". Click a card to read the ticket. On a phone one lane
+fills the screen: swipe sideways for the next, or tap a lane in the row above,
+which gives each lane that holds tickets with their number. "Epics" is the view
+described next, and what the address without a tab opens. The tab stands in the
+address as #tickets or #epics, so a link opens the same one, and the filters
+stay when you change it.
+
+On the right of "Epics" are the epics, each with its description and how many of its
 tickets are done; on the left are the open tickets that belong to no epic. Drag
 a ticket onto an epic to put it there, onto another epic to move it, or back to
 the left to take it out — or press "Remove" on its card in the epic, which
@@ -69,14 +80,15 @@ taking that one out takes both. Click a ticket to read it: goal, context,
 definition of done and every note, rendered as markdown, without leaving the
 page. Nothing is edited there.
 
-The bar above both columns filters them: a search over title, goal and id, a
+The bar below the tabs filters either of them: a search over title, goal and id, a
 lane, a tag, a person (who created it, is assigned it or changed it last), and
 a date range on created, last changed or filed away. Lane, tag and person take
 several values, any of which may match; click a value to turn it into 'not'
-that value, so "not done" shows every lane but done. "All tickets ever" adds
-every ticket in no epic that ever existed — finished, only on a ref, or filed
-in the logbook or the archive — each saying where it lies; a filed ticket
-opens but cannot be dragged. The filters stay in the address, so a link shows
+that value, so "not done" shows every lane but done. "Where", on Epics only,
+adds the tickets in no epic that left the board — filed in the logbook or the
+archive, or rejected — each saying where it lies; a filed ticket opens but
+cannot be dragged. On a phone the filters are behind "Filter", which says how
+many are set. The filters stay in the address, so a link shows
 the same list.
 
 Every lane has a colour of its own, the same on each ticket's badge and in

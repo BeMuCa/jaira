@@ -24,6 +24,8 @@ export interface Ticket {
   rejected?: string;
   // Why, as 'jaira reject' wrote it.
   rejected_why?: string;
+  // It waits for an answer.
+  question?: boolean;
   // The ticket file in this checkout is older than the ref; this is the ref.
   behind_ref?: boolean;
 }

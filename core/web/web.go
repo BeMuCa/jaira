@@ -60,6 +60,8 @@ type Ticket struct {
 	Rejected string `json:"rejected,omitzero"`
 	// RejectedWhy is the reason 'jaira reject' gave, shown on the card.
 	RejectedWhy string `json:"rejected_why,omitzero"`
+	// Question says the ticket waits for an answer.
+	Question bool `json:"question,omitzero"`
 	// BehindRef says the ticket file in this checkout is older than the
 	// ticket's ref, and what the page shows is the ref.
 	BehindRef bool `json:"behind_ref,omitzero"`
