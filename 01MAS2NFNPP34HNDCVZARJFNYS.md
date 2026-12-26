@@ -1,7 +1,7 @@
 ---
 id: 01MAS2NFNPP34HNDCVZARJFNYS
 title: "jaira web: Tab 'Zusammenfassung' zeigt, was seit dem letzten Besuch geschah, was laeuft und was wartet"
-status: optimize
+status: testing
 ready: true
 creator: Sascha
 goal: "Wer nach Stunden zurueckkommt, sieht am Handy oder Rechner in einem Blick den Stand, ohne den Teamlead zu fragen."
@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:18:48Z
+updated-at: 2026-12-26T18:18:52Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -84,3 +84,4 @@ review-gaps: "took four exports back that nothing outside model/summary.ts uses;
 - **2026-12-26 18:17 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 18:18 · Sascha** — critique: read the whole diff, nothing to change. Let stand: a question list read from files beside the one the cockpit answers under Waiting (the tab has to work without a cockpit); on a repository without GitHub or GitLab the tab ends with a card that merges could not be read, as 'jaira journal' says it too.
 - **2026-12-26 18:18 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 18:18 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
