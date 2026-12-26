@@ -1,6 +1,7 @@
 package ticket
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -238,6 +239,12 @@ func (s *Store) recordFiled(id, path string) error {
 // ticket in one 'move --force'.
 var ErrStale = errors.New("ticket: the file on your disk is older than its ref; pull it first")
 
+// ErrLeftBehind means the ticket file on this board is a copy left behind
+// beside the ticket's filed copy: the board does not show it, so a write to it
+// would land where nobody looks and bring the card back. Removing the file is
+// the way to clean it up; restoring the filed copy brings the ticket back.
+var ErrLeftBehind = errors.New("ticket: this file is a copy left behind; the ticket is filed away")
+
 // FreshnessChecker is what a Recorder implements when it can tell a stale file
 // from a current one. It is a separate, optional interface because Record runs
 // after the write and must never veto it; this runs before.
@@ -252,6 +259,9 @@ type FreshnessChecker interface {
 // on every write; a caller that judges the ticket before writing — the gate in
 // a move — calls it first, so the refusals it reads are not the stale file's.
 func (s *Store) CheckFresh(t *Ticket) error {
+	if err := s.LeftBehind(t); err != nil {
+		return err
+	}
 	c, ok := s.Recorder.(FreshnessChecker)
 	if !ok || t == nil || t.ReadOnly {
 		return nil
@@ -1214,7 +1224,9 @@ func (s *Store) List() ([]*Ticket, error) {
 	if _, err := s.idIndex(); err == nil {
 		problems = append(problems, s.dupIDs...)
 	}
-	problems = append(problems, s.offBoardDuplicates(out)...)
+	dupes, leftovers := s.offBoardDuplicates(out)
+	problems = append(problems, dupes...)
+	out = slices.DeleteFunc(out, func(t *Ticket) bool { return leftovers[t.Path] })
 	s.newest(out)
 	// And then whatever the board can see without having a file for it. Added
 	// here rather than by each caller: list, next, the board and the task
@@ -1263,18 +1275,50 @@ func (s *Store) List() ([]*Ticket, error) {
 // within tickets/. Nothing here moves a file: which of the two copies is right
 // is a question for the person, and a tool that guessed would sometimes reopen
 // finished work.
-func (s *Store) offBoardDuplicates(onBoard []*Ticket) []string {
+//
+// One case needs no person: a board copy no newer than the filed one is a copy
+// left behind — pulled into this checkout before the ticket was filed
+// elsewhere, then the filing arrived with a merge (8PSE04). Those come back as
+// leftovers, keyed by path and unreported, for the caller to leave off the
+// board; only a board copy written after the filing is a question. Each board
+// file is judged by itself: one behind any filing of its ticket is left
+// behind, whatever other copies there are.
+func (s *Store) offBoardDuplicates(onBoard []*Ticket) (problems []string, leftovers map[string]bool) {
 	if len(onBoard) == 0 {
-		return nil
+		return nil, nil
 	}
-	here := make(map[string]string, len(onBoard))
+	filed := s.filedCopies()
 	for _, t := range onBoard {
-		if t.ReadOnly {
-			continue // no file here; there is nothing to be a duplicate of
+		if t.ReadOnly || len(filed[t.ID]) == 0 {
+			continue // no file here, or nothing filed: there is nothing to be a duplicate of
 		}
-		here[t.ID] = filepath.Base(t.Path)
+		if slices.ContainsFunc(filed[t.ID], func(f string) bool { return leftBehind(t, f) }) {
+			if leftovers == nil {
+				leftovers = map[string]bool{}
+			}
+			leftovers[t.Path] = true
+			continue
+		}
+		for _, f := range filed[t.ID] {
+			problems = append(problems, fmt.Sprintf(
+				"%s is on the board as %s and also filed away in %s — one of the two has to go, and only you can say which",
+				Handle(t.ID), filepath.Base(t.Path), filedPlace(f)))
+		}
 	}
-	var problems []string
+	sort.Strings(problems)
+	return problems, leftovers
+}
+
+// filedPlace names a filed ticket file by its last three path elements —
+// logbook/<folder>/<file> or .jaira/archive/<file> — as the warnings say it.
+func filedPlace(f string) string {
+	return filepath.Join(filepath.Base(filepath.Dir(filepath.Dir(f))), filepath.Base(filepath.Dir(f)), filepath.Base(f))
+}
+
+// filedCopies maps each ticket id filed away here to every file holding it —
+// a ticket can be filed more than once, and each filing counts.
+func (s *Store) filedCopies() map[string][]string {
+	out := map[string][]string{}
 	for _, dir := range s.filedAwayDirs() {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
@@ -1284,19 +1328,111 @@ func (s *Store) offBoardDuplicates(onBoard []*Ticket) []string {
 			if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
 				continue
 			}
-			id := IDFromFilename(e.Name())
-			if id == "" {
-				continue
-			}
-			if base, ok := here[id]; ok {
-				problems = append(problems, fmt.Sprintf(
-					"%s is on the board as %s and also filed away in %s — one of the two has to go, and only you can say which",
-					Handle(id), base, filepath.Join(filepath.Base(filepath.Dir(dir)), filepath.Base(dir), e.Name())))
+			if id := IDFromFilename(e.Name()); id != "" {
+				out[id] = append(out[id], filepath.Join(dir, e.Name()))
 			}
 		}
 	}
-	sort.Strings(problems)
-	return problems
+	return out
+}
+
+// LeftBehind refuses t, read from the board with Load, when its file is a copy
+// left behind beside its filed copy (ErrLeftBehind), and is nil otherwise.
+// Every write meets it through CheckFresh; a command that judges a ticket's
+// lane before it writes asks it first, or it judges a copy the board does not
+// show.
+func (s *Store) LeftBehind(t *Ticket) error {
+	filed, ok := s.leftBehindAt(t)
+	if !ok {
+		return nil
+	}
+	// Removing the copy is a plain rm, not 'jaira delete': that also takes
+	// the ticket's ref down, which a filed ticket keeps until it lands.
+	return fmt.Errorf("%s: %w in %s — remove %s by hand; to work on the ticket again, then 'jaira restore %s'",
+		Handle(t.ID), ErrLeftBehind, filepath.Dir(filedPlace(filed)), t.Path, filepath.Base(filed))
+}
+
+// leftBehindAt reports the filed copy t's board file is left behind, if it is
+// one: List leaves such a file off the board, show reads the filed copy, and
+// a write to it is refused.
+func (s *Store) leftBehindAt(t *Ticket) (string, bool) {
+	if t == nil || t.ReadOnly || t.Path == "" {
+		return "", false
+	}
+	for _, f := range s.filedCopies()[t.ID] {
+		if leftBehind(t, f) {
+			return f, true
+		}
+	}
+	return "", false
+}
+
+// leftBehind reports whether the board file board was read from is a stale
+// copy of the ticket filed away at filed: its updated-at is earlier, or the
+// same with the same bytes (line endings aside) or with bytes the filed file held earlier in
+// git — a commit can change a filed ticket without restamping it, as PWAF22's
+// did. A missing stamp on either side proves nothing, and nothing is decided
+// then.
+func leftBehind(board *Ticket, filed string) bool {
+	f, err := LoadHeader(filed)
+	if err != nil {
+		return false
+	}
+	if board.UpdatedAt.IsZero() || f.UpdatedAt.IsZero() {
+		return false
+	}
+	if !board.UpdatedAt.Equal(f.UpdatedAt) {
+		return board.UpdatedAt.Before(f.UpdatedAt)
+	}
+	braw, err := os.ReadFile(board.Path)
+	if err != nil {
+		return false
+	}
+	fraw, err := os.ReadFile(filed)
+	if err != nil {
+		return false
+	}
+	lf := bytes.ReplaceAll(braw, []byte("\r\n"), []byte("\n"))
+	if bytes.Equal(lf, bytes.ReplaceAll(fraw, []byte("\r\n"), []byte("\n"))) {
+		return true
+	}
+	b32, f32 := sha256.Sum256(braw), sha256.Sum256(fraw)
+	key := filed + "\x00" + string(b32[:]) + string(f32[:])
+	if v, ok := heldCache.Load(key); ok {
+		return v.(bool)
+	}
+	v := heldBefore(filed, lf) || (len(lf) != len(braw) && heldBefore(filed, braw))
+	heldCache.Store(key, v)
+	return v
+}
+
+// heldCache remembers heldBefore's answer per filed path and pair of contents:
+// List runs on the board's two-second refresh, and asking git twice per tied
+// copy on every refresh is a cost nobody sees the reason for.
+var heldCache sync.Map
+
+// heldBefore reports whether content is a state the committed file at path
+// has held, following it across the rename that filed it. False when git
+// cannot answer.
+func heldBefore(path string, content []byte) bool {
+	dir := filepath.Dir(path)
+	hash := exec.Command("git", "-C", dir, "hash-object", "--stdin")
+	hash.Stdin = bytes.NewReader(content)
+	out, err := hash.Output()
+	want := strings.TrimSpace(string(out))
+	if err != nil || want == "" {
+		return false
+	}
+	out, err = exec.Command("git", "-C", dir, "log", "--follow", "--format=", "--raw", "--no-abbrev", "--", filepath.Base(path)).Output()
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if slices.Contains(strings.Fields(line), want) {
+			return true
+		}
+	}
+	return false
 }
 
 // RejectedOffBoard returns the rejected tickets the last List left off the
@@ -1323,19 +1459,8 @@ func (s *Store) RejectedOffBoard() []*Ticket {
 // finished ticket has arrived anywhere everybody can see it.
 func (s *Store) FiledAwayIDs() map[string]string {
 	out := map[string]string{}
-	for _, dir := range s.filedAwayDirs() {
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			continue
-		}
-		for _, e := range entries {
-			if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
-				continue
-			}
-			if id := IDFromFilename(e.Name()); id != "" {
-				out[id] = filepath.Join(dir, e.Name())
-			}
-		}
+	for id, paths := range s.filedCopies() {
+		out[id] = paths[len(paths)-1]
 	}
 	return out
 }
@@ -1543,15 +1668,23 @@ func LoadHeader(path string) (*Ticket, error) {
 // it lives rather than implying it is still on the board.
 func (s *Store) LoadAnywhere(idOrPrefix string) (*Ticket, string, error) {
 	t, err := s.Load(idOrPrefix)
-	if err == nil {
-		return t, t.Path, nil
-	}
-	if !errors.Is(err, ErrNotFound) {
+	var path string
+	switch {
+	case err == nil:
+		// A board file left behind beside its filed copy is not the ticket:
+		// List leaves it off the board, and the filed one is what is shown.
+		filed, ok := s.leftBehindAt(t)
+		if !ok {
+			return t, t.Path, nil
+		}
+		path = filed
+	case !errors.Is(err, ErrNotFound):
 		return nil, "", err
-	}
-	path, ok := s.filedPath(idOrPrefix)
-	if !ok {
-		return nil, "", err
+	default:
+		var ok bool
+		if path, ok = s.filedPath(idOrPrefix); !ok {
+			return nil, "", err
+		}
 	}
 	raw, rerr := os.ReadFile(path)
 	if rerr != nil {
