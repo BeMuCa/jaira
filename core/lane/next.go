@@ -30,6 +30,15 @@ import "github.com/BeMuCa/jaira/core/ticket"
 // path has no next lane either, and nil says so. Nothing enforces the answer: 'jaira
 // move' re-checks the gates whatever route the caller took.
 func (s *Set) Next(t *ticket.Ticket) *Lane {
+	if ahead := s.Ahead(t); len(ahead) > 0 {
+		return ahead[0]
+	}
+	return nil
+}
+
+// Ahead lists every lane still on this ticket's path, in order: Next first,
+// then where it goes from there. Empty wherever Next is nil.
+func (s *Set) Ahead(t *ticket.Ticket) []*Lane {
 	from := s.Index(t.Status)
 	if from < 0 {
 		return nil
@@ -38,12 +47,13 @@ func (s *Set) Next(t *ticket.Ticket) *Lane {
 		(cur.Terminal || cur.RequiresBlockedReason || cur.RequiresQuestion) {
 		return nil
 	}
+	var ahead []*Lane
 	for _, l := range s.Lanes[from+1:] {
 		if l.OnPath(t) {
-			return l
+			ahead = append(ahead, l)
 		}
 	}
-	return nil
+	return ahead
 }
 
 // OnPath reports whether a ticket walking forward would step into this lane:

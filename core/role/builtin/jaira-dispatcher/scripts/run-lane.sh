@@ -21,7 +21,9 @@ run-lane.sh [--no-worktree] [--keep] [--timeout <minutes>] <ticket-id> <lane> [r
 Exit codes: 0 the lane is finished and the tab closed (or kept), 3 timed out,
 4 the worker is at an approval dialog — its tab stays open for the human,
 5 the worker stopped on a question — it is in the ticket's question field and
-its notes; the tab is closed (or kept), and the lane runs again once answered.
+its notes; the tab is closed (or kept), and the lane runs again once answered,
+6 no room on this machine: nothing was started, run the lane again later,
+1 spawn.sh failed otherwise; a tab may be open already.
 USAGE
 }
 
@@ -73,7 +75,10 @@ flags=()
 [ "$no_worktree" = 1 ] && flags+=(--no-worktree)
 # spawn.sh types the lane command itself once claude is idle; sending a prompt
 # of our own after it would hand the worker the lane a second time.
-pane="$("$here/spawn.sh" ${flags[@]+"${flags[@]}"} "$slug" "$ticket" "$lane" "$root")"
+# Its codes are not this script's: 3 there is "no room", here a timeout.
+rc=0
+pane="$("$here/spawn.sh" ${flags[@]+"${flags[@]}"} "$slug" "$ticket" "$lane" "$root")" || rc=$?
+case "$rc" in 0) ;; 3) exit 6 ;; *) exit 1 ;; esac
 echo "pane $pane"
 
 board="$wt"; [ -d "$wt/.jaira" ] || board="$root"

@@ -16,6 +16,10 @@ const (
 	SectionPlan
 	// SectionOptions names the steps this ticket does and does not need.
 	SectionOptions
+	// SectionAfterDone is what is still owed once the work is accepted —
+	// build an artifact, upload it, set a tag. It does not gate the move into
+	// the terminal lane, where it is open by definition; it gates the logbook.
+	SectionAfterDone
 )
 
 func (s Section) String() string {
@@ -24,6 +28,8 @@ func (s Section) String() string {
 		return "plan"
 	case SectionOptions:
 		return "options"
+	case SectionAfterDone:
+		return "after-done"
 	}
 	return "definition of done"
 }
@@ -57,6 +63,8 @@ func (s Section) headings() []string {
 		return planHeadings
 	case SectionOptions:
 		return optionHeadings
+	case SectionAfterDone:
+		return afterDoneHeadings
 	}
 	return dodHeadings
 }
@@ -190,12 +198,7 @@ func checklistLineIndexes(lines []string, sec Section) []int {
 		if strings.HasPrefix(trimmed, "#") {
 			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
 			inSection = false
-			for _, h := range headings {
-				if strings.Contains(heading, h) {
-					inSection = true
-					break
-				}
-			}
+			inSection = HeadingIn(heading, headings)
 			continue
 		}
 		if !inSection {
@@ -277,6 +280,8 @@ func AddItem(body string, sec Section, text string) (string, error) {
 		heading = "## Plan"
 	case SectionOptions:
 		heading = "## Options"
+	case SectionAfterDone:
+		heading = "## After done"
 	}
 	trimmed := strings.TrimRight(body, "\n")
 	return trimmed + "\n\n" + heading + "\n\n- [ ] " + text + "\n", nil
@@ -289,10 +294,8 @@ func sectionHeadingLine(lines []string, sec Section) int {
 			continue
 		}
 		heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
-		for _, h := range sec.headings() {
-			if strings.Contains(heading, h) {
-				return n
-			}
+		if HeadingIn(heading, sec.headings()) {
+			return n
 		}
 	}
 	return -1

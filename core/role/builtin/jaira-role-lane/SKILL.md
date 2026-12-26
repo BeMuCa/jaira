@@ -82,6 +82,10 @@ reads, and reports what it finds to the dispatcher that started it:
   from the lane whose outputs name them (in-progress). Every later lane reads
   the outcome as its input: it moves without them, and a move that would
   replace the outcome is refused
+- every move carries `--executed-by "<your model> <effort>"`: your model id
+  without `claude-`, as your system prompt names it, and what
+  `echo $CLAUDE_EFFORT` prints, as in `sonnet-5-6 high`. It leaves the note
+  `worked: <lane> on ...`, by which a person compares models
 - the ticket's code lives in a second repository? Add `--commits-from <dir of
   that repository>` to the move, or its commits stay off the ticket
 - **did you change code?** Then commit it and the ticket file together:
