@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:54:10Z
+updated-at: 2026-12-26T15:54:14Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -108,3 +108,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 15:45 · Sascha** — waiting: Bughunter (Agent im Hintergrund) seit 15:45; test-verdict steht.
 - **2026-12-26 15:54 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:77 - class: a known person is remembered only under the main name of their line, so a new line named after one of their aliases counts as a person never seen and its key is trusted at once; example: line 'grace: gracie, <key>', somebody who may push adds 'gracie: <own key>'; Find prefers the main name, so a send to gracie (an old ticket's assignee, for one) is encrypted to the stranger, no warning, no unconfirmed key; a message signed by that key also counts as proven from gracie. ran: scratch test in core/inbox (Receive: 0 entries, Send: no error, the stranger's machine.open returns the text)
 - **2026-12-26 15:54 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:260 (AddKey(me, word), called unasked from the board, jaira inbox and jaira msg) - class: publishing a key creates a people line for every git name not listed yet, and two listed people cannot be joined by any command; example: laptop 'Sascha' and desktop 'alex' both open the board, then 'jaira people alias Sascha alex' and 'jaira people rename alex Sascha' are both refused with ErrTaken; before this change the unlisted name could be aliased. One person stays two until somebody edits the ref by hand. ran: scratch test (PublishKey for both names, then List.Alias and List.Rename)
+- **2026-12-26 15:54 · Sascha** — bughunt: change: blocker: core/inbox/box.go:217 staying, used by Send (box.go:158) and Sweep (box.go:457) - class: one computer's local clock decides what is deleted from the shared ref, and nothing checks that clock; example: a computer whose clock is 2 days slow or 29 days fast fetches once: an unread message sent just now is taken off the ref and the recipient gets nothing. Same class: a sender whose clock is 2 days fast gets 'sent', and the next fetch by a computer with a right clock deletes the message, unread and with no word to either side. ran: scratch test with Box.Now shifted by -48h, +29 days and +48h
