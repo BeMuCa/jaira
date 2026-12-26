@@ -856,3 +856,19 @@ func TestDamagedKeyFilesAreNotReplaced(t *testing.T) {
 }
 
 func edSign(m *machine, payload []byte) []byte { return ed25519.Sign(m.sign, payload) }
+
+// The command a warning asks a person to paste carries a name others can edit.
+// A shell must read it as one word and run nothing in it.
+func TestTheCommandToPasteRunsNothingFromAName(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh")
+	}
+	for _, name := range []string{"grace", "Grace Hopper", "x$(echo RAN)", "`echo RAN`", "a'; echo RAN; '", `a"b\c`, "-x"} {
+		cmd := TrustCommand(name, "ab12")
+		out, err := exec.Command(sh, "-c", `jaira() { printf '%s|' "$@"; }; `+cmd).Output()
+		if want := "people|trust|--|" + name + "|ab12|"; err != nil || string(out) != want {
+			t.Errorf("%s gives the shell %q (%v), want %q", cmd, out, err, want)
+		}
+	}
+}

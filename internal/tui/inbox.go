@@ -11,7 +11,6 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/BeMuCa/jaira/core/gitrepo"
-	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -202,19 +201,6 @@ func (m *Model) keyChatTyping(k tea.KeyPressMsg, s string) tea.Cmd {
 	return nil
 }
 
-// mailbox is this user's messages, or nil on a board without a repository or a
-// computer without a home directory.
-func (m *Model) mailbox() *inbox.Box {
-	if m.refSync == nil || m.refSync.Repo == nil {
-		return nil
-	}
-	home, ok := m.store.UserDir()
-	if !ok {
-		return nil
-	}
-	return &inbox.Box{Repo: m.refSync.Repo, Home: home, Dir: m.store.RepoStateDir(), Me: identity.Aliases(m.store.Root)}
-}
-
 // sendChat sends what was written to the person the chat is with, the way jaira
 // msg does: inbox.Box.Send, which encrypts and signs it. Its kind and language
 // are read off the text, and it is about what is checked out. Nothing is sent
@@ -222,7 +208,7 @@ func (m *Model) mailbox() *inbox.Box {
 // remote, so it runs off the key and reports back with chatSentMsg.
 func (m *Model) sendChat() tea.Cmd {
 	text := strings.TrimSpace(m.chatInput)
-	box := m.mailbox()
+	box := m.refSync.Mail()
 	switch {
 	case m.chatSending:
 		return nil
@@ -405,7 +391,7 @@ func (m *Model) ackEntry(e inbox.Entry) bool {
 // It reads this computer's copy of the messages and fetches nothing.
 func (m *Model) loadChat() {
 	m.chatPartners, m.chatLines, m.chatMsgIdx = nil, nil, 0
-	box := m.mailbox()
+	box := m.refSync.Mail()
 	if box == nil {
 		return
 	}

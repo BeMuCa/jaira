@@ -1250,7 +1250,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.announceMilestones(msg.milestones, msg.merged)
 		m.announceArrivals(msg.arrivals)
 		if msg.keyed {
-			news := "this computer's message key is on the people list now, so others can write to you"
+			news := inbox.KeyPublished
 			if m.flashAt != before {
 				news = m.flashMsg + "; " + news
 			}

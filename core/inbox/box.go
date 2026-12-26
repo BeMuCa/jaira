@@ -23,6 +23,7 @@ type Repo interface {
 	ListInboxPairs() ([]string, error)
 	HasRefs() bool
 	Board() string
+	Rev(rev string) string
 }
 
 // Box is one person's messages in one clone. The command line, the board and a
@@ -172,12 +173,7 @@ func (b *Box) Send(m Mail) (Sent, error) {
 }
 
 // tip is the commit an inbox ref is at, whatever it carries.
-func (b *Box) tip(to, from string) string {
-	if r, ok := b.Repo.(interface{ Rev(string) string }); ok {
-		return r.Rev(gitref.InboxRefName(to, from))
-	}
-	return ""
-}
+func (b *Box) tip(to, from string) string { return b.Repo.Rev(gitref.InboxRefName(to, from)) }
 
 func splitLines(content []byte) [][]byte {
 	var out [][]byte
@@ -376,8 +372,8 @@ func (b *Box) Receive() (*Received, error) {
 		sort.Strings(fps)
 		for _, fp := range fps {
 			got.Entries = append(got.Entries, badEntry(Unopened, p, sender,
-				fmt.Sprintf("%s signed with key %s, which you have not confirmed. Ask %s whether it is theirs, then run: jaira people trust %q %s",
-					count(len(waiting[fp]), "message"), fp, sender, sender, fp), waiting[fp]))
+				fmt.Sprintf("%s signed with key %s, which you have not confirmed. Ask %s whether it is theirs, then run: %s",
+					count(len(waiting[fp]), "message"), fp, sender, TrustCommand(sender, fp)), waiting[fp]))
 		}
 	}
 	return got, keep(b.Home, add...)
@@ -405,8 +401,19 @@ func badEntry(kind Kind, p pairRef, sender, text string, keys []string) Entry {
 	return Entry{Key: fmt.Sprintf("%s:%s/%s:%x", kind, p.to, p.from, sum[:6]), Kind: kind, From: sender, At: time.Now().UTC(), Text: text}
 }
 
+// TrustCommand is the command that confirms a key, ready to paste. The name comes
+// from a list others can edit, so it is quoted: a shell must take it as a name,
+// whatever it holds.
+func TrustCommand(name, fingerprint string) string {
+	return "jaira people trust -- '" + strings.ReplaceAll(Clean(name), "'", `'\''`) + "' " + fingerprint
+}
+
+// KeyPublished is what a person is told when jaira put this computer's key on
+// the people list, which it does unasked.
+const KeyPublished = "this computer's message key is on the people list now, so others can write to you ('jaira msg')"
+
 func newKeyText(name string, k Key, mine bool) string {
-	run := fmt.Sprintf("jaira people trust %q %s", name, k.Fingerprint())
+	run := TrustCommand(name, k.Fingerprint())
 	if mine {
 		return fmt.Sprintf("a new key %s stands under your own name. If it is another computer of yours, run here: %s. Until then nothing is encrypted to it.", k.Fingerprint(), run)
 	}

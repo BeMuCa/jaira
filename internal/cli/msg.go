@@ -105,7 +105,7 @@ sent later, so the command fails and nothing is written.`,
 				return sendFailure(mail.To, sent, err)
 			}
 			for _, fp := range sent.Unconfirmed {
-				fmt.Fprintf(os.Stderr, "jaira: %s has a new key %s that you have not confirmed; the message was not encrypted to it. Ask them whether it is theirs, then: jaira people trust %q %s\n", mail.To, fp, mail.To, fp)
+				fmt.Fprintf(os.Stderr, "jaira: %s has a new key %s that you have not confirmed; the message was not encrypted to it. Ask them whether it is theirs, then: %s\n", mail.To, fp, inbox.TrustCommand(mail.To, fp))
 			}
 			if g.jsonOut {
 				out := map[string]any{"to": mail.To, "sent": true, "key": sent.Key,
@@ -145,11 +145,9 @@ func aboutWhat(s *ticket.Store, about string) (name, ticketID string, err error)
 // jaira did it unasked, so it is told.
 func publishedKey(did bool) {
 	if did {
-		fmt.Fprintln(os.Stderr, "jaira: "+keyPublished)
+		fmt.Fprintln(os.Stderr, "jaira: "+inbox.KeyPublished)
 	}
 }
-
-const keyPublished = "this computer's message key is on the people list now, so others can write to you ('jaira msg')"
 
 // sendFailure gives every reason a message was not sent its exit code and says
 // what to do.
@@ -160,8 +158,8 @@ func sendFailure(to string, sent inbox.Sent, err error) error {
 			"%s has no message key yet, so nothing was sent. They get one when they open the board or run 'jaira inbox' with this version of jaira", to)
 	case errors.Is(err, inbox.ErrUnconfirmed):
 		return fail(ExitValidation, "unconfirmed_key",
-			"%s has only a new key %s that you have not confirmed, so nothing was sent. Ask them whether it is theirs, then: jaira people trust %q %s",
-			to, strings.Join(sent.Unconfirmed, ", "), to, sent.Unconfirmed[0])
+			"%s has only a new key %s that you have not confirmed, so nothing was sent. Ask them whether it is theirs, then: %s",
+			to, strings.Join(sent.Unconfirmed, ", "), inbox.TrustCommand(to, sent.Unconfirmed[0]))
 	case errors.Is(err, inbox.ErrSecret):
 		return fail(ExitValidation, "secret", "%v; nothing was sent. Take it out and pass it on another way", err)
 	case errors.Is(err, inbox.ErrBadMail):

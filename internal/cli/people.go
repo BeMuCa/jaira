@@ -161,7 +161,7 @@ signs the new key as well, so nobody else has to confirm it.`,
 			case errors.Is(err, people.ErrUnknown):
 				return fail(ExitNotFound, "no_such_person", "%v - 'jaira people' lists them", err)
 			case errors.Is(err, inbox.ErrNoSuchKey):
-				return fail(ExitNotFound, "no_such_key", "%v - 'jaira people trust %s' lists them", err, name)
+				return fail(ExitNotFound, "no_such_key", "%v - the same command without a fingerprint lists them", err)
 			case err != nil && !errors.Is(err, inbox.ErrNotSigned):
 				return fail(ExitError, "error", "%v", err)
 			case err != nil:

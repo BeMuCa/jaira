@@ -14,6 +14,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/refsync"
@@ -227,13 +228,13 @@ func TestEnterOnAMessageOpensTheChatWithItsSender(t *testing.T) {
 	})
 	// The refs are set after the reload: this model has no outbox for one.
 	repo := mailRepo(t)
-	m.refSync = &refsync.Syncer{Repo: repo}
+	m.refSync = &refsync.Syncer{Repo: repo, Store: m.store, Me: identity.Aliases(m.store.Root)}
 	bob, grace := mailOf(t, repo, "bob"), mailOf(t, repo, "grace")
-	publishKeys(t, m.mailbox(), bob, grace)
+	publishKeys(t, m.refSync.Mail(), bob, grace)
 	for _, b := range []*inbox.Box{bob, grace} {
-		sendTo(t, b, m.mailbox().Me[0], "hi from "+b.Me[0])
+		sendTo(t, b, m.refSync.Mail().Me[0], "hi from "+b.Me[0])
 	}
-	take(t, m.mailbox())
+	take(t, m.refSync.Mail())
 	press(m, "i")
 	if out := stripANSI(m.render()); !strings.Contains(out, "look at this now") {
 		t.Errorf("the message is not shown with its text cleaned:\n%s", out)
@@ -439,11 +440,11 @@ func TestTheChatTabShowsAReceivedMessage(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 150, 40)
 	repo := mailRepo(t)
-	m.refSync = &refsync.Syncer{Repo: repo}
+	m.refSync = &refsync.Syncer{Repo: repo, Store: m.store, Me: identity.Aliases(m.store.Root)}
 	grace := mailOf(t, repo, "grace")
-	publishKeys(t, m.mailbox(), grace)
+	publishKeys(t, m.refSync.Mail(), grace)
 	sendTo(t, grace, "ada", "hello from grace")
-	take(t, m.mailbox())
+	take(t, m.refSync.Mail())
 	m.loadChat()
 	if len(m.chatLines) != 1 || m.chatLines[0].Text != "hello from grace" {
 		t.Fatalf("chat lines %+v, want the message from grace", m.chatLines)
@@ -833,11 +834,11 @@ func TestTheChatSendsAReplyAndEscStepsBackOut(t *testing.T) {
 		t.Fatalf("git init: %v\n%s", err, out)
 	}
 	repo := mailRepo(t)
-	m.refSync = &refsync.Syncer{Repo: repo}
+	m.refSync = &refsync.Syncer{Repo: repo, Store: m.store, Me: identity.Aliases(m.store.Root)}
 	grace := mailOf(t, repo, "grace")
-	publishKeys(t, m.mailbox(), grace)
+	publishKeys(t, m.refSync.Mail(), grace)
 	sendTo(t, grace, "ada", "hello from grace")
-	take(t, m.mailbox())
+	take(t, m.refSync.Mail())
 	press(m, "i")
 	press(m, "C")
 	if m.chatFocus != chatPeople {
