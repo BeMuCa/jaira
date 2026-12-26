@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:07:19Z
+updated-at: 2026-12-26T16:07:22Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -65,3 +65,4 @@ review-summary: none
 - **2026-12-26 15:59 · Sascha** — decisions settled without a person, object if wrong: (1) the switch 'Swipe | List' shows only below 768 px, a computer keeps its columns. (2) First visit to List: every lane folded; the counts show what is there. (3) While a search or filter narrows, List opens every lane with a match, as the Epics tab does with epics; after clearing it the lanes are back as the person left them. (4) Empty lanes are left out in List as in Swipe. (5) Stored in the browser (localStorage), not in the address: Swipe/List for all projects, open lanes per project. A shared link does not carry it.
 - **2026-12-26 16:07 · Sascha** — Chosen while building: the list scrolls with the page, not inside a box, so the search moves away and leaves the cards the room. Known limit: a lane with 150 cards is folded again only at its head, which does not stick while scrolling. The switch is one more row of 44 px above the swipe view.
 - **2026-12-26 16:07 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:07 · Sascha** — critique: read the whole diff, no finding. Left alone: a controlled button instead of the native details EpicList uses, because the toggle event of details also fires when the page opens it and would then be kept as the person's choice.
