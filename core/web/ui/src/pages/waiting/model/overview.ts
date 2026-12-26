@@ -10,16 +10,20 @@ export type { Row } from '../../../../../../mod/builtin/jaira-cockpit/hooks/over
 export { clockOf, daysOf, HISTORY_DAYS, overviewWords as words, PR_GROUPS, withBoard };
 export const theirsTitle = t.theirs;
 
-export type Tab = 'workers' | 'queue' | 'prs' | 'log' | 'reports';
-// Queue and Log are two views of one read, as in the pane.
-export const TABS: readonly [Tab, string, OverviewKind][] = [
+export type Tab = 'summary' | 'workers' | 'queue' | 'prs' | 'log' | 'reports';
+// What the cockpit answers; Queue and Log are two views of one read, as in the
+// pane.
+export const VIEWS: readonly [Tab, string, OverviewKind][] = [
   ['workers', overviewWords.tabWorkers, 'overview-workers'],
   ['queue', overviewWords.tabQueue, 'overview-board'],
-  ['prs', overviewWords.prs, 'overview-prs'],
+  // Short, or six tabs are wider than a phone.
+  ['prs', 'PRs', 'overview-prs'],
   ['log', overviewWords.tabLog, 'overview-board'],
   ['reports', t.paneReports, 'overview-reports'],
 ];
-export const isView = (kind: string): kind is OverviewKind => TABS.some(([, , k]) => k === kind);
+// The Summary first: jaira web reads it itself, so no cockpit is asked.
+export const TABS: readonly (readonly [Tab, string, OverviewKind?])[] = [['summary', 'Summary'], ...VIEWS];
+export const isView = (kind: string): kind is OverviewKind => VIEWS.some(([, , k]) => k === kind);
 
 // What stands on the page of each view.
 export type Stands = { [K in OverviewKind]?: Stand<Views[K]> };

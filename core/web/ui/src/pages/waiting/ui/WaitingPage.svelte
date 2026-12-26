@@ -5,14 +5,17 @@
   import { Refused } from '@/shared/api';
   import { clock } from '@/shared/lib';
   import { fetchAnswers, fetchPhone, sendAsk, sendDecision } from '../api/phone';
+  import { fetchSummary } from '../api/summary';
   import { fetchWaiting } from '../api/waiting';
   import { answered, askedMessage, askPayload, inReach, keyOf, lookPayload, ofKey, readerOf, settled, unsent, type Answer, type Asked, type Kind } from '../model/ask';
   import { carried, decidedMessage, isCockpitGone, isMovedSince, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked, type PhoneInfo } from '../model/decide';
   import { listFailed, messageOf } from '../model/message';
-  import { isFresh, isView, withAnswer, type OverviewKind, type Stands, TABS as VIEWS } from '../model/overview';
+  import { isFresh, isView, withAnswer, type OverviewKind, type Stands, VIEWS } from '../model/overview';
   import * as passkey from '../model/passkey';
   import { reasonOn, translationOf, type Prepared } from '../model/prepared';
   import { draftOf, leftOver, NO_TICKET, questionKey, questionsIn, replyText, type Draft, type Question } from '../model/question';
+  import type { Summary } from '../model/summary';
+  import { visit, type Seen } from '../model/visit';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
   import { Button } from '@/shared/ui/button';
   import * as Tabs from '@/shared/ui/tabs';
@@ -21,6 +24,7 @@
   import OverviewView from './OverviewView.svelte';
   import PhoneBar from './PhoneBar.svelte';
   import QuestionCard from './QuestionCard.svelte';
+  import SummaryView from './SummaryView.svelte';
   import WaitingCard from './WaitingCard.svelte';
 
   // isOverview: the cockpit's Overview, under #overview: a bookmark opens it,
@@ -81,7 +85,10 @@
     }
     now = Date.now();
     // Not behind a locked screen: nobody would fetch the answer.
-    if (until !== undefined && document.visibilityState === 'visible') askAhead();
+    if (until !== undefined && document.visibilityState === 'visible') {
+      askAhead();
+      void readSummary();
+    }
   }
 
   // Deciding on this phone. phone stays undefined where nobody can: the page
@@ -141,7 +148,7 @@
     const o = await session.read((s) => here() < s.expires && !!phone?.phones.includes(s.phone));
     until = o?.session.expires;
     // What the cockpit answered is read only with Face ID.
-    if (!o) { asks = {}; questions = undefined; sentAnswers = {}; prepared = {}; stands = {}; hasLast = false; }
+    if (!o) { asks = {}; questions = undefined; sentAnswers = {}; prepared = {}; stands = {}; hasLast = false; summary = undefined; }
     // Whoever finds the session over makes the next key: Unlock works at once.
     if (!o && phone) ready = await passkey.readyToOpen(here() + phone.session_seconds);
     return o;
@@ -269,6 +276,34 @@
     if (at === undefined || !isFresh(at, now + ahead * 1000)) readView(kind);
   }
 
+  // The Summary, read while it is on screen: a look at it is a visit, and what
+  // came since the one before is marked.
+  let summary = $state.raw<Summary>();
+  let summaryError = $state('');
+  let before = $state.raw<Seen>();
+  let isSummaryShown = $state(false);
+  let summaryReads = 0;
+  async function readSummary() {
+    if (!isOverview || !isSummaryShown) return;
+    const n = ++summaryReads;
+    try {
+      const o = await readSession();
+      if (!o) return;
+      const got = await fetchSummary(await passkey.sign(o, 'look', project.key, lookPayload([], here())));
+      // Not into a page locked meanwhile, nor over a newer one.
+      if (n !== summaryReads || until === undefined) return;
+      summary = got;
+      summaryError = '';
+      now = Date.now();
+      if (isOverview && isSummaryShown && document.visibilityState === 'visible') before = visit(project.key, { at: Date.parse(got.at), lines: got.lines });
+    } catch (e) {
+      if (n === summaryReads) summaryError = (e as Error).message;
+    }
+  }
+  $effect(() => {
+    if (until !== undefined && isOverview && isSummaryShown) untrack(() => void readSummary());
+  });
+
   const translate = (card: Card) => {
     const key = keyOf('translate', card.key, card.stand);
     if (asks[key]?.state === 'done') { delete asks[key]; return; }
@@ -379,7 +414,9 @@
 
   {#if isOverview}
     {#if until !== undefined}
-      <OverviewView {stands} now={now + ahead * 1000} askOf={(kind, before) => asks[viewKey(kind, before)]} onread={readView} onopen={openView} />
+      <OverviewView {stands} now={now + ahead * 1000} askOf={(kind, before) => asks[viewKey(kind, before)]} onread={readView} onopen={openView} onsummary={(isShown) => (isSummaryShown = isShown)}>
+        {#snippet summaryTab()}<SummaryView {summary} tickets={readAt ? cards : undefined} unread={problems} now={now + ahead * 1000} {before} error={summaryError} />{/snippet}
+      </OverviewView>
     {:else if phone}<p class="text-muted-foreground px-4 py-12 text-center">Unlock with Face ID to see what runs on the computer.</p>
     {:else if readAt}<p class="text-muted-foreground px-4 py-12 text-center">The Overview is shown only on a registered phone, under the name jaira web was given with --allow-host.</p>{/if}
   {:else}

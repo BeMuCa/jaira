@@ -97,15 +97,31 @@ Two boards in one git repository show the same tickets, epics and counts, as
 
 ## The Overview
 
-**Overview** in the bar at the bottom shows, once the page is unlocked, what the cockpit's Overview
-window shows. It only reads: nothing on the board and no worker changes.
+**Overview** in the bar at the bottom shows, once the page is unlocked, first a
+Summary and then what the cockpit's Overview window shows. It only reads: nothing
+on the board and no worker changes.
 
+- **Summary** says where the project stands when you come back after hours, in four
+  parts. It needs no Claude Code session on the computer, only `jaira web`.
+  - *Now*: the sentence a teamlead session wrote last and how old it is, then the
+    tickets a session is working on.
+  - *Since you were away*: three to seven lines with time and ticket: results,
+    decisions, what is stuck, merged pull requests, releases, and tickets that were
+    finished, blocked or came to a person. What came since your last visit is marked
+    **new**. The browser remembers the visit for each project; after 30 minutes
+    without a look at the Summary the next look is a new visit.
+  - *Waiting for you*: what the teamlead needs from you, then the tickets and the
+    open questions of the chats, the first three of each with their number. You
+    answer them under **Waiting**.
+  - *Next*: what the teamlead wrote comes next.
+  - It is read anew every minute from the journal (`jaira journal`), the board and
+    `~/.jaira/questions`. What could not be read is named at the end.
 - **Workers**: every agent on the board with its ticket, lane, state and how long
   this cockpit has seen it. For the agent that carries the ticket also its
   context, its prompt cache and who gets the next round, as `/cockpit workers`
   says it. Whoever waits for an approval or an answer stands first, marked.
   Where Herdr does not list its tabs, the page says so and keeps the last list.
-- **Queue**, **Pull requests** and **Log**: the same lists as in the window. The
+- **Queue**, **PRs** (pull requests) and **Log**: the same lists as in the window. The
   Log's filters are only there.
 - **Reports**: what the agents reported, newest first, ten at a time, with those
   held back from the conversation. Each names the session it reached: with
@@ -113,10 +129,11 @@ window shows. It only reads: nothing on the board and no worker changes.
   here does not mark it as read on the computer.
   What was reported after you opened the view comes with **Reload**; **older**
   goes on below the last one shown.
-- Each view says when it was read, how long ago, and by which session. It is read
-  when you open it, unless that was less than a minute ago, and on **Reload**.
-- Without an open cockpit the last state fetched from a phone stays, with its age.
-  It is kept in `~/.jaira/phone` on the computer, not on the phone.
+- Each view but the Summary says when it was read, how long ago, and by which
+  session. It is read when you open it, unless that was less than a minute ago,
+  and on **Reload**.
+- Without an open cockpit the last state fetched from a phone stays in those
+  views, with its age. It is kept in `~/.jaira/phone` on the computer, not on the phone.
 
 ## What protects it
 
@@ -129,7 +146,7 @@ window shows. It only reads: nothing on the board and no worker changes.
 - Translate and Explain are signed the same way, each press once, and their
   answers go only to a page that is unlocked: without Face ID nobody makes your
   cockpit ask a model, reads the questions of your chats or answers one, or sees
-  the Overview, its last state included.
+  the Overview, its Summary and its last state included.
 - An answer is signed together with the question as you saw it, and counts once.
 
 ## What does not

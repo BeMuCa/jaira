@@ -19,7 +19,9 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"os"
 	"path"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -149,4 +151,30 @@ func frontmatterDescription(b []byte) string {
 		return ""
 	}
 	return v
+}
+
+// dispatcherID is the role that ships the scripts an agent is started with.
+const dispatcherID = "jaira-dispatcher"
+
+// WriteScripts writes the dispatcher role's scripts into dir, for a command
+// that runs them itself.
+func WriteScripts(dir string) error {
+	r, err := load(dispatcherID)
+	if err != nil {
+		return err
+	}
+	for _, rel := range r.Files {
+		name, ok := strings.CutPrefix(rel, "scripts/")
+		if !ok {
+			continue
+		}
+		b, err := File(r.ID, rel)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), b, modeOf(name)); err != nil {
+			return err
+		}
+	}
+	return nil
 }

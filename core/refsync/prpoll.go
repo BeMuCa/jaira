@@ -72,7 +72,7 @@ func (y *Syncer) prEntries(ids []string, owned map[string]bool, titles map[strin
 	if y.PR == nil || y.PR.Run == nil || y.Store == nil {
 		return nil, none
 	}
-	path := filepath.Join(y.Store.RepoStateDir(), prPollFile)
+	path := filepath.Join(y.RepoState(), prPollFile)
 	st := readPRPoll(path)
 	now := time.Now()
 	if d := now.Sub(st.At); d >= 0 && d < PRInterval {

@@ -275,8 +275,8 @@ func TestSpawnRecordsItsTabForReap(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if string(b) != want {
-			t.Errorf("record %s:\n%s\nwant:\n%s", recs[i], b, want)
+		if got, since, _ := strings.Cut(string(b), "since="); got != want || len(since) != 11 {
+			t.Errorf("record %s:\n%s\nwant:\n%ssince=<epoch seconds>", recs[i], b, want)
 		}
 	}
 }

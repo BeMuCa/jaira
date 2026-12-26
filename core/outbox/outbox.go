@@ -622,6 +622,10 @@ func (b *Box) Flush(s Sender) ([]Result, error) {
 		case errors.Is(sendErr, gitref.ErrOffline), errors.Is(sendErr, gitref.ErrNoGit):
 			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Unsent, Err: sendErr})
 			return results, nil
+		case errors.Is(sendErr, gitref.ErrDenied):
+			// About the person, not the ticket: the next one would be denied too.
+			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Failed, Err: sendErr})
+			return results, nil
 		default:
 			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Failed, Err: sendErr})
 		}

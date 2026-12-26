@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Worktree + Herdr pane + claude + role prompt for one jaira lane.
-# Usage: spawn.sh [--on <machine>] [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] [--back <lane>] [--force] <slug> <ticket-id> <lane> [repo-root]
+# Worktree + Herdr pane (or a background session) + claude + role prompt for one jaira lane.
+# Usage: spawn.sh [--on <machine>] [--starter auto|herdr|claude-bg] [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] [--back <lane>] [--force] <slug> <ticket-id> <lane> [repo-root]
 # Prints the pane id on stdout; everything else goes to stderr.
 set -euo pipefail
 
@@ -15,6 +15,15 @@ spawn.sh --on <machine> <slug> <ticket-id> worker [repo-root]
                   there, and the ticket is what the two sides talk over. Only
                   with the lane <worker> and without the other flags. Prints
                   <machine>/<terminal>. See server.sh --help beside this file.
+  --starter <s>   Who runs the agent. herdr: a tab. claude-bg: a background
+                  session of Claude Code ('claude --bg'), for a machine
+                  without Herdr; its id is printed as bg-<id>, and 'claude
+                  attach <id>' opens it. auto, the default: herdr inside a
+                  Herdr, else claude-bg. JAIRA_STARTER does the same. Only the
+                  start differs; worktree, limit, model, parent and record are
+                  the same. <explain>, <discuss> and <pr> need a tab. claude
+                  refuses to start in a folder nobody has trusted: a person
+                  runs claude there once and answers.
   --no-worktree   Start the worker in the repository directory itself: no
                   worktree, no branch of its own. For a one-lane job that
                   belongs on the branch already checked out. Two workers then
@@ -134,10 +143,12 @@ others=""
 copy=""
 back="in-progress"
 force=""
+starter="${JAIRA_STARTER:-auto}"
 while [ $# -gt 0 ]; do
   case "$1" in --on|--|-h|--help) ;; -*) others="$others $1" ;; esac
   case "$1" in
     --on)          machine="${2:?--on needs a machine name}"; shift 2 ;;
+    --starter)     starter="${2:?--starter needs auto, herdr or claude-bg}"; shift 2 ;;
     --no-worktree) no_worktree=1; shift ;;
     --branch)      want_branch="${2:?--branch needs a branch name}"; shift 2 ;;
     --parent)      parent="${2:?--parent needs a session name}"; no_parent=""; shift 2 ;;
@@ -151,6 +162,8 @@ while [ $# -gt 0 ]; do
     *)             break ;;
   esac
 done
+
+case "$starter" in auto|herdr|claude-bg) ;; *) echo "--starter $starter: auto, herdr or claude-bg" >&2; exit 2 ;; esac
 
 slug="${1:?slug}"; ticket="${2:?ticket id}"; lane="${3:?lane}"
 root="${4:-$PWD}"
@@ -200,10 +213,31 @@ fi
 # HERDR_ENV is never set here for Herdr App: WSLENV exports it, empty, into
 # every WSL shell, so an assignment would reach the scripts this one starts and
 # send them to a herdr binary that is not there.
-[ "${HERDR_ENV:-}" = 1 ] || [ "${herdr##*/}" = herdr-hc.sh ] \
-  || { echo "not inside a Herdr pane" >&2; exit 1; }
+if [ "$starter" = auto ]; then
+  if [ "${HERDR_ENV:-}" = 1 ] || [ "${herdr##*/}" = herdr-hc.sh ]; then starter=herdr; else starter=claude-bg; fi
+  # Called by a background worker, for its review: the terminal variables it
+  # has are those of the terminal Claude Code's service was started from, not
+  # its own. What it starts runs as it does.
+  if common="$(git -C "$root" rev-parse --git-common-dir 2>/dev/null)" && [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] \
+    && [ -f "$(cd "$root" && cd "$common" && pwd)/jaira/panes/bg-$(printf '%.8s' "$CLAUDE_CODE_SESSION_ID")" ]; then
+    starter=claude-bg
+  fi
+  # A chat for a person, and what the cockpit's Accept opens, are tabs.
+  case "$lane" in explain|discuss|pr) starter=herdr ;; esac
+fi
+if [ "$starter" = claude-bg ]; then
+  case "$lane" in explain|discuss|pr) echo "<$lane> needs a Herdr tab, a background session has none" >&2; exit 2 ;; esac
+  command -v claude >/dev/null 2>&1 || { echo "not inside a Herdr pane, and no claude on PATH to start in the background" >&2; exit 1; }
+  herdr="$(cd "$(dirname "$0")" && pwd)/claude-bg.sh"
+else
+  [ "${HERDR_ENV:-}" = 1 ] || [ "${herdr##*/}" = herdr-hc.sh ] \
+    || { echo "not inside a Herdr pane" >&2; exit 1; }
+fi
 # How the files that name a tab say which Herdr has it.
-herdr_name="$herdr"; [ "${herdr##*/}" != herdr-hc.sh ] || herdr_name=hc
+herdr_name="$herdr"
+case "${herdr##*/}" in herdr-hc.sh) herdr_name=hc ;; claude-bg.sh) herdr_name=claude-bg ;; esac
+# Who has a tab whose record, from an older spawn.sh, does not say.
+old_herdr="$herdr_name"; [ "$old_herdr" != claude-bg ] || old_herdr=herdr
 
 # Every JSON below is read with 'jaira json get', so a jaira from before it —
 # the roles reinstalled, the binary not — would fail right after 'tab create'
@@ -305,7 +339,18 @@ fi
 if common="$(git -C "$root" rev-parse --git-common-dir 2>/dev/null)" \
   && common="$(cd "$root" && cd "$common" && pwd)"; then
   mkdir -p "$common/jaira/spawning"
-  claim="$common/jaira/spawning/$(printf '%s' "$ticket-$lane" | tr '[:lower:]' '[:upper:]' | tr -c 'A-Za-z0-9_.-' '_')"
+  # Named by the handle, however the ticket was spelled, and one for <worker>
+  # and <dispatch>: either carries the whole ticket. 'jaira worker start' takes
+  # the same file, holds it over its look at what runs already and over this
+  # script, and says so - claimName in the Go code of that command.
+  claim="$(printf '%s' "$ticket" | tr '[:lower:]' '[:upper:]')"
+  [ "${#claim}" != 26 ] || claim="${claim:20}"
+  case "$lane" in dispatch) claim="$claim-WORKER" ;; *) claim="$claim-$(printf '%s' "$lane" | tr '[:lower:]' '[:upper:]')" ;; esac
+  claim="$common/jaira/spawning/$(printf '%s' "$claim" | tr -c 'A-Za-z0-9_.-' '_')"
+fi
+# For this run only: an agent that inherited it would start its own unclaimed.
+export -n JAIRA_SPAWN_FROM_BINARY
+if [ -n "${claim:-}" ] && [ -z "${JAIRA_SPAWN_FROM_BINARY:-}" ]; then
   if ! { exec 8>>"$claim"; } 2>/dev/null; then
     echo "cannot open the claim $claim: is $common writable?" >&2
     exit 1
@@ -399,7 +444,7 @@ take_place() {
         printf 'ticket=%s\nrepo=%s\nworktree=%s\nsince=%s\nlabel=%s\nherdr=%s\npid=\npane=%s\n' \
           "$(handle "$t")" "$r" "$(got worktree)" \
           "$(date -r "$f" +%Y-%m-%dT%H:%M 2>/dev/null || date +%Y-%m-%dT%H:%M)" \
-          "$t/$l" "${h:-$herdr_name}" "$(got pane)" >"$dir/tab-$(handle "$t")-${f##*/}.place"
+          "$t/$l" "${h:-$old_herdr}" "$(got pane)" >"$dir/tab-$(handle "$t")-${f##*/}.place"
       done
     done <"$dir/repos"
   }
@@ -456,22 +501,28 @@ take_place() {
         # One list for all of a Herdr's tabs: hc asks every terminal for it.
         if [ "$k" != "$h" ]; then
           h="$k"; mute=""
-          [ "$k" != hc ] || k="$(cd "$(dirname "$0")" && pwd)/herdr-hc.sh"
+          case "$k" in
+            hc)        k="$(cd "$(dirname "$0")" && pwd)/herdr-hc.sh" ;;
+            claude-bg) k="$(cd "$(dirname "$0")" && pwd)/claude-bg.sh" ;;
+          esac
           bin="$k"
           list="$("$bin" tab list 2>/dev/null 7>&- 8>&-)" || mute=1
         fi
         [ -z "$mute" ] || { unsure=1; continue; }
         # By its label, because an id is handed out again after a restart, and
         # by its pane, because a ticket's tab may have been closed and opened again.
+        # A background session goes by its id: that one is never handed out
+        # again, and a person may have renamed the session.
         label="$(field label "$f")"
-        if grep -qF "\"$label\"" <<<"$list"; then
+        case "$p" in bg-*) k="$p" ;; *) k="$label" ;; esac
+        if grep -qF "\"$k\"" <<<"$list"; then
           ask pane "$p" || { unsure=1; continue; }
           agent="$(jaira json get result.pane.agent --default "" <<<"$said" 2>/dev/null || true)"
           case "$agent" in
             ""|-|null) ;;
             *)
               ask tab "$(jaira json get result.pane.tab_id --default "" <<<"$said" 2>/dev/null || true)" || { unsure=1; continue; }
-              if [ "$(jaira json get result.tab.label --default "" <<<"$said" 2>/dev/null || true)" = "$label" ]; then
+              if [ "$k" = "$p" ] || [ "$(jaira json get result.tab.label --default "" <<<"$said" 2>/dev/null || true)" = "$label" ]; then
                 ticket_done "$f" || continue
               fi ;;
           esac
@@ -663,9 +714,11 @@ if [ ! -d "$wt" ]; then
   # without them in silence: say so, once per worktree, and how to get it back.
   # A setup runs only for a worktree spawn.sh makes, so this one stays as it is.
   elif [ -f "$root/.env" ]; then
+    example="\"$(cd "$(dirname "$0")" && pwd)/worktree-setup.example\""
+    # Run by 'jaira worker start' this folder is gone once the line is read.
+    [ -z "${JAIRA_SPAWN_FROM_BINARY:-}" ] || example="<skills>/jaira-dispatcher/scripts/worktree-setup.example (from 'jaira roles install')"
     echo "spawn.sh no longer copies .env into a worktree: $wt has none." \
-         "To get it back as before, install -m 755" \
-         "\"$(cd "$(dirname "$0")" && pwd)/worktree-setup.example\" \"$setup\" and adapt it;" \
+         "To get it back as before, install -m 755" "$example \"$setup\" and adapt it;" \
          "it applies to worktrees made from then on" >&2
   fi
 fi
@@ -701,6 +754,29 @@ fi
 ws=()
 if [ -n "${HERDR_WORKSPACE_ID:-}" ]; then ws=(--workspace "$HERDR_WORKSPACE_ID"); fi
 
+# Which tab belongs to which ticket, for reap.sh: it closes them once the
+# ticket's pull request is merged, and the pane id printed below is gone from
+# every record by then; and for 'jaira worker', which lists and stops nothing
+# else. One file per pane, so two spawns at once never write
+# the same file. Under the repository's git directory, not in the worktree:
+# shared by every worktree of the repository, machine-local like the pane id
+# itself, and never in git status. Written now, before claude is up, so a tab
+# left standing by a failed start is reaped as well. A directory outside any
+# repository has no git directory and no pull request to wait for: no file.
+record=""
+write_record() {
+  local common gitdir
+  [ -z "$place" ] || printf 'pane=%s\n' "$pane" >>"$place"
+  if common="$(git -C "$wt" rev-parse --git-common-dir 2>/dev/null)" \
+    && gitdir="$(cd "$wt" && cd "$common" && pwd)"; then
+    mkdir -p "$gitdir/jaira/panes" || return 1
+    record="$gitdir/jaira/panes/$(printf '%s' "$pane" | tr -c 'A-Za-z0-9_.-' '_')"
+    printf 'pane=%s\nticket=%s\nlane=%s\nworktree=%s\nherdr=%s\nsince=%s\n' \
+      "$pane" "$ticket" "$lane" "$wt" "$herdr_name" "$(date +%s)" > "$record"
+  fi
+}
+
+if [ "$starter" = herdr ]; then
 # A tab per worker, never a split. A split divides the height of one screen: at
 # four workers each strip is a few lines, and nobody can read what any of them is
 # doing — which is the whole reason a worker gets a surface of its own.
@@ -716,7 +792,6 @@ tab="$(jaira json get result.tab.tab_id --default "" <<<"$created" 2>/dev/null |
 # other one's pane (3YRPXJ). Before anything is typed, the pane must still sit
 # in the tab this script made; otherwise stop, name both, and type nothing.
 # A Herdr that names no tab on create leaves nothing to compare against.
-record=""
 pane_is_ours() {
   [ -n "$tab" ] || return 0
   local pt
@@ -750,21 +825,7 @@ pane_is_ours() {
 # it under this ticket would have reap.sh look after the wrong tab.
 pane_is_ours early || exit 1
 
-[ -z "$place" ] || printf 'pane=%s\n' "$pane" >>"$place"
-
-# Which tab belongs to which ticket, for reap.sh: it closes them once the
-# ticket's pull request is merged, and the pane id printed below is gone from
-# every record by then. One file per pane, so two spawns at once never write
-# the same file. Under the repository's git directory, not in the worktree:
-# shared by every worktree of the repository, machine-local like the pane id
-# itself, and never in git status. Written now, before claude is up, so a tab
-# left standing by a failed start is reaped as well. A directory outside any
-# repository has no git directory and no pull request to wait for: no file.
-if common="$(git -C "$wt" rev-parse --git-common-dir 2>/dev/null)" \
-  && gitdir="$(cd "$wt" && cd "$common" && pwd)"; then
-  mkdir -p "$gitdir/jaira/panes"
-  record="$gitdir/jaira/panes/$(printf '%s' "$pane" | tr -c 'A-Za-z0-9_.-' '_')"
-  printf 'pane=%s\nticket=%s\nlane=%s\nworktree=%s\nherdr=%s\n' "$pane" "$ticket" "$lane" "$wt" "$herdr_name" > "$record"
+write_record
 fi
 
 # <explain> and <discuss> write a few lines for a person, so they start on the
@@ -860,6 +921,17 @@ case "$on" in
   *)       start="cd '$cwd' && $claude" ;;
 esac
 
+# What an agent of the board is asked, whoever starts it. The comments on the
+# roles and on --parent stand where the tab is typed into, below.
+role_request() {
+  local asks="${parent:+ --parent $parent - every question goes to $parent by SendMessage, never by AskUserQuestion}"
+  case "$lane" in
+    dispatch) printf '%s' "/jaira-dispatcher $ticket$asks" ;;
+    worker)   printf '%s' "/jaira-worker $ticket$asks" ;;
+    *)        printf '%s' "/jaira-role-lane $ticket $lane" ;;
+  esac
+}
+
 # A parent on another machine: nobody is there to type the request again once a
 # person has answered the trust dialog, so claude gets it on its command line.
 by_ticket=""
@@ -870,6 +942,42 @@ if [ "$parent" = ticket ]; then
     wsl)     start="wsl.exe --cd '$wt' -- bash -lic \"$claude '$by_ticket'\"" ;;
     *)       start="$start '$by_ticket'" ;;
   esac
+fi
+
+# Without Herdr: a background session of Claude Code, which takes the request
+# on its command line and goes on by itself. No permission mode is passed, as
+# none is typed into a tab: the person's own settings decide. A folder nobody
+# trusted is refused by claude itself, before anything runs, and a dialog that
+# comes up later waits in the session - nothing here answers either.
+# Into a file, not $(...): the first start on a machine brings up claude's
+# background service, and one that kept the pipe open would hang this script.
+if [ "$starter" = claude-bg ]; then
+  request="$by_ticket"; [ -n "$request" ] || request="$(role_request)"
+  said="$(mktemp)"; rc=0
+  ( cd "$wt" && exec claude --bg --name "$ticket/$lane" ${model:+--model "$model"} ${effort:+--effort "$effort"} "$request" ) \
+    </dev/null >"$said" 2>&1 7>&- 8>&- 9>&- || rc=$?
+  id="$(sed -n 's/.*claude stop \([A-Za-z0-9]\{1,\}\).*/\1/p' "$said" | head -1)"
+  if [ "$rc" != 0 ] || [ -z "$id" ]; then
+    cat "$said" >&2
+    if grep -qi 'not trusted' "$said"; then
+      echo "a person has to run claude once in $wt and answer 'Trust this folder?'; then start $ticket/$lane again" >&2
+    elif [ "$rc" = 0 ]; then
+      echo "claude --bg named no session for $ticket/$lane: look at 'claude agents' before starting it again" >&2
+    else
+      echo "claude --bg failed (exit $rc): no worker started for $ticket/$lane" >&2
+    fi
+    rm -f "$said"
+    exit 1
+  fi
+  rm -f "$said"
+  pane="bg-$id"
+  write_record || {
+    echo "$ticket/$lane runs as $pane, but that could not be written down, so 'jaira worker' does not know it:" \
+      "'claude stop $id' ends it" >&2
+    exit 1
+  }
+  echo "$pane"
+  exit 0
 fi
 
 "$herdr" pane run "$pane" "$start" >/dev/null 8>&-
@@ -903,7 +1011,8 @@ case "${st:-}" in
   claude\ blocked)
     echo "claude is up in $pane but an approval dialog is waiting:" \
          "report it to the human, let them answer it in that pane," \
-         "then start this worker again" >&2
+         "then close this tab, whose claude was given no request ('jaira worker stop $pane')," \
+         "and start this worker again" >&2
     exit 1 ;;
   *) echo "claude did not come up in pane $pane (tab ${tab:-unknown}, $ticket/$lane) after the wait: state '${st:-none}'" \
           "- look at that tab; 'claude -' means no claude started there, 'none' that Herdr did not answer" >&2
@@ -926,11 +1035,8 @@ esac
 # from the cockpit's Give back that asked the person in its own tab is what
 # QTQW15 was filed for. Words after the arguments: the cockpit's startOf reads
 # the role and the ticket at the head of the line and nothing behind them.
-asks="${parent:+ --parent $parent - every question goes to $parent by SendMessage, never by AskUserQuestion}"
-if [ "$lane" = dispatch ]; then
-  prompt="/jaira-dispatcher $ticket$asks"
-elif [ "$lane" = worker ]; then
-  prompt="/jaira-worker $ticket$asks"
+if [ "$lane" = dispatch ] || [ "$lane" = worker ]; then
+  prompt="$(role_request)"
 elif [ "$lane" = pr ]; then
   # A person pressed Accept in the cockpit: --by-person tells jaira-role-pr
   # the invocation is theirs, so it opens the pull request instead of handing
@@ -947,7 +1053,7 @@ elif [ "$lane" = discuss ]; then
   [ -z "$brief" ] || src=""
   prompt="Ticket $ticket wartet auf eine Entscheidung von mir$src. Erklaere mir die Frage und die Optionen in einfachen Worten und frag mich. Wenn ich entschieden habe: schreibe die Entscheidung in einem Satz mit jaira note $ticket \"decision: <Entscheidung>\" an das Ticket und leere die Frage mit jaira set $ticket question=. Heisst die Entscheidung, dass weitergearbeitet wird, bewege das Ticket selbst zurueck, genau so: jaira move $ticket --to $back (ohne --what/--why/--resolves: das Ticket hat sein Ergebnis schon, und die Entscheidung steht in der Note). In die naechste Lane annehmen nur, wenn ich ausdruecklich ja dazu sage.${parent:+ Schicke danach eine Zeile mit der Entscheidung per SendMessage an $parent.} Aendere keinen Code. Der Tab schliesst sich danach von selbst. Antworte in der Sprache, in der ich mit dir spreche."
 else
-  prompt="/jaira-role-lane $ticket $lane"
+  prompt="$(role_request)"
 fi
 # The copy the cockpit pulled for this chat goes last, by the chat itself:
 # the cockpit cannot see when the chat wrote its last line (DF46B9).

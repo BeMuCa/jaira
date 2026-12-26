@@ -87,7 +87,7 @@ func pluginEnv(board string) plugin.Env {
 // the same way the CLI's do.
 func init() {
 	move.Moved = func(s *ticket.Store, t *ticket.Ticket, from string, lanes *lane.Set) {
-		firePlugins("move", s, t, from, lanes)
+		firePlugins("move", s, t, from, lanes, shownName)
 	}
 }
 
@@ -129,9 +129,10 @@ func runBoard(m tea.Model) error {
 // has succeeded. stdin is what 'jaira show <id> --json' prints, plus who made
 // the change and the lane the ticket left (empty for every event but move).
 // lanes may be nil: they are then loaded only when a plugin is listening, so a
-// write with no subscriber pays for nothing. Nothing about it reaches the
+// write with no subscriber pays for nothing. name is what a person is shown as:
+// shownName for a command. Nothing about it reaches the
 // command: see plugin.Fire.
-func firePlugins(event string, s *ticket.Store, t *ticket.Ticket, from string, lanes *lane.Set) {
+func firePlugins(event string, s *ticket.Store, t *ticket.Ticket, from string, lanes *lane.Set, name func(string) string) {
 	if t == nil {
 		return
 	}
@@ -146,7 +147,7 @@ func firePlugins(event string, s *ticket.Store, t *ticket.Ticket, from string, l
 		}
 		lanes = env.Lanes
 	}
-	j := showJSON(t, lanes, t.Path)
+	j := showJSON(t, lanes, t.Path, name)
 	j["actor"] = s.Actor
 	j["from_lane"] = from
 	payload, err := json.Marshal(j)

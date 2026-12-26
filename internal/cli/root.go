@@ -262,6 +262,7 @@ Exit codes:
 		newNoteCmd(),
 		newReceiptCmd(),
 		newResumeCmd(),
+		newJournalCmd(),
 		newMoveCmd(),
 		newNextCmd(),
 		newLanesCmd(),
@@ -294,6 +295,7 @@ Exit codes:
 		newWebCmd(),
 		newPRCmd(),
 		newQueueCmd(),
+		newWorkerCmd(),
 	)
 	// Usage errors must exit 2 rather than 1.
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {

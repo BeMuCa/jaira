@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ageOf, heldFirst, isFresh, isView, withAnswer, type Stands, type WorkerRow } from './overview.ts';
+import { ageOf, heldFirst, isFresh, isView, TABS, withAnswer, type Stands, type WorkerRow } from './overview.ts';
 
 const T = 1_000_000_000;
 const report = (n: number) => ({ ticket: 'T8QS1Y', at: `t${n}`, origin: 'peer', session: 's', held: '', isNew: false, text: `report ${n}` });
@@ -44,4 +44,9 @@ test('who waits for the person stands first, the rest as it came', () => {
 
 test('the views are told from the other asks', () => {
   assert.deepEqual(['overview-workers', 'overview-board', 'overview-prs', 'overview-reports', 'translate', 'overview'].map(isView), [true, true, true, true, false, false]);
+});
+
+test('the Summary is the first tab, and no cockpit is asked for it', () => {
+  assert.deepEqual(TABS.map(([key]) => key), ['summary', 'workers', 'queue', 'prs', 'log', 'reports']);
+  assert.equal(TABS[0]![2], undefined);
 });
