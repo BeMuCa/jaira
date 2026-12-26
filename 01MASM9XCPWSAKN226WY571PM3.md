@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:29:10Z
+updated-at: 2026-12-26T17:34:09Z
 updated-by: Berk
 claimed-by: GFSJHW-1614456
 claimed-at: 2026-12-26T17:29:10Z
@@ -28,7 +28,7 @@ executed-by: opus-5-6 low
 outcome-what: "The board's head shows Notifications n and Chat n (Nn Cn when narrow) instead of @ n. Showing the Notifications tab marks the shown ones as read, opening a conversation marks that person's messages; the entries stay until x. Read keys are kept in inbox.json of the clone. The notification list is in sections by kind with counts, 'new' on unseen rows, and unread numbers beside the people in Chat."
 outcome-why: "The single @ n did not say whether a notification or a chat had come, never went down after looking, and the list mixed all kinds in two blocks."
 outcome-resolves: "Counters apart and by name: TestTheHeadCountsNotificationsAndChatApart. Drops on opening, survives a restart, rises again: TestOpeningTheNotificationsLowersTheirCounterOnly, TestOpeningAConversationLowersTheChatCounterByItsMessages. Sections: TestTheNotificationListIsInSectionsByKind. Checked: two writers, a failed write (warning, stays unread), unknown kind, several names of one person. Open for a person: item 8."
-review-summary: none
+review-summary: "The board's head now shows two named counters, Notifications n and Chat n (Nn Cn when narrow), instead of one @ n. Each counts only what this clone has not looked at: showing the Notification tab marks everything there except chat messages as read, and opening a conversation (not its preview) marks that person's messages. Read marks are kept with a time in inbox.json, written under the same lock as fetches, so they survive a restart and are shared by the clone's worktrees; entries stay listed until x. The list is grouped by kind under headings with counts, what needs the reader first, 'new' on unseen rows, and unread numbers stand beside the people in Chat. Tried with two throwaway clones: 1/2, after i 0/2, after opening the chat 0/0, after a new message 0/1."
 review-gaps: "round 1: two comments rewrapped, commsBlockAt(sep) went with its only use; round 2: one readShown for all places that mark what is on screen; nothing else to remove"
 test-verdict: "pass: round 2: core/inbox and internal/tui green (RC=0), vet clean; new tests for a message without a conversation, a notification shown on the way back, a message shown before it is recorded, read keys pruned after 30 days; items 1-7 and 9 checked. Round 1: internal/cli and core/release green, vet for windows, throwaway board: Notifications 3 Chat 3, after i 0 and 3, after opening one person Chat 1, a new message raises it, read-only state directory leaves both counters as they were. Left for the person: item 8. Whole suite not run (tests: affected)"
 hunt-verdict: "pass: bughunt done at e86d0c345, 2 change (edges, no blocker, noted), 0 pre-existing; round 1 at 763462d25: 4 change fixed, 1 pre-existing (index cursor) left as a note for the person"
