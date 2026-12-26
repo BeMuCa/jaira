@@ -71,7 +71,7 @@ case "$1" in
             esac
             printf ',\n  {\n    %s\n    "id": "0000000%s",\n    "kind": "background",\n    "sessionId": "0000000%s-9a",\n    "name": "%s",\n    %s\n  }' "$pid" $n $n "$(cat "$d/label")" "$st"
           done; echo; echo ']' ;;
-  logs) printf '\033[2J\033[Hline one\r\nline 2\033[1Gline two\r\nline three' ;;
+  logs) printf '\033[2J\033[Hline one\033[20Hline 2\033[1Gline two\r\nline three' ;;
   stop) echo stopped >"$s/a${2#0000000}/state" ;;
 esac
 `
@@ -230,6 +230,12 @@ func TestWorkerStartsListsReadsAndStops(t *testing.T) {
 
 			if got := r.must(t, "worker", "logs", r.handle, "-n", "2"); got != "line two\nline three\n" {
 				t.Errorf("logs -n 2: %q", got)
+			}
+
+			if starter == "claude-bg" {
+				if got := r.must(t, "worker", "logs", r.handle); got != "line one\n\nline two\nline three\n" {
+					t.Errorf("logs over an almost empty screen: %q", got)
+				}
 			}
 
 			r.must(t, "worker", "stop", r.handle)

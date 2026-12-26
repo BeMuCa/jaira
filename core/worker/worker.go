@@ -204,13 +204,14 @@ func (s Scripts) Look(ctx context.Context, r Record) (state Agent, tab string, e
 	return Idle, pane.Tab, nil
 }
 
-// Tail is the last n lines the agent's terminal shows, as plain text.
+// Tail is the last n lines the agent's terminal shows, as plain text. A run of
+// empty lines counts as one: a screen claude has not filled yet is mostly those.
 func (s Scripts) Tail(ctx context.Context, r Record, n int) ([]string, error) {
 	b, err := s.Call(ctx, r, "pane", "read", r.Pane, "--lines", strconv.Itoa(n))
 	if err != nil {
 		return nil, err
 	}
-	lines := Screen(b)
+	lines := slices.CompactFunc(Screen(b), func(a, b string) bool { return a == "" && b == "" })
 	return lines[max(0, len(lines)-n):], nil
 }
 

@@ -1,7 +1,7 @@
 ---
 id: 01MAS5JXDE9600FQYV8J0BF3AG
 title: "jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "Wer einen Worker braucht, sagt es jaira, und jaira weiss danach, wo er laeuft und wie es ihm geht, gleich ob er in Herdr oder ohne laeuft."
@@ -21,26 +21,36 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T13:40:19Z
+updated-at: 2026-12-26T14:48:02Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
 claimed-at: 2026-12-26T13:17:20Z
 executed-by: opus-5-6 medium
 question: ""
+outcome-what: "New command 'jaira worker' with start, ls, logs, stop. start runs the spawn.sh in the binary; spawn.sh, run-lane.sh, close-tab.sh and reap.sh also handle a background session of Claude Code through the new adapter claude-bg.sh."
+outcome-why: "Without Herdr a worker had no window of its own, and only Herdr knew who runs where."
+outcome-resolves: "One command starts a worker in Herdr or as claude --bg with the same worktree, branch, role, model and parent; ls says how each is doing, logs shows its last lines, stop ends only what jaira started. Trust and permission dialogs are only reported. A real worker carried 6X5G3V to signoff without Herdr."
 ---
 
 # jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter
 
 ## Definition of Done
 
-- [ ] Ein jaira-Befehl startet den Worker eines Tickets: Worktree, Branch, Rolle, Modell und Elternsitzung wie heute spawn.sh; Test
-- [ ] Der Starter ist austauschbar: Herdr, wo es laeuft, sonst claude --bg; der Rest des Ablaufs ist gleich; Test mit beiden (decision Alex 2026-12-26)
-- [ ] jaira listet die Worker mit Ticket, Lane, Starter, seit wann und Zustand (arbeitet, wartet auf Dialog, Frage, fertig, weg), auch mit --json; Test
-- [ ] jaira zeigt die letzten Zeilen eines Workers und stoppt ihn; gestoppt wird nur, was jaira gestartet hat; Test
-- [ ] Vertrauensdialog und Berechtigungsmodus bleiben Sache der Person: jaira beantwortet sie nie; Test
-- [ ] Ein echter Worker ohne Herdr traegt ein kleines Ticket bis signoff; Ablauf am Ticket notiert
-- [ ] docs und core/release/notes/<ID>.md
+- [x] Ein jaira-Befehl startet den Worker eines Tickets: Worktree, Branch, Rolle, Modell und Elternsitzung wie heute spawn.sh; Test
+  proof: core/role/worker_test.go TestWorkerStartsListsReadsAndStops (worktree, branch, role, model, parent)
+- [x] Der Starter ist austauschbar: Herdr, wo es laeuft, sonst claude --bg; der Rest des Ablaufs ist gleich; Test mit beiden (decision Alex 2026-12-26)
+  proof: TestWorkerStartsListsReadsAndStops runs the same life as herdr and as claude-bg; core/role/builtin/jaira-dispatcher/scripts/claude-bg.sh
+- [x] jaira listet die Worker mit Ticket, Lane, Starter, seit wann und Zustand (arbeitet, wartet auf Dialog, Frage, fertig, weg), auch mit --json; Test
+  proof: TestWorkerStartsListsReadsAndStops (states, --json), TestWorkerUnknownWhenNobodyAnswers; internal/cli/workers.go workerState
+- [x] jaira zeigt die letzten Zeilen eines Workers und stoppt ihn; gestoppt wird nur, was jaira gestartet hat; Test
+  proof: TestWorkerStartsListsReadsAndStops (logs -n 2, stop), TestWorkerStopsOnlyWhatJairaStarted
+- [x] Vertrauensdialog und Berechtigungsmodus bleiben Sache der Person: jaira beantwortet sie nie; Test
+  proof: TestWorkerLeavesTrustAndPermissionsToThePerson, both starters
+- [x] Ein echter Worker ohne Herdr traegt ein kleines Ticket bis signoff; Ablauf am Ticket notiert
+  proof: 6X5G3V in signoff, commits a8044c4be..ffad0291d; run written down in the note 'trial without Herdr'
+- [x] docs und core/release/notes/<ID>.md
+  proof: docs/COMMANDS.md rows jaira worker*, README.md, core/release/notes/0BF3AG.md
 
 ## Options
 
@@ -64,3 +74,7 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 13:39 · Sascha** — waiting: affected tests in the queue (background run of this session) since 13:39
 - **2026-12-26 13:39 · Sascha** — found out: spawn.sh in auto mode must recognise a background caller by its session id (record bg-<id>), or its review would open in the Herdr tab bar of whoever started Claude Code's service. Work left: tick DoD 1-5 and 7 with proofs once tests are green, commit code + ticket, then DoD 6 with the ticket the teamlead names.
 - **2026-12-26 13:40 · Sascha** — decision (teamlead 2026-12-26): der Probelauf ohne Herdr traegt 6X5G3V bis signoff, nicht W5F31W: W5F31W gehoert Berk, 6X5G3V ist unser eigenes, klein und schon im Plan. Der Worker laeuft im Berechtigungsmodus, den spawn.sh auch sonst nimmt; waehrend er arbeitet, laufen in 0BF3AG keine schweren Tests.
+- **2026-12-26 13:42 · Sascha** — waiting: trial worker 6X5G3V (bg-e5f254a3, claude --bg, no Herdr variables, no permission flag) since 13:41. Started with 'jaira worker start 6X5G3V' from feat/6x5g3v at upstream/master 1f6c9b79f; its parent is this session. No heavy tests here until it is in signoff; then: affected tests of core/role, dod 1-5 with proofs, commit.
+- **2026-12-26 14:32 · Sascha** — trial without Herdr (DoD 6): 6X5G3V, started 13:41 with 'jaira worker start 6X5G3V' as claude --bg session bg-e5f254a3, no Herdr variables in it, no permission flag. It ran every lane alone: plan 13:43, code 14:03, bug hunt as subagent 14:06-14:09, review as subagent, one fix-now round, review again, signoff 14:32; 2 commits a8044c4be..ffad0291d. Its report arrived here by SendMessage, so --parent works for a background session. No dialog came up. 'worker ls' lagged a few seconds: claude still said working right after the turn ended. Its roles were the installed ones, older than this change, so close-tab.sh for bg was not exercised in the trial, only in tests. The session is still open for a give-back; 'jaira worker stop 6X5G3V' ends it.
+- **2026-12-26 14:32 · Sascha** — waiting: affected tests in the queue (background run of this session) since 14:32
+- **2026-12-26 14:48 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
