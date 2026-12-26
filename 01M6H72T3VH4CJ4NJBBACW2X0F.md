@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:27:18Z
+updated-at: 2026-12-26T15:27:50Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
@@ -60,7 +60,7 @@ review-verdict-gaps: |-
 review-check: |-
   1. In the checkout of branch feat/cw2x0f run: go build -o ~/jaira-cw2x0f ./cmd/jaira
   2. Make a throwaway board, so nothing lands on the real one: git init -q --bare ~/cw-remote.git && git clone -q ~/cw-remote.git ~/cw-try && cd ~/cw-try && git commit -q --allow-empty -m start && git push -q origin HEAD && ~/jaira-cw2x0f init
-  3. Run: ~/jaira-cw2x0f people alias Grace grace - this gives the list a second name. Then: ~/jaira-cw2x0f web
+  3. Run: ~/jaira-cw2x0f people alias Grace ghopper - this gives the list a second name. Then: ~/jaira-cw2x0f web
   4. Seen by a person: in the browser choose the project cw-try, click Board, then the tab New ticket. You see title, goal, context, definition of done, assignee.
   5. Click Create ticket with everything empty. You see "Still missing: Title, Goal, Context, Definition of done, Assignee" and the fields are marked.
   6. Fill everything in, add a second item with "+ Item", choose yourself as assignee, click Create ticket. You see "<ID> is created and sent."
