@@ -303,7 +303,7 @@ func TestTicketsCreatedAtOnceAreAllSent(t *testing.T) {
 // --dod gives goes into it.
 func TestATemplateKeepsEveryItemOfTheDefinitionOfDone(t *testing.T) {
 	ada, _ := twoBoards(t)
-	tpl := "# x\n\n## Definition of Done\n\n- [ ] <criterion>\n- [ ] the docs say it\n\n## Plan\n"
+	tpl := "# x\n\n## Definition of Done\n\n- [ ] the docs say it,\n  in German too\n- [ ] <https://ci.example/job>\n\n## Plan\n"
 	if err := os.WriteFile(filepath.Join(ada, ".jaira", "template.md"), []byte(tpl), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +316,7 @@ func TestATemplateKeepsEveryItemOfTheDefinitionOfDone(t *testing.T) {
 		for _, c := range d.DoD {
 			got = append(got, c.Text)
 		}
-		if want := []string{"the option is there", "an invoice goes out", "the docs say it"}; !slices.Equal(got, want) {
+		if want := []string{"the docs say it,", "<https://ci.example/job>", "the option is there", "an invoice goes out"}; !slices.Equal(got, want) {
 			t.Errorf("%s: %q; want %q", name, got, want)
 		}
 	}

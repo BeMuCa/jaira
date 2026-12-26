@@ -2,7 +2,6 @@ package ticket
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 )
 
@@ -302,65 +301,6 @@ func itemEnd(lines []string, n int) int {
 		end = i + 1
 	}
 	return end
-}
-
-// placeholderEnd is the line behind the placeholder that starts at line n, n when
-// the item there is none. A placeholder is one <...> and nothing else, closed at
-// the end of a line; what is indented below explains it and goes with it.
-func placeholderEnd(lines []string, n int) int {
-	it, _ := parseCheckbox(strings.TrimSpace(lines[n]))
-	text, ok := strings.CutPrefix(it.Text, "<")
-	if !ok {
-		return n
-	}
-	end := itemEnd(lines, n)
-	for i := n; i < end; i++ {
-		if i > n {
-			text = strings.TrimSpace(lines[i])
-		}
-		k := strings.IndexAny(text, "<>")
-		if k < 0 {
-			continue
-		}
-		if text[k:] != ">" {
-			return n
-		}
-		for i++; i < end && (strings.TrimSpace(lines[i]) == "" || lines[i][0] == ' ' || lines[i][0] == '\t'); i++ {
-		}
-		return i
-	}
-	return n
-}
-
-// FillItems puts texts into a section of a template's body: in the place of its
-// placeholder items ("- [ ] <criterion>"), and behind the items it really
-// demands. The placeholders stay where there is nothing to put.
-func FillItems(body string, sec Section, texts []string) (string, error) {
-	if len(texts) == 0 {
-		return body, nil
-	}
-	lines := strings.Split(body, "\n")
-	at := -1
-	for _, n := range slices.Backward(checklistLineIndexes(lines, sec)) {
-		if end := placeholderEnd(lines, n); end > n {
-			lines = slices.Delete(lines, n, end)
-			at = n
-		}
-	}
-	if at >= 0 {
-		items := make([]string, len(texts))
-		for i, text := range texts {
-			items[i] = "- [ ] " + strings.TrimSpace(text)
-		}
-		return strings.Join(slices.Insert(lines, at, items...), "\n"), nil
-	}
-	var err error
-	for _, text := range texts {
-		if body, err = AddItem(body, sec, text); err != nil {
-			return "", err
-		}
-	}
-	return body, nil
 }
 
 func sectionHeadingLine(lines []string, sec Section) int {

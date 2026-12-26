@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -207,11 +206,16 @@ func makeTicket(s *ticket.Store, who *people.List, n newTicket, now time.Time) (
 	// require evidence a model cannot manufacture.
 	if body == "" {
 		if hasTemplate {
-			// The template's body has its own checklist; what this ticket has to
-			// fulfil goes into it, or it would be said nowhere.
-			items := slices.DeleteFunc(slices.Clone(n.DoD), func(i string) bool { return strings.TrimSpace(i) == "" })
-			if body, err = ticket.FillItems(tplBody, ticket.SectionDoD, items); err != nil {
-				return nil, err
+			// The template's body has its own checklist. What this ticket has to
+			// fulfil goes behind it, or it would be said nowhere.
+			body = tplBody
+			for _, item := range n.DoD {
+				if strings.TrimSpace(item) == "" {
+					continue
+				}
+				if body, err = ticket.AddItem(body, ticket.SectionDoD, item); err != nil {
+					return nil, err
+				}
 			}
 			for k, v := range tplFields {
 				// An explicit flag always beats a template default.

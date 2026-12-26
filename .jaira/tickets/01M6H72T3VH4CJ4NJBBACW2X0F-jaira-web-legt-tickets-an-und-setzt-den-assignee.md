@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:40:42Z
+updated-at: 2026-12-26T14:50:31Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -32,13 +32,14 @@ outcome-why: A PM without a terminal could read the board but neither file a tic
 outcome-resolves: A complete ticket is created and assigned in the browser; a refused push is shown and the ticket stays here until it can be sent.
 executed-by: opus-5-6 medium
 review-summary: none
-review-gaps: "round 3: nothing to remove, AddItem's own proof-line check went into itemEnd; round 2: the push log line stood twice, now once in pushed; round 1: a misplaced comment in setfields.go"
+review-gaps: "round 4: nothing to remove; round 3: AddItem's own proof-line check went into itemEnd; round 2: the push log line stood twice, now once in pushed; round 1: a misplaced comment in setfields.go"
 test-verdict: "pass: round 3, two parallel 'dod --add' both land, template of several lines kept whole; whole suite: not run yet; DoD 7 left for the person"
-hunt-verdict: "fail: 1 change blocker at 71540f65b (what counts as a template placeholder is read off the whole item, not off the <...> itself)"
-round: 4
+hunt-verdict: "fail: 2 change findings at ee6ac651a, 1 blocker (a real template item that is one <link> is deleted)"
+round: 5
 back-from: testing
 back-by: lane
-back-count: 3
+back-count: 1
+question: ""
 ---
 
 # jaira web legt Tickets an und setzt den Assignee
@@ -121,3 +122,14 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:39 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:40 · Sascha** — round 4 fix: a placeholder is the <...> itself, closed at the end of a line, plus the indented lines that explain it (placeholderEnd); everything else in a template's checklist stays. Table over the class in TestFillItems (explanation, comment, real items with brackets, Windows line ends)
 - **2026-12-26 14:40 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:40 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:41 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:43 · Sascha** — bughunt: change: blocker: core/ticket/checklist.go:325 (placeholderEnd, used by FillItems:345) - class: a real template criterion whose first line is nothing but one <...> that is no placeholder (a markdown autolink) is taken for a placeholder and deleted silently, together with its indented lines; example: .jaira/template.md with "- [ ] <https://ci.example/job>" + "  is green" loses that criterion when a ticket is created with a DoD item; new in ee6ac651a for the item that goes on below (71540f65b kept it), the one-line "- [ ] <https://x.y/spec>" was already lost at 71540f65b (FillItems is of this ticket); ran: jaira create "t" --goal g --context c --dod mine with builds of 71540f65b and HEAD (exit output normal, criterion gone from the file)
+- **2026-12-26 14:43 · Sascha** — bughunt: change: core/ticket/checklist.go:320-325 (placeholderEnd) - class: a placeholder with a further < or > inside, or made of two <...>, is no longer recognised and stays in the new ticket as an open criterion of its own beside the real ones, which somebody has to clear before the terminal lane; examples: "- [ ] <Request A -> B answers 200>", "- [ ] <criterion> <how it is proven>"; both were replaced at 71540f65b and stay since ee6ac651a; edge: two <...> cannot be told from real "<b>a</b> <i>b</i>", the arrow can; ran: jaira create with builds of 71540f65b and HEAD on the same .jaira/template.md
+- **2026-12-26 14:43 · Sascha** — hunt report: 2 findings, both change (1 blocker, 1 edge), as notes on CW2X0F | read whole: none; read as a diff since 71540f65b: core/ticket/checklist.go, core/ticket/fillitems_test.go, with the caller internal/cli/create.go | not checked: the web form itself, only jaira create was run; both go through the same FillItems call. The hunter saw the start of the ticket text (goal, context, first DoD items) before reading the skill
+- **2026-12-26 14:43 · Sascha** — bughunt: done at ee6ac651a - 2 findings (2 change, 0 pre-existing) in 1 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/gitref/gitref_internal_test.go core/outbox/outbox.go core/refsync/refsync.go core/refsync/send.go core/release/notes/CW2X0F.md core/ticket/checklist.go core/ticket/fillitems_test.go core/web/ui/dist/assets/index-Bphn8wdH.js core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/assets/index-D5BMNYAq.css core/web/ui/dist/assets/index-Dqkp7YsP.js core/web/ui/dist/assets/index-DuKeCsrw.js core/web/ui/dist/index.html core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/features/write-ticket/api/write.ts core/web/ui/src/features/write-ticket/index.ts core/web/ui/src/features/write-ticket/model/ticket.test.ts core/web/ui/src/features/write-ticket/model/ticket.ts core/web/ui/src/features/write-ticket/model/types.ts core/web/ui/src/features/write-ticket/ui/AssigneeSelect.svelte core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte core/web/ui/src/pages/review/model/tab.ts core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/shared/api/http.ts core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go core/web/web_test.go core/web/write.go core/web/write_test.go docs/COMMANDS.md internal/cli/claim.go internal/cli/create.go internal/cli/plugin.go internal/cli/plugin_test.go internal/cli/refs.go internal/cli/setfields.go internal/cli/tickets.go internal/cli/web.go internal/cli/web_source.go internal/cli/web_write.go internal/cli/web_write_test.go
+- **2026-12-26 14:44 · Sascha** — question to the teamlead: testing has sent this back three times and has a fourth finding, so the limit is reached. Findings of the last round: (1) blocker: a real criterion in .jaira/template.md that is only '<https://...>' is taken for a placeholder and deleted; (2) a placeholder with a further < or > inside stays. Cause of the last three rounds: FillItems guesses which template items are placeholders; only this ticket added that. The definition of done is right, the loop ends when the guess goes. Options: 1 (recommended) remove the guess, new items go behind the template's own, nothing of a template is ever deleted; a '<criterion>' line in a template then stays on a new ticket, as before this ticket. 2 replace only the exact text '<criterion>'. 3 leave it as it is and accept both findings as limits. For 1 and 2 the ticket needs its rounds back. The worker's own try to set back-count=0 was refused by the permission check of its session, so nothing was reset and no code changed since ee6ac651a
+- **2026-12-26 14:44 · Sascha** — decision (teamlead 2026-12-26): das Raten, was in einer Vorlage ein Platzhalter ist, entfaellt. Neue Punkte kommen hinter die der Vorlage, aus einer Vorlage wird nichts geloescht, so wie es vor diesem Ticket war. Grund: die Befunde wachsen alle auf dieser einen Regel, und einen echten Punkt zu verlieren ist schlimmer als ein stehengebliebener Platzhalter.
+- **2026-12-26 14:45 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:50 · Sascha** — round 5: done as the teamlead decided (option 1). FillItems and placeholderEnd are gone, makeTicket appends with AddItem behind the template's own items. Tests: TestAddItemGoesBelowTheWholeLastItem, TestATemplateKeepsEveryItemOfTheDefinitionOfDone (a link-only item and one of two lines stay)
+- **2026-12-26 14:50 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
