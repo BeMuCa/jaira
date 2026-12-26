@@ -19,7 +19,9 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T16:42:58Z
+updated-at: 2026-12-26T17:11:40Z
+assignee: Sascha
+updated-by: Sascha
 ---
 
 # jaira web: ein Ticket vom Handy oder ueber Tailscale anlegen, mit Face ID unterschrieben
