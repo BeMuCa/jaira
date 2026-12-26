@@ -1,7 +1,7 @@
 ---
 id: 01MASM9XCPWSAKN226WY571PM3
 title: "Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:25:10Z
+updated-at: 2026-12-26T17:25:14Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-26T16:53:49Z
@@ -99,3 +99,4 @@ back-count: 1
 - **2026-12-26 17:24 · Berk** — round 2: all four change findings fixed. Read keys carry a time and derived ones go after 30 days; enter on a message reads it even without a conversation; any key in Comms marks what is on screen (covers every way back into it); a message shown in the open conversation is read when it is recorded later. The index cursor (pre-existing) stays for the person.
 - **2026-12-26 17:25 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-26 17:25 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-26 17:25 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
