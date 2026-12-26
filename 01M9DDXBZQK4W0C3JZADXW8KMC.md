@@ -24,7 +24,7 @@ commits:
   - 1cbe3e3c907f4d8622d2d186632af4533b16bce5
   - 45b392cfbe8c14ca6e279afb376cba7f4c491dcd
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:39:30Z
+updated-at: 2026-12-26T17:43:01Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -132,3 +132,4 @@ question: ""
 1. (Recommended) One more round that REMOVES this: whoever git does not name in a way the people list can hold (no user.name, 'Doe, Jane') is not put on the list; the chosen name then holds on this computer only, and jaira says so. Less code; ends the findings, because every entry jaira writes is tied to the person by the git name.
 2. Stop here and give the ticket to the person in human with the open findings.
 - **2026-12-26 17:38 · Berk** — decision (teamlead 2026-12-26, main session, not the person): option 1. One more round that removes the git-name cleaning and the login-name alias. Without a usable git user.name nothing goes on the shared people list; the chosen name holds on this computer only and jaira says so, with how to fix it. The send-back counter stays at 3. If the next hunt finds another blocker, the ticket goes to human with the findings as the question; no fifth round.
+- **2026-12-26 17:43 · Berk** — bughunt: change: blocker: core/people/people.go:278 (Claim) with internal/cli/name.go:55-61 (chooseName) and name.go:131-139 (askName), same path in nameFromPage - class: somebody git names in no way the list can hold (no user.name, or one with comma/colon, and an email the list does not know) who picks a name the list already has and answers "yes, that is me": ErrNoGitName comes back also with join=true, chooseName turns it into "the people list cannot be changed now, so nothing was", nothing is remembered, and the question comes back on every start; the text says "now" though waiting changes nothing, and names no remedy. The usual case is the person's second, fresh computer. Example: list "Jane: jgit", no git user.name, USER=nologin: jaira init, "Jane", "y" - refused, no ~/.jaira/name, second start asks the same again. jaira web: POST {"name":"Jane","join":true} answers 500, GET goes on saying ask:true, and "That is me" disappears. ran: two starts in a pty and curl, temp HOME, local bare remote; the build of 1cbe3e3c9 saves the name and asks once on the same data, so 45b392cfb brought it in; control git name "jnew" works. Blocker because the done-when "asked once / at most once per computer" is unmet there; against it: nothing wrong is written, and "-" (or "Do not ask again") or setting a git user.name ends it
