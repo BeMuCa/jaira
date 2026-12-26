@@ -19,8 +19,9 @@ import (
 //
 //  1. Key.BaseCode, which the terminal reports itself when it speaks the Kitty
 //     keyboard protocol (kitty, ghostty, WezTerm, foot) or comes through the
-//     Windows Console API. For letters it is correct on every layout in the
-//     world and needs no table here; punctuation does not use it, because a
+//     Windows Console API. For non-Latin letters it is correct on every layout
+//     in the world and needs no table here; Latin letters do not use it (see
+//     below), and neither does punctuation, because a
 //     terminal reports the unshifted key and shift+/ prints "?". Key.String()
 //     ignores BaseCode whenever the key produced text — which is every letter,
 //     the case that matters — so it is read directly rather than through
@@ -97,6 +98,13 @@ func physicalRune(k tea.KeyPressMsg) (rune, bool) {
 			return 0, false
 		}
 		return base, base != typed
+	}
+	// A Latin letter already is the command: the key is labelled with it, and
+	// that is the key the person meant. The BaseCode a Kitty terminal reports is
+	// the PC-101 position instead, which on QWERTZ is y for the key labelled Z,
+	// so following it swapped z and y. Only other scripts need the position.
+	if unicode.Is(unicode.Latin, typed) {
+		return 0, false
 	}
 	base := k.BaseCode
 	if base == 0 {

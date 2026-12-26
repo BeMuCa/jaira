@@ -1,0 +1,60 @@
+---
+id: 01M8Q45B7M30BBNJ03TC8PCTY6
+title: "Board-Ansicht mit z und Lane-Fokus zurueck auf den alten Stand (ca. Ende August): keine Strich-Unterteilung, keine zusammengelegten Streifen, keine auf volle Breite gezogene Lane"
+status: critique
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Das Board sieht mit und ohne z wieder aus wie im alten Stand, den Berk als deutlich besser kennt, und z laesst bei einem Filter ohne Treffer nicht nur leere Streifen uebrig."
+context: |-
+  Berk 30.11., zwei Screenshots aus jaira 0.6.10-dggq8q (master + DGGQ8Q):
+  (1) Board requirementsgenie, Filter h2E aktiv, z an: es bleiben nur drei duenne Streifen 'FBBTPIC', 'Optimize' (Cursor) und 'THRHDB' - mehrere leere Lanes sind zu EINEM Streifen mit Anfangsbuchstaben zusammengelegt, auch die Cursor-Lane ist duenn, kein Ticket sichtbar.
+  (2) Eine Lane (HITL, 1 Ticket) ist ueber die ganze Terminalbreite gezogen, mit einer Strich-Linie unter dem Kopf; links ein Streifen 'FBBTPICOT', rechts ein Streifen 'Review—Human Review—Done—Blocked' mit Strichen zwischen den Lane-Namen.
+  Berk: 'das Tickets mit Strich unterteilen auf jeden Fall raus. Wir wollen wirklich die alte Version zurueck. Mit welchem Ticket wurde es so umgestellt?'
+  Bekannt: Breitenformel seit 27.08. (QPJNQP) unveraendert, minColWidth=22 internal/tui/view.go:81, thinColWidth=4 :87, boardFit :207-237. Lane-Fokus/zusammengelegte Streifen kamen spaeter (internal/tui/lanefocus.go, Kommentar :44 nennt 22-34). Welche Tickets das eingefuehrt haben, ist Teil dieses Tickets.
+  T6P2AV (Min/Max-Breite, signoff) ist evtl. unnoetig, wenn der alte Stand zurueck ist - Berk entscheidet nach Ansehen.
+definition-of-done: "Notiz am Ticket: welche Commits/Tickets die zusammengelegten Streifen, die Strich-Unterteilung und die gestreckte Einzel-Lane eingefuehrt haben, mit Datum und sha"
+tags:
+  - tui
+blocked-by: []
+related:
+  - 01M8Q25SYR3VMVA095G5T6P2AV
+follows: 01M8N2J01TWTRC731TWMDGGQ8Q
+commits: []
+created-at: 2026-11-30T21:00:51Z
+updated-at: 2026-11-30T21:08:55Z
+updated-by: Berk
+claimed-by: 8pcty6-worker
+claimed-at: 2026-11-30T21:04:08Z
+outcome-what: "Under z every empty lane is again its own thin strip with its full name (4QMKAF fold reverted in internal/tui/view.go, lanefold_test.go removed); when every lane would be thin (a filter with no hits) the cursor lane stays full."
+outcome-why: "Berk 30.11.: the folded strips with '─' between names read worse than the August board; z with a no-hit filter left only strips."
+outcome-resolves: "8PCTY6 DoD 2, 3, 4, 6; DoD 1 as ticket note"
+---
+
+# Board-Ansicht mit z und Lane-Fokus zurueck auf den alten Stand (ca. Ende August): keine Strich-Unterteilung, keine zusammengelegten Streifen, keine auf volle Breite gezogene Lane
+
+## Definition of Done
+
+- [x] Notiz am Ticket: welche Commits/Tickets die zusammengelegten Streifen, die Strich-Unterteilung und die gestreckte Einzel-Lane eingefuehrt haben, mit Datum und sha
+  proof: ticket note 'DoD1 Herkunft' (c6f605bd4/7f5513ad6 4QMKAF, 9e229f911, d8e026c2b, bd5b2eec3 QPJNQP)
+- [ ] Mit z zeigt das Board jede leere Lane als eigenen duennen Streifen wie im alten Stand, keine zusammengelegten Streifen mit Strichen; ein Test zeigt es
+- [x] Die Strich-Unterteilung aus Berks Screenshot ist weg; ein Test zeigt es
+  proof: renderThinColumn one lane per strip, no '─' row; TestZDrawsEveryEmptyLaneAsItsOwnStrip
+- [x] Der Tastatur-Fix aus DGGQ8Q bleibt erhalten
+  proof: merge 17cff629a of feat/dggq8q; internal/tui/keylayout.go untouched; TestQwertzZThinsEmptyLanesAndWidensThemAgain passes
+- [ ] seen by a person: Berk hat das Board mit und ohne z und mit Filter in seinem Terminal angesehen
+- [x] Release-Notiz in core/release/notes/<ID>.md
+  proof: core/release/notes/8PCTY6.md:1
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+- **2026-11-30 21:06 · Berk** — DoD1 Herkunft (gerendert mit 05e92ab51 vom 31.08. und HEAD, Board-Kopie ohne Remote, shotgen 160x16): (a) zusammengelegte Streifen mit Anfangsbuchstaben/Namen: c6f605bd4 2026-11-26 feat(4QMKAF) 'z folds neighbouring empty lanes into one strip' + 7f5513ad6 2026-11-26 fix(4QMKAF) unknown-lane initial; gemergt mit PR #266 (f3002aee3). Ticket 4QMKAF (Alex/Sascha, Anlass: Maintainer-Screenshot 23.11.). (b) Strich zwischen Lane-Namen im Streifen ('─'-Zeile, view.go renderThinColumn): ebenfalls c6f605bd4 (4QMKAF). Die Linie unter dem Lane-Kopf (view.go:589) ist aelter: 9e229f911 2026-08-11 (kein Ticket) und im alten Stand 31.08. genauso da - bleibt. (c) gestreckte Einzel-Lane: Deckel entfernt in d8e026c2b 2026-08-17 (kein Ticket), duenne Streifen bd5b2eec3 2026-08-27 (QPJNQP), +2-Rand weg fa8e3aa10 2026-10-18 (X3A8RZ); gestreckt war auch der alte Stand (HITL 102 von 160 Spalten alt, 150 neu) - neu breiter nur weil 4QMKAF 9 Streifen zu 2 zusammenlegt. (d) Filter ohne Treffer + z: alle Lanes duenn, Cursor-Lane auch - so schon im alten Stand (bd5b2eec3). Lane-Fokus (lanefocus.go, b4a7bae05 2026-08-13) ist nicht die Ansicht der Screenshots und bleibt unberuehrt.
+- **2026-11-30 21:06 · Berk** — Entscheidungen (vom Worker gesetzt, Berk kann widersprechen): 1) 4QMKAF-Faltung komplett zurueck (DoD 2 nennt sie ausdruecklich) - jede leere Lane wieder eigener 4-Zellen-Streifen mit vollem Namen; renderThinColumn wie vor 26.11. 2) 'Strich-Unterteilung' = die Striche zwischen Lane-Namen im gefalteten Streifen; die Kopflinie unter 'HITL 1' gab es schon am 11.08. und bleibt (falls doch die gemeint war: eine Zeile, view.go:589). 3) Streckung bleibt wie im alten Stand; ein Deckel ist T6P2AV (signoff). 4) Neu, aus dem Ziel: wenn z jede Lane duenn machen wuerde (z.B. Filter ohne Treffer), bleibt die Cursor-Lane voll breit - sonst aendert sich am alten z nichts.
