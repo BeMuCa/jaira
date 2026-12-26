@@ -249,6 +249,10 @@ claim is what happens when someone pulls the ticket into work — moving an
 unassigned ticket assigns the mover. --mine is the opt-in for the case where you
 already know it is yours; --assignee wins over it.
 
+What create sets can be changed later: 'jaira set <id> goal=... context=...'
+rewrites the goal and the context, 'jaira dod <id> --add <criterion>' appends a
+definition-of-done item without renumbering the ones already there.
+
 Where the repository has several boards, the confirmation names the one the
 ticket is on. --follows does not carry the board over: without --board a
 follow-up lands on today's board, and create says on stderr when the ticket it
