@@ -1,7 +1,7 @@
 ---
 id: 01MAS2NBY8CNTHKT8JSFV8EH26
 title: "Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt"
-status: review
+status: signoff
 ready: true
 creator: Sascha
 goal: "Nach Stunden Pause steht der Stand sofort bereit: die Person und der Teamlead lesen ihn, statt dass der Teamlead alles neu zusammensucht."
@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T13:15:22Z
+updated-at: 2026-12-26T13:15:27Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1561511
@@ -62,6 +62,7 @@ review-check: |-
   9. run the command of step 8 once more - is refused: somebody wrote a newer summary
   10. /tmp/jj journal summary - says "Nothing new since." (unless something happened in between) and still ends with "Replace it: ... --seen <new mark>"
 stop-after-fix: "true"
+given-back: 0 before round 4
 ---
 
 # Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt
@@ -160,3 +161,4 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 - **2026-12-26 13:09 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 13:09 · Sascha** — waiting: review Runde 2 (frischer Agent im Herdr-Tab) since 13:09
 - **2026-12-26 13:15 · Sascha** — review: done at ec5a00e1b
+- **2026-12-26 13:15 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
