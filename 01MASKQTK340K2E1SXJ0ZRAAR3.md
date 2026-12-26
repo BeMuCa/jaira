@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:55:34Z
+updated-at: 2026-12-26T17:55:37Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1124295
@@ -114,3 +114,4 @@ core/web/phone.go:18 errPhoneOnly sagt 'decides about tickets', der Pfad schreib
 - **2026-12-26 17:54 · Sascha** — review: done at f25a5293e
 - **2026-12-26 17:54 · Sascha** — review: fix-now: 1) NewTicketForm.svelte:62 - offeredOnly only while not busy, and once more after a failed send, so a form that was sent is always emptied. 2) AssigneeSelect.svelte:33 - keep the load error in its own variable and empty it after a good load. Then rebuild core/web/ui/dist. No blocker; core/phone, core/web, core/release, internal/cli (Web|Phone), wintrap, role and 157 UI tests green, dist matches the sources.
 - **2026-12-26 17:54 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:55 · Sascha** — stop-after-fix gesetzt: zwei fix-now-Punkte der Review, wenige Zeilen, kein Lock, kein Parser
