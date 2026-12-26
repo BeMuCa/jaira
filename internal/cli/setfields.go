@@ -138,12 +138,12 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 				}
 				v = canon
 			}
-			// stop-after-fix is read as exactly "true"; checked for
-			// the same reason as mode above.
-			// a person is stored under their jaira name, as create does.
+			// A person is stored under their jaira name, as create does.
 			if k == ticket.FieldAssignee {
 				v = who.Canonical(v)
 			}
+			// stop-after-fix is read as exactly "true"; checked for
+			// the same reason as mode above.
 			if k == ticket.FieldStopAfterFix {
 				canon, ok := ticket.CanonicalStopAfterFix(v)
 				if !ok {

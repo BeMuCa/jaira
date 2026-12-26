@@ -1,7 +1,7 @@
 ---
 id: 01M6H72T3VH4CJ4NJBBACW2X0F
 title: jaira web legt Tickets an und setzt den Assignee
-status: critique
+status: testing
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:02:30Z
+updated-at: 2026-12-26T14:04:09Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -31,6 +31,8 @@ outcome-what: "jaira web: tab New ticket writes a complete ticket, and an opened
 outcome-why: A PM without a terminal could read the board but neither file a ticket nor give one to a developer.
 outcome-resolves: A complete ticket is created and assigned in the browser; a refused push is shown and the ticket stays here until it can be sent.
 executed-by: opus-5-6 medium
+review-summary: none
+review-gaps: "put the stop-after-fix comment in setfields.go back over its own condition; searched for an existing list of known people (none: people.go:167 lists the people file only) and for dead code left by the split of tickets.go (none, vet clean); left the 'jaira create' and 'jaira set' bodies as moved"
 ---
 
 # jaira web legt Tickets an und setzt den Assignee
@@ -80,3 +82,6 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:01 · Sascha** — Found while building: two tickets created at once went out with one push, and the second was reported unsent and kept its file; fixed in fileOnRefOnly, so two parallel 'jaira create' have it too (TestTicketsCreatedAtOnceAreAllSent). A push denied for want of write access was classified as 'remote unreachable'; it is ErrDenied now. Known limits: a typed form is gone on a page reload or a change of project; no choice of board in the form; somebody the board has never seen has to be named once with 'jaira people alias' before they can be chosen. Screenshots: ~/.claude/acceptance/jaira/feat-cw2x0f/*.png, browser script ~/.cache/jaira-cw2x0f/chk/write.mjs.
 - **2026-12-26 14:01 · Sascha** — waiting: affected tests of internal/cli and core/web in the heavy queue (background run of this worker) since 14:01
 - **2026-12-26 14:02 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:03 · Sascha** — critique: read the whole diff, nothing to send back. Let stand: Rewrite repeats the read-parse-touch-write frame of Release and Reject (house pattern, each differs in what it checks); /api/form beside the filter's people list, because it also offers people who hold no open ticket and says read_only.
+- **2026-12-26 14:03 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:04 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
