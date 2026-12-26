@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:16:17Z
+updated-at: 2026-12-26T16:16:21Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -92,3 +92,4 @@ back-count: 1
 - **2026-12-26 16:14 · Sascha** — waiting: bug hunt round 2 at a257db821 (background agent) since 16:14
 - **2026-12-26 16:16 · Sascha** — bughunt: change: core/web/ui/src/widgets/board/ui/Board.svelte:44 - class: read-modify-write of the kept open lanes from the copy read at mount, without rereading storage, so the last tab to toggle wins; example: tabs A and B of one project both load with no lane open, A unfolds todo, B unfolds review, storage then holds only review and todo is folded after a reload; only keepView was separated from this, keepOpen still writes the whole stale list; ran: a scratch script with recall/toggled/keepOpen over one shared storage (kept [review], exit 1)
 - **2026-12-26 16:16 · Sascha** — bughunt: change: AGENTS.md:24 and CLAUDE.md:51 (not committed yet) - class: the generated jaira block was rewritten by an installed jaira 0.7.1 that is older than this source tree, so guidance the tree already has is deleted; example: the rule to change a ticket with jaira set / jaira dod --add, the jaira boards create/types lines and the unchosen_lanes / dod --option lines are gone, though core/board/announce.go:57,94,339 still writes them; goes wrong as soon as the two files are committed with the ticket; ran: git diff --numstat HEAD -- AGENTS.md CLAUDE.md (2 added, 12 deleted in each)
+- **2026-12-26 16:16 · Sascha** — hunt report: 2 findings, both change, neither a blocker, as notes on N5VFPB | read as a diff since a7052f2b3: Board.svelte, view.ts, view.test.ts, ReviewPage.svelte, web.go, AGENTS.md, CLAUDE.md, dist/index.html; the new bundle index-fI7U82Xy.js not read line by line but rebuilt from source and identical; the 148 web unit tests pass | not checked: no browser or iPhone run, Go tests not run; the hunter saw the ticket's goal, context and criteria by mistake before starting, so these eyes were not fully fresh
