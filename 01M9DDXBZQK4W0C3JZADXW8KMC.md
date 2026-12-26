@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T16:56:31Z
+updated-at: 2026-12-26T16:56:33Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -40,6 +40,11 @@ claimed-at: 2026-12-26T16:55:05Z
 - [ ] Der Name gilt pro PC: er steht einmal in der globalen jaira-Ablage (~/.jaira) und gilt in jedem Repo auf diesem Rechner; ein zweites Repo fragt nicht noch einmal; Test
 - [ ] Auch die Einrichtung im Terminal (jaira init und was dort zum Einrichten gehoert) fragt nach dem Namen, nach denselben Regeln: nur mit Terminal, git-Name als Vorschlag, hoechstens einmal pro PC; Test
 - [ ] Der gewaehlte Name ist der, unter dem die Person im jaira-Chat und in jaira people steht; Test
+- [ ] Eingaben: leer, Leerzeichen, Umlaute, Doppelpunkt/Komma/#, Steuerzeichen (Pfeiltasten), CRLF, Ctrl-D; ein unbrauchbarer Name wird abgelehnt und nie gespeichert; ein parametrisierter Test
+- [ ] Remote nicht erreichbar oder keins da: der Name wird trotzdem gespeichert und gilt; er kommt spaeter in die people-Liste; Test
+- [ ] Ein Name, der schon einer anderen Person gehoert, wird nie still uebernommen; Test
+- [ ] seen by a person: jaira board im eigenen Terminal fragt einmal vor dem Board, das Board oeffnet danach sauber und fragt beim zweiten Start nicht mehr
+- [ ] seen by a person: jaira web zeigt die Namensfrage auf der Seite und sie verschwindet nach der Antwort
 
 ## Options
 
