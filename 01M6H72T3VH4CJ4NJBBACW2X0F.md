@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T13:45:49Z
+updated-at: 2026-12-26T14:01:09Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -33,7 +33,8 @@ claimed-at: 2026-12-26T13:36:14Z
 
 ## Definition of Done
 
-- [ ] Tab 'Schreiben': Formular mit Titel, Ziel, Kontext, DoD-Punkten (mehrere), Tags (Auswahl aus 'jaira tags') und Assignee (Auswahl aus bekannten Namen); fehlt Ziel, Kontext, DoD oder Assignee, nennt die Seite das fehlende Feld; Test
+- [x] Tab 'Schreiben': Formular mit Titel, Ziel, Kontext, DoD-Punkten (mehrere), Tags (Auswahl aus 'jaira tags') und Assignee (Auswahl aus bekannten Namen); fehlt Ziel, Kontext, DoD oder Assignee, nennt die Seite das fehlende Feld; Test
+  proof: core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte; TestANewTicketNamesEveryFieldItMisses (core/web/write_test.go), TestTheFormOffersEachPersonAndTagOnce (internal/cli/web_write_test.go)
 - [ ] Das angelegte Ticket ist Byte fuer Byte gleich aufgebaut wie eines aus 'jaira create' mit denselben Werten; Test vergleicht beide
 - [ ] In der Ticket-Ansicht laesst sich der Assignee aendern; geschrieben ueber denselben Pfad wie die CLI; Test
 - [ ] Wird der Push abgelehnt (z.B. nur Leserecht), zeigt die Seite das lesbar an und das Ticket geht nicht verloren; Test mit einem Remote, das Push verweigert
