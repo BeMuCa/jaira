@@ -154,6 +154,13 @@ type Lane struct {
 	// so a person's send-back, or one from another lane, starts it again.
 	MaxRounds int
 
+	// Agents is how many agents run this lane's prompt, from agents: N. 1 when
+	// the key is absent. jaira starts no agents; the role skills read the
+	// number: on a lane that changes code they run one after another, each on
+	// the previous one's result, on a lane that only reads in parallel. jaira
+	// cannot tell the two apart, so it allows the key on every lane.
+	Agents int
+
 	// VerdictAccept and VerdictSendBack are the words review-verdict starts
 	// with on this lane: one lets the ticket go on, the other sends it back.
 	// The gate reads only the send-back word and refuses every move past the
@@ -441,6 +448,15 @@ func parse(src []byte, source string, builtin bool) (*Lane, error) {
 			return nil, fmt.Errorf("lane %s: max-rounds must be a whole number above 0, got %q", source, m)
 		}
 		l.MaxRounds = n
+	}
+	l.Agents = 1
+	if f.Has("agents") {
+		a := strings.TrimSpace(str("agents"))
+		n, err := strconv.Atoi(a)
+		if err != nil || n < 1 || n > 9 {
+			return nil, fmt.Errorf("lane %s: agents must be a whole number from 1 to 9, got %q", source, a)
+		}
+		l.Agents = n
 	}
 	l.LogbookOnEntry = boolOf("logbook-on-entry")
 	if l.LogbookOnEntry && !l.Terminal {
@@ -1015,6 +1031,7 @@ func lanesEquivalent(base, replacement *Lane) bool {
 		base.Prompt == replacement.Prompt &&
 		slices.Equal(base.RejectsTo, replacement.RejectsTo) &&
 		base.MaxRounds == replacement.MaxRounds &&
+		base.Agents == replacement.Agents &&
 		slices.Equal(base.VerdictAccept, replacement.VerdictAccept) &&
 		slices.Equal(base.VerdictSendBack, replacement.VerdictSendBack) &&
 		slices.Equal(base.InputRequires, replacement.InputRequires) &&
