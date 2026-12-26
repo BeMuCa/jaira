@@ -944,6 +944,13 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
   `.jaira/summary.md` (or `~/.jaira/summary.md`) says in your own words what
   your reader's system needs: its markup, a comment per day, hours split by
   customer.
+- Herdr is not needed. `jaira worker start <id>` starts the worker of a ticket
+  in a Herdr tab where there is one, else as a background session of Claude Code
+  (`claude --bg`), with the same worktree, branch, model and parent.
+  `jaira worker` lists them with their state, `jaira worker logs <id>` shows the
+  last lines, `jaira worker stop <id>` ends one, and only one jaira started.
+  Trusting a folder and answering a permission dialog stay yours: jaira says
+  that one waits, and `claude attach <id>` opens it.
 - A teamlead can run single workers on another machine that Herdr reaches
   (`hc machine ls`), so heavy tests stay off your computer and work goes on
   while it is off. Nothing leaves your computer until you allow it in
@@ -1181,6 +1188,7 @@ jaira                      open the home screen: your boards, and what each need
 jaira board                open the board here directly
 jaira web                  the page in the browser, for every project jaira knows: sort tickets into epics, read a ticket and its notes, write one and assign it; /waiting: what waits for you
 jaira web phone add        let a phone decide on /waiting (Face ID) in every project; ls and rm list and remove phones
+jaira worker               the agents jaira started here and how each is doing; start <id>, logs <id>, stop <id> - in a Herdr tab, or as a background session of Claude Code
 jaira queue                which heavy commands run on this machine, what they take and who waits; queue run --as <kind> <command> joins the line
 jaira pr [<branch>]        where the branch's pull request stands (threads, CI, reviews); --watch follows it line by line
 jaira init                 prepare a repository
@@ -1215,6 +1223,7 @@ jaira delete <id>          remove a ticket's file for good (type the handle back
 jaira move <id> --to ...   move lanes, applying the gates
 jaira next                 the next actionable ticket
 jaira resume               work left in progress, with everything recorded about it
+jaira journal              what happened in this project, and a summary of where it stands
 jaira fetch                fetch the tickets travelling on their own git refs
 jaira pull <id>            take a ticket over and put it on your disk
 jaira release <id>         hand a ticket back so somebody else can take it

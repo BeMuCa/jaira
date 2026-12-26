@@ -323,6 +323,10 @@ func TestCloseTabKeepsAWorkerThatIsNotFinished(t *testing.T) {
 			r.write(t, r.shown, `{"status":"signoff","question":""}`)
 			r.write(t, filepath.Join(r.labels, "p9"), "ZZ99ZZ/worker\n")
 		}, "p9", "", "spawn.sh did not open it"},
+		"somebody's tab named by the ticket alone": {func(t *testing.T, r *reapRig) {
+			r.write(t, r.shown, `{"status":"signoff","question":""}`)
+			r.write(t, filepath.Join(r.labels, "p9"), "AB12CD\n")
+		}, "p9", "", "spawn.sh did not open it"},
 		// A 'jaira json get' that fails - an older jaira without --default -
 		// is a reason to stay, not an exit code the --help never promised.
 		"jaira json get fails": {func(t *testing.T, r *reapRig) {
