@@ -17,23 +17,36 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:11:16Z
+updated-at: 2026-12-26T17:50:36Z
 assignee: Sascha
 updated-by: Sascha
-claimed-by: NVV6MG-3215563
-claimed-at: 2026-12-26T16:57:59Z
+claimed-by: NVV6MG-1081171
+claimed-at: 2026-12-26T17:48:27Z
 outcome-what: "Every text put into a ticket is stored with LF; entries old jaira wrote with a CR are mended on read, the file's bytes stay until a write; the YAML parser never sees a CR, so its line numbers fit the file."
 outcome-why: "A CR inside a value ends the line for YAML: the next write then hit another field or was refused."
 outcome-resolves: "create, set, note, dod and the page store LF; an old ticket with CRs reads and changes without loss. Checked: unusual input (CRLF, CR, mixed, quotes, comments, CRLF files); concurrency and permissions untouched, writes go through the same lock; error paths: a refused write leaves the file as it was."
 executed-by: opus-5-6 medium
-review-summary: none
-review-gaps: "none removed; refsync.toLF (bytes, CRLF only) and the TUI's own paste cleanup do a different job and stay"
-test-verdict: "pass: affected tests so far green, scratch board exercised (old CR ticket, two writers, read-only folder)"
-hunt-verdict: "fail: repairCR changes lines jaira never wrote (CR CR LF, flow lists, block headers); a mended document hides from the freshness check"
-round: 2
-back-from: testing
+review-summary: "Every carriage return in a caller's text (goal, context, other single fields, list entries, notes, checklist items, the body of a new ticket) now becomes a plain line break before it is stored, on the command line and on the web page alike. A ticket an older jaira wrote with a carriage return inside a value is mended while it is read: goal and context show their line breaks, and the next write stores them clean. Until something in the head changes, the file is handed on byte for byte, so the check for a file older than its ref still works. The YAML parser now gets the head without carriage returns, so its line numbers are right and a write no longer lands on the neighbouring field, also in files saved with CRLF and comments. A single-quoted value that gets a line break switches to a form that can hold one."
+review-gaps: |-
+  note: edge: fix-now: core/ticket/frontmatter.go:340 repairCR - class: a CR that only ends a bare value is taken as part of it when a comment follows; "goal: a<CR> # c" reads as "a" plus a line break and the next write stores that. Fix: trim the CR there too, leave the line alone when no CR is left in the value, and add the case to TestOtherCarriageReturnsStay
+  note: elsewhere: internal/tui/external.go:92 stores the text from the external editor as it comes, so an editor that saves CRLF leaves CRLF in the ticket body; the head and later writes are not harmed; there before this change
+test-verdict: "pass: affected packages green (RC=0: core/ticket merge refsync move gate milestone epic lane web role, internal/cli tui wintrap; core/role first timed out at 10 min under load, green in two halves); DoD 1-3 verified in the tree; scratch board: a ticket written by 0.7.1 with CRs and a file all in CRLF take changes on the right line, two parallel writers both land, a read-only folder exits 1 and leaves the file; whole suite: not run yet"
+hunt-verdict: "pass: bughunt done at 5111da0d8, 1 change (edge, hand-written 'a<CR> # c' only, left as a note), 0 pre-existing; the two blockers of round 1 are fixed"
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
+review-verdict: "accept: all three definition-of-done items hold in code, tests and a hand run; one small edge goes back as fix-now"
+review-round: 2
+review-verdict-gaps: |-
+  note: edge: fix-now: core/ticket/frontmatter.go:340 repairCR - class: a CR that only ends a bare value is taken as part of it when a comment follows; "goal: a<CR> # c" reads as "a" plus a line break and the next write stores that. Fix: trim the CR there too, leave the line alone when no CR is left in the value, and add the case to TestOtherCarriageReturnsStay
+  note: elsewhere: internal/tui/external.go:92 stores the text from the external editor as it comes, so an editor that saves CRLF leaves CRLF in the ticket body; the head and later writes are not harmed; there before this change
+review-check: |-
+  1. cd ~/projects/.worktrees/jaira-n74nrt && go build -o /tmp/jaira-n74nrt ./cmd/jaira && mkdir -p /tmp/n74nrt-board && cd /tmp/n74nrt-board && git init -q . && /tmp/jaira-n74nrt init - an empty test board is created
+  2. /tmp/jaira-n74nrt create T --goal $'eins\r\nzwei' --context $'a\rb' --dod d --assignee al - it prints "Created" and a six-character id
+  3. cat -A .jaira/tickets/*.md - goal and context stand on separate lines, and ^M appears nowhere
+  4. /tmp/jaira-n74nrt set <id> assignee=berk - it prints "Updated" and no error
+  5. /tmp/jaira-n74nrt show <id> - the goal is still eins / zwei, the context a / b, the assignee berk
 ---
 
 # Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
@@ -72,3 +85,21 @@ back-count: 1
 - **2026-12-26 17:09 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:11 · Sascha** — both bughunt blockers fixed at the cause: repairCR mends only values old jaira could write (bare values without quotedChars, quoted ones), line ends in any number of CR stay; Doc.String gives the file's own bytes until something is written, so the freshness check compares the real file. Filed A1TDTY: a trailing space behind a value shifts the parser's column (other cause, there before).
 - **2026-12-26 17:11 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:11 · Sascha** — critique round 2: both findings answered, nothing new. optimize round 2: nothing to remove.
+- **2026-12-26 17:11 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:11 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:11 · Sascha** — waiting: bug hunt round 2 (subagent) and affected tests since 17:11
+- **2026-12-26 17:20 · Sascha** — bughunt: change: core/ticket/frontmatter.go:340 - class: a hand-written bare value with a CR between the value and its comment is taken as a value ending in CR, because the trim before the comment drops only space and tab; the comment above repairCR says a bare value ending in CR is never jaira work. Example: "goal: a<CR> # c" now reads as "a\n" and the next write stores goal: "a\n" # c; the parent of the ticket read "a" and refused the write. Edge, not a blocker: neither old jaira nor a line end conversion writes this, only a hand edit. Hint: trim \r there too. ran: scratch test in core/ticket on HEAD and on 73c37cffa
+- **2026-12-26 17:20 · Sascha** — hunt report: 1 finding, change, edge, as a note on N74NRT | follow-up: core/ticket/frontmatter.go and both test files read as a diff since 70bd136dd with the functions around it, also merge.go and refsync.go where they use the bytes; about 200000 random texts, those with a CR checked as old jaira stored them (LF and CRLF files): read, unchanged bytes and next write all right; AGENTS.md and CLAUDE.md are uncommitted and drop rules that master has, so keep them out of the commit | not checked: a real Windows checkout; the internal/cli tests were not run by the hunter; the hunter saw the ticket text (jaira show) before the code, so not unbriefed
+- **2026-12-26 17:20 · Sascha** — bughunt: done at 5111da0d8 - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/release/notes/N74NRT.md core/ticket/body.go core/ticket/checklist.go core/ticket/frontmatter.go core/ticket/lineends_test.go core/ticket/schema.go internal/cli/lineends_test.go
+- **2026-12-26 17:20 · Sascha** — testing: note: edge: a bare value written by hand with a CR between value and comment ('goal: a<CR> # c') reads as 'a' plus a line break; neither jaira nor a line end conversion writes that; fix: trim the CR there too (core/ticket/frontmatter.go, repairCR)
+- **2026-12-26 17:20 · Sascha** — waiting: affected tests, second part since 17:20
+- **2026-12-26 17:35 · Sascha** — waiting: core/role again in two halves (timed out at 10 min under load, no test failed) since 17:35
+- **2026-12-26 17:42 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:42 · Sascha** — waiting: review (own tab) since 17:42
+- **2026-12-26 17:48 · Sascha** — review: ran go test on core/ticket, core/merge, core/refsync, core/release, internal/wintrap, the role test and the matching internal/cli tests: all green. Probes (empty value, folded block, multi-line quotes, BOM, lists, umlauts, each with CR or CRLF) all took later writes on the right line. The whole suite was not run.
+- **2026-12-26 17:48 · Sascha** — review: done at 5111da0d8
+- **2026-12-26 17:48 · Sascha** — review: fix-now: core/ticket/frontmatter.go:340 repairCR - "goal: a<CR> # c" reads as "a" plus a line break; trim the CR there too, leave the line alone when no CR is left in the value, add the case to TestOtherCarriageReturnsStay
+- **2026-12-26 17:48 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:50 · Sascha** — review's fix-now closed as a class: repairCR takes the value's exact extent from scalarSourceLen, so a CR between value and comment is dropped for bare and quoted values alike. Dropped instead of left alone as the review suggested: left in, the next write of that field would hit A1TDTY (a space behind a value shifts the column). 150000 random texts as old jaira stored them, LF and CRLF files: read and next write right. The body from an external editor (internal/tui/external.go:92) keeps its CRLF, as the review noted: harmless, there before.
+- **2026-12-26 17:50 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

@@ -332,23 +332,25 @@ func repairCR(fm string) string {
 		if key == "" || !strings.Contains(text, "\r") {
 			continue
 		}
-		val := text[len(key):]
-		if val[0] == '"' {
-			val = strings.ReplaceAll(strings.ReplaceAll(val, "\r"+`\n`, `\n`), "\r", `\n`)
-		} else {
-			comment := trailingComment(val)
-			val = strings.TrimRight(strings.TrimSuffix(val, comment), " \t")
-			if n := len(val); n > 1 && val[0] == '\'' && val[n-1] == '\'' {
-				val = strings.ReplaceAll(val[1:n-1], "''", "'")
-			} else if strings.ContainsAny(val, quotedChars) {
-				continue
-			}
-			val = encodeScalar(toLF(val))
-			if comment != "" {
-				val += " " + comment
-			}
+		n, err := scalarSourceLen(text[len(key):], "")
+		if err != nil {
+			continue // quoted over several lines
 		}
-		lines[i] = key + val + line[len(text):]
+		val, rest := text[len(key):len(key)+n], text[len(key)+n:]
+		// A CR between value and comment belongs to neither.
+		if c := strings.TrimLeft(rest, " \t\r"); strings.Contains(rest[:len(rest)-len(c)], "\r") {
+			rest = " " + c
+		}
+		switch {
+		case !strings.Contains(val, "\r"):
+		case val[0] == '"':
+			val = strings.ReplaceAll(strings.ReplaceAll(val, "\r"+`\n`, `\n`), "\r", `\n`)
+		case val[0] == '\'':
+			val = encodeScalar(toLF(strings.ReplaceAll(val[1:n-1], "''", "'")))
+		case !strings.ContainsAny(val, quotedChars):
+			val = encodeScalar(toLF(val))
+		}
+		lines[i] = key + val + rest + line[len(text):]
 	}
 	return strings.Join(lines, "\n")
 }

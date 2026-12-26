@@ -88,6 +88,10 @@ func TestATicketWrittenWithCarriageReturnsIsMended(t *testing.T) {
 		{"CR at the end", "\"one\r\"", "one\n"},
 		{"single quotes", "'it''s\rtwo'", "it's\ntwo"},
 		{"comment", "one\rtwo # why", "one\ntwo"},
+		{"CR before a comment", "one\r # why", "one"},
+		{"CR before a comment, quoted", "\"a: 1\"\r\t # why", "a: 1"},
+		{"CR before a comment, single quotes", "'one'\r # why", "one"},
+		{"CR before a comment and in the value", "\"say \\\" # 1\r\\ntwo\" \r # why", "say \" # 1\ntwo"},
 	} {
 		for _, eol := range []string{"\n", "\r\n", "\r\r\n"} {
 			t.Run(c.name, func(t *testing.T) {
@@ -103,7 +107,13 @@ func TestATicketWrittenWithCarriageReturnsIsMended(t *testing.T) {
 					t.Errorf("unchanged it is not the file any more:\n%q", d)
 				}
 				got := changeAll(t, d, c.want)
-				if strings.Contains(c.line, "#") && !strings.Contains(got.Frontmatter(), " # why") {
+				if err := got.SetScalar("goal", "new"); err != nil {
+					t.Fatal(err)
+				}
+				if v, _, err := got.Scalar("goal"); err != nil || v != "new" {
+					t.Errorf("goal = %q, %v after a write\n%q", v, err, got)
+				}
+				if strings.Contains(c.line, "# why") && !strings.Contains(got.Frontmatter(), " # why") {
 					t.Errorf("the comment is gone:\n%q", got)
 				}
 				if got.Body() != eol+"body"+eol {
