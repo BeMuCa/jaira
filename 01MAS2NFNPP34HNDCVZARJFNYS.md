@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:24:26Z
+updated-at: 2026-12-26T18:24:28Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -88,3 +88,4 @@ review-gaps: "took four exports back that nothing outside model/summary.ts uses;
 - **2026-12-26 18:21 · Sascha** — waiting: race tests of the web and journal part of internal/cli, and the bug hunt (background agent) since 18:21
 - **2026-12-26 18:24 · Sascha** — bughunt: change: blocker: internal/cli/web_summary.go:64 - class: laneKinds drops what lane.Load and lane.LoadBoard say about lanes they could not read (their error, and the warnings in the Set), so every fact keyed by such a lane (working at :81, eventsOf at :111) vanishes and Problems stays empty; example: a damaged .jaira/lanes/in-progress.md: a claimed ticket is gone and the page says "No ticket is being worked on", with a damaged signoff.md, blocked.md or done.md the lines "Waits for a person", "Blocked", "Finished" are gone too; ran: scratch test on newPhoneBoard, one claimed ticket, then all lane files damaged: before working=[Held in-progress] events=1 problems=[], after working=[] events=0 problems=[]
 - **2026-12-26 18:24 · Sascha** — bughunt: change: internal/cli/web.go:310 - class: a child started with bgrun Spawn (core/bgrun/bgrun.go, cmd.Start without Wait) from a process that lives on is never reaped; Spawn is written for a parent that is about to exit, and this call is the first from the long-running jaira web; example: each journal sync leaves one zombie, by default one every 10 minutes per project, until jaira web ends or the process limit is reached and no fetch starts any more; core/web/browser.go:23 does "go cmd.Wait()" for the same reason; ran: jaira web --no-open on a throwaway repository, after 135 s ps shows "Z [jaira] <defunct>" as its child
+- **2026-12-26 18:24 · Sascha** — bughunt: change: internal/cli/web_summary.go:147 - class: the cut to 200 lines goes by the time of the event, while new is told by the line number, so a line written late under an old time can be cut before the page sees that it is new; example: 200 newer events, then a lane change from a machine that was offline for days: the page says "Nothing new" and counts no "more"; edge, not a blocker: it needs 200 told events newer than the late one; ran: happened() with 200 seen events, lines 201, is_cut true: 0 new, more is empty
