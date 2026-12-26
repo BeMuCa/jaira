@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:05:47Z
+updated-at: 2026-12-26T18:05:50Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -40,6 +40,7 @@ claimed-at: 2026-12-26T18:02:30Z
 - [ ] docs/PHONE.md und core/release/notes/<ID>.md
 - [ ] Without a valid signature nothing of the journal or the questions is answered, not on 127.0.0.1 either; test
 - [ ] No journal, no summary, a broken question file, an unreadable journal: the rest is still shown and the tab says what is missing; test
+- [ ] Merged pull requests and releases reach the journal while only 'jaira web' runs
 
 ## Options
 
