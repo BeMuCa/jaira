@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:02:20Z
+updated-at: 2026-12-26T14:02:24Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2497230
@@ -35,7 +35,8 @@ executed-by: opus-5-6 medium
   proof: TestTheUpdateHintComesOnceADayForAllWorktrees (two real worktrees with separate state dirs)
 - [x] Am naechsten Tag kommt der Hinweis wieder, solange 'jaira update' nicht lief; Test
   proof: TestTheUpdateHintComesOnceADayForAllWorktrees (day 1 hints again, silent after update); TestHintTodayIsTrueOncePerLocalDay
-- [ ] Das automatische Nachziehen der Lanes laeuft weiter in jedem Arbeitsbaum und meldet, was es geaendert hat; Test
+- [x] Das automatische Nachziehen der Lanes laeuft weiter in jedem Arbeitsbaum und meldet, was es geaendert hat; Test
+  proof: TestEveryWorktreeIsStillRefreshedAfterTheDaysHint
 - [ ] Release-Notiz unter core/release/notes/<ID>.md
 - [ ] Befehle mit --json und --dry-run drucken den Hinweis nicht und verbrauchen ihn nicht (Cockpit und Hintergrund-Fetch wuerden ihn sonst ungelesen schlucken); Test
 - [ ] Gleichzeitige Befehle drucken zusammen einen Hinweis; laesst sich die Tagesmarke nicht schreiben, kommt der Hinweis trotzdem (lieber doppelt als verloren); Test
