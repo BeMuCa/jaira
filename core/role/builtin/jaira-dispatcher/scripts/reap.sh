@@ -810,6 +810,9 @@ for t in $tickets; do
       if ! hget tab get "$tab"; then echo "kept $t: herdr gave no answer for tab $tab ($herr)"; failed=1; break; fi
       label="$(jaira json get result.tab.label --default "" <<<"$hout" 2>/dev/null || true)"
     fi
+    # A background session goes by its id, which is never handed out again; a
+    # person may have renamed it.
+    case "$pane" in bg-*) label="$(field ticket "$f")/$lane" ;; esac
     if [ -n "$tab" ] && [ "$label" = "$(field ticket "$f")/$lane" ]; then
       if [ -n "$dry" ]; then echo "would close $t/$lane $pane"; continue; fi
       if ! "$herdr" tab close "$tab" >/dev/null 2>&1; then

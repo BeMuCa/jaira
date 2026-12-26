@@ -206,8 +206,10 @@ func TestWorkerStartsListsReadsAndStops(t *testing.T) {
 				t.Errorf("labelled %q", got)
 			}
 
-			if _, errOut, code := r.run("worker", "start", r.handle, "--no-parent"); code != 3 || !strings.Contains(errOut, "runs already") || r.read("a2/label") != "" {
-				t.Errorf("a second start beside the running one: exit %d, want 3 and nothing started\n%s", code, errOut)
+			for _, role := range []string{"worker", "dispatch"} { // either carries the whole ticket
+				if _, errOut, code := r.run("worker", "start", r.handle, "--no-parent", "--lane", role); code != 3 || !strings.Contains(errOut, "runs already") || r.read("a2/label") != "" {
+					t.Errorf("start --lane %s beside the running worker: exit %d, want 3 and nothing started\n%s", role, code, errOut)
+				}
 			}
 
 			for _, c := range []struct{ agent, question, want string }{
@@ -289,8 +291,13 @@ func TestWorkerStopsOnlyWhatJairaStarted(t *testing.T) {
 
 			r.must(t, "worker", "start", r.handle, "--no-parent")
 			r.set(t, "a2/label", "somebody else's")
-			if _, _, code := r.run("worker", "stop", r.handle); code != 5 {
+			if got := r.ls(t); starter == "claude-bg" && got[0].State != "working" {
+				t.Errorf("a session a person renamed: %+v, want it still known by its id", got)
+			}
+			if _, _, code := r.run("worker", "stop", r.handle); starter == "herdr" && code != 5 {
 				t.Errorf("stop of a pane with another label: exit %d, want 5", code)
+			} else if starter == "claude-bg" {
+				return
 			}
 			if got := r.read("calls"); strings.Contains(got, "tab close") || strings.Contains(got, "claude stop") {
 				t.Errorf("something was stopped:\n%s", got)
@@ -298,13 +305,13 @@ func TestWorkerStopsOnlyWhatJairaStarted(t *testing.T) {
 
 			// Two agents of one ticket: it asks which.
 			r.set(t, "a2/label", r.handle+"/worker")
-			r.must(t, "worker", "start", r.handle, "--lane", "critique", "--no-parent")
-			if _, errOut, code := r.run("worker", "stop", r.handle); code != 2 || !strings.Contains(errOut, "--lane critique") {
+			r.must(t, "worker", "start", r.handle, "--lane", "in-progress", "--no-parent")
+			if _, errOut, code := r.run("worker", "stop", r.handle); code != 2 || !strings.Contains(errOut, "--lane in-progress") {
 				t.Errorf("stop with two agents: exit %d\n%s", code, errOut)
 			}
-			r.must(t, "worker", "stop", r.handle, "--lane", "critique")
+			r.must(t, "worker", "stop", r.handle, "--lane", "in-progress")
 			if r.read("a2/label") == "" || strings.Contains(r.read("a2/state"), "stopped") {
-				t.Error("the worker was stopped along with the critique")
+				t.Error("the worker was stopped along with the other")
 			}
 		})
 	}
@@ -370,6 +377,8 @@ func TestWorkerRefusesWhatItCannotStart(t *testing.T) {
 		{[]string{r.handle, "--starter", "tmux"}, 2},
 		{[]string{r.handle, "--lane", "pr"}, 2},
 		{[]string{r.handle, "--lane", "discuss"}, 2},
+		{[]string{r.handle, "--lane", "critiqe"}, 2},
+		{[]string{r.handle, "--lane", "backlog"}, 2},
 		{[]string{r.handle, "--parent", "x", "--no-parent"}, 2},
 		{[]string{r.handle, "--starter", "herdr"}, 1},
 		{[]string{"ZZZZZZ"}, 5},
@@ -407,16 +416,101 @@ func TestWorkerRefusesWhatItCannotStart(t *testing.T) {
 func TestWorkerNamesASessionItCouldNotWriteDown(t *testing.T) {
 	t.Parallel()
 	r := newWorkerRig(t, "claude-bg")
-	dir := filepath.Join(r.repo, ".git", "jaira")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if os.Getuid() == 0 {
+		t.Skip("root writes into a read-only folder")
+	}
+	panes := filepath.Join(r.repo, ".git", "jaira", "panes")
+	if err := os.MkdirAll(panes, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "panes"), nil, 0o644); err != nil { // a file where the folder belongs
+	if err := os.Chmod(panes, 0o555); err != nil {
 		t.Fatal(err)
 	}
 	if _, errOut, code := r.run("worker", "start", r.handle, "--no-parent"); code != 1 || !strings.Contains(errOut, "claude stop 00000001") {
 		t.Errorf("exit %d, want 1 and the way to stop it\n%s", code, errOut)
 	}
+}
+
+// Two starts at any distance give one worker: the second waits for the first
+// and then sees it.
+func TestWorkerStartedTwiceRunsOnce(t *testing.T) {
+	t.Parallel()
+	r := newWorkerRig(t, "claude-bg")
+	codes := make(chan int, 3)
+	for i := range 3 {
+		go func() {
+			time.Sleep(time.Duration(i) * 400 * time.Millisecond)
+			_, _, code := r.run("worker", "start", r.handle, "--no-parent")
+			codes <- code
+		}()
+	}
+	got := []int{<-codes, <-codes, <-codes}
+	slices.Sort(got)
+	if !slices.Equal(got, []int{0, 3, 3}) || r.read("a2/label") != "" {
+		t.Errorf("exits %v, want one 0 and two 3, and one session", got)
+	}
+}
+
+// spawn.sh takes a full id as well as a handle, and a repository may lie in a
+// folder whose name is a pattern to a shell.
+func TestWorkerFindsWhatSpawnWasHandedAnyId(t *testing.T) {
+	t.Parallel()
+	r := newWorkerRig(t, "claude-bg")
+	odd := filepath.Join(filepath.Dir(r.repo), "shop[1] *")
+	if err := os.Rename(r.repo, odd); err != nil {
+		t.Fatal(err)
+	}
+	r.repo = odd
+	var shown struct{ ID string }
+	if err := json.Unmarshal([]byte(r.must(t, "show", r.handle, "--json")), &shown); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := WriteScripts(dir); err != nil {
+		t.Fatal(err)
+	}
+	c := exec.Command("bash", filepath.Join(dir, "spawn.sh"), "--no-parent", strings.ToLower(r.handle), shown.ID, "worker", r.repo)
+	c.Env, c.Dir = r.env, r.repo
+	if out, err := c.CombinedOutput(); err != nil {
+		t.Fatalf("spawn.sh: %v\n%s", err, out)
+	}
+	if got := r.ls(t); len(got) != 1 || got[0].Ticket != r.handle || got[0].Lane == "" {
+		t.Errorf("listed %+v, want %s", got, r.handle)
+	}
+	if _, _, code := r.run("worker", "start", r.handle, "--no-parent"); code != 3 {
+		t.Errorf("a second start: exit %d, want 3", code)
+	}
+	r.must(t, "worker", "logs", r.handle)
+	r.must(t, "worker", "stop", r.handle)
+}
+
+// A record of a Herdr that is gone for good stands in nobody's way.
+func TestWorkerGoesPastARecordNobodyAnswersFor(t *testing.T) {
+	t.Parallel()
+	r := newWorkerRig(t, "claude-bg")
+	if err := os.WriteFile(filepath.Join(r.repo, ".env"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	panes := filepath.Join(r.repo, ".git", "jaira", "panes")
+	if err := os.MkdirAll(panes, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(panes, "p9"), []byte("pane=p9\nticket="+r.handle+"\nlane=worker\nherdr=/gone/herdr\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, errOut, code := r.run("worker", "start", r.handle, "--no-parent"); code != 1 || !strings.Contains(errOut, "--force") {
+		t.Errorf("start: exit %d, want 1 naming --force\n%s", code, errOut)
+	}
+	_, errOut, code := r.run("worker", "start", r.handle, "--no-parent", "--force")
+	if code != 0 {
+		t.Fatalf("start --force: exit %d\n%s", code, errOut)
+	}
+	// What the run says about the example must not name its own folder.
+	if !strings.Contains(errOut, "from 'jaira roles install'") || strings.Contains(errOut, "jaira-worker-") {
+		t.Errorf("about the .env: %s", errOut)
+	}
+	r.must(t, "worker", "logs", r.handle)
+	r.must(t, "worker", "stop", r.handle)
 }
 
 // A starter that does not answer says nothing about its worker: it is listed

@@ -500,15 +500,18 @@ take_place() {
         [ -z "$mute" ] || { unsure=1; continue; }
         # By its label, because an id is handed out again after a restart, and
         # by its pane, because a ticket's tab may have been closed and opened again.
+        # A background session goes by its id: that one is never handed out
+        # again, and a person may have renamed the session.
         label="$(field label "$f")"
-        if grep -qF "\"$label\"" <<<"$list"; then
+        case "$p" in bg-*) k="$p" ;; *) k="$label" ;; esac
+        if grep -qF "\"$k\"" <<<"$list"; then
           ask pane "$p" || { unsure=1; continue; }
           agent="$(jaira json get result.pane.agent --default "" <<<"$said" 2>/dev/null || true)"
           case "$agent" in
             ""|-|null) ;;
             *)
               ask tab "$(jaira json get result.pane.tab_id --default "" <<<"$said" 2>/dev/null || true)" || { unsure=1; continue; }
-              if [ "$(jaira json get result.tab.label --default "" <<<"$said" 2>/dev/null || true)" = "$label" ]; then
+              if [ "$k" = "$p" ] || [ "$(jaira json get result.tab.label --default "" <<<"$said" 2>/dev/null || true)" = "$label" ]; then
                 ticket_done "$f" || continue
               fi ;;
           esac
@@ -700,9 +703,11 @@ if [ ! -d "$wt" ]; then
   # without them in silence: say so, once per worktree, and how to get it back.
   # A setup runs only for a worktree spawn.sh makes, so this one stays as it is.
   elif [ -f "$root/.env" ]; then
+    example="\"$(cd "$(dirname "$0")" && pwd)/worktree-setup.example\""
+    # Run by 'jaira worker start' this folder is gone once the line is read.
+    [ -z "${JAIRA_SPAWN_FROM_BINARY:-}" ] || example="<skills>/jaira-dispatcher/scripts/worktree-setup.example (from 'jaira roles install')"
     echo "spawn.sh no longer copies .env into a worktree: $wt has none." \
-         "To get it back as before, install -m 755" \
-         "\"$(cd "$(dirname "$0")" && pwd)/worktree-setup.example\" \"$setup\" and adapt it;" \
+         "To get it back as before, install -m 755" "$example \"$setup\" and adapt it;" \
          "it applies to worktrees made from then on" >&2
   fi
 fi

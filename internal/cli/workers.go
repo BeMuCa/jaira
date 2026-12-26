@@ -15,6 +15,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/bgrun"
 	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/role"
@@ -95,6 +96,20 @@ when the same is running for the ticket already.
 			if parent != "" && noParent {
 				return fail(ExitUsage, "usage", "--parent and --no-parent exclude each other")
 			}
+			// Started on a lane, an agent takes the lane's name as its job: one
+			// that is not on the ticket's board would leave it without any.
+			roles := []string{laneName}
+			if laneName == "worker" || laneName == "dispatch" {
+				roles = []string{"worker", "dispatch"} // either carries the whole ticket
+			} else {
+				lanes, err := boardLanes(s, t.Board)
+				if err != nil {
+					return err
+				}
+				if ln, ok := lanes.Get(laneName); !ok || !ln.Agentic {
+					return fail(ExitUsage, "usage", "--lane %s: no lane an agent works on the ticket's board", laneName)
+				}
+			}
 			handle := ticket.Handle(t.ID)
 			slug := strings.ToLower(handle)
 			// The main checkout: from a worktree of another ticket the new one
@@ -124,22 +139,36 @@ when the same is running for the ticket already.
 					flags = append(flags, f.name)
 				}
 			}
+			common, err := gitCommonDir()
+			if err != nil {
+				return err
+			}
+			// Looking and starting are one step: spawn.sh's own claim ends with
+			// it, and a start that had looked before would open a second agent.
+			release, ok := bgrun.Hold(filepath.Join(common, "jaira", "spawning", handle+".start"), 2*time.Minute, 20*time.Minute)
+			defer release()
+			if !ok {
+				return fail(ExitValidation, "already_starting", "another 'jaira worker start' for %s is still at it", handle)
+			}
 			var pane string
 			err = withScripts(func(dir worker.Scripts) error {
-				// Two of them would write into one worktree. One that does not
-				// answer may well be running, so it refuses as well.
-				r, _, err := liveWorker(cmd.Context(), dir, handle, laneName)
-				var none *codedError
-				switch {
-				case err == nil:
-					return fail(ExitValidation, "already_running", "%s/%s runs already, as %s: 'jaira worker logs %s' shows it, 'jaira worker stop %s' ends it",
-						handle, laneName, r.Pane, r.Pane, r.Pane)
-				case !errors.As(err, &none) || none.code != ExitNotFound:
+				// Two of them would write into one worktree.
+				live, mute, err := findWorkers(cmd.Context(), dir, handle, roles...)
+				if err != nil {
 					return err
+				}
+				if len(live) > 0 {
+					r := live[0].rec
+					return fail(ExitValidation, "already_running", "%s/%s runs already, as %s: 'jaira worker logs %s' shows it, 'jaira worker stop %s' ends it",
+						handle, r.Lane, r.Pane, r.Pane, r.Pane)
+				}
+				if mute != nil && !force {
+					return fail(ExitError, "no_answer", "%v\nso whether an earlier agent of %s still runs cannot be told; --force starts one anyway", mute, handle)
 				}
 				c := exec.CommandContext(cmd.Context(), "bash", append(append([]string{filepath.Join(string(dir), "spawn.sh")}, flags...),
 					"--", slug, handle, laneName, filepath.ToSlash(root))...)
 				c.Dir = root
+				c.Env = append(os.Environ(), "JAIRA_SPAWN_FROM_BINARY=1")
 				c.Stderr = cmd.ErrOrStderr()
 				out, err := c.Output()
 				var code *exec.ExitError
@@ -173,7 +202,7 @@ when the same is running for the ticket already.
 	f.StringVar(&parent, "parent", "", "the session its questions and report go to (default: this one)")
 	f.BoolVar(&noParent, "no-parent", false, "no parent: it asks in its own window")
 	f.BoolVar(&noWorktree, "no-worktree", false, "start it in this directory, on the branch checked out here")
-	f.BoolVar(&force, "force", false, `start although "max-workers" is reached`)
+	f.BoolVar(&force, "force", false, `start although "max-workers" is reached, or whoever ran an earlier agent of the ticket does not answer`)
 	return cmd
 }
 
@@ -224,7 +253,7 @@ or the worker as 'jaira worker ls' names it.`,
 					return err
 				}
 				if g.jsonOut {
-					return emit(cmd.OutOrStdout(), map[string]any{"worker": r.Pane, "ticket": strings.ToUpper(r.Ticket), "lines": out})
+					return emit(cmd.OutOrStdout(), map[string]any{"worker": r.Pane, "ticket": r.Handle(), "lines": out})
 				}
 				for _, l := range out {
 					fmt.Fprintln(cmd.OutOrStdout(), l)
@@ -261,9 +290,9 @@ says which.`,
 					return err
 				}
 				if g.jsonOut {
-					return emit(cmd.OutOrStdout(), map[string]any{"stopped": r.Pane, "ticket": strings.ToUpper(r.Ticket), "role": r.Lane})
+					return emit(cmd.OutOrStdout(), map[string]any{"stopped": r.Pane, "ticket": r.Handle(), "role": r.Lane})
 				}
-				fmt.Fprintf(cmd.OutOrStdout(), "Stopped %s/%s (%s)\n", strings.ToUpper(r.Ticket), r.Lane, r.Pane)
+				fmt.Fprintf(cmd.OutOrStdout(), "Stopped %s/%s (%s)\n", r.Handle(), r.Lane, r.Pane)
 				return nil
 			})
 		},
@@ -290,23 +319,38 @@ func withScripts(f func(worker.Scripts) error) error {
 }
 
 func workerRecords() ([]worker.Record, error) {
+	common, err := gitCommonDir()
+	if err != nil {
+		return nil, err
+	}
+	return worker.Records(common)
+}
+
+func gitCommonDir() (string, error) {
 	b, err := exec.Command("git", "-C", g.dir, "rev-parse", "--git-common-dir").Output()
 	if err != nil {
-		return nil, fail(ExitError, "no_repository", "%s is in no git repository", g.dir)
+		return "", fail(ExitError, "no_repository", "%s is in no git repository", g.dir)
 	}
 	common := filepath.FromSlash(strings.TrimSpace(string(b)))
 	if !filepath.IsAbs(common) {
 		common = filepath.Join(g.dir, common)
 	}
-	return worker.Records(common)
+	return common, nil
 }
 
-// liveWorker finds the one running agent id names: a ticket, or a worker.
-func liveWorker(ctx context.Context, dir worker.Scripts, id, laneName string) (worker.Record, string, error) {
-	none := worker.Record{}
+type found struct {
+	rec worker.Record
+	tab string
+}
+
+// findWorkers returns the running agents id names - a ticket, or a worker -
+// started in one of roles, or in any when there is none. mute is why one of
+// them could not be asked, nil when all answered. No record at all is an empty
+// answer.
+func findWorkers(ctx context.Context, dir worker.Scripts, id string, roles ...string) (live []found, mute, err error) {
 	recs, err := workerRecords()
 	if err != nil {
-		return none, "", err
+		return nil, nil, err
 	}
 	handle := id
 	if s, err := ticket.Discover(g.dir); err == nil {
@@ -315,32 +359,43 @@ func liveWorker(ctx context.Context, dir worker.Scripts, id, laneName string) (w
 		}
 	}
 	recs = slices.DeleteFunc(recs, func(r worker.Record) bool {
-		return r.Pane != id && !strings.EqualFold(r.Ticket, handle) || laneName != "" && r.Lane != laneName
+		return r.Pane != id && !strings.EqualFold(r.Handle(), handle) || len(roles) > 0 && !slices.Contains(roles, r.Lane)
 	})
-	if len(recs) == 0 {
-		return none, "", fail(ExitNotFound, "no_worker", "jaira started no worker for %s in this repository", id)
-	}
-	looks := lookAll(ctx, dir, recs)
-	var live []int
-	for i, l := range looks {
-		if l.err != nil {
-			return none, "", l.err
-		}
-		if l.tab != "" {
-			live = append(live, i)
+	for i, l := range lookAll(ctx, dir, recs) {
+		switch {
+		case l.err != nil:
+			mute = cmp.Or(mute, fmt.Errorf("%s: %w", recs[i].Pane, l.err))
+		case l.tab != "":
+			live = append(live, found{recs[i], l.tab})
 		}
 	}
-	switch len(live) {
-	case 0:
-		return none, "", fail(ExitNotFound, "worker_gone", "the worker of %s is gone: its window or session is closed", id)
-	case 1:
-		return recs[live[0]], looks[live[0]].tab, nil
+	return live, mute, nil
+}
+
+// liveWorker is findWorkers for a command that needs exactly one. A record
+// whose starter does not answer stands in the way only when nothing else is
+// found: it may be years old, beside the worker that is meant.
+func liveWorker(ctx context.Context, dir worker.Scripts, id, laneName string) (worker.Record, string, error) {
+	var roles []string
+	if laneName != "" {
+		roles = []string{laneName}
 	}
-	var names []string
-	for _, i := range live {
-		names = append(names, fmt.Sprintf("%s (--lane %s)", recs[i].Pane, recs[i].Lane))
+	live, mute, err := findWorkers(ctx, dir, id, roles...)
+	switch {
+	case err != nil:
+		return worker.Record{}, "", err
+	case len(live) == 1:
+		return live[0].rec, live[0].tab, nil
+	case len(live) > 1:
+		var names []string
+		for _, f := range live {
+			names = append(names, fmt.Sprintf("%s (--lane %s)", f.rec.Pane, f.rec.Lane))
+		}
+		return worker.Record{}, "", fail(ExitUsage, "several_workers", "%s has several workers: %s", id, strings.Join(names, ", "))
+	case mute != nil:
+		return worker.Record{}, "", mute
 	}
-	return none, "", fail(ExitUsage, "several_workers", "%s has several workers: %s", id, strings.Join(names, ", "))
+	return worker.Record{}, "", fail(ExitNotFound, "no_worker", "no worker jaira started for %s runs in this repository", id)
 }
 
 type look struct {
@@ -408,7 +463,7 @@ func listWorkers(cmd *cobra.Command, all bool) error {
 	err = withScripts(func(dir worker.Scripts) error {
 		for i, l := range lookAll(cmd.Context(), dir, recs) {
 			r := recs[i]
-			row := workerRow{Worker: r.Pane, Ticket: ticket.Handle(strings.ToUpper(r.Ticket)), Role: r.Lane, Starter: r.Starter(),
+			row := workerRow{Worker: r.Pane, Ticket: r.Handle(), Role: r.Lane, Starter: r.Starter(),
 				Since: ticket.FormatTime(r.Since), Worktree: r.Worktree}
 			finished, person := true, false
 			newer := seen[row.Ticket+"/"+r.Lane]

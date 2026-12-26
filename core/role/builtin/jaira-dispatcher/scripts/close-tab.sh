@@ -199,6 +199,9 @@ tab="$(jaira json get result.pane.tab_id --default "" <<<"$paned" 2>/dev/null ||
 [ -n "$tab" ] || gone "herdr does not know pane $pane"
 ask tab get "$tab"
 label="$(jaira json get result.tab.label --default "" <<<"$out" 2>/dev/null || true)"
+# A background session goes by its id and the record: the id is never handed out
+# again, and a person may have renamed the session.
+case "$pane" in bg-*) label="$(sed -n 's/^ticket=//p' "$rec" 2>/dev/null)/" ;; esac
 # spawn.sh labels the tab with the id as it was handed in: a handle or a slug.
 case "$(printf '%s' "$label" | tr '[:lower:]' '[:upper:]')" in
   "$t"/*) ;;

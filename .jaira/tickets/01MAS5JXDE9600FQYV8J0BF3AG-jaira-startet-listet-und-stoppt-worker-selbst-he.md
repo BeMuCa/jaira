@@ -21,21 +21,24 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T14:53:23Z
+updated-at: 2026-12-26T15:22:39Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
 claimed-at: 2026-12-26T13:17:20Z
 executed-by: opus-5-6 medium
 question: ""
-outcome-what: "New command 'jaira worker' with start, ls, logs, stop. start runs the spawn.sh in the binary and refuses where the same already runs; spawn.sh, run-lane.sh, close-tab.sh and reap.sh also handle a background session of Claude Code through the new adapter claude-bg.sh."
+outcome-what: "New command 'jaira worker' with start, ls, logs, stop. start runs the spawn.sh in the binary, one start per ticket at a time, and refuses where a worker or dispatcher already runs; spawn.sh, run-lane.sh, close-tab.sh and reap.sh also handle a background session of Claude Code through the new adapter claude-bg.sh."
 outcome-why: "Without Herdr a worker had no window of its own, and only Herdr knew who runs where."
 outcome-resolves: "One command starts a worker in Herdr or as claude --bg with the same worktree, branch, role, model and parent; ls says how each is doing, logs shows its last lines, stop ends only what jaira started. Trust and permission dialogs are only reported. A real worker carried 6X5G3V to signoff without Herdr."
-review-summary: "internal/cli/workers.go start: a second 'jaira worker start' for a ticket whose worker still runs puts two writers into one worktree - look at the records first and refuse, naming the running one | spawn.sh claude-bg branch: a record that cannot be written ends the script while the session runs on, unlisted and unstoppable - say its id and how to stop it"
-round: 2
-back-from: critique
+review-summary: "none"
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
+review-gaps: "nothing removed; left: the session-id lookup of a background caller stands in spawn.sh and close-tab.sh (5 lines each, the scripts share no library); herdrHere in core/worker repeats the scripts' choice of Herdr for records written before herdr="
+test-verdict: "pass: build and vet ok; affected tests green (core/role worker, spawn, reap, close-tab, limit; core/worker; wintrap; shipped; cli docs and roles); DoD 1-7 checked in the tree. Seen for real: 6X5G3V carried to signoff by claude --bg; untrusted folder exits 1, nothing recorded; second start exits 3; two starts at once: one runs, the other exits 1. Whole suite: not run yet"
+hunt-verdict: "fail: 3 blockers - full ticket id not found again, two starts a second apart both run, a repository path with glob characters"
 ---
 
 # jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter
@@ -49,7 +52,7 @@ back-count: 1
 - [x] jaira listet die Worker mit Ticket, Lane, Starter, seit wann und Zustand (arbeitet, wartet auf Dialog, Frage, fertig, weg), auch mit --json; Test
   proof: TestWorkerStartsListsReadsAndStops (states, --json), TestWorkerUnknownWhenNobodyAnswers; internal/cli/workers.go workerState
 - [x] jaira zeigt die letzten Zeilen eines Workers und stoppt ihn; gestoppt wird nur, was jaira gestartet hat; Test
-  proof: TestWorkerStartsListsReadsAndStops (logs -n 2, stop), TestWorkerStopsOnlyWhatJairaStarted
+  proof: TestWorkerStartsListsReadsAndStops (logs -n 2, stop), TestWorkerStopsOnlyWhatJairaStarted, TestWorkerFindsWhatSpawnWasHandedAnyId
 - [x] Vertrauensdialog und Berechtigungsmodus bleiben Sache der Person: jaira beantwortet sie nie; Test
   proof: TestWorkerLeavesTrustAndPermissionsToThePerson, both starters
 - [x] Ein echter Worker ohne Herdr traegt ein kleines Ticket bis signoff; Ablauf am Ticket notiert
@@ -86,3 +89,19 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 14:48 · Sascha** — critique: internal/cli/workers.go start: a second 'jaira worker start' for a ticket whose worker still runs puts two writers into one worktree - look at the records first and refuse, naming the running one | spawn.sh claude-bg branch: a record that cannot be written ends the script while the session runs on, unlisted and unstoppable - say its id and how to stop it. Let stand: herdrHere in core/worker repeats the scripts' rule for records older than herdr=, without it 40 old records here read as unknown.
 - **2026-12-26 14:48 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:53 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:53 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:54 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:54 · Sascha** — waiting: bug hunt (background agent) since 14:54
+- **2026-12-26 14:58 · Sascha** — bughunt: change: blocker: internal/cli/workers.go:318 - class: a record whose ticket= is not the bare handle; spawn.sh takes a full 26-character id and writes it down as handed in, 'worker ls' shortens it to the handle, liveWorker compares it raw. Example: spawn.sh ... 01MASDNVCPBEPC4Z809J3AVMC3 worker is listed as 3AVMC3 working, but 'worker stop 3AVMC3' and 'logs' say 'started no worker' (exit 5) and 'worker start 3AVMC3' opens a second worker in the same worktree (exit 0). ran: scratch test on the worker_test.go stubs, both listed as working
+- **2026-12-26 14:58 · Sascha** — bughunt: change: blocker: internal/cli/workers.go:131 - class: check-then-act, the 'runs already' check is made before and outside the claim spawn.sh takes (spawn.sh:341), and spawn.sh does not look again once it has the claim. Example: two 'jaira worker start <id>' 0.6 to 1.2 s apart: the second reads the records before the first wrote its own, gets the claim after the first exited, both exit 0 and two workers write into one worktree. Only a start about 0.3 s later was stopped, by the claim. ran: scratch test, stub 'claude agents' answering in 0.5 s and one old stopped record; 3 of 4 gaps gave two workers
+- **2026-12-26 14:59 · Sascha** — bughunt: change: blocker: core/worker/worker.go:53 - class: filepath.Glob over an unescaped path, so any repository path with glob characters ([ ] * ? \) matches nothing, without an error. Example: repository in .../shop[1]: 'worker start' starts and prints 'as bg-00000001 (herdr) in ' (wrong starter, no worktree), 'worker' says 'No workers here', stop exits 5, a second start opens a second worker. os.ReadDir has no such case. ran: scratch test
+- **2026-12-26 14:59 · Sascha** — bughunt: change: internal/cli/workers.go:326 - class: one record whose starter cannot answer blocks every command that names the ticket, also when it is an old record and the live worker answers. Example: a record with herdr=<path of a herdr since removed>: 'worker start' exits 1 for good, --force included, and with a live bg worker beside it 'worker logs <id>' and 'worker stop <id>' exit 1 too; 'worker stop p9' cannot clear the record either, and reap.sh keeps it while herdr is not reachable. Naming the live worker by its bg- id still works. ran: scratch test (start, logs, stop, stop p9: all exit 1); --force and reap.sh: read
+- **2026-12-26 14:59 · Sascha** — bughunt: change: internal/cli/workers.go:91 - class: --lane is checked against explain, discuss and pr only, not against the lanes of the ticket's board. Example: 'worker start <id> --lane critiqe' exits 0 and starts an agent with '/jaira-role-lane <id> critiqe'. Same check, second gap: the running agent is looked for by lane name only, so '--lane dispatch' beside a running worker exits 0 and two agents carry the whole ticket in one worktree. ran: scratch test, all three listed as working
+- **2026-12-26 14:59 · Sascha** — bughunt: change: internal/cli/workers.go:285 - class: text of the scripts that names their own folder, which withScripts deletes on return. Example: a repository with .env and no .jaira/worktree-setup: 'worker start' prints 'install -m 755 "/tmp/jaira-worker-.../worktree-setup.example"' (spawn.sh:703), and that file is gone when the person reads it. The spawn.sh lines are older, the call out of a temporary folder is new. ran: scratch test
+- **2026-12-26 14:59 · Sascha** — bughunt: change: core/worker/worker.go:210 - class: what the starter adds to the output counts as the terminal's last line. Example: in the Herdr App 'hc read' ends its stdout with '[hc] only its screen: it is working; ...', so 'worker logs <id> -n 1' of a working worker prints only that notice and -n N shows one line less. ran: hc read t16y --lines 5 2>/dev/null | tail -1, and jaira worker logs t16y -n 1
+- **2026-12-26 14:59 · Sascha** — hunt report: 7 findings, 7 change (3 blocker), 0 pre-existing, all as notes here | read whole: core/worker, internal/cli/workers.go, claude-bg.sh, herdr-hc.sh, close-tab.sh, spawn.sh, worker_test.go; run-lane.sh and reap.sh without their usage text; core/role/role.go around WriteScripts; root.go, reap_test.go, README, COMMANDS and both SKILL.md as the ticket's diff; shipped.sha256 not read (generated hashes) | not checked: 'pane read --lines' of the old herdr binary (not installed here); whether renaming a background session changes the name 'claude agents' gives - if it does, Look reads a running worker as gone and a second start is let through (seen on the stub only); macOS and Git Bash. The hunter had run a plain 'jaira show' before reading its role, so it saw the ticket's goal, context and part of its definition of done
+- **2026-12-26 14:59 · Sascha** — bughunt: done at 55301c673 - 7 findings (7 change, 0 pre-existing) in 10 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/0BF3AG.md core/role/builtin/jaira-dispatcher/scripts/claude-bg.sh core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/run-lane.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/reap_test.go core/role/role.go core/role/worker_test.go core/shipped/shipped.sha256 core/worker/screen.go core/worker/worker.go core/worker/worker_test.go docs/COMMANDS.md internal/cli/root.go internal/cli/workers.go
+- **2026-12-26 15:00 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:03 · Sascha** — waiting: affected tests after the bug hunt's fixes (background run of this session) since 15:03
+- **2026-12-26 15:22 · Sascha** — all 7 findings of the hunt at 55301c673 fixed, each with a test in core/role/worker_test.go except hc's own remark line (seen for real: 'worker logs 0BF3AG -n 1'). Two starts: a lock per ticket held over look and start (bgrun.Hold), because spawn.sh's claim ends with it and spawn.sh itself must keep allowing a respawn. A background session is known by its id alone, also in spawn.sh, close-tab.sh and reap.sh: a renamed one would have read as gone and reap.sh could have removed its worktree.
+- **2026-12-26 15:22 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
