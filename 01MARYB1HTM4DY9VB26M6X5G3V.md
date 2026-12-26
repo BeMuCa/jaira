@@ -1,7 +1,7 @@
 ---
 id: 01MARYB1HTM4DY9VB26M6X5G3V
 title: "Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen"
-status: testing
+status: review
 ready: true
 creator: Sascha
 goal: "Nach einem Update von jaira sagt der Hinweis einmal am Tag pro Repository Bescheid, statt bei jedem Befehl in jedem Worktree."
@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:10:13Z
+updated-at: 2026-12-26T14:10:18Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2497230
@@ -82,3 +82,4 @@ hunt-verdict: "pass: bughunt done at a8044c4be, 4 change (all edges, no blocker:
 - **2026-12-26 14:09 · Sascha** — hunt report: 4 findings, all change, none a blocker, as notes on 6X5G3V; correction to the first: spawn.sh:782 runs only for an explain or discuss chat, not on every spawn | read whole: core/release/release.go, internal/cli/update.go, root.go, hint_test.go, updatehint_test.go; in part: update_test.go, README.md (its diff), the rest of package internal/cli (callers only) | not checked: Windows, a state directory that cannot be written (only the ticket's own test). The hunter saw the full ticket and its notes before reading the hunt rules, so this read was not blind
 - **2026-12-26 14:09 · Sascha** — bughunt: done at a8044c4be - 4 findings (4 change, 0 pre-existing) in 2 modules, first hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/release/hint_test.go core/release/notes/6X5G3V.md core/release/release.go internal/cli/root.go internal/cli/update.go internal/cli/update_test.go internal/cli/updatehint_test.go
 - **2026-12-26 14:10 · Sascha** — testing: CLAUDE.md and AGENTS.md in this worktree were rewritten by the installed jaira 0.7.1, not by this ticket; they stay out of every commit.
+- **2026-12-26 14:10 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
