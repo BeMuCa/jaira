@@ -22,7 +22,7 @@ commits:
   - 9185f58425192d2058b553ac41ced0db62ee292c
   - 37e760ff8e957e2508de50b13a6af92390f5acfb
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:32:21Z
+updated-at: 2026-12-26T17:32:59Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -32,8 +32,8 @@ outcome-why: "Bisher war der Name git user.name, bis jemand von Hand einen Alias
 outcome-resolves: "Alle Punkte ausser den zwei 'seen by a person'. Runde 2: beide Blocker des Bughunts behoben (Liste gewinnt, Offline-Wahl eines bekannten Namens wird abgelehnt), unsichtbare Zeichen und '-' abgelehnt, jaira web traegt nach."
 review-summary: none
 review-gaps: "none removed in round 2"
-test-verdict: "fail: whole cli/tui run still going; see hunt"
-hunt-verdict: "fail: a name chosen offline makes you somebody else on a board; an offline choice of an own alias never takes effect"
+test-verdict: "fail: see hunt"
+hunt-verdict: "fail: a git name the people file cannot hold loses the chosen name once it is published"
 round: 2
 back-from: testing
 back-by: lane
