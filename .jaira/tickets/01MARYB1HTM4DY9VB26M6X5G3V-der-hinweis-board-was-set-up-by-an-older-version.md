@@ -1,0 +1,69 @@
+---
+id: 01MARYB1HTM4DY9VB26M6X5G3V
+title: "Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen"
+status: critique
+ready: true
+creator: Sascha
+goal: "Nach einem Update von jaira sagt der Hinweis einmal am Tag pro Repository Bescheid, statt bei jedem Befehl in jedem Worktree."
+context: |-
+  Heute druckt jeder jaira-Befehl auf stderr 'this board was set up by an older version of jaira', bis 'jaira update' in genau diesem Arbeitsbaum lief.
+  Folge: Ein neuer Worktree hat den Stempel nicht. Fast jeder Agent bekommt die Zeile bei jedem Aufruf und meldet sie weiter.
+  Aufgefallen: 25.12.2026, Probelauf mit mehreren Agenten in eigenen Worktrees. Im Code nachgelesen, nicht nachgestellt.
+  Ursache: nudgeIfStale (internal/cli/update.go) vergleicht release.Stamped(StateDir) mit release.Current. Der Stempel (core/release/release.go, Stamp) liegt je Arbeitsbaum und nie in git. 'jaira update' im Haupt-Checkout hilft den Worktrees also nicht.
+  Bleiben muss: Der Hinweis selbst, denn nur 'jaira update' zeigt die Release-Notes mit den Zeilen, die Handeln verlangen. Ebenso das automatische Nachziehen der Lanes je Arbeitsbaum (Stempel lanes-refreshed).
+  Gemeldet, aber offen: Der Hinweis soll auch in einem Checkout kommen, in dem 'jaira update' schon lief. Dafuer gibt es noch keine Erklaerung.
+definition-of-done: "Zwei Befehle am selben Tag drucken den Hinweis zusammen einmal, auch aus zwei Worktrees desselben Repositorys; Test"
+tags:
+  - cli
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-26T10:28:59Z
+updated-at: 2026-12-26T14:02:57Z
+assignee: Sascha
+updated-by: Sascha
+claimed-by: NVV6MG-2497230
+claimed-at: 2026-12-26T13:41:40Z
+executed-by: opus-5-6 medium
+outcome-what: "The hint to run 'jaira update' is given once per local day for all worktrees of a repository; --json, --background and --dry-run neither print nor use it up."
+outcome-why: "Every new worktree lacks the stamp, so nearly every agent got the line on every command and passed it on."
+outcome-resolves: "One mark per day in the state directory all worktrees share (release.HintToday), taken with O_EXCL."
+---
+
+# Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen
+
+## Definition of Done
+
+- [x] Zwei Befehle am selben Tag drucken den Hinweis zusammen einmal, auch aus zwei Worktrees desselben Repositorys; Test
+  proof: TestTheUpdateHintComesOnceADayForAllWorktrees (two real worktrees with separate state dirs)
+- [x] Am naechsten Tag kommt der Hinweis wieder, solange 'jaira update' nicht lief; Test
+  proof: TestTheUpdateHintComesOnceADayForAllWorktrees (day 1 hints again, silent after update); TestHintTodayIsTrueOncePerLocalDay
+- [x] Das automatische Nachziehen der Lanes laeuft weiter in jedem Arbeitsbaum und meldet, was es geaendert hat; Test
+  proof: TestEveryWorktreeIsStillRefreshedAfterTheDaysHint
+- [x] Release-Notiz unter core/release/notes/<ID>.md
+  proof: core/release/notes/6X5G3V.md
+- [x] Befehle mit --json und --dry-run drucken den Hinweis nicht und verbrauchen ihn nicht (Cockpit und Hintergrund-Fetch wuerden ihn sonst ungelesen schlucken); Test
+  proof: TestUnreadCommandsLeaveTheUpdateHintToTheNext
+- [x] Gleichzeitige Befehle drucken zusammen einen Hinweis; laesst sich die Tagesmarke nicht schreiben, kommt der Hinweis trotzdem (lieber doppelt als verloren); Test
+  proof: TestHintTodayIsTrueForOneOfManyAtOnce, TestHintTodayIsTrueWhenTheMarkCannotBeWritten
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] Tagesmarke in core/release: HintToday(dir, now), O_EXCL-Datei je Datum, aeltere Marken weg; Tests
+- [x] nudgeIfStale: Hinweis nur nach gewonnener Marke im RepoStateDir, still bei --json und --dry-run
+- [x] Tests ueber zwei echte Worktrees: einmal am Tag, naechster Tag, Lanes-Nachziehen je Baum
+- [x] README-Abschnitt 'Bringing a board up to date' und Release-Notiz
+
+## Progress
+- **2026-12-26 13:41 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1756451.sock
+- **2026-12-26 13:43 · Sascha** — decision (plan): the day's mark lives in RepoStateDir (~/.jaira/repo/<key>), which every worktree of a clone shares; taken with O_EXCL on a file named after the local date, so two processes at once print one line without a lock. No version in the mark: two jaira versions on one machine would otherwise print in turns.
+- **2026-12-26 13:43 · Sascha** — decision (plan): a command with --json neither prints the hint nor uses it up. Reason: the cockpit polls 'list/lanes/boards --json' every few seconds and cuts the line out (OLDER_BUILD in core/mod/builtin/jaira-cockpit/hooks/board.ts), and background fetch/snapshot run with --json into /dev/null; the first of them each day would swallow the one hint and nobody would read it. --dry-run is silent too: it promised to write nothing, so it could not mark the day. The lane-refresh line still comes under --json.
+- **2026-12-26 13:43 · Sascha** — decision (plan): 'jaira update' keeps stamping only its own working tree. A worktree where it never ran still gives the repository one hint a day, also when update ran in the main checkout. Smallest reading of the ticket; the alternative is a stamp per repository.
+- **2026-12-26 14:02 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

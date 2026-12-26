@@ -103,6 +103,9 @@ type globals struct {
 	// dryRun is whether the running command was given --dry-run, whatever
 	// that command calls the variable behind it.
 	dryRun bool
+	// background is whether the running command was given --background: jaira
+	// started it itself.
+	background bool
 }
 
 var g globals
@@ -230,10 +233,14 @@ Exit codes:
 		},
 	}
 	// A command run with --dry-run promised to write nothing, so the automatic
-	// lane refresh in openStore holds off for it (nudgeIfStale).
+	// lane refresh in openStore holds off for it (nudgeIfStale). One run with
+	// --background was started by jaira itself, and nobody reads its stderr.
 	root.PersistentPreRun = func(cmd *cobra.Command, _ []string) {
-		f := cmd.Flags().Lookup("dry-run")
-		g.dryRun = f != nil && f.Value.String() == "true"
+		on := func(name string) bool {
+			f := cmd.Flags().Lookup(name)
+			return f != nil && f.Value.String() == "true"
+		}
+		g.dryRun, g.background = on("dry-run"), on("background")
 		peopleCache = nil
 	}
 	root.PersistentFlags().BoolVar(&g.jsonOut, "json", false, "emit JSON on stdout and structured errors on stderr")

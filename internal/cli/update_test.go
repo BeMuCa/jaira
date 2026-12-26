@@ -19,6 +19,8 @@ func updateTestStore(t *testing.T) (dir string, s *ticket.Store) {
 	t.Helper()
 	dir = t.TempDir()
 	t.Setenv("JAIRA_HOME", filepath.Join(t.TempDir(), "home"))
+	// What the last command of another test was given: nudgeIfStale reads it.
+	g.jsonOut, g.dryRun, g.background = false, false, false
 	s, err := ticket.At(dir)
 	if err != nil {
 		t.Fatal(err)

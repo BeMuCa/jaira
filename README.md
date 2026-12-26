@@ -214,8 +214,10 @@ two copies: the install script writes `~/.local/bin`, `go install` writes
 
 ### Bringing a board up to date
 
-A newer binary on an older board says so on every command:
+A newer binary on an older board says so once a day, for all worktrees of the
+repository together:
 `this board was set up by an older version of jaira — run 'jaira update'`.
+A command with `--json` or `--dry-run` leaves the line to the next one without.
 Run it in the repository:
 
 ```bash

@@ -30,6 +30,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 //go:embed NOTES.md
@@ -232,6 +233,35 @@ func NotesSeen(dir string) string { return readVersion(dir, "notes-seen") }
 
 // MarkNotesSeen records Current as the version whose release notes were read.
 func MarkNotesSeen(dir string) error { return writeCurrent(dir, "notes-seen") }
+
+// hintPrefix starts the name of a day's hint mark; the local date follows.
+const hintPrefix = "update-hint-"
+
+// HintToday reports whether the hint to run 'jaira update' is still to be given
+// on now's local day, and marks it given. dir is the state directory every
+// working tree of the repository shares, so all of them together give it once.
+//
+// Creating the day's file with O_EXCL is what decides between two processes at
+// once. A mark that cannot be written answers true: a hint given twice costs a
+// line, one never given costs the release notes.
+func HintToday(dir string, now time.Time) bool {
+	today := hintPrefix + now.Format(time.DateOnly)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return true
+	}
+	f, err := os.OpenFile(filepath.Join(dir, today), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		return !os.IsExist(err)
+	}
+	f.Close()
+	old, _ := filepath.Glob(filepath.Join(dir, hintPrefix+"*"))
+	for _, p := range old {
+		if filepath.Base(p) != today {
+			os.Remove(p)
+		}
+	}
+	return true
+}
 
 // readVersion reads the one-line version file <dir>/<name>, trimmed; a
 // missing or unreadable file is "".

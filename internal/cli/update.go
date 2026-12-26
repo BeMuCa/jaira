@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -23,6 +24,9 @@ import (
 // itself.
 var updateInProgress bool
 
+// hintNow is the clock the once-a-day hint reads; tests move it.
+var hintNow = time.Now
+
 // nudgeIfStale keeps a board in step with a newer binary on the one path
 // every command takes — the same hook bindDriverIfShared
 // (internal/cli/share.go) uses for "this clone needs one-time setup".
@@ -30,17 +34,23 @@ var updateInProgress bool
 // Two things, with a stamp each. The first command after an upgrade brings
 // the board's unedited lanes and its jaira section up to date
 // (refreshStaleBoard) and says so in one line. And as long as 'jaira update'
-// has not run under this version, a line points at it: it alone shows the
-// release notes since, including the lines the reader must act on, so the
-// refresh does not take that stamp. The command that refreshed folds the
-// pointer into its own line rather than printing two.
+// has not run under this version, a line points at it, once a day for all
+// working trees of the repository together: it alone shows the release notes
+// since, including the lines the reader must act on, so the refresh does not
+// take that stamp. The command that refreshed folds the pointer into its own
+// line rather than printing two.
+//
+// Under --json and --background the pointer stays away and the day stays open:
+// the cockpit and jaira's own background jobs run that way and nobody reads
+// their stderr, so the first of them would use up the one hint of the day.
+// --dry-run promised to write nothing, the day's mark included.
 //
 // A dev build's version says nothing about what is actually in it, so it
 // never acts: nagging a developer about their own build on every invocation
 // would be pure noise. This writes to os.Stderr directly rather than through
-// cmd's streams, matching bindDriverIfShared, because it must reach the
-// terminal regardless of --json — stdout is reserved for the payload an agent
-// parses.
+// cmd's streams, matching bindDriverIfShared, because what the refresh changed
+// must reach the terminal regardless of --json — stdout is reserved for the
+// payload an agent parses.
 //
 // Whether a newer *release* is published is a separate question this
 // function deliberately does not answer: the TUI's pill (internal/tui) shows
@@ -79,7 +89,7 @@ func nudgeIfStale(s *ticket.Store) {
 			return
 		}
 	}
-	if !setUp {
+	if !setUp && !g.jsonOut && !g.background && !g.dryRun && release.HintToday(s.RepoStateDir(), hintNow()) {
 		fmt.Fprintf(os.Stderr, "jaira: this board was set up by an older version of jaira — run 'jaira update' to bring it up to date\n")
 	}
 }
