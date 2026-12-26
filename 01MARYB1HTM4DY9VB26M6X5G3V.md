@@ -1,7 +1,7 @@
 ---
 id: 01MARYB1HTM4DY9VB26M6X5G3V
 title: "Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen"
-status: done
+status: human
 ready: true
 creator: Sascha
 goal: "Nach einem Update von jaira sagt der Hinweis einmal am Tag pro Repository Bescheid, statt bei jedem Befehl in jedem Worktree."
@@ -21,7 +21,7 @@ commits:
   - a8044c4be94176dab9ff362a73bc1d89d67f518a
   - ffad0291d7c3c7c2a9e4f87faa7ae762ea07acdb
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T16:41:24Z
+updated-at: 2026-12-26T16:41:30Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3137136
@@ -46,12 +46,13 @@ review-verdict-gaps: |-
   note: limit: 'jaira update' stamps only its own working tree, so a worktree with a board of its own where it never ran still brings one hint a day for the repository
   note: elsewhere: CLAUDE.md and AGENTS.md, uncommitted in this worktree - the installed jaira 0.7.1 rewrote the jaira section and dropped the lines on 'jaira set' and 'jaira dod --add' that core/board/announce.go has; no code of this ticket does it, keep both files out of the commit
 review-check: "All steps in one terminal, in the root of this repository on branch feat/6x5g3v. Nothing touches your real board.\n1. Build an old and a new jaira:\n   T=$(mktemp -d); for v in 9.9.8 9.9.9; do go build -ldflags \"-X main.version=$v\" -o \"$T/$v\" ./cmd/jaira; done\n2. Make a scratch board with the old one, and a worktree beside it:\n   export JAIRA_HOME=\"$T/home\"; git init -q \"$T/r\"; git -C \"$T/r\" -c user.name=x -c user.email=x@x commit -q --allow-empty -m i; \"$T/9.9.8\" -C \"$T/r\" init; git -C \"$T/r\" worktree add -q \"$T/w\"; mkdir -p \"$T/w/.jaira/tickets\"\n3. Run: \"$T/9.9.9\" -C \"$T/r\" list --json\n   You see JSON and no line \"set up by an older version of jaira\".\n4. Run: \"$T/9.9.9\" -C \"$T/r\" list\n   You see that line once.\n5. Run the command of step 4 again, then: \"$T/9.9.9\" -C \"$T/w\" list\n   Neither prints the line.\n6. Play the next day by renaming the mark: for f in \"$T\"/home/repo/*/update-hint-*; do mv \"$f\" \"${f%/*}/update-hint-2000-01-01\"; done\n   Run step 4 again: the line is back, once.\n7. Two time zones in turn: rm \"$T\"/home/repo/*/update-hint-*; for i in 1 2 3; do for z in Pacific/Kiritimati Pacific/Pago_Pago; do TZ=$z \"$T/9.9.9\" -C \"$T/r\" list; done; done\n   You see the line at most 3 times in these 6 commands, never in the last 3.\n8. Clean up: unset JAIRA_HOME; rm -rf \"$T\""
-round: 2
-back-from: review
-back-by: lane
+round: 3
+back-from: done
+back-by: person
 back-count: 1
 stop-after-fix: "true"
 given-back: 0 before round 2
+question: "reject? reason: RNQRJB von Berk loest es schon, in 0.7.2"
 ---
 
 # Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen
