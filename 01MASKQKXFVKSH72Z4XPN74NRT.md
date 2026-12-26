@@ -1,7 +1,7 @@
 ---
 id: 01MASKQKXFVKSH72Z4XPN74NRT
 title: Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
-status: review
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Ein Ticket bleibt heil, egal mit welchen Zeilenenden ein Text hereinkommt."
@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:48:50Z
+updated-at: 2026-12-26T17:48:54Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1081171
@@ -32,8 +32,8 @@ review-gaps: |-
   note: elsewhere: internal/tui/external.go:92 stores the text from the external editor as it comes, so an editor that saves CRLF leaves CRLF in the ticket body; the head and later writes are not harmed; there before this change
 test-verdict: "pass: affected packages green (RC=0: core/ticket merge refsync move gate milestone epic lane web role, internal/cli tui wintrap; core/role first timed out at 10 min under load, green in two halves); DoD 1-3 verified in the tree; scratch board: a ticket written by 0.7.1 with CRs and a file all in CRLF take changes on the right line, two parallel writers both land, a read-only folder exits 1 and leaves the file; whole suite: not run yet"
 hunt-verdict: "pass: bughunt done at 5111da0d8, 1 change (edge, hand-written 'a<CR> # c' only, left as a note), 0 pre-existing; the two blockers of round 1 are fixed"
-round: 2
-back-from: testing
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
 review-verdict: "accept: all three definition-of-done items hold in code, tests and a hand run; one small edge goes back as fix-now"
@@ -100,3 +100,4 @@ review-check: |-
 - **2026-12-26 17:48 · Sascha** — review: ran go test on core/ticket, core/merge, core/refsync, core/release, internal/wintrap, the role test and the matching internal/cli tests: all green. Probes (empty value, folded block, multi-line quotes, BOM, lists, umlauts, each with CR or CRLF) all took later writes on the right line. The whole suite was not run.
 - **2026-12-26 17:48 · Sascha** — review: done at 5111da0d8
 - **2026-12-26 17:48 · Sascha** — review: fix-now: core/ticket/frontmatter.go:340 repairCR - "goal: a<CR> # c" reads as "a" plus a line break; trim the CR there too, leave the line alone when no CR is left in the value, add the case to TestOtherCarriageReturnsStay
+- **2026-12-26 17:48 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
