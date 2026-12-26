@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:17:07Z
+updated-at: 2026-12-26T12:18:00Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -103,3 +103,4 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 - **2026-12-26 12:14 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 12:15 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 12:17 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:18 · Sascha** — waiting: bug hunt (Subagent) und go test ./internal/cli (heavy-Schlange) since 12:17. Funktion geprueft auf einem Wegwerf-Board: Lane-Wechsel stehen drin, 30 gleichzeitige Zeilen kommen alle an, gesperrter Ordner: Exit 1 und nichts geaendert, ohne Home abgelehnt.
