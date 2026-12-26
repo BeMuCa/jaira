@@ -1,7 +1,7 @@
 ---
 id: 01M4ZQ7SWKNCE7YKZMNAKQQD1H
 title: "Die Swimlanes der Roadmap heissen Roads, tragen einen Namen und lassen sich im TUI umbenennen"
-status: signoff
+status: done
 ready: true
 creator: BeMuCa
 assignee: berkc
@@ -30,10 +30,30 @@ commits:
   - 347817d4ba1f7c17401638910c4cfa3e20514490
   - 253a8870dff3122ec09fbff8792e0bc74a342e15
   - 07dbb35e8f53f1ab2704e6d690e5dc664216f625
+  - 60b78d918d67f012f357b9689da0eadbd052fbd6
   - 94792682d5ded521fb7f7f7eeed271561c6631fa
+  - 33fe7cb622321cb7c86f37a4aac7c45879c21b17
+  - 6b8b832be65861bd3875747cb589adcb693babbc
+  - c7b4f9fea31606fe222857a1c416ebabc23cce83
+  - 14377d37fc2a59bf8e303ec2a14a0c4efa2e41cd
+  - d682a0091c191a572a819727b3dd09244c2565b5
+  - fd1ba14662af4d1705baa487d46c7442fc02abab
+  - c7b4f9fe
+  - 6b8b832b
+  - 33fe7cb6
+  - "94792682"
+  - 60b78d91
+  - 07dbb35e
+  - 253a8870
+  - 347817d4
+  - 60167c57
+  - 40cd909f
+  - ab7adf83
+  - cbc02c6d
+  - 2e834d0b
 created-at: 2026-10-15T12:05:22Z
-updated-at: 2026-11-03T23:43:13Z
-updated-by: berkc
+updated-at: 2026-12-26T13:31:33Z
+updated-by: Berk
 claimed-by: berk-ca-423748
 claimed-at: 2026-11-03T23:32:10Z
 question: ""
@@ -118,3 +138,5 @@ F4 Epic-Etikett pro Board - A (Empfohlen) eigenes Ticket: das TUI zeigt heute ga
 - **2026-11-03 23:34 · berkc** — optimize: one edit (roadJSON takes the names map; ls hoists it). Considered and left: core/road duplicates core/epic's line-file mechanics (extracting would touch epic/milestone, not a cleanup); header x formula twice in layerdraw.go; harmless nil guard in tui reload. go test ./internal/cli -run 'Road|Validate' green.
 - **2026-11-03 23:37 · berkc** — testing 04.11: gezeigt auf Scratch-Board (bare remote, HOME isoliert, Binary aus dem Branch): TUI Kopfzeile 'Auth v2 | Web | Road-1'; delta ohne Road steht in der Lane seines Vorgaengers gamma (Web); beta in zwei Roads (per git gepflanzt) wird von auth (aelter) gezeichnet. Beobachtet, kein Fehler dieses Tickets: Ctrl-U leert das Namensfeld nicht (Backspace geht); 'road ls' holt nicht selbst vom Remote - eine Road eines anderen Klons erscheint nach dem naechsten holenden Befehl (z.B. jaira list), im Fixture zeigte 'epic ls' ein frisches Epic ebenso nicht.
 - **2026-11-03 23:43 · berkc** — review (fresh context): read the whole diff of the 12 commits (count matches git log origin/HEAD..HEAD), vet + tests of touched packages green. No blocker. Notes: stale frontmatter definition-of-done text; no epic lost-race test after rebaseRef refactor; road ls does not fetch; Ctrl-U in name field; road/epic line-file duplication.
+- **2026-11-23 22:53 · berkc** — Merged origin/master (913 commits). Conflicts gitref.go/validate.go purely additive (roads + master's people ref / milestones_tracked). epic.go: master changed rebaseEpic (oursLease kept on requeue, y.fetch, queue with lease, dirty=true); ported into the shared rebaseRef in core/refsync/rebase.go so roads get the same fix; dropped refKind.record, now unused. No overlapping road work on master.
+- **2026-11-23 22:58 · berkc** — Abnahme 23.11.2026, nach Merge c7b4f9fe: review-check Schritt 4 stimmt nicht mit dem Verhalten ueberein. Mit b after a und a in Road web legt 'jaira road create other b' die Road an (exit 0), schon vor dem Merge (6b8b832b gleich). exit 3 kommt nur fuer einen Milestone, der direkt in einer anderen Road steht ('road create third a'). Offen fuer die Person: b haengt per after: in der Lane von web, steht aber in Road other - Fehler oder erlaubt?
