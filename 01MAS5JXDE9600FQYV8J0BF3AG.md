@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T15:22:23Z
+updated-at: 2026-12-26T15:22:29Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -103,3 +103,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 14:59 · Sascha** — bughunt: done at 55301c673 - 7 findings (7 change, 0 pre-existing) in 10 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/0BF3AG.md core/role/builtin/jaira-dispatcher/scripts/claude-bg.sh core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/run-lane.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/reap_test.go core/role/role.go core/role/worker_test.go core/shipped/shipped.sha256 core/worker/screen.go core/worker/worker.go core/worker/worker_test.go docs/COMMANDS.md internal/cli/root.go internal/cli/workers.go
 - **2026-12-26 15:00 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:03 · Sascha** — waiting: affected tests after the bug hunt's fixes (background run of this session) since 15:03
+- **2026-12-26 15:22 · Sascha** — all 7 findings of the hunt at 55301c673 fixed, each with a test in core/role/worker_test.go except hc's own remark line (seen for real: 'worker logs 0BF3AG -n 1'). Two starts: a lock per ticket held over look and start (bgrun.Hold), because spawn.sh's claim ends with it and spawn.sh itself must keep allowing a respawn. A background session is known by its id alone, also in spawn.sh, close-tab.sh and reap.sh: a renamed one would have read as gone and reap.sh could have removed its worktree.
