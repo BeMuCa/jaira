@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:19:48Z
+updated-at: 2026-12-26T17:19:53Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -33,7 +33,8 @@ executed-by: opus-5-6 medium
 
 - [x] Startet ein Mensch jaira interaktiv (TUI, Terminal) und steht seine git-Identitaet in keinem people-Eintrag, fragt jaira einmal nach dem Namen, mit dem git-Namen als Vorschlag
   proof: internal/cli/name.go askName, gerufen in board.go, home.go, tickets.go; TestTheNameIsAskedOncePerComputerAndHoldsEverywhere, in tmux vor jaira board gesehen
-- [ ] Ohne Terminal, mit --json oder mit JAIRA_SESSION_ID fragt jaira nie und wartet nie auf Eingabe
+- [x] Ohne Terminal, mit --json oder mit JAIRA_SESSION_ID fragt jaira nie und wartet nie auf Eingabe
+  proof: internal/cli/name.go askName/forAgent; TestWhoIsNotAsked
 - [ ] Die Antwort landet als Alias in refs/jaira/people; eine lokale, nicht eingecheckte Einstellung merkt sich, dass gefragt wurde, auch bei Ablehnung
 - [ ] Ein Befehl setzt den eigenen Namen ohne Kenntnis der git-Identitaet (z. B. 'jaira whoami --set <name>')
 - [ ] jaira web fragt einen Nutzer ohne Namen dasselbe
