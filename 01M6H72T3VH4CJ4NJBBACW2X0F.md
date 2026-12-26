@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:35:49Z
+updated-at: 2026-12-26T14:38:26Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -115,3 +115,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:35 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:35 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:35 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:38 · Sascha** — bughunt: change: blocker: core/ticket/checklist.go:320 (FillItems) - class: whether a template item is a placeholder is read off its first line's '<' and the '>' at the end of everything itemEnd counts to the item (hint, nested bullet, proof, comment), not off the '<...>' itself, so it is wrong both ways. Too few: '- [ ] <criterion>' + '  one per line, checkable' (also '  - e.g. a test name', '  proof: file:line') is no longer seen as a placeholder: the ticket gets '<criterion>' as its first definition-of-done item beside the real ones, which nobody can meet and the last lane's gate counts; at 016ef9bbb the same template lost the placeholder. Too many: '- [ ] <criterion>' + '<!-- keep: name a test -->' loses the template's comment, and a real item '- [ ] <kbd>Esc</kbd> closes it,' + '  see <https://x.y>' is deleted without a word. 'jaira create' and the page both take this path; ran: scratch test in core/ticket on both commits, and in internal/cli POST /api/tickets with such a template.md, then 'jaira show' (first item '[ ] <criterion>', comment gone)
