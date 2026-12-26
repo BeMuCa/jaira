@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:54:30Z
+updated-at: 2026-12-26T14:54:35Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -137,3 +137,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:50 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:54 · Sascha** — bughunt: change: core/ticket/checklist.go:255-264 (AddItem, no item yet), newly reached from internal/cli/create.go:216 - edge, class: a template whose definition-of-done section has no item but a hint in <...> or <!-- --> over several lines; only lines that begin with < are skipped, so the items land inside the hint; example: '<!-- One checkable statement per line,' + 'readable by someone new. -->' gives the comment's first line, '- [ ] one', '- [ ] two', then the comment's end: a markdown view hides every criterion, jaira itself still counts them; the lines are from be1a330fee, the call from create is this change's; ran: jaira create T --goal g --context c --dod one --dod two with that template (exit 0, items inside the comment)
 - **2026-12-26 14:54 · Sascha** — bughunt: change: internal/cli/create.go:212-218 with core/ticket/checklist.go:288 (itemEnd) - edge, class: on a board with a template, a --dod of several paragraphs whose later ones have no indent; the next --dod is put in front of them, so they stand under the wrong criterion; example: --dod $'one\n\nmore on one' --dod two gives '- [ ] one', '- [ ] two', '', 'more on one'; without a template NewBody keeps the order; ran: that jaira create (exit 0)
+- **2026-12-26 14:54 · Sascha** — hunt report: 2 findings, both change and both edges, no blocker; notes on CW2X0F | read as a diff since ee6ac651a: core/ticket/checklist.go internal/cli/create.go internal/cli/web_write_test.go core/release/notes/CW2X0F.md; read whole: core/ticket/additem_test.go (new) | not checked: the page in a browser, no page code changed since the last round
