@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:36:26Z
+updated-at: 2026-12-26T15:36:30Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -47,7 +47,8 @@ question: ""
   proof: core/inbox/box.go Receive; TestAForgedOrChangedMessageIsShownAsSuch, TestAMessageCannotBeTakenOverOrMoved, TestEnterOnAForgedMessageOpensNoChat, TestANewKeyOfAKnownPersonWaitsForConfirmation
 - [x] Gelesenes verschwindet 7 Tage nach dem Lesen vom Ref, Ungelesenes nach 28 Tagen; der Ref behaelt keine alte Historie; Test (decision Alex 2026-12-26)
   proof: core/inbox/box.go staying/Sweep, core/gitref WriteInbox; TestMessagesLeaveTheRef, TestAnInboxRefKeepsNoHistory
-- [ ] Laenge und Zahl der Nachrichten sind begrenzt; Texte, die wie Passwort oder Token aussehen, werden abgelehnt; Test
+- [x] Laenge und Zahl der Nachrichten sind begrenzt; Texte, die wie Passwort oder Token aussehen, werden abgelehnt; Test
+  proof: core/inbox/limits.go; TestARefusedMessageReachesNoRef, TestAFullInboxRefusesMore, TestTextsThatLookLikeCredentials
 - [ ] Jede Nachricht traegt eine Art (Frage, Antwort, Info, Bitte), worum es geht (Ticket oder Branch) und die Sprache des Textes; Test
 - [ ] docs und core/release/notes/<ID>.md
 - [ ] Jede gesendete und empfangene Nachricht liegt als Kopie unter ~/.jaira, mit Rechten 0600, und bleibt dort unbegrenzt: jaira loescht sie nie von selbst, auch nicht, wenn sie vom Ref verschwindet; sie laesst sich durchsuchen und von Hand loeschen; Test (decision Alex 2026-12-26)
