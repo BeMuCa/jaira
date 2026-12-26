@@ -1,7 +1,7 @@
 ---
 id: 01M9DDXBZQK4W0C3JZADXW8KMC
 title: "Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen"
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -22,7 +22,7 @@ commits:
   - 9185f58425192d2058b553ac41ced0db62ee292c
   - 37e760ff8e957e2508de50b13a6af92390f5acfb
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:32:59Z
+updated-at: 2026-12-26T17:33:02Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -34,10 +34,10 @@ review-summary: none
 review-gaps: "none removed in round 2"
 test-verdict: "fail: see hunt"
 hunt-verdict: "fail: a git name the people file cannot hold loses the chosen name once it is published"
-round: 2
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen
