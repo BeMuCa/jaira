@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:57:01Z
+updated-at: 2026-12-26T15:59:09Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
@@ -189,3 +189,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 15:56 · Sascha** — second review ran at 2aad9bde2: affected tests of core/ticket, core/web, core/gitref, core/outbox, core/refsync, internal/cli (by name filter) and both always-checks green; 139 page tests green; dist equals a fresh build; 17 tickets with odd goals (---, quotes, #, 80 KB) created and reassigned over the API of a scratch board, read back unchanged. Not looked at: the page in a real browser
 - **2026-12-26 15:56 · Sascha** — review: done at 2aad9bde2
 - **2026-12-26 15:57 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:59 · Sascha** — report: jaira web has the tab New ticket and an assignee choice in an opened ticket, both over the functions of 'jaira create' and 'jaira set'; a denied push is named as that; every --dod reaches a template's checklist | signoff, context unknown | open: DoD 7 for the person (acceptance page https://claude.ai/artifact/Hd7HnnniyJi3ucQfEEVab7, probe board ~/.cache/jaira-cw2x0f/start.sh), 3 edges and 2 older frontmatter faults in review-gaps; whole suite: not run yet; branch pushed to origin, it stands on feat/v9s8rn (f07d987df), whose PR comes first; no pull request opened
