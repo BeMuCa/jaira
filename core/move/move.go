@@ -188,6 +188,11 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 				note = "Given back from " + t.Status + noReason
 			}
 		}
+		if parksFrom(env.Lanes, t.Status, req.To) {
+			if err := t.Doc().SetScalar(ticket.FieldParkedFrom, t.Status); err != nil {
+				return err
+			}
+		}
 		if err := t.Doc().SetScalar(ticket.FieldStatus, req.To); err != nil {
 			return err
 		}
@@ -387,4 +392,16 @@ func approvalRead(lanes *lane.Set, id string) bool {
 // through, or one only a person may leave or enter with a question.
 func isPersons(l *lane.Lane) bool {
 	return !l.Agentic || l.RequiresHumanExit || l.RequiresQuestion
+}
+
+// parksFrom reports a move from a working lane into a parking lane, the one
+// that records where the ticket left from. A move between two parking lanes
+// keeps the lane recorded first.
+func parksFrom(lanes *lane.Set, from, to string) bool {
+	t, ok := lanes.Get(to)
+	if !ok || !t.RequiresBlockedReason {
+		return false
+	}
+	f, ok := lanes.Get(from)
+	return ok && !f.RequiresBlockedReason
 }

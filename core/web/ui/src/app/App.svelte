@@ -9,7 +9,7 @@
   const REFRESH_MS = 60_000;
   // Older than this, the page has missed a read of its own.
   const COUNTED_MS = 1.5 * REFRESH_MS;
-  const TITLES = { waiting: 'Waiting for me', overview: 'Overview', epics: 'Epics' };
+  const TITLES = { waiting: 'Waiting for me', overview: 'Overview', board: 'Board' };
 
   let known = $state.raw<Projects>();
   let error = $state('');
@@ -74,6 +74,6 @@
 
   <!-- 'jaira web' answers both addresses with this one build. -->
   {#if shown}
-    {#if page === 'epics'}<ReviewPage project={shown} />{:else}<WaitingPage project={shown} isOverview={page === 'overview'} oncounted={(c) => (counted = { ...c, at: Date.now() })} />{/if}
+    {#if page === 'board'}<ReviewPage project={shown} />{:else}<WaitingPage project={shown} isOverview={page === 'overview'} oncounted={(c) => (counted = { ...c, at: Date.now() })} />{/if}
   {/if}
 </Frame>

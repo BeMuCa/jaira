@@ -5,9 +5,10 @@ description: "Carry one ticket through every agentic lane yourself, hand only a 
 
 # Worker
 
-You run because the person chose this way of working: `"dispatch": "worker"` in
-`~/.jaira/settings.json` (`jaira roles list` says which is set). Without it a
-teamlead starts `jaira-dispatcher`, one new agent per lane, instead of you.
+You run because this is the default way of working: `"dispatch"` in
+`~/.jaira/settings.json` is unset or `"worker"` (`jaira roles list` says which is
+set). Only `"dispatch": "lanes"` makes a teamlead start `jaira-dispatcher`, one
+new agent per lane, instead of you.
 
 One ticket. You carry it lane by lane — brainstorm, plan, implement, critique,
 optimize, test, whatever this board has — until it reaches a lane a person
@@ -180,7 +181,13 @@ Then, until you stop:
    your model id without `claude-` as your system prompt names it, and what
    `echo $CLAUDE_EFFORT` prints, as in `sonnet-5-6 high`. Every lane's
    prompt applies to you as written — the critique lane is not lighter because
-   you wrote the code.
+   you wrote the code. The payload's side-effect keys
+   apply too: with `skill`, start that skill with the lane's prompt as the extra
+   instruction (no skill tool: read the SKILL.md at `skill_path` and follow it);
+   a non-empty `run` is a repository script, run that line once from the
+   repository root, unless `script_done: true` says it already ran this round;
+   with `receipt_required` true, record the result with `jaira receipt <id>
+   <result>` before the move.
    Where the ticket's code lives in a second repository, every move carries
    `--commits-from <dir of that repository>`, or its commits stay off the ticket.
 3. **Does the board's testing lane owe no `hunt-verdict`, did the ticket

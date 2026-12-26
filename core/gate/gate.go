@@ -39,6 +39,7 @@ const (
 	CodeNeedsHuman      = "needs_human"
 	CodeStepNotChosen   = "step_not_chosen"
 	CodeNotOwner        = "not_owner"
+	CodeNeedsReceipt    = "needs_receipt"
 	CodeMaxRounds       = "max_rounds"
 	CodeVerdictSendBack = "verdict_sends_back"
 	CodeNeedsBughunt    = "needs_bughunt"
@@ -552,6 +553,30 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 		}
 	}
 
+	// A receipt says a side effect of this round happened, so a lane that
+	// sends or uploads holds the ticket until it says so. It is checked per
+	// round: last round's receipt does not let this round's send go unrecorded.
+	if cur, ok := env.Lanes.Get(t.Status); ok && to > from && !parking && cur.ReceiptRequired && !skipped(cur, t) && !HasReceipt(t, cur.ID) {
+		vs = append(vs, Violation{
+			Code:    CodeNeedsReceipt,
+			Field:   ReceiptField(cur.ID),
+			Message: fmt.Sprintf("lane %q needs a receipt for round %d before the ticket can leave it: once its script has run, write 'jaira receipt %s <result>' (key %s)", cur.ID, ticket.CurrentRound(t), ticket.Handle(t.ID), ReceiptKey(t, cur.ID)),
+		})
+	}
+
+	// A parked ticket goes back to work from the lane it parked from, so the
+	// move out of the parking lane is judged against that lane's receipt: else
+	// send -> blocked -> human leaves the send unrecorded.
+	if cur, ok := env.Lanes.Get(t.Status); ok && cur.RequiresBlockedReason && !parking {
+		if pf, ok := env.Lanes.Get(docScalar(t, ticket.FieldParkedFrom)); ok && to > env.Lanes.Index(pf.ID) && pf.ReceiptRequired && !skipped(pf, t) && !HasReceipt(t, pf.ID) {
+			vs = append(vs, Violation{
+				Code:    CodeNeedsReceipt,
+				Field:   ReceiptField(pf.ID),
+				Message: fmt.Sprintf("%s was parked from lane %q, which needs a receipt for round %d before the ticket can move past it: move it back to %s, run its script there and write 'jaira receipt %s <result>' (key %s)", ticket.Handle(t.ID), pf.ID, ticket.CurrentRound(t), pf.ID, ticket.Handle(t.ID), ReceiptKey(t, pf.ID)),
+			})
+		}
+	}
+
 	// A ticket that changed code reaches the lane a person releases only
 	// with a bug hunt that covers HEAD. Before this the gate never read the
 	// hunt: a commit after the last hunt changed the hunted files and the
@@ -574,6 +599,40 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	}
 
 	return vs
+}
+
+// docScalar reads a field this package does not model off the ticket's
+// document; empty when the field is absent or the ticket was built in memory.
+func docScalar(t *ticket.Ticket, field string) string {
+	if t.Doc() == nil {
+		return ""
+	}
+	raw, _, err := t.Doc().Scalar(field)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(raw)
+}
+
+// ReceiptField is the ticket field a lane's receipt is written to.
+func ReceiptField(laneID string) string {
+	return "receipt-" + laneID
+}
+
+// ReceiptKey names this round of this lane. The same key is handed to the
+// script as JAIRA_IDEMPOTENCY_KEY, so a provider that receives it can refuse a
+// second send. The round is part of the key, so a send-back into the lane is a
+// new round and may send again on purpose.
+func ReceiptKey(t *ticket.Ticket, laneID string) string {
+	return fmt.Sprintf("%s-%s-r%d", t.ID, laneID, ticket.CurrentRound(t))
+}
+
+// HasReceipt reports whether the receipt for this lane's current round is
+// already written. A receipt from an earlier round carries a different key and
+// does not count.
+func HasReceipt(t *ticket.Ticket, laneID string) bool {
+	first, _, _ := strings.Cut(docScalar(t, ReceiptField(laneID)), " ")
+	return first == ReceiptKey(t, laneID)
 }
 
 // runsHunts reports a board with a lane that owes hunt-verdict.

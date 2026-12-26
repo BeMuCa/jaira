@@ -1,15 +1,15 @@
 import type { Project } from '@/entities/project';
 
-export type Page = 'waiting' | 'overview' | 'epics';
+export type Page = 'waiting' | 'overview' | 'board';
 
 // Waiting and Overview are one page under two hashes, so what was typed and
 // unlocked there stays when the person goes from one to the other.
-export const pageOf = (path: string, hash: string): Page => (path !== '/waiting' ? 'epics' : hash === '#overview' ? 'overview' : 'waiting');
+export const pageOf = (path: string, hash: string): Page => (path !== '/waiting' ? 'board' : hash === '#overview' ? 'overview' : 'waiting');
 
 export const PAGES: readonly { page: Page; label: string; path: string; hash: string }[] = [
   { page: 'waiting', label: 'Waiting', path: '/waiting', hash: '#waiting' },
   { page: 'overview', label: 'Overview', path: '/waiting', hash: '#overview' },
-  { page: 'epics', label: 'Epics', path: '/', hash: '' },
+  { page: 'board', label: 'Board', path: '/', hash: '' },
 ];
 
 // The number beside Waiting, and what it says to a screen reader; undefined

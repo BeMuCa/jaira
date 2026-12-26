@@ -91,6 +91,13 @@ export function toQuery(f: Filter): string {
 export const narrows = (f: Filter) =>
   !!(f.q || f.lane.length || f.tag.length || f.person.length || f.where.length || f.key.length || f.from || f.to);
 
+// The filter where only open tickets are listed: a place picked for the filed
+// ones, whose control is not shown there, does not count.
+export const openOnly = (f: Filter): Filter => ({ ...f, where: [] });
+
+// How many filters are set beside the search: what a folded bar has to say.
+export const countSet = (f: Filter) => CHIPPED.reduce((n, k) => n + f[k].length, f.from || f.to ? 1 : 0);
+
 // Whether the page has to ask the server for the filed tickets too: a place
 // is picked that is not the board, or one is excluded, which leaves others.
 export const wantsFiled = (f: Filter) => f.where.some((c) => c.not || c.value !== 'board');

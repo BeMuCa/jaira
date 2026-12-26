@@ -86,13 +86,14 @@ func TestFirstCommandAfterUpgradeReplacesAnUneditedLane(t *testing.T) {
 		t.Errorf("Stamped = %q after the refresh, want 1.0.0 kept for 'jaira update'", got)
 	}
 
-	// The second command refreshes nothing more and is back to the hint.
+	// The second command refreshes nothing more, and the pointer to
+	// 'jaira update' came with the refresh line once for this version (RNQRJB).
 	_, stderr = captureStdio(t, func() { runCLI(t, st.dir, "list") })
 	if lines := refreshLines(stderr); len(lines) != 0 {
 		t.Errorf("second command refreshed again: %q", lines)
 	}
-	if !strings.Contains(stderr, "run 'jaira update'") {
-		t.Errorf("second command lost the hint to 'jaira update':\n%s", stderr)
+	if strings.Contains(stderr, "run 'jaira update'") {
+		t.Errorf("second command repeated the hint shown with the refresh:\n%s", stderr)
 	}
 	// After 'jaira update' both stamps are current and nothing is said.
 	if out, err := runUpdate(t, st.dir); err != nil {
@@ -159,7 +160,7 @@ func TestAutomaticRefreshCreatesNoAgentFile(t *testing.T) {
 	if err != nil || len(written) != 0 {
 		t.Fatalf("RenewInAgentFiles = %v, %v; want nothing written", written, err)
 	}
-	captureStdio(t, func() { nudgeIfStale(s) })
+	captureStdio(t, func() { nudgeIfStale(s, false) })
 	for _, name := range []string{"CLAUDE.md", "AGENTS.md"} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
 			t.Errorf("%s was created by an automatic refresh", name)
@@ -253,7 +254,7 @@ func TestFailedRefreshFallsBackToTheHint(t *testing.T) {
 	}
 	mustWrite(t, locks, []byte("not a directory"))
 
-	stdout, stderr := captureStdio(t, func() { nudgeIfStale(s) })
+	stdout, stderr := captureStdio(t, func() { nudgeIfStale(s, false) })
 	if stdout != "" {
 		t.Fatalf("wrote to stdout: %q", stdout)
 	}
