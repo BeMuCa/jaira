@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:09:07Z
+updated-at: 2026-12-26T17:11:09Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -43,7 +43,7 @@ back-count: 1
 - [x] Texte mit CRLF oder einzelnem CR werden beim Schreiben auf LF gebracht; Test ueber create, set, note und den Web-Weg
   proof: toLF in core/ticket/frontmatter.go, used by SetScalar, NewDoc, renderList, AppendNote, AddItem; TestEveryLineEndIsStoredAsLF (core/ticket/lineends_test.go), TestEveryWayInStoresLF (create, set, note, dod) and TestThePageStoresLF (internal/cli/lineends_test.go)
 - [x] Ein schon so geschriebenes Ticket laesst sich lesen und aendern, ohne dass etwas verloren geht; Test
-  proof: repairCR and Fields in core/ticket/frontmatter.go; TestATicketWrittenWithCarriageReturnsIsMended, TestAFileWithCRLFIsChangedInPlace, TestOtherCarriageReturnsStay (core/ticket/lineends_test.go), TestATicketWithCarriageReturnsCanBeChanged (internal/cli/lineends_test.go)
+  proof: repairCR, Fields and Doc.String in core/ticket/frontmatter.go; TestATicketWrittenWithCarriageReturnsIsMended, TestAFileWithCRLFIsChangedInPlace, TestOtherCarriageReturnsStay (core/ticket/lineends_test.go), TestATicketWithCarriageReturnsCanBeChanged, TestAStaleFileWithCarriageReturnsIsStillStale (internal/cli/lineends_test.go)
 - [x] Release-Notiz unter core/release/notes/<ID>.md
   proof: core/release/notes/N74NRT.md
 
