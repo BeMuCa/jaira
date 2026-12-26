@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:09:05Z
+updated-at: 2026-12-26T14:09:09Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2497230
@@ -75,3 +75,4 @@ test-verdict: "pass: build, vet and affected tests with -race green (RC=0), whol
 - **2026-12-26 14:03 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:06 · Sascha** — waiting: bug hunt (background agent) since 14:06
 - **2026-12-26 14:09 · Sascha** — bughunt: change: internal/cli/update.go:92 - class: a jaira call without --json whose stderr is thrown away takes the day's hint and nobody reads it; the comment above says only --json/--background callers are unread. Shipped callers: core/role/builtin/jaira-dispatcher/scripts/spawn.sh:782 (show --brief 2>/dev/null, on a spawn), server.sh:219 and :545 (fetch --quiet), :464 and :485 (pull). Example: spawn.sh is the first call of the day, then no command prints the hint until tomorrow. Old callers, but losing the hint for the day is new. Edge: comes back next day. ran: 'jaira show <id> --brief 2>/dev/null' on a stale scratch board, then 'jaira list': stderr empty
+- **2026-12-26 14:09 · Sascha** — bughunt: change: core/release/release.go:257 - class: the cleanup removes every mark that is not the caller's own date, newer ones included, so two processes with different local dates delete each other's mark. Example: one agent under TZ=Pacific/Kiritimati and one under TZ=Pacific/Pago_Pago (same with a UTC container sharing ~/.jaira in the hours the dates differ): the hint is back on every alternating command; two processes across midnight give one line too many. Edge: doubled, never lost. ran: 'TZ=<a> jaira list; TZ=<b> jaira list' three times: 6 hints in 6 commands
