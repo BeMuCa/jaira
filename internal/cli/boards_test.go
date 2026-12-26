@@ -14,8 +14,13 @@ import (
 // board but done.
 func newTwoBoards(t *testing.T) string {
 	t.Helper()
+	return addVideoBoard(t, t.TempDir())
+}
+
+// addVideoBoard sets up both boards of newTwoBoards in dir.
+func addVideoBoard(t *testing.T, dir string) string {
+	t.Helper()
 	t.Setenv("JAIRA_USER", "berk")
-	dir := t.TempDir()
 	s, err := ticket.At(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -347,5 +352,94 @@ func TestBoardsCreate(t *testing.T) {
 	types := jsonCLI(t, dir, "boards", "types")["types"].([]any)
 	if len(types) == 0 || types[0].(map[string]any)["name"] != "code" || types[0].(map[string]any)["description"] == "" {
 		t.Errorf("boards types: %v, want code with a description", types)
+	}
+}
+
+// A follow-up does not inherit the board of the ticket it follows, so create
+// says where it went whenever the two differ, on stderr, --json included.
+func TestCreateSaysWhichBoardAFollowUpIsOn(t *testing.T) {
+	dir := newTwoBoards(t)
+	onVideo := jsonCLI(t, dir, "create", "intro", "--board", "video")["handle"].(string)
+	onDefault := jsonCLI(t, dir, "create", "code")["handle"].(string)
+
+	const noBoard = "because no --board was given"
+	for _, c := range []struct {
+		name, follows string
+		args          []string
+		board         string // where the new ticket must be
+		says          string // what stderr must hold; "" for silence
+		noReason      bool
+	}{
+		{"parent on another board", onVideo, nil, "default", noBoard, false},
+		{"parent on another board, --json", onVideo, []string{"--json"}, "default", noBoard, false},
+		{"board named, parent on today's", onDefault, []string{"--board", "video"}, "video", "is on default", true},
+		{"today's board named, parent on video", onVideo, []string{"--board", "default"}, "default", "is on video", true},
+		{"both on today's", onDefault, nil, "default", "", true},
+		{"both on video", onVideo, []string{"--board", "video"}, "video", "", true},
+		{"no parent", "none", nil, "default", "", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var out, errOut strings.Builder
+			root := newRoot("test")
+			root.SetOut(&out)
+			root.SetErr(&errOut)
+			root.SetArgs(append([]string{"-C", dir, "create", "found", "--follows", c.follows}, c.args...))
+			if err := root.Execute(); err != nil {
+				t.Fatalf("create: %v\n%s", err, errOut.String())
+			}
+			if !strings.Contains(out.String(), "[board "+c.board+"]") && !strings.Contains(out.String(), `"handle"`) {
+				t.Errorf("the confirmation does not name board %s:\n%s", c.board, out.String())
+			}
+			if c.says == "" {
+				if strings.Contains(errOut.String(), "which it follows") {
+					t.Errorf("said something about the board with nothing to say:\n%s", errOut.String())
+				}
+				return
+			}
+			if !strings.Contains(errOut.String(), c.says) || !strings.Contains(errOut.String(), "is on board "+c.board) {
+				t.Errorf("stderr: %q; want board %s and %q", errOut.String(), c.board, c.says)
+			}
+			if c.noReason && strings.Contains(errOut.String(), noBoard) {
+				t.Errorf("claims no --board was given: %q", errOut.String())
+			}
+		})
+	}
+}
+
+// With one board there is nothing to choose, and create says nothing about it.
+func TestCreateNamesNoBoardWhereThereIsOne(t *testing.T) {
+	dir := newTwoBoards(t)
+	if err := os.RemoveAll(filepath.Join(dir, ticket.DirName, "boards")); err != nil {
+		t.Fatal(err)
+	}
+	parent := jsonCLI(t, dir, "create", "code")["handle"].(string)
+	out, err := runCLI(t, dir, "create", "found", "--follows", parent)
+	if err != nil || strings.Contains(out, "board default") {
+		t.Errorf("err %v, output:\n%s", err, out)
+	}
+}
+
+// The followed ticket's file can be older than its ref; its board is the
+// ref's, as list and show give it.
+func TestCreateReadsTheFollowedTicketsBoardFromItsRef(t *testing.T) {
+	dir := addVideoBoard(t, cloneWithRemotes(t, ""))
+	parent := createTicket(t, dir, "intro")
+	if out, err := runAndSend(t, dir, "pull", parent); err != nil {
+		t.Fatalf("pull: %v\n%s", err, out)
+	}
+	path := jsonOf(t, dir, "show", parent)["path"].(string)
+	old, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runAndSend(t, dir, "set", parent, "board=video"); err != nil {
+		t.Fatalf("set board=video: %v\n%s", err, out)
+	}
+	if err := os.WriteFile(path, old, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runAndSend(t, dir, "create", "found", "--follows", parent)
+	if err != nil || !strings.Contains(out, "which it follows, is on video") {
+		t.Errorf("err %v; create read the board off the stale file:\n%s", err, out)
 	}
 }

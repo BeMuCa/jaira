@@ -24,11 +24,6 @@
   }
 </script>
 
-<div class="target" class:over role="group" ondragover={dragover} ondragleave={() => (over = false)} ondrop={drop}>
+<div class={['rounded-xl outline-2 outline-offset-2 outline-dashed', over ? 'outline-back' : 'outline-transparent']} role="group" ondragover={dragover} ondragleave={() => (over = false)} ondrop={drop}>
   {@render children()}
 </div>
-
-<style>
-  .target { border-radius: 8px; outline: 2px dashed transparent; outline-offset: 2px; }
-  .over { outline-color: var(--accent); }
-</style>

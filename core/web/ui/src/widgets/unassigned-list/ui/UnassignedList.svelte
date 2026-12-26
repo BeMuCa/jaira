@@ -13,12 +13,12 @@
 </script>
 
 <DropTarget ondropticket={(t) => t.from && onremove(t.from, t.id)}>
-  <section>
-    <h2>Tickets in no epic <small>{tickets.length}</small></h2>
+  <section class="min-h-24">
+    <h2 class="mb-2">Tickets in no epic <small class="text-muted-foreground font-normal">{tickets.length}</small></h2>
     {#if tickets.length === 0}
-      <p class="empty">{empty}</p>
+      <p class="text-muted-foreground">{empty}</p>
     {:else}
-      <ul>
+      <ul class="grid gap-1.5">
         {#each tickets as ticket (ticket.id)}
           <!-- A filed ticket is read, not sorted: it has left the board. -->
           <TicketCard
@@ -32,10 +32,3 @@
     {/if}
   </section>
 </DropTarget>
-
-<style>
-  section { min-height: 6rem; }
-  ul { display: grid; gap: 0.4rem; padding: 0; margin: 0; }
-  small { color: var(--muted); font-weight: normal; }
-  .empty { color: var(--muted); }
-</style>

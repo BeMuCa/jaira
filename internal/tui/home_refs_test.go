@@ -171,3 +171,21 @@ func TestHomeShowsAPlaceholderUntilItHasCounted(t *testing.T) {
 		t.Errorf("after counting, the row does not show the count:\n%s", out)
 	}
 }
+
+// A clone of a shared board without a ticket has no tickets directory; the
+// launcher lists it as an empty board, not as one it cannot read.
+func TestDescribeAClonedBoardWithoutTickets(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".jaira"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".jaira", ".gitattributes"), []byte("tickets/*.md merge=jaira\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, counted := range []bool{false, true} {
+		if e := describe(root, catalogue(t), counted); e.Err != nil || e.Total != 0 {
+			t.Errorf("counted=%v: Err = %v, Total = %d; want an empty board", counted, e.Err, e.Total)
+		}
+	}
+}

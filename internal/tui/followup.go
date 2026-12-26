@@ -55,6 +55,13 @@ func (m *Model) startFollowUp() {
 		return
 	}
 	fields, lists, body := m.followUpFields(src, "Follows on from "+ticket.Handle(src.ID)+".")
+	m.openDraft(src, fields, lists, body)
+}
+
+// openDraft opens the field editor on a ticket not written yet, beside src
+// where it follows from one. A new ticket the board refuses with only a title
+// starts here too, with src nil: the editor is where the missing fields go.
+func (m *Model) openDraft(src *ticket.Ticket, fields map[string]string, lists map[string][]string, body string) {
 	m.follow = &follow{
 		src: src,
 		// The predecessor keeps the position it was being read at.
@@ -77,27 +84,34 @@ func (m *Model) saveFollowUp() {
 		return
 	}
 	d := f.draft
-	t, err := m.store.Create(d.fields, d.lists, d.body)
+	t, err := gate.Create(m.store, m.lanes, d.fields, d.lists, d.body)
+	if t == nil {
+		m.notify(err.Error(), true)
+		return
+	}
+	// The file is written from here on, whatever err says about handing it
+	// on: going back into the draft would write the same ticket twice.
+	if err == nil {
+		_, err = m.store.Mutate(t.ID, func(x *ticket.Ticket) error {
+			return ticket.SetReady(x.Doc(), gate.Ready(x))
+		})
+	}
+	if rerr := m.reload(); err == nil {
+		err = rerr
+	}
+	var full *ticket.Ticket
+	if err == nil {
+		full, err = m.store.Load(t.ID)
+	}
 	if err != nil {
-		m.notify(err.Error(), true)
-		return
-	}
-	if _, err := m.store.Mutate(t.ID, func(x *ticket.Ticket) error {
-		return ticket.SetReady(x.Doc(), gate.Ready(x))
-	}); err != nil {
-		m.notify(err.Error(), true)
-		return
-	}
-	if err := m.reload(); err != nil {
-		m.notify(err.Error(), true)
-		return
-	}
-	full, err := m.store.Load(t.ID)
-	if err != nil {
+		m.closeFollowUp()
 		m.notify(err.Error(), true)
 		return
 	}
 	f.draft = nil
+	if f.src == nil {
+		m.follow = nil
+	}
 	m.detail = full
 	m.detailScroll = 0
 	m.editBuf = ""
@@ -117,6 +131,9 @@ func (m *Model) closeFollowUp() {
 	m.detailScroll = f.srcScroll
 	m.editBuf = ""
 	m.mode = modeDetail
+	if f.src == nil {
+		m.mode = modeBoard
+	}
 }
 
 // scrollFocused moves whichever pane tab has focused, or the open ticket when
@@ -172,12 +189,10 @@ func (m *Model) editDraft() *draft {
 func (m *Model) followUpFields(src *ticket.Ticket, lead string) (map[string]string, map[string][]string, string) {
 	now := time.Now()
 	me := identity.Current(m.store.Root)
-	def := m.lanes.Default()
-
 	fields := map[string]string{
 		ticket.FieldID:        ticket.NewID(now),
 		ticket.FieldTitle:     "Follow-up: " + src.Title,
-		ticket.FieldStatus:    def.ID,
+		ticket.FieldStatus:    m.lanes.NewTicketLane(),
 		ticket.FieldReady:     "false",
 		ticket.FieldCreator:   me,
 		ticket.FieldAssignee:  firstNonEmpty(src.Assignee, me),
@@ -203,7 +218,7 @@ func (m *Model) renderSplit() string {
 	if f == nil {
 		return m.renderBoard()
 	}
-	if m.width < splitMinWidth || m.height < splitMinHeight {
+	if f.src == nil || m.width < splitMinWidth || m.height < splitMinHeight {
 		// One readable column beats two unreadable ones, and a pane too short to
 		// hold the editor is not a pane.
 		if f.draft != nil {
