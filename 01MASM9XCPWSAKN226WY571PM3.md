@@ -1,7 +1,7 @@
 ---
 id: 01MASM9XCPWSAKN226WY571PM3
 title: "Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert"
-status: review
+status: signoff
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,11 +20,11 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:41:13Z
+updated-at: 2026-12-26T17:41:16Z
 updated-by: Berk
 claimed-by: GFSJHW-1614456
 claimed-at: 2026-12-26T17:29:10Z
-executed-by: opus-5-6 low
+executed-by: opus-5-6 medium
 outcome-what: "The board's head shows Notifications n and Chat n (Nn Cn when narrow) instead of @ n. Showing the Notifications tab marks the shown ones as read, opening a conversation marks that person's messages; the entries stay until x. Read keys are kept in inbox.json of the clone. The notification list is in sections by kind with counts, 'new' on unseen rows, and unread numbers beside the people in Chat."
 outcome-why: "The single @ n did not say whether a notification or a chat had come, never went down after looking, and the list mixed all kinds in two blocks."
 outcome-resolves: "Counters apart and by name: TestTheHeadCountsNotificationsAndChatApart. Drops on opening, survives a restart, rises again: TestOpeningTheNotificationsLowersTheirCounterOnly, TestOpeningAConversationLowersTheChatCounterByItsMessages. Sections: TestTheNotificationListIsInSectionsByKind. Checked: two writers, a failed write (warning, stays unread), unknown kind, several names of one person. Open for a person: item 8."
@@ -47,6 +47,7 @@ review-verdict-gaps: |-
   note: limit: an older installed jaira that writes the same clone's inbox.json does not know the read marks and drops them, so looked-at entries count again until looked at once more; no entry is lost
 review-check: "1. cd ~/code/X_General/jaira-571PM3 && go build -o /tmp/jaira-571 ./cmd/jaira && eval \"$(bash /tmp/claude-1000/s/072678183298/scratchpad/demo-571.sh /tmp/jaira-571 2>/dev/null | tail -1)\" (builds this change and starts it on a throwaway board; press enter on the start screen)  2. look top right: Notifications 3 and Chat 3, both highlighted  3. press i: headings HANDED TO YOU 2, CHAT MESSAGES 3, MILESTONES AND EPICS 1, each row says new; Notifications is now 0, Chat still 3  4. press C, arrow down to grace, enter: '2 new' beside her name goes and Chat is 1  5. press esc twice, then i: all entries are still listed, none of the notifications says new  6. press esc, make the window narrow (about 45 columns): the head shows N0 C1"
 stop-after-fix: "true"
+given-back: 0 before round 3
 ---
 
 # Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert
@@ -128,3 +129,4 @@ stop-after-fix: "true"
 - **2026-12-26 17:38 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
 - **2026-12-26 17:39 · Berk** — worked: testing on opus-5-6 low (by jaira move)
 - **2026-12-26 17:41 · Berk** — review: done at a9b66e3f3
+- **2026-12-26 17:41 · Berk** — worked: review on opus-5-6 medium (by jaira move)
