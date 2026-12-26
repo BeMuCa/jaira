@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T14:47:47Z
+updated-at: 2026-12-26T14:47:51Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -40,7 +40,8 @@ question: ""
   proof: TestWorkerStartsListsReadsAndStops runs the same life as herdr and as claude-bg; core/role/builtin/jaira-dispatcher/scripts/claude-bg.sh
 - [x] jaira listet die Worker mit Ticket, Lane, Starter, seit wann und Zustand (arbeitet, wartet auf Dialog, Frage, fertig, weg), auch mit --json; Test
   proof: TestWorkerStartsListsReadsAndStops (states, --json), TestWorkerUnknownWhenNobodyAnswers; internal/cli/workers.go workerState
-- [ ] jaira zeigt die letzten Zeilen eines Workers und stoppt ihn; gestoppt wird nur, was jaira gestartet hat; Test
+- [x] jaira zeigt die letzten Zeilen eines Workers und stoppt ihn; gestoppt wird nur, was jaira gestartet hat; Test
+  proof: TestWorkerStartsListsReadsAndStops (logs -n 2, stop), TestWorkerStopsOnlyWhatJairaStarted
 - [ ] Vertrauensdialog und Berechtigungsmodus bleiben Sache der Person: jaira beantwortet sie nie; Test
 - [x] Ein echter Worker ohne Herdr traegt ein kleines Ticket bis signoff; Ablauf am Ticket notiert
   proof: 6X5G3V in signoff, commits a8044c4be..ffad0291d; run written down in the note 'trial without Herdr'
