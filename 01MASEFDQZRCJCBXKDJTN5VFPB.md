@@ -1,7 +1,7 @@
 ---
 id: 01MASEFDQZRCJCBXKDJTN5VFPB
 title: "jaira web: am Handy zwischen Wischen und Akkordeon umschalten"
-status: review
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Am grossen iPhone sieht man auf Wunsch alle Lanes untereinander und klappt auf, was man braucht."
@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:22:13Z
+updated-at: 2026-12-26T16:22:18Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -34,8 +34,8 @@ review-gaps: |-
   note: elsewhere: CLAUDE.md and AGENTS.md lie changed and uncommitted in the worktree, their jaira block rewritten by the older installed jaira; not in the diff, and must stay out of every commit
 test-verdict: "pass: affected tests green on this tree (internal/cli web and docs, core/web, release, wintrap, role; npm 148), whole suite: not run yet; DoD 1-5 verified in the tree and in a browser at 390 and 430 px, light and dark, and 1440 px, with 300 tickets, a changed search unfolds again; refused storage, rubbish and a lane gone from the board do no harm; two tabs: last tap on a lane wins, only the open lanes are at stake. DoD 6 (iPhone) left for the person"
 hunt-verdict: "pass: bughunt done at a257db821, no blocker; 1 change noted for the person (two tabs: last tap wins), the other is the uncommitted AGENTS.md and CLAUDE.md, written by the installed jaira and kept out of the commits"
-round: 2
-back-from: testing
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
 review-verdict: "accept: DoD 1-5 hold in the code and in the browser, no blocker; one small edge goes back once to be closed; DoD 6 waits for a person at the iPhone; the whole test suite has not run yet"
@@ -108,3 +108,4 @@ review-verdict-gaps: |-
 - **2026-12-26 16:16 · Sascha** — waiting: review (fresh agent) since 16:16
 - **2026-12-26 16:22 · Sascha** — review: done at a257db821
 - **2026-12-26 16:22 · Sascha** — review: fix-now: two tabs of one project overwrite each other's unfolded lanes (core/web/ui/src/widgets/board/ui/Board.svelte fold()): read the kept list again before writing, change only the tapped lane, test with two tabs on one storage, rebuild dist
+- **2026-12-26 16:22 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
