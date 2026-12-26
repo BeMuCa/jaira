@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:11:44Z
+updated-at: 2026-12-26T16:11:47Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -75,3 +75,4 @@ test-verdict: "pass: affected tests green (internal/cli web and docs, core/web, 
 - **2026-12-26 16:11 · Sascha** — bughunt: change: core/web/ui/src/widgets/board/ui/Board.svelte:32 - class: a lane folded under one filter stays folded under the next, because folded is emptied only when no filter is left, not when the filter changes; the new matches then hide folded, against the help text "a filter unfolds every lane with a match" (internal/cli/web.go:68). Example: List, search "alpha", fold todo, change the search to "beta": "todo 1" stays folded, signoff opens. Edge: the count in the lane head still shows. ran: headless Chromium at 390 px on the committed dist with mocked answers
 - **2026-12-26 16:11 · Sascha** — bughunt: change: core/web/ui/src/widgets/board/ui/Board.svelte:27 - class: view and open lanes live only in Board and in the storage, so where the browser refuses its storage every unmount of Board loses them, not only a reload as view.ts:15 says. ReviewPage.svelte:214 unmounts Board as soon as no ticket matches. Example: storage refused, List, open todo, search "zzzz", clear it: the page is back on Swipe. Edge: only with a refused storage. ran: the same browser run, localStorage throwing SecurityError
 - **2026-12-26 16:11 · Sascha** — bughunt: change: core/web/ui/src/widgets/board/ui/Board.svelte:36 - class: read once, written whole without rereading: change() writes the view and all open lanes from the state this tab read at its start, so the last tab overwrites what another one kept, even on a tap on Swipe or List only. Example: two tabs in List, tab A opens todo and review, tab B opens signoff, reload A: only signoff is open. Edge: only the display is lost. ran: the same browser run with two pages in one context
+- **2026-12-26 16:11 · Sascha** — bughunt: change: internal/cli/web.go:68 - class: help text that says something else than the code: "The browser keeps that choice and the open lanes, per project", but Swipe or List is one key for all projects (core/web/ui/src/widgets/board/model/view.ts:12), only the open lanes are per project. Example: List chosen in project shop, project docs opens in List too. Edge. read, and view.test.ts "another project shares the view, not the open lanes"
