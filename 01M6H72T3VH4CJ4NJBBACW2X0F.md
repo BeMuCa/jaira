@@ -1,7 +1,7 @@
 ---
 id: 01M6H72T3VH4CJ4NJBBACW2X0F
 title: jaira web legt Tickets an und setzt den Assignee
-status: critique
+status: optimize
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:18:54Z
+updated-at: 2026-12-26T14:18:59Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -103,3 +103,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:18 · Sascha** — fixed the five bughunt findings at their cause: FillItems puts every DoD item into a template's checklist (page and 'jaira create'); SetAssignee sends by itself and answers for this ticket only (Sending: unsent/local, a lost race is 409); sendFile gives a write behind a stopped queue the reason the queue stopped; rejected and unknown-lane checks run inside the change, so on the fetched copy; the form is closed while it is sent. Tests: TestATemplateKeepsEveryItemOfTheDefinitionOfDone, TestFillItems, TestTheAnswerToAnAssigneeIsAboutThatTicket, TestEveryDeniedWriteSaysWhy, TestTheTicketTheRemoteHoldsIsTheOneThatIsChecked; the closed form has no test of its own
 - **2026-12-26 14:18 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:18 · Sascha** — critique round 2: read only the five findings and the change that answered them; each is answered at its cause, nothing to send back
+- **2026-12-26 14:18 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
