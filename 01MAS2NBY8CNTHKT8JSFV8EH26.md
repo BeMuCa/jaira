@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T13:09:14Z
+updated-at: 2026-12-26T13:15:04Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1561511
@@ -32,7 +32,7 @@ executed-by: opus-5-6 medium
 outcome-what: "Neuer Befehl 'jaira journal' (add, summary, summary write, sync): ein privates Journal je Repository unter ~/.jaira. Lane-Wechsel liest jaira aus den Commit-Ketten der Ticket-Refs, gemergte PRs und Releases aus gh/glab, beides auch im Hintergrund. Daneben eine kurze Zusammenfassung mit fester Form und hoechstens 120 Woertern. Rolle jaira-teamlead, README, COMMANDS, ADR 0079, Release-Notiz."
 outcome-why: "Nach Stunden Pause musste der Teamlead alles neu zusammensuchen: langsam, teuer, jedes Mal anders."
 outcome-resolves: "Der Stand steht sofort bereit: 'jaira journal summary' zeigt die Zusammenfassung und nur, was seither geschah."
-review-summary: "none"
+review-summary: "Delta review from 60c7b08a2 (10 changed lines in internal/cli/journal.go and its test). 'jaira journal summary' now ends with the line 'Replace it: ... --seen <mark>' also when nothing is new. A writer refused because somebody wrote a newer summary is sent to this command and now finds the mark there. The rest is as judged before: a private journal under ~/.jaira that records lane changes, merges and releases by itself, takes the teamlead's own lines, and keeps a summary of at most 120 words beside it."
 round: 4
 back-from: review
 back-by: lane
