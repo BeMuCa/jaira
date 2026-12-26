@@ -21,9 +21,11 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:02:27Z
+updated-at: 2026-12-26T18:02:30Z
 assignee: Sascha
 updated-by: Sascha
+claimed-by: NVV6MG-1436080
+claimed-at: 2026-12-26T18:02:30Z
 ---
 
 # jaira web: Tab 'Zusammenfassung' zeigt, was seit dem letzten Besuch geschah, was laeuft und was wartet
