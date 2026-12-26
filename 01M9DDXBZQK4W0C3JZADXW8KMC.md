@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:20:05Z
+updated-at: 2026-12-26T17:20:11Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -39,7 +39,8 @@ executed-by: opus-5-6 medium
   proof: core/people Claim, core/identity/name.go SetMachineName; TestANoIsRemembered, TestTheNameIsAskedOncePerComputerAndHoldsEverywhere
 - [x] Ein Befehl setzt den eigenen Namen ohne Kenntnis der git-Identitaet (z. B. 'jaira whoami --set <name>')
   proof: jaira whoami --set: internal/cli/name.go setOwnName; TestSettingTheNameNeedsNoRemote
-- [ ] jaira web fragt einen Nutzer ohne Namen dasselbe
+- [x] jaira web fragt einen Nutzer ohne Namen dasselbe
+  proof: core/web/web.go handleAskName/handleSetName, ChooseName.svelte; TestTheWebPageAsksOnce, laufender Server per curl geprueft
 - [ ] Entschieden und notiert: alte Tickets werden umgeschrieben oder nur ueber den Alias unter dem neuen Namen gelesen
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 - [ ] Der Name gilt pro PC: er steht einmal in der globalen jaira-Ablage (~/.jaira) und gilt in jedem Repo auf diesem Rechner; ein zweites Repo fragt nicht noch einmal; Test
