@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T13:06:11Z
+updated-at: 2026-12-26T13:06:22Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1561511
@@ -150,3 +150,4 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 - **2026-12-26 12:59 · Sascha** — bughunt: done at 60c7b08a2 - 2 findings (2 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/journal/forge.go core/journal/journal.go core/journal/journal_test.go core/journal/refs.go core/journal/state.go core/journal/summary.go core/pr/history.go core/pr/history_test.go core/refsync/journal_test.go core/refsync/refsync.go core/release/notes/V8EH26.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 core/ticket/store.go docs/COMMANDS.md docs/adr/0079-cli-journal-facts-by-jaira-summary-by-the-teamlead.md internal/cli/journal.go internal/cli/journal_test.go internal/cli/pr.go internal/cli/refs.go internal/cli/root.go
 - **2026-12-26 13:00 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 13:00 · Sascha** — waiting: review (frischer Agent im Herdr-Tab) since 13:00
+- **2026-12-26 13:06 · Sascha** — review: done at 60c7b08a2
