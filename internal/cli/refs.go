@@ -232,7 +232,9 @@ func maybeFetch(s *ticket.Store) {
 		return
 	}
 	dir := refs.RepoState()
-	refs.SpawnFetch(dir, s.Root, settings.Load().FetchInterval())
+	every := settings.Load().FetchInterval()
+	refs.SpawnFetch(dir, s.Root, every)
+	spawnJournalSync(dir, s.Root, every)
 	// What this command wrote has just been tried; anybody else's command is
 	// the chance for what an earlier one could not send.
 	if !refs.Dirty() {

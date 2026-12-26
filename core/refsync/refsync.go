@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/journal"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/merge"
 	"github.com/BeMuCa/jaira/core/milestone"
@@ -757,7 +758,29 @@ func (y *Syncer) fetch() error {
 		err = y.Repo.Fetch()
 	}
 	y.fetched.Store(err == nil)
+	if err == nil && y.Store != nil {
+		// Here, because every way to fetch passes here, and a later fetch may
+		// prune a ref whose changes nobody read. The journal is a record beside
+		// the board: a failure to write it is no failure of the fetch, and
+		// 'jaira journal' reads the refs again and says what is wrong.
+		if j, jerr := journal.Of(y.Store); jerr == nil {
+			_ = j.ReadRefs(y.Repo)
+		}
+	}
 	return err
+}
+
+// RecordLane writes a lane change into the journal on a board without a
+// remote. Where tickets travel on refs, the journal reads the change off the
+// ref instead (journal.ReadRefs), which knows everybody's; written here too,
+// it would stand there twice.
+func (y *Syncer) RecordLane(t *ticket.Ticket, from string) {
+	if y == nil || y.Store == nil || y.Usable() == nil {
+		return
+	}
+	if j, err := journal.Of(y.Store); err == nil {
+		_ = j.Add(journal.LaneChange(t, from))
+	}
 }
 
 // FetchRefs brings the refs here and reports whether it did. An unreachable

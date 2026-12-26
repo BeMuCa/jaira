@@ -256,6 +256,7 @@ Exit codes:
 		newLogbookCmd(),
 		newNoteCmd(),
 		newResumeCmd(),
+		newJournalCmd(),
 		newMoveCmd(),
 		newNextCmd(),
 		newLanesCmd(),
