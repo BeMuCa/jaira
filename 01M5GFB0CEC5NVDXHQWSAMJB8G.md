@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:24Z
-updated-at: 2026-12-26T16:23:04Z
+updated-at: 2026-12-26T16:23:11Z
 updated-by: Sascha
 claimed-by: NVV6MG-1845159
 claimed-at: 2026-12-26T16:23:04Z
@@ -64,3 +64,4 @@ Vorschlag Teamlead, noch nicht bestaetigt: die Datei ist nur ein Abzug, jaira sc
 - **2026-12-26 12:15 · Sascha** — decision (Alex 2026-12-26): der Vorschlag vom selben Tag gilt, die Datei ist ein Abzug aus dem Ref. Er ersetzt die Regel vom 22.12., nach der die Datei erst ab signoff entsteht. Die Folge-Tickets T1 bis T7 sind danach zu schneiden; zuerst der Versuch T3 (lokaler Ref sofort, alte Versionen). Berks Zustimmung steht noch aus.
 - **2026-12-26 12:15 · Sascha** — decision (Alex 2026-12-26): KIs sollen sich auch ohne Ticket Nachrichten schicken koennen, lokal und zwischen Rechnern, ueber einen Ref statt ueber Dateien. Grundlage ist WQNRQN.
 - **2026-12-26 16:22 · Sascha** — Teamlead 2026-12-26: Auftrag an den Worker. 1) Nur der Versuch T3, in Wegwerf-Repos, nie gegen das echte Remote: der lokale Ref bewegt sich sofort, der bestaetigte Stand liegt auf einem zweiten Ref; was tun jaira 0.6.16, 0.7.0 und 0.7.2 auf demselben Board, pushen sie falsch oder geht etwas verloren? Ergebnis mit Zahlen und Befehlen ans Ticket. 2) Danach die Folge-Tickets T1 bis T7 nach der Entscheidung vom 26.12. neu schneiden und als Vorschlag ans Ticket schreiben; anlegen erst nach dem Ja der Person. Kein Produktcode auf dem Branch. Berks Zustimmung zu Weg B fehlt noch.
+- **2026-12-26 16:23 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
