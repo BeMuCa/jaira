@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:19:16Z
+updated-at: 2026-12-26T17:24:59Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-26T16:53:49Z
@@ -96,3 +96,4 @@ back-count: 1
 - **2026-12-26 17:18 · Berk** — bughunt: done at 763462d25 - 5 findings (4 change, 1 pre-existing) in 2 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/inbox.go core/inbox/inbox_test.go core/release/notes/571PM3.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
 - **2026-12-26 17:19 · Berk** — worked: testing on opus-5-6 low (by jaira move)
 - **2026-12-26 17:19 · Berk** — decision (worker): a read key of a derived entry is forgotten 30 days after it was read (as acks of recorded entries are). Not dropped as soon as the entry is gone: worktrees of one clone share the file and see different board states, so one would undo what was read in the other. An entry that returns under the same key (the same question asked again) therefore stays read, the same identity rule x already has.
+- **2026-12-26 17:24 · Berk** — round 2: all four change findings fixed. Read keys carry a time and derived ones go after 30 days; enter on a message reads it even without a conversation; any key in Comms marks what is on screen (covers every way back into it); a message shown in the open conversation is read when it is recorded later. The index cursor (pre-existing) stays for the person.
