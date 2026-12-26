@@ -1,7 +1,7 @@
 ---
 id: 01M9DDXBZQK4W0C3JZADXW8KMC
 title: "Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,15 +21,16 @@ related: []
 commits:
   - 9185f58425192d2058b553ac41ced0db62ee292c
   - 37e760ff8e957e2508de50b13a6af92390f5acfb
+  - 1cbe3e3c907f4d8622d2d186632af4533b16bce5
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:33:41Z
+updated-at: 2026-12-26T17:33:43Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
 executed-by: opus-5-6 medium
 outcome-what: "jaira, jaira board, jaira init und jaira web fragen einmal pro Rechner nach dem Namen; jaira whoami --set <name> setzt ihn. Er liegt in ~/.jaira/name und kommt in die people-Liste jedes Boards, die ihn noch nicht kennt."
 outcome-why: "Bisher war der Name git user.name, bis jemand von Hand einen Alias eintrug."
-outcome-resolves: "Alle Punkte ausser den zwei 'seen by a person'. Runde 2: beide Blocker des Bughunts behoben (Liste gewinnt, Offline-Wahl eines bekannten Namens wird abgelehnt), unsichtbare Zeichen und '-' abgelehnt, jaira web traegt nach."
+outcome-resolves: "Alle Punkte ausser den zwei 'seen by a person'. Runde 3: ein git-Name mit Komma, Doppelpunkt oder unsichtbaren Zeichen steht bereinigt als Alias in der Liste und wird so wiedergefunden; Verbinder-Zeichen erlaubt; whoami nennt keinen Befehl mehr, der abgelehnt wuerde."
 review-summary: none
 review-gaps: "none removed in round 2"
 test-verdict: "fail: see hunt"
