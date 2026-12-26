@@ -22,7 +22,7 @@ commits:
   - 9185f58425192d2058b553ac41ced0db62ee292c
   - 37e760ff8e957e2508de50b13a6af92390f5acfb
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:30:13Z
+updated-at: 2026-12-26T17:32:09Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -114,3 +114,4 @@ back-count: 1
 - **2026-12-26 17:29 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:30 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:30 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:32 · Berk** — bughunt: change: blocker: core/identity/identity.go:49 (currentIn) with core/people/people.go:277-281 (Claim) - class: a git name that cannot stand as an alias (carries a comma, colon or an invisible character such as a joined emoji, or no git user.name at all): Claim puts the person on the list WITHOUT an alias, and since 37e760ff8 currentIn ignores the chosen name as soon as the list has it, so the name stops working the moment it is published; tickets go on under git's name, a second 'whoami --set' is refused with exit 3 as 'a name of Jane', and the command whoami names is refused too (people alias Jane 'Doe, Jane': exit 2), so there is no way out. Example: git name 'Doe, Jane', 'jaira whoami --set Jane' prints 'jaira calls you Jane on every board', exit 0; whoami says 'Acting as: Doe, Jane ... not used: a name of Jane here', jaira create writes creator 'Doe, Jane'. Chosen offline it works until 'jaira board' publishes it, then it reverts. Same with no user.name (acts as $USER) and with join=true, where Claim answers no change and no error. ran: all of it (join only read) with a temp HOME and a local bare remote; the build of 9185f5842 says 'Acting as: Jane' on the same data, so round 2 brought it in; control 'plain' works. TestClaim covers the list only, not who is acting afterwards
