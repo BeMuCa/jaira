@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:24Z
-updated-at: 2026-12-26T12:10:15Z
+updated-at: 2026-12-26T12:10:18Z
 updated-by: Sascha
 claimed-by: fable-amjb8g
 claimed-at: 2026-11-30T22:37:23Z
@@ -58,3 +58,5 @@ Offen fuer Berk: F1 darf ein Board ohne git Dateien behalten; F2 Constraint-Wort
 Nicht geprueft: reftable, natives Windows, WSL auf /mnt/c, CPU-Kosten des Ticks, ob ein alter Build wirklich falsch pusht (aus Code geschlossen).
 - **2026-12-22 21:34 · Berk** — Berk 22.12.2026: an Sascha (Alex) uebergeben. 1K3RA8 ist jetzt durch dieses Ticket blockiert: wird Weg B gewaehlt, loest Folge-Ticket T4 (Schreibbefehle ohne Datei) 1K3RA8 ab; bei Weg A geht 1K3RA8 weiter (Branch feat/1K3RA8).
 - **2026-12-22 21:43 · Sascha** — decision (Alex, 2026-12-22): Weg B. Offene Tickets leben nur auf dem Ref, abgelegte bleiben Dateien im Repo; Weg C ist abgelehnt. Die Datei fuer den PR entsteht erst, wenn das Ticket signoff erreicht hat, durch den, der den PR erstellt, und die CI. Zuerst der Versuch T3 (lokaler Ref sofort, alte Versionen). Die Idee mit den offenen Fragen steht auf dem Ticket, das diesem folgt; Berks Zustimmung steht noch aus.
+- **2026-12-26 12:10 · Sascha** — Alex 2026-12-26, praezisiert Weg B: das Ticket liegt immer auf dem Ref, das ist die eine Wahrheit. Eine Kopie als Datei wird mit committet, damit Commits und PRs mit ihrem Text verstaendlich bleiben. Offen ist fuer Alex, wie man verhindert, dass Ref und Datei auseinanderlaufen.
+Vorschlag Teamlead, noch nicht bestaetigt: die Datei ist nur ein Abzug, jaira schreibt sie aus dem Ref beim Commit; niemand schreibt in sie; die CI vergleicht sie mit dem Ref.
