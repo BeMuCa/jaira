@@ -1,7 +1,7 @@
 ---
 id: 01M9DDXBZQK4W0C3JZADXW8KMC
 title: "Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen"
-status: pre-process
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T16:56:40Z
+updated-at: 2026-12-26T16:56:43Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -73,3 +73,4 @@ executed-by: opus-5-6 medium
 6. Gehoert der Name schon jemandem: am Terminal und in jaira web Rueckfrage 'bist du das?'; whoami --set lehnt mit exit 3 ab und nennt den Befehl.
 7. Nur der git user.name wird Alias, nie die E-Mail: das Remote kann oeffentlich sein.
 8. jaira web fragt auf der Seite, auch wenn ein Agent den Server gestartet hat: dort sitzt ein Mensch, und der Prozess wartet auf nichts. Ueber den Proxy (--allow-host) wird nicht gefragt.
+- **2026-12-26 16:56 · Berk** — worked: pre-process on opus-5-6 medium (by jaira move)
