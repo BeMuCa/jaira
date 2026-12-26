@@ -1,7 +1,7 @@
 ---
 id: 01M9DDXBZQK4W0C3JZADXW8KMC
 title: "Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,7 +21,7 @@ related: []
 commits:
   - 9185f58425192d2058b553ac41ced0db62ee292c
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:21:52Z
+updated-at: 2026-12-26T17:21:56Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -93,3 +93,4 @@ review-summary: none
 8. jaira web fragt auf der Seite, auch wenn ein Agent den Server gestartet hat: dort sitzt ein Mensch, und der Prozess wartet auf nichts. Ueber den Proxy (--allow-host) wird nicht gefragt.
 - **2026-12-26 16:56 · Berk** — worked: pre-process on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:21 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:21 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
