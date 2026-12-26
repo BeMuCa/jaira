@@ -1,7 +1,7 @@
 ---
 id: 01MASEFDQZRCJCBXKDJTN5VFPB
 title: "jaira web: am Handy zwischen Wischen und Akkordeon umschalten"
-status: todo
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Am grossen iPhone sieht man auf Wunsch alle Lanes untereinander und klappt auf, was man braucht."
@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T15:59:46Z
+updated-at: 2026-12-26T15:59:50Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
