@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:29:39Z
+updated-at: 2026-12-26T18:32:40Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -32,7 +32,7 @@ outcome-why: After hours away the state had to be pieced together from raw lists
 outcome-resolves: "One look at the first tab answers where the project stands, with no session on the computer."
 review-summary: none
 review-gaps: "took four exports back that nothing outside model/summary.ts uses; left sameDir beside the unexported one in core/milestone/write.go:328 (three lines, another package) and the claim check beside claimLive in internal/tui/snake.go (it needs the board's own state)"
-test-verdict: "pass: race tests of core/web, core/journal, core/phone green; page run in Chromium against the real server, failure path keeps the last state; 31 open questions read as the cockpit has them"
+test-verdict: "pass: at 39ad1297a race tests of internal/cli (web, phone, journal part), core/web, core/journal, core/phone green, page tests green, vet for Linux and Windows clean, shipped list complete; DoD 1-4 and 6-9 checked in the tree; page run in Chromium against the real server with a software passkey: first visit, return after a pause, slow ticket list, server error, Lock; a damaged lane, summary, journal and question file are named and hide nothing else; the change writes only the browser's own visit mark; whole suite: not run yet; DoD 5 is left for the person"
 hunt-verdict: "pass: bughunt done at 39ad1297a, 1 change (no blocker: a setup remark about lanes is worded as if tickets were missing; note for the review and the person), 0 pre-existing; the four findings of the first hunt are fixed"
 round: 2
 back-from: testing
