@@ -1,0 +1,3 @@
+- Find the workers' reports on the Overview's fourth tab, `Reports (3)` with the number of new ones; the separate Reports window is gone, and the buttons after `Held back:` and `/cockpit ticket <id>` open that tab. Restart the cockpit's Claude Code session after the update.
+- Expect `/cockpit report [id]` to open that tab instead of printing into the chat; it prints the text only where no pane has room.
+- Look for a report without a status line under the ticket of the worker of this board that sent it, also when it writes about another ticket.

@@ -1,6 +1,9 @@
 <script lang="ts">
+  import XIcon from '@lucide/svelte/icons/x';
   import { NoteItem, PLACE_LABELS, badgeLane, behindRef, type TicketDetail } from '@/entities/ticket';
   import { LaneBadge } from '@/entities/lane';
+  import { Button } from '@/shared/ui/button';
+  import * as Dialog from '@/shared/ui/dialog';
   import { dateTime } from '@/shared/lib';
 
   let { ticket, onclose }: { ticket: TicketDetail; onclose: () => void } = $props();
@@ -13,40 +16,40 @@
   const notes = $derived(ticket.notes.slice(hidden));
 </script>
 
-<article aria-labelledby="ticket-title">
-  <header>
-    <span class="handle">{ticket.handle}</span>
+<article class="grid min-w-0 gap-1">
+  <header class="bg-popover sticky top-0 -mx-4 flex items-center gap-3 px-4 py-2">
+    <span class="text-muted-foreground font-mono">{ticket.handle}</span>
     <LaneBadge lane={badgeLane(ticket)} />
-    {#if ticket.place !== 'board'}<span class="where">{PLACE_LABELS[ticket.place]}</span>{/if}
-    <button class="close" onclick={onclose} aria-label="Close">×</button>
+    {#if ticket.place !== 'board'}<span class="text-muted-foreground text-sm">{PLACE_LABELS[ticket.place]}</span>{/if}
+    <Button variant="ghost" size="icon-sm" class="ml-auto" onclick={onclose} aria-label="Close"><XIcon /></Button>
   </header>
-  <h2 id="ticket-title">{ticket.title}</h2>
-  {#if ticket.behind_ref}<p class="behind">{behindRef(ticket.handle)}</p>{/if}
+  <Dialog.Title class="mb-1 text-lg leading-snug font-semibold">{ticket.title}</Dialog.Title>
+  {#if ticket.behind_ref}<p class="text-look text-sm">{behindRef(ticket.handle)}</p>{/if}
   {#if ticket.rejected}
-    <section class="rejected" aria-label="Rejected">
+    <section class="border-destructive grid gap-0.5 rounded-lg border px-3 py-2" aria-label="Rejected">
       <strong>Rejected: {ticket.rejected.kind}</strong>
       {#if ticket.rejected.by || ticket.rejected.at}
-        <small>{ticket.rejected.by ?? ''}{#if ticket.rejected.by && ticket.rejected.at}{', '}{/if}{#if ticket.rejected.at}{dateTime(ticket.rejected.at)}{/if}</small>
+        <small class="text-muted-foreground">{ticket.rejected.by ?? ''}{#if ticket.rejected.by && ticket.rejected.at}{', '}{/if}{#if ticket.rejected.at}{dateTime(ticket.rejected.at)}{/if}</small>
       {/if}
-      {#if ticket.rejected.why}<p class="text">{ticket.rejected.why}</p>{/if}
+      {#if ticket.rejected.why}<p class="whitespace-pre-line">{ticket.rejected.why}</p>{/if}
     </section>
   {/if}
-  {#if ticket.goal}<h3>Goal</h3><p class="text">{ticket.goal}</p>{/if}
-  {#if ticket.context}<h3>Context</h3><p class="text">{ticket.context}</p>{/if}
+  {#if ticket.goal}<h3 class="text-muted-foreground mt-3">Goal</h3><p class="whitespace-pre-line">{ticket.goal}</p>{/if}
+  {#if ticket.context}<h3 class="text-muted-foreground mt-3">Context</h3><p class="whitespace-pre-line">{ticket.context}</p>{/if}
   {#if ticket.dod.length}
-    <h3>Definition of done</h3>
-    <ul class="dod">
+    <h3 class="text-muted-foreground mt-3">Definition of done</h3>
+    <ul class="grid gap-1">
       {#each ticket.dod as item, i (i)}
-        <li class:done={item.done}><span aria-hidden="true">{item.done ? '☑' : '☐'}</span> {item.text}</li>
+        <li class={item.done ? 'text-muted-foreground' : ''}><span aria-hidden="true">{item.done ? '☑' : '☐'}</span> {item.text}</li>
       {/each}
     </ul>
   {/if}
-  <h3>Notes <small>{ticket.notes.length}</small></h3>
+  <h3 class="text-muted-foreground mt-3">Notes <small>{ticket.notes.length}</small></h3>
   {#if ticket.notes.length === 0}
-    <p class="muted">No notes yet.</p>
+    <p class="text-muted-foreground">No notes yet.</p>
   {:else}
     {#if hidden > 0}
-      <button class="more" onclick={() => (all = true)}>Show all {ticket.notes.length} notes ({hidden} older)</button>
+      <Button variant="outline" size="sm" class="mb-1 justify-self-start" onclick={() => (all = true)}>Show all {ticket.notes.length} notes ({hidden} older)</Button>
     {/if}
     <ol>
       {#each notes as note, i (hidden + i)}
@@ -55,24 +58,3 @@
     </ol>
   {/if}
 </article>
-
-<style>
-  .behind { font-size: 0.85rem; color: var(--waiting); }
-  article { display: grid; gap: 0.25rem; }
-  header { display: flex; gap: 0.75rem; align-items: baseline; }
-  .handle { font-family: ui-monospace, monospace; color: var(--muted); }
-  .where { font-size: 0.85rem; color: var(--muted); }
-  .rejected { display: grid; gap: 0.15rem; padding: 0.5rem 0.75rem; border: 1px solid var(--error); border-radius: 6px; }
-  .rejected small { color: var(--muted); }
-  .close { margin-left: auto; font-size: 1.25rem; line-height: 1; background: none; border: none; color: inherit; cursor: pointer; }
-  h2 { margin: 0.25rem 0; font-size: 1.15rem; }
-  h3 { margin: 0.75rem 0 0.1rem; font-size: 0.85rem; text-transform: uppercase; color: var(--muted); }
-  .text { margin: 0; white-space: pre-line; }
-  .dod { padding: 0; margin: 0; display: grid; gap: 0.2rem; }
-  .dod li { list-style: none; }
-  .dod .done { color: var(--muted); }
-  ol { padding: 0; margin: 0; }
-  small { font-weight: normal; }
-  .muted { color: var(--muted); }
-  .more { justify-self: start; background: none; border: 1px solid var(--line); border-radius: 4px; padding: 0.2rem 0.6rem; color: inherit; cursor: pointer; }
-</style>

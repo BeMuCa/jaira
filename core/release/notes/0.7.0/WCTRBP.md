@@ -1,0 +1,3 @@
+- Name what a heavy run is when you start it, `jaira queue run --as suite|video|build <command>`: jaira measures each kind on your computer and starts the next one when its cores and memory are free, so two videos wait for each other and a suite may run beside one.
+- Start small test runs as `jaira queue run <command>`, without `--as`: they no longer wait behind the heavy ones; one that turns out heavy stands in line the next time.
+- Look at `jaira queue` before you start something large: it shows what each kind took here, how much of the computer is free, and for everybody waiting the place, the estimated time and the reason (`--json`: `running` and `waiting` are lists, beside `machine` and `kinds`).

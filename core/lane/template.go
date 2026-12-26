@@ -18,7 +18,9 @@ model-tier: strong               # a local alias (e.g. cheap, strong) — NOT a 
 context: ""                      # optional. fresh: a new agent that has seen nothing of the ticket's
                                   # work runs this lane — a reviewer, say. shared: the agent carrying
                                   # the ticket runs it. Set on no lane, the last agentic lane before the
-                                  # first lane with requires-human-exit counts as fresh.
+                                  # first lane a person owns (requires-human-exit, not
+                                  # requires-question) counts as fresh, or before the terminal lane
+                                  # where no person owns one.
 terminal: false                  # true marks the lane where signed-off work lands.
 holds: 0                         # optional, terminal lane only: a move landing here files the oldest beyond the newest N into the logbook. 0 = unlimited.
 logbook-on-entry: false          # optional, terminal lane only: a move landing here files the ticket straight into the logbook, commits stamped.

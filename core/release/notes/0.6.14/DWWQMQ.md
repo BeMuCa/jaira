@@ -1,0 +1,2 @@
+- Set `"message-filter": "haiku"` in `~/.jaira/settings.json` to let the newest Haiku read the worker messages the cockpit's rules are not sure about and hold back plain progress; it is off by default, costs one small request per such message, and anything but a clear answer still reaches the chat.
+- Read under `Held back:` how many messages a rule and how many Haiku held back, and in `/cockpit report <id>` which model did.
