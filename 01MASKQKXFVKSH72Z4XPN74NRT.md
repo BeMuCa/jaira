@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:58:41Z
+updated-at: 2026-12-26T18:06:20Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1081171
@@ -28,7 +28,7 @@ outcome-resolves: "create, set, note, dod and the page store LF; an old ticket w
 executed-by: opus-5-6 medium
 review-summary: "none"
 review-gaps: none removed; the hand-made comment and trim code in repairCR gave way to scalarSourceLen
-test-verdict: "pass: affected packages green (RC=0: core/ticket merge refsync move gate milestone epic lane web role, internal/cli tui wintrap; core/role first timed out at 10 min under load, green in two halves); DoD 1-3 verified in the tree; scratch board: a ticket written by 0.7.1 with CRs and a file all in CRLF take changes on the right line, two parallel writers both land, a read-only folder exits 1 and leaves the file; whole suite: not run yet"
+test-verdict: "pass: affected packages green at 808f2b8b6 (RC=0: core/ticket merge refsync move gate milestone epic lane web, internal/cli wintrap, role check); internal/tui and the rest of core/role green at 5111da0d8; DoD 1-3 verified in the tree; 150000 random old-style texts read and change right; scratch board: old CR ticket, CRLF file, two writers, read-only folder; whole suite: not run yet"
 hunt-verdict: "pass: bughunt done at 808f2b8b6, 1 change (edge, hand-written line only, left as a note, falls away with A1TDTY), 1 pre-existing (filed, empty field with a comment)"
 round: 3
 back-from: review
