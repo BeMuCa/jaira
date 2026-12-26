@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T18:00:04Z
+updated-at: 2026-12-26T18:00:08Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1124295
@@ -116,3 +116,4 @@ core/web/phone.go:18 errPhoneOnly sagt 'decides about tickets', der Pfad schreib
 - **2026-12-26 17:57 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:57 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:57 · Sascha** — waiting: fresh review of the fix (run-lane.sh) since 17:57
+- **2026-12-26 18:00 · Sascha** — review: delta f25a5293e..4d07cdab4, both fix-now points fixed: 1) NewTicketForm.svelte fit() runs only while not busy and again after the send; 2) AssigneeSelect.svelte keeps the load error in unread and empties it after a good load. Green: core/phone, core/web, core/release, wintrap, role test, 157 UI tests; a rebuild gives core/web/ui/dist byte for byte. AGENTS.md and CLAUDE.md in the worktree are the older installed jaira's rewrite: do not commit them.
