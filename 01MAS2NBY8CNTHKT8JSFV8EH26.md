@@ -1,7 +1,7 @@
 ---
 id: 01MAS2NBY8CNTHKT8JSFV8EH26
 title: "Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "Nach Stunden Pause steht der Stand sofort bereit: die Person und der Teamlead lesen ihn, statt dass der Teamlead alles neu zusammensucht."
@@ -23,12 +23,15 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:13:00Z
+updated-at: 2026-12-26T12:13:10Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
 claimed-at: 2026-12-26T11:51:56Z
 executed-by: opus-5-6 medium
+outcome-what: "Neuer Befehl 'jaira journal' (add, summary, summary write, sync): ein privates Journal je Repository unter ~/.jaira. Lane-Wechsel liest jaira aus den Commit-Ketten der Ticket-Refs, gemergte PRs und Releases aus gh/glab, beides auch im Hintergrund. Daneben eine kurze Zusammenfassung mit fester Form und hoechstens 120 Woertern. Rolle jaira-teamlead, README, COMMANDS, ADR 0079, Release-Notiz."
+outcome-why: "Nach Stunden Pause musste der Teamlead alles neu zusammensuchen: langsam, teuer, jedes Mal anders."
+outcome-resolves: "Der Stand steht sofort bereit: 'jaira journal summary' zeigt die Zusammenfassung und nur, was seither geschah."
 ---
 
 # Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt
@@ -86,3 +89,4 @@ Vor dem Uebernehmen pruefen: die Quellen in der Notiz davor stammen aus Sucherge
 - Ablage: ~/.jaira/repo/<Projekt>/journal/, dort teilen sich alle Worktrees schon heute den Zustand. Ohne Home-Verzeichnis lehnt der Befehl ab statt ins Repo zu schreiben.
 - Die Zusammenfassung wird aus Teilen geschrieben (Lage, Satz, Fertig, Gebraucht, Naechstes), jaira setzt die Form und zaehlt die Woerter. Ueberschriften nach 'language' in settings.json (Deutsch, Russisch, sonst Englisch).
 - **2026-12-26 12:08 · Sascha** — waiting: go test ./internal/cli (heavy-Schlange) since 12:08
+- **2026-12-26 12:13 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
