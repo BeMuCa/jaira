@@ -1,7 +1,7 @@
 ---
 id: 01MASM9XCPWSAKN226WY571PM3
 title: "Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert"
-status: testing
+status: review
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:28:30Z
+updated-at: 2026-12-26T17:28:39Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-26T16:53:49Z
@@ -106,3 +106,4 @@ back-count: 1
 - **2026-12-26 17:27 · Berk** — hunt report: 2 findings, both change, no blocker, as notes on 571PM3 | follow-up hunt: read as the diff 763462d25..e86d0c345 with the functions around it (core/inbox/inbox.go, internal/tui/inbox.go and their tests); README, release note, model.go, view.go unchanged since; nothing new to read whole | not blind: the whole ticket was printed with jaira show in the same step that loaded the skill, so goal, dod, outcome and earlier notes, the 30-day decision included, were seen. Not a finding, but to know: Read changed from bool to time, so an inbox.json written by a build of 763462d25 no longer parses and is set aside as inbox.json.corrupt with its entries and acks (ran); no release wrote that format and no inbox.json under ~/.jaira/repo here has it. Ran: go test ./core/inbox and the Comms, chat and notification tests of internal/tui, green; the full internal/tui suite was not run, nor Windows or a real terminal
 - **2026-12-26 17:27 · Berk** — bughunt: done at e86d0c345 - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/inbox.go core/inbox/inbox_test.go core/release/notes/571PM3.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
 - **2026-12-26 17:28 · Berk** — testing: note: edge: both findings of round 2 stay as they are, neither is a blocker. A question still open 30 days after it was looked at counts once more: the price of the bound, and it acts as a reminder. A held or unwritable inbox file is tried again on each key in Comms: needs a stale lock (cleared after 30 s) or a read-only state directory.
+- **2026-12-26 17:28 · Berk** — worked: testing on opus-5-6 low (by jaira move)
