@@ -1,7 +1,7 @@
 ---
 id: 01MASKQKXFVKSH72Z4XPN74NRT
 title: Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
-status: critique
+status: optimize
 ready: true
 creator: Sascha
 goal: "Ein Ticket bleibt heil, egal mit welchen Zeilenenden ein Text hereinkommt."
@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:50:40Z
+updated-at: 2026-12-26T17:50:45Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1081171
@@ -103,3 +103,4 @@ review-check: |-
 - **2026-12-26 17:48 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:50 · Sascha** — review's fix-now closed as a class: repairCR takes the value's exact extent from scalarSourceLen, so a CR between value and comment is dropped for bare and quoted values alike. Dropped instead of left alone as the review suggested: left in, the next write of that field would hit A1TDTY (a space behind a value shifts the column). 150000 random texts as old jaira stored them, LF and CRLF files: read and next write right. The body from an external editor (internal/tui/external.go:92) keeps its CRLF, as the review noted: harmless, there before.
 - **2026-12-26 17:50 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:50 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
