@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:43:16Z
+updated-at: 2026-12-26T15:56:39Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
@@ -31,7 +31,7 @@ outcome-what: "jaira web: tab New ticket writes a complete ticket, and an opened
 outcome-why: A PM without a terminal could read the board but neither file a ticket nor give one to a developer.
 outcome-resolves: A complete ticket is created and assigned in the browser; a refused push is shown and the ticket stays here until it can be sent.
 executed-by: opus-5-6 medium
-review-summary: "none"
+review-summary: "Full review of all 8 commits at 2aad9bde2 (the change since 87f00f474 is over 50 lines and touches the checklist parser). jaira web has a third tab on Board, 'New ticket': a form for title, goal, context, definition of done, assignee and tags. It names every empty field. The ticket is made by makeTicket, the same function 'jaira create' now calls, so both write the same file. An opened ticket has a select for its assignee; it runs the change 'jaira set' runs, on the file here or straight on the ref, and refuses when somebody else changed the assignee, rejected the ticket or moved it to an unknown lane meanwhile. A push the host denies is now told apart from a dead network; the page shows the host's words, and a new ticket stays as a file and in the queue. Through --allow-host the page only reads and says so. The last round closed the four fix-now notes of the previous review: the reason 'jaira create' gives, the lane the form names, items behind a hint of several lines, items of several paragraphs."
 review-gaps: "round 6: nothing to remove. note: limit: a '- [ ] <placeholder>' line in .jaira/template.md stays on every new ticket (teamlead's decision of 2026-12-26). note: elsewhere: two older faults of core/ticket/frontmatter.go found by the review: a CRLF in goal or context breaks later writes, a tab in a one-line goal is dropped when read"
 test-verdict: "pass: at 2aad9bde2 affected suites green with -race (ticket, cli), wintrap, role, vet and Windows vet; the four fix-now cases run by hand on a scratch board, two parallel 'dod --add' both land, bad item number exits 3; UI unchanged since the npm build and test at 87f00f474; whole suite: not run yet; DoD 7 left for the person"
 hunt-verdict: "pass: bughunt done at 2aad9bde2, 3 change edges and no blocker (notes for the person), 0 pre-existing"
