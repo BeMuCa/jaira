@@ -1,12 +1,14 @@
 <script lang="ts">
   import XIcon from '@lucide/svelte/icons/x';
-  import { NoteItem, PLACE_LABELS, badgeLane, behindRef, type TicketDetail } from '@/entities/ticket';
+  import { NoteItem, PLACE_LABELS, badgeLane, behindRef, isFiled, type TicketDetail } from '@/entities/ticket';
   import { LaneBadge } from '@/entities/lane';
+  import type { SyncState } from '@/entities/sync';
+  import { AssigneeSelect } from '@/features/write-ticket';
   import { Button } from '@/shared/ui/button';
   import * as Dialog from '@/shared/ui/dialog';
   import { dateTime } from '@/shared/lib';
 
-  let { ticket, onclose }: { ticket: TicketDetail; onclose: () => void } = $props();
+  let { ticket, onclose, onchanged }: { ticket: TicketDetail; onclose: () => void; onchanged: (sync: SyncState) => void } = $props();
 
   // A ticket worked over several rounds carries dozens of notes; the newest
   // ones say where it stands, so the older ones fold away until asked for.
@@ -33,6 +35,11 @@
       {/if}
       {#if ticket.rejected.why}<p class="whitespace-pre-line">{ticket.rejected.why}</p>{/if}
     </section>
+  {/if}
+  {#if !isFiled(ticket.place)}
+    <AssigneeSelect id={ticket.id} assignee={ticket.assignee} {onchanged} />
+  {:else if ticket.assignee}
+    <p class="text-muted-foreground">Assignee <span class="text-foreground">{ticket.assignee}</span></p>
   {/if}
   {#if ticket.goal}<h3 class="text-muted-foreground mt-3">Goal</h3><p class="whitespace-pre-line">{ticket.goal}</p>{/if}
   {#if ticket.context}<h3 class="text-muted-foreground mt-3">Context</h3><p class="whitespace-pre-line">{ticket.context}</p>{/if}

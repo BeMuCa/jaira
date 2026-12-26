@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -90,14 +91,14 @@ func fireHook(name string, s *ticket.Store, t *ticket.Ticket) {
 // the signature: a bare false is what let 'jaira create' choose the file mode in
 // silence, so that seventeen tickets were written to disk and no command said
 // so. The caller prints this.
-func fileOnRefOnly(t *ticket.Ticket) (onRefOnly bool, why error) {
+func fileOnRefOnly(y *refsync.Syncer, t *ticket.Ticket) (onRefOnly bool, why error) {
 	if t == nil {
 		return false, nil
 	}
-	if err := refs.Usable(); err != nil {
+	if err := y.Usable(); err != nil {
 		return false, err
 	}
-	reports, err := refs.Flush()
+	reports, err := y.Flush()
 	if err != nil {
 		return false, err
 	}
@@ -115,6 +116,17 @@ func fileOnRefOnly(t *ticket.Ticket) (onRefOnly bool, why error) {
 			return false, err
 		}
 		return true, nil
+	}
+	// Another flush of this board may have taken it along: two tickets created at
+	// once, and the first to send sends both. Then the ref says what the file says.
+	file, err := os.ReadFile(t.Path)
+	if err != nil {
+		return false, err
+	}
+	if _, waits := y.Pending(t.ID); !waits {
+		if sent, _, err := y.Repo.Read(t.ID); err == nil && bytes.Equal(sent, file) {
+			return true, os.Remove(t.Path)
+		}
 	}
 	return false, errors.New("nothing was queued for this ticket")
 }
@@ -141,7 +153,7 @@ func putOnRef(t *ticket.Ticket) (onRefOnly bool, why error) {
 	if err := refs.Record(t.ID, content); err != nil {
 		return false, err
 	}
-	return fileOnRefOnly(t)
+	return fileOnRefOnly(refs, t)
 }
 
 // noRefReason renders why a ticket is not on a ref as the line a person can act

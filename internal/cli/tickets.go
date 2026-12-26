@@ -262,196 +262,21 @@ follows is on another one.`,
 			if title == "" {
 				title = strings.Join(args, " ")
 			}
-			tplBody, tplFields, tplLists, hasTemplate := templateBody(s, title)
-			// A template may name the board. Taken here rather than with its
-			// other fields, because the board decides which lanes there are.
-			if !cmd.Flags().Changed("board") && body == "" {
-				board = tplFields[ticket.FieldBoard]
-			}
-			delete(tplFields, ticket.FieldBoard)
-			lanes, err := boardLanes(s, board)
+			c, err := makeTicket(s, peopleList(), newTicket{
+				Title: title, Goal: goalV, Context: contextV, Assignee: assignee, Mine: mine,
+				Lane: laneID, Board: board, BoardGiven: cmd.Flags().Changed("board"), Tier: tier, Body: body,
+				Follows: follows, Parent: parent, DoD: dods, BlockedBy: blockedBy, Related: related, Tags: tags,
+			}, time.Now())
 			if err != nil {
 				return err
 			}
-			board, _ = lane.NormalizeBoard(board)
-			target := laneID
-			if target == "" {
-				target = lanes.NewTicketLane()
-			}
-			if _, ok := lanes.Get(target); !ok {
-				return fail(ExitUsage, "no_such_lane", "no lane %q is installed; available: %s", target, strings.Join(lanes.IDs(), ", "))
-			}
-
-			// A follows: link is only worth writing if it resolves: a dead
-			// reference is worse than none, because it looks like a trail exists.
-			// Load accepts an unambiguous prefix, so a handle works here, and it
-			// is normalised to the full id so the link matches on both sides.
-			followsID, fromBranch := "", ""
-			switch strings.TrimSpace(follows) {
-			case followsNone:
-			case "":
-				followsID, fromBranch = branchTicket(s)
-			default:
-				src, err := s.Load(follows)
-				if err != nil {
-					return err
-				}
-				followsID = src.ID
-			}
-			// Same rule for parent and related: a link is worth writing only
-			// once it resolves, and it is stored as the full id so both sides
-			// match however it was typed.
-			// Resolved through the same path 'jaira set' uses, which reaches
-			// past the board: a finished epic is in the logbook, and being
-			// unable to file a child under it there would make the parent
-			// link useless exactly when the work grows.
-			parentID := ""
-			if strings.TrimSpace(parent) != "" {
-				full, err := resolveRef(s, parent)
-				if err != nil {
-					return err
-				}
-				parentID = full
-			}
-			// blocked-by is resolved like every other link: a handle stored
-			// as typed matched nothing and blocked forever.
-			blockerIDs := make([]string, 0, len(blockedBy))
-			for _, ref := range blockedBy {
-				if strings.TrimSpace(ref) == "" {
-					continue
-				}
-				full, err := resolveBlocker(s, ref)
-				if err != nil {
-					return err
-				}
-				blockerIDs = append(blockerIDs, full)
-			}
-			relatedIDs := make([]string, 0, len(related))
-			for _, ref := range related {
-				if strings.TrimSpace(ref) == "" {
-					continue
-				}
-				full, err := resolveRef(s, ref)
-				if err != nil {
-					return err
-				}
-				relatedIDs = append(relatedIDs, full)
-			}
-
-			now := time.Now()
-			me := identity()
-			// A captured ticket belongs to nobody: capturing and claiming are two
-			// acts, and the claim happens when someone pulls the ticket into work
-			// (the move assigns the mover, see the move command). A board template
-			// naming an assignee is an explicit choice and still wins here, as
-			// does an explicit --assignee.
-			if assignee == "" {
-				if v, ok := tplFields[ticket.FieldAssignee]; ok && strings.TrimSpace(v) != "" {
-					assignee = v
-				}
-			}
-			// --mine is the opt-in, and it stays an opt-in: it says "I am taking
-			// this one", which is a claim, and a claim is exactly what capture is
-			// not. An explicit --assignee still wins, since naming someone is
-			// more specific than naming yourself.
-			if assignee == "" && mine {
-				assignee = me
-			}
-			// A person is stored under their jaira name, whichever of their
-			// names the caller typed, so the file says what the board shows.
-			assignee = peopleList().Canonical(assignee)
-
-			// The frontmatter field is one string and the body checklist is the
-			// list: core/gate reads DoDItems when there are any and only falls
-			// back to the scalar when there are none (core/gate/gate.go,
-			// fieldFilled). So the first criterion goes in the field to keep a
-			// one-line summary where every reader of the frontmatter looks, and
-			// every criterion goes in the checklist, which is what the gate
-			// actually counts. No new field, no list frontmatter.
-			dod := ""
-			if len(dods) > 0 {
-				dod = dods[0]
-			}
-			fields := map[string]string{
-				ticket.FieldID:        ticket.NewID(now),
-				ticket.FieldTitle:     title,
-				ticket.FieldStatus:    target,
-				ticket.FieldCreator:   me,
-				ticket.FieldAssignee:  assignee,
-				ticket.FieldGoal:      goalV,
-				ticket.FieldContext:   contextV,
-				ticket.FieldDoD:       dod,
-				ticket.FieldFollows:   followsID,
-				ticket.FieldParent:    parentID,
-				ticket.FieldModelTier: tier,
-				ticket.FieldCreatedAt: ticket.FormatTime(now),
-				ticket.FieldUpdatedAt: ticket.FormatTime(now),
-			}
-			// Today's board writes no board: line, so a ticket created on it
-			// is the same file it always was.
-			if board != "" {
-				fields[ticket.FieldBoard] = board
-			}
-			// Tags are normalized before they are written, so the board never
-			// carries "UI" and "ui" as two subjects, and registered before the
-			// ticket exists — a name typed here is a name the vocabulary now has,
-			// exactly as if 'jaira tag' had been used.
-			tagNames, tagNotes, err := normalizeTags(tags)
-			if err != nil {
-				return err
-			}
-			lists := map[string][]string{
-				ticket.FieldBlockedBy: blockerIDs,
-				ticket.FieldTags:      tagNames,
-				ticket.FieldRelated:   relatedIDs,
-				ticket.FieldCommits:   nil,
-			}
-			// `ready` is a derived convenience recording whether the promotion
-			// gate is satisfied, so the board can render without re-deriving. It
-			// is written up front to keep field order canonical; the gate itself
-			// remains the authority on every move.
-			// Readiness is recomputed from the written file below; this initial
-			// value only avoids an extra write for the common fully-specified case.
-			fields[ticket.FieldReady] = fmt.Sprintf("%t",
-				goalV != "" && dod != "" && contextV != "" && assignee != "")
-
-			// A new ticket is born with the section headings a human will fill in.
-			// The definition of done is a checklist rather than a sentence because
-			// that is how acceptance criteria are actually written — and because a
-			// ticked box is a human act, which is what lets the terminal lane
-			// require evidence a model cannot manufacture.
-			if body == "" {
-				if hasTemplate {
-					body = tplBody
-					for k, v := range tplFields {
-						// An explicit flag always beats a template default.
-						if cur, set := fields[k]; !set || strings.TrimSpace(cur) == "" {
-							fields[k] = v
-						}
-					}
-					for k, v := range tplLists {
-						if _, set := lists[k]; !set {
-							lists[k] = v
-						}
-					}
-				} else {
-					db, _ := lane.LoadDefaultBoard()
-					body = ticket.NewBody(title, dods, lane.ResolveOptions(lanes, db))
-				}
-			}
-			t, err := gate.Create(s, lanes, fields, lists, body)
-			if err != nil {
-				return createRefused(err)
-			}
-			added, _, err := registerTags(s, tagNames, -1)
-			if err != nil {
-				return err
-			}
+			t, lanes, target, board := c.Ticket, c.Lanes, c.Target, c.Board
+			followsID, fromBranch, tagNotes, added := c.FollowsID, c.FromBranch, c.TagNotes, c.TagsNew
 			// On a board with a remote the ticket travels on its ref and the
 			// file stays away until somebody pulls it into work. See
 			// fileOnRefOnly for why.
-			onRefOnly, why := fileOnRefOnly(t)
-			firePlugins("create", s, t, "", lanes)
+			onRefOnly, why := fileOnRefOnly(refs, t)
+			firePlugins("create", s, t, "", lanes, shownName)
 			targetLane, _ := lanes.Get(target)
 			skipped, emptyInputs := skippedByCreate(lanes, t, targetLane)
 			// On stderr, so an agent reading --json is told as well.
@@ -940,7 +765,7 @@ there are as notes_total.`,
 				return nil
 			}
 			if g.jsonOut {
-				return emit(cmd.OutOrStdout(), showJSON(t, env.Lanes, path))
+				return emit(cmd.OutOrStdout(), showJSON(t, env.Lanes, path, shownName))
 			}
 			if where := filedAway(t, path); where != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "off the board: %s\n", where)
@@ -957,8 +782,8 @@ there are as notes_total.`,
 
 // showJSON is what 'show --json' prints for t, loaded from path: the ticket,
 // its body, and where it lives. A plugin's event gets the same object.
-func showJSON(t *ticket.Ticket, lanes *lane.Set, path string) map[string]any {
-	j := ticketJSON(t, lanes)
+func showJSON(t *ticket.Ticket, lanes *lane.Set, path string, name func(string) string) map[string]any {
+	j := ticketJSONAs(t, lanes, name)
 	j["body"] = t.Body
 	j["path"] = path
 	j["filed_away"] = filedAway(t, path)
@@ -1197,7 +1022,6 @@ its end. Review fields keep their history across loop rounds that way.`,
 			}
 			id := args[0]
 			assignments := args[1:]
-			listFields := map[string]bool{ticket.FieldBlockedBy: true, ticket.FieldCommits: true, ticket.FieldTags: true, ticket.FieldRelated: true}
 
 			// A ticket in a lane this installation does not have is read-only, and
 			// that has to hold for every mutation path. Enforcing it only in `move`
@@ -1215,164 +1039,20 @@ its end. Review fields keep their history across loop rounds that way.`,
 				}
 			}
 			if !changesBoard {
-				lanes, err := boardLanes(s, cur.Board)
-				if err != nil {
+				if _, err := writableLanes(s, cur); err != nil {
 					return err
-				}
-				if _, known := lanes.Get(cur.Status); !known && cur.Status != "" {
-					return &codedError{
-						code:   ExitValidation,
-						reason: "unknown_lane",
-						message: fmt.Sprintf(
-							"%s sits in unrecognized lane %q and is read-only; install that lane file first",
-							ticket.Handle(cur.ID), cur.Status),
-					}
 				}
 			}
 
 			// landed says where a board change put a ticket whose lane the new
 			// board does not have; empty when its lane came along.
 			landed := ""
-			reviewWritten := false
-			t, err := s.Mutate(id, func(t *ticket.Ticket) error {
-				for _, a := range assignments {
-					k, v, ok := strings.Cut(a, "=")
-					if !ok {
-						return fail(ExitUsage, "usage", "expected field=value, got %q", a)
-					}
-					k = strings.TrimSpace(k)
-					if k == ticket.FieldID {
-						return fail(ExitUsage, "immutable", "id cannot be changed")
-					}
-					if k == ticket.FieldStatus {
-						return fail(ExitUsage, "use_move", "use 'jaira move' to change the lane, so gates are applied")
-					}
-					// An approval is a person's exit from a lane, written by
-					// the move that makes it: one typed here would be no
-					// approval at all.
-					if k == ticket.FieldApproved {
-						return fail(ExitUsage, "approved_by_move",
-							"approved is written when a person moves the ticket out of a requires-human-exit lane; it cannot be set")
-					}
-					if listFields[k] {
-						var items []string
-						for _, p := range strings.Split(v, ",") {
-							if p = strings.TrimSpace(p); p == "" {
-								continue
-							}
-							if k == ticket.FieldBlockedBy {
-								full, rerr := resolveBlocker(s, p)
-								if rerr != nil {
-									return rerr
-								}
-								p = full
-							} else if linkFields[k] {
-								full, rerr := resolveRef(s, p)
-								if rerr != nil {
-									return rerr
-								}
-								p = full
-							}
-							items = append(items, p)
-						}
-						if appendVal {
-							if old, err := t.Doc().List(k); err == nil && len(old) > 0 {
-								items = append(append([]string{}, old...), items...)
-							}
-						}
-						if err := t.Doc().SetList(k, items); err != nil {
-							return err
-						}
-						continue
-					}
-					if linkFields[k] && strings.TrimSpace(v) != "" {
-						full, rerr := resolveRef(s, v)
-						if rerr != nil {
-							return rerr
-						}
-						v = full
-					}
-					if appendVal {
-						if old, _, oldErr := t.Doc().Scalar(k); oldErr == nil && strings.TrimSpace(old) != "" {
-							v = old + "\n" + v
-						}
-					}
-					// board is checked against the disk, and a ticket whose
-					// lane the new board lacks is put in that board's first
-					// lane: a ticket in a lane its board does not have is
-					// read-only, and nothing could move it out again.
-					if k == ticket.FieldBoard {
-						board, err := lane.NormalizeBoard(v)
-						if err != nil {
-							return fail(ExitUsage, "usage", "%v", err)
-						}
-						lanes, err := boardLanes(s, board)
-						if err != nil {
-							return err
-						}
-						if _, ok := lanes.Get(t.Status); !ok && len(lanes.Lanes) > 0 {
-							landed = lanes.Lanes[0].ID
-							if err := t.Doc().SetScalar(ticket.FieldStatus, landed); err != nil {
-								return err
-							}
-						}
-						v = board
-					}
-					// mode is the one scalar with a closed set of values, and
-					// it is checked here — after --append has folded in what
-					// was already there — so that no path can store a value
-					// the worker will not recognise. A typo stored silently is
-					// worse than no mode at all: the person believes a human
-					// is asked before each increment while the worker,
-					// comparing against exactly one word, commits as usual.
-					if k == ticket.FieldMode {
-						canon, ok := ticket.CanonicalMode(v)
-						if !ok {
-							return fail(ExitUsage, "bad_mode",
-								"mode is %q or empty, got %q", ticket.ModeConversational, v)
-						}
-						v = canon
-					}
-					// stop-after-fix is read as exactly "true"; checked for
-					// the same reason as mode above.
-					// a person is stored under their jaira name, as create does.
-					if k == ticket.FieldAssignee {
-						v = peopleList().Canonical(v)
-					}
-					if k == ticket.FieldStopAfterFix {
-						canon, ok := ticket.CanonicalStopAfterFix(v)
-						if !ok {
-							return fail(ExitUsage, "bad_stop_after_fix",
-								"stop-after-fix is true, false or empty, got %q", v)
-						}
-						v = canon
-					}
-					if err := t.Doc().SetScalar(k, v); err != nil {
-						return err
-					}
-					// A verdict says which round it judged, so a reader can
-					// tell it from one a later round left standing.
-					if k == ticket.FieldReviewVerdict && strings.TrimSpace(v) != "" {
-						if err := t.Doc().SetRaw(ticket.FieldReviewRound, strconv.Itoa(ticket.CurrentRound(t))); err != nil {
-							return err
-						}
-					}
-					if k == ticket.FieldReviewVerdict || k == ticket.FieldReviewGaps {
-						reviewWritten = true
-					}
-				}
-				if reviewWritten {
-					return keepVerdictGaps(t)
-				}
-				return nil
-			})
+			t, err := s.Mutate(id, fieldChange(s, peopleList(), assignments, appendVal, &landed))
 			if err != nil {
 				return err
 			}
 			// Keep the derived readiness flag honest after any edit.
-			t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
-				return ticket.SetReady(t.Doc(), gate.Ready(t))
-			})
+			t, err = s.Mutate(t.ID, refreshReady)
 			if err != nil {
 				return err
 			}
@@ -1380,11 +1060,11 @@ its end. Review fields keep their history across loop rounds that way.`,
 			if err != nil {
 				return err
 			}
-			firePlugins("set", s, t, "", env.Lanes)
+			firePlugins("set", s, t, "", env.Lanes, shownName)
 			// A board change that put the ticket into another lane is a move
 			// as well, and a plugin mirroring lanes has to hear it as one.
 			if landed != "" {
-				firePlugins("move", s, t, cur.Status, env.Lanes)
+				firePlugins("move", s, t, cur.Status, env.Lanes, shownName)
 			}
 			if g.jsonOut {
 				j := ticketJSON(t, env.Lanes)

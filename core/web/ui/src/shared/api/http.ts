@@ -2,12 +2,15 @@
 // an error answers {"error": "..."} with a non-2xx status.
 // What 'jaira web' itself says no to: it did nothing. Any other failure may have
 // come after it did.
-// kind names the refusal where there are short words for it.
+// kind names the refusal where there are short words for it; missing are the
+// fields a form was sent without.
 export class Refused extends Error {
   readonly kind?: string;
-  constructor(message: string, kind?: string) {
+  readonly missing: string[];
+  constructor(message: string, kind?: string, missing: string[] = []) {
     super(message);
     this.kind = kind;
+    this.missing = missing;
   }
 }
 
@@ -18,7 +21,7 @@ export async function requestAny<T>(path: string, init?: RequestInit): Promise<T
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (body.error !== undefined) throw new Refused(body.error, body.kind || undefined);
+    if (body.error !== undefined) throw new Refused(body.error, body.kind || undefined, body.missing);
     throw new Error(`${res.status} ${res.statusText}`);
   }
   return body as T;

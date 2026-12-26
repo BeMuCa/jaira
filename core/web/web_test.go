@@ -69,6 +69,15 @@ func (f *fakeSource) SetEpic(name string, edit EpicEdit) error {
 	f.assigned = append(f.assigned, "="+name+"/"+*edit.Title)
 	return nil
 }
+func (f *fakeSource) Form() (Form, error) { return Form{}, f.err }
+func (f *fakeSource) CreateTicket(n NewTicket) (Created, error) {
+	f.assigned = append(f.assigned, fmt.Sprintf("ticket:%+v", n))
+	return Created{ID: "N", Handle: "N", Local: true}, f.err
+}
+func (f *fakeSource) SetAssignee(id, assignee, was string) error {
+	f.assigned = append(f.assigned, was+">"+assignee+"@"+id)
+	return f.err
+}
 func (f *fakeSource) Open() (OpenTickets, error) { return f.open, f.err }
 func (f *fakeSource) Lanes() ([]Lane, error)     { return nil, f.err }
 func (f *fakeSource) Waiting() (Waiting, error)  { return Waiting{Me: "ada"}, f.err }
@@ -405,6 +414,8 @@ func TestAllowHostReadsAndNeverWrites(t *testing.T) {
 		{"write, loopback origin", phone, "POST", "/api/epics/login/tickets", phone, []string{"Origin", "http://127.0.0.1:7420"}, 403},
 		{"delete", phone, "DELETE", "/api/epics/login/tickets/B", phone, nil, 403},
 		{"patch", phone, "PATCH", "/api/epics/login", phone, nil, 403},
+		{"a new ticket", phone, "POST", "/api/tickets", phone, []string{"Origin", "https://" + phone}, 403},
+		{"an assignee", phone, "PATCH", "/api/tickets/A", phone, []string{"Origin", "https://" + phone}, 403},
 		{"write through a proxy that rewrites Host", phone, "POST", "/api/epics/login/tickets", "127.0.0.1:7420", forwarded, 403},
 		{"read through such a proxy", phone, "GET", "/api/waiting", "127.0.0.1:7420", forwarded, 200},
 		{"local write stays, flag set", phone, "POST", "/api/epics/login/tickets", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 200},

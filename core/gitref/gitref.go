@@ -91,6 +91,11 @@ var (
 	// for.
 	ErrOffline = errors.New("gitref: the remote is unreachable")
 
+	// ErrDenied means the remote answered a push with no: this person may read
+	// it and not write. Only a push says so. Where a fetch is denied nothing
+	// works, and that stays ErrOffline.
+	ErrDenied = errors.New("gitref: the remote does not let you write")
+
 	// ErrNoRef means the ticket has no ref yet.
 	ErrNoRef = errors.New("gitref: no ref for this ticket")
 
@@ -1058,9 +1063,33 @@ func (r *Repo) pushRefspec(ref, refspec, lease string) error {
 		if errors.Is(err, ErrNoGit) {
 			return err
 		}
+		if why := denied(errb); why != "" {
+			return fmt.Errorf("%w: %s", ErrDenied, why)
+		}
 		return classify(errb, err)
 	}
 	return nil
+}
+
+// denied is the line in which a host refused the push for want of write access,
+// "" when there is none. Git ends such an output with "unable to access" or
+// "could not read from remote", the words it has for a dead network too.
+func denied(stderr string) string {
+	for _, line := range strings.Split(stderr, "\n") {
+		line = strings.TrimSpace(line)
+		s := strings.ToLower(line)
+		// Only where the host or git speaks: a repository's own name may hold
+		// any of these words, and git prints that beside a lost race.
+		if !strings.HasPrefix(s, "remote:") && !strings.HasPrefix(s, "error:") && !strings.HasPrefix(s, "fatal:") {
+			continue
+		}
+		for _, sign := range []string{"permission to ", "returned error: 403", "not allowed to push", "write access", "marked as read only"} {
+			if strings.Contains(s, sign) {
+				return strings.TrimSpace(strings.TrimPrefix(line, "remote:"))
+			}
+		}
+	}
+	return ""
 }
 
 // classify separates losing a race from having no network, because the two need

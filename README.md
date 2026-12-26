@@ -64,7 +64,8 @@ mixes committed content with scratch state.
 - **Epics and `jaira web`.** `jaira epic create`, `add`, `ls` and `show` group
   tickets into features and count done X of Y, follow-ups included. `jaira web`
   opens a page on 127.0.0.1: see every open ticket in the column of its lane, or
-  drag tickets onto epics; click one to read its goal, context, definition of done and notes. Epics need a repository with a
+  drag tickets onto epics; click one to read its goal, context, definition of done and notes, or to
+  change its assignee; write a new one in a form. Epics need a repository with a
   remote. It starts in any folder and shows every project jaira knows, one at a
   time: the switcher in the bar on the left (on a phone at the top) says how much waits for you in each. Its page
   `/waiting` is made for a phone: the tickets of every board that wait for you, with the cockpit's light and the review's notes.
@@ -1129,7 +1130,7 @@ grows by one with every send-back (parking in blocked does not count);
 ```
 jaira                      open the home screen: your boards, and what each needs
 jaira board                open the board here directly
-jaira web                  the page in the browser, for every project jaira knows: sort tickets into epics, read a ticket and its notes; /waiting: what waits for you
+jaira web                  the page in the browser, for every project jaira knows: sort tickets into epics, read a ticket and its notes, write one and assign it; /waiting: what waits for you
 jaira web phone add        let a phone decide on /waiting (Face ID) in every project; ls and rm list and remove phones
 jaira queue                which heavy commands run on this machine, what they take and who waits; queue run --as <kind> <command> joins the line
 jaira pr [<branch>]        where the branch's pull request stands (threads, CI, reviews); --watch follows it line by line

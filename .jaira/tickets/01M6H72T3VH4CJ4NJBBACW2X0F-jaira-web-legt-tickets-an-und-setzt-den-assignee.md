@@ -1,0 +1,82 @@
+---
+id: 01M6H72T3VH4CJ4NJBBACW2X0F
+title: jaira web legt Tickets an und setzt den Assignee
+status: critique
+ready: true
+creator: berkc
+assignee: "Sascha"
+goal: "Ein PM legt im Browser ein vollstaendiges Ticket an und weist es einem Entwickler zu, ohne Terminal."
+context: |-
+  Was heute fehlt: im Browser kann man Tickets nur lesen ('Nothing is edited there', internal/cli/web.go). Anlegen und Zuweisen geht nur mit 'jaira create' / 'jaira assign' im Terminal.
+  Teil der Aufteilung von CMN1YT (jaira web als Zentrale fuer PMs = Leute ohne Claude und ohne CLI); dort stehen Brainstorm und Antworten des Maintainers.
+  Bekannt: ein Ticket reist auf seinem Ref refs/jaira/tickets/*; 'jaira fetch' meldet dem Entwickler ein neu zugewiesenes Ticket schon per Desktop-Benachrichtigung (docs/COMMANDS.md). Der Web-Weg muss genau denselben Code wie die CLI benutzen, keinen zweiten.
+  Bekannt: ein fehlgeschlagener Push bleibt in der Warteschlange von jaira web und geht mit der naechsten Aenderung raus.
+  Bekannt: Assignee-Namen kommen aus DVPAPE (fester jaira-Name pro Person); ohne DVPAPE zeigt die Auswahl doppelte Namen derselben Person.
+  Offen in CMN1YT, nicht hier: ob der PM auch Lanes bewegen darf. Dieses Ticket bewegt keine Lane.
+definition-of-done: "Tab 'Schreiben': Formular mit Titel, Ziel, Kontext, DoD-Punkten (mehrere), Tags (Auswahl aus 'jaira tags') und Assignee (Auswahl aus bekannten Namen); fehlt Ziel, Kontext, DoD oder Assignee, nennt die Seite das fehlende Feld; Test"
+tags:
+  - web
+blocked-by:
+  - 01M67K6X23DJ7TDVQ6DVDVPAPE
+related:
+  - 01M6H72R30DJETQF6HNJV9S8RN
+follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
+commits: []
+created-at: 2026-11-03T17:25:03Z
+updated-at: 2026-12-26T14:02:30Z
+updated-by: Sascha
+claimed-by: NVV6MG-2356841
+claimed-at: 2026-12-26T13:36:14Z
+outcome-what: "jaira web: tab New ticket writes a complete ticket, and an opened ticket's assignee can be changed; both run the functions 'jaira create' and 'jaira set' run (makeTicket, fieldChange). A push denied for want of write access is reported as that."
+outcome-why: A PM without a terminal could read the board but neither file a ticket nor give one to a developer.
+outcome-resolves: A complete ticket is created and assigned in the browser; a refused push is shown and the ticket stays here until it can be sent.
+executed-by: opus-5-6 medium
+---
+
+# jaira web legt Tickets an und setzt den Assignee
+
+## Definition of Done
+
+- [x] Tab 'Schreiben': Formular mit Titel, Ziel, Kontext, DoD-Punkten (mehrere), Tags (Auswahl aus 'jaira tags') und Assignee (Auswahl aus bekannten Namen); fehlt Ziel, Kontext, DoD oder Assignee, nennt die Seite das fehlende Feld; Test
+  proof: core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte; TestANewTicketNamesEveryFieldItMisses (core/web/write_test.go), TestTheFormOffersEachPersonAndTagOnce (internal/cli/web_write_test.go)
+- [x] Das angelegte Ticket ist Byte fuer Byte gleich aufgebaut wie eines aus 'jaira create' mit denselben Werten; Test vergleicht beide
+  proof: makeTicket in internal/cli/create.go, called by 'jaira create' and the page; TestATicketFromThePageIsTheOneTheCommandWrites
+- [x] In der Ticket-Ansicht laesst sich der Assignee aendern; geschrieben ueber denselben Pfad wie die CLI; Test
+  proof: fieldChange in internal/cli/setfields.go, called by 'jaira set' and SetAssignee in internal/cli/web_write.go; TestThePageSetsTheAssignee
+- [x] Wird der Push abgelehnt (z.B. nur Leserecht), zeigt die Seite das lesbar an und das Ticket geht nicht verloren; Test mit einem Remote, das Push verweigert
+  proof: TestARefusedPushKeepsTheNewTicket, TestAnAssigneeThatCannotBeWrittenSaysSo (remote with a refusing pre-receive hook); TestDenied (core/gitref); browser: new-refused-*.png
+- [x] jaira web --help, docs/COMMANDS.md, eine Zeile in core/release/notes/<ID>.md
+  proof: internal/cli/web.go (Long), docs/COMMANDS.md row 'jaira web', core/release/notes/CW2X0F.md
+- [x] Bad input and rules, each with a test: several fields missing at once, a line break in title or DoD item, a lane that takes no new tickets, a ticket that is only on its ref, one whose assignee somebody changed meanwhile, a filed one, a request through --allow-host (refused, and the form says why)
+  proof: TestANewTicketNamesEveryFieldItMisses, TestThePageKeepsTheRuleForNewTickets, TestThePageSetsTheAssignee, TestAllowHostReadsAndNeverWrites, TestTheFormSaysWhereItOnlyReads
+- [ ] seen by a person: in jaira web, Board > New ticket: write a ticket and assign it, then change the assignee in the opened ticket; on the phone the form says it only reads
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] createTicket and the field change of 'jaira set' become functions the page can call; CLI output unchanged
+- [x] refsync: Rewrite, a change to a ticket that is only on its ref; gitref: a denied push is not 'offline'
+- [x] core/web: GET /api/form, POST /api/tickets, PATCH assignee; internal/cli source; tests
+- [x] UI: tab New ticket, assignee choice in the opened ticket
+- [x] help, COMMANDS.md, README, PHONE.md, release note, dist
+- [x] browser run at 390 and 1440 px, light and dark
+
+## Progress
+- **2026-12-26 13:35 · Sascha** — Sascha took this ticket over from Berk
+- **2026-12-26 13:35 · Sascha** — Alex 2026-12-26: wir uebernehmen CW2X0F von Berk, es gab noch keinen Code. Der Branch feat/cw2x0f zweigt von feat/v9s8rn ab (V9S8RN, in signoff, noch nicht in master); dessen PR kommt zuerst.
+Aussehen: der Grundrahmen und die Seite Board aus V9S8RN. Vorlage fuer die Logik: PR #290, features/create-ticket (git fetch upstream pull/290/head), nach dem Lesen uebernehmen und Kinan als Quelle nennen.
+Regel aus unserem Kommentar in #290: ein neues Ticket entsteht nur in Lanes, die neue Tickets annehmen (takes_new), ohne Umweg ueber die API. Anlegen geht ueber denselben Weg wie die CLI.
+Offen und als Frage zu stellen, falls noetig: wer vom Handy aus anlegen darf, denn heute ist die Seite dort nur zum Lesen und Entscheidungen werden unterschrieben.
+Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur die betroffenen Tests.
+- **2026-12-26 13:36 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
+- **2026-12-26 13:39 · Sascha** — decisions (worker, none left for the person): 1. The phone stays read-only: --allow-host refuses every unsigned write already, creating there would need a signed kind of its own; the form says so there. 2. The lane is not a choice in the form: a ticket goes where 'jaira create' puts it (NewTicketLane), through gate.Create, so takes_new holds. 3. It goes on today's board and follows nothing: the branch the checkout happens to be on says nothing about what a PM writes. 4. All four fields goal, context, DoD, assignee are required on the page, unlike in the CLI. 5. Tab label 'New ticket' (#new), English like the rest of the page. 6. Most tickets have no file, only a ref, and 'jaira set' refuses those: the page writes the ref with the same change function, fetch first and under a lease, as release and reject do. 7. PR #290 (Kinan) read: its split into one create function shared by CLI and page is taken over, its two-step draft form is not.
+- **2026-12-26 13:41 · Sascha** — blocked-by V9S8RN became related: the teamlead's note of 2026-12-26 starts this ticket on top of its branch, while it is in signoff. The order of the pull requests stays: V9S8RN first.
+- **2026-12-26 14:01 · Sascha** — Found while building: two tickets created at once went out with one push, and the second was reported unsent and kept its file; fixed in fileOnRefOnly, so two parallel 'jaira create' have it too (TestTicketsCreatedAtOnceAreAllSent). A push denied for want of write access was classified as 'remote unreachable'; it is ErrDenied now. Known limits: a typed form is gone on a page reload or a change of project; no choice of board in the form; somebody the board has never seen has to be named once with 'jaira people alias' before they can be chosen. Screenshots: ~/.claude/acceptance/jaira/feat-cw2x0f/*.png, browser script ~/.cache/jaira-cw2x0f/chk/write.mjs.
+- **2026-12-26 14:01 · Sascha** — waiting: affected tests of internal/cli and core/web in the heavy queue (background run of this worker) since 14:01
+- **2026-12-26 14:02 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
