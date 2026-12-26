@@ -25,7 +25,9 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T12:17:58Z
+updated-at: 2026-12-26T12:21:37Z
+assignee: Sascha
+updated-by: Sascha
 ---
 
 # jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref
