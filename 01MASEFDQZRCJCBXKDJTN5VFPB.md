@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:11:56Z
+updated-at: 2026-12-26T16:12:28Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -30,6 +30,7 @@ executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "none removed; searched for a storage, media-query or toggle helper in core/web/ui/src: there is none to reuse. The card list of both views is one snippet"
 test-verdict: "pass: affected tests green (internal/cli web and docs, core/web, release, wintrap, role; npm 147), rebuilt dist identical, whole suite: not run yet; DoD 1-5 verified in the tree and in a browser at 390 and 430 px, light and dark, and 1440 px, with 300 tickets; refused storage, rubbish and a lane gone from the board do no harm; two tabs: last tap wins, only the open lanes are at stake. DoD 6 (iPhone) left for the person"
+hunt-verdict: "fail: a lane folded under one search hides the matches of the next, against the help text; the help text names the choice as per project, it is for all"
 ---
 
 # jaira web: am Handy zwischen Wischen und Akkordeon umschalten
