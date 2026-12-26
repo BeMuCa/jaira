@@ -314,7 +314,7 @@ func TestRemoveIgnoreLeavesAnUnanchoredLineAPersonWrote(t *testing.T) {
 
 // A file that exists but cannot be read is never replaced by "the entry
 // alone": every writer that appends (AddIgnore into info/exclude or the
-// .gitignore fallback, MoveIgnore, AddLanesIgnore) fails instead, and the
+// .gitignore fallback, MoveIgnore, AddMilestonesIgnore) fails instead, and the
 // file keeps every byte.
 func TestAppendEntryNeverOverwritesAFileItCannotRead(t *testing.T) {
 	if runtime.GOOS == "windows" {

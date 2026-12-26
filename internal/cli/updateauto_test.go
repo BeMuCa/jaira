@@ -366,8 +366,8 @@ func TestSkippedNamedBoardLaneIsNotOfferedLanesUse(t *testing.T) {
 
 	out, _ := runUpdate(t, st.dir, "--lanes", "--dry-run")
 	setup := setupOutput(out)
-	if !hasLine(setup, "skipped "+video+" (edited here; a lane of board video is replaced by hand)") {
-		t.Errorf("the named board's lane is not named with the by-hand hint:\n%s", out)
+	if !hasLine(setup, "skipped "+video+" (lane testing of board video was edited here") {
+		t.Errorf("the named board's lane is not named with its board:\n%s", out)
 	}
 	for _, l := range strings.Split(setup, "\n") {
 		if strings.HasPrefix(l, "skipped "+video) && strings.Contains(l, "lanes use") {

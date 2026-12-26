@@ -5,13 +5,9 @@
   let { sync }: { sync: SyncState } = $props();
 </script>
 
-<div class="sync">
+<div class="text-muted-foreground flex flex-wrap items-center gap-x-3 text-sm">
   <span>Last sync: {clock(sync.last_fetch)}</span>
-  {#if sync.fetch_error}<span class="err" title={sync.fetch_error}>fetch failed</span>{/if}
-  {#if sync.push_error}<span class="err" title={sync.push_error}>push failed — queued, retried on the next change</span>{/if}
+  {#if sync.fetch_error}<span class="text-destructive" title={sync.fetch_error}>fetch failed</span>{/if}
+  {#if sync.push_error}<span class="text-destructive" title={sync.push_error}>push failed — queued, retried on the next change</span>{/if}
+  {#each sync.refused ?? [] as line}<span class="text-destructive whitespace-pre-line">{line}</span>{/each}
 </div>
-
-<style>
-  .sync { display: flex; gap: 0.75rem; align-items: center; font-size: 0.85rem; color: var(--muted); }
-  .err { color: var(--error); }
-</style>
