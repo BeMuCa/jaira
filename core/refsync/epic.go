@@ -75,6 +75,19 @@ func (y *Syncer) RecordEpic(name string, content []byte) error {
 	return nil
 }
 
+// mergeEpics unites two unsent edits of one epic made in two outboxes of one
+// tree: newer's changes since its lease, put onto older. The result builds on
+// older's lease. With that state unreadable every member of both is kept.
+func (y *Syncer) mergeEpics(older, newer outbox.Entry) []byte {
+	var base []byte
+	if newer.Lease != "" {
+		if b, err := y.Repo.ReadEpicAt(newer.ID, newer.Lease); err == nil {
+			base = b
+		}
+	}
+	return epic.Merge(newer.ID, base, []byte(newer.Content), []byte(older.Content))
+}
+
 // rebaseAttempts bounds how often one flush re-merges an epic that keeps
 // losing. Each loss means somebody else wrote it in the meantime, so a few
 // rounds are plenty; beyond that the write goes back in the queue.
@@ -116,7 +129,10 @@ func (y *Syncer) rebaseEpic(r outbox.Result) outbox.Result {
 		_, err = y.Repo.WriteEpic(name, merged, lease)
 		switch {
 		case err == nil:
-			r.Outcome, r.Err = outbox.Sent, y.Box.DropEpic(name)
+			// Only the entry read above goes: an edit queued during the push
+			// was made on ours, not on the merge, and stays leased where it
+			// is, to lose the next push and be merged in turn.
+			r.Outcome, r.Err = outbox.Sent, y.Box.Settle(e)
 			return r
 		case errors.Is(err, gitref.ErrRaceLost):
 			// Somebody wrote it again between our read and our push: their
@@ -134,13 +150,9 @@ func (y *Syncer) rebaseEpic(r outbox.Result) outbox.Result {
 	// Not sent: queue what we have, leased on the ref it was merged onto, so
 	// the next command tries again and loses the race to every write it has
 	// not merged yet — not on the ref as it stands now, which after the fetch
-	// above may hold a write this text never saw. The box keeps the lease of
-	// an entry that is there, so the refused one goes first, and comes back
-	// if the merge cannot be queued.
-	if err := y.Box.DropEpic(name); err != nil {
-		r.Err = err
-	} else if err := y.Box.QueueEpic(name, ours, oursLease, y.Actor); err != nil {
-		_ = y.Box.QueueEpic(name, []byte(e.Content), e.Lease, e.By)
+	// above may hold a write this text never saw. It replaces only the entry
+	// read above: an edit queued since stays, and is merged on the next try.
+	if err := y.Box.Replace(e, ours, oursLease, y.Actor); err != nil {
 		r.Err = err
 	} else {
 		y.dirty = true

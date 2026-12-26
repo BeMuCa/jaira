@@ -5,11 +5,10 @@ import (
 	"github.com/BeMuCa/jaira/core/board"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"os"
-	"path/filepath"
-	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -19,8 +18,7 @@ func isShared(s *ticket.Store) bool {
 }
 
 func hasAttributes(s *ticket.Store) bool {
-	b, err := os.ReadFile(filepath.Join(s.Root, ticket.DirName, ".gitattributes"))
-	return err == nil && strings.Contains(string(b), "merge="+mergeDriverName)
+	return ticket.Shared(s.Root)
 }
 
 func newShareCmd() *cobra.Command {
@@ -40,6 +38,13 @@ where an older jaira put the entry), writes the .gitattributes that tells git
 to merge tickets field by field, and registers the merge driver for this
 clone. The tickets themselves are unchanged, so this is a decision you can
 reverse with --undo rather than a migration.
+
+The lanes go with the board: the files in .jaira/lanes/, their order and your
+edits to them, so a clone runs the lanes you run. Up to 0.7.0 share kept them
+out of git with a line in .gitignore. On a board shared back then, run 'jaira
+share' once more to publish them, in the clone whose lanes the team should
+have: a teammate's own lane files are replaced by them on the next pull, and
+'jaira update' there names those that are left over.
 
 You still have to commit. jaira does not commit on your behalf.`,
 		Args: noArgs(),
@@ -79,20 +84,28 @@ You still have to commit. jaira does not commit on your behalf.`,
 				if changed {
 					fmt.Fprintf(w, "Excluded .jaira/ in %s.\n", board.IgnoreFileName(s.Root))
 				}
-				fmt.Fprintf(w, "\nTickets already committed stay in history. To remove them:\n"+
+				fmt.Fprintf(w, "\nTickets and lane files already committed stay in history. To take them out of git:\n"+
 					"  git rm -r --cached .jaira && git commit -m \"make jaira board private\"\n")
 				// info/exclude belongs to this clone. A teammate who pulls that
 				// commit has no exclude entry of their own until jaira writes one.
 				fmt.Fprintf(w, "\nThe exclude entry is this clone's only. A teammate who keeps the board\n"+
 					"runs 'jaira update' once after pulling that commit, or their tickets\n"+
-					"show up as untracked files.\n")
+					"show up as untracked files. The pull also deletes the committed files, the\n"+
+					"lanes among them, from their clone: they copy .jaira/lanes/ away before it\n"+
+					"and back after it, or jaira sets up lanes anew.\n")
 				return nil
 			}
 
-			// The lanes line first: a .gitignore jaira cannot write stops share
+			// Loaded first: a board that has no lane files yet gets them here,
+			// or a clone would set up lanes of its own.
+			lanes, err := lane.Load(s.Root)
+			if err != nil {
+				return err
+			}
+			// .gitignore before the exclude: one jaira cannot write stops share
 			// while the board is still excluded, not halfway with the exclude
-			// gone and .jaira/lanes/ showing as untracked.
-			lanesIgnored, err := board.AddLanesIgnore(s.Root)
+			// gone.
+			lanesUnignored, err := board.RemoveLanesIgnore(s.Root)
 			if err != nil {
 				if board.Ignored(s.Root) {
 					return fmt.Errorf("the board stays private: %w", err)
@@ -118,35 +131,53 @@ You still have to commit. jaira does not commit on your behalf.`,
 			// RemoveIgnore takes out jaira's own entries only. A rule a person
 			// wrote, such as an unanchored .jaira/ in info/exclude that covers
 			// every board in the repository, stays, and keeps this one out of git.
-			ignoredBy, ignoreErr := board.GitIgnores(s.Root)
+			ignoredBy, ignoreErr := board.GitIgnores(s.Root, ".jaira/")
+			leftOut, lanesErr := lanesLeftOut(s.Root)
+			lanesGo := lanesErr == nil && len(leftOut) == 0
 
-			// A git that cannot answer is "unknown", never "not ignored":
-			// still_ignored is null then, and ignore_unknown says why.
+			// What cannot be told is "unknown", never "not ignored": the key
+			// is null then, and ignore_unknown says why.
 			var stillIgnored any = ignoredBy != ""
 			unknown := ""
 			if ignoreErr != nil {
 				stillIgnored, unknown = nil, ignoreErr.Error()
+			} else if lanesErr != nil {
+				unknown = lanesErr.Error()
 			}
 			if g.jsonOut {
 				return emit(w, map[string]any{
-					"shared": true, "unignored": unignored, "lanes_ignored": lanesIgnored,
+					"shared": true, "unignored": unignored, "lanes": lanes.IDs(),
+					"lanes_ignore_removed": lanesUnignored, "lanes_left_out": leftOut,
 					"milestones_ignored":    milestonesIgnored,
 					"gitattributes_written": attrs, "merge_driver_installed": installed,
 					"still_ignored": stillIgnored, "ignore_unknown": unknown,
 				})
 			}
-			if unknown != "" {
+			if ignoreErr != nil {
 				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: git could not say whether .jaira/ is still ignored (%s)\n", unknown)
 			}
 			if ignoredBy != "" {
 				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: a rule jaira did not write still ignores .jaira/ (%s); "+
 					"git will not see the tickets until you remove it by hand\n", ignoredBy)
+			} else if lanesErr != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: a clone may not get this project's lanes: %s\n", unknown)
+			} else if !lanesGo {
+				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: a clone will not run the lanes you run, these files stay out of git: %s\n",
+					leftOutByReason(s.Root, leftOut))
 			}
 			fmt.Fprintf(w, "The board is now part of the repository.\n")
 			if unignored {
 				fmt.Fprintf(w, "Stopped ignoring .jaira/.\n")
 			}
-			fmt.Fprintf(w, "This project's lane files stay private: %s is still ignored.\n", board.LanesIgnoreLine)
+			if lanesUnignored {
+				fmt.Fprintf(w, "Took %s out of .gitignore: an older jaira kept the lanes out of git there.\n", board.LanesIgnoreLine)
+			}
+			if lanesGo {
+				fmt.Fprintf(w, "This project's lanes go with the board: %d lane(s) in .jaira/lanes/, with their order and your edits.\n", len(lanes.Lanes))
+				if lanesUnignored {
+					fmt.Fprintf(w, "Publish them from the clone whose lanes the team should have: %s.\n", lanesReplaceNote)
+				}
+			}
 			fmt.Fprintf(w, "Milestone files stay out of git: %s is ignored, they travel on their refs.\n", board.MilestonesIgnoreLine)
 			if attrs {
 				fmt.Fprintf(w, "Wrote .jaira/.gitattributes so git merges tickets field by field.\n")
@@ -160,8 +191,12 @@ You still have to commit. jaira does not commit on your behalf.`,
 			if paths, err := s.Paths(); err == nil {
 				count = len(paths)
 			}
-			fmt.Fprintf(w, "\nCommit to publish %d ticket(s) (this project's lanes, if any, stay out of it):\n"+
-				"  git add .jaira .gitignore && git commit -m \"share jaira board\"\n", count)
+			publish := fmt.Sprintf("%d ticket(s)", count)
+			if lanesGo {
+				publish += " and the lanes"
+			}
+			fmt.Fprintf(w, "\nCommit to publish %s:\n"+
+				"  git add .jaira .gitignore && git commit -m \"share jaira board\"\n", publish)
 			fmt.Fprintf(w, "\nTeammates then clone, and jaira binds the merge driver on their first command.\n")
 			return nil
 		},

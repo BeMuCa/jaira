@@ -15,22 +15,25 @@ import (
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // Violation codes. Agents branch on these, so they are stable strings rather
 // than prose that might be reworded.
 const (
-	CodeMissingField    = "missing_field"
-	CodeBlocked         = "blocked"
-	CodeUnknownLane     = "unknown_lane"
-	CodeNoSuchLane      = "no_such_lane"
-	CodeMissingOutcome  = "missing_outcome"
-	CodeNeedsSignal     = "needs_nonmodel_signal"
-	CodeNeedsQuestion   = "needs_question"
-	CodeNeedsReason     = "needs_blocked_reason"
-	CodeNeedsCommits    = "needs_commits"
-	CodeSelfBlock       = "self_block"
+	CodeMissingField   = "missing_field"
+	CodeBlocked        = "blocked"
+	CodeUnknownLane    = "unknown_lane"
+	CodeNoSuchLane     = "no_such_lane"
+	CodeMissingOutcome = "missing_outcome"
+	CodeNeedsSignal    = "needs_nonmodel_signal"
+	CodeNeedsQuestion  = "needs_question"
+	CodeNeedsReason    = "needs_blocked_reason"
+	CodeNeedsCommits   = "needs_commits"
+	CodeSelfBlock      = "self_block"
+	// CodeWaitsOnPR: a pull request in blocked-by (pr#<n>) has not merged.
+	CodeWaitsOnPR       = "waits_on_pr"
 	CodeMissingProduces = "missing_lane_output"
 	CodePlanIncomplete  = "plan_incomplete"
 	CodeNeedsHuman      = "needs_human"
@@ -40,6 +43,9 @@ const (
 	CodeVerdictSendBack = "verdict_sends_back"
 	CodeNeedsBughunt    = "needs_bughunt"
 	CodeHuntUncommitted = "hunt_uncommitted"
+	// CodeNeedsApproval: the lane requires-approval of a lane the ticket
+	// was never let out of by a person.
+	CodeNeedsApproval = "needs_approval"
 )
 
 // Violation is one reason a move was refused. Field is set when the fix is to
@@ -154,6 +160,11 @@ func (r Request) isActor(who string) bool {
 // Env is the surrounding state a decision needs.
 type Env struct {
 	Lanes *lane.Set
+
+	// People is the board's people list. A refusal names a person under the
+	// jaira name the list gives them, the name 'jaira list' shows; nil names
+	// them as the ticket stores them.
+	People *people.List
 	// All is every ticket, used to evaluate blockers. Only id and status are read.
 	All []*ticket.Ticket
 
@@ -166,6 +177,14 @@ type Env struct {
 	// it did before this existed.
 	DeriveCommits func(t *ticket.Ticket) []string
 
+	// CommitsElsewhere names the branches holding commits that name the
+	// ticket where DeriveCommits, which reads only what HEAD reaches, found
+	// none: the refusal then says where the work is instead of telling the
+	// person to commit what they already committed. Injected for the same
+	// reason DeriveCommits is; nil, or nothing found, leaves the refusal as
+	// it read before.
+	CommitsElsewhere func(t *ticket.Ticket) []string
+
 	// Satisfied answers whether a ticket that is not in All has nevertheless
 	// been finished and filed away — in the logbook, or in the archive in a
 	// terminal lane. It is injected for the same reason DeriveCommits is:
@@ -177,6 +196,13 @@ type Env struct {
 	// finishing the blocker was the thing that broke the board. nil keeps the
 	// old behaviour, which is right for a caller that has no store.
 	Satisfied func(id string) bool
+
+	// PR answers a blocked-by entry pr#<n>: whether pull request n is
+	// merged, and what the ticket waits on while it is not. Injected for the
+	// same reason DeriveCommits is — answering it means asking gh or glab.
+	// nil leaves every pr#<n> waiting: starting work before its pull request
+	// merged is worse than waiting a round longer.
+	PR func(n int) PRWait
 
 	// Hunt reports whether a ticket changed code and what its newest bug
 	// hunt says about HEAD. Injected for the same reason DeriveCommits is:
@@ -245,7 +271,7 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 				Code: CodeNotOwner,
 				Message: fmt.Sprintf(
 					"%s belongs to %s — ask them, take it over with 'jaira set %s assignee=<you>', or override with --force",
-					ticket.Handle(t.ID), owner, ticket.Handle(t.ID)),
+					ticket.Handle(t.ID), env.People.Canonical(owner), ticket.Handle(t.ID)),
 			})
 		}
 	}
@@ -297,6 +323,24 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 				"this ticket does not use the %q step: its Options checklist does not tick %q. Skip to the next step, or tick the option with 'jaira dod %s --option %s'",
 				target.ID, target.RequiresOption, ticket.Handle(t.ID), target.RequiresOption),
 		})
+	}
+
+	// A lane that needs a person's approval reads it off the ticket, where
+	// the move out of the approving lane wrote it. This very move counts when
+	// it is that exit: leaving the approving lane forward, which needs_human
+	// below holds to a person's hand.
+	if a := target.RequiresApproval; a != "" && !t.ApprovedIn(a) {
+		src, ok := env.Lanes.Get(a)
+		exiting := ok && src.RequiresHumanExit && t.Status == a && to > from
+		if !exiting {
+			vs = append(vs, Violation{
+				Code:  CodeNeedsApproval,
+				Field: ticket.FieldApproved,
+				Message: fmt.Sprintf(
+					"lane %q needs a person's approval from %q, and %s has none: a person accepts it there, which writes 'approved: %s by <person>'",
+					target.ID, a, ticket.Handle(t.ID), a),
+			})
+		}
 	}
 
 	if target.RequiresQuestion && strings.TrimSpace(req.Question) == "" && strings.TrimSpace(t.Question) == "" {
@@ -359,6 +403,10 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 			derived = env.DeriveCommits(t)
 		}
 		if len(derived) == 0 {
+			var elsewhere []string
+			if env.CommitsElsewhere != nil {
+				elsewhere = env.CommitsElsewhere(t)
+			}
 			vs = append(vs, Violation{
 				Code:  CodeNeedsCommits,
 				Field: ticket.FieldCommits,
@@ -369,8 +417,8 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 				// What actually went wrong is that git cannot see this ticket in
 				// any commit yet, so that is what is said first.
 				Message: fmt.Sprintf(
-					"lane %q requires the commits that carry this change, and git has none for %s yet. Commit the change with the ticket file alongside it, or name %s in the commit message, and the list fills itself in. To record it by hand instead: 'jaira set %s commits=<sha>[,<sha>]', or pass --commits on the move",
-					target.ID, ticket.Handle(t.ID), ticket.Handle(t.ID), ticket.Handle(t.ID)),
+					"lane %q requires the commits that carry this change, and git has none for %s yet. Commit the change with the ticket file alongside it, or name %s in the commit message, and the list fills itself in. Code in another repository: pass --commits-from <a directory in it> on the move. To record it by hand instead: 'jaira set %s commits=<sha>[,<sha>]', or pass --commits on the move",
+					target.ID, ticket.Handle(t.ID), ticket.Handle(t.ID), ticket.Handle(t.ID)) + onBranches(t, elsewhere),
 			})
 		}
 	}
@@ -460,13 +508,20 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	// the design was done" failure the board exists to prevent, so a terminal
 	// lane refuses it rather than merely noting it.
 	//
-	// This applies only at terminal lanes: a plan is expected to be in progress
-	// while the ticket moves through the pipeline.
+	// It applies at terminal lanes, and on an agent's move into the lane a
+	// person accepts in (signoff): refused only at the terminal lane, the open
+	// step reached the person at acceptance — the accept button failed in
+	// their hands, for work the agent could still have finished. Only that
+	// lane: a person's checkpoint earlier in the order (a plan approval before
+	// the work) sees the plan open by design, and a lane that only takes a
+	// question is asked mid-work. Before acceptance a plan is expected to be
+	// in progress.
 	//
 	// The refusal names the step and the command that clears it. An agent reads
 	// this and can act on it; a message that only states what is wrong leaves it
 	// guessing at what to do next.
-	if target.Terminal {
+	if target.Terminal || (acceptsWork(env.Lanes, target) &&
+		t.Status != target.ID && !req.Interactive && !req.ByPerson) {
 		if complete, _ := t.PlanComplete(); !complete {
 			for i, it := range t.PlanItems {
 				if it.Settled() {
@@ -755,6 +810,13 @@ func fieldFilled(t *ticket.Ticket, field string) bool {
 	return strings.TrimSpace(v) != ""
 }
 
+// PRWait is what a pull request in blocked-by stands at. Why is the reason
+// it still blocks, shown as "waits for PR #12: <Why>"; empty when Merged.
+type PRWait struct {
+	Merged bool
+	Why    string
+}
+
 // blockedBy reports unresolved dependencies.
 func blockedBy(env Env, t *ticket.Ticket) Violations {
 	if len(t.BlockedBy) == 0 {
@@ -766,6 +828,30 @@ func blockedBy(env Env, t *ticket.Ticket) Violations {
 	}
 	var vs Violations
 	for _, dep := range t.BlockedBy {
+		if n, isPR, err := ticket.ParsePRRef(dep); isPR {
+			why := ""
+			switch {
+			case err != nil:
+				why = err.Error()
+			case env.PR == nil:
+				why = "not asked here"
+			default:
+				w := env.PR(n)
+				if w.Merged {
+					continue
+				}
+				why = w.Why
+			}
+			label := dep
+			if err == nil {
+				label = fmt.Sprintf("PR #%d", n)
+			}
+			vs = append(vs, Violation{
+				Code:    CodeWaitsOnPR,
+				Message: fmt.Sprintf("waits for %s: %s", label, why),
+			})
+			continue
+		}
 		if dep == t.ID {
 			vs = append(vs, Violation{
 				Code:    CodeSelfBlock,
@@ -798,6 +884,30 @@ func blockedBy(env Env, t *ticket.Ticket) Violations {
 		}
 	}
 	return vs
+}
+
+// Waiting is what a ticket still waits on, one line per blocked-by entry
+// that has not cleared — "waits for PR #12: open", "blocked by A3K9QP ...".
+// Empty when nothing in blocked-by holds it back.
+func Waiting(env Env, t *ticket.Ticket) []string {
+	vs := blockedBy(env, t)
+	out := make([]string, 0, len(vs))
+	for _, v := range vs {
+		out = append(out, v.Message)
+	}
+	return out
+}
+
+// WaitingOnPR is the part of Waiting that names a pull request in
+// blocked-by: "waits for PR #12: open".
+func WaitingOnPR(env Env, t *ticket.Ticket) []string {
+	var out []string
+	for _, v := range blockedBy(env, t) {
+		if v.Code == CodeWaitsOnPR {
+			out = append(out, v.Message)
+		}
+	}
+	return out
 }
 
 // Ready reports whether a ticket satisfies the promotion gate, without
@@ -877,4 +987,38 @@ func OwedBy(set *lane.Set, t *ticket.Ticket) map[string]string {
 		}
 	}
 	return owed
+}
+
+// onBranches is what the requires-commits refusal adds when commits naming
+// the ticket exist, only on branches this checkout's HEAD does not reach.
+func onBranches(t *ticket.Ticket, branches []string) string {
+	if len(branches) == 0 {
+		return ""
+	}
+	return fmt.Sprintf(". Commits naming %s sit on %s: run the move in the worktree of the branch that carries the work, or merge it first",
+		ticket.Handle(t.ID), strings.Join(branches, ", "))
+}
+
+// acceptsWork reports whether l is the lane a person accepts work in: a lane
+// a person releases, not one that only takes a question, with no agentic lane
+// left between it and the terminal lane. A person's checkpoint with agent work
+// still after it is not acceptance.
+func acceptsWork(lanes *lane.Set, l *lane.Lane) bool {
+	if !l.RequiresHumanExit || l.RequiresQuestion {
+		return false
+	}
+	term := lanes.Terminal()
+	if term == nil {
+		return false
+	}
+	from, to := lanes.Index(l.ID), lanes.Index(term.ID)
+	if from < 0 || from >= to {
+		return false
+	}
+	for _, between := range lanes.Lanes[from+1 : to] {
+		if between.Agentic {
+			return false
+		}
+	}
+	return true
 }

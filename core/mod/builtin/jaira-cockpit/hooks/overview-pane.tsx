@@ -1,19 +1,21 @@
 // The Overview pane the band's Overview button opens: the board at a glance
-// (overview.ts reads it), in two tabs. Queue lists in work, queue and put
+// (overview.ts reads it), in four tabs. Queue lists in work, queue and put
 // back one beneath the other, at full width, each folded at its heading;
-// Log is the history of the last days. Only the drawing: register.tsx reads
+// Log is the history of the last days, Workers who is at work, Reports what
+// they sent (register.tsx draws it). Only the drawing: register.tsx reads
 // the board, keeps tab and folds, and hooks the pane, since every call on
 // `$` lives there.
 
-import type { ElementTable } from 'claude-code'
-import { clockOf, COLORS, durationOf, HATS, HISTORY_DAYS, slotOf, SPINNER, stoneOf, stoneSize, workerKey, type Event, type Overview, type Row, type Worker } from './overview.ts'
-import { overviewWords as w } from './texts.ts'
+import type { ElementTable, RenderChildren } from 'claude-code'
+import { clockOf, COLORS, durationOf, HATS, HISTORY_DAYS, passes, PR_GROUPS, slotOf, SPINNER, stoneOf, stoneSize, workerKey, type Event, type Filter, type Overview, type Prs, type Row, type Worker } from './overview.ts'
+import { withBoard, type Missing, type Waiting } from './board.ts'
+import { overviewWords as w, t } from './texts.ts'
 
 const SEP = ' | '
 
 // Each group its own colour, at its heading and at every row's handle, so the
 // three read apart at a glance. Theme keys: they follow the person's theme.
-const GROUP = { working: 'claude', queue: 'suggestion', parked: 'warning' } as const
+const GROUP = { prs: 'success', owed: 'error', working: 'claude', queue: 'suggestion', parked: 'warning' } as const
 
 // A person's colour, derived from the name and nothing else: the same person
 // reads the same in both tabs and after every reopening.
@@ -21,14 +23,17 @@ function personColor(name: string): string {
   return COLORS[slotOf(name, COLORS.length)]!
 }
 
-export type OverviewTab = 'queue' | 'log' | 'workers'
-// The Workers tab: its agents (null: the board could not be read), each
-// ticket's colour and hat, when each agent was first seen (by workerKey),
-// the first line of each ticket's last report, the time now, how many
+export type OverviewTab = 'queue' | 'log' | 'workers' | 'reports'
+// The Workers tab: its agents (null: no board could be read), the boards
+// missing from that read, why Herdr's tabs are missing from it (null: they
+// are not), each ticket's colour and hat, when each agent was first seen (by
+// workerKey), the first line of each ticket's last report, the time now, how many
 // frames ago the stone last lost a chunk (-1: none falling), the frame the
 // animation is at, and the pane's room, in cells.
 type WorkersScene = {
   workers: Worker[] | null
+  missing: Missing[]
+  unlisted: string | null
   colors: Record<string, string>
   hats: Record<string, string>
   since: Record<string, number>
@@ -129,6 +134,7 @@ function sceneRows(scene: WorkersScene, workers: Worker[], room: number): Cell[]
     const spark = at.left ? at.x + sprite.w - 1 : at.x
     const mark = working
       ? { ch: SPINNER[scene.frame % SPINNER.length]!, style: { color: scene.colors[f.id] } }
+      : f.state === 'blocked' ? { ch: '!', style: { color: 'warning', bold: true } }
       : f.state === 'question' ? { ch: '?', style: { color: 'warning', bold: true } } : { ch: 'z', style: { dim: true } }
     if (sprite === BIG) {
       put(rows[at.y]!, body + 1, HATS[scene.hats[f.id] ?? ''] ?? '', look)
@@ -152,7 +158,7 @@ function sceneRows(scene: WorkersScene, workers: Worker[], room: number): Cell[]
 // of its ticket's last report — the title, dimmed, where none came yet.
 function workerLines(Text: ElementTable['Text'], scene: WorkersScene, workers: Worker[]) {
   const pad = (pick: (f: Worker) => string) => Math.max(...workers.map(f => pick(f).length))
-  const lane = pad(f => f.lane)
+  const lane = pad(f => withBoard(f.lane, f.board))
   const role = pad(f => f.role)
   const state = pad(f => w.states[f.state])
   return workers.map((f, k) => {
@@ -162,8 +168,8 @@ function workerLines(Text: ElementTable['Text'], scene: WorkersScene, workers: W
     return (
       <Text key={`worker-${k}`} wrap="truncate">
         <Text bold color={scene.colors[f.id]}>{f.id}</Text>
-        {`  ${f.lane.padEnd(lane)}  ${f.role.padEnd(role)}  `}
-        <Text color={f.state === 'question' ? 'warning' : undefined} dimColor={f.state === 'idle'}>{w.states[f.state].padEnd(state)}</Text>
+        {`  ${withBoard(f.lane, f.board).padEnd(lane)}  ${f.role.padEnd(role)}  `}
+        <Text color={f.state === 'question' || f.state === 'blocked' ? 'warning' : undefined} dimColor={f.state === 'idle'}>{w.states[f.state].padEnd(state)}</Text>
         {`  ${dur.padStart(5)}  `}
         {report !== '' ? report : <Text dimColor>{f.title}</Text>}
       </Text>
@@ -177,16 +183,21 @@ function workerLines(Text: ElementTable['Text'], scene: WorkersScene, workers: W
 // another, and shifts every column after it.
 const KIND_SIGN: Record<Event['kind'], string> = { created: '🆕', parked: '🔙' }
 
-// `people`: the names the Log is filtered to, `lanes` the lanes; empty shows all.
-type OverviewState = { tab: OverviewTab; folded: Record<string, boolean>; people: string[]; lanes: string[] }
+// `people`: the names the Log is filtered to, `lanes` the lanes, `kinds` the
+// kinds of event, each chosen and left out; all empty shows all.
+type OverviewState = { tab: OverviewTab; folded: Record<string, boolean>; people: Filter; lanes: Filter; kinds: Filter }
 type OverviewActions = {
   close: () => void
   tab: (tab: OverviewTab) => void
+  theirs: () => void
+  discuss: (w: Waiting) => void
   fold: (key: string) => void
   person: (name: string) => void
   everybody: () => void
   lane: (id: string) => void
   allLanes: () => void
+  kind: (kind: string) => void
+  allKinds: () => void
 }
 
 // The head of a pane: one row of buttons as the terminal draws every Button,
@@ -194,7 +205,7 @@ type OverviewActions = {
 // each is one line high and hit anywhere on its brackets. The host's own ×
 // stays beside it; a mod cannot size it, so Close is the one to aim at. The
 // row never wraps: the Overview budgets it one row (OVERVIEW_ROWS), and its
-// widest head, the three tabs and Close, fits an 80-column terminal.
+// widest head, the four tabs and Close, fits an 80-column terminal.
 export function headRow({ Box, Button }: Pick<ElementTable, 'Box' | 'Button'>, key: string, close: { key: string; label: string; onPress: () => void }, left: unknown[] = []) {
   return (
     <Box key={key} flexDirection="row" flexWrap="nowrap" justifyContent="space-between">
@@ -204,73 +215,135 @@ export function headRow({ Box, Button }: Pick<ElementTable, 'Box' | 'Button'>, k
   )
 }
 
-// `view` null: the board could not be read.
-export function drawOverview({ Box, Button, Text }: ElementTable, view: Overview | null, state: OverviewState, act: OverviewActions, scene: WorkersScene) {
+// `view` a text: no board to show, and why. `reports`: how many are new, and
+// the tab's content while it is shown. `prs` null: not read yet.
+// `theirs`: the tickets that wait for somebody else, folded until pressed.
+export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Overview | string, reports: { unread: number; body: RenderChildren }, prs: Prs | null, theirs: { rows: Waiting[]; open: boolean }, state: OverviewState, act: OverviewActions, scene: WorkersScene) {
   const person = (who: string) => <Text key="who" color={personColor(who)}>{who}</Text>
   const close = { key: 'overview-close', label: w.close, onPress: act.close }
-  if (view === null) return <Box flexDirection="column">{headRow({ Box, Button }, 'overview-top-row', close)}<Text dimColor>{w.unread}</Text></Box>
   // The open tab is drawn as the primary button, in the theme's accent; the
   // others are dimmed.
   const tabButton = (tab: OverviewTab, label: string) => (
     <Button key={`overview-tab-${tab}`} label={label} variant={state.tab === tab ? 'primary' : undefined} dimColor={state.tab !== tab} onPress={() => act.tab(tab)} />
   )
+  const head = headRow({ Box, Button }, 'overview-top-row', close, [tabButton('queue', w.tabQueue), tabButton('log', w.tabLog), tabButton('workers', w.tabWorkers), tabButton('reports', w.tabReports(reports.unread))])
+  if (state.tab === 'reports') return <Box flexDirection="column">{head}{reports.body}</Box>
+  if (typeof view === 'string') return <Box flexDirection="column">{head}<Text dimColor>{view}</Text></Box>
   // A section folds at its heading; open until the person folds it.
-  const section = (key: keyof typeof GROUP, heading: string, rows: Row[]) => {
+  const folding = (key: keyof typeof GROUP, heading: string, n: number, body: () => RenderChildren) => {
     const open = state.folded[key] !== true
-    const label = `${open ? '▾' : '▸'} ${heading} (${rows.length})`
+    const label = `${open ? '▾' : '▸'} ${heading} (${n})`
     return (
       <Box key={key} flexDirection="column" marginTop={1}>
         <Box flexDirection="row">
           <Button key={`overview-fold-${key}`} label={label} onPress={() => act.fold(key)}><Text bold color={GROUP[key]}>{label}</Text></Button>
         </Box>
-        {open && rows.length === 0 ? <Text dimColor>{w.none}</Text> : null}
-        {open
-          ? rows.map(r => (
-            <Box key={`${key}-${r.id}`} flexDirection="column">
-              <Text wrap="wrap"><Text bold color={GROUP[key]}>{r.id}</Text><Text dimColor>{SEP}{r.lane}{SEP}</Text>{r.title}</Text>
-              {r.who !== '' || r.reason !== ''
-                ? <Text wrap="wrap">  {r.who !== '' ? person(r.who) : null}{r.reason !== '' ? <Text dimColor>{r.who !== '' ? ': ' : ''}{r.reason}</Text> : null}</Text>
-                : null}
-            </Box>
-          ))
-          : null}
+        {open ? body() : null}
       </Box>
     )
   }
+  const section = (key: Exclude<keyof typeof GROUP, 'prs'>, heading: string, rows: Row[]) => folding(key, heading, rows.length, () => (rows.length === 0 ? [<Text key="none" dimColor>{w.none}</Text>] : rows.map(r => (
+    <Box key={`${key}-${r.id}`} flexDirection="column">
+      <Text wrap="wrap"><Text bold color={GROUP[key]}>{r.id}</Text><Text dimColor>{SEP}{withBoard(r.lane, r.board)}{SEP}</Text>{r.title}</Text>
+      {r.who !== '' || r.reason !== ''
+        ? <Text wrap="wrap">  {r.who !== '' ? person(r.who) : null}{r.reason !== '' ? <Text dimColor>{r.who !== '' ? ': ' : ''}{r.reason}</Text> : null}</Text>
+        : null}
+    </Box>
+  ))))
+  // The open pull requests, by whose turn it is. No open one, no section; not
+  // read yet or not readable, one line and the board beneath it as always.
+  const pulls = () => {
+    if (prs === null) return <Text key="prs" dimColor>{w.prsReading}</Text>
+    if (prs.failed !== undefined) return <Text key="prs" dimColor wrap="wrap">{w.prsFailed(prs.failed)}</Text>
+    if (prs.rows.length === 0) return null
+    return folding('prs', w.prs, prs.rows.length, () => PR_GROUPS.flatMap(group => {
+      const rows = prs.rows.filter(r => r.group === group)
+      if (rows.length === 0) return []
+      const color = group === 'broken' ? 'error' : group === 'person' ? 'warning' : undefined
+      return [
+        <Text key={`prs-${group}`} bold color={color}>{w.prGroups[group]} ({rows.length})</Text>,
+        ...rows.map(r => (
+          <Text key={`pr-${r.number}`} wrap="wrap">
+            {'  '}{r.url === '' ? <Text bold>#{r.number}</Text> : <Link href={r.url}>#{r.number}</Link>}
+            <Text dimColor>{SEP}</Text>{r.tickets.length > 0 ? r.tickets.join(', ') : w.prNoTicket}<Text dimColor>{SEP}</Text>{r.title}
+            {r.draft ? <Text dimColor>{SEP}{w.prDraft}</Text> : null}{r.reason !== '' ? <Text dimColor>{SEP}{r.reason}</Text> : null}
+          </Text>
+        )),
+      ]
+    }))
+  }
+  // What waits for somebody else: talked through from here, never accepted.
+  const others = () => (theirs.rows.length === 0 ? null : (
+    <Box key="theirs" flexDirection="column" marginTop={1}>
+      <Box flexDirection="row">
+        <Button key="overview-theirs" label={t.theirs(theirs.rows.length, [...new Set(theirs.rows.map(x => x.assignee))])} onPress={act.theirs} />
+      </Box>
+      {theirs.open
+        ? theirs.rows.map(x => (
+          <Box key={`their-${x.id}`} flexDirection="column">
+            <Box flexDirection="row">
+              <Text wrap="truncate-end"><Text bold>{x.id}</Text><Text dimColor>{SEP}{withBoard(x.lane, x.board)}{SEP}</Text>{person(x.assignee)}{x.verdict !== '' ? <Text dimColor>{SEP}{x.verdict}</Text> : null}{' '}</Text>
+              {x.question !== '' ? <Button key={`discuss-${x.id}`} label={t.discuss} onPress={() => act.discuss(x)} /> : null}
+            </Box>
+            {x.question !== '' ? <Text dimColor wrap="truncate-end">  ? {x.question}</Text> : null}
+          </Box>
+        ))
+        : null}
+    </Box>
+  ))
   const queue = [
+    others(),
+    pulls(),
+    // Only where something is owed: an empty section here would be a
+    // heading on every board that has never used the checklist.
+    (view.owed ?? []).length > 0 ? section('owed', w.owed, view.owed) : null,
     section('working', w.working, view.working),
     section('queue', w.queue, view.queue),
     section('parked', w.parked, view.parked),
   ]
-  // The Log filters to the people chosen and to the lanes chosen — the lane a
-  // ticket stands in now — several of each at once, as `u` does on the board;
-  // both filters hold together, and a day left with nothing drops out.
+  // The Log filters to the people chosen, to the lanes chosen — the lane a
+  // ticket stands in now — and to the kinds chosen, several of each at once, as
+  // `u` does on the board, and leaves out the ones left out; all rows hold
+  // together, and a day left with nothing drops out.
   const events = view.history.flatMap(d => d.events)
-  // A button for every value in today's events and for every value chosen: a
-  // chosen lane or person with no event left (the ticket moved on, the events
-  // aged out) keeps its button, so the filter it sets can still be undone.
-  const names = [...new Set([...events.map(ev => ev.who), ...state.people].filter(Boolean))].sort()
-  const present = new Set([...events.map(ev => ev.lane), ...state.lanes].filter(Boolean))
+  // A button for every value in today's events and for every value chosen or
+  // left out: one with no event left (the ticket moved on, the events aged
+  // out) keeps its button, so the filter it sets can still be undone.
+  const set = (f: Filter) => [...f.only, ...f.not]
+  const names = [...new Set([...events.map(ev => ev.who), ...set(state.people)].filter(Boolean))].sort()
+  const present = new Set([...events.map(ev => ev.lane), ...set(state.lanes)].filter(Boolean))
   // Board order; a lane the board no longer names (or a view kept from before
   // lanes were read) goes last, so no event is left without its button.
   const order = view.lanes ?? []
   const laneIds = [...order.filter(l => present.has(l)), ...[...present].filter(l => !order.includes(l)).sort()]
-  const chosen = (ev: Event) =>
-    (state.people.length === 0 || state.people.includes(ev.who)) && (state.lanes.length === 0 || state.lanes.includes(ev.lane))
+  const chosen = (ev: Event) => passes(state.people, ev.who) && passes(state.lanes, ev.lane) && passes(state.kinds, ev.kind)
   const days = view.history.map(d => ({ ...d, events: d.events.filter(chosen) })).filter(d => d.events.length > 0)
-  const filterRow = (key: string, prefix: string, allKey: string, picked: string[], all: () => void, items: string[], pick: (id: string) => void, look: (id: string) => string | undefined) => (
-    <Box key={key} flexDirection="row" flexWrap="wrap" columnGap={2} marginTop={1}>
-      <Button key={allKey} label={w.everybody} variant={picked.length === 0 ? 'primary' : undefined} dimColor={picked.length !== 0} onPress={all} />
-      {items.map(id => (
-        <Button key={`${prefix}-${id}`} label={id} variant={picked.includes(id) ? 'primary' : undefined} dimColor={!picked.includes(id)} onPress={() => pick(id)}>
-          <Text color={look(id)}>{id}</Text>
-        </Button>
-      ))}
-    </Box>
-  )
+  // A chip cycles on each press: off (dimmed), chosen (primary), left out
+  // (`✕ name` in the theme's error colour), off again. All is lit only while
+  // its row neither chooses nor leaves out anything, and clears both.
+  const filterRow = (key: string, prefix: string, allKey: string, f: Filter, all: () => void, items: string[], pick: (id: string) => void, look: (id: string) => string | undefined, say: (id: string) => string = id => id) => {
+    const idle = f.only.length === 0 && f.not.length === 0
+    return (
+      <Box key={key} flexDirection="row" flexWrap="wrap" columnGap={2} marginTop={1}>
+        <Button key={allKey} label={w.everybody} variant={idle ? 'primary' : undefined} dimColor={!idle} onPress={all} />
+        {items.map(id => {
+          const on = f.only.includes(id)
+          const out = f.not.includes(id)
+          const label = out ? `✕ ${say(id)}` : say(id)
+          return (
+            <Button key={`${prefix}-${id}`} label={label} variant={on ? 'primary' : undefined} dimColor={!on && !out} onPress={() => pick(id)}>
+              <Text color={out ? 'error' : look(id)}>{label}</Text>
+            </Button>
+          )
+        })}
+      </Box>
+    )
+  }
   const log = [
     filterRow('people', 'overview-person', 'overview-people-all', state.people, act.everybody, names, act.person, personColor),
     filterRow('lanes', 'overview-lane', 'overview-lanes-all', state.lanes, act.allLanes, laneIds, act.lane, () => undefined),
+    // Both kinds always have their button: there are only the two.
+    filterRow('kinds', 'overview-kind', 'overview-kinds-all', state.kinds, act.allKinds, Object.keys(KIND_SIGN), act.kind, k => (k === 'parked' ? GROUP.parked : undefined), k => `${KIND_SIGN[k as Event['kind']]} ${k === 'created' ? w.created : w.putBack}`),
     <Box key="history" marginTop={1}><Text bold>{w.history(HISTORY_DAYS)}</Text></Box>,
     days.length === 0 ? <Text key="history-none" dimColor>{w.none}</Text> : null,
     ...days.map(d => (
@@ -278,7 +351,7 @@ export function drawOverview({ Box, Button, Text }: ElementTable, view: Overview
         <Text dimColor>── {d.day} ──</Text>
         {d.events.map(ev => (
           <Text key={`${d.day}-${ev.kind}-${ev.id}`} wrap="wrap">
-            {KIND_SIGN[ev.kind]} {clockOf(ev.at)}  <Text bold>{ev.id}</Text><Text dimColor>{SEP}{ev.lane}{SEP}</Text>{ev.title}<Text dimColor>{SEP}</Text>
+            {KIND_SIGN[ev.kind]} {clockOf(ev.at)}  <Text bold>{ev.id}</Text><Text dimColor>{SEP}{withBoard(ev.lane, ev.board)}{SEP}</Text>{ev.title}<Text dimColor>{SEP}</Text>
             {ev.kind === 'created' ? w.created : <Text color={GROUP.parked}>{w.putBack}</Text>}
             {ev.who !== '' ? [w.by, person(ev.who)] : null}
           </Text>
@@ -292,8 +365,8 @@ export function drawOverview({ Box, Button, Text }: ElementTable, view: Overview
   const workers = () => {
     const all = scene.workers
     if (all === null) return [<Text key="workers-unread" dimColor>{w.unread}</Text>]
-    if (all.length === 0) return [<Text key="workers-none" dimColor>{w.noWorkers}</Text>]
-    const picture = sceneRows(scene, all, scene.rows - all.length).map((row, y) => {
+    if (all.length === 0) return scene.unlisted !== null ? [] : [<Text key="workers-none" dimColor>{w.noWorkers}</Text>]
+    const picture = sceneRows(scene, all, scene.rows - all.length - scene.missing.length - (scene.unlisted === null ? 0 : 1)).map((row, y) => {
       const runs: { text: string; style: Style }[] = []
       for (const { ch, ...style } of row) {
         const last = runs.at(-1)
@@ -310,9 +383,13 @@ export function drawOverview({ Box, Button, Text }: ElementTable, view: Overview
     })
     return [...picture, ...workerLines(Text, scene, all)]
   }
+  // The boards whose tickets are not in what stands beneath, one row each.
+  const missing = state.tab === 'workers' ? scene.missing : view.missing ?? []
   return (
     <Box flexDirection="column">
-      {headRow({ Box, Button }, 'overview-top-row', close, [tabButton('queue', w.tabQueue), tabButton('log', w.tabLog), tabButton('workers', w.tabWorkers)])}
+      {head}
+      {missing.map(m => <Text key={`missing-${m.name}`} color="warning" wrap="truncate-end">{w.boardUnread(m.name, m.why)}</Text>)}
+      {state.tab === 'workers' && scene.unlisted !== null ? <Text key="tabs-unread" color="warning" wrap="truncate-end">{w.tabsUnread(scene.unlisted)}</Text> : null}
       {state.tab === 'queue' ? queue : state.tab === 'log' ? log : workers()}
     </Box>
   )

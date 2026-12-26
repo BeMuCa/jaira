@@ -11,6 +11,7 @@ import (
 	"github.com/BeMuCa/jaira/core/board"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/link"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/validate"
 	"github.com/spf13/cobra"
@@ -28,7 +29,10 @@ where damage from a hand edit, a bad merge, or an agent writing something
 unexpected actually shows up — a ticket with an unparseable id, a lane that is
 not installed, a dependency on something that is not there, a file under
 .jaira/ whose name is not valid UTF-8 (macOS cannot check it out; the line
-quotes its exact name for a shell).
+quotes its exact name for a shell), a .jaira/tests that says neither all nor
+affected, a .jaira/tests-always that cannot be read, or a line of
+.jaira/models, or an entry under "models" in ~/.jaira/settings.json, that names
+no kind of agent, no model or no effort.
 
 Errors exit 3. Warnings — a backlog ticket that is not specified yet — exit 0,
 because capture is meant to be cheap. Use --strict to fail on those too.`,
@@ -83,6 +87,33 @@ because capture is meant to be cheap. Use --strict to fail on those too.`,
 				})
 			}
 
+			// A typo here runs the whole suite in every ticket, and nothing
+			// else on the board would say why.
+			if _, source, invalid := settings.TestsFor(s.Root); invalid {
+				problems = append(problems, validate.Problem{
+					Code: "bad_tests", Severity: validate.SeverityWarning,
+					Path: settings.BoardTestsPath(s.Root), Message: "which tests the lanes run: " + source,
+				})
+			}
+
+			// An entry of .jaira/models or settings.json that does not count
+			// starts an agent on another model than was asked for.
+			noteModels := func(path string, bad []string) {
+				for _, p := range bad {
+					problems = append(problems, validate.Problem{
+						Code: "bad_models", Severity: validate.SeverityWarning,
+						Path: path, Message: "which models the agents start on: " + p,
+					})
+				}
+			}
+			_, badModels := settings.BoardModels(s.Root)
+			noteModels(settings.BoardModelsPath(s.Root), badModels)
+			_, badModels = settings.Load().MachineModels()
+			noteModels(settings.Path(), badModels)
+			if why := settings.LoadProblem(); why != "" {
+				noteModels(settings.Path(), []string{why})
+			}
+
 			problems = append(problems, invalidNames(s.Root)...)
 
 			// The board at rest includes what it tells its agents. A lane file
@@ -94,11 +125,22 @@ because capture is meant to be cheap. Use --strict to fail on those too.`,
 				noteStale = stale
 			}
 
+			// The boards on which agents judge their own work, by name.
+			noFresh := []string{}
+			if lanes.LacksFreshLane() {
+				noFresh = append(noFresh, lane.DefaultBoardName)
+			}
+			for _, name := range lane.Boards(s.Root) {
+				if set, err := lane.LoadBoard(s.Root, name); err == nil && set.LacksFreshLane() {
+					noFresh = append(noFresh, name)
+				}
+			}
+
 			// A ticket somebody else has taken off the board while a file for
 			// it is still here. Reported by validate as well as by fetch,
 			// because this is the one check somebody runs when the board looks
 			// wrong and they do not know why.
-			departed := refs.Departed()
+			departed := departedHere(cmd.ErrOrStderr())
 			stranded := strandedHere()
 
 			if g.jsonOut {
@@ -112,7 +154,8 @@ because capture is meant to be cheap. Use --strict to fail on those too.`,
 				if err := emit(cmd.OutOrStdout(), map[string]any{
 					"checked": len(tickets), "problems": out,
 					"errors": validate.HasErrors(problems), "agent_note_stale": noteStale,
-					"departed": departed, "stranded": stranded,
+					"no_fresh_lane": noFresh,
+					"departed":      departed, "stranded": stranded,
 				}); err != nil {
 					return err
 				}
@@ -145,6 +188,11 @@ because capture is meant to be cheap. Use --strict to fail on those too.`,
 				if len(noteStale) > 0 {
 					fmt.Fprintf(w, "\nwarning the jaira block in %s no longer matches this board's lanes or its .jaira/pr; run 'jaira update'\n",
 						strings.Join(noteStale, " and "))
+				}
+				// Not a problem either, so --strict passes: a board may have
+				// chosen it with context: shared.
+				if len(noFresh) > 0 {
+					fmt.Fprintf(w, "\nwarning board %s: %s\n", strings.Join(noFresh, ", "), lane.NoFreshLaneMessage)
 				}
 			}
 
