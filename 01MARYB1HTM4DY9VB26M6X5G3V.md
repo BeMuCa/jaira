@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:02:32Z
+updated-at: 2026-12-26T14:02:36Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2497230
@@ -41,7 +41,8 @@ executed-by: opus-5-6 medium
   proof: core/release/notes/6X5G3V.md
 - [x] Befehle mit --json und --dry-run drucken den Hinweis nicht und verbrauchen ihn nicht (Cockpit und Hintergrund-Fetch wuerden ihn sonst ungelesen schlucken); Test
   proof: TestUnreadCommandsLeaveTheUpdateHintToTheNext
-- [ ] Gleichzeitige Befehle drucken zusammen einen Hinweis; laesst sich die Tagesmarke nicht schreiben, kommt der Hinweis trotzdem (lieber doppelt als verloren); Test
+- [x] Gleichzeitige Befehle drucken zusammen einen Hinweis; laesst sich die Tagesmarke nicht schreiben, kommt der Hinweis trotzdem (lieber doppelt als verloren); Test
+  proof: TestHintTodayIsTrueForOneOfManyAtOnce, TestHintTodayIsTrueWhenTheMarkCannotBeWritten
 
 ## Options
 
