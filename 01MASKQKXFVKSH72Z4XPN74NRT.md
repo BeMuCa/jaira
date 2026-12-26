@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:03:45Z
+updated-at: 2026-12-26T17:03:50Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -58,3 +58,4 @@ review-gaps: "none removed; refsync.toLF (bytes, CRLF only) and the TUI's own pa
 - **2026-12-26 17:03 · Sascha** — critique: nothing. Weighed: mending the parsed text in ParseDoc instead of in each reader keeps one place; handing the parser a CR-free copy fixes the line count at its cause instead of correcting positions at five splice points.
 - **2026-12-26 17:03 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:03 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:03 · Sascha** — waiting: bug hunt (subagent) and affected tests since 17:03
