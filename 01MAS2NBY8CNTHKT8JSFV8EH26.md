@@ -1,7 +1,7 @@
 ---
 id: 01MAS2NBY8CNTHKT8JSFV8EH26
 title: "Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt"
-status: signoff
+status: done
 ready: true
 creator: Sascha
 goal: "Nach Stunden Pause steht der Stand sofort bereit: die Person und der Teamlead lesen ihn, statt dass der Teamlead alles neu zusammensucht."
@@ -21,9 +21,13 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 6f4c22aee5c5c401bff16296dd047e3f860f129f
+  - b78722885a1149ca7dc7f2126d8114585326ff49
+  - 60c7b08a2d823bf97260bc15f4f1ad0cb04e6b4f
+  - ec5a00e1b7b1552d5a5fcceb9445da2f6f99d90e
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T16:33:06Z
+updated-at: 2026-12-26T16:33:12Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1561511
