@@ -1,8 +1,8 @@
 ---
 id: 01MASKQKXFVKSH72Z4XPN74NRT
 title: Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
-status: backlog
-ready: false
+status: todo
+ready: true
 creator: Sascha
 goal: "Ein Ticket bleibt heil, egal mit welchen Zeilenenden ein Text hereinkommt."
 context: |-
@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:00:07Z
+updated-at: 2026-12-26T17:00:11Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
