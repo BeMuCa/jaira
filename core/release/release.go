@@ -256,7 +256,9 @@ func HintToday(dir string, now time.Time) bool {
 	f.Close()
 	old, _ := filepath.Glob(filepath.Join(dir, hintPrefix+"*"))
 	for _, p := range old {
-		if filepath.Base(p) != today {
+		// Only older ones: a process in another time zone may be a day ahead,
+		// and without its mark it would give the hint again.
+		if filepath.Base(p) < today {
 			os.Remove(p)
 		}
 	}

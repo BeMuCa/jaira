@@ -34,6 +34,23 @@ func TestHintTodayIsTrueOncePerLocalDay(t *testing.T) {
 	}
 }
 
+// Two time zones a date apart, taking turns: each day's hint comes once.
+func TestHintTodaySurvivesTwoTimeZones(t *testing.T) {
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	ahead, behind := now.In(time.FixedZone("ahead", 14*3600)), now.In(time.FixedZone("behind", -11*3600))
+	for _, order := range [][]time.Time{{ahead, behind}, {behind, ahead}} {
+		dir, given := t.TempDir(), 0
+		for i := range 8 {
+			if HintToday(dir, order[i%2]) {
+				given++
+			}
+		}
+		if given > 3 {
+			t.Errorf("%d hints in 8 turns, want no more than 3", given)
+		}
+	}
+}
+
 func TestHintTodayIsTrueForOneOfManyAtOnce(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Now()
