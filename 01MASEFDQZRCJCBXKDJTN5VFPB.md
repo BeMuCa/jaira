@@ -1,7 +1,7 @@
 ---
 id: 01MASEFDQZRCJCBXKDJTN5VFPB
 title: "jaira web: am Handy zwischen Wischen und Akkordeon umschalten"
-status: critique
+status: optimize
 ready: true
 creator: Sascha
 goal: "Am grossen iPhone sieht man auf Wunsch alle Lanes untereinander und klappt auf, was man braucht."
@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:14:23Z
+updated-at: 2026-12-26T16:14:28Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -87,3 +87,4 @@ back-count: 1
 - **2026-12-26 16:12 · Sascha** — testing: sent back for the folded lane (a match hidden is a wrong result of the search) and the wrong help sentence; the write of the view that overwrites another tab's lanes goes along. CLAUDE.md and AGENTS.md were changed on disk by jaira itself, not by this ticket, and stay out of every commit
 - **2026-12-26 16:12 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:14 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:14 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
