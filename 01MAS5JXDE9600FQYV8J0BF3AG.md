@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T15:57:04Z
+updated-at: 2026-12-26T15:58:31Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -122,3 +122,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 15:56 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:56 · Sascha** — waiting: bug hunt round 3, over the change since c35038ebf (background agent) since 15:56
 - **2026-12-26 15:57 · Sascha** — seen for real: Claude Code ends an idle background session by itself (e5f254a3, idle since 14:32, by 16:10 without pid, state done); 'worker ls' says gone and a new start is allowed, as meant. My check 'worker start 6X5G3V' relied on it still running and so opened a real worker, t177 in Herdr; stopped with 'worker stop t177' within the minute, 6X5G3V stayed in signoff, no commit
+- **2026-12-26 15:58 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/close-tab.sh:212 - class: a tab label without a slash; ${label%%/*} and ${label#*/} both give the whole label then, so a bare handle, slug or full id passes as <ticket>/<lane>. Example: pane p1 was handed out again after a Herdr restart and carries somebody's own tab named just '<ID>': 'close-tab.sh --reap --pane p1 <ID> <worktree>' says 'would close <ID> t1'; the version at c35038ebf kept it ('spawn.sh did not open it'). reap.sh:817 and worker.go Look still compare the whole label. Edge: needs a reused pane id and that very name. ran: scratch test on the worker_test.go stubs, ticket in done, --dry-run, new and old script side by side
