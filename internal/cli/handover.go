@@ -60,7 +60,7 @@ branch a person can take over.`,
 				return fail(ExitValidation, "no_branch",
 					"%s: this checkout is on no branch; check out the branch the ticket's work is on", ticket.Handle(id))
 			}
-			if remoteDefault := strings.TrimPrefix(refs.Repo.RemoteHead(), refs.Repo.RemoteName()+"/"); remoteDefault == branch {
+			if remoteDefault := strings.TrimPrefix(refs.Repo.RemoteHead(), refs.Repo.RemoteName()+"/"); remoteDefault == branch { //wintrap:ok a git refname
 				return fail(ExitValidation, "default_branch",
 					"%s: %s is the remote's default branch; hand over a branch of its own", ticket.Handle(id), branch)
 			}

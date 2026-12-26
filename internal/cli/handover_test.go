@@ -199,7 +199,7 @@ func TestPullChecksOutTheHandedBranchBesideTheClone(t *testing.T) {
 	if list := gitOut(t, grace, "worktree", "list", "--porcelain"); !strings.Contains(list, "branch refs/heads/"+branch) {
 		t.Errorf("worktree list %q, want %s checked out", list, branch)
 	}
-	if !strings.Contains(out, branch+" is checked out in "+wt) {
+	if !strings.Contains(out, branch+" is checked out in "+resolved(t, wt)) {
 		t.Errorf("pull output %q does not say where the branch went", out)
 	}
 }
@@ -249,7 +249,7 @@ func TestTakeMakesTheWorktreeFromAHandleNamedBranch(t *testing.T) {
 	if _, err := os.Stat(wt); err != nil {
 		t.Fatalf("no worktree at %s after take: %v\n%s", wt, err, out)
 	}
-	if !strings.Contains(out, "checked out in "+wt) {
+	if !strings.Contains(out, "checked out in "+resolved(t, wt)) {
 		t.Errorf("take output %q does not say where the branch went", out)
 	}
 }
@@ -404,4 +404,16 @@ func TestHandoverMessageReachesTheReceiverAndANewHandoverClearsIt(t *testing.T) 
 	if got := assignedEntry(t, grace, head2); got["text"] != nil && got["text"] != "" {
 		t.Errorf("second handover's entry carries text %v, want none", got["text"])
 	}
+}
+
+// resolved is path as git names it: the worktree path in the output is built
+// from git's toplevel, which is the long form on Windows (not RUNNER~1) and
+// /private/var on macOS, while t.TempDir hands back the other spelling.
+func resolved(t *testing.T, path string) string {
+	t.Helper()
+	p, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatalf("resolve %s: %v", path, err)
+	}
+	return p
 }
