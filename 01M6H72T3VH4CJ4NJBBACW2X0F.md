@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:01:12Z
+updated-at: 2026-12-26T14:01:16Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -37,7 +37,8 @@ claimed-at: 2026-12-26T13:36:14Z
   proof: core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte; TestANewTicketNamesEveryFieldItMisses (core/web/write_test.go), TestTheFormOffersEachPersonAndTagOnce (internal/cli/web_write_test.go)
 - [x] Das angelegte Ticket ist Byte fuer Byte gleich aufgebaut wie eines aus 'jaira create' mit denselben Werten; Test vergleicht beide
   proof: makeTicket in internal/cli/create.go, called by 'jaira create' and the page; TestATicketFromThePageIsTheOneTheCommandWrites
-- [ ] In der Ticket-Ansicht laesst sich der Assignee aendern; geschrieben ueber denselben Pfad wie die CLI; Test
+- [x] In der Ticket-Ansicht laesst sich der Assignee aendern; geschrieben ueber denselben Pfad wie die CLI; Test
+  proof: fieldChange in internal/cli/setfields.go, called by 'jaira set' and SetAssignee in internal/cli/web_write.go; TestThePageSetsTheAssignee
 - [ ] Wird der Push abgelehnt (z.B. nur Leserecht), zeigt die Seite das lesbar an und das Ticket geht nicht verloren; Test mit einem Remote, das Push verweigert
 - [ ] jaira web --help, docs/COMMANDS.md, eine Zeile in core/release/notes/<ID>.md
 - [ ] Bad input and rules, each with a test: several fields missing at once, a line break in title or DoD item, a lane that takes no new tickets, a ticket that is only on its ref, one whose assignee somebody changed meanwhile, a filed one, a request through --allow-host (refused, and the form says why)
