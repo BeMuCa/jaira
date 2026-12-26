@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:47:14Z
+updated-at: 2026-12-26T12:47:18Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -112,3 +112,4 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 - **2026-12-26 12:47 · Sascha** — bughunt: change: internal/cli/pr.go:139 - class: tickets List() leaves out are no longer known handles: rejected ones that live only on their ref (or a file here that carries a rejection); the lookup through LoadAnywhere before this change found them, RejectedOffBoard() has them; example: a merged pull request naming a rejected and an open ticket is journalled with the open one only, for good (a pull request is written once), and "jaira pr" uses the same function (that half: read). Edge: only a label is missing. ran: jaira journal sync with a faked gh answer; jaira show still finds the rejected ticket
 - **2026-12-26 12:47 · Sascha** — bughunt: pre-existing: internal/cli/tickets.go:845 - class: a lane name from a ref is printed to the terminal uncleaned; example: status: "\e]0;PWN\a\e[31mdone" makes "jaira list" send escape codes; blame: 29a6fbb83 (before the ticket); ran: jaira list | cat -v (raw ESC)
 - **2026-12-26 12:47 · Sascha** — hunt report: 7 findings, 6 change (3 of them blockers) and 1 pre-existing, all notes on V8EH26 | read whole: core/journal, core/pr/history.go, internal/cli/journal.go; in core/gitref, core/refsync, core/ticket/store.go, internal/cli/pr.go, refs.go, root.go the change and the functions around it, not every line; documents and role text as a diff | not checked: a real gh or glab answer (gh faked, GitLab only read), Windows, the parallel background fetch and sync (read, not run); no go tests run. The ticket text was read before the skill said not to, so this hunt did not start without its story
+- **2026-12-26 12:47 · Sascha** — bughunt: done at b78722885 - 7 findings (6 change, 1 pre-existing) in 9 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/journal/forge.go core/journal/journal.go core/journal/journal_test.go core/journal/refs.go core/journal/summary.go core/pr/history.go core/pr/history_test.go core/refsync/journal_test.go core/refsync/refsync.go core/release/notes/V8EH26.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 core/ticket/store.go docs/COMMANDS.md docs/adr/0079-cli-journal-facts-by-jaira-summary-by-the-teamlead.md internal/cli/journal.go internal/cli/journal_test.go internal/cli/pr.go internal/cli/refs.go internal/cli/root.go
