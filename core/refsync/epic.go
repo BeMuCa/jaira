@@ -75,6 +75,19 @@ func (y *Syncer) RecordEpic(name string, content []byte) error {
 	return nil
 }
 
+// mergeEpics unites two unsent edits of one epic made in two outboxes of one
+// tree: newer's changes since its lease, put onto older. The result builds on
+// older's lease. With that state unreadable every member of both is kept.
+func (y *Syncer) mergeEpics(older, newer outbox.Entry) []byte {
+	var base []byte
+	if newer.Lease != "" {
+		if b, err := y.Repo.ReadEpicAt(newer.ID, newer.Lease); err == nil {
+			base = b
+		}
+	}
+	return epic.Merge(newer.ID, base, []byte(newer.Content), []byte(older.Content))
+}
+
 // rebaseAttempts bounds how often one flush re-merges an epic that keeps
 // losing. Each loss means somebody else wrote it in the meantime, so a few
 // rounds are plenty; beyond that the write goes back in the queue.

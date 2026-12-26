@@ -61,96 +61,51 @@ func TestPrepareMakesANewBoardPrivateAndAnnounced(t *testing.T) {
 	}
 }
 
-// TestAddLanesIgnoreOnFreshBoard asserts that on a shared board — one where
-// RemoveIgnore has already stopped ignoring the whole /.jaira/ tree —
-// AddLanesIgnore still ignores /.jaira/lanes/ on its own.
-func TestAddLanesIgnoreOnFreshBoard(t *testing.T) {
-	root := t.TempDir()
-
-	if _, err := RemoveIgnore(root); err != nil {
-		t.Fatalf("RemoveIgnore: %v", err)
-	}
-	changed, err := AddLanesIgnore(root)
-	if err != nil {
-		t.Fatalf("AddLanesIgnore: %v", err)
-	}
-	if !changed {
-		t.Errorf("AddLanesIgnore changed = false on a fresh board, want true")
-	}
-
-	gi, err := os.ReadFile(filepath.Join(root, ".gitignore"))
-	if err != nil {
-		t.Fatalf("reading .gitignore: %v", err)
-	}
-	for _, line := range strings.Split(string(gi), "\n") {
-		if strings.TrimSpace(line) == IgnoreLine {
-			t.Errorf(".gitignore = %q, must not ignore the whole board", gi)
-		}
-	}
-	if !strings.Contains(string(gi), LanesIgnoreLine) {
-		t.Errorf(".gitignore = %q, want it to contain %q", gi, LanesIgnoreLine)
+// oldLanesLine writes the entry 'jaira share' put into .gitignore up to 0.7.0.
+func oldLanesLine(t *testing.T, root, rest string) {
+	t.Helper()
+	body := rest + "\n# this project's lane files are this machine's, not the team's\n" + LanesIgnoreLine + "\n"
+	if err := os.WriteFile(filepath.Join(root, ".gitignore"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
 	}
 }
 
-// TestAddLanesIgnoreIsIdempotent asserts a second call reports changed=false
-// and does not duplicate the line.
-func TestAddLanesIgnoreIsIdempotent(t *testing.T) {
-	root := t.TempDir()
-
-	if _, err := AddLanesIgnore(root); err != nil {
-		t.Fatalf("AddLanesIgnore (first): %v", err)
-	}
-	changed, err := AddLanesIgnore(root)
-	if err != nil {
-		t.Fatalf("AddLanesIgnore (second): %v", err)
-	}
-	if changed {
-		t.Errorf("AddLanesIgnore changed = true on the second call, want false")
-	}
-	gi, err := os.ReadFile(filepath.Join(root, ".gitignore"))
-	if err != nil {
-		t.Fatalf("reading .gitignore: %v", err)
-	}
-	if n := strings.Count(string(gi), LanesIgnoreLine); n != 1 {
-		t.Errorf(".gitignore contains %s %d times, want exactly 1: %q", LanesIgnoreLine, n, gi)
-	}
-}
-
-// TestRemoveLanesIgnoreDropsTheLine asserts the share --undo path removes the
-// lanes-only line, since /.jaira/ already covers it once the board itself is
-// private again and a leftover line would be a puzzle for the next reader.
+// The line an older share wrote goes, with its comment and nothing else.
 func TestRemoveLanesIgnoreDropsTheLine(t *testing.T) {
 	root := t.TempDir()
-
-	if _, err := AddLanesIgnore(root); err != nil {
-		t.Fatalf("AddLanesIgnore: %v", err)
+	if LanesIgnored(root) {
+		t.Error("LanesIgnored = true without a .gitignore")
 	}
-	changed, err := RemoveLanesIgnore(root)
-	if err != nil {
-		t.Fatalf("RemoveLanesIgnore: %v", err)
+	oldLanesLine(t, root, "/bin/\n")
+	if !LanesIgnored(root) {
+		t.Error("LanesIgnored = false with the line there")
 	}
-	if !changed {
-		t.Errorf("RemoveLanesIgnore changed = false, want true")
+	if changed, err := RemoveLanesIgnore(root); err != nil || !changed {
+		t.Fatalf("RemoveLanesIgnore = %v, %v; want true, nil", changed, err)
 	}
 	gi, err := os.ReadFile(filepath.Join(root, ".gitignore"))
 	if err != nil {
-		t.Fatalf("reading .gitignore: %v", err)
+		t.Fatal(err)
 	}
-	if strings.Contains(string(gi), LanesIgnoreLine) {
-		t.Errorf(".gitignore = %q, want the lanes-only line gone", gi)
+	if strings.TrimSpace(string(gi)) != "/bin/" {
+		t.Errorf(".gitignore = %q, want the project's own line alone", gi)
+	}
+	if LanesIgnored(root) {
+		t.Error("LanesIgnored = true once the line is gone")
+	}
+	if changed, err := RemoveLanesIgnore(root); err != nil || changed {
+		t.Errorf("second RemoveLanesIgnore = %v, %v; want false, nil", changed, err)
 	}
 }
 
 // TestIgnoredNotFooledByLanesLine asserts Ignored(root) reports true only for
 // the whole-board entry. isShared and bindDriverIfShared both branch on this,
 // so a false positive would silently disable the merge driver on a shared
-// board that merely keeps its lanes private.
+// board an older jaira shared without its lanes.
 func TestIgnoredNotFooledByLanesLine(t *testing.T) {
 	root := t.TempDir()
 
-	if _, err := AddLanesIgnore(root); err != nil {
-		t.Fatalf("AddLanesIgnore: %v", err)
-	}
+	oldLanesLine(t, root, "")
 	if Ignored(root) {
 		t.Errorf("Ignored(root) = true with only the lanes-only line present, want false")
 	}

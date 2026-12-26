@@ -13,7 +13,9 @@ import (
 
 	"github.com/BeMuCa/jaira/core/board"
 	"github.com/BeMuCa/jaira/core/gitrepo"
+	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/pr"
 	"github.com/BeMuCa/jaira/core/role"
 	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -34,7 +36,7 @@ worker who carries a ticket through every lane itself — or, with "dispatch":
 and the agents they hand lanes to. They are compiled into this binary, and
 'jaira roles install' writes them into your agent's skills directory.`,
 	}
-	cmd.AddCommand(newRolesListCmd(), newRolesInstallCmd(), newRolesPRGateCmd())
+	cmd.AddCommand(newRolesListCmd(), newRolesInstallCmd(), newRolesPRGateCmd(), newRolesForgeCmd())
 	return cmd
 }
 
@@ -59,11 +61,41 @@ And which command the roles run their Python scripts with: JAIRA_PYTHON first,
 then "python" in settings.json, else python3 — carried as python, and where it
 came from as python_source. A command, so "uv run python" works too.
 
+And whether workers of this project may run on another machine: the "server"
+entry in settings.json names the machine as Herdr knows it, how many workers
+may run there at once, and the clone there for each project, by the folder name
+of its main checkout here:
+  "server": {"machine": "build", "max-workers": 2,
+             "projects": {"shop": "~/projects/shop"}}
+Carried as server (machine, clone, max_workers, refused); refused says why not,
+and then the rest is empty. Without an entry everything runs here.
+
+And how many tickets may have an agent open on this machine at once, over all
+repositories: "max-workers" in settings.json, a whole number. spawn.sh starts
+none past it and says who holds the places. Carried as workers (max, 0 for no
+limit; refused, what is wrong with the entry; dir, where the places are kept).
+
 And who touches the repository's version and changelog: "teamlead" when the
 board's .jaira/release says so — one line, committed, shared with everybody
 on the board — and "worker" otherwise, every ticket bringing its own as the
 repository's instructions say. Carried as release, and where it came from as
 release_source.
+
+And which tests the lanes run: "affected" when the board's .jaira/tests says so
+— only the tests of what a ticket changes and the quick checks .jaira/tests-always
+names, one command per line, and the whole suite once before a person accepts
+the last ticket — and "all" otherwise, the whole suite in the first round of the
+testing lane. Carried as tests, tests_source, which names a value that is
+neither, and tests_rule, the rule in words.
+
+And which model, at which effort, each agent starts on: the orchestrator (the
+teamlead), the worker (the session that carries a ticket through its lanes),
+and the strong and cheap lanes by their tier. The board's .jaira/models names
+them, one line each and committed, "worker sonnet high"; then "models" in
+settings.json on this machine; else the account default, an empty model. Cheap
+without an entry follows worker. Carried as orchestrator_model,
+orchestrator_effort and orchestrator_model_source, and the same for worker,
+strong and cheap.
 
 And who opens a pull request: "agent" when the board's .jaira/pr says so —
 an agent then opens it itself once every ticket on the branch is in done
@@ -99,10 +131,15 @@ source says so. Without any base the disk is read, and the source says that.`,
 			chat, chatSource := cur.ChatModelFor(root)
 			py, pySource := cur.PythonCommand()
 			release, releaseSource := settings.ReleaseFor(root)
+			tests, testsSource, _ := settings.TestsFor(root)
+			always, _ := settings.TestsAlways(root) // an error is in testsSource
+			checkout := cmp.Or(gitwt.MainCheckout(root), root)
+			machine, clone, maxWorkers, serverWhy := cur.ServerFor(cmp.Or(gitwt.Top(checkout), checkout))
 			pr, prSource, reviewer, prWhen, prWhenSource, err := boardArrival(root, base)
 			if err != nil {
 				return err
 			}
+			limit, limitWhy := settings.WorkerLimit()
 			if g.jsonOut {
 				arr := make([]map[string]any, 0, len(roles))
 				for _, r := range roles {
@@ -111,14 +148,29 @@ source says so. Without any base the disk is read, and the source says that.`,
 						"files": r.Files,
 					})
 				}
-				return emit(w, map[string]any{
+				out := map[string]any{
 					"roles": arr, "dispatch": cur.DispatchMode(), "dispatch_role": cur.DispatchRole(),
 					"chat_model": chat, "chat_model_source": chatSource,
 					"python": py, "python_source": pySource,
 					"release": release, "release_source": releaseSource,
+					"tests": tests, "tests_source": testsSource, "tests_rule": settings.TestsRule(tests, always),
 					"pr": pr, "pr_source": prSource, "pr_reviewer": reviewer,
 					"pr_when": prWhen, "pr_when_source": prWhenSource,
-				})
+					"server": map[string]any{
+						"machine": machine, "clone": clone,
+						"max_workers": maxWorkers, "refused": serverWhy,
+					},
+					"workers": map[string]any{
+						"max": limit, "refused": limitWhy,
+						// Forward slashes: spawn.sh reads it, in Git Bash too.
+						"dir": filepath.ToSlash(settings.WorkersDir()),
+					},
+				}
+				for _, k := range settings.ModelKeys {
+					m, source := cur.ModelFor(root, k)
+					out[k+"_model"], out[k+"_effort"], out[k+"_model_source"] = m.Model, m.Effort, source
+				}
+				return emit(w, out)
 			}
 			fmt.Fprintf(w, "%-24s %s\n", "ID", "DESCRIPTION")
 			for _, r := range roles {
@@ -130,12 +182,63 @@ source says so. Without any base the disk is read, and the source says that.`,
 				cmp.Or(chat, "account default"), chatSource)
 			fmt.Fprintf(w, "python: %s — what the roles run their Python scripts with (%s)\n", py, pySource)
 			fmt.Fprintf(w, "release: %s — who touches the version and the changelog (%s)\n", release, releaseSource)
+			fmt.Fprintf(w, "tests: %s — which tests the lanes run (%s)\n", tests, testsSource)
 			fmt.Fprintf(w, "pr: %s — who opens a pull request (%s); reviewer: %s; opens in: %s (%s)\n",
 				pr, prSource, cmp.Or(reviewer, "none"), prWhen, prWhenSource)
+			// Said only to whoever wrote an entry: without one nothing changes.
+			switch {
+			case limitWhy != "":
+				fmt.Fprintf(w, "workers: none can start — %s\n", limitWhy)
+			case limit > 0:
+				fmt.Fprintf(w, "workers: up to %d tickets at once on this machine, all repositories together (\"max-workers\" in %s)\n",
+					limit, settings.Path())
+			}
+			switch {
+			case serverWhy == "":
+				fmt.Fprintf(w, "server: %s — up to %d workers may run there, clone %s (\"server\" in %s)\n",
+					machine, maxWorkers, clone, settings.Path())
+			case len(cur.Server) > 0:
+				fmt.Fprintf(w, "server: none for this project — %s\n", serverWhy)
+			}
+			for _, k := range settings.ModelKeys {
+				m, source := cur.ModelFor(root, k)
+				fmt.Fprintf(w, "%s model: %s (%s)\n", k, m, source)
+			}
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&base, "base", "", "read .jaira/pr, pr-when and pr-reviewer as this commit holds them (default: origin's default branch)")
+	return cmd
+}
+
+func newRolesForgeCmd() *cobra.Command {
+	var fallback string
+	cmd := &cobra.Command{
+		Use:   "forge",
+		Short: "Say whether origin is on GitHub or GitLab, and how gh or glab is told it",
+		Long: `Says which forge the repository's origin is on, github or gitlab, and the
+address gh or glab is given for it. git config jaira.forge wins; else the host
+of origin decides. An alias of ~/.ssh/config is looked up with 'ssh -G',
+which connects to nothing, and the address then names the real host. Works
+without a board.
+
+--json carries forge, repo (the address; empty without an origin) and host
+(set where the tool also needs --hostname). Exit 3, reason no_forge, where
+nothing names a forge.`,
+		Args: noArgs(),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			on, err := pr.ForgeOf(prRun, g.dir, fallback)
+			if err != nil {
+				return prFailure(err)
+			}
+			if g.jsonOut {
+				return emit(cmd.OutOrStdout(), on)
+			}
+			fmt.Fprintln(cmd.OutOrStdout(), strings.TrimSpace(on.Forge+" "+on.Repo))
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&fallback, "default", "", "github or gitlab: the answer where neither jaira.forge nor origin names one")
 	return cmd
 }
 

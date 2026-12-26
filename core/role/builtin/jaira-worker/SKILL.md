@@ -47,16 +47,28 @@ your head that the board does not know:
 ## When you wait
 
 A worker that ends its turn to wait — for the bug hunter, a fresh-lane agent,
-the parent's answer — looks from outside exactly like one that hangs. So
-before you end a turn to wait, say on what:
+a long test run — looks from outside exactly like one that hangs. So
+before you end a turn to wait, say on what, on the ticket and nowhere else:
 
-- `jaira note <id> "waiting: <what> (<agent or session>) since <HH:MM>"`
-- started with `--parent`, send the same line to the parent with `SendMessage`
+```bash
+jaira note <id> "waiting: <what> (<agent or session>) since <HH:MM>"
+```
+
+`waiting:` is only for what goes on without a person: an agent, a test run,
+CI. Where a person has to do or answer something first — start a service, run a
+command, allow a push, pick an option — it is never `waiting:`, however much
+you only wait. Send the parent a message whose first line is
+`needs you: <what, in one line>`, every time, and write the same line on the
+ticket. Without a parent, say it in your tab.
+
+Never send a `waiting:` line to the parent: it wakes a session for a whole turn to
+tell it that nothing is wanted. The cockpit watches your tab and the ticket,
+and wakes the teamlead itself when both stand still for 20 minutes.
 
 What comes back is the hand-back, whatever shape it arrives in: a
-task-notification, an agent's message, or one line that only says
-`[shortened by jaira-cockpit] <ID> — full report: /cockpit report <ID>`. That
-line is not noise and not a link for the person — it is your agent's report.
+task-notification, an agent's message, or a text that starts with
+`[shortened by jaira-cockpit] <ID>` and ends with where the full report is.
+That is not noise and not a link for the person — it is your agent's report.
 Read the result off the board (`jaira show <id> --json`, the agent's note) and
 carry on in the same turn. Never end a turn on a hand-back without either the
 next step done or a new `waiting:` note.
@@ -159,10 +171,16 @@ Then, until you stop:
    it is yours — step 2.
 2. **Read the lane's brief** — `jaira show <id> --for-lane <lane> --json`. It
    carries the prompt, the bounded input, the outputs the lane owes, `mode`,
-   and `context`. Do what the prompt says, produce exactly those outputs, then
-   `jaira move <id> --to <next_lane>` (or back, where the lane found the work
-   wanting). Every lane's prompt applies to you as written — the critique lane
-   is not lighter because you wrote the code.
+   and `context`. Its `model` may name another model than yours: then the lane
+   is not yours, see "A lane on another model" below. Otherwise do what the
+   prompt says, produce exactly those outputs, then
+   `jaira move <id> --to <next_lane> --executed-by "<your model> <effort>"` (or
+   back, where the lane found the work wanting). `--executed-by` leaves the note
+   `worked: <lane> on <model> <effort>`, by which the person compares models:
+   your model id without `claude-` as your system prompt names it, and what
+   `echo $CLAUDE_EFFORT` prints, as in `sonnet-5-6 high`. Every lane's
+   prompt applies to you as written — the critique lane is not lighter because
+   you wrote the code.
    Where the ticket's code lives in a second repository, every move carries
    `--commits-from <dir of that repository>`, or its commits stay off the ticket.
 3. **Does the board's testing lane owe no `hunt-verdict`, did the ticket
@@ -220,6 +238,52 @@ whole tree (`task code:format`, `ruff format .`, `npm run format`). A
 whole-tree run rewrites files nobody on this ticket opened, and every one of
 them is a conflict with somebody else's branch.
 
+### A job that outlives your turn
+
+A render, an export, a long build whose result lands in a gitignored folder
+dies with your tab, and its worktree goes once the branch is merged. Before you
+start one, lock the worktree, with the reason as the first line:
+
+```bash
+echo "render demo video, ~30 min" > "$(git rev-parse --git-dir)/jaira-busy"
+```
+
+`reap.sh` and `close-tab.sh` then keep the worktree and its tabs
+(`kept <ticket>: busy: <reason>`). Remove the file once the result is safe —
+nothing else removes it. A job still running with its working directory in
+the worktree, or a one-off container with it mounted, keeps it as well;
+the lock is for the time between them, and for a job started elsewhere.
+
+### Heavy runs go through the queue
+
+A heavy run goes through `jaira queue run --as <kind> <command>`, in testing
+and before a push. Name the kind by what it is, the same word every time:
+
+- `suite` — a whole test suite, a race run
+- `build` — a full build
+- `browser` — a browser or end-to-end run
+- `video` — rendering a video, a demo, an export
+
+jaira measures every run and starts the next of its kind once that fits into
+the free cores and memory, over all repositories; output and exit code stay the
+command's. The tests of one package or file are small: `jaira queue run
+<command>` without `--as` starts them at once, unless the machine is full.
+`jaira queue` shows what each kind took here, who runs, and why somebody waits.
+
+Start a heavy run in the background: it says at which place it waits and about
+how long. While it waits, leave it in the queue and go on with work that does
+not depend on it and does not change what it tests. Move the ticket on only
+with its result. Never leave tests out, and never go around the queue, because
+it is slow.
+
+### Which tests you run
+
+`tests_rule` in every lane's payload says it, and the board chose it
+(`.jaira/tests`). Under `tests: affected` you never start the whole suite, not
+in testing and not before a push. An item that asks for it stays open; your
+report says `whole suite: not run yet` in its "what is open" part, and you call
+nothing finished.
+
 ### Before you push
 
 Run the project's own gates locally before every push — the checks its CI runs
@@ -262,7 +326,9 @@ It runs in your directory; while it runs you write nothing. A `change` finding
 sends the ticket back to `in-progress`, and the loop runs to silence with a
 new hunt before it leaves again; a `pre-existing` one you sort the way the
 testing lane does — same subject as the goal, a note for the person; another
-subject, `jaira create ... --follows <id>`.
+subject, `jaira create ... --follows <id>`. Where `jaira boards` lists more than
+one board, pass `--board <name>` too: the board its subject belongs to, not the
+one the ticket it follows is on.
 
 ## The fresh lane
 
@@ -299,6 +365,21 @@ guarantee is gone and nobody can see that it is.
 It runs in your directory, not a worktree of its own: what it judges includes
 your uncommitted work, and while it runs you write nothing.
 
+## A lane on another model
+
+The project can name a model for the strong and the cheap lanes
+(`.jaira/models`, else `settings.json`); `--for-lane` carries it as `model`
+and `effort`. Hand a lane on only when `model` is not empty **and** it is not
+the model this session runs on, as your system prompt names it: `sonnet` is any
+`claude-sonnet-...`, and a suffix like `[1m]` does not count. An empty `model`
+asks for nothing: the lane is yours. Effort alone never hands a lane on: a new
+agent reads the whole ticket again, and that costs more than another effort
+gains.
+
+Move the ticket into the lane, start a new agent on it as "Starting another
+agent" says, wait, and read the outcome off the board. Then go on with the loop
+from the lane the ticket is in. While it runs you write nothing.
+
 ## Starting another agent
 
 You start one for a fresh lane, and in conversational mode for the critique
@@ -322,15 +403,23 @@ the project, or `~/.claude/skills/...` when the roles were installed globally.
    at its tab, do not start a second one. Exit 4: it sits at an approval
    dialog — report it, never answer it. Exit 5: it stopped on a question and
    the tab is closed — carry the question up as "How you ask" says, then run
-   the lane again. For the critique beside you, which never moves the ticket,
+   the lane again. Exit 6, or 3 from `spawn.sh` itself (`no room`): nothing was
+   started; run it again in ten minutes, never with `--force` of your own. Exit
+   1: the start failed; read stderr, a tab may be open already. For the critique beside you, which never moves the ticket,
    call `jaira-dispatcher/scripts/spawn.sh --no-worktree <slug> <id> critique`
    instead and
    close its tab yourself when it has reported. Do not assemble Herdr calls
    yourself: calling `claude --permission-mode ...` is refused as "Create
    Unsafe Agents", and `command -v herdr` fails on WSL, where
    `$HERDR_BIN_PATH` names the binary.
-2. **No Herdr** — a subagent: `Agent(subagent_type: "claude", prompt: "Read the
-   jaira-role-lane skill and work lane <lane> of ticket <id>.")`. It dies with
+2. **No Herdr** — a subagent: `Agent(subagent_type: "claude", model: <model>,
+   effort: <effort>, prompt: "Read the jaira-role-lane skill and work lane
+   <lane> of ticket <id>.")`, with `model` and `effort` from the lane's
+   `--for-lane` payload (leave `effort` out when it is empty; for a full id
+   pass its family, `sonnet` for `claude-sonnet-5-6`). Is `model` empty
+   there and you run on `worker_model` of `jaira roles list --json`? Then pass
+   `model: opus`: without one the agent gets your model, and the review
+   would run on the model it is there to check. It dies with
    you; say so.
 
 None of these is a way around a permission you were refused. An agent doing
@@ -345,13 +434,19 @@ yes-or-no is a choice too.
 
 **Where it goes depends on who started you:**
 
+- **Started with `--parent ticket`** — you run on another machine than the
+  teamlead, and no `SendMessage` reaches it: the ticket is all you share. See
+  "On another machine" below.
 - **Started with `--parent <session>`** — `/jaira-worker <id> --parent <session>`,
   which is what `spawn.sh <slug> <id> worker` types with the caller's own
   session as `<session>`, usually a `uds:` address: a teamlead
   opens your own Herdr tab that way. You never ask the person yourself.
   Write the question and its numbered options onto the ticket with
-  `jaira note`, send the same to `<session>` with `SendMessage`, and end your
-  turn. The answer comes back as a message and is on the ticket as a note by
+  `jaira note`, commit what is finished, set the question
+  (`jaira set <id> question="<in one line>"`), send the same to `<session>` with
+  `SendMessage`, and end your turn. When no answer comes within the hour,
+  `reap.sh` closes your tab and a new worker goes on from the ticket. Clear the
+  question (`jaira set <id> question=`) the moment you have the answer. The answer comes back as a message and is on the ticket as a note by
   then. Write the parent's name onto the ticket the first time you read it
   (`jaira note <id> "parent session: <session>"`): a worker restarted after
   `jaira resume` has no starting line to read it from. A parent `SendMessage`
@@ -364,6 +459,35 @@ yes-or-no is a choice too.
 - **No `AskUserQuestion` at all** — started as a subagent or headless. The
   options go into your report as a numbered list, recommendation first, on top
   of the status line, and you stop.
+
+### On another machine: `--parent ticket`
+
+`spawn.sh --on <machine>` starts you like this by itself. Wherever this file
+says to send the parent something, it goes onto the ticket instead, and you
+send no message to any session you happen to see here — it is not your teamlead:
+
+- **A question, or a `needs you:`**: a `jaira note` with the numbered options,
+  then `jaira set <id> question="<the question in one line>"`, and end your
+  turn. The ticket stays in its lane. The teamlead watches that field; setting
+  it is what wakes it.
+- **The answer** is typed into this tab and starts with `answer <ID>:`. It is
+  the teamlead's when the same text stands on the ticket as an `answer:` note
+  — check that, then go on. The teamlead clears the question.
+- **What the person decided in the cockpit** — a give-back, an acceptance, an
+  answer — is typed here as well and starts with `[jaira-cockpit]` or
+  `jaira-cockpit:`. It holds when the ticket says the same in a note: run
+  `jaira pull <ID>`, check that, and carry on in the lane the ticket is in.
+- **Push after every commit**, with `git push -u <remote> <branch>`, never with
+  force: a commit that exists on this machine only is lost with it, and the
+  review may move the ticket on to signoff without you. A push that fails is a
+  `jaira note`, and the work goes on. The project's gates ("Before you push")
+  are due before the ticket leaves you for a fresh lane or a person's, not
+  before each of these pushes.
+- **The report** is the `report:` note, with the status line as its last line.
+  Then `close-tab.sh --parent ticket <ticket id>`; it keeps the tab while the
+  branch is not pushed.
+- 'Trust this folder?' and the permission mode are a person's, here as
+  anywhere.
 
 You never pick an option because nobody answered. An agent you started never
 asks the person either: it writes its question onto the ticket (a note with
@@ -400,31 +524,73 @@ Stop and report the moment any of these is true:
   into one, never out of it
 - an agent you started is at an approval dialog — report what it asks, never
   answer for the human
-- **the same lane sent work back three times.** Stop and hand the decision
-  on, whatever you think of the loop. Three lines: the third round's findings,
-  verbatim; whether you think the definition of done is wrong or the loop
-  reads deeper every round without ever ending, and why; the one thing you
-  would do. Then ask yes or no, as a choice, and wait. You may recommend; you
-  may not act on your own recommendation.
-
-  **Started with `--parent`, the teamlead decides first, not the person.** The
-  ticket stays in the lane it is in — do not move it to `human`. Put the three
-  lines and the options on it with `jaira set <id> question="<...>"` and a
-  `jaira note`, send the same to the parent with `SendMessage`, and end your
-  turn. The parent either decides — a `decision (teamlead <date>):` note, then
-  clears the question and tells you how to go on — or takes it to the person
-  and moves the ticket into `human` itself. Only a parent `SendMessage` cannot
-  reach leaves the move to `human --question` to you, as without a parent
+- **the same lane sent work back three times** and "The third send-back"
+  below does not let you decide it yourself
 - you touched, or are about to touch, a file outside your worktree
+
+## The third send-back
+
+The same lane sent the ticket back three times in a row (`back` in the
+payload: `by: lane`, `count` 3). **Once per ticket you decide this yourself**,
+with the standard answer:
+
+1. Remove the cause of the findings — delete the rule, branch or option that
+   keeps producing them — or narrow the definition of done to the goal
+   (`jaira dod <id> <n> --text "<...>"`, or `--superseded`). Not one more
+   guard on top.
+2. Write it down before you change anything, then give the lane its rounds
+   back:
+
+   ```bash
+   jaira note <id> "decision (worker <YYYY-MM-DD>): <what goes, and why the findings end with it>"
+   jaira set <id> back-count=0
+   ```
+
+3. Make that one correction and run the lanes on as usual; testing hunts only
+   what changed since the last hunt. What is found after it and is no blocker
+   stays a note.
+
+**Ask instead** when any of these holds:
+
+- **The ticket already carries a `decision (worker` note.** The once is used up.
+- **The correction changes what the product does** — beyond taking back
+  something only this change added and nobody asked for. "Which symlinks stay
+  allowed?" is a question; "the new cleanup deletes no files any more", where
+  the goal never asked for deleting, is not.
+- **A criterion a person decided would go or get weaker.** Example: a
+  `decision:` note says "the export keeps the old column names", and the
+  findings end only without that item. Never strike or reword such an item
+  yourself. It is a person's when a note, a give-back or the context says so,
+  when it starts `seen by a person:`, and when the ticket does not say where
+  it came from.
+
+To ask, put three lines on the ticket: the third round's findings, verbatim;
+whether the definition of done is wrong or the loop reads deeper every round
+without ending, and why; the one thing you would do. Then ask yes or no, as a
+choice, and wait. You may not act on your own recommendation.
+
+**Started with `--parent`, the teamlead decides first, not the person.** The
+ticket stays in the lane it is in — do not move it to `human`. Put the three
+lines and the options on it with `jaira set <id> question="<...>"` and a
+`jaira note`, send the same to the parent with `SendMessage`, and end your
+turn. The parent either decides — a `decision (teamlead <date>):` note, then
+clears the question and tells you how to go on — or takes it to the person
+and moves the ticket into `human` itself. Only a parent `SendMessage` cannot
+reach leaves the move to `human --question` to you, as without a parent.
 
 ## Do not swallow what the human should hear
 
-Report per lane, not only at the end: one line upward when a lane finishes —
-the lane, and the single thing a person would want to know from it. A decision
+Report per lane, not only at the end — as a `jaira note`: one line when a lane
+finishes, with the single thing a person would want to know from it. A decision
 taken, a surprise found, a number measured. A lane that produced nothing worth
-saying gets "done" and nothing else. One line, never a paragraph: every line
-you send the parent stays in the teamlead's context for the rest of its
-session.
+saying gets no line; its move is on the ticket.
+
+**Where things stand goes onto the ticket, never to the parent.** Every message
+costs the teamlead a turn over its whole context. The parent gets a
+`SendMessage` for four things only: a question, a `needs you:`, a failure you
+cannot get past yourself, and the report at the end. "Testing done, waiting for
+the bug hunt" is none of them. The cockpit holds such a message back, so
+nobody acts on it; put nothing in one that somebody has to read.
 
 ## Handing it on for acceptance
 
@@ -486,8 +652,9 @@ jaira: <ID> <from> -> <to> · branch: <branch> · commits: <first>..<last> (<n>)
   it comes last and may hold any text
 
 Keys and their order are fixed; an empty value is `-`, never a missing key.
-The cockpit shortens the report to this line and keeps the rest for
-`/cockpit report <ID>`; a report without it shows only the ticket id.
+The cockpit passes a short report on whole; from a long one it keeps this
+line, the first line, the questions and the `needs you:` line, and the rest is
+in `/cockpit report <ID>`.
 
 Started with `--parent`, the short report — the status line, and the
 `needs you:` line where there is one — goes to the parent with `SendMessage`.
@@ -509,7 +676,8 @@ the ticket either way. The script decides, not you — it
 closes only when the ticket sits in a person's lane or in done, has no open
 question and your worktree holds nothing `uncommitted.sh` counts — it lets
 through only new or changed ticket and milestone files under `.jaira/`, so a
-changed lane, tag or logbook file keeps the tab — and otherwise prints
+changed lane, tag or logbook file keeps the tab — and nothing `busy.sh` sees
+still runs there, and otherwise prints
 `kept <ticket>: <reason>` and leaves the tab. A message that did not reach the
 parent means no `--parent` here: the report is then in your tab, and the tab
 stays. Without a parent you never run it.
