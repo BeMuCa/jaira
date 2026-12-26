@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:09:45Z
+updated-at: 2026-12-26T14:09:49Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2497230
@@ -79,3 +79,4 @@ test-verdict: "pass: build, vet and affected tests with -race green (RC=0), whol
 - **2026-12-26 14:09 · Sascha** — bughunt: change: internal/cli/update.go:84 - class: the refresh line that carries the pointer ("- 'jaira update' shows what else changed") does not take the day's mark, so the pointer comes again. Example: first command after an upgrade updates a lane and points at 'jaira update', the very next command prints the hint as well; every worktree with a board of its own that refreshes something points at it once more. The branch is older, the once-a-day promise over it is new. Edge: at most one hint line too many per day. ran: board made by build 9.9.8 with an old testing lane, then 'list' twice with 9.9.9: refresh line with pointer, then the hint
 - **2026-12-26 14:09 · Sascha** — bughunt: change: CLAUDE.md:51 and AGENTS.md:24 (not committed) - class: an installed jaira older than the source rewrites the jaira section and drops text the source already has. Example: the working tree loses the five lines 'a ticket changes after capture through the CLI' (cc0961a66, still in core/board/announce.go:57); a 'git add -A' would take them out of master. Marked change only because it is uncommitted; no code of this ticket does it. Edge: leave both files out of the commit. ran: git diff HEAD -- AGENTS.md CLAUDE.md; jaira --version (0.7.1)
 - **2026-12-26 14:09 · Sascha** — hunt report: 4 findings, all change, none a blocker, as notes on 6X5G3V; correction to the first: spawn.sh:782 runs only for an explain or discuss chat, not on every spawn | read whole: core/release/release.go, internal/cli/update.go, root.go, hint_test.go, updatehint_test.go; in part: update_test.go, README.md (its diff), the rest of package internal/cli (callers only) | not checked: Windows, a state directory that cannot be written (only the ticket's own test). The hunter saw the full ticket and its notes before reading the hunt rules, so this read was not blind
+- **2026-12-26 14:09 · Sascha** — bughunt: done at a8044c4be - 4 findings (4 change, 0 pre-existing) in 2 modules, first hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/release/hint_test.go core/release/notes/6X5G3V.md core/release/release.go internal/cli/root.go internal/cli/update.go internal/cli/update_test.go internal/cli/updatehint_test.go
