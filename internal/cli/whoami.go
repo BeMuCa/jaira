@@ -45,7 +45,9 @@ with 'jaira people alias'.
 and in 'jaira people'. It is kept once per computer, in ~/.jaira/name, and holds
 in every repository on it; the board's people list gets it too, with git's
 user.name as an alias, so tickets written before are shown under it without
-being rewritten. A name of somebody else is refused with exit 3. At a terminal,
+being rewritten. A name of somebody else is refused with exit 3, and on a board where the chosen
+name is already somebody else's you stay under git's name; this command says so.
+At a terminal,
 'jaira', 'jaira board' and 'jaira init' ask for it once where the people list
 does not know you; they never ask an agent, a script or under --json.
 
@@ -107,6 +109,9 @@ before a ticket is written rather than after.`,
 			fmt.Fprintf(w, "Alias file:  %s\n", dash(path))
 			if name := coreidentity.MachineName(); name != "" {
 				fmt.Fprintf(w, "Chosen name: %s (%s)\n", name, coreidentity.NamePath())
+				if why := nameUnused(name, me); why != "" {
+					fmt.Fprintf(w, "             not used: %s\n", why)
+				}
 			}
 			if st == nil {
 				return nil

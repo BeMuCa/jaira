@@ -223,6 +223,8 @@ func TestClaim(t *testing.T) {
 		{"comment", "#a", "ada-git", "", false, "", false, ErrBadName},
 		{"line break", "a\r\nb", "ada-git", "", false, "", false, ErrBadName},
 		{"arrow key", "a\x1b[D", "ada-git", "", false, "", false, ErrBadName},
+		{"zero width space", "\u200b", "ada-git", "", false, "", false, ErrBadName},
+		{"bidi override", "a\u202eb", "ada-git", "", false, "", false, ErrBadName},
 		{"not UTF-8", "a\xff", "ada-git", "", false, "", false, ErrBadName},
 	} {
 		t.Run(c.what, func(t *testing.T) {

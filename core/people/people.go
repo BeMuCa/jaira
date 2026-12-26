@@ -294,8 +294,8 @@ func check(name string) error {
 		return fmt.Errorf("%w: %q carries a colon, a comma or a line break, which the people file splits on", ErrBadName, name)
 	case strings.HasPrefix(name, "#"):
 		return fmt.Errorf("%w: %q starts with #, which the people file reads as a comment", ErrBadName, name)
-	case strings.ContainsFunc(name, unicode.IsControl), !utf8.ValidString(name):
-		return fmt.Errorf("%w: %q carries a control character", ErrBadName, name)
+	case !utf8.ValidString(name), strings.ContainsFunc(name, func(r rune) bool { return !unicode.IsGraphic(r) }):
+		return fmt.Errorf("%w: %q carries a character that cannot be seen", ErrBadName, name)
 	}
 	return nil
 }

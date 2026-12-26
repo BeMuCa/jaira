@@ -31,9 +31,10 @@ func Current(dir string) string {
 // purpose, and git's email belongs to whoever configured this checkout — a
 // second agent or a teammate borrowing it must not become that person.
 //
-// The list wins over the name chosen on this computer wherever it knows both,
-// so 'jaira people rename' reaches everybody. A chosen name the list has never
-// heard of is one that has not travelled yet, and applies here already.
+// The name chosen on this computer applies where the list has never heard of
+// it: it has not travelled yet. Where the list knows it the list decides, so
+// 'jaira people rename' reaches everybody, and a name that is somebody else's
+// on this board does not make this person them.
 func currentIn(list *people.List, raw, email string) string {
 	p := list.Find(raw)
 	if ByEnv() {
@@ -45,8 +46,8 @@ func currentIn(list *people.List, raw, email string) string {
 	if p == nil {
 		p = list.Find(email)
 	}
-	if name := MachineName(); name != "" && (p == nil || list.Find(name) == nil) {
-		return list.Canonical(name)
+	if name := MachineName(); name != "" && list.Find(name) == nil {
+		return name
 	}
 	if p != nil {
 		return p.Name

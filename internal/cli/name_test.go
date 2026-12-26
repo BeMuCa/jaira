@@ -271,3 +271,40 @@ func TestTheWebPageAsksOnce(t *testing.T) {
 		t.Fatalf("people list:\n%s", got)
 	}
 }
+
+// Where the list could not be asked when the name was chosen, the name must not
+// make its owner somebody else, and must not claim to hold where it cannot.
+func TestANameChosenWithoutTheListNeverTakesAPersonOver(t *testing.T) {
+	ada, grace := twoBoards(t)
+	t.Setenv("JAIRA_USER", "")
+	typed(t, grace, "", "people", "alias", "Alex", "asmith")
+	typed(t, grace, "", "people", "alias", "Ada", "ada")
+	typed(t, grace, "", "people", "alias", "Ada", "countess")
+	typed(t, grace, "", "fetch")
+	typed(t, ada, "", "fetch")
+
+	typed(t, t.TempDir(), "", "whoami", "--set", "asmith")
+	if got := coreidentity.Current(ada); got != "Ada" || coreidentity.IsMe(ada, "Alex") {
+		t.Fatalf("acting as %q, is Alex: %v", got, coreidentity.IsMe(ada, "Alex"))
+	}
+	gitRun(t, ada, "config", "user.name", "newcomer")
+	gitRun(t, ada, "config", "user.email", "new@example.test")
+	if got := coreidentity.Current(ada); got != "newcomer" || coreidentity.IsMe(ada, "Alex") {
+		t.Fatalf("unlisted: acting as %q, is Alex: %v", got, coreidentity.IsMe(ada, "Alex"))
+	}
+	if out := typed(t, ada, "", "whoami"); !strings.Contains(out, `not used: a name of Alex here; if that is you: jaira people alias "Alex" "newcomer"`) {
+		t.Fatalf("whoami does not say why:\n%s", out)
+	}
+	gitRun(t, ada, "config", "user.name", "ada")
+
+	gitRun(t, ada, "remote", "set-url", "origin", filepath.Join(t.TempDir(), "gone.git"))
+	before := coreidentity.MachineName()
+	for name, code := range map[string]int{"Alex": ExitValidation, "ASMITH": ExitValidation, "countess": ExitError, "-": ExitUsage} {
+		if out, err := runCLI(t, ada, "whoami", "--set", name); exitCode(err) != code {
+			t.Errorf("--set %s offline: exit %d, want %d (%v)\n%s", name, exitCode(err), code, err, out)
+		}
+	}
+	if got := coreidentity.MachineName(); got != before {
+		t.Fatalf("a refused name was kept: %q", got)
+	}
+}

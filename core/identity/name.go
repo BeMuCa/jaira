@@ -79,9 +79,9 @@ func Suggestion(dir string) string {
 }
 
 // Unpublished reports whether the name chosen on this computer means nobody on
-// the people list in dir yet. A name somebody there already has is left alone:
-// it may be another person's, and one of two names chosen on two computers
-// would otherwise rename the other for ever.
+// the people list in dir yet. A name the list has is left alone: it may be
+// another person's, and two names chosen on two computers would otherwise take
+// turns renaming one person.
 func Unpublished(dir string) bool {
 	name := MachineName()
 	return name != "" && !ByEnv() && People(dir).Find(name) == nil

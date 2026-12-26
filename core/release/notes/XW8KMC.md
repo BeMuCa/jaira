@@ -1,6 +1,6 @@
 - > Choose the name jaira shows for you, once per computer
 - Answer 'What should jaira call you?' once at a terminal: 'jaira', 'jaira board' and 'jaira init' ask it where the board's people list does not know your git name or email; Enter takes the git name, '-' says no, and either way you are not asked again on this computer.
 - Run 'jaira whoami --set <name>' to choose or change that name at any time: it is kept in ~/.jaira/name, holds in every repository on this computer, and stands on your tickets, in the chat and in 'jaira people'; tickets written before are shown under it without being rewritten.
-- Expect the chosen name to reach the shared people list (refs/jaira/people) of a further repository when you open its board, together with git's user.name as an alias; your email is never written there.
+- Expect the chosen name to reach the shared people list (refs/jaira/people) of a further repository when you open its board or 'jaira web', together with git's user.name as an alias; your email is never written there. Where the list already gives that name to somebody else, you stay under git's name; 'jaira whoami' says so and names the command to run if that is you.
 - 'jaira web' asks the same question on the page, on this computer only, never through --allow-host.
 - Agents and scripts need no change: with --json, without a terminal, or with JAIRA_SESSION_ID, CLAUDE_SESSION_ID, CLAUDECODE or JAIRA_USER set nobody is asked; 'jaira whoami --json' gains name and name_file.

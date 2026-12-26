@@ -18,13 +18,25 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 9185f58425192d2058b553ac41ced0db62ee292c
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:21:28Z
+updated-at: 2026-12-26T17:29:38Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
 executed-by: opus-5-6 medium
+outcome-what: "jaira, jaira board, jaira init und jaira web fragen einmal pro Rechner nach dem Namen; jaira whoami --set <name> setzt ihn. Er liegt in ~/.jaira/name und kommt in die people-Liste jedes Boards."
+outcome-why: "Bisher war der Name git user.name, bis jemand von Hand einen Alias eintrug."
+outcome-resolves: "Alle Punkte ausser den zwei 'seen by a person'. Geprueft: zwei Schreiber (people.Update wiederholt nach verlorenem Rennen), Fehlerpfade (offline, kein Remote, kein Board), ungewoehnliche Eingaben (TestClaim), Rechte (Seite nur auf diesem Rechner, nie die E-Mail)."
+review-summary: none
+review-gaps: "none removed; nameRepo stands beside peopleRepo on purpose: jaira web and the background publish must not touch the process-wide refs/peopleCache"
+test-verdict: "fail: whole cli/tui run still going; see hunt"
+hunt-verdict: "fail: a name chosen offline makes you somebody else on a board; an offline choice of an own alias never takes effect"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen
@@ -56,7 +68,7 @@ executed-by: opus-5-6 medium
 - [x] Remote nicht erreichbar oder keins da: der Name wird trotzdem gespeichert und gilt; er kommt spaeter in die people-Liste; Test
   proof: TestSettingTheNameNeedsNoRemote
 - [x] Ein Name, der schon einer anderen Person gehoert, wird nie still uebernommen; Test
-  proof: TestANameOfSomebodyElseNeedsAYes, TestTheWebPageAsksOnce
+  proof: TestANameOfSomebodyElseNeedsAYes, TestANameChosenWithoutTheListNeverTakesAPersonOver, TestTheWebPageAsksOnce
 - [ ] seen by a person: jaira board im eigenen Terminal fragt einmal vor dem Board, das Board oeffnet danach sauber und fragt beim zweiten Start nicht mehr
 - [ ] seen by a person: jaira web zeigt die Namensfrage auf der Seite und sie verschwindet nach der Antwort
 
@@ -87,3 +99,14 @@ executed-by: opus-5-6 medium
 7. Nur der git user.name wird Alias, nie die E-Mail: das Remote kann oeffentlich sein.
 8. jaira web fragt auf der Seite, auch wenn ein Agent den Server gestartet hat: dort sitzt ein Mensch, und der Prozess wartet auf nichts. Ueber den Proxy (--allow-host) wird nicht gefragt.
 - **2026-12-26 16:56 · Berk** — worked: pre-process on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:21 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:21 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:22 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:26 · Berk** — bughunt: change: blocker: core/identity/identity.go:58 (currentIn) with internal/cli/name.go:34-46 (chooseName) and core/identity/name.go:98 (Unpublished) - class: a name chosen where the people list was not checked (no board, no remote, remote unreachable) is applied on every board whose list gives that name to somebody else, with no question and no way out: currentIn answers list.Canonical(name) when git's name is unknown (p == nil), Aliases adds all names of that person, Unpublished is false so nothing ever refuses it, and askName does not ask again. chooseName does not look at the local list either when the fetch fails, though it is there. Same through bare 'jaira' outside a board (home.go:22) and through jaira web. Example: a.jones runs 'whoami --set Alex' in an empty folder, then opens a board where Alex is asmith: whoami says 'Acting as: Alex, also me: asmith' and the ownership gate lets him move Alex's ticket. ran (temp HOME, local bare remote): 'jaira move RS6AZ3 --to todo' exits 3 'belongs to Alex' without ~/.jaira/name and exits 0 with it; offline 'whoami --set Alex' exits 0 on a clone whose local list already has Alex/asmith; POST /api/name Sascha offline answers 200, online 409
+- **2026-12-26 17:26 · Berk** — bughunt: change: blocker: core/identity/name.go:98 (Unpublished) with core/identity/identity.go:58 and internal/cli/name.go:143 (nameSaved) - class: a chosen name that the list already has as one of the person's OWN names (an alias, or the same name in another case) never takes effect unless the write went through at once: Unpublished compares only 'is the name on the list', not 'is it mine and not yet the jaira name', and currentIn prefers the list. Hits offline choices and every further repository. Example: list 'Berk: BeMuCa, berkc', git name berkc, remote unreachable, 'jaira whoami --set BeMuCa' prints 'jaira calls you BeMuCa on every board of this computer ... It gets there when you open a board that has a remote', exit 0; whoami goes on saying Berk, and after the remote is back and 'jaira board' was opened the list still says Berk. ran: exactly that with a temp HOME and a local bare remote (control: the background publish does work in the same setup for a name the list does not have)
+- **2026-12-26 17:27 · Berk** — bughunt: change: internal/cli/name.go:57 (publishName) with core/people/people.go:262 (Claim) - class: the background publish renames whoever the list finds under git's user.name, without asking and pushed for everybody, though git's user.name can be shared (vscode, ubuntu, root in containers) and the email says it is another person. Example: list 'Carl: vscode'; Dora (git name vscode, other email, name chosen elsewhere) only opens 'jaira board' and the shared list reads 'Dora: Carl, vscode'. ran: jaira board in a pty, then jaira people. Not marked blocker: that git's user.name means the person is older than this change; new is that opening a board writes it, unasked
+- **2026-12-26 17:27 · Berk** — bughunt: change: internal/cli/board.go:26 and home.go:55, the only two callers of publishName - class: a name whose first write failed reaches the list only through the TUI; somebody who uses jaira web or only commands never publishes it, and the web page answers ok and drops the reason (nameFromPage, name.go:187, discards pending). Example: remote away, name 'Wanda' given on the page (200, ask false afterwards), remote back, 'jaira fetch' and 'jaira create' run, the page's server up another 65 s: jaira people has no Wanda. ran: jaira web --no-open + curl. The release note does say 'when you open its board', so an edge
+- **2026-12-26 17:27 · Berk** — bughunt: change: core/people/people.go:297 (check) - class: only Unicode category Cc is refused; format characters and separators (Cf, Zl, Zp: zero width space, bidi override, zero width joiner) pass, so a name can look empty or equal to somebody else's and is pushed for everybody. Also '-' is accepted by 'whoami --set' while the prompt reads it as no. Example: whoami --set with only U+200B exits 0 and jaira people shows a nameless person. ran: whoami --set with U+200B, 'Al'+U+202E+'ex' and '-', all accepted
+- **2026-12-26 17:27 · Berk** — hunt report: 5 findings, all change, 2 of them blockers, notes on XW8KMC | read whole: core/identity identity.go and name.go, core/people people.go and store.go, internal/cli name.go, board.go, home.go, ChooseName.svelte, name.ts, App.svelte; read in the parts the change meets: core/web/web.go, internal/cli/web.go, tickets.go, whoami.go; not read whole: README.md, docs/COMMANDS.md, the built dist files, the test files | not checked: the question in a real browser, a remote over ssh that asks for a passphrase while the TUI is open, Windows; no go tests run, everything was tried with a built binary, temp HOME and a local bare remote. Frame not fresh: jaira show of the whole ticket was read before the skill's rule against it was loaded
+- **2026-12-26 17:27 · Berk** — bughunt: done at 9185f5842 - 5 findings (5 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/identity/identity.go core/identity/name.go core/people/people.go core/people/people_test.go core/release/notes/XW8KMC.md core/web/ui/dist/assets/index-CAg6ynEI.css core/web/ui/dist/assets/index-CsdG8QRF.js core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/features/choose-name/api/name.ts core/web/ui/src/features/choose-name/index.ts core/web/ui/src/features/choose-name/ui/ChooseName.svelte core/web/web.go docs/COMMANDS.md internal/cli/board.go internal/cli/home.go internal/cli/name.go internal/cli/name_test.go internal/cli/tickets.go internal/cli/web.go internal/cli/whoami.go
+- **2026-12-26 17:28 · Berk** — decision (worker 2026-12-26): die people-Liste gewinnt immer, sobald sie den gewaehlten Namen kennt. Gehoert er dort jemand anderem, handelt man auf diesem Board unter dem git-Namen, und 'jaira whoami' sagt warum und nennt den Befehl. Offline wird ein Name, den die lokale Liste schon kennt, abgelehnt statt halb gespeichert. Ersetzt Punkt 5 der Entscheidungen nicht: ein dort unbekannter Name wird weiter im Hintergrund eingetragen, auch wenn das einen bekannten git-Namen umbenennt (Bughunt-Fund 3, geteilter git-Name wie 'vscode', bleibt als Rest: dass der git-Name die Person ist, war schon vorher so).

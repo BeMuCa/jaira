@@ -29,13 +29,18 @@ func nameRepo(dir string) *gitref.Repo {
 
 // chooseName makes name the jaira name of the person at this computer: in the
 // people list of the board at dir, and in the per-user directory for every
-// other board. A name the list refuses is recorded nowhere. A list that cannot
-// be written now costs nothing but time: pending says why, and publishName
-// brings the name there when the board is next opened.
+// other board. A name the list refuses is recorded nowhere. When the list
+// cannot be written now, a name new to it holds all the same: pending says why
+// it is not there yet, and publishName brings it there when the board is next
+// opened. A name the list knows would never get there that way, so it is
+// refused until the remote is back.
 func chooseName(dir, name string, join bool) (pending, err error) {
 	name = strings.TrimSpace(name)
 	if err := people.Check(name); err != nil {
 		return nil, err
+	}
+	if name == "-" { // what the question takes for a no
+		return nil, fmt.Errorf("%w: %q", people.ErrBadName, name)
 	}
 	pending = errors.New("there is no board here")
 	if r := nameRepo(dir); r != nil && r.Usable() != nil {
@@ -45,6 +50,14 @@ func chooseName(dir, name string, join bool) (pending, err error) {
 		_, _, pending = people.Update(r, coreidentity.Claim(r.Dir, name, join))
 		if errors.Is(pending, people.ErrTaken) {
 			return nil, pending
+		}
+	}
+	if pending != nil && coreidentity.Current(dir) != name {
+		if _, err := coreidentity.Claim(dir, name, join)(coreidentity.People(dir)); errors.Is(err, people.ErrTaken) {
+			return nil, err
+		}
+		if coreidentity.People(dir).Find(name) != nil {
+			return nil, fmt.Errorf("the people list cannot be changed now, so nothing was: %w", pending)
 		}
 	}
 	return pending, coreidentity.SetMachineName(name)
@@ -137,6 +150,19 @@ func askName(cmd *cobra.Command, dir string) {
 		fmt.Fprintln(w, nameSaved(name, pending))
 		return
 	}
+}
+
+// nameUnused says why the name chosen on this computer is not the one jaira
+// uses on this board, and what to do about it; "" when it is.
+func nameUnused(name, me string) string {
+	p := peopleList().Find(name)
+	switch {
+	case name == me || coreidentity.ByEnv() || p == nil:
+		return ""
+	case p == peopleList().Find(me):
+		return fmt.Sprintf("the people list calls you %s here; 'jaira whoami --set %q' changes it", me, name)
+	}
+	return fmt.Sprintf("a name of %s here; if that is you: jaira people alias %q %q", p.Name, p.Name, me)
 }
 
 // nameSaved tells the person where their new name stands.

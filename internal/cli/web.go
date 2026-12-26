@@ -290,6 +290,7 @@ func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, er
 	s.Actor = coreidentity.Current(root)
 	src := newWebSource(s, newSyncer(s, nil))
 	srv := &web.Server{Source: src, AllowHost: allowHost, Phones: phonesOf(s)}
+	go publishName(root)
 	srv.AskName = func() (string, bool) { return coreidentity.Suggestion(root), coreidentity.Unnamed(root) }
 	srv.SetName = func(name string, join bool) error { return nameFromPage(root, name, join) }
 	if logger != nil {
