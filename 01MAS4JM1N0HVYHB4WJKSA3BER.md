@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:42:12Z
+updated-at: 2026-12-26T15:42:15Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -99,3 +99,4 @@ core/inbox/box.go tip fragt per Typzusicherung nach Rev; Rev gehoert in das Inte
 internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; eine Konstante in core/inbox
 - **2026-12-26 15:38 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:42 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:42 · Sascha** — critique: zweiter Durchgang: alle vier Befunde sind behoben (TrustCommand quotet und hat einen Test ueber boese Namen; Syncer.Mail ist die einzige Stelle; Rev steht im Interface; KeyPublished ist eine Konstante).
