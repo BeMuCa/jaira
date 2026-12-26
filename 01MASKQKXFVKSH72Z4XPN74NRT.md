@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:50:52Z
+updated-at: 2026-12-26T17:50:55Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1081171
@@ -103,3 +103,4 @@ review-check: |-
 - **2026-12-26 17:50 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:50 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:50 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:50 · Sascha** — waiting: bug hunt round 3 (subagent) and affected tests since 17:50
