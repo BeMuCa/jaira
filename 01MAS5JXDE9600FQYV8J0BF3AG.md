@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T17:04:50Z
+updated-at: 2026-12-26T17:04:53Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2173162
@@ -161,3 +161,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 16:56 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:56 · Sascha** — waiting: review round 2, delta since c4c830aa3 (fresh agent in its own tab, run-lane.sh) since 16:56
 - **2026-12-26 17:04 · Sascha** — review: tests run at 47e4703b4, green: core/worker, core/bgrun, core/shipped, internal/wintrap, core/role (TestWorker*, TestCloseTab*, TestSpawnRecords*, TestEveryInstalledFileIsAShippedVersion). For real in Herdr: 'worker ls' and 'worker logs' of a build of this commit answer right, 'worker stop' of an unknown ticket exits 5. claude --bg not started for real in this round.
+- **2026-12-26 17:04 · Sascha** — review: done at 47e4703b4
