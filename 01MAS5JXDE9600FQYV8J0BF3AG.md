@@ -21,12 +21,13 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T13:39:38Z
+updated-at: 2026-12-26T13:39:45Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
 claimed-at: 2026-12-26T13:17:20Z
 executed-by: opus-5-6 medium
+question: Which small ticket may the trial worker without Herdr carry to signoff? 1) W5F31W (recommended) 2) D4ETTS 3) another 4) throwaway repository
 ---
 
 # jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter
