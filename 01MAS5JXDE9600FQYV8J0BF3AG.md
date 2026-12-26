@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T15:59:36Z
+updated-at: 2026-12-26T15:59:42Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -133,3 +133,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 15:59 · Sascha** — testing: note: edge: after a trust dialog was answered the same start says 'runs already' although that claude was never given its request; way out 'worker stop <pane>', then start; fix: say so in spawn.sh's message
 - **2026-12-26 15:59 · Sascha** — testing: note: edge: server.sh's record server-<ID> (a ticket brought home from another machine) is asked of the local Herdr; without Herdr 'worker start' for that ticket needs --force; fix: skip records of that name
 - **2026-12-26 15:59 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:59 · Sascha** — waiting: review (fresh agent in its own tab, run-lane.sh) since 15:59
