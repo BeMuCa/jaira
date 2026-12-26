@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:07:42Z
+updated-at: 2026-12-26T17:07:59Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-26T16:53:49Z
@@ -28,6 +28,7 @@ executed-by: opus-5-6 low
 outcome-what: "The board's head shows Notifications n and Chat n (Nn Cn when narrow) instead of @ n. Showing the Notifications tab marks the shown ones as read, opening a conversation marks that person's messages; the entries stay until x. Read keys are kept in inbox.json of the clone. The notification list is in sections by kind with counts, 'new' on unseen rows, and unread numbers beside the people in Chat."
 outcome-why: "The single @ n did not say whether a notification or a chat had come, never went down after looking, and the list mixed all kinds in two blocks."
 outcome-resolves: "Counters apart and by name: TestTheHeadCountsNotificationsAndChatApart. Drops on opening, survives a restart, rises again: TestOpeningTheNotificationsLowersTheirCounterOnly, TestOpeningAConversationLowersTheChatCounterByItsMessages. Sections: TestTheNotificationListIsInSectionsByKind. Checked: two writers, a failed write (warning, stays unread), unknown kind, several names of one person. Open for a person: item 8."
+review-summary: none
 ---
 
 # Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert
