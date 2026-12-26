@@ -20,10 +20,10 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:28:39Z
+updated-at: 2026-12-26T17:29:10Z
 updated-by: Berk
-claimed-by: 571PM3-worker
-claimed-at: 2026-12-26T16:53:49Z
+claimed-by: GFSJHW-1614456
+claimed-at: 2026-12-26T17:29:10Z
 executed-by: opus-5-6 low
 outcome-what: "The board's head shows Notifications n and Chat n (Nn Cn when narrow) instead of @ n. Showing the Notifications tab marks the shown ones as read, opening a conversation marks that person's messages; the entries stay until x. Read keys are kept in inbox.json of the clone. The notification list is in sections by kind with counts, 'new' on unseen rows, and unread numbers beside the people in Chat."
 outcome-why: "The single @ n did not say whether a notification or a chat had come, never went down after looking, and the list mixed all kinds in two blocks."
