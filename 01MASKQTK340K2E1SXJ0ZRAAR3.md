@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:37:15Z
+updated-at: 2026-12-26T17:37:18Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3655125
@@ -33,7 +33,7 @@ round: 3
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "Entfernt: isAsked, die Exporte normalCode und Access. Gelassen: begin in core/phone/change.go raeumt aehnlich auf wie SubmitAsk in ask.go, aber mit anderen Fristen und Antworten; die Sitzungslogik von WaitingPage ist nach entities/phone gezogen statt verdoppelt."
+review-gaps: "Runde 2: nichts zu entfernen. Runde 1: isAsked und zwei ungenutzte Exporte entfernt; begin (core/phone/change.go) neben SubmitAsk gelassen, andere Fristen und Antworten."
 hunt-verdict: "fail: zwei Tabs teilen einen Entwurf, der zuletzt angesehene loescht den Text des anderen"
 test-verdict: "pass: go test -race core/phone core/web, internal/cli Web|Command|Doc, wintrap, role, 155 Seitentests gruen; DoD 1-4 und 6 im Baum geprueft; Browserlauf 17/17; ganze Suite: noch nicht gelaufen; DoD 5 fuer die Person"
 ---
