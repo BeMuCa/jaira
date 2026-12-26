@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:43:08Z
+updated-at: 2026-12-26T14:43:12Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -125,3 +125,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:41 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:43 · Sascha** — bughunt: change: blocker: core/ticket/checklist.go:325 (placeholderEnd, used by FillItems:345) - class: a real template criterion whose first line is nothing but one <...> that is no placeholder (a markdown autolink) is taken for a placeholder and deleted silently, together with its indented lines; example: .jaira/template.md with "- [ ] <https://ci.example/job>" + "  is green" loses that criterion when a ticket is created with a DoD item; new in ee6ac651a for the item that goes on below (71540f65b kept it), the one-line "- [ ] <https://x.y/spec>" was already lost at 71540f65b (FillItems is of this ticket); ran: jaira create "t" --goal g --context c --dod mine with builds of 71540f65b and HEAD (exit output normal, criterion gone from the file)
 - **2026-12-26 14:43 · Sascha** — bughunt: change: core/ticket/checklist.go:320-325 (placeholderEnd) - class: a placeholder with a further < or > inside, or made of two <...>, is no longer recognised and stays in the new ticket as an open criterion of its own beside the real ones, which somebody has to clear before the terminal lane; examples: "- [ ] <Request A -> B answers 200>", "- [ ] <criterion> <how it is proven>"; both were replaced at 71540f65b and stay since ee6ac651a; edge: two <...> cannot be told from real "<b>a</b> <i>b</i>", the arrow can; ran: jaira create with builds of 71540f65b and HEAD on the same .jaira/template.md
+- **2026-12-26 14:43 · Sascha** — hunt report: 2 findings, both change (1 blocker, 1 edge), as notes on CW2X0F | read whole: none; read as a diff since 71540f65b: core/ticket/checklist.go, core/ticket/fillitems_test.go, with the caller internal/cli/create.go | not checked: the web form itself, only jaira create was run; both go through the same FillItems call. The hunter saw the start of the ticket text (goal, context, first DoD items) before reading the skill
