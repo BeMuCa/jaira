@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T14:47:51Z
+updated-at: 2026-12-26T14:47:55Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -42,7 +42,8 @@ question: ""
   proof: TestWorkerStartsListsReadsAndStops (states, --json), TestWorkerUnknownWhenNobodyAnswers; internal/cli/workers.go workerState
 - [x] jaira zeigt die letzten Zeilen eines Workers und stoppt ihn; gestoppt wird nur, was jaira gestartet hat; Test
   proof: TestWorkerStartsListsReadsAndStops (logs -n 2, stop), TestWorkerStopsOnlyWhatJairaStarted
-- [ ] Vertrauensdialog und Berechtigungsmodus bleiben Sache der Person: jaira beantwortet sie nie; Test
+- [x] Vertrauensdialog und Berechtigungsmodus bleiben Sache der Person: jaira beantwortet sie nie; Test
+  proof: TestWorkerLeavesTrustAndPermissionsToThePerson, both starters
 - [x] Ein echter Worker ohne Herdr traegt ein kleines Ticket bis signoff; Ablauf am Ticket notiert
   proof: 6X5G3V in signoff, commits a8044c4be..ffad0291d; run written down in the note 'trial without Herdr'
 - [x] docs und core/release/notes/<ID>.md
