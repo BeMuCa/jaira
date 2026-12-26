@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:42:08Z
+updated-at: 2026-12-26T15:42:12Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -35,11 +35,7 @@ outcome-what: "jaira-Nachrichten werden mit age fuer die bestaetigten Rechner be
 outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Repo liest, und blieben fuer immer. age beweist den Absender nicht, darum die eigene Unterschrift."
 outcome-resolves: "DoD 1-11 mit Test belegt; 12 sieht ein Mensch. Geprueft: Nebenlaeufigkeit (Lease, Sperren, verlorenes Rennen), Fehlerwege (offline, kaputte Schluesseldatei, kaputter Ref), Eingaben (leer, zu lang, Klartext, Muell), Rechte (veraenderte Personenliste, fremde Unterschrift, 0600). Ganze Suite: nicht gelaufen."
 executed-by: opus-5-6 medium
-review-summary: |-
-  core/inbox/box.go newKeyText, Receive und internal/cli/msg.go drucken 'jaira people trust %q': ein Name aus der Personenliste mit $() laeuft beim Einfuegen in die Shell; einfach quoten, an einer Stelle (inbox.TrustCommand)
-  internal/tui/inbox.go mailbox baut die Box ein zweites Mal; refsync.Syncer.Mail gibt es dafuer schon
-  core/inbox/box.go tip fragt per Typzusicherung nach Rev; Rev gehoert in das Interface Repo
-  internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; eine Konstante in core/inbox
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
