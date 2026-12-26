@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:48:44Z
+updated-at: 2026-12-26T17:48:47Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1081171
@@ -98,3 +98,4 @@ review-check: |-
 - **2026-12-26 17:42 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:42 · Sascha** — waiting: review (own tab) since 17:42
 - **2026-12-26 17:48 · Sascha** — review: ran go test on core/ticket, core/merge, core/refsync, core/release, internal/wintrap, the role test and the matching internal/cli tests: all green. Probes (empty value, folded block, multi-line quotes, BOM, lists, umlauts, each with CR or CRLF) all took later writes on the right line. The whole suite was not run.
+- **2026-12-26 17:48 · Sascha** — review: done at 5111da0d8
