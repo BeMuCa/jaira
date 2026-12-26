@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:57:35Z
+updated-at: 2026-12-26T17:57:38Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1124295
@@ -115,3 +115,4 @@ core/web/phone.go:18 errPhoneOnly sagt 'decides about tickets', der Pfad schreib
 - **2026-12-26 17:57 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:57 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:57 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:57 · Sascha** — waiting: fresh review of the fix (run-lane.sh) since 17:57
