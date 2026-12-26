@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:38:21Z
+updated-at: 2026-12-26T18:39:03Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2344349
@@ -50,6 +50,7 @@ review-verdict-gaps: |-
   note: edge: internal/cli/web_summary.go eventsOf (isTold) - any earlier done or merged line about a ticket hides its Finished line for good: a partial result written on Monday hides that the ticket was finished on Wednesday (ran eventsOf with a done line three days older: no Finished line). Needs a rule for which line still counts
   note: limit: questions already answered in the chat can stay listed as open, because the cockpit leaves their files unsettled; the tab shows the newest three and the number of the rest
 review-check: "1. stop a running jaira web, then: cd ~/projects/.worktrees/jaira-rjfnys && go run ./cmd/jaira web --no-open --port 7420 --allow-host \"$(tailscale status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"Self\"][\"DNSName\"].rstrip(\".\"))')\"  2. on the registered phone open the page, unlock with Face ID and tap Overview: Summary is the first tab and shows Now, Lately or Since you were away, Waiting for you, Next  3. close every Claude Code session and reload: the four parts are still there  4. seen by a person: stay away from the page for more than 30 minutes while work goes on, then open Overview again: what came since is marked new, and where the project stands is clear without asking  5. scroll down the tab: nothing moves sideways and no text is cut off  6. tap Lock: the Summary is gone until you unlock again"
+stop-after-fix: "true"
 ---
 
 # jaira web: Tab 'Zusammenfassung' zeigt, was seit dem letzten Besuch geschah, was laeuft und was wartet
