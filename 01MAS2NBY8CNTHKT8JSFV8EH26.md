@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:59:52Z
+updated-at: 2026-12-26T13:00:14Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -39,7 +39,7 @@ back-by: lane
 back-count: 1
 review-gaps: "none in Runde 2: state.go ersetzt forge.go und refs.json durch eine Datei; readRefs in internal/cli ist in Syncer.ReadJournal aufgegangen"
 test-verdict: "pass: tests: affected gruen (core/journal, pr, refsync, gitref, snapshot, people, cli-Auswahl, wintrap, installierte Rollen); DoD 1-10 im Baum geprueft; am Programm gesehen: frischer Klon meldet nichts Altes, fremder Wechsel kommt an, 30 Zeilen gleichzeitig alle da, zwei Zusammenfassungen gleichzeitig: eine, die andere Exit 3; gesperrter Ordner Exit 1 ohne Aenderung; ganze Suite: not run yet"
-hunt-verdict: "fail: bughunt done at b78722885: 3 Blocker (alte Wechsel als neu, Ref weg vor dem Lesen, zweite Zusammenfassung ueberschreibt), 3 Kanten"
+hunt-verdict: "pass: bughunt done at 60c7b08a2, 0 Blocker, 2 Kanten als Notiz (off the board bei fremdem Board oder Ablehnung; --seen fehlt in der Ausgabe, wenn nichts neu ist), 1 frueherer Fund als 469JKD abgelegt"
 ---
 
 # Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt
