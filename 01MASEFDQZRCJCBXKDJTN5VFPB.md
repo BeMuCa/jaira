@@ -1,7 +1,7 @@
 ---
 id: 01MASEFDQZRCJCBXKDJTN5VFPB
 title: "jaira web: am Handy zwischen Wischen und Akkordeon umschalten"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Am grossen iPhone sieht man auf Wunsch alle Lanes untereinander und klappt auf, was man braucht."
@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:12:32Z
+updated-at: 2026-12-26T16:12:35Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -31,6 +31,10 @@ review-summary: none
 review-gaps: "none removed; searched for a storage, media-query or toggle helper in core/web/ui/src: there is none to reuse. The card list of both views is one snippet"
 test-verdict: "pass: affected tests green (internal/cli web and docs, core/web, release, wintrap, role; npm 147), rebuilt dist identical, whole suite: not run yet; DoD 1-5 verified in the tree and in a browser at 390 and 430 px, light and dark, and 1440 px, with 300 tickets; refused storage, rubbish and a lane gone from the board do no harm; two tabs: last tap wins, only the open lanes are at stake. DoD 6 (iPhone) left for the person"
 hunt-verdict: "fail: a lane folded under one search hides the matches of the next, against the help text; the help text names the choice as per project, it is for all"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # jaira web: am Handy zwischen Wischen und Akkordeon umschalten
@@ -81,3 +85,4 @@ hunt-verdict: "fail: a lane folded under one search hides the matches of the nex
 - **2026-12-26 16:11 · Sascha** — hunt report: 5 findings, all change, none a blocker, all as notes on N5VFPB | read whole: widgets/board (view, columns, Board, tests), ReviewPage.svelte, internal/cli/web.go; as a diff: docs/COMMANDS.md, release note, CLAUDE.md, AGENTS.md; dist not read but rebuilt, identical to the committed one; npm test 147 of 147 pass | not checked: real iPhone and Safari (only headless Chromium with mocked answers), Go tests not run; not fully blind: the hunter saw the whole ticket with jaira show before reading the role that forbids it
 - **2026-12-26 16:11 · Sascha** — bughunt: done at a7052f2b3 - 5 findings (5 change, 0 pre-existing) in 3 modules, first hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/release/notes/N5VFPB.md core/web/ui/dist/assets/index-BykvsSmW.js core/web/ui/dist/assets/index-CMvMzERK.css core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/index.html core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/widgets/board/model/view.test.ts core/web/ui/src/widgets/board/model/view.ts core/web/ui/src/widgets/board/ui/Board.svelte docs/COMMANDS.md internal/cli/web.go
 - **2026-12-26 16:12 · Sascha** — testing: sent back for the folded lane (a match hidden is a wrong result of the search) and the wrong help sentence; the write of the view that overwrites another tab's lanes goes along. CLAUDE.md and AGENTS.md were changed on disk by jaira itself, not by this ticket, and stay out of every commit
+- **2026-12-26 16:12 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
