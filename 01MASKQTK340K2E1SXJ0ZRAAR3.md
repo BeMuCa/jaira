@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:57:38Z
+updated-at: 2026-12-26T17:59:51Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1124295
@@ -28,7 +28,7 @@ executed-by: opus-5-6 medium
 outcome-what: "Neuer Weg POST /api/changes: ein registriertes Handy legt ein Ticket an oder aendert den Assignee, mit dem Sitzungsschluessel aus Face ID ueber den ganzen Inhalt unterschrieben (core/phone/change.go, core/web/phone.go). Die Formulare unter Board zeigen dort Unlock with Face ID; der Entwurf bleibt je Projekt im Browser, fuer alle Tabs derselbe."
 outcome-why: "Ueber --allow-host las die Seite nur; unterwegs konnte Alex kein Ticket schreiben. Jede Aenderung zaehlt einmal: ihre Nummer bleibt einen Tag auf der Platte, so macht ein verlorener oder vom Browser wiederholter Versand kein zweites Ticket."
 outcome-resolves: "Alex legt am iPhone unter Board, New ticket ein Ticket an, ohne Terminal, Teamlead oder Cockpit. Beide fix-now der Review behoben: ein gesendetes Formular ist immer leer, ein Lesefehler verschwindet nach dem naechsten guten Lesen."
-review-summary: "none"
+review-summary: "Delta review from f25a5293e to 4d07cdab4. The whole change: a registered phone can now create a ticket and change the assignee of an open one in jaira web. Its Face ID session signs the kind, the full content, the number and the time of each change (POST /api/changes); jaira web checks that signature, files the number first so the same press is never carried out twice, and writes the ticket itself, with no cockpit. The form is kept in the browser per project, shared by all tabs. New since the last review: the page no longer drops a vanished tag or person from the draft while it is being sent, so a sent form is always emptied; and an error from reading the names disappears with the next good read."
 round: 5
 back-from: review
 back-by: lane
