@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:04:09Z
+updated-at: 2026-12-26T14:05:02Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -85,3 +85,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:03 · Sascha** — critique: read the whole diff, nothing to send back. Let stand: Rewrite repeats the read-parse-touch-write frame of Release and Reject (house pattern, each differs in what it checks); /api/form beside the filter's people list, because it also offers people who hold no open ticket and says read_only.
 - **2026-12-26 14:03 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:04 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:05 · Sascha** — waiting: bug hunt (background agent) and race runs in the heavy queue since 14:05. Hand run done on a scratch board: create, missing fields 400, two creates / two assigns / page + command at once (one 409, nothing lost), refused push (502 for an assignee, unsent + file kept for a new ticket, 'jaira fetch' sends it later)
