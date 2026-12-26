@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:38:02Z
+updated-at: 2026-12-26T18:38:05Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2344349
@@ -124,3 +124,4 @@ review-check: "1. stop a running jaira web, then: cd ~/projects/.worktrees/jaira
 - **2026-12-26 18:32 · Sascha** — testing done, both verdicts pass. waiting: the fresh review (lane agent in its own tab) since 18:32
 - **2026-12-26 18:32 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 18:38 · Sascha** — review: done at 39ad1297a
+- **2026-12-26 18:38 · Sascha** — review: fix-now: (1) WaitingPage.svelte readSummary: an unreadable journal is stored as 0 lines seen, so the next visit marks all old lines as new - do not note a visit when the lines are unknown, with a test; (2) web_summary.go:77/:36: a setup remark about lanes is shown as a lane that could not be read - word it so that it holds for both
