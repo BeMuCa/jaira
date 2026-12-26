@@ -17,7 +17,9 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T16:42:51Z
+updated-at: 2026-12-26T16:57:56Z
+assignee: Sascha
+updated-by: Sascha
 ---
 
 # Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
