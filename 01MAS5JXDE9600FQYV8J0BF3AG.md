@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T13:39:45Z
+updated-at: 2026-12-26T13:39:53Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -61,3 +61,4 @@ question: Which small ticket may the trial worker without Herdr carry to signoff
 3) another ticket you name
 4) a throwaway ticket in a scratch repository: a person first has to run claude there once and trust the folder
 Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 need no person. The run costs one worker plus one review.
+- **2026-12-26 13:39 · Sascha** — waiting: affected tests in the queue (background run of this session) since 13:39
