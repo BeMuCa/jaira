@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:16:44Z
+updated-at: 2026-12-26T16:16:48Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -95,3 +95,4 @@ back-count: 1
 - **2026-12-26 16:16 · Sascha** — hunt report: 2 findings, both change, neither a blocker, as notes on N5VFPB | read as a diff since a7052f2b3: Board.svelte, view.ts, view.test.ts, ReviewPage.svelte, web.go, AGENTS.md, CLAUDE.md, dist/index.html; the new bundle index-fI7U82Xy.js not read line by line but rebuilt from source and identical; the 148 web unit tests pass | not checked: no browser or iPhone run, Go tests not run; the hunter saw the ticket's goal, context and criteria by mistake before starting, so these eyes were not fully fresh
 - **2026-12-26 16:16 · Sascha** — bughunt: done at a257db821 - 2 findings (2 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/release/notes/N5VFPB.md core/web/ui/dist/assets/index-BykvsSmW.js core/web/ui/dist/assets/index-CMvMzERK.css core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/assets/index-fI7U82Xy.js core/web/ui/dist/index.html core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/widgets/board/model/view.test.ts core/web/ui/src/widgets/board/model/view.ts core/web/ui/src/widgets/board/ui/Board.svelte docs/COMMANDS.md internal/cli/web.go
 - **2026-12-26 16:16 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:16 · Sascha** — waiting: review (fresh agent) since 16:16
