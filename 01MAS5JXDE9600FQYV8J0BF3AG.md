@@ -1,7 +1,7 @@
 ---
 id: 01MAS5JXDE9600FQYV8J0BF3AG
 title: "jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "Wer einen Worker braucht, sagt es jaira, und jaira weiss danach, wo er laeuft und wie es ihm geht, gleich ob er in Herdr oder ohne laeuft."
@@ -21,14 +21,14 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T15:22:29Z
+updated-at: 2026-12-26T15:22:39Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
 claimed-at: 2026-12-26T13:17:20Z
 executed-by: opus-5-6 medium
 question: ""
-outcome-what: "New command 'jaira worker' with start, ls, logs, stop. start runs the spawn.sh in the binary and refuses where the same already runs; spawn.sh, run-lane.sh, close-tab.sh and reap.sh also handle a background session of Claude Code through the new adapter claude-bg.sh."
+outcome-what: "New command 'jaira worker' with start, ls, logs, stop. start runs the spawn.sh in the binary, one start per ticket at a time, and refuses where a worker or dispatcher already runs; spawn.sh, run-lane.sh, close-tab.sh and reap.sh also handle a background session of Claude Code through the new adapter claude-bg.sh."
 outcome-why: "Without Herdr a worker had no window of its own, and only Herdr knew who runs where."
 outcome-resolves: "One command starts a worker in Herdr or as claude --bg with the same worktree, branch, role, model and parent; ls says how each is doing, logs shows its last lines, stop ends only what jaira started. Trust and permission dialogs are only reported. A real worker carried 6X5G3V to signoff without Herdr."
 review-summary: "none"
@@ -104,3 +104,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 15:00 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:03 · Sascha** — waiting: affected tests after the bug hunt's fixes (background run of this session) since 15:03
 - **2026-12-26 15:22 · Sascha** — all 7 findings of the hunt at 55301c673 fixed, each with a test in core/role/worker_test.go except hc's own remark line (seen for real: 'worker logs 0BF3AG -n 1'). Two starts: a lock per ticket held over look and start (bgrun.Hold), because spawn.sh's claim ends with it and spawn.sh itself must keep allowing a respawn. A background session is known by its id alone, also in spawn.sh, close-tab.sh and reap.sh: a renamed one would have read as gone and reap.sh could have removed its worktree.
+- **2026-12-26 15:22 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
