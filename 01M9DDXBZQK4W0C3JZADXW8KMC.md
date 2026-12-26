@@ -21,7 +21,7 @@ related: []
 commits:
   - 9185f58425192d2058b553ac41ced0db62ee292c
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:28:26Z
+updated-at: 2026-12-26T17:29:38Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -68,7 +68,7 @@ back-count: 1
 - [x] Remote nicht erreichbar oder keins da: der Name wird trotzdem gespeichert und gilt; er kommt spaeter in die people-Liste; Test
   proof: TestSettingTheNameNeedsNoRemote
 - [x] Ein Name, der schon einer anderen Person gehoert, wird nie still uebernommen; Test
-  proof: TestANameOfSomebodyElseNeedsAYes, TestTheWebPageAsksOnce
+  proof: TestANameOfSomebodyElseNeedsAYes, TestANameChosenWithoutTheListNeverTakesAPersonOver, TestTheWebPageAsksOnce
 - [ ] seen by a person: jaira board im eigenen Terminal fragt einmal vor dem Board, das Board oeffnet danach sauber und fragt beim zweiten Start nicht mehr
 - [ ] seen by a person: jaira web zeigt die Namensfrage auf der Seite und sie verschwindet nach der Antwort
 
