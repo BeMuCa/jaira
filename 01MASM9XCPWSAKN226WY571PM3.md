@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:34:12Z
+updated-at: 2026-12-26T17:34:15Z
 updated-by: Berk
 claimed-by: GFSJHW-1614456
 claimed-at: 2026-12-26T17:29:10Z
@@ -39,6 +39,12 @@ round: 2
 back-from: testing
 back-by: lane
 back-count: 1
+review-verdict: "accept: items 1-7 and 9 hold in code, tests and a real run with two clones; no blocker, one fix-now edge (failed read mark retried on every key). Open for the person: item 8. Whole suite not run (tests: affected)"
+review-round: 2
+review-verdict-gaps: |-
+  note: edge: fix-now: internal/tui/inbox.go markRead - when the write fails, keyComms tries it again on every key, on the UI thread: with a leftover inbox.lock each key (typing a chat message included) freezes the board 5 s until the lock is 30 s old, and each failure adds the same warning again. Fix: after a failed MarkRead do not try again until the next loadInbox (one flag on Model, reset there), with a test
+  note: limit: a question or acceptance still open 30 days after it was looked at counts as new once more; decided on the ticket, it keeps the read marks bounded
+  note: elsewhere: internal/tui/inbox.go commsIdx - the notification cursor is a list index, so an entry that arrives above it while Comms is open moves the selection, and x or enter then act on another row; there before this ticket, new ticket
 ---
 
 # Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert
