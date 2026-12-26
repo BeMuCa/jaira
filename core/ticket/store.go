@@ -1856,6 +1856,10 @@ func (s *Store) Create(fields map[string]string, lists map[string][]string, body
 	if _, err := os.Stat(path); err == nil {
 		return nil, fmt.Errorf("ticket: %s already exists", filepath.Base(path))
 	}
+	// Handing a new ticket to someone else is an assignment by its creator.
+	if a := fields[FieldAssignee]; a != "" && a != fields[FieldCreator] && fields[FieldCreator] != "" {
+		fields[FieldAssignedBy] = fields[FieldCreator]
+	}
 	d := NewDoc(fields, lists, body)
 	if err := hideHome(nil, d); err != nil {
 		return nil, err
@@ -1915,8 +1919,32 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	if err := s.CheckFresh(t); err != nil {
 		return nil, err
 	}
+	before, _, _ := t.doc.Scalar(FieldAssignee)
 	if err := fn(t); err != nil {
 		return nil, err
+	}
+	// A change of assignee that wrote no handover fields ends the ones the last
+	// handover left: the note was for the previous assignee, and the branch and
+	// commit are where that assignee left the work. A fn that writes one keeps
+	// it: 'jaira take' (internal/cli/handover.go) writes branch and commit back,
+	// because the taker continues the work where it was left.
+	after, _, _ := t.doc.Scalar(FieldAssignee)
+	if after != before {
+		for _, f := range []string{FieldHandoverMessage, FieldHandoverBranch, FieldHandoverCommit} {
+			if t.doc.Written(f) {
+				continue
+			}
+			if err := t.doc.Remove(f); err != nil {
+				return nil, err
+			}
+		}
+	}
+	// A name newly put in the assignee is recorded with who put it there, so
+	// the receiver reads "from -> to" and not just "to".
+	if after != before && after != "" && s.Actor != "" {
+		if err := t.doc.SetScalar(FieldAssignedBy, s.Actor); err != nil {
+			return nil, err
+		}
 	}
 	if err := hideHome(raw, t.doc); err != nil {
 		return nil, err

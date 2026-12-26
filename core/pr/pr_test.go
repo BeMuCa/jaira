@@ -90,7 +90,8 @@ func TestReadInputClasses(t *testing.T) {
 	 "comments":{"nodes":[{"createdAt":"2026-11-21T08:00:00Z","author":{"login":"bob"}},{"createdAt":"2026-11-21T09:00:00Z","author":{"login":"me"}}]},
 	 "reviews":{"nodes":[{"state":"PENDING","submittedAt":null,"author":{"login":"carol"}},{"state":"COMMENTED","submittedAt":"2026-11-20T10:00:00Z","author":{"login":"copilot"}}]},
 	 "reviewRequests":{"nodes":[{"requestedReviewer":{"login":"copilot"}},{"requestedReviewer":{"slug":"core"}},{"requestedReviewer":null}]},
-	 "latestOpinionatedReviews":{"nodes":[{"state":"CHANGES_REQUESTED","author":{"login":"bob"}},{"state":"APPROVED","author":{"login":"dan"}}]}`
+	 "latestOpinionatedReviews":{"nodes":[{"state":"CHANGES_REQUESTED","author":{"login":"bob"}},{"state":"APPROVED","author":{"login":"dan"}}]},
+	 "assignees":{"nodes":[{"login":"me"}]}`
 	cases := []struct {
 		name    string
 		rules   []rule
@@ -146,6 +147,9 @@ func TestReadInputClasses(t *testing.T) {
 				}
 				if !reflect.DeepEqual(p.Tickets, []string{"A3K9QP", "CRASZS"}) {
 					t.Errorf("tickets = %v", p.Tickets)
+				}
+				if !reflect.DeepEqual(p.Assignees, []string{"me"}) {
+					t.Errorf("assignees = %v", p.Assignees)
 				}
 				if !reflect.DeepEqual(p.ReviewRequested, []string{"copilot", "core"}) || !reflect.DeepEqual(p.ChangesRequested, []string{"bob"}) || !reflect.DeepEqual(p.Approved, []string{"dan"}) {
 					t.Errorf("reviews: requested %v changes %v approved %v", p.ReviewRequested, p.ChangesRequested, p.Approved)
@@ -251,7 +255,7 @@ func TestReadGitLab(t *testing.T) {
 			{key: "/reviewers", out: `[{"user":{"username":"rev"},"state":"requested_changes"},{"user":{"username":"ann"},"state":"unreviewed"}]`},
 			{key: "/commits", out: `[{"title":"feat(B7XQ2M): y"}]`},
 			{key: "merge_requests?state=opened", out: `[{"iid":3,"source_branch":"feat/b7xq2m"}]`},
-			{key: "merge_requests/3", out: `{"iid":3,"title":"t","web_url":"u","state":"opened","source_branch":"feat/b7xq2m","head_pipeline":{"status":"running"}}`},
+			{key: "merge_requests/3", out: `{"iid":3,"title":"t","web_url":"u","state":"opened","source_branch":"feat/b7xq2m","head_pipeline":{"status":"running"},"assignees":[{"username":"me"}]}`},
 		}
 	}
 	f := &fake{rules: base()}
@@ -263,7 +267,7 @@ func TestReadGitLab(t *testing.T) {
 		t.Fatalf("status = %+v", st)
 	}
 	p := st.PRs[0]
-	if p.Threads != (Threads{Waiting: 1, Answered: 1, Resolved: 1}) || p.Comments != 4 || p.CI != "pending" || p.State != "open" {
+	if p.Threads != (Threads{Waiting: 1, Answered: 1, Resolved: 1}) || p.Comments != 4 || p.CI != "pending" || p.State != "open" || !reflect.DeepEqual(p.Assignees, []string{"me"}) {
 		t.Errorf("pr = %+v", p)
 	}
 	if !reflect.DeepEqual(p.Tickets, []string{"B7XQ2M"}) || p.LastForeign.Author != "bob" {
