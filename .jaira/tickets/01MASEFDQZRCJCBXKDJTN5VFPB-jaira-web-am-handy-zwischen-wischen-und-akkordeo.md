@@ -1,0 +1,61 @@
+---
+id: 01MASEFDQZRCJCBXKDJTN5VFPB
+title: "jaira web: am Handy zwischen Wischen und Akkordeon umschalten"
+status: in-progress
+ready: true
+creator: Sascha
+goal: "Am grossen iPhone sieht man auf Wunsch alle Lanes untereinander und klappt auf, was man braucht."
+context: |-
+  Heute zeigt die Seite Board am Handy eine Lane auf einmal, seitlich zu wischen (V9S8RN).
+  Wunsch: Alex am 26.12.2026, nachdem er sie auf einem grossen iPhone angesehen hat: ueber dem Board ein Umschalter auf eine Liste als Akkordeon.
+  Entwurf dafuer: phone-B aus V9S8RN, die Variante mit untereinander stehenden Lanes. Wischen bleibt die Vorgabe.
+definition-of-done: "Am Handy steht ueber dem Board ein Umschalter: Wischen oder alle Lanes untereinander zum Auf- und Zuklappen; Test (decision Alex 2026-12-26)"
+tags:
+  - web
+blocked-by:
+  - 01M6H72R30DJETQF6HNJV9S8RN
+related: []
+follows: 01M6H72R30DJETQF6HNJV9S8RN
+commits: []
+created-at: 2026-12-26T15:10:59Z
+updated-at: 2026-12-26T16:07:06Z
+assignee: Sascha
+updated-by: Sascha
+claimed-by: NVV6MG-1148788
+claimed-at: 2026-12-26T15:57:58Z
+---
+
+# jaira web: am Handy zwischen Wischen und Akkordeon umschalten
+
+## Definition of Done
+
+- [x] Am Handy steht ueber dem Board ein Umschalter: Wischen oder alle Lanes untereinander zum Auf- und Zuklappen; Test (decision Alex 2026-12-26)
+  proof: core/web/ui/src/widgets/board/ui/Board.svelte (group 'Show lanes as', {#if isList}); view.test.ts 'a tap opens a lane, the next one folds it'; browser run 'swipe is the default', 'list: 5 lanes, all folded', 'folds'
+- [x] Die Wahl und die offenen Lanes bleiben nach dem Neuladen; Suche und Filter gelten in beiden Ansichten; Test
+  proof: core/web/ui/src/widgets/board/model/view.ts; view.test.ts 'a reload finds the view and the open lanes again'; browser run 'reload keeps list and both lanes', 'search: only matches', 'search holds in swipe'
+- [x] Bei 390 und 430 px ohne seitliches Scrollen, hell und dunkel, mit Screenshots geprueft
+  proof: browser run at 390 and 430 px, light and dark, 'no sideways 0' in both views: ~/.claude/acceptance/jaira/feat-n5vfpb/*.png, browser-run.txt
+- [x] Release-Notiz unter core/release/notes/<ID>.md
+  proof: core/release/notes/N5VFPB.md
+- [x] edges: storage blocked or holding rubbish falls back to Swipe with all lanes folded and the page still works; a lane gone from the board is ignored; very long lane name and 300 tickets do not widen the page; one parametrised test for the storage
+  proof: view.test.ts 'a storage holding ...' (6 cases), 'a storage the browser refuses is no error'; browser run with 300 tickets, a lane name of 87 characters, a title of 200 W, 'storage refused: list works'; a kept lane the board lacks is never looked up (Board.svelte isUnfolded)
+- [ ] seen by a person: on the iPhone, Board > All tickets: switch to List, open two lanes, reload - List and both lanes are still there, and the bar at the bottom covers no card
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] model/view.ts: recall and keep the view and the open lanes, which lanes stand open under a filter; tests first
+- [x] Board.svelte: switch above the board, stacked lanes from the same markup, ReviewPage passes project and whether a filter narrows
+- [x] release note, README, rebuild dist
+- [x] browser run at 390, 430 and 1440 px, light and dark, with screenshots
+
+## Progress
+- **2026-12-26 15:59 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
+- **2026-12-26 15:59 · Sascha** — decisions settled without a person, object if wrong: (1) the switch 'Swipe | List' shows only below 768 px, a computer keeps its columns. (2) First visit to List: every lane folded; the counts show what is there. (3) While a search or filter narrows, List opens every lane with a match, as the Epics tab does with epics; after clearing it the lanes are back as the person left them. (4) Empty lanes are left out in List as in Swipe. (5) Stored in the browser (localStorage), not in the address: Swipe/List for all projects, open lanes per project. A shared link does not carry it.
+- **2026-12-26 16:07 · Sascha** — Chosen while building: the list scrolls with the page, not inside a box, so the search moves away and leaves the cards the room. Known limit: a lane with 150 cards is folded again only at its head, which does not stick while scrolling. The switch is one more row of 44 px above the swipe view.
