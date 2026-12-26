@@ -154,6 +154,8 @@ func (m *Model) render() string {
 		return m.modal(m.renderMilestones())
 	case modeUsers:
 		return m.modal(m.renderUsers())
+	case modeBoards:
+		return m.modal(m.renderBoards())
 	case modeLinks:
 		if m.links != nil {
 			return m.modalOver(m.renderLinks(), m.links.from)
@@ -1057,8 +1059,8 @@ func stripChecklistSections(body string) string {
 		if strings.HasPrefix(trimmed, "#") {
 			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
 			skipping = false
-			for _, h := range append(append([]string{}, ticket.PlanHeadings()...), ticket.DoDHeadings()...) {
-				if strings.Contains(heading, h) {
+			for _, hs := range [][]string{ticket.PlanHeadings(), ticket.DoDHeadings(), ticket.AfterDoneHeadings()} {
+				if ticket.HeadingIn(heading, hs) {
 					skipping = true
 					break
 				}
@@ -1196,6 +1198,10 @@ func (m *Model) statusBar() string {
 		} else {
 			lines[i] = styMeta.Render(l)
 		}
+	}
+	if m.refused != "" {
+		// A line of its own: it stays until it is dealt with.
+		lines = append([]string{truncate(styWarn.Render("⚠ "+m.refused), m.width)}, lines...)
 	}
 	return strings.Join(lines, "\n")
 }
@@ -1540,6 +1546,7 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	}
 	renderChecklist(&b, "plan", t.PlanItems, width)
 	renderChecklist(&b, "done when", t.DoDItems, width)
+	renderChecklist(&b, "after done", t.AfterDoneItems, width)
 
 	renderBodySections(&b, dropLeadingTitle(stripChecklistSections(t.Body)), width)
 	return b.String()
@@ -1853,7 +1860,7 @@ func (m *Model) renderHelp() string {
 			{"x R", "archive the selected ticket; R: reject it with a one-line reason (restore brings either back)"},
 			{"X", "on an open ticket: delete its file, after typing the handle back"},
 			{"r", "reload from disk now"},
-			{"p b", "switch to another board; b: this repository's next board, its own lanes and only its tickets"},
+			{"p b ⇧↓↑", "switch to another board; b: this repository's boards, space marks one active; shift+↓↑: next / previous active one"},
 			{"x", "in that list: remove a board, choosing what goes (default no)"},
 			{"S", "settings: lanes (read a prompt, use it, publish it), the default board, and how many days of the logbook the terminal lane shows"},
 		}},
