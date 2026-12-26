@@ -1,7 +1,7 @@
 ---
 id: 01MAS5JXDE9600FQYV8J0BF3AG
 title: "jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Wer einen Worker braucht, sagt es jaira, und jaira weiss danach, wo er laeuft und wie es ihm geht, gleich ob er in Herdr oder ohne laeuft."
@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T14:59:56Z
+updated-at: 2026-12-26T15:00:05Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -32,8 +32,8 @@ outcome-what: "New command 'jaira worker' with start, ls, logs, stop. start runs
 outcome-why: "Without Herdr a worker had no window of its own, and only Herdr knew who runs where."
 outcome-resolves: "One command starts a worker in Herdr or as claude --bg with the same worktree, branch, role, model and parent; ls says how each is doing, logs shows its last lines, stop ends only what jaira started. Trust and permission dialogs are only reported. A real worker carried 6X5G3V to signoff without Herdr."
 review-summary: "none"
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "nothing removed; left: the session-id lookup of a background caller stands in spawn.sh and close-tab.sh (5 lines each, the scripts share no library); herdrHere in core/worker repeats the scripts' choice of Herdr for records written before herdr="
@@ -101,3 +101,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 14:59 · Sascha** — bughunt: change: core/worker/worker.go:210 - class: what the starter adds to the output counts as the terminal's last line. Example: in the Herdr App 'hc read' ends its stdout with '[hc] only its screen: it is working; ...', so 'worker logs <id> -n 1' of a working worker prints only that notice and -n N shows one line less. ran: hc read t16y --lines 5 2>/dev/null | tail -1, and jaira worker logs t16y -n 1
 - **2026-12-26 14:59 · Sascha** — hunt report: 7 findings, 7 change (3 blocker), 0 pre-existing, all as notes here | read whole: core/worker, internal/cli/workers.go, claude-bg.sh, herdr-hc.sh, close-tab.sh, spawn.sh, worker_test.go; run-lane.sh and reap.sh without their usage text; core/role/role.go around WriteScripts; root.go, reap_test.go, README, COMMANDS and both SKILL.md as the ticket's diff; shipped.sha256 not read (generated hashes) | not checked: 'pane read --lines' of the old herdr binary (not installed here); whether renaming a background session changes the name 'claude agents' gives - if it does, Look reads a running worker as gone and a second start is let through (seen on the stub only); macOS and Git Bash. The hunter had run a plain 'jaira show' before reading its role, so it saw the ticket's goal, context and part of its definition of done
 - **2026-12-26 14:59 · Sascha** — bughunt: done at 55301c673 - 7 findings (7 change, 0 pre-existing) in 10 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/0BF3AG.md core/role/builtin/jaira-dispatcher/scripts/claude-bg.sh core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/run-lane.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/reap_test.go core/role/role.go core/role/worker_test.go core/shipped/shipped.sha256 core/worker/screen.go core/worker/worker.go core/worker/worker_test.go docs/COMMANDS.md internal/cli/root.go internal/cli/workers.go
+- **2026-12-26 15:00 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
