@@ -1,7 +1,7 @@
 ---
 id: 01MASKQKXFVKSH72Z4XPN74NRT
 title: Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
-status: critique
+status: optimize
 ready: true
 creator: Sascha
 goal: "Ein Ticket bleibt heil, egal mit welchen Zeilenenden ein Text hereinkommt."
@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:03:17Z
+updated-at: 2026-12-26T17:03:21Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -55,3 +55,4 @@ review-summary: none
 - **2026-12-26 17:02 · Sascha** — Found while testing: the YAML parser also miscounts lines in a file saved with CRLF that has a comment in its head, so a write hit another field ('updated-atberk'). Same fault, so fixed here at the cause: Fields hands the parser a copy without CR. Still refused, not damaged, as with LF: 'set' on a field somebody wrote by hand as a quoted value over several lines.
 - **2026-12-26 17:03 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:03 · Sascha** — critique: nothing. Weighed: mending the parsed text in ParseDoc instead of in each reader keeps one place; handing the parser a CR-free copy fixes the line count at its cause instead of correcting positions at five splice points.
+- **2026-12-26 17:03 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
