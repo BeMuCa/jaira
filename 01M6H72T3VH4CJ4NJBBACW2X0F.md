@@ -1,7 +1,7 @@
 ---
 id: 01M6H72T3VH4CJ4NJBBACW2X0F
 title: jaira web legt Tickets an und setzt den Assignee
-status: testing
+status: in-progress
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:39:08Z
+updated-at: 2026-12-26T14:39:13Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -35,10 +35,10 @@ review-summary: none
 review-gaps: "round 3: nothing to remove, AddItem's own proof-line check went into itemEnd; round 2: the push log line stood twice, now once in pushed; round 1: a misplaced comment in setfields.go"
 test-verdict: "pass: round 3, two parallel 'dod --add' both land, template of several lines kept whole; whole suite: not run yet; DoD 7 left for the person"
 hunt-verdict: "fail: 1 change blocker at 71540f65b (what counts as a template placeholder is read off the whole item, not off the <...> itself)"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 3
 ---
 
 # jaira web legt Tickets an und setzt den Assignee
@@ -118,3 +118,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:38 · Sascha** — bughunt: change: blocker: core/ticket/checklist.go:320 (FillItems) - class: whether a template item is a placeholder is read off its first line's '<' and the '>' at the end of everything itemEnd counts to the item (hint, nested bullet, proof, comment), not off the '<...>' itself, so it is wrong both ways. Too few: '- [ ] <criterion>' + '  one per line, checkable' (also '  - e.g. a test name', '  proof: file:line') is no longer seen as a placeholder: the ticket gets '<criterion>' as its first definition-of-done item beside the real ones, which nobody can meet and the last lane's gate counts; at 016ef9bbb the same template lost the placeholder. Too many: '- [ ] <criterion>' + '<!-- keep: name a test -->' loses the template's comment, and a real item '- [ ] <kbd>Esc</kbd> closes it,' + '  see <https://x.y>' is deleted without a word. 'jaira create' and the page both take this path; ran: scratch test in core/ticket on both commits, and in internal/cli POST /api/tickets with such a template.md, then 'jaira show' (first item '[ ] <criterion>', comment gone)
 - **2026-12-26 14:38 · Sascha** — hunt report: 1 finding, change, blocker, as a note on CW2X0F | follow-up hunt: read only the diff since 016ef9bbb (checklist.go, refs.go, web_write.go and their tests) with the functions around it and the refusal record in outbox/track.go; no module read whole | not checked: the page in a browser, the built dist files. The ticket's text, notes included, was opened before the role's rule against it was read, so the eyes were not fully fresh
 - **2026-12-26 14:38 · Sascha** — bughunt: done at 71540f65b - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/gitref/gitref_internal_test.go core/outbox/outbox.go core/refsync/refsync.go core/refsync/send.go core/release/notes/CW2X0F.md core/ticket/checklist.go core/ticket/fillitems_test.go core/web/ui/dist/assets/index-Bphn8wdH.js core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/assets/index-D5BMNYAq.css core/web/ui/dist/assets/index-Dqkp7YsP.js core/web/ui/dist/assets/index-DuKeCsrw.js core/web/ui/dist/index.html core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/features/write-ticket/api/write.ts core/web/ui/src/features/write-ticket/index.ts core/web/ui/src/features/write-ticket/model/ticket.test.ts core/web/ui/src/features/write-ticket/model/ticket.ts core/web/ui/src/features/write-ticket/model/types.ts core/web/ui/src/features/write-ticket/ui/AssigneeSelect.svelte core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte core/web/ui/src/pages/review/model/tab.ts core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/shared/api/http.ts core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go core/web/web_test.go core/web/write.go core/web/write_test.go docs/COMMANDS.md internal/cli/claim.go internal/cli/create.go internal/cli/plugin.go internal/cli/plugin_test.go internal/cli/refs.go internal/cli/setfields.go internal/cli/tickets.go internal/cli/web.go internal/cli/web_source.go internal/cli/web_write.go internal/cli/web_write_test.go
+- **2026-12-26 14:39 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
