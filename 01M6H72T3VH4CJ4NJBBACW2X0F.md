@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:26:50Z
+updated-at: 2026-12-26T15:26:56Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
@@ -31,7 +31,7 @@ outcome-what: "jaira web: tab New ticket writes a complete ticket, and an opened
 outcome-why: A PM without a terminal could read the board but neither file a ticket nor give one to a developer.
 outcome-resolves: A complete ticket is created and assigned in the browser; a refused push is shown and the ticket stays here until it can be sent.
 executed-by: opus-5-6 medium
-review-summary: none
+review-summary: "Full review at 87f00f474. jaira web got a third Board tab, New ticket (#new): title, goal, context, several definition-of-done items, assignee and tags; empty needed fields are named. The logic of 'jaira create' and 'jaira set' was taken out of the commands into makeTicket and fieldChange, and the page calls the same functions, so both write the same file. The assignee can be changed in an opened ticket: through the file where there is one here, else straight on its ref (Syncer.Rewrite) after a fetch, and it is refused when the ticket was rejected, sits in an unknown lane, or somebody else changed the assignee meanwhile. A push refused for want of write access is now an error of its own (ErrDenied): the page shows the host's words and the write stays as a file and in the queue. Through --allow-host everything stays read-only. New definition-of-done items go below the whole last item of a board template, which loses nothing."
 review-gaps: "limit (teamlead's decision): a '- [ ] <placeholder>' line in .jaira/template.md stays on every new ticket, as before this ticket; the release note says to take it out. Removed over the rounds: the placeholder guess, a push log line that stood twice, AddItem's own proof-line check (now itemEnd)"
 test-verdict: "pass: affected suites green with -race at 87f00f474 (ticket, web, cli) and wintrap, role, release; vet, Windows build, npm build and test green; DoD 1-6 verified; run by hand: create, missing fields 400, two writers at once (both land or one 409), refused push shown and kept, bad item number exits 3; whole suite: not run yet; DoD 7 left for the person"
 hunt-verdict: "pass: bughunt done at 87f00f474, 2 change edges and no blocker (notes for the person), 0 pre-existing"
