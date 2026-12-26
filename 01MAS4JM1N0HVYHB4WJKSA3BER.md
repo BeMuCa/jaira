@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:26:42Z
+updated-at: 2026-12-26T16:26:45Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -153,3 +153,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 16:25 · Sascha** — hunt report: 3 findings, all change, 1 blocker, as notes on SA3BER | read as a diff since 8ab7ad94e, with the surrounding module: trust.go, box.go, people.go, tui/inbox.go, cli/people.go, ADR 0080, and the diff of gitref.go; no module new to the list was read whole | not read whole: refsync.go, gitref.go, store.go, identity.go, queue.go, root.go, tickets.go, model.go (of these, apart from identity.go, only the ticket's own changes and some code around them); docs and tests not hunted. Not a finding, but to know: a known-keys.json written by a build of this branch before b81fb047f is refused as 'does not parse' until it is deleted; no release wrote that format
 - **2026-12-26 16:25 · Sascha** — bughunt: done at b81fb047f - 3 findings (3 change, 1 of them a blocker, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: refsync.go, gitref.go, store.go, identity.go, queue.go, root.go, tickets.go, model.go, docs, tests; files: core/gitrepo/branchticket.go core/inbox/ages.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/release/notes/SA3BER.md core/release/notes/WQNRQN.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/cli/people.go internal/tui/inbox.go internal/tui/refs.go
 - **2026-12-26 16:26 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:26 · Sascha** — decision (worker 2026-12-26): people trust bestaetigt nur noch den getippten Namen; traegt die Zeile einen weiteren Namen mit anderen Schluesseln, zaehlt der Schluessel nicht und der Befehl nennt diesen Namen. Damit entfaellt die Regel 'eine Bestaetigung gilt fuer die ganze Zeile', aus der der Befund kam.
