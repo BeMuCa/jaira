@@ -1,0 +1,46 @@
+---
+id: 01MASKQTK340K2E1SXJ0ZRAAR3
+title: "jaira web: ein Ticket vom Handy oder ueber Tailscale anlegen, mit Face ID unterschrieben"
+status: backlog
+ready: false
+creator: Sascha
+goal: "Alex legt unterwegs am iPhone ein Ticket an, ohne Terminal und ohne den Teamlead."
+context: |-
+  Heute zeigt der Tab New ticket nur auf dem Rechner ein Formular, auf dem jaira web laeuft. Ueber --allow-host, also am Handy und am Laptop ueber Tailscale, liest die Seite nur.
+  Grund: Ein Schreibzugriff von aussen braucht eine Unterschrift, und die gibt es bisher nur fuer Entscheidungen und Fragen (core/web/phone.go, signedPaths).
+  Folge: Laeuft jaira web auf einem Server, ist das Formular fuer die Person kaum zu erreichen.
+  Wunsch: Alex am 26.12.2026, Vorschlag des Teamleads zu CW2X0F.
+definition-of-done: "Ein angemeldetes Handy legt ein Ticket an, mit Face ID unterschrieben; die Unterschrift deckt den ganzen Inhalt; Test"
+tags:
+  - web
+blocked-by:
+  - 01M6H72T3VH4CJ4NJBBACW2X0F
+related:
+  - 01MAMQKDEG6BDEZHVEKFCHNDPH
+commits: []
+created-at: 2026-12-26T16:42:58Z
+updated-at: 2026-12-26T16:42:58Z
+---
+
+# jaira web: ein Ticket vom Handy oder ueber Tailscale anlegen, mit Face ID unterschrieben
+
+## Definition of Done
+
+- [ ] Ein angemeldetes Handy legt ein Ticket an, mit Face ID unterschrieben; die Unterschrift deckt den ganzen Inhalt; Test
+- [ ] Ohne gueltige Unterschrift, doppelt oder veraltet geschickt: abgelehnt, nichts geschrieben; Test
+- [ ] Der getippte Text bleibt nach einem Fehler oder Neuladen stehen; Test
+- [ ] Auch der Assignee eines offenen Tickets laesst sich so aendern; Test
+- [ ] seen by a person: am iPhone ein Ticket angelegt
+- [ ] docs/PHONE.md und core/release/notes/<ID>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
