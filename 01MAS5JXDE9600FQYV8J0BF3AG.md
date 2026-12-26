@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T14:59:09Z
+updated-at: 2026-12-26T14:59:14Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -97,3 +97,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 14:59 · Sascha** — bughunt: change: internal/cli/workers.go:326 - class: one record whose starter cannot answer blocks every command that names the ticket, also when it is an old record and the live worker answers. Example: a record with herdr=<path of a herdr since removed>: 'worker start' exits 1 for good, --force included, and with a live bg worker beside it 'worker logs <id>' and 'worker stop <id>' exit 1 too; 'worker stop p9' cannot clear the record either, and reap.sh keeps it while herdr is not reachable. Naming the live worker by its bg- id still works. ran: scratch test (start, logs, stop, stop p9: all exit 1); --force and reap.sh: read
 - **2026-12-26 14:59 · Sascha** — bughunt: change: internal/cli/workers.go:91 - class: --lane is checked against explain, discuss and pr only, not against the lanes of the ticket's board. Example: 'worker start <id> --lane critiqe' exits 0 and starts an agent with '/jaira-role-lane <id> critiqe'. Same check, second gap: the running agent is looked for by lane name only, so '--lane dispatch' beside a running worker exits 0 and two agents carry the whole ticket in one worktree. ran: scratch test, all three listed as working
 - **2026-12-26 14:59 · Sascha** — bughunt: change: internal/cli/workers.go:285 - class: text of the scripts that names their own folder, which withScripts deletes on return. Example: a repository with .env and no .jaira/worktree-setup: 'worker start' prints 'install -m 755 "/tmp/jaira-worker-.../worktree-setup.example"' (spawn.sh:703), and that file is gone when the person reads it. The spawn.sh lines are older, the call out of a temporary folder is new. ran: scratch test
+- **2026-12-26 14:59 · Sascha** — bughunt: change: core/worker/worker.go:210 - class: what the starter adds to the output counts as the terminal's last line. Example: in the Herdr App 'hc read' ends its stdout with '[hc] only its screen: it is working; ...', so 'worker logs <id> -n 1' of a working worker prints only that notice and -n N shows one line less. ran: hc read t16y --lines 5 2>/dev/null | tail -1, and jaira worker logs t16y -n 1
