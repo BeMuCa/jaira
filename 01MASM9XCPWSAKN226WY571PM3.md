@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:38:59Z
+updated-at: 2026-12-26T17:39:01Z
 updated-by: Berk
 claimed-by: GFSJHW-1614456
 claimed-at: 2026-12-26T17:29:10Z
@@ -31,7 +31,7 @@ outcome-resolves: "Counters apart and by name: TestTheHeadCountsNotificationsAnd
 review-summary: "none"
 review-gaps: "round 3: one flag and its test, nothing to remove"
 test-verdict: "pass: round 3: core/inbox and internal/tui green (RC=0), vet clean; a failed mark is tried once and again after a reload (TestAFailedReadMarkIsNotRetriedOnEveryKey). Items 1-7 and 9 hold as in round 2. Left for the person: item 8. Whole suite not run (tests: affected)"
-hunt-verdict: "pass: bughunt done at e86d0c345, 2 change (edges, no blocker, noted), 0 pre-existing; round 1 at 763462d25: 4 change fixed, 1 pre-existing (index cursor) left as a note for the person"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 3; last hunt at e86d0c345, no blocker"
 round: 3
 back-from: review
 back-by: lane
