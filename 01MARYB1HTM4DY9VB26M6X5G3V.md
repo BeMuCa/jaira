@@ -1,7 +1,7 @@
 ---
 id: 01MARYB1HTM4DY9VB26M6X5G3V
 title: "Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen"
-status: review
+status: signoff
 ready: true
 creator: Sascha
 goal: "Nach einem Update von jaira sagt der Hinweis einmal am Tag pro Repository Bescheid, statt bei jedem Befehl in jedem Worktree."
@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:31:10Z
+updated-at: 2026-12-26T14:31:21Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3137136
@@ -49,6 +49,7 @@ back-from: review
 back-by: lane
 back-count: 1
 stop-after-fix: "true"
+given-back: 0 before round 2
 ---
 
 # Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen
@@ -113,3 +114,4 @@ stop-after-fix: "true"
 - **2026-12-26 14:17 · Sascha** — waiting: review lane, round 2 (fresh background agent) since 14:17
 - **2026-12-26 14:31 · Sascha** — review: tests run: go test ./core/release ./internal/wintrap; ./core/role TestEveryInstalledFileIsAShippedVersion; ./internal/cli -run 'Hint|Update|Nudge|Stale|Refresh|Worktree|DryRun'; -race on the HintToday tests; vet - all green. With the old comparison the time zone test fails (8 hints in 8 turns). Real builds 9.9.8/9.9.9: 2 hints in 8 commands taking turns between two zones. Not run: whole suite, Windows
 - **2026-12-26 14:31 · Sascha** — review: done at ffad0291d
+- **2026-12-26 14:31 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
