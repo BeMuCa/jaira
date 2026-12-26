@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:18:00Z
+updated-at: 2026-12-26T17:18:05Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-26T16:53:49Z
@@ -88,3 +88,4 @@ test-verdict: "pass: core/inbox, internal/tui, internal/cli, core/release green,
 - **2026-12-26 17:17 · Berk** — hunt report: 5 findings, 4 change (2 blockers) and 1 pre-existing, all as notes on 571PM3 | read whole: core/inbox (all non-test files), internal/tui/inbox.go; internal/tui/model.go and view.go NOT whole, only the hunks, reload, detail and Comms paths and header; inbox_test.go files as the diff; no earlier hunt | not fully blind: jaira show of the whole ticket ran before the skill was loaded, so goal, dod, outcome and notes were seen, and the blocker mark on the first finding leans on the dod item about read keys; not checked: Windows, the look in a real terminal, a full internal/tui test run (still running after 3 min when the hunt ended)
 - **2026-12-26 17:17 · Berk** — bughunt: done at 763462d25 - 5 findings (4 change, 1 pre-existing) in 2 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/inbox.go core/inbox/inbox_test.go core/release/notes/571PM3.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
 - **2026-12-26 17:18 · Berk** — hunt report, line numbers corrected: read keys of derived entries is core/inbox/inbox.go:368 (not 357); message without a conversation is internal/tui/inbox.go:474 (not 480); message shown before it is recorded is internal/tui/inbox.go:495 (not 510). The full internal/tui test run was stopped unfinished; its result is unknown
+- **2026-12-26 17:18 · Berk** — bughunt: done at 763462d25 - 5 findings (4 change, 1 pre-existing) in 2 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/inbox.go core/inbox/inbox_test.go core/release/notes/571PM3.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
