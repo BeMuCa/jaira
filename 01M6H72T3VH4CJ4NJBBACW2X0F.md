@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:55:05Z
+updated-at: 2026-12-26T15:02:26Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -33,8 +33,8 @@ outcome-resolves: A complete ticket is created and assigned in the browser; a re
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "limit (teamlead's decision): a '- [ ] <placeholder>' line in .jaira/template.md stays on every new ticket, as before this ticket; the release note says to take it out. Removed over the rounds: the placeholder guess, a push log line that stood twice, AddItem's own proof-line check (now itemEnd)"
-test-verdict: "pass: round 3, two parallel 'dod --add' both land, template of several lines kept whole; whole suite: not run yet; DoD 7 left for the person"
-hunt-verdict: "fail: 2 change findings at ee6ac651a, 1 blocker (a real template item that is one <link> is deleted)"
+test-verdict: "pass: affected suites green with -race at 87f00f474 (ticket, web, cli) and wintrap, role, release; vet, Windows build, npm build and test green; DoD 1-6 verified; run by hand: create, missing fields 400, two writers at once (both land or one 409), refused push shown and kept, bad item number exits 3; whole suite: not run yet; DoD 7 left for the person"
+hunt-verdict: "pass: bughunt done at 87f00f474, 2 change edges and no blocker (notes for the person), 0 pre-existing"
 round: 5
 back-from: testing
 back-by: lane
