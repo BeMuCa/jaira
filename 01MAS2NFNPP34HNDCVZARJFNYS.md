@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:17:15Z
+updated-at: 2026-12-26T18:17:18Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -46,7 +46,8 @@ executed-by: opus-5-6 medium
   proof: docs/PHONE.md section 'The Overview', core/release/notes/RJFNYS.md
 - [x] Without a valid signature nothing of the journal or the questions is answered, not on 127.0.0.1 either; test
   proof: internal/cli/web_summary_test.go TestTheSummaryIsAnsweredOnlyToASignedLook
-- [ ] No journal, no summary, a broken question file, an unreadable journal: the rest is still shown and the tab says what is missing; test
+- [x] No journal, no summary, a broken question file, an unreadable journal: the rest is still shown and the tab says what is missing; test
+  proof: internal/cli/web_summary_test.go TestABrokenFileLeavesTheRestOfTheSummary; TestTheSummaryNeedsNoSession (nothing written yet)
 - [ ] Merged pull requests and releases reach the journal while only 'jaira web' runs
 
 ## Options
