@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:13:47Z
+updated-at: 2026-12-26T14:13:50Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3137136
@@ -100,3 +100,4 @@ review-check: "All steps in one terminal, in the root of this repository on bran
 - **2026-12-26 14:10 · Sascha** — waiting: review lane (fresh background agent) since 14:10
 - **2026-12-26 14:13 · Sascha** — review: tests run: go test ./core/release ./internal/wintrap; ./core/role TestEveryInstalledFileIsAShippedVersion; ./internal/cli -run 'Hint|Update|Nudge|Stale|Refresh|Worktree|DryRun'; -race on the HintToday tests - all green. Real builds 9.9.8/9.9.9: 20 commands at once gave 1 hint, a read-only state directory gave it every time. Not checked: Windows
 - **2026-12-26 14:13 · Sascha** — review: done at a8044c4be
+- **2026-12-26 14:13 · Sascha** — review: fix-now: core/release/release.go:257 - HintToday must remove only marks older than today's (name < today), not newer ones; add a test case with two time zones in turn. Leave CLAUDE.md and AGENTS.md out of the commit
