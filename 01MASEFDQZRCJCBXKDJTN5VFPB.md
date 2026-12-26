@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:07:10Z
+updated-at: 2026-12-26T16:07:19Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -27,6 +27,7 @@ outcome-what: "jaira web, Board > All tickets on a phone: a switch 'Swipe | List
 outcome-why: On a large iPhone one lane at a time hides the rest; Alex asked for a list of all lanes beside the swiping
 outcome-resolves: "DoD 1-5: switch, kept state, filter in both views, 390 and 430 px light and dark, release note, edges of the storage. Checked: concurrency (two tabs: the last tap wins, only a view is at stake), error paths (storage refused, full, rubbish), input (long names, 300 tickets), permissions (nothing sent, nothing written to the board). DoD 6 is for the person at the iPhone"
 executed-by: opus-5-6 medium
+review-summary: none
 ---
 
 # jaira web: am Handy zwischen Wischen und Akkordeon umschalten
