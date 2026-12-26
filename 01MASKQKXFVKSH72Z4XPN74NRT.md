@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:35:27Z
+updated-at: 2026-12-26T17:42:13Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -28,7 +28,7 @@ outcome-resolves: "create, set, note, dod and the page store LF; an old ticket w
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "none removed; refsync.toLF (bytes, CRLF only) and the TUI's own paste cleanup do a different job and stay"
-test-verdict: "pass: affected tests so far green, scratch board exercised (old CR ticket, two writers, read-only folder)"
+test-verdict: "pass: affected packages green (RC=0: core/ticket merge refsync move gate milestone epic lane web role, internal/cli tui wintrap; core/role first timed out at 10 min under load, green in two halves); DoD 1-3 verified in the tree; scratch board: a ticket written by 0.7.1 with CRs and a file all in CRLF take changes on the right line, two parallel writers both land, a read-only folder exits 1 and leaves the file; whole suite: not run yet"
 hunt-verdict: "pass: bughunt done at 5111da0d8, 1 change (edge, hand-written 'a<CR> # c' only, left as a note), 0 pre-existing; the two blockers of round 1 are fixed"
 round: 2
 back-from: testing
