@@ -141,24 +141,20 @@ func Read(run Run, look func(string) (string, error), q Query) (*Status, error) 
 // connect settles the forge of the repository in dir and returns a call to
 // its tool, gh or glab, whose failures come back classified.
 func connect(run Run, look func(string) (string, error), dir string) (forge, origin string, call func(...string) ([]byte, error), err error) {
-	forge, origin, err = forgeOf(run, dir)
+	on, err := ForgeOf(run, dir, "")
 	if err != nil {
 		return "", "", nil, err
 	}
-	tool := map[string]string{"github": "gh", "gitlab": "glab"}[forge]
+	if on.Repo == "" {
+		return "", "", nil, errNoOrigin
+	}
+	tool := map[string]string{"github": "gh", "gitlab": "glab"}[on.Forge]
 	if _, err := look(tool); err != nil {
 		return "", "", nil, fmt.Errorf("%w: %s is not installed", ErrNoTool, tool)
 	}
-	// gh asks github.com unless told otherwise: on GitHub Enterprise the
-	// repository goes as host/owner/repo and every gh api call carries
-	// --hostname, or the answer is "Could not resolve to a Repository".
-	host := ""
-	if forge == "github" {
-		origin, host = ghRepo(origin)
-	}
 	call = func(args ...string) ([]byte, error) {
-		if host != "" && len(args) > 0 && args[0] == "api" {
-			args = append([]string{"api", "--hostname", host}, args[1:]...)
+		if on.Host != "" && len(args) > 0 && args[0] == "api" {
+			args = append([]string{"api", "--hostname", on.Host}, args[1:]...)
 		}
 		out, err := run(dir, tool, args...)
 		if err != nil {
@@ -166,31 +162,7 @@ func connect(run Run, look func(string) (string, error), dir string) (forge, ori
 		}
 		return out, nil
 	}
-	return forge, origin, call, nil
-}
-
-// forgeOf decides the forge as the cockpit's forgeOf does: git config
-// jaira.forge first, else the host of origin.
-func forgeOf(run Run, dir string) (forge, origin string, err error) {
-	out, err := run(dir, "git", "remote", "get-url", "origin")
-	if err != nil {
-		return "", "", fmt.Errorf("%w: this repository has no remote origin", ErrNoForge)
-	}
-	origin = strings.TrimSpace(string(out))
-	set, _ := run(dir, "git", "config", "jaira.forge")
-	forge = strings.ToLower(strings.TrimSpace(string(set)))
-	if forge == "" {
-		switch lower := strings.ToLower(origin); {
-		case strings.Contains(lower, "github.com"):
-			forge = "github"
-		case strings.Contains(lower, "gitlab"):
-			forge = "gitlab"
-		}
-	}
-	if forge != "github" && forge != "gitlab" {
-		return "", "", fmt.Errorf("%w: origin %s is neither GitHub nor GitLab — set git config jaira.forge github|gitlab", ErrNoForge, origin)
-	}
-	return forge, origin, nil
+	return on.Forge, on.Repo, call, nil
 }
 
 // signedOut is how gh and glab say the sign-in is missing or gone: an HTTP

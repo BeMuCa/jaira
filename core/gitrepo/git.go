@@ -53,6 +53,20 @@ func (r *Repo) Tracks(path string) bool {
 	return err == nil && strings.TrimSpace(out) != ""
 }
 
+// Untracked lists the files under path, relative to Dir, that git neither
+// tracks nor ignores; none outside a repository or without git.
+func (r *Repo) Untracked(path string) []string { return r.lsFiles(path, "--others") }
+
+// Holds lists the files under path, relative to Dir, that git tracks or 'git
+// add' would: whatever keeps a file out of git, it is not among them.
+func (r *Repo) Holds(path string) []string { return r.lsFiles(path, "--others", "--cached") }
+
+func (r *Repo) lsFiles(path string, which ...string) []string {
+	// -z: git quotes a path with an umlaut otherwise.
+	out, _ := r.run(append(append([]string{"ls-files", "--exclude-standard", "-z"}, which...), "--", path)...)
+	return strings.FieldsFunc(out, func(c rune) bool { return c == 0 })
+}
+
 // Root returns the working tree root.
 func (r *Repo) Root() (string, error) {
 	out, err := r.run("rev-parse", "--show-toplevel")
@@ -139,6 +153,12 @@ func (r *Repo) Diff(shas []string) (string, []string) {
 	var unavailable []string
 	for _, sha := range shas {
 		if strings.TrimSpace(sha) == "" {
+			continue
+		}
+		if name, _, ok := ForeignCommit(sha); ok {
+			// Recorded from a second repository: real, only not in this one.
+			b.WriteString(fmt.Sprintf("commit %s\n  (in repository %s, not this one)\n\n", sha, name))
+			unavailable = append(unavailable, sha)
 			continue
 		}
 		if !IsSHA(sha) {
@@ -258,7 +278,7 @@ func (r *Repo) runTolerating(code int, args ...string) (string, error) {
 // in full.
 //
 // A lane judges what is in front of it, and on a conversational ticket — where
-// the worker hands back a commit line instead of committing — that is the
+// the lane's work stays uncommitted until the lane ends — that is the
 // worktree and not the commits. The rule "a lane that changed no code commits
 // nothing" leaves work lying there on an autonomous board too, so this is not
 // a conversational-mode special case. Telling the reviewer to go and look for
@@ -331,9 +351,8 @@ const (
 	// this checkout does not descend from the hunt's commit.
 	HuntStale
 	// HuntUnknown: no commit since, but a file it read is changed and not
-	// committed. Whether the hunt saw that change git cannot tell — in
-	// conversational mode the worker commits after the lanes, and the hunt
-	// read the change as it was — so this is neither covered nor stale.
+	// committed. Whether the hunt saw that change git cannot tell — the hunt
+	// may have read the change before it was committed — so this is neither covered nor stale.
 	HuntUnknown
 )
 
@@ -482,18 +501,6 @@ func (r *Repo) CommitTracked(message string) error {
 	}
 	_, err := r.run("commit", "--quiet", "-m", message)
 	return err
-}
-
-// Untracked lists the files git neither tracks nor ignores, relative to Dir.
-func (r *Repo) Untracked() ([]string, error) {
-	out, err := r.run("ls-files", "--others", "--exclude-standard")
-	files := []string{}
-	for _, f := range strings.Split(strings.TrimSpace(out), "\n") {
-		if f != "" {
-			files = append(files, f)
-		}
-	}
-	return files, err
 }
 
 // Push sends branch to remote and sets it as the branch's upstream. It fails

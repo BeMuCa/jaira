@@ -288,6 +288,9 @@ type Model struct {
 	// unsent holds the ids whose write has not reached the remote yet,
 	// refreshed from disk on every reload, never from the network.
 	unsent map[string]bool
+	// refused is the line about writes a teammate's beat, "" when none is on
+	// file (refusedLine).
+	refused string
 
 	// inboxEntries is what waits for this person (core/inbox), newest first,
 	// and inboxMarked the ids a card shows the mark for. Both are read on
@@ -1921,7 +1924,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.notify("Reloaded", false)
 		}
 	case "S":
-		m.settingsScreen = newSettingsScreen(m.store.Root)
+		m.settingsScreen = newSettingsScreen(m.store.Root, m.boardName)
 		m.mode = modeSettings
 	}
 	return m, nil
@@ -2072,6 +2075,12 @@ func (m *Model) notify(msg string, isErr bool) {
 		// Back to the prompt with what was typed: the send-back keeps its
 		// own way back in sendingBack.
 		m.returnTo = modeSendBack
+	case modeEdit:
+		// A draft is on no disk: a refused save goes back to what was typed.
+		m.returnTo = modeBoard
+		if m.editDraft() != nil {
+			m.returnTo = modeEdit
+		}
 	default:
 		m.returnTo = modeBoard
 	}
@@ -2162,7 +2171,7 @@ func (m *Model) linkIndex() *link.Index {
 // and gate.Actionable never call it, only CheckAdvance does, and that only
 // runs at the moment a move is actually attempted.
 func (m *Model) gateEnv() gate.Env {
-	repo := &gitrepo.Repo{Dir: m.store.Root}
+	repo := &gitrepo.Repo{Dir: m.store.WorkTree()}
 	return gate.Env{
 		People: boardPeople.Load(),
 		Lanes:  m.lanes,
@@ -2315,7 +2324,7 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 		m.notify(err.Error(), true)
 		return
 	}
-	trimMsg := settleMessage(res.Trimmed, res.Filed, res.Holds, target.ID)
+	trimMsg := settleMessage(res.Trimmed, res.Kept, res.Filed, res.Holds, target.ID)
 	trimErr := res.SettleErr
 	m.finishMove(full.ID)
 	if m.mode == modeMessage {
@@ -2392,7 +2401,7 @@ func (m *Model) forceMove() {
 		ticket.Handle(p.ticketID), p.target.Name, len(p.refusals))
 	b.WriteString(refusalBullets(p.refusals))
 
-	trimMsg := settleMessage(res.Trimmed, res.Filed, res.Holds, p.target.ID)
+	trimMsg := settleMessage(res.Trimmed, res.Kept, res.Filed, res.Holds, p.target.ID)
 	trimErr := res.SettleErr
 	m.finishMove(p.ticketID)
 	if m.mode == modeMessage {
@@ -2433,8 +2442,8 @@ func (m *Model) settlePrepare() func(*ticket.Ticket) error {
 // oldest beyond the newest Holds. The message names every ticket that left —
 // including the ones already gone when an error stopped the loop, so even a
 // partial sweep is never silent.
-func settleMessage(trimmed []ticket.Trimmed, filed bool, holds int, laneID string) string {
-	if len(trimmed) == 0 {
+func settleMessage(trimmed []ticket.Trimmed, kept []string, filed bool, holds int, laneID string) string {
+	if len(trimmed) == 0 && len(kept) == 0 {
 		return ""
 	}
 	var b strings.Builder
@@ -2446,6 +2455,10 @@ func settleMessage(trimmed []ticket.Trimmed, filed bool, holds int, laneID strin
 		}
 		fmt.Fprintf(&b, "%s left for the logbook (%s holds %d) — restore it with 'jaira restore %s'.\n",
 			ticket.Handle(tr.ID), laneID, holds, filepath.Base(tr.Path))
+	}
+	// Kept on purpose, so said plainly beside what left — never as a failure.
+	for _, k := range kept {
+		fmt.Fprintf(&b, "kept in %s: %s\n", laneID, k)
 	}
 	return b.String()
 }
@@ -2476,15 +2489,14 @@ func (m *Model) finishMove(id string) {
 	m.detail = full
 }
 
-// createTicket adds a ticket to the default lane straight from the board.
+// createTicket adds a ticket to the lane new ones go to straight from the board.
 func (m *Model) createTicket(title string) {
 	now := time.Now()
 	me := identity.Current(m.store.Root)
-	def := m.lanes.Default()
 	fields := map[string]string{
 		ticket.FieldID:      ticket.NewID(now),
 		ticket.FieldTitle:   title,
-		ticket.FieldStatus:  def.ID,
+		ticket.FieldStatus:  m.lanes.NewTicketLane(),
 		ticket.FieldReady:   "false",
 		ticket.FieldCreator: me,
 		// Unassigned on purpose, same as the CLI's create: capturing and
@@ -2505,7 +2517,11 @@ func (m *Model) createTicket(title string) {
 	// tickets created against it.
 	db, _ := lane.LoadDefaultBoard()
 	body := ticket.NewBody(title, nil, lane.ResolveOptions(m.lanes, db))
-	t, err := m.store.Create(fields, lists, body)
+	if gate.CheckNew(m.lanes, fields, lists, body) != nil {
+		m.openDraft(nil, fields, lists, body)
+		return
+	}
+	t, err := gate.Create(m.store, m.lanes, fields, lists, body)
 	if err != nil {
 		m.notify(err.Error(), true)
 		return

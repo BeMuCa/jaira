@@ -295,3 +295,43 @@ func TestUnreadableBlobStopsTheScript(t *testing.T) {
 		})
 	}
 }
+
+// Beside the manifest --write keeps the text of every lane version a tag
+// carried, and --check misses one that is gone: a lane edited from it would be
+// taken for an edit of some other version.
+func TestLaneVersionsOfEveryTagAreArchived(t *testing.T) {
+	r := newFixtureRepo(t)
+	if _, err := exec.LookPath("gzip"); err != nil {
+		t.Skip("gzip not found")
+	}
+	for i, body := range []string{"one\n", "two\n", "three\n"} {
+		r.write("core/lane/builtin/27-testing.md", body)
+		if i < 2 {
+			r.commit("lane " + body)
+			r.git("tag", "v0.4."+string(rune('0'+i)))
+		}
+	}
+	for range 2 { // the second run finds everything there
+		if out, err := r.run("bash", "scripts/shipped-history.sh", "--write"); err != nil {
+			t.Fatalf("--write: %v\n%s", err, out)
+		}
+	}
+	files, err := filepath.Glob(filepath.Join(r.dir, "core", "shipped", "lanes", "testing.*.md.gz"))
+	if err != nil || len(files) != 3 {
+		t.Fatalf("archived %v (%v), want the two tagged versions and the working tree's", files, err)
+	}
+	all, _ := os.ReadDir(filepath.Join(r.dir, "core", "shipped", "lanes"))
+	if len(all) != 3 {
+		t.Errorf("--write left something else behind: %v", all)
+	}
+	if ok, out := r.check(); !ok {
+		t.Fatalf("--check after --write failed:\n%s", out)
+	}
+	gone := "testing." + strings.Fields(Line("", []byte("one\n")))[0][:16] + ".md.gz"
+	if err := os.Remove(filepath.Join(r.dir, "core", "shipped", "lanes", gone)); err != nil {
+		t.Fatal(err)
+	}
+	if ok, out := r.check(); ok || !strings.Contains(out, gone) {
+		t.Errorf("--check passed = %v without %s:\n%s", ok, gone, out)
+	}
+}

@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -74,7 +75,7 @@ func TestBuiltinsAreTheShippedRoles(t *testing.T) {
 var roleFiles = map[string][]string{
 	// run-lane.sh is what the dispatcher starts in the background to wait out
 	// a lane.
-	"jaira-dispatcher": {"scripts/spawn.sh", "scripts/run-lane.sh"},
+	"jaira-dispatcher": {"scripts/spawn.sh", "scripts/run-lane.sh", "scripts/server.sh", "scripts/person-lane.sh"},
 	// pr-round.sh answers one round of review comments when the board lets an
 	// agent open the pull request (JG3REW); pre-push-scan.sh looks for what
 	// must not leave the machine before every push (AX8K02).
@@ -1023,26 +1024,42 @@ func TestHerdrHcTabListSaysWhichTerminalDidNotAnswer(t *testing.T) {
 	}
 	script := filepath.Join(dir, "jaira-dispatcher", "scripts", "herdr-hc.sh")
 	for _, c := range []struct {
-		name, live, mute, gone string
-		listed                 []string // tab ids on stdout, in order
+		name, live, mute, gone, hang string
+		lsHangs                      bool
+		listed                       []string // tab ids on stdout, in order
 	}{
-		{"all answer", "t1 t2", "", "", []string{"t1", "t2"}},
-		{"none live", "", "", "", nil},
-		{"one mute", "t1 t2 t3", "t2", "", []string{"t1", "t3"}},
-		{"first mute", "t1 t2", "t1", "", []string{"t2"}},
-		{"all mute", "t1 t2", "t1 t2", "", nil},
-		{"removed since ls", "t1 t2", "", "t2", []string{"t1"}},
-		{"removed and mute", "t1 t2 t3", "t3", "t1", []string{"t2"}},
+		{"all answer", "t1 t2", "", "", "", false, []string{"t1", "t2"}},
+		{"none live", "", "", "", "", false, nil},
+		{"one mute", "t1 t2 t3", "t2", "", "", false, []string{"t1", "t3"}},
+		{"first mute", "t1 t2", "t1", "", "", false, []string{"t2"}},
+		{"all mute", "t1 t2", "t1 t2", "", "", false, nil},
+		{"removed since ls", "t1 t2", "", "t2", "", false, []string{"t1"}},
+		{"removed and mute", "t1 t2 t3", "t3", "t1", "", false, []string{"t2"}},
+		// QNB5S4: an hc get that never returns counts as mute once
+		// JAIRA_HC_TIMEOUT runs out; it hung the list and every caller before.
+		// What the budget leaves after a hang decides whether the terminals
+		// after it are still asked: each one either lands in the list or is
+		// named as mute. Every caller drops a list that exits 3 anyway.
+		{"one hangs", "t1 t2 t3", "", "", "t2", false, []string{"t1", "t3"}},
+		{"all hang", "t1 t2", "", "", "t1 t2", false, nil},
+		{"hangs and mute", "t1 t2 t3", "t1", "", "t3", false, []string{"t2"}},
+		// The budget is the whole list's: five mute terminals at a deadline
+		// each took the cockpit's 15 s again.
+		{"five hang", "t1 t2 t3 t4 t5 t6", "", "", "t1 t2 t3 t4 t5", false, []string{"t6"}},
+		{"ls hangs", "t1", "", "", "", true, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			bin := t.TempDir()
 			hc := `#!/usr/bin/env bash
-live='` + c.live + `'; mute='` + c.mute + `'; gone='` + c.gone + `'
+live='` + c.live + `'; mute='` + c.mute + `'; gone='` + c.gone + `'; hang='` + c.hang + `'
+# sleep without exec: what hc leaves behind must not hold the caller's pipes.
 if [ "$1" = ls ]; then
+  ` + map[bool]string{true: "sleep 20", false: ":"}[c.lsHangs] + `
   sep=""; printf '['; for a in $live; do printf '%s{"address":"%s"}' "$sep" "$a"; sep=","; done; printf ']\n'
 elif [ "$1" = get ]; then
   if [[ " $mute " == *" $2 "* ]]; then echo '{"error":{"kind":"timeout"}}' >&2; exit 1; fi
   if [[ " $gone " == *" $2 "* ]]; then echo '{"error":{"kind":"not_found"}}' >&2; exit 3; fi
+  if [[ " $hang " == *" $2 "* ]]; then sleep 20; fi
   printf '{"address":"%s","labels":{"jaira.tab":"AB12CD/worker"},"status":{"state":"idle"}}\n' "$2"
 fi
 `
@@ -1050,17 +1067,28 @@ fi
 				t.Fatal(err)
 			}
 			cmd := exec.Command(bash, script, "tab", "list")
-			cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "PATH="+bin+string(os.PathListSeparator)+path)
+			cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT=2", "PATH="+bin+string(os.PathListSeparator)+path)
 			var stderr strings.Builder
 			cmd.Stderr = &stderr
+			start := time.Now()
 			out, err := cmd.Output()
+			if took := time.Since(start); took > 5*time.Second {
+				t.Errorf("tab list took %s of a 2 s budget: a hung hc was not cut off", took)
+			}
 			code := 0
 			if ee, ok := err.(*exec.ExitError); ok {
 				code = ee.ExitCode()
 			} else if err != nil {
 				t.Fatal(err)
 			}
-			if want := map[bool]int{false: 0, true: 3}[c.mute != ""]; code != want {
+			if c.lsHangs {
+				if code == 0 || !strings.Contains(stderr.String(), "hc ls gave no answer") {
+					t.Fatalf("a hung hc ls: exit %d, stderr %q", code, stderr.String())
+				}
+				return
+			}
+			mute := strings.Fields(c.mute + " " + c.hang)
+			if want := map[bool]int{false: 0, true: 3}[len(mute) > 0]; code != want {
 				t.Fatalf("exit %d, want %d\nstdout %s\nstderr %s", code, want, out, stderr.String())
 			}
 			var got struct {
@@ -1081,16 +1109,65 @@ fi
 					t.Errorf("tab %s: label %q", tab.TabID, tab.Label)
 				}
 			}
-			if !slices.Equal(ids, c.listed) {
+			if c.hang == "" && !slices.Equal(ids, c.listed) {
 				t.Errorf("listed %q, want %q", ids, c.listed)
 			}
-			for _, m := range strings.Fields(c.mute) {
+			if c.hang != "" {
+				for _, id := range ids {
+					if !slices.Contains(c.listed, id) {
+						t.Errorf("listed %s, which never answers: %q", id, ids)
+					}
+				}
+				for _, want := range c.listed {
+					if !slices.Contains(ids, want) && !strings.Contains(stderr.String(), " "+want) {
+						t.Errorf("%s is neither listed nor named as mute: %q, stderr %q", want, ids, stderr.String())
+					}
+				}
+			}
+			for _, m := range mute {
 				if !strings.Contains(stderr.String(), " "+m) {
 					t.Errorf("stderr does not name %s: %q", m, stderr.String())
 				}
 			}
-			if c.mute == "" && stderr.Len() > 0 {
+			if len(mute) == 0 && stderr.Len() > 0 {
 				t.Errorf("stderr on a complete list: %q", stderr.String())
+			}
+		})
+	}
+}
+
+// A JAIRA_HC_TIMEOUT sleep refuses killed every hc at once: tab list read every
+// terminal as mute and tab create lost the herdr.space label without a word.
+// It is refused up front instead, the way reap.sh refuses a bad
+// JAIRA_TEARDOWN_TIMEOUT, and hc is never asked.
+func TestHerdrHcRefusesATimeoutThatIsNoSeconds(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skipf("no bash on this machine: %v", err)
+	}
+	path := jairaPath(t)
+	dir := t.TempDir()
+	if _, err := install(dir, false, true, false); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(dir, "jaira-dispatcher", "scripts", "herdr-hc.sh")
+	bin := t.TempDir()
+	asked := filepath.Join(bin, "asked")
+	hc := "#!/usr/bin/env bash\necho \"$@\" >>'" + asked + "'\necho '[]'\n"
+	if err := os.WriteFile(filepath.Join(bin, "hc"), []byte(hc), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []string{"abc", "0", "00", "-1", "1.5", " 3"} {
+		t.Run(v, func(t *testing.T) {
+			cmd := exec.Command(bash, script, "tab", "list")
+			cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT="+v, "PATH="+bin+string(os.PathListSeparator)+path)
+			out, err := cmd.CombinedOutput()
+			ee, ok := err.(*exec.ExitError)
+			if !ok || ee.ExitCode() != 2 || !strings.Contains(string(out), "JAIRA_HC_TIMEOUT must be seconds") {
+				t.Fatalf("JAIRA_HC_TIMEOUT=%q: err %v, output %q", v, err, out)
+			}
+			if b, _ := os.ReadFile(asked); len(b) > 0 {
+				t.Fatalf("hc was asked: %q", b)
 			}
 		})
 	}
@@ -1768,24 +1845,41 @@ func TestSpawnOffsetLock(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A spawn.sh killed inside the lock leaves nothing held: its checkout
-	// hook still runs for 5 seconds, yet the next spawn does not wait for it.
-	if err := os.WriteFile(hook, []byte("#!/bin/sh\nsleep 5\n"), 0o755); err != nil {
+	// A spawn.sh killed inside the lock leaves nothing held: its checkout hook
+	// still runs, yet the next spawn does not wait for it. The hook marks that it
+	// started and runs until the test releases it, or a minute has passed.
+	//
+	// The kill waits for that mark, not for the worktree's directory. spawn.sh
+	// makes the directory right before it forks for 'git worktree add', and on
+	// Windows a child whose parent dies in the middle of a fork waits 300 seconds
+	// for it (FORK_WAIT_TIMEOUT in Cygwin's fork.cc, which Git Bash is built on),
+	// with the lock's fd 9 still open: the next spawn then waited 5 minutes.
+	marks := filepath.ToSlash(t.TempDir())
+	started, release, ended := marks+"/started", marks+"/release", marks+"/ended"
+	if err := os.WriteFile(hook, []byte(`#!/bin/sh
+: > '`+started+`'
+i=0
+while [ ! -e '`+release+`' ] && [ $i -lt 60 ]; do sleep 1; i=$((i+1)); done
+: > '`+ended+`'
+`), 0o755); err != nil {
 		t.Fatal(err)
+	}
+	waitFor := func(mark, what string) {
+		t.Helper()
+		for deadline := time.Now().Add(90 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+			if _, err := os.Stat(mark); err == nil {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatal(what)
+			}
+		}
 	}
 	killed := r.spawnCmd("twb0r6")
 	if err := killed.Start(); err != nil {
 		t.Fatal(err)
 	}
-	for deadline := time.Now().Add(10 * time.Second); ; {
-		if _, err := os.Stat(filepath.Join(r.base, ".worktrees", "repo-twb0r6")); err == nil {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("spawn.sh twb0r6 never got as far as making its worktree")
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
+	waitFor(started, "spawn.sh twb0r6 never got as far as its checkout hook")
 	if err := killed.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
@@ -1793,13 +1887,19 @@ func TestSpawnOffsetLock(t *testing.T) {
 	if err := os.Remove(hook); err != nil {
 		t.Fatal(err)
 	}
-	start := time.Now()
-	if out, err := r.spawnCmd("e8x8ye").CombinedOutput(); err != nil {
+	out, err := r.spawnCmd("e8x8ye").CombinedOutput()
+	_, hookEnded := os.Stat(ended)
+	if err := os.WriteFile(release, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err != nil {
 		t.Fatalf("spawn.sh after a killed one: %v\n%s", err, out)
 	}
-	if d := time.Since(start); d > 3*time.Second {
-		t.Errorf("spawn.sh waited %v after a killed spawn.sh: the lock outlived it", d)
+	if hookEnded == nil {
+		t.Error("spawn.sh waited for the checkout hook of a killed spawn.sh: the lock outlived it")
 	}
+	// Nothing of the killed spawn may still run when the test's directories go.
+	waitFor(ended, "the checkout hook of the killed spawn.sh never ended")
 
 	// A directory sits where the lock file goes: it can never be opened, so
 	// spawn.sh stops at once instead of waiting.
@@ -1809,8 +1909,8 @@ func TestSpawnOffsetLock(t *testing.T) {
 	if err := os.Mkdir(lock, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	start = time.Now()
-	out, err := r.spawnCmd("k2x2yk").CombinedOutput()
+	start := time.Now()
+	out, err = r.spawnCmd("k2x2yk").CombinedOutput()
 	if err == nil {
 		t.Fatalf("spawn.sh ran although its lock cannot be made:\n%s", out)
 	}
@@ -2081,6 +2181,102 @@ func TestThirdSendBackGoesToTheTeamleadFirst(t *testing.T) {
 			"`jaira set <id> back-count=0` beside the decision note",
 			"`--force` does not reset the count",
 			"started by the person directly — still moves the",
+		},
+	} {
+		b, err := File(role, skillFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range want {
+			if !strings.Contains(string(b), w) {
+				t.Errorf("%s does not say %q", role, w)
+			}
+		}
+	}
+}
+
+// The third send-back is decided by whoever carries the ticket, once, and only
+// where the product and a person's criteria stay as they are. The worker holds
+// the rule; the dispatcher, the teamlead and the in-progress lane name the same
+// mark, reset and three reasons to ask, or one of them waits for an answer the
+// other no longer gives.
+func TestThirdSendBackRuleReadsTheSameEverywhere(t *testing.T) {
+	flat := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	texts := map[string]string{}
+	for _, role := range []string{"jaira-worker", "jaira-dispatcher", "jaira-teamlead"} {
+		b, err := File(role, skillFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		texts[role] = flat(string(b))
+	}
+	for role, s := range texts {
+		for _, w := range []string{
+			"once per ticket",
+			"decision (worker <",
+			"back-count=0",
+			"standard answer",
+			"correction changes what the product does",
+			"criterion a person decided would go or get weaker",
+		} {
+			if !strings.Contains(strings.ToLower(s), w) {
+				t.Errorf("%s does not say %q", role, w)
+			}
+		}
+	}
+	for _, w := range []string{
+		"## The third send-back",
+		"Which symlinks stay allowed?",
+		"the export keeps the old column names",
+		"Never strike or reword such an item yourself",
+		"when the ticket does not say where it came from",
+	} {
+		if !strings.Contains(texts["jaira-worker"], w) {
+			t.Errorf("jaira-worker does not say %q", w)
+		}
+	}
+	// The last two: "How you ask" sends questions up, and names the exception
+	// both times, or it contradicts the rule further down.
+	for _, w := range []string{
+		`"The third send-back"`,
+		"except a third send-back you may decide yourself",
+		"a third send-back you may not decide yourself",
+	} {
+		if !strings.Contains(texts["jaira-dispatcher"], w) {
+			t.Errorf("jaira-dispatcher does not say %q", w)
+		}
+	}
+	lanes, err := lane.Builtins()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range lanes {
+		if l.ID == "in-progress" && !strings.Contains(flat(l.Prompt), `"The third send-back" in that role`) {
+			t.Error("the in-progress lane stops the worker without pointing at its rule")
+		}
+	}
+}
+
+// A worker on another machine has no parent it can reach: its prompt says that
+// the ticket stands in for one, and the teamlead's says when to start one
+// there and how to answer it.
+func TestRolesCarryAWorkerOnAnotherMachine(t *testing.T) {
+	for role, want := range map[string][]string{
+		"jaira-worker": {
+			"**Started with `--parent ticket`**",
+			"`jaira set <id> question=",
+			"**Push after every commit**",
+			"close-tab.sh --parent ticket",
+		},
+		"jaira-teamlead": {
+			"1. The person said where: there.",
+			"2. `server.refused` is not empty, or the start says `no room`: here.",
+			"3. The ticket needs a screen, Windows, a live cockpit",
+			"4. This computer is overloaded, or the work runs through the night",
+			"5. Otherwise: here.",
+			"Tell the person in one line where and why",
+			"server.sh watch",
+			"server.sh answer <ticket-id>",
 		},
 	} {
 		b, err := File(role, skillFile)

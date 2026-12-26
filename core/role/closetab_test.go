@@ -114,7 +114,7 @@ func TestCloseTabParksAWorkerWhoseTicketIsWithAPerson(t *testing.T) {
 				t.Fatalf("output %q", out)
 			}
 			rec := r.workerRecord(t)
-			if !strings.HasPrefix(rec, "pane=p1\nticket=AB12CD\nlane=worker\nworktree="+r.wt+"\nparked=") {
+			if !strings.HasPrefix(rec, "pane=p1\nticket=AB12CD\nlane=worker\nworktree="+r.wt+"\nherdr=") || !strings.Contains(rec, "\nparked=") {
 				t.Fatalf("record %q", rec)
 			}
 			// Parked twice - given back, carried again, finished again - is one
@@ -158,6 +158,21 @@ func TestReapClosesAParkedTabOnceItsCacheIsCold(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, true, "closing AB12CD tp1"},
+		// Nobody can tell what still runs in what is left of the worktree,
+		// and the board around it is not the ticket's: the tab stays.
+		"ticket done, worktree without .git": {func(t *testing.T, r *reapRig) {
+			r.write(t, r.shown, `{"status":"done","question":""}`)
+			if err := os.Remove(filepath.Join(r.wt, ".git")); err != nil {
+				t.Fatal(err)
+			}
+		}, false, "has no .git of its own"},
+		"ticket done, worktree without .git in another repository": {func(t *testing.T, r *reapRig) {
+			r.write(t, r.shown, `{"status":"done","question":""}`)
+			if err := os.Remove(filepath.Join(r.wt, ".git")); err != nil {
+				t.Fatal(err)
+			}
+			r.git(t, filepath.Dir(r.wt), "init", "-q")
+		}, false, "has no .git of its own"},
 		"given back to the same worker": {func(t *testing.T, r *reapRig) {
 			r.write(t, r.shown, `{"status":"in-progress","question":""}`)
 			r.env = append(r.env, "JAIRA_CACHE_WINDOW=0")
@@ -169,7 +184,17 @@ func TestReapClosesAParkedTabOnceItsCacheIsCold(t *testing.T) {
 		"open question": {func(t *testing.T, r *reapRig) {
 			r.write(t, r.shown, `{"status":"human","question":"which one?"}`)
 			r.env = append(r.env, "JAIRA_CACHE_WINDOW=0")
+		}, false, "kept AB12CD: waits for an answer"},
+		"done with an open question": {func(t *testing.T, r *reapRig) {
+			r.write(t, r.shown, `{"status":"done","question":"which one?"}`)
+			r.env = append(r.env, "JAIRA_CACHE_WINDOW=0")
 		}, false, "kept AB12CD: the ticket has an open question"},
+		// A herdr that gave no answer keeps the park: unparked, no later
+		// round would close the tab.
+		"herdr gives no answer": {func(t *testing.T, r *reapRig) {
+			r.write(t, filepath.Join(r.labels, "p1.fails"), "echo 'request timed out' >&2; exit 1\n")
+			r.env = append(r.env, "JAIRA_CACHE_WINDOW=0")
+		}, false, "kept AB12CD: herdr gave no answer for pane p1: request timed out"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -207,6 +232,50 @@ func TestReapClosesAParkedTabOnceItsCacheIsCold(t *testing.T) {
 				t.Errorf("second round asked about the closed tab again: %q", out)
 			}
 		})
+	}
+}
+
+// A worker that waits for an answer never parks its tab: its window runs from
+// the last write to the ticket. A question asked again, a note, an agent at
+// work or work not committed keep the tab.
+func TestReapClosesAWorkerWaitingForAnAnswer(t *testing.T) {
+	t.Parallel()
+	r, _ := newCloseTabRig(t)
+	round := func(what, status, question string, ago time.Duration, want string) {
+		t.Helper()
+		r.write(t, r.shown, fmt.Sprintf(`{"status":%q,"question":%q,"updated_at":%q}`,
+			status, question, time.Now().Add(-ago).UTC().Format(time.RFC3339)))
+		out := r.run(t, r.repo, "reap.sh")
+		if !strings.Contains(out, want) {
+			t.Fatalf("%s: output %q, want %q", what, out, want)
+		}
+		if want == "" && strings.Contains(out, "kept AB12CD: the ticket is in") {
+			t.Errorf("%s: asked about: %q", what, out)
+		}
+		if !strings.HasPrefix(want, "closing") && r.closedTabs() != "" {
+			t.Fatalf("%s: closed %q", what, r.closedTabs())
+		}
+	}
+	const long = 2 * time.Hour
+	round("at work, no question", "in-progress", "", long, "")
+	round("asked just now", "in-progress", "which one?", 0, "kept AB12CD: waits for an answer; its tab closes in 60 min")
+	round("answered", "in-progress", "", long, "")
+	round("the same asked again", "in-progress", "which one?", time.Minute, "kept AB12CD: waits for an answer")
+	r.write(t, filepath.Join(r.wt, "new.go"), "x\n")
+	round("not committed", "in-progress", "which one?", long, "kept AB12CD: uncommitted changes")
+	os.Remove(filepath.Join(r.wt, "new.go"))
+	r.write(t, filepath.Join(r.labels, "p1.status"), "working\n")
+	round("at work", "in-progress", "which one?", long, "kept AB12CD: its agent is working")
+	r.write(t, filepath.Join(r.labels, "p1.status"), "idle\n")
+	// The Herdr App says since when the agent has been idle: a person who talked
+	// with it in the tab left nothing on the ticket.
+	r.write(t, filepath.Join(r.labels, "p1.since"), fmt.Sprintln(time.Now().Add(-time.Minute).UnixMilli()))
+	round("talked in the tab", "in-progress", "which one?", long, "kept AB12CD: waits for an answer; its tab closes in")
+	r.write(t, filepath.Join(r.labels, "p1.since"), fmt.Sprintln(time.Now().Add(-long).UnixMilli()))
+	round("after the window", "in-progress", "which one?", long, "closing AB12CD tp1")
+	r.waitClosed(t, "tp1")
+	if out := r.run(t, r.repo, "reap.sh"); strings.Contains(out, "tp1") || strings.Contains(out, "waits for an answer") {
+		t.Errorf("asked about the closed tab again: %q", out)
 	}
 }
 
@@ -265,6 +334,34 @@ func TestCloseTabKeepsAWorkerThatIsNotFinished(t *testing.T) {
 		"herdr not reachable": {func(t *testing.T, r *reapRig) {
 			r.write(t, r.shown, `{"status":"signoff","question":""}`)
 			r.env = append(r.env, "HERDR_BIN_PATH="+filepath.Join(r.wt, "no-herdr"))
+		}, "p1", "", "herdr gave no answer for pane p1"},
+		// Only herdr's own not_found says the tab is gone; a timeout says
+		// nothing about it.
+		"pane get times out": {func(t *testing.T, r *reapRig) {
+			r.write(t, r.shown, `{"status":"signoff","question":""}`)
+			r.write(t, filepath.Join(r.labels, "p1.fails"), "echo 'request timed out' >&2; exit 1\n")
+		}, "p1", "", "herdr gave no answer for pane p1: request timed out"},
+		"tab get times out": {func(t *testing.T, r *reapRig) {
+			r.write(t, r.shown, `{"status":"signoff","question":""}`)
+			r.write(t, filepath.Join(r.labels, "tp1.fails"), "exit 1\n")
+		}, "p1", "", "herdr gave no answer for tab tp1: exit 1, no message"},
+		// A step of its own that fails keeps the tab with a kept line too,
+		// not an exit 1 the ERR trap never sees inside a function. A mktemp
+		// first on PATH fails: macOS' own ignores a TMPDIR that is missing.
+		"no temp directory": {func(t *testing.T, r *reapRig) {
+			r.write(t, r.shown, `{"status":"signoff","question":""}`)
+			r.write(t, filepath.Join(filepath.Dir(r.closed), "bin", "mktemp"), "#!/usr/bin/env bash\nexit 1\n")
+			if err := os.Chmod(filepath.Join(filepath.Dir(r.closed), "bin", "mktemp"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}, "p1", "", "mktemp failed: cannot ask herdr about pane p1"},
+		"pane unknown to hc": {func(t *testing.T, r *reapRig) {
+			r.write(t, r.shown, `{"status":"signoff","question":""}`)
+			r.write(t, filepath.Join(r.labels, "p1.fails"), `echo '{"error":{"kind":"not_found"}}' >&2; exit 3`+"\n")
+		}, "p1", "", "herdr does not know pane p1"},
+		"pane unknown to the old herdr": {func(t *testing.T, r *reapRig) {
+			r.write(t, r.shown, `{"status":"signoff","question":""}`)
+			r.write(t, filepath.Join(r.labels, "p1.fails"), `echo '{"error":{"code":"pane_not_found"}}'; exit 1`+"\n")
 		}, "p1", "", "herdr does not know pane p1"},
 		"tab already gone": {func(t *testing.T, r *reapRig) {
 			r.write(t, r.shown, `{"status":"signoff","question":""}`)

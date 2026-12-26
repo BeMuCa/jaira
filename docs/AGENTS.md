@@ -296,22 +296,22 @@ twice. For any other agent, `--into <dir>` names its skills directory.
 
 A lane can declare `model-tier: cheap` or `strong`. jaira does not run models and
 does not know what those names mean on your setup — it passes the tier through in
-`--for-lane` output, and the thing driving the agent decides what to launch. That
-is the only place model choice appears.
+`--for-lane` output, and the thing driving the agent decides what to launch. A
+project can name a model per tier in `.jaira/models`, a machine in
+`~/.jaira/settings.json`; the output then carries it as `model` and `effort`.
 
 ## A note on the conversational mode
 
 A ticket can carry `mode: conversational` in its frontmatter. jaira does not act
 on it — like the model tier, it passes it through in `--for-lane` output (a
 `mode` key beside `model_tier`) and in `jaira show --json`, and the thing
-driving the agent decides what to do with it. What the shipped roles do with it:
-stop before the plan lane while decisions are still open, show the diff after
-every definition-of-done item instead of at the end, and, where the lane changed
-code, hand back a commit line — ticket handle in the subject — rather than
-committing. A lane that changed none hands back no line: the mode sits on the
-ticket, so critique, testing and review run in it too, and there the ordinary
-rule still holds — no code, no commit, and the ticket file waits for the next
-commit that carries some.
+driving the agent decides what to do with it. The shipped roles set it only
+when the person asks to read along — an answered design question is a note and
+a definition-of-done item, and leaves the mode empty. What they do with it:
+show the diff after every definition-of-done item instead of at the end, wait
+for the person, and still commit themselves by the ordinary rules, at the end
+of the lane. A lane that
+changed no code commits nothing, in this mode as in any other.
 
 It lives on the ticket rather than in the command that starts an agent so that
 it survives a killed session: the next agent reads it off disk instead of

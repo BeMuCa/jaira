@@ -77,10 +77,7 @@ branch a person can take over.`,
 			if err != nil {
 				return err
 			}
-			untracked, err := repo.Untracked()
-			if err != nil {
-				return err
-			}
+			untracked := repo.Untracked(".")
 			if err := repo.Push(refs.Repo.RemoteName(), branch); err != nil {
 				return fail(ExitError, "push_failed",
 					"%s: the branch %s did not reach the remote, so the ticket still belongs to its old assignee: %v",
