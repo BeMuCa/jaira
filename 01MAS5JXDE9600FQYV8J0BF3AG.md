@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T16:32:45Z
+updated-at: 2026-12-26T16:32:51Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2173162
@@ -43,6 +43,13 @@ review-gaps: |-
   note: edge: internal/cli/workers.go:161 an open Herdr tab whose claude is not up yet reads like one whose claude ended, so 'worker start --parent ticket' repeated after "did not come up" can give two workers in one worktree; fix needs a choice: close the late tab, or let it count as running for a while
 test-verdict: "pass: build and vet ok, affected tests green after the last edit (core/role worker, spawn, limit; wintrap; shipped); reap and close-tab groups, core/worker and cli docs and roles green on the same change before its last line in spawn.sh; DoD 1-7 checked in the tree. Seen for real: 6X5G3V carried to signoff by claude --bg; untrusted folder exits 1, nothing recorded; start beside a running worker exits 3; list and logs right on the real workers here. Whole suite: not run yet"
 hunt-verdict: "pass: 3 rounds, bughunt: done at c4c830aa3, no blocker left; 4 edges as notes"
+review-verdict: "accept: all seven definition-of-done items are met by the diff, affected tests are green, no blocker found; three small edges go back once as fix-now"
+review-round: 4
+review-verdict-gaps: |-
+  note: edge: fix-now: close-tab.sh:212 takes a tab labelled just <ID>, without a slash, for the ticket's own, and closes it when a pane id was handed out again; fix: refuse a label without a slash, with a test
+  note: edge: fix-now: spawn.sh, message for a Herdr tab at a dialog: it says "then start this worker again", but after the answer that start exits 3 "runs already" while the open claude never got its request; fix: the message says to run 'jaira worker stop <pane>' (or close the tab) first
+  note: edge: fix-now: core/worker/worker.go Records reads the record server-<ID> that server.sh:475 writes for a ticket brought home from another machine; without Herdr it is listed as unknown, stop exits 1 and start needs --force; fix: skip records whose pane starts with server-, with a test
+  note: edge: internal/cli/workers.go:161 an open Herdr tab whose claude is not up yet reads like one whose claude ended, so 'worker start --parent ticket' repeated after "did not come up" can give two workers in one worktree; fix needs a choice: close the late tab, or let it count as running for a while
 ---
 
 # jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter
