@@ -23,11 +23,11 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T13:00:28Z
+updated-at: 2026-12-26T13:05:52Z
 assignee: "Sascha"
 updated-by: Sascha
-claimed-by: NVV6MG-335363
-claimed-at: 2026-12-26T11:51:56Z
+claimed-by: NVV6MG-1561511
+claimed-at: 2026-12-26T13:05:52Z
 executed-by: opus-5-6 medium
 outcome-what: "Neuer Befehl 'jaira journal' (add, summary, summary write, sync): ein privates Journal je Repository unter ~/.jaira. Lane-Wechsel liest jaira aus den Commit-Ketten der Ticket-Refs, gemergte PRs und Releases aus gh/glab, beides auch im Hintergrund. Daneben eine kurze Zusammenfassung mit fester Form und hoechstens 120 Woertern. Rolle jaira-teamlead, README, COMMANDS, ADR 0079, Release-Notiz."
 outcome-why: "Nach Stunden Pause musste der Teamlead alles neu zusammensuchen: langsam, teuer, jedes Mal anders."
