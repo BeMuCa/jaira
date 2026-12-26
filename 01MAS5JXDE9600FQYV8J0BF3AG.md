@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T15:34:23Z
+updated-at: 2026-12-26T15:34:27Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -109,3 +109,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 15:23 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:23 · Sascha** — waiting: bug hunt round 2, over the change since 55301c673 (background agent) since 15:23
 - **2026-12-26 15:34 · Sascha** — bughunt: change: blocker: internal/cli/workers.go:148 - class: check-then-act against a start that does not go through 'jaira worker start'. The new lock is taken by this command only; a spawn.sh called directly (teamlead, cockpit) takes just its own claim, named by the ticket as typed plus the lane (spawn.sh:342), and is not in the records until its tab or session is open, so for the whole worktree setup nobody sees it. Examples: 'spawn.sh <slug> <id> dispatch' in its setup and 'jaira worker start <id>' beside it; the same with 'spawn.sh <slug> <full 26-character id> worker': both exit 0, two agents carry the whole ticket in one worktree. With the same spelling and lane the claim did stop it. ran: scratch test on the worker_test.go stubs, setup of 4 s, start after 2.5 s, herdr and claude-bg: 4 of 4 gave two live workers
+- **2026-12-26 15:34 · Sascha** — bughunt: change: blocker: internal/cli/workers.go:381 - class: an agent that could not be asked is dropped without a word when exactly one other answers, so 'which one' is guessed instead of asked. Example: the ticket has lane=worker in a Herdr that does not answer and an in-progress agent as claude-bg: 'worker stop <id>' stops the in-progress agent, exit 0, nothing on stderr about the other, which 'worker ls' shows as unknown; COMMANDS.md promises exit 2 where the ticket has several. 'worker logs <id>' picks the same way (same function, read). ran: scratch test (exit 0, 'Stopped .../in-progress', state stopped)
