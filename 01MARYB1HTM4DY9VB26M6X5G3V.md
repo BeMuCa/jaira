@@ -1,7 +1,7 @@
 ---
 id: 01MARYB1HTM4DY9VB26M6X5G3V
 title: "Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "Nach einem Update von jaira sagt der Hinweis einmal am Tag pro Repository Bescheid, statt bei jedem Befehl in jedem Worktree."
@@ -19,12 +19,15 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:02:52Z
+updated-at: 2026-12-26T14:02:57Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2497230
 claimed-at: 2026-12-26T13:41:40Z
 executed-by: opus-5-6 medium
+outcome-what: "The hint to run 'jaira update' is given once per local day for all worktrees of a repository; --json, --background and --dry-run neither print nor use it up."
+outcome-why: "Every new worktree lacks the stamp, so nearly every agent got the line on every command and passed it on."
+outcome-resolves: "One mark per day in the state directory all worktrees share (release.HintToday), taken with O_EXCL."
 ---
 
 # Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen
@@ -63,3 +66,4 @@ executed-by: opus-5-6 medium
 - **2026-12-26 13:43 · Sascha** — decision (plan): the day's mark lives in RepoStateDir (~/.jaira/repo/<key>), which every worktree of a clone shares; taken with O_EXCL on a file named after the local date, so two processes at once print one line without a lock. No version in the mark: two jaira versions on one machine would otherwise print in turns.
 - **2026-12-26 13:43 · Sascha** — decision (plan): a command with --json neither prints the hint nor uses it up. Reason: the cockpit polls 'list/lanes/boards --json' every few seconds and cuts the line out (OLDER_BUILD in core/mod/builtin/jaira-cockpit/hooks/board.ts), and background fetch/snapshot run with --json into /dev/null; the first of them each day would swallow the one hint and nobody would read it. --dry-run is silent too: it promised to write nothing, so it could not mark the day. The lane-refresh line still comes under --json.
 - **2026-12-26 13:43 · Sascha** — decision (plan): 'jaira update' keeps stamping only its own working tree. A worktree where it never ran still gives the repository one hint a day, also when update ran in the main checkout. Smallest reading of the ticket; the alternative is a stamp per repository.
+- **2026-12-26 14:02 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
