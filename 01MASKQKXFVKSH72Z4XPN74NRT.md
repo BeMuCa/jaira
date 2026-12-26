@@ -1,7 +1,7 @@
 ---
 id: 01MASKQKXFVKSH72Z4XPN74NRT
 title: Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Ein Ticket bleibt heil, egal mit welchen Zeilenenden ein Text hereinkommt."
@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:08:58Z
+updated-at: 2026-12-26T17:09:07Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
@@ -30,6 +30,10 @@ review-summary: none
 review-gaps: "none removed; refsync.toLF (bytes, CRLF only) and the TUI's own paste cleanup do a different job and stay"
 test-verdict: "pass: affected tests so far green, scratch board exercised (old CR ticket, two writers, read-only folder)"
 hunt-verdict: "fail: repairCR changes lines jaira never wrote (CR CR LF, flow lists, block headers); a mended document hides from the freshness check"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
@@ -65,3 +69,4 @@ hunt-verdict: "fail: repairCR changes lines jaira never wrote (CR CR LF, flow li
 - **2026-12-26 17:08 · Sascha** — bughunt: change: blocker: core/refsync/refsync.go:1981 (also :1970) - class: Doc().Bytes() is used there as the bytes of the file, but ParseDoc now returns mended bytes, so a file with a CR in a value is no longer recognised as a state its ref held before; a stale file then passes CheckFresh and its write goes over the newer ref (lost update). Needs the same updated-at second on file and ref, so it is rare. Example: ref v1 has context "adas<CR>\ncontext", v2 adds a body line with the same updated-at, the file still holds v1: jaira set was refused as older than its ref before the change, now it is accepted. The same with an LF context is still refused. ran: scratch test in core/refsync, parent commit refuses, HEAD accepts (Mutate returns nil)
 - **2026-12-26 17:08 · Sascha** — hunt report: 2 findings, both change and blocker, as notes on N74NRT | read whole: core/ticket/frontmatter.go, body.go, checklist.go, NewDoc and the end of schema.go, both test files, the release note; read in part: the rest of schema.go, store.go, refsync.go, merge.go; AGENTS.md and CLAUDE.md as a diff | not checked: a real Windows checkout, the TUI editor path; the hunter saw the ticket text (jaira show) before reading the code, so not fully unbriefed
 - **2026-12-26 17:08 · Sascha** — bughunt: done at 70bd136dd - 2 findings (2 change, 0 pre-existing) in 3 modules, first hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/release/notes/N74NRT.md core/ticket/body.go core/ticket/checklist.go core/ticket/frontmatter.go core/ticket/lineends_test.go core/ticket/schema.go internal/cli/lineends_test.go
+- **2026-12-26 17:09 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
