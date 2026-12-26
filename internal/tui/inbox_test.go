@@ -902,7 +902,7 @@ func TestAFailedSendKeepsTheLine(t *testing.T) {
 	m.mode, m.commsTab, m.chatFocus = modeComms, commsChat, chatTyping
 	m.chatPartners = []string{inbox.Slug("grace")}
 	m.chatSending = true
-	m.Update(chatSentMsg{slug: inbox.Slug("grace"), to: "grace", text: "hello", err: fmt.Errorf("no remote\x1b[31m")})
+	m.Update(chatSentMsg{chat: m.chatKey(), to: "grace", text: "hello", err: fmt.Errorf("no remote\x1b[31m")})
 	if m.chatInput() != "hello" || m.chatSending || !strings.Contains(m.chatStatus, "not sent: no remote") || strings.Contains(m.chatStatus, "\x1b") {
 		t.Errorf("after a failed send: input %q sending %v status %q", m.chatInput(), m.chatSending, m.chatStatus)
 	}
@@ -933,9 +933,10 @@ func TestAnUnsentTextStaysWithItsPerson(t *testing.T) {
 			m.chatPartners = []string{bob, grace}
 			m.setChatInput("typed on")
 			m.chatSending = true
+			from := m.chatKey()
 			c.away(m)
 			m.chatPartners = []string{c.slug, grace}
-			m.Update(chatSentMsg{slug: bob, to: "bob", text: "first", err: fmt.Errorf("inbox full")})
+			m.Update(chatSentMsg{chat: from, to: "bob", text: "first", err: fmt.Errorf("inbox full")})
 			hidden := m.mode != modeComms || m.commsTab != commsChat
 			if other := m.chatIdx == 1; (other || hidden) && !strings.Contains(m.chatStatus, "not sent to bob: inbox full") {
 				t.Errorf("status %q does not say to whom", m.chatStatus)
@@ -957,6 +958,27 @@ func TestAnUnsentTextStaysWithItsPerson(t *testing.T) {
 				t.Errorf("bob's line is %q, want what was typed on as well", got)
 			}
 		})
+	}
+}
+
+// Another board has a bob too. What was written to the first one never stands in
+// the line to him, and is still there when the reader comes back.
+func TestAnUnsentTextStaysOnItsBoard(t *testing.T) {
+	m := newInboxModel(t, 120, 35)
+	here, there := m.store, *m.store
+	there.Root += "-other"
+	m.mode, m.commsTab, m.chatFocus = modeComms, commsChat, chatTyping
+	m.chatPartners = []string{inbox.Slug("bob")}
+	m.setChatInput("typed on")
+	from := m.chatKey()
+	m.store = &there
+	m.Update(chatSentMsg{chat: from, to: "bob", text: "first", err: fmt.Errorf("offline")})
+	if got := m.chatInput(); got != "" || !strings.Contains(m.chatStatus, "not sent to bob") {
+		t.Errorf("the other board: line %q, status %q", got, m.chatStatus)
+	}
+	m.store = here
+	if got := m.chatInput(); got != "first typed on" {
+		t.Errorf("back on the board: line %q", got)
 	}
 }
 

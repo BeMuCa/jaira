@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T19:53:07Z
+updated-at: 2026-12-26T19:55:10Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-4114171
@@ -35,9 +35,9 @@ outcome-what: "jaira-Nachrichten werden mit age fuer die bestaetigten Rechner be
 outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Repo liest, und blieben fuer immer. age beweist den Absender nicht, darum die eigene Unterschrift."
 outcome-resolves: "DoD 1-11 und 13 mit Tests belegt (siehe proof). Offen fuer Menschen: DoD 12, in Comms (Taste i) senden und empfangen, Meldung ueber neuen Schluessel und Zeile beim ersten Start ansehen."
 executed-by: opus-5-6 medium
-review-summary: none
-round: 6
-back-from: testing
+review-summary: "internal/tui/inbox.go chatDrafts: Schluessel ist nur die Person; switchBoard (internal/tui/model.go:452) tauscht die Ablage im selben Model, also stuende ein Text aus Projekt A in der Zeile derselben Person in Projekt B, und eine fehlgeschlagene Sendung kaeme dort an. Schluessel aus Board und Person machen."
+round: 7
+back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "Entfernt: keyWords, zweite Aufzaehlung der Arten, ackMatching, die geratene Personen-Zuordnung in known-keys. Gelassen: sonst nichts Doppeltes oder Ungenutztes gefunden; Fetch-Wiederholung und LC_ALL=C in gitref gelten fuer alle Refs."
@@ -179,3 +179,6 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 19:42 · Sascha** — in-progress: master b2680db3d eingemischt (86505a577); Konflikt nur in cli/tickets.go: upstream hat create nach create.go verschoben, dort nun gitrepo.BranchTicket.
 - **2026-12-26 19:53 · Sascha** — in-progress: Weg 1 gebaut. Klassen: (a) nicht versiegelte Zeile (Klartext, zu lang, Muell) geht nach Haken+7 oder 28 Tagen; der Haken an der Sammelzeile gilt fuer alle Zeilen bis zur neuesten, die sie zaehlt, darum kein neuer Zustand auf der Platte. (b) Kopie unbewiesener Texte hoechstens 4 MB; was nicht passt, bleibt auf dem Ref und die Zeile nennt 'git show'. (c) Ticket als About gespeichert, nur wenn es eine gueltige ID ist (die Zeile kann jeder schreiben). (d) Chat-Entwurf je Person statt einer Zeile fuer alle: vorher stand ein mit esc verlassener Text beim Wechsel sogar in der Zeile der naechsten Person. Geprueft: Gleichzeitigkeit (zwei Fetches: Grenze kann um eine Runde ueberzogen werden, nichts geht verloren), Fehlerwege, Eingaben, Rechte (Ref-Name im Befehl ist gequotet).
 - **2026-12-26 19:53 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 19:53 · Sascha** — critique: internal/tui/inbox.go chatDrafts: Schluessel ist nur die Person; switchBoard (internal/tui/model.go:452) tauscht die Ablage im selben Model, also stuende ein Text aus Projekt A in der Zeile derselben Person in Projekt B, und eine fehlgeschlagene Sendung kaeme dort an. Schluessel aus Board und Person machen.
+- **2026-12-26 19:53 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 19:55 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

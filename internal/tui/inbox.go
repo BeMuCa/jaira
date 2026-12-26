@@ -44,9 +44,12 @@ type chatRef struct {
 // chatDraft is a message being written to a person, or one whose send failed.
 type chatDraft struct{ to, text string }
 
+// chatKey is a chat: the board it is on and the slug of the other person.
+type chatKey struct{ board, slug string }
+
 // chatSentMsg is the end of a send from the Chat tab.
 type chatSentMsg struct {
-	slug string // whose chat it was written in
+	chat chatKey // where it was written
 	to   string
 	text string
 	sent inbox.Sent
@@ -194,26 +197,29 @@ func (m *Model) chatWith() string {
 }
 
 // chatInput is what is being written to the person the chat is with.
-func (m *Model) chatInput() string { return m.chatDrafts[m.chatWith()].text }
+func (m *Model) chatInput() string { return m.chatDrafts[m.chatKey()].text }
 
 func (m *Model) setChatInput(text string) {
-	m.setDraft(m.chatWith(), chatDraft{to: chatName(m.chatWith()), text: text})
+	m.setDraft(m.chatKey(), chatDraft{to: chatName(m.chatWith()), text: text})
 }
 
-func (m *Model) setDraft(slug string, d chatDraft) {
+// chatKey is the chat the cursor is on.
+func (m *Model) chatKey() chatKey { return chatKey{m.store.Root, m.chatWith()} }
+
+func (m *Model) setDraft(k chatKey, d chatDraft) {
 	if m.chatDrafts == nil {
-		m.chatDrafts = map[string]chatDraft{}
+		m.chatDrafts = map[chatKey]chatDraft{}
 	}
-	m.chatDrafts[slug] = d
+	m.chatDrafts[k] = d
 }
 
-// slugToday is the slug the chat with the person called name has now, who had
-// slug before: they may have been renamed since.
-func slugToday(slug, name string) string {
-	if p := boardPeople.Load().Find(name); p != nil {
-		return inbox.Slug(p.Name)
+// keyToday is the key the chat k with the person called name has now: they may
+// have been renamed since. Of another board than the open one nothing is known.
+func (m *Model) keyToday(k chatKey, name string) chatKey {
+	if p := boardPeople.Load().Find(name); p != nil && k.board == m.store.Root {
+		k.slug = inbox.Slug(p.Name)
 	}
-	return slug
+	return k
 }
 
 // keyChatTyping is a key while writing a message: enter sends, esc stops
@@ -256,13 +262,13 @@ func (m *Model) sendChat() tea.Cmd {
 		return nil
 	}
 	mail := inbox.Mail{To: chatName(m.chatPartners[m.chatIdx]), Text: text, Ask: inbox.GuessAsk(text), Lang: inbox.GuessLang(text)}
-	store, slug := m.store, m.chatWith()
+	store, chat := m.store, m.chatKey()
 	m.chatSending, m.chatStatus = true, "sending..."
 	m.setChatInput("")
 	return func() tea.Msg {
 		mail.About, mail.Ticket = gitrepo.WorkingOn(store)
 		sent, err := box.Send(mail)
-		return chatSentMsg{slug: slug, to: mail.To, text: text, sent: sent, err: err}
+		return chatSentMsg{chat: chat, to: mail.To, text: text, sent: sent, err: err}
 	}
 }
 
@@ -274,11 +280,11 @@ func (m *Model) chatSent(msg chatSentMsg) {
 	m.chatSending = false
 	switch {
 	case msg.err != nil:
-		slug := slugToday(msg.slug, msg.to)
-		m.setDraft(slug, chatDraft{to: msg.to, text: strings.TrimSpace(msg.text + " " + m.chatDrafts[slug].text)})
+		chat := m.keyToday(msg.chat, msg.to)
+		m.setDraft(chat, chatDraft{to: msg.to, text: strings.TrimSpace(msg.text + " " + m.chatDrafts[chat].text)})
 		m.chatStatus = "not sent: " + inbox.Clean(msg.err.Error())
 		away := m.mode != modeComms || m.commsTab != commsChat
-		if away || slug != m.chatWith() {
+		if away || chat != m.chatKey() {
 			m.chatStatus = "not sent to " + inbox.Clean(msg.to+": "+msg.err.Error()) + "; the text waits in the chat with them"
 		}
 		if away {
@@ -458,9 +464,9 @@ func (m *Model) loadChat() {
 		return
 	}
 	m.chatPartners = partners
-	for slug, d := range m.chatDrafts {
-		if now := slugToday(slug, d.to); now != slug {
-			delete(m.chatDrafts, slug)
+	for k, d := range m.chatDrafts {
+		if now := m.keyToday(k, d.to); now != k {
+			delete(m.chatDrafts, k)
 			m.setDraft(now, chatDraft{to: d.to, text: strings.TrimSpace(d.text + " " + m.chatDrafts[now].text)})
 		}
 	}
