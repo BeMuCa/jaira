@@ -1,7 +1,7 @@
 ---
 id: 01MAS2NFNPP34HNDCVZARJFNYS
 title: "jaira web: Tab 'Zusammenfassung' zeigt, was seit dem letzten Besuch geschah, was laeuft und was wartet"
-status: optimize
+status: testing
 ready: true
 creator: Sascha
 goal: "Wer nach Stunden zurueckkommt, sieht am Handy oder Rechner in einem Blick den Stand, ohne den Teamlead zu fragen."
@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:27:50Z
+updated-at: 2026-12-26T18:27:53Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -103,3 +103,4 @@ back-count: 1
 - **2026-12-26 18:27 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 18:27 · Sascha** — critique, second pass: read only the answer to the four hunt findings; each is addressed at its class, nothing to add. optimize, second pass: nothing to remove.
 - **2026-12-26 18:27 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 18:27 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
