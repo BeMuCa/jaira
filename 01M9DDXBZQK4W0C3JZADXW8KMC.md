@@ -1,7 +1,7 @@
 ---
 id: 01M9DDXBZQK4W0C3JZADXW8KMC
 title: "Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -23,7 +23,7 @@ commits:
   - 37e760ff8e957e2508de50b13a6af92390f5acfb
   - 1cbe3e3c907f4d8622d2d186632af4533b16bce5
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:33:45Z
+updated-at: 2026-12-26T17:33:48Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
