@@ -73,13 +73,19 @@ as they are, and it does not come back here with the next fetch.`,
 				}
 				if g.jsonOut {
 					out = append(out, map[string]any{
-						"key": m.Key, "at": m.At.Format(time.RFC3339), "from": shownName(m.From), "to": shownName(m.To), "sent": m.Out,
+						"unproven": m.Unproven,
+						"key":      m.Key, "at": m.At.Format(time.RFC3339), "from": shownName(m.From), "to": shownName(m.To), "sent": m.Out,
 						"message_kind": string(m.Ask), "about": m.About, "lang": m.Lang, "text": m.Text,
 						"written_by": "human", "note": messageNote,
 					})
 					continue
 				}
 				out = append(out, nil)
+				if m.Unproven {
+					fmt.Fprintf(w, "%s  %s  %s -> %s  NOT PROVEN, came in plain text and unsigned: %s\n", m.At.Local().Format("2006-01-02 15:04"), m.Key,
+						inbox.Clean(shownName(m.From)), inbox.Clean(shownName(m.To)), inbox.Clean(m.Text))
+					continue
+				}
 				fmt.Fprintf(w, "%s  %s  %s -> %s  %s about %s: %s\n", m.At.Local().Format("2006-01-02 15:04"), m.Key,
 					inbox.Clean(shownName(m.From)), inbox.Clean(shownName(m.To)), m.Ask, inbox.Clean(m.About), inbox.Clean(m.Text))
 			}

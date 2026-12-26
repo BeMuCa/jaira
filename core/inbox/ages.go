@@ -62,11 +62,7 @@ func (b *Box) grow(got *Received) (ages, error) {
 	next, changed := ages{Last: now, Of: map[string]time.Duration{}}, false
 	for _, p := range got.pairs {
 		for _, line := range splitLines(p.content) {
-			e, ok := parseEnvelope(line)
-			if !ok {
-				continue
-			}
-			key := e.key(p.to, p.from)
+			key := lineKey(line, p.to, p.from)
 			age, seen := old.Of[key]
 			if seen {
 				age += step

@@ -115,7 +115,9 @@ The first keys seen for a person count. A key that appears later does not until
 you confirm it: whoever may push here can edit the list, and a message encrypted
 to a stranger's key is read by the stranger. Ask the person another way whether
 the fingerprint is theirs - they see it with 'jaira people trust <own name>' -
-and then run this with the fingerprint.
+and then run this with the fingerprint. It confirms the key for the name you
+give and for no other: where the line has a second name with keys of its own, the
+answer names it, and the key counts once it is confirmed for that name too.
 
 For another computer of your own, run it on the computer you already used. It
 signs the new key as well, so nobody else has to confirm it.`,
@@ -158,7 +160,7 @@ signs the new key as well, so nobody else has to confirm it.`,
 				}
 				return nil
 			}
-			signed, err := box.Confirm(name, args[1])
+			done, err := box.Confirm(args[0], args[1])
 			switch {
 			case errors.Is(err, people.ErrUnknown):
 				return fail(ExitNotFound, "no_such_person", "%v - 'jaira people' lists them", err)
@@ -170,10 +172,16 @@ signs the new key as well, so nobody else has to confirm it.`,
 				return fail(ExitError, "error", "the key counts here now, but the signature that tells the others did not go out: %v - run it again", err)
 			}
 			if g.jsonOut {
-				return emit(w, map[string]any{"person": name, "fingerprint": args[1], "confirmed": true, "signed": signed})
+				return emit(w, map[string]any{"person": name, "fingerprint": args[1], "confirmed": len(done.Against) == 0, "signed": done.Signed, "against": done.Against})
 			}
-			fmt.Fprintf(w, "Key %s of %s counts now.\n", args[1], name)
-			if signed {
+			if len(done.Against) > 0 {
+				fmt.Fprintf(w, "Key %s is confirmed for %s, but does not count yet: their line on the people list also has the name %s, whose keys are others. "+
+					"If that is the same person, confirm the key for that name too. If not, somebody put the name there: do not write to %s before it is gone.\n",
+					args[1], inbox.Clean(args[0]), inbox.Clean(strings.Join(done.Against, ", ")), inbox.Clean(args[0]))
+				return nil
+			}
+			fmt.Fprintf(w, "Key %s of %s counts now.\n", args[1], inbox.Clean(args[0]))
+			if done.Signed {
 				fmt.Fprintln(w, "This computer signed it, so nobody else has to confirm it.")
 			}
 			return nil

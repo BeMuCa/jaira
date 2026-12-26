@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:19:51Z
+updated-at: 2026-12-26T16:30:15Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -36,13 +36,13 @@ outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Rep
 outcome-resolves: "DoD 1-11 mit Test belegt; 12 sieht ein Mensch. Geprueft: Nebenlaeufigkeit (Lease, Sperren, verlorenes Rennen), Fehlerwege (offline, kaputte Schluesseldatei, kaputter Ref), Eingaben (leer, zu lang, Klartext, Muell), Rechte (veraenderte Personenliste, fremde Unterschrift, 0600). Ganze Suite: nicht gelaufen."
 executed-by: opus-5-6 medium
 review-summary: none
-round: 4
+round: 5
 back-from: testing
 back-by: lane
-back-count: 2
-review-gaps: "Entfernt: keyWords, zweite Aufzaehlung der Arten, ackMatching. Gelassen: Received.settled ist jetzt eine Methode; im Delta seit cd63f8bff nichts Doppeltes oder Ungenutztes gefunden."
-test-verdict: "pass: betroffene Tests gruen (inbox 61, refsync 139, cli 31, tui 29, gitref, people, wintrap, role; RC=0), DoD 1-11 am Baum geprueft. Mit echtem Binary auf einem Wegwerf-Board: Senden, Lesen, Suchen; kein Klartext in den Objekten des Remotes; Unbekannter/Passwort/4001 Zeichen/offline werden mit 3/3/2/3 abgelehnt und kein Ref bewegt sich; zwei gleichzeitige Sender kommen beide an; zweiter Rechner erst nach trust; gefaelschte Zeile ohne Text gezeigt. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
-hunt-verdict: "fail: bughunt done at 8ab7ad94e, 7 change (3 blocker: dieselbe Klasse, known-keys raet, wer dieselbe Person ist)"
+back-count: 3
+review-gaps: "Entfernt: keyWords, zweite Aufzaehlung der Arten, ackMatching, die Namens-Zuordnung in known-keys (knownAs, remember, confirm). Gelassen: sonst nichts Doppeltes oder Ungenutztes im Delta."
+test-verdict: "pass: betroffene Tests gruen (inbox 66, refsync 139, cli 31, tui 30, gitref, people, wintrap, release, role; RC=0), DoD 1-11 am Baum geprueft. Echtes Binary: Senden/Lesen/Suchen, kein Klartext auf dem Remote, Ablehnungen 3/3/2/3 ohne Ref-Bewegung, zwei Sender zugleich im selben Klon kommen beide an, gefaelschte Zeile ohne Text. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
+hunt-verdict: "fail: bughunt done at b81fb047f, 3 change (1 blocker: people trust bestaetigt stillschweigend alle Namen der Zeile)"
 ---
 
 # jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref
@@ -54,7 +54,7 @@ hunt-verdict: "fail: bughunt done at 8ab7ad94e, 7 change (3 blocker: dieselbe Kl
 - [x] Nur die Rechner des Empfaengers und des Absenders koennen den Text lesen; Test liest den Ref mit einem fremden Schluessel
   proof: core/inbox/envelope.go seal/open; TestOnlyTheTwoSidesCanReadTheText (fremder Schluessel, und alle Git-Objekte des Remotes ohne Klartext)
 - [x] Ohne Schluessel des Empfaengers wird nicht gesendet, mit klarer Meldung; Klartext gelangt nie auf einen Ref; Test
-  proof: core/inbox/box.go Send; TestARefusedMessageReachesNoRef, TestMsgToAPersonWithoutAKeyIsRefused, TestASendTakesPlainTextOffTheRef
+  proof: core/inbox/box.go Send; TestARefusedMessageReachesNoRef, TestMsgToAPersonWithoutAKeyIsRefused; Klartext von 0.7.2: TestAPlainMessageOfAnOldJairaIsKeptAsUnproven
 - [x] Eine gefaelschte oder veraenderte Nachricht wird als solche gezeigt und nie beantwortet; ein neuer Schluessel einer bekannten Person gibt eine Warnung; Test
   proof: core/inbox/box.go Receive; TestAForgedOrChangedMessageIsShownAsSuch, TestAMessageCannotBeTakenOverOrMoved, TestEnterOnAForgedMessageOpensNoChat, TestANewKeyOfAKnownPersonWaitsForConfirmation
 - [x] Gelesenes verschwindet 7 Tage nach dem Lesen vom Ref, Ungelesenes nach 28 Tagen; der Ref behaelt keine alte Historie; Test (decision Alex 2026-12-26)
@@ -70,8 +70,10 @@ hunt-verdict: "fail: bughunt done at 8ab7ad94e, 7 change (3 blocker: dieselbe Kl
 - [x] Ein Rechner traegt seinen Schluessel einmal je Rechner und Board selbst ein (Start des Boards, jaira inbox, jaira msg), nur wo die Refs schon geteilt sind, mit einer Zeile dazu; offline versucht er es spaeter ohne Fehler; Test (decision Teamlead 2026-12-26)
   proof: core/refsync/refsync.go PublishKey, internal/tui/refs.go fetchRefs, internal/cli/inbox.go; TestTheKeyIsPublishedOnceWhereRefsAreShared, TestAKeyThatCouldNotBePublishedOfflineIsTriedAgain
 - [x] An einen neuen, unbestaetigten Schluessel einer bekannten Person wird nicht verschluesselt, bis 'jaira people trust' ihn bestaetigt; ein neuer Schluessel, den ein schon bestaetigter Schluessel derselben Person unterschrieben hat, braucht keine Bestaetigung; Test (decision Teamlead 2026-12-26)
-  proof: core/inbox/trust.go counts/keysOf/Confirm; TestNoEditOfNamesMakesAKeyCount, TestANewKeyOfAKnownPersonWaitsForConfirmation, TestAKeySignedByAKnownKeyNeedsNoConfirmation
+  proof: core/inbox/trust.go counts/keysOf/Confirm; TestNoEditOfNamesMakesAKeyCount, TestConfirmingAKeySaysNothingAboutOtherNames, TestANewKeyOfAKnownPersonWaitsForConfirmation, TestAKeySignedByAKnownKeyNeedsNoConfirmation
 - [ ] seen by a person: in Comms (Taste i) eine Nachricht an einen Kollegen schicken und empfangen; Meldung ueber einen neuen Schluessel und die Zeile beim ersten Start ansehen
+- [x] Neben jaira 0.7.2 (jaira msg im Klartext) geht nichts verloren und nichts stuerzt ab, in beide Richtungen, auch bei ersetztem oder geloeschtem Inbox-Ref; Release-Notiz mit '- !'; Test (decision Teamlead 2026-12-26)
+  proof: TestAPlainMessageOfAnOldJairaIsKeptAsUnproven, TestAnOldJairaIsToldToUpdate, core/release/notes/SA3BER.md; dazu von Hand mit dem 0.7.2-Binary (Notiz)
 
 ## Options
 
@@ -141,3 +143,18 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 16:13 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:19 · Sascha** — in-progress: Hunt 2 behoben. Vertrauen ist jetzt eine Tabelle Name -> Schluessel ohne geratene Personen. people rename lehnt fremde Zeilen wieder ab, nur alias uebernimmt eine reine Schluessel-Zeile. Fetch wiederholt sich bei 'cannot lock ref'. Bewusst gelassen: eine abgehakte Sammelzeile kommt wieder, wenn die neueste ihrer Nachrichten zuerst vom Ref geht (nur doppelt gemeldet, nichts verloren).
 - **2026-12-26 16:19 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:19 · Sascha** — critique: Durchgang ueber 8ab7ad94e..HEAD: das Raten der Person ist weg statt noch einmal abgesichert; kein neuer Befund.
+- **2026-12-26 16:20 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:20 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:20 · Sascha** — waiting: dritter Bughunt (Agent im Hintergrund) seit 16:20; test-verdict steht.
+- **2026-12-26 16:22 · Sascha** — Teamlead 2026-12-26: Berk hat 0.7.2 veroeffentlicht, mit jaira msg im Klartext (die Release-Notiz warnt davor). Folgen fuer dieses Ticket: 0.7.2 ist jetzt draussen und schreibt Klartext auf refs/jaira/inbox. Es muss feststehen und getestet sein, was der neue Stand mit solchen Nachrichten tut und was 0.7.2 mit verschluesselten macht (nicht abstuerzen, nichts loeschen). Die Release-Notiz bekommt eine '- !'-Zeile: alle auf dem Board muessen aktualisieren. Bis heute 16:22 lag keine Nachricht auf dem Remote.
+- **2026-12-26 16:24 · Sascha** — decision (worker 2026-12-26): Klartext-Zeile von 0.7.2: gilt als unbewiesen, der Eintrag nennt 0.7.2 als Ursache und zeigt den Text nicht; der Text kommt als 'unproven' in die lokale Kopie (jaira messages), damit nichts verloren geht. Vom Ref nimmt sie nur der Empfaenger, der sie gespeichert hat, sonst erst die 28 Tage. Umgekehrt traegt jede verschluesselte Zeile fuer 0.7.2 einen festen Hinweistext 'encrypted, upgrade jaira'. waiting: dritter Bughunt, danach baue ich das.
+- **2026-12-26 16:25 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:321 (accept in Confirm), also core/inbox/box.go:283 (the notice) and internal/cli/people.go trust (list and result) - class: a confirmation covers every name the people line carries at that moment, and nobody is told which names those are; the notice is keyed by name and fingerprint only, so Record keeps its old text when aliases are added later, and 'people trust' fetches the newest list right before it confirms. Example: mallory really has a second computer, ada gets 'mallory has a new key F'; mallory then edits the list to 'mallory: grace, F' and drops grace's line; the notice still names only mallory; ada asks mallory, runs the trust command, and F counts for grace. ada's next message to grace is sent with no warning and mallory reads it, also after grace's line is restored with both keys. Ran: scratch test against core/inbox (publish, receive, edit the list, receive, Confirm, Send): Unconfirmed is empty and mallory's key opens both messages to grace
+- **2026-12-26 16:25 · Sascha** — bughunt: change: core/gitref/gitref.go:1066 - edge; class: the retry recognises a lost fetch race by git's English text, and run() (line 227) sets no LC_ALL, so where git translates that message the retry never happens; example: a repository in reftable format with LC_ALL=de_DE.UTF-8 says 'kann Referenz ... nicht sperren' and Fetch fails at once. With the files format git 2.47 leaves the message in English, so the retry works there. Ran: 4 parallel Fetch in one clone, 25 rounds, GIT_DEFAULT_REF_FORMAT=reftable: LC_ALL=C 0 of 100 fail, de_DE.UTF-8 71 of 100 fail
+- **2026-12-26 16:25 · Sascha** — bughunt: change: internal/tui/inbox.go:252 - edge; class: after a send, the sent text is cut from the front of whatever stands in the line, also when the line was rewritten meanwhile and only begins with the same letters; example: 'yes' is sent, the person deletes it and types 'yesterday I pushed' before the send returns, and the line becomes 'terday I pushed'. Ran: scratch test calling chatSent with text 'yes' and chatInput 'yesterday I pushed'
+- **2026-12-26 16:25 · Sascha** — hunt report: 3 findings, all change, 1 blocker, as notes on SA3BER | read as a diff since 8ab7ad94e, with the surrounding module: trust.go, box.go, people.go, tui/inbox.go, cli/people.go, ADR 0080, and the diff of gitref.go; no module new to the list was read whole | not read whole: refsync.go, gitref.go, store.go, identity.go, queue.go, root.go, tickets.go, model.go (of these, apart from identity.go, only the ticket's own changes and some code around them); docs and tests not hunted. Not a finding, but to know: a known-keys.json written by a build of this branch before b81fb047f is refused as 'does not parse' until it is deleted; no release wrote that format
+- **2026-12-26 16:25 · Sascha** — bughunt: done at b81fb047f - 3 findings (3 change, 1 of them a blocker, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: refsync.go, gitref.go, store.go, identity.go, queue.go, root.go, tickets.go, model.go, docs, tests; files: core/gitrepo/branchticket.go core/inbox/ages.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/release/notes/SA3BER.md core/release/notes/WQNRQN.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/cli/people.go internal/tui/inbox.go internal/tui/refs.go
+- **2026-12-26 16:26 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:26 · Sascha** — decision (worker 2026-12-26): people trust bestaetigt nur noch den getippten Namen; traegt die Zeile einen weiteren Namen mit anderen Schluesseln, zaehlt der Schluessel nicht und der Befehl nennt diesen Namen. Damit entfaellt die Regel 'eine Bestaetigung gilt fuer die ganze Zeile', aus der der Befund kam.
+- **2026-12-26 16:30 · Sascha** — in-progress: mit echtem 0.7.2-Binary auf einem Wegwerf-Board gesehen: 0.7.2 zeigt verschluesselte Zeilen als 'encrypted message: update jaira', haengt an ersetzte Refs an, schreibt nach geloeschtem Ref neu, laesst die Schluessel beim Aendern der Personenliste stehen, Exit immer 0. Klartext von 0.7.2 kommt beim neuen Stand als unbewiesen an und bleibt in 'jaira messages', auch wenn der Absender vorher aktualisiert.
+- **2026-12-26 16:30 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

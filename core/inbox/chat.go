@@ -30,6 +30,9 @@ func (b *Box) chats() (map[string][]ChatLine, error) {
 	}
 	out := map[string][]ChatLine{}
 	for _, s := range all {
+		if s.Unproven {
+			continue // it may not be theirs, and a chat is where one answers
+		}
 		me, other := s.To, s.From
 		if s.Out {
 			me, other = s.From, s.To

@@ -353,10 +353,14 @@ func TestAForgedOrChangedMessageIsShownAsSuch(t *testing.T) {
 			publish(t, mallory)
 			send(t, ada, "grace", "ORIGINAL")
 			rewrite(t, mallory, forge(t, mallory))
+			kind := Forged
+			if name == "plain text" {
+				kind = Plain // what jaira 0.7.2 writes looks the same
+			}
 			for range 2 {
 				es := receive(t, grace)
-				if len(es) != 1 || es[0].Kind != Forged || es[0].From != "ada" {
-					t.Fatalf("entries %+v, want one forged message", es)
+				if len(es) != 1 || es[0].Kind != kind || es[0].From != "ada" {
+					t.Fatalf("entries %+v, want one of kind %s", es, kind)
 				}
 				if strings.Contains(es[0].Text, "INJECTED") || strings.Contains(es[0].Text, "ORIGINAL") {
 					t.Errorf("the entry shows the content: %q", es[0].Text)
@@ -504,9 +508,9 @@ func TestAKeySignedByAKnownKeyNeedsNoConfirmation(t *testing.T) {
 		t.Fatalf("entries %+v, want the warning first", es)
 	}
 	fetch(t, grace)
-	signed, err := grace.Confirm("grace", fingerprintOf(t, second))
-	if err != nil || !signed {
-		t.Fatalf("confirm on the first computer: signed %v, %v", signed, err)
+	done, err := grace.Confirm("grace", fingerprintOf(t, second))
+	if err != nil || !done.Signed {
+		t.Fatalf("confirm on the first computer: signed %v, %v", done.Signed, err)
 	}
 	if es := receive(t, ada); len(es) != 0 {
 		t.Errorf("entries %+v, want no warning left", es)
@@ -719,14 +723,99 @@ func TestAFullInboxRefusesMore(t *testing.T) {
 	}
 }
 
-// Text that an older build put on the ref in the clear goes with the next send.
-func TestASendTakesPlainTextOffTheRef(t *testing.T) {
-	_, ada, _ := pair(t)
-	rewrite(t, ada, func([][]byte) [][]byte { return [][]byte{[]byte(`{"text":"clear"}`)} })
+// jaira 0.7.2 writes messages in plain text. Such a message is no proven one, and
+// it is not lost either: not when its sender updates and writes again before the
+// recipient has looked, and not when it leaves the ref.
+func TestAPlainMessageOfAnOldJairaIsKeptAsUnproven(t *testing.T) {
+	_, ada, grace := pair(t)
+	old := `{"at":"2026-12-26T10:00:00Z","from":"ada","text":"written by 0.7.2"}`
+	rewrite(t, ada, func([][]byte) [][]byte { return [][]byte{[]byte(old)} })
+	receive(t, ada)
 	send(t, ada, "grace", "sealed")
-	if n := onRef(t, ada); n != 1 {
+	if n := onRef(t, ada); n != 2 {
+		t.Fatalf("%d lines on the ref, want the plain one to wait for its recipient", n)
+	}
+	for range 2 {
+		es := receive(t, grace)
+		row := texts(es, Plain)
+		if len(es) != 2 || len(row) != 1 || strings.Contains(row[0], "written by 0.7.2") || !strings.Contains(row[0], "jaira messages --with 'ada'") {
+			t.Fatalf("entries %+v, want the sealed message and one row about the plain one without its text", es)
+		}
+	}
+	if n := onRef(t, grace); n != 1 {
 		t.Errorf("%d lines on the ref, want only the sealed one", n)
 	}
+	h, err := History(grace.Home, grace.Repo.Board())
+	if err != nil || len(h) != 2 || !h[0].Unproven || h[0].Text != "written by 0.7.2" || h[0].From != "ada" || h[1].Unproven {
+		t.Errorf("history %+v, %v; want the plain text kept as unproven", h, err)
+	}
+	if c, err := grace.Chat(Slug("ada")); err != nil || len(c) != 1 {
+		t.Errorf("chat %+v, %v; want only the sealed message", c, err)
+	}
+}
+
+// What 0.7.2 reads of any line are the fields at, from, ticket and text. It must
+// be told something it can show, and nothing of the message.
+func TestAnOldJairaIsToldToUpdate(t *testing.T) {
+	_, ada, _ := pair(t)
+	send(t, ada, "grace", "the text")
+	content, _, err := ada.Repo.ReadInbox(Slug("grace"), Slug("ada"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		At                 time.Time
+		From, Ticket, Text string
+	}
+	if err := json.Unmarshal(content, &m); err != nil || m.At.IsZero() || m.From != "ada" || m.Ticket != "" || m.Text != oldReader {
+		t.Errorf("0.7.2 reads %+v, %v", m, err)
+	}
+}
+
+// A key is confirmed for the name a person typed. A line that claims another
+// name as well gets nothing of that one.
+func TestConfirmingAKeySaysNothingAboutOtherNames(t *testing.T) {
+	b, ada, grace := pair(t)
+	mallory := b.computer("mallory", "mallory")
+	publish(t, mallory)
+	receive(t, ada)
+	second := b.computer("mallory2", "mallory")
+	publish(t, second)
+	receive(t, ada)
+	fetch(t, ada)
+	var graces people.Person
+	if _, _, err := people.Update(ada.Repo, func(l *people.List) (bool, error) {
+		graces = *l.Find("grace")
+		l.People = slices.DeleteFunc(l.People, func(p people.Person) bool { return p.Name == "grace" })
+		p := l.Find("mallory")
+		p.Aliases = append(p.Aliases, "grace")
+		return true, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	done, err := ada.Confirm("mallory", fingerprintOf(t, second))
+	if err != nil || !slices.Equal(done.Against, []string{"grace"}) || done.Signed {
+		t.Errorf("confirm: %+v, %v; want it to name grace", done, err)
+	}
+	if _, err := ada.Send(mailTo("grace", "for grace")); !errors.Is(err, ErrUnconfirmed) {
+		t.Errorf("send to grace: %v, want ErrUnconfirmed", err)
+	}
+	if _, _, err := people.Update(ada.Repo, func(l *people.List) (bool, error) {
+		p := l.Find("mallory")
+		p.Aliases = nil
+		graces.Keys = append(graces.Keys, p.Keys...)
+		l.People = append(l.People, graces)
+		return true, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if s := send(t, ada, "grace", "for grace"); len(s.Unconfirmed) != 2 {
+		t.Errorf("unconfirmed %q, want both of mallory's keys", s.Unconfirmed)
+	}
+	if s := send(t, ada, "mallory", "for mallory"); len(s.Unconfirmed) != 0 {
+		t.Errorf("unconfirmed %q, want none: the key was confirmed for mallory", s.Unconfirmed)
+	}
+	_ = grace
 }
 
 func TestTheCopyIsPrivateSearchableAndDeletedOnlyByHand(t *testing.T) {

@@ -222,7 +222,7 @@ func (m *Model) sendChat() tea.Cmd {
 	}
 	mail := inbox.Mail{To: chatName(m.chatPartners[m.chatIdx]), Text: text, Ask: inbox.GuessAsk(text), Lang: inbox.GuessLang(text)}
 	store := m.store
-	m.chatSending, m.chatStatus = true, "sending..."
+	m.chatSending, m.chatStatus, m.chatInput = true, "sending...", ""
 	return func() tea.Msg {
 		mail.About, mail.Ticket = gitrepo.WorkingOn(store)
 		sent, err := box.Send(mail)
@@ -230,8 +230,9 @@ func (m *Model) sendChat() tea.Cmd {
 	}
 }
 
-// chatSent is a send coming back. A message that arrived empties the line and
-// shows in the conversation; one that did not keeps the line, to send again.
+// chatSent is a send coming back. A message that arrived shows in the
+// conversation; the text of one that did not goes back into the line, before
+// whatever was typed meanwhile.
 func (m *Model) chatSent(msg chatSentMsg) {
 	m.chatSending = false
 	switch {
@@ -245,14 +246,14 @@ func (m *Model) chatSent(msg chatSentMsg) {
 	if msg.sent.Published {
 		m.chatStatus += "; " + inbox.KeyPublished
 	}
-	if msg.err != nil {
+	if msg.err == nil {
+		m.loadChat()
 		return
 	}
-	// What was typed on while it was sent stays.
-	if rest, ok := strings.CutPrefix(strings.TrimLeft(m.chatInput, " \n"), msg.text); ok {
-		m.chatInput = strings.TrimLeft(rest, " \n")
+	// Back into the line, but only in the chat it was written in.
+	if m.chatIdx < len(m.chatPartners) && chatName(m.chatPartners[m.chatIdx]) == msg.to {
+		m.chatInput = strings.TrimSpace(msg.text + " " + m.chatInput)
 	}
-	m.loadChat()
 }
 
 // openMention is m on a message: what it points at with @ opens, or with more

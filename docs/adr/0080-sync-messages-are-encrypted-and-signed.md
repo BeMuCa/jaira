@@ -60,6 +60,10 @@ A signature of our own is needed.
 - Whoever steals a secret key reads every message encrypted to it that was kept anywhere.
 - An old message can be pushed again into another repository in which the same two people write
   to each other. It is still a message its sender wrote.
+- jaira 0.7.2 shipped `jaira msg` in plain text. A line it wrote is shown as unproven: the entry
+  has no text, the text goes into the local copy with a mark, and only the recipient's jaira
+  takes the line off the ref. 0.7.2 shows a sealed line as a fixed note to update, from two
+  unsigned fields that the new code never reads.
 - The 28 days are counted by each clone from its own fetches, at most seven days per fetch, so
   that no wrong clock deletes an unread message. A message may therefore stay longer.
 - jaira lists a computer's git name with its key by itself. `jaira people alias` joins such a

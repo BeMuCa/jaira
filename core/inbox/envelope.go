@@ -30,15 +30,23 @@ type Mail struct {
 }
 
 // envelope is one line of an inbox ref: everything anyone with the repository
-// can read of a message. Sig signs the rest and the two slugs of the ref, so a
-// line cannot be changed, or moved to another person's inbox.
+// can read of a message. Sig signs the time, the signer, the box and the two slugs
+// of the ref, so a line cannot be changed, or moved to another person's inbox.
+// From and Text are for jaira 0.7.2 and older, which shows those two fields of
+// any line; nothing here reads them.
 type envelope struct {
 	V   int    `json:"v"`
 	At  string `json:"at"`
 	By  string `json:"by"`  // the signer's ed25519 public key
 	Box string `json:"box"` // age ciphertext of a sealed
 	Sig string `json:"sig"`
+
+	From string `json:"from,omitempty"`
+	Text string `json:"text,omitempty"`
 }
+
+// oldReader is what a jaira that knows no encryption shows for a sealed line.
+const oldReader = "(encrypted message: update jaira to read it)"
 
 // sealed is what is inside the box. By repeats the signer: without it somebody
 // could put their own signature on a ciphertext they cannot read.
@@ -76,6 +84,24 @@ func parseEnvelope(line []byte) (envelope, bool) {
 	return e, e.V == 1 && e.By != "" && e.Box != "" && e.Sig != "" && !e.at().IsZero()
 }
 
+// lineKey is the key of any line of an inbox ref, sealed or not.
+func lineKey(line []byte, to, from string) string {
+	if e, ok := parseEnvelope(line); ok {
+		return e.key(to, from)
+	}
+	sum := sha256.Sum256(line)
+	return "plain:" + hex.EncodeToString(sum[:10])
+}
+
+// parsePlain reads a line jaira 0.7.2 and older wrote: a message in plain text.
+func parsePlain(line []byte) (Mail, bool) {
+	var m Mail
+	if len(line) > maxLine || json.Unmarshal(line, &m) != nil || strings.TrimSpace(m.Text) == "" {
+		return Mail{}, false
+	}
+	return Mail{At: m.At, Ticket: m.Ticket, Text: m.Text}, true
+}
+
 // seal encrypts m to the keys and signs it as this computer.
 func (m *machine) seal(mail Mail, to []Key) ([]byte, envelope, error) {
 	by := m.key().by()
@@ -102,7 +128,7 @@ func (m *machine) seal(mail Mail, to []Key) ([]byte, envelope, error) {
 	if err := w.Close(); err != nil {
 		return nil, envelope{}, err
 	}
-	e := envelope{V: 1, At: mail.At.Format(time.RFC3339Nano), By: by, Box: b64.EncodeToString(buf.Bytes())}
+	e := envelope{V: 1, At: mail.At.Format(time.RFC3339Nano), By: by, Box: b64.EncodeToString(buf.Bytes()), From: mail.From, Text: oldReader}
 	e.Sig = b64.EncodeToString(ed25519.Sign(m.sign, e.payload(Slug(mail.To), Slug(mail.From))))
 	line, err := json.Marshal(e)
 	return line, e, err

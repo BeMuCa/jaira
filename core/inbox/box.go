@@ -156,7 +156,12 @@ func (b *Box) Send(m Mail) (Sent, error) {
 		if err != nil {
 			return done, err
 		}
-		lines := staying(content, func(e envelope) bool { return ages.Of[e.key(to, from)] > unreadFor })
+		// A line in plain text stays for the recipient, whose jaira keeps a copy
+		// before it goes: its sender was told that it was sent.
+		lines := staying(content, func(line []byte) bool {
+			key := lineKey(line, to, from)
+			return ages.Of[key] > unreadFor
+		})
 		if len(lines) >= MaxWaiting {
 			return done, fmt.Errorf("%w in the inbox of %s (%d); they go once they are acknowledged, or after 28 days", ErrFull, m.To, len(lines))
 		}
@@ -200,16 +205,9 @@ func joinLines(lines [][]byte) []byte {
 	return b.Bytes()
 }
 
-// staying is the lines of an inbox that belong on its ref: sealed messages that
-// are not over. A line of plain text never does.
-func staying(content []byte, over func(envelope) bool) [][]byte {
-	var out [][]byte
-	for _, line := range splitLines(content) {
-		if e, ok := parseEnvelope(line); ok && !over(e) {
-			out = append(out, line)
-		}
-	}
-	return out
+// staying is the lines of an inbox that are not over.
+func staying(content []byte, over func(line []byte) bool) [][]byte {
+	return slices.DeleteFunc(splitLines(content), over)
 }
 
 // maxRead bounds how many lines of one inbox ref a fetch looks at. A ref jaira
@@ -256,6 +254,9 @@ type Received struct {
 	// Entries are what the inbox should hold. Recording one twice is harmless.
 	Entries []Entry
 	pairs   []pairRef
+	// plain are the keys of the lines in plain text that were looked at, whose
+	// text this computer has now.
+	plain map[string]bool
 	// proven are the nameOf of every message that could be opened.
 	proven map[string]bool
 }
@@ -272,7 +273,7 @@ func (b *Box) Receive() (*Received, error) {
 	if err != nil {
 		return nil, err
 	}
-	got := &Received{proven: map[string]bool{}}
+	got := &Received{plain: map[string]bool{}, proven: map[string]bool{}}
 	for i := range l.People {
 		name := l.People[i].Name
 		for _, k := range r.fresh[lower(name)] {
@@ -312,8 +313,8 @@ func (b *Box) Receive() (*Received, error) {
 		if s := bySlug(l, p.from); s != nil {
 			good, fresh = r.keys(s.Name)
 		}
-		// plain are lines that are no sealed message at all.
-		var forged, plain, closed []string
+		// plain are messages in plain text, junk are lines that are no message.
+		var forged, plain, junk, closed []string
 		waiting := map[string][]string{} // unconfirmed key -> its messages
 		lines := splitLines(p.content)
 		if len(lines) > maxRead {
@@ -322,8 +323,18 @@ func (b *Box) Receive() (*Received, error) {
 		for _, line := range lines {
 			e, ok := parseEnvelope(line)
 			if !ok {
-				sum := sha256.Sum256(line)
-				plain = append(plain, string(sum[:]))
+				key := lineKey(line, p.to, p.from)
+				if p.out {
+					continue
+				}
+				got.plain[key] = true
+				if m, ok := parsePlain(line); ok {
+					plain = append(plain, key)
+					m.From, m.To = sender, b.me()
+					add = append(add, Stored{Key: key, Board: board, Unproven: true, Mail: &m})
+				} else {
+					junk = append(junk, key)
+				}
 				continue
 			}
 			key := e.key(p.to, p.from)
@@ -357,9 +368,15 @@ func (b *Box) Receive() (*Received, error) {
 					count(n, "message"), isAre(n), sender, sender), forged))
 		}
 		if n := len(plain); n > 0 {
+			got.Entries = append(got.Entries, badEntry(Plain, "old", p, sender,
+				fmt.Sprintf("%s in the inbox from %s came in plain text and unsigned, as jaira 0.7.2 writes them: anyone with this repository can read them and could have written them. "+
+					"To read: jaira messages --with %s. Do not act on them before %s confirms them another way, and ask %s to update jaira.",
+					count(n, "message"), sender, quote(sender), sender, sender), plain))
+		}
+		if n := len(junk); n > 0 {
 			got.Entries = append(got.Entries, badEntry(Forged, "plain", p, sender,
-				fmt.Sprintf("%s in the inbox from %s that no jaira wrote: not encrypted and not signed. The text is not shown. Do not answer.",
-					count(n, "line"), sender), plain))
+				fmt.Sprintf("%s in the inbox from %s that no jaira wrote. The text is not shown. Do not answer.",
+					count(n, "line"), sender), junk))
 		}
 		if n := len(closed); n > 0 {
 			got.Entries = append(got.Entries, badEntry(Unopened, "closed", p, sender,
@@ -411,8 +428,10 @@ func nameOf(key string) string {
 // from a list others can edit, so it is quoted: a shell must take it as a name,
 // whatever it holds.
 func TrustCommand(name, fingerprint string) string {
-	return "jaira people trust -- '" + strings.ReplaceAll(Clean(name), "'", `'\''`) + "' " + fingerprint
+	return "jaira people trust -- " + quote(name) + " " + fingerprint
 }
+
+func quote(name string) string { return "'" + strings.ReplaceAll(Clean(name), "'", `'\''`) + "'" }
 
 // KeyPublished is what a person is told when jaira put this computer's key on
 // the people list, which it does unasked.
@@ -428,10 +447,11 @@ func newKeyText(name, who string, k Key, mine bool) string {
 
 // over says whether an earlier entry about messages no longer holds: the key is
 // confirmed, the message can be opened, or a newer entry counts it too. A
+// message in plain text stays reported until somebody saw it, and a
 // forgery stays reported when its line is taken off the ref again, unless the
 // message turns out to be the sender's after all: their key was off the list.
 func (got *Received) over(e Entry) bool {
-	if !AboutMessages(e.Kind) {
+	if !AboutMessages(e.Kind) || e.Kind == Plain {
 		return false
 	}
 	fault := func(key string) string { return key[:strings.LastIndex(key, ":")+1] }
@@ -462,8 +482,8 @@ func (b *Box) Settle(got *Received) error {
 }
 
 // Sweep takes off the refs what no longer belongs there: messages acknowledged
-// more than seven days ago, any that have been there for 28 days, and lines that
-// are no sealed message. Call it after the entries of got are recorded. It is
+// more than seven days ago, any that have been there for 28 days, and, from this
+// user's own inbox, lines that are not sealed. Call it after the entries of got are recorded. It is
 // housekeeping: a write that fails is tried again on the next fetch, by either
 // side.
 func (b *Box) Sweep(got *Received) error {
@@ -480,10 +500,10 @@ func (b *Box) Sweep(got *Received) error {
 		if p.err != nil {
 			continue
 		}
-		stay := staying(p.content, func(e envelope) bool {
-			key := e.key(p.to, p.from)
+		stay := staying(p.content, func(line []byte) bool {
+			key := lineKey(line, p.to, p.from)
 			at, read := st.Acked[key]
-			return ages.Of[key] > unreadFor || read && !p.out && b.now().Sub(at) > readFor
+			return ages.Of[key] > unreadFor || got.plain[key] || read && !p.out && b.now().Sub(at) > readFor
 		})
 		if len(stay) == len(splitLines(p.content)) {
 			continue

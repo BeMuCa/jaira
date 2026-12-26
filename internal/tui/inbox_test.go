@@ -980,7 +980,7 @@ func TestTheChatKeepsItsPersonWhileTheListChanges(t *testing.T) {
 	take(t, m.refSync.Mail())
 	press(m, "i")
 	press(m, "C")
-	m.chatFocus, m.chatInput, m.chatSending = chatTyping, "first and more", true
+	m.chatFocus, m.chatInput, m.chatSending = chatTyping, "and more", true
 	sendTo(t, bob, me, "hello from bob")
 	take(t, m.refSync.Mail())
 	m.chatSent(chatSentMsg{to: "grace", text: "first"})

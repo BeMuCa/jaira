@@ -231,6 +231,8 @@ func (r *Repo) run(stdin string, args ...string) (string, string, error) {
 		// user ran for another reason entirely. Failing is the correct answer:
 		// an unsent write goes to the outbox.
 		"GIT_TERMINAL_PROMPT=0",
+		// classify and Fetch read git's messages, which are translated otherwise.
+		"LC_ALL=C",
 	)
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)

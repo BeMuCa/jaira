@@ -71,7 +71,7 @@ func Groups(milestones []*milestone.Milestone, epics []*epic.Epic) func(id strin
 
 // AboutMessages says whether a kind is jaira's own word about messages it does
 // not show: its text is not a person's.
-func AboutMessages(k Kind) bool { return k == Forged || k == Unopened || k == NewKey }
+func AboutMessages(k Kind) bool { return k == Forged || k == Unopened || k == Plain || k == NewKey }
 
 // Line is one row as one line of text, for people. name is the sender as the
 // board shows it. Names and titles are cleaned of control characters here: the

@@ -42,6 +42,7 @@ const (
 	// jaira's own.
 	Forged   Kind = "forged_message"
 	Unopened Kind = "unopened_message"
+	Plain    Kind = "plain_message"
 	NewKey   Kind = "new_key"
 
 	// Derived from board state.
@@ -78,6 +79,8 @@ func Label(k Kind) string {
 		return "forged or changed message"
 	case Unopened:
 		return "message that cannot be opened"
+	case Plain:
+		return "message without encryption or signature"
 	case NewKey:
 		return "new key, not confirmed"
 	case Question:
@@ -119,7 +122,7 @@ func Label(k Kind) string {
 // or a pull request that waits on them. The rest is for their information.
 func YourMove(k Kind) bool {
 	switch k {
-	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Message, Forged, NewKey,
+	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Message, Forged, Plain, NewKey,
 		PRReady, PRComment, PRAssigned, PRReview:
 		return true
 	}
@@ -138,7 +141,7 @@ func Marker(k Kind) string {
 		return "<"
 	case Assigned:
 		return ">"
-	case Rejected, Forged, NewKey:
+	case Rejected, Forged, Plain, NewKey:
 		return "!"
 	case Taken:
 		return "~"

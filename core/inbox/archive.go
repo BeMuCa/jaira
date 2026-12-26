@@ -25,6 +25,10 @@ type Stored struct {
 	Board   string `json:"board,omitempty"`
 	Out     bool   `json:"out,omitempty"`
 	Deleted bool   `json:"deleted,omitempty"`
+	// Unproven marks a message that came in plain text and unsigned, from a jaira
+	// older than the encryption or from anybody who may push. From is whose inbox
+	// ref it was on.
+	Unproven bool `json:"unproven,omitempty"`
 	*Mail
 }
 

@@ -41,24 +41,33 @@ func namesOf(p *people.Person) []string {
 // this one: a line that gives a person one more name must not hand their messages
 // to somebody else, or somebody else's to them.
 func (k *known) counts(p *people.Person, key Key) bool {
-	some := false
-	for _, n := range namesOf(p) {
-		if words := k.keys[n]; slices.Contains(words, key.Word) {
-			some = true
-		} else if len(words) > 0 {
-			return false
-		}
-	}
-	return some
+	return len(k.against(p, key)) == 0 &&
+		slices.ContainsFunc(namesOf(p), func(n string) bool { return slices.Contains(k.keys[n], key.Word) })
 }
 
-// accept makes key count for every name of p.
+// confirm makes key one of the keys of name, and of no other name.
+func (k *known) confirm(name string, key Key) {
+	if n := lower(name); !slices.Contains(k.keys[n], key.Word) {
+		k.keys[n] = append(k.keys[n], key.Word)
+	}
+}
+
+// accept makes a key that counts for p one of every name's.
 func (k *known) accept(p *people.Person, key Key) {
 	for _, n := range namesOf(p) {
-		if !slices.Contains(k.keys[n], key.Word) {
-			k.keys[n] = append(k.keys[n], key.Word)
+		k.confirm(n, key)
+	}
+}
+
+// against lists the names of p that have keys, but not this one.
+func (k *known) against(p *people.Person, key Key) []string {
+	var out []string
+	for _, n := range append([]string{p.Name}, p.Aliases...) {
+		if words := k.keys[lower(n)]; len(words) > 0 && !slices.Contains(words, key.Word) {
+			out = append(out, n)
 		}
 	}
+	return out
 }
 
 // unseen says whether neither a name of p nor one of the keys was seen before.
@@ -297,17 +306,29 @@ var ErrNoSuchKey = errors.New("no key with that fingerprint")
 // of it did not reach the people list.
 var ErrNotSigned = errors.New("the signature was not published")
 
-// Confirm makes the key with this fingerprint count for the person name means.
-// When that person is this user, this computer signs the key too and publishes
-// the signature, so nobody else has to confirm it; signed reports that.
-func (b *Box) Confirm(name, fingerprint string) (signed bool, err error) {
+// Confirmed is what a Confirm did.
+type Confirmed struct {
+	// Signed says this computer signed the key and published the signature.
+	Signed bool
+	// Against are the other names on the person's line that have keys but not
+	// this one. Until the key is confirmed for each of them, or they are off the
+	// line, it does not count.
+	Against []string
+}
+
+// Confirm makes the key with this fingerprint one of the keys of name, and of
+// that name only: the line it is on may claim to be somebody else as well, and
+// who confirms a key for one name has not said anything about the other. When
+// the person is this user, this computer signs the key too, so nobody else has
+// to confirm it.
+func (b *Box) Confirm(name, fingerprint string) (done Confirmed, err error) {
 	l, err := people.Load(b.Repo)
 	if err != nil {
-		return false, err
+		return done, err
 	}
 	p := l.Find(name)
 	if p == nil {
-		return false, fmt.Errorf("%w: %q", people.ErrUnknown, name)
+		return done, fmt.Errorf("%w: %q", people.ErrUnknown, name)
 	}
 	var key Key
 	for _, w := range p.Keys {
@@ -316,20 +337,24 @@ func (b *Box) Confirm(name, fingerprint string) (signed bool, err error) {
 		}
 	}
 	if key.Word == "" {
-		return false, fmt.Errorf("%w: %s, on the line of %s", ErrNoSuchKey, fingerprint, p.Name)
+		return done, fmt.Errorf("%w: %s, on the line of %s", ErrNoSuchKey, fingerprint, p.Name)
 	}
-	if err := b.withKnown(func(k *known) error { k.accept(p, key); return nil }); err != nil {
-		return false, err
+	if err := b.withKnown(func(k *known) error {
+		k.confirm(name, key)
+		done.Against = k.against(p, key)
+		return nil
+	}); err != nil || len(done.Against) > 0 {
+		return done, err
 	}
 	if err := drop(b.Dir, func(e Entry) bool { return e.Kind == NewKey && e.Key == newKeyEntry(p.Name, key) }); err != nil {
-		return false, err
+		return done, err
 	}
 	if !b.isMine(l, p.Name) {
-		return false, nil
+		return done, nil
 	}
 	m, err := loadMachine(b.Home)
 	if err != nil || m.key().Word == key.Word || !slices.Contains(p.Keys, m.key().Word) {
-		return false, nil // no key of its own on the list to sign with
+		return done, nil // no key of its own on the list to sign with
 	}
 	_, _, err = people.Update(b.Repo, func(l *people.List) (bool, error) {
 		if now := l.Find(p.Name); now != nil && endorsed(key, now.Keys, []Key{m.key()}) {
@@ -338,9 +363,10 @@ func (b *Box) Confirm(name, fingerprint string) (signed bool, err error) {
 		return l.AddKey(p.Name, m.endorse(key))
 	})
 	if err != nil {
-		return false, fmt.Errorf("%w: %w", ErrNotSigned, err)
+		return done, fmt.Errorf("%w: %w", ErrNotSigned, err)
 	}
-	return true, nil
+	done.Signed = true
+	return done, nil
 }
 
 func newKeyEntry(name string, k Key) string { return "newkey:" + lower(name) + ":" + k.Fingerprint() }
