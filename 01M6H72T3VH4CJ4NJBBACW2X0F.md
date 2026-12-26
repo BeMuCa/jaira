@@ -1,7 +1,7 @@
 ---
 id: 01M6H72T3VH4CJ4NJBBACW2X0F
 title: jaira web legt Tickets an und setzt den Assignee
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -21,9 +21,17 @@ blocked-by:
 related:
   - 01M6H72R30DJETQF6HNJV9S8RN
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
-commits: []
+commits:
+  - c1f6137da15498fe5ef3de1012bebc7b1acd77ba
+  - cc6ed3ab92f0f7310a104ccf6774ee73596ddd10
+  - 97ea93d45ab24168b988a6a4831211aa1e249730
+  - 016ef9bbb0f70e6cb3c6e157d0fea9c83c5157f0
+  - 71540f65b1a969e6224dd5f9032660ece4e02eaf
+  - ee6ac651a0703a8e54d14dbeb3f0cb9346116f57
+  - 87f00f474dce6c8061f7b52bad8e1a70f450b165
+  - 2aad9bde26a08329ff89b864c68e59182be628d5
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T16:33:10Z
+updated-at: 2026-12-26T16:33:17Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
