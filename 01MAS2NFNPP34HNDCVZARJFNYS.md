@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:17:01Z
+updated-at: 2026-12-26T18:17:03Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -35,7 +35,8 @@ executed-by: opus-5-6 medium
 
 - [x] Der Tab ist der erste im Overview und zeigt die vier Teile in einfachen, kurzen Saetzen; Test (decision Alex 2026-12-26)
   proof: core/web/ui/src/pages/waiting/model/overview.test.ts 'the Summary is the first tab'; model/summary.test.ts 'each line is one short sentence'
-- [ ] Neues seit dem letzten Besuch ist hervorgehoben; Test
+- [x] Neues seit dem letzten Besuch ist hervorgehoben; Test
+  proof: model/summary.test.ts 'new lines are marked, three to seven are shown', model/visit.test.ts; seen in the browser run: 6 marks after a pause, none on the first visit
 - [ ] Der Tab zeigt den Stand auch, wenn keine Teamlead-Session laeuft; Test (decision Alex 2026-12-26)
 - [ ] Bei 390 und 1440 px ohne seitliches Scrollen, hell und dunkel, mit Screenshots geprueft
 - [ ] seen by a person: nach einer Pause am Handy geoeffnet, der Stand war ohne Nachfrage klar
