@@ -217,7 +217,8 @@ two copies: the install script writes `~/.local/bin`, `go install` writes
 
 ### Bringing a board up to date
 
-A newer binary on an older board says so on every command:
+A newer binary on an older board says so once per board and jaira version,
+on the first command after the upgrade:
 `this board was set up by an older version of jaira — run 'jaira update'`.
 Run it in the repository:
 

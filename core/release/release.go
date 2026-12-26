@@ -251,3 +251,21 @@ func writeCurrent(dir, name string) error {
 	}
 	return os.WriteFile(filepath.Join(dir, name), []byte(Current+"\n"), 0o644)
 }
+
+// Nudged reads <dir>/nudged: the binary version the stale-board hint was last
+// shown for. Errors are swallowed like Stamped's; "" means never shown.
+func Nudged(dir string) string {
+	b, err := os.ReadFile(filepath.Join(dir, "nudged"))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// MarkNudged records Current as the version the stale-board hint was shown for.
+func MarkNudged(dir string) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "nudged"), []byte(Current+"\n"), 0o644)
+}
