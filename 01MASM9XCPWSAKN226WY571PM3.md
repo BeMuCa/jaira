@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T16:55:59Z
+updated-at: 2026-12-26T16:56:01Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-26T16:53:49Z
@@ -53,6 +53,7 @@ claimed-at: 2026-12-26T16:53:49Z
 - [ ] core/inbox: one section per kind, those that need an action first; test over all kinds
 - [ ] tui: unread counts for notifications and per chat person, marked on showing the tab and on opening the conversation; tests
 - [ ] tui: head with two counters and a short form; sections and 'new' in the list, count beside the person in Chat; tests
+- [ ] help, README, docs, release note
 
 ## Progress
 - **2026-12-26 16:55 · Berk** — decision (main session 2026-12-26): 'opened' for notifications means the Notifications tab was shown with them in it; for chat, the conversation with that person was opened. Seen is separate from deleted: entries stay listed until x. i lands on the Notification tab, so that must not mark chat messages read.
