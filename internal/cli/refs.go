@@ -98,37 +98,51 @@ func fileOnRefOnly(y *refsync.Syncer, t *ticket.Ticket) (onRefOnly bool, why err
 	if err := y.Usable(); err != nil {
 		return false, err
 	}
+	if err := sendFile(y, t); err != nil {
+		return false, err
+	}
+	if err := os.Remove(t.Path); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// sendFile sends what is queued and says what became of t, a ticket with a file
+// here: nil once its ref says what the file says.
+func sendFile(y *refsync.Syncer, t *ticket.Ticket) error {
 	reports, err := y.Flush()
 	if err != nil {
-		return false, err
+		return err
 	}
 	for _, r := range reports {
-		if r.ID != t.ID {
-			continue
+		switch {
+		case r.ID != t.ID:
+		case r.Outcome == outbox.Sent:
+			return nil
+		case r.Err != nil:
+			return fmt.Errorf("the write is %s: %w", r.Outcome, r.Err)
+		default:
+			return fmt.Errorf("the write is %s", r.Outcome)
 		}
-		if r.Outcome != outbox.Sent {
-			if r.Err != nil {
-				return false, fmt.Errorf("the write is %s: %w", r.Outcome, r.Err)
-			}
-			return false, fmt.Errorf("the write is %s", r.Outcome)
+	}
+	if _, waits := y.Pending(t.ID); waits {
+		// The queue stopped at an earlier write, for a reason that holds for
+		// every write behind it.
+		if len(reports) > 0 && reports[len(reports)-1].Err != nil {
+			return fmt.Errorf("the write is %s: %w", outbox.Unsent, reports[len(reports)-1].Err)
 		}
-		if err := os.Remove(t.Path); err != nil {
-			return false, err
-		}
-		return true, nil
+		return errors.New("the write waits to be sent")
 	}
 	// Another flush of this board may have taken it along: two tickets created at
-	// once, and the first to send sends both. Then the ref says what the file says.
+	// once, and the first to send sends both.
 	file, err := os.ReadFile(t.Path)
 	if err != nil {
-		return false, err
+		return err
 	}
-	if _, waits := y.Pending(t.ID); !waits {
-		if sent, _, err := y.Repo.Read(t.ID); err == nil && bytes.Equal(sent, file) {
-			return true, os.Remove(t.Path)
-		}
+	if sent, _, err := y.Repo.Read(t.ID); err == nil && bytes.Equal(sent, file) {
+		return nil
 	}
-	return false, errors.New("nothing was queued for this ticket")
+	return errors.New("nothing was queued for this ticket")
 }
 
 // putOnRef is fileOnRefOnly for a ticket that already exists as a file: it

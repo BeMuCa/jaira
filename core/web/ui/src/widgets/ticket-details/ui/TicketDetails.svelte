@@ -2,13 +2,12 @@
   import XIcon from '@lucide/svelte/icons/x';
   import { NoteItem, PLACE_LABELS, badgeLane, behindRef, isFiled, type TicketDetail } from '@/entities/ticket';
   import { LaneBadge } from '@/entities/lane';
-  import type { SyncState } from '@/entities/sync';
   import { AssigneeSelect } from '@/features/write-ticket';
   import { Button } from '@/shared/ui/button';
   import * as Dialog from '@/shared/ui/dialog';
   import { dateTime } from '@/shared/lib';
 
-  let { ticket, onclose, onchanged }: { ticket: TicketDetail; onclose: () => void; onchanged: (sync: SyncState) => void } = $props();
+  let { ticket, onclose, onchanged }: { ticket: TicketDetail; onclose: () => void; onchanged: () => void } = $props();
 
   // A ticket worked over several rounds carries dozens of notes; the newest
   // ones say where it stands, so the older ones fold away until asked for.

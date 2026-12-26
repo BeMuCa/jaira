@@ -78,15 +78,12 @@ func (w *webSource) CreateTicket(in web.NewTicket) (web.Created, error) {
 	defer w.pushing.Unlock()
 	if w.refs.Usable() != nil {
 		out.Local = true
-	} else if onRef, why := fileOnRefOnly(w.refs, t); !onRef {
-		if errors.As(why, new(*fs.PathError)) { // sent, and its file here would not go
-			out.Warning = why.Error()
-		} else {
-			out.Push = cmp.Or(errors.Unwrap(why), why) // without "the write is ..."
-			out.Unsent = out.Push.Error()
-		}
-	} else {
+	} else if onRef, why := fileOnRefOnly(w.refs, t); onRef {
 		out.Push = w.queued("")
+	} else if errors.As(why, new(*fs.PathError)) { // sent, and its file here would not go
+		out.Warning = why.Error()
+	} else {
+		out.Sending = unsent(why)
 	}
 	firePlugins("create", w.s, t, "", c.Lanes, coreidentity.People(w.s.Root).Canonical)
 	return out, nil
@@ -109,36 +106,55 @@ func (w *webSource) create(in web.NewTicket) (c *madeTicket, warning string, err
 	return c, warning, nil
 }
 
+// unsent is the answer for a write that is safe here and that the remote did
+// not take, without the "the write is ..." around the reason.
+func unsent(why error) web.Sending {
+	why = cmp.Or(errors.Unwrap(why), why)
+	return web.Sending{Unsent: why.Error(), Push: why}
+}
+
 // SetAssignee makes the change 'jaira set <id> assignee=<name>' makes. That
 // command wants the ticket as a file here; most open tickets are on their ref
 // only, and somebody without a terminal cannot pull one, so there the same
 // change is written to the ref.
-func (w *webSource) SetAssignee(id, assignee, was string) error {
+func (w *webSource) SetAssignee(id, assignee, was string) (web.Sending, error) {
 	w.mu.Lock()
 	w.actAsNow()
-	t, lanes, err := w.assignable(id)
 	who := coreidentity.People(w.s.Root)
+	var lanes *lane.Set
 	var landed string
 	set := fieldChange(w.s, who, []string{ticket.FieldAssignee + "=" + assignee}, false, &landed)
-	change := func(t *ticket.Ticket) error {
+	// Every check is in here, because the ticket this runs on is the one that
+	// is written: what the page loaded may be from before the last fetch.
+	change := func(t *ticket.Ticket) (err error) {
+		if t.Rejected.Kind != "" {
+			return fmt.Errorf("%s is rejected: %w", ticket.Handle(t.ID), web.ErrConflict)
+		}
+		if lanes, err = writableLanes(w.s, t); err != nil {
+			return err
+		}
 		if now := who.Canonical(t.Assignee); !strings.EqualFold(now, who.Canonical(was)) {
 			return fmt.Errorf("%s belongs to %s since you opened it; open it again: %w", ticket.Handle(t.ID), cmp.Or(now, "nobody"), web.ErrConflict)
 		}
 		return set(t)
 	}
-	if err == nil && !t.ReadOnly {
+	t, err := w.s.Load(id)
+	onRef := err == nil && t.ReadOnly
+	if err == nil && !onRef {
 		if t, err = w.s.Mutate(t.ID, change); err == nil {
 			t, err = w.s.Mutate(t.ID, refreshReady)
 		}
 	}
 	w.mu.Unlock()
 	if err != nil {
-		return webRefusal(err)
+		return web.Sending{}, webRefusal(err)
 	}
 	// Outside w.mu, as every push: a slow remote must not hold up the page.
 	w.pushing.Lock()
 	defer w.pushing.Unlock()
-	if t.ReadOnly {
+	var out web.Sending
+	switch {
+	case onRef:
 		t, err = w.refs.Rewrite(t.ID, func(t *ticket.Ticket) error {
 			if err := change(t); err != nil {
 				return err
@@ -150,25 +166,22 @@ func (w *webSource) SetAssignee(id, assignee, was string) error {
 			return refreshReady(now)
 		})
 		if err != nil {
-			return webRefusal(err)
+			return web.Sending{}, webRefusal(err)
+		}
+		out.Push = w.flush() // of other writes: this one is there
+	case w.refs.Usable() != nil:
+		out.Local = true
+	default:
+		if err := sendFile(w.refs, t); errors.Is(err, gitref.ErrRaceLost) {
+			return web.Sending{}, webRefusal(err)
+		} else if err != nil {
+			out = unsent(err)
+		} else {
+			out.Push = w.queued("")
 		}
 	}
 	firePlugins("set", w.s, t, "", lanes, who.Canonical)
-	return nil
-}
-
-// assignable is the ticket id names and its lanes, or why it cannot be given to
-// anybody.
-func (w *webSource) assignable(id string) (*ticket.Ticket, *lane.Set, error) {
-	t, err := w.s.Load(id)
-	if err != nil {
-		return nil, nil, err
-	}
-	if t.Rejected.Kind != "" {
-		return nil, nil, fmt.Errorf("%s is rejected: %w", ticket.Handle(t.ID), web.ErrConflict)
-	}
-	lanes, err := writableLanes(w.s, t)
-	return t, lanes, err
+	return out, nil
 }
 
 // webRefusal gives a refusal of the calls above the status the page answers

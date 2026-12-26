@@ -541,6 +541,11 @@ func (w *webSource) SetClosed(name string, closed, force bool) error {
 func (w *webSource) push() error {
 	w.pushing.Lock()
 	defer w.pushing.Unlock()
+	return w.flush()
+}
+
+// flush is push for a caller that holds pushing.
+func (w *webSource) flush() error {
 	reports, err := w.refs.Flush()
 	if err != nil {
 		return err

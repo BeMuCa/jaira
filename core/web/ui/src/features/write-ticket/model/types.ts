@@ -17,12 +17,16 @@ export interface NewTicket {
   assignee: string;
 }
 
-// A ticket that was made. unsent: why the remote did not take it; local: there
-// is no remote; warning: a later step that failed.
-export interface Created {
-  id: string;
-  handle: string;
+// What became of a write. unsent: why the remote did not take it; local: there
+// is no remote.
+export interface Sending {
   unsent?: string;
   local?: boolean;
+}
+
+// A ticket that was made. warning: a later step that failed.
+export interface Created extends Sending {
+  id: string;
+  handle: string;
   warning?: string;
 }

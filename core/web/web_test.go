@@ -72,11 +72,11 @@ func (f *fakeSource) SetEpic(name string, edit EpicEdit) error {
 func (f *fakeSource) Form() (Form, error) { return Form{}, f.err }
 func (f *fakeSource) CreateTicket(n NewTicket) (Created, error) {
 	f.assigned = append(f.assigned, fmt.Sprintf("ticket:%+v", n))
-	return Created{ID: "N", Handle: "N", Local: true}, f.err
+	return Created{ID: "N", Handle: "N", Sending: Sending{Local: true}}, f.err
 }
-func (f *fakeSource) SetAssignee(id, assignee, was string) error {
+func (f *fakeSource) SetAssignee(id, assignee, was string) (Sending, error) {
 	f.assigned = append(f.assigned, was+">"+assignee+"@"+id)
-	return f.err
+	return Sending{Local: true}, f.err
 }
 func (f *fakeSource) Open() (OpenTickets, error) { return f.open, f.err }
 func (f *fakeSource) Lanes() ([]Lane, error)     { return nil, f.err }

@@ -49,20 +49,25 @@ func (n NewTicket) missing() []string {
 // fieldNames is how the form labels the fields missing names.
 var fieldNames = map[string]string{"title": "Title", "goal": "Goal", "context": "Context", "dod": "Definition of done", "assignee": "Assignee"}
 
-// Created is a ticket the page made.
-type Created struct {
-	ID     string `json:"id"`
-	Handle string `json:"handle"`
-	// Unsent is why the remote did not take it. The ticket is safe on this
+// Sending is what became of a write on its way to the remote.
+type Sending struct {
+	// Unsent is why the remote did not take it. The write is safe on this
 	// computer then, and nobody else sees it yet.
 	Unsent string `json:"unsent,omitzero"`
 	// Local says the board has no remote to send it to.
 	Local bool `json:"local,omitzero"`
-	// Warning is a later step that failed; the ticket is there all the same.
-	Warning string `json:"warning,omitzero"`
 	// Push is what the sending came to, for the sync record: a write queued
 	// before this one may have failed where this one did not.
 	Push error `json:"-"`
+}
+
+// Created is a ticket the page made.
+type Created struct {
+	ID     string `json:"id"`
+	Handle string `json:"handle"`
+	Sending
+	// Warning is a later step that failed; the ticket is there all the same.
+	Warning string `json:"warning,omitzero"`
 }
 
 // ErrRemote is a change that had to reach the remote and did not: nothing was
@@ -118,12 +123,7 @@ func (s *Server) handleCreateTicket(w http.ResponseWriter, r *http.Request) {
 		writeError(w, statusOf(err), err)
 		return
 	}
-	if !c.Local {
-		if c.Push != nil {
-			s.logf("push failed: %v", c.Push)
-		}
-		s.pushed(c.Push)
-	}
+	s.sent(c.Sending)
 	writeJSON(w, http.StatusOK, c)
 }
 
@@ -136,5 +136,22 @@ func (s *Server) handleSetAssignee(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, errors.New(`want {"assignee": "<one name, or empty for nobody>", "was": "<who the page showed>"}`))
 		return
 	}
-	s.write(w, s.Source.SetAssignee(r.PathValue("id"), strings.TrimSpace(*body.Assignee), body.Was))
+	out, err := s.Source.SetAssignee(r.PathValue("id"), strings.TrimSpace(*body.Assignee), body.Was)
+	if err != nil {
+		writeError(w, statusOf(err), err)
+		return
+	}
+	s.sent(out)
+	writeJSON(w, http.StatusOK, out)
+}
+
+// sent puts a write that sent itself on the sync record.
+func (s *Server) sent(out Sending) {
+	if out.Local {
+		return
+	}
+	if out.Push != nil {
+		s.logf("push failed: %v", out.Push)
+	}
+	s.pushed(out.Push)
 }

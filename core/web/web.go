@@ -204,13 +204,13 @@ type Source interface {
 	// Waiting is what waits for the person this command runs as.
 	Waiting() (Waiting, error)
 	Form() (Form, error)
-	// CreateTicket is 'jaira create', and the one write that sends by itself:
-	// what the remote said decides whether the ticket keeps a file here. An
-	// error means there is no ticket.
+	// CreateTicket is 'jaira create'. It and SetAssignee send by themselves,
+	// because the person is told what became of this very write. An error means
+	// there is no ticket.
 	CreateTicket(NewTicket) (Created, error)
 	// SetAssignee gives a ticket to somebody, or to nobody. was is who the
 	// page showed; somebody else by now is refused with ErrConflict.
-	SetAssignee(ticketID, assignee, was string) error
+	SetAssignee(ticketID, assignee, was string) (Sending, error)
 	CreateEpic(name, title, description string) error
 	SetEpic(name string, edit EpicEdit) error
 	// Assign puts a ticket into epic; with from set it takes it out of that

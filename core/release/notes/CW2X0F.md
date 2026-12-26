@@ -1,3 +1,4 @@
 - Write a ticket in the browser: `jaira web`, Board, tab "New ticket" (`#new`) asks for title, goal, context, definition of done, assignee and tags, names what is missing, and creates the ticket `jaira create` would.
 - Change the assignee of a ticket in `jaira web` by opening it; that works without `jaira pull`, and not from a phone, where the page still only reads.
 - Ask for the right to write when jaira says "the remote does not let you write": a push refused for want of write access is no longer reported as an unreachable remote; the change stays queued as before.
+- Pass every `--dod` to `jaira create` on a board with `.jaira/template.md` too: each one now becomes an item of the checklist, in the place of the template's `<placeholder>` items and behind its real ones; before, only the first was kept, and not in the checklist.

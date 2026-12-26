@@ -245,7 +245,7 @@
 <Dialog.Root bind:open={isOpen}>
   {#if opened}
     <Dialog.Content showCloseButton={false} class="grid-cols-1 pt-0 sm:max-w-3xl">
-      {#key opened}<TicketDetails ticket={opened} onclose={() => (isOpen = false)} onchanged={(s) => { sync = s; void load(); }} />{/key}
+      {#key opened}<TicketDetails ticket={opened} onclose={() => (isOpen = false)} onchanged={load} />{/key}
     </Dialog.Content>
   {/if}
 </Dialog.Root>

@@ -2,6 +2,7 @@ package ticket
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -285,6 +286,40 @@ func AddItem(body string, sec Section, text string) (string, error) {
 	}
 	trimmed := strings.TrimRight(body, "\n")
 	return trimmed + "\n\n" + heading + "\n\n- [ ] " + text + "\n", nil
+}
+
+// FillItems puts texts into a section of a template's body: in the place of its
+// placeholder items ("- [ ] <criterion>"), and behind the items it really
+// demands. The placeholders stay where there is nothing to put.
+func FillItems(body string, sec Section, texts []string) (string, error) {
+	if len(texts) == 0 {
+		return body, nil
+	}
+	lines := strings.Split(body, "\n")
+	var placeholders []int
+	for _, n := range checklistLineIndexes(lines, sec) {
+		if it, _ := parseCheckbox(strings.TrimSpace(lines[n])); strings.HasPrefix(it.Text, "<") && strings.HasSuffix(it.Text, ">") {
+			placeholders = append(placeholders, n)
+		}
+	}
+	if len(placeholders) > 0 {
+		for _, n := range slices.Backward(placeholders[1:]) {
+			lines = slices.Delete(lines, n, n+1)
+		}
+		items := make([]string, len(texts))
+		for i, text := range texts {
+			items[i] = "- [ ] " + strings.TrimSpace(text)
+		}
+		n := placeholders[0]
+		return strings.Join(slices.Replace(lines, n, n+1, items...), "\n"), nil
+	}
+	var err error
+	for _, text := range texts {
+		if body, err = AddItem(body, sec, text); err != nil {
+			return "", err
+		}
+	}
+	return body, nil
 }
 
 func sectionHeadingLine(lines []string, sec Section) int {

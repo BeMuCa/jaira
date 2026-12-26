@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { SyncState } from '@/entities/sync';
   import * as NativeSelect from '@/shared/ui/native-select';
   import { fetchForm, setAssignee } from '../api/write';
   import { choicesFor } from '../model/ticket';
@@ -9,8 +8,8 @@
   let { id, assignee, onchanged }: {
     id: string;
     assignee: string;
-    // The change is written; sync is what the push came to.
-    onchanged: (sync: SyncState) => void;
+    // Called after a refusal too: somebody else changed the ticket then.
+    onchanged: () => void;
   } = $props();
 
   let form = $state.raw<TicketForm>();
@@ -30,15 +29,15 @@
     busy = true;
     error = said = '';
     try {
-      const sync = await setAssignee(id, picked, now);
+      const { unsent } = await setAssignee(id, picked, now);
       now = picked;
-      said = sync.push_error ? `Saved on this computer, not sent yet: ${sync.push_error}` : 'Saved.';
-      onchanged(sync);
+      said = unsent ? `Saved on this computer, not sent yet: ${unsent}` : 'Saved.';
     } catch (e) {
       picked = now;
       error = (e as Error).message;
     } finally {
       busy = false;
+      onchanged();
     }
   }
 </script>

@@ -54,11 +54,11 @@
     } catch (err) {
       error = (err as Error).message;
       missing = err instanceof Refused ? err.missing : [];
-      await tick();
-      el?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus();
     } finally {
       busy = false;
     }
+    await tick();
+    el?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus();
   }
 
   async function addItem() {
@@ -83,7 +83,9 @@
 {#if form?.read_only}
   <p class="text-muted-foreground">This address only reads. Write a ticket on the computer where <code>jaira web</code> runs.</p>
 {:else}
-  <Card.Root><form bind:this={el} class="grid gap-4 px-(--card-spacing)" onsubmit={submit} novalidate>
+  <Card.Root><form bind:this={el} class="px-(--card-spacing)" onsubmit={submit} novalidate>
+    <!-- Closed while it is sent: the answer empties the form. -->
+    <fieldset class="grid min-w-0 gap-4" disabled={busy}>
     <label class={FIELD}><span>Title {@render need('title')}</span>
       <Input class="text-foreground" bind:value={ticket.title} aria-invalid={bad('title')} /></label>
     <label class={FIELD}><span>Goal – what is true once it is done {@render need('goal')}</span>
@@ -121,6 +123,7 @@
       <Button type="submit" disabled={busy || !form}>{busy ? 'Creating…' : 'Create ticket'}</Button>
       {#if form}<span class="text-muted-foreground flex items-center gap-1.5 text-sm">It lands in <LaneBadge lane={form.lane} /></span>{/if}
     </div>
+    </fieldset>
   </form></Card.Root>
 {/if}
 <div role="status">

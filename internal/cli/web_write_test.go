@@ -48,12 +48,17 @@ func syncOn(t *testing.T, h http.Handler) (st web.Sync) {
 // be fetched, as by somebody with read access only.
 func denyPushes(t *testing.T, clone string) (allow func()) {
 	t.Helper()
+	return refusePushes(t, clone, "you may only read here")
+}
+
+func refusePushes(t *testing.T, clone, says string) (allow func()) {
+	t.Helper()
 	bare := strings.TrimSpace(gitOut(t, clone, "remote", "get-url", "origin"))
 	hook := filepath.Join(bare, "hooks", "pre-receive")
 	if err := os.MkdirAll(filepath.Dir(hook), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(hook, []byte("#!/bin/sh\necho 'you may only read here' >&2\nexit 1\n"), 0o755); err != nil {
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\necho '"+says+"' >&2\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return func() {
@@ -127,7 +132,7 @@ func TestARefusedPushKeepsTheNewTicket(t *testing.T) {
 
 	// The next change takes it along once the remote lets it.
 	allow()
-	if w := webDo(t, h, "PATCH", "/api/tickets/"+c.ID, `{"assignee":"ada","was":"grace"}`); w.Code != 200 || strings.Contains(w.Body.String(), "push_error") {
+	if w := webDo(t, h, "PATCH", "/api/tickets/"+c.ID, `{"assignee":"ada","was":"grace"}`); w.Code != 200 || strings.Contains(w.Body.String(), "unsent") {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 	if out, err := runCLI(t, grace, "fetch"); err != nil {
@@ -217,7 +222,7 @@ func TestThePageSetsTheAssignee(t *testing.T) {
 		{"no such ticket", "01ZZZZZZZZZZZZZZZZZZZZZZZZ", "", "grace", 404, ""},
 	} {
 		w := webDo(t, h, "PATCH", "/api/tickets/"+c.id, `{"assignee":"`+c.to+`","was":"`+c.was+`"}`)
-		if w.Code != c.code || strings.Contains(w.Body.String(), "push_error") {
+		if w.Code != c.code || strings.Contains(w.Body.String(), "unsent") {
 			t.Errorf("%s: %d %s; want %d", c.name, w.Code, w.Body, c.code)
 		}
 		if strings.HasPrefix(c.id, "01Z") {
@@ -290,5 +295,130 @@ func TestTicketsCreatedAtOnceAreAllSent(t *testing.T) {
 	}
 	if ids, err := (&gitref.Repo{Dir: ada}).List(); err != nil || len(ids) != n {
 		t.Errorf("%d tickets on refs, %v; want %d", len(ids), err, n)
+	}
+}
+
+// A board's template brings a checklist of its own. Every item the form or
+// --dod gives goes into it.
+func TestATemplateKeepsEveryItemOfTheDefinitionOfDone(t *testing.T) {
+	ada, _ := twoBoards(t)
+	tpl := "# x\n\n## Definition of Done\n\n- [ ] <criterion>\n- [ ] the docs say it\n\n## Plan\n"
+	if err := os.WriteFile(filepath.Join(ada, ".jaira", "template.md"), []byte(tpl), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, h := pageOn(t, ada)
+	byCommand := jsonOf(t, ada, "create", "Pay later", "--dod", "the option is there", "--dod", "an invoice goes out")["id"].(string)
+	for name, id := range map[string]string{"page": createOn(t, h, wholeTicket).ID, "command": byCommand} {
+		var d web.TicketDetail
+		webGet(t, h, "/api/tickets/"+id, &d)
+		var got []string
+		for _, c := range d.DoD {
+			got = append(got, c.Text)
+		}
+		if want := []string{"the option is there", "an invoice goes out", "the docs say it"}; !slices.Equal(got, want) {
+			t.Errorf("%s: %q; want %q", name, got, want)
+		}
+	}
+}
+
+// The queue stops at the first write a host denies. A ticket behind it is
+// told that reason too, a new one and one given to somebody.
+func TestEveryDeniedWriteSaysWhy(t *testing.T) {
+	const denial = "You are not allowed to push code to this project."
+	ada, _ := twoBoards(t)
+	pulled := createTicket(t, ada, "with a file")
+	if out, err := runAndSend(t, ada, "pull", pulled); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	allow := refusePushes(t, ada, denial)
+	_, h := pageOn(t, ada)
+	for i := range 3 {
+		if c := createOn(t, h, wholeTicket); !strings.Contains(c.Unsent, denial) {
+			t.Errorf("ticket %d: unsent = %q; want the host's words", i+1, c.Unsent)
+		}
+	}
+	w := webDo(t, h, "PATCH", "/api/tickets/"+pulled, `{"assignee":"grace","was":"ada"}`)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), denial) {
+		t.Errorf("assignee: %d %s", w.Code, w.Body)
+	}
+	if st := syncOn(t, h); !strings.Contains(st.PushError, denial) {
+		t.Errorf("sync record: %q", st.PushError)
+	}
+	allow()
+	w = webDo(t, h, "PATCH", "/api/tickets/"+pulled, `{"assignee":"ada","was":"grace"}`)
+	if ids, err := (&gitref.Repo{Dir: ada}).List(); w.Code != 200 || strings.Contains(w.Body.String(), "unsent") || err != nil || len(ids) != 4 {
+		t.Errorf("allowed again: %d %s, %d tickets on refs, %v", w.Code, w.Body, len(ids), err)
+	}
+}
+
+// What is answered is what became of this ticket, not of the queue.
+func TestTheAnswerToAnAssigneeIsAboutThatTicket(t *testing.T) {
+	ada, grace := twoBoards(t)
+	shared, onRef := createTicket(t, ada, "shared"), createTicket(t, ada, "on its ref")
+	if out, err := runAndSend(t, ada, "pull", shared); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := runCLI(t, grace, "fetch"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	_, theirs := pageOn(t, grace)
+	src, h := pageOn(t, ada)
+	if w := webDo(t, theirs, "PATCH", "/api/tickets/"+shared, `{"assignee":"grace","was":"ada"}`); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if w := webDo(t, h, "PATCH", "/api/tickets/"+shared, `{"assignee":"Linus","was":"ada"}`); w.Code != 409 {
+		t.Errorf("grace wrote it first: %d %s; want 409", w.Code, w.Body)
+	}
+
+	// A write of another ticket nothing can send: this one went out.
+	if err := src.refs.Record("01ZZZZZZZZZZZZZZZZZZZZZZZZ", []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	refuseOnly(t, ada, "01ZZZZZZZZZZZZZZZZZZZZZZZZ")
+	w := webDo(t, h, "PATCH", "/api/tickets/"+onRef, `{"assignee":"grace","was":""}`)
+	if w.Code != 200 || strings.Contains(w.Body.String(), "unsent") {
+		t.Errorf("on its ref: %d %s; want it sent", w.Code, w.Body)
+	}
+	if st := syncOn(t, h); st.PushError == "" {
+		t.Error("the sync record hides the write that is stuck")
+	}
+}
+
+// refuseOnly makes the bare remote of clone refuse one ticket's ref.
+func refuseOnly(t *testing.T, clone, id string) {
+	t.Helper()
+	bare := strings.TrimSpace(gitOut(t, clone, "remote", "get-url", "origin"))
+	hook := filepath.Join(bare, "hooks", "update")
+	if err := os.MkdirAll(filepath.Dir(hook), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\ncase $1 in *"+id+") exit 1;; esac\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A ticket may have been rejected, or moved into a lane this board does not
+// have, since the page last fetched.
+func TestTheTicketTheRemoteHoldsIsTheOneThatIsChecked(t *testing.T) {
+	ada, grace := twoBoards(t)
+	rejected, moved := createTicket(t, ada, "rejected"), createTicket(t, ada, "moved")
+	if out, err := runCLI(t, grace, "fetch"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := runAndSend(t, grace, "reject", rejected, "--force", "--why", "no"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	src, _ := pageOn(t, grace)
+	if _, err := src.refs.Rewrite(moved, func(t *ticket.Ticket) error { return t.Doc().SetScalar(ticket.FieldStatus, "elsewhere") }); err != nil {
+		t.Fatal(err)
+	}
+	_, h := pageOn(t, ada)
+	for name, id := range map[string]string{"rejected": rejected, "in an unknown lane": moved} {
+		if w := webDo(t, h, "PATCH", "/api/tickets/"+id, `{"assignee":"ada","was":""}`); w.Code != 409 {
+			t.Errorf("%s: %d %s; want 409", name, w.Code, w.Body)
+		}
+		if raw := gitOut(t, ada, "show", gitref.RefName(id)+":"+id+".md"); strings.Contains(raw, "assignee: ada") {
+			t.Errorf("%s, and assigned:\n%s", name, raw)
+		}
 	}
 }
