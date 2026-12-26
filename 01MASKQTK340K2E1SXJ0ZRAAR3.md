@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:28:36Z
+updated-at: 2026-12-26T17:28:39Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3655125
@@ -40,7 +40,8 @@ executed-by: opus-5-6 medium
 - [x] Auch der Assignee eines offenen Tickets laesst sich so aendern; Test
   proof: core/web/change_test.go TestAPhoneCreatesATicketAndGivesOneToSomebody (kind assign)
 - [ ] seen by a person: am iPhone ein Ticket angelegt
-- [ ] docs/PHONE.md und core/release/notes/<ID>.md
+- [x] docs/PHONE.md und core/release/notes/<ID>.md
+  proof: docs/PHONE.md '## Write a ticket', core/release/notes/ZRAAR3.md
 
 ## Options
 
