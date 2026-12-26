@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T13:20:39Z
+updated-at: 2026-12-26T13:20:42Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -52,3 +52,4 @@ claimed-at: 2026-12-26T13:17:20Z
 ## Progress
 - **2026-12-26 13:17 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
 - **2026-12-26 13:20 · Sascha** — decision (worker 2026-12-26): one command group `jaira worker start|ls|logs|stop`. `start` runs the spawn.sh compiled into the binary, so trust dialog, room limit, permission mode, parent session, port offset stay in one place and nothing is lost; spawn.sh is not rewritten in Go. The starter is a small adapter script beside herdr-hc.sh (claude-bg.sh) that answers the same tab/pane calls. Record of what jaira started: the existing jaira/panes/ file in the git common directory, now with since= and herdr=claude-bg.
+- **2026-12-26 13:20 · Sascha** — measured, claude 2.1.358: `claude --bg` in a folder nobody trusted exits 1 with "Workspace not trusted. Run claude in <dir> once", starts nothing - so jaira only passes that on. It prints an 8-hex id = first 8 of the session id. `claude agents --json --all` carries id, name, status, state. After `claude stop` `claude logs` says session not found, rc 1. A background session INHERITS HC_TERMINAL_ID of whoever started it: a script that trusts it (close-tab.sh) would act on the starter's own tab.
