@@ -176,12 +176,12 @@ meanwhile is not overwritten.`,
 			}
 			if len(news) == 0 {
 				fmt.Fprintln(w, "\nNothing new since.")
-				printForge(w, j.Forge())
-				return nil
+			} else {
+				fmt.Fprintln(w, "\nNew since:")
+				printEntries(w, news)
 			}
-			fmt.Fprintln(w, "\nNew since:")
-			printEntries(w, news)
 			printForge(w, j.Forge())
+			// Without news too: a refused writer is sent here for the mark.
 			fmt.Fprintf(w, "\nReplace it: jaira journal summary write --seen %s ...\n", seen)
 			return nil
 		},

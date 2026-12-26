@@ -58,7 +58,7 @@ func TestJournalCommands(t *testing.T) {
 
 	write := []string{"journal", "summary", "write", "--seen", "2.0", "--state", "working", "--line", "Exports are ready.", "--done", "11:45 Large files", "--next", "Invoices"}
 	mustCLI(t, clone, write...)
-	if out, _ = runCLI(t, tree, "journal", "summary"); !strings.Contains(out, "Working: Exports are ready.") || !strings.Contains(out, "Nothing new since") || strings.Contains(out, "Replace it") {
+	if out, _ = runCLI(t, tree, "journal", "summary"); !strings.Contains(out, "Working: Exports are ready.") || !strings.Contains(out, "Nothing new since") || !strings.Contains(out, "--seen 2.1 ") {
 		t.Errorf("summary:\n%s", out)
 	}
 	_, err = runCLI(t, clone, append(write, "--line", strings.Repeat("word ", 120))...)

@@ -23,23 +23,42 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:56:04Z
+updated-at: 2026-12-26T13:09:00Z
 assignee: "Sascha"
 updated-by: Sascha
-claimed-by: NVV6MG-335363
-claimed-at: 2026-12-26T11:51:56Z
+claimed-by: NVV6MG-1561511
+claimed-at: 2026-12-26T13:05:52Z
 executed-by: opus-5-6 medium
 outcome-what: "Neuer Befehl 'jaira journal' (add, summary, summary write, sync): ein privates Journal je Repository unter ~/.jaira. Lane-Wechsel liest jaira aus den Commit-Ketten der Ticket-Refs, gemergte PRs und Releases aus gh/glab, beides auch im Hintergrund. Daneben eine kurze Zusammenfassung mit fester Form und hoechstens 120 Woertern. Rolle jaira-teamlead, README, COMMANDS, ADR 0079, Release-Notiz."
 outcome-why: "Nach Stunden Pause musste der Teamlead alles neu zusammensuchen: langsam, teuer, jedes Mal anders."
 outcome-resolves: "Der Stand steht sofort bereit: 'jaira journal summary' zeigt die Zusammenfassung und nur, was seither geschah."
-review-summary: none
-round: 3
-back-from: testing
+review-summary: "none"
+round: 4
+back-from: review
 back-by: lane
 back-count: 1
-review-gaps: "none in Runde 2: state.go ersetzt forge.go und refs.json durch eine Datei; readRefs in internal/cli ist in Syncer.ReadJournal aufgegangen"
-test-verdict: "fail: Bug-Hunt hat drei Blocker gefunden, siehe hunt-verdict; eigene Laeufe gruen (journal, pr, refsync, cli-Auswahl, wintrap, Rollen)"
-hunt-verdict: "fail: bughunt done at b78722885: 3 Blocker (alte Wechsel als neu, Ref weg vor dem Lesen, zweite Zusammenfassung ueberschreibt), 3 Kanten"
+review-gaps: none
+test-verdict: "pass: Runde nach fix-now: 'jaira journal summary' zeigt --seen auch ohne neue Zeilen (TestJournalCommands), cli-Auswahl, wintrap und installierte Rollen gruen, vet und build gruen; ganze Suite: not run yet"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 4"
+review-verdict: "accept: every definition-of-done item is met, the affected tests are green and the command did what it says in a sandbox; no blocker, one small edge to close first"
+review-round: 3
+review-verdict-gaps: |-
+  note: edge: fix-now: internal/cli/journal.go, newJournalSummaryCmd - with no new line the summary is printed without the --seen mark, but a refused write (exit 3, newer summary) sends the writer to exactly this command; it then cannot write except via --json. Fix: print the "Replace it" line in that case too, with a test
+  note: edge: core/refsync/refsync.go ReadJournal - a rejected ticket whose ref goes is written as "backlog -> off the board" with no word of the rejection, and one already in the last lane gets "done -> off the board" when this checkout does not hold its board (LoadBoard error counts as not finished). Fix needs a choice: which line a rejection should get
+  note: limit: changes made offline arrive as one, a ref removed before this clone fetched it leaves only the line "off the board", two clones have a journal each; ADR 0079 says so
+  note: limit: that the summary has no technical words is a rule of the teamlead role, no command checks it; ADR 0079 says so
+review-check: |-
+  1. cd ~/projects/.worktrees/jaira-v8eh26
+  2. go build -o /tmp/jj ./cmd/jaira - no output
+  3. /tmp/jj journal add decided --ticket V8EH26 "Test line" - prints the time, 'decided', V8EH26 and your text
+  4. /tmp/jj journal sync - prints 'Journal up to date.'
+  5. /tmp/jj journal --since 8h - shows your line; lane changes, merges and releases since the journal began stand beside it; the last line says how fresh the merges are
+  6. /tmp/jj journal summary - shows your line under 'New since:' and ends with 'Replace it: ... --seen <mark>'
+  7. /tmp/jj journal summary write --seen <that mark> --state waiting --line "Test." --next "Nothing" - is refused: it says what is needed from you is missing
+  8. the same with --needed "Look at it" --if-yes "done" --if-no "I fix it" - prints the summary, state first
+  9. /tmp/jj journal summary - now says 'Nothing new since.' unless something happened in between
+  10. git status --short - no journal file is listed
+stop-after-fix: "true"
 ---
 
 # Der Teamlead fuehrt ein Journal: was fertig ist, woran er sitzt, was als Naechstes kommt
@@ -121,3 +140,17 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 - **2026-12-26 12:55 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 12:55 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 12:56 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:57 · Sascha** — waiting: bug hunt Runde 2 (Subagent) since 12:57
+- **2026-12-26 12:59 · Sascha** — bughunt: change: core/journal/refs.go:55 - class: a ticket that had already reached its end is written as '<lane> -> off the board' when its ref goes, because finished (core/refsync/refsync.go, ReadJournal) knows only the terminal lane of a board this checkout has; two places: (a) LoadBoard fails when the checkout's branch does not hold the ticket's board, and the error counts as not finished; (b) a rejected ticket keeps its old lane and rejected-why/-by, which nobody looks at; examples: 6J7DZJ on board ops got 'done -> off the board' after a checkout of a branch without .jaira/boards/ops; a rejected S8Q3WQ got 'backlog -> off the board' with no word of the rejection; edge: the line still names the lane it came from; ran: sandbox board with a bare remote, move to done, jaira journal, delete the ref on the remote, git fetch --prune, jaira journal; for (b) jaira reject --force, git update-ref -d, jaira journal
+- **2026-12-26 12:59 · Sascha** — bughunt: change: internal/cli/journal.go:177 - class: the mark that summary write demands is not printed when no line is new, though every summary now raises the version and so voids the old mark; examples: correcting a typo in a summary just written is refused with exit 3 'read it again: jaira journal summary', and that command prints 'Nothing new since.' without a mark; the loser of two writers from one read ends in the same place; only --json (seen) shows it, and the help says the last line names the command; edge: nothing is lost; ran: summary write --seen 2.0 (exit 0), the same again (exit 3), jaira journal summary (no --seen in the output)
+- **2026-12-26 12:59 · Sascha** — hunt report: 2 findings, both change, both edges, no blocker, as notes on V8EH26 | read whole: core/journal/state.go (core/journal/refs.go, summary.go and internal/cli/journal.go nearly whole beside their diff); the other files as a diff since b78722885 | not checked: a real gh/glab answer, Windows, a clock set back after the journal began
+- **2026-12-26 12:59 · Sascha** — bughunt: done at 60c7b08a2 - 2 findings (2 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/journal/forge.go core/journal/journal.go core/journal/journal_test.go core/journal/refs.go core/journal/state.go core/journal/summary.go core/pr/history.go core/pr/history_test.go core/refsync/journal_test.go core/refsync/refsync.go core/release/notes/V8EH26.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 core/ticket/store.go docs/COMMANDS.md docs/adr/0079-cli-journal-facts-by-jaira-summary-by-the-teamlead.md internal/cli/journal.go internal/cli/journal_test.go internal/cli/pr.go internal/cli/refs.go internal/cli/root.go
+- **2026-12-26 13:00 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:00 · Sascha** — waiting: review (frischer Agent im Herdr-Tab) since 13:00
+- **2026-12-26 13:06 · Sascha** — review: done at 60c7b08a2
+- **2026-12-26 13:06 · Sascha** — review: fix-now: internal/cli/journal.go, newJournalSummaryCmd - print the 'Replace it: ... --seen <mark>' line also when nothing is new, with a test
+- **2026-12-26 13:06 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:07 · Sascha** — stop-after-fix gesetzt: der Rest ist das eine fix-now der Review (Merkzeichen --seen auch ohne neue Zeilen), unter 50 Zeilen, kein Lock, kein Parser
+- **2026-12-26 13:07 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:08 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:08 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
