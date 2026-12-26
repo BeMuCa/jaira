@@ -1,7 +1,7 @@
 ---
 id: 01M59MQBJHB2NW3F3WFXAW9KVT
 title: "Human Review zeigt zuerst, wie der Mensch die Aenderung selbst testet"
-status: critique
+status: done
 ready: true
 creator: berkc
 assignee: berkc
@@ -19,19 +19,30 @@ blocked-by: []
 related: []
 commits:
   - 26d4a26af9b1c7e56b09175150b0af34663ceab9
+  - e2e4a2ecda8b26a7da86ee578c1ff93626724e93
+  - c60b7abc3ba822c20e9d2083d1c92b2fa451d107
+  - 11705ba9df70360024f621105b924a1ff995389a
+  - 350abb1cbdfee101a948a531c6d782fa57ac8dd6
+  - c73aee2c7dc701c4699ba8d665b9f5cc496181a4
 created-at: 2026-10-19T08:33:51Z
-updated-at: 2026-11-04T21:42:41Z
-updated-by: berkc
+updated-at: 2026-12-26T13:35:22Z
+updated-by: Berk
 claimed-by: berk-ca-1280084
 claimed-at: 2026-11-04T21:24:26Z
 outcome-what: "Sign-off screen and detail of a human-lane ticket open with a 'try it' row of numbered steps (one per line); review-check prompt asks for at most six steps, step 1 builds and starts this change."
 outcome-why: "A reviewer's check was the last row, as a developer recipe; a person waiting to sign off could not quickly try the change, and step 1 pointed at the installed binary, not this branch."
 outcome-resolves: "Human review shows how to test: the check is the first thing on the sign-off screen and the ticket detail, with short steps that name what to see."
-review-summary: |-
-  internal/tui/view.go:1347-1354 re-implements the declared closure (value -> sourced row, empty+owed -> owedRow) that the same function defines at ~1415; hoist declared (with owed/srcs) above the identity rows and call declared(declaredField{"try it", ticket.FieldReviewCheck, oneStepPerLine(t.ReviewCheck)}) instead of a second copy
-  internal/tui/owed_test.go:336 strings.Index(out,"try it") > strings.Index(out,"secrets-status") passes when the try it row is missing (-1); add an i < 0 failure as reviewcheck_test.go does, so the ordering assertion cannot pass vacuously
-  internal/tui/signoff.go:19 the reflowed doc comment left one 104-char line; rewrap the paragraph to the file's ~80-column width
+review-summary: "The sign-off screen now opens with a 'try it' row holding the reviewer's check, ahead of tags, problem, account and verdict (signoff.go: the existing declared('check') call moved to the top and relabelled). The ticket detail pane does the same for a ticket in a person's lane (RequiresQuestion or RequiresHumanExit): the check is the first row above id/goal and is dropped from the Review group there; on other lanes it stays after the verdict. A new render-only helper oneStepPerLine splits an inline '1. a  2. b' check into one step per line, leaving the stored field untouched. The review lane prompt (builtin 40-review.md and the board copy, identical) now asks for at most six steps, step 1 a copyable command that builds and starts this change from its worktree, every later step naming what to see; the new hash is appended to shipped.sha256. Release note added. Tests cover order, one-step-per-line, the non-human detail case, and the splitter."
 round: 2
+review-gaps: |-
+  note: on the detail pane the try-it row sits directly above the id row with no blank line or heading between them, so step text and identity rows run together visually
+  note: the try-it value carries the sourced prefix, so step 1 reads '(review) 1. ...' rather than starting at the step number
+  note: oneStepPerLine also splits inside a step whose text contains ' N. ' (e.g. 'version 2. '); documented in its comment, untested
+  note: core/lane/builtin and .jaira/lanes/review.md change only on run of jaira update --lanes for existing boards; the release note says so
+test-verdict: "pass: build RC=0 and go test ./internal/tui ./core/shipped ./core/lane RC=0; DoD 1-3 verified in the tree; behaviour exercised through renderSignOff/detailBody tests, not a live TUI"
+review-verdict: "Diff matches all three DoD items: check is first on sign-off and on the human-lane detail, as numbered steps one per line, with tests in internal/tui; the review prompt asks for at most six steps starting with a build-and-start command for this worktree; release note present. go vet and go test ./internal/tui ./core/shipped ./core/lane pass. No blockers."
+review-round: 2
+review-check: "1. cd /home/berkc/code/X_General/jaira-AW9KVT && go run ./cmd/jaira  2. in the board, open ticket AW9KVT in the signoff lane with Enter: the screen opens with a 'try it' row, these steps one per line, above tags, problem and verdict  3. press Esc and open a ticket in an earlier lane such as review or in-progress: its detail shows no 'try it' row, and any check stays under Review after the verdict"
 ---
 
 # Human Review zeigt zuerst, wie der Mensch die Aenderung selbst testet
@@ -67,3 +78,8 @@ round: 2
 - **2026-11-04 21:34 · berkc** — Sign-off/detail: the 'try it' row reuses declared()/row() so it keeps the '(review)' provenance prefix on step 1 (same as every other row). Two owed_test assertions moved check->'try it' on the sign-off screen; the detail-pane owed assertion for lane review stays 'check' (non-human lane).
 - **2026-11-04 21:39 · berkc** — critique (pass 1): design stands — render-time split (note 3), human-lane-only placement (note 2), prompt rewrite are accepted. Three fixes: (1) view.go detailBody duplicates the declared closure for the try-it row; hoist declared+owed+srcs above the identity rows and call it. (2) owed_test.go:336 ordering check passes vacuously if 'try it' is absent; guard i<0. (3) signoff.go:19 doc comment line is 104 chars after reflow; rewrap. No other findings; next pass reads only these three.
 - **2026-11-04 21:42 · berkc** — critique findings fixed: (1) view.go: declared closure hoisted above the try-it row, row now declared(declaredField{"try it",...}); moved view.go:1351 -> 1359, re-ticked DoD 1 proof. (2) owed_test.go: guard fails when 'try it' index < 0. (3) signoff.go:19-22 doc comment rewrapped under 80. signoff.go:236 and :250 are >100 chars and pre-existing, left alone. go test ./internal/tui -count=1 exit 0; go vet and gofmt clean.
+- **2026-11-04 21:43 · berkc** — Critique ran once (maintainer asked for at most one pass). Its three findings were fixed in e2e4a2ec (declared hoisted and reused for the try-it row, -1 guard in owed_test, doc comment rewrapped); the worker checked the diff and go test ./internal/tui passes, so the ticket goes on to optimize without a second critique.
+- **2026-11-04 21:45 · berkc** — optimize: nothing removed. Considered folding the person-lane predicate into a core/lane method; skipped, pre-existing in 3 other places and outside this ticket.
+- **2026-11-04 21:47 · berkc** — testing: build RC=0; go test ./internal/tui ./core/shipped ./core/lane -count=1 RC=0 (whole suite not run, per the touched-packages instruction). DoD 1: signoff.go:71 and view.go:1359 match the proofs; TestSignOffScreenShowsTheCheck, TestDetailPaneOpensWithTheCheckOnAHumanLane, TestDetailPaneKeepsTheCheckInReviewOffAHumanLane pass. DoD 2: core/lane/builtin/40-review.md is identical to .jaira/lanes/review.md (diff empty); the step list is at 40-review.md:63, at most six steps; shipped.sha256 keeps ae89... and appends fe8fd6a9.... Nit, not blocking: the example in the prompt names go run ./cmd/app, but this repo's entry point is cmd/jaira; step 2 of the example states no outcome, against the prompt's own rule. DoD 3: AW9KVT.md has one '- ' line, 272 chars, no wrap. Function: exercised through renderSignOff and detailBody in the tests, not by running the TUI live.
+- **2026-11-04 21:49 · berkc** — review (fresh context): no blocker; 4 notes in review-gaps (cramped try-it row on detail, '(review)' prefix before step 1, splitter edge case, existing boards need jaira update --lanes). Verified with go vet + go test ./internal/tui ./core/shipped ./core/lane; builtin and board review.md identical.
+- **2026-12-08 22:20 · Berk** — Berk accepted in the chat on 08.12.2026, Claude executed the move
