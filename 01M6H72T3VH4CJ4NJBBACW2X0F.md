@@ -1,7 +1,7 @@
 ---
 id: 01M6H72T3VH4CJ4NJBBACW2X0F
 title: jaira web legt Tickets an und setzt den Assignee
-status: critique
+status: optimize
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:50:36Z
+updated-at: 2026-12-26T14:50:45Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -133,3 +133,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:45 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:50 · Sascha** — round 5: done as the teamlead decided (option 1). FillItems and placeholderEnd are gone, makeTicket appends with AddItem behind the template's own items. Tests: TestAddItemGoesBelowTheWholeLastItem, TestATemplateKeepsEveryItemOfTheDefinitionOfDone (a link-only item and one of two lines stay)
 - **2026-12-26 14:50 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:50 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
