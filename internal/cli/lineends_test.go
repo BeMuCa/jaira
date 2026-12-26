@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -107,5 +108,37 @@ func TestATicketWithCarriageReturnsCanBeChanged(t *testing.T) {
 	got := jsonOf(t, dir, "show", id)
 	if got["goal"] != "one\ntwo" || got["context"] != "a\nb" || got["assignee"] != "berk" {
 		t.Errorf("goal = %q, context = %q, assignee = %q", got["goal"], got["context"], got["assignee"])
+	}
+}
+
+// Its carriage returns do not hide that a file is older than its ref: the
+// history is asked for the file as it is, not as it was mended.
+func TestAStaleFileWithCarriageReturnsIsStillStale(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	clone := cloneWithRemotes(t, "origin")
+	h := ticketIn(t, clone, "T")
+	id := jsonOf(t, clone, "show", h)["id"].(string)
+	repo := &gitref.Repo{Dir: clone}
+	write := func(old, new string) {
+		t.Helper()
+		raw, lease, err := repo.Read(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		changed := strings.Replace(string(raw), old, new, 1)
+		if changed == string(raw) {
+			t.Fatalf("no %q in\n%s", old, raw)
+		}
+		if _, err := repo.Write(id, []byte(changed), lease); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("\nstatus: backlog\n", "\nstatus: backlog\nmodel-tier: \"a\r\\nb\"\n")
+	if out, err := runCLI(t, clone, "pull", h); err != nil {
+		t.Fatalf("pull: %v\n%s", err, out)
+	}
+	write("\nstatus: backlog\n", "\nstatus: todo\n") // in the same second, elsewhere
+	if _, err := runCLI(t, clone, "note", h, "lost"); !errors.Is(err, ticket.ErrStale) {
+		t.Fatalf("a note on the older file was not refused as stale: %v", err)
 	}
 }

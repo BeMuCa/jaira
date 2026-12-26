@@ -89,7 +89,7 @@ func TestATicketWrittenWithCarriageReturnsIsMended(t *testing.T) {
 		{"single quotes", "'it''s\rtwo'", "it's\ntwo"},
 		{"comment", "one\rtwo # why", "one\ntwo"},
 	} {
-		for _, eol := range []string{"\n", "\r\n"} {
+		for _, eol := range []string{"\n", "\r\n", "\r\r\n"} {
 			t.Run(c.name, func(t *testing.T) {
 				src := strings.Join([]string{"---", "id: 01AAA", "goal: " + c.line, "assignee: al", "updated-at: 2026-12-26T15:16:30Z", "tags: []", "---", "", "body", ""}, eol)
 				d, err := ParseDoc([]byte(src))
@@ -98,6 +98,9 @@ func TestATicketWrittenWithCarriageReturnsIsMended(t *testing.T) {
 				}
 				if got, _, err := d.Scalar("goal"); err != nil || got != c.want {
 					t.Fatalf("goal = %q, %v; want %q", got, err, c.want)
+				}
+				if d.String() != src {
+					t.Errorf("unchanged it is not the file any more:\n%q", d)
 				}
 				got := changeAll(t, d, c.want)
 				if strings.Contains(c.line, "#") && !strings.Contains(got.Frontmatter(), " # why") {
@@ -132,15 +135,20 @@ func TestAFileWithCRLFIsChangedInPlace(t *testing.T) {
 func TestOtherCarriageReturnsStay(t *testing.T) {
 	for _, src := range []string{
 		"---\r\ngoal: \"a\"\r\ncontext: |\r\n  one\r\n  two\r\n---\r\n\r\nbody\r\n",
+		"---\r\r\ngoal: a\r\r\nassignee: al\r\r\nupdated-at: 2026-12-26T15:16:30Z\r\r\ncontext: |\r\r\n  one\r\r\ntags: []\r\r\nrelated: [a, b]\r\r\n---\r\r\nbody\r\r\n",
+		"---\ngoal: a\nassignee: al\nupdated-at: 2026-12-26T15:16:30Z\nrelated: [a,\rb]\nx: {a: 1,\rb: 2}\n---\nbody\n",
 		"---\ngoal: a\ncontext: |\n  key: one\rtwo\nassignee: al\nupdated-at: 2026-12-26T15:16:30Z\n---\n\na\rb\n",
 	} {
 		d, err := ParseDoc([]byte(src))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if d.String() != src {
+		if d.Frontmatter() != d.read || d.String() != src {
 			t.Errorf("got  %q\nwant %q", d, src)
 		}
-		changeAll(t, d, "a")
+		got := changeAll(t, d, "a")
+		if related, err := got.List("related"); got.Has("related") && (err != nil || len(related) != 2) {
+			t.Errorf("related = %q, %v", related, err)
+		}
 	}
 }

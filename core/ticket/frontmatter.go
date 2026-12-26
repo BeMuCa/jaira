@@ -43,6 +43,11 @@ type Doc struct {
 	fm   string          // frontmatter body, always newline-terminated
 	tail string          // closing delimiter line and everything after it
 	set  map[string]bool // keys written or removed since the file was parsed
+
+	// The frontmatter as it stood in the file and as repairCR mended it. Until
+	// something is written the document is still that file, byte for byte: the
+	// check for a file older than its ref compares them.
+	read, mended string
 }
 
 // Written reports whether key was set or removed through this Doc since it was
@@ -57,7 +62,6 @@ func (d *Doc) mark(key string) {
 }
 
 // ParseDoc splits a ticket file into its zones without interpreting the YAML.
-// The zones are the file's own bytes, except where repairCR mends an entry.
 func ParseDoc(src []byte) (*Doc, error) {
 	s := string(src)
 
@@ -88,10 +92,13 @@ func ParseDoc(src []byte) (*Doc, error) {
 			return nil, ErrUnterminated
 		}
 		if strings.TrimRight(line, " \t\r") == delim {
+			fm := repairCR(rest[:offset])
 			return &Doc{
-				open: bom + first + eol,
-				fm:   repairCR(rest[:offset]),
-				tail: rest[offset:],
+				open:   bom + first + eol,
+				fm:     fm,
+				tail:   rest[offset:],
+				read:   rest[:offset],
+				mended: fm,
 			}, nil
 		}
 		if !ok {
@@ -110,10 +117,16 @@ func cutLine(s string) (line, rest string, ok bool) {
 	return s, "", false
 }
 
-// String reassembles the file as ParseDoc split it.
-func (d *Doc) String() string { return d.open + d.fm + d.tail }
+// String reassembles the file exactly.
+func (d *Doc) String() string {
+	fm := d.fm
+	if fm == d.mended {
+		fm = d.read
+	}
+	return d.open + fm + d.tail
+}
 
-// Bytes is String as bytes.
+// Bytes reassembles the file exactly.
 func (d *Doc) Bytes() []byte { return []byte(d.String()) }
 
 // Frontmatter returns the raw frontmatter zone, for callers that want to
@@ -161,7 +174,7 @@ func (d *Doc) Fields() (*Fields, error) {
 	// The parser counts a line too many at a CR that stands alone and at the
 	// CRLF behind a comment, and a write by its positions would hit another
 	// field. It gets the same lines and columns without any CR.
-	src := strings.ReplaceAll(strings.ReplaceAll(d.fm, "\r\n", "\n"), "\r", " ")
+	src := strings.ReplaceAll(lineEnd.ReplaceAllString(d.fm, "\n"), "\r", " ")
 	f, err := parser.ParseBytes([]byte(src), parser.ParseComments)
 	if err != nil {
 		return nil, fmt.Errorf("ticket: frontmatter is not valid YAML: %w", err)
@@ -297,20 +310,24 @@ func toLF(s string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
 }
 
+// lineEnd is one line end of a file, a doubly converted CR CR LF too.
+var lineEnd = regexp.MustCompile(`\r+\n`)
+
 // keyLine is the start of a top-level entry, up to its value.
 var keyLine = regexp.MustCompile(`^[^\s:#"'-][^\s:]*: +`)
 
 // repairCR mends the entries jaira up to 0.7.2 wrote with a carriage return
 // inside the value: "a<CR>\nb" for a text with CRLF, a<CR>b for one with CR
-// alone. Only such lines change. The CRLF line ends of a file stay, and so
-// does everything indented, which is a block's own text.
+// alone. Only what it can have written changes: a value with any of
+// quotedChars in it was always quoted, as was one ending in CR. So line ends
+// stay, CR CR LF too, and lists, block headers and a block's indented text.
 func repairCR(fm string) string {
 	if !strings.Contains(fm, "\r") {
 		return fm
 	}
 	lines := strings.Split(fm, "\n")
 	for i, line := range lines {
-		text := strings.TrimSuffix(line, "\r")
+		text := strings.TrimRight(line, "\r")
 		key := keyLine.FindString(text)
 		if key == "" || !strings.Contains(text, "\r") {
 			continue
@@ -323,6 +340,8 @@ func repairCR(fm string) string {
 			val = strings.TrimRight(strings.TrimSuffix(val, comment), " \t")
 			if n := len(val); n > 1 && val[0] == '\'' && val[n-1] == '\'' {
 				val = strings.ReplaceAll(val[1:n-1], "''", "'")
+			} else if strings.ContainsAny(val, quotedChars) {
+				continue
 			}
 			val = encodeScalar(toLF(val))
 			if comment != "" {
@@ -691,11 +710,14 @@ func encodeScalar(v string) string {
 	return v
 }
 
+// quotedChars are the characters no value is written bare with.
+const quotedChars = ":#\n\"'{}[]&*!|>%@`,"
+
 func needsQuoting(v string) bool {
 	if strings.TrimSpace(v) != v {
 		return true
 	}
-	if strings.ContainsAny(v, ":#\n\"'{}[]&*!|>%@`,") {
+	if strings.ContainsAny(v, quotedChars) {
 		return true
 	}
 	switch strings.ToLower(v) {

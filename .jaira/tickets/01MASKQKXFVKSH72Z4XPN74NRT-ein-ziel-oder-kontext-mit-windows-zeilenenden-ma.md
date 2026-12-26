@@ -17,15 +17,23 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:03:02Z
+updated-at: 2026-12-26T17:11:16Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3215563
 claimed-at: 2026-12-26T16:57:59Z
-outcome-what: "Every text put into a ticket is stored with LF; entries already written with a CR are mended on read; the YAML parser never sees a CR, so its line numbers fit the file."
+outcome-what: "Every text put into a ticket is stored with LF; entries old jaira wrote with a CR are mended on read, the file's bytes stay until a write; the YAML parser never sees a CR, so its line numbers fit the file."
 outcome-why: "A CR inside a value ends the line for YAML: the next write then hit another field or was refused."
 outcome-resolves: "create, set, note, dod and the page store LF; an old ticket with CRs reads and changes without loss. Checked: unusual input (CRLF, CR, mixed, quotes, comments, CRLF files); concurrency and permissions untouched, writes go through the same lock; error paths: a refused write leaves the file as it was."
 executed-by: opus-5-6 medium
+review-summary: none
+review-gaps: "none removed; refsync.toLF (bytes, CRLF only) and the TUI's own paste cleanup do a different job and stay"
+test-verdict: "pass: affected tests so far green, scratch board exercised (old CR ticket, two writers, read-only folder)"
+hunt-verdict: "fail: repairCR changes lines jaira never wrote (CR CR LF, flow lists, block headers); a mended document hides from the freshness check"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Ein Ziel oder Kontext mit Windows-Zeilenenden macht das Ticket beim naechsten Schreiben kaputt
@@ -35,7 +43,7 @@ executed-by: opus-5-6 medium
 - [x] Texte mit CRLF oder einzelnem CR werden beim Schreiben auf LF gebracht; Test ueber create, set, note und den Web-Weg
   proof: toLF in core/ticket/frontmatter.go, used by SetScalar, NewDoc, renderList, AppendNote, AddItem; TestEveryLineEndIsStoredAsLF (core/ticket/lineends_test.go), TestEveryWayInStoresLF (create, set, note, dod) and TestThePageStoresLF (internal/cli/lineends_test.go)
 - [x] Ein schon so geschriebenes Ticket laesst sich lesen und aendern, ohne dass etwas verloren geht; Test
-  proof: repairCR and Fields in core/ticket/frontmatter.go; TestATicketWrittenWithCarriageReturnsIsMended, TestAFileWithCRLFIsChangedInPlace, TestOtherCarriageReturnsStay (core/ticket/lineends_test.go), TestATicketWithCarriageReturnsCanBeChanged (internal/cli/lineends_test.go)
+  proof: repairCR, Fields and Doc.String in core/ticket/frontmatter.go; TestATicketWrittenWithCarriageReturnsIsMended, TestAFileWithCRLFIsChangedInPlace, TestOtherCarriageReturnsStay (core/ticket/lineends_test.go), TestATicketWithCarriageReturnsCanBeChanged, TestAStaleFileWithCarriageReturnsIsStillStale (internal/cli/lineends_test.go)
 - [x] Release-Notiz unter core/release/notes/<ID>.md
   proof: core/release/notes/N74NRT.md
 
@@ -53,3 +61,14 @@ executed-by: opus-5-6 medium
 - **2026-12-26 17:00 · Sascha** — decisions (worker, none left for the person): 1. set already turned CR into LF (SetScalar, DF0YD6); create (NewDoc), notes, checklist items and lists did not - one helper toLF for all of them. 2. A ticket already written with a CR inside a value is mended when it is read (repairCR in ParseDoc), so the next write stores it clean; only top-level key lines change, a file with CRLF line ends keeps them. 3. A ticket whose next write already landed on the wrong line ('updated-atberk') has lost that text; nothing can bring it back. 4. AGENTS.md and CLAUDE.md in the worktree were rewritten by the installed jaira 0.7.1 on pull/claim; not part of this ticket, not committed.
 - **2026-12-26 17:02 · Sascha** — Found while testing: the YAML parser also miscounts lines in a file saved with CRLF that has a comment in its head, so a write hit another field ('updated-atberk'). Same fault, so fixed here at the cause: Fields hands the parser a copy without CR. Still refused, not damaged, as with LF: 'set' on a field somebody wrote by hand as a quoted value over several lines.
 - **2026-12-26 17:03 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:03 · Sascha** — critique: nothing. Weighed: mending the parsed text in ParseDoc instead of in each reader keeps one place; handing the parser a CR-free copy fixes the line count at its cause instead of correcting positions at five splice points.
+- **2026-12-26 17:03 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:03 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:03 · Sascha** — waiting: bug hunt (subagent) and affected tests since 17:03
+- **2026-12-26 17:08 · Sascha** — bughunt: change: blocker: core/ticket/frontmatter.go:312 - class: repairCR rewrites every top-level "key: value" line that holds a CR, also ones jaira never wrote: a CR that is only part of the line end (file with CR CR LF ends, a double Windows conversion), a block header, a flow list; it turns them into a quoted string. Examples: "status: backlog<CR><CR><LF>" becomes status "backlog\n" (unrecognized lane, move and set refused), "tags: []<CR><CR><LF>" becomes a string, "goal: |<CR><CR><LF>" becomes "|\n" and the head no longer parses, "tags: [a,<CR>b]" is no longer a list. Before the change these files read correctly (note was refused, file untouched); now jaira note exits 0 and stores the damaged id, status and lists for good. Hint: old jaira always quoted a value ending in CR, so an unquoted trailing CR is never its work. ran: same ticket through the parent commit and HEAD, sed "s/$/\r\r/" on the file, then jaira list, set, note (exit 0) and cat -A
+- **2026-12-26 17:08 · Sascha** — bughunt: change: blocker: core/refsync/refsync.go:1981 (also :1970) - class: Doc().Bytes() is used there as the bytes of the file, but ParseDoc now returns mended bytes, so a file with a CR in a value is no longer recognised as a state its ref held before; a stale file then passes CheckFresh and its write goes over the newer ref (lost update). Needs the same updated-at second on file and ref, so it is rare. Example: ref v1 has context "adas<CR>\ncontext", v2 adds a body line with the same updated-at, the file still holds v1: jaira set was refused as older than its ref before the change, now it is accepted. The same with an LF context is still refused. ran: scratch test in core/refsync, parent commit refuses, HEAD accepts (Mutate returns nil)
+- **2026-12-26 17:08 · Sascha** — hunt report: 2 findings, both change and blocker, as notes on N74NRT | read whole: core/ticket/frontmatter.go, body.go, checklist.go, NewDoc and the end of schema.go, both test files, the release note; read in part: the rest of schema.go, store.go, refsync.go, merge.go; AGENTS.md and CLAUDE.md as a diff | not checked: a real Windows checkout, the TUI editor path; the hunter saw the ticket text (jaira show) before reading the code, so not fully unbriefed
+- **2026-12-26 17:08 · Sascha** — bughunt: done at 70bd136dd - 2 findings (2 change, 0 pre-existing) in 3 modules, first hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/release/notes/N74NRT.md core/ticket/body.go core/ticket/checklist.go core/ticket/frontmatter.go core/ticket/lineends_test.go core/ticket/schema.go internal/cli/lineends_test.go
+- **2026-12-26 17:09 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:11 · Sascha** — both bughunt blockers fixed at the cause: repairCR mends only values old jaira could write (bare values without quotedChars, quoted ones), line ends in any number of CR stay; Doc.String gives the file's own bytes until something is written, so the freshness check compares the real file. Filed A1TDTY: a trailing space behind a value shifts the parser's column (other cause, there before).
+- **2026-12-26 17:11 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
