@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:13:24Z
+updated-at: 2026-12-26T14:13:28Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3137136
@@ -28,7 +28,7 @@ executed-by: opus-5-6 medium
 outcome-what: "The hint to run 'jaira update' is given once per local day for all worktrees of a repository; --json, --background and --dry-run neither print nor use it up."
 outcome-why: "Every new worktree lacks the stamp, so nearly every agent got the line on every command and passed it on."
 outcome-resolves: "One mark per day in the state directory all worktrees share (release.HintToday), taken with O_EXCL."
-review-summary: none
+review-summary: "The line 'this board was set up by an older version of jaira' is now printed by the first command of a local day only. That command creates an empty file update-hint-<date> in the state directory all worktrees of one clone share (~/.jaira/repo/<key>); a command that finds the file stays silent, and the previous day's file is removed. The file is created exclusively, so of many commands at once one prints. If it cannot be created, the line is printed anyway. Commands with --json, --dry-run or the hidden --background neither print the line nor use up the day. The automatic lane refresh keeps its own stamp per working tree and still says what it changed, also under --json. README and a release note describe it."
 review-gaps: "none removed. Looked for an existing once-a-day mark: bgrun.Task (core/bgrun) reads then writes, so two processes at once would both speak; HintToday needs O_EXCL. Left: one 'git rev-parse' (RepoStateDir) per command in a tree where 'jaira update' has not run, the price of a mark all worktrees share; none under --json."
 test-verdict: "pass: build, vet and affected tests with -race green (RC=0), whole suite: not run yet; DoD 1-6 verified; real binary on two worktrees: 20 commands at once gave 1 hint, 0 later that day, 1 again next day, 0 after 'jaira update'; --json and --background give none and leave it; unwritable state dir: hint still comes, exit 0"
 hunt-verdict: "pass: bughunt done at a8044c4be, 4 change (all edges, no blocker: the hint lost or doubled for a day; CLAUDE.md/AGENTS.md left uncommitted on purpose), 0 pre-existing"
