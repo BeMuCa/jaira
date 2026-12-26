@@ -19,6 +19,6 @@
     {#if ticket.question}<strong class="text-look">question</strong>{/if}
     {#if ticket.place === 'ref'}<span>{PLACE_LABELS.ref}</span>{/if}
     {#if ticket.behind_ref}<span class="text-look relative z-1" title={behindRef(ticket.handle)}>file behind ref</span>{/if}
-    {#each ticket.tags ?? [] as tag (tag)}<Badge variant="outline" class="text-muted-foreground h-auto max-w-full shrink py-0 whitespace-normal">{tag}</Badge>{/each}
+    {#each new Set(ticket.tags) as tag (tag)}<Badge variant="outline" class="text-muted-foreground h-auto max-w-full shrink py-0 whitespace-normal">{tag}</Badge>{/each}
   </p>
 </li>

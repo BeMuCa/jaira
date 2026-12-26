@@ -1,7 +1,7 @@
 ---
 id: 01M6H72R30DJETQF6HNJV9S8RN
 title: "jaira web bekommt eine Tab-Leiste; Tab 'Alle Tickets' zeigt jedes offene Ticket in der Spalte seiner Lane"
-status: critique
+status: testing
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -21,7 +21,7 @@ related: []
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:01Z
-updated-at: 2026-12-26T12:44:23Z
+updated-at: 2026-12-26T12:47:47Z
 updated-by: Sascha
 claimed-by: NVV6MG-784000
 claimed-at: 2026-12-26T12:11:16Z
@@ -30,6 +30,12 @@ outcome-what: "jaira web: the page Epics is now Board with the tabs 'All tickets
 outcome-why: "a ticket inside an epic was only seen there, and there was no place for the views the follow-up tickets build"
 outcome-resolves: "DoD 1-8, proofs on the items; 9 is a person's. Checked: concurrency (reads only, under the source's lock; the load started last writes the page), error paths (failed load says so, 'Loading' until the first answer), unusual input (unknown lane, two files, long names, 255 tickets), permissions (GET only, behind the same host guard)"
 executed-by: opus-5-6 medium
+review-summary: "none"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
+review-gaps: "made the Column type private, nobody imports it; BoardCard and TicketCard stay two: one drags, names its lane and its epic member, the other does none of it; Open in web_source.go shares card() and boardPlace() with cards(), but does not read the filed tickets it would drop"
 ---
 
 # jaira web bekommt eine Tab-Leiste; Tab 'Alle Tickets' zeigt jedes offene Ticket in der Spalte seiner Lane
@@ -86,3 +92,7 @@ Decided meanwhile, object if wrong: '/' stays Epics so old links hold, the new t
 - **2026-12-26 12:22 · Sascha** — answer: Alex 2026-12-26 hat beide Entwuerfe wie empfohlen bestaetigt: 1a Tabs oben, 2a wischen. Die uebrigen Annahmen aus der Frage gelten (Teamlead).
 - **2026-12-26 12:44 · Sascha** — Chosen while building: both tabs stay mounted, so a half-typed epic form survives a tab change; the filter folds behind the button on a phone on Epics too, as it is one bar; columns say the lane id, not its name ('Implementing'), as badges and filter do. A long lane name now is cut in LaneBadge (it widened Epics at 390 px before). Screenshots force DejaVu Sans: this server's only other font is an emoji font, which draws spaces and digits wide; no fault of the page.
 - **2026-12-26 12:44 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:44 · Sascha** — critique: core/web/ui/src/entities/ticket/ui/BoardCard.svelte keys the tag badges by the tag; a hand-edited ticket that names a tag twice makes Svelte throw (each_key_duplicate) and the whole board goes: draw each tag once in the source of the list, not by key. Let stand: one page for both tabs instead of a second page component, since filter, sync, heartbeat and the ticket dialog are shared
+- **2026-12-26 12:47 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:47 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:47 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)

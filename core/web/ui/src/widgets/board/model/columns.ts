@@ -1,7 +1,7 @@
 import type { Lane } from '@/entities/lane';
 import type { Ticket } from '@/entities/ticket';
 
-export interface Column {
+interface Column {
   id: string;
   title: string;
   tickets: Ticket[];
