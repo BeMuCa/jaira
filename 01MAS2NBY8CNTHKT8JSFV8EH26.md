@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T11:44:31Z
-updated-at: 2026-12-26T12:49:02Z
+updated-at: 2026-12-26T12:51:45Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-335363
@@ -116,3 +116,4 @@ internal/cli/journal.go the --background flag is held in a variable called quiet
 - **2026-12-26 12:47 · Sascha** — hunt report: 7 findings, 6 change (3 of them blockers) and 1 pre-existing, all notes on V8EH26 | read whole: core/journal, core/pr/history.go, internal/cli/journal.go; in core/gitref, core/refsync, core/ticket/store.go, internal/cli/pr.go, refs.go, root.go the change and the functions around it, not every line; documents and role text as a diff | not checked: a real gh or glab answer (gh faked, GitLab only read), Windows, the parallel background fetch and sync (read, not run); no go tests run. The ticket text was read before the skill said not to, so this hunt did not start without its story
 - **2026-12-26 12:47 · Sascha** — bughunt: done at b78722885 - 7 findings (6 change, 1 pre-existing) in 9 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/journal/forge.go core/journal/journal.go core/journal/journal_test.go core/journal/refs.go core/journal/summary.go core/pr/history.go core/pr/history_test.go core/refsync/journal_test.go core/refsync/refsync.go core/release/notes/V8EH26.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 core/ticket/store.go docs/COMMANDS.md docs/adr/0079-cli-journal-facts-by-jaira-summary-by-the-teamlead.md internal/cli/journal.go internal/cli/journal_test.go internal/cli/pr.go internal/cli/refs.go internal/cli/root.go
 - **2026-12-26 12:49 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 12:51 · Sascha** — Behoben, Klasse statt Beispiel: (1) Seit-Zeitpunkt des Journals entscheidet, was Neuigkeit ist, nicht der erste Ref-Stand. (2) Der Leser haengt an gitref.Repo.Fetch selbst, vor jedem Loeschen; ein Ref, der schon vorher weg war, gibt die Zeile 'off the board'. (3) --seen traegt Zeilen UND Nummer der Zusammenfassung (57.3), ein zweiter Schreiber wird abgelehnt. (4,5) Jedes Feld und jede Zeit wird vor dem Schreiben gesaeubert. (6) Abgelehnte Tickets zaehlen als bekannt.
