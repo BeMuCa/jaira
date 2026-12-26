@@ -4,7 +4,7 @@ title: "Pruefen, ob Tickets ganz auf Refs leben koennen statt als Dateien im Rep
 status: todo
 ready: true
 creator: berkc
-assignee: ""
+assignee: "Sascha"
 goal: "Entschieden und begruendet: offene Tickets leben nur auf ihrem Ref, abgelegte (logbook, archive) bleiben Dateien im Repo; die Folge-Tickets fuer Ereignis-Board, Sessions, lokalen Ref, dateilose Schreibbefehle, Migration und jaira edit sind angelegt."
 context: |-
   Frage von berkc am 19.10.2026: warum muss das Archivieren in git gepusht werden? Wenn wir mit Refs arbeiten, koennen die Tickets nicht ganz aus dem Repo raus, und jeder neue Nutzer liest nur die Refs?
@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:24Z
-updated-at: 2026-12-26T16:22:27Z
+updated-at: 2026-12-26T16:23:01Z
 updated-by: Sascha
 claimed-by: fable-amjb8g
 claimed-at: 2026-11-30T22:37:23Z
