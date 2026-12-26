@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:27:04Z
+updated-at: 2026-12-26T15:27:11Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
@@ -47,6 +47,16 @@ back-from: testing
 back-by: lane
 back-count: 1
 question: ""
+review-verdict: "accept: DoD 1-6 hold in the code, in the affected tests and in a live run; no blocker. Four small edges are marked fix-now. DoD 7 is the person's; the whole suite has not run yet"
+review-round: 5
+review-verdict-gaps: |-
+  note: edge: fix-now: internal/cli/refs.go:194 (noRefReason) - class: the new ErrDenied has no case there, so 'jaira create' and its --json field file-only-reason say "this board has no usable remote" when the host only denied the push; the next stderr line says the opposite; over https the old text was "could not be reached"; fix: a case for gitref.ErrDenied that says the remote does not let you write, with a test
+  note: edge: fix-now: internal/cli/web_write.go:25 (Form) - class: the form names the lane of today's board, but a .jaira/template.md with "board: video" puts the ticket on that board; ran: the form says "It lands in backlog", the ticket is in lane script; fix: take the lanes of the template's board in Form, as makeTicket does, and correct the comment of CreateTicket ("lands on today's board")
+  note: edge: fix-now: core/ticket/checklist.go:255 (AddItem, section without an item) - class: a hint of several lines in <...> or <!-- --> is skipped only on lines that begin with <, so new items land inside the hint and a markdown view hides them; ran: still so; fix: skip to the end of the hint
+  note: edge: fix-now: internal/cli/create.go:212 with core/ticket/checklist.go:288 (itemEnd) - class: on a board with a template, a --dod of several paragraphs without indent gets the next --dod between its paragraphs; read in the code; the page cannot send such an item; fix: indent the further lines of an item when it is added
+  note: limit: a "- [ ] <placeholder>" line in .jaira/template.md stays on every new ticket (teamlead's decision of 2026-12-26); the release note says to take it out
+  note: elsewhere: new ticket - core/ticket/frontmatter.go:319 and 717: a goal or context with a CRLF line break is written, and every later change of that ticket fails or writes into the wrong line (ran: 'jaira pull' left "assignee: ad2026-12-26T15:16:30Z"); the failure is the same in 0.7.1; the form cannot cause it, a browser sends LF, but a direct POST or 'jaira create --goal' can
+  note: elsewhere: new ticket - core/ticket, reading the frontmatter: a tab inside a one-line goal is kept in the file but dropped when read, "x<tab>y" shows as "xy"; that code is not changed here
 ---
 
 # jaira web legt Tickets an und setzt den Assignee
