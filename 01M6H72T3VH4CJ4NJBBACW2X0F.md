@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:02:30Z
+updated-at: 2026-12-26T14:03:09Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -31,6 +31,7 @@ outcome-what: "jaira web: tab New ticket writes a complete ticket, and an opened
 outcome-why: A PM without a terminal could read the board but neither file a ticket nor give one to a developer.
 outcome-resolves: A complete ticket is created and assigned in the browser; a refused push is shown and the ticket stays here until it can be sent.
 executed-by: opus-5-6 medium
+review-summary: none
 ---
 
 # jaira web legt Tickets an und setzt den Assignee
