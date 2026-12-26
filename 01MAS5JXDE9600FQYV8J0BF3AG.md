@@ -1,7 +1,7 @@
 ---
 id: 01MAS5JXDE9600FQYV8J0BF3AG
 title: "jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Wer einen Worker braucht, sagt es jaira, und jaira weiss danach, wo er laeuft und wie es ihm geht, gleich ob er in Herdr oder ohne laeuft."
@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T15:35:50Z
+updated-at: 2026-12-26T15:35:55Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -32,10 +32,10 @@ outcome-what: "New command 'jaira worker' with start, ls, logs, stop. start runs
 outcome-why: "Without Herdr a worker had no window of its own, and only Herdr knew who runs where."
 outcome-resolves: "One command starts a worker in Herdr or as claude --bg with the same worktree, branch, role, model and parent; ls says how each is doing, logs shows its last lines, stop ends only what jaira started. Trust and permission dialogs are only reported. A real worker carried 6X5G3V to signoff without Herdr."
 review-summary: "none"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 review-gaps: "nothing removed in round 2; left: the session-id lookup of a background caller stands in spawn.sh and close-tab.sh (the scripts share no library); herdrHere in core/worker repeats the scripts' choice of Herdr for records written before herdr="
 test-verdict: "pass: at c35038ebf build and vet ok, affected tests green (core/role worker, spawn, reap, close-tab, limit; core/worker; wintrap; shipped; cli docs and roles); DoD 1-7 checked in the tree. Seen for real: 6X5G3V carried to signoff by claude --bg; untrusted folder exits 1, nothing recorded; start beside a running worker exits 3, a mistyped lane 2; starts at once or up to 0.8 s apart give one worker; list, logs right on 8 real workers. Whole suite: not run yet"
 hunt-verdict: "fail: 2 blockers - a direct spawn.sh in its setup is not seen by 'worker start', and stop picks the one worker that answers"
@@ -114,3 +114,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 15:34 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/close-tab.sh:204 - class: a record whose ticket= is the full 26-character id; the Go side reads it by its handle now, close-tab.sh still compares it raw. Example: worker started with 'spawn.sh <slug> <full id> worker' as claude-bg, then 'close-tab.sh --parent <p> <handle>': 'kept ...: labelled <full id>/, not <handle>/<lane>: spawn.sh did not open it', and parked= is not written, so reap.sh does not close it after the cache window; started with the handle it is parked. The Herdr path compares the tab label the same way and is older than the ticket. ran: scratch test, both spellings, ticket in signoff
 - **2026-12-26 15:34 · Sascha** — hunt report: 4 findings, 4 change (2 blocker), 0 pre-existing, all as notes here | read whole: nothing, no file is new since 55301c673; read as a diff since then, with the code around it: close-tab.sh, herdr-hc.sh, reap.sh, spawn.sh, worker_test.go, worker.go, COMMANDS.md, workers.go; shipped.sha256 not read (generated hashes) | not checked: real Herdr and real claude --bg (stubs only); two starts with the same lane and spelling where spawn.sh ends between the look and the claim of 'worker start' (window under a second, not tried); macOS and Git Bash. The hunter had printed the whole ticket with 'jaira show' before reading its role, goal, notes and earlier findings included, so this was not a hunt with fresh eyes
 - **2026-12-26 15:34 · Sascha** — bughunt: done at c35038ebf - 4 findings (4 change, 0 pre-existing) in 8 modules, follow-up hunt since 55301c673; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/0BF3AG.md core/role/builtin/jaira-dispatcher/scripts/claude-bg.sh core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/run-lane.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/reap_test.go core/role/role.go core/role/worker_test.go core/shipped/shipped.sha256 core/worker/screen.go core/worker/worker.go core/worker/worker_test.go docs/COMMANDS.md internal/cli/root.go internal/cli/workers.go
+- **2026-12-26 15:35 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
