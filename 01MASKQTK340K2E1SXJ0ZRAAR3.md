@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:28:26Z
+updated-at: 2026-12-26T17:28:30Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3655125
@@ -33,7 +33,8 @@ executed-by: opus-5-6 medium
 
 - [x] Ein angemeldetes Handy legt ein Ticket an, mit Face ID unterschrieben; die Unterschrift deckt den ganzen Inhalt; Test
   proof: core/web/change_test.go TestAPhoneCreatesATicketAndGivesOneToSomebody, TestAChangeThatDoesNotHoldWritesNothing (every part of the ticket under the signature)
-- [ ] Ohne gueltige Unterschrift, doppelt oder veraltet geschickt: abgelehnt, nichts geschrieben; Test
+- [x] Ohne gueltige Unterschrift, doppelt oder veraltet geschickt: abgelehnt, nichts geschrieben; Test
+  proof: core/phone/change_test.go TestAChangeWithoutAValidSignatureIsNotEvenRead, TestAChangeIsMadeOnce, TestAChangeUnderWayIsNotMadeBesideItself
 - [ ] Der getippte Text bleibt nach einem Fehler oder Neuladen stehen; Test
 - [ ] Auch der Assignee eines offenen Tickets laesst sich so aendern; Test
 - [ ] seen by a person: am iPhone ein Ticket angelegt
