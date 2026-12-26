@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:02:39Z
+updated-at: 2026-12-26T15:03:20Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -65,3 +65,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 15:02 · Sascha** — ADR-Entwurf: docs/adr/0080-sync-messages-are-encrypted-and-signed.md. Geprueft: age beweist den Absender nicht (sagt der Autor selbst), darum eigene ed25519-Unterschrift aus der Go-Standardbibliothek. age v1.4.0 zieht nur hpke und x/crypto nach. Auf upstream gibt es noch keinen refs/jaira/inbox.
 - **2026-12-26 15:02 · Sascha** — Selbst entschieden (bitte widersprechen, wenn falsch): 'gelesen' heisst abgehakt (x in Comms oder jaira inbox --ack), weil Oeffnen laut VX6N7V nichts abhakt; danach 7 Tage. Schluessel stehen als ein Wort in der Zeile der Person, damit ein aelteres jaira sie beim Neuschreiben der Liste behaelt. Grenzen: 4000 Zeichen, 100 Nachrichten je Ref. Der Chat liest die lokale Kopie, nicht den Ref.
 - **2026-12-26 15:02 · Sascha** — FRAGE 1 - Wann traegt ein Rechner seinen oeffentlichen Schluessel in die Personenliste ein? Ohne ihn kann man der Person nicht schreiben. 1) (Recommended) Von selbst beim Start des Boards und bei jaira inbox/msg: jeder ist nach dem Update sofort erreichbar; dafuer pusht jaira einmal je Rechner ungefragt. 2) Von selbst, aber erst bei jaira inbox/msg oder beim Oeffnen von Comms: kein Push nur durch Zuschauen; wer Comms nie oeffnet, ist nicht erreichbar. 3) Nur mit eigenem Befehl: volle Kontrolle; viele vergessen es. || FRAGE 2 - Eine bekannte Person hat ploetzlich einen neuen Schluessel (neuer Rechner oder Angreifer). Was passiert bis zur Bestaetigung? 1) (Recommended) Warnung, und an den neuen Schluessel wird erst nach 'jaira people trust <person> <fingerprint>' verschluesselt: ein Angreifer liest nie mit; der neue Rechner liest erst nach der Bestaetigung. 2) Nur Warnung, es wird sofort auch an ihn verschluesselt: bequemer; ein Angreifer kann mitlesen, bis jemand die Warnung beachtet.
+- **2026-12-26 15:03 · Sascha** — decision (teamlead 2026-12-26): 1: 1, 2: 1. Zu 1: folgt aus dem, was Alex bestaetigt hat: jaira legt den Schluessel selbst an und der oeffentliche Teil steht in der Personenliste. Nur einmal je Rechner und Board, nur wo die Refs schon geteilt werden, mit einer Zeile, die es sagt; ohne Netz spaeter noch einmal, nie als Fehler. Zu 2: ein untergeschobener Schluessel darf nie mitlesen. Ist der neue Schluessel von einem schon vertrauten Schluessel derselben Person unterschrieben (zweiter eigener Rechner), braucht es keine Bestaetigung; sonst nur mit jaira people trust. Alex sieht beides bei der Abnahme und kann es aendern.
