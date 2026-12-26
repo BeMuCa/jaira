@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:27:11Z
+updated-at: 2026-12-26T15:27:18Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
@@ -57,6 +57,19 @@ review-verdict-gaps: |-
   note: limit: a "- [ ] <placeholder>" line in .jaira/template.md stays on every new ticket (teamlead's decision of 2026-12-26); the release note says to take it out
   note: elsewhere: new ticket - core/ticket/frontmatter.go:319 and 717: a goal or context with a CRLF line break is written, and every later change of that ticket fails or writes into the wrong line (ran: 'jaira pull' left "assignee: ad2026-12-26T15:16:30Z"); the failure is the same in 0.7.1; the form cannot cause it, a browser sends LF, but a direct POST or 'jaira create --goal' can
   note: elsewhere: new ticket - core/ticket, reading the frontmatter: a tab inside a one-line goal is kept in the file but dropped when read, "x<tab>y" shows as "xy"; that code is not changed here
+review-check: |-
+  1. In the checkout of branch feat/cw2x0f run: go build -o ~/jaira-cw2x0f ./cmd/jaira
+  2. Make a throwaway board, so nothing lands on the real one: git init -q --bare ~/cw-remote.git && git clone -q ~/cw-remote.git ~/cw-try && cd ~/cw-try && git commit -q --allow-empty -m start && git push -q origin HEAD && ~/jaira-cw2x0f init
+  3. Run: ~/jaira-cw2x0f people alias Grace grace - this gives the list a second name. Then: ~/jaira-cw2x0f web
+  4. Seen by a person: in the browser choose the project cw-try, click Board, then the tab New ticket. You see title, goal, context, definition of done, assignee.
+  5. Click Create ticket with everything empty. You see "Still missing: Title, Goal, Context, Definition of done, Assignee" and the fields are marked.
+  6. Fill everything in, add a second item with "+ Item", choose yourself as assignee, click Create ticket. You see "<ID> is created and sent."
+  7. Click "Open <ID>". Both items are there. Change Assignee to Grace. You see "Saved."
+  8. Close the ticket and open it again under All tickets. The assignee is still Grace.
+  9. Refused push: in a second terminal run: printf '#!/bin/sh\necho "you may only read here" >&2\nexit 1\n' > ~/cw-remote.git/hooks/pre-receive && chmod +x ~/cw-remote.git/hooks/pre-receive
+  10. Create another ticket. You see that it is saved on this computer but the remote did not take it, with "you may only read here". The ticket stands under All tickets.
+  11. Seen by a person, on the phone: stop with Ctrl-C, run tailscale serve --bg 7420 and ~/jaira-cw2x0f web --port 7420 --allow-host <this computer's tailscale name>. On the phone open that name, Board, New ticket. You see "This address only reads." and no form; an opened ticket shows its assignee as plain text.
+  12. Clean up: Ctrl-C, tailscale serve reset (it removes every serve rule of this computer), then delete ~/cw-try, ~/cw-remote.git and ~/jaira-cw2x0f
 ---
 
 # jaira web legt Tickets an und setzt den Assignee
