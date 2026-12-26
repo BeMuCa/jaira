@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:44:53Z
+updated-at: 2026-12-26T14:44:57Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -38,8 +38,8 @@ hunt-verdict: "fail: 2 change findings at ee6ac651a, 1 blocker (a real template 
 round: 4
 back-from: testing
 back-by: lane
-back-count: 3
-question: "Testing limit reached: remove the guess what a template placeholder is (recommended), replace only '<criterion>', or accept the two findings?"
+back-count: "0"
+question: ""
 ---
 
 # jaira web legt Tickets an und setzt den Assignee
