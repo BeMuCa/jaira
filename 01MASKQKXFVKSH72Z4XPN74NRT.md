@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:48:30Z
+updated-at: 2026-12-26T17:48:33Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1081171
@@ -27,7 +27,9 @@ outcome-why: "A CR inside a value ends the line for YAML: the next write then hi
 outcome-resolves: "create, set, note, dod and the page store LF; an old ticket with CRs reads and changes without loss. Checked: unusual input (CRLF, CR, mixed, quotes, comments, CRLF files); concurrency and permissions untouched, writes go through the same lock; error paths: a refused write leaves the file as it was."
 executed-by: opus-5-6 medium
 review-summary: "Every carriage return in a caller's text (goal, context, other single fields, list entries, notes, checklist items, the body of a new ticket) now becomes a plain line break before it is stored, on the command line and on the web page alike. A ticket an older jaira wrote with a carriage return inside a value is mended while it is read: goal and context show their line breaks, and the next write stores them clean. Until something in the head changes, the file is handed on byte for byte, so the check for a file older than its ref still works. The YAML parser now gets the head without carriage returns, so its line numbers are right and a write no longer lands on the neighbouring field, also in files saved with CRLF and comments. A single-quoted value that gets a line break switches to a form that can hold one."
-review-gaps: "none removed; refsync.toLF (bytes, CRLF only) and the TUI's own paste cleanup do a different job and stay"
+review-gaps: |-
+  note: edge: fix-now: core/ticket/frontmatter.go:340 repairCR - class: a CR that only ends a bare value is taken as part of it when a comment follows; "goal: a<CR> # c" reads as "a" plus a line break and the next write stores that. Fix: trim the CR there too, leave the line alone when no CR is left in the value, and add the case to TestOtherCarriageReturnsStay
+  note: elsewhere: internal/tui/external.go:92 stores the text from the external editor as it comes, so an editor that saves CRLF leaves CRLF in the ticket body; the head and later writes are not harmed; there before this change
 test-verdict: "pass: affected packages green (RC=0: core/ticket merge refsync move gate milestone epic lane web role, internal/cli tui wintrap; core/role first timed out at 10 min under load, green in two halves); DoD 1-3 verified in the tree; scratch board: a ticket written by 0.7.1 with CRs and a file all in CRLF take changes on the right line, two parallel writers both land, a read-only folder exits 1 and leaves the file; whole suite: not run yet"
 hunt-verdict: "pass: bughunt done at 5111da0d8, 1 change (edge, hand-written 'a<CR> # c' only, left as a note), 0 pre-existing; the two blockers of round 1 are fixed"
 round: 2
