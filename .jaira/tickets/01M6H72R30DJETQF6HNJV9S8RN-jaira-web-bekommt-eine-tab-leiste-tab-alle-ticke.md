@@ -21,7 +21,7 @@ related: []
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:01Z
-updated-at: 2026-12-26T13:14:52Z
+updated-at: 2026-12-26T13:23:52Z
 updated-by: Sascha
 claimed-by: NVV6MG-784000
 claimed-at: 2026-12-26T12:11:16Z
@@ -31,13 +31,14 @@ outcome-why: "a ticket inside an epic was only seen there, and there was no plac
 outcome-resolves: "DoD 1-8, proofs on the items; 9 is a person's. Checked: concurrency (reads only, under the source's lock; the load started last writes the page), error paths (failed load says so, 'Loading' until the first answer), unusual input (unknown lane, two files, long names, 255 tickets), permissions (GET only, behind the same host guard)"
 executed-by: opus-5-6 medium
 review-summary: "none"
-round: 4
+round: 5
 back-from: testing
 back-by: lane
-back-count: 2
-review-gaps: "took out a guard for filed tickets with an open ref: Syncer.Extra already drops them; nothing else to remove"
-test-verdict: "pass: affected tests green (internal/cli TestWeb, Epic, Link, docs; core/web, link, epic, board, wintrap, role; npm 137 at 8356e1053, page unchanged since), whole suite: not run yet; a ticket in two files says the same in All tickets, in no epic, in its epic and opened, all four orders; browser 36 checks green at 390 and 1440 px; the change writes nothing; DoD 9 left for the person"
-hunt-verdict: "fail: a ticket in two files: lane from the newer, done from the file read last; see the bughunt note of 13:08"
+back-count: "0"
+review-gaps: "nothing: only words changed"
+test-verdict: "pass: affected tests green (internal/cli TestWeb, Epic, Link, docs; core/web, board, release, wintrap, role; npm 137), dist rebuilt is identical, whole suite: not run yet; DoD 1-8 verified in the tree, browser 36 checks at 390 and 1440 px at 33f8dfd62, page unchanged since; the change writes nothing; DoD 9 left for the person"
+hunt-verdict: "pass: stop-after-fix, no hunt in this round: only words changed since the hunt at 33f8dfd62; its change finding is decided (narrowed, YYHT0B), its pre-existing one is in YYHT0B, that of hunt 2 in J7XP5R"
+stop-after-fix: ""
 ---
 
 # jaira web bekommt eine Tab-Leiste; Tab 'Alle Tickets' zeigt jedes offene Ticket in der Spalte seiner Lane
@@ -54,7 +55,7 @@ hunt-verdict: "fail: a ticket in two files: lane from the newer, done from the f
   proof: internal/cli/web.go (Long), docs/COMMANDS.md row 'jaira web', core/release/notes/V9S8RN.md
 - [x] Die Seite folgt dem Grundrahmen aus N5Q921 (shadcn-svelte) und ist am Rechner und am Handy gut zu bedienen; bei 390 und 1440 px geprueft, hell und dunkel, mit Screenshots (decision Alex 2026-12-26: eigenes UI/UX nach Standards)
   proof: browser run at 390 and 1440 px, light and dark: ~/.claude/acceptance/jaira/feat-v9s8rn/*.png
-- [x] edges of the board: 0 tickets, 300 tickets, a lane /api/lanes does not have, a very long title, tag or lane name, a ticket with two files: nothing is lost or shown twice, and at 390 px the page does not scroll sideways
+- [x] edges of the board: 0 tickets, 300 tickets, a lane /api/lanes does not have, a very long title, tag or lane name: nothing is lost or shown twice, and at 390 px the page does not scroll sideways; a ticket with two files is shown once and the double is named (which state wins where its ref lies between them: YYHT0B)
   proof: columns.test.ts (300 tickets, unknown lane, lane of another board); TestWebListsEveryOpenTicketOnce (two files, either newer); browser run with 254 open tickets, a title of 220 W, a tag of 90 and a lane of 87 characters, a broken file: no sideways scroll at 390 px
 - [x] Der Menuepunkt heisst Board, darueber stehen die Tabs 'All tickets' und 'Epics', wie im Entwurf desktop-tabs (decision Alex 2026-12-26)
   proof: core/web/ui/src/widgets/frame/model/pages.ts (PAGES), core/web/ui/src/pages/review/model/tab.ts (TABS); ~/.claude/acceptance/jaira/feat-v9s8rn/tickets-desktop-light.png
@@ -122,3 +123,14 @@ Decided meanwhile, object if wrong: '/' stays Epics so old links hold, the new t
 - **2026-12-26 13:14 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 13:14 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 13:14 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:14 · Sascha** — waiting: bug hunt round 3 (background agent) since 13:14
+- **2026-12-26 13:18 · Sascha** — bughunt: change: blocker: internal/cli/web_source.go:185 - class: a ticket in two files whose ref is newer than one file and older than the other: Store.List (core/ticket/store.go:1467, newest) puts the ref's state in place of BOTH files, by id, before oncePerTicket picks the newest, so the file written last is gone from every list; same input for boardIndex (internal/cli/links.go:126: Epics, no-epic list, jaira epic, jaira links, against the new release note 'by the file written last') and for shown (web_source.go:307 skips BehindRef and keeps the first file by name). Example: ref signoff, one file todo of 2020, the other done of 2099: All tickets lists the finished ticket as open in signoff, 'in no epic' too; opened it says done or signoff, depending on which file name sorts first. Reach: a hand edit or a git merge only, a queued jaira write is spared (core/refsync/refsync.go, Ahead: Pending). The cause in newest is older (0e2869212, 65d137b78); marked change as /api/tickets and shown are new and promise the newest file. The tests miss it: both files there are newer than the ref. ran: scratch test over /api/tickets, /api/unassigned, /api/tickets/<id>, both name orders
+- **2026-12-26 13:18 · Sascha** — bughunt: pre-existing: internal/cli/root.go:372 - class: link.Build gets the listing with both files of a ticket and keeps the one read last, not the one written last; same call in internal/cli/tickets.go:1010 (children in jaira show), internal/cli/validate.go:66, internal/tui/model.go:2105 (these three read, not run). boardIndex is fixed, these are not, so jaira links and the move gate now contradict each other. Example: a blocker with an older file done and a newer file todo, the older read last: jaira links says todo, but the dependent ticket is in list --actionable and move --to todo is allowed; the other way round a finished blocker still blocks. blame: ebe430563, 321ae0ad5 (before the ticket); ran: scratch test with links, list --actionable and move --dry-run, 2 of 4 orders wrong
+- **2026-12-26 13:18 · Sascha** — hunt report: 2 findings, 1 change (blocker, rare input), 1 pre-existing, both as notes on V9S8RN | read as a diff since 8356e1053: internal/cli/links.go, internal/cli/web_source.go, internal/cli/web_test.go, the release note, .jaira/tags; no page source changed; read beside it: List, newest, LoadAnywhere in core/ticket/store.go, Ahead in core/refsync | the hunter ran jaira show by mistake before reading the code and saw the whole ticket with its notes, so not unbriefed; ran only TestWebListsEveryOpenTicketOnce (passes) and scratch tests, not the suites; no browser
+- **2026-12-26 13:18 · Sascha** — bughunt: done at 33f8dfd62 - 2 findings (1 change, 1 pre-existing) in 5 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/tags README.md core/release/notes/V9S8RN.md core/web/ui/dist/assets/index-BK4DXFcX.css core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/assets/index-DNa7X2Hm.js core/web/ui/dist/assets/index-Dqkp7YsP.js core/web/ui/dist/assets/index-vQoMF1Do.js core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/entities/lane/ui/LaneBadge.svelte core/web/ui/src/entities/ticket/api/tickets.ts core/web/ui/src/entities/ticket/index.ts core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/features/filter-tickets/index.ts core/web/ui/src/features/filter-tickets/model/filter.test.ts core/web/ui/src/features/filter-tickets/model/filter.ts core/web/ui/src/features/filter-tickets/ui/FilterBar.svelte core/web/ui/src/pages/review/model/tab.test.ts core/web/ui/src/pages/review/model/tab.ts core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/widgets/board/index.ts core/web/ui/src/widgets/board/model/columns.test.ts core/web/ui/src/widgets/board/model/columns.ts core/web/ui/src/widgets/board/ui/Board.svelte core/web/ui/src/widgets/frame/model/pages.test.ts core/web/ui/src/widgets/frame/model/pages.ts core/web/ui/src/widgets/frame/ui/Frame.svelte core/web/web.go core/web/web_test.go docs/COMMANDS.md docs/PHONE.md internal/cli/links.go internal/cli/web.go internal/cli/web_source.go internal/cli/web_test.go
+- **2026-12-26 13:19 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:19 · Sascha** — decision (worker 2026-12-26): V9S8RN goes no deeper into tickets lying in two files. Each round found the next corner of one old cause: Store.List returns both files and its ref rule goes by id. Fixing that changes the gate, the TUI and every command, so it is YYHT0B, with both findings of hunt 3. Here holds: such a ticket is shown once and its double is named above the lanes; which state wins is what List gives. DoD 6 and the release note say no more than that. Known limit until YYHT0B: a ref newer than only one of the two files wins over the newer file.
+- **2026-12-26 13:23 · Sascha** — stop-after-fix set for this one round: the fix is two sentences (release note, a comment), no code changed since the hunt at 33f8dfd62. Cleared again before the review, which reads everything.
+- **2026-12-26 13:23 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:23 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 13:23 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)

@@ -7,6 +7,7 @@ acceptance: 197
 ci: 136
 cli: 111
 concurrency: 45
+core: 73
 docs: 33
 gates: 170
 release: 209

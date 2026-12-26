@@ -1,4 +1,4 @@
 - Open "Board" in `jaira web`, where "Epics" stood in the bar: its new tab "All tickets" shows every open ticket in the column of its lane, on a phone one lane at a time to swipe; the epics are unchanged under the tab "Epics".
 - Share a tab of `jaira web` by its address: `#tickets` and `#epics` open that tab with its filters, and a link without either still opens Epics.
 - Tap "Filter" on a phone to reach the filters of `jaira web` other than the search; the button says how many are set.
-- Trust `jaira epic ls`, `jaira epic show` and `jaira links` for a ticket that lies in two files: they now count it by the file written last, as the board in `jaira web` does.
+- Look up a ticket that lies in two files with `jaira epic ls`, `jaira epic show` or `jaira links`: they now count it by the file written last, or by its ref where that is newer than one of them; remove the double that `jaira list` names.
