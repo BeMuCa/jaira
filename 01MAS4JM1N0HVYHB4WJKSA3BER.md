@@ -1,7 +1,7 @@
 ---
 id: 01MAS4JM1N0HVYHB4WJKSA3BER
 title: "jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Ueber jaira kann man sich schreiben, ohne dass Fremde mitlesen, ohne dass jemand sich als ein anderer ausgibt und ohne dass die Refs wachsen."
@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:56:05Z
+updated-at: 2026-12-26T15:56:10Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -36,8 +36,8 @@ outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Rep
 outcome-resolves: "DoD 1-11 mit Test belegt; 12 sieht ein Mensch. Geprueft: Nebenlaeufigkeit (Lease, Sperren, verlorenes Rennen), Fehlerwege (offline, kaputte Schluesseldatei, kaputter Ref), Eingaben (leer, zu lang, Klartext, Muell), Rechte (veraenderte Personenliste, fremde Unterschrift, 0600). Ganze Suite: nicht gelaufen."
 executed-by: opus-5-6 medium
 review-summary: none
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "Entfernt: keyWords (ein Aufrufer), die zweite Aufzaehlung der Nachrichtenarten in Mail.check. Gelassen: sonst nichts Doppeltes oder Ungenutztes gefunden (jede neue Funktion hat einen Aufrufer ausserhalb der Tests)."
@@ -119,3 +119,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 15:54 · Sascha** — bughunt: pre-existing: internal/tui/refs.go:57 (y.Me), read by core/refsync/refsync.go:1468 - class: who I am is read once when the board starts, although the people list changes while it runs; example: grace is renamed 'Grace Hopper' while her board is open: messages go to the new name's inbox ref, and her board does not list them until it is restarted. blame: y.Me and its use for messages are older than the ticket. read
 - **2026-12-26 15:54 · Sascha** — hunt report: 10 findings, 7 of them change (3 blockers), all as notes on SA3BER | read whole: core/inbox (derive.go not), core/people, internal/cli inbox/msg/messages and most of people.go, internal/tui/inbox.go and refs.go; only the changed parts and their call paths: core/refsync/refsync.go, core/gitref/gitref.go, core/ticket/store.go, core/identity/identity.go, internal/cli/queue.go, tickets.go and root.go, internal/tui/model.go; not read: README.md, docs/COMMANDS.md, AGENTS.md, CLAUDE.md, go.sum, most of the existing tests | not checked: Windows file rights, a real forge (rights to push, hidden refs), age and x/crypto themselves, the whole test suite; the hunter saw the ticket's story by mistake before reading the code
 - **2026-12-26 15:54 · Sascha** — bughunt: done at cd63f8bff - 10 findings (7 change, 3 of them blockers, 3 pre-existing) in 8 modules, first hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: refsync.go, gitref.go, store.go, identity.go, people.go of the cli, queue.go, root.go, tickets.go, model.go, docs, tests; files: core/gitrepo/branchticket.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/release/notes/SA3BER.md core/release/notes/WQNRQN.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/tui/inbox.go internal/tui/refs.go
+- **2026-12-26 15:56 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
