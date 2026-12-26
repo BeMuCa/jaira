@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:20:09Z
+updated-at: 2026-12-26T14:30:46Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -106,3 +106,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:18 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:19 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:20 · Sascha** — waiting: second bug hunt (background agent) and race runs since 14:20
+- **2026-12-26 14:30 · Sascha** — bughunt: change: blocker: internal/cli/refs.go:112 (sendFile), used by SetAssignee at internal/cli/web_write.go:175 - class: a write that another flush of this board took along and lost has no report here and is no longer queued, and sendFile calls that 'nothing was queued for this ticket' instead of a lost race; a flush lists the queue only after its fetch, so any other push of the page (or a jaira command beside it) in flight can do this. Example: the ticket has a file here, grace wrote its ref, ada's page sets Linus while another push is fetching: PATCH answers 200 {unsent: 'nothing was queued for this ticket'}, the dialog says 'Saved on this computer, not sent yet', but the queue is empty, it will never be sent, and the ref says grace; without the other push the same case is a 409. The refusal is on file (src.refused() names it), so it can be told apart; ran: scratch test in internal/cli, src.flush() under w.pushing between the file write and sendFile, -count=5 (5/5)
