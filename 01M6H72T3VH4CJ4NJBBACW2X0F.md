@@ -1,7 +1,7 @@
 ---
 id: 01M6H72T3VH4CJ4NJBBACW2X0F
 title: jaira web legt Tickets an und setzt den Assignee
-status: optimize
+status: testing
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T14:19:21Z
+updated-at: 2026-12-26T14:19:26Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -104,3 +104,4 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 14:18 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:18 · Sascha** — critique round 2: read only the five findings and the change that answered them; each is answered at its cause, nothing to send back
 - **2026-12-26 14:18 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:19 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
