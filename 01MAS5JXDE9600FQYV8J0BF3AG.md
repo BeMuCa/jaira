@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T16:33:17Z
+updated-at: 2026-12-26T16:34:44Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2173162
@@ -58,6 +58,7 @@ review-check: |-
   5. Run: /tmp/jw worker logs <ID> -n 10 - the last lines of its screen as plain text
   6. Run: /tmp/jw worker stop <ID> - it prints "Stopped"; /tmp/jw worker then says gone, and the worktree folder is still there
   7. Inside Herdr repeat steps 2 to 6 - the same, but a tab opens and closes and STARTER says herdr
+stop-after-fix: "true"
 ---
 
 # jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter
