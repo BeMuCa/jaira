@@ -23,7 +23,7 @@ commits:
   - 37e760ff8e957e2508de50b13a6af92390f5acfb
   - 1cbe3e3c907f4d8622d2d186632af4533b16bce5
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:37:21Z
+updated-at: 2026-12-26T17:38:12Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -130,3 +130,4 @@ question: testing sent this back three times. One more round that removes the gi
 - **2026-12-26 17:37 · Berk** — testing sent this back three times; the counter is NOT reset (auto mode refused me that) and round 4 is not started. All findings of round 3 come from one thing I added in round 2-3: storing a cleaned git name or the login name as alias.
 1. (Recommended) One more round that REMOVES this: whoever git does not name in a way the people list can hold (no user.name, 'Doe, Jane') is not put on the list; the chosen name then holds on this computer only, and jaira says so. Less code; ends the findings, because every entry jaira writes is tied to the person by the git name.
 2. Stop here and give the ticket to the person in human with the open findings.
+- **2026-12-26 17:38 · Berk** — decision (teamlead 2026-12-26, main session, not the person): option 1. One more round that removes the git-name cleaning and the login-name alias. Without a usable git user.name nothing goes on the shared people list; the chosen name holds on this computer only and jaira says so, with how to fix it. The send-back counter stays at 3. If the next hunt finds another blocker, the ticket goes to human with the findings as the question; no fifth round.
