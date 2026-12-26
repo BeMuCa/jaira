@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:59:55Z
+updated-at: 2026-12-26T18:00:00Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1124295
@@ -38,11 +38,9 @@ review-gaps: |-
   note: limit: two tabs typing in the same second: the last letter typed wins
 hunt-verdict: "pass: stop-after-fix, no hunt in round 5"
 test-verdict: "pass: core/phone, core/web, wintrap, role und 157 Seitentests gruen (internal/cli Web|Command|Doc in Runde 1, Go-Code seitdem gleich); Browserlauf mit virtuellem Face ID 24/24, darin beide fix-now; ganze Suite: noch nicht gelaufen; DoD 5 (iPhone) fuer die Person"
-review-verdict: "accept: DoD 1-4 and 6 hold in code and tests, no blocker; two small edges go back once as fix-now; DoD 5 is the person's"
-review-round: 4
+review-verdict: "accept: both fix-now points are closed in the code, no new defect in the delta; DoD 1-4 and 6 hold, DoD 5 (iPhone) is the person's; the whole test suite has not run yet"
+review-round: 5
 review-verdict-gaps: |-
-  note: edge: fix-now: core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte:62 - class: the page changes the draft while it is being sent, so the form is not emptied after a success; load() on coming back drops a tag or person no longer offered, the title stays, and on the computer itself a second press makes a second ticket; fix: call offeredOnly only while not busy, and once more after a failed send
-  note: edge: fix-now: core/web/ui/src/features/write-ticket/ui/AssigneeSelect.svelte:33 - class: a load error is never cleared; load() now runs at every return to the page, and one failed fetch when a phone wakes leaves its red text beside a working choice until something is picked; fix: keep the load error in its own variable and empty it after a good load, as unread in NewTicketForm does
   note: limit: the number of a sent form is kept for 24 hours; a draft whose answer was lost and which is pressed again later than that makes a second ticket (docs/PHONE.md says "within a day")
   note: limit: two tabs typing in the same second: the last letter typed wins
 review-check: "1. cd ~/projects/.worktrees/jaira-zraar3 && N=\"$(tailscale status --json | jaira json get Self.DNSName)\" && go run ./cmd/jaira web --no-open --port 7421 --allow-host \"${N%.}\"  2. on the registered iPhone open https://<that name>:8443/ (tailscale serve already passes 8443 on to 7421), then Board, tab New ticket: the form shows, with the button \"Unlock with Face ID to create\"  3. type a title and reload the page: the title is still there  4. unlock with Face ID, fill in the rest and press Create ticket: the page says \"<ID> is created and sent.\" and the form is empty (this is a real ticket on the board; this step is DoD 5)  5. press Open <ID> and choose another assignee: \"Saved.\" appears  6. on the computer run jaira show <ID>: goal, context, definition of done and the new assignee are what you typed"
