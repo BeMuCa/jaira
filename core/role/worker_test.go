@@ -206,6 +206,10 @@ func TestWorkerStartsListsReadsAndStops(t *testing.T) {
 				t.Errorf("labelled %q", got)
 			}
 
+			if _, errOut, code := r.run("worker", "start", r.handle, "--no-parent"); code != 3 || !strings.Contains(errOut, "runs already") || r.read("a2/label") != "" {
+				t.Errorf("a second start beside the running one: exit %d, want 3 and nothing started\n%s", code, errOut)
+			}
+
 			for _, c := range []struct{ agent, question, want string }{
 				{"working", "", "working"},
 				{"blocked", "", "dialog"},
@@ -396,6 +400,23 @@ func TestWorkerRefusesWhatItCannotStart(t *testing.T) {
 	}
 	r.must(t, "worker", "stop", r.handle)
 	r.must(t, "worker", "start", second.Handle, "--no-parent")
+}
+
+// A session nobody wrote down would run on where no command finds it: the
+// start fails and says how to end it.
+func TestWorkerNamesASessionItCouldNotWriteDown(t *testing.T) {
+	t.Parallel()
+	r := newWorkerRig(t, "claude-bg")
+	dir := filepath.Join(r.repo, ".git", "jaira")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "panes"), nil, 0o644); err != nil { // a file where the folder belongs
+		t.Fatal(err)
+	}
+	if _, errOut, code := r.run("worker", "start", r.handle, "--no-parent"); code != 1 || !strings.Contains(errOut, "claude stop 00000001") {
+		t.Errorf("exit %d, want 1 and the way to stop it\n%s", code, errOut)
+	}
 }
 
 // A starter that does not answer says nothing about its worker: it is listed

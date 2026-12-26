@@ -70,7 +70,8 @@ Whether a folder is trusted and in which permission mode an agent runs is a
 person's to say. jaira passes no permission mode and answers no dialog: in a
 folder nobody has trusted nothing starts, and stderr says what to do.
 
-Exit 3, nothing made, when "max-workers" in ~/.jaira/settings.json is reached.
+Exit 3, nothing made, when "max-workers" in ~/.jaira/settings.json is reached, or
+when the same is running for the ticket already.
 --json prints worker, ticket, role, starter and worktree.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -125,6 +126,17 @@ Exit 3, nothing made, when "max-workers" in ~/.jaira/settings.json is reached.
 			}
 			var pane string
 			err = withScripts(func(dir worker.Scripts) error {
+				// Two of them would write into one worktree. One that does not
+				// answer may well be running, so it refuses as well.
+				r, _, err := liveWorker(cmd.Context(), dir, handle, laneName)
+				var none *codedError
+				switch {
+				case err == nil:
+					return fail(ExitValidation, "already_running", "%s/%s runs already, as %s: 'jaira worker logs %s' shows it, 'jaira worker stop %s' ends it",
+						handle, laneName, r.Pane, r.Pane, r.Pane)
+				case !errors.As(err, &none) || none.code != ExitNotFound:
+					return err
+				}
 				c := exec.CommandContext(cmd.Context(), "bash", append(append([]string{filepath.Join(string(dir), "spawn.sh")}, flags...),
 					"--", slug, handle, laneName, filepath.ToSlash(root))...)
 				c.Dir = root

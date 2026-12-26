@@ -753,7 +753,7 @@ write_record() {
   [ -z "$place" ] || printf 'pane=%s\n' "$pane" >>"$place"
   if common="$(git -C "$wt" rev-parse --git-common-dir 2>/dev/null)" \
     && gitdir="$(cd "$wt" && cd "$common" && pwd)"; then
-    mkdir -p "$gitdir/jaira/panes"
+    mkdir -p "$gitdir/jaira/panes" || return 1
     record="$gitdir/jaira/panes/$(printf '%s' "$pane" | tr -c 'A-Za-z0-9_.-' '_')"
     printf 'pane=%s\nticket=%s\nlane=%s\nworktree=%s\nherdr=%s\nsince=%s\n' \
       "$pane" "$ticket" "$lane" "$wt" "$herdr_name" "$(date +%s)" > "$record"
@@ -954,7 +954,11 @@ if [ "$starter" = claude-bg ]; then
   fi
   rm -f "$said"
   pane="bg-$id"
-  write_record
+  write_record || {
+    echo "$ticket/$lane runs as $pane, but that could not be written down, so 'jaira worker' does not know it:" \
+      "'claude stop $id' ends it" >&2
+    exit 1
+  }
   echo "$pane"
   exit 0
 fi
