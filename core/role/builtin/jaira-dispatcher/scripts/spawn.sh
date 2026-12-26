@@ -339,7 +339,18 @@ fi
 if common="$(git -C "$root" rev-parse --git-common-dir 2>/dev/null)" \
   && common="$(cd "$root" && cd "$common" && pwd)"; then
   mkdir -p "$common/jaira/spawning"
-  claim="$common/jaira/spawning/$(printf '%s' "$ticket-$lane" | tr '[:lower:]' '[:upper:]' | tr -c 'A-Za-z0-9_.-' '_')"
+  # Named by the handle, however the ticket was spelled, and one for <worker>
+  # and <dispatch>: either carries the whole ticket. 'jaira worker start' takes
+  # the same file, holds it over its look at what runs already and over this
+  # script, and says so - internal/cli/workers.go claimName.
+  claim="$(printf '%s' "$ticket" | tr '[:lower:]' '[:upper:]')"
+  [ "${#claim}" != 26 ] || claim="${claim:20}"
+  case "$lane" in dispatch) claim="$claim-WORKER" ;; *) claim="$claim-$(printf '%s' "$lane" | tr '[:lower:]' '[:upper:]')" ;; esac
+  claim="$common/jaira/spawning/$(printf '%s' "$claim" | tr -c 'A-Za-z0-9_.-' '_')"
+fi
+# For this run only: an agent that inherited it would start its own unclaimed.
+export -n JAIRA_SPAWN_FROM_BINARY
+if [ -n "${claim:-}" ] && [ -z "${JAIRA_SPAWN_FROM_BINARY:-}" ]; then
   if ! { exec 8>>"$claim"; } 2>/dev/null; then
     echo "cannot open the claim $claim: is $common writable?" >&2
     exit 1

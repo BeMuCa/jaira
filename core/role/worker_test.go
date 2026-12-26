@@ -54,7 +54,7 @@ echo "claude $*" >>"$s/calls"
 case "$1" in
   --bg) [ ! -e "$s/untrusted" ] || { echo "Workspace not trusted. Run claude in $PWD once and accept the trust prompt, then retry." >&2; exit 1; }
         n=1; until mkdir "$s/a$n" 2>/dev/null; do n=$((n+1)); done
-        echo "claude $*" >"$s/a$n/started"; echo working >"$s/a$n/state"
+        echo "claude $*" >"$s/a$n/started"; [ -z "${JAIRA_SPAWN_FROM_BINARY:-}" ] || echo leaked >"$s/leaked"; echo working >"$s/a$n/state"
         while [ $# -gt 1 ]; do [ "$1" != --name ] || echo "$2" >"$s/a$n/label"; shift; done
         echo "$1" >"$s/a$n/request"; pwd >"$s/a$n/cwd"
         printf 'backgrounded · 0000000%s\n  claude attach 0000000%s    open\n  claude stop 0000000%s      stop this session\n' $n $n $n ;;
@@ -451,9 +451,88 @@ func TestWorkerStartedTwiceRunsOnce(t *testing.T) {
 	}
 }
 
-// spawn.sh takes a full id as well as a handle, and a repository may lie in a
-// folder whose name is a pattern to a shell.
-func TestWorkerFindsWhatSpawnWasHandedAnyId(t *testing.T) {
+// A start a teamlead or the cockpit makes with spawn.sh itself counts too, from
+// its first moment, however it spells the ticket and in either role that
+// carries a whole one.
+func TestWorkerWaitsForADirectSpawn(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, role string }{{"full id", "worker"}, {"dispatch", "dispatch"}} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r := newWorkerRig(t, "claude-bg")
+			var shown struct{ ID string }
+			if err := json.Unmarshal([]byte(r.must(t, "show", r.handle, "--json")), &shown); err != nil {
+				t.Fatal(err)
+			}
+			id := r.handle
+			if c.name == "full id" {
+				id = shown.ID
+			}
+			setup := filepath.Join(r.repo, ".jaira", "worktree-setup")
+			if err := os.WriteFile(setup, []byte("#!/bin/sh\ntouch \"$STUB_STATE/in-setup\"\nsleep 3\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			dir := t.TempDir()
+			if err := WriteScripts(dir); err != nil {
+				t.Fatal(err)
+			}
+			direct := exec.Command("bash", filepath.Join(dir, "spawn.sh"), "--no-parent", strings.ToLower(r.handle), id, c.role, r.repo)
+			direct.Env, direct.Dir = r.env, r.repo
+			if err := direct.Start(); err != nil {
+				t.Fatal(err)
+			}
+			for i := 0; i < 300; i++ {
+				if _, err := os.Stat(filepath.Join(r.state, "in-setup")); err == nil {
+					break
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+			_, errOut, code := r.run("worker", "start", r.handle, "--no-parent")
+			if err := direct.Wait(); err != nil {
+				t.Errorf("the direct spawn: %v", err)
+			}
+			if code != 3 || !strings.Contains(errOut, "runs already") || r.read("a2/label") != "" {
+				t.Errorf("start beside a spawn.sh in its setup: exit %d, want 3 and one session\n%s", code, errOut)
+			}
+		})
+	}
+}
+
+// With one agent that answers and another that does not, stop asks which; an
+// open tab whose claude has ended is in nobody's way.
+func TestWorkerNeverGuessesWhichOne(t *testing.T) {
+	t.Parallel()
+	r := newWorkerRig(t, "claude-bg")
+	r.must(t, "worker", "start", r.handle, "--no-parent", "--lane", "in-progress")
+	mute := filepath.Join(r.repo, ".git", "jaira", "panes", "p9")
+	if err := os.WriteFile(mute, []byte("pane=p9\nticket="+r.handle+"\nlane=worker\nherdr=/gone/herdr\nsince=1000\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, errOut, code := r.run("worker", "stop", r.handle); code != 2 || !strings.Contains(errOut, "p9 (--lane worker), which does not answer") || r.read("a1/state") == "stopped" {
+		t.Errorf("stop: exit %d, want 2 and nothing stopped\n%s", code, errOut)
+	}
+	r.must(t, "worker", "stop", r.handle, "--lane", "in-progress")
+
+	h := newWorkerRig(t, "herdr")
+	h.must(t, "worker", "start", h.handle, "--no-parent")
+	stub := strings.ReplaceAll(herdrWorkerStub, `\"agent\":\"claude\"`, `\"agent\":\"$(cat "$d/agent" 2>/dev/null || echo claude)\"`)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(h.state), "bin", "herdr"), []byte(stub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	h.set(t, "a1/agent", "-")
+	h.must(t, "worker", "start", h.handle, "--no-parent")
+	h.must(t, "worker", "stop", h.handle)
+	if h.read("a1/state") == "" || h.read("a2/state") != "" {
+		t.Error("stop closed the dead tab, not the running worker")
+	}
+	h.must(t, "worker", "stop", h.handle) // now the tab left over
+	if h.read("a1/state") != "" {
+		t.Error("the tab whose claude had ended is still open")
+	}
+}
+
+// A repository may lie in a folder whose name is a pattern.
+func TestWorkerInAFolderNamedLikeAPattern(t *testing.T) {
 	t.Parallel()
 	r := newWorkerRig(t, "claude-bg")
 	odd := filepath.Join(filepath.Dir(r.repo), "shop[1] *")
@@ -461,6 +540,20 @@ func TestWorkerFindsWhatSpawnWasHandedAnyId(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.repo = odd
+	r.must(t, "worker", "start", r.handle, "--no-parent")
+	if r.read("leaked") != "" {
+		t.Error("the agent inherited JAIRA_SPAWN_FROM_BINARY: its own spawn.sh would take no claim")
+	}
+	if got := r.ls(t); len(got) != 1 || got[0].Ticket != r.handle {
+		t.Errorf("listed %+v, want %s", got, r.handle)
+	}
+	r.must(t, "worker", "stop", r.handle)
+}
+
+// spawn.sh takes a full id as well as a handle.
+func TestWorkerFindsWhatSpawnWasHandedAnyId(t *testing.T) {
+	t.Parallel()
+	r := newWorkerRig(t, "claude-bg")
 	var shown struct{ ID string }
 	if err := json.Unmarshal([]byte(r.must(t, "show", r.handle, "--json")), &shown); err != nil {
 		t.Fatal(err)
@@ -474,13 +567,27 @@ func TestWorkerFindsWhatSpawnWasHandedAnyId(t *testing.T) {
 	if out, err := c.CombinedOutput(); err != nil {
 		t.Fatalf("spawn.sh: %v\n%s", err, out)
 	}
-	if got := r.ls(t); len(got) != 1 || got[0].Ticket != r.handle || got[0].Lane == "" {
-		t.Errorf("listed %+v, want %s", got, r.handle)
+	got := r.ls(t)
+	if len(got) != 1 || got[0].Ticket != r.handle || got[0].Lane == "" {
+		t.Fatalf("listed %+v, want %s", got, r.handle)
 	}
+	wt := got[0].Worktree
 	if _, _, code := r.run("worker", "start", r.handle, "--no-parent"); code != 3 {
 		t.Errorf("a second start: exit %d, want 3", code)
 	}
 	r.must(t, "worker", "logs", r.handle)
+
+	// Finished, it closes itself, named by the handle as its role names it.
+	r.set(t, "shown.json", `{"status":"done","question":""}`)
+	r.set(t, "parent.sock", "")
+	c = exec.Command("bash", filepath.Join(dir, "close-tab.sh"), "--dry-run", "--parent", "uds:"+filepath.Join(r.state, "parent.sock"), r.handle, wt)
+	c.Env, c.Dir = append(slices.Clone(r.env), "CLAUDE_CODE_SESSION_ID=00000001-9a"), wt
+	if out, err := c.CombinedOutput(); err != nil || !strings.Contains(string(out), "would close "+r.handle) {
+		t.Errorf("close-tab.sh: %v %s", err, out)
+	}
+	if err := os.Remove(filepath.Join(r.state, "shown.json")); err != nil {
+		t.Fatal(err)
+	}
 	r.must(t, "worker", "stop", r.handle)
 }
 

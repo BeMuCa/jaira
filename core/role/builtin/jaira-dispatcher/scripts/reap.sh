@@ -414,7 +414,8 @@ rm -f "$prerr"
 
 # A worker passes its slug, in lower case, where a teamlead passes the handle:
 # both name the same ticket. No associative array: macOS still ships bash 3.2.
-ticket_of() { field ticket "$1" | tr '[:lower:]' '[:upper:]'; }
+# So does the full id, by its last six characters.
+ticket_of() { field ticket "$1" | tr '[:lower:]' '[:upper:]' | sed 's/^.\{20\}\(.\{6\}\)$/\1/'; }
 
 # Sets recs, wts, branch and lost for ticket $1: its records, its worktrees
 # apart from the main one, the branch they have out, and why a recorded folder

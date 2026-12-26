@@ -202,9 +202,15 @@ label="$(jaira json get result.tab.label --default "" <<<"$out" 2>/dev/null || t
 # A background session goes by its id and the record: the id is never handed out
 # again, and a person may have renamed the session.
 case "$pane" in bg-*) label="$(sed -n 's/^ticket=//p' "$rec" 2>/dev/null)/" ;; esac
-# spawn.sh labels the tab with the id as it was handed in: a handle or a slug.
-case "$(printf '%s' "$label" | tr '[:lower:]' '[:upper:]')" in
-  "$t"/*) ;;
+# spawn.sh labels the tab with the id as it was handed in: a handle, a slug
+# or the full id, whose last six characters are the handle.
+handle_of() {
+  local h; h="$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')"
+  [ "${#h}" != 26 ] || h="${h:20}"
+  printf '%s' "$h"
+}
+case "$(handle_of "${label%%/*}")/${label#*/}" in
+  "$(handle_of "$t")"/*) ;;
   *) gone "tab $tab is labelled '$label', not $t/<lane>: spawn.sh did not open it" ;;
 esac
 

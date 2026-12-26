@@ -143,27 +143,28 @@ when the same is running for the ticket already.
 			if err != nil {
 				return err
 			}
-			// Looking and starting are one step: spawn.sh's own claim ends with
-			// it, and a start that had looked before would open a second agent.
-			release, ok := bgrun.Hold(filepath.Join(common, "jaira", "spawning", handle+".start"), 2*time.Minute, 20*time.Minute)
+			// Looking and starting are one step, under the claim every spawn.sh
+			// takes: one called by a teamlead or the cockpit writes its record
+			// only once its tab is open, so nobody sees it before.
+			release, ok := bgrun.Hold(filepath.Join(common, "jaira", "spawning", claimName(handle, laneName)), 2*time.Minute, 20*time.Minute)
 			defer release()
 			if !ok {
-				return fail(ExitValidation, "already_starting", "another 'jaira worker start' for %s is still at it", handle)
+				return fail(ExitValidation, "already_starting", "another start for %s is still at it", handle)
 			}
 			var pane string
 			err = withScripts(func(dir worker.Scripts) error {
 				// Two of them would write into one worktree.
-				live, mute, err := findWorkers(cmd.Context(), dir, handle, roles...)
+				had, err := findWorkers(cmd.Context(), dir, handle, roles...)
 				if err != nil {
 					return err
 				}
-				if len(live) > 0 {
-					r := live[0].rec
+				if i := slices.IndexFunc(had, func(f found) bool { return f.agent != worker.Gone }); i >= 0 {
+					r := had[i].rec
 					return fail(ExitValidation, "already_running", "%s/%s runs already, as %s: 'jaira worker logs %s' shows it, 'jaira worker stop %s' ends it",
 						handle, r.Lane, r.Pane, r.Pane, r.Pane)
 				}
-				if mute != nil && !force {
-					return fail(ExitError, "no_answer", "%v\nso whether an earlier agent of %s still runs cannot be told; --force starts one anyway", mute, handle)
+				if i := slices.IndexFunc(had, func(f found) bool { return f.err != nil }); i >= 0 && !force {
+					return fail(ExitError, "no_answer", "%s: %v\nso whether an earlier agent of %s still runs cannot be told; --force starts one anyway", had[i].rec.Pane, had[i].err, handle)
 				}
 				c := exec.CommandContext(cmd.Context(), "bash", append(append([]string{filepath.Join(string(dir), "spawn.sh")}, flags...),
 					"--", slug, handle, laneName, filepath.ToSlash(root))...)
@@ -338,19 +339,33 @@ func gitCommonDir() (string, error) {
 	return common, nil
 }
 
-type found struct {
-	rec worker.Record
-	tab string
+// claimName is the file under jaira/spawning that spawn.sh claims for a start.
+func claimName(handle, role string) string {
+	if role == "dispatch" {
+		role = "worker" // either carries the whole ticket
+	}
+	return strings.Map(func(c rune) rune {
+		if c < 0x80 && (c == '_' || c == '.' || c == '-' || c >= '0' && c <= '9' || c >= 'A' && c <= 'Z') {
+			return c
+		}
+		return '_'
+	}, strings.ToUpper(handle+"-"+role))
 }
 
-// findWorkers returns the running agents id names - a ticket, or a worker -
-// started in one of roles, or in any when there is none. mute is why one of
-// them could not be asked, nil when all answered. No record at all is an empty
-// answer.
-func findWorkers(ctx context.Context, dir worker.Scripts, id string, roles ...string) (live []found, mute, err error) {
+// found is an agent that may still be there: its tab is open, though claude in
+// it may have ended (agent is Gone), or its starter did not answer (err).
+type found struct {
+	rec worker.Record
+	look
+}
+
+// findWorkers returns what may still be there of the agents id names - a
+// ticket, or a worker - started in one of roles, or in any when there is none.
+// Newest first.
+func findWorkers(ctx context.Context, dir worker.Scripts, id string, roles ...string) ([]found, error) {
 	recs, err := workerRecords()
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	handle := id
 	if s, err := ticket.Discover(g.dir); err == nil {
@@ -361,43 +376,58 @@ func findWorkers(ctx context.Context, dir worker.Scripts, id string, roles ...st
 	recs = slices.DeleteFunc(recs, func(r worker.Record) bool {
 		return r.Pane != id && !strings.EqualFold(r.Handle(), handle) || len(roles) > 0 && !slices.Contains(roles, r.Lane)
 	})
+	var out []found
 	for i, l := range lookAll(ctx, dir, recs) {
-		switch {
-		case l.err != nil:
-			mute = cmp.Or(mute, fmt.Errorf("%s: %w", recs[i].Pane, l.err))
-		case l.tab != "":
-			live = append(live, found{recs[i], l.tab})
+		if l.err != nil || l.tab != "" {
+			out = append(out, found{recs[i], l})
 		}
 	}
-	return live, mute, nil
+	return out, nil
 }
 
-// liveWorker is findWorkers for a command that needs exactly one. A record
-// whose starter does not answer stands in the way only when nothing else is
-// found: it may be years old, beside the worker that is meant.
+// liveWorker is findWorkers for a command that needs exactly one, and never
+// guesses which. Left aside are an open tab whose claude has ended, where
+// another agent runs, and one that does not answer, where the same was started
+// again since: that record may be as old as a Herdr that is gone.
 func liveWorker(ctx context.Context, dir worker.Scripts, id, laneName string) (worker.Record, string, error) {
 	var roles []string
 	if laneName != "" {
 		roles = []string{laneName}
 	}
-	live, mute, err := findWorkers(ctx, dir, id, roles...)
-	switch {
-	case err != nil:
+	had, err := findWorkers(ctx, dir, id, roles...)
+	if err != nil {
 		return worker.Record{}, "", err
-	case len(live) == 1:
-		return live[0].rec, live[0].tab, nil
-	case len(live) > 1:
-		var names []string
-		for _, f := range live {
-			names = append(names, fmt.Sprintf("%s (--lane %s)", f.rec.Pane, f.rec.Lane))
-		}
-		return worker.Record{}, "", fail(ExitUsage, "several_workers", "%s has several workers: %s", id, strings.Join(names, ", "))
-	case mute != nil:
-		return worker.Record{}, "", mute
 	}
-	return worker.Record{}, "", fail(ExitNotFound, "no_worker", "no worker jaira started for %s runs in this repository", id)
+	runs := func(f found) bool { return f.err == nil && f.agent != worker.Gone }
+	anyRuns := slices.ContainsFunc(had, runs)
+	var left []found
+	for i, f := range had {
+		replaced := slices.ContainsFunc(had[:i], func(n found) bool { return runs(n) && n.rec.Lane == f.rec.Lane })
+		if f.err != nil && replaced || f.err == nil && f.agent == worker.Gone && anyRuns {
+			continue
+		}
+		left = append(left, f)
+	}
+	switch {
+	case len(left) == 0:
+		return worker.Record{}, "", fail(ExitNotFound, "no_worker", "no worker jaira started for %s runs in this repository", id)
+	case len(left) > 1:
+		var names []string
+		for _, f := range left {
+			n := fmt.Sprintf("%s (--lane %s)", f.rec.Pane, f.rec.Lane)
+			if f.err != nil {
+				n += ", which does not answer"
+			}
+			names = append(names, n)
+		}
+		return worker.Record{}, "", fail(ExitUsage, "several_workers", "%s has several workers: %s", id, strings.Join(names, "; "))
+	case left[0].err != nil:
+		return worker.Record{}, "", fmt.Errorf("%s: %w", left[0].rec.Pane, left[0].err)
+	}
+	return left[0].rec, left[0].tab, nil
 }
 
+// look is what worker.Scripts.Look answered.
 type look struct {
 	agent worker.Agent
 	tab   string
