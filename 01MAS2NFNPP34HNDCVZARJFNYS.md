@@ -21,7 +21,7 @@ related:
   - 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-26T11:44:35Z
-updated-at: 2026-12-26T18:05:56Z
+updated-at: 2026-12-26T18:05:59Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1436080
@@ -53,6 +53,7 @@ claimed-at: 2026-12-26T18:02:30Z
 
 - [ ] core/web/summary.go: POST /api/summary, signed like a look; Source.Summary; tests for signed, unsigned, loopback
 - [ ] internal/cli/web_summary.go: notable journal lines with their number, newest now/next, summary, tickets being worked, open questions of this project, problems; tests
+- [ ] start the forge sync beside the fetch of jaira web
 
 ## Progress
 - **2026-12-26 18:02 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
