@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T15:24:49Z
+updated-at: 2026-12-26T15:34:23Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -108,3 +108,4 @@ Checked: a new worktree of this repository is trusted for claude --bg, so 1-3 ne
 - **2026-12-26 15:23 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:23 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:23 · Sascha** — waiting: bug hunt round 2, over the change since 55301c673 (background agent) since 15:23
+- **2026-12-26 15:34 · Sascha** — bughunt: change: blocker: internal/cli/workers.go:148 - class: check-then-act against a start that does not go through 'jaira worker start'. The new lock is taken by this command only; a spawn.sh called directly (teamlead, cockpit) takes just its own claim, named by the ticket as typed plus the lane (spawn.sh:342), and is not in the records until its tab or session is open, so for the whole worktree setup nobody sees it. Examples: 'spawn.sh <slug> <id> dispatch' in its setup and 'jaira worker start <id>' beside it; the same with 'spawn.sh <slug> <full 26-character id> worker': both exit 0, two agents carry the whole ticket in one worktree. With the same spelling and lane the claim did stop it. ran: scratch test on the worker_test.go stubs, setup of 4 s, start after 2.5 s, herdr and claude-bg: 4 of 4 gave two live workers
