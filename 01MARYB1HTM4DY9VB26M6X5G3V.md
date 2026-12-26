@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:15:18Z
+updated-at: 2026-12-26T14:15:22Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3137136
@@ -107,3 +107,4 @@ stop-after-fix: "true"
 - **2026-12-26 14:13 · Sascha** — review: done at a8044c4be
 - **2026-12-26 14:13 · Sascha** — review: fix-now: core/release/release.go:257 - HintToday must remove only marks older than today's (name < today), not newer ones; add a test case with two time zones in turn. Leave CLAUDE.md and AGENTS.md out of the commit
 - **2026-12-26 14:13 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 14:15 · Sascha** — stop-after-fix set by the worker: the fix-now of the review is a one-line change plus a test
