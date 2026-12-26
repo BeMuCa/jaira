@@ -1,7 +1,7 @@
 ---
 id: 01MASEFDQZRCJCBXKDJTN5VFPB
 title: "jaira web: am Handy zwischen Wischen und Akkordeon umschalten"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "Am grossen iPhone sieht man auf Wunsch alle Lanes untereinander und klappt auf, was man braucht."
@@ -18,14 +18,14 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:24:16Z
+updated-at: 2026-12-26T16:24:21Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
 claimed-at: 2026-12-26T15:57:58Z
-outcome-what: "jaira web, Board > All tickets on a phone: a switch 'Swipe | List' above the lanes. List puts every lane that holds tickets below each other, folded, to unfold by a tap; every search or filter, and every change of it, unfolds all lanes with a match. Browser keeps the choice for all projects and the open lanes per project. A computer keeps its columns"
+outcome-what: "jaira web, Board > All tickets on a phone: a switch 'Swipe | List' above the lanes. List puts every lane that holds tickets below each other, folded, to unfold by a tap; every search or filter, and every change of it, unfolds all lanes with a match. Browser keeps the choice for all projects and the open lanes per project; a tap writes only its own lane, so two tabs keep both. A computer keeps its columns"
 outcome-why: On a large iPhone one lane at a time hides the rest; Alex asked for a list of all lanes beside the swiping
-outcome-resolves: "DoD 1-5: switch, kept state, filter in both views, 390 and 430 px light and dark, release note, edges of the storage. DoD 6 is for the person at the iPhone"
+outcome-resolves: "DoD 1-5: switch, kept state (two tabs too), filter in both views, 390 and 430 px light and dark, release note, edges of the storage. DoD 6 is for the person at the iPhone"
 executed-by: opus-5-6 medium
 review-summary: "On a phone, Board > All tickets has a switch 'Swipe | List' above the lanes. Swipe is the default and works as before. List shows every lane with tickets as a row with its name and count, one below the other; a tap unfolds it, the next folds it. The browser remembers the choice for all projects and the unfolded lanes per project, so a reload brings both back. A search or filter unfolds every lane with a match and starts anew when it changes; without it the lanes are as the person left them. A wide screen keeps its columns. If the browser refuses its storage, the page starts with Swipe and still works. Full review, tried on the built binary in a 390 px browser"
 review-gaps: |-
@@ -111,3 +111,4 @@ stop-after-fix: "true"
 - **2026-12-26 16:22 · Sascha** — review: fix-now: two tabs of one project overwrite each other's unfolded lanes (core/web/ui/src/widgets/board/ui/Board.svelte fold()): read the kept list again before writing, change only the tapped lane, test with two tabs on one storage, rebuild dist
 - **2026-12-26 16:22 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-26 16:23 · Sascha** — stop-after-fix set by the worker: the review's fix-now is a few lines, no lock, no parser
+- **2026-12-26 16:24 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
