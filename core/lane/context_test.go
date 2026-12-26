@@ -144,20 +144,68 @@ func TestContextTypoKeepsTheFreshBoundary(t *testing.T) {
 	}
 }
 
-// TestContextDefaultNeedsALanePersonOwns: a board where nothing waits for a
-// person has no "last look before a person's", and the default marks nothing
-// rather than picking a lane at random.
-func TestContextDefaultNeedsALanePersonOwns(t *testing.T) {
-	root := setUpBoard(t)
-	if err := os.Remove(filepath.Join(ProjectLanesDir(root), "signoff.md")); err != nil {
-		t.Fatal(err)
+// TestContextDefaultOverBoardShapes: the default finds the last agentic lane
+// before the first lane a person owns, or before the terminal lane on a board
+// where no person owns one — HITL only takes a question and is no such lane —
+// and LacksFreshLane says so where nothing is left to mark.
+func TestContextDefaultOverBoardShapes(t *testing.T) {
+	agentic := []string{"brainstorm", "pre-process", "in-progress", "review"}
+	cases := []struct {
+		name   string
+		remove []string
+		add    map[string]string // lane id -> frontmatter line
+		order  string
+		want   string
+		lacks  bool
+	}{
+		{name: "shipped board", want: "review*"},
+		{name: "human removed", remove: []string{"human"}, want: "review*"},
+		{name: "signoff removed", remove: []string{"signoff"}, want: "review*"},
+		{name: "human and signoff removed", remove: []string{"human", "signoff"}, want: "review*"},
+		{name: "no person and no review", remove: []string{"human", "signoff", "review"}, want: "in-progress*"},
+		{name: "no person and no terminal lane", remove: []string{"human", "signoff", "done"}, want: "review*"},
+		{name: "agentic lane behind the terminal one", remove: []string{"human", "signoff"},
+			order: "backlog\nbrainstorm\ntodo\npre-process\nin-progress\ndone\nreview\nblocked\n", want: "in-progress*"},
+		{name: "a person's lane early on", remove: []string{"signoff"},
+			add: map[string]string{"todo": "requires-human-exit: true"}, want: "brainstorm*"},
+		{name: "a person's lane before every agentic one", remove: []string{"signoff"},
+			add: map[string]string{"backlog": "requires-human-exit: true"}, want: "", lacks: true},
+		{name: "no person, a lane says fresh", remove: []string{"human", "signoff"},
+			add: map[string]string{"in-progress": "context: fresh"}, want: "in-progress"},
+		{name: "no person, a lane says shared", remove: []string{"human", "signoff"},
+			add: map[string]string{"review": "context: shared"}, want: "", lacks: true},
+		{name: "no person, typo on the last agentic lane", remove: []string{"human", "signoff"},
+			add: map[string]string{"review": "context: Fresh"}, want: "review"},
+		{name: "fresh only on a lane no agent works", add: map[string]string{"todo": "context: fresh"}, want: "todo", lacks: true},
+		{name: "no agentic lane", remove: agentic, want: ""},
 	}
-	set, err := Load(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := freshIDs(set); len(got) != 0 {
-		t.Fatalf("fresh lanes = %v, want none on a board without signoff", got)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			root := setUpBoard(t)
+			for _, id := range c.remove {
+				if err := os.Remove(filepath.Join(ProjectLanesDir(root), id+".md")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for id, line := range c.add {
+				addFrontmatter(t, root, id, line)
+			}
+			if c.order != "" {
+				if err := os.WriteFile(filepath.Join(ProjectLanesDir(root), "order"), []byte(c.order), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			set, err := Load(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Join(freshIDs(set), ","); got != c.want {
+				t.Errorf("fresh lanes = %q, want %q (order %v)", got, c.want, set.IDs())
+			}
+			if got := set.LacksFreshLane(); got != c.lacks {
+				t.Errorf("LacksFreshLane = %v, want %v", got, c.lacks)
+			}
+		})
 	}
 }
 

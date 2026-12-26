@@ -551,6 +551,12 @@ func TestUpdateNeverWipesTheFile(t *testing.T) {
 
 // TestUpdateTwoWritersAtOnce: two settings screens writing at the same
 // moment take turns. Every write lands, and nothing beside them is lost.
+//
+// The two meet anew for every round. Left to loop on their own, the one that
+// just wrote takes the lock again while the other sleeps between two looks at
+// it; where a write takes 200 ms, as on a busy disk, that one ran into the
+// lock's 5 s limit although the lock was freed every time. Now nobody waits
+// for more than one write, and a lock that is not freed still fails.
 func TestUpdateTwoWritersAtOnce(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("JAIRA_HOME", home)
@@ -558,34 +564,31 @@ func TestUpdateTwoWritersAtOnce(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"remote":"upstream","hook":"/h","zz-unknown":1}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	var wg sync.WaitGroup
-	for i := range 2 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for n := range 50 {
-				_, err := settings.Update(func(s *settings.Settings) {
-					if i == 0 {
-						s.Language = settings.Language(fmt.Sprint("L", n))
-					} else {
-						s.Python = fmt.Sprint("py", n)
-					}
-				})
-				if err != nil {
+	for n := range 20 {
+		language, python := fmt.Sprint("L", n), fmt.Sprint("py", n)
+		var wg sync.WaitGroup
+		for _, change := range []func(*settings.Settings){
+			func(s *settings.Settings) { s.Language = settings.Language(language) },
+			func(s *settings.Settings) { s.Python = python },
+		} {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if _, err := settings.Update(change); err != nil {
 					t.Error(err)
 				}
-			}
-		}()
-	}
-	wg.Wait()
-	b, _ := os.ReadFile(path)
-	var got map[string]any
-	if err := json.Unmarshal(b, &got); err != nil {
-		t.Fatalf("settings.json does not parse after two writers: %v\n%s", err, b)
-	}
-	want := map[string]any{"remote": "upstream", "hook": "/h", "zz-unknown": 1.0, "language": "L49", "python": "py49"}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("after two writers: %v, want %v", got, want)
+			}()
+		}
+		wg.Wait()
+		b, _ := os.ReadFile(path)
+		var got map[string]any
+		if err := json.Unmarshal(b, &got); err != nil {
+			t.Fatalf("round %d: settings.json does not parse after two writers: %v\n%s", n, err, b)
+		}
+		want := map[string]any{"remote": "upstream", "hook": "/h", "zz-unknown": 1.0, "language": language, "python": python}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("round %d, after two writers: %v, want %v", n, got, want)
+		}
 	}
 }
 
@@ -603,5 +606,213 @@ func TestUpdateDropsAKnownKeyInAnyCase(t *testing.T) {
 	}
 	if s := settings.Load(); s.Language != "" || s.Remote != "upstream" {
 		t.Fatalf("after emptying: %+v, want no language and remote upstream", s)
+	}
+}
+
+// The server entry allows a machine for the projects it names and nothing
+// else; one that is not whole allows nothing and says why. Whatever it holds,
+// the settings beside it are read, and a settings screen leaves it as it was.
+func TestServerForAllowsOnlyWhatTheEntryNames(t *testing.T) {
+	for name, c := range map[string]struct{ entry, main, clone, why string }{
+		"allowed":            {`{"machine":"build","max-workers":2,"projects":{"my.shop":"~/a b/shop"}}`, "/src/my.shop", "~/a b/shop", ""},
+		"no entry":           {`null`, "/src/shop", "", `no "server" entry`},
+		"other project":      {`{"machine":"build","max-workers":2,"projects":{"a":"~/a"}}`, "/src/shop", "", `project "shop" is not under`},
+		"no project":         {`{"machine":"build","max-workers":2,"projects":{"":"~/a",".":"~/a"}}`, "", "", "not in a board"},
+		"no limit":           {`{"machine":"build","projects":{"shop":"~/a"}}`, "/src/shop", "", "allows no workers"},
+		"no machine":         {`{"max-workers":2,"projects":{"shop":"~/a"}}`, "/src/shop", "", "names no machine"},
+		"machine is a flag":  {`{"machine":"--on","max-workers":2,"projects":{"shop":"~/a"}}`, "/src/shop", "", "names no machine"},
+		"machine with space": {`{"machine":"a b","max-workers":2,"projects":{"shop":"~/a"}}`, "/src/shop", "", "names no machine"},
+		"relative clone":     {`{"machine":"build","max-workers":2,"projects":{"shop":"a"}}`, "/src/shop", "", "absolute path"},
+		"wrong type":         {`"build"`, "/src/shop", "", "does not parse"},
+		"limit is a word":    {`{"machine":"build","max-workers":"two","projects":{"shop":"~/a"}}`, "/src/shop", "", "does not parse"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("JAIRA_HOME", home)
+			path := filepath.Join(home, "settings.json")
+			if err := os.WriteFile(path, []byte(`{"remote":"upstream","server":`+c.entry+`}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s := settings.Load()
+			if s.Remote != "upstream" {
+				t.Fatalf("the entry cost the remote: %q", s.Remote)
+			}
+			machine, clone, max, why := s.ServerFor(c.main)
+			if clone != c.clone || c.why == "" && (machine != "build" || max != 2 || why != "") ||
+				c.why != "" && (machine != "" || max != 0 || !strings.Contains(why, c.why)) {
+				t.Errorf("got %q %q %d %q", machine, clone, max, why)
+			}
+			if _, err := settings.Update(func(s *settings.Settings) { s.Dispatch = settings.DispatchWorker }); err != nil {
+				t.Fatal(err)
+			}
+			b, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var now map[string]json.RawMessage
+			var got, want any
+			if err := json.Unmarshal(b, &now); err != nil {
+				t.Fatal(err)
+			}
+			_ = json.Unmarshal(now["server"], &got)
+			_ = json.Unmarshal([]byte(c.entry), &want)
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("after Update the entry is %s, was %s", now["server"], c.entry)
+			}
+		})
+	}
+}
+
+// utf16 is ASCII text in the encoding '>' has in Windows PowerShell 5.1.
+func utf16(s string) string {
+	return strings.Join(strings.Split(s, ""), "\x00") + "\x00"
+}
+
+func TestWorkerLimit(t *testing.T) {
+	for file, want := range map[string]struct {
+		max  int
+		says string
+	}{
+		"":                               {0, ""},
+		`{}`:                             {0, ""},
+		`{"max-workers":null}`:           {0, ""},
+		`{"max-workers":3}`:              {3, ""},
+		`{"Max-Workers":3}`:              {3, ""},
+		`{"max-workers":3,"dispatch":5}`: {3, ""},
+		`{"server":{"max-workers":2}}`:   {0, ""},
+		`{"max-workers":"3"}`:            {0, "whole number"},
+		`{"max-workers":0}`:              {0, "whole number"},
+		`{"Max-Workers":3,}`:             {0, "does not parse"},
+		`{"dispatch":"worker",}`:         {0, ""},
+		// Broken, and only another machine's limit in it.
+		`{"server":{"max-workers":2},}`:                    {0, ""},
+		`{"server":{"max-workers":2,}}`:                    {0, ""},
+		`{"dispatch" "worker","server":{"Max-Workers":2}}`: {0, ""},
+		// Broken in the name itself.
+		`{'max-workers': 1}`:                    {0, "does not parse"},
+		`{max-workers: 1}`:                      {0, "does not parse"},
+		`{“max-workers”: 1}`:                    {0, "does not parse"},
+		`{"max-workers: 1}`:                     {0, "does not parse"},
+		"\xff\xfe" + utf16(`{"max-workers":1}`): {0, "does not parse"},
+		// Broken, and both, or nobody can tell which.
+		`{"server":{"max-workers":2,},"max-workers":3}`:    {0, "does not parse"},
+		`{"server":{"projects":{"a":"b"},"max-workers":3}`: {0, "does not parse"},
+		`{"dispatch":"worker, "max-workers":3}`:            {0, "does not parse"},
+		"{\"dispatch\":\"worker,\n\"max-workers\":3}":      {0, "does not parse"},
+		`{"a":"x, "max-workers":3, "b":y"}`:                {0, "does not parse"},
+	} {
+		home := t.TempDir()
+		t.Setenv("JAIRA_HOME", home)
+		if file != "" {
+			if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(file), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		max, why := settings.WorkerLimit()
+		if max != want.max || (why == "") != (want.says == "") || !strings.Contains(why, want.says) {
+			t.Errorf("%s: %d, %q; want %d, %q", file, max, why, want.max, want.says)
+		}
+	}
+}
+
+// Which tests the lanes run is the board's: .jaira/tests. Anything but one of
+// the two words runs everything, as before there was a choice, and is named.
+func TestTestsForReadsTheBoardAndNamesAWrongValue(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".jaira"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range []string{"", root} {
+		if got, src, invalid := settings.TestsFor(r); got != settings.TestsAll || src != "the default" || invalid {
+			t.Errorf("no file, root %q: %q (%s) invalid=%v, want all, the default", r, got, src, invalid)
+		}
+	}
+	for _, c := range []struct {
+		in, want, source string
+		invalid          bool
+	}{
+		{"all\n", settings.TestsAll, "from .jaira/tests", false},
+		{"affected", settings.TestsAffected, "from .jaira/tests", false},
+		{"\uFEFF# how\r\n\r\n  affected \r\n", settings.TestsAffected, "from .jaira/tests", false},
+		{"affected tests\n", settings.TestsAll, `says "affected tests"`, true},
+		{"Affected\n", settings.TestsAll, `says "Affected"`, true},
+		{"# only a comment\n", settings.TestsAll, "says nothing", true},
+		{"", settings.TestsAll, "says nothing", true},
+	} {
+		if err := os.WriteFile(settings.BoardTestsPath(root), []byte(c.in), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got, src, invalid := settings.TestsFor(root); got != c.want || !strings.Contains(src, c.source) || invalid != c.invalid {
+			t.Errorf(".jaira/tests %q: %q (%s) invalid=%v, want %q (%s) %v", c.in, got, src, invalid, c.want, c.source, c.invalid)
+		}
+	}
+	if err := settings.SetBoardTests(root, settings.TestsAffected); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _ := settings.TestsFor(root); got != settings.TestsAffected {
+		t.Errorf("after SetBoardTests affected: %q", got)
+	}
+	if err := settings.SetBoardTests(root, settings.TestsAll); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(settings.BoardTestsPath(root)); !os.IsNotExist(err) {
+		t.Errorf("all must remove the file: %v", err)
+	}
+	// There, but not readable as a file: said, never taken for "no file".
+	if err := os.Mkdir(settings.BoardTestsPath(root), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got, src, invalid := settings.TestsFor(root); got != settings.TestsAll || !invalid || !strings.Contains(src, "cannot be read") {
+		t.Errorf("unreadable: %q (%s) invalid=%v", got, src, invalid)
+	}
+}
+
+// Under affected somebody has to run what the lanes leave out: the rule says
+// who, when and over what, and what stays open until then.
+func TestTestsRuleSaysWhoRunsTheWholeSuite(t *testing.T) {
+	rule := settings.TestsRule(settings.TestsAffected, nil)
+	for _, want := range []string{"never the whole suite", "once, over the last state of the branch", "top branch",
+		"before a person accepts the last ticket", "before the pull request", "jaira-role-pr", "CI run", "nobody reports the work as finished", "stays open"} {
+		if !strings.Contains(rule, want) {
+			t.Errorf("the affected rule does not say %q: %s", want, rule)
+		}
+	}
+	if all := settings.TestsRule(settings.TestsAll, nil); !strings.Contains(all, "whole suite in the first round") {
+		t.Errorf("the all rule: %s", all)
+	}
+}
+
+// The quick checks over the whole repository a board names run in every
+// ticket under affected: .jaira/tests-always, one command per line.
+func TestTestsAlwaysAreInTheAffectedRule(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".jaira"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := settings.SetBoardTests(root, settings.TestsAffected); err != nil {
+		t.Fatal(err)
+	}
+	if cmds, err := settings.TestsAlways(root); err != nil || len(cmds) != 0 {
+		t.Errorf("no file: %q, %v, want none", cmds, err)
+	}
+	path := settings.BoardTestsAlwaysPath(root)
+	if err := os.WriteFile(path, []byte("\uFEFF# quick\r\n\r\n go vet ./... \r\nmake scan # all\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmds, err := settings.TestsAlways(root)
+	if err != nil || len(cmds) != 2 || cmds[0] != "go vet ./..." || cmds[1] != "make scan # all" {
+		t.Fatalf("commands: %q, %v", cmds, err)
+	}
+	if rule := settings.TestsRule(settings.TestsAffected, cmds); !strings.Contains(rule, "every round, whatever the ticket changes: `go vet ./...`; `make scan # all`.") {
+		t.Errorf("the rule does not name them: %s", rule)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got, src, invalid := settings.TestsFor(root); got != settings.TestsAffected || !invalid || !strings.Contains(src, "tests-always cannot be read") {
+		t.Errorf("unreadable: %q (%s) invalid=%v", got, src, invalid)
 	}
 }

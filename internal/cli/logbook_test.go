@@ -389,3 +389,58 @@ func TestLogbookSinceRefusesWhatItCannotMean(t *testing.T) {
 		}
 	}
 }
+
+// 'jaira dod --after-done' writes the step a person promised after acceptance,
+// 'jaira logbook' refuses the ticket with exit 3 while it is open, and the
+// same call that ticks it lets the ticket go.
+func TestLogbookRefusesUntilAfterDoneStepsAreKept(t *testing.T) {
+	dir, id := syncoutFixture(t)
+
+	if out, err := runCLI(t, dir, "dod", id, "--after-done", "--add", "upload the video"); err != nil {
+		t.Fatalf("dod --after-done --add: %v\n%s", err, out)
+	}
+	jout, err := runCLI(t, dir, "show", id, "--json")
+	if err != nil {
+		t.Fatalf("show: %v\n%s", err, jout)
+	}
+	var shown struct {
+		AfterDone []map[string]any `json:"after_done_items"`
+		DoD       []map[string]any `json:"dod_items"`
+	}
+	if err := json.Unmarshal([]byte(jout), &shown); err != nil {
+		t.Fatalf("unmarshal %q: %v", jout, err)
+	}
+	if len(shown.AfterDone) != 1 || shown.AfterDone[0]["text"] != "upload the video" || len(shown.DoD) != 0 {
+		t.Fatalf("show --json after_done_items = %v, dod_items = %v; want the step after done only", shown.AfterDone, shown.DoD)
+	}
+
+	out, err := runCLI(t, dir, "logbook", id)
+	var ce *codedError
+	if !errors.As(err, &ce) || ce.code != ExitValidation || ce.reason != "after_done_open" {
+		t.Fatalf("logbook with an open after-done step = %v (%s), want exit %d after_done_open", err, out, ExitValidation)
+	}
+	if !strings.Contains(err.Error(), "upload the video") {
+		t.Errorf("refusal %q does not name the open step", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(dir, ".jaira", "logbook")); statErr == nil {
+		if entries, _ := os.ReadDir(filepath.Join(dir, ".jaira", "logbook")); len(entries) > 0 {
+			t.Errorf("the refused ticket was filed anyway: %v", entries)
+		}
+	}
+
+	if out, err := runCLI(t, dir, "dod", id, "1", "--after-done", "--done", "--proof", "uploaded 14.12."); err != nil {
+		t.Fatalf("dod 1 --after-done --done: %v\n%s", err, out)
+	}
+	if out, err := runCLI(t, dir, "logbook", id); err != nil {
+		t.Fatalf("logbook after the step was kept: %v\n%s", err, out)
+	}
+}
+
+func TestDoDRefusesPlanAndAfterDoneTogether(t *testing.T) {
+	dir, id := syncoutFixture(t)
+	_, err := runCLI(t, dir, "dod", id, "--plan", "--after-done", "--add", "x")
+	var ce *codedError
+	if !errors.As(err, &ce) || ce.code != ExitUsage {
+		t.Fatalf("dod --plan --after-done = %v, want a usage error", err)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/gitref"
@@ -27,24 +28,32 @@ var refs *refsync.Syncer
 // attachRefs makes every write through this store also queue the ticket for its
 // ref.
 func attachRefs(s *ticket.Store) {
+	refs = newSyncer(s, shownName)
+	openedStore = s
+}
+
+// newSyncer links s to its refs and touches nothing of the process: 'jaira web'
+// has one per board. name is what the syncer prints a person as.
+func newSyncer(s *ticket.Store, name func(string) string) *refsync.Syncer {
 	set := settings.Load()
 	// The machine-wide setting in settings.json is only a default, and this is
 	// the one place per process that resolves it against the repository actually
 	// in front of us. Everything downstream reads the answer
-	// off refs.Repo.Remote rather than resolving it again, so a command costs the
+	// off y.Repo.Remote rather than resolving it again, so a command costs the
 	// git calls once.
-	refs = refsync.New(s, set.RemoteFor(s.Root), s.Actor)
+	y := refsync.New(s, set.RemoteFor(s.Root), s.Actor)
 	// "Me" includes the aliases a person recorded, so core/identity answers it
 	// rather than this package holding a second opinion about who someone is.
-	refs.IsMine = func(assignee string) bool {
+	y.IsMine = func(assignee string) bool {
 		return assignee != "" && coreidentity.IsMe(s.Root, assignee)
 	}
-	refs.Name = shownName
-	s.Recorder = refs
+	y.WhoIsMe = func() func(string) bool { return coreidentity.Matcher(s.Root) }
+	y.Name = name
+	s.Recorder = y
 	// And the same syncer supplies what the board can see without having a
 	// file for it, so list, next and show are never half a board.
-	s.Source = refs
-	openedStore = s
+	s.Source = y
+	return y
 }
 
 // fireHook calls the user's script for a move or a claim, for delivery that
@@ -162,6 +171,9 @@ func noRefReason(why error) string {
 	if errors.Is(why, gitref.ErrNoGit) {
 		return "git is not available on PATH, so nothing can be pushed to a ref"
 	}
+	if errors.Is(why, gitref.ErrOffline) {
+		return "the remote could not be reached"
+	}
 	// Everything a reader can act on is already in gitref's own sentence: the
 	// remote name that was looked for, the remotes this repository really has,
 	// and the git config line that settles it. So it is asked for by name —
@@ -204,6 +216,7 @@ var openedStore *ticket.Store
 // assigned to them.
 func afterCommand() {
 	flushRefs()
+	tellLostRaces(false)
 	maybeFetch(openedStore)
 	maybeSnapshot(openedStore)
 }
@@ -218,7 +231,13 @@ func maybeFetch(s *ticket.Store) {
 	if s == nil || refs.Usable() != nil {
 		return
 	}
-	refs.SpawnFetch(s.RepoStateDir(), s.Root, settings.Load().FetchInterval())
+	dir := refs.RepoState()
+	refs.SpawnFetch(dir, s.Root, settings.Load().FetchInterval())
+	// What this command wrote has just been tried; anybody else's command is
+	// the chance for what an earlier one could not send.
+	if !refs.Dirty() {
+		refs.SpawnResend(dir, s.Root)
+	}
 }
 
 // resolveID turns whatever the user typed — a full id, a prefix, or the
@@ -243,46 +262,125 @@ func resolveID(s *ticket.Store, arg string) string {
 //
 // It sends nothing, and touches no network, unless this process actually queued
 // something. A read command therefore stays entirely off the network, which is
-// what keeps 'jaira list' instant.
+// what keeps 'jaira list' instant; what is still waiting then goes out from a
+// detached fetch (maybeFetch).
+//
+// It sends what the other working trees of this clone could not send as well:
+// each has a queue of its own, and the tree a ticket was worked in may never
+// run a command again.
 func flushRefs() {
 	if !refs.Dirty() {
 		return
 	}
-	reports, err := refs.Flush()
+	reports, others, err := refs.FlushAll()
+	printReports(reports)
+	warnOtherTrees(others)
 	if err != nil {
 		warnRef(map[string]any{"error": err.Error()},
-			"jaira: warning: the ticket could not be sent to the remote: %v", err)
-		return
+			"jaira: warning: the ticket could not be sent to the remote: %v\n  it stays queued; %s", err, whenSent)
 	}
+}
+
+// warnOtherTrees says which other working trees of this clone could not send what
+// waits in them. This tree's own writes are not concerned, so no command fails
+// for it.
+func warnOtherTrees(err error) {
+	if err != nil {
+		warnRef(map[string]any{"error": err.Error()},
+			"jaira: warning: writes waiting in another worktree could not be sent: %v\n  what waits there stays queued; %s", err, whenSent)
+	}
+}
+
+// whenSent is the promise every line about an unsent write ends in.
+const whenSent = "it goes out with the next jaira command, from any worktree of this repository"
+
+// printReports says what a send left in the queue, on stderr. What the remote
+// refused is on file, and tellLostRaces says it.
+func printReports(reports []refsync.Report) {
+	var unsent []string
+	why := ""
 	for _, r := range reports {
 		key, name := refSubject(r.Kind, r.ID, r.File)
 		switch r.Outcome {
 		case outbox.Sent:
 			// The normal case says nothing. A line on every write would be
 			// noise on the one path every command takes.
-		case outbox.Rejected:
-			if r.Merged {
-				warnRef(map[string]any{key: r.ID, "outcome": "merged", "conflicts": r.Conflicts},
-					"jaira: %s: someone else wrote it first; your edit was merged into their version and goes out with the next send%s",
-					name, mergedClashes(r.Conflicts))
-				continue
-			}
-			line := "someone else wrote it first"
-			if r.Winner != nil {
-				line = r.Winner.Describe()
-			}
-			warnRef(map[string]any{key: r.ID, "outcome": "rejected", "winner": r.Winner},
-				"jaira: %s was not sent: %s\n  %s",
-				name, line, rejectedAdvice(r.Kind))
 		case outbox.Unsent:
-			warnRef(map[string]any{key: r.ID, "outcome": "unsent"},
-				"jaira: %s is written locally and waiting to be sent; it goes out with your next command",
-				name)
+			// One line for all of them, after the loop: the network is a
+			// property of the machine, not of the ticket.
+			unsent = append(unsent, name)
+			if errors.Is(r.Err, gitref.ErrOffline) {
+				why = "the remote was not reached; "
+			}
+			if g.jsonOut {
+				warnRef(map[string]any{key: r.ID, "outcome": "unsent"}, "")
+			}
 		case outbox.Failed:
 			warnRef(map[string]any{key: r.ID, "outcome": "failed", "error": errText(r.Err)},
-				"jaira: %s could not be sent: %v", name, r.Err)
+				"jaira: %s could not be sent: %v\n  it stays queued; %s", name, r.Err, whenSent)
 		}
 	}
+	if len(unsent) > 0 && !g.jsonOut {
+		warnRef(nil, "jaira: %swritten here and not sent yet: %s\n  %s",
+			why, strings.Join(unsent, ", "), whenSent)
+	}
+}
+
+// refGoneLine is what a fetch and a pull say when they lift the refusal of a
+// ticket somebody took off its ref.
+func refGoneLine(id string) string {
+	return ticket.Handle(id) + " was taken off its ref by somebody else; your file is unchanged, and the next write puts the ticket back"
+}
+
+// tellLostRaces prints the refused writes on file and then removes them, whoever
+// met them: this command, one in another tree, the board or a detached fetch. In
+// that order, and only when the printing succeeded: a command can die on its
+// output ('2>&1 | head -n 1'), and a line two commands tell is better than one
+// nobody has seen. Nothing else removes one, and this only what it printed.
+//
+// A --json command tells only what it met itself: the cockpit runs one on every
+// refresh and reads nothing but its stdout. all is for the two that end a refusal,
+// fetch and pull. They call it before they take the other version in, because
+// told after that the advice would have the write made twice.
+func tellLostRaces(all bool) {
+	// The background fetch itself has nobody to tell.
+	if openedStore == nil || refs.Usable() != nil || background {
+		return
+	}
+	lost := refs.LostRaces()
+	if g.jsonOut && !all {
+		lost = slices.DeleteFunc(lost, func(l refsync.LostRace) bool { return !refs.FiledHere(l) })
+	}
+	var errs []error
+	for _, l := range lost {
+		payload, text := lostLine(l.Report, openedStore)
+		errs = append(errs, warnRef(payload, "%s", text))
+	}
+	if errors.Join(errs...) == nil {
+		refs.Told(lost)
+	}
+}
+
+// lostLine is what is said about a refused write: the payload for --json and the
+// sentence with the next step. here is the board it is said on.
+func lostLine(r refsync.Report, here *ticket.Store) (payload map[string]any, text string) {
+	key, name := refSubject(r.Kind, r.ID, r.File)
+	if r.Merged {
+		return map[string]any{key: r.ID, "outcome": "merged", "conflicts": r.Conflicts},
+			fmt.Sprintf("jaira: %s: someone else wrote it first; your edit was merged into their version and goes out with the next send%s",
+				name, mergedClashes(r.Conflicts))
+	}
+	line := "someone else wrote it first"
+	if r.Winner != nil {
+		line = r.Winner.Describe()
+	} else if r.Kind == outbox.KindTicket {
+		line = "somebody else took the ticket off its ref"
+	}
+	payload = map[string]any{key: r.ID, "outcome": "rejected", "winner": r.Winner, "root": r.Root}
+	if r.Kept != "" {
+		payload["kept"] = r.Kept
+	}
+	return payload, fmt.Sprintf("jaira: %s was not sent: %s\n  %s", name, line, rejectedAdvice(r, here))
 }
 
 // refSubject names what an outbox report is about: the key an agent reading
@@ -325,8 +423,10 @@ func mergedClashes(cs []milestone.Conflict) string {
 // rejectedAdvice says what a lost race leaves behind, which differs by kind
 // because the two are reconciled in different places.
 //
-// A ticket's local file is left alone and both sides end up on the board, so
-// the conflict is visible and resolvable there. A milestone has no card and no
+// A ticket's local file is left alone until 'jaira fetch' puts the version that
+// won into it (refsync.TakeRefused), so the command repeated after that lands on
+// top of it. The fetch has to run in the tree that holds the file, which root
+// names when it is not here. A milestone has no card and no
 // lane: its refused write stays queued and refsync merges it into the version
 // that won, which flushRefs reports as merged. This advice is for one that was
 // not merged this time: it is merged at the next send, or nothing of it was
@@ -335,27 +435,44 @@ func mergedClashes(cs []milestone.Conflict) string {
 //
 // An epic is merged rather than lost (refsync.rebaseEpic), so it reaches this
 // line only when the merge could not be sent either; the merge stays queued.
-func rejectedAdvice(kind outbox.Kind) string {
-	switch kind {
+func rejectedAdvice(r refsync.Report, here *ticket.Store) string {
+	kept := ""
+	if r.Kept != "" {
+		kept = "\n  your version is kept in " + r.Kept
+	}
+	if r.Gone && r.Kept != "" {
+		return "the worktree it was made in is gone: run 'jaira fetch', then repeat here what their version lacks" + kept
+	}
+	switch r.Kind {
 	case outbox.KindMilestone:
 		return "the remote's version wins; your edit stays queued and is merged into it at the next send, unless there is nothing of it left to send"
 	case outbox.KindEpic:
 		return "your change is merged onto theirs and stays queued; it goes out with your next command"
 	}
-	return "your file is unchanged; the board shows both sides once the ref is fetched"
+	if r.Op == outbox.OpDelete {
+		// The file went with the command, so there is none a fetch could fill.
+		h := ticket.Handle(r.ID)
+		return "the ticket is still there, 'jaira show " + h + "' prints their version; to delete it all the same, take it first: 'jaira pull " + h + "', with --steal when it is somebody else's"
+	}
+	where := ""
+	if r.Root != "" && (&ticket.Store{Root: r.Root}).RealRoot() != here.RealRoot() {
+		where = " in " + r.Root
+	}
+	return "run 'jaira fetch'" + where + " to take their version into your file, then repeat your command" + kept
 }
 
 // warnRef writes to stderr in whichever shape the caller asked for. Never
 // stdout: a command's stdout is its result, and an agent parsing --json output
 // must not find a status line in the middle of it.
-func warnRef(payload map[string]any, format string, args ...any) {
+func warnRef(payload map[string]any, format string, args ...any) error {
 	if g.jsonOut {
 		if b, err := json.Marshal(payload); err == nil {
-			fmt.Fprintf(os.Stderr, "%s\n", b)
-			return
+			_, err = fmt.Fprintf(os.Stderr, "%s\n", b)
+			return err
 		}
 	}
-	fmt.Fprintf(os.Stderr, format+"\n", args...)
+	_, err := fmt.Fprintf(os.Stderr, format+"\n", args...)
+	return err
 }
 
 func errText(err error) string {

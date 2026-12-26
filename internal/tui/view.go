@@ -1057,8 +1057,8 @@ func stripChecklistSections(body string) string {
 		if strings.HasPrefix(trimmed, "#") {
 			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
 			skipping = false
-			for _, h := range append(append([]string{}, ticket.PlanHeadings()...), ticket.DoDHeadings()...) {
-				if strings.Contains(heading, h) {
+			for _, hs := range [][]string{ticket.PlanHeadings(), ticket.DoDHeadings(), ticket.AfterDoneHeadings()} {
+				if ticket.HeadingIn(heading, hs) {
 					skipping = true
 					break
 				}
@@ -1196,6 +1196,10 @@ func (m *Model) statusBar() string {
 		} else {
 			lines[i] = styMeta.Render(l)
 		}
+	}
+	if m.refused != "" {
+		// A line of its own: it stays until it is dealt with.
+		lines = append([]string{truncate(styWarn.Render("⚠ "+m.refused), m.width)}, lines...)
 	}
 	return strings.Join(lines, "\n")
 }
@@ -1540,6 +1544,7 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	}
 	renderChecklist(&b, "plan", t.PlanItems, width)
 	renderChecklist(&b, "done when", t.DoDItems, width)
+	renderChecklist(&b, "after done", t.AfterDoneItems, width)
 
 	renderBodySections(&b, dropLeadingTitle(stripChecklistSections(t.Body)), width)
 	return b.String()

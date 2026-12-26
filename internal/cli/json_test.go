@@ -153,5 +153,9 @@ func TestTicketJSONNamesTheNextLane(t *testing.T) {
 		if got := ticketJSON(tk, lanes)["next_lane"]; got != c.want {
 			t.Errorf("from %s: next_lane = %v, want %q", c.status, got, c.want)
 		}
+		ahead := ticketJSON(tk, lanes)["next_lanes"].([]string)
+		if ahead == nil || (len(ahead) > 0) != (c.want != "") || (len(ahead) > 0 && ahead[0] != c.want) {
+			t.Errorf("from %s: next_lanes = %#v, want it to start with %q and never be null", c.status, ahead, c.want)
+		}
 	}
 }

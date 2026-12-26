@@ -65,6 +65,7 @@ func decodeBefore(d *Doc, path string) (*Ticket, error) {
 	t.DoDItems = ParseDoDItems(t.Body)
 	t.PlanItems = ParsePlanItems(t.Body)
 	t.Options = ParseOptions(t.Body)
+	t.AfterDoneItems = ParseAfterDoneItems(t.Body)
 	t.ModelTier = str(FieldModelTier)
 	t.Question = str(FieldQuestion)
 	t.Mode = str(FieldMode)
