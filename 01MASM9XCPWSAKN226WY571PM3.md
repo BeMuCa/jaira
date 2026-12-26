@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:25:14Z
+updated-at: 2026-12-26T17:25:27Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-26T16:53:49Z
@@ -100,3 +100,4 @@ back-count: 1
 - **2026-12-26 17:25 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-26 17:25 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-26 17:25 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-26 17:25 · Berk** — waiting: bug hunt round 2 (agent) since 18:25
