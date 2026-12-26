@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:11:29Z
+updated-at: 2026-12-26T16:11:32Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -133,3 +133,4 @@ internal/tui/model.go wiederholt den Satz aus internal/cli/msg.go keyPublished; 
 - **2026-12-26 16:11 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:34 (lower) against core/people/people.go same - class: two different rules for 'the same name': the people list compares with EqualFold, the record of known keys and Slug with ToLower; names with s have a second spelling with U+017F (long s), which is equal for the first and new for the second; example: a hand-written line '<U+017F>ascha: <own key>' above sascha's line: Find(sascha) returns it, its key counts as the first one seen, and roster.keys(sascha), which Send encrypts to, gives only the stranger's key, with nothing unconfirmed. It lasts until a jaira write sorts the list again (then Find is right). ran: scratch test in core/inbox (Parse, roster, keys: 1 good key, the stranger's, 0 fresh)
 - **2026-12-26 16:11 · Sascha** — bughunt: change: internal/tui/inbox.go:241 chatSent - class: the sent text is taken out of the line only when nothing was typed after it; example: 'first' is on its way and the person types on, the line is 'first and more'; after 'sent' all of it stays, and the next enter sends 'first' a second time. Taking the sent text off the front would keep only what is new. read: TestTheChatKeepsItsPersonWhileTheListChanges expects exactly this line
 - **2026-12-26 16:11 · Sascha** — bughunt: change: internal/tui/inbox.go:236-250 chatSent - class: one status line, and the later case overwrites the earlier; example: this computer's key was published and the send then failed (error branch returns first), or the recipient has an unconfirmed key: the person is not told that their key went onto the people list; jaira msg prints it in both cases. read
+- **2026-12-26 16:11 · Sascha** — bughunt: change: core/inbox/box.go:397 badEntry - class: a row for many messages is named after the newest one, so it gets a new key when that one leaves the ref; example: 'one' and 'two' cannot be opened on a second computer and the row is acknowledged; 'two' is taken off the ref first: '1 message cannot be opened' comes back as news. The comment above it promises the opposite. ran: scratch test in core/inbox (0 entries after the ack, 1 after the last line was removed)
