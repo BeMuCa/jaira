@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T16:52:44Z
+updated-at: 2026-12-26T16:52:46Z
 updated-by: Berk
 ---
 
@@ -35,6 +35,9 @@ updated-by: Berk
 - [ ] jaira web fragt einen Nutzer ohne Namen dasselbe
 - [ ] Entschieden und notiert: alte Tickets werden umgeschrieben oder nur ueber den Alias unter dem neuen Namen gelesen
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+- [ ] Der Name gilt pro PC: er steht einmal in der globalen jaira-Ablage (~/.jaira) und gilt in jedem Repo auf diesem Rechner; ein zweites Repo fragt nicht noch einmal; Test
+- [ ] Auch die Einrichtung im Terminal (jaira init und was dort zum Einrichten gehoert) fragt nach dem Namen, nach denselben Regeln: nur mit Terminal, git-Name als Vorschlag, hoechstens einmal pro PC; Test
+- [ ] Der gewaehlte Name ist der, unter dem die Person im jaira-Chat und in jaira people steht; Test
 
 ## Options
 
