@@ -160,7 +160,7 @@ func Merge(base, ours, theirs []byte, lanes *lane.Set) (*Result, error) {
 					return nil, err
 				}
 			}
-		case key == ticket.FieldExternal:
+		case key == ticket.FieldExternal, isCollection(key, bd, od, td):
 			// Never interpreted, so never merged: whichever side changed it wins,
 			// and if both did it is a conflict the tool has no basis to resolve.
 			if err := mergeOpaque(key, bd, od, td, res); err != nil {
@@ -250,6 +250,15 @@ func unionKeys(bd, od, td *ticket.Doc) []string {
 	return out
 }
 
+// isCollection reports whether any side holds a list or a mapping under a key
+// no rule here knows.
+func isCollection(key string, docs ...*ticket.Doc) bool {
+	return slices.ContainsFunc(docs, func(d *ticket.Doc) bool {
+		_, _, err := d.Scalar(key)
+		return err != nil
+	})
+}
+
 func scalarOf(d *ticket.Doc, key string) string {
 	v, _, err := d.Scalar(key)
 	if err != nil {
@@ -309,9 +318,21 @@ func mergeList(key string, bd, od, td *ticket.Doc, res *Result) error {
 	t, _ := td.List(key)
 	b, _ := bd.List(key)
 
-	// Union, minus anything deliberately removed on exactly one side. A removal
-	// is only honoured when the other side did not also change the list, so a
-	// concurrent addition is never silently discarded.
+	// Changed on one side only: that side's list is the answer, removals
+	// included.
+	switch {
+	case equal(o, t), equal(t, b):
+		return nil
+	case equal(o, b):
+		if td.Entry(key) == "" {
+			return od.Remove(key)
+		}
+		return od.SetList(key, t)
+	}
+
+	// Changed on both: union, so a concurrent addition is never silently
+	// discarded. What only one side removed comes back with that, and is
+	// reported.
 	removedByUs := diff(b, o)
 	removedByThem := diff(b, t)
 
@@ -335,6 +356,12 @@ func mergeList(key string, bd, od, td *ticket.Doc, res *Result) error {
 		out = append(out, v)
 	}
 	sort.Strings(out)
+	for _, v := range append(removedByUs, removedByThem...) {
+		if set[v] {
+			res.Contested = append(res.Contested, key)
+			break
+		}
+	}
 
 	if equal(out, o) {
 		return nil

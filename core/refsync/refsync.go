@@ -1953,10 +1953,17 @@ type StaleError struct {
 	// Refused is set when the file is not old but lost a race: its last write
 	// was not sent because somebody else had written the ticket.
 	Refused bool
+	// Deleted is set when another working tree of this clone has deleted the
+	// ticket and the remote does not know yet.
+	Deleted bool
 }
 
 func (e *StaleError) Error() string {
 	h := ticket.Handle(e.ID)
+	if e.Deleted {
+		return fmt.Sprintf("%s: deleted in another worktree of this repository, which has not been sent yet; writing on would put it back\n"+
+			"  run 'jaira fetch' with the remote in reach first; the write after that puts it back, if that is what you want", h)
+	}
 	if e.Ref == nil {
 		return fmt.Sprintf("%s: the last write here was not sent, because somebody else had taken the ticket off its ref; writing on would put it back\n"+
 			"  run 'jaira fetch' first; the write after that puts it back, if that is what you want", h)
@@ -2091,8 +2098,13 @@ func (y *Syncer) CheckFresh(t *ticket.Ticket) error {
 		return err
 	}
 	lease := l.Confirmed
-	if e, ok := y.Box.Pending(t.ID); ok {
+	e, waits := y.Box.Pending(t.ID)
+	if waits {
 		lease = e.Lease
+	}
+	// This tree's own deletion is known here, another one's is not.
+	if own := waits && e.Op == outbox.OpDelete; !own && l.Tip != "" && y.Repo.IsDeletion(l.Tip) {
+		return &StaleError{ID: t.ID, File: t, Deleted: true}
 	}
 	refused := y.Box.Refused(t.ID) != "" || t.Doc() != nil && y.ofLostChain(l, t.Doc().Bytes())
 	// Refused with no ref: what won was taking the ticket off. A fetch says so
@@ -2675,9 +2687,15 @@ func (y *Syncer) Ahead(files []*ticket.Ticket) map[string]*ticket.Ticket {
 	if y == nil || y.Usable() != nil || len(files) == 0 {
 		return nil
 	}
-	hashes, local, err := y.Repo.NewestHashes()
+	refs, err := y.Repo.States()
 	if err != nil {
 		return nil
+	}
+	hashes := map[string]string{}
+	for id, l := range refs {
+		if sha := l.Newest(); sha != "" {
+			hashes[id] = sha
+		}
 	}
 	y.extraMu.Lock()
 	defer y.extraMu.Unlock()
@@ -2695,13 +2713,18 @@ func (y *Syncer) Ahead(files []*ticket.Ticket) map[string]*ticket.Ticket {
 	}
 	out := map[string]*ticket.Ticket{}
 	for _, f := range files {
-		if e, ok := y.extraCache[f.ID]; ok && e.hash == hashes[f.ID] && y.isStale(f, e.t, e.content) {
+		e, ok := y.extraCache[f.ID]
+		if !ok || e.t == nil || e.hash != hashes[f.ID] {
+			continue
+		}
+		l := refs[f.ID]
+		if y.isStale(f, e.t, e.content) || f.Doc() != nil && y.ofLostChain(l, f.Doc().Bytes()) {
 			// A write still queued here is not behind: pull refuses it
 			// (ErrUnsent) and the next send settles it, so the card keeps
 			// the file and its unsent mark rather than asking for a pull
 			// that will not happen. With a local ref the write is part of
 			// what the ref says, and another tree may have written on.
-			if _, pending := y.Pending(f.ID); pending && !local[f.ID] {
+			if _, pending := y.Pending(f.ID); pending && l.Tip == "" {
 				continue
 			}
 			out[f.ID] = e.t.Clone()

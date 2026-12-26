@@ -393,3 +393,154 @@ func TestALocalRefWhoseTicketIsGoneFromTheRemote(t *testing.T) {
 		}
 	})
 }
+
+// A deletion that waits is the newest state: no other tree writes over it
+// unasked, and it is what the remote gets.
+func TestADeletionThatWaitsIsNotWrittenOver(t *testing.T) {
+	main, wt, id, remote := twoTrees(t)
+	online := goOffline(t, wt, remote)
+	if _, err := wt.store.Delete(id); err != nil {
+		t.Fatal(err)
+	}
+	_, err := main.store.Mutate(id, func(tk *ticket.Ticket) error { return tk.Doc().SetScalar(ticket.FieldGoal, "over it") })
+	if !errors.Is(err, ticket.ErrStale) || !strings.Contains(err.Error(), "deleted in another worktree") {
+		t.Fatalf("want the write refused, got %v", err)
+	}
+	online()
+	flushSent(t, wt)
+	if refs := run(t, remote, "git", "for-each-ref", gitref.Prefix); strings.Contains(refs, id) {
+		t.Errorf("still on the remote:\n%s", refs)
+	}
+	setGoal(t, main, id, "wanted after all")
+	flushSent(t, main)
+	if !strings.Contains(onRemote(t, remote, id), "wanted after all") {
+		t.Error("the write after that does not put it back")
+	}
+}
+
+// An older jaira queues a deletion without the local ref. The state this tree
+// had goes with it; one another tree wrote on top stays and is told.
+func TestADeletionAnOlderBuildQueued(t *testing.T) {
+	for _, other := range []bool{false, true} {
+		main, wt, id, remote := twoTrees(t)
+		setGoal(t, wt, id, "unsent")
+		if other {
+			if _, err := main.syncer.Pull(id, false); err != nil {
+				t.Fatal(err)
+			}
+			setGoal(t, main, id, "main's")
+			if err := main.syncer.Box.Drop(id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := wt.syncer.Box.Queue(id, outbox.OpDelete, nil, local(t, wt, id).Confirmed, "bob"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := wt.syncer.Flush(); err != nil {
+			t.Fatal(err)
+		}
+		if refs := run(t, remote, "git", "for-each-ref", gitref.Prefix); strings.Contains(refs, id) {
+			t.Errorf("other %v: still on the remote:\n%s", other, refs)
+		}
+		if l := local(t, wt, id); (l.Tip != "") != other {
+			t.Errorf("other %v: local state %+v", other, l)
+		}
+		gone, err := main.syncer.Departed()
+		if told := len(gone) == 1 && gone[0].Unsent; err != nil || told != other {
+			t.Errorf("other %v: told %+v, %v", other, gone, err)
+		}
+	}
+}
+
+// Dropped means dropped, whichever tree has the write in its queue.
+func TestADroppedTicketIsNotSentLater(t *testing.T) {
+	main, wt, _, remote := twoTrees(t)
+	online := goOffline(t, wt, remote)
+	id := create(t, wt, "made offline")
+	if _, err := wt.syncer.Flush(); err != nil { // as every command ends
+		t.Fatal(err)
+	}
+	if err := (&snapshot.Runner{Repo: main.syncer.Repo}).Drop(id); err != nil {
+		t.Fatal(err)
+	}
+	if err := main.syncer.DropUnsent(id); err != nil {
+		t.Fatal(err)
+	}
+	online()
+	for _, s := range []side{main, wt} {
+		if _, _, err := s.syncer.FlushAll(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if refs := run(t, remote, "git", "for-each-ref", gitref.Prefix); strings.Contains(refs, id) {
+		t.Errorf("it came to the remote:\n%s", refs)
+	}
+	if wt.syncer.Waiting() {
+		t.Error("something still waits")
+	}
+}
+
+// The board of a tree that took over a state before it lost shows what won.
+func TestAStateThatLostIsShownNowhere(t *testing.T) {
+	main, wt, id, remote := twoTrees(t)
+	setLane(t, wt, id, "in-progress")
+	if _, err := main.syncer.Pull(id, false); err != nil {
+		t.Fatal(err)
+	}
+	elsewhereSets(t, remote, id, map[string]string{ticket.FieldStatus: "blocked"})
+	if got, err := wt.syncer.Flush(); err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
+		t.Fatalf("want one refusal, got %+v, %v", got, err)
+	}
+	for name, s := range map[string]side{"main": main, "wt": wt} {
+		if tk := onBoard(t, s, id); tk.Status != "blocked" {
+			t.Errorf("%s shows %s", name, tk.Status)
+		}
+	}
+}
+
+// The filed file is what lands in the branch: it gets what the send merged, also
+// when another tree sent it.
+func TestAFiledTicketTakesWhatWasMerged(t *testing.T) {
+	for _, byOther := range []bool{false, true} {
+		main, wt, id, remote := twoTrees(t)
+		filed, err := wt.store.Logbook(id, "bob-20261226")
+		if err != nil {
+			t.Fatal(err)
+		}
+		elsewhereSets(t, remote, id, map[string]string{ticket.FieldContext: "ada's context"})
+		if byOther {
+			if _, err := main.syncer.Pull(id, false); err != nil {
+				t.Fatal(err)
+			}
+			setGoal(t, main, id, "main's goal")
+			flushSent(t, main)
+		}
+		flushSent(t, wt)
+		b, err := os.ReadFile(filed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if now := onRemote(t, remote, id); !strings.Contains(string(b), "ada's context") || string(b) != now {
+			t.Errorf("by other %v: filed:\n%s\non the remote:\n%s", byOther, b, now)
+		}
+	}
+}
+
+// A removal is a change like any other, on either side of the merge.
+func TestARemovedTagStaysRemoved(t *testing.T) {
+	_, wt, id, remote := twoTrees(t)
+	tags := func(v ...string) {
+		t.Helper()
+		if _, err := wt.store.Mutate(id, func(tk *ticket.Ticket) error { return tk.Doc().SetList(ticket.FieldTags, v) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tags("right", "wrong")
+	flushSent(t, wt)
+	tags("right")
+	elsewhereSets(t, remote, id, map[string]string{ticket.FieldContext: "ada's context"})
+	flushSent(t, wt)
+	if now := onRemote(t, remote, id); strings.Contains(now, "wrong") || !strings.Contains(now, "ada's context") {
+		t.Errorf("one of the two changes is gone:\n%s", now)
+	}
+}

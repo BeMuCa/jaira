@@ -2,6 +2,7 @@ package refsync
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"maps"
@@ -189,9 +190,15 @@ func mergeApart(root string, base, ours, theirs []byte) ([]byte, error) {
 // the state that was merged. Any other file is behind the ref now, and the next
 // write says so. The caller holds the ticket's lock.
 func (y *Syncer) takeMerged(id string, ours, merged []byte) error {
-	path, ok := y.localPath(id)
-	if !ok || bytes.Equal(ours, merged) {
+	if y.Store == nil || bytes.Equal(ours, merged) {
 		return nil
+	}
+	path, onBoard := y.localPath(id)
+	if !onBoard {
+		// Filed away: there is no next write, and this file is what lands.
+		if path = y.Store.FiledAwayIDs()[id]; path == "" {
+			return nil
+		}
 	}
 	have, err := os.ReadFile(path)
 	if err != nil || !sameText(have, ours) {
@@ -201,7 +208,10 @@ func (y *Syncer) takeMerged(id string, ours, merged []byte) error {
 	if !ok {
 		return nil
 	}
-	dst := filepath.Join(filepath.Dir(path), ticket.Filename(id, t.Title))
+	dst := path
+	if onBoard {
+		dst = filepath.Join(filepath.Dir(path), ticket.Filename(id, t.Title))
+	}
 	if err := ticket.WriteAtomic(dst, merged); err != nil {
 		return err
 	}
@@ -211,6 +221,27 @@ func (y *Syncer) takeMerged(id string, ours, merged []byte) error {
 		}
 	}
 	return y.Box.Hold(id, merged)
+}
+
+// takeSent brings a filed file here up to what was sent of its write, which
+// another tree's send may have merged.
+func (y *Syncer) takeSent(id, sha string, content []byte) error {
+	if y.Store == nil {
+		return nil
+	}
+	if _, onBoard := y.localPath(id); onBoard {
+		return nil
+	}
+	sent, err := y.Repo.ReadAt(id, sha)
+	if err != nil || bytes.Equal(sent, content) {
+		return err
+	}
+	unlock, err := y.lockTicket(id)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return y.takeMerged(id, content, sent)
 }
 
 // lockTicket is the lock every write of a ticket here is made under, for a tree
@@ -235,9 +266,24 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 	if l.Tip == "" {
 		// Another tree of this clone may have sent it with a write of its own.
 		if op == outbox.OpWrite && s.Repo.HadAt(l.Confirmed, content) {
-			return l.Confirmed, true, nil
+			return l.Confirmed, true, s.y.takeSent(id, l.Confirmed, content)
 		}
 		return "", false, nil
+	}
+	if op == outbox.OpDelete && !s.Repo.IsDeletion(l.Tip) {
+		// Queued by an older jaira, or another tree wrote in the same moment.
+		// Only a state this tree had is deleted with it; any other one stays
+		// here, and Departed says so.
+		tip, err := s.Repo.ReadAt(id, l.Tip)
+		if err != nil || !s.y.Box.Held(id, tip) {
+			return "", false, nil
+		}
+		if err := s.y.writeLocal(id, nil, l, false); err != nil {
+			return "", true, err
+		}
+		if l, err = s.Repo.Local(id); err != nil || !s.Repo.IsDeletion(l.Tip) {
+			return "", false, err
+		}
 	}
 	if op == outbox.OpWrite && !s.Repo.HadAt(l.Tip, content) {
 		// An older jaira in this tree may have written on from the state here.
@@ -264,6 +310,8 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 		if err := s.Repo.RefuseLocal(id, l); err != nil {
 			return "", true, err
 		}
+	case err == nil && op == outbox.OpWrite && sha != "":
+		return sha, true, s.y.takeSent(id, sha, content)
 	case !errors.Is(err, ErrGone):
 		return sha, true, err
 	}
@@ -323,20 +371,38 @@ func (y *Syncer) sendOrphans() ([]Report, error) {
 // queued reports whether any working tree of this clone has an outbox entry for
 // the ticket.
 func (y *Syncer) queued(id string) bool {
-	if _, ok := y.Box.Pending(id); ok {
-		return true
-	}
+	return slices.ContainsFunc(y.waitingTrees(), func(o *Syncer) bool {
+		_, ok := o.Box.Pending(id)
+		return ok
+	})
+}
+
+// waitingTrees is this working tree and every other one of the clone with a
+// write that has not been sent.
+func (y *Syncer) waitingTrees() []*Syncer {
+	out := []*Syncer{y}
 	marks, _ := os.ReadDir(y.waitingDir())
 	for _, m := range marks {
-		root, err := os.ReadFile(filepath.Join(y.waitingDir(), m.Name()))
-		if err != nil {
-			continue
-		}
-		if _, ok := y.inTree(string(bytes.TrimSpace(root))).Box.Pending(id); ok {
-			return true
+		if root, err := os.ReadFile(filepath.Join(y.waitingDir(), m.Name())); err == nil {
+			out = append(out, y.inTree(string(bytes.TrimSpace(root))))
 		}
 	}
-	return false
+	return out
+}
+
+// DropUnsent takes a ticket's write off the queue of every working tree of this
+// clone, for a ticket that has just been dropped: sent later, it would put the
+// ticket back.
+func (y *Syncer) DropUnsent(id string) error {
+	if y == nil || y.Usable() != nil {
+		return nil
+	}
+	var errs []error
+	for _, o := range y.waitingTrees() {
+		errs = append(errs, o.Box.Drop(id))
+		o.noteWaiting()
+	}
+	return errors.Join(errs...)
 }
 
 // settleLocal sends what waits here for one ticket, before a write that goes
@@ -388,6 +454,26 @@ func (y *Syncer) Unsent() []string {
 // ofLostChain reports whether a file is of a chain that lost to somebody else's
 // write. The tree that wrote it has a mark of its own (outbox.Refuse); this
 // finds the file in any other tree that took the state over before it lost.
+// The answer is cached: a board asks it every two seconds.
 func (y *Syncer) ofLostChain(l gitref.Local, file []byte) bool {
-	return l.Refused != "" && y.Repo.HadAt(l.Refused, toLF(file)) && !y.Repo.HadAt(l.Newest(), toLF(file))
+	if l.Refused == "" {
+		return false
+	}
+	lf := toLF(file)
+	sum := sha256.Sum256(lf)
+	key := "lost " + l.Refused + l.Newest() + string(sum[:])
+	y.hadMu.Lock()
+	v, ok := y.hadCache[key]
+	y.hadMu.Unlock()
+	if ok {
+		return v
+	}
+	v = y.Repo.HadAt(l.Refused, lf) && !y.Repo.HadAt(l.Newest(), lf)
+	y.hadMu.Lock()
+	defer y.hadMu.Unlock()
+	if y.hadCache == nil {
+		y.hadCache = map[string]bool{}
+	}
+	y.hadCache[key] = v
+	return v
 }

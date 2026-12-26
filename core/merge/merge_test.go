@@ -297,3 +297,43 @@ func TestAnEmptyBaseIsAnAbsentAncestorNotABrokenFile(t *testing.T) {
 		t.Errorf("the conflict is not on goal: %+v", res.Conflicts)
 	}
 }
+
+// A value one side took out stays out when the other side did not touch the
+// list, whichever side it was; taken out here and added to there, it comes back
+// with the union and is named.
+func TestAValueTakenOutOfAList(t *testing.T) {
+	const at = "2026-08-11T10:00:00Z"
+	full := doc("todo", "berk", "g", at, []string{"01AAA", "01BBB"}, []string{"c1"})
+	less := doc("todo", "berk", "g", at, []string{"01BBB"}, nil)
+	goal := doc("todo", "berk", "other", at, []string{"01AAA", "01BBB"}, []string{"c1"})
+	more := doc("todo", "berk", "g", at, []string{"01AAA", "01BBB", "01CCC"}, []string{"c1"})
+	for name, sides := range map[string][2]string{"ours": {less, goal}, "theirs": {goal, less}} {
+		r := mergeStr(t, full, sides[0], sides[1])
+		got := string(r.Merged)
+		if strings.Contains(got, "01AAA") || strings.Contains(got, "c1") || !strings.Contains(got, "01BBB") || !strings.Contains(got, "goal: other") {
+			t.Errorf("%s: the removal or the goal is gone:\n%s", name, got)
+		}
+		if len(r.Contested) != 0 {
+			t.Errorf("%s: contested: %v", name, r.Contested)
+		}
+	}
+	for name, sides := range map[string][2]string{"ours": {less, more}, "theirs": {more, less}} {
+		r := mergeStr(t, full, sides[0], sides[1])
+		if !strings.Contains(string(r.Merged), "01CCC") || len(r.Contested) != 1 || r.Contested[0] != "blocked-by" {
+			t.Errorf("%s: want the addition in and blocked-by named, got %v:\n%s", name, r.Contested, r.Merged)
+		}
+	}
+}
+
+// A list under a key jaira does not know is somebody's change as well.
+func TestAnUnknownListIsNotDropped(t *testing.T) {
+	const at = "2026-08-11T10:00:00Z"
+	base := doc("todo", "berk", "g", at, nil, nil)
+	with := func(v string) string { return strings.Replace(base, "goal: g\n", "goal: g\nmine: ["+v+"]\n", 1) }
+	if r := mergeStr(t, base, base, with("a")); !strings.Contains(string(r.Merged), "mine: [a]") {
+		t.Errorf("their list is gone:\n%s", r.Merged)
+	}
+	if r := mergeStr(t, with("a"), with("b"), with("c")); r.Clean() {
+		t.Errorf("two different lists merged without a word:\n%s", r.Merged)
+	}
+}
