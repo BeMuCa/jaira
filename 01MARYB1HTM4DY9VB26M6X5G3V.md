@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:02:40Z
+updated-at: 2026-12-26T14:02:44Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2497230
@@ -54,7 +54,7 @@ executed-by: opus-5-6 medium
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 - [x] Tagesmarke in core/release: HintToday(dir, now), O_EXCL-Datei je Datum, aeltere Marken weg; Tests
-- [ ] nudgeIfStale: Hinweis nur nach gewonnener Marke im RepoStateDir, still bei --json und --dry-run
+- [x] nudgeIfStale: Hinweis nur nach gewonnener Marke im RepoStateDir, still bei --json und --dry-run
 - [ ] Tests ueber zwei echte Worktrees: einmal am Tag, naechster Tag, Lanes-Nachziehen je Baum
 - [ ] README-Abschnitt 'Bringing a board up to date' und Release-Notiz
 
