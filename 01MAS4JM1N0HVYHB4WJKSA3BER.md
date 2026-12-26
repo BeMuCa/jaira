@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:25:53Z
+updated-at: 2026-12-26T16:26:38Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -42,7 +42,7 @@ back-by: lane
 back-count: 2
 review-gaps: "Entfernt: keyWords, zweite Aufzaehlung der Arten, ackMatching, die Namens-Zuordnung in known-keys (knownAs, remember, confirm). Gelassen: sonst nichts Doppeltes oder Ungenutztes im Delta."
 test-verdict: "pass: betroffene Tests gruen (inbox 66, refsync 139, cli 31, tui 30, gitref, people, wintrap, release, role; RC=0), DoD 1-11 am Baum geprueft. Echtes Binary: Senden/Lesen/Suchen, kein Klartext auf dem Remote, Ablehnungen 3/3/2/3 ohne Ref-Bewegung, zwei Sender zugleich im selben Klon kommen beide an, gefaelschte Zeile ohne Text. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
-hunt-verdict: "fail: bughunt done at 8ab7ad94e, 7 change (3 blocker: dieselbe Klasse, known-keys raet, wer dieselbe Person ist)"
+hunt-verdict: "fail: bughunt done at b81fb047f, 3 change (1 blocker: people trust bestaetigt stillschweigend alle Namen der Zeile)"
 ---
 
 # jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref
