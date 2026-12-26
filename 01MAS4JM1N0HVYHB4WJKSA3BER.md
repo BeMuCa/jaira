@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T16:35:31Z
+updated-at: 2026-12-26T16:35:36Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -41,7 +41,7 @@ back-from: testing
 back-by: lane
 back-count: 3
 review-gaps: "Entfernt: keyWords, zweite Aufzaehlung der Arten, ackMatching, die geratene Personen-Zuordnung in known-keys. Gelassen: sonst nichts Doppeltes oder Ungenutztes gefunden; Fetch-Wiederholung und LC_ALL=C in gitref gelten fuer alle Refs."
-test-verdict: "pass: betroffene Tests gruen (inbox 66, refsync 139, cli 31, tui 30, gitref, people, wintrap, release, role; RC=0), DoD 1-11 am Baum geprueft. Echtes Binary: Senden/Lesen/Suchen, kein Klartext auf dem Remote, Ablehnungen 3/3/2/3 ohne Ref-Bewegung, zwei Sender zugleich im selben Klon kommen beide an, gefaelschte Zeile ohne Text. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
+test-verdict: "pass: betroffene Tests gruen auf dem mit master gemischten Stand (inbox 68, refsync 139, cli 31, tui 30, gitref, people, wintrap, release, role; RC=0), DoD 1-11 und 13 am Baum geprueft. Echte Binaries: Senden/Lesen/Suchen, kein Klartext auf dem Remote, Ablehnungen 3/3/2/3, zwei Sender zugleich, und gemischt mit 0.7.2 in beide Richtungen ohne Absturz und Verlust. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
 hunt-verdict: "fail: bughunt done at b81fb047f, 3 change (1 blocker: people trust bestaetigt stillschweigend alle Namen der Zeile)"
 ---
 
