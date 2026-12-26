@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T13:43:56Z
+updated-at: 2026-12-26T13:44:00Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2497230
@@ -49,6 +49,7 @@ claimed-at: 2026-12-26T13:41:40Z
 - [ ] Tagesmarke in core/release: HintToday(dir, now), O_EXCL-Datei je Datum, aeltere Marken weg; Tests
 - [ ] nudgeIfStale: Hinweis nur nach gewonnener Marke im RepoStateDir, still bei --json und --dry-run
 - [ ] Tests ueber zwei echte Worktrees: einmal am Tag, naechster Tag, Lanes-Nachziehen je Baum
+- [ ] README-Abschnitt 'Bringing a board up to date' und Release-Notiz
 
 ## Progress
 - **2026-12-26 13:41 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1756451.sock
