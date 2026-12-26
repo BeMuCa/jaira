@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -74,7 +75,7 @@ func TestBuiltinsAreTheShippedRoles(t *testing.T) {
 var roleFiles = map[string][]string{
 	// run-lane.sh is what the dispatcher starts in the background to wait out
 	// a lane.
-	"jaira-dispatcher": {"scripts/spawn.sh", "scripts/run-lane.sh"},
+	"jaira-dispatcher": {"scripts/spawn.sh", "scripts/run-lane.sh", "scripts/server.sh", "scripts/person-lane.sh"},
 	// pr-round.sh answers one round of review comments when the board lets an
 	// agent open the pull request (JG3REW); pre-push-scan.sh looks for what
 	// must not leave the machine before every push (AX8K02).
@@ -1844,24 +1845,41 @@ func TestSpawnOffsetLock(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A spawn.sh killed inside the lock leaves nothing held: its checkout
-	// hook still runs for 5 seconds, yet the next spawn does not wait for it.
-	if err := os.WriteFile(hook, []byte("#!/bin/sh\nsleep 5\n"), 0o755); err != nil {
+	// A spawn.sh killed inside the lock leaves nothing held: its checkout hook
+	// still runs, yet the next spawn does not wait for it. The hook marks that it
+	// started and runs until the test releases it, or a minute has passed.
+	//
+	// The kill waits for that mark, not for the worktree's directory. spawn.sh
+	// makes the directory right before it forks for 'git worktree add', and on
+	// Windows a child whose parent dies in the middle of a fork waits 300 seconds
+	// for it (FORK_WAIT_TIMEOUT in Cygwin's fork.cc, which Git Bash is built on),
+	// with the lock's fd 9 still open: the next spawn then waited 5 minutes.
+	marks := filepath.ToSlash(t.TempDir())
+	started, release, ended := marks+"/started", marks+"/release", marks+"/ended"
+	if err := os.WriteFile(hook, []byte(`#!/bin/sh
+: > '`+started+`'
+i=0
+while [ ! -e '`+release+`' ] && [ $i -lt 60 ]; do sleep 1; i=$((i+1)); done
+: > '`+ended+`'
+`), 0o755); err != nil {
 		t.Fatal(err)
+	}
+	waitFor := func(mark, what string) {
+		t.Helper()
+		for deadline := time.Now().Add(90 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+			if _, err := os.Stat(mark); err == nil {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatal(what)
+			}
+		}
 	}
 	killed := r.spawnCmd("twb0r6")
 	if err := killed.Start(); err != nil {
 		t.Fatal(err)
 	}
-	for deadline := time.Now().Add(10 * time.Second); ; {
-		if _, err := os.Stat(filepath.Join(r.base, ".worktrees", "repo-twb0r6")); err == nil {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("spawn.sh twb0r6 never got as far as making its worktree")
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
+	waitFor(started, "spawn.sh twb0r6 never got as far as its checkout hook")
 	if err := killed.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
@@ -1869,13 +1887,19 @@ func TestSpawnOffsetLock(t *testing.T) {
 	if err := os.Remove(hook); err != nil {
 		t.Fatal(err)
 	}
-	start := time.Now()
-	if out, err := r.spawnCmd("e8x8ye").CombinedOutput(); err != nil {
+	out, err := r.spawnCmd("e8x8ye").CombinedOutput()
+	_, hookEnded := os.Stat(ended)
+	if err := os.WriteFile(release, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err != nil {
 		t.Fatalf("spawn.sh after a killed one: %v\n%s", err, out)
 	}
-	if d := time.Since(start); d > 3*time.Second {
-		t.Errorf("spawn.sh waited %v after a killed spawn.sh: the lock outlived it", d)
+	if hookEnded == nil {
+		t.Error("spawn.sh waited for the checkout hook of a killed spawn.sh: the lock outlived it")
 	}
+	// Nothing of the killed spawn may still run when the test's directories go.
+	waitFor(ended, "the checkout hook of the killed spawn.sh never ended")
 
 	// A directory sits where the lock file goes: it can never be opened, so
 	// spawn.sh stops at once instead of waiting.
@@ -1885,8 +1909,8 @@ func TestSpawnOffsetLock(t *testing.T) {
 	if err := os.Mkdir(lock, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	start = time.Now()
-	out, err := r.spawnCmd("k2x2yk").CombinedOutput()
+	start := time.Now()
+	out, err = r.spawnCmd("k2x2yk").CombinedOutput()
 	if err == nil {
 		t.Fatalf("spawn.sh ran although its lock cannot be made:\n%s", out)
 	}
@@ -2157,6 +2181,102 @@ func TestThirdSendBackGoesToTheTeamleadFirst(t *testing.T) {
 			"`jaira set <id> back-count=0` beside the decision note",
 			"`--force` does not reset the count",
 			"started by the person directly — still moves the",
+		},
+	} {
+		b, err := File(role, skillFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range want {
+			if !strings.Contains(string(b), w) {
+				t.Errorf("%s does not say %q", role, w)
+			}
+		}
+	}
+}
+
+// The third send-back is decided by whoever carries the ticket, once, and only
+// where the product and a person's criteria stay as they are. The worker holds
+// the rule; the dispatcher, the teamlead and the in-progress lane name the same
+// mark, reset and three reasons to ask, or one of them waits for an answer the
+// other no longer gives.
+func TestThirdSendBackRuleReadsTheSameEverywhere(t *testing.T) {
+	flat := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	texts := map[string]string{}
+	for _, role := range []string{"jaira-worker", "jaira-dispatcher", "jaira-teamlead"} {
+		b, err := File(role, skillFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		texts[role] = flat(string(b))
+	}
+	for role, s := range texts {
+		for _, w := range []string{
+			"once per ticket",
+			"decision (worker <",
+			"back-count=0",
+			"standard answer",
+			"correction changes what the product does",
+			"criterion a person decided would go or get weaker",
+		} {
+			if !strings.Contains(strings.ToLower(s), w) {
+				t.Errorf("%s does not say %q", role, w)
+			}
+		}
+	}
+	for _, w := range []string{
+		"## The third send-back",
+		"Which symlinks stay allowed?",
+		"the export keeps the old column names",
+		"Never strike or reword such an item yourself",
+		"when the ticket does not say where it came from",
+	} {
+		if !strings.Contains(texts["jaira-worker"], w) {
+			t.Errorf("jaira-worker does not say %q", w)
+		}
+	}
+	// The last two: "How you ask" sends questions up, and names the exception
+	// both times, or it contradicts the rule further down.
+	for _, w := range []string{
+		`"The third send-back"`,
+		"except a third send-back you may decide yourself",
+		"a third send-back you may not decide yourself",
+	} {
+		if !strings.Contains(texts["jaira-dispatcher"], w) {
+			t.Errorf("jaira-dispatcher does not say %q", w)
+		}
+	}
+	lanes, err := lane.Builtins()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range lanes {
+		if l.ID == "in-progress" && !strings.Contains(flat(l.Prompt), `"The third send-back" in that role`) {
+			t.Error("the in-progress lane stops the worker without pointing at its rule")
+		}
+	}
+}
+
+// A worker on another machine has no parent it can reach: its prompt says that
+// the ticket stands in for one, and the teamlead's says when to start one
+// there and how to answer it.
+func TestRolesCarryAWorkerOnAnotherMachine(t *testing.T) {
+	for role, want := range map[string][]string{
+		"jaira-worker": {
+			"**Started with `--parent ticket`**",
+			"`jaira set <id> question=",
+			"**Push after every commit**",
+			"close-tab.sh --parent ticket",
+		},
+		"jaira-teamlead": {
+			"1. The person said where: there.",
+			"2. `server.refused` is not empty, or the start says `no room`: here.",
+			"3. The ticket needs a screen, Windows, a live cockpit",
+			"4. This computer is overloaded, or the work runs through the night",
+			"5. Otherwise: here.",
+			"Tell the person in one line where and why",
+			"server.sh watch",
+			"server.sh answer <ticket-id>",
 		},
 	} {
 		b, err := File(role, skillFile)

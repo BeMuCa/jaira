@@ -146,7 +146,7 @@ func TestOverflowNeverPicksTheJustMovedTicket(t *testing.T) {
 
 func TestTrimLaneFilesTheOverflowAndRestoreBringsItBack(t *testing.T) {
 	s, ts := trimStore(t, 11)
-	trimmed, err := s.TrimLane("done", 10, "bc-20260903", "")
+	trimmed, _, err := s.TrimLane("done", 10, "bc-20260903", "")
 	if err != nil {
 		t.Fatalf("TrimLane: %v", err)
 	}
@@ -197,7 +197,7 @@ func TestFileLaneSkipsWhatItCannotFileAndFilesTheRest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out, err := s.FileLane("done", "bc-20260904", nil)
+	out, _, err := s.FileLane("done", "bc-20260904", nil)
 	if err == nil {
 		t.Fatal("a sweep with a broken ticket and a collision reported no problem")
 	}
@@ -241,7 +241,7 @@ func TestFileLaneLeavesRefOnlyTicketsWhereTheyAre(t *testing.T) {
 		UpdatedAt: stamp,
 	}}}
 
-	out, err := s.FileLane("done", "bc-20260904", nil)
+	out, _, err := s.FileLane("done", "bc-20260904", nil)
 	if err != nil {
 		t.Fatalf("a ref-only ticket in the lane made the cut report a problem: %v", err)
 	}

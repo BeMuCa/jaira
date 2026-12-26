@@ -60,7 +60,9 @@ Write four things, in this order:
      the ticket's `blocker_rule` names (this lane's payload; by default a
      wrong result, data loss, a crash, a security hole) — whether it was
      written here or came along with copied or moved code. Nothing else is a
-     blocker.
+     blocker. Under `tests: affected` in the payload an open item that asks
+     for the whole suite is none either: it waits for the run before the last
+     ticket is accepted.
    - `note: edge:` — a real gap in this change that one short round closes:
      a missing guard, a test of the neighbouring case, a simpler form. Name
      the class and the fix in the line, so whoever carries the ticket can
@@ -84,6 +86,15 @@ Write four things, in this order:
    prompt). A review marks fix-now only when the ticket's notes carry no
    earlier `review: fix-now:` line; after one, every review — delta or full —
    writes plain notes, so the round for fix-now happens at most once.
+
+   The bug hunt and the testing lane leave small edges as notes and send
+   nothing back for them. Once you have your own findings, list those notes:
+
+       jaira show <handle> | grep -E -- "— (bughunt: change:|testing: note: edge:)"
+
+   One the code still has is a line of yours like any other, marked by the
+   rule above: `note: edge: fix-now:` when a few lines close it, and only in
+   the one round that may mark fix-now. One that is fixed gets no line.
 
    If you found nothing, write `none` explicitly — an empty field means nobody
    looked, and "none" is you saying you looked and found nothing.
@@ -124,6 +135,11 @@ Write four things, in this order:
 
        jaira set <handle> review-check="1. cd <worktree> && go run ./cmd/app  2. open /export and pick a 40MB range  3. the download starts within a second instead of hanging"
 
+   Write a path relative to the repository, starting with `~/` outside quotes,
+   or as `"$HOME/a b.md"` inside double quotes. The ticket is public, and
+   `/home/<name>/...` puts a person's name on it: jaira refuses your home
+   directory in this field.
+
    Every definition-of-done item that starts with `seen by a person:` is a
    step of this flow, with what to look at and where. Such an item is the
    person's to tick, at acceptance: it stays open here and is no blocker for
@@ -148,6 +164,28 @@ read whole. A diff that touches locking or a parser (file locks, reading a
 file format, parsing command output) gets the full review, whatever its
 size. Say in `review-summary` that it was a delta review and from which
 commit.
+
+**After a person gave the ticket back.** Look at the notes that start `Given
+back from <lane>:` (`jaira show <handle>`), newest first. A point is a line
+under `beheben:` that starts with `- ` or `dazu:`; a `dazu: answer to "..."`
+line is none. The newest give-back with a point counts, its points numbered
+from 1 as they stand; pass by one that only answers a question. Meet one in
+any other form first - free words, a list by hand - and there is nothing to
+number: check that what it asks is done, and what is not goes into
+`review-gaps`. No give-back: skip this part.
+Judge each point by the code, not by what the implementer says of it, and
+write one note per point, before `review: done at`:
+
+    jaira note <handle> "review: given back 1: fixed - <what in the code fixes it>"
+    jaira note <handle> "review: given back 2: stays - <why it was not fixed>"
+    jaira note <handle> "review: given back 3: unclear - <what you could not check>"
+
+The person's pane shows these answers and nothing else as what became of the
+points: one without an answer in exactly this form reads as unclear. Every
+review after the give-back writes them, a delta review too. A finding that
+note already lists, under any of its headings, and that still holds goes into
+`review-gaps` word for word as it stands there: one in other words is shown
+to the person as new.
 
 Judge against the definition of done and against the code it ships. `none`
 is an answer you have to earn: write it only after you have read the touched

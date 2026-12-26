@@ -21,6 +21,11 @@ Capturing and picking work:
 - a ticket you find while working another one follows on from it: on that
   ticket's branch (`feat/a3k9qp`) `jaira create` sets `follows` to it by itself and
   says so; `--follows none` when the new ticket is unrelated
+- a ticket changes after capture through the CLI, never through a note:
+  `jaira set <id> goal="<...>" context="<...>"` rewrites the goal and the
+  context, `jaira dod <id> --add "<criterion>"` appends a definition-of-done
+  item and `jaira dod <id> <n> --text "<...>"` rewords one; the numbers and
+  proofs of the items already there stay as they are
 - `jaira list --actionable --json` — everything that could be started right now
 - `jaira next --json` — the single next actionable ticket
 - `jaira tags` — the tags this board already uses, with how many open tickets
@@ -224,6 +229,10 @@ The format is a line scan, and breaking it silently corrupts what users read:
   a wrapped line is read as two separate, incomplete changes.
 - A line starting `- ! ` marks a change the reader must act on. `jaira update`
   and the TUI show it highlighted; to every other reader it stays a plain line.
+- A line starting `- + ` marks a feature or a change to one. The TUI lists these
+  first, under "Features", and `jaira update` shows them with `+`; to every
+  other reader it stays a plain line. `- + ! ` marks a feature the reader must
+  act on too: the feature marker comes first.
 - Everything else in the file — prose, blank lines, HTML comments — is ignored.
 - No version heading. A note file never says which release it belongs to.
 

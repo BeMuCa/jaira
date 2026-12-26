@@ -65,9 +65,9 @@ type Lane struct {
 	//
 	// Load resolves the empty case for the whole board: when no lane declares
 	// a context at all, the last agentic lane before the first lane a person
-	// owns is fresh, with ContextImplied set — so a board written before the
-	// field existed keeps a fresh review without a migration. See
-	// impliedFresh.
+	// owns — before the terminal lane, where no person owns one — is fresh,
+	// with ContextImplied set, so a board written before the field existed
+	// keeps a fresh review without a migration. See impliedFresh.
 	Context        string
 	ContextImplied bool
 	// ContextInvalid holds a context: value that is neither fresh nor shared —
@@ -214,6 +214,9 @@ type Set struct {
 	// is not installed, for instance) so the caller can surface them without
 	// failing to draw a board.
 	Warnings []string
+	// newTickets is the board's rule for new tickets, lane id to the fields it
+	// needs; nil when the board has written none. See TakesNew.
+	newTickets map[string][]string
 }
 
 // Get returns a lane by ID.
@@ -279,7 +282,8 @@ func (s *Set) Terminal() *Lane {
 	return nil
 }
 
-// Default is the lane new tickets enter.
+// Default is the board's entry lane: where new tickets go unless the board
+// says otherwise (see NewTicketLane).
 func (s *Set) Default() *Lane {
 	if l, ok := s.byID["backlog"]; ok {
 		return l
@@ -577,8 +581,8 @@ func ProjectLanesActive(root string) bool {
 // those files are the board — all of it, and nothing is added to them. The
 // built-ins are compiled into the binary as the catalogue's standing offer
 // (Installable lists them beside ~/.jaira/lanes); 'jaira lanes add' copies one
-// onto a board, and nothing else does. The directory is per person and
-// gitignored, so two people on one shared board may run two different boards.
+// onto a board, and nothing else does. On a shared board the directory is
+// committed, so a clone runs the lanes it was shared with.
 //
 // A board whose lane directory is empty is set up on first load: the default
 // board's selection, or the built-ins when there is none, are written into the
@@ -638,7 +642,11 @@ func Load(root string) (*Set, error) {
 		warnings = append(warnings, w...)
 	}
 	orderIDs, _ := LoadOrder(root)
-	return assemble(lanes, orderIDs, warnings), nil
+	set := assemble(lanes, orderIDs, warnings)
+	if root != "" {
+		set.readNewTickets(NewTicketsPath(root, ""))
+	}
+	return set, nil
 }
 
 // assemble orders lanes and applies the board-wide rules every board shares,
@@ -704,31 +712,57 @@ func ContextInvalidMessage(l *Lane) string {
 // that only takes a question is not counted as that lane, because work passes
 // it by (see Set.Next): on the shipped board HITL sits between testing and
 // review, and counting it would make testing the fresh lane instead of
-// review. A board with no such lane, or with no agentic lane before it, has
-// no fresh lane, and nothing is marked.
+// review. On a board where no person owns a lane, the work ends in the
+// terminal lane without anybody else's look, so there the default matters
+// most: the last agentic lane before the first terminal one is marked, or the
+// board's last agentic lane when nothing is terminal. A board with no agentic
+// lane before that point has no fresh lane, and nothing is marked; see
+// LacksFreshLane.
 func impliedFresh(lanes []*Lane) {
 	for _, l := range lanes {
 		if l.Context != "" && l.ContextInvalid == "" {
 			return
 		}
 	}
-	for i, l := range lanes {
-		if !l.RequiresHumanExit || l.RequiresQuestion || l.Agentic {
-			continue
-		}
-		for j := i - 1; j >= 0; j-- {
-			if lanes[j].Agentic {
-				// A lane whose own typo already runs it fresh keeps its "!"
-				// rather than a "*": the file is what needs fixing.
-				if lanes[j].ContextInvalid == "" {
-					lanes[j].Context = ContextFresh
-					lanes[j].ContextImplied = true
-				}
-				return
-			}
-		}
-		return
+	end := slices.IndexFunc(lanes, func(l *Lane) bool {
+		return l.RequiresHumanExit && !l.RequiresQuestion && !l.Agentic
+	})
+	if end < 0 {
+		end = slices.IndexFunc(lanes, func(l *Lane) bool { return l.Terminal })
 	}
+	if end < 0 {
+		end = len(lanes)
+	}
+	for _, l := range slices.Backward(lanes[:end]) {
+		if l.Agentic {
+			// A lane whose own typo already runs it fresh keeps its "!"
+			// rather than a "*": the file is what needs fixing.
+			if l.ContextInvalid == "" {
+				l.Context = ContextFresh
+				l.ContextImplied = true
+			}
+			return
+		}
+	}
+}
+
+// NoFreshLaneMessage is what 'jaira lanes' and 'jaira validate' say about a
+// board LacksFreshLane is true for.
+const NoFreshLaneMessage = "no agentic lane on this board runs in a fresh context, so the agent that wrote a change also judges it; set 'context: fresh' in the file of the lane that should judge it"
+
+// LacksFreshLane reports a board on which agents work and none of their lanes
+// is handed to a new one. That may be a choice (context: shared), so it is
+// something to say and not an error. Without agentic lanes no agent judges
+// anything, and there is nothing to say.
+func (s *Set) LacksFreshLane() bool {
+	agentic := false
+	for _, l := range s.Lanes {
+		if l.Agentic && l.Context == ContextFresh {
+			return false
+		}
+		agentic = agentic || l.Agentic
+	}
+	return agentic
 }
 
 // boardExists reports whether root carries a .jaira/ directory at all — the
