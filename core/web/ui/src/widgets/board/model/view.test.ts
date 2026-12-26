@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { keep, recall, toggled } from './view.ts';
+import { keepOpen, keepView, recall, toggled } from './view.ts';
 
 function storage(held: Record<string, string> = {}) {
   const m = new Map(Object.entries(held));
@@ -9,15 +9,25 @@ function storage(held: Record<string, string> = {}) {
 
 test('a reload finds the view and the open lanes again', () => {
   const s = storage();
-  keep('shop', { view: 'list', open: ['todo', 'review', ''] }, s);
+  keepView('list', s);
+  keepOpen('shop', ['todo', 'review', ''], s);
   assert.deepEqual(recall('shop', s), { view: 'list', open: ['todo', 'review', ''] });
-  keep('shop', { view: 'swipe', open: ['todo'] }, s);
+  keepView('swipe', s);
+  keepOpen('shop', ['todo'], s);
   assert.deepEqual(recall('shop', s), { view: 'swipe', open: ['todo'] });
+});
+
+test('choosing a view leaves the lanes another tab kept', () => {
+  const s = storage();
+  keepOpen('shop', ['review'], s);
+  keepView('list', s);
+  assert.deepEqual(recall('shop', s), { view: 'list', open: ['review'] });
 });
 
 test('another project shares the view, not the open lanes', () => {
   const s = storage();
-  keep('shop', { view: 'list', open: ['todo'] }, s);
+  keepView('list', s);
+  keepOpen('shop', ['todo'], s);
   assert.deepEqual(recall('docs', s), { view: 'list', open: [] });
 });
 
@@ -36,9 +46,11 @@ for (const [name, held, want] of [
 test('a storage the browser refuses is no error', () => {
   const refused = () => { throw new DOMException('denied', 'SecurityError'); };
   assert.deepEqual(recall('shop', refused), { view: 'swipe', open: [] });
-  keep('shop', { view: 'list', open: [] }, refused);
+  keepView('list', refused);
+  keepOpen('shop', [], refused);
   const full = () => ({ setItem: refused }) as unknown as Storage;
-  keep('shop', { view: 'list', open: [] }, full);
+  keepView('list', full);
+  keepOpen('shop', [], full);
 });
 
 test('a tap opens a lane, the next one folds it', () => {

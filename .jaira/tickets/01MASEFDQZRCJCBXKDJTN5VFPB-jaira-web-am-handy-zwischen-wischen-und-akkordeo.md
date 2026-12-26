@@ -18,11 +18,23 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:07:06Z
+updated-at: 2026-12-26T16:14:14Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
 claimed-at: 2026-12-26T15:57:58Z
+outcome-what: "jaira web, Board > All tickets on a phone: a switch 'Swipe | List' above the lanes. List puts every lane that holds tickets below each other, folded, to unfold by a tap; a search or filter unfolds all lanes with a match. Browser keeps the choice for all projects and the open lanes per project. A computer keeps its columns"
+outcome-why: On a large iPhone one lane at a time hides the rest; Alex asked for a list of all lanes beside the swiping
+outcome-resolves: "DoD 1-5: switch, kept state, filter in both views, 390 and 430 px light and dark, release note, edges of the storage. Checked: concurrency (two tabs: the last tap wins, only a view is at stake), error paths (storage refused, full, rubbish), input (long names, 300 tickets), permissions (nothing sent, nothing written to the board). DoD 6 is for the person at the iPhone"
+executed-by: opus-5-6 medium
+review-summary: none
+review-gaps: "none removed; searched for a storage, media-query or toggle helper in core/web/ui/src: there is none to reuse. The card list of both views is one snippet"
+test-verdict: "pass: affected tests green (internal/cli web and docs, core/web, release, wintrap, role; npm 147), rebuilt dist identical, whole suite: not run yet; DoD 1-5 verified in the tree and in a browser at 390 and 430 px, light and dark, and 1440 px, with 300 tickets; refused storage, rubbish and a lane gone from the board do no harm; two tabs: last tap wins, only the open lanes are at stake. DoD 6 (iPhone) left for the person"
+hunt-verdict: "fail: a lane folded under one search hides the matches of the next, against the help text; the help text names the choice as per project, it is for all"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # jaira web: am Handy zwischen Wischen und Akkordeon umschalten
@@ -32,7 +44,7 @@ claimed-at: 2026-12-26T15:57:58Z
 - [x] Am Handy steht ueber dem Board ein Umschalter: Wischen oder alle Lanes untereinander zum Auf- und Zuklappen; Test (decision Alex 2026-12-26)
   proof: core/web/ui/src/widgets/board/ui/Board.svelte (group 'Show lanes as', {#if isList}); view.test.ts 'a tap opens a lane, the next one folds it'; browser run 'swipe is the default', 'list: 5 lanes, all folded', 'folds'
 - [x] Die Wahl und die offenen Lanes bleiben nach dem Neuladen; Suche und Filter gelten in beiden Ansichten; Test
-  proof: core/web/ui/src/widgets/board/model/view.ts; view.test.ts 'a reload finds the view and the open lanes again'; browser run 'reload keeps list and both lanes', 'search: only matches', 'search holds in swipe'
+  proof: core/web/ui/src/widgets/board/model/view.ts; view.test.ts 'a reload finds the view and the open lanes again', 'choosing a view leaves the lanes another tab kept'; browser run 'reload keeps list and both lanes', 'search: only matches', 'search holds in swipe', 'a changed search unfolds again'
 - [x] Bei 390 und 430 px ohne seitliches Scrollen, hell und dunkel, mit Screenshots geprueft
   proof: browser run at 390 and 430 px, light and dark, 'no sideways 0' in both views: ~/.claude/acceptance/jaira/feat-n5vfpb/*.png, browser-run.txt
 - [x] Release-Notiz unter core/release/notes/<ID>.md
@@ -59,3 +71,18 @@ claimed-at: 2026-12-26T15:57:58Z
 - **2026-12-26 15:59 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
 - **2026-12-26 15:59 · Sascha** — decisions settled without a person, object if wrong: (1) the switch 'Swipe | List' shows only below 768 px, a computer keeps its columns. (2) First visit to List: every lane folded; the counts show what is there. (3) While a search or filter narrows, List opens every lane with a match, as the Epics tab does with epics; after clearing it the lanes are back as the person left them. (4) Empty lanes are left out in List as in Swipe. (5) Stored in the browser (localStorage), not in the address: Swipe/List for all projects, open lanes per project. A shared link does not carry it.
 - **2026-12-26 16:07 · Sascha** — Chosen while building: the list scrolls with the page, not inside a box, so the search moves away and leaves the cards the room. Known limit: a lane with 150 cards is folded again only at its head, which does not stick while scrolling. The switch is one more row of 44 px above the swipe view.
+- **2026-12-26 16:07 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:07 · Sascha** — critique: read the whole diff, no finding. Left alone: a controlled button instead of the native details EpicList uses, because the toggle event of details also fires when the page opens it and would then be kept as the person's choice.
+- **2026-12-26 16:07 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:07 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 16:08 · Sascha** — testing: note: edge: two browser tabs on the same project each keep their own list of open lanes, the last tap wins after a reload; example: todo opened in one, review in the other, only one is open after a reload. Nothing on the board is touched
+- **2026-12-26 16:08 · Sascha** — waiting: bug hunt at a7052f2b3 (background agent) since 16:08
+- **2026-12-26 16:11 · Sascha** — bughunt: change: core/web/ui/src/widgets/board/ui/Board.svelte:32 - class: a lane folded under one filter stays folded under the next, because folded is emptied only when no filter is left, not when the filter changes; the new matches then hide folded, against the help text "a filter unfolds every lane with a match" (internal/cli/web.go:68). Example: List, search "alpha", fold todo, change the search to "beta": "todo 1" stays folded, signoff opens. Edge: the count in the lane head still shows. ran: headless Chromium at 390 px on the committed dist with mocked answers
+- **2026-12-26 16:11 · Sascha** — bughunt: change: core/web/ui/src/widgets/board/ui/Board.svelte:27 - class: view and open lanes live only in Board and in the storage, so where the browser refuses its storage every unmount of Board loses them, not only a reload as view.ts:15 says. ReviewPage.svelte:214 unmounts Board as soon as no ticket matches. Example: storage refused, List, open todo, search "zzzz", clear it: the page is back on Swipe. Edge: only with a refused storage. ran: the same browser run, localStorage throwing SecurityError
+- **2026-12-26 16:11 · Sascha** — bughunt: change: core/web/ui/src/widgets/board/ui/Board.svelte:36 - class: read once, written whole without rereading: change() writes the view and all open lanes from the state this tab read at its start, so the last tab overwrites what another one kept, even on a tap on Swipe or List only. Example: two tabs in List, tab A opens todo and review, tab B opens signoff, reload A: only signoff is open. Edge: only the display is lost. ran: the same browser run with two pages in one context
+- **2026-12-26 16:11 · Sascha** — bughunt: change: internal/cli/web.go:68 - class: help text that says something else than the code: "The browser keeps that choice and the open lanes, per project", but Swipe or List is one key for all projects (core/web/ui/src/widgets/board/model/view.ts:12), only the open lanes are per project. Example: List chosen in project shop, project docs opens in List too. Edge. read, and view.test.ts "another project shares the view, not the open lanes"
+- **2026-12-26 16:11 · Sascha** — bughunt: change: CLAUDE.md:51, AGENTS.md:24 - class: not committed: the managed jaira block is replaced by the older text of the installed 0.7.1, although its version line rises from 0.6.3 to 0.7.1. Lost against HEAD: the rule to change a ticket through jaira set and jaira dod, jaira boards create and types, and the optional lanes (unchosen_lanes). Example: a commit with git add -A or -u takes these losses along. Edge as long as both files stay out of the commit. read: git diff -- CLAUDE.md AGENTS.md; the text is still in core/board/announce.go
+- **2026-12-26 16:11 · Sascha** — hunt report: 5 findings, all change, none a blocker, all as notes on N5VFPB | read whole: widgets/board (view, columns, Board, tests), ReviewPage.svelte, internal/cli/web.go; as a diff: docs/COMMANDS.md, release note, CLAUDE.md, AGENTS.md; dist not read but rebuilt, identical to the committed one; npm test 147 of 147 pass | not checked: real iPhone and Safari (only headless Chromium with mocked answers), Go tests not run; not fully blind: the hunter saw the whole ticket with jaira show before reading the role that forbids it
+- **2026-12-26 16:11 · Sascha** — bughunt: done at a7052f2b3 - 5 findings (5 change, 0 pre-existing) in 3 modules, first hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md core/release/notes/N5VFPB.md core/web/ui/dist/assets/index-BykvsSmW.js core/web/ui/dist/assets/index-CMvMzERK.css core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/index.html core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/widgets/board/model/view.test.ts core/web/ui/src/widgets/board/model/view.ts core/web/ui/src/widgets/board/ui/Board.svelte docs/COMMANDS.md internal/cli/web.go
+- **2026-12-26 16:12 · Sascha** — testing: sent back for the folded lane (a match hidden is a wrong result of the search) and the wrong help sentence; the write of the view that overwrites another tab's lanes goes along. CLAUDE.md and AGENTS.md were changed on disk by jaira itself, not by this ticket, and stay out of every commit
+- **2026-12-26 16:12 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)

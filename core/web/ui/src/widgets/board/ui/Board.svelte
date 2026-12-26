@@ -6,15 +6,15 @@
   import { BoardCard, type Ticket } from '@/entities/ticket';
   import { Button } from '@/shared/ui/button';
   import { columns } from '../model/columns';
-  import { keep, recall, toggled, type View } from '../model/view';
+  import { keepOpen, keepView, recall, toggled, type View } from '../model/view';
 
-  let { project, lanes, tickets, isNarrowed, onopen }: {
+  let { project, lanes, tickets, filter, onopen }: {
     // The key the open lanes are kept under.
     project: string;
     lanes: Lane[];
     tickets: Ticket[];
-    // A filter narrows the tickets: its matches must not hide folded.
-    isNarrowed: boolean;
+    // What narrows the tickets, '' for nothing: matches must not hide folded.
+    filter: string;
     onopen: (id: string) => void;
   } = $props();
 
@@ -22,22 +22,27 @@
   const phone = new MediaQuery('width < 48rem');
   let kept = $state.raw(untrack(() => recall(project)));
   const isList = $derived(phone.current && kept.view === 'list');
-  // Under a filter every lane starts open. What is folded there lasts as long
-  // as the filter; then each lane is back as the person left it.
+  // Under a filter every lane starts open. What is folded there lasts until
+  // the filter changes; without one each lane is back as the person left it.
   let folded = $state.raw<string[]>([]);
   $effect(() => {
-    if (!isNarrowed) folded = [];
+    void filter;
+    folded = [];
   });
-  const isUnfolded = (id: string) => (isNarrowed ? !folded.includes(id) : kept.open.includes(id));
+  const isUnfolded = (id: string) => (filter ? !folded.includes(id) : kept.open.includes(id));
 
-  function change(to: Partial<typeof kept>) {
-    kept = { ...kept, ...to };
-    keep(project, kept);
+  function show(view: View) {
+    kept = { ...kept, view };
+    keepView(view);
   }
 
   function fold(id: string) {
-    if (isNarrowed) folded = toggled(folded, id);
-    else change({ open: toggled(kept.open, id) });
+    if (filter) {
+      folded = toggled(folded, id);
+      return;
+    }
+    kept = { ...kept, open: toggled(kept.open, id) };
+    keepOpen(project, kept.open);
   }
 
   const cols = $derived(columns(lanes, tickets));
@@ -85,7 +90,7 @@
      computer each is a narrow column. -->
 <div role="group" aria-label="Show lanes as" class="grid grid-cols-2 gap-1.5 md:hidden">
   {#each VIEWS as v (v.view)}
-    <Button variant="outline" aria-pressed={kept.view === v.view} onclick={() => change({ view: v.view })}>{v.label}</Button>
+    <Button variant="outline" aria-pressed={kept.view === v.view} onclick={() => show(v.view)}>{v.label}</Button>
   {/each}
 </div>
 

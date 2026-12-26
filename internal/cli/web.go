@@ -65,8 +65,8 @@ named above the lanes. Click a card to read the ticket. On a phone one lane
 fills the screen: swipe sideways for the next, or tap a lane in the row above,
 which gives each lane that holds tickets with their number. "List" above the
 lanes puts them all below each other instead: tap one to unfold it, again to
-fold it; a filter unfolds every lane with a match. The browser keeps that choice
-and the open lanes, per project; "Swipe" leads back. "Epics" is the view
+fold it; a filter unfolds every lane with a match. The browser keeps the choice
+for every project and the open lanes for each; "Swipe" leads back. "Epics" is the view
 described next, and what the address without a tab opens. The tab stands in the
 address as #tickets or #epics, so a link opens the same one, and the filters
 stay when you change it.

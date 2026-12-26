@@ -212,7 +212,7 @@
       <ul>{#each opens.problems as p, i (i)}<li>{p}</li>{/each}</ul></details>
   {/if}
   {#if shownOpen.length > 0}
-    <Board project={project.key} {lanes} tickets={shownOpen} isNarrowed={narrows(openFilter)} onopen={open} />
+    <Board project={project.key} {lanes} tickets={shownOpen} filter={narrows(openFilter) ? toQuery(openFilter) : ''} onopen={open} />
   {:else}
     <p class="text-muted-foreground">{!opens ? (error ? '' : 'Loading…') : narrows(openFilter) ? 'No open ticket matches the filter.' : opens.problems.length ? 'No open ticket could be read.' : 'No open ticket.'}</p>
   {/if}
