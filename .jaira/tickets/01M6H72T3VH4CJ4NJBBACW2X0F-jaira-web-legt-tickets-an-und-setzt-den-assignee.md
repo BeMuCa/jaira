@@ -1,7 +1,7 @@
 ---
 id: 01M6H72T3VH4CJ4NJBBACW2X0F
 title: jaira web legt Tickets an und setzt den Assignee
-status: critique
+status: done
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -21,9 +21,17 @@ blocked-by:
 related:
   - 01M6H72R30DJETQF6HNJV9S8RN
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
-commits: []
+commits:
+  - c1f6137da15498fe5ef3de1012bebc7b1acd77ba
+  - cc6ed3ab92f0f7310a104ccf6774ee73596ddd10
+  - 97ea93d45ab24168b988a6a4831211aa1e249730
+  - 016ef9bbb0f70e6cb3c6e157d0fea9c83c5157f0
+  - 71540f65b1a969e6224dd5f9032660ece4e02eaf
+  - ee6ac651a0703a8e54d14dbeb3f0cb9346116f57
+  - 87f00f474dce6c8061f7b52bad8e1a70f450b165
+  - 2aad9bde26a08329ff89b864c68e59182be628d5
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:37:00Z
+updated-at: 2026-12-26T16:33:17Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
@@ -31,29 +39,27 @@ outcome-what: "jaira web: tab New ticket writes a complete ticket, and an opened
 outcome-why: A PM without a terminal could read the board but neither file a ticket nor give one to a developer.
 outcome-resolves: A complete ticket is created and assigned in the browser; a refused push is shown and the ticket stays here until it can be sent.
 executed-by: opus-5-6 medium
-review-summary: "Full review at 87f00f474. jaira web got a third Board tab, New ticket (#new): title, goal, context, several definition-of-done items, assignee and tags; empty needed fields are named. The logic of 'jaira create' and 'jaira set' was taken out of the commands into makeTicket and fieldChange, and the page calls the same functions, so both write the same file. The assignee can be changed in an opened ticket: through the file where there is one here, else straight on its ref (Syncer.Rewrite) after a fetch, and it is refused when the ticket was rejected, sits in an unknown lane, or somebody else changed the assignee meanwhile. A push refused for want of write access is now an error of its own (ErrDenied): the page shows the host's words and the write stays as a file and in the queue. Through --allow-host everything stays read-only. New definition-of-done items go below the whole last item of a board template, which loses nothing."
+review-summary: "Full review of all 8 commits at 2aad9bde2 (the change since 87f00f474 is over 50 lines and touches the checklist parser). jaira web has a third tab on Board, 'New ticket': a form for title, goal, context, definition of done, assignee and tags. It names every empty field. The ticket is made by makeTicket, the same function 'jaira create' now calls, so both write the same file. An opened ticket has a select for its assignee; it runs the change 'jaira set' runs, on the file here or straight on the ref, and refuses when somebody else changed the assignee, rejected the ticket or moved it to an unknown lane meanwhile. A push the host denies is now told apart from a dead network; the page shows the host's words, and a new ticket stays as a file and in the queue. Through --allow-host the page only reads and says so. The last round closed the four fix-now notes of the previous review: the reason 'jaira create' gives, the lane the form names, items behind a hint of several lines, items of several paragraphs."
 review-gaps: |-
-  note: edge: fix-now: internal/cli/refs.go:194 (noRefReason) - class: the new ErrDenied has no case there, so 'jaira create' and its --json field file-only-reason say "this board has no usable remote" when the host only denied the push; the next stderr line says the opposite; over https the old text was "could not be reached"; fix: a case for gitref.ErrDenied that says the remote does not let you write, with a test
-  note: edge: fix-now: internal/cli/web_write.go:25 (Form) - class: the form names the lane of today's board, but a .jaira/template.md with "board: video" puts the ticket on that board; ran: the form says "It lands in backlog", the ticket is in lane script; fix: take the lanes of the template's board in Form, as makeTicket does, and correct the comment of CreateTicket ("lands on today's board")
-  note: edge: fix-now: core/ticket/checklist.go:255 (AddItem, section without an item) - class: a hint of several lines in <...> or <!-- --> is skipped only on lines that begin with <, so new items land inside the hint and a markdown view hides them; ran: still so; fix: skip to the end of the hint
-  note: edge: fix-now: internal/cli/create.go:212 with core/ticket/checklist.go:288 (itemEnd) - class: on a board with a template, a --dod of several paragraphs without indent gets the next --dod between its paragraphs; read in the code; the page cannot send such an item; fix: indent the further lines of an item when it is added
+  note: edge: internal/cli/web_write.go:42 (Form) - class: a .jaira/template.md that names a board that does not exist fails all of GET /api/form, so the assignee of an opened ticket cannot be chosen either, though assigning itself would work; the page shows the error; fix: answer the form without a lane then
+  note: edge: core/ticket/checklist.go:306 (itemEnd) - class: a further line of an item that starts with # ends the item too early, so the next 'jaira dod --add', or --dod on a board with a template, lands inside it; no text is lost; the page sends one-line items only; fix: end only at an unindented heading
+  note: edge: core/ticket/checklist.go:315 (hintEnd) - class: a template hint with a line that starts with #, text behind --> or an inner line ending in > is not skipped whole, so new items stand inside it and a markdown view hides them; jaira still counts them; fix: search a comment for --> anywhere, up to the next real heading
   note: limit: a "- [ ] <placeholder>" line in .jaira/template.md stays on every new ticket (teamlead's decision of 2026-12-26); the release note says to take it out
   note: elsewhere: new ticket - core/ticket/frontmatter.go:319 and 717: a goal or context with a CRLF line break is written, and every later change of that ticket fails or writes into the wrong line (ran: 'jaira pull' left "assignee: ad2026-12-26T15:16:30Z"); the failure is the same in 0.7.1; the form cannot cause it, a browser sends LF, but a direct POST or 'jaira create --goal' can
   note: elsewhere: new ticket - core/ticket, reading the frontmatter: a tab inside a one-line goal is kept in the file but dropped when read, "x<tab>y" shows as "xy"; that code is not changed here
-test-verdict: "pass: affected suites green with -race at 87f00f474 (ticket, web, cli) and wintrap, role, release; vet, Windows build, npm build and test green; DoD 1-6 verified; run by hand: create, missing fields 400, two writers at once (both land or one 409), refused push shown and kept, bad item number exits 3; whole suite: not run yet; DoD 7 left for the person"
-hunt-verdict: "pass: bughunt done at 87f00f474, 2 change edges and no blocker (notes for the person), 0 pre-existing"
+test-verdict: "pass: at 2aad9bde2 affected suites green with -race (ticket, cli), wintrap, role, vet and Windows vet; the four fix-now cases run by hand on a scratch board, two parallel 'dod --add' both land, bad item number exits 3; UI unchanged since the npm build and test at 87f00f474; whole suite: not run yet; DoD 7 left for the person"
+hunt-verdict: "pass: bughunt done at 2aad9bde2, 3 change edges and no blocker (notes for the person), 0 pre-existing"
 round: 6
 back-from: review
 back-by: lane
 back-count: 1
 question: ""
-review-verdict: "accept: DoD 1-6 hold in the code, in the affected tests and in a live run; no blocker. Four small edges are marked fix-now. DoD 7 is the person's; the whole suite has not run yet"
-review-round: 5
+review-verdict: "accept: DoD 1-6 hold in the code, in the affected tests and in a live run of the page's API; no blocker. DoD 7 is the person's; the whole suite has not run yet"
+review-round: 6
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/cli/refs.go:194 (noRefReason) - class: the new ErrDenied has no case there, so 'jaira create' and its --json field file-only-reason say "this board has no usable remote" when the host only denied the push; the next stderr line says the opposite; over https the old text was "could not be reached"; fix: a case for gitref.ErrDenied that says the remote does not let you write, with a test
-  note: edge: fix-now: internal/cli/web_write.go:25 (Form) - class: the form names the lane of today's board, but a .jaira/template.md with "board: video" puts the ticket on that board; ran: the form says "It lands in backlog", the ticket is in lane script; fix: take the lanes of the template's board in Form, as makeTicket does, and correct the comment of CreateTicket ("lands on today's board")
-  note: edge: fix-now: core/ticket/checklist.go:255 (AddItem, section without an item) - class: a hint of several lines in <...> or <!-- --> is skipped only on lines that begin with <, so new items land inside the hint and a markdown view hides them; ran: still so; fix: skip to the end of the hint
-  note: edge: fix-now: internal/cli/create.go:212 with core/ticket/checklist.go:288 (itemEnd) - class: on a board with a template, a --dod of several paragraphs without indent gets the next --dod between its paragraphs; read in the code; the page cannot send such an item; fix: indent the further lines of an item when it is added
+  note: edge: internal/cli/web_write.go:42 (Form) - class: a .jaira/template.md that names a board that does not exist fails all of GET /api/form, so the assignee of an opened ticket cannot be chosen either, though assigning itself would work; the page shows the error; fix: answer the form without a lane then
+  note: edge: core/ticket/checklist.go:306 (itemEnd) - class: a further line of an item that starts with # ends the item too early, so the next 'jaira dod --add', or --dod on a board with a template, lands inside it; no text is lost; the page sends one-line items only; fix: end only at an unindented heading
+  note: edge: core/ticket/checklist.go:315 (hintEnd) - class: a template hint with a line that starts with #, text behind --> or an inner line ending in > is not skipped whole, so new items stand inside it and a markdown view hides them; jaira still counts them; fix: search a comment for --> anywhere, up to the next real heading
   note: limit: a "- [ ] <placeholder>" line in .jaira/template.md stays on every new ticket (teamlead's decision of 2026-12-26); the release note says to take it out
   note: elsewhere: new ticket - core/ticket/frontmatter.go:319 and 717: a goal or context with a CRLF line break is written, and every later change of that ticket fails or writes into the wrong line (ran: 'jaira pull' left "assignee: ad2026-12-26T15:16:30Z"); the failure is the same in 0.7.1; the form cannot cause it, a browser sends LF, but a direct POST or 'jaira create --goal' can
   note: elsewhere: new ticket - core/ticket, reading the frontmatter: a tab inside a one-line goal is kept in the file but dropped when read, "x<tab>y" shows as "xy"; that code is not changed here
@@ -70,6 +76,7 @@ review-check: |-
   10. Create another ticket. You see that it is saved on this computer but the remote did not take it, with "you may only read here". The ticket stands under All tickets.
   11. Seen by a person, on the phone: stop with Ctrl-C, run tailscale serve --bg 7420 and ~/jaira-cw2x0f web --port 7420 --allow-host <this computer's tailscale name>. On the phone open that name, Board, New ticket. You see "This address only reads." and no form; an opened ticket shows its assignee as plain text.
   12. Clean up: Ctrl-C, tailscale serve reset (it removes every serve rule of this computer), then delete ~/cw-try, ~/cw-remote.git and ~/jaira-cw2x0f
+given-back: 0 before round 6
 ---
 
 # jaira web legt Tickets an und setzt den Assignee
@@ -88,7 +95,8 @@ review-check: |-
   proof: internal/cli/web.go (Long), docs/COMMANDS.md row 'jaira web', core/release/notes/CW2X0F.md
 - [x] Bad input and rules, each with a test: several fields missing at once, a line break in title or DoD item, a lane that takes no new tickets, a ticket that is only on its ref, one whose assignee somebody changed meanwhile, a filed one, a request through --allow-host (refused, and the form says why)
   proof: TestANewTicketNamesEveryFieldItMisses, TestThePageKeepsTheRuleForNewTickets, TestThePageSetsTheAssignee, TestAllowHostReadsAndNeverWrites, TestTheFormSaysWhereItOnlyReads
-- [ ] seen by a person: in jaira web, Board > New ticket: write a ticket and assign it, then change the assignee in the opened ticket; on the phone the form says it only reads
+- [-] seen by a person: in jaira web, Board > New ticket: write a ticket and assign it, then change the assignee in the opened ticket; on the phone the form says it only reads
+  proof: nicht von einer Person angesehen; Alex hat die Abnahme am 2026-12-26 dem Teamlead uebertragen ('можешь все принять')
 
 ## Options
 
@@ -177,3 +185,18 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 15:28 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-26 15:36 · Sascha** — round 6: closed exactly the review's four fix-now notes: noRefReason has a case for ErrDenied (TestCreateSaysTheRemoteDeniedIt); Form names the lane of the template's board (TestTheFormNamesTheLaneOfTheTemplatesBoard); AddItem goes behind a hint of several lines (hintEnd) and indents an item's further lines (TestAddItemKeepsOrderAndHint)
 - **2026-12-26 15:37 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:37 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:37 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:42 · Sascha** — bughunt: change: internal/cli/web_write.go:39 - class: a board name in .jaira/template.md that does not resolve (deleted, mistyped, malformed) fails all of GET /api/form, which also feeds the assignee select of every ticket; example: "board: gone" in the template: /api/form answers 500, so AssigneeSelect.svelte:46 shows plain text and an error instead of the select, while PATCH assignee itself still answers 200. Before 2aad9bde2 the form did not read the template. Creating is refused anyway (400, same reason); only assigning is lost without need; ran: scratch test through go test -overlay, GET /api/form 200 before the template, 500 after, PATCH 200
+- **2026-12-26 15:42 · Sascha** — bughunt: change: core/ticket/checklist.go:306 - class: a checklist item with a further line that starts with # (shell comment, #123, heading) is not kept whole: itemEnd stops at that line, indented or not, so the next item lands inside it and takes the rest; example: AddItem "run it:\n# make\nand see", then "b" gives "- [ ] run it:", "- [ ] b", "  # make", "  and see". Reached by jaira dod/plan --add and by create --dod on a board with a template; the web form refuses line breaks. No text is lost, it stands under the wrong item. Marked change because itemEnd is from 71540f65b; the older AddItem split such items too; ran: scratch test through go test -overlay ./core/ticket
+- **2026-12-26 15:42 · Sascha** — bughunt: change: core/ticket/checklist.go:315 - class: a template hint whose end hintEnd does not recognise gets the items inside it: a comment with a line starting with #, a comment with text behind -->, a <...> with an inner line ending in >; example: "<!-- one per line\n# like this\n-->" under Definition of Done, then create --dod a: "- [ ] a" stands inside the comment, so a markdown viewer hides it (jaira itself still counts it). Marked change because hintEnd is from 2aad9bde2; the older code skipped only the first line and failed on these too; ran: scratch test through go test -overlay ./core/ticket
+- **2026-12-26 15:42 · Sascha** — hunt report: 3 findings, all change, none a blocker, all as notes on CW2X0F | read whole: none new; read as a diff since 87f00f474: core/ticket/checklist.go, internal/cli/refs.go, internal/cli/web_write.go and the two test files, with their callers | not checked: the page in a real browser (the select was read in the source, the API was run)
+- **2026-12-26 15:42 · Sascha** — bughunt: done at 2aad9bde2 - 3 findings (3 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/gitref/gitref_internal_test.go core/outbox/outbox.go core/refsync/refsync.go core/refsync/send.go core/release/notes/CW2X0F.md core/ticket/additem_test.go core/ticket/checklist.go core/ticket/fillitems_test.go core/web/ui/dist/assets/index-Bphn8wdH.js core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/assets/index-D5BMNYAq.css core/web/ui/dist/assets/index-Dqkp7YsP.js core/web/ui/dist/assets/index-DuKeCsrw.js core/web/ui/dist/index.html core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/features/write-ticket/api/write.ts core/web/ui/src/features/write-ticket/index.ts core/web/ui/src/features/write-ticket/model/ticket.test.ts core/web/ui/src/features/write-ticket/model/ticket.ts core/web/ui/src/features/write-ticket/model/types.ts core/web/ui/src/features/write-ticket/ui/AssigneeSelect.svelte core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte core/web/ui/src/pages/review/model/tab.ts core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/shared/api/http.ts core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go core/web/web_test.go core/web/write.go core/web/write_test.go docs/COMMANDS.md internal/cli/claim.go internal/cli/create.go internal/cli/plugin.go internal/cli/plugin_test.go internal/cli/refs.go internal/cli/setfields.go internal/cli/tickets.go internal/cli/web.go internal/cli/web_source.go internal/cli/web_write.go internal/cli/web_write_test.go
+- **2026-12-26 15:43 · Sascha** — testing: note: edge: the three bughunt findings at 2aad9bde2 are no blockers and start no round: a template naming a board that does not exist takes the assignee choice off the page too (fix: the form answers without a lane then); an item's further line, or a hint's, that starts with # ends it too early. Nothing is lost in any of them
+- **2026-12-26 15:43 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:43 · Sascha** — waiting: second review (new agent in its own tab, run-lane.sh) since 15:43
+- **2026-12-26 15:56 · Sascha** — second review ran at 2aad9bde2: affected tests of core/ticket, core/web, core/gitref, core/outbox, core/refsync, internal/cli (by name filter) and both always-checks green; 139 page tests green; dist equals a fresh build; 17 tickets with odd goals (---, quotes, #, 80 KB) created and reassigned over the API of a scratch board, read back unchanged. Not looked at: the page in a real browser
+- **2026-12-26 15:56 · Sascha** — review: done at 2aad9bde2
+- **2026-12-26 15:57 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:59 · Sascha** — report: jaira web has the tab New ticket and an assignee choice in an opened ticket, both over the functions of 'jaira create' and 'jaira set'; a denied push is named as that; every --dod reaches a template's checklist | signoff, context unknown | open: DoD 7 for the person (acceptance page https://claude.ai/artifact/Hd7HnnniyJi3ucQfEEVab7, probe board ~/.cache/jaira-cw2x0f/start.sh), 3 edges and 2 older frontmatter faults in review-gaps; whole suite: not run yet; branch pushed to origin, it stands on feat/v9s8rn (f07d987df), whose PR comes first; no pull request opened
+- **2026-12-26 16:33 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.

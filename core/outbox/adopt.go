@@ -19,7 +19,8 @@ import (
 // files all along. So the rules are those of one outbox: the newer write of a
 // ticket stands on the older one's lease (see Queue), except that the older text
 // is kept, because the file may have been replaced in between without this box
-// being asked. An epic has no file, so mergeEpic unites two edits of one.
+// being asked. An epic or a road has no file, so mergeEpic unites two edits of
+// one.
 // Beside the outbox a stamp or a session is the newer file's, and a file with a
 // record per ticket or task is united.
 //
@@ -51,7 +52,7 @@ func Adopt(from, to string, mergeEpic func(older, newer Entry) []byte) error {
 }
 
 // boxDirs are the folders of a box Adopt empties.
-var boxDirs = []string{string(KindTicket), milestoneDir, string(KindMilestone), string(KindEpic), trackDir}
+var boxDirs = []string{string(KindTicket), milestoneDir, string(KindMilestone), string(KindEpic), string(KindRoad), trackDir}
 
 // files lists every write and track of the box.
 func (b *Box) files() ([]string, error) {
@@ -179,7 +180,7 @@ func (b *Box) adoptEntry(e Entry, mergeEpic func(older, newer Entry) []byte) err
 	if cur.UpdatedAt.Before(e.UpdatedAt) {
 		older, newer = cur, e
 	}
-	if e.Kind == KindEpic {
+	if e.Kind == KindEpic || e.Kind == KindRoad {
 		newer.Content, newer.Lease = string(mergeEpic(older, newer)), older.Lease
 		return b.writeEntry(newer)
 	}

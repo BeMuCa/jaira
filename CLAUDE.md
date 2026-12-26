@@ -48,6 +48,11 @@ Capturing and picking work:
 - a ticket you find while working another one follows on from it: on that
   ticket's branch (`feat/a3k9qp`) `jaira create` sets `follows` to it by itself and
   says so; `--follows none` when the new ticket is unrelated
+- a ticket changes after capture through the CLI, never through a note:
+  `jaira set <id> goal="<...>" context="<...>"` rewrites the goal and the
+  context, `jaira dod <id> --add "<criterion>"` appends a definition-of-done
+  item and `jaira dod <id> <n> --text "<...>"` rewords one; the numbers and
+  proofs of the items already there stay as they are
 - `jaira list --actionable --json` — everything that could be started right now
 - `jaira next --json` — the single next actionable ticket
 - `jaira tags` — the tags this board already uses, with how many open tickets
@@ -78,7 +83,9 @@ Capturing and picking work:
   `default`, **read it before you create one** and file the ticket on the board
   its subject belongs to: `jaira create --board <name>`. `list` and `next` show
   today's board; `--board <name>` shows another, and `jaira set <id>
-  board=<name>` moves a ticket across
+  board=<name>` moves a ticket across. `jaira boards create <name>
+  --description <which tickets belong here> [--type <type>]` adds a board;
+  `jaira boards types` lists the types
 
 Working a ticket:
 
@@ -215,6 +222,9 @@ loops included — until it sits in a human lane, then continue once the human
 has answered. The next lane is `next_lane` in `jaira show <id> --json`: it
 passes a lane that only takes a question by, so a ticket with nothing to
 decide goes on to the model review and reaches a person once, at the end.
+It also walks past an optional lane whose option the ticket leaves unticked;
+`unchosen_lanes` beside it names each one and the `jaira dod <id> --option <name>`
+that puts it on the path.
 Told an agent should work it, hand it to a subagent that babysits the ticket
 through the same route.
 
@@ -275,6 +285,18 @@ The format is a line scan, and breaking it silently corrupts what users read:
   a wrapped line is read as two separate, incomplete changes.
 - A line starting `- ! ` marks a change the reader must act on. `jaira update`
   and the TUI show it highlighted; to every other reader it stays a plain line.
+- A line starting `- + ` marks a feature or a change to one. The TUI lists these
+  first, under "Features", and `jaira update` shows them with `+`; to every
+  other reader it stays a plain line. `- + ! ` marks a feature the reader must
+  act on too: the feature marker comes first.
+- A line starting `- > ` is the hook: a headline and one short sentence, as
+  `- > New skill: /interreview walks review tickets in chat`. It is optional,
+  at most one per note file, and only for a change a user really notices — a
+  new command, skill or view. The whole line stays within 80 characters; a
+  test fails beyond that, or on a second hook in one file. `jaira update` and
+  the TUI show a release's hooks before its other lines; the popup shows
+  hooks, features and `!` lines and folds the plain ones under "Others". To
+  every other reader it stays a plain line. A hook carries no `!` or `+`.
 - Everything else in the file — prose, blank lines, HTML comments — is ignored.
 - No version heading. A note file never says which release it belongs to.
 

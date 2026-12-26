@@ -1,0 +1,1 @@
+- The key line under the board no longer lists v, z and c: press ? for them, they work as before.

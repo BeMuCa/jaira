@@ -249,6 +249,10 @@ claim is what happens when someone pulls the ticket into work — moving an
 unassigned ticket assigns the mover. --mine is the opt-in for the case where you
 already know it is yours; --assignee wins over it.
 
+What create sets can be changed later: 'jaira set <id> goal=... context=...'
+rewrites the goal and the context, 'jaira dod <id> --add <criterion>' appends a
+definition-of-done item without renumbering the ones already there.
+
 Where the repository has several boards, the confirmation names the one the
 ticket is on. --follows does not carry the board over: without --board a
 follow-up lands on today's board, and create says on stderr when the ticket it
@@ -857,7 +861,11 @@ func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, kid
 	if t.BehindRef {
 		row("behind", "the file here is older than its ref; this is the ref's state — run 'jaira pull "+ticket.Handle(t.ID)+"' before writing")
 	}
-	row("assignee", shownName(t.Assignee))
+	assignee := shownName(t.Assignee)
+	if from := peopleList().Handed(t.AssignedBy, t.Assignee); from != "" {
+		assignee = from
+	}
+	row("assignee", assignee)
 	row("creator", shownName(t.Creator))
 	row("updated by", shownName(t.UpdatedBy))
 	row("executed", t.ExecutedBy)
@@ -1339,9 +1347,10 @@ func newLanesShowCmd() *cobra.Command {
 					"input_requires": l.InputRequires, "output_produces": l.OutputProduces,
 					"source": src, "prompt": l.Prompt, "creator": l.Creator,
 					"after": l.After, "description": l.Description, "overrides": l.Overrides,
-					"rejects_to": l.RejectsTo, "max_rounds": l.MaxRounds, "holds": l.Holds,
+					"rejects_to": l.RejectsTo, "max_rounds": l.MaxRounds, "agents": l.Agents, "holds": l.Holds,
 					"context": l.Context, "context_implied": l.ContextImplied, "context_invalid": l.ContextInvalid,
 					"human_exit": l.RequiresHumanExit, "requires_approval": l.RequiresApproval,
+					"skill": l.Skill, "script": l.Script, "receipt_required": l.ReceiptRequired,
 				})
 			}
 			w := cmd.OutOrStdout()
@@ -1359,6 +1368,9 @@ func newLanesShowCmd() *cobra.Command {
 			// Anchor, above, and never this number.
 			fmt.Fprintf(w, "Merge rank:  %d\n", l.Precedence)
 			fmt.Fprintf(w, "Tier:        %s\n", dash(l.ModelTier))
+			if l.Agents > 1 {
+				fmt.Fprintf(w, "Agents:      %d — one after another on a lane that changes code, each on the previous one's result; in parallel on a lane that only reads, findings united into one result\n", l.Agents)
+			}
 			if l.ContextImplied {
 				fmt.Fprintf(w, "Context:     fresh — %s\n", impliedContextNote)
 			} else if l.ContextInvalid != "" {
@@ -1368,6 +1380,16 @@ func newLanesShowCmd() *cobra.Command {
 			}
 			fmt.Fprintf(w, "Input:       %s\n", dash(strings.Join(l.InputRequires, ", ")))
 			fmt.Fprintf(w, "Output:      %s\n", dash(strings.Join(l.OutputProduces, ", ")))
+			// Only for a lane that declares them, so a plain lane's listing is unchanged.
+			if l.Skill != "" {
+				fmt.Fprintf(w, "Skill:       %s\n", l.Skill)
+			}
+			if l.Script != "" {
+				fmt.Fprintf(w, "Script:      %s (run by the agent, never by jaira)\n", l.Script)
+			}
+			if l.ReceiptRequired {
+				fmt.Fprintf(w, "Receipt:     required; 'jaira receipt <id> <result>' once its side effect has happened\n")
+			}
 			if l.Holds > 0 {
 				fmt.Fprintf(w, "Holds:       %d (older tickets leave for the logbook)\n", l.Holds)
 			}
@@ -1534,6 +1556,20 @@ func nextLaneID(t *ticket.Ticket, lanes *lane.Set) string {
 	return ""
 }
 
+// unchosenLanesJSON is show --json's unchosen_lanes: never null, so a reader
+// can range over it without a nil check.
+func unchosenLanesJSON(t *ticket.Ticket, lanes *lane.Set) []map[string]string {
+	out := []map[string]string{}
+	for _, l := range lanes.UnchosenAhead(t) {
+		out = append(out, map[string]string{
+			"lane":   l.ID,
+			"option": l.RequiresOption,
+			"enable": fmt.Sprintf("jaira dod %s --option %s", ticket.Handle(t.ID), ticket.ShellWord(l.RequiresOption)),
+		})
+	}
+	return out
+}
+
 // nextLaneIDs is Set.Ahead as a JSON value: next_lane and every lane after it
 // on the ticket's path, never null.
 func nextLaneIDs(t *ticket.Ticket, lanes *lane.Set) []string {
@@ -1627,6 +1663,12 @@ func ticketJSONAs(t *ticket.Ticket, lanes *lane.Set, name func(string) string) m
 		"back":       backJSON(t),
 		"next_lane":  nextLaneID(t, lanes),
 		"next_lanes": nextLaneIDs(t, lanes),
+
+		// The optional lanes next_lane walks past because this ticket's
+		// Options leave them unticked, each with the command that puts it
+		// on the path — so a driver chooses a plan step instead of missing it.
+		"unchosen_lanes": unchosenLanesJSON(t, lanes),
+
 		"created_at": nonZero(t.CreatedAt),
 		"updated_at": nonZero(t.UpdatedAt),
 		"updated_by": name(t.UpdatedBy),
