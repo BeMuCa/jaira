@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:42:19Z
+updated-at: 2026-12-26T15:43:52Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
@@ -40,6 +40,7 @@ round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "Entfernt: keyWords (ein Aufrufer), die zweite Aufzaehlung der Nachrichtenarten in Mail.check. Gelassen: sonst nichts Doppeltes oder Ungenutztes gefunden (jede neue Funktion hat einen Aufrufer ausserhalb der Tests)."
 ---
 
 # jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref
