@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -144,6 +145,47 @@ func TestRolesListReportsTheBoardsRelease(t *testing.T) {
 	out, err = runCLI(t, board, "roles", "list")
 	if err != nil || !strings.Contains(out, "release: teamlead") {
 		t.Errorf("roles list does not say who owns the release: %v\n%s", err, out)
+	}
+}
+
+// jaira-role-pr reads who opens a pull request off 'roles list': the board's
+// .jaira/pr and .jaira/pr-reviewer, a person and no reviewer without them.
+func TestRolesListReportsTheBoardsPR(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	board := lanesTestProject(t)
+	read := func() map[string]any {
+		t.Helper()
+		out, err := runCLI(t, board, "--json", "roles", "list")
+		var p map[string]any
+		if err != nil || json.Unmarshal([]byte(out), &p) != nil {
+			t.Fatalf("roles list --json on a board: %v\n%s", err, out)
+		}
+		return p
+	}
+	if p := read(); p["pr"] != "person" || !strings.HasPrefix(fmt.Sprint(p["pr_source"]), "the default") || p["pr_reviewer"] != "" {
+		t.Errorf("no .jaira/pr: pr=%v source=%v reviewer=%v, want person, the default, none", p["pr"], p["pr_source"], p["pr_reviewer"])
+	}
+	if err := os.WriteFile(settings.BoardPRPath(board), []byte("agent\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings.BoardPRReviewerPath(board), []byte("copilot\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if p := read(); p["pr"] != "agent" || !strings.Contains(fmt.Sprint(p["pr_source"]), ".jaira/pr") || p["pr_reviewer"] != "copilot" {
+		t.Errorf("pr=%v source=%v reviewer=%v, want agent from .jaira/pr, copilot", p["pr"], p["pr_source"], p["pr_reviewer"])
+	}
+	if p := read(); p["pr_when"] != "done" || p["pr_when_source"] != "the default" {
+		t.Errorf("no .jaira/pr-when: pr_when=%v source=%v, want done, the default", p["pr_when"], p["pr_when_source"])
+	}
+	if err := os.WriteFile(settings.BoardPRWhenPath(board), []byte("signoff\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if p := read(); p["pr_when"] != "signoff" || !strings.Contains(fmt.Sprint(p["pr_when_source"]), ".jaira/pr-when") {
+		t.Errorf("pr_when=%v source=%v, want signoff from .jaira/pr-when", p["pr_when"], p["pr_when_source"])
+	}
+	out, err := runCLI(t, board, "roles", "list")
+	if err != nil || !strings.Contains(out, "pr: agent") || !strings.Contains(out, "reviewer: copilot") || !strings.Contains(out, "opens in: signoff") {
+		t.Errorf("roles list does not say who opens a pull request, and when: %v\n%s", err, out)
 	}
 }
 
@@ -454,5 +496,59 @@ func TestRolesInstallUpdatesAnOlderShippedFileWithoutForce(t *testing.T) {
 	want, _ := role.File("jaira-role-acceptance", "SKILL.md")
 	if b, _ := os.ReadFile(dst); string(b) != string(want) {
 		t.Error("the older shipped file was not replaced")
+	}
+}
+
+// server.sh reads off 'roles list' whether this project may use the machine
+// settings.json names. A worktree is asked as its main checkout, whose folder
+// name is what the entry holds.
+func TestRolesListReportsTheServerForThisProject(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("JAIRA_HOME", home)
+	board := lanesTestProject(t)
+	entry := func(project string) {
+		t.Helper()
+		body := fmt.Sprintf(`{"server":{"machine":"build","max-workers":2,"projects":{%q:"~/clone"}}}`, project)
+		if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(dir string) map[string]any {
+		t.Helper()
+		out, err := runCLI(t, dir, "--json", "roles", "list")
+		var p struct{ Server map[string]any }
+		if err != nil || json.Unmarshal([]byte(out), &p) != nil {
+			t.Fatalf("roles list --json: %v\n%s", err, out)
+		}
+		return p.Server
+	}
+	if s := read(board); s["machine"] != "" || !strings.Contains(fmt.Sprint(s["refused"]), `no "server" entry`) {
+		t.Errorf("without an entry: %v", s)
+	}
+	if out, err := runCLI(t, board, "roles", "list"); err != nil || strings.Contains(out, "server:") {
+		t.Errorf("without an entry the list speaks of a server: %v\n%s", err, out)
+	}
+	entry(filepath.Base(board))
+	for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "x"},
+		{"worktree", "add", "-q", filepath.Join(home, "elsewhere")}} {
+		if out, err := exec.Command("git", append([]string{"-C", board}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	wt := filepath.Join(home, "elsewhere")
+	if err := os.MkdirAll(filepath.Join(wt, ".jaira", "tickets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{board, wt} {
+		if s := read(dir); s["machine"] != "build" || s["clone"] != "~/clone" || s["max_workers"] != 2.0 || s["refused"] != "" {
+			t.Errorf("allowed, asked in %s: %v", dir, s)
+		}
+	}
+	if out, err := runCLI(t, board, "roles", "list"); err != nil || !strings.Contains(out, "server: build — up to 2 workers") {
+		t.Errorf("roles list does not name the server: %v\n%s", err, out)
+	}
+	entry("another")
+	if s := read(board); s["machine"] != "" || !strings.Contains(fmt.Sprint(s["refused"]), "is not under") {
+		t.Errorf("another project's entry: %v", s)
 	}
 }

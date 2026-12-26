@@ -1,6 +1,7 @@
 ---
 name: jaira-role-tester
 description: "Run a repository's test suite and report failures without fixing them, on a jaira board when there is one. Invoked as /jaira-role-tester [ticket-id] [target]. Use when handed testing as the whole job, typically by a teamlead session."
+model: haiku
 ---
 
 # Test, report, change nothing
@@ -27,8 +28,21 @@ In this order, stopping at the first hit:
 A suite often needs one-time setup (a test database, a browser binary,
 `test:env`-shaped tasks). If the docs name one, run it once in this worktree.
 
+Run the whole suite as `jaira queue run --as suite <command>` (`--as browser`
+for a browser run), in the background: it starts when the machine has room,
+over all repositories; output and exit code stay the command's. It says at
+which place it waits and about how long: leave it there and report only with
+its result, never with tests left out. A few single tests are small: `jaira
+queue run <command>` without `--as`.
+
 Two hits with no way to choose, or none at all: report that, name what you
 looked at, and stop. A guessed command that half-runs reads as a real result.
+
+**On a jaira board, how much you run is the board's choice** — `tests_rule` in
+`jaira roles list --json`. Under `tests: affected`, with a ticket and no target,
+run only the tests that cover what the ticket changes and the commands the rule
+names, say `whole suite: not run`, and leave a "tests pass" item open. Asked for
+the whole suite by name, run it: that is the one run before acceptance.
 
 **Do not run what needs a live service or a paid API** — files matching
 `e2e_*`, `eval_*`, `*integration*`, anything the docs call a manual harness —

@@ -119,12 +119,13 @@ func (h *Home) refresh(extra []string) (int, tea.Cmd) {
 }
 
 // boardRoots is every registered board followed by extra, each once, in
-// canonical form.
+// the form project.Board gives it: a board found in a linked worktree is
+// listed as its main checkout, as the registry lists it.
 func boardRoots(extra []string) []string {
 	seen := map[string]bool{}
 	var out []string
 	add := func(root string) {
-		abs := project.Canonical(root)
+		abs := project.Board(root)
 		if !seen[abs] {
 			seen[abs] = true
 			out = append(out, abs)
@@ -239,10 +240,20 @@ func describe(root string, lanes *lane.Set, counted bool) HomeEntry {
 		}
 	}
 	e.Logged = s.LoggedPerDay(time.Now(), logbookDays)
-	if ss, err := session.Load(s); err == nil {
-		for _, x := range ss {
-			if !x.Stale() {
-				e.Agents++
+	// The line stands for every working tree of the repository
+	// (project.Trees), so it counts the agents in each of them.
+	for _, tree := range project.Trees(root) {
+		ts := s
+		if tree != root {
+			if ts, err = ticket.At(tree); err != nil {
+				continue
+			}
+		}
+		if ss, err := session.Load(ts); err == nil {
+			for _, x := range ss {
+				if !x.Stale() {
+					e.Agents++
+				}
 			}
 		}
 	}
@@ -425,8 +436,10 @@ func (h *Home) render() string {
 	if h.drop != nil {
 		return h.drop.render(h.width, h.height)
 	}
-	if h.notes != nil {
-		return h.notes.render(h.width, h.height)
+	// The release notes are a box over the launcher, as a board's modals are
+	// over the board: the launcher stays visible around them.
+	if h.notes != nil && h.height > 0 {
+		return overBox(h.list(), h.notes.render(max(20, h.width-12), modalContentOf(h.height)), h.width, h.height)
 	}
 	if h.board != nil {
 		return h.board.render(h.width, h.height)
@@ -434,6 +447,11 @@ func (h *Home) render() string {
 	if h.browse != nil {
 		return h.browse.render(h.width, h.height)
 	}
+	return h.list()
+}
+
+// list is the launcher's own screen: the boards, the stats and the key hints.
+func (h *Home) list() string {
 	// Everything below is truncated against the pane, which is the list width
 	// when the icon is beside it and the whole terminal when it is not.
 	paneW := h.width

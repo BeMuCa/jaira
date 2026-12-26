@@ -1,4 +1,5 @@
 <!-- jaira:start -->
+<!-- jaira:version 0.6.3 -->
 ## Task tracking: jaira
 
 This repository has a jaira board (`.jaira/`). Multi-step work is tracked
@@ -20,6 +21,11 @@ Capturing and picking work:
 - a ticket you find while working another one follows on from it: on that
   ticket's branch (`feat/a3k9qp`) `jaira create` sets `follows` to it by itself and
   says so; `--follows none` when the new ticket is unrelated
+- a ticket changes after capture through the CLI, never through a note:
+  `jaira set <id> goal="<...>" context="<...>"` rewrites the goal and the
+  context, `jaira dod <id> --add "<criterion>"` appends a definition-of-done
+  item and `jaira dod <id> <n> --text "<...>"` rewords one; the numbers and
+  proofs of the items already there stay as they are
 - `jaira list --actionable --json` — everything that could be started right now
 - `jaira next --json` — the single next actionable ticket
 - `jaira tags` — the tags this board already uses, with how many open tickets
@@ -58,12 +64,11 @@ Working a ticket:
 - `jaira show <id> --for-lane <lane> --json` — the lane's prompt, the bounded input,
   the model tier, the outputs the lane expects back, and `mode`. Empty — the
   usual case — means the lanes run autonomously. `conversational` means a person
-  found open design decisions on this ticket and is reading along: show the diff
-  after every definition-of-done item instead of at the end, and, where the lane
-  changed code, hand back a ready-to-paste `git add`/`git commit` line with the
-  ticket id in its subject rather than committing yourself. Read it off the
-  ticket, never off the line that started you — that is what makes it survive a
-  killed session
+  asked to read along: show the diff after every definition-of-done item instead
+  of at the end and wait for them; you still commit yourself as always. Answering
+  a design question does not make a ticket conversational; only that request does.
+  Read it off the ticket, never off the line that started you — that is what
+  makes it survive a killed session
 - `jaira dod <id> <n> --done --proof "<file:line or test name>"` — tick an
   acceptance criterion and say what makes it true. These are what the terminal
   lane's gate reads: one left unticked refuses the move however finished the
@@ -93,15 +98,19 @@ Working a ticket:
   ticket's commit list from two sources: the history of the ticket file itself,
   and the commits that name its id. The first source is thin by design (see the
   point on lanes that change no code), and on a board that has not been shared
-  yet (`jaira init` gitignores `.jaira/` until `jaira share`) it does not exist
-  at all — so the handle in the subject line is what the list is actually built
-  from. Leave it out and the list stays empty and the move into the last lane
-  is refused
+  yet (`jaira init` keeps `.jaira/` out of git until `jaira share`) it does not
+  exist at all — so the handle in the subject line is what the list is actually
+  built from. Leave it out and the list stays empty and the move into the last
+  lane is refused
 - **the ticket rides with the code, never on its own.** Move the ticket first,
   then `git add` the changed file under `.jaira/tickets/` alongside your source
   changes and commit them together. A reviewer then sees the change and what it
   was for in one place, instead of a diff whose ticket is still in whatever
-  state the last commit left it
+  state the last commit left it. On a board not shared yet (`.jaira/` stays out
+  of git from `jaira init` until `jaira share`) there is no ticket file to add
+  or commit — commit the code alone, and the handle in its subject is the
+  whole link. The next point holds there all the more; only its sentences
+  about the ticket file fall away
 - **a lane that changed no code commits nothing.** critique, testing and review
   leave a note and a lane change and no source change; a commit carrying only
   that is bookkeeping, and a branch with one of them per lane hides the work
@@ -138,9 +147,9 @@ this note from outside the block.
 ## This board's lanes
 
 Order: ideas → backlog → brainstorm → todo → pre-process → in-progress → critique → optimize → testing → human → review → signoff → done → blocked
-Loop: critique sends work back to in-progress, and that repeats until critique has nothing left to say.
-Loop: optimize sends work back to in-progress, and that repeats until optimize has nothing left to say.
-Loop: testing sends work back to in-progress, and that repeats until testing has nothing left to say.
+Loop: critique sends work back to in-progress, and that repeats until critique has nothing left to say. At most 3 times in a row: the next send-back is refused, and the teamlead decides, or a person.
+Loop: optimize sends work back to in-progress, and that repeats until optimize has nothing left to say. At most 3 times in a row: the next send-back is refused, and the teamlead decides, or a person.
+Loop: testing sends work back to in-progress, and that repeats until testing has nothing left to say. At most 3 times in a row: the next send-back is refused, and the teamlead decides, or a person.
 
 - `ideas` — no agent step; move through it
   Ideas that are not ripe for the backlog yet.
@@ -158,9 +167,9 @@ Loop: testing sends work back to in-progress, and that repeats until testing has
   Judges whether this is the right implementation, not whether it works.
 - `optimize` — yours to work; tier strong; must produce review-gaps
   Removes what the change does not need — code that already exists elsewhere, code nobody calls, and code that carries its weight in nothing.
-- `testing` — yours to work; tier cheap; must produce test-verdict
-  Runs the change and checks it against the ticket - does the demanded thing exist, and does it work.
-- `human` — **a person's, not yours** — you may move work in, never out; only with an open question (`--question`); without one, work passes it by
+- `testing` — yours to work; tier cheap; must produce test-verdict, hunt-verdict
+  Runs the change and checks it against the ticket - does the demanded thing exist, and does it work - while a fresh agent hunts the touched modules for defects.
+- `human` — **a person answers here** — you may move work in, and move it on once the question is answered; only with an open question (`--question`); without one, work passes it by
   Human in the loop.
 - `review` — **fresh context** — an agent's, but not the one that carried the ticket here: hand it to a new agent; tier strong; must produce review-summary, review-gaps, review-verdict, review-check
   A second model has judged the diff.
@@ -184,6 +193,9 @@ loops included — until it sits in a human lane, then continue once the human
 has answered. The next lane is `next_lane` in `jaira show <id> --json`: it
 passes a lane that only takes a question by, so a ticket with nothing to
 decide goes on to the model review and reaches a person once, at the end.
+It also walks past an optional lane whose option the ticket leaves unticked;
+`unchosen_lanes` beside it names each one and the `jaira dod <id> --option <name>`
+that puts it on the path.
 Told an agent should work it, hand it to a subagent that babysits the ticket
 through the same route.
 
@@ -220,6 +232,18 @@ The format is a line scan, and breaking it silently corrupts what users read:
   a wrapped line is read as two separate, incomplete changes.
 - A line starting `- ! ` marks a change the reader must act on. `jaira update`
   and the TUI show it highlighted; to every other reader it stays a plain line.
+- A line starting `- + ` marks a feature or a change to one. The TUI lists these
+  first, under "Features", and `jaira update` shows them with `+`; to every
+  other reader it stays a plain line. `- + ! ` marks a feature the reader must
+  act on too: the feature marker comes first.
+- A line starting `- > ` is the hook: a headline and one short sentence, as
+  `- > New skill: /interreview walks review tickets in chat`. It is optional,
+  at most one per note file, and only for a change a user really notices — a
+  new command, skill or view. The whole line stays within 80 characters; a
+  test fails beyond that, or on a second hook in one file. `jaira update` and
+  the TUI show a release's hooks before its other lines; the popup shows
+  hooks, features and `!` lines and folds the plain ones under "Others". To
+  every other reader it stays a plain line. A hook carries no `!` or `+`.
 - Everything else in the file — prose, blank lines, HTML comments — is ignored.
 - No version heading. A note file never says which release it belongs to.
 
@@ -264,5 +288,9 @@ not merge one, and does not approve one. Opening it is the maintainer's call,
 given as an instruction — so the person who wrote the change is never the person
 who decides it arrives. This is the same rule the board already applies to lanes
 — a review agent cannot certify its own work — said once more where it also has
-to hold.
+to hold. This repository's board has no `.jaira/pr`; a board
+that commits one saying `agent` lets jaira-role-pr open the pull request once
+`jaira roles pr-gate` finds every ticket on the branch in done, or in signoff
+where `.jaira/pr-when` says so — merging and approving stay the maintainer's
+there too.
 <!-- jaira:end -->

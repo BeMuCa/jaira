@@ -1,13 +1,16 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
 
 	"github.com/BeMuCa/jaira/core/gate"
@@ -16,6 +19,7 @@ import (
 	"github.com/BeMuCa/jaira/core/move"
 	"github.com/BeMuCa/jaira/core/role"
 	"github.com/BeMuCa/jaira/core/session"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -25,6 +29,7 @@ func newMoveCmd() *cobra.Command {
 		reason                   string
 		what, why, resolves      string
 		commits                  []string
+		commitsFrom              string
 		force                    bool
 		dryRun                   bool
 		fromLane                 string
@@ -63,6 +68,27 @@ one the real move would have returned.`,
 			env, err := envFor(s, t)
 			if err != nil {
 				return err
+			}
+
+			// The ticket's code may live in a second repository, one this
+			// board's git cannot see. Its commits are found there by the same
+			// message search and recorded as "<repo>@<sha>" — the directory is
+			// asked at this one call and never written onto the ticket, which
+			// every teammate shares and on whose machine it means nothing.
+			if commitsFrom != "" {
+				found, err := (&gitrepo.Repo{Dir: commitsFrom}).CommitsElsewhere(s.WorkTree(), t.ID)
+				switch {
+				case errors.Is(err, gitrepo.ErrSameRepository):
+					return fail(ExitUsage, "same_repository",
+						"--commits-from %s: that is the board's own repository, whose commits are found without the flag", commitsFrom)
+				case err != nil:
+					return fail(ExitUsage, "commits_from", "--commits-from %s: %v", commitsFrom, err)
+				case len(found) == 0:
+					return fail(ExitValidation, "no_commits_there",
+						"--commits-from %s: no commit there names %s; name it in the commit message, as in 'fix(%s): ...'",
+						commitsFrom, ticket.Handle(t.ID), ticket.Handle(t.ID))
+				}
+				commits = append(commits, found...)
 			}
 
 			// A lane's agent returns structured output; the tool validates it
@@ -193,12 +219,21 @@ one the real move would have returned.`,
 				req := gate.Request{
 					To: to, Question: question, Reason: reason,
 					Actor: identity(), ActorAliases: identityAliases(),
+					ByPerson: atATerminal(),
 				}
 				return reportDryRun(cmd, env, t, to, gate.CheckAdvance(env, t, req), force)
 			}
 
+			// The field holds the last run only; the notes keep every lane's,
+			// which is what one model is compared with another by.
+			worked := ""
+			from, known := env.Lanes.Get(t.Status)
+			if by := strings.Join(strings.Fields(executedBy), " "); by != "" && known && from.Agentic && t.Status != to {
+				worked = fmt.Sprintf("worked: %s on %s%s", t.Status, by, workedMark)
+			}
 			res, err := move.Move(s, env, t.ID, move.Request{
 				To:           to,
+				Note:         worked,
 				Actor:        identity(),
 				ActorAliases: identityAliases(),
 				Force:        force,
@@ -208,6 +243,7 @@ one the real move would have returned.`,
 				Reload: func() (gate.Env, error) {
 					return envFor(s, t)
 				},
+				ByPerson:    atATerminal(),
 				ClaimOnPull: false,
 				Folder:      logbookFolder(),
 				Prepare: func(tk *ticket.Ticket) error {
@@ -231,6 +267,14 @@ one the real move would have returned.`,
 			// called with it.
 			fireHook("move", s, res.Ticket)
 			t = res.Ticket
+			// On stderr in both modes: --json keeps stdout to the data, and the
+			// warning is for whoever drives the move, not for a parser.
+			if res.DoDUnticked > 0 {
+				fmt.Fprintf(cmd.ErrOrStderr(),
+					"warning: Definition of Done: 0 of %d ticked — the terminal lane reads this list, not the plan. "+
+						"Tick each with 'jaira dod %s <n> --done --proof \"<file:line or test>\"'.\n",
+					res.DoDUnticked, ticket.Handle(t.ID))
+			}
 
 			if g.jsonOut {
 				out := map[string]any{
@@ -240,6 +284,9 @@ one the real move would have returned.`,
 				}
 				if res.Filed {
 					out["filed_on_entry"] = true
+				}
+				if len(res.Kept) > 0 {
+					out["kept"] = res.Kept
 				}
 				if res.SettleErr != nil {
 					out["trim_error"] = res.SettleErr.Error()
@@ -262,6 +309,9 @@ one the real move would have returned.`,
 				fmt.Fprintf(cmd.OutOrStdout(), "%s left for the logbook (%s holds %d) — restore it with 'jaira restore %s'.\n",
 					ticket.Handle(tr.ID), to, res.Holds, filepath.Base(tr.Path))
 			}
+			for _, k := range res.Kept {
+				fmt.Fprintf(cmd.OutOrStdout(), "kept in %s: %s\n", to, k)
+			}
 			if res.SettleErr != nil {
 				fmt.Fprintf(cmd.ErrOrStderr(), "trimming the %s lane failed: %v\n", to, res.SettleErr)
 			}
@@ -273,17 +323,26 @@ one the real move would have returned.`,
 	f.StringVar(&to, "to", "", "target lane (required)")
 	f.StringVar(&question, "question", "", "the question blocking progress, for the human lane")
 	f.StringVar(&reason, "reason", "", "what the ticket is waiting on, for the blocked lane")
-	f.StringVar(&executedBy, "executed-by", "", "model that performed this run; ownership stays with the assignee")
+	f.StringVar(&executedBy, "executed-by", "", "model and effort that worked the lane being left, e.g. \"sonnet-5-6 high\": the last one stays in the field, each is a note \"worked: <lane> on ...\"; ownership stays with the assignee")
 	f.StringVar(&what, "what", "", "outcome: what was changed")
 	f.StringVar(&why, "why", "", "outcome: why it was needed")
 	f.StringVar(&resolves, "resolves", "", "outcome: how the change satisfies the definition of done")
 	f.StringSliceVar(&commits, "commits", nil, "commit SHAs produced for this ticket")
+	f.StringVar(&commitsFrom, "commits-from", "",
+		"a directory in another git repository holding this ticket's code: record its commits naming the ticket as <repo>@<sha>")
 	f.BoolVar(&force, "force", false, "override gate refusals; recorded in the output")
 	f.BoolVar(&dryRun, "dry-run", false, "run the gates and report, writing nothing")
 	f.StringVar(&fromLane, "from-lane", "",
 		"read this lane's structured output as JSON on stdin and validate it against the lane's contract")
 	return cmd
 }
+
+// workedMark ends the note a move leaves about which model worked a lane, and
+// workedNote is that note whole, one line from its first word to the mark: what
+// a brief leaves out, and nothing a person writes in words of their own.
+const workedMark = " (by jaira move)"
+
+var workedNote = regexp.MustCompile(`^worked: \S+ on .+` + regexp.QuoteMeta(workedMark) + `$`)
 
 // nextStepLine names the command that works the lane a ticket has just landed
 // in, so the move itself says what to do next.
@@ -347,7 +406,7 @@ func reportDryRun(cmd *cobra.Command, env gate.Env, t *ticket.Ticket, to string,
 // stands in for cannot report different ones.
 func refusalCode(vs gate.Violations) int {
 	for _, v := range vs {
-		if v.Code == gate.CodeBlocked || v.Code == gate.CodeSelfBlock {
+		if v.Code == gate.CodeBlocked || v.Code == gate.CodeSelfBlock || v.Code == gate.CodeWaitsOnPR {
 			return ExitBlocked
 		}
 	}
@@ -386,15 +445,18 @@ skipping this command.`,
 				return err
 			}
 			tickets = onBoard(tickets, board)
-			var ready []*ticket.Ticket
+			var ready, onPR []*ticket.Ticket
 			for _, t := range tickets {
 				if laneFilter != "" && t.Status != laneFilter {
 					continue
 				}
-				if assigneeFilter != "" && !strings.EqualFold(t.Assignee, assigneeFilter) {
+				if assigneeFilter != "" && !peopleList().Same(t.Assignee, assigneeFilter) {
 					continue
 				}
 				if !gate.Actionable(env, t) {
+					if waitsOnPR(env, t) {
+						onPR = append(onPR, t)
+					}
 					continue
 				}
 				// Skip work another live session has claimed, so two sessions are
@@ -421,14 +483,25 @@ skipping this command.`,
 				for _, t := range ready {
 					arr = append(arr, ticketJSON(t, env.Lanes))
 				}
-				return emit(cmd.OutOrStdout(), map[string]any{"tickets": arr, "count": len(arr)})
+				waiting := make([]map[string]any, 0, len(onPR))
+				for _, t := range onPR {
+					waiting = append(waiting, map[string]any{"id": t.ID, "handle": ticket.Handle(t.ID),
+						"title": t.Title, "status": t.Status, "waiting_on": gate.Waiting(env, t)})
+				}
+				return emit(cmd.OutOrStdout(), map[string]any{"tickets": arr, "count": len(arr), "waiting_on_pr": waiting})
 			}
 			if len(ready) == 0 {
 				fmt.Fprintln(cmd.OutOrStdout(), "Nothing is actionable. Either everything is done, blocked, or still needs a spec.")
-				return nil
 			}
 			for _, t := range ready {
 				printDetail(cmd.OutOrStdout(), t, env, 0)
+			}
+			if len(onPR) > 0 {
+				fmt.Fprintln(cmd.OutOrStdout(), "\nWaiting on a pull request:")
+				for _, t := range onPR {
+					fmt.Fprintf(cmd.OutOrStdout(), "  %s  %s — %s\n", ticket.Handle(t.ID), t.Title,
+						strings.Join(gate.Waiting(env, t), "; "))
+				}
 			}
 			return nil
 		},
@@ -440,6 +513,16 @@ skipping this command.`,
 		"one ticket per lane that has work waiting, in pipeline order")
 	cmd.Flags().StringVar(&board, "board", "", boardFlagUsage)
 	return cmd
+}
+
+// waitsOnPR reports whether a ticket that is not actionable would be, but for
+// a pull request in its blocked-by that has not merged: specified, not in a
+// terminal lane, and held back by at least one pr#<n>.
+func waitsOnPR(env gate.Env, t *ticket.Ticket) bool {
+	if l, ok := env.Lanes.Get(t.Status); (ok && l.Terminal) || !gate.Ready(t) {
+		return false
+	}
+	return len(gate.WaitingOnPR(env, t)) > 0
 }
 
 // emitPerLane answers "where is work waiting", one line per lane, instead of
@@ -600,15 +683,15 @@ func laneRunFor(root string, t *ticket.Ticket, l *lane.Lane) laneRun {
 			r.missing = append(r.missing, fmt.Sprintf("script %s (not found under the repository root)", l.Script))
 		}
 		if !r.scriptDone {
-			r.run = fmt.Sprintf("JAIRA_IDEMPOTENCY_KEY=%s JAIRA_TICKET=%s JAIRA_LANE=%s %s", r.key, ticket.Handle(t.ID), l.ID, shellQuote("./"+l.Script))
+			r.run = fmt.Sprintf("JAIRA_IDEMPOTENCY_KEY=%s JAIRA_TICKET=%s JAIRA_LANE=%s %s", r.key, ticket.Handle(t.ID), l.ID, shellWord("./"+l.Script))
 		}
 	}
 	return r
 }
 
-// shellQuote makes s one word for a POSIX shell: a script path may hold
+// shellWord makes s one word for a POSIX shell: a script path may hold
 // spaces or shell metacharacters, and the run line is pasted into bash as is.
-func shellQuote(s string) string {
+func shellWord(s string) string {
 	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./-") == "" {
 		return s
 	}
@@ -649,6 +732,26 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	var worktreeErr string
 	for _, want := range l.InputRequires {
 		switch want {
+		case ticket.FieldDoD:
+			// The checklist in the body is the definition of done whenever
+			// there is one; the frontmatter scalar holds only the first item
+			// 'jaira create --dod' was given, and a lane handed that alone
+			// judges against a fraction of the criteria. Proofs stay out: they
+			// are the implementer's account, which a lane such as review is
+			// meant to judge the code without.
+			if len(t.DoDItems) == 0 {
+				if strings.TrimSpace(t.DoD) == "" {
+					missing = append(missing, want)
+					continue
+				}
+				fields[want] = t.DoD
+				continue
+			}
+			var items []string
+			for i, it := range t.DoDItems {
+				items = append(items, fmt.Sprintf("%d. [%s] %s", i+1, it.State.Marker(), it.Text))
+			}
+			fields[want] = strings.Join(items, "\n")
 		case "plan":
 			if len(t.PlanItems) == 0 {
 				missing = append(missing, "plan (the ticket has no Plan checklist)")
@@ -668,7 +771,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 				fields["notes"] = "- " + strings.Join(ns, "\n- ")
 			}
 		case "diff":
-			repo := &gitrepo.Repo{Dir: s.Root}
+			repo := &gitrepo.Repo{Dir: s.WorkTree()}
 			// Always derived, never the field alone. commits: is a snapshot —
 			// 'move --out --commits' writes it once and no later commit ever
 			// joins it — so a lane handed the field as the answer judged three
@@ -689,9 +792,8 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			// Uncommitted work counts. A lane judges what is in front of it,
 			// and the rule "a lane that changed no code commits nothing"
 			// leaves the implementer's work lying in the worktree on an
-			// autonomous board just as a conversational ticket does, where
-			// the worker hands back a commit line instead of committing at
-			// all. Left out, the payload is a fraction reported complete —
+			// autonomous board, and a conversational ticket keeps the lane's
+			// work uncommitted until the lane ends. Left out, the payload is a fraction reported complete —
 			// the same silent failure the commit list above was fixed for,
 			// one step further along. A failure to read it is not fatal: the
 			// commits are still worth judging, and the source token stays
@@ -711,9 +813,16 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			if diff == "" && worktreeDiff == "" {
 				// Both halves are accounted for, because "no commits" alone
 				// would read as "the worktree was not looked at".
-				m := "diff (git has no commits for this ticket yet, and nothing is uncommitted)"
+				// Commits that touched nothing but the ticket file leave no
+				// text in the diff, which leaves .jaira/tickets out; saying
+				// "no commits" about them would be false.
+				commits := "git has no commits for this ticket yet"
+				if len(shas) > 0 {
+					commits = fmt.Sprintf("the ticket's %d commit(s) change nothing but ticket files", len(shas))
+				}
+				m := fmt.Sprintf("diff (%s, and nothing is uncommitted)", commits)
 				if worktreeErr != "" {
-					m = fmt.Sprintf("diff (git has no commits for this ticket yet, and the working tree could not be read: %s)", worktreeErr)
+					m = fmt.Sprintf("diff (%s, and the working tree could not be read: %s)", commits, worktreeErr)
 				}
 				missing = append(missing, m)
 				continue
@@ -730,12 +839,24 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 
 	run := laneRunFor(s.Root, t, l)
 	missing = append(missing, run.missing...)
+	tests, testsSource, _ := settings.TestsFor(s.Root)
+	always, _ := settings.TestsAlways(s.Root) // an error is in testsSource
+	testsRule := settings.TestsRule(tests, always)
+	// The model a tier runs on is the board's or the machine's setting, not
+	// the ticket's, so it is read here and carried beside the tier. A lane with
+	// no tier has no model to carry.
+	var model settings.AgentModel
+	var modelSource string
+	if l.ModelTier != "" {
+		model, modelSource = settings.Load().ModelFor(s.Root, l.ModelTier)
+	}
 
 	if g.jsonOut {
 		payload := map[string]any{
 			"ticket_id":  t.ID,
 			"lane":       l.ID,
 			"model_tier": l.ModelTier,
+			"agents":     l.Agents,
 			// mode sits beside model_tier rather than inside input, because
 			// this half of the payload says HOW the lane is to be run and
 			// input says what with. Routing it through a lane's
@@ -746,13 +867,52 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			// context sits beside mode for the same reason: it says who runs
 			// the lane. "fresh" means not the session that carried the ticket
 			// here — a new agent that has seen none of its work.
-			"context":  l.Context,
+			"context": l.Context,
+			// The loop brake, beside mode for the same reason: it says how
+			// the lane judges, not what with. Every lane gets it — testing,
+			// review and the bug hunt testing starts read it — rather than
+			// through input-requires, which would mean editing every board's
+			// lane files before an older board could hand it on.
+			"blocker_rule":   ticket.BlockerRule(t),
+			"stop_after_fix": t.StopAfterFix,
+			// Which tests this board's lanes run (.jaira/tests), beside
+			// blocker_rule for the same reason: every lane gets it, one with
+			// a prompt of the board's own included.
+			"tests":        tests,
+			"tests_rule":   testsRule,
+			"tests_source": testsSource,
+			"back":         backJSON(t),
+			// The approvals a person gave, "<lane> by <person>": a lane
+			// whose own check needs one reads it here, not off a file.
+			"approved": append([]string{}, t.Approved...),
+			"round":    ticket.CurrentRound(t),
 			"prompt":   l.Prompt,
 			"input":    fields,
 			"diff":     diff,
 			"produces": l.OutputProduces,
 			"missing":  missing,
 			"complete": len(missing) == 0,
+		}
+		// Only for a lane that declares max-rounds: a "rounds_left" beside a
+		// lane with no limit would read as a limit of zero.
+		if left, limited := l.RoundsLeft(t); limited {
+			payload["max_rounds"] = l.MaxRounds
+			payload["rounds_left"] = left
+		}
+		// Only for a lane that declares its verdict words: the words
+		// review-verdict must start with, and which way each sends the
+		// ticket. The move reads the same lists, so what the lane is told
+		// here is what it is held to.
+		if l.DeclaresVerdicts() {
+			payload["verdicts"] = map[string][]string{
+				"accept":    l.VerdictAccept,
+				"send_back": l.VerdictSendBack,
+			}
+		}
+		if l.ModelTier != "" {
+			payload["model"] = model.Model
+			payload["effort"] = model.Effort
+			payload["model_source"] = modelSource
 		}
 		// The uncommitted half rides in a key of its own, and only when there
 		// is one: a key that is always there is read as a field, and an empty
@@ -807,6 +967,9 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	// reads the plain-text lane prompt rather than --json learns how to run
 	// the lane from this line and nowhere else.
 	head := fmt.Sprintf("tier: %s", dash(l.ModelTier))
+	if model.Model != "" {
+		head = fmt.Sprintf("tier: %s (%s)", l.ModelTier, model)
+	}
 	if t.Mode != "" {
 		head += fmt.Sprintf(", mode: %s", t.Mode)
 	}
@@ -814,6 +977,23 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 		head += fmt.Sprintf(", context: %s", l.Context)
 	}
 	fmt.Fprintf(w, "# Lane: %s   (%s)\n\n", l.Name, head)
+	// The loop brake under the header, for a lane read as plain text.
+	fmt.Fprintf(w, "blockers: %s\n", ticket.BlockerRule(t))
+	fmt.Fprintf(w, "tests: %s (%s) — %s\n", tests, testsSource, testsRule)
+	if t.StopAfterFix {
+		fmt.Fprintf(w, "stop-after-fix: a round after a fix runs the tests only, no new bug hunt\n")
+	}
+	if t.BackFrom != "" {
+		fmt.Fprintf(w, "round %d, sent back from %s (%s), %d in a row from that lane\n", ticket.CurrentRound(t), t.BackFrom, t.BackBy, t.BackCount)
+	}
+	if left, limited := l.RoundsLeft(t); limited {
+		fmt.Fprintf(w, "max-rounds %d: %d send-back(s) left from this lane before the teamlead decides, or a person\n", l.MaxRounds, left)
+	}
+	// Only above 1: a lane that says nothing runs one agent, as it always did.
+	if l.Agents > 1 {
+		fmt.Fprintf(w, "agents: %d — if this lane changes code, run them one after another (1, then 2, then 3), each on the previous one's result; if it only reads, run them in parallel and unite their findings into one result and one verdict\n", l.Agents)
+	}
+	fmt.Fprintln(w)
 	if l.Prompt != "" {
 		fmt.Fprintf(w, "%s\n\n", l.Prompt)
 	}
@@ -891,7 +1071,8 @@ func guardOutcome(t *ticket.Ticket, lanes *lane.Set, incoming map[string]string)
 	}
 	for _, field := range []string{ticket.FieldOutcomeWhat, ticket.FieldOutcomeWhy, ticket.FieldOutcomeResolves} {
 		val, have := incoming[field], fieldValue(t, field)
-		if val == "" || have == "" || val == have || slices.Contains(produces, field) {
+		// The store holds ~ where the same text was typed with the home path.
+		if val == "" || have == "" || val == have || ticket.HideHomeIn(val) == have || slices.Contains(produces, field) {
 			continue
 		}
 		return &codedError{
@@ -959,4 +1140,17 @@ func trimmedJSON(ts []ticket.Trimmed) []map[string]any {
 		})
 	}
 	return out
+}
+
+// atATerminal reports a move typed at a terminal: stdin and stdout both a
+// TTY. An agent's shell has neither (Claude Code, Codex and the Herdr tabs
+// run their commands through pipes), so such a move is a person's and a
+// send-back from a loop lane is recorded as theirs. The rule errs only one
+// way that matters: a person's move without a terminal — `! jaira move` in a
+// Claude session, a script — is still recorded as the lane's, as before.
+// ByPerson opens no gate a person's hand is needed for, so an agent that
+// fakes a terminal escapes only its own loop count and a lane's max-rounds —
+// no more than --force already lets it. A variable so tests can stand in for a terminal.
+var atATerminal = func() bool {
+	return term.IsTerminal(os.Stdin.Fd()) && term.IsTerminal(os.Stdout.Fd())
 }

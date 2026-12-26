@@ -4,6 +4,7 @@
   import { fetchTicket, fetchUnassigned, type Ticket, type TicketDetail } from '@/entities/ticket';
   import { fetchSync, type SyncState } from '@/entities/sync';
   import { fetchLanes, setLanes } from '@/entities/lane';
+  import { withProject, type Project } from '@/entities/project';
   import { assignToEpic, removeFromEpic } from '@/features/assign-to-epic';
   import { closeEpic, reopenEpic } from '@/features/close-epic';
   import { createEpic } from '@/features/create-epic';
@@ -13,7 +14,10 @@
   import { UnassignedList } from '@/widgets/unassigned-list';
   import { SyncStatus } from '@/widgets/sync-status';
   import { TicketDetails } from '@/widgets/ticket-details';
+  import * as Dialog from '@/shared/ui/dialog';
   import { clock } from '@/shared/lib';
+
+  let { project }: { project: Project } = $props();
 
   // The server fetches once a minute; the page rereads on the same beat, so
   // what a teammate changed shows up without a reload.
@@ -29,7 +33,7 @@
   // When the page last failed to reach the command; null while it answers.
   let lostSince = $state<string | null>(null);
   let opened = $state<TicketDetail | null>(null);
-  let dialog = $state<HTMLDialogElement>();
+  let isOpen = $state(false);
   // The filter starts from the address and is written back to it, so a link
   // opens the same list.
   let filter = $state(fromQuery(location.search));
@@ -64,7 +68,7 @@
   );
 
   $effect(() => {
-    const q = toQuery(filter);
+    const q = withProject(toQuery(filter), project.key);
     if (q !== location.search) history.replaceState(null, '', location.pathname + q + location.hash);
   });
 
@@ -126,15 +130,20 @@
   async function open(id: string) {
     try {
       opened = await fetchTicket(id);
-      dialog?.showModal();
+      isOpen = true;
     } catch (e) {
       error = (e as Error).message;
     }
   }
 
   // On the way back the page rereads everything: what it shows is from
-  // before the gap, and the command may be a new one on a fresh board.
+  // before the gap, and the command may be a new one on a fresh board. So it
+  // does after every fetch the command made since the last beat, the first
+  // one included: what the fetch brought — a teammate's sorting, a person
+  // renamed — shows within a beat instead of waiting for the next minute's
+  // reread.
   async function heartbeat() {
+    const fetched = sync.last_fetch;
     try {
       sync = await fetchSync();
     } catch {
@@ -143,6 +152,8 @@
     }
     if (lostSince) {
       lostSince = null;
+      await load();
+    } else if (sync.last_fetch !== fetched) {
       await load();
     }
   }
@@ -157,18 +168,19 @@
   });
 </script>
 
-<header class="top">
-  <h1>jaira</h1>
+<div class="mx-auto max-w-7xl">
+<header class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+  <h1>Epics</h1>
   <SyncStatus {sync} />
 </header>
 {#if lostSince}
-  <p class="lost" role="alert">
+  <p class="border-destructive text-destructive mt-4 rounded-lg border px-3 py-2" role="alert">
     jaira web has not answered since {clock(lostSince)} — is the command still running? What you see may be out of date; retrying every {HEARTBEAT_MS / 1000} s.
   </p>
 {/if}
 <FilterBar bind:filter lanes={options.lanes} tags={options.tags} people={options.people} keys={keyOptions} />
-{#if error}<p class="error" role="alert">{error}</p>{/if}
-<main>
+{#if error}<p class="text-destructive mt-3" role="alert">{error}</p>{/if}
+<div class="mt-5 grid gap-6 lg:grid-cols-2">
   <UnassignedList
     tickets={shown}
     empty={narrows(filter) ? 'No ticket in no epic matches the filter.' : 'Every open ticket belongs to an epic.'}
@@ -184,36 +196,15 @@
     onassign={(epic, id, from, force) => change(() => assignToEpic(epic, id, from, force))}
     onclose={(epic, force) => change(() => closeEpic(epic, force))}
     onreopen={(epic) => change(() => reopenEpic(epic))}
+    onremove={(epic, id) => change(() => removeFromEpic(epic, id))}
   />
-</main>
+</div>
+</div>
 
-<dialog bind:this={dialog} onclose={() => (opened = null)}>
+<Dialog.Root bind:open={isOpen}>
   {#if opened}
-    <TicketDetails ticket={opened} onclose={() => dialog?.close()} />
+    <Dialog.Content showCloseButton={false} class="grid-cols-1 pt-0 sm:max-w-3xl">
+      {#key opened}<TicketDetails ticket={opened} onclose={() => (isOpen = false)} />{/key}
+    </Dialog.Content>
   {/if}
-</dialog>
-
-<style>
-  .top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
-  h1 { margin: 0; font-size: 1.25rem; }
-  main { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1rem; }
-  @media (max-width: 720px) { main { grid-template-columns: 1fr; } }
-  .error { color: var(--error); }
-  .lost {
-    margin: 1rem 0 0;
-    padding: 0.6rem 0.9rem;
-    color: var(--error);
-    border: 1px solid var(--error);
-    border-radius: 8px;
-  }
-  dialog {
-    width: min(48rem, calc(100vw - 2rem));
-    max-height: calc(100vh - 4rem);
-    padding: 1rem 1.25rem;
-    color: inherit;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-  }
-  dialog::backdrop { background: rgb(0 0 0 / 0.4); }
-</style>
+</Dialog.Root>

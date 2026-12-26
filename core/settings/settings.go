@@ -30,11 +30,13 @@ package settings
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/board"
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/snapshot"
@@ -120,6 +122,17 @@ type Settings struct {
 	// costs is the team's choice. Read it through ChatModelFor.
 	ChatModel string `json:"chat-model,omitempty"`
 
+	// Language is the language the cockpit shows a ticket's review notes in,
+	// in the Verdict and Give back panes: a cheap model rewrites them short
+	// and plain in it, for this person only. The ticket keeps its own words.
+	// A language name as a person writes it (Русский, Deutsch, English); it
+	// goes to the model as it stands. Empty means the notes as the ticket has
+	// them, and no model is asked. It lives here and never on the board,
+	// because two people on one board read different languages. A value that
+	// is no string is read as none rather than failing the whole file: a
+	// typo here must not cost the remote and the hook beside it.
+	Language Language `json:"language,omitempty"`
+
 	// Python is the command a role runs its Python scripts with — the
 	// acceptance page, the logbook summary. A command, not a path, so
 	// "uv run python" works as well as "py -3": on Windows python3 is often
@@ -127,6 +140,150 @@ type Settings struct {
 	// (issue #79). Empty means python3. JAIRA_PYTHON in the environment wins
 	// over it. Read it through PythonCommand.
 	Python string `json:"python,omitempty"`
+
+	// Server allows a teamlead to start workers on another machine: which
+	// one, for which projects, and how many at once. It lives here and not on
+	// the board, because it is one person's machine and one person's
+	// permission. Kept as it stands in the file: an entry that does not parse
+	// allows nothing, costs none of the settings beside it, and is still there
+	// after a settings screen wrote the file. Read it through ServerFor.
+	Server json.RawMessage `json:"server,omitempty"`
+
+	// Models says which model, and at what effort, each kind of agent starts
+	// on. Only this machine's fallback, like ChatModel: a board that names its
+	// own in .jaira/models wins. Kept as it stands in the file, like Server.
+	// Read it through ModelFor, write it through SetMachineModel.
+	Models json.RawMessage `json:"models,omitempty"`
+}
+
+// WorkerLimit returns how many tickets may have an agent open on this machine
+// at once, over all repositories: "max-workers" in the settings file, 0 for no
+// limit. It reads the file itself rather than through Load, whose defaults for
+// a file that does not parse would be "no limit" here. why says what is wrong
+// with an entry nobody can read, and whoever starts workers stops there. A file
+// that does not parse and does not name the setting, or names only that of
+// "server", is no limit, as ever.
+func WorkerLimit() (max int, why string) {
+	b, err := os.ReadFile(Path())
+	if os.IsNotExist(err) || Path() == "" {
+		return 0, ""
+	}
+	if err != nil {
+		return 0, fmt.Sprintf(`"max-workers" cannot be read: %v`, err)
+	}
+	// Raw, and nothing beside it: another setting of the wrong type is no
+	// reason to lose this one.
+	var file struct {
+		Max json.RawMessage `json:"max-workers"`
+	}
+	if err := json.Unmarshal(b, &file); err != nil {
+		if !mayNameLimit(string(b)) {
+			return 0, ""
+		}
+		return 0, fmt.Sprintf(`"max-workers" cannot be read, %s does not parse: %v`, Path(), err)
+	}
+	v := file.Max
+	if len(v) == 0 || string(v) == "null" {
+		return 0, ""
+	}
+	if err := json.Unmarshal(v, &max); err != nil || max < 1 {
+		return 0, fmt.Sprintf(`"max-workers" in %s has to be a whole number of 1 or more, not %s`, Path(), v)
+	}
+	return max, ""
+}
+
+// mayNameLimit says whether a file that does not parse may set "max-workers" at
+// its top level. It says no only when every mention is certain to be inside
+// another entry: with a bracket or a quote missing, nobody can tell where one
+// ends. The name counts without its quotes, which may be what is broken, and
+// in UTF-16, as PowerShell writes a file.
+func mayNameLimit(file string) bool {
+	const name = "max-workers"
+	file = strings.ToLower(strings.ReplaceAll(file, "\x00", ""))
+	depth, nested := 0, 0
+	for i := 0; i < len(file); i++ {
+		switch file[i] {
+		case '{', '[':
+			depth++
+		case '}', ']':
+			depth--
+		case '"':
+			if depth > 1 && strings.HasPrefix(file[i+1:], name+`"`) {
+				nested++
+			}
+			for i++; i < len(file) && file[i] != '"' && file[i] != '\n'; i++ {
+				if file[i] == '\\' {
+					i++
+				}
+			}
+			if i >= len(file) || file[i] == '\n' {
+				depth = -1 << 30 // a string that never ends
+			}
+		}
+	}
+	return strings.Contains(file, name) && (depth != 0 || nested < strings.Count(file, name))
+}
+
+// WorkersDir is where spawn.sh writes down who holds one of those places.
+func WorkersDir() string { return beside("workers") }
+
+// QueueDir holds the line 'jaira queue run' waits in, one for the machine.
+func QueueDir() string { return beside("queue") }
+
+func beside(name string) string {
+	path := Path()
+	if path == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(path), name)
+}
+
+// Server is the "server" entry, read.
+type Server struct {
+	// Machine is the name Herdr has for it ('hc machine ls').
+	Machine string `json:"machine"`
+	// MaxWorkers is how many worker tabs may be open there at once, over all
+	// projects.
+	MaxWorkers int `json:"max-workers"`
+	// Projects maps the folder name of a project's main checkout here to the
+	// path of its clone on the machine, absolute or starting with ~/.
+	Projects map[string]string `json:"projects"`
+}
+
+// ServerFor returns the machine, the clone there and the limit for the project
+// whose main checkout is the folder main, or why no worker of it may be
+// started on a server. An entry that is not whole allows nothing: a limit
+// nobody wrote down is not "no limit".
+func (s Settings) ServerFor(main string) (machine, clone string, max int, why string) {
+	refuse := func(format string, a ...any) (string, string, int, string) {
+		return "", "", 0, fmt.Sprintf(format, a...)
+	}
+	if len(s.Server) == 0 || string(s.Server) == "null" {
+		return refuse(`no "server" entry in %s`, Path())
+	}
+	var v Server
+	if err := json.Unmarshal(s.Server, &v); err != nil {
+		return refuse(`the "server" entry in %s does not parse: %v`, Path(), err)
+	}
+	if v.Machine == "" || word(v.Machine, "._-") != v.Machine || strings.HasPrefix(v.Machine, "-") {
+		return refuse(`"server" in %s names no machine: "machine" is a name from 'hc machine ls'`, Path())
+	}
+	if v.MaxWorkers < 1 {
+		return refuse(`"server" in %s allows no workers: set "max-workers" to 1 or more`, Path())
+	}
+	if main == "" {
+		return refuse("not in a board, so in no project the \"server\" entry of %s could name", Path())
+	}
+	name := filepath.Base(main)
+	clone = strings.TrimSpace(v.Projects[name])
+	if clone == "" {
+		return refuse(`project %q is not under "projects" in the "server" entry of %s`, name, Path())
+	}
+	// Paths on the machine, which is a Unix one: never filepath.
+	if !strings.HasPrefix(clone, "/") && !strings.HasPrefix(clone, "~/") || strings.ContainsAny(clone, "\n\r") {
+		return refuse(`the clone of %q in the "server" entry of %s has to be an absolute path or start with ~/, not %q`, name, Path(), clone)
+	}
+	return v.Machine, clone, v.MaxWorkers, ""
 }
 
 // PythonEnv overrides the python setting for one shell or one machine.
@@ -148,6 +305,23 @@ func (s Settings) PythonCommand() (cmd, source string) {
 // ChatModelChoices are the values the settings screen steps through, the
 // empty account default first. Anything else is written by hand.
 var ChatModelChoices = []string{"", "sonnet", "haiku", "opus"}
+
+// Language is the language setting: a string, and anything else read as "".
+type Language string
+
+// UnmarshalJSON takes a JSON string and reads every other value as none.
+func (l *Language) UnmarshalJSON(b []byte) error {
+	var v string
+	if json.Unmarshal(b, &v) != nil {
+		v = ""
+	}
+	*l = Language(strings.TrimSpace(v))
+	return nil
+}
+
+// LanguageChoices are the values the settings screen steps through, none
+// first. Anything else is written by hand.
+var LanguageChoices = []string{"", "Deutsch", "English", "Русский"}
 
 // chatModelFile is the board's own chat model under .jaira: one line, the
 // model, shared with everybody who works the board. Its own file, like
@@ -180,14 +354,13 @@ func boardLine(path string) string {
 	if err != nil {
 		return ""
 	}
-	for _, line := range strings.Split(string(b), "\n") {
-		line = strings.TrimSpace(line)
-		if line != "" && !strings.HasPrefix(line, "#") {
-			return line
-		}
-	}
-	return ""
+	return firstLine(string(b))
 }
+
+// firstLine is the first line of a board file's content that is neither
+// blank nor a comment, trimmed, a byte order mark in front of it dropped —
+// the same reading every one-line board file gets as .jaira/pr does.
+func firstLine(content string) string { return board.PRWordIn(content) }
 
 // SetBoardChatModel writes the board's chat model; "" removes the file, so
 // the machine's fallback applies again.
@@ -199,7 +372,7 @@ func SetBoardChatModel(root, model string) error {
 		}
 		return nil
 	}
-	return os.WriteFile(path, []byte(chatModelHeader+model+"\n"), 0o644)
+	return ticket.WriteAtomic(path, []byte(chatModelHeader+model+"\n"))
 }
 
 // ChatModelFor returns the model the chats on the board at root start on,
@@ -221,12 +394,22 @@ func (s Settings) ChatModelFor(root string) (name, source string) {
 // modelName returns v trimmed, or "" when it is not a model name. spawn.sh
 // puts it into the command line a tab runs, so a value with anything but
 // letters, digits and . _ - [ ] is treated as unset rather than carried into
-// a shell.
+// a shell. Nor does a name start with a dash, which would read as a flag.
 func modelName(v string) string {
+	if v = word(v, "._-[]"); strings.HasPrefix(v, "-") {
+		return ""
+	}
+	return v
+}
+
+// word returns v trimmed when it holds nothing but ASCII letters, digits and
+// the runes in extra, and "" otherwise — for a board value that ends up on a
+// command line.
+func word(v, extra string) string {
 	v = strings.TrimSpace(v)
 	for _, r := range v {
 		ok := r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' ||
-			strings.ContainsRune("._-[]", r)
+			strings.ContainsRune(extra, r)
 		if !ok {
 			return ""
 		}
@@ -264,6 +447,249 @@ func ReleaseFor(root string) (owner, source string) {
 		return ReleaseTeamlead, "from .jaira/release, shared with the board"
 	}
 	return ReleaseWorker, "the default"
+}
+
+// The two values of the board's tests file.
+const (
+	TestsAll      = "all"
+	TestsAffected = "affected"
+)
+
+// TestsChoices are the values the settings screen steps through.
+var TestsChoices = []string{TestsAll, TestsAffected}
+
+// testsHeader is written above the value, for whoever opens the file.
+const testsHeader = `# Which tests the lanes of this board run, for everybody working it: one line.
+#   all       the whole suite in the first round of the testing lane (the default)
+#   affected  only the tests of what a ticket changes; the whole suite runs once,
+#             before a person accepts the last ticket and before the pull
+#             request. .jaira/tests-always names quick checks over the whole
+#             repository that every ticket runs too, one command per line
+`
+
+// BoardTestsPath is where the board at root says which tests its lanes run:
+// a board file like releaseFile, because how a project tests is the project's.
+func BoardTestsPath(root string) string {
+	return filepath.Join(root, ticket.DirName, "tests")
+}
+
+// TestsFor returns TestsAffected when the board at root names it, and TestsAll
+// otherwise, with where it came from. All is the default because it is what
+// ran before there was a choice, and because a typo must never be what leaves
+// tests out. invalid is set when the file is there but cannot be read or names
+// neither value; source then says so.
+func TestsFor(root string) (mode, source string, invalid bool) {
+	if root == "" {
+		return TestsAll, "the default", false
+	}
+	b, err := os.ReadFile(BoardTestsPath(root))
+	if os.IsNotExist(err) {
+		return TestsAll, "the default", false
+	}
+	if err != nil {
+		return TestsAll, fmt.Sprintf("the default — .jaira/tests cannot be read: %v", err), true
+	}
+	switch w := firstLine(string(b)); w {
+	case TestsAll, TestsAffected:
+		source = "from .jaira/tests, shared with the board"
+		if _, err := TestsAlways(root); err != nil && w == TestsAffected {
+			return w, fmt.Sprintf("%s; .jaira/tests-always cannot be read: %v", source, err), true
+		}
+		return w, source, false
+	case "":
+		return TestsAll, "the default — .jaira/tests is there but says nothing", true
+	default:
+		return TestsAll, fmt.Sprintf("the default — .jaira/tests says %q, which is neither all nor affected", w), true
+	}
+}
+
+// BoardTestsAlwaysPath is where the board at root names the quick checks over
+// the whole repository that run in every ticket under TestsAffected: one
+// command per line, blank lines and # comments left out.
+func BoardTestsAlwaysPath(root string) string {
+	return filepath.Join(root, ticket.DirName, "tests-always")
+}
+
+// TestsAlways returns the commands BoardTestsAlwaysPath names, none without
+// the file.
+func TestsAlways(root string) ([]string, error) {
+	b, err := os.ReadFile(BoardTestsAlwaysPath(root))
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var cmds []string
+	for _, line := range strings.Split(strings.TrimPrefix(string(b), "\uFEFF"), "\n") {
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+			cmds = append(cmds, line)
+		}
+	}
+	return cmds, nil
+}
+
+// SetBoardTests writes the board's choice; TestsAll removes the file, because
+// that is what a board without one does.
+func SetBoardTests(root, mode string) error {
+	path := BoardTestsPath(root)
+	if mode == TestsAll {
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	return ticket.WriteAtomic(path, []byte(testsHeader+mode+"\n"))
+}
+
+// TestsRule is what a mode asks of whoever works a ticket. The one wording:
+// 'jaira show --for-lane' and 'jaira roles list' hand it out and the lane and
+// role prompts point at it, so a board with a testing lane of its own is told
+// the same. always is what TestsAlways names.
+func TestsRule(mode string, always []string) string {
+	if mode == TestsAffected {
+		also := ""
+		if len(always) > 0 {
+			also = "Run these too in every round, whatever the ticket changes: `" + strings.Join(always, "`; `") + "`. "
+		}
+		return "run only the tests that cover what this ticket changes, never the whole suite, in every round. " + also +
+			"The whole suite runs once, over the last state of the branch (of a stack: its top branch), " +
+			"before a person accepts the last ticket on it and before the pull request; " +
+			"jaira-role-pr runs it, or the teamlead, never the worker of a ticket. " +
+			"Until that run or a CI run of the same commit is green, nobody reports the work as finished, " +
+			"and a definition-of-done item that asks for the whole suite stays open: name it in the verdict; it is no finding and sends nothing back."
+	}
+	return "run the whole suite in the first round of testing, and in a round after a fix the tests of what changed."
+}
+
+// The three values of the board's pr file. They live in core/board, which
+// also writes them into the agent note; these are the same constants.
+const (
+	PRPerson = board.PRPerson
+	PRAgent  = board.PRAgent
+	PRNone   = board.PRNone
+)
+
+// prFile is the board's answer to who opens a pull request: "person" when an
+// agent pushes the branch and hands the create line back, "agent" when an
+// agent may open it itself once every ticket on the branch is in done, ask
+// for a review and answer one round of comments. A board file like
+// releaseFile and for the same reason: whether a project lets agents open
+// pull requests is the project's, not one machine's and not one clone's.
+const prFile = board.PRFileName
+
+// prReviewerFile names the reviewer an agent asks for when it opens a pull
+// request under PRAgent — "copilot", or a login.
+const prReviewerFile = "pr-reviewer"
+
+// BoardPRPath is where the board at root says who opens a pull request.
+func BoardPRPath(root string) string {
+	return filepath.Join(root, ticket.DirName, prFile)
+}
+
+// BoardPRReviewerPath is where the board at root names its reviewer.
+func BoardPRReviewerPath(root string) string {
+	return filepath.Join(root, ticket.DirName, prReviewerFile)
+}
+
+// PRFor returns PRAgent or PRNone when the board at root names it, and
+// PRPerson otherwise, with where it came from in words a person can read.
+// Person is the default because it is what ran before there was a choice, and
+// because a typo must never be what lets an agent open a pull request or push
+// to the default branch.
+func PRFor(root string) (who, source string) {
+	if who = board.PRModeFor(root); who != PRPerson {
+		return who, "from .jaira/pr, shared with the board"
+	}
+	// A file that is there but reads as person must not look like no file at
+	// all: someone who wrote "none" with a typo has to see why it did not take.
+	if root == "" {
+		return PRPerson, "the default"
+	}
+	b, err := os.ReadFile(BoardPRPath(root))
+	if err != nil {
+		return PRPerson, "the default"
+	}
+	switch w := board.PRWordIn(string(b)); w {
+	case "":
+		return PRPerson, "the default — .jaira/pr is there but says nothing"
+	case PRPerson:
+		return PRPerson, "from .jaira/pr, shared with the board"
+	default:
+		return PRPerson, fmt.Sprintf("the default — .jaira/pr says %q, which is neither agent nor none", w)
+	}
+}
+
+// PRIn reads the content of a .jaira/pr file — one taken from a commit
+// rather than from disk — the way PRFor reads the file: PRAgent or PRNone
+// only when it says exactly that, PRPerson for anything else, missing included.
+func PRIn(content string) string { return board.PRModeIn(content) }
+
+// PRReviewerFor returns the reviewer the board at root names, or "" when it
+// names none or names something that is not a login. The role passes it to
+// gh and glab on a command line, so anything but letters, digits and
+// . _ - [ ] / @ is treated as unset rather than carried into a shell.
+func PRReviewerFor(root string) string {
+	if root == "" {
+		return ""
+	}
+	return word(boardLine(BoardPRReviewerPath(root)), "._-[]/@")
+}
+
+// The two values of the board's pr-when file: the lane every ticket on a
+// branch must have reached before an agent opens its pull request.
+const (
+	PRWhenDone    = "done"
+	PRWhenSignoff = "signoff"
+)
+
+// prWhenFile says when an agent opens a pull request under PRAgent. "done"
+// for a project that reviews before it accepts — the person's acceptance is
+// the go-ahead, the pull request comes after. "signoff" for a project whose
+// review happens on the pull request itself: it opens while the person has
+// yet to accept, and done waits until its review round is finished.
+const prWhenFile = "pr-when"
+
+// PRReviewerIn reads the content of a .jaira/pr-reviewer file taken from a
+// commit the way PRReviewerFor reads the file on disk.
+func PRReviewerIn(content string) string {
+	return word(firstLine(content), "._-[]/@")
+}
+
+// BoardLandPath is where the board at root says whether an agent may merge
+// a pull request whose tickets are all in done: the one line "agent" lets
+// it, anything else — missing included — leaves merging to a person.
+func BoardLandPath(root string) string {
+	return filepath.Join(root, ticket.DirName, "land")
+}
+
+// LandIn reads the content of a .jaira/land file taken from a commit: true
+// only when it says exactly agent, so a typo never lets an agent merge.
+func LandIn(content string) bool { return board.PRWordIn(content) == PRAgent }
+
+// BoardPRWhenPath is where the board at root says when a pull request opens.
+func BoardPRWhenPath(root string) string {
+	return filepath.Join(root, ticket.DirName, prWhenFile)
+}
+
+// PRWhenFor returns PRWhenSignoff when the board at root names it, and
+// PRWhenDone otherwise, with where it came from. Done is the default because
+// it is what ran before there was a choice, and because a typo must never be
+// what opens a pull request on work nobody has accepted.
+func PRWhenFor(root string) (when, source string) {
+	if root != "" && boardLine(BoardPRWhenPath(root)) == PRWhenSignoff {
+		return PRWhenSignoff, "from .jaira/pr-when, shared with the board"
+	}
+	return PRWhenDone, "the default"
+}
+
+// PRWhenIn reads the content of a .jaira/pr-when file taken from a commit
+// the way PRWhenFor reads the file on disk.
+func PRWhenIn(content string) string {
+	if firstLine(content) == PRWhenSignoff {
+		return PRWhenSignoff
+	}
+	return PRWhenDone
 }
 
 // The two values of Dispatch.
@@ -309,22 +735,131 @@ func Path() string {
 // person's preferences, and refusing to open a board over it would trade a
 // small annoyance for a total one.
 func Load() Settings {
-	var s Settings
-	path := Path()
-	if path == "" {
-		return s
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return s
-	}
-	if err := json.Unmarshal(b, &s); err != nil {
-		return Settings{}
-	}
+	s, _ := load()
 	return s
 }
 
-// Save writes the settings, creating ~/.jaira if it is not there yet.
+// LoadProblem says why Load takes nothing from the file that is there, or only
+// the last of several "models" entries; "" when it does neither.
+func LoadProblem() string {
+	if _, err := load(); err != nil {
+		return fmt.Sprintf("cannot be read, so no setting in it applies: %v", err)
+	}
+	b, _ := os.ReadFile(Path())
+	fields, _ := fieldsOf(b)
+	models := 0
+	for _, f := range fields {
+		if strings.EqualFold(f.name, "models") { // as decoding matches it
+			models++
+		}
+	}
+	if models > 1 {
+		return `"models" is there twice; only the last one counts`
+	}
+	return ""
+}
+
+func load() (Settings, error) {
+	path := Path()
+	if path == "" {
+		return Settings{}, nil
+	}
+	b, err := os.ReadFile(path)
+	if os.IsNotExist(err) || err == nil && strings.TrimSpace(string(b)) == "" {
+		return Settings{}, nil
+	}
+	var s Settings
+	if err == nil {
+		err = json.Unmarshal(b, &s)
+	}
+	if err != nil {
+		return Settings{}, err
+	}
+	return s, nil
+}
+
+// Update changes the settings file with change and returns what it now holds.
+// It is the write path for a person's choice made on a screen: it reads the
+// file again right before writing, so nothing set meanwhile is written back
+// from an older copy; it refuses to write over a file it cannot read whole —
+// Load's defaults written back would wipe the remote, the hook and
+// everything else — and says where the file is; and keys this build does not
+// know, written by a newer jaira or by hand, stay in the file as they were.
+// Two writers - two settings screens open at once - take turns under the lock
+// file the ticket store's own locks are made of, and the file is replaced
+// whole (ticket.WriteAtomic), so neither ever reads it half written.
+func Update(change func(*Settings)) (Settings, error) {
+	path := Path()
+	if path == "" {
+		return Settings{}, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return Settings{}, err
+	}
+	unlock, err := ticket.LockFile(path + ".lock")
+	if err != nil {
+		return Settings{}, err
+	}
+	defer unlock()
+	raw := map[string]json.RawMessage{}
+	var s Settings
+	b, err := os.ReadFile(path)
+	switch {
+	case os.IsNotExist(err):
+	case err != nil:
+		return Settings{}, err
+	case strings.TrimSpace(string(b)) != "":
+		err := json.Unmarshal(b, &raw)
+		if err == nil {
+			err = json.Unmarshal(b, &s)
+		}
+		if err != nil {
+			return Settings{}, fmt.Errorf("%s does not parse (%v): fix it by hand, nothing was written", path, err)
+		}
+	}
+	before, err := known(s)
+	if err != nil {
+		return Settings{}, err
+	}
+	change(&s)
+	after, err := known(s)
+	if err != nil {
+		return Settings{}, err
+	}
+	// The fields this build knows are written as the struct now has them —
+	// one emptied by change is gone, as omitempty leaves it out; the rest of
+	// the file is kept. encoding/json read them whatever their case, so a
+	// hand-written "Language" goes with "language".
+	for k := range raw {
+		for b := range before {
+			if strings.EqualFold(k, b) {
+				delete(raw, k)
+			}
+		}
+	}
+	for k, v := range after {
+		raw[k] = v
+	}
+	out, err := json.MarshalIndent(raw, "", "  ")
+	if err != nil {
+		return Settings{}, err
+	}
+	return s, ticket.WriteAtomic(path, append(out, '\n'))
+}
+
+// known is s as the keys and values its JSON form carries.
+func known(s Settings) (map[string]json.RawMessage, error) {
+	b, err := json.Marshal(s)
+	if err != nil {
+		return nil, err
+	}
+	m := map[string]json.RawMessage{}
+	return m, json.Unmarshal(b, &m)
+}
+
+// Save writes the settings whole, creating ~/.jaira if it is not there yet.
+// A choice made on a screen goes through Update instead, which keeps what
+// this struct does not know and never writes over a file it cannot read.
 func Save(s Settings) error {
 	path := Path()
 	if path == "" {
@@ -337,7 +872,7 @@ func Save(s Settings) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, append(b, '\n'), 0o644)
+	return ticket.WriteAtomic(path, append(b, '\n'))
 }
 
 // RemoteFor returns the remote this board's ticket refs travel on.

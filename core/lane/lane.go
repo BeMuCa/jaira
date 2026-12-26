@@ -65,9 +65,9 @@ type Lane struct {
 	//
 	// Load resolves the empty case for the whole board: when no lane declares
 	// a context at all, the last agentic lane before the first lane a person
-	// owns is fresh, with ContextImplied set — so a board written before the
-	// field existed keeps a fresh review without a migration. See
-	// impliedFresh.
+	// owns — before the terminal lane, where no person owns one — is fresh,
+	// with ContextImplied set, so a board written before the field existed
+	// keeps a fresh review without a migration. See impliedFresh.
 	Context        string
 	ContextImplied bool
 	// ContextInvalid holds a context: value that is neither fresh nor shared —
@@ -123,6 +123,14 @@ type Lane struct {
 	// implementation, without either lane being uninstalled.
 	RequiresOption string
 
+	// RequiresApproval names a lane a person must have let the ticket out of
+	// before it may enter this one: the ticket's approved list holds an entry
+	// for it (ticket.FieldApproved). 'jaira move' writes that entry when a
+	// ticket leaves a requires-human-exit lane forward, so the person's one
+	// press both moves the ticket and sets what this gate reads - nobody
+	// edits a file by hand, and an agent cannot type an approval.
+	RequiresApproval string
+
 	// RejectsTo names the lanes a ticket goes back to when this lane finds the
 	// work wanting: the loop's back edges, written down. Moving backwards has
 	// always been allowed — the gate only checks a move that advances (see
@@ -138,6 +146,30 @@ type Lane struct {
 	// rejection to go here, exactly as nothing forces a lane's prompt to be
 	// followed.
 	RejectsTo []string
+
+	// MaxRounds is how many times in a row this lane may send a ticket back
+	// before a person decides instead: the (MaxRounds+1)-th send-back from it
+	// is refused by the gate and names the lane a person answers in. 0 means
+	// no limit. It counts back-count — returns in a row from this lane —
+	// so a person's send-back, or one from another lane, starts it again.
+	MaxRounds int
+
+	// Agents is how many agents run this lane's prompt, from agents: N. 1 when
+	// the key is absent. jaira starts no agents; the role skills read the
+	// number: on a lane that changes code they run one after another, each on
+	// the previous one's result, on a lane that only reads in parallel. jaira
+	// cannot tell the two apart, so it allows the key on every lane.
+	Agents int
+
+	// VerdictAccept and VerdictSendBack are the words review-verdict starts
+	// with on this lane: one lets the ticket go on, the other sends it back.
+	// The gate reads only the send-back word and refuses every move past the
+	// lane while it stands — a reviewer that wrote "send-back" cannot have its
+	// ticket land in sign-off. Any other verdict passes, free text included.
+	// Both empty means the lane declares no words and nothing reads the
+	// verdict, as before.
+	VerdictAccept   []string
+	VerdictSendBack []string
 
 	// RequiresSpecified marks the first lane, in precedence order, that sets
 	// this: the boundary between thinking about a ticket and working on it.
@@ -207,6 +239,9 @@ type Set struct {
 	// is not installed, for instance) so the caller can surface them without
 	// failing to draw a board.
 	Warnings []string
+	// newTickets is the board's rule for new tickets, lane id to the fields it
+	// needs; nil when the board has written none. See TakesNew.
+	newTickets map[string][]string
 }
 
 // Get returns a lane by ID.
@@ -272,7 +307,8 @@ func (s *Set) Terminal() *Lane {
 	return nil
 }
 
-// Default is the lane new tickets enter.
+// Default is the board's entry lane: where new tickets go unless the board
+// says otherwise (see NewTicketLane).
 func (s *Set) Default() *Lane {
 	if l, ok := s.byID["backlog"]; ok {
 		return l
@@ -373,7 +409,27 @@ func parse(src []byte, source string, builtin bool) (*Lane, error) {
 	default:
 		return nil, fmt.Errorf("lane %s: receipt %q must be 'required' or left out", source, r)
 	}
+	l.RequiresApproval = strings.TrimSpace(str("requires-approval"))
 	l.RejectsTo = rejectsTo(f)
+	l.VerdictAccept = verdictWords(listOrScalar(f, "verdict-accept"))
+	l.VerdictSendBack = verdictWords(listOrScalar(f, "verdict-send-back"))
+	for _, a := range l.VerdictAccept {
+		for _, b := range l.VerdictSendBack {
+			// A send-back word reads as soon as a verdict begins with it, so
+			// an accept word that begins with one could never accept.
+			if beginsWithWord(a, b) {
+				return nil, fmt.Errorf("lane %s: verdict-accept %q begins with verdict-send-back %q and would read as sending back — the two lists need words that do not start alike", source, a, b)
+			}
+		}
+	}
+	if (len(l.VerdictAccept) == 0) != (len(l.VerdictSendBack) == 0) {
+		// One list alone is a lane no verdict can ever pass, or one that
+		// sends nothing back: both words or neither.
+		return nil, fmt.Errorf("lane %s: verdict-accept and verdict-send-back come together — a lane with only one of them either never lets a ticket on or never sends one back", source)
+	}
+	if len(l.VerdictAccept)+len(l.VerdictSendBack) > 0 && !slices.Contains(l.OutputProduces, ticket.FieldReviewVerdict) {
+		return nil, fmt.Errorf("lane %s: verdict-accept and verdict-send-back need %s in output-produces — they are the words that field takes", source, ticket.FieldReviewVerdict)
+	}
 	l.Context = strings.TrimSpace(str("context"))
 	if l.Context != "" && l.Context != ContextFresh && l.Context != ContextShared {
 		// Fresh is the safe reading of a value nobody can read: a typo then
@@ -409,6 +465,25 @@ func parse(src []byte, source string, builtin bool) (*Lane, error) {
 			return nil, fmt.Errorf("lane %s: holds needs terminal: true — the logbook records finished work, and trimming a working lane would file unfinished tickets as done", source)
 		}
 		l.Holds = n
+	}
+	if f.Has("max-rounds") {
+		// Present but unreadable is refused rather than read as "no limit": a
+		// typo would otherwise switch off the one brake the line was written for.
+		m := strings.TrimSpace(str("max-rounds"))
+		n, err := strconv.Atoi(m)
+		if err != nil || n <= 0 {
+			return nil, fmt.Errorf("lane %s: max-rounds must be a whole number above 0, got %q", source, m)
+		}
+		l.MaxRounds = n
+	}
+	l.Agents = 1
+	if f.Has("agents") {
+		a := strings.TrimSpace(str("agents"))
+		n, err := strconv.Atoi(a)
+		if err != nil || n < 1 || n > 9 {
+			return nil, fmt.Errorf("lane %s: agents must be a whole number from 1 to 9, got %q", source, a)
+		}
+		l.Agents = n
 	}
 	l.LogbookOnEntry = boolOf("logbook-on-entry")
 	if l.LogbookOnEntry && !l.Terminal {
@@ -448,10 +523,16 @@ func parse(src []byte, source string, builtin bool) (*Lane, error) {
 // Scalar refuses a sequence and List refuses a scalar, so asking both
 // and taking whichever answered is the whole of it.
 func rejectsTo(f *ticket.Fields) []string {
+	return listOrScalar(f, "rejects-to")
+}
+
+// listOrScalar reads key as a list or, failing that, as one scalar, and drops
+// empty entries.
+func listOrScalar(f *ticket.Fields, key string) []string {
 	var out []string
-	items, err := f.List("rejects-to")
+	items, err := f.List(key)
 	if err != nil || len(items) == 0 {
-		v, _, err := f.Scalar("rejects-to")
+		v, _, err := f.Scalar(key)
 		if err != nil {
 			return nil
 		}
@@ -559,8 +640,8 @@ func ProjectLanesActive(root string) bool {
 // those files are the board — all of it, and nothing is added to them. The
 // built-ins are compiled into the binary as the catalogue's standing offer
 // (Installable lists them beside ~/.jaira/lanes); 'jaira lanes add' copies one
-// onto a board, and nothing else does. The directory is per person and
-// gitignored, so two people on one shared board may run two different boards.
+// onto a board, and nothing else does. On a shared board the directory is
+// committed, so a clone runs the lanes it was shared with.
 //
 // A board whose lane directory is empty is set up on first load: the default
 // board's selection, or the built-ins when there is none, are written into the
@@ -620,7 +701,11 @@ func Load(root string) (*Set, error) {
 		warnings = append(warnings, w...)
 	}
 	orderIDs, _ := LoadOrder(root)
-	return assemble(lanes, orderIDs, warnings), nil
+	set := assemble(lanes, orderIDs, warnings)
+	if root != "" {
+		set.readNewTickets(NewTicketsPath(root, ""))
+	}
+	return set, nil
 }
 
 // assemble orders lanes and applies the board-wide rules every board shares,
@@ -686,31 +771,57 @@ func ContextInvalidMessage(l *Lane) string {
 // that only takes a question is not counted as that lane, because work passes
 // it by (see Set.Next): on the shipped board HITL sits between testing and
 // review, and counting it would make testing the fresh lane instead of
-// review. A board with no such lane, or with no agentic lane before it, has
-// no fresh lane, and nothing is marked.
+// review. On a board where no person owns a lane, the work ends in the
+// terminal lane without anybody else's look, so there the default matters
+// most: the last agentic lane before the first terminal one is marked, or the
+// board's last agentic lane when nothing is terminal. A board with no agentic
+// lane before that point has no fresh lane, and nothing is marked; see
+// LacksFreshLane.
 func impliedFresh(lanes []*Lane) {
 	for _, l := range lanes {
 		if l.Context != "" && l.ContextInvalid == "" {
 			return
 		}
 	}
-	for i, l := range lanes {
-		if !l.RequiresHumanExit || l.RequiresQuestion || l.Agentic {
-			continue
-		}
-		for j := i - 1; j >= 0; j-- {
-			if lanes[j].Agentic {
-				// A lane whose own typo already runs it fresh keeps its "!"
-				// rather than a "*": the file is what needs fixing.
-				if lanes[j].ContextInvalid == "" {
-					lanes[j].Context = ContextFresh
-					lanes[j].ContextImplied = true
-				}
-				return
-			}
-		}
-		return
+	end := slices.IndexFunc(lanes, func(l *Lane) bool {
+		return l.RequiresHumanExit && !l.RequiresQuestion && !l.Agentic
+	})
+	if end < 0 {
+		end = slices.IndexFunc(lanes, func(l *Lane) bool { return l.Terminal })
 	}
+	if end < 0 {
+		end = len(lanes)
+	}
+	for _, l := range slices.Backward(lanes[:end]) {
+		if l.Agentic {
+			// A lane whose own typo already runs it fresh keeps its "!"
+			// rather than a "*": the file is what needs fixing.
+			if l.ContextInvalid == "" {
+				l.Context = ContextFresh
+				l.ContextImplied = true
+			}
+			return
+		}
+	}
+}
+
+// NoFreshLaneMessage is what 'jaira lanes' and 'jaira validate' say about a
+// board LacksFreshLane is true for.
+const NoFreshLaneMessage = "no agentic lane on this board runs in a fresh context, so the agent that wrote a change also judges it; set 'context: fresh' in the file of the lane that should judge it"
+
+// LacksFreshLane reports a board on which agents work and none of their lanes
+// is handed to a new one. That may be a choice (context: shared), so it is
+// something to say and not an error. Without agentic lanes no agent judges
+// anything, and there is nothing to say.
+func (s *Set) LacksFreshLane() bool {
+	agentic := false
+	for _, l := range s.Lanes {
+		if l.Agentic && l.Context == ContextFresh {
+			return false
+		}
+		agentic = agentic || l.Agentic
+	}
+	return agentic
 }
 
 // boardExists reports whether root carries a .jaira/ directory at all — the
@@ -958,12 +1069,17 @@ func lanesEquivalent(base, replacement *Lane) bool {
 		base.RequiresNonModelSignal == replacement.RequiresNonModelSignal &&
 		base.RequiresHumanExit == replacement.RequiresHumanExit &&
 		base.RequiresOption == replacement.RequiresOption &&
+		base.RequiresApproval == replacement.RequiresApproval &&
 		base.RequiresSpecified == replacement.RequiresSpecified &&
 		base.Prompt == replacement.Prompt &&
 		base.Skill == replacement.Skill &&
 		base.Script == replacement.Script &&
 		base.ReceiptRequired == replacement.ReceiptRequired &&
 		slices.Equal(base.RejectsTo, replacement.RejectsTo) &&
+		base.MaxRounds == replacement.MaxRounds &&
+		base.Agents == replacement.Agents &&
+		slices.Equal(base.VerdictAccept, replacement.VerdictAccept) &&
+		slices.Equal(base.VerdictSendBack, replacement.VerdictSendBack) &&
 		slices.Equal(base.InputRequires, replacement.InputRequires) &&
 		slices.Equal(base.OutputProduces, replacement.OutputProduces)
 }
@@ -1151,6 +1267,22 @@ func checkContracts(lanes []*Lane) []string {
 				warnings = append(warnings, fmt.Sprintf(
 					"lane %s: rejects-to %q is not installed, so rejected work has nowhere to go",
 					l.ID, target))
+			}
+		}
+		// An approval only a person's exit writes: a lane that names one
+		// nobody can give would refuse every ticket for good.
+		if a := l.RequiresApproval; a != "" {
+			src := indexOf(lanes, a)
+			switch {
+			case src < 0:
+				warnings = append(warnings, fmt.Sprintf(
+					"lane %s: requires-approval %q is not installed, so no ticket can enter it", l.ID, a))
+			case !lanes[src].RequiresHumanExit:
+				warnings = append(warnings, fmt.Sprintf(
+					"lane %s: requires-approval %q is not a requires-human-exit lane, so nothing ever approves out of it", l.ID, a))
+			case src >= indexOf(lanes, l.ID):
+				warnings = append(warnings, fmt.Sprintf(
+					"lane %s: requires-approval %q is ordered after it, so no ticket can be approved there first", l.ID, a))
 			}
 		}
 		for _, want := range l.InputRequires {

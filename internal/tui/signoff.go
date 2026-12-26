@@ -12,13 +12,14 @@ import (
 
 // renderSignOff is the screen a person sees when a ticket is waiting on them.
 //
-// It answers these questions in order — what was wrong, what the agent did,
-// why, whether it actually holds, what the reviewer says it does, what the
-// reviewer found missing, and the reviewer's verdict — because that is the
-// judgement being asked for. The implementer's account and the reviewer's
-// reading of it are shown side by side rather than merged: they are different
-// claims, and when they disagree that disagreement is the most useful thing on
-// the screen.
+// It opens with the check — the steps to try it yourself, the one thing the
+// person does rather than reads — and then answers these questions in order —
+// what was wrong, what the agent did, why, whether it actually holds, what the
+// reviewer says it does, what the reviewer found missing, and the reviewer's
+// verdict — because that is the judgement being asked for. The implementer's
+// account and the reviewer's reading of it are shown side by side rather than
+// merged: they are different claims, and when they disagree that disagreement
+// is the most useful thing on the screen.
 func (m *Model) renderSignOff() string {
 	t := m.detail
 	if t == nil {
@@ -27,7 +28,7 @@ func (m *Model) renderSignOff() string {
 	w := max(20, m.width)
 	var b strings.Builder
 
-	fmt.Fprintf(&b, "%s  %s\n", styHandle.Render(ticket.Handle(t.ID)),
+	fmt.Fprintf(&b, "%s  %s\n", m.handleStyle().Render(ticket.Handle(t.ID)),
 		styleLines(styLaneTitle, wrap(t.Title, max(10, w-10), 8)))
 	b.WriteString(styReview.Render(truncate("◆ waiting on your sign-off", w)) + "\n")
 	b.WriteString(styBar.Render(strings.Repeat("─", w)) + "\n")
@@ -64,6 +65,10 @@ func (m *Model) renderSignOff() string {
 			owedRow(&b, label, l, min(w, paneWidth))
 		}
 	}
+	// First, before the tags and the seven questions: the check is the one thing
+	// the person does rather than reads, so it is what they see before anything
+	// else. Each step goes on its own line.
+	declared("try it", ticket.FieldReviewCheck, oneStepPerLine(t.ReviewCheck))
 	// Before the seven questions, not among them: a tag says which subject the
 	// work belongs to, which is context for every answer below rather than one
 	// of them.
@@ -78,9 +83,6 @@ func (m *Model) renderSignOff() string {
 	declared("summary", ticket.FieldReviewSummary, t.ReviewSummary)
 	declared("gaps", ticket.FieldReviewGaps, t.ReviewGaps)
 	declared("verdict", ticket.FieldReviewVerdict, t.ReviewVerdict)
-	// Last, because it is the one section that asks the reader to do something
-	// rather than to read: everything above is the account, this is the check.
-	declared("check", ticket.FieldReviewCheck, t.ReviewCheck)
 	// After the seven, never among them: those labels are the order this
 	// judgement is made in, and a field a board's own lane declares cannot be
 	// slotted into it without guessing where it belongs. Appended, it is still
@@ -148,7 +150,7 @@ func (m *Model) renderSignOff() string {
 	// long verdict and a long checklist is exactly the ticket that outgrows a
 	// small terminal, and this is the screen where it must be readable.
 	return m.clipToWindow(b.String(),
-		"a accept → done · f follow-up ticket · e edit · E editor · esc back")
+		"a accept → done · m send back · f follow-up ticket · e edit · E editor · esc back")
 }
 
 func firstNonEmpty(vals ...string) string {
@@ -193,7 +195,7 @@ func (m *Model) accept() {
 		m.notify(err.Error(), true)
 		return
 	}
-	trimMsg := settleMessage(res.Trimmed, res.Filed, res.Holds, next.ID)
+	trimMsg := settleMessage(res.Trimmed, res.Kept, res.Filed, res.Holds, next.ID)
 	trimErr := res.SettleErr
 	if err := m.reload(); err != nil {
 		m.notify(err.Error(), true)
@@ -247,7 +249,12 @@ func (m *Model) followUp() {
 	src := m.detail
 	fields, lists, body := m.followUpFields(src, "Raised from the review of "+ticket.Handle(src.ID)+".")
 
-	t, err := m.store.Create(fields, lists, body)
+	if gate.CheckNew(m.lanes, fields, lists, body) != nil {
+		// The board asks for more than a follow-up starts with.
+		m.openDraft(src, fields, lists, body)
+		return
+	}
+	t, err := gate.Create(m.store, m.lanes, fields, lists, body)
 	if err != nil {
 		m.notify(err.Error(), true)
 		return

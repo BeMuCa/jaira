@@ -30,6 +30,15 @@ import "github.com/BeMuCa/jaira/core/ticket"
 // path has no next lane either, and nil says so. Nothing enforces the answer: 'jaira
 // move' re-checks the gates whatever route the caller took.
 func (s *Set) Next(t *ticket.Ticket) *Lane {
+	if ahead := s.Ahead(t); len(ahead) > 0 {
+		return ahead[0]
+	}
+	return nil
+}
+
+// Ahead lists every lane still on this ticket's path, in order: Next first,
+// then where it goes from there. Empty wherever Next is nil.
+func (s *Set) Ahead(t *ticket.Ticket) []*Lane {
 	from := s.Index(t.Status)
 	if from < 0 {
 		return nil
@@ -38,12 +47,13 @@ func (s *Set) Next(t *ticket.Ticket) *Lane {
 		(cur.Terminal || cur.RequiresBlockedReason || cur.RequiresQuestion) {
 		return nil
 	}
+	var ahead []*Lane
 	for _, l := range s.Lanes[from+1:] {
 		if l.OnPath(t) {
-			return l
+			ahead = append(ahead, l)
 		}
 	}
-	return nil
+	return ahead
 }
 
 // OnPath reports whether a ticket walking forward would step into this lane:
@@ -56,4 +66,31 @@ func (l *Lane) OnPath(t *ticket.Ticket) bool {
 		return false
 	}
 	return l.RequiresOption == "" || t.OptionSet(l.RequiresOption)
+}
+
+// UnchosenAhead lists the optional lanes ahead of this ticket that its Options
+// leave unticked, in board order — the steps Next walks past without saying
+// so. A driver that reads only next_lane never learns a plan step was there to
+// choose; this names them while ticking the option can still put them on the
+// path. Empty where Next has no answer because the ticket is parked, waiting on
+// a question, finished or in an unknown lane, and nothing past a terminal lane.
+func (s *Set) UnchosenAhead(t *ticket.Ticket) []*Lane {
+	from := s.Index(t.Status)
+	if from < 0 {
+		return nil
+	}
+	if cur, ok := s.Get(t.Status); ok &&
+		(cur.Terminal || cur.RequiresBlockedReason || cur.RequiresQuestion) {
+		return nil
+	}
+	var out []*Lane
+	for _, l := range s.Lanes[from+1:] {
+		if l.Terminal {
+			break
+		}
+		if l.RequiresOption != "" && !t.OptionSet(l.RequiresOption) {
+			out = append(out, l)
+		}
+	}
+	return out
 }

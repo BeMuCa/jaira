@@ -2,21 +2,29 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
+	"io"
+	"log"
 	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
 
-	"github.com/BeMuCa/jaira/core/outbox"
+	"github.com/BeMuCa/jaira/core/gitref"
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/refsync"
+	"github.com/BeMuCa/jaira/core/settings"
+	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
 
@@ -25,23 +33,41 @@ import (
 // teammate's drop should show up while they still look at it.
 const webFetchEvery = time.Minute
 
+// webFetchArgs is the fetch 'jaira web' starts. It waits for its turn for as
+// long as one interval: after that the next one would be due.
+var webFetchArgs = []string{"fetch", "--background", "--wait", webFetchEvery.String()}
+
 func newWebCmd() *cobra.Command {
 	var port int
 	var noOpen bool
+	var allowHost string
 	cmd := &cobra.Command{
 		Use:   "web",
-		Short: "Open the review portal in the browser: epics, their progress, and the tickets in none",
-		Long: `Starts a page on 127.0.0.1 and opens it in the browser. On the right are the
-epics, each with its description and how many of its tickets are done; on the
-left are the open tickets that belong to no epic. Drag a ticket onto an epic to
-put it there, onto another epic to move it, or back to the left to take it out;
-"+ New epic" starts one, as 'jaira epic create' does, and "Edit" on an epic
-rewrites its title, description and text, as 'jaira epic set' does. Its text
-sits folded under the description; click "Text" to read it. A ticket that
-counts only because it follows a member has no line of its own and cannot be
-dragged. Click a ticket to read it: goal, context, definition of done and
-every note, rendered as markdown, without leaving the page. Nothing is edited
-there.
+		Short: "Open the review portal in the browser: every project's epics, their progress, and the tickets in none",
+		Long: `Starts a page on 127.0.0.1 and opens it in the browser. It shows every project
+jaira knows, one at a time. The bar on the left has the project switcher, which
+lists them, each with how many tickets wait there for you, or why it cannot be
+opened, and below it the pages: Waiting, Overview and Epics. On a phone the
+switcher is at the top and the pages are at the bottom. The command starts
+in any folder. In a board it opens that one and puts it on the list; anywhere
+else it opens the project used last. A worktree counts as its main checkout. A
+board opened meanwhile, by 'jaira init', 'jaira board' or 'jaira projects add',
+appears within a minute, without a restart. The project stands in the address
+as ?project=<key>, so a reload or a shared link opens the same one.
+
+On the right are the epics, each with its description and how many of its
+tickets are done; on the left are the open tickets that belong to no epic. Drag
+a ticket onto an epic to put it there, onto another epic to move it, or back to
+the left to take it out — or press "Remove" on its card in the epic, which
+takes it out with one tap, on a phone too, and a filed-away ticket as well, as
+'jaira epic rm' does. "+ New epic" starts one, as 'jaira epic create' does, and
+"Edit" on an epic rewrites its title, description and text, as 'jaira epic set'
+does. Its text sits folded under the description; click "Text" to read it. A
+ticket that counts only because it follows a member has no line of its own and
+cannot be dragged or removed: its card says which member brings it in, and
+taking that one out takes both. Click a ticket to read it: goal, context,
+definition of done and every note, rendered as markdown, without leaving the
+page. Nothing is edited there.
 
 The bar above both columns filters them: a search over title, goal and id, a
 lane, a tag, a person (who created it, is assigned it or changed it last), and
@@ -60,21 +86,57 @@ and the parking lane red.
 
 There is no server: the page lives as long as this command runs, and it reads
 and writes the same refs the CLI does. A drop writes the epic's ref and pushes
-it at once; every minute the command fetches, so what a teammate sorted arrives
-without a reload. The page shows when it last synchronised. A push that fails
-stays queued and goes out with the next change.
+it at once; every minute the command fetches the project you look at, every ten
+minutes the others, so what a teammate sorted arrives without a reload. The
+page shows when it last synchronised. A push that fails stays queued and goes
+out with the next change.
+
+"Waiting for me", under Waiting in the bar and at /waiting, is a page of its own made
+for a phone: every ticket on any board of the project shown that is assigned to
+you and sits in a lane a person moves on, the longest waiting first. Each shows
+what the cockpit's Acceptance pane shows: the light with its first reason,
+goal, what was done and why, the definition of done, the review's notes by
+class, the recommendation of its explanation and the question it waits on.
+"Waits" counts from the ticket's last change. It only reads, until a phone is
+registered (below).
 
 Every answer with an error, every failed fetch or push and every crash is
 written with its time and cause to a log outside the repository; the command
 prints its path when it starts.
 
-The page answers only on loopback and only to requests that name a loopback
-host, so neither another machine nor another web site can reach it.
+The page listens only on loopback and answers only requests that name a
+loopback host, so neither another machine nor another web site can reach it.
+--allow-host <name> answers one more name, for reading only, so that a private
+proxy on the same machine can pass the page on to a phone:
+
+  jaira web --no-open --port 7420 --allow-host board.example.ts.net
+  tailscale serve --bg 7420
+
+Everybody who reaches that proxy can read the boards of every project in the
+switcher; every change that comes through it is refused.
+
+A phone may decide there as well, once 'jaira web phone add' registered it, for
+every project in the switcher: ok, fix or ticket on each note, a text, and
+Execute, as in the cockpit's Acceptance pane. The phone asks for Face ID (or
+its fingerprint or code) once and stays open for 12 hours or until "Lock", in
+all projects; every Execute is signed on the phone, for that ticket of that
+project as it was shown and once only. An open cockpit in that project checks the signature
+again, carries the decision out and answers on the page; without one the
+decision waits. Known limit: a program running as your user can still call
+'jaira move --force'; the signature protects the page, not the machine.
+docs/PHONE.md walks through it.
 
 Stop it with Ctrl-C.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			s, err := openStore()
+			if cmd.Flags().Changed("allow-host") {
+				name, err := web.ParseAllowHost(allowHost)
+				if err != nil {
+					return fail(ExitUsage, "usage", "--allow-host: %v", err)
+				}
+				allowHost = name
+			}
+			start, stateDir, err := webStart(cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}
@@ -85,7 +147,7 @@ Stop it with Ctrl-C.`,
 			// A log that cannot be opened costs the record, not the page: the
 			// command warns and serves on, writing what it would have logged
 			// to stderr as it did before there was a log.
-			logPath := filepath.Join(s.StateDir(), "web.log")
+			logPath := filepath.Join(stateDir, "web.log")
 			logger := web.NewLogger(cmd.ErrOrStderr())
 			if logFile, err := web.OpenLog(logPath); err != nil {
 				fmt.Fprintf(cmd.ErrOrStderr(), "jaira web: cannot open the log %s (%v); running without one\n", logPath, err)
@@ -94,27 +156,26 @@ Stop it with Ctrl-C.`,
 				defer logFile.Close()
 				logger = web.NewLogger(logFile)
 			}
-			srv := &web.Server{Source: newWebSource(s), Log: logger}
-			if refs.Usable() == nil {
-				root := s.Root
-				srv.Fetch = func() error { return fetchInChild(root) }
-				srv.Push = webPush
-			}
+			hub := newWebHub(start, allowHost, logger)
+			defer hub.Close()
 			url := "http://" + l.Addr().String() + "/"
 			fmt.Fprintf(cmd.OutOrStdout(), "jaira web: %s  (Ctrl-C to stop)\n", url)
+			if allowHost != "" {
+				fmt.Fprintf(cmd.OutOrStdout(), "jaira web: also answers requests for %s, read only; what waits for you: /waiting; to decide there too: jaira web phone add\n", allowHost)
+			}
 			if logPath != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "jaira web: log %s\n", logPath)
 			}
-			logger.Printf("started on %s (pid %d, %s)", url, os.Getpid(), s.Root)
+			logger.Printf("started on %s (pid %d, %s)", url, os.Getpid(), cmp.Or(start, "outside any board"))
 			if !noOpen {
 				if err := web.OpenBrowser(url); err != nil {
 					fmt.Fprintf(cmd.ErrOrStderr(), "jaira web: could not open a browser (%v); open the address above\n", err)
 				}
 			}
 
-			stop := make(chan struct{})
-			go srv.Loop(webFetchEvery, stop)
-			hs := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second, ErrorLog: logger}
+			// Opens every project, and with that starts fetching it.
+			go hub.Projects()
+			hs := &http.Server{Handler: hub.Handler(), ReadHeaderTimeout: 10 * time.Second, ErrorLog: logger}
 			served := make(chan error, 1)
 			go func() { served <- hs.Serve(l) }()
 
@@ -129,7 +190,6 @@ Stop it with Ctrl-C.`,
 			case err = <-served:
 				logger.Printf("stopped: %v", err)
 			}
-			close(stop)
 			_ = hs.Close()
 			if err != nil && !errors.Is(err, http.ErrServerClosed) {
 				return err
@@ -139,37 +199,94 @@ Stop it with Ctrl-C.`,
 	}
 	cmd.Flags().IntVar(&port, "port", 0, "port on 127.0.0.1 to listen on (default: a free one)")
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "print the address but do not open a browser")
+	cmd.Flags().StringVar(&allowHost, "allow-host", "", "one more host name to answer, for reading only: the name a private proxy on this machine passes on")
+	cmd.AddCommand(newWebPhoneCmd(), newWebDecisionsCmd(), newWebAsksCmd())
 	return cmd
 }
 
-// webPush sends what a drop queued and says whether it reached the remote.
-//
-// refs.Flush alone does not: an unreachable remote is the state the outbox
-// exists for, so Flush answers it with no error and leaves the entry queued,
-// and an entry git refused is a report, not an error. A command prints those
-// reports as warnings (flushRefs); the page has nowhere to print, so every way
-// of not arriving becomes the error it shows as "push failed".
-func webPush() error {
-	reports, err := refs.Flush()
+// webStart is the board 'jaira web' was started in, which goes on the project
+// list with it, and where the log goes. Outside any board start is "": the page
+// shows the projects jaira knows.
+func webStart(warn io.Writer) (start, stateDir string, err error) {
+	s, err := openStore()
+	if errors.Is(err, ticket.ErrNoStore) {
+		return "", filepath.Dir(settings.Path()), nil
+	}
 	if err != nil {
+		return "", "", err
+	}
+	if _, err := project.Remember(s.Root); err != nil {
+		fmt.Fprintf(warn, "jaira web: this board could not be put on the project list: %v\n", err)
+	}
+	return project.Board(s.Root), s.StateDir(), nil
+}
+
+// newWebHub serves the projects jaira knows and the one at start, which may be
+// one the list leaves out: a board in the temporary directory.
+func newWebHub(start, allowHost string, logger *log.Logger) *web.Hub {
+	return &web.Hub{
+		Roots: func() []string {
+			var roots []string
+			for _, p := range project.Load() {
+				roots = append(roots, p.Root)
+			}
+			if start != "" && !slices.Contains(roots, start) {
+				roots = append(roots, start)
+			}
+			return roots
+		},
+		Start:      start,
+		Open:       func(root string) (*web.Handle, error) { return openWebProject(root, allowHost, logger) },
+		FetchEvery: webFetchEvery,
+		AllowHost:  allowHost,
+		Log:        logger,
+	}
+}
+
+// openWebProject opens the board at root for the page. It reads and writes
+// nothing the process keeps for its own command (g.dir, refs, peopleCache):
+// several projects are served at once.
+func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, error) {
+	s, err := ticket.At(root)
+	if err != nil {
+		return nil, err
+	}
+	// Not ticket.Discover: it would go up and open a board above this one.
+	readable := func() error {
+		_, err := os.ReadDir(s.TicketsDir())
+		if os.IsNotExist(err) && ticket.Shared(s.Root) {
+			return nil // a clone of a shared board that holds no ticket yet
+		}
 		return err
 	}
-	for _, r := range reports {
-		if r.Outcome != outbox.Sent {
-			_, name := refSubject(r.Kind, r.ID, r.File)
-			if r.Merged {
-				return fmt.Errorf("%s: someone else wrote it first; the change was merged into theirs and goes out with the next send", name)
-			}
-			if r.Err != nil {
-				return fmt.Errorf("%s is %s: %v", name, r.Outcome, r.Err)
-			}
-			return fmt.Errorf("%s is %s", name, r.Outcome)
+	if err := readable(); err != nil {
+		return nil, err
+	}
+	// What is read below once and changes under a page that runs for days: a
+	// remote added or renamed, a board that got its repository.
+	state := func() string {
+		r := gitref.Repo{Dir: root, Remote: settings.Load().RemoteFor(root)}
+		return fmt.Sprintf("%s %t", r.Remote, r.Usable() == nil)
+	}
+	opened := state()
+	s.Actor = coreidentity.Current(root)
+	src := newWebSource(s, newSyncer(s, nil))
+	srv := &web.Server{Source: src, AllowHost: allowHost, Phones: phonesOf(s)}
+	if logger != nil {
+		srv.Log = log.New(logger.Writer(), filepath.Base(root)+": ", logger.Flags()|log.Lmsgprefix)
+	}
+	if src.refs.Usable() == nil {
+		srv.Fetch = func() error { return fetchInChild(root) }
+		srv.Push = src.push
+		srv.Refused = src.refused
+	}
+	return &web.Handle{Server: srv, Stale: func() bool { return state() != opened }, Waiting: func() (int, string, error) {
+		if err := readable(); err != nil {
+			return 0, "", err
 		}
-	}
-	if queued, err := refs.Box.List(); err == nil && len(queued) > 0 {
-		return fmt.Errorf("the remote was not reached; %d change(s) wait to be sent", len(queued))
-	}
-	return nil
+		w, found, err := src.waiting()
+		return len(found), strings.Join(w.Problems, "\n"), err
+	}}, nil
 }
 
 // fetchInChild runs 'jaira fetch' as its own process, exactly as the
@@ -177,12 +294,17 @@ func webPush() error {
 // fetch brings and raises the notifications, so the page's fetch and a typed
 // one cannot drift apart, and this long-running process holds no lock across
 // the network round trip.
+//
+// While another worktree's fetch runs the child waits for that one, and then
+// fetches itself, so what the page says about the last fetch is never about
+// somebody else's. The child waits and not this process: the one that waits is
+// the one that takes the lock, and nobody gets in between.
 func fetchInChild(root string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	c := exec.Command(exe, "-C", root, "fetch")
+	c := exec.Command(exe, append([]string{"-C", root}, webFetchArgs...)...)
 	// The child would otherwise schedule a background fetch of its own.
 	c.Env = append(os.Environ(), refsync.FetchDisableEnv+"=1")
 	var stderr bytes.Buffer

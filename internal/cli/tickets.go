@@ -2,6 +2,7 @@ package cli
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -29,8 +30,12 @@ func newInitCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "init",
 		Short: "Prepare this repository for jaira",
-		Long: `Creates .jaira/ with a tickets directory, plus a .gitignore so ephemeral
-session and lock state is never committed. Safe to run more than once.
+		Long: `Creates .jaira/ with a tickets directory. Safe to run more than once.
+
+A new board is private: .jaira/ is excluded in .git/info/exclude, which every
+worktree of the repository shares and which never shows up in a diff, so
+init leaves the tracked .gitignore alone. Outside a git repository the entry
+goes into .gitignore instead. 'jaira share' publishes the board.
 
 A board that is already in git — a fresh clone of a shared board — is set up
 on this machine and keeps its .gitignore exactly as it is: it stays shared.`,
@@ -78,10 +83,17 @@ on this machine and keeps its .gitignore exactly as it is: it stays shared.`,
 			// boards that were never shared and must still start private.
 			shared := hasAttributes(s) || (&gitrepo.Repo{Dir: s.Root}).Tracks(ticket.DirName)
 			var p board.Prepared
+			var msIgnored bool
+			var msIgnoreErr error
 			if !shared {
 				p = board.Prepare(s.Root, boardLanes.Facts())
 			} else {
-				p.Notes, p.NoteErr = board.AnnounceInAgentFiles(s.Root, boardLanes.Facts())
+				p.Notes, p.NoteErr = board.AnnounceInAgentFiles(s.WorkTree(), boardLanes.Facts())
+				// A board 'share --undo' made private again is in git and
+				// excluded: its /.jaira/ covers the milestones already.
+				if !board.Ignored(s.Root) {
+					msIgnored, msIgnoreErr = board.AddMilestonesIgnore(s.Root, false)
+				}
 			}
 			// A board just prepared by this binary must not immediately be
 			// nagged about being out of date.
@@ -91,6 +103,7 @@ on this machine and keeps its .gitignore exactly as it is: it stays shared.`,
 				return emit(cmd.OutOrStdout(), map[string]any{
 					"root": s.Root, "tickets_dir": s.TicketsDir(), "created": created,
 					"private": board.Ignored(s.Root), "gitignore_written": p.Ignored,
+					"milestones_ignored": msIgnored, "lanes_ignored": lanesStillIgnored(s),
 					"state_dir":     s.SessionsDir(),
 					"agent_notes":   p.Notes,
 					"default_board": db.Path, "lanes": boardLanes.IDs(),
@@ -114,16 +127,22 @@ on this machine and keeps its .gitignore exactly as it is: it stays shared.`,
 				fmt.Fprintf(os.Stderr, "jaira: warning: %s\n", w)
 			}
 			if p.IgnoreErr != nil {
-				fmt.Fprintf(os.Stderr, "jaira: warning: could not write .gitignore: %v\n", p.IgnoreErr)
+				fmt.Fprintf(os.Stderr, "jaira: warning: could not write %s: %v\n", board.IgnoreFileName(s.Root), p.IgnoreErr)
 			} else if p.Ignored {
-				fmt.Fprintf(cmd.OutOrStdout(), "This board is private: .jaira/ is gitignored, so nobody else sees it.\n")
+				fmt.Fprintf(cmd.OutOrStdout(), "This board is private: .jaira/ is excluded in %s, so nobody else sees it.\n", board.IgnoreFileName(s.Root))
+			}
+			if msIgnoreErr != nil {
+				fmt.Fprintf(os.Stderr, "jaira: warning: could not write .gitignore: %v\n", msIgnoreErr)
+			} else if msIgnored {
+				fmt.Fprintf(cmd.OutOrStdout(), "Added %s to .gitignore: milestone files travel on their refs and stay out of git.\n", board.MilestonesIgnoreLine)
 			}
 			if p.NoteErr != nil {
 				fmt.Fprintf(os.Stderr, "jaira: warning: could not update an agent instruction file: %v\n", p.NoteErr)
 			} else if line := announceLine(p.Notes); line != "" {
 				fmt.Fprint(cmd.OutOrStdout(), line)
 			}
-			// Said from .gitignore, not from why init left it alone: a board in
+			fmt.Fprint(cmd.OutOrStdout(), lanesIgnoredLine(lanesStillIgnored(s)))
+			// Said from the ignore files, not from why init left it alone: a board in
 			// git can still be ignored — after 'share --undo', or in a clone of
 			// one whose ignore line was committed. Neither applies when writing
 			// the ignore entry failed; the warning above already says so.
@@ -131,7 +150,7 @@ on this machine and keeps its .gitignore exactly as it is: it stays shared.`,
 			case board.Ignored(s.Root):
 				fmt.Fprintf(cmd.OutOrStdout(), "\nRun 'jaira share' when you want your team to have it.\n")
 			case shared:
-				fmt.Fprintf(cmd.OutOrStdout(), "\nThis board is shared: it is already in git, so .gitignore was left alone.\n")
+				fmt.Fprintf(cmd.OutOrStdout(), "\nThis board is shared: it is already in git, so it was not made private.\n")
 			}
 			return nil
 		},
@@ -151,7 +170,7 @@ const followsNone = "none"
 // on the board by its handle. On master, or on a branch naming no ticket,
 // nothing is set.
 func branchTicket(s *ticket.Store) (id, branch string) {
-	branch = (&gitrepo.Repo{Dir: s.Root}).Branch()
+	branch = (&gitrepo.Repo{Dir: s.WorkTree()}).Branch()
 	if branch == "" {
 		return "", ""
 	}
@@ -168,6 +187,32 @@ func branchTicket(s *ticket.Store) (id, branch string) {
 	return "", ""
 }
 
+// followsAcrossBoards says that t was filed on another board than the ticket
+// it follows, or nothing. A follow-up does not inherit the board, since its
+// subject decides that, but a wrong one runs through lanes written for other
+// work, and nobody notices until they look at that board.
+func followsAcrossBoards(s *ticket.Store, t *ticket.Ticket, chosen bool) string {
+	if t.Follows == "" || len(lane.Boards(s.Root)) == 0 {
+		return ""
+	}
+	board := lane.BoardOf(t)
+	src, err := s.Load(t.Follows)
+	if err != nil {
+		return ""
+	}
+	src = s.Newest(src)
+	there := lane.BoardOf(src)
+	if there == board {
+		return ""
+	}
+	why := ""
+	if board == "" && !chosen {
+		why = " because no --board was given"
+	}
+	return fmt.Sprintf("jaira: %s is on board %s%s; %s, which it follows, is on %s",
+		ticket.Handle(t.ID), cmp.Or(board, lane.DefaultBoardName), why, ticket.Handle(src.ID), cmp.Or(there, lane.DefaultBoardName))
+}
+
 func newCreateCmd() *cobra.Command {
 	var (
 		title, goalV, contextV, assignee, laneID, tier, body, follows, parent, board string
@@ -178,7 +223,12 @@ func newCreateCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "create <title>",
 		Short: "Create a ticket",
-		Long: `Creates a ticket in the backlog.
+		Long: `Creates a ticket in the backlog, or in another lane that takes new tickets.
+
+The board says which lanes take them and what a ticket needs there: ideas, for
+which the context is enough, and the backlog, unless .jaira/lanes/new-tickets
+says otherwise (S on the board edits it, 'jaira lanes --json' lists it as
+takes_new). Any other lane refuses the ticket, and no flag overrides that.
 
 Only a title is required — capture should be cheap. A ticket cannot leave the
 backlog until it has a goal, a definition of done, the context it came from, and
@@ -197,7 +247,16 @@ after the first two.
 A new ticket belongs to nobody. Capturing and claiming are two acts, and the
 claim is what happens when someone pulls the ticket into work — moving an
 unassigned ticket assigns the mover. --mine is the opt-in for the case where you
-already know it is yours; --assignee wins over it.`,
+already know it is yours; --assignee wins over it.
+
+What create sets can be changed later: 'jaira set <id> goal=... context=...'
+rewrites the goal and the context, 'jaira dod <id> --add <criterion>' appends a
+definition-of-done item without renumbering the ones already there.
+
+Where the repository has several boards, the confirmation names the one the
+ticket is on. --follows does not carry the board over: without --board a
+follow-up lands on today's board, and create says on stderr when the ticket it
+follows is on another one.`,
 		Args: minArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
@@ -207,6 +266,13 @@ already know it is yours; --assignee wins over it.`,
 			if title == "" {
 				title = strings.Join(args, " ")
 			}
+			tplBody, tplFields, tplLists, hasTemplate := templateBody(s, title)
+			// A template may name the board. Taken here rather than with its
+			// other fields, because the board decides which lanes there are.
+			if !cmd.Flags().Changed("board") && body == "" {
+				board = tplFields[ticket.FieldBoard]
+			}
+			delete(tplFields, ticket.FieldBoard)
 			lanes, err := boardLanes(s, board)
 			if err != nil {
 				return err
@@ -214,7 +280,7 @@ already know it is yours; --assignee wins over it.`,
 			board, _ = lane.NormalizeBoard(board)
 			target := laneID
 			if target == "" {
-				target = lanes.Default().ID
+				target = lanes.NewTicketLane()
 			}
 			if _, ok := lanes.Get(target); !ok {
 				return fail(ExitUsage, "no_such_lane", "no lane %q is installed; available: %s", target, strings.Join(lanes.IDs(), ", "))
@@ -251,6 +317,19 @@ already know it is yours; --assignee wins over it.`,
 				}
 				parentID = full
 			}
+			// blocked-by is resolved like every other link: a handle stored
+			// as typed matched nothing and blocked forever.
+			blockerIDs := make([]string, 0, len(blockedBy))
+			for _, ref := range blockedBy {
+				if strings.TrimSpace(ref) == "" {
+					continue
+				}
+				full, err := resolveBlocker(s, ref)
+				if err != nil {
+					return err
+				}
+				blockerIDs = append(blockerIDs, full)
+			}
 			relatedIDs := make([]string, 0, len(related))
 			for _, ref := range related {
 				if strings.TrimSpace(ref) == "" {
@@ -265,7 +344,6 @@ already know it is yours; --assignee wins over it.`,
 
 			now := time.Now()
 			me := identity()
-			tplBody, tplFields, tplLists, hasTemplate := templateBody(s, title)
 			// A captured ticket belongs to nobody: capturing and claiming are two
 			// acts, and the claim happens when someone pulls the ticket into work
 			// (the move assigns the mover, see the move command). A board template
@@ -283,6 +361,9 @@ already know it is yours; --assignee wins over it.`,
 			if assignee == "" && mine {
 				assignee = me
 			}
+			// A person is stored under their jaira name, whichever of their
+			// names the caller typed, so the file says what the board shows.
+			assignee = peopleList().Canonical(assignee)
 
 			// The frontmatter field is one string and the body checklist is the
 			// list: core/gate reads DoDItems when there are any and only falls
@@ -324,7 +405,7 @@ already know it is yours; --assignee wins over it.`,
 				return err
 			}
 			lists := map[string][]string{
-				ticket.FieldBlockedBy: blockedBy,
+				ticket.FieldBlockedBy: blockerIDs,
 				ticket.FieldTags:      tagNames,
 				ticket.FieldRelated:   relatedIDs,
 				ticket.FieldCommits:   nil,
@@ -362,9 +443,9 @@ already know it is yours; --assignee wins over it.`,
 					body = ticket.NewBody(title, dods, lane.ResolveOptions(lanes, db))
 				}
 			}
-			t, err := s.Create(fields, lists, body)
+			t, err := gate.Create(s, lanes, fields, lists, body)
 			if err != nil {
-				return err
+				return createRefused(err)
 			}
 			added, _, err := registerTags(s, tagNames, -1)
 			if err != nil {
@@ -374,8 +455,13 @@ already know it is yours; --assignee wins over it.`,
 			// file stays away until somebody pulls it into work. See
 			// fileOnRefOnly for why.
 			onRefOnly, why := fileOnRefOnly(t)
+			firePlugins("create", s, t, "", lanes)
 			targetLane, _ := lanes.Get(target)
 			skipped, emptyInputs := skippedByCreate(lanes, t, targetLane)
+			// On stderr, so an agent reading --json is told as well.
+			if note := followsAcrossBoards(s, t, cmd.Flags().Changed("board")); note != "" {
+				fmt.Fprintln(cmd.ErrOrStderr(), note)
+			}
 			if g.jsonOut {
 				payload := ticketJSON(t, lanes)
 				payload["on-ref-only"] = onRefOnly
@@ -401,13 +487,17 @@ already know it is yours; --assignee wins over it.`,
 			for _, n := range tagNotes {
 				fmt.Fprintln(cmd.OutOrStdout(), n)
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Created %s  %s\n", ticket.Handle(t.ID), t.Title)
+			onBoard := ""
+			if len(lane.Boards(s.Root)) > 0 {
+				onBoard = "  [board " + cmp.Or(board, lane.DefaultBoardName) + "]"
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Created %s  %s%s\n", ticket.Handle(t.ID), t.Title, onBoard)
 			if fromBranch != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "Follows %s, from branch %s; --follows %s leaves it off\n",
 					ticket.Handle(followsID), fromBranch, followsNone)
 			}
-			// Creating straight into a later lane is a legitimate shortcut,
-			// so this says what it cost rather than refusing it: without it a
+			// Creating straight into a later lane is a legitimate shortcut on a
+			// board that opened it, so this says what it cost: without it a
 			// ticket sat in Implementing with a placeholder for a plan and
 			// nobody was told.
 			if len(skipped) > 0 {
@@ -459,11 +549,11 @@ already know it is yours; --assignee wins over it.`,
 	f.StringVar(&contextV, "context", "", "why this ticket exists: what is wrong now, what triggered it, what is already known")
 	f.StringVar(&assignee, "assignee", "", "human who owns the outcome (otherwise set when someone pulls the ticket into work)")
 	f.BoolVar(&mine, "mine", false, "assign the ticket to you now; --assignee wins over it")
-	f.StringVar(&laneID, "lane", "", "lane to create in (default: backlog)")
+	f.StringVar(&laneID, "lane", "", "lane to create in; only lanes the board opened for new tickets (default: backlog)")
 	f.StringVar(&board, "board", "", boardFlagUsage)
 	f.StringVar(&tier, "tier", "", "model tier alias for agentic lanes")
 	f.StringVar(&body, "body", "", "markdown body")
-	f.StringSliceVar(&blockedBy, "blocked-by", nil, "ticket ids that must finish first")
+	f.StringSliceVar(&blockedBy, "blocked-by", nil, "ticket ids that must finish first, or pr#<n>: a pull request that must be merged first")
 	f.StringArrayVar(&tags, "tag", nil, "topic tag; repeat for several. Run 'jaira tags' first and reuse an existing name")
 	f.StringVar(&follows, "follows", "", "id of the ticket this one follows on from (default: the ticket the branch is named after; 'none' for no link)")
 	f.StringVar(&parent, "parent", "", "id of the ticket this one is a part of")
@@ -538,7 +628,10 @@ func managedField(k string) bool {
 	switch k {
 	case ticket.FieldID, ticket.FieldStatus, ticket.FieldReady,
 		ticket.FieldCreatedAt, ticket.FieldUpdatedAt, ticket.FieldTitle,
-		ticket.FieldCreator, ticket.FieldClaimedBy, ticket.FieldClaimedAt:
+		ticket.FieldCreator, ticket.FieldClaimedBy, ticket.FieldClaimedAt,
+		// An approval preset by a template would let every new ticket
+		// through a requires-approval gate no person opened.
+		ticket.FieldApproved:
 		return true
 	}
 	return false
@@ -562,7 +655,9 @@ func skippedByCreate(set *lane.Set, t *ticket.Ticket, target *lane.Lane) (skippe
 		return nil, nil
 	}
 	from, to := set.Index(set.Default().ID), set.Index(target.ID)
-	if to <= from {
+	// A lane that ranks before the default one, ideas say, skips nothing
+	// wherever its column stands.
+	if to <= from || target.Precedence < set.Default().Precedence {
 		return nil, nil
 	}
 	empty = gate.InputMissing(target, t)
@@ -573,6 +668,19 @@ func skippedByCreate(set *lane.Set, t *ticket.Ticket, target *lane.Lane) (skippe
 		}
 	}
 	return skipped, empty
+}
+
+// createRefused words gate.Create's refusal for the command line; any other
+// error passes through.
+func createRefused(err error) error {
+	var no *gate.NotCreated
+	if !errors.As(err, &no) {
+		return err
+	}
+	if len(no.Missing) == 0 {
+		return fail(ExitValidation, "lane_takes_no_new_tickets", "%v. Nothing was written", no)
+	}
+	return fail(ExitValidation, "new_ticket_incomplete", "%v: add --%s. Nothing was written", no, strings.Join(no.Missing, ", --"))
 }
 
 func missingFields(t *ticket.Ticket) []string {
@@ -646,7 +754,7 @@ ticket.`,
 				if laneFilter != "" && t.Status != laneFilter {
 					continue
 				}
-				if assigneeFilter != "" && !strings.EqualFold(t.Assignee, assigneeFilter) {
+				if assigneeFilter != "" && !peopleList().Same(t.Assignee, assigneeFilter) {
 					continue
 				}
 				if tagFilter != "" && !tag.Matches(t.Tags, tagFilter) {
@@ -672,6 +780,7 @@ ticket.`,
 				for _, t := range out {
 					row := ticketJSON(t, env.Lanes)
 					row["milestones"] = strOrEmpty(ms.Names(t.ID))
+					row["waiting_on"] = gate.Waiting(env, t)
 					arr = append(arr, row)
 				}
 				return emit(cmd.OutOrStdout(), map[string]any{"tickets": arr, "count": len(arr)})
@@ -752,8 +861,13 @@ func printTable(w io.Writer, ts []*ticket.Ticket, env gate.Env) {
 			if !gate.Ready(t) {
 				flags += " [needs spec]"
 			}
-			if len(t.BlockedBy) > 0 && !gate.Actionable(env, t) {
+			// A pull request it waits on is named, so the row says what
+			// clears it; a ticket blocker is in show.
+			if waits := gate.Waiting(env, t); len(waits) > 0 {
 				flags += " [blocked]"
+				for _, w := range gate.WaitingOnPR(env, t) {
+					flags += " [" + w + "]"
+				}
 			}
 			// On its ref and not on this disk: it can be read and it cannot be
 			// written, so the row says which command changes that rather than
@@ -766,7 +880,7 @@ func printTable(w io.Writer, ts []*ticket.Ticket, env gate.Env) {
 			if t.BehindRef {
 				flags += " [behind ref: pull it]"
 			}
-			fmt.Fprintf(w, "  %-10s %-52s %s%s\n", ticket.Handle(t.ID), truncate(t.Title, 52), t.Assignee, flags)
+			fmt.Fprintf(w, "  %-10s %-52s %s%s\n", ticket.Handle(t.ID), truncate(t.Title, 52), shownName(t.Assignee), flags)
 		}
 	}
 	fmt.Fprintln(w)
@@ -788,8 +902,14 @@ from the ticket, and the count is always printed, so a reader is never left
 thinking they have seen everything.
 
 --brief prints one line of JSON with only what a chat about the ticket needs:
-id, title, goal, question, review, the newest four notes as notes_last and how
-many there are as notes_total.`,
+id, title, goal, question, review, the newest finished bug hunt as bughunt
+(at: its commit; state: ok when no commit naming the ticket since touched
+the files it read, fail when one did, unknown when a file it read is changed
+and not committed - committing the hunted work after the hunt turns it fail
+until the next hunt - and skipped on a stop-after-fix
+ticket whose hunt does not cover HEAD; null without a finished hunt, except
+on a stop-after-fix ticket, where it is skipped with an empty at), the newest four notes as notes_last (without the "worked:" notes of a move) and how many
+there are as notes_total.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
@@ -816,7 +936,7 @@ many there are as notes_total.`,
 				return showForLane(cmd, s, env, t, forLane)
 			}
 			if brief {
-				line, err := compactJSON(ticketBrief(ticketJSON(t, env.Lanes), t.Body))
+				line, err := compactJSON(ticketBrief(ticketJSON(t, env.Lanes), t.Body, (&gitrepo.Repo{Dir: s.WorkTree()}).LastHunt(t)))
 				if err != nil {
 					return err
 				}
@@ -824,11 +944,7 @@ many there are as notes_total.`,
 				return nil
 			}
 			if g.jsonOut {
-				j := ticketJSON(t, env.Lanes)
-				j["body"] = t.Body
-				j["path"] = path
-				j["filed_away"] = filedAway(t, path)
-				return emit(cmd.OutOrStdout(), j)
+				return emit(cmd.OutOrStdout(), showJSON(t, env.Lanes, path))
 			}
 			if where := filedAway(t, path); where != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "off the board: %s\n", where)
@@ -839,8 +955,18 @@ many there are as notes_total.`,
 	}
 	cmd.Flags().StringVar(&forLane, "for-lane", "", "assemble the bounded input a lane's agent should receive")
 	cmd.Flags().IntVar(&notesLast, "notes-last", 0, "show only the newest n progress notes (0 shows all)")
-	cmd.Flags().BoolVar(&brief, "brief", false, "one line of JSON: title, goal, question, review and the newest notes")
+	cmd.Flags().BoolVar(&brief, "brief", false, "one line of JSON: title, goal, question, review, the newest bug hunt and the newest notes")
 	return cmd
+}
+
+// showJSON is what 'show --json' prints for t, loaded from path: the ticket,
+// its body, and where it lives. A plugin's event gets the same object.
+func showJSON(t *ticket.Ticket, lanes *lane.Set, path string) map[string]any {
+	j := ticketJSON(t, lanes)
+	j["body"] = t.Body
+	j["path"] = path
+	j["filed_away"] = filedAway(t, path)
+	return j
 }
 
 // briefNotes is how many of the newest notes a brief carries.
@@ -851,21 +977,25 @@ const briefNotes = 4
 // proof is most of a chat's context for nothing. spawn.sh used to build it with
 // python3, which a Windows machine may not have (issue #79); notes split where
 // ticket.Notes splits them, at a dated heading, and the fields keep its order.
-func ticketBrief(j map[string]any, body string) any {
-	notes := []string{}
-	for _, n := range ticket.Notes(body) {
-		notes = append(notes, n.Raw)
+func ticketBrief(j map[string]any, body string, hunt *gitrepo.Hunt) any {
+	// What a move noted about the model says nothing about the work.
+	said := slices.DeleteFunc(ticket.Notes(body), func(n ticket.Note) bool {
+		return workedNote.MatchString(n.Text)
+	})
+	last := []string{}
+	for _, n := range said[max(0, len(said)-briefNotes):] {
+		last = append(last, n.Raw)
 	}
-	last := notes[max(0, len(notes)-briefNotes):]
 	return struct {
-		ID         any      `json:"id"`
-		Title      any      `json:"title"`
-		Goal       any      `json:"goal"`
-		Question   any      `json:"question"`
-		Review     any      `json:"review"`
-		NotesLast  []string `json:"notes_last"`
-		NotesTotal int      `json:"notes_total"`
-	}{j["handle"], j["title"], j["goal"], j["question"], j["review"], last, len(notes)}
+		ID         any           `json:"id"`
+		Title      any           `json:"title"`
+		Goal       any           `json:"goal"`
+		Question   any           `json:"question"`
+		Review     any           `json:"review"`
+		Bughunt    *gitrepo.Hunt `json:"bughunt"`
+		NotesLast  []string      `json:"notes_last"`
+		NotesTotal int           `json:"notes_total"`
+	}{j["handle"], j["title"], j["goal"], j["question"], j["review"], hunt, last, len(ticket.Notes(body))}
 }
 
 // printDetail renders one ticket for a person. notesLast caps how many Progress
@@ -906,9 +1036,9 @@ func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, kid
 	if t.BehindRef {
 		row("behind", "the file here is older than its ref; this is the ref's state — run 'jaira pull "+ticket.Handle(t.ID)+"' before writing")
 	}
-	row("assignee", t.Assignee)
-	row("creator", t.Creator)
-	row("updated by", t.UpdatedBy)
+	row("assignee", shownName(t.Assignee))
+	row("creator", shownName(t.Creator))
+	row("updated by", shownName(t.UpdatedBy))
 	row("executed", t.ExecutedBy)
 	row("tier", t.ModelTier)
 	// Next to the tier because it is the same kind of statement: how this
@@ -917,6 +1047,15 @@ func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, kid
 	// the ticket rather than in a session. row() skips an empty value, so a
 	// ticket without a mode costs no line.
 	row("mode", t.Mode)
+	// Only what differs from the default costs a line: a ticket's own blocker
+	// rule, a skipped hunt, a recorded send-back.
+	row("blockers", t.BlockerRule)
+	if t.StopAfterFix {
+		row("after fix", "tests only, no new bug hunt")
+	}
+	if t.BackFrom != "" {
+		row("back", fmt.Sprintf("from %s (%s), %d in a row", t.BackFrom, dash(t.BackBy), t.BackCount))
+	}
 	row("tags", strings.Join(t.Tags, " "))
 	row("goal", t.Goal)
 	row("context", t.Context)
@@ -977,6 +1116,9 @@ func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, kid
 		fmt.Fprintf(w, "\nReview\n")
 		row("  summary", t.ReviewSummary)
 		row("  gaps", t.ReviewGaps)
+		if t.ReviewVerdictGaps != t.ReviewGaps {
+			row("  gaps at verdict", t.ReviewVerdictGaps)
+		}
 		row("  verdict", t.ReviewVerdict)
 		row("  check", t.ReviewCheck)
 	}
@@ -1095,6 +1237,7 @@ its end. Review fields keep their history across loop rounds that way.`,
 			// landed says where a board change put a ticket whose lane the new
 			// board does not have; empty when its lane came along.
 			landed := ""
+			reviewWritten := false
 			t, err := s.Mutate(id, func(t *ticket.Ticket) error {
 				for _, a := range assignments {
 					k, v, ok := strings.Cut(a, "=")
@@ -1108,13 +1251,26 @@ its end. Review fields keep their history across loop rounds that way.`,
 					if k == ticket.FieldStatus {
 						return fail(ExitUsage, "use_move", "use 'jaira move' to change the lane, so gates are applied")
 					}
+					// An approval is a person's exit from a lane, written by
+					// the move that makes it: one typed here would be no
+					// approval at all.
+					if k == ticket.FieldApproved {
+						return fail(ExitUsage, "approved_by_move",
+							"approved is written when a person moves the ticket out of a requires-human-exit lane; it cannot be set")
+					}
 					if listFields[k] {
 						var items []string
 						for _, p := range strings.Split(v, ",") {
 							if p = strings.TrimSpace(p); p == "" {
 								continue
 							}
-							if linkFields[k] {
+							if k == ticket.FieldBlockedBy {
+								full, rerr := resolveBlocker(s, p)
+								if rerr != nil {
+									return rerr
+								}
+								p = full
+							} else if linkFields[k] {
 								full, rerr := resolveRef(s, p)
 								if rerr != nil {
 									return rerr
@@ -1181,6 +1337,20 @@ its end. Review fields keep their history across loop rounds that way.`,
 						}
 						v = canon
 					}
+					// stop-after-fix is read as exactly "true"; checked for
+					// the same reason as mode above.
+					// a person is stored under their jaira name, as create does.
+					if k == ticket.FieldAssignee {
+						v = peopleList().Canonical(v)
+					}
+					if k == ticket.FieldStopAfterFix {
+						canon, ok := ticket.CanonicalStopAfterFix(v)
+						if !ok {
+							return fail(ExitUsage, "bad_stop_after_fix",
+								"stop-after-fix is true, false or empty, got %q", v)
+						}
+						v = canon
+					}
 					if err := t.Doc().SetScalar(k, v); err != nil {
 						return err
 					}
@@ -1191,6 +1361,12 @@ its end. Review fields keep their history across loop rounds that way.`,
 							return err
 						}
 					}
+					if k == ticket.FieldReviewVerdict || k == ticket.FieldReviewGaps {
+						reviewWritten = true
+					}
+				}
+				if reviewWritten {
+					return keepVerdictGaps(t)
 				}
 				return nil
 			})
@@ -1207,6 +1383,12 @@ its end. Review fields keep their history across loop rounds that way.`,
 			env, err := envFor(s, t)
 			if err != nil {
 				return err
+			}
+			firePlugins("set", s, t, "", env.Lanes)
+			// A board change that put the ticket into another lane is a move
+			// as well, and a plugin mirroring lanes has to hear it as one.
+			if landed != "" {
+				firePlugins("move", s, t, cur.Status, env.Lanes)
 			}
 			if g.jsonOut {
 				j := ticketJSON(t, env.Lanes)
@@ -1228,6 +1410,47 @@ its end. Review fields keep their history across loop rounds that way.`,
 	}
 	cmd.Flags().BoolVar(&appendVal, "append", false, "append to the field's current value instead of overwriting it")
 	return cmd
+}
+
+// lanesJSON is what 'lanes --json' prints per lane; the page 'jaira web' serves
+// for a phone reads the same.
+func lanesJSON(lanes *lane.Set) []map[string]any {
+	arr := make([]map[string]any, 0, len(lanes.Lanes))
+	for _, l := range lanes.Lanes {
+		arr = append(arr, map[string]any{
+			"id": l.ID, "name": l.Name, "precedence": l.Precedence,
+			"agentic": l.Agentic, "terminal": l.Terminal,
+			"model_tier": l.ModelTier, "builtin": l.Builtin,
+			"context": l.Context, "context_implied": l.ContextImplied, "context_invalid": l.ContextInvalid,
+			// Whose lane it is: human_exit where a person alone moves work
+			// out (signoff), requires_question where work waits for a
+			// person's answer (human). The cockpit mod's "waiting for you"
+			// band reads both rather than knowing lane names.
+			"human_exit":        l.RequiresHumanExit,
+			"requires_question": l.RequiresQuestion,
+			// The lane a person must have approved the ticket out
+			// of before it enters this one; "" for none.
+			"requires_approval": l.RequiresApproval,
+			// Where a loop lane sends work back to: the cockpit's Give
+			// back walks back from a person's lane and follows it to
+			// the lane that does the work (PGXJG0).
+			"rejects_to":     l.RejectsTo,
+			"input_requires": l.InputRequires, "output_produces": l.OutputProduces,
+			"source": l.Source, "prompt": l.Prompt, "creator": l.Creator,
+		})
+		// Whether a ticket may be created here, and what it needs then.
+		needs, takesNew := lanes.TakesNew(l.ID)
+		arr[len(arr)-1]["takes_new"] = takesNew
+		arr[len(arr)-1]["new_requires"] = append([]string{}, needs...)
+		// Only for a lane that declares its verdict words, as in the
+		// --for-lane payload: the cockpit's verdict light reads which
+		// way a review-verdict sends the ticket off these, not off
+		// words of its own.
+		if l.DeclaresVerdicts() {
+			arr[len(arr)-1]["verdicts"] = map[string][]string{"accept": l.VerdictAccept, "send_back": l.VerdictSendBack}
+		}
+	}
+	return arr
 }
 
 func newLanesCmd() *cobra.Command {
@@ -1259,6 +1482,9 @@ func newLanesCmd() *cobra.Command {
 			// rather than reported through a second path.
 			db, _ := lane.LoadDefaultBoard()
 			warnings := append(append([]string{}, lanes.Warnings...), lane.Validate(db, lanes)...)
+			if lanes.LacksFreshLane() {
+				warnings = append(warnings, lane.NoFreshLaneMessage)
+			}
 			// The lanes this binary carries that this board has not installed.
 			// Without this, a board only ever learns of critique, optimize and
 			// testing from someone who already knows they exist: the table
@@ -1283,23 +1509,6 @@ func newLanesCmd() *cobra.Command {
 				}
 			}
 			if g.jsonOut {
-				arr := make([]map[string]any, 0, len(lanes.Lanes))
-				for _, l := range lanes.Lanes {
-					arr = append(arr, map[string]any{
-						"id": l.ID, "name": l.Name, "precedence": l.Precedence,
-						"agentic": l.Agentic, "terminal": l.Terminal,
-						"model_tier": l.ModelTier, "builtin": l.Builtin,
-						"context": l.Context, "context_implied": l.ContextImplied, "context_invalid": l.ContextInvalid,
-						// Whose lane it is: human_exit where a person alone moves work
-						// out (signoff), requires_question where work waits for a
-						// person's answer (human). The cockpit mod's "waiting for you"
-						// band reads both rather than knowing lane names.
-						"human_exit":        l.RequiresHumanExit,
-						"requires_question": l.RequiresQuestion,
-						"input_requires":    l.InputRequires, "output_produces": l.OutputProduces,
-						"source": l.Source, "prompt": l.Prompt, "creator": l.Creator,
-					})
-				}
 				avail := make([]map[string]any, 0, len(available))
 				for _, l := range available {
 					avail = append(avail, map[string]any{
@@ -1309,7 +1518,7 @@ func newLanesCmd() *cobra.Command {
 					})
 				}
 				return emit(cmd.OutOrStdout(), map[string]any{
-					"lanes": arr, "available": avail, "warnings": warnings})
+					"lanes": lanesJSON(lanes), "available": avail, "warnings": warnings})
 			}
 			w := cmd.OutOrStdout()
 			// CREATOR is not a column here: the table is already six columns wide,
@@ -1336,6 +1545,13 @@ func newLanesCmd() *cobra.Command {
 			if invalid {
 				fmt.Fprintf(w, "! %s\n", invalidContextNote)
 			}
+			takes := lanes.NewTicketLanes()
+			for i, id := range takes {
+				if needs, _ := lanes.TakesNew(id); len(needs) > 0 {
+					takes[i] += " (needs " + strings.Join(needs, ", ") + ")"
+				}
+			}
+			fmt.Fprintf(w, "\nNew tickets: %s\n", strings.Join(takes, ", "))
 			if len(available) > 0 {
 				fmt.Fprintf(w, "\nShipped with this binary, not on this board — no network needed:\n")
 				for _, l := range available {
@@ -1361,7 +1577,7 @@ The loop for building a lane or a default board by hand, no TUI required:
      every board; 'jaira lanes add <id>' puts it on this one.`,
 	}
 	cmd.AddCommand(
-		newLanesShowCmd(), newLanesPathCmd(), newLanesTemplateCmd(), newLanesSharedCmd(),
+		newLanesShowCmd(), newLanesDiffCmd(), newLanesPathCmd(), newLanesTemplateCmd(), newLanesSharedCmd(),
 		newLanesUseCmd(), newLanesPublishCmd(), newLanesAdoptCmd(), newLanesDefaultCmd(),
 		newLanesAddCmd(), newLanesRemoveCmd(), newLanesMoveCmd(), newLanesMarketCmd(),
 	)
@@ -1447,10 +1663,10 @@ func newLanesShowCmd() *cobra.Command {
 					"input_requires": l.InputRequires, "output_produces": l.OutputProduces,
 					"source": src, "prompt": l.Prompt, "creator": l.Creator,
 					"after": l.After, "description": l.Description, "overrides": l.Overrides,
-					"rejects_to": l.RejectsTo, "holds": l.Holds,
+					"rejects_to": l.RejectsTo, "max_rounds": l.MaxRounds, "agents": l.Agents, "holds": l.Holds,
 					"context": l.Context, "context_implied": l.ContextImplied, "context_invalid": l.ContextInvalid,
-					"human_exit": l.RequiresHumanExit,
-					"skill":      l.Skill, "script": l.Script, "receipt_required": l.ReceiptRequired,
+					"human_exit": l.RequiresHumanExit, "requires_approval": l.RequiresApproval,
+					"skill": l.Skill, "script": l.Script, "receipt_required": l.ReceiptRequired,
 				})
 			}
 			w := cmd.OutOrStdout()
@@ -1461,10 +1677,16 @@ func newLanesShowCmd() *cobra.Command {
 			// are the lane's place in the flow: where it sits, and where it sends
 			// work that is not good enough yet.
 			fmt.Fprintf(w, "Rejects to:  %s\n", dash(board.OrList(l.RejectsTo)))
+			if l.MaxRounds > 0 {
+				fmt.Fprintf(w, "Max rounds:  %d in a row, then the teamlead decides, or a person\n", l.MaxRounds)
+			}
 			// Labelled as what it is, not as a position: column order follows
 			// Anchor, above, and never this number.
 			fmt.Fprintf(w, "Merge rank:  %d\n", l.Precedence)
 			fmt.Fprintf(w, "Tier:        %s\n", dash(l.ModelTier))
+			if l.Agents > 1 {
+				fmt.Fprintf(w, "Agents:      %d — one after another on a lane that changes code, each on the previous one's result; in parallel on a lane that only reads, findings united into one result\n", l.Agents)
+			}
 			if l.ContextImplied {
 				fmt.Fprintf(w, "Context:     fresh — %s\n", impliedContextNote)
 			} else if l.ContextInvalid != "" {
@@ -1650,13 +1872,53 @@ func nextLaneID(t *ticket.Ticket, lanes *lane.Set) string {
 	return ""
 }
 
+// unchosenLanesJSON is show --json's unchosen_lanes: never null, so a reader
+// can range over it without a nil check.
+func unchosenLanesJSON(t *ticket.Ticket, lanes *lane.Set) []map[string]string {
+	out := []map[string]string{}
+	for _, l := range lanes.UnchosenAhead(t) {
+		out = append(out, map[string]string{
+			"lane":   l.ID,
+			"option": l.RequiresOption,
+			"enable": fmt.Sprintf("jaira dod %s --option %s", ticket.Handle(t.ID), ticket.ShellWord(l.RequiresOption)),
+		})
+	}
+	return out
+}
+
+// nextLaneIDs is Set.Ahead as a JSON value: next_lane and every lane after it
+// on the ticket's path, never null.
+func nextLaneIDs(t *ticket.Ticket, lanes *lane.Set) []string {
+	ids := []string{}
+	if lanes == nil {
+		return ids
+	}
+	for _, l := range lanes.Ahead(t) {
+		ids = append(ids, l.ID)
+	}
+	return ids
+}
+
+// backJSON is the last send-back as jaira recorded it, as show --json and
+// the --for-lane payload both print it.
+func backJSON(t *ticket.Ticket) map[string]any {
+	return map[string]any{"from": t.BackFrom, "by": t.BackBy, "count": t.BackCount}
+}
+
 func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
+	return ticketJSONAs(t, lanes, shownName)
+}
+
+// ticketJSONAs is ticketJSON with the people shown by name: 'jaira web' serves
+// several boards at once, each with a people list of its own.
+func ticketJSONAs(t *ticket.Ticket, lanes *lane.Set, name func(string) string) map[string]any {
 	_, known := lanes.Get(t.Status)
 	dodComplete, _ := t.DoDComplete()
 	planComplete, _ := t.PlanComplete()
 	return map[string]any{
 		"plan_items":         checklistJSON(t.PlanItems),
 		"dod_items":          checklistJSON(t.DoDItems),
+		"after_done_items":   checklistJSON(t.AfterDoneItems),
 		"plan_complete":      planComplete,
 		"dod_complete":       dodComplete,
 		"id":                 t.ID,
@@ -1668,8 +1930,8 @@ func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
 		"ready":              gate.Ready(t),
 		"on-ref-only":        t.ReadOnly,
 		"behind-ref":         t.BehindRef,
-		"creator":            t.Creator,
-		"assignee":           t.Assignee,
+		"creator":            name(t.Creator),
+		"assignee":           name(t.Assignee),
 		"executed_by":        t.ExecutedBy,
 		"mode":               t.Mode,
 		"goal":               t.Goal,
@@ -1677,10 +1939,12 @@ func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
 		"definition_of_done": t.DoD,
 		"blocked_by":         t.BlockedBy,
 		"tags":               t.Tags,
+		"approved":           append([]string{}, t.Approved...),
 		"follows":            t.Follows,
 		"parent":             t.Parent,
 		"related":            t.Related,
 		"blocked_reason":     t.BlockedReason,
+		"external":           t.External,
 		"commits":            t.Commits,
 		"model_tier":         t.ModelTier,
 		"question":           t.Question,
@@ -1692,6 +1956,9 @@ func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
 		"review": map[string]string{
 			"summary": t.ReviewSummary, "gaps": t.ReviewGaps,
 			"verdict": t.ReviewVerdict, "check": t.ReviewCheck,
+			// The gaps as they stood beside the verdict, for a verdict a
+			// later round left standing (its gaps are the loop lanes' by then).
+			"verdict_gaps": t.ReviewVerdictGaps,
 		},
 		"rejected": rejectionJSON(t.Rejected),
 		// Where this goes when the current step is finished, so the route is not
@@ -1701,10 +1968,26 @@ func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
 		// so a reader can tell a verdict from one a later round left standing.
 		"round":        ticket.CurrentRound(t),
 		"review_round": t.ReviewRound,
-		"next_lane":    nextLaneID(t, lanes),
-		"created_at":   nonZero(t.CreatedAt),
-		"updated_at":   nonZero(t.UpdatedAt),
-		"updated_by":   t.UpdatedBy,
+		// What sends work back on this ticket — its own rule, else the
+		// default — and whether a fix round skips the bug hunt, so the lanes
+		// and the bug hunter read one answer instead of each its own guess.
+		"blocker_rule":   ticket.BlockerRule(t),
+		"stop_after_fix": t.StopAfterFix,
+		// The last send-back as jaira recorded it: the lane it came from,
+		// "person" or "lane", and how many in a row came from that lane.
+		// Empty and 0 until a ticket is first sent back.
+		"back":       backJSON(t),
+		"next_lane":  nextLaneID(t, lanes),
+		"next_lanes": nextLaneIDs(t, lanes),
+
+		// The optional lanes next_lane walks past because this ticket's
+		// Options leave them unticked, each with the command that puts it
+		// on the path — so a driver chooses a plan step instead of missing it.
+		"unchosen_lanes": unchosenLanesJSON(t, lanes),
+
+		"created_at": nonZero(t.CreatedAt),
+		"updated_at": nonZero(t.UpdatedAt),
+		"updated_by": name(t.UpdatedBy),
 	}
 }
 
@@ -1725,7 +2008,7 @@ func truncate(s string, n int) string {
 
 // impliedContextNote says why a lane whose file never mentions context: is
 // fresh, in the words both 'jaira lanes' and 'lanes show' print it in.
-const impliedContextNote = "no lane on this board declares a valid context:, so the last agentic lane before the first lane a person owns runs fresh"
+const impliedContextNote = "no lane on this board declares a valid context:, so the last agentic lane before the first lane a person owns, or before the terminal lane where no person owns one, runs fresh"
 
 // invalidContextNote explains the "!" a lane gets in the CONTEXT column when
 // its file sets a value jaira cannot read.
@@ -1781,6 +2064,21 @@ var linkFields = map[string]bool{
 // ticket that exists — on the board, on a ref, or filed away. A reference
 // that resolves to nothing is refused rather than written: a dead link is
 // worse than no link, because it looks like a trail exists.
+// resolveBlocker is resolveRef for a blocked-by entry, which may also be a
+// pull request: pr#12, any case, is written as pr#12 and waits for that pull
+// request's merge. A malformed one is refused rather than looked up as a
+// ticket, so "pr#12a" says what is wrong with it instead of "no such ticket".
+func resolveBlocker(s *ticket.Store, ref string) (string, error) {
+	n, isPR, err := ticket.ParsePRRef(ref)
+	if isPR {
+		if err != nil {
+			return "", fail(ExitValidation, "bad_pr_ref", "%v", err)
+		}
+		return ticket.FormatPRRef(n), nil
+	}
+	return resolveRef(s, ref)
+}
+
 func resolveRef(s *ticket.Store, ref string) (string, error) {
 	t, _, err := s.LoadAnywhere(ref)
 	if err != nil {
@@ -1819,4 +2117,19 @@ func rejectionJSON(r ticket.Rejection) map[string]string {
 		at = r.At.UTC().Format(time.RFC3339)
 	}
 	return map[string]string{"kind": r.Kind, "why": r.Why, "by": r.By, "at": at, "duplicate_of": r.DuplicateOf}
+}
+
+// keepVerdictGaps copies review-gaps beside the verdict while both belong to
+// the verdict's round: written in either order, in one call or two, the copy
+// is the review's own findings. From the next round on a loop lane rewrites
+// review-gaps and the copy stays as the review left it.
+func keepVerdictGaps(t *ticket.Ticket) error {
+	d := t.Doc()
+	verdict, _, _ := d.Scalar(ticket.FieldReviewVerdict)
+	round, _, _ := d.Scalar(ticket.FieldReviewRound)
+	if strings.TrimSpace(verdict) == "" || strings.TrimSpace(round) != strconv.Itoa(ticket.CurrentRound(t)) {
+		return nil
+	}
+	gaps, _, _ := d.Scalar(ticket.FieldReviewGaps)
+	return d.SetScalar(ticket.FieldReviewVerdictGaps, gaps)
 }

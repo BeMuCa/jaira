@@ -1,0 +1,51 @@
+<script lang="ts">
+  import type { Component, Snippet } from 'svelte';
+  import InboxIcon from '@lucide/svelte/icons/inbox';
+  import LayersIcon from '@lucide/svelte/icons/layers';
+  import LayoutDashboardIcon from '@lucide/svelte/icons/layout-dashboard';
+  import { projectHref, ProjectSwitch, type Project } from '@/entities/project';
+  import { Badge } from '@/shared/ui/badge';
+  import { countOf, PAGES, type Counted, type Page } from '../model/pages';
+
+  // project is the key in the address; counted is countOf's.
+  let { projects, project, page, counted, children }: { projects: Project[]; project: string; page: Page; counted?: Counted; children: Snippet } = $props();
+
+  const ICONS: Record<Page, Component> = { waiting: InboxIcon, overview: LayoutDashboardIcon, epics: LayersIcon };
+  // The entry of the open page loads nothing: a load would drop what was typed.
+  // With a modifier key it still opens a tab of its own.
+  const stay = (e: MouseEvent) => { if (!(e.ctrlKey || e.metaKey || e.shiftKey)) e.preventDefault(); };
+  const count = $derived(countOf(projects.find((p) => p.key === project), counted));
+</script>
+
+<!-- One bar in the page: at the left of a computer's screen; on a phone the
+     project stands on top and the pages at the bottom, where the thumb is. -->
+<div class="md:grid md:min-h-dvh md:grid-cols-[15rem_minmax(0,1fr)]">
+  {#if projects.length > 0}
+    <header class="bg-background md:bg-sidebar sticky top-0 z-10 border-b px-3 py-1.5 md:flex md:h-dvh md:flex-col md:gap-3 md:overflow-y-auto md:border-r md:border-b-0 md:p-3">
+      <p class="hidden px-2 font-semibold md:block">jaira</p>
+      <ProjectSwitch {projects} current={project} />
+      {#if project !== ''}
+        <nav aria-label="Pages" class="bg-background fixed inset-x-0 bottom-0 grid grid-cols-3 border-t px-2 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] md:static md:flex md:flex-col md:gap-0.5 md:border-0 md:bg-transparent md:p-0">
+          {#each PAGES as p (p.page)}
+            {@const Icon = ICONS[p.page]}
+            <a
+              href={projectHref(p.path, project) + p.hash}
+              aria-current={p.page === page ? 'page' : undefined}
+              onclick={p.page === page ? stay : undefined}
+              class="text-muted-foreground aria-[current]:bg-accent aria-[current]:text-foreground md:text-foreground md:hover:bg-accent relative flex h-13 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium aria-[current]:font-semibold md:h-9 md:touch:h-11 md:flex-row md:justify-start md:gap-2.5 md:px-2.5 md:text-sm"
+            >
+              <Icon class="size-5 md:size-4" aria-hidden="true" />
+              {p.label}
+              {#if p.page === 'waiting' && count}
+                <Badge class="absolute top-0.5 left-[calc(50%+0.4rem)] h-4.5 px-1.5 md:static md:ml-auto md:h-5"><span aria-hidden="true">{count.text}</span><span class="sr-only">{count.label}</span></Badge>
+              {/if}
+            </a>
+          {/each}
+        </nav>
+      {/if}
+    </header>
+  {/if}
+  <main class="min-w-0 px-3 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:col-start-2 md:px-7 md:pt-5 md:pb-10">
+    {@render children()}
+  </main>
+</div>

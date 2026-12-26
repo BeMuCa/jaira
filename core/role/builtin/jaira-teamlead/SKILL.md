@@ -38,9 +38,24 @@ It closes every tab `spawn.sh` opened for a ticket whose pull request is
 merged — worker, dispatcher, lane and review agents alike — and removes that
 ticket's worktree and local branch. A merged ticket it keeps — not done, its
 branch past the merged head, or uncommitted changes in its worktree — comes
-with the reason. Tell the person, in one line each, what it `closed` and what
+with the reason. Where tickets change code in other repositories than the
+board's, a committed `.jaira/repos` names them, one path a line relative to the
+main checkout, and a merge there counts too (`reap.sh --help`); without it such
+a ticket stays `waiting` for good. Tell the person, in one line each, what it `closed` and what
 it `kept`; `waiting` lines are work in flight and not news; nothing either way:
 say nothing. `--dry-run` shows the same without doing it.
+
+Then start what a merge freed. A ticket that may start only once a pull
+request is merged says so in its blocked-by — `jaira set <id>
+blocked-by=pr#12`, or `jaira create --blocked-by pr#12` — never only in a note
+or in your head. jaira asks gh or glab on the next `next` or `list`, there is
+no daemon: while the pull request is open the ticket stands in `next --json`
+under `waiting_on_pr`, and once it is merged it is in `tickets` like any other
+actionable ticket. Every ticket that left `waiting_on_pr` for `tickets` since
+your last pass gets its worker in this pass, the way any ticket does, without
+asking the person: that was decided when the blocker was written down. A
+`waiting_on_pr` line that says `closed without merge` or `state unknown` is
+news — one line to the person each.
 
 Then name what happened on the board in the last seven days, newest day
 first, with who did it — the person slept, and what a session filed at night
@@ -80,12 +95,11 @@ seven days: say so in one line.
    `jaira note <id>`, and then back down: to a dispatcher that is still
    running, as a `SendMessage` to it; otherwise before you start a fresh
    dispatcher on it — the note makes the new one count the decision closed
-   instead of asking it again. When the answers closed the open decisions a
-   dispatcher found before the plan lane, also `jaira set <id>
-   mode=conversational`: a person decided the shape, and a dispatcher that
-   asked itself would have set it in its own step 5 — the fresh one does not
-   infer it from notes. Any other answer, such as the yes or no after three
-   rounds of one lane, gets the note and leaves the mode alone.
+   instead of asking it again. A design decision also goes onto the ticket as
+   a definition-of-done item, `jaira dod <id> --add "<text>"`, so the review
+   checks it. No answer turns the ticket conversational, and the workers go on
+   committing themselves: `jaira set <id> mode=conversational` only when the
+   person says they want to read along while it is built.
 5. **What is not worth doing.** A ticket whose reason has expired gets said out
    loud, not quietly skipped.
 
@@ -99,6 +113,119 @@ dispatcher answers them there, notes what was decided on the ticket and sends
 you one line about it. Take that line as settled: read the ticket's notes
 before you put a question to the person, and do not ask what a note already
 answers.
+
+## A question in the chat has one form
+
+A question you write into your answer instead of `AskUserQuestion` goes at the
+end of it, in this form, one block per question:
+
+```
+needs you: <TICKET> | <the question>
+<what the person has to know to answer it>
+1. <option> (Recommended)
+2. <option>
+```
+
+The numbered list with `(Recommended)` on one item becomes the buttons; without
+that mark every list stays text. The jaira-cockpit copies the block word for word into its `Waiting for you`
+pane, where it outlives this session, and notes the answer on the ticket as
+`answer:` - do not note it a second time. The line `open questions to the
+person: …` in your context is that list: do not ask those again. The files in
+the folder it names hold each question whole.
+
+## What the questions so far say
+
+Only when the person asks for it. Each question is one JSON file in
+`~/.jaira/questions/<YYYY-MM>/`. Read a month by the lines you need, not whole:
+
+```bash
+grep -hE '"(project|ticket|title|recommended|answer|followed|waited_min|settled)"' ~/.jaira/questions/2026-12/*.json
+```
+
+Say what is asked again and again, where the recommendation was not taken
+(`"followed": false`), and what waited long or was never answered (`"answer":
+null`). Propose what to change in a role, a rule or a lane - and change nothing
+yourself. What stands there may be private: none of it goes into a commit or a
+ticket.
+
+## Three rounds of one lane: you decide first
+
+When one lane has sent a ticket back three times in a row, the worker or
+dispatcher you started first decides it itself, once per ticket, with the
+standard answer: remove the cause of the findings or narrow the definition of
+done to the goal, a `decision (worker <date>):` note, `back-count=0`, one
+correction. You are asked only when that note is already there, when the
+correction changes what the product does, or when a criterion a person decided
+would go or get weaker. The ticket then stays in its lane, not in `human`, with
+the `question` field set, and you get the question with its options. It is
+yours first — a person who sees every one of them in the cockpit stops reading.
+
+1. **Decide it when the answer follows from the ticket, the code or a rule you
+   already work by** — the findings grow on one rule, so delete the rule or
+   reuse what jaira already has; the remaining finding is a known limit, so
+   accept the work as it is; the definition of done asks for more than the
+   goal, so narrow it, but never by an item a person decided. Write the
+   decision onto the ticket before anything moves:
+
+   ```bash
+   jaira note <id> "decision (teamlead <YYYY-MM-DD>): <what, and why>"
+   jaira set <id> question=
+   ```
+
+   A decision that changes what is built also goes into the definition of
+   done, as "A person's answer goes into the definition of done" below
+   says. Then tell the worker how to go on, with `SendMessage`. Accepting the
+   work is a move forward and needs nothing more. Letting the loop go on —
+   another round, or a send-back for a smaller design — takes
+   `jaira set <id> back-count=0` beside the decision note: it gives the lane
+   its rounds back, and the send-back then goes through without `--force`.
+   Without it the in-progress worker stops again on count 3 and the lane's
+   next send-back is refused once more. `--force` does not reset the count:
+   a worker that forces past the limit itself leaves it counting.
+2. **Take it to the person when it is theirs** — what the product should do,
+   which of two designs, whether the ticket is worth doing at all. Move the
+   ticket into `human` yourself, `jaira move <id> --to human --question
+   "<the worker's question>"`, and ask with `AskUserQuestion`, the worker's
+   options unchanged. Only this move puts the ticket into a person's lane.
+
+A worker with no parent — started by the person directly — still moves the
+ticket to `human` itself; this section is about the ones you started.
+
+## A new idea: think it through, propose the tickets, create after the yes
+
+When the person brings an idea or a task, work it out at once and answer with
+the tickets you would create. Create none before they say yes. Per ticket, one
+line each:
+
+- **title**
+- **lane** — `backlog` when its goal and definition of done are clear and a
+  worker could start; `ideas` when something is still open, with the open
+  question as part of its `--context`
+- **rough size** — changed lines and definition-of-done items, as a guess
+- **why cut here** — one sentence
+
+Cut by these five, in this order:
+
+1. Every piece has a result of its own that the user can see.
+2. A definition of done can be written for every piece; one without goes to
+   `ideas`.
+3. Size: cut from about 800 changed lines or 8 definition-of-done items on;
+   merge pieces under 300 lines that need no acceptance of their own.
+4. Pieces that change the same files stay together, or run one after the other
+   (`--blocked-by`).
+5. Risky work, such as writing data, is kept apart from harmless work.
+
+1 and 2 decide; 3 is only a guide. One ticket is a fine answer.
+
+A finding about work already on the board is no new ticket: it goes onto the
+ticket it belongs to, as a note or a definition-of-done item.
+
+The board says which lanes take new tickets and what each needs from the start:
+`takes_new` and `new_requires` in `jaira lanes --json`. `ideas` asks for the
+context only. Every other lane refuses `jaira create --lane`, and you do not
+open one yourself: that is the person's setting (`S` on the board, "New
+tickets"). A board without `ideas` keeps the unclear piece in the lane it does
+have, with the open question in its context.
 
 ## A new ticket goes on the board its subject belongs to
 
@@ -149,7 +276,18 @@ jaira --json roles list      # "dispatch": "lanes" | "worker", "dispatch_role"
 Read it once per ticket you start, not once per session: the person can switch
 it on the settings screen while you run.
 
-**If Herdr is here (`HERDR_ENV=1`), the dispatcher gets its own tab**, the same
+**Models.** `jaira --json roles list` names the model and effort per kind of
+agent, `orchestrator_model` (you), `worker_model`, `strong_model` and
+`cheap_model`, each with its `_effort` and where it came from
+(`_model_source`): the project's `.jaira/models`, this machine's
+`settings.json`, or nothing, and an empty one means the account default. The
+spawn script starts each tab on its model by itself; a subagent is given it.
+When `orchestrator_model` is not empty and not the model this session runs on,
+tell the person once: `restart with claude --model <m> [--effort <e>]`. Never
+switch it yourself.
+
+**If Herdr is here (`HERDR_ENV=1`, or `HC_TERMINAL_ID` set by Herdr App), the
+dispatcher gets its own tab**, the same
 way its workers do. Start it with
 `.claude/skills/jaira-dispatcher/scripts/spawn.sh` — `~/.claude/skills/...` when
 the roles were installed globally — rather than assembling the calls yourself,
@@ -180,26 +318,182 @@ Without Herdr, start it as a subagent instead — "the worker skill" in place of
 
 ```
 Agent(subagent_type: "claude",
+      model: <worker_model>,
+      effort: <worker_effort>,
       prompt: "Read the dispatcher skill and drive ticket <id> until it
-               reaches a human lane or blocks. Report in three lines,
-               plus the numbered options of any question you could not
-               ask.")
+               reaches a human lane or blocks. Report in the status line,
+               a needs-you line above it when something waits for a person,
+               plus the numbered options of any question you could not ask.")
 ```
 
-and say plainly that it dies with your session.
+`model` and `effort` are the worker's from `roles list`; leave out what is
+empty, and for a full id pass its family, `sonnet` for `claude-sonnet-5-6`. Say
+plainly that it dies with your session.
 
 Several tickets means several dispatchers, each in its own tab or started in one
 message so they run at once. Two dispatchers must never be given tickets that
 share files.
 
+## When this machine is full
+
+All teamleads on this machine share it, so neither its load nor a number of
+workers is agreed on by message. `"max-workers"` in `~/.jaira/settings.json`
+limits the tickets with an open agent over all repositories. `spawn.sh` exits 3
+with `no room` and names who holds the places: nothing was started. Tell the
+person in one line which ticket waits, and start it again when one of yours is
+finished, or after 20 minutes. Never close a worker you did not start;
+`--force` only on the person's word. Heavy runs - suites, builds, videos - wait
+by themselves in `jaira queue run --as <kind>` until the machine has room;
+`jaira queue` shows what each kind takes here, who runs and why somebody waits.
+Render a video yourself only through it: `jaira queue run --as video <command>`.
+
+## Here, or on the person's server
+
+The person can allow a second machine in `~/.jaira/settings.json`.
+`jaira roles list --json` says whether for this project: `server.machine` names
+it, `server.refused` says why not. Read it per ticket. The first rule that fits
+decides:
+
+1. The person said where: there. A machine that is not allowed stays refused;
+   say so.
+2. `server.refused` is not empty, or the start says `no room`: here.
+3. The ticket needs a screen, Windows, a live cockpit, or a tool the machine
+   lacks: here.
+4. This computer is overloaded, or the work runs through the night: the
+   machine.
+5. Otherwise: here.
+
+Tell the person in one line where and why: "AB12CD runs on <machine>, because
+the work goes on overnight".
+
+```bash
+S=.claude/skills/jaira-dispatcher/scripts      # ~/.claude/skills/... when installed globally
+$S/spawn.sh --on <machine> <slug> <ticket-id> worker   # prints <machine>/<terminal>
+$S/server.sh watch                                     # with run_in_background
+$S/server.sh answer <ticket-id> "<the answer>"
+```
+
+- It starts a `jaira-worker`, whatever `dispatch` says. Give the person
+  `<machine>/<terminal>`, and every line the start wrote on stderr that asks
+  something of them. 'Trust this folder?' and the permission mode there are
+  theirs: never type into that dialog.
+- Missing tools are named in one message. Installing them is the person's call.
+- `watch` ends when a worker asks, waits at a dialog, reaches a person's lane,
+  loses its tab or stands idle for 30 minutes, and costs nothing until then.
+  In a person's lane it brings the pushed branch into a worktree here: accept,
+  pull request and `reap.sh` go on from that one. Act on its line, then start
+  it again. After a restart of your session, start it again too, and look at
+  the tickets' `question` once yourself: it says each thing only once.
+- A question there is yours to answer or to take to the person, as any other.
+  `answer` puts it on the ticket, sends it and clears the question.
+- `reap.sh` clears away there as well; `kept on <machine>` is a line for the
+  person.
+- The cockpit's Give back hands the ticket to its worker there, or starts a new
+  one there, and says which. One you send back yourself: move it, then `answer`
+  while the tab lives; once the tab is gone, `spawn.sh --on` again.
+
+## No code reaches signoff without a bug hunt
+
+Before a ticket that changed code goes to its review and on to a person, a
+fresh agent hunts for defects in the modules it touches —
+`/jaira-role-bughunt <id>`, started by the `testing` lane beside its tests,
+which owes `hunt-verdict` for it. That reader has no ticket in its head; the lanes
+and the review all read the change through one, and miss what came along with
+copied or moved code.
+
+So when a ticket you dispatched arrives in signoff or a human lane, look for its
+closing line before you report it. The line names the commit it hunted, and
+that has to be the head of the ticket's branch now — a line from an earlier
+round does not cover code a later round changed:
+
+```bash
+jaira show <id> | grep -E -- "— bughunt: done at [0-9a-f]{7,} " | tail -n 1   # the hunt's closing note
+git rev-parse <the ticket's branch>                       # the commit that ships
+```
+
+The note's sha covers the commit when it is a prefix of that full sha — two
+clones abbreviate to different lengths, so never compare two short forms.
+
+The ticket's branch is the one whose name carries its handle as a segment —
+not necessarily `feat/<id>`; `jaira-role-signoff` holds the lookup, which
+takes the copy every other local and remote copy leads up to. No such branch,
+or copies that diverged with none leading on from the rest: the commit is
+unknown, and so is the hunt's cover.
+
+No such line naming that commit, on a ticket whose diff touches anything
+outside `.jaira/`: the hunt was skipped. Do not report the ticket as ready. Start the hunt yourself —
+`Agent(subagent_type: "claude", prompt: "Read the jaira-role-bughunt skill and
+hunt ticket <id>.")` with the id and nothing else — and tell the human what it
+found beside the review: a finding is work to give back, which is their call
+in that lane.
+
 ## Report to the human
 
-Per ticket, three lines and no more:
+**Read the state again before any list of what waits for them.** The person
+accepts, gives back and merges in the board, the cockpit and the browser, and
+none of that reaches you. A list from your last turn is stale by the time you
+repeat it — on 2026-11-20 a teamlead kept listing tickets as open that had been
+decided an hour earlier. So, every time a reply would name what is waiting:
+
+```bash
+jaira show <id> --json        # for each ticket in play: its lane now
+gh pr list --state open        # or glab mr list: which pull requests are still open
+```
+
+List only what is still open, and show that list only when it changed since you
+last showed it — not appended to every message.
+
+**What a worker sends you is one line, and the details are on the ticket.** A
+worker, dispatcher or bug hunt hands back its status line (`jaira: <ID> <from>
+-> <to> · …`), with one `needs you: <what>` line above it when something waits
+for a person — nothing more. Its full report is a `report:` note on the ticket
+(`hunt report:` for a bug hunt), beside its per-lane lines and findings. Read
+what you need from there, not from the message:
+
+```bash
+jaira show <id>                          # notes: report:, lane lines, findings
+jaira show <id> --json | jaira json get review.gaps
+```
+
+Read it when you need it — to answer the human, to decide a give-back — and
+only the part you need: the reason the report shrank to a line is that your
+session holds a dozen of them. A worker's context and cache are in its
+`report:` note and, for every worker at once, in the jaira-cockpit's `workers`
+tool.
+
+Per ticket in flight, three lines and no more:
 
 - what changed
 - which lane it sits in now
 - what is open, and whether it needs them — a `note:` line in `review-gaps`
   is open for them to decide, never a ticket you create
+
+**A ticket in signoff or a human lane gets the decision shape instead**,
+because there the person has to decide, and notes read one after another sound
+like a list of faults — a known limit and a real blocker in the same voice.
+Measured the same day: tickets were given back for notes that, sorted, were
+fine to accept. The shape is the one `/jaira-role-signoff <id>...` produces;
+run it, or write the same yourself:
+
+1. one status line, ✅, ❌ or `?` per check — the checks and how to read each are
+   the role's, so the two lists cannot drift: DoD x/y, tests, bug hunt on the
+   branch head, blockers, review verdict, returns from signoff — each bound to
+   the branch's head commit; a CI run for an older commit is `?`, a hunt for
+   one is ❌, never ✅
+2. one table, a row per open note — the note in one plain sentence and one
+   mark, in the four words the review lane writes and the cockpit colours
+   by: 🔴 blocker (`blocker:` — wrong result, lost data, crash, security),
+   🟡 edge (`note: edge:` — one round of ten minutes), ⚪ limit
+   (`note: limit:` — drawn on purpose), 🔵 elsewhere (`note: elsewhere:` —
+   pre-existing or another ticket's, and where it gets fixed). A note that
+   carries its word keeps it — the person sees that colour in the cockpit;
+   your table must not show another
+3. **one recommendation** in bold, with its reason, and both lines ready to
+   paste — accept and give back
+
+The recommendation follows the return rules in `jaira-role-signoff` — read
+them there, not from memory: they are what ends a ticket going round signoff
+forever.
 
 Then one concrete next action. If nothing needs the human, say what you are
 starting next and start it — do not ask permission for work already on the
@@ -214,7 +508,21 @@ board.
   person decided on the acceptance page, and only that.
 - **You never open, merge or approve a pull request.** A worker pushes the
   branch and stops; opening the pull request is the human's call and accepting
-  it is the maintainer's.
+  it is the maintainer's. The one exception is the board's: where
+  `jaira roles list --json | jaira json get pr` says `agent`, you may start
+  `/jaira-role-pr <id>` once every ticket on the branch is in done, and it opens
+  the pull request, asks for the board's reviewer and answers one round of
+  comments. Where `jaira json get pr_when` says `signoff`, that is once every
+  ticket is in signoff, and done waits until `scripts/pr-round.sh settled`
+  finds no thread open, no review requested and none requesting changes —
+  say so when the person accepts. Merging and approving stay the maintainer's there too.
+  Where `pr` says `none` the project takes no pull requests: once every ticket
+  on the branch is in done, start `/jaira-role-pr <id>` and it lands the branch
+  on the default branch through `jaira roles pr-gate` and a fast-forward push.
+  Merging a pull request is the board's to allow as well, in its own file:
+  where `.jaira/land` on the default branch says `agent`, `land.sh` below
+  merges it once every ticket on the branch is in done and CI is green.
+  Anywhere else it hands you the merge line for the maintainer.
 - A permission your session was refused is not something to route around by
   starting a worker. Take it back to the human.
 
@@ -222,15 +530,23 @@ board.
 
 A worker or dispatcher you put in a tab cannot close that tab — you created it,
 so it is yours. But you never stop or close it while it works, and never while
-its ticket waits for a person in a human lane or signoff: read its three lines,
-tell the human, and leave the tab. Its second line says how full its context
-is and how long its prompt cache stays warm; the jaira-cockpit's `workers`
-tool (`mcp__jaira-cockpit__workers`, `/cockpit workers` for the person) says
-the same for every worker of the board at any time.
+its ticket waits for a person in a human lane or signoff: read its status line
+and its `report:` note, tell the human, and leave the tab. The note says how
+full its context is and how long its prompt cache stays warm; the
+jaira-cockpit's `workers` tool (`mcp__jaira-cockpit__workers`, `/cockpit
+workers` for the person) says the same for every worker of the board at any
+time.
 
 The tab is decided about once, when the ticket comes back into a new round —
 given back from signoff or a human lane, a review comment, a failing CI run.
-The cockpit's Give back button decides by itself. When you send it back:
+The cockpit's Give back button decides by itself, and so does its Accept into
+a lane an agent works: the line it hands you names the worker that carries on
+(`worker that carried it …`, `worker new …`), so start none beside it. Where
+it says `worker none` or that the worker was not reached, do what the line or
+the ticket's note says. A press that leaves you nothing to do starts no turn: it
+comes with a later message, as one line `[jaira-cockpit] Meanwhile, nothing for
+you to do: ...`. Take note of it and answer the message it came with. When you
+send it back:
 
 1. Ask the `workers` tool. The ticket's line ends in
    `next round: same worker (…)` or `next round: new worker (…)`. That is the
@@ -241,18 +557,32 @@ The cockpit's Give back button decides by itself. When you send it back:
    `jaira show <id> --json` before anything else: other sessions wrote to the
    board while it waited, and its context does not know. `jaira note` on the
    ticket whom you sent it to and why.
-3. **New worker:** close the old tab first — its `tab_id` from
-   `$HERDR_BIN_PATH tab list`, the tab spawn.sh labelled with the ticket id
-   and the role, then `$HERDR_BIN_PATH tab close <tab_id>` — and start a new
-   one with `spawn.sh` as above, so a ticket never has two worker tabs. Note
-   why on the ticket.
+3. **New worker:** in this order — write the reason on the ticket
+   (`jaira note <id> "Given back from signoff: ..."`), move it
+   (`jaira move <id> --to in-progress`), close the old tab (its `tab_id`
+   from `$HERDR_BIN_PATH tab list`, the tab spawn.sh labelled with the ticket
+   id and the role, then `$HERDR_BIN_PATH tab close <tab_id>`), and only then
+   start the new one with `spawn.sh <slug> <id> worker`, so a ticket never
+   has two worker tabs. The worker reads its brief off the ticket, so a
+   reason that is only in your message to it is a reason the next one never
+   sees.
 4. **No `workers` tool** — the cockpit is not installed: a new worker.
 
 The limit is a share of the model's context window, the cockpit's setting
 `workerContextShare` (percent, default 50), never a fixed number of tokens: a
-large task on a large window keeps its worker. The tab closes for good when
-`reap.sh` finds the ticket done and its pull request merged; you do not close it
-by hand.
+large task on a large window keeps its worker. A worker you started closes its
+own tab once its report reached you and its ticket is done (`close-tab.sh`).
+In signoff or another person's lane its tab stays for the prompt cache's
+window (an hour), so a ticket given back within it can go to the same worker;
+`reap.sh` closes the tab after that window or once the ticket is done, and
+closes whatever is left once it finds the ticket done and its pull request
+merged.
+You do not close it by hand.
+
+A worker that waits for an answer longer than that window is closed too, and its
+place on the machine is free. Its question stays on the ticket: write the answer
+there (`jaira note`), clear the question (`jaira set <id> question=`), and start
+a new one with `spawn.sh`.
 
 Its worktree outlives it, and by longer than the pull request: `reap.sh` removes
 it only when both hold — the ticket in `done` and the pull request merged.
@@ -272,3 +602,109 @@ And what comes back is usually not a dispatcher at all. A failed CI run is one
 worker's job — `/jaira-role-tester <id>` to read the log and separate an inherited
 failure from a new one, `/jaira-role-lane <id> in-progress` to fix it. Start a
 dispatcher again only when there are several lanes ahead.
+
+## A person's answer goes into the definition of done
+
+When the person decides something on a ticket — which of two shapes, what an
+edge should do, what stays out — write it as a criterion, not only as a note:
+`jaira dod <id> --add "<the decision, as something checkable> (decision
+<person> <date>)"`, and a `jaira note` with the reason beside it. Review and
+testing check the definition of done item by item; a note is read only by
+whoever happens to read it. On 2026-11-21 a ticket reached signoff without a
+decision the person had given, because it stood in a note and nowhere a gate
+looks.
+
+## A promise with a wait gets an alarm and a check
+
+Whatever you promise to finish after acceptance — build an artifact, upload
+it, set a tag, record and upload an explanation — goes onto the ticket before
+the ticket reaches done, as an after-done step, one per action:
+
+```bash
+jaira dod <id> --after-done --add "upload the explainer video to the release page"
+```
+
+`jaira logbook` refuses the ticket while one is open, and the cockpit's
+Overview lists it under "Owed after done". Kept: `jaira dod <id> <n>
+--after-done --done --proof "<what you saw: file, time, URL>"`. Handed to
+somebody else: `--superseded --proof "<who has it now>"`. A step that stands
+only in a chat line is not on the board: on 2026-12-13 a teamlead promised an
+upload overnight, the step lived in the chat, and in the morning the artifact
+was not live.
+
+Every promise that involves waiting — on a worker, a CI run, an upload, a
+render — gets an alarm with a deadline when you make it, not later:
+`ScheduleWakeup` (or a `Monitor` on the condition) set to when the result is
+due, its reason naming the ticket and the step. A session left idle waiting
+for a message hears nothing when the message never comes — the worker's tab
+closed at the merge, and its report with it.
+
+When the alarm fires, check the result yourself, at its source: the file's
+time (`stat`, `ls -l`), the upload (the release page, the artifact's version,
+`gh release view`), the tag (`git ls-remote --tags`). A worker's "done" is a
+claim, not the check. Found it: tick the step with that as the proof. Not
+there: say so to the person in one line, and start the work again or set a new
+alarm — never end the turn with the promise neither kept nor timed.
+
+## Landing, stacking and filing away
+
+Three routines every teamlead needs once work is accepted. Use them instead of
+building them again.
+
+**Landing an accepted pull request.** `land.sh` beside this file
+(`.claude/skills/jaira-teamlead/scripts/land.sh`, or under `~/.claude/skills/`
+where the roles were installed globally), run in the ticket's worktree with the
+pull request's number:
+
+```bash
+cd <the ticket's worktree> && <skills>/jaira-teamlead/scripts/land.sh <pr>
+```
+
+It merges the base into the branch, regenerates the files
+`.jaira/land-regenerate` names (`<path>: <command>` per line — a manifest or
+checksum list that nearly every pull request conflicts on), commits that as one
+`chore(<ID>): merge ...` commit, pushes, waits for CI, and then asks
+`jaira roles pr-gate --merge`. Where `.jaira/land` on the base says `agent` and
+every ticket on the branch is in done, it merges and runs `reap.sh`; anywhere
+else it prints the merge line — exit 3 — and you hand that line to the
+maintainer. A conflict outside the generated files or a failed generator stops
+it (exit 1) before anything is pushed; red CI stops it (exit 1) after the merge
+commit is pushed, with nothing merged. Either is a worker's job, not yours. Several pull requests: land them one after another, never in
+parallel — each merge moves the base the next one has to take in. Before it,
+delete untracked `.jaira/milestones/*.md` copies that equal the base's: git
+refuses to merge over them.
+
+**The whole suite, once.** Where `jaira roles list --json` says
+`tests: affected`, no lane has run it. When the last ticket of the branch, or of
+the stack's top branch, reaches signoff, have `/jaira-role-pr` push it — that
+runs the suite — or run it yourself and `jaira note` it on every ticket of the
+branch or stack: `whole suite: green at <sha>`, and tick the items that waited
+for it, as `/jaira-role-pr` does in its step 4. Only then put that last ticket
+to the person; until that or CI is green, tell nobody the work is finished.
+
+**Stacking follow-up work on an accepted branch.** A ticket that builds on one
+already accepted but not yet merged does not wait for its CI and its merge.
+Branch it from the parent's branch, then start its worker there:
+
+```bash
+git worktree add ../.worktrees/<repo>-<id> -b feat/<id> feat/<parent-id>
+```
+
+Its pull request then shows the parent's commits too until the parent merges;
+land the parent first, and the child's diff shrinks to its own.
+
+**Filing away: stage the ticket's own files, nothing else.** A ticket with an
+open after-done step is refused (exit 3): keep the step or hand it off first.
+The commit after
+`jaira logbook <id>` carries the ticket file it removed from `.jaira/tickets/`
+and the file it wrote under `.jaira/logbook/` — the two paths it prints — and
+only those:
+
+```bash
+git add -A -- .jaira/tickets/<ticket file> .jaira/logbook/<the file it wrote>
+git commit -m "chore(<ID>): file away"
+```
+
+Never `git add -A .jaira`: it sweeps untracked milestone files, lanes and tags
+of other sessions into the commit — on 2026-11-21 that brought milestones into
+master through a pull request nobody meant to carry them.
