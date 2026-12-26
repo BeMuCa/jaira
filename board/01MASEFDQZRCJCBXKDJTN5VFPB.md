@@ -1,0 +1,47 @@
+---
+id: 01MASEFDQZRCJCBXKDJTN5VFPB
+title: "jaira web: am Handy zwischen Wischen und Akkordeon umschalten"
+status: backlog
+ready: false
+creator: Sascha
+goal: "Am grossen iPhone sieht man auf Wunsch alle Lanes untereinander und klappt auf, was man braucht."
+context: |-
+  Heute zeigt die Seite Board am Handy eine Lane auf einmal, seitlich zu wischen (V9S8RN).
+  Wunsch: Alex am 26.12.2026, nachdem er sie auf einem grossen iPhone angesehen hat: ueber dem Board ein Umschalter auf eine Liste als Akkordeon.
+  Entwurf dafuer: phone-B aus V9S8RN, die Variante mit untereinander stehenden Lanes. Wischen bleibt die Vorgabe.
+definition-of-done: "Am Handy steht ueber dem Board ein Umschalter: Wischen oder alle Lanes untereinander zum Auf- und Zuklappen; Test (decision Alex 2026-12-26)"
+tags:
+  - web
+blocked-by:
+  - 01M6H72R30DJETQF6HNJV9S8RN
+related: []
+follows: 01M6H72R30DJETQF6HNJV9S8RN
+commits: []
+created-at: 2026-12-26T15:10:59Z
+updated-at: 2026-12-26T15:57:58Z
+assignee: Sascha
+updated-by: Sascha
+claimed-by: NVV6MG-1148788
+claimed-at: 2026-12-26T15:57:58Z
+---
+
+# jaira web: am Handy zwischen Wischen und Akkordeon umschalten
+
+## Definition of Done
+
+- [ ] Am Handy steht ueber dem Board ein Umschalter: Wischen oder alle Lanes untereinander zum Auf- und Zuklappen; Test (decision Alex 2026-12-26)
+- [ ] Die Wahl und die offenen Lanes bleiben nach dem Neuladen; Suche und Filter gelten in beiden Ansichten; Test
+- [ ] Bei 390 und 430 px ohne seitliches Scrollen, hell und dunkel, mit Screenshots geprueft
+- [ ] Release-Notiz unter core/release/notes/<ID>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+

@@ -1,7 +1,7 @@
 ---
 id: 01M8N2J01TWTRC731TWMDGGQ8Q
 title: "z macht leere Lanes nicht schmal, obwohl das Board leere Lanes hat"
-status: signoff
+status: done
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-30T01:54:19Z
-updated-at: 2026-11-30T02:11:49Z
+updated-at: 2026-12-26T15:56:24Z
 updated-by: Berk
 claimed-by: worker-dggq8q
 claimed-at: 2026-11-30T01:56:10Z
@@ -76,3 +76,4 @@ review-check: |-
 - **2026-11-30 02:01 · Berk** — bughunt: done at 5567f1207 - 1 finding (1 change, 0 pre-existing) in 1 module (internal/tui/keylayout.go, callers model.go/layer.go/edit.go/home.go read), first hunt, run by the worker itself after its passes (brief forbade subagents), so not a reader without the ticket; concurrency n/a (pure function), error paths n/a, input: shift/caps, Latin-1 letters, Cyrillic, punctuation checked, permissions n/a
 - **2026-11-30 02:01 · Berk** — report: Latin letters are the command as typed (keylayout.go:106), QWERTZ z/y no longer swapped | review, not run (brief: stop at review) | review lane needs a fresh agent; DoD 5 for Berk on his keyboard
 - **2026-11-30 02:11 · Berk** — review: done at 5567f1207
+- **2026-12-26 15:56 · Berk** — 26.12: berkc accept im Chat (Interview). Offener DoD 'seen by a person' / DoD 3 (4BN68F, am 29.11. gestrichen) per Abnahme erledigt.

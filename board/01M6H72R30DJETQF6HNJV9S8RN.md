@@ -1,7 +1,7 @@
 ---
 id: 01M6H72R30DJETQF6HNJV9S8RN
 title: "jaira web bekommt eine Tab-Leiste; Tab 'Alle Tickets' zeigt jedes offene Ticket in der Spalte seiner Lane"
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -19,9 +19,16 @@ tags:
 blocked-by: []
 related: []
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
-commits: []
+commits:
+  - 12208876474c96466e487a8b75403c8235a2aae7
+  - 3b7fb54c9aeaa0176f8bf3860714fe77cb936fc3
+  - ad026b180fa0e3300642139207181f5b850c1bc1
+  - 8356e1053e15c47a2e062257191ab4d30fa49ed5
+  - 33f8dfd62aba9da91e14c8bc4e8deb41aaadbac4
+  - f07d987df28753410139082dc997e4182eaf10df
+  - 52417bb8794490f58fae06a2d0e8cab1288dd412
 created-at: 2026-11-03T17:25:01Z
-updated-at: 2026-12-26T13:34:20Z
+updated-at: 2026-12-26T15:14:01Z
 updated-by: Sascha
 claimed-by: NVV6MG-1896218
 claimed-at: 2026-12-26T13:24:46Z
@@ -31,10 +38,10 @@ outcome-why: "a ticket inside an epic was only seen there, and there was no plac
 outcome-resolves: "DoD 1-8, proofs on the items; 9 is a person's. Checked: concurrency (reads only, under the source's lock; the load started last writes the page), error paths (failed load says so, 'Loading' until the first answer), unusual input (unknown lane, two files, long names, 255 tickets), permissions (GET only, behind the same host guard)"
 executed-by: opus-5-6 medium
 review-summary: "The page 'Epics' of jaira web is now 'Board' with two tabs. 'All tickets' is new: a read-only board with one column per lane, filled by a new address GET /api/tickets that returns every open ticket once, whether it is in an epic or not. Each ticket is judged finished by the lanes of its own board, lanes the board does not have come last, and files that cannot be read or lie there twice are named above the lanes. 'Epics' is the old page. The tab stands in the address (#tickets, #epics), and both tabs share one filter. On a phone one lane fills the screen, with a row of lanes and counts to jump, and the filters fold behind a button. Beside the page, jaira epic and jaira links now count a ticket that lies in two files once, by the newest state the listing gives. Full review at f07d987df; the web, epic and links tests, the 137 page tests and a browser run with 135 tickets at 390 and 1440 px passed, and the built page matches its source."
-round: 5
-back-from: testing
-back-by: lane
-back-count: "0"
+round: 6
+back-from: signoff
+back-by: person
+back-count: 1
 review-gaps: |-
   note: limit: a ticket in two files whose ref is newer than only one of them is shown in the state of the ref, not of the newer file; DoD 6 leaves that to YYHT0B
   note: elsewhere: J7XP5R - the tab Epics judges tickets of other boards by the lanes of today's board and does not name unreadable files, there before this change
@@ -62,7 +69,7 @@ review-check: |-
   11. Scroll that lane to its end. The last card stands whole above the bar at the bottom.
   12. If 9, 10 and 11 are right, tick item 9 of the definition of done.
   13. Stop the page with Ctrl-C and delete ~/jaira-v9s8rn .
-given-back: 0 before round 5
+given-back: 1 before round 6
 ---
 
 # jaira web bekommt eine Tab-Leiste; Tab 'Alle Tickets' zeigt jedes offene Ticket in der Spalte seiner Lane
@@ -85,7 +92,10 @@ given-back: 0 before round 5
   proof: core/web/ui/src/widgets/frame/model/pages.ts (PAGES), core/web/ui/src/pages/review/model/tab.ts (TABS); ~/.claude/acceptance/jaira/feat-v9s8rn/tickets-desktop-light.png
 - [x] Am Handy steht eine Lane auf einmal, seitlich zu wischen, oben eine Reihe Lanes mit Zahl zum Springen, wie im Entwurf phone-A (decision Alex 2026-12-26)
   proof: core/web/ui/src/widgets/board/ui/Board.svelte (nav Lanes, snap-x); ~/.claude/acceptance/jaira/feat-v9s8rn/tickets-phone-light.png; browser run: jump to four lanes, swipe moves the strip
-- [ ] seen by a person: on the iPhone, Board > All tickets: a swipe stops at the next lane, a lane scrolls up and down on its own, and the bar at the bottom covers no card
+- [x] seen by a person: on the iPhone, Board > All tickets: a swipe stops at the next lane, a lane scrolls up and down on its own, and the bar at the bottom covers no card
+  proof: Alex hat das Board am 2026-12-26 auf seinem iPhone angesehen und die Abnahme erteilt ('А так тикет можешь принять'); einzelne Schritte nannte er nicht
+- [-] Am Handy steht ueber dem Board ein Umschalter: eine Lane auf einmal zum Wischen oder alle Lanes untereinander zum Auf- und Zuklappen (Akkordeon), wie im Entwurf phone-B; die Wahl bleibt nach dem Neuladen, Suche und Filter gelten in beiden; Test (decision Alex 2026-12-26)
+  proof: eigenes Ticket N5VFPB
 
 ## Options
 
@@ -165,3 +175,5 @@ Decided meanwhile, object if wrong: '/' stays Epics so old links hold, the new t
 - **2026-12-26 13:31 · Sascha** — bughunt: done at f07d987df - 0 findings (0 change, 0 pre-existing) in 3 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/tags README.md core/release/notes/V9S8RN.md core/web/ui/dist/assets/index-BK4DXFcX.css core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/assets/index-DNa7X2Hm.js core/web/ui/dist/assets/index-Dqkp7YsP.js core/web/ui/dist/assets/index-vQoMF1Do.js core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/entities/lane/ui/LaneBadge.svelte core/web/ui/src/entities/ticket/api/tickets.ts core/web/ui/src/entities/ticket/index.ts core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/features/filter-tickets/index.ts core/web/ui/src/features/filter-tickets/model/filter.test.ts core/web/ui/src/features/filter-tickets/model/filter.ts core/web/ui/src/features/filter-tickets/ui/FilterBar.svelte core/web/ui/src/pages/review/model/tab.test.ts core/web/ui/src/pages/review/model/tab.ts core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/widgets/board/index.ts core/web/ui/src/widgets/board/model/columns.test.ts core/web/ui/src/widgets/board/model/columns.ts core/web/ui/src/widgets/board/ui/Board.svelte core/web/ui/src/widgets/frame/model/pages.test.ts core/web/ui/src/widgets/frame/model/pages.ts core/web/ui/src/widgets/frame/ui/Frame.svelte core/web/web.go core/web/web_test.go docs/COMMANDS.md docs/PHONE.md internal/cli/links.go internal/cli/web.go internal/cli/web_source.go internal/cli/web_test.go
 - **2026-12-26 13:31 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-26 13:34 · Sascha** — report: jaira web has the page Board with the tabs All tickets (new, every open ticket by lane) and Epics; review accepts it at f07d987df, branch pushed to origin, no PR | signoff, context 360k of 1000k, cache warm 60 min after the last answer | open for a person: DoD 9 (iPhone swipe, steps in review-check); the acceptance page is built in ~/.claude/acceptance/jaira/feat-v9s8rn/page.html but not published, as this session may not attach files from that folder (/add-dir ~/.claude/acceptance in this tab allows it); a build to try lies beside it as jaira-v9s8rn; whole suite: not run yet; npm ci was not run, the dist was rebuilt without a diff; follow-ups J7XP5R and YYHT0B
+- **2026-12-26 15:10 · Sascha** — Given back from signoff: Alex 2026-12-26 hat das Board am grossen iPhone angesehen und will dort zusaetzlich zwischen Wischen und Akkordeon umschalten koennen. Wischen bleibt die Vorgabe. Kein Befund zum Uebrigen genannt; der iPhone-Punkt bleibt offen.
+- **2026-12-26 15:11 · Sascha** — Accepted from signoff: Alex 2026-12-26, im Chat an den Teamlead. Die Rueckgabe von eben ist damit hinfaellig, der Umschalter ist N5VFPB.
