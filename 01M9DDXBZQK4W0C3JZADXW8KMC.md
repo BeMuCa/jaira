@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:19:59Z
+updated-at: 2026-12-26T17:20:05Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -37,7 +37,8 @@ executed-by: opus-5-6 medium
   proof: internal/cli/name.go askName/forAgent; TestWhoIsNotAsked
 - [x] Die Antwort landet als Alias in refs/jaira/people; eine lokale, nicht eingecheckte Einstellung merkt sich, dass gefragt wurde, auch bei Ablehnung
   proof: core/people Claim, core/identity/name.go SetMachineName; TestANoIsRemembered, TestTheNameIsAskedOncePerComputerAndHoldsEverywhere
-- [ ] Ein Befehl setzt den eigenen Namen ohne Kenntnis der git-Identitaet (z. B. 'jaira whoami --set <name>')
+- [x] Ein Befehl setzt den eigenen Namen ohne Kenntnis der git-Identitaet (z. B. 'jaira whoami --set <name>')
+  proof: jaira whoami --set: internal/cli/name.go setOwnName; TestSettingTheNameNeedsNoRemote
 - [ ] jaira web fragt einen Nutzer ohne Namen dasselbe
 - [ ] Entschieden und notiert: alte Tickets werden umgeschrieben oder nur ueber den Alias unter dem neuen Namen gelesen
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
