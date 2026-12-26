@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:24Z
-updated-at: 2026-12-26T16:45:54Z
+updated-at: 2026-12-26T16:45:57Z
 updated-by: Sascha
 claimed-by: NVV6MG-1845159
 claimed-at: 2026-12-26T16:23:04Z
@@ -96,3 +96,19 @@ Nur Refs leisten: ein Stand fuer alle Worktrees, kein 'pull it', keine Merge-Kon
 Verloren ginge bei nur Refs: Ticket im PR, Lesbarkeit auf GitHub, das Archiv (Refs gelandeter Tickets loescht jaira snapshot), Bearbeiten im Editor, und git clone holt die Refs nicht mit.
 Empfehlung: Weg B in der Fassung vom 26.12. Geschrieben wird nur auf den Ref, die Datei ist ein Abzug. Das Archiv bleibt Datei. Fuer den lokalen Stand die Refs vertauscht, siehe Versuch T3.
 Hinweis zur CI: 'Datei gleich Ref' wird fast immer rot, denn der Ref laeuft nach dem Commit weiter (Notizen, Lanes). Pruefen laesst sich, ob die Datei ein Stand ist, den der Ref einmal hatte; das kann gitref.Had schon. Eine von Hand geaenderte Datei faellt damit auf, eine nur aeltere nicht.
+- **2026-12-26 16:45 · Sascha** — Vorschlag Folge-Tickets, neu geschnitten. NICHT angelegt, wartet auf das Ja der Person; Berks Zustimmung zu Weg B fehlt noch.
+Reihenfolge: T3 -> T4 -> T5 -> T6; T1, T2 und T7 haengen nicht aneinander, T1 und T7 kommen nach T3 bzw. T4.
+T3 Ein Schreibvorgang ist lokal sofort sichtbar, auch ohne Netz. Sofortiger Stand auf refs/jaira-local/tickets/<ID>, refs/jaira/tickets/<ID> bleibt der bestaetigte. Lease = Stand, auf dem die Aenderung aufbaut; auseinandergelaufen heisst zusammenfuehren. Loest die Outbox pro Arbeitsordner fuer Tickets ab. DoD: Move im Worktree ohne Netz steht im Haupt-Board; Test mit einem alten Build auf demselben Klon verliert nichts; Aufraeumen, wenn der bestaetigte Ref verschwindet.
+T4 Schreibbefehle brauchen keine Datei mehr: note, move, dod, set, claim schreiben auf den Ref; 'pull it' und 'behind ref' verschwinden. Nach T3. Loest 1K3RA8 und EZ3V6D ab. Ein Board ohne git oder ohne Remote schreibt weiter Dateien (Vorschlag zu F1).
+T5 Die Datei ist ein Abzug: jaira schreibt sie beim Commit aus dem Ref, logbook und archive ebenso; die CI prueft, dass sie ein Stand des Refs ist. Dazu der Text in CLAUDE.md (Storage-Satz, F2) und die Rollen. Nach T4. Loest DPSFGE und JDFAGN ab. Deckt PR-Ansicht und Lesbarkeit auf GitHub ab. Zu planen: git-Hook oder jaira-Befehl beim Commit; PRs aus Forks.
+T6 'jaira update' hebt vorhandene Ticket-Dateien verlustfrei auf den Ref. Ist die Datei neuer oder anders als der Ref: zusammenfuehren, nie ueberschreiben, Kopie behalten. Muss zusammen mit T5 ausgeliefert werden.
+T7 'jaira edit <id>' oeffnet den Ref-Stand im Editor und schreibt ihn zurueck. Ersatz fuer das Bearbeiten von Hand (F3). Nach T4.
+T1 Das Board merkt Ref-Aenderungen per Ereignis: .git (packed-refs) und die Ref-Ordner beobachten, auch refs/jaira-local, bei CREATE neu anmelden, dazu ein langsamer Tick von 30 s (F4). Nach T3.
+T2 gibt es schon: FWEF0J, mit der Vorgabe RepoStateDir statt Ref. Kein neues Ticket.
+Also 6 neue Tickets (T1, T3, T4, T5, T6, T7). KI-Nachrichten ueber Refs sind hier nicht dabei, dafuer gibt es AHVD53 und SA3BER.
+
+Frage: Sollen die Folge-Tickets so angelegt werden?
+1. Ja, alle 6 jetzt anlegen, gebaut wird erst nach Berks Ja (Recommended) - nichts geht verloren, nichts wird voreilig gebaut
+2. Erst Berk fragen, dann anlegen - spart Umschreiben, falls Berk Weg B ablehnt; das Ticket bleibt so lange offen
+3. Nur T3 anlegen - kleinster Schritt, der Rest bleibt als Notiz hier
+4. Anders schneiden - dann bitte sagen, was
