@@ -19,7 +19,7 @@ related:
   - 01MAMQKDEG6BDEZHVEKFCHNDPH
 commits: []
 created-at: 2026-12-26T16:42:58Z
-updated-at: 2026-12-26T17:37:23Z
+updated-at: 2026-12-26T17:37:26Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3655125
@@ -83,3 +83,4 @@ core/web/phone.go:18 errPhoneOnly sagt 'decides about tickets', der Pfad schreib
 - **2026-12-26 17:37 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:37 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:37 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:37 · Sascha** — waiting: bug hunt round 2 (subagent) since 17:37
