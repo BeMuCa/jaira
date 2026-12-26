@@ -18,7 +18,7 @@ related: []
 follows: 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-26T15:10:59Z
-updated-at: 2026-12-26T16:16:48Z
+updated-at: 2026-12-26T16:22:06Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1148788
@@ -27,14 +27,24 @@ outcome-what: "jaira web, Board > All tickets on a phone: a switch 'Swipe | List
 outcome-why: On a large iPhone one lane at a time hides the rest; Alex asked for a list of all lanes beside the swiping
 outcome-resolves: "DoD 1-5: switch, kept state, filter in both views, 390 and 430 px light and dark, release note, edges of the storage. DoD 6 is for the person at the iPhone"
 executed-by: opus-5-6 medium
-review-summary: none
-review-gaps: "none removed; the round's fix replaced one writer of both keys by one per key, nothing is orphaned"
+review-summary: "On a phone, Board > All tickets has a switch 'Swipe | List' above the lanes. Swipe is the default and works as before. List shows every lane with tickets as a row with its name and count, one below the other; a tap unfolds it, the next folds it. The browser remembers the choice for all projects and the unfolded lanes per project, so a reload brings both back. A search or filter unfolds every lane with a match and starts anew when it changes; without it the lanes are as the person left them. A wide screen keeps its columns. If the browser refuses its storage, the page starts with Swipe and still works. Full review, tried on the built binary in a 390 px browser"
+review-gaps: |-
+  note: edge: fix-now: two tabs of one project overwrite each other's unfolded lanes: Board.svelte fold() writes the list read when the tab opened. Seen: tab A unfolds todo, tab B unfolds ideas, reload A, todo is folded. Fix: read the kept list again before writing and change only the tapped lane in it, as shown in this tab (keep the tab's own list where storage is refused); a test in view.test.ts with two tabs on one storage
+  note: limit: where the browser refuses its storage, a search without a match also leads back to Swipe with all lanes folded; the comment in view.ts says so
+  note: elsewhere: CLAUDE.md and AGENTS.md lie changed and uncommitted in the worktree, their jaira block rewritten by the older installed jaira; not in the diff, and must stay out of every commit
 test-verdict: "pass: affected tests green on this tree (internal/cli web and docs, core/web, release, wintrap, role; npm 148), whole suite: not run yet; DoD 1-5 verified in the tree and in a browser at 390 and 430 px, light and dark, and 1440 px, with 300 tickets, a changed search unfolds again; refused storage, rubbish and a lane gone from the board do no harm; two tabs: last tap on a lane wins, only the open lanes are at stake. DoD 6 (iPhone) left for the person"
 hunt-verdict: "pass: bughunt done at a257db821, no blocker; 1 change noted for the person (two tabs: last tap wins), the other is the uncommitted AGENTS.md and CLAUDE.md, written by the installed jaira and kept out of the commits"
 round: 2
 back-from: testing
 back-by: lane
 back-count: 1
+review-verdict: "accept: DoD 1-5 hold in the code and in the browser, no blocker; one small edge goes back once to be closed; DoD 6 waits for a person at the iPhone; the whole test suite has not run yet"
+review-round: 2
+review-check: "1. cd ~/projects/.worktrees/jaira-n5vfpb && go run ./cmd/jaira web --no-open --port 7421 --allow-host \"$(tailscale status --json | jaira json get Self.DNSName | sed 's/\\.$//')\"  2. on the iPhone open https://<your Tailscale name>:8443/#tickets: above the lanes stand Swipe and List, Swipe is chosen and one lane fills the screen  3. tap List: all lanes with tickets stand below each other, folded, each with its count  4. tap two lanes, then reload the page: List and both lanes are still open  5. scroll to the very end: the bar at the bottom covers no card  6. type a word into the search: only lanes with a match are left, all unfolded; clear it and your two lanes are open as before"
+review-verdict-gaps: |-
+  note: edge: fix-now: two tabs of one project overwrite each other's unfolded lanes: Board.svelte fold() writes the list read when the tab opened. Seen: tab A unfolds todo, tab B unfolds ideas, reload A, todo is folded. Fix: read the kept list again before writing and change only the tapped lane in it, as shown in this tab (keep the tab's own list where storage is refused); a test in view.test.ts with two tabs on one storage
+  note: limit: where the browser refuses its storage, a search without a match also leads back to Swipe with all lanes folded; the comment in view.ts says so
+  note: elsewhere: CLAUDE.md and AGENTS.md lie changed and uncommitted in the worktree, their jaira block rewritten by the older installed jaira; not in the diff, and must stay out of every commit
 ---
 
 # jaira web: am Handy zwischen Wischen und Akkordeon umschalten
