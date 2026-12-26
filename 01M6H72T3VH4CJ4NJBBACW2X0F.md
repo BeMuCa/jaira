@@ -23,7 +23,7 @@ related:
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
 commits: []
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T13:45:42Z
+updated-at: 2026-12-26T13:45:46Z
 updated-by: Sascha
 claimed-by: NVV6MG-2356841
 claimed-at: 2026-12-26T13:36:14Z
@@ -51,7 +51,7 @@ claimed-at: 2026-12-26T13:36:14Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 - [x] createTicket and the field change of 'jaira set' become functions the page can call; CLI output unchanged
-- [ ] refsync: Rewrite, a change to a ticket that is only on its ref; gitref: a denied push is not 'offline'
+- [x] refsync: Rewrite, a change to a ticket that is only on its ref; gitref: a denied push is not 'offline'
 - [ ] core/web: GET /api/form, POST /api/tickets, PATCH assignee; internal/cli source; tests
 - [ ] UI: tab New ticket, assignee choice in the opened ticket
 - [ ] help, COMMANDS.md, README, PHONE.md, release note, dist
