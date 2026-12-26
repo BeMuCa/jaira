@@ -23,7 +23,7 @@ commits:
   - 37e760ff8e957e2508de50b13a6af92390f5acfb
   - 1cbe3e3c907f4d8622d2d186632af4533b16bce5
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:33:48Z
+updated-at: 2026-12-26T17:33:50Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
 claimed-at: 2026-12-26T16:55:05Z
@@ -32,7 +32,7 @@ outcome-what: "jaira, jaira board, jaira init und jaira web fragen einmal pro Re
 outcome-why: "Bisher war der Name git user.name, bis jemand von Hand einen Alias eintrug."
 outcome-resolves: "Alle Punkte ausser den zwei 'seen by a person'. Runde 3: ein git-Name mit Komma, Doppelpunkt oder unsichtbaren Zeichen steht bereinigt als Alias in der Liste und wird so wiedergefunden; Verbinder-Zeichen erlaubt; whoami nennt keinen Befehl mehr, der abgelehnt wuerde."
 review-summary: none
-review-gaps: "none removed in round 2"
+review-gaps: "none removed in round 3"
 test-verdict: "fail: see hunt"
 hunt-verdict: "fail: a git name the people file cannot hold loses the chosen name once it is published"
 round: 3
