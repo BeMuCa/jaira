@@ -21,7 +21,7 @@ related:
   - 01M5MNWDKYJGC78B3EKMX2TGXG
 commits: []
 created-at: 2026-12-26T12:35:37Z
-updated-at: 2026-12-26T14:48:02Z
+updated-at: 2026-12-26T14:48:36Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1772446
@@ -31,6 +31,7 @@ question: ""
 outcome-what: "New command 'jaira worker' with start, ls, logs, stop. start runs the spawn.sh in the binary; spawn.sh, run-lane.sh, close-tab.sh and reap.sh also handle a background session of Claude Code through the new adapter claude-bg.sh."
 outcome-why: "Without Herdr a worker had no window of its own, and only Herdr knew who runs where."
 outcome-resolves: "One command starts a worker in Herdr or as claude --bg with the same worktree, branch, role, model and parent; ls says how each is doing, logs shows its last lines, stop ends only what jaira started. Trust and permission dialogs are only reported. A real worker carried 6X5G3V to signoff without Herdr."
+review-summary: "internal/cli/workers.go start: a second 'jaira worker start' for a ticket whose worker still runs puts two writers into one worktree - look at the records first and refuse, naming the running one | spawn.sh claude-bg branch: a record that cannot be written ends the script while the session runs on, unlisted and unstoppable - say its id and how to stop it"
 ---
 
 # jaira startet, listet und stoppt Worker selbst; Herdr oder claude --bg ist nur der Starter
