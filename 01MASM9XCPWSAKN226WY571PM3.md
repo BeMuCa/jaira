@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:41:59Z
+updated-at: 2026-12-26T17:45:14Z
 updated-by: Berk
 claimed-by: GFSJHW-1614456
 claimed-at: 2026-12-26T17:29:10Z
@@ -130,3 +130,4 @@ given-back: 0 before round 3
 - **2026-12-26 17:39 · Berk** — worked: testing on opus-5-6 low (by jaira move)
 - **2026-12-26 17:41 · Berk** — review: done at a9b66e3f3
 - **2026-12-26 17:41 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:45 · Berk** — report: head counts Notifications and Chat apart, counts drop once looked at, list in sections by kind | signoff, context unknown | open: item 8 (seen by a person, steps in review-check), whole suite not run yet, pre-existing index cursor
