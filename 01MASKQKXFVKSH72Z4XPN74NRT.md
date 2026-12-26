@@ -17,11 +17,11 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:42:24Z
+updated-at: 2026-12-26T17:48:27Z
 assignee: Sascha
 updated-by: Sascha
-claimed-by: NVV6MG-3215563
-claimed-at: 2026-12-26T16:57:59Z
+claimed-by: NVV6MG-1081171
+claimed-at: 2026-12-26T17:48:27Z
 outcome-what: "Every text put into a ticket is stored with LF; entries old jaira wrote with a CR are mended on read, the file's bytes stay until a write; the YAML parser never sees a CR, so its line numbers fit the file."
 outcome-why: "A CR inside a value ends the line for YAML: the next write then hit another field or was refused."
 outcome-resolves: "create, set, note, dod and the page store LF; an old ticket with CRs reads and changes without loss. Checked: unusual input (CRLF, CR, mixed, quotes, comments, CRLF files); concurrency and permissions untouched, writes go through the same lock; error paths: a refused write leaves the file as it was."
