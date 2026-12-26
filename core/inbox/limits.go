@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -68,7 +69,7 @@ func (m Mail) check() error {
 		return bad("the text is not valid UTF-8")
 	case n > MaxText:
 		return bad("%d characters, at most %d", n, MaxText)
-	case m.Ask != AskQuestion && m.Ask != AskAnswer && m.Ask != AskInfo && m.Ask != AskRequest:
+	case !slices.Contains(Asks, m.Ask):
 		return bad("kind %q is not one of %v", m.Ask, Asks)
 	case strings.TrimSpace(m.About) == "" || utf8.RuneCountInString(m.About) > 250:
 		return bad("it must name the ticket or branch it is about")

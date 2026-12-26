@@ -348,7 +348,7 @@ func (b *Box) Confirm(name, fingerprint string) (signed bool, err error) {
 		return false, nil // no key of its own on the list to sign with
 	}
 	_, _, err = people.Update(b.Repo, func(l *people.List) (bool, error) {
-		if endorsed(key, keyWords(l, p.Name), []Key{m.key()}) {
+		if now := l.Find(p.Name); now != nil && endorsed(key, now.Keys, []Key{m.key()}) {
 			return false, nil
 		}
 		return l.AddKey(p.Name, m.endorse(key))
@@ -360,10 +360,3 @@ func (b *Box) Confirm(name, fingerprint string) (signed bool, err error) {
 }
 
 func newKeyEntry(name string, k Key) string { return "newkey:" + lower(name) + ":" + k.Fingerprint() }
-
-func keyWords(l *people.List, name string) []string {
-	if p := l.Find(name); p != nil {
-		return p.Keys
-	}
-	return nil
-}
