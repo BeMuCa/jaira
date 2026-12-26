@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:50:36Z
+updated-at: 2026-12-26T17:50:40Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1081171
@@ -26,7 +26,7 @@ outcome-what: "Every text put into a ticket is stored with LF; entries old jaira
 outcome-why: "A CR inside a value ends the line for YAML: the next write then hit another field or was refused."
 outcome-resolves: "create, set, note, dod and the page store LF; an old ticket with CRs reads and changes without loss. Checked: unusual input (CRLF, CR, mixed, quotes, comments, CRLF files); concurrency and permissions untouched, writes go through the same lock; error paths: a refused write leaves the file as it was."
 executed-by: opus-5-6 medium
-review-summary: "Every carriage return in a caller's text (goal, context, other single fields, list entries, notes, checklist items, the body of a new ticket) now becomes a plain line break before it is stored, on the command line and on the web page alike. A ticket an older jaira wrote with a carriage return inside a value is mended while it is read: goal and context show their line breaks, and the next write stores them clean. Until something in the head changes, the file is handed on byte for byte, so the check for a file older than its ref still works. The YAML parser now gets the head without carriage returns, so its line numbers are right and a write no longer lands on the neighbouring field, also in files saved with CRLF and comments. A single-quoted value that gets a line break switches to a form that can hold one."
+review-summary: "none"
 review-gaps: |-
   note: edge: fix-now: core/ticket/frontmatter.go:340 repairCR - class: a CR that only ends a bare value is taken as part of it when a comment follows; "goal: a<CR> # c" reads as "a" plus a line break and the next write stores that. Fix: trim the CR there too, leave the line alone when no CR is left in the value, and add the case to TestOtherCarriageReturnsStay
   note: elsewhere: internal/tui/external.go:92 stores the text from the external editor as it comes, so an editor that saves CRLF leaves CRLF in the ticket body; the head and later writes are not harmed; there before this change
