@@ -1,7 +1,7 @@
 ---
 id: 01MARYB1HTM4DY9VB26M6X5G3V
 title: "Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "Nach einem Update von jaira sagt der Hinweis einmal am Tag pro Repository Bescheid, statt bei jedem Befehl in jedem Worktree."
@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:15:22Z
+updated-at: 2026-12-26T14:15:42Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3137136
@@ -108,3 +108,4 @@ stop-after-fix: "true"
 - **2026-12-26 14:13 · Sascha** — review: fix-now: core/release/release.go:257 - HintToday must remove only marks older than today's (name < today), not newer ones; add a test case with two time zones in turn. Leave CLAUDE.md and AGENTS.md out of the commit
 - **2026-12-26 14:13 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-26 14:15 · Sascha** — stop-after-fix set by the worker: the fix-now of the review is a one-line change plus a test
+- **2026-12-26 14:15 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
