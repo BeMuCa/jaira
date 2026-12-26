@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -162,6 +163,16 @@ func TestReapKeepsAScratchFolderInUse(t *testing.T) {
 				t.Skip("another process's environment is read from /proc only")
 			}
 			s := newScratchRig(t)
+			// The second round finds no worktree to read the branch from.
+			s.git(t, s.wt, "branch", "-m", "fix/other")
+			gh := filepath.Join(filepath.Dir(s.closed), "bin", "gh")
+			b, err := os.ReadFile(gh)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(gh, []byte(strings.ReplaceAll(string(b), "feat/ab12cd", "fix/other")), 0o755); err != nil {
+				t.Fatal(err)
+			}
 			d := s.session(t, s.wt, s.wt, sid+"1", fmt.Sprintf("30000000000%d", i))[0]
 			cmd := c.start(s, d)
 			if err := cmd.Start(); err != nil {
@@ -190,7 +201,7 @@ func TestReapKeepsAScratchFolderInUse(t *testing.T) {
 			if there(d) || len(s.records(t)) != 0 {
 				t.Errorf("the next round left the folder or the records:\n%s", out)
 			}
-			if b := s.git(t, s.repo, "branch", "--list", "feat/ab12cd"); b != "" {
+			if b := s.git(t, s.repo, "branch", "--list", "fix/other"); b != "" {
 				t.Errorf("branch still there: %q\n%s", b, out)
 			}
 		})
@@ -233,6 +244,70 @@ func TestSpawnSaysWhenThereIsLittleRoomForProbes(t *testing.T) {
 			}
 			if !strings.Contains(out, "p3") {
 				t.Errorf("the start did not go on:\n%s", out)
+			}
+		})
+	}
+}
+
+// A folder that cannot be removed is said, and the records stay for the next
+// round, which finishes the job. Two rounds started at once do not get in each
+// other's way.
+func TestReapComesBackToAScratchFolderItCouldNotRemove(t *testing.T) {
+	t.Parallel()
+	if os.Getuid() == 0 {
+		t.Skip("root removes from a read-only directory")
+	}
+	s := newScratchRig(t)
+	d := s.session(t, s.wt, s.wt, sid+"1", "400000000001")[0]
+	if err := os.Chmod(filepath.Dir(d), 0o555); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chmod(filepath.Dir(d), 0o755) }()
+	out := s.run(t, s.repo, "reap.sh")
+	if !strings.Contains(out, "kept AB12CD: removing "+d+" failed") || strings.Contains(out, "removed "+d+"\n") || len(s.records(t)) == 0 {
+		t.Fatalf("a removal that failed was not said, or the records went:\n%s", out)
+	}
+	if err := os.Chmod(filepath.Dir(d), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Go(func() {
+			cmd := exec.Command(s.bash, filepath.Join(s.scripts, "reap.sh"))
+			cmd.Dir, cmd.Env = s.repo, s.env
+			if b, err := cmd.CombinedOutput(); err != nil {
+				t.Errorf("one of two rounds failed: %v\n%s", err, b)
+			}
+		})
+	}
+	wg.Wait()
+	if there(d) || len(s.records(t)) != 0 {
+		t.Errorf("the next round left the folder or the records")
+	}
+}
+
+// The folder a transcript is in has one dash per letter, however many bytes the
+// letter has and whatever locale the round runs under (cron has none).
+func TestReapFindsTheScratchFolderInAnyLocale(t *testing.T) {
+	t.Parallel()
+	for i, loc := range []string{"C", "C.UTF-8"} {
+		t.Run(loc, func(t *testing.T) {
+			t.Parallel()
+			s := newScratchRig(t)
+			s.env = append(s.env, "LC_ALL="+loc)
+			wt := filepath.Join(filepath.Dir(s.wt), "größe-€")
+			s.git(t, s.repo, "worktree", "move", s.wt, wt)
+			for _, rec := range s.records(t) {
+				b, err := os.ReadFile(rec)
+				if err != nil {
+					t.Fatal(err)
+				}
+				s.write(t, rec, strings.ReplaceAll(string(b), s.wt, wt))
+			}
+			d := s.session(t, wt, wt, sid+"1", fmt.Sprintf("50000000000%d", i))[0]
+			out := s.run(t, s.repo, "reap.sh")
+			if there(d) || there(wt) {
+				t.Errorf("the folder or the worktree stayed:\n%s", out)
 			}
 		})
 	}

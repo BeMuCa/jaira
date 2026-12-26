@@ -362,8 +362,10 @@ space left on device".
 
 - Small ones go into your scratchpad directory. More than about 100 MB — a
   build, a clone with its dependencies — does not go under `/tmp` where that is
-  a RAM disk (`df /tmp` names `tmpfs`): make it in
-  `~/.cache/jaira-probes/<ID>` and point `TMPDIR` there for that command.
+  a RAM disk (`df /tmp` names `tmpfs`): make a folder of your own with
+  `mkdir -p ~/.cache/jaira-probes && mktemp -d ~/.cache/jaira-probes/<ID>.XXXXXX`
+  and point `TMPDIR` there for that command. Another agent on the same ticket
+  has its own.
 - Before you report, delete every one you made, by its path, and stop what you
   started in it. Only your own: a folder you did not make stays.
 

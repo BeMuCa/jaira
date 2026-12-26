@@ -446,6 +446,9 @@ scan_ticket() {
     wts+=("$w")
     [ -n "$branch" ] || branch="$(git -C "$w" symbolic-ref --short HEAD 2>/dev/null || true)"
   done
+  # The worktree went in an earlier round that could not finish: it left the
+  # branch in the records.
+  for f in "${recs[@]+"${recs[@]}"}"; do [ -n "$branch" ] || branch="$(field branch "$f")"; done
   [ -n "$branch" ] || branch="${JAIRA_BRANCH_PREFIX:-feat}/$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
 }
 # A record can go while this reads (--dry-run takes no lock): no reason to stop.
@@ -681,7 +684,9 @@ nested() {
 scratch_of() {
   local enc f id d uid
   uid="$(id -u)"
-  enc="$(sed 's/[^A-Za-z0-9]/-/g' <<<"$1")"
+  # In bytes, or the locale decides: a letter's further UTF-8 bytes go first,
+  # which leaves one dash per letter.
+  enc="$(LC_ALL=C tr -d '\200-\277' <<<"$1" | LC_ALL=C sed 's/[^A-Za-z0-9]/-/g')"
   for f in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$enc"/*.jsonl; do
     [ -f "$f" ] || continue
     [ "$(grep -m1 -oE '"cwd":"[^"]*"' "$f" | head -1)" = "\"cwd\":\"$1\"" ] || continue
@@ -902,6 +907,14 @@ for t in $tickets; do
     else echo "kept $t: teardown failed: $teardown $w $s $o $r (exit $rc)"; failed=1; break; fi
   done
   [ -z "$failed" ] || continue
+
+  # Only the worktree knows its branch, and a round can stop between removing
+  # the one and deleting the other: written down for the round that goes on.
+  if [ -z "$dry" ]; then
+    for f in "${recs[@]}"; do
+      if [ -f "$f" ] && [ -z "$(field branch "$f")" ]; then printf 'branch=%s\n' "$branch" >>"$f"; fi
+    done
+  fi
 
   # The further repositories' worktrees first: one may lie inside the ticket's
   # own, and only its repository can take it away properly.
