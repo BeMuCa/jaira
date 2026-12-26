@@ -35,6 +35,20 @@ import (
 type Person struct {
 	Name    string   `json:"name"`
 	Aliases []string `json:"aliases"`
+	// Keys are the words of the line that carry a computer's message keys, or
+	// one key's signature under another (KeyPrefix, EndorsePrefix), as written.
+	// core/inbox reads them. An older jaira takes them for aliases and keeps them.
+	Keys []string `json:"-"`
+}
+
+// The prefixes of the words that are no names.
+const (
+	KeyPrefix     = "jaira-key-"
+	EndorsePrefix = "jaira-ok-"
+)
+
+func isKeyWord(s string) bool {
+	return strings.HasPrefix(s, KeyPrefix) || strings.HasPrefix(s, EndorsePrefix)
 }
 
 // List is the whole file. The zero value and a nil *List are an empty list,
@@ -71,7 +85,14 @@ func Parse(content []byte) *List {
 		}
 		p := Person{Name: name}
 		for _, a := range strings.Split(rest, ",") {
-			if a = strings.TrimSpace(a); a != "" && !same(a, name) && !containsFold(p.Aliases, a) {
+			a = strings.TrimSpace(a)
+			if isKeyWord(a) {
+				if !slices.Contains(p.Keys, a) {
+					p.Keys = append(p.Keys, a)
+				}
+				continue
+			}
+			if a != "" && !same(a, name) && !containsFold(p.Aliases, a) {
 				p.Aliases = append(p.Aliases, a)
 			}
 		}
@@ -84,7 +105,8 @@ func Parse(content []byte) *List {
 // how to edit it without reading this package.
 const header = `# jaira people: one person a line - the jaira name, a colon, then every other
 # name that means them (git user.name, git user.email), comma-separated.
-# 'jaira people alias' and 'jaira people rename' write this file.
+# 'jaira people alias' and 'jaira people rename' write this file. A word that
+# starts with jaira-key- or jaira-ok- belongs to a computer's message key.
 `
 
 // Bytes renders the list sorted, so two writes of one list are one file and a
@@ -95,7 +117,7 @@ func (l *List) Bytes() []byte {
 	for _, p := range l.Sorted() {
 		b.WriteString(p.Name)
 		b.WriteString(":")
-		for i, a := range p.Aliases {
+		for i, a := range append(slices.Clone(p.Aliases), p.Keys...) {
 			if i > 0 {
 				b.WriteString(",")
 			}
@@ -116,6 +138,8 @@ func (l *List) Sorted() []Person {
 	out := make([]Person, len(l.People))
 	for i, p := range l.People {
 		p.Aliases = slices.Clone(p.Aliases)
+		p.Keys = slices.Clone(p.Keys)
+		slices.Sort(p.Keys)
 		sort.SliceStable(p.Aliases, func(a, b int) bool { return lessFold(p.Aliases[a], p.Aliases[b]) })
 		out[i] = p
 	}
@@ -212,6 +236,28 @@ func (l *List) Alias(person, alias string) (bool, error) {
 	return true, nil
 }
 
+// AddKey puts a key word on the line of the person name means, adding the
+// person when nobody goes by it. Reports whether anything changed.
+func (l *List) AddKey(name, word string) (bool, error) {
+	name = strings.TrimSpace(name)
+	if err := check(name); err != nil {
+		return false, err
+	}
+	if !isKeyWord(word) || strings.ContainsAny(word, ":, \t\n\r") {
+		return false, fmt.Errorf("%w: %q is no key", ErrBadName, word)
+	}
+	p := l.Find(name)
+	if p == nil {
+		l.People = append(l.People, Person{Name: name})
+		p = &l.People[len(l.People)-1]
+	}
+	if slices.Contains(p.Keys, word) {
+		return false, nil
+	}
+	p.Keys = append(p.Keys, word)
+	return true, nil
+}
+
 // Rename makes to the jaira name of the person old means; the name they had
 // becomes one of their aliases, so every ticket written under it is still
 // theirs. to may already be one of their own aliases, never a name of
@@ -251,6 +297,8 @@ func check(name string) error {
 		return fmt.Errorf("%w: empty", ErrBadName)
 	case strings.ContainsAny(name, ":,\n\r"):
 		return fmt.Errorf("%w: %q carries a colon, a comma or a line break, which the people file splits on", ErrBadName, name)
+	case isKeyWord(name):
+		return fmt.Errorf("%w: %q starts like a message key", ErrBadName, name)
 	case strings.HasPrefix(name, "#"):
 		return fmt.Errorf("%w: %q starts with #, which the people file reads as a comment", ErrBadName, name)
 	}

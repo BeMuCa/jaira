@@ -1,0 +1,10 @@
+- > New: jaira msg is encrypted and signed, so only the two of you read it
+- + Write to a teammate with `jaira msg` or in Comms: the text is encrypted for their computers and yours, and signed; others with this repository see who writes to whom and when, but not the text.
+- + Search your messages with `jaira messages <word>`, narrow with `--with <person>`; this computer keeps every message sent and received in `~/.jaira/messages.jsonl`, and only `--rm <key>` deletes one.
+- + Say what a message wants with `--kind question|answer|info|request`, what it is about with `--about <id|branch>` and its language with `--lang`; without them jaira reads them off the text and the branch you have checked out.
+- Open the board or run `jaira inbox` once after the update: that puts this computer's message key on the people list, and until then nobody can send you a message.
+- Expect `jaira msg` to refuse a person with no key yet, a text over 4000 characters, a text that looks like a password or token, and a person with 100 messages waiting.
+- Confirm a teammate's new computer with `jaira people trust <name> <fingerprint>` after asking them whether the key is theirs; until then nothing is encrypted to it.
+- Confirm your own second computer with `jaira people trust <your name> <fingerprint>` on the first one: it signs the new key, and your teammates need not confirm it.
+- Do not answer a `forged or changed message` in `jaira inbox` or Comms: it does not prove who wrote it, and its text is not shown.
+- Acknowledge a message (`x` in Comms, `jaira inbox --ack`) to have it leave the remote after 7 days; any message leaves after 28 days, and your own copy stays.

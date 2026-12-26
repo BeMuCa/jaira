@@ -553,7 +553,8 @@ func (r *Repo) WritePeople(content []byte, lease string) (string, error) {
 // recipient never contend with each other.
 const InboxPrefix = Root + "inbox/"
 
-// InboxFile is the one file an inbox ref carries: one JSON message per line.
+// InboxFile is the one file an inbox ref carries: one sealed message per line
+// (core/inbox).
 const InboxFile = "messages"
 
 // InboxRefName is the ref that carries what the sender with slug from wrote to
@@ -566,16 +567,57 @@ func (r *Repo) ReadInbox(to, from string) ([]byte, string, error) {
 	return r.refRead(InboxRefName(to, from), InboxFile)
 }
 
-// ReadInboxAt returns the messages file as it was at the inbox commit sha, so a
-// clone can tell which lines arrived after the commit it last saw.
-func (r *Repo) ReadInboxAt(to, from, sha string) ([]byte, error) {
-	return r.readEntry(InboxRefName(to, from), sha, InboxFile)
+// WriteInbox puts the messages file on the pair's inbox ref and pushes it, under
+// the same compare-and-swap as the people file. The commit has no parent: what a
+// write leaves out is gone from the ref, not one commit further back. Empty
+// content removes the ref here and on the remote.
+func (r *Repo) WriteInbox(to, from string, content []byte, lease string) (string, error) {
+	ref := InboxRefName(to, from)
+	if len(content) == 0 {
+		return "", r.deleteRef(ref, lease)
+	}
+	commit, err := r.commitFile(InboxFile, content, "", "jaira: "+InboxFile)
+	if err != nil {
+		return "", err
+	}
+	return r.publish(ref, commit, lease)
 }
 
-// WriteInbox puts the messages file on the pair's inbox ref and pushes it, under
-// the same compare-and-swap as the people file.
-func (r *Repo) WriteInbox(to, from string, content []byte, lease string) (string, error) {
-	return r.refWrite(InboxRefName(to, from), InboxFile, content, lease)
+// HasRefs says whether this clone has any jaira ref: a board whose tickets,
+// milestones or people already travel on refs.
+func (r *Repo) HasRefs() bool {
+	out, err := r.value("for-each-ref", "--count=1", "--format=%(refname)", Root)
+	return err == nil && out != ""
+}
+
+// Board names the repository behind the remote the same way for every clone of
+// it: host and path, without the scheme, a user or password, and ".git".
+func (r *Repo) Board() string {
+	url, err := r.value("remote", "get-url", r.remote())
+	if err != nil {
+		return ""
+	}
+	return boardName(url)
+}
+
+func boardName(url string) string {
+	scheme, rest, ok := strings.Cut(url, "://")
+	if !ok {
+		rest = url
+		// git@host:path is ssh's short form; C:\path and /path are files.
+		if host, path, short := strings.Cut(url, ":"); short && len(host) > 1 && !strings.ContainsAny(host, `/\`) {
+			rest = host + "/" + strings.TrimPrefix(path, "/")
+		}
+	}
+	if scheme != "file" {
+		host, path, _ := strings.Cut(rest, "/")
+		host = host[strings.LastIndex(host, "@")+1:]
+		rest = strings.ToLower(host)
+		if path != "" {
+			rest += "/" + path
+		}
+	}
+	return strings.TrimSuffix(strings.TrimRight(rest, "/"), ".git")
 }
 
 // ListInboxPairs returns every inbox ref the clone has, as "<recipient>/<sender>"
@@ -690,8 +732,9 @@ func (r *Repo) publish(ref, commit, lease string) (string, error) {
 // Delete removes the ticket's ref, locally and on the remote. A logged or
 // archived ticket is off the board, and leaving its ref behind would keep it on
 // everybody else's.
-func (r *Repo) Delete(id, lease string) error {
-	ref := RefName(id)
+func (r *Repo) Delete(id, lease string) error { return r.deleteRef(RefName(id), lease) }
+
+func (r *Repo) deleteRef(ref, lease string) error {
 	if err := r.pushRefspec(ref, ":"+ref, lease); err != nil {
 		return err
 	}

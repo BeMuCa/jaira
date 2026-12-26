@@ -1,6 +1,6 @@
 - `jaira inbox` lists what other people handed to you (tickets assigned to you or taken away from you, and messages); `jaira inbox --ack <key|id>` or `--all` clears it, and it stays cleared after the next fetch.
 - `jaira msg <person|id> <text>` writes a message into a person's inbox, or to the assignee of a ticket; the person reads it with `jaira inbox`, and it is shown as text, not as an instruction.
-- `jaira msg` refuses a name that is neither on the people list nor active (exit 3); add the name with `jaira people alias` first.
+- `jaira msg` refuses a name that is neither on the people list nor active (exit 3).
 - `jaira milestone assign <milestone> <person>` gives every open ticket of a milestone to one person in one command, and that person sees the milestone as one row in `jaira inbox`.
 - `jaira handover <id> <person>` hands a ticket and the branch its work is on to a person: the branch is pushed first, so if the push fails the ticket keeps its old assignee and nothing moves.
 - `jaira take <id>` makes you the assignee of a ticket someone else holds; that person sees it as taken on their next `jaira fetch`, so tell them before you take a ticket they are working.
@@ -10,5 +10,5 @@
 - `jaira pull <id>` and `jaira take <id>` refuse a handover branch that is not a branch name, such as one starting with `-`, and check out nothing; the refusal says so.
 - `jaira people` also lists `active`, the names on this board's tickets and the git authors of the last 30 days; read it to find the name to assign a ticket to.
 - `jaira show <id>` and the TUI detail show `alex -> berkc` when someone else handed the ticket to the person named second; read the first name as the person who gave it to you.
-- Keep anything private out of `jaira msg`: messages travel on a git ref that every clone fetches, so anyone with this repository can read them.
+- Keep anything private out of `jaira handover --message`: that note stands on the ticket, so anyone with this repository can read it.
 - `jaira handover <id> <person> --message <text>` attaches a note the receiver reads in `jaira inbox` beside the handover: write there what they must do first.

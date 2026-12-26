@@ -1,0 +1,858 @@
+package inbox
+
+import (
+	"crypto/ed25519"
+	"encoding/json"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/people"
+)
+
+// board is a bare remote. Every computer in a test is a clone of it with a home
+// of its own.
+type board struct {
+	t    *testing.T
+	root string
+	now  time.Time
+}
+
+func newBoard(t *testing.T) *board {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not on PATH")
+	}
+	t.Parallel() // nearly all of the time is waiting for git
+	b := &board{t: t, root: t.TempDir(), now: time.Now().UTC()}
+	b.git(b.root, "init", "--bare", "--quiet", "board.git")
+	return b
+}
+
+func (b *board) git(dir string, args ...string) string {
+	b.t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	cmd.Env = append(cmd.Environ(),
+		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.test",
+		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.test")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		b.t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
+	}
+	return string(out)
+}
+
+// computer is a clone and a home for the person called me.
+func (b *board) computer(name, me string) *Box {
+	b.t.Helper()
+	dir := filepath.Join(b.root, name)
+	b.git(b.root, "clone", "--quiet", "board.git", dir)
+	return &Box{
+		Repo: &gitref.Repo{Dir: dir, Remote: "origin", AuthorName: me, AuthorEmail: me + "@example.test"},
+		Home: filepath.Join(b.root, name+"-home"), Dir: filepath.Join(b.root, name+"-state"),
+		Me: []string{me}, Now: func() time.Time { return b.now },
+	}
+}
+
+func repoOf(x *Box) *gitref.Repo { return x.Repo.(*gitref.Repo) }
+
+// publish puts this computer's key on the list, as opening the board does on a
+// board whose refs are shared.
+func publish(t *testing.T, x *Box) {
+	t.Helper()
+	fetch(t, x)
+	l, err := people.Load(x.Repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.publishKey(l); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func fetch(t *testing.T, x *Box) {
+	t.Helper()
+	if err := x.Repo.Fetch(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// receive is what a fetch of the board does with messages.
+func receive(t *testing.T, x *Box) []Entry {
+	t.Helper()
+	fetch(t, x)
+	got, err := x.Receive()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Record(x.Dir, got.Entries...); err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(x.Settle(got), x.Sweep(got)); err != nil {
+		t.Fatal(err)
+	}
+	st, err := Load(x.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st.Entries
+}
+
+func mailTo(to, text string) Mail {
+	return Mail{To: to, Text: text, Ask: AskInfo, About: "feat/x", Lang: "en"}
+}
+
+func send(t *testing.T, x *Box, to, text string) Sent {
+	t.Helper()
+	s, err := x.Send(mailTo(to, text))
+	if err != nil {
+		t.Fatalf("send to %s: %v", to, err)
+	}
+	return s
+}
+
+func texts(es []Entry, k Kind) []string {
+	var out []string
+	for _, e := range es {
+		if e.Kind == k {
+			out = append(out, e.Text)
+		}
+	}
+	return out
+}
+
+// pair is ada and grace, each on one computer with a published key.
+func pair(t *testing.T) (b *board, ada, grace *Box) {
+	b = newBoard(t)
+	ada, grace = b.computer("ada", "ada"), b.computer("grace", "grace")
+	publish(t, ada)
+	publish(t, grace)
+	return b, ada, grace
+}
+
+func TestAMessageArrivesWithEverythingItCarries(t *testing.T) {
+	_, ada, grace := pair(t)
+	m := Mail{To: "grace", Text: "schaust du?", Ask: AskQuestion, About: "SA3BER", Ticket: "01SA3BER", Lang: "de"}
+	if _, err := ada.Send(m); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		es := receive(t, grace)
+		if len(es) != 1 {
+			t.Fatalf("entries %+v, want the one message", es)
+		}
+		e := es[0]
+		if e.Kind != Message || e.From != "ada" || e.Text != m.Text || e.Ask != m.Ask || e.About != m.About || e.ID != m.Ticket || e.Lang != m.Lang {
+			t.Errorf("entry %+v, want all of %+v", e, m)
+		}
+	}
+	for _, side := range []struct {
+		x     *Box
+		other string
+		out   bool
+	}{{ada, "grace", true}, {grace, "ada", false}} {
+		lines, err := side.x.Chat(Slug(side.other))
+		if err != nil || len(lines) != 1 || lines[0].Text != m.Text || lines[0].Out != side.out {
+			t.Errorf("chat with %s: %+v, %v", side.other, lines, err)
+		}
+	}
+}
+
+// The text is in no object of the remote, and a computer of neither side opens
+// nothing.
+func TestOnlyTheTwoSidesCanReadTheText(t *testing.T) {
+	b, ada, grace := pair(t)
+	mallory := b.computer("mallory", "mallory")
+	publish(t, mallory)
+	send(t, ada, "grace", "the plaintext marker")
+	fetch(t, mallory)
+
+	objects := b.git(filepath.Join(b.root, "board.git"), "cat-file", "--batch-all-objects", "--batch")
+	if !strings.Contains(objects, `"box"`) || strings.Contains(objects, "plaintext marker") || strings.Contains(objects, "feat/x") {
+		t.Fatalf("the remote's objects hold the text, or no message at all:\n%s", objects)
+	}
+
+	content, _, err := mallory.Repo.ReadInbox(Slug("grace"), Slug("ada"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, ok := parseEnvelope(splitLines(content)[0])
+	if !ok {
+		t.Fatal("no envelope on the ref")
+	}
+	keys := func(x *Box) []Key {
+		m, err := loadMachine(x.Home)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return []Key{m.key()}
+	}
+	for _, c := range []struct {
+		x    *Box
+		want error
+	}{{ada, nil}, {grace, nil}, {mallory, errNotForMe}} {
+		m, _ := loadMachine(c.x.Home)
+		if _, _, err := m.open(e, Slug("grace"), Slug("ada"), keys(ada), nil); !errors.Is(err, c.want) {
+			t.Errorf("%s opens the message: %v, want %v", c.x.Me[0], err, c.want)
+		}
+	}
+}
+
+func inboxRefs(t *testing.T, x *Box) []string {
+	t.Helper()
+	p, err := x.Repo.ListInboxPairs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// What must not be sent is refused before anything reaches a ref.
+func TestARefusedMessageReachesNoRef(t *testing.T) {
+	_, ada, grace := pair(t)
+	if _, _, err := people.Update(ada.Repo, func(l *people.List) (bool, error) { return l.Alias("carol", "carol@example.test") }); err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Repeat("ä", MaxText)
+	if _, err := ada.Send(mailTo("grace", long)); err != nil {
+		t.Fatalf("a text of exactly %d characters: %v", MaxText, err)
+	}
+	receive(t, grace)
+	before := inboxRefs(t, ada)
+	edit := func(fn func(*Mail)) Mail { m := mailTo("grace", "hi"); fn(&m); return m }
+	for name, c := range map[string]struct {
+		m    Mail
+		want error
+	}{
+		"listed without a key": {mailTo("carol", "hi"), ErrNoKey},
+		"not listed":           {mailTo("nobody", "hi"), ErrNoKey},
+		"no text":              {mailTo("grace", " \n"), ErrBadMail},
+		"too long":             {mailTo("grace", long+"a"), ErrBadMail},
+		"no kind":              {edit(func(m *Mail) { m.Ask = "" }), ErrBadMail},
+		"unknown kind":         {edit(func(m *Mail) { m.Ask = "order" }), ErrBadMail},
+		"about nothing":        {edit(func(m *Mail) { m.About = "" }), ErrBadMail},
+		"no language":          {edit(func(m *Mail) { m.Lang = "" }), ErrBadMail},
+		"not a language":       {edit(func(m *Mail) { m.Lang = "German" }), ErrBadMail},
+		"a secret":             {mailTo("grace", "password: hunter22"), ErrSecret},
+	} {
+		if _, err := ada.Send(c.m); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+	}
+	if after := inboxRefs(t, ada); !slices.Equal(before, after) {
+		t.Errorf("inbox refs went from %v to %v", before, after)
+	}
+}
+
+func TestTextsThatLookLikeCredentials(t *testing.T) {
+	for _, s := range []string{
+		"password: hunter22", "Passwort = geheim123", "das Passwort ist geheim123", "пароль: qwerty12", `api_key="abcdef12"`,
+		"token=abcdef", "ghp_" + strings.Repeat("a1B2", 9), "glpat-" + strings.Repeat("x9", 10), "AKIAABCDEFGHIJKLMNOP",
+		"-----BEGIN OPENSSH PRIVATE KEY-----", "AGE-SECRET-KEY-1QQQ", "https://me:pw@example.test/x", "https://:tok@example.test",
+		"Authorization: Bearer abcdefghijklmnop1234", "eyJhbGciOiJI.eyJzdWIiOiIx.c2ln", "take aB3dE5fG7hJ9kL2mN4pQ6rS8 please",
+	} {
+		if !looksSecret(s) {
+			t.Errorf("%q passes", s)
+		}
+	}
+	for _, s := range []string{
+		"the token is required", "the password is missing", "forgot the password?", "basic understanding of internationalization",
+		"commit 5d46c6487a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d", "01MAS4JM1N0HVYHB4WJKSA3BER", "feat/release-2026-12-26-SA3BER",
+		"core/refsync/worktree_baseline_test.go:120", "see https://example.test/a:b@c", "TestTheChatWrapsALongMessageToThePane", "",
+	} {
+		if looksSecret(s) {
+			t.Errorf("%q is refused", s)
+		}
+	}
+}
+
+func TestGuesses(t *testing.T) {
+	t.Setenv("LC_ALL", "fr_FR.UTF-8")
+	for text, want := range map[string]string{
+		"kannst du das bitte ansehen": "de", "can you look at this please": "en", "посмотри SA3BER": "ru", "ok": "fr", "": "fr",
+	} {
+		if got := GuessLang(text); got != want {
+			t.Errorf("language of %q: %s, want %s", text, got, want)
+		}
+	}
+	t.Setenv("LC_ALL", "C.UTF-8")
+	if got := GuessLang("ok"); got != "en" {
+		t.Errorf("language with no locale: %s, want en", got)
+	}
+	if GuessAsk("done? ") != AskQuestion || GuessAsk("done") != AskInfo {
+		t.Error("kind guessed wrong")
+	}
+}
+
+// rewrite changes the messages file of ada's inbox ref to grace, as anyone who
+// may push can.
+func rewrite(t *testing.T, x *Box, fn func(lines [][]byte) [][]byte) {
+	t.Helper()
+	fetch(t, x)
+	content, lease, err := x.Repo.ReadInbox(Slug("grace"), Slug("ada"))
+	if err != nil && !errors.Is(err, gitref.ErrNoRef) {
+		t.Fatal(err)
+	}
+	if _, err := x.Repo.WriteInbox(Slug("grace"), Slug("ada"), joinLines(fn(splitLines(content))), lease); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Whatever somebody else does to a message, it is listed as forged, once, with
+// no word of its content, and it is in no conversation.
+func TestAForgedOrChangedMessageIsShownAsSuch(t *testing.T) {
+	change := func(t *testing.T, fn func(*envelope)) func([][]byte) [][]byte {
+		return func(lines [][]byte) [][]byte {
+			var e envelope
+			if err := json.Unmarshal(lines[0], &e); err != nil {
+				t.Fatal(err)
+			}
+			fn(&e)
+			line, _ := json.Marshal(e)
+			return [][]byte{line}
+		}
+	}
+	for name, forge := range map[string]func(t *testing.T, mallory *Box) func([][]byte) [][]byte{
+		"changed ciphertext": func(t *testing.T, _ *Box) func([][]byte) [][]byte {
+			return change(t, func(e *envelope) {
+				raw, _ := b64.DecodeString(e.Box)
+				raw[len(raw)-1] ^= 1
+				e.Box = b64.EncodeToString(raw)
+			})
+		},
+		"changed time": func(t *testing.T, _ *Box) func([][]byte) [][]byte {
+			return change(t, func(e *envelope) { e.At = e.at().Add(time.Minute).Format(time.RFC3339Nano) })
+		},
+		"signed by a stranger in ada's name": func(t *testing.T, x *Box) func([][]byte) [][]byte {
+			m, _ := loadMachine(x.Home)
+			l, _ := people.Load(x.Repo)
+			to, _ := parseKey(l.Find("grace").Keys[0])
+			mail := mailTo("grace", "INJECTED")
+			mail.From, mail.At = "ada", x.now()
+			line, _, err := m.seal(mail, []Key{to})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return func([][]byte) [][]byte { return [][]byte{line} }
+		},
+		"plain text": func(*testing.T, *Box) func([][]byte) [][]byte {
+			return func([][]byte) [][]byte { return [][]byte{[]byte(`{"from":"ada","text":"INJECTED"}`)} }
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b, ada, grace := pair(t)
+			mallory := b.computer("mallory", "mallory")
+			publish(t, mallory)
+			send(t, ada, "grace", "ORIGINAL")
+			rewrite(t, mallory, forge(t, mallory))
+			for range 2 {
+				es := receive(t, grace)
+				if len(es) != 1 || es[0].Kind != Forged || es[0].From != "ada" {
+					t.Fatalf("entries %+v, want one forged message", es)
+				}
+				if strings.Contains(es[0].Text, "INJECTED") || strings.Contains(es[0].Text, "ORIGINAL") {
+					t.Errorf("the entry shows the content: %q", es[0].Text)
+				}
+			}
+			if p, err := grace.Partners(); err != nil || len(p) != 0 {
+				t.Errorf("a forged message opened a conversation: %v, %v", p, err)
+			}
+		})
+	}
+}
+
+// A stranger cannot put their own signature on a message they cannot read, nor
+// move a real one into another inbox.
+func TestAMessageCannotBeTakenOverOrMoved(t *testing.T) {
+	b, ada, grace := pair(t)
+	mallory := b.computer("mallory", "mallory")
+	publish(t, mallory)
+	send(t, ada, "grace", "ORIGINAL")
+	fetch(t, mallory)
+	content, _, err := mallory.Repo.ReadInbox(Slug("grace"), Slug("ada"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, _ := parseEnvelope(splitLines(content)[0])
+	stolen := e
+	m, _ := loadMachine(mallory.Home)
+	stolen.By = m.key().by()
+	stolen.Sig = b64.EncodeToString(edSign(m, stolen.payload(Slug("grace"), Slug("mallory"))))
+	line, _ := json.Marshal(stolen)
+	for from, content := range map[string][]byte{"mallory": line, "carol": splitLines(content)[0]} {
+		if _, err := mallory.Repo.WriteInbox(Slug("grace"), Slug(from), joinLines([][]byte{content}), ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	es := receive(t, grace)
+	if got := texts(es, Message); !slices.Equal(got, []string{"ORIGINAL"}) {
+		t.Errorf("messages %q, want only the real one", got)
+	}
+	if got := texts(es, Forged); len(got) != 2 {
+		t.Errorf("forged %q, want the stolen and the moved one", got)
+	}
+}
+
+func fingerprintOf(t *testing.T, x *Box) string {
+	t.Helper()
+	m, err := loadMachine(x.Home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m.key().Fingerprint()
+}
+
+// opens says whether x can read the newest message from ada to grace.
+func opens(t *testing.T, x *Box) bool {
+	t.Helper()
+	fetch(t, x)
+	content, _, err := x.Repo.ReadInbox(Slug("grace"), Slug("ada"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := splitLines(content)
+	e, _ := parseEnvelope(lines[len(lines)-1])
+	l, _ := people.Load(x.Repo)
+	var ada []Key
+	for _, w := range l.Find("ada").Keys {
+		if k, ok := parseKey(w); ok {
+			ada = append(ada, k)
+		}
+	}
+	m, _ := loadMachine(x.Home)
+	_, _, err = m.open(e, Slug("grace"), Slug("ada"), ada, nil)
+	return err == nil
+}
+
+// A key that turns up later for a known person gives one warning, and nothing is
+// encrypted to it until it is confirmed.
+func TestANewKeyOfAKnownPersonWaitsForConfirmation(t *testing.T) {
+	b, ada, grace := pair(t)
+	receive(t, ada)
+	second := b.computer("grace2", "grace")
+	publish(t, second)
+
+	for range 2 {
+		es := receive(t, ada)
+		if len(es) != 1 || es[0].Kind != NewKey || !strings.Contains(es[0].Text, fingerprintOf(t, second)) {
+			t.Fatalf("entries %+v, want one warning with the new key", es)
+		}
+	}
+	s := send(t, ada, "grace", "one")
+	if !slices.Equal(s.Unconfirmed, []string{fingerprintOf(t, second)}) {
+		t.Errorf("unconfirmed %v, want the new key named", s.Unconfirmed)
+	}
+	if !opens(t, grace) || opens(t, second) {
+		t.Error("before the confirmation only the known computer may read")
+	}
+	if es := receive(t, second); len(texts(es, Unopened)) != 1 || len(texts(es, Message)) != 0 {
+		t.Errorf("the new computer's inbox %+v, want one word about a message it cannot open", es)
+	}
+
+	if _, err := ada.Confirm("grace", "0000-0000"); !errors.Is(err, ErrNoSuchKey) {
+		t.Errorf("a wrong fingerprint: %v, want ErrNoSuchKey", err)
+	}
+	if _, err := ada.Confirm("grace", strings.ToUpper(fingerprintOf(t, second))); err != nil {
+		t.Fatal(err)
+	}
+	if es := receive(t, ada); len(es) != 0 {
+		t.Errorf("the warning stays after the confirmation: %+v", es)
+	}
+	send(t, ada, "grace", "two")
+	if !opens(t, grace) || !opens(t, second) {
+		t.Error("after the confirmation both computers read")
+	}
+}
+
+// A message signed with an unconfirmed key is held back and comes after the
+// confirmation.
+func TestAMessageFromAnUnconfirmedKeyComesAfterTheConfirmation(t *testing.T) {
+	b, _, grace := pair(t)
+	receive(t, grace)
+	second := b.computer("ada2", "ada")
+	publish(t, second)
+	send(t, second, "grace", "from my laptop")
+	es := receive(t, grace)
+	if len(texts(es, Message)) != 0 || len(texts(es, Unopened)) != 1 || strings.Contains(texts(es, Unopened)[0], "laptop") {
+		t.Fatalf("entries %+v, want the message held back", es)
+	}
+	if _, err := grace.Confirm("ada", fingerprintOf(t, second)); err != nil {
+		t.Fatal(err)
+	}
+	if got := texts(receive(t, grace), Message); !slices.Equal(got, []string{"from my laptop"}) {
+		t.Errorf("messages %q after the confirmation", got)
+	}
+}
+
+// A second computer confirmed on the first one is signed by it, and then nobody
+// else has to confirm it. A warning that was raised before goes away.
+func TestAKeySignedByAKnownKeyNeedsNoConfirmation(t *testing.T) {
+	b, ada, grace := pair(t)
+	receive(t, ada)
+	receive(t, grace)
+	second := b.computer("grace2", "grace")
+	publish(t, second)
+	if es := receive(t, ada); len(texts(es, NewKey)) != 1 {
+		t.Fatalf("entries %+v, want the warning first", es)
+	}
+	fetch(t, grace)
+	signed, err := grace.Confirm("grace", fingerprintOf(t, second))
+	if err != nil || !signed {
+		t.Fatalf("confirm on the first computer: signed %v, %v", signed, err)
+	}
+	if es := receive(t, ada); len(es) != 0 {
+		t.Errorf("entries %+v, want no warning left", es)
+	}
+	send(t, ada, "grace", "both")
+	if !opens(t, grace) || !opens(t, second) {
+		t.Error("both of grace's computers read it")
+	}
+}
+
+// Somebody who may push edits the people list. Whatever they do, their key does
+// not get to read what is written to grace.
+func TestAnEditedPeopleListGivesNoStrangerTheText(t *testing.T) {
+	line := func(l *people.List, name string) *people.Person { return l.Find(name) }
+	for name, edit := range map[string]func(l *people.List, evil string){
+		"a key added":    func(l *people.List, evil string) { p := line(l, "grace"); p.Keys = append(p.Keys, evil) },
+		"a key replaced": func(l *people.List, evil string) { line(l, "grace").Keys = []string{evil} },
+		"a signature by itself": func(l *people.List, evil string) {
+			p := line(l, "grace")
+			p.Keys = append(p.Keys, evil, endorseWord+"x.y")
+		},
+		"grace made an alias of mallory": func(l *people.List, evil string) {
+			keys := line(l, "grace").Keys
+			l.People = slices.DeleteFunc(l.People, func(p people.Person) bool { return p.Name == "grace" })
+			m := line(l, "mallory")
+			m.Aliases, m.Keys = append(m.Aliases, "grace"), append(m.Keys, keys...)
+		},
+		"grace's name given to mallory without her keys": func(l *people.List, evil string) {
+			l.People = slices.DeleteFunc(l.People, func(p people.Person) bool { return p.Name == "grace" })
+			m := line(l, "mallory")
+			m.Aliases = append(m.Aliases, "grace")
+		},
+		"a second line for grace": func(l *people.List, evil string) {
+			l.People = append([]people.Person{{Name: "grace", Keys: []string{evil}}}, l.People...)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b, ada, _ := pair(t)
+			mallory := b.computer("mallory", "mallory")
+			publish(t, mallory)
+			receive(t, ada)
+			m, _ := loadMachine(mallory.Home)
+			if _, _, err := people.Update(mallory.Repo, func(l *people.List) (bool, error) { edit(l, m.key().Word); return true, nil }); err != nil {
+				t.Fatal(err)
+			}
+			receive(t, ada)
+			l, err := people.Load(ada.Repo)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// As a command does: the name a ticket holds, as the list shows it now.
+			if _, err := ada.Send(mailTo(l.Canonical("grace"), "for grace")); err != nil {
+				if !errors.Is(err, ErrUnconfirmed) && !errors.Is(err, ErrNoKey) {
+					t.Fatal(err)
+				}
+				return // refused: nobody reads it
+			}
+			fetch(t, mallory)
+			for _, p := range inboxRefs(t, mallory) {
+				to, from, _ := strings.Cut(p, "/")
+				content, _, _ := mallory.Repo.ReadInbox(to, from)
+				for _, line := range splitLines(content) {
+					e, _ := parseEnvelope(line)
+					am, _ := loadMachine(ada.Home)
+					if _, _, err := m.open(e, to, from, []Key{am.key()}, nil); err == nil {
+						t.Errorf("mallory reads the message on %s", p)
+					}
+				}
+			}
+		})
+	}
+}
+
+// A rename keeps a person's keys and raises nothing.
+func TestARenamedPersonKeepsTheirKeys(t *testing.T) {
+	_, ada, grace := pair(t)
+	receive(t, ada)
+	if _, _, err := people.Update(ada.Repo, func(l *people.List) (bool, error) { return true, l.Rename("grace", "Grace Hopper") }); err != nil {
+		t.Fatal(err)
+	}
+	grace.Me = []string{"Grace Hopper", "grace"}
+	send(t, ada, "Grace Hopper", "under the new name")
+	if es := receive(t, ada); len(es) != 0 {
+		t.Errorf("a rename raised %+v", es)
+	}
+	if got := texts(receive(t, grace), Message); len(got) != 1 {
+		t.Errorf("messages %q after the rename", got)
+	}
+}
+
+func onRef(t *testing.T, x *Box) int {
+	t.Helper()
+	fetch(t, x)
+	content, _, err := x.Repo.ReadInbox(Slug("grace"), Slug("ada"))
+	if errors.Is(err, gitref.ErrNoRef) {
+		return -1 // the ref itself is gone
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.TrimSpace(repoLog(t, x)); n != "1" {
+		t.Errorf("the inbox ref has %s commits, want no history", n)
+	}
+	return len(splitLines(content))
+}
+
+func repoLog(t *testing.T, x *Box) string {
+	t.Helper()
+	cmd := exec.Command("git", "rev-list", "--count", gitref.InboxRefName(Slug("grace"), Slug("ada")))
+	cmd.Dir = repoOf(x).Dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("rev-list: %v\n%s", err, out)
+	}
+	return string(out)
+}
+
+// Seven days after the acknowledgement a message leaves the ref, an unread one
+// after 28, and both sides keep their copies.
+func TestMessagesLeaveTheRef(t *testing.T) {
+	b, ada, grace := pair(t)
+	start := time.Now().UTC() // an acknowledgement is stamped with the real clock
+	b.now = start
+	read := send(t, ada, "grace", "read")
+	b.now = start.Add(time.Minute)
+	send(t, ada, "grace", "unread")
+	receive(t, grace)
+	if err := Ack(grace.Dir, read.Key); err != nil {
+		t.Fatal(err)
+	}
+	day := 24 * time.Hour
+	for _, c := range []struct {
+		after time.Duration
+		who   *Box
+		want  int
+	}{
+		{7*day - time.Hour, grace, 2},
+		{7*day + time.Hour, ada, 2}, // the sender cannot know it was read
+		{7*day + time.Hour, grace, 1},
+		{28*day - time.Hour, ada, 1},
+		{28*day + time.Hour, ada, -1},
+	} {
+		b.now = start.Add(c.after)
+		receive(t, c.who)
+		if got := onRef(t, ada); got != c.want {
+			t.Errorf("%v after sending, %s fetched: %d on the ref, want %d", c.after, c.who.Me[0], got, c.want)
+		}
+	}
+	for _, x := range []*Box{ada, grace} {
+		h, err := History(x.Home, x.Repo.Board())
+		if err != nil || len(h) != 2 {
+			t.Errorf("%s keeps %d messages, %v; want both", x.Me[0], len(h), err)
+		}
+	}
+	if es := receive(t, grace); len(texts(es, Message)) != 1 {
+		t.Errorf("inbox %+v, want the unread message still waiting", es)
+	}
+}
+
+// Somebody pushes an old message again after it left the ref: it is no news.
+func TestAReplayedMessageIsNoNews(t *testing.T) {
+	b, ada, grace := pair(t)
+	s := send(t, ada, "grace", "old")
+	fetch(t, ada)
+	old, _, err := ada.Repo.ReadInbox(Slug("grace"), Slug("ada"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	receive(t, grace)
+	if err := Ack(grace.Dir, s.Key); err != nil {
+		t.Fatal(err)
+	}
+	b.now = b.now.Add(40 * 24 * time.Hour)
+	receive(t, grace)
+	// The acknowledgement is long forgotten.
+	if err := os.Remove(filepath.Join(grace.Dir, FileName)); err != nil {
+		t.Fatal(err)
+	}
+	rewrite(t, ada, func([][]byte) [][]byte { return splitLines(old) })
+	if es := receive(t, grace); len(es) != 0 {
+		t.Errorf("entries %+v, want nothing", es)
+	}
+}
+
+// A computer that was off for long still gets what waits on the ref.
+func TestALateFetchStillBringsAnOldMessage(t *testing.T) {
+	b, ada, grace := pair(t)
+	send(t, ada, "grace", "waited")
+	b.now = b.now.Add(40 * 24 * time.Hour)
+	if got := texts(receive(t, grace), Message); len(got) != 1 {
+		t.Errorf("messages %q, want the old one", got)
+	}
+}
+
+func TestAFullInboxRefusesMore(t *testing.T) {
+	_, ada, _ := pair(t)
+	send(t, ada, "grace", "first")
+	rewrite(t, ada, func(l [][]byte) [][]byte {
+		for len(l) < MaxWaiting {
+			l = append(l, l[0])
+		}
+		return l
+	})
+	if _, err := ada.Send(mailTo("grace", "one more")); !errors.Is(err, ErrFull) {
+		t.Errorf("send into a full inbox: %v, want ErrFull", err)
+	}
+}
+
+// Text that an older build put on the ref in the clear goes with the next send.
+func TestASendTakesPlainTextOffTheRef(t *testing.T) {
+	_, ada, _ := pair(t)
+	rewrite(t, ada, func([][]byte) [][]byte { return [][]byte{[]byte(`{"text":"clear"}`)} })
+	send(t, ada, "grace", "sealed")
+	if n := onRef(t, ada); n != 1 {
+		t.Errorf("%d lines on the ref, want only the sealed one", n)
+	}
+}
+
+func TestTheCopyIsPrivateSearchableAndDeletedOnlyByHand(t *testing.T) {
+	_, ada, grace := pair(t)
+	s := send(t, ada, "grace", "Rate limit the login")
+	send(t, ada, "grace", "something else")
+	receive(t, grace)
+	for _, x := range []*Box{ada, grace} {
+		for _, f := range []string{filepath.Join(x.Home, ArchiveFile), filepath.Join(x.Home, MachineKeyFile)} {
+			fi, err := os.Stat(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
+				t.Errorf("%s has mode %v, want 0600", f, fi.Mode().Perm())
+			}
+		}
+	}
+	h, err := History(grace.Home, grace.Repo.Board())
+	if err != nil || len(h) != 2 {
+		t.Fatalf("history %+v, %v", h, err)
+	}
+	if !h[0].Matches("LOGIN rate") || h[0].Matches("login else") || !h[0].Matches("ada") {
+		t.Error("the search does not find by words in any order")
+	}
+	if ok, err := Forget(grace.Home, s.Key); !ok || err != nil {
+		t.Fatalf("delete: %v, %v", ok, err)
+	}
+	if ok, _ := Forget(grace.Home, s.Key); ok {
+		t.Error("a deleted message was deleted again")
+	}
+	raw, _ := os.ReadFile(filepath.Join(grace.Home, ArchiveFile))
+	if strings.Contains(string(raw), "Rate limit") {
+		t.Error("the text is still in the file")
+	}
+	receive(t, grace)
+	if h, _ = History(grace.Home, grace.Repo.Board()); len(h) != 1 {
+		t.Errorf("the deleted message came back with a fetch: %+v", h)
+	}
+}
+
+// raceRepo loses the first races writes of an inbox to another message.
+type raceRepo struct {
+	*gitref.Repo
+	races  int
+	during func()
+}
+
+func (r *raceRepo) WriteInbox(to, from string, content []byte, lease string) (string, error) {
+	if r.races > 0 {
+		r.races--
+		r.during()
+	}
+	return r.Repo.WriteInbox(to, from, content, lease)
+}
+
+// Another computer of ada's sends in the same moment: both messages arrive.
+func TestASendThatLosesARaceIsMadeAgain(t *testing.T) {
+	b, ada, grace := pair(t)
+	second := b.computer("ada2", "ada")
+	publish(t, second)
+	fetch(t, ada)
+	if _, err := ada.Confirm("ada", fingerprintOf(t, second)); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	ada.Repo = &raceRepo{Repo: repoOf(ada), races: 1, during: func() { n++; send(t, second, "grace", "other") }}
+	send(t, ada, "grace", "mine")
+	if got := texts(receive(t, grace), Message); !slices.Equal(got, []string{"other", "mine"}) {
+		t.Errorf("messages %q, want both in order", got)
+	}
+	ada.Repo.(*raceRepo).races = 100
+	if _, err := ada.Send(mailTo("grace", "never")); !errors.Is(err, ErrBusy) {
+		t.Errorf("every round lost: %v, want ErrBusy", err)
+	}
+}
+
+// A board nothing of which was ever sent gets no key, and one that is shared
+// gets each computer's once. Offline it is an error the caller may drop.
+func TestTheKeyIsPublishedOnceWhereRefsAreShared(t *testing.T) {
+	b := newBoard(t)
+	ada, grace := b.computer("ada", "ada"), b.computer("grace", "grace")
+	if did, err := ada.PublishKey(); did || err != nil {
+		t.Fatalf("on a board without refs: %v, %v; want nothing done", did, err)
+	}
+	publish(t, grace)
+	fetch(t, ada)
+	url := strings.TrimSpace(b.git(repoOf(ada).Dir, "remote", "get-url", "origin"))
+	b.git(repoOf(ada).Dir, "remote", "set-url", "origin", filepath.Join(b.root, "gone.git"))
+	if did, err := ada.PublishKey(); did || err == nil {
+		t.Errorf("with no remote: %v, %v", did, err)
+	}
+	b.git(repoOf(ada).Dir, "remote", "set-url", "origin", url)
+	for i, want := range []bool{true, false} {
+		if did, err := ada.PublishKey(); did != want || err != nil {
+			t.Errorf("try %d: %v, %v; want %v", i, did, err, want)
+		}
+	}
+	fetch(t, grace)
+	l, _ := people.Load(grace.Repo)
+	if p := l.Find("ada"); p == nil || len(p.Keys) != 1 {
+		t.Errorf("ada on the list: %+v, want one key", p)
+	}
+}
+
+// A damaged key file or list of known keys stops messages. It is never replaced
+// by a new one, which would lose the key or trust a stranger's.
+func TestDamagedKeyFilesAreNotReplaced(t *testing.T) {
+	_, ada, _ := pair(t)
+	for _, path := range []string{filepath.Join(ada.Home, MachineKeyFile), filepath.Join(ada.Dir, KnownKeysFile)} {
+		good, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, bad := range []string{"", "{", "null"} {
+			if err := os.WriteFile(path, []byte(bad), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := ada.Send(mailTo("grace", "hi")); err == nil {
+				t.Errorf("%s holding %q: the send went out", filepath.Base(path), bad)
+			}
+			if now, _ := os.ReadFile(path); string(now) != bad {
+				t.Errorf("%s holding %q was replaced", filepath.Base(path), bad)
+			}
+		}
+		if err := os.WriteFile(path, good, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send(t, ada, "grace", "restored")
+}
+
+func edSign(m *machine, payload []byte) []byte { return ed25519.Sign(m.sign, payload) }

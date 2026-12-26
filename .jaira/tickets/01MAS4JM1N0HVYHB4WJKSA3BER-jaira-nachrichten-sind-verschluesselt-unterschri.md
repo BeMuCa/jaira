@@ -1,7 +1,7 @@
 ---
 id: 01MAS4JM1N0HVYHB4WJKSA3BER
 title: "jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref"
-status: todo
+status: critique
 ready: true
 creator: Sascha
 goal: "Ueber jaira kann man sich schreiben, ohne dass Fremde mitlesen, ohne dass jemand sich als ein anderer ausgibt und ohne dass die Refs wachsen."
@@ -25,27 +25,45 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-26T15:02:39Z
+updated-at: 2026-12-26T15:37:29Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3947239
 claimed-at: 2026-12-26T14:58:55Z
-question: "Zwei Entscheidungen vor dem Bauen: (1) wann veroeffentlicht ein Rechner seinen Schluessel, (2) wird an einen neuen, unbestaetigten Schluessel schon verschluesselt? Optionen in der letzten Notiz."
+question: ""
+outcome-what: "jaira-Nachrichten werden mit age fuer die bestaetigten Rechner beider Seiten verschluesselt und mit ed25519 unterschrieben. Neu: Schluessel je Rechner, 'jaira people trust', 'jaira messages' (lokale Kopie), --kind/--about/--lang, Grenzen und Passwort-Pruefung. Der Inbox-Ref hat keine Historie; Gelesenes geht nach 7, alles nach 28 Tagen."
+outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Repo liest, und blieben fuer immer. age beweist den Absender nicht, darum die eigene Unterschrift."
+outcome-resolves: "DoD 1-11 mit Test belegt; 12 sieht ein Mensch. Geprueft: Nebenlaeufigkeit (Lease, Sperren, verlorenes Rennen), Fehlerwege (offline, kaputte Schluesseldatei, kaputter Ref), Eingaben (leer, zu lang, Klartext, Muell), Rechte (veraenderte Personenliste, fremde Unterschrift, 0600). Ganze Suite: nicht gelaufen."
+executed-by: opus-5-6 medium
 ---
 
 # jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref
 
 ## Definition of Done
 
-- [ ] jaira legt je Rechner einen Schluessel an, der geheime Teil bleibt mit Rechten 0600 unter ~/.jaira; der oeffentliche steht in der Personenliste auf dem Ref; Test
-- [ ] Nur die Rechner des Empfaengers und des Absenders koennen den Text lesen; Test liest den Ref mit einem fremden Schluessel
-- [ ] Ohne Schluessel des Empfaengers wird nicht gesendet, mit klarer Meldung; Klartext gelangt nie auf einen Ref; Test
-- [ ] Eine gefaelschte oder veraenderte Nachricht wird als solche gezeigt und nie beantwortet; ein neuer Schluessel einer bekannten Person gibt eine Warnung; Test
-- [ ] Gelesenes verschwindet 7 Tage nach dem Lesen vom Ref, Ungelesenes nach 28 Tagen; der Ref behaelt keine alte Historie; Test (decision Alex 2026-12-26)
-- [ ] Laenge und Zahl der Nachrichten sind begrenzt; Texte, die wie Passwort oder Token aussehen, werden abgelehnt; Test
-- [ ] Jede Nachricht traegt eine Art (Frage, Antwort, Info, Bitte), worum es geht (Ticket oder Branch) und die Sprache des Textes; Test
-- [ ] docs und core/release/notes/<ID>.md
-- [ ] Jede gesendete und empfangene Nachricht liegt als Kopie unter ~/.jaira, mit Rechten 0600, und bleibt dort unbegrenzt: jaira loescht sie nie von selbst, auch nicht, wenn sie vom Ref verschwindet; sie laesst sich durchsuchen und von Hand loeschen; Test (decision Alex 2026-12-26)
+- [x] jaira legt je Rechner einen Schluessel an, der geheime Teil bleibt mit Rechten 0600 unter ~/.jaira; der oeffentliche steht in der Personenliste auf dem Ref; Test
+  proof: core/inbox/keys.go ensureMachine, core/inbox/trust.go publishKey; TestTheCopyIsPrivateSearchableAndDeletedOnlyByHand (0600), TestTheKeyIsPublishedOnceWhereRefsAreShared
+- [x] Nur die Rechner des Empfaengers und des Absenders koennen den Text lesen; Test liest den Ref mit einem fremden Schluessel
+  proof: core/inbox/envelope.go seal/open; TestOnlyTheTwoSidesCanReadTheText (fremder Schluessel, und alle Git-Objekte des Remotes ohne Klartext)
+- [x] Ohne Schluessel des Empfaengers wird nicht gesendet, mit klarer Meldung; Klartext gelangt nie auf einen Ref; Test
+  proof: core/inbox/box.go Send; TestARefusedMessageReachesNoRef, TestMsgToAPersonWithoutAKeyIsRefused, TestASendTakesPlainTextOffTheRef
+- [x] Eine gefaelschte oder veraenderte Nachricht wird als solche gezeigt und nie beantwortet; ein neuer Schluessel einer bekannten Person gibt eine Warnung; Test
+  proof: core/inbox/box.go Receive; TestAForgedOrChangedMessageIsShownAsSuch, TestAMessageCannotBeTakenOverOrMoved, TestEnterOnAForgedMessageOpensNoChat, TestANewKeyOfAKnownPersonWaitsForConfirmation
+- [x] Gelesenes verschwindet 7 Tage nach dem Lesen vom Ref, Ungelesenes nach 28 Tagen; der Ref behaelt keine alte Historie; Test (decision Alex 2026-12-26)
+  proof: core/inbox/box.go staying/Sweep, core/gitref WriteInbox; TestMessagesLeaveTheRef, TestAnInboxRefKeepsNoHistory
+- [x] Laenge und Zahl der Nachrichten sind begrenzt; Texte, die wie Passwort oder Token aussehen, werden abgelehnt; Test
+  proof: core/inbox/limits.go; TestARefusedMessageReachesNoRef, TestAFullInboxRefusesMore, TestTextsThatLookLikeCredentials
+- [x] Jede Nachricht traegt eine Art (Frage, Antwort, Info, Bitte), worum es geht (Ticket oder Branch) und die Sprache des Textes; Test
+  proof: core/inbox/limits.go check; TestMsgSaysWhatItWantsAndIsAbout, TestAMessageArrivesWithEverythingItCarries
+- [x] docs und core/release/notes/<ID>.md
+  proof: docs/COMMANDS.md, README.md, docs/adr/0080-sync-messages-are-encrypted-and-signed.md, core/release/notes/SA3BER.md
+- [x] Jede gesendete und empfangene Nachricht liegt als Kopie unter ~/.jaira, mit Rechten 0600, und bleibt dort unbegrenzt: jaira loescht sie nie von selbst, auch nicht, wenn sie vom Ref verschwindet; sie laesst sich durchsuchen und von Hand loeschen; Test (decision Alex 2026-12-26)
+  proof: core/inbox/archive.go, internal/cli/messages.go; TestTheCopyIsPrivateSearchableAndDeletedOnlyByHand, TestMessagesLeaveTheRef, TestMessagesListsSearchesAndDeletes
+- [x] Ein Rechner traegt seinen Schluessel einmal je Rechner und Board selbst ein (Start des Boards, jaira inbox, jaira msg), nur wo die Refs schon geteilt sind, mit einer Zeile dazu; offline versucht er es spaeter ohne Fehler; Test (decision Teamlead 2026-12-26)
+  proof: core/refsync/refsync.go PublishKey, internal/tui/refs.go fetchRefs, internal/cli/inbox.go; TestTheKeyIsPublishedOnceWhereRefsAreShared, TestAKeyThatCouldNotBePublishedOfflineIsTriedAgain
+- [x] An einen neuen, unbestaetigten Schluessel einer bekannten Person wird nicht verschluesselt, bis 'jaira people trust' ihn bestaetigt; ein neuer Schluessel, den ein schon bestaetigter Schluessel derselben Person unterschrieben hat, braucht keine Bestaetigung; Test (decision Teamlead 2026-12-26)
+  proof: core/inbox/trust.go keysOf/Confirm; TestANewKeyOfAKnownPersonWaitsForConfirmation, TestAKeySignedByAKnownKeyNeedsNoConfirmation, TestAnEditedPeopleListGivesNoStrangerTheText
+- [ ] seen by a person: in Comms (Taste i) eine Nachricht an einen Kollegen schicken und empfangen; Meldung ueber einen neuen Schluessel und die Zeile beim ersten Start ansehen
 
 ## Options
 
@@ -65,3 +83,8 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 15:02 · Sascha** — ADR-Entwurf: docs/adr/0080-sync-messages-are-encrypted-and-signed.md. Geprueft: age beweist den Absender nicht (sagt der Autor selbst), darum eigene ed25519-Unterschrift aus der Go-Standardbibliothek. age v1.4.0 zieht nur hpke und x/crypto nach. Auf upstream gibt es noch keinen refs/jaira/inbox.
 - **2026-12-26 15:02 · Sascha** — Selbst entschieden (bitte widersprechen, wenn falsch): 'gelesen' heisst abgehakt (x in Comms oder jaira inbox --ack), weil Oeffnen laut VX6N7V nichts abhakt; danach 7 Tage. Schluessel stehen als ein Wort in der Zeile der Person, damit ein aelteres jaira sie beim Neuschreiben der Liste behaelt. Grenzen: 4000 Zeichen, 100 Nachrichten je Ref. Der Chat liest die lokale Kopie, nicht den Ref.
 - **2026-12-26 15:02 · Sascha** — FRAGE 1 - Wann traegt ein Rechner seinen oeffentlichen Schluessel in die Personenliste ein? Ohne ihn kann man der Person nicht schreiben. 1) (Recommended) Von selbst beim Start des Boards und bei jaira inbox/msg: jeder ist nach dem Update sofort erreichbar; dafuer pusht jaira einmal je Rechner ungefragt. 2) Von selbst, aber erst bei jaira inbox/msg oder beim Oeffnen von Comms: kein Push nur durch Zuschauen; wer Comms nie oeffnet, ist nicht erreichbar. 3) Nur mit eigenem Befehl: volle Kontrolle; viele vergessen es. || FRAGE 2 - Eine bekannte Person hat ploetzlich einen neuen Schluessel (neuer Rechner oder Angreifer). Was passiert bis zur Bestaetigung? 1) (Recommended) Warnung, und an den neuen Schluessel wird erst nach 'jaira people trust <person> <fingerprint>' verschluesselt: ein Angreifer liest nie mit; der neue Rechner liest erst nach der Bestaetigung. 2) Nur Warnung, es wird sofort auch an ihn verschluesselt: bequemer; ein Angreifer kann mitlesen, bis jemand die Warnung beachtet.
+- **2026-12-26 15:03 · Sascha** — decision (teamlead 2026-12-26): 1: 1, 2: 1. Zu 1: folgt aus dem, was Alex bestaetigt hat: jaira legt den Schluessel selbst an und der oeffentliche Teil steht in der Personenliste. Nur einmal je Rechner und Board, nur wo die Refs schon geteilt werden, mit einer Zeile, die es sagt; ohne Netz spaeter noch einmal, nie als Fehler. Zu 2: ein untergeschobener Schluessel darf nie mitlesen. Ist der neue Schluessel von einem schon vertrauten Schluessel derselben Person unterschrieben (zweiter eigener Rechner), braucht es keine Bestaetigung; sonst nur mit jaira people trust. Alex sieht beides bei der Abnahme und kann es aendern.
+- **2026-12-26 15:06 · Sascha** — Plan: 1) gitref: Inbox-Ref ohne Eltern-Commit, leer = Ref weg. 2) people: Schluesselwoerter in der Zeile. 3) core/inbox: keys, trust, envelope, limits, archive, box (senden, empfangen, aufraeumen). 4) refsync.Incoming ueber die Box. 5) CLI msg/inbox/messages/people trust. 6) TUI Comms. 7) Tests, docs, notes. Merker je Klon in RepoStateDir/known-keys.json: Schluessel -> Name, unter dem er zuerst gesehen wurde; Zeilen, die Schluessel aus zwei Namen mischen, gelten ganz als unbestaetigt.
+- **2026-12-26 15:21 · Sascha** — waiting: betroffene Tests (core, cli, tui) ueber heavy, seit 15:21. Code, Tests, docs und notes stehen im Arbeitsbaum, noch nicht committet. core/inbox lief einmal ganz gruen. Alter Test TestAnAckedMessageDoesNotComeBackAfterPrune ist weg: der Fall (Haken nach 30 Tagen vergessen) steckt jetzt in TestAReplayedMessageIsNoNews.
+- **2026-12-26 15:31 · Sascha** — waiting: zweiter Testlauf (refsync ganz, cli und tui nur Nachrichten) seit 15:31. Der erste brach nach 10 Minuten ab, weil der Server voll war, nicht wegen eines Haengers; seitdem in Teilen und mit laengerer Frist.
+- **2026-12-26 15:37 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

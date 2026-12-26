@@ -33,9 +33,15 @@ A signature of our own is needed.
    or moved to another inbox. The signer is named inside the ciphertext as well, so nobody can
    sign somebody else's ciphertext as their own.
 3. **Trust.** A machine remembers the first keys it sees for a person. A later key of the same
-   person gives a warning. OPEN, question 2: what happens until somebody confirms it.
+   person gives a warning, and nothing is encrypted to it until somebody confirms it with
+   `jaira people trust <name> <fingerprint>`. One exception: a key that an already known key of
+   the same person has signed counts at once. Confirming your own second computer on the first
+   one makes that signature. A line that mixes keys first seen under two people counts as
+   unconfirmed as a whole.
 4. **No key, no message.** Without a key of the recipient, nothing is sent and the command says
-   what the recipient has to do. OPEN, question 1: when a machine publishes its key.
+   what the recipient has to do. A machine publishes its key by itself, once per board, when the
+   board is opened or `jaira inbox` or `jaira msg` runs, and says so in one line. It does so only
+   where the board's refs are shared already; offline it tries again later.
 5. **Bad messages.** A line with a wrong signature, a changed ciphertext or plain text is shown
    as forged, without its content. Comms opens no chat from it.
 6. **Cleaning up.** Every write of an inbox ref is a commit without a parent, so the ref carries
@@ -51,6 +57,10 @@ A signature of our own is needed.
 
 - Who writes to whom, and when, stays visible.
 - Whoever steals a secret key reads every message encrypted to it that was kept anywhere.
+- An old message can be pushed again into another repository in which the same two people write
+  to each other. It is still a message its sender wrote.
+- A key stays on the list until somebody takes it off by hand; there is no command for a lost
+  computer yet.
 - Whoever may push can delete messages, and can put a key in the list before anybody has seen
   that person's first one.
 - `jaira handover --message` is a note on the ticket, not a message: it stays readable.

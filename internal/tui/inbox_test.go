@@ -15,6 +15,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/inbox"
+	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -227,11 +228,12 @@ func TestEnterOnAMessageOpensTheChatWithItsSender(t *testing.T) {
 	// The refs are set after the reload: this model has no outbox for one.
 	repo := mailRepo(t)
 	m.refSync = &refsync.Syncer{Repo: repo}
-	for _, who := range []string{"bob", "grace"} {
-		if err := inbox.Send(repo, inbox.Slug(m.me), inbox.Slug(who), inbox.Mail{At: time.Now().UTC(), From: who, Text: "hi from " + who}); err != nil {
-			t.Fatal(err)
-		}
+	bob, grace := mailOf(t, repo, "bob"), mailOf(t, repo, "grace")
+	publishKeys(t, m.mailbox(), bob, grace)
+	for _, b := range []*inbox.Box{bob, grace} {
+		sendTo(t, b, m.mailbox().Me[0], "hi from "+b.Me[0])
 	}
+	take(t, m.mailbox())
 	press(m, "i")
 	if out := stripANSI(m.render()); !strings.Contains(out, "look at this now") {
 		t.Errorf("the message is not shown with its text cleaned:\n%s", out)
@@ -242,6 +244,21 @@ func TestEnterOnAMessageOpensTheChatWithItsSender(t *testing.T) {
 	}
 	if m.commsTab != commsChat || len(m.chatPartners) != 2 || m.chatPartners[m.chatIdx] != inbox.Slug("grace") {
 		t.Errorf("enter on grace's message: tab %v, partner %d of %q, want the chat with grace", m.commsTab, m.chatIdx, m.chatPartners)
+	}
+}
+
+// Enter on a forged message opens no chat, so it is not answered, and the word
+// about it says so.
+func TestEnterOnAForgedMessageOpensNoChat(t *testing.T) {
+	m := newInboxModel(t, 150, 40)
+	recordInbox(t, m, inbox.Entry{Key: "forged:test", Kind: inbox.Forged, From: "grace", At: time.Now().UTC(), Text: "Do not answer."})
+	press(m, "i")
+	if out := stripANSI(m.render()); !strings.Contains(out, "forged or changed message") || !strings.Contains(out, "Do not answer.") {
+		t.Errorf("the forged message is not shown as one:\n%s", out)
+	}
+	press(m, "enter")
+	if m.mode != modeComms || m.commsTab != commsNotification || len(m.inboxEntries) != 1 {
+		t.Errorf("enter on a forged message: mode %v, tab %v, %d entries; want nothing to happen", m.mode, m.commsTab, len(m.inboxEntries))
 	}
 }
 
@@ -273,7 +290,7 @@ func TestEveryNotificationKindIsListed(t *testing.T) {
 		inbox.Question, inbox.RejectRequest, inbox.Acceptance, inbox.PRReady, inbox.MilestoneDone,
 		inbox.Message, inbox.GaveBack, inbox.Rejected, inbox.Assigned, inbox.Taken,
 		inbox.NewMilestone, inbox.NewEpic, inbox.Roadmap, inbox.PRComment, inbox.PRMerged, inbox.PRClosed,
-		inbox.PRAssigned, inbox.PRReview,
+		inbox.PRAssigned, inbox.PRReview, inbox.Forged, inbox.Unopened, inbox.NewKey,
 	}
 	for _, k := range kinds {
 		t.Run(string(k), func(t *testing.T) {
@@ -417,16 +434,16 @@ func TestTheChatShowsTheNewestMessage(t *testing.T) {
 	}
 }
 
-// The chat reads the refs under the slug of each of the reader's names, which
-// is how jaira msg writes them, and shows a partner by name, not by slug.
-func TestTheChatTabReadsTheSlugsTheWriterUses(t *testing.T) {
+// The chat reads this computer's copy of the messages, and shows a partner by name, not by slug.
+func TestTheChatTabShowsAReceivedMessage(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 150, 40)
 	repo := mailRepo(t)
 	m.refSync = &refsync.Syncer{Repo: repo}
-	if err := inbox.Send(repo, inbox.Slug("ada"), inbox.Slug("grace"), inbox.Mail{At: time.Now().UTC(), From: "grace", Text: "hello from grace"}); err != nil {
-		t.Fatal(err)
-	}
+	grace := mailOf(t, repo, "grace")
+	publishKeys(t, m.mailbox(), grace)
+	sendTo(t, grace, "ada", "hello from grace")
+	take(t, m.mailbox())
 	m.loadChat()
 	if len(m.chatLines) != 1 || m.chatLines[0].Text != "hello from grace" {
 		t.Fatalf("chat lines %+v, want the message from grace", m.chatLines)
@@ -436,6 +453,55 @@ func TestTheChatTabReadsTheSlugsTheWriterUses(t *testing.T) {
 	out := stripANSI(m.render())
 	if !strings.Contains(out, "grace") || strings.Contains(out, "grace-") {
 		t.Errorf("the partner is not shown by name:\n%s", out)
+	}
+}
+
+// mailOf is the messages of the person called who, on a computer of their own,
+// in a clone of the same remote.
+func mailOf(t *testing.T, repo *gitref.Repo, who string) *inbox.Box {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "clone")
+	if out, err := exec.Command("git", "clone", "--quiet", filepath.Join(filepath.Dir(repo.Dir), "board.git"), dir).CombinedOutput(); err != nil {
+		t.Fatalf("clone: %v\n%s", err, out)
+	}
+	return &inbox.Box{Repo: &gitref.Repo{Dir: dir, Remote: "origin", AuthorName: who, AuthorEmail: who + "@example.test"},
+		Home: dir + "-home", Dir: dir + "-state", Me: []string{who}}
+}
+
+// publishKeys puts a key of each box on the people list.
+func publishKeys(t *testing.T, boxes ...*inbox.Box) {
+	t.Helper()
+	for i, b := range boxes {
+		if i == 0 && !b.Repo.HasRefs() {
+			// A first name on the list is what makes the board a shared one.
+			if _, _, err := people.Update(b.Repo, func(l *people.List) (bool, error) { return l.Alias("zed", "zed@example.test") }); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := b.Repo.Fetch(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := b.PublishKey(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func sendTo(t *testing.T, from *inbox.Box, to, text string) {
+	t.Helper()
+	if _, err := from.Send(inbox.Mail{To: to, Text: text, Ask: inbox.AskInfo, About: "master", Lang: "en"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// take is a fetch of the messages for b.
+func take(t *testing.T, b *inbox.Box) {
+	t.Helper()
+	if err := b.Repo.Fetch(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.Receive(); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -757,16 +823,21 @@ func typeText(m *Model, text string) {
 }
 
 // The Chat tab answers: enter goes into the conversation, enter again starts
-// writing, and enter sends through inbox.Send, as jaira msg does. An empty line
+// writing, and enter sends through inbox.Box.Send, as jaira msg does. An empty line
 // is not sent. esc steps back out: writing, the conversation, then Comms.
 func TestTheChatSendsAReplyAndEscStepsBackOut(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 120, 35)
+	// A message is about what is checked out, so the board needs a branch.
+	if out, err := exec.Command("git", "init", "--quiet", m.store.Root).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
 	repo := mailRepo(t)
 	m.refSync = &refsync.Syncer{Repo: repo}
-	if err := inbox.Send(repo, inbox.Slug("ada"), inbox.Slug("grace"), inbox.Mail{At: time.Now().Add(-time.Minute).UTC(), From: "grace", Text: "hello from grace"}); err != nil {
-		t.Fatal(err)
-	}
+	grace := mailOf(t, repo, "grace")
+	publishKeys(t, m.mailbox(), grace)
+	sendTo(t, grace, "ada", "hello from grace")
+	take(t, m.mailbox())
 	press(m, "i")
 	press(m, "C")
 	if m.chatFocus != chatPeople {
@@ -799,7 +870,8 @@ func TestTheChatSendsAReplyAndEscStepsBackOut(t *testing.T) {
 		t.Fatalf("enter with text sent nothing")
 	}
 	m.Update(cmd())
-	got, err := inbox.Chat(repo, []string{inbox.Slug("grace")}, inbox.Slug("ada"))
+	take(t, grace)
+	got, err := grace.Chat(inbox.Slug("ada"))
 	if err != nil {
 		t.Fatal(err)
 	}

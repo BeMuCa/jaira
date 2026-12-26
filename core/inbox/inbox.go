@@ -37,6 +37,12 @@ const (
 	Taken    Kind = "taken"
 	Message  Kind = "message"
 
+	// Recorded about messages that cannot be shown as one. Their text is
+	// jaira's own.
+	Forged   Kind = "forged_message"
+	Unopened Kind = "unopened_message"
+	NewKey   Kind = "new_key"
+
 	// Derived from board state.
 	Question      Kind = "question"
 	RejectRequest Kind = "reject_request"
@@ -67,6 +73,12 @@ func Label(k Kind) string {
 		return "taken over"
 	case Message:
 		return "message"
+	case Forged:
+		return "forged or changed message"
+	case Unopened:
+		return "message that cannot be opened"
+	case NewKey:
+		return "new key, not confirmed"
 	case Question:
 		return "question for you"
 	case RejectRequest:
@@ -106,7 +118,7 @@ func Label(k Kind) string {
 // or a pull request that waits on them. The rest is for their information.
 func YourMove(k Kind) bool {
 	switch k {
-	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Message,
+	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Message, Forged, NewKey,
 		PRReady, PRComment, PRAssigned, PRReview:
 		return true
 	}
@@ -125,11 +137,11 @@ func Marker(k Kind) string {
 		return "<"
 	case Assigned:
 		return ">"
-	case Rejected:
+	case Rejected, Forged, NewKey:
 		return "!"
 	case Taken:
 		return "~"
-	case Message:
+	case Message, Unopened:
 		return "@"
 	case PRReady, PRComment, PRMerged, PRClosed, PRAssigned, PRReview:
 		return "#"
@@ -153,6 +165,12 @@ type Entry struct {
 	Branch string    `json:"branch,omitempty"`
 	Commit string    `json:"commit,omitempty"`
 	Text   string    `json:"text,omitempty"`
+
+	// Of a message: what it wants, the ticket or branch it is about, and the
+	// language of its text.
+	Ask   Ask    `json:"message_kind,omitempty"`
+	About string `json:"about,omitempty"`
+	Lang  string `json:"lang,omitempty"`
 }
 
 // State is the whole inbox file: what waits, the keys already acked, and the
@@ -306,6 +324,11 @@ func AckTicketAssignments(dir, id string) error {
 	})
 }
 
+// ackMatching acks every entry that matches.
+func ackMatching(dir string, match func(Entry) bool) error {
+	return update(dir, func(st *State, now time.Time) { ackWhere(st, now, match) })
+}
+
 // ackWhere moves the entries that match into the acked map.
 func ackWhere(st *State, now time.Time, match func(Entry) bool) {
 	kept := []Entry{}
@@ -351,7 +374,8 @@ func update(dir string, fn func(st *State, now time.Time)) error {
 	if err != nil {
 		return err
 	}
-	return ticket.WriteAtomic(filepath.Join(dir, FileName), append(raw, '\n'))
+	// It holds the text of messages.
+	return ticket.WriteAtomicPrivate(filepath.Join(dir, FileName), append(raw, '\n'))
 }
 
 // ansi matches the escape sequences a terminal would act on: CSI, OSC and a

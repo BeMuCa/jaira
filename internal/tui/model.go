@@ -1249,6 +1249,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		before := m.flashAt
 		m.announceMilestones(msg.milestones, msg.merged)
 		m.announceArrivals(msg.arrivals)
+		if msg.keyed {
+			news := "this computer's message key is on the people list now, so others can write to you"
+			if m.flashAt != before {
+				news = m.flashMsg + "; " + news
+			}
+			m.flash(news)
+		}
 		if re := msg.warn; re != nil {
 			// The same words as 'jaira fetch': without them the board retries
 			// every few minutes in silence while the person believes the

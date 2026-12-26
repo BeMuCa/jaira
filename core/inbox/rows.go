@@ -69,6 +69,10 @@ func Groups(milestones []*milestone.Milestone, epics []*epic.Epic) func(id strin
 	return func(id string) string { return groups[id] }
 }
 
+// AboutMessages says whether a kind is jaira's own word about messages it does
+// not show: its text is not a person's.
+func AboutMessages(k Kind) bool { return k == Forged || k == Unopened || k == NewKey }
+
 // Line is one row as one line of text, for people. name is the sender as the
 // board shows it. Names and titles are cleaned of control characters here: the
 // text came from another person.
@@ -82,10 +86,18 @@ func Line(r Row, name string) string {
 	case r.Kind == Message:
 		e := r.Entries[0]
 		about := ""
-		if e.ID != "" {
+		if e.About != "" {
+			about = " about " + Clean(e.About)
+		} else if e.ID != "" {
 			about = " about " + Clean(ticket.Handle(e.ID))
 		}
-		return fmt.Sprintf("message from %s%s: %s", from, about, Clean(e.Text))
+		what := "message"
+		if e.Ask != "" {
+			what = string(e.Ask)
+		}
+		return fmt.Sprintf("%s from %s%s: %s", what, from, about, Clean(e.Text))
+	case AboutMessages(r.Kind):
+		return Label(r.Kind) + ": " + Clean(r.Entries[0].Text)
 	case r.Group != "" && len(r.Entries) > 1:
 		line := fmt.Sprintf("%d tickets in %s %s", len(r.Entries), Clean(r.Group), head)
 		for _, e := range r.Entries {

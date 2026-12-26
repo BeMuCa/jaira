@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/refsync"
@@ -42,7 +43,11 @@ type chatRef struct {
 }
 
 // chatSentMsg is the end of a send from the Chat tab.
-type chatSentMsg struct{ err error }
+type chatSentMsg struct {
+	to   string
+	sent inbox.Sent
+	err  error
+}
 
 // loadInbox reads what waits for this person: the recorded entries and the ones
 // the board state implies, those that ask something of the reader first (see
@@ -197,28 +202,44 @@ func (m *Model) keyChatTyping(k tea.KeyPressMsg, s string) tea.Cmd {
 	return nil
 }
 
+// mailbox is this user's messages, or nil on a board without a repository or a
+// computer without a home directory.
+func (m *Model) mailbox() *inbox.Box {
+	if m.refSync == nil || m.refSync.Repo == nil {
+		return nil
+	}
+	home, ok := m.store.UserDir()
+	if !ok {
+		return nil
+	}
+	return &inbox.Box{Repo: m.refSync.Repo, Home: home, Dir: m.store.RepoStateDir(), Me: identity.Aliases(m.store.Root)}
+}
+
 // sendChat sends what was written to the person the chat is with, the way jaira
-// msg does: inbox.Send, from the reader's people-list name. Nothing is sent
+// msg does: inbox.Box.Send, which encrypts and signs it. Its kind and language
+// are read off the text, and it is about what is checked out. Nothing is sent
 // while the text is empty or a send is still on its way. The send needs the
 // remote, so it runs off the key and reports back with chatSentMsg.
 func (m *Model) sendChat() tea.Cmd {
 	text := strings.TrimSpace(m.chatInput)
+	box := m.mailbox()
 	switch {
 	case m.chatSending:
 		return nil
 	case text == "":
 		m.chatStatus = "type a message first: an empty one is not sent"
 		return nil
-	case m.refSync == nil || m.refSync.Repo == nil || m.chatIdx >= len(m.chatPartners):
+	case box == nil || m.chatIdx >= len(m.chatPartners):
 		m.chatStatus = "not sent: messages travel on a git ref, and this board has no repository"
 		return nil
 	}
-	repo, to := m.refSync.Repo, m.chatPartners[m.chatIdx]
-	from := boardPeople.Load().Canonical(m.me)
-	mail := inbox.Mail{At: time.Now().UTC(), From: from, Text: text}
+	mail := inbox.Mail{To: chatName(m.chatPartners[m.chatIdx]), Text: text, Ask: inbox.GuessAsk(text), Lang: inbox.GuessLang(text)}
+	store := m.store
 	m.chatSending, m.chatStatus = true, "sending..."
 	return func() tea.Msg {
-		return chatSentMsg{err: inbox.Send(repo, to, inbox.Slug(from), mail)}
+		mail.About, mail.Ticket = gitrepo.WorkingOn(store)
+		sent, err := box.Send(mail)
+		return chatSentMsg{to: mail.To, sent: sent, err: err}
 	}
 }
 
@@ -231,6 +252,9 @@ func (m *Model) chatSent(msg chatSentMsg) {
 		return
 	}
 	m.chatInput, m.chatStatus = "", "sent"
+	if n := len(msg.sent.Unconfirmed); n > 0 {
+		m.chatStatus = inbox.Clean(fmt.Sprintf("sent, but not to a new key of %s: confirm it with jaira people trust", msg.to))
+	}
 	m.loadChat()
 }
 
@@ -378,17 +402,14 @@ func (m *Model) ackEntry(e inbox.Entry) bool {
 
 // loadChat reads the people the reader has a conversation with and the
 // conversation with the one the cursor is on, with its newest message selected.
-// It reads the refs this clone has and fetches nothing.
+// It reads this computer's copy of the messages and fetches nothing.
 func (m *Model) loadChat() {
 	m.chatPartners, m.chatLines, m.chatMsgIdx = nil, nil, 0
-	if m.refSync == nil || m.refSync.Repo == nil {
+	box := m.mailbox()
+	if box == nil {
 		return
 	}
-	var mine []string
-	for _, a := range identity.Aliases(m.store.Root) {
-		mine = append(mine, inbox.Slug(a))
-	}
-	partners, err := inbox.Partners(m.refSync.Repo, mine)
+	partners, err := box.Partners()
 	if err != nil {
 		m.warnings = append(m.warnings, "chat: "+err.Error())
 		return
@@ -398,7 +419,7 @@ func (m *Model) loadChat() {
 	if len(partners) == 0 {
 		return
 	}
-	lines, err := inbox.Chat(m.refSync.Repo, mine, partners[m.chatIdx])
+	lines, err := box.Chat(partners[m.chatIdx])
 	if err != nil {
 		m.warnings = append(m.warnings, "chat: "+err.Error())
 		return
@@ -519,6 +540,8 @@ func commsRowText(e inbox.Entry) string {
 		return inbox.Clean(ticket.Handle(e.ID)) + "  " + inbox.Clean(e.Title)
 	case e.Kind == inbox.Message:
 		return inbox.Clean(boardPeople.Load().Canonical(e.From)) + "  " + inbox.Clean(e.Text)
+	case inbox.AboutMessages(e.Kind):
+		return inbox.Clean(inbox.Label(e.Kind)) + "  " + inbox.Clean(boardPeople.Load().Canonical(e.From))
 	}
 	return strings.TrimSpace(inbox.Clean(inbox.Label(e.Kind)) + "  " + inbox.Clean(e.Title))
 }
@@ -558,6 +581,9 @@ func (m *Model) commsDetail(e inbox.Entry, width int) string {
 	} else {
 		field("name", e.Title)
 	}
+	field("kind", string(e.Ask))
+	field("about", e.About)
+	field("language", e.Lang)
 	field("from", boardPeople.Load().Canonical(e.From))
 	if !e.At.IsZero() {
 		field("at", e.At.Local().Format("2006-01-02 15:04"))

@@ -1,0 +1,458 @@
+package inbox
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"io/fs"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/people"
+)
+
+// Repo is what messages travel in. *gitref.Repo implements it.
+type Repo interface {
+	people.Repo
+	ReadInbox(to, from string) ([]byte, string, error)
+	WriteInbox(to, from string, content []byte, lease string) (string, error)
+	ListInboxPairs() ([]string, error)
+	HasRefs() bool
+	Board() string
+}
+
+// Box is one person's messages in one clone. The command line, the board and a
+// fetch all go through it, so no path writes or reads a ref unencrypted.
+type Box struct {
+	Repo Repo
+	// Home is jaira's per-user directory: this computer's key and its copy of
+	// the messages.
+	Home string
+	// Dir is the repository's state directory: the inbox and the keys seen.
+	Dir string
+	// Me is every name this user is known by, the jaira name first.
+	Me []string
+	// Now is the clock; nil is time.Now.
+	Now func() time.Time
+}
+
+func (b *Box) now() time.Time {
+	if b.Now != nil {
+		return b.Now()
+	}
+	return time.Now()
+}
+
+var errNobody = errors.New("nobody to write as: set git's user.name first")
+
+// me is the name this user writes under, "" when nothing says who that is.
+func (b *Box) me() string {
+	if len(b.Me) == 0 || b.Me[0] == identity.Unknown {
+		return ""
+	}
+	return b.Me[0]
+}
+
+// sendAttempts bounds how often a send is redone after losing a race.
+const sendAttempts = 4
+
+var (
+	// ErrBusy means the send lost every round to somebody else's. Nothing of it
+	// arrived.
+	ErrBusy = errors.New("the inbox kept changing on the remote while this message was sent")
+	// ErrNoKey means the recipient has published no key, so nobody could read
+	// the message but its sender.
+	ErrNoKey = errors.New("has no message key yet")
+	// ErrUnconfirmed means every key of the recipient is one nobody confirmed.
+	ErrUnconfirmed = errors.New("has only keys you have not confirmed")
+	// ErrFull means too many messages wait in the recipient's inbox.
+	ErrFull = errors.New("too many messages are waiting")
+)
+
+// Sent is what a send did.
+type Sent struct {
+	Key string
+	// Published says this computer's key went onto the people list on the way.
+	Published bool
+	// Unconfirmed are the fingerprints of recipient keys the message was not
+	// encrypted to.
+	Unconfirmed []string
+}
+
+// Send encrypts m to every confirmed computer of the recipient and of the
+// sender, signs it and puts it on the inbox ref. From is the user's own name. It
+// needs the remote: a message that could not be pushed is kept nowhere.
+func (b *Box) Send(m Mail) (Sent, error) {
+	var done Sent
+	if b.me() == "" {
+		return done, errNobody
+	}
+	m.From, m.At = b.me(), b.now().UTC()
+	if err := m.check(); err != nil {
+		return done, err
+	}
+	if looksSecret(m.Text) || looksSecret(m.About) {
+		return done, ErrSecret
+	}
+	if err := b.Repo.Usable(); err != nil {
+		return done, err
+	}
+	to, from := Slug(m.To), Slug(m.From)
+	for range sendAttempts {
+		if err := b.Repo.Fetch(); err != nil {
+			return done, err
+		}
+		l, err := people.Load(b.Repo)
+		if err != nil {
+			return done, err
+		}
+		r, err := b.roster(l)
+		if err != nil {
+			return done, err
+		}
+		theirs, fresh := r.keys(m.To)
+		done.Unconfirmed = nil
+		for _, k := range fresh {
+			done.Unconfirmed = append(done.Unconfirmed, k.Fingerprint())
+		}
+		if len(theirs) == 0 {
+			if len(fresh) > 0 {
+				return done, fmt.Errorf("%s %w", m.To, ErrUnconfirmed)
+			}
+			return done, fmt.Errorf("%s %w", m.To, ErrNoKey)
+		}
+		wrote, err := b.publishKey(l)
+		done.Published = done.Published || wrote
+		if err != nil {
+			return done, err
+		}
+		me, err := loadMachine(b.Home)
+		if err != nil {
+			return done, err
+		}
+		mine, _ := r.keys(m.From)
+		line, e, err := me.seal(m, append(append([]Key{me.key()}, theirs...), mine...))
+		if err != nil {
+			return done, err
+		}
+		if len(line) > maxLine {
+			return done, fmt.Errorf("%w: too long once encrypted for %d computers", ErrBadMail, len(theirs)+len(mine))
+		}
+		content, lease, err := b.Repo.ReadInbox(to, from)
+		if err != nil && !errors.Is(err, gitref.ErrNoRef) {
+			if lease = b.tip(to, from); lease == "" {
+				return done, err
+			}
+			content = nil // a ref with no messages file is written anew
+		}
+		lines := b.staying(content, nil)
+		if len(lines) >= MaxWaiting {
+			return done, fmt.Errorf("%w in the inbox of %s (%d); they go once they are acknowledged, or after 28 days", ErrFull, m.To, len(lines))
+		}
+		done.Key = e.key(to, from)
+		commit, err := b.Repo.WriteInbox(to, from, joinLines(append(lines, line)), lease)
+		// A commit with the error means the push landed and only the local copy
+		// of the ref failed to move: the message is on the remote.
+		if err == nil || commit != "" {
+			// A copy that cannot be written now is not a failed send: the next
+			// fetch reads the message off the ref, which is encrypted to this
+			// computer too, and keeps it then.
+			_ = keep(b.Home, Stored{Key: done.Key, Board: b.Repo.Board(), Out: true, Mail: &m})
+			return done, nil
+		}
+		if !errors.Is(err, gitref.ErrRaceLost) {
+			return done, err
+		}
+	}
+	return done, fmt.Errorf("%w — run it again", ErrBusy)
+}
+
+// tip is the commit an inbox ref is at, whatever it carries.
+func (b *Box) tip(to, from string) string {
+	if r, ok := b.Repo.(interface{ Rev(string) string }); ok {
+		return r.Rev(gitref.InboxRefName(to, from))
+	}
+	return ""
+}
+
+func splitLines(content []byte) [][]byte {
+	var out [][]byte
+	for _, l := range bytes.Split(content, []byte("\n")) {
+		if len(bytes.TrimSpace(l)) > 0 {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+func joinLines(lines [][]byte) []byte {
+	var b bytes.Buffer
+	for _, l := range lines {
+		b.Write(l)
+		b.WriteByte('\n')
+	}
+	return b.Bytes()
+}
+
+// staying is the lines of an inbox that belong on its ref: sealed messages not
+// older than unreadFor and, where read is given, not read more than readFor ago.
+// Anything else goes with the next write, a line of plain text first of all. A
+// time that lies ahead by more than a day is wrong and would never run out.
+func (b *Box) staying(content []byte, read func(envelope) bool) [][]byte {
+	var out [][]byte
+	now := b.now()
+	for _, line := range splitLines(content) {
+		e, ok := parseEnvelope(line)
+		if !ok || now.Sub(e.at()) > unreadFor || e.at().Sub(now) > 24*time.Hour || read != nil && read(e) {
+			continue
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+// maxRead bounds how many lines of one inbox ref a fetch looks at. A ref jaira
+// wrote has at most MaxWaiting.
+const maxRead = 4 * MaxWaiting
+
+// pairRef is one inbox ref this user is a side of, as a fetch read it.
+type pairRef struct {
+	to, from string
+	out      bool
+	content  []byte
+	lease    string
+	err      error
+}
+
+func (b *Box) pairs() ([]pairRef, error) {
+	mine := map[string]bool{}
+	for _, n := range b.Me {
+		mine[Slug(n)] = true
+	}
+	names, err := b.Repo.ListInboxPairs()
+	if err != nil {
+		return nil, err
+	}
+	var out []pairRef
+	for _, p := range names {
+		to, from, ok := strings.Cut(p, "/")
+		if !ok || from == "" || !mine[to] && !mine[from] {
+			continue
+		}
+		pr := pairRef{to: to, from: from, out: !mine[to]}
+		pr.content, pr.lease, pr.err = b.Repo.ReadInbox(to, from)
+		if errors.Is(pr.err, gitref.ErrNoRef) {
+			continue
+		}
+		out = append(out, pr)
+	}
+	return out, nil
+}
+
+// Received is what a fetch found in the inbox refs of this user.
+type Received struct {
+	// Entries are what the inbox should hold. Recording one twice is harmless.
+	Entries []Entry
+	// settled says whether an earlier NewKey entry needs nobody any more.
+	settled func(Entry) bool
+	pairs   []pairRef
+}
+
+// Receive opens every message to and from this user that the clone's refs hold,
+// keeps a copy of each, and says what belongs in the inbox. It fetches nothing.
+// What does not prove who wrote it is reported without its content.
+func (b *Box) Receive() (*Received, error) {
+	l, err := people.Load(b.Repo)
+	if err != nil {
+		return nil, err
+	}
+	r, err := b.roster(l)
+	if err != nil {
+		return nil, err
+	}
+	got := &Received{}
+	unconfirmed := map[string]bool{}
+	for i := range l.People {
+		name := l.People[i].Name
+		for _, k := range r.fresh[lower(name)] {
+			e := Entry{Key: newKeyEntry(name, k), Kind: NewKey, From: name, At: b.now().UTC(), Text: newKeyText(name, k, b.isMine(l, name))}
+			if !unconfirmed[e.Key] {
+				unconfirmed[e.Key] = true
+				got.Entries = append(got.Entries, e)
+			}
+		}
+	}
+	got.settled = func(e Entry) bool { return e.Kind == NewKey && !unconfirmed[e.Key] }
+	if got.pairs, err = b.pairs(); err != nil || len(got.pairs) == 0 {
+		return got, err
+	}
+	me, err := loadMachine(b.Home)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	have, _, err := readArchive(b.Home)
+	if err != nil {
+		return nil, err
+	}
+	kept := map[storedID]Stored{}
+	for _, s := range have {
+		kept[s.id()] = s
+	}
+	board := b.Repo.Board()
+	var add []Stored
+	for _, p := range got.pairs {
+		sender := NameOf(l, p.from)
+		if p.err != nil {
+			if !p.out {
+				got.Entries = append(got.Entries, badEntry(Forged, p, sender, "this inbox ref holds no messages file", []string{b.tip(p.to, p.from)}))
+			}
+			continue
+		}
+		var good, fresh []Key
+		if s := bySlug(l, p.from); s != nil {
+			good, fresh = r.keys(s.Name)
+		}
+		// plain are lines that are no sealed message at all.
+		var forged, plain, closed []string
+		waiting := map[string][]string{} // unconfirmed key -> its messages
+		lines := splitLines(p.content)
+		if len(lines) > maxRead {
+			lines = lines[len(lines)-maxRead:]
+		}
+		for _, line := range lines {
+			e, ok := parseEnvelope(line)
+			if !ok {
+				sum := sha256.Sum256(line)
+				plain = append(plain, string(sum[:]))
+				continue
+			}
+			key := e.key(p.to, p.from)
+			old, seen := kept[storedID{key, p.out}]
+			if seen && (p.out || old.Deleted || b.now().Sub(e.at()) > unreadFor) {
+				continue // stored already; an old one coming back is no news
+			}
+			m, signer, err := me.open(e, p.to, p.from, good, fresh)
+			switch {
+			case err == nil:
+				add = append(add, Stored{Key: key, Board: board, Out: p.out, Mail: &m})
+				if !p.out {
+					got.Entries = append(got.Entries, Entry{Key: key, Kind: Message, ID: m.Ticket, From: m.From, At: m.At,
+						Text: m.Text, Ask: m.Ask, About: m.About, Lang: m.Lang})
+				}
+			case errors.Is(err, errFresh):
+				waiting[signer.Fingerprint()] = append(waiting[signer.Fingerprint()], key)
+			case errors.Is(err, errNotForMe):
+				closed = append(closed, key)
+			default:
+				forged = append(forged, key)
+			}
+		}
+		if p.out {
+			continue // the other side is told; this user wrote nothing here
+		}
+		if n := len(forged); n > 0 {
+			got.Entries = append(got.Entries, badEntry(Forged, p, sender,
+				fmt.Sprintf("%s in this inbox %s not signed by %s, or changed on the way. The text is not shown. Do not answer; ask %s another way.",
+					count(n, "message"), isAre(n), sender, sender), forged))
+		}
+		if n := len(plain); n > 0 {
+			got.Entries = append(got.Entries, badEntry(Forged, p, sender,
+				fmt.Sprintf("%s in the inbox from %s that no jaira wrote: not encrypted and not signed. The text is not shown. Do not answer.",
+					count(n, "line"), sender), plain))
+		}
+		if n := len(closed); n > 0 {
+			got.Entries = append(got.Entries, badEntry(Unopened, p, sender,
+				fmt.Sprintf("%s cannot be opened on this computer: sent before its key was known to %s. Another computer of yours may have them.",
+					count(n, "message"), sender), closed))
+		}
+		fps := make([]string, 0, len(waiting))
+		for fp := range waiting {
+			fps = append(fps, fp)
+		}
+		sort.Strings(fps)
+		for _, fp := range fps {
+			got.Entries = append(got.Entries, badEntry(Unopened, p, sender,
+				fmt.Sprintf("%s signed with key %s, which you have not confirmed. Ask %s whether it is theirs, then run: jaira people trust %q %s",
+					count(len(waiting[fp]), "message"), fp, sender, sender, fp), waiting[fp]))
+		}
+	}
+	return got, keep(b.Home, add...)
+}
+
+func count(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+func isAre(n int) string {
+	if n == 1 {
+		return "is"
+	}
+	return "are"
+}
+
+// badEntry is one entry for all the messages of an inbox with the same fault, so
+// a ref full of rubbish is one row. The newest of keys names it: it comes back
+// for another message, not when an older one leaves the ref.
+func badEntry(kind Kind, p pairRef, sender, text string, keys []string) Entry {
+	sum := sha256.Sum256([]byte(keys[len(keys)-1]))
+	return Entry{Key: fmt.Sprintf("%s:%s/%s:%x", kind, p.to, p.from, sum[:6]), Kind: kind, From: sender, At: time.Now().UTC(), Text: text}
+}
+
+func newKeyText(name string, k Key, mine bool) string {
+	run := fmt.Sprintf("jaira people trust %q %s", name, k.Fingerprint())
+	if mine {
+		return fmt.Sprintf("a new key %s stands under your own name. If it is another computer of yours, run here: %s. Until then nothing is encrypted to it.", k.Fingerprint(), run)
+	}
+	return fmt.Sprintf("%s has a new key %s. Ask them another way whether it is theirs, then run: %s. Until then nothing is encrypted to it.", name, k.Fingerprint(), run)
+}
+
+// Settle acknowledges the new-key entries that need nobody any more: confirmed,
+// signed by a known key, or gone from the list.
+func (b *Box) Settle(got *Received) error {
+	st, err := Load(b.Dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range st.Entries {
+		if got.settled(e) {
+			return ackMatching(b.Dir, got.settled)
+		}
+	}
+	return nil
+}
+
+// Sweep takes off the refs what no longer belongs there: messages acknowledged
+// more than seven days ago, any older than 28 days, and lines that are no sealed
+// message. Call it after the entries of got are recorded. It is housekeeping: a
+// write that fails is tried again on the next fetch, by either side.
+func (b *Box) Sweep(got *Received) error {
+	st, err := Load(b.Dir)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, p := range got.pairs {
+		if p.err != nil {
+			continue
+		}
+		read := func(e envelope) bool {
+			at, ok := st.Acked[e.key(p.to, p.from)]
+			return ok && !p.out && b.now().Sub(at) > readFor
+		}
+		stay := b.staying(p.content, read)
+		if len(stay) == len(splitLines(p.content)) {
+			continue
+		}
+		if _, err := b.Repo.WriteInbox(p.to, p.from, joinLines(stay), p.lease); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}

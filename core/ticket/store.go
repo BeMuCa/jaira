@@ -1141,6 +1141,16 @@ func (s *Store) stateHome() (home string, ok bool) {
 	return filepath.Join(h, DirName), true
 }
 
+// UserDir is jaira's per-user directory, $JAIRA_HOME or ~/.jaira. ok is false
+// without a home directory; what must stay on this machine has no place then.
+func (s *Store) UserDir() (dir string, ok bool) {
+	dir, ok = s.stateHome()
+	if !ok {
+		return "", false
+	}
+	return dir, true
+}
+
 // stateKey names a directory after a path: readable enough to recognise, hashed
 // enough that two paths never collide.
 //
@@ -2083,7 +2093,14 @@ func (s *Store) Lock(name string) (func(), error) { return s.lock(name) }
 // Exported because the ticket files are not the only thing in .jaira that two
 // sessions write at once: the tag registry (core/tag) needs the same guarantee,
 // and a second copy of this dance is a second place for it to be subtly wrong.
-func WriteAtomic(path string, data []byte) error {
+func WriteAtomic(path string, data []byte) error { return writeAtomic(path, data, 0o644) }
+
+// WriteAtomicPrivate is WriteAtomic for a file only its owner may read: a key,
+// or what people wrote to each other. It is never readable by others, not even
+// between the write and the rename.
+func WriteAtomicPrivate(path string, data []byte) error { return writeAtomic(path, data, 0o600) }
+
+func writeAtomic(path string, data []byte, mode os.FileMode) error {
 	// Follow a symlink to its target before writing. The tmp-file-plus-rename
 	// dance is what makes a write atomic, but rename replaces the link itself —
 	// so a symlinked ticket would quietly fork into two diverging files, the link
@@ -2111,7 +2128,7 @@ func WriteAtomic(path string, data []byte) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := os.Chmod(tmpName, 0o644); err != nil {
+	if err := os.Chmod(tmpName, mode); err != nil {
 		return err
 	}
 	return renameOver(tmpName, path)
