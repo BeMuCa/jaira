@@ -17,7 +17,7 @@ related:
   - 01M6H72T3VH4CJ4NJBBACW2X0F
 commits: []
 created-at: 2026-12-26T16:42:51Z
-updated-at: 2026-12-26T17:50:55Z
+updated-at: 2026-12-26T17:57:55Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1081171
@@ -104,3 +104,4 @@ review-check: |-
 - **2026-12-26 17:50 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:50 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-26 17:50 · Sascha** — waiting: bug hunt round 3 (subagent) and affected tests since 17:50
+- **2026-12-26 17:57 · Sascha** — bughunt: change: core/ticket/frontmatter.go:341 - class: a CR behind a value with only blanks after it and no comment: rest becomes " " although nothing follows, so repairCR itself leaves a space at the line end, and that is the input of A1TDTY. Example: "goal: one<CR><space>" reads as "one", then jaira set goal=new exits 0 and stores "goal: onew". 5111da0d8 stored "new" there, the parent 73c37cffa refused the write. Edge, not a blocker: only a hand edit makes such a line, old jaira and a line end conversion do not. Fix: drop rest when c is empty; test case "one\r ". ran: jaira set on a scratch board with builds of all three commits
