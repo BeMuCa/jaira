@@ -414,7 +414,8 @@ func (r *Repo) HuntCoverage(commit, ticketID string, paths []string) (HuntState,
 	if r.anyCode(own) {
 		return HuntStale, nil
 	}
-	changed, err := r.run(append([]string{"-c", "core.quotePath=false", "diff", "--name-only", "-z", "HEAD", "--"}, specs...)...)
+	// Named from the repository root whatever diff.relative says.
+	changed, err := r.run(append([]string{"-c", "core.quotePath=false", "-c", "diff.relative=false", "diff", "--name-only", "-z", "HEAD", "--"}, specs...)...)
 	if err != nil {
 		return HuntStale, err
 	}
@@ -474,14 +475,15 @@ func (r *Repo) agentFilePaths() []string {
 func (r *Repo) onlyBlockChanged(path string) bool {
 	spec := ":(top,literal)" + path
 	// Says something when the file was deleted, or its mode or type changed.
-	summary, err := r.run("diff", "--summary", "HEAD", "--", spec)
+	summary, err := r.run("-c", "diff.relative=false", "diff", "--summary", "HEAD", "--", spec)
 	if err != nil || strings.TrimSpace(summary) != "" {
 		return false
 	}
 	// Both sides are read off one diff that shows the whole file, not off the
 	// disk: git leaves out line endings that differ only by core.autocrlf or
 	// .gitattributes, and a comparison of its own would call those a change.
-	patch, err := r.run("diff", "--no-ext-diff", "--no-textconv", "--no-color", "--unified=1000000", "HEAD", "--", spec)
+	// patchSides needs the leading space diff.suppressBlankEmpty takes away.
+	patch, err := r.run("-c", "diff.relative=false", "-c", "diff.suppressBlankEmpty=false", "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--unified=1000000", "HEAD", "--", spec)
 	if err != nil {
 		return false
 	}

@@ -127,6 +127,7 @@ func TestHuntCoverage(t *testing.T) {
 		for _, tc := range []struct {
 			name, file, before, now string
 			autocrlf                string
+			config                  string // a diff.* setting switched on
 			link                    string // the file AGENTS.md leads to
 			want                    HuntState
 		}{
@@ -141,6 +142,10 @@ func TestHuntCoverage(t *testing.T) {
 			{name: "CRLF committed, block only", file: "CLAUDE.md", before: crlf(old), now: crlf(renewed), autocrlf: "false", want: HuntCovers},
 			{name: "no newline at the end, block only", file: "CLAUDE.md", before: strings.TrimSuffix(old, "\n"), now: strings.TrimSuffix(renewed, "\n"), want: HuntCovers},
 			{name: "the last newline taken out too", file: "CLAUDE.md", before: old, now: strings.TrimSuffix(renewed, "\n"), want: HuntUnknown},
+			{name: "diff.suppressBlankEmpty, block only", file: "CLAUDE.md", before: old, now: renewed, config: "diff.suppressBlankEmpty", want: HuntCovers},
+			{name: "diff.suppressBlankEmpty, an empty line moved outside", file: "CLAUDE.md", before: old, now: "\n" + strings.Replace(renewed, "# Mine\n\n", "# Mine\n", 1), config: "diff.suppressBlankEmpty", want: HuntUnknown},
+			{name: "diff.relative, block only", file: "CLAUDE.md", before: old, now: renewed, config: "diff.relative", want: HuntCovers},
+			{name: "diff.relative, outside too", file: "CLAUDE.md", before: old, now: renewed + "more\n", config: "diff.relative", want: HuntUnknown},
 			{name: "a symlinked AGENTS.md, block only", file: "docs/agents.md", link: "docs/agents.md", before: old, now: renewed, want: HuntCovers},
 			{name: "a symlinked AGENTS.md, outside too", file: "docs/agents.md", link: "docs/agents.md", before: old, now: renewed + "more\n", want: HuntUnknown},
 			{name: "before the block too", file: "AGENTS.md", before: old, now: strings.Replace(renewed, "# Mine", "# Ours", 1), want: HuntUnknown},
@@ -164,6 +169,9 @@ func TestHuntCoverage(t *testing.T) {
 						}
 						git(t, dir, "add", "-A")
 						git(t, dir, "commit", "-q", "-m", "link")
+					}
+					if tc.config != "" {
+						git(t, dir, "config", tc.config, "true")
 					}
 					if tc.autocrlf != "" {
 						git(t, dir, "config", "core.autocrlf", tc.autocrlf)
