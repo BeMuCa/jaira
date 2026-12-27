@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:08:00Z
+updated-at: 2026-12-27T23:08:02Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -26,6 +26,7 @@ outcome-why: "Old, seen entries hid the new ones, and messages stood in two plac
 outcome-resolves: each item has its test; the look on a real board is left for the person
 review-summary: "Critique by the worker: shape stands. One list of rows is laid out once per reload and per fold; the chat draws one left and one right column. No simpler shape found that keeps the selection on its entry when sections move."
 executed-by: opus-5-6
+review-gaps: "Optimize by the worker: enter-on-a-message path, its helper openChatWith and the message row went with the section; Derive's Now went with its last use. Nothing else to remove."
 ---
 
 # Die Abschnitte der Notifications sind zugeklappt und zeigen dann nur das Neue
