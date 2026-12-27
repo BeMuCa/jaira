@@ -49,46 +49,83 @@ func (w *webSource) moveGateEnv(t *ticket.Ticket) (gate.Env, error) {
 	return env, err
 }
 
-// inOwnTree reads a ticket's commits and bug hunt beside the worktree it was
-// worked in too: the served checkout does not reach the branch of a ticket
-// worked elsewhere. A worktree that cannot be read — deleted and not pruned, no
-// repository any more — is as if there were none.
+// workPlace is one checkout that can hold a ticket's code, the ticket's file
+// there ("" where it has none) and the ticket's commits that checkout reaches.
+type workPlace struct {
+	repo *gitrepo.Repo
+	file string
+	shas []string
+	// passed says a hunt judged here covers them.
+	passed bool
+}
+
+// holds says p reaches every commit q does.
+func (p workPlace) holds(q workPlace) bool {
+	return !slices.ContainsFunc(q.shas, func(sha string) bool { return !slices.Contains(p.shas, sha) })
+}
+
+// inOwnTree reads a ticket's commits and bug hunt in every place that can hold
+// its code: the served checkout, which does not reach the branch of a ticket
+// worked elsewhere, and each worktree of the ticket. A worktree that cannot be
+// read — deleted and not pruned, no repository any more — has no commits, and
+// so counts for nothing.
 func (w *webSource) inOwnTree(env gate.Env) gate.Env {
 	trees := worktrees(w.s.Root)
-	served := &gitrepo.Repo{Dir: w.s.WorkTree()}
-	// The worktree and the ticket's file there, "" where it has none.
-	own := func(t *ticket.Ticket) (*gitrepo.Repo, string) {
-		dir := ticketsTree(trees, ticket.Handle(t.ID))
-		if dir == "" {
-			return nil, ""
+	places := func(t *ticket.Ticket) []workPlace {
+		var out []workPlace
+		add := func(dir, file string) {
+			repo := &gitrepo.Repo{Dir: dir}
+			shas, _ := repo.CommitsForTicket(file, t.ID) // best effort, as edit.DeriveCommits
+			out = append(out, workPlace{repo: repo, file: file, shas: shas})
 		}
-		file := ""
-		if m, _ := filepath.Glob(filepath.Join(dir, ticket.DirName, ticket.TicketsSubdir, t.ID+"*.md")); len(m) > 0 {
-			file = m[0]
+		for _, tree := range trees {
+			if !tree.isFor(ticket.Handle(t.ID)) {
+				continue
+			}
+			file := ""
+			if m, _ := filepath.Glob(filepath.Join(tree.dir, ticket.DirName, ticket.TicketsSubdir, t.ID+"*.md")); len(m) > 0 {
+				file = m[0]
+			}
+			add(tree.dir, file)
 		}
-		return &gitrepo.Repo{Dir: dir}, file
+		add(w.s.WorkTree(), t.Path)
+		return out
 	}
-	// Both places are asked: either may hold commits the other does not reach.
-	// Best effort, as edit.DeriveCommits.
 	env.DeriveCommits = func(t *ticket.Ticket) []string {
-		shas, _ := served.CommitsForTicket(t.Path, t.ID)
-		if repo, file := own(t); repo != nil {
-			there, _ := repo.CommitsForTicket(file, t.ID)
-			shas = ticket.MergeCommits(there, shas)
+		var shas []string
+		for _, p := range places(t) {
+			shas = ticket.MergeCommits(shas, p.shas)
 		}
 		return shas
 	}
-	// A hunt is judged against one checkout: the worktree where it reaches the
-	// ticket's code, its file there or not; else the served one.
+	// Every place owes a hunt, unless another holds all of its work and more;
+	// of places with the same commits one passing hunt is enough. The answer is
+	// the first place that has none, else a passing one.
 	env.Hunt = func(t *ticket.Ticket) gate.HuntReport {
-		if repo, file := own(t); repo != nil {
+		all := places(t)
+		reports := make([]gitrepo.HuntReport, len(all))
+		for i, p := range all {
+			if slices.ContainsFunc(all, func(q workPlace) bool { return q.holds(p) && !p.holds(q) }) {
+				continue
+			}
 			tk := *t
-			tk.Path = file
-			if rep := repo.HuntCheck(&tk); rep.CodeChanged {
+			tk.Path = p.file
+			reports[i] = p.repo.HuntCheck(&tk)
+			all[i].passed = reports[i].State == gitrepo.HuntOK || reports[i].State == gitrepo.HuntSkipped
+		}
+		var answer gitrepo.HuntReport
+		for i, rep := range reports {
+			switch {
+			case !rep.CodeChanged:
+			case all[i].passed:
+				answer = rep
+			case !slices.ContainsFunc(all, func(q workPlace) bool {
+				return q.passed && q.holds(all[i]) && all[i].holds(q)
+			}):
 				return gate.HuntReport(rep)
 			}
 		}
-		return gate.HuntReport(served.HuntCheck(t))
+		return gate.HuntReport(answer)
 	}
 	return env
 }

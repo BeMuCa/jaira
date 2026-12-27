@@ -223,17 +223,22 @@ func worktrees(root string) []worktree {
 	return out
 }
 
+// isFor says a worktree is one of the ticket's: its branch or its directory
+// ends in the handle.
+func (w worktree) isFor(handle string) bool {
+	slug := strings.ToLower(handle)
+	return strings.HasSuffix(w.branch, "/"+slug) || strings.HasSuffix(w.top, "-"+slug) //wintrap:ok a git refname
+}
+
 // ticketsTree is the board's directory in the worktree a ticket's code is in,
 // "" where it has none: the choice worktreeFor makes in the cockpit's
 // board.ts. A review checkout's branch, review/feat/<id>, ends in the id too,
 // so the branch with the fewest parts wins; a detached tree ranks between the
 // two.
 func ticketsTree(trees []worktree, handle string) string {
-	slug := strings.ToLower(handle)
 	best, bestParts := "", 0.0
 	for _, w := range trees {
-		onBranch := strings.HasSuffix(w.branch, "/"+slug) //wintrap:ok a git refname
-		if !onBranch && !strings.HasSuffix(w.top, "-"+slug) {
+		if !w.isFor(handle) {
 			continue
 		}
 		parts := 2.5

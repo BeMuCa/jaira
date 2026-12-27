@@ -350,53 +350,102 @@ func TestWebDecidesBesideAWorktreeThatCannotBeRead(t *testing.T) {
 	}
 }
 
-// The hunt is judged by the ticket's worktree also where that tree has no
-// ticket file; one that cannot be read leaves it to the served checkout.
-func TestWebHuntGateBesideAWorktreeWithoutTheTicketFile(t *testing.T) {
+// The hunt is owed by every checkout that holds ticket work no other one has:
+// the served one and each readable worktree of the ticket.
+func TestWebHuntGateOverEveryPlaceOfTheTicket(t *testing.T) {
 	for _, place := range []string{"ref", "behind"} {
 		for _, c := range []struct {
-			name            string
-			deleted, merged bool
-			code            int
+			name string
+			code int
+			// work commits in the served checkout and the ticket's tree; hunt
+			// notes a hunt at the head of dir.
+			work func(t *testing.T, d *decidable, tree string, commit, merge func(string), hunt func(string))
 		}{
-			{"branch only", false, false, 409},
-			{"deleted, merged", true, true, 409},
-			{"deleted, branch only", true, false, 200},
+			{"stale tree, later unhunted fix served", 409, func(_ *testing.T, d *decidable, tree string, commit, merge func(string), hunt func(string)) {
+				commit(tree)
+				hunt(tree)
+				merge(tree)
+				commit(d.ada)
+			}},
+			{"hunted served, tree behind it", 200, func(_ *testing.T, d *decidable, tree string, commit, merge func(string), hunt func(string)) {
+				commit(tree)
+				merge(tree)
+				commit(d.ada)
+				hunt(d.ada)
+			}},
+			{"deleted tree beside a second with unhunted code", 409, func(t *testing.T, d *decidable, tree string, commit, _ func(string), _ func(string)) {
+				second := filepath.Join(t.TempDir(), "second")
+				gitRun(t, d.ada, "worktree", "add", "--quiet", "-b", "review/feat/"+strings.ToLower(d.h), second)
+				commit(second)
+				if err := os.RemoveAll(tree); err != nil {
+					t.Fatal(err)
+				}
+			}},
+			{"partly merged, more hunted work on the branch", 200, func(_ *testing.T, _ *decidable, tree string, commit, merge func(string), hunt func(string)) {
+				commit(tree)
+				merge(tree)
+				commit(tree)
+				hunt(tree)
+			}},
+			{"tree without the ticket file, unhunted", 409, func(_ *testing.T, _ *decidable, tree string, commit, _ func(string), _ func(string)) {
+				commit(tree)
+			}},
+			{"tree hunted at its head", 200, func(_ *testing.T, _ *decidable, tree string, commit, _ func(string), hunt func(string)) {
+				commit(tree)
+				hunt(tree)
+			}},
+			{"deleted tree, merged, unhunted", 409, func(t *testing.T, _ *decidable, tree string, commit, merge func(string), _ func(string)) {
+				commit(tree)
+				merge(tree)
+				if err := os.RemoveAll(tree); err != nil {
+					t.Fatal(err)
+				}
+			}},
+			// The branch is in no place: there is no code to hunt.
+			{"deleted tree, branch only", 200, func(t *testing.T, _ *decidable, tree string, commit, _ func(string), _ func(string)) {
+				commit(tree)
+				if err := os.RemoveAll(tree); err != nil {
+					t.Fatal(err)
+				}
+			}},
 		} {
 			t.Run(place+"/"+c.name, func(t *testing.T) {
 				d := newDecidable(t, place, "review", "grace", false)
-				t.Setenv("JAIRA_USER", "grace")
-				for _, args := range [][]string{
-					{"set", d.id, "review-summary=s", "review-gaps=none", "review-verdict=accept", "review-check=c"},
-					{"set", d.id, "assignee=ada"},
-				} {
+				grace := func(args ...string) {
+					t.Setenv("JAIRA_USER", "grace")
 					if out, err := runAndSend(t, d.grace, args...); err != nil {
 						t.Fatalf("%v: %v\n%s", args, err, out)
 					}
+					t.Setenv("JAIRA_USER", "")
 				}
-				t.Setenv("JAIRA_USER", "")
-				for _, args := range [][]string{{"fetch"}, {"lanes", "add", "testing"}} {
+				ada := func(args ...string) {
 					if out, err := runCLI(t, d.ada, args...); err != nil {
 						t.Fatalf("%v: %v\n%s", args, err, out)
 					}
 				}
+				grace("set", d.id, "review-summary=s", "review-gaps=none", "review-verdict=accept", "review-check=c")
+				grace("set", d.id, "assignee=ada")
+				ada("fetch")
+				ada("lanes", "add", "testing")
 				branch := "feat/" + strings.ToLower(d.h)
 				gitRun(t, d.ada, "commit", "--quiet", "--allow-empty", "-m", "base")
 				tree := filepath.Join(t.TempDir(), "own")
 				gitRun(t, d.ada, "worktree", "add", "--quiet", "-b", branch, tree)
-				if err := os.WriteFile(filepath.Join(tree, "code.go"), []byte("package x\n"), 0o644); err != nil {
-					t.Fatal(err)
-				}
-				gitRun(t, tree, "add", "code.go")
-				gitRun(t, tree, "commit", "--quiet", "-m", "feat("+d.h+"): work")
-				if c.merged {
-					gitRun(t, d.ada, "merge", "--quiet", "--ff-only", branch)
-				}
-				if c.deleted {
-					if err := os.RemoveAll(tree); err != nil {
+				n := 0
+				commit := func(dir string) {
+					n++
+					if err := os.WriteFile(filepath.Join(dir, "code.go"), []byte(fmt.Sprintf("package x // %d\n", n)), 0o644); err != nil {
 						t.Fatal(err)
 					}
+					gitRun(t, dir, "add", "code.go")
+					gitRun(t, dir, "commit", "--quiet", "-m", "fix("+d.h+"): work")
 				}
+				merge := func(string) { gitRun(t, d.ada, "merge", "--quiet", "--ff-only", branch) }
+				hunt := func(dir string) {
+					grace("note", d.id, "bughunt: done at "+strings.TrimSpace(gitOut(t, dir, "rev-parse", "HEAD"))+" - 0 findings; files: code.go")
+					ada("fetch")
+				}
+				c.work(t, d, tree, commit, merge, hunt)
 
 				before := d.sha()
 				code, ans := d.b.call("POST", "/"+d.id+"/move",
