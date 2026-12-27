@@ -1992,10 +1992,10 @@ func TestOwnMessagesAreOnTheRightWithTheirTimes(t *testing.T) {
 	}
 	_, right := chatRows(m)
 	stamp := now.Format("15:04")
-	textEnd := m.chatWidth() - len("04.03.2025 12:05") - 2
+	textEnd := m.chatWidth() - len("04.03.25 12:05") - 2
 	var theirs, own int
 	for _, l := range right {
-		body := strings.TrimRight(strings.TrimSuffix(strings.TrimSuffix(l, stamp), noon.Format("02.01.2006 15:04")), " ")
+		body := strings.TrimRight(strings.TrimSuffix(strings.TrimSuffix(l, stamp), noon.Format("02.01.06 15:04")), " ")
 		switch {
 		case strings.Contains(l, "review"):
 			theirs++
@@ -2013,7 +2013,7 @@ func TestOwnMessagesAreOnTheRightWithTheirTimes(t *testing.T) {
 		}
 	}
 	out := strings.Join(right, "\n")
-	if theirs < 2 || own < 3 || strings.Count(out, stamp) != 2 || strings.Count(out, noon.Format("02.01.2006 15:04")) != 1 {
+	if theirs < 2 || own < 3 || strings.Count(out, stamp) != 2 || strings.Count(out, noon.Format("02.01.06 15:04")) != 1 {
 		t.Errorf("%d of their and %d own lines:\n%s", theirs, own, out)
 	}
 }
@@ -2021,13 +2021,56 @@ func TestOwnMessagesAreOnTheRightWithTheirTimes(t *testing.T) {
 func TestChatStampNamesTheDayWhenItIsNotToday(t *testing.T) {
 	now := time.Date(2026, 12, 28, 9, 0, 0, 0, time.Local)
 	for want, at := range map[string]time.Time{
-		"08:59":            now.Add(-time.Minute),
-		"27.12. 23:10":     time.Date(2026, 12, 27, 23, 10, 0, 0, time.Local),
-		"28.12.2025 09:00": now.AddDate(-1, 0, 0),
-		"":                 {},
+		"08:59":          now.Add(-time.Minute),
+		"27.12. 23:10":   time.Date(2026, 12, 27, 23, 10, 0, 0, time.Local),
+		"28.12.25 09:00": now.AddDate(-1, 0, 0),
+		"":               {},
 	} {
 		if got := chatStamp(at, now); got != want {
 			t.Errorf("chatStamp(%v) = %q, want %q", at, got, want)
 		}
 	}
+}
+
+// Each person has their own line: what is typed to bob does not show with grace and
+// is there again with bob, and a send to bob that comes back while grace is written
+// to empties nobody's line.
+func TestEachConversationKeepsItsOwnDraft(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 120, 35)
+	repo := mailRepo(t)
+	recordInbox(t, m, sentMessage(t, m, repo, "bob", 1), sentMessage(t, m, repo, "grace", 1))
+	m.refSync = mailSync(m, repo)
+	press(m, "i")
+	press(m, "C")
+	line := func(when, want string) {
+		t.Helper()
+		if out := stripANSI(m.renderComms()); m.chatInput() != want || !strings.Contains(out, "> "+want+"_") {
+			t.Errorf("%s the line is %q, want %q:\n%s", when, m.chatInput(), want, out)
+		}
+	}
+	write := func() { press(m, "enter"); press(m, "enter") }
+	leave := func(to string) { press(m, "esc"); press(m, "esc"); pressKey(m, to) }
+
+	write()
+	typeText(m, "for bob")
+	leave("down")
+	write()
+	line("with grace", "")
+	typeText(m, "for grace")
+	leave("up")
+	write()
+	line("back with bob", "for bob")
+
+	bob := m.chatKey()
+	press(m, "enter") // the send is on its way: its command is not run here
+	line("sending to bob", "")
+	typeText(m, "more")
+	leave("down")
+	write()
+	m.Update(chatSentMsg{chat: bob, to: "bob", text: "for bob"})
+	line("sent to bob, with grace", "for grace")
+	leave("up")
+	write()
+	line("with bob after the send", "more")
 }

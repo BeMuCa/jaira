@@ -1,0 +1,48 @@
+---
+id: 01MATS3K9TMVQ96JM15AJAS3WT
+title: Im Chat hat jede Unterhaltung ihren eigenen Entwurf; Text fuer A steht nicht in der Zeile von B
+status: in-progress
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Was man an eine Person tippt und noch nicht gesendet hat, bleibt bei dieser Person und geht nie an eine andere."
+context: |-
+  Alle Unterhaltungen im Chat-Tab teilen sich eine Eingabezeile (Model.chatInput in internal/tui/inbox.go).
+  Tippt man etwas an A, wechselt zu B und drueckt Enter, geht der Text an B.
+  Gefunden am 27.12.2026 bei 4PGXHM; der Fehler ist aelter (VX6N7V). Er faellt jetzt oefter auf, weil der Chat alle aktiven Personen listet.
+definition-of-done: "Ein Entwurf gehoert zu seiner Person: wechselt man zu B, ist die Zeile dort leer oder zeigt den Entwurf fuer B; zurueck bei A steht der alte Text wieder; Test"
+tags:
+  - tui
+blocked-by: []
+related: []
+follows: 01MASMA07SK7MJ3G0NR74PGXHM
+commits: []
+created-at: 2026-12-27T03:36:01Z
+updated-at: 2026-12-27T23:01:33Z
+updated-by: Berk
+claimed-by: CN3SY9-worker
+claimed-at: 2026-12-27T22:58:17Z
+---
+
+# Im Chat hat jede Unterhaltung ihren eigenen Entwurf; Text fuer A steht nicht in der Zeile von B
+
+## Definition of Done
+
+- [ ] Ein Entwurf gehoert zu seiner Person: wechselt man zu B, ist die Zeile dort leer oder zeigt den Entwurf fuer B; zurueck bei A steht der alte Text wieder; Test
+- [ ] Ein Senden, das noch laeuft, leert nur die Zeile der Person, an die es ging; Test
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] check each item against SA3BER's drafts with a test
+- [x] build only what is missing
+
+## Progress
+
