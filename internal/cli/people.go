@@ -177,9 +177,13 @@ run it once for the key of the old one.`,
 				return emit(w, map[string]any{"person": name, "fingerprint": args[1], "confirmed": len(done.Against) == 0, "signed": done.Signed, "against": done.Against})
 			}
 			if len(done.Against) > 0 {
-				fmt.Fprintf(w, "Key %s does not count for %s yet: their line on the people list also has the name %s, whose keys are others. "+
+				var against []string
+				for _, n := range done.Against {
+					against = append(against, inbox.Written(n))
+				}
+				fmt.Fprintf(w, "Key %s does not count for %s yet: their line on the people list also has the name %s, for which this key is not confirmed. "+
 					"If that is the same person, confirm the key for that name too. If not, somebody put the name there: do not write to %s before it is gone.\n",
-					args[1], inbox.Clean(args[0]), inbox.Clean(strings.Join(done.Against, ", ")), inbox.Clean(args[0]))
+					args[1], inbox.Clean(args[0]), strings.Join(against, ", "), inbox.Clean(args[0]))
 				return nil
 			}
 			fmt.Fprintf(w, "Key %s of %s counts now.\n", args[1], inbox.Clean(args[0]))

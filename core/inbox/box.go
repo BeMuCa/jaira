@@ -287,8 +287,11 @@ func (b *Box) Receive() (*Received, error) {
 	for i := range l.People {
 		name := l.People[i].Name
 		for _, k := range r.fresh[lower(name)] {
-			who := name
-			if a := l.People[i].Aliases; len(a) > 0 {
+			who := Written(name)
+			if a := slices.Clone(l.People[i].Aliases); len(a) > 0 {
+				for i := range a {
+					a[i] = Written(a[i])
+				}
 				who += " (also " + strings.Join(a, ", ") + ")"
 			}
 			got.Entries = append(got.Entries, Entry{Key: newKeyEntry(name, k), Kind: NewKey, From: name, At: b.now().UTC(), Text: newKeyText(name, who, k, b.isMine(l, name))})

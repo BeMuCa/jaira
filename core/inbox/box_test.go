@@ -1418,10 +1418,10 @@ func TestAPushedNameIsNoRecordOfTheUsersComputers(t *testing.T) {
 	}
 }
 
-// Another name of a person never shows, so one with hidden characters, as macOS
-// writes accents, takes nothing from the keys that count. A teammate who signs with
-// such a name is shown under their own.
-func TestAnAliasWithHiddenCharactersChangesNothing(t *testing.T) {
+// A name with hidden characters holds its line back as an alias too, macOS writes
+// accents that way. Once it is confirmed, typed as it is shown, the line is as good
+// as any, also when that name becomes the one shown.
+func TestAnAliasWithHiddenCharactersWaits(t *testing.T) {
 	for _, alias := range []string{"simon\u200b", "Ju\u0308rgen", "Simon\u00a0B"} {
 		for _, met := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%q, met %v", alias, met), func(t *testing.T) {
@@ -1439,19 +1439,29 @@ func TestAnAliasWithHiddenCharactersChangesNothing(t *testing.T) {
 					t.Fatal(err)
 				}
 				publish(t, grace)
-				eve.Me = []string{alias}
-				send(t, eve, "grace", "hello")
-				send(t, grace, "eve", "hello back")
-				es := receive(t, grace)
-				if len(es) != 1 || es[0].Kind != Message || es[0].From != "eve" {
-					t.Errorf("entries %+v, want the message from eve", es)
+				es := texts(receive(t, grace), NewKey)
+				if len(es) != 1 || !strings.Contains(es[0], Clean(alias)+" (with characters that may not show)") {
+					t.Errorf("entries %q, want one that says what is wrong with the alias", es)
+				}
+				if _, err := grace.Send(mailTo("eve", "hello")); !errors.Is(err, ErrUnconfirmed) {
+					t.Errorf("the message went out: %v", err)
+				}
+				m, err := loadMachine(eve.Home)
+				if err != nil {
+					t.Fatal(err)
+				}
+				done, err := grace.Confirm("eve", m.key().Fingerprint())
+				if err != nil || !slices.Equal(done.Against, []string{alias}) {
+					t.Fatalf("confirm eve: %+v, %v", done, err)
+				}
+				if done, err = grace.Confirm(Clean(alias), m.key().Fingerprint()); err != nil || len(done.Against) != 0 {
+					t.Fatalf("confirm the alias: %+v, %v", done, err)
 				}
 				if _, _, err := people.Update(eve.Repo, func(l *people.List) (bool, error) { return true, pushedName(l, "eve", alias) }); err != nil {
 					t.Fatal(err)
 				}
-				if es := receive(t, grace); len(texts(es, NewKey)) != 1 {
-					t.Errorf("entries %+v, want a word about the key once the name is the one shown", es)
-				}
+				receive(t, grace)
+				send(t, grace, alias, "hello")
 			})
 		}
 	}
@@ -1479,7 +1489,7 @@ func TestANameIsConfirmedAsItIsShown(t *testing.T) {
 
 // Names in other scripts, with accents or an apostrophe, are nothing special.
 func TestAnOrdinaryNameIsNotHidden(t *testing.T) {
-	for _, name := range []string{"Grace Hopper", "Jürgen Groß", "Κώστας", "Ольга", "王小明", "अनिल", "हिन्दी", "สมชาย", "ที่รัก", "নাজমুল", "O'Brien-Smith", "a.b@example.test"} {
+	for _, name := range []string{"Grace Hopper", "Jürgen Groß", "Κώστας", "Ольга", "王小明", "अनिल", "हिन्दी", "สมชาย", "ที่รัก", "নাজমুল", "O'Brien-Smith", "Sean O\u2019Brien", "Anne\u2010Marie", "Jordi Gal\u00b7l", "a.b@example.test"} {
 		if hidden(name) {
 			t.Errorf("%q counts as a name with hidden characters", name)
 		}

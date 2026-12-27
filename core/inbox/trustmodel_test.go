@@ -19,15 +19,23 @@ import (
 // yet, mallory may push and is a person with an honest key as well. twin has the
 // slug of ipek.
 const (
-	mAda, mMail, mNew = "ada", "ada@x.test", "lovelace"
-	mIpek, mTwin      = "ipek", "\u0130pek"
-	mMallory          = "mallory"
+	mAda, mNew = "ada", "lovelace"
+	mMallory   = "mallory"
 )
 
 var (
-	modelNames = []string{mAda, mMail, mNew, mIpek, mTwin, mMallory}
-	ownerOf    = map[string]string{mAda: mAda, mMail: mAda, mNew: mAda, mIpek: mIpek, mTwin: mMallory, mMallory: mMallory}
+	mMail, mIpek, mTwin string
+	modelNames          []string
+	ownerOf             map[string]string
 )
+
+// modelWorld names the ones a mark can be in: a name with signs that may not show, or
+// look like others, goes other ways through jaira.
+func modelWorld(mark string) {
+	mMail, mIpek, mTwin = "ada"+mark+"@x.test", "ipek"+mark, "\u0130pek"+mark
+	modelNames = []string{mAda, mMail, mNew, mIpek, mTwin, mMallory}
+	ownerOf = map[string]string{mAda: mAda, mMail: mAda, mNew: mAda, mIpek: mIpek, mTwin: mMallory, mMallory: mMallory}
+}
 
 // pair of a name and a key, by the key's short name.
 type nameKey struct{ name, key string }
@@ -482,7 +490,8 @@ func (r *modelRun) confirm(s *modelState, name, key string) (done bool, err erro
 	for nk := range before {
 		// A line of somebody else that claims this name stops: the user has said
 		// whose it is.
-		if q := s.find(nk.name); !after[nk] && (q == p || !slices.Contains(q.Aliases, name)) {
+		claims := func(a string) bool { return a == name || name == mIpek && a == mTwin }
+		if q := s.find(nk.name); !after[nk] && (q == p || !slices.ContainsFunc(append([]string{q.Name}, q.Aliases...), claims)) {
 			return false, fmt.Errorf("%s counted for %s and does not after this", nk.key, nk.name)
 		}
 	}
@@ -507,6 +516,13 @@ func memDir(t *testing.T) string {
 // each step the user must know of every key that can read a message to a name. Depth
 // 4 passes as well, in some minutes: worth a run after a change to trust.go.
 func TestNoShortStoryMakesAStrangerRead(t *testing.T) {
+	for _, mark := range []string{"", "\u2019s", "\u200b"} {
+		modelWorld(mark)
+		t.Run(fmt.Sprintf("names with %q", mark), shortStories)
+	}
+}
+
+func shortStories(t *testing.T) {
 	const depth = 3
 	tmp := memDir(t)
 	r := &modelRun{words: map[string]string{}, short: map[string]string{}, print: map[string]string{}}
@@ -628,10 +644,10 @@ func TestEveryLineCanBeConfirmed(t *testing.T) {
 	}
 	a, a2 := keys[0], keys[1]
 	const zw = "\u200b"
-	names := []string{"ipek", "\u0130pek", "ipek inan", "\u0130pek \u0130nan", "ipek" + zw, "ipek \U0001F680", "ada"}
+	names := []string{"ipek", "\u0130pek", "ipek inan", "\u0130pek \u0130nan", "ipek" + zw, "ipek \U0001F680"}
 	list := func(p people.Person) { r.list = (&people.List{People: []people.Person{p}}).Bytes() }
 	for _, old := range names {
-		for _, oldAlias := range names {
+		for i, oldAlias := range append(names, names...) {
 			for _, name := range names {
 				for _, alias := range names {
 					for _, key := range keys {
@@ -641,6 +657,14 @@ func TestEveryLineCanBeConfirmed(t *testing.T) {
 						list(people.Person{Name: old, Aliases: []string{oldAlias}, Keys: []string{a.Word}})
 						if _, err := b.Keys(old); err != nil {
 							t.Fatal(err)
+						}
+						for _, n := range []string{old, oldAlias} { // names with hidden signs get a key only so
+							if i < len(names) {
+								break
+							}
+							if _, err := b.Confirm(Clean(n), a.Fingerprint()); err != nil {
+								t.Fatal(err)
+							}
 						}
 						list(people.Person{Name: name, Aliases: []string{alias}, Keys: []string{a.Word, a2.Word}})
 						ask, tries := []string{name}, 0

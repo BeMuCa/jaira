@@ -48,7 +48,8 @@ A signature of our own is needed.
    line that has keys has this one, so no edit of names hands anybody's messages on.
    The inbox names every name a key begins to count for, the aliases too, also when a line gets one
    later. Once a person confirms a key, the names on that line keep only the keys that are on it.
-   An alias that has a line of its own says nothing. `core/inbox/trustmodel_test.go` checks these
+   A name with characters that may not show makes its line wait for a person's word, wherever on
+   the line it stands. An alias that has a line of its own says nothing. `core/inbox/trustmodel_test.go` checks these
    rules on every short story of edits, fetches and confirmations.
 4. **No key, no message.** Without a key of the recipient, nothing is sent and the command says
    what the recipient has to do. A machine publishes its key by itself, once per board, when the
