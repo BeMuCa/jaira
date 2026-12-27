@@ -17,13 +17,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:07:36Z
+updated-at: 2026-12-27T23:07:57Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
 outcome-what: "Notifications are folded up by section (heading with total and new, only unseen entries), sections ranked by their newest entry; messages are only in the Chat tab, where x acknowledges the selected one"
 outcome-why: "Old, seen entries hid the new ones, and messages stood in two places"
 outcome-resolves: each item has its test; the look on a real board is left for the person
+review-summary: "Critique by the worker: shape stands. One list of rows is laid out once per reload and per fold; the chat draws one left and one right column. No simpler shape found that keeps the selection on its entry when sections move."
 ---
 
 # Die Abschnitte der Notifications sind zugeklappt und zeigen dann nur das Neue
