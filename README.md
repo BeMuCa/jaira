@@ -67,8 +67,9 @@ mixes committed content with scratch state.
 - **Epics and `jaira web`.** `jaira epic create`, `add`, `ls` and `show` group
   tickets into features and count done X of Y, follow-ups included. `jaira web`
   opens the board on 127.0.0.1:4747; its Epics view drags tickets onto epics and
-  shows each epic's progress. Epics need a repository with a remote. You
-  create epics there, not tickets: the teamlead splits an epic into tickets.
+  shows each epic's progress. Epics need a repository with a remote. The
+  button at the top right makes what the page shows: a ticket, an epic (the
+  teamlead splits it into tickets) or a milestone.
   Its page `/waiting` is made for a phone: the tickets of every board of the
   project shown that wait for you, with the cockpit's light and the review's notes.
   `--allow-host <name>` lets a private proxy on the same machine, such as

@@ -108,7 +108,7 @@ same core function (`core/edit`). Every write answers with the ticket as `jaira 
 |---|---|
 | `POST tickets/{id}/move` `{to, from?, force?, question?, reason?, note?, what?, why?, resolves?, answers?, shown?, version?}` | `jaira move` as a person makes it; **built** (94ZZ46). Same gates and `move.Move` as the terminal board: a person's move (claims an unassigned ticket, a send-back is the person's), and a forward move out of a human-exit lane into the terminal lane is the board's accept. `question`, `reason` and the outcome are staged before the gate and kept by a refused move, as the CLI does. A refusal is 409 `{error, refused[{code, field, message}], force_allowed, needs[]}`, with `not_queued`, `queued` and `unqueued` beside it when text the move had saved was recorded; `needs` names the fields (`question`, `reason`, `note`, `what`, `why`, `resolves`) that would satisfy it. A send-back out of a person's lane without `note` is refused with `needs: [note]` and `force_allowed: false`; an unknown lane is 400 and cannot be forced; a move to the lane the ticket is in writes nothing. The move hook and plugins fire as for the CLI. `from` is the lane the client showed the ticket in: it is checked inside the write, under the ticket's lock, and a ticket that is elsewhere is 409 `{error}` naming its lane, with nothing written, no question, reason or note either. `force` does not override it, since it overrides gates and not another session's move; without `from` nothing is checked. `answers` as on `notes`, emptied in the move's own write. A move out of a lane that requires a question empties `question` whoever makes it, unless the target requires one too or the move brings a new one, and keeps the text as `Question was: <question on one line>` at the end of the move's note. `shown` is the question the page showed when the person acted, `""` for none: that move empties no other question, and one it did not show stays with no note. The page sends it with every move but an answer, whose `answers` names the question; `POST tickets/move` takes it per ticket, `shown: {<id>: <question>}`, beside `from`. A client that leaves it out, like `jaira move`, empties the question read when the move starts. The terminal board does the same as the page: the question on screen at `m`, at the open ticket or at the sign-off accept. The answer of a landed move carries `overrode[]` (what force switched off), `dod_unticked` (the size of a definition of done with no item ticked) and `trim_error` (the lane's trim or logbook filing failed after the write), each only when set. Any local request that reaches the page is a person: a bare JSON POST to loopback accepts signoff into done (decided, pinned by `TestWebAcceptIsAnyLocalRequests`). `version` as on `PATCH`, checked inside the write (the bulk move takes none). A ticket with no current file here is refused 409 without `version`, so a bulk move moves no such ticket. A ticket that is only on its ref, or whose file here is older than its ref, is judged as the page shows it and written on its ref (`edit.Write`, `refsync.Rewrite`; 6WAKAA): one fetch, one check, one push under the lease of what was read; no file comes here and an old one is left byte for byte; same gates, commits and bug hunt read in the ticket's own worktree when there is one; no claim of an unassigned ticket; a refused move writes nothing, not even the staged fields; a doorway or capped lane passes over such a ticket. A file with a write still queued that the ref has moved past is refused a move or an answer (409) |
 | `POST tickets/move` `{ids[], to, from?{id: lane}, ...as above}` | bulk move (D10); **built** (94ZZ46). 200 `{results[{id, moved, unchanged?, refusal?, overrode?, dod_unticked?, trim_error?, error?, status?, elsewhere?, ticket?}]}` in request order, duplicates moved once (two spellings of one ticket are one result), each ticket on its own gates and its own board's lanes; `from` is per ticket, keyed by any spelling of its id (handle, full id, prefix, either letter case), and a ticket that left its lane is refused alone (`error`, `status: 409`, `elsewhere: true`, no `refusal`, so nothing offers a retry; no other 409 sets `elsewhere`, and the page keeps the typed text for those); a ticket whose `from` entries, under different spellings, name different lanes is refused alone too (`status: 400`); empty `ids` or a `from` key that names no ticket of `ids` is 400 for the whole request; one push after the batch. The answer and each of its results carry `not_queued`, `queued` and `unqueued` as above, the answer `push_error` too |
-| `POST tickets` `{title, goal, context, dod[], assignee, tags[], board?, lane?, follows?}` | `jaira create`; **built** (V5CF3Y), answers the ticket; `follows` since 7VBM68, one naming nothing is 409. Since PKKCQJ a blank `follows` is 400: a person creates epics, only a follow-up is theirs to add |
+| `POST tickets` `{title, goal, context, dod[], assignee, tags[], board?, lane?, follows?}` | `jaira create`; **built** (V5CF3Y), answers the ticket; `follows` since 7VBM68, one naming nothing is 409. With a blank `follows`, `title`, `goal`, `context`, a non-blank `dod` line and `assignee` are required (400 `a new ticket needs ...`, blank `dod` lines dropped), checked on the request so no template fills them; a follow-up needs none of it (RNHVRK) |
 | `PATCH tickets/{id}` `{title?, goal?, context?, assignee?, tier?, question?, mode?, waiting_on?, body?, version?}` | `jaira set`; **built** (V5CF3Y). `waiting_on` is the `blocked-reason` field. `version` is the opaque token every ticket answer (`GET tickets/{id}`, each write) carries as `version`, derived from the file's bytes, so it changes with every write, within one second too; given and no longer current: 409, checked under the write's lock (`updated_at` has a resolution of one second and is not a guard). `status`, `id`, `approved` and any other key: 400. `assignee` alone also reaches a ticket that is only on its ref (RN34DW): it is written to the ref under the lease of what was read and sent at once, no file comes here; any other field there stays 409. A file older than its ref takes it the same way, on the ref (6WAKAA) |
 | `POST /p/{key}/api/changes` `{payload, signature, session}`, payload `{id, kind: "assign", body: {ticket, assignee, was}, at}` | `jaira set <id> assignee=`, from a registered phone through `--allow-host` (RN34DW); no other `kind`. `was` is the name the page showed, somebody else by now is 409; `id` is carried out once, a repeat answers 409 with `made` (the same content) or `before`. Answers `{queued?, unqueued?, not_queued?, push_error?}` |
 | `POST tickets/{id}/notes` `{text, from?, answers?, version?}` | `jaira note`; **built** (V5CF3Y). Also on a ticket on its ref or with an old file, written as `move` writes it (6WAKAA). `version` as on `move`; with `answers` it is required on a ticket with no current file here. `from` as on a move. `answers` is the question the note answers: the same write empties it, unless it reads differently by then. The answer also carries `noted: {from, to}`, the version the note was applied to (read inside the write; on a ref it may be one the client never read) and the one it left |
@@ -185,7 +185,7 @@ what was read).
 - **Search** (Ctrl K, ⌘K): tickets and commands. Empty, it shows the four
   tickets of the shown board written last ("Recently touched", taken from the
   board already loaded; the server's empty search stays empty) and the
-  commands (create epic, every view, "needs me", light/dark, the key list).
+  commands (create what the page shows, every view, "needs me", light/dark, the key list).
   Typed, the hits grouped by repository, then the matching commands. Arrows
   wrap, Enter runs the selected row. While the server's answer is out nothing
   is preselected, and a row chosen with the arrows stays chosen. A failed
@@ -201,8 +201,8 @@ what was read).
 - **Header**: repo name, open-ticket count, badges (board warnings, tickets to
   file, a newer release), the agents button, the filter field (same syntax as
   the TUI `/`: `key:value`, comma for or, quotes), "Filters", "Needs me" with
-  the number waiting for a person, the bell, "Create epic" (off for a broken
-  repository). The agents button, the field, "Filters" and "Needs me" are on the
+  the number waiting for a person, the bell, the create button of the page
+  (see Create; off while the repository is broken or the board not loaded). The agents button, the field, "Filters" and "Needs me" are on the
   Board view only. Search is in the sidebar and on `Ctrl`/`Cmd`-`K`. Below 760px
   the controls take a second row. The address carries the filter as `q=` and
   "Needs me" as `me=1`; a repository switch clears both, a board switch keeps
@@ -220,7 +220,7 @@ what was read).
   "Needs me"), each removing only itself; "Clear all"; the number of cards shown.
 - **Picked bar**: with cards picked, their count, "Move" (`m`) and "Clear".
 - **Page states**: loading is a skeleton. "No ticket matches" (with "Clear the
-  filter") and "No tickets on this board yet" (with "Create epic") stand before
+  filter") and "No tickets on this board yet" (with "Create ticket") stand before
   the lanes. No repository, a list or board that cannot be read and a repository
   that cannot be opened say so, with "Try again". Beside data on screen, and on
   every view, a notice says that live updates are offline (with how many changes
@@ -332,7 +332,16 @@ what was read).
   `Expand all` in the heading folds or unfolds every epic shown. What is
   unfolded is kept in the browser per repository. A filter opens every list,
   disables the button and changes nothing that is remembered.
-- **Create epic**: a dialog over any page (header button or `n`) with Name and
+- **Create**: the header button, `n`, the command list and the key list make
+  what the page shows, from one table: Board a ticket, Epics an epic, Roadmap a
+  milestone, every other page nothing. An `--allow-host` address offers none.
+- **Create ticket**: a dialog with Title, Goal, Context, "Done when" (one per
+  line) and Assignee (preset to the person), all required, what is missing named
+  under them; the board's tags and the open epics are optional. The ticket goes
+  to the backlog of the shown board, opens in the panel and is shown whatever
+  the filter says until the filter changes. A lost answer says it may exist. A
+  failed epic step reports the ticket as made and offers no second Create.
+- **Create epic**: a dialog on the Epics page with Name and
   "What it should achieve", both required. The short name is derived from the
   name (core/tag rule; ä ö ü ß become ae oe ue ss) and shown under it; a name
   with letters outside Latin, or with nothing left, shows a Short name field.
@@ -350,7 +359,9 @@ what was read).
   open milestone (goal, progress, Show on board, Edit, Next colour, Remove, its
   tickets). Unplaced milestones are boxes under the picture. At phone width the
   picture scrolls sideways in its frame and the sheet sits under it; opening a
-  milestone scrolls the sheet into view.
+  milestone scrolls the sheet into view. "Create milestone" in the header
+  opens the form with a Place choice: a swimlane of its own, or after a placed
+  milestone.
 - **Settings**: three sheets of rows and the lanes. *This browser* (remembered
   by it): theme, cards (Detailed or Compact), and switches for the ring (`c`),
   wide empty lanes (`z`) and Notify me, which is the header's bell: off,
@@ -497,7 +508,7 @@ action; the web keeps the same letters. Not active while a text field has focus.
 | `Ctrl`/`Cmd`-`K` | search all repositories |
 | `z` | thin / wide empty lanes |
 | `c` | ring on / off |
-| `n` | create epic, on every page (on the Roadmap, with a `[+]` selected, it is a new milestone there); in the drawer: a follow-up |
+| `n` | create what the page shows: ticket, epic or milestone (on the Roadmap, with a `[+]` selected, the milestone goes there); in the drawer: a follow-up |
 | `e` | edit fields in the drawer |
 | `m` | move the picked cards, else the open ticket, else the current card |
 | `f` | force a refused move, after confirming; in the refusal dialog only |

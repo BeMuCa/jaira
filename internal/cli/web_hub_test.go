@@ -155,7 +155,7 @@ func TestWebBoardShapeAndNamedBoards(t *testing.T) {
 
 	var b web.Board
 	webGet(t, h, "/api/repos/"+key+"/board", &b)
-	if b.Board != "default" || len(b.Lanes) == 0 || b.Lanes[0].Kind == "" || b.Boards[0] != "default" {
+	if b.Board != "default" || len(b.Lanes) == 0 || b.Lanes[0].Kind == "" || b.Boards[0] != "default" || b.Me != "ada" {
 		t.Fatalf("board = %+v", b)
 	}
 	n := 0
