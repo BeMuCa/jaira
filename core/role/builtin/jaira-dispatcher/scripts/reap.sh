@@ -679,19 +679,19 @@ nested() {
 # folder named after the directory the session started in with a dash for every
 # character but letters and digits, a name over 200 characters cut there and
 # given a hash; two directories can share that name, so the transcript's first
-# cwd has to be the worktree. The transcript names the scratch folder in a key of its own;
-# where a command's output quotes that key, its quotes are escaped and do not
-# match. The session's second folder, its background output, has its id.
+# cwd has to be the worktree. The transcript names the scratch folder in a key
+# of its own; where a command's output quotes that key, its quotes are escaped
+# and do not match. The session's second folder, its background output, has its
+# id.
 scratch_of() {
-  local enc f id d uid dirs
+  local enc f id d uid
   uid="$(id -u)"
   # In bytes, or the locale decides: a letter's further UTF-8 bytes go first,
   # which leaves one dash per letter. One of four bytes, an emoji, counts as two.
   enc="$(LC_ALL=C tr -d '\200-\277' <<<"$1" | LC_ALL=C sed $'s/[\360-\367]/--/g; s/[^A-Za-z0-9]/-/g')"
-  dirs="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects"
-  if [ "${#enc}" -gt 200 ]; then set -- "$1" "$dirs/${enc:0:200}"-*/*.jsonl
-  else set -- "$1" "$dirs/$enc"/*.jsonl; fi
-  for f in "${@:2}"; do
+  # From here on a pattern: it holds nothing the shell would read otherwise.
+  [ "${#enc}" -le 200 ] || enc="${enc:0:200}-*"
+  for f in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/"$enc/*.jsonl; do
     [ -f "$f" ] || continue
     enc="$(basename "$(dirname "$f")")"
     [ "$(grep -m1 -oE '"cwd":"[^"]*"' "$f" | head -1)" = "\"cwd\":\"$1\"" ] || continue
