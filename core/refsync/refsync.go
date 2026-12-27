@@ -444,6 +444,10 @@ func (y *Syncer) IncomingMilestones(root string) (wrote, filed []string, renamed
 			// still write this ref: what it changed since the move is merged
 			// into the ID milestone rather than ignored.
 			adopted, cs, err := y.adoptOldRef(root, key, ref.ID, content, sha)
+			if errors.Is(err, ticket.ErrOutsideBoard) {
+				y.skipped = append(y.skipped, fmt.Sprintf("%s (%v)", key, err))
+				continue
+			}
 			if err != nil {
 				return wrote, filed, renamed, conflicts, err
 			}

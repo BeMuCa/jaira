@@ -19,15 +19,20 @@ related:
   - 01MAS4JM1N0HVYHB4WJKSA3BER
 commits: []
 created-at: 2026-12-27T06:30:42Z
-updated-at: 2026-12-27T07:07:22Z
+updated-at: 2026-12-27T07:09:32Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1824703
 claimed-at: 2026-12-27T06:31:25Z
 executed-by: opus-5-6 medium
-outcome-what: "Ein Dateiname aus einem Meilenstein-Ref gilt nur noch als einfacher Name, sonst wird der Meilenstein uebergangen und in jaira fetch, --json (milestones_skipped) und auf dem Board genannt. Meilensteine und jaira pull schreiben nicht mehr durch einen Link aus .jaira hinaus. Ein Ticket-Ref, dessen Inhalt eine andere Kennung traegt, ist kein Ticket."
+outcome-what: "Ein Dateiname aus einem Meilenstein-Ref gilt nur noch als einfacher Name, sonst wird der Meilenstein uebergangen und in jaira fetch, --json (milestones_skipped) und auf dem Board genannt. Meilensteine und jaira pull schreiben nicht mehr durch einen Link aus .jaira hinaus, auch nicht ueber den alten Namens-Ref. Ein Ticket-Ref, dessen Inhalt eine andere Kennung traegt, ist kein Ticket."
 outcome-why: Beim Holen wurde vom Dateinamen nur die Endung geprueft.
-outcome-resolves: "DoD 1-5 mit Tests belegt; die Fehlertests scheitern ohne die Pruefung. Geprueft: gleichzeitige Schreiber (alles unter der Meilenstein-Sperre), Fehlerpfade (ein uebergangener Eintrag haelt die anderen nicht auf; pull prueft vor dem Push), ungewoehnliche Eingaben (Testtabelle), Rechte (was vom Remote kommt, gilt als fremd)."
+outcome-resolves: "DoD 1-5 mit Tests belegt; die Fehlertests scheitern ohne die Pruefung. Geprueft: gleichzeitige Schreiber (unter der Meilenstein-Sperre), Fehlerpfade, ungewoehnliche Eingaben, Rechte."
+review-summary: "core/refsync/refsync.go IncomingMilestones: fuehrt die Datei eines Meilensteins aus .jaira hinaus und gibt es noch einen Ref unter seinem alten Namen, bricht adoptOldRef das ganze Holen ab, statt nur diesen Meilenstein zu uebergehen wie beim Ziel selbst; denselben Weg nehmen (y.skipped, weiter)"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Dateinamen aus Refs werden vor dem Schreiben geprueft
@@ -37,9 +42,9 @@ outcome-resolves: "DoD 1-5 mit Tests belegt; die Fehlertests scheitern ohne die 
 - [x] Ein Dateiname aus einem Ref gilt nur als einfacher Name ohne Pfadanteile, auch nicht mit Backslash oder Laufwerk (Windows); sonst wird der Eintrag uebergangen und einmal genannt; Test fuer Schreiben und Loeschen
   proof: core/gitref/gitref.go:398 plainFile; TestAFileNameThatIsNotPlainIsPassedOver (write, remove), TestACatchUpPassesOverAFileNameThatIsNotPlain, TestASkippedMilestoneIsToldOnce, TestFetchNamesASkippedMilestoneOnce
 - [x] Alle anderen Stellen, die einen Namen aus einem Ref zu einem Pfad machen (Tickets, Epics, Boards, Logbuch, Personen), sind geprueft und am Ticket mit Datei:Zeile genannt; was dieselbe Luecke hat, ist mit behoben
-  proof: Notiz 'Stellen, die einen Namen aus einem Ref zu einem Pfad machen'; core/refsync/refsync.go:2016 ticketOf, TestARefThatCarriesAnotherIDIsNoTicket
+  proof: Notiz 'Stellen, die einen Namen aus einem Ref zu einem Pfad machen'; core/refsync/refsync.go ticketOf, TestARefThatCarriesAnotherIDIsNoTicket
 - [x] Ein symbolischer Link am Ziel fuehrt das Schreiben nicht aus .jaira hinaus; Test
-  proof: core/ticket/inboard.go:19 InBoard; TestAFetchDoesNotFollowALinkOutOfTheBoard, TestAMilestoneDirectoryThatLeadsOutOfTheBoardIsRefused, TestAPullDoesNotFollowALinkOutOfTheBoard
+  proof: core/ticket/inboard.go:19 InBoard; TestAFetchDoesNotFollowALinkOutOfTheBoard, TestAMilestoneDirectoryThatLeadsOutOfTheBoardIsRefused, TestAPullDoesNotFollowALinkOutOfTheBoard, TestAnOldNameRefIsNotMergedThroughALinkOutOfTheBoard
 - [x] Echte Meilensteine mit Leerzeichen, Umlauten und umbenannte kommen unveraendert an; Test
   proof: TestRealMilestoneNamesArriveUnchanged (core/refsync/refname_test.go)
 - [x] Regel: lieber ein von Hand seltsam benannter Meilenstein wird uebergangen und genannt, als dass eine Datei an unerwarteter Stelle geschrieben oder geloescht wird
@@ -66,3 +71,7 @@ outcome-resolves: "DoD 1-5 mit Tests belegt; die Fehlertests scheitern ohne die 
 Behoben: Meilensteine core/refsync/refsync.go:464,546,619,1151 und core/milestone/milestone.go:645, Name geprueft in core/gitref/gitref.go:398; Tickets core/refsync/refsync.go:2016 (Kennung im Inhalt muss die des Refs sein), Ziel geprueft in 2235 (refresh) und 2310 (Pull).
 In Ordnung, nichts geaendert: Titel im Ticket-Dateinamen core/ticket/id.go:41 (Slug); Epics und Roads liegen nie als Datei auf dem Board, ihre Warteschlange core/outbox/outbox.go:142 nimmt den Ref-Namen, den git selbst prueft; Boards core/lane/boards.go:32 (feste Zeichen); Logbuch internal/cli/logbook.go:470 (Initialen, core/identity/identity.go:136) und core/ticket/store.go:653,683 (nur Basisname, von der Platte); Personen core/gitref/gitref.go PeopleFile (fester Name); Posteingang core/inbox/inbox.go:225 (eine feste Datei); Journal core/journal/journal.go:92 (feste Namen); Claims core/session/claimproc.go:40 (bereinigt); Snapshot core/snapshot/snapshot.go:145 (schreibt nur Git-Objekte).
 - **2026-12-27 07:07 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 07:07 · Sascha** — critique: core/refsync/refsync.go IncomingMilestones: fuehrt die Datei eines Meilensteins aus .jaira hinaus und gibt es noch einen Ref unter seinem alten Namen, bricht adoptOldRef das ganze Holen ab, statt nur diesen Meilenstein zu uebergehen wie beim Ziel selbst; denselben Weg nehmen (y.skipped, weiter). Stehen gelassen: y.skipped als Feld statt sechstem Rueckgabewert (kleiner Eingriff); Migrate bricht bei einem solchen Link weiter mit einer Meldung ab, die den Pfad nennt.
+- **2026-12-27 07:07 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 07:09 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 07:09 · Sascha** — Zeilen in core/refsync/refsync.go nach der Nachbesserung: 412,468,550,623,1155,2020,2239,2314

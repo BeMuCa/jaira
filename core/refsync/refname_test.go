@@ -199,6 +199,32 @@ func TestAMilestoneDirectoryThatLeadsOutOfTheBoardIsRefused(t *testing.T) {
 	sameTree(t, map[string]string{filepath.Join(outside, "q6.md"): "keep"}, tree(t, outside))
 }
 
+// The same where an older build still writes the milestone's old name ref: its
+// edit is not merged through the link, and the other milestones arrive.
+func TestAnOldNameRefIsNotMergedThroughALinkOutOfTheBoard(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	outside := filepath.Join(t.TempDir(), "outside.md")
+	if err := os.WriteFile(outside, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	symlink(t, outside, filepath.Join(milestone.Dir(grace.store.Root), "q4-"+milestone.LegacyID("q4")+".md"))
+	putRef(t, ada, "q4", "q4.md", body+"\n- 01M2GGKMFB1XXK7V8AFW0YGWX1\n")
+	putRef(t, ada, "q5", "q5.md", body)
+	if err := grace.syncer.Repo.Fetch(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := grace.syncer.FetchMilestones(grace.store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Skipped) != 1 || !strings.HasPrefix(got.Skipped[0], "q4 ") || len(got.Wrote) != 1 || got.Wrote[0] != "q5" {
+		t.Errorf("skipped %q wrote %v", got.Skipped, got.Wrote)
+	}
+	if b, _ := os.ReadFile(outside); string(b) != body {
+		t.Errorf("the file outside says %q", b)
+	}
+}
+
 // A pull that cannot write its file inside the board takes nothing.
 func TestAPullDoesNotFollowALinkOutOfTheBoard(t *testing.T) {
 	ada, grace, remote := twoSides(t)
