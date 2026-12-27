@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -433,11 +434,11 @@ It needs "max-workers" in ~/.jaira/settings.json. When that many run, or less
 than 1 GB is free, a start waits in line. What happens to a worker started this
 way is sent back: started, each lane, a question, a dialog, done, gone.
 
-One runs per clone. --once looks a single time and ends.`,
+One runs per repository on a computer: with several clones, in the one where the
+workers are to run. --once looks a single time and ends.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			s, err := openStore()
-			if err != nil {
+			if _, err := openStore(); err != nil {
 				return err
 			}
 			limit, why := settings.WorkerLimit()
@@ -451,9 +452,9 @@ One runs per clone. --once looks a single time and ends.`,
 			if err != nil {
 				return err
 			}
-			release := holdListen(s)
+			release := holdListen(node)
 			if release == nil {
-				return fail(ExitValidation, "listening", "'jaira worker listen' runs in this clone already")
+				return fail(ExitValidation, "listening", "'jaira worker listen' runs for this repository on this computer already, in this clone or another one")
 			}
 			defer release()
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
@@ -510,10 +511,12 @@ One runs per clone. --once looks a single time and ends.`,
 	return cmd
 }
 
-// holdListen marks a listener as running in this clone, until the returned function is
-// called or the process ends; nil when one runs already.
-func holdListen(s *ticket.Store) func() {
-	release, ok := bgrun.Hold(filepath.Join(s.RepoStateDir(), "remote-listen.lock"), 0, 10*365*24*time.Hour)
+// holdListen marks a listener as running for this repository on this computer, until the
+// returned function is called or the process ends; nil when one runs already. Not one
+// per clone: clones share the refs, and a command does not say which of them it is for.
+func holdListen(node *remote.Node) func() {
+	sum := sha256.Sum256([]byte(refs.Repo.Board()))
+	release, ok := bgrun.Hold(filepath.Join(node.Box.Home, inbox.PrivateDir, fmt.Sprintf("remote-listen-%x.lock", sum[:6])), 0, 10*365*24*time.Hour)
 	if !ok {
 		return nil
 	}
@@ -560,7 +563,7 @@ func takeBranch(branch, tip string) error {
 			return nil
 		}
 		if err := git("fetch", "--quiet", refs.Repo.RemoteName()); err != nil {
-			return err
+			return fmt.Errorf("%w: %v", gitref.ErrOffline, err)
 		}
 		if refs.Repo.RemoteHead() == "" {
 			_ = refs.Repo.SetRemoteHead()
@@ -572,7 +575,7 @@ func takeBranch(branch, tip string) error {
 		return git("branch", "--no-track", branch, "refs/remotes/"+base)
 	}
 	if err := git("fetch", "--quiet", codeRemote(), "+refs/heads/"+branch+":refs/remotes/"+codeRemote()+"/"+branch); err != nil {
-		return err
+		return fmt.Errorf("%w: %v", gitref.ErrOffline, err) // it answered a moment ago
 	}
 	switch {
 	case refs.Repo.Rev(tip+"^{commit}") == "":
@@ -683,12 +686,12 @@ func lowDisk() string {
 func (remoteHost) Stop(ctx context.Context, id string) error {
 	handle := ticket.Handle(id)
 	return withScripts(func(dir worker.Scripts) error {
-		had, err := findWorkers(ctx, dir, handle)
+		had, err := currentWorkers(ctx, dir, handle)
 		if err != nil {
 			return err
 		}
 		if len(had) == 0 {
-			return errors.New("no worker of it that jaira started runs here")
+			return remote.ErrNoWorker
 		}
 		var errs []error
 		for _, f := range had {
@@ -741,7 +744,7 @@ func (remoteHost) Answer(ctx context.Context, id, question, text string) error {
 	}
 	handle := ticket.Handle(id)
 	return withScripts(func(dir worker.Scripts) error {
-		state, tab, err := dir.Look(ctx, rec)
+		state, _, err := dir.Look(ctx, rec)
 		switch {
 		case err != nil:
 			return fmt.Errorf("the answer was not noted: %w", err)
@@ -760,6 +763,11 @@ func (remoteHost) Answer(ctx context.Context, id, question, text string) error {
 		}
 		if err := inWorktree(ctx, rec, "set", "--", id, "question="); err != nil {
 			return fmt.Errorf("the answer is on the ticket, but the question could not be cleared: %w", err)
+		}
+		// Once more: writing took seconds, and what is typed at a dialog answers it.
+		state, tab, err := dir.Look(ctx, rec)
+		if err != nil || state == worker.Blocked {
+			return errors.New("the answer is on the ticket, but its worker could not be told: it waits at a dialog, or does not answer. A person tells it in its own window")
 		}
 		// Never the text itself: should claude end at this moment, a shell reads the line.
 		line := "answer " + handle + ": it is on the ticket, the newest note that starts with answer"

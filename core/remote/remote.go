@@ -385,7 +385,8 @@ func (n *Node) Read() (*Inbound, error) {
 		i := slices.IndexFunc(peers, func(p Peer) bool { return !p.Here && p.ID == from })
 		if i < 0 {
 			if strangers++; strangers <= maxStrangers {
-				in.refuse("stranger:"+cut(from, 40), "a computer with key "+inbox.Clean(cut(from, 40))+
+				_, at, _ := n.Repo.ReadControl(peers[0].ID, from)
+				in.refuse("stranger:"+cut(from, 40)+":"+at, "a computer with key "+inbox.Clean(cut(from, 40))+
 					" wrote commands for this one, and it is not one of your confirmed computers. Nothing was read or started. If it is yours, confirm it first: jaira people trust", n.now())
 			}
 			continue
@@ -414,8 +415,8 @@ func (n *Node) Read() (*Inbound, error) {
 			switch {
 			case err == nil && l.Event != nil && l.Command == nil:
 				g.Event = l.Event
-				if l.Event.Host != "" && l.Event.Host != p.Name {
-					names[p.ID] = cut(l.Event.Host, 60)
+				if l.Event.Host != "" {
+					names[p.ID] = cut(l.Event.Host, 60) // the last line's counts
 				}
 				in.Events = append(in.Events, g)
 				if e, ok := g.entry(); ok {
@@ -432,7 +433,7 @@ func (n *Node) Read() (*Inbound, error) {
 			}
 			if !p.Allowed {
 				g.Bad = "that computer is not allowed to start workers here. A person allows it on this computer, at a terminal: jaira worker allow " + p.Fingerprint + ". Then send it again"
-				in.refuse("denied:"+from, "a command from "+p.Called()+" was refused: "+g.Bad, n.now())
+				in.refuse("denied:"+g.ID, "a command from "+p.Called()+" was refused: "+g.Bad, n.now())
 			}
 			in.Commands = append(in.Commands, g)
 		}
@@ -440,6 +441,11 @@ func (n *Node) Read() (*Inbound, error) {
 			sum := sha256.Sum256(forged)
 			in.refuse("forged:"+from+":"+hex.EncodeToString(sum[:6]), "commands under the name of "+p.Called()+
 				" are not signed by it, or were changed on the way. Nothing of them was started.", n.now())
+		}
+	}
+	for _, p := range peers {
+		if names[p.ID] == p.Name {
+			delete(names, p.ID)
 		}
 	}
 	if len(names) == 0 {

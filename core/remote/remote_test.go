@@ -98,6 +98,7 @@ func (c *clone) ListControl(to string) (out []string, _ error) {
 
 // host is a computer whose workers are entries in a map.
 type host struct {
+	away    bool // the remote does not answer State
 	calls   []string
 	blob    string
 	tip     string
@@ -106,25 +107,36 @@ type host struct {
 	fail    error
 	looks   map[string]Look
 	atStart func()
+	cut     func() // ends the listener
 }
 
-func (h *host) State(context.Context, string) (string, string, error) { return h.blob, h.tip, nil }
+func (h *host) State(context.Context, string) (string, string, error) {
+	if h.away {
+		return "", "", gitref.ErrOffline
+	}
+	return h.blob, h.tip, nil
+}
 func (h *host) Start(_ context.Context, id, _ string) (string, error) {
 	if h.full {
 		return "", fmt.Errorf("%w: 1 of 1 workers", ErrFull)
 	}
-	h.calls = append(h.calls, "start "+id)
+	err := h.did("start " + id)
 	if h.atStart != nil {
 		h.atStart()
 	}
-	return "herdr p1", h.fail
+	return "herdr p1", err
 }
 func (h *host) Stop(_ context.Context, id string) error {
-	h.calls = append(h.calls, "stop "+id)
-	return h.fail
+	return h.did("stop " + id)
 }
 func (h *host) Answer(_ context.Context, id, q, text string) error {
-	h.calls = append(h.calls, "answer "+id+" "+q+" "+text)
+	return h.did("answer " + id + " " + q + " " + text)
+}
+func (h *host) did(call string) error {
+	h.calls = append(h.calls, call)
+	if h.cut != nil {
+		h.cut()
+	}
 	return h.fail
 }
 func (h *host) Status(context.Context) (string, error) { return h.status, nil }
@@ -509,7 +521,7 @@ func TestAStopTakesAWaitingStartOut(t *testing.T) {
 	r.send(r.laptop, start(one))
 	r.tick()
 	r.told(Waiting)
-	r.host.fail = errors.New("no worker")
+	r.host.fail = ErrNoWorker
 	r.send(r.laptop, Command{Op: Stop, Ticket: one})
 	r.tick()
 	r.told(Stopped)
@@ -668,6 +680,166 @@ func TestALongEventHoldsNothingUp(t *testing.T) {
 	r.send(r.laptop, Command{Op: Stop, Ticket: one})
 	r.tick()
 	r.told(Report, Stopped)
+}
+
+// Ended by Ctrl-C in the middle, a command was not refused: what became of it is not known.
+func TestACommandCutOffByTheEndOfListen(t *testing.T) {
+	for _, c := range []Command{start(one), {Op: Stop, Ticket: one}, {Op: Answer, Ticket: one, Question: "x", Text: "y"}} {
+		t.Run(string(c.Op), func(t *testing.T) {
+			r := newRig(t)
+			r.send(r.laptop, c)
+			must(t, r.server.Repo.Fetch())
+			ctx, cancel := context.WithCancel(context.Background())
+			r.host.cut, r.host.fail = cancel, errors.New("signal: killed")
+			if err := r.l.Tick(ctx); !errors.Is(err, context.Canceled) {
+				t.Errorf("tick: %v", err)
+			}
+			r.host.cut, r.host.fail = nil, nil
+			r.host.looks[one] = Look{Lane: "todo", Working: true}
+			must(t, r.l.Open())
+			r.tick()
+			r.told(Interrupted)
+			if (r.l.st.Tracks[one] != nil) != (c.Op == Start) {
+				t.Errorf("followed: %v", r.l.st.Tracks)
+			}
+			if len(r.host.calls) != 1 {
+				t.Errorf("carried out %q", r.host.calls)
+			}
+		})
+	}
+}
+
+func TestAStopCutOffStillTakesTheStartOut(t *testing.T) {
+	r := newRig(t)
+	r.host.full = true
+	r.send(r.laptop, start(one))
+	r.tick()
+	r.told(Waiting)
+	r.send(r.laptop, Command{Op: Stop, Ticket: one})
+	must(t, r.server.Repo.Fetch())
+	ctx, cancel := context.WithCancel(context.Background())
+	r.host.cut, r.host.fail = cancel, errors.New("signal: killed")
+	if err := r.l.Tick(ctx); !errors.Is(err, context.Canceled) {
+		t.Errorf("tick: %v", err)
+	}
+	r.host.cut, r.host.fail, r.host.full = nil, nil, false
+	must(t, r.l.Open())
+	r.tick()
+	r.told(Interrupted)
+	r.ran("stop " + one)
+}
+
+// A clock that is wrong for a while, either way, lets nothing through afterwards.
+func TestAClockThatWasWrong(t *testing.T) {
+	for name, wrong := range map[string]time.Time{"past": time.Unix(0, 0), "future": time.Now().AddDate(70, 0, 0)} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t)
+			right := r.now
+			r.send(r.laptop, Command{Op: Status})
+			r.tick()
+			r.told(Report)
+			r.send(r.laptop, Command{Op: Stop, Ticket: one})
+			r.now = wrong
+			r.tick()
+			r.now = right
+			if name == "past" {
+				r.send(r.laptop, start(one))
+				r.tick()
+				r.tick()
+				r.ran("start " + one)
+				return
+			}
+			r.tick() // read as a week old, it was never taken: it is carried out once
+			r.tick()
+			r.ran("stop " + one)
+		})
+	}
+}
+
+func TestAWaitingStartOutlivesALostConnection(t *testing.T) {
+	r := newRig(t)
+	r.host.full = true
+	r.send(r.laptop, start(one))
+	r.tick()
+	r.told(Waiting)
+	r.host.away = true
+	r.tick()
+	r.told()
+	r.host.away, r.host.full = false, false
+	r.tick()
+	r.told(Started)
+}
+
+// Stop and start sent one after the other mean a new worker, in this order only.
+func TestAStopIsForWhatWasSentBeforeIt(t *testing.T) {
+	r := newRig(t)
+	r.send(r.laptop, Command{Op: Stop, Ticket: one})
+	r.send(r.laptop, start(one))
+	r.tick()
+	r.told(Stopped, Started)
+	r.ran("stop "+one, "start "+one)
+
+	r.host.full = true
+	r.send(r.laptop, start(two))
+	r.tick()
+	r.told(Waiting)
+	r.host.fail = errors.New("herdr gave no answer")
+	r.send(r.laptop, Command{Op: Stop, Ticket: two})
+	r.tick()
+	if got := r.told(Refused); !strings.Contains(got[0].Text, "out of the queue") || !strings.Contains(got[0].Text, "herdr gave no answer") {
+		t.Errorf("told %q", got[0].Text)
+	}
+}
+
+func TestTheLastNameOfAComputerCounts(t *testing.T) {
+	r := newRig(t)
+	r.tick()
+	r.l.Name = "newname"
+	must(t, r.l.Open())
+	r.tick()
+	for range 3 {
+		r.news()
+		if _, err := r.laptop.Find("newname"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Allowed while the listener runs, a computer learns the name without asking.
+func TestAComputerAllowedLaterIsGreeted(t *testing.T) {
+	r := newRig(t)
+	_, err := r.server.Allow(self(t, r.laptop), false)
+	must(t, err)
+	r.tick()
+	r.news()
+	if _, err := r.laptop.Find("build"); err == nil {
+		t.Error("greeted a computer that is not allowed")
+	}
+	_, err = r.server.Allow(self(t, r.laptop), true)
+	must(t, err)
+	r.tick()
+	r.news()
+	if _, err := r.laptop.Find("build"); err != nil {
+		t.Error(err)
+	}
+}
+
+// Acknowledging one refusal does not hide the next.
+func TestEveryRefusedCommandIsReported(t *testing.T) {
+	r := newRig(t)
+	_, err := r.server.Allow(self(t, r.laptop), false)
+	must(t, err)
+	third := r.computer("third", "ada", t.TempDir())
+	know(t, third, r.server)
+	for n := 2; n <= 4; n += 2 {
+		r.send(r.laptop, start(one))
+		r.send(third, start(one))
+		r.tick()
+		r.tick()
+		if got := r.refusals(); len(got) != n {
+			t.Errorf("reported %q, want %d", got, n)
+		}
+	}
 }
 
 // A damaged record is not read as an empty one, which would carry old commands out.

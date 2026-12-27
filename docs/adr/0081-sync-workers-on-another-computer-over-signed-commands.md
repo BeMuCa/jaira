@@ -39,15 +39,17 @@ server, so who may send one, and what it may say, is the whole question.
    If either differs on the target, nothing starts and the sender is told. An answer names the
    question it is for.
 5. **Once.** A command counts for one hour, with ten minutes of clock difference allowed. Its id is
-   written down before it is carried out, for all clones of the computer. A listener that dies in
-   between says that it does not know, and does not start again.
-6. **Room.** The listener needs `max-workers`. At the limit, or with less than 1 GB free, a start
-   waits in a queue and the sender is told its place.
-7. **News** goes back over the reverse ref by itself: started, lane, question, dialog, done, gone. It
+   written down before it is carried out, for all clones of the computer, and no clock decides when it
+   is forgotten. A listener that ends in between says that it does not know, and does not start again.
+6. **One listener per repository on a computer.** Clones share the refs, and a command does not say
+   which clone it is for. Stop, status and answer reach the workers of the clone that listens.
+7. **Room.** The listener needs `max-workers`. At the limit, or with less than 1 GB free, a start
+   waits in a queue and the sender is told its place. It also waits while the remote does not answer.
+8. **News** goes back over the reverse ref by itself: started, lane, question, dialog, done, gone. It
    lands in the inbox; `jaira worker watch` ends on it, which is what wakes an agent.
-8. **When in doubt, no start.** A command that was wrongly not carried out is reported and can be sent
+9. **When in doubt, no start.** A command that was wrongly not carried out is reported and can be sent
    again. One wrongly carried out cannot be taken back.
-9. **A tab whose claude is not up yet counts as running** for three minutes, so a second start does not
+10. **A tab whose claude is not up yet counts as running** for three minutes, so a second start does not
    put two agents into one worktree.
 
 ## Known limits

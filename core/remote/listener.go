@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -34,6 +35,7 @@ type Host interface {
 	// Start starts the ticket's worker at that tip. An error wrapping ErrFull means
 	// there is no room and nothing was made.
 	Start(ctx context.Context, id, tip string) (where string, err error)
+	// Stop ends every agent of the ticket. ErrNoWorker means there was none.
 	Stop(ctx context.Context, id string) error
 	// Answer hands an answer to the worker that asked the question with this ID.
 	Answer(ctx context.Context, id, question, text string) error
@@ -46,13 +48,18 @@ type Host interface {
 // ErrFull means this computer has no room for another worker now.
 var ErrFull = errors.New("no room")
 
+// ErrNoWorker means no worker of the ticket runs here.
+var ErrNoWorker = errors.New("no worker of it that jaira started runs here")
+
 const (
 	listenFile = "remote-listen.json"
 	// seenFile lies in the user's directory, so that a command taken in one clone of
 	// this computer is not taken in another.
 	seenFile = inbox.PrivateDir + "/remote-seen.json"
-	// seenFor outlives the time for which Read still returns a command.
-	seenFor = 2 * eventFor
+	// maxSeen bounds the remembered commands: far more than the refs of a person's
+	// computers hold. No clock decides what is forgotten, since one that was wrong for a
+	// while would let an old command through.
+	maxSeen = 5000
 	// maxOut bounds the events kept while the remote is away.
 	maxOut = 500
 )
@@ -99,8 +106,9 @@ type Listener struct {
 	// Log is told what happened, a line each.
 	Log func(string)
 
-	st    listenState
-	peers map[string]Peer
+	st      listenState
+	greeted map[string]bool
+	peers   map[string]Peer
 }
 
 func (l *Listener) log(format string, a ...any) {
@@ -112,30 +120,21 @@ func (l *Listener) log(format string, a ...any) {
 func (l *Listener) path() string { return filepath.Join(l.Box.Dir, listenFile) }
 func (l *Listener) save() error  { return save(l.path(), l.st) }
 
-// Open reads what an earlier listener left behind and greets the allowed computers. A
-// command it was in the middle of is not carried out again: its sender is told.
+// Open reads what an earlier listener left behind. A command it was in the middle of
+// is not carried out again: its sender is told.
 func (l *Listener) Open() error {
-	l.st = listenState{}
+	l.st, l.greeted = listenState{}, map[string]bool{}
 	if err := load(l.path(), &l.st); err != nil {
 		return err
 	}
 	if l.st.Tracks == nil {
 		l.st.Tracks = map[string]*track{}
 	}
-	peers, err := l.Peers()
-	if err != nil {
-		return err
-	}
-	for _, p := range peers {
-		if p.Allowed {
-			l.tell(p.ID, Event{Kind: Hello})
-		}
-	}
 	jobs := l.st.Jobs
 	l.st.Jobs = nil
 	for _, j := range jobs {
 		if !j.Taken {
-			ok, err := l.take(j.ID)
+			ok, err := l.take(j)
 			if err != nil {
 				return err
 			}
@@ -171,21 +170,25 @@ func (l *Listener) follow(j job) {
 	l.st.Tracks[j.Cmd.Ticket] = &track{To: j.From}
 }
 
-// seen is when each command was taken on this computer, in any clone.
+// seen is every command taken on this computer, in any clone, with the time its sender
+// wrote on it.
 func (l *Listener) seen() (map[string]time.Time, error) {
 	seen := map[string]time.Time{}
 	return seen, load(filepath.Join(l.Box.Home, seenFile), &seen)
 }
 
 // take marks a command as taken, and says whether it was not before.
-func (l *Listener) take(id string) (ok bool, err error) {
+func (l *Listener) take(j job) (ok bool, err error) {
 	seen := map[string]time.Time{}
 	err = change(filepath.Join(l.Box.Home, seenFile), &seen, func() {
-		_, had := seen[id]
+		_, had := seen[j.ID]
 		ok = !had
-		maps.DeleteFunc(seen, func(_ string, at time.Time) bool { return l.now().Sub(at) > seenFor })
-		if ok {
-			seen[id] = l.now().UTC()
+		seen[j.ID] = j.At
+		if len(seen) > maxSeen {
+			oldest := slices.SortedFunc(maps.Keys(seen), func(a, b string) int { return seen[a].Compare(seen[b]) })
+			for _, id := range oldest[:len(seen)-maxSeen] {
+				delete(seen, id)
+			}
 		}
 	})
 	return ok && err == nil, err
@@ -231,7 +234,7 @@ func (l *Listener) accept(got []Got) error {
 		if err := l.save(); err != nil {
 			return err
 		}
-		ok, err := l.take(g.ID)
+		ok, err := l.take(j)
 		if err != nil {
 			return err
 		}
@@ -267,6 +270,10 @@ func (l *Listener) work(ctx context.Context) error {
 	l.peers = map[string]Peer{}
 	for _, p := range peers {
 		l.peers[p.ID] = p
+		if p.Allowed && !l.greeted[p.ID] {
+			l.greeted[p.ID] = true
+			l.tell(p.ID, Event{Kind: Hello})
+		}
 	}
 	full, place := "", 0
 	for _, j := range slices.Clone(l.st.Jobs) {
@@ -294,14 +301,21 @@ func (l *Listener) work(ctx context.Context) error {
 			return err
 		}
 		err := l.do(ctx, j)
-		if errors.Is(err, ErrFull) {
-			full, place = err.Error(), place+1
-			l.st.Jobs[i].Begun = false
-			l.wait(i, place, full)
-		} else {
-			if err != nil {
-				l.reply(j, Refused, err.Error())
+		switch away := errors.Is(err, gitref.ErrOffline); {
+		case err != nil && ctx.Err() != nil:
+			// Cut off, not refused: how far it came is not known. The next Open says so.
+			return ctx.Err()
+		case j.Cmd.Op == Start && (away || errors.Is(err, ErrFull)):
+			if !away {
+				full = err.Error()
 			}
+			place++
+			l.st.Jobs[i].Begun = false
+			l.wait(i, place, err.Error())
+		case err != nil:
+			l.reply(j, Refused, err.Error())
+			fallthrough
+		default:
 			l.drop(j.ID)
 		}
 		if err := l.save(); err != nil {
@@ -348,6 +362,9 @@ func (l *Listener) do(ctx context.Context, j job) error {
 	case Stop:
 		waited := false
 		for _, o := range slices.Clone(l.st.Jobs) {
+			if o.ID == j.ID {
+				break // a start behind it was sent after it
+			}
 			if o.Cmd.Op == Start && o.Cmd.Ticket == id {
 				waited = true
 				l.drop(o.ID)
@@ -356,12 +373,20 @@ func (l *Listener) do(ctx context.Context, j job) error {
 				}
 			}
 		}
-		if err := l.Host.Stop(ctx, id); err != nil {
-			if !waited {
+		if waited {
+			// First of all: ended in the middle of the stop, it must not start after it.
+			if err := l.save(); err != nil {
 				return err
 			}
+		}
+		switch err := l.Host.Stop(ctx, id); {
+		case err != nil && !waited:
+			return err
+		case errors.Is(err, ErrNoWorker):
 			l.reply(j, Stopped, "its start was taken out of the queue; no worker ran")
 			return nil
+		case err != nil:
+			return fmt.Errorf("its start was taken out of the queue, but whether a worker still runs is not known: %w", err)
 		}
 		if t := l.st.Tracks[id]; t != nil && t.To != j.From {
 			l.tell(t.To, Event{Kind: Stopped, Ticket: id, Text: "from another computer"})

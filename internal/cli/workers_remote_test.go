@@ -87,11 +87,7 @@ func TestListenNeedsALimitAndRunsOncePerClone(t *testing.T) {
 	if out, err := runCLI(t, server, "worker", "listen", "--once"); err != nil {
 		t.Fatalf("listen: %v\n%s", err, out)
 	}
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	release := holdListen(s)
+	release := holdListen(refs.Remote())
 	if release == nil {
 		t.Fatal("the lock is still held after a listener ended")
 	}

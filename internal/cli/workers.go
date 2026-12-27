@@ -463,18 +463,13 @@ func findWorkers(ctx context.Context, dir worker.Scripts, id string, roles ...st
 	return out, nil
 }
 
-// liveWorker is findWorkers for a command that needs exactly one, and never
-// guesses which. Left aside are an open tab whose claude has ended, where
-// another agent runs, and one that does not answer, where the same was started
-// again since: that record may be as old as a Herdr that is gone.
-func liveWorker(ctx context.Context, dir worker.Scripts, id, laneName string) (worker.Record, string, error) {
-	var roles []string
-	if laneName != "" {
-		roles = []string{laneName}
-	}
+// currentWorkers is findWorkers without what no command is about: an open tab whose
+// claude has ended, where another agent runs, and one that does not answer, where
+// the same was started again since: that record may be as old as a Herdr that is gone.
+func currentWorkers(ctx context.Context, dir worker.Scripts, id string, roles ...string) ([]found, error) {
 	had, err := findWorkers(ctx, dir, id, roles...)
 	if err != nil {
-		return worker.Record{}, "", err
+		return nil, err
 	}
 	anyRuns := slices.ContainsFunc(had, found.runs)
 	var left []found
@@ -488,6 +483,20 @@ func liveWorker(ctx context.Context, dir worker.Scripts, id, laneName string) (w
 			continue
 		}
 		left = append(left, f)
+	}
+	return left, nil
+}
+
+// liveWorker is currentWorkers for a command that needs exactly one, and never
+// guesses which.
+func liveWorker(ctx context.Context, dir worker.Scripts, id, laneName string) (worker.Record, string, error) {
+	var roles []string
+	if laneName != "" {
+		roles = []string{laneName}
+	}
+	left, err := currentWorkers(ctx, dir, id, roles...)
+	if err != nil {
+		return worker.Record{}, "", err
 	}
 	switch {
 	case len(left) == 0:
