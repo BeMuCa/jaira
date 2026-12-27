@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/BeMuCa/jaira/core/agentfile"
 )
 
 // crlf turns LF text into what a Windows checkout with core.autocrlf holds.
@@ -94,7 +96,7 @@ func TestAnLFBlockInACRLFFileBecomesCRLF(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	start, end, _ := blockBounds(string(got))
+	start, end, _ := agentfile.Bounds(string(got))
 	if bareLF(string(got)[start:end]) {
 		t.Errorf("the block stayed in LF in a CRLF file:\n%q", got)
 	}
