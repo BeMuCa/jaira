@@ -489,6 +489,8 @@ func TestThePhonesPathsAnswerToAProofOnly(t *testing.T) {
 		{"a change from the page on loopback", name, "/api/changes", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},
 		{"the Summary without signature", name, "/api/summary", name, origin, 409},
 		{"the Summary from the page on loopback", name, "/api/summary", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},
+		{"the workers without signature", name, "/api/workers", name, origin, 409},
+		{"the workers from the page on loopback", name, "/api/workers", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},
 		{"an ask from another origin", name, "/api/asks", name, []string{"Origin", "https://evil.example"}, 403},
 		{"a look from the page on loopback", name, "/api/asks/answers", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},
 		{"no code", name, "/api/phone/code", name, origin, 409},

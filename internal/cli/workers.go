@@ -47,12 +47,13 @@ of Claude Code ('claude --bg').
 
 It knows the agents jaira started in this repository on this machine: through
 'jaira worker start', the roles' spawn.sh, or the cockpit. Any other session is
-never listed, read or stopped. Needs bash.`,
+never listed, read or stopped. 'jaira worker overview' shows them for all your
+projects, and those of your other computers. Needs bash.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error { return listWorkers(cmd, false) },
 	}
 	cmd.AddCommand(newWorkerStartCmd(), newWorkerLsCmd(), newWorkerLogsCmd(), newWorkerStopCmd(),
-		newWorkerAnswerCmd(), newWorkerWatchCmd(), newWorkerListenCmd(), newWorkerAllowCmd())
+		newWorkerOverviewCmd(), newWorkerAnswerCmd(), newWorkerWatchCmd(), newWorkerListenCmd(), newWorkerAllowCmd())
 	return cmd
 }
 
@@ -201,7 +202,7 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 			flags = append(flags, f.name)
 		}
 	}
-	common, err := gitCommonDir()
+	common, err := gitCommonDir(g.dir)
 	if err != nil {
 		return none, err
 	}
@@ -245,7 +246,7 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 		return none, err
 	}
 	rec := worker.Record{Pane: pane, Ticket: handle, Lane: o.lane}
-	if recs, err := workerRecords(); err == nil {
+	if recs, err := workerRecords(g.dir); err == nil {
 		if i := slices.IndexFunc(recs, func(r worker.Record) bool { return r.Pane == pane }); i >= 0 {
 			rec = recs[i]
 		}
@@ -397,22 +398,23 @@ func withScripts(f func(worker.Scripts) error) error {
 	return f(worker.Scripts(dir))
 }
 
-func workerRecords() ([]worker.Record, error) {
-	common, err := gitCommonDir()
+// workerRecords are the agents started in the repository dir is in.
+func workerRecords(dir string) ([]worker.Record, error) {
+	common, err := gitCommonDir(dir)
 	if err != nil {
 		return nil, err
 	}
 	return worker.Records(common)
 }
 
-func gitCommonDir() (string, error) {
-	b, err := exec.Command("git", "-C", g.dir, "rev-parse", "--git-common-dir").Output()
+func gitCommonDir(dir string) (string, error) {
+	b, err := exec.Command("git", "-C", dir, "rev-parse", "--git-common-dir").Output()
 	if err != nil {
-		return "", fail(ExitError, "no_repository", "%s is in no git repository", g.dir)
+		return "", fail(ExitError, "no_repository", "%s is in no git repository", dir)
 	}
 	common := filepath.FromSlash(strings.TrimSpace(string(b)))
 	if !filepath.IsAbs(common) {
-		common = filepath.Join(g.dir, common)
+		common = filepath.Join(dir, common)
 	}
 	return common, nil
 }
@@ -441,7 +443,7 @@ type found struct {
 // ticket, or a worker - started in one of roles, or in any when there is none.
 // Newest first.
 func findWorkers(ctx context.Context, dir worker.Scripts, id string, roles ...string) ([]found, error) {
-	recs, err := workerRecords()
+	recs, err := workerRecords(g.dir)
 	if err != nil {
 		return nil, err
 	}
@@ -557,7 +559,10 @@ type workerRow struct {
 	Question string `json:"question"`
 	Worktree string `json:"worktree"`
 	Error    string `json:"error,omitempty"`
-	over     bool   // the ticket is with a person, or finished
+	since    time.Time
+	over     bool // the ticket is with a person, or finished
+	person   bool // it is with a person
+	replaced bool // the same was started for the ticket again since
 }
 
 func listWorkers(cmd *cobra.Command, all bool) error {
@@ -565,7 +570,7 @@ func listWorkers(cmd *cobra.Command, all bool) error {
 	if err != nil {
 		return err
 	}
-	recs, err := workerRecords()
+	recs, err := workerRecords(g.dir)
 	if err != nil {
 		return err
 	}
@@ -622,7 +627,7 @@ func workerRows(ctx context.Context, s *ticket.Store, recs []worker.Record, all 
 		for i, l := range looks {
 			r := recs[i]
 			row := workerRow{Worker: r.Pane, Ticket: r.Handle(), Role: r.Lane, Starter: r.Starter(),
-				Since: ticket.FormatTime(r.Since), Worktree: r.Worktree}
+				Since: ticket.FormatTime(r.Since), Worktree: r.Worktree, since: r.Since}
 			finished, person := true, false
 			// Within one second the order says nothing: there the one that runs
 			// is the newer one.
@@ -653,7 +658,7 @@ func workerRows(ctx context.Context, s *ticket.Store, recs []worker.Record, all 
 					}
 				}
 			}
-			row.over = finished || person
+			row.over, row.person, row.replaced = finished || person, person, replaced
 			row.State = workerState(l, row.Question != "", row.over)
 			if l.err != nil {
 				row.Error = l.err.Error()

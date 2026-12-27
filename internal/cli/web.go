@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -258,22 +259,34 @@ func webStart(warn io.Writer) (start, stateDir string, err error) {
 	return project.Board(s.Root), s.StateDir(), nil
 }
 
+// projectRoots are the boards jaira knows on this computer, and the one at start,
+// which may be one the list leaves out; "" for none.
+func projectRoots(start string) []string {
+	var roots []string
+	for _, p := range project.Load() {
+		roots = append(roots, p.Root)
+	}
+	if start != "" && !slices.Contains(roots, start) {
+		roots = append(roots, start)
+	}
+	return roots
+}
+
 // newWebHub serves the projects jaira knows and the one at start, which may be
 // one the list leaves out: a board in the temporary directory.
 func newWebHub(start, allowHost string, logger *log.Logger) *web.Hub {
+	roots := func() []string { return projectRoots(start) }
 	return &web.Hub{
-		Roots: func() []string {
-			var roots []string
-			for _, p := range project.Load() {
-				roots = append(roots, p.Root)
+		Roots: roots,
+		Start: start,
+		Open: func(root string) (*web.Handle, error) {
+			h, err := openWebProject(root, allowHost, logger)
+			if err == nil {
+				// Without a fetch: the hub fetches every project itself.
+				h.Server.Workers = func(ctx context.Context) web.Workers { return workersOverview(ctx, roots(), false) }
 			}
-			if start != "" && !slices.Contains(roots, start) {
-				roots = append(roots, start)
-			}
-			return roots
+			return h, err
 		},
-		Start:      start,
-		Open:       func(root string) (*web.Handle, error) { return openWebProject(root, allowHost, logger) },
 		FetchEvery: webFetchEvery,
 		AllowHost:  allowHost,
 		Log:        logger,
@@ -288,14 +301,7 @@ func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, er
 	if err != nil {
 		return nil, err
 	}
-	// Not ticket.Discover: it would go up and open a board above this one.
-	readable := func() error {
-		_, err := os.ReadDir(s.TicketsDir())
-		if os.IsNotExist(err) && ticket.Shared(s.Root) {
-			return nil // a clone of a shared board that holds no ticket yet
-		}
-		return err
-	}
+	readable := func() error { return boardReadable(s) }
 	if err := readable(); err != nil {
 		return nil, err
 	}
@@ -332,6 +338,16 @@ func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, er
 		w, found, err := src.waiting()
 		return len(found), strings.Join(w.Problems, "\n"), err
 	}}, nil
+}
+
+// boardReadable says why a store opened with ticket.At holds no board. Not
+// ticket.Discover: it would go up and open a board above this one.
+func boardReadable(s *ticket.Store) error {
+	_, err := os.ReadDir(s.TicketsDir())
+	if os.IsNotExist(err) && ticket.Shared(s.Root) {
+		return nil // a clone of a shared board that holds no ticket yet
+	}
+	return err
 }
 
 // fetchInChild runs 'jaira fetch' as its own process, exactly as the

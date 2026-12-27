@@ -15,6 +15,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -257,6 +258,8 @@ type Server struct {
 	// A name of somebody else is ErrConflict. nil: nobody is asked.
 	Name       func() any
 	AnswerName func(NameAnswer) error
+	// Workers looks at every worker of the person, whatever the project.
+	Workers func(context.Context) Workers
 	// Log records every error answer, failed fetch or push, and panic, with
 	// its time and cause. nil records nothing.
 	Log *log.Logger
@@ -384,6 +387,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/asks/answers", s.handleAnswers)
 	mux.HandleFunc("POST /api/changes", s.handleChange)
 	mux.HandleFunc("POST /api/summary", s.handleSummary)
+	mux.HandleFunc("POST /api/workers", s.handleWorkers)
 	return s.logged(s.guard(mux))
 }
 

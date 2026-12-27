@@ -996,6 +996,9 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
   run there. Allowing a computer lets whoever holds it run an agent on the other
   one: allow only your own, and `jaira worker allow --rm <fingerprint>` when one
   is lost.
+  `jaira worker overview` shows the workers of all your projects on all your
+  computers, those that wait for you first; so does the Workers tab of the
+  Overview in `jaira web`, on a phone too.
 - Several teamleads, one per project, can share a computer without agreeing
   on anything. `"max-workers": 3` in `~/.jaira/settings.json` lets at most three
   tickets have an agent open at once, over all repositories; the next start is

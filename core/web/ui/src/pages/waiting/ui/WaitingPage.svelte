@@ -8,15 +8,17 @@
   import { fetchAnswers, sendAsk, sendDecision } from '../api/phone';
   import { fetchSummary } from '../api/summary';
   import { fetchWaiting } from '../api/waiting';
+  import { fetchWorkers } from '../api/workers';
   import { answered, askedMessage, askPayload, inReach, keyOf, lookPayload, ofKey, readerOf, settled, unsent, type Answer, type Asked, type Kind } from '../model/ask';
   import { carried, decidedMessage, isCockpitGone, isMovedSince, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked } from '../model/decide';
   import { listFailed, messageOf } from '../model/message';
-  import { isFresh, isView, withAnswer, type OverviewKind, type Stands, VIEWS } from '../model/overview';
+  import { isFresh, isView, withAnswer, type OverviewKind, type Stands, type Tab, VIEWS } from '../model/overview';
   import { reasonOn, translationOf, type Prepared } from '../model/prepared';
   import { draftOf, leftOver, NO_TICKET, questionKey, questionsIn, replyText, type Draft, type Question } from '../model/question';
   import type { Summary } from '../model/summary';
   import { visit, type Seen } from '../model/visit';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
+  import type { Workers } from '../model/workers';
   import { Button } from '@/shared/ui/button';
   import * as Tabs from '@/shared/ui/tabs';
   import DecideForm from './DecideForm.svelte';
@@ -26,6 +28,7 @@
   import QuestionCard from './QuestionCard.svelte';
   import SummaryView from './SummaryView.svelte';
   import WaitingCard from './WaitingCard.svelte';
+  import WorkersView from './WorkersView.svelte';
 
   // isOverview: the cockpit's Overview, under #overview: a bookmark opens it,
   // and Back leaves it. oncounted hears how many tickets the list holds
@@ -88,6 +91,7 @@
     if (until !== undefined && document.visibilityState === 'visible') {
       askAhead();
       void readSummary();
+      void readWorkers();
     }
   }
 
@@ -131,7 +135,7 @@
   async function readSession() {
     const o = await phone.read();
     // What the cockpit answered is read only with Face ID.
-    if (!o) { asks = {}; questions = undefined; sentAnswers = {}; prepared = {}; stands = {}; hasLast = false; summary = undefined; }
+    if (!o) { asks = {}; questions = undefined; sentAnswers = {}; prepared = {}; stands = {}; hasLast = false; summary = undefined; workers = undefined; }
     return o;
   }
 
@@ -262,7 +266,9 @@
   let summary = $state.raw<Summary>();
   let summaryError = $state('');
   let before = $state.raw<Seen>();
-  let isSummaryShown = $state(false);
+  // The tab of the Overview on screen.
+  let tab = $state<Tab>();
+  const isSummaryShown = $derived(tab === 'summary');
   let summaryReads = 0;
   async function readSummary() {
     if (!isOverview || !isSummaryShown) return;
@@ -283,6 +289,30 @@
   }
   $effect(() => {
     if (until !== undefined && isOverview && isSummaryShown) untrack(() => void readSummary());
+  });
+
+  // The workers everywhere, read while their tab is on screen.
+  let workers = $state.raw<Workers>();
+  let workersError = $state('');
+  let workerReads = 0;
+  async function readWorkers() {
+    if (!isOverview || tab !== 'workers') return;
+    const n = ++workerReads;
+    try {
+      const o = await readSession();
+      if (!o) return;
+      const got = await fetchWorkers(await sign(o, 'look', project.key, lookPayload([], phone.here())));
+      // As for the Summary.
+      if (n !== workerReads || until === undefined) return;
+      workers = got;
+      workersError = '';
+      now = Date.now();
+    } catch (e) {
+      if (n === workerReads) workersError = (e as Error).message;
+    }
+  }
+  $effect(() => {
+    if (until !== undefined && isOverview && tab === 'workers') untrack(() => void readWorkers());
   });
 
   const translate = (card: Card) => {
@@ -395,8 +425,9 @@
 
   {#if isOverview}
     {#if until !== undefined}
-      <OverviewView {stands} now={now + phone.ahead * 1000} askOf={(kind, before) => asks[viewKey(kind, before)]} onread={readView} onopen={openView} onsummary={(isShown) => (isSummaryShown = isShown)}>
+      <OverviewView {stands} now={now + phone.ahead * 1000} askOf={(kind, before) => asks[viewKey(kind, before)]} onread={readView} onopen={openView} ontab={(shown) => (tab = shown)}>
         {#snippet summaryTab()}<SummaryView {summary} tickets={readAt ? cards : undefined} unread={problems} now={now + phone.ahead * 1000} {before} error={summaryError} />{/snippet}
+        {#snippet workersTab()}<WorkersView all={workers} now={now + phone.ahead * 1000} error={workersError} />{/snippet}
       </OverviewView>
     {:else if phone.info}<p class="text-muted-foreground px-4 py-12 text-center">Unlock with Face ID to see what runs on the computer.</p>
     {:else if readAt}<p class="text-muted-foreground px-4 py-12 text-center">The Overview is shown only on a registered phone, under the name jaira web was given with --allow-host.</p>{/if}

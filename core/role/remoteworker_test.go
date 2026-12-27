@@ -102,6 +102,45 @@ func (r *workerRig) news(t *testing.T, want string) {
 	}
 }
 
+// sees checks what 'jaira worker overview' shows on the laptop of the one worker, which
+// runs on the server, and that nobody else can read it off the refs.
+func (r *workerRig) sees(t *testing.T, state, question string) {
+	t.Helper()
+	var got struct {
+		Workers []struct {
+			Computer, Project, Ticket, Title, Lane, State, Question, Since string
+			Here                                                           bool `json:"this_computer"`
+			Waits                                                          bool `json:"waits_for_person"`
+			Quiet                                                          bool
+		}
+		Problems []string
+	}
+	raw := r.must(t, "worker", "overview", "--json")
+	if err := json.Unmarshal([]byte(raw), &got); err != nil || len(got.Workers) != 1 || len(got.Problems) != 0 {
+		t.Fatalf("overview: %v\n%s", err, raw)
+	}
+	w := got.Workers[0]
+	if w.Computer == "" || w.Project != "shop" || w.Ticket != r.handle || w.Title != "Ask me" || w.Lane == "" || w.Since == "" || w.Here || w.Quiet ||
+		!strings.Contains(state, w.State) || w.Question != question || w.Waits != (question != "") {
+		t.Errorf("overview shows %+v, want %s %q", w, state, question)
+	}
+	refs, err := exec.Command("git", "-C", r.repo, "for-each-ref", "--format=%(refname)", "refs/jaira/control").Output()
+	if err != nil || len(refs) == 0 {
+		t.Fatalf("no control refs: %v", err)
+	}
+	for _, ref := range strings.Fields(string(refs)) {
+		all, err := exec.Command("git", "-C", r.repo, "log", "-p", "--format=%an %s %b", ref).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, word := range []string{r.handle, "shop", "Ask me", "red or blue"} {
+			if strings.Contains(string(all), word) || strings.Contains(ref, word) {
+				t.Errorf("%q can be read on %s", word, ref)
+			}
+		}
+	}
+}
+
 // The whole way without ssh: a ticket started from the laptop, its question answered
 // there, its end reported.
 func TestAWorkerOnAnotherComputer(t *testing.T) {
@@ -122,6 +161,7 @@ func TestAWorkerOnAnotherComputer(t *testing.T) {
 			if got := server.read("a1/started"); !strings.Contains(got, "--parent ticket") {
 				t.Errorf("started as %q, want the ticket as its parent", got)
 			}
+			laptop.sees(t, "working or idle", "")
 			listen() // the same line is still on the ref
 			if got := server.read("a2/label"); got != "" {
 				t.Errorf("a second worker: %q", got)
@@ -136,6 +176,7 @@ func TestAWorkerOnAnotherComputer(t *testing.T) {
 			server.set(t, "a1/state", "idle")
 			listen()
 			laptop.news(t, "its worker asks: red or blue?")
+			laptop.sees(t, "question", "red or blue?")
 
 			answer := "red\n## Plan\n$(touch " + filepath.Join(server.state, "ran") + "); `id`"
 			laptop.must(t, "worker", "answer", laptop.handle, answer, on)

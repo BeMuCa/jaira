@@ -106,6 +106,8 @@ type host struct {
 	status  string
 	fail    error
 	looks   map[string]Look
+	workers []Worker
+	blind   error // of Look
 	atStart func()
 	cut     func() // ends the listener
 }
@@ -140,8 +142,8 @@ func (h *host) did(call string) error {
 	return h.fail
 }
 func (h *host) Status(context.Context) (string, error) { return h.status, nil }
-func (h *host) Look(context.Context, []string) (map[string]Look, error) {
-	return h.looks, nil
+func (h *host) Look(context.Context, []string) (map[string]Look, []Worker, error) {
+	return h.looks, h.workers, h.blind
 }
 
 const (
@@ -627,7 +629,7 @@ func TestCommandsThatAreNone(t *testing.T) {
 			if name == "text no utf-8" {
 				return // JSON cannot carry it
 			}
-			_, err = r.laptop.post(p, line{Command: &c}) // a sender that checks nothing
+			_, err = r.laptop.post(p, "", line{Command: &c}) // a sender that checks nothing
 			must(t, err)
 			r.tick()
 			r.told(Refused)
@@ -812,15 +814,20 @@ func TestAComputerAllowedLaterIsGreeted(t *testing.T) {
 	must(t, err)
 	r.tick()
 	r.news()
-	if _, err := r.laptop.Find("build"); err == nil {
-		t.Error("greeted a computer that is not allowed")
+	// It is told of the workers here, and with that the name, but may ask for nothing.
+	in, err := r.laptop.Read()
+	must(t, err)
+	if slices.ContainsFunc(in.Events, func(g Got) bool { return g.Event.Kind != Workers }) {
+		t.Errorf("greeted a computer that is not allowed: %+v", in.Events)
 	}
 	_, err = r.server.Allow(self(t, r.laptop), true)
 	must(t, err)
 	r.tick()
 	r.news()
-	if _, err := r.laptop.Find("build"); err != nil {
-		t.Error(err)
+	in, err = r.laptop.Read()
+	must(t, err)
+	if !slices.ContainsFunc(in.Events, func(g Got) bool { return g.Event.Kind == Hello }) {
+		t.Errorf("not greeted: %+v", in.Events)
 	}
 }
 
