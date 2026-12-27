@@ -27,46 +27,47 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:17Z
-updated-at: 2026-12-27T01:25:07Z
+updated-at: 2026-12-27T16:51:00Z
 assignee: "Sascha"
 updated-by: Sascha
-claimed-by: NVV6MG-2759172
-claimed-at: 2026-12-26T23:42:55Z
+claimed-by: NVV6MG-1490300
+claimed-at: 2026-12-27T16:42:12Z
 executed-by: opus-5-6 medium
-outcome-what: "Ein Schreibvorgang am Ticket liegt sofort auf refs/jaira-local/tickets/<ID>, den alle Worktrees eines Klons lesen (core/gitref/local.go, core/refsync/local.go). Gesendet wird von dort, mit dem Stand als Lease, auf dem die Aenderung aufbaut. Laufen zwei Staende auseinander, werden Aenderungen an verschiedenen Feldern zusammengefuehrt, sonst wird abgelehnt und die Fassung aufgehoben. Ein abgelegtes Ticket gilt nur als gesendet, wenn das Remote genau seinen Text hat, sonst wird es gesagt; pull und release sagen es, bevor sie selbst schreiben. Wird ein nie gesendetes Ticket geloescht, geht sein Schreibvorgang aus der Outbox jedes Worktrees, nicht nur des loeschenden."
+outcome-what: "Wie bisher: ein Schreibvorgang am Ticket liegt sofort auf refs/jaira-local/tickets/<ID>, den alle Worktrees eines Klons lesen, und wird von dort gesendet. Diese Runde, die vier Punkte der Rueckgabe: die Outbox schreibt ihre Markierung in waiting/ selbst, unter ihrem Lock und vor dem Eintrag (core/outbox/outbox.go writeEntry); die Meldung nennt den, der wirklich daneben geschrieben hat, aus der Historie statt aus dem zusammengefuehrten Stand (core/refsync/refsync.go beatenBy), auch bei jeder Ablehnung; ein abgelegtes Ticket, das das Remote angenommen hat, gilt als gesendet und bekommt einen eigenen Text (core/refsync/lost.go tellFiled, internal/cli/refs.go, internal/tui/refs.go); Melden und Austragen laufen unter demselben Lock, zwei Sender sagen es einmal (outbox.SettleTold)."
 outcome-why: "Das Board im Haupt-Checkout sah den Move eines Workers erst nach dem Push, ohne Netz gar nicht."
-outcome-resolves: "DoD 1 bis 7, 9 und 10 mit Tests in core/refsync/local_test.go; die Funde aus den Jagden und das fix-now der Review (TestADeletedTicketNeverSentStaysOffTheRemote) behoben, kleinere bleiben Notiz. DoD 8 (Berks Ja) ist offen und Sache einer Person."
-review-summary: "Every ticket write now goes onto a second, clone-wide git ref (refs/jaira-local/tickets/<ID>) at once; every worktree reads that ref first, so a move, note or new ticket shows everywhere without a network, and an older jaira's pruning fetch cannot delete it. Sending pushes that ref, leased on the remote state the change was made on. If the remote has moved, changes to different fields are merged; the same field or the text on both sides is refused, with the losing version kept and told. A clone-wide lock serialises writers of one ticket. Waiting deletions, dropped tickets, tickets gone from the remote and filed tickets are handled and told separately. A list field changed on one side only now keeps its removals in every merge."
+outcome-resolves: "DoD 1 bis 7, 9 und 10 wie bisher; Rueckgabe: TestADeletedTicketNeverSentStaysOffTheRemote (killed), TestAQueuedWriteIsFoundWithoutItsCommandEnding, TestTheOtherWriterIsNamedWhenTheWriteHereIsTheLaterOne, TestARefusalNamesTheOtherWriterThroughAMerge, TestAFiledTicketThatWasSentIsToldAsSent, TestTwoSendsAtOnceTellOnce. Geprueft: Nebenlaeufigkeit, Fehlerwege, Eingaben, Rechte. DoD 8 (Berks Ja) ist offen und Sache einer Person."
+review-summary: "Delta review from 18dc2ad1c (37 lines added, 2 removed, 2 files). Deleting a ticket the remote never had now takes its waiting write off the queue of every worktree of the clone, where before only the deleting worktree's own queue was cleared. So a ticket made offline in one worktree and deleted in another no longer appears on the remote at the next send. A new test covers both cases, deleted by the tree that made it and by another one; with the old line put back, the second case fails. The rest of the change was read whole by the previous review and is unchanged: a ticket write goes to a local ref all worktrees read at once, and is sent, or merged with somebody else's change, afterwards."
 review-gaps: |-
-  note: edge: fix-now: core/refsync/refsync.go:275 (RecordDelete) - a ticket the remote never had is dropped only from this worktree's queue; if another worktree created it offline and this one deletes its copy, the other worktree's queued write puts the ticket on the remote after all. Same before this ticket. Fix: y.DropUnsent(id) instead of y.Box.Drop(id), plus a test; tried by overlay, works
+  note: edge: core/refsync/refsync.go:277 with local.go:365 (waitingTrees) - a worktree is found only by its mark in waiting/, which is written at the flush; if the command that created the ticket offline is killed before that, a delete in another worktree misses its queue and the ticket still reaches the remote; reproduced with a scratch test, rare, no ticket text is lost. Fix: write the mark when the entry is queued
   note: edge: core/refsync/local.go:310 and 429 with lost.go:114 - the notice for a filed ticket names the writer of the merged state, so when the write here is the later one it says "bob wrote it first" to bob and does not name ada; reproduced
   note: edge: core/refsync/local.go:310 - a filed ticket whose change the remote did take is told with the text for a refused write ("was not sent ... repeat your command"); left as a note by the teamlead
   note: edge: core/refsync/local.go:299 (filedAsSent) - does not ask again whether the entry is still the queued one, so two sends at once tell the same filed ticket twice; left as a note by the teamlead
   note: limit: milestones, epics and roads still show in other worktrees only after the send; the reason is noted on the ticket
   note: limit: DoD 8 is open - this goes to master only once Berk has agreed; that agreement is a person's
-test-verdict: "pass: Runde 6 auf 18dc2ad1c: refsync mit -race, internal/cli (Pull, Release, Archive, Logbook, Konflikte), wintrap, role gruen; uebrige betroffene Pakete zuletzt auf e7b4e14fd gruen; von Hand: pull und release eines abgelegten Tickets mit und ohne fremde Aenderung, frueher: offline, zwei Schreiber, zweiter Klon, Schreibfehler mit rc 1, 0.7.1 daneben. Ganze Suite: nicht gelaufen. DoD 8 offen: Berk"
-hunt-verdict: "pass: bughunt done at 18dc2ad1c, 1 change, kein Blocker (Name in der Meldung, Notiz); dazu zwei kleinere aus der vierten Jagd als Notiz: doppelte Meldung bei zwei gleichzeitigen Sendungen, Text 'was not sent' bei zusammengefuehrtem Stand"
-round: 7
-back-from: review
-back-by: lane
+test-verdict: "pass: delta 6c5c50f28 only; core/refsync -race 164 tests green, internal/cli (Delete|Snapshot|Drop), wintrap, core/role, vet, gofmt green; new test red without the fix; by hand with two separate boards: a ticket made offline in one worktree and deleted in the other stays off the remote; delete and note at once: delete rc 1, note arrives; other queue read-only: rc 1, ticket stays. DoD 8 open (Berk), whole suite: not run yet"
+hunt-verdict: "pass: stop-after-fix, no hunt in this round (3 changed lines of code, no lock, no parser); last hunt done at 18dc2ad1c"
+round: 8
+back-from: signoff
+back-by: person
 back-count: 1
 question: ""
-review-verdict: "accept: DoD 1-7, 9 and 10 hold, no blocker; core/refsync, gitref, outbox, snapshot, merge and ticket are green with -race. DoD 8 waits for Berk, the whole suite for the run before the pull request. One small fix-now edge goes back first"
-review-round: 6
+review-verdict: "accept: no blocker; the fix-now edge of the last review is closed and its test fails without the fix. DoD 1-7, 9 and 10 hold; all tests of core/refsync are green (the ones about offline, deletion and conflicts with -race), the delete, snapshot and resend tests of internal/cli too. DoD 8 waits for Berk, the whole suite for the run before the pull request"
+review-round: 7
 review-verdict-gaps: |-
-  note: edge: fix-now: core/refsync/refsync.go:275 (RecordDelete) - a ticket the remote never had is dropped only from this worktree's queue; if another worktree created it offline and this one deletes its copy, the other worktree's queued write puts the ticket on the remote after all. Same before this ticket. Fix: y.DropUnsent(id) instead of y.Box.Drop(id), plus a test; tried by overlay, works
+  note: edge: core/refsync/refsync.go:277 with local.go:365 (waitingTrees) - a worktree is found only by its mark in waiting/, which is written at the flush; if the command that created the ticket offline is killed before that, a delete in another worktree misses its queue and the ticket still reaches the remote; reproduced with a scratch test, rare, no ticket text is lost. Fix: write the mark when the entry is queued
   note: edge: core/refsync/local.go:310 and 429 with lost.go:114 - the notice for a filed ticket names the writer of the merged state, so when the write here is the later one it says "bob wrote it first" to bob and does not name ada; reproduced
   note: edge: core/refsync/local.go:310 - a filed ticket whose change the remote did take is told with the text for a refused write ("was not sent ... repeat your command"); left as a note by the teamlead
   note: edge: core/refsync/local.go:299 (filedAsSent) - does not ask again whether the entry is still the queued one, so two sends at once tell the same filed ticket twice; left as a note by the teamlead
   note: limit: milestones, epics and roads still show in other worktrees only after the send; the reason is noted on the ticket
   note: limit: DoD 8 is open - this goes to master only once Berk has agreed; that agreement is a person's
 review-check: |-
-  1. export D=$(mktemp -d) && cd ~/projects/.worktrees/jaira-mhera9 && go build -o $D/jaira ./cmd/jaira && git init -q --bare $D/r.git && git init -q $D/main && cd $D/main && git remote add origin $D/r.git && git commit -q --allow-empty -m start && $D/jaira init && $D/jaira share && git add -A && git commit -qm board && git worktree add -q -b x ../wt && $D/jaira create "offline demo" --goal g --context c --dod d - it prints "Created" and a six-character id
-  2. cd $D/wt && $D/jaira pull <id> - it names the ticket file it wrote
+  1. export D=$(mktemp -d) && cd ~/projects/.worktrees/jaira-mhera9 && go build -o $D/jaira ./cmd/jaira && git init -q --bare $D/r.git && git init -q $D/main && cd $D/main && git config user.name demo && git config user.email demo@example.com && git remote add origin $D/r.git && git commit -q --allow-empty -m start && $D/jaira init && $D/jaira share && touch .jaira/tickets/.gitkeep && git add -A && git commit -qm board && git worktree add -q -b x ../wt && $D/jaira create "offline demo" --goal g --context c --dod d - it prints "Created" and a six-character id
+  2. cd $D/wt && $D/jaira pull <id> - it names the ticket file it wrote, under wt/.jaira/tickets
   3. git remote set-url origin http://127.0.0.1:1/none && $D/jaira move <id> --to todo - it says the remote was not reached and the change is not sent yet
   4. cd $D/main && $D/jaira list - the ticket already stands under Todo, although nothing was sent
   5. git remote set-url origin $D/r.git && $D/jaira fetch && git for-each-ref refs/jaira-local - the last command prints nothing: the change is on the remote
-stop-after-fix: "true"
+stop-after-fix: ""
+given-back: 0 before round 7
 ---
 
 # Ein Schreibvorgang am Ticket ist lokal sofort sichtbar, auch ohne Netz
@@ -109,7 +110,8 @@ stop-after-fix: "true"
 - [x] core/refsync: Senden vom lokalen Ref, Lease = Stand darunter, zusammenfuehren oder ablehnen, verwaiste und verschwundene Refs
 - [x] Tests je DoD-Punkt, vorhandene Konflikt-Tests auf zwei Klone umstellen
 - [x] CLI: verschwundener Ref mit Ungesendetem wird gemeldet und laesst sich wegwerfen; README, Release-Notiz, Notiz zu Milestones/Epics/Roads
-- [ ] SA3BER einmischen, sobald es auf master ist
+- [-] SA3BER einmischen, sobald es auf master ist
+  proof: moved to the landing: SA3BER is not on master yet; before the pull request master is merged in, tested, and a bug hunt runs over the merge
 
 ## Progress
 - **2026-12-26 20:29 · Sascha** — Teamlead 2026-12-26: SA3BER (feat/sa3ber) aendert gerade auch core/refsync und core/gitref und kommt zuerst nach master. Also zuerst planen, dabei den Stand von feat/sa3ber lesen (Worktree ../.worktrees/jaira-sa3ber, nur lesen); gebaut wird auf master, nach dem Merge von SA3BER einmischen. Nach master erst, wenn Berk Weg B zugestimmt hat. AMJB8G liegt in done und wird mit diesem Branch abgelegt (jaira pull AMJB8G, jaira logbook AMJB8G), sobald Code committet wird.
@@ -212,3 +214,30 @@ Optionen: 1) (Recommended) eine weitere Runde nur fuer diese Korrektur, Jagd nur
 - **2026-12-27 01:10 · Sascha** — go test -race ./core/refsync hit go's 10m limit on a machine with load 19 (no assertion failed); same tests run again in three parts with a longer limit
 - **2026-12-27 01:10 · Sascha** — waiting: core/refsync -race in three parts (own background run) since 01:10
 - **2026-12-27 01:25 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 01:27 · Sascha** — notes of the last review that stay open, kept here because optimize overwrites review-gaps: note: edge: core/refsync/local.go:310 and 429 with lost.go:114 - the notice for a filed ticket names the writer of the merged state, so when the write here is the later one it says "bob wrote it first" to bob and does not name ada; reproduced; note: edge: core/refsync/local.go:310 - a filed ticket whose change the remote did take is told with the text for a refused write ("was not sent ... repeat your command"); left as a note by the teamlead; note: edge: core/refsync/local.go:299 (filedAsSent) - does not ask again whether the entry is still the queued one, so two sends at once tell the same filed ticket twice; left as a note by the teamlead; note: limit: milestones, epics and roads still show in other worktrees only after the send; the reason is noted on the ticket; note: limit: DoD 8 is open - this goes to master only once Berk has agreed; that agreement is a person's
+- **2026-12-27 01:27 · Sascha** — for trials with two worktrees: a worktree without .jaira/tickets uses the main checkout's board, so on a fresh board (no ticket in git) a list in main proves nothing. Commit .jaira/tickets/.gitkeep before 'git worktree add'.
+- **2026-12-27 01:27 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 01:27 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 01:27 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 01:27 · Sascha** — waiting: fresh review (own tab, run-lane.sh) since 01:27
+- **2026-12-27 02:26 · Sascha** — review: done at 6c5c50f28
+- **2026-12-27 02:26 · Sascha** — review: verdict is accept, but the move to signoff is refused: plan step 8 (merge SA3BER once it is on master) is open. SA3BER is still in in-progress and not on upstream/master (cac90b460), so the step cannot be done now. How does it go on?
+1) (Recommended) take the step out of this ticket's gate: tick it with the proof 'moved: SA3BER is not on master yet, whoever comes second merges the other', then move to signoff. Trade-off: the merge and its small conflicts in core/gitref/gitref.go come later, and a merge that touches refsync needs its tests again.
+2) wait in review until SA3BER is on master, merge it, run the tests, review the merge. Trade-off: one clean final state, but MHERA9 stands still behind SA3BER; DoD 8 (Berk) holds it back from master anyway.
+3) move with --force. Trade-off: fastest, but the open step is only visible in the move's output.
+- **2026-12-27 02:27 · Sascha** — question on plan step 8 sent to the parent session by SendMessage; trial merge: upstream/master cac90b460 clean, feat/sa3ber conflicts in core/gitref/gitref.go only; not pushed yet
+- **2026-12-27 02:27 · Sascha** — decision (teamlead 2026-12-27): Planschritt 8 (SA3BER einmischen) wird nicht abgehakt, sondern gilt als verschoben: vor dem Pull Request wird master eingemischt, getestet und ein Hunt ueber die Aufloesung gemacht.
+- **2026-12-27 02:28 · Sascha** — decision (teamlead 2026-12-27): plan step 8 is superseded, moved to the landing: before the pull request master is merged in, tested, and a bug hunt runs over the merge. DoD 8 (Berk) stays open.
+- **2026-12-27 02:31 · Sascha** — acceptance page: built in ~/.claude/acceptance/jaira/feat-mhera9 (data.json, page.html), NOT published: the client refuses to attach files from that folder. The same steps stand in review-check; walked once by the worker on 2026-12-27, all as expected. Accepting there moves to done with --force and would pass the open DoD 8: do not, before Berk's yes.
+- **2026-12-27 02:31 · Sascha** — report: every ticket write goes onto refs/jaira-local/tickets/<ID> at once and is sent from there; last round: deleting a never-sent ticket drops its write in every worktree (6c5c50f28), branch pushed to origin | signoff, context 128k of 1000k, cache warm 60 min after the last answer | open: DoD 8 (Berk's yes, a person's); before the pull request merge master, test, bug hunt over the merge (plan step 8, SA3BER conflicts in core/gitref/gitref.go); whole suite: not run yet; 4 edge notes and 2 limits in review-gaps; acceptance page not published; jaira 0.7.2 is out, not updated, nobody asked yet
+- **2026-12-27 16:41 · Sascha** — Given back from signoff: beheben:
+- note: edge: core/refsync/refsync.go:277 with local.go:365 (waitingTrees) - a worktree is found only by its mark in waiting/, which is written at the flush; if the command that created the ticket offline is killed before that, a delete in another worktree misses its queue and the ticket still reaches the remote; reproduced with a scratch test, rare, no ticket text is lost. Fix: write the mark when the entry is queued
+- note: edge: core/refsync/local.go:310 and 429 with lost.go:114 - the notice for a filed ticket names the writer of the merged state, so when the write here is the later one it says "bob wrote it first" to bob and does not name ada; reproduced
+- note: edge: core/refsync/local.go:310 - a filed ticket whose change the remote did take is told with the text for a refused write ("was not sent ... repeat your command"); left as a note by the teamlead
+- note: edge: core/refsync/local.go:299 (filedAsSent) - does not ask again whether the entry is still the queued one, so two sends at once tell the same filed ticket twice; left as a note by the teamlead
+angenommen:
+- note: limit: milestones, epics and roads still show in other worktrees only after the send; the reason is noted on the ticket
+- note: limit: DoD 8 is open - this goes to master only once Berk has agreed; that agreement is a person's
+- **2026-12-27 16:42 · Sascha** — cockpit: given back to a new worker - the old worker runs in no Herdr tab any more; branch feat/mhera9 is the ticket's worktree's, worktree ~/projects/.worktrees/jaira-mhera9; reports to uds:/run/user/1001/cc-socks/1916361.sock, the ticket's parent session
+- **2026-12-27 16:45 · Sascha** — Runde 8, Weg (Worker 2026-12-27): 1) die Markierung in waiting/ schreibt jetzt die Outbox selbst, unter ihrem Lock und vor dem Eintrag, fuer alle Arten (Ticket, Milestone, Epic, Road). 2) der Name kommt aus dem Schreibvorgang des anderen in der Historie, nicht aus dem zusammengefuehrten Stand; dasselbe gilt fuer jede Ablehnung. 3) ein abgelegtes Ticket, das das Remote angenommen hat, gilt als gesendet und bekommt einen eigenen Text. 4) gesagt und aus der Queue genommen wird unter demselben Lock, also sagt es bei zwei Sendern nur einer. stop-after-fix ist geloescht: die Runde beruehrt einen Lock und ist groesser als 50 Zeilen.
+- **2026-12-27 16:51 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

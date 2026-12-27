@@ -180,6 +180,7 @@ func New(s *ticket.Store, remote, actor string) *Syncer {
 		filed:    &sync.Map{},
 		SeenPath: filepath.Join(s.StateDir(), "refs-seen.json"),
 	}
+	y.Box.Mark = y.waitingMark
 	// The journal is a record beside the board: a failure to write it is no
 	// failure of the fetch, and 'jaira journal' reads the refs again and says
 	// what is wrong.
@@ -901,7 +902,12 @@ type Winner struct {
 }
 
 // Describe renders the winner as the one line a command can print.
-func (w Winner) Describe() string {
+func (w Winner) Describe() string { return w.describe("wrote it first") }
+
+// Beside is Describe for a write that did not lose to this one.
+func (w Winner) Beside() string { return w.describe("wrote it as well") }
+
+func (w Winner) describe(did string) string {
 	who := w.UpdatedBy
 	if who == "" {
 		who = w.Assignee
@@ -909,7 +915,7 @@ func (w Winner) Describe() string {
 	if who == "" {
 		who = "someone else"
 	}
-	parts := []string{who + " wrote it first"}
+	parts := []string{who + " " + did}
 	if w.Status != "" {
 		parts = append(parts, "it is now in "+w.Status)
 	}
@@ -957,6 +963,9 @@ type Report struct {
 	// sides changed, where the winner's value was kept.
 	Merged    bool                 `json:"merged,omitempty"`
 	Conflicts []milestone.Conflict `json:"conflicts,omitempty"`
+	// Taken is set when the remote did take the write, the last one of a ticket
+	// filed away, and has a change of somebody else's that the filed file lacks.
+	Taken bool `json:"taken,omitempty"`
 }
 
 // listBox reads the outbox. It is a variable only so a test can make one
@@ -1060,13 +1069,8 @@ func (y *Syncer) Flush() ([]Report, error) {
 				rep.Merged, rep.Conflicts = y.mergeRefused(e)
 			}
 		}
-		// Only a ticket has a winner to name: the lookup parses the ref's
-		// content as a ticket, and a milestone or an epic file is not one.
-		if r.Outcome == outbox.Rejected && r.Kind == outbox.KindTicket {
-			if w, err := y.winner(r.ID); err == nil {
-				rep.Winner = w
-			}
-			rep.Kept = y.Box.Refused(r.ID)
+		if lost := (lostError{}); errors.As(r.Err, &lost) { // a ticket's, on file already
+			rep.Winner, rep.Kept = lost.Winner, lost.Kept
 		} else if r.Outcome == outbox.Rejected && rep.Kept == "" {
 			// Still queued, so nothing is lost when this fails.
 			_ = y.fileLost(rep)
@@ -1255,6 +1259,41 @@ func (y *Syncer) winner(id string) (*Winner, error) {
 	if err != nil {
 		return nil, err
 	}
+	return y.winnerIn(id, content)
+}
+
+// beatenBy is winner with the name and time of whoever wrote beside the state
+// ours. The ref's own are not always theirs: a merge takes them from the later
+// side, and that can be the write that is told about it. Somebody else goes
+// before this user, who may have written in another tree as well.
+func (y *Syncer) beatenBy(id, ours string) (*Winner, error) {
+	content, sha, err := y.Repo.Read(id)
+	if err != nil {
+		return nil, err
+	}
+	w, err := y.winnerIn(id, content)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range y.Repo.WritesBeside(sha, ours) {
+		content, err := y.Repo.ReadAt(id, c)
+		if err != nil {
+			continue // a deletion somebody put back
+		}
+		t, ok := decodeTicket(id, content)
+		if ok && t.UpdatedBy != "" && !y.isMe(t.UpdatedBy) {
+			by, err := y.winnerIn(id, content)
+			if err != nil {
+				return nil, err
+			}
+			w.UpdatedBy, w.UpdatedAt = by.UpdatedBy, by.UpdatedAt
+			break
+		}
+	}
+	return w, nil
+}
+
+func (y *Syncer) winnerIn(id string, content []byte) (*Winner, error) {
 	d, err := ticket.ParseDoc(content)
 	if err != nil {
 		return nil, fmt.Errorf("refsync: the ref for %s is not a ticket: %w", id, err)

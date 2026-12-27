@@ -236,7 +236,7 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 	if l.Tip == "" {
 		// Another tree of this clone may have sent it with a write of its own.
 		if op == outbox.OpWrite && s.Repo.HadAt(l.Confirmed, content) {
-			return l.Confirmed, true, s.filedAsSent(id, l.Confirmed, content)
+			return l.Confirmed, true, s.y.tellFiled(id, l.Confirmed, content)
 		}
 		return "", false, nil
 	}
@@ -281,33 +281,11 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 			return "", true, err
 		}
 	case err == nil && op == outbox.OpWrite:
-		return sha, true, s.filedAsSent(id, sha, content)
+		return sha, true, s.y.tellFiled(id, sha, content)
 	case !errors.Is(err, ErrGone):
 		return sha, true, err
 	}
-	if op == outbox.OpWrite {
-		if _, err := s.y.Box.Refuse(id, content); err != nil {
-			return "", true, err
-		}
-	}
-	return "", true, s.lost(id, op)
-}
-
-// filedAsSent judges the entry of a filed ticket. Its file lands in a branch as
-// it is and has no next write, so where the remote has anything else, merged or
-// written on top, whichever tree sent it, that is told like a write that lost.
-func (s sender) filedAsSent(id, sha string, content []byte) error {
-	if e, ok := s.y.Box.Pending(id); !ok || !e.Filed {
-		return nil
-	}
-	now, err := s.Repo.ReadAt(id, sha)
-	if err != nil || sameText(now, content) {
-		return err
-	}
-	if _, err := s.y.Box.Refuse(id, content); err != nil {
-		return err
-	}
-	return s.lost(id, outbox.OpWrite)
+	return "", true, s.lost(id, op, content, l.Tip)
 }
 
 // sendOrphans sends the local refs no working tree has an outbox entry for: an
@@ -340,7 +318,7 @@ func (y *Syncer) sendOrphans() ([]Report, error) {
 				}
 			}
 			rep.Outcome = outbox.Rejected
-			if rep.Winner, err = y.winner(id); err != nil {
+			if rep.Winner, err = y.beatenBy(id, l.Tip); err != nil {
 				return out, err
 			}
 			if err := y.fileLost(rep); err != nil {
@@ -403,33 +381,14 @@ func (y *Syncer) settleLocal(id string) error {
 		return err
 	}
 	if e, ok := y.Box.Pending(id); ok && e.Op == outbox.OpWrite && y.Repo.HadAt(sha, []byte(e.Content)) {
-		if e.Filed {
-			if err := y.tellFiled(e, sha); err != nil {
-				return err
-			}
+		// Now, while the ref still says who wrote: the caller writes it next.
+		if err := y.tellFiled(id, sha, []byte(e.Content)); err != nil {
+			return err
 		}
 		err = y.Box.Settle(e)
 		y.noteWaiting()
 	}
 	return err
-}
-
-// tellFiled is filedAsSent for a ticket about to be written on the remote by
-// this command. It is told now, while the ref still says who wrote, and without
-// a refused mark: that is for a file on the board, and the filed one is not.
-func (y *Syncer) tellFiled(e outbox.Entry, sha string) error {
-	now, err := y.Repo.ReadAt(e.ID, sha)
-	if err != nil || sameText(now, []byte(e.Content)) {
-		return err
-	}
-	r := Report{Result: outbox.Result{ID: e.ID, Kind: outbox.KindTicket, Op: e.Op}}
-	if r.Kept, err = y.Box.Keep(e.ID, []byte(e.Content)); err != nil {
-		return err
-	}
-	if r.Winner, err = y.winner(e.ID); err != nil {
-		return err
-	}
-	return y.fileLost(r)
 }
 
 // putBack sends the state here of a ticket that is gone from the remote.

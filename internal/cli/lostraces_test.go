@@ -504,3 +504,24 @@ func TestAFetchSurvivesAnotherWorktreeThatCannotSend(t *testing.T) {
 		t.Errorf("the broken tree's own fetch says nothing:\n%s", out)
 	}
 }
+
+// A filed ticket the remote took is told in words of its own: nothing was refused
+// and nothing is to be repeated.
+func TestAFiledTicketThatWasSentIsToldAsSent(t *testing.T) {
+	id := "01MASY05X6P152ZGE0N8MHERA9"
+	payload, text := lostLine(refsync.Report{Taken: true, Kept: "kept.md", Winner: &refsync.Winner{UpdatedBy: "ada"},
+		Result: outbox.Result{ID: id, Kind: outbox.KindTicket, Op: outbox.OpWrite}}, nil)
+	if payload["outcome"] != "taken" {
+		t.Errorf("payload: %v", payload)
+	}
+	for _, want := range []string{"MHERA9 was sent", "ada wrote it as well", "git show refs/jaira/tickets/" + id + ":" + id + ".md", "kept.md"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %q in %q", want, text)
+		}
+	}
+	for _, not := range []string{"not sent", "repeat", "first"} {
+		if strings.Contains(text, not) {
+			t.Errorf("%q in %q", not, text)
+		}
+	}
+}

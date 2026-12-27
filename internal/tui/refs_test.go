@@ -10,6 +10,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/milestone"
+	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -283,5 +284,15 @@ func TestTheBoardFetchBringsInThePeopleList(t *testing.T) {
 	}
 	if boardPeople.Load().Canonical("BOB") != "Robert" {
 		t.Fatal("the board's people list was not read again")
+	}
+}
+
+// A filed ticket the remote took is not told as one to send again.
+func TestAFiledTicketThatWasSentIsNotToldAsUnsent(t *testing.T) {
+	r := refsync.Report{Taken: true, Winner: &refsync.Winner{UpdatedBy: "ada"},
+		Result: outbox.Result{ID: "01MASY05X6P152ZGE0N8MHERA9", Kind: outbox.KindTicket, Op: outbox.OpWrite}}
+	got := refusedLine([]refsync.LostRace{{Report: r}})
+	if !strings.Contains(got, "MHERA9 (ada)") || strings.Contains(got, "not sent") || strings.Contains(got, "first") {
+		t.Errorf("got %q", got)
 	}
 }

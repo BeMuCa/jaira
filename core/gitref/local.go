@@ -327,6 +327,34 @@ func (r *Repo) SharedState(id string, l Local) string {
 	return strings.TrimSpace(out)
 }
 
+// Holding is the newest state in the history of sha with exactly this content,
+// "" when there is none.
+func (r *Repo) Holding(id, sha string, content []byte) string {
+	want, _, err := r.run(string(content), "hash-object", "--stdin")
+	if err != nil {
+		return ""
+	}
+	out, _, _ := r.run("", "rev-list", "--topo-order", sha)
+	for _, c := range strings.Fields(out) {
+		if r.blobAt(id, c) == strings.TrimSpace(want) {
+			return c
+		}
+	}
+	return ""
+}
+
+// WritesBeside lists the writes in the history of sha that the state ours was not
+// made on, newest first. A merge is nobody's write: it says who wrote last on
+// either side.
+func (r *Repo) WritesBeside(sha, ours string) []string {
+	args := []string{"rev-list", "--topo-order", "--no-merges", sha}
+	if ours != "" {
+		args = append(args, "^"+ours)
+	}
+	out, _, _ := r.run("", args...)
+	return strings.Fields(out)
+}
+
 func (r *Repo) blobAt(id, sha string) string {
 	if sha == "" {
 		return ""

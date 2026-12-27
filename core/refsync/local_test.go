@@ -11,6 +11,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/outbox"
+	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/snapshot"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -483,13 +484,16 @@ func TestADroppedTicketIsNotSentLater(t *testing.T) {
 // Deleted before anything of it was sent, a ticket stays off the remote whichever
 // tree made it and whichever deletes it.
 func TestADeletedTicketNeverSentStaysOffTheRemote(t *testing.T) {
-	for name, byOther := range map[string]bool{"the tree that made it": false, "another tree": true} {
-		t.Run(name, func(t *testing.T) {
+	for i := range 4 {
+		byOther, killed := i&1 != 0, i&2 != 0
+		t.Run(fmt.Sprintf("other=%v,killed=%v", byOther, killed), func(t *testing.T) {
 			main, wt, _, remote := twoTrees(t)
 			online := goOffline(t, wt, remote)
 			id := create(t, wt, "made offline")
-			if _, err := wt.syncer.Flush(); err != nil { // as every command ends
-				t.Fatal(err)
+			if !killed { // as every command ends that lives to its end
+				if _, err := wt.syncer.Flush(); err != nil {
+					t.Fatal(err)
+				}
 			}
 			by := wt
 			if byOther {
@@ -585,8 +589,15 @@ func TestAFiledTicketIsToldWhatItLacks(t *testing.T) {
 			if now := onRemote(t, remote, id); !strings.Contains(now, value) {
 				t.Errorf("her change is gone:\n%s", now)
 			}
-			if n := len(main.syncer.LostRaces()); n != 1 {
-				t.Errorf("%d told, want 1", n)
+			lost := main.syncer.LostRaces()
+			if len(lost) != 1 {
+				t.Fatalf("%d told, want 1", len(lost))
+			}
+			if !lost[0].Taken && field == ticket.FieldContext {
+				t.Error("told as a write the remote refused, and it took it")
+			}
+			if w := lost[0].Winner; w == nil || w.UpdatedBy != "ada" {
+				t.Errorf("not ada who is named: %+v", w)
 			}
 		})
 	}
@@ -685,5 +696,146 @@ func TestARemovedTagStaysRemoved(t *testing.T) {
 	flushSent(t, wt)
 	if now := onRemote(t, remote, id); strings.Contains(now, "wrong") || !strings.Contains(now, "ada's context") {
 		t.Errorf("one of the two changes is gone:\n%s", now)
+	}
+}
+
+// Whoever wrote last, the one named is the somebody else, with the time of their
+// write: the state both were merged into carries the later side's name.
+func TestTheOtherWriterIsNamedWhenTheWriteHereIsTheLaterOne(t *testing.T) {
+	for name, tell := range map[string]func(s side, id string) error{
+		"flush":   func(s side, _ string) error { _, err := s.syncer.Flush(); return err },
+		"pull":    func(s side, id string) error { _, err := s.syncer.Pull(id, true); return err },
+		"release": func(s side, id string) error { _, err := s.syncer.Release(id, true); return err },
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, wt, id, remote := twoTrees(t)
+			elsewhereSets(t, remote, id, map[string]string{ticket.FieldContext: "ada's context"})
+			theirs, err := ticket.ParseDoc([]byte(onRemote(t, remote, id)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			at, _, _ := theirs.Scalar(ticket.FieldUpdatedAt)
+			online := goOffline(t, wt, remote)
+			time.Sleep(1100 * time.Millisecond) // updated-at counts seconds
+			setGoal(t, wt, id, "bob's goal")
+			if _, err := wt.store.Archive(id); err != nil {
+				t.Fatal(err)
+			}
+			online()
+			if err := tell(wt, id); err != nil {
+				t.Fatal(err)
+			}
+			lost := wt.syncer.LostRaces()
+			if len(lost) != 1 || !lost[0].Taken || lost[0].Winner == nil {
+				t.Fatalf("told: %+v", lost)
+			}
+			if w := lost[0].Winner; w.UpdatedBy != "ada" || w.UpdatedAt != at {
+				t.Errorf("want ada at %s, got %+v", at, w)
+			}
+		})
+	}
+}
+
+// The same for a write that is refused: the state that won is a merge made on
+// ada's machine, and the later side of that merge was bob's own.
+func TestARefusalNamesTheOtherWriterThroughAMerge(t *testing.T) {
+	_, wt, id, remote := twoTrees(t)
+	online := goOffline(t, wt, remote)
+	setGoal(t, wt, id, "bob's goal")
+	elsewhere(t, remote, id)
+	online()
+	repo := wt.syncer.Repo
+	if err := repo.Fetch(); err != nil {
+		t.Fatal(err)
+	}
+	l := local(t, wt, id)
+	d, err := ticket.ParseDoc([]byte(onRemote(t, remote, id)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ticket.TouchBy(d, "bob"); err != nil {
+		t.Fatal(err)
+	}
+	tree := strings.TrimSpace(run(t, wt.dir, "git", "rev-parse", l.Confirmed+"^{tree}"))
+	path := t.TempDir() + "/" + id + ".md"
+	if err := os.WriteFile(path, d.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	blob := strings.TrimSpace(run(t, wt.dir, "git", "hash-object", "-w", path))
+	idx := t.TempDir() + "/index"
+	run(t, wt.dir, "env", "GIT_INDEX_FILE="+idx, "git", "read-tree", tree)
+	run(t, wt.dir, "env", "GIT_INDEX_FILE="+idx, "git", "update-index", "--cacheinfo", "100644,"+blob+","+id+".md")
+	tree = strings.TrimSpace(run(t, wt.dir, "env", "GIT_INDEX_FILE="+idx, "git", "write-tree"))
+	merge := strings.TrimSpace(run(t, wt.dir, "git", "commit-tree", tree, "-m", "merge", "-p", l.Base, "-p", l.Confirmed))
+	run(t, wt.dir, "git", "push", "--quiet", "--force", "origin", merge+":"+gitref.RefName(id))
+	got, err := wt.syncer.Flush()
+	if err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
+		t.Fatalf("want one refusal, got %+v, %v", got, err)
+	}
+	if w := got[0].Winner; w == nil || w.UpdatedBy != "ada" || got[0].Kept == "" {
+		t.Errorf("want ada named and the version kept: %+v", got[0])
+	}
+}
+
+// Every command sends for the whole clone, so two of them meet the same entry.
+// One tells it.
+func TestTwoSendsAtOnceTellOnce(t *testing.T) {
+	for name, filed := range map[string]bool{"filed, taken": true, "refused": false} {
+		t.Run(name, func(t *testing.T) {
+			main, wt, id, remote := twoTrees(t)
+			online := goOffline(t, wt, remote)
+			setGoal(t, wt, id, "bob's goal")
+			if filed {
+				if _, err := wt.store.Archive(id); err != nil {
+					t.Fatal(err)
+				}
+			}
+			field := ticket.FieldGoal
+			if filed {
+				field = ticket.FieldContext
+			}
+			elsewhereSets(t, remote, id, map[string]string{field: "ada's"})
+			online()
+			var wg sync.WaitGroup
+			for range 6 {
+				y := refsync.New(wt.store, "origin", "bob")
+				wg.Go(func() { _, _ = y.Flush() }) // a lost lock on a ref is sent again below
+			}
+			wg.Wait()
+			if _, err := wt.syncer.Flush(); err != nil {
+				t.Fatal(err)
+			}
+			if lost := main.syncer.LostRaces(); len(lost) != 1 {
+				t.Errorf("told %d times, want once: %+v", len(lost), lost)
+			}
+		})
+	}
+}
+
+// A command can be killed right after it queued. The other trees find what waits
+// all the same, whatever kind it is.
+func TestAQueuedWriteIsFoundWithoutItsCommandEnding(t *testing.T) {
+	for name, queue := range map[string]func(b *outbox.Box) error{
+		"ticket": func(b *outbox.Box) error { return b.Queue("01A", outbox.OpWrite, []byte("x"), "", "bob") },
+		"delete": func(b *outbox.Box) error { return b.Queue("01A", outbox.OpDelete, nil, "abc", "bob") },
+		"filed":  func(b *outbox.Box) error { return b.QueueFiled("01A", []byte("x"), "", "bob") },
+		"milestone": func(b *outbox.Box) error {
+			return b.QueueMilestone("m", "m.md", outbox.OpWrite, []byte("x"), "", "bob")
+		},
+		"epic": func(b *outbox.Box) error { return b.QueueEpic("e", []byte("x"), "", "bob") },
+		"road": func(b *outbox.Box) error { return b.QueueRoad("r", []byte("x"), "", "bob") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			main, wt, _, _ := twoTrees(t)
+			if main.syncer.Waiting() {
+				t.Fatal("something waits before")
+			}
+			if err := queue(wt.syncer.Box); err != nil {
+				t.Fatal(err)
+			}
+			if !main.syncer.Waiting() {
+				t.Error("the other tree does not see it")
+			}
+		})
 	}
 }

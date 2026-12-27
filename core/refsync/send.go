@@ -91,12 +91,7 @@ func (s sender) send(id string, op outbox.Op, content []byte, lease string) (str
 		}
 		return sha, err
 	}
-	if op == outbox.OpWrite {
-		if _, err := s.y.Box.Refuse(id, content); err != nil {
-			return "", err
-		}
-	}
-	return "", s.lost(id, op)
+	return "", s.lost(id, op, content, lease)
 }
 
 // superseded reports whether the entry being sent is no longer the one that is
@@ -167,20 +162,11 @@ func (y *Syncer) RepoState() string {
 func (y *Syncer) markName() string { return filepath.Base(filepath.Dir(y.Box.Dir)) }
 
 // noteWaiting brings this tree's file in waitingDir in line with its outbox.
-func (y *Syncer) noteWaiting() {
-	dir := y.waitingDir()
-	mark := filepath.Join(dir, y.markName())
-	entries, err := y.Box.List()
-	if err != nil {
-		return
-	}
-	if len(entries) == 0 {
-		_ = os.Remove(mark)
-		return
-	}
-	if os.MkdirAll(dir, 0o755) == nil {
-		_ = ticket.WriteAtomic(mark, []byte(y.realRoot+"\n"))
-	}
+func (y *Syncer) noteWaiting() { y.Box.NoteWaiting(y.waitingMark()) }
+
+// waitingMark is that file and what is in it.
+func (y *Syncer) waitingMark() (file, text string) {
+	return filepath.Join(y.waitingDir(), y.markName()), y.realRoot + "\n"
 }
 
 // Waiting reports whether any working tree of this clone has a write that has
