@@ -87,7 +87,15 @@ func (w *webSource) unseen(t *ticket.Ticket) error {
 	if t.ReadOnly || !w.y.Overtaken(t) {
 		return nil
 	}
-	return fmt.Errorf("%s: a write here has not been sent and the ticket changed on the remote since; nothing was written — run 'jaira fetch', then decide again: %w",
+	return fmt.Errorf("%s: a write here has not been sent and the ticket changed on the remote since; nothing was written — it is being sent now; read the ticket and press again: %w",
+		ticket.Handle(t.ID), web.ErrConflict)
+}
+
+// unread refuses a decision that names no version for a ticket with no current
+// file here: the page names one for what it shows from a ref, so it showed an
+// older state.
+func unread(t *ticket.Ticket) error {
+	return fmt.Errorf("%s: changed since the page read it; nothing was written — read it again: %w",
 		ticket.Handle(t.ID), web.ErrConflict)
 }
 
@@ -158,6 +166,9 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 		res.Unchanged = true
 		return res, nil
 	}
+	if onRef && in.Version == "" {
+		return res, unread(t)
+	}
 
 	// Work a person sends back out of their own lane leaves with the reason, as
 	// in the terminal board; no override reaches it, since the gate does not
@@ -196,7 +207,6 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 		To: target.ID, From: in.From, Actor: w.s.Actor, ActorAliases: coreidentity.Aliases(w.root),
 		Check: check, Force: in.Force, Question: question, Reason: reason, Note: note, Answers: in.Answers, Shown: in.Shown,
 		Stage:  stage,
-		Reload: func() (gate.Env, error) { return w.moveGateEnv(t) },
 		Folder: coreidentity.LogbookFolder(w.s.Actor, time.Now()),
 		Prepare: func(tk *ticket.Ticket) error {
 			_, err := w.s.StampCommits(tk, env.DeriveCommits)
@@ -217,7 +227,7 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 	if onRef {
 		// Deciding takes nobody's ticket over, and what was judged above holds
 		// for one lane only.
-		req.ClaimOnPull, req.From, req.Reload = false, t.Status, nil
+		req.ClaimOnPull, req.From = false, t.Status
 		req.Write = func(id string, change func(*ticket.Ticket) error) (*ticket.Ticket, error) {
 			tk, _, err := edit.Write(w.s, w.y, id, "", "moved", "press again", change)
 			return tk, err

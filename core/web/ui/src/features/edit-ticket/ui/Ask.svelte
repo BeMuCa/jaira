@@ -59,7 +59,7 @@
       if (!ok) return;
       dlg?.close();
       if (gone) ongone(at, of);
-    } else if (await (kind === 'reject' ? reject(repo, id, from) : giveBack(repo, ticket, to, from, shown))) dlg?.close();
+    } else if (await (kind === 'reject' ? reject(repo, ticket, from) : giveBack(repo, ticket, to, from, shown))) dlg?.close();
   }
   function onkeydown(e: KeyboardEvent) {
     if (e.key !== 'Enter' || e.isComposing) return;

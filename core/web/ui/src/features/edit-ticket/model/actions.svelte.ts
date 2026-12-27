@@ -21,7 +21,7 @@ function held(t: FullTicket) {
 
 // A refused decision reads the ticket again: the next press is made on what the
 // page shows then.
-function decide(repo: string, id: string, path: '/move' | '/notes', body: object) {
+function decide(repo: string, id: string, path: '/move' | '/notes' | '/reject', body: object) {
   return send(repo, id, 'POST', path, body).catch((e) => {
     if ((e as { status?: number }).status === 409 && panel.repo === repo && panel.ticket?.id === id) void loadPanel(repo, panel.id);
     throw e;
@@ -75,10 +75,10 @@ export function giveBack(repo: string, t: FullTicket, to: string, from: string, 
   }));
 }
 
-export const reject = (repo: string, id: string, from: string) =>
-  drafts.submit(repo, id, REJECT, (why) => {
-    drafts.requireSaved(repo, id, REJECT);
-    return send(repo, id, 'POST', '/reject', { why, from });
+export const reject = (repo: string, t: FullTicket, from: string) =>
+  drafts.submit(repo, t.id, REJECT, (why) => {
+    drafts.requireSaved(repo, t.id, REJECT);
+    return decide(repo, t.id, '/reject', { why, from, ...held(t) });
   });
 
 // gone: the ticket left the page with it. A delete that could not be queued

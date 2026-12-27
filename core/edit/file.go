@@ -324,7 +324,9 @@ func alreadyRejected(t *ticket.Ticket) error {
 // written to its ref, leaving no file in this checkout. The original of a
 // duplicate is resolved before anything is stamped or written, so a wrong one
 // leaves the ticket exactly as it was. why is as RejectWhy returns it.
-func Reject(s *ticket.Store, y *refsync.Syncer, t *ticket.Ticket, kind, why, duplicateOf string, now time.Time) (*RejectResult, error) {
+//
+// check is asked only of a rejection on the ref, of the ticket that is written.
+func Reject(s *ticket.Store, y *refsync.Syncer, t *ticket.Ticket, kind, why, duplicateOf string, now time.Time, check ...func(*ticket.Ticket) error) (*RejectResult, error) {
 	if duplicateOf != "" {
 		orig, _, err := s.LoadAnywhere(duplicateOf)
 		if errors.Is(err, ticket.ErrNotFound) {
@@ -339,7 +341,7 @@ func Reject(s *ticket.Store, y *refsync.Syncer, t *ticket.Ticket, kind, why, dup
 		duplicateOf = orig.ID
 	}
 	if t.ReadOnly {
-		return rejectOnRef(y, t, kind, why, duplicateOf, now)
+		return rejectOnRef(y, t, kind, why, duplicateOf, now, check...)
 	}
 	// Stamped before the ticket leaves the board, as archive does: a rejected
 	// ticket's commits are the record of what was tried.
@@ -357,9 +359,9 @@ func Reject(s *ticket.Store, y *refsync.Syncer, t *ticket.Ticket, kind, why, dup
 // rejectOnRef rejects a ticket that has no file here on its ref, and writes no
 // file anywhere: the rejection reaches everybody with their next fetch, and no
 // branch carries an archive file for a ticket nobody worked.
-func rejectOnRef(y *refsync.Syncer, t *ticket.Ticket, kind, why, duplicateOf string, now time.Time) (*RejectResult, error) {
+func rejectOnRef(y *refsync.Syncer, t *ticket.Ticket, kind, why, duplicateOf string, now time.Time, check ...func(*ticket.Ticket) error) (*RejectResult, error) {
 	h := ticket.Handle(t.ID)
-	got, heldBy, err := y.Reject(t.ID, kind, why, duplicateOf, now)
+	got, heldBy, err := y.Reject(t.ID, kind, why, duplicateOf, now, check...)
 	if errors.Is(err, refsync.ErrAlreadyRejected) {
 		return nil, alreadyRejected(got)
 	}

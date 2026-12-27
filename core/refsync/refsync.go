@@ -2797,7 +2797,9 @@ var ErrAlreadyRejected = errors.New("refsync: the ticket is already rejected")
 // ref an assignee does not say whether anybody pulled the ticket — a ticket
 // gets one to leave the backlog — so it refuses nothing, but left in place it
 // would make the way back, 'jaira pull', refuse everybody else as "taken".
-func (y *Syncer) Reject(id, kind, why, duplicateOf string, now time.Time) (rejected *ticket.Ticket, heldBy string, err error) {
+//
+// Each check is asked of the ticket as read, and one that refuses writes nothing.
+func (y *Syncer) Reject(id, kind, why, duplicateOf string, now time.Time, check ...func(*ticket.Ticket) error) (rejected *ticket.Ticket, heldBy string, err error) {
 	if y == nil || y.Store == nil {
 		return nil, "", errors.New("refsync: no board here")
 	}
@@ -2830,6 +2832,11 @@ func (y *Syncer) Reject(id, kind, why, duplicateOf string, now time.Time) (rejec
 	}
 	if t.Rejected.Kind != "" {
 		return t, "", fmt.Errorf("%s: %w (%s by %s)", ticket.Handle(id), ErrAlreadyRejected, t.Rejected.Kind, y.name(t.Rejected.By))
+	}
+	for _, c := range check {
+		if err := c(t); err != nil {
+			return nil, "", err
+		}
 	}
 	heldBy = y.name(strings.TrimSpace(t.Assignee))
 	if err := ticket.StampRejection(t, kind, why, y.Actor, duplicateOf, now); err != nil {

@@ -2,5 +2,5 @@
 - Add notes on such a ticket in `jaira web`, and set the assignee on one whose file is older than its ref, without pulling it.
 - A decision on a ref never takes the ticket over: the assignee stays as it was, also when it is nobody.
 - A rule that files a lane after a move (a doorway or a capped lane) now passes over a ticket whose file is older than its ref, and no longer reports it as an error; pull it to have it filed.
-- Send `version` with `POST tickets/{id}/move` or `/notes` to have a ticket changed since you read it refused with 409, with nothing written.
-- ! Run `jaira fetch` before you move or answer a ticket in `jaira web` whose unsent write here was overtaken on the remote: the page now refuses that with 409 instead of writing on the file.
+- ! Send `version` with `POST tickets/{id}/move`, `/notes` with `answers`, and `/reject`: on a ticket that is only on its ref, or whose file here is older than its ref, each is refused with 409 without it, and so is such a ticket in a bulk move; with it, a ticket changed since you read it is refused too.
+- ! Read the ticket and press again when `jaira web` refuses a move or an answer because an unsent write here was overtaken on the remote: the refused press sends that write, and nothing is written on the file.

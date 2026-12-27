@@ -380,7 +380,7 @@ func TestWebDecisionTextOnAFileAndOnARef(t *testing.T) {
 				d := newDecidable(t, place, "signoff", "ada", false)
 				before := d.sha()
 				code, _ := d.b.call("POST", "/"+d.id+"/move",
-					`{"to":"in-progress","from":"signoff","note":`+quote(c.in)+`}`)
+					`{"to":"in-progress","from":"signoff","note":`+quote(c.in)+`,"version":`+quote(d.shown()["version"].(string))+`}`)
 				flushRefs()
 				codes = append(codes, code)
 				body := d.shown()["body"].(string)
@@ -406,11 +406,71 @@ func TestWebDecisionTextOnAFileAndOnARef(t *testing.T) {
 func TestWebMoveOfAColleaguesRefTicketIsStillRefused(t *testing.T) {
 	d := newDecidable(t, "ref", "in-progress", "grace", false)
 	before := d.sha()
-	ans := d.b.want(409, "POST", "/"+d.id+"/move", `{"to":"review","from":"in-progress"}`)
+	ans := d.b.want(409, "POST", "/"+d.id+"/move", `{"to":"review","from":"in-progress","version":`+quote(d.shown()["version"].(string))+`}`)
 	if !strings.Contains(fmt.Sprint(ans["refused"]), "not_owner") || d.sha() != before {
 		t.Errorf("%v", ans)
 	}
 	d.untouched()
+}
+
+// The page showed a current file, so its press names no version. A teammate then
+// writes the ticket and the background fetch runs: nothing is decided on a state
+// nobody read.
+func TestWebDecisionWithoutAVersionOnATicketThatWentStale(t *testing.T) {
+	for _, c := range []struct{ name, lane, path, body string }{
+		{"accept", "signoff", "/move", `{"to":"done","from":"signoff","shown":""}`},
+		{"give back", "signoff", "/move", `{"to":"in-progress","from":"signoff","shown":"","note":"still open"}`},
+		{"answer", "human", "/move", `{"to":"in-progress","from":"human","note":"this one","answers":"which one?"}`},
+		{"answer stays", "human", "/notes", `{"text":"this one","from":"human","answers":"which one?"}`},
+		{"bulk move", "signoff", "bulk", ""},
+		{"reject", "signoff", "/reject", `{"why":"no","from":"signoff"}`},
+	} {
+		for _, place := range []string{"behind", "ref"} {
+			// Reject is not offered on a behind ticket; the store refuses it there.
+			if c.name == "reject" && place == "behind" {
+				continue
+			}
+			t.Run(place+"/"+c.name, func(t *testing.T) {
+				d := newDecidable(t, "file", c.lane, "ada", true)
+				d.path = ticketFiles(t, d.ada)[0]
+				if v := d.shown(); v["behind-ref"] == true || v["on-ref-only"] == true {
+					t.Fatal("the page was to show a current file")
+				}
+				for _, args := range [][]string{{"pull", d.id, "--steal"}, {"note", d.id, "written meanwhile"}} {
+					if out, err := runAndSend(t, d.grace, args...); err != nil {
+						t.Fatalf("%v: %v\n%s", args, err, out)
+					}
+				}
+				if out, err := runCLI(t, d.ada, "fetch"); err != nil {
+					t.Fatalf("fetch: %v\n%s", err, out)
+				}
+				if place == "ref" {
+					if err := os.Remove(d.path); err != nil {
+						t.Fatal(err)
+					}
+					d.path = ""
+				} else {
+					d.old, _ = os.ReadFile(d.path)
+				}
+				before := d.sha()
+				if c.path == "bulk" {
+					ans := d.b.want(200, "POST", "/move", `{"ids":[`+quote(d.id)+`],"to":"done","from":{`+quote(d.id)+`:"signoff"}}`)
+					if !strings.Contains(fmt.Sprint(ans), "read it again") {
+						t.Errorf("%v", ans)
+					}
+				} else {
+					code, ans := d.b.call("POST", "/"+d.id+c.path, c.body)
+					if code != 409 || !strings.Contains(fmt.Sprint(ans["error"]), "read it again") {
+						t.Errorf("%d %v", code, ans)
+					}
+				}
+				if d.sha() != before {
+					t.Error("the ref was written")
+				}
+				d.untouched()
+			})
+		}
+	}
 }
 
 // hookLog sets the user's hook to one that notes each move, and reads it.

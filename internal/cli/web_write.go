@@ -141,6 +141,11 @@ func (w *webSource) AddNote(id string, n web.NoteInput) error {
 		if err := move.CheckFrom(t, n.From); err != nil {
 			return err
 		}
+		// An answer is a decision. Path is "" only on a ticket read off its
+		// ref to be written there.
+		if n.Answers != "" && n.Version == "" && t.Path == "" {
+			return unread(t)
+		}
 		if err := edit.CheckVersion(t, n.Version); err != nil {
 			return err
 		}
@@ -284,12 +289,25 @@ func (w *webSource) Reject(id string, r web.Reject) error {
 	if err != nil {
 		return webErr(err)
 	}
-	// shortcut: checked before the write, not inside it, so a command run in the
-	// milliseconds between still wins; give Store.Reject a check if that bites.
-	if err := move.CheckFrom(t, r.From); err != nil {
+	// shortcut: a file is checked before the write, not inside it, so a command
+	// run in the milliseconds between still wins; give Store.Reject a check if
+	// that bites.
+	check := func(t *ticket.Ticket) error {
+		if err := move.CheckFrom(t, r.From); err != nil {
+			return err
+		}
+		return edit.CheckVersion(t, r.Version)
+	}
+	if err := check(t); err != nil {
 		return webErr(err)
 	}
-	_, err = edit.Reject(w.s, w.y, t, kind, why, r.DuplicateOf, time.Now())
+	// On a ref it is asked again of the ticket that is written, after the fetch.
+	_, err = edit.Reject(w.s, w.y, t, kind, why, r.DuplicateOf, time.Now(), func(cur *ticket.Ticket) error {
+		if r.Version == "" {
+			return unread(cur)
+		}
+		return check(cur)
+	})
 	return w.saved(webErr(err))
 }
 

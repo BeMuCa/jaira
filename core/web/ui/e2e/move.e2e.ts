@@ -326,8 +326,9 @@ test('a retry whose request fails as a whole keeps the field, its text, Retry an
 });
 
 // A teammate wrote the ticket and this clone fetched: the file is older than
-// its ref. The note is nowhere but in the dialog.
-test('a retry on a file older than its ref lands on the ref and leaves the file', async (t) => {
+// its ref. The note is nowhere but in the dialog. The retry is the bulk route,
+// which names no version, so it writes no such ticket.
+test('a retry on a file older than its ref keeps the note until the pull', async (t) => {
   const bare = join(root, 'origin.git');
   run('git', 'init', '-q', '--bare', bare);
   run('git', 'remote', 'add', 'origin', bare);
@@ -343,13 +344,14 @@ test('a retry on a file older than its ref lands on the ref and leaves the file'
   const note = dialog().getByLabel('What is still open');
   await note.fill('a long note');
   const current = readFileSync(file(id), 'utf8');
-  const old = current.replace(/^updated-at: .*$/m, 'updated-at: 2000-01-01T00:00:00Z');
-  writeFileSync(file(id), old);
+  writeFileSync(file(id), current.replace(/^updated-at: .*$/m, 'updated-at: 2000-01-01T00:00:00Z'));
+  await button('Move it').click();
+  await dialog().getByText('read it again').waitFor();
+  assert.equal(await note.inputValue(), 'a long note');
+  jaira('pull', id);
   await button('Move it').click();
   await onDisk(id, 'todo');
-  await dialog().waitFor({ state: 'detached' });
-  assert.equal(readFileSync(file(id), 'utf8'), old);
-  assert.match(jaira('show', id), /a long note/);
+  assert.match(readFileSync(file(id), 'utf8'), /a long note/);
 });
 
 test('in a bulk retry one ticket is rejected for its text while the other moves', async () => {
@@ -5531,7 +5533,7 @@ async function decidingBoard(t: TestContext) {
   t.after(() => own.kill());
   // In signoff or asking in human; 'ref' takes the file away, 'behind' puts the
   // one from before those moves back.
-  const lies = (place: 'ref' | 'behind', title: string, l: 'signoff' | 'human') => {
+  const lies = (place: 'ref' | 'behind' | 'file', title: string, l: 'signoff' | 'human') => {
     const { id } = JSON.parse(jaira('create', title, '--goal', 'g', '--context', 'c', '--dod', 'd', '--assignee', 'e2e', '--json'));
     jaira('pull', id);
     const path = file(id);
@@ -5545,7 +5547,7 @@ async function decidingBoard(t: TestContext) {
       jaira('move', id, '--to', 'signoff', '--what', 'w', '--why', 'y', '--resolves', 'r', '--force');
     }
     if (place === 'ref') rmSync(path);
-    else writeFileSync(path, before);
+    else if (place === 'behind') writeFileSync(path, before);
     // What the checkout holds of the ticket; a decision must not change it.
     const held = () => readdirSync(join(repo, '.jaira', 'tickets')).filter((f) => f.startsWith(id)).map((f) => readFileSync(join(repo, '.jaira', 'tickets', f), 'utf8'));
     const was = held();
@@ -5589,9 +5591,12 @@ for (const place of ['ref', 'behind'] as const) {
   });
 }
 
-test('a decision on a ticket another clone wrote meanwhile keeps the text, and the next press lands', async (t) => {
+// 'file': the page shows a current file, so its first press names no version.
+for (const place of ['ref', 'file'] as const) test(`a decision on a ${place} ticket another clone wrote meanwhile keeps the text, and the next press lands`, async (t) => {
   const b = await decidingBoard(t);
-  const { id, untouched } = b.lies('ref', 'meanwhile', 'human');
+  const { id, untouched } = b.lies(place, `meanwhile ${place}`, 'human');
+  // No live updates: the panel keeps what it showed.
+  await page.route('**/api/events', (r) => r.abort());
   await b.open(id);
   await answerField().fill('my typed answer');
 
@@ -5604,6 +5609,8 @@ test('a decision on a ticket another clone wrote meanwhile keeps the text, and t
   there(bin, 'fetch');
   there(bin, 'pull', id);
   there(bin, 'note', id, 'written elsewhere');
+  // The background fetch of the served checkout.
+  if (place === 'file') jaira('fetch');
 
   await answerButton().click();
   await panel().getByRole('alert').filter({ hasText: 'read it again' }).waitFor();

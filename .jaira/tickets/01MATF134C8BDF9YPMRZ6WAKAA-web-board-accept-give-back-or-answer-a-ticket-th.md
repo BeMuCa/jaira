@@ -1,7 +1,7 @@
 ---
 id: 01MATF134C8BDF9YPMRZ6WAKAA
 title: "Web board: accept, give back or answer a ticket that is only on its ref, without a terminal"
-status: critique
+status: in-progress
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,13 +21,22 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T00:39:53Z
-updated-at: 2026-12-27T02:48:25.001Z
+updated-at: 2026-12-27T03:08:11Z
 updated-by: Kinan
-claimed-by: DZQ75T-4065232
-claimed-at: 2026-12-27T00:48:20Z
+claimed-by: DZQ75T-744518
+claimed-at: 2026-12-27T02:52:09Z
 outcome-what: Web board decides tickets on their ref (ref-only or file behind) via new edit.Write/refsync.Rewrite and move.Request.Write/Check; ticket.Amend shared by file and ref writes; lane rules pass over behind files; page sends version and reloads on 409.
 outcome-why: "The panel told the person to run 'jaira pull' before they could accept, give back or answer a ticket worked in another worktree."
 outcome-resolves: "Accept, Give back, answer work on ref-only and behind tickets with no file written and assignee unchanged; refused or failed writes leave ref and file as they were (DoD proofs). Checked: concurrency (version, lease, queued write), error paths (denied, offline, ref gone, rejected), input (CRLF, NUL, long, umlauts), permissions (not_owner, allow-host)."
+review-summary: |-
+  1. BLOCKER internal/cli/web_move.go:217 (moveOne, onRef): a move with no version is written onto a ref state the page never showed (breaks DoD 12 and 16). Pin nothing, refuse instead: onRef and in.Version == "" answers 409 "changed since the page read it; read it again", before move.Move. Same rule in internal/cli/web_write.go AddNote when n.Answers is set and the ticket has no current file; a plain note stays as it is.
+  2. internal/cli/web_move.go:314 (MoveMany): the bulk route now writes behind and ref-only tickets with no version at all. That is 7BHXAN's work and unsafe here; finding 1 refuses them again. Put the e2e 'a retry on a file older than its ref' back to a refusal that keeps the note; 7BHXAN adds a version per ticket beside from and shown.
+  3. internal/cli/web_move.go:199 and :220: Reload is dead, since Check is always set and move.Move then never calls it. Drop the field here and the nil assignment.
+  4. internal/cli/web_move.go:90 (unseen) and core/release/notes/6WAKAA.md last line: both send the person to a terminal for 'jaira fetch', though the refused request itself sends the queued write. Say that it is being sent and to read the ticket and press again.
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Web board: accept, give back or answer a ticket that is only on its ref, without a terminal
@@ -114,3 +123,12 @@ Found in the code: Rewrite skips what Store.write does (hideHome, handover field
 For 7BHXAN and 58SY0H: move and note reach a ref through the API after this ticket, bulk moves too (one network trip per ticket under w.mu); the note box and, on a behind ticket, the assignee are open on the page. Archive and delete need more than edit.Write: they take the ref down or file it.
 - **2026-12-27 01:03 · Kinan** — in-progress, where the plan was bent: (a) edit.Write does NOT check the lane set (Writable): the web note is taken on an unknown-lane ticket today (places.json), so Assign keeps that check itself. (b) The version check and guardOutcome ride in move.Request.Check, so a file and a ref are judged the same; on a ref the web also pins From to the shown lane when a client names none. (c) Doorway skip is Store.EnterDoorway, not FileLane: 'jaira logbook --all' keeps naming a behind file. (d) ref Release and Reject do not go through ticket.Amend: they have no file write to mirror (Reject already hides home in StampRejection). (e) The old e2e 'behind file keeps the note until the pull' now lands on the ref: the bulk route writes it (plan step 8 note). (f) The page reloads the ticket on a 409, else the version stays old for ever.
 - **2026-12-27 01:43 · Kinan** — in-progress: a queued write makes Ahead call the file NOT behind, so the page shows the file and Store.Mutate would write on it although the ref moved. New refsync.Overtaken; web move and answer refuse that with 409 (DoD 10). The CLI and a plain note still write and merge as before.
+- **2026-12-27 02:51 · Kinan** — critique round 1:
+1. BLOCKER internal/cli/web_move.go:217 (moveOne, onRef): a move with no version is written onto a ref state the page never showed (breaks DoD 12 and 16). Pin nothing, refuse instead: onRef and in.Version == "" answers 409 "changed since the page read it; read it again", before move.Move. Same rule in internal/cli/web_write.go AddNote when n.Answers is set and the ticket has no current file; a plain note stays as it is.
+2. internal/cli/web_move.go:314 (MoveMany): the bulk route now writes behind and ref-only tickets with no version at all. That is 7BHXAN's work and unsafe here; finding 1 refuses them again. Put the e2e 'a retry on a file older than its ref' back to a refusal that keeps the note; 7BHXAN adds a version per ticket beside from and shown.
+3. internal/cli/web_move.go:199 and :220: Reload is dead, since Check is always set and move.Move then never calls it. Drop the field here and the nil assignment.
+4. internal/cli/web_move.go:90 (unseen) and core/release/notes/6WAKAA.md last line: both send the person to a terminal for 'jaira fetch', though the refused request itself sends the queued write. Say that it is being sent and to read the ticket and press again.
+How 1 was shown (scratch copy, Go test, both cases answered 409 on the parent commit 23291b0d1 and 200 with the ref written on eed69fe77): (a) the page shows a signoff ticket with a current file, so held() in actions.svelte.ts sends no version; grace writes a note 'do NOT accept this'; the background fetch makes the file old; Accept without version lands on done. (b) ref-only ticket, grace writes a note, no fetch here; POST tickets/move or /move without version: the fetch inside Rewrite brings the note and the move lands on it. Add both as Go tests. No page change is needed for (a): the server knows that the file it would have written is old.
+Read and let stand: move.Move and moveThrough share check, asked, stage, judge, apply and landed; only the order of the steps is written twice, and the persisted staging of a refused file move is the reason (note 00:47). Rewrite: one lease from read to push, a refusal in the callback writes nothing, old file untouched. If the push landed but the answer or the local ref update failed, the page says it failed; the next press is refused by version or lane, so nothing is written twice. Overtaken outside edit.Write is right, because fields and plain notes merge (note 01:43). edit.Write fits 58SY0H's fields, checklist, notes and tags (each already is one change function under Mutate); archive and delete need their own way (note 00:47). EnterDoorway is needed, as FileLane has to keep naming a behind file. Commits from the ticket's own worktree: same choice as the cockpit.
+For 7BHXAN: ClaimOnPull is off for every move on a ref, not only for decisions, so dragging an unassigned card needs that split.
+- **2026-12-27 03:08 · Kinan** — round 2 (critique): four findings fixed. Rule: a decision with no version on a ticket with no current file is 409 - move (bulk too), note with answers, and reject on a ref (sibling found, was written unchecked; now version required and checked after the fetch in refsync.Reject). Not changed: PATCH assignee and a plain note on a ref (no decisions); phone /api/decisions is carried out by the cockpit through the CLI after a pull; a decision on a CURRENT file still takes no version (from+shown only), as before this ticket.

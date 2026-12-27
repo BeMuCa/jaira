@@ -74,6 +74,8 @@ type Reject struct {
 	DuplicateOf string `json:"duplicate_of"`
 	// From is MoveInput's.
 	From string `json:"from"`
+	// Version is MoveInput's; a ticket with no file here takes none without it.
+	Version string `json:"version"`
 }
 
 // MoveInput is a lane change: 'jaira move' with the flags a person's move
@@ -100,8 +102,9 @@ type MoveInput struct {
 	// other. Left out by a page that does not say.
 	Shown *string `json:"shown"`
 	// Version is the ticket's version the page showed; another one by the time
-	// of the write is refused and nothing is written. Empty is not checked, and
-	// a bulk move takes none.
+	// of the write is refused and nothing is written. A ticket with no current
+	// file here is refused without one, so a bulk move, which takes none, moves
+	// no such ticket. Otherwise empty is not checked.
 	Version string `json:"version"`
 }
 

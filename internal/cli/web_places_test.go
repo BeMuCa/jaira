@@ -57,6 +57,10 @@ func TestWebPlacesTableMatchesTheAPI(t *testing.T) {
 				case "DELETE":
 					body = `{"confirm":` + quote(ticket.Handle(id)) + `}`
 				}
+				// The page names the version it read with a decision.
+				if a.name == "move" || a.name == "reject" {
+					body = strings.TrimSuffix(body, "}") + `,"version":` + quote(b.want(200, "GET", "/"+id, "")["version"].(string)) + `}`
+				}
 				w := webDo(t, b.h, method, base+path, body)
 				if took := w.Code == 200; took != slices.Contains(takes, a.name) {
 					t.Errorf("%s on %s: %d %s; the table says taken=%v", a.name, place, w.Code, w.Body, !took)
