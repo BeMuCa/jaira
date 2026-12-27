@@ -53,7 +53,8 @@ func Pending(root string) bool {
 // Result is what Migrate did: the files it moved ("old.md -> new.md"), the
 // milestones that took an edit an older build had made to their old file, and
 // the fields where that edit clashed with this side's. Skipped names the old
-// files left where they are because their ID file is a link out of .jaira.
+// files left where they are because their ID file or ref is not one to write
+// (PassOver).
 type Result struct {
 	Moved     []string
 	Adopted   []string
@@ -183,7 +184,7 @@ func Migrate(root string, rec Recorder) (Result, error) {
 			}
 			if !StaleOld(rec, base, content) {
 				adopted, conflicts, err := AdoptOld(root, rec, id, base, content, tip(base))
-				if errors.Is(err, ticket.ErrOutsideBoard) {
+				if PassOver(err) {
 					res.Skipped = append(res.Skipped, fmt.Sprintf("%s (%v)", base, err))
 					continue
 				}
@@ -280,6 +281,9 @@ func AdoptOld(root string, rec Recorder, id, name string, old []byte, tip string
 	if bytes.Equal(merged, cur) {
 		_ = SaveBase(root, id, Base{Content: string(migrated), OldSHA: tip})
 		return false, conflicts, nil
+	}
+	if err := checkRef(rec, &Milestone{ID: id, Name: name}); err != nil {
+		return false, conflicts, err
 	}
 	if err := WriteFile(root, filepath.Base(path), merged); err != nil {
 		// Not written, so not merged: the base stays and the next run tries

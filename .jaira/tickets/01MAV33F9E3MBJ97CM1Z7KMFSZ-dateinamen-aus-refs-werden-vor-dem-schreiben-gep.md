@@ -19,23 +19,23 @@ related:
   - 01MAS4JM1N0HVYHB4WJKSA3BER
 commits: []
 created-at: 2026-12-27T06:30:42Z
-updated-at: 2026-12-27T07:41:47Z
+updated-at: 2026-12-27T08:09:13Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1824703
 claimed-at: 2026-12-27T06:31:25Z
 executed-by: opus-5-6 medium
-outcome-what: "Ein Dateiname aus einem Meilenstein-Ref gilt nur noch als einfacher Name, sonst wird der Meilenstein uebergangen und in jaira fetch, --json (milestones_skipped) und auf dem Board genannt; ein Meilenstein-Befehl stellt nichts ueber einen solchen Ref. Ein Ref unter altem Namen gilt nur fuer seine eigene Datei. Meilensteine und jaira pull schreiben nicht durch einen Link aus .jaira hinaus. Ein Ticket-Ref, dessen Inhalt eine andere Kennung traegt, ist kein Ticket."
+outcome-what: "Ein Dateiname aus einem Meilenstein-Ref gilt nur noch als einfacher Name, sonst wird der Meilenstein uebergangen und in jaira fetch, --json (milestones_skipped) und auf dem Board genannt; ein Meilenstein-Befehl darauf wird abgelehnt und aendert nichts. Ein Ref unter altem Namen gilt nur fuer seine eigene Datei. Meilensteine und jaira pull schreiben nicht durch einen Link aus .jaira hinaus. Ein Ticket-Ref, dessen Inhalt eine andere Kennung traegt, ist kein Ticket."
 outcome-why: Beim Holen wurde vom Dateinamen nur die Endung geprueft.
 outcome-resolves: "DoD 1-5 mit Tests belegt. Geprueft: gleichzeitige Schreiber (Lease und Meilenstein-Sperre), Fehlerpfade, ungewoehnliche Eingaben, Rechte."
 review-summary: "none"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "none: gesucht nach vorhandener Pruefung (ValidID, boardNameRe, NormalizeName): keine passt, weil von Hand benannte Meilensteine frei heissen duerfen; Pull liest den Inhalt zweimal ein, einmal je Aufruf, stehen gelassen"
+back-count: 2
+review-gaps: "none: gesucht nach vorhandener Pruefung (ValidID, boardNameRe, NormalizeName), keine passt fuer von Hand benannte Meilensteine; doppeltes Einlesen in Pull stehen gelassen; RecordMilestone liest den Ref einmal mehr, nur je Meilenstein-Befehl"
 test-verdict: "pass: affected tests green (rc=0), DoD 1-5 checked, binary run on a scratch board: skip named, link not followed, directory link exits 1 with nothing written, two fetches beside a create lose nothing"
-hunt-verdict: "fail: a milestone command overwrites a newer ref whose file name is refused (bughunt at 87ff3ae37)"
+hunt-verdict: "fail: eine abgelehnte Aenderung bleibt in der Datei hier und geht spaeter still verloren oder ueberschreibt (bughunt at 465e0d904)"
 ---
 
 # Dateinamen aus Refs werden vor dem Schreiben geprueft
@@ -90,3 +90,12 @@ In Ordnung, nichts geaendert: Titel im Ticket-Dateinamen core/ticket/id.go:41 (S
 - **2026-12-27 07:37 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-27 07:41 · Sascha** — Behoben nach der Fehlersuche: RecordMilestone stellt nichts ueber einen Ref, dessen Datei hier nicht gelesen wurde (gitref.ErrMilestoneFile; die Datei hier bleibt geaendert, der Befehl warnt). Migrate und CatchUpMilestones uebergehen eine verlinkte Datei und machen mit den anderen weiter. Ein Ref unter altem Namen gilt nur fuer <Name>.md (IncomingMilestones, file != key+.md). Tests: TestAnEditDoesNotOverwriteARefThatWasPassedOver, TestALinkedMilestoneDoesNotHoldUpTheOthers, TestACatchUpGoesOnPastALinkedMilestone, TestAnOldNameRefSpeaksForItsOwnFileOnly. Die Zeilennummern der ersten Stellen-Notiz sind dadurch verschoben: 419,480,562,635,1170,2035,2254,2329 in refsync.go.
 - **2026-12-27 07:41 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 07:41 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 07:42 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 07:51 · Sascha** — bughunt: change: blocker: core/refsync/refsync.go:318 (RecordMilestone), with core/milestone/write.go:413 (saveAndRecord) - class: an edit whose ref write is refused stays in the local file with no queued entry, so once the ref is readable again nothing knows the edit was made from an older state, and one side is lost without a word; two ways: (1) the next milestone command overwrites the teammate's version: CatchUpMilestones takes the file for a hand edit and leaves it, and the write is leased on the current SHA; (2) the next jaira fetch overwrites the refused edit instead. Way 1 needs no fetch of files: Flush (refsync.go:1031) fetches the refs for any queued ticket write, and a sibling worktree shares them. Example: my edit is refused, the teammate adds a line and gives the file a plain name again, I run a second milestone edit: sent, their line is gone from the ref, no conflict reported; ran: heavy go test -overlay (scratch test) ./core/refsync -run TestZ: TestZEditAfterRepair (ref holds only my goal), TestZFetchAfterRepair (my goal gone from disk, no conflict); the Flush path is read, not run; fix idea: refuse before the file is saved, or put it back when the ref is refused, as logbook.go:440 does; the release note promises the change-the-file-only behaviour and would change with it
+- **2026-12-27 07:51 · Sascha** — bughunt: change: core/refsync/refsync.go:706 - class: a milestone skipped both by IncomingMilestones (its old name ref) and by Migrate (its old file) is listed twice, identically, in jaira fetch, milestones_skipped and on the board; example: q4-<ID>.md is a link out of .jaira, the ref q4 and the file q4.md both carry edits; ran: scratch test TestZDouble: Skipped holds the same line twice. No data touched
+- **2026-12-27 07:51 · Sascha** — hunt report: 2 findings, both change (1 blocker), as notes on 7KMFSZ | no module read whole this round; read as a diff since 87ff3ae37 with the surrounding functions: core/gitref/gitref.go, core/milestone/migrate.go, core/refsync/refsync.go, core/refsync/refname_test.go, core/release/notes/7KMFSZ.md | not checked: Windows and case-insensitive file systems (no machine here); not fully blind: the hunter ran one plain jaira show before reading the skill and saw the goal, outcome and notes of the ticket
+- **2026-12-27 07:51 · Sascha** — bughunt: done at 465e0d904 - 2 findings (2 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/gitref/gitref.go core/milestone/migrate.go core/milestone/milestone.go core/refsync/refname_test.go core/refsync/refsync.go core/release/notes/7KMFSZ.md core/ticket/inboard.go docs/COMMANDS.md internal/cli/fetch.go internal/cli/fetchskipped_test.go internal/tui/model.go internal/tui/refs.go internal/tui/skipped_test.go
+- **2026-12-27 08:07 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 08:09 · Sascha** — Behoben nach der zweiten Fehlersuche: Der Ref wird gefragt, bevor die Datei gespeichert wird (core/milestone/write.go checkRef, vor saveAll/saveAndRecord und in AdoptOld). Ein abgelehnter Befehl aendert nichts und endet mit Fehler; vorher blieb die Aenderung in der Datei und galt spaeter als auf dem neuen Stand gemacht. logbook und restore nehmen ihre Aenderung bei einem Fehler schon selbst zurueck. PassOver ist die eine Regel, wann ein Meilenstein uebergangen wird. Doppelt uebergangene werden einmal genannt. Tests: TestAnEditDoesNotOverwriteARefThatWasPassedOver, TestAnOldEditWaitsWhileTheIDRefIsPassedOver, TestALinkedMilestoneDoesNotHoldUpTheOthers.
+- **2026-12-27 08:09 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

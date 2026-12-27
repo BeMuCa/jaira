@@ -315,17 +315,25 @@ func (y *Syncer) RecordMilestone(key, file string, content []byte) error {
 	if err != nil && !errors.Is(err, gitref.ErrNoRef) {
 		return err
 	}
-	if lease != "" {
-		// A ref whose file is not read here is not written over either: the
-		// lease would say this clone has seen what it holds.
-		if _, _, _, err := y.Repo.ReadMilestone(key); errors.Is(err, gitref.ErrMilestoneFile) {
-			return fmt.Errorf("%w; whoever wrote it has to rename it first", err)
-		}
+	if err := y.CheckMilestoneRef(key); err != nil {
+		return err
 	}
 	if err := y.Box.QueueMilestone(key, file, outbox.OpWrite, content, lease, y.Actor); err != nil {
 		return err
 	}
 	y.dirty = true
+	return nil
+}
+
+// CheckMilestoneRef refuses a milestone whose ref carries a file that is not
+// read here: a write leased on that ref would say this clone has seen it.
+func (y *Syncer) CheckMilestoneRef(id string) error {
+	if y == nil || y.Usable() != nil {
+		return nil
+	}
+	if _, _, _, err := y.Repo.ReadMilestone(id); errors.Is(err, gitref.ErrMilestoneFile) {
+		return fmt.Errorf("%w; whoever wrote it has to rename it first", err)
+	}
 	return nil
 }
 
@@ -456,7 +464,7 @@ func (y *Syncer) IncomingMilestones(root string) (wrote, filed []string, renamed
 			// still write this ref: what it changed since the move is merged
 			// into the ID milestone rather than ignored.
 			adopted, cs, err := y.adoptOldRef(root, key, ref.ID, content, sha)
-			if errors.Is(err, ticket.ErrOutsideBoard) {
+			if milestone.PassOver(err) {
 				y.skipped = append(y.skipped, fmt.Sprintf("%s (%v)", key, err))
 				continue
 			}
@@ -703,7 +711,11 @@ func (y *Syncer) FetchMilestones(s *ticket.Store) (MilestonesFetched, error) {
 	// file is moved to its ID in the same fetch.
 	res, err := milestone.Migrate(s.Root, y)
 	out.Moved = res.Moved
-	out.Skipped = append(out.Skipped, res.Skipped...)
+	for _, s := range res.Skipped { // an old name's ref and its file may both be
+		if !slices.Contains(out.Skipped, s) {
+			out.Skipped = append(out.Skipped, s)
+		}
+	}
 	out.Conflicts = append(out.Conflicts, res.Conflicts...)
 	var re *milestone.RecordError
 	if err != nil && !errors.As(err, &re) {

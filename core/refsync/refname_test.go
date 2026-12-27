@@ -161,9 +161,13 @@ func TestAnEditDoesNotOverwriteARefThatWasPassedOver(t *testing.T) {
 		m.SetGoal("mine")
 		return nil
 	})
-	var re *milestone.RecordError
-	if !errors.As(err, &re) || !errors.Is(err, gitref.ErrMilestoneFile) {
+	if !errors.Is(err, gitref.ErrMilestoneFile) {
 		t.Errorf("err = %v", err)
+	}
+	// Nor does the edit stay behind in the file, where nothing would know that
+	// it was made on an older state.
+	if b, _ := os.ReadFile(filepath.Join(milestone.Dir(grace.store.Root), "a-K3F9QZ.md")); string(b) != body {
+		t.Errorf("the refused edit is in the file: %q", b)
 	}
 	if _, ok := grace.syncer.Box.PendingMilestone("K3F9QZ"); ok {
 		t.Error("a write over the ref is queued")
@@ -171,6 +175,25 @@ func TestAnEditDoesNotOverwriteARefThatWasPassedOver(t *testing.T) {
 	if got := diskFiles(t, grace); got != "a-K3F9QZ.md" {
 		t.Errorf("disk has %s", got)
 	}
+}
+
+// What an older build wrote under the old name is not merged into a milestone
+// whose own ref is passed over, and its file stays for the next fetch.
+func TestAnOldEditWaitsWhileTheIDRefIsPassedOver(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	id := milestone.LegacyID("q4")
+	putDisk(t, grace, "q4-"+id+".md", body)
+	putDisk(t, grace, "q4.md", body+"\n- 01M2GGKMFB1XXK7V8AFW0YGWX1\n")
+	rawRef(t, ada, id, "Q4: launch-"+id+".md", body)
+	putRef(t, ada, "q4", "q4.md", body+"\n- 01M2GGKMFB1XXK7V8AFW0YGWX2\n")
+	if err := grace.syncer.Repo.Fetch(); err != nil {
+		t.Fatal(err)
+	}
+	before := tree(t, grace.dir)
+	if _, err := grace.syncer.FetchMilestones(grace.store); err != nil {
+		t.Fatal(err)
+	}
+	sameTree(t, before, tree(t, grace.dir))
 }
 
 // A ref keyed by an old name speaks for <name>.md and for no other file.
@@ -189,7 +212,7 @@ func TestAnOldNameRefSpeaksForItsOwnFileOnly(t *testing.T) {
 // One old file whose ID file is a link out of the board stays, and holds up
 // neither the move of the others nor a milestone command.
 func TestALinkedMilestoneDoesNotHoldUpTheOthers(t *testing.T) {
-	_, grace, _ := twoSides(t)
+	ada, grace, _ := twoSides(t)
 	outside := filepath.Join(t.TempDir(), "outside.md")
 	if err := os.WriteFile(outside, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
@@ -198,6 +221,10 @@ func TestALinkedMilestoneDoesNotHoldUpTheOthers(t *testing.T) {
 	symlink(t, outside, filepath.Join(milestone.Dir(grace.store.Root), linked))
 	putDisk(t, grace, "q4.md", body+"\n- 01M2GGKMFB1XXK7V8AFW0YGWX1\n")
 	putDisk(t, grace, "zz.md", body)
+	putRef(t, ada, "q4", "q4.md", body+"\n- 01M2GGKMFB1XXK7V8AFW0YGWX2\n") // passed over twice, told once
+	if err := grace.syncer.Repo.Fetch(); err != nil {
+		t.Fatal(err)
+	}
 	got, err := grace.syncer.FetchMilestones(grace.store)
 	if err != nil {
 		t.Fatal(err)
