@@ -28,11 +28,11 @@
     // A phone's keyboard covers the page without resizing it: the dialog keeps
     // to what is left, so that every field and the button can be scrolled to.
     const vv = window.visualViewport;
-    const fit = () => {
-      el.style.setProperty('--vvh', `${vv!.height}px`);
-      el.style.setProperty('--vvt', `${vv!.offsetTop}px`);
-    };
     if (!vv) return;
+    const fit = () => {
+      el.style.setProperty('--vvh', `${vv.height}px`);
+      el.style.setProperty('--vvt', `${vv.offsetTop}px`);
+    };
     fit();
     vv.addEventListener('resize', fit);
     vv.addEventListener('scroll', fit);

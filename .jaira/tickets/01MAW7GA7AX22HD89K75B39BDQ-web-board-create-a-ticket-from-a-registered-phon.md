@@ -1,7 +1,7 @@
 ---
 id: 01MAW7GA7AX22HD89K75B39BDQ
 title: "Web board: create a ticket from a registered phone again"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,13 +21,15 @@ related: []
 follows: 01MATKVYTH23RSCH5EXJRNHVRK
 commits: []
 created-at: 2026-12-27T17:06:52Z
-updated-at: 2026-12-27T18:20:36.001Z
+updated-at: 2026-12-27T18:56:22.001Z
 updated-by: Kinan
-claimed-by: DZQ75T-1331821
-claimed-at: 2026-12-27T17:11:32Z
+claimed-by: DZQ75T-3852667
+claimed-at: 2026-12-27T18:24:32Z
 outcome-what: "POST /api/changes takes kind 'create' beside 'assign' (core/web/phone.go): strict decode, no lane or follows, complete() before the number is used, edit.Create through Source.CreateTicket, the epic afterwards with its failure as epic_error. A change's number is kept 30 days. The board shows Create ticket through --allow-host; the dialog unlocks with Face ID, signs under the number of its kept draft, and keeps what was typed per repository, on the computer too."
 outcome-why: "The web board branch had removed creating a ticket from a registered phone, released in 0.7.3; Kinan decided it comes back before the pull request."
 outcome-resolves: "DoD 1 to 11, each with its proof. 12 (a real phone) is open: unlock, on-screen keyboard, create, see it on both. Checked: concurrency (same number twice, draft of two tabs: last letter wins), error paths (lost answer, failed epic, not queued, ticket not made), unusual input (empty, 100k, umlauts, line breaks, broken draft, full storage), permissions (signature, origin, unknown/lane/follows fields). Deviation: a line break in a title is folded by edit.Create for both pages, not refused."
+review-summary: none
+review-gaps: "visibilitychange line of both phone forms moved into usePhoneAccess, its load no longer exported; the phone e2e fills the form through typeTicket instead of its own copy; the viewport guard in CreateDialog stands before what needs it, two '!' gone. Critique points 1, 2, 3, 5 fixed, 6 documented. Left: the like listener in the two waiting pages (older code, does more than load), the computer's epic as a second request beside the phone's signed one (they differ on purpose), no expiry for a kept draft."
 ---
 
 # Web board: create a ticket from a registered phone again
@@ -100,3 +102,17 @@ outcome-resolves: "DoD 1 to 11, each with its proof. 12 (a real phone) is open: 
 - Go runs in docker: docker run --rm --init -u $(id -u):$(id -g) -v ~:/home/rukawa -e HOME=/home/rukawa/.cache/jaira-go-home -e GOFLAGS=-buildvcs=false -w <this worktree> golang:1.27 go test <packages>. Big runs under: flock ~/.cache/jaira-heavy.lock.
 - **2026-12-27 17:13 · Kinan** — in-progress, deviation from plan step 4: the computer's route does not refuse a line break in a title or a DoD line, edit.Create folds it into one line (edit.CleanLine). Master 0.7.3 refused it in its own tidy(), which this branch no longer has. DoD 9 asks for the computer's rules through the same functions, so the phone folds too and the test compares the folded result; no new refusal was added.
 - **2026-12-27 18:20 · Kinan** — in-progress: beyond the plan, the computer's form keeps a 'sent' flag with its draft: the kept form survives a reload before the answer, and without it a second press there would look harmless (DoD 11). The milestone dialog on a phone keeps 14px fields and stands in the middle: it is not CreateDialog and is not offered from outside.
+- **2026-12-27 18:24 · Kinan** — critique round 1: nothing to send back. Read: the whole commit, core/web/phone.go, core/phone/change.go, the create form with its draft, master's handler and tests (e9eff1e72).
+Checked and let stand:
+- Signature: covers number, kind, every field, board, epic, time and project. Every case of master's change_test.go is still there or covered; the one check that is gone is the refused line break (folded, note of 17:13).
+- Failures: whatever fails after the ticket is made (epic, queue, tags) is in the answer and never frees the number (web_write.go CreateTicket answers a half-made ticket as made).
+- 30 days: one small file per change, all read on each write; fine at the rate a person taps.
+- Two tabs, two phones, a second repository: no case makes a second ticket without a press on a form that says so or was typed anew.
+Small, can wait. Optimize may take them, none breaks the definition of done:
+1. CreateTicketDialog.svelte byPhone, kind 'unclear': the draft gets a new number and the warning is lost on a reload, so a later press makes a second ticket without a word. The computer's form keeps its warning ('sent'). Fix: set draft.sent = true there and drop '!outside' where error is first set.
+2. CreateTicketDialog.svelte: when the epics cannot be read, a kept draft still sends its epic although no epic field is shown and the hint says 'without one'. Fix: name draft.epic in that hint, or empty it for the send.
+3. CreateTicketDialog.svelte made(): 'Set the epic in the ticket' cannot be done on a phone. Fix: add 'on the computer' when outside.
+4. access.svelte.ts: its comment says it reads again when the page comes back, but both callers carry the same visibilitychange line. Fix: put the listener into the hook's onMount and delete both lines.
+5. BoardPage.svelte, empty board from outside: the text offers 'describe an epic on the Epics page', which a phone cannot do.
+6. A kept draft has no end: whoever uses the same browser later reads it, also while the page is locked or after Lock. docs/PHONE.md says it stays in the browser, not that Lock leaves it. One half sentence there.
+- **2026-12-27 18:56 · Kinan** — optimize: all six points of the critique held against the code. 2 is solved by naming the epic, not by emptying it: a changed body under the same number after a lost answer would be read as another text, and the choice was typed by a person. 1: the warning stays with the draft until a ticket is made, a later refusal on a phone does not clear it, because the first ticket may still exist. Tests: both in the existing e2e tests ('a registered phone creates a ticket', 'what was typed into Create ticket survives'); 3 and 5 are wording for the outside page and have no test. Not run: the whole suite, Firefox.

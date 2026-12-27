@@ -50,7 +50,8 @@ Two boards in one git repository show the same tickets, epics and counts, as
   and `jaira web` writes it itself, no cockpit needed; the creator is you, the
   person `jaira web` runs as. Epic and milestone are created on the computer only.
   - What you typed stays in the browser, per repository, until the ticket is
-    created or you empty every field.
+    created or you empty every field. **Lock** does not remove it: whoever uses
+    the same browser later can read it.
   - No answer? Press **Create ticket** again, also after a reload: it is made
     once, and the ticket opens. If you changed the text meanwhile, the page says
     that the ticket is there already, opens it and keeps your text.

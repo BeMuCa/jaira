@@ -2001,8 +2001,8 @@ const newTicket = () => page.getByRole('dialog', { name: 'Create ticket' });
 const ticketButton = () => newTicket().getByRole('button', { name: 'Create ticket' });
 const field = (name: RegExp) => newTicket().getByRole('textbox', { name });
 const FIELDS: [RegExp, string][] = [[/^Title/, 't'], [/^Goal/, 'g'], [/^Context/, 'c'], [/^Done when/, 'd']];
-const typeTicket = async (title: string) => {
-  for (const [name, text] of FIELDS) await field(name).fill(name.source === '^Title' ? title : text);
+const typeTicket = async (title: string, box = field) => {
+  for (const [name, text] of FIELDS) await box(name).fill(name.source === '^Title' ? title : text);
 };
 async function fillTicket(title: string) {
   await page.locator('header').getByRole('button', { name: 'Create ticket' }).click();
@@ -2299,6 +2299,12 @@ test('what was typed into Create ticket survives until it is created or emptied'
     const [k, v] = Object.entries(localStorage).find(([k, v]) => k.startsWith('jaira.new-ticket:') && v)!;
     localStorage.setItem(k, JSON.stringify({ ...JSON.parse(v), epic: 'gone-since' }));
   });
+  // Not read, nobody knows that it is gone: the form names where it goes.
+  await page.route(/\/epics$/, (r) => r.fulfill({ status: 500, json: { error: 'no epics' } }));
+  await open();
+  await newTicket().getByText('The ticket goes into gone-since, as chosen before.').waitFor();
+  await cancel();
+  await page.unrouteAll();
   await open();
   await ticketButton().click();
   await newTicket().waitFor({ state: 'detached' });
@@ -2330,10 +2336,12 @@ test('a registered phone creates a ticket, once, whatever became of the answer',
   const context = await chrome.newContext({ viewport: { width: 390, height: 844 } });
   const carried: string[] = [];
   let lose = false;
+  let unclear = false;
   await context.route('https://board.test/**', async (route) => {
     const asked = route.request();
     const to = new URL(asked.url());
     if (to.pathname.endsWith('/events')) return route.abort();
+    if (unclear && to.pathname.endsWith('/api/changes')) return route.fulfill({ status: 409, json: { error: 'nobody knows how it ended', kind: 'unclear' } });
     const headers = Object.fromEntries(Object.entries(await asked.allHeaders()).filter(([k]) => !k.startsWith(':') && k !== 'accept-encoding'));
     const body = asked.postDataBuffer() ?? undefined;
     carried.push(`${asked.url()} ${body ?? ''}`);
@@ -2378,9 +2386,7 @@ test('a registered phone creates a ticket, once, whatever became of the answer',
     await phone.locator('aside.panel').getByRole('heading', { name: title }).waitFor();
   };
   const named = (title: string) => (JSON.parse(jaira('list', '--json')).tickets as { title: string }[]).filter((x) => x.title === title).length;
-  const fill = async (title: string) => {
-    for (const [name, text] of FIELDS) await box(name).fill(name.source === '^Title' ? title : text);
-  };
+  const fill = (title: string) => typeTicket(title, box);
 
   await open();
   const unlock = dlg.getByRole('button', { name: 'Unlock with Face ID to create' });
@@ -2427,6 +2433,15 @@ test('a registered phone creates a ticket, once, whatever became of the answer',
   await opened('before the edit');
   await reload();
   assert.equal(await box(/^Title/).inputValue(), 'after the edit');
+
+  // Nobody knows how it ended: the next press is a new ticket, so the form
+  // says to look first, after a reload too.
+  unclear = true;
+  await until(() => create.isEnabled(), 'Create stays off');
+  await create.click();
+  await dlg.getByRole('alert').filter({ hasText: 'nobody knows how it ended' }).waitFor();
+  await reload();
+  await dlg.getByRole('alert').filter({ hasText: 'may already exist' }).waitFor();
 });
 
 test('the dialog writes to the repository it was opened in', async (t) => {

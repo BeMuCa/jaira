@@ -23,11 +23,15 @@ export function usePhoneAccess(repo: () => string, project: () => string) {
       unread = message(e);
     }
   }
-  onMount(load);
+  onMount(() => {
+    void load();
+    const back = () => { if (document.visibilityState === 'visible') void load(); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  });
 
   return {
     phone,
-    load,
     get access(): '' | 'worktree' | 'unregistered' | 'locked' | 'open' {
       if (!isRead) return '';
       if (isWorktree()) return 'worktree';

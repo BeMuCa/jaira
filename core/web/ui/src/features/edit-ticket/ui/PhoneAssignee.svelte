@@ -59,8 +59,6 @@
   const error = $derived(refusalOf(repo, ticket.id, 'assignee') || signing.unread);
 </script>
 
-<svelte:document onvisibilitychange={() => { if (document.visibilityState === 'visible') void signing.load(); }} />
-
 <div class="who">
   {#if access === 'open'}
     <form onsubmit={(e) => { e.preventDefault(); void save(); }}>

@@ -42,9 +42,10 @@
 
   let epics = $state<Epic[]>([]);
   let epicsError = $state('');
-  // A computer's send has no number: the person is asked to look.
+  // Sent under no number, or under one nobody knows the end of: the person is
+  // asked to look.
   // svelte-ignore state_referenced_locally
-  let error = $state(!outside && draft.sent ? 'This was sent before and no answer arrived. The ticket may already exist: look on the board before you try again.' : '');
+  let error = $state(draft.sent ? 'This was sent before and no answer arrived. The ticket may already exist: look on the board before you try again.' : '');
   let busy = $state(false);
   let half = $state<{ id: string; text: string } | null>(null);
 
@@ -67,7 +68,7 @@
     dropDraft(repo);
     onmade(t.id);
     const failed = await into();
-    if (failed) half = { id: t.id, text: `${t.handle} is created, but not put into ${epic}: ${failed}. Set the epic in the ticket.` };
+    if (failed) half = { id: t.id, text: `${t.handle} is created, but not put into ${epic}: ${failed}. Set the epic in the ticket${outside ? ' on the computer' : ''}.` };
     else onopen(t.id);
   }
 
@@ -120,7 +121,10 @@
         half = { id: was.id, text: `${was.handle} is there already, with the text as it was then. What you changed is kept in this form.` };
       } else {
         // Nobody knows how it ended: after a look, it is a new one.
-        if (e.kind === 'unclear') draft.id = newId();
+        if (e.kind === 'unclear') {
+          draft.id = newId();
+          draft.sent = true;
+        }
         error = e.message;
       }
       return;
@@ -140,8 +144,6 @@
     }
   }
 </script>
-
-<svelte:document onvisibilitychange={() => { if (document.visibilityState === 'visible') void signing?.load(); }} />
 
 <CreateDialog
   title="Create ticket" {busy} ready={access === 'open' && lacks.length === 0} error={error || signing?.unread || ''} missing={hasFields ? lacks.join(', ') : ''}
@@ -180,7 +182,7 @@
         </select>
       </label>
     {:else if epicsError}
-      <p class="hint">The epics could not be read: {epicsError}. The ticket can be created without one.</p>
+      <p class="hint">The epics could not be read: {epicsError}. {draft.epic ? `The ticket goes into ${draft.epic}, as chosen before.` : 'The ticket can be created without one.'}</p>
     {/if}
   {/if}
 </CreateDialog>

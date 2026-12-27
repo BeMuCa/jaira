@@ -7,6 +7,7 @@
   import { Board } from '@/widgets/board';
   import { canDrag, draggable, endDrag, move, openPicker, overlay, prune } from '@/features/move-ticket';
   import { FilterChips } from '@/features/filter-board';
+  import { isLocalHost } from '@/shared/lib/host';
   import { boardKey, closesPanel } from '@/shared/lib/keys';
   import Hollow from '@/shared/ui/Hollow.svelte';
 
@@ -119,7 +120,7 @@
 {/if}
 {#snippet blank()}
   <Hollow title="No tickets on this board yet" action="Create ticket" primary onact={onnew}>
-    Write the first one here, or describe an epic on the Epics page and an agent writes the tickets from it.
+    Write the first one here{isLocalHost() ? ', or describe an epic on the Epics page and an agent writes the tickets from it' : ''}.
   </Hollow>
 {/snippet}
 {#snippet nomatch()}
