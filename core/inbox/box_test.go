@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -2067,5 +2068,80 @@ func TestAPushTheServerRefusesIsNoRace(t *testing.T) {
 	fetch(t, zed)
 	if _, err := zed.PublishKey(); !errors.Is(err, gitref.ErrRefused) {
 		t.Errorf("the key says %v", err)
+	}
+}
+
+// Whatever somebody writes into the people list, a key counts for a name only when
+// the inbox said so or a person confirmed it, and beside a confirmed key no other.
+func TestNoSeriesOfEditsMakesAKeyCountUnsaid(t *testing.T) {
+	_, _, grace := pair(t)
+	names := []string{"bob", "mallory", "carol"}
+	var keys []Key
+	for range names {
+		m, err := ensureMachine(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys = append(keys, m.key())
+	}
+	for seed := range uint64(300) {
+		rnd := rand.New(rand.NewPCG(seed, 1))
+		grace.Dir = t.TempDir()
+		confirmed, log := map[string]string{}, ""
+		for range 8 {
+			l := &people.List{}
+			order := rnd.Perm(len(names))
+			for len(order) > 0 {
+				n := 1 + rnd.IntN(len(order))
+				p := people.Person{Name: names[order[0]]}
+				for _, i := range order[1:n] {
+					p.Aliases = append(p.Aliases, names[i])
+				}
+				for _, k := range keys {
+					if rnd.IntN(3) == 0 {
+						p.Keys = append(p.Keys, k.Word)
+					}
+				}
+				l.People, order = append(l.People, p), order[n:]
+				if rnd.IntN(4) == 0 {
+					break // the others are off the list
+				}
+			}
+			log += fmt.Sprintf("%+v\n", l.People)
+			r, err := grace.roster(l)
+			if err != nil {
+				t.Fatal(err)
+			}
+			st, err := Load(grace.Dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range l.People {
+				good, fresh := r.keys(p.Name)
+				for _, k := range good {
+					if want := confirmed[p.Name]; want != "" {
+						if want != k.Word {
+							t.Fatalf("seed %d: %s counts for %s beside the confirmed key\n%s", seed, k.Fingerprint(), p.Name, log)
+						}
+					} else if !slices.ContainsFunc(st.Entries, func(e Entry) bool {
+						return e.Kind == FirstKey && (e.From == p.Name || e.From == "" && strings.Contains(e.Text, p.Name+" (")) && strings.Contains(e.Text, k.Fingerprint())
+					}) {
+						t.Fatalf("seed %d: %s counts for %s and nobody was told\n%s", seed, k.Fingerprint(), p.Name, log)
+					}
+				}
+				if len(good) == 0 && len(fresh) > 0 && confirmed[p.Name] == "" && rnd.IntN(2) == 0 {
+					if err := grace.withKnown(func(k *known) error {
+						if !k.keyed(lower(p.Name)) {
+							k.confirm(p.Name, fresh[0])
+							confirmed[p.Name] = fresh[0].Word
+							log += "confirmed " + fresh[0].Fingerprint() + " for " + p.Name + "\n"
+						}
+						return nil
+					}); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+		}
 	}
 }

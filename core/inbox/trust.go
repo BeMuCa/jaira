@@ -23,7 +23,8 @@ const KnownKeysFile = "known-keys.json"
 // known is that record: for each name, the words of the keys that count for it,
 // none for a name that was on the people list without a key. A word after beside is
 // of a key on whose line the name was only an alias: no other key counts for that
-// name unasked, and this one does not either once the name has its own line.
+// name unasked, and this one does not either once the name has its own line. It
+// says nothing any more once the name has a key.
 // Whoever may push can edit the people list, so what a line says about who is who
 // proves nothing. A name keeps the keys it was first seen with, and gets another
 // only when a person confirms it or a key that counts has signed it.
@@ -78,15 +79,22 @@ func (k *known) accept(p *people.Person, key Key) {
 		case hidden(n):
 		case i == 0:
 			k.confirm(n, key)
-		case !k.has(n, key):
+		case !k.keyed(n) && !k.has(n, key):
 			k.keys[n] = append(k.keys[n], beside+key.Word)
 		}
 	}
 }
 
-// has says whether key is one of the name's, or the name stood beside it.
+// keyed says whether the name has a key.
+func (k *known) keyed(name string) bool {
+	return slices.ContainsFunc(k.keys[name], func(w string) bool { return bare(w) == w })
+}
+
+// has says whether key is one of the name's, or the name has none and stood beside
+// this one.
 func (k *known) has(name string, key Key) bool {
-	return slices.ContainsFunc(k.keys[name], func(w string) bool { return bare(w) == key.Word })
+	return slices.Contains(k.keys[name], key.Word) ||
+		!k.keyed(name) && slices.Contains(k.keys[name], beside+key.Word)
 }
 
 // hidden says whether a name has more in it than letters, digits, ASCII signs and
@@ -236,6 +244,9 @@ func (k *known) confirmOwn(p *people.Person, key Key) {
 	k.addMine(key)
 	for _, n := range namesOf(p) {
 		if !hidden(n) && !slices.ContainsFunc(k.keys[n], func(w string) bool { return !k.isOwn(bare(w)) }) {
+			for i, w := range k.keys[n] {
+				k.keys[n][i] = bare(w) // the others count for it as before
+			}
 			k.confirm(n, key)
 		}
 	}
@@ -306,10 +317,11 @@ func (b *Box) roster(l *people.List) (*roster, error) {
 			p := &l.People[i]
 			mine := b.isMine(l, p.Name)
 			n := lower(p.Name)
-			before, listed := k.keys[n]
+			_, listed := k.keys[n]
+			keyed := k.keyed(n)
 			one := firstKeys{name: p.Name, listed: listed, of: k.owner(p)}
 			good, fresh := k.keysOf(p, mine)
-			if one.keys = good; !mine && len(good) > 0 && !slices.ContainsFunc(before, func(w string) bool { return bare(w) == w }) {
+			if one.keys = good; !mine && len(good) > 0 && !keyed {
 				met = append(met, one)
 			}
 			for _, name := range namesOf(p) {
@@ -330,7 +342,7 @@ func (b *Box) roster(l *people.List) (*roster, error) {
 // owner is the first name on p's line that has a key of its own.
 func (k *known) owner(p *people.Person) string {
 	for _, n := range append([]string{p.Name}, p.Aliases...) {
-		if slices.ContainsFunc(k.keys[lower(n)], func(w string) bool { return bare(w) == w }) {
+		if k.keyed(lower(n)) {
 			return n
 		}
 	}
