@@ -1,7 +1,7 @@
 ---
 id: 01MAVJYC3F2KDMMJYD5MBKHK32
 title: "Die Eingabezeile im Chat steht unter der Unterhaltung, nicht unter der Personenliste"
-status: review
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-27T23:33:51Z
+updated-at: 2026-12-27T23:34:33Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
@@ -30,9 +30,9 @@ executed-by: opus-5-6
 review-gaps: |-
   note: edge: fix-now: after scrolling up in a tall message, esc back to the people keeps the scroll position; the newest message then shows from its middle or start, not its end, also one that arrives later (keyComms esc and renderChat, internal/tui/inbox.go:410 and 1356; ran). Fix: set chatUp to 0 on that esc, with a test
   note: limit: in a tall message only the way up is marked; no line says that more follows below
-blocked-reason: bug hunt findings
-round: 2
-back-from: testing
+blocked-reason: "review: small edges to fix now"
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
 test-verdict: "pass: go test ./internal/tui ./core/inbox ./core/release, internal/cli -run Inbox|Msg|Message, the two board-wide checks; by hand in tmux at 150 and 60 columns. whole suite: not run"
