@@ -1,7 +1,7 @@
 ---
 id: 01MAS4JM1N0HVYHB4WJKSA3BER
 title: "jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref"
-status: critique
+status: done
 ready: true
 creator: Sascha
 goal: "Ueber jaira kann man sich schreiben, ohne dass Fremde mitlesen, ohne dass jemand sich als ein anderer ausgibt und ohne dass die Refs wachsen."
@@ -23,42 +23,78 @@ related:
   - 01M8MATD6TCN6MSZ6GS4ZQS9X7
   - 01MAS4E8694595N3DHNJAHVD53
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
-commits: []
+commits:
+  - 87a985e51a30eb5ddd015be3a1be5dfb822de3c7
+  - 7c1e3716eb2bfd8cdc487084afc22a70a067f366
+  - f8afdfb0af865e1f810289377f851297fc978b84
+  - cd63f8bff3c3677f03b8e7d4a56bb980380996ff
+  - 8ab7ad94e75291e86777ccb671baab5d650d1c15
+  - b81fb047f258d51502d6f29f20ed6c8f2be1e256
+  - 8da8abcddc62886a4db144342b11ec1fdd0a61c8
+  - 04608c9af071200e81a37e7a4cbedd48a2c87c7e
+  - 674f514f4726137d6803341db1362037144afe43
+  - 86505a57749e5d522861fb994ca64693d46e5860
+  - 4f5ac50b1842565ba48eb09332d6adc0fc381fa3
+  - 80accf42506c1eaf072488f792b08739832dfbd2
+  - 943281b1f8b3a0a39a59c86ebe1179675e050f28
+  - 738168bf60a01f49e0a1ef6a943b9fcea76493b0
+  - d070712111c4cbbaaf08479f10c8756484f054d1
+  - 3abb531745fe1cac49c56dde060287811c01406d
+  - e23391446a500ebcbaf8170dc0d6bed0e007e04d
+  - a4a725b19d32410759c92c4076bc63ce14676630
+  - 534d25b1931270470fb91267252557273c360c2e
+  - c979004cef544a1995491a1731b888a34a0d51ab
+  - 656734951bd2e78198472ea38eb2c690af4e490a
+  - 8d285b27fbc7e3a2c14afc732b9f696b7d6183dd
+  - 4b38f27ce9a041dd17acfe54650a11b729b13627
+  - 596b949bd4d20565b3a495313efbbc49abdc0e11
+  - c7f60adcfb4c8030b93bb94cde9fd76c44312f04
+  - 617337ed2cb1eb3603174642a75dda3feb1aaa69
+  - f46dea243ae1379dc25df04a639b554bdaa4cd59
+  - 9f4b1b20f535fc4fc02ef35eaf77cabdad6c0be6
+  - 4450922030b2ab61d18f649b6aa91345b233a0cf
+  - f4f973e60851023181eaffa548e41de10dd1a8e1
+  - 5eead751e825d45c0e3c52db616722b58066f804
+  - d848ae715f61cb892b20c31a72060bc7106a5083
+  - c35615c74588179b2e9b54fe206ae328b2372933
+  - b0bd69924ca14286b017edaa7c4ad8cf1ad12ec7
+  - 5cd6231cb4441d6ce6a97b19921c7dc9d37cf324
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-27T11:27:58Z
+updated-at: 2026-12-27T12:00:49Z
 assignee: "Sascha"
 updated-by: Sascha
-claimed-by: NVV6MG-1071731
-claimed-at: 2026-12-27T10:10:43Z
+claimed-by: NVV6MG-2225028
+claimed-at: 2026-12-27T11:47:26Z
 question: ""
 outcome-what: "jaira-Nachrichten werden mit age fuer die bestaetigten Rechner beider Seiten verschluesselt und mit ed25519 unterschrieben. Neu: Schluessel je Rechner, 'jaira people trust', 'jaira messages' (lokale Kopie), --kind/--about/--lang, Grenzen und Passwort-Pruefung. Schluessel und Kopie liegen in ~/.jaira/private, das git nie mitnimmt. Der Inbox-Ref hat keine Historie; Gelesenes geht nach 7, alles nach 28 Tagen, auch Klartext von 0.7.2 und 0.7.3. Jeder erste Schluessel wird einmal gemeldet; auf der eigenen Zeile zaehlt nur, was dieser Rechner ist oder bestaetigt hat. Mit 0.7.3 zusammengefuehrt."
 outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Repo liest, und blieben fuer immer. age beweist den Absender nicht, darum die eigene Unterschrift."
 outcome-resolves: "DoD 1-11 und 13-15 mit Tests belegt (siehe proof). Offen fuer Menschen: DoD 12, in Comms (Taste i) senden und empfangen, Meldung ueber neuen Schluessel und Zeile beim ersten Start ansehen."
 executed-by: opus-5-6 medium
-review-summary: "core/gitrepo/branchticket.go BranchTicket splits the branch name itself; core/gitrepo/branchdiff.go BranchSegments does that already - call it. The rest of the change since d848ae715 stands: one rule for every name, no second path."
+review-summary: "Full review at 5cd6231cb. jaira msg and the chat in Comms now encrypt every message with age for the confirmed computers of both sides and sign it with ed25519. Each computer makes its key once, keeps the secret half in ~/.jaira/private (0600, ignored by git) and puts the public half on the shared people list. The first key seen for a name counts and is told in the inbox; a later one waits for 'jaira people trust', unless a key that counts has signed it. A line with one more name, or with a name whose characters may not show, no longer hands messages on unsaid: that closes the blocker of the last review. Forged, unproven and unopened messages are listed without their text. The inbox ref has no history; a message leaves it 7 days after it was acknowledged, any after 28 days. A copy stays on the computer and is read with 'jaira messages'. Passwords, tokens, long texts and a full inbox are refused."
 round: 25
 back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: |-
-  blocker: DoD 14, 16 and 11 - core/inbox/trust.go accept (skips hidden names), doubtful (tests hidden only for the shown name) and roster (drops names without a key from the first_key entry): a key counts for an alias with a sign hidden() rejects, and nobody is told. hidden() rejects ordinary names too, such as "Sean O’Brien" (typographic apostrophe) or a name with an emoji. Reproduced: grace knows Sean O’Brien without a key, or with one she has not confirmed (send refused); mallory drops that line and takes the name as an alias; grace fetches, 0 new inbox entries, a send to Sean O’Brien succeeds and mallory reads it. The same story with "bob" gives a first_key entry. Close the class: no name may lead to a key that is not recorded for that very name, or it must be told; the model test needs such a name, today modelNames has none
-  note: edge: core/inbox/limits.go secrets, last rule but one: an ordinary sentence is refused as a secret with no way around it, e.g. "Token: please rotate it" or "Passwort: vergessen, bitte neu setzen"; class: after a colon any word of 6 characters is enough; needs a rule for what a value is
-  note: edge: core/inbox/trust.go Confirm: an alias with a zero-width character that has keys of its own is named in the answer, but typing it as shown is refused with "no person of that name"; class: the search by shown name looks at Person.Name only, not at aliases; it fails closed, the raw name from --json works
-  note: edge: core/gitrepo/branchticket.go BranchTicket splits the branch name with its own code, though BranchSegments (core/gitrepo/branchdiff.go:7) in the same package does exactly that and master used it there; fix: call BranchSegments(branch)
+  note: edge: core/people/people.go:514 join: the taken-over line is dropped by its name, not by its place, so after a hand edit that left two lines of one name both go; example: "bob: <key>" and "bob: b@x, robert", then 'people alias ada bob' loses b@x and robert (scratch test); fix: delete by place, as merge does; the old list is still in the history of the people ref
+  note: edge: core/inbox/box.go:115 Send: when the recipient's name stands on the user's own line (a wrong or hostile edit of the list), the message is encrypted only to the user, lands in their own inbox and is reported as "Sent to ada" (scratch test); nobody else reads it; needs a rule: say that the name means yourself
+  note: edge: core/inbox/limits.go:98 secrets: an ordinary sentence is refused as a secret with no way around it, e.g. "Token: please rotate it" or "Passwort: vergessen, bitte neu setzen"; class: after a colon any word of 6 characters is enough; needs a rule for what a value is
+  note: edge: core/inbox/trust.go:572 Confirm: a name with an odd character that Clean leaves in (an accent written apart, a no-break space, a variation selector) cannot be confirmed by typing it, only by copying it from the answer; until then nothing is encrypted to that line; class: the typed and the listed name are compared without normalising
   note: limit: core/inbox/limits.go: a password in a sentence without a colon or "is" ("password hunter22") is not recognised; the check is a heuristic
-  note: elsewhere: core/inbox/inbox_test.go:342 TestMarkReadBesideARecordLosesNothing fails under load with a lock timeout, on master too by the notes; alone 3 of 3 green
-test-verdict: "pass: auf d848ae715 gruen: core/inbox ganz, release, wintrap, cli-Auswahl, tui-Auswahl, role, vet; people und refsync-Auswahl zuletzt auf dem Stand vor 5eead751e, refsync ganz auf f46dea243. Modelltest: Tiefe 4 mit 247112 Schritten und 520000 zufaellige Schritte gruen, mit trust.go von 9f4b1b20f, 445092203 und f4f973e60 rot. Ein unbenannter Fehlschlag von core/inbox in 1 von 5 Laeufen des Jaegers, nicht wiederholbar. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
-hunt-verdict: "pass: trust.go zweimal ganz gelesen; letzter Lauf 1 change, eine Kante ohne Blocker (Alias mit unsichtbarem Zeichen), bleibt Notiz nach Regel des Teamleads"
-review-verdict: "send-back: DoD 14, 16 and 11 - a key counts unsaid for an alias with a typographic apostrophe, an emoji or a hidden character; whoever may push reads the messages to that person"
-review-round: 23
+  note: limit: core/inbox/trust.go: a name in look-alike letters of another script is a new person; only the entry about the first key tells (ADR 0080)
+test-verdict: "pass at 5cd6231cb: green core/inbox, people, release, gitrepo, gitref, refsync, internal/wintrap, role TestEveryInstalledFileIsAShippedVersion, selections of internal/cli and internal/tui, go vet. Real binary, three computers: message arrives; an alias with ’ is told in the inbox; an alias with U+200B holds the line back (exit 3) until it is confirmed, then the message arrives. Whole suite: not run yet. DoD 12 is left for the person."
+hunt-verdict: "pass: 1 finding at 5cd6231cb, no blocker, kept as a note (a name with accents written apart or a no-break space has to be copied, not typed, to confirm it; it fails closed)"
+review-verdict: "accept: no blocker; the blocker of the last review is closed and checked with a test of its own, DoD 1-11 and 13-16 hold, DoD 12 is the person's; four edges and two limits as notes"
+review-round: 25
 review-verdict-gaps: |-
-  blocker: DoD 14, 16 and 11 - core/inbox/trust.go accept (skips hidden names), doubtful (tests hidden only for the shown name) and roster (drops names without a key from the first_key entry): a key counts for an alias with a sign hidden() rejects, and nobody is told. hidden() rejects ordinary names too, such as "Sean O’Brien" (typographic apostrophe) or a name with an emoji. Reproduced: grace knows Sean O’Brien without a key, or with one she has not confirmed (send refused); mallory drops that line and takes the name as an alias; grace fetches, 0 new inbox entries, a send to Sean O’Brien succeeds and mallory reads it. The same story with "bob" gives a first_key entry. Close the class: no name may lead to a key that is not recorded for that very name, or it must be told; the model test needs such a name, today modelNames has none
-  note: edge: core/inbox/limits.go secrets, last rule but one: an ordinary sentence is refused as a secret with no way around it, e.g. "Token: please rotate it" or "Passwort: vergessen, bitte neu setzen"; class: after a colon any word of 6 characters is enough; needs a rule for what a value is
-  note: edge: core/inbox/trust.go Confirm: an alias with a zero-width character that has keys of its own is named in the answer, but typing it as shown is refused with "no person of that name"; class: the search by shown name looks at Person.Name only, not at aliases; it fails closed, the raw name from --json works
-  note: edge: core/gitrepo/branchticket.go BranchTicket splits the branch name with its own code, though BranchSegments (core/gitrepo/branchdiff.go:7) in the same package does exactly that and master used it there; fix: call BranchSegments(branch)
+  note: edge: core/people/people.go:514 join: the taken-over line is dropped by its name, not by its place, so after a hand edit that left two lines of one name both go; example: "bob: <key>" and "bob: b@x, robert", then 'people alias ada bob' loses b@x and robert (scratch test); fix: delete by place, as merge does; the old list is still in the history of the people ref
+  note: edge: core/inbox/box.go:115 Send: when the recipient's name stands on the user's own line (a wrong or hostile edit of the list), the message is encrypted only to the user, lands in their own inbox and is reported as "Sent to ada" (scratch test); nobody else reads it; needs a rule: say that the name means yourself
+  note: edge: core/inbox/limits.go:98 secrets: an ordinary sentence is refused as a secret with no way around it, e.g. "Token: please rotate it" or "Passwort: vergessen, bitte neu setzen"; class: after a colon any word of 6 characters is enough; needs a rule for what a value is
+  note: edge: core/inbox/trust.go:572 Confirm: a name with an odd character that Clean leaves in (an accent written apart, a no-break space, a variation selector) cannot be confirmed by typing it, only by copying it from the answer; until then nothing is encrypted to that line; class: the typed and the listed name are compared without normalising
   note: limit: core/inbox/limits.go: a password in a sentence without a colon or "is" ("password hunter22") is not recognised; the check is a heuristic
-  note: elsewhere: core/inbox/inbox_test.go:342 TestMarkReadBesideARecordLosesNothing fails under load with a lock timeout, on master too by the notes; alone 3 of 3 green
-review-check: "1. cd ~/projects/.worktrees/jaira-sa3ber && go run ./cmd/jaira  2. Beim ersten Start mit diesem Stand steht unten einmal eine Zeile, dass der Schluessel dieses Rechners jetzt auf der Personenliste steht; beim zweiten Start nicht mehr  3. Ein Kollege startet denselben Stand auf seinem Rechner; danach im Terminal in diesem Ordner: go run ./cmd/jaira msg <Kollege> \"Kommt das an?\" - es meldet Sent to <Kollege>, und bei ihm steht die Nachricht unter Taste i  4. Der Kollege antwortet; Taste i, dann C: das Gespraech zeigt beide Nachrichten, enter enter oeffnet die Eingabezeile, enter sendet und es steht \"sent\" da  5. Der Kollege startet jaira auf einem zweiten Rechner: unter Taste i steht \"new key, not confirmed\" mit einem Fingerabdruck und dem Befehl jaira people trust  6. Den Befehl ausfuehren: es meldet, dass der Schluessel jetzt zaehlt, und die Zeile verschwindet nach dem naechsten Fetch"
+  note: limit: core/inbox/trust.go: a name in look-alike letters of another script is a new person; only the entry about the first key tells (ADR 0080)
+review-check: "1. cd ~/projects/.worktrees/jaira-sa3ber && go run ./cmd/jaira  2. On the first start with this build, wait for the fetch: the footer says once that this computer's message key is on the people list; on the second start it does not  3. A colleague starts the same build on their computer; then run here: go run ./cmd/jaira msg <colleague> \"Kommt das an?\" - it prints Sent to <colleague>, and they see the message under the key i  4. The colleague answers; press i, then C: the chat shows both messages; enter, enter opens the input line, and after typing and enter it says sent  5. The colleague starts jaira on a second computer that has its own home: under i you see 'new key, not confirmed' with a fingerprint and a jaira people trust command  6. Run that command as go run ./cmd/jaira people trust ...: it says the key counts now, and the row is gone after the next fetch"
+given-back: 0 before round 25
 ---
 
 # jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref
@@ -87,7 +123,8 @@ review-check: "1. cd ~/projects/.worktrees/jaira-sa3ber && go run ./cmd/jaira  2
   proof: core/refsync/refsync.go PublishKey, internal/tui/refs.go fetchRefs, internal/cli/inbox.go; TestTheKeyIsPublishedOnceWhereRefsAreShared, TestAKeyThatCouldNotBePublishedOfflineIsTriedAgain
 - [x] An einen neuen, unbestaetigten Schluessel einer bekannten Person wird nicht verschluesselt, bis 'jaira people trust' ihn bestaetigt; ein neuer Schluessel, den ein schon bestaetigter Schluessel derselben Person unterschrieben hat, braucht keine Bestaetigung; Test (decision Teamlead 2026-12-26)
   proof: core/inbox/trust.go counts/keysOf/isOwn/Confirm; TestNoShortStoryMakesAStrangerRead, TestNoEditOfNamesMakesAKeyCount, TestConfirmingAKeySaysNothingAboutOtherNames, TestANewKeyOfAKnownPersonWaitsForConfirmation, TestAKeySignedByAKnownKeyNeedsNoConfirmation, TestANameShownLikeAnotherWaitsForConfirmation, TestAnAliasWithHiddenCharactersWaits, TestAForeignKeyOnTheOwnLineWaits, TestEveryComputerOfTheUserIsConfirmedOnce, TestAPushedNameIsNoRecordOfTheUsersComputers
-- [ ] seen by a person: in Comms (Taste i) eine Nachricht an einen Kollegen schicken und empfangen; Meldung ueber einen neuen Schluessel und die Zeile beim ersten Start ansehen
+- [-] seen by a person: in Comms (Taste i) eine Nachricht an einen Kollegen schicken und empfangen; Meldung ueber einen neuen Schluessel und die Zeile beim ersten Start ansehen
+  proof: nicht von einer Person angesehen; Alex hat die Abnahme am 2026-12-26 dem Teamlead uebertragen ('можешь все принять')
 - [x] Neben jaira 0.7.2 (jaira msg im Klartext) geht nichts verloren und nichts stuerzt ab, in beide Richtungen, auch bei ersetztem oder geloeschtem Inbox-Ref; Release-Notiz mit '- !'; Test (decision Teamlead 2026-12-26)
   proof: TestAPlainMessageOfAnOldJairaIsKeptAsUnproven, TestALineThatIsNotSealedLeavesTheRefLikeAnyOther, TestTheCopyTakesABoundedAmountOfUnprovenText, TestAnOldJairaIsToldToUpdate, core/release/notes/SA3BER.md; dazu von Hand mit dem 0.7.2-Binary (Notiz)
 - [x] Jede neue Person auf der Liste wird im Posteingang einmal gemeldet, bevor man ihr vertraut wie einer bekannten; Test, auch mit einem Namen, der wie ein bekannter aussieht (decision Teamlead 2026-12-27)
@@ -455,3 +492,17 @@ Ursache: gespeichert wird je Nachricht, gelesen je Repository. Mein Rat zu Weg 1
 - **2026-12-27 11:20 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-27 11:21 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-27 11:27 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 11:28 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 11:28 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 11:28 · Sascha** — Fuer den Hunt: gejagt wird nur das Delta seit d848ae715 (c35615c74, der Merge mit upstream/master in core/ und internal/, und der letzte Commit). Zur frueher gemeldeten aelteren Luecke keine weiteren Einzelheiten aufschreiben.
+- **2026-12-27 11:28 · Sascha** — waiting: hunt agent and core/refsync tests since 11:28
+- **2026-12-27 11:36 · Sascha** — bughunt: change: core/inbox/trust.go:572 - class: a name that hidden() holds back, but whose odd character Clean() leaves in (Clean takes out only Cf and control characters), cannot be confirmed by typing it as it is shown: accents written apart as macOS does, a no-break space, a variation selector, a Hangul filler; since c35615c74 such a name holds the whole line back as an alias too, so the way out matters more. Example: eve's line has the alias "Ju\u0308rgen"; 'trust eve <fp>' answers that the name Jürgen is still open, 'trust Jürgen <fp>' typed on a keyboard (U+00FC) answers "no person of that name", and jaira msg eve stays refused. Same with "Simon\u00a0B" typed with a space and "simon\ufe0f" typed simon; only U+200B works, and TestAnAliasWithHiddenCharactersWaits hides it because it types Clean(alias), odd character included. Same pattern for the shown name (older than c35615c74, also this ticket). Not a blocker: it fails closed, and copying the name out of the answer works; ran: scratch test in core/inbox, Confirm(typed name) and Send for 5 names, as alias and as shown name (error for 4 of 5)
+- **2026-12-27 11:37 · Sascha** — hunt report: 1 finding, 1 change (not a blocker), as a note here | nothing read whole; read as a diff since d848ae715: core/inbox (trust.go whole), core/gitrepo/branchticket.go, internal/cli/people.go, and what the merge brought into core/gitref, core/refsync, core/ticket/store.go; go test -race passes in core/inbox, people, refsync, gitref, gitrepo | not checked: README.md, go.mod, go.sum and the test files no earlier round lists were not read whole; Windows and macOS not run; the hunt was not fully blind: the ticket's goal, context and first done-when lines were printed to me by mistake before the hunt began
+- **2026-12-27 11:37 · Sascha** — bughunt: done at 5cd6231cb - 1 findings (1 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/gitref/gitref.go core/gitrepo/branchticket.go core/identity/identity.go core/inbox/ages.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/private.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/people/store.go core/refsync/refsync.go core/refsync/send.go core/release/notes/SA3BER.md core/ticket/store.go docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/cli/people.go internal/cli/queue.go internal/cli/root.go internal/cli/tickets.go internal/cli/web_write.go internal/tui/inbox.go internal/tui/model.go internal/tui/refs.go internal/tui/view.go core/inbox/trustmodel_test.go docs/COMMANDS.md
+- **2026-12-27 11:38 · Sascha** — testing: der Hunt-Fund (trust.go:572, ein Name wie Ju+Akzent oder mit geschuetztem Leerzeichen laesst sich getippt nicht bestaetigen, kopiert aus der Antwort schon) bleibt eine Notiz: kein Blocker, es wird nichts gesendet (Regel des Teamleads: Kanten ohne Blocker bleiben Notizen).
+- **2026-12-27 11:38 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 11:38 · Sascha** — waiting: review (fresh agent) since 11:38
+- **2026-12-27 11:47 · Sascha** — review: checked on 5cd6231cb: go vet clean; green: core/inbox, people, gitrepo, identity, gitref, refsync, internal/wintrap, role TestEveryInstalledFileIsAShippedVersion, internal/cli (Msg|Message|Inbox|People|Name|OldJaira|Plain|Follow|Queue|Trust), internal/tui (chat, comms, inbox, refs, footer, status, flash, people). The model test is red with trust.go of 9f4b1b20f, 445092203, f4f973e60 and d848ae715. Names with a typographic apostrophe, an emoji, a zero-width sign, a loose accent and a no-break space, moved onto a stranger's line: send refused or told each time. The whole suite was not run (tests: affected). Merges with upstream/master without conflict.
+- **2026-12-27 11:47 · Sascha** — review: done at 5cd6231cb
+- **2026-12-27 11:47 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-27 12:00 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
