@@ -129,15 +129,16 @@ exec "` + filepath.Join(strings.SplitN(path, string(os.PathListSeparator), 2)[0]
 	if err != nil {
 		t.Fatal(err)
 	}
-	// After each look watch sleeps JAIRA_WATCH_EVERY, which is 0 here; there it
-	// stands still when the test wants to kill it.
+	// After each look watch sleeps JAIRA_WATCH_EVERY, 77 here, which this makes
+	// no pause at all; there it stands still when the test wants to kill it.
 	r.write(t, "bin/sleep", `#!/usr/bin/env bash
-if [ "$1" = 0 ]; then
+if [ "$1" = 77 ]; then
+  echo "$PPID" > "$RIG/watcher"
   # Park is read before the look is counted: who counts and then asks to park
   # always gets one more look.
   [ ! -e "$RIG/park" ] || set -- 600
   echo look >> "$RIG/looks"
-  [ "$1" != 0 ] || exit 0
+  [ "$1" != 77 ] || exit 0
   : > "$RIG/parked"
 fi
 exec "`+sleep+`" "$@"
@@ -181,7 +182,7 @@ esac
 	}
 
 	r.env = append(os.Environ(), "RIG="+tmp, "JAIRA_HOME="+filepath.Join(tmp, "jaira-home"),
-		"JAIRA_NO_FETCH=1", "JAIRA_NO_SNAPSHOT=1", "JAIRA_NO_UPDATE_CHECK=1", "JAIRA_WATCH_EVERY=0",
+		"JAIRA_NO_FETCH=1", "JAIRA_NO_SNAPSHOT=1", "JAIRA_NO_UPDATE_CHECK=1", "JAIRA_WATCH_EVERY=77",
 		"WSL_DISTRO_NAME=", "HERDR_ENV=", "HERDR_BIN_PATH=", "HC_TERMINAL_ID=t3", "HC_BIN=", "JAIRA_BRANCH_PREFIX=",
 		"CLAUDE_CONFIG_DIR=", "HERDR_PANE_ID=", "TMPDIR="+tmp,
 		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com",
@@ -721,7 +722,8 @@ func (r *serverRig) quiet(t *testing.T) {
 func (r *serverRig) watchUntil(t *testing.T, enough func() bool, args ...string) (string, bool) {
 	t.Helper()
 	cmd := r.cmd("server.sh", append([]string{"watch"}, args...)...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	group := leash(t)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pgid: group}
 	var out strings.Builder
 	cmd.Stdout, cmd.Stderr = &out, &out
 	if err := cmd.Start(); err != nil {
@@ -749,9 +751,81 @@ func (r *serverRig) watchUntil(t *testing.T, enough func() bool, args ...string)
 				continue
 			}
 		}
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		_ = syscall.Kill(-group, syscall.SIGKILL)
 		<-done
 		return out.String(), false
+	}
+}
+
+// TestServerWatchHelper is the test process TestServerWatchEndsWithItsTest ends.
+func TestServerWatchHelper(t *testing.T) {
+	here := os.Getenv("JAIRA_TEST_WATCH_IN")
+	if here == "" {
+		t.Skip("only as the process another test ends")
+	}
+	r := &serverRig{bash: "bash", tmp: os.Getenv("RIG"), here: here, env: os.Environ()}
+	r.scripts = filepath.Join(r.tmp, "skills", "jaira-dispatcher", "scripts")
+	r.watchFor(t)
+}
+
+// A watch ends with the test process that started it, also when that is killed
+// or runs into go test's time limit, which is a SIGQUIT.
+func TestServerWatchEndsWithItsTest(t *testing.T) {
+	t.Parallel()
+	for _, sig := range []syscall.Signal{syscall.SIGKILL, syscall.SIGQUIT} {
+		t.Run(sig.String(), func(t *testing.T) {
+			t.Parallel()
+			r := newServerRig(t)
+			if out, rc := r.start(t, "AB12CD"); rc != 0 {
+				t.Fatal(out)
+			}
+			test := exec.Command(os.Args[0], "-test.run=^TestServerWatchHelper$")
+			test.Env = append(r.env, "JAIRA_TEST_WATCH_IN="+r.here)
+			if err := test.Start(); err != nil {
+				t.Fatal(err)
+			}
+			wait := func(what string, ok func() bool) {
+				t.Helper()
+				for end := time.Now().Add(watchLimit / 3); !ok(); time.Sleep(20 * time.Millisecond) {
+					if time.Now().After(end) {
+						_ = test.Process.Kill()
+						t.Fatal(what)
+					}
+				}
+			}
+			wait("watch never looked", func() bool { return r.looks() > 0 })
+			var watch int
+			if _, err := fmt.Sscan(r.read("watcher"), &watch); err != nil {
+				t.Fatal(err)
+			}
+			// Whatever happens here, this test leaves none behind itself.
+			t.Cleanup(func() { _ = syscall.Kill(watch, syscall.SIGKILL) })
+			if err := syscall.Kill(watch, 0); err != nil {
+				t.Fatalf("watch does not run: %v", err)
+			}
+			_ = test.Process.Signal(sig)
+			_ = test.Wait()
+			wait("watch outlived its test", func() bool { return syscall.Kill(watch, 0) != nil })
+		})
+	}
+}
+
+// Without a pause between two looks, watch would keep a processor busy.
+func TestServerWatchAlwaysPauses(t *testing.T) {
+	t.Parallel()
+	r := newServerRig(t)
+	if out, rc := r.start(t, "AB12CD"); rc != 0 {
+		t.Fatal(out)
+	}
+	// A sleep that fails ends watch.
+	r.write(t, "bin/sleep", "#!/bin/sh\necho \"$1\" >> \"$RIG/slept\"\nexit 1\n")
+	for _, every := range []string{"0", "00", "10"} {
+		cmd := r.cmd("server.sh", "watch")
+		cmd.Env = append(cmd.Env, "JAIRA_WATCH_EVERY="+every)
+		_ = cmd.Run()
+	}
+	if got := r.read("slept"); got != "1\n1\n10\n" {
+		t.Errorf("slept %q", got)
 	}
 }
 

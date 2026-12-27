@@ -69,7 +69,7 @@ Exit 0; 1 when it did not work; 2 on a usage error; 3 when start is refused,
 or when tell without --start finds no worker.
 
 Environment: HC_BIN; JAIRA_WATCH_EVERY (seconds between two looks at the
-board, default 15).
+board, default 15, at least 1).
 USAGE
 }
 
@@ -539,6 +539,7 @@ look() {
 cmd_watch() {
   local every="${JAIRA_WATCH_EVERY:-15}" n=0 t news deep list
   case "$every" in ''|*[!0-9]*) echo "server.sh: JAIRA_WATCH_EVERY must be seconds" >&2; exit 2 ;; esac
+  case "$every" in *[1-9]*) ;; *) every=1 ;; esac # never a loop without a pause
   here_repo "$at"
   for t in "$@"; do read_record "$t" || die "$(handle "$t") was not started on a machine from here"; done
   while :; do
