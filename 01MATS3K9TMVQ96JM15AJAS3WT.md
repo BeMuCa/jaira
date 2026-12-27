@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T03:36:01Z
-updated-at: 2026-12-27T23:01:30Z
+updated-at: 2026-12-27T23:01:33Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:17Z
@@ -42,7 +42,7 @@ claimed-at: 2026-12-27T22:58:17Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 - [x] check each item against SA3BER's drafts with a test
-- [ ] build only what is missing
+- [x] build only what is missing
 
 ## Progress
 
