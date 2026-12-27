@@ -350,6 +350,69 @@ func TestWebDecidesBesideAWorktreeThatCannotBeRead(t *testing.T) {
 	}
 }
 
+// The hunt is judged by the ticket's worktree also where that tree has no
+// ticket file; one that cannot be read leaves it to the served checkout.
+func TestWebHuntGateBesideAWorktreeWithoutTheTicketFile(t *testing.T) {
+	for _, place := range []string{"ref", "behind"} {
+		for _, c := range []struct {
+			name            string
+			deleted, merged bool
+			code            int
+		}{
+			{"branch only", false, false, 409},
+			{"deleted, merged", true, true, 409},
+			{"deleted, branch only", true, false, 200},
+		} {
+			t.Run(place+"/"+c.name, func(t *testing.T) {
+				d := newDecidable(t, place, "review", "grace", false)
+				t.Setenv("JAIRA_USER", "grace")
+				for _, args := range [][]string{
+					{"set", d.id, "review-summary=s", "review-gaps=none", "review-verdict=accept", "review-check=c"},
+					{"set", d.id, "assignee=ada"},
+				} {
+					if out, err := runAndSend(t, d.grace, args...); err != nil {
+						t.Fatalf("%v: %v\n%s", args, err, out)
+					}
+				}
+				t.Setenv("JAIRA_USER", "")
+				for _, args := range [][]string{{"fetch"}, {"lanes", "add", "testing"}} {
+					if out, err := runCLI(t, d.ada, args...); err != nil {
+						t.Fatalf("%v: %v\n%s", args, err, out)
+					}
+				}
+				branch := "feat/" + strings.ToLower(d.h)
+				gitRun(t, d.ada, "commit", "--quiet", "--allow-empty", "-m", "base")
+				tree := filepath.Join(t.TempDir(), "own")
+				gitRun(t, d.ada, "worktree", "add", "--quiet", "-b", branch, tree)
+				if err := os.WriteFile(filepath.Join(tree, "code.go"), []byte("package x\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				gitRun(t, tree, "add", "code.go")
+				gitRun(t, tree, "commit", "--quiet", "-m", "feat("+d.h+"): work")
+				if c.merged {
+					gitRun(t, d.ada, "merge", "--quiet", "--ff-only", branch)
+				}
+				if c.deleted {
+					if err := os.RemoveAll(tree); err != nil {
+						t.Fatal(err)
+					}
+				}
+
+				before := d.sha()
+				code, ans := d.b.call("POST", "/"+d.id+"/move",
+					`{"to":"signoff","from":"review","shown":"","version":`+quote(d.shown()["version"].(string))+`}`)
+				if code != c.code || strings.Contains(fmt.Sprint(ans["refused"]), "needs_bughunt") != (c.code == 409) {
+					t.Errorf("%d %v; want %d", code, ans, c.code)
+				}
+				if (d.sha() != before) != (c.code == 200) {
+					t.Errorf("ref written: %v", d.sha() != before)
+				}
+				d.untouched()
+			})
+		}
+	}
+}
+
 // A file whose write lost a race holds what the ref does not: a decision goes
 // past it. One with a write still queued that the ref has moved past decides
 // nothing and says so.

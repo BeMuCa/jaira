@@ -78,12 +78,15 @@ func (w *webSource) inOwnTree(env gate.Env) gate.Env {
 		}
 		return shas
 	}
-	// A hunt is judged against one checkout.
+	// A hunt is judged against one checkout: the worktree where it reaches the
+	// ticket's code, its file there or not; else the served one.
 	env.Hunt = func(t *ticket.Ticket) gate.HuntReport {
-		if repo, file := own(t); file != "" && repo.IsRepo() {
+		if repo, file := own(t); repo != nil {
 			tk := *t
 			tk.Path = file
-			return gate.HuntReport(repo.HuntCheck(&tk))
+			if rep := repo.HuntCheck(&tk); rep.CodeChanged {
+				return gate.HuntReport(rep)
+			}
 		}
 		return gate.HuntReport(served.HuntCheck(t))
 	}
