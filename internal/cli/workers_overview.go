@@ -53,7 +53,9 @@ heard, quiet) and problems.`,
 			case !errors.Is(err, ticket.ErrNoStore):
 				return err
 			}
-			got := workersOverview(cmd.Context(), projectRoots(start), true)
+			ctx, cancel := context.WithTimeout(cmd.Context(), time.Minute)
+			defer cancel()
+			got := (&overview{fetch: true}).workers(ctx, projectRoots(start))
 			if g.jsonOut {
 				return emit(cmd.OutOrStdout(), got)
 			}
@@ -105,11 +107,13 @@ func (r workerRow) waits() bool {
 }
 
 // overviewWorkers are the rows that belong into an overview, as another computer is
-// told them. One that is gone only does where its ticket was left in the middle.
+// told them. One that is gone only does where its ticket was left in the middle, and
+// one nobody answers for not once its ticket is finished or it was started again.
 func overviewWorkers(rows []workerRow) []remote.Worker {
 	var out []remote.Worker
 	for _, r := range rows {
-		if r.State == "gone" && (r.over || r.replaced) {
+		finished := r.over && !r.person
+		if r.State == "gone" && (r.over || r.replaced) || r.State == "unknown" && (finished || r.replaced) {
 			continue
 		}
 		out = append(out, remote.Worker{Ticket: r.Ticket, Lane: r.Lane, Role: r.Role, State: r.State,
@@ -121,33 +125,83 @@ func overviewWorkers(rows []workerRow) []remote.Worker {
 // projectWorkers is what one project knows of the workers.
 type projectWorkers struct {
 	common   string // the git directory its records of workers lie in
-	here     []remote.Worker
+	here     []workerRow
 	others   []remote.Computer
 	titles   map[string]string
 	board    string // the repository behind the remote, "" for none
 	problems []string
 }
 
-// workersOverview looks at every project at roots, each on its own: what cannot be
-// read is named and hides nothing else. With fetch the remotes are asked first, where
-// the person has another computer. It reads nothing the process keeps for its own
-// command (g.dir, refs): 'jaira web' calls it too.
-func workersOverview(ctx context.Context, roots []string, fetch bool) web.Workers {
+const (
+	// looksWithin bounds the questions to Herdr and Claude Code about one project.
+	looksWithin = 10 * time.Second
+	// fetchesAtOnce keeps many projects on one server from being turned away there.
+	fetchesAtOnce = 6
+)
+
+// overview looks at the workers of all projects. A look that hangs is joined by the
+// next one, so 'jaira web' keeps one of them.
+type overview struct {
+	// fetch asks the remotes first.
+	fetch bool
+
+	mu      sync.Mutex
+	running map[string]*projectLook // by root
+	slots   chan struct{}
+}
+
+type projectLook struct {
+	done  chan struct{}
+	found projectWorkers // once done is closed
+}
+
+func (o *overview) look(root string) *projectLook {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if l := o.running[root]; l != nil {
+		return l
+	}
+	if o.running == nil {
+		o.running, o.slots = map[string]*projectLook{}, make(chan struct{}, fetchesAtOnce)
+	}
+	l := &projectLook{done: make(chan struct{})}
+	o.running[root] = l
+	go func() {
+		// Not the context of whoever asked first: others may wait for it too.
+		l.found = o.workersOf(context.Background(), root)
+		o.mu.Lock()
+		defer o.mu.Unlock()
+		delete(o.running, root)
+		close(l.done)
+	}()
+	return l
+}
+
+// workers looks at every project at roots, each on its own: what cannot be read, or
+// not before ctx ends, is named and hides nothing else. It reads nothing the process
+// keeps for its own command (g.dir, refs): 'jaira web' calls it too.
+func (o *overview) workers(ctx context.Context, roots []string) web.Workers {
+	looks := make([]*projectLook, len(roots))
+	for i, root := range roots {
+		looks[i] = o.look(root)
+	}
+	found := make([]projectWorkers, len(roots))
+	for i, l := range looks {
+		select {
+		case <-l.done:
+			found[i] = l.found
+			continue
+		case <-ctx.Done():
+		}
+		select {
+		case <-l.done: // both were ready
+			found[i] = l.found
+		default:
+			found[i].problems = []string{"it did not answer in time, so its workers are missing here"}
+		}
+	}
 	now := time.Now().UTC()
 	out := web.Workers{At: now, QuietAfter: int(remote.QuietAfter.Minutes()), Workers: []web.WorkerRow{}, Computers: []web.Computer{}, Problems: []string{}}
-	found := make([]projectWorkers, len(roots))
-	var wg sync.WaitGroup
-	slots := make(chan struct{}, 4)
-	for i, root := range roots {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			slots <- struct{}{}
-			defer func() { <-slots }()
-			found[i] = workersOf(ctx, root, fetch)
-		}()
-	}
-	wg.Wait()
 
 	names := web.ProjectNames(roots)
 	// Two clones of one repository here read the same lines: the one that has the
@@ -171,12 +225,23 @@ func workersOverview(ctx context.Context, roots []string, fetch bool) web.Worker
 			called[c.Called()][c.ID] = true
 		}
 	}
-	counted := map[string]bool{}
+	// Two boards in one repository have the same agents: each is shown by the board
+	// that has its ticket, by the first one when none does.
+	type agent struct{ common, pane string }
+	type board struct {
+		at  int
+		has bool // the ticket
+	}
+	shownBy := map[agent]board{}
 	for i, f := range found {
-		if f.common != "" && counted[f.common] {
-			f.here = nil // two boards in one repository have the same workers
+		for _, r := range f.here {
+			a := agent{f.common, r.Worker}
+			if was, ok := shownBy[a]; !ok || !was.has && r.Lane != "" {
+				shownBy[a] = board{i, r.Lane != ""}
+			}
 		}
-		counted[f.common] = true
+	}
+	for i, f := range found {
 		for _, p := range f.problems {
 			out.Problems = append(out.Problems, names[i]+": "+p)
 		}
@@ -186,7 +251,8 @@ func workersOverview(ctx context.Context, roots []string, fetch bool) web.Worker
 			row.Question, row.Waits, row.Since = inbox.Clean(w.Question), w.Waits, w.Since
 			out.Workers = append(out.Workers, row)
 		}
-		for _, w := range f.here {
+		own := slices.DeleteFunc(slices.Clone(f.here), func(r workerRow) bool { return shownBy[agent{f.common, r.Worker}].at != i })
+		for _, w := range overviewWorkers(own) {
 			add(w, web.WorkerRow{Computer: hostName(), Here: true, Heard: now})
 		}
 		for _, c := range f.others {
@@ -221,7 +287,7 @@ func workersOverview(ctx context.Context, roots []string, fetch bool) web.Worker
 	return out
 }
 
-func workersOf(ctx context.Context, root string, fetch bool) (out projectWorkers) {
+func (o *overview) workersOf(ctx context.Context, root string) (out projectWorkers) {
 	problem := func(err error) { out.problems = append(out.problems, inbox.Clean(err.Error())) }
 	s, err := ticket.At(root)
 	if err == nil {
@@ -244,21 +310,23 @@ func workersOf(ctx context.Context, root string, fetch bool) (out projectWorkers
 	}
 	recs, err := worker.Records(out.common)
 	if err == nil && len(recs) > 0 {
-		var rows []workerRow
-		rows, err = workerRows(ctx, s, recs, true)
-		out.here = overviewWorkers(rows)
+		out.here, err = workerRows(ctx, s, recs, true, looksWithin)
 	}
 	if err != nil {
 		problem(fmt.Errorf("the workers on this computer: %w", err))
 	}
 
 	if node := y.Remote(); node != nil && y.Usable() == nil {
-		peers, err := node.Peers()
-		if fetch && len(peers) > 1 {
-			if err := y.Repo.Fetch(); err != nil {
+		if o.fetch {
+			// Also where no other computer is known: only the remote says that there is none.
+			o.slots <- struct{}{}
+			err := y.Repo.Fetch()
+			<-o.slots
+			if err != nil {
 				problem(fmt.Errorf("the remote was not reached, so this may be old: %w", err))
 			}
 		}
+		peers, err := node.Peers()
 		if len(peers) > 1 {
 			out.board = y.Repo.Board()
 			out.others, err = node.Computers()

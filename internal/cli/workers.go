@@ -574,7 +574,7 @@ func listWorkers(cmd *cobra.Command, all bool) error {
 	if err != nil {
 		return err
 	}
-	rows, err := workerRows(cmd.Context(), s, recs, all)
+	rows, err := workerRows(cmd.Context(), s, recs, all, 0)
 	if err != nil {
 		return err
 	}
@@ -607,8 +607,9 @@ func listWorkers(cmd *cobra.Command, all bool) error {
 	return nil
 }
 
-// workerRows is recs, each with its ticket and how it is doing, in their order.
-func workerRows(ctx context.Context, s *ticket.Store, recs []worker.Record, all bool) ([]workerRow, error) {
+// workerRows is recs, each with its ticket and how it is doing, in their order. What
+// did not answer within that time is unknown; 0 waits for each as long as Look does.
+func workerRows(ctx context.Context, s *ticket.Store, recs []worker.Record, all bool, within time.Duration) ([]workerRow, error) {
 	rows := []workerRow{}
 	// The board once: a ticket has a record per agent it ever had, and reading
 	// it off its ref for each costs more than asking about the tab.
@@ -623,7 +624,15 @@ func workerRows(ctx context.Context, s *ticket.Store, recs []worker.Record, all 
 	}
 	boards := map[string]*lane.Set{}
 	err = withScripts(func(dir worker.Scripts) error {
-		looks := lookAll(ctx, dir, recs)
+		asking, cancel := ctx, func() {}
+		if within > 0 {
+			asking, cancel = context.WithTimeout(ctx, within)
+		}
+		looks := lookAll(asking, dir, recs)
+		cancel()
+		if err := ctx.Err(); err != nil {
+			return err // cut off: what it says of the workers is not how they are
+		}
 		for i, l := range looks {
 			r := recs[i]
 			row := workerRow{Worker: r.Pane, Ticket: r.Handle(), Role: r.Lane, Starter: r.Starter(),

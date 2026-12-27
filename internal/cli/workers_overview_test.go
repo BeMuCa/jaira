@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -71,7 +72,7 @@ func TestTheOverviewHoldsAllProjectsAndNamesWhatItCannotRead(t *testing.T) {
 	recordWorker(t, two, waits, "idle")
 	broken := filepath.Join(t.TempDir(), "broken")
 
-	got := workersOverview(t.Context(), []string{one, broken, two}, false)
+	got := (&overview{}).workers(t.Context(), []string{one, broken, two})
 	if len(got.Workers) != 2 || got.Workers[0].Ticket != waits {
 		t.Fatalf("the one that waits is not first: %+v", got.Workers)
 	}
@@ -86,15 +87,21 @@ func TestTheOverviewHoldsAllProjectsAndNamesWhatItCannotRead(t *testing.T) {
 		t.Errorf("problems %q", got.Problems)
 	}
 	// Two boards in one repository have its workers once.
-	if got := workersOverview(t.Context(), []string{one, one}, false); len(got.Workers) != 1 {
+	if got := (&overview{}).workers(t.Context(), []string{one, one}); len(got.Workers) != 1 {
 		t.Errorf("listed twice: %+v", got.Workers)
 	}
 	recordWorker(t, one, works, "")
-	if r := rowOf(t, workersOverview(t.Context(), []string{one}, false), works); r.State != "unknown" {
+	if r := rowOf(t, (&overview{}).workers(t.Context(), []string{one}), works); r.State != "unknown" {
 		t.Errorf("a Herdr that does not answer: %+v", r)
 	}
+	if out, err := runAndSend(t, one, "move", works, "--to", "done", "--force"); err != nil {
+		t.Fatalf("move: %v\n%s", err, out)
+	}
+	if got := (&overview{}).workers(t.Context(), []string{one}); len(got.Workers) != 0 {
+		t.Errorf("nobody answers for it and its ticket is finished: %+v", got.Workers)
+	}
 	recordWorker(t, one, works, "blocked")
-	if r := rowOf(t, workersOverview(t.Context(), []string{one}, false), works); r.State != "dialog" || !r.Waits {
+	if r := rowOf(t, (&overview{}).workers(t.Context(), []string{one}), works); r.State != "dialog" || !r.Waits {
 		t.Errorf("at a dialog: %+v", r)
 	}
 }
@@ -112,7 +119,7 @@ func TestTheOverviewOfAnotherComputer(t *testing.T) {
 	look := func(fetch bool, roots ...string) web.Workers {
 		t.Helper()
 		on(t, laptop)
-		return workersOverview(t.Context(), roots, fetch)
+		return (&overview{fetch: fetch}).workers(t.Context(), roots)
 	}
 	got := look(true, laptop)
 	if len(got.Computers) != 1 || got.Computers[0].Computer != onServer || !got.Computers[0].Heard.IsZero() || len(got.Workers) != 0 || len(got.Problems) != 0 {
@@ -158,6 +165,18 @@ func TestTheOverviewOfAnotherComputer(t *testing.T) {
 		t.Errorf("with two clones: %+v", got.Workers)
 	}
 
+	// A clone without any jaira ref asks the remote all the same.
+	bare := filepath.Join(filepath.Dir(laptop), "bare-of-refs")
+	gitRun(t, filepath.Dir(laptop), "clone", "--quiet", filepath.Join(filepath.Dir(laptop), "board.git"), bare)
+	gitRun(t, bare, "config", "user.name", "ada")
+	if err := os.MkdirAll(filepath.Join(bare, ".jaira", "tickets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	(&overview{fetch: true}).workers(t.Context(), []string{bare})
+	if out, err := exec.Command("git", "-C", bare, "for-each-ref", "refs/jaira/people").Output(); err != nil || len(out) == 0 {
+		t.Errorf("the clone was not fetched: %v", err)
+	}
+
 	// Written long ago: last heard, not running.
 	tell(time.Now().Add(-time.Hour), remote.Worker{Ticket: ticket.Handle(id), Lane: "review", Role: "worker", State: "working", Since: since})
 	got = look(true, laptop)
@@ -176,6 +195,79 @@ func TestTheOverviewOfAnotherComputer(t *testing.T) {
 	got = look(true, laptop)
 	if len(got.Workers) != 1 || len(got.Problems) != 1 || !strings.Contains(got.Problems[0], "not reached") {
 		t.Errorf("offline: %+v", got)
+	}
+}
+
+// Two boards in one repository have the same agents: each stands with its own ticket,
+// whichever board is read first, also one that ended in the middle.
+func TestAWorkerIsShownByTheBoardThatHasItsTicket(t *testing.T) {
+	skipOnWindows(t)
+	base := webHome(t)
+	repo := filepath.Join(base, "repo")
+	gitRun(t, base, "init", "--quiet", repo)
+	gitRun(t, repo, "config", "user.name", "ada")
+	gitRun(t, repo, "config", "user.email", "ada@example.test")
+	app, site := filepath.Join(repo, "app"), filepath.Join(repo, "site")
+	handles := map[string]string{}
+	for _, dir := range []string{app, site} {
+		if err := os.MkdirAll(filepath.Join(dir, ".jaira", "tickets"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		handles[dir] = ticket.Handle(createTicket(t, dir, filepath.Base(dir)))
+	}
+	mustCLI(t, site, "move", handles[site], "--to", "signoff", "--force")
+	mustCLI(t, app, "move", handles[app], "--to", "in-progress", "--force")
+	recordWorker(t, repo, handles[site], "idle")
+	recordWorker(t, repo, handles[app], "working")
+	for _, roots := range [][]string{{app, site}, {site, app}} {
+		got := (&overview{}).workers(t.Context(), roots)
+		if len(got.Workers) != 2 {
+			t.Fatalf("%v: %+v, problems %q", roots, got.Workers, got.Problems)
+		}
+		if r := rowOf(t, got, handles[site]); r.Project != "site" || r.Lane != "signoff" || !r.Waits || r.Title != "site" {
+			t.Errorf("%v: %+v", roots, r)
+		}
+		if r := rowOf(t, got, handles[app]); r.Project != "app" || r.Lane != "in-progress" {
+			t.Errorf("%v: %+v", roots, r)
+		}
+	}
+}
+
+// A project that hangs is named, holds up no other, and is not looked at twice.
+func TestAProjectThatHangsHidesNoOther(t *testing.T) {
+	skipOnWindows(t)
+	one, two := twoBoards(t)
+	id := ticket.Handle(createTicket(t, one, "Exports"))
+	recordWorker(t, one, id, "working")
+	hangs := &projectLook{done: make(chan struct{})}
+	o := &overview{running: map[string]*projectLook{two: hangs}}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() { <-o.look(one).done; cancel() }()
+	got := o.workers(ctx, []string{two, one})
+	if len(got.Problems) != 1 || !strings.HasPrefix(got.Problems[0], "grace: it did not answer in time") {
+		t.Errorf("problems %q", got.Problems)
+	}
+	if o.look(two) != hangs {
+		t.Error("looked at a second time while the first look hangs")
+	}
+}
+
+// A look that was cut off says nothing about the workers: neither here nor to the
+// computer that is told of them.
+func TestALookThatWasCutOffIsNoNews(t *testing.T) {
+	skipOnWindows(t)
+	one, _ := twoBoards(t)
+	id := ticket.Handle(createTicket(t, one, "Exports"))
+	recordWorker(t, one, id, "blocked")
+	g.dir = one
+	if _, all, err := (remoteHost{}).Look(t.Context(), nil); err != nil || len(all) != 1 || all[0].State != "dialog" {
+		t.Fatalf("a whole look: %+v, %v", all, err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, all, err := (remoteHost{}).Look(ctx, nil); !errors.Is(err, context.Canceled) {
+		t.Errorf("cut off: %+v, %v", all, err)
 	}
 }
 

@@ -276,14 +276,14 @@ func projectRoots(start string) []string {
 // one the list leaves out: a board in the temporary directory.
 func newWebHub(start, allowHost string, logger *log.Logger) *web.Hub {
 	roots := func() []string { return projectRoots(start) }
+	all := &overview{} // without a fetch: the hub fetches every project itself
 	return &web.Hub{
 		Roots: roots,
 		Start: start,
 		Open: func(root string) (*web.Handle, error) {
 			h, err := openWebProject(root, allowHost, logger)
 			if err == nil {
-				// Without a fetch: the hub fetches every project itself.
-				h.Server.Workers = func(ctx context.Context) web.Workers { return workersOverview(ctx, roots(), false) }
+				h.Server.Workers = func(ctx context.Context) web.Workers { return all.workers(ctx, roots()) }
 			}
 			return h, err
 		},

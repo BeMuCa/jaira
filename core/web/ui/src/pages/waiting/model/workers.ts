@@ -31,11 +31,12 @@ export function groupsOf(workers: readonly WorkerRow[]): Group[] {
     ['Waiting for you', (w) => w.waits_for_person],
     ['Last heard a while ago', (w) => w.quiet],
     ['Ended before the ticket was finished', (w) => w.state === 'gone'],
+    ['State not known', (w) => w.state === 'unknown'],
     ['Running', () => true],
   ];
   const of = (w: WorkerRow) => groups.findIndex(([, fits]) => fits(w));
   // What runs is shown before what may not run any more.
-  return [0, 3, 2, 1].map((i) => ({ title: groups[i]![0], rows: workers.filter((w) => of(w) === i) })).filter((g) => g.rows.length > 0);
+  return [0, 4, 3, 2, 1].map((i) => ({ title: groups[i]![0], rows: workers.filter((w) => of(w) === i) })).filter((g) => g.rows.length > 0);
 }
 
 // The computers there is something to say about, a line each.

@@ -10,10 +10,10 @@ const row = (ticket: string, more: Partial<WorkerRow> = {}): WorkerRow => ({
 test('every worker is in one group, and one on a quiet computer never among those that run', () => {
   const all = [
     row('A', { waits_for_person: true, state: 'question' }), row('B', { waits_for_person: true, quiet: true }), row('C'), row('D', { quiet: true }),
-    row('E', { state: 'gone' }), row('F', { state: 'gone', quiet: true }), row('G', { state: 'idle' }), row('H', { state: 'something new' }),
+    row('E', { state: 'gone' }), row('F', { state: 'gone', quiet: true }), row('G', { state: 'idle' }), row('H', { state: 'something new' }), row('I', { state: 'unknown' }),
   ];
   assert.deepEqual(groupsOf(all).map((g) => [g.title, g.rows.map((w) => w.ticket).join('')]), [
-    ['Waiting for you', 'AB'], ['Running', 'CGH'], ['Ended before the ticket was finished', 'E'], ['Last heard a while ago', 'DF'],
+    ['Waiting for you', 'AB'], ['Running', 'CGH'], ['State not known', 'I'], ['Ended before the ticket was finished', 'E'], ['Last heard a while ago', 'DF'],
   ]);
   assert.deepEqual(groupsOf([]), []);
 });

@@ -54,9 +54,9 @@ type Computer struct {
 	Quiet bool      `json:"quiet"`
 }
 
-// workersWithin bounds one look at all workers: a Herdr that hangs is waited for
-// longer than a page is.
-const workersWithin = 25 * time.Second
+// workersWithin bounds one look at all workers, below the 30 seconds the page waits: a
+// project that hangs is named then, and the others are shown.
+const workersWithin = 20 * time.Second
 
 // handleWorkers answers only to a signed look, as handleSummary does: the names of
 // all projects and what runs in them are the person's alone.

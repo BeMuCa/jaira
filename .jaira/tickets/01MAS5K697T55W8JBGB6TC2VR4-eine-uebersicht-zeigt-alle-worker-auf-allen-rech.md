@@ -1,7 +1,7 @@
 ---
 id: 01MAS5K697T55W8JBGB6TC2VR4
 title: Eine Uebersicht zeigt alle Worker auf allen Rechnern der Person
-status: testing
+status: critique
 ready: true
 creator: Sascha
 goal: "Ein Blick zeigt, was gerade wo laeuft und was auf die Person wartet, am Handy wie beim Teamlead."
@@ -19,7 +19,7 @@ related:
   - 01MAS2NFNPP34HNDCVZARJFNYS
 commits: []
 created-at: 2026-12-26T12:35:46Z
-updated-at: 2026-12-27T16:36:06Z
+updated-at: 2026-12-27T16:46:40Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1221894
@@ -27,13 +27,15 @@ claimed-at: 2026-12-27T16:16:57Z
 executed-by: opus-5-6 medium
 outcome-what: "The listener sends each confirmed computer of the person one encrypted list of its workers; 'jaira worker overview [--json]' and the Overview's Workers tab in jaira web show all workers of all projects and computers, quiet computers as last heard."
 outcome-why: Workers on a second computer were visible nowhere but there.
-outcome-resolves: "Computer, project, ticket, lane, since, state and waiting per worker, in web and CLI; 30-minute mark; refs hold nothing in the clear. The three critique findings are done."
+outcome-resolves: "Computer, project, ticket, lane, since, state and waiting per worker, in web and CLI; 30-minute mark; refs hold nothing in the clear. The five findings of the first hunt are fixed, each with a test."
 review-summary: none
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "inlined a closure in web.go that only forwarded; the hub and the overview share ProjectNames, projectRoots and boardReadable instead of a second copy; left as they are: the slots pattern of lookAll repeated for projects (four lines), the cockpit's own worker list below the new one (it alone has the last report)"
+test-verdict: "pass: affected tests green (wintrap, core/web, core/remote, core/inbox, core/role shipped+AnotherComputer, internal/cli worker/web), page tests 170 of 170, dist as committed; whole suite: not run yet. Real binary with two homes and one bare remote: the laptop shows the server's worker from outside any project, dialog as waiting; a computer without a listener as 'nothing heard'; remote gone: last state stays, reason named, exit 0; a listener and a command from the same computer at once: both lines arrive; nothing in the clear on the refs"
+hunt-verdict: "fail: 5 change findings, 2 blockers: several boards in one repository, a look that was cut off is sent as the truth"
 ---
 
 # Eine Uebersicht zeigt alle Worker auf allen Rechnern der Person
@@ -53,7 +55,7 @@ review-gaps: "inlined a closure in web.go that only forwarded; the hub and the o
 - [x] Der Ref wird durch die Uebersicht nicht laenger: ein neuer Stand ersetzt den alten, und ein Wechsel nur zwischen working und idle geht hoechstens alle 10 Minuten hinaus; Test
   proof: core/remote/overview.go isDue, remote.go post(replaces); TestTheOverviewIsOneLineAndNotSentWithEveryTurn
 - [x] Raender: kein Schluessel, kein anderer Rechner, kein Listener dort, Remote weg, ein Projekt nicht lesbar, zwei Klone eines Repos, Uhr des anderen Rechners falsch, Steuerzeichen im Text: je Fall eine richtige Zeile oder ein benanntes Problem, der Rest bleibt sichtbar; Tests
-  proof: TestTheOverviewSurvivesWhatGoesWrong, TestAClockThatIsAheadIsNotTakenForNews, TestTheOverviewOfAnotherComputer (no listener, two clones, offline, control characters), TestTheOverviewHoldsAllProjectsAndNamesWhatItCannotRead; no key: overview.go Computers returns none on fs.ErrNotExist
+  proof: TestTheOverviewSurvivesWhatGoesWrong, TestAClockThatIsAheadIsNotTakenForNews, TestTheOverviewOfAnotherComputer (no listener, two clones, offline, control characters, clone without refs), TestTheOverviewHoldsAllProjectsAndNamesWhatItCannotRead, TestAWorkerIsShownByTheBoardThatHasItsTicket, TestAProjectThatHangsHidesNoOther, TestALookThatWasCutOffIsNoNews; no key: workersOf passes over fs.ErrNotExist
 - [x] Regel: lieber einen laufenden Worker als 'zuletzt gehoert' zeigen als einen stillen als laufend
   proof: ADR 0082 decision 3; TestAComputerTellsOfAllItsWorkers; core/web/ui model/workers.test.ts 'never among those that run'
 
@@ -93,3 +95,15 @@ review-gaps: "inlined a closure in web.go that only forwarded; the hub and the o
 - **2026-12-27 16:35 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-27 16:35 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-27 16:36 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 16:36 · Sascha** — waiting: bug hunt (background agent) since 16:36
+- **2026-12-27 16:41 · Sascha** — bughunt: change: blocker: internal/cli/workers_overview.go:176 - class: several boards in one repository, whose workers are all given to whichever root comes first in the list (counted[f.common]), although workersOf joined them only with the tickets of that one board; example: boards app/ and site/ in one repository without a remote, a worker of a site ticket in signoff: with roots [site, app] it is project=site lane=signoff waits=true, with [app, site] it is project=app, title and lane empty (the page says "off the board"), waits=false - the worker that waits for the person is not shown as waiting, and one that is gone in the middle of its ticket would be left out (read: a ticket that is not found counts as finished). ran: scratch test with workersOverview over both orders (go test ./internal/cli)
+- **2026-12-27 16:41 · Sascha** — bughunt: change: blocker: core/remote/listener.go:531 (with 585-605 and internal/cli/workers.go lookAll) - class: a look that was cut off by its context is taken for a true list of workers and sent: every record then reads "unknown", Look returns no error, and flush posts without the context; the same rows come out of workersOverview when the 25 s of core/web/workers.go:59 are over; example: Ctrl-C on "jaira worker listen" while it looks at the workers: the last line the other computer gets turns a worker at a dialog (dialog, waits=true) into unknown, waits=false, and adds a worker long gone whose ticket is in done; the listener has ended, so nothing corrects it. ran: scratch test, Listener with the real remoteHost, one Tick, then Tick with a cancelled context (returns nil), read back on the laptop with workersOverview
+- **2026-12-27 16:41 · Sascha** — bughunt: change: internal/cli/workers_overview.go:257 - class: whether the remote is asked depends on the peers this clone already knows, so a clone whose refs are missing or older than the other computer's key never fetches, and nothing is said; example: a project whose clone has no jaira refs yet: "worker overview" lists 0 computers and 0 problems, on every run, and 1 computer after a git fetch of refs/jaira. remoteNode() has a guard for it (HasRefs), workersOf has none. Any other jaira command that fetches in that clone heals it. ran: scratch test, workersOverview(fetch=true) twice, then git fetch, then again
+- **2026-12-27 16:41 · Sascha** — bughunt: change: internal/cli/workers_overview.go:150 - class: one project whose git or disk is slow or hangs holds up the whole overview: wg.Wait has no bound, and the context reaches only the questions to Herdr, not git, the store or the fetch; example: git slow in one of two projects, a deadline of 1 s: the answer came after 96 s, with no problem named. On the page the request gives up after 30 s, so no worker of any project is shown, and each refresh starts the same look again. The hub bounds its projects for this very case (answerWithin, core/web/hub.go:26). ran: scratch test with a git wrapper that sleeps 12 s per call in one project
+- **2026-12-27 16:41 · Sascha** — bughunt: change: core/web/ui/src/pages/waiting/model/workers.ts:38 and internal/cli/workers_overview.go:112 - class: a worker whose state is unknown is treated as one that runs: only "gone" rows are left out when the ticket is finished or the same was started again, and the page puts every other state under "Running"; example: a record of a Herdr that does not answer any more, its ticket in done: it stays in the overview as unknown and stands under "Running" as "state not known", beside a newer worker of the same ticket too. "worker ls" lists it as well, but claims nothing about running. ran: scratch test (row lane=done state=unknown) and groupsOf in node ("Running: X state not known")
+- **2026-12-27 16:41 · Sascha** — hunt report: 5 findings, all 5 change, 2 of them blockers, as notes on TC2VR4 | read whole: core/remote, core/inbox/control.go, core/web (web.go, hub.go, key.go, phone.go, workers.go), internal/cli workers*.go and web.go, the waiting page parts (workers, OverviewView, WorkersView; WaitingPage.svelte up to line 290 and its diff); as a diff only: README.md, docs/COMMANDS.md, jaira-teamlead/SKILL.md; tests workers_overview_test.go and overview_test.go read | not checked: the built files under core/web/ui/dist against their source, shipped.sha256, remoteworker_test.go, remote_test.go and web_test.go beyond what the scratch tests used, the page in a real browser or on a phone, Windows
+- **2026-12-27 16:41 · Sascha** — bughunt: done at 73af368ff - 5 findings (5 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/control.go core/release/notes/TC2VR4.md core/remote/listener.go core/remote/overview.go core/remote/overview_test.go core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/role/remoteworker_test.go core/shipped/shipped.sha256 core/web/hub.go core/web/key.go core/web/phone.go core/web/ui/dist/assets/index-CAMwgCp9.css core/web/ui/dist/assets/index-DhDIIZvN.css core/web/ui/dist/assets/index-vcB1RWci.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/api/workers.ts core/web/ui/src/pages/waiting/model/workers.test.ts core/web/ui/src/pages/waiting/model/workers.ts core/web/ui/src/pages/waiting/ui/OverviewView.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/ui/src/pages/waiting/ui/WorkersView.svelte core/web/web.go core/web/web_test.go core/web/workers.go docs/COMMANDS.md docs/adr/0082-sync-overview-of-all-workers.md internal/cli/web.go internal/cli/workers.go internal/cli/workers_overview.go internal/cli/workers_overview_test.go internal/cli/workers_remote.go
+- **2026-12-27 16:43 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 16:46 · Sascha** — fix after hunt 1, all five: (1) of several boards in one repository the one that has the ticket shows the worker; (2) a look whose context ended is an error, so the listener sends no list; (3) the command always fetches, also where no other computer is known; (4) each project is looked at on its own, one that hangs is named and joined by the next look, not started twice; page 20 s, command 1 min; (5) unknown is a group of its own on the page, and is left out once the ticket is finished or the worker was started again. With a remote two boards in one repository share the ticket refs, so (1) has no twin on the other computer's side.
+- **2026-12-27 16:46 · Sascha** — AGENTS.md and CLAUDE.md are changed in this worktree by jaira itself (its block went 0.6.3 -> 0.8.0 when the hunter wrote a note). Not part of this ticket, not committed, not reverted.
+- **2026-12-27 16:46 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

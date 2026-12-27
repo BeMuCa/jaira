@@ -826,7 +826,7 @@ func remoteRows(ctx context.Context) (all, carrying []workerRow, err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if all, err = workerRows(ctx, s, recs, true); err != nil {
+	if all, err = workerRows(ctx, s, recs, true, 0); err != nil {
 		return nil, nil, err
 	}
 	for _, r := range all {
