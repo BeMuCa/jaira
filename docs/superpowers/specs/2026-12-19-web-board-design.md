@@ -316,6 +316,10 @@ what was read).
   pill is at most 12rem wide, and a longer lane name ends in an ellipsis. The filters sit in one `Filters` menu, what is set shows beside it
   with an x each, and the address keeps them (`?q=`, `lane=`, `not-lane=` and
   so on). An empty epic says "No tickets yet. Your teamlead proposes them."
+  Each sheet's ticket list starts folded, a new epic's too. `Collapse all` /
+  `Expand all` in the heading folds or unfolds every epic shown. What is
+  unfolded is kept in the browser per repository. A filter opens every list,
+  disables the button and changes nothing that is remembered.
 - **Create epic**: a dialog over any page (header button or `n`) with Name and
   "What it should achieve", both required. The short name is derived from the
   name (core/tag rule; ä ö ü ß become ae oe ue ss) and shown under it; a name

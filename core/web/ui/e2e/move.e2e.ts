@@ -1887,6 +1887,12 @@ async function createNamed(name: string) {
 }
 const sheet = (name: string) => page.locator(`article[data-epic="${name}"]`);
 const epicRow = (name: string, title: string) => sheet(name).locator('li.mini').filter({ hasText: title });
+// An epic's ticket list starts folded.
+async function unfold(name: string) {
+  const list = sheet(name).locator('details.members');
+  await list.waitFor();
+  if ((await list.getAttribute('open')) === null) await list.locator(':scope > summary').click();
+}
 const loose = () => page.locator('section').filter({ has: page.getByRole('heading', { name: 'In no epic' }) });
 const members = (name: string) => jaira('epic', 'show', name);
 // A drag that starts on the title, which takes no pointer itself: the row does.
@@ -2049,6 +2055,7 @@ test('the Filters menu narrows the Epics page, and its chips take each filter aw
   jaira('epic', 'create', 'filtered', '--description', 'd', '--external', 'AB-7 https://example.invalid/7');
   jaira('epic', 'add', 'filtered', id);
   await page.getByRole('button', { name: 'Epics' }).click();
+  await unfold('filtered');
   await epicRow('filtered', 'filter me').waitFor();
   await page.getByRole('button', { name: /^Filters/ }).click();
   const menu = page.getByRole('dialog', { name: 'Filters' });
@@ -2108,6 +2115,7 @@ test('the Epics page: one line a ticket, drag, x, meter, close, edit', async (t)
   const inLoose = loose().locator('li.mini').filter({ hasText: 'sorted by hand' });
   await inLoose.waitFor();
 
+  await unfold('left-epic');
   await epicRow('left-epic', 'never to be done').getByText('rejected', { exact: true }).waitFor();
   assert.match((await epicRow('left-epic', 'never to be done').getAttribute('title'))!, /not wanted/);
 
@@ -2133,6 +2141,7 @@ test('the Epics page: one line a ticket, drag, x, meter, close, edit', async (t)
   assert.equal(await follow.getAttribute('draggable'), 'false');
 
   await dragTitle(epicRow('left-epic', 'sorted by hand'), sheet('right-epic'));
+  await unfold('right-epic');
   await epicRow('right-epic', 'sorted by hand').waitFor();
   await until(() => !members('left-epic').includes(long), 'still in the first epic');
   await dragTitle(epicRow('right-epic', 'sorted by hand'), loose());
@@ -2200,6 +2209,89 @@ test('the Epics page: one line a ticket, drag, x, meter, close, edit', async (t)
   await sheet('left-epic').getByRole('button', { name: 'Reopen' }).click();
   await sheet('left-epic').getByRole('button', { name: 'Close' }).waitFor();
   assert.ok(asked, 'closing with unfinished tickets asks first');
+});
+
+test('epics start folded, fold and unfold all at once, and are kept as the person left them', async (t) => {
+  const [a, b, c] = ['folds one', 'folds two', 'folds later'].map((n) => ticket(n));
+  const at = await withRemote(t);
+  const add = (name: string, id: string) => (jaira('epic', 'create', name, '--description', 'd'), jaira('epic', 'add', name, id));
+  add('fold-a', a);
+  add('fold-b', b);
+  await page.getByRole('button', { name: 'Epics' }).click();
+  const list = (name: string) => sheet(name).locator('details.members');
+  const open = () => Promise.all(['fold-a', 'fold-b'].map(async (n) => (await list(n).getAttribute('open')) !== null));
+  const state = (want: boolean[], what: string) => until(async () => String(await open()) === String(want), what);
+  const collapse = page.getByRole('button', { name: 'Collapse all', exact: true });
+  const expand = page.getByRole('button', { name: 'Expand all', exact: true });
+  const toggle = (name: string) => list(name).locator(':scope > summary').click();
+  await list('fold-b').waitFor();
+  await state([false, false], 'not folded to start with');
+
+  // By keyboard, both ways; then one by one, the button following.
+  await expand.focus();
+  await page.keyboard.press('Enter');
+  await state([true, true], 'Enter did not unfold all');
+  await collapse.press(' ');
+  await state([false, false], 'Space did not fold all');
+  await toggle('fold-a');
+  await collapse.waitFor();
+  await toggle('fold-a');
+  await expand.waitFor();
+  await toggle('fold-b');
+  await collapse.waitFor();
+  await page.reload();
+  await state([false, true], 'not as left after a reload');
+
+  // An epic created later starts folded.
+  add('fold-c', c);
+  await page.reload();
+  await list('fold-c').waitFor();
+  assert.equal(await list('fold-c').getAttribute('open'), null);
+
+  // A filter opens every list, folds none, and remembers nothing.
+  const { hash } = new URL(page.url());
+  await page.goto(`${at}?q=folds${hash}`);
+  await state([true, true], 'the filter did not open every list');
+  assert.equal(await collapse.isDisabled(), true);
+  await toggle('fold-a');
+  await toggle('fold-b');
+  await page.waitForTimeout(200);
+  await state([true, true], 'a list folded under a filter');
+  await page.getByRole('button', { name: 'Remove search: folds' }).click();
+  await state([false, true], 'not as left after the filter');
+  await page.reload();
+  await state([false, true], 'the filter changed what is remembered');
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  t.after(() => page.setViewportSize({ width: 4200, height: 1000 }));
+  const box = (await collapse.boundingBox())!;
+  assert.ok(box.x >= 0 && box.x + box.width <= 390, `the button is off the page: ${box.x} + ${box.width}`);
+  assert.equal(await page.evaluate(() => document.querySelector('main.view')!.scrollWidth <= document.querySelector('main.view')!.clientWidth), true, 'sideways scroll');
+  await collapse.click();
+  await state([false, false], 'no fold at 390px');
+
+  // What is stored under the key is no list: folded, and the page works.
+  await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('jaira-epics-open:')).forEach((k) => localStorage.setItem(k, '{"no')));
+  await page.reload();
+  await state([false, false], 'broken storage content');
+
+  // A browser that refuses storage: folded, and still folds and unfolds.
+  const other = await browser.newPage();
+  t.after(() => other.close());
+  other.on('pageerror', (e) => errors.push(e.message));
+  await other.addInitScript(() => {
+    Storage.prototype.getItem = Storage.prototype.setItem = () => {
+      throw new Error('refused');
+    };
+  });
+  await other.goto(page.url());
+  const members = other.locator('details.members');
+  await members.nth(2).waitFor();
+  const openCount = () => other.locator('details.members[open]').count();
+  assert.equal(await openCount(), 0);
+  await other.getByRole('button', { name: 'Expand all' }).click();
+  await other.getByRole('button', { name: 'Collapse all' }).waitFor();
+  assert.equal(await openCount(), 3);
 });
 
 const selected = (id: string) => card(id).locator('.card.selected').waitFor();
@@ -5036,6 +5128,7 @@ test('no combination of marks and lane id takes an epic ticket row out of its fr
             tickets.push({ id: `01ZZZZZZZZZZZZZZZZZZZ${n}AB`, handle: `T${n}AB`, title, lane, done, direct, via: via || undefined, place, rejected: rejected || undefined, behind_ref, assignee });
           }
   await epicsAnswer(t, { tickets, total: tickets.length }, 390);
+  await page.getByRole('button', { name: 'Expand all' }).click();
   await page.locator('article li.mini').nth(tickets.length - 1).waitFor();
   for (const width of [390, 760, 820, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 });

@@ -214,6 +214,7 @@
       onremove={(epic, id) => change(() => removeFromEpic(repo, epic, id))}
     />
     <EpicList
+      {repo}
       epics={shownEpics}
       expanded={narrows(filter)}
       {onopen}
