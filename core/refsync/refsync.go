@@ -2512,12 +2512,7 @@ func (y *Syncer) restore(id, path string) (*Pulled, error) {
 		if off, _ := y.detached(file, e); !off {
 			return nil, nil
 		}
-		dir := filepath.Join(y.Store.StateDir(), "replaced")
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return nil, err
-		}
-		out.Kept = filepath.Join(dir, fmt.Sprintf("%s-%d.md", id, time.Now().UnixNano()))
-		if err := ticket.WriteAtomic(out.Kept, have); err != nil {
+		if out.Kept, err = y.keepAside(id, have); err != nil {
 			return nil, err
 		}
 	}
