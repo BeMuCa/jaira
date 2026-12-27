@@ -1,50 +1,66 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Refused } from '@/shared/api';
   import { Button } from '@/shared/ui/button';
   import * as Card from '@/shared/ui/card';
   import { Input } from '@/shared/ui/input';
-  import { fetchName, setName } from '../api/name';
+  import { answerName, fetchName, type NameAnswer, type NameQuestion } from '../api/name';
 
-  let ask = $state(false);
+  let q = $state.raw<NameQuestion>();
   let name = $state('');
   let error = $state('');
-  // The name refused because somebody has it; while it still stands in the
-  // field, "That is me" may take it.
-  let taken = $state('');
   let busy = $state(false);
+  // They said the person on the list is somebody else, and type another name.
+  let other = $state(false);
+
+  function show(next: NameQuestion) {
+    q = next;
+    name = next.suggested;
+    error = '';
+    other = false;
+  }
 
   onMount(async () => {
     try {
-      const q = await fetchName();
-      name = q.suggested;
-      ask = q.ask;
+      show(await fetchName());
     } catch { /* a page without the question is still the page */ }
   });
 
-  async function answer(value: string, join = false) {
+  async function answer(a: NameAnswer) {
     busy = true;
     try {
-      await setName(value, join);
-      ask = false;
+      show(await answerName(a));
     } catch (err) {
       error = (err as Error).message;
-      taken = err instanceof Refused && err.kind === 'name-taken' ? value : '';
     } finally {
       busy = false;
     }
   }
 </script>
 
-{#if ask}
-  <Card.Root size="sm" class="mb-4 max-w-prose"><form class="grid gap-3 px-(--card-spacing)" onsubmit={(e) => { e.preventDefault(); void answer(name.trim()); }}>
-    <label class="grid gap-1">What should jaira call you? <Input bind:value={name} required autocomplete="nickname" /></label>
-    <p class="text-muted-foreground text-sm">The name stands on your tickets, in the chat and in <code>jaira people</code>, on every board of this computer. <code>jaira whoami --set &lt;name&gt;</code> changes it later.</p>
+{#if q && q.ask !== ''}
+  <Card.Root size="sm" class="mb-4 max-w-prose"><form class="grid gap-3 px-(--card-spacing)" onsubmit={(e) => { e.preventDefault(); void answer({ do: q?.ask === 'name' ? 'set' : 'here', name: name.trim() }); }}>
+    {#if q.ask === 'name'}
+      <label class="grid gap-1">What should jaira call you? <Input bind:value={name} required autocomplete="nickname" /></label>
+      <p class="text-muted-foreground text-sm">The name stands on your tickets, in the chat and in <code>jaira people</code>, on every board of this computer.</p>
+    {:else if q.ask === 'rename'}
+      <p>On this board you are {q.here}. Rename to {q.name}? {q.here} stays yours as an alias.</p>
+    {:else if other}
+      <label class="grid gap-1">Your name on this board <Input bind:value={name} required autocomplete="nickname" /></label>
+      <p class="text-muted-foreground text-sm">Elsewhere you stay {q.name}.</p>
+    {:else}
+      <p>{q.here} is already on this board's people list. Is that you?</p>
+    {/if}
     {#if error}<p class="text-destructive" role="alert">{error}</p>{/if}
     <div class="flex gap-2">
-      <Button type="submit" disabled={busy}>Save</Button>
-      {#if taken !== '' && taken === name.trim()}<Button variant="outline" disabled={busy} onclick={() => answer(taken, true)}>That is me</Button>{/if}
-      <Button variant="outline" disabled={busy} onclick={() => answer('')}>Do not ask again</Button>
+      {#if q.ask === 'name' || other}
+        <Button type="submit" disabled={busy}>Save</Button>
+      {:else if q.ask === 'rename'}
+        <Button disabled={busy} onclick={() => answer({ do: 'rename' })}>Rename</Button>
+        <Button variant="outline" disabled={busy} onclick={() => answer({ do: 'keep' })}>Keep {q.here}</Button>
+      {:else}
+        <Button disabled={busy} onclick={() => answer({ do: 'join' })}>That is me</Button>
+        <Button variant="outline" disabled={busy} onclick={() => { other = true; }}>Somebody else</Button>
+      {/if}
     </div>
   </form></Card.Root>
 {/if}

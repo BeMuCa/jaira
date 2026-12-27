@@ -22,40 +22,49 @@ commits:
   - 9185f58425192d2058b553ac41ced0db62ee292c
   - 37e760ff8e957e2508de50b13a6af92390f5acfb
   - 1cbe3e3c907f4d8622d2d186632af4533b16bce5
+  - 45b392cfbe8c14ca6e279afb376cba7f4c491dcd
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-26T17:39:06Z
+updated-at: 2026-12-27T02:16:07Z
 updated-by: Berk
 claimed-by: XW8KMC-worker
-claimed-at: 2026-12-26T16:55:05Z
+claimed-at: 2026-12-27T01:47:28Z
 executed-by: opus-5-6 medium
 outcome-what: "jaira, jaira board, jaira init und jaira web fragen einmal pro Rechner nach dem Namen; jaira whoami --set <name> setzt ihn. Er liegt in ~/.jaira/name und kommt in die people-Liste jedes Boards, die ihn noch nicht kennt."
 outcome-why: "Bisher war der Name git user.name, bis jemand von Hand einen Alias eintrug."
-outcome-resolves: "Alle Punkte ausser den zwei 'seen by a person'. Runde 3: ein git-Name mit Komma, Doppelpunkt oder unsichtbaren Zeichen steht bereinigt als Alias in der Liste und wird so wiedergefunden; Verbinder-Zeichen erlaubt; whoami nennt keinen Befehl mehr, der abgelehnt wuerde."
+outcome-resolves: "Alle Punkte ausser den zwei 'seen by a person'. Grenze: ohne brauchbaren git user.name (keiner, oder mit Komma/Doppelpunkt) gilt der Name nur auf diesem Rechner; jaira sagt es."
 review-summary: none
-review-gaps: "none removed in round 3"
-test-verdict: "fail: see hunt"
-hunt-verdict: "fail: 3 blockers at 1cbe3e3c9, all from cleaning git names (Storable) and the login name as alias"
-round: 4
-back-from: testing
-back-by: lane
-back-count: 3
+review-gaps: "removed Storable, unseen and the login-name alias"
+test-verdict: "pass with limits: people, identity, web, inbox, release, tui green on 37e760ff8, people and identity plus the 12 name/people tests of internal/cli green on 45b392cfb; prompt seen in tmux, jaira web by curl; the full internal/cli run is not finished; no browser here; both 'seen by a person' items open"
+hunt-verdict: "fail: 1 blocker at 45b392cfb: without a usable git user.name, answering 'yes, that is me' to a name already on the list is refused and asked again on every start; 2 edges"
+round: 5
+back-from: human
+back-by: person
+back-count: 1
 question: ""
+review-check: |-
+  1. In the worktree of feat/xw8kmc: go build -o /tmp/jaira-xw8 ./cmd/jaira
+  2. Throwaway board: mkdir -p /tmp/xw8/home && cd /tmp/xw8 && git init -q --bare r.git && git clone -q r.git repo && cd repo && git config user.name testgit && git config user.email t@example.test
+  3. In that folder: export HOME=/tmp/xw8/home; unset JAIRA_SESSION_ID CLAUDECODE CLAUDE_SESSION_ID JAIRA_USER; /tmp/jaira-xw8 init. It asks 'What should jaira call you?' with [testgit] offered. Type a name, press Enter.
+  4. /tmp/jaira-xw8 board opens cleanly and asks nothing (q, then y closes it). /tmp/jaira-xw8 people shows your name with 'also testgit'.
+  5. To see the question before the board: rm /tmp/xw8/home/.jaira/name, git config user.name other, then /tmp/jaira-xw8 board.
+  6. Page: rm /tmp/xw8/home/.jaira/name, git config user.name third, then /tmp/jaira-xw8 web. The question stands above the page and goes away after Save.
+  Limit to judge: people without a usable git user.name (none, or one with comma or colon like 'Doe, Jane') do not get their chosen name shown to others. It holds on their computer only, and jaira says so.
 ---
 
 # Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen
 
 ## Definition of Done
 
-- [x] Startet ein Mensch jaira interaktiv (TUI, Terminal) und steht seine git-Identitaet in keinem people-Eintrag, fragt jaira einmal nach dem Namen, mit dem git-Namen als Vorschlag
-  proof: internal/cli/name.go askName, gerufen in board.go, home.go, tickets.go; TestTheNameIsAskedOncePerComputerAndHoldsEverywhere, in tmux vor jaira board gesehen
+- [-] Startet ein Mensch jaira interaktiv (TUI, Terminal) und steht seine git-Identitaet in keinem people-Eintrag, fragt jaira einmal nach dem Namen, mit dem git-Namen als Vorschlag
+  proof: abgeloest durch Punkte 16 und 18: gefragt wird, solange der Rechner keinen Namen hat, unabhaengig vom git-Namen
 - [x] Ohne Terminal, mit --json oder mit JAIRA_SESSION_ID fragt jaira nie und wartet nie auf Eingabe
-  proof: internal/cli/name.go askName/forAgent; TestWhoIsNotAsked
-- [x] Die Antwort landet als Alias in refs/jaira/people; eine lokale, nicht eingecheckte Einstellung merkt sich, dass gefragt wurde, auch bei Ablehnung
-  proof: core/people Claim, core/identity/name.go SetMachineName; TestANoIsRemembered, TestTheNameIsAskedOncePerComputerAndHoldsEverywhere
+  proof: internal/cli/name.go personAsks/forAgent; TestWhoIsNotAsked
+- [-] Die Antwort landet als Alias in refs/jaira/people; eine lokale, nicht eingecheckte Einstellung merkt sich, dass gefragt wurde, auch bei Ablehnung
+  proof: abgeloest durch Punkte 17 und 20: eine Ablehnung wird nicht gemerkt, eine leere Antwort wird beim naechsten Start wieder gefragt
 - [x] Ein Befehl setzt den eigenen Namen ohne Kenntnis der git-Identitaet (z. B. 'jaira whoami --set <name>')
-  proof: jaira whoami --set: internal/cli/name.go setOwnName; TestSettingTheNameNeedsNoRemote
+  proof: internal/cli/name.go nameFlags.run; TestTheChosenNameHoldsUnderAnyGitName, TestSettingTheNameNeedsNoRemote
 - [x] jaira web fragt einen Nutzer ohne Namen dasselbe
-  proof: core/web/web.go handleAskName/handleSetName, ChooseName.svelte; TestTheWebPageAsksOnce, laufender Server per curl geprueft
+  proof: core/web/web.go handleName/handleAnswerName, ChooseName.svelte; TestTheWebPageAsksWhatIsOpen
 - [x] Entschieden und notiert: alte Tickets werden umgeschrieben oder nur ueber den Alias unter dem neuen Namen gelesen
   proof: Notiz decisions Punkt 2: nur ueber den Alias gelesen, nie umgeschrieben
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md
@@ -63,17 +72,38 @@ question: ""
 - [x] Der Name gilt pro PC: er steht einmal in der globalen jaira-Ablage (~/.jaira) und gilt in jedem Repo auf diesem Rechner; ein zweites Repo fragt nicht noch einmal; Test
   proof: ~/.jaira/name, core/identity/name.go; TestTheNameIsAskedOncePerComputerAndHoldsEverywhere (zweites Repo)
 - [x] Auch die Einrichtung im Terminal (jaira init und was dort zum Einrichten gehoert) fragt nach dem Namen, nach denselben Regeln: nur mit Terminal, git-Name als Vorschlag, hoechstens einmal pro PC; Test
-  proof: internal/cli/tickets.go newInitCmd ruft askName; TestTheNameIsAskedOncePerComputerAndHoldsEverywhere, TestWhoIsNotAsked
+  proof: internal/cli/tickets.go newInitCmd ruft settleName; TestTheNameIsAskedOncePerComputerAndHoldsEverywhere, TestWhoIsNotAsked
 - [x] Der gewaehlte Name ist der, unter dem die Person im jaira-Chat und in jaira people steht; Test
   proof: TestTheNameIsAskedOncePerComputerAndHoldsEverywhere: jaira people und Absender in jaira inbox
 - [x] Eingaben: leer, Leerzeichen, Umlaute, Doppelpunkt/Komma/#, Steuerzeichen (Pfeiltasten), CRLF, Ctrl-D; ein unbrauchbarer Name wird abgelehnt und nie gespeichert; ein parametrisierter Test
-  proof: core/people TestClaim; TestTheChosenNameHoldsUnderAnyGitName ('Doe, Jane', gar kein git-Name); TestANoIsRemembered (CRLF, Ctrl-D)
+  proof: core/people TestClaim; TestTheNameIsAskedOncePerComputerAndHoldsEverywhere (a:b), TestNoAnswerIsAskedAgain (CRLF, Ctrl-D)
 - [x] Remote nicht erreichbar oder keins da: der Name wird trotzdem gespeichert und gilt; er kommt spaeter in die people-Liste; Test
   proof: TestSettingTheNameNeedsNoRemote
-- [x] Ein Name, der schon einer anderen Person gehoert, wird nie still uebernommen; Test
-  proof: TestANameOfSomebodyElseNeedsAYes, TestANameChosenWithoutTheListNeverTakesAPersonOver, TestTheWebPageAsksOnce
-- [ ] seen by a person: jaira board im eigenen Terminal fragt einmal vor dem Board, das Board oeffnet danach sauber und fragt beim zweiten Start nicht mehr
-- [ ] seen by a person: jaira web zeigt die Namensfrage auf der Seite und sie verschwindet nach der Antwort
+- [-] Ein Name, der schon einer anderen Person gehoert, wird nie still uebernommen; Test
+  proof: abgeloest durch Punkt 18 (Rueckfrage 'bist du das?', auch bei fremder ID)
+- [ ] seen by a person: jaira board im eigenen Terminal fragt vor dem Board nach dem Namen, das Board oeffnet danach sauber und fragt beim zweiten Start nicht mehr
+- [ ] seen by a person: jaira web zeigt auf der Seite die drei Fragen (Name; bist du das?; umbenennen?) und jede verschwindet nach der Antwort
+- [x] Der jaira-Name wird immer von der Person selbst gesetzt, einmal global, und gilt dann immer; git user.name ist nur Vorschlag; eine leere Antwort oder Ctrl-D blockiert nicht und wird beim naechsten Start wieder gefragt; Test
+  proof: core/identity/name.go SetMachineName, internal/cli/name.go settleName; TestTheNameIsAskedOncePerComputerAndHoldsEverywhere, TestNoAnswerIsAskedAgain
+- [x] Zufaellige User-ID, einmal je Rechner in ~/.jaira, ohne Mail-, Host- oder git-Daten; der people-Eintrag auf dem Ref traegt sie, auch mehrere je Person; sie verbindet Rechner und Eintrag statt des git-Namens; nirgends angezeigt, wo Menschen Namen lesen; Test
+  proof: core/identity/name.go EnsureUserID, core/people ByID/Entry/Claim; TestTheUserIDIsMadeOnce, TestTheChosenNameHoldsUnderAnyGitName, TestClaim; jaira people und whoami ohne ID: TestTheNameIsAskedOncePerComputerAndHoldsEverywhere
+- [x] Steht der Name schon ohne meine ID auf der Liste: einmal fragen 'bist du das?'. Ja haengt meine ID an den Eintrag, Nein fragt einen Namen nur fuer dieses Repo; die Antwort wird gemerkt; nie stille Uebernahme; Test
+  proof: internal/cli/name.go joinName/nameHere; TestASecondComputerJoinsOnAYes, TestANameOfSomebodyElseGivesAnotherOneHere
+- [x] Ein alter Eintrag ohne ID, den mein git-Name findet, bekommt meine ID dazu; Test
+  proof: core/people Entry; TestAnEntryWithoutAnIDIsAdopted
+- [x] Globaler Name von X auf Y geaendert: ein Repo, in dem ich X bin, fragt einmal 'umbenennen?'. Ja benennt um und behaelt X als Alias, Nein laesst X und fragt fuer diese Aenderung nicht wieder; Test
+  proof: internal/cli/name.go openQuestion/keepName; TestAnEntryWithoutAnIDIsAdopted (y und n)
+- [x] scripts/install.sh und install.ps1 fragen immer nach dem Namen, der gesetzte steht in Klammern; install.sh liest vom Terminal statt stdin; ohne Terminal eine Zeile, wie man ihn setzt; jaira self upgrade fragt nicht
+  proof: scripts/install.sh, install.ps1, jaira whoami --ask; TestTheInstallerAsksWithTheNameInBrackets; install.sh gegen einen nachgestellten Release mit und ohne Terminal gelaufen; install.ps1 nicht ausgefuehrt (kein Windows-Terminal erreichbar)
+- [x] Agenten werden nie gefragt: ohne Namen drucken next, resume und claim eine Zeile auf stderr (Person fragen, jaira whoami --set <name>), stdout und --json bleiben; der erzeugte AGENTS.md/CLAUDE.md-Block sagt dasselbe; Test
+  proof: internal/cli/name.go nudgeForName, core/board/announce.go; TestAnAgentIsToldToAskThePerson
+- [x] jaira 0.7.2 liest und schreibt die Liste mit IDs, ohne eine zu verlieren; mit der echten 0.7.2 auf einem Wegwerf-Board geprueft
+  proof: 2026-12-27 auf einem Wegwerf-Board: 0.7.2 'people alias' und 'people rename' auf Zeilen mit id= und key=, danach alle IDs unveraendert, die neue Fassung erkennt beide Personen; 0.7.2 zeigt die ID als Alias
+- [x] Unbekannte Eintraege auf einer people-Zeile bleiben bei jedem Umschreiben erhalten; Test
+  proof: core/people Person.Tokens; TestUnknownTokensSurviveEveryRewrite
+- [x] Doku sagt: die ID beweist keine Identitaet, keine Rechte haengen daran
+  proof: docs/COMMANDS.md 'Being one person under several names', jaira whoami --help
+- [ ] seen by a person: der Installer fragt im eigenen Terminal nach dem Namen (curl | sh, sobald ein Release mit --ask da ist, vorher mit dem gebauten Binary: jaira whoami --ask)
 
 ## Options
 
@@ -131,3 +161,24 @@ question: ""
 1. (Recommended) One more round that REMOVES this: whoever git does not name in a way the people list can hold (no user.name, 'Doe, Jane') is not put on the list; the chosen name then holds on this computer only, and jaira says so. Less code; ends the findings, because every entry jaira writes is tied to the person by the git name.
 2. Stop here and give the ticket to the person in human with the open findings.
 - **2026-12-26 17:38 · Berk** — decision (teamlead 2026-12-26, main session, not the person): option 1. One more round that removes the git-name cleaning and the login-name alias. Without a usable git user.name nothing goes on the shared people list; the chosen name holds on this computer only and jaira says so, with how to fix it. The send-back counter stays at 3. If the next hunt finds another blocker, the ticket goes to human with the findings as the question; no fifth round.
+- **2026-12-26 17:43 · Berk** — bughunt: change: blocker: core/people/people.go:278 (Claim) with internal/cli/name.go:55-61 (chooseName) and name.go:131-139 (askName), same path in nameFromPage - class: somebody git names in no way the list can hold (no user.name, or one with comma/colon, and an email the list does not know) who picks a name the list already has and answers "yes, that is me": ErrNoGitName comes back also with join=true, chooseName turns it into "the people list cannot be changed now, so nothing was", nothing is remembered, and the question comes back on every start; the text says "now" though waiting changes nothing, and names no remedy. The usual case is the person's second, fresh computer. Example: list "Jane: jgit", no git user.name, USER=nologin: jaira init, "Jane", "y" - refused, no ~/.jaira/name, second start asks the same again. jaira web: POST {"name":"Jane","join":true} answers 500, GET goes on saying ask:true, and "That is me" disappears. ran: two starts in a pty and curl, temp HOME, local bare remote; the build of 1cbe3e3c9 saves the name and asks once on the same data, so 45b392cfb brought it in; control git name "jnew" works. Blocker because the done-when "asked once / at most once per computer" is unmet there; against it: nothing wrong is written, and "-" (or "Do not ask again") or setting a git user.name ends it
+- **2026-12-26 17:43 · Berk** — bughunt: change: internal/cli/name.go:173-181 (nameSaved) and name.go:210 (setOwnName), name.go:229 (nameFromPage) - class: a person git names in no usable way is told the real reason only where the list was written to at once; every other way hides it. (a) Remote away or no board: git name "Doe, Dora", whoami --set Dora says "It gets there when you open a board that has a remote", but it never does: remote back, jaira board opened, jaira people has no Dora and nobody says why. (b) The name is taken: whoami --set Jane exits 3 with only "'jaira people' lists who has which name", no word about git user.name. (c) No git name, login carl, list "Carl: carl0": whoami says "Acting as: Carl", yet whoami --set Carl exits 3 "Carl is a name of Carl", also after choosing Carla, so there is no command back. (d) jaira web drops the pending reason and answers ok. ran: a, b, c with a temp HOME and a local bare remote; d read. An edge: messages, no wrong data
+- **2026-12-26 17:43 · Berk** — bughunt: change: core/people/people.go:300 (check) - class: a name that shows like another one: 45b392cfb went back from "not graphic" to "control character", so zero width space, bidi override and the like (Unicode Cf, Zl, Zp) pass again beside visible letters, and the "bidi override" case left TestClaim. Such a name is pushed for everybody and is a different person to jaira. Example: whoami --set with "Ja"+U+200B+"ne" exits 0 and jaira people shows a second "Jane"; "x"+U+202E+"enaJ" exits 0 too and turns the rest of the line around in the terminal. ran: both, temp HOME, local bare remote. An edge; known from the first hunt, fixed in between and open again - if that is meant (Persian names and emoji need joiners), it needs no work, but only the joiners U+200C/U+200D need the exception
+- **2026-12-26 17:43 · Berk** — hunt report: 3 findings, all change, 1 of them a blocker, as notes on XW8KMC | follow-up hunt: only the diff 1cbe3e3c9..45b392cfb and the functions around it (core/identity name.go and identity.go, core/people Claim/Rename/Alias/check, internal/cli name.go), no new file in the list, no module read whole | not checked: the page of jaira web in a real browser (only its API), Windows; one single test run (TestTheChosenNameHoldsUnderAnyGitName, ok), no packages (RAM). Frame not fresh: the ticket was read with one jaira show before the skill's rule against it was loaded
+- **2026-12-26 17:43 · Berk** — bughunt: done at 45b392cfb - 3 findings (3 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/identity/identity.go core/identity/name.go core/people/people.go core/people/people_test.go core/release/notes/XW8KMC.md core/web/ui/dist/assets/index-CAg6ynEI.css core/web/ui/dist/assets/index-CsdG8QRF.js core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/features/choose-name/api/name.ts core/web/ui/src/features/choose-name/index.ts core/web/ui/src/features/choose-name/ui/ChooseName.svelte core/web/web.go docs/COMMANDS.md internal/cli/board.go internal/cli/home.go internal/cli/name.go internal/cli/name_test.go internal/cli/tickets.go internal/cli/web.go internal/cli/whoami.go
+- **2026-12-26 17:50 · Berk** — report: name once per computer, asked by jaira/board/init/web, whoami --set | human, context unknown | open: the question on this ticket, both 'seen by a person' items, no fresh review ran. Final internal/cli run on 45b392cfb: exit 0, 634 tests passed, 18 skipped by me (they dial 127.0.0.1:1, which hangs on this machine, plus the ones the brief names); CI has to run those.
+- **2026-12-27 01:49 · Berk** — decision (the person, 2026-12-27, passed on by the main session): sent back with a changed scope, fix before the PR, no follow-up ticket.
+A. The jaira name is always set by the user, once, globally, and then always used; git user.name is only a suggestion.
+B. Installing jaira always asks for it (scripts/install.sh, scripts/install.ps1).
+C. When a session starts and no name is set, the agent asks the person and sets it.
+D. A user id beside the name and in the people list, to recognise who one is in a repo, also after a name change.
+How (main session, not the person): random id in ~/.jaira, carried by the people entry, hidden from people, survives 0.7.2; id links the computer instead of the git name; name already on the list without your id: ask 'is that you?' once, yes joins, no picks a name for this repo only; entry found by git name without any id gets yours; changed global name: ask once 'you are X here, rename to Y?'; no '-' any more, empty answer goes on and asks next time; installer reads /dev/tty; agents get one stderr line in next/resume/claim; an id is no proof of identity.
+- **2026-12-27 01:57 · Berk** — decisions (worker 2026-12-27) zur neuen Fassung, offen fuer Widerspruch:
+1. Die ID (16 Hex-Zeichen, ~/.jaira/user-id) steht als 'id=<hex>' zwischen den Aliassen: 0.7.2 behaelt jeden Alias beim Umschreiben. Grenze: 0.7.2 zeigt sie in 'jaira people' als 'also id=...', das laesst sich von hier nicht aendern.
+2. '<key>=<wert>' ohne Leerzeichen ist kein Name; bekannte und unbekannte Schluessel bleiben unveraendert stehen. Andere unbekannte Eintraege bleiben als Alias.
+3. Findet git einen Eintrag, der schon eine fremde ID traegt, ist er nicht automatisch meiner (geteilte git-Namen wie vscode).
+4. 'whoami --join' = das bin ich, 'whoami --here <name>' = anderer Name nur hier. Kein neuer Befehl, nur Flags.
+5. Das stille Eintragen in die Liste laeuft im Hintergrund-Fetch, der nach jedem Befehl startet: so auch fuer Leute, die nur Agenten oder jaira web nutzen.
+6. Vor einer Frage wird die Liste hoechstens 3 s geholt; ohne offene Frage kein Netz beim Start.
+7. Ein Release vor --ask: der Installer ueberspringt die Frage still.
+8. Beitreten ('ja, das bin ich') benennt den Eintrag nicht um.

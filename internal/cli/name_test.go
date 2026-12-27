@@ -10,7 +10,6 @@ import (
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
-	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // atKeyboard makes the test a person at a terminal: no agent's session around it.
@@ -39,36 +38,56 @@ func typed(t *testing.T, dir, input string, args ...string) string {
 	return out.String()
 }
 
-const question = "What should jaira call you?"
+const nameAsked = "What should jaira call you?"
 
 func peopleOn(t *testing.T, dir string) string {
 	t.Helper()
 	return gitOut(t, dir, "show", gitref.PeopleRef+":"+gitref.PeopleFile)
 }
 
+// onComputer puts the test at a computer of its own: another ~/.jaira.
+func onComputer(t *testing.T, home string) {
+	t.Helper()
+	t.Setenv("JAIRA_HOME", home)
+}
+
+func wantCurrent(t *testing.T, dir, want string) {
+	t.Helper()
+	if got := coreidentity.Current(dir); got != want {
+		t.Fatalf("acting as %q, want %q; people list:\n%s", got, want, peopleOn(t, dir))
+	}
+}
+
 // The name a person types at 'jaira init' is the one jaira people and the chat
-// show, holds in the next repository without a second question, and gets into
-// that one's people list when its board opens.
+// show, and holds in the next repository without a second question, whose
+// people list gets it with the next fetch.
 func TestTheNameIsAskedOncePerComputerAndHoldsEverywhere(t *testing.T) {
 	ada, grace := twoBoards(t)
 	atKeyboard(t)
 
 	out := typed(t, ada, "a:b\nAda Lovelace\n", "init")
-	if !strings.Contains(out, question) || !strings.Contains(out, "Your name [ada]:") || !strings.Contains(out, "not a usable name") {
+	if !strings.Contains(out, nameAsked) || !strings.Contains(out, "Your name [ada]:") || !strings.Contains(out, "not a usable name") {
 		t.Fatalf("init did not ask, or took a name the list cannot hold:\n%s", out)
 	}
-	if got := peopleOn(t, ada); !strings.Contains(got, "Ada Lovelace: ada\n") {
+	line := "Ada Lovelace: ada, id=" + coreidentity.UserID() + "\n"
+	if got := peopleOn(t, ada); !strings.Contains(got, line) {
 		t.Fatalf("people list:\n%s", got)
 	}
-	if out := typed(t, ada, "Zed\n", "init"); strings.Contains(out, question) {
+	if out := typed(t, ada, "Zed\n", "init"); strings.Contains(out, nameAsked) {
 		t.Fatalf("asked twice:\n%s", out)
 	}
-	if out := typed(t, ada, "", "people"); !strings.Contains(out, "Ada Lovelace — also ada") {
-		t.Fatalf("people:\n%s", out)
+	for _, args := range [][]string{{"people"}, {"people", "--json"}, {"whoami"}, {"whoami", "--json"}} {
+		out := typed(t, ada, "", args...)
+		if !strings.Contains(out, "Ada Lovelace") || strings.Contains(out, coreidentity.UserID()) {
+			t.Fatalf("%v misses the name or shows the id:\n%s", args, out)
+		}
 	}
 
 	// The chat: what she writes comes from that name.
+	home := os.Getenv("JAIRA_HOME")
+	onComputer(t, t.TempDir())
 	typed(t, grace, "", "people", "alias", "grace", "gh")
+	onComputer(t, home)
 	typed(t, ada, "", "fetch")
 	if out, err := runAndSend(t, ada, "msg", "grace", "hello"); err != nil {
 		t.Fatalf("msg: %v\n%s", err, out)
@@ -86,252 +105,350 @@ func TestTheNameIsAskedOncePerComputerAndHoldsEverywhere(t *testing.T) {
 	gitRun(t, ada, "clone", "--quiet", bare, other)
 	gitRun(t, other, "config", "user.name", "ada-work")
 	gitRun(t, other, "config", "user.email", "work@example.test")
-	if out := typed(t, other, "Zed\n", "init"); strings.Contains(out, question) {
-		t.Fatalf("the second repository asked again:\n%s", out)
-	}
+	atATerminal = func() bool { return false }
+	typed(t, other, "", "init")
 	if got := coreidentity.Current(other); got != "Ada Lovelace" {
 		t.Fatalf("acting as %q in the second repository", got)
 	}
-	publishName(other)
-	if got := peopleOn(t, other); !strings.Contains(got, "Ada Lovelace: ada-work\n") {
+	typed(t, other, "", "fetch")
+	if got := peopleOn(t, other); !strings.Contains(got, "Ada Lovelace: ada-work, id="+coreidentity.UserID()) {
 		t.Fatalf("people list of the second repository:\n%s", got)
 	}
 }
 
-func TestANoIsRemembered(t *testing.T) {
-	for what, input := range map[string]string{"dash": "-\n", "end of input": "", "CRLF": "-\r\n"} {
+// No answer never blocks and is no refusal: the next start asks again.
+func TestNoAnswerIsAskedAgain(t *testing.T) {
+	ada, _ := twoBoards(t)
+	atKeyboard(t)
+	gitRun(t, ada, "config", "user.name", "Doe, Jane") // nothing to suggest
+	for what, input := range map[string]string{"empty": "\n", "CRLF": "\r\n", "end of input": "", "cut off": "Ja"} {
+		if out := typed(t, ada, input, "init"); !strings.Contains(out, nameAsked) || !strings.Contains(out, "Your name: ") {
+			t.Fatalf("%s: not asked:\n%s", what, out)
+		}
+		if got := coreidentity.MachineName(); got != "" {
+			t.Fatalf("%s: a name was made up: %q", what, got)
+		}
+	}
+	gitRun(t, ada, "config", "user.name", "ada")
+	typed(t, ada, "", "init")
+	if got := coreidentity.MachineName(); got != "" {
+		t.Fatalf("the end of the input took the suggestion: %q", got)
+	}
+	typed(t, ada, "\n", "init")
+	if got := coreidentity.MachineName(); got != "ada" {
+		t.Fatalf("Enter did not take the suggestion: %q", got)
+	}
+}
+
+// Nobody but a person at a terminal is asked. An agent gets one line on stderr
+// instead, whatever it reads on stdout.
+func TestWhoIsNotAsked(t *testing.T) {
+	for what, set := range map[string]func(t *testing.T) []string{
+		"--json":            func(*testing.T) []string { return []string{"--json"} },
+		"no terminal":       func(*testing.T) []string { atATerminal = func() bool { return false }; return nil },
+		"JAIRA_SESSION_ID":  func(t *testing.T) []string { t.Setenv("JAIRA_SESSION_ID", "s"); return nil },
+		"CLAUDE_SESSION_ID": func(t *testing.T) []string { t.Setenv("CLAUDE_SESSION_ID", "s"); return nil },
+		"CLAUDECODE":        func(t *testing.T) []string { t.Setenv("CLAUDECODE", "1"); return nil },
+		"JAIRA_USER":        func(t *testing.T) []string { t.Setenv("JAIRA_USER", "bot"); return nil },
+	} {
 		t.Run(what, func(t *testing.T) {
 			ada, _ := twoBoards(t)
 			atKeyboard(t)
-			if out := typed(t, ada, input, "init"); !strings.Contains(out, question) {
-				t.Fatalf("not asked:\n%s", out)
-			}
-			if out := typed(t, ada, "Zed\n", "init"); strings.Contains(out, question) {
-				t.Fatalf("asked again after a no:\n%s", out)
-			}
-			if got := coreidentity.Current(ada); got != "ada" {
-				t.Fatalf("acting as %q", got)
-			}
-		})
-	}
-}
-
-func TestEnterTakesTheGitName(t *testing.T) {
-	ada, _ := twoBoards(t)
-	atKeyboard(t)
-	typed(t, ada, "\n", "init")
-	if got := peopleOn(t, ada); !strings.Contains(got, "ada:\n") || coreidentity.MachineName() != "ada" {
-		t.Fatalf("name %q, people list:\n%s", coreidentity.MachineName(), got)
-	}
-}
-
-// Nobody but a person at a terminal is asked, and a person the list knows is
-// not either, although this clone has not fetched the list.
-func TestWhoIsNotAsked(t *testing.T) {
-	for what, set := range map[string]func(t *testing.T, ada, grace string) []string{
-		"--json":            func(*testing.T, string, string) []string { return []string{"--json"} },
-		"no terminal":       func(*testing.T, string, string) []string { atATerminal = func() bool { return false }; return nil },
-		"JAIRA_SESSION_ID":  func(t *testing.T, _, _ string) []string { t.Setenv("JAIRA_SESSION_ID", "s"); return nil },
-		"CLAUDE_SESSION_ID": func(t *testing.T, _, _ string) []string { t.Setenv("CLAUDE_SESSION_ID", "s"); return nil },
-		"CLAUDECODE":        func(t *testing.T, _, _ string) []string { t.Setenv("CLAUDECODE", "1"); return nil },
-		"JAIRA_USER":        func(t *testing.T, _, _ string) []string { t.Setenv("JAIRA_USER", "bot"); return nil },
-		"listed": func(t *testing.T, _, grace string) []string {
-			typed(t, grace, "", "people", "alias", "Ada", "ada@example.test")
-			return nil
-		},
-	} {
-		t.Run(what, func(t *testing.T) {
-			ada, grace := twoBoards(t)
-			atKeyboard(t)
-			args := append([]string{"init"}, set(t, ada, grace)...)
-			if out := typed(t, ada, "Zed\n", args...); strings.Contains(out, question) {
+			args := append([]string{"init"}, set(t)...)
+			if out := typed(t, ada, "Zed\n", args...); strings.Contains(out, nameAsked) || coreidentity.MachineName() != "" {
 				t.Fatalf("asked:\n%s", out)
 			}
-			if _, err := os.Stat(coreidentity.NamePath()); !os.IsNotExist(err) {
-				t.Fatalf("recorded as asked: %v", err)
+			if what == "JAIRA_USER" || what == "--json" {
+				return
+			}
+			if out := typed(t, ada, "Zed\n", "whoami", "--ask"); !strings.Contains(out, "jaira whoami --set <name>") || coreidentity.MachineName() != "" {
+				t.Fatalf("--ask asked, or did not say how to set the name:\n%s", out)
 			}
 		})
 	}
 }
 
-// A name somebody on the board has is taken only on a yes.
-func TestANameOfSomebodyElseNeedsAYes(t *testing.T) {
+func TestAnAgentIsToldToAskThePerson(t *testing.T) {
 	ada, grace := twoBoards(t)
 	atKeyboard(t)
-	typed(t, grace, "", "people", "alias", "Grace", "gh")
+	t.Setenv("JAIRA_SESSION_ID", "agent")
+	runNext := func() string {
+		return stderrOf(t, func() {
+			var v any
+			if out := typed(t, ada, "", "next", "--json"); json.Unmarshal([]byte(out), &v) != nil {
+				t.Errorf("stdout is no JSON:\n%s", out)
+			}
+		})
+	}
+	want := func(parts ...string) {
+		t.Helper()
+		got := runNext()
+		for _, p := range parts {
+			if !strings.Contains(got, p) || strings.Count(got, "\n") != 1 {
+				t.Fatalf("want one line with %q, got %q", p, got)
+			}
+		}
+	}
+	want("ask the person", "jaira whoami --set <name>")
 
-	if _, err := runCLI(t, ada, "whoami", "--set", "grace"); exitCode(err) != ExitValidation {
-		t.Fatalf("whoami --set took somebody else's name: %v", err)
+	home := os.Getenv("JAIRA_HOME")
+	onComputer(t, t.TempDir())
+	typed(t, grace, "", "whoami", "--set", "Berk")
+	onComputer(t, home)
+	typed(t, ada, "", "fetch")
+	if _, err := runCLI(t, ada, "whoami", "--set", "Berk"); exitCode(err) != ExitValidation {
+		t.Fatalf("a name somebody has: %v", err)
 	}
-	if coreidentity.MachineName() != "" {
-		t.Fatal("a refused name was kept")
+	if out := typed(t, ada, "", "whoami"); !strings.Contains(out, "not used here: Berk is on") {
+		t.Fatalf("whoami does not say why:\n%s", out)
 	}
-	out := typed(t, ada, "Grace\nn\nAda\n", "init")
-	if !strings.Contains(out, "Is that you?") {
-		t.Fatalf("not asked back:\n%s", out)
+	want("Berk is already on", "jaira whoami --join", "jaira whoami --here <name>")
+	typed(t, ada, "", "whoami", "--here", "Berk A")
+	if got := runNext(); got != "" {
+		t.Fatalf("still asking: %q", got)
 	}
-	if got := peopleOn(t, ada); !strings.Contains(got, "Ada:\n") || !strings.Contains(got, "Grace: gh\n") {
-		t.Fatalf("people list:\n%s", got)
-	}
+	wantCurrent(t, ada, "Berk A")
 
-	if err := os.Remove(coreidentity.NamePath()); err != nil {
+	if err := coreidentity.SetMachineName("Berkan"); err != nil {
 		t.Fatal(err)
 	}
-	gitRun(t, ada, "config", "user.name", "second-computer")
-	gitRun(t, ada, "config", "user.email", "second@example.test")
-	typed(t, ada, "Grace\ny\n", "init")
-	if got := coreidentity.People(ada).Canonical("second-computer"); got != "Grace" {
-		t.Fatalf("second-computer is %q", got)
+	want("Berk A on this board and Berkan on this computer", `--set "Berkan"`, `--here "Berk A"`)
+	typed(t, ada, "", "whoami", "--here", "Berk A")
+	if got := runNext(); got != "" {
+		t.Fatalf("still asking after a no: %q", got)
 	}
 }
 
-// Offline, or with no remote or no board at all, the name still holds here; it
-// reaches the list once the remote is back. Old tickets stay the person's.
+// The same human at a second computer: git calls them something else there, or
+// nothing at all, and a yes is what joins the two.
+func TestASecondComputerJoinsOnAYes(t *testing.T) {
+	for _, git := range []string{"second", "Doe, Jane", ""} {
+		t.Run(git, func(t *testing.T) {
+			ada, grace := twoBoards(t)
+			atKeyboard(t)
+			typed(t, ada, "Jane\n", "init")
+			first := coreidentity.UserID()
+
+			onComputer(t, t.TempDir())
+			gitRun(t, grace, "config", "user.name", git)
+			out := typed(t, grace, "Jane\n\n", "init")
+			if !strings.Contains(out, "Jane is already on this board's people list (also ada). Is that you?") {
+				t.Fatalf("not asked back:\n%s", out)
+			}
+			if coreidentity.IsMe(grace, "Jane") {
+				t.Fatal("no answer made this person Jane")
+			}
+			if out := typed(t, grace, "y\n", "init"); !strings.Contains(out, "Is that you?") {
+				t.Fatalf("no answer was not asked again:\n%s", out)
+			}
+			wantCurrent(t, grace, "Jane")
+			if got := peopleOn(t, grace); !strings.Contains(got, "id="+first) || !strings.Contains(got, "id="+coreidentity.UserID()) || strings.Count(got, "Jane:") != 1 {
+				t.Fatalf("people list:\n%s", got)
+			}
+			if out := typed(t, grace, "n\n", "init"); strings.Contains(out, "?") {
+				t.Fatalf("asked again:\n%s", out)
+			}
+		})
+	}
+}
+
+// Somebody else has the name here: this board gets another one, the computer
+// keeps the first, and nobody asks again. Shared git names tie nobody together.
+func TestANameOfSomebodyElseGivesAnotherOneHere(t *testing.T) {
+	ada, grace := twoBoards(t)
+	atKeyboard(t)
+	gitRun(t, ada, "config", "user.name", "vscode")
+	gitRun(t, grace, "config", "user.name", "vscode")
+	typed(t, ada, "Alex\n", "init")
+
+	onComputer(t, t.TempDir())
+	out := typed(t, grace, "Alex\nn\nAlex\nn\nAlex G\n", "init")
+	if strings.Count(out, "Is that you?") != 2 {
+		t.Fatalf("a taken name was not asked about again:\n%s", out)
+	}
+	wantCurrent(t, grace, "Alex G")
+	if coreidentity.MachineName() != "Alex" || coreidentity.IsMe(grace, "Alex") || coreidentity.IsMe(grace, "vscode") {
+		t.Fatalf("computer: %q, aliases %v", coreidentity.MachineName(), coreidentity.Aliases(grace))
+	}
+	if out := typed(t, grace, "y\n", "init"); strings.Contains(out, "?") {
+		t.Fatalf("asked again:\n%s", out)
+	}
+	typed(t, ada, "", "fetch")
+	if got := peopleOn(t, ada); !strings.Contains(got, "Alex: vscode, id=") {
+		t.Fatalf("Alex was touched:\n%s", got)
+	}
+
+	// They were wrong, and say so.
+	typed(t, grace, "", "whoami", "--join")
+	wantCurrent(t, grace, "Alex")
+}
+
+// An entry from before there were ids is the person's by git's name, as it was
+// then: it gets the id without a question, and a rename only on a yes.
+func TestAnEntryWithoutAnIDIsAdopted(t *testing.T) {
+	for answer, want := range map[string]string{"y": "Berkan", "n": "Berk"} {
+		t.Run(answer, func(t *testing.T) {
+			ada, grace := twoBoards(t)
+			atKeyboard(t)
+			typed(t, grace, "", "people", "alias", "Berk", "ada")
+			out := typed(t, ada, "Berkan\n", "init")
+			if !strings.Contains(out, "Your name [Berk]:") || !strings.Contains(out, "On this board you are Berk. Rename to Berkan?") {
+				t.Fatalf("init:\n%s", out)
+			}
+			if got := peopleOn(t, ada); !strings.Contains(got, "Berk: ada, id="+coreidentity.UserID()) {
+				t.Fatalf("people list:\n%s", got)
+			}
+			if out := typed(t, ada, answer+"\n", "init"); !strings.Contains(out, "Rename to Berkan?") {
+				t.Fatalf("no answer was not asked again:\n%s", out)
+			}
+			wantCurrent(t, ada, want)
+			if out := typed(t, ada, "y\n", "init"); strings.Contains(out, "?") {
+				t.Fatalf("asked again:\n%s", out)
+			}
+			if !coreidentity.IsMe(ada, "Berk") || !coreidentity.IsMe(ada, "ada") {
+				t.Fatalf("old tickets are no longer theirs: %v", coreidentity.Aliases(ada))
+			}
+		})
+	}
+}
+
+// Whatever git calls the person, the chosen name is on the list, holds, and
+// can be changed; the id is what finds them.
+func TestTheChosenNameHoldsUnderAnyGitName(t *testing.T) {
+	for _, git := range []string{"jane", "Doe, Jane", "team: jane", "#jane", ""} {
+		t.Run(git, func(t *testing.T) {
+			ada, _ := twoBoards(t)
+			atKeyboard(t)
+			gitRun(t, ada, "config", "user.name", git)
+			for _, name := range []string{"Jane", "Janet"} {
+				typed(t, ada, "", "whoami", "--set", name)
+				wantCurrent(t, ada, name)
+				if coreidentity.People(ada).Find(name) == nil {
+					t.Fatalf("%s is not on the list:\n%s", name, peopleOn(t, ada))
+				}
+			}
+			gitRun(t, ada, "config", "user.name", "renamed-git")
+			wantCurrent(t, ada, "Janet")
+			if !coreidentity.IsMe(ada, "Jane") {
+				t.Fatal("tickets under the first name are no longer theirs")
+			}
+		})
+	}
+}
+
+// Offline, or with no board at all, the name still holds here; it reaches the
+// list with a fetch once the remote is back.
 func TestSettingTheNameNeedsNoRemote(t *testing.T) {
 	ada, _ := twoBoards(t)
-	t.Setenv("JAIRA_USER", "")
+	atKeyboard(t)
 	remote := strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin"))
 	gitRun(t, ada, "remote", "set-url", "origin", filepath.Join(t.TempDir(), "gone.git"))
-	out, err := runCLI(t, ada, "whoami", "--set", "Ada Lovelace", "--json")
-	if err != nil {
-		t.Fatalf("%v\n%s", err, out)
-	}
 	var got struct {
 		Identity, Pending string
 		Published         bool
 	}
-	if err := json.Unmarshal([]byte(out), &got); err != nil {
-		t.Fatalf("%v\n%s", err, out)
+	if out := typed(t, ada, "", "whoami", "--set", "Ada Lovelace", "--json"); json.Unmarshal([]byte(out), &got) != nil {
+		t.Fatal(out)
 	}
 	if got.Identity != "Ada Lovelace" || got.Published || got.Pending == "" {
 		t.Fatalf("%+v", got)
+	}
+	if out := typed(t, ada, "", "init"); strings.Contains(out, "?") {
+		t.Fatalf("asked offline:\n%s", out)
 	}
 	if !coreidentity.IsMe(ada, "ada") {
 		t.Fatal("tickets under the git name are no longer hers")
 	}
 	gitRun(t, ada, "remote", "set-url", "origin", remote)
-	publishName(ada)
-	if got := peopleOn(t, ada); !strings.Contains(got, "Ada Lovelace: ada\n") {
+	typed(t, ada, "", "fetch")
+	if got := peopleOn(t, ada); !strings.Contains(got, "Ada Lovelace: ada, id=") {
 		t.Fatalf("people list:\n%s", got)
 	}
 
-	// A second choice renames the person; the first name stays theirs.
-	if out, err := runCLI(t, ada, "whoami", "--set", "Ada"); err != nil {
-		t.Fatalf("%v\n%s", err, out)
+	typed(t, t.TempDir(), "", "whoami", "--set", "Elsewhere")
+	if coreidentity.MachineName() != "Elsewhere" {
+		t.Fatal("outside a board the name was not kept")
 	}
-	if got := peopleOn(t, ada); !strings.Contains(got, "Ada: Ada Lovelace\n") && !strings.Contains(got, "Ada: ada, Ada Lovelace\n") {
-		t.Fatalf("people list:\n%s", got)
+	for _, c := range []struct {
+		dir  string
+		args []string
+		code int
+	}{
+		{ada, []string{"--set", ""}, ExitUsage},
+		{ada, []string{"--set", "a:b"}, ExitUsage},
+		{ada, []string{"--here", "a,b"}, ExitUsage},
+		{t.TempDir(), []string{"--here", "Zed"}, ExitValidation},
+		{t.TempDir(), []string{"--join"}, ExitValidation},
+	} {
+		if out, err := runCLI(t, c.dir, append([]string{"whoami"}, c.args...)...); exitCode(err) != c.code {
+			t.Errorf("%v: exit %d, want %d\n%s", c.args, exitCode(err), c.code, out)
+		}
 	}
-	if out, err := runCLI(t, t.TempDir(), "whoami", "--set", "Elsewhere"); err != nil || coreidentity.MachineName() != "Elsewhere" {
-		t.Fatalf("outside a board: %v\n%s", err, out)
-	}
-	if _, err := runCLI(t, ada, "whoami", "--set", ""); exitCode(err) != ExitUsage {
-		t.Fatalf("an empty name: %v", err)
+	if coreidentity.MachineName() != "Elsewhere" {
+		t.Fatal("a refused name was kept")
 	}
 }
 
-func TestTheWebPageAsksOnce(t *testing.T) {
+func TestTheInstallerAsksWithTheNameInBrackets(t *testing.T) {
+	ada, _ := twoBoards(t)
+	atKeyboard(t)
+	if out := typed(t, ada, "Ada\n", "whoami", "--ask"); !strings.Contains(out, "Your name [ada]:") {
+		t.Fatal(out)
+	}
+	if out := typed(t, ada, "\n", "whoami", "--ask"); !strings.Contains(out, "Your name [Ada]:") || coreidentity.MachineName() != "Ada" {
+		t.Fatalf("%q\n%s", coreidentity.MachineName(), out)
+	}
+	if out := typed(t, ada, "", "whoami", "--ask"); coreidentity.MachineName() != "Ada" {
+		t.Fatal(out)
+	}
+}
+
+func TestTheWebPageAsksWhatIsOpen(t *testing.T) {
 	ada, grace := twoBoards(t)
 	atKeyboard(t)
-	typed(t, grace, "", "people", "alias", "Grace", "gh")
-	s, err := ticket.At(ada)
-	if err != nil {
-		t.Fatal(err)
-	}
-	hd, err := openWebProject(s.Root, "", nil)
+	home := os.Getenv("JAIRA_HOME")
+	onComputer(t, t.TempDir())
+	typed(t, grace, "", "whoami", "--set", "Grace")
+	onComputer(t, home)
+	typed(t, ada, "", "fetch")
+	hd, err := openWebProject(ada, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	h := hd.Server.Handler()
-	var q struct {
-		Ask       bool
-		Suggested string
-	}
+	var q nameQuestion
 	webGet(t, h, "/api/name", &q)
-	if !q.Ask || q.Suggested != "ada" {
+	if q.Ask != askForName || q.Suggested != "ada" {
 		t.Fatalf("%+v", q)
 	}
-	for body, want := range map[string]int{
-		`{}`:               http.StatusBadRequest,
-		`{"name":"a:b"}`:   http.StatusBadRequest,
-		`{"name":"gRace"}`: http.StatusConflict,
+	for _, step := range []struct {
+		body string
+		code int
+		ask  string
+	}{
+		{`{}`, http.StatusBadRequest, askForName},
+		{`{"do":"dance"}`, http.StatusBadRequest, askForName},
+		{`{"do":"set","name":"a:b"}`, http.StatusBadRequest, askForName},
+		{`{"do":"set","name":"gRace"}`, http.StatusOK, askIfYou},
+		{`{"do":"here","name":"Grace"}`, http.StatusConflict, askIfYou},
+		{`{"do":"here","name":"Ada"}`, http.StatusOK, ""},
 	} {
-		if w := webDo(t, h, "POST", "/api/name", body); w.Code != want {
-			t.Errorf("%s: %d, want %d: %s", body, w.Code, want, w.Body)
+		if w := webDo(t, h, "POST", "/api/name", step.body); w.Code != step.code {
+			t.Fatalf("%s: %d, want %d: %s", step.body, w.Code, step.code, w.Body)
+		}
+		if webGet(t, h, "/api/name", &q); q.Ask != step.ask {
+			t.Fatalf("after %s: %+v", step.body, q)
 		}
 	}
-	if w := webDo(t, h, "POST", "/api/name", `{"name":"Ada"}`); w.Code != http.StatusOK {
-		t.Fatalf("%d %s", w.Code, w.Body)
+	wantCurrent(t, ada, "Ada")
+	if err := coreidentity.SetMachineName("Ada L"); err != nil {
+		t.Fatal(err)
 	}
-	webGet(t, h, "/api/name", &q)
-	if q.Ask {
-		t.Fatal("asked again")
+	if webGet(t, h, "/api/name", &q); q.Ask != askForRename || q.Here != "Ada" {
+		t.Fatalf("%+v", q)
 	}
-	if got := peopleOn(t, ada); !strings.Contains(got, "Ada:\n") {
-		t.Fatalf("people list:\n%s", got)
+	if w := webDo(t, h, "POST", "/api/name", `{"do":"rename"}`); w.Code != http.StatusOK {
+		t.Fatal(w.Body)
 	}
-}
-
-// Where the list could not be asked when the name was chosen, the name must not
-// make its owner somebody else, and must not claim to hold where it cannot.
-func TestANameChosenWithoutTheListNeverTakesAPersonOver(t *testing.T) {
-	ada, grace := twoBoards(t)
-	t.Setenv("JAIRA_USER", "")
-	typed(t, grace, "", "people", "alias", "Alex", "asmith")
-	typed(t, grace, "", "people", "alias", "Ada", "ada")
-	typed(t, grace, "", "people", "alias", "Ada", "countess")
-	typed(t, grace, "", "fetch")
-	typed(t, ada, "", "fetch")
-
-	typed(t, t.TempDir(), "", "whoami", "--set", "asmith")
-	if got := coreidentity.Current(ada); got != "Ada" || coreidentity.IsMe(ada, "Alex") {
-		t.Fatalf("acting as %q, is Alex: %v", got, coreidentity.IsMe(ada, "Alex"))
-	}
-	gitRun(t, ada, "config", "user.name", "newcomer")
-	gitRun(t, ada, "config", "user.email", "new@example.test")
-	if got := coreidentity.Current(ada); got != "newcomer" || coreidentity.IsMe(ada, "Alex") {
-		t.Fatalf("unlisted: acting as %q, is Alex: %v", got, coreidentity.IsMe(ada, "Alex"))
-	}
-	if out := typed(t, ada, "", "whoami"); !strings.Contains(out, `not used: a name of Alex here; if that is you: jaira people alias "Alex" "newcomer"`) {
-		t.Fatalf("whoami does not say why:\n%s", out)
-	}
-	gitRun(t, ada, "config", "user.name", "ada")
-
-	gitRun(t, ada, "remote", "set-url", "origin", filepath.Join(t.TempDir(), "gone.git"))
-	before := coreidentity.MachineName()
-	for name, code := range map[string]int{"Alex": ExitValidation, "ASMITH": ExitValidation, "countess": ExitError, "-": ExitUsage} {
-		if out, err := runCLI(t, ada, "whoami", "--set", name); exitCode(err) != code {
-			t.Errorf("--set %s offline: exit %d, want %d (%v)\n%s", name, exitCode(err), code, err, out)
-		}
-	}
-	if got := coreidentity.MachineName(); got != before {
-		t.Fatalf("a refused name was kept: %q", got)
-	}
-}
-
-// Whatever git calls the person, the name they chose holds here and can be
-// changed. One git names in no way the list can hold stays off the list: an
-// entry nothing ties to them would read as somebody else's.
-func TestTheChosenNameHoldsUnderAnyGitName(t *testing.T) {
-	for _, git := range []string{"jane", "Doe, Jane", "team: jane", "#jane", ""} {
-		t.Run(git, func(t *testing.T) {
-			ada, _ := twoBoards(t)
-			t.Setenv("JAIRA_USER", "")
-			for _, k := range []string{"USER", "USERNAME", "LOGNAME"} {
-				t.Setenv(k, "")
-			}
-			gitRun(t, ada, "config", "user.name", git)
-			for _, name := range []string{"Jane", "Janet"} {
-				out := typed(t, ada, "", "whoami", "--set", name)
-				publishName(ada)
-				listed := coreidentity.People(ada).Find(name) != nil
-				if listed != (git == "jane") || listed == strings.Contains(out, "Only this computer knows it") {
-					t.Fatalf("%s listed: %v\n%s", name, listed, out)
-				}
-				if got := coreidentity.Current(ada); got != name {
-					t.Fatalf("acting as %q after choosing %s:\n%s", got, name, out)
-				}
-			}
-		})
-	}
+	wantCurrent(t, ada, "Ada L")
 }

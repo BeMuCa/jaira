@@ -252,12 +252,11 @@ type Server struct {
 	AllowHost string
 	// Phones are the phones that may decide under AllowHost; nil for none.
 	Phones *phone.Store
-	// AskName says whether the person this command runs as should be asked what
-	// jaira calls them, and the name to offer. SetName takes the answer, ""
-	// for a no; a name of somebody else is ErrConflict unless join is set.
-	// Both nil: nobody is asked.
-	AskName func() (suggested string, ask bool)
-	SetName func(name string, join bool) error
+	// Name is what to ask the person this command runs as about their name, as
+	// JSON with an "ask" that is "" for nothing; AnswerName takes the answer.
+	// A name of somebody else is ErrConflict. nil: nobody is asked.
+	Name       func() any
+	AnswerName func(NameAnswer) error
 	// Log records every error answer, failed fetch or push, and panic, with
 	// its time and cause. nil records nothing.
 	Log *log.Logger
@@ -373,8 +372,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/epics/{name}/tickets/{id}", s.handleUnassign)
 	mux.HandleFunc("POST /api/epics/{name}/close", s.handleClose)
 	mux.HandleFunc("POST /api/epics/{name}/reopen", s.handleReopen)
-	mux.HandleFunc("GET /api/name", s.handleAskName)
-	mux.HandleFunc("POST /api/name", s.handleSetName)
+	mux.HandleFunc("GET /api/name", s.handleName)
+	mux.HandleFunc("POST /api/name", s.handleAnswerName)
 	mux.HandleFunc("GET /api/sync", s.handleSync)
 	mux.HandleFunc("GET /api/waiting", s.handleWaiting)
 	mux.HandleFunc("GET /api/phone", s.handlePhone)
@@ -642,36 +641,35 @@ func (s *Server) write(w http.ResponseWriter, err error) {
 	writeJSON(w, http.StatusOK, s.SyncState())
 }
 
-// handleAskName asks only on this computer: whoever reads through the proxy may
-// be somebody else, and could not answer.
-func (s *Server) handleAskName(w http.ResponseWriter, r *http.Request) {
-	var out struct {
-		Ask       bool   `json:"ask"`
-		Suggested string `json:"suggested"`
-	}
-	if s.AskName != nil && loopbackHost(r.Host) && !proxied(r) {
-		out.Suggested, out.Ask = s.AskName()
-	}
-	writeJSON(w, http.StatusOK, out)
+// NameAnswer is what a person answered about their name: "set" it for this
+// computer, "join" the person who has it here, be called Name only "here",
+// "rename" the name they have here, or "keep" that one.
+type NameAnswer struct {
+	Do   string `json:"do"`
+	Name string `json:"name"`
 }
 
-func (s *Server) handleSetName(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Name *string `json:"name"`
-		Join bool    `json:"join"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Name == nil || s.SetName == nil {
-		writeError(w, http.StatusBadRequest, fmt.Errorf(`want {"name": "<your name, empty for none>", "join": <true when the name is yours already>}`))
+// handleName asks only on this computer: whoever reads through the proxy may
+// be somebody else, and could not answer.
+func (s *Server) handleName(w http.ResponseWriter, r *http.Request) {
+	if s.Name == nil || !loopbackHost(r.Host) || proxied(r) {
+		writeJSON(w, http.StatusOK, map[string]string{"ask": ""})
 		return
 	}
-	if err := s.SetName(*body.Name, body.Join); errors.Is(err, ErrConflict) {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "kind": "name-taken"})
+	writeJSON(w, http.StatusOK, s.Name())
+}
+
+func (s *Server) handleAnswerName(w http.ResponseWriter, r *http.Request) {
+	var a NameAnswer
+	if err := json.NewDecoder(r.Body).Decode(&a); err != nil || a.Do == "" || s.AnswerName == nil {
+		writeError(w, http.StatusBadRequest, fmt.Errorf(`want {"do": "set"|"join"|"here"|"rename"|"keep", "name": "<for set and here>"}`))
 		return
-	} else if err != nil {
+	}
+	if err := s.AnswerName(a); err != nil {
 		writeError(w, statusOf(err), err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	s.handleName(w, r)
 }
 
 func (s *Server) handleSync(w http.ResponseWriter, _ *http.Request) {

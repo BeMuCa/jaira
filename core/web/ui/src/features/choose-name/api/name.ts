@@ -1,11 +1,13 @@
 import { request } from '@/shared/api';
 
-export type NameQuestion = { ask: boolean; suggested: string };
+// What is open about the person's name: none set on this computer ("name"),
+// somebody on this board has it ("taken"), or they go by another one here
+// ("rename"); "" for nothing.
+export type NameQuestion = { ask: '' | 'name' | 'taken' | 'rename'; name: string; here: string; suggested: string };
+export type NameAnswer = { do: 'set' | 'join' | 'here' | 'rename' | 'keep'; name?: string };
 
 export const fetchName = () => request<NameQuestion>('/api/name');
 
-// Keeps the name for every board of this computer, as 'jaira whoami --set'
-// does; an empty one says no, and nobody asks again. A name somebody else on
-// the board has answers 409 unless join says that is the same person.
-export const setName = (name: string, join = false) =>
-  request('/api/name', { method: 'POST', body: JSON.stringify({ name, join }) });
+// Answers with what is open afterwards.
+export const answerName = (answer: NameAnswer) =>
+  request<NameQuestion>('/api/name', { method: 'POST', body: JSON.stringify(answer) });

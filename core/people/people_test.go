@@ -198,51 +198,91 @@ func TestAnOfflineWriteIsRefused(t *testing.T) {
 }
 
 func TestClaim(t *testing.T) {
-	const file = "Berk: BeMuCa, b@example.test\nGrace: gh\n"
+	const file = "Berk: BeMuCa, b@example.test\nGrace: gh, id=grace1\n"
+	me := func(git, email string) Me { return Me{ID: "mine", Git: git, Email: email} }
 	for _, c := range []struct {
-		what, name, git, email string
-		join                   bool
-		want                   string
-		changed                bool
-		err                    error
+		what string
+		me   Me
+		name string
+		how  How
+		want string // the line it leaves, or "" for an untouched list
+		err  error
 	}{
-		{"a new person", "Ada", "ada-git", "ada@example.test", false, "Ada: ada-git", true, nil},
-		{"a new person under git's name", "ada", "ada", "", false, "ada:", true, nil},
-		{"an umlaut and a space", " Jörg Müller ", "jm", "", false, "Jörg Müller: jm", true, nil},
-		{"a git name the file cannot hold", "Jane", "Doe, Jane", "", false, "", false, ErrNoGitName},
-		{"a name with a joiner", "\u0639\u0644\u06cc\u200c\u0631\u0636\u0627", "ali", "", false, "\u0639\u0644\u06cc\u200c\u0631\u0636\u0627: ali", true, nil},
-		{"nothing but a joiner", "\u200d", "ali", "", false, "", false, ErrBadName},
-		{"no git name", "Ada", "", "", false, "", false, ErrNoGitName},
-		{"no git name, joined", "Grace", "", "", true, "", false, ErrNoGitName},
-		{"no git name, known by email", "Berkan", "", "b@example.test", false, "Berkan: b@example.test, BeMuCa, Berk", true, nil},
-		{"known by git name", "Berkan", "bemuca", "", false, "Berkan: b@example.test, BeMuCa, Berk", true, nil},
-		{"known by email", "Berkan", "other", "B@example.test", false, "Berkan: b@example.test, BeMuCa, Berk", true, nil},
-		{"known and unchanged", "Berk", "BeMuCa", "", false, "", false, nil},
-		{"somebody else's name", "gh", "ada-git", "", false, "", false, ErrTaken},
-		{"somebody else's name, joined", "Grace", "ada-git", "", true, "Grace: ada-git, gh", true, nil},
-		{"a listed person takes nobody's name by joining", "Grace", "BeMuCa", "", true, "", false, ErrTaken},
-		{"empty", "  ", "ada-git", "", false, "", false, ErrBadName},
-		{"colon", "a:b", "ada-git", "", false, "", false, ErrBadName},
-		{"comma", "a,b", "ada-git", "", false, "", false, ErrBadName},
-		{"comment", "#a", "ada-git", "", false, "", false, ErrBadName},
-		{"line break", "a\r\nb", "ada-git", "", false, "", false, ErrBadName},
-		{"arrow key", "a\x1b[D", "ada-git", "", false, "", false, ErrBadName},
-		{"zero width space", "\u200b", "ada-git", "", false, "", false, ErrBadName},
-		{"not UTF-8", "a\xff", "ada-git", "", false, "", false, ErrBadName},
+		{"a new person", me("ada-git", "ada@example.test"), "Ada", Link, "Ada: ada-git, id=mine", nil},
+		{"a new person under git's name", me("ada", ""), "ada", Link, "ada: id=mine", nil},
+		{"an umlaut and a space", me("jm", ""), " Jörg Müller ", Link, "Jörg Müller: jm, id=mine", nil},
+		{"a git name the file cannot hold", me("Doe, Jane", ""), "Jane", Link, "Jane: id=mine", nil},
+		{"no git name", me("", ""), "Ada", Link, "Ada: id=mine", nil},
+		{"known by git name, linked", me("bemuca", ""), "Berkan", Link, "Berk: b@example.test, BeMuCa, id=mine", nil},
+		{"known by git name, renamed", me("bemuca", ""), "Berkan", Rename, "Berkan: b@example.test, BeMuCa, Berk, id=mine", nil},
+		{"known by email", me("other", "B@example.test"), "Berk", Link, "Berk: b@example.test, BeMuCa, other, id=mine", nil},
+		{"git's name is another computer's", me("gh", ""), "Dora", Rename, "Dora: id=mine", nil},
+		{"somebody else's name", me("ada-git", ""), "gh", Rename, "", ErrTaken},
+		{"somebody else's name, theirs by git too", me("gh", ""), "Grace", Link, "", ErrTaken},
+		{"a second computer", me("ada-git", ""), "Grace", Join, "Grace: ada-git, gh, id=grace1, id=mine", nil},
+		{"known by git, joins another", me("BeMuCa", ""), "Grace", Join, "Grace: gh, id=grace1, id=mine", nil},
+		{"empty", me("ada-git", ""), "  ", Link, "", ErrBadName},
+		{"colon", me("ada-git", ""), "a:b", Link, "", ErrBadName},
+		{"comma", me("ada-git", ""), "a,b", Link, "", ErrBadName},
+		{"comment", me("ada-git", ""), "#a", Link, "", ErrBadName},
+		{"token", me("ada-git", ""), "id=grace1", Link, "", ErrBadName},
+		{"line break", me("ada-git", ""), "a\r\nb", Link, "", ErrBadName},
+		{"arrow key", me("ada-git", ""), "a\x1b[D", Link, "", ErrBadName},
+		{"nothing to see", me("ada-git", ""), "\u200b", Link, "", ErrBadName},
+		{"not UTF-8", me("ada-git", ""), "a\xff", Link, "", ErrBadName},
 	} {
 		t.Run(c.what, func(t *testing.T) {
 			l := Parse([]byte(file))
-			changed, err := l.Claim(c.name, c.git, c.email, c.join)
-			if !errors.Is(err, c.err) || err == nil && changed != c.changed {
-				t.Fatalf("Claim = %v, %v; want %v, %v", changed, err, c.changed, c.err)
+			changed, err := l.Claim(c.me, c.name, c.how)
+			if !errors.Is(err, c.err) || changed != (c.want != "") {
+				t.Fatalf("Claim = %v, %v; want %q, %v", changed, err, c.want, c.err)
 			}
 			got := string(l.Bytes())
-			if c.want == "" && got != string(Parse([]byte(file)).Bytes()) {
-				t.Fatalf("the list changed:\n%s", got)
+			if c.want == "" {
+				if got != string(Parse([]byte(file)).Bytes()) {
+					t.Fatalf("the list changed:\n%s", got)
+				}
+				return
 			}
-			if !strings.Contains(got, c.want+"\n") {
+			if !strings.Contains(got, "\n"+c.want+"\n") {
 				t.Fatalf("no line %q in\n%s", c.want, got)
 			}
+			if again, err := l.Claim(c.me, c.name, c.how); again || err != nil && c.how != Link {
+				t.Fatalf("a second time: %v, %v", again, err)
+			}
 		})
+	}
+}
+
+// What an entry carries that this build does not know is somebody's data - a
+// newer jaira's keys, a hand-made line: every rewrite keeps it as it stands,
+// and none of it is a name.
+func TestUnknownTokensSurviveEveryRewrite(t *testing.T) {
+	const tokens = "id=a1, key=age1Qz+/x==, KEY=Q, x:y, id=a2, key=AGE1qz+/x=="
+	l := Parse([]byte("Berk: BeMuCa, " + tokens + "\n"))
+	for _, change := range []func() error{
+		func() error { _, err := l.Alias("Berk", "berkc"); return err },
+		func() error { return l.Rename("Berk", "Berkan") },
+		func() error { _, err := l.Claim(Me{ID: "a3", Git: "wb"}, "Berkan", Join); return err },
+		func() error { _, err := l.Claim(Me{ID: "a3", Git: "wb"}, "Bo", Rename); return err },
+	} {
+		if err := change(); err != nil {
+			t.Fatal(err)
+		}
+		l = Parse(l.Bytes())
+	}
+	got := string(l.Bytes())
+	for _, tok := range strings.Split(tokens, ", ") {
+		if strings.Count(got, tok) != 1 {
+			t.Errorf("%s is there %d times:\n%s", tok, strings.Count(got, tok), got)
+		}
+	}
+	for _, name := range []string{"id=a1", "key=age1Qz+/x=="} {
+		if l.Find(name) != nil || slices.Contains(l.Names("Bo"), name) {
+			t.Errorf("%s passes for a name", name)
+		}
+	}
+	if l.ByID("a2") == nil || l.ByID("a3") != l.ByID("a1") || l.ByID("") != nil {
+		t.Errorf("ids are not found:\n%s", got)
 	}
 }

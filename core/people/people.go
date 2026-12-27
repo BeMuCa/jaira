@@ -13,7 +13,11 @@
 //
 //	berkc: BeMuCa, berk@example.com
 //
-// the jaira name, a colon, then the other names, comma-separated. Lines
+// the jaira name, a colon, then the other names, comma-separated. Among the
+// names may stand tokens, "<key>=<value>" (Person.Tokens): "id=<user id>" says
+// which computers are this person's. They sit where an alias does because a
+// jaira that does not know them, 0.7.2 and older, keeps every alias when it
+// rewrites the file. Lines
 // starting with # and blank lines are ignored, so a person may edit the ref's
 // file by hand; a write through jaira rewrites it sorted, without them.
 //
@@ -37,6 +41,26 @@ import (
 type Person struct {
 	Name    string   `json:"name"`
 	Aliases []string `json:"aliases"`
+	// Tokens are the "<key>=<value>" entries of the line, kept as they stand
+	// whether this build knows the key or not. They name nobody and are shown
+	// to nobody.
+	Tokens []string `json:"-"`
+}
+
+// idKey is the token carrying a user id, one per computer of the person. An
+// id only says which entry a computer's owner chose: whoever may push to the
+// repository can write any id, so nothing may be allowed because of one.
+const idKey = "id="
+
+func (p *Person) hasID() bool {
+	return slices.ContainsFunc(p.Tokens, func(t string) bool { return strings.HasPrefix(t, idKey) })
+}
+
+// isToken tells "<key>=<value>" from a name: a lower-case key, and no space.
+func isToken(v string) bool {
+	key, value, ok := strings.Cut(v, "=")
+	return ok && key != "" && value != "" && !strings.ContainsFunc(v, unicode.IsSpace) &&
+		strings.Trim(key, "abcdefghijklmnopqrstuvwxyz0123456789-_") == ""
 }
 
 // List is the whole file. The zero value and a nil *List are an empty list,
@@ -52,8 +76,6 @@ var (
 	// ErrTaken means a name already belongs to somebody else. Nothing was
 	// written.
 	ErrTaken = errors.New("name belongs to another person")
-	// ErrNoGitName means git does not name the person in a way the file can hold.
-	ErrNoGitName = errors.New("the people list cannot tell who you are")
 	// ErrUnknown means no person goes by that name.
 	ErrUnknown = errors.New("no person of that name")
 )
@@ -75,7 +97,14 @@ func Parse(content []byte) *List {
 		}
 		p := Person{Name: name}
 		for _, a := range strings.Split(rest, ",") {
-			if a = strings.TrimSpace(a); a != "" && !same(a, name) && !containsFold(p.Aliases, a) {
+			a = strings.TrimSpace(a)
+			if isToken(a) {
+				if !slices.Contains(p.Tokens, a) {
+					p.Tokens = append(p.Tokens, a)
+				}
+				continue
+			}
+			if a != "" && !same(a, name) && !containsFold(p.Aliases, a) {
 				p.Aliases = append(p.Aliases, a)
 			}
 		}
@@ -99,7 +128,7 @@ func (l *List) Bytes() []byte {
 	for _, p := range l.Sorted() {
 		b.WriteString(p.Name)
 		b.WriteString(":")
-		for i, a := range p.Aliases {
+		for i, a := range slices.Concat(p.Aliases, p.Tokens) {
 			if i > 0 {
 				b.WriteString(",")
 			}
@@ -248,41 +277,95 @@ func (l *List) Rename(old, to string) error {
 	return nil
 }
 
-// Claim makes name the jaira name of the person acting, whom git calls
-// gitName and email. Somebody the list knows by either is renamed; somebody it
-// does not know is added, with gitName as an alias. Where the file cannot hold
-// gitName nothing would tie the entry to them, so none is made: ErrNoGitName. The email is only looked
-// up, never written: the list may travel on a public remote. A name of
-// somebody else is refused with ErrTaken, unless join says they are the same
-// person and gitName is one more name of theirs. Reports whether anything
-// changed.
-func (l *List) Claim(name, gitName, email string, join bool) (bool, error) {
+// Me is what a computer knows of the person at it: their user id, and git's
+// names for them.
+type Me struct{ ID, Git, Email string }
+
+// ByID is the person whose entry carries the user id, or nil.
+func (l *List) ByID(id string) *Person {
+	if l == nil || id == "" {
+		return nil
+	}
+	for i := range l.People {
+		if slices.Contains(l.People[i].Tokens, idKey+id) {
+			return &l.People[i]
+		}
+	}
+	return nil
+}
+
+// Entry is the person me is: the one carrying their id, else one git's names
+// find that carries nobody's id yet. An entry with other ids only is another
+// computer's, and whether that is the same human only they can say.
+func (l *List) Entry(me Me) *Person {
+	if p := l.ByID(me.ID); p != nil {
+		return p
+	}
+	if p := l.ByGit(me); p != nil && !p.hasID() {
+		return p
+	}
+	return nil
+}
+
+// ByGit is the person git's names for me mean, whoever's ids they carry.
+func (l *List) ByGit(me Me) *Person {
+	if p := l.Find(me.Git); p != nil {
+		return p
+	}
+	return l.Find(me.Email)
+}
+
+// How says how far Claim may go.
+type How int
+
+const (
+	// Link gives me an entry or marks the one me has; it changes no name.
+	Link How = iota
+	// Rename also makes name the jaira name of that entry.
+	Rename
+	// Join puts me on the entry name already means: the person said that it
+	// is them.
+	Join
+)
+
+// Claim records on the list that me goes by name, and leaves their id on the
+// entry. A name of somebody else is refused with ErrTaken unless how is Join.
+// Git's user.name becomes an alias where the file can hold it and nobody has
+// it, so that tickets written under it are found; the email is only looked up,
+// never written, as the list may travel on a public remote. Reports whether
+// anything changed.
+func (l *List) Claim(me Me, name string, how How) (bool, error) {
 	name = strings.TrimSpace(name)
 	if err := check(name); err != nil {
 		return false, err
 	}
-	me := l.Find(gitName)
-	if me == nil {
-		me = l.Find(email)
-	}
-	if me != nil {
-		if me.Name == name {
-			return false, nil
+	before := string(l.Bytes())
+	p, other := l.Entry(me), l.Find(name)
+	if other != nil && other != p {
+		if how != Join {
+			return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, name, other.Name)
 		}
-		return true, l.Rename(me.Name, name)
+		if mine := l.ByID(me.ID); mine != nil {
+			mine.Tokens = slices.DeleteFunc(mine.Tokens, func(t string) bool { return t == idKey+me.ID })
+		}
+		p = other
 	}
-	other := l.Find(name)
-	if other != nil && !join {
-		return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, name, other.Name)
-	}
-	if check(strings.TrimSpace(gitName)) != nil {
-		return false, fmt.Errorf("%w: git's user.name is %q", ErrNoGitName, gitName)
-	}
-	if other == nil {
+	if p == nil {
 		l.People = append(l.People, Person{Name: name})
+		p = &l.People[len(l.People)-1]
 	}
-	added, err := l.Alias(name, gitName)
-	return added || other == nil, err
+	if !slices.Contains(p.Tokens, idKey+me.ID) {
+		p.Tokens = append(p.Tokens, idKey+me.ID)
+	}
+	if how == Rename {
+		if err := l.Rename(p.Name, name); err != nil {
+			return false, err
+		}
+	}
+	if git := strings.TrimSpace(me.Git); check(git) == nil && l.Find(git) == nil {
+		p.Aliases = append(p.Aliases, git)
+	}
+	return before != string(l.Bytes()), nil
 }
 
 // Check says why name cannot be a jaira name, or nil.
@@ -297,6 +380,8 @@ func check(name string) error {
 		return fmt.Errorf("%w: %q carries a colon, a comma or a line break, which the people file splits on", ErrBadName, name)
 	case strings.HasPrefix(name, "#"):
 		return fmt.Errorf("%w: %q starts with #, which the people file reads as a comment", ErrBadName, name)
+	case isToken(name):
+		return fmt.Errorf("%w: %q reads as a token of the people file, not as a name", ErrBadName, name)
 	case !utf8.ValidString(name), strings.ContainsFunc(name, unicode.IsControl), !strings.ContainsFunc(name, unicode.IsGraphic):
 		return fmt.Errorf("%w: %q carries a character that cannot be seen", ErrBadName, name)
 	}
