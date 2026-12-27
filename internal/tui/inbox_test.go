@@ -1491,10 +1491,13 @@ func TestAnAnswerGoesToTheNameThatWrote(t *testing.T) {
 // person is themselves: a container may give one email to everybody.
 func TestTheReadersEmailHidesNoListedPerson(t *testing.T) {
 	m := newInboxModel(t, 150, 40)
-	withPeople(t, "Sascha: alexander\n")
+	withPeople(t, "")
 	m.refSync = &refsync.Syncer{Repo: mailRepo(t)}
 	m.myAliases = append(m.myAliases, "dev@container.test")
 	openChat(t, m, gitrepo.Author{Name: "alexander", Email: "dev@container.test"}, gitrepo.Author{Name: "my old name", Email: "dev@container.test"})
+	// The list may learn of them while the tab is open.
+	boardPeople.Store(people.Parse([]byte("Sascha: alexander\n")))
+	m.loadInbox()
 	if got := chatNamesShown(m); !slices.Contains(got, "Sascha") || slices.Contains(got, "my old name") {
 		t.Errorf("the chat lists %q, want Sascha and not the reader's other name", got)
 	}

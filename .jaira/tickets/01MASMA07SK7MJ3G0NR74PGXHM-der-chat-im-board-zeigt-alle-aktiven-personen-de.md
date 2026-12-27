@@ -23,23 +23,41 @@ commits:
   - d595e9fb9e6af847cdabf8feecb6593e4ec84296
   - 5841172f1d5b1291ed1241b31cd1037962e3f07e
   - 8cc16a057e24ea90b9fe4a9517556abfc8e51a24
+  - f108dec042c3cb4f65c4d910a947550cb7aedfc0
 created-at: 2026-12-26T16:52:53Z
-updated-at: 2026-12-27T03:22:11Z
+updated-at: 2026-12-27T03:27:46Z
 updated-by: Berk
 claimed-by: 4PGXHM-worker
 claimed-at: 2026-12-27T02:58:59Z
 executed-by: opus-5-6 medium
 outcome-what: "Der Chat-Tab listet Partner und alle aktiven Personen (identity.Active, dieselbe Regel wie 'jaira people'), je Person einmal ueber alle Namen der people-Liste; die erste Nachricht geht aus dem Board; die Historie wird erst beim Oeffnen von Comms im Hintergrund gelesen."
 outcome-why: "Bisher stand dort nur, mit wem es schon Nachrichten gab; die erste ging nur ueber 'jaira msg'."
-outcome-resolves: "DoD 1-5 und 7-9 mit Tests; 6 bleibt fuer die Person. Zweiter Jagd-Befund an der Ursache behoben: keine Zusammenlegung ueber Commit-E-Mails mehr (decision-Notiz)."
-review-summary: none
-review-gaps: "removed identity.Known and its owner tables (about 100 lines). Left: loadChatPeople runs on every arrow key as loadChat did before (7 ms)."
-test-verdict: "fail: tests green, demo ok; see hunt-verdict"
-hunt-verdict: "fail: bughunt done at 8cc16a057, 1 change (blocker: a listed person committing under the reader's git email is missing)"
-round: 4
-back-from: testing
+outcome-resolves: "DoD 1-5 und 7-9 mit Tests; 6 bleibt fuer die Person. Dritter Jagd-Befund behoben: gelistete Personen fallen nie ueber die E-Mail des Lesers heraus."
+review-summary: "The Chat tab of Comms (i, then C) now lists everybody active on the board, not only people a message was already exchanged with: ticket assignees and creators plus commit authors of the last 30 days, each under the name on the people list. People with messages come first, the rest follow dimmed, both by name; the reader and bots are left out. Messages stored under several listed names of one person are read as one conversation and counted together, and an answer goes to the listed name. Names that only an email connects stay separate, because the other side reads its inbox by the people list and the answer would be lost. The rule for who is active moved from the CLI into core/identity.Active, so 'jaira people' follows it too. The git history is read in the background when Comms opens, never at start or reload. An open Chat tab refreshes with each reload, and the selection stays on its person."
+review-gaps: |-
+  note: edge: fix-now: internal/tui/inbox.go:271 - class: a filter that depends on the people list runs once, when the authors arrive, and drops them for good; somebody under the reader's git email whom a fetch adds to the people list while Comms is open stays missing until Comms is reopened. Fix: keep all authors in chatAuthors and filter in loadChatPeople, with a test that changes the list after the authors came in
+  note: limit: an unlisted name under the reader's own git email counts as the reader, and an unlisted name on a ticket stays a second entry beside the listed person; both end with 'jaira people alias'
+  note: elsewhere: internal/tui/inbox.go:403 (chatSent, and chatInput as a whole) - one draft serves all conversations, there before this change (8b2702f2f, VX6N7V): a line left with esc for A stands in the composer for B, and a send that lands clears what was typed for B meanwhile; new ticket
+test-verdict: "pass: internal/tui whole package, core/identity, core/release, internal/wintrap, the core/role check and internal/cli (people, msg, inbox, name) green; DoD 1-5, 7-9 verified; on a scratch board in a real terminal: first message to a person without history arrives, a send without the remote says 'not sent' and keeps the line, three parallel sends all arrive, a new writer appears in the open tab without a key. DoD 6 left for the person. Whole suite: not run yet"
+hunt-verdict: "pass: bughunt done at f108dec04, 1 change, no blocker (shared email plus people list change while Comms is open; heals by reopening), 1 pre-existing from round 1 (one draft line for all conversations; note for the person)"
+round: 5
+back-from: review
 back-by: lane
-back-count: 3
+back-count: 1
+review-verdict: "accept: DoD 1-5 and 7-9 are met by the code, the affected tests and a live run of the board; no blocker, one small edge to close (fix-now). DoD 6 is the person's to tick; the whole suite has not been run here"
+review-round: 4
+review-verdict-gaps: |-
+  note: edge: fix-now: internal/tui/inbox.go:271 - class: a filter that depends on the people list runs once, when the authors arrive, and drops them for good; somebody under the reader's git email whom a fetch adds to the people list while Comms is open stays missing until Comms is reopened. Fix: keep all authors in chatAuthors and filter in loadChatPeople, with a test that changes the list after the authors came in
+  note: limit: an unlisted name under the reader's own git email counts as the reader, and an unlisted name on a ticket stays a second entry beside the listed person; both end with 'jaira people alias'
+  note: elsewhere: internal/tui/inbox.go:403 (chatSent, and chatInput as a whole) - one draft serves all conversations, there before this change (8b2702f2f, VX6N7V): a line left with esc for A stands in the composer for B, and a send that lands clears what was typed for B meanwhile; new ticket
+review-check: |-
+  1. cd ~/code/X_General/jaira-4PGXHM && go build -o ~/jaira-demo/jaira-4pg ./cmd/jaira && ~/jaira-demo/demo-4pg.sh - a throwaway board is built, and a line 'Afterwards, what Mia received: bash ...' is printed; copy it
+  2. press enter, then i, then C - the chat lists Bob once, grace with '1 new', and Mia Müller dimmed; neither ada nor github-actions is there
+  3. wait 40 seconds without a key - aaron appears with '1 new', and the selection is still on Bob
+  4. move down to Mia Müller - the right side says 'No messages with this person yet.'
+  5. (seen by a person) press enter twice, type hello, press enter - 'sent' shows, and hello stands in the conversation
+  6. press esc three times, then q, and run the copied line - Mia's inbox shows hello from ada
+stop-after-fix: "true"
 ---
 
 # Der Chat im Board zeigt alle aktiven Personen des Repos und man kann jeder direkt schreiben
@@ -113,3 +131,17 @@ back-count: 3
 - **2026-12-27 03:20 · Berk** — bughunt: done at 8cc16a057 - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/identity/active.go core/identity/active_test.go core/release/notes/4PGXHM.md docs/COMMANDS.md internal/cli/people.go internal/cli/people_active_test.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
 - **2026-12-27 03:21 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-27 03:21 · Berk** — Zur decision oben: ein Name, den die people-Liste kennt, steht immer im Chat, auch unter der git-E-Mail des Lesers. Bewusst so gelassen: ein UNBEKANNTER Name unter der eigenen git-E-Mail gilt als man selbst (anderer Rechner). Wer sich mit Fremden eine E-Mail teilt und auf keiner Liste steht, fehlt im Chat, bis er schreibt, ein Ticket hat oder seinen jaira-Namen waehlt; 'jaira msg' erreicht ihn.
+- **2026-12-27 03:22 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:22 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:22 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:22 · Berk** — waiting: bug hunt Runde 4 (Subagent) since 04:22
+- **2026-12-27 03:23 · Berk** — bughunt: change: internal/tui/inbox.go:271 - class: the recent authors are filtered once, when they arrive, by the people list of that moment, and the dropped ones are gone for as long as Comms stays open, while the list itself is read again on every fetch (internal/tui/model.go:1336); example: reader and alexander commit under dev@container.test, Comms is open, a fetch brings "Sascha: alexander" - Sascha stays missing from the chat, also after a reload, until Comms is closed and opened again. An edge, not a blocker: it needs a shared email plus a list change while Comms is open, heals by reopening, and somebody who writes shows up through their message anyway. Filtering in loadChatPeople instead of on arrival would cover it. blame: f108dec04 (the list check); ran: scratch test on the chat model in a copy of f108dec04 (after the list change [berk], after reopening [berk Sascha])
+- **2026-12-27 03:23 · Berk** — hunt report: 1 finding, change, not a blocker, as a note here; no pre-existing one | nothing read whole: follow-up hunt, only internal/tui/inbox.go and internal/tui/inbox_test.go changed since 8cc16a057, read as the diff plus the callees in core/people, core/identity and internal/tui/model.go | not checked: a send over a network remote, a live terminal, two real computers. The hunter saw the full ticket text before the hunt, by a jaira show run too early, so the eyes were not fresh
+- **2026-12-27 03:23 · Berk** — bughunt: done at f108dec04 - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/identity/active.go core/identity/active_test.go core/release/notes/4PGXHM.md docs/COMMANDS.md internal/cli/people.go internal/cli/people_active_test.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
+- **2026-12-27 03:24 · Berk** — Vorfuehrung fuer die Abnahme: ~/jaira-demo/demo-4pg.sh (Wegwerf-Board, Binary ~/jaira-demo/jaira-4pg aus f108dec04). Enter oeffnet das Board, dann i, C. Bob (zwei git-Namen) steht einmal da, github-actions nicht, Mia Mueller gedimmt ohne Verlauf. 40 Sekunden nach dem Oeffnen schreibt aaron zum ersten Mal und erscheint von selbst. Das Skript druckt den Befehl, der zeigt, was bei Mia ankam.
+- **2026-12-27 03:24 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:24 · Berk** — waiting: review (frischer Subagent) since 04:24
+- **2026-12-27 03:27 · Berk** — review: done at f108dec04
+- **2026-12-27 03:27 · Berk** — review: fix-now: internal/tui/inbox.go:271 - filter the reader's own unlisted names out of the recent authors in loadChatPeople instead of once on arrival, so a people-list change that a fetch brings while Comms is open takes effect; add a test for it
+- **2026-12-27 03:27 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:27 · Berk** — stop-after-fix gesetzt: der fix-now-Punkt der Review ist ein kleiner Umzug eines Filters, ohne Lock und ohne Parser.

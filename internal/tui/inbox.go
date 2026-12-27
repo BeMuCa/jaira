@@ -261,14 +261,12 @@ func (m *Model) openComms() tea.Cmd {
 }
 
 // chatAuthorsRead is the recent authors coming in: they join the people of an
-// open Chat tab. A name the people list does not know under an email of the
-// reader is the reader, on another computer; a listed one is who the list says,
-// whichever email a shared computer commits with.
+// open Chat tab.
 func (m *Model) chatAuthorsRead(msg chatAuthorsMsg) {
 	if msg.root != m.store.Root {
 		return
 	}
-	m.chatAuthors = slices.DeleteFunc(msg.authors, func(a gitrepo.Author) bool { return m.isMe(a.Email) && boardPeople.Load().Find(a.Name) == nil })
+	m.chatAuthors = msg.authors
 	if m.mode == modeComms && m.commsTab == commsChat {
 		m.refreshChat()
 		m.readShown()
@@ -639,7 +637,11 @@ func (m *Model) loadChatPeople() {
 		m.chatInboxes[partner] = append(m.chatInboxes[partner], slug)
 		add(partner)
 	}
-	for _, name := range identity.Active(m.allTickets, m.chatAuthors, listed) {
+	// A name the people list does not know under an email of the reader is the
+	// reader, on another computer; a listed one is who the list says, whichever
+	// email a shared computer commits with.
+	others := slices.DeleteFunc(slices.Clone(m.chatAuthors), func(a gitrepo.Author) bool { return m.isMe(a.Email) && listed.Find(a.Name) == nil })
+	for _, name := range identity.Active(m.allTickets, others, listed) {
 		partner := inbox.Slug(name)
 		names[partner] = name
 		add(partner)
