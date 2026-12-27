@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -288,7 +289,7 @@ func TestWebAcceptReadsTheTicketsOwnWorktree(t *testing.T) {
 // past it. One with a write still queued that the ref has moved past decides
 // nothing and says so.
 func TestWebDecisionLeavesALostOrQueuedWriteAlone(t *testing.T) {
-	for _, place := range []string{"queued, move", "queued, answer", "lost race"} {
+	for _, place := range []string{"queued, move", "queued, answer", "queued, reject", "lost race"} {
 		t.Run(place, func(t *testing.T) {
 			d := newDecidable(t, "file", "signoff", "ada", true)
 			d.path = ticketFiles(t, d.ada)[0]
@@ -334,6 +335,9 @@ func TestWebDecisionLeavesALostOrQueuedWriteAlone(t *testing.T) {
 			path, body := "/move", `{"to":"done","from":"signoff"}`
 			if place == "queued, answer" {
 				path, body = "/notes", `{"text":"mine","from":"signoff","answers":"which one?"}`
+			}
+			if place == "queued, reject" {
+				path, body = "/reject", `{"why":"no","from":"signoff"}`
 			}
 			code, ans := d.b.call("POST", "/"+d.id+path, body)
 			if code != 409 || !strings.Contains(fmt.Sprint(ans["error"]), "not been sent") {
@@ -473,6 +477,35 @@ func TestWebRejectsATicketWhoseFileIsBehind(t *testing.T) {
 		t.Errorf("the ref carries no rejection:\n%s", ref)
 	}
 	d.untouched()
+}
+
+// A rejection on a ref records the commits as Accept does: found in the
+// ticket's own worktree, in the same write as the rejection.
+func TestWebRejectOnARefRecordsTheCommits(t *testing.T) {
+	for _, place := range []string{"ref", "behind"} {
+		t.Run(place, func(t *testing.T) {
+			d := newDecidable(t, place, "signoff", "ada", false)
+			branch := "feat/" + strings.ToLower(d.h)
+			gitRun(t, d.ada, "commit", "--quiet", "--allow-empty", "-m", "base")
+			tree := filepath.Join(t.TempDir(), "own")
+			gitRun(t, d.ada, "worktree", "add", "--quiet", "-b", branch, tree)
+			gitRun(t, tree, "commit", "--quiet", "--allow-empty", "-m", "feat("+d.h+"): work")
+			sha := strings.TrimSpace(gitOut(t, tree, "rev-parse", "HEAD"))
+			writes := func() string { return gitOut(t, d.bare, "rev-list", "--count", gitref.RefName(d.id)) }
+			before := writes()
+
+			d.b.want(200, "POST", "/"+d.id+"/reject", `{"why":"no","from":"signoff","version":`+quote(d.shown()["version"].(string))+`}`)
+			on := gitOut(t, d.bare, "show", gitref.RefName(d.id)+":"+d.id+".md")
+			if !strings.Contains(on, sha) || !strings.Contains(on, "rejected-kind: wontfix") {
+				t.Errorf("want the rejection and %s:\n%s", sha, on)
+			}
+			was, _ := strconv.Atoi(strings.TrimSpace(before))
+			if now, _ := strconv.Atoi(strings.TrimSpace(writes())); now != was+1 {
+				t.Errorf("ref writes %d -> %d, want one", was, now)
+			}
+			d.untouched()
+		})
+	}
 }
 
 // A note fetches before it writes on a ref, so it may land on a state the page

@@ -296,6 +296,9 @@ func (w *webSource) Reject(id string, r web.Reject) error {
 	if err != nil {
 		return webErr(err)
 	}
+	if err := w.unseen(t); err != nil {
+		return w.saved(err)
+	}
 	// A file older than its ref is judged as the page shows it and rejected on
 	// the ref, like a ticket with no file here.
 	if n := w.s.Newest(t); n.BehindRef {
@@ -314,12 +317,17 @@ func (w *webSource) Reject(id string, r web.Reject) error {
 	if err := check(t); err != nil {
 		return webErr(err)
 	}
-	// On a ref it is asked again of the ticket that is written, after the fetch.
+	// On a ref it is asked again of the ticket that is written, after the fetch,
+	// and the commits go into that same write: the store stamps them on a file.
 	_, err = edit.Reject(w.s, w.y, t, kind, why, r.DuplicateOf, time.Now(), func(cur *ticket.Ticket) error {
 		if r.Version == "" {
 			return unread(cur)
 		}
-		return check(cur)
+		if err := check(cur); err != nil {
+			return err
+		}
+		commits := w.inOwnTree(gate.Env{}).DeriveCommits(cur)
+		return cur.Doc().SetList(ticket.FieldCommits, ticket.MergeCommits(commits, cur.Commits))
 	})
 	return w.saved(webErr(err))
 }

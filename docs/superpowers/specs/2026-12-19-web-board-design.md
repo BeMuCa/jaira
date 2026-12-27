@@ -305,8 +305,10 @@ what was read).
     version the server says it was applied to (`noted`, 6WAKAA), as a note on a
     ref fetches before it writes. The text stays, the panel reads the
     ticket again, and the next press names what it shows. Closing the dialog or
-    clearing the answer begins anew. Board drag and the lane picker send no
-    version yet (7BHXAN).
+    clearing the answer begins anew. A lane changed under an open Give back or
+    Reject dialog refuses every further press: close it and open it again. On a
+    current file only a change that has reached this clone refuses the press.
+    Board drag and the lane picker send no version yet (7BHXAN).
   - **Answer** is one write: `POST tickets/{id}/move {to, from, note,
     answers}`, the note ending `Question was: <question on one line>`. `in-progress` is
     preselected where the board has it (on a parked ticket its parking lane), else no lane and the button is off.
