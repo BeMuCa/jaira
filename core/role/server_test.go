@@ -133,7 +133,7 @@ exec "` + filepath.Join(strings.SplitN(path, string(os.PathListSeparator), 2)[0]
 	// no pause at all; there it stands still when the test wants to kill it.
 	r.write(t, "bin/sleep", `#!/usr/bin/env bash
 if [ "$1" = 77 ]; then
-  echo "$PPID" > "$RIG/watcher"
+  [ -e "$RIG/watcher" ] || echo "$PPID" > "$RIG/watcher"
   # Park is read before the look is counted: who counts and then asks to park
   # always gets one more look.
   [ ! -e "$RIG/park" ] || set -- 600
@@ -781,6 +781,7 @@ func TestServerWatchEndsWithItsTest(t *testing.T) {
 			}
 			test := exec.Command(os.Args[0], "-test.run=^TestServerWatchHelper$")
 			test.Env = append(r.env, "JAIRA_TEST_WATCH_IN="+r.here)
+			test.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pgid: leash(t)}
 			if err := test.Start(); err != nil {
 				t.Fatal(err)
 			}
@@ -798,7 +799,11 @@ func TestServerWatchEndsWithItsTest(t *testing.T) {
 			if _, err := fmt.Sscan(r.read("watcher"), &watch); err != nil {
 				t.Fatal(err)
 			}
-			gone := func() bool { return syscall.Kill(watch, 0) != nil }
+			// A dead one nobody waits for stays a zombie, as in a container.
+			gone := func() bool {
+				stat, _ := exec.Command("ps", "-o", "stat=", "-p", fmt.Sprint(watch)).Output()
+				return len(stat) == 0 || stat[0] == 'Z'
+			}
 			if gone() {
 				t.Fatal("watch does not run")
 			}
