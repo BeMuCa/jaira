@@ -105,13 +105,9 @@ func (s sender) superseded(id string, op outbox.Op, content []byte) bool {
 
 // elsewhere is the answer for an entry that is superseded. One that another send
 // had refused is on file, and no less refused for this one, whose caller may be
-// waiting to say what became of the write. What the remote has decides it.
+// waiting to say what became of the write.
 func (s sender) elsewhere(id string, op outbox.Op, content []byte) error {
-	if _, newer := s.y.Box.Pending(id); newer {
-		return outbox.ErrSuperseded
-	}
-	l, err := s.Repo.Local(id)
-	if err != nil || l.Confirmed == "" || op == outbox.OpWrite && s.Repo.HadAt(l.Confirmed, content) {
+	if !s.y.Box.Lost(id, op, content) {
 		return outbox.ErrSuperseded
 	}
 	r := Report{Kept: s.y.Box.Refused(id)}

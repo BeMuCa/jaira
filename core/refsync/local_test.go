@@ -896,33 +896,100 @@ func TestEveryWriteOfARefusedChainIsRefused(t *testing.T) {
 	}
 }
 
-// A refused delete is refused for every send that met it, too.
-func TestTwoSendsAtOnceOfARefusedDelete(t *testing.T) {
-	_, wt, id, remote := twoTrees(t)
-	online := goOffline(t, wt, remote)
-	if _, err := wt.store.Delete(id); err != nil {
-		t.Fatal(err)
-	}
-	elsewhere(t, remote, id)
-	online()
-	var wg sync.WaitGroup
-	for range 5 {
-		y := refsync.New(wt.store, "origin", "bob")
-		wg.Go(func() {
-			got, err := y.Flush()
-			if err != nil {
-				t.Error(err)
-			}
-			for _, r := range got {
-				if r.Outcome != outbox.Rejected {
-					t.Errorf("one send says %s: %v", r.Outcome, r.Err)
+// A refusal is one for every send that met the entry, whatever the ref says by
+// then: somebody else's write, or nothing any more.
+func TestEverySendThatMetARefusedEntrySaysSo(t *testing.T) {
+	for name, c := range map[string]struct{ del, gone, taken bool }{
+		"delete, written elsewhere":        {del: true},
+		"write, written elsewhere":         {},
+		"write, taken off the remote":      {gone: true},
+		"write, their version taken since": {taken: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, wt, id, remote := twoTrees(t)
+			online := goOffline(t, wt, remote)
+			if c.del {
+				if _, err := wt.store.Delete(id); err != nil {
+					t.Fatal(err)
 				}
+			} else {
+				setGoal(t, wt, id, "bob's goal")
+			}
+			e, ok := wt.syncer.Pending(id)
+			if !ok {
+				t.Fatal("nothing waits")
+			}
+			if c.gone {
+				run(t, remote, "git", "update-ref", "-d", gitref.RefName(id))
+			} else {
+				elsewhere(t, remote, id)
+			}
+			online()
+			var wg sync.WaitGroup
+			for range 5 {
+				y := refsync.New(wt.store, "origin", "bob")
+				wg.Go(func() {
+					got, err := y.Flush()
+					if err != nil {
+						t.Error(err)
+					}
+					for _, r := range got {
+						if r.Outcome != outbox.Rejected {
+							t.Errorf("one send says %s: %v", r.Outcome, r.Err)
+						}
+					}
+				})
+			}
+			wg.Wait()
+			if lost := wt.syncer.LostRaces(); len(lost) != 1 {
+				t.Errorf("told %d times, want once", len(lost))
+			}
+			if c.taken {
+				if _, err := wt.syncer.TakeRefused(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			late := refsync.New(wt.store, "origin", "bob") // had listed the entry before
+			var err error
+			if c.del {
+				err = refsync.DeleteForTest(late, id, e.Lease)
+			} else {
+				_, err = refsync.SendForTest(late, id, []byte(e.Content), e.Lease)
+			}
+			if !errors.Is(err, gitref.ErrRaceLost) {
+				t.Errorf("a late send says %v", err)
 			}
 		})
 	}
-	wg.Wait()
-	if lost := wt.syncer.LostRaces(); len(lost) != 1 {
-		t.Errorf("told %d times, want once", len(lost))
+}
+
+// The same person has written the ticket again since the delete was listed, and
+// that went out: nobody beat the delete.
+func TestADeleteReplacedByAWriteOfOnesOwnIsNotLost(t *testing.T) {
+	_, wt, id, remote := twoTrees(t)
+	online := goOffline(t, wt, remote)
+	file, err := wt.store.Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(file.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wt.store.Delete(id); err != nil {
+		t.Fatal(err)
+	}
+	e, _ := wt.syncer.Pending(id)
+	if err := wt.syncer.Record(id, append(b, "again\n"...)); err != nil {
+		t.Fatal(err)
+	}
+	online()
+	flushSent(t, wt)
+	if err := refsync.DeleteForTest(refsync.New(wt.store, "origin", "bob"), id, e.Lease); !errors.Is(err, outbox.ErrSuperseded) {
+		t.Errorf("the send that had listed the delete says %v", err)
+	}
+	if !strings.Contains(onRemote(t, remote, id), "again") {
+		t.Error("the write is gone")
 	}
 }
 

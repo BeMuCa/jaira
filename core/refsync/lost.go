@@ -132,7 +132,7 @@ func (s sender) lost(id string, op outbox.Op, content []byte, ours string) error
 	if w, err := s.y.beatenBy(id, ours); err == nil {
 		r.Winner = w
 	}
-	told, err := s.y.Box.SettleTold(e, func() error { return s.y.fileLost(r) })
+	told, err := s.y.Box.SettleTold(e, true, func() error { return s.y.fileLost(r) })
 	switch {
 	case err != nil:
 		return fmt.Errorf("somebody else wrote it, and that could not be put on file: %w", err)
@@ -160,7 +160,7 @@ func (y *Syncer) tellFiled(id, sha string, content []byte) error {
 	if r.Winner, err = y.beatenBy(id, y.Repo.Holding(id, sha, content)); err != nil {
 		return err
 	}
-	_, err = y.Box.SettleTold(e, func() error {
+	_, err = y.Box.SettleTold(e, false, func() error {
 		if r.Kept, err = y.Box.Keep(id, content); err != nil {
 			return err
 		}

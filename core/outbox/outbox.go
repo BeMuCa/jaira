@@ -283,8 +283,13 @@ func (b *Box) queue(e Entry) error {
 			e.Migration = old.Migration
 		}
 	}
-	if e.Kind == KindTicket && e.Op == OpWrite {
-		if err := b.editTrackLocked(e.ID, func(t *track) { t.hold([]byte(e.Content)) }); err != nil {
+	if e.Kind == KindTicket && (e.Op == OpWrite || b.track(e.ID).Lost != "") {
+		if err := b.editTrackLocked(e.ID, func(t *track) {
+			t.Lost = ""
+			if e.Op == OpWrite {
+				t.hold([]byte(e.Content))
+			}
+		}); err != nil {
 			return err
 		}
 	}
@@ -495,8 +500,9 @@ func (b *Box) settle(seen Entry, lease *string) error {
 // SettleTold is Settle for an entry whose fate somebody has to be told. tell runs
 // under the lock, while the entry is still that one, so of two sends at once only
 // one tells it. When tell fails the entry stays. told is false when somebody else
-// has dealt with the entry, or a newer write replaced it.
-func (b *Box) SettleTold(seen Entry, tell func() error) (told bool, err error) {
+// has dealt with the entry, or a newer write replaced it. refused is kept for
+// those (Lost).
+func (b *Box) SettleTold(seen Entry, refused bool, tell func() error) (told bool, err error) {
 	unlock, err := b.lock()
 	if err != nil {
 		return false, err
@@ -509,6 +515,11 @@ func (b *Box) SettleTold(seen Entry, tell func() error) (told bool, err error) {
 	}
 	if err := tell(); err != nil {
 		return false, err
+	}
+	if refused {
+		if err := b.editTrackLocked(seen.ID, func(t *track) { t.Lost = lostDigest(seen.Op, []byte(seen.Content)) }); err != nil {
+			return false, err
+		}
 	}
 	return true, b.dropKind(kind, seen.ID)
 }
