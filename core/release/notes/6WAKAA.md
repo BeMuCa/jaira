@@ -6,3 +6,4 @@
 - ! Read the ticket and press again when `jaira web` refuses a move or an answer because an unsent write here was overtaken on the remote: the refused press sends that write, and nothing is written on the file.
 - `jaira web` refuses Accept, Give back, Reject or an answer when somebody else changed the ticket after you began it (opened the dialog, typed the first character), also when the page has refreshed since; your text stays, and pressing again decides on what the panel shows now.
 - Reject in `jaira web` a ticket whose file here is older than its ref: it is rejected on the ref and the old file is left alone.
+- Read `noted.from` in the answer of `POST tickets/{id}/notes` to learn which version the note was applied to: on a ticket written on its ref it may be one you never read.

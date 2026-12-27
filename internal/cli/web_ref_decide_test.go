@@ -475,6 +475,36 @@ func TestWebRejectsATicketWhoseFileIsBehind(t *testing.T) {
 	d.untouched()
 }
 
+// A note fetches before it writes on a ref, so it may land on a state the page
+// never read: the answer names the version it was applied to, and the one it left.
+func TestWebNoteAnswersTheVersionItWasAppliedTo(t *testing.T) {
+	for _, place := range []string{"file", "ref", "behind"} {
+		t.Run(place, func(t *testing.T) {
+			d := newDecidable(t, place, "human", "ada", true)
+			begun := d.shown()["version"]
+			// A teammate's write ada has not fetched; a current file does not fetch.
+			if place != "file" {
+				for _, args := range [][]string{{"pull", d.id, "--steal"}, {"note", d.id, "STOP"}} {
+					if out, err := runAndSend(t, d.grace, args...); err != nil {
+						t.Fatalf("%v: %v\n%s", args, err, out)
+					}
+				}
+			}
+			if d.shown()["version"] != begun {
+				t.Fatal("the write was fetched before the note")
+			}
+			ans := d.b.want(200, "POST", "/"+d.id+"/notes", `{"text":"mine","from":"human"}`)
+			noted, _ := ans["noted"].(map[string]any)
+			if (noted["from"] == begun) != (place == "file") {
+				t.Errorf("noted %v, begun on %v", noted, begun)
+			}
+			if now := d.shown()["version"]; noted["to"] != now || now == begun {
+				t.Errorf("noted %v, now %v", noted, now)
+			}
+		})
+	}
+}
+
 // hookLog sets the user's hook to one that notes each move, and reads it.
 func hookLog(t *testing.T) func() string {
 	t.Helper()

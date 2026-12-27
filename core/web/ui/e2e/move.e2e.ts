@@ -5789,6 +5789,29 @@ for (const place of ['ref', 'file'] as const) for (const [name, way] of Object.e
   });
 }
 
+// The own note fetches before it writes on a ref: the teammate's write comes in
+// with it, unread. No fetch and no show in between, or the page would have it.
+for (const place of ['ref', 'behind'] as const) test(`an own note on a ${place} ticket carries no unfetched write of a teammate into the answer`, async (t) => {
+  const b = await decidingBoard(t);
+  const { id, untouched } = b.lies(place, `own note ${place}`, 'human');
+  await b.open(id);
+  await answerField().fill('my typed text');
+  b.teammate(id, 'STOP do not touch this');
+  await tab('Notes');
+  assert.equal(await panel().getByText('STOP do not touch this').count(), 0);
+  await panel().getByLabel('New note').fill('mine');
+  await panel().getByRole('button', { name: 'Add note' }).click();
+  await panel().getByText('STOP do not touch this').waitFor();
+
+  await answerButton().click();
+  await questionBox().getByRole('alert').filter({ hasText: 'read it again' }).waitFor();
+  assert.equal(await answerField().inputValue(), 'my typed text');
+  assert.equal(show(id).status, 'human');
+  await answerButton().click();
+  await onDisk(id, 'in-progress');
+  untouched();
+});
+
 test('closing the dialog or clearing the answer begins anew', async (t) => {
   const b = await decidingBoard(t);
   for (const [name, way] of Object.entries(begun)) {

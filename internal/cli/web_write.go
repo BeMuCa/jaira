@@ -135,7 +135,7 @@ func (w *webSource) SetAssignee(id, assignee, was string) error {
 	return w.saved(webErr(err))
 }
 
-func (w *webSource) AddNote(id string, n web.NoteInput) error {
+func (w *webSource) AddNote(id string, n web.NoteInput) (*web.Noted, error) {
 	defer w.begin()()
 	change, err := edit.NoteChange(n.Text, w.s.Actor, time.Now(), func(t *ticket.Ticket) error {
 		if err := move.CheckFrom(t, n.From); err != nil {
@@ -152,17 +152,26 @@ func (w *webSource) AddNote(id string, n web.NoteInput) error {
 		return move.Answered(t, n.Answers)
 	})
 	if err != nil {
-		return w.saved(webErr(err))
+		return nil, w.saved(webErr(err))
 	}
 	if n.Answers != "" {
 		if t, err := w.s.Load(id); err == nil {
 			if err := w.unseen(t); err != nil {
-				return w.saved(err)
+				return nil, w.saved(err)
 			}
 		}
 	}
-	_, _, err = edit.Write(w.s, w.y, id, "", "noted", "press again", change)
-	return w.saved(webErr(err))
+	// The version is read inside the write, off the ticket that is written.
+	var noted web.Noted
+	t, _, err := edit.Write(w.s, w.y, id, "", "noted", "press again", func(t *ticket.Ticket) error {
+		noted.From = t.Version()
+		return change(t)
+	})
+	if err != nil {
+		return nil, w.saved(webErr(err))
+	}
+	noted.To = t.Version()
+	return &noted, w.saved(nil)
 }
 
 func (w *webSource) SetItem(id string, n int, e web.ItemEdit) (web.Written, error) {

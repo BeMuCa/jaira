@@ -22,16 +22,16 @@ related: []
 commits:
   - 0db1471802c8da8b6aa86936aebbb7459552ffbd
 created-at: 2026-12-27T00:39:53Z
-updated-at: 2026-12-27T07:23:06Z
+updated-at: 2026-12-27T07:58:38.001Z
 updated-by: Kinan
-claimed-by: "DZQ75T-2128542"
-claimed-at: 2026-12-27T07:02:06Z
-outcome-what: "Web board decisions (Accept, Give back, Reject, answer) name the version begun on, carried over the page's own writes; web Reject also takes a ticket whose file is older than its ref. dist rebuilt."
-outcome-why: "Testing: the version was read at press time, so a teammate's write behind an open dialog or under typed text was decided on unread."
-outcome-resolves: "A change by somebody else after the decision was begun answers 409, text kept, panel refreshed, next press lands (e2e 'begun' x6, 'begins anew', own-save x2). On the final commit: npm test 522/522, full e2e 274/274, wintrap and core/role ok; on the same Go code go test core/{ticket,refsync,edit,move,lane,web} internal/{cli,tui} ok, go vet ok."
-review-summary: none
-round: 3
-back-from: testing
+claimed-by: "DZQ75T-2485934"
+claimed-at: 2026-12-27T07:26:57Z
+outcome-what: "Web board decisions name the version begun on, carried over the page's own writes; an own note carries it only from the version the server applied it to (POST notes answers noted {from,to}). dist rebuilt."
+outcome-why: "Critique: a note fetches before it writes on a ref, so the pre-read let a teammate's unfetched change pass as read."
+outcome-resolves: "Press after an own note that brought in a teammate's write answers 409, text kept, second press lands (e2e 'own note' ref and behind, red before; Go TestWebNoteAnswersTheVersionItWasAppliedTo). npm test 522/522, full e2e 276/276, go test core/web and internal/cli, go vet, wintrap, core/role ok."
+review-summary: "BLOCKER core/web/ui/src/features/edit-ticket/api/write.ts:15-25 (send, EDITS): a plain note on a ref-only or behind ticket carries a teammate's unseen change into the decision, because the page reads the version from the local refs and the write fetches first - have POST notes answer the version its change was applied to (taken inside the change function in internal/cli/web_write.go AddNote) and pass that to wrote() instead of the pre-read"
+round: 4
+back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: |-
@@ -148,3 +148,15 @@ For 7BHXAN: ClaimOnPull is off for every move on a ref, not only for decisions, 
 - **2026-12-27 05:23 · Kinan** — testing: class: a decision names the version read at press time, not the one of the state the person saw (DoD 6 and 16 unticked); example: reproduced in a browser at 1400 and 390px on a ref-only signoff ticket - Give back or Reject dialog open, another clone notes "STOP", page refreshes behind the modal, press lands, no refusal. The inline answer box does the same: only the "Notes 2" count changes. fix: fix the version where from and shown are fixed (dialog opens; answer: typing starts) and take the fresh one only after a refusal, so the second press lands; e2e over give back, reject and answer with /api/events left ON (the current meanwhile test aborts it, which is why it passes). Same cause as the bughunt change note.
 - **2026-12-27 05:23 · Kinan** — testing: note: (1) the pre-existing bughunt finding (Reject on an overtaken file skips w.unseen) is left for the person; same subject, likely a one-call fix. (2) elsewhere, seen on a scratch board, cause not checked and not compared with master: on a shared board with no tracked file under .jaira/tickets, jaira pull run in a linked worktree writes the ticket file into the MAIN checkout. Not filed.
 - **2026-12-27 07:23 · Kinan** — round 3 (in-progress): a decision names the version it was begun on, always (file tickets too): Accept button and key a = at the press; Give back/Reject dialog = at open (R too); answer box (button, Ctrl+Enter) = first character, cleared box begins anew. Own panel writes carry it (api/seen.ts; a write without a version is preceded by a read, ms window, shortcut comment). After a 409 the version is retaken from the refreshed panel; a dialog keeps from/shown, so a LANE or question change needs reopening it (old guard, left). Also fixed, found by the new e2e: web Reject on a file gone old under the open dialog said 'jaira pull'; refsync.Reject now takes a behind file as Rewrite does, and 'behind' offers reject. NOT covered: board drag and lane picker (bulk /tickets/move, from+shown only on a current file; per-ticket version is 7BHXAN), /waiting (cockpit), Delete/File away/Archive. Pre-existing overtaken-file Reject note stays. Pre-read is only for dod|notes|tags|milestones|claim|release: on restore it made an existing File away e2e fail (show races the restore).
+- **2026-12-27 07:26 · Kinan** — critique round 3: one blocker.
+1. BLOCKER core/web/ui/src/features/edit-ticket/api/write.ts:15-25 (send): the window is not milliseconds for a plain note on a ref-only or behind ticket. The read before the write answers from the local refs; the write (edit.Write -> refsync.Rewrite) fetches first. A teammate's change pushed since the last fetch (once a minute) is therefore written over as if it were read, wrote(v1, v3) is recorded, and carried() takes the decision past it. Breaks DoD 6 and 16, the same class testing sent back.
+Shown in a browser on a scratch copy of faff78546: ticket in human, answer typed, another clone notes 'STOP', no fetch here, own note added in the Notes tab, Send answer: the ticket moved to in-progress with no refusal, ref-only and behind, in 6 of 8 runs (in the other 2 it was refused; probably a background fetch came first). Go test, ref and behind: the version read before the note equals the one the decision was begun on, and a move with the version from the note's answer is 200.
+Fix: the server says which version the write replaced. AddNote (internal/cli/web_write.go) takes t.Version() inside its change function, where the ticket is the one that is written, and the answer carries it; send passes that to wrote() for /notes, and notes leaves EDITS. Without it in an answer, carry nothing: the decision is refused and pressed again. Add an e2e for ref and behind: answer begun, teammate notes, NO 'jaira fetch' and no 'jaira show' before the own note (show starts a fetch), own note, press is refused, second press lands. Correct the shortcut comment.
+Read and let stand:
+- Every decision of the panel names the version it was begun on: Accept and key a, Give back, Reject, both answer ways. Bulk move and /waiting are out by the note of 07:23.
+- The other own writes: a field, an item and the assignee name their version, and it is checked on the ticket that is written, on a ref after the fetch. Tags, new items, claim and release write only a current file and fetch nothing, so there the window is really short: leave the pre-read.
+- Versions on tickets with a current file: right. The page cannot know that its file goes old while a dialog is open, and one rule for all is smaller than two. This replaces the limit let stand in round 2.
+- refsync.Reject with an old file: safe. 'jaira reject' and R on a card with an old file still go to Store.Reject and are refused as stale, because their ticket is not ReadOnly. Only a card read as ref-only whose file arrived and went old meanwhile now lands on the ref; a current file is still refused.
+- File away e2e: a race of the test only. It runs 'jaira show' right after the click on Restore, before the page has answered; no decision hangs on restore, so no pre-read there is right.
+- seen.ts is small enough; nothing to cut.
+- **2026-12-27 07:58 · Kinan** — round 4 (in-progress): POST notes answers noted {from,to}; from is read inside the write, the page carries the begun version only from there. Checked other writes: assignee names its version and Rewrite checks it after the fetch; Accept, Give back, answer and reject do the same. Milestone writes do not change the ticket, so their pre-read is dropped (it could only carry somebody else's write). dod/tags/claim/release keep the pre-read (critique).
