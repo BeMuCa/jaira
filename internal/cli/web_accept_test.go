@@ -416,17 +416,6 @@ func codeSays(vs gate.Violations, code string) string {
 // A card of a ticket with no current file here cannot be dragged, so no refusal
 // sends the person to drag it, or to the panel's fields, without a pull first.
 func TestWebRefusalsOfACardThatCannotBeDragged(t *testing.T) {
-	ada, _ := twoBoards(t)
-	id := createTicket(t, ada, "Refused")
-	w := webSrc(t, ada)
-	filed, err := w.s.Load(id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	env, err := w.moveGateEnv(filed)
-	if err != nil {
-		t.Fatal(err)
-	}
 	tk := &ticket.Ticket{ID: "01M7WWZWSDHK37DGGHJFDF0YD6", Status: "in-progress"}
 	const or = " — or, as the person deciding, pass --force"
 	in := gate.Violations{
@@ -439,7 +428,7 @@ func TestWebRefusalsOfACardThatCannotBeDragged(t *testing.T) {
 	}
 	for theirs, pull := range map[bool]string{false: "'jaira pull DF0YD6'", true: "'jaira pull DF0YD6 --steal'"} {
 		for _, owed := range []*gitrepo.Repo{nil, {Dir: "/x", Revs: []string{"--remotes"}}, {Dir: "/trees/own"}} {
-			for _, v := range pageWords(in, env.Lanes, tk, pageAt{onRef: true, theirs: theirs, served: "/x", owed: owed}) {
+			for _, v := range pageWords(in, &lane.Set{}, tk, pageAt{onRef: true, theirs: theirs, served: "/x", owed: owed}) {
 				if !strings.Contains(v.Message, pull+", then drag the card there") {
 					t.Errorf("%s: %s", v.Code, v.Message)
 				}

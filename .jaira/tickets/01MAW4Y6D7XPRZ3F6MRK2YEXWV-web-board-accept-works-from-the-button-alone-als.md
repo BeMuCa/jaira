@@ -1,7 +1,7 @@
 ---
 id: 01MAW4Y6D7XPRZ3F6MRK2YEXWV
 title: "Web board: Accept works from the button alone, also when the code is only on the server or a check by a person is open"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -22,10 +22,10 @@ related: []
 follows: 01MATF134C8BDF9YPMRZ6WAKAA
 commits: []
 created-at: 2026-12-27T16:22:01Z
-updated-at: 2026-12-27T22:22:05.001Z
+updated-at: 2026-12-27T22:44:16.001Z
 updated-by: Kinan
-claimed-by: DZQ75T-3890841
-claimed-at: 2026-12-27T21:12:08Z
+claimed-by: DZQ75T-1272316
+claimed-at: 2026-12-27T22:28:10Z
 outcome-what: "Accept in jaira web finds commits on remote-tracking branches (fetched on the press, nothing else written), opens a dialog that ticks the open criteria in the move's own write with a proof line, and words refusals for the page. The bug hunt also reads remote-tracking branches and, for a current file, the ticket's worktrees. Round 4: the fetch is decided on the same ticket version the move is judged on, and a refusal on a card that cannot be dragged names 'jaira pull' first."
 outcome-why: "A ready ticket was refused: the work was merged only on the server, or a criterion only the person could confirm was open, and the message named only terminal commands."
 outcome-resolves: "DoD 1-12 ticked with tests; 13 (seen by a person) open. Four categories for round 4: concurrency (the fetch decision reads w.s.Newest under the write lock, as moveOne does), error paths (no new ones), unusual input (a file naming the target lane while its ref does not), permissions (--steal is named only for a ref-only ticket held by somebody else). Known limit: hunted work rebase- or squash-merged on the server is refused."
@@ -34,12 +34,7 @@ round: 3
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: |-
-  1. removed: gitAt in internal/cli/web_fetch.go, now gitref.Remotes and gitrepo.Repo.Branch
-  2. removed: test helper git2 in core/gitrepo/derive_test.go, the same as shell in addworktree_test.go
-  3. folded: fetchFor returns fetchOutcome, no copying field by field in Move and MoveMany; expected texts in web_accept_test.go that the loop replaced at once
-  4. fixed: a refusal for a ticket with no current file here names 'jaira pull <id>' before 'jaira dod', 'jaira set' and 'jaira receipt', which refuse without it
-  5. left: the process group kill in core/queue/run_unix.go is a different thing (process tree, guard, usage), not shared with core/gitref/kill_unix.go
+review-gaps: "Round 4, diff 7d3ea671e..12a3225b4 only. Removed: in web_move.go the check for a missing IsMine (newRefSyncer always sets it) and its one-use variable; whether a pull needs --steal is now worked out only for a refused move, beside noRemote, not on every move. In TestWebRefusalsOfACardThatCannotBeDragged the unused two-board setup (11 lines); an empty lane set is enough. Left: the ownership rule stands here and in refsync.Pull (Pull reads the raw ref document, a shared helper would be a new export for one line); Load then Newest in both needsBranches and moveOne (one runs before the write lock, the other inside it). No shared function renamed, no signature changed."
 test-verdict: "fail: e2e 291/293: 'Accept from the page fetches work that is only on the remote' fails 5 of 5 (words changed in 7d3ea671e, e2e not updated); DoD 6 unmet on ref/behind tickets (names a drag that is not offered); npm test 539/539, dist unchanged, Go green except the 2 known role failures; DoD 13 left for the person"
 hunt-verdict: "fail: bughunt done at 7d3ea671e, 3 change (1 blocker: web_fetch.go:40 decides the fetch from a stale file, unhunted pushed code passes into signoff), 0 pre-existing"
 ---
@@ -155,3 +150,10 @@ Run: the gitref and gitrepo packages, tests-always, the web accept, hunt and ref
 - **2026-12-27 21:27 · Kinan** — in-progress round 4: (1) stale-file fetch decision reproduced (200 before the fix, 409 after), needsBranches now takes w.s.Newest. (2) a card with no current file cannot be dragged, so refusals name 'jaira pull <id>' first; --steal only for a ref-only ticket of somebody else (a behind file is brought up by a plain pull, which refuses nothing). Dragging is ticket 7BHXAN, which adapts these words. (3) e2e: the wording was right - 'jaira set commits=' is refused on a behind file until pulled; the test now requires exactly that pair and no other command.
 - **2026-12-27 21:27 · Kinan** — known limit, not fixed: hunted work that was rebase- or squash-merged on the server is refused as unhunted (strict side: HuntCoverage wants the hunt commit as ancestor); 'Move anyway' gets past it. Also left: the template line '<A checkable statement, ...>' is offered in the Accept dialog (hiding it there would contradict the refusal text; needs the parser and gate to treat it as no criterion, more than a few lines); a file ticket's answer waits on a hung remote in the send path.
 - **2026-12-27 22:21 · Kinan** — in-progress round 4, e2e: my whole-file run (npm's pattern flag landed after the file, so it ran everything) passed 97 tests and then every later one failed at ~8s each; I stopped it before the error text printed. Three of those (epics, roadmap) pass alone, so it looks like the browser or server dying mid-run, not proven. The testing lane should watch for it. To filter: node --test ... --test-name-pattern=X e2e/move.e2e.ts (flag before the file).
+- **2026-12-27 22:27 · Kinan** — critique round 3, of 12a3225b4 (diff since 7d3ea671e): nothing goes back.
+1. Ticket version: needsBranches and moveOne now judge the same one (Load, then Newest), its board included. Commits, criteria, hunt notes and lane in moveOne all come from that ticket; the write asks lane and version again. The file's path is only used to find commits. A file newer than its ref stays the file in both places; one with a queued write the ref has passed is refused by unseen. No other place in a move or an Accept decides from the old file.
+2. Words: --steal is named exactly where 'jaira pull' refuses (no file here, held by somebody else); refresh of an old file asks for no owner. The assignee can be set in the panel for such a ticket too, so that part is right.
+3. e2e: the assertion wants the exact pair pull + set and no other of dod, set, pull, move, claim; a wrong id, a missing pull or a stray --steal fails it.
+Small, no reason to send back: after 'pull --steal' the card is the person's own, so 'press Move anyway' is not needed for not_owner; the plain drag lands.
+Template line as a criterion: a person can tick it, and it needs no --force to get there, unlike the 21:11 note says: 'jaira create' without --dod, then 'jaira move --to todo' passes, because fieldFilled (core/gate/gate.go:813) counts the line as a definition of done; 'jaira dod <id> 1 --done' ticks it as well. So it is older than this ticket and the same in every interface; the dialog shows the text and ticks nothing by itself. Not fixed here: hiding it in the dialog alone would leave a refusal nobody can clear. Worth a ticket of its own: treat the line as no criterion in core/ticket (as planPlaceholder is for the plan), so the ticket is stopped in the backlog.
+Run: TestWebFetchReads*, TestWebRefusal*, TestWebAcceptFinds*, TestWebHuntGate*, TestWebAcceptOffline: pass. Not run: e2e, the full suite.

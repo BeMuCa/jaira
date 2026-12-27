@@ -348,8 +348,7 @@ func (w *webSource) moveOne(id string, in web.MoveInput, fetched fetchOutcome, l
 			return tk, err
 		}
 	}
-	mine := w.y.IsMine // the rule 'jaira pull' refuses by
-	at := pageAt{onRef: onRef, theirs: t.ReadOnly && t.Assignee != "" && mine != nil && !mine(t.Assignee)}
+	at := pageAt{onRef: onRef}
 	env = w.inOwnTree(env, &at)
 
 	r, err := move.Move(w.s, env, t.ID, req)
@@ -358,6 +357,7 @@ func (w *webSource) moveOne(id string, in web.MoveInput, fetched fetchOutcome, l
 	}
 	if len(r.Refused) > 0 {
 		at.noRemote = len(gitref.Remotes(w.s.WorkTree())) == 0
+		at.theirs = t.ReadOnly && t.Assignee != "" && !w.y.IsMine(t.Assignee) // the rule 'jaira pull' refuses by
 		refused := pageWords(r.Refused, env.Lanes, t, at)
 		return res, &web.MoveRefusal{Refused: fetched.say(refused), ForceAllowed: true, Needs: needsOf(r.Refused)}
 	}
