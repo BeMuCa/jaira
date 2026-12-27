@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:24:26Z
+updated-at: 2026-12-27T23:24:35Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -32,6 +32,8 @@ round: 2
 back-from: testing
 back-by: lane
 back-count: 1
+test-verdict: "pass: go test ./internal/tui ./core/inbox ./core/release, internal/cli -run Inbox|Msg|Message, the two board-wide checks; by hand in tmux at 150 and 60 columns. whole suite: not run"
+hunt-verdict: "pass: one hunt over the branch, 9 findings, all fixed with tests; no second hunt after the fix"
 ---
 
 # Die Abschnitte der Notifications sind zugeklappt und zeigen dann nur das Neue
