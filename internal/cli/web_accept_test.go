@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
@@ -104,9 +106,10 @@ func TestWebAcceptCommitListFromTheRemote(t *testing.T) {
 	gitRun(t, server, "commit", "--quiet", "--allow-empty", "-m", "fix(ZZZZZZ): follow-up of "+d.h)
 	stranger := strings.TrimSpace(gitOut(t, server, "rev-parse", "HEAD"))
 	gitRun(t, server, "push", "--quiet", "origin", "HEAD:refs/heads/rebased")
-	gitRun(t, server, "commit", "--quiet", "--allow-empty", "-m", "added "+d.id)
+	// Another machine's snapshot branch, under a name this one does not know.
+	gitRun(t, server, "commit", "--quiet", "--allow-empty", "-m", "board: 1 ticket(s), +1\n\nadded   "+d.id)
 	snapshot := strings.TrimSpace(gitOut(t, server, "rev-parse", "HEAD"))
-	gitRun(t, server, "push", "--quiet", "origin", "HEAD:refs/heads/jaira/board")
+	gitRun(t, server, "push", "--quiet", "origin", "HEAD:refs/heads/team/board")
 
 	path, body := d.decision("accept")
 	d.b.want(200, "POST", path, body)
@@ -132,7 +135,7 @@ func TestWebAcceptWithAFetchThatNeverReturns(t *testing.T) {
 			var started atomic.Int32
 			release := make(chan struct{})
 			t.Cleanup(func() { close(release) })
-			w.fetchBranches = func(string) error { started.Add(1); <-release; return nil }
+			w.fetchBranches = func(context.Context, string) error { started.Add(1); <-release; return nil }
 			w.fetchWait = 20 * time.Millisecond
 			before := d.held()
 			// An open criterion keeps the ticket here, so it can be pressed again.
@@ -159,6 +162,40 @@ func TestWebAcceptWithAFetchThatNeverReturns(t *testing.T) {
 				t.Errorf("%d fetches", n)
 			}
 		})
+	}
+}
+
+// A fetch past its deadline is ended and the next press starts a new one.
+func TestWebAcceptStartsAnotherFetchAfterTheDeadline(t *testing.T) {
+	d := newDecidable(t, "ref", "signoff", "ada", true)
+	version := d.shown()["version"].(string)
+	w := webSrc(t, d.ada)
+	var started atomic.Int32
+	ended := make(chan struct{}, 2)
+	w.fetchBranches = func(ctx context.Context, _ string) error {
+		started.Add(1)
+		<-ctx.Done()
+		ended <- struct{}{}
+		return ctx.Err()
+	}
+	w.fetchWait, w.fetchDeadline = 20*time.Millisecond, 100*time.Millisecond
+	press := func() {
+		_, _ = w.Move(d.id, web.MoveInput{To: "done", From: "signoff", Version: version})
+	}
+	for i := range 2 {
+		press()
+		select {
+		case <-ended:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("fetch %d was never ended", i+1)
+		}
+		w.fetchMu.Lock()
+		done := w.fetching.done
+		w.fetchMu.Unlock()
+		<-done
+	}
+	if n := started.Load(); n != 2 {
+		t.Errorf("%d fetches", n)
 	}
 }
 
@@ -348,6 +385,15 @@ func TestConfirmItemsKeepsCRLF(t *testing.T) {
 	}
 }
 
+func codeSays(vs gate.Violations, code string) string {
+	for _, v := range vs {
+		if v.Code == code {
+			return v.Message
+		}
+	}
+	return ""
+}
+
 // Every refusal of a move says what the page can do. A new gate code needs a row.
 func TestWebRefusalsNameThePage(t *testing.T) {
 	ada, _ := twoBoards(t)
@@ -410,7 +456,7 @@ func TestWebRefusalsNameThePage(t *testing.T) {
 		gate.CodeHuntUncommitted: "Move anyway",
 	}
 	seen := map[string]bool{}
-	for _, v := range pageWords(all, lanes, tk, false) {
+	for _, v := range pageWords(all, lanes, tk, pageAt{}) {
 		seen[v.Code] = true
 		msg := strings.Replace(v.Message, allowed[v.Code], "", 1)
 		if regexp.MustCompile(`'jaira |--(force|reason|done|option)`).MatchString(msg) {
@@ -429,14 +475,34 @@ func TestWebRefusalsNameThePage(t *testing.T) {
 			t.Errorf("no violation %s was made", code)
 		}
 	}
-	verdict := pageWords(gate.Violations{{Code: gate.CodeVerdictSendBack, Message: "x — or, as the person deciding, pass --force"}}, lanes, tk, false)
+	verdict := pageWords(gate.Violations{{Code: gate.CodeVerdictSendBack, Message: "x — or, as the person deciding, pass --force"}}, lanes, tk, pageAt{})
 	if !strings.HasSuffix(verdict[0].Message, "press Move anyway") {
 		t.Error(verdict[0].Message)
 	}
 	// A ticket with no current file cannot be ticked on the page.
-	onRef := pageWords(gated("in-progress", "done", ticket.Ticket{PlanItems: open}, gate.Request{}, ""), lanes, &ticket.Ticket{ID: tk.ID, Status: "in-progress"}, true)
+	onRef := pageWords(gated("in-progress", "done", ticket.Ticket{PlanItems: open}, gate.Request{}, ""), lanes, &ticket.Ticket{ID: tk.ID, Status: "in-progress"}, pageAt{onRef: true})
 	if !slices.ContainsFunc(onRef, func(v gate.Violation) bool { return strings.Contains(v.Message, "jaira dod DF0YD6 1 --done --plan") }) {
 		t.Errorf("%v", onRef)
+	}
+	// Without a remote there is nothing to push.
+	local := pageWords(gated("in-progress", "done", ticket.Ticket{}, gate.Request{}, ""), lanes, tk, pageAt{noRemote: true})
+	if msg := codeSays(local, gate.CodeNeedsCommits); strings.Contains(msg, "push") || !strings.Contains(msg, "merge feat/x into the served checkout, or check it out in a worktree of the ticket") {
+		t.Error(msg)
+	}
+	// A ticket on its ref has a read-only panel: no checklist is added there.
+	bare := pageWords(gated("in-progress", "done", ticket.Ticket{}, gate.Request{}, ""), lanes, tk, pageAt{onRef: true})
+	if msg := codeSays(bare, gate.CodeNeedsSignal); strings.Contains(msg, "panel") || !strings.Contains(msg, "Add one to the body") || !strings.Contains(msg, "jaira dod DF0YD6 --add") {
+		t.Error(msg)
+	}
+	// A hunt owed elsewhere than the served checkout says where.
+	for owed, want := range map[*gitrepo.Repo]string{
+		{Dir: "/x", Revs: []string{"--remotes"}}: "push the hunted branch, then press again",
+		{Dir: "/trees/own"}:                      "/trees/own",
+	} {
+		msg := codeSays(pageWords(gated("in-progress", "signoff", ticket.Ticket{}, gate.Request{}, "fail"), lanes, tk, pageAt{served: "/x", owed: owed}), gate.CodeNeedsBughunt)
+		if !strings.Contains(msg, want) || strings.Index(msg, want) > strings.Index(msg, "Move anyway") {
+			t.Errorf("want %q before Move anyway in %s", want, msg)
+		}
 	}
 	// Codes the page shows as core/gate words them: no command in them, or one
 	// only an agent meets (max_rounds: the page's move is a person's) or the

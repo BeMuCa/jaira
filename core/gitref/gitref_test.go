@@ -1,6 +1,7 @@
 package gitref_test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -454,7 +455,7 @@ func TestFetchBranchesTouchesOnlyTrackingBranches(t *testing.T) {
 		return git(t, ada.Dir, "for-each-ref", "refs/heads", "refs/tags") + git(t, ada.Dir, "rev-parse", "HEAD") + git(t, ada.Dir, "status", "--porcelain")
 	}
 	before := state()
-	if err := ada.FetchBranches("origin"); err != nil {
+	if err := ada.FetchBranches(context.Background(), "origin"); err != nil {
 		t.Fatal(err)
 	}
 	if got := state(); got != before {
@@ -467,7 +468,7 @@ func TestFetchBranchesTouchesOnlyTrackingBranches(t *testing.T) {
 		}
 	}
 	git(t, ada.Dir, "rev-parse", "--verify", "refs/remotes/origin/gone") // not pruned
-	if err := ada.FetchBranches("nowhere"); err == nil {
+	if err := ada.FetchBranches(context.Background(), "nowhere"); err == nil {
 		t.Error("a missing remote is no error")
 	}
 }

@@ -15,7 +15,6 @@ import (
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/move"
-	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
@@ -73,9 +72,10 @@ func (p workPlace) holds(q workPlace) bool {
 // read — deleted and not pruned, no repository any more — has no commits, and
 // so counts for nothing. Places are compared by patch, so a branch rebased here
 // and the old copy still on the remote are the same work.
-func (w *webSource) inOwnTree(env gate.Env) gate.Env {
+//
+// at, when not nil, learns which place still owes a hunt.
+func (w *webSource) inOwnTree(env gate.Env, at *pageAt) gate.Env {
 	trees := worktrees(w.s.Root)
-	snapshot := settings.Load().SnapshotBranchName()
 	served := &gitrepo.Repo{Dir: w.s.WorkTree()}
 	places := func(t *ticket.Ticket) []workPlace {
 		var out []workPlace
@@ -94,9 +94,8 @@ func (w *webSource) inOwnTree(env gate.Env) gate.Env {
 			add(&gitrepo.Repo{Dir: tree.dir}, file)
 		}
 		add(served, t.Path)
-		// Last: a copy of a patch listed before it is left out. The snapshot
-		// branch's messages list full ids, so it is no code of anybody's.
-		add(&gitrepo.Repo{Dir: served.Dir, Revs: []string{"--exclude=*/" + snapshot, "--remotes"}}, t.Path)
+		// Last: a copy of a patch listed before it is left out.
+		add(&gitrepo.Repo{Dir: served.Dir, Revs: []string{"--remotes"}}, t.Path)
 		return out
 	}
 	patches := func(all []workPlace) map[string]string {
@@ -158,6 +157,9 @@ func (w *webSource) inOwnTree(env gate.Env) gate.Env {
 			case !slices.ContainsFunc(all, func(q workPlace) bool {
 				return q.passed && q.holds(all[i]) && all[i].holds(q)
 			}):
+				if at != nil {
+					at.served, at.owed = served.Dir, all[i].repo
+				}
 				return gate.HuntReport(rep)
 			}
 		}
@@ -345,14 +347,16 @@ func (w *webSource) moveOne(id string, in web.MoveInput, fetched fetchOutcome, l
 			return tk, err
 		}
 	}
-	env = w.inOwnTree(env)
+	at := pageAt{onRef: onRef}
+	env = w.inOwnTree(env, &at)
 
 	r, err := move.Move(w.s, env, t.ID, req)
 	if err != nil {
 		return res, webErr(pageErr(t, err))
 	}
 	if len(r.Refused) > 0 {
-		refused := pageWords(r.Refused, env.Lanes, t, onRef)
+		at.noRemote = gitAt(w.s.WorkTree(), "remote") == ""
+		refused := pageWords(r.Refused, env.Lanes, t, at)
 		return res, &web.MoveRefusal{Refused: fetched.say(refused), ForceAllowed: true, Needs: needsOf(r.Refused)}
 	}
 	res.Moved = true

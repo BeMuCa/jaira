@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -17,9 +18,21 @@ import (
 
 const pageForce = "drag the card there and press Move anyway"
 
-// pageWords is vs as the page says it. t is the refused ticket, onRef a ticket
-// with no current file here, whose checklists the page cannot tick.
-func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, onRef bool) gate.Violations {
+// pageAt is what the words depend on beside the ticket.
+type pageAt struct {
+	// onRef: no current file here, so the page cannot tick the checklists.
+	onRef bool
+	// noRemote: there is nowhere to push a branch.
+	noRemote bool
+	// owed is the place whose work has no hunt, nil when no place was asked;
+	// served is the directory of the served checkout.
+	served string
+	owed   *gitrepo.Repo
+}
+
+// pageWords is vs as the page says it, t being the refused ticket.
+func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, at pageAt) gate.Violations {
+	onRef := at.onRef
 	h := ticket.Handle(t.ID)
 	from, ok := lanes.Get(t.Status)
 	signoff := ok && from.RequiresHumanExit
@@ -27,7 +40,7 @@ func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, onRef bool
 	for i, v := range out {
 		// swap replaces the message from marker on.
 		swap := func(marker, then string) {
-			if head, _, ok := strings.Cut(v.Message, marker); ok {
+			if head, _, ok := strings.Cut(out[i].Message, marker); ok {
 				out[i].Message = head + then
 			}
 		}
@@ -46,10 +59,25 @@ func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, onRef bool
 			if !cut {
 				break
 			}
-			msg := fmt.Sprintf("%s yet. Commit the change with %s in the message, push its branch and press again. To record them by hand instead: 'jaira set %s commits=<sha>[,<sha>]'", head, h, h)
+			named, _, _ := strings.Cut(branches, ": run the move")
+			// How the commits of a branch get to where the page reads them.
+			bring := func(branch string) string {
+				if at.noRemote {
+					return "merge " + branch + " into the served checkout, or check it out in a worktree of the ticket"
+				}
+				return "push " + branch
+			}
+			own := "its branch"
+			if at.noRemote {
+				own = "the ticket's branch"
+			}
+			msg := fmt.Sprintf("%s yet. Commit the change with %s in the message, %s, then press again. To record them by hand instead: 'jaira set %s commits=<sha>[,<sha>]'", head, h, bring(own), h)
 			if elsewhere {
-				named, _, _ := strings.Cut(branches, ": run the move")
-				msg += ". Commits naming " + named + ": push that branch, then press again"
+				other := "that branch"
+				if at.noRemote {
+					_, other, _ = strings.Cut(named, " sit on ")
+				}
+				msg += ". Commits naming " + named + ": " + bring(other) + ", then press again"
 			}
 			out[i].Message = msg
 		case gate.CodeNeedsSignal:
@@ -60,12 +88,27 @@ func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, onRef bool
 			case !onRef:
 				swap(". Satisfy it", ". Tick it in the panel once it is met")
 			}
-			swap(". Add one to the body", ". Add one in the panel, or "+pageForce)
+			if onRef {
+				// The panel of such a ticket is read-only.
+				swap(", or pass --force", fmt.Sprintf(" ('jaira dod %s --add <criterion>'), or %s", h, pageForce))
+			} else {
+				swap(". Add one to the body", ". Add one in the panel, or "+pageForce)
+			}
 		case gate.CodePlanIncomplete:
 			if !onRef {
 				swap(". Do that work", ". Do that work and tick the step in the panel")
 			}
-		case gate.CodeVerdictSendBack, gate.CodeNeedsBughunt, gate.CodeHuntUncommitted:
+		case gate.CodeVerdictSendBack:
+			swap("pass --force", pageForce)
+		case gate.CodeNeedsBughunt, gate.CodeHuntUncommitted:
+			const or = " — or, as the person deciding, "
+			switch {
+			case at.owed == nil:
+			case len(at.owed.Revs) > 0:
+				swap(or, ". The work without a hunt is on a remote branch: if it is hunted here, push the hunted branch, then press again"+or+pageForce)
+			case at.owed.Dir != at.served:
+				swap(or, ". The work without a hunt is in "+at.owed.Dir+or+pageForce)
+			}
 			swap("pass --force", pageForce)
 		}
 	}

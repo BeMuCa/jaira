@@ -328,7 +328,7 @@ func (w *webSource) Reject(id string, r web.Reject) error {
 		if err := check(cur); err != nil {
 			return err
 		}
-		commits := w.inOwnTree(gate.Env{}).DeriveCommits(cur)
+		commits := w.inOwnTree(gate.Env{}, nil).DeriveCommits(cur)
 		return cur.Doc().SetList(ticket.FieldCommits, ticket.MergeCommits(commits, cur.Commits))
 	})
 	return w.saved(webErr(pageErr(t, err)))

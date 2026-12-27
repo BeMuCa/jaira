@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -341,22 +342,24 @@ func TestCommitsForTicketOnRemoteBranches(t *testing.T) {
 	merge := git2(t, dir, "rev-parse", "HEAD")
 	onRemote(t, dir, "merged", merge)
 	git(t, dir, "checkout", "-q", "--orphan", "snap")
-	snap := fixtureCommit(t, dir, map[string]string{"s": "s"}, "added "+id, at.Add(4*time.Minute))
-	onRemote(t, dir, "jaira/board", snap)
+	snap := fixtureCommit(t, dir, map[string]string{"s": "s"}, "board: 1 ticket(s), +1\n\nadded   "+id, at.Add(4*time.Minute))
+	onRemote(t, dir, "team/board", snap)
+	alike := fixtureCommit(t, dir, map[string]string{"s": "t"}, "board: 1 ticket(s), +1\n\nadded   "+id+"\nand why", at.Add(5*time.Minute))
+	onRemote(t, dir, "alike", alike)
 	git(t, dir, "checkout", "-q", head)
 	git(t, dir, "branch", "-q", "-D", "work", "merged", "snap")
 
 	if got, _ := repo.CommitsForTicket("", id); len(got) != 0 {
 		t.Fatalf("HEAD reaches none, got %v", got)
 	}
-	repo.Revs = []string{"--exclude=*/jaira/board", "--remotes"}
+	repo.Revs = []string{"--remotes"}
 	got, err := repo.CommitsForTicket("", id)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// The merge is made now, so it sorts after or before the dated ones.
 	slices.Sort(got)
-	want := []string{work, plain, merge}
+	want := []string{work, plain, merge, alike}
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v (stranger %s, snapshot %s)", got, want, stranger, snap)
@@ -380,10 +383,18 @@ func TestPatchIDs(t *testing.T) {
 	bin2 := fixtureCommit(t, dir, map[string]string{"x.bin": "\x00two"}, "binary", at.Add(4*time.Minute))
 	git(t, dir, "checkout", "-q", "--detach", base)
 	amended := fixtureCommit(t, dir, map[string]string{"b.go": "B\n"}, "work", at.Add(5*time.Minute))
+	// Whitespace only, and in some languages that is other code.
+	git(t, dir, "checkout", "-q", "--detach", base)
+	indented := fixtureCommit(t, dir, map[string]string{"b.py": "if a:\n    b()\n    c()\n"}, "py", at.Add(6*time.Minute))
+	git(t, dir, "checkout", "-q", "--detach", base)
+	outdented := fixtureCommit(t, dir, map[string]string{"b.py": "if a:\n    b()\nc()\n"}, "py", at.Add(7*time.Minute))
 
-	keys := repo.PatchIDs([]string{one, rebased, amended, empty, bin, bin2})
+	keys := repo.PatchIDs([]string{one, rebased, amended, empty, bin, bin2, indented, outdented})
 	if keys[one] != keys[rebased] || keys[one] == one {
 		t.Errorf("rebased copy: %v", keys)
+	}
+	if keys[indented] == keys[outdented] {
+		t.Errorf("indentation alone: %v", keys)
 	}
 	if keys[amended] == keys[one] {
 		t.Errorf("amended: %v", keys)
@@ -403,4 +414,27 @@ func git2(t *testing.T, dir string, args ...string) string {
 		t.Fatalf("git %v: %v", args, err)
 	}
 	return strings.TrimSpace(string(out))
+}
+
+// A git that does not know --verbatim (before 2.39) gives no patch ids: every
+// commit stands for itself, which asks for more hunts and never for fewer.
+func TestPatchIDsOnAnOldGit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in git is a shell script")
+	}
+	dir, repo := fixtureRepo(t)
+	sha := fixtureCommit(t, dir, map[string]string{"a.go": "a\n"}, "work", time.Date(2026, 11, 21, 8, 0, 0, 0, time.UTC))
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	script := "#!/bin/sh\nfor a; do [ \"$a\" = --verbatim ] && exit 129; done\nexec " + real + " \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if keys := repo.PatchIDs([]string{sha}); keys[sha] != sha {
+		t.Errorf("keys %v", keys)
+	}
 }

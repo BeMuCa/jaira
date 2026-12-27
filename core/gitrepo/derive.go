@@ -3,6 +3,7 @@ package gitrepo
 import (
 	"fmt"
 	"os/exec"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -114,19 +115,23 @@ func (r *Repo) CommitsForTicket(ticketPath, ticketID string) ([]string, error) {
 	return sorted, nil
 }
 
-// ticketLog is the shas 'git log args' lists. With Revs set, a commit whose
-// subject is scoped to other tickets only is left out: remote branches carry
-// everybody's unmerged work, and "fix(OTHER1): follow-up of <id>" is not this
-// ticket's.
+// snapshotMessage is a whole message as core/snapshot writes it. It lists full
+// ticket ids, on a branch whose name every machine sets for itself.
+var snapshotMessage = regexp.MustCompile(`^board: \d+ ticket\(s\)(, \+\d+)?(, -\d+)?\n*((added |removed) +\S+\n*)*$`)
+
+// ticketLog is the shas 'git log args' lists. With Revs set two kinds of commit
+// are left out: the board's snapshots, and a subject scoped to other tickets
+// only — remote branches carry everybody's unmerged work, and
+// "fix(OTHER1): follow-up of <id>" is not this ticket's.
 func (r *Repo) ticketLog(ticketID string, args ...string) ([]string, error) {
-	out, err := r.run(append([]string{"log", "--format=%H%x00%s"}, args...)...)
+	out, err := r.run(append([]string{"log", "--format=%H%x00%s%x00%B%x00"}, args...)...)
 	if err != nil {
 		return nil, err
 	}
 	var shas []string
-	for _, line := range strings.Split(out, "\n") {
-		sha, subject, _ := strings.Cut(strings.TrimSpace(line), "\x00")
-		if sha == "" || len(r.Revs) > 0 && scopedElsewhere(subject, ticket.Handle(ticketID)) {
+	for fields := strings.Split(out, "\x00"); len(fields) >= 3; fields = fields[3:] {
+		sha, subject, message := strings.TrimSpace(fields[0]), fields[1], fields[2]
+		if len(r.Revs) > 0 && (snapshotMessage.MatchString(message) || scopedElsewhere(subject, ticket.Handle(ticketID))) {
 			continue
 		}
 		shas = append(shas, sha)
@@ -144,6 +149,10 @@ func scopedElsewhere(subject, handle string) bool {
 // PatchIDs maps each sha to the id of its patch, so a rebased or cherry-picked
 // copy has the key of its original. A commit without a patch (empty, a merge),
 // and every commit when git cannot say, keeps its sha as key.
+//
+// --verbatim keeps whitespace, which in some languages is other code. A git
+// before 2.39 does not know it, and then every commit keeps its sha: that asks
+// for more hunts, never for fewer.
 func (r *Repo) PatchIDs(shas []string) map[string]string {
 	keys := map[string]string{}
 	for _, sha := range shas {
@@ -157,7 +166,7 @@ func (r *Repo) PatchIDs(shas []string) map[string]string {
 	if err != nil {
 		return keys
 	}
-	cmd := exec.Command("git", "-C", r.Dir, "patch-id", "--stable")
+	cmd := exec.Command("git", "-C", r.Dir, "patch-id", "--verbatim")
 	cmd.Stdin = strings.NewReader(patches)
 	out, err := cmd.Output()
 	if err != nil {

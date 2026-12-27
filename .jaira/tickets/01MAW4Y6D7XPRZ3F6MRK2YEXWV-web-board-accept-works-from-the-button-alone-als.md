@@ -22,13 +22,24 @@ related: []
 follows: 01MATF134C8BDF9YPMRZ6WAKAA
 commits: []
 created-at: 2026-12-27T16:22:01Z
-updated-at: 2026-12-27T17:58:38.001Z
+updated-at: 2026-12-27T18:50:59.001Z
 updated-by: Kinan
-claimed-by: DZQ75T-595815
-claimed-at: 2026-12-27T16:34:05Z
+claimed-by: DZQ75T-2980759
+claimed-at: 2026-12-27T18:05:14Z
 outcome-what: "Accept in jaira web finds commits on remote-tracking branches (fetched on the press, nothing else written), opens a dialog that ticks the open criteria in the move's own write with a proof line, and words refusals for the page. The bug hunt also reads remote-tracking branches and, for a current file, the ticket's worktrees."
 outcome-why: "A ready ticket was refused: the work was merged only on the server, or a criterion only the person could confirm was open, and the message named only terminal commands."
 outcome-resolves: "DoD 1-12 ticked with tests; 13 (seen by a person) open. Four categories: concurrency (fetch runs outside the write lock on its own git handle, one fetch joined; ticks and move one write under version), error paths (failed or hung fetch reported, refused move writes nothing), unusual input (duplicate or reworded or out of range confirm, CRLF, duplicate texts, binary patches), permissions (confirm only on accept with version, not in a bulk move; any local request can still accept, as before)."
+review-summary: |-
+  1. core/gitrepo/derive.go:160 patch-id --stable ignores whitespace, so unhunted code passes the hunt gate: use --verbatim
+  2. internal/cli/web_move.go:78,99 skips only this machine's snapshot branch, so another one's commits pass the commit gate: skip snapshot commits by their subject
+  3. internal/cli/web_fetch.go:447 a hung fetch blocks Accept of ref tickets until a restart: give the fetch a deadline
+  4. internal/cli/web_words.go:551 a hunt owed by the old copy on the remote is told to hunt again or Move anyway: say to push the hunted branch
+  5. internal/cli/web_words.go:532,535 says push in a repository without a remote: say to merge the branch or check it out
+  6. internal/cli/web_words.go:546 says add a checklist in the panel for a ticket on its ref, where the panel is read-only: branch on onRef
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Web board: Accept works from the button alone, also when the code is only on the server or a check by a person is open
@@ -113,3 +124,12 @@ outcome-resolves: "DoD 1-12 ticked with tests; 13 (seen by a person) open. Four 
 - Bulk move result also shows fetch_error (MoveDialog), a line the plan did not name.
 - shortcut: a fetch that never returns is joined by every press until jaira web restarts (internal/cli/web_fetch.go).
 - go test ./internal/cli needs -timeout above the default 10m on a loaded machine.
+- **2026-12-27 18:04 · Kinan** — critique: the shape stands (remote branches as one more place, ticks and move in one edit.Write, version checked inside the write). Two gate holes, one stuck state and three wrong words go back. 1, 2, 4 and 5 were reproduced with throwaway tests in a copy; 3 and 6 are read from the code.
+1. core/gitrepo/derive.go:160, hunt gate. 'git patch-id --stable' ignores whitespace. Hunted in the worktree: 'if a:' with b() and c() indented. Served checkout: c() not indented, not hunted. The move into signoff lands with 200; the parent commit refused it with needs_bughunt. The commit list drops such a copy too. Fix: --verbatim in place of --stable. With it the case is refused and TestWebHuntGateOverEveryPlaceOfTheTicket, TestWebAcceptCommitListFromTheRemote and TestPatchIDs pass. A git before 2.39 does not know the flag; PatchIDs then falls back to the sha, which refuses more and never less. Add the whitespace row to TestPatchIDs or the hunt table.
+2. internal/cli/web_move.go:78 and 99, commit gate. snapshot-branch is a setting of one machine (settings.Load), the branch on the remote is written by any teammate. With 'board: 1 ticket(s), +1 / added <id>' on origin/team/board, Accept of a ticket without any commit lands with 200 and records the snapshot commit. Fix: in ticketLog, with Revs set, leave out a subject of the form 'board: <n> ticket(s)' (core/snapshot/snapshot.go message); the --exclude and the settings read can then go. The snapshot row of TestWebAcceptCommitListFromTheRemote must use that real message, on a branch of another name.
+3. internal/cli/web_fetch.go:447, the fetch that never returns: not acceptable for a server that runs for weeks. A dropped connection, or ssh asking for a passphrase on the server's terminal, is enough. After it every Accept of a ticket on its ref is refused with 'press again', which never helps, and one with a file waits 15 s and is judged on old branches. The only way out is to restart jaira web in the terminal. Fix: end the fetch after a deadline well above the wait (10 minutes, say), with exec.CommandContext and WaitDelay as in core/worker/worker.go:141, or at least do not join a fetch older than that. Test: with a short deadline a later press starts a second fetch.
+4. internal/cli/web_words.go:551, hunt refusal. Commit pushed, amended, hunted in the worktree, not pushed: refused with 'run /jaira-role-bughunt, or Move anyway'. A second hunt is refused the same way; pushing the branch passes. The accepted edge in the 16:33 note stays, only the words are wrong. The HEAD it names is the served checkout's. Fix: when the place that owes the hunt is the remote-tracking one, say so and say 'push the hunted branch, then press again' ahead of Move anyway; for a worktree name its directory.
+5. internal/cli/web_words.go:532 and 535, needs_commits without a remote: 'push its branch and press again' cannot be done. Fix: with no remote say 'merge <branch> into the served checkout, or check it out in a worktree of the ticket'.
+6. internal/cli/web_words.go:546, no definition of done on a ticket on its ref or with an older file: 'Add one in the panel' is not possible there (places.json has no add-item for ref and behind). Fix: with onRef keep core/gate's 'Add one to the body' and name the command for it.
+Small, can wait, no reason to send back: a scope of six capitals that is no ticket ('docs(README): <id>') reads as another ticket's and the commit is left out on the remote (derive.go:139). A revert and a re-apply of one patch count as one key in holds (web_move.go:65). A press that joins a fetch begun before the push is judged on the older branches and does not say so; the next press is right. edit.Write's own fetch for a ref ticket has no deadline either and holds the write lock; that is from 6WAKAA.
+- **2026-12-27 18:21 · Kinan** — Critique round 1 fixed, all six. 1: patch ids now 'git patch-id --verbatim' (git >= 2.39; the project promises no git version; an older git gives no patch id, so every commit keeps its sha: more hunts, never fewer; noted in the release note). 2: snapshot commits are told by their whole message in gitrepo.ticketLog, the --exclude and the settings read are gone. 3: replaces the old 'shortcut: a fetch never returns' note: a fetch ends after 10 min; on unix its process group gets SIGTERM (git removes its locks), then SIGKILL. Because of the group, ssh cannot prompt at the terminal of 'jaira web' for this fetch and Ctrl-C does not reach it. Windows uses taskkill /T /F and may leave a ref lock (shortcut in core/gitref/kill_windows.go), not run there, cross-build only. 4-6: pageWords takes pageAt. Small matters left as they were.

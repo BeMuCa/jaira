@@ -320,7 +320,7 @@ func TestWebDecidesBesideAWorktreeThatCannotBeRead(t *testing.T) {
 						if err != nil {
 							t.Fatal(err)
 						}
-						if hunt := w.inOwnTree(gate.Env{}).Hunt(tk); hunt.CodeChanged != merged {
+						if hunt := w.inOwnTree(gate.Env{}, nil).Hunt(tk); hunt.CodeChanged != merged {
 							t.Errorf("hunt %+v", hunt)
 						}
 
@@ -452,6 +452,15 @@ func TestWebHuntGateOverEveryPlaceOfTheTicket(t *testing.T) {
 				gitRun(t, tree, "rebase", "--quiet", strings.TrimSpace(gitOut(t, d.ada, "rev-parse", "HEAD")))
 				hunt(tree)
 			}},
+			{"pushed, amended, hunted and not pushed", 409, func(t *testing.T, _ *decidable, tree string, commit, _ func(string), hunt func(string)) {
+				commit(tree)
+				gitRun(t, tree, "push", "--quiet", "origin", "HEAD")
+				if err := os.WriteFile(filepath.Join(tree, "code.go"), []byte("package x // amended\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				gitRun(t, tree, "commit", "--quiet", "--all", "--amend", "--no-edit")
+				hunt(tree)
+			}},
 		} {
 			t.Run(place+"/"+c.name, func(t *testing.T) {
 				d := newDecidable(t, place, "review", "grace", false)
@@ -501,6 +510,9 @@ func TestWebHuntGateOverEveryPlaceOfTheTicket(t *testing.T) {
 					`{"to":"signoff","from":"review","shown":"","version":`+quote(d.shown()["version"].(string))+`}`)
 				if code != c.code || strings.Contains(fmt.Sprint(ans["refused"]), "needs_bughunt") != (c.code == 409) {
 					t.Errorf("%d %v; want %d", code, ans, c.code)
+				}
+				if strings.Contains(c.name, "amended") && !strings.Contains(fmt.Sprint(ans["refused"]), "push the hunted branch, then press again") {
+					t.Errorf("%v", ans["refused"])
 				}
 				if (d.held() != before) != (c.code == 200) {
 					t.Errorf("written: %v", d.held() != before)

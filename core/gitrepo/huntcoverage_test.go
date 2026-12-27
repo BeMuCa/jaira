@@ -162,7 +162,6 @@ func TestHuntCoverageOnRemoteBranches(t *testing.T) {
 	}{
 		{"on a remote branch", func(t *testing.T, dir, hunt string) { onRemote(t, dir, "feat", hunt) }, HuntCovers},
 		{"on no remote branch", func(*testing.T, string, string) {}, HuntStale},
-		{"only on the snapshot branch", func(t *testing.T, dir, hunt string) { onRemote(t, dir, "jaira/board", hunt) }, HuntStale},
 		{"a later fix on another remote branch", func(t *testing.T, dir, hunt string) {
 			onRemote(t, dir, "feat", hunt)
 			onRemote(t, dir, "more", fixtureCommit(t, dir, map[string]string{"a.go": "a2"}, "fix(DF0YD6): a", later))
@@ -180,7 +179,7 @@ func TestHuntCoverageOnRemoteBranches(t *testing.T) {
 			dir, repo := fixtureRepo(t)
 			hunt := fixtureCommit(t, dir, map[string]string{"a.go": "a"}, "feat(DF0YD6): start", at)
 			tc.then(t, dir, hunt)
-			repo.Revs = []string{"--exclude=*/jaira/board", "--remotes"}
+			repo.Revs = []string{"--remotes"}
 			got, err := repo.HuntCoverage(hunt[:8], id, []string{"a.go"})
 			if err != nil || got != tc.want {
 				t.Errorf("HuntCoverage = %v, %v; want %v", got, err, tc.want)

@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"cmp"
+	"context"
 	"fmt"
 	"os/exec"
 	"slices"
@@ -16,6 +18,9 @@ import (
 
 // fetchWait is how long a press waits for the fetch.
 const fetchWait = 15 * time.Second
+
+// fetchDeadline ends a fetch that hangs, so that a later press starts another.
+const fetchDeadline = 10 * time.Minute
 
 // branchFetch is one fetch, running or done; err is read once done is closed.
 type branchFetch struct {
@@ -64,18 +69,16 @@ func (w *webSource) needsBranches(ids []string, to string) (*gitref.Repo, []stri
 // fetchFor brings the branches up to date for a move of ids to lane to. problem
 // is "" when they are current or there is nothing to fetch; noAnswer says the
 // fetch is still running after the wait. It goes on, so a big first fetch is not
-// thrown away, and the next press joins it instead of starting another.
-//
-// shortcut: a fetch that never returns is joined until the server restarts; give
-// it a deadline of its own if that happens.
+// thrown away, and the next press joins it instead of starting another, until
+// fetchDeadline ends it.
 func (w *webSource) fetchFor(ids []string, to string) (problem string, noAnswer bool) {
 	repo, remotes := w.needsBranches(ids, to)
 	if len(remotes) == 0 {
 		return "", false
 	}
-	fetch, wait := repo.FetchBranches, fetchWait
+	fetch, wait, deadline := repo.FetchBranches, fetchWait, fetchDeadline
 	if w.fetchBranches != nil {
-		fetch, wait = w.fetchBranches, w.fetchWait
+		fetch, wait, deadline = w.fetchBranches, w.fetchWait, cmp.Or(w.fetchDeadline, deadline)
 	}
 	w.fetchMu.Lock()
 	f := w.fetching
@@ -91,8 +94,10 @@ func (w *webSource) fetchFor(ids []string, to string) (problem string, noAnswer 
 		w.fetching = f
 		go func() {
 			defer close(f.done)
+			ctx, cancel := context.WithTimeout(context.Background(), deadline)
+			defer cancel()
 			for _, r := range remotes {
-				if err := fetch(r); err != nil && f.err == nil {
+				if err := fetch(ctx, r); err != nil && f.err == nil {
 					f.err = err
 				}
 			}
