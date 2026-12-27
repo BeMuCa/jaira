@@ -1,7 +1,7 @@
 ---
 id: 01MATF6BMZC5TBZS058R7BHXAN
 title: "Web board: drag, move and claim a ticket that is only on its ref"
-status: testing
+status: critique
 ready: true
 creator: Kinan
 assignee: "Kinan"
@@ -19,17 +19,17 @@ related: []
 follows: 01MATF134C8BDF9YPMRZ6WAKAA
 commits: []
 created-at: 2026-12-27T00:42:45Z
-updated-at: 2026-12-27T22:21:13.001Z
+updated-at: 2026-12-27T23:28:04.001Z
 updated-by: Kinan
-claimed-by: DZQ75T-1094069
-claimed-at: 2026-12-27T22:21:05Z
+claimed-by: DZQ75T-1914198
+claimed-at: 2026-12-27T22:45:03Z
 assigned-by: Kinan
-outcome-what: "A web board card with no current file here is dragged, moved (also in bulk) and claimed like any other; written on its ref. POST tickets/move takes version {id: version}; claim and release answer noted; badges read 'On ref' and 'Old file'; refsync reads refs through one readTicket with the id check."
+outcome-what: "A web board card with no current file here is dragged, moved (also in bulk) and claimed like any other; written on its ref. POST tickets/move takes version {id: version}; claim and release answer noted; badges read 'On ref' and 'Old file'; refsync reads refs through one readTicket with the id check. Refusals on such a card name the drag and the panel directly; 'jaira pull' only before a command that writes the file."
 outcome-why: "Kinan does not use a terminal, so every panel action must work without 'jaira pull'."
-outcome-resolves: "Drag, picker, panel Move, bulk, Claim and Release take ref-only and behind cards with the gates of a file, claim a card of nobody when it is taken up, keep the assignee on a decision, and write nothing on a half failure. Checked: concurrency (version per card, claim judged inside the write), error paths (offline, push denied, ref gone, queued write), unusual input (id spellings, version clash), permissions (not_owner, allow-host 403). Critique round 1: each card a bulk move refuses for an unreachable remote names only itself."
+outcome-resolves: "Drag, picker, panel Move, bulk, Claim and Release take ref-only and behind cards with the gates of a file, claim a card of nobody when it is taken up, keep the assignee on a decision, and write nothing on a half failure. A refused card is forced or given its reason on the page as the refusal says (TestWebRefusedCardWithoutACurrentFileIsForced, ...TakesTheReason). Checked: concurrency, error paths, unusual input, permissions."
 review-summary: "none"
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "Removed: the lane condition in moveOne (now personsLane of web_waiting.go); a test-only field on decidable; three copies of the push denied, offline, ref gone and rejected cases in web_ref_decide_test.go (now one table, halfFailures, which also adds rejected to the move test); a Scan test that always skipped, replaced by TestWebScanSeesAHandEditOnARef, with the wrong reason beside the fingerprint corrected. Left: ticketOf beside readTicket and the claim check before and inside the write (settled in critique); the on-ref-only and behind-ref check in versionsOf, which the server's version field makes redundant today (a test pins the rule, and dropping it changes only the bundle); byTicket resolving the ids once per map, a few file reads per bulk move; the version hash of cards without a current file in every Scan."
@@ -123,3 +123,5 @@ Let stand: the claim check before and inside the write (note 20:22, 2), no versi
 - **2026-12-27 21:30 · Kinan** — in-progress round 2: critique finding reproduced before the fix (TestWebBulkMoveOfflineAsksOnce with three ref-only cards: card 2 and 3 named the earlier ones). webSource.noRemote is gone; fetchOutcome.offline carries it. Field name is short on purpose: a longer one makes gofmt realign the struct lines 2YEXWV's branch also sits in. The underlying git error is now said on the first refused card only.
 - **2026-12-27 21:31 · Kinan** — critique, round 2: nothing left. Judged only ab314b1f3..efaf38aca against the round 1 finding, by reading, no test run. The webSource field and its defer are gone; fetchOutcome.offline is set on MoveMany's local value and read in moveOne beside noAnswer; a later card names only itself and stays 500; the test has three cards on their ref. The first card alone carries the git error (note 21:30): let stand.
 - **2026-12-27 22:21 · Kinan** — optimize: the 16:37 note that updated_at has one second is wrong. ticket.Touch moves it on by a millisecond, so two jaira writes in one second already differ in the Scan fingerprint; TestWebScanSeesTwoRefWritesInOneSecond therefore always skipped and proved nothing. The version in the fingerprint is still needed for a hand edit somebody sent, which keeps updated_at: TestWebScanSeesAHandEditOnARef (replaces the old test) fails without it.
+- **2026-12-27 22:45 · Kinan** — Claimed with --steal and sent back from testing: the base (feat/2yexwv) got two more commits whose refusal texts send a person to 'jaira pull' for cards that this branch can drag. Merge them and reword here.
+- **2026-12-27 23:28 · Kinan** — in-progress round 3: merged feat/2yexwv (d260235eb) without conflicts; ui/src unchanged by it, so dist stays. web_words.go: a refusal names the drag directly on a ref-only or behind card; 'jaira pull' stays only before jaira dod/set/receipt, which write a current file and the page offers neither on a ref (places.json: no fields, items, add-item); --steal stays for a ref-only card held by somebody else. Blocked reason is given with the move. Full e2e file not run (testing lane).
