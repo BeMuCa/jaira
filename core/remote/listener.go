@@ -1,0 +1,486 @@
+package remote
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/inbox"
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// Look is how a ticket's worker is doing.
+type Look struct {
+	// Off says the ticket is on the board no more.
+	Off            bool
+	Lane, Question string
+	// Over says the ticket is with a person or finished.
+	Over bool
+	// Gone says no worker runs, Dialog that it stands at one, Working that it is at
+	// work.
+	Gone, Dialog, Working bool
+}
+
+// Host carries commands out on this computer.
+type Host interface {
+	// State is the ticket's blob on its ref and its branch's tip on origin, both asked
+	// of the remote now.
+	State(ctx context.Context, id string) (blob, tip string, err error)
+	// Start starts the ticket's worker at that tip. An error wrapping ErrFull means
+	// there is no room and nothing was made.
+	Start(ctx context.Context, id, tip string) (where string, err error)
+	Stop(ctx context.Context, id string) error
+	// Answer hands an answer to the worker that asked the question with this ID.
+	Answer(ctx context.Context, id, question, text string) error
+	// Status is a line about the ticket's worker, or about all for "".
+	Status(ctx context.Context, id string) (string, error)
+	// Look says how the workers of these tickets do. One it leaves out has no news.
+	Look(ctx context.Context, ids []string) (map[string]Look, error)
+}
+
+// ErrFull means this computer has no room for another worker now.
+var ErrFull = errors.New("no room")
+
+const (
+	listenFile = "remote-listen.json"
+	// seenFile lies in the user's directory, so that a command taken in one clone of
+	// this computer is not taken in another.
+	seenFile = inbox.PrivateDir + "/remote-seen.json"
+	// seenFor outlives every time at which a command could still be taken.
+	seenFor = 24 * CommandFor
+	// maxOut bounds the events kept while the remote is away.
+	maxOut = 500
+)
+
+type job struct {
+	ID   string    `json:"id"`
+	From string    `json:"from"`
+	At   time.Time `json:"at"`
+	Cmd  Command   `json:"command"`
+	// Taken: its ID is in seenFile. Begun: it is being carried out. Told: the sender
+	// knows that it waits.
+	Taken bool `json:"taken,omitempty"`
+	Begun bool `json:"begun,omitempty"`
+	Told  bool `json:"told,omitempty"`
+}
+
+// track is a ticket whose news somebody gets, and what they were told last.
+type track struct {
+	To       string `json:"to"`
+	Lane     string `json:"lane"`
+	Question string `json:"question,omitempty"`
+	Dialog   bool   `json:"dialog,omitempty"`
+	Over     bool   `json:"over,omitempty"`
+}
+
+type outgoing struct {
+	To    string `json:"to"`
+	Event Event  `json:"event"`
+}
+
+type listenState struct {
+	Jobs   []job             `json:"jobs"`
+	Tracks map[string]*track `json:"tracks"`
+	Out    []outgoing        `json:"out"`
+}
+
+// Listener carries out what allowed computers ask of this one. One at a time runs in a
+// clone; the caller sees to that.
+type Listener struct {
+	*Node
+	Host Host
+	// Name is what this computer calls itself.
+	Name string
+	// Log is told what happened, a line each.
+	Log func(string)
+
+	st    listenState
+	peers map[string]Peer
+}
+
+func (l *Listener) log(format string, a ...any) {
+	if l.Log != nil {
+		l.Log(fmt.Sprintf(format, a...))
+	}
+}
+
+func (l *Listener) path() string { return filepath.Join(l.Box.Dir, listenFile) }
+func (l *Listener) save() error  { return save(l.path(), l.st) }
+
+// Open reads what an earlier listener left behind and greets the allowed computers. A
+// command it was in the middle of is not carried out again: its sender is told.
+func (l *Listener) Open() error {
+	l.st = listenState{}
+	if err := load(l.path(), &l.st); err != nil {
+		return err
+	}
+	if l.st.Tracks == nil {
+		l.st.Tracks = map[string]*track{}
+	}
+	peers, err := l.Peers()
+	if err != nil {
+		return err
+	}
+	for _, p := range peers {
+		if p.Allowed {
+			l.tell(p.ID, Event{Kind: Hello})
+		}
+	}
+	jobs := l.st.Jobs
+	l.st.Jobs = nil
+	for _, j := range jobs {
+		if !j.Taken {
+			ok, err := l.take(j.ID)
+			if err != nil {
+				return err
+			}
+			j.Taken, j.Begun = true, !ok
+		}
+		if !j.Begun {
+			l.st.Jobs = append(l.st.Jobs, j)
+			continue
+		}
+		l.reply(j, Interrupted, "jaira worker listen ended while it carried out '"+string(j.Cmd.Op)+"'. Ask for the status, then send it again if it is needed")
+		if j.Cmd.Op == Start {
+			l.follow(j)
+		}
+	}
+	return l.save()
+}
+
+func (l *Listener) tell(to string, e Event) {
+	e.Host = l.Name
+	l.st.Out = append(l.st.Out, outgoing{to, e})
+	l.st.Out = l.st.Out[max(0, len(l.st.Out)-maxOut):]
+	if e.Kind != Hello {
+		l.log("%s %s", ticket.Handle(e.Ticket), e)
+	}
+}
+
+func (l *Listener) reply(j job, kind Kind, text string) {
+	l.tell(j.From, Event{Kind: kind, Ticket: j.Cmd.Ticket, Text: text, For: j.ID})
+}
+
+func (l *Listener) follow(j job) {
+	l.st.Tracks[j.Cmd.Ticket] = &track{To: j.From}
+}
+
+// seen is when each command was taken on this computer, in any clone.
+func (l *Listener) seen() (map[string]time.Time, error) {
+	seen := map[string]time.Time{}
+	return seen, load(filepath.Join(l.Box.Home, seenFile), &seen)
+}
+
+// take marks a command as taken, and says whether it was not before.
+func (l *Listener) take(id string) (ok bool, err error) {
+	seen := map[string]time.Time{}
+	err = change(filepath.Join(l.Box.Home, seenFile), &seen, func() {
+		_, had := seen[id]
+		ok = !had
+		maps.DeleteFunc(seen, func(_ string, at time.Time) bool { return l.now().Sub(at) > seenFor })
+		if ok {
+			seen[id] = l.now().UTC()
+		}
+	})
+	return ok && err == nil, err
+}
+
+// Tick takes the commands the clone's refs hold, carries them out, looks at the
+// workers it started and sends what there is to tell. An error about sending comes
+// back with everything else done; the events wait for the next Tick.
+func (l *Listener) Tick(ctx context.Context) error {
+	in, err := l.Read()
+	if err != nil {
+		return err
+	}
+	if _, err := inbox.Record(l.Box.Dir, in.Entries...); err != nil {
+		return err
+	}
+	if err := l.accept(in.Commands); err != nil {
+		return err
+	}
+	if err := l.work(ctx); err != nil {
+		return err
+	}
+	l.watch(ctx)
+	if err := l.save(); err != nil {
+		return err
+	}
+	return l.flush()
+}
+
+// accept puts new commands into the queue. The queue is written before the command
+// counts as taken, so that one is never lost without a word, see Open.
+func (l *Listener) accept(got []Got) error {
+	seen, err := l.seen()
+	if err != nil {
+		return err
+	}
+	for _, g := range got {
+		if _, had := seen[g.ID]; had || slices.ContainsFunc(l.st.Jobs, func(j job) bool { return j.ID == g.ID }) {
+			continue
+		}
+		j := job{ID: g.ID, From: g.From.ID, At: g.At, Cmd: *g.Command}
+		l.st.Jobs = append(l.st.Jobs, j)
+		if err := l.save(); err != nil {
+			return err
+		}
+		ok, err := l.take(g.ID)
+		if err != nil {
+			return err
+		}
+		last := len(l.st.Jobs) - 1
+		l.st.Jobs[last].Taken = true
+		why := g.Bad
+		switch late := l.now().Sub(g.At); {
+		case why != "":
+		case late > CommandFor:
+			why = fmt.Sprintf("it was sent %s ago, and one older than %s is not carried out any more. Send it again if it is still wanted; if it was sent just now, compare the clocks of the two computers", late.Round(time.Minute), CommandFor)
+		case late < -clockSkew:
+			why = fmt.Sprintf("it is dated %s in the future: compare the clocks of the two computers", (-late).Round(time.Minute))
+		}
+		if !ok || why != "" {
+			l.st.Jobs = l.st.Jobs[:last]
+			if ok {
+				l.reply(j, Refused, why)
+			}
+		}
+		if err := l.save(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// work goes through the queue once, in order. Starts that find no room stay in it.
+func (l *Listener) work(ctx context.Context) error {
+	peers, err := l.Peers()
+	if err != nil {
+		return err
+	}
+	l.peers = map[string]Peer{}
+	for _, p := range peers {
+		l.peers[p.ID] = p
+	}
+	full, place := "", 0
+	for _, j := range slices.Clone(l.st.Jobs) {
+		i := l.job(j.ID)
+		if i < 0 || ctx.Err() != nil {
+			continue // a stop took it out
+		}
+		if !l.peers[j.From].Allowed {
+			l.drop(j.ID)
+			l.reply(j, Refused, "that computer is not allowed to start workers here any more")
+			continue
+		}
+		if j.Cmd.Op == Start && slices.ContainsFunc(l.st.Jobs[:i], func(o job) bool { return o.Cmd.Op == Start && o.Cmd.Ticket == j.Cmd.Ticket }) {
+			l.drop(j.ID)
+			l.reply(j, Refused, "a start of this ticket waits for room already")
+			continue
+		}
+		if j.Cmd.Op == Start && full != "" {
+			place++
+			l.wait(i, place, full)
+			continue
+		}
+		l.st.Jobs[i].Begun = true
+		if err := l.save(); err != nil {
+			return err
+		}
+		err := l.do(ctx, j)
+		if errors.Is(err, ErrFull) {
+			full, place = err.Error(), place+1
+			l.st.Jobs[i].Begun = false
+			l.wait(i, place, full)
+		} else {
+			if err != nil {
+				l.reply(j, Refused, err.Error())
+			}
+			l.drop(j.ID)
+		}
+		if err := l.save(); err != nil {
+			return err
+		}
+	}
+	return l.save()
+}
+
+func (l *Listener) job(id string) int {
+	return slices.IndexFunc(l.st.Jobs, func(j job) bool { return j.ID == id })
+}
+
+func (l *Listener) drop(id string) {
+	l.st.Jobs = slices.DeleteFunc(l.st.Jobs, func(j job) bool { return j.ID == id })
+}
+
+func (l *Listener) wait(i, place int, why string) {
+	j := &l.st.Jobs[i]
+	if !j.Told {
+		j.Told = true
+		l.reply(*j, Waiting, fmt.Sprintf("place %d in the queue. It starts by itself once there is room, if the ticket is still the same. %s", place, why))
+	}
+}
+
+func (l *Listener) do(ctx context.Context, j job) error {
+	id := j.Cmd.Ticket
+	switch j.Cmd.Op {
+	case Start:
+		blob, tip, err := l.Host.State(ctx, id)
+		if err != nil {
+			return err
+		}
+		if what := differs(j.Cmd, blob, tip); what != "" {
+			l.reply(j, Changed, what+". Nothing was started. Read the ticket again; if it is still right, start it again")
+			return nil
+		}
+		where, err := l.Host.Start(ctx, id, tip)
+		if err != nil {
+			return err
+		}
+		l.follow(j)
+		l.reply(j, Started, where)
+	case Stop:
+		waited := false
+		for _, o := range slices.Clone(l.st.Jobs) {
+			if o.Cmd.Op == Start && o.Cmd.Ticket == id {
+				waited = true
+				l.drop(o.ID)
+				if o.From != j.From {
+					l.reply(o, Stopped, "taken out of the queue from another computer")
+				}
+			}
+		}
+		if err := l.Host.Stop(ctx, id); err != nil {
+			if !waited {
+				return err
+			}
+			l.reply(j, Stopped, "its start was taken out of the queue; no worker ran")
+			return nil
+		}
+		if t := l.st.Tracks[id]; t != nil && t.To != j.From {
+			l.tell(t.To, Event{Kind: Stopped, Ticket: id, Text: "from another computer"})
+		}
+		delete(l.st.Tracks, id)
+		l.reply(j, Stopped, "")
+	case Answer:
+		if err := l.Host.Answer(ctx, id, j.Cmd.Question, j.Cmd.Text); err != nil {
+			return err
+		}
+		if t := l.st.Tracks[id]; t != nil {
+			t.To, t.Question = j.From, ""
+		} else {
+			l.follow(j)
+		}
+		l.reply(j, Answered, "")
+	case Status:
+		text, err := l.Host.Status(ctx, id)
+		if err != nil {
+			return err
+		}
+		var waits []string
+		for _, o := range l.st.Jobs {
+			if o.Cmd.Op == Start && o.Told && (id == "" || o.Cmd.Ticket == id) {
+				waits = append(waits, ticket.Handle(o.Cmd.Ticket))
+			}
+		}
+		if len(waits) > 0 {
+			text += "; waiting for room: " + strings.Join(waits, ", ")
+		}
+		l.reply(j, Report, text)
+	}
+	return nil
+}
+
+func differs(c Command, blob, tip string) string {
+	switch {
+	case blob == "":
+		return "the ticket is not on its ref any more"
+	case blob != c.Blob:
+		return "the ticket was changed after you looked at it"
+	case tip != c.Tip:
+		return "its branch on origin was changed after you sent this"
+	}
+	return ""
+}
+
+// watch looks at every followed ticket and tells what is new about it.
+func (l *Listener) watch(ctx context.Context) {
+	ids := slices.Sorted(maps.Keys(l.st.Tracks))
+	if len(ids) == 0 {
+		return
+	}
+	looks, err := l.Host.Look(ctx, ids)
+	if err != nil {
+		l.log("cannot see how the workers do: %v", err)
+		return
+	}
+	for _, id := range ids {
+		t := l.st.Tracks[id]
+		k, ok := looks[id]
+		if !ok {
+			continue
+		}
+		if k.Off {
+			l.tell(t.To, Event{Kind: Done, Ticket: id, Lane: "no lane: it is off the board"})
+			delete(l.st.Tracks, id)
+			continue
+		}
+		if k.Lane != t.Lane {
+			if t.Lane != "" {
+				l.tell(t.To, Event{Kind: Lane, Ticket: id, Lane: k.Lane})
+			}
+			t.Lane = k.Lane
+		}
+		q := ""
+		if k.Question != "" {
+			q = QuestionID(k.Question)
+		}
+		if q != t.Question {
+			if q != "" {
+				l.tell(t.To, Event{Kind: Question, Ticket: id, Lane: k.Lane, Text: k.Question})
+			}
+			t.Question = q
+		}
+		if k.Dialog && !t.Dialog {
+			l.tell(t.To, Event{Kind: Dialog, Ticket: id, Lane: k.Lane})
+		}
+		t.Dialog = k.Dialog
+		over := k.Over && q == "" && !k.Working && !k.Dialog
+		if over && !t.Over {
+			l.tell(t.To, Event{Kind: Done, Ticket: id, Lane: k.Lane})
+		}
+		// Still over while it works on after its last move; not once it is given back.
+		t.Over = over || t.Over && k.Over
+		if k.Gone && q == "" {
+			if !over {
+				l.tell(t.To, Event{Kind: Crashed, Ticket: id, Lane: k.Lane, Text: "it was in " + k.Lane})
+			}
+			delete(l.st.Tracks, id)
+		}
+	}
+}
+
+// flush sends the events that wait, a write per computer.
+func (l *Listener) flush() error {
+	to := map[string][]line{}
+	for _, o := range l.st.Out {
+		to[o.To] = append(to[o.To], line{Event: &o.Event})
+	}
+	var errs []error
+	for id, lines := range to {
+		// A computer that is not the user's any more gets nothing.
+		if p, ok := l.peers[id]; ok {
+			if _, err := l.post(p, lines...); err != nil {
+				errs = append(errs, err)
+				continue
+			}
+		}
+		l.st.Out = slices.DeleteFunc(l.st.Out, func(o outgoing) bool { return o.To == id })
+	}
+	return errors.Join(append(errs, l.save())...)
+}

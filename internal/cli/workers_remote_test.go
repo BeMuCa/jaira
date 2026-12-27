@@ -1,0 +1,211 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/BeMuCa/jaira/core/inbox"
+	"github.com/BeMuCa/jaira/core/remote"
+)
+
+// twoOfOnePerson are ada's laptop and her server, each with a key of its own that the
+// other has confirmed. It returns the fingerprints too.
+func twoOfOnePerson(t *testing.T) (laptop, server, onLaptop, onServer string) {
+	t.Helper()
+	laptop, server = twoBoards(t)
+	t.Setenv("JAIRA_USER", "ada")
+	knowPerson(t, on(t, laptop), "grace") // a key is published only on a board that is shared
+	print := func(dir string) string {
+		out, err := runAndSend(t, on(t, dir), "worker", "allow")
+		if err != nil {
+			t.Fatalf("worker allow: %v\n%s", err, out)
+		}
+		for _, l := range strings.Split(out, "\n") {
+			if strings.HasSuffix(l, "this computer") {
+				return strings.Fields(l)[0]
+			}
+		}
+		t.Fatalf("no computer listed:\n%s", out)
+		return ""
+	}
+	onLaptop, onServer = print(laptop), print(server)
+	for dir, fp := range map[string]string{laptop: onServer, server: onLaptop} {
+		if out, err := runAndSend(t, on(t, dir), "people", "trust", "ada", fp); err != nil {
+			t.Fatalf("trust: %v\n%s", err, out)
+		}
+	}
+	return laptop, server, onLaptop, onServer
+}
+
+func typedAtTerminal(t *testing.T, yes bool) {
+	t.Helper()
+	old := atATerminal
+	atATerminal = func() bool { return yes }
+	t.Cleanup(func() { atATerminal = old })
+}
+
+func TestAPersonAllowsAComputerAtATerminal(t *testing.T) {
+	_, server, onLaptop, _ := twoOfOnePerson(t)
+	on(t, server)
+	typedAtTerminal(t, false)
+	if out, err := runCLI(t, server, "worker", "allow", onLaptop); err == nil || !strings.Contains(err.Error(), "at a terminal") {
+		t.Errorf("allowed without a terminal: %v\n%s", err, out)
+	}
+	typedAtTerminal(t, true)
+	if _, err := runCLI(t, server, "worker", "allow", "0000-0000-0000-0000-0000"); err == nil {
+		t.Error("allowed a key nobody has")
+	}
+	if out, err := runCLI(t, server, "worker", "allow", onLaptop); err != nil {
+		t.Fatalf("allow: %v\n%s", err, out)
+	}
+	if out, _ := runCLI(t, server, "worker", "allow"); !strings.Contains(out, "may start workers here") || strings.Contains(out, "may not") {
+		t.Errorf("listed\n%s", out)
+	}
+	typedAtTerminal(t, false) // taking it back needs none
+	if out, err := runCLI(t, server, "worker", "allow", "--rm", onLaptop); err != nil {
+		t.Fatalf("allow --rm: %v\n%s", err, out)
+	}
+	if out, _ := runCLI(t, server, "worker", "allow"); !strings.Contains(out, "may not start workers here") {
+		t.Errorf("listed\n%s", out)
+	}
+}
+
+func TestListenNeedsALimitAndRunsOncePerClone(t *testing.T) {
+	_, server, _, _ := twoOfOnePerson(t)
+	home := on(t, server) + "-home"
+	if _, err := runCLI(t, server, "worker", "listen", "--once"); err == nil || !strings.Contains(err.Error(), "max-workers") {
+		t.Errorf("listening without a limit: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"max-workers":1}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, server, "worker", "listen", "--once"); err != nil {
+		t.Fatalf("listen: %v\n%s", err, out)
+	}
+	s, err := openStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := holdListen(s)
+	if release == nil {
+		t.Fatal("the lock is still held after a listener ended")
+	}
+	defer release()
+	if _, err := runCLI(t, server, "worker", "listen", "--once"); err == nil || !strings.Contains(err.Error(), "already") {
+		t.Errorf("a second listener: %v", err)
+	}
+}
+
+// What the laptop shows has to be what the server would read.
+func TestAStartOfATicketThatWasNotSentIsRefused(t *testing.T) {
+	laptop, _, _, onServer := twoOfOnePerson(t)
+	on(t, laptop)
+	id := createTicket(t, laptop, "Ask me")
+	if out, err := runAndSend(t, laptop, "pull", id); err != nil {
+		t.Fatalf("pull: %v\n%s", err, out)
+	}
+	files, _ := filepath.Glob(filepath.Join(laptop, ".jaira", "tickets", "*"+id+"*"))
+	if len(files) != 1 {
+		t.Fatalf("ticket files %v", files)
+	}
+	raw, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(files[0], append(raw, "\nby hand\n"...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runCLI(t, laptop, "worker", "start", id, "--on", onServer); err == nil || !strings.Contains(err.Error(), "not what is on its ref") {
+		t.Errorf("start: %v", err)
+	}
+	if _, err := runCLI(t, laptop, "worker", "start", id, "--on", onServer, "--force"); err == nil || !strings.Contains(err.Error(), "--force") {
+		t.Errorf("start with --force: %v", err)
+	}
+	if _, err := runCLI(t, laptop, "worker", "stop", id, "--on", "nowhere"); err == nil || !strings.Contains(err.Error(), "nowhere") {
+		t.Errorf("stop on an unknown computer: %v", err)
+	}
+}
+
+func TestNoStartOnAFullDisk(t *testing.T) {
+	old := freeKB
+	defer func() { freeKB = old }()
+	laptop, _ := twoBoards(t)
+	id := createTicket(t, laptop, "Ask me")
+	s, err := openStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk, err := s.Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	freeKB = func(string) (int, bool) { return minFree - 1, true }
+	if _, err := (remoteHost{}).Start(context.Background(), tk.ID, ""); !errors.Is(err, remote.ErrFull) || !strings.Contains(err.Error(), "MB free") {
+		t.Errorf("start on a full disk: %v", err)
+	}
+	freeKB = old
+	if kb, ok := freeKB(t.TempDir()); !ok || kb <= 0 {
+		if _, err := exec.LookPath("df"); err == nil {
+			t.Errorf("df read as %d, %v", kb, ok)
+		}
+	}
+}
+
+// The branch a worker starts on is at the commit the command named, and nothing that is
+// only on this computer goes.
+func TestTakeBranch(t *testing.T) {
+	dir, other := twoBoards(t)
+	if _, err := runCLI(t, dir, "list"); err != nil { // opens the board
+		t.Fatal(err)
+	}
+	git := func(dir string, args ...string) string {
+		t.Helper()
+		c := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.test"}, args...)...)
+		b, err := c.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, b)
+		}
+		return strings.TrimSpace(string(b))
+	}
+	push := func(text string) string {
+		t.Helper()
+		git(other, "commit", "-q", "--allow-empty", "-m", text)
+		git(other, "push", "-q", "-f", "origin", "HEAD:refs/heads/feat/x")
+		return git(other, "rev-parse", "HEAD")
+	}
+	tip := func() string { return git(dir, "rev-parse", "refs/heads/feat/x") }
+
+	first := push("one")
+	if err := takeBranch("feat/x", first); err != nil || tip() != first {
+		t.Fatalf("a new branch: %v", err)
+	}
+	second := push("two")
+	if err := takeBranch("feat/x", second); err != nil || tip() != second {
+		t.Fatalf("forward: %v", err)
+	}
+	wt := filepath.Join(t.TempDir(), "wt")
+	git(dir, "worktree", "add", "-q", wt, "feat/x")
+	third := push("three")
+	if err := takeBranch("feat/x", third); err != nil || git(wt, "rev-parse", "HEAD") != third {
+		t.Fatalf("forward in its worktree: %v", err)
+	}
+	git(wt, "commit", "-q", "--allow-empty", "-m", "only here")
+	own := tip()
+	if err := takeBranch("feat/x", third); err != nil || tip() != own {
+		t.Errorf("own commits on top: %v", err)
+	}
+	if err := takeBranch("feat/x", push("four")); err == nil || tip() != own {
+		t.Errorf("both went on: %v, want it refused and nothing lost", err)
+	}
+}
+
+func TestAnAnswerIsOneCleanLine(t *testing.T) {
+	if got := inbox.Clean("yes\x1b[2J\r\n## Plan\x00\u202e"); got != "yes  ## Plan" {
+		t.Errorf("%q", got)
+	}
+}

@@ -604,15 +604,75 @@ func (r *Repo) ReadInbox(to, from string) ([]byte, string, error) {
 // write leaves out is gone from the ref, not one commit further back. Empty
 // content removes the ref here and on the remote.
 func (r *Repo) WriteInbox(to, from string, content []byte, lease string) (string, error) {
-	ref := InboxRefName(to, from)
+	return r.writeAlone(InboxRefName(to, from), InboxFile, content, lease)
+}
+
+// writeAlone makes content all that ref carries, history included, and removes the
+// ref when there is none.
+func (r *Repo) writeAlone(ref, file string, content []byte, lease string) (string, error) {
 	if len(content) == 0 {
 		return "", r.deleteRef(ref, lease)
 	}
-	commit, err := r.commitFile(InboxFile, content, "", "jaira: "+InboxFile)
+	commit, err := r.commitFile(file, content, "", "jaira: "+file)
 	if err != nil {
 		return "", err
 	}
 	return r.publish(ref, commit, lease)
+}
+
+// ControlPrefix is where two computers of one person talk: one ref per direction,
+// refs/jaira/control/<recipient>/<sender>, both named by the id of the computer's
+// key (core/remote). Only the sender writes it.
+const ControlPrefix = Root + "control/"
+
+// ControlFile is the one file a control ref carries: one sealed line per command or
+// event.
+const ControlFile = "lines"
+
+// ControlRefName is the ref that carries what computer from wrote to computer to.
+func ControlRefName(to, from string) string { return ControlPrefix + to + "/" + from }
+
+// ReadControl returns the lines from wrote to to, with their lease; ErrNoRef when
+// there are none.
+func (r *Repo) ReadControl(to, from string) ([]byte, string, error) {
+	return r.refRead(ControlRefName(to, from), ControlFile)
+}
+
+// WriteControl replaces those lines, as WriteInbox does a pair's messages.
+func (r *Repo) WriteControl(to, from string, content []byte, lease string) (string, error) {
+	return r.writeAlone(ControlRefName(to, from), ControlFile, content, lease)
+}
+
+// ListControl returns who has written to computer to, as far as this clone knows.
+func (r *Repo) ListControl(to string) ([]string, error) {
+	return r.listNames(ControlPrefix + to + "/")
+}
+
+// ControlTips asks the remote where the refs to computer to stand, and fetches
+// nothing. Two equal answers mean nothing was written in between.
+func (r *Repo) ControlTips(to string) (string, error) {
+	return r.lsRemote(ControlPrefix + to + "/*")
+}
+
+// RemoteBranch asks the remote called remote for the tip of a branch, "" when it has
+// none.
+func (r *Repo) RemoteBranch(remote, branch string) (string, error) {
+	other := *r
+	other.Remote = remote
+	out, err := other.lsRemote("refs/heads/" + branch)
+	sha, _, _ := strings.Cut(out, "\t")
+	return sha, err
+}
+
+func (r *Repo) lsRemote(pattern string) (string, error) {
+	out, errb, err := r.run("", "ls-remote", r.remote(), pattern)
+	if errors.Is(err, ErrNoGit) {
+		return "", err
+	}
+	if err != nil {
+		return "", classify(errb, err)
+	}
+	return strings.TrimSpace(out), nil
 }
 
 // HasRefs says whether this clone has any jaira ref: a board whose tickets,

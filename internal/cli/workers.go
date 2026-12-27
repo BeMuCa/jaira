@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,12 +19,14 @@ import (
 	"github.com/BeMuCa/jaira/core/bgrun"
 	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/remote"
 	"github.com/BeMuCa/jaira/core/role"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/worker"
 )
 
-const workerStates = `  working   its agent is at work
+const workerStates = `  starting  its tab was opened moments ago and claude is not up in it yet
+  working   its agent is at work
   dialog    it stands at a dialog - trust, a permission, a question asked in its
             own window. A person answers it there; jaira never does
   question  its turn is over and the ticket carries an open question
@@ -48,12 +51,13 @@ never listed, read or stopped. Needs bash.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error { return listWorkers(cmd, false) },
 	}
-	cmd.AddCommand(newWorkerStartCmd(), newWorkerLsCmd(), newWorkerLogsCmd(), newWorkerStopCmd())
+	cmd.AddCommand(newWorkerStartCmd(), newWorkerLsCmd(), newWorkerLogsCmd(), newWorkerStopCmd(),
+		newWorkerAnswerCmd(), newWorkerWatchCmd(), newWorkerListenCmd(), newWorkerAllowCmd())
 	return cmd
 }
 
 func newWorkerStartCmd() *cobra.Command {
-	var starter, laneName, branch, parent string
+	var starter, laneName, branch, parent, on string
 	var noParent, noWorktree, force bool
 	cmd := &cobra.Command{
 		Use:   "start <id>",
@@ -71,6 +75,12 @@ Whether a folder is trusted and in which permission mode an agent runs is a
 person's to say. jaira passes no permission mode and answers no dialog: in a
 folder nobody has trusted nothing starts, and stderr says what to do.
 
+--on starts it on another computer of yours instead, one where 'jaira worker
+listen' runs and a person allowed this one with 'jaira worker allow'. Nothing but
+git is between the two. The start is for the ticket as this clone shows it: if it
+was changed since, nothing starts there and you are told. What becomes of it comes
+back into 'jaira inbox'; 'jaira worker watch' waits for it.
+
 Exit 3, nothing made, when "max-workers" in ~/.jaira/settings.json is reached, or
 when the same is running for the ticket already.
 --json prints worker, ticket, role, starter and worktree.`,
@@ -83,6 +93,14 @@ when the same is running for the ticket already.
 			t, err := s.Load(args[0])
 			if err != nil {
 				return err
+			}
+			if on != "" {
+				for _, name := range []string{"starter", "lane", "branch", "parent", "no-parent", "no-worktree", "force"} {
+					if cmd.Flags().Changed(name) {
+						return fail(ExitUsage, "usage", "--on starts the worker of the whole ticket; it takes no --%s", name)
+					}
+				}
+				return startOn(cmd, t, on)
 			}
 			switch starter {
 			case "auto", "herdr", worker.ClaudeBG:
@@ -110,84 +128,16 @@ when the same is running for the ticket already.
 					return fail(ExitUsage, "usage", "--lane %s: no lane an agent works on the ticket's board", laneName)
 				}
 			}
-			handle := ticket.Handle(t.ID)
-			slug := strings.ToLower(handle)
-			// The main checkout: from a worktree of another ticket the new one
-			// would be named after both. The ticket's own worktree is what
-			// spawn.sh works out from there anyway.
-			root, err := filepath.Abs(g.dir)
+			rec, err := startWorker(cmd.Context(), t, startOpts{starter: starter, lane: laneName, branch: branch, parent: parent,
+				noParent: noParent, noWorktree: noWorktree, force: force}, cmd.ErrOrStderr(), roles...)
+			var code spawnExit
+			if errors.As(err, &code) {
+				return commandExit(max(1, int(code)))
+			}
 			if err != nil {
 				return err
 			}
-			root = cmp.Or(gitwt.Top(root), root)
-			if !noWorktree {
-				root = cmp.Or(gitwt.MainCheckout(root), root)
-			}
-			flags := []string{"--starter", starter}
-			for _, f := range []struct {
-				name, value string
-			}{{"--branch", branch}, {"--parent", parent}} {
-				if f.value != "" {
-					flags = append(flags, f.name, f.value)
-				}
-			}
-			for _, f := range []struct {
-				name string
-				set  bool
-			}{{"--no-parent", noParent}, {"--no-worktree", noWorktree}, {"--force", force}} {
-				if f.set {
-					flags = append(flags, f.name)
-				}
-			}
-			common, err := gitCommonDir()
-			if err != nil {
-				return err
-			}
-			// Looking and starting are one step, under the claim every spawn.sh
-			// takes: one called by a teamlead or the cockpit writes its record
-			// only once its tab is open, so nobody sees it before.
-			release, ok := bgrun.Hold(filepath.Join(common, "jaira", "spawning", claimName(handle, laneName)), 2*time.Minute, 20*time.Minute)
-			defer release()
-			if !ok {
-				return fail(ExitValidation, "already_starting", "another start for %s is still at it", handle)
-			}
-			var pane string
-			err = withScripts(func(dir worker.Scripts) error {
-				// Two of them would write into one worktree.
-				had, err := findWorkers(cmd.Context(), dir, handle, roles...)
-				if err != nil {
-					return err
-				}
-				if i := slices.IndexFunc(had, func(f found) bool { return f.agent != worker.Gone }); i >= 0 {
-					r := had[i].rec
-					return fail(ExitValidation, "already_running", "%s/%s runs already, as %s: 'jaira worker logs %s' shows it, 'jaira worker stop %s' ends it",
-						handle, r.Lane, r.Pane, r.Pane, r.Pane)
-				}
-				if i := slices.IndexFunc(had, func(f found) bool { return f.err != nil }); i >= 0 && !force {
-					return fail(ExitError, "no_answer", "%s: %v\nso whether an earlier agent of %s still runs cannot be told; --force starts one anyway", had[i].rec.Pane, had[i].err, handle)
-				}
-				c := exec.CommandContext(cmd.Context(), "bash", append(append([]string{filepath.Join(string(dir), "spawn.sh")}, flags...),
-					"--", slug, handle, laneName, filepath.ToSlash(root))...)
-				c.Dir = root
-				c.Env = append(os.Environ(), "JAIRA_SPAWN_FROM_BINARY=1")
-				c.Stderr = cmd.ErrOrStderr()
-				out, err := c.Output()
-				var code *exec.ExitError
-				if errors.As(err, &code) {
-					return commandExit(max(1, code.ExitCode()))
-				}
-				pane = strings.TrimSpace(string(out))
-				return err
-			})
-			if err != nil {
-				return err
-			}
-			rec := worker.Record{Pane: pane, Ticket: handle, Lane: laneName}
-			if recs, err := workerRecords(); err == nil {
-				if i := slices.IndexFunc(recs, func(r worker.Record) bool { return r.Pane == pane }); i >= 0 {
-					rec = recs[i]
-				}
-			}
+			handle, pane := ticket.Handle(t.ID), rec.Pane
 			if g.jsonOut {
 				return emit(cmd.OutOrStdout(), map[string]any{"worker": pane, "ticket": handle, "role": laneName,
 					"starter": rec.Starter(), "worktree": rec.Worktree})
@@ -197,6 +147,7 @@ when the same is running for the ticket already.
 		},
 	}
 	f := cmd.Flags()
+	f.StringVar(&on, "on", "", "another computer of yours, by the name or fingerprint 'jaira worker allow' lists")
 	f.StringVar(&starter, "starter", cmp.Or(os.Getenv("JAIRA_STARTER"), "auto"), "who runs the agent: auto, herdr or claude-bg")
 	f.StringVar(&laneName, "lane", "worker", "what to start: worker (the whole ticket), dispatch (one agent per lane), or one lane's id")
 	f.StringVar(&branch, "branch", "", "an existing branch to work on, instead of feat/<id>")
@@ -207,8 +158,104 @@ when the same is running for the ticket already.
 	return cmd
 }
 
+// startOpts are the flags of 'jaira worker start'.
+type startOpts struct {
+	starter, lane, branch, parent string
+	noParent, noWorktree, force   bool
+}
+
+// spawnExit is the exit code of a spawn.sh that started nothing, having said why.
+type spawnExit int
+
+func (e spawnExit) Error() string { return fmt.Sprintf("spawn.sh ended with exit code %d", int(e)) }
+
+// startWorker starts an agent for t unless one runs in one of roles already. What
+// spawn.sh has to say goes to stderr.
+func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.Writer, roles ...string) (none worker.Record, err error) {
+	handle := ticket.Handle(t.ID)
+	slug := strings.ToLower(handle)
+	// The main checkout: from a worktree of another ticket the new one
+	// would be named after both. The ticket's own worktree is what
+	// spawn.sh works out from there anyway.
+	root, err := filepath.Abs(g.dir)
+	if err != nil {
+		return none, err
+	}
+	root = cmp.Or(gitwt.Top(root), root)
+	if !o.noWorktree {
+		root = cmp.Or(gitwt.MainCheckout(root), root)
+	}
+	flags := []string{"--starter", o.starter}
+	for _, f := range []struct {
+		name, value string
+	}{{"--branch", o.branch}, {"--parent", o.parent}} {
+		if f.value != "" {
+			flags = append(flags, f.name, f.value)
+		}
+	}
+	for _, f := range []struct {
+		name string
+		set  bool
+	}{{"--no-parent", o.noParent}, {"--no-worktree", o.noWorktree}, {"--force", o.force}} {
+		if f.set {
+			flags = append(flags, f.name)
+		}
+	}
+	common, err := gitCommonDir()
+	if err != nil {
+		return none, err
+	}
+	// Looking and starting are one step, under the claim every spawn.sh
+	// takes: one called by a teamlead or the cockpit writes its record
+	// only once its tab is open, so nobody sees it before.
+	release, ok := bgrun.Hold(filepath.Join(common, "jaira", "spawning", claimName(handle, o.lane)), 2*time.Minute, 20*time.Minute)
+	defer release()
+	if !ok {
+		return none, fail(ExitValidation, "already_starting", "another start for %s is still at it", handle)
+	}
+	var pane string
+	err = withScripts(func(dir worker.Scripts) error {
+		// Two of them would write into one worktree.
+		had, err := findWorkers(ctx, dir, handle, roles...)
+		if err != nil {
+			return err
+		}
+		if i := slices.IndexFunc(had, func(f found) bool { return f.agent != worker.Gone }); i >= 0 {
+			r := had[i].rec
+			return fail(ExitValidation, "already_running", "%s/%s runs already, as %s: 'jaira worker logs %s' shows it, 'jaira worker stop %s' ends it",
+				handle, r.Lane, r.Pane, r.Pane, r.Pane)
+		}
+		if i := slices.IndexFunc(had, func(f found) bool { return f.err != nil }); i >= 0 && !o.force {
+			return fail(ExitError, "no_answer", "%s: %v\nso whether an earlier agent of %s still runs cannot be told; --force starts one anyway", had[i].rec.Pane, had[i].err, handle)
+		}
+		c := exec.CommandContext(ctx, "bash", append(append([]string{filepath.Join(string(dir), "spawn.sh")}, flags...),
+			"--", slug, handle, o.lane, filepath.ToSlash(root))...)
+		c.Dir = root
+		c.Env = append(os.Environ(), "JAIRA_SPAWN_FROM_BINARY=1")
+		c.Stderr = stderr
+		out, err := c.Output()
+		var code *exec.ExitError
+		if errors.As(err, &code) {
+			return spawnExit(code.ExitCode())
+		}
+		pane = strings.TrimSpace(string(out))
+		return err
+	})
+	if err != nil {
+		return none, err
+	}
+	rec := worker.Record{Pane: pane, Ticket: handle, Lane: o.lane}
+	if recs, err := workerRecords(); err == nil {
+		if i := slices.IndexFunc(recs, func(r worker.Record) bool { return r.Pane == pane }); i >= 0 {
+			rec = recs[i]
+		}
+	}
+	return rec, nil
+}
+
 func newWorkerLsCmd() *cobra.Command {
 	var all bool
+	var on string
 	cmd := &cobra.Command{
 		Use:     "ls",
 		Aliases: []string{"list"},
@@ -221,12 +268,24 @@ lane the ticket is in, what was started, who runs it, since when, and its state:
 One that is gone is left out when its ticket is done or off the board, or when
 the same was started for it again since; --all shows it too.
 
+--on asks another computer of yours and waits up to two minutes for its answer;
+with --json: on, status.
+
 --json carries workers, each with worker (what 'claude attach' or Herdr calls
 it), ticket, title, lane (empty: the ticket is off the board), role, starter,
 since, state, question, worktree and error (why the state is unknown).`,
 		Args: noArgs(),
-		RunE: func(cmd *cobra.Command, _ []string) error { return listWorkers(cmd, all) },
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if on == "" {
+				return listWorkers(cmd, all)
+			}
+			if _, err := openStore(); err != nil {
+				return err
+			}
+			return statusOn(cmd, on)
+		},
 	}
+	cmd.Flags().StringVar(&on, "on", "", "another computer of yours")
 	cmd.Flags().BoolVar(&all, "all", false, "also those that are gone and were replaced, or whose ticket is finished")
 	return cmd
 }
@@ -269,7 +328,7 @@ or the worker as 'jaira worker ls' names it.`,
 }
 
 func newWorkerStopCmd() *cobra.Command {
-	var laneName string
+	var laneName, on string
 	cmd := &cobra.Command{
 		Use:   "stop <id>",
 		Short: "Stop a worker jaira started: close its tab or background session",
@@ -279,9 +338,27 @@ ticket, or the worker as 'jaira worker ls' names it. Its worktree, its branch
 and the ticket stay as they are, and a new start goes on from them.
 
 Only an agent jaira started is ever stopped. Where a ticket has several, --lane
-says which.`,
+says which.
+
+--on stops every agent of the ticket on another computer of yours, and takes a
+start that waits there out of the queue.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if on != "" {
+				if laneName != "" {
+					return fail(ExitUsage, "usage", "--on stops every agent of the ticket there; it takes no --lane")
+				}
+				s, err := openStore()
+				if err != nil {
+					return err
+				}
+				t, err := s.Load(args[0])
+				if err != nil {
+					return err
+				}
+				_, err = sendCommand(cmd, on, remote.Command{Op: remote.Stop, Ticket: t.ID})
+				return err
+			}
 			return withScripts(func(dir worker.Scripts) error {
 				r, tab, err := liveWorker(cmd.Context(), dir, args[0], laneName)
 				if err != nil {
@@ -298,6 +375,7 @@ says which.`,
 			})
 		},
 	}
+	cmd.Flags().StringVar(&on, "on", "", "another computer of yours")
 	cmd.Flags().StringVar(&laneName, "lane", "", "which of several agents of the ticket: worker, dispatch, or a lane's id")
 	return cmd
 }
@@ -470,6 +548,7 @@ type workerRow struct {
 	Question string `json:"question"`
 	Worktree string `json:"worktree"`
 	Error    string `json:"error,omitempty"`
+	over     bool   // the ticket is with a person, or finished
 }
 
 func listWorkers(cmd *cobra.Command, all bool) error {
@@ -481,13 +560,48 @@ func listWorkers(cmd *cobra.Command, all bool) error {
 	if err != nil {
 		return err
 	}
+	rows, err := workerRows(cmd.Context(), s, recs, all)
+	if err != nil {
+		return err
+	}
+	w := cmd.OutOrStdout()
+	if g.jsonOut {
+		return emit(w, map[string]any{"workers": rows, "count": len(rows)})
+	}
+	if len(rows) == 0 {
+		fmt.Fprintln(w, "No workers here. 'jaira worker start <id>' starts one.")
+		return nil
+	}
+	fmt.Fprintf(w, "%-8s %-12s %-12s %-9s %-14s %-16s %s\n", "TICKET", "LANE", "ROLE", "STATE", "WORKER", "SINCE", "STARTER")
+	for _, r := range rows {
+		since, _ := time.Parse(time.RFC3339, r.Since)
+		fmt.Fprintf(w, "%-8s %-12s %-12s %-9s %-14s %-16s %s\n", r.Ticket, cmp.Or(r.Lane, "-"), r.Role, r.State, r.Worker,
+			since.Local().Format("2006-01-02 15:04"), r.Starter)
+		switch r.State {
+		case "question":
+			fmt.Fprintf(w, "         %s\n", r.Question)
+		case "dialog":
+			where := "in its Herdr tab"
+			if id, ok := strings.CutPrefix(r.Worker, "bg-"); ok {
+				where = "with 'claude attach " + id + "'"
+			}
+			fmt.Fprintf(w, "         waits for a person: answer it %s\n", where)
+		case "unknown":
+			fmt.Fprintf(w, "         %s\n", strings.ReplaceAll(r.Error, "\n", " "))
+		}
+	}
+	return nil
+}
+
+// workerRows is recs, each with its ticket and how it is doing, in their order.
+func workerRows(ctx context.Context, s *ticket.Store, recs []worker.Record, all bool) ([]workerRow, error) {
 	rows := []workerRow{}
 	// The board once: a ticket has a record per agent it ever had, and reading
 	// it off its ref for each costs more than asking about the tab.
 	list, err := s.List()
 	var partial *ticket.PartialError
 	if err != nil && !errors.As(err, &partial) {
-		return err
+		return nil, err
 	}
 	tickets := map[string]*ticket.Ticket{}
 	for _, t := range list {
@@ -495,7 +609,7 @@ func listWorkers(cmd *cobra.Command, all bool) error {
 	}
 	boards := map[string]*lane.Set{}
 	err = withScripts(func(dir worker.Scripts) error {
-		looks := lookAll(cmd.Context(), dir, recs)
+		looks := lookAll(ctx, dir, recs)
 		for i, l := range looks {
 			r := recs[i]
 			row := workerRow{Worker: r.Pane, Ticket: r.Handle(), Role: r.Lane, Starter: r.Starter(),
@@ -530,7 +644,8 @@ func listWorkers(cmd *cobra.Command, all bool) error {
 					}
 				}
 			}
-			row.State = workerState(l, row.Question != "", finished || person)
+			row.over = finished || person
+			row.State = workerState(l, row.Question != "", row.over)
 			if l.err != nil {
 				row.Error = l.err.Error()
 			}
@@ -541,36 +656,7 @@ func listWorkers(cmd *cobra.Command, all bool) error {
 		}
 		return nil
 	})
-	if err != nil {
-		return err
-	}
-	w := cmd.OutOrStdout()
-	if g.jsonOut {
-		return emit(w, map[string]any{"workers": rows, "count": len(rows)})
-	}
-	if len(rows) == 0 {
-		fmt.Fprintln(w, "No workers here. 'jaira worker start <id>' starts one.")
-		return nil
-	}
-	fmt.Fprintf(w, "%-8s %-12s %-12s %-9s %-14s %-16s %s\n", "TICKET", "LANE", "ROLE", "STATE", "WORKER", "SINCE", "STARTER")
-	for _, r := range rows {
-		since, _ := time.Parse(time.RFC3339, r.Since)
-		fmt.Fprintf(w, "%-8s %-12s %-12s %-9s %-14s %-16s %s\n", r.Ticket, cmp.Or(r.Lane, "-"), r.Role, r.State, r.Worker,
-			since.Local().Format("2006-01-02 15:04"), r.Starter)
-		switch r.State {
-		case "question":
-			fmt.Fprintf(w, "         %s\n", r.Question)
-		case "dialog":
-			where := "in its Herdr tab"
-			if id, ok := strings.CutPrefix(r.Worker, "bg-"); ok {
-				where = "with 'claude attach " + id + "'"
-			}
-			fmt.Fprintf(w, "         waits for a person: answer it %s\n", where)
-		case "unknown":
-			fmt.Fprintf(w, "         %s\n", strings.ReplaceAll(r.Error, "\n", " "))
-		}
-	}
-	return nil
+	return rows, err
 }
 
 // workerState puts what the starter says and what the ticket says into one
@@ -583,6 +669,8 @@ func workerState(l look, question, handedOver bool) string {
 		return "gone"
 	case l.agent == worker.Blocked:
 		return "dialog"
+	case l.agent == worker.Starting:
+		return "starting"
 	case l.agent == worker.Working:
 		return "working"
 	case question:

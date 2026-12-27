@@ -47,6 +47,11 @@ const (
 	// FirstKey is about a key that counts unasked: this clone knew none of theirs.
 	FirstKey Kind = "first_key"
 
+	// Recorded about another computer of this user (core/remote): what a worker there
+	// did, and a command for this one that was not carried out.
+	WorkerNews     Kind = "worker_news"
+	RefusedCommand Kind = "refused_command"
+
 	// Derived from board state.
 	Question      Kind = "question"
 	RejectRequest Kind = "reject_request"
@@ -87,6 +92,10 @@ func Label(k Kind) string {
 		return "new key, not confirmed"
 	case FirstKey:
 		return "first key of a person"
+	case WorkerNews:
+		return "worker on another computer"
+	case RefusedCommand:
+		return "command for this computer refused"
 	case Question:
 		return "question for you"
 	case RejectRequest:
@@ -126,7 +135,7 @@ func Label(k Kind) string {
 // or a pull request that waits on them. The rest is for their information.
 func YourMove(k Kind) bool {
 	switch k {
-	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Message, Forged, Plain, NewKey, FirstKey,
+	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Message, Forged, Plain, NewKey, FirstKey, WorkerNews, RefusedCommand,
 		PRReady, PRComment, PRAssigned, PRReview:
 		return true
 	}
@@ -144,6 +153,7 @@ var sections = []struct {
 	{"HANDED TO YOU", []Kind{Assigned, GaveBack}},
 	{"REJECTED", []Kind{Rejected}},
 	{"PULL REQUESTS", []Kind{PRReady, PRComment, PRAssigned, PRReview}},
+	{"WORKERS ON OTHER COMPUTERS", []Kind{WorkerNews, RefusedCommand}},
 	{"CHAT MESSAGES", []Kind{Message}},
 	{"KEYS AND UNPROVEN MESSAGES", []Kind{Forged, Plain, NewKey, FirstKey}},
 	{"TAKEN OVER", []Kind{Taken}},
@@ -175,11 +185,11 @@ func Marker(k Kind) string {
 		return "<"
 	case Assigned:
 		return ">"
-	case Rejected, Forged, Plain, NewKey, FirstKey:
+	case Rejected, Forged, Plain, NewKey, FirstKey, RefusedCommand:
 		return "!"
 	case Taken:
 		return "~"
-	case Message, Unopened:
+	case Message, Unopened, WorkerNews:
 		return "@"
 	case PRReady, PRComment, PRMerged, PRClosed, PRAssigned, PRReview:
 		return "#"

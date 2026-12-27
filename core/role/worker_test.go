@@ -561,6 +561,7 @@ func TestWorkerNeverGuessesWhichOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.set(t, "a1/agent", "-")
+	h.age(t, "p1")
 	h.must(t, "worker", "start", h.handle, "--no-parent")
 	h.must(t, "worker", "stop", h.handle)
 	if h.read("a1/state") == "" || h.read("a2/state") != "" {
@@ -570,6 +571,51 @@ func TestWorkerNeverGuessesWhichOne(t *testing.T) {
 	if h.read("a1/state") != "" {
 		t.Error("the tab whose claude had ended is still open")
 	}
+}
+
+// age makes the agent in pane one that was started long ago.
+func (r *workerRig) age(t *testing.T, pane string) {
+	t.Helper()
+	rec := filepath.Join(r.repo, ".git", "jaira", "panes", pane)
+	b, err := os.ReadFile(rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(rec, regexp.MustCompile(`since=\d+`).ReplaceAll(b, []byte("since=1000")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A claude that is slower than spawn.sh waits still comes up in its tab, and a second
+// one would write into the same worktree.
+func TestWorkerLateClaudeCountsAsRunning(t *testing.T) {
+	t.Parallel()
+	r := newWorkerRig(t, "herdr")
+	r.env = append(r.env, "JAIRA_SPAWN_PAUSE=0")
+	stub := strings.ReplaceAll(herdrWorkerStub, `\"agent\":\"claude\"`, `\"agent\":\"$(cat "$s/agent" 2>/dev/null || echo claude)\"`)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(r.state), "bin", "herdr"), []byte(stub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r.set(t, "agent", "-")
+	if _, errOut, code := r.run("worker", "start", r.handle, "--parent", "ticket"); code != 1 || !strings.Contains(errOut, "did not come up") {
+		t.Fatalf("a claude that does not come up: exit %d\n%s", code, errOut)
+	}
+	if got := r.ls(t); len(got) != 1 || got[0].State != "starting" {
+		t.Errorf("listed %+v, want one starting", got)
+	}
+	if _, errOut, code := r.run("worker", "start", r.handle, "--parent", "ticket"); code != 3 || !strings.Contains(errOut, "runs already") || r.read("a2/label") != "" {
+		t.Errorf("a second start: exit %d, want 3 and no second tab\n%s", code, errOut)
+	}
+	// Not for ever: one that never came leaves the ticket free again.
+	r.age(t, "p1")
+	if got := r.ls(t); len(got) != 1 || got[0].State != "gone" {
+		t.Errorf("listed %+v, want it gone", got)
+	}
+	if err := os.Remove(filepath.Join(r.state, "agent")); err != nil {
+		t.Fatal(err)
+	}
+	r.must(t, "worker", "stop", r.handle)
+	r.must(t, "worker", "start", r.handle, "--parent", "ticket")
 }
 
 // A repository may lie in a folder whose name is a pattern.

@@ -37,6 +37,7 @@ import (
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/remote"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -1554,6 +1555,15 @@ func (y *Syncer) Mail() *inbox.Box {
 	return &inbox.Box{Repo: y.Repo, Home: home, Dir: y.Store.RepoStateDir(), Me: y.Me}
 }
 
+// Remote is this computer towards the user's other ones, or nil where Mail is.
+func (y *Syncer) Remote() *remote.Node {
+	mail := y.Mail()
+	if mail == nil {
+		return nil
+	}
+	return &remote.Node{Box: mail, Repo: y.Repo}
+}
+
 // PublishKey puts this computer's message key on the people list when it is not
 // there, and reports whether it did. It is done unasked, so it never fails
 // loudly: offline it is tried again with the next fetch, and after a refusal, a
@@ -1712,6 +1722,17 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 			entries = append(entries, inbox.Entry{Key: fmt.Sprintf("mail:unreadable:%x", sum[:6]), Kind: inbox.Unopened, At: time.Now().UTC(), Text: "messages cannot be read here: " + err.Error()})
 		} else {
 			entries = append(entries, msgs.Entries...)
+		}
+	}
+	// Where messages cannot be read, neither can this, for the same reason.
+	if node := y.Remote(); node != nil && msgs != nil {
+		// As with messages: what is wrong here never keeps the tickets back.
+		in, err := node.Read()
+		if err != nil {
+			sum := sha256.Sum256([]byte(err.Error()))
+			entries = append(entries, inbox.Entry{Key: fmt.Sprintf("control:failed:%x", sum[:6]), Kind: inbox.RefusedCommand, At: time.Now().UTC(), Text: "what your other computers wrote cannot be read here: " + err.Error()})
+		} else {
+			entries = append(entries, in.Entries...)
 		}
 	}
 	refs, refTips := y.refEntries(inboxSeen, batch)

@@ -979,6 +979,23 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
   clone there is recognised by its remotes, over https or ssh alike. The
   cockpit's Give back hands such a ticket to its worker there, or starts a new
   one there; while the machine does not answer, the ticket stays where it is.
+- Without ssh and without Herdr on both ends, two computers of yours can do the
+  same over the board's remote. On the one that is to run the workers, confirm
+  the other's key, allow it, and leave the listener running:
+
+  ```
+  jaira people trust <you> <fingerprint>     # on both, for the other's key
+  jaira worker allow <fingerprint>           # on the server, for the laptop
+  jaira worker listen                        # on the server, stays open
+  ```
+
+  Then, on the laptop, `jaira worker start <id> --on <server>` starts the ticket
+  as you see it, and its question and its end arrive in `jaira inbox`.
+  `jaira worker answer <id> <text> --on <server>` answers it. Only starting,
+  stopping, asking for the state and answering exist, and nothing you write is
+  run there. Allowing a computer lets whoever holds it run an agent on the other
+  one: allow only your own, and `jaira worker allow --rm <fingerprint>` when one
+  is lost.
 - Several teamleads, one per project, can share a computer without agreeing
   on anything. `"max-workers": 3` in `~/.jaira/settings.json` lets at most three
   tickets have an agent open at once, over all repositories; the next start is
