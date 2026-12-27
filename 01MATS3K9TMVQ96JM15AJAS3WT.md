@@ -18,18 +18,22 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T03:36:01Z
-updated-at: 2026-12-27T23:25:21Z
+updated-at: 2026-12-27T23:33:29Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:17Z
 outcome-what: "A test that each conversation keeps its own draft; no code, SA3BER in 0.8.0 had fixed it"
 outcome-why: The fault was filed before SA3BER was merged
 outcome-resolves: "both behaviours are proven by TestEachConversationKeepsItsOwnDraft, the note shipped with 0.8.0"
-review-summary: "Critique by the worker: shape stands. One list of rows is laid out once per reload and per fold; the chat draws one left and one right column. No simpler shape found that keeps the selection on its entry when sections move."
+review-summary: "Nothing was built for this ticket. Each person already has their own draft since SA3BER in 0.8.0. This branch adds a test that types to two people, switches between them and lets a send come back late. Each line keeps its own text."
 executed-by: opus-5-6
-review-gaps: "Optimize by the worker: enter-on-a-message path, its helper openChatWith and the message row went with the section; Derive's Now went with its last use. Nothing else to remove."
+review-gaps: "note: limit: there is no release note file with this ticket's id; the last line of core/release/notes/0.8.0/SA3BER.md already tells it, and this branch changes nothing a user sees for it"
 test-verdict: "pass: go test ./internal/tui ./core/inbox ./core/release, internal/cli -run Inbox|Msg|Message, the two board-wide checks; by hand in tmux at 150 and 60 columns. whole suite: not run"
 hunt-verdict: "pass: one hunt over the branch, 9 findings, all fixed with tests; no second hunt after the fix"
+review-verdict: "accept: drafts stay with their person, in the test and on the demo board; no defects found"
+review-round: 1
+review-check: "1. run ~/jaira-demo/demo-cn3.sh, wait for the line 'enter opens the board', press enter  2. press i, then C, arrow down to grace, enter twice, type 'for grace' and do not send it  3. press esc twice, arrow up to bob, enter twice: the line is empty  4. type 'hello bob' and press enter: it says sent and the line is empty  5. press esc twice, arrow down to grace, enter twice: the line still says 'for grace'  6. press esc three times to close the chat, then q to close the board, and delete the temp folder the script named"
+review-verdict-gaps: "note: limit: there is no release note file with this ticket's id; the last line of core/release/notes/0.8.0/SA3BER.md already tells it, and this branch changes nothing a user sees for it"
 ---
 
 # Im Chat hat jede Unterhaltung ihren eigenen Entwurf; Text fuer A steht nicht in der Zeile von B
