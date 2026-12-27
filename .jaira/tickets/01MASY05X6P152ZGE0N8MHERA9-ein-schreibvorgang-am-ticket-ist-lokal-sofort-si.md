@@ -27,24 +27,46 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:17Z
-updated-at: 2026-12-26T23:25:31Z
+updated-at: 2026-12-27T01:25:07Z
 assignee: "Sascha"
 updated-by: Sascha
-claimed-by: NVV6MG-1669644
-claimed-at: 2026-12-26T20:30:16Z
+claimed-by: NVV6MG-2759172
+claimed-at: 2026-12-26T23:42:55Z
 executed-by: opus-5-6 medium
-outcome-what: "Ein Schreibvorgang am Ticket liegt sofort auf refs/jaira-local/tickets/<ID>, den alle Worktrees eines Klons lesen (core/gitref/local.go, core/refsync/local.go). Gesendet wird von dort, mit dem Stand als Lease, auf dem die Aenderung aufbaut. Laufen zwei Staende auseinander, werden Aenderungen an verschiedenen Feldern zusammengefuehrt, sonst wird abgelehnt und die Fassung aufgehoben. Ein abgelegtes Ticket gilt nur als gesendet, wenn das Remote genau seinen Text hat, sonst wird es gesagt; pull und release sagen es, bevor sie selbst schreiben."
+outcome-what: "Ein Schreibvorgang am Ticket liegt sofort auf refs/jaira-local/tickets/<ID>, den alle Worktrees eines Klons lesen (core/gitref/local.go, core/refsync/local.go). Gesendet wird von dort, mit dem Stand als Lease, auf dem die Aenderung aufbaut. Laufen zwei Staende auseinander, werden Aenderungen an verschiedenen Feldern zusammengefuehrt, sonst wird abgelehnt und die Fassung aufgehoben. Ein abgelegtes Ticket gilt nur als gesendet, wenn das Remote genau seinen Text hat, sonst wird es gesagt; pull und release sagen es, bevor sie selbst schreiben. Wird ein nie gesendetes Ticket geloescht, geht sein Schreibvorgang aus der Outbox jedes Worktrees, nicht nur des loeschenden."
 outcome-why: "Das Board im Haupt-Checkout sah den Move eines Workers erst nach dem Push, ohne Netz gar nicht."
-outcome-resolves: "DoD 1 bis 7, 9 und 10 mit Tests in core/refsync/local_test.go; die Funde aus fuenf Jagden behoben, zwei kleinere aus der vierten bleiben Notiz. DoD 8 (Berks Ja) ist offen und Sache einer Person."
-review-summary: none
-review-gaps: "Runde 5: nichts zu kuerzen; settleLocal und filedAsSent vergleichen beide den Text, das eine vor, das andere nach dem Senden. Gelassen: ofLostChain und hadBefore lesen beide hadCache; der alte Sendeweg in send.go bleibt fuer Eintraege aelterer Builds."
-test-verdict: "pass: Runde 5 auf 142730a2d: refsync (163 Tests) mit -race, internal/cli (Pull, Release, Archive, Logbook, Konflikte), wintrap, role gruen; uebrige betroffene Pakete zuletzt auf e7b4e14fd gruen; von Hand: pull und release eines abgelegten Tickets mit und ohne fremde Aenderung, frueher: offline, zwei Schreiber, zweiter Klon, Schreibfehler mit rc 1, 0.7.1 daneben. Ganze Suite: nicht gelaufen. DoD 8 offen: Berk"
-hunt-verdict: "fail: bughunt done at 142730a2d, 4 change, davon 2 Blocker, eine Ursache"
-round: 6
-back-from: testing
+outcome-resolves: "DoD 1 bis 7, 9 und 10 mit Tests in core/refsync/local_test.go; die Funde aus den Jagden und das fix-now der Review (TestADeletedTicketNeverSentStaysOffTheRemote) behoben, kleinere bleiben Notiz. DoD 8 (Berks Ja) ist offen und Sache einer Person."
+review-summary: "Every ticket write now goes onto a second, clone-wide git ref (refs/jaira-local/tickets/<ID>) at once; every worktree reads that ref first, so a move, note or new ticket shows everywhere without a network, and an older jaira's pruning fetch cannot delete it. Sending pushes that ref, leased on the remote state the change was made on. If the remote has moved, changes to different fields are merged; the same field or the text on both sides is refused, with the losing version kept and told. A clone-wide lock serialises writers of one ticket. Waiting deletions, dropped tickets, tickets gone from the remote and filed tickets are handled and told separately. A list field changed on one side only now keeps its removals in every merge."
+review-gaps: |-
+  note: edge: fix-now: core/refsync/refsync.go:275 (RecordDelete) - a ticket the remote never had is dropped only from this worktree's queue; if another worktree created it offline and this one deletes its copy, the other worktree's queued write puts the ticket on the remote after all. Same before this ticket. Fix: y.DropUnsent(id) instead of y.Box.Drop(id), plus a test; tried by overlay, works
+  note: edge: core/refsync/local.go:310 and 429 with lost.go:114 - the notice for a filed ticket names the writer of the merged state, so when the write here is the later one it says "bob wrote it first" to bob and does not name ada; reproduced
+  note: edge: core/refsync/local.go:310 - a filed ticket whose change the remote did take is told with the text for a refused write ("was not sent ... repeat your command"); left as a note by the teamlead
+  note: edge: core/refsync/local.go:299 (filedAsSent) - does not ask again whether the entry is still the queued one, so two sends at once tell the same filed ticket twice; left as a note by the teamlead
+  note: limit: milestones, epics and roads still show in other worktrees only after the send; the reason is noted on the ticket
+  note: limit: DoD 8 is open - this goes to master only once Berk has agreed; that agreement is a person's
+test-verdict: "pass: Runde 6 auf 18dc2ad1c: refsync mit -race, internal/cli (Pull, Release, Archive, Logbook, Konflikte), wintrap, role gruen; uebrige betroffene Pakete zuletzt auf e7b4e14fd gruen; von Hand: pull und release eines abgelegten Tickets mit und ohne fremde Aenderung, frueher: offline, zwei Schreiber, zweiter Klon, Schreibfehler mit rc 1, 0.7.1 daneben. Ganze Suite: nicht gelaufen. DoD 8 offen: Berk"
+hunt-verdict: "pass: bughunt done at 18dc2ad1c, 1 change, kein Blocker (Name in der Meldung, Notiz); dazu zwei kleinere aus der vierten Jagd als Notiz: doppelte Meldung bei zwei gleichzeitigen Sendungen, Text 'was not sent' bei zusammengefuehrtem Stand"
+round: 7
+back-from: review
 back-by: lane
-back-count: 2
+back-count: 1
 question: ""
+review-verdict: "accept: DoD 1-7, 9 and 10 hold, no blocker; core/refsync, gitref, outbox, snapshot, merge and ticket are green with -race. DoD 8 waits for Berk, the whole suite for the run before the pull request. One small fix-now edge goes back first"
+review-round: 6
+review-verdict-gaps: |-
+  note: edge: fix-now: core/refsync/refsync.go:275 (RecordDelete) - a ticket the remote never had is dropped only from this worktree's queue; if another worktree created it offline and this one deletes its copy, the other worktree's queued write puts the ticket on the remote after all. Same before this ticket. Fix: y.DropUnsent(id) instead of y.Box.Drop(id), plus a test; tried by overlay, works
+  note: edge: core/refsync/local.go:310 and 429 with lost.go:114 - the notice for a filed ticket names the writer of the merged state, so when the write here is the later one it says "bob wrote it first" to bob and does not name ada; reproduced
+  note: edge: core/refsync/local.go:310 - a filed ticket whose change the remote did take is told with the text for a refused write ("was not sent ... repeat your command"); left as a note by the teamlead
+  note: edge: core/refsync/local.go:299 (filedAsSent) - does not ask again whether the entry is still the queued one, so two sends at once tell the same filed ticket twice; left as a note by the teamlead
+  note: limit: milestones, epics and roads still show in other worktrees only after the send; the reason is noted on the ticket
+  note: limit: DoD 8 is open - this goes to master only once Berk has agreed; that agreement is a person's
+review-check: |-
+  1. export D=$(mktemp -d) && cd ~/projects/.worktrees/jaira-mhera9 && go build -o $D/jaira ./cmd/jaira && git init -q --bare $D/r.git && git init -q $D/main && cd $D/main && git remote add origin $D/r.git && git commit -q --allow-empty -m start && $D/jaira init && $D/jaira share && git add -A && git commit -qm board && git worktree add -q -b x ../wt && $D/jaira create "offline demo" --goal g --context c --dod d - it prints "Created" and a six-character id
+  2. cd $D/wt && $D/jaira pull <id> - it names the ticket file it wrote
+  3. git remote set-url origin http://127.0.0.1:1/none && $D/jaira move <id> --to todo - it says the remote was not reached and the change is not sent yet
+  4. cd $D/main && $D/jaira list - the ticket already stands under Todo, although nothing was sent
+  5. git remote set-url origin $D/r.git && $D/jaira fetch && git for-each-ref refs/jaira-local - the last command prints nothing: the change is on the remote
+stop-after-fix: "true"
 ---
 
 # Ein Schreibvorgang am Ticket ist lokal sofort sichtbar, auch ohne Netz
@@ -174,3 +196,19 @@ Optionen: 1) (Recommended) eine weitere Runde nur fuer diese Korrektur, Jagd nur
 - **2026-12-26 23:12 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-26 23:12 · Sascha** — Alle vier Funde der fuenften Jagd kommen daher, dass das Melden auf das naechste Senden verschoben war: bis dahin hat pull oder release den Ref selbst geschrieben. Abweichung vom Weg in der Entscheidung des Teamleads: settleLocal meldet es jetzt sofort, bevor pull oder release schreibt, und nimmt den Eintrag dann heraus. Damit stimmt der Name, die neue Datei bekommt keinen Vermerk, und nichts wartet.
 - **2026-12-26 23:25 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 23:25 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 23:26 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 23:26 · Sascha** — waiting: sechste Fehlersuche auf 18dc2ad1c (Agent Bug hunt MHERA9 round 6) since 23:26
+- **2026-12-26 23:40 · Sascha** — bughunt: change: core/refsync/local.go:429 - class: the notice for a filed ticket names the writer from updated-by/updated-at of the state after the merge, and the merge keeps the newer side's (core/merge/merge.go:308), so whenever the write here is the later one the person is told that they themselves wrote it first; same pattern in filedAsSent (core/refsync/local.go:310, through lost.go:114). example: ada changes the context on the remote, bob, offline, sets the goal and files the ticket a second later, then pulls, releases or flushes: the notice says 'bob wrote it first ... at <bob's own time>', ada is not named. The existing test only has ada write after bob. Not marked blocker: ada's change is on the remote, bob's version is kept and he is told, only the name and time are wrong. ran: go test -overlay scratch TestHuntWinnerName (pull, release and flush all name bob)
+- **2026-12-26 23:40 · Sascha** — hunt report: 1 finding, 1 change (edge, no blocker), note on MHERA9 | read whole: none; read as a diff since 142730a2d: core/refsync/local.go, core/refsync/local_test.go, with settleLocal's callers in refsync.go, lost.go, send.go and gitref/local.go around it | not checked: two processes telling the same filed entry at once was only read (fileLost accepts telling twice). The first 'jaira show' printed the ticket's goal and part of its context, which this role should not read
+- **2026-12-26 23:40 · Sascha** — bughunt: done at 18dc2ad1c - 1 findings (1 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/gitref/local.go core/merge/merge.go core/merge/merge_test.go core/outbox/outbox.go core/refsync/behind_test.go core/refsync/local.go core/refsync/local_test.go core/refsync/refsync.go core/refsync/refsync_test.go core/refsync/send.go core/refsync/send_test.go core/refsync/symlink_test.go core/release/notes/MHERA9.md core/snapshot/snapshot.go core/ticket/store.go internal/cli/fetch.go internal/cli/lostraces_test.go internal/cli/resend_test.go internal/cli/snapshot.go internal/tui/refs.go
+- **2026-12-26 23:41 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 23:41 · Sascha** — waiting: review durch einen neuen Agenten (run-lane.sh) since 23:41
+- **2026-12-27 00:47 · Sascha** — review: done at 18dc2ad1c
+- **2026-12-27 00:47 · Sascha** — review: fix-now: core/refsync/refsync.go:275 (RecordDelete) - y.DropUnsent(id) instead of y.Box.Drop(id), so a ticket created offline in one worktree and deleted in another is not sent afterwards; with a test (create offline in wt, flush, same file in main, main.store.Delete, back online, FlushAll: the remote has no ref). Nothing else belongs to this round; the other edges stay notes
+- **2026-12-27 00:47 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-27 01:00 · Sascha** — fix-now from review closed: RecordDelete (core/refsync/refsync.go) takes a never-sent ticket off the queue of every worktree with DropUnsent, not only its own; test TestADeletedTicketNeverSentStaysOffTheRemote, red without the fix. Lean round: stop-after-fix set by the worker, change under 50 lines, no lock, no parser. The other review notes stay notes.
+- **2026-12-27 01:00 · Sascha** — waiting: go test -race ./core/refsync in the queue (own background run) since 01:00
+- **2026-12-27 01:10 · Sascha** — go test -race ./core/refsync hit go's 10m limit on a machine with load 19 (no assertion failed); same tests run again in three parts with a longer limit
+- **2026-12-27 01:10 · Sascha** — waiting: core/refsync -race in three parts (own background run) since 01:10
+- **2026-12-27 01:25 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

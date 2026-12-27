@@ -480,6 +480,40 @@ func TestADroppedTicketIsNotSentLater(t *testing.T) {
 	}
 }
 
+// Deleted before anything of it was sent, a ticket stays off the remote whichever
+// tree made it and whichever deletes it.
+func TestADeletedTicketNeverSentStaysOffTheRemote(t *testing.T) {
+	for name, byOther := range map[string]bool{"the tree that made it": false, "another tree": true} {
+		t.Run(name, func(t *testing.T) {
+			main, wt, _, remote := twoTrees(t)
+			online := goOffline(t, wt, remote)
+			id := create(t, wt, "made offline")
+			if _, err := wt.syncer.Flush(); err != nil { // as every command ends
+				t.Fatal(err)
+			}
+			by := wt
+			if byOther {
+				by = main
+			}
+			if err := by.syncer.RecordDelete(id); err != nil {
+				t.Fatal(err)
+			}
+			online()
+			for _, s := range []side{main, wt} {
+				if _, _, err := s.syncer.FlushAll(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if refs := run(t, remote, "git", "for-each-ref", gitref.Prefix); strings.Contains(refs, id) {
+				t.Errorf("it came to the remote:\n%s", refs)
+			}
+			if wt.syncer.Waiting() || main.syncer.Waiting() {
+				t.Error("something still waits")
+			}
+		})
+	}
+}
+
 // The board of a tree that took over a state before it lost shows what won.
 func TestAStateThatLostIsShownNowhere(t *testing.T) {
 	main, wt, id, remote := twoTrees(t)

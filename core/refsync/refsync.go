@@ -272,8 +272,9 @@ func (y *Syncer) RecordDelete(id string) error {
 		return err
 	}
 	if j.refs.Confirmed == "" {
-		// The remote does not have it: what waits here is all there is.
-		if err := y.Box.Drop(id); err != nil {
+		// The remote does not have it: what waits in this clone, in whichever
+		// working tree, is all there is.
+		if err := y.DropUnsent(id); err != nil {
 			return err
 		}
 		return y.Repo.DropLocal(id, j.refs)
