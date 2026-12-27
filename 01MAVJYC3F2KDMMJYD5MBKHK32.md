@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-27T22:58:15Z
+updated-at: 2026-12-27T23:00:36Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
@@ -44,6 +44,11 @@ claimed-at: 2026-12-27T22:58:15Z
 ## Plan
 
 <Steps, in order — filled in by the pre-process step, or by you.>
+
+- [ ] left column with the line beside it over the full height, right column with conversation, status and composer
+- [ ] own messages right, the other's left, a time column at the far right
+- [ ] narrow window: nothing past the frame
+- [ ] tests, release note
 
 ## Progress
 - **2026-12-27 22:51 · Berk** — Berk 2026-12-27: eigene Nachrichten rechts, die des anderen links, ganz rechts Zeitstempel.
