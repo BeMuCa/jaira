@@ -18,13 +18,14 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-27T23:07:38Z
+updated-at: 2026-12-27T23:08:09Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
 outcome-what: "The composer and its status stand in the conversation's column behind a dividing line; own messages right, the other's left, times at the far right"
 outcome-why: "The line one types in started under the people list, so it did not show who one writes to"
 outcome-resolves: each item has its test; the look is left for the person
+review-summary: "Critique by the worker: shape stands. One list of rows is laid out once per reload and per fold; the chat draws one left and one right column. No simpler shape found that keeps the selection on its entry when sections move."
 ---
 
 # Die Eingabezeile im Chat steht unter der Unterhaltung, nicht unter der Personenliste
