@@ -17,18 +17,17 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:38:06Z
+updated-at: 2026-12-27T23:43:45Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
 outcome-what: "Notifications are folded up by section (heading with total and new, only unseen entries), sections ranked by their newest entry; messages are only in the Chat tab, where x acknowledges the selected one"
 outcome-why: "Old, seen entries hid the new ones, and messages stood in two places"
 outcome-resolves: each item has its test; the look on a real board is left for the person
-review-summary: "The notifications open folded up. Each section shows its heading with two counts and only the entries not seen yet. Enter on a heading opens the section and folds it up again; a heading marks nothing as read and x on it deletes nothing. The section with the newest entry is on top. Messages are gone from this list: they are only in the Chat tab, where x acknowledges the selected message. The last commit fixes the nine findings of the bug hunt: message and entry are matched by key, x stays on the message that was selected, unsigned messages from an old jaira are listed as unproven, and a finished milestone has the time of its last ticket change."
+review-summary: "The notifications open folded up. Each section shows its heading with two counts and only the entries not seen yet. Enter on a heading opens the section and folds it up again; a heading marks nothing as read and x on it deletes nothing. The section with the newest entry is on top. Messages are gone from this list: they are only in the Chat tab, where x acknowledges the selected message. A message that arrives below the window stays unread, and is counted beside the name, until you move down to it. The row of an unsigned message names its sender, also when it is about a ticket. This was a delta review from 413c724e3 to f5212aab5: both edges of the last review are closed."
 executed-by: opus-5-6
 review-gaps: |-
-  note: edge: a message that arrives while a message as tall as the chat window is selected is counted as read without ever being on screen, and nothing says that it is there (refreshChat and readShown, internal/tui/inbox.go:790 and 281; ran). Before the last commit the view moved to it. Fix: keep it unread until it is shown, or show a line that newer messages are below
-  note: edge: fix-now: the row of an unproven message about a ticket shows only the ticket id, no sender and no kind, because the ticket case comes before the message case (commsRowText, internal/tui/inbox.go:1079; ran: the row is "SA3BER  "). Fix: put the AboutMessages case first, with a test
+  note: edge: each key in the Chat tab lays out the whole conversation twice more, also while typing and with nothing unread: 84 ms per key at 1000 messages with one person, 256 ms at 3000, besides the drawing itself (readShown, internal/tui/inbox.go:283; ran). New in the last commit. Fix: look at the window only when this person has an unread message; tried in a copy, the cost is gone and the tests stay green
   note: limit: jaira inbox on the command line still calls such an old unsigned message a normal message; only the board lists it as unproven
   note: limit: the three sections for workers, keys and unopened messages are not in the order the ticket names; they stand after PR CLOSED when times are equal
 blocked-reason: "review: small edges to fix now"
@@ -38,12 +37,11 @@ back-by: lane
 back-count: 1
 test-verdict: "pass: go test ./internal/tui whole package after the last fix. whole suite: not run"
 hunt-verdict: "pass: stop-after-fix, no hunt in this round"
-review-verdict: "accept: every point holds in the tests and on the demo board; no blocker, one small edge to fix now and one that needs a decision"
-review-round: 2
-review-check: "1. run ~/jaira-demo/demo-cn3.sh, wait for the line 'enter opens the board', press enter  2. press i: every section has a closed mark and its count, and below it only entries marked new; PR says 3 and 1 new  3. press arrow down to the heading PR, then enter: all 3 entries show and the mark points down; enter again: only the new one is left  4. look for messages in this list: there are none, the head counts them under Chat  5. press C, go to grace, press enter, then x: under the chat it says 'acknowledged: it leaves the remote after 7 days', and the message stays  6. press q until the board is closed, then delete the temp folder the script named"
+review-verdict: "accept: both edges of the last review are closed, each with a test that fails without the fix; no blocker, one edge: slow keys in very long conversations. The whole suite and the look by a person are open"
+review-round: 3
+review-check: "1. run: cd ~/code/X_General/jaira-CN3SY9 && PATH=$HOME/.local/go/bin:$PATH go build -o ~/jaira-demo/jaira-cn3 ./cmd/jaira && ~/jaira-demo/demo-cn3.sh - wait for the line 'enter opens the board', press enter  2. press i: every section has a closed mark and its count, and below it only what was not seen yet; the entry under the cursor counts as seen at once; PR says 3 and 1 new  3. press arrow down to the heading PR, then enter: all 3 entries show and the mark points down; enter again: only the new one is left  4. look for messages in this list: there are none, the head counts them under Chat  5. press C, arrow down to grace, press enter, then x: under the chat it says 'acknowledged: it leaves the remote after 7 days', and the message stays  6. press esc until the board shows, q to close it, then delete the temp folder the script named"
 review-verdict-gaps: |-
-  note: edge: a message that arrives while a message as tall as the chat window is selected is counted as read without ever being on screen, and nothing says that it is there (refreshChat and readShown, internal/tui/inbox.go:790 and 281; ran). Before the last commit the view moved to it. Fix: keep it unread until it is shown, or show a line that newer messages are below
-  note: edge: fix-now: the row of an unproven message about a ticket shows only the ticket id, no sender and no kind, because the ticket case comes before the message case (commsRowText, internal/tui/inbox.go:1079; ran: the row is "SA3BER  "). Fix: put the AboutMessages case first, with a test
+  note: edge: each key in the Chat tab lays out the whole conversation twice more, also while typing and with nothing unread: 84 ms per key at 1000 messages with one person, 256 ms at 3000, besides the drawing itself (readShown, internal/tui/inbox.go:283; ran). New in the last commit. Fix: look at the window only when this person has an unread message; tried in a copy, the cost is gone and the tests stay green
   note: limit: jaira inbox on the command line still calls such an old unsigned message a normal message; only the board lists it as unproven
   note: limit: the three sections for workers, keys and unopened messages are not in the order the ticket names; they stand after PR CLOSED when times are equal
 stop-after-fix: "true"
