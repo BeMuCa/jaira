@@ -260,13 +260,15 @@ func (m *Model) openComms() tea.Cmd {
 	return func() tea.Msg { return chatAuthorsMsg{root: root, authors: identity.RecentAuthors(root)} }
 }
 
-// chatAuthorsRead is the recent authors coming in: the ones with an email of the
-// reader are the reader, and the rest join the people of an open Chat tab.
+// chatAuthorsRead is the recent authors coming in: they join the people of an
+// open Chat tab. A name the people list does not know under an email of the
+// reader is the reader, on another computer; a listed one is who the list says,
+// whichever email a shared computer commits with.
 func (m *Model) chatAuthorsRead(msg chatAuthorsMsg) {
 	if msg.root != m.store.Root {
 		return
 	}
-	m.chatAuthors = slices.DeleteFunc(msg.authors, func(a gitrepo.Author) bool { return m.isMe(a.Email) })
+	m.chatAuthors = slices.DeleteFunc(msg.authors, func(a gitrepo.Author) bool { return m.isMe(a.Email) && boardPeople.Load().Find(a.Name) == nil })
 	if m.mode == modeComms && m.commsTab == commsChat {
 		m.refreshChat()
 		m.readShown()

@@ -1486,3 +1486,16 @@ func TestAnAnswerGoesToTheNameThatWrote(t *testing.T) {
 		t.Errorf("Alex Web's inbox: %+v, %v, want the answer", got, err)
 	}
 }
+
+// Under the reader's own git email an unknown name is the reader, and a listed
+// person is themselves: a container may give one email to everybody.
+func TestTheReadersEmailHidesNoListedPerson(t *testing.T) {
+	m := newInboxModel(t, 150, 40)
+	withPeople(t, "Sascha: alexander\n")
+	m.refSync = &refsync.Syncer{Repo: mailRepo(t)}
+	m.myAliases = append(m.myAliases, "dev@container.test")
+	openChat(t, m, gitrepo.Author{Name: "alexander", Email: "dev@container.test"}, gitrepo.Author{Name: "my old name", Email: "dev@container.test"})
+	if got := chatNamesShown(m); !slices.Contains(got, "Sascha") || slices.Contains(got, "my old name") {
+		t.Errorf("the chat lists %q, want Sascha and not the reader's other name", got)
+	}
+}

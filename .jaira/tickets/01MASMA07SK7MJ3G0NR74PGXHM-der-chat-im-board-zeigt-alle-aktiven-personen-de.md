@@ -22,23 +22,24 @@ follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits:
   - d595e9fb9e6af847cdabf8feecb6593e4ec84296
   - 5841172f1d5b1291ed1241b31cd1037962e3f07e
+  - 8cc16a057e24ea90b9fe4a9517556abfc8e51a24
 created-at: 2026-12-26T16:52:53Z
-updated-at: 2026-12-27T03:19:02Z
+updated-at: 2026-12-27T03:22:11Z
 updated-by: Berk
 claimed-by: 4PGXHM-worker
 claimed-at: 2026-12-27T02:58:59Z
 executed-by: opus-5-6 medium
-outcome-what: "Der Chat-Tab listet Partner und alle aktiven Personen (identity.Active, dieselbe Regel wie 'jaira people'), je Person einmal ueber alle Namen, auch ueber die Commit-E-Mail (identity.Known); die erste Nachricht geht aus dem Board; die Historie wird erst beim Oeffnen von Comms im Hintergrund gelesen."
+outcome-what: "Der Chat-Tab listet Partner und alle aktiven Personen (identity.Active, dieselbe Regel wie 'jaira people'), je Person einmal ueber alle Namen der people-Liste; die erste Nachricht geht aus dem Board; die Historie wird erst beim Oeffnen von Comms im Hintergrund gelesen."
 outcome-why: "Bisher stand dort nur, mit wem es schon Nachrichten gab; die erste ging nur ueber 'jaira msg'."
-outcome-resolves: "DoD 1-5 und 7-9 mit Tests; 6 bleibt fuer die Person. Befund der Bug-Jagd an seiner Klasse behoben: Tickets, Commits und Refs loesen Namen ueber dieselbe Liste auf."
+outcome-resolves: "DoD 1-5 und 7-9 mit Tests; 6 bleibt fuer die Person. Zweiter Jagd-Befund an der Ursache behoben: keine Zusammenlegung ueber Commit-E-Mails mehr (decision-Notiz)."
 review-summary: none
-review-gaps: "folded the TUI's own email filter into identity.Known; Active and the chat share one resolved list. Left: loadChatPeople runs on every arrow key as loadChat did before (7 ms)."
+review-gaps: "removed identity.Known and its owner tables (about 100 lines). Left: loadChatPeople runs on every arrow key as loadChat did before (7 ms)."
 test-verdict: "fail: tests green, demo ok; see hunt-verdict"
-hunt-verdict: "fail: bughunt done at 5841172f1, 1 change (blocker: answers to a name tied only by commit email are lost)"
-round: 3
+hunt-verdict: "fail: bughunt done at 8cc16a057, 1 change (blocker: a listed person committing under the reader's git email is missing)"
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 3
 ---
 
 # Der Chat im Board zeigt alle aktiven Personen des Repos und man kann jeder direkt schreiben
@@ -48,7 +49,7 @@ back-count: 2
 - [x] Der Chat listet alle aktiven Personen des Repos unter ihrem people-Namen, auch ohne Nachricht, dazu jeden, mit dem es schon Nachrichten gibt; jede Person einmal, trotz mehrerer Aliase; Test
   proof: internal/tui/inbox_test.go TestTheChatListsEverybodyActiveOnce; core/identity/active.go Active; internal/tui/inbox.go loadChatPeople
 - [x] Man selbst und Bots wie github-actions stehen nicht in der Liste; Test
-  proof: TestTheChatListsEverybodyActiveOnce (ada, github-actions); core/identity/active_test.go bots; internal/cli/people_active_test.go
+  proof: internal/tui/inbox_test.go TestTheChatListsEverybodyActiveOnce, TestTheReadersEmailHidesNoListedPerson; core/identity/active_test.go bots; internal/cli/people_active_test.go
 - [x] Eine Person ohne Verlauf laesst sich waehlen und anschreiben, die erste Nachricht kommt bei ihr an; Test
   proof: internal/tui/inbox_test.go TestTheFirstMessageGoesOutFromTheChat
 - [x] Wer ungelesene Nachrichten geschickt hat, ist in der Liste mit Anzahl erkennbar; Test
@@ -103,3 +104,12 @@ back-count: 2
 - **2026-12-27 03:16 · Berk** — bughunt: done at 5841172f1 - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/identity/active.go core/identity/active_test.go core/release/notes/4PGXHM.md docs/COMMANDS.md internal/cli/people.go internal/cli/people_active_test.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
 - **2026-12-27 03:17 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-27 03:17 · Berk** — decision (worker 2026-12-27): Eine verlorene Nachricht ist schlimmer als ein doppelter Name. Was nur eine Commit-E-Mail verbindet, wird deshalb nie zu einer Unterhaltung zusammengelegt, und ein Name auf einem Ticket bleibt stehen: unter ihm liest vielleicht ein Computer. Verbunden wird nur ueber die people-Liste, dieselbe Quelle, nach der der Empfaenger liest. Die E-Mail blendet nur noch reine Commit-Namen aus, und nur bei GitHubs noreply-Adresse (gehoert genau einem Konto). identity.Known faellt weg. Damit gilt der Befund der ersten Jagd (Tickets und Refs ueber E-Mail aufloesen) als bewusst nicht gemacht.
+- **2026-12-27 03:19 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:19 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:19 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:19 · Berk** — waiting: bug hunt Runde 3 (Subagent) since 04:19
+- **2026-12-27 03:20 · Berk** — bughunt: change: blocker: internal/tui/inbox.go:269 - class: every recent commit carrying the reader's git email is taken for the reader's own, without looking at the name on it, so somebody else who commits under a shared email (container, shared machine) is missing from the chat, even when the people list names them; example: reader ada, git email dev@container.test, list 'Sascha: alexander', commits by alexander and unlisted 'guest' under that email: 'jaira people' (identity.Active) gives [ada guest mia Sascha], the chat lists mia but neither Sascha nor guest. Hits only people without a ticket on the board and without messages with the reader; they cannot be written to from the board. Blocker because the definition of done asks for all active people. Contradicts active.go:73-76 and its test 'an email others may share says nothing'. blame: 8cc16a057; ran: scratch test on the chat model in a copy of 8cc16a057 (go test ./internal/tui)
+- **2026-12-27 03:20 · Berk** — hunt report: 1 finding, change (blocker), as a note here; no pre-existing one | nothing read whole: follow-up hunt, the changed files read as the diff since 5841172f1 (README.md, docs/COMMANDS.md, internal/cli/people_active_test.go, internal/tui/model.go and internal/tui/view.go have none), plus their callees in core/people, core/identity, core/inbox and core/gitrepo | not checked: a send over a network remote, a live terminal, two real computers. The hunter saw the full ticket text before the hunt, by a jaira show run too early, so the eyes were not fresh
+- **2026-12-27 03:20 · Berk** — bughunt: done at 8cc16a057 - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/identity/active.go core/identity/active_test.go core/release/notes/4PGXHM.md docs/COMMANDS.md internal/cli/people.go internal/cli/people_active_test.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
+- **2026-12-27 03:21 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:21 · Berk** — Zur decision oben: ein Name, den die people-Liste kennt, steht immer im Chat, auch unter der git-E-Mail des Lesers. Bewusst so gelassen: ein UNBEKANNTER Name unter der eigenen git-E-Mail gilt als man selbst (anderer Rechner). Wer sich mit Fremden eine E-Mail teilt und auf keiner Liste steht, fehlt im Chat, bis er schreibt, ein Ticket hat oder seinen jaira-Namen waehlt; 'jaira msg' erreicht ihn.
