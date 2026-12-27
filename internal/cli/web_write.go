@@ -137,7 +137,10 @@ func (w *webSource) SetAssignee(id, assignee, was string) error {
 
 func (w *webSource) AddNote(id string, n web.NoteInput) (*web.Noted, error) {
 	defer w.begin()()
+	var noted web.Noted
 	change, err := edit.NoteChange(n.Text, w.s.Actor, time.Now(), func(t *ticket.Ticket) error {
+		// Read inside the write, off the ticket that is written.
+		noted.From = t.Version()
 		if err := move.CheckFrom(t, n.From); err != nil {
 			return err
 		}
@@ -161,12 +164,7 @@ func (w *webSource) AddNote(id string, n web.NoteInput) (*web.Noted, error) {
 			}
 		}
 	}
-	// The version is read inside the write, off the ticket that is written.
-	var noted web.Noted
-	t, _, err := edit.Write(w.s, w.y, id, "", "noted", "press again", func(t *ticket.Ticket) error {
-		noted.From = t.Version()
-		return change(t)
-	})
+	t, _, err := edit.Write(w.s, w.y, id, "", "noted", "press again", change)
 	if err != nil {
 		return nil, w.saved(webErr(err))
 	}

@@ -5681,7 +5681,7 @@ async function decidingBoard(t: TestContext) {
     there(bin, 'pull', id);
     there(bin, 'note', id, note);
   };
-  return { bare, lies, open, teammate };
+  return { lies, open, teammate };
 }
 let remotes = 0;
 
@@ -5713,7 +5713,7 @@ for (const place of ['ref', 'behind'] as const) {
   });
 }
 
-// 'file': the page shows a current file, so its first press names no version.
+// 'file': the page shows a current file, which goes old under it.
 for (const place of ['ref', 'file'] as const) test(`a decision on a ${place} ticket another clone wrote meanwhile keeps the text, and the next press lands`, async (t) => {
   const b = await decidingBoard(t);
   const { id, untouched } = b.lies(place, `meanwhile ${place}`, 'human');

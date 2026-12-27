@@ -1,7 +1,7 @@
 ---
 id: 01MATF134C8BDF9YPMRZ6WAKAA
 title: "Web board: accept, give back or answer a ticket that is only on its ref, without a terminal"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -22,14 +22,14 @@ related: []
 commits:
   - 0db1471802c8da8b6aa86936aebbb7459552ffbd
 created-at: 2026-12-27T00:39:53Z
-updated-at: 2026-12-27T07:58:38.001Z
+updated-at: 2026-12-27T08:09:33Z
 updated-by: Kinan
-claimed-by: "DZQ75T-2485934"
-claimed-at: 2026-12-27T07:26:57Z
+claimed-by: "DZQ75T-3231787"
+claimed-at: 2026-12-27T08:04:51Z
 outcome-what: "Web board decisions name the version begun on, carried over the page's own writes; an own note carries it only from the version the server applied it to (POST notes answers noted {from,to}). dist rebuilt."
 outcome-why: "Critique: a note fetches before it writes on a ref, so the pre-read let a teammate's unfetched change pass as read."
 outcome-resolves: "Press after an own note that brought in a teammate's write answers 409, text kept, second press lands (e2e 'own note' ref and behind, red before; Go TestWebNoteAnswersTheVersionItWasAppliedTo). npm test 522/522, full e2e 276/276, go test core/web and internal/cli, go vet, wintrap, core/role ok."
-review-summary: "BLOCKER core/web/ui/src/features/edit-ticket/api/write.ts:15-25 (send, EDITS): a plain note on a ref-only or behind ticket carries a teammate's unseen change into the decision, because the page reads the version from the local refs and the write fetches first - have POST notes answer the version its change was applied to (taken inside the change function in internal/cli/web_write.go AddNote) and pass that to wrote() instead of the pre-read"
+review-summary: "none"
 round: 4
 back-from: critique
 back-by: lane
@@ -37,6 +37,8 @@ back-count: 1
 review-gaps: |-
   Folded: the hook-log script of TestWebMoveFiresTheMoveHook and the new hookLog helper were the same thing, now one helper; the hand-made updated-at surgery in newDecidable is one regexp; the gate case overwrote its own expected text, now it is stated once; a needless alias in rewrite_test.go; four lines of error handling in inOwnTree that dropped the error anyway. No behaviour changed, no dead production code found.
   Left on purpose: inOwnTree (web_move.go) repeats the few lines of edit.DeriveCommits and of the fallback to the served checkout, because it looks the worktree up per ticket and the lane trim after a move stamps other tickets with it; EnterDoorway beside FileLane, because an "only" filter there also changes which problems are reported; Move and moveThrough write the step order twice (critique: staging of a refused file move); edit.Write and move.Request.Write stay for 7BHXAN and 58SY0H; Rewrite reads the ref twice, which is nothing beside its fetch and push.
+  Round 4 (faff78546, 9ca60d1d3 only). Folded: AddNote wrapped the note's change in a second function only to read the version; the check it already passes to NoteChange runs on the same ticket inside the write, so it reads it there. e2e: decidingBoard returned 'bare', which nobody used any more; the comment on the 'meanwhile' test said the first press names no version, which is no longer true. No behaviour changed, no dead production code found.
+  Round 4, left on purpose: the pre-read before dod, tags, claim and release (critique 07:26); decide() reads and puts the panel itself instead of calling loadPanel, because it needs the version it read for the next press; api/seen.ts, for 7BHXAN and 58SY0H; the list of own writes in seen.ts is never emptied, a pair of short strings per own write until the page is reloaded.
 test-verdict: "fail: DoD 6 and 16 unmet - an open Give back/Reject dialog or typed answer lands over a teammate's change after a live refresh; all else green (npm 521/521, e2e 265/265, go test ./... only the 2 known SSHAlias fails, replay 50/50)"
 hunt-verdict: "fail: bughunt done at f8f46523a - 1 change blocker (version taken at press time, same as test-verdict), 1 pre-existing (web Reject on an overtaken file, note for the person)"
 ---
@@ -160,3 +162,10 @@ Read and let stand:
 - File away e2e: a race of the test only. It runs 'jaira show' right after the click on Restore, before the page has answered; no decision hangs on restore, so no pre-read there is right.
 - seen.ts is small enough; nothing to cut.
 - **2026-12-27 07:58 · Kinan** — round 4 (in-progress): POST notes answers noted {from,to}; from is read inside the write, the page carries the begun version only from there. Checked other writes: assignee names its version and Rewrite checks it after the fetch; Accept, Give back, answer and reject do the same. Milestone writes do not change the ticket, so their pre-read is dropped (it could only carry somebody else's write). dod/tags/claim/release keep the pre-read (critique).
+- **2026-12-27 08:04 · Kinan** — critique round 4: no findings; the blocker of 07:26 is repaired in 9ca60d1d3.
+- The version is read inside the write, off the ticket that is written (web_write.go AddNote), so on a ref it is the one after the fetch. The page carries the begun version only from there; an answer without noted carries nothing, which refuses.
+- Milestones no longer take the pre-read. SetMilestones writes the milestone, not the ticket, so nothing has to be carried.
+- Repeated the check that showed the fault, in a browser on a scratch copy: answer typed, teammate's note not fetched, own note, Send answer. Ref-only and behind: refused with the text kept, second press lands, 4 of 4 runs each. Control: the same test with write.ts of faff78546 fails on both places, 2 of 2 runs.
+- Also ran the e2e tests for 'begun', 'begins anew' and 'saves after beginning' (11 of 11, four times), go test ./internal/cli -run 'TestWeb(Note|Decid|Decision|Reject|Accept)', ./internal/wintrap and the core/role check: all ok. The committed dist equals a fresh build. No full e2e run in this lane.
+- Let stand, by the note of 07:26: the pre-read before dod, tags, claim and release.
+- **2026-12-27 08:09 · Kinan** — optimize round 4: three small cleanups (AddNote, e2e helper, e2e comment). Ran: go vet and go test ./internal/cli -run TestWeb, ./internal/wintrap, the core/role check, and the 15 e2e tests on deciding a ticket: all ok. The page did not change, so dist was not rebuilt. No full e2e run.
