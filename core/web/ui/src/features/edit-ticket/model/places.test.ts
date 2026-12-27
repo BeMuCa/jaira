@@ -15,22 +15,24 @@ const places = {
 
 test('each place says so and offers only what the API takes there', () => {
   const yes: Record<string, Action[]> = {
-    board: ['fields', 'items', 'add-item', 'note', 'tags', 'claim', 'reject', 'delete', 'move'],
-    ref: ['reject', 'follow-up', 'milestones'],
-    behind: ['epics'],
+    board: ['fields', 'assignee', 'items', 'add-item', 'note', 'tags', 'claim', 'reject', 'delete', 'move'],
+    ref: ['assignee', 'note', 'move', 'reject', 'follow-up', 'milestones'],
+    behind: ['assignee', 'note', 'move', 'reject', 'epics'],
     logbook: ['restore'],
     archive: ['restore'],
     'unknown-lane': ['note', 'claim', 'reject', 'archive', 'delete'],
   };
-  const all: Action[] = ['fields', 'items', 'add-item', 'tags', 'restore', 'move'];
+  const all: Action[] = ['fields', 'assignee', 'items', 'add-item', 'tags', 'restore', 'move'];
   for (const [name, t] of Object.entries(places)) {
     assert.equal(whereOf(t), name);
     for (const a of yes[name]) assert.equal(takes(t, a), true, `${a} on ${name}`);
     for (const a of all.filter((a) => !yes[name].includes(a))) assert.equal(takes(t, a), false, `${a} on ${name}`);
     assert.equal(readOnly(t) === '', name === 'board', name);
   }
-  assert.match(readOnly(places.ref), /jaira pull ABC123/);
-  assert.match(readOnly(places.behind), /jaira pull ABC123/);
+  for (const where of [places.ref, places.behind]) {
+    assert.match(readOnly(where), /accept, give back, answer/);
+    assert.doesNotMatch(readOnly(where), /jaira pull/);
+  }
 });
 
 test('Accept, Give back and the answer field stand only where a move is taken', () => {

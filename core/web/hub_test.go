@@ -248,8 +248,11 @@ func TestHubAllowHostReadsEveryProjectAndNeverWrites(t *testing.T) {
 		{"DELETE", "/api/repos/" + alpha + "/tickets/alpha-1", 403},
 		{"POST", "/p/" + alpha + "/api/epics", 403},
 		{"POST", "/p/" + alpha + "/api/decisions/x", 403},
+		{"PATCH", "/api/repos/" + alpha + "/tickets/alpha-1", 403},
+		{"PATCH", "/p/" + alpha + "/api/tickets/alpha-1", 403},
 		// Signed, so it passes the guard and is refused for want of an origin.
 		{"POST", "/p/" + alpha + "/api/decisions", 403},
+		{"POST", "/p/" + alpha + "/api/changes", 403},
 	} {
 		if w := ask(c.method, c.path); w.Code != c.want {
 			t.Errorf("%s %s: %d %.200s; want %d", c.method, c.path, w.Code, w.Body, c.want)

@@ -107,6 +107,17 @@ func (w *webSource) PatchTicket(id string, p web.TicketPatch) (web.Written, erro
 	if len(as) == 0 && p.Body == nil {
 		return nil, invalid("nothing to change")
 	}
+	// Alone, the assignee also reaches a ticket that is only on its ref.
+	if p.Assignee != nil && len(as) == 1 && p.Body == nil {
+		t, onRef, err := edit.Assign(w.s, w.y, coreidentity.People(w.root), id, *p.Assignee, nil, p.Version)
+		switch {
+		case err != nil:
+			return nil, webErr(err)
+		case onRef:
+			return nil, w.saved(nil) // read by id: the answer keeps on-ref-only
+		}
+		return w.written(t), w.saved(nil)
+	}
 	// One write: a field or the body refused leaves the ticket as it was.
 	res, err := edit.Patch(w.s, coreidentity.People(w.root), id, as, p.Body, p.Version, false)
 	if err != nil {
@@ -115,15 +126,50 @@ func (w *webSource) PatchTicket(id string, p web.TicketPatch) (web.Written, erro
 	return w.written(res.Ticket), w.saved(nil)
 }
 
-func (w *webSource) AddNote(id string, n web.NoteInput) error {
+// SetAssignee is PatchTicket's assignee write for a phone: was is who its page
+// showed, and somebody else by now is refused. It holds w.mu over the network
+// trip of a ref-only ticket, as Reject does.
+func (w *webSource) SetAssignee(id, assignee, was string) error {
 	defer w.begin()()
-	_, err := edit.Note(w.s, id, n.Text, w.s.Actor, time.Now(), func(t *ticket.Ticket) error {
+	_, _, err := edit.Assign(w.s, w.y, coreidentity.People(w.root), id, assignee, &was, "")
+	return w.saved(webErr(err))
+}
+
+func (w *webSource) AddNote(id string, n web.NoteInput) (*web.Noted, error) {
+	defer w.begin()()
+	var noted web.Noted
+	change, err := edit.NoteChange(n.Text, w.s.Actor, time.Now(), func(t *ticket.Ticket) error {
+		// Read inside the write, off the ticket that is written.
+		noted.From = t.Version()
 		if err := move.CheckFrom(t, n.From); err != nil {
+			return err
+		}
+		// An answer is a decision. Path is "" only on a ticket read off its
+		// ref to be written there.
+		if n.Answers != "" && n.Version == "" && t.Path == "" {
+			return unread(t)
+		}
+		if err := edit.CheckVersion(t, n.Version); err != nil {
 			return err
 		}
 		return move.Answered(t, n.Answers)
 	})
-	return w.saved(webErr(err))
+	if err != nil {
+		return nil, w.saved(webErr(err))
+	}
+	if n.Answers != "" {
+		if t, err := w.s.Load(id); err == nil {
+			if err := w.unseen(t); err != nil {
+				return nil, w.saved(err)
+			}
+		}
+	}
+	t, _, err := edit.Write(w.s, w.y, id, "", "noted", "press again", change)
+	if err != nil {
+		return nil, w.saved(webErr(err))
+	}
+	noted.To = t.Version()
+	return &noted, w.saved(nil)
 }
 
 func (w *webSource) SetItem(id string, n int, e web.ItemEdit) (web.Written, error) {
@@ -250,12 +296,39 @@ func (w *webSource) Reject(id string, r web.Reject) error {
 	if err != nil {
 		return webErr(err)
 	}
-	// shortcut: checked before the write, not inside it, so a command run in the
-	// milliseconds between still wins; give Store.Reject a check if that bites.
-	if err := move.CheckFrom(t, r.From); err != nil {
+	if err := w.unseen(t); err != nil {
+		return w.saved(err)
+	}
+	// A file older than its ref is judged as the page shows it and rejected on
+	// the ref, like a ticket with no file here.
+	if n := w.s.Newest(t); n.BehindRef {
+		n.ReadOnly = true
+		t = n
+	}
+	// shortcut: a file is checked before the write, not inside it, so a command
+	// run in the milliseconds between still wins; give Store.Reject a check if
+	// that bites.
+	check := func(t *ticket.Ticket) error {
+		if err := move.CheckFrom(t, r.From); err != nil {
+			return err
+		}
+		return edit.CheckVersion(t, r.Version)
+	}
+	if err := check(t); err != nil {
 		return webErr(err)
 	}
-	_, err = edit.Reject(w.s, w.y, t, kind, why, r.DuplicateOf, time.Now())
+	// On a ref it is asked again of the ticket that is written, after the fetch,
+	// and the commits go into that same write: the store stamps them on a file.
+	_, err = edit.Reject(w.s, w.y, t, kind, why, r.DuplicateOf, time.Now(), func(cur *ticket.Ticket) error {
+		if r.Version == "" {
+			return unread(cur)
+		}
+		if err := check(cur); err != nil {
+			return err
+		}
+		commits := w.inOwnTree(gate.Env{}).DeriveCommits(cur)
+		return cur.Doc().SetList(ticket.FieldCommits, ticket.MergeCommits(commits, cur.Commits))
+	})
 	return w.saved(webErr(err))
 }
 

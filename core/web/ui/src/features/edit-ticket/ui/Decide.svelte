@@ -25,7 +25,12 @@
   // The pressed button goes disabled: with the focus on the page, its keys would
   // act on the ticket while the answer is on its way. Read-only keeps the focus.
   let field = $state<HTMLTextAreaElement>();
-  const type = (v: string) => drafts.type(repo, ticket.id, { kind: 'new', name: 'answer' }, v, '');
+  function type(v: string) {
+    drafts.type(repo, ticket.id, { kind: 'new', name: 'answer' }, v, '');
+    // Set by the first character; a cleared box drops the draft and with it this.
+    const d = drafts.get(repo, ticket.id, ANSWER);
+    if (d) d.version ??= ticket.version;
+  }
   function answer() {
     if (!text.trim() || !to || sending) return;
     field?.focus();

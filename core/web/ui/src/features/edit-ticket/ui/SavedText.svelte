@@ -9,7 +9,7 @@
 
   let {
     repo, id, target, value, label, readonly = false, multiline = false, emptyReverts = false,
-    placeholder = '', options = null, draft = undefined, big = false, oneLine = false, control,
+    placeholder = '', options = null, suggest = undefined, draft = undefined, big = false, oneLine = false, control,
   }: {
     repo: string;
     id: string;
@@ -22,6 +22,8 @@
     emptyReverts?: boolean;
     placeholder?: string;
     options?: [string, string][] | null;
+    // Words a one-line box proposes while it is typed into.
+    suggest?: string[];
     // The draft this row found for itself (a checklist item that moved).
     draft?: Draft;
     big?: boolean;
@@ -31,6 +33,7 @@
     control?: Snippet<[string, (text: string) => void]>;
   } = $props();
 
+  const listId = $props.id();
   let focused = $state(false);
   const d = $derived(draft ?? draftOf(repo, id, keyOf(target)));
   const shown = $derived(d?.text ?? value);
@@ -89,9 +92,10 @@
     ></textarea>
   {:else}
     <input
-      aria-label={label} value={shown} {readonly} {placeholder} class:big
+      aria-label={label} value={shown} {readonly} {placeholder} class:big list={suggest && !readonly ? listId : undefined}
       oninput={(e) => type(e.currentTarget.value)} onfocus={() => (focused = true)} onblur={leave} {onkeydown}
     />
+    {#if suggest}<datalist id={listId}>{#each suggest as word (word)}<option value={word}></option>{/each}</datalist>{/if}
   {/if}
 
   {#if d}

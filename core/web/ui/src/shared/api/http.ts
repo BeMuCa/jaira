@@ -13,9 +13,12 @@ export class HttpError extends Error {
 // come after it did. kind names the refusal where there are short words for it.
 export class Refused extends HttpError {
   readonly kind?: string;
-  constructor(message: string, kind?: string, status = 0, stale = false) {
+  // What became of the very same signed change, sent before: it went through.
+  readonly made?: unknown;
+  constructor(message: string, kind?: string, status = 0, stale = false, made?: unknown) {
     super(message, status, stale);
     this.kind = kind;
+    this.made = made;
   }
 }
 
@@ -33,7 +36,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     return {};
   });
   if (!res.ok) {
-    if (body.error !== undefined) throw new Refused(body.error, body.kind || undefined, res.status, body.stale === true);
+    if (body.error !== undefined) throw new Refused(body.error, body.kind || undefined, res.status, body.stale === true, body.made);
     throw new HttpError(`${res.status} ${res.statusText}`, res.status);
   }
   return body as T;

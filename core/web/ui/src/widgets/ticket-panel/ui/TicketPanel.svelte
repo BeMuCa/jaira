@@ -13,8 +13,9 @@
   import Overview from './Overview.svelte';
   import Review from './Review.svelte';
 
-  let { ticket, id, loading, notFound, error, repo, data, sessions, staleAfterMs, onopen, onstep, onclose, mkey }: {
+  let { ticket, id, loading, notFound, error, repo, project, data, sessions, staleAfterMs, onopen, onstep, onclose, mkey }: {
     repo: string;
+    project: string;
     // The board on screen: its tags and milestones are the pickers' rows.
     data: BoardData | null;
     sessions: BoardSession[];
@@ -34,8 +35,8 @@
   } = $props();
 
   let tab = $state<Tab>('overview');
-  // The open dialog, with the lane and question shown when it opened.
-  let asked = $state<{ kind: 'give-back' | 'reject' | 'delete'; from: string; question: string } | null>(null);
+  // The open dialog, with the lane, question and version shown when it opened.
+  let asked = $state<{ kind: 'give-back' | 'reject' | 'delete'; from: string; question: string; version: string } | null>(null);
   let menu = $state(false);
   let list: HTMLElement | undefined = $state();
 
@@ -115,7 +116,7 @@
     list?.querySelector<HTMLElement>(`#tab-${tab}`)?.focus();
   }
 
-  const ask = (kind: 'give-back' | 'reject' | 'delete') => ticket && (asked = { kind, from: ticket.status, question: ticket.question });
+  const ask = (kind: 'give-back' | 'reject' | 'delete') => ticket && (asked = { kind, from: ticket.status, question: ticket.question, version: ticket.version });
 
   // Where the person is after an await: `id` is the address, an id or a handle,
   // '' once the panel is closed. `ticket` may be gone by then.
@@ -176,7 +177,7 @@
       </div>
       <!-- All four stay mounted: a half-typed field and an open picker survive. -->
       <div class="tabpanel" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" hidden={tab !== 'overview'}>
-        <Overview {repo} {ticket} {data} {parking} {unsaved} />
+        <Overview {repo} {project} {ticket} {data} {parking} {unsaved} />
       </div>
       <div class="tabpanel" role="tabpanel" id="panel-review" aria-labelledby="tab-review" hidden={tab !== 'review'}>
         <Review {ticket} />
@@ -191,7 +192,7 @@
     <Foot {repo} {ticket} {data} {mkey} bind:open={menu} onask={ask} />
     {#key asked}
       {#if asked}
-        <Ask {repo} {ticket} kind={asked.kind} from={asked.from} shown={asked.question} onclose={() => (asked = null)} ongone={(at, of) => stillOn(at, of) && onclose()} />
+        <Ask {repo} {ticket} kind={asked.kind} from={asked.from} shown={asked.question} seen={asked} onclose={() => (asked = null)} ongone={(at, of) => stillOn(at, of) && onclose()} />
       {/if}
     {/key}
   </article>

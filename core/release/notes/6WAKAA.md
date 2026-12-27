@@ -1,0 +1,13 @@
+- Decide in `jaira web` without `jaira pull`: Accept, Give back and answering now work on a ticket that is only on its ref, or whose file here is older than its ref; it is written to the ref and no file comes into your checkout.
+- Add notes on such a ticket in `jaira web`, and set the assignee on one whose file is older than its ref, without pulling it.
+- Accept, Give back and an answer on a ref never take the ticket over: the assignee stays as it was, also when it is nobody.
+- A rule that files a lane after a move (a doorway or a capped lane) now passes over a ticket whose file is older than its ref, and no longer reports it as an error; pull it to have it filed.
+- ! Send `version` with `POST tickets/{id}/move`, `/notes` with `answers`, and `/reject`: on a ticket that is only on its ref, or whose file here is older than its ref, each is refused with 409 without it, and so is such a ticket in a bulk move; with it, a ticket this clone knows to have changed since you read it is refused too.
+- ! Read the ticket and press again when `jaira web` refuses a move, a rejection or an answer because an unsent write here was overtaken on the remote: the refused press sends that write, and nothing is written on the file.
+- `jaira web` refuses Accept, Give back, Reject or an answer when a change somebody else made after you began it (opened the dialog, typed the first character) has reached this clone, also when the page has refreshed since; your text stays, and pressing again decides on what the panel shows now.
+- ! Close the Give back or Reject dialog and open it again when the ticket changed its lane while it was open: every further press in that dialog is refused.
+- ! Run `jaira fetch` before you decide in `jaira web` when a teammate may just have written the ticket: on a ticket with a current file here, a write that is not fetched yet does not refuse the press.
+- Reject in `jaira web` a ticket whose file here is older than its ref: it is rejected on the ref and the old file is left alone.
+- Find the ticket's commits on a rejection made in `jaira web` also when the ticket was only on its ref or its file here was older: they are recorded as Accept records them.
+- Read `noted.from` in the answer of `POST tickets/{id}/notes` to learn which version the note was applied to: on a ticket written on its ref it may be one you never read.
+- Run the bug hunt in every checkout that holds commits of the ticket, merges aside, no other one has: for a ticket with no current file here, `jaira web` asks the served checkout and each worktree of the ticket before it lets it past the hunt gate.

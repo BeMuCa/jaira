@@ -212,6 +212,10 @@ type Source interface {
 	// counts an unfinished ticket is refused with ErrConflict unless force
 	// is set.
 	SetClosed(epic string, closed, force bool) error
+	// SetAssignee gives a ticket to assignee, or with "" to nobody, for a
+	// phone. was is who its page showed; somebody else by now is ErrConflict.
+	// A *RecordedError is no refusal (see Writer).
+	SetAssignee(ticketID, assignee, was string) error
 }
 
 // Sync is what the page says about the last round trip to the remote.
@@ -368,6 +372,7 @@ func (s *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /api/decisions", s.signed(s.handleDecide))
 	mux.HandleFunc("POST /api/asks", s.signed(s.handleAsk))
 	mux.HandleFunc("POST /api/asks/answers", s.signed(s.handleAnswers))
+	mux.HandleFunc("POST /api/changes", s.signed(s.handleChange))
 	mux.HandleFunc("POST /api/summary", s.signed(s.handleSummary))
 	return mux
 }

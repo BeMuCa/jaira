@@ -25,6 +25,7 @@ func TestWebPlacesTableMatchesTheAPI(t *testing.T) {
 	}
 	actions := []struct{ name, method, path, body string }{
 		{"fields", "PATCH", "", `{"goal":"x"}`},
+		{"assignee", "PATCH", "", `{"assignee":"x"}`},
 		{"items", "PATCH", "/dod/1", `{"state":"doing"}`},
 		{"add-item", "POST", "/dod", `{"items":["x"]}`},
 		{"note", "POST", "/notes", `{"text":"x"}`},
@@ -37,7 +38,8 @@ func TestWebPlacesTableMatchesTheAPI(t *testing.T) {
 		{"archive", "POST", "/archive", ``},
 		{"delete", "DELETE", "", ``},
 		{"restore", "POST", "/restore", ``},
-		{"move", "POST", "/move", `{"to":"todo"}`},
+		// A lane no placed ticket is in: a move to the lane it is in writes nothing.
+		{"move", "POST", "/move", `{"to":"blocked","reason":"x"}`},
 	}
 	if len(table) != 6 {
 		t.Fatalf("places = %v", table)
@@ -54,6 +56,10 @@ func TestWebPlacesTableMatchesTheAPI(t *testing.T) {
 					method, path, body = "POST", "", `{"title":"f","follows":`+quote(id)+`}`
 				case "DELETE":
 					body = `{"confirm":` + quote(ticket.Handle(id)) + `}`
+				}
+				// The page names the version it read with a decision.
+				if a.name == "move" || a.name == "reject" {
+					body = strings.TrimSuffix(body, "}") + `,"version":` + quote(b.want(200, "GET", "/"+id, "")["version"].(string)) + `}`
 				}
 				w := webDo(t, b.h, method, base+path, body)
 				if took := w.Code == 200; took != slices.Contains(takes, a.name) {
@@ -73,7 +79,8 @@ func placed(t *testing.T, place string) (*writeBoard, string) {
 		dir, id, _, _ = staleOnDisk(t)
 	} else {
 		dir, _ = twoBoards(t)
-		id = createTicket(t, dir, "Placed")
+		// Assigned: a move on a ref claims nobody, and the gate wants somebody.
+		id = createTicket(t, dir, "Placed", "--assignee", "ada")
 		if place != "ref" {
 			if out, err := runCLI(t, dir, "pull", id); err != nil {
 				t.Fatalf("pull: %v\n%s", err, out)

@@ -69,6 +69,17 @@ func (f *fakeSource) SetEpic(name string, edit EpicEdit) error {
 	f.assigned = append(f.assigned, "="+name+"/"+*edit.Title)
 	return nil
 }
+func (f *fakeSource) SetAssignee(id, assignee, was string) error {
+	switch assignee {
+	case "taken":
+		return fmt.Errorf("%s belongs to grace: %w", id, ErrConflict)
+	case "unqueued":
+		f.assigned = append(f.assigned, was+">"+assignee+"@"+id)
+		return &RecordedError{Recorded{Unqueued: map[string]string{id: "not queued"}, NotQueued: "not queued"}}
+	}
+	f.assigned = append(f.assigned, was+">"+assignee+"@"+id)
+	return f.err
+}
 func (f *fakeSource) Lanes() ([]Lane, error)    { return nil, f.err }
 func (f *fakeSource) Summary() (Summary, error) { return Summary{}, f.err }
 func (f *fakeSource) Waiting() (Waiting, error) {
@@ -439,6 +450,8 @@ func TestAllowHostReadsAndNeverWrites(t *testing.T) {
 		{"write, own origin", phone, "POST", "/api/epics/login/tickets", phone, []string{"Origin", "https://" + phone}, 403},
 		{"write, no origin", phone, "POST", "/api/epics/login/tickets", phone, nil, 403},
 		{"write, loopback origin", phone, "POST", "/api/epics/login/tickets", phone, []string{"Origin", "http://127.0.0.1:7420"}, 403},
+		{"a decision's move", phone, "POST", "/api/repos/r/tickets/B/move", phone, nil, 403},
+		{"a decision's note", phone, "POST", "/api/repos/r/tickets/B/notes", phone, nil, 403},
 		{"delete", phone, "DELETE", "/api/epics/login/tickets/B", phone, nil, 403},
 		{"patch", phone, "PATCH", "/api/epics/login", phone, nil, 403},
 		{"write through a proxy that rewrites Host", phone, "POST", "/api/epics/login/tickets", "127.0.0.1:7420", forwarded, 403},
@@ -510,6 +523,9 @@ func TestThePhonesPathsAnswerToAProofOnly(t *testing.T) {
 		{"an ask without signature", name, "/api/asks", name, origin, 409},
 		{"a look without signature", name, "/api/asks/answers", name, origin, 409},
 		{"the Summary without signature", name, "/api/summary", name, origin, 409},
+		{"a change without signature", name, "/api/changes", name, origin, 409},
+		{"a change from the page on loopback", name, "/api/changes", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},
+		{"a change from another origin", name, "/api/changes", name, []string{"Origin", "https://evil.example"}, 403},
 		{"the Summary from the page on loopback", name, "/api/summary", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},
 		{"an ask from another origin", name, "/api/asks", name, []string{"Origin", "https://evil.example"}, 403},
 		{"a look from the page on loopback", name, "/api/asks/answers", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},

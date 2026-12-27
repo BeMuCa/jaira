@@ -33,7 +33,8 @@ type Trimmed struct {
 }
 
 // filesInLane is the set a cap or a cut may move: the tickets standing in the
-// lane that this clone has a file for. A ref-only ticket stands in the lane
+// lane that this clone has a file for. A cap and a doorway pass over a file
+// older than its ref too (current), which no write reaches. A ref-only ticket stands in the lane
 // and is visible here, but its file lives on a ref and not on this disk, so it
 // is not this clone's to file — and a lane full of other people's ref-only
 // tickets must not count toward a cap that then trims your own off the board.
@@ -66,7 +67,7 @@ func (s *Store) Overflow(lane string, keep int, newest string) ([]*Ticket, error
 	if err != nil {
 		return nil, err
 	}
-	ts := filesInLane(all, lane)
+	ts := current(filesInLane(all, lane))
 	if len(ts) <= keep {
 		return nil, nil
 	}
@@ -119,6 +120,18 @@ func (s *Store) TrimLane(lane string, keep int, folder, newest string) (out []Tr
 		out = append(out, Trimmed{ID: t.ID, Title: t.Title, Path: dst})
 	}
 	return out, kept, nil
+}
+
+// current drops the files that are older than their ref.
+func current(ts []*Ticket) []*Ticket {
+	return slices.DeleteFunc(ts, func(t *Ticket) bool { return t.BehindRef })
+}
+
+// EnterDoorway is FileLane for a doorway lane (logbook-on-entry), run by the
+// move that landed there: it leaves a ticket whose file is older than its ref
+// where it is, without a word, as it leaves one with no file.
+func (s *Store) EnterDoorway(lane, folder string, prepare func(*Ticket) error) ([]Trimmed, []string, error) {
+	return s.fileLane(lane, folder, prepare, nil, true)
 }
 
 // StampCommits writes the MergeCommits union onto the ticket and returns what
@@ -174,6 +187,10 @@ func MergeCommits(derived, recorded []string) []string {
 // after-done step is kept, not skipped: it comes back in kept, beside the
 // error rather than in it, as TrimLane does.
 func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error, only func(*Ticket) bool) (out []Trimmed, kept []string, err error) {
+	return s.fileLane(lane, folder, prepare, only, false)
+}
+
+func (s *Store) fileLane(lane, folder string, prepare func(*Ticket) error, only func(*Ticket) bool, skipBehind bool) (out []Trimmed, kept []string, err error) {
 	all, err := s.List()
 	var problems []string
 	if err != nil {
@@ -189,6 +206,9 @@ func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error, only 
 		}
 	}
 	ts := filesInLane(all, lane)
+	if skipBehind {
+		ts = current(ts)
+	}
 	check := stillIn(lane)
 	if only != nil {
 		ts = slices.DeleteFunc(ts, func(t *Ticket) bool { return !only(t) })

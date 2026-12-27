@@ -4,12 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/move"
@@ -45,6 +47,110 @@ func needsOf(vs gate.Violations) []string {
 func (w *webSource) moveGateEnv(t *ticket.Ticket) (gate.Env, error) {
 	env, _, _, err := edit.GateEnv(w.s, t.Board, coreidentity.People(w.root), prWaiter(w.s))
 	return env, err
+}
+
+// workPlace is one checkout that can hold a ticket's code, the ticket's file
+// there ("" where it has none) and the ticket's commits that checkout reaches.
+type workPlace struct {
+	repo *gitrepo.Repo
+	file string
+	shas []string
+	// passed says a hunt judged here covers them.
+	passed bool
+}
+
+// holds says p reaches every commit q does.
+func (p workPlace) holds(q workPlace) bool {
+	return !slices.ContainsFunc(q.shas, func(sha string) bool { return !slices.Contains(p.shas, sha) })
+}
+
+// inOwnTree reads a ticket's commits and bug hunt in every place that can hold
+// its code: the served checkout, which does not reach the branch of a ticket
+// worked elsewhere, and each worktree of the ticket. A worktree that cannot be
+// read — deleted and not pruned, no repository any more — has no commits, and
+// so counts for nothing.
+func (w *webSource) inOwnTree(env gate.Env) gate.Env {
+	trees := worktrees(w.s.Root)
+	places := func(t *ticket.Ticket) []workPlace {
+		var out []workPlace
+		add := func(dir, file string) {
+			repo := &gitrepo.Repo{Dir: dir}
+			shas, _ := repo.CommitsForTicket(file, t.ID) // best effort, as edit.DeriveCommits
+			out = append(out, workPlace{repo: repo, file: file, shas: shas})
+		}
+		for _, tree := range trees {
+			if !tree.isFor(ticket.Handle(t.ID)) {
+				continue
+			}
+			file := ""
+			if m, _ := filepath.Glob(filepath.Join(tree.dir, ticket.DirName, ticket.TicketsSubdir, t.ID+"*.md")); len(m) > 0 {
+				file = m[0]
+			}
+			add(tree.dir, file)
+		}
+		add(w.s.WorkTree(), t.Path)
+		return out
+	}
+	env.DeriveCommits = func(t *ticket.Ticket) []string {
+		var shas []string
+		for _, p := range places(t) {
+			shas = ticket.MergeCommits(shas, p.shas)
+		}
+		return shas
+	}
+	// Every place owes a hunt, unless another holds all of its work and more;
+	// of places with the same commits one passing hunt is enough. The answer is
+	// the first place that has none, else a passing one. Merges are no work of
+	// their own here: a named merge would make its checkout owe a hunt that
+	// could never cover the branch's later commits.
+	env.Hunt = func(t *ticket.Ticket) gate.HuntReport {
+		all := places(t)
+		reports := make([]gitrepo.HuntReport, len(all))
+		for i, p := range all {
+			all[i].shas = p.repo.NoMerges(p.shas)
+		}
+		for i, p := range all {
+			if slices.ContainsFunc(all, func(q workPlace) bool { return q.holds(p) && !p.holds(q) }) {
+				continue
+			}
+			tk := *t
+			tk.Path = p.file
+			reports[i] = p.repo.HuntCheck(&tk)
+			all[i].passed = reports[i].State == gitrepo.HuntOK || reports[i].State == gitrepo.HuntSkipped
+		}
+		var answer gitrepo.HuntReport
+		for i, rep := range reports {
+			switch {
+			case !rep.CodeChanged:
+			case all[i].passed:
+				answer = rep
+			case !slices.ContainsFunc(all, func(q workPlace) bool {
+				return q.passed && q.holds(all[i]) && all[i].holds(q)
+			}):
+				return gate.HuntReport(rep)
+			}
+		}
+		return gate.HuntReport(answer)
+	}
+	return env
+}
+
+// unseen refuses a decision on a file whose queued write the ref has moved
+// past: the page shows the file, and the person has not seen what the ref says.
+func (w *webSource) unseen(t *ticket.Ticket) error {
+	if t.ReadOnly || !w.y.Overtaken(t) {
+		return nil
+	}
+	return fmt.Errorf("%s: a write here has not been sent and the ticket changed on the remote since; nothing was written — it is being sent now; read the ticket and press again: %w",
+		ticket.Handle(t.ID), web.ErrConflict)
+}
+
+// unread refuses a decision that names no version for a ticket with no current
+// file here: the page names one for what it shows from a ref, so it showed an
+// older state.
+func unread(t *ticket.Ticket) error {
+	return fmt.Errorf("%s: changed since the page read it; nothing was written — read it again: %w",
+		ticket.Handle(t.ID), web.ErrConflict)
 }
 
 // moveOne is 'jaira move' for one ticket, with w.mu held. A ticket that landed
@@ -89,6 +195,13 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 	if err != nil {
 		return res, webErr(err)
 	}
+	// A ticket with no file here, or an old one, is judged as the page shows it
+	// and written on its ref.
+	if err := w.unseen(t); err != nil {
+		return res, webErr(err)
+	}
+	t = w.s.Newest(t)
+	onRef := t.ReadOnly || t.BehindRef
 	res.ID = t.ID
 	// Before anything is judged by the lane the ticket is in now; move.Move
 	// asks again inside the write.
@@ -107,6 +220,9 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 		res.Unchanged = true
 		return res, nil
 	}
+	if onRef && in.Version == "" {
+		return res, unread(t)
+	}
 
 	// Work a person sends back out of their own lane leaves with the reason, as
 	// in the terminal board; no override reaches it, since the gate does not
@@ -123,11 +239,18 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 		note = lane.SendBackNote(target.ID, t.Status, noteText)
 	}
 
-	// The outcome is the output of the lane that produces it, as in the command.
-	if err := guardOutcome(t, env.Lanes, map[string]string{
-		ticket.FieldOutcomeWhat: what, ticket.FieldOutcomeWhy: why, ticket.FieldOutcomeResolves: resolves,
-	}); err != nil {
-		return res, fmt.Errorf("%w: %w", err, web.ErrConflict)
+	// Asked inside the write, of the ticket that is written.
+	check := func(t *ticket.Ticket) error {
+		if err := edit.CheckVersion(t, in.Version); err != nil {
+			return err
+		}
+		// The outcome is the output of the lane that produces it, as in the command.
+		if err := guardOutcome(t, env.Lanes, map[string]string{
+			ticket.FieldOutcomeWhat: what, ticket.FieldOutcomeWhy: why, ticket.FieldOutcomeResolves: resolves,
+		}); err != nil {
+			return fmt.Errorf("%w: %w", err, web.ErrConflict)
+		}
+		return nil
 	}
 
 	// What the person typed is written before the gate runs and a refused move
@@ -136,9 +259,8 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 
 	req := move.Request{
 		To: target.ID, From: in.From, Actor: w.s.Actor, ActorAliases: coreidentity.Aliases(w.root),
-		Force: in.Force, Question: question, Reason: reason, Note: note, Answers: in.Answers, Shown: in.Shown,
+		Check: check, Force: in.Force, Question: question, Reason: reason, Note: note, Answers: in.Answers, Shown: in.Shown,
 		Stage:  stage,
-		Reload: func() (gate.Env, error) { return w.moveGateEnv(t) },
 		Folder: coreidentity.LogbookFolder(w.s.Actor, time.Now()),
 		Prepare: func(tk *ticket.Ticket) error {
 			_, err := w.s.StampCommits(tk, env.DeriveCommits)
@@ -155,6 +277,16 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 		req.Interactive = true
 	} else {
 		req.ByPerson, req.ClaimOnPull = true, true
+	}
+	if onRef {
+		// Deciding takes nobody's ticket over, and what was judged above holds
+		// for one lane only.
+		req.ClaimOnPull, req.From = false, t.Status
+		req.Write = func(id string, change func(*ticket.Ticket) error) (*ticket.Ticket, error) {
+			tk, _, err := edit.Write(w.s, w.y, id, "", "moved", "press again", change)
+			return tk, err
+		}
+		env = w.inOwnTree(env)
 	}
 
 	r, err := move.Move(w.s, env, t.ID, req)
@@ -243,6 +375,7 @@ func (w *webSource) MoveMany(ids []string, in web.MoveInput, from, shown map[str
 		if err = e; err != nil {
 			return
 		}
+		in.Version = "" // one version cannot speak for several tickets
 		for _, id := range tickets {
 			res := web.MoveResult{ID: id}
 			var moveErr error

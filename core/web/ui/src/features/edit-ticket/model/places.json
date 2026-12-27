@@ -1,7 +1,7 @@
 {
-  "board": ["fields", "items", "add-item", "note", "tags", "milestones", "epics", "claim", "follow-up", "reject", "archive", "delete", "move"],
-  "ref": ["milestones", "epics", "follow-up", "reject"],
-  "behind": ["milestones", "epics", "follow-up"],
+  "board": ["fields", "assignee", "items", "add-item", "note", "tags", "milestones", "epics", "claim", "follow-up", "reject", "archive", "delete", "move"],
+  "ref": ["assignee", "note", "milestones", "epics", "follow-up", "reject", "move"],
+  "behind": ["assignee", "note", "milestones", "epics", "follow-up", "reject", "move"],
   "logbook": ["milestones", "epics", "follow-up", "restore"],
   "archive": ["milestones", "epics", "follow-up", "restore"],
   "unknown-lane": ["note", "milestones", "epics", "claim", "follow-up", "reject", "archive", "delete"]

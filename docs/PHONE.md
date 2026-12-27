@@ -36,7 +36,14 @@ Two boards in one git repository show the same tickets, epics and counts, as
 ## Use it
 
 - Through the proxy every repository jaira knows is reachable to read, the board
-  page and its settings included; writing stays refused.
+  page and its settings included; writing stays refused, but for what a
+  registered phone signs.
+- **Change an assignee:** open the ticket under **Board**, tap **Unlock with Face
+  ID to change it**, type the name and press **Save**. `jaira web` writes it
+  itself, no cockpit needed, also on a ticket that is only on its ref. It is the
+  one field of a ticket a phone changes. If the ticket got somebody else since you
+  opened it, nothing is written and the box shows who has it now. A board that is
+  a linked git worktree takes the change under its main checkout.
 - One Face ID opens every project, for 12 hours or until you press **Lock** in
   any of them; both end it in all.
 - The project stands in the address: a bookmark or a shared link opens the same
@@ -150,6 +157,9 @@ no worker changes.
   cockpit ask a model, reads the questions of your chats or answers one, or sees
   the Overview, its Summary and its last state included.
 - An answer is signed together with the question as you saw it, and counts once.
+- A change of an assignee is signed with the ticket, the new name and the name you
+  saw, for one project, and written once, also when a lost answer makes you press
+  again. `jaira web` takes no other kind of change from a phone.
 
 ## What does not
 

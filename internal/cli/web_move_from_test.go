@@ -203,5 +203,10 @@ func TestWebBulkMoveNamesElsewhereOnly(t *testing.T) {
 	old := hubOver(t, clone)
 	tk := old.load(h)
 	fileSays(t, tk.Path, "human", "2000-01-01T00:00:00Z")
-	check("file older than its ref", one(old, tk.ID, `"to":"todo","note":"long","from":{`+quote(tk.ID)+`:"human"}`), false, "jaira pull")
+	// A bulk move names no version, so it moves no such ticket (6WAKAA).
+	was, _ := os.ReadFile(tk.Path)
+	check("file older than its ref", one(old, tk.ID, `"to":"todo","note":"long","from":{`+quote(tk.ID)+`:"human"}`), false, "read it again")
+	if now, _ := os.ReadFile(tk.Path); string(now) != string(was) {
+		t.Errorf("the old file was written:\n%s", now)
+	}
 }

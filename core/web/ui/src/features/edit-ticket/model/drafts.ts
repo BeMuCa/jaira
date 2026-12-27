@@ -42,6 +42,8 @@ export interface Draft {
   error: string;
   // In a conflict: what the ticket holds now.
   theirs: string;
+  // For text that decides about the ticket: the version it was begun on.
+  version?: string;
 }
 
 // A browser's text box knows LF only; a CRLF file must not read as a change.
@@ -170,8 +172,9 @@ export function createDrafts(
     for (let tries = 1; ; tries++) {
       const cur = await server.read(d.repo, d.id);
       if (!live(d)) return;
-      if (cur['behind-ref']) throw new Error(behindRef(cur.handle));
       const slot = d.slot;
+      // The assignee is written on the ref, past the old file.
+      if (cur['behind-ref'] && !(slot.kind === 'field' && slot.name === 'assignee')) throw new Error(behindRef(cur.handle));
       const sent = d.text;
       let now: string;
       let w: (version: string) => Write;

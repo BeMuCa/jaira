@@ -126,7 +126,7 @@ proxy on the same machine can pass the page on to a phone:
 
 Everybody who reaches that proxy can read every repository this server serves,
 their settings and lane files included; every change that comes through it is
-refused.
+refused, but for what a registered phone signed.
 
 A phone may decide there as well, once 'jaira web phone add' registered it, for
 every repository: ok, fix or ticket on each note, a text, and Execute, as in the
@@ -135,7 +135,8 @@ code) once and stays open for 12 hours or until "Lock", in all repositories;
 every Execute is signed on the phone, for that ticket of that repository as it
 was shown and once only. An open cockpit in that repository checks the
 signature again, carries the decision out and answers on the page; without one
-the decision waits. Known limit: a program running as your user can still call
+the decision waits. Such a phone also changes the assignee of a ticket, under
+Board, without a cockpit. Known limit: a program running as your user can still call
 'jaira move --force'; the signature protects the page, not the machine.
 docs/PHONE.md walks through it.
 
