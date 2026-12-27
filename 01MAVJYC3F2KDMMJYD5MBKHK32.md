@@ -1,7 +1,7 @@
 ---
 id: 01MAVJYC3F2KDMMJYD5MBKHK32
 title: "Die Eingabezeile im Chat steht unter der Unterhaltung, nicht unter der Personenliste"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-27T23:08:09Z
+updated-at: 2026-12-27T23:08:13Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
@@ -26,6 +26,7 @@ outcome-what: "The composer and its status stand in the conversation's column be
 outcome-why: "The line one types in started under the people list, so it did not show who one writes to"
 outcome-resolves: each item has its test; the look is left for the person
 review-summary: "Critique by the worker: shape stands. One list of rows is laid out once per reload and per fold; the chat draws one left and one right column. No simpler shape found that keeps the selection on its entry when sections move."
+executed-by: opus-5-6
 ---
 
 # Die Eingabezeile im Chat steht unter der Unterhaltung, nicht unter der Personenliste
@@ -63,3 +64,4 @@ review-summary: "Critique by the worker: shape stands. One list of rows is laid 
 ## Progress
 - **2026-12-27 22:51 · Berk** — Berk 2026-12-27: eigene Nachrichten rechts, die des anderen links, ganz rechts Zeitstempel.
 - **2026-12-27 23:00 · Berk** — Decisions: status line above the line one types in, each the full width of the conversation column (sharing one line left a refusal unreadable at 60 columns). The leading '> ' of own messages goes: the side says it, and it looked like the composer. The time column goes away when fewer than 10 columns would be left for the text. A date of another year names the year. Long messages take four fifths of the width, so that the sides stay visible.
+- **2026-12-27 23:08 · Berk** — worked: critique on opus-5-6 (by jaira move)
