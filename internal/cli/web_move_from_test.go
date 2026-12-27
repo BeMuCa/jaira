@@ -203,5 +203,12 @@ func TestWebBulkMoveNamesElsewhereOnly(t *testing.T) {
 	old := hubOver(t, clone)
 	tk := old.load(h)
 	fileSays(t, tk.Path, "human", "2000-01-01T00:00:00Z")
-	check("file older than its ref", one(old, tk.ID, `"to":"todo","note":"long","from":{`+quote(tk.ID)+`:"human"}`), false, "jaira pull")
+	// It moves on its ref (6WAKAA), and the old file stays.
+	was, _ := os.ReadFile(tk.Path)
+	if got := one(old, tk.ID, `"to":"todo","note":"long","from":{`+quote(tk.ID)+`:"human"}`); got["moved"] != true {
+		t.Errorf("file older than its ref: %v", got)
+	}
+	if now, _ := os.ReadFile(tk.Path); string(now) != string(was) {
+		t.Errorf("the old file was written:\n%s", now)
+	}
 }

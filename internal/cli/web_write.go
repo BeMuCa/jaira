@@ -137,12 +137,26 @@ func (w *webSource) SetAssignee(id, assignee, was string) error {
 
 func (w *webSource) AddNote(id string, n web.NoteInput) error {
 	defer w.begin()()
-	_, err := edit.Note(w.s, id, n.Text, w.s.Actor, time.Now(), func(t *ticket.Ticket) error {
+	change, err := edit.NoteChange(n.Text, w.s.Actor, time.Now(), func(t *ticket.Ticket) error {
 		if err := move.CheckFrom(t, n.From); err != nil {
+			return err
+		}
+		if err := edit.CheckVersion(t, n.Version); err != nil {
 			return err
 		}
 		return move.Answered(t, n.Answers)
 	})
+	if err != nil {
+		return w.saved(webErr(err))
+	}
+	if n.Answers != "" {
+		if t, err := w.s.Load(id); err == nil {
+			if err := w.unseen(t); err != nil {
+				return w.saved(err)
+			}
+		}
+	}
+	_, _, err = edit.Write(w.s, w.y, id, "", "noted", "press again", change)
 	return w.saved(webErr(err))
 }
 

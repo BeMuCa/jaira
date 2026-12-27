@@ -102,7 +102,7 @@ func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *
 	landed := ""
 	reviewWritten := false
 	t, err := s.Mutate(id, func(t *ticket.Ticket) error {
-		if err := stale(t, ifVersion); err != nil {
+		if err := CheckVersion(t, ifVersion); err != nil {
 			return err
 		}
 		if body != nil {
@@ -253,9 +253,9 @@ func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *
 	return &SetResult{Ticket: t, Before: cur, Landed: landed}, nil
 }
 
-// stale refuses a write made against an older read of t: ifVersion is the
-// Version the caller read, empty for a caller that does not guard.
-func stale(t *ticket.Ticket, ifVersion string) error {
+// CheckVersion refuses a write made against another state of the ticket than
+// the one it is read in; an empty version is not checked.
+func CheckVersion(t *ticket.Ticket, ifVersion string) error {
 	if ifVersion == "" || ifVersion == t.Version() {
 		return nil
 	}

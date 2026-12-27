@@ -2,7 +2,6 @@
 // API takes, place by place; TestWebPlacesTableMatchesTheAPI writes every
 // cell of it against the server.
 import table from './places.json' with { type: 'json' };
-import { behindRef } from '../../../entities/ticket/model/behind.ts';
 import { placeOf, type FullTicket } from '../../../entities/ticket/model/full.ts';
 
 export type Where = keyof typeof table;
@@ -33,15 +32,17 @@ export const signsOff = (t: Waits) => t.panel.waiting === 'sign-off' && !!t.pane
 const over = (t: Waits) => t.panel.lanes.some((l) => l.id === t.status && l.kind === 'terminal');
 export const asks = (t: Waits) => t.panel.waiting !== 'sign-off' && !!t.question.trim() && takes(t, 'move') && !over(t);
 
-// Why the ticket cannot be edited here; '' where it can.
+const ON_REF = 'You can decide here (accept, give back, answer), add a note and set the assignee; everything else is read only.';
+
+// What cannot be edited here, and what still can; '' where all can.
 export function readOnly(t: Placed): string {
   switch (whereOf(t)) {
     case 'board':
       return '';
     case 'ref':
-      return `Read only but for the assignee: the ticket is on its ref, not on your disk. 'jaira pull ${t.handle}' brings it here.`;
+      return `The ticket is on its ref, not on your disk. ${ON_REF}`;
     case 'behind':
-      return `Read only. ${behindRef(t.handle)}`;
+      return `The ticket file in this checkout is older than its ref; this shows the ref. ${ON_REF}`;
     case 'logbook':
       return 'Read only: filed away in the logbook. Restore brings it back to the board.';
     case 'archive':

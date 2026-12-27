@@ -1,0 +1,431 @@
+package cli
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/move"
+	"github.com/BeMuCa/jaira/core/settings"
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// A ticket that waits for a person is decided from the page wherever its file
+// lies: here, on its ref alone, or in a file older than the ref.
+type decidable struct {
+	t          *testing.T
+	ada, grace string
+	id, h      string
+	bare       string
+	// path is ada's old file, "" where she has none; old is what it held.
+	path string
+	old  []byte
+	b    *writeBoard
+}
+
+const asked = "which one?"
+
+// newDecidable is a ticket in lane ("signoff", "human" or any other), assigned
+// to assignee, that reaches ada at place: "ref", "behind" or "file". grace does
+// the work, so ada gets no file unless place says so.
+func newDecidable(t *testing.T, place, inLane, assignee string, commit bool) *decidable {
+	t.Helper()
+	ada, grace := twoBoards(t)
+	d := &decidable{t: t, ada: ada, grace: grace}
+	d.id = createTicket(t, ada, "Decide me", "--assignee", "grace")
+	d.h = ticket.Handle(d.id)
+	d.bare = strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin"))
+	first := gitOut(t, ada, "show", gitref.RefName(d.id)+":"+d.id+".md")
+	run := func(args ...string) {
+		if out, err := runAndSend(t, grace, args...); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+	t.Setenv("JAIRA_USER", "grace")
+	run("pull", d.id)
+	run("dod", d.id, "1", "--done", "--proof", "x")
+	args := []string{"move", d.id, "--to", inLane, "--force", "--what", "w", "--why", "y", "--resolves", "r"}
+	if inLane == "human" {
+		args = append(args, "--question", asked)
+	}
+	run(args...)
+	run("set", d.id, "assignee="+assignee)
+	t.Setenv("JAIRA_USER", "")
+	if commit {
+		gitRun(t, ada, "commit", "--quiet", "--allow-empty", "-m", "feat("+d.h+"): x")
+	}
+	if out, err := runCLI(t, ada, "fetch"); err != nil {
+		t.Fatalf("fetch: %v\n%s", err, out)
+	}
+	switch place {
+	case "behind":
+		d.path = filepath.Join(ada, ".jaira", "tickets", ticket.Filename(d.id, "Decide me"))
+		d.old = []byte(first + "\n")
+		if err := os.MkdirAll(filepath.Dir(d.path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		// A hand edit nobody sent: it has to survive the decision byte for byte.
+		d.old = []byte(strings.Replace(string(d.old), "\n# Decide me\n", "\n# Decide me\n\nmy hand edit\n", 1))
+		d.old = []byte(strings.Replace(string(d.old), "\ncreator:", "\nupdated-at: 2026-09-10T08:00:00Z\ncreator:", 1))
+		if i := strings.Index(string(d.old), "\nupdated-at:"); strings.Count(string(d.old), "\nupdated-at:") > 1 {
+			rest := string(d.old)[i+1:]
+			j := strings.Index(rest[1:], "\nupdated-at:") + 1
+			k := j + strings.Index(rest[j+1:], "\n") + 1
+			d.old = []byte(string(d.old)[:i+1] + rest[:j] + rest[k:])
+		}
+		if err := os.WriteFile(d.path, d.old, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	case "file":
+		if out, err := runAndSend(t, ada, "pull", d.id, "--steal"); err != nil {
+			t.Fatalf("pull: %v\n%s", err, out)
+		}
+	}
+	d.b = hubOver(t, ada)
+	return d
+}
+
+func (d *decidable) sha() string { return gitOut(d.t, d.bare, "rev-parse", gitref.RefName(d.id)) }
+
+func (d *decidable) shown() map[string]any { return d.b.want(200, "GET", "/"+d.id, ``) }
+
+// untouched says ada's checkout has the files it had, holding what they held.
+func (d *decidable) untouched() {
+	d.t.Helper()
+	files := ticketFiles(d.t, d.ada)
+	if d.path == "" {
+		if len(files) != 0 {
+			d.t.Errorf("files %v; a decision on a ref brings none", files)
+		}
+		return
+	}
+	if len(files) != 1 {
+		d.t.Errorf("files %v", files)
+	}
+	if now, _ := os.ReadFile(d.path); string(now) != string(d.old) {
+		d.t.Errorf("the old file was written:\n%s", now)
+	}
+}
+
+// decision is one press of the page: the path and body it sends.
+func (d *decidable) decision(name string) (path, body string) {
+	now := d.shown()
+	v := quote(now["version"].(string))
+	switch name {
+	case "accept":
+		return "/" + d.id + "/move", `{"to":"done","from":"signoff","shown":"","version":` + v + `}`
+	case "give back":
+		return "/" + d.id + "/move", `{"to":"in-progress","from":"signoff","shown":"","note":"still open","version":` + v + `}`
+	case "answer":
+		return "/" + d.id + "/move", `{"to":"in-progress","from":"human","note":"this one","answers":` + quote(asked) + `,"version":` + v + `}`
+	case "answer stays":
+		return "/" + d.id + "/notes", `{"text":"this one","from":"human","answers":` + quote(asked) + `,"version":` + v + `}`
+	}
+	panic(name)
+}
+
+var decisions = []struct{ name, from, to, note string }{
+	{"accept", "signoff", "done", ""},
+	{"give back", "signoff", "in-progress", "still open"},
+	{"answer", "human", "in-progress", "this one"},
+	{"answer stays", "human", "human", "this one"},
+}
+
+func TestWebDecidesATicketWithoutACurrentFile(t *testing.T) {
+	assignees := []string{"ada", "grace", ""}
+	n := 0
+	for _, place := range []string{"ref", "behind"} {
+		for _, c := range decisions {
+			assignee := assignees[n%len(assignees)]
+			n++
+			t.Run(fmt.Sprintf("%s/%s/assignee %q", place, c.name, assignee), func(t *testing.T) {
+				d := newDecidable(t, place, c.from, assignee, c.to == "done")
+				var moves []string
+				was := move.Moved
+				move.Moved = func(_ *ticket.Store, tk *ticket.Ticket, from string, _ *lane.Set) {
+					moves = append(moves, from+">"+tk.Status)
+				}
+				t.Cleanup(func() { move.Moved = was })
+				heard := hookLog(t)
+				before := d.sha()
+				path, body := d.decision(c.name)
+				d.b.want(200, "POST", path, body)
+				after := d.sha()
+				if after == before {
+					t.Fatal("the ref was not written")
+				}
+				got := d.shown()
+				if got["status"] != c.to || got["assignee"] != assignee || got["updated_by"] != "ada" {
+					t.Errorf("status %v, assignee %v, by %v", got["status"], got["assignee"], got["updated_by"])
+				}
+				if c.note != "" && strings.Count(got["body"].(string), c.note) != 1 {
+					t.Errorf("note %q in\n%s", c.note, got["body"])
+				}
+				if c.from == "human" && got["question"] != "" {
+					t.Errorf("question %q is still open", got["question"])
+				}
+				if c.name == "accept" && !strings.Contains(fmt.Sprint(got["commits"]), strings.TrimSpace(gitOut(t, d.ada, "rev-parse", "HEAD"))) {
+					t.Errorf("commits %v", got["commits"])
+				}
+				want := []string{c.from + ">" + c.to}
+				if c.from == c.to {
+					want = nil
+				}
+				if !slices.Equal(moves, want) {
+					t.Errorf("moves told: %v, want %v", moves, want)
+				}
+				hooked := ""
+				if c.from != c.to {
+					hooked = "move " + d.id + " " + c.to + "\n"
+				}
+				if got := heard(); got != hooked {
+					t.Errorf("hook log %q, want %q", got, hooked)
+				}
+				d.untouched()
+
+				// The same press again, its answer lost: nothing twice.
+				code, ans := d.b.call("POST", path, body)
+				if code != 409 || d.sha() != after || len(moves) != len(want) {
+					t.Errorf("pressed again: %d %v, ref moved %v, told %v", code, ans, d.sha() != after, moves)
+				}
+				if got := heard(); got != hooked {
+					t.Errorf("hook ran for a refused press: %q", got)
+				}
+				d.untouched()
+			})
+		}
+	}
+}
+
+// Whatever refuses or fails a decision leaves the ref and the file as they were
+// and says why.
+func TestWebDecisionThatCannotBeWrittenWritesNothing(t *testing.T) {
+	for _, place := range []string{"ref", "behind"} {
+		for _, c := range []struct {
+			name string
+			code int
+			says string
+			// meanwhile runs after the page read the ticket.
+			meanwhile func(d *decidable)
+		}{
+			{"gate", 409, "definition of done", nil},
+			{"written meanwhile", 409, "read it again", func(d *decidable) {
+				if out, err := runAndSend(d.t, d.grace, "note", d.id, "wait"); err != nil {
+					d.t.Fatalf("%v\n%s", err, out)
+				}
+			}},
+			{"push denied", 409, "you may only read here", func(d *decidable) { denyPushes(d.t, d.ada) }},
+			{"offline", 500, "nothing was written", func(d *decidable) { gitRun(d.t, d.ada, "remote", "set-url", "origin", d.bare+"-gone") }},
+			{"ref gone", 404, "no longer on the remote", func(d *decidable) { gitRun(d.t, d.bare, "update-ref", "-d", gitref.RefName(d.id)) }},
+			{"rejected", 409, "rejected", func(d *decidable) {
+				if out, err := runAndSend(d.t, d.grace, "reject", d.id, "--why", "no", "--force"); err != nil {
+					d.t.Fatalf("%v\n%s", err, out)
+				}
+				if out, err := runCLI(d.t, d.ada, "fetch"); err != nil {
+					d.t.Fatalf("%v\n%s", err, out)
+				}
+			}},
+		} {
+			t.Run(place+"/"+c.name, func(t *testing.T) {
+				d := newDecidable(t, place, "signoff", "grace", c.name != "gate")
+				path, body := d.decision("accept")
+				if c.meanwhile != nil {
+					c.meanwhile(d)
+				}
+				before := ""
+				if c.name != "ref gone" {
+					before = d.sha()
+				}
+				code, ans := d.b.call("POST", path, body)
+				said := fmt.Sprint(ans["error"], ans["refused"])
+				if c.name == "gate" {
+					// No commit names the ticket: the gate's own words.
+					c.says = "commit"
+				}
+				if code != c.code || !strings.Contains(said, c.says) {
+					t.Errorf("%d %s; want %d with %q", code, said, c.code, c.says)
+				}
+				if before != "" && d.sha() != before {
+					t.Error("the ref was written")
+				}
+				d.untouched()
+			})
+		}
+	}
+}
+
+// The commits of a ticket worked elsewhere are read in its own worktree; with
+// none, the refusal names the branch that holds them.
+func TestWebAcceptReadsTheTicketsOwnWorktree(t *testing.T) {
+	for _, place := range []string{"ref", "behind"} {
+		t.Run(place, func(t *testing.T) {
+			d := newDecidable(t, place, "signoff", "ada", false)
+			branch := "feat/" + strings.ToLower(d.h)
+			gitRun(t, d.ada, "commit", "--quiet", "--allow-empty", "-m", "base")
+			gitRun(t, d.ada, "branch", branch)
+			tree := filepath.Join(t.TempDir(), "own")
+			gitRun(t, d.ada, "worktree", "add", "--quiet", tree, branch)
+			gitRun(t, tree, "commit", "--quiet", "--allow-empty", "-m", "feat("+d.h+"): work")
+			sha := strings.TrimSpace(gitOut(t, tree, "rev-parse", "HEAD"))
+			gitRun(t, d.ada, "worktree", "remove", "--force", tree)
+
+			before := d.sha()
+			path, body := d.decision("accept")
+			ans := d.b.want(409, "POST", path, body)
+			if !strings.Contains(fmt.Sprint(ans["refused"]), branch) || d.sha() != before {
+				t.Errorf("without a worktree: %v", ans["refused"])
+			}
+			d.untouched()
+
+			gitRun(t, d.ada, "worktree", "add", "--quiet", tree, branch)
+			path, body = d.decision("accept")
+			d.b.want(200, "POST", path, body)
+			if got := d.shown(); got["status"] != "done" || !strings.Contains(fmt.Sprint(got["commits"]), sha) {
+				t.Errorf("status %v, commits %v, want %s", got["status"], got["commits"], sha)
+			}
+			d.untouched()
+		})
+	}
+}
+
+// A file whose write lost a race holds what the ref does not: a decision goes
+// past it. One with a write still queued that the ref has moved past decides
+// nothing and says so.
+func TestWebDecisionLeavesALostOrQueuedWriteAlone(t *testing.T) {
+	for _, place := range []string{"queued, move", "queued, answer", "lost race"} {
+		t.Run(place, func(t *testing.T) {
+			d := newDecidable(t, "file", "signoff", "ada", true)
+			d.path = ticketFiles(t, d.ada)[0]
+			run := func(dir string, args ...string) {
+				if out, err := runAndSend(t, dir, args...); err != nil {
+					t.Fatalf("%v: %v\n%s", args, err, out)
+				}
+			}
+			if strings.HasPrefix(place, "queued") {
+				// Offline, the write stays queued; another clone moves the
+				// ticket, and ada learns of it without sending.
+				gitRun(t, d.ada, "remote", "set-url", "origin", d.bare+"-gone")
+				run(d.ada, "note", d.id, "mine, unsent")
+				gitRun(t, d.ada, "remote", "set-url", "origin", d.bare)
+				run(d.grace, "pull", d.id, "--steal")
+				run(d.grace, "move", d.id, "--to", "human", "--question", asked, "--force")
+				ref := gitref.RefName(d.id)
+				gitRun(t, d.ada, "fetch", "--quiet", "origin", "+"+ref+":"+ref)
+			} else {
+				run(d.grace, "pull", d.id, "--steal")
+				run(d.grace, "move", d.id, "--to", "human", "--question", asked, "--force")
+				ref := gitref.RefName(d.id)
+				gitRun(t, d.ada, "fetch", "--quiet", "origin", "+"+ref+":"+ref)
+				// What the remote refused: the file's last write was not sent.
+				raw, _ := os.ReadFile(d.path)
+				if _, err := webSrc(t, d.ada).y.Box.Refuse(d.id, raw); err != nil {
+					t.Fatal(err)
+				}
+			}
+			d.old, _ = os.ReadFile(d.path)
+			before := d.sha()
+			if behind := d.shown()["behind-ref"] == true; behind != (place == "lost race") {
+				t.Fatalf("behind %v", behind)
+			}
+			if place == "lost race" {
+				d.b.want(200, "POST", "/"+d.id+"/notes", `{"text":"mine","from":"human"}`)
+				if d.sha() == before {
+					t.Error("the ref was not written")
+				}
+				d.untouched()
+				return
+			}
+			path, body := "/move", `{"to":"done","from":"signoff"}`
+			if place == "queued, answer" {
+				path, body = "/notes", `{"text":"mine","from":"signoff","answers":"which one?"}`
+			}
+			code, ans := d.b.call("POST", "/"+d.id+path, body)
+			if code != 409 || !strings.Contains(fmt.Sprint(ans["error"]), "not been sent") {
+				t.Errorf("%d %v", code, ans["error"])
+			}
+			// The refused request still sends what was queued, as every request
+			// does; nothing of the decision is in it, and the note is not lost.
+			flushRefs()
+			on := gitOut(t, d.bare, "show", gitref.RefName(d.id)+":"+d.id+".md")
+			now, _ := os.ReadFile(d.path)
+			if !strings.Contains(on, "\nstatus: human\n") || !strings.Contains(string(now)+on, "mine, unsent") {
+				t.Errorf("ref:\n%s\nfile:\n%s", on, now)
+			}
+		})
+	}
+}
+
+// The text of Give back and an answer comes out the same in a file and on a ref.
+func TestWebDecisionTextOnAFileAndOnARef(t *testing.T) {
+	long := strings.Repeat("sehr lang ", 4000)
+	for i, c := range []struct{ name, in string }{
+		{"empty", ""},
+		{"blank", " \n "},
+		{"CRLF", "one\r\ntwo"},
+		{"NUL", "a\x00b"},
+		{"umlauts and quotes", `Jürgen says "no": it's #1`},
+		{"several lines", "one\ntwo\n\nthree"},
+		{"very long", long},
+		{"forged heading", "x\n# Heading"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var codes []int
+			var notes []string
+			for _, place := range []string{"file", "ref"} {
+				d := newDecidable(t, place, "signoff", "ada", false)
+				before := d.sha()
+				code, _ := d.b.call("POST", "/"+d.id+"/move",
+					`{"to":"in-progress","from":"signoff","note":`+quote(c.in)+`}`)
+				flushRefs()
+				codes = append(codes, code)
+				body := d.shown()["body"].(string)
+				last := d.shown()["panel"].(map[string]any)["notes"]
+				list, _ := last.([]any)
+				text := ""
+				if len(list) > 0 {
+					text = fmt.Sprint(list[len(list)-1].(map[string]any)["text"])
+				}
+				notes = append(notes, text)
+				if code != 200 && (d.sha() != before || d.shown()["status"] != "signoff") {
+					t.Errorf("%s: refused, yet written:\n%s", place, body)
+				}
+			}
+			if codes[0] != codes[1] || notes[0] != notes[1] {
+				t.Errorf("case %d: file %d %.80q, ref %d %.80q", i, codes[0], notes[0], codes[1], notes[1])
+			}
+		})
+	}
+}
+
+// Outside a person's lane a colleague's ticket stays theirs to move.
+func TestWebMoveOfAColleaguesRefTicketIsStillRefused(t *testing.T) {
+	d := newDecidable(t, "ref", "in-progress", "grace", false)
+	before := d.sha()
+	ans := d.b.want(409, "POST", "/"+d.id+"/move", `{"to":"review","from":"in-progress"}`)
+	if !strings.Contains(fmt.Sprint(ans["refused"]), "not_owner") || d.sha() != before {
+		t.Errorf("%v", ans)
+	}
+	d.untouched()
+}
+
+// hookLog sets the user's hook to one that notes each move, and reads it.
+func hookLog(t *testing.T) func() string {
+	t.Helper()
+	log := filepath.Join(t.TempDir(), "hook.log")
+	script := filepath.Join(t.TempDir(), "hook.sh")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho \"$JAIRA_EVENT $JAIRA_TICKET $JAIRA_STATUS\" >> "+log+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := settings.Save(settings.Settings{Hook: script}); err != nil {
+		t.Fatal(err)
+	}
+	return func() string {
+		raw, _ := os.ReadFile(log)
+		return string(raw)
+	}
+}

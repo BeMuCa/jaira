@@ -377,11 +377,13 @@ func refWriteErr(h, doing, again string, err error) error {
 		return refuse(Invalid, "race", "%s changed on the remote while it was being %s; nothing was written — %s", h, doing, again)
 	case errors.Is(err, refsync.ErrUnsent):
 		return refuse(Invalid, "unsent", "%s: %v", h, err)
+	case errors.Is(err, refsync.ErrFileCurrent):
+		return refuse(Invalid, "race", "%s was brought up to date while it was being %s; nothing was written — %s", h, doing, again)
 	case errors.Is(err, ticket.ErrNotFound):
 		return refuse(NotFound, "not_found", "%s: no longer on the remote; nothing was written", h)
 	case errors.Is(err, gitref.ErrOffline), errors.Is(err, gitref.ErrNoRepo):
 		return refuse(Failed, "no_remote",
-			"%s lives only on its ref, and the ref could not be reached: %v\n  nothing was written; try again when the remote is reachable", h, err)
+			"%s can only be written on its ref here, and the ref could not be reached: %v\n  nothing was written; try again when the remote is reachable", h, err)
 	}
 	return err
 }

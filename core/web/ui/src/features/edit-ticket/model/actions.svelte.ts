@@ -1,7 +1,7 @@
 // The writes that decide about a ticket: accept, answer, give back, reject,
 // delete. Each names the lane the person was shown (from), and none goes while
 // typed text would be left behind.
-import type { FullTicket } from '@/entities/ticket';
+import { loadPanel, panel, type FullTicket } from '@/entities/ticket';
 import { say } from '@/shared/lib/toast.svelte';
 import { send, server } from '../api/write';
 import { keyOf, norm } from './drafts';
@@ -11,6 +11,22 @@ import { act, drafts, unqueuedOf } from './store.svelte';
 export const ANSWER = keyOf({ kind: 'new', name: 'answer' });
 const GIVE_BACK = keyOf({ kind: 'new', name: 'give-back' });
 const REJECT = keyOf({ kind: 'new', name: 'reject' });
+
+// A decision on a ticket with no current file here names the version the page
+// holds when the write goes, so a save queued ahead of it does not refuse it.
+function held(t: FullTicket) {
+  const now = panel.ticket?.id === t.id ? panel.ticket : t;
+  return now['on-ref-only'] || now['behind-ref'] ? { version: now.version } : {};
+}
+
+// A refused decision reads the ticket again: the next press is made on what the
+// page shows then.
+function decide(repo: string, id: string, path: '/move' | '/notes', body: object) {
+  return send(repo, id, 'POST', path, body).catch((e) => {
+    if ((e as { status?: number }).status === 409 && panel.repo === repo && panel.ticket?.id === id) void loadPanel(repo, panel.id);
+    throw e;
+  });
+}
 
 // Accept, File away and Archive: repo and id are the ones at the click.
 export const closing = (repo: string, id: string, name: string, path: string, body?: unknown) =>
@@ -29,7 +45,10 @@ const told = async (t: FullTicket, to: string, sent: Promise<boolean>) => {
 };
 
 export const accept = (repo: string, t: FullTicket) =>
-  told(t, t.panel.accept_to, closing(repo, t.id, 'accept', '/move', { to: t.panel.accept_to, from: t.status, shown: t.question }));
+  told(t, t.panel.accept_to, act(repo, t.id, 'accept', () => {
+    drafts.requireSaved(repo, t.id);
+    return decide(repo, t.id, '/move', { to: t.panel.accept_to, from: t.status, shown: t.question, ...held(t) });
+  }));
 
 // The answer is one write: the move carries the note and empties the question it
 // answers. A lane the ticket stays in moves nothing, so there the note is posted
@@ -39,11 +58,11 @@ export function sendAnswer(repo: string, t: FullTicket, to: string) {
   const sent = drafts.submit(repo, id, ANSWER, async (text) => {
     drafts.requireSaved(repo, id, ANSWER);
     const note = answerNote(text, question);
-    if (to !== from) return send(repo, id, 'POST', '/move', { to, from, note, answers: question });
+    if (to !== from) return decide(repo, id, '/move', { to, from, note, answers: question, ...held(t) });
     const cur = await server.read(repo, id);
     const last = cur.panel.notes.at(-1)?.text;
     if (cur.question !== question && last && norm(last).trim() === note) return cur;
-    return send(repo, id, 'POST', '/notes', { text: note, from, answers: question });
+    return decide(repo, id, '/notes', { text: note, from, answers: question, ...held(t) });
   });
   return to === from ? sent : told(t, to, sent);
 }
@@ -52,7 +71,7 @@ export function giveBack(repo: string, t: FullTicket, to: string, from: string, 
   const { id } = t;
   return told(t, to, drafts.submit(repo, id, GIVE_BACK, (note) => {
     drafts.requireSaved(repo, id, GIVE_BACK);
-    return send(repo, id, 'POST', '/move', { to, from, note, shown });
+    return decide(repo, id, '/move', { to, from, note, shown, ...held(t) });
   }));
 }
 

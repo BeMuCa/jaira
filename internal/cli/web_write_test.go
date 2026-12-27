@@ -329,12 +329,10 @@ func TestWebRefusesARefOnlyAndAStaleTicket(t *testing.T) {
 	id := createTicket(t, ada, "On the ref")
 	b := hubOver(t, ada)
 	b.want(409, "PATCH", "/"+id, `{"goal":"x"}`)
-	b.want(409, "POST", "/"+id+"/notes", `{"text":"x"}`)
 	b.want(409, "POST", "/"+id+"/archive", ``)
 
 	clone, h, _, _ := staleOnDisk(t)
 	s := hubOver(t, clone)
-	s.want(409, "POST", "/"+h+"/notes", `{"text":"lost"}`)
 	s.want(409, "PATCH", "/"+h, `{"goal":"lost"}`)
 }
 
@@ -1065,7 +1063,7 @@ func TestWebAssigneeThatCannotBeWrittenSaysSo(t *testing.T) {
 	}
 }
 
-// A file behind its ref and a ticket filed away take no assignee, and a phone
+// A file behind its ref takes an assignee on the ref, a ticket filed away none, and a phone
 // that was shown an alias matches the name stored.
 func TestWebAssigneeForAPhoneAndAFileThatCannotTakeOne(t *testing.T) {
 	ada, _ := twoBoards(t)
@@ -1104,7 +1102,7 @@ func TestWebAssigneeForAPhoneAndAFileThatCannotTakeOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hubOver(t, clone).want(409, "PATCH", "/"+h, `{"assignee":"ada"}`)
+	hubOver(t, clone).want(200, "PATCH", "/"+h, `{"assignee":"ada"}`)
 	if now, _ := os.ReadFile(path); string(now) != string(before) {
 		t.Errorf("a file behind its ref was written:\n%s", now)
 	}

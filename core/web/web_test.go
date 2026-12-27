@@ -450,6 +450,8 @@ func TestAllowHostReadsAndNeverWrites(t *testing.T) {
 		{"write, own origin", phone, "POST", "/api/epics/login/tickets", phone, []string{"Origin", "https://" + phone}, 403},
 		{"write, no origin", phone, "POST", "/api/epics/login/tickets", phone, nil, 403},
 		{"write, loopback origin", phone, "POST", "/api/epics/login/tickets", phone, []string{"Origin", "http://127.0.0.1:7420"}, 403},
+		{"a decision's move", phone, "POST", "/api/repos/r/tickets/B/move", phone, nil, 403},
+		{"a decision's note", phone, "POST", "/api/repos/r/tickets/B/notes", phone, nil, 403},
 		{"delete", phone, "DELETE", "/api/epics/login/tickets/B", phone, nil, 403},
 		{"patch", phone, "PATCH", "/api/epics/login", phone, nil, 403},
 		{"write through a proxy that rewrites Host", phone, "POST", "/api/epics/login/tickets", "127.0.0.1:7420", forwarded, 403},

@@ -327,7 +327,7 @@ test('a retry whose request fails as a whole keeps the field, its text, Retry an
 
 // A teammate wrote the ticket and this clone fetched: the file is older than
 // its ref. The note is nowhere but in the dialog.
-test('a retry on a file older than its ref keeps the note until the pull', async (t) => {
+test('a retry on a file older than its ref lands on the ref and leaves the file', async (t) => {
   const bare = join(root, 'origin.git');
   run('git', 'init', '-q', '--bare', bare);
   run('git', 'remote', 'add', 'origin', bare);
@@ -343,14 +343,13 @@ test('a retry on a file older than its ref keeps the note until the pull', async
   const note = dialog().getByLabel('What is still open');
   await note.fill('a long note');
   const current = readFileSync(file(id), 'utf8');
-  writeFileSync(file(id), current.replace(/^updated-at: .*$/m, 'updated-at: 2000-01-01T00:00:00Z'));
-  await button('Move it').click();
-  await dialog().getByText('jaira pull').waitFor();
-  assert.equal(await note.inputValue(), 'a long note');
-  jaira('pull', id);
+  const old = current.replace(/^updated-at: .*$/m, 'updated-at: 2000-01-01T00:00:00Z');
+  writeFileSync(file(id), old);
   await button('Move it').click();
   await onDisk(id, 'todo');
-  assert.match(readFileSync(file(id), 'utf8'), /a long note/);
+  await dialog().waitFor({ state: 'detached' });
+  assert.equal(readFileSync(file(id), 'utf8'), old);
+  assert.match(jaira('show', id), /a long note/);
 });
 
 test('in a bulk retry one ticket is rejected for its text while the other moves', async () => {
@@ -5520,3 +5519,99 @@ test('the assignee of a ticket on its ref is changed without a pull, and from ou
 });
 
 test('no page error in any of it', () => assert.deepEqual(errors, []));
+
+// A board with a remote and a server of its own, and tickets that have no
+// current file in the served checkout: the panel decides them on their ref.
+async function decidingBoard(t: TestContext) {
+  const bare = join(root, `decide-${++remotes}.git`);
+  run('git', 'init', '-q', '--bare', bare);
+  run('git', 'remote', 'add', 'origin', bare);
+  t.after(() => run('git', 'remote', 'remove', 'origin'));
+  const [own, at] = await serve();
+  t.after(() => own.kill());
+  // In signoff or asking in human; 'ref' takes the file away, 'behind' puts the
+  // one from before those moves back.
+  const lies = (place: 'ref' | 'behind', title: string, l: 'signoff' | 'human') => {
+    const { id } = JSON.parse(jaira('create', title, '--goal', 'g', '--context', 'c', '--dod', 'd', '--assignee', 'e2e', '--json'));
+    jaira('pull', id);
+    const path = file(id);
+    const before = readFileSync(path, 'utf8').replace(/^updated-at: .*\n/m, '').replace(/\n---\n/, '\nupdated-at: 2000-01-01T00:00:00Z\n---\n');
+    if (l === 'human') jaira('move', id, '--to', 'human', '--question', 'Blue or green?');
+    else {
+      jaira('dod', id, '1', '--done', '--proof', 'x');
+      writeFileSync(join(repo, id), 'x');
+      run('git', 'add', id);
+      run('git', 'commit', '-qm', `feat(${show(id).handle}): x`);
+      jaira('move', id, '--to', 'signoff', '--what', 'w', '--why', 'y', '--resolves', 'r', '--force');
+    }
+    if (place === 'ref') rmSync(path);
+    else writeFileSync(path, before);
+    // What the checkout holds of the ticket; a decision must not change it.
+    const held = () => readdirSync(join(repo, '.jaira', 'tickets')).filter((f) => f.startsWith(id)).map((f) => readFileSync(join(repo, '.jaira', 'tickets', f), 'utf8'));
+    const was = held();
+    return { id, untouched: () => assert.deepEqual(held(), was) };
+  };
+  const open = async (id: string) => {
+    await page.goto(at);
+    await page.reload();
+    await openPanel(id);
+    assert.equal(await panel().getByText('jaira pull').count(), 0);
+  };
+  return { bare, lies, open };
+}
+let remotes = 0;
+
+for (const place of ['ref', 'behind'] as const) {
+  test(`accept, give back and answer a ticket that lies ${place}`, async (t) => {
+    const b = await decidingBoard(t);
+    const accepted = b.lies(place, `accept ${place}`, 'signoff');
+    await b.open(accepted.id);
+    await signoffBox().getByRole('button', { name: 'Accept', exact: true }).click();
+    await onDisk(accepted.id, 'done');
+    accepted.untouched();
+
+    const given = b.lies(place, `give back ${place}`, 'signoff');
+    await b.open(given.id);
+    await signoffBox().getByRole('button', { name: 'Give back' }).click();
+    await asked('Give back').getByRole('textbox', { name: 'What is still open' }).fill(`edge of ${place}`);
+    await asked('Give back').getByRole('button', { name: 'Give back' }).click();
+    await onDisk(given.id, 'in-progress');
+    assert.match(jaira('show', given.id), new RegExp(`edge of ${place}`));
+    given.untouched();
+
+    const answered = b.lies(place, `answer ${place}`, 'human');
+    await b.open(answered.id);
+    await answerField().fill('green');
+    await answerButton().click();
+    await onDisk(answered.id, 'in-progress');
+    assert.equal(show(answered.id).question, '');
+    answered.untouched();
+  });
+}
+
+test('a decision on a ticket another clone wrote meanwhile keeps the text, and the next press lands', async (t) => {
+  const b = await decidingBoard(t);
+  const { id, untouched } = b.lies('ref', 'meanwhile', 'human');
+  await b.open(id);
+  await answerField().fill('my typed answer');
+
+  const other = join(root, `other-${remotes}`);
+  execFileSync('git', ['clone', '-q', b.bare, other], { env, stdio: 'ignore' });
+  const there = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { cwd: other, env, stdio: 'ignore' });
+  there('git', 'config', 'user.name', 'e2e');
+  there('git', 'config', 'user.email', 'e2e@example.invalid');
+  there(bin, 'init');
+  there(bin, 'fetch');
+  there(bin, 'pull', id);
+  there(bin, 'note', id, 'written elsewhere');
+
+  await answerButton().click();
+  await panel().getByRole('alert').filter({ hasText: 'read it again' }).waitFor();
+  assert.equal(await answerField().inputValue(), 'my typed answer');
+  assert.equal(show(id).status, 'human');
+  await tab('Notes');
+  await panel().getByText('written elsewhere').waitFor();
+  await answerButton().click();
+  await onDisk(id, 'in-progress');
+  untouched();
+});

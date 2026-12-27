@@ -9,20 +9,11 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-// Assign gives a ticket to name, or to nobody, wherever it lies: in its file,
-// or, pulled nowhere here, on its ref alone, which brings no file and sends at
-// once; onRef says which. was, when not nil, is who the caller was shown, and
+// Assign gives a ticket to name, or to nobody, wherever it lies (see Write);
+// onRef says that was on its ref alone. was, when not nil, is who the caller was shown, and
 // somebody else by now is refused; ifVersion is Patch's.
 func Assign(s *ticket.Store, y *refsync.Syncer, who *people.List, id, name string, was *string, ifVersion string) (t *ticket.Ticket, onRef bool, err error) {
-	// Every check is in here, because the ticket this runs on is the one that
-	// is written: what the caller read may be from before the last fetch.
-	change := func(t *ticket.Ticket) error {
-		if t.Rejected.Kind != "" {
-			return alreadyRejected(t)
-		}
-		if err := stale(t, ifVersion); err != nil {
-			return err
-		}
+	return Write(s, y, id, ifVersion, "assigned", "open it again", func(t *ticket.Ticket) error {
 		if _, err := Writable(s, t); err != nil {
 			return err
 		}
@@ -39,17 +30,5 @@ func Assign(s *ticket.Store, y *refsync.Syncer, who *people.List, id, name strin
 			return err
 		}
 		return setReady(t)
-	}
-	cur, err := s.Load(id)
-	if err != nil {
-		return nil, false, err
-	}
-	if !cur.ReadOnly {
-		t, err = s.Mutate(cur.ID, change)
-		return t, false, err
-	}
-	if t, err = y.Rewrite(cur.ID, change); err != nil {
-		return nil, true, refWriteErr(ticket.Handle(cur.ID), "assigned", "open it again", err)
-	}
-	return t, true, nil
+	})
 }

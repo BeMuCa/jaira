@@ -4,12 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/move"
@@ -45,6 +47,48 @@ func needsOf(vs gate.Violations) []string {
 func (w *webSource) moveGateEnv(t *ticket.Ticket) (gate.Env, error) {
 	env, _, _, err := edit.GateEnv(w.s, t.Board, coreidentity.People(w.root), prWaiter(w.s))
 	return env, err
+}
+
+// inOwnTree reads a ticket's commits and bug hunt in the worktree it was worked
+// in, with its ticket file there: the served checkout does not reach the branch
+// of a ticket worked elsewhere. Without such a worktree env's answer stands.
+func (w *webSource) inOwnTree(env gate.Env) gate.Env {
+	trees := worktrees(w.s.Root)
+	at := func(t *ticket.Ticket) (*gitrepo.Repo, *ticket.Ticket) {
+		dir := ticketsTree(trees, ticket.Handle(t.ID))
+		if dir == "" {
+			return &gitrepo.Repo{Dir: w.s.WorkTree()}, t
+		}
+		own := *t
+		own.Path = ""
+		if m, _ := filepath.Glob(filepath.Join(dir, ticket.DirName, ticket.TicketsSubdir, t.ID+"*.md")); len(m) > 0 {
+			own.Path = m[0]
+		}
+		return &gitrepo.Repo{Dir: dir}, &own
+	}
+	env.DeriveCommits = func(t *ticket.Ticket) []string {
+		repo, own := at(t)
+		shas, err := repo.CommitsForTicket(own.Path, own.ID)
+		if err != nil {
+			return nil
+		}
+		return shas
+	}
+	env.Hunt = func(t *ticket.Ticket) gate.HuntReport {
+		repo, own := at(t)
+		return gate.HuntReport(repo.HuntCheck(own))
+	}
+	return env
+}
+
+// unseen refuses a decision on a file whose queued write the ref has moved
+// past: the page shows the file, and the person has not seen what the ref says.
+func (w *webSource) unseen(t *ticket.Ticket) error {
+	if t.ReadOnly || !w.y.Overtaken(t) {
+		return nil
+	}
+	return fmt.Errorf("%s: a write here has not been sent and the ticket changed on the remote since; nothing was written — run 'jaira fetch', then decide again: %w",
+		ticket.Handle(t.ID), web.ErrConflict)
 }
 
 // moveOne is 'jaira move' for one ticket, with w.mu held. A ticket that landed
@@ -89,6 +133,13 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 	if err != nil {
 		return res, webErr(err)
 	}
+	// A ticket with no file here, or an old one, is judged as the page shows it
+	// and written on its ref.
+	if err := w.unseen(t); err != nil {
+		return res, webErr(err)
+	}
+	t = w.s.Newest(t)
+	onRef := t.ReadOnly || t.BehindRef
 	res.ID = t.ID
 	// Before anything is judged by the lane the ticket is in now; move.Move
 	// asks again inside the write.
@@ -123,11 +174,18 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 		note = lane.SendBackNote(target.ID, t.Status, noteText)
 	}
 
-	// The outcome is the output of the lane that produces it, as in the command.
-	if err := guardOutcome(t, env.Lanes, map[string]string{
-		ticket.FieldOutcomeWhat: what, ticket.FieldOutcomeWhy: why, ticket.FieldOutcomeResolves: resolves,
-	}); err != nil {
-		return res, fmt.Errorf("%w: %w", err, web.ErrConflict)
+	// Asked inside the write, of the ticket that is written.
+	check := func(t *ticket.Ticket) error {
+		if err := edit.CheckVersion(t, in.Version); err != nil {
+			return err
+		}
+		// The outcome is the output of the lane that produces it, as in the command.
+		if err := guardOutcome(t, env.Lanes, map[string]string{
+			ticket.FieldOutcomeWhat: what, ticket.FieldOutcomeWhy: why, ticket.FieldOutcomeResolves: resolves,
+		}); err != nil {
+			return fmt.Errorf("%w: %w", err, web.ErrConflict)
+		}
+		return nil
 	}
 
 	// What the person typed is written before the gate runs and a refused move
@@ -136,7 +194,7 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 
 	req := move.Request{
 		To: target.ID, From: in.From, Actor: w.s.Actor, ActorAliases: coreidentity.Aliases(w.root),
-		Force: in.Force, Question: question, Reason: reason, Note: note, Answers: in.Answers, Shown: in.Shown,
+		Check: check, Force: in.Force, Question: question, Reason: reason, Note: note, Answers: in.Answers, Shown: in.Shown,
 		Stage:  stage,
 		Reload: func() (gate.Env, error) { return w.moveGateEnv(t) },
 		Folder: coreidentity.LogbookFolder(w.s.Actor, time.Now()),
@@ -155,6 +213,16 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 		req.Interactive = true
 	} else {
 		req.ByPerson, req.ClaimOnPull = true, true
+	}
+	if onRef {
+		// Deciding takes nobody's ticket over, and what was judged above holds
+		// for one lane only.
+		req.ClaimOnPull, req.From, req.Reload = false, t.Status, nil
+		req.Write = func(id string, change func(*ticket.Ticket) error) (*ticket.Ticket, error) {
+			tk, _, err := edit.Write(w.s, w.y, id, "", "moved", "press again", change)
+			return tk, err
+		}
+		env = w.inOwnTree(env)
 	}
 
 	r, err := move.Move(w.s, env, t.ID, req)
@@ -243,6 +311,7 @@ func (w *webSource) MoveMany(ids []string, in web.MoveInput, from, shown map[str
 		if err = e; err != nil {
 			return
 		}
+		in.Version = "" // one version cannot speak for several tickets
 		for _, id := range tickets {
 			res := web.MoveResult{ID: id}
 			var moveErr error

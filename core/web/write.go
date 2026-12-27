@@ -99,6 +99,10 @@ type MoveInput struct {
 	// Shown is the question the page showed, "" for none: the move empties no
 	// other. Left out by a page that does not say.
 	Shown *string `json:"shown"`
+	// Version is the ticket's version the page showed; another one by the time
+	// of the write is refused and nothing is written. Empty is not checked, and
+	// a bulk move takes none.
+	Version string `json:"version"`
 }
 
 // NoteInput is a progress note. From is MoveInput's. Answers is the question the
@@ -108,6 +112,8 @@ type NoteInput struct {
 	Text    string `json:"text"`
 	From    string `json:"from"`
 	Answers string `json:"answers"`
+	// Version is MoveInput's.
+	Version string `json:"version"`
 }
 
 // MoveRefusal is a move the board refused, as data a page can show: why, whether

@@ -1979,42 +1979,8 @@ func (s *Store) write(t *Ticket, fn func(*Ticket) error) (*Ticket, error) {
 	if err := s.CheckFresh(t); err != nil {
 		return nil, err
 	}
-	raw := t.doc.Bytes()
 	from := t.Status
-	before, _, _ := t.doc.Scalar(FieldAssignee)
-	if err := fn(t); err != nil {
-		return nil, err
-	}
-	// A change of assignee that wrote no handover fields ends the ones the last
-	// handover left: the note was for the previous assignee, and the branch and
-	// commit are where that assignee left the work. A fn that writes one keeps
-	// it: 'jaira take' (internal/cli/handover.go) writes branch and commit back,
-	// because the taker continues the work where it was left.
-	after, _, _ := t.doc.Scalar(FieldAssignee)
-	if after != before {
-		for _, f := range []string{FieldHandoverMessage, FieldHandoverBranch, FieldHandoverCommit} {
-			if t.doc.Written(f) {
-				continue
-			}
-			if err := t.doc.Remove(f); err != nil {
-				return nil, err
-			}
-		}
-	}
-	// A name newly put in the assignee is recorded with who put it there, so
-	// the receiver reads "from -> to" and not just "to".
-	if after != before && after != "" && s.Actor != "" {
-		if err := t.doc.SetScalar(FieldAssignedBy, s.Actor); err != nil {
-			return nil, err
-		}
-	}
-	if err := hideHome(raw, t.doc); err != nil {
-		return nil, err
-	}
-	if err := Touch(t.doc, time.Now()); err != nil {
-		return nil, err
-	}
-	if err := TouchBy(t.doc, s.Actor); err != nil {
+	if err := Amend(t, s.Actor, fn); err != nil {
 		return nil, err
 	}
 	if err := WriteAtomic(path, t.doc.Bytes()); err != nil {
@@ -2032,6 +1998,50 @@ func (s *Store) write(t *Ticket, fn func(*Ticket) error) (*Ticket, error) {
 		r.RecordLane(out, from)
 	}
 	return out, s.record(id, t.doc.Bytes())
+}
+
+// Amend runs fn on t's document and keeps what every write of a ticket keeps,
+// whether it lands in a file or on a ref (refsync.Syncer.Rewrite): a new
+// assignee ends the last handover and records actor as who set it, the home
+// directory is hidden, and updated-at and updated-by are stamped. It writes
+// nothing.
+func Amend(t *Ticket, actor string, fn func(*Ticket) error) error {
+	// Bytes is the document's own buffer until the first edit rebuilds it.
+	raw := bytes.Clone(t.doc.Bytes())
+	before, _, _ := t.doc.Scalar(FieldAssignee)
+	if err := fn(t); err != nil {
+		return err
+	}
+	// A change of assignee that wrote no handover fields ends the ones the last
+	// handover left: the note was for the previous assignee, and the branch and
+	// commit are where that assignee left the work. A fn that writes one keeps
+	// it: 'jaira take' (internal/cli/handover.go) writes branch and commit back,
+	// because the taker continues the work where it was left.
+	after, _, _ := t.doc.Scalar(FieldAssignee)
+	if after != before {
+		for _, f := range []string{FieldHandoverMessage, FieldHandoverBranch, FieldHandoverCommit} {
+			if t.doc.Written(f) {
+				continue
+			}
+			if err := t.doc.Remove(f); err != nil {
+				return err
+			}
+		}
+	}
+	// A name newly put in the assignee is recorded with who put it there, so
+	// the receiver reads "from -> to" and not just "to".
+	if after != before && after != "" && actor != "" {
+		if err := t.doc.SetScalar(FieldAssignedBy, actor); err != nil {
+			return err
+		}
+	}
+	if err := hideHome(raw, t.doc); err != nil {
+		return err
+	}
+	if err := Touch(t.doc, time.Now()); err != nil {
+		return err
+	}
+	return TouchBy(t.doc, actor)
 }
 
 // lock takes an advisory per-ticket lock. A lock file is used rather than flock

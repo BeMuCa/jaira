@@ -2700,9 +2700,12 @@ func (y *Syncer) Release(id string, force bool) (*Released, error) {
 	return out, nil
 }
 
-// Rewrite applies change to a ticket that lives only on its ref: what
-// ticket.Store's Mutate is for one with a file. It brings no file here, so a
-// field of a ticket nobody works can be changed without taking the ticket over.
+// Rewrite applies change to a ticket on its ref: what ticket.Store's Mutate is
+// for one with a current file. It takes a ticket with no file here, and one
+// whose file is older than its ref, which it leaves byte for byte as it is. It
+// brings no file here, so a ticket nobody works can be changed without taking
+// it over. A current file is refused (ErrFileCurrent), and so is a write still
+// queued here (ErrUnsent). The ticket returned says where it lies.
 //
 // Synchronous like Release and Reject, for their reason. Nothing is written
 // when change refuses or the push does: gitref.ErrRaceLost says somebody else
@@ -2714,14 +2717,23 @@ func (y *Syncer) Rewrite(id string, change func(*ticket.Ticket) error) (*ticket.
 	if err := y.Usable(); err != nil {
 		return nil, err
 	}
-	if _, ok := y.localPath(id); ok {
-		return nil, fmt.Errorf("refsync: %s has a file here; change it through the store", ticket.Handle(id))
-	}
 	if _, ok := y.Pending(id); ok {
 		return nil, fmt.Errorf("%w: send it first ('jaira fetch' sends what is queued)", ErrUnsent)
 	}
 	if err := y.fetch(); err != nil {
 		return nil, err
+	}
+	// Asked after the fetch: it may be what made the file old.
+	path, here := y.localPath(id)
+	if here {
+		file, err := ticket.LoadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		// No ref left is told by the read below, not as a current file.
+		if ref, content, sha := y.refTicket(id); ref != nil && !y.isStale(file, ref, content, sha) {
+			return nil, fmt.Errorf("%w: %s; change it through the store", ErrFileCurrent, ticket.Handle(id))
+		}
 	}
 	content, lease, err := y.Repo.Read(id)
 	if errors.Is(err, gitref.ErrNoRef) {
@@ -2738,13 +2750,7 @@ func (y *Syncer) Rewrite(id string, change func(*ticket.Ticket) error) (*ticket.
 	if err != nil {
 		return nil, err
 	}
-	if err := change(t); err != nil {
-		return nil, err
-	}
-	if err := ticket.Touch(d, time.Now()); err != nil {
-		return nil, err
-	}
-	if err := ticket.TouchBy(d, y.Actor); err != nil {
+	if err := ticket.Amend(t, y.Actor, change); err != nil {
 		return nil, err
 	}
 	if _, err := y.Repo.Write(id, d.Bytes(), lease); err != nil {
@@ -2757,8 +2763,17 @@ func (y *Syncer) Rewrite(id string, change func(*ticket.Ticket) error) (*ticket.
 		}
 		return nil, err
 	}
-	return ticket.Decode(d, "")
+	out, err := ticket.Decode(d, path)
+	if err != nil {
+		return nil, err
+	}
+	out.ReadOnly, out.BehindRef = !here, here
+	return out, nil
 }
+
+// ErrFileCurrent means Rewrite met a file that is not older than the ref: it
+// is written through the store.
+var ErrFileCurrent = errors.New("refsync: the ticket has a current file here")
 
 // ErrAlreadyRejected means the ref already carries a rejection.
 var ErrAlreadyRejected = errors.New("refsync: the ticket is already rejected")
@@ -2958,6 +2973,20 @@ func (y *Syncer) Ahead(files []*ticket.Ticket) map[string]*ticket.Ticket {
 		}
 	}
 	return out
+}
+
+// Overtaken reports a file with a write still queued whose ref somebody else
+// has moved past it. Ahead does not call that behind, so a screen shows the
+// file, and whoever decides there has not seen what the ref says.
+func (y *Syncer) Overtaken(file *ticket.Ticket) bool {
+	if y == nil || y.Usable() != nil {
+		return false
+	}
+	if _, pending := y.Pending(file.ID); !pending {
+		return false
+	}
+	ref, content, sha := y.refTicket(file.ID)
+	return y.isStale(file, ref, content, sha)
 }
 
 // decodeRefs reads the wanted refs in one git invocation and caches each

@@ -1,0 +1,6 @@
+- Decide in `jaira web` without `jaira pull`: Accept, Give back and answering now work on a ticket that is only on its ref, or whose file here is older than its ref; it is written to the ref and no file comes into your checkout.
+- Add notes on such a ticket in `jaira web`, and set the assignee on one whose file is older than its ref, without pulling it.
+- A decision on a ref never takes the ticket over: the assignee stays as it was, also when it is nobody.
+- A rule that files a lane after a move (a doorway or a capped lane) now passes over a ticket whose file is older than its ref, and no longer reports it as an error; pull it to have it filed.
+- Send `version` with `POST tickets/{id}/move` or `/notes` to have a ticket changed since you read it refused with 409, with nothing written.
+- ! Run `jaira fetch` before you move or answer a ticket in `jaira web` whose unsent write here was overtaken on the remote: the page now refuses that with 409 instead of writing on the file.
