@@ -1,7 +1,7 @@
 ---
 id: 01MATKVYTH23RSCH5EXJRNHVRK
 title: "Web board: each page's create button makes what the page shows: a ticket, an epic or a milestone"
-status: signoff
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,9 +19,14 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAFZQTMD13789QP1Z3PKKCQJ
-commits: []
+commits:
+  - b337e13eaf31cf09e29c91ff1dfa2f7cfb97c267
+  - 041a33ff780c8bc992b79342ab78aaa4d092ff92
+  - 368106d26fd4fba056c58d86500f0add781dc671
+  - c8ebfa6554b12aac3c1ca16443e80fb4291a416e
+  - 1b507ce0d3a58a5904222da64eac5c985b57edfa
 created-at: 2026-12-27T02:04:27Z
-updated-at: 2026-12-27T06:34:08Z
+updated-at: 2026-12-27T13:37:56Z
 updated-by: Kinan
 claimed-by: DZQ75T-1476651
 claimed-at: 2026-12-27T06:26:04Z
@@ -180,3 +185,4 @@ given-back: 0 before round 2
 - **2026-12-27 06:25 · Kinan** — testing: note: edge: the milestone dialog has Create left of Cancel and 'Create' as label; the ticket and epic dialogs have Cancel first. Older dialog, kept by plan.
 - **2026-12-27 06:34 · Kinan** — review: done at 368106d26
 - **2026-12-27 06:34 · Kinan** — review: ran at 368106d26: go vet and go test core/web, core/shipped, core/release, core/milestone, internal/wintrap, the shipped-version test of core/role, internal/cli (Web, Roadmap, Milestone); npm test 525/525; 11 e2e tests of the create forms in Chromium; a fresh build equals the committed dist; steps 1 to 5 of the check walked in a browser. Not run: full e2e, Firefox, step 6 (neither adb reverse nor an SSH forward was tried).
+- **2026-12-27 13:37 · Kinan** — Kinan accepted this on 2026-12-27 in the session. Criterion 17 (real phone keyboard) was not checked by anybody and stays open on purpose.
