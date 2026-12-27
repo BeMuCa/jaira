@@ -1947,8 +1947,68 @@ func TestNoEditOfNamesMakesAKeyCount(t *testing.T) {
 	if good, _ := k.keysOf(line("hopper", []string{"grace", "new"}, grace), false); len(good) != 1 {
 		t.Error("her own key does not count after a rename and one more alias")
 	}
-	if good, _ := k.keysOf(line("new", nil, grace), false); len(good) != 1 {
-		t.Error("her own key does not count under the name she got")
+	if good, _ := k.keysOf(line("new", nil, grace), false); len(good) != 0 {
+		t.Error("her key counts for a name that was only an alias of hers")
+	}
+}
+
+// A name gets no key unsaid because it stood on somebody's line: on a line of its
+// own the key waits, and as the new name of the line it is told.
+func TestANameTakesNoKeyUnsaid(t *testing.T) {
+	for name, listed := range map[string]bool{"bob on the list without a key": true, "bob not on the list": false} {
+		t.Run(name, func(t *testing.T) {
+			_, _, grace := pair(t)
+			m, err := ensureMachine(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			mallory := people.Person{Name: "mallory", Keys: []string{m.key().Word}}
+			alias, renamed := mallory, mallory
+			alias.Aliases = []string{"bob"}
+			renamed.Name, renamed.Aliases = "bob", []string{"mallory"}
+			bob := people.Person{Name: "bob", Keys: mallory.Keys}
+			read := func(ps ...people.Person) *roster {
+				t.Helper()
+				r, err := grace.roster(&people.List{People: ps})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return r
+			}
+			told := func() int {
+				st, err := Load(grace.Dir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				n := 0
+				for _, e := range st.Entries {
+					if e.Kind == FirstKey && e.From == "bob" {
+						n++
+					}
+				}
+				return n
+			}
+			if listed {
+				read(mallory, people.Person{Name: "bob"})
+			} else {
+				read(mallory)
+			}
+			read(alias)
+			if good, fresh := read(mallory, bob).keys("bob"); len(good) != 0 || len(fresh) != 1 {
+				t.Errorf("on bob's own line %d keys count and %d wait, want 0 and 1", len(good), len(fresh))
+			}
+			if n := told(); n != 0 {
+				t.Errorf("a key that waits is told %d times as one that counts", n)
+			}
+			for range 2 {
+				if good, _ := read(renamed).keys("bob"); len(good) != 1 {
+					t.Errorf("after a rename %d keys count, want 1", len(good))
+				}
+			}
+			if n := told(); n != 1 {
+				t.Errorf("the rename is told %d times, want once", n)
+			}
+		})
 	}
 }
 

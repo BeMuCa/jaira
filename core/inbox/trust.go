@@ -21,7 +21,9 @@ import (
 const KnownKeysFile = "known-keys.json"
 
 // known is that record: for each name, the words of the keys that count for it,
-// none for a name that was on the people list without a key.
+// none for a name that was on the people list without a key. A word after beside is
+// of a key on whose line the name was only an alias: no other key counts for that
+// name unasked, and this one does not either once the name has its own line.
 // Whoever may push can edit the people list, so what a line says about who is who
 // proves nothing. A name keeps the keys it was first seen with, and gets another
 // only when a person confirms it or a key that counts has signed it.
@@ -38,6 +40,10 @@ type knownFile struct {
 	Names map[string][]string `json:"names"`
 	Mine  []string            `json:"mine"`
 }
+
+const beside = "beside:"
+
+func bare(word string) string { return strings.TrimPrefix(word, beside) }
 
 func lower(s string) string { return people.Fold(strings.TrimSpace(s)) }
 
@@ -64,14 +70,23 @@ func (k *known) confirm(name string, key Key) {
 	}
 }
 
-// accept makes a key that counts for p one of every name's. A name with hidden
-// characters gets none: it would count once it is the one jaira shows.
+// accept makes a key that counts for p one of the name's jaira shows, and has the
+// aliases stand beside it. A name with hidden characters gets neither.
 func (k *known) accept(p *people.Person, key Key) {
-	for _, n := range namesOf(p) {
-		if !hidden(n) {
+	for i, n := range namesOf(p) {
+		switch {
+		case hidden(n):
+		case i == 0:
 			k.confirm(n, key)
+		case !k.has(n, key):
+			k.keys[n] = append(k.keys[n], beside+key.Word)
 		}
 	}
+}
+
+// has says whether key is one of the name's, or the name stood beside it.
+func (k *known) has(name string, key Key) bool {
+	return slices.ContainsFunc(k.keys[name], func(w string) bool { return bare(w) == key.Word })
 }
 
 // hidden says whether a name has more in it than letters, digits, ASCII signs and
@@ -131,7 +146,7 @@ func (k *known) doubtful(p *people.Person, name string) bool {
 func (k *known) against(p *people.Person, key Key) []string {
 	var out []string
 	for _, n := range append([]string{p.Name}, p.Aliases...) {
-		if words := k.keys[lower(n)]; len(words) > 0 && !slices.Contains(words, key.Word) || k.doubtful(p, lower(n)) {
+		if len(k.keys[lower(n)]) > 0 && !k.has(lower(n), key) || k.doubtful(p, lower(n)) {
 			out = append(out, n)
 		}
 	}
@@ -220,7 +235,7 @@ func (k *known) addMine(key Key) {
 func (k *known) confirmOwn(p *people.Person, key Key) {
 	k.addMine(key)
 	for _, n := range namesOf(p) {
-		if !hidden(n) && !slices.ContainsFunc(k.keys[n], func(w string) bool { return !k.isOwn(w) }) {
+		if !hidden(n) && !slices.ContainsFunc(k.keys[n], func(w string) bool { return !k.isOwn(bare(w)) }) {
 			k.confirm(n, key)
 		}
 	}
@@ -290,12 +305,12 @@ func (b *Box) roster(l *people.List) (*roster, error) {
 		for i := range l.People {
 			p := &l.People[i]
 			mine := b.isMine(l, p.Name)
-			seen := slices.ContainsFunc(namesOf(p), func(n string) bool { return len(k.keys[n]) > 0 })
 			n := lower(p.Name)
-			_, listed := k.keys[n]
+			before, listed := k.keys[n]
+			one := firstKeys{name: p.Name, listed: listed, of: k.owner(p)}
 			good, fresh := k.keysOf(p, mine)
-			if !mine && !seen && len(good) > 0 {
-				met = append(met, firstKeys{p.Name, good, listed})
+			if one.keys = good; !mine && len(good) > 0 && !slices.ContainsFunc(before, func(w string) bool { return bare(w) == w }) {
+				met = append(met, one)
 			}
 			for _, name := range namesOf(p) {
 				if _, ok := k.keys[name]; !ok && !mine {
@@ -312,10 +327,20 @@ func (b *Box) roster(l *people.List) (*roster, error) {
 	return r, err
 }
 
+// owner is the first name on p's line that has a key of its own.
+func (k *known) owner(p *people.Person) string {
+	for _, n := range append([]string{p.Name}, p.Aliases...) {
+		if slices.ContainsFunc(k.keys[lower(n)], func(w string) bool { return bare(w) == w }) {
+			return n
+		}
+	}
+	return ""
+}
+
 // empty says whether the record knows nobody but this computer.
 func (k *known) empty() bool {
 	for _, words := range k.keys {
-		if len(words) == 0 || slices.ContainsFunc(words, func(w string) bool { return w != k.own }) {
+		if len(words) == 0 || slices.ContainsFunc(words, func(w string) bool { return bare(w) != k.own }) {
 			return false
 		}
 	}
@@ -323,11 +348,13 @@ func (k *known) empty() bool {
 }
 
 // firstKeys are the keys that count for a person because they are the first ones
-// seen. listed says the name was on the list before, without a key.
+// seen for the name. listed says the name was on the list before, without a key; of
+// is the other name on the line whose key it is, "" when nobody had it.
 type firstKeys struct {
 	name   string
 	keys   []Key
 	listed bool
+	of     string
 }
 
 func (f firstKeys) prints() string {
@@ -354,11 +381,14 @@ func firstKeyEntries(met []firstKeys, first bool, at time.Time) []Entry {
 	}
 	var out []Entry
 	for _, f := range met {
-		text := "%s is a new name on the people list, and its first key, %s, counts from now on. If you know a person of that name here already, this is somebody else: ask them another way before you write."
-		if f.listed {
-			text = "%s was on the people list without a key and has the first one now, %s, as everybody gets it who updates jaira. It counts from now on. Whoever may push can put one there, or a name that looks like another: to be sure, compare it with them another way."
+		text := fmt.Sprintf("%s is a new name on the people list, and its first key, %s, counts from now on. If you know a person of that name here already, this is somebody else: ask them another way before you write.", f.name, f.prints())
+		switch {
+		case f.of != "":
+			text = fmt.Sprintf("the people list now calls %s %s, and the key %s counts for that name from now on. Whoever may push can write that: if you know somebody else of that name, ask them another way before you write.", f.of, f.name, f.prints())
+		case f.listed:
+			text = fmt.Sprintf("%s was on the people list without a key and has the first one now, %s, as everybody gets it who updates jaira. It counts from now on. Whoever may push can put one there, or a name that looks like another: to be sure, compare it with them another way.", f.name, f.prints())
 		}
-		out = append(out, Entry{Key: "firstkey:" + lower(f.name) + ":" + f.prints(), Kind: FirstKey, From: f.name, At: at.UTC(), Text: fmt.Sprintf(text, f.name, f.prints())})
+		out = append(out, Entry{Key: "firstkey:" + lower(f.name) + ":" + f.prints(), Kind: FirstKey, From: f.name, At: at.UTC(), Text: text})
 	}
 	return out
 }
