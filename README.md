@@ -565,6 +565,13 @@ refs/jaira/tickets/<id>         one ref per ticket, its tree carries <id>.md
 refs/jaira/milestones/<ID>      one ref per milestone, its tree carries <name>-<ID>.md
 ```
 
+A ticket written here is on `refs/jaira-local/tickets/<id>` until the remote has
+taken it, and every worktree of the clone reads that first: a move made in one
+shows on the board of all of them at once, without a network. The send leases on
+the state the change was made on. If somebody else wrote the ticket meanwhile,
+changes to different fields are brought together; where both changed the same
+field or the text, the first one on the remote stands and yours is kept and named.
+
 Those refs belong to no branch. The default refspec does not fetch them, so a
 teammate who does not use jaira sees none of it, and they never show up as a
 branch or in a hosting provider's web UI. The tree carries the whole file

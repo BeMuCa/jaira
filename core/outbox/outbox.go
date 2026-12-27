@@ -112,6 +112,10 @@ type Entry struct {
 	// before it is pushed, and a delete is not pushed at all.
 	Contested bool `json:"contested,omitempty"`
 
+	// Filed is set on the write of a ticket that has been logged or archived:
+	// its file lands in a branch as it is, so anything else on the ref is told.
+	Filed bool `json:"filed,omitempty"`
+
 	QueuedAt  time.Time `json:"queued-at"`
 	UpdatedAt time.Time `json:"updated-at"`
 	By        string    `json:"by,omitempty"`
@@ -130,7 +134,41 @@ type Migration struct {
 func (e Entry) Age() time.Duration { return time.Since(e.QueuedAt) }
 
 // Box is the queue for one working tree.
-type Box struct{ Dir string }
+type Box struct {
+	Dir string
+	// Mark names the file that stands while something waits here, and what it
+	// says. It is how the other working trees of the clone find this box, so it is
+	// written with the entry and not when the command ends: a command can be
+	// killed in between. nil for a box nobody else has to find.
+	Mark func() (file, text string)
+}
+
+// NoteWaiting brings the mark in line with what waits. It holds the box's lock,
+// or it could take away the mark of an entry queued since it looked.
+func (b *Box) NoteWaiting(file, text string) {
+	unlock, err := b.lock()
+	if err != nil {
+		return
+	}
+	defer unlock()
+	entries, err := b.List()
+	if err != nil {
+		return
+	}
+	if len(entries) == 0 {
+		_ = os.Remove(file)
+		return
+	}
+	writeMark(file, text)
+}
+
+// writeMark is best effort: without the mark the write still goes out from its
+// own tree.
+func writeMark(file, text string) {
+	if os.MkdirAll(filepath.Dir(file), 0o755) == nil {
+		_ = ticket.WriteAtomic(file, []byte(text))
+	}
+}
 
 // At returns the box for a store's working tree.
 func At(s *ticket.Store) *Box { return &Box{Dir: filepath.Join(s.StateDir(), "outbox")} }
@@ -170,6 +208,11 @@ func (b *Box) Queue(id string, op Op, content []byte, lease, by string) error {
 	return b.queueKind(KindTicket, id, "", op, content, lease, by, nil)
 }
 
+// QueueFiled is Queue for the final state of a ticket that has been filed away.
+func (b *Box) QueueFiled(id string, content []byte, lease, by string) error {
+	return b.queue(Entry{ID: id, Kind: KindTicket, Op: OpWrite, Content: string(content), Lease: lease, By: by, Filed: true})
+}
+
 // QueueMilestone files a pending write of a milestone file, under the same
 // rules: whole content, the lease the remote last confirmed, superseding any
 // earlier unsent write of the same milestone.
@@ -204,40 +247,49 @@ func (b *Box) QueueMigration(key, file string, migrated []byte, from, by string)
 	return b.queueKind(KindMilestone, key, file, OpWrite, migrated, "", by, &Migration{File: file, Content: string(migrated), From: from})
 }
 
-// queueKind is what all of those are.
 func (b *Box) queueKind(kind Kind, key, file string, op Op, content []byte, lease, by string, mig *Migration) error {
-	if strings.TrimSpace(key) == "" {
+	return b.queue(Entry{ID: key, Kind: kind, File: file, Op: op, Content: string(content), Lease: lease, By: by, Migration: mig})
+}
+
+// queue is what all of those are.
+func (b *Box) queue(e Entry) error {
+	if strings.TrimSpace(e.ID) == "" {
 		return errors.New("outbox: no id")
 	}
-	ref := gitref.RefName(key)
-	switch kind {
+	switch e.Kind {
 	case KindMilestone:
-		ref = gitref.MilestoneRefName(key)
+		e.Ref = gitref.MilestoneRefName(e.ID)
 	case KindEpic:
-		ref = gitref.EpicRefName(key)
+		e.Ref = gitref.EpicRefName(e.ID)
 	case KindRoad:
-		ref = gitref.RoadRefName(key)
+		e.Ref = gitref.RoadRefName(e.ID)
+	default:
+		e.Ref = gitref.RefName(e.ID)
 	}
-	now := time.Now().UTC()
-	e := Entry{
-		ID: key, Op: op, Ref: ref, Kind: kind,
-		Lease: lease, Content: string(content), File: file,
-		QueuedAt: now, UpdatedAt: now, By: by, Migration: mig,
+	e.QueuedAt = time.Now().UTC()
+	e.UpdatedAt = e.QueuedAt
+	if b.Mark != nil {
+		b.Mark() // asks git the first time, which is not done under the lock
 	}
 	unlock, err := b.lock()
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	if old, ok := b.pendingKind(kind, key); ok {
+	if old, ok := b.pendingKind(e.Kind, e.ID); ok {
 		e.Lease = old.Lease
 		e.QueuedAt = old.QueuedAt
 		if e.Migration == nil && e.Lease == "" {
 			e.Migration = old.Migration
 		}
 	}
-	if kind == KindTicket && op == OpWrite {
-		if err := b.editTrackLocked(key, func(t *track) { t.hold(content) }); err != nil {
+	if e.Kind == KindTicket && (e.Op == OpWrite || b.track(e.ID).Lost != "") {
+		if err := b.editTrackLocked(e.ID, func(t *track) {
+			t.Lost = ""
+			if e.Op == OpWrite {
+				t.hold([]byte(e.Content))
+			}
+		}); err != nil {
 			return err
 		}
 	}
@@ -266,6 +318,9 @@ func (b *Box) writeEntry(e Entry) error {
 	data, err := json.MarshalIndent(e, "", "  ")
 	if err != nil {
 		return err
+	}
+	if b.Mark != nil {
+		writeMark(b.Mark()) // first: a mark without an entry harms nothing
 	}
 	if err := ticket.WriteAtomic(path, append(data, '\n')); err != nil {
 		return err
@@ -442,6 +497,33 @@ func (b *Box) settle(seen Entry, lease *string) error {
 	return b.writeEntry(now)
 }
 
+// SettleTold is Settle for an entry whose fate somebody has to be told. tell runs
+// under the lock, while the entry is still that one, so of two sends at once only
+// one tells it. When tell fails the entry stays. told is false when somebody else
+// has dealt with the entry, or a newer write replaced it. refused is kept for
+// those (Lost).
+func (b *Box) SettleTold(seen Entry, refused bool, tell func() error) (told bool, err error) {
+	unlock, err := b.lock()
+	if err != nil {
+		return false, err
+	}
+	defer unlock()
+	kind := seen.Kind.or(KindTicket)
+	now, ok := b.pendingKind(kind, seen.ID)
+	if !ok || !sameWrite(now, seen) {
+		return false, nil
+	}
+	if err := tell(); err != nil {
+		return false, err
+	}
+	if refused {
+		if err := b.editTrackLocked(seen.ID, func(t *track) { t.Lost = lostDigest(seen.Op, []byte(seen.Content)) }); err != nil {
+			return false, err
+		}
+	}
+	return true, b.dropKind(kind, seen.ID)
+}
+
 // Replace puts content, leased on lease, in place of the entry the caller read
 // as seen, while it is still that entry; it keeps when that was first queued.
 // Unlike Queue it takes the given lease, not the queued one. A write queued
@@ -467,7 +549,7 @@ func (b *Box) Replace(seen Entry, content []byte, lease, by string) error {
 // thing. When they were queued does not count: the same bytes queued again
 // are as sent as the first time.
 func sameWrite(a, b Entry) bool {
-	if a.Op != b.Op || a.Content != b.Content || a.File != b.File || a.Lease != b.Lease {
+	if a.Op != b.Op || a.Content != b.Content || a.File != b.File || a.Lease != b.Lease || a.Filed != b.Filed {
 		return false
 	}
 	if a.Migration == nil || b.Migration == nil {

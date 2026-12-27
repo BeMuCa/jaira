@@ -414,6 +414,16 @@ func lostLine(r refsync.Report, here *ticket.Store) (payload map[string]any, tex
 			fmt.Sprintf("jaira: %s: someone else wrote it first; your edit was merged into their version and goes out with the next send%s",
 				name, mergedClashes(r.Conflicts))
 	}
+	if r.Taken {
+		who := "somebody else wrote it as well"
+		if r.Winner != nil {
+			who = r.Winner.Beside()
+		}
+		return map[string]any{key: r.ID, "outcome": "filed", "winner": r.Winner, "root": r.Root, "kept": r.Kept},
+			// 'jaira show' would print the filed file, where this tree has it.
+			fmt.Sprintf("jaira: %s was sent, but the file you filed away lacks a change: %s\n  'git show %s:%s.md' prints what the remote has; the filed version is kept in %s",
+				ticket.Handle(r.ID), who, gitref.RefName(r.ID), r.ID, r.Kept)
+	}
 	line := "someone else wrote it first"
 	if r.Winner != nil {
 		line = r.Winner.Describe()

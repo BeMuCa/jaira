@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/outbox"
@@ -50,6 +51,43 @@ func twoTrees(t *testing.T) (main, wt side, id, remote string) {
 		t.Fatal(err)
 	}
 	return main, wt, id, remote
+}
+
+// elsewhere is a write ada makes on another machine: it is on the remote, and
+// this clone knows nothing of it. Like bob in these tests it changes the goal,
+// so the two cannot be merged.
+func elsewhere(t *testing.T, remote, id string) {
+	t.Helper()
+	elsewhereSets(t, remote, id, map[string]string{ticket.FieldGoal: "ada's", ticket.FieldContext: "ada's context"})
+}
+
+func elsewhereSets(t *testing.T, remote, id string, fields map[string]string) {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "elsewhere")
+	run(t, filepath.Dir(dir), "git", "clone", "--quiet", remote, dir)
+	repo := &gitref.Repo{Dir: dir, Remote: "origin", AuthorName: "ada"}
+	if err := repo.Fetch(); err != nil {
+		t.Fatal(err)
+	}
+	content, lease, err := repo.Read(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := ticket.ParseDoc(content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range fields {
+		if err := d.SetScalar(k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := errors.Join(ticket.Touch(d, time.Now()), ticket.TouchBy(d, "ada")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.Write(id, d.Bytes(), lease); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func setGoal(t *testing.T, s side, id, goal string) {
@@ -124,18 +162,13 @@ func TestAWriteOnTopOfThisTreesOwnWriteIsNotAConflict(t *testing.T) {
 	}
 }
 
-// Two trees write the ticket from the same state. The second is told once, by
+// Two machines write the ticket from the same state. The second is told once, by
 // name; repeating it before the other version is in the file is refused, and
 // after TakeRefused it lands on top of that version, not over it.
-func TestAConflictBetweenTwoTreesIsToldOnceAndRepeatingLosesNothing(t *testing.T) {
-	main, wt, id, remote := twoTrees(t)
+func TestAConflictWithAnotherMachineIsToldOnceAndRepeatingLosesNothing(t *testing.T) {
+	_, wt, id, remote := twoTrees(t)
 	setGoal(t, wt, id, "bob's")
-	if _, err := main.store.Mutate(id, func(tk *ticket.Ticket) error {
-		return tk.Doc().SetScalar(ticket.FieldContext, "ada's context")
-	}); err != nil {
-		t.Fatal(err)
-	}
-	flushSent(t, main)
+	elsewhere(t, remote, id)
 
 	got, err := wt.syncer.Flush()
 	if err != nil || len(got) != 1 {
@@ -232,16 +265,11 @@ func TestAnUnsentWriteGoesOutFromAnotherTree(t *testing.T) {
 
 // conflict makes bob's write in wt lose against one of ada's, several writes
 // deep, with the later stamp on bob's side.
-func conflict(t *testing.T, main, wt side, id string) refsync.Report {
+func conflict(t *testing.T, remote string, wt side, id string) refsync.Report {
 	t.Helper()
 	setGoal(t, wt, id, "bob's first")
 	setGoal(t, wt, id, "bob's second")
-	if _, err := main.store.Mutate(id, func(tk *ticket.Ticket) error {
-		return tk.Doc().SetScalar(ticket.FieldContext, "ada's context")
-	}); err != nil {
-		t.Fatal(err)
-	}
-	flushSent(t, main)
+	elsewhere(t, remote, id)
 	got, err := wt.syncer.Flush()
 	if err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
 		t.Fatalf("want one refusal, got %+v, %v", got, err)
@@ -256,8 +284,8 @@ func TestARefusedFileStaysRefusedWhateverIsDoneToItsBytes(t *testing.T) {
 		"CRLF":         func(b []byte) []byte { return []byte(strings.ReplaceAll(string(b), "\n", "\r\n")) },
 	} {
 		t.Run(name, func(t *testing.T) {
-			main, wt, id, _ := twoTrees(t)
-			conflict(t, main, wt, id)
+			_, wt, id, remote := twoTrees(t)
+			conflict(t, remote, wt, id)
 			f, err := wt.store.Load(id)
 			if err != nil {
 				t.Fatal(err)
@@ -313,13 +341,13 @@ func TestARefusedWriteOfARemovedTreeIsKept(t *testing.T) {
 	}
 	run(t, wt.dir, "git", "remote", "set-url", "origin", remote)
 	run(t, main.dir, "git", "worktree", "remove", "--force", wt.dir)
-	setGoal(t, main, id, "ada's")
+	elsewhere(t, remote, id)
 	got, _, err := main.syncer.FlushAll()
-	if err != nil || len(got) != 2 || got[1].Outcome != outbox.Rejected || !got[1].Gone {
-		t.Fatalf("want ada's sent and bob's refused, got %+v, %v", got, err)
+	if err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected || !got[0].Gone {
+		t.Fatalf("want bob's refused, got %+v, %v", got, err)
 	}
-	if kept, err := os.ReadFile(got[1].Kept); err != nil || !strings.Contains(string(kept), "bob's") {
-		t.Errorf("bob's version is not kept in %q: %v", got[1].Kept, err)
+	if kept, err := os.ReadFile(got[0].Kept); err != nil || !strings.Contains(string(kept), "bob's") {
+		t.Errorf("bob's version is not kept in %q: %v", got[0].Kept, err)
 	}
 }
 
@@ -375,8 +403,8 @@ func TestARefusedWriteDoesNotBringARemovedTicketBackUnasked(t *testing.T) {
 
 // A refused file whose stamp is missing cannot be compared by time.
 func TestARefusedFileWithoutAStampIsStillRefused(t *testing.T) {
-	main, wt, id, _ := twoTrees(t)
-	conflict(t, main, wt, id)
+	_, wt, id, remote := twoTrees(t)
+	conflict(t, remote, wt, id)
 	f, err := wt.store.Load(id)
 	if err != nil {
 		t.Fatal(err)
@@ -404,8 +432,8 @@ func TestARefusedFileWithoutAStampIsStillRefused(t *testing.T) {
 // The refusal ends with the file that lost: once the file holds the ref's
 // version, writes pass again, also several without a send between them.
 func TestARefusalEndsWhenTheFileIsCurrentAgain(t *testing.T) {
-	main, wt, id, _ := twoTrees(t)
-	conflict(t, main, wt, id)
+	_, wt, id, remote := twoTrees(t)
+	conflict(t, remote, wt, id)
 	f, err := wt.store.Load(id)
 	if err != nil {
 		t.Fatal(err)
@@ -424,8 +452,8 @@ func TestARefusalEndsWhenTheFileIsCurrentAgain(t *testing.T) {
 
 // One refused file nobody can read does not keep the others from theirs.
 func TestABrokenRefusedFileDoesNotStopTheOthers(t *testing.T) {
-	main, wt, id, _ := twoTrees(t)
-	conflict(t, main, wt, id)
+	_, wt, id, remote := twoTrees(t)
+	conflict(t, remote, wt, id)
 	broken := "01AAAAAAAAAAAAAAAAAAAAAAAA"
 	if err := os.WriteFile(filepath.Join(wt.store.TicketsDir(), broken+"-x.md"), []byte("<<<<<<< ours\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -449,31 +477,25 @@ func TestARefThatMovesDuringAWriteIsNotOverwritten(t *testing.T) {
 		"a fetch, with nothing queued": {},
 	} {
 		t.Run(name, func(t *testing.T) {
-			main, wt, id, remote := twoTrees(t)
-			adaWrites := func() {
-				t.Helper()
-				if _, err := main.store.Mutate(id, func(tk *ticket.Ticket) error {
-					return tk.Doc().SetScalar(ticket.FieldContext, "ada's context")
-				}); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if tc.movedBefore {
-				// Written before bob's, so that no stamp gives his file away as
-				// the older one, and sent after it.
-				adaWrites()
-			}
+			_, wt, id, remote := twoTrees(t)
 			if tc.waiting {
 				setGoal(t, wt, id, "bob's first")
 			}
 			if tc.movedBefore {
-				flushSent(t, main) // moves the ref both trees share
+				elsewhere(t, remote, id)
+				if err := wt.syncer.Repo.Fetch(); err != nil {
+					t.Fatal(err)
+				}
 			}
 			other := refsync.New(wt.store, "origin", "bob")
 			if _, err := wt.store.Mutate(id, func(tk *ticket.Ticket) error {
 				if !tc.movedBefore {
-					adaWrites()
-					flushSent(t, main)
+					elsewhere(t, remote, id)
+				}
+				if !tc.waiting {
+					if err := other.Repo.Fetch(); err != nil {
+						t.Fatal(err)
+					}
 				}
 				got, err := other.Flush()
 				if err != nil || (len(got) == 1) != tc.waiting {
@@ -498,10 +520,9 @@ func TestARefThatMovesDuringAWriteIsNotOverwritten(t *testing.T) {
 }
 
 // The ref holds an earlier write of this tree, so the entry is pushed a second
-// time, and that push is refused as well: by a teammate who wrote in between, or
-// by the server. Whatever the entry is, it stays queued, and the next send
-// judges it: sent once the server lets it, on file when the teammate won.
-func TestAnEntryRefusedAtItsSecondPushStaysQueued(t *testing.T) {
+// time, and that push is refused as well. By a teammate who wrote in between it is
+// on file; by the server it stays queued and goes out once the server lets it.
+func TestAnEntryRefusedAtItsSecondPushIsJudgedAgain(t *testing.T) {
 	for _, op := range []outbox.Op{outbox.OpWrite, outbox.OpDelete} {
 		for _, by := range []string{"a teammate", "the server"} {
 			t.Run(string(op)+" "+by, func(t *testing.T) {
@@ -543,10 +564,17 @@ func TestAnEntryRefusedAtItsSecondPushStaysQueued(t *testing.T) {
 					t.Fatal(err)
 				}
 				got, err := wt.syncer.Flush()
+				if by == "a teammate" {
+					// Judged at once: what the teammate put there is read again.
+					if err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected || len(wt.syncer.LostRaces()) != 1 {
+						t.Fatalf("want it refused and on file, got %+v, %v", got, err)
+					}
+					return
+				}
 				if err != nil || len(got) != 1 || got[0].Outcome != outbox.Failed {
 					t.Fatalf("want it reported as not sent, got %+v, %v", got, err)
 				}
-				if by == "the server" && !strings.Contains(got[0].Err.Error(), "hook declined") {
+				if !strings.Contains(got[0].Err.Error(), "hook declined") {
 					t.Errorf("the reason is not told: %v", got[0].Err)
 				}
 				if _, ok := wt.syncer.Pending(id); !ok {
@@ -556,16 +584,9 @@ func TestAnEntryRefusedAtItsSecondPushStaysQueued(t *testing.T) {
 				if err := os.Remove(hook); err != nil {
 					t.Fatal(err)
 				}
-				want, files := outbox.Sent, 0
-				if by == "a teammate" {
-					want, files = outbox.Rejected, 1
-				}
-				got, err = wt.syncer.Flush()
-				if err != nil || len(got) != 1 || got[0].Outcome != want {
-					t.Fatalf("want %s, got %+v, %v", want, got, err)
-				}
-				if n := len(wt.syncer.LostRaces()); n != files {
-					t.Errorf("%d on file, want %d", n, files)
+				flushSent(t, wt)
+				if n := len(wt.syncer.LostRaces()); n != 0 {
+					t.Errorf("%d on file, want none", n)
 				}
 			})
 		}

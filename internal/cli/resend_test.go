@@ -96,7 +96,7 @@ func TestAWriteTheRefDidNotTakeIsToldOnceAndResentFromAnotherWorktree(t *testing
 	ok("bob", wt, "note", h, "bob's note")
 	gitRun(t, main, "remote", "set-url", "origin", bare)
 	f := remoteTicketFile(t, bare, id)
-	secondWriter(t, bare, root, id, strings.Replace(f, "goal: g", "goal: grace's goal", 1))
+	secondWriter(t, bare, root, id, strings.Replace(f, "goal: g", "goal: grace's goal", 1)+"\ngrace's line\n")
 	ok("ada", main, "fetch", "--background")
 	_, stderr = ok("ada", main, "list")
 	// jaira names the resolved path; the temp dir is a symlink on macOS and a

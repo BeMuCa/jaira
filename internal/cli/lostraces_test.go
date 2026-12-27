@@ -73,12 +73,13 @@ func mustCLI(t *testing.T, dir string, args ...string) {
 	}
 }
 
-// graceWrites puts another version of the ticket on its ref.
+// graceWrites puts another version of the ticket on its ref. Its text is another
+// one as well, so a note made here cannot be merged with it.
 func graceWrites(t *testing.T) func(bare, id string) {
 	return func(bare, id string) {
 		t.Helper()
 		f := remoteTicketFile(t, bare, id)
-		secondWriter(t, bare, t.TempDir(), id, strings.Replace(f, "title: shared", "title: shared by grace", 1))
+		secondWriter(t, bare, t.TempDir(), id, strings.Replace(f, "title: shared", "title: shared by grace", 1)+"\ngrace's line\n")
 	}
 }
 
@@ -275,6 +276,9 @@ func TestAConflictMetByAnotherTicketsCommandIsTold(t *testing.T) {
 						other = tk.ID
 					}
 				}
+				// Created by an older jaira, which keeps it in the outbox alone:
+				// with a local ref, release sends this one ticket and no other.
+				gitRun(t, clone, "update-ref", "-d", gitref.LocalRoot+"tickets/"+other)
 				args = []string{"release", other}
 			}
 			got := stderrOf(t, func() {
@@ -498,5 +502,26 @@ func TestAFetchSurvivesAnotherWorktreeThatCannotSend(t *testing.T) {
 	}
 	if out, err := runCLI(t, wt, "fetch"); err == nil {
 		t.Errorf("the broken tree's own fetch says nothing:\n%s", out)
+	}
+}
+
+// A filed ticket the remote took is told in words of its own: nothing was refused
+// and nothing is to be repeated.
+func TestAFiledTicketThatWasSentIsToldAsSent(t *testing.T) {
+	id := "01MASY05X6P152ZGE0N8MHERA9"
+	payload, text := lostLine(refsync.Report{Taken: true, Kept: "kept.md", Winner: &refsync.Winner{UpdatedBy: "ada"},
+		Result: outbox.Result{ID: id, Kind: outbox.KindTicket, Op: outbox.OpWrite}}, nil)
+	if payload["outcome"] != "filed" {
+		t.Errorf("payload: %v", payload)
+	}
+	for _, want := range []string{"MHERA9 was sent", "ada wrote it as well", "git show refs/jaira/tickets/" + id + ":" + id + ".md", "kept.md"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %q in %q", want, text)
+		}
+	}
+	for _, not := range []string{"not sent", "repeat", "first"} {
+		if strings.Contains(text, not) {
+			t.Errorf("%q in %q", not, text)
+		}
 	}
 }

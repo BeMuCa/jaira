@@ -914,19 +914,13 @@ func (r *Repo) MilestoneHashes() (map[string]string, error) { return r.listHashe
 func (r *Repo) EpicHashes() (map[string]string, error) { return r.listHashes(EpicPrefix) }
 
 func (r *Repo) listHashes(prefix string) (map[string]string, error) {
-	out, err := r.value("for-each-ref", "--format=%(objectname) %(refname)", prefix)
+	refs, err := r.refs(prefix)
 	if err != nil {
 		return nil, err
 	}
 	hashes := map[string]string{}
-	for _, line := range strings.Split(out, "\n") {
-		hash, ref, ok := strings.Cut(strings.TrimSpace(line), " ")
-		if !ok {
-			continue
-		}
-		if name := strings.TrimPrefix(ref, prefix); name != ref && name != "" {
-			hashes[name] = hash
-		}
+	for _, ref := range refs {
+		hashes[strings.TrimPrefix(ref[1], prefix)] = ref[0]
 	}
 	return hashes, nil
 }
@@ -1222,6 +1216,7 @@ func (r *Repo) Fetch() error {
 	// would mean a board that shows a group nobody here has the file for, or
 	// a file naming tickets that have not arrived — either way a half-state
 	// somebody has to explain.
+	local := r.tidyLocal()
 	var errb string
 	var err error
 	// Two fetches in one clone, the board's and a command's, race for the same
@@ -1239,6 +1234,9 @@ func (r *Repo) Fetch() error {
 			return err
 		}
 		return classify(errb, err)
+	}
+	if local {
+		r.tidyLocal()
 	}
 	if r.Fetched != nil {
 		r.Fetched()

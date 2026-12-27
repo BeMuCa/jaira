@@ -79,6 +79,9 @@ func (m *Model) refMarks() {
 			m.unsent[e.ID] = true
 		}
 	}
+	for _, id := range m.refSync.Unsent() { // written in another working tree
+		m.unsent[id] = true
+	}
 	m.refused = refusedLine(m.refSync.LostRaces())
 }
 
@@ -87,7 +90,7 @@ func (m *Model) refMarks() {
 // file and never takes them off: a board nobody looks at has told nobody. A
 // 'jaira fetch' tells the rest and ends it.
 func refusedLine(lost []refsync.LostRace) string {
-	var who, kept []string
+	var who, kept, filed []string
 	for _, l := range lost {
 		if !l.Unsent() {
 			continue
@@ -96,7 +99,11 @@ func refusedLine(lost []refsync.LostRace) string {
 		if l.Kind == outbox.KindMilestone {
 			name, _, _ = milestone.FileIdentity(strings.TrimSuffix(l.File, ".md"))
 		}
-		if l.Winner != nil && l.Winner.UpdatedBy != "" {
+		if l.Taken {
+			if l.Winner != nil && l.Winner.UpdatedBy != "" {
+				name += " (" + l.Winner.UpdatedBy + ")"
+			}
+		} else if l.Winner != nil && l.Winner.UpdatedBy != "" {
 			name += " (" + l.Winner.UpdatedBy + " wrote it first)"
 		} else if l.Winner == nil && l.Kind == outbox.KindTicket {
 			name += " (taken off its ref)"
@@ -104,6 +111,8 @@ func refusedLine(lost []refsync.LostRace) string {
 		list := &who
 		if l.Op == outbox.OpDelete {
 			list = &kept // no file here a fetch could bring up
+		} else if l.Taken {
+			list = &filed
 		}
 		if !slices.Contains(*list, name) {
 			*list = append(*list, name)
@@ -115,6 +124,9 @@ func refusedLine(lost []refsync.LostRace) string {
 	}
 	if len(kept) > 0 {
 		parts = append(parts, "not deleted, 'jaira show' prints their version: "+strings.Join(kept, ", "))
+	}
+	if len(filed) > 0 {
+		parts = append(parts, "filed without somebody else's change, 'jaira fetch' says more: "+strings.Join(filed, ", "))
 	}
 	return strings.Join(parts, " · ")
 }
