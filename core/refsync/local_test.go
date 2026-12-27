@@ -761,7 +761,7 @@ func TestARefusalNamesTheOtherWriterThroughAMerge(t *testing.T) {
 	if err := os.WriteFile(path, d.Bytes(), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	blob := strings.TrimSpace(run(t, wt.dir, "git", "hash-object", "-w", path))
+	blob := strings.TrimSpace(run(t, wt.dir, "git", "hash-object", "-w", "--no-filters", path))
 	idx := t.TempDir() + "/index"
 	run(t, wt.dir, "env", "GIT_INDEX_FILE="+idx, "git", "read-tree", tree)
 	run(t, wt.dir, "env", "GIT_INDEX_FILE="+idx, "git", "update-index", "--cacheinfo", "100644,"+blob+","+id+".md")

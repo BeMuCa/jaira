@@ -279,6 +279,8 @@ func TestWinnerDescribeFallsBackToSomeoneElse(t *testing.T) {
 	}
 }
 
+// run returns stdout alone: git writes warnings to stderr even when it succeeds
+// (core.autocrlf on Windows does), and callers use the output as a value.
 func run(t *testing.T, dir, name string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command(name, args...)
@@ -287,9 +289,11 @@ func run(t *testing.T, dir, name string, args ...string) string {
 		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.test",
 		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.test",
 	)
-	out, err := cmd.CombinedOutput()
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("%s %s: %v\n%s", name, strings.Join(args, " "), err, out)
+		t.Fatalf("%s %s: %v\n%s%s", name, strings.Join(args, " "), err, out, stderr.String())
 	}
 	return string(out)
 }
