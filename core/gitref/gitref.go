@@ -30,6 +30,7 @@ import (
 	"fmt"
 	"maps"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -335,7 +336,7 @@ func (r *Repo) ReadMilestone(key string) (file string, content []byte, sha strin
 	}
 	file, ok := soleMarkdown(out)
 	if !ok {
-		return "", nil, "", fmt.Errorf("gitref: ref %s does not carry exactly one .md file", ref)
+		return "", nil, "", fmt.Errorf("gitref: ref %s does not carry exactly one .md file with a plain name", ref)
 	}
 	content, err = r.readEntry(ref, sha, file)
 	if err != nil {
@@ -352,11 +353,12 @@ type MilestoneOnRef struct {
 
 // ReadMilestones is ReadMilestone for every milestone ref there is, sorted by
 // key, in three git invocations however many there are. A ref that does not
-// carry exactly one .md file is left out.
-func (r *Repo) ReadMilestones() ([]MilestoneOnRef, error) {
+// carry exactly one .md file is left out; one whose file name plainFile
+// refuses is left out too, and its key comes back in refused.
+func (r *Repo) ReadMilestones() (out []MilestoneOnRef, refused []string, err error) {
 	hashes, err := r.listHashes(MilestonePrefix)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	keys := slices.Sorted(maps.Keys(hashes))
 	specs := make([]string, len(keys))
@@ -365,24 +367,36 @@ func (r *Repo) ReadMilestones() ([]MilestoneOnRef, error) {
 	}
 	trees, err := r.catFile(specs)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var out []MilestoneOnRef
 	var blobs []string
 	for i, key := range keys {
-		if file, blob, ok := soleEntry(trees[i], len(hashes[key])/2); ok {
-			out = append(out, MilestoneOnRef{Key: key, File: file, SHA: hashes[key]})
-			blobs = append(blobs, blob)
+		file, blob, ok := soleEntry(trees[i], len(hashes[key])/2)
+		if !ok {
+			continue
 		}
+		if !plainFile(file) {
+			refused = append(refused, key)
+			continue
+		}
+		out = append(out, MilestoneOnRef{Key: key, File: file, SHA: hashes[key]})
+		blobs = append(blobs, blob)
 	}
 	contents, err := r.catFile(blobs)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for i := range out {
 		out[i].Content = contents[i]
 	}
-	return slices.DeleteFunc(out, func(m MilestoneOnRef) bool { return m.Content == nil }), nil
+	return slices.DeleteFunc(out, func(m MilestoneOnRef) bool { return m.Content == nil }), refused, nil
+}
+
+// plainFile reports whether a file name a ref carries is only a name: no path
+// and no drive, by the rules of every platform, so that one ref means the same
+// file on all of them. Spaces and letters of any script are fine.
+func plainFile(name string) bool {
+	return filepath.IsLocal(name) && !strings.ContainsAny(name, `/\:`) && !strings.ContainsFunc(name, unicode.IsControl)
 }
 
 // soleEntry is soleMarkdown for a tree object as cat-file --batch prints it —
@@ -398,9 +412,9 @@ func soleEntry(tree []byte, hashLen int) (file, blob string, ok bool) {
 }
 
 // soleMarkdown reads the output of 'ls-tree -z --name-only' over a milestone
-// commit: the one .md file it carries. -z because without it git quotes a
-// name with a space or a non-ASCII letter, and a name somebody gave a file by
-// hand may have either.
+// commit: the one .md file it carries, under a plainFile name. -z because
+// without it git quotes a name with a space or a non-ASCII letter, and a name
+// somebody gave a file by hand may have either.
 func soleMarkdown(out string) (string, bool) {
 	var entries []string
 	for _, e := range strings.Split(out, "\x00") {
@@ -408,7 +422,7 @@ func soleMarkdown(out string) (string, bool) {
 			entries = append(entries, e)
 		}
 	}
-	if len(entries) != 1 || !strings.HasSuffix(entries[0], ".md") {
+	if len(entries) != 1 || !strings.HasSuffix(entries[0], ".md") || !plainFile(entries[0]) {
 		return "", false
 	}
 	return entries[0], true
@@ -427,7 +441,7 @@ func (r *Repo) ReadMilestoneFileAt(sha string) (string, []byte, error) {
 	}
 	file, ok := soleMarkdown(out)
 	if !ok {
-		return "", nil, fmt.Errorf("gitref: commit %s does not carry exactly one .md file", sha)
+		return "", nil, fmt.Errorf("gitref: commit %s does not carry exactly one .md file with a plain name", sha)
 	}
 	content, err := r.readEntry(sha, sha, file)
 	return file, content, err

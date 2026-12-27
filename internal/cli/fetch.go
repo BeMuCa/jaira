@@ -171,6 +171,7 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 					"milestones_renamed":   ms.Renamed,
 					"milestones_migrated":  strOrEmpty(ms.Moved),
 					"milestones_published": strOrEmpty(ms.Published),
+					"milestones_skipped":   strOrEmpty(ms.Skipped),
 					"milestones_conflicts": conflictsOrEmpty(ms.Conflicts),
 					"milestones_twins":     twinsJSON(twins),
 				})
@@ -180,6 +181,7 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 			printRenamedMilestones(cmd.OutOrStdout(), ms.Renamed)
 			printMigratedMilestones(cmd.OutOrStdout(), ms.Moved)
 			printPublishedMilestones(cmd.OutOrStdout(), ms.Published)
+			printSkippedMilestones(cmd.OutOrStdout(), ms.Skipped)
 			printMilestoneConflicts(cmd.OutOrStdout(), ms.Conflicts)
 			printTwins(twins)
 			printArrivals(cmd.OutOrStdout(), arrivals)
@@ -251,6 +253,15 @@ func printPublishedMilestones(w io.Writer, names []string) {
 		return
 	}
 	fmt.Fprintf(w, "\nMilestones that were on this disk only, now queued for the remote: %s\n", strings.Join(names, ", "))
+}
+
+// printSkippedMilestones says which milestones on the remote were not written
+// here, and why.
+func printSkippedMilestones(w io.Writer, skipped []string) {
+	if len(skipped) == 0 {
+		return
+	}
+	fmt.Fprintf(w, "\nMilestones skipped, nothing written or removed for them: %s\n", strings.Join(skipped, ", "))
 }
 
 // printMilestones says which milestone files this fetch put on disk. Named

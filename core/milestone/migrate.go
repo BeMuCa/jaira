@@ -8,8 +8,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-
-	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // MigrateContent is a milestone file as the ID format wants it: every
@@ -197,7 +195,7 @@ func Migrate(root string, rec Recorder) (Result, error) {
 			continue
 		}
 		migrated := MigrateContent(content)
-		if err := ticket.WriteAtomic(targetPath, migrated); err != nil {
+		if err := WriteFile(root, target, migrated); err != nil {
 			return res, err
 		}
 		_ = SaveBase(root, id, Base{Content: string(migrated), OldSHA: tip(base)})
@@ -271,7 +269,7 @@ func AdoptOld(root string, rec Recorder, id, name string, old []byte, tip string
 		_ = SaveBase(root, id, Base{Content: string(migrated), OldSHA: tip})
 		return false, conflicts, nil
 	}
-	if err := ticket.WriteAtomic(path, merged); err != nil {
+	if err := WriteFile(root, filepath.Base(path), merged); err != nil {
 		// Not written, so not merged: the base stays and the next run tries
 		// again.
 		return false, conflicts, err

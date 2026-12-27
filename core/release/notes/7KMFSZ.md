@@ -1,0 +1,3 @@
+- Rename a milestone file you made by hand if its name has a slash, a backslash, a colon or a control character in it: `jaira fetch` skips such a milestone and names it with the reason (`--json`: `milestones_skipped`). Spaces, umlauts and other scripts are fine.
+- ! Replace a symlink in `.jaira/` that leads out of it with the real file or directory: `jaira fetch`, the milestone commands and `jaira pull` stop there and say which path it is. A `.jaira` that is a symlink itself keeps working.
+- Expect a ticket ref whose file carries another ticket's id to be neither shown nor pulled.

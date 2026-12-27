@@ -187,6 +187,11 @@ func (m *Model) announceMilestones(f refsync.MilestonesFetched, merged []string)
 	if len(f.Published) > 0 {
 		parts = append(parts, "milestones queued for the remote for the first time: "+strings.Join(f.Published, ", "))
 	}
+	// Only when it changes: a fetch every few minutes finds the same ones.
+	if len(f.Skipped) > 0 && !slices.Equal(f.Skipped, m.skippedTold) {
+		parts = append(parts, "milestones skipped: "+strings.Join(f.Skipped, ", "))
+	}
+	m.skippedTold = f.Skipped
 	if len(f.Conflicts) > 0 {
 		parts = append(parts, fmt.Sprintf("%d milestone edit(s) of an older build clashed with yours, yours kept", len(f.Conflicts)))
 	}

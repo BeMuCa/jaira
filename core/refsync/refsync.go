@@ -108,6 +108,10 @@ type Syncer struct {
 	extraMu    sync.Mutex
 	extraCache map[string]extraEntry
 
+	// skipped is what the last IncomingMilestones passed over. It runs under
+	// the milestone lock.
+	skipped []string
+
 	// hadMu guards hadCache: whether the ref has carried a file's bytes
 	// before, keyed by ticket id and a digest of both sides. isStale asks it
 	// on every listing of a tied file, and the answer only changes when one
@@ -396,13 +400,25 @@ func (y *Syncer) MigrationBase(id string) (milestone.Base, bool) {
 // beside the one in the logbook of the tree that filed it — which is the tree
 // 'jaira restore' would then refuse, because the milestone is back on the
 // board.
+//
+// A ref whose file name is not a plain one, or whose file here is a link out
+// of .jaira, is passed over and named in y.skipped.
 func (y *Syncer) IncomingMilestones(root string) (wrote, filed []string, renamed map[string]string, conflicts []milestone.Conflict, err error) {
 	if y == nil || y.Usable() != nil {
 		return nil, nil, nil, nil, nil
 	}
-	onRefs, err := y.Repo.ReadMilestones()
+	// Before anything is removed: below a directory that is a link out of
+	// .jaira nothing is this board's.
+	if err := ticket.InBoard(root, milestone.Dir(root)); err != nil {
+		return nil, nil, nil, nil, err
+	}
+	onRefs, refused, err := y.Repo.ReadMilestones()
 	if err != nil {
 		return nil, nil, nil, nil, err
+	}
+	y.skipped = nil
+	for _, key := range refused {
+		y.skipped = append(y.skipped, key+" (its ref names no plain file)")
 	}
 	renamed = map[string]string{}
 	// ID keys first: an old name ref's edit is adopted into the ID file in the
@@ -445,6 +461,10 @@ func (y *Syncer) IncomingMilestones(root string) (wrote, filed []string, renamed
 			continue
 		}
 		path := filepath.Join(milestone.Dir(root), file)
+		if err := ticket.InBoard(root, path); err != nil {
+			y.skipped = append(y.skipped, fmt.Sprintf("%s (%v)", key, err))
+			continue
+		}
 		others, hadFile := otherFilesWithID(root, ref.ID, file)
 		// A file of the old format that lies beside the ID: the older build's
 		// edits in it are merged into the ID file once the ref is on disk, and
@@ -523,7 +543,7 @@ func (y *Syncer) IncomingMilestones(root string) (wrote, filed []string, renamed
 		if err := os.MkdirAll(milestone.Dir(root), 0o755); err != nil {
 			return wrote, filed, renamed, conflicts, err
 		}
-		if err := ticket.WriteAtomic(path, content); err != nil {
+		if err := milestone.WriteFile(root, file, content); err != nil {
 			return wrote, filed, renamed, conflicts, err
 		}
 		if err := removeOthers(true); err != nil {
@@ -596,7 +616,7 @@ func (y *Syncer) CatchUpMilestones(root string) error {
 				continue
 			}
 		}
-		if err := ticket.WriteAtomic(dst, content); err != nil {
+		if err := milestone.WriteFile(root, file, content); err != nil {
 			return err
 		}
 		if dst != path && !renamed {
@@ -631,6 +651,9 @@ type MilestonesFetched struct {
 	// Published names the milestones whose file was on this disk with no ref
 	// and no write waiting, and which this fetch queued for their ref.
 	Published []string
+	// Skipped says of each milestone that was passed over which and why: its
+	// ref carries no plain file name, or its file here is a link out of .jaira.
+	Skipped   []string
 	Renamed   map[string]string
 	Conflicts []milestone.Conflict
 }
@@ -651,6 +674,7 @@ func (y *Syncer) FetchMilestones(s *ticket.Store) (MilestonesFetched, error) {
 	defer unlock()
 	var out MilestonesFetched
 	out.Wrote, out.Filed, out.Renamed, out.Conflicts, err = y.IncomingMilestones(s.Root)
+	out.Skipped = y.skipped
 	if out.Renamed == nil {
 		out.Renamed = map[string]string{}
 	}
@@ -1124,7 +1148,7 @@ func (y *Syncer) mergeRefused(e outbox.Entry) (bool, []milestone.Conflict) {
 		return false, nil
 	}
 	dir := milestone.Dir(y.Store.Root)
-	if err := ticket.WriteAtomic(filepath.Join(dir, chosen), merged); err != nil {
+	if err := milestone.WriteFile(y.Store.Root, chosen, merged); err != nil {
 		return false, nil
 	}
 	for _, f := range []string{file, e.File} {
@@ -1979,15 +2003,26 @@ func (y *Syncer) refTicket(id string) (*ticket.Ticket, []byte) {
 	if err != nil {
 		return nil, nil
 	}
-	d, err := ticket.ParseDoc(content)
-	if err != nil {
-		return nil, nil
-	}
-	t, err := ticket.Decode(d, "")
-	if err != nil {
+	t := ticketOf(id, content)
+	if t == nil {
 		return nil, nil
 	}
 	return t, content
+}
+
+// ticketOf is the ticket the ref of id carries, nil when its content is none
+// or says it is another one. The id in the content goes on to name files, and
+// only the one in the ref's name has been through git's rules for names.
+func ticketOf(id string, content []byte) *ticket.Ticket {
+	d, err := ticket.ParseDoc(content)
+	if err != nil {
+		return nil
+	}
+	t, err := ticket.Decode(d, "")
+	if err != nil || !strings.EqualFold(t.ID, id) {
+		return nil
+	}
+	return t
 }
 
 // isStale is the one definition of "older than its ref": the ref was written
@@ -2197,6 +2232,9 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 		}
 	}
 	dst := filepath.Join(filepath.Dir(path), ticket.Filename(id, ref.Title))
+	if err := ticket.InBoard(y.Store.Root, dst); err != nil {
+		return nil, err
+	}
 	if err := ticket.WriteAtomic(dst, content); err != nil {
 		return nil, err
 	}
@@ -2262,6 +2300,15 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 	d, err := ticket.ParseDoc(content)
 	if err != nil {
 		return nil, fmt.Errorf("refsync: the ref for %s does not carry a ticket: %w", id, err)
+	}
+	if ticketOf(id, content) == nil {
+		return nil, fmt.Errorf("refsync: the ref for %s does not carry that ticket", id)
+	}
+	// Before the push: a ticket that cannot be written here is not taken.
+	title, _, _ := d.Scalar(ticket.FieldTitle)
+	path := filepath.Join(y.Store.TicketsDir(), ticket.Filename(id, title))
+	if err := ticket.InBoard(y.Store.Root, path); err != nil {
+		return nil, err
 	}
 	holder, _, _ := d.Scalar(ticket.FieldAssignee)
 	if strings.TrimSpace(holder) != "" && !y.isMe(holder) && !steal {
@@ -2329,8 +2376,6 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 	}
 	y.noteSeen(id, sha)
 
-	title, _, _ := d.Scalar(ticket.FieldTitle)
-	path := filepath.Join(y.Store.TicketsDir(), ticket.Filename(id, title))
 	if err := os.MkdirAll(y.Store.TicketsDir(), 0o755); err != nil {
 		return nil, err
 	}
@@ -2692,13 +2737,7 @@ func (y *Syncer) decodeRefs(wanted []string, hashes map[string]string) error {
 			delete(y.extraCache, id)
 			continue
 		}
-		var t *ticket.Ticket
-		if d, err := ticket.ParseDoc(content); err == nil { // a ref whose tree is not a ticket is not this tool's
-			if tk, err := ticket.Decode(d, ""); err == nil {
-				t = tk
-			}
-		}
-		y.extraCache[id] = extraEntry{hash: hashes[id], t: t, content: content}
+		y.extraCache[id] = extraEntry{hash: hashes[id], t: ticketOf(id, content), content: content}
 	}
 	return nil
 }
