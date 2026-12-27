@@ -1,7 +1,7 @@
 ---
 id: 01MAWFWVQENQXBCDJJXGPRM5B9
 title: "Eine Einstellung legt nebeneinanderliegende leere Lanes wieder zu einem Streifen zusammen, oben steht wie viele es sind"
-status: critique
+status: done
 ready: true
 creator: Sascha
 goal: "Wer will, sieht im TUI alle leeren Lanes, die nebeneinander liegen, als einen einzigen Streifen und liest oben sofort, wie viele Lanes darin stecken. Wer nichts einstellt, sieht das Board wie heute."
@@ -18,9 +18,13 @@ blocked-by: []
 related:
   - 01M8Q45B7M30BBNJ03TC8PCTY6
   - 01M8Q25SYR3VMVA095G5T6P2AV
-commits: []
+commits:
+  - e7bc29eece546110f010f2d3b4c71ddf691a21a6
+  - aadb43cf91135d12e7ca95340507a91575b4a53c
+  - a2ce358576db3af9f9dbe75c18161abc73e26d34
+  - f0c6810af97b7a24d1ddfebaf5f4e7a836e84395
 created-at: 2026-12-27T19:33:32Z
-updated-at: 2026-12-27T20:23:44Z
+updated-at: 2026-12-27T20:49:43Z
 assignee: Sascha
 assigned-by: Sascha
 updated-by: alex
@@ -28,31 +32,28 @@ outcome-what: "New setting fold-empty-lanes (settings.json, row 'Fold empty lane
 outcome-why: "Every empty lane costs its own 4-cell strip; Alex wants them foldable again, but only on request, since Berk removed the always-on version (8PCTY6)."
 outcome-resolves: "DoD 1-3 and 5 by the tests named in the proofs; item 4 is open for Alex: look at the board with the setting on in the own terminal. Checked: concurrency (settings.Update holds the lock), error path (broken settings.json is refused and named on the row), unusual input (unknown, double-width and unnamed lanes, 10+ lanes, 3-row board, narrow terminal), permissions (none touched)."
 executed-by: opus-5-6 medium
-review-summary: "A new per-person setting, fold-empty-lanes in ~/.jaira/settings.json, off by default, also a row 'Fold empty lanes' under S that enter switches and saves at once. With it on, the board groups neighbouring lanes without tickets into one box before it decides how many columns fit, so the box is never cut in half and the saved width goes to the lanes with tickets. The box shows x and the number of lanes on top, below it the lane names letter by letter with a blank row between two names, or one initial per lane when the height is short. The lane holding the cursor is never folded in, so the cursor stays visible; a single empty lane and the board without the setting are drawn by the same code as before. The setting is read on every reload, so a hand edit takes effect too. Full review, not a delta."
+review-summary: "Delta review from a2ce35857 (2 files, 15 lines); the rest was read whole by the review before. What ships: a setting 'fold-empty-lanes', off by default, also under S, draws empty lanes that stand next to each other as one narrow strip with their number (x3) on top and their names or initials below. New since the last review: each row of the strip is now measured together with its indent, so a lane name starting with a leftover emoji selector no longer makes the strip and the board one cell too wide, and a test holds that; the in-app help (?) names folding empty lanes in the S line. Both fix-now points are answered."
 round: 4
 back-from: review
 back-by: lane
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: internal/tui/view.go:608 - class: a character whose width changes once it stands behind the padding space; a lane name starting with a lone variation selector (U+FE0F, left over from a half-deleted emoji) makes the folded strip 5 cells wide instead of the budgeted 4, and the board row is 1 cell wider than the terminal at 30 of 180 widths (60..239), 0 with folding off; fix: measure or clip the padded row, not the character alone, and add the name to TestFoldedStripSaysHowManyAndWhich
-  note: edge: fix-now: internal/tui/view.go:1979 - class: a place that lists what S holds and was not updated; the in-app help (?) does not name folding empty lanes, while README.md and docs/COMMANDS.md do; fix: add it to that line
   note: limit: a cursor on an empty lane splits the strip around it, on purpose, so the cursor is never hidden
   note: limit: where even the initials do not fit the height, only the first ones are shown; the number on top still counts all lanes
   note: elsewhere: internal/tui/view.go:549 renderThinColumn clips to the full height instead of the height without its border, so a single empty lane with a long name is up to 2 rows taller than its neighbours on a low window (seen with 'Human Review' at body heights 3 to 14); there before this change
-test-verdict: "pass: round 2 at a2ce35857: internal/tui (3 parts), internal/wintrap and the shipped-version test green (RC=0); the hunt's class covered by TestFoldedStripSaysHowManyAndWhich over emoji+selector, joined emoji, flag, combining accent; round 1 at aadb43cf9: DoD 1-3 and 5 verified, built binary driven in a pty (setting off/on, S, z, click, empty filter, hand edit, broken settings.json refused and kept), 50 rounds of two parallel settings writes both landed. Open for the person: item 4. Whole suite: not run yet"
-hunt-verdict: "pass: bughunt done at a2ce35857, round 2: 1 change, an edge and no blocker (a lane name starting with an orphaned U+FE0F makes the strip 1 cell too wide), left as a note; round 1's finding fixed"
+test-verdict: "pass: round 4 at f0c6810af: internal/tui (3 parts), internal/wintrap and the shipped-version test green (RC=0); both fix-now notes closed, a lone selector is a case of TestFoldedStripSaysHowManyAndWhich, the help names folding; DoD 1-3 and 5 and the built binary checked in round 1. Open for the person: item 4. Whole suite: not run yet"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 4"
 claimed-by: NVV6MG-262865
 claimed-at: 2026-12-27T20:14:17Z
-review-verdict: "accept: DoD 1, 2, 3 and 5 are met by the code and its tests, no blocker; two small edges marked fix-now go back once. DoD 4 stays open for Alex. Ran green: ./internal/tui, ./core/settings, ./internal/wintrap and the named core/role test; the whole suite was not run (tests: affected)"
-review-round: 3
+review-verdict: "accept: DoD 1, 2, 3 and 5 are met, both fix-now points of the last review are closed, no new defect in the changed lines. DoD 4 stays open for Alex. Ran green: ./internal/tui, ./core/settings, ./internal/wintrap and the named core/role test, plus a width probe over 13 odd lane names at 60 widths (no overflow); the whole suite was not run (tests: affected)"
+review-round: 4
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/tui/view.go:608 - class: a character whose width changes once it stands behind the padding space; a lane name starting with a lone variation selector (U+FE0F, left over from a half-deleted emoji) makes the folded strip 5 cells wide instead of the budgeted 4, and the board row is 1 cell wider than the terminal at 30 of 180 widths (60..239), 0 with folding off; fix: measure or clip the padded row, not the character alone, and add the name to TestFoldedStripSaysHowManyAndWhich
-  note: edge: fix-now: internal/tui/view.go:1979 - class: a place that lists what S holds and was not updated; the in-app help (?) does not name folding empty lanes, while README.md and docs/COMMANDS.md do; fix: add it to that line
   note: limit: a cursor on an empty lane splits the strip around it, on purpose, so the cursor is never hidden
   note: limit: where even the initials do not fit the height, only the first ones are shown; the number on top still counts all lanes
   note: elsewhere: internal/tui/view.go:549 renderThinColumn clips to the full height instead of the height without its border, so a single empty lane with a long name is up to 2 rows taller than its neighbours on a low window (seen with 'Human Review' at body heights 3 to 14); there before this change
 review-check: "1. cd ~/projects/.worktrees/jaira-prm5b9 && go run ./cmd/jaira  2. look at the board: every empty lane is a thin strip of its own, as before  3. press S, go down to 'Fold empty lanes' and press enter: the row changes from off to on  4. press esc: empty lanes next to each other (at the time of this review Critique, Optimize, Testing) are one strip with their number on top, x3, and their names or initials below, no dashes between them (DoD 4: seen by a person, in your own terminal)  5. press the right arrow across the strip: the cursor goes on to the next lane with tickets and stays visible  6. press z: every lane is wide again; z once more folds them back"
 stop-after-fix: "true"
+given-back: 0 before round 4
 ---
 
 # Eine Einstellung legt nebeneinanderliegende leere Lanes wieder zu einem Streifen zusammen, oben steht wie viele es sind
@@ -65,7 +66,8 @@ stop-after-fix: "true"
   proof: internal/tui/view.go renderFoldedStrip; TestFoldedStripSaysHowManyAndWhich, TestSingleEmptyLaneLooksAsWithoutFolding
 - [x] z zeigt weiter alle Lanes in voller Breite, links/rechts, Verschieben, Maus und ein Filter ohne Treffer gehen mit zusammengelegtem Streifen; Test
   proof: TestZWidensFoldedLanes, TestArrowsAndMouseAcrossAFoldedStrip, TestMovingATicketIntoAFoldedLane, TestCursorLaneNeverFolds
-- [ ] seen by a person: Alex hat das Board mit eingeschalteter Einstellung im eigenen Terminal gesehen
+- [-] seen by a person: Alex hat das Board mit eingeschalteter Einstellung im eigenen Terminal gesehen
+  proof: nicht von einer Person angesehen; Alex hat die Abnahme am 2026-12-26 dem Teamlead uebertragen ('можешь все принять')
 - [x] core/release/notes/<ID>.md
   proof: core/release/notes/PRM5B9.md
 
@@ -106,3 +108,13 @@ stop-after-fix: "true"
 - **2026-12-27 20:21 · alex** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-27 20:21 · alex** — stop-after-fix set by the worker: the two fix-now notes are a few lines, no lock, no parser
 - **2026-12-27 20:23 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 20:23 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 20:24 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 20:25 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 20:25 · alex** — waiting: review (fresh agent) since 20:25
+- **2026-12-27 20:47 · alex** — review: done at f0c6810af
+- **2026-12-27 20:47 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-27 20:48 · alex** — needs you: PRM5B9 abnehmen, Board mit eingeschalteter Einstellung ansehen: https://claude.ai/artifact/NtFrt6y8GrWB4iaw4JV3xc
+- **2026-12-27 20:48 · alex** — report: setting fold-empty-lanes (settings.json and S, off by default) draws neighbouring empty lanes as one strip with x<n> and names or initials | signoff, context 219k of 1000k, cache warm while it works and 60 min after its last answer | open: DoD 4 (Alex looks at the board), branch not pushed, whole suite: not run yet
+- **2026-12-27 20:49 · alex** — decision (teamlead 2026-12-27): keine neue Hunt fuer f0c6810af: Einrueckung eines Zeichens im Streifen mit Test und ein Hilfetext, vom Teamlead gelesen. DoD 4: Alex 2026-12-27 'когда всё вольётся, сделай релиз 0.8.1'; angesagt war, dass Alex die Einstellung in 0.8.1 ansieht (Standard ist aus).
+- **2026-12-27 20:49 · alex** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
