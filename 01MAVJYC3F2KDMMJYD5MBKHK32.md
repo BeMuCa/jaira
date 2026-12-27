@@ -1,0 +1,44 @@
+---
+id: 01MAVJYC3F2KDMMJYD5MBKHK32
+title: "Die Eingabezeile im Chat steht unter der Unterhaltung, nicht unter der Personenliste"
+status: backlog
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Man sieht an der Stelle der Eingabezeile, dass man in diese Unterhaltung schreibt."
+context: |-
+  Heute beginnt die Zeile '> Text_' ganz links unter der Personenliste und geht ueber die ganze Breite (chatComposer in internal/tui/inbox.go).
+  Wunsch von Berk am 27.12.2026 mit Bildschirmfoto: sie soll dort anfangen, wo die Unterhaltung anfaengt. Im Foto ist zwischen Personen und Unterhaltung ein senkrechter Strich eingezeichnet, der die Spalten markiert.
+  JAS3WT (eigener Entwurf je Person) aendert dieselbe Zeile; am besten zusammen bauen.
+definition-of-done: Eingabezeile und ihre Statusmeldung beginnen in der Spalte der Unterhaltung und nutzen nur deren Breite; langer Text zeigt sein Ende; Test
+tags:
+  - tui
+blocked-by: []
+related: []
+follows: 01MASMA07SK7MJ3G0NR74PGXHM
+commits: []
+created-at: 2026-12-27T11:07:32Z
+updated-at: 2026-12-27T11:07:32Z
+---
+
+# Die Eingabezeile im Chat steht unter der Unterhaltung, nicht unter der Personenliste
+
+## Definition of Done
+
+- [ ] Eingabezeile und ihre Statusmeldung beginnen in der Spalte der Unterhaltung und nutzen nur deren Breite; langer Text zeigt sein Ende; Test
+- [ ] Eine senkrechte Linie trennt Personenliste und Unterhaltung ueber die ganze Hoehe; Test
+- [ ] Bei schmalem Fenster laeuft nichts aus dem Rahmen; Test
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+- [ ] seen by a person: Eingabe im Chat ansehen
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
