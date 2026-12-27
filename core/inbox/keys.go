@@ -24,7 +24,7 @@ import (
 
 // MachineKeyFile holds this computer's secret message keys, in jaira's per-user
 // directory.
-const MachineKeyFile = "message-key"
+const MachineKeyFile = PrivateDir + "/message-key"
 
 const (
 	keyWord     = people.KeyPrefix + "v1."
@@ -103,7 +103,10 @@ type machineFile struct {
 // loadMachine reads this computer's keys. fs.ErrNotExist means it has none yet.
 // A file others may read is closed to them again.
 func loadMachine(home string) (*machine, error) {
-	path := filepath.Join(home, MachineKeyFile)
+	path, err := private(home, MachineKeyFile)
+	if err != nil {
+		return nil, err
+	}
 	raw, err := ticket.ReadAtomic(path)
 	if err != nil {
 		return nil, err
@@ -139,7 +142,7 @@ func ensureMachine(home string) (*machine, error) {
 	if !errors.Is(err, fs.ErrNotExist) {
 		return m, err
 	}
-	if err := os.MkdirAll(home, 0o755); err != nil {
+	if err := makePrivate(home); err != nil {
 		return nil, err
 	}
 	unlock, err := ticket.LockFile(filepath.Join(home, MachineKeyFile+".lock"))

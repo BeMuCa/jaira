@@ -105,7 +105,9 @@ func (b *Box) Send(m Mail) (Sent, error) {
 		return done, err
 	}
 	to, from := Slug(m.To), Slug(m.From)
-	for range sendAttempts {
+	var lost error
+	moved, last := false, ""
+	for i := range sendAttempts {
 		if err := b.Repo.Fetch(); err != nil {
 			return done, err
 		}
@@ -161,6 +163,7 @@ func (b *Box) Send(m Mail) (Sent, error) {
 			return done, fmt.Errorf("%w in the inbox of %s (%d); they go once they are acknowledged, or after 28 days", ErrFull, m.To, len(lines))
 		}
 		done.Key = e.key(to, from)
+		moved, last = moved || i > 0 && lease != last, lease
 		commit, err := b.Repo.WriteInbox(to, from, joinLines(append(lines, line)), lease)
 		// A commit with the error means the push landed and only the local copy
 		// of the ref failed to move: the message is on the remote.
@@ -174,6 +177,10 @@ func (b *Box) Send(m Mail) (Sent, error) {
 		if !errors.Is(err, gitref.ErrRaceLost) {
 			return done, err
 		}
+		lost = err
+	}
+	if !moved {
+		return done, gitref.Refused(lost)
 	}
 	return done, fmt.Errorf("%w — run it again", ErrBusy)
 }

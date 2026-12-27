@@ -1,6 +1,6 @@
 - > New: jaira msg is encrypted and signed, so only the two of you read it
 - + Write to a teammate with `jaira msg` or in Comms: the text is encrypted for their computers and yours, and signed; others with this repository see who writes to whom and when, but not the text.
-- + Search your messages with `jaira messages <word>`, narrow with `--with <person>`; this computer keeps every message sent and received in `~/.jaira/messages.jsonl`, and only `--rm <key>` deletes one.
+- + Search your messages with `jaira messages <word>`, narrow with `--with <person>`; this computer keeps every message sent and received in `~/.jaira/private/messages.jsonl`, and only `--rm <key>` deletes one.
 - + Say what a message wants with `--kind question|answer|info|request`, what it is about with `--about <id|branch>` and its language with `--lang`; without them jaira reads them off the text and the branch you have checked out.
 - ! Update jaira on every computer of everybody on this board, then open the board once on each: jaira 0.7.2 and 0.7.3 still send `jaira msg` as plain text that anyone with this repository can read, and show an encrypted message only as a note to update.
 - Read a message a teammate sent with 0.7.2 or 0.7.3 with `jaira messages`: it is marked as not proven, because anybody could have written it. Ask them before you act on it. This computer keeps at most 4 MB of such messages; the inbox says when one was not kept and how to read it.

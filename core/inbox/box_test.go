@@ -1951,3 +1951,61 @@ func TestNoEditOfNamesMakesAKeyCount(t *testing.T) {
 		t.Error("her own key does not count under the name she got")
 	}
 }
+
+// The per-user directory may be the .jaira/ of a shared board, where "git add"
+// takes what nothing ignores: neither the key nor a message's text may go along.
+// What an earlier build kept beside it moves, and still works.
+func TestTheSecretsStayOutOfABoardInTheHomeDirectory(t *testing.T) {
+	b, ada, grace := pair(t)
+	send(t, ada, "grace", "between us")
+	receive(t, grace)
+	before, err := loadMachine(grace.Home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{MachineKeyFile, ArchiveFile} {
+		if err := os.Rename(filepath.Join(grace.Home, f), filepath.Join(grace.Home, filepath.Base(f))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.RemoveAll(filepath.Join(grace.Home, PrivateDir)); err != nil {
+		t.Fatal(err)
+	}
+	send(t, ada, "grace", "one more")
+	receive(t, grace)
+	if after, err := loadMachine(grace.Home); err != nil || after.key().Word != before.key().Word {
+		t.Errorf("the key changed: %v", err)
+	}
+	if h, err := History(grace.Home, grace.Repo.Board()); err != nil || len(h) != 2 {
+		t.Errorf("the copy has %d messages, %v, want both", len(h), err)
+	}
+
+	for _, dir := range []string{grace.Home, grace.Dir} {
+		b.git(b.root, "init", "--quiet", dir)
+		b.git(dir, "add", "-A")
+		cmd := exec.Command("git", "grep", "--cached", "-l", "-e", "AGE-SECRET-KEY", "-e", "between us", "-e", "one more")
+		cmd.Dir = dir
+		if out, _ := cmd.CombinedOutput(); len(out) > 0 {
+			t.Errorf("git takes along %s", out)
+		}
+	}
+}
+
+// A server that refuses the push for a reason of its own is no race: its reason is
+// told, and nobody is sent to try again.
+func TestAPushTheServerRefusesIsNoRace(t *testing.T) {
+	b, ada, _ := pair(t)
+	hook := "#!/bin/sh\necho no refs outside heads >&2\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(b.root, "board.git", "hooks", "pre-receive"), []byte(hook), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ada.Send(mailTo("grace", "hello"))
+	if !errors.Is(err, gitref.ErrRefused) || !strings.Contains(err.Error(), "no refs outside heads") {
+		t.Errorf("the send says %v", err)
+	}
+	zed := b.computer("zed", "zed")
+	fetch(t, zed)
+	if _, err := zed.PublishKey(); !errors.Is(err, gitref.ErrRefused) {
+		t.Errorf("the key says %v", err)
+	}
+}

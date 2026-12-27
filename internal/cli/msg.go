@@ -59,13 +59,13 @@ sent later, so the command fails and nothing is written.`,
 				return err
 			}
 			mail := inbox.Mail{Text: text, Ask: inbox.Ask(kind), Lang: lang}
-			who := args[0]
+			who, toAssignee := args[0], false
 			if t, err := s.Load(args[0]); err == nil {
 				if t.Assignee == "" {
 					return fail(ExitValidation, "no_assignee",
 						"%s has no assignee to write to; name a person instead", ticket.Handle(t.ID))
 				}
-				who, mail.About, mail.Ticket = t.Assignee, ticket.Handle(t.ID), t.ID
+				who, toAssignee, mail.About, mail.Ticket = t.Assignee, true, ticket.Handle(t.ID), t.ID
 			}
 			box := refs.Mail()
 			if box == nil {
@@ -94,7 +94,7 @@ sent later, so the command fails and nothing is written.`,
 				peopleCache = nil
 				mail.To = shownName(who)
 			}
-			if mail.Ticket == "" && peopleList().Find(mail.To) == nil {
+			if !toAssignee && peopleList().Find(mail.To) == nil {
 				// A misspelt name should be told so, not that it has no key.
 				active, err := activePeople(s, peopleList())
 				if err != nil {
@@ -178,6 +178,9 @@ func sendFailure(to string, sent inbox.Sent, err error) error {
 		return fail(ExitValidation, "no_refs", "%v - messages travel on a git ref and need the board's remote", err)
 	case errors.Is(err, gitref.ErrOffline):
 		return fail(ExitError, "offline", "%v - nothing was sent; run it again once the remote is reachable", err)
+	}
+	if errors.Is(err, gitref.ErrRefused) {
+		return fail(ExitError, "refused", "%v - nothing was sent", err)
 	}
 	return fail(ExitError, "error", "%v", err)
 }

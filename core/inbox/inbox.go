@@ -424,7 +424,8 @@ func pruneRead(st *State) {
 // update takes the lock, applies fn to the stored state, prunes old acks and
 // read keys and writes the file back atomically.
 func update(dir string, fn func(st *State, now time.Time)) error {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	// The entries carry the text of messages.
+	if err := keepOutOfGit(dir, 0o755); err != nil {
 		return err
 	}
 	unlock, err := ticket.LockFile(filepath.Join(dir, "inbox.lock"))

@@ -95,6 +95,10 @@ var (
 	// and retrying the same push would only lose again.
 	ErrRaceLost = errors.New("gitref: the ticket moved since it was read")
 
+	// ErrRefused means the server said no to a push for a reason of its own, a
+	// hook or a protected ref, and nobody else had written.
+	ErrRefused = errors.New("the remote refused it")
+
 	// ErrOffline means the remote could not be reached at all. The write is
 	// not lost and not refused — it is unsent, which is what the outbox is
 	// for.
@@ -1346,6 +1350,12 @@ func classify(stderr string, err error) error {
 		return fmt.Errorf("gitref: %s", msg)
 	}
 	return fmt.Errorf("gitref: %w", err)
+}
+
+// Refused is a push answered with ErrRaceLost on a ref nobody else had written:
+// ErrRefused with what the server said.
+func Refused(lost error) error {
+	return fmt.Errorf("%w: %s", ErrRefused, strings.TrimPrefix(lost.Error(), ErrRaceLost.Error()+": "))
 }
 
 // rejection is why a push was refused: git's own line about the ref, then

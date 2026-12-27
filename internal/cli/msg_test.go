@@ -156,6 +156,18 @@ func TestMsgToAPersonWithoutAKeyIsRefused(t *testing.T) {
 	}
 }
 
+// A misspelt name is called unknown, also in a message about a ticket.
+func TestMsgToAMisspeltNameSaysSo(t *testing.T) {
+	ada, _ := writers(t)
+	id := createTicket(t, on(t, ada), "Rate limit")
+	for _, args := range [][]string{{"msg", "garce", "hello"}, {"msg", "garce", "hello", "--about", id}} {
+		out, err := runAndSend(t, on(t, ada), args...)
+		if exitCode(err) != ExitValidation || !strings.Contains(err.Error(), "not on this board's people list") {
+			t.Errorf("%q: exit %d (%v)\n%s", args, exitCode(err), err, out)
+		}
+	}
+}
+
 // What a message wants, is about and is written in comes from the flags, else
 // from the text and the checked-out branch.
 func TestMsgSaysWhatItWantsAndIsAbout(t *testing.T) {

@@ -15,7 +15,7 @@ import (
 // ArchiveFile is this computer's own copy of every message sent and received, in
 // jaira's per-user directory, one JSON object per line. Nothing but Forget takes
 // a message out of it.
-const ArchiveFile = "messages.jsonl"
+const ArchiveFile = PrivateDir + "/messages.jsonl"
 
 // Stored is one message in that copy. Board says which repository it travelled
 // in (gitref.Repo.Board). A message a person deleted keeps its Key, so the next
@@ -65,7 +65,11 @@ func (s Stored) size() int {
 
 // readArchive returns every line that parses, deleted ones included.
 func readArchive(home string) ([]Stored, []byte, error) {
-	raw, err := ticket.ReadAtomic(filepath.Join(home, ArchiveFile))
+	path, err := private(home, ArchiveFile)
+	if err != nil {
+		return nil, nil, err
+	}
+	raw, err := ticket.ReadAtomic(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, nil
 	}
@@ -120,7 +124,7 @@ func lockArchive(home string) (func(), error) {
 	if home == "" {
 		return nil, errors.New("no home directory to keep messages in")
 	}
-	if err := os.MkdirAll(home, 0o755); err != nil {
+	if err := makePrivate(home); err != nil {
 		return nil, err
 	}
 	return ticket.LockFile(filepath.Join(home, ArchiveFile+".lock"))

@@ -1140,7 +1140,11 @@ func (m *Model) statusBar() string {
 		prefix += styWarn.Render(fmt.Sprintf("⚠ %d ", len(m.warnings)))
 	}
 	// Something arrived while you were looking at something else.
-	if line := m.flashLine(); line != "" {
+	var news []string
+	if line := m.flashLine(); lipgloss.Width(line) > m.width/2 {
+		// Lines of its own: beside it the hints would wrap into a narrow column.
+		news = strings.Split(styledWrap(styAsks, "● "+line, max(1, m.width-2), 2), "\n")
+	} else if line != "" {
 		prefix += styAsks.Render("● " + line + " ")
 	}
 	// Finished tickets waiting to be filed. The board says how many and which
@@ -1167,7 +1171,7 @@ func (m *Model) statusBar() string {
 		// A line of its own: it stays until it is dealt with.
 		lines = append([]string{truncate(styWarn.Render("⚠ "+m.refused), m.width)}, lines...)
 	}
-	return strings.Join(lines, "\n")
+	return strings.Join(append(news, lines...), "\n")
 }
 
 // renderDetail draws the open ticket at the full width of the terminal.

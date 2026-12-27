@@ -24,7 +24,7 @@ A signature of our own is needed.
 ## Decision
 
 1. **Keys.** Each machine makes one key pair for age (X25519) and one for signing (ed25519, Go
-   standard library). The secret part stays in `~/.jaira`, mode 0600. The public parts travel as
+   standard library). The secret part stays in `~/.jaira/private`, mode 0600. The public parts travel as
    one word in the person's line of the people list. The word contains no colon and no comma, so
    an older jaira reads it as one more alias and keeps it when it rewrites the list.
 2. **Message.** Text, kind, subject (ticket or branch) and language are encrypted with
@@ -57,8 +57,11 @@ A signature of our own is needed.
    Comms, `jaira inbox --ack`); either side removes any message after 28 days. An empty ref is
    deleted. A line that is not sealed goes by the same rule; its row stands for it when it is
    acknowledged.
-7. **Local copy.** Every message sent or received is kept under `~/.jaira`, mode 0600, without
+7. **Local copy.** Every message sent or received is kept in `~/.jaira/private`, mode 0600, without
    limit. Only a person deletes there. The chat reads this copy, so it outlives the ref.
+   `~/.jaira` can be a shared board's own `.jaira/`: when the repository is the home directory, or
+   when `JAIRA_HOME` names it. So `private`, and the directory of the inbox entries, each carry a
+   `.gitignore` with `*`.
 8. **Limits.** At most 4000 characters a message and 100 messages waiting in one inbox ref. A
    text that looks like a password, a token or a private key is refused, with no way around it.
 

@@ -204,6 +204,9 @@ func storedMessage(t *testing.T, m *Model, repo *gitref.Repo, who, text string, 
 	if err := os.MkdirAll(home, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(filepath.Join(home, inbox.PrivateDir), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	f, err := os.OpenFile(filepath.Join(home, inbox.ArchiveFile), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		t.Fatal(err)

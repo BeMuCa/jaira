@@ -1305,6 +1305,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case refFetchedMsg:
 		if msg.err != nil {
+			if msg.keyed {
+				m.flash(inbox.KeyPublished) // said once, whatever failed after it
+			}
 			// A remote that cannot be reached is the normal state the outbox
 			// exists for, and a board that said so every minute would be
 			// noise. Anything else is worth one line.

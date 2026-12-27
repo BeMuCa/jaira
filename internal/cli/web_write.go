@@ -206,7 +206,7 @@ func webRefusal(err error) error {
 		return fmt.Errorf("somebody else changed the ticket at the same moment; open it again: %w", web.ErrConflict)
 	case errors.Is(err, ticket.ErrNotFound):
 		return fmt.Errorf("%w: %w", err, web.ErrNotFound)
-	case errors.Is(err, gitref.ErrDenied), errors.Is(err, gitref.ErrOffline), errors.Is(err, refsync.ErrRefused):
+	case errors.Is(err, gitref.ErrDenied), errors.Is(err, gitref.ErrOffline), errors.Is(err, gitref.ErrRefused):
 		return fmt.Errorf("%s: %w", forPage(err), web.ErrRemote)
 	}
 	return err
