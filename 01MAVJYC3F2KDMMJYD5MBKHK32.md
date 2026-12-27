@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-27T23:07:21Z
+updated-at: 2026-12-27T23:07:23Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
@@ -37,7 +37,8 @@ claimed-at: 2026-12-27T22:58:15Z
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md
   proof: core/release/notes/BKHK32.md
 - [ ] seen by a person: Eingabe im Chat ansehen
-- [ ] Eigene Nachrichten stehen rechtsbuendig, die der anderen Person linksbuendig, auch mehrzeilig; Test
+- [x] Eigene Nachrichten stehen rechtsbuendig, die der anderen Person linksbuendig, auch mehrzeilig; Test
+  proof: chatMessages; TestOwnMessagesAreOnTheRightWithTheirTimes
 - [ ] Ganz rechts steht je Nachricht der Zeitstempel in einer eigenen Spalte (heute Uhrzeit, sonst Datum und Uhrzeit); Test
 
 ## Options
