@@ -1,7 +1,7 @@
 ---
 id: 01MATCED22FXSK18M9DBDCV69T
 title: "Web board: List view of the lanes on a phone"
-status: critique
+status: optimize
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -18,13 +18,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T23:54:43Z
-updated-at: 2026-12-27T12:37:45Z
+updated-at: 2026-12-27T12:40:23Z
 updated-by: Kinan
-claimed-by: DZQ75T-1656100
-claimed-at: 2026-12-27T11:39:52Z
+claimed-by: DZQ75T-3137219
+claimed-at: 2026-12-27T12:40:23Z
 outcome-what: "Swipe / List switch for the lanes below 760px; List shows filled lanes below each other, unfoldable, kept per browser and repository; keys step over cards on screen only"
 outcome-why: "the web-board merge dropped upstream's N5VFPB switch; 14 lanes are slow to swipe"
 outcome-resolves: "all seven items: switch and list in Board.svelte, kept state via view.ts, inSight() for keys and m, e2e at 390px, spec and release note N5VFPB, dist rebuilt; npm test 534/534, e2e 278/278"
+review-summary: none
 ---
 
 # Web board: List view of the lanes on a phone
@@ -73,3 +74,7 @@ Class of fault to watch: code that takes "in cols" for "on screen". List adds fo
 Inputs named: no tickets or no match (only the page state stands there, the switch stays), a lane with logbook cards only (shown, count 0 as in Swipe), an unknown lane, 500 cards (built only when unfolded), a move by another session into a folded lane (count changes), broken or refused storage, two tabs, two repositories. Lane ids are JSON strings, so special characters are safe. Permissions, CRLF, Windows paths: do not apply, nothing is written on the server.
 Limit taken: with a filter that hides the whole last lane, List leaves that lane out and its File away with it; clearing the filter brings it back.
 - **2026-12-27 12:37 · Kinan** — Beside the plan: the kind icon is aria-hidden inside the list's lane button (its title would join the button name); folds under a filter are a $derived reset by the filter, not an effect. Full e2e ran here on a01f5d858: 278/278, targeted 46/46. Not checked: Firefox, a real phone or screen reader, the read-only mark in List on screen.
+- **2026-12-27 12:39 · Kinan** — critique: nothing to send back. Read the whole diff at 807df6a15 against the plan, f632334c1 and the design spec; view.ts and view.test.ts equal the original byte for byte, a fresh build equals the committed dist, npm test 534/534. The full e2e and the two always-run go tests were not run here.
+Tried in Chromium at 390px touch: a lane folded from 900px down comes back into view with the focus on its button; folds under a filter reset with the filter and survive a live refresh, the kept lanes stay as they were; the read-only mark shows in List (open until now); no sideways scroll at 320px; with List stored, 1200px shows the normal board. Lane buttons are 44px high.
+Small, left as they are: 1. The switch buttons are 36px high and File away 28px; both come from the shared Choice and .btn.sm, not from this change. 2. After m moves the current card into a folded lane, no card has the focus and the next j starts at the first card on screen.
+New screenshots lie beside the older ones: lane button light and dark, sticky header, read-only, no match, 320px, 1200px with List stored.

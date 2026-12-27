@@ -258,8 +258,8 @@
     .lane.thin { flex-basis: 44px; }
     /* The list: one column of full width, where a flex-basis would be a height. */
     .board.list { scroll-snap-type: none; }
-    .list .lanes { flex-direction: column; gap: 4px; width: auto; min-width: 0; min-height: 0; }
-    .list .lead, .list .lane { flex: none; width: auto; align-self: stretch; }
+    .list .lanes { flex-direction: column; gap: 4px; width: auto; }
+    .list .lead, .list .lane { flex: none; align-self: stretch; }
     .list .lane { padding-bottom: 0; }
     .list header { height: 44px; padding-left: 4px; }
     .list h2 { flex: 1; }
