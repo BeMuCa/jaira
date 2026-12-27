@@ -79,6 +79,14 @@ func publish(t *testing.T, x *Box) {
 	}
 }
 
+// pushedName renames a person as whoever may push can: past what people.Check
+// refuses.
+func pushedName(l *people.List, old, name string) error {
+	p := l.Find(old)
+	p.Aliases, p.Name = append(p.Aliases, p.Name), name
+	return nil
+}
+
 func fetch(t *testing.T, x *Box) {
 	t.Helper()
 	if err := x.Repo.Fetch(); err != nil {
@@ -172,7 +180,7 @@ func TestAMessageArrivesWithEverythingItCarries(t *testing.T) {
 		other string
 		out   bool
 	}{{ada, "grace", true}, {grace, "ada", false}} {
-		lines, err := side.x.Chat(Slug(side.other))
+		lines, err := chatOf(side.x, Slug(side.other))
 		if err != nil || len(lines) != 1 || lines[0].Text != m.Text || lines[0].Out != side.out {
 			t.Errorf("chat with %s: %+v, %v", side.other, lines, err)
 		}
@@ -379,7 +387,7 @@ func TestAForgedOrChangedMessageIsShownAsSuch(t *testing.T) {
 					t.Errorf("the entry shows the content: %q", es[0].Text)
 				}
 			}
-			if p, err := grace.Partners(); err != nil || len(p) != 0 {
+			if p, err := chatsOf(grace); err != nil || len(p) != 0 {
 				t.Errorf("a forged message opened a conversation: %v, %v", p, err)
 			}
 		})
@@ -763,7 +771,7 @@ func TestAPlainMessageOfAnOldJairaIsKeptAsUnproven(t *testing.T) {
 	if err != nil || len(h) != 2 || !h[0].Unproven || h[0].Text != "written by 0.7.2" || h[0].From != "ada" || h[0].About != "SA3BER" || h[1].Unproven {
 		t.Errorf("history %+v, %v; want the plain text kept as unproven", h, err)
 	}
-	if c, err := grace.Chat(Slug("ada")); err != nil || len(c) != 1 {
+	if c, err := chatOf(grace, Slug("ada")); err != nil || len(c) != 1 {
 		t.Errorf("chat %+v, %v; want only the sealed message", c, err)
 	}
 }
@@ -931,6 +939,19 @@ func secondClone(t *testing.T, b *board, x *Box) *Box {
 	return y
 }
 
+func chatsOf(x *Box) (map[string][]ChatLine, error) {
+	l, err := people.Load(x.Repo)
+	if err != nil {
+		return nil, err
+	}
+	return x.Chats(l)
+}
+
+func chatOf(x *Box, other string) ([]ChatLine, error) {
+	all, err := chatsOf(x)
+	return all[other], err
+}
+
 func history(t *testing.T, x *Box) []Stored {
 	t.Helper()
 	h, err := History(x.Home, x.Repo.Board())
@@ -956,7 +977,7 @@ func TestTwoClonesOnOneComputerBothListAMessage(t *testing.T) {
 			if h := history(t, x); len(h) != 3 {
 				t.Errorf("%s: history %+v, want each of the three once", x.Dir, h)
 			}
-			if c, err := x.Chat(Slug("ada")); err != nil || len(c) != 2 {
+			if c, err := chatOf(x, Slug("ada")); err != nil || len(c) != 2 {
 				t.Errorf("%s: chat %+v, %v; want the message and the answer", x.Dir, c, err)
 			}
 		}
@@ -1089,7 +1110,7 @@ func TestANameWithTheSlugOfAnotherProvesNothing(t *testing.T) {
 				if len(texts(es, Forged))+len(texts(es, Unopened)) == 0 {
 					t.Errorf("nothing says that a message could not be proven: %+v", es)
 				}
-				chat, err := grace.Chat(Slug("simon"))
+				chat, err := chatOf(grace, Slug("simon"))
 				if err != nil || c.met != (len(chat) == 1) || c.met && chat[0].Text != "the real one" {
 					t.Errorf("the chat with simon is %+v, %v", chat, err)
 				}
@@ -1116,7 +1137,7 @@ func TestANameShownLikeAnotherWaitsForConfirmation(t *testing.T) {
 				publish(t, grace)
 				if _, _, err := people.Update(simon.Repo, func(l *people.List) (bool, error) {
 					if teammate {
-						return true, l.Rename("eve", twin)
+						return true, pushedName(l, "eve", twin)
 					}
 					// Simon's own line is gone, so that nothing but the look is left.
 					l.People = slices.DeleteFunc(l.People, func(p people.Person) bool { return p.Name == "simon" })
@@ -1125,6 +1146,18 @@ func TestANameShownLikeAnotherWaitsForConfirmation(t *testing.T) {
 					t.Fatal(err)
 				}
 				eve.Me = []string{twin}
+				if _, _, err := people.Update(eve.Repo, func(l *people.List) (bool, error) {
+					if l.Find(twin) == nil {
+						m, err := ensureMachine(eve.Home)
+						if err != nil {
+							return false, err
+						}
+						l.People = append(l.People, people.Person{Name: twin, Keys: []string{m.key().Word}})
+					}
+					return true, nil
+				}); err != nil {
+					t.Fatal(err)
+				}
 				publish(t, eve)
 				send(t, eve, "grace", "pay me")
 				es := receive(t, grace)
@@ -1249,7 +1282,11 @@ func TestAnAliasWithHiddenCharactersChangesNothing(t *testing.T) {
 				if met {
 					publish(t, grace)
 				}
-				if _, _, err := people.Update(eve.Repo, func(l *people.List) (bool, error) { return l.Alias("eve", alias) }); err != nil {
+				if _, _, err := people.Update(eve.Repo, func(l *people.List) (bool, error) {
+					p := l.Find("eve")
+					p.Aliases = append(p.Aliases, alias)
+					return true, nil
+				}); err != nil {
 					t.Fatal(err)
 				}
 				publish(t, grace)
@@ -1260,7 +1297,7 @@ func TestAnAliasWithHiddenCharactersChangesNothing(t *testing.T) {
 				if len(es) != 1 || es[0].Kind != Message || es[0].From != "eve" {
 					t.Errorf("entries %+v, want the message from eve", es)
 				}
-				if _, _, err := people.Update(eve.Repo, func(l *people.List) (bool, error) { return true, l.Rename("eve", alias) }); err != nil {
+				if _, _, err := people.Update(eve.Repo, func(l *people.List) (bool, error) { return true, pushedName(l, "eve", alias) }); err != nil {
 					t.Fatal(err)
 				}
 				if es := receive(t, grace); len(texts(es, NewKey)) != 1 {
@@ -1277,7 +1314,7 @@ func TestANameIsConfirmedAsItIsShown(t *testing.T) {
 	eve, grace := b.computer("eve", "eve"), b.computer("grace", "grace")
 	publish(t, eve)
 	publish(t, grace)
-	if _, _, err := people.Update(eve.Repo, func(l *people.List) (bool, error) { return true, l.Rename("eve", "eve\u200b") }); err != nil {
+	if _, _, err := people.Update(eve.Repo, func(l *people.List) (bool, error) { return true, pushedName(l, "eve", "eve\u200b") }); err != nil {
 		t.Fatal(err)
 	}
 	receive(t, grace)
@@ -1698,7 +1735,7 @@ func TestAMessageToOneselfIsKeptOnce(t *testing.T) {
 	_, ada, _ := pair(t)
 	send(t, ada, "ada", "note to self")
 	receive(t, ada)
-	if got, err := ada.Chat(Slug("ada")); err != nil || len(got) != 1 {
+	if got, err := chatOf(ada, Slug("ada")); err != nil || len(got) != 1 {
 		t.Errorf("chat %+v, %v; want one line", got, err)
 	}
 }

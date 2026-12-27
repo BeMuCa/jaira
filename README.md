@@ -144,8 +144,9 @@ curl -fsSL https://raw.githubusercontent.com/BeMuCa/jaira/master/scripts/install
 That downloads the latest release for your OS, verifies its checksum, and puts
 the binary in `~/.local/bin` (override with `JAIRA_INSTALL_DIR`), then runs
 `jaira roles install --global` so the role skills and the cockpit are in
-`~/.claude/skills` (set `JAIRA_NO_ROLES=1` to install only the binary). On
-Windows, in PowerShell:
+`~/.claude/skills` (set `JAIRA_NO_ROLES=1` to install only the binary). It asks
+what jaira should call you; without a terminal it says how to set the name
+instead. On Windows, in PowerShell:
 
 ```powershell
 irm https://raw.githubusercontent.com/BeMuCa/jaira/master/scripts/install.ps1 | iex
@@ -153,7 +154,7 @@ irm https://raw.githubusercontent.com/BeMuCa/jaira/master/scripts/install.ps1 | 
 
 That does the same for Windows: `jaira.exe` goes to
 `%LOCALAPPDATA%\Programs\jaira` (override with `JAIRA_INSTALL_DIR`), which it
-adds to your user `PATH` and sets up the roles the same way — no admin rights,
+adds to your user `PATH`, asks for your name and sets up the roles the same way — no admin rights,
 and running it again updates in place. Or build from source:
 
 ```bash
@@ -1237,7 +1238,7 @@ jaira tasks                emit the board as a task list
 jaira resolve <id>         settle the fields a merge could not resolve
 jaira projects             boards you have opened
 jaira projects add <path>  register a board (--scan searches two levels down)
-jaira whoami               the identity jaira acts as, and the state of this board
+jaira whoami               the identity jaira acts as, and the state of this board; --set <name> chooses your name on this computer
 jaira people               who is who: each person's jaira name and the names that mean them (alias, rename), and their message keys (trust)
 jaira inbox                what was handed to you (tickets assigned or taken over, messages) and what the board asks of you; the board's i key shows it as Comms; --ack <key|id> or --all clears it
 jaira msg <person|id> <text>  an encrypted, signed message to a person, or to the assignee of a ticket (needs the remote)
@@ -1284,7 +1285,7 @@ g G       first / last    m       move ticket      ?   help
 v         compact view    x       archive          r   reload
 z         hide empty lanes        q   quit
 u         only some people's tickets (space ticks, enter applies)
-i         Comms: what was handed to you and your chats (enter opens it, x deletes it, ↑ ↓ move)
+i         Comms: what was handed to you and the chat with everybody active in the repository, counted in the head until the selection is on them (enter opens it, x deletes it, ↑ ↓ move)
 M         only some milestones' tickets (space ticks, enter applies)
 l         every ticket linked to the selected one (l or esc closes it)
 L         Milestone Roadmap: bubbles filled by done/total, arrows for what comes after what

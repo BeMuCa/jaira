@@ -313,7 +313,7 @@ func firstKeyEntries(met []firstKeys, first bool, at time.Time) []Entry {
 	for _, f := range met {
 		who := f.name
 		if f.mine {
-			who, end = "you, "+who, " One of them" + own
+			who, end = "you, "+who, " One of them"+own
 		}
 		all = append(all, who+" ("+f.prints()+")")
 	}

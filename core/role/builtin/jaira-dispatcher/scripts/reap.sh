@@ -60,6 +60,15 @@ whose forge does not answer, keeps every ticket: 'kept <ticket>: <repo>:
 <reason>'. Under .jaira/pr none, landing on the default branch is what counts
 there too.
 
+With a worktree go the scratch folders of the Claude Code sessions that were
+started in it: probe repositories, copies and test builds under
+/tmp/claude-<uid>, often a RAM disk. Which ones these are, the sessions'
+transcripts say (projects/ under ~/.claude, or CLAUDE_CONFIG_DIR): a folder no
+transcript of that worktree names is never touched, nor is a link or another
+user's folder. One that a live process or container still uses stays, and the
+ticket's branch and records with it, so the next round comes back to it: 'kept
+<ticket>: <folder> is still in use'.
+
 Workers started with 'spawn.sh --on <machine>' have their tabs, worktrees and
 branches there: this then runs the reap.sh installed there, by the same rules,
 and prints its lines as '<machine>: ...'. A machine that does not answer keeps
@@ -437,6 +446,9 @@ scan_ticket() {
     wts+=("$w")
     [ -n "$branch" ] || branch="$(git -C "$w" symbolic-ref --short HEAD 2>/dev/null || true)"
   done
+  # The worktree went in an earlier round that could not finish: it left the
+  # branch in the records.
+  for f in "${recs[@]+"${recs[@]}"}"; do [ -n "$branch" ] || branch="$(field branch "$f")"; done
   [ -n "$branch" ] || branch="${JAIRA_BRANCH_PREFIX:-feat}/$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
 }
 # A record can go while this reads (--dry-run takes no lock): no reason to stop.
@@ -662,6 +674,63 @@ nested() {
   done <<<"$all"
 }
 
+# The scratch folders of the Claude Code sessions started in worktree $1, each
+# as '<session id> <folder>'. Claude Code keeps a transcript per session, in a
+# folder named after the directory the session started in with a dash for every
+# character but letters and digits, a name over 200 characters cut there and
+# given a hash; two directories can share that name, so the transcript's first
+# cwd has to be the worktree. The transcript names the scratch folder in a key
+# of its own; where a command's output quotes that key, its quotes are escaped
+# and do not match. The session's second folder, its background output, has its
+# id.
+scratch_of() {
+  local enc f id d uid
+  uid="$(id -u)"
+  # In bytes, or the locale decides: a letter's further UTF-8 bytes go first,
+  # which leaves one dash per letter. One of four bytes, an emoji, counts as two.
+  enc="$(LC_ALL=C tr -d '\200-\277' <<<"$1" | LC_ALL=C sed $'s/[\360-\367]/--/g; s/[^A-Za-z0-9]/-/g')"
+  # From here on a pattern: it holds nothing the shell would read otherwise.
+  [ "${#enc}" -le 200 ] || enc="${enc:0:200}-*"
+  for f in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/"$enc/*.jsonl; do
+    [ -f "$f" ] || continue
+    enc="$(basename "$(dirname "$f")")"
+    [ "$(grep -m1 -oE '"cwd":"[^"]*"' "$f" | head -1)" = "\"cwd\":\"$1\"" ] || continue
+    id="$(basename "$f" .jsonl)"
+    while IFS= read -r d; do
+      d="${d#*:\"}"; d="${d%/scratchpad\"}"
+      # Only the two shapes Claude Code makes, whatever a transcript says.
+      [[ "$d" =~ ^(/.*/claude-$uid)/(s/[0-9]+|"$enc/$id")$ ]] || continue
+      printf '%s\n' "$id $d" "$id ${BASH_REMATCH[1]}/$enc/$id"
+    done < <(grep -oE '"scratchpadDirectory":"[^"\\]*/scratchpad"' "$f" || true)
+  done | sort -u | while read -r id d; do
+    if [ -d "$d" ] && [ ! -L "$d" ] && [ -O "$d" ]; then printf '%s %s\n' "$id" "$d"; fi
+  done
+}
+
+# Whether something alive still uses scratch folder $2 of session $1: the
+# session itself, which names the folder nowhere a process list shows it but
+# has a file with its pid under sessions/; a process that has the folder as its
+# directory, has a file in it open, or names it in its command line or
+# environment, or a container that has it mounted. What Claude Code's session
+# started names it in its environment. The patterns name no single folder, so
+# the scan never finds itself. Where neither /proc nor lsof can say, it is.
+scratch_used() {
+  local uid key f out=""
+  uid="$(id -u)"; key="${2##*/claude-$uid/}"
+  for f in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/sessions/*.json; do
+    [ -f "$f" ] && grep -qF "\"sessionId\":\"$1\"" "$f" || continue
+    kill -0 "$(jaira json get pid --default "" <"$f" 2>/dev/null)" 2>/dev/null && return 0
+  done
+  named() { grep -aoE "/claude-$uid/(s/[0-9]+|[^/]+/[0-9a-f-]+)" | sort -u || true; }
+  if [ -e /proc/self/cwd ]; then
+    out="$({ ls -l /proc/[0-9]*/cwd /proc/[0-9]*/exe /proc/[0-9]*/fd
+             cat /proc/[0-9]*/cmdline /proc/[0-9]*/environ | tr '\0' '\n'; } 2>/dev/null | named)"
+  elif command -v lsof >/dev/null 2>&1; then
+    out="$({ lsof -w -Fn; ps -axo command; } 2>/dev/null | named)"
+  else return 0; fi
+  grep -qxF -- "/claude-$uid/$key" <<<"$out" || [ -n "$("$here/busy.sh" "$2" </dev/null)" ]
+}
+
 for t in $tickets; do
   scan_ticket "$t"
 
@@ -844,6 +913,14 @@ for t in $tickets; do
   done
   [ -z "$failed" ] || continue
 
+  # Only the worktree knows its branch, and a round can stop between removing
+  # the one and deleting the other: written down for the round that goes on.
+  if [ -z "$dry" ]; then
+    for f in "${recs[@]}"; do
+      if [ -f "$f" ] && [ -z "$(field branch "$f")" ]; then printf 'branch=%s\n' "$branch" >>"$f"; fi
+    done
+  fi
+
   # The further repositories' worktrees first: one may lie inside the ticket's
   # own, and only its repository can take it away properly.
   i=0
@@ -862,6 +939,31 @@ for t in $tickets; do
     # --force for the .jaira/ files the check above lets through.
     if git -C "$root" worktree remove --force "$w" >/dev/null; then echo "removed $w"
     else echo "kept $t: removing $w failed"; failed=1; fi
+  done
+  # The scratch folders of the sessions that worked there, once the worktree is
+  # gone: one that stays may get another session. Read off the records and not
+  # off wts, so a round that finds the worktree gone already still comes here.
+  seen=" "
+  for f in "${recs[@]}"; do
+    [ -z "$failed" ] || break
+    w="$(field worktree "$f")"
+    # The path as Claude Code spelled it, links resolved; its folder is gone.
+    w="$(cd "$(dirname "$w")" 2>/dev/null && pwd -P)/$(basename "$w")"
+    case "$seen" in *" $w "*) continue ;; esac
+    seen="$seen$w "
+    if [ -e "$w" ]; then
+      [ -n "$dry" ] || continue
+      case " ${wts[*]-} " in *" $w "*) ;; *) continue ;; esac
+    fi
+    while read -r id d; do
+      [ -n "$d" ] || continue
+      if scratch_used "$id" "$d"; then echo "kept $t: $d is still in use"; [ -n "$dry" ] || failed=1; continue; fi
+      if [ -n "$dry" ]; then echo "would remove $d"; continue; fi
+      # Go's module cache makes its directories read-only.
+      find "$d" -type d ! -perm -u+rwx -exec chmod u+rwx {} + 2>/dev/null || true
+      if rm -rf "$d" 2>/dev/null; then echo "removed $d"
+      else echo "kept $t: removing $d failed"; failed=1; fi
+    done <<<"$(scratch_of "$w")"
   done
   # A branch checked out in a worktree that stays — the main one, or the one
   # this runs in — stays with it.

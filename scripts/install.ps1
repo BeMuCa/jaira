@@ -8,7 +8,8 @@
 # that directory to the user PATH. No admin rights, nothing beyond Windows
 # PowerShell 5.1. Run it again to update in place. Then it runs
 # `jaira roles install --global` so the role skills and the cockpit are set up
-# too; JAIRA_NO_ROLES=1 installs only the binary.
+# too; JAIRA_NO_ROLES=1 installs only the binary. It asks for your jaira name;
+# with no terminal it says how to set it instead.
 #
 # Everything lives in functions and errors are thrown, never `exit`ed: under
 # `irm | iex` the script runs inside the caller's session, and an exit would
@@ -153,6 +154,14 @@ function Install-Jaira {
 		$env:Path = $env:Path.TrimEnd(';') + ';' + $installDir
 		Write-Host "added $installDir to your user PATH - new terminals pick it up"
 	}
+
+	# The name jaira shows for this person. jaira itself sees whether there is a
+	# console to ask at. A release from before --ask has nothing to ask with,
+	# and no answer never undoes the install above. 'Continue' for the reason
+	# given at the roles below.
+	$ErrorActionPreference = 'Continue'
+	if ((& $exe whoami --help | Out-String) -match '--ask') { & $exe whoami --ask }
+	$ErrorActionPreference = 'Stop'
 
 	# One command writes the role skills and the cockpit, so it is one step. A
 	# failure is printed as it came and does not undo the install above.

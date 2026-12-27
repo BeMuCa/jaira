@@ -2,7 +2,6 @@ package inbox
 
 import (
 	"regexp"
-	"slices"
 	"sort"
 	"strings"
 
@@ -16,14 +15,10 @@ type ChatLine struct {
 	Out bool
 }
 
-// chats is this computer's copy of the user's messages in this repository, by
-// the slug of the other person's name of today, each oldest first. It reads the
+// Chats is this computer's copy of the user's messages in this repository, by
+// the slug of the name l gives the other person, each oldest first. It reads the
 // copy and not the refs, so a conversation outlives them.
-func (b *Box) chats() (map[string][]ChatLine, error) {
-	l, err := people.Load(b.Repo)
-	if err != nil {
-		return nil, err
-	}
+func (b *Box) Chats(l *people.List) (map[string][]ChatLine, error) {
 	all, err := History(b.Home, b.Repo.Board())
 	if err != nil {
 		return nil, err
@@ -46,27 +41,6 @@ func (b *Box) chats() (map[string][]ChatLine, error) {
 	for _, lines := range out {
 		sort.SliceStable(lines, func(i, j int) bool { return lines[i].At.Before(lines[j].At) })
 	}
-	return out, nil
-}
-
-// Chat is the conversation with the person of this slug, oldest first.
-func (b *Box) Chat(other string) ([]ChatLine, error) {
-	all, err := b.chats()
-	return all[other], err
-}
-
-// Partners lists the slugs of the people the user has a conversation with,
-// sorted.
-func (b *Box) Partners() ([]string, error) {
-	all, err := b.chats()
-	if err != nil {
-		return nil, err
-	}
-	out := make([]string, 0, len(all))
-	for slug := range all {
-		out = append(out, slug)
-	}
-	slices.Sort(out)
 	return out, nil
 }
 

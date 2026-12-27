@@ -34,7 +34,9 @@ func TestSignOffScreenShowsTheCheck(t *testing.T) {
 	if i < 0 || j < 0 || k < 0 || i > j || i > k {
 		t.Errorf("the 'try it' row is not above the problem and the verdict:\n%s", out)
 	}
-	if !strings.Contains(out, "\n             2. open /export\n") {
+	// The diff pane beside it puts the screen in a box, so a step's line may
+	// start with a border: look for the step on a line of its own.
+	if !strings.Contains(out, "             2. open /export ") || strings.Contains(out, "./cmd/app  2. open") {
 		t.Errorf("the sign-off screen did not put one step per line:\n%s", out)
 	}
 }
@@ -144,9 +146,16 @@ func TestAMultilineCheckKeepsItsLines(t *testing.T) {
 	tk.Status = "signoff"
 	tk.ReviewVerdict = "fine"
 	m.detail = tk
+	// At 140 columns the sign-off screen is split beside the diff, so every row
+	// starts with a box border: the test looks for the steps on one row instead.
 	sign := stripANSI(m.renderSignOff())
-	if !strings.Contains(sign, indent+"2. open the board") {
-		t.Errorf("sign-off screen flattened the check's lines:\n%s", sign)
+	if !strings.Contains(sign, "2. open the board") {
+		t.Errorf("sign-off screen misses the check's step 2:\n%s", sign)
+	}
+	for _, line := range strings.Split(sign, "\n") {
+		if strings.Contains(line, "2. open the board") && strings.Contains(line, "3. squint at the cards") {
+			t.Errorf("sign-off screen flattened the check's lines: %q", line)
+		}
 	}
 }
 

@@ -13,7 +13,11 @@
 //
 //	berkc: BeMuCa, berk@example.com
 //
-// the jaira name, a colon, then the other names, comma-separated. Lines
+// the jaira name, a colon, then the other names, comma-separated. Among the
+// names may stand tokens, "<key>=<value>" (Person.Tokens): "id=<user id>" says
+// which computers are this person's. They sit where an alias does because a
+// jaira that does not know them, 0.7.2 and older, keeps every alias when it
+// rewrites the file. Lines
 // starting with # and blank lines are ignored, so a person may edit the ref's
 // file by hand; a write through jaira rewrites it sorted, without them.
 //
@@ -29,6 +33,7 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Person is one human: the name jaira writes for them and every other name
@@ -40,6 +45,10 @@ type Person struct {
 	// one key's signature under another (KeyPrefix, EndorsePrefix), as written.
 	// core/inbox reads them. An older jaira takes them for aliases and keeps them.
 	Keys []string `json:"-"`
+	// Tokens are the "<key>=<value>" entries of the line, kept as they stand
+	// whether this build knows the key or not. They name nobody and are shown
+	// to nobody.
+	Tokens []string `json:"-"`
 }
 
 // The prefixes of the words that are no names.
@@ -50,6 +59,22 @@ const (
 
 func isKeyWord(s string) bool {
 	return strings.HasPrefix(s, KeyPrefix) || strings.HasPrefix(s, EndorsePrefix)
+}
+
+// idKey is the token carrying a user id, one per computer of the person. An
+// id only says which entry a computer's owner chose: whoever may push to the
+// repository can write any id, so nothing may be allowed because of one.
+const idKey = "id="
+
+func (p *Person) hasID() bool {
+	return slices.ContainsFunc(p.Tokens, func(t string) bool { return strings.HasPrefix(t, idKey) })
+}
+
+// isToken tells "<key>=<value>" from a name: a lower-case key, and no space.
+func isToken(v string) bool {
+	key, value, ok := strings.Cut(v, "=")
+	return ok && key != "" && value != "" && !strings.ContainsFunc(v, unicode.IsSpace) &&
+		strings.Trim(key, "abcdefghijklmnopqrstuvwxyz0123456789-_") == ""
 }
 
 // List is the whole file. The zero value and a nil *List are an empty list,
@@ -93,6 +118,12 @@ func Parse(content []byte) *List {
 				}
 				continue
 			}
+			if isToken(a) {
+				if !slices.Contains(p.Tokens, a) {
+					p.Tokens = append(p.Tokens, a)
+				}
+				continue
+			}
 			if a != "" && !same(a, name) && !containsFold(p.Aliases, a) {
 				p.Aliases = append(p.Aliases, a)
 			}
@@ -118,7 +149,7 @@ func (l *List) Bytes() []byte {
 	for _, p := range l.Sorted() {
 		b.WriteString(p.Name)
 		b.WriteString(":")
-		for i, a := range append(slices.Clone(p.Aliases), p.Keys...) {
+		for i, a := range slices.Concat(p.Aliases, p.Tokens, p.Keys) {
 			if i > 0 {
 				b.WriteString(",")
 			}
@@ -294,6 +325,124 @@ func (l *List) Rename(old, to string) error {
 	return nil
 }
 
+// Me is what a computer knows of the person at it: their user id, and git's
+// names for them.
+type Me struct{ ID, Git, Email string }
+
+// ByID is the person whose entry carries the user id, or nil.
+func (l *List) ByID(id string) *Person {
+	if l == nil || id == "" {
+		return nil
+	}
+	for i := range l.People {
+		if slices.Contains(l.People[i].Tokens, idKey+id) {
+			return &l.People[i]
+		}
+	}
+	return nil
+}
+
+// Entry is the person me is: the one carrying their id, else one git's names
+// find that carries nobody's id yet. An entry with other ids only is another
+// computer's, and whether that is the same human only they can say.
+func (l *List) Entry(me Me) *Person {
+	if p := l.ByID(me.ID); p != nil {
+		return p
+	}
+	if p := l.ByGit(me); p != nil && !p.hasID() {
+		return p
+	}
+	return nil
+}
+
+// ByGit is the person git's names for me mean, whoever's ids they carry.
+func (l *List) ByGit(me Me) *Person {
+	if p := l.Find(me.Git); p != nil {
+		return p
+	}
+	return l.Find(me.Email)
+}
+
+// How says how far Claim may go.
+type How int
+
+const (
+	// Link gives me an entry or marks the one me has; it changes no name.
+	Link How = iota
+	// Rename also makes name the jaira name of that entry.
+	Rename
+	// Join puts me on the entry name already means: the person said that it
+	// is them.
+	Join
+)
+
+// Claim records on the list that me goes by name, and leaves their id on the
+// entry. A name of somebody else is refused with ErrTaken unless how is Join.
+// Git's user.name becomes an alias where the file can hold it and nobody has
+// it, so that tickets written under it are found; the email is only looked up,
+// never written, as the list may travel on a public remote. Reports whether
+// anything changed.
+func (l *List) Claim(me Me, name string, how How) (bool, error) {
+	name = strings.TrimSpace(name)
+	p, other := l.Entry(me), l.Find(name)
+	// The name they already have here may be one check would refuse today.
+	if err := check(name); err != nil && (p == nil || p.Name != name) {
+		return false, err
+	}
+	before := string(l.Bytes())
+	if other != nil && other != p {
+		if how != Join {
+			return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, name, other.Name)
+		}
+		// An entry only git's name found stays: that name can be shared, and
+		// nobody asked whether its person is this one.
+		if mine := l.ByID(me.ID); mine != nil {
+			l.merge(mine, other, me.ID)
+		}
+		p = l.Find(name)
+	}
+	if p == nil {
+		l.People = append(l.People, Person{Name: name})
+		p = &l.People[len(l.People)-1]
+	}
+	if !slices.Contains(p.Tokens, idKey+me.ID) {
+		p.Tokens = append(p.Tokens, idKey+me.ID)
+	}
+	if how == Rename && p.Name != name {
+		if err := l.Rename(p.Name, name); err != nil {
+			return false, err
+		}
+	}
+	if git := strings.TrimSpace(me.Git); check(git) == nil && l.Find(git) == nil {
+		p.Aliases = append(p.Aliases, git)
+	}
+	return before != string(l.Bytes()), nil
+}
+
+// merge takes the entry this computer stood on, from, into to with all its
+// names, so that what was written under those stays the person's. An entry
+// other computers stand on too only loses the id: whether they are the same
+// human is theirs to say.
+func (l *List) merge(from, to *Person, id string) {
+	from.Tokens = slices.DeleteFunc(from.Tokens, func(t string) bool { return t == idKey+id })
+	if from.hasID() {
+		return
+	}
+	to.Aliases = append(append(to.Aliases, from.Name), from.Aliases...)
+	to.Tokens = append(to.Tokens, from.Tokens...)
+	to.takeKeys(from)
+	for i := range l.People {
+		// By place, not by name: a hand edit can leave two lines of one name.
+		if &l.People[i] == from {
+			l.People = slices.Delete(l.People, i, i+1)
+			return
+		}
+	}
+}
+
+// Check says why name cannot be a jaira name, or nil.
+func Check(name string) error { return check(strings.TrimSpace(name)) }
+
 // check refuses a name the line format cannot carry.
 func check(name string) error {
 	switch {
@@ -305,8 +454,20 @@ func check(name string) error {
 		return fmt.Errorf("%w: %q starts like a message key", ErrBadName, name)
 	case strings.HasPrefix(name, "#"):
 		return fmt.Errorf("%w: %q starts with #, which the people file reads as a comment", ErrBadName, name)
+	case isToken(name):
+		return fmt.Errorf("%w: %q reads as a token of the people file, not as a name", ErrBadName, name)
+	case !utf8.ValidString(name), strings.ContainsFunc(name, unseen),
+		strings.ContainsFunc(name, unicode.IsControl), !strings.ContainsFunc(name, unicode.IsGraphic):
+		return fmt.Errorf("%w: %q carries a character that cannot be seen", ErrBadName, name)
 	}
 	return nil
+}
+
+// unseen reports a character that shows nothing or turns the text around, and
+// so makes two names look like one. The joiners U+200C and U+200D are let
+// through: Persian and emoji are written with them.
+func unseen(r rune) bool {
+	return r != 0x200c && r != 0x200d && unicode.In(r, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point)
 }
 
 func same(a, b string) bool { return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b)) }
@@ -335,20 +496,27 @@ func Fold(name string) string {
 	}, name)
 }
 
-// onlyKeys says whether a line is no more than a name and its keys. jaira adds
-// such a line by itself, for the git name of a computer that publishes its key,
-// so nobody has said yet that it is a person of its own.
-func onlyKeys(p *Person) bool { return len(p.Keys) > 0 && len(p.Aliases) == 0 }
-
-// join moves the keys of other to p, drops other's line and returns p, which
-// has moved. Whether the keys count for p is for each reader to confirm.
-func (l *List) join(p, other *Person) *Person {
-	name := p.Name
+// takeKeys adds the keys of other to p's. Whether they count for p is for each
+// reader to confirm.
+func (p *Person) takeKeys(other *Person) {
 	for _, w := range other.Keys {
 		if !slices.Contains(p.Keys, w) {
 			p.Keys = append(p.Keys, w)
 		}
 	}
+}
+
+// onlyKeys says whether a line is no more than a name and its keys. jaira adds
+// such a line by itself, for the git name of a computer that publishes its key,
+// so nobody has said yet that it is a person of its own. An id says so.
+func onlyKeys(p *Person) bool { return len(p.Keys) > 0 && len(p.Aliases) == 0 && !p.hasID() }
+
+// join moves the keys of other to p, drops other's line and returns p, which
+// has moved.
+func (l *List) join(p, other *Person) *Person {
+	name := p.Name
+	p.takeKeys(other)
+	p.Tokens = append(p.Tokens, other.Tokens...)
 	gone := other.Name
 	l.People = slices.DeleteFunc(l.People, func(x Person) bool { return x.Name == gone })
 	return l.Find(name)
