@@ -404,7 +404,8 @@ func TestWebItemAndPatchWritesAreOneStep(t *testing.T) {
 		do         func(*webSource, string) error
 	}{
 		{"add items", "third", func(w *webSource, id string) error {
-			return w.AddItems(id, web.ItemsAdd{Section: "dod", Items: []string{"third"}})
+			_, err := w.AddItems(id, web.ItemsAdd{Section: "dod", Items: []string{"third"}})
+			return err
 		}},
 		{"tick item", "seen", func(w *webSource, id string) error {
 			_, err := w.SetItem(id, 1, web.ItemEdit{Section: "dod", State: &done, Proof: "seen"})

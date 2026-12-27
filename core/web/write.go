@@ -311,8 +311,8 @@ type Writer interface {
 	PatchTicket(id string, p TicketPatch) (Written, error)
 	AddNote(id string, n NoteInput) (*Noted, error)
 	SetItem(id string, n int, e ItemEdit) (Written, error)
-	AddItems(id string, a ItemsAdd) error
-	SetTags(id string, add, remove []string) error
+	AddItems(id string, a ItemsAdd) (*Noted, error)
+	SetTags(id string, add, remove []string) (*Noted, error)
 	SetMilestones(id string, add, remove []string) error
 	// Claim and Release are 'jaira claim' and 'jaira claim --release' for
 	// the web session; they are not 'jaira release', which gives the ticket
@@ -408,12 +408,13 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 		noted, err := hd.Writer.AddNote(id, b)
 		return id, MoveNotes{Noted: noted}, err
 	}))
-	mux.HandleFunc("POST "+t+"/{id}/dod", h.writes(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error) {
+	mux.HandleFunc("POST "+t+"/{id}/dod", h.writesWith(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, MoveNotes, error) {
 		var a ItemsAdd
 		if err := need(w, r, &a, `{"section": "dod|plan|after-done", "items": ["..."]}`); err != nil {
-			return "", err
+			return "", MoveNotes{}, err
 		}
-		return id, hd.Writer.AddItems(id, a)
+		noted, err := hd.Writer.AddItems(id, a)
+		return id, MoveNotes{Noted: noted}, err
 	}))
 	mux.HandleFunc("PATCH "+t+"/{id}/dod/{n}", h.writesWith(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, MoveNotes, error) {
 		n, err := strconv.Atoi(r.PathValue("n"))
@@ -427,15 +428,16 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 		wrote, err := hd.Writer.SetItem(id, n, e)
 		return id, MoveNotes{Wrote: wrote}, err
 	}))
-	mux.HandleFunc("POST "+t+"/{id}/tags", h.writes(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error) {
+	mux.HandleFunc("POST "+t+"/{id}/tags", h.writesWith(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, MoveNotes, error) {
 		var b struct {
 			Add    []string `json:"add"`
 			Remove []string `json:"remove"`
 		}
 		if err := need(w, r, &b, `{"add": [...], "remove": [...]}`); err != nil {
-			return "", err
+			return "", MoveNotes{}, err
 		}
-		return id, hd.Writer.SetTags(id, b.Add, b.Remove)
+		noted, err := hd.Writer.SetTags(id, b.Add, b.Remove)
+		return id, MoveNotes{Noted: noted}, err
 	}))
 	mux.HandleFunc("POST "+t+"/{id}/milestones", h.writes(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error) {
 		var b struct {

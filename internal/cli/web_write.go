@@ -12,6 +12,7 @@ import (
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/move"
+	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
@@ -106,23 +107,16 @@ func (w *webSource) PatchTicket(id string, p web.TicketPatch) (web.Written, erro
 	if len(as) == 0 && p.Body == nil {
 		return nil, invalid("nothing to change")
 	}
-	// Alone, the assignee also reaches a ticket that is only on its ref.
-	if p.Assignee != nil && len(as) == 1 && p.Body == nil {
-		t, onRef, err := edit.Assign(w.s, w.y, coreidentity.People(w.root), id, *p.Assignee, nil, p.Version)
-		switch {
-		case err != nil:
-			return nil, webErr(err)
-		case onRef:
-			return nil, w.saved(nil) // read by id: the answer keeps on-ref-only
-		}
-		return w.written(t), w.saved(nil)
-	}
 	// One write: a field or the body refused leaves the ticket as it was.
-	res, err := edit.Patch(w.s, coreidentity.People(w.root), id, as, p.Body, p.Version, false)
+	change, err := edit.PatchChange(w.s, coreidentity.People(w.root), as, p.Body)
 	if err != nil {
 		return nil, webErr(err)
 	}
-	return w.written(res.Ticket), w.saved(nil)
+	t, err := w.write(id, p.Version, "changed", change)
+	if err != nil {
+		return nil, err
+	}
+	return w.written(t), w.saved(nil)
 }
 
 // SetAssignee is PatchTicket's assignee write for a phone: was is who its page
@@ -163,22 +157,33 @@ func (w *webSource) AddNote(id string, n web.NoteInput) (*web.Noted, error) {
 	return w.noted(id, "noted", change)
 }
 
-// noted is a write on the file or, where that is missing or old, on the ref,
-// answered with the version it was applied to and the one it left: a write on a
-// ref fetches first, so it may be applied to a state the page never read.
+// write is a write on the file or, where that is missing or old, on the ref,
+// answering the ticket it left. ifVersion is Write's; a refusal is worded for
+// the page.
+func (w *webSource) write(id, ifVersion, doing string, change func(*ticket.Ticket) error) (*ticket.Ticket, error) {
+	t, _, err := edit.Write(w.s, w.y, id, ifVersion, doing, "press again", change)
+	if err != nil {
+		if was, lerr := w.s.Load(id); lerr == nil {
+			err = pageErr(was, err)
+		}
+		return nil, w.saved(webErr(err))
+	}
+	return t, nil
+}
+
+// noted is write answered with the version it was applied to and the one it
+// left: a write on a ref fetches first, so it may be applied to a state the
+// page never read.
 func (w *webSource) noted(id, doing string, change func(*ticket.Ticket) error) (*web.Noted, error) {
 	var n web.Noted
-	t, _, err := edit.Write(w.s, w.y, id, "", doing, "press again", func(t *ticket.Ticket) error {
+	t, err := w.write(id, "", doing, func(t *ticket.Ticket) error {
 		// Read inside the write, off the ticket that is written, and before
 		// change touches it.
 		n.From = t.Version()
 		return change(t)
 	})
 	if err != nil {
-		if was, lerr := w.s.Load(id); lerr == nil {
-			err = pageErr(was, err)
-		}
-		return nil, w.saved(webErr(err))
+		return nil, err
 	}
 	n.To = t.Version()
 	return &n, w.saved(nil)
@@ -190,7 +195,7 @@ func (w *webSource) SetItem(id string, n int, e web.ItemEdit) (web.Written, erro
 	if !ok {
 		return nil, invalid("section is dod, plan or after-done, not %q", e.Section)
 	}
-	ie := edit.ItemEdit{Text: e.Text, Proof: e.Proof, IfVersion: e.Version}
+	ie := edit.ItemEdit{Text: e.Text, Proof: e.Proof}
 	if e.State != nil {
 		st, ok := map[string]ticket.State{
 			"todo": ticket.StateTodo, "doing": ticket.StateDoing, "done": ticket.StateDone, "superseded": ticket.StateSuperseded,
@@ -203,40 +208,57 @@ func (w *webSource) SetItem(id string, n int, e web.ItemEdit) (web.Written, erro
 	if ie.State == nil && e.Text == "" && e.Proof == "" {
 		return nil, invalid("nothing to change: give a state, a text or a proof")
 	}
-	t, err := edit.Checklist(w.s, id, sec, n, ie)
+	change, err := edit.ChecklistChange(w.s, sec, n, ie)
 	if err != nil {
 		return nil, webErr(err)
+	}
+	t, err := w.write(id, e.Version, "changed", change)
+	if err != nil {
+		return nil, err
 	}
 	return w.written(t), w.saved(nil)
 }
 
-func (w *webSource) AddItems(id string, a web.ItemsAdd) error {
+func (w *webSource) AddItems(id string, a web.ItemsAdd) (*web.Noted, error) {
 	defer w.begin()()
 	sec, ok := edit.Section(a.Section)
 	if !ok {
-		return invalid("section is dod, plan or after-done, not %q", a.Section)
+		return nil, invalid("section is dod, plan or after-done, not %q", a.Section)
 	}
 	if len(a.Items) == 0 {
-		return invalid("no items to add")
+		return nil, invalid("no items to add")
 	}
-	_, err := edit.AddItems(w.s, id, sec, a.Items)
-	return w.saved(webErr(err))
+	change, err := edit.AddItemsChange(w.s, sec, a.Items)
+	if err != nil {
+		return nil, webErr(err)
+	}
+	return w.noted(id, "changed", change)
 }
 
-func (w *webSource) SetTags(id string, add, remove []string) error {
+func (w *webSource) SetTags(id string, add, remove []string) (*web.Noted, error) {
 	defer w.begin()()
 	if len(add)+len(remove) == 0 {
-		return invalid("nothing to change: name tags to add or remove")
+		return nil, invalid("nothing to change: name tags to add or remove")
 	}
-	res, err := edit.Tag(w.s, id, add, remove, -1)
-	if res == nil {
-		return webErr(err)
-	}
-	// The tags are in the file, so the answer is no failure (as CreateTicket).
+	names, _, change, err := edit.TagChange(w.s, add, remove)
 	if err != nil {
-		w.late.warn(res.Ticket.ID, fmt.Sprintf("%s has its tags, but a later step failed: %v. Fix that, then take the added tag off and put it on again: that puts it into the tag list.", ticket.Handle(res.Ticket.ID), err))
+		return nil, webErr(err)
 	}
-	return w.saved(nil)
+	// The ticket takes the tag first: a refused one puts no name in the list.
+	var tagged string
+	n, err := w.noted(id, "tagged", func(t *ticket.Ticket) error {
+		tagged = t.ID
+		return change(t)
+	})
+	if n == nil {
+		return nil, err
+	}
+	// The tags are on the ticket, so this is no failure (as CreateTicket).
+	if _, _, terr := tag.Register(w.s, names, -1); terr != nil {
+		w.late.warn(tagged, fmt.Sprintf("%s has its tags, but a later step failed: %v. Fix that, then take the added tag off and put it on again: that puts it into the tag list.", ticket.Handle(tagged), terr))
+		err = w.saved(nil)
+	}
+	return n, err
 }
 
 // SetMilestones is 'jaira milestone add' and 'rm' for one ticket: a ticket may
