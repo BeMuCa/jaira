@@ -1,0 +1,1 @@
+- Set `JAIRA_WATCH_EVERY` to 1 or more for `server.sh watch`: 0 now counts as 1 second, so a watch never loops without a pause.
