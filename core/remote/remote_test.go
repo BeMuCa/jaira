@@ -994,6 +994,40 @@ func TestACommandThatCouldNotBeWrittenDown(t *testing.T) {
 	}
 }
 
+// A command that was taken in time and stood in the queue is not carried out late. Only a
+// start whose sender knows that it waits is, if its ticket is still the same.
+func TestACommandThatStoodInTheQueue(t *testing.T) {
+	t.Run("listener ended before its turn", func(t *testing.T) {
+		r := newRig(t)
+		r.send(r.laptop, start(one))
+		r.send(r.laptop, Command{Op: Stop, Ticket: two})
+		must(t, r.server.Repo.Fetch())
+		ctx, cancel := context.WithCancel(context.Background())
+		r.host.cut, r.host.fail = cancel, errors.New("signal: killed")
+		if err := r.l.Tick(ctx); !errors.Is(err, context.Canceled) {
+			t.Errorf("tick: %v", err)
+		}
+		r.host.cut, r.host.fail = nil, nil
+		r.now = r.now.Add(24 * time.Hour)
+		must(t, r.l.Open())
+		r.tick()
+		r.told(Interrupted, Refused)
+		r.ran("start " + one)
+	})
+	t.Run("a start that waits for room", func(t *testing.T) {
+		r := newRig(t)
+		r.host.full = true
+		r.send(r.laptop, start(one))
+		r.tick()
+		r.told(Waiting)
+		r.now = r.now.Add(24 * time.Hour)
+		r.host.full = false
+		r.host.looks[one] = Look{Lane: "todo", Working: true}
+		r.tick()
+		r.told(Started)
+	})
+}
+
 // Ended right after a command was marked as taken, a listener does not know more.
 func TestAListenerEndedBetweenTakingAndTheQueue(t *testing.T) {
 	r := newRig(t)

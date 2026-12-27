@@ -23,7 +23,7 @@ related:
   - 01MAS4E8694595N3DHNJAHVD53
 commits: []
 created-at: 2026-12-26T12:35:41Z
-updated-at: 2026-12-27T14:47:15Z
+updated-at: 2026-12-27T14:55:18Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-4097926
@@ -33,13 +33,13 @@ outcome-what: "jaira worker start|stop|ls|answer --on <computer>, worker watch, 
 outcome-why: "Work could only be moved to another computer over ssh and Herdr. The two computers share the board's remote and have keys since SA3BER, so four fixed commands over refs of their own are enough, and none of them can run text."
 outcome-resolves: "On the laptop 'start AB12CD on the server' works without ssh; the question, the answer and the end travel by themselves."
 review-summary: "none"
-round: 6
+round: 7
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: none in the delta since c0face489
+back-count: 2
+review-gaps: none in the delta since acd58349d
 test-verdict: "pass: affected tests green (RC=0), whole suite not run"
-hunt-verdict: "fail: bughunt done at c0face489, 1 blocker: a command whose taking was cut off by a failed write stays queued unchecked and can run late or twice"
+hunt-verdict: "fail: bughunt done at acd58349d, 1 blocker: the one-hour limit is checked when a command is taken, not when it is carried out"
 review-verdict: "accept: no blocker, DoD 1-6 and 8-12 are met by the code and their tests; two small edges to close first; DoD 7 is the person's and open; the whole suite has not run yet"
 review-round: 4
 review-verdict-gaps: |-
@@ -174,3 +174,12 @@ internal/cli/workers_remote.go listen --every: nobody asked for it, tests use --
 - **2026-12-27 14:47 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-27 14:47 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-27 14:47 · Sascha** — waiting: bug hunt of the delta (background agent) since 14:47
+- **2026-12-27 14:50 · Sascha** — bughunt: change: blocker: core/remote/listener.go:306-327 (work), :166 (Open), :263/:271 (accept skips what is Taken) - class: the one-hour limit is checked only when a command is taken, never when it is carried out, so any taken command that has not begun runs at any age; a start is still guarded by blob/tip and an answer by its question, a stop by nothing. Examples: (1) Ctrl-C while the listener carries out one command leaves the stop behind it in the queue file as taken, not begun; the listener is started again 24 h later and the stop ends the worker that runs then; (2) a stop is taken, a write error on the next command holds the queue for 2 h, then the stop runs. ADR 0081 rule 5 and the help of 'jaira worker listen' say a command older than an hour does nothing. ran: scratch tests with go test -overlay ./core/remote -run TestHunt (both FAIL: carried out 'stop', want nothing)
+- **2026-12-27 14:50 · Sascha** — hunt report: 1 finding, 1 change (blocker), note on MXTWXJ | read as a diff since c0face489: core/remote/listener.go, core/remote/remote_test.go, with the rest of listener.go and remote.go and the listen loop of internal/cli/workers_remote.go around it; no other file changed; go test -race -count=2 ./core/remote passes | not checked: a real listener with Herdr and two computers, the stale stop was shown with the test host only
+- **2026-12-27 14:50 · Sascha** — bughunt: done at acd58349d - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt since c0face489; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/inbox/box.go core/inbox/control.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/rows.go core/refsync/refsync.go core/release/notes/MXTWXJ.md core/remote/listener.go core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/remoteworker_test.go core/role/worker_test.go core/shipped/shipped.sha256 core/worker/worker.go docs/COMMANDS.md docs/adr/0081-sync-workers-on-another-computer-over-signed-commands.md internal/cli/workers.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go
+- **2026-12-27 14:51 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:54 · Sascha** — in-progress: age, clock, Bad and Allowed are asked in one place, right before a command is carried out (refusal in core/remote/listener.go); only a start that was told it waits for room may be older. Test: TestACommandThatStoodInTheQueue
+- **2026-12-27 14:55 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:55 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:55 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:55 · Sascha** — waiting: bug hunt of the delta (background agent) since 14:55

@@ -241,9 +241,9 @@ func (l *Listener) Tick(ctx context.Context) error {
 	return l.flush()
 }
 
-// accept puts new commands into the queue and checks them. They are written down first,
-// so that none is lost without a word. After an error nothing of the queue is carried
-// out, and the next Tick goes on here: only what is taken and checked reaches work.
+// accept puts new commands into the queue. They are written down first, so that none is
+// lost without a word. After an error nothing of the queue is carried out, and the next
+// Tick goes on here: only what is taken reaches work.
 func (l *Listener) accept(got []Got) error {
 	seen, err := l.seen()
 	if err != nil {
@@ -268,24 +268,33 @@ func (l *Listener) accept(got []Got) error {
 		if err != nil {
 			return err
 		}
-		why := j.Bad
-		switch late := l.now().Sub(j.At); {
-		case !ok:
-			why = "it was taken before, and what became of it is not known. Ask for the status, then send it again if it is needed"
-		case why != "":
-		case late > CommandFor:
-			why = fmt.Sprintf("it was sent %s ago, and one older than %s is not carried out any more. Send it again if it is still wanted; if it was sent just now, compare the clocks of the two computers", late.Round(time.Minute), CommandFor)
-		case late < -clockSkew:
-			why = fmt.Sprintf("it is dated %s in the future: compare the clocks of the two computers", (-late).Round(time.Minute))
-		}
-		if why != "" {
-			l.drop(j.ID)
-			l.reply(j, Refused, why)
-		} else {
+		if ok {
 			l.st.Jobs[l.job(j.ID)].Taken = true
+			continue
 		}
+		l.drop(j.ID)
+		l.reply(j, Refused, "it was taken before, and what became of it is not known. Ask for the status, then send it again if it is needed")
 	}
 	return l.save()
+}
+
+// refusal says why a command must not be carried out now, "" for none. It is asked right
+// before, not when the command came: it may have stood in the queue for days since.
+func (l *Listener) refusal(j job) string {
+	late := l.now().Sub(j.At)
+	switch {
+	case j.Bad != "":
+		return j.Bad
+	case !l.peers[j.From].Allowed:
+		return "that computer is not allowed to start workers here any more"
+	case j.Told:
+		return "" // a start that waits for room; the state of its ticket is what counts
+	case late > CommandFor:
+		return fmt.Sprintf("it was sent %s ago, and one older than %s is not carried out any more. Send it again if it is still wanted; if it was sent just now, compare the clocks of the two computers", late.Round(time.Minute), CommandFor)
+	case late < -clockSkew:
+		return fmt.Sprintf("it is dated %s in the future: compare the clocks of the two computers", (-late).Round(time.Minute))
+	}
+	return ""
 }
 
 // work goes through the queue once, in order. Starts that find no room stay in it.
@@ -308,9 +317,9 @@ func (l *Listener) work(ctx context.Context) error {
 		if i < 0 || ctx.Err() != nil {
 			continue // a stop took it out
 		}
-		if !l.peers[j.From].Allowed {
+		if why := l.refusal(j); why != "" {
 			l.drop(j.ID)
-			l.reply(j, Refused, "that computer is not allowed to start workers here any more")
+			l.reply(j, Refused, why)
 			continue
 		}
 		if j.Cmd.Op == Start && slices.ContainsFunc(l.st.Jobs[:i], func(o job) bool { return o.Cmd.Op == Start && o.Cmd.Ticket == j.Cmd.Ticket }) {
