@@ -6473,7 +6473,8 @@ for (const place of ['ref', 'behind'] as const) {
     assert.equal(await typed.inputValue(), show(id).handle);
     await until(async () => (await slotBox('Goal').inputValue()) === 'written under the dialog', 'panel never showed it');
     await asked('Delete').getByRole('button', { name: 'Delete for good' }).click();
-    await card(id).waitFor({ state: 'detached' });
+    // Asked of the remote: with no live updates the board keeps its card.
+    await until(() => run('git', 'ls-remote', b.bare, `refs/jaira/tickets/${id}`) === '', 'never deleted');
   });
 
   test(`archive, Undo, file away and delete a ticket on its ${place}`, async (t) => {
