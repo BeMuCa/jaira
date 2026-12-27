@@ -25,7 +25,6 @@ package gitref
 
 import (
 	"bytes"
-	"context"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -155,9 +154,6 @@ type Repo struct {
 
 	// Env is added to the environment of every git this Repo runs.
 	Env []string
-
-	// Context, when set, ends every git this Repo runs.
-	Context context.Context
 }
 
 // Usable reports whether this working tree can carry tickets on refs at all:
@@ -243,14 +239,7 @@ func (r *Repo) run(stdin string, args ...string) (string, string, error) {
 	if _, err := exec.LookPath("git"); err != nil {
 		return "", "", ErrNoGit
 	}
-	ctx := r.Context
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", r.Dir}, args...)...)
-	if r.Context != nil {
-		cmd.WaitDelay = time.Second // an ssh that git started may outlive it and hold the output
-	}
+	cmd := exec.Command("git", append([]string{"-C", r.Dir}, args...)...)
 	name, email := r.author()
 	cmd.Env = append(cmd.Environ(),
 		"GIT_AUTHOR_NAME="+name, "GIT_AUTHOR_EMAIL="+email,

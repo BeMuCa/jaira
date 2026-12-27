@@ -269,6 +269,20 @@ func TestAWorkerInAWorktreeIsShownByTheBoardOfItsTicket(t *testing.T) {
 			t.Errorf("%v: %+v, problems %q", roots, got.Workers, got.Problems)
 		}
 	}
+	// Then only the worktree has it, as where it was made on the worker's branch.
+	tickets := filepath.Join(repo, ".jaira", "tickets")
+	if err := os.RemoveAll(tickets); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(tickets, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, roots := range [][]string{{repo}, {repo, site}, {site, repo}} {
+		got := (&overview{}).workers(t.Context(), roots)
+		if r := rowOf(t, got, id); len(got.Workers) != 1 || r.Project != filepath.Base(repo) || r.Title != "Exports" {
+			t.Errorf("only in the worktree, %v: %+v, problems %q", roots, got.Workers, got.Problems)
+		}
+	}
 }
 
 // A remote that hangs is named; what is known is shown, and it takes no turn from the

@@ -242,11 +242,12 @@ func (o *overview) workers(ctx context.Context, roots []string) web.Workers {
 		}
 	}
 	// Two boards in one repository have the same agents: each is shown by the board
-	// that has its ticket, by the first one when none does.
+	// that lists its ticket. Where none does, only the copy in the worktree may be left,
+	// and that is the outermost board's.
 	type agent struct{ common, pane string }
 	type board struct {
 		at  int
-		has bool // the ticket
+		has bool // the ticket in its list
 	}
 	shownBy := map[agent]board{}
 	for i, f := range found {
@@ -255,7 +256,7 @@ func (o *overview) workers(ctx context.Context, roots []string) web.Workers {
 			// Not by the row's lane: that may come from the worktree's copy, which is
 			// the same file whichever board asks.
 			_, has := f.titles[r.Ticket]
-			if was, ok := shownBy[a]; !ok || !was.has && has {
+			if was, ok := shownBy[a]; !ok || !was.has && (has || len(roots[i]) < len(roots[was.at])) {
 				shownBy[a] = board{i, has}
 			}
 		}
@@ -265,14 +266,18 @@ func (o *overview) workers(ctx context.Context, roots []string) web.Workers {
 			out.Problems = append(out.Problems, names[i]+": "+p)
 		}
 		add := func(w remote.Worker, row web.WorkerRow) {
-			row.Project, row.Ticket, row.Title = names[i], inbox.Clean(w.Ticket), f.titles[w.Ticket]
+			row.Project, row.Ticket, row.Title = names[i], inbox.Clean(w.Ticket), cmp.Or(f.titles[w.Ticket], row.Title)
 			row.Lane, row.Role, row.State = inbox.Clean(w.Lane), inbox.Clean(w.Role), inbox.Clean(w.State)
 			row.Question, row.Waits, row.Since = inbox.Clean(w.Question), w.Waits, w.Since
 			out.Workers = append(out.Workers, row)
 		}
-		own := slices.DeleteFunc(slices.Clone(f.here), func(r workerRow) bool { return shownBy[agent{f.common, r.Worker}].at != i })
-		for _, w := range overviewWorkers(own) {
-			add(w, web.WorkerRow{Computer: hostName(), Here: true, Heard: now})
+		for _, r := range f.here {
+			if shownBy[agent{f.common, r.Worker}].at != i {
+				continue
+			}
+			for _, w := range overviewWorkers([]workerRow{r}) {
+				add(w, web.WorkerRow{Computer: hostName(), Here: true, Heard: now, Title: inbox.Clean(r.Title)})
+			}
 		}
 		for _, c := range f.others {
 			if newest[key(i, c)].clone != i {
@@ -322,7 +327,9 @@ func syncerAt(root string) (*ticket.Store, *refsync.Syncer, error) {
 
 // fetchAll asks the remote of every project at roots, also where no other computer is
 // known: only the remote says that there is none. It returns an error per root. A remote
-// that hangs is given up after within, so that it takes no turn from another one.
+// that hangs is waited for no longer than within, so that it takes no turn from another
+// one. Its git is left to end by itself: ended while it writes a ref it would leave a
+// lock behind that fails every later fetch.
 func fetchAll(ctx context.Context, roots []string, within time.Duration) []error {
 	errs := make([]error, len(roots))
 	slots := make(chan struct{}, fetchesAtOnce)
@@ -338,7 +345,7 @@ func fetchAll(ctx context.Context, roots []string, within time.Duration) []error
 				return
 			}
 			defer func() { <-slots }()
-			asking, cancel := context.WithTimeout(ctx, within)
+			waiting, cancel := context.WithTimeout(ctx, within)
 			defer cancel()
 			done := make(chan error, 1)
 			go func() {
@@ -347,14 +354,11 @@ func fetchAll(ctx context.Context, roots []string, within time.Duration) []error
 					done <- nil // the look says what is wrong with it
 					return
 				}
-				y.Repo.Context = asking
 				done <- y.Repo.Fetch()
 			}()
 			select {
 			case errs[i] = <-done:
-			case <-asking.Done():
-			}
-			if asking.Err() != nil {
+			case <-waiting.Done():
 				errs[i] = errors.New("it did not answer in time")
 			}
 		}()
