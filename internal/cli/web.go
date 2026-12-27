@@ -301,8 +301,7 @@ func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, er
 	if err != nil {
 		return nil, err
 	}
-	readable := func() error { return boardReadable(s) }
-	if err := readable(); err != nil {
+	if err := boardReadable(s); err != nil {
 		return nil, err
 	}
 	// What is read below once and changes under a page that runs for days: a
@@ -332,7 +331,7 @@ func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, er
 		srv.Refused = src.refused
 	}
 	return &web.Handle{Server: srv, Stale: func() bool { return state() != opened }, Waiting: func() (int, string, error) {
-		if err := readable(); err != nil {
+		if err := boardReadable(s); err != nil {
 			return 0, "", err
 		}
 		w, found, err := src.waiting()

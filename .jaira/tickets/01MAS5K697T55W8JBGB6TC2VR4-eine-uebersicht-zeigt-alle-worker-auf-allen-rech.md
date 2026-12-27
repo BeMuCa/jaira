@@ -1,7 +1,7 @@
 ---
 id: 01MAS5K697T55W8JBGB6TC2VR4
 title: Eine Uebersicht zeigt alle Worker auf allen Rechnern der Person
-status: critique
+status: testing
 ready: true
 creator: Sascha
 goal: "Ein Blick zeigt, was gerade wo laeuft und was auf die Person wartet, am Handy wie beim Teamlead."
@@ -19,7 +19,7 @@ related:
   - 01MAS2NFNPP34HNDCVZARJFNYS
 commits: []
 created-at: 2026-12-26T12:35:46Z
-updated-at: 2026-12-27T16:35:28Z
+updated-at: 2026-12-27T16:36:06Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1221894
@@ -28,14 +28,12 @@ executed-by: opus-5-6 medium
 outcome-what: "The listener sends each confirmed computer of the person one encrypted list of its workers; 'jaira worker overview [--json]' and the Overview's Workers tab in jaira web show all workers of all projects and computers, quiet computers as last heard."
 outcome-why: Workers on a second computer were visible nowhere but there.
 outcome-resolves: "Computer, project, ticket, lane, since, state and waiting per worker, in web and CLI; 30-minute mark; refs hold nothing in the clear. The three critique findings are done."
-review-summary: |-
-  internal/cli/workers_overview.go: 'newest' plus the search closure 'at' - keep the time beside the index in one map and drop the closure
-  core/inbox/control.go ControlIs reads this computer's key file once per line on the ref - make it a plain function of line, to and from; post knows both
-  internal/cli/workers_remote.go remoteRows opens the store on every look, also where no worker was ever started - read the records first
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "inlined a closure in web.go that only forwarded; the hub and the overview share ProjectNames, projectRoots and boardReadable instead of a second copy; left as they are: the slots pattern of lookAll repeated for projects (four lines), the cockpit's own worker list below the new one (it alone has the last report)"
 ---
 
 # Eine Uebersicht zeigt alle Worker auf allen Rechnern der Person
@@ -93,3 +91,5 @@ back-count: 1
 - **2026-12-27 16:33 · Sascha** — critique: three findings, all about cost and shape, none about behaviour: see review-summary
 - **2026-12-27 16:33 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-27 16:35 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 16:35 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 16:36 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
