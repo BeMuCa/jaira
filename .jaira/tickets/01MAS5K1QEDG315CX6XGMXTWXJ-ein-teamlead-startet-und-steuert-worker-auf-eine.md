@@ -1,7 +1,7 @@
 ---
 id: 01MAS5K1QEDG315CX6XGMXTWXJ
 title: "Ein Teamlead startet und steuert Worker auf einem anderen Rechner ueber jaira-Nachrichten, ohne ssh"
-status: optimize
+status: testing
 ready: true
 creator: Sascha
 goal: "Alex sagt am Laptop 'starte AB12CD auf dem Server'; der Worker laeuft dort, und Fragen und Ergebnis kommen von selbst zurueck."
@@ -23,7 +23,7 @@ related:
   - 01MAS4E8694595N3DHNJAHVD53
 commits: []
 created-at: 2026-12-26T12:35:41Z
-updated-at: 2026-12-27T14:02:10Z
+updated-at: 2026-12-27T14:03:50Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3303465
@@ -37,6 +37,7 @@ round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "takeBranch looked for a branch's worktree itself: now gitrepo.WorktreeOf; gitHere folded into its one caller. Left: load/save/change in core/remote (each state file in core has its own such pair, a shared one is another subject)"
 ---
 
 # Ein Teamlead startet und steuert Worker auf einem anderen Rechner ueber jaira-Nachrichten, ohne ssh
@@ -105,3 +106,4 @@ internal/cli/workers_remote.go listen --every: nobody asked for it, tests use --
 - **2026-12-27 14:00 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-27 14:01 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-27 14:02 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:03 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)

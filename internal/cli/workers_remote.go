@@ -21,6 +21,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/bgrun"
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/remote"
 	"github.com/BeMuCa/jaira/core/settings"
@@ -40,19 +41,10 @@ func workerBranch(id string) string {
 // codeRemote is the remote the branches go to: origin, where the board's may be
 // another one.
 func codeRemote() string {
-	if gitHere("remote", "get-url", gitref.DefaultRemote) != "" {
+	if exec.Command("git", "-C", g.dir, "remote", "get-url", gitref.DefaultRemote).Run() == nil {
 		return gitref.DefaultRemote
 	}
 	return refs.Repo.RemoteName()
-}
-
-// gitHere is what a git command here prints, "" when it fails.
-func gitHere(args ...string) string {
-	b, err := exec.Command("git", append([]string{"-C", g.dir}, args...)...).Output()
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(b))
 }
 
 func isAncestor(old, now string) bool {
@@ -593,16 +585,10 @@ func takeBranch(branch, tip string) error {
 		return fmt.Errorf("%s here and on %s have different commits: bring them together on this computer first", branch, codeRemote())
 	}
 	// Forward only. Where a worktree has it checked out, git refuses a ref update.
-	if git("fetch", "--quiet", ".", tip+":refs/heads/"+branch) == nil {
-		return nil
+	if dir := (&gitrepo.Repo{Dir: g.dir}).WorktreeOf(branch); dir != "" {
+		return git("-C", dir, "merge", "--quiet", "--ff-only", tip)
 	}
-	for _, part := range strings.Split(gitHere("worktree", "list", "--porcelain"), "\n\n") {
-		dir, rest, _ := strings.Cut(strings.TrimPrefix(part, "worktree "), "\n")
-		if slices.Contains(strings.Split(rest, "\n"), "branch refs/heads/"+branch) {
-			return git("-C", dir, "merge", "--quiet", "--ff-only", tip)
-		}
-	}
-	return fmt.Errorf("%s could not be brought up to date here", branch)
+	return git("fetch", "--quiet", ".", tip+":refs/heads/"+branch)
 }
 
 func (remoteHost) Start(ctx context.Context, id, tip string) (string, error) {
