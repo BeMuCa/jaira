@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:34:29Z
+updated-at: 2026-12-27T23:37:32Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -111,3 +111,4 @@ hunt report: 9 findings, all change, all in this one note as asked | read whole:
 - **2026-12-27 23:25 · Berk** — waiting: fresh review of feat/cn3sy9 for CN3SY9, BKHK32 and JAS3WT (background agent) since 00:25
 - **2026-12-27 23:33 · Berk** — review: fix-now: commsRowText shows an unproven message about a ticket with the ticket id alone
 - **2026-12-27 23:33 · Berk** — review: done at 413c724e3
+- **2026-12-27 23:37 · Berk** — The review's three edges are closed, the one left to decide as well: a message that arrives below a tall selected one stays unread until it is on screen, so its count stands beside the name (TestAMessageBelowTheWindowStaysUnread). The row of an unproven message names its sender also when it is about a ticket (TestAnUnprovenMessageIsANotification). stop-after-fix set: small delta, only the change since 413c724e3 is reviewed.
