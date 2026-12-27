@@ -1,7 +1,7 @@
 ---
 id: 01MAVJYVV2K84W0D10DQCN3SY9
 title: Die Abschnitte der Notifications sind zugeklappt und zeigen dann nur das Neue
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:08:02Z
+updated-at: 2026-12-27T23:08:05Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -74,3 +74,4 @@ review-gaps: "Optimize by the worker: enter-on-a-message path, its helper openCh
 - **2026-12-27 23:00 · Berk** — Decisions: (1) ranking by newest entry is small, so it is built; the fixed order only breaks ties. (2) Kept the three 0.8.0 sections (workers, keys and unproven messages, messages not opened) as notifications, placed after PR CLOSED in the tie order. (3) Opening Comms selects the first unseen entry, which reads that one, as before; with nothing new it stands on the first heading and reads nothing. (4) Messages: x in the conversation acknowledges the selected received message only; reading never does. That is SA3BER's rule (ADR 0080: leaves the remote 7 days after x, 28 days at the latest, own copy stays) moved to the Chat tab. x on a person does nothing. (5) A waiting message this computer's copy does not hold, or from another name of the reader, is shown in the chat from its inbox entry, so nothing is counted without a place. (6) After x the selection stays in its section, although the section may move down: x x x must not hit another section.
 - **2026-12-27 23:00 · Berk** — A finished milestone whose tickets are all filed away had the time of the read (Now): it would have jumped to the top on every reload. It has its creation time now. The other derived entries use the ticket's updated-at, which only changes with the ticket.
 - **2026-12-27 23:08 · Berk** — worked: critique on opus-5-6 (by jaira move)
+- **2026-12-27 23:08 · Berk** — worked: optimize on opus-5-6 (by jaira move)
