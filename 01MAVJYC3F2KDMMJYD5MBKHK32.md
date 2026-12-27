@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-27T23:43:48Z
+updated-at: 2026-12-27T23:43:52Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
@@ -85,3 +85,4 @@ stop-after-fix: "true"
 - **2026-12-27 23:33 · Berk** — review: fix-now: esc from a scrolled tall message keeps the scroll position for the newest one
 - **2026-12-27 23:33 · Berk** — review: done at 413c724e3
 - **2026-12-27 23:37 · Berk** — Esc from the conversation to the people drops the place in a tall message, so its end is in view again (TestAMessageBelowTheWindowStaysUnread). stop-after-fix set, see CN3SY9.
+- **2026-12-27 23:43 · Berk** — review: done at f5212aab5
