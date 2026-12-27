@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:33:32Z
+updated-at: 2026-12-27T23:33:36Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -110,3 +110,4 @@ hunt report: 9 findings, all change, all in this one note as asked | read whole:
 - **2026-12-27 23:24 · Berk** — worked: testing on opus-5-6 (by jaira move)
 - **2026-12-27 23:25 · Berk** — waiting: fresh review of feat/cn3sy9 for CN3SY9, BKHK32 and JAS3WT (background agent) since 00:25
 - **2026-12-27 23:33 · Berk** — review: fix-now: commsRowText shows an unproven message about a ticket with the ticket id alone
+- **2026-12-27 23:33 · Berk** — review: done at 413c724e3
