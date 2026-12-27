@@ -3,7 +3,9 @@
   import { KEYS, type Scope } from '@/shared/lib/keys';
 
   // ?: the key map, the table the handlers themselves look keys up in.
-  let { onclose }: { onclose: () => void } = $props();
+  // create is what n makes on the page behind; '' leaves its row out.
+  let { create, onclose }: { create: string; onclose: () => void } = $props();
+  const listed = $derived(KEYS.flatMap((k) => (k.name !== 'new' ? [k] : create ? [{ ...k, text: create.toLowerCase() }] : [])));
 
   const GROUPS: [Scope, string][] = [['global', 'Everywhere'], ['board', 'Board'], ['panel', 'Open ticket']];
   // How a key is drawn; the table keeps the names the browser gives.
@@ -23,7 +25,7 @@
       <section>
         <h3>{name}</h3>
         <dl>
-          {#each KEYS.filter((k) => k.scope === scope) as k}
+          {#each listed.filter((k) => k.scope === scope) as k}
             <dt><kbd class="kbd">{SIGNS[k.key] ?? k.key}</kbd></dt>
             <dd>{k.text}</dd>
           {/each}

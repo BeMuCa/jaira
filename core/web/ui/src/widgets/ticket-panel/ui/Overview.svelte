@@ -7,6 +7,7 @@
   } from '@/features/edit-ticket';
   import { rows } from '@/features/filter-board';
   import { age, dateTime, renderMarkdown } from '@/shared/lib';
+  import { isLocalHost } from '@/shared/lib/host';
 
   let { repo, project, ticket, data, parking, unsaved }: {
     repo: string;
@@ -33,7 +34,7 @@
   // The board's tickets only, not its logbook, and by the alphabet.
   const people = $derived(data ? rows({ ...data, logbook: [] }, 'user').map((r) => r.value).sort((a, b) => a.localeCompare(b)) : []);
   // Through --allow-host only what a phone signed is written.
-  const remote = !/^(localhost|127(\.\d+){3}|\[::1\])$/.test(location.hostname);
+  const remote = !isLocalHost();
   const MODES: [string, string][] = [['', 'autonomous'], ['conversational', 'conversational']];
 
   const when = $derived(

@@ -4,7 +4,7 @@
   import Popover from '@/shared/ui/Popover.svelte';
 
   let {
-    title, open, q, scope, controls, needsMe, needs, broken, onmenu, agents, filters, update, bell, warnings = [], toFile = 0,
+    title, open, q, scope, controls, needsMe, needs, create, off, onmenu, agents, filters, update, bell, warnings = [], toFile = 0,
     onquery, onneeds, onnew, onfile,
   }: {
     title: string;
@@ -15,7 +15,8 @@
     controls: boolean;
     needsMe: boolean;
     needs: number; // tickets waiting for a person
-    broken: boolean;
+    create: string; // what the button says; '' is no button
+    off: boolean; // nothing can be written yet
     onquery: (q: string) => void;
     onneeds: () => void;
     onnew: () => void;
@@ -106,9 +107,11 @@
       </button>
     {/if}
     <span class="bell-slot">{@render bell()}</span>
-    <button class="btn primary new" disabled={broken} onclick={onnew} title="Create epic (n)" aria-label="Create epic">
-      <Icon name="plus" /><span class="txt">Create epic</span>
-    </button>
+    {#if create}
+      <button class="btn primary new" disabled={off} onclick={onnew} title="{create} (n)" aria-label={create}>
+        <Icon name="plus" /><span class="txt">{create}</span>
+      </button>
+    {/if}
   </header>
 </div>
 

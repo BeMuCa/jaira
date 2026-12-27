@@ -16,12 +16,14 @@
   import { AgentsMenu } from '@/widgets/agents-menu';
   import { badgeLane, isOpen, loadPanel, panel, placeOf, stateBadge, workOf } from '@/entities/ticket';
   import { columns, cursor, needsMe, ticketState } from '@/entities/board';
+  import { CreateTicketDialog } from '@/features/create-ticket';
   import { addFresh, CreateEpicDialog } from '@/features/create-epic';
-  import { FiltersMenu, type PickerKey } from '@/features/filter-board';
+  import { FiltersMenu, rows, type PickerKey } from '@/features/filter-board';
   import { recent, SearchDialog, type Command, type Hit } from '@/features/global-search';
   import { KeyMap } from '@/widgets/key-map';
   import { neighbour } from '@/shared/lib/neighbour';
   import { correction, correctionNotice, repoListState } from '@/shared/lib/live';
+  import { isLocalHost } from '@/shared/lib/host';
   import { globalKey, heldPress, KEYS, searchKey, type Scope } from '@/shared/lib/keys';
   import Toast from '@/shared/ui/Toast.svelte';
   import type { View } from '@/shared/lib/route';
@@ -29,6 +31,7 @@
   import Notice from './ui/Notice.svelte';
   import { layout, setPanelW, toggleRail } from './model/layout.svelte';
   import { install, installApp } from './model/install.svelte';
+  import { CREATES, createLabel } from './model/create';
   import { go, route } from './model/route.svelte';
   import { shell } from './model/shell.svelte';
   import { live, pause, reconnect, refresh, resume, select, start } from './model/store.svelte';
@@ -107,8 +110,14 @@
     const l = place === 'logbook' ? undefined : t.panel.lanes.find((l) => l.id === t.status);
     return { name: badgeLane({ lane: l?.name ?? t.status, place }), tint: l ? TINTS[l.kind] : '' as const };
   });
-  // What the board shows besides the filter's answer: needs-me.
-  const show = $derived({ needsMe: route.me });
+  // The ticket made here, shown whatever filter and needs-me say, until the
+  // person changes one of them.
+  let made = $state<{ id: string; repo: string; q: string; me: boolean } | null>(null);
+  // What the board shows besides the filter's answer: needs-me and that ticket.
+  const show = $derived({
+    needsMe: route.me,
+    made: made && made.repo === live.repo && made.q === route.q && made.me === route.me ? made.id : undefined,
+  });
   // j and k step over what the board shows, the open ticket included.
   const step = (dir: 1 | -1) => {
     const cols = live.data ? columns(live.data, false, { ...show, open: ticket?.id }) : [];
@@ -157,14 +166,38 @@
   });
   // Keys shown beside the commands are read from the table that handles them.
   const keyOf = (scope: Scope, name: string) => KEYS.find((k) => k.scope === scope && k.name === name)!.key;
-  // A person creates epics, not tickets: the dialog opens over any page. The
-  // repository it was opened in, '' when closed.
-  let epicRepo = $state('');
+  // Each page's button, n, command and empty board make what the page shows.
   const usable = $derived(!!live.repo && !repoInfo?.error);
-  function newEpic() {
-    if (!usable) return;
+  const readOnly = !isLocalHost();
+  const makes = $derived(readOnly ? undefined : CREATES[route.view]);
+  let roadmap = $state<RoadmapPage>();
+  let roadmapReady = $state(false);
+  const off = $derived(!usable || !live.data || (makes === 'milestone' && !roadmapReady));
+  // The repository an open dialog writes to, fixed while it is open.
+  let epicRepo = $state('');
+  let ticketAt = $state<{ repo: string; board: string; me: string; people: string[]; tags: string[] } | null>(null);
+  function create() {
+    if (!makes || off) return;
     layout.drawer = false;
-    epicRepo = live.repo;
+    const data = live.data!;
+    if (makes === 'epic') epicRepo = live.repo;
+    else if (makes === 'milestone') roadmap?.create();
+    else {
+      ticketAt = {
+        repo: live.repo, board: data.board, me: data.me,
+        people: rows(data, 'user').map((r) => r.value), tags: Object.keys(data.tags ?? {}).sort(),
+      };
+    }
+  }
+  function ticketMade(id: string) {
+    made = { id, repo: ticketAt!.repo, q: route.q, me: route.me };
+    void refresh();
+  }
+  function ticketOpen(id: string) {
+    const { repo, board } = ticketAt!;
+    ticketAt = null;
+    to({ repo, board: board === 'default' ? '' : board, view: 'board', ticket: id });
+    made = { id, repo, q: route.q, me: route.me };
   }
   function created(name: string) {
     const repo = epicRepo;
@@ -188,7 +221,6 @@
   function commands(): Command[] {
     const page = (view: View, text: string, key?: string): Command => ({ text, key, run: () => pick(view) });
     return [
-      ...(usable ? [{ text: 'Create epic', key: keyOf('global', 'new'), run: newEpic }] : []),
       page('board', 'Go to the board', keyOf('global', 'board')),
       page('epics', 'Go to Epics', keyOf('global', 'epics')),
       page('roadmap', 'Go to the roadmap', keyOf('global', 'roadmap')),
@@ -196,6 +228,8 @@
       page('settings', 'Go to Settings', keyOf('global', 'settings')),
       page('notes', 'Go to the release notes'),
       { text: 'Show only what needs me', key: keyOf('board', 'needs-me'), run: () => to({ view: 'board', ticket: '', me: true }) },
+      // Not first: it comes with the board, and a row that comes late must not take the choice.
+      ...(makes && !off ? [{ text: createLabel(makes), key: keyOf('global', 'new'), run: create }] : []),
       {
         text: 'Switch between light and dark',
         run: () => setMode(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'),
@@ -233,7 +267,7 @@
     if (k === 'roadmap' || k === 'settings' || k === 'epics' || k === 'board') pick(k);
     else if (k === 'refresh') refresh();
     else if (k === 'help') dialog = 'help';
-    else if (k === 'new') newEpic();
+    else if (k === 'new') create();
     else return;
     e.preventDefault();
   }}
@@ -275,10 +309,11 @@
       controls={route.view === 'board' && opens}
       needsMe={route.me}
       {needs}
-      broken={!!repoInfo?.error}
+      create={createLabel(makes)}
+      {off}
       onquery={(q) => go({ q })}
       onneeds={() => go({ me: !route.me })}
-      onnew={newEpic}
+      onnew={create}
       warnings={live.data?.warnings ?? []}
       toFile={live.data?.to_file ?? 0}
       onfile={askFile}
@@ -342,7 +377,7 @@
             onclear={() => go({ q: '', me: false })}
             onaction={act}
             onfile={askFile}
-            onnew={newEpic}
+            onnew={readOnly ? undefined : create}
             notice={shell.notice}
             ticket={ticket?.id ?? route.ticket}
             onopen={(id) => go({ ticket: id })}
@@ -358,6 +393,8 @@
       {:else if route.view === 'roadmap'}
         {#if live.repo}
           <RoadmapPage
+            bind:this={roadmap}
+            bind:ready={roadmapReady}
             repo={live.repo}
             refresh={live.data}
             onticket={(id) => go({ ticket: id })}
@@ -450,7 +487,10 @@
     onclose={() => (dialog = '')}
   />
 {:else if dialog === 'help'}
-  <KeyMap onclose={() => (dialog = '')} />
+  <KeyMap create={createLabel(makes)} onclose={() => (dialog = '')} />
+{/if}
+{#if ticketAt}
+  <CreateTicketDialog {...ticketAt} onmade={ticketMade} onopen={ticketOpen} onclose={() => (ticketAt = null)} />
 {/if}
 {#if epicRepo}
   <CreateEpicDialog repo={epicRepo} oncreated={created} onclose={() => (epicRepo = '')} />

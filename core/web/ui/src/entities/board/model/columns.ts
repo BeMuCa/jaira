@@ -23,6 +23,7 @@ interface Column {
 export interface Shown {
   needsMe?: boolean;
   open?: string; // the ticket in the panel, for stepping from it
+  made?: string; // the ticket just created here
 }
 
 // The rule of the h key and the count beside Board: the card's own.
@@ -49,7 +50,7 @@ export const needsMe = (d: Pick<BoardData, 'lanes' | 'tickets'> | null): number 
 
 // Whether a ticket of lane is on the board under show.
 export const isShown = (lane: BoardLane, t: BoardTicket, show: Shown): boolean =>
-  t.id === show.open || (!t.card?.hidden && (!show.needsMe || waitsForPerson(lane, t)));
+  t.id === show.open || t.id === show.made || (!t.card?.hidden && (!show.needsMe || waitsForPerson(lane, t)));
 
 // The lanes of the board as columns, in order. The logbook goes under the
 // terminal lane; a ticket whose lane the board lacks is never dropped: the

@@ -878,21 +878,85 @@ func TestWebRemovalNamesEveryMilestoneNotQueued(t *testing.T) {
 	}
 }
 
-// A person creates epics on this board, so a ticket made through it has to
-// follow another one.
-func TestWebCreateNeedsATicketToFollow(t *testing.T) {
+// A ticket that follows no other one is made only with all it needs to leave
+// the backlog.
+func TestWebCreateWithoutFollowsNeedsAllFields(t *testing.T) {
 	b := newWriteBoard(t)
-	src := b.follows()
+	full := map[string]any{"title": "t", "goal": "g", "context": "c", "dod": []string{"d"}, "assignee": "ada"}
+	with := func(field string, v any) string {
+		m := map[string]any{}
+		for k, x := range full {
+			m[k] = x
+		}
+		m[field] = v
+		if v == nil {
+			delete(m, field)
+		}
+		j, _ := json.Marshal(m)
+		return string(j)
+	}
 	before := len(ticketFiles(t, b.dir))
-	for _, body := range []string{`{"title":"x"}`, `{"title":"x","follows":" "}`} {
-		if ans := b.want(400, "POST", "", body); !strings.Contains(fmt.Sprint(ans["error"]), "epics, not tickets") {
-			t.Errorf("%s: %v", body, ans)
+	for _, field := range []string{"title", "goal", "context", "dod", "assignee"} {
+		blank := []any{nil, "", " \n\t\r\n "}
+		if field == "dod" {
+			blank = []any{nil, []string{}, []string{"", "  ", "\n"}}
+		}
+		for _, v := range blank {
+			ans := b.want(400, "POST", "", with(field, v))
+			if got := fmt.Sprint(ans["error"]); !strings.Contains(got, "a new ticket needs "+field+":") {
+				t.Errorf("%s = %q: %s", field, v, got)
+			}
 		}
 	}
+	if got := fmt.Sprint(b.want(400, "POST", "", `{"title":"x","follows":" "}`)["error"]); !strings.Contains(got, "needs goal, context, dod, assignee:") {
+		t.Errorf("all missing: %s", got)
+	}
+	for _, field := range []string{"title", "goal", "context", "assignee"} {
+		b.want(400, "POST", "", with(field, "a\x00b"))
+	}
+	b.want(400, "POST", "", with("dod", []string{"a\x00b"}))
 	if n := len(ticketFiles(t, b.dir)); n != before {
 		t.Errorf("a refused create wrote a file: %d -> %d", before, n)
 	}
-	b.want(200, "POST", "", `{`+src+`,"title":"x"}`)
+
+	const context = "Grüße \"quoted\"\r\nsecond line\n\nfourth"
+	ans := b.want(200, "POST", "", with("context", context))
+	if ans["status"] != "backlog" || ans["ready"] != true || ans["context"] != strings.ReplaceAll(context, "\r\n", "\n") {
+		t.Fatalf("created = %v", ans)
+	}
+	b.want(200, "POST", "/"+ans["id"].(string)+"/move", `{"to":"todo"}`)
+	ans = b.want(200, "POST", "", with("dod", []string{"", "one", "  "}))
+	if got := jsonOf(t, b.dir, "show", ans["id"].(string)); strings.Count(fmt.Sprint(got["body"]), "- [ ] one") != 1 {
+		t.Errorf("body = %v", got["body"])
+	}
+	// A follow-up is as before: a title is enough.
+	b.want(200, "POST", "", `{`+b.follows()+`,"title":"x"}`)
+}
+
+// A board template neither fills a gap nor moves the ticket to another board.
+func TestWebCreateIgnoresWhatATemplateNames(t *testing.T) {
+	b := newWriteBoard(t)
+	if err := os.CopyFS(filepath.Join(b.dir, ".jaira", "boards", "two", "lanes"), os.DirFS(filepath.Join(b.dir, ".jaira", "lanes"))); err != nil {
+		t.Fatal(err)
+	}
+	template := "---\nassignee: bob\nboard: two\ngoal: tg\n---\n# T\n\n## Definition of Done\n\n"
+	if err := os.WriteFile(filepath.Join(b.dir, ".jaira", "template.md"), []byte(template), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	b.want(400, "POST", "", `{"title":"t","context":"c","dod":["d"]}`)
+	for _, board := range []string{"default", "two"} {
+		ans := b.want(200, "POST", "", `{"title":"t","goal":"g","context":"c","dod":["d"],"assignee":"ada","board":"`+board+`"}`)
+		want := board
+		if board == "default" {
+			want = ""
+		}
+		if got := jsonOf(t, b.dir, "show", ans["id"].(string))["board"]; fmt.Sprint(got) != fmt.Sprint(want) && !(want == "" && got == nil) {
+			t.Errorf("board %s: ticket is on %v", board, got)
+		}
+		if ans["assignee"] != "ada" || ans["status"] != "backlog" {
+			t.Errorf("created = %v", ans)
+		}
+	}
 }
 
 // The journal hears of a move made on the page as of one made by 'jaira move'.

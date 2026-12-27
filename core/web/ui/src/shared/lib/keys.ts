@@ -52,7 +52,7 @@ export const KEYS = [
   { scope: 'global', key: 'Ctrl/Cmd-K', name: 'search', text: 'search all repos' },
   { scope: 'global', key: '?', name: 'help', text: 'this key map' },
   { scope: 'global', key: 'r', name: 'refresh', text: 'reload' },
-  { scope: 'global', key: 'n', name: 'new', text: 'create epic' },
+  { scope: 'global', key: 'n', name: 'new', text: 'create what the page shows' },
   { scope: 'global', key: 'L', name: 'roadmap', text: 'milestone roadmap' },
   { scope: 'global', key: 'S', name: 'settings', text: 'settings' },
   { scope: 'global', key: 'E', name: 'epics', text: 'epics' },

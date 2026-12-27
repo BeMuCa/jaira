@@ -30,6 +30,8 @@ type Board struct {
 	Board  string   `json:"board"`
 	Boards []string `json:"boards"`
 	Lanes  []Lane   `json:"lanes"`
+	// Me is who writes from this page, the assignee a new ticket is preset to.
+	Me string `json:"me"`
 	// Tickets are the serialised tickets per lane id, newest change first.
 	// The serialiser is the CLI's, so the page and 'jaira list --json' cannot
 	// disagree about a field.

@@ -5,6 +5,7 @@
     MilestoneBox, MilestoneMeter, type Connectable, type Milestone, type MilestoneFields, type Roadmap, type Written,
   } from '@/entities/milestone';
   import { slots } from '@/entities/board';
+  import { isLocalHost } from '@/shared/lib/host';
   import { controlOwns, keyTaken } from '@/shared/lib/keys';
   import { message } from '@/shared/lib/message';
   import { noted, pushFailure } from '@/shared/lib/push';
@@ -19,11 +20,12 @@
   // graph out with the function the terminal calls and counts done/total with
   // the same link index; this page draws it and takes the writes the terminal's
   // keys make. It reads again whenever the live board says something changed.
-  let { repo, refresh, onticket, onshow }: {
+  let { repo, refresh, onticket, onshow, ready = $bindable(false) }: {
     repo: string;
     refresh: unknown; // changes whenever the live board reloads
     onticket: (id: string) => void;
     onshow: (label: string) => void; // 'Show on board'
+    ready?: boolean; // the roadmap is read, so create() can offer its places
   } = $props();
 
   let data = $state<Roadmap | null>(null);
@@ -41,6 +43,8 @@
   });
   let plus = $state<Connectable & { where: string }>({ after: [], choices: [], where: '' });
   let dialogError = $state('');
+  // Set for a form opened without a [+]: what it can come after.
+  let places = $state<{ id: string; label: string }[] | undefined>();
   let turn = 0; // moves when another dialog is asked for: a late answer leaves that one alone
   let dlg = $state<HTMLDialogElement>();
   let graph = $state<{ focusTarget(t: Target, keep?: boolean): void }>();
@@ -162,13 +166,28 @@
   }
 
   const openCreate = () => {
+    places = undefined;
     form = { mode: 'create', id: '', placed: true, initial: { name: '', goal: '', after: '' } };
     stage = 'form';
   };
 
+  // The header's button and the app's n: no [+] has said where it goes.
+  export function create() {
+    if (!data) return;
+    turn++;
+    plus = { after: [], choices: [], where: '' };
+    openCreate();
+    places = data.milestones.filter((m) => m.placed).map(({ id, label }) => ({ id, label }));
+  }
+  $effect(() => {
+    ready = !!data;
+    return () => void (ready = false);
+  });
+
   function openEdit(m: Milestone | undefined) {
     if (!m) return;
     turn++;
+    places = undefined;
     form = { mode: 'edit', id: m.id, placed: m.placed, initial: { name: m.name, goal: m.goal, after: m.after_labels.join(', ') } };
     stage = 'form';
   }
@@ -178,7 +197,7 @@
 
   async function submit(f: MilestoneFields) {
     const { mode, id, initial } = form;
-    const sent = mode === 'create' ? { ...f, after: plus.after } : f;
+    const sent = mode === 'create' ? { ...f, after: f.after ?? plus.after } : f;
     // What tells two lines apart: of an edit, the fields that differ from what the form showed.
     const changed = [
       f.name !== initial.name && `name ${f.name}`,
@@ -186,7 +205,7 @@
       f.after && f.after.join(', ') !== initial.after && `after "${f.after.join(', ')}"`,
     ].filter(Boolean).join(', ');
     const what = mode === 'create'
-      ? `Create ${f.name} ${whereText(plus.after)}${f.goal ? `, goal "${f.goal}"` : ''}`
+      ? `Create ${f.name} ${whereText(sent.after ?? [])}${f.goal ? `, goal "${f.goal}"` : ''}`
       : `Edit ${labelOf(id)}${changed ? ` (${changed})` : ''}`;
     const key = `${mode}/${id}/${JSON.stringify(sent)}`;
     const w = await dialogWrite(key, what, () => (mode === 'create' ? createMilestone(repo, sent) : editMilestone(repo, id, sent)));
@@ -268,7 +287,7 @@
     } else if (e.key === 'e' && on) openEdit(on);
     else if (e.key === 'c' && on) void recolour(on);
     else if (e.key === 'x' && on?.placed) askRemove(on);
-    else if (e.key === 'n' && sel.kind !== 'bubble') {
+    else if (e.key === 'n' && sel.kind !== 'bubble' && isLocalHost()) {
       void activatePlus(sel).then((opened) => opened && openCreate());
     } else if (e.key === 'b' && open) onshow(open.label);
     else if (e.key === 'Escape' && detail) detail = '';
@@ -277,7 +296,7 @@
   }
 </script>
 
-<!-- n at a [+] is this page's new milestone, not the app's Create epic: claimed
+<!-- n at a [+] is this page's new milestone at that place, not the app's: claimed
      in the capture phase, before the app's handler looks. -->
 <svelte:window onkeydown={key} onkeydowncapture={(e) => e.key === 'n' && key(e)} />
 
@@ -373,7 +392,7 @@
   {#if stage === 'choose'}
     <ChoosePlus where={plus.where} onnew={openCreate} onconnect={() => (stage = 'pick')} oncancel={close} />
   {:else if stage === 'form'}
-    <MilestoneForm mode={form.mode} placed={form.placed} where={plus.where} initial={form.initial} onsubmit={submit} oncancel={close} />
+    <MilestoneForm mode={form.mode} placed={form.placed} where={plus.where} initial={form.initial} {places} onsubmit={submit} oncancel={close} />
   {:else if stage === 'pick'}
     <ConnectPicker where={plus.where} choices={plus.choices} error={dialogError} onpick={(id) => void pick(id)} oncancel={close} />
   {:else if stage === 'remove'}

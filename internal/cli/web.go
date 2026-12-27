@@ -69,10 +69,12 @@ it there, onto another epic to move it, or back to the left to take it out — o
 press the x on its line in the epic, which takes it out with one tap, on a
 phone too, and a filed-away ticket as well, as 'jaira epic rm' does.
 
-"Create epic" in the header of every view, or n (on the Roadmap with a [+]
-selected, n is a new milestone there), opens a dialog that asks for a
-name and what the epic should achieve, and writes it as 'jaira epic create'
-does (it needs a remote). The short name the terminal knows the epic by is
+The button in the header makes what the page shows, and n does the same:
+"Create ticket" on the Board (title, goal, context, definition of done and
+assignee are required), "Create epic" on the Epics page, "Create milestone" on
+the Roadmap (n at a selected [+] makes it at that place). The epic dialog asks
+for a name and what the epic should achieve, and writes it as 'jaira epic
+create' does (it needs a remote). The short name the terminal knows the epic by is
 derived from the name and shown under it. "Edit" on an epic rewrites its title,
 description and text, as 'jaira epic set' does. Its text sits folded under the
 description; click "Text" to read it. A ticket that counts only because it

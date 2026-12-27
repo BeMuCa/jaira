@@ -1,4 +1,4 @@
-- Press Ctrl K (⌘K) in 'jaira web' to run a command as well as to find a ticket: every view, create epic, "needs me", light or dark and the key list are listed, and before you type you see the tickets written last.
+- Press Ctrl K (⌘K) in 'jaira web' to run a command as well as to find a ticket: every view, create what the page shows, "needs me", light or dark and the key list are listed, and before you type you see the tickets written last.
 - Press E for Epics and B for the Board in 'jaira web'; ? lists them.
 - Look for the short message after a move in 'jaira web'; after File away or Archive press its Restore button to bring the tickets back.
 - ! In the refusal dialog of 'jaira web', press "Move it" (was Retry) after filling the fields, "Move anyway" or f (was Force) to override the rules, and "Leave it there" to give up.

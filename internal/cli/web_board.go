@@ -159,7 +159,7 @@ func (w *webSource) Board(name, q string) (*web.Board, error) {
 	})
 	who := coreidentity.People(w.root).Canonical
 	b := &web.Board{
-		Board: board, Boards: append([]string{lane.DefaultBoardName}, lane.Boards(w.root)...),
+		Board: board, Me: w.s.Actor, Boards: append([]string{lane.DefaultBoardName}, lane.Boards(w.root)...),
 		Lanes: []web.Lane{}, Tickets: map[string][]map[string]any{}, Tags: map[string]int{},
 		Milestones: []web.MilestoneInfo{}, Logbook: []map[string]any{}, Sessions: []session.Session{}, Unsent: []string{}, Warnings: warnings,
 	}
