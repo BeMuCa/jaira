@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canDrag, dragged, draggable, lanesOf, prune, questionsOf, range, toggle } from './select.ts';
+import { canDrag, dragged, draggable, lanesOf, prune, questionsOf, range, toggle, versionsOf } from './select.ts';
 
 test('toggle and dragged', () => {
   assert.deepEqual(toggle([], 'a'), ['a']);
@@ -17,20 +17,18 @@ test('range stays in one lane and works in both directions', () => {
   assert.deepEqual(range([], lane, 'x', 'b'), ['b'], 'anchor in another lane');
 });
 
-test('on-ref-only, behind-ref, filed and in-flight cards cannot be dragged or picked', () => {
+test('filed and in-flight cards cannot be dragged or picked; a card without a current file can', () => {
   const t = { id: 'a' };
   assert.equal(canDrag(t, false, {}), true);
   assert.equal(canDrag(t, true, {}), false);
-  assert.equal(canDrag({ ...t, 'on-ref-only': true }, false, {}), false);
-  assert.equal(canDrag({ ...t, 'behind-ref': true }, false, {}), false);
   assert.equal(canDrag(t, false, { a: { to: 'x', seen: 0 } }), false);
   assert.equal(canDrag(t, false, { a: { to: 'x', at: '2026-01-01T00:00:00Z', seen: 0 } }), true);
 });
 
 test('a selected card that a refresh took off the board is dropped', () => {
   const d = { tickets: { todo: [{ id: 'a' }, { id: 'b', 'behind-ref': true }] } };
-  assert.deepEqual([...draggable(d, {})], ['a']);
-  assert.deepEqual(prune(['a', 'b', 'gone'], draggable(d, {})), ['a']);
+  assert.deepEqual([...draggable(d, {})], ['a', 'b']);
+  assert.deepEqual(prune(['a', 'b', 'gone'], draggable(d, {})), ['a', 'b']);
 });
 
 test('the lane each card is shown in, for the move to name', () => {
@@ -42,4 +40,11 @@ test('the question each card showed, "" for none; the open ticket is read in its
   const tickets = { human: [{ id: 'a', question: 'old?' }, { id: 'b' }, { id: 'c', question: 'newer?' }] };
   assert.deepEqual(questionsOf(tickets, ['a', 'b', 'gone']), { a: 'old?', b: '', gone: '' });
   assert.deepEqual(questionsOf(tickets, ['a', 'c'], { id: 'c', question: 'read?' }), { a: 'old?', c: 'read?' });
+});
+
+test('only a card without a current file names a version, the open panel before the card', () => {
+  const tickets = { todo: [{ id: 'a', version: 'x' }, { id: 'b', version: '1', 'on-ref-only': true }, { id: 'c', version: '2', 'behind-ref': true }] };
+  assert.deepEqual(versionsOf(tickets, ['a', 'b', 'c', 'gone']), { b: '1', c: '2' });
+  assert.deepEqual(versionsOf(tickets, ['a', 'b'], { id: 'b', version: '3' }), { b: '3' });
+  assert.deepEqual(versionsOf(tickets, ['a'], { id: 'a', version: '3' }), {});
 });

@@ -136,10 +136,7 @@ func (w *webSource) SetAssignee(id, assignee, was string) error {
 
 func (w *webSource) AddNote(id string, n web.NoteInput) (*web.Noted, error) {
 	defer w.begin()()
-	var noted web.Noted
 	change, err := edit.NoteChange(n.Text, w.s.Actor, time.Now(), func(t *ticket.Ticket) error {
-		// Read inside the write, off the ticket that is written.
-		noted.From = t.Version()
 		if err := move.CheckFrom(t, n.From); err != nil {
 			return err
 		}
@@ -163,15 +160,28 @@ func (w *webSource) AddNote(id string, n web.NoteInput) (*web.Noted, error) {
 			}
 		}
 	}
-	t, _, err := edit.Write(w.s, w.y, id, "", "noted", "press again", change)
+	return w.noted(id, "noted", change)
+}
+
+// noted is a write on the file or, where that is missing or old, on the ref,
+// answered with the version it was applied to and the one it left: a write on a
+// ref fetches first, so it may be applied to a state the page never read.
+func (w *webSource) noted(id, doing string, change func(*ticket.Ticket) error) (*web.Noted, error) {
+	var n web.Noted
+	t, _, err := edit.Write(w.s, w.y, id, "", doing, "press again", func(t *ticket.Ticket) error {
+		// Read inside the write, off the ticket that is written, and before
+		// change touches it.
+		n.From = t.Version()
+		return change(t)
+	})
 	if err != nil {
 		if was, lerr := w.s.Load(id); lerr == nil {
 			err = pageErr(was, err)
 		}
 		return nil, w.saved(webErr(err))
 	}
-	noted.To = t.Version()
-	return &noted, w.saved(nil)
+	n.To = t.Version()
+	return &n, w.saved(nil)
 }
 
 func (w *webSource) SetItem(id string, n int, e web.ItemEdit) (web.Written, error) {
@@ -267,16 +277,16 @@ func (w *webSource) SetMilestones(id string, add, remove []string) error {
 // the person's name stands for it.
 func (w *webSource) session() string { return "web:" + w.s.Actor }
 
-func (w *webSource) Claim(id string) error {
+// Claim and Release judge inside the write, of the ticket that is written. Like
+// Reject they hold w.mu over the network trip of a ticket on its ref.
+func (w *webSource) Claim(id string) (*web.Noted, error) {
 	defer w.begin()()
-	_, err := edit.Claim(w.s, id, w.session(), false, time.Now())
-	return w.saved(webErr(err))
+	return w.noted(id, "claimed", edit.ClaimChange(w.session(), false, time.Now()))
 }
 
-func (w *webSource) Release(id string) error {
+func (w *webSource) Release(id string) (*web.Noted, error) {
 	defer w.begin()()
-	_, err := edit.ReleaseClaim(w.s, id, w.session())
-	return w.saved(webErr(err))
+	return w.noted(id, "released", edit.ReleaseChange(w.session()))
 }
 
 // Reject holds w.mu across its network round trip (the fetch for a ticket that

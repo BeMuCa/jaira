@@ -356,7 +356,7 @@ func TestWebAcceptTakesConfirmOnlyWithAVersionAndNoBulk(t *testing.T) {
 	if d.held() != before {
 		t.Error("something was written")
 	}
-	if _, err := webSrc(t, d.ada).MoveMany([]string{d.id}, web.MoveInput{To: "done", Confirm: []web.Confirm{{N: 2}}}, nil, nil); err == nil {
+	if _, err := webSrc(t, d.ada).MoveMany([]string{d.id}, web.MoveInput{To: "done", Confirm: []web.Confirm{{N: 2}}}, nil, nil, nil); err == nil {
 		t.Error("a bulk move took a confirm")
 	}
 }

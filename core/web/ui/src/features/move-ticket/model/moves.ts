@@ -35,6 +35,8 @@ export interface MoveInput {
   from: Record<string, string>;
   // The question each card showed then, '' for none.
   shown: Record<string, string>;
+  // The version each card without a current file showed.
+  version: Record<string, string>;
   force?: boolean;
   [field: string]: unknown;
 }
@@ -165,3 +167,7 @@ export function movedText(results: MoveResult[], lane: string, name: (id: string
   if (moved.length) return `${what} moved to ${lane}`;
   return `${what} ${list.length === 1 ? 'is' : 'are'} already in ${lane}`;
 }
+
+// The refusals a newer read gets past: the ticket was written since, or lost
+// its current file. A gate refusal wrote nothing and keeps the version.
+export const rereads = (results: MoveResult[]) => results.filter((r) => r.status === 409 && !r.elsewhere && !r.refusal).map((r) => r.id);

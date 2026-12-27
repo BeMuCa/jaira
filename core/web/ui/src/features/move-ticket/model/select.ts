@@ -2,13 +2,11 @@ import type { Pendings } from './moves.ts';
 
 interface Draggable {
   id: string;
-  'on-ref-only'?: boolean;
-  'behind-ref'?: boolean;
 }
 
-// A read-only card, or one whose move is still in flight, stays where it is.
+// A filed card, or one whose move is still in flight, stays where it is.
 export const canDrag = (t: Draggable, filed: boolean, pending: Pendings) =>
-  !filed && !t['on-ref-only'] && !t['behind-ref'] && !(pending[t.id] && pending[t.id].at === undefined);
+  !filed && !(pending[t.id] && pending[t.id].at === undefined);
 
 // The cards of the board that can be moved. The logbook is not among them.
 export function draggable(data: { tickets: Record<string, Draggable[]> }, pending: Pendings): Set<string> {
@@ -45,4 +43,24 @@ export function lanesOf(tickets: Record<string, { id: string }[]>, ids: string[]
 export function questionsOf(tickets: Record<string, { id: string; question?: string }[]>, ids: string[], open?: { id: string; question: string }): Record<string, string> {
   const cards = Object.values(tickets).flat();
   return Object.fromEntries(ids.map((id) => [id, (open?.id === id ? open.question : cards.find((t) => t.id === id)?.question) ?? '']));
+}
+
+interface Versioned {
+  id: string;
+  version?: string;
+  'on-ref-only'?: boolean;
+  'behind-ref'?: boolean;
+}
+
+// The version each card without a current file showed: its move is written on
+// the ref, and only on that state. A card with a file names none, as a refused
+// move saves the typed text into the file and its retry would refuse itself.
+export function versionsOf(tickets: Record<string, Versioned[]>, ids: string[], open?: { id: string; version: string }): Record<string, string> {
+  const cards = Object.values(tickets).flat();
+  return Object.fromEntries(ids.flatMap((id) => {
+    const t = cards.find((t) => t.id === id);
+    if (!t || !(t['on-ref-only'] || t['behind-ref'])) return [];
+    const v = open?.id === id ? open.version : t.version;
+    return v ? [[id, v]] : [];
+  }));
 }

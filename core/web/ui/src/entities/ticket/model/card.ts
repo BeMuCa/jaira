@@ -49,8 +49,8 @@ export function stateBadge(t: BoardTicket, lane: BoardLane, state: TicketState):
 export function placeBadges(t: BoardTicket, unsent: ReadonlySet<string>): Badge[] {
   const out: Badge[] = [];
   const add = (text: string, tone: Badge['tone'], title: string) => out.push({ text, tone, title });
-  if (t['behind-ref']) add('Pull', 'blue', `The file here is older than its ref; this shows the ref. 'jaira pull ${t.handle}' brings the file up to it.`);
-  if (t['on-ref-only']) add('Read-only', '', `Only on its ref; 'jaira pull ${t.handle}' brings it here.`);
+  if (t['behind-ref']) add('Old file', 'blue', `The file here is older than its ref; this shows the ref. A move, a claim or a note is written to the ref, without 'jaira pull ${t.handle}'.`);
+  if (t['on-ref-only']) add('On ref', '', `Only on its ref; a move, a claim or a note is written to the ref, without 'jaira pull ${t.handle}'.`);
   if (t.filed !== undefined) add(`Filed ${filedDay(t.filed)}`.trim(), '', "In the logbook; 'jaira restore' brings it back.");
   if (unsent.has(t.id)) add('Unsent', '', 'Written here, not yet on the remote.');
   return out;

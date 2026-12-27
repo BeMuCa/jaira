@@ -682,3 +682,52 @@ func TestWebWritesUnderTheNameThePeopleListGivesNow(t *testing.T) {
 		t.Errorf("the epic's ref commit is authored by %q, want Ada Lovelace", author)
 	}
 }
+
+// A card without a current file carries the version a move of it names, and a
+// second write on the ref within the second of the first changes the scan.
+func TestWebCardOnARefCarriesItsVersion(t *testing.T) {
+	for _, place := range []string{"ref", "behind", "file"} {
+		t.Run(place, func(t *testing.T) {
+			d := newDecidable(t, place, "in-progress", "ada", false)
+			var board web.Board
+			webGet(t, d.b.h, strings.TrimSuffix(d.b.base, "/tickets")+"/board", &board)
+			want := any(nil)
+			if place != "file" {
+				want = d.shown()["version"]
+			}
+			if cards := board.Tickets["in-progress"]; len(cards) != 1 || cards[0]["version"] != want {
+				t.Errorf("cards %v; want version %v", cards, want)
+			}
+		})
+	}
+}
+
+func TestWebScanSeesTwoRefWritesInOneSecond(t *testing.T) {
+	d := newDecidable(t, "ref", "in-progress", "ada", false)
+	w := webSrc(t, d.ada)
+	write := func(text string) (string, string) {
+		tk, err := w.y.Rewrite(d.id, func(tk *ticket.Ticket) error {
+			tk.Doc().SetBody(tk.Doc().Body() + "\n" + text + "\n")
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		scan, err := w.Scan()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ticket.FormatStamp(tk.UpdatedAt), fmt.Sprint(scan)
+	}
+	for i := 0; i < 20; i++ {
+		at1, one := write(fmt.Sprint("a", i))
+		at2, two := write(fmt.Sprint("b", i))
+		if at1 == at2 {
+			if one == two {
+				t.Error("the second write went unseen")
+			}
+			return
+		}
+	}
+	t.Skip("no two writes landed in one second")
+}

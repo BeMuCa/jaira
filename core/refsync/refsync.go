@@ -2306,6 +2306,24 @@ func (y *Syncer) builtOn(t *ticket.Ticket, sha string) string {
 	return ""
 }
 
+// readTicket is the ticket on the ref of id and the lease to write it under. A
+// ref that carries another ticket, or none, is refused, so that no write goes
+// over it. A missing ref is gitref.ErrNoRef, for the caller to word.
+func (y *Syncer) readTicket(id string) (*ticket.Ticket, string, error) {
+	content, lease, err := y.Repo.Read(id)
+	if err != nil {
+		return nil, "", err
+	}
+	t, err := parseTicket(content)
+	if err != nil {
+		return nil, "", fmt.Errorf("refsync: the ref for %s does not carry a ticket: %w", id, err)
+	}
+	if !strings.EqualFold(t.ID, id) {
+		return nil, "", fmt.Errorf("refsync: the ref for %s does not carry that ticket", id)
+	}
+	return t, lease, nil
+}
+
 func parseTicket(content []byte) (*ticket.Ticket, error) {
 	d, err := ticket.ParseDoc(content)
 	if err != nil {
@@ -2561,17 +2579,11 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 	if err := y.fetch(); err != nil {
 		return nil, err
 	}
-	content, lease, err := y.Repo.Read(id)
+	t, lease, err := y.readTicket(id)
 	if err != nil {
 		return nil, err
 	}
-	d, err := ticket.ParseDoc(content)
-	if err != nil {
-		return nil, fmt.Errorf("refsync: the ref for %s does not carry a ticket: %w", id, err)
-	}
-	if ticketOf(id, content) == nil {
-		return nil, fmt.Errorf("refsync: the ref for %s does not carry that ticket", id)
-	}
+	d := t.Doc()
 	// Before the push: a ticket that cannot be written here is not taken.
 	title, _, _ := d.Scalar(ticket.FieldTitle)
 	path = filepath.Join(y.Store.TicketsDir(), ticket.Filename(id, title))
@@ -2696,14 +2708,11 @@ func (y *Syncer) Release(id string, force bool) (*Released, error) {
 	if err := y.fetch(); err != nil {
 		return nil, err
 	}
-	content, lease, err := y.Repo.Read(id)
+	t, lease, err := y.readTicket(id)
 	if err != nil {
 		return nil, err
 	}
-	d, err := ticket.ParseDoc(content)
-	if err != nil {
-		return nil, fmt.Errorf("refsync: the ref for %s does not carry a ticket: %w", id, err)
-	}
+	d := t.Doc()
 	holder, _, _ := d.Scalar(ticket.FieldAssignee)
 	if strings.TrimSpace(holder) != "" && !y.isMe(holder) && !force {
 		out := &Released{ID: id}
@@ -2782,21 +2791,14 @@ func (y *Syncer) Rewrite(id string, change func(*ticket.Ticket) error) (*ticket.
 	if err != nil {
 		return nil, err
 	}
-	content, lease, err := y.Repo.Read(id)
+	t, lease, err := y.readTicket(id)
 	if errors.Is(err, gitref.ErrNoRef) {
 		return nil, fmt.Errorf("%s: %w", ticket.Handle(id), ticket.ErrNotFound)
 	}
 	if err != nil {
 		return nil, err
 	}
-	d, err := ticket.ParseDoc(content)
-	if err != nil {
-		return nil, fmt.Errorf("refsync: the ref for %s does not carry a ticket: %w", id, err)
-	}
-	t, err := ticket.Decode(d, "")
-	if err != nil {
-		return nil, err
-	}
+	d := t.Doc()
 	if err := ticket.Amend(t, y.Actor, change); err != nil {
 		return nil, err
 	}
@@ -2862,21 +2864,14 @@ func (y *Syncer) Reject(id, kind, why, duplicateOf string, now time.Time, check 
 	if _, err := y.oldFile(id); err != nil {
 		return nil, "", fmt.Errorf("%w; reject it through the store", err)
 	}
-	content, lease, err := y.Repo.Read(id)
+	t, lease, err := y.readTicket(id)
 	if errors.Is(err, gitref.ErrNoRef) {
 		return nil, "", fmt.Errorf("%s: %w", ticket.Handle(id), ticket.ErrNotFound)
 	}
 	if err != nil {
 		return nil, "", err
 	}
-	d, err := ticket.ParseDoc(content)
-	if err != nil {
-		return nil, "", fmt.Errorf("refsync: the ref for %s does not carry a ticket: %w", id, err)
-	}
-	t, err := ticket.Decode(d, "")
-	if err != nil {
-		return nil, "", err
-	}
+	d := t.Doc()
 	if t.Rejected.Kind != "" {
 		return t, "", fmt.Errorf("%s: %w (%s by %s)", ticket.Handle(id), ErrAlreadyRejected, t.Rejected.Kind, y.name(t.Rejected.By))
 	}

@@ -258,6 +258,9 @@ func (w *webSource) moveOne(id string, in web.MoveInput, fetched fetchOutcome, l
 		return res, unread(t)
 	}
 	// Writing the ref fetches too: refused here, before that one could hang.
+	if onRef && w.noRemote != nil {
+		return res, fmt.Errorf("%s: %w", ticket.Handle(t.ID), w.noRemote)
+	}
 	if onRef && fetched.noAnswer {
 		return res, fmt.Errorf("%s: the branches got %s, and the ticket is only on its ref here, so nothing was written — press again: %w",
 			ticket.Handle(t.ID), fetched.problem, web.ErrConflict)
@@ -336,9 +339,12 @@ func (w *webSource) moveOne(id string, in web.MoveInput, fetched fetchOutcome, l
 		req.ByPerson, req.ClaimOnPull = true, true
 	}
 	if onRef {
-		// Deciding takes nobody's ticket over, and what was judged above holds
-		// for one lane only.
-		req.ClaimOnPull, req.From = false, t.Status
+		// Deciding takes nobody's ticket over; taking a card up claims it, as
+		// with a file. What was judged above holds for one lane only.
+		if ok && (from.RequiresHumanExit || from.RequiresQuestion) || in.Answers != "" {
+			req.ClaimOnPull = false
+		}
+		req.From = t.Status
 	}
 	// Ticks and move are one write: a refused move.Move without Write keeps what
 	// was staged.
@@ -468,7 +474,7 @@ func (w *webSource) byTicket(field string, ids []string, from map[string]string)
 	return tickets, lanes, clash, nil
 }
 
-func (w *webSource) MoveMany(ids []string, in web.MoveInput, from, shown map[string]string) ([]web.MoveResult, error) {
+func (w *webSource) MoveMany(ids []string, in web.MoveInput, from, shown, version map[string]string) ([]web.MoveResult, error) {
 	var landed []*ticket.Ticket
 	results := make([]web.MoveResult, 0, len(ids))
 	var actor string
@@ -479,6 +485,7 @@ func (w *webSource) MoveMany(ids []string, in web.MoveInput, from, shown map[str
 	fetched := w.fetchFor(ids, in.To)
 	func() {
 		defer w.begin()() // a panic in the move must not leave the write lock held
+		defer func() { w.noRemote = nil }()
 		tickets, lanes, clash, e := w.byTicket("from", ids, from)
 		if err = e; err != nil {
 			return
@@ -487,14 +494,20 @@ func (w *webSource) MoveMany(ids []string, in web.MoveInput, from, shown map[str
 		if err = e; err != nil {
 			return
 		}
-		in.Version = "" // one version cannot speak for several tickets
+		_, versions, stale, e := w.byTicket("version", ids, version)
+		if err = e; err != nil {
+			return
+		}
 		for _, id := range tickets {
 			res := web.MoveResult{ID: id}
 			var moveErr error
-			if clash[id] {
+			switch {
+			case clash[id]:
 				moveErr = invalid("from names two lanes for %s; nothing was written", id)
-			} else {
-				in.From, in.Shown = lanes[id], nil
+			case stale[id]:
+				moveErr = invalid("version names two versions for %s; nothing was written", id)
+			default:
+				in.From, in.Shown, in.Version = lanes[id], nil, versions[id]
 				if q, ok := asked[id]; ok {
 					if unsure[id] {
 						q = "" // two questions for one ticket: empty neither
@@ -502,6 +515,11 @@ func (w *webSource) MoveMany(ids []string, in web.MoveInput, from, shown map[str
 					in.Shown = &q
 				}
 				res, moveErr = w.moveOne(id, in, fetched, &landed)
+				// An unreachable remote is asked once, not once per card.
+				var r *edit.Refusal
+				if errors.As(moveErr, &r) && r.Reason == "no_remote" {
+					w.noRemote = moveErr
+				}
 			}
 			if moveErr != nil {
 				res.Fail(moveErr)

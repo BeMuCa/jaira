@@ -39,7 +39,7 @@ test('one badge, the first that applies', () => {
 test('where the card stands: pull, read-only, filed, unsent', () => {
   const texts = (t: BoardTicket, unsent: string[] = []) => placeBadges(t, new Set(unsent)).map((b) => b.text);
   assert.deepEqual(texts(base), []);
-  assert.deepEqual(texts({ ...base, 'behind-ref': true, 'on-ref-only': true }, [base.id]), ['Pull', 'Read-only', 'Unsent']);
+  assert.deepEqual(texts({ ...base, 'behind-ref': true, 'on-ref-only': true }, [base.id]), ['Old file', 'On ref', 'Unsent']);
   assert.deepEqual(texts({ ...base, filed: '2026-01-02' }), ['Filed 2 Jan']);
   assert.equal(filedDay('garbage'), 'garbage');
   assert.equal(filedDay('2026-13-01'), '2026-13-01');

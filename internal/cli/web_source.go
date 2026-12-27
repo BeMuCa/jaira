@@ -40,6 +40,9 @@ type webSource struct {
 	s    *ticket.Store
 	y    *refsync.Syncer
 	late *lateRecorder // y as the store's recorder and the milestone writes'
+	// noRemote is the refusal of an earlier ticket of the bulk move under way
+	// whose ref the remote could not be reached for; under mu.
+	noRemote error
 	// pushing is held by a push, which runs outside mu, and by actAsNow while
 	// it renames who acts: the syncer reads Actor while it flushes.
 	pushing sync.Mutex

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { neededFields, merge, overlay, ready, retries, settled, worthTelling, type MoveResult, movedText, split, there, answered } from './moves.ts';
+import { neededFields, merge, overlay, ready, retries, settled, worthTelling, type MoveResult, movedText, split, there, answered, rereads } from './moves.ts';
 
 const t = (id: string, status: string, at = '2026-01-01T10:00:00Z') => ({ id, handle: id, title: id, status, updated_at: at });
 const board = (...ts: ReturnType<typeof t>[]) => ({
@@ -150,4 +150,10 @@ test('a move leaves out the cards that may not go, not the ones already there', 
     assert.deepEqual(got, { going: want === 'going' ? ['a'] : [], left: want === 'left' ? ['a'] : [] }, name);
     assert.equal(there({ a: noted }, now === undefined ? {} : { a: now }, 'done', 'a'), want === 'there', name);
   }
+});
+
+test('the version is read again after a 409 that a newer read gets past', () => {
+  const r = (id: string, more: object) => ({ id, moved: false, status: 409, ...more });
+  const results = [r('a', {}), r('b', { elsewhere: true }), r('c', { refusal: { refused: [], force_allowed: true, needs: [] } }), r('d', { status: 404 }), { id: 'e', moved: true }];
+  assert.deepEqual(rereads(results), ['a']);
 });
