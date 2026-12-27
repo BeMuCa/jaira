@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:43:50Z
+updated-at: 2026-12-27T23:44:33Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -112,3 +112,4 @@ hunt report: 9 findings, all change, all in this one note as asked | read whole:
 - **2026-12-27 23:33 · Berk** — review: done at 413c724e3
 - **2026-12-27 23:37 · Berk** — The review's three edges are closed, the one left to decide as well: a message that arrives below a tall selected one stays unread until it is on screen, so its count stands beside the name (TestAMessageBelowTheWindowStaysUnread). The row of an unproven message names its sender also when it is about a ticket (TestAnUnprovenMessageIsANotification). stop-after-fix set: small delta, only the change since 413c724e3 is reviewed.
 - **2026-12-27 23:43 · Berk** — review: done at f5212aab5
+- **2026-12-27 23:44 · Berk** — After the second review one line changed: readShown lays the conversation out only while something from this person is unread (it cost 84 ms per key at 1000 messages). It is the fix that review proposed and tried; the Comms tests pass after it, no agent reviewed the commit itself.
