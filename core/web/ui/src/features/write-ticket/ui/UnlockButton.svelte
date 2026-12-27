@@ -7,7 +7,7 @@
   let error = $state('');
   let busy = $state(false);
 
-  // Face ID is asked for only straight inside the tap: nothing is waited for
+  // The passkey is asked for only straight inside the tap: nothing is waited for
   // before it.
   async function unlock() {
     busy = true;

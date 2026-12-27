@@ -68,7 +68,7 @@ func TestAPhoneAndItsSessionEndInEveryProject(t *testing.T) {
 		want string
 	}{
 		"removed":  {func(s *phone.Store, _ *clock) error { return s.Remove("iPhone") }, "not registered"},
-		"12 hours": {func(_ *phone.Store, c *clock) error { c.at = c.at.Add(phone.SessionFor); return nil }, "Face ID again"},
+		"12 hours": {func(_ *phone.Store, c *clock) error { c.at = c.at.Add(phone.SessionFor); return nil }, "unlock it again"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			shop, d, c := registered(t)
