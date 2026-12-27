@@ -50,6 +50,12 @@
   // svelte-ignore state_referenced_locally
   let error = $state(draft.sent ? `This was sent before and no answer arrived. ${look}` : '');
   let busy = $state(false);
+  // What went wrong with a send, always said through here: with an earlier send
+  // nobody knows the end of, no message may drop the warning. once is the
+  // promise that holds only without one.
+  function tell(text: string, once = '') {
+    error = draft.sent ? `${text.replace(/\.$/, '')}. ${look}` : text + once;
+  }
   let half = $state<{ id: string; text: string } | null>(null);
 
   const lacks = $derived(missing(draft));
@@ -90,7 +96,7 @@
       const what = e instanceof HttpError ? e.message : `jaira web did not answer (${message(e)})`;
       // A refusal now says nothing about an earlier send.
       draft.sent = sentBefore || lost;
-      error = draft.sent ? `${what}. ${look}` : what;
+      tell(what);
       return;
     }
     await made(t, epic, async () => {
@@ -112,13 +118,13 @@
     try {
       const open = await phone.read();
       if (!open) {
-        error = 'The page is locked. Unlock it with Face ID and press Create ticket again.';
+        tell('The page is locked. Unlock it with Face ID and press Create ticket again.');
         return;
       }
       t = await createByPhone(repo, open, { ...body($state.snapshot(draft), board), epic }, draft.id, phone.here());
     } catch (e) {
       if (!(e instanceof Refused)) {
-        error = `jaira web did not answer (${message(e)}). Press Create ticket again: it is made once.`;
+        tell(`jaira web did not answer (${message(e)})`, '. Press Create ticket again: it is made once.');
       } else if (e.before) {
         const was = e.before as Created;
         draft.id = newId();
@@ -129,10 +135,8 @@
         if (e.kind === 'unclear') {
           draft.id = newId();
           draft.sent = true;
-          error = e.message;
-        } else {
-          error = draft.sent ? `${e.message}. ${look}` : e.message;
         }
+        tell(e.message);
       }
       return;
     }

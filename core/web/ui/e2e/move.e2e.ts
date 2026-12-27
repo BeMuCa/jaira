@@ -2356,12 +2356,14 @@ test('a registered phone creates a ticket, once, whatever became of the answer',
   let lose = false;
   let unclear = false;
   let refuse = false;
+  let offline = false;
   await context.route('https://board.test/**', async (route) => {
     const asked = route.request();
     const to = new URL(asked.url());
     if (to.pathname.endsWith('/events')) return route.abort();
     if (unclear && to.pathname.endsWith('/api/changes')) return route.fulfill({ status: 409, json: { error: 'nobody knows how it ended', kind: 'unclear' } });
     if (refuse && to.pathname.endsWith('/api/changes')) return route.fulfill({ status: 400, json: { error: 'no such thing' } });
+    if (offline && to.pathname.endsWith('/api/changes')) return route.abort();
     const headers = Object.fromEntries(Object.entries(await asked.allHeaders()).filter(([k]) => !k.startsWith(':') && k !== 'accept-encoding'));
     const body = asked.postDataBuffer() ?? undefined;
     carried.push(`${asked.url()} ${body ?? ''}`);
@@ -2459,15 +2461,40 @@ test('a registered phone creates a ticket, once, whatever became of the answer',
   unclear = true;
   await until(() => create.isEnabled(), 'Create stays off');
   await create.click();
-  await dlg.getByRole('alert').filter({ hasText: 'nobody knows how it ended' }).waitFor();
+  await dlg.getByRole('alert').filter({ hasText: /nobody knows how it ended.*may already exist/ }).waitFor();
   await reload();
   await dlg.getByRole('alert').filter({ hasText: 'may already exist' }).waitFor();
 
-  // A refusal after that keeps the warning beside it.
+  // So does the message of a session that ended meanwhile, as when another tab
+  // locks.
   unclear = false;
+  await until(() => create.isEnabled(), 'Create stays off');
+  await phone.evaluate(() => new Promise<void>((done, fail) => {
+    const opening = indexedDB.open('jaira-phone', 3);
+    opening.onerror = () => fail(opening.error);
+    opening.onsuccess = () => {
+      const tx = opening.result.transaction('session', 'readwrite');
+      tx.objectStore('session').delete('open');
+      tx.oncomplete = () => { opening.result.close(); done(); };
+      tx.onerror = () => fail(tx.error);
+    };
+  }));
+  await create.click();
+  await dlg.getByRole('alert').filter({ hasText: /page is locked.*may already exist/ }).waitFor();
+
+  // And of a press that never reaches the server: nothing is made once, the
+  // ticket of the unclear send has another number.
+  await until(() => unlock.isEnabled(), 'Unlock stays off');
+  await unlock.click();
+  await until(() => create.isEnabled(), 'Create stays off');
+  offline = true;
+  await create.click();
+  await dlg.getByRole('alert').filter({ hasText: /did not answer.*may already exist/ }).waitFor();
+  assert.equal(await dlg.getByText('it is made once').count(), 0);
+  offline = false;
+
+  // A refusal after that keeps the warning beside it.
   refuse = true;
-  await until(() => unlock.isVisible(), 'no Unlock').catch(() => {});
-  if (await unlock.isVisible()) await unlock.click();
   await until(() => create.isEnabled(), 'Create stays off');
   await create.click();
   await dlg.getByRole('alert').filter({ hasText: /no such thing.*may already exist/ }).waitFor();
