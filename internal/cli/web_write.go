@@ -289,6 +289,12 @@ func (w *webSource) Reject(id string, r web.Reject) error {
 	if err != nil {
 		return webErr(err)
 	}
+	// A file older than its ref is judged as the page shows it and rejected on
+	// the ref, like a ticket with no file here.
+	if n := w.s.Newest(t); n.BehindRef {
+		n.ReadOnly = true
+		t = n
+	}
 	// shortcut: a file is checked before the write, not inside it, so a command
 	// run in the milliseconds between still wins; give Store.Reject a check if
 	// that bites.

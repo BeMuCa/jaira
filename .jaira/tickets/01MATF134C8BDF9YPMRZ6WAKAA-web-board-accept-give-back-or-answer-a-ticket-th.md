@@ -1,7 +1,7 @@
 ---
 id: 01MATF134C8BDF9YPMRZ6WAKAA
 title: "Web board: accept, give back or answer a ticket that is only on its ref, without a terminal"
-status: testing
+status: critique
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -22,21 +22,23 @@ related: []
 commits:
   - 0db1471802c8da8b6aa86936aebbb7459552ffbd
 created-at: 2026-12-27T00:39:53Z
-updated-at: 2026-12-27T04:28:12Z
+updated-at: 2026-12-27T07:23:06Z
 updated-by: Kinan
-claimed-by: DZQ75T-2658443
-claimed-at: 2026-12-27T04:21:23Z
-outcome-what: "Web board decides tickets on their ref (ref-only or file behind) via edit.Write/refsync.Rewrite and move.Request.Write/Check. Round 2: a move, answer or reject that names no version on a ticket with no current file is 409 and writes nothing, so a bulk move takes no such ticket; reject checks the version after the fetch (refsync.Reject); dead Reload dropped; the queued-write refusal no longer sends the person to a terminal. Merged feat/rn34dw and feat/web-board, dist rebuilt."
-outcome-why: "The panel told the person to run 'jaira pull' before they could decide; round 1 let a press land on a state the page never showed."
-outcome-resolves: "Accept, Give back and answer work on ref-only and behind tickets with no file written and assignee unchanged; a press on a state the person did not see is refused, keeps the text, and the next press lands (TestWebDecisionWithoutAVersionOnATicketThatWentStale, e2e meanwhile ref/file). Checked: concurrency (version on the written ticket, lease), error paths, input, permissions. On 0db147180: npm test 521/521, full e2e 265/265, Go ticket/refsync/edit/move/lane/web/internal cli/tui and tests-always ok, go vet ok."
+claimed-by: "DZQ75T-2128542"
+claimed-at: 2026-12-27T07:02:06Z
+outcome-what: "Web board decisions (Accept, Give back, Reject, answer) name the version begun on, carried over the page's own writes; web Reject also takes a ticket whose file is older than its ref. dist rebuilt."
+outcome-why: "Testing: the version was read at press time, so a teammate's write behind an open dialog or under typed text was decided on unread."
+outcome-resolves: "A change by somebody else after the decision was begun answers 409, text kept, panel refreshed, next press lands (e2e 'begun' x6, 'begins anew', own-save x2). On the final commit: npm test 522/522, full e2e 274/274, wintrap and core/role ok; on the same Go code go test core/{ticket,refsync,edit,move,lane,web} internal/{cli,tui} ok, go vet ok."
 review-summary: none
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: |-
   Folded: the hook-log script of TestWebMoveFiresTheMoveHook and the new hookLog helper were the same thing, now one helper; the hand-made updated-at surgery in newDecidable is one regexp; the gate case overwrote its own expected text, now it is stated once; a needless alias in rewrite_test.go; four lines of error handling in inOwnTree that dropped the error anyway. No behaviour changed, no dead production code found.
   Left on purpose: inOwnTree (web_move.go) repeats the few lines of edit.DeriveCommits and of the fallback to the served checkout, because it looks the worktree up per ticket and the lane trim after a move stamps other tickets with it; EnterDoorway beside FileLane, because an "only" filter there also changes which problems are reported; Move and moveThrough write the step order twice (critique: staging of a refused file move); edit.Write and move.Request.Write stay for 7BHXAN and 58SY0H; Rewrite reads the ref twice, which is nothing beside its fetch and push.
+test-verdict: "fail: DoD 6 and 16 unmet - an open Give back/Reject dialog or typed answer lands over a teammate's change after a live refresh; all else green (npm 521/521, e2e 265/265, go test ./... only the 2 known SSHAlias fails, replay 50/50)"
+hunt-verdict: "fail: bughunt done at f8f46523a - 1 change blocker (version taken at press time, same as test-verdict), 1 pre-existing (web Reject on an overtaken file, note for the person)"
 ---
 
 # Web board: accept, give back or answer a ticket that is only on its ref, without a terminal
@@ -54,7 +56,7 @@ review-gaps: |-
 - [x] After the decision, accepted or refused, the served checkout has no new ticket file, and the assignee is unchanged, also when it is somebody else
   proof: internal/cli/web_ref_decide_test.go untouched(), assignee rotated ada/grace/nobody
 - [x] When the remote cannot be reached, or somebody else changed the ticket meanwhile, the page says so, writes nothing and keeps the typed text
-  proof: internal/cli/web_ref_decide_test.go TestWebDecisionThatCannotBeWrittenWritesNothing (written meanwhile, offline); e2e 'a decision on a ticket another clone wrote meanwhile keeps the text'
+  proof: e2e 'on a ref|file ticket written by a teammate after it was begun' (give back, reject, answer, live updates on); 'a decision on a ticket another clone wrote meanwhile'; offline: TestWebDecisionThatCannotBeWrittenWritesNothing
 - [x] The panel of a waiting ref-only ticket no longer tells the person to run 'jaira pull' in order to decide
   proof: core/web/ui/src/features/edit-ticket/model/places.ts readOnly; places.test.ts; e2e open() asserts no 'jaira pull' in the panel
 - [x] Release note, and the design spec's lines on read-only tickets, say what now works
@@ -74,7 +76,7 @@ review-gaps: |-
 - [x] The hook and the plugin event fire once for a decision on a ref, and not for a refused one
   proof: internal/cli/web_ref_decide_test.go TestWebDecidesATicketWithoutACurrentFile (move.Moved and hookLog)
 - [x] acceptance rule: refusing a decision the person has to press again is better than deciding on a state they did not see
-  proof: version checked inside the write (MoveInput.Version), e2e meanwhile test; web_move.go unseen()
+  proof: a decision names the version it was begun on: actions.svelte.ts decide(), api/seen.ts; e2e 'begun', 'begins anew', 'a field the person saves after beginning refuses no decision'
 
 ## Options
 
@@ -139,3 +141,10 @@ For 7BHXAN: ClaimOnPull is off for every move on a ref, not only for decisions, 
 - Merges: assign.go keeps edit.Write and takes CleanLine from RN34DW; places.ts and places.json agree; dist is identical to a fresh build of HEAD.
 - Ran: go test ./internal/cli -run "TestWeb(Decision|Reject|Places|Bulk|Move|Assign|Search)" ok. No e2e run in this lane.
 - **2026-12-27 04:28 · Kinan** — optimize: only small cleanups, almost all in tests. Ran: go test ./internal/cli -run TestWeb, ./core/refsync -run Rewrite, ./internal/wintrap, and the core/role check, all ok. The page did not change, so no dist build and no e2e run.
+- **2026-12-27 05:23 · Kinan** — bughunt: change: blocker: core/web/ui/src/features/edit-ticket/model/actions.svelte.ts:17-20 (held), with ui/Ask.svelte:65 and widgets/ticket-panel/ui/TicketPanel.svelte:195 - class: a decision freezes what was shown (from, question) when its box opens but takes the version at press time from the live panel, so a write that arrived meanwhile passes the version check; applies to both dialogs (Give back, Reject) on a ref-only or behind ticket, where the modal covers the panel while the person types (the inline answer box uses the same held()); example: Give back dialog open, another clone notes 'STOP do not touch this', the panel behind refreshes, press: the ticket is given back, no refusal (Reject likewise rejects it). Contradicts DoD 6 and the acceptance rule. ran: scratch e2e on a copy (ref-only signoff ticket, dialog open, note from a second clone, 'jaira fetch', wait until the page holds the note, press): dialog closed, 'jaira show' = in-progress for Give back and 'rejected wontfix' for Reject, both with the unseen note on them. blame: held() is eed69fe774 (this ticket).
+- **2026-12-27 05:23 · Kinan** — bughunt: pre-existing: internal/cli/web_write.go:288-310 (Reject) - class: a web decision on a file whose queued write the ref has moved past is not asked w.unseen, unlike move and answer (web_move.go:88), so it lands on a state the page never showed; example: ada has an unsent note on a signoff ticket, grace moves it to human with a question and ada's clone fetches; POST /reject {why, from: signoff} answers 200, the file is archived, and the next send merges the rejection into grace's ticket. blame: fb45787863 (web Reject on a file, older than the ticket). ran: scratch go test TestHuntRejectOvertaken on a copy (200; after 'jaira fetch' the ref carries rejected plus the queued note).
+- **2026-12-27 05:23 · Kinan** — hunt report: 2 findings (1 change, blocker; 1 pre-existing), both as notes on 6WAKAA | read whole: core/edit/write.go, core/edit/assign.go, core/move/move.go, internal/cli/web_move.go, internal/cli/web_write.go, actions.svelte.ts, drafts.ts, places.ts, places.json, Ask.svelte, Foot.svelte; read as diff or by the relevant functions only: core/refsync/refsync.go (Rewrite, Reject, Release, stale check, Ahead, Overtaken), core/ticket/store.go and trim.go, core/lane/settle.go, core/edit/checklist.go, file.go, set.go, core/web/write.go | not reviewed: test files, e2e, built dist, design spec; no full test run; I saw the ticket's story (an unfiltered 'jaira show') before loading the role, so this hunt was not fully blind
+- **2026-12-27 05:23 · Kinan** — bughunt: done at f8f46523a - 2 findings (1 change, 1 pre-existing) in 30 files, first hunt; concurrency, error paths, input, permissions checked; files: core/edit/assign.go core/edit/checklist.go core/edit/file.go core/edit/set.go core/edit/write.go core/lane/settle.go core/move/move.go core/refsync/refsync.go core/refsync/rewrite_test.go core/release/notes/6WAKAA.md core/ticket/doorway_test.go core/ticket/store.go core/ticket/trim.go core/web/ui/dist/assets/index-Bh69KWnU.js core/web/ui/dist/assets/index-fNBddRxJ.js core/web/ui/dist/index.html core/web/ui/e2e/move.e2e.ts core/web/ui/src/features/edit-ticket/model/actions.svelte.ts core/web/ui/src/features/edit-ticket/model/drafts.ts core/web/ui/src/features/edit-ticket/model/places.json core/web/ui/src/features/edit-ticket/model/places.test.ts core/web/ui/src/features/edit-ticket/model/places.ts core/web/ui/src/features/edit-ticket/ui/Ask.svelte core/web/ui/src/widgets/ticket-panel/ui/Foot.svelte core/web/web_test.go core/web/write.go docs/superpowers/specs/2026-12-19-web-board-design.md internal/cli/web_move.go internal/cli/web_move_from_test.go internal/cli/web_move_test.go internal/cli/web_places_test.go internal/cli/web_ref_decide_test.go internal/cli/web_search_test.go internal/cli/web_write.go internal/cli/web_write_test.go
+- **2026-12-27 05:23 · Kinan** — testing: class: a decision names the version read at press time, not the one of the state the person saw (DoD 6 and 16 unticked); example: reproduced in a browser at 1400 and 390px on a ref-only signoff ticket - Give back or Reject dialog open, another clone notes "STOP", page refreshes behind the modal, press lands, no refusal. The inline answer box does the same: only the "Notes 2" count changes. fix: fix the version where from and shown are fixed (dialog opens; answer: typing starts) and take the fresh one only after a refusal, so the second press lands; e2e over give back, reject and answer with /api/events left ON (the current meanwhile test aborts it, which is why it passes). Same cause as the bughunt change note.
+- **2026-12-27 05:23 · Kinan** — testing: note: (1) the pre-existing bughunt finding (Reject on an overtaken file skips w.unseen) is left for the person; same subject, likely a one-call fix. (2) elsewhere, seen on a scratch board, cause not checked and not compared with master: on a shared board with no tracked file under .jaira/tickets, jaira pull run in a linked worktree writes the ticket file into the MAIN checkout. Not filed.
+- **2026-12-27 07:23 · Kinan** — round 3 (in-progress): a decision names the version it was begun on, always (file tickets too): Accept button and key a = at the press; Give back/Reject dialog = at open (R too); answer box (button, Ctrl+Enter) = first character, cleared box begins anew. Own panel writes carry it (api/seen.ts; a write without a version is preceded by a read, ms window, shortcut comment). After a 409 the version is retaken from the refreshed panel; a dialog keeps from/shown, so a LANE or question change needs reopening it (old guard, left). Also fixed, found by the new e2e: web Reject on a file gone old under the open dialog said 'jaira pull'; refsync.Reject now takes a behind file as Rewrite does, and 'behind' offers reject. NOT covered: board drag and lane picker (bulk /tickets/move, from+shown only on a current file; per-ticket version is 7BHXAN), /waiting (cockpit), Delete/File away/Archive. Pre-existing overtaken-file Reject note stays. Pre-read is only for dod|notes|tags|milestones|claim|release: on restore it made an existing File away e2e fail (show races the restore).

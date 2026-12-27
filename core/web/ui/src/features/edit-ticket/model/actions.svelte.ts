@@ -1,8 +1,9 @@
 // The writes that decide about a ticket: accept, answer, give back, reject,
 // delete. Each names the lane the person was shown (from), and none goes while
 // typed text would be left behind.
-import { loadPanel, panel, type FullTicket } from '@/entities/ticket';
+import { panel, putPanel, type FullTicket } from '@/entities/ticket';
 import { say } from '@/shared/lib/toast.svelte';
+import { carried } from '../api/seen';
 import { send, server } from '../api/write';
 import { keyOf, norm } from './drafts';
 import { answerNote } from './panel';
@@ -12,20 +13,26 @@ export const ANSWER = keyOf({ kind: 'new', name: 'answer' });
 const GIVE_BACK = keyOf({ kind: 'new', name: 'give-back' });
 const REJECT = keyOf({ kind: 'new', name: 'reject' });
 
-// A decision on a ticket with no current file here names the version the page
-// holds when the write goes, so a save queued ahead of it does not refuse it.
-function held(t: FullTicket) {
-  const now = panel.ticket?.id === t.id ? panel.ticket : t;
-  return now['on-ref-only'] || now['behind-ref'] ? { version: now.version } : {};
-}
+// What the person began a decision on: the ticket's version when they pressed
+// Accept, opened the dialog or typed the first character of an answer.
+export interface Seen { version?: string }
 
-// A refused decision reads the ticket again: the next press is made on what the
-// page shows then.
-function decide(repo: string, id: string, path: '/move' | '/notes' | '/reject', body: object) {
-  return send(repo, id, 'POST', path, body).catch((e) => {
-    if ((e as { status?: number }).status === 409 && panel.repo === repo && panel.ticket?.id === id) void loadPanel(repo, panel.id);
+// The write names that version, carried over this page's own writes. A refused
+// decision reads the ticket again and, where the panel shows it, takes that as
+// seen: the next press is made on what the page shows then.
+async function decide(repo: string, id: string, path: '/move' | '/notes' | '/reject', body: object, seen: Seen) {
+  try {
+    return await send(repo, id, 'POST', path, { ...body, version: carried(repo, id, seen.version ?? '') });
+  } catch (e) {
+    if ((e as { status?: number }).status === 409) {
+      const now = await server.read(repo, id).catch(() => undefined);
+      if (now && panel.repo === repo && panel.ticket?.id === id) {
+        putPanel(repo, now);
+        seen.version = now.version;
+      }
+    }
     throw e;
-  });
+  }
 }
 
 // Accept, File away and Archive: repo and id are the ones at the click.
@@ -44,11 +51,13 @@ const told = async (t: FullTicket, to: string, sent: Promise<boolean>) => {
   return ok;
 };
 
-export const accept = (repo: string, t: FullTicket) =>
-  told(t, t.panel.accept_to, act(repo, t.id, 'accept', () => {
+export function accept(repo: string, t: FullTicket) {
+  const seen = { version: t.version };
+  return told(t, t.panel.accept_to, act(repo, t.id, 'accept', () => {
     drafts.requireSaved(repo, t.id);
-    return decide(repo, t.id, '/move', { to: t.panel.accept_to, from: t.status, shown: t.question, ...held(t) });
+    return decide(repo, t.id, '/move', { to: t.panel.accept_to, from: t.status, shown: t.question }, seen);
   }));
+}
 
 // The answer is one write: the move carries the note and empties the question it
 // answers. A lane the ticket stays in moves nothing, so there the note is posted
@@ -58,27 +67,28 @@ export function sendAnswer(repo: string, t: FullTicket, to: string) {
   const sent = drafts.submit(repo, id, ANSWER, async (text) => {
     drafts.requireSaved(repo, id, ANSWER);
     const note = answerNote(text, question);
-    if (to !== from) return decide(repo, id, '/move', { to, from, note, answers: question, ...held(t) });
+    const seen = drafts.get(repo, id, ANSWER)!;
+    if (to !== from) return decide(repo, id, '/move', { to, from, note, answers: question }, seen);
     const cur = await server.read(repo, id);
     const last = cur.panel.notes.at(-1)?.text;
     if (cur.question !== question && last && norm(last).trim() === note) return cur;
-    return decide(repo, id, '/notes', { text: note, from, answers: question, ...held(t) });
+    return decide(repo, id, '/notes', { text: note, from, answers: question }, seen);
   });
   return to === from ? sent : told(t, to, sent);
 }
 
-export function giveBack(repo: string, t: FullTicket, to: string, from: string, shown: string) {
+export function giveBack(repo: string, t: FullTicket, to: string, from: string, shown: string, seen: Seen) {
   const { id } = t;
   return told(t, to, drafts.submit(repo, id, GIVE_BACK, (note) => {
     drafts.requireSaved(repo, id, GIVE_BACK);
-    return decide(repo, id, '/move', { to, from, note, shown, ...held(t) });
+    return decide(repo, id, '/move', { to, from, note, shown }, seen);
   }));
 }
 
-export const reject = (repo: string, t: FullTicket, from: string) =>
+export const reject = (repo: string, t: FullTicket, from: string, seen: Seen) =>
   drafts.submit(repo, t.id, REJECT, (why) => {
     drafts.requireSaved(repo, t.id, REJECT);
-    return decide(repo, t.id, '/reject', { why, from, ...held(t) });
+    return decide(repo, t.id, '/reject', { why, from }, seen);
   });
 
 // gone: the ticket left the page with it. A delete that could not be queued

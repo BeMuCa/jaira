@@ -4,3 +4,5 @@
 - A rule that files a lane after a move (a doorway or a capped lane) now passes over a ticket whose file is older than its ref, and no longer reports it as an error; pull it to have it filed.
 - ! Send `version` with `POST tickets/{id}/move`, `/notes` with `answers`, and `/reject`: on a ticket that is only on its ref, or whose file here is older than its ref, each is refused with 409 without it, and so is such a ticket in a bulk move; with it, a ticket changed since you read it is refused too.
 - ! Read the ticket and press again when `jaira web` refuses a move or an answer because an unsent write here was overtaken on the remote: the refused press sends that write, and nothing is written on the file.
+- `jaira web` refuses Accept, Give back, Reject or an answer when somebody else changed the ticket after you began it (opened the dialog, typed the first character), also when the page has refreshed since; your text stays, and pressing again decides on what the panel shows now.
+- Reject in `jaira web` a ticket whose file here is older than its ref: it is rejected on the ref and the old file is left alone.

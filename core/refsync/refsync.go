@@ -2700,6 +2700,25 @@ func (y *Syncer) Release(id string, force bool) (*Released, error) {
 	return out, nil
 }
 
+// oldFile is the path of ticket id's file here, "" without one. A file that is
+// not older than its ref is ErrFileCurrent: it is written through the store.
+// Asked after a fetch, which may be what made the file old.
+func (y *Syncer) oldFile(id string) (string, error) {
+	path, here := y.localPath(id)
+	if !here {
+		return "", nil
+	}
+	file, err := ticket.LoadFile(path)
+	if err != nil {
+		return "", err
+	}
+	// No ref left is told by the caller's read, not as a current file.
+	if ref, content, sha := y.refTicket(id); ref != nil && !y.isStale(file, ref, content, sha) {
+		return "", fmt.Errorf("%w: %s", ErrFileCurrent, ticket.Handle(id))
+	}
+	return path, nil
+}
+
 // Rewrite applies change to a ticket on its ref: what ticket.Store's Mutate is
 // for one with a current file. It takes a ticket with no file here, and one
 // whose file is older than its ref, which it leaves byte for byte as it is. It
@@ -2723,17 +2742,9 @@ func (y *Syncer) Rewrite(id string, change func(*ticket.Ticket) error) (*ticket.
 	if err := y.fetch(); err != nil {
 		return nil, err
 	}
-	// Asked after the fetch: it may be what made the file old.
-	path, here := y.localPath(id)
-	if here {
-		file, err := ticket.LoadFile(path)
-		if err != nil {
-			return nil, err
-		}
-		// No ref left is told by the read below, not as a current file.
-		if ref, content, sha := y.refTicket(id); ref != nil && !y.isStale(file, ref, content, sha) {
-			return nil, fmt.Errorf("%w: %s; change it through the store", ErrFileCurrent, ticket.Handle(id))
-		}
+	path, err := y.oldFile(id)
+	if err != nil {
+		return nil, err
 	}
 	content, lease, err := y.Repo.Read(id)
 	if errors.Is(err, gitref.ErrNoRef) {
@@ -2767,7 +2778,7 @@ func (y *Syncer) Rewrite(id string, change func(*ticket.Ticket) error) (*ticket.
 	if err != nil {
 		return nil, err
 	}
-	out.ReadOnly, out.BehindRef = !here, here
+	out.ReadOnly, out.BehindRef = path == "", path != ""
 	return out, nil
 }
 
@@ -2806,14 +2817,14 @@ func (y *Syncer) Reject(id, kind, why, duplicateOf string, now time.Time, check 
 	if err := y.Usable(); err != nil {
 		return nil, "", err
 	}
-	if _, ok := y.localPath(id); ok {
-		return nil, "", fmt.Errorf("refsync: %s has a file here; reject it through the store", ticket.Handle(id))
-	}
 	if _, ok := y.Pending(id); ok {
 		return nil, "", fmt.Errorf("%w: send it first ('jaira fetch' sends what is queued)", ErrUnsent)
 	}
 	if err := y.Repo.Fetch(); err != nil {
 		return nil, "", err
+	}
+	if _, err := y.oldFile(id); err != nil {
+		return nil, "", fmt.Errorf("%w; reject it through the store", err)
 	}
 	content, lease, err := y.Repo.Read(id)
 	if errors.Is(err, gitref.ErrNoRef) {

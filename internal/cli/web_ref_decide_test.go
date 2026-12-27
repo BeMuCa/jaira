@@ -417,10 +417,6 @@ func TestWebDecisionWithoutAVersionOnATicketThatWentStale(t *testing.T) {
 		{"reject", "signoff", "/reject", `{"why":"no","from":"signoff"}`},
 	} {
 		for _, place := range []string{"behind", "ref"} {
-			// Reject is not offered on a behind ticket; the store refuses it there.
-			if c.name == "reject" && place == "behind" {
-				continue
-			}
 			t.Run(place+"/"+c.name, func(t *testing.T) {
 				d := newDecidable(t, "file", c.lane, "ada", true)
 				d.path = ticketFiles(t, d.ada)[0]
@@ -462,6 +458,21 @@ func TestWebDecisionWithoutAVersionOnATicketThatWentStale(t *testing.T) {
 			})
 		}
 	}
+}
+
+// A file that went old under an open Reject dialog: the rejection goes onto the
+// ref, on the version shown, and the old file is left alone.
+func TestWebRejectsATicketWhoseFileIsBehind(t *testing.T) {
+	d := newDecidable(t, "behind", "signoff", "ada", true)
+	v := d.shown()
+	code, ans := d.b.call("POST", "/"+d.id+"/reject", `{"why":"not wanted","from":"signoff","version":`+quote(fmt.Sprint(v["version"]))+`}`)
+	if code != 200 {
+		t.Fatalf("%d %v", code, ans)
+	}
+	if ref := gitOut(t, d.ada, "show", gitref.RefName(d.id)+":"+d.id+".md"); !strings.Contains(ref, "not wanted") {
+		t.Errorf("the ref carries no rejection:\n%s", ref)
+	}
+	d.untouched()
 }
 
 // hookLog sets the user's hook to one that notes each move, and reads it.

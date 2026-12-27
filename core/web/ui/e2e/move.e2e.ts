@@ -5666,7 +5666,22 @@ async function decidingBoard(t: TestContext) {
     await openPanel(id);
     assert.equal(await panel().getByText('jaira pull').count(), 0);
   };
-  return { bare, lies, open };
+  // Another clone writes a note on the ticket and sends it.
+  const teammate = (id: string, note: string) => {
+    const other = join(root, `other-${++remotes}`);
+    // A home of its own, or the server lists the clone as a repository.
+    const theirs = { ...env, HOME: `${other}-home`, JAIRA_HOME: join(`${other}-home`, '.jaira') };
+    mkdirSync(theirs.HOME, { recursive: true });
+    execFileSync('git', ['clone', '-q', bare, other], { env: theirs, stdio: 'ignore' });
+    const there = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { cwd: other, env: theirs, stdio: 'ignore' });
+    there('git', 'config', 'user.name', 'e2e');
+    there('git', 'config', 'user.email', 'e2e@example.invalid');
+    there(bin, 'init');
+    there(bin, 'fetch');
+    there(bin, 'pull', id);
+    there(bin, 'note', id, note);
+  };
+  return { bare, lies, open, teammate };
 }
 let remotes = 0;
 
@@ -5707,15 +5722,7 @@ for (const place of ['ref', 'file'] as const) test(`a decision on a ${place} tic
   await b.open(id);
   await answerField().fill('my typed answer');
 
-  const other = join(root, `other-${remotes}`);
-  execFileSync('git', ['clone', '-q', b.bare, other], { env, stdio: 'ignore' });
-  const there = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { cwd: other, env, stdio: 'ignore' });
-  there('git', 'config', 'user.name', 'e2e');
-  there('git', 'config', 'user.email', 'e2e@example.invalid');
-  there(bin, 'init');
-  there(bin, 'fetch');
-  there(bin, 'pull', id);
-  there(bin, 'note', id, 'written elsewhere');
+  b.teammate(id, 'written elsewhere');
   // The background fetch of the served checkout.
   if (place === 'file') jaira('fetch');
 
@@ -5728,4 +5735,109 @@ for (const place of ['ref', 'file'] as const) test(`a decision on a ${place} tic
   await answerButton().click();
   await onDisk(id, 'in-progress');
   untouched();
+});
+
+// The page is live here: a teammate's write reaches the panel behind the dialog
+// or under the typed answer, and the press still must not land on it.
+const begun = {
+  'give back': {
+    lane: 'signoff', to: 'in-progress',
+    begin: async () => {
+      await signoffBox().getByRole('button', { name: 'Give back' }).click();
+      await asked('Give back').getByRole('textbox', { name: 'What is still open' }).fill('my typed text');
+    },
+    kept: () => asked('Give back').getByRole('textbox', { name: 'What is still open' }).inputValue(),
+    press: () => asked('Give back').getByRole('button', { name: 'Give back' }).click(),
+    refusal: () => asked('Give back').getByRole('alert'),
+  },
+  reject: {
+    lane: 'signoff', to: '',
+    begin: async () => {
+      await more('Reject…');
+      await asked('Reject').getByLabel('Reason to reject').fill('my typed text');
+    },
+    kept: () => asked('Reject').getByLabel('Reason to reject').inputValue(),
+    press: () => asked('Reject').getByRole('button', { name: 'Reject', exact: true }).click(),
+    refusal: () => asked('Reject').getByRole('alert'),
+  },
+  answer: {
+    lane: 'human', to: 'in-progress',
+    begin: () => answerField().fill('my typed text'),
+    kept: () => answerField().inputValue(),
+    press: () => answerButton().click(),
+    refusal: () => questionBox().getByRole('alert'),
+  },
+} as const;
+
+for (const place of ['ref', 'file'] as const) for (const [name, way] of Object.entries(begun)) {
+  test(`${name} on a ${place} ticket written by a teammate after it was begun is refused, then lands`, async (t) => {
+    const b = await decidingBoard(t);
+    const { id } = b.lies(place, `${name} begun ${place}`, way.lane);
+    await b.open(id);
+    await way.begin();
+    b.teammate(id, 'STOP do not touch this');
+    jaira('fetch');
+    await panel().locator('#panel-notes').getByText('STOP do not touch this').waitFor({ state: 'attached' });
+
+    await way.press();
+    await way.refusal().filter({ hasText: 'read it again' }).waitFor();
+    assert.equal(await way.kept(), 'my typed text');
+    assert.equal(show(id).status, way.lane);
+    await way.press();
+    if (way.to) await onDisk(id, way.to);
+    else await card(id).waitFor({ state: 'detached' });
+  });
+}
+
+test('closing the dialog or clearing the answer begins anew', async (t) => {
+  const b = await decidingBoard(t);
+  for (const [name, way] of Object.entries(begun)) {
+    const { id } = b.lies('ref', `${name} anew`, way.lane);
+    await b.open(id);
+    await way.begin();
+    if (name === 'answer') await answerField().fill('');
+    else await closeAsked(name === 'reject' ? 'Reject' : 'Give back');
+    b.teammate(id, 'read before beginning again');
+    jaira('fetch');
+    await panel().locator('#panel-notes').getByText('read before beginning again').waitFor({ state: 'attached' });
+    await way.begin();
+    await way.press();
+    if (way.to) await onDisk(id, way.to);
+    else await card(id).waitFor({ state: 'detached' });
+  }
+});
+
+for (const place of ['file', 'behind'] as const) test(`a field the person saves after beginning refuses no decision (${place})`, async (t) => {
+  const b = await decidingBoard(t);
+  const assignee = () => panel().getByLabel('Assignee', { exact: true });
+
+  // The answer is typed, then the assignee saved, then the answer sent.
+  const answered = b.lies(place, `own save answer ${place}`, 'human');
+  await b.open(answered.id);
+  await answerField().fill('green');
+  await tab('Overview');
+  await assignee().fill('grace');
+  await assignee().press('Control+Enter');
+  await until(() => show(answered.id).assignee === 'grace', 'assignee not saved');
+  await answerButton().click();
+  await onDisk(answered.id, 'in-progress');
+
+  // Saved by the very click that opens the dialog, or presses Accept.
+  const given = b.lies(place, `own save give back ${place}`, 'signoff');
+  await b.open(given.id);
+  await tab('Overview');
+  await assignee().fill('grace');
+  await signoffBox().getByRole('button', { name: 'Give back' }).click();
+  await until(() => show(given.id).assignee === 'grace', 'assignee not saved');
+  await asked('Give back').getByRole('textbox', { name: 'What is still open' }).fill('an edge');
+  await asked('Give back').getByRole('button', { name: 'Give back' }).click();
+  await onDisk(given.id, 'in-progress');
+
+  const accepted = b.lies(place, `own save accept ${place}`, 'signoff');
+  await b.open(accepted.id);
+  await tab('Overview');
+  await assignee().fill('grace');
+  await signoffBox().getByRole('button', { name: 'Accept', exact: true }).click();
+  await onDisk(accepted.id, 'done');
+  assert.equal(show(accepted.id).assignee, 'grace');
 });

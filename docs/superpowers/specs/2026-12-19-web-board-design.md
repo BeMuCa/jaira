@@ -116,7 +116,7 @@ same core function (`core/edit`). Every write answers with the ticket as `jaira 
 | `POST tickets/{id}/tags` `{add[], remove[]}`, `GET tags` | `jaira tag`, `jaira tags`; the POST is **built** (V5CF3Y), a new name gets a colour in `.jaira/tags`; remove has no CLI command |
 | `POST tickets/{id}/milestones` `{add[], remove[]}` | `jaira milestone add`, `rm`; **built** (V5CF3Y), a ticket may sit in several milestones so naming one drops no other. The rest of `milestones...` is planned |
 | `POST tickets/{id}/claim`, `.../release` | `jaira claim`, `jaira claim --release` (not `jaira release`, which gives the ticket back to its ref); **built** (V5CF3Y), session `web:<actor>` |
-| `POST tickets/{id}/reject` `{why, kind?, duplicate_of?, from?, version?}` | `jaira reject` (a person's call; the web is a person); **built** (V5CF3Y), a ref-only ticket is rejected on its ref, only with the `version` it was read at, checked after the fetch on the ticket that is written (6WAKAA) |
+| `POST tickets/{id}/reject` `{why, kind?, duplicate_of?, from?, version?}` | `jaira reject` (a person's call; the web is a person); **built** (V5CF3Y), a ref-only ticket, or one whose file here is older than its ref, is rejected on its ref (the old file stays), only with the `version` it was read at, checked after the fetch on the ticket that is written (6WAKAA) |
 | `POST tickets/{id}/archive` | `jaira archive`; **built** (V5CF3Y) |
 | `POST tickets/{id}/restore` | `jaira restore`; **built** (V5CF3Y), tickets only |
 | `POST tickets/{id}/logbook` | `jaira logbook`; **built** (V5CF3Y) |
@@ -297,6 +297,14 @@ what was read).
     be discarded there. Each write names the lane shown when the person acted:
     a ticket another session moved meanwhile is refused and not moved. While a
     dialog writes it cannot be cancelled.
+  - **What a decision names** (6WAKAA): Accept, Give back, Reject and an answer
+    send the `version` of the ticket as it stood when the person began them: the
+    press for Accept, the opening of the dialog, the first character of an
+    answer. The page's own writes since then carry it along; another writer's
+    do not, and the press answers 409. The text stays, the panel reads the
+    ticket again, and the next press names what it shows. Closing the dialog or
+    clearing the answer begins anew. Board drag and the lane picker send no
+    version yet (7BHXAN).
   - **Answer** is one write: `POST tickets/{id}/move {to, from, note,
     answers}`, the note ending `Question was: <question on one line>`. `in-progress` is
     preselected where the board has it (on a parked ticket its parking lane), else no lane and the button is off.

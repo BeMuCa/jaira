@@ -42,6 +42,8 @@ export interface Draft {
   error: string;
   // In a conflict: what the ticket holds now.
   theirs: string;
+  // For text that decides about the ticket: the version it was begun on.
+  version?: string;
 }
 
 // A browser's text box knows LF only; a CRLF file must not read as a change.
