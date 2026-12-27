@@ -18,7 +18,8 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-27T11:07:32Z
+updated-at: 2026-12-27T22:51:22Z
+updated-by: Berk
 ---
 
 # Die Eingabezeile im Chat steht unter der Unterhaltung, nicht unter der Personenliste
