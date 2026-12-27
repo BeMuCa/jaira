@@ -2071,6 +2071,44 @@ func TestAPushTheServerRefusesIsNoRace(t *testing.T) {
 	}
 }
 
+// Confirming one more key takes none away that counts: not where the line has an
+// alias, and not where it was renamed since the last fetch.
+func TestConfirmingAKeyKeepsTheOthers(t *testing.T) {
+	_, ada, grace := pair(t)
+	m, err := ensureMachine(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := m.key()
+	edit := func(fn func(l *people.List) error) {
+		t.Helper()
+		if _, _, err := people.Update(ada.Repo, func(l *people.List) (bool, error) { return true, fn(l) }); err != nil {
+			t.Fatal(err)
+		}
+		fetch(t, grace)
+	}
+	edit(func(l *people.List) error {
+		_, err := l.AddKey("ada", next.Word)
+		_, aerr := l.Alias("ada", "ada@x.test")
+		return errors.Join(err, aerr)
+	})
+	receive(t, grace)
+	if _, err := grace.Confirm("ada@x.test", next.Fingerprint()); !errors.Is(err, ErrAlias) || !strings.Contains(err.Error(), "for ada") {
+		t.Errorf("a key for an alias: %v, want ErrAlias and the name to use", err)
+	}
+	edit(func(l *people.List) error { return l.Rename("ada", "lovelace") })
+	if done, err := grace.Confirm("lovelace", next.Fingerprint()); err != nil || !slices.Equal(done.Against, []string{"ada"}) {
+		t.Errorf("after a rename: %+v, %v, want ada named", done, err)
+	}
+	if done, err := grace.Confirm("ada", next.Fingerprint()); err != nil || len(done.Against) != 0 {
+		t.Errorf("for the old name: %+v, %v", done, err)
+	}
+	ks, err := grace.Keys("lovelace")
+	if err != nil || len(ks) != 2 || !ks[0].Confirmed || !ks[1].Confirmed {
+		t.Errorf("keys of lovelace: %+v, %v, want both to count", ks, err)
+	}
+}
+
 // Whatever somebody writes into the people list, a key counts for a name only when
 // the inbox said so or a person confirmed it, and beside a confirmed key no other.
 func TestNoSeriesOfEditsMakesAKeyCountUnsaid(t *testing.T) {

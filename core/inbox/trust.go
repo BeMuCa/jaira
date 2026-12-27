@@ -525,6 +525,11 @@ func (b *Box) Keys(name string) ([]PersonKey, error) {
 // ErrNoSuchKey means the person has no key with that fingerprint.
 var ErrNoSuchKey = errors.New("no key with that fingerprint")
 
+// ErrAlias means the name is an alias without a key of its own. A key for it would
+// say nothing about the person on the line, and the keys that count there would
+// stand against it.
+var ErrAlias = errors.New("only an alias, nothing was confirmed")
+
 // ErrNotSigned means a confirmed key counts here, but this computer's signature
 // of it did not reach the people list.
 var ErrNotSigned = errors.New("the signature was not published")
@@ -566,17 +571,23 @@ func (b *Box) Confirm(name, fingerprint string) (done Confirmed, err error) {
 	if key.Word == "" {
 		return done, fmt.Errorf("%w: %s, on the line of %s", ErrNoSuchKey, fingerprint, p.Name)
 	}
+	// What counts on the list as it is now is remembered, and told, before this key
+	// joins it.
+	if _, err := b.roster(l); err != nil {
+		return done, err
+	}
 	if err := b.withKnown(func(k *known) error {
-		mine := b.isMine(l, p.Name)
-		if mine {
-			k.keysOf(p, true) // the computers this one has signed are the user's too
-		}
-		k.confirm(name, key)
-		if shown(p) {
-			k.confirm(p.Name, key)
-		}
-		if mine {
+		switch {
+		case b.isMine(l, p.Name):
+			k.confirm(name, key)
 			k.confirmOwn(p, key)
+		case shown(p):
+			k.confirm(p.Name, key)
+			k.accept(p, key)
+		case !k.keyed(lower(name)):
+			return fmt.Errorf("%w: %s stands on the line of %s; if they are the same person, confirm the key for %s", ErrAlias, Clean(name), Clean(p.Name), Clean(p.Name))
+		default:
+			k.confirm(name, key)
 		}
 		done.Against = k.against(p, key)
 		return nil

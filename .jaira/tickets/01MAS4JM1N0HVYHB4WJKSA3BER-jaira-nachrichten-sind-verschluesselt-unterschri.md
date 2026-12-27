@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-27T08:25:40Z
+updated-at: 2026-12-27T08:39:54Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-2605855
@@ -35,12 +35,12 @@ outcome-what: "jaira-Nachrichten werden mit age fuer die bestaetigten Rechner be
 outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Repo liest, und blieben fuer immer. age beweist den Absender nicht, darum die eigene Unterschrift."
 outcome-resolves: "DoD 1-11 und 13-15 mit Tests belegt (siehe proof). Offen fuer Menschen: DoD 12, in Comms (Taste i) senden und empfangen, Meldung ueber neuen Schluessel und Zeile beim ersten Start ansehen."
 executed-by: opus-5-6 medium
-review-summary: "none: Delta f46dea243..HEAD gelesen, der Blocker aus Review 18 ist an der Ursache (accept) behoben"
-round: 20
+review-summary: "none: Delta 9f4b1b20f..HEAD gelesen, der Fund der Jagd ist behoben"
+round: 21
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "none: Delta gelesen; bare/has/owner haben je mehrere Aufrufer oder tragen die Meldung, nichts doppelt"
+back-count: 2
+review-gaps: "none: Delta gelesen; keyed ersetzt zwei gleiche Pruefungen"
 test-verdict: "pass: auf f46dea243 gruen: core/people, gitref, release, refsync ganz, cli-Auswahl, tui-Auswahl, wintrap, role, vet; core/inbox gruen bis auf TestMarkReadBesideARecordLosesNothing, der auch auf reinem master unter Last faellt und auf schneller Platte 3 von 3 besteht. Von Hand mit echten Binaries: Schluessel und Kopie der Vorversion ziehen bei 9 gleichzeitigen Prozessen verlustfrei um, git add nimmt sie nicht mit, Ablehnung des Servers nennt ihren Grund. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
 hunt-verdict: "pass: Delta 617337ed2..f46dea243, 0 change, 1 pre-existing (Listen in der TUI ohne Fenster, eigenes Ticket)"
 review-verdict: "send-back: DoD 14 und 11 - ein Name ohne Schluessel, der einmal als Alias auf einer fremden Zeile stand, uebernimmt deren Schluessel ohne jede Meldung; der Fremde liest mit und schreibt bewiesen unter diesem Namen"
@@ -391,3 +391,13 @@ Ursache: gespeichert wird je Nachricht, gelesen je Repository. Mein Rat zu Weg 1
 - **2026-12-27 08:18 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-27 08:25 · Sascha** — Fund der Jagd behoben: die Notiz 'beside:' gilt nur, solange der Name keinen eigenen Schluessel hat. TestNoSeriesOfEditsMakesAKeyCountUnsaid prueft 300 zufaellige Folgen von Aenderungen der Liste gegen die Regel 'ein Schluessel zaehlt nur gemeldet oder bestaetigt, und neben einem bestaetigten kein anderer'; er faellt mit dem alten accept und ohne diese Korrektur.
 - **2026-12-27 08:25 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 08:25 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 08:25 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 08:26 · Sascha** — Jagd nur ueber das Delta 9f4b1b20f..445092203 (core/inbox/trust.go). Zur frueher gemeldeten aelteren Luecke keine weiteren Einzelheiten aufschreiben.
+- **2026-12-27 08:26 · Sascha** — waiting: bughunt agent since 08:26
+- **2026-12-27 08:28 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:570-577 (Confirm), through has() at :95 - class: confirming a key for a name that only stands beside other keys makes the name keyed, and every key it stood beside stops counting for the whole line, without a word. confirmOwn at :247 turns those entries into the name's own first, Confirm does not; also reached when Confirm meets a renamed line before a roster read it. Example: line "ada: ada@x.org, key A", A counts; ada gets a second, unsigned key B; "jaira people trust ada B" answers that B does not count yet and says to confirm it for ada@x.org too; after "jaira people trust ada@x.org B" it says B counts now, but A is NOT CONFIRMED: a message signed with A stays unopened and nothing more is encrypted to that computer. Confirming A again for ada@x.org should bring it back (read, not run). Came in with 445092203: the same test on 9f4b1b20f keeps A and B confirmed and opens the message. ran: heavy go test -overlay <scratch test> -run TestHunt -v ./core/inbox (Keys after both confirms: B true, A false)
+- **2026-12-27 08:28 · Sascha** — hunt report: 1 finding, 1 of them change and a blocker, as a note on SA3BER | nothing read whole this round; core/inbox/trust.go read as a diff since 9f4b1b20f together with the rest of that file, core/people/people.go and the trust command for the call paths | not checked: the TUI by hand, and the whole test suite was not run; the ticket's goal and context were seen by accident in a first 'jaira show', the finding rests on the code alone
+- **2026-12-27 08:28 · Sascha** — bughunt: done at 445092203 - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: README, COMMANDS.md, go.mod, go.sum, tests, release/notes/0.7.2/WQNRQN.md; files: core/gitref/gitref.go core/gitrepo/branchticket.go core/identity/identity.go core/inbox/ages.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/private.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/people/store.go core/refsync/refsync.go core/refsync/send.go core/release/notes/SA3BER.md core/ticket/store.go docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/cli/people.go internal/cli/queue.go internal/cli/root.go internal/cli/tickets.go internal/cli/web_write.go internal/tui/inbox.go internal/tui/model.go internal/tui/refs.go internal/tui/view.go
+- **2026-12-27 08:29 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 08:39 · Sascha** — Fund der zweiten Jagd behoben: Confirm liest zuerst die Liste (roster), vermerkt den bestaetigten Schluessel bei den Aliasen nur als 'beside:' und lehnt einen Alias ohne eigenen Schluessel ab (ErrAlias, exit 3, nennt den Namen der Zeile). So kann das Bestaetigen eines Schluessels keinen anderen mehr entwerten; TestConfirmingAKeyKeepsTheOthers. TestMarkReadBesideARecordLosesNothing fiel im Lauf unter Last wieder, allein 3 von 3 gruen.
+- **2026-12-27 08:39 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
