@@ -1090,18 +1090,19 @@ func TestANameWithTheSlugOfAnotherProvesNothing(t *testing.T) {
 // before a person confirmed it: not for somebody new, and not when a teammate
 // whose key counts takes it.
 func TestANameShownLikeAnotherWaitsForConfirmation(t *testing.T) {
-	for _, twin := range []string{"simon\u200b", "si\u00admon", "simon\u3164", "simon\ufe0f", "simo\u0301n", "Simon\u00a0B", "\u202esimon", "s\u0130mon"} {
-		for _, known := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%q, known %v", twin, known), func(t *testing.T) {
+	for _, twin := range []string{"simon\u200b", "si\u00admon", "simon\u3164", "simon\ufe0f", "simo\u0301n", "Simon\u00a0B", "\u202esimon", "s\u0130mon",
+		"simon\U0001d159", "simon\U00016fe4", "simo\u1dc4n", "simo\u20d0n", "simo\ufe20n", "simo\u1ab4n", "simon\u2800"} {
+		for _, teammate := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%q, teammate %v", twin, teammate), func(t *testing.T) {
 				b := newBoard(t)
 				simon, eve, grace := b.computer("simon", "simon"), b.computer("eve", "eve"), b.computer("grace", "grace")
 				publish(t, simon)
-				if known {
+				if teammate {
 					publish(t, eve)
 				}
 				publish(t, grace)
 				if _, _, err := people.Update(simon.Repo, func(l *people.List) (bool, error) {
-					if known {
+					if teammate {
 						return true, l.Rename("eve", twin)
 					}
 					// Simon's own line is gone, so that nothing but the look is left.
@@ -1120,7 +1121,7 @@ func TestANameShownLikeAnotherWaitsForConfirmation(t *testing.T) {
 				if len(texts(es, NewKey)) == 0 {
 					t.Errorf("no word about the key: %+v", es)
 				}
-				if known && Slug(twin) == Slug("simon") {
+				if teammate && Slug(twin) == Slug("simon") {
 					return // two listed people for one inbox: nothing to confirm
 				}
 				m, err := loadMachine(eve.Home)
@@ -1131,6 +1132,14 @@ func TestANameShownLikeAnotherWaitsForConfirmation(t *testing.T) {
 				if done, err := grace.Confirm(Clean(twin), m.key().Fingerprint()); err != nil || len(done.Against) != 0 {
 					t.Fatalf("confirm: %+v, %v", done, err)
 				}
+				if err := grace.withKnown(func(k *known) error {
+					if slices.Contains(k.keys[lower("simon")], m.key().Word) {
+						t.Error("the key counts for simon too")
+					}
+					return nil
+				}); err != nil {
+					t.Fatal(err)
+				}
 				if got := texts(receive(t, grace), Message); len(got) != 1 {
 					t.Errorf("messages %q once the key is confirmed, want one", got)
 				}
@@ -1139,9 +1148,64 @@ func TestANameShownLikeAnotherWaitsForConfirmation(t *testing.T) {
 	}
 }
 
+// Another name of a person never shows, so one with hidden characters, as macOS
+// writes accents, takes nothing from the keys that count. A teammate who signs with
+// such a name is shown under their own.
+func TestAnAliasWithHiddenCharactersChangesNothing(t *testing.T) {
+	for _, alias := range []string{"simon\u200b", "Ju\u0308rgen", "Simon\u00a0B"} {
+		for _, met := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%q, met %v", alias, met), func(t *testing.T) {
+				b := newBoard(t)
+				eve, grace := b.computer("eve", "eve"), b.computer("grace", "grace")
+				publish(t, eve)
+				if met {
+					publish(t, grace)
+				}
+				if _, _, err := people.Update(eve.Repo, func(l *people.List) (bool, error) { return l.Alias("eve", alias) }); err != nil {
+					t.Fatal(err)
+				}
+				publish(t, grace)
+				eve.Me = []string{alias}
+				send(t, eve, "grace", "hello")
+				send(t, grace, "eve", "hello back")
+				es := receive(t, grace)
+				if len(es) != 1 || es[0].Kind != Message || es[0].From != "eve" {
+					t.Errorf("entries %+v, want the message from eve", es)
+				}
+				if _, _, err := people.Update(eve.Repo, func(l *people.List) (bool, error) { return true, l.Rename("eve", alias) }); err != nil {
+					t.Fatal(err)
+				}
+				if es := receive(t, grace); len(texts(es, NewKey)) != 1 {
+					t.Errorf("entries %+v, want a word about the key once the name is the one shown", es)
+				}
+			})
+		}
+	}
+}
+
+// A person who changed to a name that shows like the old one is confirmed by it.
+func TestANameIsConfirmedAsItIsShown(t *testing.T) {
+	b := newBoard(t)
+	eve, grace := b.computer("eve", "eve"), b.computer("grace", "grace")
+	publish(t, eve)
+	publish(t, grace)
+	if _, _, err := people.Update(eve.Repo, func(l *people.List) (bool, error) { return true, l.Rename("eve", "eve\u200b") }); err != nil {
+		t.Fatal(err)
+	}
+	receive(t, grace)
+	m, err := loadMachine(eve.Home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done, err := grace.Confirm("eve", m.key().Fingerprint()); err != nil || len(done.Against) != 0 {
+		t.Fatalf("confirm: %+v, %v", done, err)
+	}
+	send(t, grace, "eve", "hello")
+}
+
 // Names in other scripts, with accents or an apostrophe, are nothing special.
 func TestAnOrdinaryNameIsNotHidden(t *testing.T) {
-	for _, name := range []string{"Grace Hopper", "Jürgen Groß", "Κώστας", "Ольга", "王小明", "अनिल", "สมชาย", "O'Brien-Smith", "a.b@example.test"} {
+	for _, name := range []string{"Grace Hopper", "Jürgen Groß", "Κώστας", "Ольга", "王小明", "अनिल", "हिन्दी", "สมชาย", "ที่รัก", "নাজমুল", "O'Brien-Smith", "a.b@example.test"} {
 		if hidden(name) {
 			t.Errorf("%q counts as a name with hidden characters", name)
 		}

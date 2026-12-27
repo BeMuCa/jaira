@@ -81,8 +81,9 @@ A signature of our own is needed.
 - An inbox ref is named by a slug, and a second name with the same slug can be made. While the
   list has two people for one slug, no message in that inbox counts as proven and Comms sends
   nothing there. So whoever may push can block a person's messages, but not write as them.
-- A name with characters that do not show, or with the slug of a known name, counts only after
-  `jaira people trust`. A name in look-alike letters of another script (a Cyrillic "o") is a new
+- A message is shown under the jaira name of the person whose key signed it, whatever name it
+  carries. A jaira name with anything but letters, digits, ASCII signs and the marks of its own
+  script, or any name with the slug of a known one, counts only after `jaira people trust`. A name in look-alike letters of another script (a Cyrillic "o") is a new
   person like any other: jaira does not compare what letters look like.
 - `jaira handover --message` is a note on the ticket, not a message: it stays readable.
 

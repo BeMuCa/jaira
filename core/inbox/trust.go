@@ -53,30 +53,55 @@ func (k *known) confirm(name string, key Key) {
 	}
 }
 
-// accept makes a key that counts for p one of every name's.
+// accept makes a key that counts for p one of every name's. A name with hidden
+// characters gets none: it would count once it is the one jaira shows.
 func (k *known) accept(p *people.Person, key Key) {
 	for _, n := range namesOf(p) {
-		k.confirm(n, key)
+		if !hidden(n) {
+			k.confirm(n, key)
+		}
 	}
 }
 
-// hidden says whether a name has characters a reader cannot see or tell from
-// others: format characters, spaces other than the plain one, loose accents.
+// hidden says whether a name has more in it than letters, digits, ASCII signs and
+// the marks of its own script: anything else may not show, or look like a name
+// without it.
 func hidden(name string) bool {
-	return strings.ContainsFunc(name, func(r rune) bool {
-		return !unicode.IsPrint(r) || r == '\u2800' || r >= '\u0300' && r <= '\u036f' ||
-			unicode.In(r, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
-	})
+	var before rune
+	for _, r := range name {
+		switch {
+		case r >= ' ' && r <= '~':
+		case unicode.IsMark(r):
+			if !sameScript(before, r) {
+				return true
+			}
+		case !unicode.IsLetter(r) && !unicode.IsDigit(r), unicode.Is(unicode.Other_Default_Ignorable_Code_Point, r):
+			return true
+		}
+		before = r
+	}
+	return false
 }
 
-// doubtful says whether a name, as lower gives it, may be made to pass for
-// another: it has hidden characters, or its slug is that of a name with keys.
-// Its keys count only once a person confirms them.
-func (k *known) doubtful(name string) bool {
+// sameScript says whether mark is one the script of the letter before it has. A
+// loose accent belongs to no script of its own.
+func sameScript(before, mark rune) bool {
+	for _, t := range unicode.Scripts {
+		if t != unicode.Inherited && t != unicode.Common && unicode.Is(t, mark) {
+			return unicode.Is(t, before)
+		}
+	}
+	return false
+}
+
+// doubtful says whether a name of p, as lower gives it, may be made to pass for
+// another: it is the one jaira shows and has hidden characters, or its slug is that
+// of a name with keys. Its keys count only once a person confirms them.
+func (k *known) doubtful(p *people.Person, name string) bool {
 	if len(k.keys[name]) > 0 {
 		return false
 	}
-	if hidden(name) {
+	if name == lower(p.Name) && hidden(name) {
 		return true
 	}
 	slug := Slug(name)
@@ -93,7 +118,7 @@ func (k *known) doubtful(name string) bool {
 func (k *known) against(p *people.Person, key Key) []string {
 	var out []string
 	for _, n := range append([]string{p.Name}, p.Aliases...) {
-		if words := k.keys[lower(n)]; len(words) > 0 && !slices.Contains(words, key.Word) || k.doubtful(lower(n)) {
+		if words := k.keys[lower(n)]; len(words) > 0 && !slices.Contains(words, key.Word) || k.doubtful(p, lower(n)) {
 			out = append(out, n)
 		}
 	}
@@ -104,7 +129,7 @@ func (k *known) against(p *people.Person, key Key) []string {
 // and no name of p is doubtful.
 func (k *known) unseen(p *people.Person, all []Key) bool {
 	for _, n := range namesOf(p) {
-		if len(k.keys[n]) > 0 || k.doubtful(n) {
+		if len(k.keys[n]) > 0 || k.doubtful(p, n) {
 			return false
 		}
 	}
@@ -370,17 +395,13 @@ func (b *Box) Confirm(name, fingerprint string) (done Confirmed, err error) {
 	}
 	p := l.Find(name)
 	key := keyWith(p, fingerprint)
-	for i := range l.People {
-		if key.Word != "" {
-			break
-		}
-		// jaira shows a name without its hidden characters, so nobody can type
-		// it: the fingerprint says who is meant.
-		q := &l.People[i]
-		for _, n := range append([]string{q.Name}, q.Aliases...) {
-			if hidden(n) && lower(Clean(n)) == lower(name) && keyWith(q, fingerprint).Word != "" {
-				p, name, key = q, n, keyWith(q, fingerprint)
-			}
+	// jaira shows a name without its hidden characters, so nobody can type it: the
+	// fingerprint says who is meant.
+	typed := lower(Clean(name))
+	shown := func(q *people.Person) bool { return lower(Clean(q.Name)) == typed }
+	for i := 0; i < len(l.People) && key.Word == ""; i++ {
+		if q := &l.People[i]; shown(q) {
+			p, name, key = q, q.Name, keyWith(q, fingerprint)
 		}
 	}
 	if p == nil {
@@ -391,6 +412,9 @@ func (b *Box) Confirm(name, fingerprint string) (done Confirmed, err error) {
 	}
 	if err := b.withKnown(func(k *known) error {
 		k.confirm(name, key)
+		if shown(p) {
+			k.confirm(p.Name, key)
+		}
 		done.Against = k.against(p, key)
 		return nil
 	}); err != nil || len(done.Against) > 0 {

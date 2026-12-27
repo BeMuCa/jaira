@@ -379,8 +379,12 @@ func (b *Box) Receive() (*Received, error) {
 				continue // stored already; an old one coming back is no news
 			}
 			m, signer, err := me.open(e, p.to, p.from, good, fresh)
-			if err == nil && l.Find(m.From) != writer {
+			switch {
+			case err != nil:
+			case l.Find(m.From) != writer:
 				err = errForged // signed by somebody whose name only has the same slug
+			default:
+				m.From = writer.Name // whose key it is, whatever other name they wrote
 			}
 			switch {
 			case err == nil:

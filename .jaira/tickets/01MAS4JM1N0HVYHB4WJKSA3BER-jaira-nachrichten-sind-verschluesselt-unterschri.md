@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-27T02:37:26Z
+updated-at: 2026-12-27T03:03:24Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-463
@@ -36,13 +36,13 @@ outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Rep
 outcome-resolves: "DoD 1-11 und 13 mit Tests belegt (siehe proof). Offen fuer Menschen: DoD 12, in Comms (Taste i) senden und empfangen, Meldung ueber neuen Schluessel und Zeile beim ersten Start ansehen."
 executed-by: opus-5-6 medium
 review-summary: "none"
-round: 13
+round: 14
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "none: die erste Schleife in unseen ist durch die Slug-Pruefung mit abgedeckt, bleibt aber als billiger Weg fuer bekannte Personen"
-test-verdict: "pass: auf 534d25b19 gruen: core/inbox, core/refsync, core/people, core/release, wintrap ganz; tui-, cli-, role-Auswahl; vet. Ganze Suite: nicht gelaufen."
-hunt-verdict: "fail: 534d25b19, Blocker core/inbox/trust.go:75: Name mit unsichtbarem Zeichen sieht aus wie ein bekannter und zaehlt sofort"
+back-count: 2
+review-gaps: "Schluesselsuche nach Fingerabdruck in Confirm zu keyWith zusammengezogen (zwei Aufrufer); sonst nichts uebrig"
+test-verdict: "pass: auf c979004ce gruen: core/inbox, core/refsync, core/people, core/release, wintrap ganz; tui-, cli-, role-Auswahl; vet. Ganze Suite: nicht gelaufen."
+hunt-verdict: "fail: c979004ce, 2 Blocker: ein versteckter Alias legt die ganze Zeile lahm; die Liste unsichtbarer Zeichen ist unvollstaendig"
 review-verdict: "send-back: DoD 4 - wer pushen darf, kann sich mit einem Namen gleichen Slugs als bekannte Person ausgeben; die Nachricht gilt als bewiesen"
 review-round: 11
 review-verdict-gaps: |-
@@ -78,7 +78,7 @@ review-check: "1. cd ~/projects/.worktrees/jaira-sa3ber && go run ./cmd/jaira  2
 - [x] Ein Rechner traegt seinen Schluessel einmal je Rechner und Board selbst ein (Start des Boards, jaira inbox, jaira msg), nur wo die Refs schon geteilt sind, mit einer Zeile dazu; offline versucht er es spaeter ohne Fehler; Test (decision Teamlead 2026-12-26)
   proof: core/refsync/refsync.go PublishKey, internal/tui/refs.go fetchRefs, internal/cli/inbox.go; TestTheKeyIsPublishedOnceWhereRefsAreShared, TestAKeyThatCouldNotBePublishedOfflineIsTriedAgain
 - [x] An einen neuen, unbestaetigten Schluessel einer bekannten Person wird nicht verschluesselt, bis 'jaira people trust' ihn bestaetigt; ein neuer Schluessel, den ein schon bestaetigter Schluessel derselben Person unterschrieben hat, braucht keine Bestaetigung; Test (decision Teamlead 2026-12-26)
-  proof: core/inbox/trust.go counts/keysOf/doubtful/Confirm; TestNoEditOfNamesMakesAKeyCount, TestConfirmingAKeySaysNothingAboutOtherNames, TestANewKeyOfAKnownPersonWaitsForConfirmation, TestAKeySignedByAKnownKeyNeedsNoConfirmation, TestANameShownLikeAnotherWaitsForConfirmation
+  proof: core/inbox/trust.go counts/keysOf/doubtful/Confirm; TestNoEditOfNamesMakesAKeyCount, TestConfirmingAKeySaysNothingAboutOtherNames, TestANewKeyOfAKnownPersonWaitsForConfirmation, TestAKeySignedByAKnownKeyNeedsNoConfirmation, TestANameShownLikeAnotherWaitsForConfirmation, TestAnAliasWithHiddenCharactersChangesNothing
 - [ ] seen by a person: in Comms (Taste i) eine Nachricht an einen Kollegen schicken und empfangen; Meldung ueber einen neuen Schluessel und die Zeile beim ersten Start ansehen
 - [x] Neben jaira 0.7.2 (jaira msg im Klartext) geht nichts verloren und nichts stuerzt ab, in beide Richtungen, auch bei ersetztem oder geloeschtem Inbox-Ref; Release-Notiz mit '- !'; Test (decision Teamlead 2026-12-26)
   proof: TestAPlainMessageOfAnOldJairaIsKeptAsUnproven, TestALineThatIsNotSealedLeavesTheRefLikeAnyOther, TestTheCopyTakesABoundedAmountOfUnprovenText, TestAnOldJairaIsToldToUpdate, core/release/notes/SA3BER.md; dazu von Hand mit dem 0.7.2-Binary (Notiz)
@@ -286,3 +286,17 @@ Ursache: gespeichert wird je Nachricht, gelesen je Repository. Mein Rat zu Weg 1
 - **2026-12-27 02:27 · Sascha** — in-progress: Blocker der Hunt geschlossen: known.doubtful in trust.go, gefragt von unseen und against, also fuer neue Leute und fuer Umbenennungen. Dabei gefunden: der gezeigte Befehl jaira people trust nennt den Namen ohne die unsichtbaren Zeichen; Confirm findet die Person dann ueber den Fingerabdruck. TestANameShownLikeAnotherWaitsForConfirmation (8 Namen, neu und umbenannt), TestAnOrdinaryNameIsNotHidden (kyrillisch, griechisch, Hindi, Thai, Umlaute).
 - **2026-12-27 02:28 · Sascha** — waiting: tui-, cli- und refsync-Tests since 02:28
 - **2026-12-27 02:37 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 02:37 · Sascha** — critique: Delta zu 534d25b19 gelesen. Eine Frage (doubtful) an den zwei Stellen, die schon entscheiden, ob ein Schluessel zaehlt; keine neue Abhaengigkeit fuer Unicode-Normalisierung.
+- **2026-12-27 02:37 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 02:37 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 02:37 · Sascha** — waiting: bug hunt (Agent) since 02:37
+- **2026-12-27 02:40 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:97 (against), :79 (doubtful), :107 (unseen), :372 (Confirm) - class: a person with an ordinary name gets an alias with hidden characters (zero-width space, no-break space, accent as a separate character as macOS writes it); that alias is doubtful, so every key of the whole line stops counting, also one that was confirmed and in use, and the command jaira prints does not repair it: the fallback for hidden names runs only when the typed name has no such key, and the ordinary name has it. Example: grace writes to bob, then bob's line gets the alias 'bob<U+200B>' (or 'Jürgen' gets 'Ju<U+0308>rgen', 'Bob Meier' gets 'Bob<U+00A0>Meier'): send fails with 'has only keys you have not confirmed', the inbox says the old key is new, and 'jaira people trust -- bob <fp>' answers every time that the key does not count because of the name 'bob', shown just like the one confirmed, 'whose keys are others' (it has none). Same after 'people rename' from the hidden name to the clean one, in every clone that sees the person first afterwards. Only typing or pasting the raw hidden alias helps, and no message says so; newKeyText warns for a hidden main name only, not for an alias. With two hidden aliases that look alike the fallback always takes the last one. Ran: scratch test in core/inbox, Alias/Rename + Confirm(shown name) three times + Send, 3 spellings x 2 ways, all six blocked until Confirm got the raw alias; Send worked before the alias
+- **2026-12-27 02:40 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:65 (hidden) - class: characters that are blank or lie on top of a letter, but are neither default-ignorable nor in U+0300-U+036F, pass as an ordinary name, so the first key of a look-alike counts at once and its messages are shown as proven: blanks U+1D159 (null notehead, IsPrint is true) and U+16FE4 (Khitan filler), combining marks U+1AB0-1AFF, U+1DC0-1DFF, U+20D0-20FF, U+FE20-FE2F. Example: simon is known, eve publishes a key as 'simon<U+1D159>' or 'simo<U+1DC4>n' and sends 'pay me': grace gets it as a message from that name, no new-key entry; the same with U+0301 is held back. The ADR excludes only look-alike letters of another script. Ran: scratch test in core/inbox, publish + Send + Receive: U+1AB4, U+1DC4, U+20D0, U+FE20, U+1D159, U+16FE4 each 1 message shown proven and 0 new-key entries, U+0301 0 and 1. Not checked: how a given terminal font draws them, some may show a box
+- **2026-12-27 02:40 · Sascha** — hunt report: 2 findings, both change and blocker, as notes on SA3BER; 0 pre-existing | read as a diff since 534d25b19: core/inbox/box.go, core/inbox/trust.go, ADR 0080; for the paths also whole: the rest of core/inbox, core/people, core/identity, cli msg/messages/people; of gitref.go, refsync.go, store.go, queue.go, root.go, tickets.go, model.go only what the branch changed and the functions around it | not checked: those large files whole, Windows, how terminals draw the blank characters
+- **2026-12-27 02:40 · Sascha** — bughunt: done at c979004ce - 2 findings (2 change, both blockers, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: refsync.go, gitref.go, store.go, queue.go, root.go, tickets.go, model.go, README, COMMANDS.md, go.mod, go.sum, tests; files: core/gitrepo/branchticket.go core/identity/identity.go core/inbox/ages.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/release/notes/SA3BER.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/cli/people.go internal/tui/inbox.go internal/tui/refs.go
+- **2026-12-27 02:41 · Sascha** — decision (worker 2026-12-27, Auftrag des Teamleads: klarer Blocker wird behoben): Ursache weg statt noch ein Zeichen auf die Liste. (1) Eine Nachricht steht unter dem jaira-Namen der Person, deren Schluessel sie beweist, nicht unter dem Namen aus der Nachricht; versteckte Zeichen in einem Alias spielen damit keine Rolle mehr. (2) Fuer den jaira-Namen gilt eine Liste des Erlaubten (Buchstaben, Ziffern, ASCII, Zeichen derselben Schrift), nicht des Verbotenen.
+- **2026-12-27 02:41 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 02:47 · Sascha** — in-progress: beide Blocker der Hunt geschlossen, core/inbox gruen. TestAnAliasWithHiddenCharactersChangesNothing, TestANameIsConfirmedAsItIsShown, sieben Zeichen mehr in TestANameShownLikeAnotherWaitsForConfirmation.
+- **2026-12-27 02:47 · Sascha** — waiting: tui-, cli- und refsync-Tests since 02:47
+- **2026-12-27 03:03 · Sascha** — in-progress: beim Lesen des eigenen Deltas zwei Luecken gefunden und geschlossen: ein versteckter Alias bekam den Schluessel mit und haette nach einer Umbenennung ohne Warnung gezaehlt; Confirm ueber den gezeigten Namen trug den Schluessel auch beim echten Namen ein.
+- **2026-12-27 03:03 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
