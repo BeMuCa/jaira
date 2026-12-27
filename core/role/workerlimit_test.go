@@ -78,7 +78,7 @@ PATH="${PATH#*:}" exec jaira "$@"
 func (r *limitRig) script(name string, args ...string) (int, string) {
 	c := exec.Command("bash", append([]string{filepath.Join(r.scripts, name)}, args...)...)
 	c.Env = append(os.Environ(), "JAIRA_HOME="+r.home, "HERDR_ENV=1", "HERDR_BIN_PATH="+filepath.Join(r.bin, "herdr"),
-		"HERDR_WORKSPACE_ID=", "JAIRA_SPAWN_PAUSE=0", "CLAUDE_CODE_MESSAGING_SOCKET=",
+		"HERDR_WORKSPACE_ID=", "JAIRA_SPAWN_PAUSE=0", "JAIRA_LANE_TIMEOUT=1", "CLAUDE_CODE_MESSAGING_SOCKET=",
 		"PATH="+r.bin+string(os.PathListSeparator)+r.path)
 	out, _ := c.CombinedOutput()
 	return c.ProcessState.ExitCode(), string(out)

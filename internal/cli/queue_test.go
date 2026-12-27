@@ -421,7 +421,10 @@ bash -c 'trap "echo second >\"$0\"; exit" TERM; echo >"$0.two"; while :; do slee
 			}
 			// In a file: atTerminal quotes with the quotes the script has.
 			path := filepath.Join(t.TempDir(), "script")
-			if err := os.WriteFile(path, []byte(strings.ReplaceAll(script, "$0", "$1")), 0o644); err != nil {
+			script = strings.ReplaceAll(script, "$0", "$1")
+			// Its loops end with this process, should that be killed.
+			script = strings.ReplaceAll(script, "while :;", fmt.Sprintf("while kill -0 %d 2>/dev/null;", os.Getpid()))
+			if err := os.WriteFile(path, []byte(script), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			run := exec.Command(r.bin, "queue", "run", "bash", path, file)
