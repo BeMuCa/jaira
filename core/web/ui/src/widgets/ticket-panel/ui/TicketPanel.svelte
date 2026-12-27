@@ -13,8 +13,9 @@
   import Overview from './Overview.svelte';
   import Review from './Review.svelte';
 
-  let { ticket, id, loading, notFound, error, repo, data, sessions, staleAfterMs, onopen, onstep, onclose, mkey }: {
+  let { ticket, id, loading, notFound, error, repo, project, data, sessions, staleAfterMs, onopen, onstep, onclose, mkey }: {
     repo: string;
+    project: string;
     // The board on screen: its tags and milestones are the pickers' rows.
     data: BoardData | null;
     sessions: BoardSession[];
@@ -176,7 +177,7 @@
       </div>
       <!-- All four stay mounted: a half-typed field and an open picker survive. -->
       <div class="tabpanel" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" hidden={tab !== 'overview'}>
-        <Overview {repo} {ticket} {data} {parking} {unsaved} />
+        <Overview {repo} {project} {ticket} {data} {parking} {unsaved} />
       </div>
       <div class="tabpanel" role="tabpanel" id="panel-review" aria-labelledby="tab-review" hidden={tab !== 'review'}>
         <Review {ticket} />

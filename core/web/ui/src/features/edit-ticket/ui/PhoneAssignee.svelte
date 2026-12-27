@@ -4,27 +4,24 @@
   import { onMount } from 'svelte';
   import { newId, usePhone } from '@/entities/phone';
   import { putPanel, type FullTicket } from '@/entities/ticket';
-  import type { RepoInfo } from '@/entities/board';
-  import { Refused, request } from '@/shared/api';
+  import { Refused } from '@/shared/api';
   import { assignByPhone } from '../api/phone';
   import { server } from '../api/write';
   import { message } from '../model/drafts';
   import { act, busyOf, refusalOf } from '../model/store.svelte';
 
-  let { repo, ticket, names }: { repo: string; ticket: FullTicket; names: string[] } = $props();
+  let { repo, project, ticket, names }: { repo: string; project: string; ticket: FullTicket; names: string[] } = $props();
 
   const listId = $props.id();
   const phone = usePhone();
   let isRead = $state(false);
   // A linked worktree: what a phone signs for it would be written in the main
   // checkout, not on the board shown.
-  let isWorktree = $state(false);
+  const isWorktree = $derived(project !== repo);
   let unread = $state('');
 
   async function load() {
     try {
-      const shown = (await request<RepoInfo[]>('/api/repos')).find((r) => r.key === repo);
-      isWorktree = shown?.project !== repo;
       // read only after load: before, no phone counts and it would lock.
       if (!isWorktree && (await phone.load(repo))) await phone.read();
       isRead = true;

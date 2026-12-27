@@ -420,6 +420,7 @@
         notFound={panel.notFound}
         error={panelError}
         repo={live.repo}
+        project={repoInfo?.project ?? ''}
         data={live.data}
         onclose={() => go({ ticket: '', wide: false })}
         onopen={(id) => go({ ticket: id })}
