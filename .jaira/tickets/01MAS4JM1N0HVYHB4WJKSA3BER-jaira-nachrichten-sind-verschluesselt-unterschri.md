@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-27T11:20:18Z
+updated-at: 2026-12-27T11:27:58Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1071731
@@ -35,9 +35,9 @@ outcome-what: "jaira-Nachrichten werden mit age fuer die bestaetigten Rechner be
 outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Repo liest, und blieben fuer immer. age beweist den Absender nicht, darum die eigene Unterschrift."
 outcome-resolves: "DoD 1-11 und 13-15 mit Tests belegt (siehe proof). Offen fuer Menschen: DoD 12, in Comms (Taste i) senden und empfangen, Meldung ueber neuen Schluessel und Zeile beim ersten Start ansehen."
 executed-by: opus-5-6 medium
-review-summary: "Full review, not a delta (800 changed lines since f46dea243). Every computer makes one key pair; the secret half stays in ~/.jaira/private (0600, kept out of git), the public half goes on the shared people list. A message is encrypted with age to the confirmed computers of both sides, signed with ed25519, and refused when the recipient has no confirmed key. Inbox refs carry no history: a message goes 7 days after it was acknowledged, any after 28 days, and a local copy stays that 'jaira messages' searches. New since the last review: every name a key begins to count for is told in the inbox, an alias with a line of its own does not count, a confirmation takes no key off that is still on the line, and a model test walks all stories up to three steps. That closes the bob/mallory case of the last review, but not for names with a sign jaira takes for hidden."
-round: 24
-back-from: review
+review-summary: "core/gitrepo/branchticket.go BranchTicket splits the branch name itself; core/gitrepo/branchdiff.go BranchSegments does that already - call it. The rest of the change since d848ae715 stands: one rule for every name, no second path."
+round: 25
+back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: |-
@@ -86,7 +86,7 @@ review-check: "1. cd ~/projects/.worktrees/jaira-sa3ber && go run ./cmd/jaira  2
 - [x] Ein Rechner traegt seinen Schluessel einmal je Rechner und Board selbst ein (Start des Boards, jaira inbox, jaira msg), nur wo die Refs schon geteilt sind, mit einer Zeile dazu; offline versucht er es spaeter ohne Fehler; Test (decision Teamlead 2026-12-26)
   proof: core/refsync/refsync.go PublishKey, internal/tui/refs.go fetchRefs, internal/cli/inbox.go; TestTheKeyIsPublishedOnceWhereRefsAreShared, TestAKeyThatCouldNotBePublishedOfflineIsTriedAgain
 - [x] An einen neuen, unbestaetigten Schluessel einer bekannten Person wird nicht verschluesselt, bis 'jaira people trust' ihn bestaetigt; ein neuer Schluessel, den ein schon bestaetigter Schluessel derselben Person unterschrieben hat, braucht keine Bestaetigung; Test (decision Teamlead 2026-12-26)
-  proof: core/inbox/trust.go counts/keysOf/isOwn/Confirm; TestNoEditOfNamesMakesAKeyCount, TestConfirmingAKeySaysNothingAboutOtherNames, TestANewKeyOfAKnownPersonWaitsForConfirmation, TestAKeySignedByAKnownKeyNeedsNoConfirmation, TestANameShownLikeAnotherWaitsForConfirmation, TestAnAliasWithHiddenCharactersChangesNothing, TestAForeignKeyOnTheOwnLineWaits, TestEveryComputerOfTheUserIsConfirmedOnce, TestAPushedNameIsNoRecordOfTheUsersComputers
+  proof: core/inbox/trust.go counts/keysOf/isOwn/Confirm; TestNoShortStoryMakesAStrangerRead, TestNoEditOfNamesMakesAKeyCount, TestConfirmingAKeySaysNothingAboutOtherNames, TestANewKeyOfAKnownPersonWaitsForConfirmation, TestAKeySignedByAKnownKeyNeedsNoConfirmation, TestANameShownLikeAnotherWaitsForConfirmation, TestAnAliasWithHiddenCharactersWaits, TestAForeignKeyOnTheOwnLineWaits, TestEveryComputerOfTheUserIsConfirmedOnce, TestAPushedNameIsNoRecordOfTheUsersComputers
 - [ ] seen by a person: in Comms (Taste i) eine Nachricht an einen Kollegen schicken und empfangen; Meldung ueber einen neuen Schluessel und die Zeile beim ersten Start ansehen
 - [x] Neben jaira 0.7.2 (jaira msg im Klartext) geht nichts verloren und nichts stuerzt ab, in beide Richtungen, auch bei ersetztem oder geloeschtem Inbox-Ref; Release-Notiz mit '- !'; Test (decision Teamlead 2026-12-26)
   proof: TestAPlainMessageOfAnOldJairaIsKeptAsUnproven, TestALineThatIsNotSealedLeavesTheRefLikeAnyOther, TestTheCopyTakesABoundedAmountOfUnprovenText, TestAnOldJairaIsToldToUpdate, core/release/notes/SA3BER.md; dazu von Hand mit dem 0.7.2-Binary (Notiz)
@@ -453,3 +453,5 @@ Ursache: gespeichert wird je Nachricht, gelesen je Repository. Mein Rat zu Weg 1
 - **2026-12-27 11:19 · Sascha** — Runde nach Review d848ae715: hidden() ist kein eigener Weg mehr (Vorgabe Teamlead 2026-12-27). Jeder Name, gezeigt oder Zweitname, wird gleich vermerkt, gesagt und zurueckgehalten; Zeichen, die nicht zu sehen sind, aendern nur den Text (Written: 'with characters that may not show') und lassen die ganze Zeile auf eine Bestaetigung warten. ’ und Bindestriche sind gewoehnliche Zeichen, ein Emoji wartet. Verworfen: ein zweiter Merker 'told' fuer solche Zweitnamen, er liess eine weitere Luecke, wenn ein Schluessel weggeht und wiederkommt.
 - **2026-12-27 11:19 · Sascha** — Modelltest mit drei Namenswelten (gewoehnlich, ’, Nullbreite-Zeichen; je gezeigt und als Zweitname): Tiefe 3 im Test gruen, Tiefe 4 gruen (249435+249435+181507 Schritte), 2,19 Mio. zufaellige Schritte gruen; rot mit trust.go von 9f4b1b20f, 445092203, f4f973e60 und d848ae715 (dort: M liest, was an ada’s@x.test geht).
 - **2026-12-27 11:20 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 11:21 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 11:27 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
