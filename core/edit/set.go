@@ -1,6 +1,7 @@
 package edit
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -74,6 +75,48 @@ func Set(s *ticket.Store, who *people.List, id string, as []Assignment, appendVa
 // the caller read; a ticket written since is refused as stale instead of
 // overwritten, checked under the same lock as the write.
 func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *string, ifVersion string, appendVal bool) (*SetResult, error) {
+	landed := ""
+	change, err := patchChange(s, who, as, body, appendVal, &landed)
+	if err != nil {
+		return nil, err
+	}
+	cur, err := s.Load(id)
+	if err != nil {
+		return nil, err
+	}
+	// Asked before the write too, so an unknown lane is what is said first.
+	if !changesBoard(as) {
+		if _, err := Writable(s, cur); err != nil {
+			return nil, err
+		}
+	}
+	t, err := s.Mutate(id, func(t *ticket.Ticket) error {
+		if err := CheckVersion(t, ifVersion); err != nil {
+			return err
+		}
+		return change(t)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &SetResult{Ticket: t, Before: cur, Landed: landed}, nil
+}
+
+// PatchChange is Patch's write, for a caller that makes it elsewhere than in
+// the file (Write), which also checks the version.
+func PatchChange(s *ticket.Store, who *people.List, as []Assignment, body *string) (func(*ticket.Ticket) error, error) {
+	return patchChange(s, who, as, body, false, new(string))
+}
+
+// changesBoard: a board change is exempt from the unknown lane, as it is how a
+// ticket whose board went away, or whose lane its board lacks, gets back onto a
+// board.
+func changesBoard(as []Assignment) bool {
+	return slices.ContainsFunc(as, func(a Assignment) bool { return a.Key == ticket.FieldBoard })
+}
+
+// patchChange sets landed to the lane a board change put the ticket in.
+func patchChange(s *ticket.Store, who *people.List, as []Assignment, body *string, appendVal bool, landed *string) (func(*ticket.Ticket) error, error) {
 	if body != nil {
 		clean, err := CleanText("body", *body)
 		if err != nil {
@@ -81,30 +124,13 @@ func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *
 		}
 		body = &clean
 	}
-	cur, err := s.Load(id)
-	if err != nil {
-		return nil, err
-	}
-	// A board change is exempt: it is how a ticket whose board went away, or
-	// whose lane its board lacks, gets back onto a board.
-	changesBoard := false
-	for _, a := range as {
-		if a.Key == ticket.FieldBoard {
-			changesBoard = true
+	return func(t *ticket.Ticket) error {
+		if !changesBoard(as) {
+			if _, err := Writable(s, t); err != nil {
+				return err
+			}
 		}
-	}
-	if !changesBoard {
-		if _, err := Writable(s, cur); err != nil {
-			return nil, err
-		}
-	}
-
-	landed := ""
-	reviewWritten := false
-	t, err := s.Mutate(id, func(t *ticket.Ticket) error {
-		if err := CheckVersion(t, ifVersion); err != nil {
-			return err
-		}
+		reviewWritten := false
 		if body != nil {
 			t.Doc().SetBody(*body)
 		}
@@ -193,8 +219,8 @@ func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *
 					return err
 				}
 				if _, ok := lanes.Get(t.Status); !ok && len(lanes.Lanes) > 0 {
-					landed = lanes.Lanes[0].ID
-					if err := t.Doc().SetScalar(ticket.FieldStatus, landed); err != nil {
+					*landed = lanes.Lanes[0].ID
+					if err := t.Doc().SetScalar(ticket.FieldStatus, *landed); err != nil {
 						return err
 					}
 				}
@@ -246,11 +272,7 @@ func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *
 			}
 		}
 		return setReady(t)
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &SetResult{Ticket: t, Before: cur, Landed: landed}, nil
+	}, nil
 }
 
 // CheckVersion refuses a write made against another state of the ticket than

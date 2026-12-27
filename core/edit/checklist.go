@@ -25,11 +25,7 @@ type ItemEdit struct {
 // same call attaches to the wording it was written against. A ticket in a lane
 // this installation does not have is read-only.
 func Checklist(s *ticket.Store, id string, sec ticket.Section, n int, e ItemEdit) (*ticket.Ticket, error) {
-	text, err := CleanLine("the item text", e.Text)
-	if err != nil {
-		return nil, err
-	}
-	proof, err := CleanText("the proof", e.Proof)
+	change, err := ChecklistChange(s, sec, n, e)
 	if err != nil {
 		return nil, err
 	}
@@ -42,6 +38,25 @@ func Checklist(s *ticket.Store, id string, sec ticket.Section, n int, e ItemEdit
 	}
 	return s.Mutate(cur.ID, func(t *ticket.Ticket) error {
 		if err := CheckVersion(t, e.IfVersion); err != nil {
+			return err
+		}
+		return change(t)
+	})
+}
+
+// ChecklistChange is Checklist's write (as PatchChange); e.IfVersion is the
+// caller's to check.
+func ChecklistChange(s *ticket.Store, sec ticket.Section, n int, e ItemEdit) (func(*ticket.Ticket) error, error) {
+	text, err := CleanLine("the item text", e.Text)
+	if err != nil {
+		return nil, err
+	}
+	proof, err := CleanText("the proof", e.Proof)
+	if err != nil {
+		return nil, err
+	}
+	return func(t *ticket.Ticket) error {
+		if _, err := Writable(s, t); err != nil {
 			return err
 		}
 		body := t.Doc().Body()
@@ -69,20 +84,16 @@ func Checklist(s *ticket.Store, id string, sec ticket.Section, n int, e ItemEdit
 		t.Doc().SetBody(body)
 		// The body changed, so readiness may have too.
 		return setReady(t)
-	})
+	}, nil
 }
 
 // AddItems appends new items to a section, inside the right heading: a checkbox
 // only counts under its own, so appending to the end of the file would put it
 // somewhere it does not count.
 func AddItems(s *ticket.Store, id string, sec ticket.Section, items []string) (*ticket.Ticket, error) {
-	clean := make([]string, len(items))
-	for i, it := range items {
-		c, err := CleanLine("the item text", it)
-		if err != nil {
-			return nil, err
-		}
-		clean[i] = c
+	change, err := AddItemsChange(s, sec, items)
+	if err != nil {
+		return nil, err
 	}
 	cur, err := s.Load(id)
 	if err != nil {
@@ -91,7 +102,23 @@ func AddItems(s *ticket.Store, id string, sec ticket.Section, items []string) (*
 	if _, err := Writable(s, cur); err != nil {
 		return nil, err
 	}
-	return s.Mutate(cur.ID, func(t *ticket.Ticket) error {
+	return s.Mutate(cur.ID, change)
+}
+
+// AddItemsChange is AddItems' write (as PatchChange).
+func AddItemsChange(s *ticket.Store, sec ticket.Section, items []string) (func(*ticket.Ticket) error, error) {
+	clean := make([]string, len(items))
+	for i, it := range items {
+		c, err := CleanLine("the item text", it)
+		if err != nil {
+			return nil, err
+		}
+		clean[i] = c
+	}
+	return func(t *ticket.Ticket) error {
+		if _, err := Writable(s, t); err != nil {
+			return err
+		}
 		body := t.Doc().Body()
 		for _, text := range clean {
 			next, err := ticket.AddItem(body, sec, text)
@@ -103,7 +130,7 @@ func AddItems(s *ticket.Store, id string, sec ticket.Section, items []string) (*
 		t.Doc().SetBody(body)
 		// The definition of done feeds readiness.
 		return setReady(t)
-	})
+	}, nil
 }
 
 // Section is the checklist a name addresses: dod, plan or after-done.
