@@ -1552,7 +1552,7 @@ func (y *Syncer) Mail() *inbox.Box {
 	if !ok {
 		return nil
 	}
-	return &inbox.Box{Repo: y.Repo, Home: home, Dir: y.Store.RepoStateDir(), Me: y.Me}
+	return &inbox.Box{Repo: y.Repo, Home: home, Dir: y.RepoState(), Me: y.Me}
 }
 
 // Remote is this computer towards the user's other ones, or nil where Mail is.
@@ -1859,8 +1859,8 @@ func (y *Syncer) loadSeen() seen {
 // NoteSeen leaves an inbox no fetch has written as it is. A clone with no seen
 // record keeps none.
 func (y *Syncer) noteSeen(id, sha string) {
-	if y.Store != nil && inbox.Exists(y.Store.RepoStateDir()) {
-		_ = inbox.NoteSeen(y.Store.RepoStateDir(), id, sha)
+	if y.Store != nil && inbox.Exists(y.RepoState()) {
+		_ = inbox.NoteSeen(y.RepoState(), id, sha)
 	}
 	if !y.seenExists() {
 		return

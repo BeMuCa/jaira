@@ -306,8 +306,9 @@ func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, er
 		return fmt.Sprintf("%s %t", r.Remote, r.Usable() == nil)
 	}
 	opened := state()
-	s.Actor = coreidentity.Current(root)
-	src := newWebSource(s, newSyncer(s, nil))
+	me := coreidentity.Aliases(root)
+	s.Actor = me[0]
+	src := newWebSource(s, newSyncer(s, me, nil))
 	srv := &web.Server{Source: src, AllowHost: allowHost, Phones: phonesOf(s)}
 	srv.Name = func() any { return openQuestion(root) }
 	srv.AnswerName = func(a web.NameAnswer) error { return answerFromPage(root, a) }

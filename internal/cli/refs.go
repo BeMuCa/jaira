@@ -27,16 +27,23 @@ import (
 var refs *refsync.Syncer
 
 // attachRefs makes every write through this store also queue the ticket for its
-// ref.
-func attachRefs(s *ticket.Store) {
-	refs = newSyncer(s, shownName)
+// ref. me is every name of this user in s, the first the one they act under.
+func attachRefs(s *ticket.Store, me []string) {
+	refs = newSyncer(s, me, shownName)
+	// Asked right after a fetch, which may have brought a new people list: the
+	// names shown from here on come from the same reading of it.
+	refs.WhoIsMe = func() func(string) bool {
+		list, git := coreidentity.Lookup(s.Root)
+		peopleCache = list
+		return coreidentity.MatcherOf(coreidentity.AliasesIn(list, git))
+	}
 	refs.PR = &refsync.PRPoll{Run: prRun, Look: prLook}
 	openedStore = s
 }
 
 // newSyncer links s to its refs and touches nothing of the process: 'jaira web'
-// has one per board. name is what the syncer prints a person as.
-func newSyncer(s *ticket.Store, name func(string) string) *refsync.Syncer {
+// has one per board. me is as for attachRefs, name is what the syncer prints a person as.
+func newSyncer(s *ticket.Store, me []string, name func(string) string) *refsync.Syncer {
 	set := settings.Load()
 	// The machine-wide setting in settings.json is only a default, and this is
 	// the one place per process that resolves it against the repository actually
@@ -49,7 +56,7 @@ func newSyncer(s *ticket.Store, name func(string) string) *refsync.Syncer {
 	y.IsMine = func(assignee string) bool {
 		return assignee != "" && coreidentity.IsMe(s.Root, assignee)
 	}
-	y.Me = coreidentity.Aliases(s.Root)
+	y.Me = me
 	y.WhoIsMe = func() func(string) bool { return coreidentity.Matcher(s.Root) }
 	y.Name = name
 	s.Recorder = y
