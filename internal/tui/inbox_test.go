@@ -666,7 +666,7 @@ func TestTheChatShowsBothDirectionsOldestFirst(t *testing.T) {
 	m.mode, m.commsTab = modeComms, commsChat
 	out := stripANSI(m.render())
 	i1 := strings.Index(out, "ready for review?")
-	i2 := strings.Index(out, "> yes, look at it")
+	i2 := strings.Index(out, "  yes, look at it")
 	i3 := strings.Index(out, "thanks")
 	if i1 < 0 || i2 < 0 || i3 < 0 || !(i1 < i2 && i2 < i3) {
 		t.Errorf("the conversation is not shown oldest first, both directions:\n%s", out)
@@ -1922,5 +1922,112 @@ func TestEveryWaitingMessageIsInTheChat(t *testing.T) {
 	press(m, "x")
 	if m.chatStatus != "acknowledged already" {
 		t.Errorf("x again: %q", m.chatStatus)
+	}
+}
+
+// chatRows is the lines of the Chat tab from the first one with the dividing line
+// on, each cut at it into the people's side and the conversation's.
+func chatRows(m *Model) (left, right []string) {
+	for _, l := range strings.Split(stripANSI(m.renderComms()), "\n") {
+		if a, b, ok := strings.Cut(l, "│"); ok {
+			left, right = append(left, a), append(right, strings.TrimPrefix(b, " "))
+		}
+	}
+	return left, right
+}
+
+// The line divides the people from the conversation from top to bottom, and what
+// is written starts under the conversation, as does the word about it; a long
+// text shows its end. Nothing is wider than the box, in a small window neither.
+func TestTheComposerIsUnderTheConversation(t *testing.T) {
+	for _, w := range []int{150, 60, 45} {
+		t.Run(fmt.Sprint(w), func(t *testing.T) {
+			m := newInboxModel(t, w, 30)
+			m.mode, m.commsTab, m.chatFocus = modeComms, commsChat, chatTyping
+			m.chatPartners = []string{inbox.Slug("grace"), inbox.Slug("a-person-with-a-rather-long-name")}
+			now := time.Now()
+			m.chatLines = []inbox.ChatLine{
+				{Mail: inbox.Mail{At: now.AddDate(-1, 0, 0), From: "a-person-with-a-rather-long-name", Text: strings.Repeat("review the login change ", 9)}},
+				{Mail: inbox.Mail{At: now, From: "me", Text: strings.Repeat("日本語 ", 30) + "https://example.test/" + strings.Repeat("x", 90)}, Out: true},
+			}
+			m.chatMsgIdx = 1
+			m.chatStatus = "not sent: " + strings.Repeat("no way ", 40)
+			m.setChatInput(strings.Repeat("some text ", 30) + "日本語 end")
+			left, right := chatRows(m)
+			if want := m.commsRows(2+len(m.commsHints())) + 2; len(right) != want {
+				t.Fatalf("the line is %d high, want %d:\n%s", len(right), want, stripANSI(m.renderComms()))
+			}
+			for i := range left {
+				if lipgloss.Width(left[i]) != lipgloss.Width(left[0]) {
+					t.Errorf("the line is crooked in row %d", i)
+				}
+			}
+			if l := right[len(right)-1]; !strings.HasPrefix(l, "> …") || !strings.HasSuffix(l, "日本語 end_") {
+				t.Errorf("the line written is %q", l)
+			}
+			if l := right[len(right)-2]; !strings.HasPrefix(l, "not sent: no way") {
+				t.Errorf("the status is %q", l)
+			}
+			for _, l := range strings.Split(m.renderComms(), "\n") {
+				if lipgloss.Width(l) > m.commsInner() {
+					t.Errorf("%d wide in a box of %d: %q", lipgloss.Width(l), m.commsInner(), stripANSI(l))
+				}
+			}
+		})
+	}
+}
+
+// The reader's messages end at one column on the right, line by line, the other
+// person's start on the left, and the times stand at the far right.
+func TestOwnMessagesAreOnTheRightWithTheirTimes(t *testing.T) {
+	m := newInboxModel(t, 120, 35)
+	m.mode, m.commsTab = modeComms, commsChat
+	m.chatPartners = []string{inbox.Slug("grace")}
+	now := time.Now()
+	noon := time.Date(now.Year()-1, 3, 4, 12, 5, 0, 0, time.Local)
+	m.chatLines = []inbox.ChatLine{
+		{Mail: inbox.Mail{At: noon, From: "grace", Text: strings.Repeat("review the login change ", 9)}},
+		{Mail: inbox.Mail{At: now, From: "me", Text: strings.Repeat("yes I look at it now ", 9) + "ok"}, Out: true},
+		{Mail: inbox.Mail{At: now, From: "me", Text: "done"}, Out: true},
+	}
+	_, right := chatRows(m)
+	stamp := now.Format("15:04")
+	textEnd := m.chatWidth() - len("04.03.2025 12:05") - 2
+	var theirs, own int
+	for _, l := range right {
+		body := strings.TrimRight(strings.TrimSuffix(strings.TrimSuffix(l, stamp), noon.Format("02.01.2006 15:04")), " ")
+		switch {
+		case strings.Contains(l, "review"):
+			theirs++
+			if !strings.HasPrefix(l, " grace: review") && !strings.HasPrefix(l, strings.Repeat(" ", 8)) {
+				t.Errorf("their line starts elsewhere: %q", l)
+			}
+		case strings.Contains(l, "look") || strings.Contains(l, "ok") || strings.Contains(l, "done"):
+			own++
+			if lipgloss.Width(body) != textEnd {
+				t.Errorf("own line ends at %d, want %d: %q", lipgloss.Width(body), textEnd, l)
+			}
+		}
+		if strings.HasSuffix(l, stamp) && lipgloss.Width(l) != m.chatWidth() {
+			t.Errorf("the time is not at the far right: %q", l)
+		}
+	}
+	out := strings.Join(right, "\n")
+	if theirs < 2 || own < 3 || strings.Count(out, stamp) != 2 || strings.Count(out, noon.Format("02.01.2006 15:04")) != 1 {
+		t.Errorf("%d of their and %d own lines:\n%s", theirs, own, out)
+	}
+}
+
+func TestChatStampNamesTheDayWhenItIsNotToday(t *testing.T) {
+	now := time.Date(2026, 12, 28, 9, 0, 0, 0, time.Local)
+	for want, at := range map[string]time.Time{
+		"08:59":            now.Add(-time.Minute),
+		"27.12. 23:10":     time.Date(2026, 12, 27, 23, 10, 0, 0, time.Local),
+		"28.12.2025 09:00": now.AddDate(-1, 0, 0),
+		"":                 {},
+	} {
+		if got := chatStamp(at, now); got != want {
+			t.Errorf("chatStamp(%v) = %q, want %q", at, got, want)
+		}
 	}
 }

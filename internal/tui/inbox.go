@@ -926,8 +926,7 @@ func (m *Model) renderComms() string {
 		if m.chatRefs != nil {
 			chat = m.overChatRefs(chat, rows)
 		}
-		b.WriteString(chat + strings.Repeat("\n", max(0, rows-strings.Count(chat, "\n"))))
-		b.WriteString("\n" + m.chatComposer())
+		b.WriteString(chat + m.chatBesideLine(m.chatComposer(), 2))
 		for _, l := range hints {
 			b.WriteString("\n" + styMeta.Render(l))
 		}
@@ -1132,25 +1131,21 @@ func (m *Model) chatHints() []string {
 	return []string{"enter open", "↑ ↓ move", "N C or shift+← → tabs", "esc close"}
 }
 
-// chatComposer is the line under the conversation: what is being written, with
-// its end in view, and the last send's or key's word after it.
+// chatComposer is the two lines under the conversation, as wide as it: the word
+// about the last send or key, or what the selected message is about, and what is
+// being written, with its end in view.
 func (m *Model) chatComposer() string {
-	w := m.commsInner()
+	w := m.chatWidth()
+	status := styMeta.Render(truncate(cmp.Or(m.chatStatus, m.messageFacts()), w)) + "\n"
 	if m.chatFocus != chatTyping {
-		return styMeta.Render(truncate(cmp.Or(m.chatStatus, m.messageFacts()), w))
+		return status
 	}
-	status := ""
-	if m.chatStatus != "" {
-		status = "   " + m.chatStatus
-	}
-	room := max(4, w-min(lipgloss.Width(status), w/2))
 	line := "> " + inbox.Clean(m.chatInput()) + "_"
-	if over := lipgloss.Width(line) - room; over > 0 {
-		r := []rune(inbox.Clean(m.chatInput()))
-		line = "> …" + string(r[min(len(r), over+1):]) + "_"
+	for r := []rune(inbox.Clean(m.chatInput())); len(r) > 0 && lipgloss.Width(line) > w; {
+		r = r[1:]
+		line = "> …" + string(r) + "_"
 	}
-	line = truncate(line, room)
-	return stySelected.Render(line) + styMeta.Render(truncate(status, w-lipgloss.Width(line)))
+	return status + stySelected.Render(truncate(line, w))
 }
 
 // messageFacts is what the selected message wants, what it is about and its
@@ -1186,15 +1181,110 @@ func (m *Model) chatPeopleWidth() int {
 	return w
 }
 
+// chatWidth is the width of the conversation's column: what the people and the
+// line beside them leave.
+func (m *Model) chatWidth() int {
+	if len(m.chatPartners) == 0 {
+		return m.commsInner()
+	}
+	return max(commsMinChat+1, m.commsInner()-m.chatPeopleWidth()-3)
+}
+
+// chatBesideLine puts text into the conversation's column, rows lines high, with
+// the line that divides it from the people on its left.
+func (m *Model) chatBesideLine(text string, rows int, people ...string) string {
+	lines := strings.Split(text, "\n")
+	var b strings.Builder
+	for i := range rows {
+		name, line := "", ""
+		if i < len(people) {
+			name = people[i]
+		}
+		if i < len(lines) {
+			line = lines[i]
+		}
+		if len(m.chatPartners) > 0 {
+			name += strings.Repeat(" ", max(0, m.chatPeopleWidth()-lipgloss.Width(name))) + " " + styBar.Render("│") + " "
+		}
+		b.WriteString(strings.TrimRight(name+line, " "))
+		if i < rows-1 {
+			b.WriteString("\n")
+		}
+	}
+	return b.String()
+}
+
+// chatStamp is when a message was written: the time today, else with its date.
+func chatStamp(at, now time.Time) string {
+	at, now = at.Local(), now.Local()
+	switch {
+	case at.IsZero():
+		return ""
+	case at.Year() != now.Year():
+		return at.Format("02.01.2006 15:04")
+	case at.YearDay() != now.YearDay():
+		return at.Format("02.01. 15:04")
+	}
+	return at.Format("15:04")
+}
+
+// chatMessages is the lines of each message of the conversation, width wide: the
+// reader's own at the right, the other person's at the left, and at the far right
+// a column with the time of each, which a pane too narrow for it goes without. A
+// message takes four fifths of the room, so that a long one shows its side too,
+// and has a column for the mark of the selected one.
+func (m *Model) chatMessages(width, selected int) [][]string {
+	now, stampW := time.Now(), 0
+	for _, l := range m.chatLines {
+		stampW = max(stampW, len(chatStamp(l.At, now)))
+	}
+	room := width - 1 - stampW - 2
+	if room < commsMinChat {
+		room, stampW = width-1, 0
+	}
+	var msgs [][]string
+	for i, l := range m.chatLines {
+		from := ""
+		if !l.Out {
+			from = truncate(inbox.Clean(boardPeople.Load().Canonical(l.From)), room/3) + ": "
+		}
+		indent := lipgloss.Width(from)
+		text := cmp.Or(inbox.Clean(l.Text), "(this message has no text)")
+		lines := strings.Split(from+wrap(text, max(1, room*4/5-indent), indent), "\n")
+		block := 0
+		for _, line := range lines {
+			block = max(block, lipgloss.Width(line))
+		}
+		for j, line := range lines {
+			mark, before := " ", 0
+			if i == selected {
+				mark = stySelected.Render("▌")
+			}
+			if l.Out {
+				before = max(0, room-block)
+				line = strings.Repeat(" ", block-lipgloss.Width(line)) + line
+			}
+			line = strings.Repeat(" ", before) + mark + line
+			if j == 0 && stampW > 0 {
+				stamp := chatStamp(l.At, now)
+				line += strings.Repeat(" ", max(1, width-lipgloss.Width(line)-len(stamp))) + styMeta.Render(stamp)
+			}
+			lines[j] = line
+		}
+		msgs = append(msgs, lines)
+	}
+	return msgs
+}
+
 // renderChat is the Chat tab: the people on the left, each with the number of
 // unread messages from them and dimmed when there are no messages with them, and
-// on the right the conversation with the one under the cursor, oldest first. A
-// line the reader wrote starts with "> ". In rows lines the people scroll with the cursor and
+// on the right of a line the conversation with the one under the cursor, oldest
+// first (chatMessages). In rows lines the people scroll with the cursor and
 // the conversation keeps the selected message in view, the newest one until
 // the reader moves.
 func (m *Model) renderChat(rows int) string {
 	if len(m.chatPartners) == 0 {
-		return styMeta.Render("Nobody else is active in this repository yet.") + "\n"
+		return styMeta.Render("Nobody else is active in this repository yet.") + strings.Repeat("\n", rows)
 	}
 	start, end := fitWindow(m.chatIdx, rowCosts(len(m.chatPartners)), rows)
 	people := make([]string, 0, end-start)
@@ -1211,47 +1301,25 @@ func (m *Model) renderChat(rows int) string {
 			people = append(people, styLaneTitle.Render("  "+name))
 		}
 	}
-	// The people column and its gap take their share of the box's text width. A
-	// message wraps to what is left, with continuation lines under its text, and
-	// a gutter of one column that marks the selected message.
-	convW := max(commsMinChat, m.commsInner()-m.chatPeopleWidth()-3-1)
-	var msgs [][]string
-	for _, l := range m.chatLines {
-		prefix := "> "
-		if !l.Out {
-			prefix = "  " + inbox.Clean(boardPeople.Load().Canonical(l.From)) + ": "
+	conv := []string{styMeta.Render(truncate(" No messages with this person yet.", m.chatWidth()))}
+	if len(m.chatLines) > 0 {
+		sel, marked := len(m.chatLines)-1, -1
+		if m.chatFocus != chatPeople {
+			sel = min(m.chatMsgIdx, sel)
+			marked = sel
 		}
-		lines := strings.Split(wrap(inbox.Clean(l.Text), max(10, convW-lipgloss.Width(prefix)), lipgloss.Width(prefix)), "\n")
-		lines[0] = prefix + lines[0]
-		msgs = append(msgs, lines)
-	}
-	var conv []string
-	if len(msgs) == 0 {
-		conv = []string{styMeta.Render(" No messages with this person yet.")}
-	} else {
+		msgs := m.chatMessages(m.chatWidth(), marked)
 		costs := make([]int, len(msgs))
 		for i, l := range msgs {
 			costs[i] = len(l)
 		}
-		sel := len(msgs) - 1
-		if m.chatFocus != chatPeople {
-			sel = min(m.chatMsgIdx, sel)
-		}
 		from, to := fitWindow(sel, costs, rows)
-		for i := from; i < to; i++ {
-			for _, l := range msgs[i] {
-				if i == sel && m.chatFocus != chatPeople {
-					conv = append(conv, stySelected.Render("▌")+l)
-				} else {
-					conv = append(conv, " "+l)
-				}
-			}
-		}
+		conv = slices.Concat(msgs[from:to]...)
 		if len(conv) > rows {
 			conv = conv[len(conv)-rows:]
 		}
 	}
-	return lipgloss.JoinHorizontal(lipgloss.Top, strings.Join(people, "\n"), "   ", strings.Join(conv, "\n")) + "\n"
+	return m.chatBesideLine(strings.Join(conv, "\n"), rows, people...) + "\n"
 }
 
 // overChatRefs draws the list m opens over the chat: one line per ticket or
