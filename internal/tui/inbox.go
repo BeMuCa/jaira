@@ -260,13 +260,13 @@ func (m *Model) openComms() tea.Cmd {
 	return func() tea.Msg { return chatAuthorsMsg{root: root, authors: identity.RecentAuthors(root)} }
 }
 
-// chatAuthorsRead is the recent authors coming in: they join the people of an
-// open Chat tab.
+// chatAuthorsRead is the recent authors coming in: the ones with an email of the
+// reader are the reader, and the rest join the people of an open Chat tab.
 func (m *Model) chatAuthorsRead(msg chatAuthorsMsg) {
 	if msg.root != m.store.Root {
 		return
 	}
-	m.chatAuthors = msg.authors
+	m.chatAuthors = slices.DeleteFunc(msg.authors, func(a gitrepo.Author) bool { return m.isMe(a.Email) })
 	if m.mode == modeComms && m.commsTab == commsChat {
 		m.refreshChat()
 		m.readShown()
@@ -567,8 +567,8 @@ func (m *Model) loadChat() {
 
 // refreshChat is loadChat for an open Chat tab no key was pressed in. The
 // conversation is read again when a message for it arrived, another name of the
-// person turned out to have messages, or the cursor is on somebody else; the selected message stays selected, or the newest one
-// when that was.
+// person turned out to have messages, or the cursor is on somebody else; the
+// selected message stays selected, or the newest one when that was.
 func (m *Model) refreshChat() {
 	before := m.chatPartner()
 	inboxes := m.chatInboxes[before]
@@ -596,8 +596,10 @@ func (m *Model) chatPartner() string {
 
 // loadChatPeople reads who the reader can chat with: everybody they have
 // messages with, then everybody else active here (identity.Active), each group by
-// name. A person is there once, whichever of their names the messages are under,
-// and the reader is not. The cursor stays on its person, who stays in the list
+// name. A person is there once, whichever of their names on the people list the
+// messages are under, and the reader is not. Nothing but that list joins two
+// names: the other side reads its inboxes by it, and an answer to a name it does
+// not have would be lost. The cursor stays on its person, who stays in the list
 // until it leaves them: it never moves by itself onto somebody whose messages it
 // would read, or to whom a line is not addressed.
 func (m *Model) loadChatPeople() {
@@ -606,9 +608,8 @@ func (m *Model) loadChatPeople() {
 		m.chatPartners, m.chatFocus = nil, chatPeople
 		return
 	}
-	me := identity.Aliases(m.store.Root)
 	var mine []string
-	for _, a := range me {
+	for _, a := range identity.Aliases(m.store.Root) {
 		mine = append(mine, inbox.Slug(a))
 	}
 	inboxes, err := inbox.Partners(m.refSync.Repo, mine)
@@ -616,11 +617,11 @@ func (m *Model) loadChatPeople() {
 		m.warnings = append(m.warnings, "chat: "+err.Error())
 		return
 	}
-	names, known := map[string]string{}, identity.Known(boardPeople.Load(), me, m.chatAuthors)
+	names, listed := map[string]string{}, boardPeople.Load()
 	m.chatMine, m.chatInboxes, m.chatPerson = mine, map[string][]string{}, map[string]string{}
-	for _, p := range known.Sorted() {
-		for _, n := range known.Names(p.Name) {
-			m.chatPerson[inbox.Slug(n)] = inbox.Slug(known.Canonical(n))
+	for _, p := range listed.Sorted() {
+		for _, n := range listed.Names(p.Name) {
+			m.chatPerson[inbox.Slug(n)] = inbox.Slug(listed.Canonical(n))
 		}
 		names[inbox.Slug(p.Name)] = p.Name
 	}
@@ -636,7 +637,7 @@ func (m *Model) loadChatPeople() {
 		m.chatInboxes[partner] = append(m.chatInboxes[partner], slug)
 		add(partner)
 	}
-	for _, name := range identity.Active(m.allTickets, m.chatAuthors, known) {
+	for _, name := range identity.Active(m.allTickets, m.chatAuthors, listed) {
 		partner := inbox.Slug(name)
 		names[partner] = name
 		add(partner)

@@ -1334,17 +1334,15 @@ func TestTheChatListsEverybodyActiveOnce(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 150, 40)
 	withPeople(t, "Sascha: alexander, sascha@example.test\nada: ada-laptop\n")
-	tk := focusBacklog(t, m, "Rate limit the login endpoint")
-	tk.Assignee, tk.Creator = "Alex Web", "Ada L"
+	focusBacklog(t, m, "Rate limit the login endpoint").Assignee = "Alexander"
 	repo := mailRepo(t)
 	m.refSync = &refsync.Syncer{Repo: repo}
 	sentMessage(t, repo, "zoe", 1)
 	openChat(t, m,
 		gitrepo.Author{Name: "Mia Müller", Email: "mia@example.test"},
-		gitrepo.Author{Name: "Alexander", Email: "a@example.test"},
-		gitrepo.Author{Name: "Alex Web", Email: "a@example.test"},
+		gitrepo.Author{Name: "Alexander", Email: "1+a@users.noreply.github.com"},
+		gitrepo.Author{Name: "Alex Web", Email: "1+a@users.noreply.github.com"},
 		gitrepo.Author{Name: "ada-laptop", Email: "x@example.test"},
-		gitrepo.Author{Name: "Ada L", Email: "x@example.test"},
 		gitrepo.Author{Name: "github-actions", Email: "41898282+github-actions[bot]@users.noreply.github.com"},
 		gitrepo.Author{Name: "ZOE", Email: "zoe@example.test"},
 	)
@@ -1367,15 +1365,15 @@ func TestTheNamesOfOnePersonAreOneConversation(t *testing.T) {
 	m := newInboxModel(t, 150, 40)
 	withPeople(t, "Sascha: alexander, alsa\n")
 	repo := mailRepo(t)
-	recordInbox(t, m, sentMessage(t, repo, "alsa", 1), sentMessage(t, repo, "alexander", 2), sentMessage(t, repo, "Alex Web", 3), sentMessage(t, repo, "aaron", 1))
+	recordInbox(t, m, sentMessage(t, repo, "alsa", 1), sentMessage(t, repo, "alexander", 2), sentMessage(t, repo, "aaron", 1))
 	m.refSync = &refsync.Syncer{Repo: repo}
-	openChat(t, m, gitrepo.Author{Name: "alsa", Email: "a@example.test"}, gitrepo.Author{Name: "Alex Web", Email: "a@example.test"})
-	if out := stripANSI(m.render()); !strings.Contains(out, "Sascha  3 new") {
-		t.Errorf("Sascha's three messages are not counted at one name:\n%s", out)
+	openChat(t, m)
+	if out := stripANSI(m.render()); !strings.Contains(out, "Sascha  2 new") {
+		t.Errorf("Sascha's two messages are not counted at one name:\n%s", out)
 	}
 	pressKey(m, "down")
-	if m.chatPartner() != inbox.Slug("Sascha") || len(m.chatLines) != 3 || m.chatLines[0].Text != "message 1 from alsa" {
-		t.Fatalf("on %s with %+v, want the three messages of Sascha in order", m.chatPartner(), m.chatLines)
+	if m.chatPartner() != inbox.Slug("Sascha") || len(m.chatLines) != 2 || m.chatLines[0].Text != "message 1 from alsa" {
+		t.Fatalf("on %s with %+v, want both messages of Sascha in order", m.chatPartner(), m.chatLines)
 	}
 	wantCounts(t, m, "on Sascha", 0, 0)
 	press(m, "enter")
@@ -1385,8 +1383,8 @@ func TestTheNamesOfOnePersonAreOneConversation(t *testing.T) {
 	if got, err := inbox.Chat(repo, []string{inbox.Slug("Sascha")}, inbox.Slug("ada")); err != nil || len(got) != 1 {
 		t.Errorf("Sascha's inbox: %+v, %v, want the answer", got, err)
 	}
-	if len(m.chatLines) != 4 {
-		t.Errorf("%d messages after the answer, want 4", len(m.chatLines))
+	if len(m.chatLines) != 3 {
+		t.Errorf("%d messages after the answer, want 3", len(m.chatLines))
 	}
 }
 
@@ -1466,5 +1464,25 @@ func TestTheHistoryIsReadWhenCommsOpens(t *testing.T) {
 	m.Update(chatAuthorsMsg{root: "another board", authors: []gitrepo.Author{{Name: "eve"}}})
 	if m.chatAuthors != nil {
 		t.Errorf("the authors of another board were taken: %v", m.chatAuthors)
+	}
+}
+
+// Somebody who writes under a name only their commits tie to a listed person
+// stays apart, and the answer goes to the name they wrote under: that is the
+// inbox their computer reads.
+func TestAnAnswerGoesToTheNameThatWrote(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 150, 40)
+	withPeople(t, "Sascha: alexander\n")
+	repo := mailRepo(t)
+	m.refSync = &refsync.Syncer{Repo: repo}
+	sentMessage(t, repo, "Alex Web", 1)
+	openChat(t, m, gitrepo.Author{Name: "alexander", Email: "1+a@users.noreply.github.com"}, gitrepo.Author{Name: "Alex Web", Email: "1+a@users.noreply.github.com"})
+	press(m, "enter")
+	press(m, "enter")
+	typeText(m, "hi")
+	m.Update(press(m, "enter")())
+	if got, err := inbox.Chat(repo, []string{inbox.Slug("Alex Web")}, inbox.Slug("ada")); err != nil || len(got) != 2 {
+		t.Errorf("Alex Web's inbox: %+v, %v, want the answer", got, err)
 	}
 }

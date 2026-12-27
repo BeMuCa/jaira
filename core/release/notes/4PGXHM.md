@@ -1,3 +1,3 @@
 - Find everybody active in the repository in the Chat tab of Comms (`i`, then `C`) under their jaira name, without a message having been sent first: move onto a person to see the conversation, enter twice to write, enter to send. People you have messages with come first, the others follow dimmed.
-- Find one person's messages in one conversation in the Chat tab, whichever of their names they were sent under; somebody new who writes appears in the open tab by itself.
-- Expect `jaira people` to list neither bots such as github-actions as active nor one person twice when the email of their commits tells who they are; `jaira msg` refuses such a second name when it is not on the people list and names nobody else: write to the jaira name.
+- Find one person's messages in one conversation in the Chat tab, whichever of their names on the people list they were sent under; somebody new who writes appears in the open tab by itself.
+- Expect `jaira people` to list neither bots such as github-actions as active nor the GitHub profile name a listed person's merges are written under; `jaira msg` refuses such a name: write to the jaira name.
