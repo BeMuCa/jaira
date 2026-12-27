@@ -20,9 +20,10 @@ export interface Seen { version?: string }
 // The write names that version, carried over this page's own writes. A refused
 // decision reads the ticket again and, where the panel shows it, takes that as
 // seen: the next press is made on what the page shows then.
-async function decide(repo: string, id: string, path: '/move' | '/notes' | '/reject', body: object, seen: Seen) {
+// '' with DELETE is the ticket itself.
+async function decide(repo: string, id: string, path: '/move' | '/notes' | '/reject' | '/archive' | '/logbook' | '', body: object, seen: Seen, method = 'POST') {
   try {
-    return await send(repo, id, 'POST', path, { ...body, version: carried(repo, id, seen.version ?? '') });
+    return await send(repo, id, method, path, { ...body, version: carried(repo, id, seen.version ?? '') });
   } catch (e) {
     if ((e as { status?: number }).status === 409) {
       const now = await server.read(repo, id).catch(() => undefined);
@@ -35,12 +36,14 @@ async function decide(repo: string, id: string, path: '/move' | '/notes' | '/rej
   }
 }
 
-// Accept, File away and Archive: repo and id are the ones at the click.
-export const closing = (repo: string, id: string, name: string, path: string, body?: unknown) =>
-  act(repo, id, name, () => {
+// File away and Archive: repo, t and the version seen are the ones at the click.
+export const closing = (repo: string, t: { id: string; status: string; version: string }, name: 'logbook' | 'archive') => {
+  const [id, from, seen] = [t.id, t.status, { version: t.version }];
+  return act(repo, id, name, () => {
     drafts.requireSaved(repo, id);
-    return send(repo, id, 'POST', path, body);
+    return decide(repo, id, `/${name}`, { from }, seen);
   });
+};
 
 // The toast of a move, said only once the write landed. t is the ticket at the
 // click: the one on screen may be another, or gone, by then.
@@ -97,8 +100,8 @@ export const reject = (repo: string, t: FullTicket, from: string, seen: Seen) =>
 
 // gone: the ticket left the page with it. A delete that could not be queued
 // leaves the ticket on its ref: the panel stays and says why.
-export async function remove(repo: string, id: string, from: string, confirm: string) {
-  const ok = await act(repo, id, 'delete', () => send(repo, id, 'DELETE', '', { confirm, from }));
+export async function remove(repo: string, id: string, from: string, confirm: string, seen: Seen) {
+  const ok = await act(repo, id, 'delete', () => decide(repo, id, '', { confirm, from }, seen, 'DELETE'));
   if (!ok) return { ok, gone: false };
   for (const d of drafts.list(repo, id)) drafts.discard(repo, id, d.key);
   return { ok, gone: !unqueuedOf(repo, id).some(([milestone]) => !milestone) };

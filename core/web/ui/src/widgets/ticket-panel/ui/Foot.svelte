@@ -32,9 +32,9 @@
   // repo, id and handle are those at the click: the panel may show another ticket
   // by the time the write lands.
   async function leave(name: 'logbook' | 'archive') {
-    const [at, t] = [repo, { id, handle: ticket.handle }];
+    const [at, t] = [repo, { id, handle: ticket.handle, status: ticket.status, version: ticket.version }];
     const where = name === 'logbook' ? 'is in the logbook' : 'is archived';
-    if (await closing(at, t.id, name, `/${name}`)) offerRestore(at, [t], `${t.handle} ${where}`);
+    if (await closing(at, t, name)) offerRestore(at, [t], `${t.handle} ${where}`);
   }
 
   let menu = $state<HTMLElement>();

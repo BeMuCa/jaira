@@ -66,7 +66,7 @@
       // Read before the await: this dialog may be gone after it.
       const at = repo;
       const of = id;
-      const { ok, gone } = await remove(at, of, from, handle);
+      const { ok, gone } = await remove(at, of, from, handle, seen);
       if (!ok) return;
       dlg?.close();
       if (gone) ongone(at, of);
