@@ -398,14 +398,13 @@ func liveWorker(ctx context.Context, dir worker.Scripts, id, laneName string) (w
 	if err != nil {
 		return worker.Record{}, "", err
 	}
-	runs := func(f found) bool { return f.err == nil && f.agent != worker.Gone }
-	anyRuns := slices.ContainsFunc(had, runs)
+	anyRuns := slices.ContainsFunc(had, found.runs)
 	var left []found
 	for _, f := range had {
 		// By the time, not the place in the list: within one second the order
 		// says nothing, and two of one role are never started that close.
 		replaced := slices.ContainsFunc(had, func(n found) bool {
-			return runs(n) && n.rec.Lane == f.rec.Lane && !n.rec.Since.Before(f.rec.Since)
+			return n.runs() && n.rec.Lane == f.rec.Lane && !n.rec.Since.Before(f.rec.Since)
 		})
 		if f.err != nil && replaced || f.err == nil && f.agent == worker.Gone && anyRuns {
 			continue
@@ -437,6 +436,8 @@ type look struct {
 	tab   string
 	err   error
 }
+
+func (l look) runs() bool { return l.err == nil && l.agent != worker.Gone }
 
 // lookAll asks about every record, a few at a time: each question is a process
 // or more, and a list of twenty asked in turn takes as many seconds.
@@ -493,15 +494,22 @@ func listWorkers(cmd *cobra.Command, all bool) error {
 		tickets[ticket.Handle(t.ID)] = t
 	}
 	boards := map[string]*lane.Set{}
-	seen := map[string]bool{}
 	err = withScripts(func(dir worker.Scripts) error {
-		for i, l := range lookAll(cmd.Context(), dir, recs) {
+		looks := lookAll(cmd.Context(), dir, recs)
+		for i, l := range looks {
 			r := recs[i]
 			row := workerRow{Worker: r.Pane, Ticket: r.Handle(), Role: r.Lane, Starter: r.Starter(),
 				Since: ticket.FormatTime(r.Since), Worktree: r.Worktree}
 			finished, person := true, false
-			newer := seen[row.Ticket+"/"+r.Lane]
-			seen[row.Ticket+"/"+r.Lane] = true
+			// Within one second the order says nothing: there the one that runs
+			// is the newer one.
+			replaced := false
+			for j, o := range recs {
+				if j != i && o.Lane == r.Lane && o.Handle() == r.Handle() && (j < i || looks[j].runs() && o.Since.Equal(r.Since)) {
+					replaced = true
+					break
+				}
+			}
 			t := tickets[row.Ticket]
 			if l.agent != worker.Gone || l.err != nil {
 				t = newestCopy(t, r)
@@ -526,7 +534,7 @@ func listWorkers(cmd *cobra.Command, all bool) error {
 			if l.err != nil {
 				row.Error = l.err.Error()
 			}
-			if row.State == "gone" && (finished || newer) && !all {
+			if row.State == "gone" && (finished || replaced) && !all {
 				continue
 			}
 			rows = append(rows, row)
