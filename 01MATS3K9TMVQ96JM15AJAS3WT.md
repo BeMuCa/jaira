@@ -1,7 +1,7 @@
 ---
 id: 01MATS3K9TMVQ96JM15AJAS3WT
 title: Im Chat hat jede Unterhaltung ihren eigenen Entwurf; Text fuer A steht nicht in der Zeile von B
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,10 +18,13 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T03:36:01Z
-updated-at: 2026-12-27T23:07:34Z
+updated-at: 2026-12-27T23:07:41Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:17Z
+outcome-what: "A test that each conversation keeps its own draft; no code, SA3BER in 0.8.0 had fixed it"
+outcome-why: The fault was filed before SA3BER was merged
+outcome-resolves: "both behaviours are proven by TestEachConversationKeepsItsOwnDraft, the note shipped with 0.8.0"
 ---
 
 # Im Chat hat jede Unterhaltung ihren eigenen Entwurf; Text fuer A steht nicht in der Zeile von B
