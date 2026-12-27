@@ -3,10 +3,12 @@ package role
 import (
 	"cmp"
 	"fmt"
+	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -44,11 +46,16 @@ func encoded(dir string) string {
 	return name
 }
 
+// number is a scratch folder's, a new one each time: reap.sh asks every process
+// of the machine whether it uses /claude-<uid>/s/<number>, so a fixed one would
+// be found in use by another run of these tests.
+func number() string { return strconv.FormatInt(1e11+rand.Int64N(9e11), 10) }
+
 // session writes the transcript of a session started in cwd, filed under the
 // folder name of filedAs, and makes its two folders. It returns both.
-func (s *scratchRig) session(t *testing.T, filedAs, cwd, id, number string) []string {
+func (s *scratchRig) session(t *testing.T, filedAs, cwd, id string) []string {
 	t.Helper()
-	scratch, out := filepath.Join(s.tmp, "s", number), filepath.Join(s.tmp, encoded(filedAs), id)
+	scratch, out := filepath.Join(s.tmp, "s", number()), filepath.Join(s.tmp, encoded(filedAs), id)
 	s.write(t, filepath.Join(scratch, "scratchpad", "probe", "main.go"), "package main\n")
 	s.write(t, filepath.Join(out, "tasks", "x.output"), "x\n")
 	s.write(t, filepath.Join(s.claude, "projects", encoded(filedAs), id+".jsonl"),
@@ -69,7 +76,7 @@ const sid = "11111111-2222-4333-8444-55555555555"
 func TestReapRemovesTheScratchFoldersOfTheTicketsSessions(t *testing.T) {
 	t.Parallel()
 	s := newScratchRig(t)
-	mine := append(s.session(t, s.wt, s.wt, sid+"1", "100000000001"), s.session(t, s.wt, s.wt, sid+"2", "100000000002")...)
+	mine := append(s.session(t, s.wt, s.wt, sid+"1"), s.session(t, s.wt, s.wt, sid+"2")...)
 	// Go's module cache is read-only, directories included.
 	ro := filepath.Join(mine[0], "scratchpad", "mod")
 	s.write(t, filepath.Join(ro, "go.mod"), "module x\n")
@@ -78,12 +85,12 @@ func TestReapRemovesTheScratchFoldersOfTheTicketsSessions(t *testing.T) {
 	}
 
 	twin := strings.Replace(s.wt, "jaira-ab12cd", "jaira.ab12cd", 1)
-	stay := append(s.session(t, s.repo, s.repo, sid+"3", "100000000003"), s.session(t, twin, twin, sid+"4", "100000000004")...)
+	stay := append(s.session(t, s.repo, s.repo, sid+"3"), s.session(t, twin, twin, sid+"4")...)
 	precious := filepath.Join(filepath.Dir(s.closed), "precious", "scratchpad")
 	s.write(t, filepath.Join(precious, "f"), "x")
 	parked := filepath.Join(filepath.Dir(s.closed), "parked")
 	s.write(t, filepath.Join(parked, "f"), "x")
-	link := filepath.Join(s.tmp, "s", "100000000005")
+	link := filepath.Join(s.tmp, "s", number())
 	if err := os.Symlink(parked, link); err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +131,7 @@ func TestReapRemovesTheScratchFoldersOfTheTicketsSessions(t *testing.T) {
 func TestReapKeepsTheScratchOfAnUnmergedTicket(t *testing.T) {
 	t.Parallel()
 	s := newScratchRig(t)
-	mine := s.session(t, s.wt, s.wt, sid+"1", "200000000001")
+	mine := s.session(t, s.wt, s.wt, sid+"1")
 	s.write(t, s.merged, "[]")
 	out := s.run(t, s.repo, "reap.sh")
 	for _, d := range mine {
@@ -139,7 +146,7 @@ func TestReapKeepsTheScratchOfAnUnmergedTicket(t *testing.T) {
 // records stay as well, so the round after the process ended removes it.
 func TestReapKeepsAScratchFolderInUse(t *testing.T) {
 	t.Parallel()
-	for i, c := range []struct {
+	for _, c := range []struct {
 		name  string
 		start func(s *scratchRig, scratch string) *exec.Cmd
 	}{
@@ -182,7 +189,7 @@ func TestReapKeepsAScratchFolderInUse(t *testing.T) {
 			if err := os.WriteFile(gh, []byte(strings.ReplaceAll(string(b), "feat/ab12cd", "fix/other")), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			d := s.session(t, s.wt, s.wt, sid+"1", fmt.Sprintf("30000000000%d", i))[0]
+			d := s.session(t, s.wt, s.wt, sid+"1")[0]
 			cmd := c.start(s, d)
 			if err := cmd.Start(); err != nil {
 				t.Fatal(err)
@@ -271,7 +278,7 @@ func TestReapComesBackToAScratchFolderItCouldNotRemove(t *testing.T) {
 		t.Skip("root removes from a read-only directory")
 	}
 	s := newScratchRig(t)
-	d := s.session(t, s.wt, s.wt, sid+"1", "400000000001")[0]
+	d := s.session(t, s.wt, s.wt, sid+"1")[0]
 	if err := os.Chmod(filepath.Dir(d), 0o555); err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +311,7 @@ func TestReapComesBackToAScratchFolderItCouldNotRemove(t *testing.T) {
 // and is cut where it gets longer than 200 characters.
 func TestReapFindsTheScratchFolderOfAnyPath(t *testing.T) {
 	t.Parallel()
-	for i, c := range []struct{ name, loc, dir string }{
+	for _, c := range []struct{ name, loc, dir string }{
 		{"letters, C", "C", "größe-€"},
 		{"letters, UTF-8", "C.UTF-8", "größe-€"},
 		{"emoji, C", "C", "a-🚀-b"},
@@ -324,9 +331,9 @@ func TestReapFindsTheScratchFolderOfAnyPath(t *testing.T) {
 				}
 				s.write(t, rec, strings.ReplaceAll(string(b), s.wt, wt))
 			}
-			mine := s.session(t, wt, wt, sid+"1", fmt.Sprintf("50000000000%d", i))
+			mine := s.session(t, wt, wt, sid+"1")
 			// Another directory's, which a cut name may share.
-			other := s.session(t, wt, wt+"x", sid+"2", fmt.Sprintf("60000000000%d", i))
+			other := s.session(t, wt, wt+"x", sid+"2")
 			out := s.run(t, s.repo, "reap.sh")
 			for _, d := range append(mine, wt) {
 				if there(d) {

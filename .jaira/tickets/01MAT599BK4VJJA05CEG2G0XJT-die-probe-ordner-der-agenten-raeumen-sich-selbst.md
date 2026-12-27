@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T21:49:35Z
-updated-at: 2026-12-27T00:22:12Z
+updated-at: 2026-12-27T00:35:20Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-3363322
@@ -27,16 +27,12 @@ executed-by: opus-5-6 medium
 outcome-what: "reap.sh deletes the scratch folders (/tmp/claude-<uid>) of the Claude Code sessions started in a merged ticket's worktree, once the worktree is gone, whatever its path: letters of any script, emoji, over 200 characters; one still in use stays and the next round comes back to it. spawn.sh says 'little room for probes' under 1 GB free, also where the filesystem's name holds spaces. Worker, lane, bughunt and tester roles delete their own probes and keep big ones off a RAM disk."
 outcome-why: "On 2026-12-26 such leftovers filled /tmp on the server and nothing cleared them. The transcript is the only place that ties a scratch folder's number to a worktree."
 outcome-resolves: "The leftovers go with the ticket instead of piling up. Checked: concurrency (live session, open file, cwd, command line, environment, container), error paths (failed removal keeps the records), input (links, foreign paths, two paths with one encoded or cut name, quoted keys, emoji, long paths, df names with spaces), permissions (own folders only)."
-review-summary: "core/role/builtin/jaira-dispatcher/scripts/reap.sh scratch_of: replacing the function's own arguments (set -- ... ; for f in \"${@:2}\") only to choose between two globs; enc holds nothing but letters, digits and dashes, so turn it into the pattern itself (\"${enc:0:200}-*\" when longer) and keep the one loop"
-review-gaps: |-
-  note: edge: fix-now: reap.sh:689 scratch_of misses the transcripts of a worktree whose path holds a character outside the BMP (Claude Code writes two dashes, enc one) or encodes to more than 200 characters (cut to 200 plus -<hash>): scratch folders stay for good and the records go without a word. Fix: two dashes for a 4-byte character, look also in "${enc:0:200}"-* when longer, and take the folder name from the transcript found; the first-cwd check already guards against a foreign one
-  note: edge: fix-now: spawn.sh:564 reads the free space as field 4 of df, so a filesystem name with a space (C:/Users/First Last/..., //nas/My Share) shifts the columns and the used space is taken for the free one: 476 GB free and 878 MB used warns of 878 MB, and a full disk says nothing. Fix: match the three numbers before the percent sign, with a test case beside the others
-  note: limit: scratch folders of sessions started in the main checkout, or in a worktree reap.sh does not remove, stay; ~/.cache/jaira-probes is never cleared by jaira, the roles tell each agent to delete its own
-  note: elsewhere: reap.sh:452, new ticket: a .jaira/worktree-teardown that removes the worktree itself and then fails, or a worktree removed by hand, leaves a round that guesses the branch as feat/<id>; one named otherwise waits for good. There before this change
-test-verdict: "pass: over the files of 271da8574: all 37 TestReap*/LittleRoom/manifest tests green in two parts (a first run hit go's 10 min limit under load 18, no test had failed), TestCloseTab*, TestWorker*, TestRole*, wintrap, go vet, shipped-history --check exit 0; TestSpawn*/TestServer*/TestBusy* green in round 1, their scripts unchanged since. Failed removal is said and finished next round; two rounds at once end clean. whole suite: not run yet; macOS (lsof) not tried"
-hunt-verdict: "pass: bughunt done at 271da8574, 0 blockers; 1 change edge (emoji or >200-character worktree paths: folders stay, nothing wrong deleted) and 1 pre-existing (worktree gone before the branch is recorded), both notes for the person"
-round: 4
-back-from: critique
+review-summary: "none"
+review-gaps: "delta after review 1: nothing removed; searched core, internal and scripts for another reader of df, of Claude Code's transcripts and of its folder names: none, reap.sh and spawn.sh are the only places"
+test-verdict: "fail: runs broken off for the hunt's finding; vet, wintrap and core/shipped were green, reap and spawn tests run again after the fix"
+hunt-verdict: "fail: fixed scratch numbers in reap_scratch_test.go make two test runs at once fail each other"
+round: 5
+back-from: testing
 back-by: lane
 back-count: 1
 review-verdict: "accept: all four criteria are met and no blocker was found; two small edges go back once as fix-now. The affected tests are green (Reap, Spawn, Server, wintrap, shipped versions); the whole suite is still to run before the last acceptance"
@@ -110,3 +106,11 @@ stop-after-fix: ""
 - **2026-12-27 00:20 · Sascha** — critique (delta 271da8574..45063635f): core/role/builtin/jaira-dispatcher/scripts/reap.sh scratch_of: replacing the function's own arguments (set -- ... ; for f in "${@:2}") only to choose between two globs; enc holds nothing but letters, digits and dashes, so turn it into the pattern itself ("${enc:0:200}-*" when longer) and keep the one loop. The df pattern in spawn.sh and the test tables stand.
 - **2026-12-27 00:20 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-27 00:22 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 00:22 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 00:22 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 00:23 · Sascha** — waiting: bug hunt over the delta and the TestReap/TestSpawn runs (background agent, queue) since 00:23
+- **2026-12-27 00:30 · Sascha** — bughunt: change: blocker: core/role/reap_scratch_test.go:72 - class: fixed scratch folder numbers, also at 81, 86, 127, 185, 274, 327, 329, while scratch_used in reap.sh compares only the end of a path (/claude-<uid>/s/<number>) with every process of the machine; so two runs of the tests at once see each other's processes and fail with 'is still in use' though the code is right (a false failed gate, hence blocker; real sessions have numbers of their own, reap.sh itself is not wrong here). Example: another TestReap run was going on this machine, and TestReapRemovesTheScratchFoldersOfTheTicketsSessions failed on 100000000001; in a later run TestReapKeepsAScratchFolderInUse/command_line and /open_file failed on 30000000000x (2 of 3 runs red). A number drawn per run and rig avoids it; ran: bash -c 'sleep 170; :' x /elsewhere/claude-1001/s/100000000001 beside go test ./core/role -run TestReapRemovesTheScratchFolders: fails; blame: f91628ce7
+- **2026-12-27 00:30 · Sascha** — hunt report: 1 finding, change, blocker by the gate rule, as a note on 2G0XJT; it is in the tests, none in the shipped scripts | read whole: none; read as a diff since 271da8574: reap.sh, spawn.sh, reap_scratch_test.go, shipped.sha256; the other 7 files have no diff | checked against claude 2.1.358: folder names of 200 and 201 characters and of a letter with a combining accent fit scratch_of | not checked: macOS (BSD sed, df); the whole suite was not run, only the scratch and LittleRoom tests and core/shipped. Not blind: the whole ticket was printed before the role was read
+- **2026-12-27 00:30 · Sascha** — bughunt: done at ca6158133 - 1 finding (1 change, 0 pre-existing) in 11 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/2G0XJT.md core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-bughunt/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/reap_scratch_test.go core/shipped/shipped.sha256
+- **2026-12-27 00:31 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 00:35 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
