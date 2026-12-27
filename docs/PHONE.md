@@ -41,9 +41,21 @@ Two boards in one git repository show the same tickets, epics and counts, as
 - **Change an assignee:** open the ticket under **Board**, tap **Unlock with Face
   ID to change it**, type the name and press **Save**. `jaira web` writes it
   itself, no cockpit needed, also on a ticket that is only on its ref. It is the
-  one field of a ticket a phone changes. If the ticket got somebody else since you
-  opened it, nothing is written and the box shows who has it now. A board that is
-  a linked git worktree takes the change under its main checkout.
+  one field of an existing ticket a phone changes. If the ticket got somebody else
+  since you opened it, nothing is written and the box shows who has it now. A
+  board that is a linked git worktree takes the change under its main checkout.
+- **Create a ticket:** open the board under **Board**, tap **Create ticket** at
+  the top, then **Unlock with Face ID to create**, fill in the form and press
+  **Create ticket**. It is the same form as on the computer, under the same rules,
+  and `jaira web` writes it itself, no cockpit needed; the creator is you, the
+  person `jaira web` runs as. Epic and milestone are created on the computer only.
+  - What you typed stays in the browser, per repository, until the ticket is
+    created or you empty every field.
+  - No answer? Press **Create ticket** again, also after a reload: it is made
+    once, and the ticket opens. If you changed the text meanwhile, the page says
+    that the ticket is there already, opens it and keeps your text.
+  - If the page says that nobody knows how it ended, look at the board before you
+    press again.
 - One Face ID opens every project, for 12 hours or until you press **Lock** in
   any of them; both end it in all.
 - The project stands in the address: a bookmark or a shared link opens the same
@@ -158,8 +170,10 @@ no worker changes.
   the Overview, its Summary and its last state included.
 - An answer is signed together with the question as you saw it, and counts once.
 - A change of an assignee is signed with the ticket, the new name and the name you
-  saw, for one project, and written once, also when a lost answer makes you press
-  again. `jaira web` takes no other kind of change from a phone.
+  saw, a new ticket with every field of the form, the board and the epic. Both
+  are for one project and written once, also when a lost answer makes you press
+  again; `jaira web` remembers that for 30 days. A new ticket takes no lane and
+  follows no other. `jaira web` takes no other kind of change from a phone.
 
 ## What does not
 

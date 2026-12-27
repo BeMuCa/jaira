@@ -1,8 +1,7 @@
 <script lang="ts">
   // The assignee of a page opened through --allow-host: read, and written with
   // the signature of a registered phone.
-  import { onMount } from 'svelte';
-  import { newId, usePhone } from '@/entities/phone';
+  import { newId, usePhoneAccess } from '@/entities/phone';
   import { putPanel, type FullTicket } from '@/entities/ticket';
   import { Refused } from '@/shared/api';
   import { assignByPhone } from '../api/phone';
@@ -13,28 +12,9 @@
   let { repo, project, ticket, names }: { repo: string; project: string; ticket: FullTicket; names: string[] } = $props();
 
   const listId = $props.id();
-  const phone = usePhone();
-  let isRead = $state(false);
-  // A linked worktree: what a phone signs for it would be written in the main
-  // checkout, not on the board shown.
-  const isWorktree = $derived(project !== repo);
-  let unread = $state('');
-
-  async function load() {
-    try {
-      // read only after load: before, no phone counts and it would lock.
-      if (!isWorktree && (await phone.load(repo))) await phone.read();
-      isRead = true;
-      unread = '';
-    } catch (e) {
-      unread = message(e);
-    }
-  }
-  onMount(load);
-
-  const access = $derived(
-    !isRead ? '' : isWorktree ? 'worktree' : !phone.info?.phones.length ? 'unregistered' : phone.until === undefined ? 'locked' : 'open',
-  );
+  const signing = usePhoneAccess(() => repo, () => project);
+  const { phone } = signing;
+  const access = $derived(signing.access);
 
   // What was typed and over which name; undefined while the box follows the ticket.
   let edit = $state<{ text: string; was: string }>();
@@ -75,12 +55,11 @@
     });
   }
 
-  const unlock = () => phone.unlock().then(() => (unread = ''), (e) => (unread = message(e)));
   const busy = $derived(busyOf(repo, ticket.id, 'assignee'));
-  const error = $derived(refusalOf(repo, ticket.id, 'assignee') || unread);
+  const error = $derived(refusalOf(repo, ticket.id, 'assignee') || signing.unread);
 </script>
 
-<svelte:document onvisibilitychange={() => { if (document.visibilityState === 'visible') void load(); }} />
+<svelte:document onvisibilitychange={() => { if (document.visibilityState === 'visible') void signing.load(); }} />
 
 <div class="who">
   {#if access === 'open'}
@@ -93,7 +72,7 @@
   {:else}
     <span>{ticket.assignee || 'nobody'}</span>
     {#if access === 'locked'}
-      <button class="btn sm" onclick={unlock} disabled={!phone.isReady}>Unlock with Face ID to change it</button>
+      <button class="btn sm" onclick={signing.unlock} disabled={!phone.isReady}>Unlock with Face ID to change it</button>
     {:else if access === 'unregistered'}
       <span class="hint">To change it here: run 'jaira web phone add' on the computer, and type the code at /waiting over HTTPS.</span>
     {:else if access === 'worktree'}

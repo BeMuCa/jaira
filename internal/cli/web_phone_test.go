@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -20,13 +21,15 @@ import (
 const phoneHost = "board.example.ts.net"
 
 type phoneBoard struct {
-	t      *testing.T
-	dir    string
-	id     string
-	page   http.Handler
-	device *phonetest.Device
-	open   phone.Session
-	n      int
+	t    *testing.T
+	dir  string
+	id   string
+	page http.Handler
+	// computer is the same page, as this machine reaches it.
+	computer http.Handler
+	device   *phonetest.Device
+	open     phone.Session
+	n        int
 }
 
 // newPhoneBoard is a board with one ticket in signoff, its page, and a phone
@@ -46,7 +49,8 @@ func newPhoneBoard(t *testing.T) *phoneBoard {
 	hub := &web.Hub{Roots: func() []string { return []string{ada} }, Start: ada, Open: openWebRepo, AllowHost: phoneHost, NoWatch: true}
 	hub.Reconcile()
 	t.Cleanup(hub.Close)
-	b.page = ofProject(b.device.Project, hub.Handler())
+	b.computer = hub.Handler()
+	b.page = ofProject(b.device.Project, b.computer)
 
 	if out, err := runCLI(t, ada, "web", "phone", "add", "iPhone"); err == nil {
 		t.Fatalf("an agent's shell got a code: %s", out)
@@ -433,5 +437,63 @@ func TestAnAskIsHandedOutBesideADecisionThatCannotBeRead(t *testing.T) {
 	}
 	if out, err := runCLI(t, b.dir, "web", "decisions", "take"); err == nil {
 		t.Fatalf("the unreadable decision was not reported: %s", out)
+	}
+}
+
+// The same form, sent by the computer and signed by the phone: one set of rules
+// and one ticket each.
+func TestAPhoneCreatesATicketAsTheComputerDoes(t *testing.T) {
+	b := newPhoneBoard(t)
+	b.cli("epic", "create", "login", "--description", "d")
+	const form = `{"title":"%s","goal":"Grüße","context":"why\nsecond line","dod":["one",""],"tags":["My UI"],"assignee":"grace","board":"default"%s}`
+	computer := func(title string) (int, map[string]any) {
+		w := webDo(t, b.computer, "POST", "/api/repos/"+b.device.Project+"/tickets", fmt.Sprintf(form, title, ""))
+		var got map[string]any
+		_ = json.Unmarshal(w.Body.Bytes(), &got)
+		return w.Code, got
+	}
+	signed := func(id, title, more string) (int, map[string]any) {
+		w := b.post("/api/changes", b.device.Change(b.open, phone.Change{ID: strings.Repeat(id, 32), Kind: "create", Body: json.RawMessage(fmt.Sprintf(form, title, more)), At: time.Now().Unix()}))
+		var got map[string]any
+		_ = json.Unmarshal(w.Body.Bytes(), &got)
+		return w.Code, got
+	}
+	code, c := computer("From the computer")
+	if code != 200 {
+		t.Fatalf("computer: %d %v", code, c)
+	}
+	code, p := signed("a", "From the phone", `,"epic":"login"`)
+	if code != 200 || p["epic_error"] != nil || p["not_queued"] != nil {
+		t.Fatalf("phone: %d %v", code, p)
+	}
+	shown := func(id any) map[string]any { return jsonOf(t, b.dir, "show", id.(string)) }
+	one, two := shown(c["id"]), shown(p["id"])
+	for _, k := range []string{"status", "board", "tags", "creator", "assignee", "ready", "goal", "context", "definition_of_done"} {
+		if !reflect.DeepEqual(one[k], two[k]) {
+			t.Errorf("%s: computer %v, phone %v", k, one[k], two[k])
+		}
+	}
+	if two["assignee"] != "grace" || two["creator"] == "grace" || two["creator"] == nil || two["ready"] != true {
+		t.Errorf("the phone's ticket = %v", two)
+	}
+	if epics := b.cli("epic", "show", "login"); !strings.Contains(epics, p["handle"].(string)) {
+		t.Errorf("not in the epic:\n%s", epics)
+	}
+	if code, again := signed("a", "From the phone", `,"epic":"login"`); code != 409 || again["made"] == nil {
+		t.Fatalf("sent twice: %d %v", code, again)
+	}
+	if n := strings.Count(b.cli("list"), "From the phone"); n != 1 {
+		t.Fatalf("%d tickets of the phone's", n)
+	}
+	// One line each, by edit.Create for both: nothing of a second line reaches
+	// the frontmatter.
+	cc, c2 := computer(`T\nstatus: done`)
+	pc, p2 := signed("b", `P\nstatus: done`, "")
+	if cc != 200 || pc != 200 {
+		t.Fatalf("a line break: computer %d %v, phone %d %v", cc, c2, pc, p2)
+	}
+	one, two = shown(c2["id"]), shown(p2["id"])
+	if one["title"] != "T status: done" || two["title"] != "P status: done" || one["status"] != two["status"] || two["status"] == "done" {
+		t.Fatalf("a line break: computer %v in %v, phone %v in %v", one["title"], one["status"], two["title"], two["status"])
 	}
 }
