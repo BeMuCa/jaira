@@ -784,11 +784,11 @@ func TestServerWatchEndsWithItsTest(t *testing.T) {
 			if err := test.Start(); err != nil {
 				t.Fatal(err)
 			}
+			t.Cleanup(func() { _ = test.Process.Kill() })
 			wait := func(what string, ok func() bool) {
 				t.Helper()
 				for end := time.Now().Add(watchLimit / 3); !ok(); time.Sleep(20 * time.Millisecond) {
 					if time.Now().After(end) {
-						_ = test.Process.Kill()
 						t.Fatal(what)
 					}
 				}
@@ -798,14 +798,19 @@ func TestServerWatchEndsWithItsTest(t *testing.T) {
 			if _, err := fmt.Sscan(r.read("watcher"), &watch); err != nil {
 				t.Fatal(err)
 			}
-			// Whatever happens here, this test leaves none behind itself.
-			t.Cleanup(func() { _ = syscall.Kill(watch, syscall.SIGKILL) })
-			if err := syscall.Kill(watch, 0); err != nil {
-				t.Fatalf("watch does not run: %v", err)
+			gone := func() bool { return syscall.Kill(watch, 0) != nil }
+			if gone() {
+				t.Fatal("watch does not run")
 			}
+			// One that outlived its test does not outlive this one.
+			t.Cleanup(func() {
+				if t.Failed() && !gone() {
+					_ = syscall.Kill(watch, syscall.SIGKILL)
+				}
+			})
 			_ = test.Process.Signal(sig)
 			_ = test.Wait()
-			wait("watch outlived its test", func() bool { return syscall.Kill(watch, 0) != nil })
+			wait("watch outlived its test", gone)
 		})
 	}
 }

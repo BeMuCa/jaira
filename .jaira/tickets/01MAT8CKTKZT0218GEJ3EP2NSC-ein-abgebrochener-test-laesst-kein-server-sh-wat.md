@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T22:43:50Z
-updated-at: 2026-12-27T03:19:50Z
+updated-at: 2026-12-27T03:20:49Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-2686411
@@ -26,6 +26,11 @@ executed-by: opus-5-6 medium
 outcome-what: Test scripts that loop run in a process group led by a guard that kills it once the test process is gone; server.sh watch pauses at least 1 second
 outcome-why: A killed test left a watch running for 54 hours without a pause
 outcome-resolves: "However a test run ends, no looping script of it goes on"
+review-summary: "core/role/server_test.go TestServerWatchEndsWithItsTest: the cleanup kills the watch pid also after it is gone, when the number may belong to somebody else; kill it only where the test finds it still alive, and end the helper process by a cleanup"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Ein abgebrochener Test laesst kein 'server.sh watch' zurueck, das tagelang weiterlaeuft
@@ -58,3 +63,6 @@ outcome-resolves: "However a test run ends, no looping script of it goes on"
 - **2026-12-27 03:10 · Sascha** — decisions: (1) a guard process leads the process group of a looping script and reads a pipe only the test holds; the pipe closes however the test ends, then the guard kills the group. Not Pdeathsig (Linux only, misses grandchildren), not a parent check inside server.sh (would change what a person's background watch does). (2) JAIRA_WATCH_EVERY=0 counts as 1 second instead of being refused, so an existing call keeps working. Edges: SIGKILL, SIGQUIT (what go test sends on its time limit), normal end; watch parked in a long sleep; 0, 00. Windows: server_test.go and busy_test.go do not build there.
 - **2026-12-27 03:19 · Sascha** — checked for loops: reap_scratch, reap (perl holder, sleep 120), spawn gates (seq 2400 x 0.05 s), queue helper beat/hold (1200 x 50 ms) all end by themselves within 2 minutes after a killed test; left as they are. Endless were: watch, busy_test's read </dev/zero, the while-loops in queue_test.go. No cockpit test starts a looping script.
 - **2026-12-27 03:19 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:20 · Sascha** — critique: core/role/server_test.go TestServerWatchEndsWithItsTest: the cleanup kills the watch pid also after it is gone, when the number may belong to somebody else; kill it only where the test finds it still alive, and end the helper process by a cleanup
+- **2026-12-27 03:20 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:20 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
