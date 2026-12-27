@@ -19,23 +19,23 @@ related:
   - 01MAS4JM1N0HVYHB4WJKSA3BER
 commits: []
 created-at: 2026-12-27T06:30:42Z
-updated-at: 2026-12-27T08:44:08Z
+updated-at: 2026-12-27T08:56:17Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1824703
 claimed-at: 2026-12-27T06:31:25Z
 executed-by: opus-5-6 medium
-outcome-what: "Den Dateinamen eines Meilensteins auf der Platte bildet jetzt milestone.SafeFile: ein einfacher Name aus dem Ref bleibt, sonst entsteht einer aus dem lesbaren Teil und der ID; auch auf den Ref kommt nur ein solcher. Nichts wird deshalb uebergangen. Meilensteine und jaira pull schreiben nicht durch einen Link aus .jaira hinaus. Ein Ticket-Ref, dessen Inhalt eine andere Kennung traegt, ist kein Ticket. Eine alte Datei wird in ihren ID-Ref gemischt statt darueber geschrieben."
+outcome-what: "Den Dateinamen eines Meilensteins auf der Platte bildet jetzt milestone.SafeFile: ein einfacher Name mit der ID des Refs bleibt, sonst entsteht einer aus dem lesbaren Teil und der ID; auch auf den Ref kommt nur ein solcher. Kein Meilenstein wird wegen seines Namens uebergangen. Geloescht wird nur, was wirklich im Meilenstein-Verzeichnis liegt. Meilensteine und jaira pull schreiben nicht durch einen Link aus .jaira hinaus. Ein Ticket-Ref, dessen Inhalt eine andere Kennung traegt, ist kein Ticket. Eine alte Datei wird in ihren ID-Ref gemischt statt darueber geschrieben."
 outcome-why: Beim Holen wurde vom Dateinamen nur die Endung geprueft.
 outcome-resolves: "DoD 2, 3, 4, 6, 7 mit Tests belegt; 1 und 5 sind ersetzt. Geprueft: gleichzeitige Schreiber, Fehlerpfade, ungewoehnliche Eingaben, Rechte."
 review-summary: "none"
-round: 6
+round: 7
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 review-gaps: "none: gesucht nach vorhandener Namensbildung (NormalizeName, tag.Suggest, ticket.Slug): alle drei veraendern Leerzeichen oder Umlaute, die hier bleiben muessen; PassOver, Skipped und ihre Meldungen sind mit dem Umbau weg"
-test-verdict: "pass: betroffene Tests gruen (rc=0) an d73a54b2b"
-hunt-verdict: "fail: zwei Blocker an d73a54b2b, siehe bughunt-Notizen"
+test-verdict: "pass: betroffene Tests gruen (rc=0) an 9b754a826"
+hunt-verdict: "fail: ein Blocker an 9b754a826, siehe bughunt-Notizen"
 question: ""
 ---
 
@@ -128,3 +128,12 @@ In Ordnung, nichts geaendert: Titel im Ticket-Dateinamen core/ticket/id.go:41 (S
 - **2026-12-27 08:43 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-27 08:44 · Sascha** — Behoben, alle vier Funde an d73a54b2b: die Zwischendatei hat einen zufaelligen Namen; ein Ref unter altem Namen, der keine Datei sein kann, wird beim Holen richtig auf seine ID umgezogen (Basis und Umzugs-Commit); ob eine alte Datei weg darf, wird die Platte gefragt, nicht die Schreibweise; ein ID-Ref ohne ID im Dateinamen bekommt auch einen neuen Namen. Tests: TestALinkOutOfTheBoardIsReplacedNotFollowed, TestAnOldNameThatIsNoFileIsMovedToItsID, TestARefWithoutItsIDInTheNameIsNotOverwritten, TestSafeFile. Ein Name mit einer fremden ID bleibt wie bisher unbeachtet (TestAnIDRefWhoseFileNamesAnotherIDIsSkipped).
 - **2026-12-27 08:44 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 08:44 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 08:44 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 08:46 · Sascha** — bughunt: change: blocker: core/refsync/refsync.go:447 - class: the renamed-to mark on an old name ref whose name SafeFile will not keep (device names: aux, con, nul, com1 ...) looks for <name>-<ID>.md and no longer for the <name>.md an older build really put on disk (Linux, macOS), so the old file stays and Migrate, right after it in the same fetch, moves it to an ID and queues it; example: aux.md on disk, ref aux carries 'renamed-to: other' - after one fetch and flush aux-68FPG5.md lies beside other-V4MRM4.md and refs/jaira/milestones/68FPG5 is on the remote, so the renamed milestone is back for every clone as a second one; q4 in the same test is removed correctly; blame: line 435 and SafeFile d73a54b2b, lines 447-453 9b754a826; ran: scratch test TestHuntMark (go test ./core/refsync) - aux fails at 9b754a826, passes at 2ca589f25^
+- **2026-12-27 08:46 · Sascha** — bughunt: pre-existing: core/refsync/refsync.go:438 - class: a ref keyed by one ID whose file name carries another ID is passed over without a word, also in CatchUpMilestones (the 'FromBytes(...).ID != d.ID' continue), yet the next edit here still leases on it and overwrites it; example: ref K3F9QZ carries b-M7P2RT.md with a teammate's line, this clone has a-K3F9QZ.md - 'milestone set' here is sent as accepted and the teammate's line is gone from the ref; no jaira command is known to write such a ref, it takes a hand-made one; it is the neighbour of b.md, which 9b754a826 fixed in SafeFile (core/milestone/safename.go:23, a plain name with any ID in it is kept); blame: the skip is b54bb3a5e (before the ticket); ran: scratch test TestHuntOtherID - fails the same way at 9b754a826 and at 2ca589f25^
+- **2026-12-27 08:46 · Sascha** — hunt report: 2 findings, 1 of them change (blocker), both as notes on 7KMFSZ | read whole: none; read as a diff since d73a54b2b with the surrounding functions: core/milestone/milestone.go, core/milestone/safename.go, core/milestone/safename_test.go, core/refsync/refname_test.go, core/refsync/refsync.go; the other files of the list did not change | not checked: Windows and macOS behaviour (case-insensitive names, device names) was only read, not run; the hunter had opened the ticket's JSON before reading the role, so saw the start of its definition of done
+- **2026-12-27 08:46 · Sascha** — bughunt: done at 9b754a826 - 2 findings (1 change, 1 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/gitref/gitref.go core/milestone/migrate.go core/milestone/milestone.go core/milestone/safename.go core/milestone/safename_test.go core/milestone/write.go core/refsync/refname_test.go core/refsync/refsync.go core/release/notes/7KMFSZ.md core/ticket/inboard.go docs/COMMANDS.md internal/cli/fetch.go internal/cli/fetchskipped_test.go internal/tui/model.go internal/tui/refs.go internal/tui/skipped_test.go
+- **2026-12-27 08:54 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 08:56 · Sascha** — Beide Funde an 9b754a826 behoben: eine alte Datei wird beim Umbenennungszeichen unter dem gesucht, was wirklich im Verzeichnis liegt, nie unter einem aus dem Ref gebildeten Pfad (TestARenameMarkRemovesAnOldFileWithADeviceName). Ein ID-Ref mit fremder ID im Dateinamen wird nicht mehr still uebergangen, sondern bekommt seine eigene ID in den Namen, damit nichts ueberschrieben wird (TestARefWithoutItsIDInTheNameIsNotOverwritten). Dafuer ist ein aelterer Test geaendert, der das Uebergehen festhielt: TestAnIDRefWhoseFileNamesAnotherIDKeepsItsOwn; im Review bitte ansehen.
+- **2026-12-27 08:56 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

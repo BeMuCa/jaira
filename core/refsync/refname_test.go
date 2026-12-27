@@ -186,18 +186,41 @@ func TestAMilestoneWithASafeNameIsEditedAndRenamed(t *testing.T) {
 	}
 }
 
+// The mark an older build's rename left takes the old file away here, also
+// where no other platform could hold its name.
+func TestARenameMarkRemovesAnOldFileWithADeviceName(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows cannot hold the file")
+	}
+	ada, grace, _ := twoSides(t)
+	putDisk(t, grace, "aux.md", body)
+	rawRef(t, ada, "aux", "aux.md", "---\nstatus: filed\nrenamed-to: other\n---\n")
+	if _, err := grace.syncer.Incoming(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := grace.syncer.FetchMilestones(grace.store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if disk := diskFiles(t, grace); disk != "" || got.Renamed["aux"] != "other" {
+		t.Errorf("disk has %s, renamed %v", disk, got.Renamed)
+	}
+}
+
 // A ref whose file name leaves out the ID is the same case: the teammate's
 // version is what an edit here starts from.
 func TestARefWithoutItsIDInTheNameIsNotOverwritten(t *testing.T) {
-	ada, grace, _ := twoSides(t)
-	putRef(t, ada, "K3F9QZ", "a-K3F9QZ.md", body)
-	incoming(t, ada, grace)
-	rawRef(t, ada, "K3F9QZ", "b.md", body+"theirs\n")
-	incoming(t, ada, grace)
-	edit(t, grace, "K3F9QZ", func(m *milestone.Milestone) { m.SetGoal("mine") })
-	flushSent(t, grace)
-	if file, content := refNow(t, ada, "K3F9QZ"); file != "b-K3F9QZ.md" || !strings.Contains(content, "theirs") {
-		t.Errorf("the ref carries %q, %q", file, content)
+	for file, want := range map[string]string{"b.md": "b-K3F9QZ.md", "b-M7P2RT.md": "b-M7P2RT-K3F9QZ.md"} {
+		ada, grace, _ := twoSides(t)
+		putRef(t, ada, "K3F9QZ", "a-K3F9QZ.md", body)
+		incoming(t, ada, grace)
+		rawRef(t, ada, "K3F9QZ", file, body+"theirs\n")
+		incoming(t, ada, grace)
+		edit(t, grace, "K3F9QZ", func(m *milestone.Milestone) { m.SetGoal("mine") })
+		flushSent(t, grace)
+		if got, content := refNow(t, ada, "K3F9QZ"); got != want || !strings.Contains(content, "theirs") {
+			t.Errorf("%s: the ref carries %q, %q", file, got, content)
+		}
 	}
 }
 

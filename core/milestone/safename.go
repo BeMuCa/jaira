@@ -11,7 +11,7 @@ import (
 // disk, where the ref carries it as file. Nothing else turns what a ref says
 // into a name on disk, and what goes onto a ref passes through here too.
 //
-// A name that is good on every platform and has an ID in it stays as it is.
+// A name that is good on every platform and has its ref's ID in it stays as it is.
 // Any other is made anew from its readable part and the ID, so no two milestones get the same.
 // A ref from before IDs is keyed by the milestone's name and its file was
 // always <key>.md: whatever name it carries, that is the one it stands for.
@@ -20,7 +20,7 @@ func SafeFile(key, file string) string {
 	if !IsID(key) {
 		id, label, file = LegacyID(key), key, key+".md"
 	}
-	if _, _, named := SplitFile(strings.TrimSuffix(file, ".md")); plainFile(file) && (named || !IsID(key)) {
+	if _, has, _ := SplitFile(strings.TrimSuffix(file, ".md")); plainFile(file) && (has == key || !IsID(key)) {
 		return file
 	}
 	label = strings.Trim(unsafeChars.ReplaceAllString(strings.ToValidUTF8(label, "-"), "-"), " .-")

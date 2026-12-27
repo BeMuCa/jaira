@@ -441,17 +441,18 @@ func (y *Syncer) IncomingMilestones(root string) (wrote, filed []string, renamed
 		} else if to := milestone.RenamedTo(content); to != "" {
 			// The mark a rename of the name-keyed era left: the milestone is
 			// under its new name now, so the old file goes if this disk still
-			// has it, and nothing is written. A file with an ID in its name is
-			// its own ref's to rename or remove; asked of the disk, which may
-			// ignore case.
-			old := filepath.Join(milestone.Dir(root), file)
-			if slices.ContainsFunc(milestoneFiles(root), func(m diskMilestone) bool {
-				return m.IDNamed && milestone.SameFile(filepath.Join(milestone.Dir(root), m.File), old)
-			}) {
-				continue
-			}
-			if err := os.Remove(old); err == nil {
-				renamed[ref.Name] = to
+			// has it, and nothing is written. Picked from what lies here, never
+			// made of the ref's words; a file with an ID in its name is its own
+			// ref's to rename or remove.
+			dir, old := milestone.Dir(root), key+".md"
+			for _, d := range milestoneFiles(root) {
+				if d.IDNamed || !strings.EqualFold(d.File, old) ||
+					d.File != old && !milestone.SameFile(filepath.Join(dir, d.File), filepath.Join(dir, old)) {
+					continue
+				}
+				if err := os.Remove(filepath.Join(dir, d.File)); err == nil {
+					renamed[key] = to
+				}
 			}
 			continue
 		} else if y.HasMilestoneRef(ref.ID) || diskHasIDFile(root, ref.ID) {

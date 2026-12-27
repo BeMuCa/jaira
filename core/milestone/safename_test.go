@@ -18,6 +18,7 @@ func TestSafeFile(t *testing.T) {
 		{"K3F9QZ", "../a-M7P2RT.md", "a-M7P2RT-K3F9QZ.md"},
 		{"K3F9QZ", long + "-K3F9QZ.md", strings.Repeat("ü", 51) + "-K3F9QZ.md"},
 		{"K3F9QZ", "b.md", "b-K3F9QZ.md"},
+		{"K3F9QZ", "b-M7P2RT.md", "b-M7P2RT-K3F9QZ.md"},
 		{"K3F9QZ", "K3F9QZ.md", "K3F9QZ-K3F9QZ.md"},
 		{"K3F9QZ", "b-k3f9qz.md", "b-k3f9qz-K3F9QZ.md"},
 		{"q4", "anything.md", "q4.md"},
