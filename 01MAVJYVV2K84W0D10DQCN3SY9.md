@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:07:10Z
+updated-at: 2026-12-27T23:07:12Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -44,7 +44,8 @@ claimed-at: 2026-12-27T22:58:13Z
   proof: layNotes; TestSectionsAreRankedByTheirNewestEntry, TestXStaysInItsSection, TestAMilestoneOfFiledTicketsHasAStableTime
 - [x] Der Abschnitt Chat messages faellt weg: Nachrichten stehen nur noch im Chat-Tab, dort laesst sich alles, was bisher ueber die Notifications ging; keine Nachricht bleibt ungelesen haengen; Test
   proof: core/inbox sections without Message, addWaiting, ackMessage, messageFacts; TestEveryWaitingMessageIsInTheChat, TestEveryKindHasOneSection
-- [ ] Die Ueberschriften heissen kurz PR und PR CLOSED
+- [x] Die Ueberschriften heissen kurz PR und PR CLOSED
+  proof: sections in core/inbox/inbox.go; TestSectionsAreRankedByTheirNewestEntry
 
 ## Options
 
