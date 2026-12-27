@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -119,7 +120,11 @@ func TestTheOverviewOfAnotherComputer(t *testing.T) {
 	look := func(fetch bool, roots ...string) web.Workers {
 		t.Helper()
 		on(t, laptop)
-		return (&overview{fetch: fetch}).workers(t.Context(), roots)
+		o := &overview{}
+		if fetch {
+			o.fetch = time.Minute
+		}
+		return o.workers(t.Context(), roots)
 	}
 	got := look(true, laptop)
 	if len(got.Computers) != 1 || got.Computers[0].Computer != onServer || !got.Computers[0].Heard.IsZero() || len(got.Workers) != 0 || len(got.Problems) != 0 {
@@ -172,7 +177,7 @@ func TestTheOverviewOfAnotherComputer(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(bare, ".jaira", "tickets"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	(&overview{fetch: true}).workers(t.Context(), []string{bare})
+	(&overview{fetch: time.Minute}).workers(t.Context(), []string{bare})
 	if out, err := exec.Command("git", "-C", bare, "for-each-ref", "refs/jaira/people").Output(); err != nil || len(out) == 0 {
 		t.Errorf("the clone was not fetched: %v", err)
 	}
@@ -230,6 +235,62 @@ func TestAWorkerIsShownByTheBoardThatHasItsTicket(t *testing.T) {
 		if r := rowOf(t, got, handles[app]); r.Project != "app" || r.Lane != "in-progress" {
 			t.Errorf("%v: %+v", roots, r)
 		}
+	}
+}
+
+// The same with one board at the top of the repository and one below: a worktree holds
+// the top one's copy of the ticket, whichever board asks.
+func TestAWorkerInAWorktreeIsShownByTheBoardOfItsTicket(t *testing.T) {
+	skipOnWindows(t)
+	repo, _ := twoBoards(t)
+	gitRun(t, repo, "remote", "remove", "origin") // with one, both boards hold every ticket
+	site := filepath.Join(repo, "site")
+	if err := os.MkdirAll(filepath.Join(site, ".jaira", "tickets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	id := ticket.Handle(createTicket(t, repo, "Exports"))
+	gitRun(t, repo, "add", "-A", "-f", ".")
+	gitRun(t, repo, "-c", "user.name=ada", "-c", "user.email=ada@example.test", "commit", "--quiet", "-m", "board")
+	tree := filepath.Join(filepath.Dir(repo), "tree")
+	gitRun(t, repo, "worktree", "add", "--quiet", tree)
+	recordWorker(t, repo, id, "working")
+	rec := filepath.Join(repo, ".git", "jaira", "panes", "p-"+id)
+	f, err := os.OpenFile(rec, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString("worktree=" + tree + "\n"); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	for _, roots := range [][]string{{repo, site}, {site, repo}} {
+		got := (&overview{}).workers(t.Context(), roots)
+		if r := rowOf(t, got, id); len(got.Workers) != 1 || r.Project != filepath.Base(repo) || r.Title != "Exports" {
+			t.Errorf("%v: %+v, problems %q", roots, got.Workers, got.Problems)
+		}
+	}
+}
+
+// A remote that hangs is named; what is known is shown, and it takes no turn from the
+// projects after it.
+func TestARemoteThatHangsHidesNothing(t *testing.T) {
+	skipOnWindows(t)
+	one, _ := twoBoards(t)
+	id := ticket.Handle(createTicket(t, one, "Exports"))
+	recordWorker(t, one, id, "blocked")
+	gitRun(t, one, "remote", "set-url", "origin", "ssh://nobody.invalid/board.git")
+	gitRun(t, one, "config", "core.sshCommand", "sleep 60; false")
+	roots := slices.Repeat([]string{one}, fetchesAtOnce+1)
+	began := time.Now()
+	got := (&overview{fetch: time.Second}).workers(t.Context(), roots)
+	if took := time.Since(began); took > 30*time.Second {
+		t.Errorf("took %s", took)
+	}
+	if r := rowOf(t, got, id); r.State != "dialog" || !r.Waits {
+		t.Errorf("%+v", r)
+	}
+	if len(got.Problems) != len(roots) || !strings.HasSuffix(got.Problems[0], "it did not answer in time") {
+		t.Errorf("problems %q", got.Problems)
 	}
 }
 
