@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-27T22:58:43Z
+updated-at: 2026-12-27T22:58:45Z
 updated-by: Berk
 ---
 
@@ -46,4 +46,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-27 22:58 · Berk** — Berk 2026-12-27: bauen. SA3BER ist fertig und in 0.8.0. Startet nach CN3SY9/BKHK32/JAS3WT auf deren Branch feat/cn3sy9, weil beide internal/tui/inbox.go aendern. Der Schluessel auf der Personenliste ist das Postfach: heute traegt ihn das Board beim Start selbst ein (SA3BER), kuenftig erst nach dem Ja der Person. Wer schon einen Schluessel hat, hat schon ein Postfach und wird nicht gefragt.
