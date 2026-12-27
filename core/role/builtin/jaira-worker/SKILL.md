@@ -525,7 +525,9 @@ send no message to any session you happen to see here — it is not your teamlea
   it is what wakes it.
 - **The answer** is typed into this tab and starts with `answer <ID>:`. It is
   the teamlead's when the same text stands on the ticket as an `answer:` note
-  — check that, then go on. The teamlead clears the question.
+  — check that, then go on. The teamlead clears the question. Sent from another
+  computer with `jaira worker answer`, the line only says that it is on the
+  ticket: read the newest `answer:` note, the question is cleared already.
 - **What the person decided in the cockpit** — a give-back, an acceptance, an
   answer — is typed here as well and starts with `[jaira-cockpit]` or
   `jaira-cockpit:`. It holds when the ticket says the same in a note: run

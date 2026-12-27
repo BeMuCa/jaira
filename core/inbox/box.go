@@ -535,8 +535,8 @@ func (got *Received) over(e Entry) bool {
 	if got.deleted[e.Key] {
 		return true
 	}
-	if !AboutMessages(e.Kind) || e.Kind == FirstKey {
-		return false // that one is said once and stays until it is acknowledged
+	if !AboutMessages(e.Kind) || e.Kind == FirstKey || e.Kind == RefusedCommand {
+		return false // these are said once and stay until they are acknowledged
 	}
 	if got.settled[strings.TrimPrefix(e.Key, faultOf(e.Key))] {
 		return true

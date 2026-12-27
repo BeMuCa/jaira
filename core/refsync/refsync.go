@@ -37,6 +37,7 @@ import (
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/remote"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -1551,7 +1552,16 @@ func (y *Syncer) Mail() *inbox.Box {
 	if !ok {
 		return nil
 	}
-	return &inbox.Box{Repo: y.Repo, Home: home, Dir: y.Store.RepoStateDir(), Me: y.Me}
+	return &inbox.Box{Repo: y.Repo, Home: home, Dir: y.RepoState(), Me: y.Me}
+}
+
+// Remote is this computer towards the user's other ones, or nil where Mail is.
+func (y *Syncer) Remote() *remote.Node {
+	mail := y.Mail()
+	if mail == nil {
+		return nil
+	}
+	return &remote.Node{Box: mail, Repo: y.Repo}
 }
 
 // PublishKey puts this computer's message key on the people list when it is not
@@ -1714,6 +1724,17 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 			entries = append(entries, msgs.Entries...)
 		}
 	}
+	// Where messages cannot be read, neither can this, for the same reason.
+	if node := y.Remote(); node != nil && msgs != nil {
+		// As with messages: what is wrong here never keeps the tickets back.
+		in, err := node.Read()
+		if err != nil {
+			sum := sha256.Sum256([]byte(err.Error()))
+			entries = append(entries, inbox.Entry{Key: fmt.Sprintf("control:failed:%x", sum[:6]), Kind: inbox.RefusedCommand, At: time.Now().UTC(), Text: "what your other computers wrote cannot be read here: " + err.Error()})
+		} else {
+			entries = append(entries, in.Entries...)
+		}
+	}
 	refs, refTips := y.refEntries(inboxSeen, batch)
 	entries = append(entries, refs...)
 	for k, v := range refTips {
@@ -1838,8 +1859,8 @@ func (y *Syncer) loadSeen() seen {
 // NoteSeen leaves an inbox no fetch has written as it is. A clone with no seen
 // record keeps none.
 func (y *Syncer) noteSeen(id, sha string) {
-	if y.Store != nil && inbox.Exists(y.Store.RepoStateDir()) {
-		_ = inbox.NoteSeen(y.Store.RepoStateDir(), id, sha)
+	if y.Store != nil && inbox.Exists(y.RepoState()) {
+		_ = inbox.NoteSeen(y.RepoState(), id, sha)
 	}
 	if !y.seenExists() {
 		return
