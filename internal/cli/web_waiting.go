@@ -99,9 +99,11 @@ func (w *webSource) waiting() (web.Waiting, []*ticket.Ticket, error) {
 	}
 	boards := map[string]board{}
 	var found []*ticket.Ticket
+	// The board's rule for "mine", every name of the person: a name chosen
+	// without a remote is not yet tied to the git name in any list.
+	isMe := coreidentity.Matcher(w.s.Root)
 	for _, t := range oncePerTicket(all) {
-		assignee := who.Canonical(t.Assignee)
-		if assignee == "" || !strings.EqualFold(assignee, out.Me) {
+		if !isMe(t.Assignee) {
 			gone(t.ID)
 			continue
 		}
