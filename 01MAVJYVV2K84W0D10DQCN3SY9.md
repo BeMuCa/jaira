@@ -1,7 +1,7 @@
 ---
 id: 01MAVJYVV2K84W0D10DQCN3SY9
 title: Die Abschnitte der Notifications sind zugeklappt und zeigen dann nur das Neue
-status: testing
+status: review
 ready: true
 creator: Berk
 assignee: Berk
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:38:00Z
+updated-at: 2026-12-27T23:38:06Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
