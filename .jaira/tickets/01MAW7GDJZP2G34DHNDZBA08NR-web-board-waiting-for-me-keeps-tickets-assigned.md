@@ -1,7 +1,7 @@
 ---
 id: 01MAW7GDJZP2G34DHNDZBA08NR
 title: "Web board: 'Waiting for me' keeps tickets assigned to the git name after a jaira name is chosen"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -20,13 +20,15 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T17:06:55Z
-updated-at: 2026-12-27T17:46:33.001Z
+updated-at: 2026-12-27T17:48:34.001Z
 updated-by: Kinan
-claimed-by: DZQ75T-1205069
-claimed-at: 2026-12-27T17:07:48Z
+claimed-by: DZQ75T-2336593
+claimed-at: 2026-12-27T17:47:48Z
 outcome-what: "Waiting() decides 'mine' with coreidentity.Matcher, the rule the board's cards use, instead of comparing with the one name out.Me"
 outcome-why: "A name chosen without a remote is in no people list, so tickets assigned to the git name, email or alias file names dropped off 'Waiting for me' and counted as gone"
 outcome-resolves: "DoD 1-3: TestWebWaitingKnowsEveryNameOfMine covers every own name and look-alikes and agrees with the board cards; DoD 4: release note. internal/cli passes except the known TempDir cleanup flake; wintrap, shipped-version test, vet and gofmt pass"
+review-summary: none
+review-gaps: "TestWebWaitingKnowsEveryNameOfMine: replaced its own run closure with cliOK (web_hub_test.go:496) and its identity-file write with mustWrite (updatesetup_test.go:73), same behaviour. Left: the repository setup in the test, because no helper gives a board with a git name, no remote and no lanes directory; web_waiting.go, which already calls the shared Matcher once before the loop, and whose 'who' and 'strings' are still used elsewhere in the file."
 ---
 
 # Web board: 'Waiting for me' keeps tickets assigned to the git name after a jaira name is chosen
@@ -54,3 +56,4 @@ outcome-resolves: "DoD 1-3: TestWebWaitingKnowsEveryNameOfMine covers every own 
 ## Progress
 - **2026-12-27 17:07 · Kinan** — Kinan, 2026-12-27: goes into the web board pull request.
 - **2026-12-27 17:46 · Kinan** — Other name comparisons checked: web_board.go and web_card.go already use Matcher; web_move.go passes Aliases; the page compares only against j[assignee], which Waiting() sets to out.Me. gate, move, filter and tui comparisons are outside the waiting page. Offline remote is the same code path, not tested on its own.
+- **2026-12-27 17:47 · Kinan** — critique: nothing to send back at 51402416f. Matcher is built once per read, before the ticket loop. No other place in the web server or the waiting page decides 'mine' by one name: web_board.go and web_card.go use Matcher, web_move.go passes Aliases, phone, hub count and page all read through waiting(), the Overview gets its names from the cockpit's whoami with aliases. The page still compares with one name in waiting.ts:65, and that is right because waiting() writes out.Me into each listed ticket.

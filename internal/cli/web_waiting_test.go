@@ -258,27 +258,19 @@ func TestWebWaitingKnowsEveryNameOfMine(t *testing.T) {
 	t.Setenv("JAIRA_HOME", home)
 	t.Setenv("JAIRA_LANES_DIR", filepath.Join(home, "no-lanes"))
 	t.Setenv("JAIRA_USER", "")
-	if err := os.WriteFile(filepath.Join(home, "identity"), []byte("ada@old.example\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	mustWrite(t, filepath.Join(home, "identity"), []byte("ada@old.example\n"))
 	dir := t.TempDir()
 	gitRun(t, dir, "init", "--quiet")
 	gitRun(t, dir, "config", "user.name", "gitada")
 	gitRun(t, dir, "config", "user.email", "gitada@example.test")
-	run := func(args ...string) {
-		t.Helper()
-		if out, err := runCLI(t, dir, args...); err != nil {
-			t.Fatalf("%v: %v\n%s", args, err, out)
-		}
-	}
-	run("init")
+	cliOK(t, dir, "init")
 	mine := map[string]bool{}
 	for assignee, is := range map[string]bool{
 		"gitada": true, "GitAda": true, "gitada@example.test": true, "ada@old.example": true, "Ada L": true,
 		"gitad": false, "gitada2": false, "Ada": false, "Ada Lovelace": false, "gitada@example.org": false,
 	} {
 		id := createTicket(t, dir, "For "+assignee, "--assignee", assignee)
-		run("move", id, "--to", "signoff", "--force")
+		cliOK(t, dir, "move", id, "--to", "signoff", "--force")
 		mine[id] = is
 	}
 	if err := answerFromPage(dir, web.NameAnswer{Do: "set", Name: "Ada L"}); err != nil {
