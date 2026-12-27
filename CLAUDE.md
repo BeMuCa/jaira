@@ -26,7 +26,7 @@ The stack decision and its research live in [docs/STACK.md](docs/STACK.md); the 
 
 
 <!-- jaira:start -->
-<!-- jaira:version 0.6.3 -->
+<!-- jaira:version 0.8.0 -->
 ## Task tracking: jaira
 
 This repository has a jaira board (`.jaira/`). Multi-step work is tracked
@@ -48,6 +48,11 @@ Capturing and picking work:
 - a ticket you find while working another one follows on from it: on that
   ticket's branch (`feat/a3k9qp`) `jaira create` sets `follows` to it by itself and
   says so; `--follows none` when the new ticket is unrelated
+- a ticket changes after capture through the CLI, never through a note:
+  `jaira set <id> goal="<...>" context="<...>"` rewrites the goal and the
+  context, `jaira dod <id> --add "<criterion>"` appends a definition-of-done
+  item and `jaira dod <id> <n> --text "<...>"` rewords one; the numbers and
+  proofs of the items already there stay as they are
 - `jaira list --actionable --json` — everything that could be started right now
 - `jaira next --json` — the single next actionable ticket
 - `jaira tags` — the tags this board already uses, with how many open tickets
@@ -78,10 +83,15 @@ Capturing and picking work:
   `default`, **read it before you create one** and file the ticket on the board
   its subject belongs to: `jaira create --board <name>`. `list` and `next` show
   today's board; `--board <name>` shows another, and `jaira set <id>
-  board=<name>` moves a ticket across
+  board=<name>` moves a ticket across. `jaira boards create <name>
+  --description <which tickets belong here> [--type <type>]` adds a board;
+  `jaira boards types` lists the types
 
 Working a ticket:
 
+- when `jaira next`, `resume` or `claim` says on stderr that no jaira name is set,
+  or asks about it, ask the person and run the `jaira whoami` command it names;
+  never make a name up
 - `jaira claim <id>` — take it first; other sessions read this board too
 - `jaira show <id> --for-lane <lane> --json` — the lane's prompt, the bounded input,
   the model tier, the outputs the lane expects back, and `mode`. Empty — the
@@ -215,6 +225,9 @@ loops included — until it sits in a human lane, then continue once the human
 has answered. The next lane is `next_lane` in `jaira show <id> --json`: it
 passes a lane that only takes a question by, so a ticket with nothing to
 decide goes on to the model review and reaches a person once, at the end.
+It also walks past an optional lane whose option the ticket leaves unticked;
+`unchosen_lanes` beside it names each one and the `jaira dod <id> --option <name>`
+that puts it on the path.
 Told an agent should work it, hand it to a subagent that babysits the ticket
 through the same route.
 

@@ -4,6 +4,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -113,6 +115,56 @@ func TestHuntCoverage(t *testing.T) {
 			}
 		})
 	}
+	t.Run("jaira's own block", func(t *testing.T) {
+		const (
+			start = "<!-- jaira:start -->"
+			end   = "<!-- jaira:end -->"
+			local = "<!-- jaira:local -->"
+			old   = "# Mine\n\n" + start + "\nold note\n\n" + local + "\n\nour rule\n" + end + "\n\nafter\n"
+		)
+		renewed := strings.Replace(old, "old note", "new note\nmore", 1)
+		crlf := func(s string) string { return strings.ReplaceAll(s, "\n", "\r\n") }
+		for _, tc := range []struct {
+			name, file, before, now string
+			autocrlf                bool
+			want                    HuntState
+		}{
+			{name: "AGENTS.md, block only", file: "AGENTS.md", before: old, now: renewed, want: HuntCovers},
+			{name: "CLAUDE.md, block only", file: "CLAUDE.md", before: old, now: renewed, want: HuntCovers},
+			{name: "a CRLF checkout, block only", file: "CLAUDE.md", before: old, now: crlf(renewed), autocrlf: true, want: HuntCovers},
+			{name: "before the block too", file: "AGENTS.md", before: old, now: strings.Replace(renewed, "# Mine", "# Ours", 1), want: HuntUnknown},
+			{name: "after the block too", file: "CLAUDE.md", before: old, now: renewed + "more\n", want: HuntUnknown},
+			{name: "outside only", file: "CLAUDE.md", before: old, now: old + "more\n", want: HuntUnknown},
+			{name: "the project's own area in the block", file: "CLAUDE.md", before: old, now: strings.Replace(renewed, "our rule", "another rule", 1), want: HuntUnknown},
+			{name: "the block taken out", file: "CLAUDE.md", before: old, now: "# Mine\n\n\n\nafter\n", want: HuntUnknown},
+			{name: "the block added", file: "CLAUDE.md", before: "# Mine\n", now: "# Mine\n\n" + start + "\nnote\n" + end + "\n", want: HuntUnknown},
+			{name: "the file deleted", file: "CLAUDE.md", before: old, want: HuntUnknown},
+			{name: "a file that is not jaira's", file: "README.md", before: old, now: renewed, want: HuntUnknown},
+			{name: "another directory's CLAUDE.md", file: "docs/CLAUDE.md", before: old, now: renewed, want: HuntUnknown},
+		} {
+			for _, board := range []string{"", "sub"} {
+				t.Run(tc.name+", board in "+strconv.Quote(board), func(t *testing.T) {
+					dir, _ := fixtureRepo(t)
+					hunt := fixtureCommit(t, dir, map[string]string{filepath.Join(board, tc.file): tc.before}, "feat(DF0YD6): start", at)
+					if tc.autocrlf {
+						git(t, dir, "config", "core.autocrlf", "true")
+					}
+					repo := &Repo{Dir: filepath.Join(dir, board)}
+					if tc.now == "" {
+						if err := os.Remove(filepath.Join(repo.Dir, tc.file)); err != nil {
+							t.Fatal(err)
+						}
+					} else {
+						write(t, repo.Dir, tc.file, tc.now)
+					}
+					got, err := repo.HuntCoverage(hunt, id, nil)
+					if err != nil || got != tc.want {
+						t.Errorf("HuntCoverage = %v, %v; want %v", got, err, tc.want)
+					}
+				})
+			}
+		}
+	})
 	t.Run("no repository at all", func(t *testing.T) {
 		repo := &Repo{Dir: t.TempDir()}
 		if got, err := repo.HuntCoverage("deadbeef", id, []string{"a.go"}); err == nil || got != HuntUnknown {

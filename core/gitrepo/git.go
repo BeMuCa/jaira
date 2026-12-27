@@ -15,8 +15,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
+	"github.com/BeMuCa/jaira/core/agentfile"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -379,7 +381,8 @@ const (
 // no ancestor of HEAD — the hunt ran on a branch this checkout does not have
 // — reads as stale. Board data — everything under .jaira/ but the lane
 // prompts — never counts: a tag, a milestone or a pulled ticket changes no
-// code. Paths are relative to the repository root; none, or one that is
+// code. Neither does an uncommitted AGENTS.md or CLAUDE.md in which only
+// jaira's own block differs: jaira rewrites it by itself after an update. Paths are relative to the repository root; none, or one that is
 // neither in commit nor on disk (a file list split at a space inside a
 // name), means all code (codeOnly).
 func (r *Repo) HuntCoverage(commit, ticketID string, paths []string) (HuntState, error) {
@@ -419,10 +422,44 @@ func (r *Repo) HuntCoverage(commit, ticketID string, paths []string) (HuntState,
 	if err != nil {
 		return HuntStale, err
 	}
-	if r.anyCode(changed) || r.anyCode(others) {
+	if r.anyCode(r.withoutOwnBlocks(changed)) || r.anyCode(others) {
 		return HuntUnknown, nil
 	}
 	return HuntCovers, nil
+}
+
+// withoutOwnBlocks is git's NUL-separated list of changed files without the
+// board's agent instruction files in which only jaira's own block changed.
+func (r *Repo) withoutOwnBlocks(list string) string {
+	prefix, _ := r.run("rev-parse", "--show-prefix")
+	prefix = strings.TrimSpace(prefix)
+	var rest []string
+	for _, p := range strings.Split(list, "\x00") {
+		name, inBoard := strings.CutPrefix(p, prefix)
+		if inBoard && slices.Contains(agentfile.Names, name) && r.onlyBlockChanged(name) {
+			continue
+		}
+		rest = append(rest, p)
+	}
+	return strings.Join(rest, "\x00")
+}
+
+// onlyBlockChanged reports that name, in the board's directory, differs from
+// HEAD in nothing but jaira's own block. Anything git or the disk cannot
+// answer reads as no.
+func (r *Repo) onlyBlockChanged(name string) bool {
+	// Says something when the file was deleted, or its mode or type changed.
+	summary, err := r.run("diff", "--summary", "HEAD", "--", ":(literal)"+name)
+	if err != nil || strings.TrimSpace(summary) != "" {
+		return false
+	}
+	// --filters: as a checkout would write it, CRLF under core.autocrlf.
+	committed, err := r.run("cat-file", "--filters", "HEAD:./"+name)
+	if err != nil {
+		return false
+	}
+	now, err := os.ReadFile(filepath.Join(r.Dir, name))
+	return err == nil && agentfile.SameOutsideBlock(committed, string(now))
 }
 
 // anyCode reports a path in git's NUL-separated list that is no board data.

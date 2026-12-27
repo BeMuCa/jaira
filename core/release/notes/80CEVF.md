@@ -1,0 +1,1 @@
+- Move a ticket on to signoff without committing or resetting AGENTS.md and CLAUDE.md first when jaira itself renewed its block in them after an update: that no longer counts as an uncommitted change. A change of yours outside the block, or below its `jaira:local` marker, still does.
