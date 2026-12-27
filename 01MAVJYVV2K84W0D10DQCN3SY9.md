@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:19:03Z
+updated-at: 2026-12-27T23:24:19Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -92,3 +92,4 @@ back-count: 1
 8. bughunt: change: internal/tui/inbox.go:1144 - class: the line one types in is shortened rune by rune and measured each time, quadratic. Example: 4000 characters (the allowed maximum) take about 250 ms per drawing, before 0.2 ms; 1000 take 15 to 22 ms. ran.
 9. bughunt: change: internal/tui/inbox.go:1136 (chatComposer) - class: the word about the last key stays while the selection moves on, and hides what the selected message is about. Example: x on one message, then up: "acknowledged: it leaves the remote after 7 days" stands under a message that was not. ran.
 hunt report: 9 findings, all change, all in this one note as asked | read whole: internal/tui/inbox.go, core/inbox inbox.go derive.go box.go archive.go chat.go rows.go slug.go; as a diff: model.go, view.go, internal/cli/inbox.go, README, notes; tests in part | not checked: a real terminal, Windows, two real clones for 5. No fault found in the folding, ranking and selection: 12 random walks of 150 steps. Widths 20 to 170 overflow only below 36 columns, base up to 118.
+- **2026-12-27 23:24 · Berk** — All 9 findings of the hunt are fixed. A long message is read page by page with up and down in the conversation. A finished milestone has the time its last ticket changed, read from the logbook. A waiting message without a kind comes from a jaira before 0.8.0 (a signed one always has a kind), so it is listed as unproven. Message and entry are matched by key, no longer by names. x acts on the message that was selected, also when another arrives. Tests: TestATallMessageCanBeReadWhole, TestAMilestoneOfFiledTicketsHasAStableTime, TestAnUnprovenMessageIsANotification, TestXAcknowledgesTheMessageThatWasSelected, TestAWaitingMessageIsShownWithoutTheCopy. No second hunt: the fresh review reads the whole branch, the fixes included.
