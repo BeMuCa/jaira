@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -1948,68 +1947,8 @@ func TestNoEditOfNamesMakesAKeyCount(t *testing.T) {
 	if good, _ := k.keysOf(line("hopper", []string{"grace", "new"}, grace), false); len(good) != 1 {
 		t.Error("her own key does not count after a rename and one more alias")
 	}
-	if good, _ := k.keysOf(line("new", nil, grace), false); len(good) != 0 {
-		t.Error("her key counts for a name that was only an alias of hers")
-	}
-}
-
-// A name gets no key unsaid because it stood on somebody's line: on a line of its
-// own the key waits, and as the new name of the line it is told.
-func TestANameTakesNoKeyUnsaid(t *testing.T) {
-	for name, listed := range map[string]bool{"bob on the list without a key": true, "bob not on the list": false} {
-		t.Run(name, func(t *testing.T) {
-			_, _, grace := pair(t)
-			m, err := ensureMachine(t.TempDir())
-			if err != nil {
-				t.Fatal(err)
-			}
-			mallory := people.Person{Name: "mallory", Keys: []string{m.key().Word}}
-			alias, renamed := mallory, mallory
-			alias.Aliases = []string{"bob"}
-			renamed.Name, renamed.Aliases = "bob", []string{"mallory"}
-			bob := people.Person{Name: "bob", Keys: mallory.Keys}
-			read := func(ps ...people.Person) *roster {
-				t.Helper()
-				r, err := grace.roster(&people.List{People: ps})
-				if err != nil {
-					t.Fatal(err)
-				}
-				return r
-			}
-			told := func() int {
-				st, err := Load(grace.Dir)
-				if err != nil {
-					t.Fatal(err)
-				}
-				n := 0
-				for _, e := range st.Entries {
-					if e.Kind == FirstKey && e.From == "bob" {
-						n++
-					}
-				}
-				return n
-			}
-			if listed {
-				read(mallory, people.Person{Name: "bob"})
-			} else {
-				read(mallory)
-			}
-			read(alias)
-			if good, fresh := read(mallory, bob).keys("bob"); len(good) != 0 || len(fresh) != 1 {
-				t.Errorf("on bob's own line %d keys count and %d wait, want 0 and 1", len(good), len(fresh))
-			}
-			if n := told(); n != 0 {
-				t.Errorf("a key that waits is told %d times as one that counts", n)
-			}
-			for range 2 {
-				if good, _ := read(renamed).keys("bob"); len(good) != 1 {
-					t.Errorf("after a rename %d keys count, want 1", len(good))
-				}
-			}
-			if n := told(); n != 1 {
-				t.Errorf("the rename is told %d times, want once", n)
-			}
-		})
+	if good, _ := k.keysOf(line("new", nil, grace), false); len(good) != 1 {
+		t.Error("her own key does not count under the name she got")
 	}
 }
 
@@ -2068,118 +2007,5 @@ func TestAPushTheServerRefusesIsNoRace(t *testing.T) {
 	fetch(t, zed)
 	if _, err := zed.PublishKey(); !errors.Is(err, gitref.ErrRefused) {
 		t.Errorf("the key says %v", err)
-	}
-}
-
-// Confirming one more key takes none away that counts: not where the line has an
-// alias, and not where it was renamed since the last fetch.
-func TestConfirmingAKeyKeepsTheOthers(t *testing.T) {
-	_, ada, grace := pair(t)
-	m, err := ensureMachine(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	next := m.key()
-	edit := func(fn func(l *people.List) error) {
-		t.Helper()
-		if _, _, err := people.Update(ada.Repo, func(l *people.List) (bool, error) { return true, fn(l) }); err != nil {
-			t.Fatal(err)
-		}
-		fetch(t, grace)
-	}
-	edit(func(l *people.List) error {
-		_, err := l.AddKey("ada", next.Word)
-		_, aerr := l.Alias("ada", "ada@x.test")
-		return errors.Join(err, aerr)
-	})
-	receive(t, grace)
-	if _, err := grace.Confirm("ada@x.test", next.Fingerprint()); !errors.Is(err, ErrAlias) || !strings.Contains(err.Error(), "for ada") {
-		t.Errorf("a key for an alias: %v, want ErrAlias and the name to use", err)
-	}
-	edit(func(l *people.List) error { return l.Rename("ada", "lovelace") })
-	if done, err := grace.Confirm("lovelace", next.Fingerprint()); err != nil || !slices.Equal(done.Against, []string{"ada"}) {
-		t.Errorf("after a rename: %+v, %v, want ada named", done, err)
-	}
-	if done, err := grace.Confirm("ada", next.Fingerprint()); err != nil || len(done.Against) != 0 {
-		t.Errorf("for the old name: %+v, %v", done, err)
-	}
-	ks, err := grace.Keys("lovelace")
-	if err != nil || len(ks) != 2 || !ks[0].Confirmed || !ks[1].Confirmed {
-		t.Errorf("keys of lovelace: %+v, %v, want both to count", ks, err)
-	}
-}
-
-// Whatever somebody writes into the people list, a key counts for a name only when
-// the inbox said so or a person confirmed it, and beside a confirmed key no other.
-func TestNoSeriesOfEditsMakesAKeyCountUnsaid(t *testing.T) {
-	_, _, grace := pair(t)
-	names := []string{"bob", "mallory", "carol"}
-	var keys []Key
-	for range names {
-		m, err := ensureMachine(t.TempDir())
-		if err != nil {
-			t.Fatal(err)
-		}
-		keys = append(keys, m.key())
-	}
-	for seed := range uint64(300) {
-		rnd := rand.New(rand.NewPCG(seed, 1))
-		grace.Dir = t.TempDir()
-		confirmed, log := map[string]string{}, ""
-		for range 8 {
-			l := &people.List{}
-			order := rnd.Perm(len(names))
-			for len(order) > 0 {
-				n := 1 + rnd.IntN(len(order))
-				p := people.Person{Name: names[order[0]]}
-				for _, i := range order[1:n] {
-					p.Aliases = append(p.Aliases, names[i])
-				}
-				for _, k := range keys {
-					if rnd.IntN(3) == 0 {
-						p.Keys = append(p.Keys, k.Word)
-					}
-				}
-				l.People, order = append(l.People, p), order[n:]
-				if rnd.IntN(4) == 0 {
-					break // the others are off the list
-				}
-			}
-			log += fmt.Sprintf("%+v\n", l.People)
-			r, err := grace.roster(l)
-			if err != nil {
-				t.Fatal(err)
-			}
-			st, err := Load(grace.Dir)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, p := range l.People {
-				good, fresh := r.keys(p.Name)
-				for _, k := range good {
-					if want := confirmed[p.Name]; want != "" {
-						if want != k.Word {
-							t.Fatalf("seed %d: %s counts for %s beside the confirmed key\n%s", seed, k.Fingerprint(), p.Name, log)
-						}
-					} else if !slices.ContainsFunc(st.Entries, func(e Entry) bool {
-						return e.Kind == FirstKey && (e.From == p.Name || e.From == "" && strings.Contains(e.Text, p.Name+" (")) && strings.Contains(e.Text, k.Fingerprint())
-					}) {
-						t.Fatalf("seed %d: %s counts for %s and nobody was told\n%s", seed, k.Fingerprint(), p.Name, log)
-					}
-				}
-				if len(good) == 0 && len(fresh) > 0 && confirmed[p.Name] == "" && rnd.IntN(2) == 0 {
-					if err := grace.withKnown(func(k *known) error {
-						if !k.keyed(lower(p.Name)) {
-							k.confirm(p.Name, fresh[0])
-							confirmed[p.Name] = fresh[0].Word
-							log += "confirmed " + fresh[0].Fingerprint() + " for " + p.Name + "\n"
-						}
-						return nil
-					}); err != nil {
-						t.Fatal(err)
-					}
-				}
-			}
-		}
 	}
 }

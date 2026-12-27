@@ -21,13 +21,11 @@ import (
 const KnownKeysFile = "known-keys.json"
 
 // known is that record: for each name, the words of the keys that count for it,
-// none for a name that was on the people list without a key. A word after beside is
-// of a key on whose line the name was only an alias: no other key counts for that
-// name unasked, and this one does not either once the name has its own line. It
-// says nothing any more once the name has a key.
+// none for a name that was on the people list without a key.
 // Whoever may push can edit the people list, so what a line says about who is who
 // proves nothing. A name keeps the keys it was first seen with, and gets another
-// only when a person confirms it or a key that counts has signed it.
+// only when a person confirms it or a key that counts has signed it. No name gets
+// its first ones unsaid: roster tells the inbox of every one, aliases included.
 type known struct {
 	keys map[string][]string
 	// mine are the words of the keys that counted on the user's own line. They
@@ -42,10 +40,6 @@ type knownFile struct {
 	Mine  []string            `json:"mine"`
 }
 
-const beside = "beside:"
-
-func bare(word string) string { return strings.TrimPrefix(word, beside) }
-
 func lower(s string) string { return people.Fold(strings.TrimSpace(s)) }
 
 func namesOf(p *people.Person) []string {
@@ -54,6 +48,14 @@ func namesOf(p *people.Person) []string {
 		names = append(names, lower(a))
 	}
 	return names
+}
+
+// standing is p without the aliases that mean somebody else on the list, one with a
+// line of that name: what is sent to them goes there.
+func standing(l *people.List, p *people.Person) *people.Person {
+	q := *p
+	q.Aliases = slices.DeleteFunc(slices.Clone(p.Aliases), func(a string) bool { return l.Find(a) != p })
+	return &q
 }
 
 // counts says whether key counts for all of p. Every name that has keys must have
@@ -71,30 +73,37 @@ func (k *known) confirm(name string, key Key) {
 	}
 }
 
-// accept makes a key that counts for p one of the name's jaira shows, and has the
-// aliases stand beside it. A name with hidden characters gets neither.
+// accept makes a key that counts for p one of every name's. A name with hidden
+// characters gets none: it would count once it is the one jaira shows.
 func (k *known) accept(p *people.Person, key Key) {
-	for i, n := range namesOf(p) {
-		switch {
-		case hidden(n):
-		case i == 0:
+	for _, n := range namesOf(p) {
+		if !hidden(n) {
 			k.confirm(n, key)
-		case !k.keyed(n) && !k.has(n, key):
-			k.keys[n] = append(k.keys[n], beside+key.Word)
 		}
 	}
 }
 
-// keyed says whether the name has a key.
-func (k *known) keyed(name string) bool {
-	return slices.ContainsFunc(k.keys[name], func(w string) bool { return bare(w) == w })
-}
-
-// has says whether key is one of the name's, or the name has none and stood beside
-// this one.
-func (k *known) has(name string, key Key) bool {
-	return slices.Contains(k.keys[name], key.Word) ||
-		!k.keyed(name) && slices.Contains(k.keys[name], beside+key.Word)
+// trust is what a person's word that key belongs to name, on the line p, changes. It
+// returns the names that stand against the key still. Once there are none the key
+// counts, and the names on the line lose the keys that are not there: they may have
+// had them from a line that only claimed the name.
+//
+// A name without a key gets none while others stand against this one: the keys those
+// have would stop counting for the line. Once the key counts for them, the name gets
+// it with the rest.
+func (k *known) trust(p *people.Person, name string, key Key) []string {
+	n := lower(name)
+	others := slices.DeleteFunc(k.against(p, key), func(a string) bool { return lower(a) == n })
+	if len(k.keys[n]) == 0 && len(others) > 0 {
+		return others
+	}
+	k.confirm(name, key)
+	if others = k.against(p, key); len(others) == 0 {
+		for _, n := range namesOf(p) {
+			k.keys[n] = slices.DeleteFunc(k.keys[n], func(w string) bool { return !slices.Contains(p.Keys, w) })
+		}
+	}
+	return others
 }
 
 // hidden says whether a name has more in it than letters, digits, ASCII signs and
@@ -154,7 +163,7 @@ func (k *known) doubtful(p *people.Person, name string) bool {
 func (k *known) against(p *people.Person, key Key) []string {
 	var out []string
 	for _, n := range append([]string{p.Name}, p.Aliases...) {
-		if len(k.keys[lower(n)]) > 0 && !k.has(lower(n), key) || k.doubtful(p, lower(n)) {
+		if words := k.keys[lower(n)]; len(words) > 0 && !slices.Contains(words, key.Word) || k.doubtful(p, lower(n)) {
 			out = append(out, n)
 		}
 	}
@@ -243,10 +252,7 @@ func (k *known) addMine(key Key) {
 func (k *known) confirmOwn(p *people.Person, key Key) {
 	k.addMine(key)
 	for _, n := range namesOf(p) {
-		if !hidden(n) && !slices.ContainsFunc(k.keys[n], func(w string) bool { return !k.isOwn(bare(w)) }) {
-			for i, w := range k.keys[n] {
-				k.keys[n][i] = bare(w) // the others count for it as before
-			}
+		if !hidden(n) && !slices.ContainsFunc(k.keys[n], func(w string) bool { return !k.isOwn(w) }) {
 			k.confirm(n, key)
 		}
 	}
@@ -314,14 +320,22 @@ func (b *Box) roster(l *people.List) (*roster, error) {
 		first := k.empty()
 		var met []firstKeys
 		for i := range l.People {
-			p := &l.People[i]
+			p := standing(l, &l.People[i])
 			mine := b.isMine(l, p.Name)
 			n := lower(p.Name)
-			_, listed := k.keys[n]
-			keyed := k.keyed(n)
-			one := firstKeys{name: p.Name, listed: listed, of: k.owner(p)}
+			var one firstKeys
+			_, one.listed = k.keys[n]
+			for _, name := range append([]string{p.Name}, p.Aliases...) {
+				if len(k.keys[lower(name)]) == 0 {
+					one.names = append(one.names, name)
+				} else if one.of == "" {
+					one.of = name
+				}
+			}
 			good, fresh := k.keysOf(p, mine)
-			if one.keys = good; !mine && len(good) > 0 && !keyed {
+			one.keys = good
+			one.names = slices.DeleteFunc(one.names, func(name string) bool { return len(k.keys[lower(name)]) == 0 })
+			if !mine && len(one.names) > 0 {
 				met = append(met, one)
 			}
 			for _, name := range namesOf(p) {
@@ -339,35 +353,27 @@ func (b *Box) roster(l *people.List) (*roster, error) {
 	return r, err
 }
 
-// owner is the first name on p's line that has a key of its own.
-func (k *known) owner(p *people.Person) string {
-	for _, n := range append([]string{p.Name}, p.Aliases...) {
-		if k.keyed(lower(n)) {
-			return n
-		}
-	}
-	return ""
-}
-
 // empty says whether the record knows nobody but this computer.
 func (k *known) empty() bool {
 	for _, words := range k.keys {
-		if len(words) == 0 || slices.ContainsFunc(words, func(w string) bool { return bare(w) != k.own }) {
+		if len(words) == 0 || slices.ContainsFunc(words, func(w string) bool { return w != k.own }) {
 			return false
 		}
 	}
 	return true
 }
 
-// firstKeys are the keys that count for a person because they are the first ones
-// seen for the name. listed says the name was on the list before, without a key; of
-// is the other name on the line whose key it is, "" when nobody had it.
+// firstKeys are the keys that count for names on one line because they are the
+// first ones seen for them. listed says the line's name was on the list before,
+// without a key; of is another name on the line that has them already.
 type firstKeys struct {
-	name   string
+	names  []string
 	keys   []Key
 	listed bool
 	of     string
 }
+
+func (f firstKeys) called() string { return strings.Join(f.names, ", ") }
 
 func (f firstKeys) prints() string {
 	var fps []string
@@ -386,21 +392,21 @@ func firstKeyEntries(met []firstKeys, first bool, at time.Time) []Entry {
 	if first {
 		var all []string
 		for _, f := range met {
-			all = append(all, f.name+" ("+f.prints()+")")
+			all = append(all, f.called()+" ("+f.prints()+")")
 		}
 		return []Entry{{Key: "firstkey:" + nameOf(strings.Join(all, "\n")), Kind: FirstKey, At: at.UTC(),
 			Text: "the first keys this clone saw count from now on: " + strings.Join(all, ", ") + ". A name that stands here twice is two people: ask which one is yours before you write."}}
 	}
 	var out []Entry
 	for _, f := range met {
-		text := fmt.Sprintf("%s is a new name on the people list, and its first key, %s, counts from now on. If you know a person of that name here already, this is somebody else: ask them another way before you write.", f.name, f.prints())
+		text := fmt.Sprintf("%s is new on the people list, and the first key there, %s, counts from now on. If you know a person of that name here already, this is somebody else: ask them another way before you write.", f.called(), f.prints())
 		switch {
 		case f.of != "":
-			text = fmt.Sprintf("the people list now calls %s %s, and the key %s counts for that name from now on. Whoever may push can write that: if you know somebody else of that name, ask them another way before you write.", f.of, f.name, f.prints())
+			text = fmt.Sprintf("the people list now says that %s is also called %s, and the key %s counts for that name from now on. Whoever may push can write that: if you know somebody else of that name, ask them another way before you write.", f.of, f.called(), f.prints())
 		case f.listed:
-			text = fmt.Sprintf("%s was on the people list without a key and has the first one now, %s, as everybody gets it who updates jaira. It counts from now on. Whoever may push can put one there, or a name that looks like another: to be sure, compare it with them another way.", f.name, f.prints())
+			text = fmt.Sprintf("%s was on the people list without a key and has the first one now, %s, as everybody gets it who updates jaira. It counts from now on. Whoever may push can put one there, or a name that looks like another: to be sure, compare it with them another way.", f.called(), f.prints())
 		}
-		out = append(out, Entry{Key: "firstkey:" + lower(f.name) + ":" + f.prints(), Kind: FirstKey, From: f.name, At: at.UTC(), Text: text})
+		out = append(out, Entry{Key: "firstkey:" + lower(f.called()) + ":" + f.prints(), Kind: FirstKey, From: f.names[0], At: at.UTC(), Text: text})
 	}
 	return out
 }
@@ -525,11 +531,6 @@ func (b *Box) Keys(name string) ([]PersonKey, error) {
 // ErrNoSuchKey means the person has no key with that fingerprint.
 var ErrNoSuchKey = errors.New("no key with that fingerprint")
 
-// ErrAlias means the name is an alias without a key of its own. A key for it would
-// say nothing about the person on the line, and the keys that count there would
-// stand against it.
-var ErrAlias = errors.New("only an alias, nothing was confirmed")
-
 // ErrNotSigned means a confirmed key counts here, but this computer's signature
 // of it did not reach the people list.
 var ErrNotSigned = errors.New("the signature was not published")
@@ -538,8 +539,8 @@ var ErrNotSigned = errors.New("the signature was not published")
 type Confirmed struct {
 	// Signed says this computer signed the key and published the signature.
 	Signed bool
-	// Against are the other names on the person's line that have keys but not
-	// this one. Until the key is confirmed for each of them, or they are off the
+	// Against are the names on the person's line that have keys but not this one,
+	// or pass for somebody else's. Until the key is confirmed for each of them, or they are off the
 	// line, it does not count.
 	Against []string
 }
@@ -576,20 +577,18 @@ func (b *Box) Confirm(name, fingerprint string) (done Confirmed, err error) {
 	if _, err := b.roster(l); err != nil {
 		return done, err
 	}
+	if shown(p) {
+		name = p.Name
+	}
 	if err := b.withKnown(func(k *known) error {
-		switch {
-		case b.isMine(l, p.Name):
+		p := standing(l, p)
+		if b.isMine(l, p.Name) {
 			k.confirm(name, key)
 			k.confirmOwn(p, key)
-		case shown(p):
-			k.confirm(p.Name, key)
-			k.accept(p, key)
-		case !k.keyed(lower(name)):
-			return fmt.Errorf("%w: %s stands on the line of %s; if they are the same person, confirm the key for %s", ErrAlias, Clean(name), Clean(p.Name), Clean(p.Name))
-		default:
-			k.confirm(name, key)
+			done.Against = k.against(p, key)
+		} else {
+			done.Against = k.trust(p, name, key)
 		}
-		done.Against = k.against(p, key)
 		return nil
 	}); err != nil || len(done.Against) > 0 {
 		return done, err

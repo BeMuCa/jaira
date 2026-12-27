@@ -116,8 +116,7 @@ to a stranger's key is read by the stranger. Ask the person another way whether
 the fingerprint is theirs - they see it with 'jaira people trust <own name>' -
 and then run this with the fingerprint. It confirms the key for the name you
 give and for no other: where the line has a second name with keys of its own, the
-answer names it, and the key counts once it is confirmed for that name too. An
-alias without keys of its own is refused with exit 3 and the name to use.
+answer names it, and the key counts once it is confirmed for that name too.
 
 Under your own name no other computer's key counts by itself, not even the first
 one. For another computer of your own, run this on the computer you already used:
@@ -168,8 +167,6 @@ run it once for the key of the old one.`,
 				return fail(ExitNotFound, "no_such_person", "%v - 'jaira people' lists them", err)
 			case errors.Is(err, inbox.ErrNoSuchKey):
 				return fail(ExitNotFound, "no_such_key", "%v - the same command without a fingerprint lists them", err)
-			case errors.Is(err, inbox.ErrAlias):
-				return fail(ExitValidation, "only_an_alias", "%v", err)
 			case err != nil && !errors.Is(err, inbox.ErrNotSigned):
 				return fail(ExitError, "error", "%v", err)
 			case err != nil:
@@ -179,7 +176,7 @@ run it once for the key of the old one.`,
 				return emit(w, map[string]any{"person": name, "fingerprint": args[1], "confirmed": len(done.Against) == 0, "signed": done.Signed, "against": done.Against})
 			}
 			if len(done.Against) > 0 {
-				fmt.Fprintf(w, "Key %s is confirmed for %s, but does not count yet: their line on the people list also has the name %s, whose keys are others. "+
+				fmt.Fprintf(w, "Key %s does not count for %s yet: their line on the people list also has the name %s, whose keys are others. "+
 					"If that is the same person, confirm the key for that name too. If not, somebody put the name there: do not write to %s before it is gone.\n",
 					args[1], inbox.Clean(args[0]), inbox.Clean(strings.Join(done.Against, ", ")), inbox.Clean(args[0]))
 				return nil

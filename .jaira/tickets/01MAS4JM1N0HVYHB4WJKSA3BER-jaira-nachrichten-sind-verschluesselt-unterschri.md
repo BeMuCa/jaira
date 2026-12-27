@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-27T08:39:54Z
+updated-at: 2026-12-27T09:20:39Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-2605855
@@ -35,12 +35,12 @@ outcome-what: "jaira-Nachrichten werden mit age fuer die bestaetigten Rechner be
 outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Repo liest, und blieben fuer immer. age beweist den Absender nicht, darum die eigene Unterschrift."
 outcome-resolves: "DoD 1-11 und 13-15 mit Tests belegt (siehe proof). Offen fuer Menschen: DoD 12, in Comms (Taste i) senden und empfangen, Meldung ueber neuen Schluessel und Zeile beim ersten Start ansehen."
 executed-by: opus-5-6 medium
-review-summary: "none: Delta 9f4b1b20f..HEAD gelesen, der Fund der Jagd ist behoben"
-round: 21
+review-summary: "none: Delta 445092203..HEAD gelesen, der Fund der Jagd ist behoben"
+round: 22
 back-from: testing
 back-by: lane
-back-count: 2
-review-gaps: "none: Delta gelesen; keyed ersetzt zwei gleiche Pruefungen"
+back-count: "0"
+review-gaps: "none: Delta gelesen, nichts zu streichen"
 test-verdict: "pass: auf f46dea243 gruen: core/people, gitref, release, refsync ganz, cli-Auswahl, tui-Auswahl, wintrap, role, vet; core/inbox gruen bis auf TestMarkReadBesideARecordLosesNothing, der auch auf reinem master unter Last faellt und auf schneller Platte 3 von 3 besteht. Von Hand mit echten Binaries: Schluessel und Kopie der Vorversion ziehen bei 9 gleichzeitigen Prozessen verlustfrei um, git add nimmt sie nicht mit, Ablehnung des Servers nennt ihren Grund. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
 hunt-verdict: "pass: Delta 617337ed2..f46dea243, 0 change, 1 pre-existing (Listen in der TUI ohne Fenster, eigenes Ticket)"
 review-verdict: "send-back: DoD 14 und 11 - ein Name ohne Schluessel, der einmal als Alias auf einer fremden Zeile stand, uebernimmt deren Schluessel ohne jede Meldung; der Fremde liest mit und schreibt bewiesen unter diesem Namen"
@@ -83,9 +83,10 @@ review-check: "1. cd ~/projects/.worktrees/jaira-sa3ber && go run ./cmd/jaira  2
 - [x] Neben jaira 0.7.2 (jaira msg im Klartext) geht nichts verloren und nichts stuerzt ab, in beide Richtungen, auch bei ersetztem oder geloeschtem Inbox-Ref; Release-Notiz mit '- !'; Test (decision Teamlead 2026-12-26)
   proof: TestAPlainMessageOfAnOldJairaIsKeptAsUnproven, TestALineThatIsNotSealedLeavesTheRefLikeAnyOther, TestTheCopyTakesABoundedAmountOfUnprovenText, TestAnOldJairaIsToldToUpdate, core/release/notes/SA3BER.md; dazu von Hand mit dem 0.7.2-Binary (Notiz)
 - [x] Jede neue Person auf der Liste wird im Posteingang einmal gemeldet, bevor man ihr vertraut wie einer bekannten; Test, auch mit einem Namen, der wie ein bekannter aussieht (decision Teamlead 2026-12-27)
-  proof: core/inbox/trust.go accept, roster, firstKeyEntries; TestAFirstKeyIsReportedOnce, TestANameTakesNoKeyUnsaid
+  proof: core/inbox/trust.go roster, trust, standing; TestNoShortStoryMakesAStrangerRead, TestAFirstKeyIsReportedOnce
 - [x] Liegen ~/.jaira und das Board im selben Ordner (Repository im Home-Verzeichnis oder JAIRA_HOME auf dem Board), nimmt 'git add .jaira' weder den geheimen Schluessel noch die Klartext-Kopie der Nachrichten mit; eine schon vorhandene Kopie geht beim Umzug nicht verloren; Test (decision Teamlead 2026-12-27)
   proof: core/inbox/private.go; TestTheSecretsStayOutOfABoardInTheHomeDirectory
+- [ ] Ein Modelltest geht alle kurzen Folgen aus Listenaenderung, Holen und Bestaetigen durch: ein Schluessel zaehlt fuer einen Namen nur gemeldet, bestaetigt oder unterschrieben, und eine Bestaetigung nimmt keinen anderen Schluessel weg; mit den drei frueheren Fassungen ist er rot (decision Teamlead 2026-12-27)
 
 ## Options
 
@@ -401,3 +402,16 @@ Ursache: gespeichert wird je Nachricht, gelesen je Repository. Mein Rat zu Weg 1
 - **2026-12-27 08:29 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-27 08:39 · Sascha** — Fund der zweiten Jagd behoben: Confirm liest zuerst die Liste (roster), vermerkt den bestaetigten Schluessel bei den Aliasen nur als 'beside:' und lehnt einen Alias ohne eigenen Schluessel ab (ErrAlias, exit 3, nennt den Namen der Zeile). So kann das Bestaetigen eines Schluessels keinen anderen mehr entwerten; TestConfirmingAKeyKeepsTheOthers. TestMarkReadBesideARecordLosesNothing fiel im Lauf unter Last wieder, allein 3 von 3 gruen.
 - **2026-12-27 08:39 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 08:40 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 08:40 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 08:40 · Sascha** — Jagd nur ueber das Delta 445092203..f4f973e60 (Confirm in core/inbox/trust.go). Zur frueher gemeldeten aelteren Luecke keine weiteren Einzelheiten aufschreiben.
+- **2026-12-27 08:40 · Sascha** — waiting: bughunt agent since 08:40
+- **2026-12-27 08:42 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:584 (k.accept in Confirm, before k.against in :592) - class: confirming a key for the shown name of a line also puts that key beside every alias without a key of its own, so the names that stood against the key (beside another person's key, or doubtful by slug) are settled unasked and Against stays empty; example 1: ada@x.test is an alias of ada, whoever may push moves it to mallory's line, the inbox asks to confirm mallory's (genuine) key, 'people trust mallory <fp>' answers 'counts now' without a warning, and a message to ada@x.test is encrypted to mallory; example 2: the same with the alias İpek on mallory's line while ipek has keys (same slug, doubtful); at 445092203 both gave Against=[the alias] and Send refused, so f4f973e60 brought it; keep: a renamed or key-replaced line of the same person must still be confirmable, and ErrAlias (:587) refuses to confirm for such an alias, so a plain removal of accept leaves no way to settle it; ran: scratch test (pair + mallory, move alias, Confirm(mallory), Send(alias), Receive at mallory) on HEAD: mallory reads the text; same test with trust.go of 445092203 by -overlay: refused
+- **2026-12-27 08:42 · Sascha** — hunt report: 1 finding, 1 change (blocker), note on SA3BER | read whole: none new; read as a diff since 445092203: core/inbox/trust.go, internal/cli/people.go, docs/COMMANDS.md | not checked: the example through the built CLI, only through the inbox package; the full test suite was not run by the hunt
+- **2026-12-27 08:43 · Sascha** — bughunt: done at f4f973e60 - 1 finding (1 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: README, COMMANDS.md, go.mod, go.sum, tests, release/notes/0.7.2/WQNRQN.md; files: core/gitref/gitref.go core/gitrepo/branchticket.go core/identity/identity.go core/inbox/ages.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/private.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/people/store.go core/refsync/refsync.go core/refsync/send.go core/release/notes/SA3BER.md core/ticket/store.go docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/cli/people.go internal/cli/queue.go internal/cli/root.go internal/cli/tickets.go internal/cli/web_write.go internal/tui/inbox.go internal/tui/model.go internal/tui/refs.go internal/tui/view.go
+- **2026-12-27 08:44 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 08:52 · Sascha** — decision (teamlead 2026-12-27): die letzten vier Blocker in core/inbox/trust.go sind kurze Folgen derselben Schritte. Ein Modelltest geht alle Folgen bis zu fester Tiefe durch und vergleicht mit einem eigenen, einfachen Verlauf; er muss mit trust.go von 9f4b1b20f, 445092203 und f4f973e60 rot sein. Braucht 'beside' noch einen Sonderfall, faellt es weg: ein Name ohne eigenen Schluessel auf fremder Zeile wird abgelehnt, bis der Mensch ihn bestaetigt.
+- **2026-12-27 08:53 · Sascha** — Auftrag Teamlead: Modelltest ueber alle kurzen Folgen (Angreifer, Kollege, fetch, Confirm) gegen ein einfaches Orakel, muss mit trust.go von 9f4b1b20f, 445092203 und f4f973e60 rot sein; braucht 'beside' noch eine Ausnahme, faellt es weg. Danach eine Jagd, die trust.go einmal ganz liest, dann review.
+- **2026-12-27 09:20 · Sascha** — Klasse geschlossen statt Einzelfund (Auftrag Teamlead): 'beside' und ErrAlias sind weg. Neue Regeln in trust.go: jeder Name, fuer den ein Schluessel erstmals zaehlt, wird im Posteingang genannt, auch ein Alias; ein Alias mit eigener Zeile zaehlt nicht (standing); eine Bestaetigung nimmt keinen Schluessel der Zeile weg, nur solche, die nicht darauf stehen, und erst wenn der bestaetigte zaehlt. Modelltest core/inbox/trustmodel_test.go: alle Folgen bis Tiefe 3 im Repo (ca. 10 s), Tiefe 4 (250000 Schritte) vor der letzten Schaerfung des Orakels und 1,58 Mio. zufaellige Schritte in Folgen von 12 einmal gelaufen, gruen.
+- **2026-12-27 09:20 · Sascha** — Gegenprobe Modelltest mit altem trust.go: 9f4b1b20f, 445092203, f4f973e60 und f46dea243 sind rot. Mit dem strengen Orakel schon beim ersten fetch (Alias ada@x.test nie genannt), darum zusaetzlich mit gelockertem Orakel geprueft; dann faellt jede Fassung an ihrem Blocker: f46dea243 und 9f4b1b20f 'M liest ipek ungemeldet', 445092203 'A zaehlt fuer ada nicht mehr' nach Confirm A2, f4f973e60 'M liest ada@x.test' nach Confirm M. Was bewusst bleibt: nach einem Eingriff in eine Zeile fragt jaira einen zweiten Rechner noch einmal ab; der Test prueft, dass man mit den Antworten von Confirm immer ans Ziel kommt.
+- **2026-12-27 09:20 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

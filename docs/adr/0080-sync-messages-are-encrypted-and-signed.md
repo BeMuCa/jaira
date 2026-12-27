@@ -46,8 +46,10 @@ A signature of our own is needed.
    one makes that signature. Each clone keeps, per name, the keys
    that count for it. A key counts for a line of the people list only when every name on the
    line that has keys has this one, so no edit of names hands anybody's messages on.
-   The key counts for the name jaira shows, and a line that gets another name says so in the inbox.
-   An alias gets no key: once it has a line of its own, a key there waits to be confirmed.
+   The inbox names every name a key begins to count for, the aliases too, also when a line gets one
+   later. Once a person confirms a key, the names on that line keep only the keys that are on it.
+   An alias that has a line of its own says nothing. `core/inbox/trustmodel_test.go` checks these
+   rules on every short story of edits, fetches and confirmations.
 4. **No key, no message.** Without a key of the recipient, nothing is sent and the command says
    what the recipient has to do. A machine publishes its key by itself, once per board, when the
    board is opened or `jaira inbox` or `jaira msg` runs, and says so in one line. It does so only
