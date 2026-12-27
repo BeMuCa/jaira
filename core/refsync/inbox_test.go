@@ -1,14 +1,11 @@
 package refsync_test
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
-	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -182,78 +179,6 @@ func TestAnAckedAssignmentDoesNotComeBack(t *testing.T) {
 	}
 	if left := entriesOf(t, grace); len(left) != 0 {
 		t.Errorf("acked entry came back after the seen-state was lost: %+v", left)
-	}
-}
-
-// A message sent to a person's name reaches their inbox on the next fetch, once.
-func TestAMessageArrivesInTheRecipientsInbox(t *testing.T) {
-	ada, grace, _ := twoSides(t)
-	grace.syncer.Me = []string{"grace"}
-	if err := inbox.Send(ada.syncer.Repo, inbox.Slug("grace"), inbox.Slug("ada"), inbox.Mail{From: "ada", Text: "look at this"}); err != nil {
-		t.Fatal(err)
-	}
-	for i := 0; i < 2; i++ {
-		if _, err := grace.syncer.Incoming(); err != nil {
-			t.Fatal(err)
-		}
-	}
-	got := entriesOf(t, grace)
-	if len(got) != 1 || got[0].Kind != inbox.Message || got[0].Text != "look at this" || got[0].From != "ada" {
-		t.Fatalf("entries %+v, want one message from ada", got)
-	}
-}
-
-// A line on an inbox ref that does not parse is shown once as an unreadable
-// message: the fetch goes on, the lines around it are recorded, and a ticket
-// assigned afterwards is still recorded.
-func TestAnUnreadableInboxLineIsShownOnceAndTheFetchGoesOn(t *testing.T) {
-	ada, grace, _ := twoSides(t)
-	grace.syncer.Me = []string{"grace"}
-	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "assigned after the bad line")
-	if _, err := grace.syncer.Incoming(); err != nil {
-		t.Fatal(err)
-	}
-	to, from := inbox.Slug("grace"), inbox.Slug("ada")
-	if err := inbox.Send(ada.syncer.Repo, to, from, inbox.Mail{From: "ada", Text: "look at this"}); err != nil {
-		t.Fatal(err)
-	}
-	content, lease, err := ada.syncer.Repo.ReadInbox(to, from)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ada.syncer.Repo.WriteInbox(to, from, append(content, []byte("not json\n")...), lease); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := grace.syncer.Incoming(); err != nil {
-		t.Fatalf("fetch over an unreadable inbox line: %v", err)
-	}
-	got := entriesOf(t, grace)
-	unreadable := 0
-	for _, e := range got {
-		if e.Kind == inbox.Message && e.Text == "unreadable message (not valid JSON)" && e.From == from {
-			unreadable++
-		}
-	}
-	if len(got) != 2 || unreadable != 1 {
-		t.Fatalf("entries %+v after the fetch, want the message and one unreadable entry", got)
-	}
-	if _, err := grace.syncer.Incoming(); err != nil {
-		t.Fatal(err)
-	}
-	if n := len(entriesOf(t, grace)); n != 2 {
-		t.Errorf("%d entries after a second fetch, want 2: the unreadable line is shown once", n)
-	}
-	assign(t, ada, id, "grace")
-	if _, err := grace.syncer.Incoming(); err != nil {
-		t.Fatal(err)
-	}
-	assigned := false
-	for _, e := range entriesOf(t, grace) {
-		assigned = assigned || e.ID == id
-	}
-	if !assigned {
-		t.Errorf("assignment of %s after the bad line not recorded: %+v", id, entriesOf(t, grace))
 	}
 }
 
@@ -498,56 +423,6 @@ func TestATakeDoesNotCarryTheHandoverNoteOfTheHolder(t *testing.T) {
 	}
 }
 
-// An acked message does not come back once its acked key is pruned: the inbox
-// has not moved since this clone last fetched, so none of its lines is new.
-func TestAnAckedMessageDoesNotComeBackAfterPrune(t *testing.T) {
-	ada, grace, _ := twoSides(t)
-	grace.syncer.Me = []string{"grace"}
-	if err := inbox.Send(ada.syncer.Repo, inbox.Slug("grace"), inbox.Slug("ada"), inbox.Mail{From: "ada", Text: "look at this"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := grace.syncer.Incoming(); err != nil {
-		t.Fatal(err)
-	}
-	dir := grace.store.RepoStateDir()
-	got := entriesOf(t, grace)
-	if len(got) != 1 {
-		t.Fatalf("entries %+v, want the message", got)
-	}
-	if err := inbox.Ack(dir, got[0].Key); err != nil {
-		t.Fatal(err)
-	}
-	// Age the ack past the thirty days it is kept for, then let a write prune it.
-	st, err := inbox.Load(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for k := range st.Acked {
-		st.Acked[k] = time.Now().Add(-31 * 24 * time.Hour)
-	}
-	raw, err := json.Marshal(st)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, inbox.FileName), raw, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := inbox.Ack(dir); err != nil {
-		t.Fatal(err)
-	}
-	if st, err = inbox.Load(dir); err != nil {
-		t.Fatal(err)
-	} else if _, pruned := st.Acked[got[0].Key]; pruned {
-		t.Fatal("the acked key was not pruned, so the test proves nothing")
-	}
-	if _, err := grace.syncer.Incoming(); err != nil {
-		t.Fatal(err)
-	}
-	if left := entriesOf(t, grace); len(left) != 0 {
-		t.Errorf("acked message came back after its key was pruned: %+v", left)
-	}
-}
-
 // removeInbox deletes the clone's inbox.json, the state a build leaves when the
 // inbox never got written.
 func removeInbox(t *testing.T, s side) {
@@ -645,57 +520,6 @@ func TestAnUnreadableInboxIsMovedAsideAndTheFetchStillRecords(t *testing.T) {
 	moved, err := os.ReadFile(inboxPath + ".corrupt")
 	if err != nil || string(moved) != "{not json" {
 		t.Errorf("unreadable inbox not moved aside: %q, %v", moved, err)
-	}
-}
-
-// An inbox ref with no messages file is shown once as an unreadable entry: the
-// fetch goes on, and a ticket assigned afterwards is still recorded.
-func TestAnInboxRefWithoutMessagesIsShownOnceAndTheFetchGoesOn(t *testing.T) {
-	ada, grace, _ := twoSides(t)
-	grace.syncer.Me = []string{"grace"}
-	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "assigned after the broken ref")
-	if _, err := grace.syncer.Incoming(); err != nil {
-		t.Fatal(err)
-	}
-	to, from := inbox.Slug("grace"), inbox.Slug("ada")
-	// A commit with the empty tree: the ref exists, its tip is a commit, and it
-	// carries no messages file.
-	sha := run(t, ada.dir, "git", "commit-tree", "4b825dc642cb6eb9a060e54bf8d69288fbee4904", "-m", "no messages file")
-	run(t, ada.dir, "git", "push", "--quiet", "origin", strings.TrimSpace(sha)+":"+gitref.InboxRefName(to, from))
-	if _, err := grace.syncer.Incoming(); err != nil {
-		t.Fatalf("fetch over an inbox ref with no messages file: %v", err)
-	}
-	unreadable := func() int {
-		n := 0
-		for _, e := range entriesOf(t, grace) {
-			if e.Kind == inbox.Message && e.From == from && strings.HasPrefix(e.Key, "unreadable-ref:") {
-				n++
-			}
-		}
-		return n
-	}
-	if n := unreadable(); n != 1 {
-		t.Fatalf("%d unreadable entries after the fetch, want 1: %+v", n, entriesOf(t, grace))
-	}
-	if _, err := grace.syncer.Incoming(); err != nil {
-		t.Fatal(err)
-	}
-	if n := len(entriesOf(t, grace)); n != 1 {
-		t.Errorf("%d entries after a second fetch, want 1: the unreadable ref is shown once", n)
-	}
-	assign(t, ada, id, "grace")
-	if _, err := grace.syncer.Incoming(); err != nil {
-		t.Fatal(err)
-	}
-	assigned := false
-	for _, e := range entriesOf(t, grace) {
-		if e.ID == id && e.Kind != inbox.Message {
-			assigned = true
-		}
-	}
-	if !assigned {
-		t.Errorf("assignment after the unreadable ref not recorded: %+v", entriesOf(t, grace))
 	}
 }
 

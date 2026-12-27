@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -8,7 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"charm.land/lipgloss/v2"
+
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/refsync"
@@ -294,5 +298,29 @@ func TestAFiledTicketThatWasSentIsNotToldAsUnsent(t *testing.T) {
 	got := refusedLine([]refsync.LostRace{{Report: r}})
 	if !strings.Contains(got, "MHERA9 (ada)") || strings.Contains(got, "not sent") || strings.Contains(got, "first") {
 		t.Errorf("got %q", got)
+	}
+}
+
+// The word about the published key is said once, so a failure later in the same
+// fetch must not swallow it, and it leaves the key hints their width.
+func TestThePublishedKeyIsToldBesideAFailure(t *testing.T) {
+	for _, err := range []error{nil, errors.New("later")} {
+		for _, w := range []int{40, 80, 100} {
+			m := newTestModel(t, w, 30)
+			hints := strings.Count(m.statusBar(), "\n")
+			m.Update(refFetchedMsg{keyed: true, err: err})
+			bar := stripANSI(m.statusBar())
+			if words := strings.Join(strings.Fields(bar), " "); !strings.Contains(words, inbox.KeyPublished) {
+				t.Errorf("%d wide, %v: the bar says\n%s", w, err, bar)
+			}
+			if n := strings.Count(bar, "\n"); n > hints+4 {
+				t.Errorf("%d wide: the bar grew from %d to %d lines", w, hints+1, n+1)
+			}
+			for _, l := range strings.Split(bar, "\n") {
+				if lipgloss.Width(l) > w {
+					t.Errorf("%d wide: %q is wider", w, l)
+				}
+			}
+		}
 	}
 }

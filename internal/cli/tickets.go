@@ -152,6 +152,7 @@ on this machine and keeps its .gitignore exactly as it is: it stays shared.`,
 			case shared:
 				fmt.Fprintf(cmd.OutOrStdout(), "\nThis board is shared: it is already in git, so it was not made private.\n")
 			}
+			settleName(cmd, s.Root)
 			return nil
 		},
 	}
@@ -159,33 +160,6 @@ on this machine and keeps its .gitignore exactly as it is: it stays shared.`,
 
 // followsNone is the --follows value that turns the branch default off.
 const followsNone = "none"
-
-// branchTicket is the ticket the checked-out branch is named after, and the
-// branch: work runs on one branch per ticket (feat/f914qh), so a ticket filed
-// there without --follows was found while working that one. Agents filed such
-// tickets without the link and they dropped out of every epic; reading it off
-// the branch makes the link the default rather than a discipline.
-//
-// A segment of the branch name counts when it resolves to exactly one ticket
-// on the board by its handle. On master, or on a branch naming no ticket,
-// nothing is set.
-func branchTicket(s *ticket.Store) (id, branch string) {
-	branch = (&gitrepo.Repo{Dir: s.WorkTree()}).Branch()
-	if branch == "" {
-		return "", ""
-	}
-	for _, seg := range strings.FieldsFunc(branch, func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')
-	}) {
-		if len(seg) != 6 { // a handle's length; anything else is a word
-			continue
-		}
-		if t, err := s.Load(seg); err == nil && ticket.Handle(t.ID) == strings.ToUpper(seg) {
-			return t.ID, branch
-		}
-	}
-	return "", ""
-}
 
 // followsAcrossBoards says that t was filed on another board than the ticket
 // it follows, or nothing. A follow-up does not inherit the board, since its

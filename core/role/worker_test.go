@@ -268,6 +268,46 @@ func TestWorkerStartsListsReadsAndStops(t *testing.T) {
 	}
 }
 
+// A record counts whole seconds, so of two of one second the name of the tab
+// decides which comes first. The list names the one that runs either way, and
+// one row where none does.
+func TestWorkerListOfTwoOfTheSameSecond(t *testing.T) {
+	t.Parallel()
+	r := newWorkerRig(t, "herdr")
+	panes := filepath.Join(r.repo, ".git", "jaira", "panes")
+	if err := os.MkdirAll(panes, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"1", "2"} {
+		if err := os.Mkdir(filepath.Join(r.state, "a"+n), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		r.set(t, "a"+n+"/label", r.handle+"/worker")
+		if err := os.WriteFile(filepath.Join(panes, "p"+n), []byte("pane=p"+n+"\nticket="+r.handle+"\nlane=worker\nsince=1000\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct{ runs, want, state string }{
+		{"1", "p1", "idle"},
+		{"2", "p2", "idle"},
+		{"", "p1", "gone"},
+	} {
+		for _, n := range []string{"1", "2"} {
+			if n == c.runs {
+				r.set(t, "a"+n+"/state", "idle")
+			} else if err := os.RemoveAll(filepath.Join(r.state, "a"+n, "state")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := r.ls(t); len(got) != 1 || got[0].Worker != c.want || got[0].State != c.state {
+			t.Errorf("running %q: %+v, want only %s, %s", c.runs, got, c.want, c.state)
+		}
+		if got := r.ls(t, "--all"); len(got) != 2 {
+			t.Errorf("running %q, --all: %+v, want both", c.runs, got)
+		}
+	}
+}
+
 // What jaira did not start it neither lists nor stops, a pane whose id was
 // handed out again included.
 func TestWorkerStopsOnlyWhatJairaStarted(t *testing.T) {
@@ -521,6 +561,7 @@ func TestWorkerNeverGuessesWhichOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.set(t, "a1/agent", "-")
+	h.age(t, "p1")
 	h.must(t, "worker", "start", h.handle, "--no-parent")
 	h.must(t, "worker", "stop", h.handle)
 	if h.read("a1/state") == "" || h.read("a2/state") != "" {
@@ -530,6 +571,51 @@ func TestWorkerNeverGuessesWhichOne(t *testing.T) {
 	if h.read("a1/state") != "" {
 		t.Error("the tab whose claude had ended is still open")
 	}
+}
+
+// age makes the agent in pane one that was started long ago.
+func (r *workerRig) age(t *testing.T, pane string) {
+	t.Helper()
+	rec := filepath.Join(r.repo, ".git", "jaira", "panes", pane)
+	b, err := os.ReadFile(rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(rec, regexp.MustCompile(`since=\d+`).ReplaceAll(b, []byte("since=1000")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A claude that is slower than spawn.sh waits still comes up in its tab, and a second
+// one would write into the same worktree.
+func TestWorkerLateClaudeCountsAsRunning(t *testing.T) {
+	t.Parallel()
+	r := newWorkerRig(t, "herdr")
+	r.env = append(r.env, "JAIRA_SPAWN_PAUSE=0")
+	stub := strings.ReplaceAll(herdrWorkerStub, `\"agent\":\"claude\"`, `\"agent\":\"$(cat "$s/agent" 2>/dev/null || echo claude)\"`)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(r.state), "bin", "herdr"), []byte(stub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r.set(t, "agent", "-")
+	if _, errOut, code := r.run("worker", "start", r.handle, "--parent", "ticket"); code != 1 || !strings.Contains(errOut, "did not come up") {
+		t.Fatalf("a claude that does not come up: exit %d\n%s", code, errOut)
+	}
+	if got := r.ls(t); len(got) != 1 || got[0].State != "starting" {
+		t.Errorf("listed %+v, want one starting", got)
+	}
+	if _, errOut, code := r.run("worker", "start", r.handle, "--parent", "ticket"); code != 3 || !strings.Contains(errOut, "runs already") || r.read("a2/label") != "" {
+		t.Errorf("a second start: exit %d, want 3 and no second tab\n%s", code, errOut)
+	}
+	// Not for ever: one that never came leaves the ticket free again.
+	r.age(t, "p1")
+	if got := r.ls(t); len(got) != 1 || got[0].State != "gone" {
+		t.Errorf("listed %+v, want it gone", got)
+	}
+	if err := os.Remove(filepath.Join(r.state, "agent")); err != nil {
+		t.Fatal(err)
+	}
+	r.must(t, "worker", "stop", r.handle)
+	r.must(t, "worker", "start", r.handle, "--parent", "ticket")
 }
 
 // A repository may lie in a folder whose name is a pattern.

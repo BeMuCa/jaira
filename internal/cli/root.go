@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 
@@ -281,6 +282,7 @@ Exit codes:
 		newPeopleCmd(),
 		newInboxCmd(),
 		newMsgCmd(),
+		newMessagesCmd(),
 		newHandoverCmd(),
 		newTakeCmd(),
 		newShareCmd(),
@@ -317,10 +319,17 @@ func openStore() (*ticket.Store, error) {
 	// Every mutation through this store records who made it. Set here rather
 	// than per command, because "who is writing" is a property of the process,
 	// and a command that forgot to set it would silently write anonymously.
-	s.Actor = identity()
+	me := coreidentity.Aliases(g.dir)
+	s.Actor = me[0]
+	// In the board's own directory that is also who the refs are read for.
+	// Elsewhere, in another worktree or a repository inside this one, git may
+	// know the user under another name.
+	if dir, err := filepath.Abs(g.dir); err != nil || dir != s.Root {
+		me = coreidentity.Aliases(s.Root)
+	}
 	// Every write through this store is also queued for the ticket's own ref,
 	// so a ticket reaches whoever it was assigned to without a shared branch.
-	attachRefs(s)
+	attachRefs(s, me)
 	bindDriverIfShared(s)
 	nudgeIfStale(s, g.jsonOut)
 	nudgeSkillsIfStale()

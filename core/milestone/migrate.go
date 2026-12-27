@@ -68,6 +68,12 @@ type oldRefHistory interface {
 	OldRefHad(name string, content []byte) bool
 }
 
+// refFile is what Migrate asks a Recorder that knows refs: the file the ref of
+// the milestone with this ID carries, if there is one.
+type refFile interface {
+	MilestoneOnRef(id string) (file string, content []byte, ok bool)
+}
+
 // StaleOld reports whether an old <name>.md holds a state the old name ref
 // already carried. That is a copy a clone never updated, not an edit made
 // here: it adopts nothing, and what the ref carries since the move is adopted
@@ -138,6 +144,9 @@ func Migrate(root string, rec Recorder) (Result, error) {
 		}
 		return res, err
 	}
+	if err := ticket.InBoard(root, Dir(root)); err != nil {
+		return res, err
+	}
 	var recErr *RecordError
 	tip := func(name string) string {
 		if r, ok := rec.(oldRefTip); ok {
@@ -167,6 +176,15 @@ func Migrate(root string, rec Recorder) (Result, error) {
 		}
 		target := base + "-" + id + ".md"
 		targetPath := filepath.Join(Dir(root), target)
+		// Moved on its ref already, and not here: the ref's file comes first and
+		// this one is its older side. Moved over it, it would pass for the newer.
+		if r, ok := rec.(refFile); ok && idFilePath(root, id, "") == "" {
+			if file, onRef, ok := r.MilestoneOnRef(id); ok {
+				if err := WriteFile(root, file, onRef); err != nil {
+					return res, err
+				}
+			}
+		}
 		// The ID file is found by its ID: it may have been renamed since, and
 		// then the old file is still its older side, never a second milestone.
 		if tInfo, err := os.Stat(idFilePath(root, id, targetPath)); err == nil {
@@ -197,7 +215,7 @@ func Migrate(root string, rec Recorder) (Result, error) {
 			continue
 		}
 		migrated := MigrateContent(content)
-		if err := ticket.WriteAtomic(targetPath, migrated); err != nil {
+		if err := WriteFile(root, target, migrated); err != nil {
 			return res, err
 		}
 		_ = SaveBase(root, id, Base{Content: string(migrated), OldSHA: tip(base)})
@@ -271,7 +289,7 @@ func AdoptOld(root string, rec Recorder, id, name string, old []byte, tip string
 		_ = SaveBase(root, id, Base{Content: string(migrated), OldSHA: tip})
 		return false, conflicts, nil
 	}
-	if err := ticket.WriteAtomic(path, merged); err != nil {
+	if err := WriteFile(root, filepath.Base(path), merged); err != nil {
 		// Not written, so not merged: the base stays and the next run tries
 		// again.
 		return false, conflicts, err

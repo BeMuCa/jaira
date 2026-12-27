@@ -3,6 +3,7 @@ package inbox
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -29,6 +30,7 @@ func keysOf(t *testing.T, dir string) []string {
 }
 
 func TestRecordThenLoadKeepsTheEntry(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if _, err := Record(dir, entry("assigned:AAAAAA:1", "AAAAAA")); err != nil {
 		t.Fatal(err)
@@ -39,6 +41,7 @@ func TestRecordThenLoadKeepsTheEntry(t *testing.T) {
 }
 
 func TestLoadOfAMissingInboxIsEmpty(t *testing.T) {
+	t.Parallel()
 	if got := keysOf(t, filepath.Join(t.TempDir(), "never")); len(got) != 0 {
 		t.Errorf("keys %v in an inbox never written, want none", got)
 	}
@@ -46,6 +49,7 @@ func TestLoadOfAMissingInboxIsEmpty(t *testing.T) {
 
 // The same key recorded twice (two fetches see the same change) is one entry.
 func TestRecordDoesNotDuplicateAKey(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	for i := 0; i < 2; i++ {
 		if _, err := Record(dir, entry("assigned:AAAAAA:1", "AAAAAA")); err != nil {
@@ -60,6 +64,7 @@ func TestRecordDoesNotDuplicateAKey(t *testing.T) {
 // An acked entry must not come back when another worktree fetches the same
 // ref again with an older seen-state.
 func TestAnAckedKeyDoesNotComeBack(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if _, err := Record(dir, entry("assigned:AAAAAA:1", "AAAAAA")); err != nil {
 		t.Fatal(err)
@@ -76,6 +81,7 @@ func TestAnAckedKeyDoesNotComeBack(t *testing.T) {
 }
 
 func TestAckTicketAcksOnlyThatTicket(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if _, err := Record(dir, entry("a", "AAAAAA"), entry("b", "BBBBBB")); err != nil {
 		t.Fatal(err)
@@ -89,6 +95,7 @@ func TestAckTicketAcksOnlyThatTicket(t *testing.T) {
 }
 
 func TestAckOfAllKeysEmptiesTheInbox(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if _, err := Record(dir, entry("a", "AAAAAA"), entry("b", "BBBBBB")); err != nil {
 		t.Fatal(err)
@@ -104,6 +111,7 @@ func TestAckOfAllKeysEmptiesTheInbox(t *testing.T) {
 // Two processes recording at once must not lose each other's entries: each
 // Record is a read-modify-write under the lock.
 func TestConcurrentRecordLosesNothing(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	const writers, each = 3, 5
 	var wg sync.WaitGroup
@@ -133,6 +141,7 @@ func TestConcurrentRecordLosesNothing(t *testing.T) {
 // An ack older than thirty days no longer needs to block a re-record, so the
 // acked list is pruned on the next write.
 func TestAckedKeysOlderThanThirtyDaysArePruned(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	old := time.Now().Add(-31 * 24 * time.Hour)
 	raw, _ := json.Marshal(State{Acked: map[string]time.Time{"stale": old, "fresh": time.Now()}})
@@ -179,6 +188,7 @@ func TestCleanStripsControlsAndANSI(t *testing.T) {
 // with nothing new still writes the file: its Seen is the baseline the next
 // worktree reads, and a ref the fetch no longer listed leaves it.
 func TestRecordFetchWritesEntriesAndSeenTogether(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	added, err := RecordFetch(dir, map[string]string{"AAAAAA": "sha1"}, entry("a", "AAAAAA"))
 	if err != nil {
@@ -210,6 +220,7 @@ func TestRecordFetchWritesEntriesAndSeenTogether(t *testing.T) {
 
 // An inbox that holds only acks has not been fetched, and NoteSeen keeps it so.
 func TestNoteSeenOnAnAckOnlyInboxKeepsSeenNil(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := Ack(dir, "some-key"); err != nil {
 		t.Fatal(err)
@@ -229,6 +240,7 @@ func TestNoteSeenOnAnAckOnlyInboxKeepsSeenNil(t *testing.T) {
 // A garbage inbox.json is moved to inbox.json.corrupt, replacing an older one,
 // and Load reads it as an empty inbox instead of failing.
 func TestALoadOfAnUnreadableInboxMovesItAsideAndReplacesAnOlderOne(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, FileName)
 	if err := os.WriteFile(path+".corrupt", []byte("older"), 0o644); err != nil {
@@ -256,6 +268,7 @@ func TestALoadOfAnUnreadableInboxMovesItAsideAndReplacesAnOlderOne(t *testing.T)
 // Opening a ticket acks its assignments and takeovers, but a message about the
 // ticket waits until it is acked in the inbox list.
 func TestAckTicketAssignmentsLeavesMessagesAboutTheTicket(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	msg := Entry{Key: "msg:about-a", Kind: Message, ID: "AAAAAA", From: "alex", At: time.Now(), Text: "look"}
 	if _, err := Record(dir, entry("assigned:a", "AAAAAA"), msg); err != nil {
@@ -272,6 +285,7 @@ func TestAckTicketAssignmentsLeavesMessagesAboutTheTicket(t *testing.T) {
 // Only assignments and takeovers are acked: a give-back, a comment on a pull
 // request and a message about the ticket all stay until they are read.
 func TestAckTicketAssignmentsAcksOnlyAssignedAndTaken(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	about := func(key string, kind Kind) Entry {
 		return Entry{Key: key, Kind: kind, ID: "AAAAAA", From: "alex", At: time.Now()}
@@ -304,6 +318,7 @@ func TestAckTicketAssignmentsAcksOnlyAssignedAndTaken(t *testing.T) {
 // A derived kind's acked key stays for good: it is what keeps a still-true
 // question or pull-request-ready hidden, so pruneAfter must not drop it.
 func TestAckedDerivedKeysAreNotPruned(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	old := time.Now().Add(-31 * 24 * time.Hour)
 	raw, _ := json.Marshal(State{Acked: map[string]time.Time{"pr_ready:AAAAAA": old}})
@@ -333,5 +348,107 @@ func TestEveryKindHasAMarkerAndABlock(t *testing.T) {
 		if YourMove(k) != yours[k] {
 			t.Errorf("YourMove(%s) = %v, want %v", k, YourMove(k), yours[k])
 		}
+	}
+}
+
+// Two processes at once, a fetch recording and a board marking: neither loses
+// what the other wrote.
+func TestMarkReadBesideARecordLosesNothing(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	const n = 20
+	var first []Entry
+	for i := range n {
+		first = append(first, entry(fmt.Sprintf("old%d", i), "AAAAAA"))
+	}
+	if _, err := Record(dir, first...); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			if err := MarkRead(dir, first[i]); err != nil {
+				t.Error(err)
+			}
+		}()
+		go func() {
+			defer wg.Done()
+			if _, err := Record(dir, entry(fmt.Sprintf("new%d", i), "BBBBBB")); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+	st, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Entries) != 2*n || len(st.Read) != n {
+		t.Errorf("%d entries and %d read keys, want %d and %d", len(st.Entries), len(st.Read), 2*n, n)
+	}
+}
+
+// A read mark goes when its entry does. A derived entry is not in the file, so
+// its mark stays, however old, until it is acked or found gone (ForgetRead); one
+// set again since is left.
+func TestReadMarksGoWithTheirEntry(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	old := time.Now().Add(-10 * pruneAfter)
+	a, b := entry("a", "AAAAAA"), entry("b", "BBBBBB")
+	derived := func(key string) Entry { return Entry{Key: key, At: old} }
+	if _, err := Record(dir, a, b); err != nil {
+		t.Fatal(err)
+	}
+	want := func(when string, keys ...string) {
+		t.Helper()
+		st, err := Load(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.Sorted(maps.Keys(st.Read)); !slices.Equal(got, keys) {
+			t.Errorf("%s: read marks %v, want %v", when, got, keys)
+		}
+	}
+	if err := MarkRead(dir, a, b, derived("gone"), derived("pr_ready:AAAAAA"), derived("question:AAAAAA:1"), derived("question:AAAAAA:2")); err != nil {
+		t.Fatal(err)
+	}
+	want("marked", "a", "b", "pr_ready:AAAAAA", "question:AAAAAA:1", "question:AAAAAA:2")
+	if err := Ack(dir, "a", "pr_ready:AAAAAA"); err != nil {
+		t.Fatal(err)
+	}
+	want("two acked", "b", "question:AAAAAA:1", "question:AAAAAA:2")
+	if err := ForgetRead(dir, map[string]time.Time{"question:AAAAAA:1": old, "question:AAAAAA:2": old.Add(-time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	want("one gone, one marked again", "b", "question:AAAAAA:2")
+}
+
+// Every kind is in one section, the sections that ask something of the reader
+// come first, and a kind this version does not know comes last.
+func TestEveryKindHasOneSection(t *testing.T) {
+	all := []Kind{Assigned, Taken, Message, Question, RejectRequest, Acceptance, PRReady, MilestoneDone, GaveBack,
+		Rejected, NewMilestone, NewEpic, Roadmap, PRComment, PRMerged, PRClosed, PRAssigned, PRReview}
+	in := map[Kind]int{}
+	fyi := false
+	for _, s := range sections {
+		for _, k := range s.kinds {
+			in[k]++
+			if !YourMove(k) {
+				fyi = true
+			} else if fyi {
+				t.Errorf("%s asks something and is listed under %s, below what does not", k, s.title)
+			}
+		}
+	}
+	for _, k := range all {
+		if in[k] != 1 {
+			t.Errorf("%s is in %d sections, want 1", k, in[k])
+		}
+	}
+	if order, title := Section("from_a_newer_jaira"); order != len(sections) || title != "OTHER" {
+		t.Errorf("an unknown kind is under %q at %d, want OTHER at the end", title, order)
 	}
 }

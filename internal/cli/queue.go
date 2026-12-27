@@ -20,6 +20,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/queue"
 	"github.com/BeMuCa/jaira/core/settings"
@@ -305,7 +306,7 @@ func queueTicket() string {
 	if err != nil {
 		return ""
 	}
-	id, _ := branchTicket(s)
+	id, _ := gitrepo.BranchTicket(s)
 	if id == "" {
 		return ""
 	}

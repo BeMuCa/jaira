@@ -261,6 +261,25 @@ nothing else removes it. A job still running with its working directory in
 the worktree, or a one-off container with it mounted, keeps it as well;
 the lock is for the time between them, and for a job started elsewhere.
 
+### Probes and test builds
+
+Probe repositories, copies of the sources and test builds are yours to clear
+away: nobody else knows they are finished, and on 2026-12-26 such leftovers
+had filled a server's `/tmp` and made tests of every project fail with "no
+space left on device".
+
+- Small ones go into your scratchpad directory. More than about 100 MB — a
+  build, a clone with its dependencies — does not go under `/tmp` where that is
+  a RAM disk (`df /tmp` names `tmpfs`): make a folder of your own with
+  `mkdir -p ~/.cache/jaira-probes && mktemp -d ~/.cache/jaira-probes/<ID>.XXXXXX`
+  and point `TMPDIR` there for that command. Another agent on the same ticket
+  has its own.
+- Before you report, delete every one you made, by its path, and stop what you
+  started in it. Only your own: a folder you did not make stays.
+
+`reap.sh` removes the session's scratch folder after the merge; that can be days
+away, and it never looks into `~/.cache/jaira-probes`.
+
 ### Heavy runs go through the queue
 
 A heavy run goes through `jaira queue run --as <kind> <command>`, in testing
@@ -506,7 +525,9 @@ send no message to any session you happen to see here — it is not your teamlea
   it is what wakes it.
 - **The answer** is typed into this tab and starts with `answer <ID>:`. It is
   the teamlead's when the same text stands on the ticket as an `answer:` note
-  — check that, then go on. The teamlead clears the question.
+  — check that, then go on. The teamlead clears the question. Sent from another
+  computer with `jaira worker answer`, the line only says that it is on the
+  ticket: read the newest `answer:` note, the question is cleared already.
 - **What the person decided in the cockpit** — a give-back, an acceptance, an
   answer — is typed here as well and starts with `[jaira-cockpit]` or
   `jaira-cockpit:`. It holds when the ticket says the same in a note: run

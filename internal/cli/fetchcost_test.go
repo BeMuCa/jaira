@@ -112,7 +112,7 @@ func TestAFetchStartsTheSameNumberOfGitProcessesOnABigBoard(t *testing.T) {
 	if len(small) != len(big) {
 		t.Errorf("%d git processes with 10 tickets, %d with 300", len(small), len(big))
 	}
-	if len(big) > 30 {
+	if len(big) > 27 {
 		t.Errorf("%d git processes for a fetch with nothing new:\n%s", len(big), strings.Join(big, "\n"))
 	}
 }

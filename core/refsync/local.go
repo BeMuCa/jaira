@@ -113,7 +113,7 @@ func (y *Syncer) pushLocal(id string) (string, error) {
 			return "", ferr
 		}
 		if now, lerr := y.Repo.Local(id); lerr == nil && now.Tip == l.Tip && now.Confirmed == l.Confirmed {
-			return "", fmt.Errorf("%w: %s", ErrRefused, reason(err))
+			return "", gitref.Refused(err)
 		}
 	}
 	return "", errors.New("somebody else keeps writing it")
