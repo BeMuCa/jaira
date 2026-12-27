@@ -125,10 +125,17 @@ func (w *webSource) FileAway(board string, ids []string) (*web.LaneFiled, error)
 	}
 	// What the sweep took up it files or names itself.
 	swept := map[string]bool{}
+	var behind []string
 	res, err := edit.LogbookLane(w.s, lanes, coreidentity.LogbookFolder(w.s.Actor, time.Now()), func(t *ticket.Ticket) bool {
 		ok := lane.BoardOf(t) == board && slices.Contains(asked, t.ID)
 		if ok {
 			swept[t.ID] = true
+		}
+		// The store refuses a file older than its ref in the command's words;
+		// its own panel files such a ticket.
+		if ok && t.BehindRef {
+			behind = append(behind, ticket.Handle(t.ID)+": its file here is older than its ref; open it and press File away")
+			return false
 		}
 		return ok
 	})
@@ -136,6 +143,7 @@ func (w *webSource) FileAway(board string, ids []string) (*web.LaneFiled, error)
 		return nil, webErr(err)
 	}
 	ans := &web.LaneFiled{Lane: res.Lane, Filed: []web.FiledTicket{}, Kept: append([]string{}, res.Kept...)}
+	ans.Kept = append(ans.Kept, behind...)
 	if res.Left != nil {
 		ans.Kept = append(ans.Kept, res.Left.Problems...)
 	}

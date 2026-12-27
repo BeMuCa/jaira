@@ -473,24 +473,14 @@ func TestWebRefusalsNameThePage(t *testing.T) {
 	if !strings.HasSuffix(verdict[0].Message, "press Move anyway") {
 		t.Error(verdict[0].Message)
 	}
-	// A ticket with no current file cannot be ticked on the page.
-	onRef := pageWords(gated("in-progress", "done", ticket.Ticket{PlanItems: open}, gate.Request{}, ""), lanes, &ticket.Ticket{ID: tk.ID, Status: "in-progress"}, pageAt{onRef: true})
-	if !slices.ContainsFunc(onRef, func(v gate.Violation) bool {
-		return strings.Contains(v.Message, "'jaira pull DF0YD6', then 'jaira dod DF0YD6 1 --done --plan'")
-	}) {
-		t.Errorf("%v", onRef)
-	}
 	// Without a remote there is nothing to push.
 	local := pageWords(gated("in-progress", "done", ticket.Ticket{}, gate.Request{}, ""), lanes, tk, pageAt{noRemote: true})
 	if msg := codeSays(local, gate.CodeNeedsCommits); strings.Contains(msg, "push") || !strings.Contains(msg, "merge feat/x into the served checkout, or check it out in a worktree of the ticket") {
 		t.Error(msg)
 	}
-	// A ticket on its ref has a read-only panel: no checklist is added there.
+	// 'jaira set' records no commit on a ticket with no current file.
 	bare := pageWords(gated("in-progress", "done", ticket.Ticket{}, gate.Request{}, ""), lanes, tk, pageAt{onRef: true})
-	if msg := codeSays(bare, gate.CodeNeedsSignal); strings.Contains(msg, "panel") || !strings.Contains(msg, "Add one to the body") || !strings.Contains(msg, "'jaira pull DF0YD6', then 'jaira dod DF0YD6 --add") {
-		t.Error(msg)
-	}
-	if msg := codeSays(bare, gate.CodeNeedsCommits); !strings.Contains(msg, "'jaira pull DF0YD6', then 'jaira set DF0YD6 commits=") {
+	if msg := codeSays(bare, gate.CodeNeedsCommits); strings.Contains(msg, "jaira") || !strings.Contains(msg, "then press again") {
 		t.Error(msg)
 	}
 	// A hunt owed elsewhere than the served checkout says where.

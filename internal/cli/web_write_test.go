@@ -1002,8 +1002,8 @@ func denyPushes(t *testing.T, clone string) (allow func()) {
 	}
 }
 
-// The assignee is the one field the page writes on a ticket that is only on its
-// ref, and it comes out there as in a file: the same input, the same name.
+// The assignee written on a ticket that is only on its ref comes out there as
+// in a file: the same input, the same name.
 func TestWebSetsTheAssigneeInAFileAndOnARef(t *testing.T) {
 	ada, grace := twoBoards(t)
 	jsonOf(t, ada, "people", "alias", "Grace Hopper", "grace")
@@ -1042,10 +1042,6 @@ func TestWebSetsTheAssigneeInAFileAndOnARef(t *testing.T) {
 	for _, id := range []string{onRef, pulled} {
 		b.want(400, "PATCH", "/"+id, `{"assignee":"a\u0000b"}`)
 	}
-	// Nothing but the assignee, alone, reaches a ticket on its ref.
-	b.want(409, "PATCH", "/"+onRef, `{"assignee":"ada","goal":"x"}`)
-	b.want(409, "PATCH", "/"+onRef, `{"goal":"x"}`)
-	b.want(409, "PATCH", "/"+onRef, `{"assignee":"ada","body":"x"}`)
 	b.want(404, "PATCH", "/ZZZZZZ", `{"assignee":"ada"}`)
 	if now := ticketFiles(t, ada); !slices.Equal(now, files) {
 		t.Errorf("files %v; a ticket on its ref gets none by being assigned", now)

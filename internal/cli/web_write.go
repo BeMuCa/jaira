@@ -126,6 +126,9 @@ func (w *webSource) PatchTicket(id string, p web.TicketPatch) (web.Written, erro
 func (w *webSource) SetAssignee(id, assignee, was string) error {
 	defer w.begin()()
 	_, _, err := edit.Assign(w.s, w.y, coreidentity.People(w.root), id, assignee, &was, "")
+	if t, lerr := w.s.Load(id); lerr == nil && err != nil {
+		err = pageErr(t, err)
+	}
 	return w.saved(webErr(err))
 }
 

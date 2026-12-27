@@ -529,7 +529,6 @@ func TestWebNotQueuedAdviceOverAWaitingEntry(t *testing.T) {
 				ada, grace := twoBoards(t)
 				b := hubOver(t, ada)
 				id := b.create("One")
-				h := ticket.Handle(id)
 				if state != "nothing" {
 					waitsAs(t, b, grace, id, state)
 				}
@@ -559,7 +558,6 @@ func TestWebNotQueuedAdviceOverAWaitingEntry(t *testing.T) {
 					want = "one more"
 				} else {
 					b.want(200, "POST", "/"+id+"/restore", "")
-					say(t, ada, "pull", h)
 					ans = b.want(200, "POST", "/"+id+"/reject", `{"why":"superseded by events"}`)
 					// Still held: the held line's own steps lead on.
 					if said := fmt.Sprint(ans["push_error"]); state == "held" {

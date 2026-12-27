@@ -6,8 +6,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -432,4 +434,129 @@ func TestWebRestoreAfterArchive(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Whatever state a ticket is in, no answer to a write of the page sends the
+// person to 'jaira pull'.
+func TestWebNoAnswerNamesJairaPull(t *testing.T) {
+	writes := [][3]string{
+		{"PATCH", "", `{"goal":"x"}`},
+		{"PATCH", "", `{"assignee":"ada"}`},
+		{"PATCH", "/dod/1", `{"state":"todo"}`},
+		{"POST", "/dod", `{"items":["x"]}`},
+		{"POST", "/tags", `{"add":["x"]}`},
+		{"POST", "/notes", `{"text":"x"}`},
+		{"POST", "/claim", ``},
+		{"POST", "/release", ``},
+		{"POST", "/move", `{"to":"blocked","reason":"x"}`},
+		{"POST", "/reject", `{"why":"x"}`},
+		{"POST", "/archive", ``},
+		{"POST", "/logbook", ``},
+		{"POST", "/restore", ``},
+		{"DELETE", "", `{"confirm":"HANDLE"}`},
+		{"LANE", "", ``},
+	}
+	remote := func(d *decidable, url string) { gitRun(d.t, d.ada, "remote", "set-url", "origin", url) }
+	states := map[string]func(t *testing.T) *decidable{
+		"on a ref": func(t *testing.T) *decidable { return newDecidable(t, "ref", "done", "ada", true) },
+		"behind":   func(t *testing.T) *decidable { return newDecidable(t, "behind", "done", "ada", true) },
+		"left behind": func(t *testing.T) *decidable {
+			d := newDecidable(t, "file", "done", "ada", true)
+			path := filepath.Join(d.ada, ".jaira", "tickets", ticket.Filename(d.id, "Decide me"))
+			old, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out, err := runCLI(t, d.ada, "archive", d.id); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			old = regexp.MustCompile(`(?m)^updated-at: .*$`).ReplaceAll(old, []byte("updated-at: 2026-09-10T08:00:00Z"))
+			if err := os.WriteFile(path, old, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			return d
+		},
+		"queued and overtaken": func(t *testing.T) *decidable {
+			d := newDecidable(t, "file", "done", "ada", true)
+			remote(d, d.bare+"-gone")
+			d.b.want(200, "POST", "/"+d.id+"/notes", `{"text":"queued here"}`)
+			remote(d, d.bare)
+			time.Sleep(1100 * time.Millisecond)
+			t.Setenv("JAIRA_USER", "grace")
+			for _, args := range [][]string{{"pull", d.id, "--steal"}, {"note", d.id, "theirs"}} {
+				if out, err := runAndSend(t, d.grace, args...); err != nil {
+					t.Fatalf("%v: %v\n%s", args, err, out)
+				}
+			}
+			t.Setenv("JAIRA_USER", "")
+			ref := gitref.RefName(d.id)
+			gitRun(t, d.ada, "fetch", "--quiet", "origin", "+"+ref+":"+ref)
+			return d
+		},
+		"lost the race": func(t *testing.T) *decidable {
+			return lostRace(t)
+		},
+		"rejected": func(t *testing.T) *decidable {
+			d := newDecidable(t, "ref", "done", "ada", true)
+			if out, err := runAndSend(t, d.grace, "reject", d.id, "--why", "no", "--force"); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			if out, err := runCLI(t, d.ada, "fetch"); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			return d
+		},
+		"not queued": func(t *testing.T) *decidable {
+			d := newDecidable(t, "file", "done", "ada", true)
+			denyQueue(t, d.ada, "")
+			return d
+		},
+	}
+	for name, make := range states {
+		for _, w := range writes {
+			t.Run(name+"/"+w[0]+w[1]+w[2], func(t *testing.T) {
+				d := make(t)
+				method, path, body := w[0], d.b.base+"/"+d.id+w[1], strings.Replace(w[2], "HANDLE", d.h, 1)
+				if method == "LANE" {
+					method, path, body = "POST", strings.TrimSuffix(d.b.base, "/tickets")+"/logbook", `{"board":"","ids":[`+quote(d.id)+`]}`
+				} else if code, shown := d.b.call("GET", "/"+d.id, ``); code == 200 && w[1] != "/dod" && w[1] != "/tags" {
+					v := `"version":` + quote(shown["version"].(string))
+					switch {
+					case body == "":
+						if w[1] == "/archive" || w[1] == "/logbook" {
+							body = `{` + v + `}`
+						}
+					case w[1] != "/notes":
+						body = strings.TrimSuffix(body, "}") + `,` + v + `}`
+					}
+				}
+				got := webDo(t, d.b.h, method, path, body)
+				if said := got.Body.String(); strings.Contains(said, "jaira pull") {
+					t.Errorf("%d %s", got.Code, said)
+				}
+			})
+		}
+	}
+}
+
+// lostRace is a ticket whose file here holds a write the remote refused,
+// because a teammate had written the ticket.
+func lostRace(t *testing.T) *decidable {
+	t.Helper()
+	d := newDecidable(t, "file", "done", "ada", true)
+	gitRun(t, d.ada, "remote", "set-url", "origin", d.bare+"-gone")
+	d.b.want(200, "POST", "/"+d.id+"/notes", `{"text":"queued here"}`)
+	gitRun(t, d.ada, "remote", "set-url", "origin", d.bare)
+	time.Sleep(1100 * time.Millisecond)
+	t.Setenv("JAIRA_USER", "grace")
+	for _, args := range [][]string{{"pull", d.id, "--steal"}, {"set", d.id, "goal=theirs"}} {
+		if out, err := runAndSend(t, d.grace, args...); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+	t.Setenv("JAIRA_USER", "")
+	if out, err := runCLI(t, d.ada, "fetch"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	return d
 }

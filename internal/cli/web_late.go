@@ -69,12 +69,12 @@ func (r *lateRecorder) Record(id string, content []byte) error {
 
 func (r *lateRecorder) RecordFiled(id string, content []byte) error {
 	return r.keep(id, r.Syncer.RecordFiled(id, content),
-		"%[1]s is filed away here but that could not be queued for the remote: %[2]v. Fix that, restore the ticket, run 'jaira pull %[1]s', then file it away or reject it again.")
+		"%[1]s is filed away here but that could not be queued for the remote: %[2]v. Fix that, press Restore, then file it away or reject it again.")
 }
 
 func (r *lateRecorder) RecordDelete(id string) error {
 	return r.keep(id, r.Syncer.RecordDelete(id),
-		"%[1]s is deleted here but that could not be queued for the remote: %[2]v. Fix that, then run 'jaira pull %[1]s' and delete it again.")
+		"%[1]s is deleted here but that could not be queued for the remote: %[2]v. Fix that, then delete it again; it is still on its ref.")
 }
 
 // keep holds the last outcome per ticket: a later write of it that is queued
