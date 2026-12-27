@@ -17,7 +17,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T11:07:48Z
+updated-at: 2026-12-27T22:51:20Z
+updated-by: Berk
 ---
 
 # Die Abschnitte der Notifications sind zugeklappt und zeigen dann nur das Neue
