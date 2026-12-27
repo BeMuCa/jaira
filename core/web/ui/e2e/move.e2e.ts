@@ -5872,6 +5872,135 @@ test('the assignee of a ticket on its ref is changed without a pull, and from ou
   assert.equal(await side.getByRole('button', { name: 'Unlock with Face ID to change it' }).count(), 0);
 });
 
+// A phone with a storage of its own, on the board at address.
+async function phone(t: TestContext, address: string, init?: () => void) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  t.after(() => context.close());
+  const p = await context.newPage();
+  p.setDefaultTimeout(8000);
+  p.on('pageerror', (e) => errors.push(e.message));
+  if (init) await p.addInitScript(init);
+  await p.goto(address);
+  await p.locator('section.lane').first().waitFor();
+  return p;
+}
+const views = (p: Page) => p.getByRole('group', { name: 'Show lanes as' });
+const view = (p: Page, name: 'Swipe' | 'List') => views(p).getByRole('button', { name, exact: true });
+const isPressed = (p: Page, name: 'Swipe' | 'List') => views(p).getByRole('button', { name, exact: true, pressed: true }).waitFor();
+const fold = (p: Page, id: string) => p.locator(`section[data-lane="${id}"] h2 button`);
+const isOpen = (p: Page, id: string, open: boolean) => p.locator(`section[data-lane="${id}"] h2 button[aria-expanded="${open}"]`).waitFor();
+const listed = (p: Page) => p.locator('section.lane').evaluateAll((s) => s.map((e) => e.getAttribute('data-lane')));
+const map = (p: Page) => p.getByRole('group', { name: 'Pipeline, one mark per ticket' });
+
+test('at phone width the lanes list below each other, unfold, and are kept over a reload', async (t) => {
+  await home();
+  const board = await freshRepo(t, 'listed');
+  const add = (title: string, lane: string) => {
+    const { id } = JSON.parse(board.at(bin, 'create', title, '--goal', 'g', '--context', 'c', '--dod', 'd', '--assignee', 'e2e', '--json'));
+    if (lane !== 'backlog') board.at(bin, 'move', id, '--to', lane, '--force');
+    return id as string;
+  };
+  const backlog = add('alpha waiting', 'backlog');
+  const todo = add('alpha ready', 'todo');
+  add('delta finished', 'done');
+  const address = `${url}#/${board.key}/board`;
+  const p = await phone(t, address);
+  const cardOn = (id: string) => p.locator(`li[data-card="${id}"]:not([inert])`);
+
+  await isPressed(p, 'Swipe');
+  await map(p).waitFor();
+  await view(p, 'List').click();
+  await isPressed(p, 'List');
+  assert.deepEqual(await listed(p), ['backlog', 'todo', 'done']);
+  assert.equal(await p.locator('h2 button[aria-expanded="false"]').count(), 3);
+  assert.equal(await p.locator('li[data-card]').count(), 0);
+  assert.equal(await map(p).count(), 0);
+  assert.equal(await p.locator('section[data-lane="todo"]').getByRole('button', { name: /^Todo 1$/i }).count(), 1);
+  await p.locator('section[data-lane="done"]').getByRole('button', { name: 'File away' }).waitFor();
+
+  await fold(p, 'todo').focus();
+  await p.keyboard.press('Enter');
+  await isOpen(p, 'todo', true);
+  await cardOn(todo).waitFor();
+
+  await p.reload();
+  await isPressed(p, 'List');
+  await isOpen(p, 'todo', true);
+  await isOpen(p, 'done', false);
+
+  // A filter unfolds every match; what is folded under it is not kept.
+  const filter = p.getByLabel('Filter tickets');
+  await filter.fill('alpha');
+  await isOpen(p, 'backlog', true);
+  await isOpen(p, 'todo', true);
+  await fold(p, 'todo').click();
+  await isOpen(p, 'todo', false);
+  await filter.fill('');
+  await isOpen(p, 'done', false);
+  await isOpen(p, 'backlog', false);
+  await isOpen(p, 'todo', true);
+  await filter.blur();
+
+  // The keys pass the folded lane above.
+  await p.keyboard.press('j');
+  await p.locator(`li[data-card="${todo}"] button.title:focus`).waitFor();
+  await p.keyboard.press('m');
+  const moving = p.getByRole('dialog', { name: 'Move to lane' });
+  await moving.getByRole('heading', { name: /alpha ready/ }).waitFor();
+  await p.keyboard.press('Escape');
+  await moving.waitFor({ state: 'detached' });
+  await fold(p, 'todo').click();
+  await cardOn(todo).waitFor({ state: 'detached' });
+  await p.keyboard.press('m');
+  await p.keyboard.press('j');
+  await p.waitForTimeout(300);
+  assert.equal(await moving.count(), 0, 'm took a card of a folded lane');
+  assert.equal(await cardOn(backlog).count(), 0);
+
+  const wide = () => p.evaluate(() => [...document.querySelectorAll('.board, html')].some((e) => e.scrollWidth > e.clientWidth));
+  assert.equal(await wide(), false, 'the list scrolls sideways');
+
+  await p.setViewportSize({ width: 1200, height: 844 });
+  await map(p).waitFor();
+  assert.equal(await views(p).count(), 0);
+  assert.ok((await listed(p)).length > 3);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await isPressed(p, 'List');
+
+  await p.evaluate(() => {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('jaira.board.')) localStorage.setItem(k, '{broken');
+  });
+  await p.reload();
+  await isPressed(p, 'Swipe');
+  await view(p, 'List').click();
+  assert.equal(await p.locator('h2 button[aria-expanded="true"]').count(), 0);
+
+  const refused = await phone(t, address, () => {
+    Object.defineProperty(window, 'localStorage', { get: () => { throw new DOMException('denied', 'SecurityError'); } });
+  });
+  await isPressed(refused, 'Swipe');
+  await view(refused, 'List').click();
+  await isOpen(refused, 'todo', false);
+});
+
+test('in the list a card dragged onto a folded lane moves there', async (t) => {
+  await home();
+  const id = ticket('dragged in the list', 'todo');
+  ticket('keeps the target filled', 'backlog');
+  await inLane(id, 'todo');
+  const p = await phone(t, page.url());
+  await view(p, 'List').click();
+  await fold(p, 'todo').click();
+  await p.locator(`li[data-card="${id}"]`).hover();
+  await p.mouse.down();
+  const target = p.locator('section[data-lane="backlog"] header');
+  await target.hover();
+  await target.hover();
+  await p.mouse.up();
+  await onDisk(id, 'backlog');
+  await isOpen(p, 'backlog', false);
+});
+
 test('no page error in any of it', () => assert.deepEqual(errors, []));
 
 // A board with a remote and a server of its own, and tickets that have no

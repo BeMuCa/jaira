@@ -42,8 +42,12 @@
   // Nothing at all, filtered out or not.
   const empty = $derived(!data.logbook?.length && Object.values(shown.tickets).every((l) => !l.length));
   // The cards a person can see and move: a filter hides, so it unpicks too.
-  const visible = () =>
-    new Set(cols.flatMap((c) => c.cards).filter((x) => canDrag(x.ticket, x.filed, move.pending)).map((x) => x.ticket.id));
+  const visible = (lanes = cols) =>
+    new Set(lanes.flatMap((c) => c.cards).filter((x) => canDrag(x.ticket, x.filed, move.pending)).map((x) => x.ticket.id));
+
+  let board = $state<ReturnType<typeof Board>>();
+  // Not the cards of a folded lane: the keys only reach what is on screen.
+  const inSight = () => board?.inSight() ?? cols;
 
   // A picked card a refresh or filter took off the board is no longer picked.
   $effect(() => {
@@ -61,7 +65,7 @@
   function pick() {
     const ids = move.picked.length
       ? move.picked // pruned above
-      : ticket ? prune([ticket], draggable(shown, move.pending)) : prune([cursor.id], visible());
+      : ticket ? prune([ticket], draggable(shown, move.pending)) : prune([cursor.id], visible(inSight()));
     if (ids.length) openPicker(shown.tickets, ids);
   }
 
@@ -81,7 +85,7 @@
     else if (k === 'board') onboard(untrack(() => nextBoard(data.boards, data.board)));
     else if (k === 'filter' || k === 'people' || k === 'milestone' || k === 'tags' || k === 'needs-me') onaction(k);
     else if (isCursorKey(k)) {
-      const id = moveCursor(cols, cursor.id, k);
+      const id = moveCursor(inSight(), cursor.id, k);
       if (!id) return;
       cursor.id = id;
       const card = document.querySelector<HTMLElement>(`[data-card="${id}"]:not([inert]) button.title`); // not the crossfade twin
@@ -111,7 +115,7 @@
 {#if data.lanes.length === 0}
   <p class="nolanes">No lanes are installed.</p>
 {:else}
-  <Board data={shown} {repo} {cols} band={boardView.band} selected={ticket} {onopen} {onfile} lead={empty ? blank : none ? nomatch : undefined} />
+  <Board bind:this={board} data={shown} {repo} {cols} filter={show.needsMe ? `needs-me ${filter}` : filter} band={boardView.band} selected={ticket} {onopen} {onfile} lead={empty ? blank : none ? nomatch : undefined} />
 {/if}
 {#snippet blank()}
   <Hollow title="No tickets on this board yet" action={onnew && 'Create ticket'} primary onact={onnew}>

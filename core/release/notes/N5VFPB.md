@@ -1,1 +1,1 @@
-- + Tap "List" above the lanes of `jaira web` on a phone to see all lanes below each other and unfold the ones you need; the browser keeps the choice and the open lanes, and "Swipe" leads back to one lane at a time.
+- + Tap "List" above the lanes of `jaira web` on a phone to see the filled lanes below each other and unfold the ones you need (a filter unfolds every lane with a match); the browser keeps the choice and the open lanes, and "Swipe" leads back to one lane at a time.

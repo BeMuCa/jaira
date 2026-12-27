@@ -242,6 +242,18 @@ what was read).
   result closes it and a toast says how many were filed, with "Open logbook"
   and "Restore". Kept tickets, a failed push or a write not queued keep the
   dialog open with them.
+  Below 760px a **Swipe / List** switch stands above the lanes ("Show lanes
+  as", two buttons with `aria-pressed`). Swipe is the board above, one lane at a
+  time. List puts the filled lanes below each other in one column; an empty lane
+  is left out, `z` or not. A lane's header is a heading holding a button with
+  `aria-expanded`, the name and the same count as in Swipe; the read-only mark
+  and File away stand beside it, folded or open. Lanes start folded. The browser
+  keeps the view (`jaira.board.view`, for every repository) and the unfolded
+  lanes of each repository (`jaira.board.open:<repo>`); a broken value or a
+  refused storage gives Swipe, all folded. A filter or "needs me" unfolds every
+  lane with a match; what is folded then lasts until the filter changes, after
+  it each lane is as it was left. At 760px and wider there is no switch and no
+  list, whatever is kept.
 - **Toast**: a short message at the bottom of the main area (at the top at
   phone width, clear of the panel's buttons). The newest is read out by screen
   readers. It stays while hovered or focused, waits while a dialog is open and
@@ -443,7 +455,8 @@ lane colour), waiting for a person (orange diamond), finished (green), stopped
 `+n`. A stage's name for a screen reader carries the count. A click scrolls the
 board to the lane, a card dropped on a stage moves as if dropped on the lane,
 and a bar under the stages shows the lanes in sight. A stage never gets narrower
-than its marks: the map scrolls sideways. Under 760px it has no bar. Logbook
+than its marks: the map scrolls sideways. Under 760px it has no bar, and in the
+phone's List it is not drawn. Logbook
 cards have no mark.
 
 ## Drag and drop
@@ -451,6 +464,8 @@ cards have no mark.
 - A card drags to any lane, including a thin empty strip, to a stage of the
   flow map, and to the Epics
   view's epic list. Dropping on its own lane does nothing.
+- In the phone's List a folded lane takes a drop. An empty lane is not there:
+  move to it with `m`, or Move in the panel.
 - A drop is a move with the same gate as `jaira move`. Refused: the card jumps
   back and the reason is shown, naming the rule; a person can try again with
   "Move it", or override with "Move anyway" (TUI `f`), which asks first. The page has no gate rule of its own: it
@@ -491,6 +506,8 @@ cards have no mark.
 
 Mirrors the TUI help (`internal/tui/view.go:renderHelp`) where the TUI has the
 action; the web keeps the same letters. Not active while a text field has focus.
+The card keys step over the cards on screen: in the phone's List a folded lane
+is passed by, and `m` does not take its current card.
 
 | Key | Action |
 |---|---|
