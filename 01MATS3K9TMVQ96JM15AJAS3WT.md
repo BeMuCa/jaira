@@ -1,7 +1,7 @@
 ---
 id: 01MATS3K9TMVQ96JM15AJAS3WT
 title: Im Chat hat jede Unterhaltung ihren eigenen Entwurf; Text fuer A steht nicht in der Zeile von B
-status: review
+status: signoff
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T03:36:01Z
-updated-at: 2026-12-27T23:45:00Z
+updated-at: 2026-12-27T23:45:04Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:17Z
@@ -34,6 +34,7 @@ review-verdict: "accept: drafts stay with their person, in the test and on the d
 review-round: 1
 review-check: "1. run ~/jaira-demo/demo-cn3.sh, wait for the line 'enter opens the board', press enter  2. press i, then C, arrow down to grace, enter twice, type 'for grace' and do not send it  3. press esc twice, arrow up to bob, enter twice: the line is empty  4. type 'hello bob' and press enter: it says sent and the line is empty  5. press esc twice, arrow down to grace, enter twice: the line still says 'for grace'  6. press esc three times to close the chat, then q to close the board, and delete the temp folder the script named"
 review-verdict-gaps: "note: limit: there is no release note file with this ticket's id; the last line of core/release/notes/0.8.0/SA3BER.md already tells it, and this branch changes nothing a user sees for it"
+given-back: 0 before round 1
 ---
 
 # Im Chat hat jede Unterhaltung ihren eigenen Entwurf; Text fuer A steht nicht in der Zeile von B
