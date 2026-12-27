@@ -1,2 +1,3 @@
 - Find your own messages at the right of a chat and the other person's at the left, each with its time at the far right.
 - Write under the conversation: the line you type in and the word about the last send stand in the conversation's column, and a line divides it from the people.
+- Press ↑ in the conversation to read a message longer than the window from its start: it moves a page at a time through the message, then to the one before.

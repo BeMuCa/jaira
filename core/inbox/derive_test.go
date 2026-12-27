@@ -116,7 +116,7 @@ func TestAMilestoneIsDoneWhenEveryTicketIsTerminalOrFiled(t *testing.T) {
 	b := mineTicketWith("BBBBBB", "done")
 	b.UpdatedAt = t0.Add(time.Hour)
 	ms := []MilestoneState{{ID: "m1", Name: "wave", Tickets: []string{"AAAAAA", "BBBBBB", "GONEGO"}}}
-	filed := func(id string) bool { return id == "GONEGO" }
+	filed := func(id string) (time.Time, bool) { return t0.Add(-time.Hour), id == "GONEGO" }
 	got := Derive(DeriveInput{Tickets: []*ticket.Ticket{a, b}, Milestones: ms, Mine: func(string) bool { return false }, Terminal: doneLane, Filed: filed})
 	var md *Entry
 	for i := range got {
@@ -132,13 +132,19 @@ func TestAMilestoneIsDoneWhenEveryTicketIsTerminalOrFiled(t *testing.T) {
 	}
 }
 
-// With all of its tickets filed away a milestone has the time it was made, not the
-// one of the read: a list by time would move it up on every reload.
+// With all of its tickets filed away a milestone has the time the last of them
+// changed, not the one of the read, which would move it up a list on every reload,
+// and not an older one, under which ReadGone takes a ticket's last change for news.
 func TestAMilestoneOfFiledTicketsHasAStableTime(t *testing.T) {
-	ms := []MilestoneState{{ID: "m1", Name: "wave", Tickets: []string{"GONEGO"}, Created: t0}}
-	got := Derive(DeriveInput{Milestones: ms, Mine: me, Terminal: doneLane, Filed: func(string) bool { return true }})
-	if len(got) != 1 || !got[0].At.Equal(t0) {
-		t.Errorf("entries %+v, want one from %v", got, t0)
+	ms := []MilestoneState{{ID: "m1", Name: "wave", Tickets: []string{"GONEGO", "GONETO"}, Created: t0}}
+	at := map[string]time.Time{"GONEGO": t0.Add(2 * time.Hour), "GONETO": t0.Add(time.Hour)}
+	in := DeriveInput{Milestones: ms, Mine: me, Terminal: doneLane, Filed: func(id string) (time.Time, bool) { return at[id], true }}
+	if got := Derive(in); len(got) != 1 || !got[0].At.Equal(t0.Add(2*time.Hour)) {
+		t.Errorf("entries %+v, want one from two hours later", got)
+	}
+	at = nil
+	if got := Derive(in); len(got) != 1 || !got[0].At.Equal(t0) {
+		t.Errorf("entries %+v, want the time it was made where no ticket says one", got)
 	}
 }
 
@@ -164,7 +170,7 @@ func TestAMemberAbsentFromTheInputIsFinishedOnlyWhenFiled(t *testing.T) {
 	if got := Derive(in); hasKind(got, MilestoneDone) {
 		t.Errorf("absent member BBBBBB counts as finished: %v", kindsOf(got))
 	}
-	in.Filed = func(id string) bool { return id == "BBBBBB" }
+	in.Filed = func(id string) (time.Time, bool) { return t0, id == "BBBBBB" }
 	if got := Derive(in); !hasKind(got, MilestoneDone) {
 		t.Errorf("filed member BBBBBB does not finish the milestone: %v", kindsOf(got))
 	}

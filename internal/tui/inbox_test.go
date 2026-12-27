@@ -71,7 +71,7 @@ func TestTheHeadCountsNotificationsAndChatApart(t *testing.T) {
 
 // messageFrom is the inbox entry of message n from a person.
 func messageFrom(who string, n int) inbox.Entry {
-	return inbox.Entry{Key: fmt.Sprintf("msg:%s:%d", who, n), Kind: inbox.Message, From: who, At: time.Now().UTC(), Text: "hi"}
+	return inbox.Entry{Key: fmt.Sprintf("msg:%s:%d", who, n), Kind: inbox.Message, Ask: inbox.AskInfo, From: who, At: time.Now().UTC(), Text: "hi"}
 }
 
 // reopened is the board started again on the same clone.
@@ -186,8 +186,8 @@ func sentMessage(t *testing.T, m *Model, repo *gitref.Repo, who string, n int) i
 
 func storedMessage(t *testing.T, m *Model, repo *gitref.Repo, who, text string, at time.Time) inbox.Entry {
 	t.Helper()
-	e := inbox.Entry{Key: "msg:" + who + ":" + text, Kind: inbox.Message, From: who, At: at.UTC(), Text: text}
-	line, err := json.Marshal(inbox.Stored{Key: e.Key, Board: repo.Board(), Mail: &inbox.Mail{At: e.At, From: who, To: "ada", Text: text}})
+	e := inbox.Entry{Key: "msg:" + who + ":" + text, Kind: inbox.Message, Ask: inbox.AskInfo, From: who, At: at.UTC(), Text: text}
+	line, err := json.Marshal(inbox.Stored{Key: e.Key, Board: repo.Board(), Mail: &inbox.Mail{Ask: e.Ask, At: e.At, From: who, To: "ada", Text: text}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -610,7 +610,7 @@ func TestXAcksOnlyTheSelectedEntry(t *testing.T) {
 func TestOpeningCommsAcksNothing(t *testing.T) {
 	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
-	recordInbox(t, m, assignedEntry(tk, "alex"), inbox.Entry{Key: "msg:x", Kind: inbox.Message, From: "sam", At: time.Now().UTC(), Text: "hi"})
+	recordInbox(t, m, assignedEntry(tk, "alex"), inbox.Entry{Key: "msg:x", Kind: inbox.Message, Ask: inbox.AskInfo, From: "sam", At: time.Now().UTC(), Text: "hi"})
 	press(m, "i")
 	press(m, "esc")
 	if len(m.inboxEntries) != 2 {
@@ -622,7 +622,7 @@ func TestEnterOpensTheTicketAndRemovesNothing(t *testing.T) {
 	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	assigned := assignedEntry(tk, "alex")
-	about := inbox.Entry{Key: "msg:about-it", Kind: inbox.Message, ID: tk.ID, From: "alex", At: time.Now().Add(-time.Minute).UTC(), Text: "see the branch"}
+	about := inbox.Entry{Key: "msg:about-it", Kind: inbox.Message, Ask: inbox.AskInfo, ID: tk.ID, From: "alex", At: time.Now().Add(-time.Minute).UTC(), Text: "see the branch"}
 	recordInbox(t, m, assigned, about)
 
 	press(m, "i")
@@ -731,7 +731,7 @@ func TestOpeningATicketsDetailLeavesItsMessagesWaiting(t *testing.T) {
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	recordInbox(t, m,
 		assignedEntry(tk, "alex"),
-		inbox.Entry{Key: "msg:about-it", Kind: inbox.Message, ID: tk.ID, From: "alex", At: time.Now().UTC(), Text: "see the branch"})
+		inbox.Entry{Key: "msg:about-it", Kind: inbox.Message, Ask: inbox.AskInfo, ID: tk.ID, From: "alex", At: time.Now().UTC(), Text: "see the branch"})
 
 	focusBacklog(t, m, "Rate limit the login endpoint")
 	press(m, "enter")
@@ -1177,7 +1177,7 @@ func TestTheNotificationListIsInSectionsByKind(t *testing.T) {
 		inbox.Entry{Key: "tk", Kind: inbox.Taken, ID: tk.ID, Title: "taken title", From: "alex", At: now.Add(-time.Minute)},
 		inbox.Entry{Key: "gb", Kind: inbox.GaveBack, ID: tk.ID, Title: "given back title", From: "alex", At: now.Add(-2 * time.Hour)},
 		inbox.Entry{Key: "as", Kind: inbox.Assigned, ID: tk.ID, Title: "assigned title", From: "alex", At: now.Add(-3 * time.Hour)},
-		inbox.Entry{Key: "msg:1", Kind: inbox.Message, From: "alex", Text: "hello there", At: now.Add(-3 * 24 * time.Hour)},
+		inbox.Entry{Key: "msg:1", Kind: inbox.Message, Ask: inbox.AskInfo, From: "alex", Text: "hello there", At: now.Add(-3 * 24 * time.Hour)},
 	)
 	if err := inbox.MarkRead(m.store.RepoStateDir(), inbox.Entry{Key: "as"}); err != nil {
 		t.Fatal(err)
@@ -1876,7 +1876,7 @@ func TestEveryWaitingMessageIsInTheChat(t *testing.T) {
 	repo := mailRepo(t)
 	first, second := sentMessage(t, m, repo, "bob", 1), sentMessage(t, m, repo, "bob", 2)
 	stranger := inbox.Entry{Key: "msg:stranger", Kind: inbox.Message, From: "stranger", At: time.Now().UTC(), Text: "not in the copy", About: "feat/x", Ask: inbox.AskQuestion}
-	own := inbox.Entry{Key: "msg:own", Kind: inbox.Message, From: "ada", At: time.Now().UTC(), Text: "from my other computer"}
+	own := inbox.Entry{Key: "msg:own", Kind: inbox.Message, Ask: inbox.AskInfo, From: "ada", At: time.Now().UTC(), Text: "from my other computer"}
 	recordInbox(t, m, first, second, stranger, own)
 	m.refSync = mailSync(m, repo)
 	press(m, "i")
@@ -2073,4 +2073,132 @@ func TestEachConversationKeepsItsOwnDraft(t *testing.T) {
 	leave("up")
 	write()
 	line("with bob after the send", "more")
+}
+
+// One step of up or down reads a message taller than the pane page by page, so
+// every line of it can be seen, and goes on to the next one after it.
+func TestATallMessageCanBeReadWhole(t *testing.T) {
+	m := newInboxModel(t, 80, 24)
+	m.mode, m.commsTab, m.chatFocus = modeComms, commsChat, chatConversation
+	m.chatPartners = []string{inbox.Slug("grace")}
+	var words []string
+	for i := range 300 {
+		words = append(words, fmt.Sprintf("word%03d", i))
+	}
+	now := time.Now()
+	m.chatLines = []inbox.ChatLine{
+		{Mail: inbox.Mail{At: now, From: "grace", Text: "before"}, Key: "1"},
+		{Mail: inbox.Mail{At: now, From: "grace", Text: strings.Join(words, " ")}, Key: "2"},
+		{Mail: inbox.Mail{At: now, From: "grace", Text: "after"}, Key: "3"},
+	}
+	m.chatMsgIdx = 2
+	for _, c := range []struct{ key, first, last string }{{"up", "word299", "word000"}, {"down", "word000", "word299"}} {
+		seen := ""
+		pressKey(m, c.key)
+		for i := 0; m.chatMsgIdx == 1; i++ {
+			out := stripANSI(m.renderComms())
+			if i == 0 && !strings.Contains(out, c.first) {
+				t.Errorf("%s: it does not start at %s:\n%s", c.key, c.first, out)
+			}
+			if !strings.Contains(out, c.last) && c.key == "up" && !strings.Contains(out, "↑ shows more") {
+				t.Errorf("nothing says that there is more above:\n%s", out)
+			}
+			seen += out
+			if pressKey(m, c.key); i > 100 {
+				t.Fatal("it never ends")
+			}
+		}
+		for _, w := range words {
+			if !strings.Contains(seen, w) {
+				t.Fatalf("%s: %s is never on screen", c.key, w)
+			}
+		}
+	}
+}
+
+// What came in beside the signed messages does not stand in a chat: an unsigned
+// message recorded by an older jaira is a notification that says so.
+func TestAnUnprovenMessageIsANotification(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 150, 40)
+	repo := mailRepo(t)
+	recordInbox(t, m, inbox.Entry{Key: "msg:old", Kind: inbox.Message, From: "bob", At: time.Now().UTC(), Text: "plain text"})
+	m.refSync = mailSync(m, repo)
+	wantCounts(t, m, "recorded", 1, 0)
+	press(m, "i")
+	if out := stripANSI(m.render()); !strings.Contains(out, "without encryption or signature") || !strings.Contains(out, "plain text") {
+		t.Errorf("it is not shown as unproven:\n%s", out)
+	}
+	press(m, "C")
+	if slices.Contains(m.chatPartners, inbox.Slug("bob")) {
+		t.Errorf("the chat lists %q", m.chatPartners)
+	}
+}
+
+// x acts on the message that was selected, not on one that arrived since; what it
+// said goes with the selection, and the cursor stays on its person.
+func TestXAcknowledgesTheMessageThatWasSelected(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 150, 40)
+	repo := mailRepo(t)
+	first := sentMessage(t, m, repo, "bob", 1)
+	renamed := first
+	renamed.From = "New Bob" // recorded by another clone, after bob got a new name
+	own := inbox.Entry{Key: "msg:own", Kind: inbox.Message, Ask: inbox.AskInfo, From: "ada", At: time.Now().UTC(), Text: "to myself"}
+	recordInbox(t, m, renamed, own, sentMessage(t, m, repo, "zoe", 1))
+	m.refSync = mailSync(m, repo)
+	press(m, "i")
+	press(m, "C")
+	m.chatIdx = slices.Index(m.chatPartners, inbox.Slug("bob"))
+	m.loadChat()
+	press(m, "enter")
+	if _, err := inbox.Record(m.store.RepoStateDir(), sentMessage(t, m, repo, "bob", 2)); err != nil {
+		t.Fatal(err)
+	}
+	m.loadInbox()
+	if len(m.chatLines) != 2 {
+		t.Fatalf("%d messages with bob, want 2", len(m.chatLines))
+	}
+	press(m, "x")
+	st, err := inbox.Load(m.store.RepoStateDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := st.Acked[first.Key]; !ok || len(st.Entries) != 3 {
+		t.Errorf("x acknowledged %v, want the first message", st.Acked)
+	}
+	pressKey(m, "down")
+	if m.chatStatus != "" {
+		t.Errorf("on another message it still says %q", m.chatStatus)
+	}
+
+	m.chatFocus, m.chatIdx = chatPeople, slices.Index(m.chatPartners, inbox.Slug("ada"))
+	m.loadChat()
+	press(m, "enter")
+	press(m, "x")
+	if m.chatPartner() != inbox.Slug("ada") || m.unreadFrom(inbox.Slug("zoe")) != 1 {
+		t.Errorf("after x on the only message the cursor is on %q, zoe has %d unread", m.chatPartner(), m.unreadFrom(inbox.Slug("zoe")))
+	}
+}
+
+// Where this computer's copy cannot be read, a waiting message is shown from its
+// entry.
+func TestAWaitingMessageIsShownWithoutTheCopy(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 150, 40)
+	repo := mailRepo(t)
+	recordInbox(t, m, sentMessage(t, m, repo, "bob", 1))
+	m.refSync = mailSync(m, repo)
+	file := filepath.Join(m.refSync.Mail().Home, inbox.ArchiveFile)
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(file, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	press(m, "i")
+	press(m, "C")
+	if out := stripANSI(m.render()); !strings.Contains(out, "message 1 from bob") {
+		t.Errorf("the message is nowhere:\n%s", out)
+	}
 }

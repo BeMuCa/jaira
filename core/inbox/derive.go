@@ -33,7 +33,7 @@ type MilestoneState struct {
 // DeriveInput is the board state Derive reads. Mine says whether a name is the
 // person reading, aliases included. Terminal says whether a ticket is in the
 // terminal lane of its board. Filed says whether a ticket that is not in
-// Tickets is filed away in the logbook; a milestone member that is in neither
+// Tickets is filed away in the logbook, and when it last changed; a milestone member that is in neither
 // is not finished. HasPR says whether the poll record knows a
 // pull request for a ticket, open, merged or closed; nil knows none.
 type DeriveInput struct {
@@ -41,7 +41,7 @@ type DeriveInput struct {
 	Milestones []MilestoneState
 	Mine       func(name string) bool
 	Terminal   func(t *ticket.Ticket) bool
-	Filed      func(id string) bool
+	Filed      func(id string) (changed time.Time, ok bool)
 	HasPR      func(id string) bool
 }
 
@@ -106,11 +106,18 @@ func Derive(in DeriveInput) []Entry {
 		for _, id := range m.Tickets {
 			t, ok := onBoard[id]
 			if !ok {
-				if in.Filed != nil && in.Filed(id) {
-					continue // filed away: finished
+				var at time.Time
+				if in.Filed != nil {
+					at, ok = in.Filed(id)
 				}
-				done = false
-				break
+				if !ok {
+					done = false
+					break
+				}
+				if at.After(latest) {
+					latest = at
+				}
+				continue // filed away: finished
 			}
 			if !in.Terminal(t) {
 				done = false
@@ -125,7 +132,7 @@ func Derive(in DeriveInput) []Entry {
 		}
 		at := latest
 		if at.IsZero() {
-			at = m.Created // none of its tickets is on the board any more
+			at = m.Created // no ticket of it says when it changed
 		}
 		out = append(out, Entry{
 			Key:  "milestone_done:" + m.ID,
@@ -152,12 +159,19 @@ func DeriveBoard(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Mile
 		Mine:       mine,
 		Terminal:   boardTerminal(s.Root, false),
 		HasPR:      hasPR,
-		Filed: func(id string) bool {
+		Filed: func(id string) (time.Time, bool) {
 			if filedAway == nil {
 				filedAway = s.FiledAwayIDs()
 			}
-			_, ok := filedAway[id]
-			return ok
+			path, ok := filedAway[id]
+			if !ok {
+				return time.Time{}, false
+			}
+			t, err := ticket.LoadHeader(path)
+			if err != nil {
+				return time.Time{}, true
+			}
+			return t.UpdatedAt, true
 		},
 	})
 }

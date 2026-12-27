@@ -2,3 +2,4 @@
 - Look for the newest notification at the top: the section it is in comes first, and the order changes as new ones arrive.
 - Read and acknowledge messages in the Chat tab (`C`): they are no longer listed among the notifications. Press `x` on a message in the conversation to have it leave the remote after 7 days; reading it does not, and your copy stays.
 - Look for pull requests under PR and PR CLOSED.
+- Look for an unsigned message recorded before 0.8.0 that still waits under KEYS AND UNPROVEN MESSAGES, not in the chat: nothing proves who wrote it.

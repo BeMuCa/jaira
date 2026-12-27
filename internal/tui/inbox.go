@@ -113,6 +113,14 @@ func (m *Model) loadInbox() {
 	m.inboxEntries, m.inboxMarked, m.inboxRead = nil, map[string]bool{}, map[string]bool{}
 	derived := inbox.DeriveBoard(m.store, m.allTickets, m.milestones, m.isMe, refsync.PRKnown(m.store.RepoStateDir()))
 	m.inboxEntries = inbox.Visible(*st, derived)
+	for i, e := range m.inboxEntries {
+		// Every message that was proven says what it wants. One that does not was
+		// recorded by a jaira older than the signatures, and the chat, where one
+		// answers, holds no such message.
+		if e.Kind == inbox.Message && e.Ask == "" {
+			m.inboxEntries[i].Kind = inbox.Plain
+		}
+	}
 	for k := range st.Read {
 		m.inboxRead[k] = true
 	}
@@ -270,30 +278,12 @@ func (m *Model) readShown() {
 	if m.chatIdx >= len(m.chatPartners) || m.commsRows(2+len(m.commsHints())) < commsMinRows || m.commsInner()-m.chatPeopleWidth()-3-1 < commsMinChat {
 		return
 	}
-	m.markRead(func(e inbox.Entry) bool {
-		if e.Kind != inbox.Message {
-			return false
-		}
-		return slices.ContainsFunc(m.chatLines, func(l inbox.ChatLine) bool {
-			return !l.Out && sameMail(l.Mail, entryMail(e))
-		})
-	})
+	m.markRead(func(e inbox.Entry) bool { return m.sentBy(e, m.chatPartners[m.chatIdx]) })
 }
 
-// sameMail says whether two messages are the same one, by who wrote what when.
-func sameMail(a, b inbox.Mail) bool {
-	return a.From == b.From && a.Text == b.Text && a.At.Equal(b.At)
-}
-
-// entryMail is the message an entry was recorded for.
-func entryMail(e inbox.Entry) inbox.Mail {
-	return inbox.Mail{From: e.From, Text: e.Text, At: e.At, Ask: e.Ask, About: cmp.Or(e.About, ticket.Handle(e.ID)), Lang: e.Lang}
-}
-
-// sentBy says whether e is a message from this chat partner, under any of their
-// names. An entry about a ref that cannot be read names the slug itself.
+// sentBy says whether e is a message shown in the chat with this partner.
 func (m *Model) sentBy(e inbox.Entry, partner string) bool {
-	return e.Kind == inbox.Message && (m.partnerOf(e.From) == partner || m.partnerOf(inbox.Slug(e.From)) == partner)
+	return e.Kind == inbox.Message && m.chatOf[e.Key] == partner
 }
 
 // partnerOf is the chat partner an inbox slug belongs to: the slug itself unless
@@ -670,8 +660,11 @@ func (m *Model) keyChatRefs(s string) {
 // both ends.
 func (m *Model) moveComms(d int) {
 	if m.commsTab == commsChat {
+		if !m.chatSending {
+			m.chatStatus = "" // it was about the row before
+		}
 		if m.chatFocus == chatConversation {
-			m.chatMsgIdx = max(0, min(m.chatMsgIdx+d, len(m.chatLines)-1))
+			m.moveMessage(d)
 			return
 		}
 		if n := len(m.chatPartners); n > 0 {
@@ -686,6 +679,32 @@ func (m *Model) moveComms(d int) {
 		}
 		m.commsGone = ""
 		m.commsIdx = (m.commsIdx + d + n) % n
+	}
+}
+
+// moveMessage moves through the conversation by d: a message taller than the pane
+// a page at a time, and past its start or end on to the next one.
+func (m *Model) moveMessage(d int) {
+	rows := m.commsRows(2 + len(m.commsHints()))
+	hidden := func() int {
+		if m.chatMsgIdx >= len(m.chatLines) {
+			return 0
+		}
+		return max(0, len(m.chatMessages(m.chatWidth(), -1)[m.chatMsgIdx])-rows)
+	}
+	most, page := hidden(), max(1, rows-2)
+	at := min(m.chatUp, most)
+	if d < 0 && at < most || d > 0 && at > 0 {
+		m.chatUp = max(0, min(at-d*page, most))
+		return
+	}
+	next := max(0, min(m.chatMsgIdx+d, len(m.chatLines)-1))
+	if next == m.chatMsgIdx {
+		return
+	}
+	m.chatMsgIdx, m.chatUp = next, 0
+	if d > 0 {
+		m.chatUp = hidden() // from above one comes to its start
 	}
 }
 
@@ -740,11 +759,9 @@ func (m *Model) ackMessage() {
 		return
 	}
 	l := m.chatLines[m.chatMsgIdx]
-	i := slices.IndexFunc(m.inboxEntries, func(e inbox.Entry) bool {
-		return !l.Out && m.sentBy(e, m.chatPartner()) && sameMail(l.Mail, entryMail(e))
-	})
+	i := slices.IndexFunc(m.inboxEntries, func(e inbox.Entry) bool { return e.Kind == inbox.Message && e.Key == l.Key })
 	switch {
-	case l.Out:
+	case i < 0 && l.Out:
 		m.chatStatus = "x acknowledges a message you received, not one you wrote"
 		return
 	case i < 0:
@@ -767,16 +784,18 @@ func (m *Model) loadChat() {
 	m.loadConversation()
 }
 
-// refreshChat is loadChat for an open Chat tab no key was pressed in: the
-// selected message stays selected, or the newest one when that was.
+// refreshChat is loadChat for an open Chat tab no key was pressed in: in the
+// conversation the selected message stays selected, also the newest one when
+// another arrives, since x acts on it. Elsewhere the newest one is in view.
 func (m *Model) refreshChat() {
-	var selected inbox.ChatLine
-	if m.chatMsgIdx < len(m.chatLines)-1 {
-		selected = m.chatLines[m.chatMsgIdx]
+	var selected string
+	if m.chatFocus == chatConversation && m.chatMsgIdx < len(m.chatLines) || m.chatMsgIdx < len(m.chatLines)-1 {
+		selected = m.chatLines[m.chatMsgIdx].Key
 	}
+	up := m.chatUp
 	m.loadChat()
-	if i := slices.IndexFunc(m.chatLines, func(l inbox.ChatLine) bool { return sameMail(l.Mail, selected.Mail) }); i >= 0 {
-		m.chatMsgIdx = i
+	if i := slices.IndexFunc(m.chatLines, func(l inbox.ChatLine) bool { return l.Key == selected }); selected != "" && i >= 0 {
+		m.chatMsgIdx, m.chatUp = i, up
 	}
 }
 
@@ -804,7 +823,10 @@ func (m *Model) loadChatPeople() {
 		var err error
 		if chats, err = box.Chats(listed); err != nil {
 			m.warnings = append(m.warnings, "chat: "+err.Error())
-			return
+			chats = m.chatMail // what was read last; the messages that wait join it
+			if chats == nil {
+				chats = map[string][]inbox.ChatLine{}
+			}
 		}
 	}
 	var mine []string
@@ -853,7 +875,9 @@ func (m *Model) loadChatPeople() {
 	if name, ok := m.chatNames[current]; ok && names[current] == "" {
 		names[current] = name
 	}
-	add(current)
+	if current != "" && !slices.Contains(partners, current) {
+		partners = append(partners, current)
+	}
 	m.chatNames = names
 	sort.SliceStable(partners, func(i, j int) bool {
 		a, b := partners[i], partners[j]
@@ -878,22 +902,27 @@ func (m *Model) loadChatPeople() {
 // message, so one missing in this computer's copy, or from another name of the
 // reader, would be counted for ever.
 func (m *Model) addWaiting(chats map[string][]inbox.ChatLine) []string {
+	m.chatOf = map[string]string{}
+	for partner, lines := range chats {
+		for _, l := range lines {
+			m.chatOf[l.Key] = partner
+		}
+	}
 	var from []string
 	for _, e := range m.inboxEntries {
 		if e.Kind != inbox.Message {
 			continue
 		}
-		partner := m.partnerOf(inbox.Slug(e.From))
-		if _, ok := chats[m.partnerOf(e.From)]; ok {
-			partner = m.partnerOf(e.From) // the entry names the slug itself
+		partner, ok := m.chatOf[e.Key]
+		if !ok {
+			partner = m.partnerOf(inbox.Slug(e.From))
+			m.chatOf[e.Key] = partner
+			mail := inbox.Mail{From: e.From, Text: e.Text, At: e.At, Ask: e.Ask, About: e.About, Lang: e.Lang}
+			lines := append(slices.Clone(chats[partner]), inbox.ChatLine{Mail: mail, Key: e.Key})
+			sort.SliceStable(lines, func(i, j int) bool { return lines[i].At.Before(lines[j].At) })
+			chats[partner] = lines
 		}
 		from = append(from, partner)
-		mail := entryMail(e)
-		if slices.ContainsFunc(chats[partner], func(l inbox.ChatLine) bool { return !l.Out && sameMail(l.Mail, mail) }) {
-			continue
-		}
-		chats[partner] = append(chats[partner], inbox.ChatLine{Mail: mail})
-		sort.SliceStable(chats[partner], func(i, j int) bool { return chats[partner][i].At.Before(chats[partner][j].At) })
 	}
 	return from
 }
@@ -902,7 +931,7 @@ func (m *Model) addWaiting(chats map[string][]inbox.ChatLine) []string {
 // cursor is on, under all of their names, and selects the newest.
 func (m *Model) loadConversation() {
 	m.chatLines = m.chatMail[m.chatPartner()]
-	m.chatMsgIdx = max(0, len(m.chatLines)-1)
+	m.chatMsgIdx, m.chatUp = max(0, len(m.chatLines)-1), 0
 }
 
 // renderComms is the Comms view: the two tabs, the active tab's panes and its
@@ -1141,7 +1170,11 @@ func (m *Model) chatComposer() string {
 		return status
 	}
 	line := "> " + inbox.Clean(m.chatInput()) + "_"
-	for r := []rune(inbox.Clean(m.chatInput())); len(r) > 0 && lipgloss.Width(line) > w; {
+	r := []rune(inbox.Clean(m.chatInput()))
+	if lipgloss.Width(line) > w {
+		r = r[max(0, len(r)-w):]
+	}
+	for len(r) > 0 && lipgloss.Width(line) > w {
 		r = r[1:]
 		line = "> …" + string(r) + "_"
 	}
@@ -1320,7 +1353,11 @@ func (m *Model) renderChat(rows int) string {
 		from, to := fitWindow(sel, costs, rows)
 		conv = slices.Concat(msgs[from:to]...)
 		if len(conv) > rows {
-			conv = conv[len(conv)-rows:]
+			end := len(conv) - min(m.chatUp, len(conv)-rows)
+			conv = slices.Clone(conv[end-rows : end])
+			if end > rows {
+				conv[0] = styMeta.Render(truncate(" … ↑ shows more of this message", m.chatWidth()))
+			}
 		}
 	}
 	return m.chatBesideLine(strings.Join(conv, "\n"), rows, people...) + "\n"

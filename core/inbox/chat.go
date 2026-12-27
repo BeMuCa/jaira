@@ -13,6 +13,7 @@ import (
 type ChatLine struct {
 	Mail
 	Out bool
+	Key string // of the message, as of its inbox entry
 }
 
 // Chats is this computer's copy of the user's messages in this repository, by
@@ -36,7 +37,7 @@ func (b *Box) Chats(l *people.List) (map[string][]ChatLine, error) {
 			continue // somebody else's, who uses this computer too
 		}
 		slug := Slug(l.Canonical(other))
-		out[slug] = append(out[slug], ChatLine{Mail: *s.Mail, Out: s.Out})
+		out[slug] = append(out[slug], ChatLine{Mail: *s.Mail, Out: s.Out, Key: s.Key})
 	}
 	for _, lines := range out {
 		sort.SliceStable(lines, func(i, j int) bool { return lines[i].At.Before(lines[j].At) })

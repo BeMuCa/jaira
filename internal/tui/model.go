@@ -337,7 +337,9 @@ type Model struct {
 	// are the Comms view (i): its tab, the cursor in the notification list,
 	// the cursor in the partner list and the conversation it shows. chatFocus
 	// says where the Chat tab's keys go, chatMsgIdx is the message selected in
-	// the conversation, chatDrafts what is written and not sent, by the chat
+	// the conversation and chatUp how many lines of its end are scrolled out
+	// when it is taller than the pane, chatOf the partner each waiting message is
+	// shown with, by its key, chatDrafts what is written and not sent, by the chat
 	// it is for, chatSending that a
 	// send is on its way, chatStatus the line about the last send or key, and
 	// chatRefs with chatRefIdx the open list of what a message points at (m).
@@ -364,6 +366,8 @@ type Model struct {
 	chatLines    []inbox.ChatLine
 	chatFocus    chatFocus
 	chatMsgIdx   int
+	chatUp       int
+	chatOf       map[string]string
 	chatDrafts   map[chatKey]string
 	chatSending  bool
 	chatStatus   string
