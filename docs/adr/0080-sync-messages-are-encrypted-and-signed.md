@@ -78,6 +78,9 @@ A signature of our own is needed.
   computer yet.
 - Whoever may push can delete messages, and can put a key in the list before anybody has seen
   that person's first one.
+- An inbox ref is named by a slug, and a second name with the same slug can be made. While the
+  list has two people for one slug, no message in that inbox counts as proven and Comms sends
+  nothing there. So whoever may push can block a person's messages, but not write as them.
 - `jaira handover --message` is a note on the ticket, not a message: it stays readable.
 
 ## Alternatives considered

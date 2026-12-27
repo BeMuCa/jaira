@@ -12,6 +12,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/inbox"
+	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -269,6 +270,9 @@ func (m *Model) sendChat() tea.Cmd {
 	case box == nil || m.chatIdx >= len(m.chatPartners):
 		m.chatStatus = "not sent: messages travel on a git ref, and this board has no repository"
 		return nil
+	case inbox.BySlug(boardPeople.Load(), m.chatWith()) == nil:
+		m.chatStatus = "not sent: the people list has nobody for this chat, or two people whose names lead to it; see jaira people"
+		return nil
 	}
 	mail := inbox.Mail{To: chatName(m.chatWith()), Text: text, Ask: inbox.GuessAsk(text), Lang: inbox.GuessLang(text)}
 	store, chat := m.store, m.chatKey()
@@ -459,9 +463,15 @@ func (m *Model) ackEntry(e inbox.Entry) bool {
 // conversation with the one the cursor is on, with its newest message selected.
 // It reads this computer's copy of the messages and fetches nothing.
 func (m *Model) loadChat() {
+	box := m.refSync.Mail()
+	if box != nil {
+		// The partners below are by the names of today, so the rest must be too.
+		if l, err := people.Load(box.Repo); err == nil {
+			boardPeople.Store(l)
+		}
+	}
 	with := m.keyToday(m.chatKey()).slug
 	m.chatPartners, m.chatLines, m.chatMsgIdx = nil, nil, 0
-	box := m.refSync.Mail()
 	if box == nil {
 		return
 	}
@@ -470,7 +480,7 @@ func (m *Model) loadChat() {
 		m.warnings = append(m.warnings, "chat: "+err.Error())
 		return
 	}
-	m.moveDrafts() // before the new list, which is by the names of today already
+	m.moveDrafts()
 	m.chatPartners = partners
 	// The chat stays with its person when the list around them changes: what is
 	// being typed is for them and for nobody else.

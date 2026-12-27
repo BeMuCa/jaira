@@ -325,8 +325,11 @@ func (b *Box) Receive() (*Received, error) {
 			continue
 		}
 		var good, fresh []Key
-		if s := BySlug(l, p.from); s != nil {
-			good, fresh = r.keys(s.Name)
+		writer, hint := BySlug(l, p.from), ""
+		if writer != nil {
+			good, fresh = r.keys(writer.Name)
+		} else {
+			hint = " The people list has nobody for this inbox, or two people whose names lead to it: see jaira people."
 		}
 		// plain are messages in plain text, junk are lines that are no message or
 		// one this computer keeps no copy of.
@@ -376,6 +379,9 @@ func (b *Box) Receive() (*Received, error) {
 				continue // stored already; an old one coming back is no news
 			}
 			m, signer, err := me.open(e, p.to, p.from, good, fresh)
+			if err == nil && l.Find(m.From) != writer {
+				err = errForged // signed by somebody whose name only has the same slug
+			}
 			switch {
 			case err == nil:
 				got.settled[nameOf(key)] = true
@@ -400,8 +406,8 @@ func (b *Box) Receive() (*Received, error) {
 		plain, junk = slices.DeleteFunc(plain, seen), slices.DeleteFunc(junk, seen)
 		if n := len(forged); n > 0 {
 			got.Entries = append(got.Entries, badEntry(Forged, "signature", p, sender,
-				fmt.Sprintf("%s in this inbox %s not signed by %s, or changed on the way. The text is not shown. Do not answer; ask %s another way.",
-					count(n, "message"), isAre(n), sender, sender), forged))
+				fmt.Sprintf("%s in this inbox %s not signed by %s, or changed on the way. The text is not shown. Do not answer; ask %s another way.%s",
+					count(n, "message"), isAre(n), sender, sender, hint), forged))
 		}
 		if n := len(plain); n > 0 {
 			var tickets []string

@@ -459,9 +459,17 @@ func TestTheChatTabShowsAReceivedMessage(t *testing.T) {
 	before := boardPeople.Load()
 	t.Cleanup(func() { boardPeople.Store(before) })
 	boardPeople.Store(people.Parse([]byte("Old Grace: grace\n")))
+	m.setChatInput("half a reply")
 	m.loadChat()
-	if len(m.chatLines) != 1 || m.chatWith() != inbox.Slug("grace") {
-		t.Errorf("with older names the chat is with %q and has %+v", m.chatWith(), m.chatLines)
+	if len(m.chatLines) != 1 || m.chatWith() != inbox.Slug("grace") || m.chatInput() != "half a reply" {
+		t.Errorf("with older names the chat is with %q, has %+v and the line %q", m.chatWith(), m.chatLines, m.chatInput())
+	}
+	// Two people whose names lead to one chat: a reply goes to neither.
+	boardPeople.Store(people.Parse([]byte("s\u0130mon:\nsimon:\n")))
+	m.chatPartners, m.chatIdx = []string{inbox.Slug("simon")}, 0
+	m.setChatInput("for simon")
+	if cmd := m.sendChat(); cmd != nil || !strings.Contains(m.chatStatus, "two people") || m.chatInput() != "for simon" {
+		t.Errorf("a reply to one of two: status %q, line %q", m.chatStatus, m.chatInput())
 	}
 }
 

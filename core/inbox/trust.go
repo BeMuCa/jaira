@@ -70,14 +70,22 @@ func (k *known) against(p *people.Person, key Key) []string {
 	return out
 }
 
-// unseen says whether neither a name of p nor one of the keys was seen before.
+// unseen says whether neither a name of p nor one of the keys was seen before. A
+// name that leads to the inbox of one with keys was: it may be made to look like it.
 func (k *known) unseen(p *people.Person, all []Key) bool {
 	for _, n := range namesOf(p) {
 		if len(k.keys[n]) > 0 {
 			return false
 		}
 	}
-	for _, words := range k.keys {
+	slugs := map[string]bool{}
+	for _, n := range namesOf(p) {
+		slugs[Slug(n)] = true
+	}
+	for n, words := range k.keys {
+		if len(words) > 0 && slugs[Slug(n)] {
+			return false
+		}
 		if slices.ContainsFunc(all, func(key Key) bool { return slices.Contains(words, key.Word) }) {
 			return false
 		}
@@ -201,23 +209,27 @@ func (r *roster) keys(name string) (good, fresh []Key) {
 	return r.good[lower(p.Name)], r.fresh[lower(p.Name)]
 }
 
-// BySlug is the person one of whose names has this slug. As in List.Find a jaira
-// name wins over an alias somebody else has.
+// BySlug is the person whose name has this slug. Two different names can have one
+// slug, and whoever may push can add such a name to the list: when they mean two
+// people, the slug stands for neither.
 func BySlug(l *people.List, slug string) *people.Person {
 	if l == nil {
 		return nil
 	}
-	for i := range l.People {
-		if Slug(l.People[i].Name) == slug {
-			return &l.People[i]
+	var found *people.Person
+	for _, p := range l.People {
+		for _, n := range append([]string{p.Name}, p.Aliases...) {
+			if Slug(n) != slug {
+				continue
+			}
+			if who := l.Find(n); found == nil {
+				found = who
+			} else if who != found {
+				return nil
+			}
 		}
 	}
-	for i := range l.People {
-		if slices.ContainsFunc(l.People[i].Aliases, func(n string) bool { return Slug(n) == slug }) {
-			return &l.People[i]
-		}
-	}
-	return nil
+	return found
 }
 
 // NameOf is the name of the person a slug stands for: the people list's, else

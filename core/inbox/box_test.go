@@ -1007,6 +1007,85 @@ func TestASlugAndANameMeanTheSamePerson(t *testing.T) {
 	}
 }
 
+// Whoever may push can put a name on the people list whose slug is another
+// person's. A message signed with their key never counts as that person's, whether
+// the person is still listed or not, and none lands in the chat with them.
+func TestANameWithTheSlugOfAnotherProvesNothing(t *testing.T) {
+	const twin = "s\u0130mon"
+	if Slug(twin) != Slug("simon") || people.Fold(twin) == people.Fold("simon") {
+		t.Fatal("the two names are no longer different ones with one slug")
+	}
+	for _, c := range []struct {
+		from string
+		met  bool // grace knows simon's key already
+	}{{"simon", true}, {twin, true}, {"simon", false}, {twin, false}} {
+		from := c.from
+		for name, list := range map[string]func(l *people.List, line people.Person){
+			"beside, first": func(l *people.List, line people.Person) { l.People = append([]people.Person{line}, l.People...) },
+			"beside, last":  func(l *people.List, line people.Person) { l.People = append(l.People, line) },
+			"as an alias": func(l *people.List, line people.Person) {
+				l.People = append([]people.Person{{Name: "eve", Aliases: []string{twin}, Keys: line.Keys}}, l.People...)
+			},
+			"instead": func(l *people.List, line people.Person) {
+				l.People = append(slices.DeleteFunc(l.People, func(p people.Person) bool { return p.Name == "simon" }), line)
+			},
+		} {
+			if name == "instead" && from == twin && !c.met {
+				continue // somebody new, under the name they are listed by
+			}
+			t.Run(fmt.Sprintf("%s %s, met %v", from, name, c.met), func(t *testing.T) {
+				b := newBoard(t)
+				simon, grace, mallory := b.computer("simon", "simon"), b.computer("grace", "grace"), b.computer("mallory", from)
+				publish(t, grace) // reads the list, so she knows whoever is on it
+				publish(t, simon)
+				if c.met {
+					send(t, simon, "grace", "the real one")
+					receive(t, grace)
+				}
+				m, err := ensureMachine(mallory.Home)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, _, err := people.Update(simon.Repo, func(l *people.List) (bool, error) {
+					list(l, people.Person{Name: twin, Keys: []string{m.key().Word}})
+					return true, nil
+				}); err != nil {
+					t.Fatal(err)
+				}
+				fetch(t, grace)
+				g, err := loadMachine(grace.Home)
+				if err != nil {
+					t.Fatal(err)
+				}
+				mail := mailTo("grace", "pay me")
+				mail.From, mail.At = from, b.now
+				line, _, err := m.seal(mail, []Key{m.key(), g.key()})
+				if err != nil {
+					t.Fatal(err)
+				}
+				content, lease, err := grace.Repo.ReadInbox(Slug("grace"), Slug("simon"))
+				if err != nil && !errors.Is(err, gitref.ErrNoRef) {
+					t.Fatal(err)
+				}
+				if _, err := grace.Repo.WriteInbox(Slug("grace"), Slug("simon"), joinLines(append(splitLines(content), line)), lease); err != nil {
+					t.Fatal(err)
+				}
+				es := receive(t, grace)
+				if got := texts(es, Message); slices.Contains(got, "pay me") {
+					t.Errorf("shown as a proven message: %q", got)
+				}
+				if len(texts(es, Forged))+len(texts(es, Unopened)) == 0 {
+					t.Errorf("nothing says that a message could not be proven: %+v", es)
+				}
+				chat, err := grace.Chat(Slug("simon"))
+				if err != nil || c.met != (len(chat) == 1) || c.met && chat[0].Text != "the real one" {
+					t.Errorf("the chat with simon is %+v, %v", chat, err)
+				}
+			})
+		}
+	}
+}
+
 // Somebody renames the user while their board is open: what is sent to the new
 // name arrives there all the same.
 func TestAMessageToANewNameReachesAnOpenBoard(t *testing.T) {
