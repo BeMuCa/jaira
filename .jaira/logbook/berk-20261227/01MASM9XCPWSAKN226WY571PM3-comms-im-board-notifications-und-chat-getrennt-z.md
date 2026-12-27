@@ -1,7 +1,7 @@
 ---
 id: 01MASM9XCPWSAKN226WY571PM3
 title: "Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert"
-status: testing
+status: done
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,33 +18,45 @@ tags:
 blocked-by: []
 related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
-commits: []
+commits:
+  - 763462d25cc4fe442e0fa6a9a4aabe1e7c762e22
+  - e86d0c345f77abe8a5443906a1c0ce6e060f0820
+  - a9b66e3f3579ab2b38820f061a7ff54cafca29b3
+  - d28db0d07bbf333e6c679f6416a266c24159baca
+  - 01365a2de8955f6f062b50c679fb3a4ffd0c7535
+  - b475472311de00c649770b76070fbc3585466370
+  - 6e30f47242c432c3a54b7912e714de5efefc296d
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-27T02:03:02Z
+updated-at: 2026-12-27T03:33:20Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-27T01:47:39Z
-executed-by: opus-5-6 low
+executed-by: opus-5-6 medium
 outcome-what: "The head counts Notifications and Chat apart (Nn Cn when narrow). A counter goes down only where the selection is: a notification once its detail is beside the list, a person's messages once their conversation is, both only while they are on screen. Entries stay until x. The selection stays on its entry and its person when the lists change; when its entry leaves by itself nothing is selected. A read mark has no time limit and goes with its entry; a short absence keeps it. Sections by kind with counts, unread numbers beside the people in Chat."
 outcome-why: "The person sent the first version back on 2026-12-27: opening the view must not count everything as seen, and what has been seen must not come back after 30 days."
 outcome-resolves: "Items 3, 4, 5, 7, 9, 10 and 11 by the tests named in their proofs; 1, 2 and 6 unchanged. Checked: two writers, failed and partial reads, a failed write, too small windows, several names of one person. Open for the person: item 8."
-review-summary: "none"
-review-gaps: "inboxFresh and the 30 day rule removed, one readShown for every place; list and people widths shared by drawing and the on-screen check; sameMail shared by the read check and the kept selection; nothing else to remove"
+review-summary: "Full review. The board's head shows two counters, Notifications and Chat (N and C when narrow), instead of one '@ n'; a chat message counts at Chat only. A counter drops only for what the selection has open: the one notification whose detail is beside the list, or the messages of the person whose conversation is beside the people. Opening Comms sees just the first entry, and nothing is marked while the pane does not fit on screen. What was seen is stored in this clone's inbox.json under the same lock the fetch uses, has no time limit, and goes only when its entry is really gone (x, ticket changed, filed or rejected, milestone open again), not when a read merely missed it. The list is in sections by kind with counts, and the selection follows its entry, person and message when the lists change."
+review-gaps: |-
+  note: edge: internal/tui/inbox.go loadInbox - a first message from a person not yet in the people list counts at Chat, but the open Chat tab lists that person only after an arrow or C (with an empty list only after C), because the chat is reloaded only when the selected person has something unread; fix: reload it when any message is unread; test
+  note: limit: an entry that goes and comes back under the same key while no board is open (done, sent back, done again) stays seen; it is listed, only not counted
+  note: limit: the read mark of a ticket deleted outright stays in inbox.json, a few bytes each; nothing tells a deleted ticket from one that was not read
+  note: limit: an older installed jaira that writes the same clone's inbox.json drops the read marks, so seen entries count again until looked at once more; no entry is lost
 test-verdict: "pass: core/inbox and internal/tui green (RC=0), vet clean; items 1-7 and 9-11 checked by their tests, new ones for a filed milestone, up after the last row left, a late message. Throwaway board 120x32 at 01365a2de: Notifications 3 Chat 3; i 2/3; down 1/3; C (on bob) 1/2; down (grace) 1/0; restart 1/0; narrow N1 C0. Failure paths: unreadable and unwritable inbox file, tickets missing from a read. Two writers at once: TestMarkReadBesideARecordLosesNothing. Left for the person: item 8. Whole suite not run (tests: affected)"
 hunt-verdict: "pass: bughunt done at 01365a2de, 4 change: the blocker and two edges fixed, one kept as a limit (same key while no board is open); no hunt after the fix (stop-after-fix)"
 round: 5
 back-from: testing
 back-by: lane
 back-count: 1
-review-verdict: "accept: the fix-now edge is closed (one warning, no retry until the next reload, tested); items 1-7 and 9 hold, counters checked in a real run on a throwaway board. Open for the person: item 8. Whole suite not run (tests: affected)"
-review-round: 3
+review-verdict: "accept: items 1-7 and 9-11 hold in code, tests and a real run on a throwaway board; the give-back is done (only the selection counts down, nothing comes back after 30 days). Open for the person: item 8. Whole suite not run (tests: affected)"
+review-round: 5
 review-verdict-gaps: |-
-  note: limit: a question or acceptance still open 30 days after it was looked at counts as new once more; decided on the ticket, it keeps the read marks bounded
-  note: elsewhere: internal/tui/inbox.go commsIdx - the notification cursor is a list index, so an entry that arrives above it while Comms is open moves the selection, and x or enter then act on another row; there before this ticket, new ticket
-  note: limit: an older installed jaira that writes the same clone's inbox.json does not know the read marks and drops them, so looked-at entries count again until looked at once more; no entry is lost
-review-check: "1. cd ~/code/X_General/jaira-571PM3 && go build -o /tmp/jaira-571 ./cmd/jaira && eval \"$(bash /tmp/claude-1000/s/072678183298/scratchpad/demo-571.sh /tmp/jaira-571 2>/dev/null | tail -1)\" (builds this change and starts it on a throwaway board; press enter on the start screen)  2. look top right: Notifications 3 and Chat 3, both highlighted  3. press i: headings HANDED TO YOU 2, CHAT MESSAGES 3, MILESTONES AND EPICS 1, each row says new; Notifications is now 0, Chat still 3  4. press C, arrow down to grace, enter: '2 new' beside her name goes and Chat is 1  5. press esc twice, then i: all entries are still listed, none of the notifications says new  6. press esc, make the window narrow (about 35 columns): the head shows N0 C1"
+  note: edge: internal/tui/inbox.go loadInbox - a first message from a person not yet in the people list counts at Chat, but the open Chat tab lists that person only after an arrow or C (with an empty list only after C), because the chat is reloaded only when the selected person has something unread; fix: reload it when any message is unread; test
+  note: limit: an entry that goes and comes back under the same key while no board is open (done, sent back, done again) stays seen; it is listed, only not counted
+  note: limit: the read mark of a ticket deleted outright stays in inbox.json, a few bytes each; nothing tells a deleted ticket from one that was not read
+  note: limit: an older installed jaira that writes the same clone's inbox.json drops the read marks, so seen entries count again until looked at once more; no entry is lost
+review-check: "1. cd ~/code/X_General/jaira-571PM3 && go build -o ~/jaira-demo/jaira-571 ./cmd/jaira && L=$(bash ~/jaira-demo/demo-571.sh ~/jaira-demo/jaira-571 2>/dev/null | tail -1) && eval \"$L\" (starts this change on a throwaway board; press enter on the start screen): top right says Notifications 3 and Chat 3  2. press i: the list has headings HANDED TO YOU 2, CHAT MESSAGES 3, MILESTONES AND EPICS 1; only the first row has lost its \"new\", and the head says Notifications 2, Chat 3  3. press arrow down once: Notifications 1, Chat still 3, both rows are still listed  4. press C (selection on bob): Chat 2; press arrow down to grace: Chat 0, her \"2 new\" is gone without enter  5. press esc and make the window about 38 columns wide: the head says N1 C0  6. press q, then run eval \"$L\" again and press enter: still Notifications 1, Chat 0"
 stop-after-fix: "true"
-given-back: 0 before round 3
+given-back: 1 before round 5
 ---
 
 # Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert
@@ -153,3 +165,9 @@ given-back: 0 before round 3
 - **2026-12-27 02:02 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-27 02:02 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-27 02:02 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-27 02:03 · Berk** — worked: testing on opus-5-6 low (by jaira move)
+- **2026-12-27 02:05 · Berk** — review: give-back of 2026-12-27 checked, it has no numbered points: only the selection counts down, no 30 day limit, nothing off screen is marked, selection stays on entry and person, a missed read brings nothing back - all done in code and tests
+- **2026-12-27 02:05 · Berk** — review: done at b47547231
+- **2026-12-27 02:05 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-27 02:08 · Berk** — report: only the selection reads a notification or a chat, it stays on its entry, no time limit | signoff, context unknown | open: item 8 (steps in review-check), whole suite not run yet, edge: a first message of a new person shows in the open people list only after an arrow or C
+- **2026-12-27 02:09 · Berk** — Abnahme auf Wort der Person 2026-12-27: nach dem accept des Reviews ohne weitere Rueckfrage auf done, logbook, Sammel-PR, Release 0.7.3. Punkt 8 (seen by a person) hat die Person nicht am Board angesehen, er bleibt offen; deshalb --force durch die Hauptsitzung.

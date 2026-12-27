@@ -1,7 +1,7 @@
 ---
 id: 01M9DDXBZQK4W0C3JZADXW8KMC
 title: "Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen"
-status: in-progress
+status: done
 ready: true
 creator: Berk
 assignee: Berk
@@ -23,8 +23,15 @@ commits:
   - 37e760ff8e957e2508de50b13a6af92390f5acfb
   - 1cbe3e3c907f4d8622d2d186632af4533b16bce5
   - 45b392cfbe8c14ca6e279afb376cba7f4c491dcd
+  - dfc72992de98834712f1c01182bf04b55eec3471
+  - f55b1accae1f1e69918fc14ebf9c973bdc634afa
+  - b646db98b3f74778828aceeaa836fcbd531241d1
+  - 42eeab73a015d80ff9371f5375b1be43e583ba5e
+  - 9a499eff529b600527f83fca0165533d9b1c3e8f
+  - b1e8a58d0fd6f36d6f057537a37cc57ccc5d3dfc
+  - 6e30f47242c432c3a54b7912e714de5efefc296d
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-27T02:45:27Z
+updated-at: 2026-12-27T03:33:22Z
 updated-by: Berk
 claimed-by: GFSJHW-2990716
 claimed-at: 2026-12-27T02:38:12Z
@@ -32,10 +39,16 @@ executed-by: opus-5-6 medium
 outcome-what: "Die Person setzt ihren jaira-Namen selbst, einmal je Rechner: gefragt vom Installer, von jaira/board/init und jaira web; Agenten bekommen eine Zeile auf stderr. Eine zufaellige User-ID je Rechner verbindet ihn mit dem Eintrag in der people-Liste; ist der Name schon da oder geaendert, fragt jaira nach."
 outcome-why: "Bisher hing alles am git-Namen: wer keinen brauchbaren hatte, blieb unsichtbar, und ein Namenswechsel erzeugte Verwechslungen."
 outcome-resolves: "Alle Punkte ausser den drei 'seen by a person'."
-review-summary: "none"
-review-gaps: none
-test-verdict: "pass: name tests green at 9a499eff5"
-hunt-verdict: "fail: whoami --here with the name of an entry without an id kept it but never linked the id, so the question came back"
+review-summary: "Full review at b1e8a58d0 (the change since 42eeab73a has 98 lines, too many for a delta). Each person now chooses their jaira name themselves, once per computer: the installer, 'jaira', 'jaira board', 'jaira init' and the page of 'jaira web' ask for it, 'jaira whoami --set' changes it, and git's name is only a suggestion. A random id per computer, kept in ~/.jaira and on the shared people list, ties the computer to its person instead of the git name, so a git name jaira cannot store no longer hides anybody. If the name is already on a board's list, jaira asks 'is that you?' instead of taking it; after a name change it asks once per board whether to rename. Agents are never asked and get one line on stderr telling them to ask the person. Since the last review: names from the list are quoted in the terminal questions, and answering with the name one already has on the board ties that entry to this computer, also for an old name jaira would refuse today."
+review-gaps: |-
+  note: edge: internal/cli/name.go:139 (nameHere) - "jaira whoami --here=<the name one has here>", the line an agent gets for no to a rename, needs a reachable remote and, while the id is not on the entry yet, a push: offline it exits 1, the no is not remembered and the question comes back at the next next/resume/claim (tried: remote gone, exit 1, asked again; remote back, exit 0, quiet). Terminal and page are not affected. Fix: when the name is the one the entry already has, remember the no first and tie the id afterwards
+  note: edge: internal/cli/name.go:266 (settleName) - on a board with no people list yet and a remote that hangs, every start of the board waits 3 s, also when no question is open; needs a rule for when to skip the fetch
+  note: edge: core/people/people.go:418 (unseen) - variation selectors (U+FE00-FE0F) and the blank U+2800 still pass, so two names can look alike; a ban needs an exception for emoji
+  note: limit: "whoami --set" renames an entry without any id that the git name finds, without asking; with a shared git name such as vscode that can be somebody else's entry (follows from DoD 19)
+  note: limit: scripts/install.ps1 was only read, never run: no Windows terminal here
+  note: elsewhere: internal/cli/people.go (printPeople) prints names of the list unquoted, there before this change
+test-verdict: "pass: people, identity, web, cli green at b1e8a58d0 (18 cli tests that dial a dead port skipped, they hang on this machine); inbox, board, release, gitref green at 42eeab73a; tui, refsync, role at f55b1acca; 0.7.2 interop, parallel writers, failure paths, installer and page API tried by hand. Not run: install.ps1, a browser. Items 14, 15, 26 left for the person"
+hunt-verdict: "pass: bughunt done at b1e8a58d0, 1 change, no blocker: whoami --here needs the remote, noted"
 round: 9
 back-from: testing
 back-by: lane
@@ -48,16 +61,16 @@ review-check: |-
   4. (seen by a person: the page, questions 1 and 2) export HOME=$X/home2; git config user.name other; $X/jaira web - the page asks "What should jaira call you?". Type Sam, Save: it now asks "Is that you?". Click "That is me": the question is gone.
   5. (seen by a person: the page, question 3) Ctrl-C, then: (cd $X && $X/jaira whoami --set Kim); $X/jaira web - the page asks "On this board you are Sam. Rename to Kim?". Click Rename: the question is gone.
   6. (seen by a person: the installer itself, only once a release with --ask is out) in a new terminal run the curl line of the README - after "installed ..." it asks for your name with the one already set in brackets; Enter keeps it.
-review-verdict: "accept: every item an agent can prove holds, tried on a throwaway board with several computers, the page and the real 0.7.2; no blocker, two small edges go back once as fix-now"
-review-round: 7
+review-verdict: "accept: every item an agent can prove holds, tried at b1e8a58d0 on a throwaway board with several computers, the board in a terminal and the page's API; both fix-now points of the last review are closed; no blocker. Open for the person: items 14, 15 and 26"
+review-round: 9
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/cli/name.go:142 (nameHere) - a list entry found only by the git name (no id yet) whose old name jaira refuses today cannot be kept: the printed "jaira whoami --here=..." fails with "not a usable name" and the question stays open; use list.Entry(me) instead of list.ByID(me.ID) and add that case to TestAnOldNameCanBeKept
-  note: edge: fix-now: internal/cli/name.go:306 and 321, internal/cli/whoami.go:124 - a name from the shared people list is printed to the terminal unquoted, so escape codes somebody pushed act on it; print it with %q as the "also" part already is
-  note: edge: internal/cli/name.go:266 (settleName) - on a board with no people list yet and a remote that hangs, every start of the board waits 3 s, also when no question is open (measured 3.1 s twice, 0.1 s with a list); needs a rule for when to skip the fetch
-  note: edge: core/people/people.go:417 (unseen) - variation selectors (U+FE00-FE0F) and the blank U+2800 still pass, so two names can look alike; a ban needs an exception for emoji
+  note: edge: internal/cli/name.go:139 (nameHere) - "jaira whoami --here=<the name one has here>", the line an agent gets for no to a rename, needs a reachable remote and, while the id is not on the entry yet, a push: offline it exits 1, the no is not remembered and the question comes back at the next next/resume/claim (tried: remote gone, exit 1, asked again; remote back, exit 0, quiet). Terminal and page are not affected. Fix: when the name is the one the entry already has, remember the no first and tie the id afterwards
+  note: edge: internal/cli/name.go:266 (settleName) - on a board with no people list yet and a remote that hangs, every start of the board waits 3 s, also when no question is open; needs a rule for when to skip the fetch
+  note: edge: core/people/people.go:418 (unseen) - variation selectors (U+FE00-FE0F) and the blank U+2800 still pass, so two names can look alike; a ban needs an exception for emoji
   note: limit: "whoami --set" renames an entry without any id that the git name finds, without asking; with a shared git name such as vscode that can be somebody else's entry (follows from DoD 19)
   note: limit: scripts/install.ps1 was only read, never run: no Windows terminal here
-  note: elsewhere: internal/cli/people.go (printPeople) prints names of the list unquoted too, there before this change
+  note: elsewhere: internal/cli/people.go (printPeople) prints names of the list unquoted, there before this change
+given-back: 0 before round 9
 ---
 
 # Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen
@@ -223,3 +236,11 @@ How (main session, not the person): random id in ~/.jaira, carried by the people
 - **2026-12-27 02:44 · Berk** — bughunt: change: blocker: internal/cli/name.go:142 - class: "whoami --here <name>" (also the page answer "here" and the terminal question) with the name an entry already has, where that entry is found only by git name or email and carries no id, now returns before the id is written, yet reports success; before 9a499eff5 (check was list.ByID) it wrote the id. openQuestion (name.go:74) closes askIfYou only when list.ByID finds an entry, and linkName (name.go:172) skips this state, so nothing else heals it. Example: people list "Berk: other, id=<other computer>" and "Ada L: ada" (no id), git user.name ada, computer name Berk: answer no, then "Ada L" - the same question comes back at once and for ever, in the terminal loop, on the page and as the agent nudge; "whoami --here <name> --json" says published true though the list is unchanged. The early return is only needed for a name people.Check refuses; a valid name on an entry without an id still has to be claimed. ran: go test -overlay <scratch test> -run TestHuntNoAgain ./internal/cli (fails 3/3 on 9a499eff5: cli, page, terminal; passes 3/3 with name.go of 42eeab73a)
 - **2026-12-27 02:44 · Berk** — hunt report: 1 finding, 1 change (blocker), 0 pre-existing, as a note on XW8KMC | read whole: none; read as a diff since 42eeab73a: internal/cli/name.go, internal/cli/name_test.go, internal/cli/whoami.go, with core/people/people.go and core/identity as their surroundings | not checked: the page in a browser (its answer was run through answerFromPage only), the full test suite (short RAM)
 - **2026-12-27 02:45 · Berk** — bughunt: done at 9a499eff5 - 1 findings (1 change, 0 pre-existing) in 1 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/board/announce.go core/gitref/gitref.go core/identity/identity.go core/identity/identity_test.go core/identity/name.go core/people/people.go core/people/people_test.go core/release/notes/XW8KMC.md core/web/ui/dist/assets/index-BtN2TYR_.js core/web/ui/dist/assets/index-CAg6ynEI.css core/web/ui/dist/assets/index-CsdG8QRF.js core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/features/choose-name/api/name.ts core/web/ui/src/features/choose-name/index.ts core/web/ui/src/features/choose-name/ui/ChooseName.svelte core/web/web.go docs/COMMANDS.md internal/cli/board.go internal/cli/claim.go internal/cli/fetch.go internal/cli/flow.go internal/cli/home.go internal/cli/name.go internal/cli/name_test.go internal/cli/resume.go internal/cli/tickets.go internal/cli/web.go internal/cli/whoami.go scripts/install.ps1 scripts/install.sh
+- **2026-12-27 02:48 · Berk** — bughunt: change: internal/cli/name.go:140 - class: 'whoami --here <the name one already has here>', the command the agent line prints for no to a rename, now counts only if a fetch, Claim and, where the id is not on the entry yet, a push all succeed; when one fails, name-kept is not written and the same question comes back at every 'next', 'resume' and 'claim'. b1e8a58d0 brought it in: 9a499eff5 kept the name locally. examples: remote unreachable (exit 1); remote refuses the push, as for somebody with read access only (exit 1, never answerable by that command); two lines 'Ada' in a hand-edited list with the id on the second (exit 3, '"Ada" is a name of Ada', core/people/people.go:345). Terminal and page are not affected, their no calls keepName directly. No blocker: the error is reported and nothing is lost. ran: both builds on a throwaway board with list 'Ada: ada' and computer name 'Ada L': 'jaira next; jaira whoami --here=Ada; jaira next' - 9a499eff5 exits 0 and is quiet after, b1e8a58d0 fails and asks again in all three
+- **2026-12-27 02:48 · Berk** — hunt report: 1 finding, a change and no blocker, as a note on XW8KMC | no module read whole; read as a diff since 9a499eff5: core/people/people.go, internal/cli/name.go, internal/cli/name_test.go, with the code they call | the real public remote was not tried, only a local bare one
+- **2026-12-27 02:48 · Berk** — bughunt: done at b1e8a58d0 - 1 findings (1 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/board/announce.go core/gitref/gitref.go core/identity/identity.go core/identity/identity_test.go core/identity/name.go core/people/people.go core/people/people_test.go core/release/notes/XW8KMC.md core/web/ui/dist/assets/index-BtN2TYR_.js core/web/ui/dist/assets/index-CAg6ynEI.css core/web/ui/dist/assets/index-CsdG8QRF.js core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/features/choose-name/api/name.ts core/web/ui/src/features/choose-name/index.ts core/web/ui/src/features/choose-name/ui/ChooseName.svelte core/web/web.go docs/COMMANDS.md internal/cli/board.go internal/cli/claim.go internal/cli/fetch.go internal/cli/flow.go internal/cli/home.go internal/cli/name.go internal/cli/name_test.go internal/cli/resume.go internal/cli/tickets.go internal/cli/web.go internal/cli/whoami.go scripts/install.ps1 scripts/install.sh
+- **2026-12-27 02:54 · Berk** — review: walked again at b1e8a58d0: check steps 1 to 5 as written, the board and whoami --ask in a pseudo-terminal, the page only through its API (no browser). The payload's diff also carries EH6Z0N, NDE933 and master through merges; those were reviewed on their own tickets and not read here.
+- **2026-12-27 02:54 · Berk** — review: done at b1e8a58d0
+- **2026-12-27 02:54 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-27 02:55 · Berk** — worker report 2026-12-27: Runde mit User-ID fertig, Branch gepusht bei b1e8a58d0, wartet auf die Person in signoff; offen 14, 15, 26 (review-check).
+- **2026-12-27 02:55 · Berk** — Abnahme auf Wort der Person 2026-12-27: nach dem accept des Reviews ohne weitere Rueckfrage auf done, logbook, Sammel-PR, Release 0.7.3. Die Punkte 'seen by a person' hat die Person nicht angesehen, sie bleiben offen; deshalb --force durch die Hauptsitzung.
