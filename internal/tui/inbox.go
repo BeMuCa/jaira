@@ -280,7 +280,7 @@ func (m *Model) readShown() {
 	}
 	// A message that arrived below the selected one, out of the window, is not seen.
 	below := map[string]bool{}
-	if len(m.chatLines) > 0 {
+	if len(m.chatLines) > 0 && m.unreadFrom(m.chatPartner()) > 0 {
 		_, _, to := m.chatWindow(m.commsRows(2 + len(m.commsHints())))
 		for _, l := range m.chatLines[to:] {
 			below[l.Key] = true
