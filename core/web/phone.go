@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -264,7 +265,12 @@ func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
 
 func readBody(w http.ResponseWriter, r *http.Request, v any) bool {
 	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("the request cannot be read; reload the page"))
+		msg := errors.New("the request cannot be read; reload the page")
+		// A reload does not make a long text shorter: name the limit.
+		if big := new(*http.MaxBytesError); errors.As(err, big) {
+			msg = fmt.Errorf("the request is over %d bytes", (*big).Limit)
+		}
+		writeError(w, http.StatusBadRequest, msg)
 		return false
 	}
 	return true

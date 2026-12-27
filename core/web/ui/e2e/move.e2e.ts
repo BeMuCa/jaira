@@ -2284,6 +2284,14 @@ test('what was typed into Create ticket survives until it is created or emptied'
   await page.reload();
   await open();
   await newTicket().getByRole('alert').filter({ hasText: 'may already exist' }).waitFor();
+  // A refusal after that says nothing about the first send: the warning stays.
+  await page.route(TICKETS, (r) => r.fulfill({ status: 400, json: { error: 'no such thing' } }));
+  await ticketButton().click();
+  await newTicket().getByRole('alert').filter({ hasText: /no such thing.*may already exist/ }).waitFor();
+  await page.unrouteAll();
+  await page.reload();
+  await open();
+  await newTicket().getByRole('alert').filter({ hasText: 'may already exist' }).waitFor();
   await cancel();
 
   const other = await freshRepo(t, 'draft-two');
@@ -2313,6 +2321,16 @@ test('what was typed into Create ticket survives until it is created or emptied'
   await open();
   assert.equal(await field(/^Title/).inputValue(), '');
   await typeTicket('emptied');
+  await page.route(TICKETS, (r) => r.abort());
+  await ticketButton().click();
+  await newTicket().getByRole('alert').filter({ hasText: 'may already exist' }).waitFor();
+  await page.unrouteAll();
+  // Emptied, the form forgets the send too: what is typed next is new.
+  for (const [name] of FIELDS) await field(name).fill('');
+  await typeTicket('typed after emptying');
+  await cancel();
+  await open();
+  assert.equal(await newTicket().getByText('may already exist').count(), 0);
   for (const [name] of FIELDS) await field(name).fill('');
   await cancel();
   assert.deepEqual(await page.evaluate(() => Object.entries(localStorage).filter(([k, v]) => k.startsWith('jaira.new-ticket:') && v)), []);
@@ -2337,11 +2355,13 @@ test('a registered phone creates a ticket, once, whatever became of the answer',
   const carried: string[] = [];
   let lose = false;
   let unclear = false;
+  let refuse = false;
   await context.route('https://board.test/**', async (route) => {
     const asked = route.request();
     const to = new URL(asked.url());
     if (to.pathname.endsWith('/events')) return route.abort();
     if (unclear && to.pathname.endsWith('/api/changes')) return route.fulfill({ status: 409, json: { error: 'nobody knows how it ended', kind: 'unclear' } });
+    if (refuse && to.pathname.endsWith('/api/changes')) return route.fulfill({ status: 400, json: { error: 'no such thing' } });
     const headers = Object.fromEntries(Object.entries(await asked.allHeaders()).filter(([k]) => !k.startsWith(':') && k !== 'accept-encoding'));
     const body = asked.postDataBuffer() ?? undefined;
     carried.push(`${asked.url()} ${body ?? ''}`);
@@ -2442,6 +2462,15 @@ test('a registered phone creates a ticket, once, whatever became of the answer',
   await dlg.getByRole('alert').filter({ hasText: 'nobody knows how it ended' }).waitFor();
   await reload();
   await dlg.getByRole('alert').filter({ hasText: 'may already exist' }).waitFor();
+
+  // A refusal after that keeps the warning beside it.
+  unclear = false;
+  refuse = true;
+  await until(() => unlock.isVisible(), 'no Unlock').catch(() => {});
+  if (await unlock.isVisible()) await unlock.click();
+  await until(() => create.isEnabled(), 'Create stays off');
+  await create.click();
+  await dlg.getByRole('alert').filter({ hasText: /no such thing.*may already exist/ }).waitFor();
 });
 
 test('the dialog writes to the repository it was opened in', async (t) => {

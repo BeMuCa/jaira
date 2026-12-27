@@ -39,9 +39,12 @@ export function readDraft(repo: string, me: string, tags: readonly string[], sto
 
 export const dropDraft = (repo: string, store?: Store) => writeSetting(key(repo), '', store);
 
+// A form as it opened, or as it was emptied again.
+export const isUntouched = (d: Draft, me: string) =>
+  !d.title && !d.goal && !d.context && !d.dod && d.assignee === me && !d.tags.length && !d.epic;
+
 // A form as it opened keeps nothing.
 export function keepDraft(repo: string, d: Draft, me: string, store?: Store) {
-  const untouched = !d.title && !d.goal && !d.context && !d.dod && d.assignee === me && !d.tags.length && !d.epic;
-  if (untouched) dropDraft(repo, store);
+  if (isUntouched(d, me)) dropDraft(repo, store);
   else writeSetting(key(repo), JSON.stringify(d), store);
 }

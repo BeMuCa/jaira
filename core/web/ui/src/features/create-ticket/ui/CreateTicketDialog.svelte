@@ -10,7 +10,7 @@
   import { pushFailure } from '@/shared/lib/push';
   import { say } from '@/shared/lib/toast.svelte';
   import CreateDialog from '@/shared/ui/CreateDialog.svelte';
-  import { dropDraft, keepDraft, readDraft } from '../model/draft';
+  import { dropDraft, isUntouched, keepDraft, readDraft } from '../model/draft';
   import { body, missing } from '../model/ticket';
 
   let { repo, project, board, me, people, tags, onmade, onopen, onclose }: {
@@ -37,6 +37,8 @@
   let isMade = false;
   $effect(() => {
     const d = $state.snapshot(draft);
+    // An emptied form is a new one: the send before it is forgotten.
+    if (isUntouched(d, me)) draft.sent = false;
     if (!isMade) keepDraft(repo, d, me);
   });
 
@@ -44,8 +46,9 @@
   let epicsError = $state('');
   // Sent under no number, or under one nobody knows the end of: the person is
   // asked to look.
+  const look = 'The ticket may already exist: look on the board before you try again.';
   // svelte-ignore state_referenced_locally
-  let error = $state(draft.sent ? 'This was sent before and no answer arrived. The ticket may already exist: look on the board before you try again.' : '');
+  let error = $state(draft.sent ? `This was sent before and no answer arrived. ${look}` : '');
   let busy = $state(false);
   let half = $state<{ id: string; text: string } | null>(null);
 
@@ -75,6 +78,7 @@
   async function byComputer() {
     const epic = draft.epic;
     let t: { id: string; handle: string };
+    const sentBefore = draft.sent;
     draft.sent = true;
     keepDraft(repo, $state.snapshot(draft), me);
     try {
@@ -84,8 +88,9 @@
       // the write may have happened.
       const lost = !(e instanceof HttpError) || e.status < 300 || e.status >= 500;
       const what = e instanceof HttpError ? e.message : `jaira web did not answer (${message(e)})`;
-      draft.sent = lost;
-      error = lost ? `${what}. The ticket may already exist: look on the board before you try again.` : what;
+      // A refusal now says nothing about an earlier send.
+      draft.sent = sentBefore || lost;
+      error = draft.sent ? `${what}. ${look}` : what;
       return;
     }
     await made(t, epic, async () => {
@@ -124,8 +129,10 @@
         if (e.kind === 'unclear') {
           draft.id = newId();
           draft.sent = true;
+          error = e.message;
+        } else {
+          error = draft.sent ? `${e.message}. ${look}` : e.message;
         }
-        error = e.message;
       }
       return;
     }

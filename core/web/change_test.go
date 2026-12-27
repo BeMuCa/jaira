@@ -220,6 +220,21 @@ func TestAChangeThatDoesNotHoldWritesNothing(t *testing.T) {
 	}
 }
 
+func TestAChangeOverTheLimitSaysSo(t *testing.T) {
+	src := &fakeSource{}
+	send, sign, _ := signing(t, src)
+	// Quotes are escaped twice on the way, so far fewer of them are over.
+	for name, long := range map[string]string{"text": strings.Repeat("a", 1<<20), "quotes": strings.Repeat(`\"`, 300_000)} {
+		w := send(sign("a", "create", strings.Replace(wholeTicket, `"c"`, `"`+long+`"`, 1)))
+		if w.Code != 400 || !strings.Contains(w.Body.String(), "the request is over 1048576 bytes") {
+			t.Errorf("%s: %d %.200s; want 400 naming the limit", name, w.Code, w.Body)
+		}
+	}
+	if len(src.assigned) != 0 {
+		t.Fatalf("written: %v", src.assigned)
+	}
+}
+
 // From outside only a registered phone writes, and only once it knew who held
 // it: a page that made its session itself has nothing to show.
 func TestOnlyARegisteredPhoneAfterFaceIDWrites(t *testing.T) {
