@@ -92,6 +92,31 @@ func TestWebAcceptFindsCommitsOnTheRemote(t *testing.T) {
 	}
 }
 
+// Whether the press fetches is read off the ticket the move is judged on: a
+// file older than its ref may name the target lane already, and then pushed
+// code nobody hunted would pass on the branches fetched last.
+func TestWebFetchReadsTheTicketTheMoveJudges(t *testing.T) {
+	for _, stale := range []string{"signoff", "backlog"} {
+		t.Run("file says "+stale, func(t *testing.T) {
+			d := newDecidable(t, "behind", "in-progress", "ada", false)
+			if out, err := runCLI(t, d.ada, "lanes", "add", "testing"); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			server := d.server()
+			commitFile(t, server, "package x\n", "feat("+d.h+"): work")
+			gitRun(t, server, "push", "--quiet", "origin", "HEAD:refs/heads/story")
+			old := regexp.MustCompile(`(?m)^status: .*$`).ReplaceAll(d.old, []byte("status: "+stale))
+			if err := os.WriteFile(d.path, old, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			ans := d.b.want(409, "POST", "/"+d.id+"/move", `{"to":"signoff","from":"in-progress","shown":"","version":`+quote(d.shown()["version"].(string))+`}`)
+			if said := fmt.Sprint(ans["refused"]); !strings.Contains(said, "needs_bughunt") {
+				t.Error(said)
+			}
+		})
+	}
+}
+
 // The list read off the remote branches: no snapshot commit, no commit scoped
 // to other tickets, one of a rebased patch's copies.
 func TestWebAcceptCommitListFromTheRemote(t *testing.T) {
@@ -388,6 +413,58 @@ func codeSays(vs gate.Violations, code string) string {
 	return ""
 }
 
+// A card of a ticket with no current file here cannot be dragged, so no refusal
+// sends the person to drag it, or to the panel's fields, without a pull first.
+func TestWebRefusalsOfACardThatCannotBeDragged(t *testing.T) {
+	tk := &ticket.Ticket{ID: "01M7WWZWSDHK37DGGHJFDF0YD6", Status: "in-progress"}
+	const or = " — or, as the person deciding, pass --force"
+	in := gate.Violations{
+		{Code: gate.CodeNotOwner, Message: "x belongs to eve — ask them, take it over, or override with --force"},
+		{Code: gate.CodeNeedsReason, Message: `lane "blocked" needs to know what x is waiting on: pass --reason "<what>"`},
+		{Code: gate.CodeNeedsSignal, Message: "no definition-of-done checklist to satisfy. Add one to the body, or pass --force to override deliberately"},
+		{Code: gate.CodeVerdictSendBack, Message: "x" + or},
+		{Code: gate.CodeNeedsBughunt, Message: "x" + or},
+		{Code: gate.CodeHuntUncommitted, Message: "x" + or},
+	}
+	for theirs, pull := range map[bool]string{false: "'jaira pull DF0YD6'", true: "'jaira pull DF0YD6 --steal'"} {
+		for _, owed := range []*gitrepo.Repo{nil, {Dir: "/x", Revs: []string{"--remotes"}}, {Dir: "/trees/own"}} {
+			for _, v := range pageWords(in, &lane.Set{}, tk, pageAt{onRef: true, theirs: theirs, served: "/x", owed: owed}) {
+				if !strings.Contains(v.Message, pull+", then drag the card there") {
+					t.Errorf("%s: %s", v.Code, v.Message)
+				}
+				// Nothing but that names a drag, or a field the read-only panel lacks.
+				rest := strings.ReplaceAll(v.Message, pull+", then drag the card there", "")
+				if regexp.MustCompile(`drag|waiting-on|Add one in the panel|--force|--reason`).MatchString(rest) {
+					t.Errorf("%s: %s", v.Code, v.Message)
+				}
+			}
+		}
+	}
+}
+
+// The steps those words name do work. A ticket only on its ref that somebody
+// else holds takes --steal; a file older than the ref is brought up to it by a
+// plain pull. Then the card can be moved with force.
+func TestWebRefusalStepsWorkOnACardThatCannotBeDragged(t *testing.T) {
+	for place, steps := range map[string][]string{"ref": {"pull", "--steal"}, "behind": {"pull"}} {
+		t.Run(place, func(t *testing.T) {
+			d := newDecidable(t, place, "signoff", "grace", false)
+			if out, err := runAndSend(t, d.ada, "pull", d.id); (err == nil) != (place == "behind") {
+				t.Fatalf("plain pull: %v\n%s", err, out)
+			}
+			if out, err := runAndSend(t, d.ada, append(steps, d.id)...); err != nil {
+				t.Fatalf("%v: %v\n%s", steps, err, out)
+			}
+			got := d.shown()
+			if got["on-ref-only"] != false || got["behind-ref"] != false {
+				t.Fatalf("still not draggable: %v %v", got["on-ref-only"], got["behind-ref"])
+			}
+			d.b.want(200, "POST", "/"+d.id+"/move",
+				`{"to":"done","from":"signoff","shown":"","force":true,"version":`+quote(got["version"].(string))+`}`)
+		})
+	}
+}
+
 // Every refusal of a move says what the page can do. A new gate code needs a row.
 func TestWebRefusalsNameThePage(t *testing.T) {
 	ada, _ := twoBoards(t)
@@ -487,7 +564,7 @@ func TestWebRefusalsNameThePage(t *testing.T) {
 	}
 	// A ticket on its ref has a read-only panel: no checklist is added there.
 	bare := pageWords(gated("in-progress", "done", ticket.Ticket{}, gate.Request{}, ""), lanes, tk, pageAt{onRef: true})
-	if msg := codeSays(bare, gate.CodeNeedsSignal); strings.Contains(msg, "panel") || !strings.Contains(msg, "Add one to the body") || !strings.Contains(msg, "'jaira pull DF0YD6', then 'jaira dod DF0YD6 --add") {
+	if msg := codeSays(bare, gate.CodeNeedsSignal); strings.Contains(msg, "in the panel") || !strings.Contains(msg, "Add one to the body") || !strings.Contains(msg, "'jaira pull DF0YD6', then 'jaira dod DF0YD6 --add") {
 		t.Error(msg)
 	}
 	if msg := codeSays(bare, gate.CodeNeedsCommits); !strings.Contains(msg, "'jaira pull DF0YD6', then 'jaira set DF0YD6 commits=") {
