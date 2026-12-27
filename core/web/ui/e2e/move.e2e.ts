@@ -6065,7 +6065,7 @@ async function decidingBoard(t: TestContext) {
     assert.equal(await panel().getByText('jaira pull').count(), 0);
   };
   // Another clone writes a note on the ticket and sends it.
-  const teammate = (id: string, note: string) => {
+  const teammate = (id: string, note: string, write = ['note', id, note]) => {
     const other = join(root, `other-${++remotes}`);
     // A home of its own, or the server lists the clone as a repository.
     const theirs = { ...env, HOME: `${other}-home`, JAIRA_HOME: join(`${other}-home`, '.jaira') };
@@ -6077,7 +6077,7 @@ async function decidingBoard(t: TestContext) {
     there(bin, 'init');
     there(bin, 'fetch');
     there(bin, 'pull', id);
-    there(bin, 'note', id, note);
+    there(bin, ...write);
   };
   return { lies, open, teammate, bare };
 }
@@ -6392,3 +6392,136 @@ test('Accept from the page fetches work that is only on the remote', async (t) =
   await onDisk(id, 'done');
   assert.ok((show(id).commits as string[]).includes(sha), JSON.stringify(show(id).commits));
 });
+
+// A ticket with no current file here, in the lane asked for.
+function lying(place: 'ref' | 'behind', title: string, l = 'todo') {
+  const id = ticket(title, 'backlog');
+  jaira('pull', id);
+  const path = file(id);
+  const before = readFileSync(path, 'utf8').replace(/^updated-at: .*\n/m, '').replace(/\n---\n/, '\nupdated-at: 2000-01-01T00:00:00Z\n---\n');
+  jaira('dod', id, '1', '--done', '--proof', 'x');
+  if (l !== 'backlog') jaira('move', id, '--to', l, '--force', '--what', 'w', '--why', 'y', '--resolves', 'r');
+  if (place === 'ref') rmSync(path);
+  else writeFileSync(path, before);
+  const held = () => readdirSync(join(repo, '.jaira', 'tickets')).filter((f) => f.startsWith(id)).map((f) => readFileSync(join(repo, '.jaira', 'tickets', f), 'utf8'));
+  const was = held();
+  return { id, held, untouched: () => assert.deepEqual(held(), was, `${place}: the file here changed`) };
+}
+
+const slotBox = (label: string) => panel().getByLabel(label, { exact: true });
+// Typed into a saved box and written.
+async function saveBox(label: string, text: string) {
+  await slotBox(label).fill(text);
+  await slotBox(label).press('Control+Enter');
+}
+
+for (const place of ['ref', 'behind'] as const) {
+  test(`fields, checklist and tags of a ticket on its ${place} are edited in the panel`, async (t) => {
+    const b = await decidingBoard(t);
+    const { id, untouched } = lying(place, `edit ${place}`);
+    await b.open(id);
+    const written = async (check: (s: ReturnType<typeof show>) => boolean, what: string) => {
+      await until(() => check(show(id)), what);
+      untouched();
+    };
+    await saveBox('Goal', `goal of ${place}`);
+    await written((s) => s.goal === `goal of ${place}`, 'goal');
+    await saveBox('Context', `context of ${place}`);
+    await written((s) => s.context === `context of ${place}`, 'context');
+    await saveBox('Done when item 1 text', 'reworded here');
+    await written((s) => s.dod_items[0].text === 'reworded here', 'item text');
+    await saveBox('Done when item 1 proof', 'seen here');
+    await written((s) => s.dod_items[0].proof === 'seen here', 'proof');
+    await panel().getByLabel('New Done when item').fill('one more');
+    await panel().getByLabel('New Done when item').press('Enter');
+    await written((s) => s.dod_items.length === 2 && s.dod_items[1].text === 'one more', 'new item');
+    await panel().getByRole('button', { name: 'Change tags' }).click();
+    await panel().getByLabel('Filter tags').fill(`tag-${place}`);
+    await panel().getByLabel('Filter tags').press('Enter');
+    await written((s) => (s.tags ?? []).includes(`tag-${place}`), 'tag');
+  });
+
+  test(`a teammate writes a ticket on its ${place} while it is edited`, async (t) => {
+    const b = await decidingBoard(t);
+    const { id } = lying(place, `edit meanwhile ${place}`);
+    // No live updates: the panel keeps what it showed.
+    await page.route('**/api/events', (r) => r.abort());
+    await b.open(id);
+
+    // Another field: the typed one lands.
+    b.teammate(id, '', ['set', id, 'context=theirs']);
+    await saveBox('Goal', 'mine');
+    await until(() => show(id).goal === 'mine' && show(id).context === 'theirs', 'goal beside their context');
+
+    // The same field: both texts.
+    await b.open(id);
+    b.teammate(id, '', ['set', id, 'goal=their goal']);
+    await saveBox('Goal', 'my second goal');
+    await panel().getByRole('button', { name: 'Use theirs' }).waitFor();
+    assert.equal(await slotBox('Goal').inputValue(), 'my second goal');
+    assert.equal(show(id).goal, 'their goal');
+    await panel().getByRole('button', { name: 'Use theirs' }).click();
+
+    // Delete is refused, the typed handle stays, the panel shows the new text.
+    await b.open(id);
+    await more('Delete…');
+    const typed = asked('Delete').getByRole('textbox');
+    await typed.fill(show(id).handle);
+    b.teammate(id, '', ['set', id, 'goal=written under the dialog']);
+    await asked('Delete').getByRole('button', { name: 'Delete for good' }).click();
+    await asked('Delete').getByRole('alert').waitFor();
+    assert.equal(await typed.inputValue(), show(id).handle);
+    await until(async () => (await slotBox('Goal').inputValue()) === 'written under the dialog', 'panel never showed it');
+    await asked('Delete').getByRole('button', { name: 'Delete for good' }).click();
+    await card(id).waitFor({ state: 'detached' });
+  });
+
+  test(`archive, Undo, file away and delete a ticket on its ${place}`, async (t) => {
+    const b = await decidingBoard(t);
+    const { id, held } = lying(place, `archive ${place}`);
+    await b.open(id);
+    await more('Archive');
+    await card(id).waitFor({ state: 'detached' });
+    assert.deepEqual(held(), []);
+    await toast().getByRole('button', { name: 'Restore', exact: true }).click();
+    await inLane(id, 'todo');
+    assert.deepEqual(held(), []);
+
+    const done = lying(place, `file away ${place}`, 'done');
+    await b.open(done.id);
+    await more('File away');
+    await card(done.id).waitFor({ state: 'detached' });
+    assert.deepEqual(done.held(), []);
+    assert.ok(show(done.id).filed_away.includes('logbook'));
+
+    const gone = lying(place, `delete ${place}`);
+    await b.open(gone.id);
+    const { handle } = show(gone.id);
+    await more('Delete…');
+    await asked('Delete').getByRole('textbox').fill(handle);
+    await asked('Delete').getByRole('button', { name: 'Delete for good' }).click();
+    await card(gone.id).waitFor({ state: 'detached' });
+    assert.deepEqual(gone.held(), []);
+    assert.equal(run('git', 'ls-remote', b.bare, `refs/jaira/tickets/${gone.id}`), '');
+  });
+
+  test(`text typed on a ticket on its ${place} survives an unreachable remote and lands on the next press`, async (t) => {
+    const b = await decidingBoard(t);
+    const { id, untouched } = lying(place, `offline ${place}`);
+    await b.open(id);
+    run('git', 'remote', 'set-url', 'origin', `${b.bare}-gone`);
+    await saveBox('Goal', 'typed while away');
+    await panel().getByText('nothing was written', { exact: false }).first().waitFor();
+    await panel().getByLabel('New Done when item').fill('item while away');
+    await panel().getByLabel('New Done when item').press('Enter');
+    await until(async () => (await panel().getByText('nothing was written', { exact: false }).count()) > 1, 'item refusal');
+    assert.equal(await slotBox('Goal').inputValue(), 'typed while away');
+    assert.equal(await panel().getByLabel('New Done when item').inputValue(), 'item while away');
+    run('git', 'remote', 'set-url', 'origin', b.bare);
+    await slotBox('Goal').press('Control+Enter');
+    await until(() => show(id).goal === 'typed while away', 'goal');
+    await panel().getByLabel('New Done when item').press('Enter');
+    await until(() => show(id).dod_items.length === 2, 'item');
+    untouched();
+  });
+}
