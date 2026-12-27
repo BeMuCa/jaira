@@ -11,6 +11,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
@@ -355,7 +356,7 @@ func (w *webSource) moveOne(id string, in web.MoveInput, fetched fetchOutcome, l
 		return res, webErr(pageErr(t, err))
 	}
 	if len(r.Refused) > 0 {
-		at.noRemote = gitAt(w.s.WorkTree(), "remote") == ""
+		at.noRemote = len(gitref.Remotes(w.s.WorkTree())) == 0
 		refused := pageWords(r.Refused, env.Lanes, t, at)
 		return res, &web.MoveRefusal{Refused: fetched.say(refused), ForceAllowed: true, Needs: needsOf(r.Refused)}
 	}
@@ -374,12 +375,6 @@ func fireMoved(root, actor string, landed []*ticket.Ticket) {
 	for _, t := range landed {
 		fireHookAs("move", root, actor, t)
 	}
-}
-
-// fetchOutcome is what fetchFor said.
-type fetchOutcome struct {
-	problem  string
-	noAnswer bool
 }
 
 // say adds to the refusals judged by commits that they may be judged on old
@@ -430,8 +425,7 @@ func (w *webSource) Move(id string, in web.MoveInput) (web.MoveNotes, error) {
 	var res web.MoveResult
 	var err error
 	var actor string
-	var fetched fetchOutcome
-	fetched.problem, fetched.noAnswer = w.fetchFor([]string{id}, in.To)
+	fetched := w.fetchFor([]string{id}, in.To)
 	func() {
 		defer w.begin()() // a panic in the move must not leave the write lock held
 		res, err = w.moveOne(id, in, fetched, &landed)
@@ -482,8 +476,7 @@ func (w *webSource) MoveMany(ids []string, in web.MoveInput, from, shown map[str
 	if len(in.Confirm) > 0 {
 		return nil, invalid("a bulk move takes no confirm")
 	}
-	var fetched fetchOutcome
-	fetched.problem, fetched.noAnswer = w.fetchFor(ids, in.To)
+	fetched := w.fetchFor(ids, in.To)
 	func() {
 		defer w.begin()() // a panic in the move must not leave the write lock held
 		tickets, lanes, clash, e := w.byTicket("from", ids, from)

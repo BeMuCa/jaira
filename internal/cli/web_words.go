@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -17,6 +18,9 @@ import (
 // what to do there; a terminal command stays only where the page has no way.
 
 const pageForce = "drag the card there and press Move anyway"
+
+// writesFile is a command in a refusal that needs a current file here.
+var writesFile = regexp.MustCompile(`'jaira (dod|set|receipt) `)
 
 // pageAt is what the words depend on beside the ticket.
 type pageAt struct {
@@ -110,6 +114,10 @@ func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, at pageAt)
 				swap(or, ". The work without a hunt is in "+at.owed.Dir+or+pageForce)
 			}
 			swap("pass --force", pageForce)
+		}
+		if onRef {
+			// These write a current file only, and refuse without one.
+			out[i].Message = writesFile.ReplaceAllString(out[i].Message, "'jaira pull "+h+"', then $0")
 		}
 	}
 	return out

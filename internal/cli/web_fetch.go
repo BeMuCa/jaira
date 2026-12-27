@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 )
 
 // Before a press that is judged by commits the page fetches the branches: work
@@ -52,10 +53,12 @@ func (w *webSource) needsBranches(ids []string, to string) (*gitref.Repo, []stri
 	}
 	// A handle of its own: actAsNow renames the syncer's while this one runs.
 	repo := &gitref.Repo{Dir: w.y.Repo.Dir, Env: w.y.Repo.Env}
-	have := strings.Fields(gitAt(w.s.WorkTree(), "remote"))
+	dir := w.s.WorkTree()
+	have := gitref.Remotes(dir)
 	tracked := ""
-	if branch := gitAt(w.s.WorkTree(), "symbolic-ref", "--quiet", "--short", "HEAD"); branch != "" {
-		tracked = gitAt(w.s.WorkTree(), "config", "branch."+branch+".remote")
+	if branch := (&gitrepo.Repo{Dir: dir}).Branch(); branch != "" {
+		out, _ := exec.Command("git", "-C", dir, "config", "branch."+branch+".remote").Output()
+		tracked = strings.TrimSpace(string(out))
 	}
 	var remotes []string
 	for _, r := range []string{w.y.Repo.RemoteName(), tracked} {
@@ -66,15 +69,22 @@ func (w *webSource) needsBranches(ids []string, to string) (*gitref.Repo, []stri
 	return repo, remotes
 }
 
-// fetchFor brings the branches up to date for a move of ids to lane to. problem
-// is "" when they are current or there is nothing to fetch; noAnswer says the
-// fetch is still running after the wait. It goes on, so a big first fetch is not
-// thrown away, and the next press joins it instead of starting another, until
-// fetchDeadline ends it.
-func (w *webSource) fetchFor(ids []string, to string) (problem string, noAnswer bool) {
+// fetchOutcome is how fetchFor went: problem is "" when the branches are current
+// or there is nothing to fetch, and noAnswer says the fetch is still running
+// after the wait.
+type fetchOutcome struct {
+	problem  string
+	noAnswer bool
+}
+
+// fetchFor brings the branches up to date for a move of ids to lane to. A fetch
+// that outlasts the wait goes on, so a big first fetch is not thrown away, and
+// the next press joins it instead of starting another, until fetchDeadline ends
+// it.
+func (w *webSource) fetchFor(ids []string, to string) fetchOutcome {
 	repo, remotes := w.needsBranches(ids, to)
 	if len(remotes) == 0 {
-		return "", false
+		return fetchOutcome{}
 	}
 	fetch, wait, deadline := repo.FetchBranches, fetchWait, fetchDeadline
 	if w.fetchBranches != nil {
@@ -107,16 +117,10 @@ func (w *webSource) fetchFor(ids []string, to string) (problem string, noAnswer 
 	select {
 	case <-f.done:
 		if f.err == nil {
-			return "", false
+			return fetchOutcome{}
 		}
-		return strings.Join(strings.Fields(f.err.Error()), " "), false
+		return fetchOutcome{problem: strings.Join(strings.Fields(f.err.Error()), " ")}
 	case <-time.After(wait):
-		return fmt.Sprintf("no answer in %s", wait), true
+		return fetchOutcome{problem: fmt.Sprintf("no answer in %s", wait), noAnswer: true}
 	}
-}
-
-// gitAt is one git answer read in dir, "" when git has none.
-func gitAt(dir string, args ...string) string {
-	out, _ := exec.Command("git", append([]string{"-C", dir}, args...)...).Output()
-	return strings.TrimSpace(string(out))
 }

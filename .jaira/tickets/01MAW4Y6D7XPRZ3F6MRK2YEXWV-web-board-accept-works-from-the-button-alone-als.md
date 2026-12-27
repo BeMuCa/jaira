@@ -1,7 +1,7 @@
 ---
 id: 01MAW4Y6D7XPRZ3F6MRK2YEXWV
 title: "Web board: Accept works from the button alone, also when the code is only on the server or a check by a person is open"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -22,24 +22,24 @@ related: []
 follows: 01MATF134C8BDF9YPMRZ6WAKAA
 commits: []
 created-at: 2026-12-27T16:22:01Z
-updated-at: 2026-12-27T18:50:59.001Z
+updated-at: 2026-12-27T19:29:29.001Z
 updated-by: Kinan
-claimed-by: DZQ75T-2980759
-claimed-at: 2026-12-27T18:05:14Z
+claimed-by: DZQ75T-601716
+claimed-at: 2026-12-27T19:06:10Z
 outcome-what: "Accept in jaira web finds commits on remote-tracking branches (fetched on the press, nothing else written), opens a dialog that ticks the open criteria in the move's own write with a proof line, and words refusals for the page. The bug hunt also reads remote-tracking branches and, for a current file, the ticket's worktrees."
 outcome-why: "A ready ticket was refused: the work was merged only on the server, or a criterion only the person could confirm was open, and the message named only terminal commands."
 outcome-resolves: "DoD 1-12 ticked with tests; 13 (seen by a person) open. Four categories: concurrency (fetch runs outside the write lock on its own git handle, one fetch joined; ticks and move one write under version), error paths (failed or hung fetch reported, refused move writes nothing), unusual input (duplicate or reworded or out of range confirm, CRLF, duplicate texts, binary patches), permissions (confirm only on accept with version, not in a bulk move; any local request can still accept, as before)."
-review-summary: |-
-  1. core/gitrepo/derive.go:160 patch-id --stable ignores whitespace, so unhunted code passes the hunt gate: use --verbatim
-  2. internal/cli/web_move.go:78,99 skips only this machine's snapshot branch, so another one's commits pass the commit gate: skip snapshot commits by their subject
-  3. internal/cli/web_fetch.go:447 a hung fetch blocks Accept of ref tickets until a restart: give the fetch a deadline
-  4. internal/cli/web_words.go:551 a hunt owed by the old copy on the remote is told to hunt again or Move anyway: say to push the hunted branch
-  5. internal/cli/web_words.go:532,535 says push in a repository without a remote: say to merge the branch or check it out
-  6. internal/cli/web_words.go:546 says add a checklist in the panel for a ticket on its ref, where the panel is read-only: branch on onRef
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: |-
+  1. removed: gitAt in internal/cli/web_fetch.go, now gitref.Remotes and gitrepo.Repo.Branch
+  2. removed: test helper git2 in core/gitrepo/derive_test.go, the same as shell in addworktree_test.go
+  3. folded: fetchFor returns fetchOutcome, no copying field by field in Move and MoveMany; expected texts in web_accept_test.go that the loop replaced at once
+  4. fixed: a refusal for a ticket with no current file here names 'jaira pull <id>' before 'jaira dod', 'jaira set' and 'jaira receipt', which refuse without it
+  5. left: the process group kill in core/queue/run_unix.go is a different thing (process tree, guard, usage), not shared with core/gitref/kill_unix.go
 ---
 
 # Web board: Accept works from the button alone, also when the code is only on the server or a check by a person is open
@@ -133,3 +133,12 @@ back-count: 1
 6. internal/cli/web_words.go:546, no definition of done on a ticket on its ref or with an older file: 'Add one in the panel' is not possible there (places.json has no add-item for ref and behind). Fix: with onRef keep core/gate's 'Add one to the body' and name the command for it.
 Small, can wait, no reason to send back: a scope of six capitals that is no ticket ('docs(README): <id>') reads as another ticket's and the commit is left out on the remote (derive.go:139). A revert and a re-apply of one patch count as one key in holds (web_move.go:65). A press that joins a fetch begun before the push is judged on the older branches and does not say so; the next press is right. edit.Write's own fetch for a ref ticket has no deadline either and holds the write lock; that is from 6WAKAA.
 - **2026-12-27 18:21 · Kinan** — Critique round 1 fixed, all six. 1: patch ids now 'git patch-id --verbatim' (git >= 2.39; the project promises no git version; an older git gives no patch id, so every commit keeps its sha: more hunts, never fewer; noted in the release note). 2: snapshot commits are told by their whole message in gitrepo.ticketLog, the --exclude and the settings read are gone. 3: replaces the old 'shortcut: a fetch never returns' note: a fetch ends after 10 min; on unix its process group gets SIGTERM (git removes its locks), then SIGKILL. Because of the group, ssh cannot prompt at the terminal of 'jaira web' for this fetch and Ctrl-C does not reach it. Windows uses taskkill /T /F and may leave a ref lock (shortcut in core/gitref/kill_windows.go), not run there, cross-build only. 4-6: pageWords takes pageAt. Small matters left as they were.
+- **2026-12-27 19:05 · Kinan** — critique round 2 of dcd4d09c4: all six findings are fixed, nothing goes back.
+1. Patch ids: --verbatim gives a copy moved by other lines the same id, whitespace alone another one. An older git falls back to the sha.
+2. Snapshots: the pattern matches everything core/snapshot message() writes; their files lie in board/, so the ticket file's own history does not find them either.
+3. Hung fetch: also tried with git and its transport stopped on a prompt at a real terminal (state T, where SIGTERM waits): SIGKILL after 2 s ends both.
+4-6. Words: read, and TestWebRefusalsNameThePage and the amended row of the hunt table pass.
+Git 2.39 and no prompt at the server's terminal: agreed, no real harm. With a passphrase key and no ssh-agent, Accept of a ticket on its ref is refused each time; an agent solves it.
+Small, no reason to send back: 'jaira dod <id> --add' (web_words.go:93) is refused for a ticket only on its ref with 'pull it first', so it takes two commands; the plan step's command has the same.
+Run: the gitref and gitrepo packages, tests-always, the web accept, hunt and refusal tests; go vet of gitref and gitrepo for windows and darwin. Not run: taskkill on Windows, a real git before 2.39, e2e.
+- **2026-12-27 19:29 · Kinan** — optimize: checked with a throwaway test on a ticket only on its ref and on one with an older file: 'jaira dod --add', 'dod --add --plan', 'dod --done', 'dod --option' and 'set commits=' are all refused before 'jaira pull' and all work after it. 'jaira receipt' writes the same way (read in the code, not run). So the pull is added in one place at the end of pageWords, for every such command. A pull makes the ticket the puller's; one that somebody else holds is refused there and names --steal.

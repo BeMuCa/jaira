@@ -329,7 +329,7 @@ func TestCommitsForTicketOnRemoteBranches(t *testing.T) {
 	at := time.Date(2026, 11, 21, 8, 0, 0, 0, time.UTC)
 	dir, repo := fixtureRepo(t)
 	base := fixtureCommit(t, dir, map[string]string{"a.go": "a"}, "base", at)
-	head := git2(t, dir, "rev-parse", "--abbrev-ref", "HEAD")
+	head := shell(t, dir, "rev-parse", "--abbrev-ref", "HEAD")
 
 	git(t, dir, "checkout", "-q", "-b", "work")
 	work := fixtureCommit(t, dir, map[string]string{"a.go": "a1"}, "feat(df0yd6, ZZZZZZ): work", at.Add(1*time.Minute))
@@ -339,7 +339,7 @@ func TestCommitsForTicketOnRemoteBranches(t *testing.T) {
 	onRemote(t, dir, "again", stranger)
 	git(t, dir, "checkout", "-q", "-b", "merged", base)
 	git(t, dir, "merge", "-q", "--no-ff", "-m", "merge DF0YD6", "work")
-	merge := git2(t, dir, "rev-parse", "HEAD")
+	merge := shell(t, dir, "rev-parse", "HEAD")
 	onRemote(t, dir, "merged", merge)
 	git(t, dir, "checkout", "-q", "--orphan", "snap")
 	snap := fixtureCommit(t, dir, map[string]string{"s": "s"}, "board: 1 ticket(s), +1\n\nadded   "+id, at.Add(4*time.Minute))
@@ -375,11 +375,11 @@ func TestPatchIDs(t *testing.T) {
 	one := fixtureCommit(t, dir, map[string]string{"b.go": "b\n"}, "work", at.Add(time.Minute))
 	bin := fixtureCommit(t, dir, map[string]string{"x.bin": "\x00one"}, "binary", at.Add(2*time.Minute))
 	git(t, dir, "commit", "-q", "--allow-empty", "-m", "empty")
-	empty := git2(t, dir, "rev-parse", "HEAD")
+	empty := shell(t, dir, "rev-parse", "HEAD")
 	git(t, dir, "checkout", "-q", "--detach", base)
 	fixtureCommit(t, dir, map[string]string{"c.go": "c\n"}, "other", at.Add(3*time.Minute))
 	git(t, dir, "cherry-pick", one)
-	rebased := git2(t, dir, "rev-parse", "HEAD")
+	rebased := shell(t, dir, "rev-parse", "HEAD")
 	bin2 := fixtureCommit(t, dir, map[string]string{"x.bin": "\x00two"}, "binary", at.Add(4*time.Minute))
 	git(t, dir, "checkout", "-q", "--detach", base)
 	amended := fixtureCommit(t, dir, map[string]string{"b.go": "B\n"}, "work", at.Add(5*time.Minute))
@@ -405,15 +405,6 @@ func TestPatchIDs(t *testing.T) {
 	if keys[bin] == keys[bin2] {
 		t.Errorf("two binary changes share a key: %v", keys)
 	}
-}
-
-func git2(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).Output()
-	if err != nil {
-		t.Fatalf("git %v: %v", args, err)
-	}
-	return strings.TrimSpace(string(out))
 }
 
 // A git that does not know --verbatim (before 2.39) gives no patch ids: every

@@ -317,8 +317,8 @@ func TestWebAcceptRefusedTicksNothing(t *testing.T) {
 					d.t.Fatalf("%v\n%s", err, out)
 				}
 			}},
-			{"a lost race", true, false, []string{tick2, tick3, tick4}, "read only", func(d *decidable) { denyPushes(d.t, d.ada) }},
-			{"offline", false, false, []string{tick2, tick3, tick4}, "fetch", func(d *decidable) { gitRun(d.t, d.ada, "remote", "set-url", "origin", d.bare+"-gone") }},
+			{"a lost race", true, false, []string{tick2, tick3, tick4}, "read here", func(d *decidable) { denyPushes(d.t, d.ada) }},
+			{"offline", false, false, []string{tick2, tick3, tick4}, "nothing was written", func(d *decidable) { gitRun(d.t, d.ada, "remote", "set-url", "origin", d.bare+"-gone") }},
 		} {
 			if c.name == "a lost race" && place == "file" {
 				continue // a current file is written here and sent later
@@ -333,14 +333,8 @@ func TestWebAcceptRefusedTicksNothing(t *testing.T) {
 				before := d.held()
 				code, ans := d.b.call("POST", path, body)
 				said := fmt.Sprint(ans["error"], ans["refused"])
-				if c.name == "a lost race" {
-					c.says = "read here"
-				}
-				if c.name == "offline" {
-					c.says = "nothing was written"
-					if place == "file" {
-						c.says = "what was fetched last"
-					}
+				if c.name == "offline" && place == "file" {
+					c.says = "what was fetched last"
 				}
 				if code == 200 || !strings.Contains(said, c.says) {
 					t.Errorf("%d %s; want %q", code, said, c.says)
@@ -481,7 +475,9 @@ func TestWebRefusalsNameThePage(t *testing.T) {
 	}
 	// A ticket with no current file cannot be ticked on the page.
 	onRef := pageWords(gated("in-progress", "done", ticket.Ticket{PlanItems: open}, gate.Request{}, ""), lanes, &ticket.Ticket{ID: tk.ID, Status: "in-progress"}, pageAt{onRef: true})
-	if !slices.ContainsFunc(onRef, func(v gate.Violation) bool { return strings.Contains(v.Message, "jaira dod DF0YD6 1 --done --plan") }) {
+	if !slices.ContainsFunc(onRef, func(v gate.Violation) bool {
+		return strings.Contains(v.Message, "'jaira pull DF0YD6', then 'jaira dod DF0YD6 1 --done --plan'")
+	}) {
 		t.Errorf("%v", onRef)
 	}
 	// Without a remote there is nothing to push.
@@ -491,7 +487,10 @@ func TestWebRefusalsNameThePage(t *testing.T) {
 	}
 	// A ticket on its ref has a read-only panel: no checklist is added there.
 	bare := pageWords(gated("in-progress", "done", ticket.Ticket{}, gate.Request{}, ""), lanes, tk, pageAt{onRef: true})
-	if msg := codeSays(bare, gate.CodeNeedsSignal); strings.Contains(msg, "panel") || !strings.Contains(msg, "Add one to the body") || !strings.Contains(msg, "jaira dod DF0YD6 --add") {
+	if msg := codeSays(bare, gate.CodeNeedsSignal); strings.Contains(msg, "panel") || !strings.Contains(msg, "Add one to the body") || !strings.Contains(msg, "'jaira pull DF0YD6', then 'jaira dod DF0YD6 --add") {
+		t.Error(msg)
+	}
+	if msg := codeSays(bare, gate.CodeNeedsCommits); !strings.Contains(msg, "'jaira pull DF0YD6', then 'jaira set DF0YD6 commits=") {
 		t.Error(msg)
 	}
 	// A hunt owed elsewhere than the served checkout says where.
