@@ -183,6 +183,7 @@ func TestAnUnassignedTicketIsMineWhenICreatedIt(t *testing.T) {
 }
 
 func TestAnAckedQuestionStaysHiddenUntilItsTextChanges(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	tk := mineTicketWith("AAAAAA", "human")
 	tk.Question = "which branch?"

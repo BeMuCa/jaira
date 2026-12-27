@@ -18,53 +18,6 @@ import (
 	"github.com/BeMuCa/jaira/core/people"
 )
 
-// board is a bare remote. Every computer in a test is a clone of it with a home
-// of its own.
-type board struct {
-	t    *testing.T
-	root string
-	now  time.Time
-}
-
-func newBoard(t *testing.T) *board {
-	t.Helper()
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git is not on PATH")
-	}
-	t.Parallel() // nearly all of the time is waiting for git
-	b := &board{t: t, root: t.TempDir(), now: time.Now().UTC()}
-	b.git(b.root, "init", "--bare", "--quiet", "board.git")
-	return b
-}
-
-func (b *board) git(dir string, args ...string) string {
-	b.t.Helper()
-	cmd := exec.Command("git", args...)
-	cmd.Dir = dir
-	cmd.Env = append(cmd.Environ(),
-		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.test",
-		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.test")
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		b.t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
-	}
-	return string(out)
-}
-
-// computer is a clone and a home for the person called me.
-func (b *board) computer(name, me string) *Box {
-	b.t.Helper()
-	dir := filepath.Join(b.root, name)
-	b.git(b.root, "clone", "--quiet", "board.git", dir)
-	return &Box{
-		Repo: &gitref.Repo{Dir: dir, Remote: "origin", AuthorName: me, AuthorEmail: me + "@example.test"},
-		Home: filepath.Join(b.root, name+"-home"), Dir: filepath.Join(b.root, name+"-state"),
-		Me: []string{me}, Now: func() time.Time { return b.now },
-	}
-}
-
-func repoOf(x *Box) *gitref.Repo { return x.Repo.(*gitref.Repo) }
-
 // publish puts this computer's key on the list, as opening the board does on a
 // board whose refs are shared.
 func publish(t *testing.T, x *Box) {
@@ -150,15 +103,6 @@ func texts(es []Entry, k Kind) []string {
 	return out
 }
 
-// pair is ada and grace, each on one computer with a published key.
-func pair(t *testing.T) (b *board, ada, grace *Box) {
-	b = newBoard(t)
-	ada, grace = b.computer("ada", "ada"), b.computer("grace", "grace")
-	publish(t, ada)
-	publish(t, grace)
-	return b, ada, grace
-}
-
 func TestAMessageArrivesWithEverythingItCarries(t *testing.T) {
 	_, ada, grace := pair(t)
 	m := Mail{To: "grace", Text: "schaust du?", Ask: AskQuestion, About: "SA3BER", Ticket: "01SA3BER", Lang: "de"}
@@ -238,7 +182,7 @@ func inboxRefs(t *testing.T, x *Box) []string {
 
 // What must not be sent is refused before anything reaches a ref.
 func TestARefusedMessageReachesNoRef(t *testing.T) {
-	_, ada, grace := pair(t)
+	_, ada, grace := memPair(t)
 	if _, _, err := people.Update(ada.Repo, func(l *people.List) (bool, error) { return l.Alias("carol", "carol@example.test") }); err != nil {
 		t.Fatal(err)
 	}
@@ -369,7 +313,7 @@ func TestAForgedOrChangedMessageIsShownAsSuch(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			b, ada, grace := pair(t)
+			b, ada, grace := pairIn(t, name == "changed ciphertext")
 			mallory := b.computer("mallory", "mallory")
 			publish(t, mallory)
 			send(t, ada, "grace", "ORIGINAL")
@@ -569,7 +513,7 @@ func TestAnEditedPeopleListGivesNoStrangerTheText(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			b, ada, _ := pair(t)
+			b, ada, _ := pairIn(t, name == "a key added")
 			mallory := b.computer("mallory", "mallory")
 			publish(t, mallory)
 			receive(t, ada)
@@ -607,7 +551,7 @@ func TestAnEditedPeopleListGivesNoStrangerTheText(t *testing.T) {
 
 // A rename keeps a person's keys and raises nothing.
 func TestARenamedPersonKeepsTheirKeys(t *testing.T) {
-	_, ada, grace := pair(t)
+	_, ada, grace := memPair(t)
 	receive(t, ada)
 	if _, _, err := people.Update(ada.Repo, func(l *people.List) (bool, error) { return true, l.Rename("grace", "Grace Hopper") }); err != nil {
 		t.Fatal(err)
@@ -631,6 +575,9 @@ func onRef(t *testing.T, x *Box) int {
 	}
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, git := x.Repo.(*gitref.Repo); !git {
+		return len(splitLines(content))
 	}
 	if n := strings.TrimSpace(repoLog(t, x)); n != "1" {
 		t.Errorf("the inbox ref has %s commits, want no history", n)
@@ -722,7 +669,7 @@ func TestAReplayedMessageIsNoNews(t *testing.T) {
 
 // A computer that was off for long still gets what waits on the ref.
 func TestALateFetchStillBringsAnOldMessage(t *testing.T) {
-	b, ada, grace := pair(t)
+	b, ada, grace := memPair(t)
 	send(t, ada, "grace", "waited")
 	b.now = b.now.Add(40 * 24 * time.Hour)
 	if got := texts(receive(t, grace), Message); len(got) != 1 {
@@ -731,7 +678,7 @@ func TestALateFetchStillBringsAnOldMessage(t *testing.T) {
 }
 
 func TestAFullInboxRefusesMore(t *testing.T) {
-	_, ada, _ := pair(t)
+	_, ada, _ := memPair(t)
 	send(t, ada, "grace", "first")
 	rewrite(t, ada, func(l [][]byte) [][]byte {
 		for len(l) < MaxWaiting {
@@ -804,7 +751,7 @@ func TestALineThatIsNotSealedLeavesTheRefLikeAnyOther(t *testing.T) {
 	} {
 		for _, read := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%s, read %v", name, read), func(t *testing.T) {
-				b, ada, grace := pair(t)
+				b, ada, grace := pairIn(t, name == "plain" && read)
 				second := b.computer("grace2", "grace")
 				start := time.Now().UTC()
 				b.now = start
@@ -862,7 +809,7 @@ func TestALineThatIsNotSealedLeavesTheRefLikeAnyOther(t *testing.T) {
 // A row that was acknowledged stays so for the lines it counted, whatever comes
 // after it or is deleted from the copy.
 func TestAReadLineIsNotReportedAgain(t *testing.T) {
-	b, ada, grace := pair(t)
+	b, ada, grace := memPair(t)
 	push := func(text string) {
 		rewrite(t, ada, func(l [][]byte) [][]byte { return append(l, plainLine(t, text, "")) })
 	}
@@ -911,7 +858,7 @@ func TestAReadLineIsNotReportedAgain(t *testing.T) {
 // The same bytes on two refs are two messages: each is kept as from the person
 // whose ref it is on.
 func TestTheSameLineOnTwoRefsIsTwoMessages(t *testing.T) {
-	_, ada, grace := pair(t)
+	_, ada, grace := memPair(t)
 	line := append(plainLine(t, "copied", ""), '\n')
 	fetch(t, ada)
 	for _, from := range []string{"ada", "eve"} {
@@ -932,7 +879,7 @@ func secondClone(t *testing.T, b *board, x *Box) *Box {
 	t.Helper()
 	y := b.computer("second", x.Me[0])
 	y.Home = x.Home
-	b.git(repoOf(y).Dir, "remote", "set-url", "origin", b.root+"/second/../board.git")
+	b.respell(y, "second")
 	if y.Repo.Board() == x.Repo.Board() {
 		t.Fatalf("both clones are board %q, want two", x.Repo.Board())
 	}
@@ -987,11 +934,11 @@ func TestTwoClonesOnOneComputerBothListAMessage(t *testing.T) {
 // Deleting a message in one clone deletes it in the other one too, from the copy
 // and from the inbox, and no fetch of either brings it back.
 func TestADeletedMessageIsGoneInEveryClone(t *testing.T) {
-	b, ada, grace := pair(t)
+	b, ada, grace := memPair(t)
 	second := secondClone(t, b, grace)
 	third := b.computer("third", "grace")
 	third.Home = grace.Home
-	b.git(repoOf(third).Dir, "remote", "set-url", "origin", b.root+"/third/../board.git")
+	b.respell(third, "third")
 	rewrite(t, ada, func([][]byte) [][]byte { return [][]byte{plainLine(t, "plain secret", "")} })
 	send(t, ada, "grace", "sealed secret")
 	receive(t, grace)
@@ -1067,7 +1014,7 @@ func TestANameWithTheSlugOfAnotherProvesNothing(t *testing.T) {
 				continue // somebody new, under the name they are listed by
 			}
 			t.Run(fmt.Sprintf("%s %s, met %v", from, name, c.met), func(t *testing.T) {
-				b := newBoard(t)
+				b := boardIn(t, name == "beside, first" && from == "simon")
 				simon, grace, mallory := b.computer("simon", "simon"), b.computer("grace", "grace"), b.computer("mallory", from)
 				publish(t, grace) // reads the list, so she knows whoever is on it
 				publish(t, simon)
@@ -1128,7 +1075,7 @@ func TestANameShownLikeAnotherWaitsForConfirmation(t *testing.T) {
 		"\u1780\u17b4", "\u1820\u180b"} {
 		for _, teammate := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%q, teammate %v", twin, teammate), func(t *testing.T) {
-				b := newBoard(t)
+				b := boardIn(t, twin == "simon\u200b" || twin == "\u1780\u17b4" && !teammate)
 				simon, eve, grace := b.computer("simon", "simon"), b.computer("eve", "eve"), b.computer("grace", "grace")
 				publish(t, simon)
 				if teammate {
@@ -1199,7 +1146,7 @@ func TestANameShownLikeAnotherWaitsForConfirmation(t *testing.T) {
 // when the name only looks like a known one. A key under the user's own name is
 // named as well, this computer's is not.
 func TestAFirstKeyIsReportedOnce(t *testing.T) {
-	b := newBoard(t)
+	b := newMemBoard(t)
 	print := func(x *Box) string {
 		m, err := loadMachine(x.Home)
 		if err != nil {
@@ -1288,7 +1235,7 @@ func TestAForeignKeyOnTheOwnLineWaits(t *testing.T) {
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			b := newBoard(t)
+			b := boardIn(t, c.name == "there first")
 			ada, grace := b.computer("ada", "ada"), b.computer("grace", "grace")
 			publish(t, ada)
 			other := c.line(t, b, grace)
@@ -1391,7 +1338,7 @@ func TestEveryComputerOfTheUserIsConfirmedOnce(t *testing.T) {
 }
 
 func TestAPushedNameIsNoRecordOfTheUsersComputers(t *testing.T) {
-	b := newBoard(t)
+	b := newMemBoard(t)
 	eve, grace := b.computer("eve", "eve"), b.computer("grace", "grace")
 	publish(t, eve)
 	m, err := loadMachine(eve.Home)
@@ -1425,7 +1372,7 @@ func TestAnAliasWithHiddenCharactersWaits(t *testing.T) {
 	for _, alias := range []string{"simon\u200b", "Ju\u0308rgen", "Simon\u00a0B"} {
 		for _, met := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%q, met %v", alias, met), func(t *testing.T) {
-				b := newBoard(t)
+				b := boardIn(t, alias == "simon\u200b" && met)
 				eve, grace := b.computer("eve", "eve"), b.computer("grace", "grace")
 				publish(t, eve)
 				if met {
@@ -1513,8 +1460,8 @@ func TestAMessageToANewNameReachesAnOpenBoard(t *testing.T) {
 // amount of them. What does not fit is reported and stays on the ref, and a
 // person who deletes makes room.
 func TestTheCopyTakesABoundedAmountOfUnprovenText(t *testing.T) {
-	_, ada, grace := pair(t)
-	const lines = 90
+	_, ada, grace := memPair(t)
+	const lines = 45 // of 100 kB: a few more than the copy takes
 	for round := range 2 {
 		rewrite(t, ada, func([][]byte) [][]byte {
 			var out [][]byte
@@ -1581,7 +1528,7 @@ func TestAnOldJairaIsToldToUpdate(t *testing.T) {
 // A key is confirmed for the name a person typed. A line that claims another
 // name as well gets nothing of that one.
 func TestConfirmingAKeySaysNothingAboutOtherNames(t *testing.T) {
-	b, ada, grace := pair(t)
+	b, ada, grace := memPair(t)
 	mallory := b.computer("mallory", "mallory")
 	publish(t, mallory)
 	receive(t, ada)
@@ -1625,7 +1572,7 @@ func TestConfirmingAKeySaysNothingAboutOtherNames(t *testing.T) {
 }
 
 func TestTheCopyIsPrivateSearchableAndDeletedOnlyByHand(t *testing.T) {
-	_, ada, grace := pair(t)
+	_, ada, grace := memPair(t)
 	s := send(t, ada, "grace", "Rate limit the login")
 	send(t, ada, "grace", "something else")
 	receive(t, grace)
@@ -1730,7 +1677,7 @@ func TestTheKeyIsPublishedOnceWhereRefsAreShared(t *testing.T) {
 // A damaged key file or list of known keys stops messages. It is never replaced
 // by a new one, which would lose the key or trust a stranger's.
 func TestDamagedKeyFilesAreNotReplaced(t *testing.T) {
-	_, ada, _ := pair(t)
+	_, ada, _ := memPair(t)
 	for _, path := range []string{filepath.Join(ada.Home, MachineKeyFile), filepath.Join(ada.Dir, KnownKeysFile)} {
 		good, err := os.ReadFile(path)
 		if err != nil {
@@ -1785,7 +1732,7 @@ func TestAWrongClockDeletesNoMessage(t *testing.T) {
 		"sender a year slow":      {-365 * day, 0, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
-			b, ada, grace := pair(t)
+			b, ada, grace := pairIn(t, name == "reader's clock jumps")
 			real := b.now
 			b.now = real.Add(c.sender)
 			send(t, ada, "grace", "hello")
@@ -1807,7 +1754,7 @@ func TestAWrongClockDeletesNoMessage(t *testing.T) {
 func TestALineUnderAnotherNameOfAKnownPersonIsNotTrusted(t *testing.T) {
 	for _, name := range []string{"gracie", "grace"} {
 		t.Run(name, func(t *testing.T) {
-			b, ada, grace := pair(t)
+			b, ada, grace := pairIn(t, name == "gracie")
 			change := func(fn func(l *people.List) (bool, error)) {
 				t.Helper()
 				fetch(t, ada)
@@ -1847,7 +1794,7 @@ func TestALineUnderAnotherNameOfAKnownPersonIsNotTrusted(t *testing.T) {
 // A row about messages goes when its cause does, is one row however many
 // messages there are, and comes back when the cause does.
 func TestARowAboutMessagesFollowsItsCause(t *testing.T) {
-	b, ada, _ := pair(t)
+	b, ada, _ := memPair(t)
 	receive(t, ada)
 	grace2 := b.computer("grace2", "grace")
 	publish(t, grace2)
@@ -1891,7 +1838,7 @@ func TestARowAboutMessagesFollowsItsCause(t *testing.T) {
 
 // A message to oneself is one message in the copy.
 func TestAMessageToOneselfIsKeptOnce(t *testing.T) {
-	_, ada, _ := pair(t)
+	_, ada, _ := memPair(t)
 	send(t, ada, "ada", "note to self")
 	receive(t, ada)
 	if got, err := chatOf(ada, Slug("ada")); err != nil || len(got) != 1 {
@@ -2006,7 +1953,11 @@ func TestTheSecretsStayOutOfABoardInTheHomeDirectory(t *testing.T) {
 func TestAPushTheServerRefusesIsNoRace(t *testing.T) {
 	b, ada, _ := pair(t)
 	hook := "#!/bin/sh\necho no refs outside heads >&2\nexit 1\n"
-	if err := os.WriteFile(filepath.Join(b.root, "board.git", "hooks", "pre-receive"), []byte(hook), 0o755); err != nil {
+	hooks := filepath.Join(b.root, "board.git", "hooks")
+	if err := os.MkdirAll(hooks, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hooks, "pre-receive"), []byte(hook), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	_, err := ada.Send(mailTo("grace", "hello"))

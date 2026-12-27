@@ -23,18 +23,20 @@ const (
 	mMallory   = "mallory"
 )
 
-var (
+// modelWorld are the names one run of the model has.
+type modelWorld struct {
 	mMail, mIpek, mTwin string
 	modelNames          []string
 	ownerOf             map[string]string
-)
+}
 
-// modelWorld names the ones a mark can be in: a name with signs that may not show, or
-// look like others, goes other ways through jaira.
-func modelWorld(mark string) {
-	mMail, mIpek, mTwin = "ada"+mark+"@x.test", "ipek"+mark, "\u0130pek"+mark
-	modelNames = []string{mAda, mMail, mNew, mIpek, mTwin, mMallory}
-	ownerOf = map[string]string{mAda: mAda, mMail: mAda, mNew: mAda, mIpek: mIpek, mTwin: mMallory, mMallory: mMallory}
+// newModelWorld names the ones a mark can be in: a name with signs that may not show,
+// or look like others, goes other ways through jaira.
+func newModelWorld(mark string) *modelWorld {
+	w := &modelWorld{mMail: "ada" + mark + "@x.test", mIpek: "ipek" + mark, mTwin: "\u0130pek" + mark}
+	w.modelNames = []string{mAda, w.mMail, mNew, w.mIpek, w.mTwin, mMallory}
+	w.ownerOf = map[string]string{mAda: mAda, w.mMail: mAda, mNew: mAda, w.mIpek: w.mIpek, w.mTwin: mMallory, mMallory: mMallory}
+	return w
 }
 
 // pair of a name and a key, by the key's short name.
@@ -54,6 +56,7 @@ func (s nameKeys) String() string {
 // modelState is the list, what jaira wrote on this computer, and the oracle's own
 // history of what the user knows. The oracle never looks into the record.
 type modelState struct {
+	*modelWorld
 	lines        []people.Person // Keys hold the short names
 	known, inbox []byte
 
@@ -78,7 +81,7 @@ func (s *modelState) clone() *modelState {
 }
 
 func (s *modelState) id() string {
-	return fmt.Sprint(s.lines, s.second, s.renamed, s.ipekKey, "|", s.allowed, "|", s.strange, "|", s.held, "|", s.lost, "|", string(s.known), string(s.inbox))
+	return fmt.Sprint(s.lines, s.second, s.signed, s.renamed, s.ipekKey, "|", s.allowed, "|", s.strange, "|", s.held, "|", s.lost, "|", string(s.known), string(s.inbox))
 }
 
 func (s *modelState) find(name string) *people.Person {
@@ -115,16 +118,16 @@ func (s *modelState) lineWithKey(key string) *people.Person {
 
 // honest is ada's or ipek's line as they would write it.
 func (s *modelState) honest(owner string) people.Person {
-	p := people.Person{Name: mIpek}
-	if owner == mIpek {
+	p := people.Person{Name: s.mIpek}
+	if owner == s.mIpek {
 		if s.ipekKey {
 			p.Keys = []string{"I"}
 		}
 		return p
 	}
-	p = people.Person{Name: mAda, Aliases: []string{mMail}, Keys: []string{"A"}}
+	p = people.Person{Name: mAda, Aliases: []string{s.mMail}, Keys: []string{"A"}}
 	if s.renamed {
-		p.Name, p.Aliases = mNew, []string{mAda, mMail}
+		p.Name, p.Aliases = mNew, []string{mAda, s.mMail}
 	}
 	if s.second {
 		p.Keys = append(p.Keys, "A2")
@@ -137,7 +140,7 @@ func (s *modelState) honest(owner string) people.Person {
 
 // repair puts the honest lines back, and takes their names off mallory's.
 func (s *modelState) repair() {
-	s.lines = []people.Person{s.honest(mAda), s.honest(mIpek), {Name: mMallory, Keys: []string{"M"}}}
+	s.lines = []people.Person{s.honest(mAda), s.honest(s.mIpek), {Name: mMallory, Keys: []string{"M"}}}
 }
 
 type modelStep struct {
@@ -145,11 +148,11 @@ type modelStep struct {
 	do   func(s *modelState) bool // false when it changes nothing
 }
 
-func modelEdits() []modelStep {
+func modelEdits(w *modelWorld) []modelStep {
 	var out []modelStep
 	add := func(name string, do func(s *modelState) bool) { out = append(out, modelStep{name, do}) }
 	mallorys := func(s *modelState) *people.Person { return s.lineWithKey("M") }
-	for _, x := range []string{mAda, mMail, mIpek, mTwin} {
+	for _, x := range []string{mAda, w.mMail, w.mIpek, w.mTwin} {
 		add("mallory takes the alias "+x, func(s *modelState) bool {
 			p := mallorys(s)
 			if p == nil || p.Name == x || slices.Contains(p.Aliases, x) {
@@ -182,7 +185,7 @@ func modelEdits() []modelStep {
 		p.Aliases = nil
 		return true
 	})
-	for _, c := range [][2]string{{mAda, mIpek}, {mAda, mMallory}, {mIpek, mAda}} {
+	for _, c := range [][2]string{{mAda, w.mIpek}, {mAda, mMallory}, {w.mIpek, mAda}} {
 		add("mallory puts the alias "+c[1]+" on the line of "+c[0], func(s *modelState) bool {
 			p := s.find(c[0])
 			if p == nil || p.Name == c[1] || slices.Contains(p.Aliases, c[1]) {
@@ -195,7 +198,7 @@ func modelEdits() []modelStep {
 			return true
 		})
 	}
-	for _, x := range []string{mAda, mIpek} {
+	for _, x := range []string{mAda, w.mIpek} {
 		add("mallory drops the line of "+x, func(s *modelState) bool {
 			p := s.find(x)
 			if p == nil {
@@ -250,9 +253,9 @@ func modelEdits() []modelStep {
 			return false
 		}
 		s.ipekKey = true
-		p := s.find(mIpek)
+		p := s.find(w.mIpek)
 		if p == nil {
-			s.lines = append(s.lines, people.Person{Name: mIpek})
+			s.lines = append(s.lines, people.Person{Name: w.mIpek})
 			p = &s.lines[len(s.lines)-1]
 		}
 		p.Keys = append(p.Keys, "I")
@@ -274,6 +277,7 @@ func (r *listRepo) ReadPeople() ([]byte, string, error) { return r.list, "x", ni
 
 // modelRun carries one state after the other through the real Box.
 type modelRun struct {
+	*modelWorld
 	box   *Box
 	repo  *listRepo
 	words map[string]string // of a key's short name
@@ -292,16 +296,22 @@ func (r *modelRun) load(s *modelState) error {
 	}
 	r.repo.list = l.Bytes()
 	for file, raw := range map[string][]byte{KnownKeysFile: s.known, FileName: s.inbox} {
-		path := filepath.Join(r.box.Dir, file)
-		if raw == nil {
-			if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-				return err
-			}
-		} else if err := os.WriteFile(path, raw, 0o600); err != nil {
+		if err := putFile(filepath.Join(r.box.Dir, file), raw); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// putFile makes a file hold raw, nil for no file.
+func putFile(path string, raw []byte) error {
+	if raw == nil {
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	return os.WriteFile(path, raw, 0o600)
 }
 
 // fetch lets jaira read the list, takes in what it told the user, and checks who
@@ -338,7 +348,7 @@ func (r *modelRun) check(s *modelState) (nameKeys, error) {
 		}
 		for _, part := range strings.Split(e.Text, "), ") {
 			said := strings.FieldsFunc(part, func(c rune) bool { return strings.ContainsRune(" ,():", c) })
-			for _, n := range modelNames {
+			for _, n := range r.modelNames {
 				for k, fp := range r.print {
 					if slices.Contains(said, n) && slices.Contains(said, fp) {
 						s.allow(n, k)
@@ -348,7 +358,7 @@ func (r *modelRun) check(s *modelState) (nameKeys, error) {
 		}
 	}
 	reads := nameKeys{}
-	for _, n := range modelNames {
+	for _, n := range r.modelNames {
 		good, _ := ros.keys(n)
 		for _, k := range good {
 			reads[nameKey{n, r.short[k.Word]}] = true
@@ -362,16 +372,16 @@ func (r *modelRun) check(s *modelState) (nameKeys, error) {
 		if !s.allowed[nk] {
 			return nil, fmt.Errorf("%s reads what is sent to %s, and the user was not told", nk.key, nk.name)
 		}
-		if ownerOfKey(nk.key) == ownerOf[nk.name] {
+		if r.ownerOfKey(nk.key) == r.ownerOf[nk.name] {
 			s.held[nk] = true
 			delete(s.lost, nk)
 		}
 	}
-	honest := map[string]bool{mAda: s.isHonest(mAda), mIpek: s.isHonest(mIpek), mMallory: s.isHonest(mMallory)}
+	honest := map[string]bool{mAda: s.isHonest(mAda), r.mIpek: s.isHonest(r.mIpek), mMallory: s.isHonest(mMallory)}
 	for nk := range maps.Clone(s.held) {
 		p := s.find(nk.name)
 		switch {
-		case p == nil || !honest[ownerOf[nk.name]] || !slices.Contains(p.Keys, nk.key):
+		case p == nil || !honest[r.ownerOf[nk.name]] || !slices.Contains(p.Keys, nk.key):
 			delete(s.held, nk)
 			s.lost[nk] = true
 		case !reads[nk]:
@@ -379,7 +389,7 @@ func (r *modelRun) check(s *modelState) (nameKeys, error) {
 		}
 	}
 	for nk := range s.lost {
-		if p := s.find(nk.name); p != nil && honest[ownerOf[nk.name]] && !reads[nk] && slices.Contains(p.Keys, nk.key) {
+		if p := s.find(nk.name); p != nil && honest[r.ownerOf[nk.name]] && !reads[nk] && slices.Contains(p.Keys, nk.key) {
 			if err := r.regain(s, nk); err != nil {
 				return nil, err
 			}
@@ -392,7 +402,7 @@ func (r *modelRun) check(s *modelState) (nameKeys, error) {
 func (r *modelRun) regain(s *modelState, nk nameKey) error {
 	ask := []string{nk.name}
 	for tries := 0; len(ask) > 0; tries++ {
-		if tries > len(modelNames) {
+		if tries > len(r.modelNames) {
 			return fmt.Errorf("%s for %s: jaira asks for %q and never has enough", nk.key, nk.name, ask)
 		}
 		res, err := r.box.Confirm(ask[0], r.print[nk.key])
@@ -404,14 +414,14 @@ func (r *modelRun) regain(s *modelState, nk nameKey) error {
 	return r.load(s)
 }
 
-func ownerOfKey(key string) string {
-	return map[string]string{"A": mAda, "A2": mAda, "I": mIpek, "M": mMallory}[key]
+func (w *modelWorld) ownerOfKey(key string) string {
+	return map[string]string{"A": mAda, "A2": mAda, "I": w.mIpek, "M": mMallory}[key]
 }
 
 func (s *modelState) allow(name, key string) {
 	nk := nameKey{name, key}
 	s.allowed[nk] = true
-	if ownerOfKey(key) != ownerOf[name] {
+	if s.ownerOfKey(key) != s.ownerOf[name] {
 		s.strange[nk] = true
 	}
 }
@@ -423,14 +433,14 @@ func (s *modelState) isHonest(owner string) bool {
 	for _, p := range s.lines {
 		names, theirs := append([]string{p.Name}, p.Aliases...), 0
 		for _, n := range names {
-			if ownerOf[n] == owner {
+			if s.ownerOf[n] == owner {
 				theirs++
 			}
 		}
 		if theirs == 0 {
 			continue
 		}
-		if lines++; theirs != len(names) || slices.ContainsFunc(p.Keys, func(k string) bool { return k != "A>A2" && ownerOfKey(k) != owner }) {
+		if lines++; theirs != len(names) || slices.ContainsFunc(p.Keys, func(k string) bool { return k != "A>A2" && s.ownerOfKey(k) != owner }) {
 			return false
 		}
 		if want := s.honest(owner); owner != mMallory && len(names) != 1+len(want.Aliases) {
@@ -442,7 +452,7 @@ func (s *modelState) isHonest(owner string) bool {
 					return false
 				}
 			}
-			if n == mTwin {
+			if n == s.mTwin {
 				return false // passes for ipek: jaira asks
 			}
 		}
@@ -450,19 +460,22 @@ func (s *modelState) isHonest(owner string) bool {
 	return lines == 1
 }
 
-// confirm is the user's word that an honest key belongs to its owner's name.
-func (r *modelRun) confirm(s *modelState, name, key string) (done bool, err error) {
+// has says whether the line name leads to has the key.
+func (s *modelState) has(name, key string) bool {
 	p := s.find(name)
-	if p == nil || !slices.Contains(p.Keys, key) {
-		return false, nil
+	return p != nil && slices.Contains(p.Keys, key)
+}
+
+// confirm is the user's word that an honest key belongs to its owner's name. s was
+// fetched, and before is who reads what since then.
+func (r *modelRun) confirm(s *modelState, before nameKeys, name, key string) error {
+	if err := r.load(s); err != nil {
+		return err
 	}
-	before, err := r.fetch(s)
-	if err != nil {
-		return false, err
-	}
+	p := s.find(name)
 	res, err := r.box.Confirm(name, r.print[key])
 	if err != nil {
-		return false, err
+		return err
 	}
 	s.allow(name, key)
 	if len(res.Against) == 0 {
@@ -481,24 +494,24 @@ func (r *modelRun) confirm(s *modelState, name, key string) (done bool, err erro
 	}
 	// What the inbox said before is not said again: only its new words count.
 	if err := os.WriteFile(filepath.Join(r.box.Dir, FileName), []byte("{}\n"), 0o600); err != nil {
-		return false, err
+		return err
 	}
 	after, err := r.check(s)
 	if err != nil {
-		return false, err
+		return err
 	}
 	for nk := range before {
 		// A line of somebody else that claims this name stops: the user has said
 		// whose it is.
-		claims := func(a string) bool { return a == name || name == mIpek && a == mTwin }
+		claims := func(a string) bool { return a == name || name == r.mIpek && a == r.mTwin }
 		if q := s.find(nk.name); !after[nk] && (q == p || !slices.ContainsFunc(append([]string{q.Name}, q.Aliases...), claims)) {
-			return false, fmt.Errorf("%s counted for %s and does not after this", nk.key, nk.name)
+			return fmt.Errorf("%s counted for %s and does not after this", nk.key, nk.name)
 		}
 	}
 	if counts := after[nameKey{p.Name, key}]; counts != (len(res.Against) == 0) {
-		return false, fmt.Errorf("%s counts for %s: %v, but the answer names %q", key, p.Name, counts, res.Against)
+		return fmt.Errorf("%s counts for %s: %v, but the answer names %q", key, p.Name, counts, res.Against)
 	}
-	return true, nil
+	return nil
 }
 
 // memDir is a directory in memory where there is one: every step syncs files, which
@@ -516,16 +529,19 @@ func memDir(t *testing.T) string {
 // each step the user must know of every key that can read a message to a name. Depth
 // 4 passes as well, in some minutes: worth a run after a change to trust.go.
 func TestNoShortStoryMakesAStrangerRead(t *testing.T) {
+	t.Parallel()
 	for _, mark := range []string{"", "\u2019s", "\u200b"} {
-		modelWorld(mark)
-		t.Run(fmt.Sprintf("names with %q", mark), shortStories)
+		t.Run(fmt.Sprintf("names with %q", mark), func(t *testing.T) {
+			t.Parallel()
+			shortStories(t, newModelWorld(mark))
+		})
 	}
 }
 
-func shortStories(t *testing.T) {
+func shortStories(t *testing.T, world *modelWorld) {
 	const depth = 3
 	tmp := memDir(t)
-	r := &modelRun{words: map[string]string{}, short: map[string]string{}, print: map[string]string{}}
+	r := &modelRun{modelWorld: world, words: map[string]string{}, short: map[string]string{}, print: map[string]string{}}
 	var a *machine
 	for _, name := range []string{"A", "A2", "I", "M"} {
 		m, err := ensureMachine(t.TempDir())
@@ -540,11 +556,12 @@ func shortStories(t *testing.T) {
 			r.words["A>A2"] = a.endorse(m.key())
 		}
 	}
-	edits := modelEdits()
-	confirms := []nameKey{{mAda, "A"}, {mAda, "A2"}, {mMail, "A2"}, {mNew, "A2"}, {mIpek, "I"}, {mMallory, "M"}}
+	edits := modelEdits(world)
+	confirms := []nameKey{{mAda, "A"}, {mAda, "A2"}, {world.mMail, "A2"}, {mNew, "A2"}, {world.mIpek, "I"}, {mMallory, "M"}}
 
 	var level []*modelState
 	seen := map[string]bool{}
+	fetched := map[string]bool{} // the states as they were before a fetch
 	workers := make([]*modelRun, runtime.GOMAXPROCS(0))
 	for i := range workers {
 		w := *r
@@ -556,10 +573,10 @@ func shortStories(t *testing.T) {
 		workers[i] = &w
 	}
 	for _, listed := range []bool{true, false} {
-		s := &modelState{allowed: nameKeys{}, held: nameKeys{}, lost: nameKeys{}, strange: nameKeys{}, path: []string{fmt.Sprintf("ipek listed %v", listed)}}
+		s := &modelState{modelWorld: world, allowed: nameKeys{}, held: nameKeys{}, lost: nameKeys{}, strange: nameKeys{}, path: []string{fmt.Sprintf("ipek listed %v", listed)}}
 		s.repair()
 		if !listed {
-			s.drop(mIpek)
+			s.drop(world.mIpek)
 		}
 		if _, err := workers[0].fetch(s); err != nil {
 			t.Fatal(err)
@@ -592,6 +609,15 @@ func shortStories(t *testing.T) {
 							next = append(next, n)
 						}
 					}
+					// The same state fetched once more ends the same way.
+					again := func(n *modelState) bool {
+						id := n.id()
+						mu.Lock()
+						defer mu.Unlock()
+						was := fetched[id]
+						fetched[id] = true
+						return was
+					}
 					for _, e := range edits {
 						n := s.clone()
 						if !e.do(n) {
@@ -601,14 +627,28 @@ func shortStories(t *testing.T) {
 						if d < depth {
 							keep(n.clone(), e.name+" (not fetched)", nil)
 						}
+						if again(n) {
+							continue
+						}
 						_, err := w.fetch(n)
 						keep(n, e.name, err)
 					}
+					var now *modelState // s once it is fetched
+					var before nameKeys
 					for _, c := range confirms {
-						n := s.clone()
-						if done, err := w.confirm(n, c.name, c.key); done || err != nil {
-							keep(n, "the user confirms "+c.key+" for "+c.name, err)
+						if !s.has(c.name, c.key) {
+							continue
 						}
+						var err error
+						if now == nil {
+							now = s.clone()
+							before, err = w.fetch(now)
+						}
+						n := now.clone()
+						if err == nil {
+							err = w.confirm(n, before, c.name, c.key)
+						}
+						keep(n, "the user confirms "+c.key+" for "+c.name, err)
 					}
 					mu.Lock()
 					stop := failed != ""
@@ -631,9 +671,7 @@ func shortStories(t *testing.T) {
 // Whatever a line looks like, who confirms a key and then what jaira answers gets it
 // to count. The user types the names as jaira shows them.
 func TestEveryLineCanBeConfirmed(t *testing.T) {
-	dir := memDir(t)
-	r := &listRepo{}
-	b := &Box{Repo: r, Home: filepath.Join(dir, "home"), Dir: filepath.Join(dir, "state"), Me: []string{"grace"}}
+	t.Parallel()
 	var keys []Key
 	for range 2 {
 		m, err := ensureMachine(t.TempDir())
@@ -642,46 +680,79 @@ func TestEveryLineCanBeConfirmed(t *testing.T) {
 		}
 		keys = append(keys, m.key())
 	}
-	a, a2 := keys[0], keys[1]
 	const zw = "\u200b"
 	names := []string{"ipek", "\u0130pek", "ipek inan", "\u0130pek \u0130nan", "ipek" + zw, "ipek \U0001F680"}
-	list := func(p people.Person) { r.list = (&people.List{People: []people.Person{p}}).Bytes() }
+	var done sync.Map
 	for _, old := range names {
-		for i, oldAlias := range append(names, names...) {
-			for _, name := range names {
-				for _, alias := range names {
-					for _, key := range keys {
-						if err := os.RemoveAll(b.Dir); err != nil {
+		for _, oldAlias := range names {
+			t.Run(fmt.Sprintf("known as %q, %q", old, oldAlias), func(t *testing.T) {
+				t.Parallel()
+				everyLineAfter(t, old, oldAlias, names, keys, &done)
+			})
+		}
+	}
+}
+
+// everyLineAfter gives the line of a person known as old and oldAlias every pair of
+// names and a second key. done has the records of keys this was made for: what jaira
+// answers depends on nothing else, and two histories often leave the same one.
+func everyLineAfter(t *testing.T, old, oldAlias string, names []string, keys []Key, done *sync.Map) {
+	dir := memDir(t)
+	r := &listRepo{}
+	b := &Box{Repo: r, Home: filepath.Join(dir, "home"), Dir: filepath.Join(dir, "state"), Me: []string{"grace"}}
+	a, a2 := keys[0], keys[1]
+	list := func(p people.Person) { r.list = (&people.List{People: []people.Person{p}}).Bytes() }
+	files := []string{KnownKeysFile, FileName}
+	for _, confirmed := range []bool{false, true} { // names with hidden signs get a key only so
+		if err := os.RemoveAll(b.Dir); err != nil {
+			t.Fatal(err)
+		}
+		list(people.Person{Name: old, Aliases: []string{oldAlias}, Keys: []string{a.Word}})
+		if _, err := b.Keys(old); err != nil {
+			t.Fatal(err)
+		}
+		if confirmed {
+			for _, n := range []string{old, oldAlias} {
+				if _, err := b.Confirm(Clean(n), a.Fingerprint()); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		// What jaira wrote so far is where every line below starts from.
+		start := map[string][]byte{}
+		for _, f := range files {
+			raw, err := os.ReadFile(filepath.Join(b.Dir, f))
+			if err != nil && !os.IsNotExist(err) {
+				t.Fatal(err)
+			}
+			start[f] = raw
+		}
+		if _, was := done.LoadOrStore(string(start[KnownKeysFile]), true); was {
+			continue
+		}
+		for _, name := range names {
+			for _, alias := range names {
+				for _, key := range keys {
+					for f, raw := range start {
+						if err := putFile(filepath.Join(b.Dir, f), raw); err != nil {
 							t.Fatal(err)
 						}
-						list(people.Person{Name: old, Aliases: []string{oldAlias}, Keys: []string{a.Word}})
-						if _, err := b.Keys(old); err != nil {
-							t.Fatal(err)
-						}
-						for _, n := range []string{old, oldAlias} { // names with hidden signs get a key only so
-							if i < len(names) {
-								break
-							}
-							if _, err := b.Confirm(Clean(n), a.Fingerprint()); err != nil {
-								t.Fatal(err)
-							}
-						}
-						list(people.Person{Name: name, Aliases: []string{alias}, Keys: []string{a.Word, a2.Word}})
-						ask, tries := []string{name}, 0
-						for ; len(ask) > 0 && tries < 4; tries++ {
-							done, err := b.Confirm(Clean(ask[0]), key.Fingerprint())
-							if err != nil {
-								t.Fatalf("%q, %q: %v", name, alias, err)
-							}
-							ask = done.Against
-						}
-						ks, err := b.Keys(name)
+					}
+					list(people.Person{Name: name, Aliases: []string{alias}, Keys: []string{a.Word, a2.Word}})
+					ask, tries := []string{name}, 0
+					for ; len(ask) > 0 && tries < 4; tries++ {
+						said, err := b.Confirm(Clean(ask[0]), key.Fingerprint())
 						if err != nil {
-							t.Fatal(err)
+							t.Fatalf("%q, %q: %v", name, alias, err)
 						}
-						if len(ask) > 0 || !slices.ContainsFunc(ks, func(k PersonKey) bool { return k.Confirmed && k.Fingerprint == key.Fingerprint() }) {
-							t.Fatalf("known as %q, %q, now %q, %q: after %d confirms jaira asks for %q, keys %+v", old, oldAlias, name, alias, tries, ask, ks)
-						}
+						ask = said.Against
+					}
+					ks, err := b.Keys(name)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if len(ask) > 0 || !slices.ContainsFunc(ks, func(k PersonKey) bool { return k.Confirmed && k.Fingerprint == key.Fingerprint() }) {
+						t.Fatalf("confirmed %v, now %q, %q: after %d confirms jaira asks for %q, keys %+v", confirmed, name, alias, tries, ask, ks)
 					}
 				}
 			}
