@@ -1,7 +1,7 @@
 ---
 id: 01MAVJYVV2K84W0D10DQCN3SY9
 title: Die Abschnitte der Notifications sind zugeklappt und zeigen dann nur das Neue
-status: review
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:33:54Z
+updated-at: 2026-12-27T23:34:29Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -31,9 +31,9 @@ review-gaps: |-
   note: edge: fix-now: the row of an unproven message about a ticket shows only the ticket id, no sender and no kind, because the ticket case comes before the message case (commsRowText, internal/tui/inbox.go:1079; ran: the row is "SA3BER  "). Fix: put the AboutMessages case first, with a test
   note: limit: jaira inbox on the command line still calls such an old unsigned message a normal message; only the board lists it as unproven
   note: limit: the three sections for workers, keys and unopened messages are not in the order the ticket names; they stand after PR CLOSED when times are equal
-blocked-reason: bug hunt findings
-round: 2
-back-from: testing
+blocked-reason: "review: small edges to fix now"
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
 test-verdict: "pass: go test ./internal/tui ./core/inbox ./core/release, internal/cli -run Inbox|Msg|Message, the two board-wide checks; by hand in tmux at 150 and 60 columns. whole suite: not run"
