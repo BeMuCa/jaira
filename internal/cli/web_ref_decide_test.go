@@ -320,7 +320,7 @@ func TestWebDecidesBesideAWorktreeThatCannotBeRead(t *testing.T) {
 						if err != nil {
 							t.Fatal(err)
 						}
-						if hunt := w.inOwnTree(gate.Env{}).Hunt(tk); hunt.CodeChanged != merged {
+						if hunt := w.inOwnTree(gate.Env{}, nil).Hunt(tk); hunt.CodeChanged != merged {
 							t.Errorf("hunt %+v", hunt)
 						}
 
@@ -350,6 +350,13 @@ func TestWebDecidesBesideAWorktreeThatCannotBeRead(t *testing.T) {
 	}
 }
 
+// onlyOnRemote pushes the ticket's branch and takes it off this clone.
+func onlyOnRemote(t *testing.T, d *decidable, tree string) {
+	gitRun(t, tree, "push", "--quiet", "origin", "HEAD")
+	gitRun(t, d.ada, "worktree", "remove", "--force", tree)
+	gitRun(t, d.ada, "branch", "-D", "feat/"+strings.ToLower(d.h))
+}
+
 // named merges the ticket's branch into the served checkout with a merge
 // commit that names the ticket.
 func named(t *testing.T, d *decidable) {
@@ -358,9 +365,10 @@ func named(t *testing.T, d *decidable) {
 }
 
 // The hunt is owed by every checkout that holds ticket work no other one has:
-// the served one and each readable worktree of the ticket.
+// the served one, each readable worktree of the ticket and the remote-tracking
+// branches.
 func TestWebHuntGateOverEveryPlaceOfTheTicket(t *testing.T) {
-	for _, place := range []string{"ref", "behind"} {
+	for _, place := range places {
 		for _, c := range []struct {
 			name string
 			code int
@@ -428,6 +436,31 @@ func TestWebHuntGateOverEveryPlaceOfTheTicket(t *testing.T) {
 					t.Fatal(err)
 				}
 			}},
+			{"unhunted code only on the remote", 409, func(t *testing.T, d *decidable, tree string, commit, _ func(string), _ func(string)) {
+				commit(tree)
+				onlyOnRemote(t, d, tree)
+			}},
+			{"hunted code only on the remote", 200, func(t *testing.T, d *decidable, tree string, commit, _ func(string), hunt func(string)) {
+				commit(tree)
+				hunt(tree)
+				onlyOnRemote(t, d, tree)
+			}},
+			{"rebased, hunted and not pushed, the old copy on the remote", 200, func(t *testing.T, d *decidable, tree string, commit, _ func(string), hunt func(string)) {
+				commit(tree)
+				gitRun(t, tree, "push", "--quiet", "origin", "HEAD")
+				gitRun(t, d.ada, "commit", "--quiet", "--allow-empty", "-m", "moved on")
+				gitRun(t, tree, "rebase", "--quiet", strings.TrimSpace(gitOut(t, d.ada, "rev-parse", "HEAD")))
+				hunt(tree)
+			}},
+			{"pushed, amended, hunted and not pushed", 409, func(t *testing.T, _ *decidable, tree string, commit, _ func(string), hunt func(string)) {
+				commit(tree)
+				gitRun(t, tree, "push", "--quiet", "origin", "HEAD")
+				if err := os.WriteFile(filepath.Join(tree, "code.go"), []byte("package x // amended\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				gitRun(t, tree, "commit", "--quiet", "--all", "--amend", "--no-edit")
+				hunt(tree)
+			}},
 		} {
 			t.Run(place+"/"+c.name, func(t *testing.T) {
 				d := newDecidable(t, place, "review", "grace", false)
@@ -443,8 +476,13 @@ func TestWebHuntGateOverEveryPlaceOfTheTicket(t *testing.T) {
 						t.Fatalf("%v: %v\n%s", args, err, out)
 					}
 				}
-				grace("set", d.id, "review-summary=s", "review-gaps=none", "review-verdict=accept", "review-check=c")
-				grace("set", d.id, "assignee=ada")
+				// A current file is written here, by ada who holds it.
+				writer := grace
+				if place == "file" {
+					writer = ada
+				}
+				writer("set", d.id, "review-summary=s", "review-gaps=none", "review-verdict=accept", "review-check=c")
+				writer("set", d.id, "assignee=ada")
 				ada("fetch")
 				ada("lanes", "add", "testing")
 				branch := "feat/" + strings.ToLower(d.h)
@@ -462,21 +500,26 @@ func TestWebHuntGateOverEveryPlaceOfTheTicket(t *testing.T) {
 				}
 				merge := func(string) { gitRun(t, d.ada, "merge", "--quiet", "--ff-only", branch) }
 				hunt := func(dir string) {
-					grace("note", d.id, "bughunt: done at "+strings.TrimSpace(gitOut(t, dir, "rev-parse", "HEAD"))+" - 0 findings; files: code.go")
+					writer("note", d.id, "bughunt: done at "+strings.TrimSpace(gitOut(t, dir, "rev-parse", "HEAD"))+" - 0 findings; files: code.go")
 					ada("fetch")
 				}
 				c.work(t, d, tree, commit, merge, hunt)
 
-				before := d.sha()
+				before := d.held()
 				code, ans := d.b.call("POST", "/"+d.id+"/move",
 					`{"to":"signoff","from":"review","shown":"","version":`+quote(d.shown()["version"].(string))+`}`)
 				if code != c.code || strings.Contains(fmt.Sprint(ans["refused"]), "needs_bughunt") != (c.code == 409) {
 					t.Errorf("%d %v; want %d", code, ans, c.code)
 				}
-				if (d.sha() != before) != (c.code == 200) {
-					t.Errorf("ref written: %v", d.sha() != before)
+				if strings.Contains(c.name, "amended") && !strings.Contains(fmt.Sprint(ans["refused"]), "push the hunted branch, then press again") {
+					t.Errorf("%v", ans["refused"])
 				}
-				d.untouched()
+				if (d.held() != before) != (c.code == 200) {
+					t.Errorf("written: %v", d.held() != before)
+				}
+				if place != "file" {
+					d.untouched()
+				}
 			})
 		}
 	}

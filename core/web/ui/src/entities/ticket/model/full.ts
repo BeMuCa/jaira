@@ -37,6 +37,8 @@ export interface PanelData {
   links: Record<string, LinkRef[]>;
   // Where Accept moves the ticket; '' outside a lane a person has to leave.
   accept_to: string;
+  // That lane asks for the definition of done: Accept offers to tick what is open.
+  accept_confirms: boolean;
   // The lane 'jaira logbook' files from.
   terminal: boolean;
   // The board has no file for the ticket's lane: read-only.

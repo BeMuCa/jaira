@@ -147,3 +147,43 @@ func git(t *testing.T, dir string, args ...string) {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
 }
+
+// With Revs set a hunt covers the remote-tracking branches: its commit has to
+// be on one, a later commit of the ticket on any of them makes it stale, and
+// the working tree says nothing about it.
+func TestHuntCoverageOnRemoteBranches(t *testing.T) {
+	const id = "01M7WWZWSDHK37DGGHJFDF0YD6" // handle DF0YD6
+	at := time.Date(2026, 11, 21, 8, 0, 0, 0, time.UTC)
+	later := at.Add(time.Hour)
+	for _, tc := range []struct {
+		name string
+		then func(t *testing.T, dir, hunt string)
+		want HuntState
+	}{
+		{"on a remote branch", func(t *testing.T, dir, hunt string) { onRemote(t, dir, "feat", hunt) }, HuntCovers},
+		{"on no remote branch", func(*testing.T, string, string) {}, HuntStale},
+		{"a later fix on another remote branch", func(t *testing.T, dir, hunt string) {
+			onRemote(t, dir, "feat", hunt)
+			onRemote(t, dir, "more", fixtureCommit(t, dir, map[string]string{"a.go": "a2"}, "fix(DF0YD6): a", later))
+		}, HuntStale},
+		{"a later commit of another ticket", func(t *testing.T, dir, hunt string) {
+			onRemote(t, dir, "feat", hunt)
+			onRemote(t, dir, "more", fixtureCommit(t, dir, map[string]string{"a.go": "a2"}, "fix(ZZZZZZ): after DF0YD6", later))
+		}, HuntCovers},
+		{"a changed file here", func(t *testing.T, dir, hunt string) {
+			onRemote(t, dir, "feat", hunt)
+			write(t, dir, "a.go", "a3")
+		}, HuntCovers},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir, repo := fixtureRepo(t)
+			hunt := fixtureCommit(t, dir, map[string]string{"a.go": "a"}, "feat(DF0YD6): start", at)
+			tc.then(t, dir, hunt)
+			repo.Revs = []string{"--remotes"}
+			got, err := repo.HuntCoverage(hunt[:8], id, []string{"a.go"})
+			if err != nil || got != tc.want {
+				t.Errorf("HuntCoverage = %v, %v; want %v", got, err, tc.want)
+			}
+		})
+	}
+}

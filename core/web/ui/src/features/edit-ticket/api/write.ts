@@ -5,7 +5,7 @@ import type { Server } from '../model/drafts';
 import { wrote } from './seen';
 
 // What a ticket write answers beside the ticket itself.
-export type Answer = FullTicket & Recorded & { push_error?: string; not_queued?: string; trim_error?: string; dod_unticked?: number; noted?: { from: string; to: string } };
+export type Answer = FullTicket & Recorded & { push_error?: string; not_queued?: string; trim_error?: string; dod_unticked?: number; fetch_error?: string; noted?: { from: string; to: string } };
 
 const ticketPath = (repo: string, id: string, path: string) => repoApi(repo, `/tickets/${encodeURIComponent(id)}${path}`);
 

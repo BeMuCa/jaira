@@ -2,6 +2,8 @@ package gitrepo
 
 import (
 	"fmt"
+	"os/exec"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -42,12 +44,9 @@ func (r *Repo) CommitsForTicket(ticketPath, ticketID string) ([]string, error) {
 	// empty path skips it: a second repository holding the ticket's code has
 	// no ticket file, and only the commit messages there name the ticket.
 	if ticketPath != "" {
-		if out, err := r.run("log", "--format=%H", "--follow", "--", ticketPath); err == nil {
-			for _, line := range strings.Split(out, "\n") {
-				if sha := strings.TrimSpace(line); sha != "" {
-					found[sha] = true
-				}
-			}
+		shas, _ := r.ticketLog(ticketID, append(append([]string{"--follow"}, r.Revs...), "--", ticketPath)...)
+		for _, sha := range shas {
+			found[sha] = true
 		}
 	}
 
@@ -68,18 +67,16 @@ func (r *Repo) CommitsForTicket(ticketPath, ticketID string) ([]string, error) {
 	// is worse than a missing one. Matching is case-insensitive because a
 	// ULID is uppercase Crockford base32 and nobody types it that way, the
 	// same reason ticket.NormalizeIDPrefix exists.
-	if out, err := r.run("log", "--format=%H", "--extended-regexp", "--regexp-ignore-case", "--grep="+namesTicket(ticketID)); err == nil {
-		for _, line := range strings.Split(out, "\n") {
-			if sha := strings.TrimSpace(line); sha != "" {
-				found[sha] = true
-			}
-		}
+	args := []string{"--extended-regexp", "--regexp-ignore-case", "--grep=" + namesTicket(ticketID)}
+	shas, _ := r.ticketLog(ticketID, append(args, r.Revs...)...)
+	for _, sha := range shas {
+		found[sha] = true
 	}
 
 	if len(found) == 0 {
 		return nil, nil
 	}
-	shas := make([]string, 0, len(found))
+	shas = make([]string, 0, len(found))
 	for sha := range found {
 		shas = append(shas, sha)
 	}
@@ -116,6 +113,71 @@ func (r *Repo) CommitsForTicket(ticketPath, ticketID string) ([]string, error) {
 		sorted[i], sorted[j] = sorted[j], sorted[i]
 	}
 	return sorted, nil
+}
+
+// snapshotMessage is a whole message as core/snapshot writes it. It lists full
+// ticket ids, on a branch whose name every machine sets for itself.
+var snapshotMessage = regexp.MustCompile(`^board: \d+ ticket\(s\)(, \+\d+)?(, -\d+)?\n*((added |removed) +\S+\n*)*$`)
+
+// ticketLog is the shas 'git log args' lists. With Revs set two kinds of commit
+// are left out: the board's snapshots, and a subject scoped to other tickets
+// only — remote branches carry everybody's unmerged work, and
+// "fix(OTHER1): follow-up of <id>" is not this ticket's.
+func (r *Repo) ticketLog(ticketID string, args ...string) ([]string, error) {
+	out, err := r.run(append([]string{"log", "--format=%H%x00%s%x00%B%x00"}, args...)...)
+	if err != nil {
+		return nil, err
+	}
+	var shas []string
+	for fields := strings.Split(out, "\x00"); len(fields) >= 3; fields = fields[3:] {
+		sha, subject, message := strings.TrimSpace(fields[0]), fields[1], fields[2]
+		if len(r.Revs) > 0 && (snapshotMessage.MatchString(message) || scopedElsewhere(subject, ticket.Handle(ticketID))) {
+			continue
+		}
+		shas = append(shas, sha)
+	}
+	return shas, nil
+}
+
+// scopedElsewhere says the subject's scope names tickets and handle is none of
+// them.
+func scopedElsewhere(subject, handle string) bool {
+	m := subjectScope.FindStringSubmatch(subject)
+	return m != nil && len(HandlesInSubjects(subject)) > 0 && !strings.Contains(strings.ToUpper(m[1]), handle)
+}
+
+// PatchIDs maps each sha to the id of its patch, so a rebased or cherry-picked
+// copy has the key of its original. A commit without a patch (empty, a merge),
+// and every commit when git cannot say, keeps its sha as key.
+//
+// --verbatim keeps whitespace, which in some languages is other code. A git
+// before 2.39 does not know it, and then every commit keeps its sha: that asks
+// for more hunts, never for fewer.
+func (r *Repo) PatchIDs(shas []string) map[string]string {
+	keys := map[string]string{}
+	for _, sha := range shas {
+		keys[sha] = sha
+	}
+	if len(shas) == 0 { // git show without a commit shows HEAD
+		return keys
+	}
+	// --full-index: two binary changes differ in nothing else.
+	patches, err := r.run(append([]string{"show", "--pretty=medium", "--no-color", "--no-ext-diff", "--no-textconv", "--no-show-signature", "--full-index", "--diff-merges=off"}, shas...)...)
+	if err != nil {
+		return keys
+	}
+	cmd := exec.Command("git", "-C", r.Dir, "patch-id", "--verbatim")
+	cmd.Stdin = strings.NewReader(patches)
+	out, err := cmd.Output()
+	if err != nil {
+		return keys
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if f := strings.Fields(line); len(f) == 2 {
+			keys[f[1]] = f[0]
+		}
+	}
+	return keys
 }
 
 // NoMerges is shas without the merge commits, which HuntCoverage leaves out of

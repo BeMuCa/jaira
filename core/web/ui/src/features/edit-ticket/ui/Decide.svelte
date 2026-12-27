@@ -3,13 +3,13 @@
   // in view without scrolling. A sign-off is accepted or given back, a question
   // is answered. Long text scrolls inside the box.
   import type { FullTicket } from '@/entities/ticket';
-  import { accept, ANSWER, sendAnswer } from '../model/actions.svelte';
+  import { ANSWER, sendAnswer } from '../model/actions.svelte';
   import { answerLanes, startLane } from '../model/panel';
   import { asks, signsOff } from '../model/places';
   import { busyOf, draftOf, drafts, pickedLane, pickLane, refusalOf } from '../model/store.svelte';
   import { autogrow } from './autogrow';
 
-  let { repo, ticket, ongiveback }: { repo: string; ticket: FullTicket; ongiveback: () => void } = $props();
+  let { repo, ticket, onaccept, ongiveback }: { repo: string; ticket: FullTicket; onaccept: () => void; ongiveback: () => void } = $props();
 
   const p = $derived(ticket.panel);
   const signoff = $derived(signsOff(ticket));
@@ -73,7 +73,7 @@
     {/if}
     {#if signoff}
       <div class="row">
-        <button class="btn primary" disabled={busyOf(repo, ticket.id, 'accept')} onclick={() => accept(repo, ticket)}>Accept</button>
+        <button class="btn primary" disabled={busyOf(repo, ticket.id, 'accept')} onclick={onaccept}>Accept</button>
         <button class="btn" onclick={ongiveback}>Give back</button>
         <span class="hint">Accept moves it to {accepts}</span>
       </div>

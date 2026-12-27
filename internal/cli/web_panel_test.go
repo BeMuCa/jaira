@@ -193,6 +193,9 @@ func TestWebPanelNamesAcceptFollowUpAndClaim(t *testing.T) {
 	if p["accept_to"] != "done" {
 		t.Errorf("accept_to = %v; want done", p["accept_to"])
 	}
+	if p["accept_confirms"] != true {
+		t.Errorf("accept_confirms = %v; want true", p["accept_confirms"])
+	}
 	f, _ := p["follow_up"].(map[string]any)
 	if f["title"] != "Follow-up: Sign me off" || f["assignee"] != "ada" ||
 		!strings.HasPrefix(fmt.Sprint(f["context"]), "Raised from the review of "+ticket.Handle(id)+".") {
