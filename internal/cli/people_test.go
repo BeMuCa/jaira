@@ -285,6 +285,20 @@ func TestUnaliasTakesANameOffAndCountsItsTickets(t *testing.T) {
 			t.Errorf("%s: %v\n%s", c[0], err, out)
 		}
 	}
+	// Two lines of one name, as a hand edit can leave them: the answer is about
+	// the line that was changed.
+	if _, _, err := people.Update(&gitref.Repo{Dir: ada, Remote: "origin"}, func(l *people.List) (bool, error) {
+		l.People = append(l.People, people.Person{Name: "Eve", Aliases: []string{"e1"}},
+			people.Person{Name: "Eve", Aliases: []string{"e2", "e3"}, Keys: []string{people.KeyPrefix + "v1.eve"}})
+		return true, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got = jsonCLI(t, ada, "people", "unalias", "e2", "e3")
+	p, _ = got["person"].(map[string]any)
+	if left := strList(p["aliases"]); got["keys_left"] != 1.0 || len(left) != 1 || left[0] != "e2" {
+		t.Errorf("the answer is about another line of the same name: %v", got)
+	}
 	// A line without keys has nothing to say about them.
 	if out, err := runCLI(t, ada, "people", "alias", "bea", "bae"); err != nil {
 		t.Fatalf("%v\n%s", err, out)

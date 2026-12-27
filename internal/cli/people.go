@@ -122,10 +122,11 @@ Either all the names go or none. The jaira name itself is refused with exit 3
 and the id or message key of a computer with exit 2.`,
 		Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			var person string
+			// The line itself, not its name: a hand edit can leave two lines of one name.
+			var p *people.Person
 			var gone []string
 			l, _, err := updatePeople(func(l *people.List) (bool, error) {
-				person = l.Canonical(args[0])
+				p = l.Find(args[0])
 				var err error
 				gone, err = l.Unalias(args[0], args[1:]...)
 				return len(gone) > 0, err
@@ -139,7 +140,6 @@ and the id or message key of a computer with exit 2.`,
 			if countErr != nil {
 				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: not every ticket could be checked for these names: %v\n", countErr)
 			}
-			p := l.Find(person)
 			keys := 0
 			for _, k := range p.Keys {
 				if strings.HasPrefix(k, people.KeyPrefix) {
@@ -150,7 +150,7 @@ and the id or message key of a computer with exit 2.`,
 			if g.jsonOut {
 				return emit(w, map[string]any{"person": p, "removed": gone, "tickets": carried, "keys_left": keys, "changed": true})
 			}
-			fmt.Fprintf(w, "%s no longer goes by %s, on %s.\n", person, strings.Join(gone, ", "), gitref.PeopleRef)
+			fmt.Fprintf(w, "%s no longer goes by %s, on %s.\n", p.Name, strings.Join(gone, ", "), gitref.PeopleRef)
 			for _, a := range gone {
 				if n := carried[a]; n > 0 {
 					fmt.Fprintf(w, "Tickets that still carry %s as assignee or creator: %d. They belong to nobody on the list now.\n", a, n)
@@ -158,7 +158,7 @@ and the id or message key of a computer with exit 2.`,
 			}
 			if keys > 0 {
 				fmt.Fprintf(w, "Message keys still on the line of %s: %d. If one came with a name taken off, its computer can read messages to %s: "+
-					"'jaira people trust <name>' lists them, and only an edit of %s takes one off.\n", person, keys, person, gitref.PeopleRef)
+					"'jaira people trust <name>' lists them, and only an edit of %s takes one off.\n", p.Name, keys, p.Name, gitref.PeopleRef)
 			}
 			return nil
 		},

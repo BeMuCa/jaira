@@ -18,22 +18,33 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T20:03:59Z
-updated-at: 2026-12-27T20:20:59Z
+updated-at: 2026-12-27T21:06:23Z
 updated-by: alex
-claimed-by: NVV6MG-199120
-claimed-at: 2026-12-27T20:07:30Z
+claimed-by: NVV6MG-1046327
+claimed-at: 2026-12-27T20:38:54Z
 executed-by: opus-5-6 medium
 outcome-what: "New command 'jaira people unalias <name> <alias>...' (people.List.Unalias), help, docs, release note; the answer counts tickets and message keys left"
 outcome-why: A mistyped alias could only be removed by editing refs/jaira/people by hand
 outcome-resolves: "Names come off with one command, all or none; ids and keys stay and the answer says so; tickets left without an owner are counted. Checked: races, error paths, input, permissions"
-review-summary: none
-review-gaps: "none: checked for duplicates (removal elsewhere only in Rename and the inbox model test, both different jobs); ticketsUnder uses List.Same/Find; 'changed' in --json is always true, kept to match alias and rename"
-test-verdict: "pass: people tests of internal/cli and core/people green with -race (RC=0), wintrap and role always-tests green, vet green, whole suite: not run yet; DoD 1-4 verified in the tree; binary on a scratch board: name comes off (rc 0), refusals rc 3/5/2 and unreachable remote rc 3 leave the list unchanged, two parallel unalias from two clones both land"
-hunt-verdict: "fail: bughunt done at babf8ab01, 1 change blocker (keys that came with a taken-off name stay unmentioned), 1 edge (JSON null)"
-round: 2
-back-from: testing
+review-summary: "New command 'jaira people unalias <name> <other-name>...'. It fetches the shared people list, takes the given names off that person's line and pushes it at once, under the same race protection as alias. All names go or none: the jaira name, a name the person does not have, and the id or message key of a computer are refused, and the list stays as it was. The answer counts the board's tickets that still carry each name as assignee or creator, and the message keys left on the line. Help, docs and release note name it."
+review-gaps: "note: edge: fix-now: internal/cli/people.go:142 - where a hand edit left two lines of one jaira name, the answer looks the person up again by that name and reports the first line, not the changed one. Seen: 'Zoe: a' and 'Zoe: b, c, <key>', 'people unalias b c --json' gives keys_left 0 and person.aliases [a], though the key stays on the second line. The list is written right. Fix: keep the *Person that l.Find(args[0]) gives inside the change function before Unalias and answer from it; add that case to the test"
+test-verdict: "pass: round 2, people tests of internal/cli (-race) and core/people green (RC=0), always-tests and vet green, whole suite: not run yet; DoD 1-5 verified in the tree; round 1 exercised the binary: refusals rc 3/5/2, unreachable remote rc 3, two parallel writers both land"
+hunt-verdict: "pass: bughunt done at c3e69975b, 1 change (edge, no blocker: needs two hand-written lines of one name; note for the person), 0 pre-existing; round 1 blocker fixed"
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
+review-verdict: "accept: all five criteria are met; people, unalias and the two always-run tests pass; one small edge goes back as fix-now, no blocker"
+review-round: 2
+review-verdict-gaps: "note: edge: fix-now: internal/cli/people.go:142 - where a hand edit left two lines of one jaira name, the answer looks the person up again by that name and reports the first line, not the changed one. Seen: 'Zoe: a' and 'Zoe: b, c, <key>', 'people unalias b c --json' gives keys_left 0 and person.aliases [a], though the key stays on the second line. The list is written right. Fix: keep the *Person that l.Find(args[0]) gives inside the change function before Unalias and answer from it; add that case to the test"
+review-check: |-
+  1. cd ~/projects/.worktrees/jaira-7ytzjz && export P=$(mktemp -d /var/tmp/unalias.XXXX) && go build -o $P/jaira ./cmd/jaira && export JAIRA_HOME=$P/home && mkdir $P/home && git init -q --bare $P/b.git && git clone -q $P/b.git $P/c && cd $P/c && git config user.name probe && git config user.email probe@example.test && $P/jaira init && $P/jaira create demo --assignee tpyo - a throwaway board with one ticket for the mistyped name "tpyo"; your real board is not touched
+  2. $P/jaira people alias zoe tpyo zoe-git - says "zoe now also goes by tpyo, zoe-git"
+  3. $P/jaira people unalias zoe tpyo - says "zoe no longer goes by tpyo" and that 1 ticket still carries tpyo
+  4. $P/jaira people - shows "zoe — also zoe-git", tpyo is gone from that line
+  5. $P/jaira people unalias zoe zoe - is refused and names 'jaira people rename'; step 4 again shows the same line
+  6. cd ~ && rm -rf "$P" && unset JAIRA_HOME P - removes the throwaway board
+stop-after-fix: "true"
 ---
 
 # Ein falscher Alias laesst sich mit einem Befehl wieder von einer Person nehmen
@@ -74,3 +85,16 @@ back-count: 1
 - **2026-12-27 20:16 · alex** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-27 20:20 · alex** — note for the person: a key that came with a wrongly joined name can only be edited out of refs/jaira/people by hand. The list does not record which name a key came with, and item 1 keeps keys on the line, so unalias says it instead of guessing. A command to take one key off a line would be a ticket of its own.
 - **2026-12-27 20:20 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 20:21 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 20:21 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 20:21 · alex** — waiting: bug hunt round 2 (subagent) since 20:21
+- **2026-12-27 20:37 · alex** — bughunt: change: internal/cli/people.go:142 - class: the line that was changed is looked up again by its jaira name, so where a hand edit left two lines of one name (Claim/merge in core/people reckon with that) the answer is about the first of them; example: "Zoe: a" and "Zoe: b, c, jaira-key-v1.k", then "people unalias b c" takes c off the second line, but says nothing of the key left there, and --json gives keys_left 0 and the first line as person. The list itself is written right. Edge, not a blocker: needs a hand edit first. ran: scratch test with that list and both commands (since deleted)
+- **2026-12-27 20:37 · alex** — hunt report: 1 finding, change, an edge and no blocker, as a note on 7YTZJZ | read as a diff since babf8ab01: core/people/people.go, internal/cli/people.go, internal/cli/people_test.go, docs/COMMANDS.md, the release note; followed into people.Update and parts of core/inbox/trust.go; people tests of core/people and internal/cli pass | not checked: the full test suite was not run; a failing ticket store behind the count was read, not run. This hunter had seen the whole ticket before reading the role, so it was not blind to its story
+- **2026-12-27 20:38 · alex** — bughunt: done at c3e69975b - 1 finding (1 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/people/people.go core/people/people_test.go core/release/notes/7YTZJZ.md docs/COMMANDS.md internal/cli/people.go internal/cli/people_test.go
+- **2026-12-27 20:38 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 20:38 · alex** — waiting: review (fresh agent) since 20:38
+- **2026-12-27 20:53 · alex** — review: done at c3e69975b
+- **2026-12-27 20:53 · alex** — review: fix-now: internal/cli/people.go:142 - with two lines of one jaira name (hand edit) the answer is about the first line, not the changed one, so a key left there goes unsaid (keys_left 0). Keep the *Person from l.Find(args[0]) inside the change function and answer from it; add the case to the test.
+- **2026-12-27 20:53 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-27 21:02 · alex** — set stop-after-fix: the review's only fix-now is a few lines, no lock, no parser
+- **2026-12-27 21:06 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
