@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T03:36:01Z
-updated-at: 2026-12-27T23:44:41Z
+updated-at: 2026-12-27T23:45:00Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:17Z
@@ -67,3 +67,4 @@ review-verdict-gaps: "note: limit: there is no release note file with this ticke
 - **2026-12-27 23:24 · Berk** — worked: testing on opus-5-6 (by jaira move)
 - **2026-12-27 23:25 · Berk** — waiting: fresh review of feat/cn3sy9 for CN3SY9, BKHK32 and JAS3WT (background agent) since 00:25
 - **2026-12-27 23:33 · Berk** — review: done at 413c724e3
+- **2026-12-27 23:45 · Berk** — bughunt: done at cf419e9fb - 9 findings (9 change, 2 of them blockers, 0 pre-existing) over feat/cn3sy9 (CN3SY9, BKHK32, JAS3WT), first hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/derive.go core/inbox/derive_test.go core/inbox/inbox.go core/inbox/inbox_test.go core/release/notes/BKHK32.md core/release/notes/CN3SY9.md internal/cli/inbox.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go (the one hunt over the branch, copied from CN3SY9 where its findings are; none was about the drafts)
