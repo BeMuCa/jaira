@@ -602,10 +602,14 @@ func (m *Model) renderFoldedStrip(from, to, h int) string {
 	var body strings.Builder
 	body.WriteString(styLaneTitle.Render(stripCount(to-from)) + "\n")
 	for _, r := range rows {
-		// Right-aligned like a single strip's letters; a double-width one takes
-		// both cells.
-		pad := strings.Repeat(" ", max(0, thinColWidth-2-lipgloss.Width(r)))
-		body.WriteString(styLaneTitle.Render(pad+r) + "\n")
+		// Indented like a single strip's letters, unless that is too wide: a
+		// double-width one takes both cells. Measured with the indent, since a
+		// lone variation selector widens the space it follows.
+		row := " " + r
+		if lipgloss.Width(row) > thinColWidth-2 {
+			row = r
+		}
+		body.WriteString(styLaneTitle.Render(row) + "\n")
 	}
 	return m.columnStyle(from, w, h).Render(strings.TrimSuffix(body.String(), "\n"))
 }
@@ -1976,7 +1980,7 @@ func (m *Model) renderHelp() string {
 			{"r", "reload from disk now"},
 			{"p b ⇧↓↑", "switch to another board; b: this repository's boards, space marks one active; shift+↓↑: next / previous active one"},
 			{"x", "in that list: remove a board, choosing what goes (default no)"},
-			{"S", "settings: lanes (read a prompt, use it, publish it), the default board, and how many days of the logbook the terminal lane shows"},
+			{"S", "settings: lanes (read a prompt, use it, publish it), the default board, days of logbook in the terminal lane, folding empty lanes"},
 		}},
 		{"Compact view", [][2]string{
 			{"v", "the whole flow at a glance, agents counted per step"},

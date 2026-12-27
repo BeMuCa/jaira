@@ -148,6 +148,7 @@ func TestFoldedStripSaysHowManyAndWhich(t *testing.T) {
 		{"joined emoji", 2, 5, "👩‍💻 Dev", false, "x2 👩‍💻 H"},
 		{"flag", 2, 5, "🇩🇪 Team", false, "x2 🇩🇪 H"},
 		{"combining accent", 2, 5, "U\u0308bung", false, "x2 U\u0308 H"},
+		{"lone variation selector", 2, 5, "\uFE0F Setup", false, "x2 \uFE0F H"},
 		{"ten lanes", 10, 20, "", false, "x10 B B T P I H R H D B"},
 		{"no room for all", 10, 6, "", false, "x10 B B T"},
 		{"lowest board", 2, 3, "", false, "x2"},
