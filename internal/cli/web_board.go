@@ -320,8 +320,8 @@ func (w *webSource) Scan() (web.Scanned, error) {
 	h := sha256.New()
 	for _, t := range all {
 		version := ""
-		// updated_at has one second; the card of a ticket on its ref carries the
-		// version, which a second write in that second changes too.
+		// The card of a ticket on its ref carries the version, which a hand edit
+		// somebody sent changes while updated_at stays.
 		if t.ReadOnly || t.BehindRef {
 			version = t.Version()
 		}

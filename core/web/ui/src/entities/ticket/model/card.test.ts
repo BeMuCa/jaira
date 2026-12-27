@@ -36,7 +36,7 @@ test('one badge, the first that applies', () => {
   assert.equal(badge({ ...base, card: undefined }, lane(), ''), '');
 });
 
-test('where the card stands: pull, read-only, filed, unsent', () => {
+test('where the card stands: old file, on ref, filed, unsent', () => {
   const texts = (t: BoardTicket, unsent: string[] = []) => placeBadges(t, new Set(unsent)).map((b) => b.text);
   assert.deepEqual(texts(base), []);
   assert.deepEqual(texts({ ...base, 'behind-ref': true, 'on-ref-only': true }, [base.id]), ['Old file', 'On ref', 'Unsent']);

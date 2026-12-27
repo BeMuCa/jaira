@@ -33,8 +33,6 @@ type decidable struct {
 	path string
 	old  []byte
 	b    *writeBoard
-	// assignee is set by a test that asks what a write left of it.
-	assignee string
 }
 
 const asked = "which one?"
@@ -204,17 +202,34 @@ func TestWebDecidesATicketWithoutACurrentFile(t *testing.T) {
 	}
 }
 
+// halfFailure is what happens to a ticket after the page read it, and the answer
+// to the write pressed then.
+type halfFailure struct {
+	name      string
+	code      int
+	says      string
+	meanwhile func(d *decidable)
+}
+
+var halfFailures = []halfFailure{
+	{"push denied", 409, "you may only read here", func(d *decidable) { denyPushes(d.t, d.ada) }},
+	{"offline", 500, "nothing was written", func(d *decidable) { gitRun(d.t, d.ada, "remote", "set-url", "origin", d.bare+"-gone") }},
+	{"ref gone", 404, "no longer on the remote", func(d *decidable) { gitRun(d.t, d.bare, "update-ref", "-d", gitref.RefName(d.id)) }},
+	{"rejected", 409, "rejected", func(d *decidable) {
+		if out, err := runAndSend(d.t, d.grace, "reject", d.id, "--why", "no", "--force"); err != nil {
+			d.t.Fatalf("%v\n%s", err, out)
+		}
+		if out, err := runCLI(d.t, d.ada, "fetch"); err != nil {
+			d.t.Fatalf("%v\n%s", err, out)
+		}
+	}},
+}
+
 // Whatever refuses or fails a decision leaves the ref and the file as they were
 // and says why.
 func TestWebDecisionThatCannotBeWrittenWritesNothing(t *testing.T) {
 	for _, place := range []string{"ref", "behind"} {
-		for _, c := range []struct {
-			name string
-			code int
-			says string
-			// meanwhile runs after the page read the ticket.
-			meanwhile func(d *decidable)
-		}{
+		for _, c := range append([]halfFailure{
 			// No commit names the ticket: the gate's own words.
 			{"gate", 409, "commit", nil},
 			{"written meanwhile", 409, "read it again", func(d *decidable) {
@@ -222,18 +237,7 @@ func TestWebDecisionThatCannotBeWrittenWritesNothing(t *testing.T) {
 					d.t.Fatalf("%v\n%s", err, out)
 				}
 			}},
-			{"push denied", 409, "you may only read here", func(d *decidable) { denyPushes(d.t, d.ada) }},
-			{"offline", 500, "nothing was written", func(d *decidable) { gitRun(d.t, d.ada, "remote", "set-url", "origin", d.bare+"-gone") }},
-			{"ref gone", 404, "no longer on the remote", func(d *decidable) { gitRun(d.t, d.bare, "update-ref", "-d", gitref.RefName(d.id)) }},
-			{"rejected", 409, "rejected", func(d *decidable) {
-				if out, err := runAndSend(d.t, d.grace, "reject", d.id, "--why", "no", "--force"); err != nil {
-					d.t.Fatalf("%v\n%s", err, out)
-				}
-				if out, err := runCLI(d.t, d.ada, "fetch"); err != nil {
-					d.t.Fatalf("%v\n%s", err, out)
-				}
-			}},
-		} {
+		}, halfFailures...) {
 			t.Run(place+"/"+c.name, func(t *testing.T) {
 				d := newDecidable(t, place, "signoff", "grace", c.name != "gate")
 				path, body := d.decision("accept")
@@ -819,7 +823,7 @@ func TestWebClaimsATicketWithoutACurrentFile(t *testing.T) {
 		t.Run(place, func(t *testing.T) {
 			d := newDecidable(t, place, "in-progress", "grace", false)
 			// A pull for the "file" place takes the ticket over.
-			d.assignee = d.shown()["assignee"].(string)
+			assignee := d.shown()["assignee"]
 			for _, c := range []struct{ name, claimedBy string }{{"claim", "web:ada"}, {"release", ""}} {
 				was := d.shown()["version"]
 				ans := d.b.want(200, "POST", "/"+d.id+"/"+c.name, ``)
@@ -829,7 +833,7 @@ func TestWebClaimsATicketWithoutACurrentFile(t *testing.T) {
 				}
 				got := d.shown()
 				claim := got["panel"].(map[string]any)["claim"].(map[string]any)
-				if claim["by"] != c.claimedBy || got["assignee"] != d.assignee {
+				if claim["by"] != c.claimedBy || got["assignee"] != assignee {
 					t.Errorf("%s: claim %v, assignee %v", c.name, claim, got["assignee"])
 				}
 				if place != "file" {
@@ -842,25 +846,7 @@ func TestWebClaimsATicketWithoutACurrentFile(t *testing.T) {
 		})
 	}
 	for _, place := range []string{"ref", "behind"} {
-		for _, c := range []struct {
-			name      string
-			code      int
-			says      string
-			meanwhile func(d *decidable)
-		}{
-			{"claimed meanwhile", 409, "claim", (*decidable).theirClaim},
-			{"rejected", 409, "rejected", func(d *decidable) {
-				if out, err := runAndSend(d.t, d.grace, "reject", d.id, "--why", "no", "--force"); err != nil {
-					d.t.Fatalf("%v\n%s", err, out)
-				}
-				if out, err := runCLI(d.t, d.ada, "fetch"); err != nil {
-					d.t.Fatalf("%v\n%s", err, out)
-				}
-			}},
-			{"push denied", 409, "you may only read here", func(d *decidable) { denyPushes(d.t, d.ada) }},
-			{"offline", 500, "nothing was written", func(d *decidable) { gitRun(d.t, d.ada, "remote", "set-url", "origin", d.bare+"-gone") }},
-			{"ref gone", 404, "no longer on the remote", func(d *decidable) { gitRun(d.t, d.bare, "update-ref", "-d", gitref.RefName(d.id)) }},
-		} {
+		for _, c := range append([]halfFailure{{"claimed meanwhile", 409, "claim", (*decidable).theirClaim}}, halfFailures...) {
 			for _, press := range []string{"claim", "release"} {
 				t.Run(place+"/"+press+"/"+c.name, func(t *testing.T) {
 					d := newDecidable(t, place, "in-progress", "grace", false)
@@ -1130,14 +1116,7 @@ func TestWebRefusedMoveOfACardSetsNoAssignee(t *testing.T) {
 // Half failures of a move, single and bulk, write nothing and say why.
 func TestWebMoveThatCannotBeWrittenWritesNothing(t *testing.T) {
 	for _, place := range []string{"ref", "behind"} {
-		for _, c := range []struct {
-			name, says string
-			meanwhile  func(d *decidable)
-		}{
-			{"push denied", "you may only read here", func(d *decidable) { denyPushes(d.t, d.ada) }},
-			{"offline", "nothing was written", func(d *decidable) { gitRun(d.t, d.ada, "remote", "set-url", "origin", d.bare+"-gone") }},
-			{"ref gone", "no longer on the remote", func(d *decidable) { gitRun(d.t, d.bare, "update-ref", "-d", gitref.RefName(d.id)) }},
-		} {
+		for _, c := range halfFailures {
 			for _, bulk := range []bool{false, true} {
 				t.Run(fmt.Sprintf("%s/%s/bulk %v", place, c.name, bulk), func(t *testing.T) {
 					d := newDecidable(t, place, "todo", "ada", false)
