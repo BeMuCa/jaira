@@ -818,12 +818,12 @@ func inWorktree(ctx context.Context, rec worker.Record, args ...string) error {
 // remoteRows are the agents here, the newest first; carrying of them only those that
 // carry a whole ticket.
 func remoteRows(ctx context.Context) (all, carrying []workerRow, err error) {
-	s, err := openStore()
-	if err != nil {
-		return nil, nil, err
-	}
 	recs, err := workerRecords(g.dir)
 	if err != nil || len(recs) == 0 {
+		return nil, nil, err
+	}
+	s, err := openStore()
+	if err != nil {
 		return nil, nil, err
 	}
 	if all, err = workerRows(ctx, s, recs, true); err != nil {

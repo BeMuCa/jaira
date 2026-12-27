@@ -305,7 +305,7 @@ func (n *Node) post(to Peer, replaces string, lines ...line) ([]string, error) {
 		}
 		var all [][]byte
 		for _, l := range split(content) {
-			if n.now().Sub(inbox.ControlAt(l)) < eventFor && (replaces == "" || !n.Box.ControlIs(l, to.ID, replaces)) {
+			if n.now().Sub(inbox.ControlAt(l)) < eventFor && (replaces == "" || inbox.ControlID(l, to.ID, own.ID()) != replaces) {
 				all = append(all, l)
 			}
 		}

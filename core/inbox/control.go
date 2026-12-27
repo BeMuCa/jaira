@@ -120,14 +120,14 @@ func (b *Box) OpenControl(line []byte, from Key) (Control, error) {
 	return Control{ID: controlID(e, to, from.ID()), At: e.at(), Body: s.Body}, nil
 }
 
-// ControlIs says whether a line this computer wrote to the one called to has that ID.
-func (b *Box) ControlIs(line []byte, to, id string) bool {
-	m, err := loadMachine(b.Home)
-	if err != nil {
-		return false
-	}
+// ControlID is the ID of a line that computer from wrote to computer to, without
+// opening it; "" for what is no line. Only for the lines this computer wrote itself.
+func ControlID(line []byte, to, from string) string {
 	e, ok := parseEnvelope(line)
-	return ok && controlID(e, to, m.key().ID()) == id
+	if !ok {
+		return ""
+	}
+	return controlID(e, to, from)
 }
 
 // ControlAt is when a line says it was written, without opening it. Only for the

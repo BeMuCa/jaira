@@ -153,21 +153,17 @@ func workersOverview(ctx context.Context, roots []string, fetch bool) web.Worker
 	// Two clones of one repository here read the same lines: the one that has the
 	// newer ones counts.
 	type of struct{ board, id string }
-	newest := map[of]int{}
-	key := func(i int, c remote.Computer) of { return of{cmp.Or(found[i].board, roots[i]), c.ID} }
-	at := func(i int, id string) time.Time {
-		for _, c := range found[i].others {
-			if c.ID == id {
-				return c.Heard
-			}
-		}
-		return time.Time{}
+	type from struct {
+		clone int
+		heard time.Time
 	}
+	newest := map[of]from{}
+	key := func(i int, c remote.Computer) of { return of{cmp.Or(found[i].board, roots[i]), c.ID} }
 	called := map[string]map[string]bool{hostName(): {"": true}} // name to the ids that have it
 	for i := range found {
 		for _, c := range found[i].others {
-			if was, ok := newest[key(i, c)]; !ok || c.Heard.After(at(was, c.ID)) {
-				newest[key(i, c)] = i
+			if was, ok := newest[key(i, c)]; !ok || c.Heard.After(was.heard) {
+				newest[key(i, c)] = from{i, c.Heard}
 			}
 			if called[c.Called()] == nil {
 				called[c.Called()] = map[string]bool{}
@@ -194,7 +190,7 @@ func workersOverview(ctx context.Context, roots []string, fetch bool) web.Worker
 			add(w, web.WorkerRow{Computer: hostName(), Here: true, Heard: now})
 		}
 		for _, c := range f.others {
-			if newest[key(i, c)] != i {
+			if newest[key(i, c)].clone != i {
 				continue
 			}
 			name := c.Called()

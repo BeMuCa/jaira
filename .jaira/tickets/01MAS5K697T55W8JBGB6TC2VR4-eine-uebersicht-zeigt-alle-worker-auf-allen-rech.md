@@ -19,7 +19,7 @@ related:
   - 01MAS2NFNPP34HNDCVZARJFNYS
 commits: []
 created-at: 2026-12-26T12:35:46Z
-updated-at: 2026-12-27T16:33:24Z
+updated-at: 2026-12-27T16:35:28Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1221894
@@ -27,7 +27,15 @@ claimed-at: 2026-12-27T16:16:57Z
 executed-by: opus-5-6 medium
 outcome-what: "The listener sends each confirmed computer of the person one encrypted list of its workers; 'jaira worker overview [--json]' and the Overview's Workers tab in jaira web show all workers of all projects and computers, quiet computers as last heard."
 outcome-why: Workers on a second computer were visible nowhere but there.
-outcome-resolves: "Computer, project, ticket, lane, since, state and waiting per worker, in web and CLI; 30-minute mark; refs hold nothing in the clear. Checked: concurrency (lease of the ref, two clones), error paths (offline, failed look, unreadable project), odd input (control characters, too many workers, clocks), permissions (confirmed keys, signed look)."
+outcome-resolves: "Computer, project, ticket, lane, since, state and waiting per worker, in web and CLI; 30-minute mark; refs hold nothing in the clear. The three critique findings are done."
+review-summary: |-
+  internal/cli/workers_overview.go: 'newest' plus the search closure 'at' - keep the time beside the index in one map and drop the closure
+  core/inbox/control.go ControlIs reads this computer's key file once per line on the ref - make it a plain function of line, to and from; post knows both
+  internal/cli/workers_remote.go remoteRows opens the store on every look, also where no worker was ever started - read the records first
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Eine Uebersicht zeigt alle Worker auf allen Rechnern der Person
@@ -82,3 +90,6 @@ outcome-resolves: "Computer, project, ticket, lane, since, state and waiting per
 7. waits for the person = dialog, question, or ticket in a person's lane.
 - **2026-12-27 16:33 · Sascha** — TestAComputerAllowedLaterIsGreeted was changed: a confirmed but not allowed computer now learns this one's name through the list of workers (decision 1). It still gets no greeting and no command of it is carried out. Test runs of internal/cli that build a web hub must use testWebHub: newWebHub alone starts the test binary as its fetch.
 - **2026-12-27 16:33 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 16:33 · Sascha** — critique: three findings, all about cost and shape, none about behaviour: see review-summary
+- **2026-12-27 16:33 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 16:35 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
