@@ -108,10 +108,6 @@ type Syncer struct {
 	extraMu    sync.Mutex
 	extraCache map[string]extraEntry
 
-	// skipped is what the last IncomingMilestones passed over. It runs under
-	// the milestone lock.
-	skipped []string
-
 	// hadMu guards hadCache: whether the ref has carried a file's bytes
 	// before, keyed by ticket id and a digest of both sides. isStale asks it
 	// on every listing of a tied file, and the answer only changes when one
@@ -315,26 +311,29 @@ func (y *Syncer) RecordMilestone(key, file string, content []byte) error {
 	if err != nil && !errors.Is(err, gitref.ErrNoRef) {
 		return err
 	}
-	if err := y.CheckMilestoneRef(key); err != nil {
-		return err
-	}
-	if err := y.Box.QueueMilestone(key, file, outbox.OpWrite, content, lease, y.Actor); err != nil {
+	if err := y.Box.QueueMilestone(key, milestone.SafeFile(key, file), outbox.OpWrite, content, lease, y.Actor); err != nil {
 		return err
 	}
 	y.dirty = true
 	return nil
 }
 
-// CheckMilestoneRef refuses a milestone whose ref carries a file that is not
-// read here: a write leased on that ref would say this clone has seen it.
-func (y *Syncer) CheckMilestoneRef(id string) error {
+// readMilestone is Repo.ReadMilestone with the name the file has on disk.
+func (y *Syncer) readMilestone(key string) (file string, content []byte, sha string, err error) {
+	file, content, sha, err = y.Repo.ReadMilestone(key)
+	if err != nil {
+		return "", nil, "", err
+	}
+	return milestone.SafeFile(key, file), content, sha, nil
+}
+
+// MilestoneOnRef is the file the ref of the milestone with this ID carries.
+func (y *Syncer) MilestoneOnRef(id string) (file string, content []byte, ok bool) {
 	if y == nil || y.Usable() != nil {
-		return nil
+		return "", nil, false
 	}
-	if _, _, _, err := y.Repo.ReadMilestone(id); errors.Is(err, gitref.ErrMilestoneFile) {
-		return fmt.Errorf("%w; whoever wrote it has to rename it first", err)
-	}
-	return nil
+	file, content, _, err := y.readMilestone(id)
+	return file, content, err == nil && milestone.FromBytes(file, content).ID == id
 }
 
 // RecordMigration queues a milestone's move to its ID as the commit of its own
@@ -347,7 +346,7 @@ func (y *Syncer) RecordMigration(key, file string, migrated []byte, from string)
 	if from == "" {
 		from = "none"
 	}
-	if err := y.Box.QueueMigration(key, file, migrated, from, y.Actor); err != nil {
+	if err := y.Box.QueueMigration(key, milestone.SafeFile(key, file), migrated, from, y.Actor); err != nil {
 		return err
 	}
 	y.dirty = true
@@ -415,9 +414,6 @@ func (y *Syncer) MigrationBase(id string) (milestone.Base, bool) {
 // beside the one in the logbook of the tree that filed it — which is the tree
 // 'jaira restore' would then refuse, because the milestone is back on the
 // board.
-//
-// A ref whose file name is not a plain one, or whose file here is a link out
-// of .jaira, is passed over and named in y.skipped.
 func (y *Syncer) IncomingMilestones(root string) (wrote, filed []string, renamed map[string]string, conflicts []milestone.Conflict, err error) {
 	if y == nil || y.Usable() != nil {
 		return nil, nil, nil, nil, nil
@@ -427,34 +423,29 @@ func (y *Syncer) IncomingMilestones(root string) (wrote, filed []string, renamed
 	if err := ticket.InBoard(root, milestone.Dir(root)); err != nil {
 		return nil, nil, nil, nil, err
 	}
-	onRefs, refused, err := y.Repo.ReadMilestones()
+	onRefs, err := y.Repo.ReadMilestones()
 	if err != nil {
 		return nil, nil, nil, nil, err
-	}
-	y.skipped = nil
-	for _, key := range refused {
-		y.skipped = append(y.skipped, key+" (its ref names no plain file)")
 	}
 	renamed = map[string]string{}
 	// ID keys first: an old name ref's edit is adopted into the ID file in the
 	// same fetch that writes it, whatever the name sorts like.
 	sort.SliceStable(onRefs, func(i, j int) bool { return milestone.IsID(onRefs[i].Key) && !milestone.IsID(onRefs[j].Key) })
 	for _, m := range onRefs {
-		key, file, content, sha := m.Key, m.File, m.Content, m.SHA
+		key, file, content, sha := m.Key, milestone.SafeFile(m.Key, m.File), m.Content, m.SHA
 		ref := milestone.FromBytes(file, content)
 		if milestone.IsID(key) {
 			if ref.ID != key {
 				continue
 			}
-		} else if file != key+".md" {
-			// A build from before IDs named the file after the key, so this is
-			// some other file, and none of that ref's business.
-			y.skipped = append(y.skipped, key+" (its ref names another file)")
-			continue
 		} else if to := milestone.RenamedTo(content); to != "" {
 			// The mark a rename of the name-keyed era left: the milestone is
 			// under its new name now, so the old file goes if this disk still
-			// has it, and nothing is written.
+			// has it, and nothing is written. A file with an ID in its name is
+			// its own ref's to rename or remove.
+			if _, _, idNamed := milestone.SplitFile(strings.TrimSuffix(file, ".md")); idNamed {
+				continue
+			}
 			if err := os.Remove(filepath.Join(milestone.Dir(root), file)); err == nil {
 				renamed[ref.Name] = to
 			}
@@ -464,10 +455,6 @@ func (y *Syncer) IncomingMilestones(root string) (wrote, filed []string, renamed
 			// still write this ref: what it changed since the move is merged
 			// into the ID milestone rather than ignored.
 			adopted, cs, err := y.adoptOldRef(root, key, ref.ID, content, sha)
-			if milestone.PassOver(err) {
-				y.skipped = append(y.skipped, fmt.Sprintf("%s (%v)", key, err))
-				continue
-			}
 			if err != nil {
 				return wrote, filed, renamed, conflicts, err
 			}
@@ -485,10 +472,6 @@ func (y *Syncer) IncomingMilestones(root string) (wrote, filed []string, renamed
 			continue
 		}
 		path := filepath.Join(milestone.Dir(root), file)
-		if err := ticket.InBoard(root, path); err != nil {
-			y.skipped = append(y.skipped, fmt.Sprintf("%s (%v)", key, err))
-			continue
-		}
 		others, hadFile := otherFilesWithID(root, ref.ID, file)
 		// A file of the old format that lies beside the ID: the older build's
 		// edits in it are merged into the ID file once the ref is on disk, and
@@ -615,7 +598,7 @@ func (y *Syncer) CatchUpMilestones(root string) error {
 		if !d.IDNamed || y.pendingMilestone(d.ID) {
 			continue
 		}
-		file, content, _, err := y.Repo.ReadMilestone(d.ID)
+		file, content, _, err := y.readMilestone(d.ID)
 		if err != nil || milestone.FromBytes(file, content).ID != d.ID {
 			continue // no ref for it yet, or one that is not this milestone's
 		}
@@ -640,9 +623,7 @@ func (y *Syncer) CatchUpMilestones(root string) error {
 				continue
 			}
 		}
-		if err := milestone.WriteFile(root, file, content); errors.Is(err, ticket.ErrOutsideBoard) {
-			continue // the write of this very milestone refuses it, no other has to
-		} else if err != nil {
+		if err := milestone.WriteFile(root, file, content); err != nil {
 			return err
 		}
 		if dst != path && !renamed {
@@ -677,9 +658,6 @@ type MilestonesFetched struct {
 	// Published names the milestones whose file was on this disk with no ref
 	// and no write waiting, and which this fetch queued for their ref.
 	Published []string
-	// Skipped says of each milestone that was passed over which and why: its
-	// ref carries no plain file name, or its file here is a link out of .jaira.
-	Skipped   []string
 	Renamed   map[string]string
 	Conflicts []milestone.Conflict
 }
@@ -700,7 +678,6 @@ func (y *Syncer) FetchMilestones(s *ticket.Store) (MilestonesFetched, error) {
 	defer unlock()
 	var out MilestonesFetched
 	out.Wrote, out.Filed, out.Renamed, out.Conflicts, err = y.IncomingMilestones(s.Root)
-	out.Skipped = y.skipped
 	if out.Renamed == nil {
 		out.Renamed = map[string]string{}
 	}
@@ -711,11 +688,6 @@ func (y *Syncer) FetchMilestones(s *ticket.Store) (MilestonesFetched, error) {
 	// file is moved to its ID in the same fetch.
 	res, err := milestone.Migrate(s.Root, y)
 	out.Moved = res.Moved
-	for _, s := range res.Skipped { // an old name's ref and its file may both be
-		if !slices.Contains(out.Skipped, s) {
-			out.Skipped = append(out.Skipped, s)
-		}
-	}
 	out.Conflicts = append(out.Conflicts, res.Conflicts...)
 	var re *milestone.RecordError
 	if err != nil && !errors.As(err, &re) {
@@ -1143,7 +1115,7 @@ func (y *Syncer) mergeRefused(e outbox.Entry) (bool, []milestone.Conflict) {
 	if now, ok := y.Box.PendingMilestone(e.ID); ok {
 		e = now
 	}
-	file, cur, _, err := y.Repo.ReadMilestone(e.ID)
+	file, cur, _, err := y.readMilestone(e.ID)
 	if err != nil {
 		return false, nil
 	}
@@ -1152,6 +1124,8 @@ func (y *Syncer) mergeRefused(e outbox.Entry) (bool, []milestone.Conflict) {
 	if e.Lease != "" {
 		if baseFile, base, err = y.Repo.ReadMilestoneFileAt(e.Lease); err != nil {
 			base, baseFile = nil, ""
+		} else {
+			baseFile = milestone.SafeFile(e.ID, baseFile)
 		}
 	} else if b, ok := milestone.BaseFor(y.Store.Root, y, e.ID); ok {
 		base = []byte(b.Content)
@@ -1182,9 +1156,10 @@ func (y *Syncer) mergeRefused(e outbox.Entry) (bool, []milestone.Conflict) {
 	if err := milestone.WriteFile(y.Store.Root, chosen, merged); err != nil {
 		return false, nil
 	}
-	for _, f := range []string{file, e.File} {
-		if f != "" && f != chosen {
-			_ = os.Remove(filepath.Join(dir, f))
+	others, _ := otherFilesWithID(y.Store.Root, e.ID, chosen)
+	for _, o := range others {
+		if o.IDNamed && !milestone.SameFile(filepath.Join(dir, o.File), filepath.Join(dir, chosen)) {
+			_ = os.Remove(filepath.Join(dir, o.File))
 		}
 	}
 	// The merged write replaces the refused one. The box keeps the lease of an
@@ -1258,7 +1233,7 @@ func (y *Syncer) tidyMilestoneEntries() error {
 		if e.Lease != "" {
 			continue
 		}
-		file, content, _, err := y.Repo.ReadMilestone(e.ID)
+		file, content, _, err := y.readMilestone(e.ID)
 		// Only the entry compared goes: this runs outside the milestone lock,
 		// and a write queued during the read above is a newer edit.
 		if err == nil && file == e.File && string(content) == e.Content {
@@ -1519,7 +1494,7 @@ func (y *Syncer) placedSince(name, old string) bool {
 	if err != nil {
 		return false
 	}
-	nowFile, now, _, err := y.Repo.ReadMilestone(name)
+	nowFile, now, _, err := y.readMilestone(name)
 	if err != nil {
 		return false
 	}

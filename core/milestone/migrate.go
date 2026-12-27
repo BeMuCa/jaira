@@ -3,7 +3,6 @@ package milestone
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -52,14 +51,11 @@ func Pending(root string) bool {
 
 // Result is what Migrate did: the files it moved ("old.md -> new.md"), the
 // milestones that took an edit an older build had made to their old file, and
-// the fields where that edit clashed with this side's. Skipped names the old
-// files left where they are because their ID file or ref is not one to write
-// (PassOver).
+// the fields where that edit clashed with this side's.
 type Result struct {
 	Moved     []string
 	Adopted   []string
 	Conflicts []Conflict
-	Skipped   []string
 }
 
 // oldRefTip is what Migrate asks a Recorder that knows refs, to record the
@@ -70,6 +66,12 @@ type oldRefTip interface{ OldRefSHA(name string) string }
 // old name ref has carried this very content.
 type oldRefHistory interface {
 	OldRefHad(name string, content []byte) bool
+}
+
+// refFile is what Migrate asks a Recorder that knows refs: the file the ref of
+// the milestone with this ID carries, if there is one.
+type refFile interface {
+	MilestoneOnRef(id string) (file string, content []byte, ok bool)
 }
 
 // StaleOld reports whether an old <name>.md holds a state the old name ref
@@ -174,6 +176,15 @@ func Migrate(root string, rec Recorder) (Result, error) {
 		}
 		target := base + "-" + id + ".md"
 		targetPath := filepath.Join(Dir(root), target)
+		// Moved on its ref already, and not here: the ref's file comes first and
+		// this one is its older side. Moved over it, it would pass for the newer.
+		if r, ok := rec.(refFile); ok && idFilePath(root, id, "") == "" {
+			if file, onRef, ok := r.MilestoneOnRef(id); ok {
+				if err := WriteFile(root, file, onRef); err != nil {
+					return res, err
+				}
+			}
+		}
 		// The ID file is found by its ID: it may have been renamed since, and
 		// then the old file is still its older side, never a second milestone.
 		if tInfo, err := os.Stat(idFilePath(root, id, targetPath)); err == nil {
@@ -184,10 +195,6 @@ func Migrate(root string, rec Recorder) (Result, error) {
 			}
 			if !StaleOld(rec, base, content) {
 				adopted, conflicts, err := AdoptOld(root, rec, id, base, content, tip(base))
-				if PassOver(err) {
-					res.Skipped = append(res.Skipped, fmt.Sprintf("%s (%v)", base, err))
-					continue
-				}
 				var re *RecordError
 				if errors.As(err, &re) {
 					if recErr == nil {
@@ -281,9 +288,6 @@ func AdoptOld(root string, rec Recorder, id, name string, old []byte, tip string
 	if bytes.Equal(merged, cur) {
 		_ = SaveBase(root, id, Base{Content: string(migrated), OldSHA: tip})
 		return false, conflicts, nil
-	}
-	if err := checkRef(rec, &Milestone{ID: id, Name: name}); err != nil {
-		return false, conflicts, err
 	}
 	if err := WriteFile(root, filepath.Base(path), merged); err != nil {
 		// Not written, so not merged: the base stays and the next run tries

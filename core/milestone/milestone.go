@@ -641,13 +641,22 @@ func (m *Milestone) Save(root string) error {
 }
 
 // WriteFile writes a file of the milestone directory. Every write of one goes
-// through here, so none follows a symlink out of .jaira.
+// through here, so that none leaves .jaira: a directory that is a link out of
+// it is refused, and a file that is one is replaced by the milestone itself.
 func WriteFile(root, file string, content []byte) error {
-	path := filepath.Join(Dir(root), file)
-	if err := ticket.InBoard(root, path); err != nil {
+	if err := ticket.InBoard(root, Dir(root)); err != nil {
 		return err
 	}
-	return ticket.WriteAtomic(path, content)
+	path := filepath.Join(Dir(root), file)
+	if ticket.InBoard(root, path) == nil {
+		return ticket.WriteAtomic(path, content)
+	}
+	// WriteAtomic follows a link; a rename takes its place.
+	tmp := path + ".new"
+	if err := ticket.WriteAtomic(tmp, content); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
 }
 
 // AssignColour picks a colour for a new milestone: a random one none of the

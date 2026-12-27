@@ -324,9 +324,6 @@ type Model struct {
 	// refused is the line about writes a teammate's beat, "" when none is on
 	// file (refusedLine).
 	refused string
-	// skippedTold is what the last fetch's line said it passed over, so the
-	// next fetch does not say it again.
-	skippedTold []string
 
 	// inboxEntries is what waits for this person (core/inbox), by section and
 	// newest first in each, inboxMarked the ids a card shows the mark for, and

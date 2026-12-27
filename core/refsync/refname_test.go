@@ -7,10 +7,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
-	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -80,20 +80,24 @@ func sameTree(t *testing.T, before, after map[string]string) {
 	}
 }
 
-// A ref whose file name is more than a name writes nothing and removes
-// nothing, and the fetch names it once and goes on to the others.
-func TestAFileNameThatIsNotPlainIsPassedOver(t *testing.T) {
+// A ref whose file name is more than a name writes and removes nothing but
+// the one file jaira makes of it, and the milestone is there like any other.
+func TestAFileNameThatIsNotPlainGetsASafeOne(t *testing.T) {
 	mark := "---\nstatus: filed\nrenamed-to: other\n---\n"
-	for _, c := range []struct{ name, key, file, content string }{
-		{"write, slash", "K3F9QZ", "../a-K3F9QZ.md", body},
-		{"write, below", "K3F9QZ", "sub/a-K3F9QZ.md", body},
-		{"write, absolute", "K3F9QZ", "/a-K3F9QZ.md", body},
-		{"write, backslash", "K3F9QZ", `..\a-K3F9QZ.md`, body},
-		{"write, drive", "K3F9QZ", "C:a-K3F9QZ.md", body},
-		{"write, control character", "K3F9QZ", "a\n-K3F9QZ.md", body},
-		{"write, old name", "a", "../a.md", body},
-		{"remove, slash", "victim", "../victim.md", mark},
-		{"remove, backslash", "victim", `..\victim.md`, mark},
+	oddFile := "a-b-c-" + milestone.LegacyID("a/b|c") + ".md"
+	for _, c := range []struct{ name, key, file, content, want string }{
+		{"slash", "K3F9QZ", "../a-K3F9QZ.md", body, "a-K3F9QZ.md"},
+		{"below", "K3F9QZ", "sub/a-K3F9QZ.md", body, "sub-a-K3F9QZ.md"},
+		{"absolute", "K3F9QZ", "/a-K3F9QZ.md", body, "a-K3F9QZ.md"},
+		{"backslash", "K3F9QZ", `..\a-K3F9QZ.md`, body, "a-K3F9QZ.md"},
+		{"drive", "K3F9QZ", "C:a-K3F9QZ.md", body, "C-a-K3F9QZ.md"},
+		{"control character", "K3F9QZ", "a\nb-K3F9QZ.md", body, "a-b-K3F9QZ.md"},
+		{"old name", "a", "../a.md", body, "a-" + milestone.LegacyID("a") + ".md"},
+		{"old name that is a path", "a/b|c", "a.md", body, oddFile},
+		{"mark, slash", "gone", "../victim.md", mark, ""},
+		{"mark, backslash", "gone", `..\victim.md`, mark, ""},
+		{"mark, another's file", "gone", "mine-M7P2RT.md", mark, ""},
+		{"mark, another's file as key", "mine-M7P2RT", "mine-M7P2RT.md", mark, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			ada, grace, _ := twoSides(t)
@@ -105,171 +109,149 @@ func TestAFileNameThatIsNotPlainIsPassedOver(t *testing.T) {
 			}
 			before := tree(t, grace.dir)
 			rawRef(t, ada, c.key, c.file, c.content)
-			putRef(t, ada, "B4C5D6", "good-B4C5D6.md", body)
 			if err := grace.syncer.Repo.Fetch(); err != nil {
 				t.Fatal(err)
 			}
-			got, err := grace.syncer.FetchMilestones(grace.store)
-			if err != nil {
-				t.Fatal(err)
+			for range 2 { // the second one finds nothing left to do
+				if _, err := grace.syncer.FetchMilestones(grace.store); err != nil {
+					t.Fatal(err)
+				}
 			}
-			if len(got.Skipped) != 1 || !strings.HasPrefix(got.Skipped[0], c.key+" ") {
-				t.Errorf("skipped %q, want %s once", got.Skipped, c.key)
-			}
-			if len(got.Wrote) != 1 || got.Wrote[0] != "good" {
-				t.Errorf("wrote %v, want the other milestone", got.Wrote)
-			}
-			good := filepath.Join(milestone.Dir(grace.store.Root), "good-B4C5D6.md")
 			after := tree(t, grace.dir)
-			if after[good] == "" {
-				t.Error("the other milestone is not on disk")
+			if c.want != "" {
+				want := filepath.Join(milestone.Dir(grace.store.Root), c.want)
+				if after[want] == "" {
+					t.Errorf("no %s, disk has %s", c.want, diskFiles(t, grace))
+				}
+				delete(after, want)
 			}
-			delete(after, good)
 			sameTree(t, before, after)
 		})
 	}
 }
 
-// The write of a milestone command, which reads the ref on its own, passes such
-// a ref over as well.
-func TestACatchUpPassesOverAFileNameThatIsNotPlain(t *testing.T) {
-	ada, grace, _ := twoSides(t)
-	putRef(t, ada, "K3F9QZ", "a-K3F9QZ.md", body)
-	incoming(t, ada, grace)
-	before := tree(t, grace.dir)
-	rawRef(t, ada, "K3F9QZ", `..\a-K3F9QZ.md`, body+"newer\n")
-	if err := grace.syncer.Repo.Fetch(); err != nil {
-		t.Fatal(err)
-	}
-	if err := grace.syncer.CatchUpMilestones(grace.store.Root); err != nil {
-		t.Fatal(err)
-	}
-	sameTree(t, before, tree(t, grace.dir))
-}
-
-// A milestone command does not write over a ref this clone could not read: what
-// it holds is a teammate's newer version.
-func TestAnEditDoesNotOverwriteARefThatWasPassedOver(t *testing.T) {
-	ada, grace, _ := twoSides(t)
-	putRef(t, ada, "K3F9QZ", "a-K3F9QZ.md", body)
-	incoming(t, ada, grace)
-	rawRef(t, ada, "K3F9QZ", "Q4: launch-K3F9QZ.md", body+"theirs\n")
-	if err := grace.syncer.Repo.Fetch(); err != nil {
-		t.Fatal(err)
-	}
-	_, err := milestone.Edit(grace.store.Root, grace.store, grace.syncer, "a", func(m *milestone.Milestone) error {
-		m.SetGoal("mine")
+func edit(t *testing.T, s side, name string, fn func(*milestone.Milestone)) {
+	t.Helper()
+	if _, err := milestone.Edit(s.store.Root, s.store, s.syncer, name, func(m *milestone.Milestone) error {
+		fn(m)
 		return nil
-	})
-	if !errors.Is(err, gitref.ErrMilestoneFile) {
-		t.Errorf("err = %v", err)
-	}
-	// Nor does the edit stay behind in the file, where nothing would know that
-	// it was made on an older state.
-	if b, _ := os.ReadFile(filepath.Join(milestone.Dir(grace.store.Root), "a-K3F9QZ.md")); string(b) != body {
-		t.Errorf("the refused edit is in the file: %q", b)
-	}
-	if _, ok := grace.syncer.Box.PendingMilestone("K3F9QZ"); ok {
-		t.Error("a write over the ref is queued")
-	}
-	if got := diskFiles(t, grace); got != "a-K3F9QZ.md" {
-		t.Errorf("disk has %s", got)
+	}); err != nil {
+		t.Fatal(err)
 	}
 }
 
-// What an older build wrote under the old name is not merged into a milestone
-// whose own ref is passed over, and its file stays for the next fetch.
-func TestAnOldEditWaitsWhileTheIDRefIsPassedOver(t *testing.T) {
-	ada, grace, _ := twoSides(t)
-	id := milestone.LegacyID("q4")
-	putDisk(t, grace, "q4-"+id+".md", body)
-	putDisk(t, grace, "q4.md", body+"\n- 01M2GGKMFB1XXK7V8AFW0YGWX1\n")
-	rawRef(t, ada, id, "Q4: launch-"+id+".md", body)
-	putRef(t, ada, "q4", "q4.md", body+"\n- 01M2GGKMFB1XXK7V8AFW0YGWX2\n")
-	if err := grace.syncer.Repo.Fetch(); err != nil {
+// refNow is the milestone file on the remote, read by a clone that fetches.
+func refNow(t *testing.T, s side, key string) (file, content string) {
+	t.Helper()
+	if err := s.syncer.Repo.Fetch(); err != nil {
 		t.Fatal(err)
 	}
-	before := tree(t, grace.dir)
-	if _, err := grace.syncer.FetchMilestones(grace.store); err != nil {
-		t.Fatal(err)
-	}
-	sameTree(t, before, tree(t, grace.dir))
-}
-
-// A ref keyed by an old name speaks for <name>.md and for no other file.
-func TestAnOldNameRefSpeaksForItsOwnFileOnly(t *testing.T) {
-	ada, grace, _ := twoSides(t)
-	putDisk(t, grace, "mine-M7P2RT.md", body)
-	putDisk(t, grace, "q6.md", body)
-	putRef(t, ada, "q5", "mine-M7P2RT.md", "---\nstatus: filed\nrenamed-to: q7\n---\n")
-	putRef(t, ada, "q6", "q6.md", "---\nstatus: filed\nrenamed-to: q7\n---\n")
-	incoming(t, ada, grace)
-	if got := diskFiles(t, grace); got != "mine-M7P2RT.md" {
-		t.Errorf("disk has %s", got)
-	}
-}
-
-// One old file whose ID file is a link out of the board stays, and holds up
-// neither the move of the others nor a milestone command.
-func TestALinkedMilestoneDoesNotHoldUpTheOthers(t *testing.T) {
-	ada, grace, _ := twoSides(t)
-	outside := filepath.Join(t.TempDir(), "outside.md")
-	if err := os.WriteFile(outside, []byte(body), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	linked := "q4-" + milestone.LegacyID("q4") + ".md"
-	symlink(t, outside, filepath.Join(milestone.Dir(grace.store.Root), linked))
-	putDisk(t, grace, "q4.md", body+"\n- 01M2GGKMFB1XXK7V8AFW0YGWX1\n")
-	putDisk(t, grace, "zz.md", body)
-	putRef(t, ada, "q4", "q4.md", body+"\n- 01M2GGKMFB1XXK7V8AFW0YGWX2\n") // passed over twice, told once
-	if err := grace.syncer.Repo.Fetch(); err != nil {
-		t.Fatal(err)
-	}
-	got, err := grace.syncer.FetchMilestones(grace.store)
+	file, b, _, err := s.syncer.Repo.ReadMilestone(key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Skipped) != 1 || !strings.HasPrefix(got.Skipped[0], "q4 ") || len(got.Moved) != 1 {
-		t.Errorf("skipped %q moved %v", got.Skipped, got.Moved)
-	}
-	if _, err := milestone.Edit(grace.store.Root, grace.store, grace.syncer, "zz", func(m *milestone.Milestone) error {
-		m.SetGoal("mine")
-		return nil
-	}); err != nil {
-		t.Errorf("edit of another milestone: %v", err)
-	}
-	if want := "q4.md"; !strings.Contains(diskFiles(t, grace), want) {
-		t.Errorf("%s is gone", want)
-	}
-	if b, _ := os.ReadFile(outside); string(b) != body {
-		t.Errorf("the file outside says %q", b)
+	return file, string(b)
+}
+
+// Such a milestone is changed and renamed like any other, and the write puts
+// the safe name on its ref. A teammate's newer version is what it starts from,
+// with or without a fetch in between.
+func TestAMilestoneWithASafeNameIsEditedAndRenamed(t *testing.T) {
+	for _, fetchFirst := range []bool{true, false} {
+		ada, grace, _ := twoSides(t)
+		putRef(t, ada, "K3F9QZ", "a-K3F9QZ.md", body)
+		incoming(t, ada, grace)
+		rawRef(t, ada, "K3F9QZ", "../Q4: launch-K3F9QZ.md", body+"theirs\n")
+		if err := grace.syncer.Repo.Fetch(); err != nil {
+			t.Fatal(err)
+		}
+		if fetchFirst {
+			if _, err := grace.syncer.FetchMilestones(grace.store); err != nil {
+				t.Fatal(err)
+			}
+		}
+		edit(t, grace, "K3F9QZ", func(m *milestone.Milestone) { m.SetGoal("mine") })
+		flushSent(t, grace)
+		file, content := refNow(t, ada, "K3F9QZ")
+		if file != "Q4- launch-K3F9QZ.md" || !strings.Contains(content, "theirs") || !strings.Contains(content, "mine") {
+			t.Errorf("the ref carries %q, %q", file, content)
+		}
+		if _, err := milestone.Rename(grace.store.Root, grace.store, grace.syncer, "K3F9QZ", "launch"); err != nil {
+			t.Fatal(err)
+		}
+		flushSent(t, grace)
+		if file, _ := refNow(t, ada, "K3F9QZ"); file != "launch-K3F9QZ.md" || diskFiles(t, grace) != file {
+			t.Errorf("after the rename the ref carries %q, disk has %s", file, diskFiles(t, grace))
+		}
 	}
 }
 
-// The catch-up before a milestone command passes such a file over too.
-func TestACatchUpGoesOnPastALinkedMilestone(t *testing.T) {
+// Two people change it at once: both changes are on the ref in the end.
+func TestTwoChangesOfAMilestoneWithASafeNameAreBothKept(t *testing.T) {
 	ada, grace, _ := twoSides(t)
-	outside := filepath.Join(t.TempDir(), "outside.md")
-	if err := os.WriteFile(outside, []byte(body), 0o644); err != nil {
-		t.Fatal(err)
+	rawRef(t, ada, "K3F9QZ", `..\a-K3F9QZ.md`, body)
+	incoming(t, ada, grace)
+	edit(t, grace, "a", func(m *milestone.Milestone) { m.SetGoal("mine") })
+	rawRef(t, ada, "K3F9QZ", `..\b-K3F9QZ.md`, body+"- 01M2GGKMFB1XXK7V8AFW0YGWX1\n")
+	for range 2 { // refused and merged, then sent
+		if _, err := grace.syncer.Flush(); err != nil {
+			t.Fatal(err)
+		}
 	}
-	putDisk(t, grace, "b-M7P2RT.md", body)
-	symlink(t, outside, filepath.Join(milestone.Dir(grace.store.Root), "a-K3F9QZ.md"))
-	for _, m := range [][2]string{{"K3F9QZ", "a-K3F9QZ.md"}, {"M7P2RT", "b-M7P2RT.md"}} {
-		rawRef(t, ada, m[0], m[1], body)
-		rawRef(t, ada, m[0], m[1], body+"newer\n")
+	file, content := refNow(t, ada, "K3F9QZ")
+	if file != "b-K3F9QZ.md" || !strings.Contains(content, "YGWX1") || !strings.Contains(content, "mine") {
+		t.Errorf("the ref carries %q, %q", file, content)
 	}
+	if got := diskFiles(t, grace); got != file {
+		t.Errorf("disk has %s", got)
+	}
+}
+
+// A file made by hand under such a name goes out under the safe one, and gets
+// it here with the next fetch; so does one from before IDs.
+func TestAHandMadeFileGoesOutUnderASafeName(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows cannot hold the file")
+	}
+	ada, grace, _ := twoSides(t)
+	old := milestone.LegacyID("Q5: old")
+	putDisk(t, grace, "Q4: launch-K3F9QZ.md", body)
+	putDisk(t, grace, "Q5: old.md", body)
+	for range 2 {
+		if _, err := grace.syncer.Incoming(); err != nil { // fetches
+			t.Fatal(err)
+		}
+		if _, err := grace.syncer.FetchMilestones(grace.store); err != nil {
+			t.Fatal(err)
+		}
+		flushSent(t, grace)
+	}
+	if file, _ := refNow(t, ada, "K3F9QZ"); file != "Q4- launch-K3F9QZ.md" {
+		t.Errorf("the ref carries %q", file)
+	}
+	if file, _ := refNow(t, ada, old); file != "Q5- old-"+old+".md" {
+		t.Errorf("the ref of the old one carries %q", file)
+	}
+	if got := diskFiles(t, grace); strings.Contains(got, ":") || strings.Count(got, ".md") != 2 {
+		t.Errorf("disk has %s", got)
+	}
+}
+
+// An old file whose milestone moved to its ID on the ref, and is not here
+// under it, is merged into what the ref holds by the first command, never
+// moved over it.
+func TestAnOldFileIsMergedIntoItsIDRef(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	id := milestone.LegacyID("q4")
+	putDisk(t, grace, "q4.md", body+"\n- 01M2GGKMFB1XXK7V8AFW0YGWX1\n")
+	putRef(t, ada, id, "q4-"+id+".md", body+"\n- 01M2GGKMFB1XXK7V8AFW0YGWX2\n")
 	if err := grace.syncer.Repo.Fetch(); err != nil {
 		t.Fatal(err)
 	}
-	if err := grace.syncer.CatchUpMilestones(grace.store.Root); err != nil {
-		t.Fatal(err)
-	}
-	if b, _ := os.ReadFile(filepath.Join(milestone.Dir(grace.store.Root), "b-M7P2RT.md")); string(b) != body+"newer\n" {
-		t.Errorf("the other one was not brought up: %q", b)
-	}
-	if b, _ := os.ReadFile(outside); string(b) != body {
-		t.Errorf("the file outside says %q", b)
+	edit(t, grace, "q4", func(*milestone.Milestone) {})
+	flushSent(t, grace)
+	if _, content := refNow(t, ada, id); !strings.Contains(content, "YGWX1") || !strings.Contains(content, "YGWX2") {
+		t.Errorf("a side is lost: %q", content)
 	}
 }
 
@@ -283,27 +265,49 @@ func symlink(t *testing.T, target, link string) {
 	}
 }
 
-func TestAFetchDoesNotFollowALinkOutOfTheBoard(t *testing.T) {
-	ada, grace, _ := twoSides(t)
-	outside := filepath.Join(t.TempDir(), "outside.md")
-	if err := os.WriteFile(outside, []byte("keep"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	symlink(t, outside, filepath.Join(milestone.Dir(grace.store.Root), "a-K3F9QZ.md"))
-	putRef(t, ada, "K3F9QZ", "a-K3F9QZ.md", body)
-	putRef(t, ada, "B4C5D6", "good-B4C5D6.md", body)
-	if err := grace.syncer.Repo.Fetch(); err != nil {
-		t.Fatal(err)
-	}
-	got, err := grace.syncer.FetchMilestones(grace.store)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got.Skipped) != 1 || !strings.HasPrefix(got.Skipped[0], "K3F9QZ ") || len(got.Wrote) != 1 {
-		t.Errorf("skipped %q wrote %v", got.Skipped, got.Wrote)
-	}
-	if b, _ := os.ReadFile(outside); string(b) != "keep" {
-		t.Errorf("the file outside says %q", b)
+// A milestone file that is a link out of the board is replaced by the file
+// itself, whoever writes it, and what it led to stays as it is.
+func TestALinkOutOfTheBoardIsReplacedNotFollowed(t *testing.T) {
+	q4 := "q4-" + milestone.LegacyID("q4") + ".md"
+	for _, c := range []struct {
+		name, file string
+		write      func(t *testing.T, ada, grace side)
+	}{
+		{"fetch", "a-K3F9QZ.md", func(t *testing.T, ada, grace side) {
+			putRef(t, ada, "K3F9QZ", "a-K3F9QZ.md", body+"theirs\n")
+		}},
+		{"command", "a-K3F9QZ.md", func(t *testing.T, ada, grace side) {
+			edit(t, grace, "a", func(m *milestone.Milestone) { m.SetGoal("mine") })
+		}},
+		{"old name ref", q4, func(t *testing.T, ada, grace side) {
+			putRef(t, ada, "q4", "q4.md", body+"\n- 01M2GGKMFB1XXK7V8AFW0YGWX1\n")
+		}},
+		{"old file", q4, func(t *testing.T, ada, grace side) {
+			putDisk(t, grace, "q4.md", body+"\n- 01M2GGKMFB1XXK7V8AFW0YGWX1\n")
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ada, grace, _ := twoSides(t)
+			outside := filepath.Join(t.TempDir(), "outside.md")
+			if err := os.WriteFile(outside, []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			link := filepath.Join(milestone.Dir(grace.store.Root), c.file)
+			symlink(t, outside, link)
+			c.write(t, ada, grace)
+			if err := grace.syncer.Repo.Fetch(); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := grace.syncer.FetchMilestones(grace.store); err != nil {
+				t.Fatal(err)
+			}
+			if b, _ := os.ReadFile(outside); string(b) != body {
+				t.Errorf("the file outside says %q", b)
+			}
+			if b, _ := os.ReadFile(link); string(b) == body || diskFiles(t, grace) != c.file {
+				t.Errorf("the milestone says %q, disk has %s", b, diskFiles(t, grace))
+			}
+		})
 	}
 }
 
@@ -324,32 +328,6 @@ func TestAMilestoneDirectoryThatLeadsOutOfTheBoardIsRefused(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 	sameTree(t, map[string]string{filepath.Join(outside, "q6.md"): "keep"}, tree(t, outside))
-}
-
-// The same where an older build still writes the milestone's old name ref: its
-// edit is not merged through the link, and the other milestones arrive.
-func TestAnOldNameRefIsNotMergedThroughALinkOutOfTheBoard(t *testing.T) {
-	ada, grace, _ := twoSides(t)
-	outside := filepath.Join(t.TempDir(), "outside.md")
-	if err := os.WriteFile(outside, []byte(body), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	symlink(t, outside, filepath.Join(milestone.Dir(grace.store.Root), "q4-"+milestone.LegacyID("q4")+".md"))
-	putRef(t, ada, "q4", "q4.md", body+"\n- 01M2GGKMFB1XXK7V8AFW0YGWX1\n")
-	putRef(t, ada, "q5", "q5.md", body)
-	if err := grace.syncer.Repo.Fetch(); err != nil {
-		t.Fatal(err)
-	}
-	got, err := grace.syncer.FetchMilestones(grace.store)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got.Skipped) != 1 || !strings.HasPrefix(got.Skipped[0], "q4 ") || len(got.Wrote) != 1 || got.Wrote[0] != "q5" {
-		t.Errorf("skipped %q wrote %v", got.Skipped, got.Wrote)
-	}
-	if b, _ := os.ReadFile(outside); string(b) != body {
-		t.Errorf("the file outside says %q", b)
-	}
 }
 
 // A pull that cannot write its file inside the board takes nothing.

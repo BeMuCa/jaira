@@ -30,7 +30,6 @@ import (
 	"fmt"
 	"maps"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -104,10 +103,6 @@ var (
 	// it and not write. Only a push says so. Where a fetch is denied nothing
 	// works, and that stays ErrOffline.
 	ErrDenied = errors.New("gitref: the remote does not let you write")
-
-	// ErrMilestoneFile means a milestone's ref does not carry exactly one .md
-	// file with a plain name. Whatever it holds, nobody here has read it.
-	ErrMilestoneFile = errors.New("does not carry exactly one .md file with a plain name")
 
 	// ErrNoRef means the ticket has no ref yet.
 	ErrNoRef = errors.New("gitref: no ref for this ticket")
@@ -324,25 +319,26 @@ func (r *Repo) ReadAt(id, sha string) ([]byte, error) {
 // ReadMilestone returns the file name the local ref carries its milestone
 // under, the file, and the SHA that is the lease for writing it back. The name
 // is read from the tree rather than derived from the key, because a milestone's
-// ref is keyed by something that is not its file name.
+// ref is keyed by something that is not its file name. It is what somebody
+// pushed: milestone.SafeFile makes the name on disk of it.
 func (r *Repo) ReadMilestone(key string) (file string, content []byte, sha string, err error) {
 	ref := MilestoneRefName(key)
 	sha, err = r.refSHA(ref)
 	if err != nil {
 		return "", nil, "", err
 	}
-	out, errb, runErr := r.run("", "ls-tree", "-z", "--name-only", sha)
+	out, errb, runErr := r.run("", "ls-tree", "-z", sha)
 	if runErr != nil {
 		if errors.Is(runErr, ErrNoGit) {
 			return "", nil, "", runErr
 		}
 		return "", nil, "", fmt.Errorf("gitref: ref %s: %s", ref, strings.TrimSpace(errb))
 	}
-	file, ok := soleMarkdown(out)
+	file, blob, ok := soleMarkdown(out)
 	if !ok {
-		return "", nil, "", fmt.Errorf("gitref: ref %s %w", ref, ErrMilestoneFile)
+		return "", nil, "", fmt.Errorf("gitref: ref %s does not carry exactly one .md file", ref)
 	}
-	content, err = r.readEntry(ref, sha, file)
+	content, err = r.readBlob(blob)
 	if err != nil {
 		return "", nil, "", err
 	}
@@ -357,12 +353,11 @@ type MilestoneOnRef struct {
 
 // ReadMilestones is ReadMilestone for every milestone ref there is, sorted by
 // key, in three git invocations however many there are. A ref that does not
-// carry exactly one .md file is left out; one whose file name plainFile
-// refuses is left out too, and its key comes back in refused.
-func (r *Repo) ReadMilestones() (out []MilestoneOnRef, refused []string, err error) {
+// carry exactly one .md file is left out.
+func (r *Repo) ReadMilestones() ([]MilestoneOnRef, error) {
 	hashes, err := r.listHashes(MilestonePrefix)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	keys := slices.Sorted(maps.Keys(hashes))
 	specs := make([]string, len(keys))
@@ -371,36 +366,24 @@ func (r *Repo) ReadMilestones() (out []MilestoneOnRef, refused []string, err err
 	}
 	trees, err := r.catFile(specs)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
+	var out []MilestoneOnRef
 	var blobs []string
 	for i, key := range keys {
-		file, blob, ok := soleEntry(trees[i], len(hashes[key])/2)
-		if !ok {
-			continue
+		if file, blob, ok := soleEntry(trees[i], len(hashes[key])/2); ok {
+			out = append(out, MilestoneOnRef{Key: key, File: file, SHA: hashes[key]})
+			blobs = append(blobs, blob)
 		}
-		if !plainFile(file) {
-			refused = append(refused, key)
-			continue
-		}
-		out = append(out, MilestoneOnRef{Key: key, File: file, SHA: hashes[key]})
-		blobs = append(blobs, blob)
 	}
 	contents, err := r.catFile(blobs)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	for i := range out {
 		out[i].Content = contents[i]
 	}
-	return slices.DeleteFunc(out, func(m MilestoneOnRef) bool { return m.Content == nil }), refused, nil
-}
-
-// plainFile reports whether a file name a ref carries is only a name: no path
-// and no drive, by the rules of every platform, so that one ref means the same
-// file on all of them. Spaces and letters of any script are fine.
-func plainFile(name string) bool {
-	return filepath.IsLocal(name) && !strings.ContainsAny(name, `/\:`) && !strings.ContainsFunc(name, unicode.IsControl)
+	return slices.DeleteFunc(out, func(m MilestoneOnRef) bool { return m.Content == nil }), nil
 }
 
 // soleEntry is soleMarkdown for a tree object as cat-file --batch prints it —
@@ -415,40 +398,50 @@ func soleEntry(tree []byte, hashLen int) (file, blob string, ok bool) {
 	return string(name), hex.EncodeToString(hash), true
 }
 
-// soleMarkdown reads the output of 'ls-tree -z --name-only' over a milestone
-// commit: the one .md file it carries, under a plainFile name. -z because
-// without it git quotes a name with a space or a non-ASCII letter, and a name
-// somebody gave a file by hand may have either.
-func soleMarkdown(out string) (string, bool) {
-	var entries []string
-	for _, e := range strings.Split(out, "\x00") {
-		if e != "" {
-			entries = append(entries, e)
-		}
+// soleMarkdown reads the output of 'ls-tree -z' over a milestone commit, one
+// "<mode> <type> <hash>\t<name>": the one .md file it carries, and its blob. -z
+// because without it git quotes a name with a space or a non-ASCII letter, and
+// a name somebody gave a file by hand may have either.
+func soleMarkdown(out string) (file, blob string, ok bool) {
+	entry, rest, _ := strings.Cut(out, "\x00")
+	head, file, _ := strings.Cut(entry, "\t")
+	fields := strings.Fields(head)
+	if rest != "" || len(fields) != 3 || !strings.HasSuffix(file, ".md") {
+		return "", "", false
 	}
-	if len(entries) != 1 || !strings.HasSuffix(entries[0], ".md") || !plainFile(entries[0]) {
-		return "", false
-	}
-	return entries[0], true
+	return file, fields[2], true
 }
 
 // ReadMilestoneFileAt returns the milestone file the commit sha carries, and
 // the name it carries it under: the state a write was leased on, which is what
 // a refused write is merged from.
 func (r *Repo) ReadMilestoneFileAt(sha string) (string, []byte, error) {
-	out, errb, err := r.run("", "ls-tree", "-z", "--name-only", sha)
+	out, errb, err := r.run("", "ls-tree", "-z", sha)
 	if err != nil {
 		if errors.Is(err, ErrNoGit) {
 			return "", nil, err
 		}
 		return "", nil, fmt.Errorf("gitref: commit %s: %s", sha, strings.TrimSpace(errb))
 	}
-	file, ok := soleMarkdown(out)
+	file, blob, ok := soleMarkdown(out)
 	if !ok {
-		return "", nil, fmt.Errorf("gitref: commit %s %w", sha, ErrMilestoneFile)
+		return "", nil, fmt.Errorf("gitref: commit %s does not carry exactly one .md file", sha)
 	}
-	content, err := r.readEntry(sha, sha, file)
+	content, err := r.readBlob(blob)
 	return file, content, err
+}
+
+// readBlob reads a file by its hash: git takes some names for a path of its
+// own, and a milestone's name is whatever the ref says.
+func (r *Repo) readBlob(blob string) ([]byte, error) {
+	out, errb, err := r.run("", "cat-file", "blob", blob)
+	if err != nil {
+		if errors.Is(err, ErrNoGit) {
+			return nil, err
+		}
+		return nil, fmt.Errorf("gitref: blob %s: %s", blob, strings.TrimSpace(errb))
+	}
+	return []byte(out), nil
 }
 
 // ReadEpic returns the epic file carried by the local ref, with its lease.

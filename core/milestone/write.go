@@ -7,9 +7,6 @@ import (
 	"os"
 	"slices"
 	"strings"
-
-	"github.com/BeMuCa/jaira/core/gitref"
-	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // LockName keys the store lock every milestone write is made under. One name
@@ -398,11 +395,6 @@ func Create(root string, lock Locker, rec Recorder, build func(existing []*Miles
 // the write. A failed save stops it; otherwise the first ref failure comes
 // back, as a *RecordError.
 func saveAll(root string, rec Recorder, ms []*Milestone) error {
-	for _, m := range ms { // all before the first save: one refused is none changed
-		if err := checkRef(rec, m); err != nil {
-			return err
-		}
-	}
 	var recErr error
 	for _, m := range ms {
 		switch err := saveAndRecord(root, rec, m).(type) {
@@ -418,31 +410,7 @@ func saveAll(root string, rec Recorder, ms []*Milestone) error {
 	return recErr
 }
 
-// refChecker is a Recorder that knows whether a milestone's ref may be written.
-type refChecker interface{ CheckMilestoneRef(id string) error }
-
-// checkRef is asked before a milestone's file is saved: an edit left in the
-// file of a write that could not be queued would later pass for one made on
-// the newer ref, or be replaced by it, and either way one side is lost.
-func checkRef(rec Recorder, m *Milestone) error {
-	if c, ok := rec.(refChecker); ok {
-		if err := c.CheckMilestoneRef(m.ID); err != nil {
-			return fmt.Errorf("milestone %q was not changed: %w", m.Name, err)
-		}
-	}
-	return nil
-}
-
-// PassOver reports whether err concerns one milestone only, whose file or ref
-// is not one jaira writes: the caller leaves that one alone and goes on.
-func PassOver(err error) bool {
-	return errors.Is(err, ticket.ErrOutsideBoard) || errors.Is(err, gitref.ErrMilestoneFile)
-}
-
 func saveAndRecord(root string, rec Recorder, ms *Milestone) error {
-	if err := checkRef(rec, ms); err != nil {
-		return err
-	}
 	if err := ms.Save(root); err != nil {
 		return err
 	}
