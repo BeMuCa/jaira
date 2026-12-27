@@ -68,10 +68,7 @@ func (w *webSource) inOwnTree(env gate.Env) gate.Env {
 	}
 	env.DeriveCommits = func(t *ticket.Ticket) []string {
 		repo, own := at(t)
-		shas, err := repo.CommitsForTicket(own.Path, own.ID)
-		if err != nil {
-			return nil
-		}
+		shas, _ := repo.CommitsForTicket(own.Path, own.ID) // best effort, as edit.DeriveCommits
 		return shas
 	}
 	env.Hunt = func(t *ticket.Ticket) gate.HuntReport {

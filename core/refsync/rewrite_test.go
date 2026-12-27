@@ -40,17 +40,16 @@ func TestRewriteTakesARefOnlyAndABehindTicket(t *testing.T) {
 			}
 			old, _ := os.ReadFile(f.Path)
 			before, _ := ada.syncer.Repo.SHA(id)
-			change := note
 			if place == "file" {
 				// The same change through the store, to compare with.
-				got, err := ada.store.Mutate(id, change)
+				got, err := ada.store.Mutate(id, note)
 				if err != nil {
 					t.Fatal(err)
 				}
 				checkAmended(t, got)
 				return
 			}
-			got, err := ada.syncer.Rewrite(id, change)
+			got, err := ada.syncer.Rewrite(id, note)
 			after, _ := ada.syncer.Repo.SHA(id)
 			if now, _ := os.ReadFile(f.Path); string(now) != string(old) {
 				t.Errorf("the file was written:\n%s", now)

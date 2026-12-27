@@ -1,7 +1,7 @@
 ---
 id: 01MATF134C8BDF9YPMRZ6WAKAA
 title: "Web board: accept, give back or answer a ticket that is only on its ref, without a terminal"
-status: in-progress
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -19,24 +19,24 @@ tags:
   - web
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 0db1471802c8da8b6aa86936aebbb7459552ffbd
 created-at: 2026-12-27T00:39:53Z
-updated-at: 2026-12-27T03:08:11Z
+updated-at: 2026-12-27T04:28:12Z
 updated-by: Kinan
-claimed-by: DZQ75T-744518
-claimed-at: 2026-12-27T02:52:09Z
-outcome-what: Web board decides tickets on their ref (ref-only or file behind) via new edit.Write/refsync.Rewrite and move.Request.Write/Check; ticket.Amend shared by file and ref writes; lane rules pass over behind files; page sends version and reloads on 409.
-outcome-why: "The panel told the person to run 'jaira pull' before they could accept, give back or answer a ticket worked in another worktree."
-outcome-resolves: "Accept, Give back, answer work on ref-only and behind tickets with no file written and assignee unchanged; refused or failed writes leave ref and file as they were (DoD proofs). Checked: concurrency (version, lease, queued write), error paths (denied, offline, ref gone, rejected), input (CRLF, NUL, long, umlauts), permissions (not_owner, allow-host)."
-review-summary: |-
-  1. BLOCKER internal/cli/web_move.go:217 (moveOne, onRef): a move with no version is written onto a ref state the page never showed (breaks DoD 12 and 16). Pin nothing, refuse instead: onRef and in.Version == "" answers 409 "changed since the page read it; read it again", before move.Move. Same rule in internal/cli/web_write.go AddNote when n.Answers is set and the ticket has no current file; a plain note stays as it is.
-  2. internal/cli/web_move.go:314 (MoveMany): the bulk route now writes behind and ref-only tickets with no version at all. That is 7BHXAN's work and unsafe here; finding 1 refuses them again. Put the e2e 'a retry on a file older than its ref' back to a refusal that keeps the note; 7BHXAN adds a version per ticket beside from and shown.
-  3. internal/cli/web_move.go:199 and :220: Reload is dead, since Check is always set and move.Move then never calls it. Drop the field here and the nil assignment.
-  4. internal/cli/web_move.go:90 (unseen) and core/release/notes/6WAKAA.md last line: both send the person to a terminal for 'jaira fetch', though the refused request itself sends the queued write. Say that it is being sent and to read the ticket and press again.
+claimed-by: DZQ75T-2658443
+claimed-at: 2026-12-27T04:21:23Z
+outcome-what: "Web board decides tickets on their ref (ref-only or file behind) via edit.Write/refsync.Rewrite and move.Request.Write/Check. Round 2: a move, answer or reject that names no version on a ticket with no current file is 409 and writes nothing, so a bulk move takes no such ticket; reject checks the version after the fetch (refsync.Reject); dead Reload dropped; the queued-write refusal no longer sends the person to a terminal. Merged feat/rn34dw and feat/web-board, dist rebuilt."
+outcome-why: "The panel told the person to run 'jaira pull' before they could decide; round 1 let a press land on a state the page never showed."
+outcome-resolves: "Accept, Give back and answer work on ref-only and behind tickets with no file written and assignee unchanged; a press on a state the person did not see is refused, keeps the text, and the next press lands (TestWebDecisionWithoutAVersionOnATicketThatWentStale, e2e meanwhile ref/file). Checked: concurrency (version on the written ticket, lease), error paths, input, permissions. On 0db147180: npm test 521/521, full e2e 265/265, Go ticket/refsync/edit/move/lane/web/internal cli/tui and tests-always ok, go vet ok."
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: |-
+  Folded: the hook-log script of TestWebMoveFiresTheMoveHook and the new hookLog helper were the same thing, now one helper; the hand-made updated-at surgery in newDecidable is one regexp; the gate case overwrote its own expected text, now it is stated once; a needless alias in rewrite_test.go; four lines of error handling in inOwnTree that dropped the error anyway. No behaviour changed, no dead production code found.
+  Left on purpose: inOwnTree (web_move.go) repeats the few lines of edit.DeriveCommits and of the fallback to the served checkout, because it looks the worktree up per ticket and the lane trim after a move stamps other tickets with it; EnterDoorway beside FileLane, because an "only" filter there also changes which problems are reported; Move and moveThrough write the step order twice (critique: staging of a refused file move); edit.Write and move.Request.Write stay for 7BHXAN and 58SY0H; Rewrite reads the ref twice, which is nothing beside its fetch and push.
 ---
 
 # Web board: accept, give back or answer a ticket that is only on its ref, without a terminal
@@ -132,3 +132,10 @@ How 1 was shown (scratch copy, Go test, both cases answered 409 on the parent co
 Read and let stand: move.Move and moveThrough share check, asked, stage, judge, apply and landed; only the order of the steps is written twice, and the persisted staging of a refused file move is the reason (note 00:47). Rewrite: one lease from read to push, a refusal in the callback writes nothing, old file untouched. If the push landed but the answer or the local ref update failed, the page says it failed; the next press is refused by version or lane, so nothing is written twice. Overtaken outside edit.Write is right, because fields and plain notes merge (note 01:43). edit.Write fits 58SY0H's fields, checklist, notes and tags (each already is one change function under Mutate); archive and delete need their own way (note 00:47). EnterDoorway is needed, as FileLane has to keep naming a behind file. Commits from the ticket's own worktree: same choice as the cockpit.
 For 7BHXAN: ClaimOnPull is off for every move on a ref, not only for decisions, so dragging an unassigned card needs that split.
 - **2026-12-27 03:08 · Kinan** — round 2 (critique): four findings fixed. Rule: a decision with no version on a ticket with no current file is 409 - move (bulk too), note with answers, and reject on a ref (sibling found, was written unchecked; now version required and checked after the fetch in refsync.Reject). Not changed: PATCH assignee and a plain note on a ref (no decisions); phone /api/decisions is carried out by the cockpit through the CLI after a pull; a decision on a CURRENT file still takes no version (from+shown only), as before this ticket.
+- **2026-12-27 04:20 · Kinan** — critique round 2: no findings.
+- Round 1, all four answered in d6ab102ed: moveOne refuses a move on a ref without a version, AddNote does so for an answer (Path is "" only on a ticket read off its ref); the bulk route falls under the same check and its e2e keeps the note until the pull; Reload is gone; the queued-write refusal and the release note say to read and press again.
+- Reject: the page has one caller (Ask.svelte -> actions.svelte.ts reject), it sends held() like the other decisions. The check runs in refsync.Reject after the fetch, before anything is stamped, and the lease covers the push. CLI and terminal board pass no check and behave as before. Release note line is clear, and rightly marked as one to act on.
+- Let stand: a decision on a current file takes no version. Right for this ticket: its subject is a ticket with no current file, the file route is unchanged from before it, and from, shown and answers still guard lane and question. Known limit: a note or field written by another session between showing and pressing, or by a clone whose push was not fetched here yet, does not refuse a decision on a current file. Closing it means the page sends the version always, also after its own queued saves; that is a ticket of its own.
+- Merges: assign.go keeps edit.Write and takes CleanLine from RN34DW; places.ts and places.json agree; dist is identical to a fresh build of HEAD.
+- Ran: go test ./internal/cli -run "TestWeb(Decision|Reject|Places|Bulk|Move|Assign|Search)" ok. No e2e run in this lane.
+- **2026-12-27 04:28 · Kinan** — optimize: only small cleanups, almost all in tests. Ran: go test ./internal/cli -run TestWeb, ./core/refsync -run Rewrite, ./internal/wintrap, and the core/role check, all ok. The page did not change, so no dist build and no e2e run.

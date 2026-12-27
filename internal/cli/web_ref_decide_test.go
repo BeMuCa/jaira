@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -65,19 +66,12 @@ func newDecidable(t *testing.T, place, inLane, assignee string, commit bool) *de
 	switch place {
 	case "behind":
 		d.path = filepath.Join(ada, ".jaira", "tickets", ticket.Filename(d.id, "Decide me"))
-		d.old = []byte(first + "\n")
 		if err := os.MkdirAll(filepath.Dir(d.path), 0o755); err != nil {
 			t.Fatal(err)
 		}
 		// A hand edit nobody sent: it has to survive the decision byte for byte.
-		d.old = []byte(strings.Replace(string(d.old), "\n# Decide me\n", "\n# Decide me\n\nmy hand edit\n", 1))
-		d.old = []byte(strings.Replace(string(d.old), "\ncreator:", "\nupdated-at: 2026-09-10T08:00:00Z\ncreator:", 1))
-		if i := strings.Index(string(d.old), "\nupdated-at:"); strings.Count(string(d.old), "\nupdated-at:") > 1 {
-			rest := string(d.old)[i+1:]
-			j := strings.Index(rest[1:], "\nupdated-at:") + 1
-			k := j + strings.Index(rest[j+1:], "\n") + 1
-			d.old = []byte(string(d.old)[:i+1] + rest[:j] + rest[k:])
-		}
+		old := strings.Replace(first+"\n", "\n# Decide me\n", "\n# Decide me\n\nmy hand edit\n", 1)
+		d.old = regexp.MustCompile(`(?m)^updated-at: .*$`).ReplaceAll([]byte(old), []byte("updated-at: 2026-09-10T08:00:00Z"))
 		if err := os.WriteFile(d.path, d.old, 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -181,7 +175,7 @@ func TestWebDecidesATicketWithoutACurrentFile(t *testing.T) {
 				}
 				hooked := ""
 				if c.from != c.to {
-					hooked = "move " + d.id + " " + c.to + "\n"
+					hooked = "move " + d.id + " " + c.to + " ada\n"
 				}
 				if got := heard(); got != hooked {
 					t.Errorf("hook log %q, want %q", got, hooked)
@@ -213,7 +207,8 @@ func TestWebDecisionThatCannotBeWrittenWritesNothing(t *testing.T) {
 			// meanwhile runs after the page read the ticket.
 			meanwhile func(d *decidable)
 		}{
-			{"gate", 409, "definition of done", nil},
+			// No commit names the ticket: the gate's own words.
+			{"gate", 409, "commit", nil},
 			{"written meanwhile", 409, "read it again", func(d *decidable) {
 				if out, err := runAndSend(d.t, d.grace, "note", d.id, "wait"); err != nil {
 					d.t.Fatalf("%v\n%s", err, out)
@@ -243,10 +238,6 @@ func TestWebDecisionThatCannotBeWrittenWritesNothing(t *testing.T) {
 				}
 				code, ans := d.b.call("POST", path, body)
 				said := fmt.Sprint(ans["error"], ans["refused"])
-				if c.name == "gate" {
-					// No commit names the ticket: the gate's own words.
-					c.says = "commit"
-				}
 				if code != c.code || !strings.Contains(said, c.says) {
 					t.Errorf("%d %s; want %d with %q", code, said, c.code, c.says)
 				}
@@ -478,7 +469,7 @@ func hookLog(t *testing.T) func() string {
 	t.Helper()
 	log := filepath.Join(t.TempDir(), "hook.log")
 	script := filepath.Join(t.TempDir(), "hook.sh")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\necho \"$JAIRA_EVENT $JAIRA_TICKET $JAIRA_STATUS\" >> "+log+"\n"), 0o755); err != nil {
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho \"$JAIRA_EVENT $JAIRA_TICKET $JAIRA_STATUS $JAIRA_ACTOR\" >> "+log+"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := settings.Save(settings.Settings{Hook: script}); err != nil {
