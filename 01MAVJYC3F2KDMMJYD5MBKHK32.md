@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-27T23:37:35Z
+updated-at: 2026-12-27T23:37:43Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
@@ -43,6 +43,7 @@ review-check: "1. run ~/jaira-demo/demo-cn3.sh, wait for the line 'enter opens t
 review-verdict-gaps: |-
   note: edge: fix-now: after scrolling up in a tall message, esc back to the people keeps the scroll position; the newest message then shows from its middle or start, not its end, also one that arrives later (keyComms esc and renderChat, internal/tui/inbox.go:410 and 1356; ran). Fix: set chatUp to 0 on that esc, with a test
   note: limit: in a tall message only the way up is marked; no line says that more follows below
+stop-after-fix: "true"
 ---
 
 # Die Eingabezeile im Chat steht unter der Unterhaltung, nicht unter der Personenliste
