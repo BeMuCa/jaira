@@ -49,31 +49,43 @@ func (w *webSource) moveGateEnv(t *ticket.Ticket) (gate.Env, error) {
 	return env, err
 }
 
-// inOwnTree reads a ticket's commits and bug hunt in the worktree it was worked
-// in, with its ticket file there: the served checkout does not reach the branch
-// of a ticket worked elsewhere. Without such a worktree env's answer stands.
+// inOwnTree reads a ticket's commits and bug hunt beside the worktree it was
+// worked in too: the served checkout does not reach the branch of a ticket
+// worked elsewhere. A worktree that cannot be read — deleted and not pruned, no
+// repository any more — is as if there were none.
 func (w *webSource) inOwnTree(env gate.Env) gate.Env {
 	trees := worktrees(w.s.Root)
-	at := func(t *ticket.Ticket) (*gitrepo.Repo, *ticket.Ticket) {
+	served := &gitrepo.Repo{Dir: w.s.WorkTree()}
+	// The worktree and the ticket's file there, "" where it has none.
+	own := func(t *ticket.Ticket) (*gitrepo.Repo, string) {
 		dir := ticketsTree(trees, ticket.Handle(t.ID))
 		if dir == "" {
-			return &gitrepo.Repo{Dir: w.s.WorkTree()}, t
+			return nil, ""
 		}
-		own := *t
-		own.Path = ""
+		file := ""
 		if m, _ := filepath.Glob(filepath.Join(dir, ticket.DirName, ticket.TicketsSubdir, t.ID+"*.md")); len(m) > 0 {
-			own.Path = m[0]
+			file = m[0]
 		}
-		return &gitrepo.Repo{Dir: dir}, &own
+		return &gitrepo.Repo{Dir: dir}, file
 	}
+	// Both places are asked: either may hold commits the other does not reach.
+	// Best effort, as edit.DeriveCommits.
 	env.DeriveCommits = func(t *ticket.Ticket) []string {
-		repo, own := at(t)
-		shas, _ := repo.CommitsForTicket(own.Path, own.ID) // best effort, as edit.DeriveCommits
+		shas, _ := served.CommitsForTicket(t.Path, t.ID)
+		if repo, file := own(t); repo != nil {
+			there, _ := repo.CommitsForTicket(file, t.ID)
+			shas = ticket.MergeCommits(there, shas)
+		}
 		return shas
 	}
+	// A hunt is judged against one checkout.
 	env.Hunt = func(t *ticket.Ticket) gate.HuntReport {
-		repo, own := at(t)
-		return gate.HuntReport(repo.HuntCheck(own))
+		if repo, file := own(t); file != "" && repo.IsRepo() {
+			tk := *t
+			tk.Path = file
+			return gate.HuntReport(repo.HuntCheck(&tk))
+		}
+		return gate.HuntReport(served.HuntCheck(t))
 	}
 	return env
 }

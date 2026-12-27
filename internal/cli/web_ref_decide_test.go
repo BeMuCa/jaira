@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/move"
@@ -282,6 +283,70 @@ func TestWebAcceptReadsTheTicketsOwnWorktree(t *testing.T) {
 			}
 			d.untouched()
 		})
+	}
+}
+
+// A worktree that cannot be read, still registered in git, counts as none:
+// commits and hunt are looked up as without it.
+func TestWebDecidesBesideAWorktreeThatCannotBeRead(t *testing.T) {
+	for _, place := range []string{"ref", "behind"} {
+		for _, broken := range []string{"deleted", "no repository"} {
+			for _, merged := range []bool{true, false} {
+				for _, press := range []string{"accept", "reject"} {
+					t.Run(fmt.Sprintf("%s/%s/merged %v/%s", place, broken, merged, press), func(t *testing.T) {
+						d := newDecidable(t, place, "signoff", "ada", false)
+						branch := "feat/" + strings.ToLower(d.h)
+						gitRun(t, d.ada, "commit", "--quiet", "--allow-empty", "-m", "base")
+						tree := filepath.Join(t.TempDir(), "own")
+						gitRun(t, d.ada, "worktree", "add", "--quiet", "-b", branch, tree)
+						if err := os.WriteFile(filepath.Join(tree, "code.go"), []byte("package x\n"), 0o644); err != nil {
+							t.Fatal(err)
+						}
+						gitRun(t, tree, "add", "code.go")
+						gitRun(t, tree, "commit", "--quiet", "-m", "feat("+d.h+"): work")
+						sha := strings.TrimSpace(gitOut(t, tree, "rev-parse", "HEAD"))
+						if merged {
+							gitRun(t, d.ada, "merge", "--quiet", "--ff-only", branch)
+						}
+						gone := tree
+						if broken == "no repository" {
+							gone = filepath.Join(tree, ".git")
+						}
+						if err := os.RemoveAll(gone); err != nil {
+							t.Fatal(err)
+						}
+						w := webSrc(t, d.ada)
+						tk, err := w.s.Load(d.id)
+						if err != nil {
+							t.Fatal(err)
+						}
+						if hunt := w.inOwnTree(gate.Env{}).Hunt(tk); hunt.CodeChanged != merged {
+							t.Errorf("hunt %+v", hunt)
+						}
+
+						before := d.sha()
+						if press == "reject" {
+							d.b.want(200, "POST", "/"+d.id+"/reject", `{"why":"no","from":"signoff","version":`+quote(d.shown()["version"].(string))+`}`)
+							on := gitOut(t, d.bare, "show", gitref.RefName(d.id)+":"+d.id+".md")
+							if !strings.Contains(on, "rejected-kind: wontfix") || strings.Contains(on, sha) != merged {
+								t.Errorf("merged %v, sha %s:\n%s", merged, sha, on)
+							}
+						} else if path, body := d.decision("accept"); merged {
+							d.b.want(200, "POST", path, body)
+							if got := d.shown(); got["status"] != "done" || !strings.Contains(fmt.Sprint(got["commits"]), sha) {
+								t.Errorf("status %v, commits %v, want %s", got["status"], got["commits"], sha)
+							}
+						} else {
+							ans := d.b.want(409, "POST", path, body)
+							if !strings.Contains(fmt.Sprint(ans["refused"]), branch) || d.sha() != before {
+								t.Errorf("%v", ans["refused"])
+							}
+						}
+						d.untouched()
+					})
+				}
+			}
+		}
 	}
 }
 
