@@ -115,8 +115,9 @@ you confirm it: whoever may push here can edit the list, and a message encrypted
 to a stranger's key is read by the stranger. Ask the person another way whether
 the fingerprint is theirs - they see it with 'jaira people trust <own name>' -
 and then run this with the fingerprint. It confirms the key for the name you
-give and for no other: where the line has a second name with keys of its own, the
-answer names it, and the key counts once it is confirmed for that name too.
+give. Where the line has a second name with keys of its own, the answer names it,
+and the key counts once it is confirmed for that name too. From then on it counts
+for every name on the line, and those names lose the keys that are not on it.
 
 Under your own name no other computer's key counts by itself, not even the first
 one. For another computer of your own, run this on the computer you already used:

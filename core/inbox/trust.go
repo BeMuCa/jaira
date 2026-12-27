@@ -88,14 +88,13 @@ func (k *known) accept(p *people.Person, key Key) {
 // counts, and the names on the line lose the keys that are not there: they may have
 // had them from a line that only claimed the name.
 //
-// A name without a key gets none while others stand against this one: the keys those
-// have would stop counting for the line. Once the key counts for them, the name gets
-// it with the rest.
+// A name without a key gets none while others have keys, but not this one: those would
+// stop counting for the line. Once the key counts for them, the name gets it with the
+// rest.
 func (k *known) trust(p *people.Person, name string, key Key) []string {
-	n := lower(name)
-	others := slices.DeleteFunc(k.against(p, key), func(a string) bool { return lower(a) == n })
-	if len(k.keys[n]) == 0 && len(others) > 0 {
-		return others
+	others := k.against(p, key)
+	if len(k.keys[lower(name)]) == 0 && slices.ContainsFunc(others, func(a string) bool { return len(k.keys[lower(a)]) > 0 }) {
+		return slices.DeleteFunc(others, func(a string) bool { return len(k.keys[lower(a)]) == 0 })
 	}
 	k.confirm(name, key)
 	if others = k.against(p, key); len(others) == 0 {
@@ -489,7 +488,7 @@ func (b *Box) publishKey(l *people.List) (bool, error) {
 	}
 	return wrote, b.withKnown(func(k *known) error {
 		if p := l.Find(me); p != nil {
-			k.accept(p, m.key())
+			k.accept(standing(l, p), m.key())
 		}
 		return nil
 	})
@@ -540,14 +539,15 @@ type Confirmed struct {
 	// Signed says this computer signed the key and published the signature.
 	Signed bool
 	// Against are the names on the person's line that have keys but not this one,
-	// or pass for somebody else's. Until the key is confirmed for each of them, or they are off the
-	// line, it does not count.
+	// or pass for somebody else's. Until the key is confirmed for each of them, or
+	// they are off the line, it does not count.
 	Against []string
 }
 
-// Confirm makes the key with this fingerprint one of the keys of name, and of
-// that name only: the line it is on may claim to be somebody else as well, and
-// who confirms a key for one name has not said anything about the other. When
+// Confirm makes the key with this fingerprint one of the keys of name. The line it
+// is on may claim to be somebody else as well, and who confirms a key for one name
+// has not said anything about another that has keys: those are named in the answer.
+// Once the key counts, the names without one get it as well, see trust. When
 // the person is this user, this computer signs the key too, so nobody else has
 // to confirm it.
 func (b *Box) Confirm(name, fingerprint string) (done Confirmed, err error) {
@@ -577,17 +577,26 @@ func (b *Box) Confirm(name, fingerprint string) (done Confirmed, err error) {
 	if _, err := b.roster(l); err != nil {
 		return done, err
 	}
-	if shown(p) {
-		name = p.Name
-	}
 	if err := b.withKnown(func(k *known) error {
 		p := standing(l, p)
 		if b.isMine(l, p.Name) {
 			k.confirm(name, key)
+			if shown(p) {
+				k.confirm(p.Name, key)
+			}
 			k.confirmOwn(p, key)
 			done.Against = k.against(p, key)
 		} else {
+			// The names that look like the one typed are all meant, the shown one last.
+			for _, a := range p.Aliases {
+				if a != name && lower(Clean(a)) == typed {
+					k.trust(p, a, key)
+				}
+			}
 			done.Against = k.trust(p, name, key)
+			if shown(p) {
+				done.Against = k.trust(p, p.Name, key)
+			}
 		}
 		return nil
 	}); err != nil || len(done.Against) > 0 {

@@ -492,16 +492,23 @@ func (r *modelRun) confirm(s *modelState, name, key string) (done bool, err erro
 	return true, nil
 }
 
+// memDir is a directory in memory where there is one: every step syncs files, which
+// a disk takes too long for.
+func memDir(t *testing.T) string {
+	dir, err := os.MkdirTemp("/dev/shm", "jaira-model-")
+	if err != nil {
+		return t.TempDir()
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	return dir
+}
+
 // Every short story of edits, fetches and confirmations is told to a Box, and after
 // each step the user must know of every key that can read a message to a name. Depth
 // 4 passes as well, in some minutes: worth a run after a change to trust.go.
 func TestNoShortStoryMakesAStrangerRead(t *testing.T) {
 	const depth = 3
-	tmp := t.TempDir()
-	if dir, err := os.MkdirTemp("/dev/shm", "jaira-model-"); err == nil {
-		tmp = dir // every step syncs files, which a disk takes too long for
-		t.Cleanup(func() { os.RemoveAll(dir) })
-	}
+	tmp := memDir(t)
 	r := &modelRun{words: map[string]string{}, short: map[string]string{}, print: map[string]string{}}
 	var a *machine
 	for _, name := range []string{"A", "A2", "I", "M"} {
@@ -602,5 +609,88 @@ func TestNoShortStoryMakesAStrangerRead(t *testing.T) {
 		}
 		t.Logf("depth %d: %d states, %d steps", d, len(next), total)
 		level = next
+	}
+}
+
+// Whatever a line looks like, who confirms a key and then what jaira answers gets it
+// to count. The user types the names as jaira shows them.
+func TestEveryLineCanBeConfirmed(t *testing.T) {
+	dir := memDir(t)
+	r := &listRepo{}
+	b := &Box{Repo: r, Home: filepath.Join(dir, "home"), Dir: filepath.Join(dir, "state"), Me: []string{"grace"}}
+	var keys []Key
+	for range 2 {
+		m, err := ensureMachine(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys = append(keys, m.key())
+	}
+	a, a2 := keys[0], keys[1]
+	const zw = "\u200b"
+	names := []string{"ipek", "\u0130pek", "ipek inan", "\u0130pek \u0130nan", "ipek" + zw, "ipek \U0001F680", "ada"}
+	list := func(p people.Person) { r.list = (&people.List{People: []people.Person{p}}).Bytes() }
+	for _, old := range names {
+		for _, oldAlias := range names {
+			for _, name := range names {
+				for _, alias := range names {
+					for _, key := range keys {
+						if err := os.RemoveAll(b.Dir); err != nil {
+							t.Fatal(err)
+						}
+						list(people.Person{Name: old, Aliases: []string{oldAlias}, Keys: []string{a.Word}})
+						if _, err := b.Keys(old); err != nil {
+							t.Fatal(err)
+						}
+						list(people.Person{Name: name, Aliases: []string{alias}, Keys: []string{a.Word, a2.Word}})
+						ask, tries := []string{name}, 0
+						for ; len(ask) > 0 && tries < 4; tries++ {
+							done, err := b.Confirm(Clean(ask[0]), key.Fingerprint())
+							if err != nil {
+								t.Fatalf("%q, %q: %v", name, alias, err)
+							}
+							ask = done.Against
+						}
+						ks, err := b.Keys(name)
+						if err != nil {
+							t.Fatal(err)
+						}
+						if len(ask) > 0 || !slices.ContainsFunc(ks, func(k PersonKey) bool { return k.Confirmed && k.Fingerprint == key.Fingerprint() }) {
+							t.Fatalf("known as %q, %q, now %q, %q: after %d confirms jaira asks for %q, keys %+v", old, oldAlias, name, alias, tries, ask, ks)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// This computer's own key does not become one of a person whose name only stands on
+// the user's line as well.
+func TestMyKeyIsNotAnothersFirst(t *testing.T) {
+	b, _, grace := pair(t)
+	ipek := b.computer("ipek", "ipek")
+	edit := func(ps ...people.Person) {
+		t.Helper()
+		if _, _, err := people.Update(grace.Repo, func(l *people.List) (bool, error) {
+			mine := *l.Find("grace")
+			mine.Aliases = []string{"ipek"}
+			l.People = append([]people.Person{mine}, ps...)
+			return true, nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	edit(people.Person{Name: "ipek"})
+	if _, err := grace.PublishKey(); err != nil {
+		t.Fatal(err)
+	}
+	fetch(t, ipek)
+	if _, err := ipek.PublishKey(); err != nil {
+		t.Fatal(err)
+	}
+	fetch(t, grace)
+	if ks, err := grace.Keys("ipek"); err != nil || len(ks) != 1 || !ks[0].Confirmed {
+		t.Errorf("ipek's first key: %+v, %v, want it to count", ks, err)
 	}
 }
