@@ -1,7 +1,7 @@
 ---
 id: 01MARYB1HTM4DY9VB26M6X5G3V
 title: "Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen"
-status: signoff
+status: human
 ready: true
 creator: Sascha
 goal: "Nach einem Update von jaira sagt der Hinweis einmal am Tag pro Repository Bescheid, statt bei jedem Befehl in jedem Worktree."
@@ -17,10 +17,12 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - a8044c4be94176dab9ff362a73bc1d89d67f518a
+  - ffad0291d7c3c7c2a9e4f87faa7ae762ea07acdb
 created-at: 2026-12-26T10:28:59Z
-updated-at: 2026-12-26T14:59:14Z
-assignee: Sascha
+updated-at: 2026-12-26T19:39:54Z
+assignee: ""
 updated-by: Sascha
 claimed-by: NVV6MG-3137136
 claimed-at: 2026-12-26T14:13:24Z
@@ -44,12 +46,17 @@ review-verdict-gaps: |-
   note: limit: 'jaira update' stamps only its own working tree, so a worktree with a board of its own where it never ran still brings one hint a day for the repository
   note: elsewhere: CLAUDE.md and AGENTS.md, uncommitted in this worktree - the installed jaira 0.7.1 rewrote the jaira section and dropped the lines on 'jaira set' and 'jaira dod --add' that core/board/announce.go has; no code of this ticket does it, keep both files out of the commit
 review-check: "All steps in one terminal, in the root of this repository on branch feat/6x5g3v. Nothing touches your real board.\n1. Build an old and a new jaira:\n   T=$(mktemp -d); for v in 9.9.8 9.9.9; do go build -ldflags \"-X main.version=$v\" -o \"$T/$v\" ./cmd/jaira; done\n2. Make a scratch board with the old one, and a worktree beside it:\n   export JAIRA_HOME=\"$T/home\"; git init -q \"$T/r\"; git -C \"$T/r\" -c user.name=x -c user.email=x@x commit -q --allow-empty -m i; \"$T/9.9.8\" -C \"$T/r\" init; git -C \"$T/r\" worktree add -q \"$T/w\"; mkdir -p \"$T/w/.jaira/tickets\"\n3. Run: \"$T/9.9.9\" -C \"$T/r\" list --json\n   You see JSON and no line \"set up by an older version of jaira\".\n4. Run: \"$T/9.9.9\" -C \"$T/r\" list\n   You see that line once.\n5. Run the command of step 4 again, then: \"$T/9.9.9\" -C \"$T/w\" list\n   Neither prints the line.\n6. Play the next day by renaming the mark: for f in \"$T\"/home/repo/*/update-hint-*; do mv \"$f\" \"${f%/*}/update-hint-2000-01-01\"; done\n   Run step 4 again: the line is back, once.\n7. Two time zones in turn: rm \"$T\"/home/repo/*/update-hint-*; for i in 1 2 3; do for z in Pacific/Kiritimati Pacific/Pago_Pago; do TZ=$z \"$T/9.9.9\" -C \"$T/r\" list; done; done\n   You see the line at most 3 times in these 6 commands, never in the last 3.\n8. Clean up: unset JAIRA_HOME; rm -rf \"$T\""
-round: 2
-back-from: review
-back-by: lane
+round: 3
+back-from: done
+back-by: person
 back-count: 1
 stop-after-fix: "true"
 given-back: 0 before round 2
+question: "reject? reason: RNQRJB von Berk loest es schon, in 0.7.2"
+rejected-kind: obsolete
+rejected-why: "RNQRJB von Berk hat dasselbe schon in 0.7.2 geloest: der Hinweis kommt einmal je Board und Version. Entschieden von Alex am 2026-12-26 im Chat ('да отклони'), vom Teamlead ausgefuehrt."
+rejected-by: Sascha
+rejected-at: "2026-12-26T19:39:54Z"
 ---
 
 # Der Hinweis 'board was set up by an older version' kommt hoechstens einmal am Tag, fuer alle Worktrees zusammen
@@ -119,3 +126,5 @@ given-back: 0 before round 2
 - **2026-12-26 14:59 · Sascha** — bughunt: change: core/release/release.go:261 - class: a later date's process deletes the mark of a day that is still running in another time zone (or on a clock running behind), so that day's hint comes twice; example: UTC-11 on 12-26 gets the hint, UTC+14 on 12-27 gets it and removes the 12-26 mark, UTC-11 gets the 12-26 hint again, then quiet: 3 hints for 2 dates. core/release/hint_test.go:37 says 'each day's hint comes once' while its limit of 3 lets this through. Edge: one extra line per date change, no loop. Keeping marks up to a day or two old closes it. ran: go test -overlay with a scratch test on ./core/release (12-26 true, 12-27 true, 12-26 true, then false)
 - **2026-12-26 14:59 · Sascha** — hunt report: 1 finding (1 change, edge, no blocker), a note on 6X5G3V | read as a diff since a8044c4be: core/release/release.go, core/release/hint_test.go, AGENTS.md, CLAUDE.md; nothing read whole, no new file | the uncommitted AGENTS.md/CLAUDE.md change is the one the last round already reported and is still in the worktree; Windows not run
 - **2026-12-26 14:59 · Sascha** — bughunt: done at ffad0291d - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/release/hint_test.go core/release/notes/6X5G3V.md core/release/release.go internal/cli/root.go internal/cli/update.go internal/cli/update_test.go internal/cli/updatehint_test.go
+- **2026-12-26 16:33 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
+- **2026-12-26 16:41 · Sascha** — Teamlead 2026-12-26: abgenommen, aber nicht gemergt. Berk hat denselben Fehler inzwischen mit RNQRJB behoben (0659043ef, in 0.7.2): der Hinweis kommt einmal je Board und Version, --json schweigt. Beide Wege schliessen sich aus; der von Berk ist draussen, kleiner und ruhiger. Rest: ein neuer Worktree zeigt die Zeile noch einmal.

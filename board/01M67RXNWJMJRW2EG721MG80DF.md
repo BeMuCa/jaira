@@ -4,7 +4,7 @@ title: "Das Cockpit zeigt nur die Tickets, die mir gehoeren"
 status: done
 ready: true
 creator: berkc
-assignee: berkc
+assignee: ""
 goal: "Band und Zaehler des jaira-cockpit zeigen nur Tickets, deren assignee die Person ist, die die Session fuehrt (git user.name plus Aliase aus ~/.jaira/identity); fremde Tickets erscheinen nicht."
 context: |-
   Was falsch ist: das Cockpit-Band (core/mod/builtin/jaira-cockpit/hooks/board.ts) listet alle wartenden Tickets des Boards, auch die von Kollegen.
@@ -22,7 +22,7 @@ commits:
   - 7ce73302dcc92ced3304bea415bd513e07b1c04e
   - 1dc22852720e6e175d1f99443f2e3a95d9be129c
 created-at: 2026-10-31T01:24:25Z
-updated-at: 2026-12-09T12:46:41Z
+updated-at: 2026-12-26T16:53:11Z
 updated-by: Berk
 claimed-by: berk-ca-304689
 claimed-at: 2026-11-03T22:51:53Z
@@ -38,6 +38,10 @@ test-verdict: "pass: go build ./... RC=0; go test ./core/shipped ./core/mod ./co
 review-verdict: "the diff meets all three DoD items; no defects found. 176/0 cockpit tests and core/shipped, core/mod, core/release green on re-run. Unverified: the switch toggled in a real Claude Code session."
 review-round: 1
 review-check: "1. cd /home/berkc/code/X_General/jaira-MG80DF/core/mod/builtin/jaira-cockpit && claude plugin test .  -> 176 pass, 0 fail  2. live: install this build's jaira-cockpit, on a board with a signoff ticket assigned to someone else (jaira set <id> assignee=Somebody) start a Claude Code session  3. the band shows your own and unassigned waiting tickets but no 'N waiting for Somebody' line  4. turn on the plugin setting showTeammates (plugin settings / userConfig) and restart the session  5. the line 'N waiting for Somebody' appears and opens to that ticket with only a Discuss button"
+rejected-kind: obsolete
+rejected-why: "Entscheidung der Person 2026-12-26: nicht mehr noetig. Master zeigt im Cockpit-Band schon nur eigene Tickets und solche ohne assignee (mineOr in hooks/board.ts, W4KK5T); die der Kollegen stehen getrennt in der Overview. Branch feat/MG80DF-my-tickets (ee3ac1331) wird nicht gemergt."
+rejected-by: Berk
+rejected-at: "2026-12-26T16:53:11Z"
 ---
 
 # Das Cockpit zeigt nur die Tickets, die mir gehoeren

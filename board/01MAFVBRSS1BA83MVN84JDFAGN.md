@@ -22,7 +22,7 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-22T21:43:47Z
-updated-at: 2026-12-22T21:46:23Z
+updated-at: 2026-12-26T19:43:23Z
 updated-by: Sascha
 ---
 
@@ -43,3 +43,4 @@ updated-by: Sascha
 
 ## Progress
 - **2026-12-22 21:46 · Sascha** — Plan fuer den 23.12.2026 (Alex): zuerst Alex' Einwaende sammeln und den Plan von vorn durchgehen, vorher nichts bauen, auch den Versuch nicht. Dann: 1. Weg B bestaetigen oder aendern; 2. die offenen Fragen aus dem Kontext beantworten; 3. Berks Antwort einholen; 4. erst danach den Versuch starten; 5. nach dem Versuch in Tickets schneiden und ueber 1K3RA8 und EZ3V6D entscheiden.
+- **2026-12-26 19:43 · Sascha** — Weg B ist beschlossen (Alex 2026-12-26, AMJB8G). CFN1YW deckt diese Idee ab, mit einer Aenderung: die Datei entsteht bei jedem Commit als Abzug des Refs, nicht erst ab signoff. MHERA9 baut den Versuch aus. Nicht abgelehnt, das entscheidet eine Person.

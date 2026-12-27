@@ -1,7 +1,7 @@
 ---
 id: 01M6H72T3VH4CJ4NJBBACW2X0F
 title: jaira web legt Tickets an und setzt den Assignee
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: "Sascha"
@@ -21,9 +21,18 @@ blocked-by:
 related:
   - 01M6H72R30DJETQF6HNJV9S8RN
 follows: 01M67K6Z3NSBTBXAK4EVCMN1YT
-commits: []
+commits:
+  - c1f6137da15498fe5ef3de1012bebc7b1acd77ba
+  - cc6ed3ab92f0f7310a104ccf6774ee73596ddd10
+  - 97ea93d45ab24168b988a6a4831211aa1e249730
+  - 016ef9bbb0f70e6cb3c6e157d0fea9c83c5157f0
+  - 71540f65b1a969e6224dd5f9032660ece4e02eaf
+  - ee6ac651a0703a8e54d14dbeb3f0cb9346116f57
+  - 87f00f474dce6c8061f7b52bad8e1a70f450b165
+  - 2aad9bde26a08329ff89b864c68e59182be628d5
+  - 42630c58ac98d34638d3802d49e2219e1cfa2e05
 created-at: 2026-11-03T17:25:03Z
-updated-at: 2026-12-26T15:57:01Z
+updated-at: 2026-12-26T16:42:05Z
 updated-by: Sascha
 claimed-by: NVV6MG-295166
 claimed-at: 2026-12-26T15:26:50Z
@@ -87,7 +96,8 @@ given-back: 0 before round 6
   proof: internal/cli/web.go (Long), docs/COMMANDS.md row 'jaira web', core/release/notes/CW2X0F.md
 - [x] Bad input and rules, each with a test: several fields missing at once, a line break in title or DoD item, a lane that takes no new tickets, a ticket that is only on its ref, one whose assignee somebody changed meanwhile, a filed one, a request through --allow-host (refused, and the form says why)
   proof: TestANewTicketNamesEveryFieldItMisses, TestThePageKeepsTheRuleForNewTickets, TestThePageSetsTheAssignee, TestAllowHostReadsAndNeverWrites, TestTheFormSaysWhereItOnlyReads
-- [ ] seen by a person: in jaira web, Board > New ticket: write a ticket and assign it, then change the assignee in the opened ticket; on the phone the form says it only reads
+- [-] seen by a person: in jaira web, Board > New ticket: write a ticket and assign it, then change the assignee in the opened ticket; on the phone the form says it only reads
+  proof: nicht von einer Person angesehen; Alex hat die Abnahme am 2026-12-26 dem Teamlead uebertragen ('можешь все принять')
 
 ## Options
 
@@ -189,3 +199,5 @@ Last: der Server hat 4 Kerne und ist voll; schwere Laeufe nur ueber heavy, nur d
 - **2026-12-26 15:56 · Sascha** — second review ran at 2aad9bde2: affected tests of core/ticket, core/web, core/gitref, core/outbox, core/refsync, internal/cli (by name filter) and both always-checks green; 139 page tests green; dist equals a fresh build; 17 tickets with odd goals (---, quotes, #, 80 KB) created and reassigned over the API of a scratch board, read back unchanged. Not looked at: the page in a real browser
 - **2026-12-26 15:56 · Sascha** — review: done at 2aad9bde2
 - **2026-12-26 15:57 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 15:59 · Sascha** — report: jaira web has the tab New ticket and an assignee choice in an opened ticket, both over the functions of 'jaira create' and 'jaira set'; a denied push is named as that; every --dod reaches a template's checklist | signoff, context unknown | open: DoD 7 for the person (acceptance page https://claude.ai/artifact/Hd7HnnniyJi3ucQfEEVab7, probe board ~/.cache/jaira-cw2x0f/start.sh), 3 edges and 2 older frontmatter faults in review-gaps; whole suite: not run yet; branch pushed to origin, it stands on feat/v9s8rn (f07d987df), whose PR comes first; no pull request opened
+- **2026-12-26 16:33 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
