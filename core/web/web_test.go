@@ -69,9 +69,19 @@ func (f *fakeSource) SetEpic(name string, edit EpicEdit) error {
 	f.assigned = append(f.assigned, "="+name+"/"+*edit.Title)
 	return nil
 }
+func (f *fakeSource) Form() (Form, error) { return Form{}, f.err }
+func (f *fakeSource) CreateTicket(n NewTicket) (Created, error) {
+	f.assigned = append(f.assigned, fmt.Sprintf("ticket:%+v", n))
+	return Created{ID: "N", Handle: "N", Sending: Sending{Local: true}}, f.err
+}
+func (f *fakeSource) SetAssignee(id, assignee, was string) (Sending, error) {
+	f.assigned = append(f.assigned, was+">"+assignee+"@"+id)
+	return Sending{Local: true}, f.err
+}
 func (f *fakeSource) Open() (OpenTickets, error) { return f.open, f.err }
 func (f *fakeSource) Lanes() ([]Lane, error)     { return nil, f.err }
 func (f *fakeSource) Waiting() (Waiting, error)  { return Waiting{Me: "ada"}, f.err }
+func (f *fakeSource) Summary() (Summary, error)  { return Summary{}, f.err }
 func (f *fakeSource) Ticket(id string) (TicketDetail, error) {
 	if id != "A" {
 		return TicketDetail{}, fmt.Errorf("ticket %s: %w", id, ErrNotFound)
@@ -405,6 +415,8 @@ func TestAllowHostReadsAndNeverWrites(t *testing.T) {
 		{"write, loopback origin", phone, "POST", "/api/epics/login/tickets", phone, []string{"Origin", "http://127.0.0.1:7420"}, 403},
 		{"delete", phone, "DELETE", "/api/epics/login/tickets/B", phone, nil, 403},
 		{"patch", phone, "PATCH", "/api/epics/login", phone, nil, 403},
+		{"a new ticket", phone, "POST", "/api/tickets", phone, []string{"Origin", "https://" + phone}, 403},
+		{"an assignee", phone, "PATCH", "/api/tickets/A", phone, []string{"Origin", "https://" + phone}, 403},
 		{"write through a proxy that rewrites Host", phone, "POST", "/api/epics/login/tickets", "127.0.0.1:7420", forwarded, 403},
 		{"read through such a proxy", phone, "GET", "/api/waiting", "127.0.0.1:7420", forwarded, 200},
 		{"local write stays, flag set", phone, "POST", "/api/epics/login/tickets", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 200},
@@ -472,6 +484,11 @@ func TestThePhonesPathsAnswerToAProofOnly(t *testing.T) {
 		{"no signature", name, "/api/decisions", name, origin, 409},
 		{"an ask without signature", name, "/api/asks", name, origin, 409},
 		{"a look without signature", name, "/api/asks/answers", name, origin, 409},
+		{"a change without signature", name, "/api/changes", name, origin, 409},
+		{"a change from another origin", name, "/api/changes", name, []string{"Origin", "https://evil.example"}, 403},
+		{"a change from the page on loopback", name, "/api/changes", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},
+		{"the Summary without signature", name, "/api/summary", name, origin, 409},
+		{"the Summary from the page on loopback", name, "/api/summary", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},
 		{"an ask from another origin", name, "/api/asks", name, []string{"Origin", "https://evil.example"}, 403},
 		{"a look from the page on loopback", name, "/api/asks/answers", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},
 		{"no code", name, "/api/phone/code", name, origin, 409},

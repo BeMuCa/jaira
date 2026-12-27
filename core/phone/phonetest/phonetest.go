@@ -115,6 +115,11 @@ func (d *Device) Look(s phone.Session, v phone.Look) phone.Signed {
 	return d.sign(s, "jaira-look-v2", v)
 }
 
+// Change is a form sent in session s that jaira web writes itself.
+func (d *Device) Change(s phone.Session, v phone.Change) phone.Signed {
+	return d.sign(s, "jaira-change-v2", v)
+}
+
 func (d *Device) sign(s phone.Session, as string, v any) phone.Signed {
 	payload, _ := json.Marshal(v)
 	r, x, err := ecdsa.Sign(rand.Reader, d.Session, digest(as+"\n"+d.Project+"\n"+string(payload)))

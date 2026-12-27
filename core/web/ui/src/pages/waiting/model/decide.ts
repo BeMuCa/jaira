@@ -2,7 +2,8 @@
 // own words, so a press here and one in the Acceptance pane mean the same.
 import { executionOf, type GapItem } from '../../../../../../mod/builtin/jaira-cockpit/hooks/board.ts';
 import { executeRefusal, fieldTexts, t, type Refusal } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
-import { messageOf, type Message, type Outcome } from './message.ts';
+import type { Decided, PhoneInfo } from '../../../entities/phone/model/types.ts';
+import { messageOf, type Message } from './message.ts';
 import type { Card } from './waiting.ts';
 
 export type Choice = GapItem['choice'];
@@ -66,18 +67,6 @@ export function payloadOf(card: Card, marks: Marks, typed: string, id: string, a
     choices: card.notes.map((n, i) => ({ text: n.text, choice: choices[i]! })),
     seen: marks.seen, typed,
   });
-}
-
-// GET /api/phone.
-export interface Decided { ticket: string; state: 'waiting' | 'taken' | 'unclear' | 'done'; received: string; ended?: string; moved: boolean; text: string; outcome?: Outcome }
-export interface PhoneInfo {
-  host: string;
-  now: number;
-  session_seconds: number;
-  enrolling: boolean;
-  phones: string[];
-  cockpit?: string;
-  decisions: Decided[];
 }
 
 export const isOnItsWay = (d: Decided | undefined) => d?.state === 'waiting' || d?.state === 'taken';

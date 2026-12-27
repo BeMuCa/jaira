@@ -1,12 +1,12 @@
 <script lang="ts">
+  import { register, registerChallenge, type PhoneInfo } from '@/entities/phone';
   import { clock } from '@/shared/lib';
   import { Button } from '@/shared/ui/button';
   import { Input } from '@/shared/ui/input';
   import MessageCard from './MessageCard.svelte';
   import { checkCode, sendPhone } from '../api/phone';
-  import { isCockpitGone, type PhoneInfo } from '../model/decide';
+  import { isCockpitGone } from '../model/decide';
   import { kindOf, messageOf, type HeadKind, type Message } from '../model/message';
-  import { register, registerChallenge } from '../model/passkey';
 
   // until is when the open session ends, undefined while the page is locked.
   // isReady: Face ID can be asked for at once.

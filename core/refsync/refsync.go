@@ -31,6 +31,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/inbox"
+	"github.com/BeMuCa/jaira/core/journal"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/merge"
 	"github.com/BeMuCa/jaira/core/milestone"
@@ -179,6 +180,10 @@ func New(s *ticket.Store, remote, actor string) *Syncer {
 		filed:    &sync.Map{},
 		SeenPath: filepath.Join(s.StateDir(), "refs-seen.json"),
 	}
+	// The journal is a record beside the board: a failure to write it is no
+	// failure of the fetch, and 'jaira journal' reads the refs again and says
+	// what is wrong.
+	repo.Fetched = func() { _ = y.ReadJournal() }
 	// Here because every command and the board build a syncer before they read
 	// any of that state.
 	y.adoptErr = y.adopt(s)
@@ -767,6 +772,40 @@ func (y *Syncer) fetch() error {
 	}
 	y.fetched.Store(err == nil)
 	return err
+}
+
+// ReadJournal writes the lane changes the refs here carry into the journal. It
+// runs after every fetch, and asks no network itself. On a board without a
+// remote there is nothing to read: RecordLane writes those.
+func (y *Syncer) ReadJournal() error {
+	if y == nil || y.Store == nil || y.Usable() != nil {
+		return nil
+	}
+	j, err := journal.In(y.Store, y.RepoState())
+	if err != nil {
+		return err
+	}
+	return j.ReadRefs(y.Repo, func(t *ticket.Ticket) bool {
+		lanes, err := lane.LoadBoard(y.Store.Root, t.Board)
+		if err != nil {
+			return false
+		}
+		l := lanes.Terminal()
+		return l != nil && l.ID == t.Status
+	})
+}
+
+// RecordLane writes a lane change into the journal on a board without a
+// remote. Where tickets travel on refs, the journal reads the change off the
+// ref instead (journal.ReadRefs), which knows everybody's; written here too,
+// it would stand there twice.
+func (y *Syncer) RecordLane(t *ticket.Ticket, from string) {
+	if y == nil || y.Store == nil || y.Usable() == nil {
+		return
+	}
+	if j, err := journal.Of(y.Store); err == nil {
+		_ = j.Add(journal.LaneChange(t, from))
+	}
 }
 
 // FetchRefs brings the refs here and reports whether it did. An unreachable
@@ -1588,7 +1627,7 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	// recorded for it.
 	var inboxSeen map[string]string
 	if y.Store != nil {
-		st, err := inbox.Load(y.Store.RepoStateDir())
+		st, err := inbox.Load(y.RepoState())
 		if err != nil {
 			return nil, err
 		}
@@ -1686,7 +1725,7 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	if y.Store != nil {
 		// Written on every fetch, even with nothing new: its Seen map is the
 		// baseline the next fetch of any worktree classifies against.
-		added, err := inbox.RecordFetch(y.Store.RepoStateDir(), ticketSeen, entries...)
+		added, err := inbox.RecordFetch(y.RepoState(), ticketSeen, entries...)
 		if err != nil {
 			return nil, err
 		}
@@ -2378,6 +2417,66 @@ func (y *Syncer) Release(id string, force bool) (*Released, error) {
 		out.Removed = path
 	}
 	return out, nil
+}
+
+// Rewrite applies change to a ticket that lives only on its ref: what
+// ticket.Store's Mutate is for one with a file. It brings no file here, so a
+// field of a ticket nobody works can be changed without taking the ticket over.
+//
+// Synchronous like Release and Reject, for their reason. Nothing is written
+// when change refuses or the push does: gitref.ErrRaceLost says somebody else
+// wrote the ref in between, any other error that the remote did not take it.
+func (y *Syncer) Rewrite(id string, change func(*ticket.Ticket) error) (*ticket.Ticket, error) {
+	if y == nil || y.Store == nil {
+		return nil, errors.New("refsync: no board here")
+	}
+	if err := y.Usable(); err != nil {
+		return nil, err
+	}
+	if _, ok := y.localPath(id); ok {
+		return nil, fmt.Errorf("refsync: %s has a file here; change it through the store", ticket.Handle(id))
+	}
+	if _, ok := y.Pending(id); ok {
+		return nil, fmt.Errorf("%w: send it first ('jaira fetch' sends what is queued)", ErrUnsent)
+	}
+	if err := y.fetch(); err != nil {
+		return nil, err
+	}
+	content, lease, err := y.Repo.Read(id)
+	if errors.Is(err, gitref.ErrNoRef) {
+		return nil, fmt.Errorf("%s: %w", ticket.Handle(id), ticket.ErrNotFound)
+	}
+	if err != nil {
+		return nil, err
+	}
+	d, err := ticket.ParseDoc(content)
+	if err != nil {
+		return nil, fmt.Errorf("refsync: the ref for %s does not carry a ticket: %w", id, err)
+	}
+	t, err := ticket.Decode(d, "")
+	if err != nil {
+		return nil, err
+	}
+	if err := change(t); err != nil {
+		return nil, err
+	}
+	if err := ticket.Touch(d, time.Now()); err != nil {
+		return nil, err
+	}
+	if err := ticket.TouchBy(d, y.Actor); err != nil {
+		return nil, err
+	}
+	if _, err := y.Repo.Write(id, d.Bytes(), lease); err != nil {
+		if errors.Is(err, gitref.ErrRaceLost) {
+			// A server's own refusal looks like a lost race until the ref is
+			// read again.
+			if _, _, rerr := (sender{y.Repo, y}).refused(id, lease, err); rerr != nil {
+				return nil, rerr
+			}
+		}
+		return nil, err
+	}
+	return ticket.Decode(d, "")
 }
 
 // ErrAlreadyRejected means the ref already carries a rejection.

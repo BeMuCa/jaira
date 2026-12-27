@@ -16,6 +16,7 @@ package ticket
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/goccy/go-yaml/ast"
@@ -42,6 +43,11 @@ type Doc struct {
 	fm   string          // frontmatter body, always newline-terminated
 	tail string          // closing delimiter line and everything after it
 	set  map[string]bool // keys written or removed since the file was parsed
+
+	// The frontmatter as it stood in the file and as repairCR mended it. Until
+	// something is written the document is still that file, byte for byte: the
+	// check for a file older than its ref compares them.
+	read, mended string
 }
 
 // Written reports whether key was set or removed through this Doc since it was
@@ -86,10 +92,13 @@ func ParseDoc(src []byte) (*Doc, error) {
 			return nil, ErrUnterminated
 		}
 		if strings.TrimRight(line, " \t\r") == delim {
+			fm := repairCR(rest[:offset])
 			return &Doc{
-				open: bom + first + eol,
-				fm:   rest[:offset],
-				tail: rest[offset:],
+				open:   bom + first + eol,
+				fm:     fm,
+				tail:   rest[offset:],
+				read:   rest[:offset],
+				mended: fm,
 			}, nil
 		}
 		if !ok {
@@ -109,7 +118,13 @@ func cutLine(s string) (line, rest string, ok bool) {
 }
 
 // String reassembles the file exactly.
-func (d *Doc) String() string { return d.open + d.fm + d.tail }
+func (d *Doc) String() string {
+	fm := d.fm
+	if fm == d.mended {
+		fm = d.read
+	}
+	return d.open + fm + d.tail
+}
 
 // Bytes reassembles the file exactly.
 func (d *Doc) Bytes() []byte { return []byte(d.String()) }
@@ -156,7 +171,11 @@ type Fields struct {
 // Fields parses the frontmatter once. The result reads only; it does not follow
 // later writes to the Doc.
 func (d *Doc) Fields() (*Fields, error) {
-	f, err := parser.ParseBytes([]byte(d.fm), parser.ParseComments)
+	// The parser counts a line too many at a CR that stands alone and at the
+	// CRLF behind a comment, and a write by its positions would hit another
+	// field. It gets the same lines and columns without any CR.
+	src := strings.ReplaceAll(lineEnd.ReplaceAllString(d.fm, "\n"), "\r", " ")
+	f, err := parser.ParseBytes([]byte(src), parser.ParseComments)
 	if err != nil {
 		return nil, fmt.Errorf("ticket: frontmatter is not valid YAML: %w", err)
 	}
@@ -283,16 +302,65 @@ func (d *Doc) Keys() []string {
 	return out
 }
 
+// toLF stores a carriage return as the line break it means. Left in, YAML ends
+// the line in the middle of the value, and every later write lands on the
+// wrong line or is refused. Everything that puts a caller's text into a ticket
+// goes through it: SetScalar, NewDoc, renderList, AppendNote, AddItem.
+func toLF(s string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
+}
+
+// lineEnd is one line end of a file, a doubly converted CR CR LF too.
+var lineEnd = regexp.MustCompile(`\r+\n`)
+
+// keyLine is the start of a top-level entry, up to its value.
+var keyLine = regexp.MustCompile(`^[^\s:#"'-][^\s:]*: +`)
+
+// repairCR mends the entries jaira up to 0.7.2 wrote with a carriage return
+// inside the value: "a<CR>\nb" for a text with CRLF, a<CR>b for one with CR
+// alone. Only what it can have written changes: a value with any of
+// quotedChars in it was always quoted, as was one ending in CR. So line ends
+// stay, CR CR LF too, and lists, block headers and a block's indented text.
+func repairCR(fm string) string {
+	if !strings.Contains(fm, "\r") {
+		return fm
+	}
+	lines := strings.Split(fm, "\n")
+	for i, line := range lines {
+		text := strings.TrimRight(line, "\r")
+		key := keyLine.FindString(text)
+		if key == "" || !strings.Contains(text, "\r") {
+			continue
+		}
+		n, err := scalarSourceLen(text[len(key):], "")
+		if err != nil {
+			continue // quoted over several lines
+		}
+		val, rest := text[len(key):len(key)+n], text[len(key)+n:]
+		// A CR between value and comment belongs to neither.
+		if c := strings.TrimLeft(rest, " \t\r"); strings.Contains(rest[:len(rest)-len(c)], "\r") {
+			rest = " " + c
+		}
+		switch {
+		case !strings.Contains(val, "\r"):
+		case val[0] == '"':
+			val = strings.ReplaceAll(strings.ReplaceAll(val, "\r"+`\n`, `\n`), "\r", `\n`)
+		case val[0] == '\'':
+			val = encodeScalar(toLF(strings.ReplaceAll(val[1:n-1], "''", "'")))
+		case !strings.ContainsAny(val, quotedChars):
+			val = encodeScalar(toLF(val))
+		}
+		lines[i] = key + val + rest + line[len(text):]
+	}
+	return strings.Join(lines, "\n")
+}
+
 // SetScalar sets a top-level scalar field. An existing value is spliced in
 // place, preserving the line's indentation, quoting style and trailing comment.
 // A missing key is appended at the end of the frontmatter.
 func (d *Doc) SetScalar(key, val string) error {
 	d.mark(key)
-	// A carriage return is stored as the line break it means: left in, it
-	// ends the line in the middle of the value and every later write of the
-	// file is refused ("value position is at end of line"). One place, so
-	// every field and every writer — set, create, note — gets the same.
-	val = strings.ReplaceAll(strings.ReplaceAll(val, "\r\n", "\n"), "\r", "\n")
+	val = toLF(val)
 	node, err := d.find(key)
 	if err != nil {
 		return err
@@ -506,13 +574,14 @@ func scalarSourceLen(src, value string) (int, error) {
 			break
 		}
 	}
-	return len(strings.TrimRight(src[:end], " \t")), nil
+	return len(strings.TrimRight(src[:end], " \t\r")), nil
 }
 
 // encodeScalarLike keeps the original quoting style where possible, so a field
 // written as "quoted" stays quoted and a bare field stays bare.
 func encodeScalarLike(old, val string) string {
-	if len(old) >= 2 {
+	// Single quotes have no escape for a line break: it would be read as a space.
+	if len(old) >= 2 && !(old[0] == '\'' && strings.Contains(val, "\n")) {
 		switch old[0] {
 		case '"':
 			return `"` + escapeDouble(val) + `"`
@@ -643,11 +712,14 @@ func encodeScalar(v string) string {
 	return v
 }
 
+// quotedChars are the characters no value is written bare with.
+const quotedChars = ":#\n\"'{}[]&*!|>%@`,"
+
 func needsQuoting(v string) bool {
 	if strings.TrimSpace(v) != v {
 		return true
 	}
-	if strings.ContainsAny(v, ":#\n\"'{}[]&*!|>%@`,") {
+	if strings.ContainsAny(v, quotedChars) {
 		return true
 	}
 	switch strings.ToLower(v) {
@@ -844,7 +916,7 @@ func renderList(key string, items []string, comment string) string {
 	var b strings.Builder
 	b.WriteString(key + ":" + suffix)
 	for _, it := range items {
-		b.WriteString("\n  - " + encodeScalar(it))
+		b.WriteString("\n  - " + encodeScalar(toLF(it)))
 	}
 	return b.String()
 }

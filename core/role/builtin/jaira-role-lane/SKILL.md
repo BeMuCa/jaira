@@ -353,6 +353,22 @@ from the prompt:
 
 Whether N agents make sense on a lane is the person's call, not yours.
 
+## Probes and test builds
+
+Probe repositories, copies of the sources and test builds are yours to clear
+away: nobody else knows they are finished, and on 2026-12-26 such leftovers
+had filled a server's `/tmp` and made tests of every project fail with "no
+space left on device".
+
+- Small ones go into your scratchpad directory. More than about 100 MB — a
+  build, a clone with its dependencies — does not go under `/tmp` where that is
+  a RAM disk (`df /tmp` names `tmpfs`): make a folder of your own with
+  `mkdir -p ~/.cache/jaira-probes && mktemp -d ~/.cache/jaira-probes/<ID>.XXXXXX`
+  and point `TMPDIR` there for that command. Another agent on the same ticket
+  has its own.
+- Before you report, delete every one you made, by its path, and stop what you
+  started in it. Only your own: a folder you did not make stays.
+
 ## Boundaries
 
 - **This lane only.** A problem you spot outside it is a `jaira note` or a new
