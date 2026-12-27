@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-27T05:54:36Z
+updated-at: 2026-12-27T06:09:01Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-463
@@ -36,13 +36,13 @@ outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Rep
 outcome-resolves: "DoD 1-11, 13 und 14 mit Tests belegt (siehe proof). Offen fuer Menschen: DoD 12, in Comms (Taste i) senden und empfangen, Meldung ueber neuen Schluessel und Zeile beim ersten Start ansehen."
 executed-by: opus-5-6 medium
 review-summary: "none"
-round: 16
+round: 17
 back-from: testing
 back-by: lane
-back-count: 2
-review-gaps: "none: im Delta nichts uebrig"
-test-verdict: "pass: auf 8d285b27f gruen: core/inbox, core/people, core/release, wintrap ganz; refsync ganz bis auf zwei danach angepasste Tests; tui-, cli-, role-Auswahl; vet. Ganze Suite: nicht gelaufen."
-hunt-verdict: "fail: 8d285b27f, 2 Blocker: fremder erster Schluessel auf der eigenen Zeile wird nicht gemeldet; ein Kollege, der spaeter aktualisiert, heisst faelschlich neu und jemand anderes"
+back-count: 3
+review-gaps: "none: gelesen wurde das Delta seit 4b38f27ce (Merge-Aufloesung und Vertrauensregeln). Schon im Merge weggefallen: eigenes Einlesen der Personenliste im Chat, Box.Chat/Partners, chatInboxes und chatMine von 0.7.3; uebrig bleibt nichts, was die Aenderung nicht braucht."
+test-verdict: "pass: betroffene Tests gruen (inbox, people, refsync, release, gitref, cli- und tui-Auswahl, wintrap, role; go vet), DoD 1-11, 13, 14 geprueft. Ein Test faellt nur mit TMPDIR auf der Platte, auch auf reinem master (Notiz). Echte Binaries 0.7.3 neben neu: Klartext wird als unbewiesen gemeldet, 0.7.3 behaelt Schluessel beim Umschreiben der Liste, zweiter Rechner ueber whoami --join, je eine Bestaetigung; fremder Schluessel auf der eigenen Zeile liest nichts; drei Sender zugleich kommen an; Remote weg RC=3, nichts gesendet. Offen fuer Menschen: DoD 12. Ganze Suite: nicht gelaufen."
+hunt-verdict: "fail: bughunt done at c7f60adcf, 2 change (beide Blocker): bestaetigte eigene Rechner werden unter einem gefalteten Namen abgelegt und nie wiedergefunden; ein nur durch Unterschrift zaehlender eigener Rechner gilt beim Bestaetigen als fremd. 0 pre-existing"
 review-verdict: "send-back: DoD 4 - wer pushen darf, kann sich mit einem Namen gleichen Slugs als bekannte Person ausgeben; die Nachricht gilt als bewiesen"
 review-round: 11
 review-verdict-gaps: |-
@@ -78,7 +78,7 @@ review-check: "1. cd ~/projects/.worktrees/jaira-sa3ber && go run ./cmd/jaira  2
 - [x] Ein Rechner traegt seinen Schluessel einmal je Rechner und Board selbst ein (Start des Boards, jaira inbox, jaira msg), nur wo die Refs schon geteilt sind, mit einer Zeile dazu; offline versucht er es spaeter ohne Fehler; Test (decision Teamlead 2026-12-26)
   proof: core/refsync/refsync.go PublishKey, internal/tui/refs.go fetchRefs, internal/cli/inbox.go; TestTheKeyIsPublishedOnceWhereRefsAreShared, TestAKeyThatCouldNotBePublishedOfflineIsTriedAgain
 - [x] An einen neuen, unbestaetigten Schluessel einer bekannten Person wird nicht verschluesselt, bis 'jaira people trust' ihn bestaetigt; ein neuer Schluessel, den ein schon bestaetigter Schluessel derselben Person unterschrieben hat, braucht keine Bestaetigung; Test (decision Teamlead 2026-12-26)
-  proof: core/inbox/trust.go counts/keysOf/isOwn/Confirm; TestNoEditOfNamesMakesAKeyCount, TestConfirmingAKeySaysNothingAboutOtherNames, TestANewKeyOfAKnownPersonWaitsForConfirmation, TestAKeySignedByAKnownKeyNeedsNoConfirmation, TestANameShownLikeAnotherWaitsForConfirmation, TestAnAliasWithHiddenCharactersChangesNothing, TestAForeignKeyOnTheOwnLineWaits (eigene Zeile, auch bei fremder id=)
+  proof: core/inbox/trust.go counts/keysOf/isOwn/Confirm; TestNoEditOfNamesMakesAKeyCount, TestConfirmingAKeySaysNothingAboutOtherNames, TestANewKeyOfAKnownPersonWaitsForConfirmation, TestAKeySignedByAKnownKeyNeedsNoConfirmation, TestANameShownLikeAnotherWaitsForConfirmation, TestAnAliasWithHiddenCharactersChangesNothing, TestAForeignKeyOnTheOwnLineWaits, TestEveryComputerOfTheUserIsConfirmedOnce, TestAPushedNameIsNoRecordOfTheUsersComputers
 - [ ] seen by a person: in Comms (Taste i) eine Nachricht an einen Kollegen schicken und empfangen; Meldung ueber einen neuen Schluessel und die Zeile beim ersten Start ansehen
 - [x] Neben jaira 0.7.2 (jaira msg im Klartext) geht nichts verloren und nichts stuerzt ab, in beide Richtungen, auch bei ersetztem oder geloeschtem Inbox-Ref; Release-Notiz mit '- !'; Test (decision Teamlead 2026-12-26)
   proof: TestAPlainMessageOfAnOldJairaIsKeptAsUnproven, TestALineThatIsNotSealedLeavesTheRefLikeAnyOther, TestTheCopyTakesABoundedAmountOfUnprovenText, TestAnOldJairaIsToldToUpdate, core/release/notes/SA3BER.md; dazu von Hand mit dem 0.7.2-Binary (Notiz)
@@ -329,3 +329,14 @@ Ursache: gespeichert wird je Nachricht, gelesen je Repository. Mein Rat zu Weg 1
 - **2026-12-27 05:23 · Sascha** — waiting: betroffene Tests (b224hncnu, inbox/refsync/cli/tui-Auswahl) seit 05:23
 - **2026-12-27 05:54 · Sascha** — pre-existing: core/inbox TestMarkReadBesideARecordLosesNothing (0.7.3, 4PGXHM/571PM3) faellt mit TMPDIR auf der Platte (/var/tmp, so wie heavy) auch auf reinem upstream/master 0a3549b25: 6 von 6 Laeufen, 40 Schreiber warten laenger als die 5 s Sperrfrist. Auf tmpfs gruen, hier wie dort. Nicht aus diesem Ticket, nichts geaendert.
 - **2026-12-27 05:54 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 05:54 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 05:55 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 05:55 · Sascha** — waiting: Bughunt ueber Merge und Delta (Agent) seit 05:55
+- **2026-12-27 05:56 · Sascha** — testing: note: edge: 'jaira msg <name>' lehnt mit 'not on this board's people list' ab, wenn die lokale Liste alt ist; Beispiel: Bob ist eben erst dazugekommen, dieser Klon hat noch nicht geholt; Abhilfe: vor der Ablehnung einmal holen (internal/cli/msg.go).
+- **2026-12-27 06:02 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:35 (read at :201, written at :207) - class: a fixed record key written through lower()/people.Fold and read without it; Fold gives the UPPER case, so confirm(ownKeys) writes ":OWN" while isOwn reads k.keys[":own"]: no confirmed computer of the user is ever known as their own. Examples: (1) people trust <own name> <fp> with the remote unreachable says "the key counts here now", but the key stays unconfirmed; it only seems to work online because the signature makes it count. (2) own line with one alias (ada, ada-git): the second computer is confirmed fine, the third is refused ("ada-git, whose keys are others ... somebody put the name there") and not signed. Same record, a neighbour the fix must not open: people.Parse keeps an alias with a colon ("eve: :own, <key>"; check() refuses it only on jaira writes), so "No name has a colon" is false for a pushed list. With the constant simply spelled ":OWN", eve pushes that alias plus her key on the line of grace before the first key of grace: her key counts as a computer of grace and she reads what grace sends to ada. Keep the own keys where no name from the list can land. ran: scratch tests in core/inbox (offline confirm FAIL, third computer FAIL; with ":OWN" via go test -overlay both pass in the first clone, eve reads "secret")
+- **2026-12-27 06:02 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:209 (confirmOwn) - class: a computer of the user that counts by signature (keysOf: endorsed, then accept at :189) is written to the names but not to the own keys, so confirmOwn takes it for somebody else; separate from the :own spelling, still there once that is fixed. Example: a second clone on computer 1, line ada + alias ada-git, computer 2 already signed by computer 1; people trust ada <fp of computer 3> in that clone answers that ada-git has keys of others and maybe somebody put the name there, the key does not count and is not signed. Way out today: confirm it for the alias too. ran: scratch test with the constant folded via go test -overlay, second clone alone: Signed:false Against:[ada-git]
+- **2026-12-27 06:02 · Sascha** — hunt report: 2 findings, both change and blocker, as notes on SA3BER | whole: core/inbox/trust.go, box.go, chat.go, keys.go in part, core/people/people.go, internal/cli/people.go; as a diff since 8d285b27f: the rest of the listed files, with the merge 596b949bd read against its own remerge; ticket hunks only: gitref.go, refsync.go, store.go, queue.go, root.go, tickets.go, model.go | not checked: those seven files as a whole, the TUI chat after the merge only by reading, Windows. The hunter saw the goal and context of the ticket by a mistaken jaira show, not its outcome or notes
+- **2026-12-27 06:02 · Sascha** — bughunt: done at c7f60adcf - 2 findings (2 change, both blockers, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: refsync.go, gitref.go, store.go, queue.go, root.go, tickets.go, model.go, README, COMMANDS.md, go.mod, go.sum, tests; files: core/gitrepo/branchticket.go core/identity/identity.go core/inbox/ages.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/release/notes/SA3BER.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/cli/people.go internal/tui/inbox.go internal/tui/refs.go
+- **2026-12-27 06:03 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 06:08 · Sascha** — in-progress: beide Blocker der Hunt an c7f60adcf haben eine Ursache: die eigenen Rechner lagen als ein Name unter Namen. Sie stehen in known-keys.json jetzt in einem eigenen Feld (mine), das kein Name der Liste erreicht; was auf der eigenen Zeile zaehlt, auch durch Unterschrift, kommt hinein. Dazu die Edge aus testing: jaira msg holt einmal, bevor es einen Namen als unbekannt ablehnt.
+- **2026-12-27 06:09 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

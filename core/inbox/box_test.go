@@ -1342,6 +1342,82 @@ func TestAForeignKeyOnTheOwnLineWaits(t *testing.T) {
 	}
 }
 
+// Each further computer of the user takes one command, with another name on the
+// line, in every clone, and offline too; and a pushed name cannot pass for the
+// record of their computers.
+func TestEveryComputerOfTheUserIsConfirmedOnce(t *testing.T) {
+	b := newBoard(t)
+	print := func(x *Box) string {
+		m, err := loadMachine(x.Home)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m.key().Fingerprint()
+	}
+	one := b.computer("one", "ada")
+	publish(t, one)
+	if _, _, err := people.Update(one.Repo, func(l *people.List) (bool, error) { return l.Alias("ada", "ada-git") }); err != nil {
+		t.Fatal(err)
+	}
+	publish(t, one)
+	clone := secondClone(t, b, one)
+	for i, at := range []*Box{one, clone, one} {
+		next := b.computer(fmt.Sprintf("next%d", i), "ada")
+		publish(t, next)
+		fetch(t, at)
+		if done, err := at.Confirm("ada", print(next)); err != nil || !done.Signed || len(done.Against) != 0 {
+			t.Fatalf("computer %d: %+v, %v", i+2, done, err)
+		}
+	}
+
+	last := b.computer("last", "ada")
+	publish(t, last)
+	fetch(t, one)
+	if err := os.Rename(filepath.Join(b.root, "board.git"), filepath.Join(b.root, "away.git")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := one.Confirm("ada", print(last)); !errors.Is(err, ErrNotSigned) {
+		t.Fatalf("confirm without the remote: %v", err)
+	}
+	keys, err := one.Keys("ada")
+	if err != nil || len(keys) != 5 {
+		t.Fatalf("keys %+v, %v, want five", keys, err)
+	}
+	for _, k := range keys {
+		if !k.Confirmed {
+			t.Errorf("%s does not count", k.Fingerprint)
+		}
+	}
+}
+
+func TestAPushedNameIsNoRecordOfTheUsersComputers(t *testing.T) {
+	b := newBoard(t)
+	eve, grace := b.computer("eve", "eve"), b.computer("grace", "grace")
+	publish(t, eve)
+	m, err := loadMachine(eve.Home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := people.Update(eve.Repo, func(l *people.List) (bool, error) {
+		p := l.Find("eve")
+		p.Aliases = append(p.Aliases, ":own", ":OWN", "mine", "names")
+		l.People = append(l.People, people.Person{Name: "grace", Keys: []string{m.key().Word}})
+		return true, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	publish(t, grace)
+	keys, err := grace.Keys("grace")
+	if err != nil || len(keys) != 2 {
+		t.Fatalf("keys %+v, %v", keys, err)
+	}
+	for _, k := range keys {
+		if k.Confirmed != k.Here {
+			t.Errorf("%+v: only this computer's key counts", k)
+		}
+	}
+}
+
 // Another name of a person never shows, so one with hidden characters, as macOS
 // writes accents, takes nothing from the keys that count. A teammate who signs with
 // such a name is shown under their own.

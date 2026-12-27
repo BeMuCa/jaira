@@ -88,6 +88,12 @@ sent later, so the command fails and nothing is written.`,
 				mail.Lang = inbox.GuessLang(text)
 			}
 			mail.To = shownName(who)
+			if peopleList().Find(mail.To) == nil {
+				// They may have joined since the last fetch. Offline, Send says so.
+				_ = refs.Repo.Fetch()
+				peopleCache = nil
+				mail.To = shownName(who)
+			}
 			if mail.Ticket == "" && peopleList().Find(mail.To) == nil {
 				// A misspelt name should be told so, not that it has no key.
 				active, err := activePeople(s, peopleList())

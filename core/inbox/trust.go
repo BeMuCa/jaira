@@ -27,12 +27,17 @@ const KnownKeysFile = "known-keys.json"
 // only when a person confirms it or a key that counts has signed it.
 type known struct {
 	keys map[string][]string
+	// mine are the words of the keys that counted on the user's own line. They
+	// stand apart from the names, which anybody who may push can choose.
+	mine []string
 	own  string // the word of this computer's key, "" when it has none
 }
 
-// ownKeys is where the record keeps the keys the user confirmed as their own
-// computers'. No name has a colon.
-const ownKeys = ":own"
+// knownFile is the record as it is stored.
+type knownFile struct {
+	Names map[string][]string `json:"names"`
+	Mine  []string            `json:"mine"`
+}
 
 func lower(s string) string { return people.Fold(strings.TrimSpace(s)) }
 
@@ -187,6 +192,9 @@ func (k *known) keysOf(p *people.Person, mine bool) (good, fresh []Key) {
 	}
 	for _, key := range good {
 		k.accept(p, key) // for a name the line has only now, too
+		if mine {
+			k.addMine(key)
+		}
 	}
 	// This computer's own key needs nobody's word on its user's line. Where a name
 	// of somebody else is on that line too, it is for this clone alone.
@@ -198,13 +206,19 @@ func (k *known) keysOf(p *people.Person, mine bool) (good, fresh []Key) {
 
 // isOwn says whether the key with this word is of a computer of this user.
 func (k *known) isOwn(word string) bool {
-	return word == k.own || slices.Contains(k.keys[ownKeys], word)
+	return word == k.own || slices.Contains(k.mine, word)
+}
+
+func (k *known) addMine(key Key) {
+	if !k.isOwn(key.Word) {
+		k.mine = append(k.mine, key.Word)
+	}
 }
 
 // confirmOwn makes key one of the user's own computers' keys, for every name on
 // their line p that is not somebody else's.
 func (k *known) confirmOwn(p *people.Person, key Key) {
-	k.confirm(ownKeys, key)
+	k.addMine(key)
 	for _, n := range namesOf(p) {
 		if !hidden(n) && !slices.ContainsFunc(k.keys[n], func(w string) bool { return !k.isOwn(w) }) {
 			k.confirm(n, key)
@@ -228,9 +242,11 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 	k := &known{keys: map[string][]string{}}
 	raw, err := ticket.ReadAtomic(path)
 	if err == nil {
-		if err := json.Unmarshal(raw, &k.keys); err != nil || k.keys == nil {
+		var f knownFile
+		if err := json.Unmarshal(raw, &f); err != nil || f.Names == nil {
 			return fmt.Errorf("%s does not parse; repair it, or delete it to trust the keys on the people list as they are now", path)
 		}
+		k.keys, k.mine = f.Names, f.Mine
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -243,7 +259,7 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 	if err := fn(k); err != nil {
 		return err
 	}
-	next, err := json.MarshalIndent(k.keys, "", "  ")
+	next, err := json.MarshalIndent(knownFile{k.keys, k.mine}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -509,11 +525,15 @@ func (b *Box) Confirm(name, fingerprint string) (done Confirmed, err error) {
 		return done, fmt.Errorf("%w: %s, on the line of %s", ErrNoSuchKey, fingerprint, p.Name)
 	}
 	if err := b.withKnown(func(k *known) error {
+		mine := b.isMine(l, p.Name)
+		if mine {
+			k.keysOf(p, true) // the computers this one has signed are the user's too
+		}
 		k.confirm(name, key)
 		if shown(p) {
 			k.confirm(p.Name, key)
 		}
-		if b.isMine(l, p.Name) {
+		if mine {
 			k.confirmOwn(p, key)
 		}
 		done.Against = k.against(p, key)
