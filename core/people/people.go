@@ -336,11 +336,12 @@ const (
 // anything changed.
 func (l *List) Claim(me Me, name string, how How) (bool, error) {
 	name = strings.TrimSpace(name)
-	if err := check(name); err != nil {
+	p, other := l.Entry(me), l.Find(name)
+	// The name they already have here may be one check would refuse today.
+	if err := check(name); err != nil && (p == nil || p.Name != name) {
 		return false, err
 	}
 	before := string(l.Bytes())
-	p, other := l.Entry(me), l.Find(name)
 	if other != nil && other != p {
 		if how != Join {
 			return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, name, other.Name)
@@ -359,7 +360,7 @@ func (l *List) Claim(me Me, name string, how How) (bool, error) {
 	if !slices.Contains(p.Tokens, idKey+me.ID) {
 		p.Tokens = append(p.Tokens, idKey+me.ID)
 	}
-	if how == Rename {
+	if how == Rename && p.Name != name {
 		if err := l.Rename(p.Name, name); err != nil {
 			return false, err
 		}

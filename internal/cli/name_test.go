@@ -497,6 +497,7 @@ func TestAnOldNameCanBeKept(t *testing.T) {
 			gitRun(t, ada, "update-index", "--add", "--cacheinfo", "100644,"+blob+","+gitref.PeopleFile)
 			tree := strings.TrimSpace(gitOut(t, ada, "write-tree"))
 			gitRun(t, ada, "update-ref", gitref.PeopleRef, strings.TrimSpace(gitOut(t, ada, "commit-tree", tree, "-m", "people")))
+			gitRun(t, ada, "push", "--quiet", "origin", gitref.PeopleRef)
 			if q := openQuestion(ada); q.Ask != askForRename || q.Here != odd {
 				t.Fatalf("%+v", q)
 			}
@@ -504,6 +505,28 @@ func TestAnOldNameCanBeKept(t *testing.T) {
 			if q := openQuestion(ada); q.Ask != "" {
 				t.Fatalf("asked again: %+v", q)
 			}
+			if coreidentity.People(ada).ByID(coreidentity.UserID()) == nil {
+				t.Fatalf("the entry does not carry the id:\n%s", peopleOn(t, ada))
+			}
 		})
+	}
+}
+
+// No to "is that you?", then the name git's entry already has: that is an
+// answer too, and ties the entry to this computer.
+func TestTheNameOneHasHereIsAnAnswer(t *testing.T) {
+	ada, grace := twoBoards(t)
+	atKeyboard(t)
+	home := os.Getenv("JAIRA_HOME")
+	onComputer(t, t.TempDir())
+	typed(t, grace, "", "whoami", "--set", "Berk")
+	typed(t, grace, "", "people", "alias", "Ada L", "ada")
+	onComputer(t, home)
+	if out := typed(t, ada, "Berk\nn\nAda L\n", "init"); strings.Count(out, "Is that you?") != 1 {
+		t.Fatalf("asked again:\n%s", out)
+	}
+	wantCurrent(t, ada, "Ada L")
+	if got := peopleOn(t, ada); !strings.Contains(got, "Ada L: ada, id="+coreidentity.UserID()) {
+		t.Fatalf("people list:\n%s", got)
 	}
 }

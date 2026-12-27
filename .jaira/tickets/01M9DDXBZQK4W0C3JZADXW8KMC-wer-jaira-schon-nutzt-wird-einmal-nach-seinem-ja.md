@@ -24,7 +24,7 @@ commits:
   - 1cbe3e3c907f4d8622d2d186632af4533b16bce5
   - 45b392cfbe8c14ca6e279afb376cba7f4c491dcd
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-27T02:42:26Z
+updated-at: 2026-12-27T02:45:27Z
 updated-by: Berk
 claimed-by: GFSJHW-2990716
 claimed-at: 2026-12-27T02:38:12Z
@@ -32,19 +32,12 @@ executed-by: opus-5-6 medium
 outcome-what: "Die Person setzt ihren jaira-Namen selbst, einmal je Rechner: gefragt vom Installer, von jaira/board/init und jaira web; Agenten bekommen eine Zeile auf stderr. Eine zufaellige User-ID je Rechner verbindet ihn mit dem Eintrag in der people-Liste; ist der Name schon da oder geaendert, fragt jaira nach."
 outcome-why: "Bisher hing alles am git-Namen: wer keinen brauchbaren hatte, blieb unsichtbar, und ein Namenswechsel erzeugte Verwechslungen."
 outcome-resolves: "Alle Punkte ausser den drei 'seen by a person'."
-review-summary: "You now choose the name jaira shows for you yourself, once per computer. The installer, 'jaira', 'jaira board', 'jaira init' and the page of 'jaira web' ask for it, with the git name only as a suggestion; 'jaira whoami --set <name>' sets it at any time, and it is kept in ~/.jaira/name. Each computer also gets a random id that stands beside your names in the shared people list, so jaira knows you there whatever git calls you. If a board already has your name, jaira asks 'Is that you?': yes puts this computer on that entry, no gives you another name on that board only. If you change the name later, each board asks once whether to rename you. Agents are never asked; next, resume and claim print one line telling them to ask the person. Old tickets are not rewritten, they are shown under the new name."
-review-gaps: |-
-  note: edge: fix-now: internal/cli/name.go:142 (nameHere) - a list entry found only by the git name (no id yet) whose old name jaira refuses today cannot be kept: the printed "jaira whoami --here=..." fails with "not a usable name" and the question stays open; use list.Entry(me) instead of list.ByID(me.ID) and add that case to TestAnOldNameCanBeKept
-  note: edge: fix-now: internal/cli/name.go:306 and 321, internal/cli/whoami.go:124 - a name from the shared people list is printed to the terminal unquoted, so escape codes somebody pushed act on it; print it with %q as the "also" part already is
-  note: edge: internal/cli/name.go:266 (settleName) - on a board with no people list yet and a remote that hangs, every start of the board waits 3 s, also when no question is open (measured 3.1 s twice, 0.1 s with a list); needs a rule for when to skip the fetch
-  note: edge: core/people/people.go:417 (unseen) - variation selectors (U+FE00-FE0F) and the blank U+2800 still pass, so two names can look alike; a ban needs an exception for emoji
-  note: limit: "whoami --set" renames an entry without any id that the git name finds, without asking; with a shared git name such as vscode that can be somebody else's entry (follows from DoD 19)
-  note: limit: scripts/install.ps1 was only read, never run: no Windows terminal here
-  note: elsewhere: internal/cli/people.go (printPeople) prints names of the list unquoted too, there before this change
-test-verdict: "pass: people, identity, cli (18 tests that dial a dead port skipped, they hang on this machine), inbox, web, board, release, gitref green at 42eeab73a; tui, refsync, role green one round earlier; 0.7.2 read and rewrote a list with ids and an unknown key without loss; three parallel writers all arrive, same name twice: one gets exit 3; read-only home exit 1, refused push says so; installer run with and without terminal; page walked by curl. Not run: install.ps1, a browser. Items 14, 15, 26 left for the person"
-hunt-verdict: "pass: bughunt done at 42eeab73a, 3 change, none a blocker, left as notes"
-round: 8
-back-from: review
+review-summary: "none"
+review-gaps: none
+test-verdict: "pass: name tests green at 9a499eff5"
+hunt-verdict: "fail: whoami --here with the name of an entry without an id kept it but never linked the id, so the question came back"
+round: 9
+back-from: testing
 back-by: lane
 back-count: 1
 question: ""
@@ -227,3 +220,6 @@ How (main session, not the person): random id in ~/.jaira, carried by the people
 - internal/cli/name.go:142 (nameHere): list.Entry(me) instead of list.ByID(me.ID), so an old name jaira refuses today can be kept when only the git name finds the entry; that case in TestAnOldNameCanBeKept
 - internal/cli/name.go:306 and 321, internal/cli/whoami.go:124: names from the people list with %q to the terminal
 - **2026-12-27 02:42 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-27 02:44 · Berk** — bughunt: change: blocker: internal/cli/name.go:142 - class: "whoami --here <name>" (also the page answer "here" and the terminal question) with the name an entry already has, where that entry is found only by git name or email and carries no id, now returns before the id is written, yet reports success; before 9a499eff5 (check was list.ByID) it wrote the id. openQuestion (name.go:74) closes askIfYou only when list.ByID finds an entry, and linkName (name.go:172) skips this state, so nothing else heals it. Example: people list "Berk: other, id=<other computer>" and "Ada L: ada" (no id), git user.name ada, computer name Berk: answer no, then "Ada L" - the same question comes back at once and for ever, in the terminal loop, on the page and as the agent nudge; "whoami --here <name> --json" says published true though the list is unchanged. The early return is only needed for a name people.Check refuses; a valid name on an entry without an id still has to be claimed. ran: go test -overlay <scratch test> -run TestHuntNoAgain ./internal/cli (fails 3/3 on 9a499eff5: cli, page, terminal; passes 3/3 with name.go of 42eeab73a)
+- **2026-12-27 02:44 · Berk** — hunt report: 1 finding, 1 change (blocker), 0 pre-existing, as a note on XW8KMC | read whole: none; read as a diff since 42eeab73a: internal/cli/name.go, internal/cli/name_test.go, internal/cli/whoami.go, with core/people/people.go and core/identity as their surroundings | not checked: the page in a browser (its answer was run through answerFromPage only), the full test suite (short RAM)
+- **2026-12-27 02:45 · Berk** — bughunt: done at 9a499eff5 - 1 findings (1 change, 0 pre-existing) in 1 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/board/announce.go core/gitref/gitref.go core/identity/identity.go core/identity/identity_test.go core/identity/name.go core/people/people.go core/people/people_test.go core/release/notes/XW8KMC.md core/web/ui/dist/assets/index-BtN2TYR_.js core/web/ui/dist/assets/index-CAg6ynEI.css core/web/ui/dist/assets/index-CsdG8QRF.js core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/features/choose-name/api/name.ts core/web/ui/src/features/choose-name/index.ts core/web/ui/src/features/choose-name/ui/ChooseName.svelte core/web/web.go docs/COMMANDS.md internal/cli/board.go internal/cli/claim.go internal/cli/fetch.go internal/cli/flow.go internal/cli/home.go internal/cli/name.go internal/cli/name_test.go internal/cli/resume.go internal/cli/tickets.go internal/cli/web.go internal/cli/whoami.go scripts/install.ps1 scripts/install.sh

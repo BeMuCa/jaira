@@ -137,12 +137,7 @@ func writeName(dir, name string, how people.How) error {
 
 // nameHere gives the person a name of their own on this board only.
 func nameHere(dir, name string) error {
-	name = strings.TrimSpace(name)
-	list, me := coreidentity.Lookup(dir)
-	if p := list.Entry(me); p != nil && p.Name == name {
-		return keepName(dir) // also a name jaira would not take today
-	}
-	if err := writeName(dir, name, people.Rename); err != nil {
+	if err := writeName(dir, strings.TrimSpace(name), people.Rename); err != nil {
 		return err
 	}
 	return keepName(dir)
