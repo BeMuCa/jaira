@@ -350,6 +350,13 @@ func TestWebDecidesBesideAWorktreeThatCannotBeRead(t *testing.T) {
 	}
 }
 
+// named merges the ticket's branch into the served checkout with a merge
+// commit that names the ticket.
+func named(t *testing.T, d *decidable) {
+	branch := "feat/" + strings.ToLower(d.h)
+	gitRun(t, d.ada, "merge", "--quiet", "--no-ff", "-m", "merge: "+branch+" into the milestone", branch)
+}
+
 // The hunt is owed by every checkout that holds ticket work no other one has:
 // the served one and each readable worktree of the ticket.
 func TestWebHuntGateOverEveryPlaceOfTheTicket(t *testing.T) {
@@ -386,6 +393,19 @@ func TestWebHuntGateOverEveryPlaceOfTheTicket(t *testing.T) {
 				merge(tree)
 				commit(tree)
 				hunt(tree)
+			}},
+			{"named merge, then a hunted fix on the branch", 200, func(t *testing.T, d *decidable, tree string, commit, _ func(string), hunt func(string)) {
+				commit(tree)
+				hunt(tree)
+				named(t, d)
+				commit(tree)
+				hunt(tree)
+			}},
+			{"named merge, then an unhunted fix on the branch", 409, func(t *testing.T, d *decidable, tree string, commit, _ func(string), hunt func(string)) {
+				commit(tree)
+				hunt(tree)
+				named(t, d)
+				commit(tree)
 			}},
 			{"tree without the ticket file, unhunted", 409, func(_ *testing.T, _ *decidable, tree string, commit, _ func(string), _ func(string)) {
 				commit(tree)

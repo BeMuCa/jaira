@@ -100,10 +100,15 @@ func (w *webSource) inOwnTree(env gate.Env) gate.Env {
 	}
 	// Every place owes a hunt, unless another holds all of its work and more;
 	// of places with the same commits one passing hunt is enough. The answer is
-	// the first place that has none, else a passing one.
+	// the first place that has none, else a passing one. Merges are no work of
+	// their own here: a named merge would make its checkout owe a hunt that
+	// could never cover the branch's later commits.
 	env.Hunt = func(t *ticket.Ticket) gate.HuntReport {
 		all := places(t)
 		reports := make([]gitrepo.HuntReport, len(all))
+		for i, p := range all {
+			all[i].shas = p.repo.NoMerges(p.shas)
+		}
 		for i, p := range all {
 			if slices.ContainsFunc(all, func(q workPlace) bool { return q.holds(p) && !p.holds(q) }) {
 				continue

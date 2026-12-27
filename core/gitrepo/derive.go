@@ -118,6 +118,19 @@ func (r *Repo) CommitsForTicket(ticketPath, ticketID string) ([]string, error) {
 	return sorted, nil
 }
 
+// NoMerges is shas without the merge commits, which HuntCoverage leaves out of
+// a ticket's work too. Git failing keeps them all.
+func (r *Repo) NoMerges(shas []string) []string {
+	if len(shas) == 0 { // rev-list without a commit fails
+		return nil
+	}
+	out, err := r.run(append([]string{"rev-list", "--no-walk", "--no-merges"}, shas...)...)
+	if err != nil {
+		return shas
+	}
+	return strings.Fields(out)
+}
+
 // namesTicket is the --extended-regexp pattern for a commit message that
 // names the ticket: its ULID or its handle, bounded as a reference. The id
 // must be a ValidID — nothing in it is escaped.
