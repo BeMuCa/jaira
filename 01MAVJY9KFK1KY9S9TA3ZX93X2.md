@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-27T22:59:02Z
+updated-at: 2026-12-27T22:59:04Z
 updated-by: Berk
 ---
 
@@ -47,3 +47,4 @@ updated-by: Berk
 
 ## Progress
 - **2026-12-27 22:58 · Berk** — Berk 2026-12-27: bauen. SA3BER ist fertig und in 0.8.0. Startet nach CN3SY9/BKHK32/JAS3WT auf deren Branch feat/cn3sy9, weil beide internal/tui/inbox.go aendern. Der Schluessel auf der Personenliste ist das Postfach: heute traegt ihn das Board beim Start selbst ein (SA3BER), kuenftig erst nach dem Ja der Person. Wer schon einen Schluessel hat, hat schon ein Postfach und wird nicht gefragt.
+- **2026-12-27 22:59 · Berk** — answer: Soll ich CN3SY9, BKHK32 und JAS3WT (eigener Entwurf pro Person) jetzt zusammen von einem Agenten bauen lassen, bis zur Human-Lane? -> also ja bauen
