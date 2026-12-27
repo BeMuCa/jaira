@@ -31,11 +31,11 @@ func Assign(s *ticket.Store, y *refsync.Syncer, who *people.List, id, name strin
 				return refuse(Invalid, "stale", "%s belongs to %s since you opened it; open it again", ticket.Handle(t.ID), cmp.Or(now, "nobody"))
 			}
 		}
-		v, err := CleanText(ticket.FieldAssignee, name)
+		v, err := CleanLine(ticket.FieldAssignee, name)
 		if err != nil {
 			return err
 		}
-		if err := t.Doc().SetScalar(ticket.FieldAssignee, who.Canonical(foldLine(v))); err != nil {
+		if err := t.Doc().SetScalar(ticket.FieldAssignee, who.Canonical(v)); err != nil {
 			return err
 		}
 		return setReady(t)

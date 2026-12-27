@@ -5517,6 +5517,20 @@ test('the assignee of a ticket on its ref is changed without a pull, and from ou
   await phone.reload();
   await side.getByText('jaira web phone add').waitFor();
   assert.equal(await side.getByRole('button', { name: 'Unlock with Face ID to change it' }).count(), 0);
+
+  // A linked worktree takes no write from a phone, and says where to make it.
+  phones = ['cGhvbmU='];
+  const tree = join(mkdtempSync(join(root, 'linked-')), 'tree');
+  run('git', 'worktree', 'add', '-q', '--detach', tree);
+  t.after(() => run('git', 'worktree', 'remove', '--force', tree));
+  cpSync(join(repo, '.jaira'), join(tree, '.jaira'), { recursive: true });
+  // As a second 'jaira web' started in the worktree does: the running one serves it too.
+  const added = await fetch(`${loopback}api/repos`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ root: tree }) });
+  assert.ok(added.ok, `adding the worktree answered ${added.status}`);
+  const { key } = ((await (await fetch(`${loopback}api/repos`)).json()) as { key: string; name: string }[]).find((r) => r.name === 'tree')!;
+  await phone.goto(`${outside}#/${key}/board?ticket=${id}`);
+  await side.getByText('open the board of the main checkout').waitFor();
+  assert.equal(await side.getByRole('button', { name: 'Unlock with Face ID to change it' }).count(), 0);
 });
 
 test('no page error in any of it', () => assert.deepEqual(errors, []));
