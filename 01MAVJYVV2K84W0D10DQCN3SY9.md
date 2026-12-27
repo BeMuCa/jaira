@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:37:32Z
+updated-at: 2026-12-27T23:37:39Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -46,6 +46,7 @@ review-verdict-gaps: |-
   note: edge: fix-now: the row of an unproven message about a ticket shows only the ticket id, no sender and no kind, because the ticket case comes before the message case (commsRowText, internal/tui/inbox.go:1079; ran: the row is "SA3BER  "). Fix: put the AboutMessages case first, with a test
   note: limit: jaira inbox on the command line still calls such an old unsigned message a normal message; only the board lists it as unproven
   note: limit: the three sections for workers, keys and unopened messages are not in the order the ticket names; they stand after PR CLOSED when times are equal
+stop-after-fix: "true"
 ---
 
 # Die Abschnitte der Notifications sind zugeklappt und zeigen dann nur das Neue
