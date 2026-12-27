@@ -1,3 +1,4 @@
 - Expect a milestone whose file name on its ref is not one every platform can hold (a slash, a backslash, one of `:*?"<>|`, a control character, a Windows device name) to arrive under a name jaira makes of it: the readable part plus the milestone's ID. Names with spaces, umlauts and other scripts stay as they are.
 - ! Replace `.jaira/milestones` or `.jaira/tickets` with the real directory if it is a symlink that leads out of `.jaira/`: `jaira fetch`, the milestone commands and `jaira pull` stop there and name the path. A single milestone file that is such a link becomes a file of its own at the next write.
 - Expect a ticket ref whose file carries another ticket's id to be neither shown nor pulled.
+- Expect a milestone file without an ID in its name (`q4.md`) to be merged into the milestone if a teammate has already moved it to its ID; it no longer replaces their version.
