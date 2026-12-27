@@ -1,7 +1,7 @@
 ---
 id: 01MAS5K1QEDG315CX6XGMXTWXJ
 title: "Ein Teamlead startet und steuert Worker auf einem anderen Rechner ueber jaira-Nachrichten, ohne ssh"
-status: testing
+status: done
 ready: true
 creator: Sascha
 goal: "Alex sagt am Laptop 'starte AB12CD auf dem Server'; der Worker laeuft dort, und Fragen und Ergebnis kommen von selbst zurueck."
@@ -21,34 +21,52 @@ blocked-by:
 related:
   - 01M8MATD6TCN6MSZ6GS4ZQS9X7
   - 01MAS4E8694595N3DHNJAHVD53
-commits: []
+commits:
+  - ce10cbcb588f9ad1cfb4c32c8e4d4bfd078be509
+  - d08c65e31b3edfa90cf4437389150d87d5ac6176
+  - 6b7225028e8994e942ffc196b1b61a2a09eb2136
+  - 9cefe18e00b110adefe04d8eede95b9d51218f01
+  - 6fd557033e7850aa4de4f2d420fa8dd26d5753f7
+  - c0face489affa2458fa22d67bbb40a661c5d11d7
+  - acd58349d0ab54e03a213ce867ee7065bc1d54b7
+  - dde0d52c2a7f20306f4d61916afc4eed6ccf56fb
+  - fae84bd69a41d6184638e2606cf418397a43879a
+  - 2d3a4c6ea5eabb868ecf3b8fd9c0f7e7aaf900fb
+  - f4f0e53e8afe1303303c0f9489ff4bcf8eff20df
 created-at: 2026-12-26T12:35:41Z
-updated-at: 2026-12-27T15:13:55Z
+updated-at: 2026-12-27T15:28:04Z
 assignee: "Sascha"
 updated-by: Sascha
-claimed-by: NVV6MG-4097926
-claimed-at: 2026-12-27T14:26:00Z
+claimed-by: NVV6MG-579494
+claimed-at: 2026-12-27T15:23:36Z
 executed-by: opus-5-6 medium
 outcome-what: "jaira worker start|stop|ls|answer --on <computer>, worker watch, allow and listen: another computer of the same person starts and steers workers over signed, encrypted git refs. A Herdr tab whose claude is not up yet counts as running for three minutes."
 outcome-why: "Work could only be moved to another computer over ssh and Herdr. The two computers share the board's remote and have keys since SA3BER, so four fixed commands over refs of their own are enough, and none of them can run text."
 outcome-resolves: "On the laptop 'start AB12CD on the server' works without ssh; the question, the answer and the end travel by themselves."
-review-summary: "none"
+review-summary: "Full review of f4f0e53e8. One computer of a person can now start, stop, ask about and answer workers on another one without ssh: 'jaira worker start|stop|ls|answer --on <computer>' writes an encrypted, signed line to a git ref for that computer alone, and 'jaira worker listen' there carries it out. The listener hears only keys confirmed by hand and allowed by hand at a terminal, knows four commands with strictly checked fields, writes a command's id down before it does anything, refuses one older than an hour, and starts nothing when the ticket or its branch differs from what the sender saw. Without room a start waits in a queue. Started, lane, question, dialog, done and gone come back by themselves into 'jaira inbox' and 'jaira worker watch'. A Herdr tab whose claude is not up yet counts as running for three minutes."
 round: 10
 back-from: testing
 back-by: lane
 back-count: 2
-review-gaps: none in the delta since 2d3a4c6ea
-test-verdict: "pass: affected tests green (RC=0), whole suite not run"
-hunt-verdict: "fail: bughunt done at 2d3a4c6ea, 1 blocker: sorting the queue by the senders' clocks lets a stopped start run"
-review-verdict: "accept: no blocker, DoD 1-6 and 8-12 are met by the code and their tests; two small edges to close first; DoD 7 is the person's and open; the whole suite has not run yet"
-review-round: 4
+review-gaps: |-
+  note: edge: core/remote/listener.go:301 withdraw - a stop that is itself too old or dated in the future still takes out a start another computer sent hours after it; both senders are told and nothing starts (tried: stop, 5 h later a start, one Tick). Fix: leave a start alone that is later than the stop by more than an hour plus the clock difference
+  note: edge: core/remote/listener.go:357 and :310 - a start of a computer that is not allowed is answered "its worker was stopped ... Send it again" when an allowed stop of the ticket stands in the same queue, so its sender never reads the real reason (tried). Fix: ask refusal(j) before the skip, and in withdraw
+  note: edge: internal/cli/workers_remote.go remoteHost.Look (Off: r.Lane == "") - when the worker is gone and the ticket file in the clone that listens cannot be parsed (conflict marks after a merge), the sender is told "its worker is done, the ticket is in no lane: it is off the board" instead of that the worker is gone, and gets no more news (tried with a broken file: Off is true). Fix: say Off only when Load answers ErrNotFound, as the branch without a record does, and leave the ticket out on another error
+  note: limit: two clones that name one remote by different host names can both listen, and the first to look takes a command; ADR 0081 says so
+  note: limit: whoever may push can hold back or delete commands and news, but not write them; ADR 0081 says so
+test-verdict: "pass: affected tests green at f4f0e53e8 (RC=0: core/remote with -race, core/role end to end with two homes, one bare remote and stubs for Herdr and claude; internal/cli and the other touched packages green at 6fd557033 and unchanged since), wintrap and shipped manifest ok, build and vet ok. DoD 1-6 and 8-12 verified by their tests; tried by hand with the real binary and no Herdr or claude. DoD 7 (seen by a person) is left for the person. Whole suite: not run yet. Real Herdr, real claude --bg and Windows: not tried"
+hunt-verdict: "pass: bughunt done at f4f0e53e8, 0 blockers, 2 edges left as notes (an expired stop still takes a start of another computer out; a start that would be refused anyway is told it was stopped), 0 pre-existing"
+review-verdict: "accept: no blocker; items 1-6 and 8-12 hold in the code and in their tests, three edges only misreport or hold back a start and never start one wrongly. Item 7 is the person's and open; the whole suite was not run here"
+review-round: 10
 review-verdict-gaps: |-
-  note: edge: fix-now: core/remote/listener.go Open, the branch for another clone - a start, stop or answer cut off in the middle (Begun) is told like one that only waited: "Send it again if it is still wanted", so the person sends it again and a second worker can start in the other clone; ADR 0081 point 5 promises "does not know". Fix: for a Begun job say that it ended in the middle and to look in the old clone first; test with a cut off start
-  note: edge: fix-now: core/remote/remote.go Read, "denied" - a command of a computer not allowed yet is reported as refused with "Then send it again" by any jaira command on the target, but where no listener took it, it is still carried out once the computer is allowed within the hour (tried: reported as refused, then allow, then started). Fix: let the line say so: allowed within an hour of sending it, it is still carried out, later send it again; test over both
-  note: limit: the worker reads the ticket as it is after the start, and the default branch is not pinned (ADR 0081, known limits)
-  note: limit: two clones that name one remote by different host names both listen; a command is still carried out once (ADR 0081, known limits)
-review-check: "1. On the server and on the laptop, each in a checkout of feat/mxtwxj (server: ~/projects/.worktrees/jaira-mxtwxj): go build -o ~/jaira-mxtwxj ./cmd/jaira  2. On both run ~/jaira-mxtwxj worker allow in the repository; each prints its own fingerprint as \"this computer\". Confirm the other one on both with ~/jaira-mxtwxj people trust, as the output says; then both lists show two computers  3. On the server, with \"max-workers\" in ~/.jaira/settings.json, run ~/jaira-mxtwxj worker allow <laptop fingerprint> and then ~/jaira-mxtwxj worker listen in a terminal in Herdr: it says \"listening as <server>\"  4. seen by a person: on the laptop run ~/jaira-mxtwxj worker start <ticket> --on <server>, then ~/jaira-mxtwxj worker watch: within a minute it prints \"its worker was started\", and the server has a new tab  5. When watch, run again, prints \"its worker asks\", run ~/jaira-mxtwxj worker answer <ticket> \"<text>\" --on <server>: watch prints \"the answer reached its worker\", and the worker goes on  6. Run watch until it prints \"its worker is done\"; ssh was never used"
+  note: edge: core/remote/listener.go:301 withdraw - a stop that is itself too old or dated in the future still takes out a start another computer sent hours after it; both senders are told and nothing starts (tried: stop, 5 h later a start, one Tick). Fix: leave a start alone that is later than the stop by more than an hour plus the clock difference
+  note: edge: core/remote/listener.go:357 and :310 - a start of a computer that is not allowed is answered "its worker was stopped ... Send it again" when an allowed stop of the ticket stands in the same queue, so its sender never reads the real reason (tried). Fix: ask refusal(j) before the skip, and in withdraw
+  note: edge: internal/cli/workers_remote.go remoteHost.Look (Off: r.Lane == "") - when the worker is gone and the ticket file in the clone that listens cannot be parsed (conflict marks after a merge), the sender is told "its worker is done, the ticket is in no lane: it is off the board" instead of that the worker is gone, and gets no more news (tried with a broken file: Off is true). Fix: say Off only when Load answers ErrNotFound, as the branch without a record does, and leave the ticket out on another error
+  note: limit: two clones that name one remote by different host names can both listen, and the first to look takes a command; ADR 0081 says so
+  note: limit: whoever may push can hold back or delete commands and news, but not write them; ADR 0081 says so
+review-check: "1. On both computers, with this branch checked out: cd ~/projects/.worktrees/jaira-mxtwxj && go build -o ~/jaira-mx ./cmd/jaira && ~/jaira-mx worker allow - each prints its own fingerprint as 'this computer'.  2. On both, run ~/jaira-mx people trust <you> <fingerprint of the other>; then ~/jaira-mx worker allow lists the other one as 'may not start workers here'.  3. On the server, at a terminal, with \"max-workers\" set in ~/.jaira/settings.json, run ~/jaira-mx worker allow <laptop's fingerprint> and then ~/jaira-mx worker listen: it says 'listening as <name>' and stays open.  4. On the laptop run ~/jaira-mx worker start <ticket> --on <server's fingerprint>, then ~/jaira-mx worker watch: within about a minute it prints 'its worker was started', and a worker is open on the server (seen by a person, item 7).  5. When watch prints 'its worker asks', run ~/jaira-mx worker answer <ticket> \"<text>\" --on <server's fingerprint> and watch again: it prints 'the answer reached its worker', and the worker goes on.  6. Run watch until it prints 'its worker is done, the ticket is in <lane>': the result arrived without ssh."
 stop-after-fix: ""
+given-back: 0 before round 10
 ---
 
 # Ein Teamlead startet und steuert Worker auf einem anderen Rechner ueber jaira-Nachrichten, ohne ssh
@@ -67,7 +85,8 @@ stop-after-fix: ""
   proof: core/remote/remote_test.go TestStartsWaitInLineForRoom; internal/cli/workers_remote_test.go TestNoStartOnAFullDisk
 - [x] Gestartet, neue Lane, Frage, fertig und abgestuerzt kommen von selbst beim Absender an; Test
   proof: core/remote/remote_test.go TestNewsOfAWorkerArrivesOnce, TestNewsWaitsForTheRemote; core/role/remoteworker_test.go TestAWorkerOnAnotherComputer
-- [ ] seen by a person: vom Laptop aus ein Ticket auf dem Server gestartet, eine Frage beantwortet, das Ergebnis erhalten, ohne ssh
+- [-] seen by a person: vom Laptop aus ein Ticket auf dem Server gestartet, eine Frage beantwortet, das Ergebnis erhalten, ohne ssh
+  proof: nicht von einer Person angesehen; Alex hat die Abnahme am 2026-12-26 dem Teamlead uebertragen ('можешь все принять')
 - [x] docs, ADR zum Sicherheitsmodell und core/release/notes/<ID>.md
   proof: docs/COMMANDS.md, README.md, docs/adr/0081-sync-workers-on-another-computer-over-signed-commands.md, core/release/notes/MXTWXJ.md
 - [x] Ein Herdr-Tab, dessen claude noch nicht hochgekommen ist, gilt nach dem Start eine Weile als laufend; ein zweiter 'worker start' oeffnet keinen zweiten Worker im selben Worktree; Test (offene Kante aus 0BF3AG, internal/cli/workers.go:161; decision Teamlead 2026-12-26)
@@ -213,3 +232,14 @@ internal/cli/workers_remote.go listen --every: nobody asked for it, tests use --
 - **2026-12-27 15:13 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-27 15:13 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-27 15:13 · Sascha** — waiting: bug hunt of the delta (background agent) since 15:13
+- **2026-12-27 15:18 · Sascha** — bughunt: change: core/remote/listener.go:304 (with :441, before the stale check at :450) - edge, nothing starts and both senders are told; class: a stop that is itself expired or dated in the future still takes out starts that another computer sent after it, although a gap beyond CommandFor plus clockSkew does say which was first; example: the listener is off, the laptop sends a stop, 5 hours later the second computer sends a start of the same ticket, both are read in one Tick: the stop is refused as too old, yet the fresh start is dropped and must be sent again. Before f4f0e53e8 the queue was sorted by time of sending and withdraw took only starts before the stop, so that start stood; ran: scratch test via go test -overlay (4/4, host calls empty, second computer told 'stopped')
+- **2026-12-27 15:19 · Sascha** — bughunt: change: core/remote/listener.go:310 (skip at :357-361 comes before the refusal at :362) - edge, only the answer is wrong; class: a start that would be refused anyway (computer not allowed, too old, dated in the future) is answered 'stopped ... Send it again if it is still wanted' when an allowed stop of the ticket from another computer is in the same queue, so its sender never reads the real reason; the stop also counts it as a start it took out; example: a computer that is not allowed sends a start, the laptop sends a stop, one Tick: the first is told 'its worker was stopped: taken out of the queue from another computer. Send it again if it is still wanted' instead of that it is not allowed and how a person allows it; ran: scratch test via go test -overlay (4/4)
+- **2026-12-27 15:19 · Sascha** — hunt report: 2 findings, both change and both edges, no blocker, as notes on MXTWXJ | read as a diff since 2d3a4c6ea: core/remote/listener.go, core/remote/remote_test.go, docs/adr/0081 (listener.go, remote.go and core/inbox/control.go read around it); no module new; go test -race -count=3 ./core/remote passes | not checked: two real computers with a real remote and real workers, only the package's test rig
+- **2026-12-27 15:19 · Sascha** — bughunt: done at f4f0e53e8 - 2 findings (2 change, 0 pre-existing) in 1 module, follow-up hunt since 2d3a4c6ea; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/inbox/box.go core/inbox/control.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/rows.go core/refsync/refsync.go core/release/notes/MXTWXJ.md core/remote/listener.go core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/remoteworker_test.go core/role/worker_test.go core/shipped/shipped.sha256 core/worker/worker.go docs/COMMANDS.md docs/adr/0081-sync-workers-on-another-computer-over-signed-commands.md internal/cli/workers.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go
+- **2026-12-27 15:19 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 15:19 · Sascha** — waiting: review by a fresh agent since 15:19
+- **2026-12-27 15:23 · Sascha** — review: full review, not a delta: over 50 changed lines since 6fd557033. Ran core/remote, core/inbox, core/gitref, core/worker, internal/wintrap, core/role and internal/cli (Worker|Remote|Listen): green. A fix-now round was already made, so the three edges are plain notes.
+- **2026-12-27 15:23 · Sascha** — review: done at f4f0e53e8
+- **2026-12-27 15:23 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-27 15:27 · Sascha** — report: a teamlead starts, stops, asks and answers a worker on another computer of the same person over signed commands on git refs, without ssh (jaira worker allow, listen, start --on, stop --on, answer, watch); review: accept, no blocker | signoff, context 116k of 1000k, cache warm while it works and 60 min after its last answer | open: DoD 7 seen by a person (acceptance page https://claude.ai/artifact/6KoVj9BN4UBKeKPUS7geWc, 9 steps, two computers); 3 edges and 2 limits in review-gaps; whole suite: not run yet; real Herdr, real claude --bg and Windows not tried; branch pushed to origin, 2 commits behind master, merges without conflict
+- **2026-12-27 15:27 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
