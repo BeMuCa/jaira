@@ -91,7 +91,7 @@ func TestAnAskNobodyMaySignIsRefusedTwice(t *testing.T) {
 		}, "not registered"},
 		"expired": {func(t *testing.T, d *phonetest.Device, c *clock) (*phonetest.Device, phone.Session) {
 			return d, d.Open(c.at)
-		}, "open it with Face ID again"},
+		}, "unlock it again"},
 		"another key": {func(t *testing.T, d *phonetest.Device, c *clock) (*phonetest.Device, phone.Session) {
 			s := d.Open(hour(c))
 			d.Session = phonetest.New(t, host).Session

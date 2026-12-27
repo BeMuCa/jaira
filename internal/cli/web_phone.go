@@ -41,28 +41,30 @@ func phonesOf(s *ticket.Store) *phone.Store {
 
 func newWebPhoneCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "phone",
-		Short: "Let a phone decide on the page: register one, list them, remove one",
-		Long: `The phones that may press Execute on the page 'jaira web --allow-host <name>'
-serves at /waiting. 'add' prints a one-time code; type it there on the phone,
-which then makes a passkey (Face ID, fingerprint or the phone's code). A phone
+		Use:     "device",
+		Aliases: []string{"phone"},
+		Short:   "Let a phone or a computer decide on the page: register one, list them, remove one",
+		Long: `The devices that may press Execute on the page 'jaira web --allow-host <name>'
+serves at /waiting: phones and computers, as many as you like. 'add' prints a
+one-time code; type it there on the device, which then makes a passkey (Face ID,
+Touch ID, Windows Hello, Android, or a security key with a PIN). A device
 decides in every project the page shows, so once is enough and any folder will
-do. docs/PHONE.md walks through it.`,
+do. docs/PHONE.md walks through it. 'jaira web phone' is the same command.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	cmd.AddCommand(&cobra.Command{
 		Use:   "add [name]",
-		Short: "Print a one-time code that registers one phone",
-		Long: `Prints a code that registers one phone, valid for 5 minutes and 5 tries. Open
-/waiting on the phone, through the name given to --allow-host, and type it
+		Short: "Print a one-time code that registers one phone or computer",
+		Long: `Prints a code that registers one device, valid for 5 minutes and 5 tries. Open
+/waiting on it, through the name given to --allow-host, and type the code
 there. Only at a terminal: an agent's shell is refused.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !atATerminal() {
-				return fail(ExitValidation, "needs_human", "a phone is registered by a person at a terminal; run 'jaira web phone add' there yourself")
+				return fail(ExitValidation, "needs_human", "a device is registered by a person at a terminal; run 'jaira web device add' there yourself")
 			}
-			name := "phone"
+			name := "device"
 			if len(args) == 1 {
 				name = args[0]
 			}
@@ -70,12 +72,12 @@ there. Only at a terminal: an agent's shell is refused.`,
 			if err != nil {
 				return phoneFail(err)
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Code: %s\nOpen /waiting on the phone within %d minutes and type it there.\n", code, int(phone.CodeFor.Minutes()))
+			fmt.Fprintf(cmd.OutOrStdout(), "Code: %s\nOpen /waiting on the device within %d minutes and type it there.\n", code, int(phone.CodeFor.Minutes()))
 			return nil
 		},
 	}, &cobra.Command{
 		Use:   "ls",
-		Short: "List the registered phones",
+		Short: "List the registered devices",
 		Args:  noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			found, err := phones().Phones()
@@ -90,7 +92,7 @@ there. Only at a terminal: an agent's shell is refused.`,
 				return emit(cmd.OutOrStdout(), map[string]any{"phones": arr})
 			}
 			if len(found) == 0 {
-				fmt.Fprintln(cmd.OutOrStdout(), "No phone is registered; 'jaira web phone add' registers one.")
+				fmt.Fprintln(cmd.OutOrStdout(), "No device is registered; 'jaira web device add' registers one.")
 			}
 			for _, p := range found {
 				fmt.Fprintf(cmd.OutOrStdout(), "  %-20s %s   since %s\n", p.Name, p.Host, p.Added.Local().Format("2006-01-02 15:04"))
@@ -99,7 +101,7 @@ there. Only at a terminal: an agent's shell is refused.`,
 		},
 	}, &cobra.Command{
 		Use:   "rm <name>",
-		Short: "Remove every phone of that name, for all projects; what it signed and nobody carried out yet is refused",
+		Short: "Remove every device of that name, for all projects; what it signed and nobody carried out yet is refused",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := phones().Remove(args[0]); err != nil {

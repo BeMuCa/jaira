@@ -1,7 +1,7 @@
 ---
 id: 01MAWHMMERKSWZ4EMA9Y7YTZJZ
 title: Ein falscher Alias laesst sich mit einem Befehl wieder von einer Person nehmen
-status: critique
+status: done
 ready: true
 creator: alex
 assignee: alex
@@ -16,27 +16,30 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - babf8ab015021e712320fe8eab002e2cc4235c73
+  - c3e69975b6f9160913b1891985b7b4c8d3302877
+  - 66b3e4abde537571d004778abfd1d144f670f195
 created-at: 2026-12-27T20:03:59Z
-updated-at: 2026-12-27T21:06:23Z
+updated-at: 2026-12-27T21:31:44Z
 updated-by: alex
-claimed-by: NVV6MG-1046327
-claimed-at: 2026-12-27T20:38:54Z
+claimed-by: NVV6MG-1598838
+claimed-at: 2026-12-27T21:10:02Z
 executed-by: opus-5-6 medium
 outcome-what: "New command 'jaira people unalias <name> <alias>...' (people.List.Unalias), help, docs, release note; the answer counts tickets and message keys left"
 outcome-why: A mistyped alias could only be removed by editing refs/jaira/people by hand
 outcome-resolves: "Names come off with one command, all or none; ids and keys stay and the answer says so; tickets left without an owner are counted. Checked: races, error paths, input, permissions"
-review-summary: "New command 'jaira people unalias <name> <other-name>...'. It fetches the shared people list, takes the given names off that person's line and pushes it at once, under the same race protection as alias. All names go or none: the jaira name, a name the person does not have, and the id or message key of a computer are refused, and the list stays as it was. The answer counts the board's tickets that still carry each name as assignee or creator, and the message keys left on the line. Help, docs and release note name it."
-review-gaps: "note: edge: fix-now: internal/cli/people.go:142 - where a hand edit left two lines of one jaira name, the answer looks the person up again by that name and reports the first line, not the changed one. Seen: 'Zoe: a' and 'Zoe: b, c, <key>', 'people unalias b c --json' gives keys_left 0 and person.aliases [a], though the key stays on the second line. The list is written right. Fix: keep the *Person that l.Find(args[0]) gives inside the change function before Unalias and answer from it; add that case to the test"
-test-verdict: "pass: round 2, people tests of internal/cli (-race) and core/people green (RC=0), always-tests and vet green, whole suite: not run yet; DoD 1-5 verified in the tree; round 1 exercised the binary: refusals rc 3/5/2, unreachable remote rc 3, two parallel writers both land"
-hunt-verdict: "pass: bughunt done at c3e69975b, 1 change (edge, no blocker: needs two hand-written lines of one name; note for the person), 0 pre-existing; round 1 blocker fixed"
+review-summary: "Delta review from c3e69975b. 'jaira people unalias' now remembers the line it changed and answers from it, instead of looking the person up a second time by name. Where a hand edit left two lines of one jaira name, the answer (text and --json) is about the changed line, so a message key left there is counted. How the list is written did not change. A new test case covers it."
+review-gaps: "none"
+test-verdict: "pass: round 3 after fix-now, people tests of internal/cli (two lines of one name included), core/people, always-tests and vet green (RC=0); whole suite: not run yet"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 3"
 round: 3
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: all five criteria are met; people, unalias and the two always-run tests pass; one small edge goes back as fix-now, no blocker"
-review-round: 2
-review-verdict-gaps: "note: edge: fix-now: internal/cli/people.go:142 - where a hand edit left two lines of one jaira name, the answer looks the person up again by that name and reports the first line, not the changed one. Seen: 'Zoe: a' and 'Zoe: b, c, <key>', 'people unalias b c --json' gives keys_left 0 and person.aliases [a], though the key stays on the second line. The list is written right. Fix: keep the *Person that l.Find(args[0]) gives inside the change function before Unalias and answer from it; add that case to the test"
+review-verdict: "accept: the one finding of the previous review is closed and nothing new came with it; the new test case fails on the old code and passes now; the people tests and the two always-run tests pass. The whole suite was not run, as the board's tests rule says"
+review-round: 3
+review-verdict-gaps: "none"
 review-check: |-
   1. cd ~/projects/.worktrees/jaira-7ytzjz && export P=$(mktemp -d /var/tmp/unalias.XXXX) && go build -o $P/jaira ./cmd/jaira && export JAIRA_HOME=$P/home && mkdir $P/home && git init -q --bare $P/b.git && git clone -q $P/b.git $P/c && cd $P/c && git config user.name probe && git config user.email probe@example.test && $P/jaira init && $P/jaira create demo --assignee tpyo - a throwaway board with one ticket for the mistyped name "tpyo"; your real board is not touched
   2. $P/jaira people alias zoe tpyo zoe-git - says "zoe now also goes by tpyo, zoe-git"
@@ -45,6 +48,7 @@ review-check: |-
   5. $P/jaira people unalias zoe zoe - is refused and names 'jaira people rename'; step 4 again shows the same line
   6. cd ~ && rm -rf "$P" && unset JAIRA_HOME P - removes the throwaway board
 stop-after-fix: "true"
+given-back: 0 before round 3
 ---
 
 # Ein falscher Alias laesst sich mit einem Befehl wieder von einer Person nehmen
@@ -98,3 +102,12 @@ stop-after-fix: "true"
 - **2026-12-27 20:53 · alex** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-27 21:02 · alex** — set stop-after-fix: the review's only fix-now is a few lines, no lock, no parser
 - **2026-12-27 21:06 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 21:06 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 21:06 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 21:06 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 21:06 · alex** — waiting: review of the delta (fresh agent) since 21:06
+- **2026-12-27 21:30 · alex** — review: done at 66b3e4abd
+- **2026-12-27 21:30 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-27 21:31 · alex** — report: new command 'jaira people unalias' with help, docs, release note; answer counts tickets and message keys left | signoff, context 183k of 1000k, cache warm 60 min | open: a person accepts (hand check is in review-check, no acceptance page built); whole suite: not run yet; branch not pushed; a key that came with a wrongly joined name can only be edited out of refs/jaira/people by hand
+- **2026-12-27 21:31 · alex** — decision (teamlead 2026-12-27): keine neue Hunt fuer 66b3e4abd: nur welche Zeile die Antwort nennt, mit Test, vom Teamlead und von der Delta-Review gelesen.
+- **2026-12-27 21:31 · alex** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.

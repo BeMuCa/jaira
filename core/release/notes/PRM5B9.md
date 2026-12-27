@@ -1,0 +1,1 @@
+- Set `"fold-empty-lanes": true` in `~/.jaira/settings.json`, or press `enter` on "Fold empty lanes" under `S`, to draw neighbouring lanes without tickets as one strip with their number (`x3`) on top and their names or initials below; without it the board looks as before.

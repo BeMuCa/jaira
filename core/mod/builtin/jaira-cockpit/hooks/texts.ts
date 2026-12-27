@@ -150,7 +150,7 @@ export const t = {
   phoneMoved: (id: string, lane: string) => `${id} left ${lane}; the cockpit is finishing the rest`,
   phoneSilent: (id: string) => `${id} did not move, and the cockpit has no reason to give; look at the ticket`,
   phoneBroke: (id: string, why: string) => `${id}: the cockpit stopped halfway (${why}); look at the ticket before you decide again`,
-  phoneDecided: (id: string) => `${id}: carrying out what you decided on the phone`,
+  phoneDecided: (id: string) => `${id}: carrying out what you decided on the page`,
   // 362RRT: why the page on a phone gets no answer to what it asked for.
   phoneAskUnknown: 'the cockpit on the computer does not know this button; restart its Claude Code session, or run jaira update there',
   phoneAskBroke: (why: string) => `the cockpit stopped halfway (${why}); press again`,

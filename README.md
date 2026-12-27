@@ -73,8 +73,8 @@ mixes committed content with scratch state.
   time: the switcher in the bar on the left (on a phone at the top) says how much waits for you in each. Its page
   `/waiting` is made for a phone: the tickets of every board that wait for you, with the cockpit's light and the review's notes.
   `--allow-host <name>` lets a private proxy on the same machine, such as
-  `tailscale serve`, pass it on, to read only — until you register the phone
-  with `jaira web phone add`: then Face ID opens Execute, Translate,
+  `tailscale serve`, pass it on, to read only — until you register the phone or
+  another computer with `jaira web device add`: then Face ID, Touch ID, Windows Hello or a security key opens Execute, Translate,
   Explain and the open questions of your chats there, and the open cockpit carries them out; a new ticket you write there needs no cockpit ([docs/PHONE.md](docs/PHONE.md)).
   - Use case: sort a backlog into features with the mouse, then see how far
     each feature is.
@@ -1208,7 +1208,7 @@ grows by one with every send-back (parking in blocked does not count);
 jaira                      open the home screen: your boards, and what each needs
 jaira board                open the board here directly
 jaira web                  the page in the browser, for every project jaira knows: sort tickets into epics, read a ticket and its notes, write one and assign it; /waiting: what waits for you
-jaira web phone add        let a phone decide on /waiting (Face ID) in every project; ls and rm list and remove phones
+jaira web device add       let a phone or a computer decide on /waiting (Face ID, Windows Hello, a security key) in every project; ls and rm list and remove phones
 jaira worker               the agents jaira started here and how each is doing; start <id>, logs <id>, stop <id> - in a Herdr tab, or as a background session of Claude Code
 jaira queue                which heavy commands run on this machine, what they take and who waits; queue run --as <kind> <command> joins the line
 jaira pr [<branch>]        where the branch's pull request stands (threads, CI, reviews); --watch follows it line by line
@@ -1309,7 +1309,7 @@ i         Comms: what was handed to you and the chat with everybody active in th
 M         only some milestones' tickets (space ticks, enter applies)
 l         every ticket linked to the selected one (l or esc closes it)
 L         Milestone Roadmap: bubbles filled by done/total, arrows for what comes after what
-S         settings: lanes, the default board, days of logbook shown
+S         settings: lanes, the default board, days of logbook shown, folding empty lanes
 
 Compact view (v): the whole flow as steps with arrows, agents counted per step,
 an arrow lit when work just moved. ad/←→ pick a step, enter opens it full width,
@@ -1385,6 +1385,12 @@ rather than grey. Those cards are read-only: `enter` opens one, and `m`, `x`, `R
 many days is `"logbook-days"` in `~/.jaira/settings.json`, editable on the
 settings screen (`S`); `0` takes them off the board. The same number is the
 window `jaira logbook` lists without `--since`.
+
+Every lane without tickets is a thin strip of its own. With
+`"fold-empty-lanes": true` in `~/.jaira/settings.json`, or "Fold empty lanes" on
+the settings screen (`S`), neighbouring ones share one strip: on top how many
+they are (`x3`), below it their names, or their initials where the height is
+short. `z` still widens every lane.
 
 `✎` comes from `updated-by`, written on every change. It marks somebody else's
 change, never your own, and "you" means any name you go by — the alias list, not

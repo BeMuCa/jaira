@@ -1,9 +1,10 @@
-// Package phonetest is a phone in software, for tests: a passkey, and the
+// Package phonetest is a phone or a computer in software, for tests: a passkey, and the
 // session key its browser holds. It writes the signed texts out itself, as the
 // page's passkey.ts does, so a change to one side alone fails.
 package phonetest
 
 import (
+	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -27,12 +28,12 @@ const (
 	hasKey   = 0x40
 )
 
-// Device is the phone. Origin, Site and Flags are what a real one says about
+// Device is what somebody decides on. Origin, Site and Flags are what a real one says about
 // itself; a test sets them wrong on purpose.
 type Device struct {
 	t       *testing.T
 	ID      []byte
-	passkey *ecdsa.PrivateKey
+	passkey crypto.Signer
 	Session *ecdsa.PrivateKey
 	Origin  string
 	Site    string
@@ -41,18 +42,24 @@ type Device struct {
 	Project string
 }
 
-// New is a phone nobody registered yet, with a page of host open.
-func New(t *testing.T, host string) *Device {
-	key := func() *ecdsa.PrivateKey {
-		k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return k
+// New is a device nobody registered yet, with a page of host open and an ES256
+// passkey, as Face ID, Touch ID, Android and a security key make it.
+func New(t *testing.T, host string) *Device { return NewWith(t, host, es256(t)) }
+
+func es256(t *testing.T) *ecdsa.PrivateKey {
+	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
 	}
+	return k
+}
+
+// NewWith is New with a passkey of another kind: an RSA key signs as RS256, as
+// Windows Hello does on some computers.
+func NewWith(t *testing.T, host string, passkey crypto.Signer) *Device {
 	id := make([]byte, 16)
 	_, _ = rand.Read(id)
-	return &Device{t: t, ID: id, passkey: key(), Session: key(), Origin: "https://" + host, Site: host, Flags: Present | Verified}
+	return &Device{t: t, ID: id, passkey: passkey, Session: es256(t), Origin: "https://" + host, Site: host, Flags: Present | Verified}
 }
 
 func digest(s string) []byte {
@@ -61,8 +68,8 @@ func digest(s string) []byte {
 }
 
 // SPKI is k's public key as the browser exports it.
-func (d *Device) SPKI(k *ecdsa.PrivateKey) []byte {
-	b, err := x509.MarshalPKIXPublicKey(&k.PublicKey)
+func (d *Device) SPKI(k crypto.Signer) []byte {
+	b, err := x509.MarshalPKIXPublicKey(k.Public())
 	if err != nil {
 		d.t.Fatal(err)
 	}
@@ -86,13 +93,13 @@ func (d *Device) Registration(code string) phone.Registration {
 	return phone.Registration{Code: code, ID: d.ID, Key: d.SPKI(d.passkey), AuthData: auth, ClientData: d.client("webauthn.create", "jaira-register-v1\n"+strings.ReplaceAll(code, "-", ""))}
 }
 
-// Open is what Face ID signs: the session key, until expires.
+// Open is what the passkey signs: the session key, until expires.
 func (d *Device) Open(expires time.Time) phone.Session {
 	s := phone.Session{Phone: d.ID, Key: d.SPKI(d.Session), Expires: expires.Unix(), AuthData: d.auth(d.Flags)}
 	s.ClientData = d.client("webauthn.get", "jaira-session-v1\n"+strconv.FormatInt(s.Expires, 10)+"\n"+base64.StdEncoding.EncodeToString(s.Key))
 	client := sha256.Sum256(s.ClientData)
 	sum := sha256.Sum256(append(append([]byte{}, s.AuthData...), client[:]...))
-	sig, err := ecdsa.SignASN1(rand.Reader, d.passkey, sum[:])
+	sig, err := d.passkey.Sign(rand.Reader, sum[:], crypto.SHA256)
 	if err != nil {
 		d.t.Fatal(err)
 	}

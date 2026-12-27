@@ -9,7 +9,7 @@
   import { kindOf, messageOf, type HeadKind, type Message } from '../model/message';
 
   // until is when the open session ends, undefined while the page is locked.
-  // isReady: Face ID can be asked for at once.
+  // isReady: the passkey can be asked for at once.
   let { project, info, until, isReady, onunlock, onlock, onregistered }: {
     project: string; info: PhoneInfo; until?: number; isReady: boolean; onunlock: () => Promise<void>; onlock: () => Promise<void>; onregistered: () => void;
   } = $props();
@@ -32,7 +32,7 @@
 
   // The code once the computer took it. Checked before the passkey is made, so
   // a wrong one leaves none behind, and by a tap of its own: Safari asks for
-  // Face ID only when nothing was waited for since the tap.
+  // a passkey only when nothing was waited for since the tap.
   let checked = $state.raw<{ code: string; challenge: ArrayBuffer }>();
   // A code that is over leaves its button with it: the next one is typed anew.
   $effect(() => { if (!info.enrolling) checked = undefined; });
@@ -55,7 +55,7 @@
 {#if info.phones.length > 0}
   <section class="my-3 flex items-center justify-between gap-3">
     {#if until === undefined}
-      <Button size="lg" class="flex-1" disabled={busy || !isReady} onclick={() => press(onunlock)}>Unlock with Face ID to decide</Button>
+      <Button size="lg" class="flex-1" disabled={busy || !isReady} onclick={() => press(onunlock)}>Unlock to decide</Button>
     {:else}
       <p>Open until {clock(new Date(until * 1000).toISOString())}</p>
       <Button variant="outline" disabled={busy} onclick={() => press(onlock, 'keyKept')}>Lock</Button>
@@ -66,15 +66,16 @@
   {/if}
 {/if}
 {#if info.phones.length === 0 && !info.enrolling}
-  <MessageCard message={messageOf({ kind: 'notRegistered' }, "This phone cannot decide yet, only read. To register it for every project, run 'jaira web phone add' on the computer.")} />
+  <MessageCard message={messageOf({ kind: 'notRegistered' }, "This device cannot decide yet, only read. To register it for every project, run 'jaira web device add' on the computer.")} />
 {/if}
 {#if info.enrolling && checked}
-  <section class="my-3 flex items-center justify-between gap-3">
-    <Button size="lg" class="flex-1" disabled={busy} onclick={() => press(enrol)}>Register with Face ID</Button>
+  <section class="my-3 flex flex-col gap-2">
+    <Button size="lg" disabled={busy} onclick={() => press(enrol)}>Register this device</Button>
+    <p class="text-muted-foreground text-sm">It asks for your face, your finger or a PIN: Face ID, Touch ID, Windows Hello, Android, or a security key with a PIN.</p>
   </section>
 {:else if info.enrolling}
   <form class="my-3" onsubmit={check}>
-    <label class="mb-1 block" for="code">Register this phone for every project: the code from the computer</label>
+    <label class="mb-1 block" for="code">Register this device for every project: the code from the computer</label>
     <div class="flex gap-2">
       <Input class="font-mono" id="code" bind:value={code} required autocomplete="one-time-code" autocapitalize="characters" spellcheck={false} placeholder="ABCD-EFGH" />
       <Button type="submit" disabled={busy}>Check code</Button>
