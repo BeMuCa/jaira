@@ -1221,7 +1221,7 @@ func chatStamp(at, now time.Time) string {
 	case at.IsZero():
 		return ""
 	case at.Year() != now.Year():
-		return at.Format("02.01.2006 15:04")
+		return at.Format("02.01.06 15:04")
 	case at.YearDay() != now.YearDay():
 		return at.Format("02.01. 15:04")
 	}
@@ -1231,8 +1231,8 @@ func chatStamp(at, now time.Time) string {
 // chatMessages is the lines of each message of the conversation, width wide: the
 // reader's own at the right, the other person's at the left, and at the far right
 // a column with the time of each, which a pane too narrow for it goes without. A
-// message takes four fifths of the room, so that a long one shows its side too,
-// and has a column for the mark of the selected one.
+// long message leaves a fifth of the room free where there is enough, so that it
+// shows its side too. The mark of the selected one has a column before the text.
 func (m *Model) chatMessages(width, selected int) [][]string {
 	now, stampW := time.Now(), 0
 	for _, l := range m.chatLines {
@@ -1242,6 +1242,10 @@ func (m *Model) chatMessages(width, selected int) [][]string {
 	if room < commsMinChat {
 		room, stampW = width-1, 0
 	}
+	textW := room
+	if room >= 40 {
+		textW = room * 4 / 5
+	}
 	var msgs [][]string
 	for i, l := range m.chatLines {
 		from := ""
@@ -1250,7 +1254,7 @@ func (m *Model) chatMessages(width, selected int) [][]string {
 		}
 		indent := lipgloss.Width(from)
 		text := cmp.Or(inbox.Clean(l.Text), "(this message has no text)")
-		lines := strings.Split(from+wrap(text, max(1, room*4/5-indent), indent), "\n")
+		lines := strings.Split(from+wrap(text, max(1, textW-indent), indent), "\n")
 		block := 0
 		for _, line := range lines {
 			block = max(block, lipgloss.Width(line))
