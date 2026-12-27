@@ -23,7 +23,7 @@ related:
   - 01MAS4E8694595N3DHNJAHVD53
 commits: []
 created-at: 2026-12-26T12:35:41Z
-updated-at: 2026-12-27T14:17:42Z
+updated-at: 2026-12-27T14:22:45Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3303465
@@ -33,13 +33,13 @@ outcome-what: "jaira worker start|stop|ls|answer --on <computer>, worker watch, 
 outcome-why: "Work could only be moved to another computer over ssh and Herdr. The two computers share the board's remote and have keys since SA3BER, so four fixed commands over refs of their own are enough, and none of them can run text."
 outcome-resolves: "On the laptop 'start AB12CD on the server' works without ssh; the question, the answer and the end travel by themselves."
 review-summary: none
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "round 2: the sorting-out in liveWorker is now currentWorkers, used by the remote stop too; nothing else left over. Left: load/save/change in core/remote (each state file in core has its own such pair, a shared one is another subject)"
-test-verdict: "fail: a stop also takes out a start that was sent after it; affected tests green (RC=0), whole suite not run"
-hunt-verdict: "fail: bughunt done at 6b7225028, 10 change, 2 blocker: listen ended by Ctrl-C reports a cut-off start as refused; a wrong clock makes a refused command run later"
+back-count: 2
+review-gaps: "round 3: nothing left over. Left: load/save/change in core/remote (each state file in core has its own such pair, a shared one is another subject)"
+test-verdict: "pass: affected tests green (RC=0), whole suite not run"
+hunt-verdict: "fail: bughunt done at 9cefe18e0, 5 change, 1 blocker: queue and followed tickets stay behind when listen moves to another clone"
 ---
 
 # Ein Teamlead startet und steuert Worker auf einem anderen Rechner ueber jaira-Nachrichten, ohne ssh
@@ -128,3 +128,17 @@ internal/cli/workers_remote.go listen --every: nobody asked for it, tests use --
 - **2026-12-27 14:17 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-27 14:17 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-27 14:17 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:17 · Sascha** — waiting: second bug hunt (background agent) and tests since 14:17
+- **2026-12-27 14:20 · Sascha** — bughunt: change: blocker: internal/cli/workers_remote.go:517-526 with core/remote/listener.go:120-153, 344-390 - class: the listener is now one per repository on a computer, but its queue and the tickets it follows (remote-listen.json) stay in the clone it ran in, so moving it to another clone leaves them behind; example: a start waits for room in clone A, listen is ended there and started in clone B: the start is not carried out and nobody is told, a stop sent then is refused with "no worker of it that jaira started runs here", and when listen runs in A again, days later, the stopped start is carried out if the ticket is unchanged; news of workers A followed stops the same way; not in ADR 0081 (point 6 speaks of workers only); ran: scratch test in core/remote, two clones on one home, 72 h between: B did [], told [refused: no worker of it...], then A did [start], told [started]
+- **2026-12-27 14:20 · Sascha** — bughunt: change: core/remote/listener.go:181-195, 223-256 - edge - class: seen ids are dropped by age once there are 5000, not by whether their line is still on a ref, and the list is shared by all repositories and senders of the computer; a line that is still on its ref (7 days) but was dropped is refused anew on every Tick; example: one computer asks worker ls --on every two minutes for a week (5040 ids), another computer sent one command three days ago: it is told "refused: it was sent 72h ago" every 20 s, each a new inbox entry, for days; nothing old is carried out, the one-hour rule still holds; ran: scratch test in core/remote, seen list filled with 5000 newer ids, one new command, 4 Ticks: refused three times
+- **2026-12-27 14:20 · Sascha** — bughunt: change: core/remote/remote.go:434-437 - edge - class: Read reports every command line of a computer that is not allowed now as refused, also those carried out while it was; since the entry is per command (before: one per computer) all of the last 7 days, up to 200, land in the inbox at once; example: five commands carried out, then worker allow --rm: five entries "a command from ... was refused"; ran: scratch test in core/remote: 5 refusals for carried out commands
+- **2026-12-27 14:20 · Sascha** — bughunt: change: internal/cli/workers_remote.go:565-567, 577-579 with core/remote/listener.go:304-314 - edge - class: every failure of git fetch in takeBranch counts as the remote being away, also a lasting local one (ref that cannot be written, no permission in .git), so the start waits for ever instead of being refused; the sender is told once "It starts by itself once there is room"; example: refs/remotes/origin/feat exists and feat/ab is fetched: ls-remote exit 0, so State is fine on every Tick, fetch exit 1 every time; ran: git in a scratch repository for the two exit codes, the way through takeBranch and work read
+- **2026-12-27 14:20 · Sascha** — bughunt: change: internal/cli/workers_remote.go:517-519 - edge - class: the lock is named after the URL of the remote, so two clones that reach one repository under different host names do not exclude each other, and both listen on the same refs; example: git@github.com:o/r and an ssh alias git@github-work:o/r (also ssh://git@github.com:22/o/r): the clone that looks first takes the command, and refuses it when the computer is allowed in the other one only; ran: scratch test of boardName: github.com/o/r, github-work/o/r, github.com:22/o/r
+- **2026-12-27 14:20 · Sascha** — hunt report: 5 findings, all change (1 blocker, 4 edge), as notes on MXTWXJ | read as a diff since 6b7225028, with the functions around it: core/remote/listener.go, remote.go, internal/cli/workers.go, workers_remote.go; no file is new | not checked: real Herdr, real claude --bg, Windows; the hunter had seen the whole ticket, its notes included, before reading the code, so the eyes were not fully fresh
+- **2026-12-27 14:20 · Sascha** — bughunt: done at 9cefe18e0 - 5 findings (5 change, 0 pre-existing) in 3 modules, follow-up hunt since 6b7225028; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/inbox/box.go core/inbox/control.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/rows.go core/refsync/refsync.go core/release/notes/MXTWXJ.md core/remote/listener.go core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/remoteworker_test.go core/role/worker_test.go core/shipped/shipped.sha256 core/worker/worker.go docs/COMMANDS.md docs/adr/0081-sync-workers-on-another-computer-over-signed-commands.md internal/cli/workers.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go
+- **2026-12-27 14:21 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:22 · Sascha** — in-progress: round 3 closes the second hunt: the listener's state is per repository on the computer and a move to another clone is told, not carried over; what was carried out is no refusal; a lasting fetch failure is refused, only a remote that is away waits; 20000 remembered commands. Left as a limit in ADR 0081: clones that name one remote by different host names
+- **2026-12-27 14:22 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:22 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:22 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:22 · Sascha** — waiting: third bug hunt (background agent) since 14:22

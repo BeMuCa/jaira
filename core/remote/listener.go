@@ -2,6 +2,7 @@ package remote
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"maps"
@@ -52,14 +53,13 @@ var ErrFull = errors.New("no room")
 var ErrNoWorker = errors.New("no worker of it that jaira started runs here")
 
 const (
-	listenFile = "remote-listen.json"
 	// seenFile lies in the user's directory, so that a command taken in one clone of
 	// this computer is not taken in another.
 	seenFile = inbox.PrivateDir + "/remote-seen.json"
 	// maxSeen bounds the remembered commands: far more than the refs of a person's
 	// computers hold. No clock decides what is forgotten, since one that was wrong for a
 	// while would let an old command through.
-	maxSeen = 5000
+	maxSeen = 20000
 	// maxOut bounds the events kept while the remote is away.
 	maxOut = 500
 )
@@ -91,6 +91,8 @@ type outgoing struct {
 }
 
 type listenState struct {
+	// Clone is the Box.Dir of the clone it is about: its workers are there.
+	Clone  string            `json:"clone"`
 	Jobs   []job             `json:"jobs"`
 	Tracks map[string]*track `json:"tracks"`
 	Out    []outgoing        `json:"out"`
@@ -117,7 +119,14 @@ func (l *Listener) log(format string, a ...any) {
 	}
 }
 
-func (l *Listener) path() string { return filepath.Join(l.Box.Dir, listenFile) }
+// ListenFile is where the listener for this repository keeps its queue and what it
+// follows: one for all clones on this computer, as the refs are.
+func (n *Node) ListenFile() string {
+	sum := sha256.Sum256([]byte(n.Box.Repo.Board()))
+	return filepath.Join(n.Box.Home, inbox.PrivateDir, fmt.Sprintf("remote-listen-%x.json", sum[:6]))
+}
+
+func (l *Listener) path() string { return l.ListenFile() }
 func (l *Listener) save() error  { return save(l.path(), l.st) }
 
 // Open reads what an earlier listener left behind. A command it was in the middle of
@@ -132,6 +141,21 @@ func (l *Listener) Open() error {
 	}
 	jobs := l.st.Jobs
 	l.st.Jobs = nil
+	if was := l.st.Clone; was != "" && was != l.Box.Dir {
+		// What waits was checked against that clone, and the workers are in it.
+		for _, j := range jobs {
+			if _, err := l.take(j); err != nil {
+				return err
+			}
+			l.reply(j, Interrupted, "jaira worker listen runs in another clone on that computer now. Send '"+string(j.Cmd.Op)+"' again if it is still wanted")
+		}
+		for _, id := range slices.Sorted(maps.Keys(l.st.Tracks)) {
+			l.tell(l.st.Tracks[id].To, Event{Kind: Interrupted, Ticket: id, Text: "jaira worker listen runs in another clone on that computer now, so there is no more news of its worker, which stays in the old one"})
+		}
+		jobs = nil
+		clear(l.st.Tracks)
+	}
+	l.st.Clone = l.Box.Dir
 	for _, j := range jobs {
 		if !j.Taken {
 			ok, err := l.take(j)
@@ -172,9 +196,9 @@ func (l *Listener) follow(j job) {
 
 // seen is every command taken on this computer, in any clone, with the time its sender
 // wrote on it.
-func (l *Listener) seen() (map[string]time.Time, error) {
+func (n *Node) seen() (map[string]time.Time, error) {
 	seen := map[string]time.Time{}
-	return seen, load(filepath.Join(l.Box.Home, seenFile), &seen)
+	return seen, load(filepath.Join(n.Box.Home, seenFile), &seen)
 }
 
 // take marks a command as taken, and says whether it was not before.

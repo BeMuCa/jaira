@@ -824,6 +824,48 @@ func TestAComputerAllowedLaterIsGreeted(t *testing.T) {
 	}
 }
 
+// The listener moves to another clone on the same computer: what waited does not start
+// there, or later in the old one, and the sender is told.
+func TestTheListenerMovesToAnotherClone(t *testing.T) {
+	r := newRig(t)
+	r.host.looks[one] = Look{Lane: "todo", Working: true}
+	r.send(r.laptop, start(one))
+	r.tick()
+	r.told(Started)
+	r.host.full = true
+	r.send(r.laptop, start(two))
+	r.tick()
+	r.told(Waiting)
+	r.host.full = false
+
+	old := r.server
+	r.server = r.computer("second", "ada", old.Box.Home)
+	know(t, r.server, r.laptop)
+	_, err := r.server.Allow(self(t, r.laptop), true)
+	must(t, err)
+	for _, n := range []*Node{r.server, old} {
+		r.l.Node = n
+		r.server = n
+		must(t, r.l.Open())
+		r.tick()
+	}
+	r.told(Interrupted, Interrupted)
+	r.ran("start " + one)
+}
+
+// Taking the permission back says nothing about what was carried out before.
+func TestWhatWasCarriedOutIsNotReportedAsRefused(t *testing.T) {
+	r := newRig(t)
+	r.send(r.laptop, start(one))
+	r.tick()
+	_, err := r.server.Allow(self(t, r.laptop), false)
+	must(t, err)
+	r.tick()
+	if got := r.refusals(); len(got) != 0 {
+		t.Errorf("reported %q", got)
+	}
+}
+
 // Acknowledging one refusal does not hide the next.
 func TestEveryRefusedCommandIsReported(t *testing.T) {
 	r := newRig(t)

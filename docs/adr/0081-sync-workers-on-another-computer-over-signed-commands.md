@@ -43,6 +43,7 @@ server, so who may send one, and what it may say, is the whole question.
    is forgotten. A listener that ends in between says that it does not know, and does not start again.
 6. **One listener per repository on a computer.** Clones share the refs, and a command does not say
    which clone it is for. Stop, status and answer reach the workers of the clone that listens.
+   When it moves to another clone, what waited is not carried out and the senders are told.
 7. **Room.** The listener needs `max-workers`. At the limit, or with less than 1 GB free, a start
    waits in a queue and the sender is told its place. It also waits while the remote does not answer.
 8. **News** goes back over the reverse ref by itself: started, lane, question, dialog, done, gone. It
@@ -62,6 +63,8 @@ server, so who may send one, and what it may say, is the whole question.
   `jaira worker allow --rm` there. They work any ticket on the board, in the person's permission mode.
 - Which computer writes to which, and when, is visible to everybody with the repository.
 - Trusting a folder and a permission dialog stay with a person at the target.
+- Two clones that name one remote by different host names (an ssh alias) count as two repositories:
+  both can listen, and the one that looks first takes a command. It is carried out once.
 - The listener runs only while somebody leaves it running. Without it a command expires unheard, and
   only `jaira worker ls --on` says that nobody answered.
 - A claude that needs more than three minutes to come up can get a second one beside it.

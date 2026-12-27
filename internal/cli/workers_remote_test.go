@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/remote"
 )
@@ -195,6 +196,18 @@ func TestTakeBranch(t *testing.T) {
 	if err := takeBranch("feat/x", third); err != nil || tip() != own {
 		t.Errorf("own commits on top: %v", err)
 	}
+	// What keeps git from fetching here stays; a remote that is away does not.
+	git(dir, "update-ref", "refs/remotes/origin/feat/y/z", own)
+	git(other, "push", "-q", "origin", "HEAD:refs/heads/feat/y")
+	if err := takeBranch("feat/y", third); err == nil || errors.Is(err, gitref.ErrOffline) {
+		t.Errorf("a fetch that cannot be written: %v", err)
+	}
+	url := git(dir, "remote", "get-url", "origin")
+	git(dir, "remote", "set-url", "origin", "http://127.0.0.1:1/x.git")
+	if err := takeBranch("feat/x", third); !errors.Is(err, gitref.ErrOffline) {
+		t.Errorf("a remote that is away: %v", err)
+	}
+	git(dir, "remote", "set-url", "origin", url)
 	if err := takeBranch("feat/x", push("four")); err == nil || tip() != own {
 		t.Errorf("both went on: %v, want it refused and nothing lost", err)
 	}

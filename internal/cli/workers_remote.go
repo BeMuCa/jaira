@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -515,8 +514,7 @@ workers are to run. --once looks a single time and ends.`,
 // returned function is called or the process ends; nil when one runs already. Not one
 // per clone: clones share the refs, and a command does not say which of them it is for.
 func holdListen(node *remote.Node) func() {
-	sum := sha256.Sum256([]byte(refs.Repo.Board()))
-	release, ok := bgrun.Hold(filepath.Join(node.Box.Home, inbox.PrivateDir, fmt.Sprintf("remote-listen-%x.lock", sum[:6])), 0, 10*365*24*time.Hour)
+	release, ok := bgrun.Hold(node.ListenFile()+".running", 0, 10*365*24*time.Hour)
 	if !ok {
 		return nil
 	}
@@ -557,13 +555,24 @@ func takeBranch(branch, tip string) error {
 		}
 		return nil
 	}
+	// A fetch fails because the remote is away, and then it is tried again, or for a
+	// reason here that stays.
+	fetch := func(args ...string) error {
+		err := git(append([]string{"fetch", "--quiet"}, args...)...)
+		if err != nil {
+			if _, away := refs.Repo.RemoteBranch(args[0], branch); away != nil {
+				return away
+			}
+		}
+		return err
+	}
 	here := refs.Repo.Rev("refs/heads/" + branch)
 	if tip == "" {
 		if here != "" {
 			return nil
 		}
-		if err := git("fetch", "--quiet", refs.Repo.RemoteName()); err != nil {
-			return fmt.Errorf("%w: %v", gitref.ErrOffline, err)
+		if err := fetch(refs.Repo.RemoteName()); err != nil {
+			return err
 		}
 		if refs.Repo.RemoteHead() == "" {
 			_ = refs.Repo.SetRemoteHead()
@@ -574,8 +583,8 @@ func takeBranch(branch, tip string) error {
 		}
 		return git("branch", "--no-track", branch, "refs/remotes/"+base)
 	}
-	if err := git("fetch", "--quiet", codeRemote(), "+refs/heads/"+branch+":refs/remotes/"+codeRemote()+"/"+branch); err != nil {
-		return fmt.Errorf("%w: %v", gitref.ErrOffline, err) // it answered a moment ago
+	if err := fetch(codeRemote(), "+refs/heads/"+branch+":refs/remotes/"+codeRemote()+"/"+branch); err != nil {
+		return err
 	}
 	switch {
 	case refs.Repo.Rev(tip+"^{commit}") == "":

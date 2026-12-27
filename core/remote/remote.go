@@ -380,6 +380,10 @@ func (n *Node) Read() (*Inbound, error) {
 	if err != nil {
 		return nil, err
 	}
+	seen, err := n.seen()
+	if err != nil {
+		return nil, err
+	}
 	names, strangers := map[string]string{}, 0
 	for _, from := range senders {
 		i := slices.IndexFunc(peers, func(p Peer) bool { return !p.Here && p.ID == from })
@@ -433,7 +437,9 @@ func (n *Node) Read() (*Inbound, error) {
 			}
 			if !p.Allowed {
 				g.Bad = "that computer is not allowed to start workers here. A person allows it on this computer, at a terminal: jaira worker allow " + p.Fingerprint + ". Then send it again"
-				in.refuse("denied:"+g.ID, "a command from "+p.Called()+" was refused: "+g.Bad, n.now())
+				if _, had := seen[g.ID]; !had { // else it was carried out while it was allowed, or reported
+					in.refuse("denied:"+g.ID, "a command from "+p.Called()+" was refused: "+g.Bad, n.now())
+				}
 			}
 			in.Commands = append(in.Commands, g)
 		}
