@@ -1,7 +1,7 @@
 ---
 id: 01MAVJYVV2K84W0D10DQCN3SY9
 title: Die Abschnitte der Notifications sind zugeklappt und zeigen dann nur das Neue
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:07:57Z
+updated-at: 2026-12-27T23:08:00Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -25,6 +25,7 @@ outcome-what: "Notifications are folded up by section (heading with total and ne
 outcome-why: "Old, seen entries hid the new ones, and messages stood in two places"
 outcome-resolves: each item has its test; the look on a real board is left for the person
 review-summary: "Critique by the worker: shape stands. One list of rows is laid out once per reload and per fold; the chat draws one left and one right column. No simpler shape found that keeps the selection on its entry when sections move."
+executed-by: opus-5-6
 ---
 
 # Die Abschnitte der Notifications sind zugeklappt und zeigen dann nur das Neue
@@ -71,3 +72,4 @@ review-summary: "Critique by the worker: shape stands. One list of rows is laid 
 - **2026-12-27 22:51 · Berk** — Berk 2026-12-27: Abschnitte dynamisch nach der neuesten Meldung sortieren, wenn es nicht zu viel Umbau ist; sonst feste Reihenfolge wie im DoD-Punkt. Rejected bleibt ein eigener Abschnitt.
 - **2026-12-27 23:00 · Berk** — Decisions: (1) ranking by newest entry is small, so it is built; the fixed order only breaks ties. (2) Kept the three 0.8.0 sections (workers, keys and unproven messages, messages not opened) as notifications, placed after PR CLOSED in the tie order. (3) Opening Comms selects the first unseen entry, which reads that one, as before; with nothing new it stands on the first heading and reads nothing. (4) Messages: x in the conversation acknowledges the selected received message only; reading never does. That is SA3BER's rule (ADR 0080: leaves the remote 7 days after x, 28 days at the latest, own copy stays) moved to the Chat tab. x on a person does nothing. (5) A waiting message this computer's copy does not hold, or from another name of the reader, is shown in the chat from its inbox entry, so nothing is counted without a place. (6) After x the selection stays in its section, although the section may move down: x x x must not hit another section.
 - **2026-12-27 23:00 · Berk** — A finished milestone whose tickets are all filed away had the time of the read (Now): it would have jumped to the top on every reload. It has its creation time now. The other derived entries use the ticket's updated-at, which only changes with the ticket.
+- **2026-12-27 23:08 · Berk** — worked: critique on opus-5-6 (by jaira move)
