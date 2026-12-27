@@ -1,1 +1,1 @@
-- Expect fewer "timed out waiting for lock" errors when many jaira processes write at once: a waiting process now gets its turn, waits up to 30 seconds while others keep taking the lock, and still reports one stuck holder after 5 seconds.
+- Expect fewer "timed out waiting for lock" errors when many jaira processes write at once: a waiting process now gets its turn, waits up to 10 seconds while others keep taking the lock, and still reports one stuck holder after 5 seconds.

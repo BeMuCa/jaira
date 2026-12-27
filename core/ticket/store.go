@@ -66,9 +66,11 @@ const (
 	frontmatterProbe = 16 << 10
 
 	// A waiter gives up after lockTimeout without the lock changing hands, and
-	// after lockMaxWait in any case.
+	// after lockMaxWait in any case. Mutate waits for two more locks, the
+	// outbox's and the journal's, while it holds the ticket's: both waits have
+	// to end well before lockStale, or the ticket's lock is broken under it.
 	lockTimeout = 5 * time.Second
-	lockMaxWait = 30 * time.Second
+	lockMaxWait = 10 * time.Second
 	lockStale   = 30 * time.Second
 
 	// lockYield is how long a waiter waits before newcomers stand back for it,
@@ -2039,7 +2041,7 @@ func lockFile(path string) (func(), error) {
 	for {
 		waited := time.Since(start)
 		if waited >= lockYield && !markFresh(mark) {
-			_ = os.WriteFile(mark, []byte("\n"), 0o644)
+			setMark(mark)
 		}
 		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 		if err == nil {
@@ -2078,9 +2080,19 @@ func lockFile(path string) (func(), error) {
 	}
 }
 
+// setMark makes a new file with O_EXCL, like the lock: writing to the name would
+// follow a symlink a repository has put there. It may fail, somebody else is
+// setting it then.
+func setMark(mark string) {
+	os.Remove(mark)
+	if f, err := os.OpenFile(mark, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644); err == nil {
+		f.Close()
+	}
+}
+
 // markFresh reports whether a waiter has set the mark within lockYield.
 func markFresh(mark string) bool {
-	fi, err := os.Stat(mark)
+	fi, err := os.Lstat(mark)
 	return err == nil && time.Since(fi.ModTime()) < lockYield
 }
 

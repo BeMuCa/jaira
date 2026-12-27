@@ -19,22 +19,26 @@ related:
   - 01M6HZQN4HSDJ55MYC5AWQNRQN
 commits:
   - 35696feb7fdff18325b7cb8ccced547e94fb20a7
+  - b0b389f6f453b56e07334a9552af4ae2f804a3b3
 created-at: 2026-12-27T06:18:58Z
-updated-at: 2026-12-27T06:45:57Z
+updated-at: 2026-12-27T07:06:46Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1912884
 claimed-at: 2026-12-27T06:39:27Z
 question: ""
-outcome-what: "lockFile (core/ticket/store.go): die 5 s zaehlen ab dem letzten Halterwechsel, gesamt hoechstens 30 s. Wer 100 ms wartet, setzt die Marke <lock>.wait; Neue stehen davor bis zu 100 ms zurueck. Pausen hoechstens rund 24 ms, zufaellig."
+outcome-what: "lockFile (core/ticket/store.go): die 5 s zaehlen ab dem letzten Halterwechsel, gesamt hoechstens 30 s. Wer 100 ms wartet, setzt die Marke <lock>.wait; Neue warten davor einmal 100 ms. Pausen hoechstens rund 24 ms, zufaellig."
 outcome-why: "Ein Wartender konnte verhungern (ab 4 Dauer-Rivalen immer), und 40 Schreiber zu je 130 ms passen in keine 5 s Gesamtfrist: so fiel die CI um."
 outcome-resolves: "DoD 1, 3, 4 mit Tests belegt; DoD 2 (zehnmal auf Windows) braucht einen Windows-Lauf und ist offen. Geprueft: zwei Schreiber zugleich, haengender Halter, tote und falsch datierte Marke, aeltere Version."
 executed-by: opus-5-6 medium
-review-summary: "core/ticket/store.go lockFile: die Variable yielding und der eingerueckte Versuch sind unnoetig; vor der Schleife einmal 'if markFresh(mark) { time.Sleep(lockYield) }' tut dasselbe und laesst den alten Schleifenkoerper stehen"
-round: 2
-back-from: critique
+review-summary: "none"
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
+review-gaps: ""
+test-verdict: "fail: TestLockFileAndAnOlderJairaExcludeEachOther verlangt Fairness fuer die alte Version und faellt unter Last"
+hunt-verdict: "fail: bughunt done at b0b389f6f, 2 change (30 s Wartezeit gleich lockStale; Marke folgt einem Symlink), 1 pre-existing (Notiz fuer die Person)"
 ---
 
 # Der Test TestMarkReadBesideARecordLosesNothing faellt auf langsamen Windows-Rechnern in das Zeitlimit der Sperre
@@ -68,3 +72,19 @@ back-count: 1
 - **2026-12-27 06:45 · Sascha** — Nach der Aenderung, gleiche Messung (Linux, 20 ms Haltezeit): laengste Wartezeit 0,12 s bei 1, 0,15 s bei 4, 0,53 s bei 40 Rivalen, kein Versuch gescheitert. Vorher: ab 4 Rivalen jeder am 5-s-Limit.
 - **2026-12-27 06:45 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-27 06:45 · Sascha** — critique: core/ticket/store.go lockFile: die Variable yielding und der eingerueckte Versuch sind unnoetig; vor der Schleife einmal 'if markFresh(mark) { time.Sleep(lockYield) }' tut dasselbe und laesst den alten Schleifenkoerper stehen
+- **2026-12-27 06:46 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 06:47 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 06:47 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 06:53 · Sascha** — testing: class: ein Test verlangt Fairness, die es nicht gibt; example: TestLockFileAndAnOlderJairaExcludeEachOther unter Last 'turns: old 0, new 655'; fix: feste Zahl von Durchgaengen je Seite, geprueft wird nur, dass nie zwei zugleich halten und alle fertig werden. Kein Fehler in lockFile: gemessen bekommen auch 5 alte Versionen ohne neue 3 von 5 in 4 s keinen Zug. Grenze: eine alte jaira neben Dauer-Haltern kann weiter verhungern, sie setzt keine Marke.
+- **2026-12-27 06:53 · Sascha** — Mit echten Programmen geprueft (Wegwerf-Board): je 12 'jaira note' von 0.7.1 und der neuen Version zugleich auf ein Ticket, 24 von 24 Notizen da. Haengende Sperrdatei: exit 1 nach 5,1 s, nichts geschrieben, keine Marke uebrig.
+- **2026-12-27 06:53 · Sascha** — Frage an den Teamlead: DoD 2 verlangt zehn gruene Laeufe auf Windows unter Last, hier gibt es kein Windows, und ci.yaml laeuft nur bei einem PR. 1) (Empfehlung) Wegwerf-Zweig auf den Fork origin mit einem kleinen Workflow: windows-latest, der Test zehnmal neben CPU-Last; danach Zweig loeschen. Der Workflow kommt nie in feat/5ng4km. 2) Punkt offen lassen, bis der PR auf Windows laeuft; das ist dann ein Lauf, nicht zehn. 3) Jemand mit Windows-Rechner faehrt ihn von Hand.
+- **2026-12-27 06:54 · Sascha** — waiting: bug hunt (subagent) since 06:54
+- **2026-12-27 06:54 · Sascha** — decision (teamlead 2026-12-27): DoD 2 ueber einen Wegwerf-Zweig nur auf dem Fork, Rechte nur lesen, ohne Geheimnisse, alte Sperre zum Vergleich im selben Lauf; danach Zweig loeschen. Wird das abgelehnt: keine Einstellung aendern, dann zaehlen wiederholte Windows-Laeufe am PR.
+- **2026-12-27 06:54 · Sascha** — decision (teamlead 2026-12-27): Weg 1, Wegwerf-Zweig nur auf origin, push nur auf genau diesen Zweig, contents: read, keine Secrets, 15 Minuten Limit, die alte Sperre im selben Lauf daneben. Erst die Testkorrektur. Link in den proof, dann Zweig loeschen. Wird es abgelehnt: keine Einstellung aendern, Weg 2 und hier vermerken.
+- **2026-12-27 07:05 · Sascha** — bughunt: change: blocker: core/ticket/store.go:71 - class: a process that waits for an inner lock while it holds an outer one can now wait lockMaxWait = 30 s, exactly the age (lockStale = 30 s) at which breakStale takes its outer lock away; before, an inner wait ended after 5 s. Places: Store.Mutate holds the ticket lock across Recorder.Record (outbox .lock) and RecordLane (journal lock). example: A holds the ticket lock, spends 0.5 s in git, then waits 29.8 s for an outbox lock that keeps changing hands; B breaks the ticket lock at 30.0 s and both hold it, so A can queue its older state over the newer one of B. Needs about 30 s of unbroken contention on the inner lock, so it is rare; ran: scratch test with simulated holder changes and git time, fails on b0b389f6f, passes with the old store.go
+- **2026-12-27 07:05 · Sascha** — bughunt: change: blocker: core/ticket/store.go:2045 - class: the mark <lock>.wait is written with os.WriteFile, which follows a symlink and truncates its target, while the lock itself is O_EXCL and does not; this matters for a lock inside the repository, which a commit can prepare: .jaira/models.lock (core/settings/models.go:240, reached from internal/tui/settings.go:548), and .jaira/state/ when there is no home directory. example: a repository ships .jaira/models.lock/ as a non-empty directory and .jaira/models.lock.wait as a symlink to a file of the user; setting a board model waits 100 ms and overwrites that file with one newline. Needs a hostile repository; ran: scratch test on LockFile with that layout, target "precious" became "\n" on b0b389f6f, untouched with the old store.go
+- **2026-12-27 07:05 · Sascha** — bughunt: pre-existing: core/ticket/store.go:2051 - class: unlock removes the lock file without checking that it is still its own, so a holder older than lockStale (30 s) removes the lock of whoever broke it, and a third process gets in beside the second; example: a jaira suspended with the laptop inside a write, resumed after another one took over; blame: 29a6fbb83 (before the ticket; b0b389f6f only touched the lines around it); ran: scratch test, fails on b0b389f6f and with the old store.go alike
+- **2026-12-27 07:05 · Sascha** — hunt report: 3 findings, 2 of them change (both blocker), all notes on 5NG4KM | read as a whole: lock_wait_test.go only in part, the release note, and of core/ticket/store.go the lock, Mutate and atomic-write part (lines 1880-2200) with every caller of LockFile; the rest of store.go and package core/ticket was not read | not checked: Windows (no machine here); the nested-lock case in a real two-process run, its contention was simulated. The hunter had seen the ticket story: jaira show ran before the role rules were read
+- **2026-12-27 07:05 · Sascha** — bughunt: done at b0b389f6f - 3 findings (2 change, 1 pre-existing) in 1 module, first hunt; concurrency, error paths, input, permissions checked in the lock code and its callers; files: core/release/notes/5NG4KM.md core/ticket/lock_wait_test.go core/ticket/store.go
+- **2026-12-27 07:05 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 07:06 · Sascha** — Hoechstens 10 s statt 30 s gesamt: Mutate haelt die Ticketsperre, waehrend es auf Outbox- und Journal-Sperre wartet, 2 x 10 s lassen 10 s bis lockStale. Verworfen: die Sperre waehrend des Haltens auffrischen - der Fortschritt wird an genau dieser Zeit erkannt. Die Marke wird jetzt mit O_EXCL neu angelegt und folgt keinem Symlink.

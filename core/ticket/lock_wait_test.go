@@ -3,6 +3,7 @@ package ticket
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -10,20 +11,22 @@ import (
 )
 
 // oldLockFile takes the lock the way jaira up to 0.7.3 does: the same lock file,
-// no mark, pauses up to 128ms. It tries until stop is set.
-func oldLockFile(path string, stop *atomic.Bool) (unlock func(), ok bool) {
-	for backoff := 2 * time.Millisecond; !stop.Load(); {
+// no mark, pauses up to 128ms. It has no deadline.
+func oldLockFile(path string) (unlock func(), err error) {
+	for backoff := 2 * time.Millisecond; ; {
 		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 		if err == nil {
 			f.Close()
-			return func() { os.Remove(path) }, true
+			return func() { os.Remove(path) }, nil
+		}
+		if !os.IsExist(err) && !(runtime.GOOS == "windows" && os.IsPermission(err)) {
+			return nil, err
 		}
 		time.Sleep(backoff)
 		if backoff < 100*time.Millisecond {
 			backoff *= 2
 		}
 	}
-	return nil, false
 }
 
 // Holders that take the lock again the moment they release it do not keep a
@@ -144,47 +147,69 @@ func TestLockFileDeadWaiterHoldsNobodyUp(t *testing.T) {
 }
 
 // An older jaira on the same machine knows no mark. Both take the same lock
-// file, so there is never more than one holder, and both get their turn.
+// file, so there is never more than one holder, and a line of both drains. How
+// the turns are shared is not promised: an old waiter can be starved, by old
+// holders as well.
 func TestLockFileAndAnOlderJairaExcludeEachOther(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "x.lock")
-	var holders, oldTurns, newTurns atomic.Int64
-	var stop atomic.Bool
-	inside := func() {
-		if holders.Add(1) != 1 {
-			t.Error("two holders at once")
+	var holders atomic.Int64
+	turns := func(lock func() (func(), error)) {
+		for range 10 {
+			unlock, err := lock()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			if holders.Add(1) != 1 {
+				t.Error("two holders at once")
+			}
+			time.Sleep(2 * time.Millisecond)
+			holders.Add(-1)
+			unlock()
 		}
-		time.Sleep(2 * time.Millisecond)
-		holders.Add(-1)
 	}
 	var wg sync.WaitGroup
 	for range 4 {
-		wg.Go(func() {
-			for !stop.Load() {
-				if unlock, ok := oldLockFile(path, &stop); ok {
-					inside()
-					oldTurns.Add(1)
-					unlock()
-					time.Sleep(time.Millisecond)
-				}
-			}
-		})
-		wg.Go(func() {
-			for !stop.Load() {
-				unlock, err := lockFile(path)
-				if err != nil {
-					t.Error(err)
-					return
-				}
-				inside()
-				newTurns.Add(1)
-				unlock()
-			}
-		})
+		wg.Go(func() { turns(func() (func(), error) { return oldLockFile(path) }) })
+		wg.Go(func() { turns(func() (func(), error) { return lockFile(path) }) })
 	}
-	time.Sleep(2 * time.Second)
-	stop.Store(true)
 	wg.Wait()
-	if oldTurns.Load() == 0 || newTurns.Load() == 0 {
-		t.Errorf("turns: old %d, new %d, want both above 0", oldTurns.Load(), newTurns.Load())
+}
+
+// Mutate holds the ticket's lock while it waits for the outbox's and the
+// journal's. Together they leave time for the work itself before the ticket's
+// lock counts as a dead holder's.
+func TestLockWaitsInsideALockEndBeforeItIsStale(t *testing.T) {
+	if left := lockStale - 2*lockMaxWait; left < lockTimeout {
+		t.Errorf("two waits of %v leave %v of %v", lockMaxWait, left, lockStale)
+	}
+}
+
+// A mark somebody prepared as a symlink is replaced, never written through.
+func TestLockFileDoesNotWriteThroughASymlinkedMark(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "x.lock")
+	target := filepath.Join(dir, "precious")
+	old := time.Now().Add(-time.Hour)
+	if err := os.WriteFile(target, []byte("precious"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(target, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, path+".wait"); err != nil {
+		t.Skip("no symlinks here:", err)
+	}
+	if err := os.WriteFile(path, []byte("1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	time.AfterFunc(300*time.Millisecond, func() { os.Remove(path) })
+	unlock, err := lockFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unlock()
+	if raw, err := os.ReadFile(target); err != nil || string(raw) != "precious" {
+		t.Errorf("the target of the symlink reads %q, %v", raw, err)
 	}
 }
