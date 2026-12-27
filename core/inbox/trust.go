@@ -236,27 +236,28 @@ func (b *Box) isMine(l *people.List, name string) bool {
 	return slices.ContainsFunc(b.Me, func(m string) bool { return l.Same(m, name) })
 }
 
-// roster reads the people list's keys and remembers the ones seen first now. Whom
-// it sees for the first time it says in the inbox: their keys count unasked.
+// roster reads the people list's keys and remembers the ones seen first now. Those
+// count unasked, so it names them in the inbox, all but this computer's own.
 func (b *Box) roster(l *people.List) (*roster, error) {
 	r := &roster{list: l, good: map[string][]Key{}, fresh: map[string][]Key{}}
 	err := b.withKnown(func(k *known) error {
 		first := k.empty()
-		var met []newcomer
+		var met []firstKeys
 		for i := range l.People {
 			p := &l.People[i]
 			mine := b.isMine(l, p.Name)
 			seen := slices.ContainsFunc(namesOf(p), func(n string) bool { return len(k.keys[n]) > 0 })
 			good, fresh := k.keysOf(p, mine)
-			if !seen && !mine && len(good) > 0 {
-				met = append(met, newcomer{p.Name, good})
+			news := slices.DeleteFunc(slices.Clone(good), func(key Key) bool { return key.Word == k.own })
+			if !seen && len(news) > 0 {
+				met = append(met, firstKeys{p.Name, news, mine})
 			}
 			n := lower(p.Name)
 			r.good[n] = append(r.good[n], good...)
 			r.fresh[n] = append(r.fresh[n], fresh...)
 		}
 		// Before the record is written: a failure in between says it again.
-		_, err := Record(b.Dir, newPeople(met, first, b.now())...)
+		_, err := Record(b.Dir, firstKeyEntries(met, first, b.now())...)
 		return err
 	})
 	return r, err
@@ -272,41 +273,52 @@ func (k *known) empty() bool {
 	return true
 }
 
-// newcomer is a person whose keys count because they are the first ones seen.
-type newcomer struct {
+// firstKeys are the keys that count for a person because they are the first ones
+// seen. mine says the person is this user.
+type firstKeys struct {
 	name string
 	keys []Key
+	mine bool
 }
 
-func (n newcomer) prints() string {
+func (f firstKeys) prints() string {
 	var fps []string
-	for _, k := range n.keys {
+	for _, k := range f.keys {
 		fps = append(fps, k.Fingerprint())
 	}
 	return strings.Join(fps, ", ")
 }
 
-// newPeople is the inbox's word about people seen for the first time: an entry
-// each, or a single one for everybody a clone finds on the list when it knows
-// nobody yet.
-func newPeople(met []newcomer, first bool, at time.Time) []Entry {
+// firstKeyEntries is the inbox's word about them: an entry each, or a single one
+// for all a clone finds on the list when it knows nobody's yet.
+func firstKeyEntries(met []firstKeys, first bool, at time.Time) []Entry {
+	const own = " stands under your own name: if it is no computer of yours, somebody else reads what you write."
 	if len(met) == 0 {
 		return nil
 	}
 	if !first {
 		var out []Entry
-		for _, n := range met {
-			out = append(out, Entry{Key: "newperson:" + lower(n.name) + ":" + n.prints(), Kind: NewPerson, From: n.name, At: at.UTC(),
-				Text: fmt.Sprintf("%s is new on the people list, and their key %s counts from now on. If you already know somebody of that name, this is somebody else: ask them another way before you write.", n.name, n.prints())})
+		for _, f := range met {
+			text := "It" + own
+			if !f.mine {
+				text = "If somebody of that name had a key here before, this is somebody else. Ask them another way whether it is theirs before you write."
+			}
+			out = append(out, Entry{Key: "firstkey:" + lower(f.name) + ":" + f.prints(), Kind: FirstKey, From: f.name, At: at.UTC(),
+				Text: fmt.Sprintf("the first key this clone saw for %s, %s, counts from now on. %s", f.name, f.prints(), text)})
 		}
 		return out
 	}
 	var all []string
-	for _, n := range met {
-		all = append(all, n.name+" ("+n.prints()+")")
+	end := ""
+	for _, f := range met {
+		who := f.name
+		if f.mine {
+			who, end = "you, "+who, " One of them" + own
+		}
+		all = append(all, who+" ("+f.prints()+")")
 	}
-	return []Entry{{Key: "newperson:" + nameOf(strings.Join(all, "\n")), Kind: NewPerson, At: at.UTC(),
-		Text: "the first keys this clone saw count from now on: " + strings.Join(all, ", ") + ". Somebody listed twice is two people: ask which one is yours before you write."}}
+	return []Entry{{Key: "firstkey:" + nameOf(strings.Join(all, "\n")), Kind: FirstKey, At: at.UTC(),
+		Text: "the first keys this clone saw count from now on: " + strings.Join(all, ", ") + ". A name that stands here twice is two people: ask which one is yours before you write." + end}}
 }
 
 func (r *roster) keys(name string) (good, fresh []Key) {

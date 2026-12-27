@@ -87,7 +87,7 @@ func fetch(t *testing.T, x *Box) {
 }
 
 // receive is what a fetch of the board does with messages, and what waits then,
-// but for the word about new people: newcomers has that.
+// but for the word about first keys: newcomers has that.
 func receive(t *testing.T, x *Box) []Entry {
 	t.Helper()
 	fetch(t, x)
@@ -104,13 +104,13 @@ func receive(t *testing.T, x *Box) []Entry {
 	return waiting(t, x, false)
 }
 
-func waiting(t *testing.T, x *Box, newPeople bool) []Entry {
+func waiting(t *testing.T, x *Box, firstKeys bool) []Entry {
 	t.Helper()
 	st, err := Load(x.Dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return slices.DeleteFunc(st.Entries, func(e Entry) bool { return (e.Kind == NewPerson) != newPeople })
+	return slices.DeleteFunc(st.Entries, func(e Entry) bool { return (e.Kind == FirstKey) != firstKeys })
 }
 
 func newcomers(t *testing.T, x *Box) []Entry {
@@ -1162,9 +1162,10 @@ func TestANameShownLikeAnotherWaitsForConfirmation(t *testing.T) {
 }
 
 // Whose first key counts unasked is said once, with the fingerprint: everybody a
-// clone finds at first in one entry, later each new person in one of their own,
-// also when the name only looks like a known one. The user's own keys are no news.
-func TestANewPersonIsReportedOnce(t *testing.T) {
+// clone finds at first in one entry, later each person in one of their own, also
+// when the name only looks like a known one. A key under the user's own name is
+// named as well, this computer's is not.
+func TestAFirstKeyIsReportedOnce(t *testing.T) {
 	b := newBoard(t)
 	print := func(x *Box) string {
 		m, err := loadMachine(x.Home)
@@ -1176,10 +1177,11 @@ func TestANewPersonIsReportedOnce(t *testing.T) {
 	ada, bob, grace := b.computer("ada", "ada"), b.computer("bob", "bob"), b.computer("grace", "grace")
 	publish(t, ada)
 	publish(t, bob)
-	publish(t, b.computer("grace2", "grace"))
+	other := b.computer("grace2", "grace")
+	publish(t, other)
 	fetch(t, grace)
-	if got := newcomers(t, grace); len(got) != 1 || !strings.Contains(got[0].Text, "ada ("+print(ada)+")") || !strings.Contains(got[0].Text, "bob ("+print(bob)+")") || strings.Contains(got[0].Text, "grace") {
-		t.Fatalf("entries %+v, want one for ada and bob", got)
+	if got := newcomers(t, grace); len(got) != 1 || !strings.Contains(got[0].Text, "ada ("+print(ada)+")") || !strings.Contains(got[0].Text, "bob ("+print(bob)+")") || !strings.Contains(got[0].Text, "you, grace ("+print(other)+")") || !strings.Contains(got[0].Text, "your own name") {
+		t.Fatalf("entries %+v, want one for ada, bob and the key under grace's own name", got)
 	}
 	publish(t, grace)
 	ack := func() {
@@ -1206,6 +1208,30 @@ func TestANewPersonIsReportedOnce(t *testing.T) {
 		ack()
 		if got := newcomers(t, grace); len(got) != 0 {
 			t.Errorf("acknowledged, and said again: %+v", got)
+		}
+	}
+}
+
+// Who was on the list without a key, as everybody is who updates jaira later, is
+// not called somebody else; and a stranger's key that came to the user's own line
+// first is named to them.
+func TestAFirstKeyOfAKnownNameIsNamedAsSuch(t *testing.T) {
+	b := newBoard(t)
+	ada, bob, grace := b.computer("ada", "ada"), b.computer("bob", "bob"), b.computer("grace", "grace")
+	publish(t, ada)
+	if _, _, err := people.Update(ada.Repo, func(l *people.List) (bool, error) { return l.Alias("bob", "bob@example.test") }); err != nil {
+		t.Fatal(err)
+	}
+	receive(t, grace)
+	publish(t, bob)
+	publish(t, b.computer("eve", "grace"))
+	got := newcomers(t, grace)
+	if len(got) != 3 {
+		t.Fatalf("entries %+v, want the first one, bob's and the one under grace's own name", got)
+	}
+	for _, e := range got[1:] {
+		if own := strings.Contains(e.Text, "your own name"); own != (e.From == "grace") || strings.Contains(e.Text, "new on the people list") {
+			t.Errorf("entry %+v", e)
 		}
 	}
 }

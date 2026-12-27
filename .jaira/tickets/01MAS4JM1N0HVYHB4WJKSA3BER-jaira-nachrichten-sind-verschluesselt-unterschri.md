@@ -1,7 +1,7 @@
 ---
 id: 01MAS4JM1N0HVYHB4WJKSA3BER
 title: "jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref"
-status: critique
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Ueber jaira kann man sich schreiben, ohne dass Fremde mitlesen, ohne dass jemand sich als ein anderer ausgibt und ohne dass die Refs wachsen."
@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-27T03:48:40Z
+updated-at: 2026-12-27T04:31:45Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-463
@@ -36,13 +36,13 @@ outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Rep
 outcome-resolves: "DoD 1-11 und 13 mit Tests belegt (siehe proof). Offen fuer Menschen: DoD 12, in Comms (Taste i) senden und empfangen, Meldung ueber neuen Schluessel und Zeile beim ersten Start ansehen."
 executed-by: opus-5-6 medium
 review-summary: "none"
-round: 15
+round: 16
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 review-gaps: "none: im Delta nichts uebrig"
-test-verdict: "pass: auf 656734951 gruen: core/inbox, core/refsync, core/people, core/release, wintrap ganz; tui-, cli-, role-Auswahl; vet. Ganze Suite: nicht gelaufen."
-hunt-verdict: "fail: 656734951, 1 Blocker: ein Name in anderer Schreibweise mit gleichem Aussehen (Hangul-Jamo, CJK-Kompatibilitaet, unsichtbare Khmer- und Mongolisch-Zeichen) zaehlt ohne Meldung"
+test-verdict: "pass: auf 8d285b27f gruen: core/inbox, core/people, core/release, wintrap ganz; refsync ganz bis auf zwei danach angepasste Tests; tui-, cli-, role-Auswahl; vet. Ganze Suite: nicht gelaufen."
+hunt-verdict: "fail: 8d285b27f, 2 Blocker: fremder erster Schluessel auf der eigenen Zeile wird nicht gemeldet; ein Kollege, der spaeter aktualisiert, heisst faelschlich neu und jemand anderes"
 review-verdict: "send-back: DoD 4 - wer pushen darf, kann sich mit einem Namen gleichen Slugs als bekannte Person ausgeben; die Nachricht gilt als bewiesen"
 review-round: 11
 review-verdict-gaps: |-
@@ -314,3 +314,14 @@ Ursache: gespeichert wird je Nachricht, gelesen je Repository. Mein Rat zu Weg 1
 - **2026-12-27 03:10 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-27 03:48 · Sascha** — in-progress: Weg 1 gebaut. Neue Art new_person im Posteingang, mit Fingerabdruck; geschrieben in roster, bevor der Schluessel gemerkt wird, damit auch ein 'jaira msg' vor dem ersten Fetch sie nicht verschluckt. Unsichtbare Khmer- und Mongolisch-Zeichen gerichtet, keine weiteren Zeichenregeln; Rest als Grenze im ADR. Von Hand mit echtem Binary angesehen: erster Lauf eine Zeile fuer ada und bob, danach eine fuer 'bob' mit kyrillischem o; nach dem Bestaetigen still.
 - **2026-12-27 03:48 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:48 · Sascha** — critique: Delta zu 656734951 gelesen. Meldung an der einen Stelle, die erste Schluessel annimmt; keine neue Datei, kein neues Format.
+- **2026-12-27 03:48 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:49 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:49 · Sascha** — waiting: bug hunt (Agent) since 03:49
+- **2026-12-27 04:23 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:251 (counts at :250, used as own key in box.go:140) - class: a key that stands on the user's own line before this clone has seen any key there counts as theirs, and the new-person entry leaves it out (!mine), so nobody is told; every later message the user sends is encrypted to it. It should be named to the user like any other first key, or wait for confirmation. Example: eve publishes a key on the line "grace" first; grace then opens her board: her inbox names only ada, "jaira people trust grace" lists eve's key as confirmed, and eve decrypts what grace sends to ada. ADR 0080 names the first-key risk, but says the inbox tells about first keys; for the own line it does not. ran: scratch test in core/inbox (publish ada, eve as "grace", grace; grace sends to ada; eve opens the line: "private text", no error)
+- **2026-12-27 04:23 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:300 - class: whoever publishes a first key is called new on the list and "somebody else", also a person who is on the people list for long and only had no key yet; that is every teammate who updates jaira later than the reader. The code asks only whether a key was seen (:249), not whether the name was known. Same claim in docs/adr/0080 (Trust), core/release/notes/SA3BER.md. Example: line "bob: bob@example.test" is on the list, grace has fetched it, then the real bob publishes his key: "bob is new on the people list ... If you already know somebody of that name, this is somebody else". Wrong on both counts, and it tells grace to distrust the real bob. ran: scratch test in core/inbox (that sequence, entry text as quoted)
+- **2026-12-27 04:23 · Sascha** — hunt report: 2 findings, both change and both blockers, as notes on SA3BER | read as a diff since 656734951: box.go, inbox.go, rows.go, trust.go, SA3BER.md, ADR 0080, COMMANDS.md, box_test.go, mail_test.go, msg_test.go; read whole again: trust.go, box.go, inbox.go, rows.go, limits.go, people.go, keys.go, envelope.go | not read whole: refsync.go, gitref.go, store.go, queue.go, root.go, tickets.go, model.go (only the ticket diffs, and Incoming in refsync.go), README, go.mod, go.sum, most tests; the full test suite was not run. The hunt saw the first lines of the ticket (goal, context, two done items) by a plain jaira show at its start
+- **2026-12-27 04:24 · Sascha** — bughunt: done at 8d285b27f - 2 findings (2 change, both blockers, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: refsync.go, gitref.go, store.go, queue.go, root.go, tickets.go, model.go, README, COMMANDS.md, go.mod, go.sum, tests; files: core/gitrepo/branchticket.go core/identity/identity.go core/inbox/ages.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/release/notes/SA3BER.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/cli/people.go internal/tui/inbox.go internal/tui/refs.go
+- **2026-12-27 04:25 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 04:30 · Sascha** — Teamlead 2026-12-27: Berk hat 0.7.3 veroeffentlicht (master 0a3549b25): Kennung je Rechner auf der Personenliste (XW8KMC), Chat mit allen Aktiven (4PGXHM), eigene Zaehler (571PM3); 7 Konflikte mit diesem Branch. Erst einmischen, dann die zwei Blocker. Regeln: Berks Verhalten bleibt, wo es die Verschluesselung nicht schwaecht; die Kennung beweist nichts und macht keinen Schluessel gueltig. Auf der eigenen Zeile zaehlt ungefragt nur der Schluessel dieses Rechners oder ein von ihm unterschriebener. Wer schon auf der Liste stand und erst jetzt einen Schluessel hat, wird nicht 'neu' genannt.
+- **2026-12-27 04:31 · Sascha** — decision (teamlead 2026-12-27): erst upstream/master (0.7.3) mergen. Berks Verhalten bleibt, wo es die Verschluesselung nicht schwaecht; seine id laesst nie einen Schluessel zaehlen. Blocker 2: danach entscheiden, ob der Name bekannt war, zwei Texte. Blocker 1: auf der eigenen Zeile zaehlt ungefragt nur der Schluessel dieses Rechners oder ein von ihm unterschriebener, jeder andere wartet. Release-Notiz nennt 0.7.2 und 0.7.3. Widerspruch zu einem Kriterium: Teamlead fragen.

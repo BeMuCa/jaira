@@ -6,7 +6,7 @@
 - Read a message a teammate sent with 0.7.2 with `jaira messages`: it is marked as not proven, because anybody could have written it. Ask them before you act on it. This computer keeps at most 4 MB of such messages; the inbox says when one was not kept and how to read it.
 - Open the board or run `jaira inbox` once after the update: that puts this computer's message key on the people list, and until then nobody can send you a message.
 - Expect `jaira msg` to refuse a person with no key yet, a text over 4000 characters, a text that looks like a password or token, and a person with 100 messages waiting.
-- Check a `new person` entry in `jaira inbox` or Comms: their first key counts from now on; if you already know somebody of that name, this is somebody else.
+- Check a `first key of a person` entry in `jaira inbox` or Comms: that key counts from now on; if somebody of that name had a key here before, this is somebody else, and if it stands under your own name and is no computer of yours, somebody else reads what you write.
 - Confirm a teammate's new computer with `jaira people trust <name> <fingerprint>` after asking them whether the key is theirs; until then nothing is encrypted to it. The key counts for the name you type and for no other.
 - Confirm your own second computer with `jaira people trust <your name> <fingerprint>` on the first one: it signs the new key, and your teammates need not confirm it.
 - Do not answer a `forged or changed message` in `jaira inbox` or Comms: it does not prove who wrote it, and its text is not shown.

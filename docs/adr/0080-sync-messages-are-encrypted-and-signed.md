@@ -33,8 +33,9 @@ A signature of our own is needed.
    or moved to another inbox. The signer is named inside the ciphertext as well, so nobody can
    sign somebody else's ciphertext as their own.
 3. **Trust.** A machine remembers the first keys it sees for a person, and they count. It says
-   so once in the inbox, with the fingerprint, and that an already known person of that name is
-   somebody else; everybody a clone finds on the list at first is one entry. A later key of the same
+   so once in the inbox, with the fingerprint, and that somebody of that name who had a key here
+   before is somebody else; what a clone finds on the list at first is one entry. A first key
+   under the user's own name is named as well, unless it is this computer's. A later key of the same
    person gives a warning, and nothing is encrypted to it until somebody confirms it with
    `jaira people trust <name> <fingerprint>`. One exception: a key that an already known key of
    the same person has signed counts at once. Confirming your own second computer on the first
@@ -88,7 +89,7 @@ A signature of our own is needed.
   script, or any name with the slug of a known one, counts only after `jaira people trust`. jaira
   does not compare what names look like: one in look-alike letters (a Cyrillic "o") or another
   spelling of the same text (Korean single letters, CJK compatibility characters) is a new
-  person, and only the entry about a new person tells.
+  person, and only the entry about their first key tells.
 - `jaira handover --message` is a note on the ticket, not a message: it stays readable.
 
 ## Alternatives considered
