@@ -42,12 +42,10 @@
       busy = false;
     }
   }
-
-  const focus = (node: HTMLInputElement) => node.focus();
 </script>
 
 <CreateDialog title="Create epic" {busy} {ready} {error} onsubmit={submit} {onclose}>
-  <label>Name <input class="field" bind:value={name} autocomplete="off" aria-describedby="epic-short" use:focus /></label>
+  <label>Name <input class="field" bind:value={name} autocomplete="off" aria-describedby="epic-short" /></label>
   <div id="epic-short">
     {#if short}<p class="hint">Short name: <code>{short}</code></p>{/if}
   </div>

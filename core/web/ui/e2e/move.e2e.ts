@@ -2027,6 +2027,7 @@ test('each page offers what it shows by button, n, key list and command, or noth
     if (label) {
       // The roadmap's own dialog has no name; its heading says what it makes.
       await page.locator('dialog[open]').getByRole('heading', { name: label }).waitFor();
+      await until(async () => (await page.locator('dialog[open] input:focus').count()) === 1, `${view}: the first field has no focus`);
       await page.keyboard.press('Escape');
     } else await page.waitForTimeout(300);
     await until(async () => (await page.locator('dialog[open]').count()) === 0, `${view}: a dialog is left open`);

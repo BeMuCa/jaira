@@ -1,7 +1,7 @@
 ---
 id: 01MATKVYTH23RSCH5EXJRNHVRK
 title: "Web board: each page's create button makes what the page shows: a ticket, an epic or a milestone"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,20 +21,19 @@ related: []
 follows: 01MAFZQTMD13789QP1Z3PKKCQJ
 commits: []
 created-at: 2026-12-27T02:04:27Z
-updated-at: 2026-12-27T05:37:17.001Z
+updated-at: 2026-12-27T05:41:19.001Z
 updated-by: Kinan
-claimed-by: DZQ75T-4056257
-claimed-at: 2026-12-27T05:30:13Z
+claimed-by: DZQ75T-43936
+claimed-at: 2026-12-27T05:38:39Z
 outcome-what: "The header button, n, Ctrl K, the key list and the empty board make what the page shows: a ticket (new dialog), an epic or a milestone (with a Place choice). POST tickets without follows accepts a complete ticket and names what is missing. Round 2: the Roadmap's [+] beside a milestone offers only a predecessor that is on the roadmap, or a swimlane of its own; connecting after one taken off meanwhile is refused like creating."
 outcome-why: "The one button said 'Create epic' on every page, and since PKKCQJ a person could not write a ticket on the page. Kinan chose to allow both."
 outcome-resolves: "One table per view (app/model/create.ts) drives every entry point; the server checks the request before any template; 16 of 17 definition-of-done items are proven by tests, open: the check on a real phone. Round 2 is web layer only (internal/cli/web_roadmap.go drawnAfter and onRoadmap), per the 2026-12-27 decision; the terminal board still accepts such a predecessor. Checked: concurrency (onRoadmap reads before the write's lock, shortcut comment), error paths (refused connect writes nothing), unusual input (several predecessors, all off), permissions (unchanged)."
-review-summary: |-
-  1. internal/cli/web_roadmap.go onRoadmap breaks the right-hand [+] of a milestone whose first predecessor is not on the roadmap (DoD 7): 409 on every try. Let core/milestone/roadmap.go Placement (SlotRight) take the first PLACED predecessor, none = a swimlane of its own.
-  2. internal/cli/web_roadmap.go onRoadmap is in the wrong place: a web-only rule, read before the lock, resolving everything twice. Delete it and check in core/milestone/roadmap.go CreatePlaced and Connect, on the list they already load under the lock; map it to 409 in msErr.
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "Removed: the focus action copied into both create dialogs (showModal already focuses the first field; now pinned by one line in the e2e 'each page offers', green in Chromium and Firefox), a dialogError reset in RoadmapPage create() that the form never shows, an export nobody imports in app/model/create.ts. Left: the 'may already exist' wording in CreateEpicDialog and CreateTicketDialog is similar but the rules differ (the epic one does not count a 5xx as lost; sharing it would change behaviour); one-line blank-line filter also in FollowUp.svelte:52; CreateDialog and MilestoneForm stay two frames (02:08 note); drawnAfter and onRoadmap stay in the web layer (05:25 decision); shared/lib/host.ts against RN34DW's Overview.svelte is settled when 6WAKAA is merged in."
 ---
 
 # Web board: each page's create button makes what the page shows: a ticket, an epic or a milestone
@@ -136,3 +135,10 @@ back-count: 1
 - Bundle 500.28 kB: only Vite's default warning line, served from the binary on this machine. No split, no silencing.
 - **2026-12-27 05:25 · Kinan** — decision (dispatcher, 2026-12-27), on critique round 1: both findings are settled in the web layer, not in core/milestone. Placement, Connectable, CreatePlaced and Connect are also what the terminal board uses (internal/tui/layer.go), and Kinan decided on 2026-12-22 that this milestone changes only the web board. Finding 1: internal/cli/web_roadmap.go gives a [+] the first predecessor that is on the roadmap. Finding 2: onRoadmap stays web-only; the terminal board still accepts such a predecessor, which is older than this ticket and belongs to the milestone terminal-and-sync.
 - **2026-12-27 05:30 · Kinan** — round 2: finding 1 fixed by drawnAfter in internal/cli/web_roadmap.go (copy of the list handed to core Connectable/Placement, core untouched). Finding 2: connect had the same hole (200, drawn as swimlane), now onRoadmap 409 too. No page change, so no dist rebuild and no full e2e.
+- **2026-12-27 05:38 · Kinan** — critique round 2: no findings. Read only 041a33ff7 against the two findings of round 1 (web layer only, per the 05:25 decision).
+- (1) Fixed for creating and connecting: the page sends the 'after' of GET roadmap/connectable in both writes, and drawnAfter cuts it to a predecessor that is on the roadmap. A predecessor whose name nobody carries any more is skipped too.
+- (2) Fixed: ConnectMilestone asks onRoadmap before it writes, as CreateMilestone does, and answers 409.
+- Checked in the repair: cutting b's list also feeds the loop check of Connectable. It hides no loop: a path through b would need the shared predecessor to come after b, which is a loop already.
+- Let stand: the read before the lock (shortcut comment); editing still accepts an unplaced predecessor, as round 1 said it must.
+- Ran: go test ./internal/cli -run 'Roadmap|Milestone', ok.
+- **2026-12-27 05:41 · Kinan** — optimize: small removals only, no behaviour change, dist rebuilt. drawnAfter cannot be replaced by handing core only the placed milestones: Connectable must still offer the unplaced ones as choices. Ran: npm test 525/525; the 13 e2e tests of the create dialogs and the roadmap [+] in Chromium, 12 in Firefox (allow-host is skipped there); go test core/web, internal/wintrap, the shipped-version test of core/role. Not the full e2e.

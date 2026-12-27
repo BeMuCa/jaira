@@ -176,7 +176,6 @@
     if (!data) return;
     turn++;
     plus = { after: [], choices: [], where: '' };
-    dialogError = '';
     openCreate();
     places = data.milestones.filter((m) => m.placed).map(({ id, label }) => ({ id, label }));
   }

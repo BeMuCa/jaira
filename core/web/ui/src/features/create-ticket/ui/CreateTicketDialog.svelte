@@ -77,8 +77,6 @@
       busy = false;
     }
   }
-
-  const focus = (node: HTMLInputElement) => node.focus();
 </script>
 
 <CreateDialog
@@ -86,7 +84,7 @@
   made={half && { text: half.text, action: 'Open ticket', onact: () => onopen(half!.id) }}
   onsubmit={submit} {onclose}
 >
-  <label>Title <input class="field" bind:value={title} autocomplete="off" use:focus /></label>
+  <label>Title <input class="field" bind:value={title} autocomplete="off" /></label>
   <label>Goal <textarea class="field" rows="2" bind:value={goal}></textarea></label>
   <label><span>Context <span class="hint">what is wrong today, for someone who reads this in weeks</span></span>
     <textarea class="field" rows="4" bind:value={context}></textarea>
