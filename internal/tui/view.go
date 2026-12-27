@@ -551,9 +551,6 @@ func (m *Model) renderThinColumn(idx, h int) string {
 // stripWidth is the rendered width of a strip holding n lanes, border included:
 // thinColWidth, and a cell more from x10 on, so the count stays on one line.
 func stripWidth(n int) int {
-	if n < 2 {
-		return thinColWidth
-	}
 	return max(thinColWidth, len(stripCount(n))+2)
 }
 
@@ -569,9 +566,6 @@ func (m *Model) renderFoldedStrip(from, to, h int) string {
 	var names, initials []string
 	for i := from; i < to; i++ {
 		name := []rune(strings.Join(strings.Fields(m.cols[i].lane.Name), ""))
-		if len(name) == 0 {
-			name = []rune(m.cols[i].lane.ID)
-		}
 		if i > from {
 			names = append(names, "")
 		}
