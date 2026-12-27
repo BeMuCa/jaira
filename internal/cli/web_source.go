@@ -109,7 +109,8 @@ func (w *webSource) remoteMoved() bool {
 	return w.reopen
 }
 
-// actAsNow settles who a write from the page is made as, again for each one:
+// actAsNow settles who a write from the page is made as and who the page says
+// you are, again for each one:
 // the server runs for hours, and a 'jaira people alias' or 'rename' a fetch
 // brought in since it started names the person differently now. The store and
 // the ref syncer, the author of its ref commits included, follow, so one

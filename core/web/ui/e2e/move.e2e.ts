@@ -73,7 +73,9 @@ async function serve(port = 0, ...more: string[]): Promise<[ChildProcess, string
 
 before(async () => {
   mkdirSync(repo, { recursive: true });
-  mkdirSync(env.HOME!, { recursive: true });
+  mkdirSync(env.JAIRA_HOME!, { recursive: true });
+  // Answered beforehand, or every page asks for the name.
+  writeFileSync(join(env.JAIRA_HOME!, 'name'), 'e2e\n');
   run('git', 'init', '-q');
   run('git', 'config', 'user.name', 'e2e');
   run('git', 'config', 'user.email', 'e2e@example.invalid');
@@ -2777,6 +2779,25 @@ test('days and a box put back show what is saved elsewhere since', async () => {
   await until(async () => (await days.inputValue()) === '99', 'the days saved elsewhere are hidden');
   assert.equal(await box.isChecked(), !on);
   await patch({ default_board: boardOf(was.default_board) });
+});
+
+test('a computer without a name is asked for one, once', async () => {
+  const name = join(env.JAIRA_HOME!, 'name');
+  rmSync(name);
+  try {
+    await page.reload();
+    const ask = page.getByRole('form', { name: 'Your name' });
+    // The name an earlier test's people list may have: another one would be asked about.
+    await ask.getByRole('textbox').fill('e2e');
+    await ask.getByRole('button', { name: 'Save' }).click();
+    await ask.waitFor({ state: 'detached' });
+    assert.match(readFileSync(name, 'utf8'), /^e2e$/m);
+    await page.reload();
+    await page.locator('section.lane').first().waitFor();
+    assert.equal(await ask.count(), 0);
+  } finally {
+    writeFileSync(name, 'e2e\n');
+  }
 });
 
 test('a valid number of days ends the error under it', async () => {

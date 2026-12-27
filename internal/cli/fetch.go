@@ -133,6 +133,10 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 			if err != nil {
 				return err
 			}
+			// Every command starts a fetch in the background, so this is where
+			// a name chosen on this computer reaches each board it is used on.
+			// Not getting there costs nothing: the next fetch tries again.
+			_ = linkName(s.Root)
 			// Newly assigned first, then everything else: the reason to run
 			// this command is the ticket somebody just handed you.
 			sort.SliceStable(arrivals, func(i, j int) bool {

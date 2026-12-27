@@ -100,8 +100,11 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 		fail(err)
 		return
 	}
-	if _, err := parseTicket(theirs); err != nil {
+	if t, err := parseTicket(theirs); err != nil {
 		fail(fmt.Errorf("the ticket on the ref cannot be read, nothing was merged: %w", err))
+		return
+	} else if !strings.EqualFold(t.ID, id) {
+		fail(errors.New("the ref does not carry that ticket, nothing was merged"))
 		return
 	}
 	_, err = parseTicket([]byte(e.Content))
@@ -194,6 +197,13 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 	if path == "" && len(fields) > 0 && !onBoard && y.Store.FiledAwayIDs()[id] == "" {
 		path = filepath.Join(y.Store.TicketsDir(), ticket.Filename(id, merged.Title))
 		if err := os.MkdirAll(y.Store.TicketsDir(), 0o755); err != nil {
+			fail(err)
+			return
+		}
+	}
+	// What is written came from a remote in part.
+	if path != "" {
+		if err := ticket.InBoard(y.Store.Root, path); err != nil {
 			fail(err)
 			return
 		}

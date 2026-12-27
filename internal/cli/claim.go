@@ -64,7 +64,7 @@ would let two sessions work the same ticket with nothing anywhere saying so.
 has expired — that clears an abandoned claim's warning without waiting. A claim
 another session is actively renewing is refused.`,
 		Args:    exactArgs(1),
-		PostRun: warnNewerRelease,
+		PostRun: startsSession,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
 			if err != nil {

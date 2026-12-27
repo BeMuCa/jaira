@@ -45,7 +45,9 @@ type refFetchedMsg struct {
 	// the fetch worked, so it is not err, but the milestone will not reach
 	// anybody until it is, and nothing else would say so.
 	warn *milestone.RecordError
-	err  error
+	// keyed says this fetch put this computer's message key on the people list.
+	keyed bool
+	err   error
 }
 
 // newSyncer wires the board's ticket writes to the refs they travel on, with
@@ -179,6 +181,8 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 		if msg.err != nil || y.Store == nil {
 			return msg
 		}
+		// After the fetch, so the keys others published are seen first.
+		msg.keyed = y.PublishKey()
 		// Milestones ride the same fetch, exactly as 'jaira fetch' takes them:
 		// a board that needed a command beside it to show a teammate's
 		// milestones would not be showing the team's plan.

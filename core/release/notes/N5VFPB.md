@@ -1,1 +1,1 @@
-- + Tap "List" above the lanes of `jaira web` on a phone to see the filled lanes below each other and unfold the ones you need (a filter unfolds every lane with a match); the browser keeps the choice and the open lanes, and "Swipe" leads back to one lane at a time.
+- Read "List" on a phone in `jaira web` as the lanes that hold tickets: empty lanes are left out, and a filter unfolds every lane with a match.

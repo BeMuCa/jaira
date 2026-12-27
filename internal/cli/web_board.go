@@ -39,6 +39,8 @@ func openWebRepo(root string) (*web.Handle, error) {
 		return nil, err
 	}
 	srv := &web.Server{Source: src, Phones: phonesOf(src.s)}
+	srv.Name = func() any { return openQuestion(src.root) }
+	srv.AnswerName = func(a web.NameAnswer) error { return answerFromPage(src.root, a) }
 	if src.y.Usable() == nil {
 		srv.Fetch = func() error {
 			// The fetch below is told to start nothing in the background, so the
@@ -125,6 +127,7 @@ func partial(err error) (warnings []string, fatal error) {
 func (w *webSource) Board(name, q string) (*web.Board, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	w.actAsNow() // the name may have been chosen since the last write
 	board, err := lane.NormalizeBoard(name)
 	if err != nil {
 		return nil, fmt.Errorf("%v: %w", err, web.ErrInvalid)
@@ -238,6 +241,7 @@ func (w *webSource) Board(name, q string) (*web.Board, error) {
 func (w *webSource) Detail(id string) (map[string]any, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	w.actAsNow()
 	t, path, err := w.s.LoadAnywhere(id)
 	if err != nil {
 		if errors.Is(err, ticket.ErrNotFound) {

@@ -13,16 +13,40 @@ import (
 	"time"
 )
 
+// leash returns a process group for a command that would not end by itself:
+// cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pgid: leash(t)}. The
+// group is killed when the test ends and when this process does, in whatever
+// way: its leader reads a pipe that only this process holds open.
+func leash(t *testing.T) int {
+	t.Helper()
+	guard := exec.Command("sh", "-c", "read -r _; kill -KILL 0")
+	guard.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	hold, err := guard.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := guard.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = syscall.Kill(-guard.Process.Pid, syscall.SIGKILL)
+		_ = hold.Close()
+		_ = guard.Wait()
+	})
+	return guard.Process.Pid
+}
+
 // start runs a command in dir until the test ends, with everything it starts.
 func start(t *testing.T, dir string, name string, args ...string) *exec.Cmd {
 	t.Helper()
 	// A fakeClaude just written can still be open for writing in a fork of
 	// a parallel test: exec then fails with ETXTBSY until that fork execs.
 	var cmd *exec.Cmd
+	group := leash(t)
 	for i := 0; ; i++ {
 		cmd = exec.Command(name, args...)
 		cmd.Dir = dir
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pgid: group}
 		err := cmd.Start()
 		if err == nil {
 			break
@@ -33,7 +57,7 @@ func start(t *testing.T, dir string, name string, args ...string) *exec.Cmd {
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Cleanup(func() {
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		_ = syscall.Kill(-group, syscall.SIGKILL)
 		_ = cmd.Wait()
 	})
 	return cmd
@@ -253,7 +277,7 @@ func TestReapLeavesABusyWorktreeStanding(t *testing.T) {
 		t.Fatalf("the worktree went: %v", err)
 	}
 	// The job ends: the next round reaps.
-	_ = syscall.Kill(-job.Process.Pid, syscall.SIGKILL)
+	_ = job.Process.Kill()
 	_ = job.Wait()
 	out = r.run(t, r.repo, "reap.sh")
 	if _, err := os.Stat(r.wt); !os.IsNotExist(err) {

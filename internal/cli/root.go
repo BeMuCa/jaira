@@ -280,6 +280,7 @@ Exit codes:
 		newPeopleCmd(),
 		newInboxCmd(),
 		newMsgCmd(),
+		newMessagesCmd(),
 		newHandoverCmd(),
 		newTakeCmd(),
 		newShareCmd(),

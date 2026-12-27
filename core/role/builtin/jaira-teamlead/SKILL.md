@@ -37,7 +37,7 @@ Then clear away what is finished, every round, before you start anything:
 
 It closes every tab `spawn.sh` opened for a ticket whose pull request is
 merged — worker, dispatcher, lane and review agents alike — and removes that
-ticket's worktree and local branch. A merged ticket it keeps — not done, its
+ticket's worktree, its sessions' scratch folders and local branch. A merged ticket it keeps — not done, its
 branch past the merged head, or uncommitted changes in its worktree — comes
 with the reason. Where tickets change code in other repositories than the
 board's, a committed `.jaira/repos` names them, one path a line relative to the

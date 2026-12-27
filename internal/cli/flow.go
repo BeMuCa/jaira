@@ -433,7 +433,7 @@ This is a convenience for the happy path. It is not the enforcement point —
 'jaira move' re-checks everything, because nothing prevents a caller from
 skipping this command.`,
 		Args:    noArgs(),
-		PostRun: warnNewerRelease,
+		PostRun: startsSession,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			s, err := openStore()
 			if err != nil {

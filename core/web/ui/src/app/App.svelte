@@ -16,6 +16,7 @@
   import { AgentsMenu } from '@/widgets/agents-menu';
   import { badgeLane, isOpen, loadPanel, panel, placeOf, stateBadge, workOf } from '@/entities/ticket';
   import { columns, cursor, needsMe, ticketState } from '@/entities/board';
+  import { ChooseName } from '@/features/choose-name';
   import { CreateTicketDialog } from '@/features/create-ticket';
   import { addFresh, CreateEpicDialog } from '@/features/create-epic';
   import { FiltersMenu, rows, type PickerKey } from '@/features/filter-board';
@@ -348,6 +349,9 @@
       onreconnect={reconnect}
       onretry={refresh}
     />
+    {#if usable}
+      {#key live.repo}<ChooseName repo={live.repo} onanswered={refresh} />{/key}
+    {/if}
     <main class="view">
       {#if route.view === 'epics'}
         {#if live.repo && !repoInfo?.error}

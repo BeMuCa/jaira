@@ -1,1 +1,2 @@
-- + Change the assignee of an open ticket from a registered phone too: open the ticket under Board, tap "Unlock with Face ID to change it", type the name and press Save.
+- ! Create tickets on the computer that runs `jaira web`: the Board's "New ticket" tab of 0.7.3 is gone, "Create ticket" at the top right takes its place, and a phone can no longer create one.
+- Change the assignee of an open ticket from a registered phone in three steps: open the ticket under Board, tap "Unlock with Face ID to change it", type the name and press Save.

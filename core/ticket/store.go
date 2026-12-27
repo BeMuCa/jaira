@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -64,8 +65,20 @@ const (
 	// ticket count.
 	frontmatterProbe = 16 << 10
 
+	// A waiter gives up after lockTimeout without the lock changing hands, and
+	// after lockMaxWait in any case. Mutate waits for two more locks, the
+	// outbox's and the journal's, while it holds the ticket's: both waits have
+	// to end well before lockStale, or the ticket's lock is broken under it.
 	lockTimeout = 5 * time.Second
+	lockMaxWait = 10 * time.Second
 	lockStale   = 30 * time.Second
+
+	// lockYield is how long a waiter waits before newcomers stand back for it,
+	// and how long one stands back. lockMark is how long its mark counts, and
+	// lockPoll caps the pause between two looks at the lock.
+	lockYield = 100 * time.Millisecond
+	lockMark  = time.Second
+	lockPoll  = 64 * time.Millisecond
 )
 
 var (
@@ -1177,6 +1190,16 @@ func (s *Store) stateHome() (home string, ok bool) {
 	return filepath.Join(h, DirName), true
 }
 
+// UserDir is jaira's per-user directory, $JAIRA_HOME or ~/.jaira. ok is false
+// without a home directory; what must stay on this machine has no place then.
+func (s *Store) UserDir() (dir string, ok bool) {
+	dir, ok = s.stateHome()
+	if !ok {
+		return "", false
+	}
+	return dir, true
+}
+
 // stateKey names a directory after a path: readable enough to recognise, hashed
 // enough that two paths never collide.
 //
@@ -2075,16 +2098,46 @@ func LockFile(path string) (func(), error) {
 	return unlock, err
 }
 
+// lockFile does not queue its waiters, but none starves: one that has waited
+// lockYield leaves a mark at <path>.wait, and whoever comes while the mark is
+// fresh, the last holder included, waits that long before its first try.
+// From there every waiter has the same chance at each release. The mark is only
+// a request: the lock file alone excludes, so a jaira that does not know the
+// mark is still excluded, and a mark whose waiter died costs one lockYield.
+//
+// A waiter looks with a stat and creates only when there is no lock file. On a
+// busy Windows a create takes seconds, the failing one too, and forty waiters
+// asking that way held up the holder's own write (5NG4KM).
 func lockFile(path string) (func(), error) {
-	deadline := time.Now().Add(lockTimeout)
+	start := time.Now()
+	mark, marked := path+".wait", false
+	defer func() {
+		if marked {
+			os.Remove(mark)
+		}
+	}()
+	if markFresh(mark) {
+		time.Sleep(lockYield)
+	}
+	progress := time.Now() // when the lock was last seen to change hands
+	var holder time.Time
 	backoff := 2 * time.Millisecond
 
 	for {
-		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		fi, err := os.Lstat(path)
 		if err == nil {
-			fmt.Fprintf(f, "%d\n", os.Getpid())
-			f.Close()
-			return func() { os.Remove(path) }, nil
+			err = os.ErrExist
+			if !fi.ModTime().Equal(holder) {
+				holder, progress = fi.ModTime(), time.Now()
+			}
+		} else {
+			var f *os.File
+			f, err = os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+			if err == nil {
+				fmt.Fprintf(f, "%d\n", os.Getpid())
+				f.Close()
+				return func() { os.Remove(path) }, nil
+			}
 		}
 		// On Windows a lock file the previous holder has just removed stays
 		// "delete pending" until every handle on it is closed, and creating it
@@ -2098,17 +2151,40 @@ func lockFile(path string) (func(), error) {
 		if breakStale(path) {
 			continue
 		}
-		if time.Now().After(deadline) {
+		waited := time.Since(start)
+		if time.Since(progress) > lockTimeout || waited > lockMaxWait {
 			if !os.IsExist(err) {
 				return nil, err
 			}
 			return nil, errLockTimeout
 		}
-		time.Sleep(backoff)
-		if backoff < 100*time.Millisecond {
-			backoff *= 2
+		if waited >= lockYield && !markFresh(mark) {
+			marked = setMark(mark) || marked
 		}
+		// Random, so that no waiter keeps missing the same gap.
+		time.Sleep(backoff/2 + rand.N(backoff))
+		backoff = min(2*backoff, lockPoll)
 	}
+}
+
+// setMark makes a new file with O_EXCL, like the lock: writing to the name would
+// follow a symlink a repository has put there. It reports whether the mark is
+// this waiter's; another one may be setting it at the same moment.
+func setMark(mark string) bool {
+	os.Remove(mark)
+	f, err := os.OpenFile(mark, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		return false
+	}
+	f.Close()
+	return true
+}
+
+// markFresh reports whether a waiter has set the mark within lockMark. One from
+// the future, the clock was set back, does not count for longer than that.
+func markFresh(mark string) bool {
+	fi, err := os.Lstat(mark)
+	return err == nil && time.Since(fi.ModTime()).Abs() < lockMark
 }
 
 // breakStale removes the lock file at path when its holder has died - it is
@@ -2158,7 +2234,14 @@ func (s *Store) Lock(name string) (func(), error) { return s.lock(name) }
 // Exported because the ticket files are not the only thing in .jaira that two
 // sessions write at once: the tag registry (core/tag) needs the same guarantee,
 // and a second copy of this dance is a second place for it to be subtly wrong.
-func WriteAtomic(path string, data []byte) error {
+func WriteAtomic(path string, data []byte) error { return writeAtomic(path, data, 0o644) }
+
+// WriteAtomicPrivate is WriteAtomic for a file only its owner may read: a key,
+// or what people wrote to each other. It is never readable by others, not even
+// between the write and the rename.
+func WriteAtomicPrivate(path string, data []byte) error { return writeAtomic(path, data, 0o600) }
+
+func writeAtomic(path string, data []byte, mode os.FileMode) error {
 	// Follow a symlink to its target before writing. The tmp-file-plus-rename
 	// dance is what makes a write atomic, but rename replaces the link itself —
 	// so a symlinked ticket would quietly fork into two diverging files, the link
@@ -2186,7 +2269,7 @@ func WriteAtomic(path string, data []byte) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := os.Chmod(tmpName, 0o644); err != nil {
+	if err := os.Chmod(tmpName, mode); err != nil {
 		return err
 	}
 	return renameOver(tmpName, path)

@@ -104,6 +104,10 @@ it at once; every minute the command fetches, so what a teammate sorted arrives
 without a reload. The page shows when it last synchronised. A push that fails
 stays queued and goes out with the next change.
 
+While no name is set on this computer the page asks what jaira should call you,
+and it asks when a repository's people list already has that name or knows you
+by another one, as 'jaira board' does at a terminal.
+
 "Waiting for me", linked in the sidebar and at /waiting, is a page of its own
 made for a phone, with a switch between the repositories: every ticket on any
 board of the one shown that is assigned to you and sits in a lane a person

@@ -153,6 +153,10 @@ func (m *Model) scrollFocused(d int) {
 		m.follow.srcScroll += d
 		return
 	}
+	if m.diffFocus && m.diffPaneShown() {
+		m.diffStep(d)
+		return
+	}
 	m.detailScroll += d
 }
 
