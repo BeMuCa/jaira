@@ -1,7 +1,7 @@
 ---
 id: 01MAVJYVV2K84W0D10DQCN3SY9
 title: Die Abschnitte der Notifications sind zugeklappt und zeigen dann nur das Neue
-status: review
+status: signoff
 ready: true
 creator: Berk
 assignee: Berk
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:44:33Z
+updated-at: 2026-12-27T23:44:36Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -45,6 +45,7 @@ review-verdict-gaps: |-
   note: limit: jaira inbox on the command line still calls such an old unsigned message a normal message; only the board lists it as unproven
   note: limit: the three sections for workers, keys and unopened messages are not in the order the ticket names; they stand after PR CLOSED when times are equal
 stop-after-fix: "true"
+given-back: 0 before round 3
 ---
 
 # Die Abschnitte der Notifications sind zugeklappt und zeigen dann nur das Neue
