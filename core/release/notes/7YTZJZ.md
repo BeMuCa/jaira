@@ -1,0 +1,1 @@
+- + Take a mistyped name off a person again with `jaira people unalias <name> <other-name>...`; it also says how many tickets still carry that name, since they belong to nobody on the list afterwards.

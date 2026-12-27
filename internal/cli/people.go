@@ -55,7 +55,7 @@ once, so it needs the board's remote; two people writing at once both arrive.`,
 			return printPeople(cmd, l, active)
 		},
 	}
-	cmd.AddCommand(newPeopleAliasCmd(), newPeopleRenameCmd(), newPeopleTrustCmd())
+	cmd.AddCommand(newPeopleAliasCmd(), newPeopleUnaliasCmd(), newPeopleRenameCmd(), newPeopleTrustCmd())
 	return cmd
 }
 
@@ -101,6 +101,82 @@ keys count for others again once they confirm them.`,
 			return nil
 		},
 	}
+}
+
+func newPeopleUnaliasCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "unalias <name> <other-name>...",
+		Short: "Take names off a person again, such as one mistyped in 'alias'",
+		Long: `Takes each <other-name> off the person <name> means; nothing else on their line
+changes. <name> may be their jaira name or any name they have.
+
+Tickets are not rewritten: one that carries the name as assignee or creator is
+nobody's on the list afterwards, and the answer says how many there are.
+
+Either all the names go or none. The jaira name itself is refused with exit 3
+('jaira people rename' changes it), a name the person does not have with exit 5,
+and the id or message key of a computer with exit 2.`,
+		Args: cobra.MinimumNArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			var person string
+			var gone []string
+			l, _, err := updatePeople(func(l *people.List) (bool, error) {
+				person = l.Canonical(args[0])
+				var err error
+				gone, err = l.Unalias(args[0], args[1:]...)
+				return len(gone) > 0, err
+			})
+			if err != nil {
+				return err
+			}
+			// The names are gone by now, so a count that fails is told and is
+			// no failure of the command.
+			carried, countErr := ticketsUnder(l, gone)
+			if countErr != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: not every ticket could be checked for these names: %v\n", countErr)
+			}
+			w := cmd.OutOrStdout()
+			if g.jsonOut {
+				return emit(w, map[string]any{"person": l.Find(person), "removed": gone, "tickets": carried, "changed": true})
+			}
+			fmt.Fprintf(w, "%s no longer goes by %s, on %s.\n", person, strings.Join(gone, ", "), gitref.PeopleRef)
+			for _, a := range gone {
+				if n := carried[a]; n > 0 {
+					fmt.Fprintf(w, "Tickets that still carry %s as assignee or creator: %d. They belong to nobody on the list now.\n", a, n)
+				}
+			}
+			return nil
+		},
+	}
+}
+
+// ticketsUnder counts, for each name, the tickets of the board that carry it as
+// assignee or creator. A name that still means somebody on the list counts none:
+// their tickets are not nobody's.
+func ticketsUnder(l *people.List, names []string) (map[string]int, error) {
+	s, err := openStore()
+	if err != nil {
+		return nil, err
+	}
+	tickets, err := s.List()
+	var partial *ticket.PartialError
+	if err != nil && !errors.As(err, &partial) {
+		return nil, err
+	}
+	n := map[string]int{}
+	for _, name := range names {
+		n[name] = 0
+		if l.Find(name) != nil {
+			continue
+		}
+		for _, t := range tickets {
+			if l.Same(t.Assignee, name) || l.Same(t.Creator, name) {
+				n[name]++
+			}
+		}
+	}
+	// Tickets that cannot be read may carry the name too, so err stays.
+	return n, err
 }
 
 func newPeopleTrustCmd() *cobra.Command {
@@ -260,6 +336,10 @@ func updatePeople(change func(*people.List) (bool, error)) (*people.List, bool, 
 		return nil, false, fail(ExitValidation, "name_taken", "%v — 'jaira people' lists who has which name", err)
 	case errors.Is(err, people.ErrUnknown):
 		return nil, false, fail(ExitNotFound, "no_such_person", "%v — 'jaira people' lists them", err)
+	case errors.Is(err, people.ErrJairaName):
+		return nil, false, fail(ExitValidation, "jaira_name", "%v — 'jaira people rename' changes it", err)
+	case errors.Is(err, people.ErrNotTheirs):
+		return nil, false, fail(ExitNotFound, "no_such_alias", "%v — 'jaira people' lists who has which name", err)
 	case errors.Is(err, gitref.ErrNoRepo), errors.Is(err, gitref.ErrNoGitRepo):
 		return nil, false, fail(ExitValidation, "no_refs", "%v — the people list lives on a git ref and needs the board's remote; 'jaira share' sets one up", err)
 	case errors.Is(err, gitref.ErrOffline):

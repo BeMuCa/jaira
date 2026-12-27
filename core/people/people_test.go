@@ -98,6 +98,47 @@ func TestAlias(t *testing.T) {
 	}
 }
 
+// Unalias takes the named aliases only, and with one name it refuses, none.
+func TestUnalias(t *testing.T) {
+	const line = "Ada: a1, a2, typo, id=u1, jaira-key-v1.k, jaira-ok-v1.s\nberk: BeMuCa\n"
+	for _, c := range []struct {
+		name string
+		take []string
+		want string // the line afterwards; "" for a refusal
+		err  error
+	}{
+		{"Ada", []string{"typo"}, "Ada: a1, a2, id=u1, jaira-key-v1.k, jaira-ok-v1.s", nil},
+		{"a1", []string{" TYPO ", "a2", "typo"}, "Ada: a1, id=u1, jaira-key-v1.k, jaira-ok-v1.s", nil},
+		{"typo", []string{"typo", "a1", "a2"}, "Ada: id=u1, jaira-key-v1.k, jaira-ok-v1.s", nil},
+		{"berk", []string{"bemuca"}, "berk:", nil},
+		{"Ada", []string{"typo", "ada"}, "", ErrJairaName},
+		{"Ada", []string{"typo", "zed"}, "", ErrNotTheirs},
+		{"Ada", []string{"typo", "BeMuCa"}, "", ErrNotTheirs},
+		{"Ada", []string{"typo", " "}, "", ErrNotTheirs},
+		{"Ada", []string{"typo", "jaira-key-v1.k"}, "", ErrBadName},
+		{"Ada", []string{"typo", "jaira-ok-v1.s"}, "", ErrBadName},
+		{"Ada", []string{"typo", "id=u1"}, "", ErrBadName},
+		{"zed", []string{"typo"}, "", ErrUnknown},
+	} {
+		l := Parse([]byte(line))
+		before := string(l.Bytes())
+		gone, err := l.Unalias(c.name, c.take...)
+		after := string(l.Bytes())
+		if !errors.Is(err, c.err) {
+			t.Errorf("%s %q: err = %v, want %v", c.name, c.take, err, c.err)
+		}
+		if c.err != nil {
+			if after != before || gone != nil {
+				t.Errorf("%s %q was refused and changed the list:\n%s", c.name, c.take, after)
+			}
+			continue
+		}
+		if !strings.Contains(after, "\n"+c.want+"\n") || len(gone) == 0 {
+			t.Errorf("%s %q: took %q, left\n%s\nwant the line %q", c.name, c.take, gone, after, c.want)
+		}
+	}
+}
+
 func TestRenameKeepsTheOldNameAsAnAlias(t *testing.T) {
 	l := Parse([]byte("BeMuCa: berk@example.test\nalex: AlSa\n"))
 	if err := l.Rename("berk@example.test", "berkc"); err != nil {
