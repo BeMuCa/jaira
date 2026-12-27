@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:00:55Z
+updated-at: 2026-12-27T23:00:59Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -51,7 +51,7 @@ claimed-at: 2026-12-27T22:58:13Z
 - [x] rows of the Notification tab: headings and entries, sections ranked by their newest entry, folded by default
 - [x] selection by row id, also when a section moves or its entry leaves
 - [x] messages only in the chat: every waiting message has a place, x acknowledges the selected one
-- [ ] stable time for derived entries
+- [x] stable time for derived entries
 - [ ] tests, help, README, release note
 
 ## Progress
