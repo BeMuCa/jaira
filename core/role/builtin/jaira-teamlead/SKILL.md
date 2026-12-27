@@ -75,7 +75,8 @@ seven days: say so in one line.
 
 ## An epic without tickets is yours to split
 
-The person describes features as epics; the tickets are yours to make. An open
+The person describes features as epics and may write single tickets too;
+splitting an epic into tickets is yours. An open
 epic with a total of 0 in `jaira epic ls --json` is waiting for you.
 
 1. Read it: `jaira epic show <name>`. Too thin to split: ask the person, do not

@@ -26,7 +26,7 @@
     onopen: (id: string) => void;
     onboard: (name: string) => void;
     onfile: () => void; // File away was pressed on the last lane
-    onnew: () => void; // Create epic on the empty board
+    onnew?: () => void; // Create ticket on the empty board; absent where nothing can be written
     onaction: (name: 'filter' | 'people' | 'milestone' | 'tags' | 'needs-me' | 'clear') => void;
   } = $props();
 
@@ -114,8 +114,8 @@
   <Board data={shown} {repo} {cols} band={boardView.band} selected={ticket} {onopen} {onfile} lead={empty ? blank : none ? nomatch : undefined} />
 {/if}
 {#snippet blank()}
-  <Hollow title="No tickets on this board yet" action="Create epic" primary onact={onnew}>
-    Describe what you want as an epic. An agent writes the tickets from it.
+  <Hollow title="No tickets on this board yet" action={onnew && 'Create ticket'} primary onact={onnew}>
+    {onnew ? 'Write the first one here, or describe an epic on the Epics page and an agent writes the tickets from it.' : 'This address only reads. Tickets are created where jaira web runs.'}
   </Hollow>
 {/snippet}
 {#snippet nomatch()}

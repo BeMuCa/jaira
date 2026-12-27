@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/link"
@@ -131,11 +132,40 @@ func (w *webSource) CreateMilestone(in web.MilestoneInput) (string, error) {
 	if err != nil {
 		return "", msErr(err)
 	}
+	if err := w.onRoadmap(in.After); err != nil {
+		return "", err
+	}
 	ms, err := milestone.CreatePlaced(w.root, w.s, w.late, name, in.Goal, in.After)
 	if ms == nil {
 		return "", msErr(err)
 	}
 	return ms.ID, w.msDone(err)
+}
+
+// onRoadmap refuses a predecessor that was taken off the roadmap meanwhile: the
+// arrow would not be drawn, and the new milestone would stand in a swimlane
+// nobody chose. A name nobody carries is CreatePlaced's to refuse.
+// shortcut: read before CreatePlaced's lock, so a 'jaira milestone set
+// --no-roadmap' of another process can slip between; move into the lock if that
+// ever bites.
+func (w *webSource) onRoadmap(after []string) error {
+	if len(after) == 0 {
+		return nil
+	}
+	all, err := milestone.LoadAll(w.root)
+	if err != nil {
+		return err
+	}
+	ids, err := milestone.ResolveRefs(all, "", after)
+	if err != nil {
+		return msErr(err)
+	}
+	for _, m := range all {
+		if !m.Placed && slices.Contains(ids, m.ID) {
+			return fmt.Errorf("%s is no longer on the roadmap: %w", m.Name, web.ErrConflict)
+		}
+	}
+	return nil
 }
 
 func (w *webSource) EditMilestone(id string, in web.MilestoneInput) error {

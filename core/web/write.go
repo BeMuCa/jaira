@@ -14,7 +14,8 @@ import (
 )
 
 // TicketInput is a new ticket: the fields 'jaira create' takes that a form
-// has. Only Title is required; the lane is the board's first and the board is
+// has. A follow-up needs only Title; any other ticket needs Goal, Context,
+// DoD and Assignee too. The lane is the board's first and the board is
 // today's when they are empty.
 type TicketInput struct {
 	Title    string   `json:"title"`
@@ -27,6 +28,25 @@ type TicketInput struct {
 	Tags     []string `json:"tags"`
 	// Follows is the ticket this one follows on from, a handle or an id.
 	Follows string `json:"follows"`
+}
+
+// complete drops the blank definition of done lines of a new ticket and
+// names every field of it that is blank.
+func complete(in *TicketInput) error {
+	in.DoD = slices.DeleteFunc(in.DoD, func(l string) bool { return strings.TrimSpace(l) == "" })
+	var missing []string
+	for _, f := range []struct{ name, v string }{
+		{"title", in.Title}, {"goal", in.Goal}, {"context", in.Context},
+		{"dod", strings.Join(in.DoD, "")}, {"assignee", in.Assignee},
+	} {
+		if strings.TrimSpace(f.v) == "" {
+			missing = append(missing, f.name)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("a new ticket needs %s: %w", strings.Join(missing, ", "), ErrInvalid)
+	}
+	return nil
 }
 
 // TicketPatch sets fields of a ticket: a nil one stays as it is. id, status
@@ -326,10 +346,13 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 		if err := need(w, r, &in, `{"title": ..., "goal": ..., "context": ..., "dod": [...], "tags": [...], "assignee": ..., "board": ..., "lane": ..., "follows": ...}`); err != nil {
 			return "", MoveNotes{}, err
 		}
-		// A person creates epics on this board; only a follow-up of a ticket is
-		// theirs to add. This also stops a page still open from before.
+		// A follow-up may be filled in later. A ticket of its own has to be able
+		// to leave the backlog as it is. The request is checked, not the ticket,
+		// so no board template fills a gap.
 		if strings.TrimSpace(in.Follows) == "" {
-			return "", MoveNotes{}, fmt.Errorf("the web board creates epics, not tickets; a new ticket here must follow another one (follows): %w", ErrInvalid)
+			if err := complete(&in); err != nil {
+				return "", MoveNotes{}, err
+			}
 		}
 		id, wrote, err := hd.Writer.CreateTicket(in)
 		return id, MoveNotes{Wrote: wrote}, err

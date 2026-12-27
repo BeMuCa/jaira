@@ -1,0 +1,3 @@
+- ! In 'jaira web' the button at the top right now makes what the page shows: "Create ticket" on the Board, "Create epic" on the Epics page (open that page first to create an epic) and "Create milestone" on the Roadmap; n, ? and Ctrl K offer the same, and other pages offer nothing.
+- Fill in title, goal, context, at least one "Done when" line and an assignee to create a ticket in 'jaira web'; POST /api/repos/{repo}/tickets without follows now takes a ticket that has all five and answers 400 naming the missing ones.
+- Pick the milestone a new one comes after under "Place" when you create it from the header of the Roadmap; a milestone taken off the roadmap meanwhile is refused.

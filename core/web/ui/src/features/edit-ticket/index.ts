@@ -6,7 +6,7 @@ export { default as Decide } from './ui/Decide.svelte';
 export { default as Ask } from './ui/Ask.svelte';
 export { default as FollowUp, raiseFollowUp } from './ui/FollowUp.svelte';
 export { default as Unsaved } from './ui/Unsaved.svelte';
-export { send } from './api/write';
+export { send, createTicket } from './api/write';
 export { keyOf, itemsOf, shownInRow, type Draft, type FieldName, type Section } from './model/drafts';
 export { asks, readOnly, signsOff, takes } from './model/places';
 export { accept, closing } from './model/actions.svelte';

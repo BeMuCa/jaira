@@ -81,6 +81,7 @@ export interface BoardData {
   board: string;
   boards: string[];
   lanes: BoardLane[];
+  me: string; // who writes from this page
   tickets: Record<string, BoardTicket[]>;
   tags: Record<string, number>;
   milestones: BoardMilestone[];

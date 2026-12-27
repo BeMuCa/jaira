@@ -1,0 +1,120 @@
+---
+id: 01MATKVYTH23RSCH5EXJRNHVRK
+title: "Web board: each page's create button makes what the page shows: a ticket, an epic or a milestone"
+status: critique
+ready: true
+creator: Kinan
+assignee: Kinan
+goal: "The button at the top right always creates the thing the page is about, and a person can create a ticket on the board page again."
+context: |-
+  The button at the top right of jaira web says "Create epic" on every page. On the board page it does not make what the page shows, and the Roadmap page has no such button for a milestone, only the [+] in the map.
+  Asked for by Kinan on 2026-12-27.
+  This replaces part of PKKCQJ (2026-12-23), where Kinan decided that a person creates epics only. Kinan was shown that decision and chose to allow both: a person can create tickets, and the teamlead still splits epics into tickets.
+  PKKCQJ deleted features/create-ticket (commit ae982aa68), and since then POST /api/repos/{repo}/tickets answers 400 when follows is blank. The old form is in git history.
+  Decided by Kinan the same day: the ticket form requires everything a ticket needs to leave the backlog, and pages with nothing of their own to create (Waiting, Logbook, Settings) show no button.
+  Places that say "Create epic" today: widgets/header/ui/Header.svelte, app/App.svelte (dialog, key n, command list), pages/board/ui/BoardPage.svelte (empty board), shared/lib/keys.ts, the design spec.
+definition-of-done: "The header button reads 'Create ticket' on the board page, 'Create epic' on the Epics page and 'Create milestone' on the Roadmap page, and opens that form"
+tags:
+  - web
+blocked-by: []
+related: []
+follows: 01MAFZQTMD13789QP1Z3PKKCQJ
+commits: []
+created-at: 2026-12-27T02:04:27Z
+updated-at: 2026-12-27T05:22:55.001Z
+updated-by: Kinan
+claimed-by: DZQ75T-1887677
+claimed-at: 2026-12-27T02:08:59Z
+outcome-what: "The header button, n, Ctrl K, the key list and the empty board make what the page shows: a ticket (new dialog, all fields a ticket needs to leave the backlog), an epic (from the Epics page) or a milestone (with a Place choice). POST tickets without follows accepts a complete ticket and names what is missing."
+outcome-why: "The one button said 'Create epic' on every page, and since PKKCQJ a person could not write a ticket on the page. Kinan chose to allow both."
+outcome-resolves: "One table per view (app/model/create.ts) drives every entry point; the server checks the request before any template; 16 of 17 definition-of-done items are proven by tests. Open: the check on a real phone. Checked: concurrency (double press, repository switched under the dialog, predecessor taken off the roadmap meanwhile), error paths (refused, lost, 5xx, epic step failed), unusual input (blank, NUL, CRLF, umlauts, templates), permissions (--allow-host 403 and no controls)."
+---
+
+# Web board: each page's create button makes what the page shows: a ticket, an epic or a milestone
+
+## Definition of Done
+
+- [x] The header button reads 'Create ticket' on the board page, 'Create epic' on the Epics page and 'Create milestone' on the Roadmap page, and opens that form
+  proof: app/model/create.ts CREATES, create.test.ts; e2e 'each page offers what it shows...'
+- [x] Waiting, Logbook and Settings show no create button, and the key n does nothing there
+  proof: no entry in CREATES for logbook/settings/notes; /waiting is its own page without the header; e2e 'each page offers...'
+- [x] The key n, the key list and the command list offer the same thing as the button of the page; n on a selected [+] of the Roadmap still makes a milestone at that place
+  proof: App.svelte create() behind button, n, command list; KeyMap create prop; e2e 'each page offers...' and 'with a placed milestone open, c after a [+]...'
+- [x] The ticket form requires title, goal, context, at least one definition of done item and an assignee, who is preset to the person; tags and epic are optional. Create stays off, and says what is missing, until all are filled in
+  proof: features/create-ticket/model/ticket.test.ts; e2e 'a ticket made on the board needs every field...'
+- [x] The new ticket lands in the backlog of the board that is shown, appears without a reload even when a filter would hide it, and can leave the backlog without further edits
+  proof: columns.test.ts 'the ticket just created is shown...'; same e2e moves it to todo
+- [x] The server accepts a ticket without follows only when those required fields are filled in, and answers 400 naming the missing ones otherwise; follow-ups work as before
+  proof: core/web/write.go complete(); TestWebCreateWithoutFollowsNeedsAllFields
+- [x] A milestone created from the header button can be given its place on the roadmap in the form, and the [+] works as before
+  proof: RoadmapPage create()/MilestoneForm Place; e2e 'a milestone from the header goes where the form says...'
+- [x] A refused or failed create keeps the typed text, and pressing Create twice makes one ticket
+  proof: e2e 'a refused or lost create keeps the text, and two presses make one ticket'
+- [x] The empty board offers 'Create ticket'
+  proof: BoardPage.svelte empty board; e2e 'loading, a failed first read, no match, an empty board...'
+- [x] Go tests and e2e tests cover it, also at 390px; release note, design spec and the unreleased notes that say a person creates epics only are corrected; dist rebuilt
+  proof: npm test 525/525; npm run e2e 267/267; go test core/web core/shipped core/milestone core/release internal/wintrap internal/cli ok; core/role only the two SSHAlias tests that fail on master; release notes and design spec corrected; dist rebuilt
+- [x] Release notes, a page with nothing of its own to create, shows no create button either, and n does nothing there; a page added later gets one by one entry in one table, and none without it
+  proof: app/model/create.test.ts maps every view in VIEWS, notes to nothing
+- [x] Where nothing can be written the button does not pretend: broken repository, or board not loaded yet: shown but off, n and the command list offer nothing; page opened through --allow-host: no button, no n, no command, no 'Create ticket' on the empty board. The server still answers 403 there
+  proof: App.svelte off/readOnly; e2e '...broken repository each have their screen', 'through --allow-host nothing offers to create'; TestAllowHostReadsAndNeverWrites 'create a ticket' 403
+- [x] Ticket input, checked in Go and in the form: only spaces or blank lines count as missing, blank definition of done lines are dropped, NUL is refused with 400, quotes, umlauts, CRLF and several lines of context arrive unchanged; a board template neither fills in a missing field nor moves the ticket to another board
+  proof: TestWebCreateWithoutFollowsNeedsAllFields, TestWebCreateIgnoresWhatATemplateNames, ticket.test.ts
+- [x] Half failures: a create whose answer is lost says the ticket may already exist and to look on the board first; a ticket made but not put into its epic is reported as made, with the reason, and that dialog offers no second Create
+  proof: e2e 'a refused or lost create...', 'a ticket not put into its epic is reported as made, with no second Create'
+- [x] The dialog writes to the repository and board it was opened on, also when the page behind it changes; a predecessor milestone taken away meanwhile is refused by the server, never silently turned into a swimlane of its own
+  proof: e2e 'the ticket dialog writes to the repository it was opened on'; TestWebRoadmapCreateAfterAnUnplacedMilestoneIsRefused
+- [x] acceptance rule: telling the person to look before pressing Create again is better than making a second ticket
+  proof: CreateTicketDialog.svelte: no answer, broken-off success and 5xx say the ticket may already exist; e2e 'a refused or lost create...'
+- [ ] seen by a person: on a real phone-sized screen the ticket form can be filled in and sent with the on-screen keyboard open
+
+## Options
+
+- [ ] brainstorm
+- [x] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] Start: merge feat/web-board into this branch once RN34DW is in it (then CW2X0F.md and ZRAAR3.md are already right: do not touch them here). Not in yet: start anyway, the overlap is named in the merge-order note
+- [x] core/web/write.go, POST tickets: with a blank follows, collect which of title, goal, context, dod (at least one non-blank line), assignee are blank and answer 400 'a new ticket needs goal, context'; drop blank dod lines. With follows nothing changes. Go tests: turn TestWebCreateNeedsATicketToFollow (internal/cli/web_write_test.go) into a table over each missing field, spaces only and NUL; one full create lands in the default lane, is ready and moves on to todo; one on a second board; one with a .jaira/template.md that names an assignee and a board; one POST through --allow-host is 403
+- [x] core/web/hub.go Board gets 'me' (w.s.Actor), filled in internal/cli/web_board.go; BoardData in entities/board/model/types.ts too. It is the preset assignee. Go test in web_hub_test.go
+- [x] app/model/create.ts: the one table view -> what is created (board: ticket, epics: epic, roadmap: milestone; no entry = no button) and its label. Unit test over all VIEWS. shared/lib/host.ts: is this page opened through --allow-host (the test RN34DW has as 'remote' in Overview.svelte; use the shared one there too after the merge)
+- [x] Header.svelte: props create (label, '' = no button) and off, instead of the fixed 'Create epic' and broken for the button. App.svelte: one function create() behind button, n, command list and empty board; it opens the ticket or epic dialog, or calls the exported create() of RoadmapPage through bind:this. KeyMap.svelte takes the label and shows the n row with it, or leaves the row out; keys.ts keeps the row with a neutral text
+- [x] shared/ui/CreateDialog.svelte: the frame out of CreateEpicDialog (showModal, stays open while busy, focus taken back, error line, Cancel and Create, what is missing). CreateEpicDialog uses it and behaves as before: its e2e tests are the check
+- [x] features/create-ticket (new, small): CreateTicketDialog on that frame. Title, goal, context, 'Done when (one per line)', assignee as a text field with a datalist of rows(data, 'user') preset to me, tags as tick boxes of the board's tags, epic as a select of the open epics (left out when there are none; a failed read says so and does not block). Sends board as the name shown ('default' too, so a template cannot choose another). A pure model/ticket.ts for body and missing, with tests. The deleted draft.ts, TitleBox and DraftForm do not come back
+- [x] After Create: POST tickets, then assignToEpic when an epic is chosen; on success refresh and open the ticket in the panel. The epic step failed: the dialog stays, without the form, and says '<handle> is created, but not put into <epic>: <reason>. Set the epic in the ticket.', with Open ticket. Lost answer: the wording of CreateEpicDialog, for the board
+- [x] entities/board/model/columns.ts: Shown gets back one id (made) that is shown whatever filter and needs-me say; App keeps {id, repo, q, me} and passes it only while filter and needs-me are as they were at the create. Unit test
+- [x] Milestone from the header: RoadmapPage exports create(), which opens MilestoneForm with a Place select: 'A swimlane of its own' (default) and 'After <label>' for every placed milestone, the list as it was when the form opened. The [+] keeps its fixed place. submit() sends the chosen after, else plus.after; server unchanged. Heading 'Create milestone'. The page's own n at a [+] stays
+- [x] BoardPage.svelte empty board: 'Create ticket' and a text to match; Hollow's action becomes optional for the read-only address
+- [x] e2e in move.e2e.ts, beside 'n and the header open Create epic' and not at the end of the file: button, n, key list and command per page, none on Logbook, Settings and Release notes; ticket created under a filter and with an epic; refused, lost answer, double press, epic step failed; back button to another repository meanwhile; milestone after a chosen one and as a swimlane, [+] as before; broken repository; all three forms at 390px. The existing epic tests open their dialog from the Epics page first
+- [x] Words: new core/release/notes/RNHVRK.md; correct 6F39PB.md line 1 (any page), ZQGNKV.md line 1 (create epic), PKKCQJ.md line 1 (epics, not tickets); README.md line 70; internal/cli/web.go line 72; docs/COMMANDS.md line 58; design spec: POST tickets row, Search, Header, Page states, Create epic, Roadmap view, the n row, and a new Create ticket entry; jaira-teamlead/SKILL.md line 78: a person may write tickets too, splitting an epic stays the teamlead's, with its new hash in core/shipped/shipped.sha256 (scripts/shipped-history.sh)
+- [ ] npm run build and commit core/web/ui/dist; npm test, npm run e2e; Go tests of core/web, core/role, core/shipped, internal/cli and ./internal/wintrap (docker, see the env note)
+
+## Progress
+- **2026-12-27 02:04 · Kinan** — env: no Go on this machine. Run Go in docker: docker run --rm -u $(id -u):$(id -g) -v ~:/home/rukawa -e HOME=/home/rukawa/.cache/jaira-go-home -e GOFLAGS=-buildvcs=false -w <this worktree> golang:1.27 go test <packages>. Node and npm are local; the page is core/web/ui, its built dist is committed. Start a full e2e or multi-package Go run as: flock ~/.cache/jaira-heavy.lock <command>. TestReapLooksUpAnSSHAlias and TestReapTellsGlabTheProjectBehindAnSSHAlias also fail on clean master.
+- **2026-12-27 02:08 · Kinan** — pre-process, the approach: one small table says per page what its button creates; ticket and epic share one dialog frame; the milestone keeps the Roadmap's own dialog.
+- The form deleted in ae982aa68 (601 lines of draft.ts) wrote the ticket at the first line typed and then merged every later edit. Not needed: this form sends once, when all is filled in.
+- A nearer model is master's features/write-ticket/ui/NewTicketForm.svelte (git show f632334c1:<path>): fields, item list, tags. Its look (tailwind, Face ID, localStorage) does not fit this page.
+- Of what PKKCQJ removed on the server only the refusal changes. CreateTicket in internal/cli/web_write.go is still complete.
+- The milestone form is not moved onto the shared frame: Esc while it is sending closes it and reports the refusal on the page, and e2e tests pin that.
+- **2026-12-27 02:08 · Kinan** — pre-process, decisions a reader may question:
+- Default place of a milestone from the header: a swimlane of its own, like the far [+]. Not 'after the selected one': the page always selects a box by itself, so the person would get an arrow nobody asked for. More than one predecessor: Edit, as today.
+- Epic in the same create: two requests from the page. A failed second one leaves a good ticket, so the dialog says so and has no Create any more.
+- --allow-host: no button at all. The server answers 403 to every such write, and nobody should type five fields on a phone to learn that. A broken repository keeps the disabled button of today.
+- The button today is on but does nothing while no repository is loaded; it goes off then.
+- The new ticket opens in the panel, as a follow-up does: warnings of an unsent write are shown there, and at 390px its lane may be off screen.
+- A ticket made here is a file in the served checkout and on its ref (jaira create leaves only the ref). So it can be moved from the page at once. That is how follow-ups work today and stays.
+- Left out: keeping a half-typed form over Esc or a reload, new tag names in the form (the panel adds them), pasted '- [ ]' marks being stripped.
+- **2026-12-27 02:08 · Kinan** — pre-process, merge order: this ticket last, after RN34DW, 6WAKAA (built on RN34DW) and WJQ065. Compared with their worktrees at 2026-12-27:
+- core/web/ui/dist/**: conflicts with all three. Never merge it by hand, run npm run build.
+- docs/COMMANDS.md line 58: RN34DW changes the same one-line table row. Real conflict, keep both changes.
+- docs/superpowers/specs/2026-12-19-web-board-design.md: the POST tickets row (111) stands directly above the PATCH row (112) that RN34DW and 6WAKAA change. Real conflict, keep both.
+- core/web/ui/e2e/move.e2e.ts: RN34DW and 6WAKAA add at the end, so nothing of ours goes there. WJQ065 adds at 1889 and in the Epics tests, right beside ours: may conflict.
+- No overlap expected: App.svelte (RN34DW, one line in TicketPanel), core/web/write.go (6WAKAA, the input types), README.md, internal/cli/web.go, web_write_test.go.
+- CW2X0F.md and ZRAAR3.md: RN34DW already removes the untrue 'New ticket' lines. Not touched here.
+- **2026-12-27 02:11 · Kinan** — in-progress: RN34DW not in feat/web-board at start; started without merge (no shared host test to reuse in Overview.svelte; shared/lib/host.ts added, RN34DW's local 'remote' stays until whoever merges second swaps it).
+- **2026-12-27 02:55 · Kinan** — Left the plan twice. (1) 'server unchanged' for milestones was wrong: core accepts a predecessor that exists but was taken off the roadmap, and then draws the new milestone as its own swimlane, against DoD 15. So web CreateMilestone refuses it (409), internal/cli/web_roadmap.go onRoadmap; CLI unchanged; read before CreatePlaced's lock (shortcut comment). (2) Ticket dialog also treats a 5xx answer as 'may already exist': the server can fail after writing.
+- **2026-12-27 02:55 · Kinan** — Not covered: a clicked [+] on an --allow-host page still opens its dialog (server 403, as before; only n is gone there). The [+] 'Connect an existing one' can still connect after a predecessor taken away meanwhile. Vite now warns the one chunk is just over 500 kB (500.26); not silenced. Throwaway-board browser check at 1280 and 390 done. shared/lib/host.ts duplicates RN34DW's 'remote' regex in Overview.svelte: whoever merges second uses the shared one.
+- **2026-12-27 04:46 · Kinan** — Dead end: 'each page offers' e2e failed only in the full run. Playwright's getByRole says 'detached' once a dialog is closed, before its close event; the Key map's late close shut the Ctrl K dialog opened next. Test now waits for the element. Also: the Create command moved to the end group of Ctrl K, because it arrives with the board and as first row took the preselection ('Ctrl K opened before the board has loaded' failed). 'm with the panel open' failed once in the first full run (click intercepted), passed alone and in the next full run.

@@ -58,8 +58,8 @@ const errors: string[] = [];
 const hosts = new Set<string>();
 
 // 'jaira web' on the board, and the address it prints.
-async function serve(port = 0): Promise<[ChildProcess, string]> {
-  const child = spawn(bin, ['web', '--port', String(port), '--no-open'], { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
+async function serve(port = 0, ...more: string[]): Promise<[ChildProcess, string]> {
+  const child = spawn(bin, ['web', '--port', String(port), '--no-open', ...more], { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
   return [child, await new Promise<string>((done, fail) => {
     const read = (chunk: Buffer) => {
       const m = /http:\/\/127\.0\.0\.1:\d+\//.exec(String(chunk));
@@ -1901,6 +1901,8 @@ async function dragTitle(row: Locator, to: Locator) {
 test('n and the header open Create epic, and nothing typed is lost', async (t) => {
   assert.equal(await page.getByRole('button', { name: /New ticket|New epic/ }).count(), 0);
   // No remote yet: the dialog says so and keeps the text.
+  await page.getByRole('button', { name: 'Epics' }).click();
+  await headerCreate().waitFor();
   await page.keyboard.press('n');
   await nameBox().fill('No Remote');
   assert.equal(await send().isDisabled(), true);
@@ -1911,6 +1913,8 @@ test('n and the header open Create epic, and nothing typed is lost', async (t) =
   await create().getByRole('button', { name: 'Cancel' }).click();
 
   await withRemote(t);
+  await page.getByRole('button', { name: 'Epics' }).click();
+  await headerCreate().waitFor();
   await page.keyboard.press('n');
   await nameBox().fill('Pay  Later');
   await create().getByText('Short name: pay-later').waitFor();
@@ -1948,7 +1952,6 @@ test('n and the header open Create epic, and nothing typed is lost', async (t) =
   await create().waitFor({ state: 'detached' });
 
   // While the write runs it is sent once and the dialog stays.
-  await page.getByRole('button', { name: 'Roadmap' }).click();
   await headerCreate().click();
   // A name with letters outside Latin asks for the short name.
   await nameBox().fill('Оплата');
@@ -1975,8 +1978,243 @@ test('n and the header open Create epic, and nothing typed is lost', async (t) =
   assert.equal(await page.locator('#set-days').count(), 0);
   assert.equal(posts, 1);
   release();
-  await sheet('oplata').waitFor(); // from the roadmap to the Epics view
+  await sheet('oplata').waitFor();
   assert.equal(await create().count(), 0);
+});
+
+// The create button of each page, and the ticket form.
+const anyCreate = () => page.locator('header').getByRole('button', { name: /^Create/ });
+const newTicket = () => page.getByRole('dialog', { name: 'Create ticket' });
+const ticketButton = () => newTicket().getByRole('button', { name: 'Create ticket' });
+const field = (name: RegExp) => newTicket().getByRole('textbox', { name });
+const FIELDS: [RegExp, string][] = [[/^Title/, 't'], [/^Goal/, 'g'], [/^Context/, 'c'], [/^Done when/, 'd']];
+async function fillTicket(title: string) {
+  await page.locator('header').getByRole('button', { name: 'Create ticket' }).click();
+  for (const [name, text] of FIELDS) await field(name).fill(name.source === '^Title' ? title : text);
+}
+const idOf = (title: string) => {
+  const found = (JSON.parse(jaira('list', '--json')).tickets as { id: string; title: string }[]).filter((t) => t.title === title);
+  assert.equal(found.length, 1, `tickets named ${title}`);
+  return found[0]!.id;
+};
+const TICKETS = /\/repos\/[^/]+\/tickets$/;
+
+test('each page offers what it shows by button, n, key list and command, or nothing', async (t) => {
+  await home();
+  const search = page.getByRole('dialog', { name: 'Search' });
+  const keys = page.getByRole('dialog', { name: 'Key map' });
+  // A closed dialog leaves the accessibility tree before its close event runs,
+  // and that event would shut the dialog opened next: wait for the element.
+  const gone = () => until(async () => (await page.locator('dialog[aria-label]').count()) === 0, 'a dialog is still there');
+  for (const [view, label] of [['board', 'Create ticket'], ['epics', 'Create epic'], ['roadmap', 'Create milestone'], ['logbook', ''], ['settings', ''], ['notes', '']] as const) {
+    await openStart(view);
+    await until(async () => (await anyCreate().count()) === (label ? 1 : 0), `${view}: wrong button`);
+    if (label) await until(() => anyCreate().isEnabled(), `${view}: the button stays off`);
+    assert.deepEqual(await anyCreate().allInnerTexts(), label ? [label] : [], view);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('?');
+    assert.deepEqual(await keys.locator('dd').filter({ hasText: /^create / }).allInnerTexts(), label ? [label.toLowerCase()] : [], view);
+    await page.keyboard.press('Escape');
+    await gone();
+    await page.keyboard.press('Control+k');
+    await search.getByRole('option', { name: /Show the keys/ }).waitFor();
+    const offered = await search.getByRole('option', { name: /^Create/ }).allInnerTexts();
+    assert.deepEqual(offered.map((x) => x.split('\n')[0]!.trim()), label ? [label] : [], view);
+    await page.keyboard.press('Escape');
+    await gone();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('n');
+    if (label) {
+      // The roadmap's own dialog has no name; its heading says what it makes.
+      await page.locator('dialog[open]').getByRole('heading', { name: label }).waitFor();
+      await page.keyboard.press('Escape');
+    } else await page.waitForTimeout(300);
+    await until(async () => (await page.locator('dialog[open]').count()) === 0, `${view}: a dialog is left open`);
+  }
+});
+
+test('a ticket made on the board needs every field, shows under a filter and can leave the backlog', async (t) => {
+  const tagged = ticket('has a tag');
+  jaira('tag', tagged, 'newtag');
+  const at = await withRemote(t);
+  jaira('epic', 'create', 'into-me', '--description', 'd');
+  await page.goto(`${at}?repo=${new URL(page.url()).hash.split('/')[1]}#/${new URL(page.url()).hash.split('/')[1]}/board?q=nothing-matches-this`);
+  await page.getByRole('heading', { name: 'No ticket matches' }).waitFor();
+  await page.locator('header').getByRole('button', { name: 'Create ticket' }).click();
+  await newTicket().getByText("Still missing: title, goal, context, a 'Done when' line.").waitFor();
+  assert.equal(await newTicket().getByRole('combobox', { name: 'Assignee' }).inputValue(), 'e2e');
+  await field(/^Title/).fill('made here');
+  await field(/^Goal/).fill('   ');
+  await field(/^Context/).fill('Grüße "quoted"\nsecond line');
+  await field(/^Done when/).fill('\n  \n');
+  await newTicket().getByText("Still missing: goal, a 'Done when' line.").waitFor();
+  assert.ok(await ticketButton().isDisabled());
+  await field(/^Goal/).fill('a goal');
+  await field(/^Done when/).fill('one\n\ntwo');
+  await newTicket().getByRole('checkbox', { name: 'newtag' }).check();
+  await newTicket().getByRole('combobox', { name: 'Epic' }).selectOption('into-me');
+  await ticketButton().click();
+  await newTicket().waitFor({ state: 'detached' });
+  await panel().getByRole('article').waitFor();
+  const id = idOf('made here');
+  await inLane(id, 'backlog');
+  const made = show(id);
+  assert.deepEqual([made.assignee, made.context, made.tags, made.ready], ['e2e', 'Grüße "quoted"\nsecond line', ['newtag'], true]);
+  assert.ok(members('into-me').includes(made.handle));
+  jaira('move', id, '--to', 'todo');
+  await inLane(id, 'todo');
+  await filterBox().fill('still-nothing');
+  await card(id).waitFor({ state: 'detached' });
+});
+
+test('a refused or lost create keeps the text, and two presses make one ticket', async () => {
+  await home();
+  await fillTicket('pressed twice');
+  await page.route(TICKETS, (r) => r.fulfill({ status: 400, json: { error: 'no such thing' } }));
+  await ticketButton().click();
+  await newTicket().getByRole('alert').filter({ hasText: 'no such thing' }).waitFor();
+  assert.equal(await newTicket().getByText('may already exist').count(), 0);
+  assert.equal(await field(/^Context/).inputValue(), 'c');
+  await page.unrouteAll();
+  for (const lose of [(r: Route) => r.abort(), (r: Route) => r.fulfill({ status: 200, body: '{"cut' }), (r: Route) => r.fulfill({ status: 500, json: { error: 'disk' } })]) {
+    await page.route(TICKETS, lose);
+    await ticketButton().click();
+    await newTicket().getByRole('alert').filter({ hasText: 'The ticket may already exist: look on the board' }).waitFor();
+    assert.equal(await field(/^Title/).inputValue(), 'pressed twice');
+    await page.unrouteAll();
+  }
+  let posts = 0;
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(TICKETS, async (r) => {
+    posts++;
+    await held;
+    await r.continue();
+  });
+  await ticketButton().click();
+  await until(() => newTicket().getByRole('button', { name: 'Cancel' }).isDisabled(), 'Cancel is live during a create');
+  await field(/^Title/).press('Enter');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  assert.equal(await newTicket().count(), 1);
+  assert.equal(posts, 1);
+  release();
+  await newTicket().waitFor({ state: 'detached' });
+  idOf('pressed twice');
+});
+
+test('a ticket not put into its epic is reported as made, with no second Create', async (t) => {
+  await withRemote(t);
+  jaira('epic', 'create', 'refuses', '--description', 'd');
+  await fillTicket('half made');
+  await newTicket().getByRole('combobox', { name: 'Epic' }).selectOption('refuses');
+  await page.route(/\/epics\/refuses\/tickets$/, (r) => r.fulfill({ status: 409, json: { error: 'not today' } }));
+  await ticketButton().click();
+  const said = newTicket().getByRole('alert');
+  await said.filter({ hasText: 'is created, but not put into refuses: not today. Set the epic in the ticket.' }).waitFor();
+  assert.equal(await ticketButton().count(), 0);
+  const id = idOf('half made');
+  assert.ok((await said.innerText()).startsWith(show(id).handle));
+  await newTicket().getByRole('button', { name: 'Open ticket' }).click();
+  await newTicket().waitFor({ state: 'detached' });
+  await panel().getByRole('article').waitFor();
+});
+
+test('the ticket dialog writes to the repository it was opened on', async () => {
+  const { toOne, toTwo, one } = await repoTwo();
+  await toOne();
+  await page.evaluate((k) => (location.hash = `#/${k}/board`), one);
+  await page.locator('section.lane').first().waitFor();
+  await fillTicket('stays in this repo');
+  await toTwo(); // the back button can change the repository under the dialog
+  await ticketButton().click();
+  await newTicket().waitFor({ state: 'detached' });
+  await until(() => page.url().includes(`#/${one}/board`), `left on ${page.url()}`);
+  idOf('stays in this repo');
+});
+
+test('a milestone from the header goes where the form says, and a predecessor gone meanwhile is refused', async () => {
+  const m = await roadmaps();
+  const header = () => page.locator('header').getByRole('button', { name: 'Create milestone' }).click();
+  const form = () => page.locator('dialog[open]');
+  const place = () => form().getByRole('combobox', { name: 'Place' });
+  const after = (name: string) => (JSON.parse(jaira('milestone', 'ls', '--json')).milestones as { name: string; after?: string[] }[]).find((x) => x.name === name)!.after;
+  for (const [name, choice, want] of [[`hdr-after${round}`, `After ${m.a}`, [milestoneId(m.a)]], [`hdr-lane${round}`, 'A swimlane of its own', []]] as const) {
+    await header();
+    await form().getByRole('heading', { name: 'Create milestone' }).waitFor();
+    assert.equal(await place().inputValue(), '');
+    await form().getByLabel('Name').fill(name);
+    await place().selectOption({ label: choice });
+    await press('Create');
+    await m.bubble(name).waitFor();
+    await until(async () => (await modal().count()) === 0, 'the form stayed');
+    assert.deepEqual(after(name), want);
+  }
+  await header();
+  await form().getByLabel('Name').fill(`hdr-late${round}`);
+  await place().selectOption({ label: `After ${m.b}` });
+  jaira('milestone', 'set', m.b, '--no-roadmap');
+  await press('Create');
+  await form().getByRole('alert').filter({ hasText: 'no longer on the roadmap' }).waitFor();
+  assert.equal(await form().getByLabel('Name').inputValue(), `hdr-late${round}`);
+  assert.ok(!jaira('milestone', 'ls').includes(`hdr-late${round}`));
+});
+
+test('at 390px all three forms fit the screen and send', async (t) => {
+  await home();
+  await page.setViewportSize({ width: 390, height: 500 }); // short, as with the keyboard up
+  t.after(() => page.setViewportSize({ width: 4200, height: 1000 }));
+  for (const [view, label, submit] of [['board', 'Create ticket', 'Create ticket'], ['epics', 'Create epic', 'Create epic'], ['roadmap', 'Create milestone', 'Create']] as const) {
+    await openStart(view);
+    const button = page.locator('header').getByRole('button', { name: label });
+    await until(() => button.isEnabled(), `${label} stays off`);
+    await button.click();
+    const dlg = page.locator('dialog[open]');
+    const box = (await dlg.boundingBox())!;
+    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 390 && box.y + box.height <= 500, `${label}: ${JSON.stringify(box)}`);
+    assert.equal(await dlg.evaluate((d) => d.scrollWidth - d.clientWidth), 0, `${label} scrolls sideways`);
+    const press = dlg.getByRole('button', { name: submit, exact: true });
+    await press.scrollIntoViewIfNeeded();
+    const at = (await press.boundingBox())!;
+    assert.ok(at.y >= 0 && at.y + at.height <= 500, `${label}: the button is out of reach`);
+    if (view === 'board') {
+      for (const [name, text] of FIELDS) await field(name).fill(name.source === '^Title' ? 'from a phone' : text);
+      await press.click();
+      await dlg.waitFor({ state: 'detached' });
+      idOf('from a phone');
+      await page.keyboard.press('Escape');
+    } else await page.keyboard.press('Escape');
+    await until(async () => (await dlg.count()) === 0, `${label}: the dialog stayed`);
+  }
+});
+
+test('through --allow-host nothing offers to create', { skip: process.env.JAIRA_E2E_BROWSER === 'firefox' }, async (t) => {
+  const [own, at] = await serve(0, '--allow-host', 'jaira.test');
+  t.after(() => own.kill());
+  const away = await chromium.launch({ args: ['--host-resolver-rules=MAP jaira.test 127.0.0.1'] });
+  t.after(() => away.close());
+  const seen = await away.newPage();
+  await seen.goto(at.replace('127.0.0.1', 'jaira.test'));
+  await seen.locator('section.lane').first().waitFor();
+  for (const view of ['board', 'epics', 'roadmap']) {
+    await seen.evaluate((v) => (location.hash = location.hash.replace(/\/[a-z]+(\?.*)?$/, `/${v}`)), view);
+    await seen.waitForTimeout(500);
+    assert.equal(await seen.locator('header').getByRole('button', { name: /^Create/ }).count(), 0, view);
+    await seen.keyboard.press('n');
+    await seen.waitForTimeout(300);
+    assert.equal(await seen.locator('dialog[open]').count(), 0, view);
+    await seen.keyboard.press('Control+k');
+    await seen.getByRole('option', { name: /Show the keys/ }).waitFor();
+    assert.equal(await seen.getByRole('option', { name: /^Create/ }).count(), 0, view);
+    await seen.keyboard.press('Escape');
+  }
+  const empty = await freshRepo(t, 'allow-empty');
+  // Not before the page lists it: an unknown address is corrected to the first repository.
+  await seen.getByRole('complementary', { name: 'Navigation' }).getByRole('button', { name: /^allow-empty/ }).waitFor();
+  await seen.evaluate((k) => (location.hash = `#/${k}/board`), empty.key);
+  await seen.getByRole('heading', { name: 'No tickets on this board yet' }).waitFor();
+  assert.equal(await seen.locator('.hollow button').count(), 0);
 });
 
 test('the dialog writes to the repository it was opened in', async (t) => {
@@ -1985,7 +2223,7 @@ test('the dialog writes to the repository it was opened in', async (t) => {
   await toOne();
   await page.locator('#set-days').waitFor();
   await page.keyboard.press('Escape');
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate((k) => (location.hash = `#/${k}/epics`), one);
   await headerCreate().click();
   await nameBox().fill('stays in one');
   await goalBox().fill('a goal');
@@ -4143,14 +4381,20 @@ test('loading, a failed first read, no match, an empty board and a broken reposi
   const r = await freshRepo(t, 'bare');
   await r.show();
   await hollow('No tickets on this board yet').waitFor();
-  await page.locator('.hollow').getByRole('button', { name: 'Create epic' }).click();
-  await page.getByRole('dialog', { name: 'Create epic' }).waitFor();
+  await page.locator('.hollow').getByRole('button', { name: 'Create ticket' }).click();
+  await newTicket().waitFor();
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   rmSync(join(r.dir, '.jaira'), { recursive: true, force: true });
   await hollow('This repository cannot be opened').waitFor();
   await page.getByText('there, then try again').waitFor();
-  assert.ok(await page.getByRole('button', { name: 'Create epic' }).first().isDisabled());
+  assert.ok(await page.locator('header').getByRole('button', { name: 'Create ticket' }).isDisabled());
+  await page.keyboard.press('n');
+  await page.keyboard.press('Control+k');
+  await page.getByRole('option', { name: /Show the keys/ }).waitFor();
+  assert.equal(await page.getByRole('option', { name: /^Create/ }).count(), 0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
   await hold('Try again');
   r.at(bin, 'init');
   await page.getByRole('button', { name: 'Try again' }).click();

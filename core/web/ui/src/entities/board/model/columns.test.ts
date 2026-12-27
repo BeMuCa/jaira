@@ -140,3 +140,10 @@ test('one state by one rule: a person, then finished, then an agent, then stoppe
   ];
   for (const [name, t, l, session, want] of rows) assert.equal(ticketState(t, l, session), want, name);
 });
+
+test('the ticket just created is shown whatever the filter and needs-me say', () => {
+  const hidden = { id: 'new', card: { hidden: true } } as never;
+  const d = { lanes: [lane('backlog')], tickets: { backlog: [hidden] }, logbook: [] };
+  assert.equal(columns(d, false, { needsMe: true })[0].cards.length, 0);
+  assert.equal(columns(d, false, { needsMe: true, made: 'new' })[0].cards.length, 1);
+});

@@ -5,8 +5,8 @@
   let { title, children, action, onact, busy = false, primary = false, alert = false }: {
     title: string;
     children: Snippet;
-    action: string;
-    onact: () => void;
+    action?: string; // without it there is nothing to press
+    onact?: () => void;
     busy?: boolean;
     primary?: boolean;
     alert?: boolean;
@@ -16,7 +16,7 @@
 <div class="hollow" role={alert ? 'alert' : undefined}>
   <h2>{title}</h2>
   <p>{@render children()}</p>
-  <button class="btn" class:primary disabled={busy} aria-busy={busy} onclick={onact}>{action}</button>
+  {#if action}<button class="btn" class:primary disabled={busy} aria-busy={busy} onclick={onact}>{action}</button>{/if}
 </div>
 
 <style>

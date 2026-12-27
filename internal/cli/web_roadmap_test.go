@@ -96,6 +96,22 @@ func afterOf(m map[string]any) []string {
 	return out
 }
 
+// A predecessor picked in a dialog can be taken off the roadmap before the
+// dialog is sent: refused, not made a swimlane of its own.
+func TestWebRoadmapCreateAfterAnUnplacedMilestoneIsRefused(t *testing.T) {
+	b := newRoadmapBoard(t)
+	a := b.create("a", "")
+	b.want(200, "POST", "/milestones/"+a+"/unplace", "")
+	for _, after := range []string{a, "a", "gone"} {
+		if code, ans := b.call("POST", "/milestones", `{"name":"n","after":["`+after+`"]}`); code != 409 && code != 404 {
+			t.Errorf("after %s = %d %s", after, code, ans)
+		}
+	}
+	if _, ok := b.ls()["n"]; ok {
+		t.Error("a refused create wrote the milestone")
+	}
+}
+
 func TestWebRoadmapCreateConnectEditColourUnplace(t *testing.T) {
 	b := newRoadmapBoard(t)
 
