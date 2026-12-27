@@ -561,7 +561,9 @@ case "$lane" in explain|discuss|pr) ;; *) take_place ;; esac
 # with "no space left on device", which looks like a fault of the code.
 case "$lane" in worker|dispatch)
   tmp="${CLAUDE_CODE_TMPDIR:-/tmp}"
-  left="$(df -Pk "$tmp" 2>/dev/null | awk 'NR == 2 { print int($4 / 1024) }')" || left=""
+  # Counted from the percent sign: the filesystem's name can hold spaces.
+  left="$(df -Pk "$tmp" 2>/dev/null | awk 'NR == 2 && match($0, /[0-9]+ +[0-9]+ +-?[0-9]+ +[0-9]+%/) {
+    split(substr($0, RSTART, RLENGTH), n, / +/); print int(n[3] / 1024) }')" || left=""
   if [ -n "$left" ] && [ "$left" -lt 1024 ]; then
     echo "little room for probes: $tmp has $left MB free; delete what finished sessions left there, or tests fail with 'no space left on device'" >&2
   fi ;;

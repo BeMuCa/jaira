@@ -1,6 +1,7 @@
 package role
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"os/exec"
@@ -10,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf16"
 )
 
 // scratchRig is a merged ticket whose worktree had Claude Code sessions, with
@@ -32,7 +34,14 @@ func newScratchRig(t *testing.T) *scratchRig {
 }
 
 func encoded(dir string) string {
-	return regexp.MustCompile(`[^A-Za-z0-9]`).ReplaceAllString(dir, "-")
+	// Claude Code counts in UTF-16, where an emoji is two characters.
+	name := regexp.MustCompile(`[^A-Za-z0-9]`).ReplaceAllStringFunc(dir, func(c string) string {
+		return strings.Repeat("-", len(utf16.Encode([]rune(c))))
+	})
+	if len(name) > 200 {
+		name = name[:200] + "-1a2b3c"
+	}
+	return name
 }
 
 // session writes the transcript of a session started in cwd, filed under the
@@ -216,14 +225,18 @@ func TestSpawnSaysWhenThereIsLittleRoomForProbes(t *testing.T) {
 	for _, c := range []struct {
 		name, lane, tmp, free string
 		want                  string
+		fs                    string // the filesystem's name, tmpfs when empty
 	}{
-		{"a worker on a full /tmp", "worker", "", "26624", "little room for probes: /tmp has 26 MB free"},
-		{"a dispatcher", "dispatch", "", "0", "little room for probes: /tmp has 0 MB free"},
-		{"another folder is set", "worker", "/other", "26624", "little room for probes: /other has 26 MB free"},
-		{"just under the limit", "worker", "", "1048575", "little room for probes: /tmp has 1023 MB free"},
-		{"room enough", "worker", "", "1048576", ""},
-		{"one lane", "critique", "", "26624", ""},
-		{"df says nothing", "worker", "", "", ""},
+		{"a worker on a full /tmp", "worker", "", "26624", "little room for probes: /tmp has 26 MB free", ""},
+		{"a dispatcher", "dispatch", "", "0", "little room for probes: /tmp has 0 MB free", ""},
+		{"another folder is set", "worker", "/other", "26624", "little room for probes: /other has 26 MB free", ""},
+		{"just under the limit", "worker", "", "1048575", "little room for probes: /tmp has 1023 MB free", ""},
+		{"room enough", "worker", "", "1048576", "", ""},
+		{"one lane", "critique", "", "26624", "", ""},
+		{"a name with spaces and a number, full", "worker", "", "0", "little room for probes: /tmp has 0 MB free", "//nas/My Share 2"},
+		{"a name with a space, room enough", "worker", "", "1048576", "", "C:/Users/First Last/Temp"},
+		{"overdrawn", "worker", "", "-2048", "little room for probes: /tmp has -2 MB free", ""},
+		{"df says nothing", "worker", "", "", "", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -231,7 +244,7 @@ func TestSpawnSaysWhenThereIsLittleRoomForProbes(t *testing.T) {
 			bin := filepath.Join(filepath.Dir(r.closed), "bin")
 			df := "#!/usr/bin/env bash\nexit 1\n"
 			if c.free != "" {
-				df = "#!/usr/bin/env bash\necho 'Filesystem 1024-blocks Used Available Capacity Mounted on'\necho \"tmpfs 8000000 1 " + c.free + " 99% $2\"\n"
+				df = "#!/usr/bin/env bash\necho 'Filesystem 1024-blocks Used Available Capacity Mounted on'\necho \"" + cmp.Or(c.fs, "tmpfs") + " 8000000 1 " + c.free + " 99% $2\"\n"
 			}
 			if err := os.WriteFile(filepath.Join(bin, "df"), []byte(df), 0o755); err != nil {
 				t.Fatal(err)
@@ -286,16 +299,23 @@ func TestReapComesBackToAScratchFolderItCouldNotRemove(t *testing.T) {
 	}
 }
 
-// The folder a transcript is in has one dash per letter, however many bytes the
-// letter has and whatever locale the round runs under (cron has none).
-func TestReapFindsTheScratchFolderInAnyLocale(t *testing.T) {
+// The folder a transcript is in has one dash per letter, two per emoji, however
+// many bytes it has and whatever locale the round runs under (cron has none),
+// and is cut where it gets longer than 200 characters.
+func TestReapFindsTheScratchFolderOfAnyPath(t *testing.T) {
 	t.Parallel()
-	for i, loc := range []string{"C", "C.UTF-8"} {
-		t.Run(loc, func(t *testing.T) {
+	for i, c := range []struct{ name, loc, dir string }{
+		{"letters, C", "C", "größe-€"},
+		{"letters, UTF-8", "C.UTF-8", "größe-€"},
+		{"emoji, C", "C", "a-🚀-b"},
+		{"emoji, UTF-8", "C.UTF-8", "a-🚀-b"},
+		{"over 200 characters", "C.UTF-8", strings.Repeat("long", 50)},
+	} {
+		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			s := newScratchRig(t)
-			s.env = append(s.env, "LC_ALL="+loc)
-			wt := filepath.Join(filepath.Dir(s.wt), "größe-€")
+			s.env = append(s.env, "LC_ALL="+c.loc)
+			wt := filepath.Join(filepath.Dir(s.wt), c.dir)
 			s.git(t, s.repo, "worktree", "move", s.wt, wt)
 			for _, rec := range s.records(t) {
 				b, err := os.ReadFile(rec)
@@ -304,10 +324,19 @@ func TestReapFindsTheScratchFolderInAnyLocale(t *testing.T) {
 				}
 				s.write(t, rec, strings.ReplaceAll(string(b), s.wt, wt))
 			}
-			d := s.session(t, wt, wt, sid+"1", fmt.Sprintf("50000000000%d", i))[0]
+			mine := s.session(t, wt, wt, sid+"1", fmt.Sprintf("50000000000%d", i))
+			// Another directory's, which a cut name may share.
+			other := s.session(t, wt, wt+"x", sid+"2", fmt.Sprintf("60000000000%d", i))
 			out := s.run(t, s.repo, "reap.sh")
-			if there(d) || there(wt) {
-				t.Errorf("the folder or the worktree stayed:\n%s", out)
+			for _, d := range append(mine, wt) {
+				if there(d) {
+					t.Errorf("%s stayed:\n%s", d, out)
+				}
+			}
+			for _, d := range other {
+				if !there(d) {
+					t.Errorf("%s belongs to another directory and is gone:\n%s", d, out)
+				}
 			}
 		})
 	}

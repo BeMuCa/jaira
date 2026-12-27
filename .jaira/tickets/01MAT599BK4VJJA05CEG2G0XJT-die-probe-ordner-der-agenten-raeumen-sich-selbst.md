@@ -18,23 +18,36 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T21:49:35Z
-updated-at: 2026-12-26T23:08:30Z
+updated-at: 2026-12-27T00:19:22Z
 assignee: Sascha
 updated-by: Sascha
-claimed-by: NVV6MG-232934
-claimed-at: 2026-12-26T22:01:59Z
+claimed-by: NVV6MG-3363322
+claimed-at: 2026-12-27T00:12:53Z
 executed-by: opus-5-6 medium
-outcome-what: "reap.sh deletes the scratch folders (/tmp/claude-<uid>) of the Claude Code sessions started in a merged ticket's worktree, once the worktree is gone; one still in use stays and the next round comes back to it. spawn.sh says 'little room for probes' under 1 GB free. Worker, lane, bughunt and tester roles delete their own probes and keep big ones off a RAM disk."
+outcome-what: "reap.sh deletes the scratch folders (/tmp/claude-<uid>) of the Claude Code sessions started in a merged ticket's worktree, once the worktree is gone, whatever its path: letters of any script, emoji, over 200 characters; one still in use stays and the next round comes back to it. spawn.sh says 'little room for probes' under 1 GB free, also where the filesystem's name holds spaces. Worker, lane, bughunt and tester roles delete their own probes and keep big ones off a RAM disk."
 outcome-why: "On 2026-12-26 such leftovers filled /tmp on the server and nothing cleared them. The transcript is the only place that ties a scratch folder's number to a worktree."
-outcome-resolves: "The leftovers go with the ticket instead of piling up. Checked: concurrency (live session, open file, cwd, command line, environment, container), error paths (failed removal keeps the records), input (links, foreign paths, two paths with one encoded name, quoted keys), permissions (own folders only)."
-review-summary: none
-review-gaps: "none removed; folded the two process scans of scratch_used into one filter before the commit; left the 'Probes and test builds' text in four roles, because each role file is installed and read on its own"
-test-verdict: "pass: go vet, wintrap, shipped manifest, TestReap*, TestSpawn*, TestWorker*, TestCloseTab*, TestServer*, TestBusy* green (exit 0); DoD 1-4 verified in the tree; a failed removal is said, keeps the records and is finished next round; two reap rounds at once end clean; on this machine the read-only lookup found this session's folders as used and those of ended sessions as free; whole suite: not run yet"
-hunt-verdict: "fail: a round that stops after the worktree is gone forgets the branch name; every ticket not on feat/<id> then waits for good"
-round: 2
-back-from: testing
+outcome-resolves: "The leftovers go with the ticket instead of piling up. Checked: concurrency (live session, open file, cwd, command line, environment, container), error paths (failed removal keeps the records), input (links, foreign paths, two paths with one encoded or cut name, quoted keys, emoji, long paths, df names with spaces), permissions (own folders only)."
+review-summary: "When a merged ticket is cleaned up, reap.sh now also deletes the temporary folders of the Claude Code sessions that were started in its worktree. It finds them through the sessions' own transcripts, so no other session's folder is touched, and a folder a live process, session or container uses stays until a later round; the branch name is kept in the tab records so that round can finish. Starting a worker or dispatcher prints one line when less than 1 GB is free where those folders live, also for a start on another machine. The worker, lane, tester and bug hunt roles tell agents to delete their own probes and to put big ones in a folder of their own on disk instead of a RAM disk. So /tmp empties with the merge instead of filling up."
+review-gaps: |-
+  note: edge: fix-now: reap.sh:689 scratch_of misses the transcripts of a worktree whose path holds a character outside the BMP (Claude Code writes two dashes, enc one) or encodes to more than 200 characters (cut to 200 plus -<hash>): scratch folders stay for good and the records go without a word. Fix: two dashes for a 4-byte character, look also in "${enc:0:200}"-* when longer, and take the folder name from the transcript found; the first-cwd check already guards against a foreign one
+  note: edge: fix-now: spawn.sh:564 reads the free space as field 4 of df, so a filesystem name with a space (C:/Users/First Last/..., //nas/My Share) shifts the columns and the used space is taken for the free one: 476 GB free and 878 MB used warns of 878 MB, and a full disk says nothing. Fix: match the three numbers before the percent sign, with a test case beside the others
+  note: limit: scratch folders of sessions started in the main checkout, or in a worktree reap.sh does not remove, stay; ~/.cache/jaira-probes is never cleared by jaira, the roles tell each agent to delete its own
+  note: elsewhere: reap.sh:452, new ticket: a .jaira/worktree-teardown that removes the worktree itself and then fails, or a worktree removed by hand, leaves a round that guesses the branch as feat/<id>; one named otherwise waits for good. There before this change
+test-verdict: "pass: over the files of 271da8574: all 37 TestReap*/LittleRoom/manifest tests green in two parts (a first run hit go's 10 min limit under load 18, no test had failed), TestCloseTab*, TestWorker*, TestRole*, wintrap, go vet, shipped-history --check exit 0; TestSpawn*/TestServer*/TestBusy* green in round 1, their scripts unchanged since. Failed removal is said and finished next round; two rounds at once end clean. whole suite: not run yet; macOS (lsof) not tried"
+hunt-verdict: "pass: bughunt done at 271da8574, 0 blockers; 1 change edge (emoji or >200-character worktree paths: folders stay, nothing wrong deleted) and 1 pre-existing (worktree gone before the branch is recorded), both notes for the person"
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
+review-verdict: "accept: all four criteria are met and no blocker was found; two small edges go back once as fix-now. The affected tests are green (Reap, Spawn, Server, wintrap, shipped versions); the whole suite is still to run before the last acceptance"
+review-round: 2
+review-verdict-gaps: |-
+  note: edge: fix-now: reap.sh:689 scratch_of misses the transcripts of a worktree whose path holds a character outside the BMP (Claude Code writes two dashes, enc one) or encodes to more than 200 characters (cut to 200 plus -<hash>): scratch folders stay for good and the records go without a word. Fix: two dashes for a 4-byte character, look also in "${enc:0:200}"-* when longer, and take the folder name from the transcript found; the first-cwd check already guards against a foreign one
+  note: edge: fix-now: spawn.sh:564 reads the free space as field 4 of df, so a filesystem name with a space (C:/Users/First Last/..., //nas/My Share) shifts the columns and the used space is taken for the free one: 476 GB free and 878 MB used warns of 878 MB, and a full disk says nothing. Fix: match the three numbers before the percent sign, with a test case beside the others
+  note: limit: scratch folders of sessions started in the main checkout, or in a worktree reap.sh does not remove, stay; ~/.cache/jaira-probes is never cleared by jaira, the roles tell each agent to delete its own
+  note: elsewhere: reap.sh:452, new ticket: a .jaira/worktree-teardown that removes the worktree itself and then fails, or a worktree removed by hand, leaves a round that guesses the branch as feat/<id>; one named otherwise waits for good. There before this change
+review-check: "1. cd ~/projects/.worktrees/jaira-2g0xjt && core/role/builtin/jaira-dispatcher/scripts/reap.sh --dry-run  2. every ticket not merged yet is printed as \"waiting\", and no \"would remove\" line names its folders; nothing is deleted  3. run the same command again once a ticket is merged and done: beside its worktree it prints \"would remove /tmp/claude-<uid>/...\" for that ticket only  4. go test ./core/role -run LittleRoom -v covers the warning about little room, since it needs a full /tmp: every case prints PASS"
+stop-after-fix: "true"
 ---
 
 # Die Probe-Ordner der Agenten raeumen sich selbst weg, statt /tmp zu fuellen
@@ -44,7 +57,7 @@ back-count: 1
 - [x] Rollen worker, bughunt, tester und lane sagen: am Ende eigene Probe-Repos und Builds loeschen, grosse Proben nicht nach /tmp legen, wenn das eine RAM-Disk ist
   proof: section 'Probes and test builds' in core/role/builtin/jaira-worker, jaira-role-lane and jaira-role-tester SKILL.md, 'Clear away what you tried it with' in jaira-role-bughunt/SKILL.md
 - [x] reap.sh raeumt den Arbeitsordner der Worker-Session mit weg, sobald ihr Ticket gemergt ist, und nur den; ein Ordner, den ein lebender Prozess nutzt, bleibt; Test
-  proof: scratch_of/scratch_used in jaira-dispatcher/scripts/reap.sh; TestReapRemovesTheScratchFoldersOfTheTicketsSessions, TestReapKeepsTheScratchOfAnUnmergedTicket, TestReapKeepsAScratchFolderInUse, TestReapComesBackToAScratchFolderItCouldNotRemove, TestReapFindsTheScratchFolderInAnyLocale
+  proof: scratch_of/scratch_used in jaira-dispatcher/scripts/reap.sh; TestReapRemovesTheScratchFoldersOfTheTicketsSessions, TestReapKeepsTheScratchOfAnUnmergedTicket, TestReapKeepsAScratchFolderInUse, TestReapComesBackToAScratchFolderItCouldNotRemove, TestReapFindsTheScratchFolderOfAnyPath
 - [x] Ist der Platz fuer Proben knapp, sagt jaira es beim Start eines Workers in einer Zeile; Test
   proof: spawn.sh, 'little room for probes'; TestSpawnSaysWhenThereIsLittleRoomForProbes
 - [x] Release-Notiz unter core/release/notes/<ID>.md
@@ -79,3 +92,17 @@ back-count: 1
 - **2026-12-26 23:07 · Sascha** — bughunt: done at f91628ce7 - 2 findings (1 change, 1 pre-existing) in 7 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/2G0XJT.md core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-bughunt/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/reap_scratch_test.go core/shipped/shipped.sha256
 - **2026-12-26 23:08 · Sascha** — round 2: reap.sh writes the branch into the pane records before the worktree goes and reads it back when a later round finds no worktree. Transcript folder name is worked out in bytes, not by locale. Each agent makes its own probe folder with mktemp. Order of this round, for the reviewer: tests and hunt 2 ran on the uncommitted fix, before critique and optimize; the commit holds that state unchanged.
 - **2026-12-26 23:08 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-26 23:08 · Sascha** — critique round 2, read against the diff since f91628ce7: recording the branch in reap.sh rather than in spawn.sh is right, a branch can be renamed or switched after the start and HEAD at removal is the true one; the encoding fix sits in the one place that needs it. No finding.
+- **2026-12-26 23:08 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-26 23:09 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-26 23:09 · Sascha** — waiting: bug hunt over the committed state (background agent) since 23:09
+- **2026-12-26 23:09 · Sascha** — hunt report: no new finding; the 2 notes of the hunt at f91628ce7 (1 change, an edge; 1 pre-existing) hold unchanged for 271da8574, reap.sh:689 and reap.sh:452 | that hunt read the then uncommitted diff; the 7 files committed in 271da8574 have the same blob ids as in that diff, so nothing differs and nothing was read again | not checked: macOS; tests were run on the uncommitted tree with the same content, not repeated on the commit
+- **2026-12-26 23:09 · Sascha** — bughunt: done at 271da8574 - 2 findings (1 change, 1 pre-existing), both already noted, 0 new, in 7 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/2G0XJT.md core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-bughunt/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/reap_scratch_test.go core/shipped/shipped.sha256
+- **2026-12-26 23:10 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-26 23:10 · Sascha** — waiting: review (new agent) since 23:10
+- **2026-12-27 00:12 · Sascha** — review: tests at 271da8574, in four parts: new scratch and LittleRoom tests, other TestReap, TestSpawn, TestServer all ok; wintrap, core/shipped, core/release ok. A first run of all in one hit go's 10 minute limit on a loaded machine, no test failed. scratch_of and scratch_used tried read-only on this live worktree: both sessions' four folders found, all reported in use.
+- **2026-12-27 00:12 · Sascha** — review: done at 271da8574
+- **2026-12-27 00:12 · Sascha** — review: fix-now: (1) note: edge: fix-now: reap.sh:689 scratch_of misses the transcripts of a worktree whose path holds a character outside the BMP (Claude Code writes two dashes, enc one) or encodes to more than 200 characters (cut to 200 plus -<hash>): scratch folders stay for good and the records go without a word. Fix: two dashes for a 4-byte character, look also in "${enc:0:200}"-* when longer, and take the folder name from the transcript found; the first-cwd check already guards against a foreign one (2) note: edge: fix-now: spawn.sh:564 reads the free space as field 4 of df, so a filesystem name with a space (C:/Users/First Last/..., //nas/My Share) shifts the columns and the used space is taken for the free one: 476 GB free and 878 MB used warns of 878 MB, and a full disk says nothing. Fix: match the three numbers before the percent sign, with a test case beside the others
+- **2026-12-27 00:12 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-27 00:13 · Sascha** — worker: stop-after-fix set for the round after review 1: two fix-now edges, under 50 lines, no lock and no parser
+- **2026-12-27 00:19 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
