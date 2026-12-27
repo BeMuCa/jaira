@@ -1,16 +1,20 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { EpicProgress, nameBeside, type Epic } from '@/entities/epic';
   import { TicketCard } from '@/entities/ticket';
   import { DropTarget, startTicketDrag } from '@/features/assign-to-epic';
   import { addQuestion, closeQuestion, visible } from '@/features/close-epic';
   import { EditEpicForm, type EpicEdit } from '@/features/edit-epic';
   import { renderMarkdown } from '@/shared/lib';
+  import { readSetting, writeSetting } from '@/shared/lib/theme';
 
-  let { epics, expanded = false, onassign, onremove, onclose, onreopen, onedit, onopen }: {
+  let { repo, epics, expanded = false, onassign, onremove, onclose, onreopen, onedit, onopen }: {
+    // What is unfolded is remembered for each repository on its own.
+    repo: string;
     // hidden counts the tickets of an epic the filter keeps out of the list.
     epics: (Epic & { hidden: number })[];
     // Open every epic's ticket list: a filter's matches must not hide folded.
-    // Unset again, each epic is back as the person left it.
+    // Unset again, each epic is back as the person left it. Nothing folds meanwhile.
     expanded?: boolean;
     // from is the epic the ticket was dragged out of, empty from the left.
     // force is set only after the person confirmed a drop into a closed epic.
@@ -25,15 +29,32 @@
     onopen: (id: string) => void;
   } = $props();
 
-  // Which epics the person folded, by name. Only a toggle made while nothing
-  // is forced open counts.
-  let folded = $state<Record<string, boolean>>({});
+  // The epics the person unfolded, by name: any other one, a new one too, is
+  // folded. The page is keyed on the repo, so the key is read once.
+  const key = untrack(() => `jaira-epics-open:${repo}`);
+  let unfolded = $state.raw(stored());
+  function stored(): string[] {
+    try {
+      const v: unknown = JSON.parse(readSetting(key) ?? '[]');
+      return Array.isArray(v) ? v.filter((n) => typeof n === 'string') : [];
+    } catch {
+      return [];
+    }
+  }
+  function remember(names: string[], open: boolean) {
+    const rest = unfolded.filter((n) => !names.includes(n));
+    unfolded = open ? [...rest, ...names] : rest;
+    writeSetting(key, JSON.stringify(unfolded));
+  }
   // The one epic whose editor is open, by name.
   let editing = $state('');
   // Closed epics are finished features: hidden unless the person asks.
   let showClosed = $state(false);
   const closedCount = $derived(epics.filter((e) => e.closed).length);
   const listed = $derived(visible(epics, showClosed));
+  // The shown epics that have a list to fold, and whether any of them is open.
+  const foldable = $derived(listed.filter((e) => e.tickets.length > 0).map((e) => e.name));
+  const anyOpen = $derived(expanded || foldable.some((n) => unfolded.includes(n)));
 
   // A question answered no writes nothing; answered yes, the write goes with
   // force, past the refusal the question stood for.
@@ -56,6 +77,9 @@
     <h2>Epics</h2>
     <span class="count">{listed.length}</span>
     <span class="grow"></span>
+    {#if foldable.length > 0}
+      <button class="btn ghost sm" disabled={expanded} onclick={() => remember(foldable, !anyOpen)}>{anyOpen ? 'Collapse all' : 'Expand all'}</button>
+    {/if}
     {#if closedCount > 0}
       <button class="btn ghost sm" aria-pressed={showClosed} onclick={() => (showClosed = !showClosed)}>{showClosed ? 'Hide closed' : `Show closed (${closedCount})`}</button>
     {/if}
@@ -115,11 +139,14 @@
             {#if epic.hidden > 0}No ticket of this epic matches the filter.{:else if epic.closed}No tickets.{:else}No tickets yet. Your teamlead proposes them.{/if}
           </p>
         {:else}
+          <!-- toggle also fires when the page opens or closes the list itself: the
+               list then agrees with what is remembered, and nothing is written. -->
           <details
-            open={expanded || !folded[epic.name]}
-            ontoggle={(e) => !expanded && (folded[epic.name] = !e.currentTarget.open)}
+            class="members"
+            open={expanded || unfolded.includes(epic.name)}
+            ontoggle={(e) => !expanded && e.currentTarget.open !== unfolded.includes(epic.name) && remember([epic.name], e.currentTarget.open)}
           >
-            <summary>{epic.tickets.length} {epic.tickets.length === 1 ? 'ticket' : 'tickets'}</summary>
+            <summary onclick={(e) => expanded && e.preventDefault()}>{epic.tickets.length} {epic.tickets.length === 1 ? 'ticket' : 'tickets'}</summary>
             <ul>
               {#each epic.tickets as ticket (ticket.id)}
                 <!-- Only a member line can be dragged or removed: a follow-up has none
