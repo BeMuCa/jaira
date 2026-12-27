@@ -6321,7 +6321,13 @@ test('Accept from the page fetches work that is only on the remote', async (t) =
   await pressAccept();
   const said = panel().getByRole('alert').filter({ hasText: 'push its branch' });
   await said.waitFor();
-  assert.doesNotMatch(await said.innerText(), /jaira (dod|pull|move|claim)|--force/);
+  // Recording commits by hand is what the page cannot do, and the file here is
+  // older than its ref: 'jaira set' refuses until it is pulled. Nothing else.
+  const h = show(id).handle;
+  const byHand = `'jaira pull ${h}', then 'jaira set ${h} commits=<sha>[,<sha>]'`;
+  const text = await said.innerText();
+  assert.ok(text.includes(byHand), text);
+  assert.doesNotMatch(text.replace(byHand, ''), /jaira (dod|set|pull|move|claim)|--force/);
   // Another clone commits the work and pushes it; the checkout never fetches.
   const other = join(root, `server-${++remotes}`);
   run('git', 'push', '-q', 'origin', 'HEAD:refs/heads/main');

@@ -348,7 +348,8 @@ func (w *webSource) moveOne(id string, in web.MoveInput, fetched fetchOutcome, l
 			return tk, err
 		}
 	}
-	at := pageAt{onRef: onRef}
+	mine := w.y.IsMine // the rule 'jaira pull' refuses by
+	at := pageAt{onRef: onRef, theirs: t.ReadOnly && t.Assignee != "" && mine != nil && !mine(t.Assignee)}
 	env = w.inOwnTree(env, &at)
 
 	r, err := move.Move(w.s, env, t.ID, req)
