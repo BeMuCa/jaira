@@ -1,7 +1,7 @@
 ---
 id: 01MAVJYVV2K84W0D10DQCN3SY9
 title: Die Abschnitte der Notifications sind zugeklappt und zeigen dann nur das Neue
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -17,10 +17,13 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:07:12Z
+updated-at: 2026-12-27T23:07:36Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
+outcome-what: "Notifications are folded up by section (heading with total and new, only unseen entries), sections ranked by their newest entry; messages are only in the Chat tab, where x acknowledges the selected one"
+outcome-why: "Old, seen entries hid the new ones, and messages stood in two places"
+outcome-resolves: each item has its test; the look on a real board is left for the person
 ---
 
 # Die Abschnitte der Notifications sind zugeklappt und zeigen dann nur das Neue
