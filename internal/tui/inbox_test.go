@@ -2122,12 +2122,15 @@ func TestAnUnprovenMessageIsANotification(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 150, 40)
 	repo := mailRepo(t)
-	recordInbox(t, m, inbox.Entry{Key: "msg:old", Kind: inbox.Message, From: "bob", At: time.Now().UTC(), Text: "plain text"})
+	recordInbox(t, m, inbox.Entry{Key: "msg:old", Kind: inbox.Message, ID: "01MAS4JM1N0HVYHB4WJKSA3BER", From: "bob", At: time.Now().UTC(), Text: "plain text"})
 	m.refSync = mailSync(m, repo)
 	wantCounts(t, m, "recorded", 1, 0)
 	press(m, "i")
 	if out := stripANSI(m.render()); !strings.Contains(out, "without encryption or signature") || !strings.Contains(out, "plain text") {
 		t.Errorf("it is not shown as unproven:\n%s", out)
+	}
+	if row := commsRowText(m.inboxEntries[0]); !strings.Contains(row, "bob") {
+		t.Errorf("the row %q does not say who it is from", row)
 	}
 	press(m, "C")
 	if slices.Contains(m.chatPartners, inbox.Slug("bob")) {
@@ -2201,4 +2204,34 @@ func TestAWaitingMessageIsShownWithoutTheCopy(t *testing.T) {
 	if out := stripANSI(m.render()); !strings.Contains(out, "message 1 from bob") {
 		t.Errorf("the message is nowhere:\n%s", out)
 	}
+}
+
+// A message that arrives below a tall selected one is not on screen: it stays unread
+// until the reader gets to it. Back among the people the newest one is in view,
+// from its end.
+func TestAMessageBelowTheWindowStaysUnread(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 80, 24)
+	repo := mailRepo(t)
+	tall := strings.Repeat("word ", 300) + "theend"
+	recordInbox(t, m, storedMessage(t, m, repo, "bob", tall, time.Now().Add(-time.Minute)))
+	m.refSync = mailSync(m, repo)
+	press(m, "i")
+	press(m, "C")
+	m.chatIdx = slices.Index(m.chatPartners, inbox.Slug("bob"))
+	m.loadChat()
+	press(m, "enter")
+	pressKey(m, "up")
+	press(m, "esc")
+	if out := stripANSI(m.render()); !strings.Contains(out, "theend") {
+		t.Errorf("among the people the end of the newest message is not shown:\n%s", out)
+	}
+	press(m, "enter")
+	if _, err := inbox.Record(m.store.RepoStateDir(), storedMessage(t, m, repo, "bob", "short", time.Now())); err != nil {
+		t.Fatal(err)
+	}
+	m.loadInbox()
+	wantCounts(t, m, "arrived below", 0, 1)
+	pressKey(m, "down")
+	wantCounts(t, m, "reached", 0, 0)
 }

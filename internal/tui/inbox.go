@@ -278,7 +278,15 @@ func (m *Model) readShown() {
 	if m.chatIdx >= len(m.chatPartners) || m.commsRows(2+len(m.commsHints())) < commsMinRows || m.commsInner()-m.chatPeopleWidth()-3-1 < commsMinChat {
 		return
 	}
-	m.markRead(func(e inbox.Entry) bool { return m.sentBy(e, m.chatPartners[m.chatIdx]) })
+	// A message that arrived below the selected one, out of the window, is not seen.
+	below := map[string]bool{}
+	if len(m.chatLines) > 0 {
+		_, _, to := m.chatWindow(m.commsRows(2 + len(m.commsHints())))
+		for _, l := range m.chatLines[to:] {
+			below[l.Key] = true
+		}
+	}
+	m.markRead(func(e inbox.Entry) bool { return m.sentBy(e, m.chatPartners[m.chatIdx]) && !below[e.Key] })
 }
 
 // sentBy says whether e is a message shown in the chat with this partner.
@@ -407,7 +415,7 @@ func (m *Model) keyComms(k tea.KeyPressMsg) tea.Cmd {
 	switch s {
 	case "esc", "q":
 		if chat && m.chatFocus == chatConversation {
-			m.chatFocus, m.chatStatus = chatPeople, ""
+			m.chatFocus, m.chatStatus, m.chatUp = chatPeople, "", 0 // the newest message is in view again
 			return nil
 		}
 		m.mode = m.returnTo
@@ -1074,12 +1082,12 @@ func (m *Model) unseen(entries []inbox.Entry) int {
 // title, or else the kind and the name it is about.
 func commsRowText(e inbox.Entry) string {
 	switch {
+	case inbox.AboutMessages(e.Kind):
+		return inbox.Clean(inbox.Label(e.Kind)) + "  " + inbox.Clean(boardPeople.Load().Canonical(e.From))
 	case e.Kind == inbox.WorkerNews:
 		return inbox.Clean(cmp.Or(ticket.Handle(e.ID), "workers")) + "  " + inbox.Clean(e.Text)
 	case e.ID != "":
 		return inbox.Clean(ticket.Handle(e.ID)) + "  " + inbox.Clean(e.Title)
-	case inbox.AboutMessages(e.Kind):
-		return inbox.Clean(inbox.Label(e.Kind)) + "  " + inbox.Clean(boardPeople.Load().Canonical(e.From))
 	}
 	return strings.TrimSpace(inbox.Clean(inbox.Label(e.Kind)) + "  " + inbox.Clean(e.Title))
 }
@@ -1313,6 +1321,24 @@ func (m *Model) chatMessages(width, selected int) [][]string {
 	return msgs
 }
 
+// chatWindow is the messages of the conversation (chatMessages) and which of them
+// are in view in rows lines: around the selected one, or the newest while the
+// reader is among the people.
+func (m *Model) chatWindow(rows int) (msgs [][]string, from, to int) {
+	sel, marked := len(m.chatLines)-1, -1
+	if m.chatFocus != chatPeople {
+		sel = min(m.chatMsgIdx, sel)
+		marked = sel
+	}
+	msgs = m.chatMessages(m.chatWidth(), marked)
+	costs := make([]int, len(msgs))
+	for i, l := range msgs {
+		costs[i] = len(l)
+	}
+	from, to = fitWindow(sel, costs, rows)
+	return msgs, from, to
+}
+
 // renderChat is the Chat tab: the people on the left, each with the number of
 // unread messages from them and dimmed when there are no messages with them, and
 // on the right of a line the conversation with the one under the cursor, oldest
@@ -1340,17 +1366,7 @@ func (m *Model) renderChat(rows int) string {
 	}
 	conv := []string{styMeta.Render(truncate(" No messages with this person yet.", m.chatWidth()))}
 	if len(m.chatLines) > 0 {
-		sel, marked := len(m.chatLines)-1, -1
-		if m.chatFocus != chatPeople {
-			sel = min(m.chatMsgIdx, sel)
-			marked = sel
-		}
-		msgs := m.chatMessages(m.chatWidth(), marked)
-		costs := make([]int, len(msgs))
-		for i, l := range msgs {
-			costs[i] = len(l)
-		}
-		from, to := fitWindow(sel, costs, rows)
+		msgs, from, to := m.chatWindow(rows)
 		conv = slices.Concat(msgs[from:to]...)
 		if len(conv) > rows {
 			end := len(conv) - min(m.chatUp, len(conv)-rows)

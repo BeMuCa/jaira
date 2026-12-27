@@ -17,21 +17,36 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:24:19Z
+updated-at: 2026-12-27T23:37:39Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
 outcome-what: "Notifications are folded up by section (heading with total and new, only unseen entries), sections ranked by their newest entry; messages are only in the Chat tab, where x acknowledges the selected one"
 outcome-why: "Old, seen entries hid the new ones, and messages stood in two places"
 outcome-resolves: each item has its test; the look on a real board is left for the person
-review-summary: "Critique by the worker: shape stands. One list of rows is laid out once per reload and per fold; the chat draws one left and one right column. No simpler shape found that keeps the selection on its entry when sections move."
+review-summary: "The notifications open folded up. Each section shows its heading with two counts and only the entries not seen yet. Enter on a heading opens the section and folds it up again; a heading marks nothing as read and x on it deletes nothing. The section with the newest entry is on top. Messages are gone from this list: they are only in the Chat tab, where x acknowledges the selected message. The last commit fixes the nine findings of the bug hunt: message and entry are matched by key, x stays on the message that was selected, unsigned messages from an old jaira are listed as unproven, and a finished milestone has the time of its last ticket change."
 executed-by: opus-5-6
-review-gaps: "Optimize by the worker: enter-on-a-message path, its helper openChatWith and the message row went with the section; Derive's Now went with its last use. Nothing else to remove."
-blocked-reason: bug hunt findings
-round: 2
-back-from: testing
+review-gaps: |-
+  note: edge: a message that arrives while a message as tall as the chat window is selected is counted as read without ever being on screen, and nothing says that it is there (refreshChat and readShown, internal/tui/inbox.go:790 and 281; ran). Before the last commit the view moved to it. Fix: keep it unread until it is shown, or show a line that newer messages are below
+  note: edge: fix-now: the row of an unproven message about a ticket shows only the ticket id, no sender and no kind, because the ticket case comes before the message case (commsRowText, internal/tui/inbox.go:1079; ran: the row is "SA3BER  "). Fix: put the AboutMessages case first, with a test
+  note: limit: jaira inbox on the command line still calls such an old unsigned message a normal message; only the board lists it as unproven
+  note: limit: the three sections for workers, keys and unopened messages are not in the order the ticket names; they stand after PR CLOSED when times are equal
+blocked-reason: "review: small edges to fix now"
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
+test-verdict: "pass: go test ./internal/tui ./core/inbox ./core/release, internal/cli -run Inbox|Msg|Message, the two board-wide checks; by hand in tmux at 150 and 60 columns. whole suite: not run"
+hunt-verdict: "pass: one hunt over the branch, 9 findings, all fixed with tests; no second hunt after the fix"
+review-verdict: "accept: every point holds in the tests and on the demo board; no blocker, one small edge to fix now and one that needs a decision"
+review-round: 2
+review-check: "1. run ~/jaira-demo/demo-cn3.sh, wait for the line 'enter opens the board', press enter  2. press i: every section has a closed mark and its count, and below it only entries marked new; PR says 3 and 1 new  3. press arrow down to the heading PR, then enter: all 3 entries show and the mark points down; enter again: only the new one is left  4. look for messages in this list: there are none, the head counts them under Chat  5. press C, go to grace, press enter, then x: under the chat it says 'acknowledged: it leaves the remote after 7 days', and the message stays  6. press q until the board is closed, then delete the temp folder the script named"
+review-verdict-gaps: |-
+  note: edge: a message that arrives while a message as tall as the chat window is selected is counted as read without ever being on screen, and nothing says that it is there (refreshChat and readShown, internal/tui/inbox.go:790 and 281; ran). Before the last commit the view moved to it. Fix: keep it unread until it is shown, or show a line that newer messages are below
+  note: edge: fix-now: the row of an unproven message about a ticket shows only the ticket id, no sender and no kind, because the ticket case comes before the message case (commsRowText, internal/tui/inbox.go:1079; ran: the row is "SA3BER  "). Fix: put the AboutMessages case first, with a test
+  note: limit: jaira inbox on the command line still calls such an old unsigned message a normal message; only the board lists it as unproven
+  note: limit: the three sections for workers, keys and unopened messages are not in the order the ticket names; they stand after PR CLOSED when times are equal
+stop-after-fix: "true"
 ---
 
 # Die Abschnitte der Notifications sind zugeklappt und zeigen dann nur das Neue
@@ -93,3 +108,8 @@ back-count: 1
 9. bughunt: change: internal/tui/inbox.go:1136 (chatComposer) - class: the word about the last key stays while the selection moves on, and hides what the selected message is about. Example: x on one message, then up: "acknowledged: it leaves the remote after 7 days" stands under a message that was not. ran.
 hunt report: 9 findings, all change, all in this one note as asked | read whole: internal/tui/inbox.go, core/inbox inbox.go derive.go box.go archive.go chat.go rows.go slug.go; as a diff: model.go, view.go, internal/cli/inbox.go, README, notes; tests in part | not checked: a real terminal, Windows, two real clones for 5. No fault found in the folding, ranking and selection: 12 random walks of 150 steps. Widths 20 to 170 overflow only below 36 columns, base up to 118.
 - **2026-12-27 23:24 · Berk** — All 9 findings of the hunt are fixed. A long message is read page by page with up and down in the conversation. A finished milestone has the time its last ticket changed, read from the logbook. A waiting message without a kind comes from a jaira before 0.8.0 (a signed one always has a kind), so it is listed as unproven. Message and entry are matched by key, no longer by names. x acts on the message that was selected, also when another arrives. Tests: TestATallMessageCanBeReadWhole, TestAMilestoneOfFiledTicketsHasAStableTime, TestAnUnprovenMessageIsANotification, TestXAcknowledgesTheMessageThatWasSelected, TestAWaitingMessageIsShownWithoutTheCopy. No second hunt: the fresh review reads the whole branch, the fixes included.
+- **2026-12-27 23:24 · Berk** — worked: testing on opus-5-6 (by jaira move)
+- **2026-12-27 23:25 · Berk** — waiting: fresh review of feat/cn3sy9 for CN3SY9, BKHK32 and JAS3WT (background agent) since 00:25
+- **2026-12-27 23:33 · Berk** — review: fix-now: commsRowText shows an unproven message about a ticket with the ticket id alone
+- **2026-12-27 23:33 · Berk** — review: done at 413c724e3
+- **2026-12-27 23:37 · Berk** — The review's three edges are closed, the one left to decide as well: a message that arrives below a tall selected one stays unread until it is on screen, so its count stands beside the name (TestAMessageBelowTheWindowStaysUnread). The row of an unproven message names its sender also when it is about a ticket (TestAnUnprovenMessageIsANotification). stop-after-fix set: small delta, only the change since 413c724e3 is reviewed.

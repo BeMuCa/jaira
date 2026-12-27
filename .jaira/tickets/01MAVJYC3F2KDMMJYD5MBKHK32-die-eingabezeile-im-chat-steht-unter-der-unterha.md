@@ -18,21 +18,32 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-27T23:19:09Z
+updated-at: 2026-12-27T23:37:43Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
 outcome-what: "The composer and its status stand in the conversation's column behind a dividing line; own messages right, the other's left, times at the far right"
 outcome-why: "The line one types in started under the people list, so it did not show who one writes to"
 outcome-resolves: each item has its test; the look is left for the person
-review-summary: "Critique by the worker: shape stands. One list of rows is laid out once per reload and per fold; the chat draws one left and one right column. No simpler shape found that keeps the selection on its entry when sections move."
+review-summary: "In the chat a line divides the people from the conversation over the whole height. The line you type in and the word about the last send stand under the conversation and are as wide as it. Your own messages stand at the right, the other person's at the left, and the time is at the far right: the time alone today, else with the date. A window too narrow for the times leaves them out. The last commit lets you read a message taller than the window: arrow up goes through it page by page and then to the message before."
 executed-by: opus-5-6
-review-gaps: "Optimize by the worker: enter-on-a-message path, its helper openChatWith and the message row went with the section; Derive's Now went with its last use. Nothing else to remove."
-blocked-reason: bug hunt findings
-round: 2
-back-from: testing
+review-gaps: |-
+  note: edge: fix-now: after scrolling up in a tall message, esc back to the people keeps the scroll position; the newest message then shows from its middle or start, not its end, also one that arrives later (keyComms esc and renderChat, internal/tui/inbox.go:410 and 1356; ran). Fix: set chatUp to 0 on that esc, with a test
+  note: limit: in a tall message only the way up is marked; no line says that more follows below
+blocked-reason: "review: small edges to fix now"
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
+test-verdict: "pass: go test ./internal/tui ./core/inbox ./core/release, internal/cli -run Inbox|Msg|Message, the two board-wide checks; by hand in tmux at 150 and 60 columns. whole suite: not run"
+hunt-verdict: "pass: one hunt over the branch, 9 findings, all fixed with tests; no second hunt after the fix"
+review-verdict: "accept: position, dividing line, sides and times hold in the tests and on the demo board at 150 and 60 columns; no blocker, one small edge to fix now"
+review-round: 2
+review-check: "1. run ~/jaira-demo/demo-cn3.sh, wait for the line 'enter opens the board', press enter  2. press i, then C, then arrow down to grace: a line runs from top to bottom between the people and the chat  3. look at the chat: your messages are at the right, those of grace at the left, the times at the far right; older ones have a date  4. press enter twice and type a long sentence: it stands under the chat, right of the line, and its end stays in view  5. make the window about 60 columns wide: nothing runs out of the box  6. press esc twice, then q until the board is closed, and delete the temp folder the script named"
+review-verdict-gaps: |-
+  note: edge: fix-now: after scrolling up in a tall message, esc back to the people keeps the scroll position; the newest message then shows from its middle or start, not its end, also one that arrives later (keyComms esc and renderChat, internal/tui/inbox.go:410 and 1356; ran). Fix: set chatUp to 0 on that esc, with a test
+  note: limit: in a tall message only the way up is marked; no line says that more follows below
+stop-after-fix: "true"
 ---
 
 # Die Eingabezeile im Chat steht unter der Unterhaltung, nicht unter der Personenliste
@@ -73,3 +84,8 @@ back-count: 1
 - **2026-12-27 23:08 · Berk** — worked: critique on opus-5-6 (by jaira move)
 - **2026-12-27 23:08 · Berk** — worked: optimize on opus-5-6 (by jaira move)
 - **2026-12-27 23:08 · Berk** — waiting: one bug hunt over feat/cn3sy9 for CN3SY9, BKHK32 and JAS3WT together (background agent) since 00:08
+- **2026-12-27 23:24 · Berk** — worked: testing on opus-5-6 (by jaira move)
+- **2026-12-27 23:25 · Berk** — waiting: fresh review of feat/cn3sy9 for CN3SY9, BKHK32 and JAS3WT (background agent) since 00:25
+- **2026-12-27 23:33 · Berk** — review: fix-now: esc from a scrolled tall message keeps the scroll position for the newest one
+- **2026-12-27 23:33 · Berk** — review: done at 413c724e3
+- **2026-12-27 23:37 · Berk** — Esc from the conversation to the people drops the place in a tall message, so its end is in view again (TestAMessageBelowTheWindowStaysUnread). stop-after-fix set, see CN3SY9.
