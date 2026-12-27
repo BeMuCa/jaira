@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:37:57Z
+updated-at: 2026-12-27T23:38:00Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -36,8 +36,8 @@ round: 3
 back-from: review
 back-by: lane
 back-count: 1
-test-verdict: "pass: go test ./internal/tui ./core/inbox ./core/release, internal/cli -run Inbox|Msg|Message, the two board-wide checks; by hand in tmux at 150 and 60 columns. whole suite: not run"
-hunt-verdict: "pass: one hunt over the branch, 9 findings, all fixed with tests; no second hunt after the fix"
+test-verdict: "pass: go test ./internal/tui whole package after the last fix. whole suite: not run"
+hunt-verdict: "pass: stop-after-fix, no hunt in this round"
 review-verdict: "accept: every point holds in the tests and on the demo board; no blocker, one small edge to fix now and one that needs a decision"
 review-round: 2
 review-check: "1. run ~/jaira-demo/demo-cn3.sh, wait for the line 'enter opens the board', press enter  2. press i: every section has a closed mark and its count, and below it only entries marked new; PR says 3 and 1 new  3. press arrow down to the heading PR, then enter: all 3 entries show and the mark points down; enter again: only the new one is left  4. look for messages in this list: there are none, the head counts them under Chat  5. press C, go to grace, press enter, then x: under the chat it says 'acknowledged: it leaves the remote after 7 days', and the message stays  6. press q until the board is closed, then delete the temp folder the script named"
