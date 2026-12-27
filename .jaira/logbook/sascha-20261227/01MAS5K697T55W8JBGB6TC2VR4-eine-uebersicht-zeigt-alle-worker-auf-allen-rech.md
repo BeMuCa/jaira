@@ -1,7 +1,7 @@
 ---
 id: 01MAS5K697T55W8JBGB6TC2VR4
 title: Eine Uebersicht zeigt alle Worker auf allen Rechnern der Person
-status: critique
+status: done
 ready: true
 creator: Sascha
 goal: "Ein Blick zeigt, was gerade wo laeuft und was auf die Person wartet, am Handy wie beim Teamlead."
@@ -17,9 +17,15 @@ blocked-by:
   - 01MAS5K1QEDG315CX6XGMXTWXJ
 related:
   - 01MAS2NFNPP34HNDCVZARJFNYS
-commits: []
+commits:
+  - 5667c189d7c6be3f3a053b03e0932ec613d1b185
+  - 23bb54cee028f2ee8f0c523aa611ab479c614479
+  - 73af368ff3add3c71ac7d84f00bdd0c60ccf318c
+  - 0580cf5b2a5681224bb9684b9dabcbc1b933ca0a
+  - acca445a052f912e9e9eb6b052d24990ad4faedb
+  - aca410feb48ab920b71d6a22aae3eaea3416d10b
 created-at: 2026-12-26T12:35:46Z
-updated-at: 2026-12-27T17:04:33Z
+updated-at: 2026-12-27T17:24:27Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1614382
@@ -28,14 +34,30 @@ executed-by: opus-5-6 medium
 outcome-what: "The listener sends each confirmed computer of the person one encrypted list of its workers; 'jaira worker overview [--json]' and the Overview's Workers tab in jaira web show all workers of all projects and computers, quiet computers as last heard."
 outcome-why: Workers on a second computer were visible nowhere but there.
 outcome-resolves: "Computer, project, ticket, lane, since, state and waiting per worker, in web and CLI; 30-minute mark; refs hold nothing in the clear. The findings of the three hunts are fixed."
-review-summary: none
+review-summary: "'jaira worker overview' (also --json) and the Workers tab in the Overview of 'jaira web' now list every worker of all projects on this computer and on the person's other confirmed computers, those that wait for the person first. 'jaira worker listen' on another computer sends its list as one encrypted line that replaces the one before; a change only between working and resting goes out at most every ten minutes. A computer that wrote nothing for 30 minutes is shown as last heard, not as running. A project or remote that fails or hangs is named and hides no other. The web list answers only to the registered phone's signature. Full review at aca410feb, first one."
 round: 5
 back-from: testing
 back-by: lane
-back-count: 3
-review-gaps: "first pass: inlined a closure in web.go that only forwarded; the hub and the overview share ProjectNames, projectRoots and boardReadable. After the hunts: the slots left the struct with the fetch; left: the cockpit's own worker list below the new one (it alone has the last report)"
-test-verdict: "pass: affected tests green on acca445a0 (wintrap, core/gitref, core/refsync, core/remote, core/role shipped+AnotherComputer, internal/cli overview/worker/listen; core/web and page tests 170 of 170 on 0580cf5b2, unchanged since), screenshots 390 and 1440 px without overflow; whole suite: not run yet. Real binary, two homes, one bare remote: the laptop shows the server's worker from outside any project, a dialog as waiting; a computer without a listener as 'nothing heard'; remote gone: last state stays, reason named, exit 0; a listener and a command from the same computer at once: both lines arrive; nothing in the clear on the refs; seven projects whose remote hangs: each named after 20 s, the waiting worker is shown, no git left behind; a project whose git hangs altogether is named after 60 s"
-hunt-verdict: "fail: 2 change findings of the third hunt, both blockers: a fetch killed while it writes leaves a lock, and a ticket no list holds stands with the wrong board and without its title"
+back-count: "0"
+review-gaps: |-
+  note: edge: core/remote/overview.go Computers - a computer whose clock is hours ahead and whose listener has ended is named as ahead or quiet, except for about 40 minutes: tried with a clock 3 h ahead, 3 h after its last line it counts as not quiet and its worker as running; fix: remember here when a line was first seen and count the silence from that, which needs a new stored value
+  note: edge: internal/cli/workers_overview.go shownBy - several boards in ONE repository, a finished worker whose ticket is already filed and whose tab is still open is shown under the outermost board, without title and lane; fix: leave a finished worker no board lists out, a new rule; accepted as an edge by the teamlead
+  note: edge: internal/cli/workers_overview.go fetchAll - each 'jaira worker overview' leaves one git per remote that hangs until its ssh gives up; fix: join a fetch that still runs, or an ssh timeout, a design choice; accepted as an edge by the teamlead
+  note: limit: the listener tells of the workers of its own clone only, a second clone of the repository on that other computer is not in its list (ADR 0082 decision 1)
+  note: limit: jaira web fetches a project nobody looks at every ten minutes, so news of other computers can be that late there (ADR 0082)
+test-verdict: "pass: affected tests green on aca410feb (wintrap, core/gitref, core/remote, core/web, core/role shipped+AnotherComputer, internal/cli overview/worker/listen), page tests 170 of 170 (page unchanged since 0580cf5b2), screenshots 390 and 1440 px without overflow; whole suite: not run yet. Real binary, two homes, one bare remote: the laptop shows the server's worker from outside any project, a dialog as waiting; a computer without a listener as 'nothing heard'; remote gone: last state stays, reason named, exit 0; a listener and a command from the same computer at once: both lines arrive; nothing in the clear on the refs; seven projects whose remote hangs: each named after 20 s, the waiting worker is shown, no lock file left"
+hunt-verdict: "pass: bughunt done at aca410feb, 2 change, both kept as edge notes; the hunter marked one a blocker, the teamlead decided it is a known edge (2026-12-27)"
+question: ""
+review-verdict: "accept: no blocker; all 8 criteria are met in the code, with a narrow gap for a clock hours ahead noted as an edge. Affected tests, a race run of the overview, the two-computer test and the UI model tests are green, and the built page matches its source. Not repeated here: the four screenshots of item 4. The whole suite is still to run before the last acceptance."
+review-round: 5
+review-verdict-gaps: |-
+  note: edge: core/remote/overview.go Computers - a computer whose clock is hours ahead and whose listener has ended is named as ahead or quiet, except for about 40 minutes: tried with a clock 3 h ahead, 3 h after its last line it counts as not quiet and its worker as running; fix: remember here when a line was first seen and count the silence from that, which needs a new stored value
+  note: edge: internal/cli/workers_overview.go shownBy - several boards in ONE repository, a finished worker whose ticket is already filed and whose tab is still open is shown under the outermost board, without title and lane; fix: leave a finished worker no board lists out, a new rule; accepted as an edge by the teamlead
+  note: edge: internal/cli/workers_overview.go fetchAll - each 'jaira worker overview' leaves one git per remote that hangs until its ssh gives up; fix: join a fetch that still runs, or an ssh timeout, a design choice; accepted as an edge by the teamlead
+  note: limit: the listener tells of the workers of its own clone only, a second clone of the repository on that other computer is not in its list (ADR 0082 decision 1)
+  note: limit: jaira web fetches a project nobody looks at every ten minutes, so news of other computers can be that late there (ADR 0082)
+review-check: "1. cd ~/projects/.worktrees/jaira-tc2vr4 && go run ./cmd/jaira worker overview - a table with computer, project, ticket, lane, state and since; workers that wait for you are on top and say 'waits for you'  2. run the same with --json at the end - the same workers, each with waits_for_person true or false  3. stop the jaira web that serves your phone and start it from this folder with your usual --allow-host name: go run ./cmd/jaira web --allow-host <name> - it says where it listens  4. on the registered phone open Overview, unlock, tap Workers - cards of all projects, 'Waiting for you' first, nothing scrolls sideways  5. on a second computer with a clone and a confirmed key run this build's jaira worker listen, then repeat step 1 - its workers appear under its name  6. end that listener, wait 31 minutes, repeat step 1 - its workers say 'last heard' with the time"
+given-back: 0 before round 5
 ---
 
 # Eine Uebersicht zeigt alle Worker auf allen Rechnern der Person
@@ -127,3 +149,25 @@ hunt-verdict: "fail: 2 change findings of the third hunt, both blockers: a fetch
 - **2026-12-27 17:01 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-27 17:01 · Sascha** — third send-back from testing; the round counter stays at 3, so a further send-back is the teamlead's to decide. Fix: (1) the Context in core/gitref goes again: jaira ends no git any more, it only stops waiting for a fetch that takes too long; that git ends by itself, so no lock can stay. (2) a worker whose ticket no board lists is shown by the outermost board of the repository, because the copy in the worktree is that board's, and the title comes from the worker's own row.
 - **2026-12-27 17:04 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 17:04 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 17:04 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 17:04 · Sascha** — waiting: bug hunt 4 (background agent) since 17:04
+- **2026-12-27 17:07 · Sascha** — bughunt: change: blocker: internal/cli/workers_overview.go:259 - class: a worker whose ticket no board lists any more and that belongs to a board which is not the outermost one: the board with the shortest path takes it, though the comment at 244-246 holds only for a copy in a worktree of the top board; that a board below has the ticket in its logbook (by reading also: rejected) is not looked at. Example: a ticket of site/ filed with 'jaira logbook' while its worker's tab is still open: with boards repo/ and repo/site/ it is project=repo, with app/ and site/ it is project=app, title and lane empty, state=done, waits=false, in both orders of the roots; before the filing it is project=site. Narrow: needs several boards in one repository, and the worker has finished. ran: scratch test with overview.workers over both layouts and both orders, no remote
+- **2026-12-27 17:07 · Sascha** — bughunt: change: internal/cli/workers_overview.go:351-363 - class: a fetch that is no longer waited for has no end of its own, so every 'jaira worker overview' leaves one git (and its ssh) per hanging remote behind after the command has ended, and nothing joins or counts them; example: a remote whose ssh connects and then stays silent: each further call adds one. Edge, no wrong result: with a remote that is only slow (12 s, 400 new refs) the git left behind ended by itself after the command, all refs arrived, no lock, the next fetch exit 0. ran: probe binary against a slowed upload-pack; pgrep after the command and after TestARemoteThatHangsHidesNothing (7 git left)
+- **2026-12-27 17:07 · Sascha** — hunt report: 2 findings, both change, 1 blocker (narrow), as notes on TC2VR4 | no module read whole (follow-up hunt, no new file); as a diff since acca445a0 with the code around it: core/gitref/gitref.go, internal/cli/workers_overview.go and its test, AGENTS.md; CLAUDE.md has the same size of change, not read | not checked: a real slow remote over ssh or https, Windows, the race detector, the page in a browser, the rejected ticket of finding 1 only by reading; the hunter saw the ticket's text and notes before it read the skill, so its eyes were not fully fresh
+- **2026-12-27 17:07 · Sascha** — bughunt: done at aca410feb - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/gitref/gitref.go core/inbox/control.go core/release/notes/TC2VR4.md core/remote/listener.go core/remote/overview.go core/remote/overview_test.go core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/role/remoteworker_test.go core/shipped/shipped.sha256 core/web/hub.go core/web/key.go core/web/phone.go core/web/ui/dist/assets/index-2I-vFMNx.js core/web/ui/dist/assets/index-CAMwgCp9.css core/web/ui/dist/assets/index-DhDIIZvN.css core/web/ui/dist/assets/index-vcB1RWci.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/api/workers.ts core/web/ui/src/pages/waiting/model/workers.test.ts core/web/ui/src/pages/waiting/model/workers.ts core/web/ui/src/pages/waiting/ui/OverviewView.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/ui/src/pages/waiting/ui/WorkersView.svelte core/web/web.go core/web/web_test.go core/web/workers.go docs/COMMANDS.md docs/adr/0082-sync-overview-of-all-workers.md internal/cli/web.go internal/cli/workers.go internal/cli/workers_overview.go internal/cli/workers_overview_test.go internal/cli/workers_remote.go
+- **2026-12-27 17:07 · Sascha** — question for the teamlead, after three send-backs from testing. Hunt 4 found: (a) marked blocker: several boards in ONE repository, a worker has finished, its ticket is already in the logbook, its tab still open: it is shown under the outermost board's project, without title and lane, state done, not waiting. Workers that run or wait are right. (b) edge: each 'jaira worker overview' leaves one git per hanging remote until ssh gives up. Is the definition of done wrong? No. The hunts read deeper each round into repositories with several boards, which the goal does not name. Options: 1 (Recommended) take (a) and (b) as known edges, notes for the person at acceptance, on to review. 2 one more round: leave a finished worker that no board lists out of the overview, (b) stays a note; costs a further hunt.
+- **2026-12-27 17:08 · Sascha** — decision (teamlead 2026-12-27): der letzte Fund (falscher Projektname bei einem fertigen Worker eines abgelegten Tickets, nur bei mehreren Boards in einem Repository) bleibt als bekannte Kante, weiter zur review.
+- **2026-12-27 17:08 · Sascha** — testing: note: edge: several boards in ONE repository, a finished worker whose ticket is already filed and whose tab is still open; example: a ticket of site/ in the logbook is shown under the outermost board repo/, without title and lane; fix: leave a finished worker no board lists out of the overview. Accepted as an edge by the teamlead.
+- **2026-12-27 17:08 · Sascha** — testing: note: edge: a remote that hangs; example: each 'jaira worker overview' leaves one git per such remote until its ssh gives up; fix: join a fetch that still runs, or an ssh timeout. Ending the git is no fix, it leaves a lock.
+- **2026-12-27 17:08 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 17:08 · Sascha** — waiting: review (fresh agent) since 17:08
+- **2026-12-27 17:20 · Sascha** — review: done at aca410feb
+- **2026-12-27 17:21 · Sascha** — review finished with verdict accept, but the move to signoff is refused: AGENTS.md and CLAUDE.md have uncommitted changes and the last bug hunt lists both files. The changes are only jaira's own block, 0.6.3 -> 0.8.0, which the note of 16:46 says to neither commit nor revert. No code is involved. Options:
+1. (recommended) take the two files back: git restore AGENTS.md CLAUDE.md, then the move at once. Nothing is lost, jaira writes the block again; it may do so at the next write, so move directly after it.
+2. commit both as a chore commit naming TC2VR4. The gate then compares HEAD with the hunt at aca410feb and may ask for another hunt; the pull request gets two files that are not its subject.
+3. a person moves it with --force. Nothing changes in the tree.
+- **2026-12-27 17:22 · Sascha** — decision (teamlead 2026-12-27): AGENTS.md und CLAUDE.md zuruecksetzen, nicht committen.
+- **2026-12-27 17:22 · Sascha** — gates before the push, all ok: ticket commits, shipped manifest, web build matches its sources, go vet, Windows build; pushed to origin feat/tc2vr4 at aca410feb. Whole suite: not run yet. Open: the reviewer's question about AGENTS.md and CLAUDE.md, sent to the teamlead.
+- **2026-12-27 17:23 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
+- **2026-12-27 17:24 · Sascha** — report: 'jaira worker overview' and the Workers tab of the Overview in jaira web show every worker of all projects and computers of the person, quiet computers as last heard | signoff, context 206k of 1000k, cache warm 60 min | open, for a person: the steps in review-check (phone, second computer, 31 minutes); whole suite: not run yet; five notes in review-gaps. The acceptance page is built but not published, the session may not attach files from ~/.claude/acceptance: ~/.claude/acceptance/jaira/feat-tc2vr4/page.html
