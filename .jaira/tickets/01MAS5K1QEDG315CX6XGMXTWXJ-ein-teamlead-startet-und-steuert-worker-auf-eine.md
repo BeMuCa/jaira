@@ -23,7 +23,7 @@ related:
   - 01MAS4E8694595N3DHNJAHVD53
 commits: []
 created-at: 2026-12-26T12:35:41Z
-updated-at: 2026-12-27T15:02:44Z
+updated-at: 2026-12-27T15:09:38Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-4097926
@@ -33,13 +33,13 @@ outcome-what: "jaira worker start|stop|ls|answer --on <computer>, worker watch, 
 outcome-why: "Work could only be moved to another computer over ssh and Herdr. The two computers share the board's remote and have keys since SA3BER, so four fixed commands over refs of their own are enough, and none of them can run text."
 outcome-resolves: "On the laptop 'start AB12CD on the server' works without ssh; the question, the answer and the end travel by themselves."
 review-summary: "none"
-round: 8
+round: 9
 back-from: testing
 back-by: lane
-back-count: 3
-review-gaps: none in the delta since dde0d52c2
+back-count: 1
+review-gaps: none in the delta since fae84bd69
 test-verdict: "pass: affected tests green (RC=0), whole suite not run"
-hunt-verdict: "fail: bughunt done at dde0d52c2, 2 blockers: the permission is read once per pass of the queue; a late stop leaves the waiting start alive"
+hunt-verdict: "fail: bughunt done at fae84bd69, 2 blockers: a stop without permission takes a start out; commands of two computers are not in the order of sending"
 review-verdict: "accept: no blocker, DoD 1-6 and 8-12 are met by the code and their tests; two small edges to close first; DoD 7 is the person's and open; the whole suite has not run yet"
 review-round: 4
 review-verdict-gaps: |-
@@ -193,3 +193,13 @@ internal/cli/workers_remote.go listen --every: nobody asked for it, tests use --
 - **2026-12-27 15:02 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-27 15:02 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-27 15:02 · Sascha** — waiting: bug hunt of the delta (background agent) since 15:02
+- **2026-12-27 15:06 · Sascha** — bughunt: change: blocker: core/remote/listener.go:351-354 (withdraw, :301-313) with :348 - class: a refused stop takes the waiting start out whatever it was refused for, not only when it is late; so a computer that is confirmed but not allowed here (never allowed, or its permission taken back) cancels the start of an allowed one, although a command without permission must have no effect, and the inbox on the target says 'was not carried out'. Example: laptop (allowed) has a start waiting for room, a third own computer (not allowed) sends stop for that ticket: laptop is told 'its worker was stopped', the start never runs once there is room. New in fae84bd69. ran: scratch test over go test -overlay in core/remote: fails at fae84bd69 (carried out nothing, want start), the same test passes with listener.go of dde0d52c2
+- **2026-12-27 15:06 · Sascha** — bughunt: change: blocker: core/remote/listener.go:298-302 (withdraw) and :348, fed by accept :252-256 and remote.go:388 - class: the place in the queue is taken for the order of sending, but commands that arrive in one Tick are queued sender by sender, sorted by key id, not by their time (At); so a stop from one computer can stand before an older start from another. Example: both allowed, laptop sends start, five minutes later the other computer sends stop, the listener reads both in one Tick (it was off or busy meanwhile, or both fell between two Ticks): stop finds nothing, then the start runs, and the worker runs on against the later command. Needs two sending computers; one sender alone is in order. ran: scratch test over go test -overlay in core/remote, -count=8 with random keys: 7 of 16 carried out 'stop' and then 'start'
+- **2026-12-27 15:06 · Sascha** — hunt report: 2 findings, both change and blocker, as notes on MXTWXJ | read whole: none; read as a diff since dde0d52c2: core/remote/listener.go, core/remote/remote_test.go, docs/adr/0081, with listener.go and remote.go around them; the other files of the list did not change | not checked: nothing with a real Herdr or a second computer; go test -race ./core/remote/ passes
+- **2026-12-27 15:06 · Sascha** — bughunt: done at fae84bd69 - 2 findings (2 change, 0 pre-existing) in 1 module, follow-up hunt since dde0d52c2; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/inbox/box.go core/inbox/control.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/rows.go core/refsync/refsync.go core/release/notes/MXTWXJ.md core/remote/listener.go core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/remoteworker_test.go core/role/worker_test.go core/shipped/shipped.sha256 core/worker/worker.go docs/COMMANDS.md docs/adr/0081-sync-workers-on-another-computer-over-signed-commands.md internal/cli/workers.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go
+- **2026-12-27 15:06 · Sascha** — decision (worker 2026-12-27): the queue is sorted by the time of sending, and whether a command may do anything (key, permission) is asked apart from whether it is too old. The special case that let a refused stop still take a start out goes. The last findings all came from these two being mixed: a stop judged as a whole, and the place in the queue taken for the order of sending. No criterion of the definition of done changes
+- **2026-12-27 15:07 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 15:09 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 15:09 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 15:09 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 15:09 · Sascha** — waiting: bug hunt of the delta (background agent) since 15:09

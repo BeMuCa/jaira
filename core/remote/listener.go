@@ -257,6 +257,8 @@ func (l *Listener) accept(got []Got) error {
 	if !slices.ContainsFunc(l.st.Jobs, func(j job) bool { return !j.Taken }) {
 		return nil
 	}
+	// By the time of sending: they were read computer by computer.
+	slices.SortStableFunc(l.st.Jobs, func(a, b job) int { return a.At.Compare(b.At) })
 	if err := l.save(); err != nil {
 		return err
 	}
@@ -296,8 +298,7 @@ func (l *Listener) look() error {
 }
 
 // withdraw takes the starts that a stop finds before it out of the queue, and says
-// whether there were any. A start behind it was sent after it. However late the stop
-// comes, it does that much: when in doubt, nothing starts.
+// whether there were any. A start behind it was sent after it.
 func (l *Listener) withdraw(stop job) (had bool) {
 	for _, o := range slices.Clone(l.st.Jobs[:l.job(stop.ID)]) {
 		if o.Cmd.Op != Start || o.Cmd.Ticket != stop.Cmd.Ticket {
@@ -315,14 +316,22 @@ func (l *Listener) withdraw(stop job) (had bool) {
 // refusal says why a command must not be carried out now, "" for none. It is asked right
 // before, not when the command came: it may have stood in the queue for days since.
 func (l *Listener) refusal(j job) string {
-	late := l.now().Sub(j.At)
 	switch {
 	case j.Bad != "":
 		return j.Bad
 	case !l.peers[j.From].Allowed:
 		return "that computer is not allowed to start workers here any more"
-	case j.Told:
-		return "" // a start that waits for room; the state of its ticket is what counts
+	case j.Told: // a start that waits for room; the state of its ticket is what counts
+	case j.Cmd.Op == Stop: // it has something to do first, see do
+	default:
+		return l.stale(j)
+	}
+	return ""
+}
+
+// stale says why the time at which a command was sent rules it out, "" for no reason.
+func (l *Listener) stale(j job) string {
+	switch late := l.now().Sub(j.At); {
 	case late > CommandFor:
 		return fmt.Sprintf("it was sent %s ago, and one older than %s is not carried out any more. Send it again if it is still wanted; if it was sent just now, compare the clocks of the two computers", late.Round(time.Minute), CommandFor)
 	case late < -clockSkew:
@@ -349,9 +358,6 @@ func (l *Listener) work(ctx context.Context) error {
 			continue // that stop takes it out
 		}
 		if why := l.refusal(j); why != "" {
-			if j.Cmd.Op == Stop && l.withdraw(j) {
-				why = "its start was taken out of the queue; for a worker that runs, " + why
-			}
 			l.drop(j.ID)
 			l.reply(j, Refused, why)
 			continue
@@ -436,6 +442,14 @@ func (l *Listener) do(ctx context.Context, j job) error {
 			if err := l.save(); err != nil {
 				return err
 			}
+		}
+		// However late it comes, it keeps the start before it from starting. A worker that
+		// runs may be a later one.
+		if why := l.stale(j); why != "" {
+			if waited {
+				why = "its start was taken out of the queue; for a worker that runs, " + why
+			}
+			return errors.New(why)
 		}
 		switch err := l.Host.Stop(ctx, id); {
 		case err != nil && !waited:

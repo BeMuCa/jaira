@@ -1061,6 +1061,68 @@ func TestALateStopTakesTheWaitingStartOut(t *testing.T) {
 	r.ran()
 }
 
+// second is one more computer of ada's that the server knows, and allows or not.
+func (r *rig) second(allowed bool) *Node {
+	r.t.Helper()
+	n := r.computer("second", "ada", r.t.TempDir())
+	know(r.t, n, r.server)
+	know(r.t, r.server, n)
+	if allowed {
+		_, err := r.server.Allow(self(r.t, n), true)
+		must(r.t, err)
+	}
+	return n
+}
+
+// A stop without permission does nothing at all, however it got into the queue.
+func TestAStopWithoutPermissionLeavesTheStartAlone(t *testing.T) {
+	for name, late := range map[string]time.Duration{"in time": time.Minute, "late": 2 * time.Hour} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t)
+			other := r.second(false)
+			r.host.full = true
+			r.send(r.laptop, start(one))
+			r.tick()
+			r.told(Waiting)
+			r.now = r.now.Add(time.Second)
+			r.send(other, Command{Op: Stop, Ticket: one})
+			r.now = r.now.Add(late)
+			r.host.full = false
+			r.tick()
+			r.tick()
+			r.told(Started)
+			r.ran("start " + one)
+		})
+	}
+}
+
+// Two computers' commands count in the order in which they were sent, whatever their
+// keys are called.
+func TestTwoComputersInTheOrderOfSending(t *testing.T) {
+	for _, swap := range []bool{false, true} {
+		t.Run(fmt.Sprint(swap), func(t *testing.T) {
+			r := newRig(t)
+			first, then := r.laptop, r.second(true)
+			if swap {
+				first, then = then, first
+			}
+			r.send(first, start(one))
+			r.now = r.now.Add(5 * time.Minute)
+			r.send(then, Command{Op: Stop, Ticket: one})
+			r.host.fail = ErrNoWorker
+			r.tick()
+			r.ran("stop " + one)
+
+			r.host.fail = nil
+			r.send(first, Command{Op: Stop, Ticket: two})
+			r.now = r.now.Add(5 * time.Minute)
+			r.send(then, start(two))
+			r.tick()
+			r.ran("stop "+one, "stop "+two, "start "+two)
+		})
+	}
+}
+
 // Ended right after a command was marked as taken, a listener does not know more.
 func TestAListenerEndedBetweenTakingAndTheQueue(t *testing.T) {
 	r := newRig(t)
