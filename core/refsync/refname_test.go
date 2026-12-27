@@ -186,6 +186,21 @@ func TestAMilestoneWithASafeNameIsEditedAndRenamed(t *testing.T) {
 	}
 }
 
+// A ref whose file name leaves out the ID is the same case: the teammate's
+// version is what an edit here starts from.
+func TestARefWithoutItsIDInTheNameIsNotOverwritten(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	putRef(t, ada, "K3F9QZ", "a-K3F9QZ.md", body)
+	incoming(t, ada, grace)
+	rawRef(t, ada, "K3F9QZ", "b.md", body+"theirs\n")
+	incoming(t, ada, grace)
+	edit(t, grace, "K3F9QZ", func(m *milestone.Milestone) { m.SetGoal("mine") })
+	flushSent(t, grace)
+	if file, content := refNow(t, ada, "K3F9QZ"); file != "b-K3F9QZ.md" || !strings.Contains(content, "theirs") {
+		t.Errorf("the ref carries %q, %q", file, content)
+	}
+}
+
 // Two people change it at once: both changes are on the ref in the end.
 func TestTwoChangesOfAMilestoneWithASafeNameAreBothKept(t *testing.T) {
 	ada, grace, _ := twoSides(t)
@@ -204,6 +219,40 @@ func TestTwoChangesOfAMilestoneWithASafeNameAreBothKept(t *testing.T) {
 	}
 	if got := diskFiles(t, grace); got != file {
 		t.Errorf("disk has %s", got)
+	}
+}
+
+// A milestone from before IDs whose old name no file can have is moved to its
+// ID like the others: what is taken out of it here does not come back from the
+// old ref, and what an older build still writes there is merged.
+func TestAnOldNameThatIsNoFileIsMovedToItsID(t *testing.T) {
+	const gone, later = "01M2GGKMFB1XXK7V8AFW0YGWX1", "01M2GGKMFB1XXK7V8AFW0YGWX2"
+	for _, key := range []string{"q4", "aux"} {
+		t.Run(key, func(t *testing.T) {
+			ada, grace, _ := twoSides(t)
+			id := milestone.LegacyID(key)
+			round := func() string {
+				if _, err := grace.syncer.Incoming(); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := grace.syncer.FetchMilestones(grace.store); err != nil {
+					t.Fatal(err)
+				}
+				flushSent(t, grace)
+				_, content := refNow(t, ada, id)
+				return content
+			}
+			rawRef(t, ada, key, key+".md", body+"\n- "+gone+"\n")
+			round()
+			edit(t, grace, id, func(m *milestone.Milestone) { m.Remove(gone) })
+			if content := round(); strings.Contains(content, gone) {
+				t.Errorf("the removed ticket is back: %q", content)
+			}
+			rawRef(t, ada, key, key+".md", body+"\n- "+gone+"\n- "+later+"\n")
+			if content := round(); strings.Contains(content, gone) || !strings.Contains(content, later) {
+				t.Errorf("after an older build's edit: %q", content)
+			}
+		})
 	}
 }
 
@@ -294,6 +343,7 @@ func TestALinkOutOfTheBoardIsReplacedNotFollowed(t *testing.T) {
 			}
 			link := filepath.Join(milestone.Dir(grace.store.Root), c.file)
 			symlink(t, outside, link)
+			symlink(t, outside, link+".new") // no name beside it is trusted either
 			c.write(t, ada, grace)
 			if err := grace.syncer.Repo.Fetch(); err != nil {
 				t.Fatal(err)
@@ -304,7 +354,7 @@ func TestALinkOutOfTheBoardIsReplacedNotFollowed(t *testing.T) {
 			if b, _ := os.ReadFile(outside); string(b) != body {
 				t.Errorf("the file outside says %q", b)
 			}
-			if b, _ := os.ReadFile(link); string(b) == body || diskFiles(t, grace) != c.file {
+			if b, _ := os.ReadFile(link); string(b) == body || diskFiles(t, grace) != c.file+","+c.file+".new" {
 				t.Errorf("the milestone says %q, disk has %s", b, diskFiles(t, grace))
 			}
 		})

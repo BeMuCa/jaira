@@ -442,11 +442,15 @@ func (y *Syncer) IncomingMilestones(root string) (wrote, filed []string, renamed
 			// The mark a rename of the name-keyed era left: the milestone is
 			// under its new name now, so the old file goes if this disk still
 			// has it, and nothing is written. A file with an ID in its name is
-			// its own ref's to rename or remove.
-			if _, _, idNamed := milestone.SplitFile(strings.TrimSuffix(file, ".md")); idNamed {
+			// its own ref's to rename or remove; asked of the disk, which may
+			// ignore case.
+			old := filepath.Join(milestone.Dir(root), file)
+			if slices.ContainsFunc(milestoneFiles(root), func(m diskMilestone) bool {
+				return m.IDNamed && milestone.SameFile(filepath.Join(milestone.Dir(root), m.File), old)
+			}) {
 				continue
 			}
-			if err := os.Remove(filepath.Join(milestone.Dir(root), file)); err == nil {
+			if err := os.Remove(old); err == nil {
 				renamed[ref.Name] = to
 			}
 			continue
@@ -470,6 +474,12 @@ func (y *Syncer) IncomingMilestones(root string) (wrote, filed []string, renamed
 		// flush is refused and mergeRefused merges the edit into theirs.
 		if y.pendingMilestone(key, ref.Name, ref.ID) {
 			continue
+		}
+		// The old name cannot be a file, so SafeFile gave it the one with the
+		// ID, and Migrate will not see it: the move to the ID is made here.
+		moved := !milestone.IsID(key) && file != key+".md"
+		if moved {
+			content = milestone.MigrateContent(content)
 		}
 		path := filepath.Join(milestone.Dir(root), file)
 		others, hadFile := otherFilesWithID(root, ref.ID, file)
@@ -552,6 +562,12 @@ func (y *Syncer) IncomingMilestones(root string) (wrote, filed []string, renamed
 		}
 		if err := milestone.WriteFile(root, file, content); err != nil {
 			return wrote, filed, renamed, conflicts, err
+		}
+		if moved {
+			_ = milestone.SaveBase(root, ref.ID, milestone.Base{Content: string(content), OldSHA: sha})
+			if err := y.RecordMigration(ref.ID, file, content, sha); err != nil {
+				return wrote, filed, renamed, conflicts, err
+			}
 		}
 		if err := removeOthers(true); err != nil {
 			return wrote, filed, renamed, conflicts, err

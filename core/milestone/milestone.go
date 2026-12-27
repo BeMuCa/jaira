@@ -651,12 +651,20 @@ func WriteFile(root, file string, content []byte) error {
 	if ticket.InBoard(root, path) == nil {
 		return ticket.WriteAtomic(path, content)
 	}
-	// WriteAtomic follows a link; a rename takes its place.
-	tmp := path + ".new"
-	if err := ticket.WriteAtomic(tmp, content); err != nil {
+	// WriteAtomic follows a link; the rename of a file made here takes its
+	// place.
+	tmp, err := os.CreateTemp(Dir(root), ".jaira-tmp-*")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	defer os.Remove(tmp.Name()) // no-op once renamed
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := ticket.WriteAtomic(tmp.Name(), content); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 // AssignColour picks a colour for a new milestone: a random one none of the
