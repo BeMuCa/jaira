@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-27T23:07:14Z
+updated-at: 2026-12-27T23:07:17Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
@@ -30,7 +30,8 @@ claimed-at: 2026-12-27T22:58:15Z
 
 - [x] Eingabezeile und ihre Statusmeldung beginnen in der Spalte der Unterhaltung und nutzen nur deren Breite; langer Text zeigt sein Ende; Test
   proof: chatComposer, chatWidth; TestTheComposerIsUnderTheConversation
-- [ ] Eine senkrechte Linie trennt Personenliste und Unterhaltung ueber die ganze Hoehe; Test
+- [x] Eine senkrechte Linie trennt Personenliste und Unterhaltung ueber die ganze Hoehe; Test
+  proof: chatBesideLine; TestTheComposerIsUnderTheConversation (height and one column)
 - [ ] Bei schmalem Fenster laeuft nichts aus dem Rahmen; Test
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 - [ ] seen by a person: Eingabe im Chat ansehen
