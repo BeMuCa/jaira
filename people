@@ -1,5 +1,5 @@
 # jaira people: one person a line - the jaira name, a colon, then every other
 # name that means them (git user.name, git user.email), comma-separated.
 # 'jaira people alias' and 'jaira people rename' write this file.
-Berk: BeMuCa, berkc
+Berk: BeMuCa, berkc, id=2ae563bf1c99e300
 Sascha: alex, Alexander Sacharov, AlSa
