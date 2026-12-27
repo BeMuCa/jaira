@@ -1,7 +1,7 @@
 ---
 id: 01MAWA2J8JWQBJNCXZS280CEVF
 title: jairas eigener Block in AGENTS.md und CLAUDE.md haelt ein Ticket nicht mehr vor signoff auf
-status: critique
+status: done
 ready: true
 creator: Sascha
 goal: "Ein Ticket kommt nach signoff, auch wenn jaira selbst seinen Block in AGENTS.md oder CLAUDE.md neu geschrieben hat."
@@ -16,9 +16,12 @@ tags:
 blocked-by: []
 related:
   - 01MAS5K697T55W8JBGB6TC2VR4
-commits: []
+commits:
+  - a94b0088558a255ff766a87fb809277536e8862b
+  - f47e55cf64a1e57aa6288efb93f7b343370ece23
+  - fe120a2a2548d762d13161857b1fdeee0d0fd06c
 created-at: 2026-12-27T17:51:47Z
-updated-at: 2026-12-27T18:04:39Z
+updated-at: 2026-12-27T18:09:00Z
 assignee: Sascha
 assigned-by: Sascha
 updated-by: Sascha
@@ -28,25 +31,24 @@ outcome-what: "The bug-hunt check behind 'jaira move' ignores an uncommitted AGE
 outcome-why: "Every jaira command after an update rewrites the block, and the move to signoff was then refused although nobody changed anything"
 outcome-resolves: "DoD 1: gitrepo.HuntCoverage compares both sides outside the block as git's own diff shows them; tests for both sides, line endings, symlink, a board in a subdirectory. DoD 2: both files committed. Checked: concurrency (read only), error paths (git cannot answer: counts as open), unusual input (line endings, no last newline, deleted, no block), permissions (nothing new trusted)"
 executed-by: opus-5-6 medium
-review-summary: "Before a move, jaira asks git which files are changed but not committed; any such file made the bug hunt read as unknown and held the ticket. Now AGENTS.md and CLAUDE.md of the board are left out of that list when they differ from the last commit only inside jaira's own block. Old and new text are read off one full-file git diff, so line endings git ignores do not count; a symlinked instruction file is followed to its target. A change before or after the block, below the jaira:local marker, a removed or new block, or a deleted file still counts. The marker rules moved into the new package core/agentfile, shared by the writer and this check. The block in this repository's AGENTS.md and CLAUDE.md is renewed and committed, and a release note is added."
+review-summary: "Delta review from f47e55cf6 (13 added lines), with the changed module read whole. The check that holds a ticket for uncommitted files after its bug hunt now skips AGENTS.md and CLAUDE.md when only the block jaira writes itself differs from the last commit. It compares the text before the block, after it and below the jaira:local marker, as git's own diff shows both sides; any difference there still holds the ticket. This round makes that comparison independent of two git settings of the user, diff.relative and diff.suppressBlankEmpty: both findings of the previous review are answered, and their new tests fail without the fix. The block in this repository is committed at 0.8.0."
 review-gaps: |-
-  note: edge: fix-now: core/gitrepo/git.go onlyBlockChanged - with diff.suppressBlankEmpty=true git prints an empty context line without its leading space and patchSides drops it, so an empty line moved outside the block goes unseen (probe: covers instead of unknown); pass -c diff.suppressBlankEmpty=false on that diff and add a test case
-  note: edge: fix-now: core/gitrepo/git.go HuntCoverage - with diff.relative=true and the board in a subdirectory the changed list names CLAUDE.md, agentFilePaths names sub/CLAUDE.md, and a block-only change still holds the ticket (probe: unknown); pass --no-relative on the diff --name-only call and add a test case
+  note: elsewhere: core/gitrepo/git.go:410 HuntCoverage - the git log call still follows diff.relative: with diff.relative=true and the board in a subdirectory, a commit of the ticket that touches only files outside that directory is not listed, so an outdated bug hunt can read as current (git output checked in a probe repository); there before this change (a618747823), new ticket
   note: elsewhere: internal/cli/update.go refreshStaleBoard - the same automatic refresh also rewrites shipped lane files under .jaira/lanes/, which still count as uncommitted code and hold a move; there before this change, new ticket
-test-verdict: "pass: round 2, affected tests green (gitrepo hunt tests with -race, gitrepo, gate, move, board, wintrap, shipped files; RC=0), DoD 1-2 verified in the tree. Scratch board: a renewed block moves to signoff (rc 0), also with AGENTS.md a symlink and with autocrlf=true and LF on disk; a line outside the block is refused (rc 3). Round 1: 0.8.0 refuses the same move; deleted, unreadable, chmodded file and changed code still refused. The change writes nothing, so no two-writer case. whole suite: not run yet"
-hunt-verdict: "pass: bughunt done at f47e55cf6, 1 change (edge, no blocker: only with diff.suppressBlankEmpty or diff.relative set, both off by default), 2 pre-existing (notes for the person: shipped lane files refreshed after an update still count as open; diff.relative)"
+test-verdict: "pass: round 3, affected tests green (gitrepo hunt tests with -race, gitrepo, gate, move, board, wintrap, shipped files; RC=0); the new cases for diff.suppressBlankEmpty and diff.relative fail on the code before the fix and pass now; DoD 1-2 hold. The change writes nothing, so no two-writer case. whole suite: not run yet"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 3; the change finding of the hunt at f47e55cf6 is fixed"
 round: 3
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: both criteria are met and there is no blocker; two small edges under non-default git settings go back once as fix-now"
-review-round: 2
+review-verdict: "accept: both criteria are met, the two edges of the previous review are closed and tested; no blocker. The whole test suite was not run here, only the affected packages"
+review-round: 3
 review-verdict-gaps: |-
-  note: edge: fix-now: core/gitrepo/git.go onlyBlockChanged - with diff.suppressBlankEmpty=true git prints an empty context line without its leading space and patchSides drops it, so an empty line moved outside the block goes unseen (probe: covers instead of unknown); pass -c diff.suppressBlankEmpty=false on that diff and add a test case
-  note: edge: fix-now: core/gitrepo/git.go HuntCoverage - with diff.relative=true and the board in a subdirectory the changed list names CLAUDE.md, agentFilePaths names sub/CLAUDE.md, and a block-only change still holds the ticket (probe: unknown); pass --no-relative on the diff --name-only call and add a test case
+  note: elsewhere: core/gitrepo/git.go:410 HuntCoverage - the git log call still follows diff.relative: with diff.relative=true and the board in a subdirectory, a commit of the ticket that touches only files outside that directory is not listed, so an outdated bug hunt can read as current (git output checked in a probe repository); there before this change (a618747823), new ticket
   note: elsewhere: internal/cli/update.go refreshStaleBoard - the same automatic refresh also rewrites shipped lane files under .jaira/lanes/, which still count as uncommitted code and hold a move; there before this change, new ticket
 review-check: "1. cd ~/projects/.worktrees/jaira-80cevf && go test ./core/gitrepo -run TestHuntCoverage -v  2. the lines \"AGENTS.md, block only\" and \"CLAUDE.md, block only\" say PASS: a renewed block does not hold a ticket  3. the lines \"before the block too\", \"after the block too\" and \"the project's own area in the block\" say PASS: a change of your own still holds it  4. run go run ./cmd/jaira update --dry-run: it names neither AGENTS.md nor CLAUDE.md, so the block here is current. A try by hand needs a ticket with a finished bug hunt in a scratch board, so the test stands in for it"
 stop-after-fix: "true"
+given-back: 0 before round 3
 ---
 
 # jairas eigener Block in AGENTS.md und CLAUDE.md haelt ein Ticket nicht mehr vor signoff auf
@@ -98,3 +100,12 @@ stop-after-fix: "true"
 - **2026-12-27 18:03 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-27 18:04 · Sascha** — stop-after-fix set by the worker: the two fix-now edges are 13 added lines, three git calls get -c flags; patchSides itself and no lock is touched.
 - **2026-12-27 18:04 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 18:04 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 18:04 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 18:04 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 18:05 · Sascha** — waiting: review round 2 (fresh agent) since 18:05
+- **2026-12-27 18:06 · Sascha** — review: done at fe120a2a2
+- **2026-12-27 18:06 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-27 18:07 · Sascha** — report: 'jaira move' no longer counts an uncommitted AGENTS.md/CLAUDE.md as open when only jaira's own block was renewed; the block here is at 0.8.0 | signoff, context 152k of 1000k at the last reading, cache warm | open: acceptance by a person; whole suite: not run yet; branch not pushed; two pre-existing notes would need tickets of their own (shipped lane files refreshed after an update hold a move the same way; git log under diff.relative)
+- **2026-12-27 18:08 · Sascha** — Teamlead: die Hunt steht auf f47e55cf6; danach nur git-Schalter (diff.relative, diff.suppressBlankEmpty) mit je einem Test, gelesen von der zweiten review und vom Teamlead. Kein weiterer Hunt.
+- **2026-12-27 18:08 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
