@@ -110,6 +110,72 @@ func TestWebRoadmapCreateAfterAnUnplacedMilestoneIsRefused(t *testing.T) {
 	if _, ok := b.ls()["n"]; ok {
 		t.Error("a refused create wrote the milestone")
 	}
+
+	// Connecting an existing one there is the same stale choice.
+	if out, err := runCLI(t, b.dir, "milestone", "create", "loose"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	b.want(409, "POST", "/milestones/loose/connect", `{"after":["`+a+`"]}`)
+	if _, placed := b.ls()["loose"]["after"]; placed {
+		t.Error("a refused connect placed the milestone")
+	}
+}
+
+// The [+] beside a milestone never offers a predecessor that is off the
+// roadmap, and both of its writes land where it said they would.
+func TestWebRoadmapRightPlusSkipsUnplacedPredecessors(t *testing.T) {
+	for _, tc := range []struct {
+		name, after string
+		want        []string
+	}{
+		{"only one, off the roadmap", "off", nil},
+		{"first off, second on", "off,on", []string{"on"}},
+		{"first on, second off", "on,off", []string{"on"}},
+		{"all off", "off,off2", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := newRoadmapBoard(t)
+			ids := map[string]string{"on": b.create("on", "")}
+			cli := func(args ...string) {
+				t.Helper()
+				if out, err := runCLI(t, b.dir, append([]string{"milestone"}, args...)...); err != nil {
+					t.Fatalf("%v\n%s", err, out)
+				}
+			}
+			for _, n := range []string{"off", "off2", "loose"} {
+				cli("create", n)
+			}
+			cli("create", "b", "--after", tc.after)
+			want := []string{}
+			for _, n := range tc.want {
+				want = append(want, ids[n])
+			}
+
+			var cn web.Connectable
+			ans := b.want(200, "GET", "/roadmap/connectable?kind=right&id="+b.ms("b").ID, "")
+			if err := json.Unmarshal([]byte(ans), &cn); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(cn.After, want) {
+				t.Fatalf("right of b writes after %v; want %v", cn.After, want)
+			}
+			if !slices.ContainsFunc(cn.Choices, func(c web.RoadmapChoice) bool { return c.Label == "loose" }) {
+				t.Fatalf("loose is not offered: %+v", cn.Choices)
+			}
+			b.create("made", "", cn.After...)
+			j, _ := json.Marshal(map[string]any{"after": cn.After})
+			b.want(200, "POST", "/milestones/loose/connect", string(j))
+			for _, n := range []string{"made", "loose"} {
+				m, ok := b.ls()[n]
+				if !ok || m["after"] == nil {
+					t.Fatalf("%s is not on the roadmap: %v", n, m)
+				}
+				if got := afterOf(m); !slices.Equal(got, want) {
+					t.Errorf("%s after %v; want %v", n, got, want)
+				}
+			}
+		})
+	}
 }
 
 func TestWebRoadmapCreateConnectEditColourUnplace(t *testing.T) {

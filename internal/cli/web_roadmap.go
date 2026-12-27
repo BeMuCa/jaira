@@ -119,11 +119,33 @@ func (w *webSource) Connectable(kind, id string) (*web.Connectable, error) {
 		id = ms.ID
 	}
 	labels := milestone.Labels(all)
+	if slot == milestone.SlotRight {
+		all = drawnAfter(all, id)
+	}
 	out := &web.Connectable{After: milestone.Placement(all, slot, id), Choices: []web.RoadmapChoice{}}
 	for _, c := range milestone.Connectable(all, slot, id) {
 		out.Choices = append(out.Choices, web.RoadmapChoice{ID: c, Label: labels[c]})
 	}
 	return out, nil
+}
+
+// drawnAfter is all with the predecessors of id cut to those on the roadmap,
+// so the [+] beside it shares the first one that has an arrow, or starts a
+// swimlane when none has: what onRoadmap would refuse is never offered.
+func drawnAfter(all []*milestone.Milestone, id string) []*milestone.Milestone {
+	out := slices.Clone(all)
+	for i, ms := range all {
+		if ms.ID != id {
+			continue
+		}
+		cut := *ms
+		cut.After = slices.DeleteFunc(slices.Clone(ms.After), func(tok string) bool {
+			p := milestone.Resolve(all, tok)
+			return !slices.ContainsFunc(all, func(o *milestone.Milestone) bool { return o.ID == p && o.Placed })
+		})
+		out[i] = &cut
+	}
+	return out
 }
 
 func (w *webSource) CreateMilestone(in web.MilestoneInput) (string, error) {
@@ -143,9 +165,9 @@ func (w *webSource) CreateMilestone(in web.MilestoneInput) (string, error) {
 }
 
 // onRoadmap refuses a predecessor that was taken off the roadmap meanwhile: the
-// arrow would not be drawn, and the new milestone would stand in a swimlane
-// nobody chose. A name nobody carries is CreatePlaced's to refuse.
-// shortcut: read before CreatePlaced's lock, so a 'jaira milestone set
+// arrow would not be drawn, and a milestone created or connected there would
+// stand in a swimlane nobody chose. A name nobody carries is the write's to
+// refuse. shortcut: read before the write's lock, so a 'jaira milestone set
 // --no-roadmap' of another process can slip between; move into the lock if that
 // ever bites.
 func (w *webSource) onRoadmap(after []string) error {
@@ -176,6 +198,9 @@ func (w *webSource) EditMilestone(id string, in web.MilestoneInput) error {
 
 func (w *webSource) ConnectMilestone(id string, after []string) error {
 	defer w.begin()()
+	if err := w.onRoadmap(after); err != nil {
+		return err
+	}
 	_, err := milestone.Connect(w.root, w.s, w.late, id, after)
 	return w.msDone(err)
 }
