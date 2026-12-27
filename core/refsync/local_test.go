@@ -839,6 +839,93 @@ func TestTwoSendsAtOnceTellOnce(t *testing.T) {
 	}
 }
 
+// Several trees have a write on the chain that loses. Each is refused, whichever
+// sends first and whatever it does; none goes over the write that won.
+func TestEveryWriteOfARefusedChainIsRefused(t *testing.T) {
+	for name, second := range map[string]func(t *testing.T, s side, id string){
+		"write": func(t *testing.T, s side, id string) { setLane(t, s, id, "in-progress") },
+		"file": func(t *testing.T, s side, id string) {
+			if _, err := s.store.Archive(id); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"delete": func(t *testing.T, s side, id string) {
+			if _, err := s.store.Delete(id); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		for _, secondSends := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s,second sends=%v", name, secondSends), func(t *testing.T) {
+				main, wt, id, remote := twoTrees(t)
+				online := goOffline(t, wt, remote)
+				setGoal(t, wt, id, "bob's goal")
+				elsewhereSets(t, remote, id, map[string]string{ticket.FieldGoal: "ada's goal"})
+				online()
+				if err := main.syncer.Repo.Fetch(); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := main.syncer.Pull(id, true); err != nil {
+					t.Fatal(err)
+				}
+				second(t, main, id)
+				by := wt
+				if secondSends {
+					by = main
+				}
+				got, _, err := by.syncer.FlushAll()
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, r := range got {
+					if r.Outcome != outbox.Rejected {
+						t.Errorf("%s of %s is %s: %v", r.Op, r.Root, r.Outcome, r.Err)
+					}
+				}
+				if refs := run(t, remote, "git", "for-each-ref", gitref.Prefix); !strings.Contains(refs, id) {
+					t.Fatal("the ticket is off the remote")
+				}
+				if now := onRemote(t, remote, id); !strings.Contains(now, "ada's goal") {
+					t.Errorf("her write is gone:\n%s", now)
+				}
+				if n := len(main.syncer.LostRaces()); n != 2 {
+					t.Errorf("%d told, want each of the two", n)
+				}
+			})
+		}
+	}
+}
+
+// A refused delete is refused for every send that met it, too.
+func TestTwoSendsAtOnceOfARefusedDelete(t *testing.T) {
+	_, wt, id, remote := twoTrees(t)
+	online := goOffline(t, wt, remote)
+	if _, err := wt.store.Delete(id); err != nil {
+		t.Fatal(err)
+	}
+	elsewhere(t, remote, id)
+	online()
+	var wg sync.WaitGroup
+	for range 5 {
+		y := refsync.New(wt.store, "origin", "bob")
+		wg.Go(func() {
+			got, err := y.Flush()
+			if err != nil {
+				t.Error(err)
+			}
+			for _, r := range got {
+				if r.Outcome != outbox.Rejected {
+					t.Errorf("one send says %s: %v", r.Outcome, r.Err)
+				}
+			}
+		})
+	}
+	wg.Wait()
+	if lost := wt.syncer.LostRaces(); len(lost) != 1 {
+		t.Errorf("told %d times, want once", len(lost))
+	}
+}
+
 // A command can be killed right after it queued. The other trees find what waits
 // all the same, whatever kind it is.
 func TestAQueuedWriteIsFoundWithoutItsCommandEnding(t *testing.T) {

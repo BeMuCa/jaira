@@ -50,17 +50,32 @@ func (y *Syncer) judge(id string) (judgement, error) {
 	return judgement{lease: l.Confirmed, refs: l}, err
 }
 
+// baseOf is the state of the remote a write made now stands on. known says that a
+// ticket gone from the remote is put back knowingly.
+func baseOf(was gitref.Local, known bool) string {
+	switch {
+	case was.Tip == "":
+		return was.Confirmed
+	case was.Gone() && known:
+		return ""
+	}
+	return was.Base
+}
+
+// leaseOf is the lease of a write's outbox entry. On a chain that waits here it is
+// the state the chain stands on: the ref may have moved on to somebody else's write
+// since, and once the chain has lost to that, an entry leased on it would go over it.
+func (j judgement) leaseOf(known bool) string {
+	if j.refs.Tip == "" {
+		return j.lease
+	}
+	return baseOf(j.refs, known)
+}
+
 // writeLocal puts a write on the local ref; nil content is a deletion. known
 // says that a ticket gone from the remote is put back knowingly.
 func (y *Syncer) writeLocal(id string, content []byte, was gitref.Local, known bool) error {
-	base := was.Base
-	switch {
-	case was.Tip == "":
-		base = was.Confirmed
-	case was.Gone() && known:
-		base = ""
-	}
-	_, err := y.Repo.WriteLocal(id, content, was, base)
+	_, err := y.Repo.WriteLocal(id, content, was, baseOf(was, known))
 	if !errors.Is(err, gitref.ErrMoved) {
 		return err
 	}

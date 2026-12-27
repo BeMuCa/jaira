@@ -229,7 +229,7 @@ func (y *Syncer) adopted() error {
 // The entry's lease is the SHA of the ticket's own ref, which only moves once the
 // remote has accepted a push: the state the remote last confirmed to us. A ticket
 // with no ref yet leases the empty string, meaning "I expect this ref not to
-// exist".
+// exist". On top of a write that waits here it is the state that one was made on.
 //
 // After a freshness check the lease is the one that check found, not the SHA the
 // ref has by now: a fetch or a refusal in another process can move the ref in
@@ -254,16 +254,17 @@ func (y *Syncer) record(id string, content []byte, filed bool) error {
 	// A write still waiting that knew the ticket on the remote has not been told
 	// yet that it is gone there.
 	e, waits := y.Box.Pending(id)
+	known := !waits || e.Lease == ""
 	if filed {
-		err = y.Box.QueueFiled(id, content, j.lease, y.Actor)
+		err = y.Box.QueueFiled(id, content, j.leaseOf(known), y.Actor)
 	} else {
-		err = y.Box.Queue(id, outbox.OpWrite, content, j.lease, y.Actor)
+		err = y.Box.Queue(id, outbox.OpWrite, content, j.leaseOf(known), y.Actor)
 	}
 	if err != nil {
 		return err
 	}
 	y.dirty = true
-	return y.writeLocal(id, content, j.refs, !waits || e.Lease == "")
+	return y.writeLocal(id, content, j.refs, known)
 }
 
 // RecordDelete queues the removal of a ticket's ref, for a ticket that has been
@@ -286,7 +287,7 @@ func (y *Syncer) RecordDelete(id string) error {
 		}
 		return y.Repo.DropLocal(id, j.refs)
 	}
-	if err := y.Box.Queue(id, outbox.OpDelete, nil, j.lease, y.Actor); err != nil {
+	if err := y.Box.Queue(id, outbox.OpDelete, nil, j.leaseOf(false), y.Actor); err != nil {
 		return err
 	}
 	y.dirty = true

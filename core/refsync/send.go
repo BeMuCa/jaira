@@ -103,15 +103,18 @@ func (s sender) superseded(id string, op outbox.Op, content []byte) bool {
 	return !ok || e.Op != op || e.Content != string(content)
 }
 
-// elsewhere is the answer for an entry that is superseded. Another send that had
-// it refused has told that already; it is no less refused for this one, whose
-// caller may be waiting to say what became of the write.
+// elsewhere is the answer for an entry that is superseded. One that another send
+// had refused is on file, and no less refused for this one, whose caller may be
+// waiting to say what became of the write. What the remote has decides it.
 func (s sender) elsewhere(id string, op outbox.Op, content []byte) error {
-	kept := s.y.Box.Refused(id)
-	if was, err := os.ReadFile(kept); op != outbox.OpWrite || err != nil || !bytes.Equal(was, content) {
+	if _, newer := s.y.Box.Pending(id); newer {
 		return outbox.ErrSuperseded
 	}
-	r := Report{Kept: kept}
+	l, err := s.Repo.Local(id)
+	if err != nil || l.Confirmed == "" || op == outbox.OpWrite && s.Repo.HadAt(l.Confirmed, content) {
+		return outbox.ErrSuperseded
+	}
+	r := Report{Kept: s.y.Box.Refused(id)}
 	if w, err := s.y.winner(id); err == nil {
 		r.Winner = w
 	}
