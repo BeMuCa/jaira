@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-27T23:33:27Z
+updated-at: 2026-12-27T23:33:34Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
@@ -85,3 +85,4 @@ review-verdict-gaps: |-
 - **2026-12-27 23:08 · Berk** — waiting: one bug hunt over feat/cn3sy9 for CN3SY9, BKHK32 and JAS3WT together (background agent) since 00:08
 - **2026-12-27 23:24 · Berk** — worked: testing on opus-5-6 (by jaira move)
 - **2026-12-27 23:25 · Berk** — waiting: fresh review of feat/cn3sy9 for CN3SY9, BKHK32 and JAS3WT (background agent) since 00:25
+- **2026-12-27 23:33 · Berk** — review: fix-now: esc from a scrolled tall message keeps the scroll position for the newest one
