@@ -171,6 +171,31 @@ type Model struct {
 	// render would shell out on every keypress.
 	derivedFor  string
 	derivedShas []string
+	// diffFor is the ticket whose diff is loaded, diffRows its patch, diffNote
+	// where the patch came from, diffDir the checkout 'o' opens files in and
+	// diffNotice what the pane says when there are no rows. diffScroll is the
+	// top row of the diff pane and diffFocus gives it the keys. diffSel is the
+	// selected file and diffOpen the file whose rows show, -1 for none. diffScrollFor
+	// is the ticket those two belong to: a reload clears diffFor but keeps the
+	// scroll, and only a different ticket resets it. diffOpened is the 'o'
+	// confirmation in the diff title; like copied it clears on the next key.
+	diffFor       string
+	diffRows      []diffRow
+	diffNote      string
+	diffDir       string
+	diffNotice    paneNotice
+	diffScroll    int
+	diffHScroll   int
+	diffFocus     bool
+	diffSel       int
+	diffOpen      int
+	diffScrollFor string
+	diffOpened    string
+	diffOpenErr   bool
+	// diffLeftW is the ticket column's width once the divider has been dragged, and
+	// diffDrag says a drag is under way.
+	diffLeftW int
+	diffDrag  bool
 
 	// detail holds the fully loaded ticket, since the board only reads
 	// frontmatter for speed.
@@ -300,21 +325,37 @@ type Model struct {
 	// file (refusedLine).
 	refused string
 
-	// inboxEntries is what waits for this person (core/inbox), newest first,
-	// and inboxMarked the ids a card shows the mark for. Both are read on
-	// every reload. commsTab, commsIdx, chatIdx, chatPartners and chatLines
+	// inboxEntries is what waits for this person (core/inbox), by section and
+	// newest first in each, inboxMarked the ids a card shows the mark for, and
+	// inboxRead the keys of the entries already looked at. All are read on
+	// every reload. inboxStuck says that marking failed since the last reload.
+	// commsGone is the key of the selected notification when it left the list by
+	// itself: nothing is selected then. commsTab, commsIdx, chatIdx, chatPartners and chatLines
 	// are the Comms view (i): its tab, the cursor in the notification list,
 	// the cursor in the partner list and the conversation it shows. chatFocus
 	// says where the Chat tab's keys go, chatMsgIdx is the message selected in
 	// the conversation, chatInput what is being written, chatSending that a
 	// send is on its way, chatStatus the line about the last send or key, and
 	// chatRefs with chatRefIdx the open list of what a message points at (m).
+	// chatPartners are the inbox slugs of the people in the Chat tab, one per
+	// person; chatNames is what each is called, chatInboxes the slugs of theirs
+	// there are messages under, chatPerson the partner a slug of one of their
+	// names means, chatMine the reader's own slugs, and chatAuthors who committed
+	// lately, read when Comms opens.
 	inboxEntries []inbox.Entry
 	inboxMarked  map[string]bool
+	inboxRead    map[string]bool
+	inboxStuck   bool
 	commsTab     commsTab
 	commsIdx     int
+	commsGone    string
 	chatIdx      int
 	chatPartners []string
+	chatNames    map[string]string
+	chatInboxes  map[string][]string
+	chatPerson   map[string]string
+	chatMine     []string
+	chatAuthors  []gitrepo.Author
 	chatLines    []inbox.ChatLine
 	chatFocus    chatFocus
 	chatMsgIdx   int
@@ -347,7 +388,8 @@ type Model struct {
 	fullAt time.Time
 
 	// thinEmpty is whether lanes holding no tickets are drawn thin on the
-	// multi-column board. Session-only, reset on every launch: nothing about
+	// multi-column board. On by default; z turns it off for the session.
+	// Session-only, reset on every launch: nothing about
 	// the board's *view* is persisted today — the filter, the cursor and the
 	// per-lane scroll all start fresh — and the only saved per-user state
 	// (lane.SaveDefaultBoard) is a workflow definition rather than a view
@@ -417,7 +459,7 @@ func New(s *ticket.Store) (*Model, error) {
 	// its 1-9 binding work from the very first frame — a board that has to be
 	// opened once with 'p' before it knows its own neighbours is the bug this
 	// exists to fix.
-	m := &Model{store: s, scroll: map[string]int{}, projects: project.Load(), projectRoot: project.Board(s.Root), darkBG: true, anim: true, animStart: time.Now()}
+	m := &Model{store: s, scroll: map[string]int{}, projects: project.Load(), projectRoot: project.Board(s.Root), darkBG: true, anim: true, thinEmpty: true, animStart: time.Now()}
 	m.versionLine, m.releasePill = versionLine()
 	m.versionAt = time.Now()
 	// Mutations from the board record who made them, the same as the CLI's.
@@ -473,6 +515,7 @@ func (m *Model) switchBoard(root string) tea.Cmd {
 	m.pending = nil
 	m.follow = nil
 	m.filter, m.input = "", ""
+	m.chatPartners, m.chatAuthors = nil, nil
 	m.boardName = ""
 	m.projects = project.Load()
 	if err := m.reload(); err != nil {
@@ -548,6 +591,9 @@ func (m *Model) reload() error {
 	// the board refreshes, and a stale memo would keep the sign-off screen
 	// on yesterday's answer (or on "no commits" forever).
 	m.derivedFor = ""
+	// The same reasoning holds for the diff of the open ticket: a push to its
+	// branch changes it, so the next render asks git again. The scroll stays.
+	m.diffFor = ""
 
 	tickets, err := m.store.List()
 	if err != nil {
@@ -1209,6 +1255,22 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.trueColor = msg.Profile == colorprofile.TrueColor
 		return m, nil
 
+	case tea.MouseClickMsg:
+		if msg.Button == tea.MouseLeft && m.mode == modeDetail && m.diffPaneShown() && m.onDiffDivider(msg.X) {
+			m.diffDrag = true
+		}
+		return m, nil
+
+	case tea.MouseMotionMsg:
+		if m.diffDrag {
+			m.diffLeftW = clampDiffLeft(msg.X-2, m.width)
+		}
+		return m, nil
+
+	case tea.MouseReleaseMsg:
+		m.diffDrag = false
+		return m, nil
+
 	case tickMsg:
 		if time.Since(m.fullAt) >= fullReparseEvery {
 			m.store.ForgetAll()
@@ -1230,6 +1292,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case chatSentMsg:
 		m.chatSent(msg)
+		return m, nil
+
+	case chatAuthorsMsg:
+		m.chatAuthorsRead(msg)
 		return m, nil
 
 	case refTickMsg:
@@ -1285,6 +1351,15 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if err := m.applyExternalEdit(msg.id, msg.path); err != nil {
 			m.notify(err.Error(), true)
+		}
+		return m, nil
+
+	case diffOpenedMsg:
+		if m.mode == modeDetail && m.detail != nil && m.detail.ID == msg.id {
+			m.diffOpened, m.diffOpenErr = msg.text, msg.err != nil
+			if msg.err != nil {
+				m.diffOpened = msg.err.Error()
+			}
 		}
 		return m, nil
 
@@ -1400,6 +1475,10 @@ func (m *Model) insertText(text string) {
 	case modeComms:
 		if m.commsTab == commsChat && m.chatFocus == chatTyping {
 			m.chatInput += foldToOneLine(text)
+		}
+	case modeSettings:
+		if m.settingsScreen != nil {
+			m.settingsScreen.addText(text)
 		}
 	}
 }
@@ -1643,6 +1722,12 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, cmd
 
 	case modeSettings:
+		// While a value is open for typing, only enter, esc and backspace are keys;
+		// every other key is typed text.
+		if m.settingsScreen.open != "" && s != "enter" && s != "esc" && s != "backspace" {
+			m.insertText(k.Text)
+			return m, nil
+		}
 		switch action := m.settingsScreen.key(s); action {
 		case settingsActionBack:
 			m.settingsScreen = nil
@@ -1731,8 +1816,14 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	case modeDetail:
 		m.copied = false
+		m.diffOpened, m.diffOpenErr = "", false
 		switch s {
 		case "esc", "q", "enter":
+			// In the diff pane enter opens the selected file, or closes it again.
+			if s == "enter" && m.diffFocus && m.diffPaneShown() {
+				m.toggleDiffFile()
+				return m, nil
+			}
 			// One level back: out of the split first, onto the ticket the follow-up
 			// was written for, and only then out of the ticket.
 			if m.follow != nil {
@@ -1751,6 +1842,20 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case "tab":
 			if m.follow != nil {
 				m.follow.focusLeft = !m.follow.focusLeft
+			} else if m.diffPaneShown() {
+				m.diffFocus = !m.diffFocus
+			}
+		case "left":
+			if m.diffFocus && m.diffPaneShown() {
+				m.diffPan(-diffPanStep)
+			}
+		case "right":
+			if m.diffFocus && m.diffPaneShown() {
+				m.diffPan(diffPanStep)
+			}
+		case "o":
+			if m.diffPaneShown() {
+				return m, m.openDiffRow()
 			}
 		case "shift+down":
 			m.scrollSrc(1)
@@ -1852,9 +1957,9 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	// milestone layer, and an h left meaning "lane left" beside them would
 	// be half of a pair whose other half now does something else.
 	case "left":
-		m.moveLane(-1)
+		m.stepLane(-1)
 	case "right":
-		m.moveLane(1)
+		m.stepLane(1)
 	case "j", "down":
 		m.moveCard(1)
 	case "k", "up":
@@ -1919,7 +2024,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.openLayer()
 	case "i":
 		// Comms: notifications for you, and the chat with your team.
-		m.openComms()
+		return m, m.openComms()
 	case "/":
 		m.mode = modeFilter
 		m.input = m.filter
@@ -1970,9 +2075,34 @@ func (m *Model) moveLane(d int) {
 	m.clampCursor()
 }
 
+// stepLane is the board's ←/→. With thinEmpty on, it steps over the lanes drawn
+// thin (the ones holding no tickets) and lands on the next lane that holds one.
+// If only the current lane has tickets, the cursor stays. Lane focus keeps
+// moveLane, which steps onto every lane.
+func (m *Model) stepLane(d int) {
+	if !m.thinEmpty || len(m.cols) == 0 {
+		m.moveLane(d)
+		return
+	}
+	n := len(m.cols)
+	for i := 1; i < n; i++ {
+		j := ((m.laneIdx+d*i)%n + n) % n
+		if len(m.cols[j].tickets) > 0 {
+			m.laneIdx = j
+			m.cardIdx = 0
+			m.clampCursor()
+			return
+		}
+	}
+	// Every lane is empty (e.g. a filter matches nothing): step one lane as before.
+	if len(m.cols[m.laneIdx].tickets) == 0 {
+		m.moveLane(d)
+	}
+}
+
 // toggleEmptyLanes flips whether lanes holding no tickets are drawn thin.
-// Nothing else changes: a thin lane is still on the board, so the cursor may
-// sit on it and h/l step onto it like any other.
+// A thin lane is still on the board, so the cursor may sit on it. The board's
+// ←/→ step over thin lanes (stepLane); lane focus is unaffected.
 func (m *Model) toggleEmptyLanes() {
 	m.thinEmpty = !m.thinEmpty
 }
