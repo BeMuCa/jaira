@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:07:08Z
+updated-at: 2026-12-27T23:07:10Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -42,7 +42,8 @@ claimed-at: 2026-12-27T22:58:13Z
 - [ ] seen by a person: Abschnitte zu und auf im Board
 - [x] Die Abschnitte stehen nach Zeit: der Abschnitt mit der neuesten Meldung oben, auch innerhalb eines Abschnitts das Neueste zuerst; bei gleicher Zeit gilt die Reihenfolge Questions, Acceptance, Handed to you, PR, PR closed, Taken over, Rejected, Milestones and epics; Test
   proof: layNotes; TestSectionsAreRankedByTheirNewestEntry, TestXStaysInItsSection, TestAMilestoneOfFiledTicketsHasAStableTime
-- [ ] Der Abschnitt Chat messages faellt weg: Nachrichten stehen nur noch im Chat-Tab, dort laesst sich alles, was bisher ueber die Notifications ging; keine Nachricht bleibt ungelesen haengen; Test
+- [x] Der Abschnitt Chat messages faellt weg: Nachrichten stehen nur noch im Chat-Tab, dort laesst sich alles, was bisher ueber die Notifications ging; keine Nachricht bleibt ungelesen haengen; Test
+  proof: core/inbox sections without Message, addWaiting, ackMessage, messageFacts; TestEveryWaitingMessageIsInTheChat, TestEveryKindHasOneSection
 - [ ] Die Ueberschriften heissen kurz PR und PR CLOSED
 
 ## Options
