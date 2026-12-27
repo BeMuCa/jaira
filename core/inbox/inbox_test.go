@@ -354,7 +354,7 @@ func TestMarkReadBesideARecordLosesNothing(t *testing.T) {
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
-			if err := MarkRead(dir, fmt.Sprintf("old%d", i)); err != nil {
+			if err := MarkRead(dir, first[i]); err != nil {
 				t.Error(err)
 			}
 		}()
@@ -375,44 +375,39 @@ func TestMarkReadBesideARecordLosesNothing(t *testing.T) {
 	}
 }
 
-// A read key goes when its entry does. A derived entry is not in the file, so
-// its key stays until it is acked, or for pruneAfter.
-func TestReadKeysGoWithTheirEntry(t *testing.T) {
+// A read mark goes when its entry does. A derived entry is not in the file, so
+// its mark stays, however old, until it is acked or found gone (ForgetRead); one
+// set again since is left.
+func TestReadMarksGoWithTheirEntry(t *testing.T) {
 	dir := t.TempDir()
-	if _, err := Record(dir, entry("a", "AAAAAA"), entry("b", "BBBBBB")); err != nil {
+	old := time.Now().Add(-10 * pruneAfter)
+	a, b := entry("a", "AAAAAA"), entry("b", "BBBBBB")
+	derived := func(key string) Entry { return Entry{Key: key, At: old} }
+	if _, err := Record(dir, a, b); err != nil {
 		t.Fatal(err)
 	}
-	read := func() []string {
+	want := func(when string, keys ...string) {
 		t.Helper()
 		st, err := Load(dir)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return slices.Sorted(maps.Keys(st.Read))
+		if got := slices.Sorted(maps.Keys(st.Read)); !slices.Equal(got, keys) {
+			t.Errorf("%s: read marks %v, want %v", when, got, keys)
+		}
 	}
-	if err := MarkRead(dir, "a", "b", "gone", "pr_ready:AAAAAA"); err != nil {
+	if err := MarkRead(dir, a, b, derived("gone"), derived("pr_ready:AAAAAA"), derived("question:AAAAAA:1"), derived("question:AAAAAA:2")); err != nil {
 		t.Fatal(err)
 	}
-	if got := read(); !slices.Equal(got, []string{"a", "b", "pr_ready:AAAAAA"}) {
-		t.Errorf("read keys %v, want those of what waits and the derived one", got)
-	}
+	want("marked", "a", "b", "pr_ready:AAAAAA", "question:AAAAAA:1", "question:AAAAAA:2")
 	if err := Ack(dir, "a", "pr_ready:AAAAAA"); err != nil {
 		t.Fatal(err)
 	}
-	if got := read(); !slices.Equal(got, []string{"b"}) {
-		t.Errorf("read keys %v after acking two, want only b", got)
-	}
-	err := update(dir, func(st *State, now time.Time) {
-		st.Read["b"] = now.Add(-pruneAfter - time.Hour)
-		st.Read["question:AAAAAA:1"] = now.Add(-pruneAfter - time.Hour)
-		st.Read["question:AAAAAA:2"] = now.Add(-time.Hour)
-	})
-	if err != nil {
+	want("two acked", "b", "question:AAAAAA:1", "question:AAAAAA:2")
+	if err := ForgetRead(dir, map[string]time.Time{"question:AAAAAA:1": old, "question:AAAAAA:2": old.Add(-time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
-	if got := read(); !slices.Equal(got, []string{"b", "question:AAAAAA:2"}) {
-		t.Errorf("read keys %v, want what waits and the derived one read lately", got)
-	}
+	want("one gone, one marked again", "b", "question:AAAAAA:2")
 }
 
 // Every kind is in one section, the sections that ask something of the reader

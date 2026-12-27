@@ -328,9 +328,9 @@ type Model struct {
 	// inboxEntries is what waits for this person (core/inbox), by section and
 	// newest first in each, inboxMarked the ids a card shows the mark for, and
 	// inboxRead the keys of the entries already looked at. All are read on
-	// every reload. inboxFresh are the notifications first shown since Comms was
-	// opened: they count as read and still show as new. inboxStuck says that
-	// marking failed since the last reload. commsTab, commsIdx, chatIdx, chatPartners and chatLines
+	// every reload. inboxStuck says that marking failed since the last reload.
+	// commsGone is the key of the selected notification when it left the list by
+	// itself: nothing is selected then. commsTab, commsIdx, chatIdx, chatPartners and chatLines
 	// are the Comms view (i): its tab, the cursor in the notification list,
 	// the cursor in the partner list and the conversation it shows. chatFocus
 	// says where the Chat tab's keys go, chatMsgIdx is the message selected in
@@ -340,10 +340,10 @@ type Model struct {
 	inboxEntries []inbox.Entry
 	inboxMarked  map[string]bool
 	inboxRead    map[string]bool
-	inboxFresh   map[string]bool
 	inboxStuck   bool
 	commsTab     commsTab
 	commsIdx     int
+	commsGone    string
 	chatIdx      int
 	chatPartners []string
 	chatLines    []inbox.ChatLine

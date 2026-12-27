@@ -3,6 +3,7 @@ package inbox
 import (
 	"crypto/sha1"
 	"encoding/hex"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -150,7 +151,7 @@ func DeriveBoard(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Mile
 		Tickets:    tickets,
 		Milestones: states,
 		Mine:       mine,
-		Terminal:   boardTerminal(s.Root),
+		Terminal:   boardTerminal(s.Root, false),
 		HasPR:      hasPR,
 		Filed: func(id string) bool {
 			if filedAway == nil {
@@ -163,11 +164,68 @@ func DeriveBoard(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Mile
 	})
 }
 
+// ReadGone picks from the read marks those of derived entries that are gone for
+// good, so that the marks stay bounded by what exists. An entry merely missing
+// from derived is not gone: the board state may have been read in part, or this
+// worktree may hold an older copy than the one the entry was read in. It is gone
+// when the board says so: its ticket changed after the mark and implies the entry
+// no more, whoever holds it; its milestone has a ticket that is open again; or
+// either has been filed away or rejected.
+func ReadGone(s *ticket.Store, read map[string]time.Time, derived []Entry, tickets []*ticket.Ticket, ms []*milestone.Milestone) map[string]time.Time {
+	left := map[string]time.Time{}
+	for k, at := range read {
+		if isDerivedKey(k) && !slices.ContainsFunc(derived, func(e Entry) bool { return e.Key == k }) {
+			left[k] = at
+		}
+	}
+	if len(left) == 0 {
+		return nil
+	}
+	terminal := boardTerminal(s.Root, true)
+	implied := map[string]bool{}
+	for _, e := range Derive(DeriveInput{Tickets: tickets, Mine: func(string) bool { return true }, Terminal: terminal}) {
+		implied[e.Key] = true
+	}
+	onBoard := map[string]*ticket.Ticket{}
+	for _, t := range tickets {
+		onBoard[t.ID] = t
+	}
+	milestones := map[string]*milestone.Milestone{}
+	for _, m := range ms {
+		milestones[m.ID] = m
+	}
+	filed := s.FiledAwayIDs()
+	for _, t := range s.RejectedOffBoard() {
+		filed[t.ID] = t.Path
+	}
+	gone := map[string]time.Time{}
+	for k, at := range left {
+		kind, rest, _ := strings.Cut(k, ":")
+		id, _, _ := strings.Cut(rest, ":")
+		isGone := false
+		if kind == "milestone_done" {
+			if m := milestones[id]; m != nil {
+				isGone = m.Filed() || slices.ContainsFunc(m.Members(), func(id string) bool {
+					t := onBoard[id]
+					return t != nil && !terminal(t) && t.UpdatedAt.After(at)
+				})
+			}
+		} else if t := onBoard[id]; t != nil {
+			isGone = !implied[k] && t.UpdatedAt.After(at)
+		} else {
+			_, isGone = filed[id]
+		}
+		if isGone {
+			gone[k] = at
+		}
+	}
+	return gone
+}
+
 // boardTerminal says whether a ticket is in the terminal lane of its own board.
 // A board's lanes are read on first use and kept for the rest of the returned
-// func's life; a board whose lanes cannot be read has no terminal lane, so
-// nothing on it is finished.
-func boardTerminal(root string) func(*ticket.Ticket) bool {
+// func's life; for a board whose lanes cannot be read the answer is unreadable.
+func boardTerminal(root string, unreadable bool) func(*ticket.Ticket) bool {
 	sets := map[string]*lane.Set{}
 	return func(t *ticket.Ticket) bool {
 		b := lane.BoardOf(t)
@@ -179,7 +237,7 @@ func boardTerminal(root string) func(*ticket.Ticket) bool {
 			sets[b] = set
 		}
 		if set == nil {
-			return false
+			return unreadable
 		}
 		term := set.Terminal()
 		return term != nil && t.Status == term.ID

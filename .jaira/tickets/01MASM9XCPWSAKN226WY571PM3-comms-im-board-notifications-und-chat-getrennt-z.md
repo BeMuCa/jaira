@@ -20,30 +20,31 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-26T17:39:01Z
+updated-at: 2026-12-27T01:56:59Z
 updated-by: Berk
-claimed-by: GFSJHW-1614456
-claimed-at: 2026-12-26T17:29:10Z
+claimed-by: 571PM3-worker
+claimed-at: 2026-12-27T01:47:39Z
 executed-by: opus-5-6 low
-outcome-what: "The board's head shows Notifications n and Chat n (Nn Cn when narrow) instead of @ n. Showing the Notifications tab marks the shown ones as read, opening a conversation marks that person's messages; the entries stay until x. Read keys are kept in inbox.json of the clone. The notification list is in sections by kind with counts, 'new' on unseen rows, and unread numbers beside the people in Chat."
-outcome-why: "The single @ n did not say whether a notification or a chat had come, never went down after looking, and the list mixed all kinds in two blocks."
-outcome-resolves: "Counters apart and by name: TestTheHeadCountsNotificationsAndChatApart. Drops on opening, survives a restart, rises again: TestOpeningTheNotificationsLowersTheirCounterOnly, TestOpeningAConversationLowersTheChatCounterByItsMessages. Sections: TestTheNotificationListIsInSectionsByKind. Checked: two writers, a failed write (warning, stays unread), unknown kind, several names of one person. Open for a person: item 8."
+outcome-what: "The head counts Notifications and Chat apart (Nn Cn when narrow). A counter goes down only where the selection is: a notification once its detail is beside the list, a person's messages once their conversation is, both only while they are on screen. Entries stay until x. The selection stays on its entry and its person when the lists change; when its entry leaves by itself nothing is selected. A read mark has no time limit and goes with its entry; a short absence keeps it. Sections by kind with counts, unread numbers beside the people in Chat."
+outcome-why: "The person sent the first version back on 2026-12-27: opening the view must not count everything as seen, and what has been seen must not come back after 30 days."
+outcome-resolves: "Items 3, 4, 5, 7, 9, 10 and 11 by the tests named in their proofs; 1, 2 and 6 unchanged. Checked: two writers, failed and partial reads, a failed write, too small windows, several names of one person. Open for the person: item 8."
 review-summary: "none"
-review-gaps: "round 3: one flag and its test, nothing to remove"
+review-gaps: "inboxFresh and the 30 day rule removed, one readShown for every place; list and people widths shared by drawing and the on-screen check; nothing else to remove"
 test-verdict: "pass: round 3: core/inbox and internal/tui green (RC=0), vet clean; a failed mark is tried once and again after a reload (TestAFailedReadMarkIsNotRetriedOnEveryKey). Items 1-7 and 9 hold as in round 2. Left for the person: item 8. Whole suite not run (tests: affected)"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 3; last hunt at e86d0c345, no blocker"
-round: 3
-back-from: review
-back-by: lane
+round: 4
+back-from: signoff
+back-by: person
 back-count: 1
-review-verdict: "accept: items 1-7 and 9 hold in code, tests and a real run with two clones; no blocker, one fix-now edge (failed read mark retried on every key). Open for the person: item 8. Whole suite not run (tests: affected)"
-review-round: 2
+review-verdict: "accept: the fix-now edge is closed (one warning, no retry until the next reload, tested); items 1-7 and 9 hold, counters checked in a real run on a throwaway board. Open for the person: item 8. Whole suite not run (tests: affected)"
+review-round: 3
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/tui/inbox.go markRead - when the write fails, keyComms tries it again on every key, on the UI thread: with a leftover inbox.lock each key (typing a chat message included) freezes the board 5 s until the lock is 30 s old, and each failure adds the same warning again. Fix: after a failed MarkRead do not try again until the next loadInbox (one flag on Model, reset there), with a test
   note: limit: a question or acceptance still open 30 days after it was looked at counts as new once more; decided on the ticket, it keeps the read marks bounded
   note: elsewhere: internal/tui/inbox.go commsIdx - the notification cursor is a list index, so an entry that arrives above it while Comms is open moves the selection, and x or enter then act on another row; there before this ticket, new ticket
-review-check: "1. cd ~/code/X_General/jaira-571PM3 && go run ./cmd/jaira board  2. look top right: Notifications n and Chat n, each with its own number, highlighted when above zero  3. press i: the list has headings by kind with a count, what needs you first, and unseen rows say new  4. press esc: Notifications is 0, Chat is unchanged  5. press i, then C, then enter on a person with 'n new': the number beside the name goes, and after esc esc Chat is lower by exactly that number  6. press q and start again as in step 1: both numbers are as you left them"
-stop-after-fix: "true"
+  note: limit: an older installed jaira that writes the same clone's inbox.json does not know the read marks and drops them, so looked-at entries count again until looked at once more; no entry is lost
+review-check: "1. cd ~/code/X_General/jaira-571PM3 && go build -o /tmp/jaira-571 ./cmd/jaira && eval \"$(bash /tmp/claude-1000/s/072678183298/scratchpad/demo-571.sh /tmp/jaira-571 2>/dev/null | tail -1)\" (builds this change and starts it on a throwaway board; press enter on the start screen)  2. look top right: Notifications 3 and Chat 3, both highlighted  3. press i: headings HANDED TO YOU 2, CHAT MESSAGES 3, MILESTONES AND EPICS 1, each row says new; Notifications is now 0, Chat still 3  4. press C, arrow down to grace, enter: '2 new' beside her name goes and Chat is 1  5. press esc twice, then i: all entries are still listed, none of the notifications says new  6. press esc, make the window narrow (about 35 columns): the head shows N0 C1"
+stop-after-fix: ""
+given-back: 0 before round 3
 ---
 
 # Comms im Board: Notifications und Chat getrennt zaehlen, Zahl sinkt nach dem Oeffnen, Notifications nach Art gruppiert
@@ -54,19 +55,23 @@ stop-after-fix: "true"
   proof: TestTheHeadCountsNotificationsAndChatApart, TestTheCommsBlockShrinksToItsShortFormWhenTheHeadIsFull (internal/tui/inbox_test.go)
 - [x] Eine Chat-Nachricht zaehlt nur beim Chat, nicht auch bei den Notifications; Test
   proof: TestTheHeadCountsNotificationsAndChatApart
-- [x] Oeffnet man die Notifications ueber i, gelten die gezeigten als gesehen und ihr Zaehler sinkt; die Eintraege bleiben in der Liste, bis x sie loescht; Test
-  proof: TestOpeningTheNotificationsLowersTheirCounterOnly
-- [x] Oeffnet man die Unterhaltung mit einer Person, gelten ihre Nachrichten als gelesen und der Chat-Zaehler sinkt um genau diese; Test
-  proof: TestOpeningAConversationLowersTheChatCounterByItsMessages, TestTheChatCursorStaysOnItsPerson
-- [x] Gesehen und gelesen bleibt nach einem Neustart des Boards erhalten, lokal in diesem Klon; eine neue Meldung erhoeht den Zaehler wieder; Test
-  proof: TestOpeningTheNotificationsLowersTheirCounterOnly (reopened model, new entry counts again), TestOpeningAConversationLowersTheChatCounterByItsMessages
+- [x] Eine Notification gilt erst als gesehen, wenn die Auswahl auf ihr steht und ihr Detail zu sehen ist; das Oeffnen des Tabs markiert nur die, auf der die Auswahl startet; der Zaehler sinkt einzeln, die Eintraege bleiben bis x; Test
+  proof: TestTheSelectionReadsOneNotificationAtATime, TestTheSelectionReadsAMessageInTheNotifications (internal/tui/inbox_test.go)
+- [x] Die Nachrichten einer Person gelten als gelesen, wenn die Auswahl auf ihr steht und ihre Unterhaltung zu sehen ist, auch in der Personenliste ohne Enter; andere Personen bleiben ungelesen; Test
+  proof: TestTheSelectionOnAPersonReadsTheirMessages, TestAMessageForTheOpenConversationAppearsAndIsRead
+- [x] Gesehen und gelesen bleibt nach einem Neustart erhalten, lokal in diesem Klon, ohne Zeitgrenze: die Marke geht nur mit ihrem Eintrag, eine kurze Abwesenheit des Eintrags macht ihn nicht wieder neu, die Menge bleibt durch die vorhandenen Eintraege begrenzt; ein geaenderter Schluessel zaehlt neu; Test
+  proof: TestTheSelectionReadsOneNotificationAtATime (restart), TestAReadQuestionStaysReadUntilItIsAnswered, TestReadGoneNeedsTheBoardToSaySo, TestReadMarksGoWithTheirEntry
 - [x] Die Notifications sind nach Art in Abschnitte mit Ueberschrift und Anzahl geteilt (was eine Handlung braucht zuerst), Ungesehenes ist erkennbar; Test
   proof: TestTheNotificationListIsInSectionsByKind
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
-  proof: core/release/notes/571PM3.md; internal/tui/view.go renderHelp, TestHelpListsTheCommsKey, TestHelpExplainsEveryCardMark
+  proof: core/release/notes/571PM3.md; internal/tui/view.go renderHelp, TestHelpListsTheCommsKey, TestHelpExplainsEveryCardMark; README.md
 - [ ] seen by a person: Kopf, Zaehler vor und nach dem Oeffnen, Abschnitte im Board ansehen
 - [x] Zwei Schreiber gleichzeitig (Fetch schreibt neue Eintraege, Board markiert gelesen) verlieren nichts; gelesene Schluessel wachsen nicht unbegrenzt; jede Art steht in genau einem Abschnitt, eine unbekannte auch; Test
-  proof: TestMarkReadBesideARecordLosesNothing, TestReadKeysGoWithTheirEntry, TestEveryKindHasOneSection (core/inbox/inbox_test.go)
+  proof: TestMarkReadBesideARecordLosesNothing, TestReadMarksGoWithTheirEntry, TestReadGoneNeedsTheBoardToSaySo, TestEveryKindHasOneSection
+- [x] Was nicht auf dem Schirm ist (anderer Tab, Fenster zu klein), wird nicht markiert; Test
+  proof: TestWhatIsNotOnScreenIsNotRead
+- [x] Die Auswahl bleibt auf ihrem Eintrag und ihrer Person, wenn sich die Liste bei offenem Comms aendert; x, Enter und die Marke treffen nie eine andere Zeile; Test
+  proof: TestTheSelectionStaysOnItsEntry, TestTheChatSelectionStaysOnItsPerson, TestAFailedReadKeepsTheListAndItsMarks
 
 ## Options
 
@@ -123,3 +128,14 @@ stop-after-fix: "true"
 - **2026-12-26 17:38 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-26 17:38 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-26 17:38 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-26 17:39 · Berk** — worked: testing on opus-5-6 low (by jaira move)
+- **2026-12-26 17:41 · Berk** — review: done at a9b66e3f3
+- **2026-12-26 17:41 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-26 17:45 · Berk** — report: head counts Notifications and Chat apart, counts drop once looked at, list in sections by kind | signoff, context unknown | open: item 8 (seen by a person, steps in review-check), whole suite not run yet, pre-existing index cursor
+- **2026-12-27 01:47 · Berk** — Given back from signoff: beheben (person, 2026-12-27, passed on by the main session): the counter goes down only when the selection goes onto a new notification or a new chat, not simply by opening the view; putting the selection on it opens it, so then it has been seen. After it has been seen it is finished: nothing comes back after 30 days. dazu: only what is on screen; the selection stays on its entry and its person when the list changes; a short absence of an entry (failed or partial read of the board state) does not bring it back as new; a changed key is new as today.
+- **2026-12-27 01:47 · Berk** — This replaces the decisions of 2026-12-26 on what 'opened' means, on the preview not reading, on 'new' staying until Comms is reopened, and on the 30 days.
+- **2026-12-27 01:55 · Berk** — decisions (worker, 2026-12-27): (1) i puts the selection on the first entry each time, so what needs you first is what opening sees. (2) A chat message under the selection in the Notifications tab is read there: its text is beside the list. (3) When the selected entry leaves by itself, nothing is selected until an arrow; x goes on to the next row, which is then on screen and seen. (4) 'Too small' = no room for 3 lines, a 20 column detail or a 10 column conversation. (5) A message for the conversation on screen is loaded into it by the reload; before, it showed as '1 new' beside a stale conversation.
+- **2026-12-27 01:55 · Berk** — read marks of board-derived entries: a mark holds the time of the entry when it was read. It goes when the ticket changed after that and implies the entry no more, when a ticket of the done milestone is open again, or when ticket or milestone is filed or rejected (inbox.ReadGone). Missing alone is not enough: partial read, older copy in another worktree, unreadable lanes, an open pull request. Left over: the mark of a ticket deleted outright stays, a few bytes, because nothing tells a deleted ticket from one that was not read. Ticket times are in seconds: answered within the second it was read keeps the mark.
+- **2026-12-27 01:56 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-27 01:56 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-27 01:56 · Berk** — worked: optimize on opus-5-6 low (by jaira move)

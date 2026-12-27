@@ -192,7 +192,8 @@ type Entry struct {
 type State struct {
 	Entries []Entry              `json:"entries"`
 	Acked   map[string]time.Time `json:"acked,omitempty"`
-	Read    map[string]time.Time `json:"read,omitempty"`
+	// Read holds the At of each entry when it was looked at (see ReadGone).
+	Read map[string]time.Time `json:"read,omitempty"`
 	// nil until a fetch has written it; a fetch that listed no ticket writes {}.
 	Seen map[string]string `json:"seen"`
 }
@@ -319,15 +320,27 @@ func Ack(dir string, keys ...string) error {
 	})
 }
 
-// MarkRead remembers that the reader has looked at the entries with these keys.
-// They keep waiting until they are acked.
-func MarkRead(dir string, keys ...string) error {
-	return update(dir, func(st *State, now time.Time) {
+// MarkRead remembers that the reader has looked at these entries. They keep
+// waiting until they are acked, and stay read for as long as they wait.
+func MarkRead(dir string, entries ...Entry) error {
+	return update(dir, func(st *State, _ time.Time) {
 		if st.Read == nil {
 			st.Read = map[string]time.Time{}
 		}
-		for _, k := range keys {
-			st.Read[k] = now
+		for _, e := range entries {
+			st.Read[e.Key] = e.At
+		}
+	})
+}
+
+// ForgetRead drops the read marks of entries that are gone, as ReadGone found
+// them. A mark set again since is left.
+func ForgetRead(dir string, gone map[string]time.Time) error {
+	return update(dir, func(st *State, _ time.Time) {
+		for k, at := range gone {
+			if st.Read[k].Equal(at) {
+				delete(st.Read, k)
+			}
 		}
 	})
 }
@@ -364,16 +377,14 @@ func ackWhere(st *State, now time.Time, match func(Entry) bool) {
 }
 
 // pruneRead forgets the read keys nothing waits under any more. A derived entry
-// is not in the file, and another worktree may still show one that is gone here,
-// so its key is kept until it is acked or pruneAfter is over.
-func pruneRead(st *State, now time.Time) {
+// is not in the file: its key stays until it is acked, or ForgetRead drops it.
+func pruneRead(st *State) {
 	waiting := map[string]bool{}
 	for _, e := range st.Entries {
 		waiting[e.Key] = true
 	}
-	for k, t := range st.Read {
-		derived := isDerivedKey(k) && now.Sub(t) <= pruneAfter
-		if _, acked := st.Acked[k]; acked || !waiting[k] && !derived {
+	for k := range st.Read {
+		if _, acked := st.Acked[k]; acked || !waiting[k] && !isDerivedKey(k) {
 			delete(st.Read, k)
 		}
 	}
@@ -404,7 +415,7 @@ func update(dir string, fn func(st *State, now time.Time)) error {
 			delete(st.Acked, k)
 		}
 	}
-	pruneRead(st, now)
+	pruneRead(st)
 	if st.Entries == nil {
 		st.Entries = []Entry{}
 	}

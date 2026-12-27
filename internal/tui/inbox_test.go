@@ -89,129 +89,276 @@ func wantCounts(t *testing.T, m *Model, when string, notifications, chat int) {
 	}
 }
 
-// Showing the Notification tab takes what it shows off the counter and leaves
-// every entry in the list, marked new until Comms is opened again. Messages stay
-// unread. It holds after a restart, and a new entry counts again.
-func TestOpeningTheNotificationsLowersTheirCounterOnly(t *testing.T) {
-	m := newInboxModel(t, 150, 40)
-	tk := focusBacklog(t, m, "Rate limit the login endpoint")
-	recordInbox(t, m, assignedEntry(tk, "alex"), messageFrom("grace", 1))
-	wantCounts(t, m, "before", 1, 1)
-
-	press(m, "i")
-	wantCounts(t, m, "Comms open", 0, 1)
-	if len(m.inboxEntries) != 2 {
-		t.Fatalf("opening Comms left %d entries, want 2", len(m.inboxEntries))
-	}
-	if n := strings.Count(stripANSI(m.renderNotifications(20)), " new "); n != 2 {
-		t.Errorf("%d rows are marked new on the first look, want both", n)
-	}
-
-	taken := inbox.Entry{Key: "tk1", Kind: inbox.Taken, Title: "one", From: "alex", At: time.Now().UTC()}
-	recordInbox(t, m, taken)
-	wantCounts(t, m, "an entry that arrives while the tab is open", 0, 1)
-
-	press(m, "C")
-	taken.Key = "tk2"
-	recordInbox(t, m, taken)
-	wantCounts(t, m, "an entry that arrives behind the Chat tab", 1, 1)
-	press(m, "N")
-	wantCounts(t, m, "back on the Notification tab", 0, 1)
-	press(m, "esc")
-
-	m = reopened(t, m)
-	wantCounts(t, m, "after a restart", 0, 1)
-	taken.Key = "tk3"
-	recordInbox(t, m, taken)
-	wantCounts(t, m, "a new entry", 1, 1)
-	press(m, "i")
-	if n := strings.Count(stripANSI(m.renderNotifications(20)), " new "); n != 2 {
-		t.Errorf("%d rows are marked new on the second look, want the new entry and the unread message", n)
-	}
+// takenEntry is a notification that asks nothing, minutes old.
+func takenEntry(key string, minutes int) inbox.Entry {
+	return inbox.Entry{Key: key, Kind: inbox.Taken, Title: key, From: "alex", At: time.Now().Add(-time.Duration(minutes) * time.Minute).UTC()}
 }
 
-// Opening the conversation with a person, from the people or from their message
-// in the notifications, reads that person's messages and nobody else's. The
-// preview beside the people list reads nothing.
-func TestOpeningAConversationLowersTheChatCounterByItsMessages(t *testing.T) {
-	t.Setenv("JAIRA_USER", "ada")
-	for _, from := range []string{"the people list", "a notification"} {
-		t.Run(from, func(t *testing.T) {
+// The selection reads a notification, one at a time: opening the tab reads the
+// one it starts on, and each step the next. The entries stay in the list. It
+// holds after a restart, and a new entry counts again.
+func TestTheSelectionReadsOneNotificationAtATime(t *testing.T) {
+	m := newInboxModel(t, 150, 40)
+	recordInbox(t, m, takenEntry("a", 1), takenEntry("b", 2), takenEntry("c", 3))
+	wantCounts(t, m, "before", 3, 0)
+	news := func() int { return strings.Count(stripANSI(m.renderNotifications(20)), "new ") }
+
+	press(m, "i")
+	wantCounts(t, m, "opened", 2, 0)
+	if n := news(); n != 2 {
+		t.Errorf("%d rows say new, want the two not reached yet", n)
+	}
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	wantCounts(t, m, "a reload without a move", 2, 0)
+	pressKey(m, "down")
+	wantCounts(t, m, "one down", 1, 0)
+	press(m, "C")
+	press(m, "esc")
+	wantCounts(t, m, "left over the Chat tab", 1, 0)
+	if len(m.inboxEntries) != 3 {
+		t.Fatalf("%d entries left, want all 3", len(m.inboxEntries))
+	}
+
+	m = reopened(t, m)
+	wantCounts(t, m, "after a restart", 1, 0)
+	recordInbox(t, m, takenEntry("d", 0))
+	wantCounts(t, m, "a new entry", 2, 0)
+}
+
+// A message under the selection in the Notification tab is read there: its text
+// is beside the list. Those below it are not.
+func TestTheSelectionReadsAMessageInTheNotifications(t *testing.T) {
+	m := newInboxModel(t, 150, 40)
+	recordInbox(t, m, messageFrom("grace", 1), messageFrom("grace", 2))
+	press(m, "i")
+	wantCounts(t, m, "on the first message", 0, 1)
+}
+
+// While the window is too small for the detail or the conversation, or Comms is
+// not on screen, nothing is read; with room again the selected one is.
+func TestWhatIsNotOnScreenIsNotRead(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		w, h int
+	}{{"no size yet", 0, 0}, {"too narrow", 45, 40}, {"too low", 150, 8}} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("JAIRA_USER", "ada")
 			m := newInboxModel(t, 150, 40)
-			recordInbox(t, m, messageFrom("bob", 1), messageFrom("grace", 1), messageFrom("grace", 2))
+			tk := focusBacklog(t, m, "Rate limit the login endpoint")
 			repo := mailRepo(t)
+			recordInbox(t, m, assignedEntry(tk, "alex"), sentMessage(t, repo, "a-person-with-a-rather-long-name", 1))
 			m.refSync = &refsync.Syncer{Repo: repo}
-			for _, who := range []string{"bob", "grace"} {
-				if err := inbox.Send(repo, inbox.Slug("ada"), inbox.Slug(who), inbox.Mail{At: time.Now().UTC(), From: who, Text: "hi"}); err != nil {
-					t.Fatal(err)
-				}
-			}
-			press(m, "i")
-			if from == "the people list" {
-				press(m, "C")
-				pressKey(m, "down")
-				wantCounts(t, m, "the preview of grace", 0, 3)
-				if out := stripANSI(m.render()); !strings.Contains(out, "grace  2 new") || !strings.Contains(out, "bob  1 new") {
-					t.Errorf("the people do not show their unread messages:\n%s", out)
-				}
-			} else {
-				m.commsIdx = slices.IndexFunc(m.inboxEntries, func(e inbox.Entry) bool { return e.From == "grace" })
-			}
-			press(m, "enter")
-			wantCounts(t, m, "the conversation with grace", 0, 1)
-			if bob, grace := m.unreadFrom(inbox.Slug("bob")), m.unreadFrom(inbox.Slug("grace")); bob != 1 || grace != 0 {
-				t.Errorf("unread: bob %d, grace %d, want 1 and 0", bob, grace)
-			}
-			if len(m.inboxEntries) != 3 {
-				t.Errorf("%d entries left, want all 3", len(m.inboxEntries))
-			}
-			wantCounts(t, reopened(t, m), "after a restart", 0, 1)
+			m.width, m.height = c.w, c.h
+			m.openComms()
+			pressKey(m, "down")
+			pressKey(m, "up")
+			press(m, "C")
+			wantCounts(t, m, "too small", 1, 1)
+			m.width, m.height = 150, 40
+			pressKey(m, "up")
+			wantCounts(t, m, "the conversation has room", 1, 0)
+			press(m, "N")
+			wantCounts(t, m, "the detail has room", 0, 0)
 		})
 	}
 }
 
-// A message whose sender the reader has no conversation with, here themselves, is
-// read by enter on it: nothing else could take it off the counter but x.
-func TestEnterReadsAMessageWithoutAConversation(t *testing.T) {
-	t.Setenv("JAIRA_USER", "ada")
-	m := newInboxModel(t, 150, 40)
-	recordInbox(t, m, messageFrom("ada", 1), messageFrom("ada", 2))
-	press(m, "i")
-	wantCounts(t, m, "Comms open", 0, 2)
-	press(m, "enter")
-	wantCounts(t, m, "enter on one", 0, 1)
-}
-
-// A notification that arrives while a ticket opened from Comms covers the list
-// is on screen after esc, and counts as read once the reader leaves.
-func TestANotificationShownOnTheWayBackIsRead(t *testing.T) {
-	m := newInboxModel(t, 150, 40)
+// Enter opens the ticket over the whole window, which reads the entry also where
+// the list has no room for its detail.
+func TestEnterReadsWhereTheDetailHasNoRoom(t *testing.T) {
+	m := newInboxModel(t, 45, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	recordInbox(t, m, assignedEntry(tk, "alex"))
 	press(m, "i")
+	wantCounts(t, m, "no room for the detail", 1, 0)
 	press(m, "enter")
-	recordInbox(t, m, inbox.Entry{Key: "tk", Kind: inbox.Taken, Title: "one", From: "alex", At: time.Now().UTC()})
-	wantCounts(t, m, "behind the ticket", 1, 0)
-	press(m, "esc")
-	press(m, "esc")
-	if m.mode != modeBoard {
-		t.Fatalf("mode %v, want the board", m.mode)
-	}
-	wantCounts(t, m, "back on the board", 0, 0)
+	wantCounts(t, m, "the ticket is open", 0, 0)
 }
 
-// A message can be in the open conversation before a fetch records it, as after
-// a send. Recorded later, it is read; one the conversation does not show is not.
-func TestAMessageShownBeforeItIsRecordedIsRead(t *testing.T) {
+// sentMessage sends message n from who to ada and returns the entry a fetch
+// records for it.
+func sentMessage(t *testing.T, repo *gitref.Repo, who string, n int) inbox.Entry {
+	t.Helper()
+	e := messageFrom(who, n)
+	e.Text = fmt.Sprintf("message %d from %s", n, who)
+	if err := inbox.Send(repo, inbox.Slug("ada"), inbox.Slug(who), inbox.Mail{At: e.At, From: e.From, Text: e.Text}); err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+// The selection on a person reads their messages, without enter, and nobody
+// else's.
+func TestTheSelectionOnAPersonReadsTheirMessages(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 150, 40)
-	m.openComms()
-	m.commsTab, m.chatFocus = commsChat, chatConversation
-	shown, later := messageFrom("grace", 1), messageFrom("grace", 2)
-	later.Text = "not on screen yet"
-	m.chatPartners = []string{inbox.Slug("grace")}
-	m.chatLines = []inbox.ChatLine{{Mail: inbox.Mail{At: shown.At, From: shown.From, Text: shown.Text}}}
-	recordInbox(t, m, shown, later)
-	wantCounts(t, m, "both recorded", 0, 1)
+	tk := focusBacklog(t, m, "Rate limit the login endpoint")
+	repo := mailRepo(t)
+	recordInbox(t, m, sentMessage(t, repo, "bob", 1), sentMessage(t, repo, "grace", 1), sentMessage(t, repo, "grace", 2), sentMessage(t, repo, "zoe", 1), assignedEntry(tk, "alex"))
+	m.refSync = &refsync.Syncer{Repo: repo}
+	press(m, "i")
+	wantCounts(t, m, "on the assignment", 0, 4)
+	press(m, "C")
+	wantCounts(t, m, "on bob", 0, 3)
+	if out := stripANSI(m.render()); !strings.Contains(out, "grace  2 new") || !strings.Contains(out, "zoe  1 new") || strings.Contains(out, "bob  1 new") {
+		t.Errorf("the people do not show their unread messages:\n%s", out)
+	}
+	pressKey(m, "down")
+	wantCounts(t, m, "on grace", 0, 1)
+	if n := m.unreadFrom(inbox.Slug("zoe")); n != 1 {
+		t.Errorf("zoe has %d unread, want 1", n)
+	}
+	if len(m.inboxEntries) != 5 {
+		t.Errorf("%d entries left, want all 5", len(m.inboxEntries))
+	}
+	wantCounts(t, reopened(t, m), "after a restart", 0, 1)
+}
+
+// A message that arrives for the conversation on screen is shown there with the
+// reload that brings it, and read; one for somebody else is not.
+func TestAMessageForTheOpenConversationAppearsAndIsRead(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 150, 40)
+	repo := mailRepo(t)
+	recordInbox(t, m, sentMessage(t, repo, "bob", 1), sentMessage(t, repo, "grace", 1))
+	m.refSync = &refsync.Syncer{Repo: repo}
+	press(m, "i")
+	press(m, "C")
+	press(m, "enter")
+	for _, e := range []inbox.Entry{sentMessage(t, repo, "bob", 2), sentMessage(t, repo, "grace", 2)} {
+		if _, err := inbox.Record(m.store.RepoStateDir(), e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m.loadInbox()
+	if out := stripANSI(m.render()); !strings.Contains(out, "message 2 from bob") {
+		t.Errorf("bob's new message is not in the open conversation:\n%s", out)
+	}
+	if bob, grace := m.unreadFrom(inbox.Slug("bob")), m.unreadFrom(inbox.Slug("grace")); bob != 0 || grace == 0 {
+		t.Errorf("unread: bob %d, grace %d, want 0 and some", bob, grace)
+	}
+}
+
+// The selection stays on its entry when entries arrive above it or leave; when
+// its own entry leaves by itself, nothing is selected until the reader moves, so
+// x and enter hit no other row. x itself goes on to the next row.
+func TestTheSelectionStaysOnItsEntry(t *testing.T) {
+	m := newInboxModel(t, 150, 40)
+	recordInbox(t, m, takenEntry("a", 1), takenEntry("b", 2), takenEntry("c", 3), takenEntry("d", 4))
+	selected := func(when, want string) {
+		t.Helper()
+		if e, _ := m.selectedEntry(); e.Key != want {
+			t.Fatalf("%s: %q is selected, want %q", when, e.Key, want)
+		}
+	}
+	press(m, "i")
+	pressKey(m, "down")
+	recordInbox(t, m, takenEntry("newest", 0))
+	selected("an entry arrived above", "b")
+	wantCounts(t, m, "an entry arrived above", 3, 0)
+	press(m, "x")
+	selected("after x", "c")
+
+	leave := func(key string) {
+		t.Helper()
+		if err := inbox.Ack(m.store.RepoStateDir(), key); err != nil {
+			t.Fatal(err)
+		}
+		if err := m.reload(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	leave("a")
+	selected("one above left", "c")
+	leave("c")
+	selected("the selected one left", "")
+	before := len(m.inboxEntries)
+	press(m, "x")
+	press(m, "enter")
+	if len(m.inboxEntries) != before || m.mode != modeComms {
+		t.Errorf("x or enter hit a row that was not selected: %d entries, mode %v", len(m.inboxEntries), m.mode)
+	}
+	if out := stripANSI(m.render()); !strings.Contains(out, "The selected entry is gone") || strings.Contains(out, "▌ ~") {
+		t.Errorf("the list does not say that the entry is gone:\n%s", out)
+	}
+	wantCounts(t, m, "nothing selected", 2, 0)
+	pressKey(m, "down")
+	selected("down", "d")
+	leave("d")
+	pressKey(m, "up")
+	selected("up", "newest")
+}
+
+// An inbox file that cannot be read for a moment changes neither the counters
+// nor the selection, and brings nothing back as new.
+func TestAFailedReadKeepsTheListAndItsMarks(t *testing.T) {
+	m := newInboxModel(t, 150, 40)
+	recordInbox(t, m, takenEntry("a", 1), takenEntry("b", 2), takenEntry("c", 3))
+	press(m, "i")
+	pressKey(m, "down")
+	path := filepath.Join(m.store.RepoStateDir(), inbox.FileName)
+	if err := os.Rename(path, path+".away"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m.loadInbox()
+	wantCounts(t, m, "unreadable", 1, 0)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(path+".away", path); err != nil {
+		t.Fatal(err)
+	}
+	m.loadInbox()
+	wantCounts(t, m, "readable again", 1, 0)
+	if e, _ := m.selectedEntry(); e.Key != "b" {
+		t.Errorf("%q is selected, want b", e.Key)
+	}
+}
+
+// A question the board asks is read once and stays read while its ticket is
+// missing from a read of the board; answered and asked again, it is new.
+func TestAReadQuestionStaysReadUntilItIsAnswered(t *testing.T) {
+	t.Setenv("JAIRA_USER", "berk")
+	m := newInboxModel(t, 150, 40)
+	i := slices.IndexFunc(m.allTickets, func(x *ticket.Ticket) bool { return x.Status == "in-progress" && m.isMe(x.Assignee) })
+	if i < 0 {
+		t.Fatal("the fixture has no ticket of this person in progress")
+	}
+	tk := m.allTickets[i]
+	set := func(status, question string) {
+		t.Helper()
+		if _, err := m.store.Mutate(tk.ID, func(x *ticket.Ticket) error {
+			if err := x.Doc().SetScalar(ticket.FieldStatus, status); err != nil {
+				return err
+			}
+			return x.Doc().SetScalar(ticket.FieldQuestion, question)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := m.reload(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set("human", "which one?")
+	wantCounts(t, m, "asked", 1, 0)
+	press(m, "i")
+	press(m, "esc")
+	wantCounts(t, m, "looked at", 0, 0)
+	all := m.allTickets
+	m.allTickets = nil
+	m.loadInbox()
+	m.allTickets = all
+	m.loadInbox()
+	wantCounts(t, m, "after a read without the ticket", 0, 0)
+	time.Sleep(1100 * time.Millisecond) // a ticket's time is written in seconds
+	set("in-progress", "")
+	set("human", "which one?")
+	wantCounts(t, m, "answered and asked again", 1, 0)
 }
 
 // Marking as read that fails is tried once, not on every key, and again after
@@ -249,30 +396,33 @@ func TestAFailedReadMarkIsNotRetriedOnEveryKey(t *testing.T) {
 	wantCounts(t, m, "after a reload", 0, 0)
 }
 
-// Somebody new in the people list does not move the cursor to another person,
-// so enter opens, and reads, the conversation it is on.
-func TestTheChatCursorStaysOnItsPerson(t *testing.T) {
+// Somebody new in the people list does not move the selection to another person,
+// and a person who leaves it takes the keys back to the people.
+func TestTheChatSelectionStaysOnItsPerson(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 150, 40)
-	recordInbox(t, m, messageFrom("bob", 1), messageFrom("grace", 1))
 	repo := mailRepo(t)
+	sentMessage(t, repo, "grace", 1)
 	m.refSync = &refsync.Syncer{Repo: repo}
-	send := func(who string) {
-		t.Helper()
-		if err := inbox.Send(repo, inbox.Slug("ada"), inbox.Slug(who), inbox.Mail{At: time.Now().UTC(), From: who, Text: "hi"}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	send("grace")
 	press(m, "i")
 	press(m, "C")
-	send("bob")
-	press(m, "enter")
-	if got := m.chatPartners[m.chatIdx]; got != inbox.Slug("grace") {
-		t.Fatalf("enter opened the conversation with %s, want grace", got)
+	bob := sentMessage(t, repo, "bob", 1)
+	if _, err := inbox.Record(m.store.RepoStateDir(), bob); err != nil {
+		t.Fatal(err)
 	}
-	if m.unreadFrom(inbox.Slug("bob")) != 1 || m.unreadFrom(inbox.Slug("grace")) != 0 {
-		t.Errorf("enter on grace read the wrong messages")
+	m.loadInbox()
+	press(m, "enter")
+	if got := m.chatPartners[m.chatIdx]; got != inbox.Slug("grace") || len(m.chatPartners) != 2 {
+		t.Fatalf("enter opened the conversation with %s of %v, want grace", got, m.chatPartners)
+	}
+	if m.unreadFrom(inbox.Slug("bob")) != 1 {
+		t.Errorf("enter on grace read bob's message")
+	}
+	press(m, "enter")
+	m.chatPartners[m.chatIdx] = "somebody-who-left"
+	m.loadChat()
+	if m.chatFocus != chatPeople {
+		t.Errorf("focus %v after the person left, want the people", m.chatFocus)
 	}
 }
 
@@ -919,7 +1069,7 @@ func TestTheNotificationListIsInSectionsByKind(t *testing.T) {
 		inbox.Entry{Key: "as", Kind: inbox.Assigned, ID: tk.ID, Title: "assigned title", From: "alex", At: now.Add(-3 * time.Hour)},
 		inbox.Entry{Key: "msg:1", Kind: inbox.Message, From: "alex", Text: "hello there", At: now.Add(-3 * 24 * time.Hour)},
 	)
-	if err := inbox.MarkRead(m.store.RepoStateDir(), "as"); err != nil {
+	if err := inbox.MarkRead(m.store.RepoStateDir(), inbox.Entry{Key: "as"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.reload(); err != nil {
@@ -929,7 +1079,7 @@ func TestTheNotificationListIsInSectionsByKind(t *testing.T) {
 	out := stripANSI(m.renderNotifications(20))
 	h := ticket.Handle(tk.ID)
 	order := []string{
-		"HANDED TO YOU  2", "< " + h + "  given back title", "new 2h", "> " + h + "  assigned title", "3h",
+		"HANDED TO YOU  2", "< " + h + "  given back title", "2h", "> " + h + "  assigned title", "3h",
 		"CHAT MESSAGES  1", "@ alex  hello there", "new 3d",
 		"TAKEN OVER  1", "~ " + h + "  taken title", "new 1m",
 		"MILESTONES AND EPICS  1", "+ new milestone  q4-release", "new 0m",
@@ -942,8 +1092,8 @@ func TestTheNotificationListIsInSectionsByKind(t *testing.T) {
 		}
 		at = i
 	}
-	if strings.Contains(out, "new 3h") {
-		t.Errorf("an entry seen before still says new:\n%s", out)
+	if strings.Contains(out, "new 3h") || strings.Contains(out, "new 2h") {
+		t.Errorf("an entry seen before, or the selected one, still says new:\n%s", out)
 	}
 	dim, _, _ := strings.Cut(styMeta.Render("x"), "x")
 	for _, l := range strings.Split(m.renderNotifications(20), "\n") {
