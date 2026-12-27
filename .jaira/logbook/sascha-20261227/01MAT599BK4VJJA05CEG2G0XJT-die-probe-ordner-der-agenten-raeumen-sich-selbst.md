@@ -1,7 +1,7 @@
 ---
 id: 01MAT599BK4VJJA05CEG2G0XJT
 title: "Die Probe-Ordner der Agenten raeumen sich selbst weg, statt /tmp zu fuellen"
-status: critique
+status: done
 ready: true
 creator: Sascha
 goal: "Kein Rechner laeuft voll, weil Worker und Bughunts ihre Probe-Repos und Test-Builds liegen lassen."
@@ -16,34 +16,47 @@ tags:
   - roles
 blocked-by: []
 related: []
-commits: []
+commits:
+  - f91628ce7a70e78f45ea13753793b4c1c69dce5b
+  - 271da85744d7fd01cc1c629dd4ca9e4514cb32be
+  - 45063635f7a65b77642d04047366b02aa7963db9
+  - ca6158133cd998fbc1656499d07f4f62b22207f1
+  - 489bce91d175a1cd1c939ee39e290a28a3fab0e4
+  - b04caf3a9d11c19a24ab7c201801ac67570e888e
 created-at: 2026-12-26T21:49:35Z
-updated-at: 2026-12-27T00:35:20Z
+updated-at: 2026-12-27T01:18:10Z
 assignee: Sascha
 updated-by: Sascha
-claimed-by: NVV6MG-3363322
-claimed-at: 2026-12-27T00:12:53Z
+claimed-by: NVV6MG-659863
+claimed-at: 2026-12-27T00:51:00Z
 executed-by: opus-5-6 medium
 outcome-what: "reap.sh deletes the scratch folders (/tmp/claude-<uid>) of the Claude Code sessions started in a merged ticket's worktree, once the worktree is gone, whatever its path: letters of any script, emoji, over 200 characters; one still in use stays and the next round comes back to it. spawn.sh says 'little room for probes' under 1 GB free, also where the filesystem's name holds spaces. Worker, lane, bughunt and tester roles delete their own probes and keep big ones off a RAM disk."
 outcome-why: "On 2026-12-26 such leftovers filled /tmp on the server and nothing cleared them. The transcript is the only place that ties a scratch folder's number to a worktree."
 outcome-resolves: "The leftovers go with the ticket instead of piling up. Checked: concurrency (live session, open file, cwd, command line, environment, container), error paths (failed removal keeps the records), input (links, foreign paths, two paths with one encoded or cut name, quoted keys, emoji, long paths, df names with spaces), permissions (own folders only)."
-review-summary: "none"
-review-gaps: "delta after review 1: nothing removed; searched core, internal and scripts for another reader of df, of Claude Code's transcripts and of its folder names: none, reap.sh and spawn.sh are the only places"
-test-verdict: "fail: runs broken off for the hunt's finding; vet, wintrap and core/shipped were green, reap and spawn tests run again after the fix"
-hunt-verdict: "fail: fixed scratch numbers in reap_scratch_test.go make two test runs at once fail each other"
+review-summary: "Full review of all five commits (the delta since 271da8574 is over 50 lines and changes how df is read). When reap.sh clears a merged ticket, it now also deletes the scratch folders of the Claude Code sessions that were started in that ticket's worktree. It finds them through the sessions' own transcripts, so a folder no transcript of that worktree names is not touched; links and other users' folders are left alone. A folder a live process, session or container uses stays, and branch and records stay with it, so the next round comes back; the branch name is written into the records first, so that round still knows it. New since the last review: paths with an emoji or over 200 characters are found too, and free space is read correctly when the filesystem name has spaces. spawn.sh prints one line when a worker or dispatcher starts with less than 1 GB free where sessions keep their folders. The worker, lane, bug hunt and tester roles tell agents to delete their own probes and to keep big ones off a RAM disk."
+review-gaps: |-
+  note: edge: reap.sh scratch_of loop - a worker started with spawn.sh --no-worktree in a subdirectory of a linked worktree is recorded with that subdirectory; once the worktree is gone its parent cannot be entered, the path becomes /<name>, no transcript matches, and the scratch folders stay without a word. Leak only, nothing wrong is deleted. Fix: resolve the recorded paths before the worktree is removed
+  note: limit: a session somebody started by hand in a subdirectory of the worktree is not found, only sessions started in the recorded folder are
+  note: limit: ~/.cache/jaira-probes is cleared by the agents alone; what a killed agent leaves there stays, and the worker role says so
+  note: limit: the macOS path (lsof, BSD tools) was read, not run
+  note: elsewhere: reap.sh:452 - a worktree removed by hand or by its own teardown before the branch was written down leaves the branch to be guessed as feat/<id>; the guess was there before this ticket
+test-verdict: "pass: at 489bce91d all TestReap*, TestSpawn*, TestServer*, wintrap, core/shipped, shipped-history and check-ticket-commits exit 0, go vet 0; DoD 1-4 verified, proof of 2 names the renamed test; new path and df cases fail on the old scripts and pass now; scratch lookup run read-only on this machine's transcripts finds this worktree's sessions only; failed removal keeps the records, two rounds and two test runs at once pass; whole suite: not run yet; macOS not tried"
+hunt-verdict: "pass: bughunt done at 489bce91d, 0 change, 0 pre-existing; its finding at ca6158133 (fixed folder numbers in the tests) is fixed"
 round: 5
 back-from: testing
 back-by: lane
 back-count: 1
-review-verdict: "accept: all four criteria are met and no blocker was found; two small edges go back once as fix-now. The affected tests are green (Reap, Spawn, Server, wintrap, shipped versions); the whole suite is still to run before the last acceptance"
-review-round: 2
+review-verdict: "accept: all four criteria are met, no blocker; one small leak left as an edge"
+review-round: 5
 review-verdict-gaps: |-
-  note: edge: fix-now: reap.sh:689 scratch_of misses the transcripts of a worktree whose path holds a character outside the BMP (Claude Code writes two dashes, enc one) or encodes to more than 200 characters (cut to 200 plus -<hash>): scratch folders stay for good and the records go without a word. Fix: two dashes for a 4-byte character, look also in "${enc:0:200}"-* when longer, and take the folder name from the transcript found; the first-cwd check already guards against a foreign one
-  note: edge: fix-now: spawn.sh:564 reads the free space as field 4 of df, so a filesystem name with a space (C:/Users/First Last/..., //nas/My Share) shifts the columns and the used space is taken for the free one: 476 GB free and 878 MB used warns of 878 MB, and a full disk says nothing. Fix: match the three numbers before the percent sign, with a test case beside the others
-  note: limit: scratch folders of sessions started in the main checkout, or in a worktree reap.sh does not remove, stay; ~/.cache/jaira-probes is never cleared by jaira, the roles tell each agent to delete its own
-  note: elsewhere: reap.sh:452, new ticket: a .jaira/worktree-teardown that removes the worktree itself and then fails, or a worktree removed by hand, leaves a round that guesses the branch as feat/<id>; one named otherwise waits for good. There before this change
-review-check: "1. cd ~/projects/.worktrees/jaira-2g0xjt && core/role/builtin/jaira-dispatcher/scripts/reap.sh --dry-run  2. every ticket not merged yet is printed as \"waiting\", and no \"would remove\" line names its folders; nothing is deleted  3. run the same command again once a ticket is merged and done: beside its worktree it prints \"would remove /tmp/claude-<uid>/...\" for that ticket only  4. go test ./core/role -run LittleRoom -v covers the warning about little room, since it needs a full /tmp: every case prints PASS"
+  note: edge: reap.sh scratch_of loop - a worker started with spawn.sh --no-worktree in a subdirectory of a linked worktree is recorded with that subdirectory; once the worktree is gone its parent cannot be entered, the path becomes /<name>, no transcript matches, and the scratch folders stay without a word. Leak only, nothing wrong is deleted. Fix: resolve the recorded paths before the worktree is removed
+  note: limit: a session somebody started by hand in a subdirectory of the worktree is not found, only sessions started in the recorded folder are
+  note: limit: ~/.cache/jaira-probes is cleared by the agents alone; what a killed agent leaves there stays, and the worker role says so
+  note: limit: the macOS path (lsof, BSD tools) was read, not run
+  note: elsewhere: reap.sh:452 - a worktree removed by hand or by its own teardown before the branch was written down leaves the branch to be guessed as feat/<id>; the guess was there before this ticket
+review-check: "1. cd ~/projects/.worktrees/jaira-2g0xjt && go test ./core/role -count=1 -v -run 'Scratch|LittleRoom'  2. after about a minute the last line starts with 'ok': the tests play the removal, a folder in use that stays, another directory's folder that stays, and the low-space line  3. bash core/role/builtin/jaira-dispatcher/scripts/reap.sh --dry-run  4. it deletes nothing and is silent for up to two minutes, then a merged ticket shows 'would remove <worktree>' followed by 'would remove /tmp/claude-<uid>/...'  5. a ticket shown as 'waiting' or 'kept ... uncommitted changes' has no 'would remove /tmp/claude-...' line; with nothing merged these are the only lines"
 stop-after-fix: ""
+given-back: 0 before round 5
 ---
 
 # Die Probe-Ordner der Agenten raeumen sich selbst weg, statt /tmp zu fuellen
@@ -114,3 +127,15 @@ stop-after-fix: ""
 - **2026-12-27 00:30 · Sascha** — bughunt: done at ca6158133 - 1 finding (1 change, 0 pre-existing) in 11 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/2G0XJT.md core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-bughunt/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/reap_scratch_test.go core/shipped/shipped.sha256
 - **2026-12-27 00:31 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-27 00:35 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 00:35 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 00:35 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 00:35 · Sascha** — waiting: bug hunt over ca6158133..489bce91d and the TestReap, TestSpawn, TestServer runs since 00:35
+- **2026-12-27 00:40 · Sascha** — hunt report: no finding | read whole: none; read as a diff since ca6158133: core/role/reap_scratch_test.go, with scratch_of and scratch_used in reap.sh around it; the other 10 files have no diff | the scratch tests (TestReap.*Scratch, TestReapComesBack) ran three times at once, -count=2 each: all exit 0, so the blocker of the last hunt is gone | not checked: macOS; TestSpawn, TestServer and the other TestReap tests were not run by this hunt. Not blind: the whole ticket was printed before the role was read
+- **2026-12-27 00:40 · Sascha** — bughunt: done at 489bce91d - 0 findings (0 change, 0 pre-existing) in 11 files, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/2G0XJT.md core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-bughunt/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/reap_scratch_test.go core/shipped/shipped.sha256
+- **2026-12-27 00:50 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 00:50 · Sascha** — waiting: review (new agent, own Herdr tab) since 00:50
+- **2026-12-27 01:13 · Sascha** — review: tests at 489bce91d: scratch, LittleRoom, all other TestReap/TestSpawn/TestServer (69, in three parts), shipped-version, wintrap, core/shipped, core/release all ok. reap.sh --dry-run on this board beside master's version: same 17 lines, 98 s and 99 s, so the time is not this change's; no ticket was ready to be cleared, so the removal itself was seen in tests only.
+- **2026-12-27 01:13 · Sascha** — review: done at 489bce91d
+- **2026-12-27 01:13 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-27 01:14 · Sascha** — report: reap.sh clears the scratch folders of a merged ticket's sessions, any path; spawn.sh warns under 1 GB free; four roles clear their own probes | signoff, context 136k of 1000k, cache warm 60 min after the last answer | open: whole suite: not run yet; macOS not run; branch not pushed; review left 1 edge (worker started with --no-worktree in a subdirectory: its scratch folders stay), 3 limits, 1 elsewhere (branch guessed when the worktree went first); no acceptance page made, review-check is two shell commands and nothing in an app
+- **2026-12-27 01:14 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
