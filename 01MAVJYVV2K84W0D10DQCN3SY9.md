@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:07:01Z
+updated-at: 2026-12-27T23:07:03Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -35,7 +35,8 @@ claimed-at: 2026-12-27T22:58:13Z
   proof: openComms selects the first unseen entry; TestSectionsOpenFoldedUpWithOnlyTheNew, TestEnterOpensTheTicketAndRemovesNothing
 - [x] Ein Eintrag, der gerade durch die Auswahl gesehen wurde, verschwindet nicht unter der Auswahl, sondern erst beim naechsten Oeffnen oder Zuklappen; Test
   proof: noteShown in layNotes; TestSectionsOpenFoldedUpWithOnlyTheNew (read and left, opened again), TestEnterFoldsASection
-- [ ] Eine Ueberschrift auszuwaehlen markiert keinen Eintrag als gesehen; x auf einer Ueberschrift loescht nichts; Test
+- [x] Eine Ueberschrift auszuwaehlen markiert keinen Eintrag als gesehen; x auf einer Ueberschrift loescht nichts; Test
+  proof: selectedEntry gives none on a heading; TestEnterFoldsASection
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
 - [ ] seen by a person: Abschnitte zu und auf im Board
 - [ ] Die Abschnitte stehen nach Zeit: der Abschnitt mit der neuesten Meldung oben, auch innerhalb eines Abschnitts das Neueste zuerst; bei gleicher Zeit gilt die Reihenfolge Questions, Acceptance, Handed to you, PR, PR closed, Taken over, Rejected, Milestones and epics; Test
