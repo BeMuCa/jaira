@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:00:48Z
+updated-at: 2026-12-27T23:00:50Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -48,7 +48,7 @@ claimed-at: 2026-12-27T22:58:13Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 - [x] read inbox.go, box.go (acknowledge, sweep) and ADR 0080
-- [ ] rows of the Notification tab: headings and entries, sections ranked by their newest entry, folded by default
+- [x] rows of the Notification tab: headings and entries, sections ranked by their newest entry, folded by default
 - [ ] selection by row id, also when a section moves or its entry leaves
 - [ ] messages only in the chat: every waiting message has a place, x acknowledges the selected one
 - [ ] stable time for derived entries
