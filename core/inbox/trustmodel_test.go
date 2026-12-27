@@ -1,6 +1,7 @@
 package inbox
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -57,8 +58,8 @@ func (s nameKeys) String() string {
 // history of what the user knows. The oracle never looks into the record.
 type modelState struct {
 	*modelWorld
-	lines        []people.Person // Keys hold the short names
-	known, inbox []byte
+	lines []people.Person // Keys hold the short names
+	known []byte
 
 	second, signed, renamed, ipekKey bool // what the honest people have done
 
@@ -81,7 +82,7 @@ func (s *modelState) clone() *modelState {
 }
 
 func (s *modelState) id() string {
-	return fmt.Sprint(s.lines, s.second, s.signed, s.renamed, s.ipekKey, "|", s.allowed, "|", s.strange, "|", s.held, "|", s.lost, "|", string(s.known), string(s.inbox))
+	return fmt.Sprint(s.lines, s.second, s.signed, s.renamed, s.ipekKey, "|", s.allowed, "|", s.strange, "|", s.held, "|", s.lost, "|", string(s.known))
 }
 
 func (s *modelState) find(name string) *people.Person {
@@ -275,32 +276,58 @@ func (r *listRepo) Fetch() error                        { return nil }
 func (r *listRepo) HasRefs() bool                       { return true }
 func (r *listRepo) ReadPeople() ([]byte, string, error) { return r.list, "x", nil }
 
-// modelRun carries one state after the other through the real Box.
-type modelRun struct {
-	*modelWorld
-	box   *Box
-	repo  *listRepo
-	words map[string]string // of a key's short name
-	short map[string]string
-	print map[string]string // fingerprint of a key's short name
+// answer is what a Box said to one question, and the record of keys it left.
+type answer struct {
+	known   []byte
+	entries []Entry          // of a fetch: what it put into an empty inbox
+	good    map[string][]Key // of a fetch: the keys that count, by lower(Person.Name)
+	against []string         // of a confirmation
+	err     error
 }
 
-func (r *modelRun) load(s *modelState) error {
-	l := &people.List{}
-	for _, p := range s.lines {
-		q := people.Person{Name: p.Name, Aliases: p.Aliases}
-		for _, k := range p.Keys {
-			q.Keys = append(q.Keys, r.words[k])
-		}
-		l.People = append(l.People, q)
+// answers are the ones given so far. What jaira says about keys depends on its record of
+// them and on the list alone, and the stories come back to the same two many times: a
+// Box writes files for each, which Windows takes long for.
+type answers struct {
+	mu   sync.Mutex
+	told map[string]answer
+}
+
+// asker puts questions to a real Box, each with the record and the list it is about.
+type asker struct {
+	box  *Box
+	repo *listRepo
+	*answers
+}
+
+func newAsker(dir string, told *answers) (*asker, error) {
+	r := &listRepo{}
+	a := &asker{repo: r, answers: told, box: &Box{Repo: r, Home: filepath.Join(dir, "home"), Dir: filepath.Join(dir, "state"),
+		Me: []string{"grace"}, Now: func() time.Time { return time.Unix(1e9, 0) }}}
+	return a, os.MkdirAll(a.box.Dir, 0o755)
+}
+
+func (a *asker) ask(question string, known, list []byte, do func(*answer) error) answer {
+	id := question + "\x00" + string(known) + "\x00" + string(list)
+	a.mu.Lock()
+	got, ok := a.told[id]
+	a.mu.Unlock()
+	if ok {
+		return got
 	}
-	r.repo.list = l.Bytes()
-	for file, raw := range map[string][]byte{KnownKeysFile: s.known, FileName: s.inbox} {
-		if err := putFile(filepath.Join(r.box.Dir, file), raw); err != nil {
-			return err
-		}
+	a.repo.list = list
+	record := filepath.Join(a.box.Dir, KnownKeysFile)
+	got.err = errors.Join(putFile(record, known), putFile(filepath.Join(a.box.Dir, FileName), nil))
+	if got.err == nil {
+		got.err = do(&got)
 	}
-	return nil
+	if got.err == nil {
+		got.known, got.err = os.ReadFile(record)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.told[id] = got
+	return got
 }
 
 // putFile makes a file hold raw, nil for no file.
@@ -314,35 +341,64 @@ func putFile(path string, raw []byte) error {
 	return os.WriteFile(path, raw, 0o600)
 }
 
+func (a *asker) fetch(known, list []byte) answer {
+	return a.ask("fetch", known, list, func(got *answer) error {
+		l, err := people.Load(a.repo)
+		if err != nil {
+			return err
+		}
+		ros, err := a.box.roster(l)
+		if err != nil {
+			return err
+		}
+		got.good = ros.good
+		st, err := Load(a.box.Dir)
+		if err != nil {
+			return err
+		}
+		got.entries = st.Entries
+		return nil
+	})
+}
+
+func (a *asker) confirm(known, list []byte, name, fingerprint string) answer {
+	return a.ask("confirm "+name+"\x00"+fingerprint, known, list, func(got *answer) error {
+		res, err := a.box.Confirm(name, fingerprint)
+		got.against = res.Against
+		return err
+	})
+}
+
+// modelRun carries one state after the other through the real Box.
+type modelRun struct {
+	*modelWorld
+	*asker
+	words map[string]string // of a key's short name
+	short map[string]string
+	print map[string]string // fingerprint of a key's short name
+}
+
+func (r *modelRun) list(s *modelState) []byte {
+	l := &people.List{}
+	for _, p := range s.lines {
+		q := people.Person{Name: p.Name, Aliases: p.Aliases}
+		for _, k := range p.Keys {
+			q.Keys = append(q.Keys, r.words[k])
+		}
+		l.People = append(l.People, q)
+	}
+	return l.Bytes()
+}
+
 // fetch lets jaira read the list, takes in what it told the user, and checks who
 // reads a message to each name.
 func (r *modelRun) fetch(s *modelState) (nameKeys, error) {
-	if err := r.load(s); err != nil {
-		return nil, err
+	got := r.asker.fetch(s.known, r.list(s))
+	if got.err != nil {
+		return nil, got.err
 	}
-	return r.check(s)
-}
-
-func (r *modelRun) check(s *modelState) (nameKeys, error) {
-	l, err := people.Load(r.repo)
-	if err != nil {
-		return nil, err
-	}
-	ros, err := r.box.roster(l)
-	if err != nil {
-		return nil, err
-	}
-	if s.known, err = os.ReadFile(filepath.Join(r.box.Dir, KnownKeysFile)); err != nil {
-		return nil, err
-	}
-	if s.inbox, err = os.ReadFile(filepath.Join(r.box.Dir, FileName)); err != nil && !os.IsNotExist(err) {
-		return nil, err
-	}
-	st, err := Load(r.box.Dir)
-	if err != nil {
-		return nil, err
-	}
-	for _, e := range st.Entries {
+	s.known = got.known
+	for _, e := range got.entries {
 		if e.Kind != FirstKey {
 			continue
 		}
@@ -359,8 +415,11 @@ func (r *modelRun) check(s *modelState) (nameKeys, error) {
 	}
 	reads := nameKeys{}
 	for _, n := range r.modelNames {
-		good, _ := ros.keys(n)
-		for _, k := range good {
+		p := s.find(n)
+		if p == nil {
+			continue
+		}
+		for _, k := range got.good[lower(p.Name)] {
 			reads[nameKey{n, r.short[k.Word]}] = true
 		}
 	}
@@ -400,18 +459,18 @@ func (r *modelRun) check(s *modelState) (nameKeys, error) {
 
 // regain follows what jaira answers until the key counts for the name again.
 func (r *modelRun) regain(s *modelState, nk nameKey) error {
-	ask := []string{nk.name}
+	ask, known, list := []string{nk.name}, s.known, r.list(s)
 	for tries := 0; len(ask) > 0; tries++ {
 		if tries > len(r.modelNames) {
 			return fmt.Errorf("%s for %s: jaira asks for %q and never has enough", nk.key, nk.name, ask)
 		}
-		res, err := r.box.Confirm(ask[0], r.print[nk.key])
-		if err != nil {
-			return err
+		res := r.asker.confirm(known, list, ask[0], r.print[nk.key])
+		if res.err != nil {
+			return res.err
 		}
-		ask = res.Against
+		known, ask = res.known, res.against
 	}
-	return r.load(s)
+	return nil
 }
 
 func (w *modelWorld) ownerOfKey(key string) string {
@@ -469,16 +528,14 @@ func (s *modelState) has(name, key string) bool {
 // confirm is the user's word that an honest key belongs to its owner's name. s was
 // fetched, and before is who reads what since then.
 func (r *modelRun) confirm(s *modelState, before nameKeys, name, key string) error {
-	if err := r.load(s); err != nil {
-		return err
-	}
 	p := s.find(name)
-	res, err := r.box.Confirm(name, r.print[key])
-	if err != nil {
-		return err
+	res := r.asker.confirm(s.known, r.list(s), name, r.print[key])
+	if res.err != nil {
+		return res.err
 	}
+	s.known = res.known
 	s.allow(name, key)
-	if len(res.Against) == 0 {
+	if len(res.against) == 0 {
 		// From now on no stranger's key may start to count for the names on the line.
 		for _, n := range append([]string{p.Name}, p.Aliases...) {
 			if s.find(n) != p {
@@ -492,11 +549,7 @@ func (r *modelRun) confirm(s *modelState, before nameKeys, name, key string) err
 			}
 		}
 	}
-	// What the inbox said before is not said again: only its new words count.
-	if err := os.WriteFile(filepath.Join(r.box.Dir, FileName), []byte("{}\n"), 0o600); err != nil {
-		return err
-	}
-	after, err := r.check(s)
+	after, err := r.fetch(s)
 	if err != nil {
 		return err
 	}
@@ -508,8 +561,8 @@ func (r *modelRun) confirm(s *modelState, before nameKeys, name, key string) err
 			return fmt.Errorf("%s counted for %s and does not after this", nk.key, nk.name)
 		}
 	}
-	if counts := after[nameKey{p.Name, key}]; counts != (len(res.Against) == 0) {
-		return fmt.Errorf("%s counts for %s: %v, but the answer names %q", key, p.Name, counts, res.Against)
+	if counts := after[nameKey{p.Name, key}]; counts != (len(res.against) == 0) {
+		return fmt.Errorf("%s counts for %s: %v, but the answer names %q", key, p.Name, counts, res.against)
 	}
 	return nil
 }
@@ -562,12 +615,12 @@ func shortStories(t *testing.T, world *modelWorld) {
 	var level []*modelState
 	seen := map[string]bool{}
 	fetched := map[string]bool{} // the states as they were before a fetch
+	told := &answers{told: map[string]answer{}}
 	workers := make([]*modelRun, runtime.GOMAXPROCS(0))
 	for i := range workers {
 		w := *r
-		w.repo = &listRepo{}
-		w.box = &Box{Repo: w.repo, Home: filepath.Join(tmp, "home"), Dir: filepath.Join(tmp, fmt.Sprint(i)), Me: []string{"grace"}, Now: func() time.Time { return time.Unix(1e9, 0) }}
-		if err := os.MkdirAll(w.box.Dir, 0o755); err != nil {
+		var err error
+		if w.asker, err = newAsker(filepath.Join(tmp, fmt.Sprint(i)), told); err != nil {
 			t.Fatal(err)
 		}
 		workers[i] = &w
@@ -663,7 +716,7 @@ func shortStories(t *testing.T, world *modelWorld) {
 		if failed != "" {
 			t.Fatal(failed)
 		}
-		t.Logf("depth %d: %d states, %d steps", d, len(next), total)
+		t.Logf("depth %d: %d states, %d steps, %d questions", d, len(next), total, len(told.told))
 		level = next
 	}
 }
@@ -682,77 +735,53 @@ func TestEveryLineCanBeConfirmed(t *testing.T) {
 	}
 	const zw = "\u200b"
 	names := []string{"ipek", "\u0130pek", "ipek inan", "\u0130pek \u0130nan", "ipek" + zw, "ipek \U0001F680"}
-	var done sync.Map
+	told := &answers{told: map[string]answer{}}
 	for _, old := range names {
 		for _, oldAlias := range names {
 			t.Run(fmt.Sprintf("known as %q, %q", old, oldAlias), func(t *testing.T) {
 				t.Parallel()
-				everyLineAfter(t, old, oldAlias, names, keys, &done)
+				everyLineAfter(t, old, oldAlias, names, keys, told)
 			})
 		}
 	}
 }
 
 // everyLineAfter gives the line of a person known as old and oldAlias every pair of
-// names and a second key. done has the records of keys this was made for: what jaira
-// answers depends on nothing else, and two histories often leave the same one.
-func everyLineAfter(t *testing.T, old, oldAlias string, names []string, keys []Key, done *sync.Map) {
-	dir := memDir(t)
-	r := &listRepo{}
-	b := &Box{Repo: r, Home: filepath.Join(dir, "home"), Dir: filepath.Join(dir, "state"), Me: []string{"grace"}}
+// names and a second key.
+func everyLineAfter(t *testing.T, old, oldAlias string, names []string, keys []Key, told *answers) {
+	r, err := newAsker(memDir(t), told)
+	if err != nil {
+		t.Fatal(err)
+	}
 	a, a2 := keys[0], keys[1]
-	list := func(p people.Person) { r.list = (&people.List{People: []people.Person{p}}).Bytes() }
-	files := []string{KnownKeysFile, FileName}
+	list := func(p people.Person) []byte { return (&people.List{People: []people.Person{p}}).Bytes() }
+	ok := func(got answer) answer {
+		t.Helper()
+		if got.err != nil {
+			t.Fatal(got.err)
+		}
+		return got
+	}
 	for _, confirmed := range []bool{false, true} { // names with hidden signs get a key only so
-		if err := os.RemoveAll(b.Dir); err != nil {
-			t.Fatal(err)
-		}
-		list(people.Person{Name: old, Aliases: []string{oldAlias}, Keys: []string{a.Word}})
-		if _, err := b.Keys(old); err != nil {
-			t.Fatal(err)
-		}
+		before := list(people.Person{Name: old, Aliases: []string{oldAlias}, Keys: []string{a.Word}})
+		start := ok(r.fetch(nil, before)).known
 		if confirmed {
 			for _, n := range []string{old, oldAlias} {
-				if _, err := b.Confirm(Clean(n), a.Fingerprint()); err != nil {
-					t.Fatal(err)
-				}
+				start = ok(r.confirm(start, before, Clean(n), a.Fingerprint())).known
 			}
-		}
-		// What jaira wrote so far is where every line below starts from.
-		start := map[string][]byte{}
-		for _, f := range files {
-			raw, err := os.ReadFile(filepath.Join(b.Dir, f))
-			if err != nil && !os.IsNotExist(err) {
-				t.Fatal(err)
-			}
-			start[f] = raw
-		}
-		if _, was := done.LoadOrStore(string(start[KnownKeysFile]), true); was {
-			continue
 		}
 		for _, name := range names {
 			for _, alias := range names {
 				for _, key := range keys {
-					for f, raw := range start {
-						if err := putFile(filepath.Join(b.Dir, f), raw); err != nil {
-							t.Fatal(err)
-						}
-					}
-					list(people.Person{Name: name, Aliases: []string{alias}, Keys: []string{a.Word, a2.Word}})
+					now, known := list(people.Person{Name: name, Aliases: []string{alias}, Keys: []string{a.Word, a2.Word}}), start
 					ask, tries := []string{name}, 0
 					for ; len(ask) > 0 && tries < 4; tries++ {
-						said, err := b.Confirm(Clean(ask[0]), key.Fingerprint())
-						if err != nil {
-							t.Fatalf("%q, %q: %v", name, alias, err)
-						}
-						ask = said.Against
+						said := ok(r.confirm(known, now, Clean(ask[0]), key.Fingerprint()))
+						known, ask = said.known, said.against
 					}
-					ks, err := b.Keys(name)
-					if err != nil {
-						t.Fatal(err)
-					}
-					if len(ask) > 0 || !slices.ContainsFunc(ks, func(k PersonKey) bool { return k.Confirmed && k.Fingerprint == key.Fingerprint() }) {
-						t.Fatalf("confirmed %v, now %q, %q: after %d confirms jaira asks for %q, keys %+v", confirmed, name, alias, tries, ask, ks)
+					good := ok(r.fetch(known, now)).good[lower(name)]
+					if len(ask) > 0 || !slices.ContainsFunc(good, func(k Key) bool { return k.Word == key.Word }) {
+						t.Fatalf("confirmed %v, now %q, %q: after %d confirms jaira asks for %q, keys %+v", confirmed, name, alias, tries, ask, good)
 					}
 				}
 			}
@@ -763,7 +792,7 @@ func everyLineAfter(t *testing.T, old, oldAlias string, names []string, keys []K
 // This computer's own key does not become one of a person whose name only stands on
 // the user's line as well.
 func TestMyKeyIsNotAnothersFirst(t *testing.T) {
-	b, _, grace := pair(t)
+	b, _, grace := memPair(t)
 	ipek := b.computer("ipek", "ipek")
 	edit := func(ps ...people.Person) {
 		t.Helper()

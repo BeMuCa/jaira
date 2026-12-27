@@ -341,7 +341,7 @@ func TestAForgedOrChangedMessageIsShownAsSuch(t *testing.T) {
 // A stranger cannot put their own signature on a message they cannot read, nor
 // move a real one into another inbox.
 func TestAMessageCannotBeTakenOverOrMoved(t *testing.T) {
-	b, ada, grace := pair(t)
+	b, ada, grace := memPair(t)
 	mallory := b.computer("mallory", "mallory")
 	publish(t, mallory)
 	send(t, ada, "grace", "ORIGINAL")
@@ -444,7 +444,7 @@ func TestANewKeyOfAKnownPersonWaitsForConfirmation(t *testing.T) {
 // A message signed with an unconfirmed key is held back and comes after the
 // confirmation.
 func TestAMessageFromAnUnconfirmedKeyComesAfterTheConfirmation(t *testing.T) {
-	b, _, grace := pair(t)
+	b, _, grace := memPair(t)
 	receive(t, grace)
 	second := b.computer("ada2", "ada")
 	publish(t, second)
@@ -644,7 +644,7 @@ func TestMessagesLeaveTheRef(t *testing.T) {
 
 // Somebody pushes an old message again after it left the ref: it is no news.
 func TestAReplayedMessageIsNoNews(t *testing.T) {
-	b, ada, grace := pair(t)
+	b, ada, grace := memPair(t)
 	s := send(t, ada, "grace", "old")
 	fetch(t, ada)
 	old, _, err := ada.Repo.ReadInbox(Slug("grace"), Slug("ada"))
@@ -696,7 +696,7 @@ func TestAFullInboxRefusesMore(t *testing.T) {
 // recipient has looked, and not when it leaves the ref. What it is about is told
 // where it is a ticket.
 func TestAPlainMessageOfAnOldJairaIsKeptAsUnproven(t *testing.T) {
-	_, ada, grace := pair(t)
+	_, ada, grace := memPair(t)
 	old := `{"at":"2026-12-26T10:00:00Z","from":"ada","ticket":"01MAS4JM1N0HVYHB4WJKSA3BER","text":"written by 0.7.2"}`
 	rewrite(t, ada, func([][]byte) [][]byte { return [][]byte{[]byte(old)} })
 	receive(t, ada)
@@ -1014,7 +1014,7 @@ func TestANameWithTheSlugOfAnotherProvesNothing(t *testing.T) {
 				continue // somebody new, under the name they are listed by
 			}
 			t.Run(fmt.Sprintf("%s %s, met %v", from, name, c.met), func(t *testing.T) {
-				b := boardIn(t, name == "beside, first" && from == "simon")
+				b := boardIn(t, name == "beside, first" && from == "simon" && c.met)
 				simon, grace, mallory := b.computer("simon", "simon"), b.computer("grace", "grace"), b.computer("mallory", from)
 				publish(t, grace) // reads the list, so she knows whoever is on it
 				publish(t, simon)
@@ -1075,7 +1075,7 @@ func TestANameShownLikeAnotherWaitsForConfirmation(t *testing.T) {
 		"\u1780\u17b4", "\u1820\u180b"} {
 		for _, teammate := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%q, teammate %v", twin, teammate), func(t *testing.T) {
-				b := boardIn(t, twin == "simon\u200b" || twin == "\u1780\u17b4" && !teammate)
+				b := boardIn(t, twin == "simon\u200b")
 				simon, eve, grace := b.computer("simon", "simon"), b.computer("eve", "eve"), b.computer("grace", "grace")
 				publish(t, simon)
 				if teammate {
@@ -1416,7 +1416,7 @@ func TestAnAliasWithHiddenCharactersWaits(t *testing.T) {
 
 // A person who changed to a name that shows like the old one is confirmed by it.
 func TestANameIsConfirmedAsItIsShown(t *testing.T) {
-	b := newBoard(t)
+	b := newMemBoard(t)
 	eve, grace := b.computer("eve", "eve"), b.computer("grace", "grace")
 	publish(t, eve)
 	publish(t, grace)
@@ -1510,7 +1510,7 @@ func TestTheCopyTakesABoundedAmountOfUnprovenText(t *testing.T) {
 // What 0.7.2 reads of any line are the fields at, from, ticket and text. It must
 // be told something it can show, and nothing of the message.
 func TestAnOldJairaIsToldToUpdate(t *testing.T) {
-	_, ada, _ := pair(t)
+	_, ada, _ := memPair(t)
 	send(t, ada, "grace", "the text")
 	content, _, err := ada.Repo.ReadInbox(Slug("grace"), Slug("ada"))
 	if err != nil {
