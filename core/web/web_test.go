@@ -18,6 +18,7 @@ type fakeSource struct {
 	unassigned []Ticket
 	assigned   []string
 	open       OpenTickets
+	boards     []Board
 	err        error
 	// all is what the last Unassigned call was asked for.
 	all bool
@@ -69,7 +70,9 @@ func (f *fakeSource) SetEpic(name string, edit EpicEdit) error {
 	f.assigned = append(f.assigned, "="+name+"/"+*edit.Title)
 	return nil
 }
-func (f *fakeSource) Form() (Form, error) { return Form{}, f.err }
+func (f *fakeSource) Form(board string) (Form, error) {
+	return Form{Lane: "backlog of " + board}, f.err
+}
 func (f *fakeSource) CreateTicket(n NewTicket) (Created, error) {
 	f.assigned = append(f.assigned, fmt.Sprintf("ticket:%+v", n))
 	return Created{ID: "N", Handle: "N", Sending: Sending{Local: true}}, f.err
@@ -79,7 +82,7 @@ func (f *fakeSource) SetAssignee(id, assignee, was string) (Sending, error) {
 	return Sending{Local: true}, f.err
 }
 func (f *fakeSource) Open() (OpenTickets, error) { return f.open, f.err }
-func (f *fakeSource) Lanes() ([]Lane, error)     { return nil, f.err }
+func (f *fakeSource) Boards() ([]Board, error)   { return f.boards, f.err }
 func (f *fakeSource) Waiting() (Waiting, error)  { return Waiting{Me: "ada"}, f.err }
 func (f *fakeSource) Summary() (Summary, error)  { return Summary{}, f.err }
 func (f *fakeSource) Ticket(id string) (TicketDetail, error) {
@@ -138,7 +141,7 @@ func TestEmptyListsAreArrays(t *testing.T) {
 	if got := strings.TrimSpace(do(t, h, "GET", "/api/unassigned", "").Body.String()); got != "[]" {
 		t.Fatalf("unassigned = %s", got)
 	}
-	if got := strings.TrimSpace(do(t, h, "GET", "/api/lanes", "").Body.String()); got != "[]" {
+	if got := strings.TrimSpace(do(t, h, "GET", "/api/boards", "").Body.String()); got != "[]" {
 		t.Fatalf("lanes = %s", got)
 	}
 	if got := do(t, h, "GET", "/api/epics", "").Body.String(); !strings.Contains(got, `"tickets":[]`) {

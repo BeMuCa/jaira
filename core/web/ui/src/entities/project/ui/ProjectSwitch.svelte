@@ -21,7 +21,7 @@
     </span>
     <ChevronsUpDownIcon class="text-muted-foreground" aria-hidden="true" />
   </Popover.Trigger>
-  <Popover.Content align="start" class="max-h-[70dvh] w-(--bits-popover-anchor-width) overflow-y-auto p-1 md:w-96">
+  <Popover.Content align="start" class="max-h-[70dvh] w-[calc(100vw-1.5rem)] overflow-y-auto p-1 md:w-96">
     <!-- Links, not buttons: another project is another page, which can be shared. -->
     <ul class="text-base md:text-sm">
       {#each projects as p (p.key)}

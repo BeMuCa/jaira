@@ -87,7 +87,7 @@ func TestHubListsProjects(t *testing.T) {
 		t.Errorf("broken: %d %s", w.Code, w.Body)
 	}
 
-	key := "/p/" + ProjectKey("/d/new") + "/api/lanes"
+	key := "/p/" + ProjectKey("/d/new") + "/api/boards"
 	if w := do(t, h, "GET", key, ""); w.Code != 404 {
 		t.Errorf("unknown project: %d %s", w.Code, w.Body)
 	}
@@ -98,7 +98,7 @@ func TestHubListsProjects(t *testing.T) {
 	if got := projectsOf(t, h); len(got.Projects) != 2 || got.Start != ProjectKey("/d/new") {
 		t.Errorf("after the change: %+v", got)
 	}
-	if w := do(t, h, "GET", "/p/"+ProjectKey("/c/shop")+"/api/lanes", ""); w.Code != 404 {
+	if w := do(t, h, "GET", "/p/"+ProjectKey("/c/shop")+"/api/boards", ""); w.Code != 404 {
 		t.Errorf("a project that is gone: %d", w.Code)
 	}
 }
@@ -217,7 +217,7 @@ func TestHubFetchesOpenedProjects(t *testing.T) {
 		t.Fatal("a project nobody looks at is fetched again at once")
 	case <-time.After(50 * time.Millisecond):
 	}
-	do(t, h, "GET", "/p/"+ProjectKey("/a/app")+"/api/lanes", "")
+	do(t, h, "GET", "/p/"+ProjectKey("/a/app")+"/api/boards", "")
 	next("while somebody looks")
 	roots = nil
 	projectsOf(t, h)
@@ -300,7 +300,7 @@ func TestHubOutlivesAProjectThatHangs(t *testing.T) {
 				t.Errorf("%d looks hang in one project", n)
 			}
 			if where != "open" {
-				if w := do(t, h, "GET", "/p/"+ProjectKey("/a/hangs")+"/api/lanes", ""); w.Code != 200 {
+				if w := do(t, h, "GET", "/p/"+ProjectKey("/a/hangs")+"/api/boards", ""); w.Code != 200 {
 					t.Errorf("its own page: %d %s", w.Code, w.Body)
 				}
 			}
@@ -308,7 +308,7 @@ func TestHubOutlivesAProjectThatHangs(t *testing.T) {
 			if got := projectsOf(t, h); len(got.Projects) != 1 || got.Projects[0].Error != "" {
 				t.Errorf("after it left: %+v", got)
 			}
-			if w := do(t, h, "GET", "/p/"+ProjectKey("/a/app")+"/api/lanes", ""); w.Code != 200 {
+			if w := do(t, h, "GET", "/p/"+ProjectKey("/a/app")+"/api/boards", ""); w.Code != 200 {
 				t.Errorf("the other project: %d %s", w.Code, w.Body)
 			}
 		})
@@ -339,7 +339,7 @@ func TestHubOpensAChangedProjectAgain(t *testing.T) {
 		if got := projectsOf(t, h).Projects[0]; got.Waiting == nil || *got.Waiting != want {
 			t.Fatalf("%+v, want what opening %d says", got, want)
 		}
-		do(t, h, "GET", "/p/"+ProjectKey("/a/app")+"/api/lanes", "")
+		do(t, h, "GET", "/p/"+ProjectKey("/a/app")+"/api/boards", "")
 	}
 	look(1)
 	look(1)
