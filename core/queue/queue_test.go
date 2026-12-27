@@ -250,21 +250,24 @@ func measured(t *testing.T, what string, mb int) {
 	}
 	c := exec.Command(os.Args[0], "-test.run=^TestBurnHelper$")
 	c.Env = append(os.Environ(), "JAIRA_TEST_BURN="+what)
-	live, ended := make(chan Load, 1), make(chan struct{})
+	type seen struct {
+		work           float64 // seconds of processor time, of all looks together
+		memMB, seconds int     // the most of any look
+	}
+	live, ended := make(chan seen, 1), make(chan struct{})
 	go func() {
-		var most Load // of each, whichever look had it
+		var all seen
 		for {
 			select {
 			case <-ended:
-				live <- most
+				live <- all
 				return
 			case <-time.After(100 * time.Millisecond):
 			}
 			if line, err := List(dir); err == nil && len(line) == 1 {
 				used := line[0].Used
-				most.Cores = max(most.Cores, used.Cores)
-				most.MemMB = max(most.MemMB, used.MemMB)
-				most.Seconds = max(most.Seconds, used.Seconds)
+				all.work += used.Cores * float64(used.Seconds-all.seconds)
+				all.memMB, all.seconds = max(all.memMB, used.MemMB), used.Seconds
 			}
 		}
 	}()
@@ -278,13 +281,15 @@ func measured(t *testing.T, what string, mb int) {
 		t.Errorf("%+v, %v", line, err)
 	}
 	// How many cores a busy machine gives it is open, how much work was done is
-	// not. As the looks saw all of it, the highest is no less than the average;
-	// half of that leaves room for what is counted between two looks.
+	// not, and the looks saw all of it. Half leaves room for whole seconds. The
+	// highest look would not do: on a full machine that of the command alone,
+	// without its children, comes near the average.
 	took, shown := readKnown(dir).Kinds["burn"], <-live
-	if took.MemMB < mb || took.Cores > 3 || took.Seconds < 4 || took.Cores*float64(took.Seconds) < leastSpent/2 {
+	work := took.Cores * float64(took.Seconds)
+	if took.MemMB < mb || took.Cores > 3 || took.Seconds < 4 || work < leastSpent/2 {
 		t.Errorf("learned: %+v", took)
 	}
-	if shown.MemMB < mb || shown.Seconds < 1 || shown.Cores < took.Cores/2 {
+	if shown.memMB < mb || shown.work < work/2 {
 		t.Errorf("shown while it ran: %+v, learned %+v", shown, took)
 	}
 }
