@@ -80,6 +80,19 @@ func (f *fakeSource) SetAssignee(id, assignee, was string) error {
 	f.assigned = append(f.assigned, was+">"+assignee+"@"+id)
 	return f.err
 }
+
+// The new ticket's id is N; a title "unqueued" is made and not queued, "full"
+// is not made at all.
+func (f *fakeSource) CreateTicket(in TicketInput) (string, Written, error) {
+	if in.Title == "full" {
+		return "", nil, errors.New("disk full")
+	}
+	f.assigned = append(f.assigned, fmt.Sprintf("ticket:{Title:%s Goal:%s Context:%s DoD:%v Tags:%v Assignee:%s Board:%s}", in.Title, in.Goal, in.Context, in.DoD, in.Tags, in.Assignee, in.Board))
+	if in.Title == "unqueued" {
+		return "N", nil, &RecordedError{Recorded{Unqueued: map[string]string{"N": "not queued"}, NotQueued: "not queued"}}
+	}
+	return "N", nil, f.err
+}
 func (f *fakeSource) Lanes() ([]Lane, error)    { return nil, f.err }
 func (f *fakeSource) Summary() (Summary, error) { return Summary{}, f.err }
 func (f *fakeSource) Waiting() (Waiting, error) {

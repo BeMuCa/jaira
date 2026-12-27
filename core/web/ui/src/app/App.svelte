@@ -32,7 +32,7 @@
   import Notice from './ui/Notice.svelte';
   import { layout, setPanelW, toggleRail } from './model/layout.svelte';
   import { install, installApp } from './model/install.svelte';
-  import { CREATES, createLabel } from './model/create';
+  import { createLabel, createOf } from './model/create';
   import { go, route } from './model/route.svelte';
   import { shell } from './model/shell.svelte';
   import { live, pause, reconnect, refresh, resume, select, start } from './model/store.svelte';
@@ -170,13 +170,13 @@
   // Each page's button, n, command and empty board make what the page shows.
   const usable = $derived(!!live.repo && !repoInfo?.error);
   const readOnly = !isLocalHost();
-  const makes = $derived(readOnly ? undefined : CREATES[route.view]);
+  const makes = $derived(createOf(route.view, readOnly));
   let roadmap = $state<RoadmapPage>();
   let roadmapReady = $state(false);
   const off = $derived(!usable || !live.data || (makes === 'milestone' && !roadmapReady));
   // The repository an open dialog writes to, fixed while it is open.
   let epicRepo = $state('');
-  let ticketAt = $state<{ repo: string; board: string; me: string; people: string[]; tags: string[] } | null>(null);
+  let ticketAt = $state<{ repo: string; project: string; board: string; me: string; people: string[]; tags: string[] } | null>(null);
   function create() {
     if (!makes || off) return;
     layout.drawer = false;
@@ -185,7 +185,7 @@
     else if (makes === 'milestone') roadmap?.create();
     else {
       ticketAt = {
-        repo: live.repo, board: data.board, me: data.me,
+        repo: live.repo, project: repoInfo?.project ?? '', board: data.board, me: data.me,
         people: rows(data, 'user').map((r) => r.value), tags: Object.keys(data.tags ?? {}).sort(),
       };
     }
@@ -381,7 +381,7 @@
             onclear={() => go({ q: '', me: false })}
             onaction={act}
             onfile={askFile}
-            onnew={readOnly ? undefined : create}
+            onnew={create}
             notice={shell.notice}
             ticket={ticket?.id ?? route.ticket}
             onopen={(id) => go({ ticket: id })}

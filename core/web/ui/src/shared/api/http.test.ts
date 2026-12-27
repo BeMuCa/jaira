@@ -47,3 +47,10 @@ test('a 409 says whether the file changed on disk', async () => {
   answering('{"error":"keeps its id"}', 409);
   await assert.rejects(request('/x'), { status: 409, stale: false });
 });
+
+test('a signed change sent before says what became of it: the same one, or another', async () => {
+  answering('{"error":"sent before","made":{"id":"N"}}', 409);
+  await assert.rejects(request('/x'), { made: { id: 'N' }, before: undefined });
+  answering('{"error":"sent before","before":{"id":"N"}}', 409);
+  await assert.rejects(request('/x'), { made: undefined, before: { id: 'N' } });
+});

@@ -18,4 +18,5 @@ export const missing = (f: TicketForm): string[] =>
 
 // board is the name the page shows, 'default' too, so that no board template
 // chooses another.
-export const body = (f: TicketForm, board: string) => ({ ...f, dod: items(f.dod), board });
+export const body = ({ title, goal, context, dod, assignee, tags }: TicketForm, board: string) =>
+  ({ title, goal, context, dod: items(dod), assignee, tags, board });
