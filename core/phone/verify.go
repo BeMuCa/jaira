@@ -39,8 +39,8 @@ import (
 )
 
 const (
-	// SessionFor is how long a device stays open once it checked the person. The same on
-	// a computer: docs/PHONE.md says why.
+	// SessionFor is how long a device stays open once it checked the person, a
+	// computer as long as a phone: docs/PHONE.md says why.
 	SessionFor = 12 * time.Hour
 	// signedFor is how long after it was signed a decision may arrive.
 	signedFor = 2 * time.Minute

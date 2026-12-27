@@ -19,14 +19,19 @@ related: []
 follows: 01MAMQK9WKXADCVJH6KJM95NQG
 commits: []
 created-at: 2026-12-24T19:14:15Z
-updated-at: 2026-12-27T19:51:30Z
+updated-at: 2026-12-27T19:53:31Z
 updated-by: Sascha
 claimed-by: NVV6MG-3847523
 claimed-at: 2026-12-27T19:33:28Z
 executed-by: opus-5-6 medium
-outcome-what: "core/phone checks RS256 (RSA from 2048 bits) beside ES256 and the page offers both; 'jaira web device' (alias 'phone'); page, help and docs name every kind of device; a key without a PIN gets its own message; docs/PHONE.md says what an agent beside an open session can do"
+outcome-what: "core/phone checks RS256 (RSA from 2048 bits) beside ES256 and the page offers both; 'jaira web device' (alias 'phone'); page, cockpit, help and docs name every kind of device; a key without a PIN gets its own message; docs/PHONE.md says what an agent beside an open session can do"
 outcome-why: "Windows Hello on some TPMs has only RS256, and every text spoke of Face ID on a phone, so no computer could be registered with confidence"
 outcome-resolves: "Items 1-4 and 6-8 with the tests named in their proofs, items 1, 2, 7, 8 also tried on the real page in Chromium with a virtual authenticator. Checked: concurrency (registry lock unchanged), error paths (browser errors mapped, others kept), unusual input (foreign, short and mismatched keys, empty signatures), permissions (verified flag on every session). Item 5 is for a person: register on Windows and Execute."
+review-summary: "core/mod/builtin/jaira-cockpit/hooks/texts.ts:153 and core/web/ui/src/pages/waiting/model/ask.ts:40 still say 'phone' to a person who may have pressed on a computer (item 4); say 'on the page' and 'a device'"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # jaira web: am Rechner entscheiden, mit Windows Hello oder Touch ID
@@ -64,3 +69,6 @@ outcome-resolves: "Items 1-4 and 6-8 with the tests named in their proofs, items
 - **2026-12-27 19:46 · Sascha** — decision (worker 2026-12-27): the session stays 12 hours on a computer too. Measured in Chromium: the session's private key lies readable in the browser profile (IndexedDB log), also after Lock and after closing the browser. A program of the same user takes it in minute 1 as well as in hour 12, so a shorter session stops nobody; docs/PHONE.md says so.
 - **2026-12-27 19:46 · Sascha** — decision (worker 2026-12-27): 'jaira web device' is the new name, 'phone' its alias; Go types, JSON keys, ~/.jaira/phone and the API paths keep 'phone' so that old registrations and cockpits stay valid. A browser reports cancel, no PIN and an unknown key all as NotAllowedError, so one message names all three. Not fixed, older than this ticket: Lock ends a session only in the browser, the server does not know of it; a server-side end of a session would close that. Browser test setup: chromium_headless_shell needs unpacked debs (LD_LIBRARY_PATH) and a font (FONTCONFIG_FILE), --ignore-certificate-errors-spki-list for the TLS proxy.
 - **2026-12-27 19:51 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 19:52 · Sascha** — critique: core/mod/builtin/jaira-cockpit/hooks/texts.ts:153 and core/web/ui/src/pages/waiting/model/ask.ts:40 still say 'phone' to a person who may have pressed on a computer (item 4); say 'on the page' and 'a device'
+- **2026-12-27 19:52 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 19:53 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
