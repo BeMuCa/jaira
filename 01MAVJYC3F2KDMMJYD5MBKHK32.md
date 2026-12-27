@@ -1,7 +1,7 @@
 ---
 id: 01MAVJYC3F2KDMMJYD5MBKHK32
 title: "Die Eingabezeile im Chat steht unter der Unterhaltung, nicht unter der Personenliste"
-status: review
+status: signoff
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-27T23:43:52Z
+updated-at: 2026-12-27T23:44:38Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
@@ -40,6 +40,7 @@ review-round: 3
 review-check: "1. run: cd ~/code/X_General/jaira-CN3SY9 && PATH=$HOME/.local/go/bin:$PATH go build -o ~/jaira-demo/jaira-cn3 ./cmd/jaira && ~/jaira-demo/demo-cn3.sh - wait for the line 'enter opens the board', press enter  2. press i, then C, then arrow down to grace: a line runs from top to bottom between the people and the chat  3. look at the chat: your messages are at the right, those of grace at the left, the times at the far right; older ones have a date  4. press enter twice and type a long sentence: it stands under the chat, right of the line, and its end stays in view  5. make the window about 60 columns wide: nothing runs out of the box  6. press esc until the board shows, q to close it, then delete the temp folder the script named"
 review-verdict-gaps: "note: limit: in a tall message only the way up is marked; no line says that more follows below, but a new message from this person is counted beside the name"
 stop-after-fix: "true"
+given-back: 0 before round 3
 ---
 
 # Die Eingabezeile im Chat steht unter der Unterhaltung, nicht unter der Personenliste
