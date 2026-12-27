@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-27T23:00:36Z
+updated-at: 2026-12-27T23:00:38Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
@@ -52,3 +52,4 @@ claimed-at: 2026-12-27T22:58:15Z
 
 ## Progress
 - **2026-12-27 22:51 · Berk** — Berk 2026-12-27: eigene Nachrichten rechts, die des anderen links, ganz rechts Zeitstempel.
+- **2026-12-27 23:00 · Berk** — Decisions: status line above the line one types in, each the full width of the conversation column (sharing one line left a refusal unreadable at 60 columns). The leading '> ' of own messages goes: the side says it, and it looked like the composer. The time column goes away when fewer than 10 columns would be left for the text. A date of another year names the year. Long messages take four fifths of the width, so that the sides stay visible.
