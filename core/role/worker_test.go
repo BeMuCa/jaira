@@ -268,6 +268,46 @@ func TestWorkerStartsListsReadsAndStops(t *testing.T) {
 	}
 }
 
+// A record counts whole seconds, so of two of one second the name of the tab
+// decides which comes first. The list names the one that runs either way, and
+// one row where none does.
+func TestWorkerListOfTwoOfTheSameSecond(t *testing.T) {
+	t.Parallel()
+	r := newWorkerRig(t, "herdr")
+	panes := filepath.Join(r.repo, ".git", "jaira", "panes")
+	if err := os.MkdirAll(panes, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"1", "2"} {
+		if err := os.Mkdir(filepath.Join(r.state, "a"+n), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		r.set(t, "a"+n+"/label", r.handle+"/worker")
+		if err := os.WriteFile(filepath.Join(panes, "p"+n), []byte("pane=p"+n+"\nticket="+r.handle+"\nlane=worker\nsince=1000\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct{ runs, want, state string }{
+		{"1", "p1", "idle"},
+		{"2", "p2", "idle"},
+		{"", "p1", "gone"},
+	} {
+		for _, n := range []string{"1", "2"} {
+			if n == c.runs {
+				r.set(t, "a"+n+"/state", "idle")
+			} else if err := os.RemoveAll(filepath.Join(r.state, "a"+n, "state")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := r.ls(t); len(got) != 1 || got[0].Worker != c.want || got[0].State != c.state {
+			t.Errorf("running %q: %+v, want only %s, %s", c.runs, got, c.want, c.state)
+		}
+		if got := r.ls(t, "--all"); len(got) != 2 {
+			t.Errorf("running %q, --all: %+v, want both", c.runs, got)
+		}
+	}
+}
+
 // What jaira did not start it neither lists nor stops, a pane whose id was
 // handed out again included.
 func TestWorkerStopsOnlyWhatJairaStarted(t *testing.T) {
