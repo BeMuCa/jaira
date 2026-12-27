@@ -180,7 +180,8 @@ func activePeople(s *ticket.Store, l *people.List) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return coreidentity.Active(tickets, coreidentity.RecentAuthors(s.Root), l), nil
+	authors := coreidentity.RecentAuthors(s.Root)
+	return coreidentity.Active(tickets, authors, coreidentity.Known(l, nil, authors)), nil
 }
 
 func printPeople(cmd *cobra.Command, l *people.List, active []string) error {

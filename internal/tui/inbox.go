@@ -260,13 +260,13 @@ func (m *Model) openComms() tea.Cmd {
 	return func() tea.Msg { return chatAuthorsMsg{root: root, authors: identity.RecentAuthors(root)} }
 }
 
-// chatAuthorsRead is the recent authors coming in: the ones with an email of the
-// reader are the reader, and the rest join the people of an open Chat tab.
+// chatAuthorsRead is the recent authors coming in: they join the people of an
+// open Chat tab.
 func (m *Model) chatAuthorsRead(msg chatAuthorsMsg) {
 	if msg.root != m.store.Root {
 		return
 	}
-	m.chatAuthors = slices.DeleteFunc(msg.authors, func(a gitrepo.Author) bool { return m.isMe(a.Email) })
+	m.chatAuthors = msg.authors
 	if m.mode == modeComms && m.commsTab == commsChat {
 		m.refreshChat()
 		m.readShown()
@@ -566,13 +566,14 @@ func (m *Model) loadChat() {
 }
 
 // refreshChat is loadChat for an open Chat tab no key was pressed in. The
-// conversation is read again when a message for it arrived or the cursor had to
-// move to another person; the selected message stays selected, or the newest one
+// conversation is read again when a message for it arrived, another name of the
+// person turned out to have messages, or the cursor is on somebody else; the selected message stays selected, or the newest one
 // when that was.
 func (m *Model) refreshChat() {
 	before := m.chatPartner()
+	inboxes := m.chatInboxes[before]
 	m.loadChatPeople()
-	if now := m.chatPartner(); now == before && m.unreadFrom(now) == 0 {
+	if now := m.chatPartner(); now == before && slices.Equal(m.chatInboxes[now], inboxes) && m.unreadFrom(now) == 0 {
 		return
 	}
 	var selected inbox.ChatLine
@@ -605,8 +606,9 @@ func (m *Model) loadChatPeople() {
 		m.chatPartners, m.chatFocus = nil, chatPeople
 		return
 	}
+	me := identity.Aliases(m.store.Root)
 	var mine []string
-	for _, a := range identity.Aliases(m.store.Root) {
+	for _, a := range me {
 		mine = append(mine, inbox.Slug(a))
 	}
 	inboxes, err := inbox.Partners(m.refSync.Repo, mine)
@@ -614,11 +616,11 @@ func (m *Model) loadChatPeople() {
 		m.warnings = append(m.warnings, "chat: "+err.Error())
 		return
 	}
-	names, listed := map[string]string{}, boardPeople.Load()
+	names, known := map[string]string{}, identity.Known(boardPeople.Load(), me, m.chatAuthors)
 	m.chatMine, m.chatInboxes, m.chatPerson = mine, map[string][]string{}, map[string]string{}
-	for _, p := range listed.Sorted() {
-		for _, n := range listed.Names(p.Name) {
-			m.chatPerson[inbox.Slug(n)] = inbox.Slug(listed.Canonical(n))
+	for _, p := range known.Sorted() {
+		for _, n := range known.Names(p.Name) {
+			m.chatPerson[inbox.Slug(n)] = inbox.Slug(known.Canonical(n))
 		}
 		names[inbox.Slug(p.Name)] = p.Name
 	}
@@ -634,7 +636,7 @@ func (m *Model) loadChatPeople() {
 		m.chatInboxes[partner] = append(m.chatInboxes[partner], slug)
 		add(partner)
 	}
-	for _, name := range identity.Active(m.allTickets, m.chatAuthors, listed) {
+	for _, name := range identity.Active(m.allTickets, m.chatAuthors, known) {
 		partner := inbox.Slug(name)
 		names[partner] = name
 		add(partner)
