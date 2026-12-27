@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-27T23:01:16Z
+updated-at: 2026-12-27T23:01:19Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
@@ -47,7 +47,7 @@ claimed-at: 2026-12-27T22:58:15Z
 
 - [x] left column with the line beside it over the full height, right column with conversation, status and composer
 - [x] own messages right, the other's left, a time column at the far right
-- [ ] narrow window: nothing past the frame
+- [x] narrow window: nothing past the frame
 - [ ] tests, release note
 
 ## Progress
