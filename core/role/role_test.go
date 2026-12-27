@@ -1066,13 +1066,21 @@ fi
 			if err := os.WriteFile(filepath.Join(bin, "hc"), []byte(hc), 0o755); err != nil {
 				t.Fatal(err)
 			}
+			// Only a hang has to run into the budget. Where every hc answers,
+			// 2 s were too few for a slow Windows runner's process starts, and
+			// a terminal that would have answered was no longer asked.
+			hangs := c.lsHangs || c.hang != ""
+			timeout := "60"
+			if hangs {
+				timeout = "2"
+			}
 			cmd := exec.Command(bash, script, "tab", "list")
-			cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT=2", "PATH="+bin+string(os.PathListSeparator)+path)
+			cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT="+timeout, "PATH="+bin+string(os.PathListSeparator)+path)
 			var stderr strings.Builder
 			cmd.Stderr = &stderr
 			start := time.Now()
 			out, err := cmd.Output()
-			if took := time.Since(start); took > 5*time.Second {
+			if took := time.Since(start); hangs && took > 5*time.Second {
 				t.Errorf("tab list took %s of a 2 s budget: a hung hc was not cut off", took)
 			}
 			code := 0

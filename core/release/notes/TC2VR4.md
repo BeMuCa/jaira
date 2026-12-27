@@ -1,0 +1,3 @@
+- + See every worker of yours at a glance, of all projects and on all your computers, those that wait for you first: run `jaira worker overview` (with `--json` for an agent), or open Workers in the Overview of `jaira web` on your registered phone.
+- + Leave `jaira worker listen` running on each computer that is to appear there, and confirm its key with `jaira people trust` on both. One that wrote nothing for 30 minutes is marked as last heard, not as running.
+- Know that every computer whose key you confirmed as your own is now told which tickets are worked where `jaira worker listen` runs, also one you did not allow to start workers.

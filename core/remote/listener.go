@@ -42,8 +42,9 @@ type Host interface {
 	Answer(ctx context.Context, id, question, text string) error
 	// Status is a line about all workers.
 	Status(ctx context.Context) (string, error)
-	// Look says how the workers of these tickets do. One it leaves out has no news.
-	Look(ctx context.Context, ids []string) (map[string]Look, error)
+	// Look says how the workers of these tickets do, where one it leaves out has no
+	// news, and lists all workers here, the newest first.
+	Look(ctx context.Context, ids []string) (map[string]Look, []Worker, error)
 }
 
 // ErrFull means this computer has no room for another worker now.
@@ -98,6 +99,8 @@ type listenState struct {
 	Jobs   []job             `json:"jobs"`
 	Tracks map[string]*track `json:"tracks"`
 	Out    []outgoing        `json:"out"`
+	// Shown is what each computer was told last about all workers here.
+	Shown map[string]shown `json:"shown,omitempty"`
 }
 
 // Listener carries out what allowed computers ask of this one. One at a time runs in a
@@ -113,6 +116,8 @@ type Listener struct {
 	st      listenState
 	greeted map[string]bool
 	peers   map[string]Peer
+	// here are all workers as the last look found them, nil when it failed.
+	here []Worker
 }
 
 func (l *Listener) log(format string, a ...any) {
@@ -140,6 +145,9 @@ func (l *Listener) Open() error {
 	}
 	if l.st.Tracks == nil {
 		l.st.Tracks = map[string]*track{}
+	}
+	if l.st.Shown == nil {
+		l.st.Shown = map[string]shown{}
 	}
 	jobs := l.st.Jobs
 	l.st.Jobs = nil
@@ -508,17 +516,19 @@ func differs(c Command, blob, tip string) string {
 	return ""
 }
 
-// watch looks at every followed ticket and tells what is new about it.
+// watch looks at the workers and tells what is new about every followed ticket.
 func (l *Listener) watch(ctx context.Context) {
+	l.here = nil
 	ids := slices.Sorted(maps.Keys(l.st.Tracks))
-	if len(ids) == 0 {
+	if len(ids) == 0 && len(l.peers) < 2 { // this computer is one of them
 		return
 	}
-	looks, err := l.Host.Look(ctx, ids)
+	looks, here, err := l.Host.Look(ctx, ids)
 	if err != nil {
 		l.log("cannot see how the workers do: %v", err)
 		return
 	}
+	l.here = append([]Worker{}, here...)
 	for _, id := range ids {
 		t := l.st.Tracks[id]
 		k, ok := looks[id]
@@ -565,19 +575,34 @@ func (l *Listener) watch(ctx context.Context) {
 	}
 }
 
-// flush sends the events that wait, a write per computer.
+// flush sends the events that wait and what changed about the workers, a write per
+// computer.
 func (l *Listener) flush() error {
 	to := map[string][]line{}
 	for _, o := range l.st.Out {
 		to[o.To] = append(to[o.To], line{Event: &o.Event})
 	}
+	all := l.overview()
+	for id, p := range l.peers {
+		if !p.Here && all != nil && l.isDue(id) {
+			to[id] = append(to[id], line{Event: all})
+		}
+	}
 	var errs []error
 	for id, lines := range to {
 		// A computer that is not the user's any more gets nothing.
 		if p, ok := l.peers[id]; ok {
-			if _, err := l.post(p, lines...); err != nil {
+			replaces, isShown := "", lines[len(lines)-1].Event == all
+			if isShown {
+				replaces = l.st.Shown[id].ID
+			}
+			ids, err := l.post(p, replaces, lines...)
+			if err != nil {
 				errs = append(errs, err)
 				continue
+			}
+			if isShown {
+				l.st.Shown[id] = shown{ID: ids[len(ids)-1], At: l.now(), Workers: l.here}
 			}
 		}
 		l.st.Out = slices.DeleteFunc(l.st.Out, func(o outgoing) bool { return o.To == id })

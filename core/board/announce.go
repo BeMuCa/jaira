@@ -8,24 +8,16 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/BeMuCa/jaira/core/agentfile"
 	"github.com/BeMuCa/jaira/core/release"
 )
 
 // jairaMarker bounds the block jaira manages, so the note can be updated or
 // removed later without touching anything the user wrote around it.
 const (
-	jairaMarkerStart = "<!-- jaira:start -->"
-	jairaMarkerEnd   = "<!-- jaira:end -->"
-
-	// jairaMarkerLocal opens a project's own area inside the otherwise
-	// wholesale-regenerated block. Before this existed, a project's own rules
-	// had nowhere to live but outside the managed block, where the next
-	// regeneration could not touch them — but they ended up contradicting the
-	// note instead, since the two were never written with each other in mind.
-	// Everything from this marker to the end marker is now preserved verbatim
-	// across regeneration, so project rules belong there instead of fighting
-	// the block from outside it.
-	jairaMarkerLocal = "<!-- jaira:local -->"
+	jairaMarkerStart = agentfile.MarkerStart
+	jairaMarkerEnd   = agentfile.MarkerEnd
+	jairaMarkerLocal = agentfile.MarkerLocal
 )
 
 // agentNote is what an agent reads on entering the repository.
@@ -414,18 +406,10 @@ func versioned(note string) string {
 	return versionLinePrefix + release.Current + " -->\n" + note
 }
 
-// blockBounds are where the managed block of s starts and ends, ok false
-// when s has none.
-func blockBounds(s string) (start, end int, ok bool) {
-	start = strings.Index(s, jairaMarkerStart)
-	end = strings.Index(s, jairaMarkerEnd)
-	return start, end, start >= 0 && end > start
-}
-
 // BlockVersion is the version that last changed the managed block of s, ""
 // when it carries none — written by a jaira from before the line existed.
 func BlockVersion(s string) string {
-	start, end, ok := blockBounds(s)
+	start, end, ok := agentfile.Bounds(s)
 	if !ok {
 		return ""
 	}
@@ -439,7 +423,7 @@ func BlockVersion(s string) string {
 // a block is current is judged on this: the line alone changing is no reason
 // to rewrite a file, or every release would leave a one-line diff behind.
 func withoutVersion(s string) string {
-	start, end, ok := blockBounds(s)
+	start, end, ok := agentfile.Bounds(s)
 	if !ok {
 		return s
 	}
@@ -460,9 +444,8 @@ func withoutVersion(s string) string {
 // drift check would call the file out of date straight after 'jaira update',
 // and the update would leave the file with mixed endings.
 func managedBlock(s, note string) (string, bool) {
-	start := strings.Index(s, jairaMarkerStart)
-	end := strings.Index(s, jairaMarkerEnd)
-	if start < 0 || end <= start {
+	start, end, ok := agentfile.Bounds(s)
+	if !ok {
 		return "", false
 	}
 	// The file's own lines decide, not the block: a CRLF file whose block an
@@ -483,12 +466,7 @@ func managedBlock(s, note string) (string, bool) {
 }
 
 // agentFiles are the instruction files coding agents read.
-//
-// There is no single convention. AGENTS.md is the closest thing to a cross-tool
-// standard and is what Codex and several others read; CLAUDE.md is Claude Code's.
-// Both are written, because a board nobody's agent knows about is a board that
-// does not get used, and the cost of an extra markdown section is nothing.
-var agentFiles = []string{"AGENTS.md", "CLAUDE.md"}
+var agentFiles = agentfile.Names
 
 // The choices 'jaira update --agent-file' takes.
 const (
