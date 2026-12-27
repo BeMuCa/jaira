@@ -935,6 +935,84 @@ func TestEveryRefusedCommandIsReported(t *testing.T) {
 	}
 }
 
+// blocked puts a folder where the listener wants to write a file, until it is called.
+func blocked(t *testing.T, path string) (free func()) {
+	t.Helper()
+	_, err := os.Stat(path)
+	had := err == nil
+	if had {
+		must(t, os.Rename(path, path+".aside"))
+	}
+	must(t, os.MkdirAll(filepath.Join(path, "x"), 0o700))
+	return func() {
+		must(t, os.Rename(path, path+".was"))
+		if had {
+			must(t, os.Rename(path+".aside", path))
+		}
+	}
+}
+
+// Whatever cannot be written while a command is taken, it is checked before it is
+// carried out, and carried out once.
+func TestACommandThatCouldNotBeWrittenDown(t *testing.T) {
+	for name, file := range map[string]func(*rig) string{
+		"queue": func(r *rig) string { return r.l.path() },
+		"seen":  func(r *rig) string { return filepath.Join(r.server.Box.Home, seenFile) + ".lock" },
+	} {
+		for when, c := range map[string]struct {
+			late time.Duration
+			want Kind
+			ran  []string
+		}{
+			"fresh": {0, Stopped, []string{"stop " + one}},
+			"late":  {2 * time.Hour, Refused, nil},
+		} {
+			for _, again := range []string{"tick", "open"} {
+				t.Run(name+" "+when+" "+again, func(t *testing.T) {
+					r := newRig(t)
+					r.send(r.laptop, Command{Op: Stop, Ticket: one})
+					r.now = r.now.Add(c.late)
+					must(t, r.server.Repo.Fetch())
+					free := blocked(t, file(r))
+					for range 2 {
+						if err := r.l.Tick(context.Background()); err == nil {
+							t.Error("the tick says nothing")
+						}
+					}
+					r.ran()
+					free()
+					if again == "open" {
+						must(t, r.l.Open())
+					}
+					r.tick()
+					r.tick()
+					r.told(c.want)
+					r.ran(c.ran...)
+				})
+			}
+		}
+	}
+}
+
+// Ended right after a command was marked as taken, a listener does not know more.
+func TestAListenerEndedBetweenTakingAndTheQueue(t *testing.T) {
+	r := newRig(t)
+	r.send(r.laptop, start(one))
+	must(t, r.server.Repo.Fetch())
+	in, err := r.server.Read()
+	must(t, err)
+	g := in.Commands[0]
+	j := job{ID: g.ID, From: g.From.ID, At: g.At, Cmd: *g.Command}
+	r.l.st.Jobs = []job{j}
+	must(t, r.l.save())
+	_, err = r.l.take(j)
+	must(t, err)
+	must(t, r.l.Open())
+	r.tick()
+	r.told(Refused)
+	r.ran()
+}
+
 // A damaged record is not read as an empty one, which would carry old commands out.
 func TestADamagedRecordStopsTheListener(t *testing.T) {
 	r := newRig(t)

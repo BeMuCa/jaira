@@ -23,7 +23,7 @@ related:
   - 01MAS4E8694595N3DHNJAHVD53
 commits: []
 created-at: 2026-12-26T12:35:41Z
-updated-at: 2026-12-27T14:38:41Z
+updated-at: 2026-12-27T14:47:15Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-4097926
@@ -33,13 +33,13 @@ outcome-what: "jaira worker start|stop|ls|answer --on <computer>, worker watch, 
 outcome-why: "Work could only be moved to another computer over ssh and Herdr. The two computers share the board's remote and have keys since SA3BER, so four fixed commands over refs of their own are enough, and none of them can run text."
 outcome-resolves: "On the laptop 'start AB12CD on the server' works without ssh; the question, the answer and the end travel by themselves."
 review-summary: "none"
-round: 5
-back-from: review
+round: 6
+back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: none in the delta since 6fd557033
-test-verdict: "pass: affected tests green (RC=0; core/remote and core/worker with -race), wintrap and shipped manifest ok, DoD 1-6 and 8-12 verified by their tests; tried by hand with two homes over one bare remote and no Herdr/claude: allow without a terminal exits 3, a start whose claude fails is refused and nothing is left running, remote gone exits 1 with nothing sent, three senders at once all land, a second listener exits 3. DoD 7 (seen by a person) is left for the person. Whole suite: not run yet. Real Herdr, real claude --bg and Windows: not tried"
-hunt-verdict: "pass: bughunt done at 6fd557033, 0 blockers, 1 edge left as a note (a command cut off just before listen moved to another clone is told like one that only waited), 0 pre-existing"
+review-gaps: none in the delta since c0face489
+test-verdict: "pass: affected tests green (RC=0), whole suite not run"
+hunt-verdict: "fail: bughunt done at c0face489, 1 blocker: a command whose taking was cut off by a failed write stays queued unchecked and can run late or twice"
 review-verdict: "accept: no blocker, DoD 1-6 and 8-12 are met by the code and their tests; two small edges to close first; DoD 7 is the person's and open; the whole suite has not run yet"
 review-round: 4
 review-verdict-gaps: |-
@@ -165,3 +165,12 @@ internal/cli/workers_remote.go listen --every: nobody asked for it, tests use --
 - **2026-12-27 14:38 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-27 14:38 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-27 14:38 · Sascha** — waiting: bug hunt of the delta (background agent) since 14:38
+- **2026-12-27 14:41 · Sascha** — bughunt: change: blocker: core/remote/listener.go accept (:249-290), also Open (:161-172) - class: accept puts a command into the queue before it is marked as taken and before age, clock and Bad are checked; when save or take fails in between, or listen ends there, the command stays queued unchecked, the next Tick (accept skips what is queued) or the next Open runs it, checking only Allowed; after a failed Tick it is also not in the seen list, so it is taken a second time; examples: (1) a start sent 2 h ago, private/ not writable or remote-seen.json.lock held for one Tick: the next Tick starts it, the one after says 'refused: sent 2h ago'; (2) a fresh start, same failure: carried out twice, on Tick 2 and Tick 3 (a stop or an answer goes the same way); (3) listen killed right after accept's first save: Open queues the 2 h old start and it runs; the listen loop goes on after such an error ('trying again'); the lines were in ce10cbcb5 already and earlier hunts missed them, found while following the Open diff; ran: scratch overlay test in core/remote with chmod 0555, a held lock and a saved untaken job (calls show the late start once, the fresh one twice); the fake Host was used, whether the real Start refuses the second one was not tried
+- **2026-12-27 14:41 · Sascha** — hunt report: 1 finding, 1 change (blocker), a note on MXTWXJ | read as a diff since 6fd557033: core/remote/listener.go, remote.go, remote_test.go, with the functions around them; nothing whole, no new file | not tried: two real computers, a real Herdr, Windows; go test ./core/remote passes
+- **2026-12-27 14:41 · Sascha** — bughunt: done at c0face489 - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt since 6fd557033; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/inbox/box.go core/inbox/control.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/rows.go core/refsync/refsync.go core/release/notes/MXTWXJ.md core/remote/listener.go core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/remoteworker_test.go core/role/worker_test.go core/shipped/shipped.sha256 core/worker/worker.go docs/COMMANDS.md docs/adr/0081-sync-workers-on-another-computer-over-signed-commands.md internal/cli/workers.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go
+- **2026-12-27 14:44 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:46 · Sascha** — in-progress: accept writes a new command down, then takes and checks it, and nothing of the queue runs before that went through; Open no longer takes commands itself. Tests: TestACommandThatCouldNotBeWrittenDown (queue and seen list, fresh and late, next tick and restart), TestAListenerEndedBetweenTakingAndTheQueue
+- **2026-12-27 14:46 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:47 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:47 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:47 · Sascha** — waiting: bug hunt of the delta (background agent) since 14:47

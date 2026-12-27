@@ -69,6 +69,8 @@ type job struct {
 	From string    `json:"from"`
 	At   time.Time `json:"at"`
 	Cmd  Command   `json:"command"`
+	// Bad is Got.Bad.
+	Bad string `json:"bad,omitempty"`
 	// Taken: its ID is in seenFile. Begun: it is being carried out. Told: the sender
 	// knows that it waits.
 	Taken bool `json:"taken,omitempty"`
@@ -161,13 +163,6 @@ func (l *Listener) Open() error {
 	}
 	l.st.Clone = l.Box.Dir
 	for _, j := range jobs {
-		if !j.Taken {
-			ok, err := l.take(j)
-			if err != nil {
-				return err
-			}
-			j.Taken, j.Begun = true, !ok
-		}
 		if !j.Begun {
 			l.st.Jobs = append(l.st.Jobs, j)
 			continue
@@ -246,47 +241,51 @@ func (l *Listener) Tick(ctx context.Context) error {
 	return l.flush()
 }
 
-// accept puts new commands into the queue. The queue is written before the command
-// counts as taken, so that one is never lost without a word, see Open.
+// accept puts new commands into the queue and checks them. They are written down first,
+// so that none is lost without a word. After an error nothing of the queue is carried
+// out, and the next Tick goes on here: only what is taken and checked reaches work.
 func (l *Listener) accept(got []Got) error {
 	seen, err := l.seen()
 	if err != nil {
 		return err
 	}
 	for _, g := range got {
-		if _, had := seen[g.ID]; had || slices.ContainsFunc(l.st.Jobs, func(j job) bool { return j.ID == g.ID }) {
-			continue
+		if _, had := seen[g.ID]; !had && l.job(g.ID) < 0 {
+			l.st.Jobs = append(l.st.Jobs, job{ID: g.ID, From: g.From.ID, At: g.At, Cmd: *g.Command, Bad: g.Bad})
 		}
-		j := job{ID: g.ID, From: g.From.ID, At: g.At, Cmd: *g.Command}
-		l.st.Jobs = append(l.st.Jobs, j)
-		if err := l.save(); err != nil {
-			return err
+	}
+	if !slices.ContainsFunc(l.st.Jobs, func(j job) bool { return !j.Taken }) {
+		return nil
+	}
+	if err := l.save(); err != nil {
+		return err
+	}
+	for _, j := range slices.Clone(l.st.Jobs) {
+		if j.Taken {
+			continue
 		}
 		ok, err := l.take(j)
 		if err != nil {
 			return err
 		}
-		last := len(l.st.Jobs) - 1
-		l.st.Jobs[last].Taken = true
-		why := g.Bad
-		switch late := l.now().Sub(g.At); {
+		why := j.Bad
+		switch late := l.now().Sub(j.At); {
+		case !ok:
+			why = "it was taken before, and what became of it is not known. Ask for the status, then send it again if it is needed"
 		case why != "":
 		case late > CommandFor:
 			why = fmt.Sprintf("it was sent %s ago, and one older than %s is not carried out any more. Send it again if it is still wanted; if it was sent just now, compare the clocks of the two computers", late.Round(time.Minute), CommandFor)
 		case late < -clockSkew:
 			why = fmt.Sprintf("it is dated %s in the future: compare the clocks of the two computers", (-late).Round(time.Minute))
 		}
-		if !ok || why != "" {
-			l.st.Jobs = l.st.Jobs[:last]
-			if ok {
-				l.reply(j, Refused, why)
-			}
-		}
-		if err := l.save(); err != nil {
-			return err
+		if why != "" {
+			l.drop(j.ID)
+			l.reply(j, Refused, why)
+		} else {
+			l.st.Jobs[l.job(j.ID)].Taken = true
 		}
 	}
-	return nil
+	return l.save()
 }
 
 // work goes through the queue once, in order. Starts that find no room stay in it.
