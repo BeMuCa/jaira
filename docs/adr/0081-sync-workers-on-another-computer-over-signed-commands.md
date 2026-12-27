@@ -38,7 +38,9 @@ server, so who may send one, and what it may say, is the whole question.
 4. **A start names what the person saw**: the ticket's blob on its ref and the tip of its branch.
    If either differs on the target, nothing starts and the sender is told. An answer names the
    question it is for.
-5. **Once.** A command counts for one hour, with ten minutes of clock difference allowed. Its id is
+5. **Once.** A command counts for one hour, with ten minutes of clock difference allowed, asked
+   right before it is carried out. A start that waits for room may be older: rule 4 guards it, and a stop
+   takes it out however late it comes. Its id is
    written down before it is carried out, for all clones of the computer, and no clock decides when it
    is forgotten. A listener that ends in between says that it does not know, and does not start again.
 6. **One listener per repository on a computer.** Clones share the refs, and a command does not say

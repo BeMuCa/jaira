@@ -23,7 +23,7 @@ related:
   - 01MAS4E8694595N3DHNJAHVD53
 commits: []
 created-at: 2026-12-26T12:35:41Z
-updated-at: 2026-12-27T14:55:18Z
+updated-at: 2026-12-27T15:02:44Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-4097926
@@ -33,13 +33,13 @@ outcome-what: "jaira worker start|stop|ls|answer --on <computer>, worker watch, 
 outcome-why: "Work could only be moved to another computer over ssh and Herdr. The two computers share the board's remote and have keys since SA3BER, so four fixed commands over refs of their own are enough, and none of them can run text."
 outcome-resolves: "On the laptop 'start AB12CD on the server' works without ssh; the question, the answer and the end travel by themselves."
 review-summary: "none"
-round: 7
+round: 8
 back-from: testing
 back-by: lane
-back-count: 2
-review-gaps: none in the delta since acd58349d
+back-count: 3
+review-gaps: none in the delta since dde0d52c2
 test-verdict: "pass: affected tests green (RC=0), whole suite not run"
-hunt-verdict: "fail: bughunt done at acd58349d, 1 blocker: the one-hour limit is checked when a command is taken, not when it is carried out"
+hunt-verdict: "fail: bughunt done at dde0d52c2, 2 blockers: the permission is read once per pass of the queue; a late stop leaves the waiting start alive"
 review-verdict: "accept: no blocker, DoD 1-6 and 8-12 are met by the code and their tests; two small edges to close first; DoD 7 is the person's and open; the whole suite has not run yet"
 review-round: 4
 review-verdict-gaps: |-
@@ -183,3 +183,13 @@ internal/cli/workers_remote.go listen --every: nobody asked for it, tests use --
 - **2026-12-27 14:55 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-27 14:55 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-27 14:55 · Sascha** — waiting: bug hunt of the delta (background agent) since 14:55
+- **2026-12-27 14:59 · Sascha** — bughunt: change: blocker: core/remote/listener.go:302 (used at :288) - class: the permission is read once per Tick and then used for the whole queue, although refusal() says it is asked right before and ADR 0081 point 2 says it is read again for each command; every command behind a slow one (a start with fetch, worktree and spawn can take minutes) is affected. Example: two starts are in one pass, the person runs "jaira worker allow <fp> --rm" while the first is being started and is told "may not start workers here any more", and the second worker is started all the same. The window is one pass of the queue; the next Tick refuses correctly. ran: scratch test in a copy of the tree, host.atStart takes the permission back during start 1 -> both starts carried out
+- **2026-12-27 14:59 · Sascha** — bughunt: change: blocker: core/remote/listener.go:290-292 - class: a waiting start (Told) is exempt from the one-hour limit but the stop that cancels it is not, so whenever a stop is reached late (listener off, or busy for over an hour) the start it was meant for survives it; a waiting start has no upper age at all. Example: start waits for room, the listener is off, the person sends stop, the listener comes back 2 h later with room: the worker is started and the stop is then refused as too old. The sender is told both, but ADR 0081 point 9 says when in doubt, no start. A stop that is too old for a running worker could still take a start queued before it out. ran: scratch test in a copy of the tree (host full, start, tick, stop, clock +2h, Open, room, tick) -> told started, refused; host carried out "start"
+- **2026-12-27 14:59 · Sascha** — hunt report: 2 findings, both change and blocker, as notes on MXTWXJ | no module read as a first hunt; core/remote/listener.go and core/remote/remote_test.go read as a diff since acd58349d, with listener.go, remote.go and the listen/start/stop part of internal/cli/workers_remote.go around it | go test -race -count=3 ./core/remote passed; not checked: the two findings against a real herdr and a real remote, only with the test rig
+- **2026-12-27 14:59 · Sascha** — bughunt: done at dde0d52c2 - 2 findings (2 change, 0 pre-existing) in 1 module, follow-up hunt since acd58349d; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/inbox/box.go core/inbox/control.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/rows.go core/refsync/refsync.go core/release/notes/MXTWXJ.md core/remote/listener.go core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/remoteworker_test.go core/role/worker_test.go core/shipped/shipped.sha256 core/worker/worker.go docs/COMMANDS.md docs/adr/0081-sync-workers-on-another-computer-over-signed-commands.md internal/cli/workers.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go
+- **2026-12-27 15:00 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 15:02 · Sascha** — in-progress: the permission is read again before every command; a stop takes the starts before it out before any of them can start, also when it is too late for a running worker (withdraw in core/remote/listener.go). Tests: TestAllowedIsReadForEachCommand, TestALateStopTakesTheWaitingStartOut
+- **2026-12-27 15:02 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 15:02 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 15:02 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 15:02 · Sascha** — waiting: bug hunt of the delta (background agent) since 15:02

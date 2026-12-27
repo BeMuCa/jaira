@@ -1028,6 +1028,39 @@ func TestACommandThatStoodInTheQueue(t *testing.T) {
 	})
 }
 
+// Taken back while an earlier command is carried out, the permission is gone for the next.
+func TestAllowedIsReadForEachCommand(t *testing.T) {
+	r := newRig(t)
+	r.send(r.laptop, start(one))
+	r.send(r.laptop, start(two))
+	r.host.atStart = func() {
+		_, err := r.server.Allow(self(t, r.laptop), false)
+		must(t, err)
+	}
+	r.tick()
+	r.told(Started, Refused)
+	r.ran("start " + one)
+}
+
+// A stop that comes too late for a worker still keeps the start before it from starting.
+func TestALateStopTakesTheWaitingStartOut(t *testing.T) {
+	r := newRig(t)
+	r.host.full = true
+	r.send(r.laptop, start(one))
+	r.tick()
+	r.told(Waiting)
+	r.send(r.laptop, Command{Op: Stop, Ticket: one})
+	r.now = r.now.Add(2 * time.Hour)
+	r.host.full = false
+	must(t, r.l.Open())
+	r.tick()
+	r.tick()
+	if got := r.told(Refused); !strings.Contains(got[0].Text, "taken out of the queue") {
+		t.Errorf("told %q", got[0].Text)
+	}
+	r.ran()
+}
+
 // Ended right after a command was marked as taken, a listener does not know more.
 func TestAListenerEndedBetweenTakingAndTheQueue(t *testing.T) {
 	r := newRig(t)

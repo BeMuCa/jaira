@@ -278,6 +278,40 @@ func (l *Listener) accept(got []Got) error {
 	return l.save()
 }
 
+// look reads who may send commands now, and greets who was not greeted yet.
+func (l *Listener) look() error {
+	peers, err := l.Peers()
+	if err != nil {
+		return err
+	}
+	l.peers = map[string]Peer{}
+	for _, p := range peers {
+		l.peers[p.ID] = p
+		if p.Allowed && !l.greeted[p.ID] {
+			l.greeted[p.ID] = true
+			l.tell(p.ID, Event{Kind: Hello})
+		}
+	}
+	return nil
+}
+
+// withdraw takes the starts that a stop finds before it out of the queue, and says
+// whether there were any. A start behind it was sent after it. However late the stop
+// comes, it does that much: when in doubt, nothing starts.
+func (l *Listener) withdraw(stop job) (had bool) {
+	for _, o := range slices.Clone(l.st.Jobs[:l.job(stop.ID)]) {
+		if o.Cmd.Op != Start || o.Cmd.Ticket != stop.Cmd.Ticket {
+			continue
+		}
+		had = true
+		l.drop(o.ID)
+		if o.From != stop.From {
+			l.reply(o, Stopped, "taken out of the queue from another computer")
+		}
+	}
+	return had
+}
+
 // refusal says why a command must not be carried out now, "" for none. It is asked right
 // before, not when the command came: it may have stood in the queue for days since.
 func (l *Listener) refusal(j job) string {
@@ -299,17 +333,8 @@ func (l *Listener) refusal(j job) string {
 
 // work goes through the queue once, in order. Starts that find no room stay in it.
 func (l *Listener) work(ctx context.Context) error {
-	peers, err := l.Peers()
-	if err != nil {
+	if err := l.look(); err != nil {
 		return err
-	}
-	l.peers = map[string]Peer{}
-	for _, p := range peers {
-		l.peers[p.ID] = p
-		if p.Allowed && !l.greeted[p.ID] {
-			l.greeted[p.ID] = true
-			l.tell(p.ID, Event{Kind: Hello})
-		}
 	}
 	full, place := "", 0
 	for _, j := range slices.Clone(l.st.Jobs) {
@@ -317,7 +342,16 @@ func (l *Listener) work(ctx context.Context) error {
 		if i < 0 || ctx.Err() != nil {
 			continue // a stop took it out
 		}
+		if err := l.look(); err != nil { // the one before may have taken minutes
+			return err
+		}
+		if j.Cmd.Op == Start && slices.ContainsFunc(l.st.Jobs[i:], func(o job) bool { return o.Cmd.Op == Stop && o.Cmd.Ticket == j.Cmd.Ticket }) {
+			continue // that stop takes it out
+		}
 		if why := l.refusal(j); why != "" {
+			if j.Cmd.Op == Stop && l.withdraw(j) {
+				why = "its start was taken out of the queue; for a worker that runs, " + why
+			}
 			l.drop(j.ID)
 			l.reply(j, Refused, why)
 			continue
@@ -396,19 +430,7 @@ func (l *Listener) do(ctx context.Context, j job) error {
 		l.follow(j)
 		l.reply(j, Started, where)
 	case Stop:
-		waited := false
-		for _, o := range slices.Clone(l.st.Jobs) {
-			if o.ID == j.ID {
-				break // a start behind it was sent after it
-			}
-			if o.Cmd.Op == Start && o.Cmd.Ticket == id {
-				waited = true
-				l.drop(o.ID)
-				if o.From != j.From {
-					l.reply(o, Stopped, "taken out of the queue from another computer")
-				}
-			}
-		}
+		waited := l.withdraw(j)
 		if waited {
 			// First of all: ended in the middle of the stop, it must not start after it.
 			if err := l.save(); err != nil {
