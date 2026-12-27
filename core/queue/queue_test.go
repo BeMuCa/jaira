@@ -193,34 +193,46 @@ func TestTheMachineIsRead(t *testing.T) {
 	}
 }
 
-// The command of the next test: a child that keeps a core and 100 MB busy.
+// leastSpent is what the children of the next test's command use at least, in
+// seconds of processor time: 30 times what Linux counts in.
+const leastSpent = 0.3
+
+// The command of the next test. Its children work for 5 seconds and, on a
+// machine that gives them little, on until they had leastSpent. Then it idles
+// past one more look, which comes every 2 seconds, so that all the work is seen.
 func TestBurnHelper(t *testing.T) {
+	child := ""
 	switch os.Getenv("JAIRA_TEST_BURN") {
 	case "":
 		t.Skip("only as the command of another test")
 	case "parent":
-		c := exec.Command(os.Args[0], "-test.run=^TestBurnHelper$")
-		c.Env = append(os.Environ(), "JAIRA_TEST_BURN=child")
-		if err := c.Run(); err != nil {
-			t.Fatal(err)
-		}
-	case "nothing":
+		child = "child"
 	case "short": // one after the other, each gone before anybody looks
-		for end := time.Now().Add(5 * time.Second); time.Now().Before(end); {
-			c := exec.Command(os.Args[0], "-test.run=^TestBurnHelper$")
-			c.Env = append(os.Environ(), "JAIRA_TEST_BURN=nothing")
-			if err := c.Run(); err != nil {
-				t.Fatal(err)
-			}
-		}
-	case "child":
+		child = "nothing"
+	case "nothing":
+		return
+	case "child": // keeps a core and 100 MB busy, for 5 seconds once it has them
 		held := make([]byte, 100<<20)
+		for i := 0; i < len(held); i += 512 {
+			held[i]++
+		}
 		for end := time.Now().Add(5 * time.Second); time.Now().Before(end); {
 			for i := 0; i < len(held); i += 512 {
 				held[i]++
 			}
 		}
+		return
 	}
+	spent := 0.0
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end) || spent < leastSpent; {
+		c := exec.Command(os.Args[0], "-test.run=^TestBurnHelper$")
+		c.Env = append(os.Environ(), "JAIRA_TEST_BURN="+child)
+		if err := c.Run(); err != nil {
+			t.Fatal(err)
+		}
+		spent += (c.ProcessState.UserTime() + c.ProcessState.SystemTime()).Seconds()
+	}
+	time.Sleep(3 * time.Second)
 }
 
 func TestARunIsMeasuredWithItsChildren(t *testing.T) {
@@ -238,31 +250,46 @@ func measured(t *testing.T, what string, mb int) {
 	}
 	c := exec.Command(os.Args[0], "-test.run=^TestBurnHelper$")
 	c.Env = append(os.Environ(), "JAIRA_TEST_BURN="+what)
-	live := make(chan Load, 1)
+	type seen struct {
+		work           float64 // seconds of processor time, of all looks together
+		memMB, seconds int     // the most of any look
+	}
+	live, ended := make(chan seen, 1), make(chan struct{})
 	go func() {
-		var most Load
-		for i := 0; i < 45; i++ {
-			time.Sleep(100 * time.Millisecond)
-			if line, err := List(dir); err == nil && len(line) == 1 && line[0].Used.Cores > most.Cores {
-				most = line[0].Used
+		var all seen
+		for {
+			select {
+			case <-ended:
+				live <- all
+				return
+			case <-time.After(100 * time.Millisecond):
+			}
+			if line, err := List(dir); err == nil && len(line) == 1 {
+				used := line[0].Used
+				all.work += used.Cores * float64(used.Seconds-all.seconds)
+				all.memMB, all.seconds = max(all.memMB, used.MemMB), used.Seconds
 			}
 		}
-		live <- most
 	}()
-	if code, err := Run(c, nil, slot); code != 0 || err != nil {
+	code, err := Run(c, nil, slot)
+	close(ended)
+	if code != 0 || err != nil {
 		t.Fatal(code, err)
 	}
 	slot.Release()
 	if line, err := List(dir); err != nil || len(line) != 0 { // clears up the dead, and only them
 		t.Errorf("%+v, %v", line, err)
 	}
-	// How much a busy machine gives it is open, but the kernel counted that:
-	// what was shown at its most is no less than half of the average.
+	// How many cores a busy machine gives it is open, how much work was done is
+	// not, and the looks saw all of it. Half leaves room for whole seconds. The
+	// highest look would not do: on a full machine that of the command alone,
+	// without its children, comes near the average.
 	took, shown := readKnown(dir).Kinds["burn"], <-live
-	if took.MemMB < mb || took.Cores <= 0 || took.Cores > 3 || took.Seconds < 4 {
+	work := took.Cores * float64(took.Seconds)
+	if took.MemMB < mb || took.Cores > 3 || took.Seconds < 4 || work < leastSpent/2 {
 		t.Errorf("learned: %+v", took)
 	}
-	if shown.MemMB < mb || shown.Seconds < 1 || shown.Cores < took.Cores/2 {
+	if shown.memMB < mb || shown.work < work/2 {
 		t.Errorf("shown while it ran: %+v, learned %+v", shown, took)
 	}
 }
