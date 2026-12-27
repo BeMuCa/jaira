@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:06:57Z
+updated-at: 2026-12-27T23:06:59Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -31,7 +31,8 @@ claimed-at: 2026-12-27T22:58:13Z
   proof: layNotes in internal/tui/inbox.go; TestSectionsOpenFoldedUpWithOnlyTheNew, TestTheNotificationListIsInSectionsByKind (counts)
 - [x] Die Auswahl kann auf der Ueberschrift stehen; Enter klappt alle Eintraege auf und wieder zu, und man sieht, welcher Zustand gilt; Test
   proof: foldNotes, renderNotifications (marks); TestEnterFoldsASection
-- [ ] Ein neuer Eintrag laesst sich direkt auswaehlen und oeffnen, ohne aufzuklappen; Test
+- [x] Ein neuer Eintrag laesst sich direkt auswaehlen und oeffnen, ohne aufzuklappen; Test
+  proof: openComms selects the first unseen entry; TestSectionsOpenFoldedUpWithOnlyTheNew, TestEnterOpensTheTicketAndRemovesNothing
 - [ ] Ein Eintrag, der gerade durch die Auswahl gesehen wurde, verschwindet nicht unter der Auswahl, sondern erst beim naechsten Oeffnen oder Zuklappen; Test
 - [ ] Eine Ueberschrift auszuwaehlen markiert keinen Eintrag als gesehen; x auf einer Ueberschrift loescht nichts; Test
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
