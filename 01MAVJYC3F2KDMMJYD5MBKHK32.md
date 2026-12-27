@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-27T23:38:17Z
+updated-at: 2026-12-27T23:38:20Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
@@ -35,8 +35,8 @@ round: 3
 back-from: review
 back-by: lane
 back-count: 1
-test-verdict: "pass: go test ./internal/tui ./core/inbox ./core/release, internal/cli -run Inbox|Msg|Message, the two board-wide checks; by hand in tmux at 150 and 60 columns. whole suite: not run"
-hunt-verdict: "pass: one hunt over the branch, 9 findings, all fixed with tests; no second hunt after the fix"
+test-verdict: "pass: go test ./internal/tui whole package after the last fix. whole suite: not run"
+hunt-verdict: "pass: stop-after-fix, no hunt in this round"
 review-verdict: "accept: position, dividing line, sides and times hold in the tests and on the demo board at 150 and 60 columns; no blocker, one small edge to fix now"
 review-round: 2
 review-check: "1. run ~/jaira-demo/demo-cn3.sh, wait for the line 'enter opens the board', press enter  2. press i, then C, then arrow down to grace: a line runs from top to bottom between the people and the chat  3. look at the chat: your messages are at the right, those of grace at the left, the times at the far right; older ones have a date  4. press enter twice and type a long sentence: it stands under the chat, right of the line, and its end stays in view  5. make the window about 60 columns wide: nothing runs out of the box  6. press esc twice, then q until the board is closed, and delete the temp folder the script named"
