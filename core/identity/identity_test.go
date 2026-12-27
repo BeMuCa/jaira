@@ -337,3 +337,15 @@ func TestTheUserIDIsMadeOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestAByteOrderMarkIsNoPartOfTheName(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	for _, content := range []string{"\ufeffAda\r\n", "\ufeff# a comment\r\nAda\r\n"} {
+		if err := os.WriteFile(NamePath(), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := MachineName(); got != "Ada" {
+			t.Errorf("%q names %q", content, got)
+		}
+	}
+}

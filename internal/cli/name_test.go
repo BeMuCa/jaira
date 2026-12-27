@@ -202,7 +202,7 @@ func TestAnAgentIsToldToAskThePerson(t *testing.T) {
 	if out := typed(t, ada, "", "whoami"); !strings.Contains(out, "not used here: Berk is on") {
 		t.Fatalf("whoami does not say why:\n%s", out)
 	}
-	want("Berk is already on", "jaira whoami --join", "jaira whoami --here <name>")
+	want(`"Berk" is already on`, "jaira whoami --join", "jaira whoami --here <name>")
 	typed(t, ada, "", "whoami", "--here", "Berk A")
 	if got := runNext(); got != "" {
 		t.Fatalf("still asking: %q", got)
@@ -212,7 +212,11 @@ func TestAnAgentIsToldToAskThePerson(t *testing.T) {
 	if err := coreidentity.SetMachineName("Berkan"); err != nil {
 		t.Fatal(err)
 	}
-	want("Berk A on this board and Berkan on this computer", `--set "Berkan"`, `--here "Berk A"`)
+	want(`"Berk A" on this board and "Berkan" on this computer`, "--set=Berkan ", "--here='Berk A'")
+	// A teammate can put anything into the list, and the agent runs the line.
+	typed(t, ada, "", "people", "rename", "Berk A", "x$(touch PWNED)`id`'")
+	want("--here='x$(touch PWNED)`id`'" + `\''` + "'")
+	typed(t, ada, "", "people", "rename", "Berk A", "Berk A")
 	typed(t, ada, "", "whoami", "--here", "Berk A")
 	if got := runNext(); got != "" {
 		t.Fatalf("still asking after a no: %q", got)
@@ -278,9 +282,12 @@ func TestANameOfSomebodyElseGivesAnotherOneHere(t *testing.T) {
 		t.Fatalf("Alex was touched:\n%s", got)
 	}
 
-	// They were wrong, and say so.
+	// They were wrong, and say so: what they wrote until then stays theirs.
 	typed(t, grace, "", "whoami", "--join")
 	wantCurrent(t, grace, "Alex")
+	if !coreidentity.IsMe(grace, "Alex G") || strings.Contains(peopleOn(t, grace), "Alex G:") {
+		t.Fatalf("the name they had here is lost:\n%s", peopleOn(t, grace))
+	}
 }
 
 // An entry from before there were ids is the person's by git's name, as it was
@@ -451,4 +458,13 @@ func TestTheWebPageAsksWhatIsOpen(t *testing.T) {
 		t.Fatal(w.Body)
 	}
 	wantCurrent(t, ada, "Ada L")
+}
+
+// Every fetch passes the journal, also one made only for the people list: a
+// ticket ref it moves unseen would be missing there for good.
+func TestAFetchForTheNameReachesTheJournal(t *testing.T) {
+	ada, _ := twoBoards(t)
+	if _, r := nameBoard(ada); r == nil || r.Fetched == nil {
+		t.Fatal("the fetch for the people list passes the journal by")
+	}
 }

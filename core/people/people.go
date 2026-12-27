@@ -345,10 +345,10 @@ func (l *List) Claim(me Me, name string, how How) (bool, error) {
 		if how != Join {
 			return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, name, other.Name)
 		}
-		if mine := l.ByID(me.ID); mine != nil {
-			mine.Tokens = slices.DeleteFunc(mine.Tokens, func(t string) bool { return t == idKey+me.ID })
+		if p != nil {
+			l.merge(p, other, me.ID)
 		}
-		p = other
+		p = l.Find(name)
 	}
 	if p == nil {
 		l.People = append(l.People, Person{Name: name})
@@ -368,6 +368,25 @@ func (l *List) Claim(me Me, name string, how How) (bool, error) {
 	return before != string(l.Bytes()), nil
 }
 
+// merge moves the person from was onto to, with their names, so that what was
+// written under those stays theirs. An entry other computers stand on too only
+// loses the id: whether they are the same human is theirs to say.
+func (l *List) merge(from, to *Person, id string) {
+	mine := func(t string) bool { return t == idKey+id }
+	if slices.ContainsFunc(from.Tokens, func(t string) bool { return strings.HasPrefix(t, idKey) && !mine(t) }) {
+		from.Tokens = slices.DeleteFunc(from.Tokens, mine)
+		return
+	}
+	to.Aliases = append(append(to.Aliases, from.Name), from.Aliases...)
+	for _, t := range from.Tokens {
+		if !slices.Contains(to.Tokens, t) {
+			to.Tokens = append(to.Tokens, t)
+		}
+	}
+	gone := from.Name
+	l.People = slices.DeleteFunc(l.People, func(p Person) bool { return p.Name == gone })
+}
+
 // Check says why name cannot be a jaira name, or nil.
 func Check(name string) error { return check(strings.TrimSpace(name)) }
 
@@ -382,7 +401,10 @@ func check(name string) error {
 		return fmt.Errorf("%w: %q starts with #, which the people file reads as a comment", ErrBadName, name)
 	case isToken(name):
 		return fmt.Errorf("%w: %q reads as a token of the people file, not as a name", ErrBadName, name)
-	case !utf8.ValidString(name), strings.ContainsFunc(name, unicode.IsControl), !strings.ContainsFunc(name, unicode.IsGraphic):
+	// These make two names look like one, or a name read backwards. The joiners
+	// U+200C and U+200D are fine: Persian and emoji are written with them.
+	case !utf8.ValidString(name), strings.ContainsAny(name, "\u200b\u2060\ufeff\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"),
+		strings.ContainsFunc(name, unicode.IsControl), !strings.ContainsFunc(name, unicode.IsGraphic):
 		return fmt.Errorf("%w: %q carries a character that cannot be seen", ErrBadName, name)
 	}
 	return nil

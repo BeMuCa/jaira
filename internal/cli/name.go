@@ -15,6 +15,7 @@ import (
 	"github.com/BeMuCa/jaira/core/gitref"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
@@ -46,7 +47,8 @@ func nameBoard(dir string) (*ticket.Store, *gitref.Repo) {
 	if err != nil {
 		return nil, nil
 	}
-	r := &gitref.Repo{Dir: s.Root, Remote: settings.Load().RemoteFor(s.Root)}
+	// Not a bare gitref.Repo: every fetch has to pass the journal.
+	r := refsync.New(s, settings.Load().RemoteFor(s.Root), "").Repo
 	if r.Usable() != nil {
 		return nil, nil
 	}
@@ -260,6 +262,12 @@ func settleName(cmd *cobra.Command, dir string) {
 	if openQuestion(dir).Ask != "" || len(coreidentity.People(dir).People) == 0 {
 		// The list may know them since, and a fresh clone has none yet.
 		if _, r := nameBoard(dir); r != nil {
+			// It may outlive the wait, and the board then has the terminal:
+			// ssh must ask for no passphrase there.
+			r.Env = []string{"SSH_ASKPASS_REQUIRE=force"}
+			if os.Getenv("SSH_ASKPASS") == "" {
+				r.Env = append(r.Env, "SSH_ASKPASS=false")
+			}
 			fetched := make(chan error, 1)
 			go func() { fetched <- r.Fetch() }()
 			select {
@@ -333,6 +341,7 @@ func alsoCalled(dir, name string) string {
 // nudgeForName tells an agent to put an open question about the name to the
 // person: one line on stderr, never a wait. An agent starts its work with the
 // commands that call it; a person at a terminal is asked by the board itself.
+// Whoever may push can write the names of the list: they are quoted.
 func nudgeForName() {
 	if personAsks() {
 		return
@@ -343,9 +352,9 @@ func nudgeForName() {
 	case askForName:
 		line = "no jaira name is set on this computer - ask the person what jaira should call them, then run 'jaira whoami --set <name>'; do not make one up"
 	case askIfYou:
-		line = fmt.Sprintf("%s is already on this board's people list%s - ask the person whether that is them; on yes run 'jaira whoami --join', on no ask for another name and run 'jaira whoami --here <name>'", q.Here, alsoCalled(g.dir, q.Here))
+		line = fmt.Sprintf("%q is already on this board's people list%s - ask the person whether that is them; on yes run 'jaira whoami --join', on no ask for another name and run 'jaira whoami --here <name>'", q.Here, alsoCalled(g.dir, q.Here))
 	case askForRename:
-		line = fmt.Sprintf("the person is %s on this board and %s on this computer - ask them whether to rename them here; on yes run 'jaira whoami --set %q', on no 'jaira whoami --here %q'", q.Here, q.Name, q.Name, q.Here)
+		line = fmt.Sprintf("the person is %q on this board and %q on this computer - ask them whether to rename them here; on yes run: jaira whoami --set=%s - on no: jaira whoami --here=%s", q.Here, q.Name, shellWord(q.Name), shellWord(q.Here))
 	default:
 		return
 	}
@@ -422,7 +431,7 @@ func (f nameFlags) run(cmd *cobra.Command) error {
 	}
 	switch {
 	case pending != nil:
-		fmt.Fprintf(w, "Not on a people list yet: %v. A board you use adds you with its next fetch.\n", pending)
+		fmt.Fprintf(w, "The people list does not have it yet: %v. jaira sees to it when you next use a board.\n", pending)
 	default:
 		fmt.Fprintf(w, "On this board you are %s.\n", identity())
 	}

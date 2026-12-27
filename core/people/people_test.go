@@ -220,7 +220,7 @@ func TestClaim(t *testing.T) {
 		{"somebody else's name", me("ada-git", ""), "gh", Rename, "", ErrTaken},
 		{"somebody else's name, theirs by git too", me("gh", ""), "Grace", Link, "", ErrTaken},
 		{"a second computer", me("ada-git", ""), "Grace", Join, "Grace: ada-git, gh, id=grace1, id=mine", nil},
-		{"known by git, joins another", me("BeMuCa", ""), "Grace", Join, "Grace: gh, id=grace1, id=mine", nil},
+		{"known by git, joins another", me("BeMuCa", ""), "Grace", Join, "Grace: b@example.test, BeMuCa, Berk, gh, id=grace1, id=mine", nil},
 		{"empty", me("ada-git", ""), "  ", Link, "", ErrBadName},
 		{"colon", me("ada-git", ""), "a:b", Link, "", ErrBadName},
 		{"comma", me("ada-git", ""), "a,b", Link, "", ErrBadName},
@@ -228,6 +228,9 @@ func TestClaim(t *testing.T) {
 		{"token", me("ada-git", ""), "id=grace1", Link, "", ErrBadName},
 		{"line break", me("ada-git", ""), "a\r\nb", Link, "", ErrBadName},
 		{"arrow key", me("ada-git", ""), "a\x1b[D", Link, "", ErrBadName},
+		{"looks like another", me("ada-git", ""), "Be\u200brk", Link, "", ErrBadName},
+		{"reads backwards", me("ada-git", ""), "Be\u202erk", Link, "", ErrBadName},
+		{"byte order mark", me("ada-git", ""), "\ufeffBerk", Link, "", ErrBadName},
 		{"nothing to see", me("ada-git", ""), "\u200b", Link, "", ErrBadName},
 		{"not UTF-8", me("ada-git", ""), "a\xff", Link, "", ErrBadName},
 	} {
@@ -284,5 +287,23 @@ func TestUnknownTokensSurviveEveryRewrite(t *testing.T) {
 	}
 	if l.ByID("a2") == nil || l.ByID("a3") != l.ByID("a1") || l.ByID("") != nil {
 		t.Errorf("ids are not found:\n%s", got)
+	}
+}
+
+// Joining takes along the names a person had here, or their old tickets would
+// be nobody's; an entry another computer stands on too stays as it is.
+func TestJoiningTakesTheOldEntryAlong(t *testing.T) {
+	for _, c := range []struct{ file, want string }{
+		{"Bernd: laptop, id=mine, key=k1\nBerk: b, id=pc\n", "Berk: b, Bernd, laptop, id=pc, id=mine, key=k1\n"},
+		{"Berk: b, id=pc\nBernd: laptop\n", "Berk: b, Bernd, laptop, id=pc, id=mine\n"},
+		{"Bernd: laptop, id=mine, id=else\nBerk: b\n", "Berk: b, id=mine\nBernd: laptop, id=else\n"},
+	} {
+		l := Parse([]byte(c.file))
+		if _, err := l.Claim(Me{ID: "mine", Git: "laptop"}, "Berk", Join); err != nil {
+			t.Fatal(err)
+		}
+		if got := string(l.Bytes()); !strings.HasSuffix(got, "this file.\n"+c.want) {
+			t.Errorf("%s became\n%s", c.file, got)
+		}
 	}
 }
