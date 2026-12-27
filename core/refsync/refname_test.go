@@ -19,6 +19,9 @@ import (
 // file, whatever file is: git mktree would refuse some of them.
 func rawRef(t *testing.T, s side, key, file, content string) {
 	t.Helper()
+	if runtime.GOOS == "windows" && (key == "aux" || strings.ContainsAny(key, `|:*?"<>`)) {
+		t.Skipf("git on Windows cannot hold the ref %q as a file", key)
+	}
 	git := func(stdin []byte, args ...string) string {
 		cmd := exec.Command("git", append([]string{"-C", s.dir}, args...)...)
 		cmd.Stdin = bytes.NewReader(stdin)
