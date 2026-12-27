@@ -330,13 +330,13 @@ func (r *Repo) SharedState(id string, l Local) string {
 // Holding is the newest state in the history of sha with exactly this content,
 // "" when there is none.
 func (r *Repo) Holding(id, sha string, content []byte) string {
-	want, _, err := r.run(string(content), "hash-object", "--stdin")
+	want, err := r.hashObject(content)
 	if err != nil {
 		return ""
 	}
 	out, _, _ := r.run("", "rev-list", "--topo-order", sha)
 	for _, c := range strings.Fields(out) {
-		if r.blobAt(id, c) == strings.TrimSpace(want) {
+		if r.blobAt(id, c) == want {
 			return c
 		}
 	}

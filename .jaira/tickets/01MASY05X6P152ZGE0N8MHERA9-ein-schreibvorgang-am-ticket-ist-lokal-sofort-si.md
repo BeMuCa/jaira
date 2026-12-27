@@ -1,7 +1,7 @@
 ---
 id: 01MASY05X6P152ZGE0N8MHERA9
 title: "Ein Schreibvorgang am Ticket ist lokal sofort sichtbar, auch ohne Netz"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 goal: "Jeder Worktree eines Klons sieht eine Aenderung am Ticket sofort, auch offline; gesendet wird danach, und nichts Ungesendetes geht verloren, auch nicht neben aelteren jaira-Versionen."
@@ -27,7 +27,7 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:17Z
-updated-at: 2026-12-27T16:51:00Z
+updated-at: 2026-12-27T16:52:08Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1490300
@@ -36,14 +36,8 @@ executed-by: opus-5-6 medium
 outcome-what: "Wie bisher: ein Schreibvorgang am Ticket liegt sofort auf refs/jaira-local/tickets/<ID>, den alle Worktrees eines Klons lesen, und wird von dort gesendet. Diese Runde, die vier Punkte der Rueckgabe: die Outbox schreibt ihre Markierung in waiting/ selbst, unter ihrem Lock und vor dem Eintrag (core/outbox/outbox.go writeEntry); die Meldung nennt den, der wirklich daneben geschrieben hat, aus der Historie statt aus dem zusammengefuehrten Stand (core/refsync/refsync.go beatenBy), auch bei jeder Ablehnung; ein abgelegtes Ticket, das das Remote angenommen hat, gilt als gesendet und bekommt einen eigenen Text (core/refsync/lost.go tellFiled, internal/cli/refs.go, internal/tui/refs.go); Melden und Austragen laufen unter demselben Lock, zwei Sender sagen es einmal (outbox.SettleTold)."
 outcome-why: "Das Board im Haupt-Checkout sah den Move eines Workers erst nach dem Push, ohne Netz gar nicht."
 outcome-resolves: "DoD 1 bis 7, 9 und 10 wie bisher; Rueckgabe: TestADeletedTicketNeverSentStaysOffTheRemote (killed), TestAQueuedWriteIsFoundWithoutItsCommandEnding, TestTheOtherWriterIsNamedWhenTheWriteHereIsTheLaterOne, TestARefusalNamesTheOtherWriterThroughAMerge, TestAFiledTicketThatWasSentIsToldAsSent, TestTwoSendsAtOnceTellOnce. Geprueft: Nebenlaeufigkeit, Fehlerwege, Eingaben, Rechte. DoD 8 (Berks Ja) ist offen und Sache einer Person."
-review-summary: "Delta review from 18dc2ad1c (37 lines added, 2 removed, 2 files). Deleting a ticket the remote never had now takes its waiting write off the queue of every worktree of the clone, where before only the deleting worktree's own queue was cleared. So a ticket made offline in one worktree and deleted in another no longer appears on the remote at the next send. A new test covers both cases, deleted by the tree that made it and by another one; with the old line put back, the second case fails. The rest of the change was read whole by the previous review and is unchanged: a ticket write goes to a local ref all worktrees read at once, and is sent, or merged with somebody else's change, afterwards."
-review-gaps: |-
-  note: edge: core/refsync/refsync.go:277 with local.go:365 (waitingTrees) - a worktree is found only by its mark in waiting/, which is written at the flush; if the command that created the ticket offline is killed before that, a delete in another worktree misses its queue and the ticket still reaches the remote; reproduced with a scratch test, rare, no ticket text is lost. Fix: write the mark when the entry is queued
-  note: edge: core/refsync/local.go:310 and 429 with lost.go:114 - the notice for a filed ticket names the writer of the merged state, so when the write here is the later one it says "bob wrote it first" to bob and does not name ada; reproduced
-  note: edge: core/refsync/local.go:310 - a filed ticket whose change the remote did take is told with the text for a refused write ("was not sent ... repeat your command"); left as a note by the teamlead
-  note: edge: core/refsync/local.go:299 (filedAsSent) - does not ask again whether the entry is still the queued one, so two sends at once tell the same filed ticket twice; left as a note by the teamlead
-  note: limit: milestones, epics and roads still show in other worktrees only after the send; the reason is noted on the ticket
-  note: limit: DoD 8 is open - this goes to master only once Berk has agreed; that agreement is a person's
+review-summary: "none"
+review-gaps: "Holding in core/gitref/local.go nutzt jetzt hashObject statt eines eigenen git-Aufrufs. Stehen gelassen: lost() liest den Eintrag selbst statt superseded() zu rufen, weil derselbe gelesene Eintrag danach ausgetragen wird; HadAt sagt ob, Holding sagt wo. note: limit: milestones, epics and roads still show in other worktrees only after the send; note: limit: DoD 8 is open, Berk's agreement is a person's"
 test-verdict: "pass: delta 6c5c50f28 only; core/refsync -race 164 tests green, internal/cli (Delete|Snapshot|Drop), wintrap, core/role, vet, gofmt green; new test red without the fix; by hand with two separate boards: a ticket made offline in one worktree and deleted in the other stays off the remote; delete and note at once: delete rc 1, note arrives; other queue read-only: rc 1, ticket stays. DoD 8 open (Berk), whole suite: not run yet"
 hunt-verdict: "pass: stop-after-fix, no hunt in this round (3 changed lines of code, no lock, no parser); last hunt done at 18dc2ad1c"
 round: 8
@@ -241,3 +235,6 @@ angenommen:
 - **2026-12-27 16:42 · Sascha** — cockpit: given back to a new worker - the old worker runs in no Herdr tab any more; branch feat/mhera9 is the ticket's worktree's, worktree ~/projects/.worktrees/jaira-mhera9; reports to uds:/run/user/1001/cc-socks/1916361.sock, the ticket's parent session
 - **2026-12-27 16:45 · Sascha** — Runde 8, Weg (Worker 2026-12-27): 1) die Markierung in waiting/ schreibt jetzt die Outbox selbst, unter ihrem Lock und vor dem Eintrag, fuer alle Arten (Ticket, Milestone, Epic, Road). 2) der Name kommt aus dem Schreibvorgang des anderen in der Historie, nicht aus dem zusammengefuehrten Stand; dasselbe gilt fuer jede Ablehnung. 3) ein abgelegtes Ticket, das das Remote angenommen hat, gilt als gesendet und bekommt einen eigenen Text. 4) gesagt und aus der Queue genommen wird unter demselben Lock, also sagt es bei zwei Sendern nur einer. stop-after-fix ist geloescht: die Runde beruehrt einen Lock und ist groesser als 50 Zeilen.
 - **2026-12-27 16:51 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 16:51 · Sascha** — critique (Runde 8, nur 6c5c50f28..24dd44d33): geprueft, ob die Markierung in refsync bleiben kann statt in der Outbox: dann muesste jeder der fuenf Record-Wege sie setzen, und ein zweiter Prozess koennte sie zwischen Pruefen und Entfernen verlieren. Bleibt in writeEntry. NoteWaiting bekommt Datei und Text uebergeben, weil ein Test die Outbox eines aelteren Builds einsetzt.
+- **2026-12-27 16:51 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 16:52 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
