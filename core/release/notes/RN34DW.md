@@ -1,0 +1,1 @@
+- Change the assignee in the ticket panel of `jaira web` by typing it: the box proposes the names on the board, and it is the one field you can change there on a ticket that is only on its ref.

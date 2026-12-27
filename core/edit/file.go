@@ -360,22 +360,30 @@ func Reject(s *ticket.Store, y *refsync.Syncer, t *ticket.Ticket, kind, why, dup
 func rejectOnRef(y *refsync.Syncer, t *ticket.Ticket, kind, why, duplicateOf string, now time.Time) (*RejectResult, error) {
 	h := ticket.Handle(t.ID)
 	got, heldBy, err := y.Reject(t.ID, kind, why, duplicateOf, now)
-	switch {
-	case errors.Is(err, refsync.ErrAlreadyRejected):
+	if errors.Is(err, refsync.ErrAlreadyRejected) {
 		return nil, alreadyRejected(got)
-	case errors.Is(err, gitref.ErrRaceLost):
-		return nil, refuse(Invalid, "race", "%s changed on the remote while it was being rejected; nothing was written — run the same command again", h)
-	case errors.Is(err, refsync.ErrUnsent):
-		return nil, refuse(Invalid, "unsent", "%s: %v", h, err)
-	case errors.Is(err, ticket.ErrNotFound):
-		return nil, refuse(NotFound, "not_found", "%s: no longer on the remote; nothing was written", h)
-	case errors.Is(err, gitref.ErrOffline), errors.Is(err, gitref.ErrNoRepo):
-		return nil, refuse(Failed, "no_remote",
-			"%s lives only on its ref, and the ref could not be reached: %v\n  nothing was written; try again when the remote is reachable", h, err)
-	case err != nil:
-		return nil, err
+	}
+	if err != nil {
+		return nil, refWriteErr(h, "rejected", "run the same command again", err)
 	}
 	return &RejectResult{Ticket: got, Kind: got.Rejected.Kind, OnRef: true, HeldBy: heldBy}, nil
+}
+
+// refWriteErr words what a write to the ref of ticket h met: doing is what was
+// being done to it, again how to retry. Anything else passes through.
+func refWriteErr(h, doing, again string, err error) error {
+	switch {
+	case errors.Is(err, gitref.ErrRaceLost):
+		return refuse(Invalid, "race", "%s changed on the remote while it was being %s; nothing was written — %s", h, doing, again)
+	case errors.Is(err, refsync.ErrUnsent):
+		return refuse(Invalid, "unsent", "%s: %v", h, err)
+	case errors.Is(err, ticket.ErrNotFound):
+		return refuse(NotFound, "not_found", "%s: no longer on the remote; nothing was written", h)
+	case errors.Is(err, gitref.ErrOffline), errors.Is(err, gitref.ErrNoRepo):
+		return refuse(Failed, "no_remote",
+			"%s lives only on its ref, and the ref could not be reached: %v\n  nothing was written; try again when the remote is reachable", h, err)
+	}
+	return err
 }
 
 // Members adds ticket ids to a milestone, or takes them out, in one write of

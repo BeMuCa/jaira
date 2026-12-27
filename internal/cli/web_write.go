@@ -107,12 +107,32 @@ func (w *webSource) PatchTicket(id string, p web.TicketPatch) (web.Written, erro
 	if len(as) == 0 && p.Body == nil {
 		return nil, invalid("nothing to change")
 	}
+	// Alone, the assignee also reaches a ticket that is only on its ref.
+	if p.Assignee != nil && len(as) == 1 && p.Body == nil {
+		t, onRef, err := edit.Assign(w.s, w.y, coreidentity.People(w.root), id, *p.Assignee, nil, p.Version)
+		switch {
+		case err != nil:
+			return nil, webErr(err)
+		case onRef:
+			return nil, w.saved(nil) // read by id: the answer keeps on-ref-only
+		}
+		return w.written(t), w.saved(nil)
+	}
 	// One write: a field or the body refused leaves the ticket as it was.
 	res, err := edit.Patch(w.s, coreidentity.People(w.root), id, as, p.Body, p.Version, false)
 	if err != nil {
 		return nil, webErr(err)
 	}
 	return w.written(res.Ticket), w.saved(nil)
+}
+
+// SetAssignee is PatchTicket's assignee write for a phone: was is who its page
+// showed, and somebody else by now is refused. It holds w.mu over the network
+// trip of a ref-only ticket, as Reject does.
+func (w *webSource) SetAssignee(id, assignee, was string) error {
+	defer w.begin()()
+	_, _, err := edit.Assign(w.s, w.y, coreidentity.People(w.root), id, assignee, &was, "")
+	return w.saved(webErr(err))
 }
 
 func (w *webSource) AddNote(id string, n web.NoteInput) error {

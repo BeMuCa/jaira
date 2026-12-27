@@ -15,14 +15,14 @@ const places = {
 
 test('each place says so and offers only what the API takes there', () => {
   const yes: Record<string, Action[]> = {
-    board: ['fields', 'items', 'add-item', 'note', 'tags', 'claim', 'reject', 'delete', 'move'],
-    ref: ['reject', 'follow-up', 'milestones'],
+    board: ['fields', 'assignee', 'items', 'add-item', 'note', 'tags', 'claim', 'reject', 'delete', 'move'],
+    ref: ['assignee', 'reject', 'follow-up', 'milestones'],
     behind: ['epics'],
     logbook: ['restore'],
     archive: ['restore'],
     'unknown-lane': ['note', 'claim', 'reject', 'archive', 'delete'],
   };
-  const all: Action[] = ['fields', 'items', 'add-item', 'tags', 'restore', 'move'];
+  const all: Action[] = ['fields', 'assignee', 'items', 'add-item', 'tags', 'restore', 'move'];
   for (const [name, t] of Object.entries(places)) {
     assert.equal(whereOf(t), name);
     for (const a of yes[name]) assert.equal(takes(t, a), true, `${a} on ${name}`);

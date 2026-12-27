@@ -7,7 +7,7 @@ import { placeOf, type FullTicket } from '../../../entities/ticket/model/full.ts
 
 export type Where = keyof typeof table;
 export type Action =
-  | 'fields' | 'items' | 'add-item' | 'note' | 'tags' | 'milestones' | 'epics' | 'claim'
+  | 'fields' | 'assignee' | 'items' | 'add-item' | 'note' | 'tags' | 'milestones' | 'epics' | 'claim'
   | 'follow-up' | 'reject' | 'archive' | 'delete' | 'restore' | 'move';
 
 type Placed = Pick<FullTicket, 'on-ref-only' | 'filed_away' | 'behind-ref' | 'handle' | 'status'> & {
@@ -39,7 +39,7 @@ export function readOnly(t: Placed): string {
     case 'board':
       return '';
     case 'ref':
-      return `Read only: the ticket is on its ref, not on your disk. 'jaira pull ${t.handle}' brings it here.`;
+      return `Read only but for the assignee: the ticket is on its ref, not on your disk. 'jaira pull ${t.handle}' brings it here.`;
     case 'behind':
       return `Read only. ${behindRef(t.handle)}`;
     case 'logbook':

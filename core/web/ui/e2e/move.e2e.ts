@@ -58,8 +58,8 @@ const errors: string[] = [];
 const hosts = new Set<string>();
 
 // 'jaira web' on the board, and the address it prints.
-async function serve(port = 0): Promise<[ChildProcess, string]> {
-  const child = spawn(bin, ['web', '--port', String(port), '--no-open'], { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
+async function serve(port = 0, ...more: string[]): Promise<[ChildProcess, string]> {
+  const child = spawn(bin, ['web', '--port', String(port), '--no-open', ...more], { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
   return [child, await new Promise<string>((done, fail) => {
     const read = (chunk: Buffer) => {
       const m = /http:\/\/127\.0\.0\.1:\d+\//.exec(String(chunk));
@@ -5479,6 +5479,44 @@ test('Waiting for me opens from the sidebar with the ticket that waits, and lead
   await page.getByText(show(id).handle).first().waitFor({ state: 'detached' });
   await page.locator(`a[href="/?repo=${one}"]`).click();
   await inLane(id, 'signoff');
+});
+
+test('the assignee of a ticket on its ref is changed without a pull, and from outside only a phone writes it', async (t) => {
+  const at = await withRemote(t);
+  const { id } = JSON.parse(jaira('create', 'only on its ref', '--goal', 'g', '--context', 'c', '--dod', 'd', '--assignee', 'e2e', '--json'));
+  assert.ok(!existsSync(join(repo, '.jaira', 'tickets')) || !readdirSync(join(repo, '.jaira', 'tickets')).some((f) => f.startsWith(id)), 'the ticket has a file here');
+  await page.goto(`${at}#?ticket=${id}`);
+  await page.reload();
+  const box = panel().getByLabel('Assignee', { exact: true });
+  await box.waitFor();
+  assert.equal(await panel().getByLabel('Goal', { exact: true }).getAttribute('readonly'), '');
+  const names = await box.evaluate((i: HTMLInputElement) => [...(i.list?.options ?? [])].map((o) => o.value));
+  assert.ok(names.includes('e2e'), `proposed: ${names}`);
+  await box.fill('grace');
+  await box.press('Enter');
+  await until(() => show(id).assignee === 'grace', 'the assignee never reached the ref');
+  assert.ok(!existsSync(join(repo, '.jaira', 'tickets')) || !readdirSync(join(repo, '.jaira', 'tickets')).some((f) => f.startsWith(id)), 'assigning brought a file');
+
+  if (process.env.JAIRA_E2E_BROWSER === 'firefox') return; // the two switches below are Chromium's
+  // As through a private proxy: another host name, taken for a secure one.
+  const [own, loopback] = await serve(0, '--allow-host', 'board.test');
+  t.after(() => own.kill());
+  const outside = loopback.replace('127.0.0.1', 'board.test');
+  const far = await chromium.launch({ channel: 'chromium', args: ['--host-resolver-rules=MAP board.test 127.0.0.1', `--unsafely-treat-insecure-origin-as-secure=${new URL(outside).origin}`] });
+  t.after(() => far.close());
+  const phone = await far.newPage({ viewport: { width: 390, height: 800 } });
+  phone.setDefaultTimeout(8000);
+  let phones = ['cGhvbmU='];
+  await phone.route('**/p/*/api/phone', (r) => r.fulfill({ json: { host: 'board.test', now: Date.now() / 1000, session_seconds: 3600, enrolling: false, phones, decisions: [] } }));
+  await phone.goto(`${outside}#?ticket=${id}`);
+  const side = phone.locator('aside.panel');
+  await side.getByRole('button', { name: 'Unlock with Face ID to change it' }).waitFor();
+  await side.getByText('grace', { exact: true }).waitFor();
+  assert.equal(await side.getByRole('textbox', { name: 'Assignee' }).count() + await side.getByRole('combobox', { name: 'Assignee' }).count(), 0);
+  phones = [];
+  await phone.reload();
+  await side.getByText('jaira web phone add').waitFor();
+  assert.equal(await side.getByRole('button', { name: 'Unlock with Face ID to change it' }).count(), 0);
 });
 
 test('no page error in any of it', () => assert.deepEqual(errors, []));

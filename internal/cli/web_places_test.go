@@ -25,6 +25,7 @@ func TestWebPlacesTableMatchesTheAPI(t *testing.T) {
 	}
 	actions := []struct{ name, method, path, body string }{
 		{"fields", "PATCH", "", `{"goal":"x"}`},
+		{"assignee", "PATCH", "", `{"assignee":"x"}`},
 		{"items", "PATCH", "/dod/1", `{"state":"doing"}`},
 		{"add-item", "POST", "/dod", `{"items":["x"]}`},
 		{"note", "POST", "/notes", `{"text":"x"}`},
