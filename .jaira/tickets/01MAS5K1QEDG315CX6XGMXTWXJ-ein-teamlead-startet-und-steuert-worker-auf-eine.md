@@ -23,23 +23,32 @@ related:
   - 01MAS4E8694595N3DHNJAHVD53
 commits: []
 created-at: 2026-12-26T12:35:41Z
-updated-at: 2026-12-27T14:22:45Z
+updated-at: 2026-12-27T14:38:41Z
 assignee: "Sascha"
 updated-by: Sascha
-claimed-by: NVV6MG-3303465
-claimed-at: 2026-12-27T13:32:32Z
+claimed-by: NVV6MG-4097926
+claimed-at: 2026-12-27T14:26:00Z
 executed-by: opus-5-6 medium
 outcome-what: "jaira worker start|stop|ls|answer --on <computer>, worker watch, allow and listen: another computer of the same person starts and steers workers over signed, encrypted git refs. A Herdr tab whose claude is not up yet counts as running for three minutes."
 outcome-why: "Work could only be moved to another computer over ssh and Herdr. The two computers share the board's remote and have keys since SA3BER, so four fixed commands over refs of their own are enough, and none of them can run text."
 outcome-resolves: "On the laptop 'start AB12CD on the server' works without ssh; the question, the answer and the end travel by themselves."
-review-summary: none
-round: 4
-back-from: testing
+review-summary: "none"
+round: 5
+back-from: review
 back-by: lane
-back-count: 2
-review-gaps: "round 3: nothing left over. Left: load/save/change in core/remote (each state file in core has its own such pair, a shared one is another subject)"
-test-verdict: "pass: affected tests green (RC=0), whole suite not run"
-hunt-verdict: "fail: bughunt done at 9cefe18e0, 5 change, 1 blocker: queue and followed tickets stay behind when listen moves to another clone"
+back-count: 1
+review-gaps: none in the delta since 6fd557033
+test-verdict: "pass: affected tests green (RC=0; core/remote and core/worker with -race), wintrap and shipped manifest ok, DoD 1-6 and 8-12 verified by their tests; tried by hand with two homes over one bare remote and no Herdr/claude: allow without a terminal exits 3, a start whose claude fails is refused and nothing is left running, remote gone exits 1 with nothing sent, three senders at once all land, a second listener exits 3. DoD 7 (seen by a person) is left for the person. Whole suite: not run yet. Real Herdr, real claude --bg and Windows: not tried"
+hunt-verdict: "pass: bughunt done at 6fd557033, 0 blockers, 1 edge left as a note (a command cut off just before listen moved to another clone is told like one that only waited), 0 pre-existing"
+review-verdict: "accept: no blocker, DoD 1-6 and 8-12 are met by the code and their tests; two small edges to close first; DoD 7 is the person's and open; the whole suite has not run yet"
+review-round: 4
+review-verdict-gaps: |-
+  note: edge: fix-now: core/remote/listener.go Open, the branch for another clone - a start, stop or answer cut off in the middle (Begun) is told like one that only waited: "Send it again if it is still wanted", so the person sends it again and a second worker can start in the other clone; ADR 0081 point 5 promises "does not know". Fix: for a Begun job say that it ended in the middle and to look in the old clone first; test with a cut off start
+  note: edge: fix-now: core/remote/remote.go Read, "denied" - a command of a computer not allowed yet is reported as refused with "Then send it again" by any jaira command on the target, but where no listener took it, it is still carried out once the computer is allowed within the hour (tried: reported as refused, then allow, then started). Fix: let the line say so: allowed within an hour of sending it, it is still carried out, later send it again; test over both
+  note: limit: the worker reads the ticket as it is after the start, and the default branch is not pinned (ADR 0081, known limits)
+  note: limit: two clones that name one remote by different host names both listen; a command is still carried out once (ADR 0081, known limits)
+review-check: "1. On the server and on the laptop, each in a checkout of feat/mxtwxj (server: ~/projects/.worktrees/jaira-mxtwxj): go build -o ~/jaira-mxtwxj ./cmd/jaira  2. On both run ~/jaira-mxtwxj worker allow in the repository; each prints its own fingerprint as \"this computer\". Confirm the other one on both with ~/jaira-mxtwxj people trust, as the output says; then both lists show two computers  3. On the server, with \"max-workers\" in ~/.jaira/settings.json, run ~/jaira-mxtwxj worker allow <laptop fingerprint> and then ~/jaira-mxtwxj worker listen in a terminal in Herdr: it says \"listening as <server>\"  4. seen by a person: on the laptop run ~/jaira-mxtwxj worker start <ticket> --on <server>, then ~/jaira-mxtwxj worker watch: within a minute it prints \"its worker was started\", and the server has a new tab  5. When watch, run again, prints \"its worker asks\", run ~/jaira-mxtwxj worker answer <ticket> \"<text>\" --on <server>: watch prints \"the answer reached its worker\", and the worker goes on  6. Run watch until it prints \"its worker is done\"; ssh was never used"
+stop-after-fix: ""
 ---
 
 # Ein Teamlead startet und steuert Worker auf einem anderen Rechner ueber jaira-Nachrichten, ohne ssh
@@ -142,3 +151,17 @@ internal/cli/workers_remote.go listen --every: nobody asked for it, tests use --
 - **2026-12-27 14:22 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-27 14:22 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-27 14:22 · Sascha** — waiting: third bug hunt (background agent) since 14:22
+- **2026-12-27 14:24 · Sascha** — bughunt: change: core/remote/listener.go:146-151 - edge - class: when the listener moves to another clone, a command that was being carried out (Begun) is told like one that only waited: 'Send ... again if it is still wanted', without a word that it may have run; the same-clone path (:171) says it ended in the middle and to ask for the status first, and ADR 0081 point 5 promises that; start, stop and answer alike; example: listen is ended in clone A while spawn.sh runs, its tab may be open, then listen runs in clone B: the sender reads 'send start again', does so, and B starts a second worker of the ticket, since records and the spawning claim are per clone (findWorkers, gitCommonDir) and B's status cannot show the first; ran: scratch test in core/remote, start cut off by the end of ctx, Open and Tick in a second clone on the same home: told only 'runs in another clone ... Send start again', sent again: calls [start, start]; that B does not see A's record: read
+- **2026-12-27 14:24 · Sascha** — hunt report: 1 finding, change (edge, no blocker), as a note on MXTWXJ | read as a diff since 9cefe18e0, with the functions around it: core/remote/listener.go, remote.go, internal/cli/workers_remote.go, ADR 0081, the changed tests; no file is new, none was read as new | not checked: real Herdr, real claude --bg, Windows; the hunter had seen the whole ticket, its notes included, before reading the code, so the eyes were not fully fresh
+- **2026-12-27 14:24 · Sascha** — bughunt: done at 6fd557033 - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt since 9cefe18e0; concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/inbox/box.go core/inbox/control.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/rows.go core/refsync/refsync.go core/release/notes/MXTWXJ.md core/remote/listener.go core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/remoteworker_test.go core/role/worker_test.go core/shipped/shipped.sha256 core/worker/worker.go docs/COMMANDS.md docs/adr/0081-sync-workers-on-another-computer-over-signed-commands.md internal/cli/workers.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go
+- **2026-12-27 14:25 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:25 · Sascha** — waiting: review by a fresh agent since 14:25
+- **2026-12-27 14:36 · Sascha** — review: done at 6fd557033
+- **2026-12-27 14:36 · Sascha** — review: fix-now: (1) core/remote/listener.go Open, listener moved to another clone: a Begun job must be told as cut off in the middle, look in the old clone before sending again; test. (2) core/remote/remote.go Read, denied: the refusal says 'send it again', but the command is still carried out when the computer is allowed within the hour and no listener took it; say so in the line; test
+- **2026-12-27 14:36 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:37 · Sascha** — stop-after-fix set by the worker: two fix-now notes, under 50 lines, no lock and no parser
+- **2026-12-27 14:38 · Sascha** — stop-after-fix cleared again: with its tests the fix is over 50 lines, so this round is a full one
+- **2026-12-27 14:38 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:38 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:38 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:38 · Sascha** — waiting: bug hunt of the delta (background agent) since 14:38

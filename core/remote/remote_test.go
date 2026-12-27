@@ -311,7 +311,7 @@ func TestOnlyAllowedComputersOfTheSamePersonAreHeard(t *testing.T) {
 		if got := r.told(Refused); !strings.Contains(got[0].Text, "jaira worker allow") {
 			t.Errorf("told %q", got[0].Text)
 		}
-		if got := r.refusals(); len(got) != 1 || !strings.Contains(got[0], "refused") {
+		if got := r.refusals(); len(got) != 1 || !strings.Contains(got[0], "was not carried out") {
 			t.Errorf("on the server: %q", got)
 		}
 		// Allowed now, what was refused stays refused.
@@ -851,6 +851,57 @@ func TestTheListenerMovesToAnotherClone(t *testing.T) {
 	}
 	r.told(Interrupted, Interrupted)
 	r.ran("start " + one)
+}
+
+// Cut off in the old clone, a command may have done something there.
+func TestACommandCutOffBeforeTheMove(t *testing.T) {
+	r := newRig(t)
+	r.send(r.laptop, start(one))
+	must(t, r.server.Repo.Fetch())
+	ctx, cancel := context.WithCancel(context.Background())
+	r.host.cut, r.host.fail = cancel, errors.New("signal: killed")
+	if err := r.l.Tick(ctx); !errors.Is(err, context.Canceled) {
+		t.Errorf("tick: %v", err)
+	}
+	r.host.cut, r.host.fail = nil, nil
+	r.server = r.computer("second", "ada", r.server.Box.Home)
+	know(t, r.server, r.laptop)
+	_, err := r.server.Allow(self(t, r.laptop), true)
+	must(t, err)
+	r.l.Node = r.server
+	must(t, r.l.Open())
+	r.tick()
+	if got := r.told(Interrupted); !strings.Contains(got[0].Text, "old clone there first") || strings.Contains(got[0].Text, "again") {
+		t.Errorf("told %q", got[0].Text)
+	}
+	r.ran("start " + one)
+}
+
+// Seen before anybody listened, a command still counts once its computer is allowed in
+// time, and the inbox says so.
+func TestAllowedBeforeAnybodyListened(t *testing.T) {
+	for name, c := range map[string]struct {
+		later time.Duration
+		want  Kind
+	}{"in time": {time.Minute, Started}, "too late": {2 * time.Hour, Refused}} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t)
+			_, err := r.server.Allow(self(t, r.laptop), false)
+			must(t, err)
+			r.send(r.laptop, start(one))
+			must(t, r.server.Repo.Fetch())
+			in, err := r.server.Read()
+			must(t, err)
+			if len(in.Entries) != 1 || !strings.Contains(in.Entries[0].Text, "within an hour of its sending") {
+				t.Errorf("entries %+v", in.Entries)
+			}
+			_, err = r.server.Allow(self(t, r.laptop), true)
+			must(t, err)
+			r.now = r.now.Add(c.later)
+			r.tick()
+			r.told(c.want)
+		})
+	}
 }
 
 // Taking the permission back says nothing about what was carried out before.

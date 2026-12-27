@@ -147,7 +147,11 @@ func (l *Listener) Open() error {
 			if _, err := l.take(j); err != nil {
 				return err
 			}
-			l.reply(j, Interrupted, "jaira worker listen runs in another clone on that computer now. Send '"+string(j.Cmd.Op)+"' again if it is still wanted")
+			text := "it waited, and jaira worker listen runs in another clone on that computer now. Send '" + string(j.Cmd.Op) + "' again if it is still wanted"
+			if j.Begun {
+				text = "jaira worker listen ended while it carried out '" + string(j.Cmd.Op) + "', and runs in another clone on that computer now. Look in the old clone there first ('jaira worker'): a worker may run in it"
+			}
+			l.reply(j, Interrupted, text)
 		}
 		for _, id := range slices.Sorted(maps.Keys(l.st.Tracks)) {
 			l.tell(l.st.Tracks[id].To, Event{Kind: Interrupted, Ticket: id, Text: "jaira worker listen runs in another clone on that computer now, so there is no more news of its worker, which stays in the old one"})

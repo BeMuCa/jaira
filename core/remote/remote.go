@@ -436,9 +436,11 @@ func (n *Node) Read() (*Inbound, error) {
 				}
 			}
 			if !p.Allowed {
-				g.Bad = "that computer is not allowed to start workers here. A person allows it on this computer, at a terminal: jaira worker allow " + p.Fingerprint + ". Then send it again"
+				allow := "that computer is not allowed to start workers here. A person allows it on this computer, at a terminal: jaira worker allow " + p.Fingerprint
+				g.Bad = allow + ". Then send it again"
 				if _, had := seen[g.ID]; !had { // else it was carried out while it was allowed, or reported
-					in.refuse("denied:"+g.ID, "a command from "+p.Called()+" was refused: "+g.Bad, n.now())
+					in.refuse("denied:"+g.ID, "a command from "+p.Called()+" was not carried out: "+allow+
+						". If no 'jaira worker listen' has refused it by then, it is still carried out when that happens within an hour of its sending; otherwise send it again", n.now())
 				}
 			}
 			in.Commands = append(in.Commands, g)
