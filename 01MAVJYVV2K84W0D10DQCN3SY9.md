@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T22:51:26Z
+updated-at: 2026-12-27T22:51:28Z
 updated-by: Berk
 ---
 
@@ -46,4 +46,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-27 22:51 · Berk** — Berk 2026-12-27: Abschnitte dynamisch nach der neuesten Meldung sortieren, wenn es nicht zu viel Umbau ist; sonst feste Reihenfolge wie im DoD-Punkt. Rejected bleibt ein eigener Abschnitt.
