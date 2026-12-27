@@ -289,6 +289,24 @@ func TestUnknownTokensSurviveEveryRewrite(t *testing.T) {
 	}
 }
 
+// The keys go where the names go, or the person's messages would no longer open.
+func TestJoiningTakesTheKeysAlong(t *testing.T) {
+	l := Parse([]byte("Bernd: laptop, id=mine, jaira-key-B\nBerk: b, id=pc, jaira-key-A\nwb: seen=1, jaira-key-C\nbox: id=x, jaira-key-D\n"))
+	if _, err := l.Claim(Me{ID: "mine", Git: "laptop"}, "Berk", Join); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Alias("Berk", "wb"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Alias("Berk", "box"); !errors.Is(err, ErrTaken) {
+		t.Errorf("a line somebody's id is on was joined: %v", err)
+	}
+	want := header + "Berk: b, Bernd, laptop, wb, id=pc, id=mine, seen=1, jaira-key-A, jaira-key-B, jaira-key-C\nbox: id=x, jaira-key-D\n"
+	if got := string(Parse(l.Bytes()).Bytes()); got != want {
+		t.Errorf("the list is\n%s", got)
+	}
+}
+
 // Joining takes along the names a person had here, or their old tickets would
 // be nobody's. An entry another computer stands on too stays, and so does one
 // that only git's name found: "vscode" is everybody's in a container.
@@ -304,7 +322,7 @@ func TestJoiningTakesTheOldEntryAlong(t *testing.T) {
 		if _, err := l.Claim(Me{ID: "mine", Git: "laptop"}, "Berk", Join); err != nil {
 			t.Fatal(err)
 		}
-		if got := string(l.Bytes()); !strings.HasSuffix(got, "this file.\n"+c.want) {
+		if got := string(l.Bytes()); got != header+c.want {
 			t.Errorf("%s became\n%s", c.file, got)
 		}
 	}

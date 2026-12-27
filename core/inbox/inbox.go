@@ -38,6 +38,15 @@ const (
 	Taken    Kind = "taken"
 	Message  Kind = "message"
 
+	// Recorded about messages that cannot be shown as one. Their text is
+	// jaira's own.
+	Forged   Kind = "forged_message"
+	Unopened Kind = "unopened_message"
+	Plain    Kind = "plain_message"
+	NewKey   Kind = "new_key"
+	// FirstKey is about a key that counts unasked: this clone knew none of theirs.
+	FirstKey Kind = "first_key"
+
 	// Derived from board state.
 	Question      Kind = "question"
 	RejectRequest Kind = "reject_request"
@@ -68,6 +77,16 @@ func Label(k Kind) string {
 		return "taken over"
 	case Message:
 		return "message"
+	case Forged:
+		return "forged or changed message"
+	case Unopened:
+		return "message that cannot be opened"
+	case Plain:
+		return "message without encryption or signature"
+	case NewKey:
+		return "new key, not confirmed"
+	case FirstKey:
+		return "first key of a person"
 	case Question:
 		return "question for you"
 	case RejectRequest:
@@ -107,7 +126,7 @@ func Label(k Kind) string {
 // or a pull request that waits on them. The rest is for their information.
 func YourMove(k Kind) bool {
 	switch k {
-	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Message,
+	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Message, Forged, Plain, NewKey, FirstKey,
 		PRReady, PRComment, PRAssigned, PRReview:
 		return true
 	}
@@ -126,7 +145,9 @@ var sections = []struct {
 	{"REJECTED", []Kind{Rejected}},
 	{"PULL REQUESTS", []Kind{PRReady, PRComment, PRAssigned, PRReview}},
 	{"CHAT MESSAGES", []Kind{Message}},
+	{"KEYS AND UNPROVEN MESSAGES", []Kind{Forged, Plain, NewKey, FirstKey}},
 	{"TAKEN OVER", []Kind{Taken}},
+	{"MESSAGES NOT OPENED", []Kind{Unopened}},
 	{"PULL REQUESTS CLOSED", []Kind{PRMerged, PRClosed}},
 	{"MILESTONES AND EPICS", []Kind{NewMilestone, NewEpic, Roadmap, MilestoneDone}},
 }
@@ -154,11 +175,11 @@ func Marker(k Kind) string {
 		return "<"
 	case Assigned:
 		return ">"
-	case Rejected:
+	case Rejected, Forged, Plain, NewKey, FirstKey:
 		return "!"
 	case Taken:
 		return "~"
-	case Message:
+	case Message, Unopened:
 		return "@"
 	case PRReady, PRComment, PRMerged, PRClosed, PRAssigned, PRReview:
 		return "#"
@@ -182,6 +203,12 @@ type Entry struct {
 	Branch string    `json:"branch,omitempty"`
 	Commit string    `json:"commit,omitempty"`
 	Text   string    `json:"text,omitempty"`
+
+	// Of a message: what it wants, the ticket or branch it is about, and the
+	// language of its text.
+	Ask   Ask    `json:"message_kind,omitempty"`
+	About string `json:"about,omitempty"`
+	Lang  string `json:"lang,omitempty"`
 }
 
 // State is the whole inbox file: what waits, the keys already acked, the keys
@@ -363,7 +390,11 @@ func AckTicketAssignments(dir, id string) error {
 	})
 }
 
-// ackWhere moves the entries that match into the acked map.
+// drop takes every entry that matches out of the inbox without acknowledging it.
+func drop(dir string, match func(Entry) bool) error {
+	return update(dir, func(st *State, _ time.Time) { st.Entries = slices.DeleteFunc(st.Entries, match) })
+}
+
 func ackWhere(st *State, now time.Time, match func(Entry) bool) {
 	kept := []Entry{}
 	for _, e := range st.Entries {
@@ -393,7 +424,8 @@ func pruneRead(st *State) {
 // update takes the lock, applies fn to the stored state, prunes old acks and
 // read keys and writes the file back atomically.
 func update(dir string, fn func(st *State, now time.Time)) error {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	// The entries carry the text of messages.
+	if err := keepOutOfGit(dir, 0o755); err != nil {
 		return err
 	}
 	unlock, err := ticket.LockFile(filepath.Join(dir, "inbox.lock"))
@@ -423,7 +455,8 @@ func update(dir string, fn func(st *State, now time.Time)) error {
 	if err != nil {
 		return err
 	}
-	return ticket.WriteAtomic(filepath.Join(dir, FileName), append(raw, '\n'))
+	// It holds the text of messages.
+	return ticket.WriteAtomicPrivate(filepath.Join(dir, FileName), append(raw, '\n'))
 }
 
 // ansi matches the escape sequences a terminal would act on: CSI, OSC and a

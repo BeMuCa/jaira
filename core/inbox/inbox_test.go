@@ -30,6 +30,7 @@ func keysOf(t *testing.T, dir string) []string {
 }
 
 func TestRecordThenLoadKeepsTheEntry(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if _, err := Record(dir, entry("assigned:AAAAAA:1", "AAAAAA")); err != nil {
 		t.Fatal(err)
@@ -40,6 +41,7 @@ func TestRecordThenLoadKeepsTheEntry(t *testing.T) {
 }
 
 func TestLoadOfAMissingInboxIsEmpty(t *testing.T) {
+	t.Parallel()
 	if got := keysOf(t, filepath.Join(t.TempDir(), "never")); len(got) != 0 {
 		t.Errorf("keys %v in an inbox never written, want none", got)
 	}
@@ -47,6 +49,7 @@ func TestLoadOfAMissingInboxIsEmpty(t *testing.T) {
 
 // The same key recorded twice (two fetches see the same change) is one entry.
 func TestRecordDoesNotDuplicateAKey(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	for i := 0; i < 2; i++ {
 		if _, err := Record(dir, entry("assigned:AAAAAA:1", "AAAAAA")); err != nil {
@@ -61,6 +64,7 @@ func TestRecordDoesNotDuplicateAKey(t *testing.T) {
 // An acked entry must not come back when another worktree fetches the same
 // ref again with an older seen-state.
 func TestAnAckedKeyDoesNotComeBack(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if _, err := Record(dir, entry("assigned:AAAAAA:1", "AAAAAA")); err != nil {
 		t.Fatal(err)
@@ -77,6 +81,7 @@ func TestAnAckedKeyDoesNotComeBack(t *testing.T) {
 }
 
 func TestAckTicketAcksOnlyThatTicket(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if _, err := Record(dir, entry("a", "AAAAAA"), entry("b", "BBBBBB")); err != nil {
 		t.Fatal(err)
@@ -90,6 +95,7 @@ func TestAckTicketAcksOnlyThatTicket(t *testing.T) {
 }
 
 func TestAckOfAllKeysEmptiesTheInbox(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if _, err := Record(dir, entry("a", "AAAAAA"), entry("b", "BBBBBB")); err != nil {
 		t.Fatal(err)
@@ -105,6 +111,7 @@ func TestAckOfAllKeysEmptiesTheInbox(t *testing.T) {
 // Two processes recording at once must not lose each other's entries: each
 // Record is a read-modify-write under the lock.
 func TestConcurrentRecordLosesNothing(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	const writers, each = 3, 5
 	var wg sync.WaitGroup
@@ -134,6 +141,7 @@ func TestConcurrentRecordLosesNothing(t *testing.T) {
 // An ack older than thirty days no longer needs to block a re-record, so the
 // acked list is pruned on the next write.
 func TestAckedKeysOlderThanThirtyDaysArePruned(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	old := time.Now().Add(-31 * 24 * time.Hour)
 	raw, _ := json.Marshal(State{Acked: map[string]time.Time{"stale": old, "fresh": time.Now()}})
@@ -180,6 +188,7 @@ func TestCleanStripsControlsAndANSI(t *testing.T) {
 // with nothing new still writes the file: its Seen is the baseline the next
 // worktree reads, and a ref the fetch no longer listed leaves it.
 func TestRecordFetchWritesEntriesAndSeenTogether(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	added, err := RecordFetch(dir, map[string]string{"AAAAAA": "sha1"}, entry("a", "AAAAAA"))
 	if err != nil {
@@ -211,6 +220,7 @@ func TestRecordFetchWritesEntriesAndSeenTogether(t *testing.T) {
 
 // An inbox that holds only acks has not been fetched, and NoteSeen keeps it so.
 func TestNoteSeenOnAnAckOnlyInboxKeepsSeenNil(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := Ack(dir, "some-key"); err != nil {
 		t.Fatal(err)
@@ -230,6 +240,7 @@ func TestNoteSeenOnAnAckOnlyInboxKeepsSeenNil(t *testing.T) {
 // A garbage inbox.json is moved to inbox.json.corrupt, replacing an older one,
 // and Load reads it as an empty inbox instead of failing.
 func TestALoadOfAnUnreadableInboxMovesItAsideAndReplacesAnOlderOne(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, FileName)
 	if err := os.WriteFile(path+".corrupt", []byte("older"), 0o644); err != nil {
@@ -257,6 +268,7 @@ func TestALoadOfAnUnreadableInboxMovesItAsideAndReplacesAnOlderOne(t *testing.T)
 // Opening a ticket acks its assignments and takeovers, but a message about the
 // ticket waits until it is acked in the inbox list.
 func TestAckTicketAssignmentsLeavesMessagesAboutTheTicket(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	msg := Entry{Key: "msg:about-a", Kind: Message, ID: "AAAAAA", From: "alex", At: time.Now(), Text: "look"}
 	if _, err := Record(dir, entry("assigned:a", "AAAAAA"), msg); err != nil {
@@ -273,6 +285,7 @@ func TestAckTicketAssignmentsLeavesMessagesAboutTheTicket(t *testing.T) {
 // Only assignments and takeovers are acked: a give-back, a comment on a pull
 // request and a message about the ticket all stay until they are read.
 func TestAckTicketAssignmentsAcksOnlyAssignedAndTaken(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	about := func(key string, kind Kind) Entry {
 		return Entry{Key: key, Kind: kind, ID: "AAAAAA", From: "alex", At: time.Now()}
@@ -305,6 +318,7 @@ func TestAckTicketAssignmentsAcksOnlyAssignedAndTaken(t *testing.T) {
 // A derived kind's acked key stays for good: it is what keeps a still-true
 // question or pull-request-ready hidden, so pruneAfter must not drop it.
 func TestAckedDerivedKeysAreNotPruned(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	old := time.Now().Add(-31 * 24 * time.Hour)
 	raw, _ := json.Marshal(State{Acked: map[string]time.Time{"pr_ready:AAAAAA": old}})
@@ -340,6 +354,7 @@ func TestEveryKindHasAMarkerAndABlock(t *testing.T) {
 // Two processes at once, a fetch recording and a board marking: neither loses
 // what the other wrote.
 func TestMarkReadBesideARecordLosesNothing(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	const n = 20
 	var first []Entry
@@ -379,6 +394,7 @@ func TestMarkReadBesideARecordLosesNothing(t *testing.T) {
 // its mark stays, however old, until it is acked or found gone (ForgetRead); one
 // set again since is left.
 func TestReadMarksGoWithTheirEntry(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	old := time.Now().Add(-10 * pruneAfter)
 	a, b := entry("a", "AAAAAA"), entry("b", "BBBBBB")

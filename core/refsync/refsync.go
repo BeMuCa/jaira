@@ -36,6 +36,7 @@ import (
 	"github.com/BeMuCa/jaira/core/merge"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/outbox"
+	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -101,6 +102,10 @@ type Syncer struct {
 	// last fetch, not any: the board fetches on a timer, and one good fetch an
 	// hour ago says nothing about the milestones made since.
 	fetched atomic.Bool
+
+	// keyRefused stops PublishKey after a refusal that another try will not
+	// change.
+	keyRefused atomic.Bool
 
 	// extraMu guards extraCache: the decoded ticket of each ref-only ticket,
 	// with the commit hash it was decoded from. A hash is a content address, so
@@ -1536,88 +1541,33 @@ func (y *Syncer) refEntry(kind inbox.Kind, name, sha, batch string) (inbox.Entry
 	}, true
 }
 
-// inboxSeen is the refs-seen key of the inbox ref of one sender to one
-// recipient. Ticket ids are the other keys, and no id has the prefix.
-func inboxSeen(to, from string) string { return "inbox:" + to + "/" + from }
+// Mail is this user's messages in this clone, or nil when the clone has no store
+// or the machine no home directory: a secret key has no place then.
+func (y *Syncer) Mail() *inbox.Box {
+	if y == nil || y.Repo == nil || y.Store == nil {
+		return nil
+	}
+	home, ok := y.Store.UserDir()
+	if !ok {
+		return nil
+	}
+	return &inbox.Box{Repo: y.Repo, Home: home, Dir: y.Store.RepoStateDir(), Me: y.Me}
+}
 
-// messageEntries reads the inbox ref of each sender to each of my names and
-// returns the messages that arrived since this clone last fetched it. A line
-// already in the inbox at the commit the clone last saw is not returned, so a
-// message whose acked key has been pruned does not come back. It also returns
-// the commit each inbox is at now, for the seen-state. An inbox nobody has
-// written to is empty, not an error.
-func (y *Syncer) messageEntries(known seen) ([]inbox.Entry, seen, error) {
-	var out []inbox.Entry
-	tips := seen{}
-	// Every inbox ref in one for-each-ref, not one per name I am known by.
-	pairs, err := y.Repo.ListInboxPairs()
-	if err != nil {
-		return nil, nil, err
+// PublishKey puts this computer's message key on the people list when it is not
+// there, and reports whether it did. It is done unasked, so it never fails
+// loudly: offline it is tried again with the next fetch, and after a refusal, a
+// missing right to push for one, not again in this process.
+func (y *Syncer) PublishKey() bool {
+	mail := y.Mail()
+	if mail == nil || y.keyRefused.Load() {
+		return false
 	}
-	sendersTo := map[string][]string{}
-	for _, p := range pairs {
-		if to, from, ok := strings.Cut(p, "/"); ok && from != "" {
-			sendersTo[to] = append(sendersTo[to], from)
-		}
+	wrote, err := mail.PublishKey()
+	if err != nil && !errors.Is(err, gitref.ErrOffline) && !errors.Is(err, gitref.ErrNoRepo) && !errors.Is(err, people.ErrBusy) {
+		y.keyRefused.Store(true)
 	}
-	done := map[string]bool{}
-	for _, name := range y.Me {
-		to := inbox.Slug(name)
-		if to == "" || done[to] {
-			continue
-		}
-		done[to] = true
-		for _, from := range sendersTo[to] {
-			key := inboxSeen(to, from)
-			content, sha, err := y.Repo.ReadInbox(to, from)
-			if errors.Is(err, gitref.ErrNoRef) {
-				continue
-			}
-			if err != nil {
-				// The ref exists but cannot be read (no messages file, or a tip that
-				// is not a commit). One such ref must not fail every fetch of this
-				// person, so it is shown once, keyed by its tip, and the others go on.
-				// Its tip is kept as the clone last saw it, as an unreadable ticket
-				// ref is.
-				tip := y.Repo.Rev(gitref.InboxRefName(to, from))
-				if tip == "" {
-					tip = fmt.Sprintf("%x", sha256.Sum256([]byte(err.Error())))[:12]
-				}
-				if p, ok := known[key]; ok {
-					tips[key] = p
-				}
-				out = append(out, inbox.Entry{Key: "unreadable-ref:" + to + "/" + from + ":" + tip, Kind: inbox.Message, From: from, Text: "unreadable inbox ref (no messages file)"})
-				continue
-			}
-			tips[key] = sha
-			prev := known[key]
-			if prev == sha {
-				continue
-			}
-			// A first sight has no previous commit, so every line is new: they are
-			// addressed to this user. Lines are keyed by their content, so a line
-			// that was at prev is the same line now.
-			had := map[string]bool{}
-			if prev != "" {
-				if old, err := y.Repo.ReadInboxAt(to, from, prev); err == nil {
-					for _, m := range inbox.Parse(old) {
-						had[m.Key] = true
-					}
-				}
-			}
-			for _, m := range inbox.Parse(content) {
-				if had[m.Key] {
-					continue
-				}
-				if m.Unreadable {
-					out = append(out, inbox.Entry{Key: m.Key, Kind: inbox.Message, From: y.name(from), Text: "unreadable message (not valid JSON)"})
-					continue
-				}
-				out = append(out, inbox.Entry{Key: m.Key, Kind: inbox.Message, ID: m.Ticket, From: m.From, At: m.At, Text: m.Text})
-			}
-		}
-	}
-	return out, tips, nil
+	return wrote
 }
 
 // decodeTicket reads a ticket file that a ref carries.
@@ -1751,13 +1701,18 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 			next[id] = sha
 		}
 	}
-	msgs, tips, err := y.messageEntries(known)
-	if err != nil {
-		return nil, err
-	}
-	entries = append(entries, msgs...)
-	for k, v := range tips {
-		next[k] = v
+	mail := y.Mail()
+	var msgs *inbox.Received
+	if mail != nil && len(y.Me) > 0 {
+		// A damaged key file or list of known keys is about messages only: it is
+		// said in the inbox, and the tickets still arrive.
+		if msgs, err = mail.Receive(); err != nil {
+			msgs = nil
+			sum := sha256.Sum256([]byte(err.Error()))
+			entries = append(entries, inbox.Entry{Key: fmt.Sprintf("mail:unreadable:%x", sum[:6]), Kind: inbox.Unopened, At: time.Now().UTC(), Text: "messages cannot be read here: " + err.Error()})
+		} else {
+			entries = append(entries, msgs.Entries...)
+		}
 	}
 	refs, refTips := y.refEntries(inboxSeen, batch)
 	entries = append(entries, refs...)
@@ -1778,6 +1733,15 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 		}
 		// The poll record follows its entries: saved only once they are recorded.
 		commitPR()
+		if msgs != nil {
+			if err := mail.Settle(msgs); err != nil {
+				return nil, err
+			}
+			// Housekeeping on the remote: without the right to push, or with
+			// the remote gone, the fetch is still a good one, and the next one
+			// tries again.
+			_ = mail.Sweep(msgs)
+		}
 		for _, e := range added {
 			if e.Kind == inbox.Assigned {
 				newly[e.ID] = true

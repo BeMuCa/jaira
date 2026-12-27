@@ -50,8 +50,17 @@ type chatRef struct {
 	label       string
 }
 
+// chatKey is a chat: the board it is on and the slug of the other person.
+type chatKey struct{ board, slug string }
+
 // chatSentMsg is the end of a send from the Chat tab.
-type chatSentMsg struct{ err error }
+type chatSentMsg struct {
+	chat chatKey // where it was written
+	to   string
+	text string
+	sent inbox.Sent
+	err  error
+}
 
 // chatAuthorsMsg is who committed lately to the repository of the board at root.
 type chatAuthorsMsg struct {
@@ -252,7 +261,7 @@ func (m *Model) openComms() tea.Cmd {
 	m.returnTo = m.mode
 	m.mode = modeComms
 	m.commsTab = commsNotification
-	m.chatFocus, m.chatInput, m.chatStatus, m.chatRefs = chatPeople, "", "", nil
+	m.chatFocus, m.chatStatus, m.chatRefs = chatPeople, "", nil
 	m.commsIdx, m.commsGone = 0, ""
 	m.loadChat()
 	m.readShown()
@@ -350,6 +359,44 @@ func (m *Model) showCommsTab(tab commsTab) {
 	}
 }
 
+// chatInput is what is being written to the person the chat is with.
+func (m *Model) chatInput() string { return m.chatDrafts[m.chatKey()] }
+
+func (m *Model) setChatInput(text string) { m.setDraft(m.chatKey(), text) }
+
+// chatKey is the chat the cursor is on.
+func (m *Model) chatKey() chatKey { return chatKey{m.store.Root, m.chatPartner()} }
+
+func (m *Model) setDraft(k chatKey, text string) {
+	if m.chatDrafts == nil {
+		m.chatDrafts = map[chatKey]string{}
+	}
+	m.chatDrafts[k] = text
+}
+
+// keyToday is the key the chat k has now: the person may have been renamed since.
+// Of another board than the open one nothing is known.
+func (m *Model) keyToday(k chatKey) chatKey {
+	if p := inbox.BySlug(boardPeople.Load(), k.slug); p != nil && k.board == m.store.Root {
+		k.slug = inbox.Slug(p.Name)
+	}
+	return k
+}
+
+// moveDrafts puts the chats with people renamed meanwhile, and the drafts to them,
+// under their new names.
+func (m *Model) moveDrafts() {
+	for i, slug := range m.chatPartners {
+		m.chatPartners[i] = m.keyToday(chatKey{m.store.Root, slug}).slug
+	}
+	for k, text := range m.chatDrafts {
+		if now := m.keyToday(k); now != k {
+			delete(m.chatDrafts, k)
+			m.setDraft(now, strings.TrimSpace(text+" "+m.chatDrafts[now]))
+		}
+	}
+}
+
 // keyChatTyping is a key while writing a message: enter sends, esc stops
 // writing and keeps what was written, and the rest is text.
 func (m *Model) keyChatTyping(k tea.KeyPressMsg, s string) tea.Cmd {
@@ -359,8 +406,8 @@ func (m *Model) keyChatTyping(k tea.KeyPressMsg, s string) tea.Cmd {
 	case "enter":
 		return m.sendChat()
 	case "backspace":
-		if r := []rune(m.chatInput); len(r) > 0 {
-			m.chatInput = string(r[:len(r)-1])
+		if r := []rune(m.chatInput()); len(r) > 0 {
+			m.setChatInput(string(r[:len(r)-1]))
 		}
 	default:
 		m.insertText(k.Text)
@@ -372,40 +419,67 @@ func (m *Model) keyChatTyping(k tea.KeyPressMsg, s string) tea.Cmd {
 }
 
 // sendChat sends what was written to the person the chat is with, the way jaira
-// msg does: inbox.Send, from the reader's people-list name. Nothing is sent
+// msg does: inbox.Box.Send, which encrypts and signs it. Its kind and language
+// are read off the text, and it is about what is checked out. Nothing is sent
 // while the text is empty or a send is still on its way. The send needs the
 // remote, so it runs off the key and reports back with chatSentMsg.
 func (m *Model) sendChat() tea.Cmd {
-	text := strings.TrimSpace(m.chatInput)
+	text := strings.TrimSpace(m.chatInput())
+	box := m.refSync.Mail()
 	switch {
 	case m.chatSending:
 		return nil
 	case text == "":
 		m.chatStatus = "type a message first: an empty one is not sent"
 		return nil
-	case m.refSync == nil || m.refSync.Repo == nil || m.chatIdx >= len(m.chatPartners):
+	case box == nil || m.chatIdx >= len(m.chatPartners):
 		m.chatStatus = "not sent: messages travel on a git ref, and this board has no repository"
 		return nil
+	case inbox.BySlug(boardPeople.Load(), m.chatPartner()) == nil && boardPeople.Load().Find(m.chatName(m.chatPartner())) != nil:
+		m.chatStatus = "not sent: the people list has two people whose names lead to this chat; see jaira people"
+		return nil
 	}
-	repo, to := m.refSync.Repo, m.chatPartners[m.chatIdx]
-	from := boardPeople.Load().Canonical(m.me)
-	mail := inbox.Mail{At: time.Now().UTC(), From: from, Text: text}
+	mail := inbox.Mail{To: m.chatName(m.chatPartner()), Text: text, Ask: inbox.GuessAsk(text), Lang: inbox.GuessLang(text)}
+	store, chat := m.store, m.chatKey()
 	m.chatSending, m.chatStatus = true, "sending..."
+	m.setChatInput("")
 	return func() tea.Msg {
-		return chatSentMsg{err: inbox.Send(repo, to, inbox.Slug(from), mail)}
+		mail.About, mail.Ticket = gitrepo.WorkingOn(store)
+		sent, err := box.Send(mail)
+		return chatSentMsg{chat: chat, to: mail.To, text: text, sent: sent, err: err}
 	}
 }
 
-// chatSent is a send coming back. A message that arrived empties the line and
-// shows in the conversation; one that did not keeps the line, to send again.
+// chatSent is a send coming back. A message that arrived shows in the
+// conversation; the text of one that did not goes back into the line of the
+// person it was for, before whatever was typed to them meanwhile. Where that
+// line is not on the screen the message names the person.
 func (m *Model) chatSent(msg chatSentMsg) {
 	m.chatSending = false
-	if msg.err != nil {
+	switch {
+	case msg.err != nil:
+		m.moveDrafts()
+		chat := m.keyToday(msg.chat)
+		m.setDraft(chat, strings.TrimSpace(msg.text+" "+m.chatDrafts[chat]))
 		m.chatStatus = "not sent: " + inbox.Clean(msg.err.Error())
-		return
+		away := m.mode != modeComms || m.commsTab != commsChat
+		if away || chat != m.chatKey() {
+			m.chatStatus = "not sent to " + inbox.Clean(msg.to+": "+msg.err.Error()) + "; the text waits in the chat with them"
+		}
+		if away {
+			m.flash(m.chatStatus)
+		}
+	case len(msg.sent.Unconfirmed) > 0:
+		m.chatStatus = inbox.Clean(fmt.Sprintf("sent, but not to a new key of %s: confirm it with jaira people trust", msg.to))
+	default:
+		m.chatStatus = "sent"
 	}
-	m.chatInput, m.chatStatus = "", "sent"
-	m.loadChat()
+	if msg.sent.Published {
+		m.chatStatus += "; " + inbox.KeyPublished
+	}
+	if msg.err == nil {
+		m.loadChat()
+	}
 }
 
 // openMention is m on a message: what it points at with @ opens, or with more
@@ -558,29 +632,21 @@ func (m *Model) ackEntry(e inbox.Entry) bool {
 }
 
 // loadChat reads the people of the Chat tab and the conversation with the one
-// the cursor is on, with its newest message selected. It reads the refs this
-// clone has and fetches nothing.
+// the cursor is on, with its newest message selected. It reads this
+// computer's copy of the messages and fetches nothing.
 func (m *Model) loadChat() {
 	m.loadChatPeople()
 	m.loadConversation()
 }
 
-// refreshChat is loadChat for an open Chat tab no key was pressed in. The
-// conversation is read again when a message for it arrived, another name of the
-// person turned out to have messages, or the cursor is on somebody else; the
+// refreshChat is loadChat for an open Chat tab no key was pressed in: the
 // selected message stays selected, or the newest one when that was.
 func (m *Model) refreshChat() {
-	before := m.chatPartner()
-	inboxes := m.chatInboxes[before]
-	m.loadChatPeople()
-	if now := m.chatPartner(); now == before && slices.Equal(m.chatInboxes[now], inboxes) && m.unreadFrom(now) == 0 {
-		return
-	}
 	var selected inbox.ChatLine
 	if m.chatMsgIdx < len(m.chatLines)-1 {
 		selected = m.chatLines[m.chatMsgIdx]
 	}
-	m.loadConversation()
+	m.loadChat()
 	if i := slices.IndexFunc(m.chatLines, func(l inbox.ChatLine) bool { return sameMail(l.Mail, selected.Mail) }); i >= 0 {
 		m.chatMsgIdx = i
 	}
@@ -604,24 +670,31 @@ func (m *Model) chatPartner() string {
 // would read, or to whom a line is not addressed.
 func (m *Model) loadChatPeople() {
 	current := m.chatPartner()
-	if m.refSync == nil || m.refSync.Repo == nil {
+	box, listed := m.refSync.Mail(), boardPeople.Load()
+	if box == nil {
+		m.moveDrafts()
 		m.chatPartners, m.chatFocus = nil, chatPeople
+		return
+	}
+	chats, err := box.Chats(listed)
+	if err != nil {
+		m.warnings = append(m.warnings, "chat: "+err.Error())
 		return
 	}
 	var mine []string
 	for _, a := range identity.Aliases(m.store.Root) {
 		mine = append(mine, inbox.Slug(a))
 	}
-	inboxes, err := inbox.Partners(m.refSync.Repo, mine)
-	if err != nil {
-		m.warnings = append(m.warnings, "chat: "+err.Error())
-		return
-	}
-	names, listed := map[string]string{}, boardPeople.Load()
-	m.chatMine, m.chatInboxes, m.chatPerson = mine, map[string][]string{}, map[string]string{}
+	m.moveDrafts()
+	names := map[string]string{}
+	m.chatMail, m.chatPerson = chats, map[string]string{}
 	for _, p := range listed.Sorted() {
 		for _, n := range listed.Names(p.Name) {
-			m.chatPerson[inbox.Slug(n)] = inbox.Slug(listed.Canonical(n))
+			slug, partner := inbox.Slug(n), inbox.Slug(listed.Canonical(n))
+			if was, ok := m.chatPerson[slug]; ok && was != partner {
+				partner = slug // a name of two people with one slug is neither's
+			}
+			m.chatPerson[slug] = partner
 		}
 		names[inbox.Slug(p.Name)] = p.Name
 	}
@@ -632,9 +705,7 @@ func (m *Model) loadChatPeople() {
 			partners = append(partners, partner)
 		}
 	}
-	for _, slug := range inboxes {
-		partner := m.partnerOf(slug)
-		m.chatInboxes[partner] = append(m.chatInboxes[partner], slug)
+	for partner := range chats {
 		add(partner)
 	}
 	// A name the people list does not know under an email of the reader is the
@@ -653,10 +724,13 @@ func (m *Model) loadChatPeople() {
 	m.chatNames = names
 	sort.SliceStable(partners, func(i, j int) bool {
 		a, b := partners[i], partners[j]
-		if talkedA, talkedB := len(m.chatInboxes[a]) > 0, len(m.chatInboxes[b]) > 0; talkedA != talkedB {
+		if talkedA, talkedB := len(chats[a]) > 0, len(chats[b]) > 0; talkedA != talkedB {
 			return talkedA
 		}
-		return strings.ToLower(m.chatName(a)) < strings.ToLower(m.chatName(b))
+		if nameA, nameB := strings.ToLower(m.chatName(a)), strings.ToLower(m.chatName(b)); nameA != nameB {
+			return nameA < nameB
+		}
+		return a < b
 	})
 	m.chatPartners = partners
 	if i := slices.Index(partners, current); i >= 0 {
@@ -666,19 +740,10 @@ func (m *Model) loadChatPeople() {
 	}
 }
 
-// loadConversation reads the messages between the reader and the person the
+// loadConversation shows the messages between the reader and the person the
 // cursor is on, under all of their names, and selects the newest.
 func (m *Model) loadConversation() {
-	m.chatLines, m.chatMsgIdx = nil, 0
-	for _, slug := range m.chatInboxes[m.chatPartner()] {
-		lines, err := inbox.Chat(m.refSync.Repo, m.chatMine, slug)
-		if err != nil {
-			m.warnings = append(m.warnings, "chat: "+err.Error())
-			return
-		}
-		m.chatLines = append(m.chatLines, lines...)
-	}
-	sort.SliceStable(m.chatLines, func(i, j int) bool { return m.chatLines[i].At.Before(m.chatLines[j].At) })
+	m.chatLines = m.chatMail[m.chatPartner()]
 	m.chatMsgIdx = max(0, len(m.chatLines)-1)
 }
 
@@ -802,10 +867,12 @@ func (m *Model) renderNotifications(rows int) string {
 // title, a message's sender and text, or else the kind and the name it is about.
 func commsRowText(e inbox.Entry) string {
 	switch {
-	case e.ID != "":
-		return inbox.Clean(ticket.Handle(e.ID)) + "  " + inbox.Clean(e.Title)
 	case e.Kind == inbox.Message:
 		return inbox.Clean(boardPeople.Load().Canonical(e.From)) + "  " + inbox.Clean(e.Text)
+	case e.ID != "":
+		return inbox.Clean(ticket.Handle(e.ID)) + "  " + inbox.Clean(e.Title)
+	case inbox.AboutMessages(e.Kind):
+		return inbox.Clean(inbox.Label(e.Kind)) + "  " + inbox.Clean(boardPeople.Load().Canonical(e.From))
 	}
 	return strings.TrimSpace(inbox.Clean(inbox.Label(e.Kind)) + "  " + inbox.Clean(e.Title))
 }
@@ -845,6 +912,9 @@ func (m *Model) commsDetail(e inbox.Entry, width int) string {
 	} else {
 		field("name", e.Title)
 	}
+	field("kind", string(e.Ask))
+	field("about", e.About)
+	field("language", e.Lang)
 	field("from", boardPeople.Load().Canonical(e.From))
 	if !e.At.IsZero() {
 		field("at", e.At.Local().Format("2006-01-02 15:04"))
@@ -857,9 +927,13 @@ func (m *Model) commsDetail(e inbox.Entry, width int) string {
 	return b.String()
 }
 
-// chatName is the name a chat partner is shown by: the one the people list or
-// their tickets and commits give, else the slug without the hash inbox.Slug adds.
+// chatName is the name a chat partner is shown by: the one the people list has
+// now, else their tickets and commits, else the slug without the hash inbox.Slug
+// adds.
 func (m *Model) chatName(partner string) string {
+	if p := inbox.BySlug(boardPeople.Load(), partner); p != nil {
+		return p.Name
+	}
 	if name := m.chatNames[partner]; name != "" {
 		return name
 	}
@@ -891,9 +965,9 @@ func (m *Model) chatComposer() string {
 		status = "   " + m.chatStatus
 	}
 	room := max(4, w-min(lipgloss.Width(status), w/2))
-	line := "> " + inbox.Clean(m.chatInput) + "_"
+	line := "> " + inbox.Clean(m.chatInput()) + "_"
 	if over := lipgloss.Width(line) - room; over > 0 {
-		r := []rune(inbox.Clean(m.chatInput))
+		r := []rune(inbox.Clean(m.chatInput()))
 		line = "> …" + string(r[min(len(r), over+1):]) + "_"
 	}
 	line = truncate(line, room)
@@ -934,7 +1008,7 @@ func (m *Model) renderChat(rows int) string {
 	for i := start; i < end; i++ {
 		name := m.chatLabel(m.chatPartners[i])
 		switch {
-		case i != m.chatIdx && len(m.chatInboxes[m.chatPartners[i]]) == 0:
+		case i != m.chatIdx && len(m.chatMail[m.chatPartners[i]]) == 0:
 			people = append(people, styMeta.Render("  "+name))
 		case i != m.chatIdx:
 			people = append(people, "  "+name)

@@ -1239,9 +1239,10 @@ jaira resolve <id>         settle the fields a merge could not resolve
 jaira projects             boards you have opened
 jaira projects add <path>  register a board (--scan searches two levels down)
 jaira whoami               the identity jaira acts as, and the state of this board; --set <name> chooses your name on this computer
-jaira people               who is who: each person's jaira name and the names that mean them (alias, rename)
+jaira people               who is who: each person's jaira name and the names that mean them (alias, rename), and their message keys (trust)
 jaira inbox                what was handed to you (tickets assigned or taken over, messages) and what the board asks of you; the board's i key shows it as Comms; --ack <key|id> or --all clears it
-jaira msg <person|id> <text>  a message into a person's inbox, or to the assignee of a ticket (needs the remote)
+jaira msg <person|id> <text>  an encrypted, signed message to a person, or to the assignee of a ticket (needs the remote)
+jaira messages [<word>...]  search this computer's copy of your messages; --with <person>, --rm <key>
 jaira handover <id> <person> [--message <text>]  hand a ticket and its branch to a person, with an optional note; the branch is pushed first, so a failed push changes nothing
 jaira take <id>               make yourself the assignee of a ticket, whoever holds it now; the previous holder sees it on their next fetch
 jaira share                publish the board (--undo to make it private)

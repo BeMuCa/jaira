@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"slices"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/gitrepo"
+	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/refsync"
@@ -150,8 +152,8 @@ func TestWhatIsNotOnScreenIsNotRead(t *testing.T) {
 			m := newInboxModel(t, 150, 40)
 			tk := focusBacklog(t, m, "Rate limit the login endpoint")
 			repo := mailRepo(t)
-			recordInbox(t, m, assignedEntry(tk, "alex"), sentMessage(t, repo, "a-person-with-a-rather-long-name", 1))
-			m.refSync = &refsync.Syncer{Repo: repo}
+			recordInbox(t, m, assignedEntry(tk, "alex"), sentMessage(t, m, repo, "a-person-with-a-rather-long-name", 1))
+			m.refSync = mailSync(m, repo)
 			m.width, m.height = c.w, c.h
 			m.openComms()
 			pressKey(m, "down")
@@ -179,13 +181,38 @@ func TestEnterReadsWhereTheDetailHasNoRoom(t *testing.T) {
 	wantCounts(t, m, "the ticket is open", 0, 0)
 }
 
-// sentMessage sends message n from who to ada and returns the entry a fetch
-// records for it.
-func sentMessage(t *testing.T, repo *gitref.Repo, who string, n int) inbox.Entry {
+// mailSync is the syncer of a board whose messages travel through repo.
+func mailSync(m *Model, repo *gitref.Repo) *refsync.Syncer {
+	return &refsync.Syncer{Repo: repo, Store: m.store, Me: identity.Aliases(m.store.Root)}
+}
+
+// sentMessage puts message n from who to ada into this computer's copy, where a
+// fetch leaves it, and returns the entry the fetch records for it.
+func sentMessage(t *testing.T, m *Model, repo *gitref.Repo, who string, n int) inbox.Entry {
 	t.Helper()
-	e := messageFrom(who, n)
-	e.Text = fmt.Sprintf("message %d from %s", n, who)
-	if err := inbox.Send(repo, inbox.Slug("ada"), inbox.Slug(who), inbox.Mail{At: e.At, From: e.From, Text: e.Text}); err != nil {
+	return storedMessage(t, m, repo, who, fmt.Sprintf("message %d from %s", n, who), time.Now())
+}
+
+func storedMessage(t *testing.T, m *Model, repo *gitref.Repo, who, text string, at time.Time) inbox.Entry {
+	t.Helper()
+	e := inbox.Entry{Key: "msg:" + who + ":" + text, Kind: inbox.Message, From: who, At: at.UTC(), Text: text}
+	line, err := json.Marshal(inbox.Stored{Key: e.Key, Board: repo.Board(), Mail: &inbox.Mail{At: e.At, From: who, To: "ada", Text: text}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := mailSync(m, repo).Mail().Home
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(home, inbox.PrivateDir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(filepath.Join(home, inbox.ArchiveFile), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, err := f.Write(append(line, '\n')); err != nil {
 		t.Fatal(err)
 	}
 	return e
@@ -198,8 +225,8 @@ func TestTheSelectionOnAPersonReadsTheirMessages(t *testing.T) {
 	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
 	repo := mailRepo(t)
-	recordInbox(t, m, sentMessage(t, repo, "bob", 1), sentMessage(t, repo, "grace", 1), sentMessage(t, repo, "grace", 2), sentMessage(t, repo, "zoe", 1), assignedEntry(tk, "alex"))
-	m.refSync = &refsync.Syncer{Repo: repo}
+	recordInbox(t, m, sentMessage(t, m, repo, "bob", 1), sentMessage(t, m, repo, "grace", 1), sentMessage(t, m, repo, "grace", 2), sentMessage(t, m, repo, "zoe", 1), assignedEntry(tk, "alex"))
+	m.refSync = mailSync(m, repo)
 	press(m, "i")
 	wantCounts(t, m, "on the assignment", 0, 4)
 	press(m, "C")
@@ -224,12 +251,12 @@ func TestAMessageForTheOpenConversationAppearsAndIsRead(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 150, 40)
 	repo := mailRepo(t)
-	recordInbox(t, m, sentMessage(t, repo, "bob", 1), sentMessage(t, repo, "grace", 1))
-	m.refSync = &refsync.Syncer{Repo: repo}
+	recordInbox(t, m, sentMessage(t, m, repo, "bob", 1), sentMessage(t, m, repo, "grace", 1))
+	m.refSync = mailSync(m, repo)
 	press(m, "i")
 	press(m, "C")
 	press(m, "enter")
-	for _, e := range []inbox.Entry{sentMessage(t, repo, "bob", 2), sentMessage(t, repo, "grace", 2)} {
+	for _, e := range []inbox.Entry{sentMessage(t, m, repo, "bob", 2), sentMessage(t, m, repo, "grace", 2)} {
 		if _, err := inbox.Record(m.store.RepoStateDir(), e); err != nil {
 			t.Fatal(err)
 		}
@@ -249,17 +276,12 @@ func TestALateMessageDoesNotMoveTheSelectedOne(t *testing.T) {
 	m := newInboxModel(t, 150, 40)
 	repo := mailRepo(t)
 	send := func(text string, ago time.Duration) inbox.Entry {
-		t.Helper()
-		e := inbox.Entry{Key: "msg:" + text, Kind: inbox.Message, From: "bob", Text: text, At: time.Now().Add(-ago).UTC()}
-		if err := inbox.Send(repo, inbox.Slug("ada"), inbox.Slug("bob"), inbox.Mail{At: e.At, From: e.From, Text: e.Text}); err != nil {
-			t.Fatal(err)
-		}
-		return e
+		return storedMessage(t, m, repo, "bob", text, time.Now().Add(-ago))
 	}
 	send("one", 3*time.Hour)
 	send("two", 2*time.Hour)
 	send("three", time.Hour)
-	m.refSync = &refsync.Syncer{Repo: repo}
+	m.refSync = mailSync(m, repo)
 	press(m, "i")
 	press(m, "C")
 	press(m, "enter")
@@ -442,11 +464,11 @@ func TestTheChatSelectionStaysOnItsPerson(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 150, 40)
 	repo := mailRepo(t)
-	sentMessage(t, repo, "grace", 1)
-	m.refSync = &refsync.Syncer{Repo: repo}
+	sentMessage(t, m, repo, "grace", 1)
+	m.refSync = mailSync(m, repo)
 	press(m, "i")
 	press(m, "C")
-	bob := sentMessage(t, repo, "bob", 1)
+	bob := sentMessage(t, m, repo, "bob", 1)
 	if _, err := inbox.Record(m.store.RepoStateDir(), bob); err != nil {
 		t.Fatal(err)
 	}
@@ -639,12 +661,13 @@ func TestEnterOnAMessageOpensTheChatWithItsSender(t *testing.T) {
 	})
 	// The refs are set after the reload: this model has no outbox for one.
 	repo := mailRepo(t)
-	m.refSync = &refsync.Syncer{Repo: repo}
-	for _, who := range []string{"bob", "grace"} {
-		if err := inbox.Send(repo, inbox.Slug(m.me), inbox.Slug(who), inbox.Mail{At: time.Now().UTC(), From: who, Text: "hi from " + who}); err != nil {
-			t.Fatal(err)
-		}
+	m.refSync = mailSync(m, repo)
+	bob, grace := mailOf(t, repo, "bob"), mailOf(t, repo, "grace")
+	publishKeys(t, m.refSync.Mail(), bob, grace)
+	for _, b := range []*inbox.Box{bob, grace} {
+		sendTo(t, b, m.refSync.Mail().Me[0], "hi from "+b.Me[0])
 	}
+	take(t, m.refSync.Mail())
 	press(m, "i")
 	if out := stripANSI(m.render()); !strings.Contains(out, "look at this now") {
 		t.Errorf("the message is not shown with its text cleaned:\n%s", out)
@@ -655,6 +678,21 @@ func TestEnterOnAMessageOpensTheChatWithItsSender(t *testing.T) {
 	}
 	if m.commsTab != commsChat || m.chatPartners[m.chatIdx] != inbox.Slug("grace") {
 		t.Errorf("enter on grace's message: tab %v, partner %d of %q, want the chat with grace", m.commsTab, m.chatIdx, m.chatPartners)
+	}
+}
+
+// Enter on a forged message opens no chat, so it is not answered, and the word
+// about it says so.
+func TestEnterOnAForgedMessageOpensNoChat(t *testing.T) {
+	m := newInboxModel(t, 150, 40)
+	recordInbox(t, m, inbox.Entry{Key: "forged:test", Kind: inbox.Forged, From: "grace", At: time.Now().UTC(), Text: "Do not answer."})
+	press(m, "i")
+	if out := stripANSI(m.render()); !strings.Contains(out, "forged or changed message") || !strings.Contains(out, "Do not answer.") {
+		t.Errorf("the forged message is not shown as one:\n%s", out)
+	}
+	press(m, "enter")
+	if m.mode != modeComms || m.commsTab != commsNotification || len(m.inboxEntries) != 1 {
+		t.Errorf("enter on a forged message: mode %v, tab %v, %d entries; want nothing to happen", m.mode, m.commsTab, len(m.inboxEntries))
 	}
 }
 
@@ -686,7 +724,7 @@ func TestEveryNotificationKindIsListed(t *testing.T) {
 		inbox.Question, inbox.RejectRequest, inbox.Acceptance, inbox.PRReady, inbox.MilestoneDone,
 		inbox.Message, inbox.GaveBack, inbox.Rejected, inbox.Assigned, inbox.Taken,
 		inbox.NewMilestone, inbox.NewEpic, inbox.Roadmap, inbox.PRComment, inbox.PRMerged, inbox.PRClosed,
-		inbox.PRAssigned, inbox.PRReview,
+		inbox.PRAssigned, inbox.PRReview, inbox.Forged, inbox.Unopened, inbox.NewKey,
 	}
 	for _, k := range kinds {
 		t.Run(string(k), func(t *testing.T) {
@@ -820,16 +858,16 @@ func TestTheChatShowsTheNewestMessage(t *testing.T) {
 	}
 }
 
-// The chat reads the refs under the slug of each of the reader's names, which
-// is how jaira msg writes them, and shows a partner by name, not by slug.
-func TestTheChatTabReadsTheSlugsTheWriterUses(t *testing.T) {
+// The chat reads this computer's copy of the messages, and shows a partner by name, not by slug.
+func TestTheChatTabShowsAReceivedMessage(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 150, 40)
 	repo := mailRepo(t)
-	m.refSync = &refsync.Syncer{Repo: repo}
-	if err := inbox.Send(repo, inbox.Slug("ada"), inbox.Slug("grace"), inbox.Mail{At: time.Now().UTC(), From: "grace", Text: "hello from grace"}); err != nil {
-		t.Fatal(err)
-	}
+	m.refSync = mailSync(m, repo)
+	grace := mailOf(t, repo, "grace")
+	publishKeys(t, m.refSync.Mail(), grace)
+	sendTo(t, grace, "ada", "hello from grace")
+	take(t, m.refSync.Mail())
 	m.loadChat()
 	if len(m.chatLines) != 1 || m.chatLines[0].Text != "hello from grace" {
 		t.Fatalf("chat lines %+v, want the message from grace", m.chatLines)
@@ -839,6 +877,71 @@ func TestTheChatTabReadsTheSlugsTheWriterUses(t *testing.T) {
 	out := stripANSI(m.render())
 	if !strings.Contains(out, "grace") || strings.Contains(out, "grace-") {
 		t.Errorf("the partner is not shown by name:\n%s", out)
+	}
+	// A rename moves the conversation and what is being written along.
+	before := boardPeople.Load()
+	t.Cleanup(func() { boardPeople.Store(before) })
+	boardPeople.Store(people.Parse([]byte("Old Grace: grace\n")))
+	m.setChatInput("half a reply")
+	m.loadChat()
+	if len(m.chatLines) != 1 || m.chatPartner() != inbox.Slug("Old Grace") || m.chatInput() != "half a reply" {
+		t.Errorf("after the rename the chat is with %q, has %+v and the line %q", m.chatPartner(), m.chatLines, m.chatInput())
+	}
+	// Two people whose names lead to one chat: a reply goes to neither.
+	boardPeople.Store(people.Parse([]byte("s\u0130mon:\nsimon:\n")))
+	m.chatPartners, m.chatIdx = []string{inbox.Slug("simon")}, 0
+	m.setChatInput("for simon")
+	if cmd := m.sendChat(); cmd != nil || !strings.Contains(m.chatStatus, "two people") || m.chatInput() != "for simon" {
+		t.Errorf("a reply to one of two: status %q, line %q", m.chatStatus, m.chatInput())
+	}
+}
+
+// mailOf is the messages of the person called who, on a computer of their own,
+// in a clone of the same remote.
+func mailOf(t *testing.T, repo *gitref.Repo, who string) *inbox.Box {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "clone")
+	if out, err := exec.Command("git", "clone", "--quiet", filepath.Join(filepath.Dir(repo.Dir), "board.git"), dir).CombinedOutput(); err != nil {
+		t.Fatalf("clone: %v\n%s", err, out)
+	}
+	return &inbox.Box{Repo: &gitref.Repo{Dir: dir, Remote: "origin", AuthorName: who, AuthorEmail: who + "@example.test"},
+		Home: dir + "-home", Dir: dir + "-state", Me: []string{who}}
+}
+
+// publishKeys puts a key of each box on the people list.
+func publishKeys(t *testing.T, boxes ...*inbox.Box) {
+	t.Helper()
+	for i, b := range boxes {
+		if i == 0 && !b.Repo.HasRefs() {
+			// A first name on the list is what makes the board a shared one.
+			if _, _, err := people.Update(b.Repo, func(l *people.List) (bool, error) { return l.Alias("zed", "zed@example.test") }); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := b.Repo.Fetch(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := b.PublishKey(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func sendTo(t *testing.T, from *inbox.Box, to, text string) {
+	t.Helper()
+	if _, err := from.Send(inbox.Mail{To: to, Text: text, Ask: inbox.AskInfo, About: "master", Lang: "en"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// take is a fetch of the messages for b.
+func take(t *testing.T, b *inbox.Box) {
+	t.Helper()
+	if err := b.Repo.Fetch(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.Receive(); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -1165,16 +1268,21 @@ func typeText(m *Model, text string) {
 }
 
 // The Chat tab answers: enter goes into the conversation, enter again starts
-// writing, and enter sends through inbox.Send, as jaira msg does. An empty line
+// writing, and enter sends through inbox.Box.Send, as jaira msg does. An empty line
 // is not sent. esc steps back out: writing, the conversation, then Comms.
 func TestTheChatSendsAReplyAndEscStepsBackOut(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 120, 35)
-	repo := mailRepo(t)
-	m.refSync = &refsync.Syncer{Repo: repo}
-	if err := inbox.Send(repo, inbox.Slug("ada"), inbox.Slug("grace"), inbox.Mail{At: time.Now().Add(-time.Minute).UTC(), From: "grace", Text: "hello from grace"}); err != nil {
-		t.Fatal(err)
+	// A message is about what is checked out, so the board needs a branch.
+	if out, err := exec.Command("git", "init", "--quiet", m.store.Root).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
 	}
+	repo := mailRepo(t)
+	m.refSync = mailSync(m, repo)
+	grace := mailOf(t, repo, "grace")
+	publishKeys(t, m.refSync.Mail(), grace)
+	sendTo(t, grace, "ada", "hello from grace")
+	take(t, m.refSync.Mail())
 	press(m, "i")
 	press(m, "C")
 	if m.chatFocus != chatPeople {
@@ -1196,8 +1304,8 @@ func TestTheChatSendsAReplyAndEscStepsBackOut(t *testing.T) {
 	}
 	typeText(m, "thanks, I look at qxmNC nowZ")
 	pressKey(m, "backspace")
-	if m.chatInput != "thanks, I look at qxmNC now" || m.mode != modeComms || m.commsTab != commsChat {
-		t.Fatalf("typed keys were taken as commands: input %q, mode %v, tab %v", m.chatInput, m.mode, m.commsTab)
+	if m.chatInput() != "thanks, I look at qxmNC now" || m.mode != modeComms || m.commsTab != commsChat {
+		t.Fatalf("typed keys were taken as commands: input %q, mode %v, tab %v", m.chatInput(), m.mode, m.commsTab)
 	}
 	if out := stripANSI(m.render()); !strings.Contains(out, "> thanks, I look at qxmNC now_") {
 		t.Errorf("the line being written is not shown:\n%s", out)
@@ -1207,15 +1315,16 @@ func TestTheChatSendsAReplyAndEscStepsBackOut(t *testing.T) {
 		t.Fatalf("enter with text sent nothing")
 	}
 	m.Update(cmd())
-	got, err := inbox.Chat(repo, []string{inbox.Slug("grace")}, inbox.Slug("ada"))
+	take(t, grace)
+	got, err := chatOf(grace, "ada")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != 2 || got[1].Text != "thanks, I look at qxmNC now" || got[1].Out || got[1].From != "ada" {
 		t.Fatalf("grace's side of the conversation: %+v, want the reply from ada", got)
 	}
-	if m.chatInput != "" || len(m.chatLines) != 2 || !m.chatLines[1].Out {
-		t.Errorf("after the send: input %q, lines %+v; want an empty line and the reply shown", m.chatInput, m.chatLines)
+	if m.chatInput() != "" || len(m.chatLines) != 2 || !m.chatLines[1].Out {
+		t.Errorf("after the send: input %q, lines %+v; want an empty line and the reply shown", m.chatInput(), m.chatLines)
 	}
 	press(m, "esc")
 	if m.chatFocus != chatConversation || m.mode != modeComms {
@@ -1235,11 +1344,110 @@ func TestTheChatSendsAReplyAndEscStepsBackOut(t *testing.T) {
 func TestAFailedSendKeepsTheLine(t *testing.T) {
 	m := newInboxModel(t, 120, 35)
 	m.mode, m.commsTab, m.chatFocus = modeComms, commsChat, chatTyping
-	m.chatPartners, m.chatInput = []string{inbox.Slug("grace")}, "hello"
+	m.chatPartners = []string{inbox.Slug("grace")}
 	m.chatSending = true
-	m.Update(chatSentMsg{err: fmt.Errorf("no remote\x1b[31m")})
-	if m.chatInput != "hello" || m.chatSending || !strings.Contains(m.chatStatus, "not sent: no remote") || strings.Contains(m.chatStatus, "\x1b") {
-		t.Errorf("after a failed send: input %q sending %v status %q", m.chatInput, m.chatSending, m.chatStatus)
+	m.Update(chatSentMsg{chat: m.chatKey(), to: "grace", text: "hello", err: fmt.Errorf("no remote\x1b[31m")})
+	if m.chatInput() != "hello" || m.chatSending || !strings.Contains(m.chatStatus, "not sent: no remote") || strings.Contains(m.chatStatus, "\x1b") {
+		t.Errorf("after a failed send: input %q sending %v status %q", m.chatInput(), m.chatSending, m.chatStatus)
+	}
+}
+
+// What is written to a person is theirs: it waits in the chat with them wherever
+// the reader is when the send fails, also under a new name, and never shows in
+// somebody else's line.
+func TestAnUnsentTextStaysWithItsPerson(t *testing.T) {
+	bob, grace := inbox.Slug("bob"), inbox.Slug("grace")
+	for name, c := range map[string]struct {
+		away func(m *Model)
+		slug string
+	}{
+		"in the chat":           {func(m *Model) {}, bob},
+		"with another person":   {func(m *Model) { m.chatFocus, m.chatIdx = chatPeople, 1 }, bob},
+		"on the other tab":      {func(m *Model) { m.showCommsTab(commsNotification) }, bob},
+		"Comms closed":          {func(m *Model) { m.mode = modeBoard }, bob},
+		"Comms opened again":    {func(m *Model) { m.mode = modeBoard; m.openComms(); m.commsTab = commsChat }, bob},
+		"bob is robert now":     {func(m *Model) { boardPeople.Store(people.Parse([]byte("robert: bob\n"))) }, inbox.Slug("robert")},
+		"bob is off the people": {func(m *Model) { boardPeople.Store(&people.List{}) }, bob},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := newInboxModel(t, 120, 35)
+			before := boardPeople.Load()
+			t.Cleanup(func() { boardPeople.Store(before) })
+			m.mode, m.commsTab, m.chatFocus = modeComms, commsChat, chatTyping
+			m.chatPartners = []string{bob, grace}
+			m.setChatInput("typed on")
+			m.chatSending = true
+			from := m.chatKey()
+			c.away(m)
+			m.chatPartners = []string{c.slug, grace}
+			m.Update(chatSentMsg{chat: from, to: "bob", text: "first", err: fmt.Errorf("inbox full")})
+			hidden := m.mode != modeComms || m.commsTab != commsChat
+			if other := m.chatIdx == 1; (other || hidden) && !strings.Contains(m.chatStatus, "not sent to bob: inbox full") {
+				t.Errorf("status %q does not say to whom", m.chatStatus)
+			}
+			if hidden && !strings.Contains(m.flashLine(), "not sent to bob") {
+				t.Errorf("the board says %q", m.flashLine())
+			}
+			m.chatIdx = 1
+			if got := m.chatInput(); got != "" {
+				t.Errorf("grace's line is %q", got)
+			}
+			m.chatIdx = 0
+			if got := m.chatInput(); !strings.Contains(got, "first") {
+				t.Errorf("bob's line is %q, want the text back", got)
+			}
+			m.loadChat() // no mail in this fixture: it only renames
+			m.chatPartners, m.chatIdx = []string{c.slug, grace}, 0
+			if got := m.chatInput(); c.slug == bob && got != "first typed on" {
+				t.Errorf("bob's line is %q, want what was typed on as well", got)
+			}
+		})
+	}
+}
+
+// A fetch renames the person while a text to them is being typed, and typing goes
+// on before the chat is loaded again: the text is theirs under the new name, and
+// so is the send.
+func TestTypingGoesOnWhileThePersonIsRenamed(t *testing.T) {
+	for _, old := range []string{"grace", "Grace Hopper", "Jürgen Groß", "grace@example.test"} {
+		t.Run(old, func(t *testing.T) {
+			m := newInboxModel(t, 120, 35)
+			before := boardPeople.Load()
+			t.Cleanup(func() { boardPeople.Store(before) })
+			m.mode, m.commsTab, m.chatFocus = modeComms, commsChat, chatTyping
+			m.chatPartners = []string{inbox.Slug(old)}
+			m.setChatInput("typed")
+			boardPeople.Store(people.Parse([]byte("Rear Admiral: " + old + "\n")))
+			m.setChatInput(m.chatInput() + " on")
+			if got := m.chatName(m.chatPartner()); got != "Rear Admiral" {
+				t.Errorf("a send goes to %q", got)
+			}
+			m.Update(chatSentMsg{chat: m.chatKey(), to: old, text: "first", err: fmt.Errorf("offline")})
+			if got := m.chatInput(); m.chatPartner() != inbox.Slug("Rear Admiral") || got != "first typed on" {
+				t.Errorf("the line to %s is %q", m.chatPartner(), got)
+			}
+		})
+	}
+}
+
+// Another board has a bob too. What was written to the first one never stands in
+// the line to him, and is still there when the reader comes back.
+func TestAnUnsentTextStaysOnItsBoard(t *testing.T) {
+	m := newInboxModel(t, 120, 35)
+	here, there := m.store, *m.store
+	there.Root += "-other"
+	m.mode, m.commsTab, m.chatFocus = modeComms, commsChat, chatTyping
+	m.chatPartners = []string{inbox.Slug("bob")}
+	m.setChatInput("typed on")
+	from := m.chatKey()
+	m.store = &there
+	m.Update(chatSentMsg{chat: from, to: "bob", text: "first", err: fmt.Errorf("offline")})
+	if got := m.chatInput(); got != "" || !strings.Contains(m.chatStatus, "not sent to bob") {
+		t.Errorf("the other board: line %q, status %q", got, m.chatStatus)
+	}
+	m.store = here
+	if got := m.chatInput(); got != "first typed on" {
+		t.Errorf("back on the board: line %q", got)
 	}
 }
 
@@ -1262,7 +1470,7 @@ func TestMOpensWhatAMessageMentions(t *testing.T) {
 	chat := func(text string) {
 		m.openComms()
 		m.commsTab, m.chatFocus = commsChat, chatConversation
-		m.chatPartners = []string{inbox.Slug("grace")}
+		m.chatPartners, m.chatIdx = []string{inbox.Slug("grace")}, 0
 		m.chatLines = []inbox.ChatLine{{Mail: inbox.Mail{At: time.Now().UTC(), From: "grace", Text: text}}}
 		m.chatMsgIdx = 0
 	}
@@ -1302,6 +1510,33 @@ func TestMOpensWhatAMessageMentions(t *testing.T) {
 	}
 }
 
+// While a reply is on its way another conversation may move the list. The chat
+// stays with its person, and what was typed on meanwhile stays in the line.
+func TestTheChatKeepsItsPersonWhileTheListChanges(t *testing.T) {
+	m := newInboxModel(t, 150, 40)
+	repo := mailRepo(t)
+	m.refSync = mailSync(m, repo)
+	me := m.refSync.Me[0]
+	bob, grace := mailOf(t, repo, "bob"), mailOf(t, repo, "grace")
+	publishKeys(t, m.refSync.Mail(), bob, grace)
+	sendTo(t, grace, me, "hello from grace")
+	take(t, m.refSync.Mail())
+	press(m, "i")
+	press(m, "C")
+	m.chatFocus, m.chatSending = chatTyping, true
+	m.setChatInput("and more")
+	sendTo(t, bob, me, "hello from bob")
+	take(t, m.refSync.Mail())
+	m.chatSent(chatSentMsg{to: "grace", text: "first"})
+	if !slices.Contains(m.chatPartners, inbox.Slug("bob")) || m.chatPartners[m.chatIdx] != inbox.Slug("grace") || m.chatInput() != "and more" {
+		t.Errorf("partner %d of %q, line %q; want grace and what was typed on", m.chatIdx, m.chatPartners, m.chatInput())
+	}
+	row := commsRowText(inbox.Entry{Kind: inbox.Message, ID: "01MAS4JM1N0HVYHB4WJKSA3BER", From: "grace", Text: "look"})
+	if !strings.Contains(row, "grace") || !strings.Contains(row, "look") {
+		t.Errorf("the row of a message about a ticket is %q", row)
+	}
+}
+
 // withPeople makes content the people list the board shows names by.
 func withPeople(t *testing.T, content string) {
 	t.Helper()
@@ -1336,8 +1571,8 @@ func TestTheChatListsEverybodyActiveOnce(t *testing.T) {
 	withPeople(t, "Sascha: alexander, sascha@example.test\nada: ada-laptop\n")
 	focusBacklog(t, m, "Rate limit the login endpoint").Assignee = "Alexander"
 	repo := mailRepo(t)
-	m.refSync = &refsync.Syncer{Repo: repo}
-	sentMessage(t, repo, "zoe", 1)
+	m.refSync = mailSync(m, repo)
+	sentMessage(t, m, repo, "zoe", 1)
 	openChat(t, m,
 		gitrepo.Author{Name: "Mia Müller", Email: "mia@example.test"},
 		gitrepo.Author{Name: "Alexander", Email: "1+a@users.noreply.github.com"},
@@ -1365,8 +1600,8 @@ func TestTheNamesOfOnePersonAreOneConversation(t *testing.T) {
 	m := newInboxModel(t, 150, 40)
 	withPeople(t, "Sascha: alexander, alsa\n")
 	repo := mailRepo(t)
-	recordInbox(t, m, sentMessage(t, repo, "alsa", 1), sentMessage(t, repo, "alexander", 2), sentMessage(t, repo, "aaron", 1))
-	m.refSync = &refsync.Syncer{Repo: repo}
+	recordInbox(t, m, sentMessage(t, m, repo, "alsa", 1), sentMessage(t, m, repo, "alexander", 2), sentMessage(t, m, repo, "aaron", 1))
+	m.refSync = mailSync(m, repo)
 	openChat(t, m)
 	if out := stripANSI(m.render()); !strings.Contains(out, "Sascha  2 new") {
 		t.Errorf("Sascha's two messages are not counted at one name:\n%s", out)
@@ -1376,16 +1611,47 @@ func TestTheNamesOfOnePersonAreOneConversation(t *testing.T) {
 		t.Fatalf("on %s with %+v, want both messages of Sascha in order", m.chatPartner(), m.chatLines)
 	}
 	wantCounts(t, m, "on Sascha", 0, 0)
-	press(m, "enter")
-	press(m, "enter")
-	typeText(m, "hi")
-	m.Update(press(m, "enter")())
-	if got, err := inbox.Chat(repo, []string{inbox.Slug("Sascha")}, inbox.Slug("ada")); err != nil || len(got) != 1 {
+	sascha := mailOf(t, repo, "Sascha")
+	publishKeys(t, m.refSync.Mail(), sascha)
+	for _, alias := range []string{"alexander", "alsa"} {
+		if _, _, err := people.Update(repo, func(l *people.List) (bool, error) { return l.Alias("Sascha", alias) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	answer(t, m)
+	take(t, sascha)
+	if got, err := chatOf(sascha, "ada"); err != nil || len(got) != 1 || got[0].To != "Sascha" {
 		t.Errorf("Sascha's inbox: %+v, %v, want the answer", got, err)
 	}
 	if len(m.chatLines) != 3 {
 		t.Errorf("%d messages after the answer, want 3", len(m.chatLines))
 	}
+}
+
+// answer types a line to the person the cursor is on and sends it.
+func answer(t *testing.T, m *Model) {
+	t.Helper()
+	if out, err := exec.Command("git", "init", "--quiet", m.store.Root).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out) // a message is about what is checked out
+	}
+	press(m, "enter")
+	press(m, "enter")
+	typeText(m, "welcome")
+	cmd := press(m, "enter")
+	if cmd == nil {
+		t.Fatalf("nothing was sent: %q", m.chatStatus)
+	}
+	m.Update(cmd())
+}
+
+// chatOf is the conversation b has with other.
+func chatOf(b *inbox.Box, other string) ([]inbox.ChatLine, error) {
+	l, err := people.Load(b.Repo)
+	if err != nil {
+		return nil, err
+	}
+	all, err := b.Chats(l)
+	return all[inbox.Slug(other)], err
 }
 
 // A person without any message can be chosen and written to, and the first
@@ -1394,19 +1660,19 @@ func TestTheFirstMessageGoesOutFromTheChat(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 150, 40)
 	repo := mailRepo(t)
-	m.refSync = &refsync.Syncer{Repo: repo}
+	m.refSync = mailSync(m, repo)
 	openChat(t, m, gitrepo.Author{Name: "Grace Hopper", Email: "grace@example.test"})
 	pressKey(m, "down")
 	if out := stripANSI(m.render()); !strings.Contains(out, "▌ Grace Hopper") || !strings.Contains(out, "No messages with this person yet.") {
 		t.Fatalf("grace cannot be chosen:\n%s", out)
 	}
-	press(m, "enter")
-	press(m, "enter")
-	typeText(m, "welcome")
-	m.Update(press(m, "enter")())
-	got, err := inbox.Chat(repo, []string{inbox.Slug("Grace Hopper")}, inbox.Slug("ada"))
+	grace := mailOf(t, repo, "Grace Hopper")
+	publishKeys(t, m.refSync.Mail(), grace)
+	answer(t, m)
+	take(t, grace)
+	got, err := chatOf(grace, "ada")
 	if err != nil || len(got) != 1 || got[0].Text != "welcome" || got[0].From != "ada" {
-		t.Fatalf("grace's inbox: %+v, %v, want the message", got, err)
+		t.Fatalf("grace's inbox: %+v, %v, want the message (%s)", got, err, m.chatStatus)
 	}
 	if m.chatPartner() != inbox.Slug("Grace Hopper") || len(m.chatLines) != 1 || m.chatStatus != "sent" {
 		t.Errorf("after the send: on %s, %+v, %q", m.chatPartner(), m.chatLines, m.chatStatus)
@@ -1419,9 +1685,9 @@ func TestSomebodyNewAppearsInTheOpenChat(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 150, 40)
 	repo := mailRepo(t)
-	m.refSync = &refsync.Syncer{Repo: repo}
+	m.refSync = mailSync(m, repo)
 	openChat(t, m)
-	if _, err := inbox.Record(m.store.RepoStateDir(), sentMessage(t, repo, "aaron", 1)); err != nil {
+	if _, err := inbox.Record(m.store.RepoStateDir(), sentMessage(t, m, repo, "aaron", 1)); err != nil {
 		t.Fatal(err)
 	}
 	m.loadInbox()
@@ -1436,8 +1702,8 @@ func TestALongNameDoesNotPushTheConversationOut(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 60, 30)
 	repo := mailRepo(t)
-	recordInbox(t, m, sentMessage(t, repo, strings.Repeat("long", 20), 1), sentMessage(t, repo, "bob", 1))
-	m.refSync = &refsync.Syncer{Repo: repo}
+	recordInbox(t, m, sentMessage(t, m, repo, strings.Repeat("long", 20), 1), sentMessage(t, m, repo, "bob", 1))
+	m.refSync = mailSync(m, repo)
 	openChat(t, m)
 	if m.unreadFrom(inbox.Slug("bob")) != 0 {
 		t.Error("bob's conversation has no room beside the long name")
@@ -1475,15 +1741,21 @@ func TestAnAnswerGoesToTheNameThatWrote(t *testing.T) {
 	m := newInboxModel(t, 150, 40)
 	withPeople(t, "Sascha: alexander\n")
 	repo := mailRepo(t)
-	m.refSync = &refsync.Syncer{Repo: repo}
-	sentMessage(t, repo, "Alex Web", 1)
+	m.refSync = mailSync(m, repo)
+	alex := mailOf(t, repo, "Alex Web")
+	publishKeys(t, m.refSync.Mail(), alex)
+	l, err := people.Load(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withPeople(t, string(l.Bytes())) // as the board reads it after a fetch
+	sendTo(t, alex, "ada", "hello")
+	take(t, m.refSync.Mail())
 	openChat(t, m, gitrepo.Author{Name: "alexander", Email: "1+a@users.noreply.github.com"}, gitrepo.Author{Name: "Alex Web", Email: "1+a@users.noreply.github.com"})
-	press(m, "enter")
-	press(m, "enter")
-	typeText(m, "hi")
-	m.Update(press(m, "enter")())
-	if got, err := inbox.Chat(repo, []string{inbox.Slug("Alex Web")}, inbox.Slug("ada")); err != nil || len(got) != 2 {
-		t.Errorf("Alex Web's inbox: %+v, %v, want the answer", got, err)
+	answer(t, m)
+	take(t, alex)
+	if got, err := chatOf(alex, "ada"); err != nil || len(got) != 2 {
+		t.Errorf("Alex Web's inbox: %+v, %v, want the answer (%s)", got, err, m.chatStatus)
 	}
 }
 
@@ -1492,7 +1764,7 @@ func TestAnAnswerGoesToTheNameThatWrote(t *testing.T) {
 func TestTheReadersEmailHidesNoListedPerson(t *testing.T) {
 	m := newInboxModel(t, 150, 40)
 	withPeople(t, "")
-	m.refSync = &refsync.Syncer{Repo: mailRepo(t)}
+	m.refSync = mailSync(m, mailRepo(t))
 	m.myAliases = append(m.myAliases, "dev@container.test")
 	openChat(t, m, gitrepo.Author{Name: "alexander", Email: "dev@container.test"}, gitrepo.Author{Name: "my old name", Email: "dev@container.test"})
 	// The list may learn of them while the tab is open.

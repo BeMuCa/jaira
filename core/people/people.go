@@ -41,10 +41,24 @@ import (
 type Person struct {
 	Name    string   `json:"name"`
 	Aliases []string `json:"aliases"`
+	// Keys are the words of the line that carry a computer's message keys, or
+	// one key's signature under another (KeyPrefix, EndorsePrefix), as written.
+	// core/inbox reads them. An older jaira takes them for aliases and keeps them.
+	Keys []string `json:"-"`
 	// Tokens are the "<key>=<value>" entries of the line, kept as they stand
 	// whether this build knows the key or not. They name nobody and are shown
 	// to nobody.
 	Tokens []string `json:"-"`
+}
+
+// The prefixes of the words that are no names.
+const (
+	KeyPrefix     = "jaira-key-"
+	EndorsePrefix = "jaira-ok-"
+)
+
+func isKeyWord(s string) bool {
+	return strings.HasPrefix(s, KeyPrefix) || strings.HasPrefix(s, EndorsePrefix)
 }
 
 // idKey is the token carrying a user id, one per computer of the person. An
@@ -98,6 +112,12 @@ func Parse(content []byte) *List {
 		p := Person{Name: name}
 		for _, a := range strings.Split(rest, ",") {
 			a = strings.TrimSpace(a)
+			if isKeyWord(a) {
+				if !slices.Contains(p.Keys, a) {
+					p.Keys = append(p.Keys, a)
+				}
+				continue
+			}
 			if isToken(a) {
 				if !slices.Contains(p.Tokens, a) {
 					p.Tokens = append(p.Tokens, a)
@@ -117,7 +137,8 @@ func Parse(content []byte) *List {
 // how to edit it without reading this package.
 const header = `# jaira people: one person a line - the jaira name, a colon, then every other
 # name that means them (git user.name, git user.email), comma-separated.
-# 'jaira people alias' and 'jaira people rename' write this file.
+# 'jaira people alias' and 'jaira people rename' write this file. A word that
+# starts with jaira-key- or jaira-ok- belongs to a computer's message key.
 `
 
 // Bytes renders the list sorted, so two writes of one list are one file and a
@@ -128,7 +149,7 @@ func (l *List) Bytes() []byte {
 	for _, p := range l.Sorted() {
 		b.WriteString(p.Name)
 		b.WriteString(":")
-		for i, a := range slices.Concat(p.Aliases, p.Tokens) {
+		for i, a := range slices.Concat(p.Aliases, p.Tokens, p.Keys) {
 			if i > 0 {
 				b.WriteString(",")
 			}
@@ -149,6 +170,8 @@ func (l *List) Sorted() []Person {
 	out := make([]Person, len(l.People))
 	for i, p := range l.People {
 		p.Aliases = slices.Clone(p.Aliases)
+		p.Keys = slices.Clone(p.Keys)
+		slices.Sort(p.Keys)
 		sort.SliceStable(p.Aliases, func(a, b int) bool { return lessFold(p.Aliases[a], p.Aliases[b]) })
 		out[i] = p
 	}
@@ -216,8 +239,8 @@ func (l *List) Handed(by, to string) string {
 
 // Alias gives person one more name. person may itself be any name of a listed
 // person; a person nobody listed yet is added under that name. A name that
-// already means somebody else is refused with ErrTaken: two people are made
-// one by renaming, not by stealing one's name. Reports whether anything
+// already means somebody else is refused with ErrTaken, unless that line holds
+// nothing but keys (onlyKeys): then the two are joined. Reports whether anything
 // changed.
 func (l *List) Alias(person, alias string) (bool, error) {
 	person, alias = strings.TrimSpace(person), strings.TrimSpace(alias)
@@ -232,7 +255,10 @@ func (l *List) Alias(person, alias string) (bool, error) {
 		if p != nil && other == p {
 			return false, nil
 		}
-		return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, alias, other.Name)
+		if p == nil || !onlyKeys(other) {
+			return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, alias, other.Name)
+		}
+		p = l.join(p, other)
 	}
 	if p == nil {
 		if same(person, alias) {
@@ -242,6 +268,28 @@ func (l *List) Alias(person, alias string) (bool, error) {
 		p = &l.People[len(l.People)-1]
 	}
 	p.Aliases = append(p.Aliases, alias)
+	return true, nil
+}
+
+// AddKey puts a key word on the line of the person name means, adding the
+// person when nobody goes by it. Reports whether anything changed.
+func (l *List) AddKey(name, word string) (bool, error) {
+	name = strings.TrimSpace(name)
+	if err := check(name); err != nil {
+		return false, err
+	}
+	if !isKeyWord(word) || strings.ContainsAny(word, ":, \t\n\r") {
+		return false, fmt.Errorf("%w: %q is no key", ErrBadName, word)
+	}
+	p := l.Find(name)
+	if p == nil {
+		l.People = append(l.People, Person{Name: name})
+		p = &l.People[len(l.People)-1]
+	}
+	if slices.Contains(p.Keys, word) {
+		return false, nil
+	}
+	p.Keys = append(p.Keys, word)
 	return true, nil
 }
 
@@ -382,6 +430,7 @@ func (l *List) merge(from, to *Person, id string) {
 	}
 	to.Aliases = append(append(to.Aliases, from.Name), from.Aliases...)
 	to.Tokens = append(to.Tokens, from.Tokens...)
+	to.takeKeys(from)
 	for i := range l.People {
 		// By place, not by name: a hand edit can leave two lines of one name.
 		if &l.People[i] == from {
@@ -401,6 +450,8 @@ func check(name string) error {
 		return fmt.Errorf("%w: empty", ErrBadName)
 	case strings.ContainsAny(name, ":,\n\r"):
 		return fmt.Errorf("%w: %q carries a colon, a comma or a line break, which the people file splits on", ErrBadName, name)
+	case isKeyWord(name):
+		return fmt.Errorf("%w: %q starts like a message key", ErrBadName, name)
 	case strings.HasPrefix(name, "#"):
 		return fmt.Errorf("%w: %q starts with #, which the people file reads as a comment", ErrBadName, name)
 	case isToken(name):
@@ -431,4 +482,42 @@ func lessFold(a, b string) bool {
 		return la < lb
 	}
 	return a < b
+}
+
+// Fold is the one spelling of a name: two names are the same person's exactly
+// when their folds are equal, which is what strings.EqualFold says.
+func Fold(name string) string {
+	return strings.Map(func(r rune) rune {
+		least := r
+		for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+			least = min(least, f)
+		}
+		return least
+	}, name)
+}
+
+// takeKeys adds the keys of other to p's. Whether they count for p is for each
+// reader to confirm.
+func (p *Person) takeKeys(other *Person) {
+	for _, w := range other.Keys {
+		if !slices.Contains(p.Keys, w) {
+			p.Keys = append(p.Keys, w)
+		}
+	}
+}
+
+// onlyKeys says whether a line is no more than a name and its keys. jaira adds
+// such a line by itself, for the git name of a computer that publishes its key,
+// so nobody has said yet that it is a person of its own. An id says so.
+func onlyKeys(p *Person) bool { return len(p.Keys) > 0 && len(p.Aliases) == 0 && !p.hasID() }
+
+// join moves the keys of other to p, drops other's line and returns p, which
+// has moved.
+func (l *List) join(p, other *Person) *Person {
+	name := p.Name
+	p.takeKeys(other)
+	p.Tokens = append(p.Tokens, other.Tokens...)
+	gone := other.Name
+	l.People = slices.DeleteFunc(l.People, func(x Person) bool { return x.Name == gone })
+	return l.Find(name)
 }

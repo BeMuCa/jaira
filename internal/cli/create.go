@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -75,7 +76,7 @@ func makeTicket(s *ticket.Store, who *people.List, n newTicket, now time.Time) (
 	switch strings.TrimSpace(n.Follows) {
 	case followsNone:
 	case "":
-		followsID, fromBranch = branchTicket(s)
+		followsID, fromBranch = gitrepo.BranchTicket(s)
 	default:
 		src, err := s.Load(n.Follows)
 		if err != nil {

@@ -84,19 +84,20 @@ func TestTheNameIsAskedOncePerComputerAndHoldsEverywhere(t *testing.T) {
 	}
 
 	// The chat: what she writes comes from that name.
-	home := os.Getenv("JAIRA_HOME")
-	onComputer(t, t.TempDir())
+	home, hers := os.Getenv("JAIRA_HOME"), t.TempDir()
+	onComputer(t, hers)
 	typed(t, grace, "", "people", "alias", "grace", "gh")
+	typed(t, grace, "", "inbox") // puts her key on the list
 	onComputer(t, home)
 	typed(t, ada, "", "fetch")
 	if out, err := runAndSend(t, ada, "msg", "grace", "hello"); err != nil {
 		t.Fatalf("msg: %v\n%s", err, out)
 	}
-	t.Setenv("JAIRA_USER", "grace")
-	if out := typed(t, grace, "", "inbox"); !strings.Contains(out, "Ada Lovelace") {
+	onComputer(t, hers)
+	if out := typed(t, grace, "", "inbox", "--json"); !strings.Contains(out, `"from": "Ada Lovelace"`) || !strings.Contains(out, "hello") {
 		t.Fatalf("inbox:\n%s", out)
 	}
-	t.Setenv("JAIRA_USER", "")
+	onComputer(t, home)
 
 	// Another repository on the same computer.
 	other := filepath.Join(t.TempDir(), "other")

@@ -79,8 +79,11 @@ func raw(gitName string) string {
 			return v
 		}
 	}
-	return "unknown"
+	return Unknown
 }
+
+// Unknown is who acts when neither git nor the environment names anybody.
+const Unknown = "unknown"
 
 func gitConfig(dir, key string) string {
 	out, err := exec.Command("git", "-C", dir, "config", key).Output()

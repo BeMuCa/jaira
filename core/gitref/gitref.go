@@ -33,6 +33,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -93,6 +94,10 @@ var (
 	// caller has stale bytes and must re-read; it is not a transport failure
 	// and retrying the same push would only lose again.
 	ErrRaceLost = errors.New("gitref: the ticket moved since it was read")
+
+	// ErrRefused means the server said no to a push for a reason of its own, a
+	// hook or a protected ref, and nobody else had written.
+	ErrRefused = errors.New("the remote refused it")
 
 	// ErrOffline means the remote could not be reached at all. The write is
 	// not lost and not refused — it is unsent, which is what the outbox is
@@ -243,6 +248,8 @@ func (r *Repo) run(stdin string, args ...string) (string, string, error) {
 		// user ran for another reason entirely. Failing is the correct answer:
 		// an unsent write goes to the outbox.
 		"GIT_TERMINAL_PROMPT=0",
+		// classify and Fetch read git's messages, which are translated otherwise.
+		"LC_ALL=C",
 	)
 	cmd.Env = append(cmd.Env, r.Env...)
 	if stdin != "" {
@@ -578,7 +585,8 @@ func (r *Repo) WritePeople(content []byte, lease string) (string, error) {
 // recipient never contend with each other.
 const InboxPrefix = Root + "inbox/"
 
-// InboxFile is the one file an inbox ref carries: one JSON message per line.
+// InboxFile is the one file an inbox ref carries: one sealed message per line
+// (core/inbox).
 const InboxFile = "messages"
 
 // InboxRefName is the ref that carries what the sender with slug from wrote to
@@ -591,16 +599,57 @@ func (r *Repo) ReadInbox(to, from string) ([]byte, string, error) {
 	return r.refRead(InboxRefName(to, from), InboxFile)
 }
 
-// ReadInboxAt returns the messages file as it was at the inbox commit sha, so a
-// clone can tell which lines arrived after the commit it last saw.
-func (r *Repo) ReadInboxAt(to, from, sha string) ([]byte, error) {
-	return r.readEntry(InboxRefName(to, from), sha, InboxFile)
+// WriteInbox puts the messages file on the pair's inbox ref and pushes it, under
+// the same compare-and-swap as the people file. The commit has no parent: what a
+// write leaves out is gone from the ref, not one commit further back. Empty
+// content removes the ref here and on the remote.
+func (r *Repo) WriteInbox(to, from string, content []byte, lease string) (string, error) {
+	ref := InboxRefName(to, from)
+	if len(content) == 0 {
+		return "", r.deleteRef(ref, lease)
+	}
+	commit, err := r.commitFile(InboxFile, content, "", "jaira: "+InboxFile)
+	if err != nil {
+		return "", err
+	}
+	return r.publish(ref, commit, lease)
 }
 
-// WriteInbox puts the messages file on the pair's inbox ref and pushes it, under
-// the same compare-and-swap as the people file.
-func (r *Repo) WriteInbox(to, from string, content []byte, lease string) (string, error) {
-	return r.refWrite(InboxRefName(to, from), InboxFile, content, lease)
+// HasRefs says whether this clone has any jaira ref: a board whose tickets,
+// milestones or people already travel on refs.
+func (r *Repo) HasRefs() bool {
+	out, err := r.value("for-each-ref", "--count=1", "--format=%(refname)", Root)
+	return err == nil && out != ""
+}
+
+// Board names the repository behind the remote the same way for every clone of
+// it: host and path, without the scheme, a user or password, and ".git".
+func (r *Repo) Board() string {
+	url, err := r.value("remote", "get-url", r.remote())
+	if err != nil {
+		return ""
+	}
+	return boardName(url)
+}
+
+func boardName(url string) string {
+	scheme, rest, ok := strings.Cut(url, "://")
+	if !ok {
+		rest = url
+		// git@host:path is ssh's short form; C:\path and /path are files.
+		if host, path, short := strings.Cut(url, ":"); short && len(host) > 1 && !strings.ContainsAny(host, `/\`) {
+			rest = host + "/" + strings.TrimPrefix(path, "/")
+		}
+	}
+	if scheme != "file" {
+		host, path, _ := strings.Cut(rest, "/")
+		host = host[strings.LastIndex(host, "@")+1:]
+		rest = strings.ToLower(host)
+		if path != "" {
+			rest += "/" + path
+		}
+	}
+	return strings.TrimSuffix(strings.TrimRight(rest, "/"), ".git")
 }
 
 // ListInboxPairs returns every inbox ref the clone has, as "<recipient>/<sender>"
@@ -715,8 +764,9 @@ func (r *Repo) publish(ref, commit, lease string) (string, error) {
 // Delete removes the ticket's ref, locally and on the remote. A logged or
 // archived ticket is off the board, and leaving its ref behind would keep it on
 // everybody else's.
-func (r *Repo) Delete(id, lease string) error {
-	ref := RefName(id)
+func (r *Repo) Delete(id, lease string) error { return r.deleteRef(RefName(id), lease) }
+
+func (r *Repo) deleteRef(ref, lease string) error {
 	if err := r.pushRefspec(ref, ":"+ref, lease); err != nil {
 		return err
 	}
@@ -1083,6 +1133,21 @@ func (r *Repo) Landed(id string, branches []string) string {
 	return ""
 }
 
+// fetchTries bounds how often a fetch that met another one is redone.
+const fetchTries = 5
+
+// metAnother says whether a fetch failed on what another one in the same clone was
+// writing.
+func metAnother(stderr string) bool {
+	for line := range strings.Lines(stderr) {
+		if strings.Contains(line, "cannot lock ref") ||
+			strings.Contains(line, "unable to write file") && strings.Contains(line, "Permission denied") {
+			return true
+		}
+	}
+	return false
+}
+
 // Fetch brings every ticket ref up to date in one roundtrip. The refspec is
 // explicit because the default one does not carry these refs — which is the
 // property that keeps them invisible to people who do not use jaira.
@@ -1097,7 +1162,18 @@ func (r *Repo) Fetch() error {
 	// would mean a board that shows a group nobody here has the file for, or
 	// a file naming tickets that have not arrived — either way a half-state
 	// somebody has to explain.
-	_, errb, err := r.run("", "fetch", "--quiet", "--prune", r.remote(), "+"+Root+"*:"+Root+"*")
+	var errb string
+	var err error
+	// Two fetches in one clone, the board's and a command's, race for the same
+	// refs, and git fails the one that finds a ref moved, on Windows also the one
+	// that writes an object the other is writing. The next try sees it where it is.
+	for try := range fetchTries {
+		_, errb, err = r.run("", "fetch", "--quiet", "--prune", r.remote(), "+"+Root+"*:"+Root+"*")
+		if err == nil || !metAnother(errb) {
+			break
+		}
+		time.Sleep(time.Duration(try+1) * 50 * time.Millisecond)
+	}
 	if err != nil {
 		if errors.Is(err, ErrNoGit) {
 			return err
@@ -1297,6 +1373,12 @@ func classify(stderr string, err error) error {
 		return fmt.Errorf("gitref: %s", msg)
 	}
 	return fmt.Errorf("gitref: %w", err)
+}
+
+// Refused is a push answered with ErrRaceLost on a ref nobody else had written:
+// ErrRefused with what the server said.
+func Refused(lost error) error {
+	return fmt.Errorf("%w: %s", ErrRefused, strings.TrimPrefix(lost.Error(), ErrRaceLost.Error()+": "))
 }
 
 // rejection is why a push was refused: git's own line about the ref, then

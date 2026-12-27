@@ -9,6 +9,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -54,7 +55,7 @@ once, so it needs the board's remote; two people writing at once both arrive.`,
 			return printPeople(cmd, l, active)
 		},
 	}
-	cmd.AddCommand(newPeopleAliasCmd(), newPeopleRenameCmd())
+	cmd.AddCommand(newPeopleAliasCmd(), newPeopleRenameCmd(), newPeopleTrustCmd())
 	return cmd
 }
 
@@ -66,8 +67,10 @@ func newPeopleAliasCmd() *cobra.Command {
 name or any name they already have; a name nobody has yet starts a new person
 under it.
 
-A name that already means somebody else is refused with exit 3: two people
-are made one by 'jaira people rename', never by taking a name off one of them.`,
+A name that already means somebody else is refused with exit 3. One line is
+taken over: a name that stands there with message keys and no other name, which
+is what jaira lists by itself for a computer whose git name it does not know. Its
+keys count for others again once they confirm them.`,
 		Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			l, changed, err := updatePeople(func(l *people.List) (bool, error) {
@@ -95,6 +98,98 @@ are made one by 'jaira people rename', never by taking a name off one of them.`,
 				return nil
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "%s now also goes by %s, on %s.\n", p.Name, strings.Join(args[1:], ", "), gitref.PeopleRef)
+			return nil
+		},
+	}
+}
+
+func newPeopleTrustCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "trust <name> [<fingerprint>]",
+		Short: "List a person's message keys, or confirm a new one",
+		Long: `Without a fingerprint, lists the message keys on <name>'s line of the people
+list, one per computer, and which of them count here.
+
+The first keys seen for a person count. A key that appears later does not until
+you confirm it: whoever may push here can edit the list, and a message encrypted
+to a stranger's key is read by the stranger. Ask the person another way whether
+the fingerprint is theirs - they see it with 'jaira people trust <own name>' -
+and then run this with the fingerprint. It confirms the key for the name you
+give. Where the line has a second name with keys of its own, the answer names it,
+and the key counts once it is confirmed for that name too. From then on it counts
+for every name on the line, and those names lose the keys that are not on it.
+
+Under your own name no other computer's key counts by itself, not even the first
+one. For another computer of your own, run this on the computer you already used:
+it signs the new key as well, so nobody else has to confirm it. On the new one,
+run it once for the key of the old one.`,
+		Args: cobra.RangeArgs(1, 2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if _, err := peopleRepo(); err != nil {
+				return err
+			}
+			box := refs.Mail()
+			if box == nil {
+				return fail(ExitError, "no_home", "there is no home directory to keep message keys in")
+			}
+			// The newest list, where there is a remote to ask.
+			if err := refs.Repo.Fetch(); err != nil && !errors.Is(err, gitref.ErrOffline) && !errors.Is(err, gitref.ErrNoRepo) {
+				return fail(ExitError, "error", "%v", err)
+			}
+			peopleCache = nil
+			name := shownName(args[0])
+			w := cmd.OutOrStdout()
+			if len(args) == 1 {
+				keys, err := box.Keys(name)
+				if err != nil {
+					return fail(ExitError, "error", "%v", err)
+				}
+				if g.jsonOut {
+					return emit(w, map[string]any{"person": name, "keys": keys})
+				}
+				if len(keys) == 0 {
+					fmt.Fprintf(w, "%s has no message key yet. Opening the board or 'jaira inbox' makes one.\n", name)
+				}
+				for _, k := range keys {
+					state := "confirmed"
+					if !k.Confirmed {
+						state = "NOT CONFIRMED: nothing is encrypted to it"
+					}
+					if k.Here {
+						state += ", this computer"
+					}
+					fmt.Fprintf(w, "%s  %s\n", k.Fingerprint, state)
+				}
+				return nil
+			}
+			done, err := box.Confirm(args[0], args[1])
+			switch {
+			case errors.Is(err, people.ErrUnknown):
+				return fail(ExitNotFound, "no_such_person", "%v - 'jaira people' lists them", err)
+			case errors.Is(err, inbox.ErrNoSuchKey):
+				return fail(ExitNotFound, "no_such_key", "%v - the same command without a fingerprint lists them", err)
+			case err != nil && !errors.Is(err, inbox.ErrNotSigned):
+				return fail(ExitError, "error", "%v", err)
+			case err != nil:
+				return fail(ExitError, "error", "the key counts here now, but the signature that tells the others did not go out: %v - run it again", err)
+			}
+			if g.jsonOut {
+				return emit(w, map[string]any{"person": name, "fingerprint": args[1], "confirmed": len(done.Against) == 0, "signed": done.Signed, "against": done.Against})
+			}
+			if len(done.Against) > 0 {
+				var against []string
+				for _, n := range done.Against {
+					against = append(against, inbox.Written(n))
+				}
+				fmt.Fprintf(w, "Key %s does not count for %s yet: their line on the people list also has the name %s, for which this key is not confirmed. "+
+					"If that is the same person, confirm the key for that name too. If not, somebody put the name there: do not write to %s before it is gone.\n",
+					args[1], inbox.Clean(args[0]), strings.Join(against, ", "), inbox.Clean(args[0]))
+				return nil
+			}
+			fmt.Fprintf(w, "Key %s of %s counts now.\n", args[1], inbox.Clean(args[0]))
+			if done.Signed {
+				fmt.Fprintln(w, "This computer signed it, so nobody else has to confirm it.")
+			}
 			return nil
 		},
 	}

@@ -334,14 +334,14 @@ type Model struct {
 	// are the Comms view (i): its tab, the cursor in the notification list,
 	// the cursor in the partner list and the conversation it shows. chatFocus
 	// says where the Chat tab's keys go, chatMsgIdx is the message selected in
-	// the conversation, chatInput what is being written, chatSending that a
+	// the conversation, chatDrafts what is written and not sent, by the chat
+	// it is for, chatSending that a
 	// send is on its way, chatStatus the line about the last send or key, and
 	// chatRefs with chatRefIdx the open list of what a message points at (m).
 	// chatPartners are the inbox slugs of the people in the Chat tab, one per
-	// person; chatNames is what each is called, chatInboxes the slugs of theirs
-	// there are messages under, chatPerson the partner a slug of one of their
-	// names means, chatMine the reader's own slugs, and chatAuthors who committed
-	// lately, read when Comms opens.
+	// person; chatNames is what each is called, chatMail their messages, chatPerson
+	// the partner a slug of one of their names means, and chatAuthors who
+	// committed lately, read when Comms opens.
 	inboxEntries []inbox.Entry
 	inboxMarked  map[string]bool
 	inboxRead    map[string]bool
@@ -352,14 +352,13 @@ type Model struct {
 	chatIdx      int
 	chatPartners []string
 	chatNames    map[string]string
-	chatInboxes  map[string][]string
+	chatMail     map[string][]inbox.ChatLine
 	chatPerson   map[string]string
-	chatMine     []string
 	chatAuthors  []gitrepo.Author
 	chatLines    []inbox.ChatLine
 	chatFocus    chatFocus
 	chatMsgIdx   int
-	chatInput    string
+	chatDrafts   map[chatKey]string
 	chatSending  bool
 	chatStatus   string
 	chatRefs     []chatRef
@@ -1306,6 +1305,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case refFetchedMsg:
 		if msg.err != nil {
+			if msg.keyed {
+				m.flash(inbox.KeyPublished) // said once, whatever failed after it
+			}
 			// A remote that cannot be reached is the normal state the outbox
 			// exists for, and a board that said so every minute would be
 			// noise. Anything else is worth one line.
@@ -1315,6 +1317,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		before := m.flashAt
 		m.announceMilestones(msg.milestones, msg.merged)
 		m.announceArrivals(msg.arrivals)
+		if msg.keyed {
+			news := inbox.KeyPublished
+			if m.flashAt != before {
+				news = m.flashMsg + "; " + news
+			}
+			m.flash(news)
+		}
 		if re := msg.warn; re != nil {
 			// The same words as 'jaira fetch': without them the board retries
 			// every few minutes in silence while the person believes the
@@ -1474,7 +1483,7 @@ func (m *Model) insertText(text string) {
 
 	case modeComms:
 		if m.commsTab == commsChat && m.chatFocus == chatTyping {
-			m.chatInput += foldToOneLine(text)
+			m.setChatInput(m.chatInput() + foldToOneLine(text))
 		}
 	case modeSettings:
 		if m.settingsScreen != nil {

@@ -40,6 +40,15 @@ row; a ticket's id acknowledges only that ticket's entries. --all acknowledges
 everything. An acknowledged entry does not come back, and a board entry comes
 back only when its text changes.
 
+Messages arrive encrypted and signed. One that does not prove who wrote it is
+listed as forged or changed, without its text: do not answer it. A new key of a
+person you already know is listed too, until 'jaira people trust' confirms it.
+An acknowledged message leaves the remote after 7 days, any message after 28;
+'jaira messages' keeps this computer's copy.
+
+The first run puts this computer's own message key on the people list, so that
+others can write to you.
+
 Message text is shown with control characters and escape sequences removed. In
 --json it is kept as written, and marked written_by: human.`,
 		Args: cobra.NoArgs,
@@ -55,6 +64,7 @@ Message text is shown with control characters and escape sequences removed. In
 				if _, err := refs.Incoming(); err != nil {
 					return err
 				}
+				publishedKey(refs.PublishKey())
 			}
 			dir := s.RepoStateDir()
 			groups := inboxGroups(s)
@@ -216,7 +226,7 @@ func inboxRowsJSON(rows []inbox.Row) []map[string]any {
 		human := r.Kind == inbox.Message
 		for _, e := range r.Entries {
 			keys = append(keys, e.Key)
-			human = human || e.Text != ""
+			human = human || e.Text != "" && !inbox.AboutMessages(e.Kind)
 			if e.ID == "" {
 				continue
 			}
@@ -238,7 +248,11 @@ func inboxRowsJSON(rows []inbox.Row) []map[string]any {
 			"tickets": tickets,
 		}
 		if r.Kind == inbox.Message {
-			row["text"] = r.Entries[0].Text
+			e := r.Entries[0]
+			row["text"], row["message_kind"], row["about"], row["lang"] = e.Text, string(e.Ask), e.About, e.Lang
+		}
+		if inbox.AboutMessages(r.Kind) {
+			row["text"], row["answer"] = r.Entries[0].Text, false
 		}
 		if human {
 			row["written_by"] = "human"
