@@ -15,6 +15,7 @@ test('a later push that goes through clears what the repository had not pushed',
 
 test('a landed move says what it could not do and what is unticked', () => {
   assert.equal(moveNote({}), '');
+  assert.match(moveNote({ fetch_error: 'no answer in 15s' }), /fetched last.*no answer in 15s/);
   assert.match(moveNote({ trim_error: 'no space', dod_unticked: 3 }), /not filed away: no space.*none of its 3 Done when/);
 });
 

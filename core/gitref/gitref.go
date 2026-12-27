@@ -1215,13 +1215,32 @@ func (r *Repo) Fetch() error {
 	// would mean a board that shows a group nobody here has the file for, or
 	// a file naming tickets that have not arrived — either way a half-state
 	// somebody has to explain.
+	if err := r.fetch("--prune", r.remote(), "+"+Root+"*:"+Root+"*"); err != nil {
+		return err
+	}
+	if r.Fetched != nil {
+		r.Fetched()
+	}
+	return nil
+}
+
+// FetchBranches brings the remote-tracking branches of remote up to date and
+// writes no other ref: no local branch, no tag, no file. --refmap= keeps a
+// configured refspec from adding one. Nothing is pruned: a tracking branch may
+// be the last copy of somebody's work.
+func (r *Repo) FetchBranches(remote string) error {
+	return r.fetch("--no-tags", "--no-prune", "--no-recurse-submodules", "--refmap=", "--", remote, "+refs/heads/*:refs/remotes/"+remote+"/*")
+}
+
+// fetch is one 'git fetch', redone while it meets another one.
+func (r *Repo) fetch(args ...string) error {
 	var errb string
 	var err error
 	// Two fetches in one clone, the board's and a command's, race for the same
 	// refs, and git fails the one that finds a ref moved, on Windows also the one
 	// that writes an object the other is writing. The next try sees it where it is.
 	for try := range fetchTries {
-		_, errb, err = r.run("", "fetch", "--quiet", "--prune", r.remote(), "+"+Root+"*:"+Root+"*")
+		_, errb, err = r.run("", append([]string{"fetch", "--quiet"}, args...)...)
 		if err == nil || !metAnother(errb) {
 			break
 		}
@@ -1232,9 +1251,6 @@ func (r *Repo) Fetch() error {
 			return err
 		}
 		return classify(errb, err)
-	}
-	if r.Fetched != nil {
-		r.Fetched()
 	}
 	return nil
 }

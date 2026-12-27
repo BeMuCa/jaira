@@ -13,6 +13,7 @@ export interface MoveResult {
   refusal?: Refusal;
   overrode?: { message: string }[];
   trim_error?: string;
+  fetch_error?: string;
   // Tickets this move wrote that could not be queued for the remote.
   not_queued?: string;
   error?: string;
@@ -139,7 +140,7 @@ export function retries(
 }
 
 export const worthTelling = (results: MoveResult[], pushError = '') =>
-  !!pushError || results.some((r) => r.refusal || r.error || r.trim_error || r.not_queued);
+  !!pushError || results.some((r) => r.refusal || r.error || r.trim_error || r.fetch_error || r.not_queued);
 
 // Nothing to do for this card: it was in the lane when the person looked and
 // still is. from is what they saw, now what the board shows.

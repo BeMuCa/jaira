@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -310,4 +311,96 @@ func TestBranchesNamingTicket(t *testing.T) {
 	if got, _ := repo.BranchesNamingTicket(".*"); len(got) != 0 {
 		t.Errorf("invalid id: got %v", got)
 	}
+}
+
+// onRemote makes ref in dir a remote-tracking branch at sha, as a fetch would.
+func onRemote(t *testing.T, dir, name, sha string) {
+	t.Helper()
+	git(t, dir, "update-ref", "refs/remotes/origin/"+name, sha)
+}
+
+// With Revs set the commits are read off the remote-tracking branches of a
+// checkout that is behind them: one on several branches counts once, a merge
+// that names the ticket counts, a commit scoped to another ticket and the
+// board's snapshot branch do not.
+func TestCommitsForTicketOnRemoteBranches(t *testing.T) {
+	const id = "01M7WWZWSDHK37DGGHJFDF0YD6" // handle DF0YD6
+	at := time.Date(2026, 11, 21, 8, 0, 0, 0, time.UTC)
+	dir, repo := fixtureRepo(t)
+	base := fixtureCommit(t, dir, map[string]string{"a.go": "a"}, "base", at)
+	head := git2(t, dir, "rev-parse", "--abbrev-ref", "HEAD")
+
+	git(t, dir, "checkout", "-q", "-b", "work")
+	work := fixtureCommit(t, dir, map[string]string{"a.go": "a1"}, "feat(df0yd6, ZZZZZZ): work", at.Add(1*time.Minute))
+	plain := fixtureCommit(t, dir, map[string]string{"c.go": "c"}, "note for DF0YD6 (parser)", at.Add(2*time.Minute))
+	stranger := fixtureCommit(t, dir, map[string]string{"d.go": "d"}, "fix(ZZZZZZ): follow-up of DF0YD6", at.Add(3*time.Minute))
+	onRemote(t, dir, "story", stranger)
+	onRemote(t, dir, "again", stranger)
+	git(t, dir, "checkout", "-q", "-b", "merged", base)
+	git(t, dir, "merge", "-q", "--no-ff", "-m", "merge DF0YD6", "work")
+	merge := git2(t, dir, "rev-parse", "HEAD")
+	onRemote(t, dir, "merged", merge)
+	git(t, dir, "checkout", "-q", "--orphan", "snap")
+	snap := fixtureCommit(t, dir, map[string]string{"s": "s"}, "added "+id, at.Add(4*time.Minute))
+	onRemote(t, dir, "jaira/board", snap)
+	git(t, dir, "checkout", "-q", head)
+	git(t, dir, "branch", "-q", "-D", "work", "merged", "snap")
+
+	if got, _ := repo.CommitsForTicket("", id); len(got) != 0 {
+		t.Fatalf("HEAD reaches none, got %v", got)
+	}
+	repo.Revs = []string{"--exclude=*/jaira/board", "--remotes"}
+	got, err := repo.CommitsForTicket("", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The merge is made now, so it sorts after or before the dated ones.
+	slices.Sort(got)
+	want := []string{work, plain, merge}
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v (stranger %s, snapshot %s)", got, want, stranger, snap)
+	}
+}
+
+// A rebased copy of a patch has the key of the original, an amended one does
+// not, and a commit without a patch keeps its sha.
+func TestPatchIDs(t *testing.T) {
+	at := time.Date(2026, 11, 21, 8, 0, 0, 0, time.UTC)
+	dir, repo := fixtureRepo(t)
+	base := fixtureCommit(t, dir, map[string]string{"a.go": "a\n"}, "base", at)
+	one := fixtureCommit(t, dir, map[string]string{"b.go": "b\n"}, "work", at.Add(time.Minute))
+	bin := fixtureCommit(t, dir, map[string]string{"x.bin": "\x00one"}, "binary", at.Add(2*time.Minute))
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", "empty")
+	empty := git2(t, dir, "rev-parse", "HEAD")
+	git(t, dir, "checkout", "-q", "--detach", base)
+	fixtureCommit(t, dir, map[string]string{"c.go": "c\n"}, "other", at.Add(3*time.Minute))
+	git(t, dir, "cherry-pick", one)
+	rebased := git2(t, dir, "rev-parse", "HEAD")
+	bin2 := fixtureCommit(t, dir, map[string]string{"x.bin": "\x00two"}, "binary", at.Add(4*time.Minute))
+	git(t, dir, "checkout", "-q", "--detach", base)
+	amended := fixtureCommit(t, dir, map[string]string{"b.go": "B\n"}, "work", at.Add(5*time.Minute))
+
+	keys := repo.PatchIDs([]string{one, rebased, amended, empty, bin, bin2})
+	if keys[one] != keys[rebased] || keys[one] == one {
+		t.Errorf("rebased copy: %v", keys)
+	}
+	if keys[amended] == keys[one] {
+		t.Errorf("amended: %v", keys)
+	}
+	if keys[empty] != empty {
+		t.Errorf("empty commit keeps its sha: %v", keys)
+	}
+	if keys[bin] == keys[bin2] {
+		t.Errorf("two binary changes share a key: %v", keys)
+	}
+}
+
+func git2(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).Output()
+	if err != nil {
+		t.Fatalf("git %v: %v", args, err)
+	}
+	return strings.TrimSpace(string(out))
 }

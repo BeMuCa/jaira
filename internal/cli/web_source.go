@@ -54,6 +54,12 @@ type webSource struct {
 	// prFile is the PR cache the cards' pr# flag reads, resolved on first Scan:
 	// RepoStateDir asks git, and Scan runs every 2 s.
 	prFile string
+	// fetching is the branch fetch of the last press, guarded by fetchMu.
+	// fetchBranches and fetchWait stand in for the fetch and its wait in a test.
+	fetchMu       sync.Mutex
+	fetching      *branchFetch
+	fetchBranches func(remote string) error
+	fetchWait     time.Duration
 	// beforeMove runs inside the lock at the start of each move; a test sets it
 	// to panic.
 	beforeMove func()

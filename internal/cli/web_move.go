@@ -15,6 +15,7 @@ import (
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/move"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
@@ -49,8 +50,9 @@ func (w *webSource) moveGateEnv(t *ticket.Ticket) (gate.Env, error) {
 	return env, err
 }
 
-// workPlace is one checkout that can hold a ticket's code, the ticket's file
-// there ("" where it has none) and the ticket's commits that checkout reaches.
+// workPlace is one checkout that can hold a ticket's code, or the
+// remote-tracking branches, the ticket's file there ("" where it has none) and
+// the ticket's commits it reaches (their patch ids once the hunt compares).
 type workPlace struct {
 	repo *gitrepo.Repo
 	file string
@@ -66,15 +68,18 @@ func (p workPlace) holds(q workPlace) bool {
 
 // inOwnTree reads a ticket's commits and bug hunt in every place that can hold
 // its code: the served checkout, which does not reach the branch of a ticket
-// worked elsewhere, and each worktree of the ticket. A worktree that cannot be
+// worked elsewhere, each worktree of the ticket, and the remote-tracking
+// branches, where work merged on the server is. A worktree that cannot be
 // read — deleted and not pruned, no repository any more — has no commits, and
-// so counts for nothing.
+// so counts for nothing. Places are compared by patch, so a branch rebased here
+// and the old copy still on the remote are the same work.
 func (w *webSource) inOwnTree(env gate.Env) gate.Env {
 	trees := worktrees(w.s.Root)
+	snapshot := settings.Load().SnapshotBranchName()
+	served := &gitrepo.Repo{Dir: w.s.WorkTree()}
 	places := func(t *ticket.Ticket) []workPlace {
 		var out []workPlace
-		add := func(dir, file string) {
-			repo := &gitrepo.Repo{Dir: dir}
+		add := func(repo *gitrepo.Repo, file string) {
 			shas, _ := repo.CommitsForTicket(file, t.ID) // best effort, as edit.DeriveCommits
 			out = append(out, workPlace{repo: repo, file: file, shas: shas})
 		}
@@ -86,15 +91,35 @@ func (w *webSource) inOwnTree(env gate.Env) gate.Env {
 			if m, _ := filepath.Glob(filepath.Join(tree.dir, ticket.DirName, ticket.TicketsSubdir, t.ID+"*.md")); len(m) > 0 {
 				file = m[0]
 			}
-			add(tree.dir, file)
+			add(&gitrepo.Repo{Dir: tree.dir}, file)
 		}
-		add(w.s.WorkTree(), t.Path)
+		add(served, t.Path)
+		// Last: a copy of a patch listed before it is left out. The snapshot
+		// branch's messages list full ids, so it is no code of anybody's.
+		add(&gitrepo.Repo{Dir: served.Dir, Revs: []string{"--exclude=*/" + snapshot, "--remotes"}}, t.Path)
 		return out
 	}
-	env.DeriveCommits = func(t *ticket.Ticket) []string {
+	patches := func(all []workPlace) map[string]string {
 		var shas []string
-		for _, p := range places(t) {
+		for _, p := range all {
 			shas = ticket.MergeCommits(shas, p.shas)
+		}
+		return served.PatchIDs(shas)
+	}
+	env.DeriveCommits = func(t *ticket.Ticket) []string {
+		all := places(t)
+		keys := patches(all)
+		var shas []string
+		listed := map[string]bool{}
+		for _, p := range all {
+			for _, sha := range p.shas {
+				// A checkout's own history is listed whole, as ever.
+				if len(p.repo.Revs) > 0 && listed[keys[sha]] || slices.Contains(shas, sha) {
+					continue
+				}
+				listed[keys[sha]] = true
+				shas = append(shas, sha)
+			}
 		}
 		return shas
 	}
@@ -108,6 +133,12 @@ func (w *webSource) inOwnTree(env gate.Env) gate.Env {
 		reports := make([]gitrepo.HuntReport, len(all))
 		for i, p := range all {
 			all[i].shas = p.repo.NoMerges(p.shas)
+		}
+		keys := patches(all)
+		for i := range all {
+			for j, sha := range all[i].shas {
+				all[i].shas[j] = keys[sha]
+			}
 		}
 		for i, p := range all {
 			if slices.ContainsFunc(all, func(q workPlace) bool { return q.holds(p) && !p.holds(q) }) {
@@ -156,7 +187,7 @@ func unread(t *ticket.Ticket) error {
 // moveOne is 'jaira move' for one ticket, with w.mu held. A ticket that landed
 // is appended to landed, for the caller to run the hook for once the lock is
 // gone.
-func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticket) (res web.MoveResult, err error) {
+func (w *webSource) moveOne(id string, in web.MoveInput, fetched fetchOutcome, landed *[]*ticket.Ticket) (res web.MoveResult, err error) {
 	res.ID = id
 	w.late.wrote = nil
 	defer func() { res.Recorded = w.late.recorded() }()
@@ -223,6 +254,19 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 	if onRef && in.Version == "" {
 		return res, unread(t)
 	}
+	// Writing the ref fetches too: refused here, before that one could hang.
+	if onRef && fetched.noAnswer {
+		return res, fmt.Errorf("%s: the branches got %s, and the ticket is only on its ref here, so nothing was written — press again: %w",
+			ticket.Handle(t.ID), fetched.problem, web.ErrConflict)
+	}
+	res.FetchError = fetched.problem
+
+	from, ok := env.Lanes.Get(t.Status)
+	// The board's accept: a person pressing the key.
+	accept := ok && from.RequiresHumanExit && target.Terminal && env.Lanes.Index(target.ID) > env.Lanes.Index(t.Status)
+	if len(in.Confirm) > 0 && (!accept || in.Version == "") {
+		return res, invalid("confirm is taken by the accept only, and only with version")
+	}
 
 	// Work a person sends back out of their own lane leaves with the reason, as
 	// in the terminal board; no override reaches it, since the gate does not
@@ -256,6 +300,17 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 	// What the person typed is written before the gate runs and a refused move
 	// keeps it, as the command's staging does: one request, one move.
 	stage := edit.StageMoveFields(question, reason, what, why, resolves)
+	if len(in.Confirm) > 0 {
+		fields := stage
+		stage = func(t *ticket.Ticket) error {
+			if fields != nil {
+				if err := fields(t); err != nil {
+					return err
+				}
+			}
+			return confirmItems(t, in.Confirm, w.s.Actor, time.Now())
+		}
+	}
 
 	req := move.Request{
 		To: target.ID, From: in.From, Actor: w.s.Actor, ActorAliases: coreidentity.Aliases(w.root),
@@ -267,9 +322,8 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 			return err
 		},
 	}
-	if from, ok := env.Lanes.Get(t.Status); ok && from.RequiresHumanExit && target.Terminal &&
-		env.Lanes.Index(target.ID) > env.Lanes.Index(t.Status) {
-		// The board's accept: a person pressing the key. The page cannot tell a
+	if accept {
+		// The page cannot tell a
 		// person from another local process (any request that reaches 127.0.0.1
 		// with a JSON body counts), so any such request can accept from signoff.
 		// That is intended: the spec makes a web write a person's write, and the
@@ -282,19 +336,24 @@ func (w *webSource) moveOne(id string, in web.MoveInput, landed *[]*ticket.Ticke
 		// Deciding takes nobody's ticket over, and what was judged above holds
 		// for one lane only.
 		req.ClaimOnPull, req.From = false, t.Status
+	}
+	// Ticks and move are one write: a refused move.Move without Write keeps what
+	// was staged.
+	if onRef || len(in.Confirm) > 0 {
 		req.Write = func(id string, change func(*ticket.Ticket) error) (*ticket.Ticket, error) {
 			tk, _, err := edit.Write(w.s, w.y, id, "", "moved", "press again", change)
 			return tk, err
 		}
-		env = w.inOwnTree(env)
 	}
+	env = w.inOwnTree(env)
 
 	r, err := move.Move(w.s, env, t.ID, req)
 	if err != nil {
-		return res, webErr(err)
+		return res, webErr(pageErr(t, err))
 	}
 	if len(r.Refused) > 0 {
-		return res, &web.MoveRefusal{Refused: r.Refused, ForceAllowed: true, Needs: needsOf(r.Refused)}
+		refused := pageWords(r.Refused, env.Lanes, t, onRef)
+		return res, &web.MoveRefusal{Refused: fetched.say(refused), ForceAllowed: true, Needs: needsOf(r.Refused)}
 	}
 	res.Moved = true
 	res.Overrode, res.DoDUnticked = r.Overrode, r.DoDUnticked
@@ -313,14 +372,65 @@ func fireMoved(root, actor string, landed []*ticket.Ticket) {
 	}
 }
 
+// fetchOutcome is what fetchFor said.
+type fetchOutcome struct {
+	problem  string
+	noAnswer bool
+}
+
+// say adds to the refusals judged by commits that they may be judged on old
+// branches.
+func (f fetchOutcome) say(vs gate.Violations) gate.Violations {
+	if f.problem == "" {
+		return vs
+	}
+	for i := range vs {
+		switch vs[i].Code {
+		case gate.CodeNeedsCommits, gate.CodeNeedsBughunt, gate.CodeHuntUncommitted:
+			vs[i].Message += fmt.Sprintf(". The branches could not be fetched (%s), so this was judged on what was fetched last", f.problem)
+		}
+	}
+	return vs
+}
+
+// confirmItems ticks what the person confirmed in the accept dialog. An item
+// that no longer reads as the page showed it refuses the whole write.
+func confirmItems(t *ticket.Ticket, confirm []web.Confirm, actor string, now time.Time) error {
+	body := t.Doc().Body()
+	seen := map[int]bool{}
+	for _, c := range confirm {
+		i := c.N - 1
+		if i < 0 || i >= len(t.DoDItems) || seen[i] || t.DoDItems[i].Text != c.Text || t.DoDItems[i].Settled() {
+			return fmt.Errorf("%s: criterion %d is not as the page showed it; nothing was written — read it again: %w",
+				ticket.Handle(t.ID), c.N, web.ErrConflict)
+		}
+		seen[i] = true
+		proof := fmt.Sprintf("confirmed by %s in the web board on %s", actor, now.Format("2006-01-02"))
+		if was := t.DoDItems[i].Proof; was != "" {
+			proof = was + "; " + proof
+		}
+		var err error
+		if body, err = ticket.SetItemState(body, ticket.SectionDoD, i, ticket.StateDone); err != nil {
+			return err
+		}
+		if body, err = ticket.SetItemProof(body, ticket.SectionDoD, i, proof); err != nil {
+			return err
+		}
+	}
+	t.Doc().SetBody(body)
+	return nil
+}
+
 func (w *webSource) Move(id string, in web.MoveInput) (web.MoveNotes, error) {
 	var landed []*ticket.Ticket
 	var res web.MoveResult
 	var err error
 	var actor string
+	var fetched fetchOutcome
+	fetched.problem, fetched.noAnswer = w.fetchFor([]string{id}, in.To)
 	func() {
 		defer w.begin()() // a panic in the move must not leave the write lock held
-		res, err = w.moveOne(id, in, &landed)
+		res, err = w.moveOne(id, in, fetched, &landed)
 		actor = w.s.Actor
 	}()
 	fireMoved(w.root, actor, landed)
@@ -365,6 +475,11 @@ func (w *webSource) MoveMany(ids []string, in web.MoveInput, from, shown map[str
 	results := make([]web.MoveResult, 0, len(ids))
 	var actor string
 	var err error
+	if len(in.Confirm) > 0 {
+		return nil, invalid("a bulk move takes no confirm")
+	}
+	var fetched fetchOutcome
+	fetched.problem, fetched.noAnswer = w.fetchFor(ids, in.To)
 	func() {
 		defer w.begin()() // a panic in the move must not leave the write lock held
 		tickets, lanes, clash, e := w.byTicket("from", ids, from)
@@ -389,7 +504,7 @@ func (w *webSource) MoveMany(ids []string, in web.MoveInput, from, shown map[str
 					}
 					in.Shown = &q
 				}
-				res, moveErr = w.moveOne(id, in, &landed)
+				res, moveErr = w.moveOne(id, in, fetched, &landed)
 			}
 			if moveErr != nil {
 				res.Fail(moveErr)

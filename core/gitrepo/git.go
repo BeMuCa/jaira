@@ -21,7 +21,13 @@ import (
 )
 
 // Repo is a git working tree.
-type Repo struct{ Dir string }
+type Repo struct {
+	Dir string
+	// Revs, when set, are the revision arguments a ticket's commits and hunt
+	// are read from in place of HEAD, say "--remotes". There is no working tree
+	// to look at then, and a commit scoped to other tickets is left out.
+	Revs []string
+}
 
 // ErrNoGit means the git binary is unavailable.
 var ErrNoGit = errors.New("gitrepo: git is not available on PATH")
@@ -391,25 +397,37 @@ func (r *Repo) HuntCoverage(commit, ticketID string, paths []string) (HuntState,
 	if _, err := r.run("rev-parse", "--verify", "--quiet", "HEAD^{commit}"); err != nil {
 		return HuntUnknown, fmt.Errorf("gitrepo: cannot read HEAD: %w", err)
 	}
+	tips := r.Revs
+	if len(tips) == 0 {
+		tips = []string{"HEAD"}
+	}
 	// A commit this repository does not have — rebased away and
 	// force-pushed, seen from a fresh clone — is as far from HEAD as one
 	// that is no ancestor: the hunt read code this checkout does not hold.
 	if _, err := r.run("rev-parse", "--verify", "--quiet", commit+"^{commit}"); err != nil {
 		return HuntStale, nil
 	}
-	if _, err := r.run("merge-base", "--is-ancestor", commit, "HEAD"); err != nil {
+	// Nothing listed means one of the tips reaches it.
+	if out, err := r.run(append([]string{"rev-list", "-1", commit, "--not"}, tips...)...); err != nil || strings.TrimSpace(out) != "" {
 		return HuntStale, nil
 	}
 	specs, err := r.huntedSpecs(commit, paths)
 	if err != nil {
 		return HuntStale, err
 	}
-	own, err := r.run(append([]string{"-c", "core.quotePath=false", "log", "--no-merges", "--format=", "--name-only", "-z", "--extended-regexp", "--regexp-ignore-case", "--grep=" + namesTicket(ticketID), commit + "..HEAD", "--"}, specs...)...)
+	args := append([]string{"--no-merges", "--extended-regexp", "--regexp-ignore-case", "--grep=" + namesTicket(ticketID)}, tips...)
+	later, err := r.ticketLog(ticketID, append(append(args, "^"+commit, "--"), specs...)...)
 	if err != nil {
 		return HuntStale, err
 	}
-	if r.anyCode(own) {
-		return HuntStale, nil
+	if len(later) > 0 {
+		own, err := r.run(append(append([]string{"-c", "core.quotePath=false", "show", "--format=", "--name-only", "-z"}, later...), append([]string{"--"}, specs...)...)...)
+		if err != nil || r.anyCode(own) {
+			return HuntStale, err
+		}
+	}
+	if len(r.Revs) > 0 {
+		return HuntCovers, nil
 	}
 	changed, err := r.run(append([]string{"-c", "core.quotePath=false", "diff", "--name-only", "-z", "HEAD", "--"}, specs...)...)
 	if err != nil {
@@ -487,6 +505,9 @@ func (r *Repo) huntedSpecs(commit string, paths []string) ([]string, error) {
 	specs := make([]string, 0, len(paths))
 	for _, p := range paths {
 		if !known[p] {
+			if len(r.Revs) > 0 {
+				return codeOnly, nil
+			}
 			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(p))); err != nil {
 				return codeOnly, nil
 			}

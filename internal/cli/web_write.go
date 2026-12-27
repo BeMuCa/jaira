@@ -165,6 +165,9 @@ func (w *webSource) AddNote(id string, n web.NoteInput) (*web.Noted, error) {
 	}
 	t, _, err := edit.Write(w.s, w.y, id, "", "noted", "press again", change)
 	if err != nil {
+		if was, lerr := w.s.Load(id); lerr == nil {
+			err = pageErr(was, err)
+		}
 		return nil, w.saved(webErr(err))
 	}
 	noted.To = t.Version()
@@ -328,7 +331,7 @@ func (w *webSource) Reject(id string, r web.Reject) error {
 		commits := w.inOwnTree(gate.Env{}).DeriveCommits(cur)
 		return cur.Doc().SetList(ticket.FieldCommits, ticket.MergeCommits(commits, cur.Commits))
 	})
-	return w.saved(webErr(err))
+	return w.saved(webErr(pageErr(t, err)))
 }
 
 func (w *webSource) Archive(id string) error {

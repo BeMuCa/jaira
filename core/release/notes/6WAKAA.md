@@ -10,4 +10,4 @@
 - Reject in `jaira web` a ticket whose file here is older than its ref: it is rejected on the ref and the old file is left alone.
 - Find the ticket's commits on a rejection made in `jaira web` also when the ticket was only on its ref or its file here was older: they are recorded as Accept records them.
 - Read `noted.from` in the answer of `POST tickets/{id}/notes` to learn which version the note was applied to: on a ticket written on its ref it may be one you never read.
-- Run the bug hunt in every checkout that holds commits of the ticket, merges aside, no other one has: for a ticket with no current file here, `jaira web` asks the served checkout and each worktree of the ticket before it lets it past the hunt gate.
+- Run the bug hunt over every commit of the ticket, merges aside: before `jaira web` lets a ticket past the hunt gate it asks the served checkout, each worktree of the ticket and the remote-tracking branches.

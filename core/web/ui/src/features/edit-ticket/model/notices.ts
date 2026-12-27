@@ -49,11 +49,13 @@ export function queuedOf(queued: Record<string, string>, repo: string, id: strin
   return Object.entries(queued).flatMap(([k, v]) => (k.startsWith(under) ? [[k.slice(under.length), v]] : []));
 }
 
-// What a move that landed still has to say: the lane's filing that failed, and
-// a definition of done none of which is ticked. '' when it has nothing.
-export function moveNote(t: { trim_error?: string; dod_unticked?: number }) {
+// What a move that landed still has to say: the lane's filing that failed, a
+// definition of done none of which is ticked, and branches it could not fetch.
+// '' when it has nothing.
+export function moveNote(t: { trim_error?: string; dod_unticked?: number; fetch_error?: string }) {
   const said = [];
   if (t.trim_error) said.push(`Moved, but not filed away: ${t.trim_error}`);
   if (t.dod_unticked) said.push(`Moved with none of its ${t.dod_unticked} Done when items ticked.`);
+  if (t.fetch_error) said.push(`Moved, judged on what was fetched last: the branches could not be fetched (${t.fetch_error}).`);
   return said.join(' ');
 }

@@ -1,0 +1,117 @@
+package cli
+
+import (
+	"fmt"
+	"os/exec"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/gitref"
+)
+
+// Before a press that is judged by commits the page fetches the branches: work
+// merged on the server is in a remote-tracking branch of the served checkout
+// only once somebody fetched, and nobody may have.
+
+// fetchWait is how long a press waits for the fetch.
+const fetchWait = 15 * time.Second
+
+// branchFetch is one fetch, running or done; err is read once done is closed.
+type branchFetch struct {
+	done chan struct{}
+	err  error
+}
+
+// needsBranches says a move to lane to is judged by commits for one of ids:
+// the lane requires them, or a person releases it, which asks for a bug hunt.
+// It also returns the handle to fetch with, and the remotes: the board's, and
+// the one the served branch tracks. The lock is held for this only, not for the
+// fetch.
+func (w *webSource) needsBranches(ids []string, to string) (*gitref.Repo, []string) {
+	defer w.begin()()
+	needs := slices.ContainsFunc(ids, func(id string) bool {
+		t, err := w.s.Load(id)
+		if err != nil {
+			return false // the move says what is wrong with it
+		}
+		env, err := w.moveGateEnv(t)
+		if err != nil {
+			return false
+		}
+		target, ok := env.Lanes.Get(strings.TrimSpace(to))
+		return ok && t.Status != target.ID && (target.RequiresCommits || target.RequiresHumanExit)
+	})
+	if !needs {
+		return nil, nil
+	}
+	// A handle of its own: actAsNow renames the syncer's while this one runs.
+	repo := &gitref.Repo{Dir: w.y.Repo.Dir, Env: w.y.Repo.Env}
+	have := strings.Fields(gitAt(w.s.WorkTree(), "remote"))
+	tracked := ""
+	if branch := gitAt(w.s.WorkTree(), "symbolic-ref", "--quiet", "--short", "HEAD"); branch != "" {
+		tracked = gitAt(w.s.WorkTree(), "config", "branch."+branch+".remote")
+	}
+	var remotes []string
+	for _, r := range []string{w.y.Repo.RemoteName(), tracked} {
+		if slices.Contains(have, r) && !slices.Contains(remotes, r) {
+			remotes = append(remotes, r)
+		}
+	}
+	return repo, remotes
+}
+
+// fetchFor brings the branches up to date for a move of ids to lane to. problem
+// is "" when they are current or there is nothing to fetch; noAnswer says the
+// fetch is still running after the wait. It goes on, so a big first fetch is not
+// thrown away, and the next press joins it instead of starting another.
+//
+// shortcut: a fetch that never returns is joined until the server restarts; give
+// it a deadline of its own if that happens.
+func (w *webSource) fetchFor(ids []string, to string) (problem string, noAnswer bool) {
+	repo, remotes := w.needsBranches(ids, to)
+	if len(remotes) == 0 {
+		return "", false
+	}
+	fetch, wait := repo.FetchBranches, fetchWait
+	if w.fetchBranches != nil {
+		fetch, wait = w.fetchBranches, w.fetchWait
+	}
+	w.fetchMu.Lock()
+	f := w.fetching
+	if f != nil {
+		select {
+		case <-f.done:
+			f = nil
+		default:
+		}
+	}
+	if f == nil {
+		f = &branchFetch{done: make(chan struct{})}
+		w.fetching = f
+		go func() {
+			defer close(f.done)
+			for _, r := range remotes {
+				if err := fetch(r); err != nil && f.err == nil {
+					f.err = err
+				}
+			}
+		}()
+	}
+	w.fetchMu.Unlock()
+	select {
+	case <-f.done:
+		if f.err == nil {
+			return "", false
+		}
+		return strings.Join(strings.Fields(f.err.Error()), " "), false
+	case <-time.After(wait):
+		return fmt.Sprintf("no answer in %s", wait), true
+	}
+}
+
+// gitAt is one git answer read in dir, "" when git has none.
+func gitAt(dir string, args ...string) string {
+	out, _ := exec.Command("git", append([]string{"-C", dir}, args...)...).Output()
+	return strings.TrimSpace(string(out))
+}

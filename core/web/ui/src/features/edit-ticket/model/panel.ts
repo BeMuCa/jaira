@@ -1,7 +1,7 @@
 // What the ticket panel decides without a screen: its tabs, a checklist box's
 // steps, and where Give back and Answer may send a ticket.
 import type { BoardLane } from '@/entities/board';
-import { norm, type Slot } from './drafts.ts';
+import { itemsOf, norm, type Slot } from './drafts.ts';
 import { placeOf, type FullTicket } from '../../../entities/ticket/model/full.ts';
 
 export const TABS = ['overview', 'review', 'notes', 'links'] as const;
@@ -41,6 +41,15 @@ export const giveBackLanes = (lanes: BoardLane[], status: string) =>
 export const startLane = (lanes: BoardLane[], picked?: string) =>
   [picked, lanes.find((l) => l.kind === 'parking')?.id, 'in-progress']
     .find((id) => lanes.some((l) => l.id === id)) ?? '';
+
+// The criteria Accept asks the person about: still open, where the lane it
+// moves to demands them.
+export const confirms = (t: FullTicket) =>
+  t.panel.accept_confirms ? itemsOf(t, 'dod').filter((i) => i.state === 'todo' || i.state === 'doing') : [];
+
+// A tick belongs to what it was set on: a criterion reworded or renumbered
+// meanwhile loses it.
+export const tickKey = (i: { n: number; text: string }) => `${i.n} ${i.text}`;
 
 // The question on one line: the server refuses a note whose later line reads
 // like a heading or a checklist item.

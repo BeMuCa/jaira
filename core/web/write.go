@@ -98,6 +98,13 @@ type Reject struct {
 	Version string `json:"version"`
 }
 
+// Confirm names one definition-of-done item by its number and the text the page
+// showed for it.
+type Confirm struct {
+	N    int    `json:"n"`
+	Text string `json:"text"`
+}
+
 // MoveInput is a lane change: 'jaira move' with the flags a person's move
 // brings. Question is for a lane a question waits in, Reason for a parking
 // lane, Note for the reason a person gives when work leaves their lane for an
@@ -121,6 +128,10 @@ type MoveInput struct {
 	// Shown is the question the page showed, "" for none: the move empties no
 	// other. Left out by a page that does not say.
 	Shown *string `json:"shown"`
+	// Confirm are the definition-of-done items the person ticked in the accept
+	// dialog. They are ticked in the move's own write, so a refused move ticks
+	// none. Only the accept takes them, and only with Version.
+	Confirm []Confirm `json:"confirm"`
 	// Version is the ticket's version the page showed; another one by the time
 	// of the write is refused and nothing is written. A ticket with no current
 	// file here is refused without one, so a bulk move, which takes none, moves
@@ -176,6 +187,9 @@ type MoveNotes struct {
 	Overrode    []gate.Violation `json:"overrode,omitempty"`
 	DoDUnticked int              `json:"dod_unticked,omitempty"`
 	TrimError   string           `json:"trim_error,omitempty"`
+	// FetchError says the branches could not be fetched, so the move was judged
+	// on what was fetched last.
+	FetchError string `json:"fetch_error,omitempty"`
 	// Recorded covers every ticket the move wrote, the ones its lane filed
 	// away included; set on a refused move too, which keeps the typed text.
 	Recorded
@@ -531,6 +545,9 @@ func (h *Hub) writesWith(do func(hd *Handle, w http.ResponseWriter, r *http.Requ
 		}
 		if notes.TrimError != "" {
 			ans["trim_error"] = notes.TrimError
+		}
+		if notes.FetchError != "" {
+			ans["fetch_error"] = notes.FetchError
 		}
 		rec.into(ans)
 		if msg := pushError(rec.NotQueued, pushErr); msg != "" {

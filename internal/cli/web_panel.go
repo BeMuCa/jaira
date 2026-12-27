@@ -56,11 +56,13 @@ func (w *webSource) panel(t *ticket.Ticket, set *lane.Set, ix *link.Index) map[s
 	// Accept and Raise follow-up are the sign-off screen's: only a lane a
 	// person has to leave offers them. The terminal lane is the one of the
 	// ticket's own board, which may not be the board on screen.
-	acceptTo := ""
+	// acceptConfirms says Accept moves into a lane that asks for the definition
+	// of done, so the page lets the person tick the open criteria on the way.
+	acceptTo, acceptConfirms := "", false
 	var followUp map[string]string
 	if known && l.RequiresHumanExit {
 		if term := set.Terminal(); term != nil {
-			acceptTo = term.ID
+			acceptTo, acceptConfirms = term.ID, term.RequiresNonModelSignal
 		}
 		title, context, assignee := edit.FollowUp(t, "Raised from the review of "+ticket.Handle(t.ID)+".", w.s.Actor)
 		followUp = map[string]string{"title": title, "context": context, "assignee": assignee}
@@ -71,20 +73,21 @@ func (w *webSource) panel(t *ticket.Ticket, set *lane.Set, ix *link.Index) map[s
 	_, live := session.ClaimActive(t, "")
 	return map[string]any{
 		// The ticket's own board's, for Give back and Answer.
-		"lanes":        webLanes(set),
-		"accept_to":    acceptTo,
-		"terminal":     terminal,
-		"unknown_lane": !known && t.Status != "",
-		"follow_up":    followUp,
-		"claim":        map[string]any{"by": t.ClaimedBy, "live": live, "mine": t.ClaimedBy != "" && t.ClaimedBy == w.session()},
-		"notes":        notes,
-		"rest":         ticket.DropLeadingTitle(ticket.StripChecklistSections(ticket.StripNotes(t.Body))),
-		"waiting":      waiting,
-		"owed":         owed,
-		"sources":      srcs,
-		"lane_fields":  fields,
-		"missing":      append([]string{}, validate.Missing(t)...),
-		"commits":      commits,
-		"links":        links,
+		"lanes":           webLanes(set),
+		"accept_to":       acceptTo,
+		"accept_confirms": acceptConfirms,
+		"terminal":        terminal,
+		"unknown_lane":    !known && t.Status != "",
+		"follow_up":       followUp,
+		"claim":           map[string]any{"by": t.ClaimedBy, "live": live, "mine": t.ClaimedBy != "" && t.ClaimedBy == w.session()},
+		"notes":           notes,
+		"rest":            ticket.DropLeadingTitle(ticket.StripChecklistSections(ticket.StripNotes(t.Body))),
+		"waiting":         waiting,
+		"owed":            owed,
+		"sources":         srcs,
+		"lane_fields":     fields,
+		"missing":         append([]string{}, validate.Missing(t)...),
+		"commits":         commits,
+		"links":           links,
 	}
 }
