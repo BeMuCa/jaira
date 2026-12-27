@@ -19,20 +19,23 @@ related:
   - 01MAS4JM1N0HVYHB4WJKSA3BER
 commits: []
 created-at: 2026-12-27T06:30:42Z
-updated-at: 2026-12-27T07:09:32Z
+updated-at: 2026-12-27T07:41:47Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1824703
 claimed-at: 2026-12-27T06:31:25Z
 executed-by: opus-5-6 medium
-outcome-what: "Ein Dateiname aus einem Meilenstein-Ref gilt nur noch als einfacher Name, sonst wird der Meilenstein uebergangen und in jaira fetch, --json (milestones_skipped) und auf dem Board genannt. Meilensteine und jaira pull schreiben nicht mehr durch einen Link aus .jaira hinaus, auch nicht ueber den alten Namens-Ref. Ein Ticket-Ref, dessen Inhalt eine andere Kennung traegt, ist kein Ticket."
+outcome-what: "Ein Dateiname aus einem Meilenstein-Ref gilt nur noch als einfacher Name, sonst wird der Meilenstein uebergangen und in jaira fetch, --json (milestones_skipped) und auf dem Board genannt; ein Meilenstein-Befehl stellt nichts ueber einen solchen Ref. Ein Ref unter altem Namen gilt nur fuer seine eigene Datei. Meilensteine und jaira pull schreiben nicht durch einen Link aus .jaira hinaus. Ein Ticket-Ref, dessen Inhalt eine andere Kennung traegt, ist kein Ticket."
 outcome-why: Beim Holen wurde vom Dateinamen nur die Endung geprueft.
-outcome-resolves: "DoD 1-5 mit Tests belegt; die Fehlertests scheitern ohne die Pruefung. Geprueft: gleichzeitige Schreiber (unter der Meilenstein-Sperre), Fehlerpfade, ungewoehnliche Eingaben, Rechte."
-review-summary: "core/refsync/refsync.go IncomingMilestones: fuehrt die Datei eines Meilensteins aus .jaira hinaus und gibt es noch einen Ref unter seinem alten Namen, bricht adoptOldRef das ganze Holen ab, statt nur diesen Meilenstein zu uebergehen wie beim Ziel selbst; denselben Weg nehmen (y.skipped, weiter)"
-round: 2
-back-from: critique
+outcome-resolves: "DoD 1-5 mit Tests belegt. Geprueft: gleichzeitige Schreiber (Lease und Meilenstein-Sperre), Fehlerpfade, ungewoehnliche Eingaben, Rechte."
+review-summary: "none"
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
+review-gaps: "none: gesucht nach vorhandener Pruefung (ValidID, boardNameRe, NormalizeName): keine passt, weil von Hand benannte Meilensteine frei heissen duerfen; Pull liest den Inhalt zweimal ein, einmal je Aufruf, stehen gelassen"
+test-verdict: "pass: affected tests green (rc=0), DoD 1-5 checked, binary run on a scratch board: skip named, link not followed, directory link exits 1 with nothing written, two fetches beside a create lose nothing"
+hunt-verdict: "fail: a milestone command overwrites a newer ref whose file name is refused (bughunt at 87ff3ae37)"
 ---
 
 # Dateinamen aus Refs werden vor dem Schreiben geprueft
@@ -40,7 +43,7 @@ back-count: 1
 ## Definition of Done
 
 - [x] Ein Dateiname aus einem Ref gilt nur als einfacher Name ohne Pfadanteile, auch nicht mit Backslash oder Laufwerk (Windows); sonst wird der Eintrag uebergangen und einmal genannt; Test fuer Schreiben und Loeschen
-  proof: core/gitref/gitref.go:398 plainFile; TestAFileNameThatIsNotPlainIsPassedOver (write, remove), TestACatchUpPassesOverAFileNameThatIsNotPlain, TestASkippedMilestoneIsToldOnce, TestFetchNamesASkippedMilestoneOnce
+  proof: core/gitref/gitref.go plainFile; TestAFileNameThatIsNotPlainIsPassedOver (write, remove), TestACatchUpPassesOverAFileNameThatIsNotPlain, TestAnOldNameRefSpeaksForItsOwnFileOnly, TestAnEditDoesNotOverwriteARefThatWasPassedOver, TestASkippedMilestoneIsToldOnce
 - [x] Alle anderen Stellen, die einen Namen aus einem Ref zu einem Pfad machen (Tickets, Epics, Boards, Logbuch, Personen), sind geprueft und am Ticket mit Datei:Zeile genannt; was dieselbe Luecke hat, ist mit behoben
   proof: Notiz 'Stellen, die einen Namen aus einem Ref zu einem Pfad machen'; core/refsync/refsync.go ticketOf, TestARefThatCarriesAnotherIDIsNoTicket
 - [x] Ein symbolischer Link am Ziel fuehrt das Schreiben nicht aus .jaira hinaus; Test
@@ -75,3 +78,15 @@ In Ordnung, nichts geaendert: Titel im Ticket-Dateinamen core/ticket/id.go:41 (S
 - **2026-12-27 07:07 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-27 07:09 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-27 07:09 · Sascha** — Zeilen in core/refsync/refsync.go nach der Nachbesserung: 412,468,550,623,1155,2020,2239,2314
+- **2026-12-27 07:09 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 07:09 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 07:30 · Sascha** — waiting: Fehlersuche (jaira-role-bughunt) und letzter Testlauf (gitref, milestone, ticket, tui) since 07:30
+- **2026-12-27 07:36 · Sascha** — bughunt: change: blocker: core/refsync/refsync.go:598 (CatchUpMilestones) - class: a milestone whose file name on its ref is refused is passed over silently by the catch-up, but the milestone command then writes on from the old local file with the ref's CURRENT SHA as lease (RecordMilestone, refsync.go:328), so the teammate's version is overwritten without a word - what lockAndMigrate's comment calls KWQCYZ; mergeRefused (refsync.go:1119) reads through the same refusal and gives up; example: a teammate renames a milestone by hand to 'Q4: launch' and adds a ticket, I have it as 'a' and run a milestone add: the push is accepted, their ticket and their name are gone from the ref; the fetch before it did list the milestone as skipped; ran: heavy go test -overlay (scratch test) ./core/refsync -run TestZLostUpdate: on the branch the ref holds only my ticket, on cdf07c5f6 both; fix idea: refuse the write of that milestone while its ref's name is refused
+- **2026-12-27 07:36 · Sascha** — bughunt: change: core/milestone/migrate.go:183 - class: ErrOutsideBoard from one linked milestone file ends the whole walk instead of passing that file over, also in CatchUpMilestones (refsync.go:623), where it stops the edit of every other milestone (the release note announces that one for milestone commands); example: q4-<ID>.md is a link out of .jaira, it has no ref, and an old q4.md with an edit lies beside it: every fetch writes what the refs bring, then ends with the error, zz.md is never moved to its ID, publishUnsent never runs, and Skipped is empty; ran: scratch test TestZMigrateLink: error on both of two fetches on the branch, none on cdf07c5f6. No data lost
+- **2026-12-27 07:36 · Sascha** — bughunt: pre-existing: core/refsync/refsync.go:438 - class: the branch for a rename mark of the name-keyed era trusts the file name on the ref without comparing it with the ref's key, unlike the ID branch above it, which checks ref.ID != key; blame: b54bb3a5e (before the ticket); ran: scratch test TestZMark, same result on the branch and on cdf07c5f6. Effect and example are in the hunt's report to the worker, not here
+- **2026-12-27 07:36 · Sascha** — hunt report: 3 findings, 2 change (1 blocker), 1 pre-existing, all as notes on 7KMFSZ | read whole: core/gitref/gitref.go, core/refsync/refsync.go, core/milestone/milestone.go and migrate.go (and write.go), core/ticket/inboard.go, internal/cli/fetch.go, internal/tui/refs.go, the new tests; as a diff only: internal/tui/model.go, docs/COMMANDS.md | not checked: Windows and case-insensitive file systems (no machine here); the hunter saw the ticket's goal and context by mistake through one plain jaira show, so this hunt was not fully blind
+- **2026-12-27 07:36 · Sascha** — bughunt: done at 87ff3ae37 - 3 findings (2 change, 1 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/gitref/gitref.go core/milestone/migrate.go core/milestone/milestone.go core/refsync/refname_test.go core/refsync/refsync.go core/release/notes/7KMFSZ.md core/ticket/inboard.go docs/COMMANDS.md internal/cli/fetch.go internal/cli/fetchskipped_test.go internal/tui/model.go internal/tui/refs.go internal/tui/skipped_test.go
+- **2026-12-27 07:37 · Sascha** — decision (worker 2026-12-27): alle drei Funde der Fehlersuche werden hier behoben, auch der aeltere: er betrifft genau das Ziel (ein Holen loescht nur, was jaira dort anlegen wuerde).
+- **2026-12-27 07:37 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 07:41 · Sascha** — Behoben nach der Fehlersuche: RecordMilestone stellt nichts ueber einen Ref, dessen Datei hier nicht gelesen wurde (gitref.ErrMilestoneFile; die Datei hier bleibt geaendert, der Befehl warnt). Migrate und CatchUpMilestones uebergehen eine verlinkte Datei und machen mit den anderen weiter. Ein Ref unter altem Namen gilt nur fuer <Name>.md (IncomingMilestones, file != key+.md). Tests: TestAnEditDoesNotOverwriteARefThatWasPassedOver, TestALinkedMilestoneDoesNotHoldUpTheOthers, TestACatchUpGoesOnPastALinkedMilestone, TestAnOldNameRefSpeaksForItsOwnFileOnly. Die Zeilennummern der ersten Stellen-Notiz sind dadurch verschoben: 419,480,562,635,1170,2035,2254,2329 in refsync.go.
+- **2026-12-27 07:41 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

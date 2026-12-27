@@ -105,6 +105,10 @@ var (
 	// works, and that stays ErrOffline.
 	ErrDenied = errors.New("gitref: the remote does not let you write")
 
+	// ErrMilestoneFile means a milestone's ref does not carry exactly one .md
+	// file with a plain name. Whatever it holds, nobody here has read it.
+	ErrMilestoneFile = errors.New("does not carry exactly one .md file with a plain name")
+
 	// ErrNoRef means the ticket has no ref yet.
 	ErrNoRef = errors.New("gitref: no ref for this ticket")
 
@@ -336,7 +340,7 @@ func (r *Repo) ReadMilestone(key string) (file string, content []byte, sha strin
 	}
 	file, ok := soleMarkdown(out)
 	if !ok {
-		return "", nil, "", fmt.Errorf("gitref: ref %s does not carry exactly one .md file with a plain name", ref)
+		return "", nil, "", fmt.Errorf("gitref: ref %s %w", ref, ErrMilestoneFile)
 	}
 	content, err = r.readEntry(ref, sha, file)
 	if err != nil {
@@ -441,7 +445,7 @@ func (r *Repo) ReadMilestoneFileAt(sha string) (string, []byte, error) {
 	}
 	file, ok := soleMarkdown(out)
 	if !ok {
-		return "", nil, fmt.Errorf("gitref: commit %s does not carry exactly one .md file with a plain name", sha)
+		return "", nil, fmt.Errorf("gitref: commit %s %w", sha, ErrMilestoneFile)
 	}
 	content, err := r.readEntry(sha, sha, file)
 	return file, content, err

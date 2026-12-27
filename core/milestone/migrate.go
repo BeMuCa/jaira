@@ -3,11 +3,14 @@ package milestone
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // MigrateContent is a milestone file as the ID format wants it: every
@@ -49,11 +52,13 @@ func Pending(root string) bool {
 
 // Result is what Migrate did: the files it moved ("old.md -> new.md"), the
 // milestones that took an edit an older build had made to their old file, and
-// the fields where that edit clashed with this side's.
+// the fields where that edit clashed with this side's. Skipped names the old
+// files left where they are because their ID file is a link out of .jaira.
 type Result struct {
 	Moved     []string
 	Adopted   []string
 	Conflicts []Conflict
+	Skipped   []string
 }
 
 // oldRefTip is what Migrate asks a Recorder that knows refs, to record the
@@ -136,6 +141,9 @@ func Migrate(root string, rec Recorder) (Result, error) {
 		}
 		return res, err
 	}
+	if err := ticket.InBoard(root, Dir(root)); err != nil {
+		return res, err
+	}
 	var recErr *RecordError
 	tip := func(name string) string {
 		if r, ok := rec.(oldRefTip); ok {
@@ -175,6 +183,10 @@ func Migrate(root string, rec Recorder) (Result, error) {
 			}
 			if !StaleOld(rec, base, content) {
 				adopted, conflicts, err := AdoptOld(root, rec, id, base, content, tip(base))
+				if errors.Is(err, ticket.ErrOutsideBoard) {
+					res.Skipped = append(res.Skipped, fmt.Sprintf("%s (%v)", base, err))
+					continue
+				}
 				var re *RecordError
 				if errors.As(err, &re) {
 					if recErr == nil {

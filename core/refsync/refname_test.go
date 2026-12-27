@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -144,6 +145,105 @@ func TestACatchUpPassesOverAFileNameThatIsNotPlain(t *testing.T) {
 		t.Fatal(err)
 	}
 	sameTree(t, before, tree(t, grace.dir))
+}
+
+// A milestone command does not write over a ref this clone could not read: what
+// it holds is a teammate's newer version.
+func TestAnEditDoesNotOverwriteARefThatWasPassedOver(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	putRef(t, ada, "K3F9QZ", "a-K3F9QZ.md", body)
+	incoming(t, ada, grace)
+	rawRef(t, ada, "K3F9QZ", "Q4: launch-K3F9QZ.md", body+"theirs\n")
+	if err := grace.syncer.Repo.Fetch(); err != nil {
+		t.Fatal(err)
+	}
+	_, err := milestone.Edit(grace.store.Root, grace.store, grace.syncer, "a", func(m *milestone.Milestone) error {
+		m.SetGoal("mine")
+		return nil
+	})
+	var re *milestone.RecordError
+	if !errors.As(err, &re) || !errors.Is(err, gitref.ErrMilestoneFile) {
+		t.Errorf("err = %v", err)
+	}
+	if _, ok := grace.syncer.Box.PendingMilestone("K3F9QZ"); ok {
+		t.Error("a write over the ref is queued")
+	}
+	if got := diskFiles(t, grace); got != "a-K3F9QZ.md" {
+		t.Errorf("disk has %s", got)
+	}
+}
+
+// A ref keyed by an old name speaks for <name>.md and for no other file.
+func TestAnOldNameRefSpeaksForItsOwnFileOnly(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	putDisk(t, grace, "mine-M7P2RT.md", body)
+	putDisk(t, grace, "q6.md", body)
+	putRef(t, ada, "q5", "mine-M7P2RT.md", "---\nstatus: filed\nrenamed-to: q7\n---\n")
+	putRef(t, ada, "q6", "q6.md", "---\nstatus: filed\nrenamed-to: q7\n---\n")
+	incoming(t, ada, grace)
+	if got := diskFiles(t, grace); got != "mine-M7P2RT.md" {
+		t.Errorf("disk has %s", got)
+	}
+}
+
+// One old file whose ID file is a link out of the board stays, and holds up
+// neither the move of the others nor a milestone command.
+func TestALinkedMilestoneDoesNotHoldUpTheOthers(t *testing.T) {
+	_, grace, _ := twoSides(t)
+	outside := filepath.Join(t.TempDir(), "outside.md")
+	if err := os.WriteFile(outside, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	linked := "q4-" + milestone.LegacyID("q4") + ".md"
+	symlink(t, outside, filepath.Join(milestone.Dir(grace.store.Root), linked))
+	putDisk(t, grace, "q4.md", body+"\n- 01M2GGKMFB1XXK7V8AFW0YGWX1\n")
+	putDisk(t, grace, "zz.md", body)
+	got, err := grace.syncer.FetchMilestones(grace.store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Skipped) != 1 || !strings.HasPrefix(got.Skipped[0], "q4 ") || len(got.Moved) != 1 {
+		t.Errorf("skipped %q moved %v", got.Skipped, got.Moved)
+	}
+	if _, err := milestone.Edit(grace.store.Root, grace.store, grace.syncer, "zz", func(m *milestone.Milestone) error {
+		m.SetGoal("mine")
+		return nil
+	}); err != nil {
+		t.Errorf("edit of another milestone: %v", err)
+	}
+	if want := "q4.md"; !strings.Contains(diskFiles(t, grace), want) {
+		t.Errorf("%s is gone", want)
+	}
+	if b, _ := os.ReadFile(outside); string(b) != body {
+		t.Errorf("the file outside says %q", b)
+	}
+}
+
+// The catch-up before a milestone command passes such a file over too.
+func TestACatchUpGoesOnPastALinkedMilestone(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	outside := filepath.Join(t.TempDir(), "outside.md")
+	if err := os.WriteFile(outside, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	putDisk(t, grace, "b-M7P2RT.md", body)
+	symlink(t, outside, filepath.Join(milestone.Dir(grace.store.Root), "a-K3F9QZ.md"))
+	for _, m := range [][2]string{{"K3F9QZ", "a-K3F9QZ.md"}, {"M7P2RT", "b-M7P2RT.md"}} {
+		rawRef(t, ada, m[0], m[1], body)
+		rawRef(t, ada, m[0], m[1], body+"newer\n")
+	}
+	if err := grace.syncer.Repo.Fetch(); err != nil {
+		t.Fatal(err)
+	}
+	if err := grace.syncer.CatchUpMilestones(grace.store.Root); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(milestone.Dir(grace.store.Root), "b-M7P2RT.md")); string(b) != body+"newer\n" {
+		t.Errorf("the other one was not brought up: %q", b)
+	}
+	if b, _ := os.ReadFile(outside); string(b) != body {
+		t.Errorf("the file outside says %q", b)
+	}
 }
 
 func symlink(t *testing.T, target, link string) {
