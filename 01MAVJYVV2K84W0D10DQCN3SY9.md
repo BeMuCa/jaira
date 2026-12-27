@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:24:38Z
+updated-at: 2026-12-27T23:25:16Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -96,3 +96,4 @@ hunt-verdict: "pass: one hunt over the branch, 9 findings, all fixed with tests;
 hunt report: 9 findings, all change, all in this one note as asked | read whole: internal/tui/inbox.go, core/inbox inbox.go derive.go box.go archive.go chat.go rows.go slug.go; as a diff: model.go, view.go, internal/cli/inbox.go, README, notes; tests in part | not checked: a real terminal, Windows, two real clones for 5. No fault found in the folding, ranking and selection: 12 random walks of 150 steps. Widths 20 to 170 overflow only below 36 columns, base up to 118.
 - **2026-12-27 23:24 · Berk** — All 9 findings of the hunt are fixed. A long message is read page by page with up and down in the conversation. A finished milestone has the time its last ticket changed, read from the logbook. A waiting message without a kind comes from a jaira before 0.8.0 (a signed one always has a kind), so it is listed as unproven. Message and entry are matched by key, no longer by names. x acts on the message that was selected, also when another arrives. Tests: TestATallMessageCanBeReadWhole, TestAMilestoneOfFiledTicketsHasAStableTime, TestAnUnprovenMessageIsANotification, TestXAcknowledgesTheMessageThatWasSelected, TestAWaitingMessageIsShownWithoutTheCopy. No second hunt: the fresh review reads the whole branch, the fixes included.
 - **2026-12-27 23:24 · Berk** — worked: testing on opus-5-6 (by jaira move)
+- **2026-12-27 23:25 · Berk** — waiting: fresh review of feat/cn3sy9 for CN3SY9, BKHK32 and JAS3WT (background agent) since 00:25
