@@ -137,7 +137,12 @@ func writeName(dir, name string, how people.How) error {
 
 // nameHere gives the person a name of their own on this board only.
 func nameHere(dir, name string) error {
-	if err := writeName(dir, strings.TrimSpace(name), people.Rename); err != nil {
+	name = strings.TrimSpace(name)
+	list, me := coreidentity.Lookup(dir)
+	if p := list.ByID(me.ID); p != nil && p.Name == name {
+		return keepName(dir) // also a name jaira would not take today
+	}
+	if err := writeName(dir, name, people.Rename); err != nil {
 		return err
 	}
 	return keepName(dir)
@@ -329,11 +334,11 @@ func settleName(cmd *cobra.Command, dir string) {
 	}
 }
 
-// alsoCalled is " (also a, b)" for somebody on the board at dir with other
-// names.
+// alsoCalled is ' (also "a, b")' for somebody on the board at dir with other
+// names, quoted: an agent and a terminal read what anybody may have pushed.
 func alsoCalled(dir, name string) string {
 	if names := coreidentity.People(dir).Names(name); len(names) > 1 {
-		return " (also " + strings.Join(names[1:], ", ") + ")"
+		return fmt.Sprintf(" (also %q)", strings.Join(names[1:], ", "))
 	}
 	return ""
 }

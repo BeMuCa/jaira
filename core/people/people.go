@@ -345,8 +345,10 @@ func (l *List) Claim(me Me, name string, how How) (bool, error) {
 		if how != Join {
 			return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, name, other.Name)
 		}
-		if p != nil {
-			l.merge(p, other, me.ID)
+		// An entry only git's name found stays: that name can be shared, and
+		// nobody asked whether its person is this one.
+		if mine := l.ByID(me.ID); mine != nil {
+			l.merge(mine, other, me.ID)
 		}
 		p = l.Find(name)
 	}
@@ -368,23 +370,24 @@ func (l *List) Claim(me Me, name string, how How) (bool, error) {
 	return before != string(l.Bytes()), nil
 }
 
-// merge moves the person from was onto to, with their names, so that what was
-// written under those stays theirs. An entry other computers stand on too only
-// loses the id: whether they are the same human is theirs to say.
+// merge takes the entry this computer stood on, from, into to with all its
+// names, so that what was written under those stays the person's. An entry
+// other computers stand on too only loses the id: whether they are the same
+// human is theirs to say.
 func (l *List) merge(from, to *Person, id string) {
-	mine := func(t string) bool { return t == idKey+id }
-	if slices.ContainsFunc(from.Tokens, func(t string) bool { return strings.HasPrefix(t, idKey) && !mine(t) }) {
-		from.Tokens = slices.DeleteFunc(from.Tokens, mine)
+	from.Tokens = slices.DeleteFunc(from.Tokens, func(t string) bool { return t == idKey+id })
+	if from.hasID() {
 		return
 	}
 	to.Aliases = append(append(to.Aliases, from.Name), from.Aliases...)
-	for _, t := range from.Tokens {
-		if !slices.Contains(to.Tokens, t) {
-			to.Tokens = append(to.Tokens, t)
+	to.Tokens = append(to.Tokens, from.Tokens...)
+	for i := range l.People {
+		// By place, not by name: a hand edit can leave two lines of one name.
+		if &l.People[i] == from {
+			l.People = slices.Delete(l.People, i, i+1)
+			return
 		}
 	}
-	gone := from.Name
-	l.People = slices.DeleteFunc(l.People, func(p Person) bool { return p.Name == gone })
 }
 
 // Check says why name cannot be a jaira name, or nil.
@@ -401,13 +404,18 @@ func check(name string) error {
 		return fmt.Errorf("%w: %q starts with #, which the people file reads as a comment", ErrBadName, name)
 	case isToken(name):
 		return fmt.Errorf("%w: %q reads as a token of the people file, not as a name", ErrBadName, name)
-	// These make two names look like one, or a name read backwards. The joiners
-	// U+200C and U+200D are fine: Persian and emoji are written with them.
-	case !utf8.ValidString(name), strings.ContainsAny(name, "\u200b\u2060\ufeff\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"),
+	case !utf8.ValidString(name), strings.ContainsFunc(name, unseen),
 		strings.ContainsFunc(name, unicode.IsControl), !strings.ContainsFunc(name, unicode.IsGraphic):
 		return fmt.Errorf("%w: %q carries a character that cannot be seen", ErrBadName, name)
 	}
 	return nil
+}
+
+// unseen reports a character that shows nothing or turns the text around, and
+// so makes two names look like one. The joiners U+200C and U+200D are let
+// through: Persian and emoji are written with them.
+func unseen(r rune) bool {
+	return r != 0x200c && r != 0x200d && unicode.In(r, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point)
 }
 
 func same(a, b string) bool { return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b)) }

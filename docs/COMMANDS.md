@@ -123,7 +123,7 @@ filtered under the jaira name, and their files stay as they are.
 
 - Your name is already on the list, on an entry that is not known to be yours:
   you are asked whether that is you. Yes puts this computer on that entry,
-  together with the names you had here; no asks for a name for this board only.
+  together with the name this computer had here; no asks for a name for this board only.
 - You changed the name of the computer: each board where you stand under the old
   one asks once whether to rename you there. The old name stays as an alias.
 

@@ -236,7 +236,7 @@ func TestASecondComputerJoinsOnAYes(t *testing.T) {
 			onComputer(t, t.TempDir())
 			gitRun(t, grace, "config", "user.name", git)
 			out := typed(t, grace, "Jane\n\n", "init")
-			if !strings.Contains(out, "Jane is already on this board's people list (also ada). Is that you?") {
+			if !strings.Contains(out, "Jane is already on this board's people list (also \"ada\"). Is that you?") {
 				t.Fatalf("not asked back:\n%s", out)
 			}
 			if coreidentity.IsMe(grace, "Jane") {
@@ -466,5 +466,31 @@ func TestAFetchForTheNameReachesTheJournal(t *testing.T) {
 	ada, _ := twoBoards(t)
 	if _, r := nameBoard(ada); r == nil || r.Fetched == nil {
 		t.Fatal("the fetch for the people list passes the journal by")
+	}
+}
+
+// A list from before may hold a name jaira refuses today; the no it offers for
+// that name has to work, or the same question comes back for ever.
+func TestAnOldNameCanBeKept(t *testing.T) {
+	ada, _ := twoBoards(t)
+	atKeyboard(t)
+	typed(t, ada, "", "whoami", "--set", "Ada")
+	odd := "A\u200bda"
+	list := strings.Replace(peopleOn(t, ada), "Ada:", odd+":", 1)
+	file := filepath.Join(t.TempDir(), "people")
+	if err := os.WriteFile(file, []byte(list), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	blob := strings.TrimSpace(gitOut(t, ada, "hash-object", "-w", file))
+	gitRun(t, ada, "read-tree", "--empty")
+	gitRun(t, ada, "update-index", "--add", "--cacheinfo", "100644,"+blob+","+gitref.PeopleFile)
+	tree := strings.TrimSpace(gitOut(t, ada, "write-tree"))
+	gitRun(t, ada, "update-ref", gitref.PeopleRef, strings.TrimSpace(gitOut(t, ada, "commit-tree", tree, "-m", "people")))
+	if q := openQuestion(ada); q.Ask != askForRename || q.Here != odd {
+		t.Fatalf("%+v", q)
+	}
+	typed(t, ada, "", "whoami", "--here", odd)
+	if q := openQuestion(ada); q.Ask != "" {
+		t.Fatalf("asked again: %+v", q)
 	}
 }
