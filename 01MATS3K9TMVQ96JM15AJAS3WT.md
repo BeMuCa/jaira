@@ -1,7 +1,7 @@
 ---
 id: 01MATS3K9TMVQ96JM15AJAS3WT
 title: Im Chat hat jede Unterhaltung ihren eigenen Entwurf; Text fuer A steht nicht in der Zeile von B
-status: todo
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T03:36:01Z
-updated-at: 2026-12-27T23:01:26Z
+updated-at: 2026-12-27T23:01:30Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:17Z
@@ -41,7 +41,7 @@ claimed-at: 2026-12-27T22:58:17Z
 
 <Steps, in order — filled in by the pre-process step, or by you.>
 
-- [ ] check each item against SA3BER's drafts with a test
+- [x] check each item against SA3BER's drafts with a test
 - [ ] build only what is missing
 
 ## Progress
