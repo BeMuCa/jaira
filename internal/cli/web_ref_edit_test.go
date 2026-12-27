@@ -81,7 +81,7 @@ func pageEdits() []pageEdit {
 
 func tagList(t *testing.T, dir string) string {
 	t.Helper()
-	b, _ := os.ReadFile(dir + "/.jaira/tags")
+	b, _ := os.ReadFile(filepath.Join(dir, ".jaira", "tags"))
 	return string(b)
 }
 
