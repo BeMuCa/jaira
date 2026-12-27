@@ -2022,58 +2022,55 @@ func LockFile(path string) (func(), error) {
 
 // lockFile does not queue its waiters, but none starves: one that has waited
 // lockYield leaves a mark at <path>.wait, and whoever comes while the mark is
-// fresh, the last holder included, does not try before it has waited as long.
+// fresh, the last holder included, waits that long before its first try.
 // From there every waiter has the same chance at each release. The mark is only
 // a request: the lock file alone excludes, so a jaira that does not know the
 // mark is still excluded, and a mark whose waiter died costs one lockYield.
 func lockFile(path string) (func(), error) {
 	start := time.Now()
-	progress := start // when the lock was last seen to change hands
+	mark := path + ".wait"
+	if markFresh(mark) {
+		time.Sleep(lockYield)
+	}
+	progress := time.Now() // when the lock was last seen to change hands
 	var holder time.Time
 	backoff := 2 * time.Millisecond
-	mark := path + ".wait"
-	yielding := markFresh(mark)
 
 	for {
 		waited := time.Since(start)
-		if waited >= lockYield {
-			yielding = false
-			if !markFresh(mark) {
-				_ = os.WriteFile(mark, []byte("\n"), 0o644)
-			}
+		if waited >= lockYield && !markFresh(mark) {
+			_ = os.WriteFile(mark, []byte("\n"), 0o644)
 		}
-		if !yielding {
-			f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-			if err == nil {
-				fmt.Fprintf(f, "%d\n", os.Getpid())
-				f.Close()
-				if waited >= lockYield {
-					os.Remove(mark) // who still waits sets it again
-				}
-				return func() { os.Remove(path) }, nil
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		if err == nil {
+			fmt.Fprintf(f, "%d\n", os.Getpid())
+			f.Close()
+			if waited >= lockYield {
+				os.Remove(mark) // who still waits sets it again
 			}
-			// On Windows a lock file the previous holder has just removed stays
-			// "delete pending" until every handle on it is closed, and creating it
-			// again in that window fails with Access is denied rather than with
-			// "exists". It is the same busy lock, so it is waited for like one; a
-			// denial that does not go away still ends in an error at the deadline.
-			busy := os.IsExist(err) || (runtime.GOOS == "windows" && os.IsPermission(err))
-			if !busy {
+			return func() { os.Remove(path) }, nil
+		}
+		// On Windows a lock file the previous holder has just removed stays
+		// "delete pending" until every handle on it is closed, and creating it
+		// again in that window fails with Access is denied rather than with
+		// "exists". It is the same busy lock, so it is waited for like one; a
+		// denial that does not go away still ends in an error at the deadline.
+		busy := os.IsExist(err) || (runtime.GOOS == "windows" && os.IsPermission(err))
+		if !busy {
+			return nil, err
+		}
+		if breakStale(path) {
+			continue
+		}
+		if fi, statErr := os.Stat(path); statErr == nil && !fi.ModTime().Equal(holder) {
+			holder, progress = fi.ModTime(), time.Now()
+		}
+		if time.Since(progress) > lockTimeout || waited > lockMaxWait {
+			os.Remove(mark)
+			if !os.IsExist(err) {
 				return nil, err
 			}
-			if breakStale(path) {
-				continue
-			}
-			if fi, statErr := os.Stat(path); statErr == nil && !fi.ModTime().Equal(holder) {
-				holder, progress = fi.ModTime(), time.Now()
-			}
-			if time.Since(progress) > lockTimeout || waited > lockMaxWait {
-				os.Remove(mark)
-				if !os.IsExist(err) {
-					return nil, err
-				}
-				return nil, errLockTimeout
-			}
+			return nil, errLockTimeout
 		}
 		// Random, so that no waiter keeps missing the same gap.
 		time.Sleep(backoff/2 + rand.N(backoff))

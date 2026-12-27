@@ -17,14 +17,24 @@ tags:
 blocked-by: []
 related:
   - 01M6HZQN4HSDJ55MYC5AWQNRQN
-commits: []
+commits:
+  - 35696feb7fdff18325b7cb8ccced547e94fb20a7
 created-at: 2026-12-27T06:18:58Z
-updated-at: 2026-12-27T06:45:03Z
+updated-at: 2026-12-27T06:45:57Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1912884
 claimed-at: 2026-12-27T06:39:27Z
 question: ""
+outcome-what: "lockFile (core/ticket/store.go): die 5 s zaehlen ab dem letzten Halterwechsel, gesamt hoechstens 30 s. Wer 100 ms wartet, setzt die Marke <lock>.wait; Neue stehen davor bis zu 100 ms zurueck. Pausen hoechstens rund 24 ms, zufaellig."
+outcome-why: "Ein Wartender konnte verhungern (ab 4 Dauer-Rivalen immer), und 40 Schreiber zu je 130 ms passen in keine 5 s Gesamtfrist: so fiel die CI um."
+outcome-resolves: "DoD 1, 3, 4 mit Tests belegt; DoD 2 (zehnmal auf Windows) braucht einen Windows-Lauf und ist offen. Geprueft: zwei Schreiber zugleich, haengender Halter, tote und falsch datierte Marke, aeltere Version."
+executed-by: opus-5-6 medium
+review-summary: "core/ticket/store.go lockFile: die Variable yielding und der eingerueckte Versuch sind unnoetig; vor der Schleife einmal 'if markFresh(mark) { time.Sleep(lockYield) }' tut dasselbe und laesst den alten Schleifenkoerper stehen"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Der Test TestMarkReadBesideARecordLosesNothing faellt auf langsamen Windows-Rechnern in das Zeitlimit der Sperre
@@ -56,3 +66,5 @@ question: ""
 - **2026-12-27 06:41 · Sascha** — decision (teamlead 2026-12-27): Weg 1, jetzt beginnen: nur lockFile und ein Test in core/ticket. Aeltere jaira-Versionen auf demselben Rechner nehmen dieselbe Sperrdatei und muessen sich weiter gegenseitig ausschliessen; ein gestorbener Wartender haelt niemanden auf. Die kleinste Aenderung, die das Verhungern beendet; begrenzte, gemessene Wartezeit genuegt, strenge Reihenfolge ist nicht noetig.
 - **2026-12-27 06:42 · Sascha** — Zwei Ursachen, nicht eine. In der CI: 40 Schreiber nacheinander, 5,3 s zusammen, also rund 130 ms je Schreiber; mit 5 s Gesamtfrist kann der letzte auch bei strenger Reihenfolge nicht drankommen. Dazu das Verhungern: wer die Sperre freigibt und sofort wieder nimmt, laesst nur Mikrosekunden Luecke. Darum: 1) die 5 s zaehlen ab dem letzten Halterwechsel, gesamt hoechstens 30 s; 2) wer 100 ms wartet, setzt eine Marke <lock>.wait, vor der Neue zurueckstehen, bis sie selbst 100 ms warten; 3) kurze Abstaende mit Zufall. Verworfen: Warteschlange mit Nummern (tote Wartende muessten erkannt werden) und nur eine laengere Frist (ein haengender Halter fiele spaeter auf).
 - **2026-12-27 06:45 · Sascha** — Nach der Aenderung, gleiche Messung (Linux, 20 ms Haltezeit): laengste Wartezeit 0,12 s bei 1, 0,15 s bei 4, 0,53 s bei 40 Rivalen, kein Versuch gescheitert. Vorher: ab 4 Rivalen jeder am 5-s-Limit.
+- **2026-12-27 06:45 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 06:45 · Sascha** — critique: core/ticket/store.go lockFile: die Variable yielding und der eingerueckte Versuch sind unnoetig; vor der Schleife einmal 'if markFresh(mark) { time.Sleep(lockYield) }' tut dasselbe und laesst den alten Schleifenkoerper stehen
