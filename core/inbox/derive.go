@@ -27,14 +27,14 @@ type MilestoneState struct {
 	Name    string
 	Tickets []string
 	Filed   bool
+	Created time.Time
 }
 
 // DeriveInput is the board state Derive reads. Mine says whether a name is the
 // person reading, aliases included. Terminal says whether a ticket is in the
 // terminal lane of its board. Filed says whether a ticket that is not in
 // Tickets is filed away in the logbook; a milestone member that is in neither
-// is not finished. Now stands in for the time of a milestone none of whose
-// tickets is on the board any more. HasPR says whether the poll record knows a
+// is not finished. HasPR says whether the poll record knows a
 // pull request for a ticket, open, merged or closed; nil knows none.
 type DeriveInput struct {
 	Tickets    []*ticket.Ticket
@@ -43,7 +43,6 @@ type DeriveInput struct {
 	Terminal   func(t *ticket.Ticket) bool
 	Filed      func(id string) bool
 	HasPR      func(id string) bool
-	Now        time.Time
 }
 
 // Derive returns the entries the board state implies, computed fresh on each
@@ -126,7 +125,7 @@ func Derive(in DeriveInput) []Entry {
 		}
 		at := latest
 		if at.IsZero() {
-			at = in.Now
+			at = m.Created // none of its tickets is on the board any more
 		}
 		out = append(out, Entry{
 			Key:  "milestone_done:" + m.ID,
@@ -141,10 +140,10 @@ func Derive(in DeriveInput) []Entry {
 // milestone; a ticket filed away is read from the store's logbook, only once a
 // milestone has a member that is not on the board. mine is the reader's name test;
 // hasPR says which tickets the poll record knows a pull request for.
-func DeriveBoard(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Milestone, mine func(string) bool, hasPR func(id string) bool, now time.Time) []Entry {
+func DeriveBoard(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Milestone, mine func(string) bool, hasPR func(id string) bool) []Entry {
 	states := make([]MilestoneState, 0, len(ms))
 	for _, m := range ms {
-		states = append(states, MilestoneState{ID: m.ID, Name: m.Name, Tickets: m.Members(), Filed: m.Filed()})
+		states = append(states, MilestoneState{ID: m.ID, Name: m.Name, Tickets: m.Members(), Filed: m.Filed(), Created: m.CreatedAt})
 	}
 	var filedAway map[string]string
 	return Derive(DeriveInput{
@@ -160,7 +159,6 @@ func DeriveBoard(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Mile
 			_, ok := filedAway[id]
 			return ok
 		},
-		Now: now,
 	})
 }
 

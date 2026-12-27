@@ -142,8 +142,9 @@ func YourMove(k Kind) bool {
 	return false
 }
 
-// sections are the headings a list groups its entries under, in the order they
-// are shown: the kinds that ask something of the reader (see YourMove) first.
+// sections are the headings a list groups its entries under, in the order that
+// counts between two whose newest entries are equally old. A message is under
+// none: it is in the chat with its sender.
 var sections = []struct {
 	title string
 	kinds []Kind
@@ -151,14 +152,13 @@ var sections = []struct {
 	{"QUESTIONS", []Kind{Question, RejectRequest}},
 	{"ACCEPTANCE", []Kind{Acceptance}},
 	{"HANDED TO YOU", []Kind{Assigned, GaveBack}},
-	{"REJECTED", []Kind{Rejected}},
-	{"PULL REQUESTS", []Kind{PRReady, PRComment, PRAssigned, PRReview}},
+	{"PR", []Kind{PRReady, PRComment, PRAssigned, PRReview}},
+	{"PR CLOSED", []Kind{PRMerged, PRClosed}},
 	{"WORKERS ON OTHER COMPUTERS", []Kind{WorkerNews, RefusedCommand}},
-	{"CHAT MESSAGES", []Kind{Message}},
 	{"KEYS AND UNPROVEN MESSAGES", []Kind{Forged, Plain, NewKey, FirstKey}},
-	{"TAKEN OVER", []Kind{Taken}},
 	{"MESSAGES NOT OPENED", []Kind{Unopened}},
-	{"PULL REQUESTS CLOSED", []Kind{PRMerged, PRClosed}},
+	{"TAKEN OVER", []Kind{Taken}},
+	{"REJECTED", []Kind{Rejected}},
 	{"MILESTONES AND EPICS", []Kind{NewMilestone, NewEpic, Roadmap, MilestoneDone}},
 }
 

@@ -326,8 +326,10 @@ type Model struct {
 	// file (refusedLine).
 	refused string
 
-	// inboxEntries is what waits for this person (core/inbox), by section and
-	// newest first in each, inboxMarked the ids a card shows the mark for, and
+	// inboxEntries is what waits for this person (core/inbox), newest
+	// first, noteRows the rows of the Notification tab made from it, noteOpen the
+	// sections opened there and noteShown the entries a folded one shows
+	// (layNotes), inboxMarked the ids a card shows the mark for, and
 	// inboxRead the keys of the entries already looked at. All are read on
 	// every reload. inboxStuck says that marking failed since the last reload.
 	// commsGone is the key of the selected notification when it left the list by
@@ -344,6 +346,9 @@ type Model struct {
 	// the partner a slug of one of their names means, and chatAuthors who
 	// committed lately, read when Comms opens.
 	inboxEntries []inbox.Entry
+	noteRows     []noteRow
+	noteOpen     map[string]bool
+	noteShown    map[string]bool
 	inboxMarked  map[string]bool
 	inboxRead    map[string]bool
 	inboxStuck   bool
@@ -463,7 +468,7 @@ func New(s *ticket.Store) (*Model, error) {
 	// its 1-9 binding work from the very first frame — a board that has to be
 	// opened once with 'p' before it knows its own neighbours is the bug this
 	// exists to fix.
-	m := &Model{store: s, scroll: map[string]int{}, projects: project.Load(), projectRoot: project.Board(s.Root), darkBG: true, anim: true, thinEmpty: true, animStart: time.Now()}
+	m := &Model{store: s, scroll: map[string]int{}, projects: project.Load(), projectRoot: project.Board(s.Root), darkBG: true, anim: true, thinEmpty: true, animStart: time.Now(), noteOpen: map[string]bool{}, noteShown: map[string]bool{}}
 	m.versionLine, m.releasePill = versionLine()
 	m.versionAt = time.Now()
 	// Mutations from the board record who made them, the same as the CLI's.

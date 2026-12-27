@@ -105,7 +105,7 @@ func TestTheSelectionReadsOneNotificationAtATime(t *testing.T) {
 	m := newInboxModel(t, 150, 40)
 	recordInbox(t, m, takenEntry("a", 1), takenEntry("b", 2), takenEntry("c", 3))
 	wantCounts(t, m, "before", 3, 0)
-	news := func() int { return strings.Count(stripANSI(m.renderNotifications(20)), "new ") }
+	news := func() int { return strings.Count(stripANSI(m.renderNotifications(20)), " new ") - 1 } // less the heading's
 
 	press(m, "i")
 	wantCounts(t, m, "opened", 2, 0)
@@ -129,15 +129,6 @@ func TestTheSelectionReadsOneNotificationAtATime(t *testing.T) {
 	wantCounts(t, m, "after a restart", 1, 0)
 	recordInbox(t, m, takenEntry("d", 0))
 	wantCounts(t, m, "a new entry", 2, 0)
-}
-
-// A message under the selection in the Notification tab is read there: its text
-// is beside the list. Those below it are not.
-func TestTheSelectionReadsAMessageInTheNotifications(t *testing.T) {
-	m := newInboxModel(t, 150, 40)
-	recordInbox(t, m, messageFrom("grace", 1), messageFrom("grace", 2))
-	press(m, "i")
-	wantCounts(t, m, "on the first message", 0, 1)
 }
 
 // While the window is too small for the detail or the conversation, or Comms is
@@ -635,7 +626,6 @@ func TestEnterOpensTheTicketAndRemovesNothing(t *testing.T) {
 	recordInbox(t, m, assigned, about)
 
 	press(m, "i")
-	m.commsIdx = slices.IndexFunc(m.inboxEntries, func(e inbox.Entry) bool { return e.Kind == inbox.Assigned })
 	press(m, "enter")
 	if m.mode != modeDetail {
 		t.Fatalf("enter on the assignment: mode %v, want the detail", m.mode)
@@ -645,39 +635,6 @@ func TestEnterOpensTheTicketAndRemovesNothing(t *testing.T) {
 	}
 	if out := stripANSI(m.renderComms()); !strings.Contains(out, "x del") || strings.Contains(out, "ack") {
 		t.Errorf("the hints do not say x del, or still say ack:\n%s", out)
-	}
-}
-
-// Enter on a message opens the chat with its sender and removes nothing. The
-// message's text is shown cleaned in the list.
-func TestEnterOnAMessageOpensTheChatWithItsSender(t *testing.T) {
-	m := newInboxModel(t, 150, 40)
-	recordInbox(t, m, inbox.Entry{
-		Key:  "msg:test",
-		Kind: inbox.Message,
-		From: "grace",
-		At:   time.Now().UTC(),
-		Text: "look at\x1b[31m this\x07\nnow",
-	})
-	// The refs are set after the reload: this model has no outbox for one.
-	repo := mailRepo(t)
-	m.refSync = mailSync(m, repo)
-	bob, grace := mailOf(t, repo, "bob"), mailOf(t, repo, "grace")
-	publishKeys(t, m.refSync.Mail(), bob, grace)
-	for _, b := range []*inbox.Box{bob, grace} {
-		sendTo(t, b, m.refSync.Mail().Me[0], "hi from "+b.Me[0])
-	}
-	take(t, m.refSync.Mail())
-	press(m, "i")
-	if out := stripANSI(m.render()); !strings.Contains(out, "look at this now") {
-		t.Errorf("the message is not shown with its text cleaned:\n%s", out)
-	}
-	press(m, "enter")
-	if len(m.inboxEntries) != 1 {
-		t.Errorf("enter on a message left %d entries waiting, want 1", len(m.inboxEntries))
-	}
-	if m.commsTab != commsChat || m.chatPartners[m.chatIdx] != inbox.Slug("grace") {
-		t.Errorf("enter on grace's message: tab %v, partner %d of %q, want the chat with grace", m.commsTab, m.chatIdx, m.chatPartners)
 	}
 }
 
@@ -722,7 +679,7 @@ func TestTheChatShowsBothDirectionsOldestFirst(t *testing.T) {
 func TestEveryNotificationKindIsListed(t *testing.T) {
 	kinds := []inbox.Kind{
 		inbox.Question, inbox.RejectRequest, inbox.Acceptance, inbox.PRReady, inbox.MilestoneDone,
-		inbox.Message, inbox.GaveBack, inbox.Rejected, inbox.Assigned, inbox.Taken,
+		inbox.GaveBack, inbox.Rejected, inbox.Assigned, inbox.Taken,
 		inbox.NewMilestone, inbox.NewEpic, inbox.Roadmap, inbox.PRComment, inbox.PRMerged, inbox.PRClosed,
 		inbox.PRAssigned, inbox.PRReview, inbox.Forged, inbox.Unopened, inbox.NewKey,
 	}
@@ -828,7 +785,7 @@ func TestTheNotificationCursorStaysInsideTheModal(t *testing.T) {
 	}
 	recordInbox(t, m, entries...)
 	m.openComms()
-	m.commsIdx = len(m.inboxEntries) - 1
+	m.commsIdx = len(m.noteRows) - 1
 	want := "▌ > " + ticket.Handle(tk.ID) + "  " + tk.Title
 	out := stripANSI(m.render())
 	if !strings.Contains(out, want) {
@@ -1187,29 +1144,30 @@ func TestTheNotificationListMovesWithTheArrowsOnly(t *testing.T) {
 	recordInbox(t, m, first, second)
 	press(m, "i")
 	press(m, "j")
-	if m.commsIdx != 0 {
+	if m.commsIdx != 1 {
 		t.Errorf("j moved the cursor to %d", m.commsIdx)
 	}
 	pressKey(m, "down")
-	if m.commsIdx != 1 {
-		t.Fatalf("down left the cursor at %d, want 1", m.commsIdx)
+	if m.commsIdx != 2 {
+		t.Fatalf("down left the cursor at %d, want 2", m.commsIdx)
 	}
 	press(m, "k")
-	if m.commsIdx != 1 {
+	if m.commsIdx != 2 {
 		t.Errorf("k moved the cursor to %d", m.commsIdx)
 	}
 	pressKey(m, "up")
-	if m.commsIdx != 0 {
-		t.Errorf("up left the cursor at %d, want 0", m.commsIdx)
+	if m.commsIdx != 1 {
+		t.Errorf("up left the cursor at %d, want 1", m.commsIdx)
 	}
 	if out := stripANSI(m.render()); strings.Contains(out, "j k") {
 		t.Errorf("the hints still offer j k:\n%s", out)
 	}
 }
 
-// The list is in sections by kind, each under its heading and count: what asks
-// something of the reader first, the rest below it, dimmed. Each row starts with
-// its kind's marker, and one not seen before says new.
+// The list is in sections by kind, each under its heading and counts, the one with
+// the newest entry first; what asks nothing of the reader is dimmed. Each row
+// starts with its kind's marker, and one not seen before says new. A message is
+// not listed.
 func TestTheNotificationListIsInSectionsByKind(t *testing.T) {
 	m := newInboxModel(t, 120, 35)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
@@ -1231,10 +1189,9 @@ func TestTheNotificationListIsInSectionsByKind(t *testing.T) {
 	out := stripANSI(m.renderNotifications(20))
 	h := ticket.Handle(tk.ID)
 	order := []string{
-		"HANDED TO YOU  2", "< " + h + "  given back title", "2h", "> " + h + "  assigned title", "3h",
-		"CHAT MESSAGES  1", "@ alex  hello there", "new 3d",
-		"TAKEN OVER  1", "~ " + h + "  taken title", "new 1m",
-		"MILESTONES AND EPICS  1", "+ new milestone  q4-release", "new 0m",
+		"▸ MILESTONES AND EPICS  1", "+ new milestone  q4-release", "0m",
+		"▸ TAKEN OVER  1    ", "~ " + h + "  taken title", "new 1m",
+		"▸ HANDED TO YOU  2    ", "< " + h + "  given back title", "new 2h",
 	}
 	at := -1
 	for _, w := range order {
@@ -1244,8 +1201,14 @@ func TestTheNotificationListIsInSectionsByKind(t *testing.T) {
 		}
 		at = i
 	}
-	if strings.Contains(out, "new 3h") || strings.Contains(out, "new 2h") {
-		t.Errorf("an entry seen before, or the selected one, still says new:\n%s", out)
+	if strings.Count(out, "1 new") != 2 {
+		t.Errorf("not each of the two sections with something new says how many:\n%s", out)
+	}
+	if strings.Contains(out, "assigned title") || strings.Contains(out, "new 0m") {
+		t.Errorf("an entry seen before is listed, or the selected one still says new:\n%s", out)
+	}
+	if strings.Contains(out, "hello there") {
+		t.Errorf("a message is listed:\n%s", out)
 	}
 	dim, _, _ := strings.Cut(styMeta.Render("x"), "x")
 	for _, l := range strings.Split(m.renderNotifications(20), "\n") {
@@ -1254,7 +1217,7 @@ func TestTheNotificationListIsInSectionsByKind(t *testing.T) {
 				t.Errorf("%q asks nothing and is not dimmed: %q", w, l)
 			}
 		}
-		if strings.Contains(l, "hello there") && strings.HasPrefix(l, dim) && dim != "" {
+		if strings.Contains(l, "given back title") && strings.HasPrefix(l, dim) && dim != "" {
 			t.Errorf("a row that asks something is dimmed: %q", l)
 		}
 	}
@@ -1531,10 +1494,6 @@ func TestTheChatKeepsItsPersonWhileTheListChanges(t *testing.T) {
 	if !slices.Contains(m.chatPartners, inbox.Slug("bob")) || m.chatPartners[m.chatIdx] != inbox.Slug("grace") || m.chatInput() != "and more" {
 		t.Errorf("partner %d of %q, line %q; want grace and what was typed on", m.chatIdx, m.chatPartners, m.chatInput())
 	}
-	row := commsRowText(inbox.Entry{Kind: inbox.Message, ID: "01MAS4JM1N0HVYHB4WJKSA3BER", From: "grace", Text: "look"})
-	if !strings.Contains(row, "grace") || !strings.Contains(row, "look") {
-		t.Errorf("the row of a message about a ticket is %q", row)
-	}
 }
 
 // withPeople makes content the people list the board shows names by.
@@ -1772,5 +1731,196 @@ func TestTheReadersEmailHidesNoListedPerson(t *testing.T) {
 	m.loadInbox()
 	if got := chatNamesShown(m); !slices.Contains(got, "Sascha") || slices.Contains(got, "my old name") {
 		t.Errorf("the chat lists %q, want Sascha and not the reader's other name", got)
+	}
+}
+
+// oldAndNew is a board with a seen and an unseen entry in one section and a seen
+// one in another.
+func oldAndNew(t *testing.T) *Model {
+	t.Helper()
+	m := newInboxModel(t, 150, 40)
+	seen := takenEntry("seen", 5)
+	merged := inbox.Entry{Key: "merged", Kind: inbox.PRMerged, Title: "merged", From: "alex", At: time.Now().Add(-time.Hour).UTC()}
+	if _, err := inbox.Record(m.store.RepoStateDir(), seen, merged); err != nil {
+		t.Fatal(err)
+	}
+	if err := inbox.MarkRead(m.store.RepoStateDir(), seen, merged); err != nil {
+		t.Fatal(err)
+	}
+	recordInbox(t, m, takenEntry("fresh", 9))
+	return m
+}
+
+func noteIDs(m *Model) string {
+	var ids []string
+	for _, r := range m.noteRows {
+		ids = append(ids, strings.TrimPrefix(r.id(), "heading:"))
+	}
+	return strings.Join(ids, ", ")
+}
+
+func wantNotes(t *testing.T, m *Model, when, want string) {
+	t.Helper()
+	if got := noteIDs(m); got != want {
+		t.Errorf("%s the rows are %q, want %q", when, got, want)
+	}
+}
+
+// A section is folded up when Comms opens: its heading with both counts and only
+// what is not seen yet, which can be selected at once. What the selection has just
+// read stays until the section is folded up or Comms opens again.
+func TestSectionsOpenFoldedUpWithOnlyTheNew(t *testing.T) {
+	m := oldAndNew(t)
+	press(m, "i")
+	wantNotes(t, m, "opened,", "TAKEN OVER, fresh, PR CLOSED")
+	if e, _ := m.selectedEntry(); e.Key != "fresh" {
+		t.Errorf("%q is selected, want the new entry", e.Key)
+	}
+	pressKey(m, "down")
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	wantCounts(t, m, "read by the selection", 0, 0)
+	wantNotes(t, m, "read and left,", "TAKEN OVER, fresh, PR CLOSED")
+	press(m, "esc")
+	press(m, "i")
+	wantNotes(t, m, "opened again,", "TAKEN OVER, PR CLOSED")
+	if m.commsIdx != 0 {
+		t.Errorf("the cursor is at %d, want the first heading", m.commsIdx)
+	}
+}
+
+// Enter on a heading opens the section and folds it up again, and says which. A
+// heading marks nothing as seen, and x on it deletes nothing.
+func TestEnterFoldsASection(t *testing.T) {
+	m := oldAndNew(t)
+	recordInbox(t, m, takenEntry("newer", 1))
+	press(m, "i")
+	pressKey(m, "up")
+	wantCounts(t, m, "on the heading", 1, 0)
+	if out := stripANSI(m.render()); !strings.Contains(out, "▌ ▸ TAKEN OVER  3") || !strings.Contains(out, "enter shows all of them") {
+		t.Errorf("the folded section does not say so:\n%s", out)
+	}
+	press(m, "x")
+	if len(m.inboxEntries) != 4 {
+		t.Errorf("x on a heading left %d entries, want 4", len(m.inboxEntries))
+	}
+	press(m, "enter")
+	wantNotes(t, m, "unfolded,", "TAKEN OVER, newer, seen, fresh, PR CLOSED")
+	if out := stripANSI(m.render()); !strings.Contains(out, "▌ ▾ TAKEN OVER  3") {
+		t.Errorf("the open section does not say so:\n%s", out)
+	}
+	wantCounts(t, m, "unfolded", 1, 0)
+	press(m, "enter")
+	wantNotes(t, m, "folded up,", "TAKEN OVER, fresh, PR CLOSED")
+	wantCounts(t, m, "folded up", 1, 0)
+}
+
+// The section with the newest entry is on top; at the same time the fixed order
+// counts. The selection moves along with its entry.
+func TestSectionsAreRankedByTheirNewestEntry(t *testing.T) {
+	m := newInboxModel(t, 150, 40)
+	at := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
+	var same []inbox.Entry
+	for _, k := range []inbox.Kind{inbox.NewEpic, inbox.Rejected, inbox.Taken, inbox.PRClosed, inbox.PRComment, inbox.Assigned, inbox.Acceptance, inbox.Question} {
+		same = append(same, inbox.Entry{Key: "k:" + string(k), Kind: k, Title: "t", At: at})
+	}
+	recordInbox(t, m, same...)
+	titles := func() string {
+		var out []string
+		for _, r := range m.noteRows {
+			if r.all != nil {
+				out = append(out, r.title)
+			}
+		}
+		return strings.Join(out, ", ")
+	}
+	want := "QUESTIONS, ACCEPTANCE, HANDED TO YOU, PR, PR CLOSED, TAKEN OVER, REJECTED, MILESTONES AND EPICS"
+	if got := titles(); got != want {
+		t.Errorf("at the same time: %s\nwant %s", got, want)
+	}
+	press(m, "i")
+	recordInbox(t, m, inbox.Entry{Key: "k:late", Kind: inbox.Rejected, Title: "t", At: at.Add(time.Minute)})
+	if got := titles(); !strings.HasPrefix(got, "REJECTED, QUESTIONS, ") {
+		t.Errorf("after a later rejection: %s", got)
+	}
+	if e, _ := m.selectedEntry(); e.Key != "k:question" {
+		t.Errorf("%q is selected, want the question still", e.Key)
+	}
+}
+
+// x on the newest entry of a section can move the section down; the selection goes
+// along to its next entry, never to one of another section that took the place.
+func TestXStaysInItsSection(t *testing.T) {
+	m := newInboxModel(t, 150, 40)
+	pr := inbox.Entry{Key: "pr", Kind: inbox.PRClosed, Title: "t", At: time.Now().Add(-5 * time.Minute).UTC()}
+	recordInbox(t, m, takenEntry("a", 1), takenEntry("b", 9), pr)
+	press(m, "i")
+	press(m, "x")
+	wantNotes(t, m, "after x,", "PR CLOSED, pr, TAKEN OVER, b")
+	if e, _ := m.selectedEntry(); e.Key != "b" {
+		t.Errorf("%q is selected after x, want b", e.Key)
+	}
+	press(m, "x")
+	if e, _ := m.selectedEntry(); e.Key != "pr" {
+		t.Errorf("%q is selected after the section is empty, want pr", e.Key)
+	}
+}
+
+// A message is counted until it is seen in the chat, so whoever it is from is
+// there, also when this computer's copy lacks it or the sender is on no list.
+// x on it acknowledges it alone; reading does not.
+func TestEveryWaitingMessageIsInTheChat(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 150, 40)
+	repo := mailRepo(t)
+	first, second := sentMessage(t, m, repo, "bob", 1), sentMessage(t, m, repo, "bob", 2)
+	stranger := inbox.Entry{Key: "msg:stranger", Kind: inbox.Message, From: "stranger", At: time.Now().UTC(), Text: "not in the copy", About: "feat/x", Ask: inbox.AskQuestion}
+	own := inbox.Entry{Key: "msg:own", Kind: inbox.Message, From: "ada", At: time.Now().UTC(), Text: "from my other computer"}
+	recordInbox(t, m, first, second, stranger, own)
+	m.refSync = mailSync(m, repo)
+	press(m, "i")
+	wantCounts(t, m, "opened", 0, 4)
+	wantNotes(t, m, "with messages alone", "")
+	press(m, "C")
+	for range m.chatPartners {
+		pressKey(m, "down")
+	}
+	wantCounts(t, m, "every chat seen", 0, 0)
+	if len(m.inboxEntries) != 4 {
+		t.Fatalf("reading left %d entries, want all 4", len(m.inboxEntries))
+	}
+
+	m.chatIdx = slices.Index(m.chatPartners, inbox.Slug("stranger"))
+	m.loadChat()
+	if out := stripANSI(m.render()); !strings.Contains(out, "not in the copy") {
+		t.Errorf("the message is not shown:\n%s", out)
+	}
+	press(m, "enter")
+	if out := stripANSI(m.render()); !strings.Contains(out, "question, about feat/x") {
+		t.Errorf("what the message is about is not shown:\n%s", out)
+	}
+	press(m, "esc")
+	m.chatIdx = slices.Index(m.chatPartners, inbox.Slug("bob"))
+	m.loadChat()
+	press(m, "x")
+	if len(m.inboxEntries) != 4 {
+		t.Error("x on a person acknowledged something")
+	}
+	press(m, "enter")
+	press(m, "x")
+	st, err := inbox.Load(m.store.RepoStateDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := st.Acked[second.Key]; !ok || len(m.inboxEntries) != 3 {
+		t.Errorf("x acknowledged %v, want only the newest message", st.Acked)
+	}
+	if len(m.chatLines) != 2 || !strings.Contains(m.chatStatus, "acknowledged: it leaves the remote after 7 days") {
+		t.Errorf("after x: %d lines, status %q", len(m.chatLines), m.chatStatus)
+	}
+	press(m, "x")
+	if m.chatStatus != "acknowledged already" {
+		t.Errorf("x again: %q", m.chatStatus)
 	}
 }

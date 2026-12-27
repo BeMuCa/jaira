@@ -126,7 +126,7 @@ func waiting(s *ticket.Store) ([]inbox.Entry, error) {
 		ms = loaded
 	}
 	mine := func(name string) bool { return coreidentity.IsMe(s.Root, name) }
-	derived := inbox.DeriveBoard(s, all, ms, mine, refsync.PRKnown(s.RepoStateDir()), time.Now())
+	derived := inbox.DeriveBoard(s, all, ms, mine, refsync.PRKnown(s.RepoStateDir()))
 	return inbox.Visible(*st, derived), nil
 }
 

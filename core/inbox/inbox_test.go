@@ -426,27 +426,25 @@ func TestReadMarksGoWithTheirEntry(t *testing.T) {
 	want("one gone, one marked again", "b", "question:AAAAAA:2")
 }
 
-// Every kind is in one section, the sections that ask something of the reader
-// come first, and a kind this version does not know comes last.
+// Every kind but a message, which the chat shows, is in one section, and a kind
+// this version does not know comes last.
 func TestEveryKindHasOneSection(t *testing.T) {
-	all := []Kind{Assigned, Taken, Message, Question, RejectRequest, Acceptance, PRReady, MilestoneDone, GaveBack,
-		Rejected, NewMilestone, NewEpic, Roadmap, PRComment, PRMerged, PRClosed, PRAssigned, PRReview}
+	all := []Kind{Assigned, Taken, Question, RejectRequest, Acceptance, PRReady, MilestoneDone, GaveBack,
+		Rejected, NewMilestone, NewEpic, Roadmap, PRComment, PRMerged, PRClosed, PRAssigned, PRReview,
+		Forged, Plain, NewKey, FirstKey, Unopened, WorkerNews, RefusedCommand}
 	in := map[Kind]int{}
-	fyi := false
 	for _, s := range sections {
 		for _, k := range s.kinds {
 			in[k]++
-			if !YourMove(k) {
-				fyi = true
-			} else if fyi {
-				t.Errorf("%s asks something and is listed under %s, below what does not", k, s.title)
-			}
 		}
 	}
 	for _, k := range all {
 		if in[k] != 1 {
 			t.Errorf("%s is in %d sections, want 1", k, in[k])
 		}
+	}
+	if in[Message] != 0 {
+		t.Error("a message has a section")
 	}
 	if order, title := Section("from_a_newer_jaira"); order != len(sections) || title != "OTHER" {
 		t.Errorf("an unknown kind is under %q at %d, want OTHER at the end", title, order)

@@ -1,0 +1,4 @@
+- Open Comms (`i`) to a short list: every section of the notifications is folded up and shows only what you have not seen; press enter on a heading to see all of it, and again to fold it up.
+- Look for the newest notification at the top: the section it is in comes first, and the order changes as new ones arrive.
+- Read and acknowledge messages in the Chat tab (`C`): they are no longer listed among the notifications. Press `x` on a message in the conversation to have it leave the remote after 7 days; reading it does not, and your copy stays.
+- Look for pull requests under PR and PR CLOSED.
