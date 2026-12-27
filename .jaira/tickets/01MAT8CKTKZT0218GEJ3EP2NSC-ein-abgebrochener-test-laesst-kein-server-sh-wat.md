@@ -17,23 +17,28 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-26T22:43:50Z
-updated-at: 2026-12-27T03:38:47Z
+updated-at: 2026-12-27T04:47:26Z
 assignee: Sascha
 updated-by: Sascha
-claimed-by: NVV6MG-2686411
-claimed-at: 2026-12-27T03:08:05Z
+claimed-by: NVV6MG-357157
+claimed-at: 2026-12-27T04:47:22Z
 executed-by: opus-5-6 medium
 outcome-what: Test scripts that loop run in a process group led by a guard that kills it once the test process is gone; server.sh watch pauses at least 1 second
 outcome-why: A killed test left a watch running for 54 hours without a pause
 outcome-resolves: "However a test run ends, no looping script of it goes on"
-review-summary: "none"
-round: 3
-back-from: testing
+review-summary: "Tests that start server.sh watch, and the busy tests that start a fake claude, now put it into a process group led by a small guard process. The guard waits on a pipe only the test process holds open; however that process ends, the pipe closes and the guard kills the whole group. A new test ends a test process with SIGKILL and with SIGQUIT and checks that its watch goes too. The endless loops in the queue tests stop once their test process is gone, and run-lane.sh in the worker limit tests gives up after 1 minute. For users: server.sh watch treats JAIRA_WATCH_EVERY=0 (also 00) as 1 second, so it never loops without a pause."
+round: 4
+back-from: review
 back-by: lane
 back-count: 1
-review-gaps: "removed nothing; kept the group kill in busy_test.go start() beside leash's own: it has to come before cmd.Wait, cleanups run last in first out"
-test-verdict: "pass: build, vet and the affected tests green (core/role Server|Busy|WorkerLimit|shipped, wintrap, release, shipped; queue_test TestQueueStopped*); DoD 1-3 verified in the tree. Seen: real test binary with a running watch killed with SIGKILL, and one ended by -test.timeout 25s: 3 s later no watch and no guard left. Without the guard both new subtests fail. EVERY=0 and 00 sleep 1 s. No two-writers case: the change writes nothing. Whole suite: not run yet (tests: affected)"
-hunt-verdict: "fail: the helper process of TestServerWatchEndsWithItsTest is on no leash, so its watch outlives a killed outer test by up to 3 minutes"
+review-gaps: "note: edge: fix-now: core/role/server_test.go:804 - a missing ps is read as \"the watch is gone\", so TestServerWatchEndsWithItsTest fails with \"watch does not run\" on a machine without ps; skip the test there, as internal/cli/queue_test.go:249 does"
+test-verdict: "pass: round 2: go vet, TestServerWatch* and shipped green on the committed code (RC=0). Seen: outer test killed with SIGKILL while its helper's watch ran: 3 s later no helper, watch or guard; the same test as PID 1 in a namespace passes. Round 1: build, affected tests of core/role, internal/cli TestQueueStopped*, wintrap, release, shipped green; DoD 1-3 verified in the tree; a real test binary ended by SIGKILL and by -test.timeout left nothing; EVERY=0 and 00 sleep 1 s. No two-writers case: the change writes nothing. Whole suite: not run yet (tests: affected)"
+hunt-verdict: "pass: bughunt done at 1c9fb5dec, round 1: 3 change (1 blocker), all fixed; round 2: 1 change, no blocker (test fails loudly where ps is missing), left as a note"
+review-verdict: "accept: all three definition-of-done items are met, no blocker; one small test edge goes back to be closed now"
+review-round: 3
+review-verdict-gaps: "note: edge: fix-now: core/role/server_test.go:804 - a missing ps is read as \"the watch is gone\", so TestServerWatchEndsWithItsTest fails with \"watch does not run\" on a machine without ps; skip the test there, as internal/cli/queue_test.go:249 does"
+review-check: "1. cd ~/projects/.worktrees/jaira-ep2nsc && heavy --small go test -p 1 -count=1 -v ./core/role -run '^TestServerWatch(EndsWithItsTest|AlwaysPauses)$'  2. the output shows PASS for EndsWithItsTest/killed, EndsWithItsTest/quit and AlwaysPauses  3. run: pgrep -af 'server.sh watch' - it lists no watch from a test folder; a watch you started yourself may show"
+stop-after-fix: "true"
 ---
 
 # Ein abgebrochener Test laesst kein 'server.sh watch' zurueck, das tagelang weiterlaeuft
@@ -80,3 +85,17 @@ hunt-verdict: "fail: the helper process of TestServerWatchEndsWithItsTest is on 
 - **2026-12-27 03:35 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-27 03:38 · Sascha** — round 2: all three hunt findings fixed in TestServerWatchEndsWithItsTest: helper runs on a leash too (kill -9 of the outer test: helper, watch and guards gone within 3 s); the stub writes the watcher file once, before the first look is counted; a zombie counts as gone (passes as PID 1 in unshare -p)
 - **2026-12-27 03:38 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:38 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:39 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:39 · Sascha** — waiting: bug hunt round 2 (subagent) since 03:39
+- **2026-12-27 04:24 · Sascha** — bughunt: change: core/role/server_test.go:804 - class: a tool that is missing is read as an answer, the error of ps is dropped; example: in a slim container without ps the output is empty, gone() is true and the test fails with 'watch does not run' while watch runs; queue_test.go:249 skips there instead. Edge, not a blocker: only the test, and it fails loudly, never passes wrongly. ran: role.test -test.run '^TestServerWatchEndsWithItsTest$' with a PATH that has everything but ps (fails, both subtests)
+- **2026-12-27 04:24 · Sascha** — hunt report: 1 finding, change, no blocker, as a note on EP2NSC | read as a diff since 17146ce5f: core/role/server_test.go; the other files are unchanged since then | the three findings of round 1 are gone (ran: -race -count=3 of the watch tests ok; passes as PID 1; after kill -9 of the outer test helper, watch and guards gone within 2 s). Not a fully fresh hunt: the hunter printed the whole ticket before reading the rule against it. Not checked: macOS
+- **2026-12-27 04:24 · Sascha** — bughunt: done at 1c9fb5dec - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/EP2NSC.md core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/busy_test.go core/role/server_test.go core/role/workerlimit_test.go core/shipped/shipped.sha256 internal/cli/queue_test.go
+- **2026-12-27 04:25 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 04:25 · Sascha** — waiting: review (run-lane.sh tab) since 04:25
+- **2026-12-27 04:46 · Sascha** — review: tests run: core/role TestServer*, Busy, Limit and the shipped-file test, core/shipped, core/release, internal/wintrap, internal/cli Queue: all ok. A first, wider core/role run (all Reap tests too) hit go test's 10 minute limit at load 17 in TestReapClosesAParkedTabOnceItsCacheIsCold, which this change does not touch; not a failed check, but the Reap tests as a whole were not seen green here. No server.sh watch was left after it.
+- **2026-12-27 04:46 · Sascha** — review: done at 1c9fb5dec
+- **2026-12-27 04:46 · Sascha** — review: fix-now: note: edge: fix-now: core/role/server_test.go:804 - a missing ps is read as "the watch is gone", so TestServerWatchEndsWithItsTest fails with "watch does not run" on a machine without ps; skip the test there, as internal/cli/queue_test.go:249 does
+- **2026-12-27 04:46 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-27 04:46 · Sascha** — set stop-after-fix: the fix-now is a 3-line skip in one test, no lock and no parser
+- **2026-12-27 04:47 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

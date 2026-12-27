@@ -772,6 +772,9 @@ func TestServerWatchHelper(t *testing.T) {
 // or runs into go test's time limit, which is a SIGQUIT.
 func TestServerWatchEndsWithItsTest(t *testing.T) {
 	t.Parallel()
+	if _, err := exec.LookPath("ps"); err != nil {
+		t.Skip("no ps to see the watch with")
+	}
 	for _, sig := range []syscall.Signal{syscall.SIGKILL, syscall.SIGQUIT} {
 		t.Run(sig.String(), func(t *testing.T) {
 			t.Parallel()
