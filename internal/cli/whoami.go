@@ -121,7 +121,7 @@ before a ticket is written rather than after.`,
 			if name := coreidentity.MachineName(); name != "" {
 				fmt.Fprintf(w, "Chosen name: %s (%s)\n", name, coreidentity.NamePath())
 				if q := openQuestion(g.dir); q.Ask == askIfYou {
-					fmt.Fprintf(w, "             not used here: %s is on this board's people list%s. Is that you?\n", q.Here, alsoCalled(g.dir, q.Here))
+					fmt.Fprintf(w, "             not used here: %q is on this board's people list%s. Is that you?\n", q.Here, alsoCalled(g.dir, q.Here))
 					fmt.Fprintf(w, "             yes: jaira whoami --join, no: jaira whoami --here <another name>\n")
 				}
 			}

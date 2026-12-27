@@ -139,7 +139,7 @@ func writeName(dir, name string, how people.How) error {
 func nameHere(dir, name string) error {
 	name = strings.TrimSpace(name)
 	list, me := coreidentity.Lookup(dir)
-	if p := list.ByID(me.ID); p != nil && p.Name == name {
+	if p := list.Entry(me); p != nil && p.Name == name {
 		return keepName(dir) // also a name jaira would not take today
 	}
 	if err := writeName(dir, name, people.Rename); err != nil {
@@ -303,7 +303,7 @@ func settleName(cmd *cobra.Command, dir string) {
 			}
 			return
 		case askIfYou:
-			switch a.yesNo("%s is already on this board's people list%s. Is that you?", q.Here, alsoCalled(dir, q.Here)) {
+			switch a.yesNo("%q is already on this board's people list%s. Is that you?", q.Here, alsoCalled(dir, q.Here)) {
 			case "y":
 				err = joinName(dir)
 			case "n":
@@ -316,7 +316,7 @@ func settleName(cmd *cobra.Command, dir string) {
 				return
 			}
 		case askForRename:
-			switch a.yesNo("On this board you are %s. Rename to %s? %s stays yours as an alias.", q.Here, q.Name, q.Here) {
+			switch a.yesNo("On this board you are %q. Rename to %s? %q stays yours as an alias.", q.Here, q.Name, q.Here) {
 			case "y":
 				err = writeName(dir, q.Name, people.Rename)
 			case "n":

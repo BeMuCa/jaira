@@ -199,7 +199,7 @@ func TestAnAgentIsToldToAskThePerson(t *testing.T) {
 	if _, err := runCLI(t, ada, "whoami", "--set", "Berk"); exitCode(err) != ExitValidation {
 		t.Fatalf("a name somebody has: %v", err)
 	}
-	if out := typed(t, ada, "", "whoami"); !strings.Contains(out, "not used here: Berk is on") {
+	if out := typed(t, ada, "", "whoami"); !strings.Contains(out, "not used here: \"Berk\" is on") {
 		t.Fatalf("whoami does not say why:\n%s", out)
 	}
 	want(`"Berk" is already on`, "jaira whoami --join", "jaira whoami --here <name>")
@@ -236,7 +236,7 @@ func TestASecondComputerJoinsOnAYes(t *testing.T) {
 			onComputer(t, t.TempDir())
 			gitRun(t, grace, "config", "user.name", git)
 			out := typed(t, grace, "Jane\n\n", "init")
-			if !strings.Contains(out, "Jane is already on this board's people list (also \"ada\"). Is that you?") {
+			if !strings.Contains(out, "\"Jane\" is already on this board's people list (also \"ada\"). Is that you?") {
 				t.Fatalf("not asked back:\n%s", out)
 			}
 			if coreidentity.IsMe(grace, "Jane") {
@@ -299,7 +299,7 @@ func TestAnEntryWithoutAnIDIsAdopted(t *testing.T) {
 			atKeyboard(t)
 			typed(t, grace, "", "people", "alias", "Berk", "ada")
 			out := typed(t, ada, "Berkan\n", "init")
-			if !strings.Contains(out, "Your name [Berk]:") || !strings.Contains(out, "On this board you are Berk. Rename to Berkan?") {
+			if !strings.Contains(out, "Your name [Berk]:") || !strings.Contains(out, "On this board you are \"Berk\". Rename to Berkan?") {
 				t.Fatalf("init:\n%s", out)
 			}
 			if got := peopleOn(t, ada); !strings.Contains(got, "Berk: ada, id="+coreidentity.UserID()) {
@@ -472,25 +472,38 @@ func TestAFetchForTheNameReachesTheJournal(t *testing.T) {
 // A list from before may hold a name jaira refuses today; the no it offers for
 // that name has to work, or the same question comes back for ever.
 func TestAnOldNameCanBeKept(t *testing.T) {
-	ada, _ := twoBoards(t)
-	atKeyboard(t)
-	typed(t, ada, "", "whoami", "--set", "Ada")
-	odd := "A\u200bda"
-	list := strings.Replace(peopleOn(t, ada), "Ada:", odd+":", 1)
-	file := filepath.Join(t.TempDir(), "people")
-	if err := os.WriteFile(file, []byte(list), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	blob := strings.TrimSpace(gitOut(t, ada, "hash-object", "-w", file))
-	gitRun(t, ada, "read-tree", "--empty")
-	gitRun(t, ada, "update-index", "--add", "--cacheinfo", "100644,"+blob+","+gitref.PeopleFile)
-	tree := strings.TrimSpace(gitOut(t, ada, "write-tree"))
-	gitRun(t, ada, "update-ref", gitref.PeopleRef, strings.TrimSpace(gitOut(t, ada, "commit-tree", tree, "-m", "people")))
-	if q := openQuestion(ada); q.Ask != askForRename || q.Here != odd {
-		t.Fatalf("%+v", q)
-	}
-	typed(t, ada, "", "whoami", "--here", odd)
-	if q := openQuestion(ada); q.Ask != "" {
-		t.Fatalf("asked again: %+v", q)
+	const odd = "A\u200bda"
+	for _, how := range []string{"found by id", "found by git name"} {
+		t.Run(how, func(t *testing.T) {
+			ada, _ := twoBoards(t)
+			atKeyboard(t)
+			if err := coreidentity.SetMachineName("Ada"); err != nil {
+				t.Fatal(err)
+			}
+			list := odd + ": ada"
+			if how == "found by id" {
+				id, err := coreidentity.EnsureUserID()
+				if err != nil {
+					t.Fatal(err)
+				}
+				list += ", id=" + id
+			}
+			file := filepath.Join(t.TempDir(), "people")
+			if err := os.WriteFile(file, []byte(list+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			blob := strings.TrimSpace(gitOut(t, ada, "hash-object", "-w", file))
+			gitRun(t, ada, "read-tree", "--empty")
+			gitRun(t, ada, "update-index", "--add", "--cacheinfo", "100644,"+blob+","+gitref.PeopleFile)
+			tree := strings.TrimSpace(gitOut(t, ada, "write-tree"))
+			gitRun(t, ada, "update-ref", gitref.PeopleRef, strings.TrimSpace(gitOut(t, ada, "commit-tree", tree, "-m", "people")))
+			if q := openQuestion(ada); q.Ask != askForRename || q.Here != odd {
+				t.Fatalf("%+v", q)
+			}
+			typed(t, ada, "", "whoami", "--here", odd)
+			if q := openQuestion(ada); q.Ask != "" {
+				t.Fatalf("asked again: %+v", q)
+			}
+		})
 	}
 }

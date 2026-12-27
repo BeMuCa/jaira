@@ -24,31 +24,47 @@ commits:
   - 1cbe3e3c907f4d8622d2d186632af4533b16bce5
   - 45b392cfbe8c14ca6e279afb376cba7f4c491dcd
 created-at: 2026-12-09T12:54:33Z
-updated-at: 2026-12-27T02:32:02Z
+updated-at: 2026-12-27T02:42:26Z
 updated-by: Berk
-claimed-by: XW8KMC-worker
-claimed-at: 2026-12-27T01:47:28Z
+claimed-by: GFSJHW-2990716
+claimed-at: 2026-12-27T02:38:12Z
 executed-by: opus-5-6 medium
 outcome-what: "Die Person setzt ihren jaira-Namen selbst, einmal je Rechner: gefragt vom Installer, von jaira/board/init und jaira web; Agenten bekommen eine Zeile auf stderr. Eine zufaellige User-ID je Rechner verbindet ihn mit dem Eintrag in der people-Liste; ist der Name schon da oder geaendert, fragt jaira nach."
 outcome-why: "Bisher hing alles am git-Namen: wer keinen brauchbaren hatte, blieb unsichtbar, und ein Namenswechsel erzeugte Verwechslungen."
 outcome-resolves: "Alle Punkte ausser den drei 'seen by a person'."
-review-summary: none
-review-gaps: "none: the fix adds one merge helper and one Repo field, both used"
-test-verdict: "pass: affected suite green at f55b1acca, DoD checked, 0.7.2 interop, installer, terminal and page tried; one wrong message corrected"
-hunt-verdict: "fail: 2 blockers in the merge of round 5: deletes by name, and merges an entry only a shared git name found"
-round: 7
-back-from: testing
+review-summary: "You now choose the name jaira shows for you yourself, once per computer. The installer, 'jaira', 'jaira board', 'jaira init' and the page of 'jaira web' ask for it, with the git name only as a suggestion; 'jaira whoami --set <name>' sets it at any time, and it is kept in ~/.jaira/name. Each computer also gets a random id that stands beside your names in the shared people list, so jaira knows you there whatever git calls you. If a board already has your name, jaira asks 'Is that you?': yes puts this computer on that entry, no gives you another name on that board only. If you change the name later, each board asks once whether to rename you. Agents are never asked; next, resume and claim print one line telling them to ask the person. Old tickets are not rewritten, they are shown under the new name."
+review-gaps: |-
+  note: edge: fix-now: internal/cli/name.go:142 (nameHere) - a list entry found only by the git name (no id yet) whose old name jaira refuses today cannot be kept: the printed "jaira whoami --here=..." fails with "not a usable name" and the question stays open; use list.Entry(me) instead of list.ByID(me.ID) and add that case to TestAnOldNameCanBeKept
+  note: edge: fix-now: internal/cli/name.go:306 and 321, internal/cli/whoami.go:124 - a name from the shared people list is printed to the terminal unquoted, so escape codes somebody pushed act on it; print it with %q as the "also" part already is
+  note: edge: internal/cli/name.go:266 (settleName) - on a board with no people list yet and a remote that hangs, every start of the board waits 3 s, also when no question is open (measured 3.1 s twice, 0.1 s with a list); needs a rule for when to skip the fetch
+  note: edge: core/people/people.go:417 (unseen) - variation selectors (U+FE00-FE0F) and the blank U+2800 still pass, so two names can look alike; a ban needs an exception for emoji
+  note: limit: "whoami --set" renames an entry without any id that the git name finds, without asking; with a shared git name such as vscode that can be somebody else's entry (follows from DoD 19)
+  note: limit: scripts/install.ps1 was only read, never run: no Windows terminal here
+  note: elsewhere: internal/cli/people.go (printPeople) prints names of the list unquoted too, there before this change
+test-verdict: "pass: people, identity, cli (18 tests that dial a dead port skipped, they hang on this machine), inbox, web, board, release, gitref green at 42eeab73a; tui, refsync, role green one round earlier; 0.7.2 read and rewrote a list with ids and an unknown key without loss; three parallel writers all arrive, same name twice: one gets exit 3; read-only home exit 1, refused push says so; installer run with and without terminal; page walked by curl. Not run: install.ps1, a browser. Items 14, 15, 26 left for the person"
+hunt-verdict: "pass: bughunt done at 42eeab73a, 3 change, none a blocker, left as notes"
+round: 8
+back-from: review
 back-by: lane
-back-count: 2
+back-count: 1
 question: ""
 review-check: |-
-  1. In the worktree of feat/xw8kmc: go build -o /tmp/jaira-xw8 ./cmd/jaira
-  2. Throwaway board: mkdir -p /tmp/xw8/home && cd /tmp/xw8 && git init -q --bare r.git && git clone -q r.git repo && cd repo && git config user.name testgit && git config user.email t@example.test
-  3. In that folder: export HOME=/tmp/xw8/home; unset JAIRA_SESSION_ID CLAUDECODE CLAUDE_SESSION_ID JAIRA_USER; /tmp/jaira-xw8 init. It asks 'What should jaira call you?' with [testgit] offered. Type a name, press Enter.
-  4. /tmp/jaira-xw8 board opens cleanly and asks nothing (q, then y closes it). /tmp/jaira-xw8 people shows your name with 'also testgit'.
-  5. To see the question before the board: rm /tmp/xw8/home/.jaira/name, git config user.name other, then /tmp/jaira-xw8 board.
-  6. Page: rm /tmp/xw8/home/.jaira/name, git config user.name third, then /tmp/jaira-xw8 web. The question stands above the page and goes away after Save.
-  Limit to judge: people without a usable git user.name (none, or one with comma or colon like 'Doe, Jane') do not get their chosen name shown to others. It holds on their computer only, and jaira says so.
+  1. X=$(mktemp -d) && cd ~/code/X_General/jaira-XW8KMC && go build -o $X/jaira ./cmd/jaira && mkdir $X/home $X/home2 && git init -q --bare $X/r.git && git clone -q $X/r.git $X/repo && cd $X/repo && git config user.name testgit && git config user.email t@example.test && unset JAIRA_SESSION_ID CLAUDECODE CLAUDE_SESSION_ID JAIRA_USER && export HOME=$X/home && $X/jaira init </dev/null && $X/jaira people alias Sam sam-old - it ends with "Sam now also goes by sam-old". Stay in this terminal for steps 2 to 5; your own board and name are not touched.
+  2. (seen by a person: the installer question, with the built binary) $X/jaira whoami --ask - it asks "Your name [testgit]:". Press Ctrl-D: it ends and keeps no name.
+  3. (seen by a person: the board) $X/jaira board - it asks for the name before the board. Type Pat, Enter: the board opens cleanly. Close it with q, y and start it again: it opens at once and asks nothing.
+  4. (seen by a person: the page, questions 1 and 2) export HOME=$X/home2; git config user.name other; $X/jaira web - the page asks "What should jaira call you?". Type Sam, Save: it now asks "Is that you?". Click "That is me": the question is gone.
+  5. (seen by a person: the page, question 3) Ctrl-C, then: (cd $X && $X/jaira whoami --set Kim); $X/jaira web - the page asks "On this board you are Sam. Rename to Kim?". Click Rename: the question is gone.
+  6. (seen by a person: the installer itself, only once a release with --ask is out) in a new terminal run the curl line of the README - after "installed ..." it asks for your name with the one already set in brackets; Enter keeps it.
+review-verdict: "accept: every item an agent can prove holds, tried on a throwaway board with several computers, the page and the real 0.7.2; no blocker, two small edges go back once as fix-now"
+review-round: 7
+review-verdict-gaps: |-
+  note: edge: fix-now: internal/cli/name.go:142 (nameHere) - a list entry found only by the git name (no id yet) whose old name jaira refuses today cannot be kept: the printed "jaira whoami --here=..." fails with "not a usable name" and the question stays open; use list.Entry(me) instead of list.ByID(me.ID) and add that case to TestAnOldNameCanBeKept
+  note: edge: fix-now: internal/cli/name.go:306 and 321, internal/cli/whoami.go:124 - a name from the shared people list is printed to the terminal unquoted, so escape codes somebody pushed act on it; print it with %q as the "also" part already is
+  note: edge: internal/cli/name.go:266 (settleName) - on a board with no people list yet and a remote that hangs, every start of the board waits 3 s, also when no question is open (measured 3.1 s twice, 0.1 s with a list); needs a rule for when to skip the fetch
+  note: edge: core/people/people.go:417 (unseen) - variation selectors (U+FE00-FE0F) and the blank U+2800 still pass, so two names can look alike; a ban needs an exception for emoji
+  note: limit: "whoami --set" renames an entry without any id that the git name finds, without asking; with a shared git name such as vscode that can be somebody else's entry (follows from DoD 19)
+  note: limit: scripts/install.ps1 was only read, never run: no Windows terminal here
+  note: elsewhere: internal/cli/people.go (printPeople) prints names of the list unquoted too, there before this change
 ---
 
 # Wer jaira schon nutzt, wird einmal nach seinem jaira-Namen gefragt und kann ihn selbst setzen
@@ -200,3 +216,14 @@ How (main session, not the person): random id in ~/.jaira, carried by the people
 - **2026-12-27 02:30 · Berk** — bughunt: change: core/people/people.go:380 - class: merge appends the old jaira name as an alias without asking whether an alias can hold it; one that reads as a token becomes a token and names nobody any more. Example: "team=ada: laptop" joined into "Berk: b" gives "Berk: b, laptop, team=ada, id=...", and 'jaira people' shows only "also b, laptop": tickets written under team=ada are nobody's. Needs a lower-case name with = and no space, set by hand or an older jaira, so an edge; ran: 'jaira whoami --join' then 'jaira people' on a scratch board
 - **2026-12-27 02:30 · Berk** — hunt report: 6 findings, all change, 2 of them blockers (both in people.merge), as notes on XW8KMC | read whole: core/gitref/gitref.go (new to the list), and people.go, identity.go, name.go (cli) for context; read as a diff since f55b1acca: identity_test.go, identity/name.go, people.go, people_test.go, COMMANDS.md, cli/name.go, cli/name_test.go; the other listed files are unchanged since | not checked: whether classify in core/gitref/gitref.go recognises a lost race when git speaks another language (it matches English words and run sets no LC_ALL; no git translation is installed here); the ssh passphrase behaviour of SSH_ASKPASS_REQUIRE=force against a real ssh remote; no test suite was run
 - **2026-12-27 02:30 · Berk** — bughunt: done at b646db98b - 6 findings (6 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/board/announce.go core/gitref/gitref.go core/identity/identity.go core/identity/identity_test.go core/identity/name.go core/people/people.go core/people/people_test.go core/release/notes/XW8KMC.md core/web/ui/dist/assets/index-BtN2TYR_.js core/web/ui/dist/assets/index-CAg6ynEI.css core/web/ui/dist/assets/index-CsdG8QRF.js core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/features/choose-name/api/name.ts core/web/ui/src/features/choose-name/index.ts core/web/ui/src/features/choose-name/ui/ChooseName.svelte core/web/web.go docs/COMMANDS.md internal/cli/board.go internal/cli/claim.go internal/cli/fetch.go internal/cli/flow.go internal/cli/home.go internal/cli/name.go internal/cli/name_test.go internal/cli/resume.go internal/cli/tickets.go internal/cli/web.go internal/cli/whoami.go scripts/install.ps1 scripts/install.sh
+- **2026-12-27 02:33 · Berk** — round 6 fixes: zusammengelegt wird nur der Eintrag, auf dem dieser Rechner mit seiner ID steht, und genau diese Zeile; unsichtbare Zeichen als Unicode-Klasse abgelehnt; Aliasnamen in Agentenzeile und Rueckfrage gequotet; ein alter Name laesst sich behalten. Bewusst gelassen: U+200D zwischen lateinischen Buchstaben; ein alter Name der Form 'team=ada' wird beim Zusammenlegen ein Token; ein alter Eintrag ohne ID, den nur ein geteilter git-Name findet, bekommt die ID (so vorgegeben) und jaira fragt dann 'umbenennen?'.
+- **2026-12-27 02:35 · Berk** — bughunt: change: internal/cli/name.go:142 - class: keeping an old name jaira refuses today works only where the entry already carries this computer's id (ByID); an entry found by git's name alone still goes through Claim and is refused. example: list "A<U+200B>da: ada" without an id, computer name Ada, git user.name ada: the question is rename, the printed no "jaira whoami --here=<that name>" fails with "not a usable name" and the same question stays open. Lasts until a fetch or a board start has linked the id (linkName), so it hits an agent before that, or a person who may not push. ran: scratch test through go test -overlay with that list, openQuestion before and after are the same
+- **2026-12-27 02:35 · Berk** — bughunt: change: core/people/people.go:417 (unseen) - class: characters that show nothing but are neither Cf nor Other_Default_Ignorable still pass, so two names can look like one: variation selectors (U+FE00-FE0F, U+180B-180D, U+E0100-E01EF) and the blank U+2800; the comment says only U+200C and U+200D are let through. Neighbour of the same class: composed and decomposed accents (e + U+0301 against U+00E9) are two different names. example: Check("Be\ufe0frk") is nil. U+FE0F is needed for emoji such as the red heart, so a plain ban would refuse those. ran: scratch test calling Check on each
+- **2026-12-27 02:35 · Berk** — bughunt: change: internal/cli/name.go:306 - class: a name from the pushed people list is printed to the terminal unquoted; only the "also" part got quotes. Places: name.go:306 (Is that you?), name.go:321 (Rename to), whoami.go:124. example: a list line "ESC[2J ESC]0;evil BEL X: Ada, id=zz" clears the screen and sets the window title when Ada runs jaira init or whoami. Not marked blocker: it takes push rights, and jaira people prints such names raw as well. ran: scratch test, the raw ESC bytes are in the output of init, whoami and people
+- **2026-12-27 02:35 · Berk** — hunt report: 3 findings, all change, none a blocker, notes on XW8KMC | read as a diff since b646db98b: core/people (people.go, people_test.go), internal/cli (name.go, name_test.go), docs/COMMANDS.md; no module read whole, no new file; Claim and merge fuzzed with 300000 random lists (no name, id or token lost, one id per computer, second run changes nothing) | not checked: a real terminal, Windows, and the whole test suite
+- **2026-12-27 02:35 · Berk** — bughunt: done at 42eeab73a - 3 findings (3 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/board/announce.go core/gitref/gitref.go core/identity/identity.go core/identity/identity_test.go core/identity/name.go core/people/people.go core/people/people_test.go core/release/notes/XW8KMC.md core/web/ui/dist/assets/index-BtN2TYR_.js core/web/ui/dist/assets/index-CAg6ynEI.css core/web/ui/dist/assets/index-CsdG8QRF.js core/web/ui/dist/assets/index-Cz_65VCf.css core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/features/choose-name/api/name.ts core/web/ui/src/features/choose-name/index.ts core/web/ui/src/features/choose-name/ui/ChooseName.svelte core/web/web.go docs/COMMANDS.md internal/cli/board.go internal/cli/claim.go internal/cli/fetch.go internal/cli/flow.go internal/cli/home.go internal/cli/name.go internal/cli/name_test.go internal/cli/resume.go internal/cli/tickets.go internal/cli/web.go internal/cli/whoami.go scripts/install.ps1 scripts/install.sh
+- **2026-12-27 02:42 · Berk** — review: done at 42eeab73a
+- **2026-12-27 02:42 · Berk** — review: fix-now:
+- internal/cli/name.go:142 (nameHere): list.Entry(me) instead of list.ByID(me.ID), so an old name jaira refuses today can be kept when only the git name finds the entry; that case in TestAnOldNameCanBeKept
+- internal/cli/name.go:306 and 321, internal/cli/whoami.go:124: names from the people list with %q to the terminal
+- **2026-12-27 02:42 · Berk** — worked: review on opus-5-6 medium (by jaira move)
