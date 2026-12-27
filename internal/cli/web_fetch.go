@@ -75,6 +75,7 @@ func (w *webSource) needsBranches(ids []string, to string) (*gitref.Repo, []stri
 type fetchOutcome struct {
 	problem  string
 	noAnswer bool
+	offline  bool // set by MoveMany: a card before this one did not reach the remote
 }
 
 // fetchFor brings the branches up to date for a move of ids to lane to. A fetch

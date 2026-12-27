@@ -19,14 +19,19 @@ related: []
 follows: 01MATF134C8BDF9YPMRZ6WAKAA
 commits: []
 created-at: 2026-12-27T00:42:45Z
-updated-at: 2026-12-27T21:13:54Z
+updated-at: 2026-12-27T21:30:19.001Z
 updated-by: Kinan
-claimed-by: DZQ75T-1887887
-claimed-at: 2026-12-27T19:55:36Z
+claimed-by: DZQ75T-3994937
+claimed-at: 2026-12-27T21:16:08Z
 assigned-by: Kinan
 outcome-what: "A web board card with no current file here is dragged, moved (also in bulk) and claimed like any other; written on its ref. POST tickets/move takes version {id: version}; claim and release answer noted; badges read 'On ref' and 'Old file'; refsync reads refs through one readTicket with the id check."
 outcome-why: "Kinan does not use a terminal, so every panel action must work without 'jaira pull'."
-outcome-resolves: "Drag, picker, panel Move, bulk, Claim and Release take ref-only and behind cards with the gates of a file, claim a card of nobody when it is taken up, keep the assignee on a decision, and write nothing on a half failure. Checked: concurrency (version per card, claim judged inside the write), error paths (offline, push denied, ref gone, queued write), unusual input (id spellings, version clash), permissions (not_owner, allow-host 403)."
+outcome-resolves: "Drag, picker, panel Move, bulk, Claim and Release take ref-only and behind cards with the gates of a file, claim a card of nobody when it is taken up, keep the assignee on a decision, and write nothing on a half failure. Checked: concurrency (version per card, claim judged inside the write), error paths (offline, push denied, ref gone, queued write), unusual input (id spellings, version clash), permissions (not_owner, allow-host 403). Critique round 1: each card a bulk move refuses for an unreachable remote names only itself."
+review-summary: "internal/cli/web_source.go:43 and web_move.go:261,488,517-522: the \"remote is down\" answer of one bulk move lives in a field of the long-lived webSource (set in MoveMany, read in moveOne, cleared by a defer) and is the first card's error wrapped again for each later card. Keep it in the fetchOutcome value MoveMany already hands to moveOne, and word it for the card it is said of."
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Web board: drag, move and claim a ticket that is only on its ref
@@ -107,3 +112,11 @@ A ref that carries another ticket is on no board (decodeRefs drops it), so the p
 - **2026-12-27 20:22 · Kinan** — in-progress, merged feat/web-board and feat/2yexwv (clean). Departures from the plan: (1) the bulk 'remote unreachable' memory is fetchOutcome.noRemote, set from the edit.Refusal reason no_remote; 2YEXWV's noAnswer covers only a hung branch fetch. (2) Claim keeps its check before the write (CLI order and message) and ClaimChange asks it again inside. (3) The version is read again after a 409 that is neither elsewhere nor a gate refusal (rereads in moves.ts): a gate refusal wrote nothing, so adopting a newer version there would pass a change the person did not see. (4) 6WAKAA.md left as is: its lines stay true without the version map. (5) core/web/hub_test.go gained the 403 rows for move, bulk, claim, release; a queued-write test needs a pause of over a second, as 'older than its ref' compares updated-at.
 - **2026-12-27 21:12 · Kinan** — e2e full run: 293 tests, 291 pass. One failure was my new test (show --json has no claimed_by; fixed, rerun green). The other, 'Accept from the page fetches work that is only on the remote', fails on the merged 2YEXWV base too (same message in its own e2e logs): the refusal now says 'jaira pull <id>' then 'jaira set', and the test forbids 'jaira pull'. Not changed here; belongs to 2YEXWV and reaches this branch through feat/web-board.
 - **2026-12-27 21:13 · Kinan** — From the coordinator, for when feat/2yexwv is merged in again (only when told it is final; it failed testing at 7d3ea671e and gets another commit): (1) web_fetch.go: whether to fetch is being fixed there to read the ref version, not the old file; a ref-only move must be judged and fetched on the same version. This branch does not change web_fetch.go. (2) web_words.go says 'drag the card there and press Move anyway'; 2YEXWV rewords it because ref-only and behind cards could not be dragged. With 7BHXAN both can be dragged and forced, so after that merge the words must allow it again for every kind of card.
+- **2026-12-27 21:15 · Kinan** — critique, round 1: one finding.
+internal/cli/web_source.go:43 noRemote, web_move.go:261 (read), :488 (reset), :517-522 (set).
+Failing case, by reading, not run: remote gone, bulk move of three cards A, B, C that are only on their ref. edit.refWriteErr names A in its text, so B gets 'B: A can only be written on its ref here ...'. errors.As also matches that wrapped answer, so noRemote is set again and C gets 'C: B: A can only be written ...'. The page names the wrong ticket, and the text grows with each card.
+Shape: this is the state of one call, kept on webSource and cleared by a defer; pageAt.noRemote in web_words.go is a third thing with the same name. The 20:22 note says it is fetchOutcome.noRemote, the code does not do that.
+Fix: drop the webSource field and the defer. Add one field to fetchOutcome (not named noRemote), set it once on MoveMany's local 'fetched' from the first card's refusal, and read it in moveOne beside fetched.noAnswer. Say it for the card itself: its own handle once, no other handle, that the ref could not be reached, nothing was written, try again when the remote is reachable; same status as the first card (500). That is one line in the struct in web_fetch.go, which 2YEXWV also edits; its fetch decision stays untouched.
+Test: TestWebBulkMoveOfflineAsksOnce with three cards on their ref; the text of the second and third holds its own handle and no other.
+Let stand: the claim check before and inside the write (note 20:22, 2), no version for a card with a file (note 16:37), version read again only after a 409 that is no gate refusal (note 20:22, 3), the lock held over fetch and push (note 16:37), the id check in both ticketOf and readTicket (plan step 1).
+- **2026-12-27 21:30 · Kinan** — in-progress round 2: critique finding reproduced before the fix (TestWebBulkMoveOfflineAsksOnce with three ref-only cards: card 2 and 3 named the earlier ones). webSource.noRemote is gone; fetchOutcome.offline carries it. Field name is short on purpose: a longer one makes gofmt realign the struct lines 2YEXWV's branch also sits in. The underlying git error is now said on the first refused card only.

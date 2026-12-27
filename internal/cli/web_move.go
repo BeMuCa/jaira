@@ -258,8 +258,8 @@ func (w *webSource) moveOne(id string, in web.MoveInput, fetched fetchOutcome, l
 		return res, unread(t)
 	}
 	// Writing the ref fetches too: refused here, before that one could hang.
-	if onRef && w.noRemote != nil {
-		return res, fmt.Errorf("%s: %w", ticket.Handle(t.ID), w.noRemote)
+	if onRef && fetched.offline {
+		return res, fmt.Errorf("%s can only be written on its ref here, and the remote could not be reached for a card before it, so it was not asked again\n  nothing was written; try again when the remote is reachable", ticket.Handle(t.ID))
 	}
 	if onRef && fetched.noAnswer {
 		return res, fmt.Errorf("%s: the branches got %s, and the ticket is only on its ref here, so nothing was written — press again: %w",
@@ -485,7 +485,6 @@ func (w *webSource) MoveMany(ids []string, in web.MoveInput, from, shown, versio
 	fetched := w.fetchFor(ids, in.To)
 	func() {
 		defer w.begin()() // a panic in the move must not leave the write lock held
-		defer func() { w.noRemote = nil }()
 		tickets, lanes, clash, e := w.byTicket("from", ids, from)
 		if err = e; err != nil {
 			return
@@ -518,7 +517,7 @@ func (w *webSource) MoveMany(ids []string, in web.MoveInput, from, shown, versio
 				// An unreachable remote is asked once, not once per card.
 				var r *edit.Refusal
 				if errors.As(moveErr, &r) && r.Reason == "no_remote" {
-					w.noRemote = moveErr
+					fetched.offline = true
 				}
 			}
 			if moveErr != nil {

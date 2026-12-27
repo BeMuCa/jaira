@@ -1069,8 +1069,8 @@ func TestWebBulkMoveVersionSpellings(t *testing.T) {
 }
 
 func TestWebBulkMoveOfflineAsksOnce(t *testing.T) {
-	m := newManyPlaces(t, "ref", "ref", "file")
-	versions := map[string]string{m.ids[0]: m.versionOf(0), m.ids[1]: m.versionOf(1)}
+	m := newManyPlaces(t, "ref", "ref", "ref", "file")
+	versions := map[string]string{m.ids[0]: m.versionOf(0), m.ids[1]: m.versionOf(1), m.ids[2]: m.versionOf(2)}
 	gitRun(t, m.ada, "remote", "set-url", "origin", m.bare+"-gone")
 	w := webSrc(t, m.ada)
 	pressed := 0
@@ -1084,8 +1084,19 @@ func TestWebBulkMoveOfflineAsksOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res[0].Moved || res[1].Moved || !res[2].Moved || !strings.Contains(res[1].Error, "nothing was written") {
+	if res[0].Moved || res[1].Moved || res[2].Moved || !res[3].Moved {
 		t.Errorf("%+v", res)
+	}
+	// Each refusal names its own card and no other.
+	for i, r := range res[:3] {
+		if !strings.HasPrefix(r.Error, ticket.Handle(m.ids[i])) || !strings.Contains(r.Error, "nothing was written") || r.Status != 500 {
+			t.Errorf("card %d: %d %q", i, r.Status, r.Error)
+		}
+		for j, other := range m.ids {
+			if j != i && strings.Contains(r.Error, ticket.Handle(other)) {
+				t.Errorf("card %d names card %d: %q", i, j, r.Error)
+			}
+		}
 	}
 }
 
