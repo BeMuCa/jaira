@@ -25,7 +25,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-27T03:03:24Z
+updated-at: 2026-12-27T03:48:40Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-463
@@ -36,13 +36,13 @@ outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Rep
 outcome-resolves: "DoD 1-11 und 13 mit Tests belegt (siehe proof). Offen fuer Menschen: DoD 12, in Comms (Taste i) senden und empfangen, Meldung ueber neuen Schluessel und Zeile beim ersten Start ansehen."
 executed-by: opus-5-6 medium
 review-summary: "none"
-round: 14
+round: 15
 back-from: testing
 back-by: lane
-back-count: 2
-review-gaps: "Schluesselsuche nach Fingerabdruck in Confirm zu keyWith zusammengezogen (zwei Aufrufer); sonst nichts uebrig"
-test-verdict: "pass: auf c979004ce gruen: core/inbox, core/refsync, core/people, core/release, wintrap ganz; tui-, cli-, role-Auswahl; vet. Ganze Suite: nicht gelaufen."
-hunt-verdict: "fail: c979004ce, 2 Blocker: ein versteckter Alias legt die ganze Zeile lahm; die Liste unsichtbarer Zeichen ist unvollstaendig"
+back-count: 1
+review-gaps: "none: im Delta nichts uebrig"
+test-verdict: "pass: auf 656734951 gruen: core/inbox, core/refsync, core/people, core/release, wintrap ganz; tui-, cli-, role-Auswahl; vet. Ganze Suite: nicht gelaufen."
+hunt-verdict: "fail: 656734951, 1 Blocker: ein Name in anderer Schreibweise mit gleichem Aussehen (Hangul-Jamo, CJK-Kompatibilitaet, unsichtbare Khmer- und Mongolisch-Zeichen) zaehlt ohne Meldung"
 review-verdict: "send-back: DoD 4 - wer pushen darf, kann sich mit einem Namen gleichen Slugs als bekannte Person ausgeben; die Nachricht gilt als bewiesen"
 review-round: 11
 review-verdict-gaps: |-
@@ -82,6 +82,8 @@ review-check: "1. cd ~/projects/.worktrees/jaira-sa3ber && go run ./cmd/jaira  2
 - [ ] seen by a person: in Comms (Taste i) eine Nachricht an einen Kollegen schicken und empfangen; Meldung ueber einen neuen Schluessel und die Zeile beim ersten Start ansehen
 - [x] Neben jaira 0.7.2 (jaira msg im Klartext) geht nichts verloren und nichts stuerzt ab, in beide Richtungen, auch bei ersetztem oder geloeschtem Inbox-Ref; Release-Notiz mit '- !'; Test (decision Teamlead 2026-12-26)
   proof: TestAPlainMessageOfAnOldJairaIsKeptAsUnproven, TestALineThatIsNotSealedLeavesTheRefLikeAnyOther, TestTheCopyTakesABoundedAmountOfUnprovenText, TestAnOldJairaIsToldToUpdate, core/release/notes/SA3BER.md; dazu von Hand mit dem 0.7.2-Binary (Notiz)
+- [x] Jede neue Person auf der Liste wird im Posteingang einmal gemeldet, bevor man ihr vertraut wie einer bekannten; Test, auch mit einem Namen, der wie ein bekannter aussieht (decision Teamlead 2026-12-27)
+  proof: core/inbox/trust.go roster/newPeople; TestANewPersonIsReportedOnce (erster Lauf eine Zeile, danach je Person, kyrillisches o und vollbreite Buchstaben, auch wenn jaira msg die Liste zuerst liest)
 
 ## Options
 
@@ -300,3 +302,15 @@ Ursache: gespeichert wird je Nachricht, gelesen je Repository. Mein Rat zu Weg 1
 - **2026-12-27 02:47 · Sascha** — waiting: tui-, cli- und refsync-Tests since 02:47
 - **2026-12-27 03:03 · Sascha** — in-progress: beim Lesen des eigenen Deltas zwei Luecken gefunden und geschlossen: ein versteckter Alias bekam den Schluessel mit und haette nach einer Umbenennung ohne Warnung gezaehlt; Confirm ueber den gezeigten Namen trug den Schluessel auch beim echten Namen ein.
 - **2026-12-27 03:03 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:03 · Sascha** — critique: Delta zu c979004ce gelesen. Liste des Erlaubten statt des Verbotenen; Aliase entscheiden nichts mehr ueber die Anzeige.
+- **2026-12-27 03:03 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:03 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:03 · Sascha** — waiting: bug hunt (Agent) since 03:03
+- **2026-12-27 03:08 · Sascha** — bughunt: change: blocker: core/inbox/trust.go:69 (hidden, used by doubtful :104, accept, newKeyText) - class: a name that shows exactly like another person's but is spelled with other code points passes hidden() as harmless, so its key counts unasked: no new_key entry, its message is shown as an ordinary one, a reply is encrypted to it. Not look-alike letters of another script (the limit ADR 0080 accepts) but the same text. Two holes: (1) the IsMark case at :74 comes before the Default_Ignorable check at :78, so an invisible mark of the script of the letter before it passes: U+17B4, U+17B5 after Khmer, U+180B-180D, U+180F after Mongolian (all of them for the five base scripts tried); the version at c979004ce caught these. (2) canonically equivalent spellings are not compared at all: Hangul in single jamo (U+1100 U+1175 U+11B7 = the syllable U+AE40, the surname Kim), CJK compatibility ideographs (U+F9E1 = U+674E, the surname Li), Bengali U+09C7 U+09BE = U+09CB; class 2 was open at c979004ce too. example: the person U+AE40 U+CCA0 U+C218 is known with a key, eve publishes a key as U+1100 U+1175 U+11B7 U+CCA0 U+C218 and writes: grace gets kind=message from that name and Send back to it succeeds; the control simo+U+0301+n is held back with new_key and unopened_message. ran: go test -overlay (scratch test, not in the tree) ./core/inbox -run ZZ -v: 5 of 5 twins pass, both for a new person and for a teammate who renames, the control is refused
+- **2026-12-27 03:08 · Sascha** — hunt report: 1 finding, 1 change (blocker), 0 pre-existing, as a note here | read as a diff since c979004ce: core/inbox/box.go, core/inbox/trust.go, ADR 0080, the touched functions with their callers; of the large files gitref.go, refsync.go, store.go, queue.go, root.go, tickets.go, model.go only this branch's diff and the functions around it | not read whole: those seven large files, README, COMMANDS.md, go.sum, tests; not checked: how each terminal draws the twins (equality rests on Unicode canonical equivalence and default-ignorable, not on a screenshot), Windows. The hunter saw the ticket's goal, context and first two criteria by mistake before hunting, so this hunt was not fully blind
+- **2026-12-27 03:08 · Sascha** — bughunt: done at 656734951 - 1 finding (1 change, a blocker, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; left out of the list because read only in part or not at all: refsync.go, gitref.go, store.go, queue.go, root.go, tickets.go, model.go, README, COMMANDS.md, go.mod, go.sum, tests; files: core/gitrepo/branchticket.go core/identity/identity.go core/inbox/ages.go core/inbox/archive.go core/inbox/box.go core/inbox/chat.go core/inbox/envelope.go core/inbox/inbox.go core/inbox/keys.go core/inbox/limits.go core/inbox/rows.go core/inbox/trust.go core/people/people.go core/release/notes/SA3BER.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/inbox.go internal/cli/messages.go internal/cli/msg.go internal/cli/people.go internal/tui/inbox.go internal/tui/refs.go
+- **2026-12-27 03:09 · Sascha** — Frage an den Teamlead: Wer pushen darf, traegt eine neue Person ein, deren Name aussieht wie ein bekannter; ihr erster Schluessel zaehlt sofort und ohne Meldung. Drei Runden lang wurden Zeichen aufgezaehlt, jede Hunt fand andere; ein kyrillisches o geht ohnehin durch (Grenze im ADR, von mir gesetzt, von keinem Menschen bestaetigt). 1) (Empfehlung) Jede neue Person meldet jaira einmal im Posteingang ('simon ist neu auf der Liste, der Schluessel zaehlt; kennst du schon einen simon, ist es ein anderer'), nicht beim ersten Fetch eines Klons. Die Zeichenpruefung faellt weg, die Slug-Pruefung bleibt. Schliesst die Klasse samt kyrillisch; kostet eine Meldung je neuem Kollegen und eine Runde. 2) Zeichenpruefung behalten, die unsichtbaren Zeichen richten, gleich aussehende Schreibweisen als Grenze ins ADR, weiter zur review. Bleibt: Nachahmung ohne Meldung. 3) Jede neue Person braucht 'jaira people trust', bevor ihr Schluessel zaehlt. Am strengsten, aber jeder muss jeden neuen Kollegen von Hand bestaetigen.
+- **2026-12-27 03:09 · Sascha** — decision (teamlead 2026-12-27, Alex: 'Не надо меня ждать'): Weg 1. jaira meldet jede neue Person einmal im Posteingang, mit dem Hinweis, dass ein schon bekannter gleicher Name jemand anderes ist. Das schliesst die Klasse der gleich aussehenden Namen; weitere Zeichenregeln kommen nicht dazu, die unsichtbaren Zeichen werden nur repariert. Was danach noch gleich aussieht, ist bekannte Grenze im ADR. Alex kann bei der Abnahme auf Weg 3 (jede neue Person bestaetigen) wechseln.
+- **2026-12-27 03:10 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 03:48 · Sascha** — in-progress: Weg 1 gebaut. Neue Art new_person im Posteingang, mit Fingerabdruck; geschrieben in roster, bevor der Schluessel gemerkt wird, damit auch ein 'jaira msg' vor dem ersten Fetch sie nicht verschluckt. Unsichtbare Khmer- und Mongolisch-Zeichen gerichtet, keine weiteren Zeichenregeln; Rest als Grenze im ADR. Von Hand mit echtem Binary angesehen: erster Lauf eine Zeile fuer ada und bob, danach eine fuer 'bob' mit kyrillischem o; nach dem Bestaetigen still.
+- **2026-12-27 03:48 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

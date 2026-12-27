@@ -86,7 +86,8 @@ func fetch(t *testing.T, x *Box) {
 	}
 }
 
-// receive is what a fetch of the board does with messages.
+// receive is what a fetch of the board does with messages, and what waits then,
+// but for the word about new people: newcomers has that.
 func receive(t *testing.T, x *Box) []Entry {
 	t.Helper()
 	fetch(t, x)
@@ -100,11 +101,22 @@ func receive(t *testing.T, x *Box) []Entry {
 	if err := errors.Join(x.Settle(got), x.Sweep(got)); err != nil {
 		t.Fatal(err)
 	}
+	return waiting(t, x, false)
+}
+
+func waiting(t *testing.T, x *Box, newPeople bool) []Entry {
+	t.Helper()
 	st, err := Load(x.Dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return st.Entries
+	return slices.DeleteFunc(st.Entries, func(e Entry) bool { return (e.Kind == NewPerson) != newPeople })
+}
+
+func newcomers(t *testing.T, x *Box) []Entry {
+	t.Helper()
+	receive(t, x)
+	return waiting(t, x, true)
 }
 
 func mailTo(to, text string) Mail {
@@ -1091,7 +1103,8 @@ func TestANameWithTheSlugOfAnotherProvesNothing(t *testing.T) {
 // whose key counts takes it.
 func TestANameShownLikeAnotherWaitsForConfirmation(t *testing.T) {
 	for _, twin := range []string{"simon\u200b", "si\u00admon", "simon\u3164", "simon\ufe0f", "simo\u0301n", "Simon\u00a0B", "\u202esimon", "s\u0130mon",
-		"simon\U0001d159", "simon\U00016fe4", "simo\u1dc4n", "simo\u20d0n", "simo\ufe20n", "simo\u1ab4n", "simon\u2800"} {
+		"simon\U0001d159", "simon\U00016fe4", "simo\u1dc4n", "simo\u20d0n", "simo\ufe20n", "simo\u1ab4n", "simon\u2800",
+		"\u1780\u17b4", "\u1820\u180b"} {
 		for _, teammate := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%q, teammate %v", twin, teammate), func(t *testing.T) {
 				b := newBoard(t)
@@ -1144,6 +1157,55 @@ func TestANameShownLikeAnotherWaitsForConfirmation(t *testing.T) {
 					t.Errorf("messages %q once the key is confirmed, want one", got)
 				}
 			})
+		}
+	}
+}
+
+// Whose first key counts unasked is said once, with the fingerprint: everybody a
+// clone finds at first in one entry, later each new person in one of their own,
+// also when the name only looks like a known one. The user's own keys are no news.
+func TestANewPersonIsReportedOnce(t *testing.T) {
+	b := newBoard(t)
+	print := func(x *Box) string {
+		m, err := loadMachine(x.Home)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m.key().Fingerprint()
+	}
+	ada, bob, grace := b.computer("ada", "ada"), b.computer("bob", "bob"), b.computer("grace", "grace")
+	publish(t, ada)
+	publish(t, bob)
+	publish(t, b.computer("grace2", "grace"))
+	fetch(t, grace)
+	if got := newcomers(t, grace); len(got) != 1 || !strings.Contains(got[0].Text, "ada ("+print(ada)+")") || !strings.Contains(got[0].Text, "bob ("+print(bob)+")") || strings.Contains(got[0].Text, "grace") {
+		t.Fatalf("entries %+v, want one for ada and bob", got)
+	}
+	publish(t, grace)
+	ack := func() {
+		for _, e := range waiting(t, grace, true) {
+			if err := Ack(grace.Dir, e.Key); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	ack()
+	// The o is a Cyrillic one, the second name is bob's in full-width letters.
+	for _, twin := range []string{"b\u043eb", "\uff42\uff4f\uff42"} {
+		eve := b.computer("eve"+fmt.Sprint(len(twin)), twin)
+		publish(t, eve)
+		send(t, eve, "grace", "pay me") // the news is not lost when a send sees the list first
+		fetch(t, grace)
+		send(t, grace, "ada", "hello")
+		for range 2 {
+			got := newcomers(t, grace)
+			if len(got) != 1 || got[0].From != twin || !strings.Contains(got[0].Text, print(eve)) || !strings.Contains(got[0].Text, "somebody else") {
+				t.Errorf("entries %+v, want one about %q", got, twin)
+			}
+		}
+		ack()
+		if got := newcomers(t, grace); len(got) != 0 {
+			t.Errorf("acknowledged, and said again: %+v", got)
 		}
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/BeMuCa/jaira/core/people"
@@ -71,11 +72,13 @@ func hidden(name string) bool {
 	for _, r := range name {
 		switch {
 		case r >= ' ' && r <= '~':
+		case unicode.In(r, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector):
+			return true
 		case unicode.IsMark(r):
 			if !sameScript(before, r) {
 				return true
 			}
-		case !unicode.IsLetter(r) && !unicode.IsDigit(r), unicode.Is(unicode.Other_Default_Ignorable_Code_Point, r):
+		case !unicode.IsLetter(r) && !unicode.IsDigit(r):
 			return true
 		}
 		before = r
@@ -233,20 +236,77 @@ func (b *Box) isMine(l *people.List, name string) bool {
 	return slices.ContainsFunc(b.Me, func(m string) bool { return l.Same(m, name) })
 }
 
-// roster reads the people list's keys and remembers the ones seen first now.
+// roster reads the people list's keys and remembers the ones seen first now. Whom
+// it sees for the first time it says in the inbox: their keys count unasked.
 func (b *Box) roster(l *people.List) (*roster, error) {
 	r := &roster{list: l, good: map[string][]Key{}, fresh: map[string][]Key{}}
 	err := b.withKnown(func(k *known) error {
+		first := k.empty()
+		var met []newcomer
 		for i := range l.People {
 			p := &l.People[i]
-			good, fresh := k.keysOf(p, b.isMine(l, p.Name))
+			mine := b.isMine(l, p.Name)
+			seen := slices.ContainsFunc(namesOf(p), func(n string) bool { return len(k.keys[n]) > 0 })
+			good, fresh := k.keysOf(p, mine)
+			if !seen && !mine && len(good) > 0 {
+				met = append(met, newcomer{p.Name, good})
+			}
 			n := lower(p.Name)
 			r.good[n] = append(r.good[n], good...)
 			r.fresh[n] = append(r.fresh[n], fresh...)
 		}
-		return nil
+		// Before the record is written: a failure in between says it again.
+		_, err := Record(b.Dir, newPeople(met, first, b.now())...)
+		return err
 	})
 	return r, err
+}
+
+// empty says whether the record holds nobody's key but this computer's own.
+func (k *known) empty() bool {
+	for _, words := range k.keys {
+		if slices.ContainsFunc(words, func(w string) bool { return w != k.own }) {
+			return false
+		}
+	}
+	return true
+}
+
+// newcomer is a person whose keys count because they are the first ones seen.
+type newcomer struct {
+	name string
+	keys []Key
+}
+
+func (n newcomer) prints() string {
+	var fps []string
+	for _, k := range n.keys {
+		fps = append(fps, k.Fingerprint())
+	}
+	return strings.Join(fps, ", ")
+}
+
+// newPeople is the inbox's word about people seen for the first time: an entry
+// each, or a single one for everybody a clone finds on the list when it knows
+// nobody yet.
+func newPeople(met []newcomer, first bool, at time.Time) []Entry {
+	if len(met) == 0 {
+		return nil
+	}
+	if !first {
+		var out []Entry
+		for _, n := range met {
+			out = append(out, Entry{Key: "newperson:" + lower(n.name) + ":" + n.prints(), Kind: NewPerson, From: n.name, At: at.UTC(),
+				Text: fmt.Sprintf("%s is new on the people list, and their key %s counts from now on. If you already know somebody of that name, this is somebody else: ask them another way before you write.", n.name, n.prints())})
+		}
+		return out
+	}
+	var all []string
+	for _, n := range met {
+		all = append(all, n.name+" ("+n.prints()+")")
+	}
+	return []Entry{{Key: "newperson:" + nameOf(strings.Join(all, "\n")), Kind: NewPerson, At: at.UTC(),
+		Text: "the first keys this clone saw count from now on: " + strings.Join(all, ", ") + ". Somebody listed twice is two people: ask which one is yours before you write."}}
 }
 
 func (r *roster) keys(name string) (good, fresh []Key) {

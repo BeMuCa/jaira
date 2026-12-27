@@ -44,6 +44,8 @@ const (
 	Unopened Kind = "unopened_message"
 	Plain    Kind = "plain_message"
 	NewKey   Kind = "new_key"
+	// NewPerson is somebody whose first key counts because nobody knew them.
+	NewPerson Kind = "new_person"
 
 	// Derived from board state.
 	Question      Kind = "question"
@@ -83,6 +85,8 @@ func Label(k Kind) string {
 		return "message without encryption or signature"
 	case NewKey:
 		return "new key, not confirmed"
+	case NewPerson:
+		return "new person"
 	case Question:
 		return "question for you"
 	case RejectRequest:
@@ -122,7 +126,7 @@ func Label(k Kind) string {
 // or a pull request that waits on them. The rest is for their information.
 func YourMove(k Kind) bool {
 	switch k {
-	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Message, Forged, Plain, NewKey,
+	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Message, Forged, Plain, NewKey, NewPerson,
 		PRReady, PRComment, PRAssigned, PRReview:
 		return true
 	}
@@ -141,7 +145,7 @@ func Marker(k Kind) string {
 		return "<"
 	case Assigned:
 		return ">"
-	case Rejected, Forged, Plain, NewKey:
+	case Rejected, Forged, Plain, NewKey, NewPerson:
 		return "!"
 	case Taken:
 		return "~"

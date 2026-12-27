@@ -28,7 +28,8 @@ func mailIn(t *testing.T, s side) []inbox.Entry {
 	return entriesOf(t, s)
 }
 
-// twoWriters are ada and grace, each with a key on the people list.
+// twoWriters are ada and grace, each with a key on the people list. Grace has read
+// that ada is new.
 func twoWriters(t *testing.T) (ada, grace side) {
 	t.Helper()
 	ada, grace, _ = twoSides(t)
@@ -38,6 +39,13 @@ func twoWriters(t *testing.T) (ada, grace side) {
 	for _, s := range []side{ada, grace, ada} {
 		mailIn(t, s)
 		s.syncer.PublishKey()
+	}
+	es := entriesOf(t, onHome(t, grace))
+	if len(es) != 1 || es[0].Kind != inbox.NewPerson {
+		t.Fatalf("entries %+v, want the one about new people", es)
+	}
+	if err := inbox.Ack(grace.syncer.RepoState(), es[0].Key); err != nil {
+		t.Fatal(err)
 	}
 	return ada, grace
 }

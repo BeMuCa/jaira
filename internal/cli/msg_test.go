@@ -40,6 +40,9 @@ func writers(t *testing.T) (ada, grace string) {
 			t.Fatalf("inbox: %v\n%s", err, out)
 		}
 	}
+	if out, err := runCLI(t, on(t, grace), "inbox", "--all"); err != nil || !strings.Contains(out, "Acknowledged 1 ") {
+		t.Fatalf("ack the entry about new people: %v\n%s", err, out)
+	}
 	return ada, grace
 }
 
