@@ -44,6 +44,8 @@ const (
 	// the default.
 	settingsActionEditor = "editor"
 	settingsActionIDE    = "ide"
+	// settingsActionFold switches fold-empty-lanes in place, like dispatch.
+	settingsActionFold = "fold-empty-lanes"
 )
 
 // settingsEntry is one row in the menu: a name, what pressing enter on it
@@ -131,6 +133,11 @@ var settingsEntries = []settingsEntry{
 		desc:   "the program o opens a file from the diff in, at its line. enter lists the IDEs jaira finds on this machine, and picking one saves it; 'custom command…' types a template with {file} and {line}, e.g. 'code -g {file}:{line}', and an empty one means the default. jaira does not wait for it",
 		action: settingsActionIDE,
 	},
+	{
+		name:   "Fold empty lanes",
+		desc:   "off (the default): every lane without tickets is a thin strip of its own; on: neighbouring ones share one strip, with their number (x3) on top and their names or initials below. For you only (fold-empty-lanes in settings.json on this machine). enter switches",
+		action: settingsActionFold,
+	},
 }
 
 // settingsScreen is the menu behind S: one door into both the lane screen and
@@ -206,11 +213,16 @@ type settingsScreen struct {
 	pick    []knownIDE
 	pickIdx int
 	pickErr string
+
+	// fold is fold-empty-lanes as settings.json has it now, and foldErr what
+	// went wrong saving the last switch.
+	fold    bool
+	foldErr string
 }
 
 func newSettingsScreen(root, board string) *settingsScreen {
 	cur := settings.Load()
-	s := &settingsScreen{days: cur.LogbookWindow(), dispatch: cur.DispatchMode(), root: root, board: board, language: string(cur.Language)}
+	s := &settingsScreen{days: cur.LogbookWindow(), dispatch: cur.DispatchMode(), root: root, board: board, language: string(cur.Language), fold: cur.FoldEmptyLanes}
 	s.readChatModel(cur)
 	s.readModels(cur)
 	s.readText(cur)
@@ -515,6 +527,18 @@ func (s *settingsScreen) switchDispatch() string {
 	return settingsActionNone
 }
 
+// switchFold flips fold-empty-lanes and saves at once, through settings.Update
+// like every write of this screen.
+func (s *settingsScreen) switchFold() string {
+	now, err := settings.Update(func(cur *settings.Settings) { cur.FoldEmptyLanes = !cur.FoldEmptyLanes })
+	if err != nil {
+		s.foldErr = err.Error()
+		return settingsActionNone
+	}
+	s.fold, s.foldErr = now.FoldEmptyLanes, ""
+	return settingsActionSaved
+}
+
 // nextModelChoice is the entry an agent's model steps on to: the first choice
 // from none, else the one after now, and none after the last choice or from a
 // value written by hand that is none of them.
@@ -620,6 +644,9 @@ func (s *settingsScreen) key(k string) string {
 		if a == settingsActionLanguage {
 			return s.stepLanguage()
 		}
+		if a == settingsActionFold {
+			return s.switchFold()
+		}
 		if a == settingsActionTests {
 			return s.switchTests()
 		}
@@ -696,6 +723,13 @@ func (s *settingsScreen) render(width, height int) string {
 			}
 			name += "  " + styMeta.Render(lang)
 		}
+		if e.action == settingsActionFold {
+			fold := "off"
+			if s.fold {
+				fold = "on"
+			}
+			name += "  " + styMeta.Render(fold)
+		}
 		if e.action == settingsActionTests {
 			name += "  " + styMeta.Render(s.tests+" — "+s.testsSource)
 		}
@@ -724,6 +758,9 @@ func (s *settingsScreen) render(width, height int) string {
 		}
 		if e.action == settingsActionLanguage && s.languageErr != "" {
 			sb.WriteString(styErr.Render("      "+s.languageErr) + "\n")
+		}
+		if e.action == settingsActionFold && s.foldErr != "" {
+			sb.WriteString(styErr.Render("      "+s.foldErr) + "\n")
 		}
 		if e.action == settingsActionTests && s.testsErr != "" {
 			sb.WriteString(styErr.Render("      "+s.testsErr) + "\n")
