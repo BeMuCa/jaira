@@ -506,6 +506,9 @@ func newKeyText(name, who string, k Key, mine bool) string {
 	if mine {
 		return fmt.Sprintf("a new key %s stands under your own name. If it is another computer of yours, run here: %s. Until then nothing is encrypted to it.", k.Fingerprint(), run)
 	}
+	if hidden(name) {
+		who += ", a name with characters that do not show and that may be made to look like somebody else's,"
+	}
 	return fmt.Sprintf("%s has a new key %s. Ask them another way whether it is theirs, then run: %s. Until then nothing is encrypted to it.", who, k.Fingerprint(), run)
 }
 

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -59,33 +60,55 @@ func (k *known) accept(p *people.Person, key Key) {
 	}
 }
 
-// against lists the names of p that have keys, but not this one.
+// hidden says whether a name has characters a reader cannot see or tell from
+// others: format characters, spaces other than the plain one, loose accents.
+func hidden(name string) bool {
+	return strings.ContainsFunc(name, func(r rune) bool {
+		return !unicode.IsPrint(r) || r == '\u2800' || r >= '\u0300' && r <= '\u036f' ||
+			unicode.In(r, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
+	})
+}
+
+// doubtful says whether a name, as lower gives it, may be made to pass for
+// another: it has hidden characters, or its slug is that of a name with keys.
+// Its keys count only once a person confirms them.
+func (k *known) doubtful(name string) bool {
+	if len(k.keys[name]) > 0 {
+		return false
+	}
+	if hidden(name) {
+		return true
+	}
+	slug := Slug(name)
+	for n, words := range k.keys {
+		if len(words) > 0 && Slug(n) == slug {
+			return true
+		}
+	}
+	return false
+}
+
+// against lists the names of p that have keys, but not this one, and the
+// doubtful ones.
 func (k *known) against(p *people.Person, key Key) []string {
 	var out []string
 	for _, n := range append([]string{p.Name}, p.Aliases...) {
-		if words := k.keys[lower(n)]; len(words) > 0 && !slices.Contains(words, key.Word) {
+		if words := k.keys[lower(n)]; len(words) > 0 && !slices.Contains(words, key.Word) || k.doubtful(lower(n)) {
 			out = append(out, n)
 		}
 	}
 	return out
 }
 
-// unseen says whether neither a name of p nor one of the keys was seen before. A
-// name that leads to the inbox of one with keys was: it may be made to look like it.
+// unseen says whether neither a name of p nor one of the keys was seen before,
+// and no name of p is doubtful.
 func (k *known) unseen(p *people.Person, all []Key) bool {
 	for _, n := range namesOf(p) {
-		if len(k.keys[n]) > 0 {
+		if len(k.keys[n]) > 0 || k.doubtful(n) {
 			return false
 		}
 	}
-	slugs := map[string]bool{}
-	for _, n := range namesOf(p) {
-		slugs[Slug(n)] = true
-	}
-	for n, words := range k.keys {
-		if len(words) > 0 && slugs[Slug(n)] {
-			return false
-		}
+	for _, words := range k.keys {
 		if slices.ContainsFunc(all, func(key Key) bool { return slices.Contains(words, key.Word) }) {
 			return false
 		}
@@ -346,14 +369,22 @@ func (b *Box) Confirm(name, fingerprint string) (done Confirmed, err error) {
 		return done, err
 	}
 	p := l.Find(name)
+	key := keyWith(p, fingerprint)
+	for i := range l.People {
+		if key.Word != "" {
+			break
+		}
+		// jaira shows a name without its hidden characters, so nobody can type
+		// it: the fingerprint says who is meant.
+		q := &l.People[i]
+		for _, n := range append([]string{q.Name}, q.Aliases...) {
+			if hidden(n) && lower(Clean(n)) == lower(name) && keyWith(q, fingerprint).Word != "" {
+				p, name, key = q, n, keyWith(q, fingerprint)
+			}
+		}
+	}
 	if p == nil {
 		return done, fmt.Errorf("%w: %q", people.ErrUnknown, name)
-	}
-	var key Key
-	for _, w := range p.Keys {
-		if k, ok := parseKey(w); ok && sameFingerprint(k.Fingerprint(), fingerprint) {
-			key = k
-		}
 	}
 	if key.Word == "" {
 		return done, fmt.Errorf("%w: %s, on the line of %s", ErrNoSuchKey, fingerprint, p.Name)
@@ -386,6 +417,18 @@ func (b *Box) Confirm(name, fingerprint string) (done Confirmed, err error) {
 	}
 	done.Signed = true
 	return done, nil
+}
+
+// keyWith is the key on p's line with this fingerprint, the zero Key for none.
+func keyWith(p *people.Person, fingerprint string) Key {
+	if p != nil {
+		for _, w := range p.Keys {
+			if k, ok := parseKey(w); ok && sameFingerprint(k.Fingerprint(), fingerprint) {
+				return k
+			}
+		}
+	}
+	return Key{}
 }
 
 func newKeyEntry(name string, k Key) string { return "newkey:" + lower(name) + ":" + k.Fingerprint() }
