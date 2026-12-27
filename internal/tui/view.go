@@ -12,6 +12,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
@@ -554,6 +555,22 @@ func stripWidth(n int) int {
 	return max(thinColWidth, len(stripCount(n))+2)
 }
 
+// characters splits s into what a reader sees as one character each: an emoji
+// with its variation selector, or a letter with its combining accent, is one,
+// though it is several runes.
+func characters(s string) []string {
+	var out []string
+	for s != "" {
+		c, _ := ansi.FirstGraphemeCluster(s, ansi.GraphemeWidth)
+		if c == "" {
+			break
+		}
+		out = append(out, c)
+		s = s[len(c):]
+	}
+	return out
+}
+
 func stripCount(n int) string { return fmt.Sprintf("x%d", n) }
 
 // renderFoldedStrip draws the empty lanes from..to-1 as one strip: how many
@@ -565,19 +582,17 @@ func (m *Model) renderFoldedStrip(from, to, h int) string {
 	w := stripWidth(to - from)
 	var names, initials []string
 	for i := from; i < to; i++ {
-		name := []rune(strings.Join(strings.Fields(m.cols[i].lane.Name), ""))
+		name := characters(strings.Join(strings.Fields(m.cols[i].lane.Name), ""))
 		if i > from {
 			names = append(names, "")
 		}
 		if m.cols[i].lane.Unknown {
 			names = append(names, "?")
 		}
-		for _, r := range name {
-			names = append(names, string(r))
-		}
+		names = append(names, name...)
 		// From the name itself: the "?" of an unknown lane would make every one
 		// of them read the same.
-		initials = append(initials, string(name[:min(1, len(name))]))
+		initials = append(initials, name[:min(1, len(name))]...)
 	}
 	// Height counts the border, and one row is the count's.
 	rows, room := names, max(0, h-3)
