@@ -720,7 +720,7 @@ func lastWorker(s *ticket.Store, id string) (worker.Record, *ticket.Ticket, erro
 	if err != nil {
 		return worker.Record{}, nil, err
 	}
-	recs, err := workerRecords()
+	recs, err := workerRecords(g.dir)
 	if err != nil {
 		return worker.Record{}, nil, err
 	}
@@ -815,22 +815,30 @@ func inWorktree(ctx context.Context, rec worker.Record, args ...string) error {
 	return nil
 }
 
-// remoteRows are the workers here with a ticket each, the newest of each first.
-func remoteRows(ctx context.Context) ([]workerRow, error) {
+// remoteRows are the agents here, the newest first; carrying of them only those that
+// carry a whole ticket.
+func remoteRows(ctx context.Context) (all, carrying []workerRow, err error) {
+	recs, err := workerRecords(g.dir)
+	if err != nil || len(recs) == 0 {
+		return nil, nil, err
+	}
 	s, err := openStore()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	recs, err := workerRecords()
-	if err != nil {
-		return nil, err
+	if all, err = workerRows(ctx, s, recs, true, 0); err != nil {
+		return nil, nil, err
 	}
-	recs = slices.DeleteFunc(recs, func(r worker.Record) bool { return r.Lane != "worker" && r.Lane != "dispatch" })
-	return workerRows(ctx, s, recs, true)
+	for _, r := range all {
+		if r.Role == "worker" || r.Role == "dispatch" {
+			carrying = append(carrying, r)
+		}
+	}
+	return all, carrying, nil
 }
 
 func (remoteHost) Status(ctx context.Context) (string, error) {
-	rows, err := remoteRows(ctx)
+	_, rows, err := remoteRows(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -853,10 +861,10 @@ func (remoteHost) Status(ctx context.Context) (string, error) {
 	return strings.Join(out, "; "), nil
 }
 
-func (remoteHost) Look(ctx context.Context, ids []string) (map[string]remote.Look, error) {
-	rows, err := remoteRows(ctx)
+func (remoteHost) Look(ctx context.Context, ids []string) (map[string]remote.Look, []remote.Worker, error) {
+	all, rows, err := remoteRows(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := map[string]remote.Look{}
 	for _, id := range ids {
@@ -865,7 +873,7 @@ func (remoteHost) Look(ctx context.Context, ids []string) (map[string]remote.Loo
 			// Its record is gone, so its window is.
 			s, err := openStore()
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			t, err := s.Load(id)
 			switch {
@@ -883,5 +891,5 @@ func (remoteHost) Look(ctx context.Context, ids []string) (map[string]remote.Loo
 		out[id] = remote.Look{Off: r.Lane == "", Lane: r.Lane, Question: r.Question, Over: r.over,
 			Gone: r.State == "gone", Dialog: r.State == "dialog", Working: r.State == "working" || r.State == "starting"}
 	}
-	return out, nil
+	return out, overviewWorkers(all), nil
 }

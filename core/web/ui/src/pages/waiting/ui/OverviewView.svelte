@@ -12,11 +12,12 @@
   // now is on the computer's clock. askOf: the last press for a view, or for
   // its reports older than that time; onread asks the cockpit
   // for it, onopen only where what stands here is not fresh. summaryTab is the first
-  // tab, which no cockpit is asked for; onsummary says whether it is on screen.
-  let { stands, now, askOf, onread, onopen, summaryTab, onsummary }: {
+  // tab, which no cockpit is asked for, as workersTab is not, which stands above what the
+  // cockpit says of its workers; ontab says which tab is on screen.
+  let { stands, now, askOf, onread, onopen, summaryTab, workersTab, ontab }: {
     stands: Stands; now: number; askOf: (kind: OverviewKind, before?: string) => Asked | undefined;
     onread: (kind: OverviewKind, before?: string) => void; onopen: (kind: OverviewKind) => void;
-    summaryTab: Snippet; onsummary: (isShown: boolean) => void;
+    summaryTab: Snippet; workersTab: Snippet; ontab: (tab: Tab) => void;
   } = $props();
 
   let tab = $state<Tab>('summary');
@@ -34,9 +35,9 @@
   // Once per opening: a view that failed is read again when the person says so.
   // By the tab: Queue and Log are one read, and each is opened.
   $effect(() => {
-    const isSummary = tab === 'summary';
+    const shown = tab;
     untrack(() => {
-      onsummary(isSummary);
+      ontab(shown);
       if (kind) onopen(kind);
     });
   });
@@ -61,6 +62,10 @@
 </Tabs.List>
 <Tabs.Content tabindex={-1} value={tab} class="text-[length:inherit]">
 
+{#if tab === 'workers'}
+  {@render workersTab()}
+  <h2 class="mt-6 mb-2">This project, as its cockpit sees it</h2>
+{/if}
 {#if kind}
 <div class="mb-3 flex items-center justify-between gap-3">
   <p class="text-muted-foreground" role="status">

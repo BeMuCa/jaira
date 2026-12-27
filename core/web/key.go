@@ -16,6 +16,21 @@ func ProjectKey(canonicalPath string) string {
 	return slug(baseName(canonicalPath)) + "-" + hex.EncodeToString(sum[:])[:6]
 }
 
+// ProjectNames is what each of these projects is called to a person: its directory,
+// with the whole path where two have the same.
+func ProjectNames(roots []string) []string {
+	out, count := make([]string, len(roots)), map[string]int{}
+	for _, root := range roots {
+		count[baseName(root)]++
+	}
+	for i, root := range roots {
+		if out[i] = baseName(root); count[out[i]] > 1 {
+			out[i] += " (" + root + ")"
+		}
+	}
+	return out
+}
+
 // baseName is the last element of a path in either spelling: a copied
 // projects.json may carry another system's, and filepath.Base only knows its own.
 func baseName(p string) string {

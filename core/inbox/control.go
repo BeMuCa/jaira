@@ -120,6 +120,16 @@ func (b *Box) OpenControl(line []byte, from Key) (Control, error) {
 	return Control{ID: controlID(e, to, from.ID()), At: e.at(), Body: s.Body}, nil
 }
 
+// ControlID is the ID of a line that computer from wrote to computer to, without
+// opening it; "" for what is no line. Only for the lines this computer wrote itself.
+func ControlID(line []byte, to, from string) string {
+	e, ok := parseEnvelope(line)
+	if !ok {
+		return ""
+	}
+	return controlID(e, to, from)
+}
+
 // ControlAt is when a line says it was written, without opening it. Only for the
 // lines this computer wrote itself.
 func ControlAt(line []byte) time.Time {

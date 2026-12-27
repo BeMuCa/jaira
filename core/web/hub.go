@@ -242,18 +242,16 @@ func (h *Hub) Close() {
 func (h *Hub) Projects() Projects {
 	found := h.list()
 	out := Projects{Projects: make([]Project, len(found))}
-	names := map[string]int{}
-	for _, p := range found {
-		names[p.name]++
+	roots := make([]string, len(found))
+	for i, p := range found {
+		roots[i] = p.root
 	}
+	names := ProjectNames(roots)
 	looks := make([]*look, len(found))
 	for i, p := range found {
 		looks[i] = h.look(p)
 		v := &out.Projects[i]
-		v.Key, v.Name = p.key, p.name
-		if names[p.name] > 1 {
-			v.Name += " (" + p.root + ")"
-		}
+		v.Key, v.Name = p.key, names[i]
 	}
 	late := time.After(answerWithin)
 	if h.late != nil {

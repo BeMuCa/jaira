@@ -133,6 +133,7 @@ const (
 	Changed     Kind = "changed" // the ticket is not the one the person saw
 	Refused     Kind = "refused"
 	Interrupted Kind = "interrupted" // the listener ended while it carried it out
+	Workers     Kind = "workers"     // all workers there, for the overview; not news
 )
 
 // Event is what a listener tells the computer a command came from.
@@ -145,6 +146,8 @@ type Event struct {
 	Host string `json:"host"`
 	// For is the ID of the command it answers.
 	For string `json:"for,omitempty"`
+	// Workers are those of a Workers event; Text says when some were left out.
+	Workers []Worker `json:"workers,omitempty"`
 }
 
 // line is what a control line carries: one of the two.
@@ -279,9 +282,9 @@ func (n *Node) Allow(fingerprint string, yes bool) (Peer, error) {
 	return p, err
 }
 
-// post writes lines to another computer and returns their IDs. It needs the remote:
-// with an error nothing arrived.
-func (n *Node) post(to Peer, lines ...line) ([]string, error) {
+// post writes lines to another computer and returns their IDs. The line with the ID
+// replaces, "" for none, goes. It needs the remote: with an error nothing arrived.
+func (n *Node) post(to Peer, replaces string, lines ...line) ([]string, error) {
 	own, _, err := n.Box.MyKeys()
 	if err != nil {
 		return nil, err
@@ -302,7 +305,7 @@ func (n *Node) post(to Peer, lines ...line) ([]string, error) {
 		}
 		var all [][]byte
 		for _, l := range split(content) {
-			if n.now().Sub(inbox.ControlAt(l)) < eventFor {
+			if n.now().Sub(inbox.ControlAt(l)) < eventFor && (replaces == "" || inbox.ControlID(l, to.ID, own.ID()) != replaces) {
 				all = append(all, l)
 			}
 		}
@@ -330,7 +333,7 @@ func (n *Node) Send(to Peer, c Command) (string, error) {
 	if err := c.Check(); err != nil {
 		return "", err
 	}
-	ids, err := n.post(to, line{Command: &c})
+	ids, err := n.post(to, "", line{Command: &c})
 	if err != nil {
 		return "", err
 	}
@@ -474,9 +477,9 @@ func (in *Inbound) refuse(key, text string, at time.Time) {
 	}
 }
 
-// entry is how the inbox shows an event; a hello is not shown.
+// entry is how the inbox shows an event; a hello and the overview's are not shown.
 func (g Got) entry() (inbox.Entry, bool) {
-	if g.Event.Kind == Hello {
+	if g.Event.Kind == Hello || g.Event.Kind == Workers {
 		return inbox.Entry{}, false
 	}
 	e := inbox.Entry{Key: "worker:" + g.ID, Kind: inbox.WorkerNews, From: g.From.Called(), At: g.At, Text: g.Event.String()}

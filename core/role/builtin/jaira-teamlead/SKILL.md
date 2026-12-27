@@ -469,6 +469,9 @@ jaira worker stop <ticket-id> --on <computer>
   The same lines are in `jaira inbox`.
 - `not started, the ticket is not what you saw`: `jaira fetch`, read the ticket,
   ask the person when what changed matters, then start it again.
+- `jaira worker overview --json` lists every worker of the person, of all projects
+  and computers, those that wait for the person first. `quiet: true` means nobody
+  knows whether it still runs: say when it was last heard, never that it runs.
 - `answer` puts the text on the ticket there and clears the question. Do neither
   here as well.
 - `jaira worker allow <fingerprint>`, `jaira people trust` and `jaira worker
