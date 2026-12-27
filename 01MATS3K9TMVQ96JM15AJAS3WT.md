@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T03:36:01Z
-updated-at: 2026-12-27T23:07:31Z
+updated-at: 2026-12-27T23:07:34Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:17Z
@@ -48,4 +48,4 @@ claimed-at: 2026-12-27T22:58:17Z
 - [x] build only what is missing
 
 ## Progress
-
+- **2026-12-27 23:07 · Berk** — Solved by SA3BER in 0.8.0 (drafts per board and person). Checked with a key-driven test against both items; nothing built, no second release note.
