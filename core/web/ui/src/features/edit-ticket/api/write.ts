@@ -2,15 +2,30 @@ import { fetchFull, type FullTicket } from '@/entities/ticket';
 import { repoApi, request } from '@/shared/api';
 import { noted, type Recorded } from '@/shared/lib/push';
 import type { Server } from '../model/drafts';
+import { wrote } from './seen';
 
 // What a ticket write answers beside the ticket itself.
-export type Answer = FullTicket & Recorded & { push_error?: string; not_queued?: string; trim_error?: string; dod_unticked?: number };
+export type Answer = FullTicket & Recorded & { push_error?: string; not_queued?: string; trim_error?: string; dod_unticked?: number; noted?: { from: string; to: string } };
 
 const ticketPath = (repo: string, id: string, path: string) => repoApi(repo, `/tickets/${encodeURIComponent(id)}${path}`);
 
-export const send = (repo: string, id: string, method: string, path: string, body?: unknown) =>
-  noted(repo, () => request<Answer>(ticketPath(repo, id, path), { method, body: body === undefined ? undefined : JSON.stringify(body) }),
+// The writes that change a ticket a decision can still be taken on.
+const EDITS = /^\/(dod|tags|claim|release)\b/;
+
+export async function send(repo: string, id: string, method: string, path: string, body?: unknown) {
+  // A note fetches before it writes on a ref, so only its answer knows what it
+  // was applied to (noted). A milestone write leaves the ticket as it is.
+  // shortcut: the other writes that name no version change a current file only
+  // and are preceded by a read, so another writer's change in the milliseconds
+  // between passes as ours; answer them as a note is if that bites.
+  const before = (body as { version?: string } | undefined)?.version
+    ?? (EDITS.test(path) ? await fetchFull(repo, id).then((t) => t.version, () => undefined) : undefined);
+  const t = await noted(repo, () => request<Answer>(ticketPath(repo, id, path), { method, body: body === undefined ? undefined : JSON.stringify(body) }),
     path === '/milestones' ? id : undefined);
+  const step = path === '/notes' ? t.noted : before && t.version ? { from: before, to: t.version } : undefined;
+  if (step && t.id === id) wrote(repo, id, step.from, step.to);
+  return t;
+}
 
 export const createTicket = (repo: string, body: unknown) =>
   noted(repo, () => request<Answer>(repoApi(repo, '/tickets'), { method: 'POST', body: JSON.stringify(body) }));

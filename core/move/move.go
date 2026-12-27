@@ -68,8 +68,17 @@ type Request struct {
 	// requiring two commands to satisfy one move would be a poor contract for
 	// an agent. nil skips it.
 	Stage func(*ticket.Ticket) error
+	// Check refuses a ticket the caller's screen no longer matches, as From
+	// does: inside each write, ahead of Stage and the gate.
+	Check func(*ticket.Ticket) error
+	// Write, when set, is the whole write of a ticket with no current file here
+	// (edit.Write): it runs change on the ticket it writes and writes nothing
+	// when change returns an error. From, Check, Stage, the gate, the commits
+	// and the move then all run on that ticket in this one write, so a refused
+	// move leaves nothing behind, not even what was staged.
+	Write func(id string, change func(*ticket.Ticket) error) (*ticket.Ticket, error)
 	// Reload re-reads the gate env after Stage wrote to the board. nil keeps
-	// the env the caller passed.
+	// the env the caller passed. Unused with Write.
 	Reload func() (gate.Env, error)
 	// ClaimOnPull stages assignee=Actor in memory for the gate and writes it
 	// in the move when the ticket is unassigned — capture belongs to nobody,
@@ -167,42 +176,30 @@ type Result struct {
 // plugin is told; a nil Moved calls nothing.
 var Moved func(s *ticket.Store, t *ticket.Ticket, from string, lanes *lane.Set)
 
+// errGated leaves a write whose ticket the gate refused.
+var errGated = errors.New("move: refused by the gates")
+
 // Move performs one lane change: optional persisted staging, the gate, the
 // write, the settle — in that order, the same order every caller ran alone.
 func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error) {
+	if req.Write != nil {
+		return moveThrough(s, env, id, req)
+	}
 	t, err := s.Load(id)
 	if err != nil {
 		return nil, err
 	}
 	// Asked here so nothing is judged from the wrong lane, and again inside
 	// each write below, which is the answer that counts.
-	if err := CheckFrom(t, req.From); err != nil {
+	if err := req.check(t); err != nil {
 		return nil, err
 	}
-	// The question this move may close, read before Stage can replace it.
-	asked := t.Question
-	if req.Shown != nil {
-		asked = *req.Shown
-	}
-	if req.Answers != "" {
-		asked = req.Answers
-	}
-	// The staged fields of a From move: applied to what was read, for the gate
-	// to judge, and written only by a write that has checked the lane.
-	staged := func(t *ticket.Ticket) error {
-		if err := req.Stage(t); err != nil {
-			return err
-		}
-		d, err := ticket.Decode(t.Doc(), t.Path)
-		if err != nil {
-			return err
-		}
-		*t = *d
-		return nil
-	}
-	later := req.From != "" && req.Stage != nil
+	asked := req.asked(t)
+	// The staged fields of a checked move are applied to what was read, for the
+	// gate to judge, and written only by a write that has checked the ticket.
+	later := (req.From != "" || req.Check != nil) && req.Stage != nil
 	if later {
-		if err := staged(t); err != nil {
+		if err := req.stage(t); err != nil {
 			return nil, err
 		}
 	} else if req.Stage != nil {
@@ -226,119 +223,207 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 		return nil, err
 	}
 
-	claiming := req.ClaimOnPull && strings.TrimSpace(t.Assignee) == ""
+	j := judge(env, t, req)
+	if len(j.refused) > 0 && !req.Force {
+		if later {
+			// A refused move keeps what was typed, unless the ticket left.
+			if t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
+				if err := req.check(t); err != nil {
+					return err
+				}
+				return req.stage(t)
+			}); err != nil {
+				return nil, err
+			}
+		}
+		return &Result{Ticket: t, Refused: j.refused}, nil
+	}
+
+	from := t.Status
+	t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
+		if err := req.check(t); err != nil {
+			return err
+		}
+		if later {
+			if err := req.stage(t); err != nil {
+				return err
+			}
+		}
+		return apply(t, env, req, j, asked)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return landed(s, env, req, t, from, j), nil
+}
+
+// moveThrough is Move for a Write: everything is judged and applied on the one
+// ticket it hands over.
+func moveThrough(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error) {
+	var j judgement
+	var from string
+	var judged *ticket.Ticket
+	t, err := req.Write(id, func(t *ticket.Ticket) error {
+		if err := req.check(t); err != nil {
+			return err
+		}
+		asked := req.asked(t)
+		if req.Stage != nil {
+			if err := req.stage(t); err != nil {
+				return err
+			}
+		}
+		judged, from, j = t, t.Status, judge(env, t, req)
+		if len(j.refused) > 0 && !req.Force {
+			return errGated
+		}
+		return apply(t, env, req, j, asked)
+	})
+	if errors.Is(err, errGated) {
+		return &Result{Ticket: judged, Refused: j.refused}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return landed(s, env, req, t, from, j), nil
+}
+
+// check is CheckFrom and the caller's own Check.
+func (req *Request) check(t *ticket.Ticket) error {
+	if err := CheckFrom(t, req.From); err != nil {
+		return err
+	}
+	if req.Check != nil {
+		return req.Check(t)
+	}
+	return nil
+}
+
+// asked is the question this move may close, read before Stage can replace it.
+func (req *Request) asked(t *ticket.Ticket) string {
+	switch {
+	case req.Answers != "":
+		return req.Answers
+	case req.Shown != nil:
+		return *req.Shown
+	}
+	return t.Question
+}
+
+// stage runs Stage and reads t again from what it wrote.
+func (req *Request) stage(t *ticket.Ticket) error {
+	if err := req.Stage(t); err != nil {
+		return err
+	}
+	d, err := ticket.Decode(t.Doc(), t.Path)
+	if err != nil {
+		return err
+	}
+	*t = *d
+	return nil
+}
+
+// judgement is what the gate made of a move, and what the write takes from it.
+type judgement struct {
+	refused  gate.Violations
+	claiming bool
+	derived  []string
+}
+
+func judge(env gate.Env, t *ticket.Ticket, req Request) judgement {
+	j := judgement{claiming: req.ClaimOnPull && strings.TrimSpace(t.Assignee) == ""}
 	gated := t
-	if claiming {
+	if j.claiming {
 		// The gate judges the pull as if the claim had happened — staged in
 		// memory, written only if the move lands.
 		copy := *t
 		copy.Assignee = req.Actor
 		gated = &copy
 	}
-	vs := gate.CheckAdvance(env, gated, gate.Request{
+	j.refused = gate.CheckAdvance(env, gated, gate.Request{
 		To: req.To, Question: req.Question, Reason: req.Reason,
 		Actor: req.Actor, ActorAliases: req.ActorAliases,
 		Interactive: req.Interactive, ByPerson: req.ByPerson,
 	})
-	if len(vs) > 0 && !req.Force {
-		if later {
-			// A refused move keeps what was typed, unless the ticket left.
-			if t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
-				if err := CheckFrom(t, req.From); err != nil {
-					return err
-				}
-				return staged(t)
-			}); err != nil {
-				return nil, err
-			}
-		}
-		return &Result{Ticket: t, Refused: vs}, nil
+	if len(j.refused) > 0 && !req.Force {
+		return j
 	}
-
 	// A lane that requires commits gets them written in the move itself, from
 	// the very derivation its gate just accepted: same function, same HEAD.
 	// Before this only a doorway's settle stamped, so a plain move into done
 	// passed the gate on derived commits and recorded none — and the logbook
 	// that stamped later often ran from a checkout that no longer reached the
 	// ticket's branch, and wrote an empty list.
-	var derived []string
 	if l, ok := env.Lanes.Get(req.To); ok && l.RequiresCommits && env.DeriveCommits != nil {
-		derived = env.DeriveCommits(t)
+		j.derived = env.DeriveCommits(t)
 	}
+	return j
+}
 
-	from := t.Status
-	t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
-		if err := CheckFrom(t, req.From); err != nil {
+// apply is the move's whole change to the document.
+func apply(t *ticket.Ticket, env gate.Env, req Request, j judgement, asked string) error {
+	if len(j.derived) > 0 {
+		merged := ticket.MergeCommits(j.derived, t.Commits)
+		if err := t.Doc().SetList(ticket.FieldCommits, merged); err != nil {
 			return err
 		}
-		if later {
-			if err := staged(t); err != nil {
-				return err
-			}
-		}
-		if len(derived) > 0 {
-			merged := ticket.MergeCommits(derived, t.Commits)
-			if err := t.Doc().SetList(ticket.FieldCommits, merged); err != nil {
-				return err
-			}
-			t.Commits = merged
-		}
-		if claiming {
-			if err := t.Doc().SetScalar(ticket.FieldAssignee, req.Actor); err != nil {
-				return err
-			}
-			t.Assignee = req.Actor
-		}
-		if err := recordApproval(t, env, req); err != nil {
+		t.Commits = merged
+	}
+	if j.claiming {
+		if err := t.Doc().SetScalar(ticket.FieldAssignee, req.Actor); err != nil {
 			return err
 		}
-		// Before the status is written: it judges the lane being left.
-		note, err := closeQuestion(t, env.Lanes, req, asked)
-		if err != nil {
-			return err
-		}
-		if env.Lanes.SendsBack(t.Status, req.To) {
-			// Asked in the round that ends here, before the count goes on.
-			lacks := lacksGivenBack(t, env.Lanes)
-			// On the struct too: what this move writes below belongs to the new
-			// round.
-			t.Round = ticket.CurrentRound(t) + 1
-			if err := t.Doc().SetRaw(ticket.FieldRound, strconv.Itoa(t.Round)); err != nil {
-				return err
-			}
-			byPerson := req.Interactive || req.ByPerson
-			if err := recordBack(t, env.Lanes, t.Status, byPerson); err != nil {
-				return err
-			}
-			if note == "" && byPerson && lacks {
-				note = "Given back from " + t.Status + noReason
-			}
-		}
-		if parksFrom(env.Lanes, t.Status, req.To) {
-			if err := t.Doc().SetScalar(ticket.FieldParkedFrom, t.Status); err != nil {
-				return err
-			}
-		}
-		if err := t.Doc().SetScalar(ticket.FieldStatus, req.To); err != nil {
-			return err
-		}
-		if err := recordEntry(t, env.Lanes, req.To); err != nil {
-			return err
-		}
-		if note != "" {
-			if err := ticket.AppendNote(t.Doc(), note, time.Now(), req.Actor); err != nil {
-				return err
-			}
-		}
-		return ticket.SetReady(t.Doc(), gate.Ready(t))
-	})
+		t.Assignee = req.Actor
+	}
+	if err := recordApproval(t, env, req); err != nil {
+		return err
+	}
+	// Before the status is written: it judges the lane being left.
+	note, err := closeQuestion(t, env.Lanes, req, asked)
 	if err != nil {
-		return nil, err
+		return err
 	}
+	if env.Lanes.SendsBack(t.Status, req.To) {
+		// Asked in the round that ends here, before the count goes on.
+		lacks := lacksGivenBack(t, env.Lanes)
+		// On the struct too: what this move writes below belongs to the new
+		// round.
+		t.Round = ticket.CurrentRound(t) + 1
+		if err := t.Doc().SetRaw(ticket.FieldRound, strconv.Itoa(t.Round)); err != nil {
+			return err
+		}
+		byPerson := req.Interactive || req.ByPerson
+		if err := recordBack(t, env.Lanes, t.Status, byPerson); err != nil {
+			return err
+		}
+		if note == "" && byPerson && lacks {
+			note = "Given back from " + t.Status + noReason
+		}
+	}
+	if parksFrom(env.Lanes, t.Status, req.To) {
+		if err := t.Doc().SetScalar(ticket.FieldParkedFrom, t.Status); err != nil {
+			return err
+		}
+	}
+	if err := t.Doc().SetScalar(ticket.FieldStatus, req.To); err != nil {
+		return err
+	}
+	if err := recordEntry(t, env.Lanes, req.To); err != nil {
+		return err
+	}
+	if note != "" {
+		if err := ticket.AppendNote(t.Doc(), note, time.Now(), req.Actor); err != nil {
+			return err
+		}
+	}
+	return ticket.SetReady(t.Doc(), gate.Ready(t))
+}
 
-	res := &Result{Ticket: t, Claimed: claiming, DoDUnticked: untickedDoD(env.Lanes, t, from, req.To)}
-	if req.Force && len(vs) > 0 {
-		res.Overrode = vs
+// landed is what follows a write: the warning, the lane's settle, the plugins.
+func landed(s *ticket.Store, env gate.Env, req Request, t *ticket.Ticket, from string, j judgement) *Result {
+	res := &Result{Ticket: t, Claimed: j.claiming, DoDUnticked: untickedDoD(env.Lanes, t, from, req.To)}
+	if req.Force && len(j.refused) > 0 {
+		res.Overrode = j.refused
 	}
 	if l, ok := env.Lanes.Get(req.To); ok {
 		res.Holds = l.Holds
@@ -347,7 +432,7 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 	if Moved != nil {
 		Moved(s, t, from, env.Lanes)
 	}
-	return res, nil
+	return res
 }
 
 // untickedDoD returns the number of definition-of-done items when a move out

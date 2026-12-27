@@ -2,12 +2,17 @@
   import { placeOf, type FullTicket } from '@/entities/ticket';
   import type { BoardData } from '@/entities/board';
   import {
-    Checklist, Pickers, SavedText, draftOf, itemsOf, keyOf, takes, type Draft, type FieldName, type Section,
+    Checklist, Pickers, PhoneAssignee, SavedText, draftOf, itemsOf, keyOf, takes,
+    type Draft, type FieldName, type Section,
   } from '@/features/edit-ticket';
+  import { rows } from '@/features/filter-board';
   import { age, dateTime, renderMarkdown } from '@/shared/lib';
+  import { isLocalHost } from '@/shared/lib/host';
 
-  let { repo, ticket, data, parking, unsaved }: {
+  let { repo, project, ticket, data, parking, unsaved }: {
     repo: string;
+    // The key of the board's main checkout; another than repo in a linked worktree.
+    project: string;
     ticket: FullTicket;
     data: BoardData | null;
     // The ticket's lane parks work: its reason for waiting is current.
@@ -24,6 +29,12 @@
   const bodyOpen = $derived(editBody || !!draftFor('body'));
   const rest = $derived(p.rest.trim() ? renderMarkdown(p.rest) : '');
   const owed = (field: string) => p.owed[field] ?? '';
+  // On its own, the assignee reaches a ticket on its ref too.
+  const assigns = $derived(takes(ticket, 'assignee'));
+  // The board's tickets only, not its logbook, and by the alphabet.
+  const people = $derived(data ? rows({ ...data, logbook: [] }, 'user').map((r) => r.value).sort((a, b) => a.localeCompare(b)) : []);
+  // Through --allow-host only what a phone signed is written.
+  const remote = !isLocalHost();
   const MODES: [string, string][] = [['', 'autonomous'], ['conversational', 'conversational']];
 
   const when = $derived(
@@ -80,7 +91,14 @@
 {/if}
 
 <dl class="meta">
-  {#if offered('assignee', ticket.assignee)}<dt>assignee</dt><dd>{@render field('assignee', 'Assignee', ticket.assignee, false, 'nobody')}</dd>{/if}
+  {#if remote && assigns}
+    <dt>assignee</dt><dd>{#key ticket.id}<PhoneAssignee {repo} {project} {ticket} names={people} />{/key}</dd>
+  {:else if assigns || offered('assignee', ticket.assignee)}
+    <dt>assignee</dt>
+    <dd>
+      <SavedText {repo} id={ticket.id} target={{ kind: 'field', name: 'assignee' }} value={ticket.assignee} label="Assignee" placeholder="nobody" suggest={people} readonly={!assigns} />
+    </dd>
+  {/if}
   {#if data}<Pickers {repo} {ticket} {data} />{/if}
   {#if offered('tier', ticket.model_tier)}<dt>tier</dt><dd>{@render field('tier', 'Tier', ticket.model_tier, false, 'not set')}</dd>{/if}
   {#if offered('mode', ticket.mode)}

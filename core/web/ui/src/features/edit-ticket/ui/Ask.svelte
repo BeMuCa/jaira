@@ -3,19 +3,21 @@
   // Reject is a draft: Escape and Cancel keep it.
   import type { FullTicket } from '@/entities/ticket';
   import { closeBeside } from '@/shared/lib/beside';
-  import { giveBack, reject, remove } from '../model/actions.svelte';
+  import { giveBack, reject, remove, type Seen } from '../model/actions.svelte';
   import { keyOf } from '../model/drafts';
   import { giveBackLanes, startLane } from '../model/panel';
   import { busyOf, draftOf, drafts, pickedLane, pickLane, refusalOf, showing } from '../model/store.svelte';
   import { autogrow } from './autogrow';
 
-  let { repo, ticket, kind, from, shown, onclose, ongone }: {
+  let { repo, ticket, kind, from, shown, seen, onclose, ongone }: {
     repo: string;
     ticket: FullTicket;
     kind: 'give-back' | 'reject' | 'delete';
     // The lane and question shown when the dialog opened: what the write names.
     from: string;
     shown: string;
+    // The version the dialog opened on; a refusal moves it on.
+    seen: Seen;
     onclose: () => void;
     // The deleted ticket is named: the panel may show another one by now.
     ongone: (repo: string, id: string) => void;
@@ -59,7 +61,7 @@
       if (!ok) return;
       dlg?.close();
       if (gone) ongone(at, of);
-    } else if (await (kind === 'reject' ? reject(repo, id, from) : giveBack(repo, ticket, to, from, shown))) dlg?.close();
+    } else if (await (kind === 'reject' ? reject(repo, ticket, from, seen) : giveBack(repo, ticket, to, from, shown, seen))) dlg?.close();
   }
   function onkeydown(e: KeyboardEvent) {
     if (e.key !== 'Enter' || e.isComposing) return;

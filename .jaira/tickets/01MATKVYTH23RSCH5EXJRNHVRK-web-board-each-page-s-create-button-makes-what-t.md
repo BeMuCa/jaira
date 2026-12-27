@@ -1,7 +1,7 @@
 ---
 id: 01MATKVYTH23RSCH5EXJRNHVRK
 title: "Web board: each page's create button makes what the page shows: a ticket, an epic or a milestone"
-status: testing
+status: signoff
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -21,19 +21,50 @@ related: []
 follows: 01MAFZQTMD13789QP1Z3PKKCQJ
 commits: []
 created-at: 2026-12-27T02:04:27Z
-updated-at: 2026-12-27T05:41:19.001Z
+updated-at: 2026-12-27T06:34:08Z
 updated-by: Kinan
-claimed-by: DZQ75T-43936
-claimed-at: 2026-12-27T05:38:39Z
+claimed-by: DZQ75T-1476651
+claimed-at: 2026-12-27T06:26:04Z
 outcome-what: "The header button, n, Ctrl K, the key list and the empty board make what the page shows: a ticket (new dialog), an epic or a milestone (with a Place choice). POST tickets without follows accepts a complete ticket and names what is missing. Round 2: the Roadmap's [+] beside a milestone offers only a predecessor that is on the roadmap, or a swimlane of its own; connecting after one taken off meanwhile is refused like creating."
 outcome-why: "The one button said 'Create epic' on every page, and since PKKCQJ a person could not write a ticket on the page. Kinan chose to allow both."
 outcome-resolves: "One table per view (app/model/create.ts) drives every entry point; the server checks the request before any template; 16 of 17 definition-of-done items are proven by tests, open: the check on a real phone. Round 2 is web layer only (internal/cli/web_roadmap.go drawnAfter and onRoadmap), per the 2026-12-27 decision; the terminal board still accepts such a predecessor. Checked: concurrency (onRoadmap reads before the write's lock, shortcut comment), error paths (refused connect writes nothing), unusual input (several predecessors, all off), permissions (unchanged)."
-review-summary: none
+review-summary: |-
+  The button at the top right of 'jaira web' now makes what the page shows: a ticket on the Board, an epic on the Epics page, a milestone on the Roadmap. Every other page has no button. The key n, the command list and the key list follow the same small table (app/model/create.ts), so they cannot disagree with the button.
+  The ticket form is new. It asks for title, goal, context, 'Done when' lines and an assignee, and says what is still missing. The server checks the same five fields and answers 400 naming the missing ones. A follow-up still needs only a title.
+  The new ticket opens at once and stays visible under a filter until the filter changes. If the answer is lost, the form says the ticket may already exist. If only the epic step fails, the form says the ticket is made and offers no second Create.
+  A milestone made from the header can be given its place. The page now refuses a predecessor that was taken off the roadmap, and the [+] no longer offers one. That rule is in the web layer only, as decided; the terminal board is unchanged.
+  Through --allow-host nothing offers to create, and the server still refuses the write.
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
-review-gaps: "Removed: the focus action copied into both create dialogs (showModal already focuses the first field; now pinned by one line in the e2e 'each page offers', green in Chromium and Firefox), a dialogError reset in RoadmapPage create() that the form never shows, an export nobody imports in app/model/create.ts. Left: the 'may already exist' wording in CreateEpicDialog and CreateTicketDialog is similar but the rules differ (the epic one does not count a 5xx as lost; sharing it would change behaviour); one-line blank-line filter also in FollowUp.svelte:52; CreateDialog and MilestoneForm stay two frames (02:08 note); drawnAfter and onRoadmap stay in the web layer (05:25 decision); shared/lib/host.ts against RN34DW's Overview.svelte is settled when 6WAKAA is merged in."
+review-gaps: |-
+  note: limit: milestone form, answer lost: it says only "Failed to fetch" (MilestoneForm.svelte). Not needed before the merge: the text is kept, and a second press is refused with "already exists", so no second milestone is made.
+  note: elsewhere: epic closed while the ticket form is open: the reason shown says "confirm to put the ticket in anyway: does not apply". Not needed before the merge: the ticket is reported as made. The sentence is the server's own and older than this change (internal/cli/web_source.go:529).
+  note: limit: the milestone dialog has Create left of Cancel, the ticket and epic dialogs have it right. Not needed before the merge: Edit milestone, Remove and Edit epic use the same order, so changing this one alone would not make them equal.
+  note: limit: a clicked [+] on an --allow-host page still opens its dialog, which ends in a 403. Nothing is written; edit, colour and remove there behave the same, and the ticket names only the button, n, the command and the empty board.
+  note: limit: the check for a predecessor taken off the roadmap reads before the write lock (shortcut comment in web_roadmap.go), so another process can slip in between. The milestone would then stand in a swimlane of its own.
+  note: limit: merging into feat/web-board (d1a5f8c19) conflicts in core/web/ui/dist and in the design spec. Keep both spec changes and rebuild dist with npm run build.
+test-verdict: "pass: at 368106d26 npm test 525/525, e2e 267/267 chromium ('m with the panel open' passed, not seen again), dist equals a fresh build; go test ./... red only in core/role: 2 TestReap*SSHAlias* (known) and flaky TestWorkerStartsListsReadsAndStops/herdr, which also fails 2/40 on base a1d383bc3; DoD 1-16 checked in browser at 1280 and 390 on throwaway boards; DoD 17 (real phone) left for a person"
+hunt-verdict: "pass: bughunt done at 368106d26, 0 change, 0 pre-existing"
+review-verdict: "accept: no blocker and nothing to fix before the merge. 16 of 17 criteria hold in the code and in a browser run on a throwaway board; criterion 17 needs a person with a real phone and stays open. The full test suite was not run here."
+review-round: 2
+review-verdict-gaps: |-
+  note: limit: milestone form, answer lost: it says only "Failed to fetch" (MilestoneForm.svelte). Not needed before the merge: the text is kept, and a second press is refused with "already exists", so no second milestone is made.
+  note: elsewhere: epic closed while the ticket form is open: the reason shown says "confirm to put the ticket in anyway: does not apply". Not needed before the merge: the ticket is reported as made. The sentence is the server's own and older than this change (internal/cli/web_source.go:529).
+  note: limit: the milestone dialog has Create left of Cancel, the ticket and epic dialogs have it right. Not needed before the merge: Edit milestone, Remove and Edit epic use the same order, so changing this one alone would not make them equal.
+  note: limit: a clicked [+] on an --allow-host page still opens its dialog, which ends in a 403. Nothing is written; edit, colour and remove there behave the same, and the ticket names only the button, n, the command and the empty board.
+  note: limit: the check for a predecessor taken off the roadmap reads before the write lock (shortcut comment in web_roadmap.go), so another process can slip in between. The milestone would then stand in a swimlane of its own.
+  note: limit: merging into feat/web-board (d1a5f8c19) conflicts in core/web/ui/dist and in the design spec. Keep both spec changes and rebuild dist with npm run build.
+review-check: |-
+  1. Paste this in a terminal. It builds this change with docker and starts it on a new, empty board on port 4791; your own projects and port 4747 are not touched. Wait for the line 'jaira web: http://127.0.0.1:4791/', then open that address. You see 'No tickets on this board yet' and 'Create ticket' at the top right. Ctrl-C stops it.
+  (cd ~/orca/workspaces/jaira/.worktrees/web-board-RNHVRK && B="$HOME/.cache/rnhvrk/jaira" && docker run --rm -u "$(id -u):$(id -g)" -v "$HOME:$HOME" -e HOME="$HOME/.cache/jaira-go-home" -e GOFLAGS=-buildvcs=false -w "$PWD" golang:1.27 go build -o "$B" ./cmd/jaira && export HOME="$(mktemp -d)" && unset JAIRA_HOME JAIRA_SESSION && git config --global user.name tester && git config --global user.email t@example.invalid && git init -q --bare "$HOME/remote.git" && git init -q "$HOME/try" && cd "$HOME/try" && git commit -q --allow-empty -m init && git remote add origin "$HOME/remote.git" && git push -q origin HEAD && "$B" init && "$B" web --port 4791 --no-open)
+  2. Press 'Create ticket' at the top right and fill in Title, Goal, Context and 'Done when'. Assignee already says 'tester'; the line 'Still missing: ...' gets shorter with each field, and the button works only when it is gone. Send it: the ticket opens and stands in Backlog.
+  3. Click Epics, Roadmap, Logbook, Settings and Release notes one after the other. The button says 'Create epic', then 'Create milestone', then it is gone on the last three, and the key n does nothing there.
+  4. On the Board type zzz into the filter, then create a second ticket. It shows in Backlog although the filter does not match it. Change the filter to zzzz: it disappears.
+  5. On the Roadmap create a milestone 'one', then a second one 'two' with Place 'After one'. An arrow goes from 'one' to 'two'.
+  6. The phone (criterion 17, only you can tick it): the form is offered only at a localhost address, so --allow-host and tailscale serve do not show it. Android with USB debugging: with step 1 still running, run 'adb reverse tcp:4791 tcp:4791' on the computer and open http://localhost:4791 on the phone. iPhone: forward port 4791 through an SSH app and open the same address. Press + at the top right and fill in the form with the on-screen keyboard open. Every field can be reached and read while you type, 'Create ticket' can be reached by scrolling, and the ticket opens after you press it.
+given-back: 0 before round 2
 ---
 
 # Web board: each page's create button makes what the page shows: a ticket, an epic or a milestone
@@ -96,7 +127,7 @@ review-gaps: "Removed: the focus action copied into both create dialogs (showMod
 - [x] BoardPage.svelte empty board: 'Create ticket' and a text to match; Hollow's action becomes optional for the read-only address
 - [x] e2e in move.e2e.ts, beside 'n and the header open Create epic' and not at the end of the file: button, n, key list and command per page, none on Logbook, Settings and Release notes; ticket created under a filter and with an epic; refused, lost answer, double press, epic step failed; back button to another repository meanwhile; milestone after a chosen one and as a swimlane, [+] as before; broken repository; all three forms at 390px. The existing epic tests open their dialog from the Epics page first
 - [x] Words: new core/release/notes/RNHVRK.md; correct 6F39PB.md line 1 (any page), ZQGNKV.md line 1 (create epic), PKKCQJ.md line 1 (epics, not tickets); README.md line 70; internal/cli/web.go line 72; docs/COMMANDS.md line 58; design spec: POST tickets row, Search, Header, Page states, Create epic, Roadmap view, the n row, and a new Create ticket entry; jaira-teamlead/SKILL.md line 78: a person may write tickets too, splitting an epic stays the teamlead's, with its new hash in core/shipped/shipped.sha256 (scripts/shipped-history.sh)
-- [ ] npm run build and commit core/web/ui/dist; npm test, npm run e2e; Go tests of core/web, core/role, core/shipped, internal/cli and ./internal/wintrap (docker, see the env note)
+- [x] npm run build and commit core/web/ui/dist; npm test, npm run e2e; Go tests of core/web, core/role, core/shipped, internal/cli and ./internal/wintrap (docker, see the env note)
 
 ## Progress
 - **2026-12-27 02:04 · Kinan** — env: no Go on this machine. Run Go in docker: docker run --rm -u $(id -u):$(id -g) -v ~:/home/rukawa -e HOME=/home/rukawa/.cache/jaira-go-home -e GOFLAGS=-buildvcs=false -w <this worktree> golang:1.27 go test <packages>. Node and npm are local; the page is core/web/ui, its built dist is committed. Start a full e2e or multi-package Go run as: flock ~/.cache/jaira-heavy.lock <command>. TestReapLooksUpAnSSHAlias and TestReapTellsGlabTheProjectBehindAnSSHAlias also fail on clean master.
@@ -142,3 +173,10 @@ review-gaps: "Removed: the focus action copied into both create dialogs (showMod
 - Let stand: the read before the lock (shortcut comment); editing still accepts an unplaced predecessor, as round 1 said it must.
 - Ran: go test ./internal/cli -run 'Roadmap|Milestone', ok.
 - **2026-12-27 05:41 · Kinan** — optimize: small removals only, no behaviour change, dist rebuilt. drawnAfter cannot be replaced by handing core only the placed milestones: Connectable must still offer the unplaced ones as choices. Ran: npm test 525/525; the 13 e2e tests of the create dialogs and the roadmap [+] in Chromium, 12 in Firefox (allow-host is skipped there); go test core/web, internal/wintrap, the shipped-version test of core/role. Not the full e2e.
+- **2026-12-27 05:44 · Kinan** — hunt report: 0 findings, 0 change | read: core/web write.go hub.go; internal/cli web_write.go web_roadmap.go web_board.go web.go (RunE and helpers); UI App.svelte, RoadmapPage.svelte, the create dialogs, MilestoneForm, columns.ts, create/roadmap helpers; the rest as the ticket diff | not checked: nothing run (no Go tests, no browser), findings search was reading only; e2e, unit tests and built dist assets not reviewed for defects; cli/web.go help text only as diff
+- **2026-12-27 05:44 · Kinan** — bughunt: done at 368106d26 - 0 findings (0 change, 0 pre-existing) in 3 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/release/notes/6F39PB.md core/release/notes/PKKCQJ.md core/release/notes/RNHVRK.md core/release/notes/ZQGNKV.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 core/web/hub.go core/web/ui/dist/assets/index-Bsy5iGyI.js core/web/ui/dist/assets/index-CKsCbpts.js core/web/ui/dist/assets/index-CyGUnFjh.js core/web/ui/dist/assets/index-Ddi-lAvP.css core/web/ui/dist/assets/index-Dlfe2R3F.css core/web/ui/dist/index.html core/web/ui/e2e/move.e2e.ts core/web/ui/src/app/App.svelte core/web/ui/src/app/model/create.test.ts core/web/ui/src/app/model/create.ts core/web/ui/src/entities/board/model/columns.test.ts core/web/ui/src/entities/board/model/columns.ts core/web/ui/src/entities/board/model/types.ts core/web/ui/src/features/create-epic/ui/CreateEpicDialog.svelte core/web/ui/src/features/create-ticket/index.ts core/web/ui/src/features/create-ticket/model/ticket.test.ts core/web/ui/src/features/create-ticket/model/ticket.ts core/web/ui/src/features/create-ticket/ui/CreateTicketDialog.svelte core/web/ui/src/features/edit-milestone/ui/MilestoneForm.svelte core/web/ui/src/features/edit-ticket/index.ts core/web/ui/src/features/filter-board/index.ts core/web/ui/src/pages/board/ui/BoardPage.svelte core/web/ui/src/pages/roadmap/ui/RoadmapPage.svelte core/web/ui/src/shared/lib/host.ts core/web/ui/src/shared/lib/keys.ts core/web/ui/src/shared/ui/CreateDialog.svelte core/web/ui/src/shared/ui/Hollow.svelte core/web/ui/src/widgets/header/ui/Header.svelte core/web/ui/src/widgets/key-map/ui/KeyMap.svelte core/web/web_test.go core/web/write.go docs/COMMANDS.md docs/superpowers/specs/2026-12-19-web-board-design.md internal/cli/web.go internal/cli/web_board.go internal/cli/web_hub_test.go internal/cli/web_roadmap.go internal/cli/web_roadmap_test.go internal/cli/web_write_test.go
+- **2026-12-27 06:25 · Kinan** — testing: note: edge: milestone form, answer lost (jaira web stopped): shows only 'Failed to fetch', no 'may already exist' as the ticket form does; typed text is kept, a second press is refused by the name. Example: header Create milestone, stop the server, Create.
+- **2026-12-27 06:25 · Kinan** — testing: note: edge: epic closed while the ticket form is open: the half-made message carries CLI wording ('confirm to put the ticket in anyway: does not apply'). Ticket is made, no second Create.
+- **2026-12-27 06:25 · Kinan** — testing: note: edge: the milestone dialog has Create left of Cancel and 'Create' as label; the ticket and epic dialogs have Cancel first. Older dialog, kept by plan.
+- **2026-12-27 06:34 · Kinan** — review: done at 368106d26
+- **2026-12-27 06:34 · Kinan** — review: ran at 368106d26: go vet and go test core/web, core/shipped, core/release, core/milestone, internal/wintrap, the shipped-version test of core/role, internal/cli (Web, Roadmap, Milestone); npm test 525/525; 11 e2e tests of the create forms in Chromium; a fresh build equals the committed dist; steps 1 to 5 of the check walked in a browser. Not run: full e2e, Firefox, step 6 (neither adb reverse nor an SSH forward was tried).

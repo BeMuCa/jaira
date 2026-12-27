@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
@@ -316,23 +315,15 @@ func quote2(ids []string) string {
 // The user's hook hears of a move from the page as it does of one from the CLI.
 func TestWebMoveFiresTheMoveHook(t *testing.T) {
 	b := newWriteBoard(t)
-	log := filepath.Join(t.TempDir(), "hook.log")
-	script := filepath.Join(t.TempDir(), "hook.sh")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\necho \"$JAIRA_EVENT $JAIRA_TICKET $JAIRA_STATUS $JAIRA_ACTOR\" >> "+log+"\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := settings.Save(settings.Settings{Hook: script}); err != nil {
-		t.Fatal(err)
-	}
+	heard := hookLog(t)
 	id := b.create("Heard")
 	other := b.create("Heard too")
 	b.want(200, "POST", "/"+id+"/move", `{"to":"todo"}`)
 	b.want(409, "POST", "/"+other+"/move", `{"to":"human"}`)
 	b.want(200, "POST", "/move", `{"ids":["`+other+`"],"to":"todo"}`)
-	raw, _ := os.ReadFile(log)
 	want := "move " + id + " todo ada\nmove " + other + " todo ada\n"
-	if string(raw) != want {
-		t.Errorf("hook log = %q; want %q", raw, want)
+	if got := heard(); got != want {
+		t.Errorf("hook log = %q; want %q", got, want)
 	}
 }
 

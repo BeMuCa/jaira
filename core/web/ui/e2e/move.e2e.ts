@@ -326,7 +326,8 @@ test('a retry whose request fails as a whole keeps the field, its text, Retry an
 });
 
 // A teammate wrote the ticket and this clone fetched: the file is older than
-// its ref. The note is nowhere but in the dialog.
+// its ref. The note is nowhere but in the dialog. The retry is the bulk route,
+// which names no version, so it writes no such ticket.
 test('a retry on a file older than its ref keeps the note until the pull', async (t) => {
   const bare = join(root, 'origin.git');
   run('git', 'init', '-q', '--bare', bare);
@@ -345,7 +346,7 @@ test('a retry on a file older than its ref keeps the note until the pull', async
   const current = readFileSync(file(id), 'utf8');
   writeFileSync(file(id), current.replace(/^updated-at: .*$/m, 'updated-at: 2000-01-01T00:00:00Z'));
   await button('Move it').click();
-  await dialog().getByText('jaira pull').waitFor();
+  await dialog().getByText('read it again').waitFor();
   assert.equal(await note.inputValue(), 'a long note');
   jaira('pull', id);
   await button('Move it').click();
@@ -1886,6 +1887,12 @@ async function createNamed(name: string) {
 }
 const sheet = (name: string) => page.locator(`article[data-epic="${name}"]`);
 const epicRow = (name: string, title: string) => sheet(name).locator('li.mini').filter({ hasText: title });
+// An epic's ticket list starts folded.
+async function unfold(name: string) {
+  const list = sheet(name).locator('details.members');
+  await list.waitFor();
+  if ((await list.getAttribute('open')) === null) await list.locator(':scope > summary').click();
+}
 const loose = () => page.locator('section').filter({ has: page.getByRole('heading', { name: 'In no epic' }) });
 const members = (name: string) => jaira('epic', 'show', name);
 // A drag that starts on the title, which takes no pointer itself: the row does.
@@ -2287,6 +2294,7 @@ test('the Filters menu narrows the Epics page, and its chips take each filter aw
   jaira('epic', 'create', 'filtered', '--description', 'd', '--external', 'AB-7 https://example.invalid/7');
   jaira('epic', 'add', 'filtered', id);
   await page.getByRole('button', { name: 'Epics' }).click();
+  await unfold('filtered');
   await epicRow('filtered', 'filter me').waitFor();
   await page.getByRole('button', { name: /^Filters/ }).click();
   const menu = page.getByRole('dialog', { name: 'Filters' });
@@ -2346,6 +2354,7 @@ test('the Epics page: one line a ticket, drag, x, meter, close, edit', async (t)
   const inLoose = loose().locator('li.mini').filter({ hasText: 'sorted by hand' });
   await inLoose.waitFor();
 
+  await unfold('left-epic');
   await epicRow('left-epic', 'never to be done').getByText('rejected', { exact: true }).waitFor();
   assert.match((await epicRow('left-epic', 'never to be done').getAttribute('title'))!, /not wanted/);
 
@@ -2371,6 +2380,7 @@ test('the Epics page: one line a ticket, drag, x, meter, close, edit', async (t)
   assert.equal(await follow.getAttribute('draggable'), 'false');
 
   await dragTitle(epicRow('left-epic', 'sorted by hand'), sheet('right-epic'));
+  await unfold('right-epic');
   await epicRow('right-epic', 'sorted by hand').waitFor();
   await until(() => !members('left-epic').includes(long), 'still in the first epic');
   await dragTitle(epicRow('right-epic', 'sorted by hand'), loose());
@@ -2438,6 +2448,89 @@ test('the Epics page: one line a ticket, drag, x, meter, close, edit', async (t)
   await sheet('left-epic').getByRole('button', { name: 'Reopen' }).click();
   await sheet('left-epic').getByRole('button', { name: 'Close' }).waitFor();
   assert.ok(asked, 'closing with unfinished tickets asks first');
+});
+
+test('epics start folded, fold and unfold all at once, and are kept as the person left them', async (t) => {
+  const [a, b, c] = ['folds one', 'folds two', 'folds later'].map((n) => ticket(n));
+  const at = await withRemote(t);
+  const add = (name: string, id: string) => (jaira('epic', 'create', name, '--description', 'd'), jaira('epic', 'add', name, id));
+  add('fold-a', a);
+  add('fold-b', b);
+  await page.getByRole('button', { name: 'Epics' }).click();
+  const list = (name: string) => sheet(name).locator('details.members');
+  const open = () => Promise.all(['fold-a', 'fold-b'].map(async (n) => (await list(n).getAttribute('open')) !== null));
+  const state = (want: boolean[], what: string) => until(async () => String(await open()) === String(want), what);
+  const collapse = page.getByRole('button', { name: 'Collapse all', exact: true });
+  const expand = page.getByRole('button', { name: 'Expand all', exact: true });
+  const toggle = (name: string) => list(name).locator(':scope > summary').click();
+  await list('fold-b').waitFor();
+  await state([false, false], 'not folded to start with');
+
+  // By keyboard, both ways; then one by one, the button following.
+  await expand.focus();
+  await page.keyboard.press('Enter');
+  await state([true, true], 'Enter did not unfold all');
+  await collapse.press(' ');
+  await state([false, false], 'Space did not fold all');
+  await toggle('fold-a');
+  await collapse.waitFor();
+  await toggle('fold-a');
+  await expand.waitFor();
+  await toggle('fold-b');
+  await collapse.waitFor();
+  await page.reload();
+  await state([false, true], 'not as left after a reload');
+
+  // An epic created later starts folded.
+  add('fold-c', c);
+  await page.reload();
+  await list('fold-c').waitFor();
+  assert.equal(await list('fold-c').getAttribute('open'), null);
+
+  // A filter opens every list, folds none, and remembers nothing.
+  const { hash } = new URL(page.url());
+  await page.goto(`${at}?q=folds${hash}`);
+  await state([true, true], 'the filter did not open every list');
+  assert.equal(await collapse.isDisabled(), true);
+  await toggle('fold-a');
+  await toggle('fold-b');
+  await page.waitForTimeout(200);
+  await state([true, true], 'a list folded under a filter');
+  await page.getByRole('button', { name: 'Remove search: folds' }).click();
+  await state([false, true], 'not as left after the filter');
+  await page.reload();
+  await state([false, true], 'the filter changed what is remembered');
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  t.after(() => page.setViewportSize({ width: 4200, height: 1000 }));
+  const box = (await collapse.boundingBox())!;
+  assert.ok(box.x >= 0 && box.x + box.width <= 390, `the button is off the page: ${box.x} + ${box.width}`);
+  assert.equal(await page.evaluate(() => document.querySelector('main.view')!.scrollWidth <= document.querySelector('main.view')!.clientWidth), true, 'sideways scroll');
+  await collapse.click();
+  await state([false, false], 'no fold at 390px');
+
+  // What is stored under the key is no list: folded, and the page works.
+  await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('jaira-epics-open:')).forEach((k) => localStorage.setItem(k, '{"no')));
+  await page.reload();
+  await state([false, false], 'broken storage content');
+
+  // A browser that refuses storage: folded, and still folds and unfolds.
+  const other = await browser.newPage();
+  t.after(() => other.close());
+  other.on('pageerror', (e) => errors.push(e.message));
+  await other.addInitScript(() => {
+    Storage.prototype.getItem = Storage.prototype.setItem = () => {
+      throw new Error('refused');
+    };
+  });
+  await other.goto(page.url());
+  const members = other.locator('details.members');
+  await members.nth(2).waitFor();
+  const openCount = () => other.locator('details.members[open]').count();
+  assert.equal(await openCount(), 0);
+  await other.getByRole('button', { name: 'Expand all' }).click();
+  await other.getByRole('button', { name: 'Collapse all' }).waitFor();
+  assert.equal(await openCount(), 3);
 });
 
 const selected = (id: string) => card(id).locator('.card.selected').waitFor();
@@ -5280,6 +5373,7 @@ test('no combination of marks and lane id takes an epic ticket row out of its fr
             tickets.push({ id: `01ZZZZZZZZZZZZZZZZZZZ${n}AB`, handle: `T${n}AB`, title, lane, done, direct, via: via || undefined, place, rejected: rejected || undefined, behind_ref, assignee });
           }
   await epicsAnswer(t, { tickets, total: tickets.length }, 390);
+  await page.getByRole('button', { name: 'Expand all' }).click();
   await page.locator('article li.mini').nth(tickets.length - 1).waitFor();
   for (const width of [390, 760, 820, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 });
@@ -5726,4 +5820,292 @@ test('Waiting for me opens from the sidebar with the ticket that waits, and lead
   await inLane(id, 'signoff');
 });
 
+test('the assignee of a ticket on its ref is changed without a pull, and from outside only a phone writes it', async (t) => {
+  const at = await withRemote(t);
+  const { id } = JSON.parse(jaira('create', 'only on its ref', '--goal', 'g', '--context', 'c', '--dod', 'd', '--assignee', 'e2e', '--json'));
+  assert.ok(!existsSync(join(repo, '.jaira', 'tickets')) || !readdirSync(join(repo, '.jaira', 'tickets')).some((f) => f.startsWith(id)), 'the ticket has a file here');
+  await page.goto(`${at}#?ticket=${id}`);
+  await page.reload();
+  const box = panel().getByLabel('Assignee', { exact: true });
+  await box.waitFor();
+  assert.equal(await panel().getByLabel('Goal', { exact: true }).getAttribute('readonly'), '');
+  const names = await box.evaluate((i: HTMLInputElement) => [...(i.list?.options ?? [])].map((o) => o.value));
+  assert.ok(names.includes('e2e'), `proposed: ${names}`);
+  await box.fill('grace');
+  await box.press('Enter');
+  await until(() => show(id).assignee === 'grace', 'the assignee never reached the ref');
+  assert.ok(!existsSync(join(repo, '.jaira', 'tickets')) || !readdirSync(join(repo, '.jaira', 'tickets')).some((f) => f.startsWith(id)), 'assigning brought a file');
+
+  if (process.env.JAIRA_E2E_BROWSER === 'firefox') return; // the two switches below are Chromium's
+  // As through a private proxy: another host name, taken for a secure one.
+  const [own, loopback] = await serve(0, '--allow-host', 'board.test');
+  t.after(() => own.kill());
+  const outside = loopback.replace('127.0.0.1', 'board.test');
+  const far = await chromium.launch({ channel: 'chromium', args: ['--host-resolver-rules=MAP board.test 127.0.0.1', `--unsafely-treat-insecure-origin-as-secure=${new URL(outside).origin}`] });
+  t.after(() => far.close());
+  const phone = await far.newPage({ viewport: { width: 390, height: 800 } });
+  phone.setDefaultTimeout(8000);
+  let phones = ['cGhvbmU='];
+  await phone.route('**/p/*/api/phone', (r) => r.fulfill({ json: { host: 'board.test', now: Date.now() / 1000, session_seconds: 3600, enrolling: false, phones, decisions: [] } }));
+  await phone.goto(`${outside}#?ticket=${id}`);
+  const side = phone.locator('aside.panel');
+  await side.getByRole('button', { name: 'Unlock with Face ID to change it' }).waitFor();
+  await side.getByText('grace', { exact: true }).waitFor();
+  assert.equal(await side.getByRole('textbox', { name: 'Assignee' }).count() + await side.getByRole('combobox', { name: 'Assignee' }).count(), 0);
+  phones = [];
+  await phone.reload();
+  await side.getByText('jaira web phone add').waitFor();
+  assert.equal(await side.getByRole('button', { name: 'Unlock with Face ID to change it' }).count(), 0);
+
+  // A linked worktree takes no write from a phone, and says where to make it.
+  phones = ['cGhvbmU='];
+  const tree = join(mkdtempSync(join(root, 'linked-')), 'tree');
+  run('git', 'worktree', 'add', '-q', '--detach', tree);
+  t.after(() => run('git', 'worktree', 'remove', '--force', tree));
+  cpSync(join(repo, '.jaira'), join(tree, '.jaira'), { recursive: true });
+  // As a second 'jaira web' started in the worktree does: the running one serves it too.
+  const added = await fetch(`${loopback}api/repos`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ root: tree }) });
+  assert.ok(added.ok, `adding the worktree answered ${added.status}`);
+  const { key } = ((await (await fetch(`${loopback}api/repos`)).json()) as { key: string; name: string }[]).find((r) => r.name === 'tree')!;
+  await phone.goto(`${outside}#/${key}/board?ticket=${id}`);
+  await side.getByText('open the board of the main checkout').waitFor();
+  assert.equal(await side.getByRole('button', { name: 'Unlock with Face ID to change it' }).count(), 0);
+});
+
 test('no page error in any of it', () => assert.deepEqual(errors, []));
+
+// A board with a remote and a server of its own, and tickets that have no
+// current file in the served checkout: the panel decides them on their ref.
+async function decidingBoard(t: TestContext) {
+  const bare = join(root, `decide-${++remotes}.git`);
+  run('git', 'init', '-q', '--bare', bare);
+  run('git', 'remote', 'add', 'origin', bare);
+  t.after(() => run('git', 'remote', 'remove', 'origin'));
+  const [own, at] = await serve();
+  t.after(() => own.kill());
+  // In signoff or asking in human; 'ref' takes the file away, 'behind' puts the
+  // one from before those moves back.
+  const lies = (place: 'ref' | 'behind' | 'file', title: string, l: 'signoff' | 'human') => {
+    const { id } = JSON.parse(jaira('create', title, '--goal', 'g', '--context', 'c', '--dod', 'd', '--assignee', 'e2e', '--json'));
+    jaira('pull', id);
+    const path = file(id);
+    const before = readFileSync(path, 'utf8').replace(/^updated-at: .*\n/m, '').replace(/\n---\n/, '\nupdated-at: 2000-01-01T00:00:00Z\n---\n');
+    if (l === 'human') jaira('move', id, '--to', 'human', '--question', 'Blue or green?');
+    else {
+      jaira('dod', id, '1', '--done', '--proof', 'x');
+      writeFileSync(join(repo, id), 'x');
+      run('git', 'add', id);
+      run('git', 'commit', '-qm', `feat(${show(id).handle}): x`);
+      jaira('move', id, '--to', 'signoff', '--what', 'w', '--why', 'y', '--resolves', 'r', '--force');
+    }
+    if (place === 'ref') rmSync(path);
+    else if (place === 'behind') writeFileSync(path, before);
+    // What the checkout holds of the ticket; a decision must not change it.
+    const held = () => readdirSync(join(repo, '.jaira', 'tickets')).filter((f) => f.startsWith(id)).map((f) => readFileSync(join(repo, '.jaira', 'tickets', f), 'utf8'));
+    const was = held();
+    return { id, untouched: () => assert.deepEqual(held(), was) };
+  };
+  const open = async (id: string) => {
+    await page.goto(at);
+    await page.reload();
+    await openPanel(id);
+    assert.equal(await panel().getByText('jaira pull').count(), 0);
+  };
+  // Another clone writes a note on the ticket and sends it.
+  const teammate = (id: string, note: string) => {
+    const other = join(root, `other-${++remotes}`);
+    // A home of its own, or the server lists the clone as a repository.
+    const theirs = { ...env, HOME: `${other}-home`, JAIRA_HOME: join(`${other}-home`, '.jaira') };
+    mkdirSync(theirs.HOME, { recursive: true });
+    execFileSync('git', ['clone', '-q', bare, other], { env: theirs, stdio: 'ignore' });
+    const there = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { cwd: other, env: theirs, stdio: 'ignore' });
+    there('git', 'config', 'user.name', 'e2e');
+    there('git', 'config', 'user.email', 'e2e@example.invalid');
+    there(bin, 'init');
+    there(bin, 'fetch');
+    there(bin, 'pull', id);
+    there(bin, 'note', id, note);
+  };
+  return { lies, open, teammate };
+}
+let remotes = 0;
+
+for (const place of ['ref', 'behind'] as const) {
+  test(`accept, give back and answer a ticket that lies ${place}`, async (t) => {
+    const b = await decidingBoard(t);
+    const accepted = b.lies(place, `accept ${place}`, 'signoff');
+    await b.open(accepted.id);
+    await signoffBox().getByRole('button', { name: 'Accept', exact: true }).click();
+    await onDisk(accepted.id, 'done');
+    accepted.untouched();
+
+    const given = b.lies(place, `give back ${place}`, 'signoff');
+    await b.open(given.id);
+    await signoffBox().getByRole('button', { name: 'Give back' }).click();
+    await asked('Give back').getByRole('textbox', { name: 'What is still open' }).fill(`edge of ${place}`);
+    await asked('Give back').getByRole('button', { name: 'Give back' }).click();
+    await onDisk(given.id, 'in-progress');
+    assert.match(jaira('show', given.id), new RegExp(`edge of ${place}`));
+    given.untouched();
+
+    const answered = b.lies(place, `answer ${place}`, 'human');
+    await b.open(answered.id);
+    await answerField().fill('green');
+    await answerButton().click();
+    await onDisk(answered.id, 'in-progress');
+    assert.equal(show(answered.id).question, '');
+    answered.untouched();
+  });
+}
+
+// 'file': the page shows a current file, which goes old under it.
+for (const place of ['ref', 'file'] as const) test(`a decision on a ${place} ticket another clone wrote meanwhile keeps the text, and the next press lands`, async (t) => {
+  const b = await decidingBoard(t);
+  const { id, untouched } = b.lies(place, `meanwhile ${place}`, 'human');
+  // No live updates: the panel keeps what it showed.
+  await page.route('**/api/events', (r) => r.abort());
+  await b.open(id);
+  await answerField().fill('my typed answer');
+
+  b.teammate(id, 'written elsewhere');
+  // The background fetch of the served checkout.
+  if (place === 'file') jaira('fetch');
+
+  await answerButton().click();
+  await panel().getByRole('alert').filter({ hasText: 'read it again' }).waitFor();
+  assert.equal(await answerField().inputValue(), 'my typed answer');
+  assert.equal(show(id).status, 'human');
+  await tab('Notes');
+  await panel().getByText('written elsewhere').waitFor();
+  await answerButton().click();
+  await onDisk(id, 'in-progress');
+  untouched();
+});
+
+// The page is live here: a teammate's write reaches the panel behind the dialog
+// or under the typed answer, and the press still must not land on it.
+const begun = {
+  'give back': {
+    lane: 'signoff', to: 'in-progress',
+    begin: async () => {
+      await signoffBox().getByRole('button', { name: 'Give back' }).click();
+      await asked('Give back').getByRole('textbox', { name: 'What is still open' }).fill('my typed text');
+    },
+    kept: () => asked('Give back').getByRole('textbox', { name: 'What is still open' }).inputValue(),
+    press: () => asked('Give back').getByRole('button', { name: 'Give back' }).click(),
+    refusal: () => asked('Give back').getByRole('alert'),
+  },
+  reject: {
+    lane: 'signoff', to: '',
+    begin: async () => {
+      await more('Reject…');
+      await asked('Reject').getByLabel('Reason to reject').fill('my typed text');
+    },
+    kept: () => asked('Reject').getByLabel('Reason to reject').inputValue(),
+    press: () => asked('Reject').getByRole('button', { name: 'Reject', exact: true }).click(),
+    refusal: () => asked('Reject').getByRole('alert'),
+  },
+  answer: {
+    lane: 'human', to: 'in-progress',
+    begin: () => answerField().fill('my typed text'),
+    kept: () => answerField().inputValue(),
+    press: () => answerButton().click(),
+    refusal: () => questionBox().getByRole('alert'),
+  },
+} as const;
+
+for (const place of ['ref', 'file'] as const) for (const [name, way] of Object.entries(begun)) {
+  test(`${name} on a ${place} ticket written by a teammate after it was begun is refused, then lands`, async (t) => {
+    const b = await decidingBoard(t);
+    const { id } = b.lies(place, `${name} begun ${place}`, way.lane);
+    await b.open(id);
+    await way.begin();
+    b.teammate(id, 'STOP do not touch this');
+    jaira('fetch');
+    await panel().locator('#panel-notes').getByText('STOP do not touch this').waitFor({ state: 'attached' });
+
+    await way.press();
+    await way.refusal().filter({ hasText: 'read it again' }).waitFor();
+    assert.equal(await way.kept(), 'my typed text');
+    assert.equal(show(id).status, way.lane);
+    await way.press();
+    if (way.to) await onDisk(id, way.to);
+    else await card(id).waitFor({ state: 'detached' });
+  });
+}
+
+// The own note fetches before it writes on a ref: the teammate's write comes in
+// with it, unread. No fetch and no show in between, or the page would have it.
+for (const place of ['ref', 'behind'] as const) test(`an own note on a ${place} ticket carries no unfetched write of a teammate into the answer`, async (t) => {
+  const b = await decidingBoard(t);
+  const { id, untouched } = b.lies(place, `own note ${place}`, 'human');
+  await b.open(id);
+  await answerField().fill('my typed text');
+  b.teammate(id, 'STOP do not touch this');
+  await tab('Notes');
+  assert.equal(await panel().getByText('STOP do not touch this').count(), 0);
+  await panel().getByLabel('New note').fill('mine');
+  await panel().getByRole('button', { name: 'Add note' }).click();
+  await panel().getByText('STOP do not touch this').waitFor();
+
+  await answerButton().click();
+  await questionBox().getByRole('alert').filter({ hasText: 'read it again' }).waitFor();
+  assert.equal(await answerField().inputValue(), 'my typed text');
+  assert.equal(show(id).status, 'human');
+  await answerButton().click();
+  await onDisk(id, 'in-progress');
+  untouched();
+});
+
+test('closing the dialog or clearing the answer begins anew', async (t) => {
+  const b = await decidingBoard(t);
+  for (const [name, way] of Object.entries(begun)) {
+    const { id } = b.lies('ref', `${name} anew`, way.lane);
+    await b.open(id);
+    await way.begin();
+    if (name === 'answer') await answerField().fill('');
+    else await closeAsked(name === 'reject' ? 'Reject' : 'Give back');
+    b.teammate(id, 'read before beginning again');
+    jaira('fetch');
+    await panel().locator('#panel-notes').getByText('read before beginning again').waitFor({ state: 'attached' });
+    await way.begin();
+    await way.press();
+    if (way.to) await onDisk(id, way.to);
+    else await card(id).waitFor({ state: 'detached' });
+  }
+});
+
+for (const place of ['file', 'behind'] as const) test(`a field the person saves after beginning refuses no decision (${place})`, async (t) => {
+  const b = await decidingBoard(t);
+  const assignee = () => panel().getByLabel('Assignee', { exact: true });
+
+  // The answer is typed, then the assignee saved, then the answer sent.
+  const answered = b.lies(place, `own save answer ${place}`, 'human');
+  await b.open(answered.id);
+  await answerField().fill('green');
+  await tab('Overview');
+  await assignee().fill('grace');
+  await assignee().press('Control+Enter');
+  await until(() => show(answered.id).assignee === 'grace', 'assignee not saved');
+  await answerButton().click();
+  await onDisk(answered.id, 'in-progress');
+
+  // Saved by the very click that opens the dialog, or presses Accept.
+  const given = b.lies(place, `own save give back ${place}`, 'signoff');
+  await b.open(given.id);
+  await tab('Overview');
+  await assignee().fill('grace');
+  await signoffBox().getByRole('button', { name: 'Give back' }).click();
+  await until(() => show(given.id).assignee === 'grace', 'assignee not saved');
+  await asked('Give back').getByRole('textbox', { name: 'What is still open' }).fill('an edge');
+  await asked('Give back').getByRole('button', { name: 'Give back' }).click();
+  await onDisk(given.id, 'in-progress');
+
+  const accepted = b.lies(place, `own save accept ${place}`, 'signoff');
+  await b.open(accepted.id);
+  await tab('Overview');
+  await assignee().fill('grace');
+  await signoffBox().getByRole('button', { name: 'Accept', exact: true }).click();
+  await onDisk(accepted.id, 'done');
+  assert.equal(show(accepted.id).assignee, 'grace');
+});

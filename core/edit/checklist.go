@@ -41,7 +41,7 @@ func Checklist(s *ticket.Store, id string, sec ticket.Section, n int, e ItemEdit
 		return nil, err
 	}
 	return s.Mutate(cur.ID, func(t *ticket.Ticket) error {
-		if err := stale(t, e.IfVersion); err != nil {
+		if err := CheckVersion(t, e.IfVersion); err != nil {
 			return err
 		}
 		body := t.Doc().Body()
@@ -124,6 +124,16 @@ func Section(name string) (ticket.Section, bool) {
 // Each of also runs first, inside the same write: one that fails leaves the
 // ticket unwritten.
 func Note(s *ticket.Store, id, text, who string, now time.Time, also ...func(*ticket.Ticket) error) (*ticket.Ticket, error) {
+	change, err := NoteChange(text, who, now, also...)
+	if err != nil {
+		return nil, err
+	}
+	return s.Mutate(id, change)
+}
+
+// NoteChange is Note's write, for a caller that makes it elsewhere than in the
+// file (Write).
+func NoteChange(text, who string, now time.Time, also ...func(*ticket.Ticket) error) (func(*ticket.Ticket) error, error) {
 	text, err := CleanNote("the note", strings.TrimSpace(text))
 	if err != nil {
 		return nil, err
@@ -131,12 +141,12 @@ func Note(s *ticket.Store, id, text, who string, now time.Time, also ...func(*ti
 	if text == "" {
 		return nil, refuse(Usage, "usage", "a note with no text records nothing")
 	}
-	return s.Mutate(id, func(t *ticket.Ticket) error {
+	return func(t *ticket.Ticket) error {
 		for _, f := range also {
 			if err := f(t); err != nil {
 				return err
 			}
 		}
 		return ticket.AppendNote(t.Doc(), text, now, who)
-	})
+	}, nil
 }

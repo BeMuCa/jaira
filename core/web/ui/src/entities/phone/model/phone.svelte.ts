@@ -33,8 +33,8 @@ export function usePhone() {
     get ahead() { return ahead; },
     here,
     read,
-    async load(): Promise<PhoneInfo | undefined> {
-      const got = await fetchPhone();
+    async load(project?: string): Promise<PhoneInfo | undefined> {
+      const got = await fetchPhone(project);
       if (got.host !== location.hostname || !window.PublicKeyCredential) return undefined;
       ahead = got.now - Date.now() / 1000;
       info = got;

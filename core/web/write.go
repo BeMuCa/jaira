@@ -94,6 +94,8 @@ type Reject struct {
 	DuplicateOf string `json:"duplicate_of"`
 	// From is MoveInput's.
 	From string `json:"from"`
+	// Version is MoveInput's; a ticket with no file here takes none without it.
+	Version string `json:"version"`
 }
 
 // MoveInput is a lane change: 'jaira move' with the flags a person's move
@@ -119,6 +121,11 @@ type MoveInput struct {
 	// Shown is the question the page showed, "" for none: the move empties no
 	// other. Left out by a page that does not say.
 	Shown *string `json:"shown"`
+	// Version is the ticket's version the page showed; another one by the time
+	// of the write is refused and nothing is written. A ticket with no current
+	// file here is refused without one, so a bulk move, which takes none, moves
+	// no such ticket. Otherwise empty is not checked.
+	Version string `json:"version"`
 }
 
 // NoteInput is a progress note. From is MoveInput's. Answers is the question the
@@ -128,6 +135,8 @@ type NoteInput struct {
 	Text    string `json:"text"`
 	From    string `json:"from"`
 	Answers string `json:"answers"`
+	// Version is MoveInput's.
+	Version string `json:"version"`
 }
 
 // MoveRefusal is a move the board refused, as data a page can show: why, whether
@@ -151,6 +160,14 @@ func (e *MoveRefusal) Error() string {
 
 func (e *MoveRefusal) Is(target error) bool { return target == ErrConflict }
 
+// Noted is what a note's write did to the ticket's version. From is the one the
+// note was applied to: a write on a ref fetches first, so it may be one the
+// page never read.
+type Noted struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
 // MoveNotes is what a move that landed has to say beyond "moved": the refusals
 // force switched off (overrode), the count of definition-of-done items still
 // unticked (dod_unticked), and the lane's trim or logbook filing that failed
@@ -164,6 +181,8 @@ type MoveNotes struct {
 	Recorded
 	// Wrote, when set, is the answer's ticket in place of a read after do.
 	Wrote Written `json:"-"`
+	// Noted is set by a landed note.
+	Noted *Noted `json:"-"`
 }
 
 // MoveResult is what became of one ticket of a bulk move: Moved, Unchanged (it
@@ -276,7 +295,7 @@ func pushError(queued string, push error) string {
 type Writer interface {
 	CreateTicket(in TicketInput) (id string, wrote Written, err error)
 	PatchTicket(id string, p TicketPatch) (Written, error)
-	AddNote(id string, n NoteInput) error
+	AddNote(id string, n NoteInput) (*Noted, error)
 	SetItem(id string, n int, e ItemEdit) (Written, error)
 	AddItems(id string, a ItemsAdd) error
 	SetTags(id string, add, remove []string) error
@@ -365,12 +384,13 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 		wrote, err := hd.Writer.PatchTicket(id, p)
 		return id, MoveNotes{Wrote: wrote}, err
 	}))
-	mux.HandleFunc("POST "+t+"/{id}/notes", h.writes(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error) {
+	mux.HandleFunc("POST "+t+"/{id}/notes", h.writesWith(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, MoveNotes, error) {
 		var b NoteInput
 		if err := need(w, r, &b, `{"text": "<the note>"}`); err != nil {
-			return "", err
+			return "", MoveNotes{}, err
 		}
-		return id, hd.Writer.AddNote(id, b)
+		noted, err := hd.Writer.AddNote(id, b)
+		return id, MoveNotes{Noted: noted}, err
 	}))
 	mux.HandleFunc("POST "+t+"/{id}/dod", h.writes(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error) {
 		var a ItemsAdd
@@ -502,6 +522,9 @@ func (h *Hub) writesWith(do func(hd *Handle, w http.ResponseWriter, r *http.Requ
 		}
 		if len(notes.Overrode) > 0 {
 			ans["overrode"] = notes.Overrode
+		}
+		if notes.Noted != nil {
+			ans["noted"] = notes.Noted
 		}
 		if notes.DoDUnticked > 0 {
 			ans["dod_unticked"] = notes.DoDUnticked

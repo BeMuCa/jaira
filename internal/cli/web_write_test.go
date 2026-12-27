@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -327,12 +329,10 @@ func TestWebRefusesARefOnlyAndAStaleTicket(t *testing.T) {
 	id := createTicket(t, ada, "On the ref")
 	b := hubOver(t, ada)
 	b.want(409, "PATCH", "/"+id, `{"goal":"x"}`)
-	b.want(409, "POST", "/"+id+"/notes", `{"text":"x"}`)
 	b.want(409, "POST", "/"+id+"/archive", ``)
 
 	clone, h, _, _ := staleOnDisk(t)
 	s := hubOver(t, clone)
-	s.want(409, "POST", "/"+h+"/notes", `{"text":"lost"}`)
 	s.want(409, "PATCH", "/"+h, `{"goal":"lost"}`)
 }
 
@@ -341,7 +341,7 @@ func TestWebRejectsARefOnlyTicketOnItsRef(t *testing.T) {
 	ada, grace := twoBoards(t)
 	id := createTicket(t, ada, "Only a ref")
 	b := hubOver(t, ada)
-	b.want(200, "POST", "/"+id+"/reject", `{"why":"nobody needs it"}`)
+	b.want(200, "POST", "/"+id+"/reject", `{"why":"nobody needs it","version":`+quote(b.want(200, "GET", "/"+id, "")["version"].(string))+`}`)
 	if out, err := runCLI(t, grace, "fetch"); err != nil {
 		t.Fatalf("fetch: %v\n%s", err, out)
 	}
@@ -977,5 +977,197 @@ func TestAWebMoveReachesTheJournalOnce(t *testing.T) {
 	}
 	if n != 1 {
 		t.Errorf("want one line for the move, got %d:\n%s", n, out)
+	}
+}
+
+// denyPushes makes the bare remote of clone take no ref any more: it can still
+// be fetched, as by somebody with read access only.
+func denyPushes(t *testing.T, clone string) (allow func()) {
+	t.Helper()
+	bare := strings.TrimSpace(gitOut(t, clone, "remote", "get-url", "origin"))
+	hook := filepath.Join(bare, "hooks", "pre-receive")
+	if err := os.MkdirAll(filepath.Dir(hook), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\necho 'you may only read here' >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		if err := os.Remove(hook); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// The assignee is the one field the page writes on a ticket that is only on its
+// ref, and it comes out there as in a file: the same input, the same name.
+func TestWebSetsTheAssigneeInAFileAndOnARef(t *testing.T) {
+	ada, grace := twoBoards(t)
+	jsonOf(t, ada, "people", "alias", "Grace Hopper", "grace")
+	onRef, pulled := createTicket(t, ada, "on its ref"), createTicket(t, ada, "with a file")
+	if out, err := runAndSend(t, ada, "pull", pulled); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	files := ticketFiles(t, ada)
+	b := hubOver(t, ada)
+	long := strings.Repeat("x", 5000)
+	for _, c := range []struct{ name, in, want string }{
+		{"an alias", "grace", "Grace Hopper"},
+		{"nobody", "", ""},
+		{"blank", "   ", ""},
+		{"CRLF", "Ada\r\nLovelace", "Ada Lovelace"},
+		{"line break", " Ada \n\n Lovelace\n", "Ada Lovelace"},
+		{"forged frontmatter", "x\nstatus: done", "x status: done"},
+		{"very long", long, long},
+		{"quotes", `Jo "JJ" O'Brien: #1`, `Jo "JJ" O'Brien: #1`},
+		{"umlauts", "Jürgen Müller-Öz", "Jürgen Müller-Öz"},
+		{"yaml null", "null", "null"},
+		{"yaml bool", "true", "true"},
+		{"yaml flow", "{a: [b]}", "{a: [b]}"},
+		{"line separator", "a\u2028b", "a\u2028b"},
+	} {
+		for place, id := range map[string]string{"ref": onRef, "file": pulled} {
+			ans := b.want(200, "PATCH", "/"+id, `{"assignee":`+quote(c.in)+`}`)
+			if ans["assignee"] != c.want || ans["status"] != "backlog" || ans["on-ref-only"] != (place == "ref") {
+				t.Errorf("%s, %s: assignee %q, status %v, on ref only %v", c.name, place, ans["assignee"], ans["status"], ans["on-ref-only"])
+			}
+			if got := jsonOf(t, ada, "show", id); got["assignee"] != c.want || got["ready"] != (c.want != "") {
+				t.Errorf("%s, %s: show says %q, ready %v", c.name, place, got["assignee"], got["ready"])
+			}
+		}
+	}
+	for _, id := range []string{onRef, pulled} {
+		b.want(400, "PATCH", "/"+id, `{"assignee":"a\u0000b"}`)
+	}
+	// Nothing but the assignee, alone, reaches a ticket on its ref.
+	b.want(409, "PATCH", "/"+onRef, `{"assignee":"ada","goal":"x"}`)
+	b.want(409, "PATCH", "/"+onRef, `{"goal":"x"}`)
+	b.want(409, "PATCH", "/"+onRef, `{"assignee":"ada","body":"x"}`)
+	b.want(404, "PATCH", "/ZZZZZZ", `{"assignee":"ada"}`)
+	if now := ticketFiles(t, ada); !slices.Equal(now, files) {
+		t.Errorf("files %v; a ticket on its ref gets none by being assigned", now)
+	}
+	b.want(200, "PATCH", "/"+onRef, `{"assignee":"grace"}`)
+	if out, err := runCLI(t, grace, "fetch"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got := jsonOf(t, grace, "show", onRef); got["assignee"] != "Grace Hopper" || got["goal"] != "g" || got["updated_by"] != "ada" {
+		t.Errorf("grace sees %v, goal %v, by %v", got["assignee"], got["goal"], got["updated_by"])
+	}
+	if out, err := runAndSend(t, ada, "reject", onRef, "--why", "no", "--force"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if ans := b.want(409, "PATCH", "/"+onRef, `{"assignee":"ada"}`); !strings.Contains(fmt.Sprint(ans["error"]), "rejected") {
+		t.Errorf("rejected: %v", ans)
+	}
+}
+
+// Another writer, a press repeated after a lost answer, a remote that takes
+// nothing or is away: each says so and leaves the ref as it was.
+func TestWebAssigneeThatCannotBeWrittenSaysSo(t *testing.T) {
+	ada, grace := twoBoards(t)
+	id := createTicket(t, ada, "shared")
+	bare := strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin"))
+	sha := func() string { return gitOut(t, bare, "rev-parse", gitref.RefName(id)) }
+	b := hubOver(t, ada)
+	read := func() string { return b.want(200, "GET", "/"+id, ``)["version"].(string) }
+	patch := func(version, to string) (int, string) {
+		code, ans := b.call("PATCH", "/"+id, `{"assignee":`+quote(to)+`,"version":`+quote(version)+`}`)
+		return code, fmt.Sprint(ans["error"])
+	}
+
+	// pressed again after an answer that was lost
+	v := read()
+	if code, why := patch(v, "linus"); code != 200 {
+		t.Fatalf("%d %s", code, why)
+	}
+	once := sha()
+	if code, why := patch(v, "linus"); code != 409 || sha() != once {
+		t.Errorf("sent twice: %d %s, ref moved %v", code, why, sha() != once)
+	}
+
+	// another clone wrote between the read and the write
+	v = read()
+	if out, err := runCLI(t, grace, "fetch"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if err := webSrc(t, grace).SetAssignee(id, "grace", "linus"); err != nil {
+		t.Fatal(err)
+	}
+	theirs := sha()
+	if code, why := patch(v, "ada"); code != 409 || sha() != theirs {
+		t.Errorf("stale version: %d %s, ref moved %v", code, why, sha() != theirs)
+	}
+	// the same for a phone, which names who it was shown
+	err := webSrc(t, ada).SetAssignee(id, "ada", "linus")
+	if !errors.Is(err, web.ErrConflict) || !strings.Contains(err.Error(), "belongs to grace") || sha() != theirs {
+		t.Errorf("shown linus: %v, ref moved %v", err, sha() != theirs)
+	}
+
+	v = read()
+	allow := denyPushes(t, ada)
+	if code, why := patch(v, "ada"); code != 409 || !strings.Contains(why, "you may only read here") || sha() != theirs {
+		t.Errorf("push refused: %d %s", code, why)
+	}
+	if got := b.want(200, "GET", "/"+id, ``); got["assignee"] != "grace" {
+		t.Errorf("refused, yet the page shows %q", got["assignee"])
+	}
+	allow()
+
+	v = read()
+	gitRun(t, ada, "remote", "set-url", "origin", bare+"-gone")
+	if code, why := patch(v, "ada"); code != 500 || !strings.Contains(why, "nothing was written") || sha() != theirs {
+		t.Errorf("remote away: %d %s", code, why)
+	}
+	if got := b.want(200, "GET", "/"+id, ``); got["assignee"] != "grace" {
+		t.Errorf("remote away, yet the page shows %q", got["assignee"])
+	}
+	if files := ticketFiles(t, ada); len(files) != 0 {
+		t.Errorf("files left here: %v", files)
+	}
+}
+
+// A file behind its ref takes an assignee on the ref, a ticket filed away none, and a phone
+// that was shown an alias matches the name stored.
+func TestWebAssigneeForAPhoneAndAFileThatCannotTakeOne(t *testing.T) {
+	ada, _ := twoBoards(t)
+	jsonOf(t, ada, "people", "alias", "Grace Hopper", "grace")
+	id := createTicket(t, ada, "Phoned", "--assignee", "ada")
+	if out, err := runAndSend(t, ada, "pull", id); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	b := hubOver(t, ada)
+	src := webSrc(t, ada)
+	// A file ticket's write is queued, which is no refusal.
+	set := func(to, was string) error {
+		err := src.SetAssignee(id, to, was)
+		var rec *web.RecordedError
+		if errors.As(err, &rec) && rec.NotQueued == "" {
+			return nil
+		}
+		return err
+	}
+	for _, c := range [][2]string{{"grace", "ada"}, {"ada", "grace"}} {
+		if err := set(c[0], c[1]); err != nil {
+			t.Fatalf("%v: %v", c, err)
+		}
+	}
+	if err := set("grace", ""); !errors.Is(err, web.ErrConflict) {
+		t.Errorf("shown nobody: %v", err)
+	}
+	if err := set("a\x00b", "ada"); !errors.Is(err, web.ErrInvalid) {
+		t.Errorf("NUL: %v", err)
+	}
+	b.want(200, "POST", "/"+id+"/archive", ``)
+	b.want(404, "PATCH", "/"+id, `{"assignee":"ada"}`)
+
+	clone, h, path, _ := staleOnDisk(t)
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hubOver(t, clone).want(200, "PATCH", "/"+h, `{"assignee":"ada"}`)
+	if now, _ := os.ReadFile(path); string(now) != string(before) {
+		t.Errorf("a file behind its ref was written:\n%s", now)
 	}
 }

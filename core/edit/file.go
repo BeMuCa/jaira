@@ -324,7 +324,9 @@ func alreadyRejected(t *ticket.Ticket) error {
 // written to its ref, leaving no file in this checkout. The original of a
 // duplicate is resolved before anything is stamped or written, so a wrong one
 // leaves the ticket exactly as it was. why is as RejectWhy returns it.
-func Reject(s *ticket.Store, y *refsync.Syncer, t *ticket.Ticket, kind, why, duplicateOf string, now time.Time) (*RejectResult, error) {
+//
+// check is asked only of a rejection on the ref, of the ticket that is written.
+func Reject(s *ticket.Store, y *refsync.Syncer, t *ticket.Ticket, kind, why, duplicateOf string, now time.Time, check ...func(*ticket.Ticket) error) (*RejectResult, error) {
 	if duplicateOf != "" {
 		orig, _, err := s.LoadAnywhere(duplicateOf)
 		if errors.Is(err, ticket.ErrNotFound) {
@@ -339,7 +341,7 @@ func Reject(s *ticket.Store, y *refsync.Syncer, t *ticket.Ticket, kind, why, dup
 		duplicateOf = orig.ID
 	}
 	if t.ReadOnly {
-		return rejectOnRef(y, t, kind, why, duplicateOf, now)
+		return rejectOnRef(y, t, kind, why, duplicateOf, now, check...)
 	}
 	// Stamped before the ticket leaves the board, as archive does: a rejected
 	// ticket's commits are the record of what was tried.
@@ -357,25 +359,35 @@ func Reject(s *ticket.Store, y *refsync.Syncer, t *ticket.Ticket, kind, why, dup
 // rejectOnRef rejects a ticket that has no file here on its ref, and writes no
 // file anywhere: the rejection reaches everybody with their next fetch, and no
 // branch carries an archive file for a ticket nobody worked.
-func rejectOnRef(y *refsync.Syncer, t *ticket.Ticket, kind, why, duplicateOf string, now time.Time) (*RejectResult, error) {
+func rejectOnRef(y *refsync.Syncer, t *ticket.Ticket, kind, why, duplicateOf string, now time.Time, check ...func(*ticket.Ticket) error) (*RejectResult, error) {
 	h := ticket.Handle(t.ID)
-	got, heldBy, err := y.Reject(t.ID, kind, why, duplicateOf, now)
-	switch {
-	case errors.Is(err, refsync.ErrAlreadyRejected):
+	got, heldBy, err := y.Reject(t.ID, kind, why, duplicateOf, now, check...)
+	if errors.Is(err, refsync.ErrAlreadyRejected) {
 		return nil, alreadyRejected(got)
-	case errors.Is(err, gitref.ErrRaceLost):
-		return nil, refuse(Invalid, "race", "%s changed on the remote while it was being rejected; nothing was written — run the same command again", h)
-	case errors.Is(err, refsync.ErrUnsent):
-		return nil, refuse(Invalid, "unsent", "%s: %v", h, err)
-	case errors.Is(err, ticket.ErrNotFound):
-		return nil, refuse(NotFound, "not_found", "%s: no longer on the remote; nothing was written", h)
-	case errors.Is(err, gitref.ErrOffline), errors.Is(err, gitref.ErrNoRepo):
-		return nil, refuse(Failed, "no_remote",
-			"%s lives only on its ref, and the ref could not be reached: %v\n  nothing was written; try again when the remote is reachable", h, err)
-	case err != nil:
-		return nil, err
+	}
+	if err != nil {
+		return nil, refWriteErr(h, "rejected", "run the same command again", err)
 	}
 	return &RejectResult{Ticket: got, Kind: got.Rejected.Kind, OnRef: true, HeldBy: heldBy}, nil
+}
+
+// refWriteErr words what a write to the ref of ticket h met: doing is what was
+// being done to it, again how to retry. Anything else passes through.
+func refWriteErr(h, doing, again string, err error) error {
+	switch {
+	case errors.Is(err, gitref.ErrRaceLost):
+		return refuse(Invalid, "race", "%s changed on the remote while it was being %s; nothing was written — %s", h, doing, again)
+	case errors.Is(err, refsync.ErrUnsent):
+		return refuse(Invalid, "unsent", "%s: %v", h, err)
+	case errors.Is(err, refsync.ErrFileCurrent):
+		return refuse(Invalid, "race", "%s was brought up to date while it was being %s; nothing was written — %s", h, doing, again)
+	case errors.Is(err, ticket.ErrNotFound):
+		return refuse(NotFound, "not_found", "%s: no longer on the remote; nothing was written", h)
+	case errors.Is(err, gitref.ErrOffline), errors.Is(err, gitref.ErrNoRepo):
+		return refuse(Failed, "no_remote",
+			"%s can only be written on its ref here, and the ref could not be reached: %v\n  nothing was written; try again when the remote is reachable", h, err)
+	}
+	return err
 }
 
 // Members adds ticket ids to a milestone, or takes them out, in one write of

@@ -95,7 +95,8 @@ func TestWebSearchFindsFiledTickets(t *testing.T) {
 func TestWebSearchFindsATicketRejectedOnlyOnItsRef(t *testing.T) {
 	ada, grace := twoBoards(t)
 	id := createTicket(t, ada, "Rejected zebracrossing")
-	hubOver(t, ada).want(200, "POST", "/"+id+"/reject", `{"why":"nobody needs it"}`)
+	b := hubOver(t, ada)
+	b.want(200, "POST", "/"+id+"/reject", `{"why":"nobody needs it","version":`+quote(b.want(200, "GET", "/"+id, "")["version"].(string))+`}`)
 	if out, err := runCLI(t, grace, "fetch"); err != nil {
 		t.Fatalf("fetch: %v\n%s", err, out)
 	}

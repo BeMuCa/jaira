@@ -24,7 +24,8 @@
   // Move takes the card the board on screen shows, so never one out of sight.
   const shown = $derived(data ? overlay(data, move.pending) : null);
   const movable = $derived(!!shown && takes(ticket, 'move') && draggable(shown, move.pending).has(id));
-  const why = $derived(movable ? '' : !takes(ticket, 'move') ? readOnly(ticket) : 'Not on the board on screen');
+  // A ticket on its ref is decided in the box above; Move and dragging stay off.
+  const why = $derived(movable ? '' : readOnly(ticket) || 'Not on the board on screen');
 
   const follows = $derived(!!p.follow_up && takes(ticket, 'follow-up') && !draftOf(repo, id, keyOf({ kind: 'new', name: 'follow-up:open' })));
   const any = $derived(follows || takes(ticket, 'archive') || takes(ticket, 'restore') || takes(ticket, 'reject') || takes(ticket, 'delete'));

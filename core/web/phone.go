@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -12,7 +13,7 @@ import (
 
 // signedPaths take a POST through the proxy: each answers only to a signature
 // or a one-time code, never to whoever merely reached the page.
-var signedPaths = map[string]bool{"/api/phone": true, "/api/phone/code": true, "/api/decisions": true, "/api/asks": true, "/api/asks/answers": true, "/api/summary": true}
+var signedPaths = map[string]bool{"/api/phone": true, "/api/phone/code": true, "/api/decisions": true, "/api/asks": true, "/api/asks/answers": true, "/api/changes": true, "/api/summary": true}
 
 var errPhoneOnly = errors.New("only a page opened through --allow-host over HTTPS signs what it writes")
 
@@ -155,6 +156,66 @@ func (s *Server) handleAnswers(w http.ResponseWriter, r *http.Request) {
 		out = append(out, PhoneAnswer{ID: r.ID, State: r.State, OK: r.OK, Answer: r.Answer, Outcome: r.Outcome, Kind: r.Kind})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"answers": out})
+}
+
+// assignment gives a ticket to somebody, or with "" to nobody. Was is who the
+// page showed.
+type assignment struct {
+	Ticket   string  `json:"ticket"`
+	Assignee *string `json:"assignee"`
+	Was      *string `json:"was"`
+}
+
+var errBody = phone.Refuse("textChanged", "this jaira web does not know what the page sent; reload the page")
+
+// handleChange is what a phone writes itself, with no cockpit: the assignee of
+// a ticket, and nothing else.
+func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
+	var signed phone.Signed
+	if !readBody(w, r, &signed) {
+		return
+	}
+	var notQueued string
+	made, err := s.Phones.Carry(signed, func(c phone.Change) (func() (any, error), error) {
+		var in assignment
+		dec := json.NewDecoder(bytes.NewReader(c.Body))
+		// A field this version would drop was signed too, so it is refused.
+		dec.DisallowUnknownFields()
+		if c.Kind != "assign" || dec.Decode(&in) != nil || in.Ticket == "" || in.Assignee == nil || in.Was == nil {
+			return nil, errBody
+		}
+		return func() (any, error) {
+			rec, err := takeRecorded(s.Source.SetAssignee(in.Ticket, *in.Assignee, *in.Was))
+			notQueued = rec.NotQueued
+			ans := map[string]any{}
+			rec.into(ans)
+			return ans, err
+		}, nil
+	})
+	var before phone.MadeBefore
+	switch {
+	case errors.As(err, &before):
+		// What became of the first: made for the very same change, else before.
+		key := "before"
+		if before.IsSame {
+			key = "made"
+		}
+		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "kind": phone.KindOf(err), key: before.Made})
+	case errors.Is(err, phone.ErrRefused):
+		answerPhone(w, err)
+	case err != nil:
+		writeError(w, statusOf(err), err)
+	default:
+		ans := map[string]any{}
+		if err := json.Unmarshal(made, &ans); err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		if msg := pushError(notQueued, s.pushNow()); msg != "" {
+			ans["push_error"] = msg
+		}
+		writeJSON(w, http.StatusOK, ans)
+	}
 }
 
 func readBody(w http.ResponseWriter, r *http.Request, v any) bool {
