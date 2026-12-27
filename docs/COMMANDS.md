@@ -362,7 +362,7 @@ z         hide empty lanes        q   quit
 u         only some people's tickets (space ticks, enter applies)
 l         every ticket linked to the selected one (l or esc closes it)
 L         Milestone Roadmap: bubbles filled by done/total, arrows for what comes after what
-S         settings: lanes, the default board, days of logbook shown
+S         settings: lanes, the default board, days of logbook shown, folding empty lanes
 ```
 
 `q` goes one page back, on every page, to the same place `esc` goes. The board
@@ -378,6 +378,12 @@ in teal and marked `⎙ filed <day>`. They are read-only: `enter` opens one, and
 every key that would change it answers with the `jaira restore` line instead.
 The settings screen (`S`) shows the number and edits it: `enter` on the row,
 type the days, `enter` saves.
+
+"Fold empty lanes" on the same screen (`fold-empty-lanes` in
+`~/.jaira/settings.json`, off when unset) draws neighbouring lanes without
+tickets as one strip: their number on top (`x3`), below it their names, or their
+initials where the height is short. The lane holding the cursor stays apart, and
+`z` still widens every lane.
 
 On the Milestone Roadmap (`L` on the board):
 

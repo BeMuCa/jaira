@@ -211,6 +211,7 @@ type boardWindow struct {
 	start int          // first rendered lane, an index into m.cols
 	end   int          // one past the last rendered lane
 	thin  map[int]bool // lanes drawn at thinColWidth because they hold no tickets
+	fold  map[int]int  // first lane of a run of thin lanes drawn as one strip → one past its last
 	colW  int          // rendered width (border included) of every other column
 }
 
@@ -219,16 +220,14 @@ type boardWindow struct {
 // Every lane stays on the board. An empty lane is still a step in the process,
 // and with the toggle on it is drawn thin to say that it holds nothing — an
 // earlier version dropped it instead, which read as if the lane did not exist.
+//
+// With fold-empty-lanes set, neighbouring thin lanes share one strip. The lane
+// holding the cursor never folds, so it is always clear where the cursor is.
 func (m *Model) boardFit(width int) boardWindow {
-	costs := make([]int, len(m.cols))
 	thin := map[int]bool{}
 	for i, c := range m.cols {
-		// A column is budgeted at its rendered width: lipgloss's Width is the
-		// whole box, border included, and the columns are joined with no gap.
-		costs[i] = minColWidth
 		if m.thinEmpty && len(c.tickets) == 0 {
 			thin[i] = true
-			costs[i] = thinColWidth
 		}
 	}
 	// A board where every lane would be thin — a filter nothing matches —
@@ -236,26 +235,59 @@ func (m *Model) boardFit(width int) boardWindow {
 	// than a row of strips with the cursor hidden in one of them.
 	if len(m.cols) > 0 && len(thin) == len(m.cols) {
 		delete(thin, m.laneIdx)
-		costs[m.laneIdx] = minColWidth
 	}
-	start, end := fitWindow(m.laneIdx, costs, width)
+
+	// What the window is made of: a lane, or a folded run, which is one unit so
+	// that the window never starts or ends inside it.
+	type unit struct{ from, to int }
+	var units []unit
+	var costs []int
+	cur := 0
+	for i := 0; i < len(m.cols); {
+		u := unit{i, i + 1}
+		if m.foldEmpty && thin[i] && i != m.laneIdx {
+			for u.to < len(m.cols) && thin[u.to] && u.to != m.laneIdx {
+				u.to++
+			}
+		}
+		if i == m.laneIdx {
+			cur = len(units)
+		}
+		// A column is budgeted at its rendered width: lipgloss's Width is the
+		// whole box, border included, and the columns are joined with no gap.
+		cost := minColWidth
+		if thin[i] {
+			cost = stripWidth(u.to - u.from)
+		}
+		units, costs = append(units, u), append(costs, cost)
+		i = u.to
+	}
+	win := boardWindow{thin: thin, fold: map[int]int{}, colW: minColWidth}
+	if len(units) == 0 {
+		return win
+	}
+	start, end := fitWindow(cur, costs, width)
+	win.start, win.end = units[start].from, units[end-1].to
 
 	// The full columns stretch to fill what the thin ones leave: a capped
 	// column width left the right third of a wide terminal blank, which read
 	// as wasted screen rather than as a decision.
 	full, thinCells := 0, 0
-	for i := start; i < end; i++ {
-		if thin[i] {
-			thinCells += thinColWidth
-		} else {
+	for k := start; k < end; k++ {
+		u := units[k]
+		if !thin[u.from] {
 			full++
+			continue
+		}
+		thinCells += costs[k]
+		if u.to-u.from > 1 {
+			win.fold[u.from] = u.to
 		}
 	}
-	colW := minColWidth
 	if full > 0 {
-		colW = max(minColWidth, (width-thinCells)/full)
+		win.colW = max(minColWidth, (width-thinCells)/full)
 	}
-	return boardWindow{start: start, end: end, thin: thin, colW: colW}
+	return win
 }
 
 func (m *Model) renderBoard() string {
@@ -327,8 +359,15 @@ func (m *Model) renderBoard() string {
 	rendered := make([]string, 0, win.end-win.start)
 	for ci := win.start; ci < win.end; ci++ {
 		if win.thin[ci] {
-			rendered = append(rendered, m.renderThinColumn(ci, bodyHeight))
-			x += lipgloss.Width(rendered[len(rendered)-1])
+			strip := ""
+			if to, ok := win.fold[ci]; ok {
+				strip = m.renderFoldedStrip(ci, to, bodyHeight)
+				ci = to - 1
+			} else {
+				strip = m.renderThinColumn(ci, bodyHeight)
+			}
+			rendered = append(rendered, strip)
+			x += lipgloss.Width(strip)
 			continue
 		}
 		col, rows := m.renderColumn(ci, win.colW, bodyHeight)
@@ -507,6 +546,59 @@ func (m *Model) renderThinColumn(idx, h int) string {
 		body.WriteString(styLaneTitle.Render(" "+string(r)) + "\n")
 	}
 	return style.Render(clampBlock(body.String(), thinColWidth, h))
+}
+
+// stripWidth is the rendered width of a strip holding n lanes, border included:
+// thinColWidth, and a cell more from x10 on, so the count stays on one line.
+func stripWidth(n int) int {
+	if n < 2 {
+		return thinColWidth
+	}
+	return max(thinColWidth, len(stripCount(n))+2)
+}
+
+func stripCount(n int) string { return fmt.Sprintf("x%d", n) }
+
+// renderFoldedStrip draws the empty lanes from..to-1 as one strip: how many
+// they are on top, below it which — their names down the strip, or one initial
+// per lane when the names do not fit the height. A blank row parts two names;
+// the spaces inside a name are left out, so a blank row never means anything
+// else.
+func (m *Model) renderFoldedStrip(from, to, h int) string {
+	w := stripWidth(to - from)
+	var names, initials []string
+	for i := from; i < to; i++ {
+		name := []rune(strings.Join(strings.Fields(m.cols[i].lane.Name), ""))
+		if len(name) == 0 {
+			name = []rune(m.cols[i].lane.ID)
+		}
+		if i > from {
+			names = append(names, "")
+		}
+		if m.cols[i].lane.Unknown {
+			names = append(names, "?")
+		}
+		for _, r := range name {
+			names = append(names, string(r))
+		}
+		// From the name itself: the "?" of an unknown lane would make every one
+		// of them read the same.
+		initials = append(initials, string(name[:min(1, len(name))]))
+	}
+	// Height counts the border, and one row is the count's.
+	rows, room := names, max(0, h-3)
+	if len(rows) > room {
+		rows = initials[:min(len(initials), room)]
+	}
+	var body strings.Builder
+	body.WriteString(styLaneTitle.Render(stripCount(to-from)) + "\n")
+	for _, r := range rows {
+		// Right-aligned like a single strip's letters; a double-width one takes
+		// both cells.
+		pad := strings.Repeat(" ", max(0, thinColWidth-2-lipgloss.Width(r)))
+		body.WriteString(styLaneTitle.Render(pad+r) + "\n")
+	}
+	return m.columnStyle(from, w, h).Render(strings.TrimSuffix(body.String(), "\n"))
 }
 
 // columnStyle is the bordered box every lane is drawn in, full or thin: faint,

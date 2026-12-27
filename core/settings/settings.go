@@ -165,6 +165,12 @@ type Settings struct {
 	// a path with spaces stays one argument and no shell reads it. Empty means
 	// DefaultIDE. Read it through IDETemplate.
 	IDE string `json:"ide,omitempty"`
+
+	// FoldEmptyLanes draws neighbouring lanes without tickets as one strip on
+	// the board, with their number on top. Off unless asked for: a strip per
+	// lane is the easier one to read (8PCTY6), folding is for whoever needs the
+	// width more.
+	FoldEmptyLanes bool `json:"fold-empty-lanes,omitempty"`
 }
 
 // WorkerLimit returns how many tickets may have an agent open on this machine

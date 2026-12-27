@@ -1309,7 +1309,7 @@ i         Comms: what was handed to you and the chat with everybody active in th
 M         only some milestones' tickets (space ticks, enter applies)
 l         every ticket linked to the selected one (l or esc closes it)
 L         Milestone Roadmap: bubbles filled by done/total, arrows for what comes after what
-S         settings: lanes, the default board, days of logbook shown
+S         settings: lanes, the default board, days of logbook shown, folding empty lanes
 
 Compact view (v): the whole flow as steps with arrows, agents counted per step,
 an arrow lit when work just moved. ad/←→ pick a step, enter opens it full width,
@@ -1385,6 +1385,12 @@ rather than grey. Those cards are read-only: `enter` opens one, and `m`, `x`, `R
 many days is `"logbook-days"` in `~/.jaira/settings.json`, editable on the
 settings screen (`S`); `0` takes them off the board. The same number is the
 window `jaira logbook` lists without `--since`.
+
+Every lane without tickets is a thin strip of its own. With
+`"fold-empty-lanes": true` in `~/.jaira/settings.json`, or "Fold empty lanes" on
+the settings screen (`S`), neighbouring ones share one strip: on top how many
+they are (`x3`), below it their names, or their initials where the height is
+short. `z` still widens every lane.
 
 `✎` comes from `updated-by`, written on every change. It marks somebody else's
 change, never your own, and "you" means any name you go by — the alias list, not
