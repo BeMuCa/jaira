@@ -419,7 +419,7 @@ func lostLine(r refsync.Report, here *ticket.Store) (payload map[string]any, tex
 		if r.Winner != nil {
 			who = r.Winner.Beside()
 		}
-		return map[string]any{key: r.ID, "outcome": "taken", "winner": r.Winner, "root": r.Root, "kept": r.Kept},
+		return map[string]any{key: r.ID, "outcome": "filed", "winner": r.Winner, "root": r.Root, "kept": r.Kept},
 			// 'jaira show' would print the filed file, where this tree has it.
 			fmt.Sprintf("jaira: %s was sent, but the file you filed away lacks a change: %s\n  'git show %s:%s.md' prints what the remote has; the filed version is kept in %s",
 				ticket.Handle(r.ID), who, gitref.RefName(r.ID), r.ID, r.Kept)

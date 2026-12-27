@@ -227,7 +227,7 @@ func (y *Syncer) lockTicket(id string) (func(), error) {
 // does not hold the entry's write, which is then sent by itself.
 func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, done bool, err error) {
 	if s.superseded(id, op, content) {
-		return "", true, outbox.ErrSuperseded
+		return "", true, s.elsewhere(id, op, content)
 	}
 	l, err := s.Repo.Local(id)
 	if err != nil {
@@ -266,6 +266,11 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 		}
 	}
 	sha, err = s.y.pushLocal(id)
+	if err == nil && sha != "" && sha != l.Tip && (op == outbox.OpDelete || !s.Repo.HadAt(sha, content)) {
+		// Nothing was left to push, and not because it was sent: another send had
+		// the chain refused in between.
+		return s.sendLocal(id, op, content)
+	}
 	switch {
 	case errors.Is(err, errContested):
 		// Read again: a merge on the way there may have moved it.
@@ -273,12 +278,25 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 			return "", true, err
 		}
 		if s.superseded(id, op, content) {
-			return "", true, outbox.ErrSuperseded
+			return "", true, s.elsewhere(id, op, content)
 		}
 		// First, because it says no when another tree has just written on; then
 		// the entry stays and is judged with that write at the next send.
-		if err := s.Repo.RefuseLocal(id, l); err != nil {
-			return "", true, err
+		if l.Tip != "" {
+			err = s.Repo.RefuseLocal(id, l)
+			if errors.Is(err, gitref.ErrMoved) {
+				if now, lerr := s.Repo.Local(id); lerr == nil && now.Tip == "" {
+					l, err = now, nil
+				}
+			}
+			if err != nil {
+				return "", true, err
+			}
+		}
+		if l.Tip == "" {
+			// Another send has dealt with the chain, and this entry is judged by
+			// what the remote has now.
+			return s.sendLocal(id, op, content)
 		}
 	case err == nil && op == outbox.OpWrite:
 		return sha, true, s.y.tellFiled(id, sha, content)
@@ -309,28 +327,45 @@ func (y *Syncer) sendOrphans() ([]Report, error) {
 		case isOffline(err), errors.Is(err, gitref.ErrDenied):
 			return out, nil // for the next one too
 		case errors.Is(err, errContested):
-			if l, err = y.Repo.Local(id); err != nil {
+			if told, err := y.refuseOrphan(id, &rep); err != nil {
 				return out, err
-			}
-			if content, rerr := y.Repo.ReadAt(id, l.Tip); rerr == nil {
-				if rep.Kept, err = y.Box.Keep(id, content); err != nil {
-					return out, err
-				}
-			}
-			rep.Outcome = outbox.Rejected
-			if rep.Winner, err = y.beatenBy(id, l.Tip); err != nil {
-				return out, err
-			}
-			if err := y.fileLost(rep); err != nil {
-				return out, err
-			}
-			if err := y.Repo.RefuseLocal(id, l); err != nil && !errors.Is(err, gitref.ErrMoved) {
-				return out, err
+			} else if !told {
+				continue
 			}
 		}
 		out = append(out, rep)
 	}
 	return out, nil
+}
+
+// refuseOrphan gives up a chain nobody has an entry for, and tells it. Under the
+// ticket's lock, so of two sends one does; told is false for the other.
+func (y *Syncer) refuseOrphan(id string, rep *Report) (told bool, err error) {
+	unlock, err := y.lockTicket(id)
+	if err != nil {
+		return false, err
+	}
+	defer unlock()
+	l, err := y.Repo.Local(id)
+	if err != nil || l.Tip == "" {
+		return false, err
+	}
+	if content, rerr := y.Repo.ReadAt(id, l.Tip); rerr == nil {
+		if rep.Kept, err = y.Box.Keep(id, content); err != nil {
+			return false, err
+		}
+	}
+	rep.Outcome = outbox.Rejected
+	if rep.Winner, err = y.beatenBy(id, l.Tip); err != nil {
+		return false, err
+	}
+	if err := y.fileLost(*rep); err != nil {
+		return false, err
+	}
+	if err := y.Repo.RefuseLocal(id, l); err != nil && !errors.Is(err, gitref.ErrMoved) {
+		return false, err
+	}
+	return true, nil
 }
 
 // queued reports whether any working tree of this clone has an outbox entry for

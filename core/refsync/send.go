@@ -76,7 +76,7 @@ func (s sender) send(id string, op outbox.Op, content []byte, lease string) (str
 		return tip, nil // the ref says exactly this already
 	}
 	if s.superseded(id, op, content) {
-		return "", outbox.ErrSuperseded
+		return "", s.elsewhere(id, op, content)
 	}
 	ours := !contested && s.y.Box.Held(id, now)
 	if op == outbox.OpWrite {
@@ -101,6 +101,21 @@ func (s sender) send(id string, op outbox.Op, content []byte, lease string) (str
 func (s sender) superseded(id string, op outbox.Op, content []byte) bool {
 	e, ok := s.y.Box.Pending(id)
 	return !ok || e.Op != op || e.Content != string(content)
+}
+
+// elsewhere is the answer for an entry that is superseded. Another send that had
+// it refused has told that already; it is no less refused for this one, whose
+// caller may be waiting to say what became of the write.
+func (s sender) elsewhere(id string, op outbox.Op, content []byte) error {
+	kept := s.y.Box.Refused(id)
+	if was, err := os.ReadFile(kept); op != outbox.OpWrite || err != nil || !bytes.Equal(was, content) {
+		return outbox.ErrSuperseded
+	}
+	r := Report{Kept: kept}
+	if w, err := s.y.winner(id); err == nil {
+		r.Winner = w
+	}
+	return lostError{r}
 }
 
 // reason is what git said about a refused push.

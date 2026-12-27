@@ -777,36 +777,63 @@ func TestARefusalNamesTheOtherWriterThroughAMerge(t *testing.T) {
 	}
 }
 
-// Every command sends for the whole clone, so two of them meet the same entry.
-// One tells it.
+// Every command sends for the whole clone, so several of them meet the same
+// write. One tells it, and none calls a refused write sent or failed.
 func TestTwoSendsAtOnceTellOnce(t *testing.T) {
-	for name, filed := range map[string]bool{"filed, taken": true, "refused": false} {
+	for name, c := range map[string]struct {
+		field  string
+		filed  bool
+		orphan bool
+		want   outbox.Outcome
+	}{
+		"filed, taken":           {ticket.FieldContext, true, false, outbox.Sent},
+		"refused":                {ticket.FieldGoal, false, false, outbox.Rejected},
+		"refused, without entry": {ticket.FieldGoal, false, true, outbox.Rejected},
+	} {
 		t.Run(name, func(t *testing.T) {
 			main, wt, id, remote := twoTrees(t)
-			online := goOffline(t, wt, remote)
-			setGoal(t, wt, id, "bob's goal")
-			if filed {
-				if _, err := wt.store.Archive(id); err != nil {
+			for round := range 3 {
+				online := goOffline(t, wt, remote)
+				setGoal(t, wt, id, fmt.Sprint("bob's goal ", round))
+				if c.filed {
+					if _, err := wt.store.Archive(id); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if c.orphan {
+					if err := wt.syncer.Box.Drop(id); err != nil {
+						t.Fatal(err)
+					}
+				}
+				elsewhereSets(t, remote, id, map[string]string{c.field: fmt.Sprint("ada's ", round)})
+				online()
+				var wg sync.WaitGroup
+				for range 5 {
+					y := refsync.New(wt.store, "origin", "bob")
+					wg.Go(func() {
+						got, err := y.Flush()
+						if err != nil {
+							t.Error(err)
+						}
+						for _, r := range got {
+							if r.Outcome != c.want {
+								t.Errorf("one send says %s: %v", r.Outcome, r.Err)
+							}
+						}
+					})
+				}
+				wg.Wait()
+				lost := main.syncer.LostRaces()
+				if len(lost) != 1 {
+					t.Fatalf("told %d times, want once: %+v", len(lost), lost)
+				}
+				main.syncer.Told(lost)
+				if c.filed {
+					break // it has no file here any more
+				}
+				if _, err := wt.syncer.Pull(id, true); err != nil {
 					t.Fatal(err)
 				}
-			}
-			field := ticket.FieldGoal
-			if filed {
-				field = ticket.FieldContext
-			}
-			elsewhereSets(t, remote, id, map[string]string{field: "ada's"})
-			online()
-			var wg sync.WaitGroup
-			for range 6 {
-				y := refsync.New(wt.store, "origin", "bob")
-				wg.Go(func() { _, _ = y.Flush() }) // a lost lock on a ref is sent again below
-			}
-			wg.Wait()
-			if _, err := wt.syncer.Flush(); err != nil {
-				t.Fatal(err)
-			}
-			if lost := main.syncer.LostRaces(); len(lost) != 1 {
-				t.Errorf("told %d times, want once: %+v", len(lost), lost)
 			}
 		})
 	}

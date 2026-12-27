@@ -1,7 +1,7 @@
 ---
 id: 01MASY05X6P152ZGE0N8MHERA9
 title: "Ein Schreibvorgang am Ticket ist lokal sofort sichtbar, auch ohne Netz"
-status: testing
+status: critique
 ready: true
 creator: Sascha
 goal: "Jeder Worktree eines Klons sieht eine Aenderung am Ticket sofort, auch offline; gesendet wird danach, und nichts Ungesendetes geht verloren, auch nicht neben aelteren jaira-Versionen."
@@ -27,22 +27,22 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:17Z
-updated-at: 2026-12-27T16:52:08Z
+updated-at: 2026-12-27T17:04:06Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-1490300
 claimed-at: 2026-12-27T16:42:12Z
 executed-by: opus-5-6 medium
-outcome-what: "Wie bisher: ein Schreibvorgang am Ticket liegt sofort auf refs/jaira-local/tickets/<ID>, den alle Worktrees eines Klons lesen, und wird von dort gesendet. Diese Runde, die vier Punkte der Rueckgabe: die Outbox schreibt ihre Markierung in waiting/ selbst, unter ihrem Lock und vor dem Eintrag (core/outbox/outbox.go writeEntry); die Meldung nennt den, der wirklich daneben geschrieben hat, aus der Historie statt aus dem zusammengefuehrten Stand (core/refsync/refsync.go beatenBy), auch bei jeder Ablehnung; ein abgelegtes Ticket, das das Remote angenommen hat, gilt als gesendet und bekommt einen eigenen Text (core/refsync/lost.go tellFiled, internal/cli/refs.go, internal/tui/refs.go); Melden und Austragen laufen unter demselben Lock, zwei Sender sagen es einmal (outbox.SettleTold)."
+outcome-what: "Ein Schreibvorgang am Ticket liegt sofort auf refs/jaira-local/tickets/<ID>, den alle Worktrees eines Klons lesen, und wird von dort gesendet. Rueckgabe behoben: die Outbox schreibt ihre Markierung in waiting/ selbst und vor dem Eintrag; eine Meldung nennt den, der wirklich daneben geschrieben hat; ein abgelegtes Ticket, das das Remote angenommen hat, gilt als gesendet und bekommt einen eigenen Text; mehrere Sender zugleich sagen es genau einmal, und keiner nennt einen abgelehnten Schreibvorgang gesendet oder fehlgeschlagen. master (b8a01dab4) ist eingemischt."
 outcome-why: "Das Board im Haupt-Checkout sah den Move eines Workers erst nach dem Push, ohne Netz gar nicht."
 outcome-resolves: "DoD 1 bis 7, 9 und 10 wie bisher; Rueckgabe: TestADeletedTicketNeverSentStaysOffTheRemote (killed), TestAQueuedWriteIsFoundWithoutItsCommandEnding, TestTheOtherWriterIsNamedWhenTheWriteHereIsTheLaterOne, TestARefusalNamesTheOtherWriterThroughAMerge, TestAFiledTicketThatWasSentIsToldAsSent, TestTwoSendsAtOnceTellOnce. Geprueft: Nebenlaeufigkeit, Fehlerwege, Eingaben, Rechte. DoD 8 (Berks Ja) ist offen und Sache einer Person."
 review-summary: "none"
 review-gaps: "Holding in core/gitref/local.go nutzt jetzt hashObject statt eines eigenen git-Aufrufs. Stehen gelassen: lost() liest den Eintrag selbst statt superseded() zu rufen, weil derselbe gelesene Eintrag danach ausgetragen wird; HadAt sagt ob, Holding sagt wo. note: limit: milestones, epics and roads still show in other worktrees only after the send; note: limit: DoD 8 is open, Berk's agreement is a person's"
-test-verdict: "pass: delta 6c5c50f28 only; core/refsync -race 164 tests green, internal/cli (Delete|Snapshot|Drop), wintrap, core/role, vet, gofmt green; new test red without the fix; by hand with two separate boards: a ticket made offline in one worktree and deleted in the other stays off the remote; delete and note at once: delete rc 1, note arrives; other queue read-only: rc 1, ticket stays. DoD 8 open (Berk), whole suite: not run yet"
-hunt-verdict: "pass: stop-after-fix, no hunt in this round (3 changed lines of code, no lock, no parser); last hunt done at 18dc2ad1c"
-round: 8
-back-from: signoff
-back-by: person
+test-verdict: "fail: master (b8a01dab4) is not merged in yet; own runs on 860779303 green (affected tests, -race for refsync, outbox, gitref, snapshot); scripts/shipped-history.sh --check red until the merge"
+hunt-verdict: "fail: bughunt done at 860779303, 3 change, all edges, 0 pre-existing; they are fixed in the round the merge needs anyway"
+round: 9
+back-from: testing
+back-by: lane
 back-count: 1
 question: ""
 review-verdict: "accept: no blocker; the fix-now edge of the last review is closed and its test fails without the fix. DoD 1-7, 9 and 10 hold; all tests of core/refsync are green (the ones about offline, deletion and conflicts with -race), the delete, snapshot and resend tests of internal/cli too. DoD 8 waits for Berk, the whole suite for the run before the pull request"
@@ -238,3 +238,14 @@ angenommen:
 - **2026-12-27 16:51 · Sascha** — critique (Runde 8, nur 6c5c50f28..24dd44d33): geprueft, ob die Markierung in refsync bleiben kann statt in der Outbox: dann muesste jeder der fuenf Record-Wege sie setzen, und ein zweiter Prozess koennte sie zwischen Pruefen und Entfernen verlieren. Bleibt in writeEntry. NoteWaiting bekommt Datei und Text uebergeben, weil ein Test die Outbox eines aelteren Builds einsetzt.
 - **2026-12-27 16:51 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-27 16:52 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 16:53 · Sascha** — Teamlead 2026-12-27: SA3BER ist auf master (mit 7KMFSZ, 5NG4KM, MXTWXJ). In dieser Runde master einmischen, bevor die Hunt laeuft, damit sie auch die Aufloesung liest. Planschritt 8 ist damit wieder dran. DoD 8 (Berks Zustimmung) bleibt offen: nach signoff kein Pull Request.
+- **2026-12-27 16:54 · Sascha** — teamlead 2026-12-27: SA3BER, 7KMFSZ, 5NG4KM, MXTWXJ sind auf master (b8a01dab4). In dieser Runde upstream/master einmischen, nachdem die laufende Jagd fertig ist; dann Jagd ueber den Merge, review, signoff, push. Zu beachten: metAnother in Fetch, core/milestone/safename.go, Grenze 27 git-Prozesse in internal/cli/fetchcost_test.go bleibt. Kein PR, DoD 8 offen.
+- **2026-12-27 16:54 · Sascha** — waiting: Jagd Runde 8 auf 860779303 (Agent Bug hunt MHERA9 round 8) since 16:54
+- **2026-12-27 16:56 · Sascha** — bughunt: change: core/refsync/local.go:280 - class: after errContested the local ref is read again and an empty Tip (another send has already refused this chain) is not handled, also in core/refsync/local.go:310-327 (sendOrphans: there it is told a second time without a kept file, and Flush ends in the error; read only); example: two sends of the same refused write at once (a command beside a detached fetch): RefuseLocal builds 'delete <ref> ' with no hash, and the second send reports Failed with 'gitref: update-ref: fatal: delete refs/jaira-local/tickets/<ID>: zero <old-oid>', which printReports prints as 'could not be sent ... it stays queued' although the write is refused, on file and off the queue; edge, not a blocker: nothing is lost, the wrong line is a warning; ran: a scratch test with two concurrent Flush on one contested entry (14 of 15 rounds, the same at 18dc2ad1c)
+- **2026-12-27 16:57 · Sascha** — bughunt: change: core/refsync/lost.go:139 - class: a refused write that another send of the same tree has judged is answered with ErrSuperseded, which outbox.Flush reports as Sent, also in core/refsync/local.go:275 and lost.go:122; example: two sends at once of a goal somebody else has changed too: one says rejected, the other says sent, and the remote does not have the goal; sendFile (internal/cli/refs.go:122) takes Sent as 'the ref says what the file says' before it reaches its own check of Refused, so 'jaira web' answers the edit as saved instead of with a conflict; edge, not a blocker: the refusal is on file, the version is kept and the page lists it; marked change because the older ErrSuperseded path (FYHJ39) had the same answer but these lines are this ticket's; ran: the same scratch test (1 of 15 rounds); the web answer: read
+- **2026-12-27 16:57 · Sascha** — bughunt: change: internal/cli/refs.go:415 - class: one --json outcome with two opposite meanings; example: 'jaira fetch --json' can print "outcome":"taken" for a filed ticket the remote took (nothing to repeat) and, from internal/cli/fetch.go:127 in the same run, "outcome":"taken" for a file that took the ref's version (repeat every command since your last write); an agent that reads outcome does the wrong one of the two, only the other keys (winner/root or was/now) tell them apart; edge, not a blocker; read
+- **2026-12-27 16:57 · Sascha** — hunt report: 3 findings, all change, none a blocker, as notes on MHERA9 | read whole: core/refsync/lost.go, internal/cli/refs.go, internal/tui/refs_test.go (its first test only), AGENTS.md and CLAUDE.md (only the regenerated part); as a diff since 18dc2ad1c: core/gitref/local.go, core/outbox/outbox.go, core/refsync/local.go, refsync.go, send.go, local_test.go, internal/tui/refs.go, internal/cli/lostraces_test.go, the note file | not checked: the wrong answer of 'jaira web' was not made to happen, and the second notice of sendOrphans was only read; the full test suite was not run
+- **2026-12-27 16:57 · Sascha** — bughunt: done at 860779303 - 3 findings (3 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/gitref/gitref.go core/gitref/local.go core/merge/merge.go core/merge/merge_test.go core/outbox/outbox.go core/refsync/behind_test.go core/refsync/local.go core/refsync/local_test.go core/refsync/lost.go core/refsync/refsync.go core/refsync/refsync_test.go core/refsync/send.go core/refsync/send_test.go core/refsync/symlink_test.go core/release/notes/MHERA9.md core/snapshot/snapshot.go core/ticket/store.go internal/cli/fetch.go internal/cli/lostraces_test.go internal/cli/refs.go internal/cli/resend_test.go internal/cli/snapshot.go internal/tui/refs.go internal/tui/refs_test.go
+- **2026-12-27 16:57 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 17:04 · Sascha** — Merge und Funde der Jagd (Runde 9): master b8a01dab4 ist drin (ff4b2c499); in Fetch laufen tidyLocal davor und danach und dazwischen die Wiederholung (metAnother). Alle drei Funde sind behoben. Beim Test dafuer gefunden: hatte ein Sender die Kette gerade ablehnen lassen, hielt ein zweiter sie fuer gesendet und nahm den Eintrag heraus, dann wurde nichts gesagt; jetzt prueft er, ob das Remote den Text wirklich hat (core/refsync/local.go sendLocal). Das JSON-Ergebnis heisst filed statt taken, weil taken in jaira fetch schon etwas anderes heisst.
+- **2026-12-27 17:04 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

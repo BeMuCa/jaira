@@ -511,7 +511,7 @@ func TestAFiledTicketThatWasSentIsToldAsSent(t *testing.T) {
 	id := "01MASY05X6P152ZGE0N8MHERA9"
 	payload, text := lostLine(refsync.Report{Taken: true, Kept: "kept.md", Winner: &refsync.Winner{UpdatedBy: "ada"},
 		Result: outbox.Result{ID: id, Kind: outbox.KindTicket, Op: outbox.OpWrite}}, nil)
-	if payload["outcome"] != "taken" {
+	if payload["outcome"] != "filed" {
 		t.Errorf("payload: %v", payload)
 	}
 	for _, want := range []string{"MHERA9 was sent", "ada wrote it as well", "git show refs/jaira/tickets/" + id + ":" + id + ".md", "kept.md"} {

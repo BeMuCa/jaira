@@ -120,7 +120,7 @@ func (e lostError) Unwrap() error { return gitref.ErrRaceLost }
 func (s sender) lost(id string, op outbox.Op, content []byte, ours string) error {
 	e, ok := s.y.Box.Pending(id)
 	if !ok || e.Op != op || e.Content != string(content) {
-		return outbox.ErrSuperseded
+		return s.elsewhere(id, op, content)
 	}
 	r := Report{Result: outbox.Result{ID: id, Kind: outbox.KindTicket, Op: op}}
 	if op == outbox.OpWrite {
@@ -137,7 +137,7 @@ func (s sender) lost(id string, op outbox.Op, content []byte, ours string) error
 	case err != nil:
 		return fmt.Errorf("somebody else wrote it, and that could not be put on file: %w", err)
 	case !told:
-		return outbox.ErrSuperseded
+		return s.elsewhere(id, op, content)
 	}
 	return lostError{r}
 }
