@@ -21,25 +21,38 @@ commits:
   - 35696feb7fdff18325b7cb8ccced547e94fb20a7
   - b0b389f6f453b56e07334a9552af4ae2f804a3b3
   - 584f00c366679aeea20bf214453897c21380a7ad
+  - 42fe90b9512db8cfe5ebd6b6eac23657af0d8753
 created-at: 2026-12-27T06:18:58Z
-updated-at: 2026-12-27T07:35:01Z
+updated-at: 2026-12-27T08:11:28Z
 assignee: Sascha
 updated-by: Sascha
-claimed-by: NVV6MG-1912884
-claimed-at: 2026-12-27T06:39:27Z
+claimed-by: NVV6MG-3214409
+claimed-at: 2026-12-27T08:10:16Z
 question: ""
-outcome-what: "lockFile (core/ticket/store.go): die 5 s zaehlen ab dem letzten Halterwechsel, gesamt hoechstens 10 s. Wer 100 ms wartet, setzt die Marke <lock>.wait (O_EXCL, folgt keinem Symlink); Neue warten davor einmal 100 ms. Pausen hoechstens rund 24 ms, zufaellig."
-outcome-why: "Ein Wartender konnte verhungern (ab 4 Dauer-Rivalen immer), und 40 Schreiber zu je 130 ms passen in keine 5 s Gesamtfrist: so fiel die CI um."
-outcome-resolves: "DoD 1, 3, 4 mit Tests belegt; DoD 2 laeuft als Wegwerf-Workflow auf dem Fork. Geprueft: zwei Schreiber zugleich, haengender Halter, tote, falsch datierte und als Symlink gelegte Marke, Sperre in der Sperre, aeltere Version."
+outcome-what: "lockFile (core/ticket/store.go): die 5 s zaehlen ab dem letzten Halterwechsel, gesamt hoechstens 10 s. Wartende fragen mit Stat und legen die Datei nur an, wenn keine Sperre da ist, damit sie auf Windows den Halter nicht bremsen. Wer 100 ms wartet, setzt die Marke <lock>.wait (O_EXCL, 1 s gueltig); Neue warten davor einmal 100 ms. Pausen hoechstens rund 96 ms, zufaellig."
+outcome-why: "Ein Wartender konnte verhungern (ab 4 Dauer-Rivalen immer), und auf einem langsamen Windows brauchten 40 Schreiber laenger als die 5 s Gesamtfrist: so fiel die CI um."
+outcome-resolves: "DoD 1, 3, 4 mit Tests, DoD 2 mit dem Windows-Lauf belegt. Geprueft: zwei Schreiber zugleich, haengender Halter, tote, falsch datierte und als Symlink gelegte Marke, Sperre in der Sperre, aeltere Version."
 executed-by: opus-5-6 medium
-review-summary: "none"
-round: 4
-back-from: testing
+review-summary: "Wer auf eine Sperrdatei wartet, fragt jetzt nur noch nach, ob sie da ist, und legt sie erst an, wenn sie fehlt; so bremsen viele Wartende den Halter nicht mehr. Die 5 s bis zum Aufgeben beginnen bei jedem Halterwechsel neu, insgesamt sind es hoechstens 10 s: ein haengender Halter faellt weiter nach 5 s auf, eine lange Schlange wird abgearbeitet. Wer 100 ms gewartet hat, legt <sperre>.wait an; wer dann neu kommt, wartet zuerst einmal 100 ms, und die Pausen sind zufaellig. Damit nimmt der letzte Halter die Sperre nicht sofort wieder. Ausschliessen tut weiter nur die Sperrdatei, darum passt eine aeltere jaira dazu. Das gilt fuer alle Sperren in jaira, nicht nur fuer den Posteingang."
+round: 5
+back-from: review
 back-by: lane
-back-count: 2
-review-gaps: "nichts entfernt; core/bgrun/lock.go und core/queue sperren mit flock ueber die Lebenszeit eines Prozesses, das ist etwas anderes als lockFile und bleibt getrennt"
-test-verdict: "fail: auf Windows unter voller Last ist 584f00c36 langsamer als die alte Sperre, der Test faellt (Lauf 52072899548)"
-hunt-verdict: "fail: Hunt zu 584f00c36 abgebrochen, der Code wird ersetzt"
+back-count: 1
+review-gaps: |-
+  note: edge: fix-now: core/ticket/lock_wait_test.go:34 - Klasse: neue Tests, die auf einem langsamen Rechner zufaellig rot werden, genau das, was das Ticket abstellen soll. TestLockFileWaiterIsNotStarved "many" wertet jede Zeitueberschreitung eines der 20 Rivalen als Fehler; nachgemessen auf Linux mit 130 ms Haltezeit (so lang wie in der CI beim Ausfall): 5 Rivalen liefen in 30 s in das 10-s-Limit, bei 60 ms einer, bei 10 ms keiner. Dazu verlangt TestLockFileDeadWaiterHoldsNobodyUp "just died", dass die Marke am Ende noch keine 1 s alt ist. Loesung: "many" weglassen oder errLockTimeout eines Rivalen nicht als Fehler werten; markFresh vor lockFile pruefen statt danach
+  note: edge: core/ticket/store.go:73 - Klasse: eine Schleife wartet je Datei auf die Outbox-Sperre und haelt dabei die Meilenstein-Sperre (core/refsync/refsync.go:696 publishUnsent, core/milestone/migrate.go:132 Migrate). lockMaxWait 10 s deckt zwei innere Wartezeiten, nicht drei: danach gilt die aeussere Sperre als tot, und ein zweiter Schreiber kommt dazu. Nur gelesen, nicht nachgestellt; braucht rund 30 s Dauerandrang. Loesung: nach dem ersten Sperr-Timeout die Schleife beenden, das aendert ihr Verhalten
+  note: limit: "none starves" gilt nur bis zu einer gewissen Last: sind alle Kerne von Windows voll belegt oder halten viele Rivalen lange, endet das Warten nach 10 s mit einer Fehlermeldung, nicht mit stillem Verlust; eine aeltere jaira setzt keine Marke und kann weiter verhungern
+  note: elsewhere: core/ticket/store.go:2065 - unlock entfernt die Sperrdatei, ohne zu pruefen, ob sie noch die eigene ist; ein Halter, der ueber 30 s stand (Laptop im Schlaf), entfernt so die Sperre des naechsten. War vor diesem Ticket da, neues Ticket
+test-verdict: "pass: go test -race ./core/ticket und alle Aufrufer von LockFile, wintrap, role RC=0, vet linux+windows RC=0; DoD 1-4 im Baum geprueft; 0.7.1 und neue Version zugleich 24 von 24 Notizen; haengende Sperre exit 1 nach 5,1 s, nichts geschrieben; Windows 10 von 10 bei 3 Schleifen auf 4 Kernen, bei 4 von 4 weiter rot (Notiz); ganze Suite: noch nicht gelaufen"
+hunt-verdict: "pass: bughunt done at 42fe90b95, 1 change (Randfall, kein Blocker: drei und mehr innere Wartezeiten unter einer aeusseren Sperre), 0 pre-existing; 1 pre-existing aus dem ersten Hunt als Notiz fuer die Person"
+review-verdict: "accept: DoD 1-4 erfuellt, kein Blocker; go test -race ./core/ticket, 12 Pakete rund um die Sperre, wintrap und role gruen, vet linux+windows gruen; eine fix-now-Kante in den neuen Tests; Windows nur aus den verlinkten Laeufen, nicht selbst gefahren; ganze Suite: noch nicht gelaufen"
+review-round: 4
+review-verdict-gaps: |-
+  note: edge: fix-now: core/ticket/lock_wait_test.go:34 - Klasse: neue Tests, die auf einem langsamen Rechner zufaellig rot werden, genau das, was das Ticket abstellen soll. TestLockFileWaiterIsNotStarved "many" wertet jede Zeitueberschreitung eines der 20 Rivalen als Fehler; nachgemessen auf Linux mit 130 ms Haltezeit (so lang wie in der CI beim Ausfall): 5 Rivalen liefen in 30 s in das 10-s-Limit, bei 60 ms einer, bei 10 ms keiner. Dazu verlangt TestLockFileDeadWaiterHoldsNobodyUp "just died", dass die Marke am Ende noch keine 1 s alt ist. Loesung: "many" weglassen oder errLockTimeout eines Rivalen nicht als Fehler werten; markFresh vor lockFile pruefen statt danach
+  note: edge: core/ticket/store.go:73 - Klasse: eine Schleife wartet je Datei auf die Outbox-Sperre und haelt dabei die Meilenstein-Sperre (core/refsync/refsync.go:696 publishUnsent, core/milestone/migrate.go:132 Migrate). lockMaxWait 10 s deckt zwei innere Wartezeiten, nicht drei: danach gilt die aeussere Sperre als tot, und ein zweiter Schreiber kommt dazu. Nur gelesen, nicht nachgestellt; braucht rund 30 s Dauerandrang. Loesung: nach dem ersten Sperr-Timeout die Schleife beenden, das aendert ihr Verhalten
+  note: limit: "none starves" gilt nur bis zu einer gewissen Last: sind alle Kerne von Windows voll belegt oder halten viele Rivalen lange, endet das Warten nach 10 s mit einer Fehlermeldung, nicht mit stillem Verlust; eine aeltere jaira setzt keine Marke und kann weiter verhungern
+  note: elsewhere: core/ticket/store.go:2065 - unlock entfernt die Sperrdatei, ohne zu pruefen, ob sie noch die eigene ist; ein Halter, der ueber 30 s stand (Laptop im Schlaf), entfernt so die Sperre des naechsten. War vor diesem Ticket da, neues Ticket
+review-check: "1. mkdir -p ~/sperre-probe/repo ~/sperre-probe/home && cd ~/projects/.worktrees/jaira-5ng4km && go build -o ~/sperre-probe/jaira ./cmd/jaira && cd ~/sperre-probe/repo && export J=~/sperre-probe/jaira && export HOME=~/sperre-probe/home && git init -q && git config user.name T && $J init && $J create Probe && ID=$(basename .jaira/tickets/*.md | cut -c1-26)  -> am Ende steht \"In backlog.\"; dieses Terminal nur fuer die Probe nehmen  2. for i in $(seq 40); do $J note $ID \"n$i\" & done; wait  -> 40 Schreiber zugleich, nach ein bis zwei Sekunden fertig, kein \"timed out\"  3. $J show $ID | grep -cE \"n[0-9]+$\"  -> 40, keine Notiz fehlt  4. touch ~/.jaira/state/repo-*/locks && L=$(echo ~/.jaira/state/repo-*/locks)/$ID.lock && touch $L && time $J note $ID haengt  -> nach rund 5 s \"timed out waiting for lock\"  5. rm $L && $J note $ID wieder  -> \"Noted on ...\" sofort  6. Terminal schliessen und ~/sperre-probe loeschen  -> nichts bleibt uebrig"
 ---
 
 # Der Test TestMarkReadBesideARecordLosesNothing faellt auf langsamen Windows-Rechnern in das Zeitlimit der Sperre
@@ -47,8 +60,9 @@ hunt-verdict: "fail: Hunt zu 584f00c36 abgebrochen, der Code wird ersetzt"
 ## Definition of Done
 
 - [x] Geklaert und am Ticket belegt, ob ein Wartender verhungern kann; wenn ja, behoben mit Test
-  proof: Messung in der Notiz 06:41; core/ticket/store.go:2029 lockFile; TestLockFileWaiterIsNotStarved, TestLockFileWaitsOnWhileTheLockChangesHands (beide rot auf dem alten Code)
-- [ ] Der Test ist auf Windows unter Last zehnmal hintereinander gruen
+  proof: Messung in der Notiz 06:41; core/ticket/store.go:2037 lockFile; TestLockFileWaiterIsNotStarved, TestLockFileWaitsOnWhileTheLockChangesHands (beide rot auf dem alten Code)
+- [x] Der Test ist auf Windows unter Last zehnmal hintereinander gruen
+  proof: https://github.com/sashasoft90/jaira/actions/runs/52075960664 (42fe90b95, 3 Dauerschleifen auf 4 Kernen): neu 10 von 10 gruen, 0,5-1,3 s; alte Sperre daneben auch 10 von 10, aber 2,8-5,1 s, am 5-s-Limit
 - [x] Alte und neue jaira-Version schliessen sich ueber dieselbe Sperrdatei weiter gegenseitig aus
   proof: TestLockFileAndAnOlderJairaExcludeEachOther
 - [x] Ein gestorbener Wartender haelt niemanden laenger als einen Bruchteil einer Sekunde auf; ein haengender Halter wird weiter nach 5 s gemeldet
@@ -97,3 +111,16 @@ hunt-verdict: "fail: Hunt zu 584f00c36 abgebrochen, der Code wird ersetzt"
 - **2026-12-27 07:30 · Sascha** — Gemessen auf Windows (https://github.com/sashasoft90/jaira/actions/runs/52074633930), 40 Schreiber: ohne Last haelt einer 9 ms, alles in 0,5-0,9 s fertig, kein Fehler von Remove. Mit einer Dauerschleife je Kern dauert ein Create rund 4 s (auch das vergebliche mit O_EXCL), ein Stat nur 15 ms, ein Halter 12 s. Jeder Wartende fragt mit einem Create und bremst so den Halter; die Marke legt je Wechsel bis zu 39 weitere Creates dazu. Weg: mit Stat fragen, Create nur wenn die Sperre weg ist; Marke haelt laenger und wird nur von dem entfernt, der sie gesetzt hat. Bei so voller CPU schafft es auch die alte Sperre nicht: die Last im ersten Lauf war haerter als die CI (dort 130 ms je Halter).
 - **2026-12-27 07:34 · Sascha** — testing: class: Wartende bremsen den Halter; example: Windows, 40 Schreiber, je Kern eine Dauerschleife; fix: mit Stat fragen, Create nur ohne Sperrdatei, Marke lebt 1 s. Gemessen (https://github.com/sashasoft90/jaira/actions/runs/52075365378): volle Last - alte Sperre 4 von 40 in 42 s, 584f00c36 5 von 40, mit Stat und 64 ms Abstand 40 von 40 in 28 s. 3 Schleifen auf 4 Kernen, das trifft die CI (alte Sperre 4,3 s fuer 40) - neu 0,56 s. Der zweite Hunt wurde angehalten, weil er den ersetzten Code las.
 - **2026-12-27 07:35 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 07:38 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 07:39 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 07:39 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 07:39 · Sascha** — waiting: bug hunt over 42fe90b95 (subagent) since 07:39
+- **2026-12-27 07:44 · Sascha** — Grenze, gemessen (https://github.com/sashasoft90/jaira/actions/runs/52076206251): sind alle 4 Kerne von Windows voll belegt, faellt der Test weiter, neu 0 von 5 und alt 0 von 5 gruen. Ein Create dauert dort Sekunden, 40 Schreiber passen in keine 10 s. Die Wartenden bekommen dann eine Fehlermeldung, kein stiller Verlust. DoD 2 ist mit 3 Dauerschleifen auf 4 Kernen belegt; dort braucht die alte Sperre 2,8-5,1 s, so viel wie beim Ausfall in PR 360 (5,3 s), und wurde selbst nicht rot. Der Wegwerf-Zweig tmp/5ng4km-windows ist geloescht.
+- **2026-12-27 07:51 · Sascha** — bughunt: change: core/ticket/store.go:73 - edge, no blocker; class: a loop that waits for the outbox lock once per file while it holds one outer lock; lockMaxWait 10 s covers two inner waits, as in Mutate, not three or more. Places: refsync.go publishUnsent and core/milestone/migrate.go Migrate, both under the milestone lock and both going on after a failed queueing. example: three unsent milestone files, each waiting close to 10 s: the milestone lock is 30 s old, breakStale gives it to a second writer, and one milestone edit can overwrite the other. Unclear mark: the loops are older, and with the old 5 s it took six such files instead of three. Needs an outbox lock that stays busy and keeps changing hands for 30 s; confirmed: read, not reproduced
+- **2026-12-27 07:51 · Sascha** — hunt report: 1 finding, change, an edge and no blocker, as a note on 5NG4KM | read as a diff since b0b389f6f: store.go lock code, lock_wait_test.go, release note; besides them every caller that holds an outer lock; no module read whole this round | ran: lock tests -race -count=5 green; stress with 2 to 100 endless rivals: never two holders; with 0 and 20 ms hold no timeout up to 40 rivals; timeouts at 10 s with 100 rivals at 20 ms (2) and from 40 rivals at 150 ms (12), so 'none starves' holds only below that load, reported as an error and not silent | not checked: Windows (no machine here), the edge in a real run. The hunter had seen the ticket story: jaira show ran before the role rules were read
+- **2026-12-27 07:51 · Sascha** — bughunt: done at 42fe90b95 - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/5NG4KM.md core/ticket/lock_wait_test.go core/ticket/store.go
+- **2026-12-27 07:51 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 07:51 · Sascha** — waiting: review (fresh agent in its own tab) since 07:51
+- **2026-12-27 08:11 · Sascha** — review: done at 42fe90b95
+- **2026-12-27 08:11 · Sascha** — review: fix-now: core/ticket/lock_wait_test.go - die neuen Tests koennen auf einem langsamen Rechner zufaellig rot werden: "many" (20 Rivalen) wertet das 10-s-Limit eines Rivalen als Fehler (gemessen: bei 130 ms Haltezeit 5 in 30 s, bei 60 ms einer), "just died" verlangt eine Marke juenger als 1 s nach dem Lauf. Weg: "many" weglassen oder errLockTimeout eines Rivalen nicht werten; markFresh vor lockFile pruefen
+- **2026-12-27 08:11 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
