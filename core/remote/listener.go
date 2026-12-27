@@ -257,8 +257,6 @@ func (l *Listener) accept(got []Got) error {
 	if !slices.ContainsFunc(l.st.Jobs, func(j job) bool { return !j.Taken }) {
 		return nil
 	}
-	// By the time of sending: they were read computer by computer.
-	slices.SortStableFunc(l.st.Jobs, func(a, b job) int { return a.At.Compare(b.At) })
 	if err := l.save(); err != nil {
 		return err
 	}
@@ -297,17 +295,19 @@ func (l *Listener) look() error {
 	return nil
 }
 
-// withdraw takes the starts that a stop finds before it out of the queue, and says
-// whether there were any. A start behind it was sent after it.
+// withdraw takes the starts of the ticket out of the queue, and says whether there were
+// any. Only one that the same computer sent after the stop stays. Which of two
+// computers was first nobody can tell, as their clocks differ: then nothing starts.
 func (l *Listener) withdraw(stop job) (had bool) {
-	for _, o := range slices.Clone(l.st.Jobs[:l.job(stop.ID)]) {
-		if o.Cmd.Op != Start || o.Cmd.Ticket != stop.Cmd.Ticket {
+	at := l.job(stop.ID)
+	for i, o := range slices.Clone(l.st.Jobs) {
+		if o.Cmd.Op != Start || o.Cmd.Ticket != stop.Cmd.Ticket || i > at && o.From == stop.From {
 			continue
 		}
 		had = true
 		l.drop(o.ID)
 		if o.From != stop.From {
-			l.reply(o, Stopped, "taken out of the queue from another computer")
+			l.reply(o, Stopped, "taken out of the queue from another computer. Send it again if it is still wanted")
 		}
 	}
 	return had
@@ -354,7 +354,9 @@ func (l *Listener) work(ctx context.Context) error {
 		if err := l.look(); err != nil { // the one before may have taken minutes
 			return err
 		}
-		if j.Cmd.Op == Start && slices.ContainsFunc(l.st.Jobs[i:], func(o job) bool { return o.Cmd.Op == Stop && o.Cmd.Ticket == j.Cmd.Ticket }) {
+		if j.Cmd.Op == Start && slices.ContainsFunc(l.st.Jobs[i:], func(o job) bool {
+			return o.Cmd.Op == Stop && o.Cmd.Ticket == j.Cmd.Ticket && l.refusal(o) == ""
+		}) {
 			continue // that stop takes it out
 		}
 		if why := l.refusal(j); why != "" {

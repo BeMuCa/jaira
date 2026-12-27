@@ -1089,36 +1089,70 @@ func TestAStopWithoutPermissionLeavesTheStartAlone(t *testing.T) {
 			r.now = r.now.Add(late)
 			r.host.full = false
 			r.tick()
-			r.tick()
 			r.told(Started)
 			r.ran("start " + one)
 		})
 	}
 }
 
-// Two computers' commands count in the order in which they were sent, whatever their
-// keys are called.
-func TestTwoComputersInTheOrderOfSending(t *testing.T) {
-	for _, swap := range []bool{false, true} {
-		t.Run(fmt.Sprint(swap), func(t *testing.T) {
-			r := newRig(t)
-			first, then := r.laptop, r.second(true)
-			if swap {
-				first, then = then, first
+// What two computers sent may be read in any order and dated by clocks that differ. A
+// stop among it wins, whatever their keys are called.
+func TestAStopFromOneComputerAndAStartFromAnother(t *testing.T) {
+	for _, clock := range []time.Duration{-5 * time.Minute, 0, 5 * time.Minute} {
+		for _, stopFirst := range []bool{false, true} {
+			for _, swap := range []bool{false, true} {
+				t.Run(fmt.Sprint(clock, stopFirst, swap), func(t *testing.T) {
+					r := newRig(t)
+					starts, stops := r.laptop, r.second(true)
+					if swap {
+						starts, stops = stops, starts
+					}
+					right := r.now
+					send := func(stop bool) {
+						if stop {
+							r.now = right.Add(clock)
+							r.send(stops, Command{Op: Stop, Ticket: one})
+						} else {
+							r.now = right
+							r.send(starts, start(one))
+						}
+					}
+					send(stopFirst)
+					send(!stopFirst)
+					r.now = right
+					r.host.fail = ErrNoWorker
+					r.tick()
+					r.host.fail = nil
+					r.tick()
+					r.ran("stop " + one)
+				})
 			}
-			r.send(first, start(one))
-			r.now = r.now.Add(5 * time.Minute)
-			r.send(then, Command{Op: Stop, Ticket: one})
-			r.host.fail = ErrNoWorker
-			r.tick()
-			r.ran("stop " + one)
+		}
+	}
+}
 
-			r.host.fail = nil
-			r.send(first, Command{Op: Stop, Ticket: two})
-			r.now = r.now.Add(5 * time.Minute)
-			r.send(then, start(two))
+// The start waits and its sender knows; the stop comes later from a computer whose clock
+// is behind, or from the same one after its clock was set back.
+func TestAStopWithAnEarlierTimeThanTheStart(t *testing.T) {
+	for _, same := range []bool{false, true} {
+		t.Run(fmt.Sprint(same), func(t *testing.T) {
+			r := newRig(t)
+			from := r.laptop
+			if !same {
+				from = r.second(true)
+			}
+			r.host.full = true
+			r.send(r.laptop, start(one))
 			r.tick()
-			r.ran("stop "+one, "stop "+two, "start "+two)
+			r.told(Waiting)
+			r.now = r.now.Add(-5 * time.Minute)
+			r.send(from, Command{Op: Stop, Ticket: one})
+			r.host.full, r.host.fail = false, ErrNoWorker
+			r.tick()
+			r.host.fail = nil
+			r.tick()
+			r.told(Stopped)
+			r.ran("stop " + one)
 		})
 	}
 }
