@@ -4,6 +4,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -113,6 +115,88 @@ func TestHuntCoverage(t *testing.T) {
 			}
 		})
 	}
+	t.Run("jaira's own block", func(t *testing.T) {
+		const (
+			start = "<!-- jaira:start -->"
+			end   = "<!-- jaira:end -->"
+			local = "<!-- jaira:local -->"
+			old   = "# Mine\n\n" + start + "\nold note\n\n" + local + "\n\nour rule\n" + end + "\n\nafter\n"
+		)
+		renewed := strings.Replace(old, "old note", "new note\nmore", 1)
+		crlf := func(s string) string { return strings.ReplaceAll(s, "\n", "\r\n") }
+		for _, tc := range []struct {
+			name, file, before, now string
+			autocrlf                string
+			config                  string // a diff.* setting switched on
+			link                    string // the file AGENTS.md leads to
+			want                    HuntState
+		}{
+			{name: "AGENTS.md, block only", file: "AGENTS.md", before: old, now: renewed, want: HuntCovers},
+			{name: "CLAUDE.md, block only", file: "CLAUDE.md", before: old, now: renewed, want: HuntCovers},
+			{name: "autocrlf=true, CRLF on disk", file: "CLAUDE.md", before: old, now: crlf(renewed), autocrlf: "true", want: HuntCovers},
+			{name: "autocrlf=true, LF on disk", file: "CLAUDE.md", before: old, now: renewed, autocrlf: "true", want: HuntCovers},
+			{name: "autocrlf=input, CRLF on disk", file: "CLAUDE.md", before: old, now: crlf(renewed), autocrlf: "input", want: HuntCovers},
+			{name: "autocrlf=true, mixed on disk", file: "CLAUDE.md", before: old, now: strings.Replace(crlf(renewed), "our rule\r\n", "our rule\n", 1), autocrlf: "true", want: HuntCovers},
+			{name: "autocrlf=true, outside too", file: "CLAUDE.md", before: old, now: crlf(renewed + "more\n"), autocrlf: "true", want: HuntUnknown},
+			{name: "line endings outside changed, git counts them", file: "CLAUDE.md", before: old, now: crlf(renewed), autocrlf: "false", want: HuntUnknown},
+			{name: "CRLF committed, block only", file: "CLAUDE.md", before: crlf(old), now: crlf(renewed), autocrlf: "false", want: HuntCovers},
+			{name: "CRLF committed, autocrlf=true since, block only", file: "CLAUDE.md", before: crlf(old), now: crlf(renewed), autocrlf: "true", want: HuntCovers},
+			{name: "CRLF committed, autocrlf=true since, outside too", file: "CLAUDE.md", before: crlf(old), now: crlf(renewed + "more\n"), autocrlf: "true", want: HuntUnknown},
+			{name: "no newline at the end, block only", file: "CLAUDE.md", before: strings.TrimSuffix(old, "\n"), now: strings.TrimSuffix(renewed, "\n"), want: HuntCovers},
+			{name: "the last newline taken out too", file: "CLAUDE.md", before: old, now: strings.TrimSuffix(renewed, "\n"), want: HuntUnknown},
+			{name: "diff.suppressBlankEmpty, block only", file: "CLAUDE.md", before: old, now: renewed, config: "diff.suppressBlankEmpty", want: HuntCovers},
+			{name: "diff.suppressBlankEmpty, an empty line moved outside", file: "CLAUDE.md", before: old, now: "\n" + strings.Replace(renewed, "# Mine\n\n", "# Mine\n", 1), config: "diff.suppressBlankEmpty", want: HuntUnknown},
+			{name: "diff.relative, block only", file: "CLAUDE.md", before: old, now: renewed, config: "diff.relative", want: HuntCovers},
+			{name: "diff.relative, outside too", file: "CLAUDE.md", before: old, now: renewed + "more\n", config: "diff.relative", want: HuntUnknown},
+			{name: "a symlinked AGENTS.md, block only", file: "docs/agents.md", link: "docs/agents.md", before: old, now: renewed, want: HuntCovers},
+			{name: "a symlinked AGENTS.md, outside too", file: "docs/agents.md", link: "docs/agents.md", before: old, now: renewed + "more\n", want: HuntUnknown},
+			{name: "before the block too", file: "AGENTS.md", before: old, now: strings.Replace(renewed, "# Mine", "# Ours", 1), want: HuntUnknown},
+			{name: "after the block too", file: "CLAUDE.md", before: old, now: renewed + "more\n", want: HuntUnknown},
+			{name: "outside only", file: "CLAUDE.md", before: old, now: old + "more\n", want: HuntUnknown},
+			{name: "the project's own area in the block", file: "CLAUDE.md", before: old, now: strings.Replace(renewed, "our rule", "another rule", 1), want: HuntUnknown},
+			{name: "the block taken out", file: "CLAUDE.md", before: old, now: "# Mine\n\n\n\nafter\n", want: HuntUnknown},
+			{name: "the block added", file: "CLAUDE.md", before: "# Mine\n", now: "# Mine\n\n" + start + "\nnote\n" + end + "\n", want: HuntUnknown},
+			{name: "the file deleted", file: "CLAUDE.md", before: old, want: HuntUnknown},
+			{name: "a file that is not jaira's", file: "README.md", before: old, now: renewed, want: HuntUnknown},
+			{name: "another directory's CLAUDE.md", file: "docs/CLAUDE.md", before: old, now: renewed, want: HuntUnknown},
+		} {
+			for _, board := range []string{"", "sub"} {
+				t.Run(tc.name+", board in "+strconv.Quote(board), func(t *testing.T) {
+					dir, _ := fixtureRepo(t)
+					// Commits before as it is written here: under the
+					// core.autocrlf=true Git for Windows installs with, a CRLF
+					// file would be committed with LF.
+					git(t, dir, "config", "core.autocrlf", "false")
+					hunt := fixtureCommit(t, dir, map[string]string{filepath.Join(board, tc.file): tc.before}, "feat(DF0YD6): start", at)
+					repo := &Repo{Dir: filepath.Join(dir, board)}
+					if tc.link != "" {
+						if err := os.Symlink(tc.link, filepath.Join(repo.Dir, "AGENTS.md")); err != nil {
+							t.Skip(err)
+						}
+						git(t, dir, "add", "-A")
+						git(t, dir, "commit", "-q", "-m", "link")
+					}
+					if tc.config != "" {
+						git(t, dir, "config", tc.config, "true")
+					}
+					if tc.autocrlf != "" {
+						git(t, dir, "config", "core.autocrlf", tc.autocrlf)
+					}
+					if tc.now == "" {
+						if err := os.Remove(filepath.Join(repo.Dir, tc.file)); err != nil {
+							t.Fatal(err)
+						}
+					} else {
+						write(t, repo.Dir, tc.file, tc.now)
+					}
+					got, err := repo.HuntCoverage(hunt, id, nil)
+					if err != nil || got != tc.want {
+						t.Errorf("HuntCoverage = %v, %v; want %v", got, err, tc.want)
+					}
+				})
+			}
+		}
+	})
 	t.Run("no repository at all", func(t *testing.T) {
 		repo := &Repo{Dir: t.TempDir()}
 		if got, err := repo.HuntCoverage("deadbeef", id, []string{"a.go"}); err == nil || got != HuntUnknown {
