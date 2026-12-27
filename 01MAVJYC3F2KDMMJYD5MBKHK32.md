@@ -18,18 +18,16 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-27T23:38:25Z
+updated-at: 2026-12-27T23:43:48Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
 outcome-what: "The composer and its status stand in the conversation's column behind a dividing line; own messages right, the other's left, times at the far right"
 outcome-why: "The line one types in started under the people list, so it did not show who one writes to"
 outcome-resolves: each item has its test; the look is left for the person
-review-summary: "In the chat a line divides the people from the conversation over the whole height. The line you type in and the word about the last send stand under the conversation and are as wide as it. Your own messages stand at the right, the other person's at the left, and the time is at the far right: the time alone today, else with the date. A window too narrow for the times leaves them out. The last commit lets you read a message taller than the window: arrow up goes through it page by page and then to the message before."
+review-summary: "In the chat a line divides the people from the conversation over the whole height. The line you type in and the word about the last send stand under the conversation and are as wide as it. Your own messages stand at the right, the other person's at the left, and the time is at the far right: the time alone today, else with the date. A window too narrow for the times leaves them out. A message taller than the window is read page by page with the arrow keys; esc back to the people shows the end of the newest message again. This was a delta review from 413c724e3 to f5212aab5: the edge of the last review is closed."
 executed-by: opus-5-6
-review-gaps: |-
-  note: edge: fix-now: after scrolling up in a tall message, esc back to the people keeps the scroll position; the newest message then shows from its middle or start, not its end, also one that arrives later (keyComms esc and renderChat, internal/tui/inbox.go:410 and 1356; ran). Fix: set chatUp to 0 on that esc, with a test
-  note: limit: in a tall message only the way up is marked; no line says that more follows below
+review-gaps: "note: limit: in a tall message only the way up is marked; no line says that more follows below, but a new message from this person is counted beside the name"
 blocked-reason: "review: small edges to fix now"
 round: 3
 back-from: review
@@ -37,12 +35,10 @@ back-by: lane
 back-count: 1
 test-verdict: "pass: go test ./internal/tui whole package after the last fix. whole suite: not run"
 hunt-verdict: "pass: stop-after-fix, no hunt in this round"
-review-verdict: "accept: position, dividing line, sides and times hold in the tests and on the demo board at 150 and 60 columns; no blocker, one small edge to fix now"
-review-round: 2
-review-check: "1. run ~/jaira-demo/demo-cn3.sh, wait for the line 'enter opens the board', press enter  2. press i, then C, then arrow down to grace: a line runs from top to bottom between the people and the chat  3. look at the chat: your messages are at the right, those of grace at the left, the times at the far right; older ones have a date  4. press enter twice and type a long sentence: it stands under the chat, right of the line, and its end stays in view  5. make the window about 60 columns wide: nothing runs out of the box  6. press esc twice, then q until the board is closed, and delete the temp folder the script named"
-review-verdict-gaps: |-
-  note: edge: fix-now: after scrolling up in a tall message, esc back to the people keeps the scroll position; the newest message then shows from its middle or start, not its end, also one that arrives later (keyComms esc and renderChat, internal/tui/inbox.go:410 and 1356; ran). Fix: set chatUp to 0 on that esc, with a test
-  note: limit: in a tall message only the way up is marked; no line says that more follows below
+review-verdict: "accept: the edge of the last review is closed, with a test that fails without the fix; no defect of this ticket found in the delta. The whole suite and the look by a person are open"
+review-round: 3
+review-check: "1. run: cd ~/code/X_General/jaira-CN3SY9 && PATH=$HOME/.local/go/bin:$PATH go build -o ~/jaira-demo/jaira-cn3 ./cmd/jaira && ~/jaira-demo/demo-cn3.sh - wait for the line 'enter opens the board', press enter  2. press i, then C, then arrow down to grace: a line runs from top to bottom between the people and the chat  3. look at the chat: your messages are at the right, those of grace at the left, the times at the far right; older ones have a date  4. press enter twice and type a long sentence: it stands under the chat, right of the line, and its end stays in view  5. make the window about 60 columns wide: nothing runs out of the box  6. press esc until the board shows, q to close it, then delete the temp folder the script named"
+review-verdict-gaps: "note: limit: in a tall message only the way up is marked; no line says that more follows below, but a new message from this person is counted beside the name"
 stop-after-fix: "true"
 ---
 
