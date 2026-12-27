@@ -3,6 +3,7 @@ package edit
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -64,26 +65,7 @@ func Logbook(s *ticket.Store, id, folder string) (*LogbookResult, error) {
 	if err := s.LeftBehind(t); err != nil {
 		return nil, err
 	}
-	fileable := func(t *ticket.Ticket) error {
-		lanes, err := BoardLanes(s, t.Board)
-		if err != nil {
-			return err
-		}
-		term := lanes.Terminal()
-		if term == nil {
-			return refuse(Invalid, "not_terminal",
-				"no terminal lane is installed, so there is nowhere for %s to be logged from", ticket.Handle(t.ID))
-		}
-		if t.Status != term.ID {
-			return refuse(Invalid, "not_terminal",
-				"%s is in %q, not the terminal lane %q — move it there first with 'jaira move %s --to %s'",
-				ticket.Handle(t.ID), t.Status, term.ID, ticket.Handle(t.ID), term.ID)
-		}
-		if owes := t.AfterDoneRefusal(); owes != nil {
-			return refuse(Invalid, "after_done_open", "%v", owes)
-		}
-		return nil
-	}
+	fileable := fileableIn(s)
 	// Before the stamp, which writes the ticket: a refused ticket stays on the
 	// board unchanged. Asked again under the lock the file moves under.
 	if err := fileable(t); err != nil {
@@ -528,4 +510,145 @@ func MembersAll(s *ticket.Store, rec milestone.Recorder, id string, add, remove 
 		}
 		return nil
 	})
+}
+
+// fileableIn says what may go into the logbook: a ticket of the terminal lane
+// that owes no after-done step.
+func fileableIn(s *ticket.Store) func(*ticket.Ticket) error {
+	return func(t *ticket.Ticket) error {
+		lanes, err := BoardLanes(s, t.Board)
+		if err != nil {
+			return err
+		}
+		term := lanes.Terminal()
+		if term == nil {
+			return refuse(Invalid, "not_terminal",
+				"no terminal lane is installed, so there is nowhere for %s to be logged from", ticket.Handle(t.ID))
+		}
+		if t.Status != term.ID {
+			return refuse(Invalid, "not_terminal",
+				"%s is in %q, not the terminal lane %q — move it there first with 'jaira move %s --to %s'",
+				ticket.Handle(t.ID), t.Status, term.ID, ticket.Handle(t.ID), term.ID)
+		}
+		if owes := t.AfterDoneRefusal(); owes != nil {
+			return refuse(Invalid, "after_done_open", "%v", owes)
+		}
+		return nil
+	}
+}
+
+// The three ways off the board for the web page, which also offers them for a
+// ticket that has no current file here: no file, or one older than its ref. A
+// current file goes the way of Archive, Logbook and Delete. check says whether
+// the ticket is the one the person was shown; it is asked of the ticket that is
+// written or deleted.
+
+// FiledRef is a ticket filed from its ref. Old is the old file that left
+// tickets/ for it.
+type FiledRef struct {
+	Ticket *ticket.Ticket
+	Old    refsync.OldFile
+}
+
+// ArchiveAnywhere is Archive wherever the ticket is written. derive finds its
+// commits.
+func ArchiveAnywhere(s *ticket.Store, y *refsync.Syncer, id string, derive func(*ticket.Ticket) []string, check func(*ticket.Ticket) error) (*FiledRef, error) {
+	cur, current, err := hasCurrentFile(s, id)
+	if err != nil {
+		return nil, err
+	}
+	if current {
+		// shortcut: a file is checked before the write, not inside it, so a
+		// command run in the milliseconds between still wins; give
+		// Store.Archive a check if that bites.
+		if err := check(cur); err != nil {
+			return nil, err
+		}
+		_, _, err := Archive(s, cur.ID)
+		return &FiledRef{}, err
+	}
+	return fileRef(s, y, cur.ID, "archived", s.ArchiveDir(), derive, check)
+}
+
+// LogbookAnywhere is Logbook wherever the ticket is written.
+func LogbookAnywhere(s *ticket.Store, y *refsync.Syncer, id, folder string, derive func(*ticket.Ticket) []string, check func(*ticket.Ticket) error) (*FiledRef, error) {
+	cur, current, err := hasCurrentFile(s, id)
+	if err != nil {
+		return nil, err
+	}
+	if current {
+		// shortcut: as in ArchiveAnywhere.
+		if err := check(cur); err != nil {
+			return nil, err
+		}
+		_, err := Logbook(s, cur.ID, folder)
+		return &FiledRef{}, err
+	}
+	fileable := fileableIn(s)
+	return fileRef(s, y, cur.ID, "filed away", filepath.Join(s.LogbookDir(), filepath.Base(folder)), derive, func(t *ticket.Ticket) error {
+		if err := check(t); err != nil {
+			return err
+		}
+		return fileable(t)
+	})
+}
+
+// fileRef files a ticket with no current file: its commits go onto the ref,
+// then the bytes the ref took go into dir.
+func fileRef(s *ticket.Store, y *refsync.Syncer, id, doing, dir string, derive func(*ticket.Ticket) []string, check func(*ticket.Ticket) error) (*FiledRef, error) {
+	h := ticket.Handle(id)
+	t, _, err := Write(s, y, id, "", doing, "press again", func(t *ticket.Ticket) error {
+		if err := check(t); err != nil {
+			return err
+		}
+		// Asked before the write: refused after it, the ticket would stand on
+		// the ref with a change and no filed copy.
+		if path, ok := s.FiledAwayIDs()[t.ID]; ok {
+			return refuse(Invalid, "filed_away", "%s is already filed away (%s); nothing was written", h, filepath.Base(path))
+		}
+		if _, err := os.Lstat(filepath.Join(dir, ticket.Filename(t.ID, t.Title))); err == nil {
+			return refuse(Invalid, "filed_away", "%s already exists; nothing was written", ticket.Filename(t.ID, t.Title))
+		}
+		return t.Doc().SetList(ticket.FieldCommits, ticket.MergeCommits(derive(t), t.Commits))
+	})
+	if err != nil {
+		return nil, err
+	}
+	_, old, err := y.FileCopy(t, dir)
+	if err != nil {
+		return nil, refuse(Failed, "not_filed", "%s is not %s: %v\n  it stays on the board; only its list of commits on the ref is newer", h, doing, err)
+	}
+	return &FiledRef{Ticket: t, Old: old}, nil
+}
+
+// DeleteAnywhere is Delete, without force, wherever the ticket is written:
+// confirm is the handle typed back.
+func DeleteAnywhere(s *ticket.Store, y *refsync.Syncer, id, confirm string, check func(*ticket.Ticket) error) (*refsync.Removed, error) {
+	cur, current, err := hasCurrentFile(s, id)
+	if err != nil {
+		return nil, err
+	}
+	if current {
+		_, _, err := Delete(s, cur.ID, false, func(*ticket.Ticket) string { return confirm }, check)
+		return &refsync.Removed{}, err
+	}
+	res, err := y.Remove(cur.ID, func(t *ticket.Ticket) error {
+		if t.Rejected.Kind != "" {
+			return alreadyRejected(t)
+		}
+		// Asked after the fetch, which may have brought a ticket that points
+		// here.
+		refs, err := Referencing(s, t.ID)
+		if err != nil {
+			return err
+		}
+		if len(refs) > 0 {
+			return refuse(Invalid, "referenced", "%s is still referenced by %s; delete or repair those first", ticket.Handle(t.ID), strings.Join(refs, ", "))
+		}
+		if err := confirmHandle(t, confirm); err != nil {
+			return err
+		}
+		return check(t)
+	})
+	return res, refWriteErr(ticket.Handle(cur.ID), "deleted", "press again", err)
 }

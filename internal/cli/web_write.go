@@ -12,6 +12,7 @@ import (
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/move"
+	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
@@ -366,10 +367,51 @@ func (w *webSource) Reject(id string, r web.Reject) error {
 	return w.saved(webErr(pageErr(t, err)))
 }
 
-func (w *webSource) Archive(id string) error {
+// filing judges the ticket an Archive, File away or Delete takes: it has to be
+// the one the person was shown. Path is "" only on a ticket read off its ref,
+// where a version has to be named.
+func (w *webSource) filing(f web.Filing) func(*ticket.Ticket) error {
+	return func(t *ticket.Ticket) error {
+		if err := move.CheckFrom(t, f.From); err != nil {
+			return err
+		}
+		if t.Path == "" {
+			if f.Version == "" {
+				return unread(t)
+			}
+		} else if err := w.unseen(t); err != nil {
+			return err
+		}
+		return edit.CheckVersion(t, f.Version)
+	}
+}
+
+// leftOld says where the copy of an old file is that held more than its ref
+// ever did.
+func (w *webSource) leftOld(id string, old refsync.OldFile) {
+	if old.Unsent {
+		w.late.warn(id, fmt.Sprintf("%s: its file here held changes the ticket on the remote never had; a copy is in %s.", ticket.Handle(id), old.Kept))
+	}
+}
+
+func (w *webSource) Archive(id string, f web.Filing) error {
 	defer w.begin()()
-	_, _, err := edit.Archive(w.s, id)
-	return w.saved(webErr(err))
+	res, err := edit.ArchiveAnywhere(w.s, w.y, id, w.inOwnTree(gate.Env{}, nil).DeriveCommits, w.filing(f))
+	return w.filed(id, res, err)
+}
+
+// filed is what an Archive or File away answers.
+func (w *webSource) filed(id string, res *edit.FiledRef, err error) error {
+	if err != nil {
+		if t, lerr := w.s.Load(id); lerr == nil {
+			err = pageErr(t, err)
+		}
+		return w.saved(webErr(err))
+	}
+	if res.Ticket != nil {
+		w.leftOld(res.Ticket.ID, res.Old)
+	}
+	return w.saved(nil)
 }
 
 func (w *webSource) Restore(id string) error {
@@ -378,15 +420,22 @@ func (w *webSource) Restore(id string) error {
 	return webErr(err)
 }
 
-func (w *webSource) Logbook(id string) error {
+func (w *webSource) Logbook(id string, f web.Filing) error {
 	defer w.begin()()
-	_, err := edit.Logbook(w.s, id, coreidentity.LogbookFolder(w.s.Actor, time.Now()))
-	return w.saved(webErr(err))
+	res, err := edit.LogbookAnywhere(w.s, w.y, id, coreidentity.LogbookFolder(w.s.Actor, time.Now()), w.inOwnTree(gate.Env{}, nil).DeriveCommits, w.filing(f))
+	return w.filed(id, res, err)
 }
 
-func (w *webSource) Delete(id, confirm, from string) error {
+func (w *webSource) Delete(id, confirm string, f web.Filing) error {
 	defer w.begin()()
-	_, _, err := edit.Delete(w.s, id, false, func(*ticket.Ticket) string { return confirm },
-		func(t *ticket.Ticket) error { return move.CheckFrom(t, from) })
+	// Loaded first: after the delete there is nothing left to word it from.
+	t, lerr := w.s.Load(id)
+	res, err := edit.DeleteAnywhere(w.s, w.y, id, confirm, w.filing(f))
+	if res != nil && res.Ticket != nil {
+		w.leftOld(res.Ticket.ID, res.Old)
+	}
+	if err != nil && lerr == nil {
+		err = pageErr(t, err)
+	}
 	return w.saved(webErr(err))
 }

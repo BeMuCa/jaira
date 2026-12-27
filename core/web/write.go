@@ -320,9 +320,9 @@ type Writer interface {
 	Claim(id string) (*Noted, error)
 	Release(id string) (*Noted, error)
 	Reject(id string, r Reject) error
-	Archive(id string) error
+	Archive(id string, f Filing) error
 	Restore(id string) error
-	Logbook(id string) error
+	Logbook(id string, f Filing) error
 	// Move is 'jaira move' as a person makes it: the gates judge it, a refusal
 	// is a *MoveRefusal, and a ticket already in the lane is left alone. The
 	// notes are what the landed move reports besides moved.
@@ -334,8 +334,17 @@ type Writer interface {
 	// in.Version are not read. A key that names none of ids is ErrInvalid and
 	// nothing moves.
 	MoveMany(ids []string, in MoveInput, from, shown, version map[string]string) ([]MoveResult, error)
-	// Delete removes the file for good; confirm must be the ticket's handle.
-	Delete(id, confirm, from string) error
+	// Delete removes the ticket for good: its file, or for one with no current
+	// file here its ref. confirm must be the ticket's handle.
+	Delete(id, confirm string, f Filing) error
+}
+
+// Filing names what the person was shown when pressing Archive, File away or
+// Delete: the version, which a ticket without a current file here needs, and
+// the lane.
+type Filing struct {
+	Version string `json:"version"`
+	From    string `json:"from"`
 }
 
 // maxWrite bounds a request body: a ticket body is prose, and a megabyte is
@@ -473,25 +482,33 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 		}
 		return id, hd.Writer.Reject(id, b)
 	}))
-	mux.HandleFunc("POST "+t+"/{id}/archive", h.writes(func(hd *Handle, _ http.ResponseWriter, _ *http.Request, id string) (string, error) {
-		return id, hd.Writer.Archive(id)
+	mux.HandleFunc("POST "+t+"/{id}/archive", h.writes(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error) {
+		var f Filing
+		if err := decode(w, r, &f); err != nil && !errors.Is(err, io.EOF) {
+			return "", err
+		}
+		return id, hd.Writer.Archive(id, f)
 	}))
 	mux.HandleFunc("POST "+t+"/{id}/restore", h.writes(func(hd *Handle, _ http.ResponseWriter, _ *http.Request, id string) (string, error) {
 		return id, hd.Writer.Restore(id)
 	}))
-	mux.HandleFunc("POST "+t+"/{id}/logbook", h.writes(func(hd *Handle, _ http.ResponseWriter, _ *http.Request, id string) (string, error) {
-		return id, hd.Writer.Logbook(id)
+	mux.HandleFunc("POST "+t+"/{id}/logbook", h.writes(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error) {
+		var f Filing
+		if err := decode(w, r, &f); err != nil && !errors.Is(err, io.EOF) {
+			return "", err
+		}
+		return id, hd.Writer.Logbook(id, f)
 	}))
 	mux.HandleFunc("DELETE "+t+"/{id}", h.writes(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error) {
 		var b struct {
 			Confirm string `json:"confirm"`
-			From    string `json:"from"`
+			Filing
 		}
 		if err := need(w, r, &b, `{"confirm": "<the ticket's handle>"}`); err != nil {
 			return "", err
 		}
 		// No id back: there is no ticket left to answer with.
-		return "", hd.Writer.Delete(id, b.Confirm, b.From)
+		return "", hd.Writer.Delete(id, b.Confirm, b.Filing)
 	}))
 }
 
