@@ -19,3 +19,21 @@ func TestDenied(t *testing.T) {
 		}
 	}
 }
+
+// Which failed fetches are redone: the ones another fetch in the clone got in the
+// way of, and no others.
+func TestMetAnother(t *testing.T) {
+	for _, c := range []struct {
+		name, stderr string
+		want         bool
+	}{
+		{"a ref that moved", "error: cannot lock ref 'refs/jaira/people': is at 1a but expected 2b\n", true},
+		{"an object being written, on Windows", "error: unable to write file .git/objects/d4/4446158d130494cccd39b4e8b64355e286d0ed: Permission denied\nfatal: unpack-objects failed\n", true},
+		{"a full disk", "error: unable to write file .git/objects/d4/4446158d130494cccd39b4e8b64355e286d0ed: No space left on device\n", false},
+		{"a locked ssh agent", "git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.\n", false},
+	} {
+		if got := metAnother(c.stderr); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}

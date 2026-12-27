@@ -1136,6 +1136,18 @@ func (r *Repo) Landed(id string, branches []string) string {
 // fetchTries bounds how often a fetch that met another one is redone.
 const fetchTries = 5
 
+// metAnother says whether a fetch failed on what another one in the same clone was
+// writing.
+func metAnother(stderr string) bool {
+	for line := range strings.Lines(stderr) {
+		if strings.Contains(line, "cannot lock ref") ||
+			strings.Contains(line, "unable to write file") && strings.Contains(line, "Permission denied") {
+			return true
+		}
+	}
+	return false
+}
+
 // Fetch brings every ticket ref up to date in one roundtrip. The refspec is
 // explicit because the default one does not carry these refs — which is the
 // property that keeps them invisible to people who do not use jaira.
@@ -1153,11 +1165,11 @@ func (r *Repo) Fetch() error {
 	var errb string
 	var err error
 	// Two fetches in one clone, the board's and a command's, race for the same
-	// refs, and git fails the one that finds a ref moved. The next try sees it
-	// where it is.
+	// refs, and git fails the one that finds a ref moved, on Windows also the one
+	// that writes an object the other is writing. The next try sees it where it is.
 	for try := range fetchTries {
 		_, errb, err = r.run("", "fetch", "--quiet", "--prune", r.remote(), "+"+Root+"*:"+Root+"*")
-		if err == nil || !strings.Contains(errb, "cannot lock ref") {
+		if err == nil || !metAnother(errb) {
 			break
 		}
 		time.Sleep(time.Duration(try+1) * 50 * time.Millisecond)
