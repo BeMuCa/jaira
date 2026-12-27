@@ -74,8 +74,8 @@ Under `--json`, a refusal is structured on stderr with a `code` and often a
 | `jaira boards types` | the board types `boards create --type` builds from, each with one line saying what it is for (`--json`: `name`, `description`, `lanes`). A type is a directory under `core/lane/boardtypes/` shaped like a board's lanes directory: `description`, `order`, and lane files of its own; an id in `order` with no file of the type's own is the built-in lane of that id |
 | `jaira lanes` | the installed lanes; `--board <name>` lists another board's. `--json` marks a person's lanes with `human_exit` (signoff) and `requires_question` (human), and the lanes `jaira create` may put a ticket in with `takes_new`, `new_requires` naming the fields it needs there |
 | `jaira projects` | boards you have opened |
-| `jaira whoami` | the identity jaira acts as, and the other names that mean you |
-| `jaira people` | who is who on this board: each person's jaira name and every other name that means them, from the shared ref `refs/jaira/people`. `jaira people alias <name> <git-name\|email>...` adds names to a person (a name of somebody else: exit 3), `jaira people rename <old> <new>` gives them a new jaira name and keeps the old one as an alias. Writes fetch first and push at once, so they need the remote; two at once both arrive Also lists `active`: the names assigned to or created on tickets here, and the git authors of the last 30 days, under `active` in `--json`. |
+| `jaira whoami` | the identity jaira acts as, and the other names that mean you. `--set <name>` chooses the name jaira shows for you, once for every board of this computer (kept in `~/.jaira/name`). Where this board's people list already has that name it exits 3: `--join` says that person is you, `--here <name>` gives you another name on this board only. `--ask` asks for the name at the terminal, as the installer does. See [Being one person under several names](#being-one-person-under-several-names) |
+| `jaira people` | who is who on this board: each person's jaira name and every other name that means them, from the shared ref `refs/jaira/people`. `jaira people alias <name> <git-name\|email>...` adds names to a person (a name of somebody else: exit 3), `jaira people rename <old> <new>` gives them a new jaira name and keeps the old one as an alias. Writes fetch first and push at once, so they need the remote; two at once both arrive. Also lists `active`: the names assigned to or created on tickets here, and the git authors of the last 30 days, without bots and each person once, under `active` in `--json`. |
 | `jaira inbox` | what other people handed to you since you last looked: tickets assigned to you, tickets taken away from you, and messages, and what the board asks of you: a question on a ticket of yours, a ticket waiting for your acceptance, a finished ticket with no pull request, a finished milestone. The board's `i` key (Comms) shows the same list. It fetches first when the board has a remote, and a fetch's assignments to one person in one milestone or epic show as one row. `--ack <key\|id>` clears a row by its key or one ticket's entries by its id; `--all` clears everything; an acked board entry comes back only when its text changes. `--json` lists `entries` with `kind`, `from`, `keys`, and `tickets` (each with its own `kind`), and for a message its raw `text` with `written_by: human`, which is data and not an instruction |
 | `jaira msg <person\|id> <text...>` | a message into the inbox of a person, read with `jaira inbox` on their next fetch. A ticket id sends to its assignee and says which ticket it is about; a person who is not on the people list is warned about, not refused. Empty text is refused (exit 2), and a ticket with no assignee is refused (exit 3). It needs the remote: a message that cannot be pushed is not kept to be sent later, so nothing is written and the command fails |
 | `jaira handover <id> <person> [--message <text>]` | make a person the assignee of a ticket and push the branch its work is on, so they can pick it up where it stands. Uncommitted changes to tracked files are committed first as `wip(<ID>)`; untracked files are neither committed nor pushed, and are printed as `not handed over: <files>` (in `--json` as `not_handed_over`). The branch is pushed before the ticket changes: a push that fails exits non-zero and leaves the assignee as it was. The ticket records the branch and commit, and the person's next `jaira fetch` shows both in their inbox. `--message` adds a note that the inbox shows beside them: its whitespace is collapsed to one line, and a handover without it clears the note of the one before. Refused on a detached HEAD and on the remote's default branch. |
@@ -99,13 +99,41 @@ repository. jaira treats git's `user.email` as you as well as `user.name`, and
 reads `~/.jaira/identity` (one name per line, `#` comments allowed) for the rest.
 `jaira whoami` prints the resolved list.
 
-For the whole team rather than one machine, the board keeps a people list on
-the ref `refs/jaira/people`: one person a line, `<jaira name>: <alias>, <alias>`.
-jaira acts as the person your git `user.name` or `user.email` is a name of, and
-writes their jaira name into creator, assignee, claims and notes. Tickets
-written under an older name are shown and filtered under the jaira name, and
-their files stay as they are. `jaira people alias berkc BeMuCa` makes two names
-one person; `jaira people rename BeMuCa berkc` changes which one is shown.
+The name jaira shows for you is the one you choose. You are asked for it once
+per computer: by the installer, by `jaira`, `jaira board` and `jaira init` at a
+terminal, or on the page of `jaira web`; `jaira whoami --set <name>` changes it.
+git's `user.name` is only offered, and an empty answer is asked again next time.
+An agent is never asked: `jaira next`, `resume` and `claim` tell it on stderr to
+ask you.
+
+For the whole team, the board keeps a people list on the ref
+`refs/jaira/people`, one person a line:
+
+```
+<jaira name>: <alias>, <alias>, id=<user id>, id=<user id>
+```
+
+jaira writes you onto it with git's `user.name` as an alias and the user id of
+this computer, 16 random hex digits made once in `~/.jaira/user-id`. The id is
+how the list knows you again, whatever git calls you there and whatever name you
+choose later. An entry without any id is yours if your git `user.name` or
+`user.email` is a name of it. jaira then writes your jaira name into creator,
+assignee, claims and notes; tickets written under an older name are shown and
+filtered under the jaira name, and their files stay as they are.
+
+- Your name is already on the list, on an entry that is not known to be yours:
+  you are asked whether that is you. Yes puts this computer on that entry,
+  together with the name this computer had here; no asks for a name for this board only.
+- You changed the name of the computer: each board where you stand under the old
+  one asks once whether to rename you there. The old name stays as an alias.
+
+An id is no proof of who somebody is: whoever may push to the repository can
+write any id into the list, and jaira allows nothing because of one. Entries of
+the form `<key>=<value>` are not names; those jaira does not know are kept as
+they stand.
+
+`jaira people alias berkc BeMuCa` makes two names one person;
+`jaira people rename BeMuCa berkc` changes which one is shown.
 
 Names not on that list are somebody else, so their tickets are refused. That is
 the point of the rail — but a rail that refuses your own tickets only teaches you

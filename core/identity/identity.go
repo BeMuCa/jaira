@@ -15,30 +15,48 @@ import (
 )
 
 // Current determines who is acting: the jaira name the board's people list
-// gives this person, found by git's user.name or user.email. A person the list
-// does not know acts under git's configured name, so tickets are attributed
-// the same way commits are. dir scopes the git lookup to a particular
-// repository.
+// gives this person, whom it knows by the user id of this computer or, for an
+// entry without any id, by git's user.name or user.email. A person the list
+// does not know acts under the name chosen on this computer (MachineName), and
+// without one under git's configured name. dir scopes the git lookup to a
+// particular repository.
 func Current(dir string) string {
-	return currentIn(People(dir), raw(dir), gitConfig(dir, "user.email"))
+	return currentIn(Lookup(dir))
+}
+
+// Lookup is the people list of the board at dir and what this computer knows
+// of the person at it.
+func Lookup(dir string) (*people.List, people.Me) {
+	return People(dir), people.Me{ID: UserID(), Git: gitConfig(dir, "user.name"), Email: gitConfig(dir, "user.email")}
 }
 
 // currentIn is Current from what was already read, so Aliases asks git for
 // each of them once.
 //
 // JAIRA_USER, when set, is the only name looked up: it says who is acting on
-// purpose, and git's email belongs to whoever configured this checkout — a
-// second agent or a teammate borrowing it must not become that person.
-func currentIn(list *people.List, raw, email string) string {
-	if p := list.Find(raw); p != nil {
+// purpose, and everything else belongs to whoever configured this checkout and
+// computer — a second agent or a teammate borrowing it must not become that
+// person.
+//
+// Where the list has the chosen name but nothing ties that entry to this
+// computer, it may be somebody else's, and the person has not said yet: they
+// go on under git's name.
+func currentIn(list *people.List, me people.Me) string {
+	if ByEnv() {
+		return list.Canonical(raw(me.Git))
+	}
+	if p := list.Entry(me); p != nil {
 		return p.Name
 	}
-	if !ByEnv() {
-		if p := list.Find(email); p != nil {
-			return p.Name
-		}
+	name := MachineName()
+	named := list.Find(name)
+	if name != "" && named == nil {
+		return name
 	}
-	return raw
+	if p := list.ByGit(me); p != nil && (name == "" || p == named) {
+		return p.Name
+	}
+	return raw(me.Git)
 }
 
 // ByEnv reports whether JAIRA_USER names who is acting. Then git's email and
@@ -47,14 +65,14 @@ func ByEnv() bool {
 	return strings.TrimSpace(os.Getenv("JAIRA_USER")) != ""
 }
 
-// raw is who git and the environment say is acting, before the people list
-// has been asked.
-func raw(dir string) string {
+// raw is who git's user.name and the environment say is acting, before the
+// people list has been asked.
+func raw(gitName string) string {
 	if v := strings.TrimSpace(os.Getenv("JAIRA_USER")); v != "" {
 		return v
 	}
-	if name := gitConfig(dir, "user.name"); name != "" {
-		return name
+	if gitName != "" {
+		return gitName
 	}
 	for _, k := range []string{"USER", "USERNAME", "LOGNAME"} {
 		if v := strings.TrimSpace(os.Getenv(k)); v != "" {
@@ -144,15 +162,18 @@ func Slug(name string) string {
 // own tickets were not yours, which trained the habit of passing --force to
 // every move. $JAIRA_HOME relocates it, as it does the rest of the per-user
 // state.
-func AliasesPath() string {
+func AliasesPath() string { return userFile("identity") }
+
+// userFile is a file of the per-user jaira directory, or "" without a home.
+func userFile(name string) string {
 	if v := os.Getenv("JAIRA_HOME"); v != "" {
-		return filepath.Join(v, "identity")
+		return filepath.Join(v, name)
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(home, ".jaira", "identity")
+	return filepath.Join(home, ".jaira", name)
 }
 
 // Aliases lists every string that means "me", starting with Current(dir) so the
@@ -164,16 +185,17 @@ func AliasesPath() string {
 // The result is deduplicated case-insensitively and never empty.
 //
 // Every name the board's people list gives this person is included too, and
-// git's own user.name when the list renamed it: a ticket written under any of
-// them is this person's.
+// git's own user.name when the list renamed it and does not give it to
+// somebody else: a ticket written under any of them is this person's.
 //
 // JAIRA_USER, when set, narrows this to that name and the people list's names
 // for it. git's email and the alias file belong to whoever configured this
 // checkout and machine; under JAIRA_USER the one acting may be somebody else,
 // whose list --mine must not show the owner's tickets.
 func Aliases(dir string) []string {
-	list, rawName, email := People(dir), raw(dir), gitConfig(dir, "user.email")
-	me := currentIn(list, rawName, email)
+	list, git := Lookup(dir)
+	rawName := raw(git.Git)
+	me := currentIn(list, git)
 	out := []string{me}
 	add := func(v string) {
 		v = strings.TrimSpace(v)
@@ -190,11 +212,18 @@ func Aliases(dir string) []string {
 	for _, n := range list.Names(me)[1:] {
 		add(n)
 	}
-	add(rawName)
 	if ByEnv() {
+		add(rawName)
 		return out
 	}
-	add(email)
+	// A git name can be shared, "vscode" in every container: where the list
+	// says it is somebody else's it is not this person's.
+	mine := list.Find(me)
+	for _, n := range []string{rawName, git.Email} {
+		if p := list.Find(n); p == nil || p == mine {
+			add(n)
+		}
+	}
 	if p := AliasesPath(); p != "" {
 		if raw, err := os.ReadFile(p); err == nil {
 			for _, line := range strings.Split(string(raw), "\n") {

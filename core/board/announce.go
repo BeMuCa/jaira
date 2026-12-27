@@ -95,6 +95,9 @@ const agentNote = "## Task tracking: jaira\n" +
 	"\n" +
 	"Working a ticket:\n" +
 	"\n" +
+	"- when `jaira next`, `resume` or `claim` says on stderr that no jaira name is set,\n" +
+	"  or asks about it, ask the person and run the `jaira whoami` command it names;\n" +
+	"  never make a name up\n" +
 	"- `jaira claim <id>` — take it first; other sessions read this board too\n" +
 	"- `jaira show <id> --for-lane <lane> --json` — the lane's prompt, the bounded input,\n" +
 	"  the model tier, the outputs the lane expects back, and `mode`. Empty — the\n" +

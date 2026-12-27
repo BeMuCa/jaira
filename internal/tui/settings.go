@@ -39,6 +39,11 @@ const (
 	// settingsActionModel steps one agent's model and effort through
 	// settings.ModelChoices in place; the entry's key says which agent.
 	settingsActionModel = "model"
+	// settingsActionEditor and settingsActionIDE open a value for typing in
+	// place: enter saves it, esc leaves it as it was, and an empty value saves
+	// the default.
+	settingsActionEditor = "editor"
+	settingsActionIDE    = "ide"
 )
 
 // settingsEntry is one row in the menu: a name, what pressing enter on it
@@ -116,6 +121,16 @@ var settingsEntries = []settingsEntry{
 		desc:   "which lanes of this board new tickets may be created in, and what they need there (new-tickets beside the lane files)",
 		action: settingsActionNewTickets,
 	},
+	{
+		name:   "Editor",
+		desc:   "the editor jaira opens every file in: E on a ticket, lane and board files, with its arguments ('nvim', 'code --wait'); jaira waits until it exits. enter types it, enter saves, an empty value means VISUAL, EDITOR, then git's core.editor",
+		action: settingsActionEditor,
+	},
+	{
+		name:   "IDE (o in the diff)",
+		desc:   "the program o opens a file from the diff in, at its line. enter lists the IDEs jaira finds on this machine, and picking one saves it; 'custom command…' types a template with {file} and {line}, e.g. 'code -g {file}:{line}', and an empty one means the default. jaira does not wait for it",
+		action: settingsActionIDE,
+	},
 }
 
 // settingsScreen is the menu behind S: one door into both the lane screen and
@@ -125,13 +140,14 @@ var settingsEntries = []settingsEntry{
 type settingsScreen struct {
 	idx int
 
-	// days is logbook-days as settings.json has it now; editing is set while
-	// the number is open for typing, buf holding what has been typed so far
-	// and err what was wrong with the last attempt to save it.
-	days    int
-	editing bool
-	buf     string
-	err     string
+	// days is logbook-days as settings.json has it now. open is the action of
+	// the row whose value is open for typing, "" when none; buf is what has been
+	// typed into it so far and err what was wrong with the last attempt to save
+	// it.
+	days int
+	open string
+	buf  string
+	err  string
 
 	// dispatch is the dispatch setting as settings.json has it now, and
 	// dispatchErr what went wrong saving the last switch.
@@ -175,6 +191,21 @@ type settingsScreen struct {
 	modelsBad     []string
 	modelErr      string
 	modelErrKey   string
+
+	// editor and ide are the two settings as settings.json has them now, "" for
+	// the default; editorNow is the editor that applies when editor is "", and
+	// where it comes from; ideNow is the template o uses.
+	editor, ide string
+	editorNow   string
+	ideNow      string
+
+	// picking is true while the IDE list is open under its row. pick is the
+	// programs it lists, pickIdx the highlighted row; the row after them is
+	// 'custom command…'. pickErr is what went wrong saving the last pick.
+	picking bool
+	pick    []knownIDE
+	pickIdx int
+	pickErr string
 }
 
 func newSettingsScreen(root, board string) *settingsScreen {
@@ -182,6 +213,7 @@ func newSettingsScreen(root, board string) *settingsScreen {
 	s := &settingsScreen{days: cur.LogbookWindow(), dispatch: cur.DispatchMode(), root: root, board: board, language: string(cur.Language)}
 	s.readChatModel(cur)
 	s.readModels(cur)
+	s.readText(cur)
 	s.tests, s.testsSource, _ = settings.TestsFor(root)
 	return s
 }
@@ -201,6 +233,191 @@ func (s *settingsScreen) switchTests() string {
 	s.tests, s.testsSource, _ = settings.TestsFor(s.root)
 	s.testsErr = ""
 	return settingsActionNone
+}
+
+// readText takes the editor and IDE as settings.json has them, and the editor
+// that applies when none is set.
+func (s *settingsScreen) readText(cur settings.Settings) {
+	s.editor, s.ide = cur.Editor, cur.IDE
+	s.ideNow = cur.IDETemplate()
+	argv, source := editorChoice(cur)
+	s.editorNow = strings.Join(argv, " ") + " (" + source + ")"
+}
+
+// openText opens the editor or IDE row for typing, with the value settings.json
+// has for it now.
+func (s *settingsScreen) openText(action string) {
+	s.open, s.buf, s.err = action, s.editor, ""
+	if action == settingsActionIDE {
+		s.buf = s.ide
+	}
+}
+
+// openIDEPicker opens the list of IDE programs on PATH under the IDE row, with
+// the row on the template in use now, or on 'custom command…' when no program
+// in the list has it.
+func (s *settingsScreen) openIDEPicker() {
+	s.picking, s.pick, s.pickErr = true, installedIDEs(), ""
+	s.pickIdx = s.pickCurrent()
+}
+
+// pickCurrent is the row of the open IDE list whose template is the one in use,
+// or the 'custom command…' row after the programs when none of them has it.
+func (s *settingsScreen) pickCurrent() int {
+	for i, k := range s.pick {
+		if k.template == s.ideNow {
+			return i
+		}
+	}
+	return len(s.pick)
+}
+
+// pickKey drives the open IDE list: arrows move, enter saves the highlighted
+// program or opens the typing field for 'custom command…', esc closes the list
+// and changes nothing.
+func (s *settingsScreen) pickKey(k string) string {
+	switch k {
+	case "esc":
+		s.picking = false
+	case "j", "down":
+		if s.pickIdx < len(s.pick) {
+			s.pickIdx++
+		}
+	case "k", "up":
+		if s.pickIdx > 0 {
+			s.pickIdx--
+		}
+	case "enter":
+		if s.pickIdx == len(s.pick) {
+			s.picking = false
+			s.openText(settingsActionIDE)
+			return settingsActionNone
+		}
+		return s.savePick()
+	}
+	return settingsActionNone
+}
+
+// savePick writes the highlighted program's template as the IDE through
+// settings.Update, like saveText. The list stays open when the write fails.
+func (s *settingsScreen) savePick() string {
+	value := s.pick[s.pickIdx].template
+	now, err := settings.Update(func(cur *settings.Settings) { cur.IDE = value })
+	if err != nil {
+		s.pickErr = err.Error()
+		return settingsActionNone
+	}
+	s.readText(now)
+	s.picking, s.pickErr = false, ""
+	return settingsActionNone
+}
+
+// renderPick is the IDE list under its row: each program with its template, the
+// template in use marked, then 'custom command…'.
+func (s *settingsScreen) renderPick(w int) string {
+	current := s.pickCurrent()
+	var sb strings.Builder
+	for i := 0; i <= len(s.pick); i++ {
+		name, tmpl := "custom command…", ""
+		if i < len(s.pick) {
+			name, tmpl = s.pick[i].name, s.pick[i].template
+		}
+		lead, mark := "    ", "  "
+		if i == s.pickIdx {
+			lead, name = lead+stySelected.Render("▌ "), stySelected.Render(name)
+		} else {
+			lead += "  "
+		}
+		if i == current {
+			mark = "✓ "
+		}
+		line := lead + mark + name
+		if tmpl != "" {
+			line += "  " + styMeta.Render(tmpl)
+		}
+		sb.WriteString(truncate(line, w) + "\n")
+	}
+	if s.pickErr != "" {
+		sb.WriteString(styErr.Render("      "+s.pickErr) + "\n")
+	}
+	return sb.String()
+}
+
+// openKey drives the value while a row is open for typing: digits or text
+// arrive through addText, backspace takes one back, esc leaves the value as it
+// was and enter saves it.
+func (s *settingsScreen) openKey(k string) string {
+	switch k {
+	case "esc":
+		s.open, s.buf, s.err = "", "", ""
+	case "backspace":
+		if r := []rune(s.buf); len(r) > 0 {
+			s.buf = string(r[:len(r)-1])
+		}
+	case "enter":
+		if s.open == settingsActionLogbookDays {
+			return s.saveDays()
+		}
+		return s.saveText()
+	}
+	return settingsActionNone
+}
+
+// addText types text into the open value, a key's character or a paste. The
+// number of logbook days takes digits only, four at most; the rest takes one
+// line. It does nothing when no value is open.
+func (s *settingsScreen) addText(text string) {
+	switch s.open {
+	case "":
+	case settingsActionLogbookDays:
+		for _, c := range text {
+			if c >= '0' && c <= '9' && len(s.buf) < 4 {
+				s.buf += string(c)
+			}
+		}
+	default:
+		s.buf += foldToOneLine(text)
+	}
+}
+
+// saveText writes the open editor or IDE value through settings.Update, like
+// every write of this screen. The value stays open when the write fails, so
+// nothing typed is lost.
+func (s *settingsScreen) saveText() string {
+	action, value := s.open, strings.TrimSpace(s.buf)
+	now, err := settings.Update(func(cur *settings.Settings) {
+		if action == settingsActionIDE {
+			cur.IDE = value
+		} else {
+			cur.Editor = value
+		}
+	})
+	if err != nil {
+		s.err = err.Error()
+		return settingsActionNone
+	}
+	// None, not returned: nothing on the board shows these, and the diff pane and
+	// the ticket editor read them when they open.
+	s.readText(now)
+	s.open, s.buf, s.err = "", "", ""
+	return settingsActionNone
+}
+
+// saveDays writes the open logbook-days value through settings.Update, so
+// nothing else in settings.json — a remote, a hook — is written back from a
+// copy older than the edit, or wiped where the file does not parse.
+func (s *settingsScreen) saveDays() string {
+	n, err := strconv.Atoi(s.buf)
+	if err != nil || n < 0 {
+		s.err = "a number of days, 0 or more"
+		return settingsActionNone
+	}
+	if _, err := settings.Update(func(cur *settings.Settings) { cur.LogbookDays = &n }); err != nil {
+		s.err = err.Error()
+		return settingsActionNone
+	}
+	s.days, s.open, s.buf, s.err = n, "", "", ""
+	return settingsActionSaved
 }
 
 // readChatModel takes the board's chat model and the one that applies from
@@ -236,7 +453,7 @@ func (s *settingsScreen) stepChatModel() string {
 	if s.root == "" {
 		return settingsActionNone
 	}
-	// Read again rather than trusting chatBoard, for the same reason editKey
+	// Read again rather than trusting chatBoard, for the same reason saveDays
 	// reads settings.json again: the file may have changed since S opened.
 	next := stepAfter(settings.ChatModelChoices, settings.BoardChatModel(s.root))
 	if err := settings.SetBoardChatModel(s.root, next); err != nil {
@@ -359,44 +576,15 @@ func (s *settingsScreen) readModels(cur settings.Settings) {
 	}
 }
 
-// editKey drives the number while it is open: digits type, backspace takes
-// one back, enter saves and esc leaves it as it was. Saving goes through
-// settings.Update, so nothing else in it — a remote, a hook — is written back
-// from a copy older than the edit, or wiped where the file does not parse.
-func (s *settingsScreen) editKey(k string) string {
-	switch k {
-	case "esc":
-		s.editing, s.buf, s.err = false, "", ""
-	case "backspace":
-		if s.buf != "" {
-			s.buf = s.buf[:len(s.buf)-1]
-		}
-	case "enter":
-		n, err := strconv.Atoi(s.buf)
-		if err != nil || n < 0 {
-			s.err = "a number of days, 0 or more"
-			return settingsActionNone
-		}
-		if _, err := settings.Update(func(cur *settings.Settings) { cur.LogbookDays = &n }); err != nil {
-			s.err = err.Error()
-			return settingsActionNone
-		}
-		s.days, s.editing, s.buf, s.err = n, false, "", ""
-		return settingsActionSaved
-	default:
-		if len(k) == 1 && k[0] >= '0' && k[0] <= '9' && len(s.buf) < 4 {
-			s.buf += k
-		}
-	}
-	return settingsActionNone
-}
-
 // key drives the screen. It reports settingsActionBack when esc/q finish the
 // screen, the action of the highlighted entry when enter opens it, or
 // settingsActionNone when the key only moved the cursor.
 func (s *settingsScreen) key(k string) string {
-	if s.editing {
-		return s.editKey(k)
+	if s.open != "" {
+		return s.openKey(k)
+	}
+	if s.picking {
+		return s.pickKey(k)
 	}
 	if s.newTickets != nil {
 		if s.newTickets.key(k) {
@@ -447,10 +635,18 @@ func (s *settingsScreen) key(k string) string {
 		if a == settingsActionModel {
 			return s.stepModel(settingsEntries[s.idx].key, false)
 		}
+		if a == settingsActionIDE {
+			s.openIDEPicker()
+			return settingsActionNone
+		}
+		if a == settingsActionEditor {
+			s.openText(a)
+			return settingsActionNone
+		}
 		if a != settingsActionLogbookDays {
 			return a
 		}
-		s.editing, s.buf, s.err = true, strconv.Itoa(s.days), ""
+		s.open, s.buf, s.err = settingsActionLogbookDays, strconv.Itoa(s.days), ""
 	}
 	return settingsActionNone
 }
@@ -464,8 +660,14 @@ func (s *settingsScreen) render(width, height int) string {
 	if settingsEntries[s.idx].action == settingsActionModel {
 		hints = []string{"enter step the project's", "m step this machine's", "esc back"}
 	}
-	if s.editing {
+	switch {
+	case s.picking:
+		hints = []string{"↑↓ choose", "enter pick", "esc cancel"}
+	case s.open == "":
+	case s.open == settingsActionLogbookDays:
 		hints = []string{"0-9 days", "enter save", "esc cancel"}
+	default:
+		hints = []string{"type", "enter save", "esc cancel"}
 	}
 	foot := wrapHints(hints, max(1, w))
 
@@ -500,12 +702,18 @@ func (s *settingsScreen) render(width, height int) string {
 		if e.action == settingsActionModel {
 			name += "  " + styMeta.Render(s.modelValue(e.key))
 		}
+		if e.action == settingsActionEditor || e.action == settingsActionIDE {
+			name += "  " + s.textValue(e.action)
+		}
 		sb.WriteString(truncate(lead+name, w) + "\n")
 		if e.action == settingsActionModel {
 			sb.WriteString(truncate("      "+s.modelPlaces(e.key), w) + "\n")
 		}
 		sb.WriteString(styMeta.Render("      "+wrap(e.desc, max(10, w-6), 6)) + "\n")
-		if e.action == settingsActionLogbookDays && s.err != "" {
+		if e.action == settingsActionIDE && s.picking {
+			sb.WriteString(s.renderPick(w))
+		}
+		if e.action == s.open && s.err != "" {
 			sb.WriteString(styErr.Render("      "+s.err) + "\n")
 		}
 		if e.action == settingsActionDispatch && s.dispatchErr != "" {
@@ -566,11 +774,28 @@ func (s *settingsScreen) modelPlaces(key string) string {
 // it is open, otherwise what settings.json says, in words.
 func (s *settingsScreen) logbookValue() string {
 	switch {
-	case s.editing:
+	case s.open == settingsActionLogbookDays:
 		return stySelected.Render("[" + s.buf + "_]")
 	case s.days == 0:
 		return styMeta.Render("off")
 	default:
 		return styMeta.Render(fmt.Sprintf("%d days", s.days))
 	}
+}
+
+// textValue is the editor or IDE row's value: the value being typed while it is
+// open, otherwise what settings.json says, and for an empty one the default in
+// words.
+func (s *settingsScreen) textValue(action string) string {
+	if s.open == action {
+		return stySelected.Render("[" + s.buf + "_]")
+	}
+	set, def := s.editor, "default — "+s.editorNow
+	if action == settingsActionIDE {
+		set, def = s.ide, "default — "+settings.DefaultIDE
+	}
+	if set == "" {
+		return styMeta.Render(def)
+	}
+	return styMeta.Render(set)
 }

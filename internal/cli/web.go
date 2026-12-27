@@ -118,6 +118,10 @@ minutes the others, so what a teammate sorted arrives without a reload. The
 page shows when it last synchronised. A push that fails stays queued and goes
 out with the next change.
 
+While no name is set on this computer the page asks what jaira should call you,
+and it asks when a project's people list already has that name or knows you by
+another one, as 'jaira board' does at a terminal.
+
 "Waiting for me", under Waiting in the bar and at /waiting, is a page of its own made
 for a phone: every ticket on any board of the project shown that is assigned to
 you and sits in a lane a person moves on, the longest waiting first. Each shows
@@ -305,6 +309,8 @@ func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, er
 	s.Actor = coreidentity.Current(root)
 	src := newWebSource(s, newSyncer(s, nil))
 	srv := &web.Server{Source: src, AllowHost: allowHost, Phones: phonesOf(s)}
+	srv.Name = func() any { return openQuestion(root) }
+	srv.AnswerName = func(a web.NameAnswer) error { return answerFromPage(root, a) }
 	if logger != nil {
 		srv.Log = log.New(logger.Writer(), filepath.Base(root)+": ", logger.Flags()|log.Lmsgprefix)
 	}

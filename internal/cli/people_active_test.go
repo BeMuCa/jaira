@@ -23,6 +23,7 @@ func TestPeopleActiveNamesWhoIsWorkingHere(t *testing.T) {
 		t.Fatalf("old commit: %v\n%s", err, out)
 	}
 	gitRun(t, ada, "-c", "user.name=zoe", "-c", "user.email=zoe@example.test", "commit", "--allow-empty", "-q", "-m", "this week")
+	gitRun(t, ada, "-c", "user.name=github-actions", "-c", "user.email=1+github-actions[bot]@users.noreply.github.com", "commit", "--allow-empty", "-q", "-m", "a workflow")
 
 	got := jsonCLI(t, ada, "people")
 	active, _ := got["active"].([]any)
@@ -35,6 +36,9 @@ func TestPeopleActiveNamesWhoIsWorkingHere(t *testing.T) {
 		if !names[want] {
 			t.Errorf("active %v, want %s in it", active, want)
 		}
+	}
+	if names["github-actions"] {
+		t.Errorf("active %v, a bot is nobody to work with", active)
 	}
 	if names["old-timer"] {
 		t.Errorf("active %v, a commit from 2020 must not count", active)

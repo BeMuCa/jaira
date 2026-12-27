@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/spf13/cobra"
 
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/internal/tui"
@@ -19,6 +20,7 @@ import (
 // for something glanced at constantly — `jaira board` remains the direct route
 // and is documented as such.
 func runHome(cmd *cobra.Command) error {
+	settleName(cmd, g.dir)
 	for {
 		// Anything under the working directory counts as a board worth offering
 		// even if it has never been opened, so a fresh clone shows up without
@@ -36,6 +38,10 @@ func runHome(cmd *cobra.Command) error {
 		fh, ok := final.(*tui.Home)
 		if !ok || fh.Quit || fh.Chosen == "" {
 			return nil
+		}
+		// Without a name they were asked above, and gave none.
+		if coreidentity.MachineName() != "" {
+			settleName(cmd, fh.Chosen)
 		}
 		if err := openBoardAt(fh.Chosen); err != nil {
 			return err

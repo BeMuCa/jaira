@@ -1,7 +1,7 @@
 ---
 id: 01MAT8CKTKZT0218GEJ3EP2NSC
 title: "Ein abgebrochener Test laesst kein 'server.sh watch' zurueck, das tagelang weiterlaeuft"
-status: critique
+status: done
 ready: true
 creator: Sascha
 goal: "Nach einem Testlauf, auch nach einem abgebrochenen, laeuft nichts von ihm weiter."
@@ -15,9 +15,13 @@ tags:
   - ci
 blocked-by: []
 related: []
-commits: []
+commits:
+  - a725292220b2327deff5bf5e8ccf692542ea1375
+  - 17146ce5fa336b64f577106faab0849b2f6e34ba
+  - 1c9fb5dec1d34ad4b693fc059af4b78bec4c5dd0
+  - 92f45521e46f5e7bfdb3c7a9cf0ede4e5d970f23
 created-at: 2026-12-26T22:43:50Z
-updated-at: 2026-12-27T04:47:26Z
+updated-at: 2026-12-27T04:54:11Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-357157
@@ -26,19 +30,20 @@ executed-by: opus-5-6 medium
 outcome-what: Test scripts that loop run in a process group led by a guard that kills it once the test process is gone; server.sh watch pauses at least 1 second
 outcome-why: A killed test left a watch running for 54 hours without a pause
 outcome-resolves: "However a test run ends, no looping script of it goes on"
-review-summary: "Tests that start server.sh watch, and the busy tests that start a fake claude, now put it into a process group led by a small guard process. The guard waits on a pipe only the test process holds open; however that process ends, the pipe closes and the guard kills the whole group. A new test ends a test process with SIGKILL and with SIGQUIT and checks that its watch goes too. The endless loops in the queue tests stop once their test process is gone, and run-lane.sh in the worker limit tests gives up after 1 minute. For users: server.sh watch treats JAIRA_WATCH_EVERY=0 (also 00) as 1 second, so it never loops without a pause."
+review-summary: "Delta review from 1c9fb5dec: the only change since then is a 3-line skip of TestServerWatchEndsWithItsTest on a machine without ps, which answers the one finding of the previous review. The change as a whole: test scripts that loop run in a process group led by a small guard process; the guard reads a pipe only the test process holds, so however the test ends, the guard kills the group. server.sh watch now counts JAIRA_WATCH_EVERY=0 as 1 second, so it never loops without a pause."
 round: 4
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: "note: edge: fix-now: core/role/server_test.go:804 - a missing ps is read as \"the watch is gone\", so TestServerWatchEndsWithItsTest fails with \"watch does not run\" on a machine without ps; skip the test there, as internal/cli/queue_test.go:249 does"
-test-verdict: "pass: round 2: go vet, TestServerWatch* and shipped green on the committed code (RC=0). Seen: outer test killed with SIGKILL while its helper's watch ran: 3 s later no helper, watch or guard; the same test as PID 1 in a namespace passes. Round 1: build, affected tests of core/role, internal/cli TestQueueStopped*, wintrap, release, shipped green; DoD 1-3 verified in the tree; a real test binary ended by SIGKILL and by -test.timeout left nothing; EVERY=0 and 00 sleep 1 s. No two-writers case: the change writes nothing. Whole suite: not run yet (tests: affected)"
-hunt-verdict: "pass: bughunt done at 1c9fb5dec, round 1: 3 change (1 blocker), all fixed; round 2: 1 change, no blocker (test fails loudly where ps is missing), left as a note"
-review-verdict: "accept: all three definition-of-done items are met, no blocker; one small test edge goes back to be closed now"
-review-round: 3
-review-verdict-gaps: "note: edge: fix-now: core/role/server_test.go:804 - a missing ps is read as \"the watch is gone\", so TestServerWatchEndsWithItsTest fails with \"watch does not run\" on a machine without ps; skip the test there, as internal/cli/queue_test.go:249 does"
-review-check: "1. cd ~/projects/.worktrees/jaira-ep2nsc && heavy --small go test -p 1 -count=1 -v ./core/role -run '^TestServerWatch(EndsWithItsTest|AlwaysPauses)$'  2. the output shows PASS for EndsWithItsTest/killed, EndsWithItsTest/quit and AlwaysPauses  3. run: pgrep -af 'server.sh watch' - it lists no watch from a test folder; a watch you started yourself may show"
+review-gaps: "none"
+test-verdict: "pass: round 3, only the skip added since 1c9fb5dec: TestServerWatchEndsWithItsTest, AlwaysPauses and the shipped-file test green (RC=0); with a PATH that lacks ps the test skips with 'no ps to see the watch with' (RC=0). The change writes nothing. Whole suite: not run yet (tests: affected)"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 3; the last hunt's one finding is fixed"
+review-verdict: "accept: the previous finding is closed, no defect in the delta; the watch tests pass, and without ps the test is skipped"
+review-round: 4
+review-verdict-gaps: "none"
+review-check: "1. cd ~/projects/.worktrees/jaira-ep2nsc && go test ./core/role -count=1 -v -run '^TestServerWatch(EndsWithItsTest|AlwaysPauses)$'  2. the output shows PASS for EndsWithItsTest/killed, EndsWithItsTest/quit and AlwaysPauses  3. run: ps -eo pid,etime,args | grep '[s]erver.sh watch' - it lists no watch from a test directory under the temp folder"
 stop-after-fix: "true"
+given-back: 0 before round 4
 ---
 
 # Ein abgebrochener Test laesst kein 'server.sh watch' zurueck, das tagelang weiterlaeuft
@@ -99,3 +104,14 @@ stop-after-fix: "true"
 - **2026-12-27 04:46 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-27 04:46 · Sascha** — set stop-after-fix: the fix-now is a 3-line skip in one test, no lock and no parser
 - **2026-12-27 04:47 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 04:47 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 04:47 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 04:47 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 04:47 · Sascha** — waiting: review round 2 (run-lane.sh tab) since 04:47
+- **2026-12-27 04:51 · Sascha** — review: tests run on the delta: go vet and all TestServerWatch* plus TestReapLeavesABusyWorktreeStanding in core/role: ok; TestServerWatchEndsWithItsTest with a PATH without ps: skipped. No server.sh watch was left. Not run again: the rest of core/role and internal/cli, unchanged since 1c9fb5dec
+- **2026-12-27 04:51 · Sascha** — review: done at 92f45521e
+- **2026-12-27 04:51 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-27 04:52 · Sascha** — report: looping test scripts end with their test process, however it ends (guard process, leash() in core/role/busy_test.go); server.sh watch counts JAIRA_WATCH_EVERY=0 as 1 s | signoff, context 179k of 1000k, cache warm 60 min | open: a person accepts; branch not pushed; whole suite: not run yet (first review: a wide core/role run with all Reap tests hit the 10 min limit at load 17, so those were not seen green as a whole); jaira 0.7.2 is out (here 0.7.1), not updated, a person decides
+jaira: EP2NSC backlog -> signoff · branch: feat/ep2nsc · commits: a72529222..92f45521e (4) · gates: ok · notes: 0 · verdict: accept
+- **2026-12-27 04:53 · Sascha** — Hunt steht auf 1c9fb5dec; danach nur 3 Zeilen t.Skip im Test fuer Maschinen ohne ps, von der review gelesen. Teamlead: dafuer kein weiterer Hunt.
+- **2026-12-27 04:54 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.

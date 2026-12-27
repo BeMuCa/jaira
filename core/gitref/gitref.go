@@ -146,6 +146,9 @@ type Repo struct {
 	// caller goes on. A snapshot fetches a ref and may delete it in the same
 	// run, so whoever has to see what arrived cannot wait for the command.
 	Fetched func()
+
+	// Env is added to the environment of every git this Repo runs.
+	Env []string
 }
 
 // Usable reports whether this working tree can carry tickets on refs at all:
@@ -241,6 +244,7 @@ func (r *Repo) run(stdin string, args ...string) (string, string, error) {
 		// an unsent write goes to the outbox.
 		"GIT_TERMINAL_PROMPT=0",
 	)
+	cmd.Env = append(cmd.Env, r.Env...)
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
 	}

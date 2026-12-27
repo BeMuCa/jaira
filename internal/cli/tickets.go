@@ -152,6 +152,7 @@ on this machine and keeps its .gitignore exactly as it is: it stays shared.`,
 			case shared:
 				fmt.Fprintf(cmd.OutOrStdout(), "\nThis board is shared: it is already in git, so it was not made private.\n")
 			}
+			settleName(cmd, s.Root)
 			return nil
 		},
 	}
@@ -174,9 +175,7 @@ func branchTicket(s *ticket.Store) (id, branch string) {
 	if branch == "" {
 		return "", ""
 	}
-	for _, seg := range strings.FieldsFunc(branch, func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')
-	}) {
+	for _, seg := range gitrepo.BranchSegments(branch) {
 		if len(seg) != 6 { // a handle's length; anything else is a word
 			continue
 		}

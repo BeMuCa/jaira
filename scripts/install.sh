@@ -7,7 +7,8 @@
 # puts the binary in ~/.local/bin (override with JAIRA_INSTALL_DIR). No root,
 # no dependencies beyond curl or wget plus tar. Then it runs
 # `jaira roles install --global` so the role skills and the cockpit are set up
-# too; JAIRA_NO_ROLES=1 installs only the binary. On Windows, use install.ps1 in
+# too; JAIRA_NO_ROLES=1 installs only the binary. It asks for your jaira name;
+# with no terminal it says how to set it instead. On Windows, use install.ps1 in
 # PowerShell instead:
 #   irm https://raw.githubusercontent.com/BeMuCa/jaira/master/scripts/install.ps1 | iex
 set -eu
@@ -104,6 +105,17 @@ case ":$PATH:" in
 *":$INSTALL_DIR:"*) ;;
 *) echo "note: $INSTALL_DIR is not on your PATH" ;;
 esac
+
+# The name jaira shows for this person. Under `curl | sh` stdin is this script,
+# so the answer is read from the terminal itself. A release from before --ask
+# has nothing to ask with, and no answer never undoes the install above.
+if "$INSTALL_DIR/jaira" whoami --help 2>/dev/null | grep -q -e '--ask'; then
+	if (exec </dev/tty >/dev/tty) 2>/dev/null; then
+		"$INSTALL_DIR/jaira" whoami --ask </dev/tty >/dev/tty || true
+	else
+		"$INSTALL_DIR/jaira" whoami --ask </dev/null || true
+	fi
+fi
 
 # Roles and cockpit: one command writes both, so it is one step, not two. A
 # failure here is printed as it came and does not undo the install above.
