@@ -95,7 +95,7 @@
     }
   }
 
-  // Deciding on this phone.
+  // Deciding on this device.
   const phone = usePhone();
   const until = $derived(phone.until);
   // When the list on screen was asked for, on the computer's clock.
@@ -134,7 +134,7 @@
 
   async function readSession() {
     const o = await phone.read();
-    // What the cockpit answered is read only with Face ID.
+    // What the cockpit answered is read only while the page is unlocked.
     if (!o) { asks = {}; questions = undefined; sentAnswers = {}; prepared = {}; stands = {}; hasLast = false; summary = undefined; workers = undefined; }
     return o;
   }
@@ -159,7 +159,7 @@
     const o = await readSession();
     if (!o) {
       void readPhone();
-      throw new Refused('The page is locked; unlock it with Face ID and press Execute again.', 'locked');
+      throw new Refused('The page is locked; unlock it and press Execute again.', 'locked');
     }
     try {
       await sendDecision(await sign(o, 'decision', project.key, payload));
@@ -415,7 +415,7 @@
   {/if}
   {#if problems.length > 0 && !isOverview}<MessageCard message={messageOf({ kind: 'incomplete' }, ['This list may be incomplete:', ...problems].join('\n'))} isAlert />{/if}
 
-  {#if phoneError}<MessageCard message={messageOf({ kind: 'cannotDecide' }, `Deciding on this phone does not work right now: ${phoneError}`)} isAlert />{/if}
+  {#if phoneError}<MessageCard message={messageOf({ kind: 'cannotDecide' }, `Deciding on this device does not work right now: ${phoneError}`)} isAlert />{/if}
   {#if phone.info}
     <PhoneBar project={project.name} info={phone.info} {until} isReady={phone.isReady} onunlock={phone.unlock} onlock={lock} onregistered={readPhone} />
     {#each isOverview ? [] : decided.slice(0, DECIDED_SHOWN) as d (d.ticket + d.received)}
@@ -429,10 +429,10 @@
         {#snippet summaryTab()}<SummaryView {summary} tickets={readAt ? cards : undefined} unread={problems} now={now + phone.ahead * 1000} {before} error={summaryError} />{/snippet}
         {#snippet workersTab()}<WorkersView all={workers} now={now + phone.ahead * 1000} error={workersError} />{/snippet}
       </OverviewView>
-    {:else if phone.info}<p class="text-muted-foreground px-4 py-12 text-center">Unlock with Face ID to see what runs on the computer.</p>
-    {:else if readAt}<p class="text-muted-foreground px-4 py-12 text-center">The Overview is shown only on a registered phone, under the name jaira web was given with --allow-host.</p>{/if}
+    {:else if phone.info}<p class="text-muted-foreground px-4 py-12 text-center">Unlock the page to see what runs on the computer.</p>
+    {:else if readAt}<p class="text-muted-foreground px-4 py-12 text-center">The Overview is shown only on a registered device, under the name jaira web was given with --allow-host.</p>{/if}
   {:else}
-  {#if isLockedOut}<MessageCard message={messageOf({ kind: 'locked' }, 'Nothing was sent: the page is locked. Unlock it with Face ID and press again; what you typed is kept.')} isAlert />{/if}
+  {#if isLockedOut}<MessageCard message={messageOf({ kind: 'locked' }, 'Nothing was sent: the page is locked. Unlock it and press again; what you typed is kept.')} isAlert />{/if}
   {#if until !== undefined}
     <section class="mt-3" aria-label="Questions from the chats">
       {#each gone.slice(0, DECIDED_SHOWN) as [key, q] (key)}

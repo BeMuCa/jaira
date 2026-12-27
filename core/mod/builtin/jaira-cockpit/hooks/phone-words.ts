@@ -42,7 +42,8 @@ export const HEADS = {
   // Nothing was done: press again.
   busy: { look: 'look', head: 'Busy', line: () => 'Press again in a moment' },
   again: { look: 'look', head: 'Not done', line: () => again },
-  locked: { look: 'look', head: 'Locked', line: () => 'Unlock with Face ID' },
+  locked: { look: 'look', head: 'Locked', line: () => 'Unlock the page first' },
+  notVerified: { look: 'look', head: 'Not confirmed', line: () => 'Press again; a security key needs a PIN' },
   noLanguage: { look: 'look', head: 'No language set', line: () => 'Set your language on the computer' },
   cockpitOld: { look: 'look', head: 'Cockpit too old', line: () => 'Restart its session on the computer' },
   noBoard: { look: 'look', head: 'Board not read', line: () => again },
@@ -58,7 +59,7 @@ export const HEADS = {
   nothingToFix: { look: 'bad', head: 'Not accepted', line: () => 'Nothing marked to fix' },
   needAnswer: { look: 'bad', head: 'Not sent', line: () => 'Type your answer first' },
   notYet: { look: 'bad', head: 'Not yet', line: () => 'Pull request review still open' },
-  phoneUnknown: { look: 'bad', head: 'Phone unknown', line: () => 'Register it again' },
+  phoneUnknown: { look: 'bad', head: 'Device unknown', line: () => 'Register it again' },
   wrongCode: { look: 'bad', head: 'Code not taken', line: () => 'Check the code on the computer' },
   keyKept: { look: 'bad', head: 'Maybe still open', line: () => 'Press Lock again' },
   // Nobody knows. Never said as done or not done.
@@ -70,7 +71,7 @@ export const HEADS = {
   cannotDecide: { look: 'look', head: 'Only reading works', line: () => 'Deciding here fails right now' },
   questionsUnread: { look: 'look', head: 'Questions not read', line: () => 'They may be missing or old' },
   noCockpit: { look: 'look', head: 'No cockpit running', line: p => `Open a cockpit in ${p}` },
-  notRegistered: { look: 'look', head: 'Only reading here', line: () => 'Register this phone to decide' },
+  notRegistered: { look: 'look', head: 'Only reading here', line: () => 'Register this device to decide' },
 } satisfies Record<string, Head>
 export type HeadKind = keyof typeof HEADS
 

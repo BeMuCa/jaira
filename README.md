@@ -73,8 +73,8 @@ mixes committed content with scratch state.
   time: the switcher in the bar on the left (on a phone at the top) says how much waits for you in each. Its page
   `/waiting` is made for a phone: the tickets of every board that wait for you, with the cockpit's light and the review's notes.
   `--allow-host <name>` lets a private proxy on the same machine, such as
-  `tailscale serve`, pass it on, to read only — until you register the phone
-  with `jaira web phone add`: then Face ID opens Execute, Translate,
+  `tailscale serve`, pass it on, to read only — until you register the phone or
+  another computer with `jaira web device add`: then Face ID, Touch ID, Windows Hello or a security key opens Execute, Translate,
   Explain and the open questions of your chats there, and the open cockpit carries them out; a new ticket you write there needs no cockpit ([docs/PHONE.md](docs/PHONE.md)).
   - Use case: sort a backlog into features with the mouse, then see how far
     each feature is.
@@ -1208,7 +1208,7 @@ grows by one with every send-back (parking in blocked does not count);
 jaira                      open the home screen: your boards, and what each needs
 jaira board                open the board here directly
 jaira web                  the page in the browser, for every project jaira knows: sort tickets into epics, read a ticket and its notes, write one and assign it; /waiting: what waits for you
-jaira web phone add        let a phone decide on /waiting (Face ID) in every project; ls and rm list and remove phones
+jaira web device add       let a phone or a computer decide on /waiting (Face ID, Windows Hello, a security key) in every project; ls and rm list and remove phones
 jaira worker               the agents jaira started here and how each is doing; start <id>, logs <id>, stop <id> - in a Herdr tab, or as a background session of Claude Code
 jaira queue                which heavy commands run on this machine, what they take and who waits; queue run --as <kind> <command> joins the line
 jaira pr [<branch>]        where the branch's pull request stands (threads, CI, reviews); --watch follows it line by line

@@ -101,10 +101,10 @@ func TestWhatIsNotSignedByThePhoneIsRefusedTwice(t *testing.T) {
 			o := phonetest.New(t, host)
 			o.ID = d.ID
 			return o.Sign(o.Open(c.at.Add(time.Hour)), c.decision("a"))
-		}, "not signed by the phone"},
+		}, "not signed by the device"},
 		"expired": {func(t *testing.T, d *phonetest.Device, c *clock) phone.Signed {
 			return d.Sign(d.Open(c.at), c.decision("a"))
-		}, "open it with Face ID again"},
+		}, "unlock it again"},
 		"a session of a week": {func(t *testing.T, d *phonetest.Device, c *clock) phone.Signed {
 			return d.Sign(d.Open(c.at.Add(7*24*time.Hour)), c.decision("a"))
 		}, "longer than 12 hours"},
@@ -154,7 +154,7 @@ func TestWhatIsNotSignedByThePhoneIsRefusedTwice(t *testing.T) {
 			s := d.Open(c.at.Add(time.Hour))
 			s.AuthData = flip(s.AuthData)
 			return d.Sign(s, c.decision("a"))
-		}, "not signed by the phone"},
+		}, "not signed by the device"},
 		"an id that is a path": {func(t *testing.T, d *phonetest.Device, c *clock) phone.Signed {
 			v := c.decision("a")
 			v.ID = "../../phones"
@@ -293,7 +293,7 @@ func TestARemovedPhoneDecidesNothing(t *testing.T) {
 	if err := s.Submit(d.Sign(open, c.decision("a")), holds); err != nil {
 		t.Fatal(err)
 	}
-	refusedWith(t, s.Remove("iPad"), "no phone is called")
+	refusedWith(t, s.Remove("iPad"), "no device is called")
 	if err := s.Remove("iPhone"); err != nil {
 		t.Fatal(err)
 	}

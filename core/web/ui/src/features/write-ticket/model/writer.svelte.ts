@@ -3,8 +3,8 @@ import { Refused } from '@/shared/api';
 import type { Signing } from '../api/write';
 import type { TicketForm } from './types';
 
-// What stands between this page and a write. open: nothing. locked: Face ID.
-// unregistered: this computer knows no phone. never: nobody can sign here.
+// What stands between this page and a write. open: nothing. locked: the passkey.
+// unregistered: this computer knows no device. never: nobody can sign here.
 type Access = 'open' | 'locked' | 'unregistered' | 'never';
 
 // The right to write from this page: given on the computer itself, a phone's
@@ -39,7 +39,7 @@ export function useWriter() {
     async signing(id: string): Promise<Signing | undefined> {
       if (!isSigned) return undefined;
       const open = await phone.read();
-      if (!open) throw new Refused('The page is locked. Unlock it with Face ID and press again; what you typed is kept.', 'locked');
+      if (!open) throw new Refused('The page is locked. Unlock it and press again; what you typed is kept.', 'locked');
       return { open, id, at: phone.here() };
     },
   };

@@ -66,7 +66,7 @@
     </label>
   {:else}
     <p class="text-muted-foreground">Assignee <span class="text-foreground">{now || 'nobody'}</span></p>
-    {#if writer.access === 'locked'}<div><UnlockButton {writer} label="Unlock with Face ID to change it" /></div>{/if}
+    {#if writer.access === 'locked'}<div><UnlockButton {writer} label="Unlock to change it" /></div>{/if}
   {/if}
   <p class="text-muted-foreground text-sm empty:hidden" role="status">{busy ? 'Saving…' : said}</p>
   {#if error || unread}<p class="text-destructive text-sm" role="alert">{error || unread}</p>{/if}

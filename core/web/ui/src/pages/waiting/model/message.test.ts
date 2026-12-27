@@ -16,14 +16,14 @@ const LONG = 'the size of the export is missing in the header, and nobody can se
 const AGREED: Record<keyof typeof HEADS, [string, string]> = {
   sent: ['Sent', ''], sentNoCockpit: ['Sent', 'Open a cockpit in shop'], working: ['Working on it', ''],
   accepted: ['Accepted', ''], givenBack: ['Given back', ''], answerSent: ['Answer sent', ''], chatOpened: ['Chat opened', ''], moved: ['Ticket moved', ''],
-  busy: ['Busy', 'Press again in a moment'], again: ['Not done', 'Press again'], locked: ['Locked', 'Unlock with Face ID'],
+  busy: ['Busy', 'Press again in a moment'], again: ['Not done', 'Press again'], locked: ['Locked', 'Unlock the page first'], notVerified: ['Not confirmed', 'Press again; a security key needs a PIN'],
   noLanguage: ['No language set', 'Set your language on the computer'], cockpitOld: ['Cockpit too old', 'Restart its session on the computer'], noBoard: ['Board not read', 'Press again'], notRead: ['Not read', 'Press Reload to try again'],
   decided: ['Already decided', 'Now in shop'], textChanged: ['Text has changed', 'Reload and look again'], lookAgain: ['Text has changed', 'Look again, your input is kept'], answerLeft: ['Question has changed', 'Your answer may not have arrived'],
   refused: ['Not accepted', 'shop'], needWhy: ['Not accepted', 'A blocker needs a reason'], nothingToFix: ['Not accepted', 'Nothing marked to fix'], needAnswer: ['Not sent', 'Type your answer first'],
-  notYet: ['Not yet', 'Pull request review still open'], phoneUnknown: ['Phone unknown', 'Register it again'], wrongCode: ['Code not taken', 'Check the code on the computer'], keyKept: ['Maybe still open', 'Press Lock again'],
+  notYet: ['Not yet', 'Pull request review still open'], phoneUnknown: ['Device unknown', 'Register it again'], wrongCode: ['Code not taken', 'Check the code on the computer'], keyKept: ['Maybe still open', 'Press Lock again'],
   unclear: ['Unclear', 'Look at the ticket first'],
   offline: ['No connection', 'This page may be out of date'], remoteGone: ['Remote not reached', 'News from others may be missing'], incomplete: ['List incomplete', 'A ticket may be missing here'],
-  cannotDecide: ['Only reading works', 'Deciding here fails right now'], questionsUnread: ['Questions not read', 'They may be missing or old'], noCockpit: ['No cockpit running', 'Open a cockpit in shop'], notRegistered: ['Only reading here', 'Register this phone to decide'],
+  cannotDecide: ['Only reading works', 'Deciding here fails right now'], questionsUnread: ['Questions not read', 'They may be missing or old'], noCockpit: ['No cockpit running', 'Open a cockpit in shop'], notRegistered: ['Only reading here', 'Register this device to decide'],
 };
 
 test('every kind has a sign, at most three words and at most one line of eight', () => {

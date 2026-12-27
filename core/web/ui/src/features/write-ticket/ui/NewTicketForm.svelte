@@ -135,7 +135,7 @@
 {#if writer.access === 'never'}
   <p class="text-muted-foreground">This address only reads. Write a ticket on the computer where <code>jaira web</code> runs.</p>
 {:else if writer.access === 'unregistered'}
-  <p class="text-muted-foreground">No phone is registered yet. Run <code>jaira web phone add</code> on the computer where <code>jaira web</code> runs and type its code under Waiting; then you can write a ticket here.</p>
+  <p class="text-muted-foreground">No device is registered yet. Run <code>jaira web device add</code> on the computer where <code>jaira web</code> runs and type its code under Waiting; then you can write a ticket here.</p>
 {:else}
   <Card.Root><form bind:this={el} class="px-(--card-spacing)" onsubmit={submit} novalidate>
     <!-- Closed while it is sent: the answer empties the form. -->
@@ -175,7 +175,7 @@
     {#if error}<p class="text-destructive" role="alert">{error}</p>{/if}
     {#if unread}<p class="text-destructive" role="alert">jaira web did not say whether you may write here: {unread}</p>{/if}
     <div class="flex flex-wrap items-center gap-3">
-      {#if writer.access === 'locked'}<UnlockButton {writer} label="Unlock with Face ID to create" />
+      {#if writer.access === 'locked'}<UnlockButton {writer} label="Unlock to create" />
       {:else if unread && !writer.access}<Button onclick={load}>Try again</Button>
       {:else}<Button type="submit" disabled={busy || !writer.access}>{busy ? 'Creating…' : 'Create ticket'}</Button>{/if}
       {#if form}<span class="text-muted-foreground flex items-center gap-1.5 text-sm">It lands in <LaneBadge lane={form.lane} /></span>{/if}
