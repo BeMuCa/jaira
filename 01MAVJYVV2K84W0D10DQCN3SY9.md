@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:00:59Z
+updated-at: 2026-12-27T23:01:03Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -52,7 +52,7 @@ claimed-at: 2026-12-27T22:58:13Z
 - [x] selection by row id, also when a section moves or its entry leaves
 - [x] messages only in the chat: every waiting message has a place, x acknowledges the selected one
 - [x] stable time for derived entries
-- [ ] tests, help, README, release note
+- [x] tests, help, README, release note
 
 ## Progress
 - **2026-12-27 22:51 · Berk** — Berk 2026-12-27: Abschnitte dynamisch nach der neuesten Meldung sortieren, wenn es nicht zu viel Umbau ist; sonst feste Reihenfolge wie im DoD-Punkt. Rejected bleibt ein eigener Abschnitt.
