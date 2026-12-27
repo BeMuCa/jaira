@@ -130,12 +130,13 @@ func TestAFiledIDRefMarksTheFileHereAndNothingElse(t *testing.T) {
 	}
 }
 
-// A ref whose file name does not carry its ID is not a milestone.
-func TestAnIDRefWhoseFileNamesAnotherIDIsSkipped(t *testing.T) {
+// A ref whose file name carries another milestone's ID is its own milestone,
+// and gets its own ID in the name.
+func TestAnIDRefWhoseFileNamesAnotherIDKeepsItsOwn(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	putRef(t, ada, "K3F9QZ", "backend-M7P2RT.md", body)
 	incoming(t, ada, grace)
-	if got := diskFiles(t, grace); got != "" {
+	if got := diskFiles(t, grace); got != "backend-M7P2RT-K3F9QZ.md" {
 		t.Errorf("disk has %s", got)
 	}
 }
