@@ -1,7 +1,7 @@
 ---
 id: 01MAV33F9E3MBJ97CM1Z7KMFSZ
 title: Dateinamen aus Refs werden vor dem Schreiben geprueft
-status: critique
+status: done
 ready: true
 creator: Sascha
 goal: "Ein Holen schreibt und loescht nur Dateien, die jaira selbst dort anlegen wuerde."
@@ -17,9 +17,17 @@ tags:
 blocked-by: []
 related:
   - 01MAS4JM1N0HVYHB4WJKSA3BER
-commits: []
+commits:
+  - 2ca589f25410c7d07c20e0b3de305235c5630bd8
+  - 87ff3ae370490c5f2eb87d536d2749b70654b8fe
+  - 465e0d90402740903a00ed0cc7473a73de061e61
+  - 71e00da043e59caf4baa74617d95bc8b3547b084
+  - d73a54b2b71cde77beec23e1e8faff88fb48c8a5
+  - 9b754a8264d5a3e829f25563fe9806f44fdd321f
+  - 658d691340c51ea795a4170a7a63d8924df494ee
+  - 63329281155c7ec55d2eea67f14ced66f4abbdb8
 created-at: 2026-12-27T06:30:42Z
-updated-at: 2026-12-27T09:23:20Z
+updated-at: 2026-12-27T09:36:28Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-11820
@@ -28,22 +36,20 @@ executed-by: opus-5-6 medium
 outcome-what: "Den Dateinamen eines Meilensteins auf der Platte bildet jetzt milestone.SafeFile: ein einfacher Name mit der ID des Refs bleibt, sonst entsteht einer aus dem lesbaren Teil und der ID; auch auf den Ref kommt nur ein solcher. Kein Meilenstein wird wegen seines Namens uebergangen. Geloescht wird nur, was wirklich im Meilenstein-Verzeichnis liegt. Meilensteine und jaira pull schreiben nicht durch einen Link aus .jaira hinaus. Ein Ticket-Ref, dessen Inhalt eine andere Kennung traegt, ist kein Ticket. Eine alte Datei wird in ihren ID-Ref gemischt statt darueber geschrieben."
 outcome-why: Beim Holen wurde vom Dateinamen nur die Endung geprueft.
 outcome-resolves: "DoD 2, 3, 4, 6, 7 mit Tests belegt; 1 und 5 sind ersetzt. Geprueft: gleichzeitige Schreiber, Fehlerpfade, ungewoehnliche Eingaben, Rechte."
-review-summary: "Volles Review. Der Name eines Meilensteins auf der Platte wird nicht mehr aus dem Ref uebernommen, sondern an einer Stelle gebildet (core/milestone/safename.go SafeFile): ein einfacher Name mit der ID des Refs bleibt Byte fuer Byte, jeder andere wird zu lesbarer Teil + ID; auch was jaira auf einen Ref legt, geht dort durch. Damit wird kein Meilenstein uebergangen, und Aendern, Umbenennen und Mischen laufen wie sonst. Geloescht wird nur, was wirklich im Verzeichnis der Meilensteine liegt. Schreiben geht nur in .jaira: ein Verzeichnis-Link hinaus ist ein Fehler, ein Datei-Link hinaus wird durch die echte Datei ersetzt; jaira pull prueft sein Ziel, bevor es das Ticket nimmt. Ein Ticket-Ref, dessen Inhalt eine andere Kennung traegt, gilt nicht als Ticket. Dazu: eine alte Datei ohne ID wird in den schon vorhandenen ID-Ref gemischt statt darueber geschrieben. DoD 1 und 5 sind durch die Entscheidung des Teamleads (Notiz 08:17) von 6 und 7 abgeloest."
+review-summary: "Delta-Review ab 658d69134: seither kam nur eine Zeile in core/release/notes/7KMFSZ.md dazu, kein Code. Sie sagt, dass eine alte Milestone-Datei ohne ID in den Stand auf dem ID-Ref gemischt wird, statt ihn zu ersetzen; das stimmt mit core/milestone/migrate.go (Migrate, AdoptOld) ueberein. Die ganze Aenderung: jaira bildet den Dateinamen eines Meilensteins aus einem Ref selbst (ein guter Name bleibt, sonst lesbarer Teil plus ID), schreibt durch keinen Link aus .jaira hinaus und nimmt keinen Ticket-Ref an, dessen Inhalt eine andere Kennung traegt."
 round: 8
 back-from: review
 back-by: lane
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: core/release/notes/7KMFSZ.md - es fehlt eine Zeile dazu, dass eine alte Milestone-Datei ohne ID jetzt in den vorhandenen ID-Ref gemischt wird statt ihn zu ueberschreiben (core/milestone/migrate.go:179, TestAnOldFileIsMergedIntoItsIDRef); CLAUDE.md verlangt fuer jedes geaenderte Verhalten eine Notiz
   note: limit: core/milestone/milestone.go WriteFile - das Ersetzen eines Datei-Links nimmt os.Rename ohne die Wiederholung, die WriteAtomic unter Windows hat; haelt ein anderer Prozess die Datei gerade offen, meldet der Befehl einen Fehler, verloren geht nichts
   note: limit: nicht auf Windows oder macOS ausgefuehrt, nur gelesen und go vet fuer Windows; auf HFS+ kann nach einer alten Umbenennung eine Datei mit Umlaut liegen bleiben (unbestaetigt)
-test-verdict: "pass: betroffene Tests gruen (rc=0) an 658d69134: core/refsync ganz, gitref, milestone, ticket, release, wintrap, cli und tui zu Meilensteinen und Holen; ganze Suite nicht gelaufen"
-hunt-verdict: "pass: Nachsuche an 658d69134 ohne Funde"
+test-verdict: "pass: core/release gruen; seit 658d69134 nur eine Zeile Release-Notiz; ganze Suite nicht gelaufen"
+hunt-verdict: "pass: Nachsuche an 658d69134 ohne Funde; seither kein Code"
 question: ""
-review-verdict: "accept: DoD 2, 3, 4, 6 und 7 im Code und mit Tests erfuellt, kein Fehler gefunden; eine fehlende Zeile in der Release-Notiz geht als fix-now zurueck; die ganze Testsuite steht noch aus (tests: affected)"
-review-round: 7
+review-verdict: "accept: das fix-now des letzten Reviews ist geschlossen, DoD 2, 3, 4, 6 und 7 erfuellt (1 und 5 sind ersetzt), kein Fehler gefunden; die ganze Testsuite steht noch aus (tests: affected)"
+review-round: 8
 review-verdict-gaps: |-
-  note: edge: fix-now: core/release/notes/7KMFSZ.md - es fehlt eine Zeile dazu, dass eine alte Milestone-Datei ohne ID jetzt in den vorhandenen ID-Ref gemischt wird statt ihn zu ueberschreiben (core/milestone/migrate.go:179, TestAnOldFileIsMergedIntoItsIDRef); CLAUDE.md verlangt fuer jedes geaenderte Verhalten eine Notiz
   note: limit: core/milestone/milestone.go WriteFile - das Ersetzen eines Datei-Links nimmt os.Rename ohne die Wiederholung, die WriteAtomic unter Windows hat; haelt ein anderer Prozess die Datei gerade offen, meldet der Befehl einen Fehler, verloren geht nichts
   note: limit: nicht auf Windows oder macOS ausgefuehrt, nur gelesen und go vet fuer Windows; auf HFS+ kann nach einer alten Umbenennung eine Datei mit Umlaut liegen bleiben (unbestaetigt)
 review-check: |-
@@ -54,6 +60,7 @@ review-check: |-
   5. cat ../outside.md; cat .jaira/milestones/start-K3F9QZ.md - outside.md still says 'goal: neu', the milestone file says 'goal: drei'
   6. rm -rf ~/try-7kmfsz - the test board is gone
 stop-after-fix: "true"
+given-back: 0 before round 8
 ---
 
 # Dateinamen aus Refs werden vor dem Schreiben geprueft
@@ -167,3 +174,12 @@ In Ordnung, nichts geaendert: Titel im Ticket-Dateinamen core/ticket/id.go:41 (S
 - **2026-12-27 09:22 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-27 09:23 · Sascha** — fix-now aus dem Review geschlossen: eine Zeile in core/release/notes/7KMFSZ.md, kein Code. Darum stop-after-fix gesetzt: kleine Runde.
 - **2026-12-27 09:23 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 09:23 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 09:23 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 09:23 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-27 09:23 · Sascha** — waiting: review (neuer Agent) since 09:23
+- **2026-12-27 09:34 · Sascha** — Review, gelaufen an 633292811, alles gruen: go test core/refsync, core/milestone, core/gitref, core/release, internal/wintrap, core/role (TestEveryInstalledFileIsAShippedVersion). Die Schritte aus review-check nicht noch einmal ausgefuehrt, seit dem letzten Review aenderte sich kein Code.
+- **2026-12-27 09:34 · Sascha** — review: done at 633292811
+- **2026-12-27 09:34 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-27 09:35 · Sascha** — report: Dateinamen aus Refs werden an einer Stelle sicher gebildet, kein Meilenstein wird wegen seines Namens uebergangen, geschrieben und geloescht wird nur in .jaira; Review: accept | signoff, context 148k of 1000k, cache warm 60 min | offen: Abnahme durch eine Person; whole suite: not run yet; nicht auf Windows oder macOS ausgefuehrt; Branch nicht gepusht
+- **2026-12-27 09:36 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
