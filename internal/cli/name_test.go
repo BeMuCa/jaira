@@ -492,7 +492,7 @@ func TestAnOldNameCanBeKept(t *testing.T) {
 			if err := os.WriteFile(file, []byte(list+"\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			blob := strings.TrimSpace(gitOut(t, ada, "hash-object", "-w", file))
+			blob := strings.TrimSpace(gitOut(t, ada, "hash-object", "-w", "--no-filters", file))
 			gitRun(t, ada, "read-tree", "--empty")
 			gitRun(t, ada, "update-index", "--add", "--cacheinfo", "100644,"+blob+","+gitref.PeopleFile)
 			tree := strings.TrimSpace(gitOut(t, ada, "write-tree"))
