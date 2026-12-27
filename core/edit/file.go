@@ -652,3 +652,15 @@ func DeleteAnywhere(s *ticket.Store, y *refsync.Syncer, id, confirm string, chec
 	})
 	return res, refWriteErr(ticket.Handle(cur.ID), "deleted", "press again", err)
 }
+
+// RestoreAnywhere is Restore for the web page: a filed copy made off a ref
+// alone is removed instead of moved, so that undoing leaves no ticket file.
+func RestoreAnywhere(s *ticket.Store, y *refsync.Syncer, id string) error {
+	if t, path, err := s.LoadAnywhere(id); err == nil && s.FiledAwayIDs()[t.ID] == path && t.Rejected.Kind == "" {
+		if dropped, err := y.DropCopy(t.ID, path); err != nil || dropped {
+			return err
+		}
+	}
+	_, err := Restore(s, id)
+	return err
+}

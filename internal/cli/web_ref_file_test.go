@@ -389,3 +389,47 @@ func TestWebInputsOnARefAsOnAFile(t *testing.T) {
 		})
 	}
 }
+
+// Undo of an Archive leaves no ticket file where there was none.
+func TestWebRestoreAfterArchive(t *testing.T) {
+	for _, c := range []struct {
+		name, place string
+		file        bool
+		meanwhile   func(d *decidable)
+	}{
+		{name: "ref only", place: "ref"},
+		{name: "behind", place: "behind"},
+		{name: "CRLF copy", place: "ref", meanwhile: func(d *decidable) {
+			p := d.filed()[0]
+			b, _ := os.ReadFile(p)
+			if err := os.WriteFile(p, bytes.ReplaceAll(b, []byte("\n"), []byte("\r\n")), 0o644); err != nil {
+				d.t.Fatal(err)
+			}
+		}},
+		{name: "pulled ticket", place: "file", file: true},
+		{name: "ref gone meanwhile", place: "ref", file: true, meanwhile: func(d *decidable) {
+			gitRun(d.t, d.bare, "update-ref", "-d", gitref.RefName(d.id))
+			gitRun(d.t, d.ada, "update-ref", "-d", gitref.RefName(d.id))
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d := newDecidable(t, c.place, "in-progress", "grace", false)
+			if code, ans := filings[0].press(d); code != 200 {
+				t.Fatalf("%d %v", code, ans)
+			}
+			if c.meanwhile != nil {
+				c.meanwhile(d)
+			}
+			d.b.want(200, "POST", "/"+d.id+"/restore", ``)
+			if files := ticketFiles(t, d.ada); (len(files) == 1) != c.file {
+				t.Errorf("ticket files %v", files)
+			}
+			if left := d.filed(); len(left) != 0 {
+				t.Errorf("still filed: %v", left)
+			}
+			if got := d.shown(); got["title"] != "Decide me" || got["status"] != "in-progress" {
+				t.Errorf("card: %v %v", got["title"], got["status"])
+			}
+		})
+	}
+}

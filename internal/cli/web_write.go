@@ -416,8 +416,7 @@ func (w *webSource) filed(id string, res *edit.FiledRef, err error) error {
 
 func (w *webSource) Restore(id string) error {
 	defer w.begin()()
-	_, err := edit.Restore(w.s, id)
-	return webErr(err)
+	return webErr(edit.RestoreAnywhere(w.s, w.y, id))
 }
 
 func (w *webSource) Logbook(id string, f web.Filing) error {

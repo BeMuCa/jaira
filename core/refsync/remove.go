@@ -192,3 +192,36 @@ func writeNew(path string, content []byte) error {
 	}
 	return err
 }
+
+// DropCopy removes the filed copy at path where it was made off the ref alone:
+// it says what the ref says or said and never was a file of this checkout, so
+// restoring it needs no ticket file. false leaves it for the caller to move
+// back: without a ref it is the only copy.
+func (y *Syncer) DropCopy(id, path string) (bool, error) {
+	if y == nil || y.Usable() != nil {
+		return false, nil
+	}
+	// Best effort, as a pull: offline, the local ref is what is known.
+	if err := y.fetch(); err != nil && !isOffline(err) && !errors.Is(err, gitref.ErrNoRepo) {
+		return false, err
+	}
+	unlock, err := y.Store.Lock(id)
+	if err != nil {
+		return false, err
+	}
+	defer unlock()
+	ref, _, sha := y.refTicket(id)
+	// A rejection on the ref is taken off a file, as it always is.
+	if ref == nil || ref.Rejected.Kind != "" {
+		return false, nil
+	}
+	have, err := os.ReadFile(path)
+	if err != nil {
+		return false, err
+	}
+	lf := toLF(have)
+	if y.Box.Held(id, have) || y.Box.Held(id, lf) || !y.Repo.HadAt(sha, have) && !y.Repo.HadAt(sha, lf) {
+		return false, nil
+	}
+	return true, os.Remove(path)
+}
