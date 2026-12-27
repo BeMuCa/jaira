@@ -20,25 +20,26 @@ related:
 commits:
   - 35696feb7fdff18325b7cb8ccced547e94fb20a7
   - b0b389f6f453b56e07334a9552af4ae2f804a3b3
+  - 584f00c366679aeea20bf214453897c21380a7ad
 created-at: 2026-12-27T06:18:58Z
-updated-at: 2026-12-27T07:06:46Z
+updated-at: 2026-12-27T07:35:01Z
 assignee: Sascha
 updated-by: Sascha
 claimed-by: NVV6MG-1912884
 claimed-at: 2026-12-27T06:39:27Z
 question: ""
-outcome-what: "lockFile (core/ticket/store.go): die 5 s zaehlen ab dem letzten Halterwechsel, gesamt hoechstens 30 s. Wer 100 ms wartet, setzt die Marke <lock>.wait; Neue warten davor einmal 100 ms. Pausen hoechstens rund 24 ms, zufaellig."
+outcome-what: "lockFile (core/ticket/store.go): die 5 s zaehlen ab dem letzten Halterwechsel, gesamt hoechstens 10 s. Wer 100 ms wartet, setzt die Marke <lock>.wait (O_EXCL, folgt keinem Symlink); Neue warten davor einmal 100 ms. Pausen hoechstens rund 24 ms, zufaellig."
 outcome-why: "Ein Wartender konnte verhungern (ab 4 Dauer-Rivalen immer), und 40 Schreiber zu je 130 ms passen in keine 5 s Gesamtfrist: so fiel die CI um."
-outcome-resolves: "DoD 1, 3, 4 mit Tests belegt; DoD 2 (zehnmal auf Windows) braucht einen Windows-Lauf und ist offen. Geprueft: zwei Schreiber zugleich, haengender Halter, tote und falsch datierte Marke, aeltere Version."
+outcome-resolves: "DoD 1, 3, 4 mit Tests belegt; DoD 2 laeuft als Wegwerf-Workflow auf dem Fork. Geprueft: zwei Schreiber zugleich, haengender Halter, tote, falsch datierte und als Symlink gelegte Marke, Sperre in der Sperre, aeltere Version."
 executed-by: opus-5-6 medium
 review-summary: "none"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: ""
-test-verdict: "fail: TestLockFileAndAnOlderJairaExcludeEachOther verlangt Fairness fuer die alte Version und faellt unter Last"
-hunt-verdict: "fail: bughunt done at b0b389f6f, 2 change (30 s Wartezeit gleich lockStale; Marke folgt einem Symlink), 1 pre-existing (Notiz fuer die Person)"
+back-count: 2
+review-gaps: "nichts entfernt; core/bgrun/lock.go und core/queue sperren mit flock ueber die Lebenszeit eines Prozesses, das ist etwas anderes als lockFile und bleibt getrennt"
+test-verdict: "fail: auf Windows unter voller Last ist 584f00c36 langsamer als die alte Sperre, der Test faellt (Lauf 52072899548)"
+hunt-verdict: "fail: Hunt zu 584f00c36 abgebrochen, der Code wird ersetzt"
 ---
 
 # Der Test TestMarkReadBesideARecordLosesNothing faellt auf langsamen Windows-Rechnern in das Zeitlimit der Sperre
@@ -88,3 +89,11 @@ hunt-verdict: "fail: bughunt done at b0b389f6f, 2 change (30 s Wartezeit gleich 
 - **2026-12-27 07:05 · Sascha** — bughunt: done at b0b389f6f - 3 findings (2 change, 1 pre-existing) in 1 module, first hunt; concurrency, error paths, input, permissions checked in the lock code and its callers; files: core/release/notes/5NG4KM.md core/ticket/lock_wait_test.go core/ticket/store.go
 - **2026-12-27 07:05 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-27 07:06 · Sascha** — Hoechstens 10 s statt 30 s gesamt: Mutate haelt die Ticketsperre, waehrend es auf Outbox- und Journal-Sperre wartet, 2 x 10 s lassen 10 s bis lockStale. Verworfen: die Sperre waehrend des Haltens auffrischen - der Fortschritt wird an genau dieser Zeit erkannt. Die Marke wird jetzt mit O_EXCL neu angelegt und folgt keinem Symlink.
+- **2026-12-27 07:07 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 07:07 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 07:07 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-27 07:18 · Sascha** — waiting: second bug hunt (subagent) and the Windows run on origin since 07:18
+- **2026-12-27 07:22 · Sascha** — Windows-Lauf https://github.com/sashasoft90/jaira/actions/runs/52072899548 (Commit 584f00c36, 2 Dauerschleifen je Kern): neue Sperre 8 von 8 rot, je 55-110 s; alte 8 von 8 rot, je 16-29 s; danach 15-Minuten-Limit. Unter dieser Last ist die neue Sperre also schlechter. Vermutung, noch nicht belegt: 39 Wartende fragen alle 16 ms und mit mehreren Dateizugriffen je Runde, das bremst auf Windows den Halter selbst; oder os.Remove beim Freigeben scheitert, der Fehler wird verschluckt. Naechster Schritt: messen (Dauer je Dateizugriff, Fehler von Remove) auf demselben Wegwerf-Zweig.
+- **2026-12-27 07:30 · Sascha** — Gemessen auf Windows (https://github.com/sashasoft90/jaira/actions/runs/52074633930), 40 Schreiber: ohne Last haelt einer 9 ms, alles in 0,5-0,9 s fertig, kein Fehler von Remove. Mit einer Dauerschleife je Kern dauert ein Create rund 4 s (auch das vergebliche mit O_EXCL), ein Stat nur 15 ms, ein Halter 12 s. Jeder Wartende fragt mit einem Create und bremst so den Halter; die Marke legt je Wechsel bis zu 39 weitere Creates dazu. Weg: mit Stat fragen, Create nur wenn die Sperre weg ist; Marke haelt laenger und wird nur von dem entfernt, der sie gesetzt hat. Bei so voller CPU schafft es auch die alte Sperre nicht: die Last im ersten Lauf war haerter als die CI (dort 130 ms je Halter).
+- **2026-12-27 07:34 · Sascha** — testing: class: Wartende bremsen den Halter; example: Windows, 40 Schreiber, je Kern eine Dauerschleife; fix: mit Stat fragen, Create nur ohne Sperrdatei, Marke lebt 1 s. Gemessen (https://github.com/sashasoft90/jaira/actions/runs/52075365378): volle Last - alte Sperre 4 von 40 in 42 s, 584f00c36 5 von 40, mit Stat und 64 ms Abstand 40 von 40 in 28 s. 3 Schleifen auf 4 Kernen, das trifft die CI (alte Sperre 4,3 s fuer 40) - neu 0,56 s. Der zweite Hunt wurde angehalten, weil er den ersetzten Code las.
+- **2026-12-27 07:35 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)

@@ -74,9 +74,11 @@ const (
 	lockStale   = 30 * time.Second
 
 	// lockYield is how long a waiter waits before newcomers stand back for it,
-	// and how long one stands back. lockPoll caps the pause between two tries.
+	// and how long one stands back. lockMark is how long its mark counts, and
+	// lockPoll caps the pause between two looks at the lock.
 	lockYield = 100 * time.Millisecond
-	lockPoll  = 16 * time.Millisecond
+	lockMark  = time.Second
+	lockPoll  = 64 * time.Millisecond
 )
 
 var (
@@ -2028,9 +2030,18 @@ func LockFile(path string) (func(), error) {
 // From there every waiter has the same chance at each release. The mark is only
 // a request: the lock file alone excludes, so a jaira that does not know the
 // mark is still excluded, and a mark whose waiter died costs one lockYield.
+//
+// A waiter looks with a stat and creates only when there is no lock file. On a
+// busy Windows a create takes seconds, the failing one too, and forty waiters
+// asking that way held up the holder's own write (5NG4KM).
 func lockFile(path string) (func(), error) {
 	start := time.Now()
-	mark := path + ".wait"
+	mark, marked := path+".wait", false
+	defer func() {
+		if marked {
+			os.Remove(mark)
+		}
+	}()
 	if markFresh(mark) {
 		time.Sleep(lockYield)
 	}
@@ -2039,18 +2050,20 @@ func lockFile(path string) (func(), error) {
 	backoff := 2 * time.Millisecond
 
 	for {
-		waited := time.Since(start)
-		if waited >= lockYield && !markFresh(mark) {
-			setMark(mark)
-		}
-		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		fi, err := os.Lstat(path)
 		if err == nil {
-			fmt.Fprintf(f, "%d\n", os.Getpid())
-			f.Close()
-			if waited >= lockYield {
-				os.Remove(mark) // who still waits sets it again
+			err = os.ErrExist
+			if !fi.ModTime().Equal(holder) {
+				holder, progress = fi.ModTime(), time.Now()
 			}
-			return func() { os.Remove(path) }, nil
+		} else {
+			var f *os.File
+			f, err = os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+			if err == nil {
+				fmt.Fprintf(f, "%d\n", os.Getpid())
+				f.Close()
+				return func() { os.Remove(path) }, nil
+			}
 		}
 		// On Windows a lock file the previous holder has just removed stays
 		// "delete pending" until every handle on it is closed, and creating it
@@ -2064,15 +2077,15 @@ func lockFile(path string) (func(), error) {
 		if breakStale(path) {
 			continue
 		}
-		if fi, statErr := os.Stat(path); statErr == nil && !fi.ModTime().Equal(holder) {
-			holder, progress = fi.ModTime(), time.Now()
-		}
+		waited := time.Since(start)
 		if time.Since(progress) > lockTimeout || waited > lockMaxWait {
-			os.Remove(mark)
 			if !os.IsExist(err) {
 				return nil, err
 			}
 			return nil, errLockTimeout
+		}
+		if waited >= lockYield && !markFresh(mark) {
+			marked = setMark(mark) || marked
 		}
 		// Random, so that no waiter keeps missing the same gap.
 		time.Sleep(backoff/2 + rand.N(backoff))
@@ -2081,19 +2094,23 @@ func lockFile(path string) (func(), error) {
 }
 
 // setMark makes a new file with O_EXCL, like the lock: writing to the name would
-// follow a symlink a repository has put there. It may fail, somebody else is
-// setting it then.
-func setMark(mark string) {
+// follow a symlink a repository has put there. It reports whether the mark is
+// this waiter's; another one may be setting it at the same moment.
+func setMark(mark string) bool {
 	os.Remove(mark)
-	if f, err := os.OpenFile(mark, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644); err == nil {
-		f.Close()
+	f, err := os.OpenFile(mark, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		return false
 	}
+	f.Close()
+	return true
 }
 
-// markFresh reports whether a waiter has set the mark within lockYield.
+// markFresh reports whether a waiter has set the mark within lockMark. One from
+// the future, the clock was set back, does not count for longer than that.
 func markFresh(mark string) bool {
 	fi, err := os.Lstat(mark)
-	return err == nil && time.Since(fi.ModTime()) < lockYield
+	return err == nil && time.Since(fi.ModTime()).Abs() < lockMark
 }
 
 // breakStale removes the lock file at path when its holder has died - it is

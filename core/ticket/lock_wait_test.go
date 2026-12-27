@@ -117,7 +117,7 @@ func TestLockFileGivesUpOnAStuckHolder(t *testing.T) {
 }
 
 // The mark of a waiter that died costs whoever comes next one lockYield, not
-// the lock, whatever time it carries; it is gone afterwards.
+// the lock, and nothing once it is older than lockMark, whatever time it carries.
 func TestLockFileDeadWaiterHoldsNobodyUp(t *testing.T) {
 	for name, age := range map[string]time.Duration{"just died": 0, "long dead": time.Hour, "clock set back": -time.Hour} {
 		t.Run(name, func(t *testing.T) {
@@ -139,8 +139,8 @@ func TestLockFileDeadWaiterHoldsNobodyUp(t *testing.T) {
 			if d := time.Since(start); d > time.Second {
 				t.Errorf("a dead waiter held the lock up for %v", d)
 			}
-			if age <= 0 && exists(mark) {
-				t.Error("the dead waiter's mark is still fresh and still there")
+			if fresh := markFresh(mark); fresh != (age == 0) {
+				t.Errorf("mark counts: %v", fresh)
 			}
 		})
 	}
