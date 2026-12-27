@@ -297,7 +297,7 @@ there_start() {
   if [ "$rc" != 0 ]; then
     say "failed $(sed '/^$/d' "$e" | tail -1)"; rm -f "$e"; undo; exit 4
   fi
-  sed -n 's/^claude waits at a dialog/@@note &/p' "$e"; rm -f "$e"
+  sed -n 's/^claude waits at a dialog/@@note &/p; s/^little room for probes/@@note &/p' "$e"; rm -f "$e"
   grep -qs '"defaultMode"' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" "$clone"/.claude/settings*.json \
     || say "note Claude Code there has no permissions.defaultMode: a person picks the mode in that tab, or it asks before every step"
   say "ok $(tail -1 <<<"$out")"

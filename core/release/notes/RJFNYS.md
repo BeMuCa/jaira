@@ -1,0 +1,3 @@
+- Open **Overview** on your registered phone after hours away: its new first tab, **Summary**, says what runs now, what happened since your last visit (marked **new**), what waits for you and what comes next; it needs only `jaira web`, no Claude Code session.
+- Run `jaira update --roles` if the Summary stays thin: its sentences come from the journal the teamlead role writes (`jaira journal`).
+- Expect `jaira web` to ask `gh` or `glab` every ten minutes for merged pull requests and releases of each project it shows; `JAIRA_NO_FETCH=1` turns it off.

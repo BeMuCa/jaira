@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { carried, choicesOf, executeText, isCockpitGone, isMovedSince, marksOf, outcomeOf, payloadOf, planOf, type Choice, type Decided } from './decide.ts';
-import { normalCode } from './passkey.ts';
+import { carried, choicesOf, executeText, isCockpitGone, isMovedSince, marksOf, outcomeOf, payloadOf, planOf, type Choice } from './decide.ts';
+import type { Decided } from '../../../entities/phone/model/types.ts';
+import { normalCode } from '../../../entities/phone/model/passkey.ts';
 import { cardsOf, type Answer } from './waiting.ts';
 
 const LANES = [

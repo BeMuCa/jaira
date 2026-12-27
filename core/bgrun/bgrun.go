@@ -144,5 +144,8 @@ func (t Task) Spawn() {
 	if t.DisableEnv != "" {
 		cmd.Env = append(os.Environ(), t.DisableEnv+"=1")
 	}
-	_ = cmd.Start()
+	if cmd.Start() == nil {
+		// 'jaira web' runs on for days: unwaited, each child stays as a zombie.
+		go func() { _ = cmd.Wait() }()
+	}
 }

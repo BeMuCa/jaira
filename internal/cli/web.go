@@ -43,7 +43,7 @@ func newWebCmd() *cobra.Command {
 	var allowHost string
 	cmd := &cobra.Command{
 		Use:   "web",
-		Short: "Open the review portal in the browser: every project's open tickets by lane, and its epics with their progress",
+		Short: "Open the review portal in the browser: every project's open tickets by lane, its epics with their progress, and a form for a new ticket",
 		Long: `Starts a page on 127.0.0.1 and opens it in the browser. It shows every project
 jaira knows, one at a time. The bar on the left has the project switcher, which
 lists them, each with how many tickets wait there for you, or why it cannot be
@@ -55,7 +55,7 @@ board opened meanwhile, by 'jaira init', 'jaira board' or 'jaira projects add',
 appears within a minute, without a restart. The project stands in the address
 as ?project=<key>, so a reload or a shared link opens the same one.
 
-Board has two tabs on top. "All tickets" shows every open ticket of the project
+Board has three tabs on top. "All tickets" shows every open ticket of the project
 once, in an epic or not, in a column per lane in the board's order; it only
 reads. A lane with no open ticket is a narrow column, finished tickets are not
 shown, and a ticket in a lane the board does not have stands in a column of its
@@ -63,10 +63,13 @@ own at the end, marked "?". Tickets of the other boards of the repository are
 there too, each card naming its board. A ticket file that cannot be read is
 named above the lanes. Click a card to read the ticket. On a phone one lane
 fills the screen: swipe sideways for the next, or tap a lane in the row above,
-which gives each lane that holds tickets with their number. "Epics" is the view
-described next, and what the address without a tab opens. The tab stands in the
-address as #tickets or #epics, so a link opens the same one, and the filters
-stay when you change it.
+which gives each lane that holds tickets with their number. "List" above the
+lanes puts them all below each other instead: tap one to unfold it, again to
+fold it; a filter unfolds every lane with a match. The browser keeps the choice
+for every project and the open lanes for each; "Swipe" leads back. "Epics" is the view
+described next, and what the address without a tab opens. "New ticket" writes
+one. The tab stands in the address as #tickets, #epics or #new, so a link opens
+the same one, and the filters stay when you change it.
 
 On the right of "Epics" are the epics, each with its description and how many of its
 tickets are done; on the left are the open tickets that belong to no epic. Drag
@@ -80,9 +83,19 @@ ticket that counts only because it follows a member has no line of its own and
 cannot be dragged or removed: its card says which member brings it in, and
 taking that one out takes both. Click a ticket to read it: goal, context,
 definition of done and every note, rendered as markdown, without leaving the
-page. Nothing is edited there.
+page. Its assignee can be changed there, as 'jaira set <id> assignee=<name>'
+does, for a ticket that is only on its ref too; when somebody else changed it
+since you opened the ticket, the page says so and writes nothing.
 
-The bar below the tabs filters either of them: a search over title, goal and id, a
+"New ticket" is a form: title, goal, context, definition of done, assignee and
+tags. All but the tags are needed, and the page names what is missing. Assignees
+are the people this board knows, tags the ones 'jaira tags' lists. The ticket is
+the one 'jaira create' would write: it lands in the lane that takes new tickets
+and is sent at once. When the remote refuses it, because you may only read the
+repository, say, the page shows why; the ticket stays as a file on this computer
+and goes out with the next change.
+
+The bar below the tabs filters All tickets and Epics: a search over title, goal and id, a
 lane, a tag, a person (who created it, is assigned it or changed it last), and
 a date range on created, last changed or filed away. Lane, tag and person take
 several values, any of which may match; click a value to turn it into 'not'
@@ -124,14 +137,15 @@ prints its path when it starts.
 
 The page listens only on loopback and answers only requests that name a
 loopback host, so neither another machine nor another web site can reach it.
---allow-host <name> answers one more name, for reading only, so that a private
+--allow-host <name> answers one more name, to read, so that a private
 proxy on the same machine can pass the page on to a phone:
 
   jaira web --no-open --port 7420 --allow-host board.example.ts.net
   tailscale serve --bg 7420
 
 Everybody who reaches that proxy can read the boards of every project in the
-switcher; every change that comes through it is refused.
+switcher; every change that comes through it is refused, unless a registered
+phone signed it: a decision, an answer, a new ticket, an assignee.
 
 A phone may decide there as well, once 'jaira web phone add' registered it, for
 every project in the switcher: ok, fix or ticket on each note, a text, and
@@ -142,6 +156,11 @@ project as it was shown and once only. An open cockpit in that project checks th
 again, carries the decision out and answers on the page; without one the
 decision waits. Known limit: a program running as your user can still call
 'jaira move --force'; the signature protects the page, not the machine.
+
+Once unlocked, the phone also writes a new ticket and changes the assignee of an
+open one, under Board as on this computer. The phone signs the whole content,
+'jaira web' checks that and writes it itself: no cockpit is needed. What you
+typed into the form stays in the browser until the ticket is there.
 docs/PHONE.md walks through it.
 
 Stop it with Ctrl-C.`,
@@ -179,7 +198,7 @@ Stop it with Ctrl-C.`,
 			url := "http://" + l.Addr().String() + "/"
 			fmt.Fprintf(cmd.OutOrStdout(), "jaira web: %s  (Ctrl-C to stop)\n", url)
 			if allowHost != "" {
-				fmt.Fprintf(cmd.OutOrStdout(), "jaira web: also answers requests for %s, read only; what waits for you: /waiting; to decide there too: jaira web phone add\n", allowHost)
+				fmt.Fprintf(cmd.OutOrStdout(), "jaira web: also answers requests for %s, read only; what waits for you: /waiting; to decide and write tickets there too: jaira web phone add\n", allowHost)
 			}
 			if logPath != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "jaira web: log %s\n", logPath)
@@ -217,7 +236,7 @@ Stop it with Ctrl-C.`,
 	}
 	cmd.Flags().IntVar(&port, "port", 0, "port on 127.0.0.1 to listen on (default: a free one)")
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "print the address but do not open a browser")
-	cmd.Flags().StringVar(&allowHost, "allow-host", "", "one more host name to answer, for reading only: the name a private proxy on this machine passes on")
+	cmd.Flags().StringVar(&allowHost, "allow-host", "", "one more host name to answer, for reading and for what a registered phone signs: the name a private proxy on this machine passes on")
 	cmd.AddCommand(newWebPhoneCmd(), newWebDecisionsCmd(), newWebAsksCmd())
 	return cmd
 }
@@ -297,7 +316,12 @@ func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, er
 		srv.Log = log.New(logger.Writer(), filepath.Base(root)+": ", logger.Flags()|log.Lmsgprefix)
 	}
 	if src.refs.Usable() == nil {
-		srv.Fetch = func() error { return fetchInChild(root) }
+		srv.Fetch = func() error {
+			// The fetch below is told to start nothing in the background, so the
+			// journal's merges and releases are asked for here.
+			spawnJournalSync(src.refs.RepoState(), root, settings.Load().FetchInterval())
+			return fetchInChild(root)
+		}
 		srv.Push = src.push
 		srv.Refused = src.refused
 	}

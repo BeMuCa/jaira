@@ -1,0 +1,3 @@
+- Pass text with Windows line ends to `jaira create`, `jaira note`, `jaira dod --add` or `jaira web` as it is: it is stored with plain line breaks, and the next change of the ticket no longer fails or lands on the wrong line.
+- Change a ticket an older jaira wrote with carriage returns in its goal or context as usual: it is read with its line breaks, and the next write stores it clean.
+- Keep a ticket file with CRLF line ends and comments in its head if you have one: a write no longer lands on the line below the one it meant.

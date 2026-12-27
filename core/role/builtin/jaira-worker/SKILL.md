@@ -261,6 +261,25 @@ nothing else removes it. A job still running with its working directory in
 the worktree, or a one-off container with it mounted, keeps it as well;
 the lock is for the time between them, and for a job started elsewhere.
 
+### Probes and test builds
+
+Probe repositories, copies of the sources and test builds are yours to clear
+away: nobody else knows they are finished, and on 2026-12-26 such leftovers
+had filled a server's `/tmp` and made tests of every project fail with "no
+space left on device".
+
+- Small ones go into your scratchpad directory. More than about 100 MB — a
+  build, a clone with its dependencies — does not go under `/tmp` where that is
+  a RAM disk (`df /tmp` names `tmpfs`): make a folder of your own with
+  `mkdir -p ~/.cache/jaira-probes && mktemp -d ~/.cache/jaira-probes/<ID>.XXXXXX`
+  and point `TMPDIR` there for that command. Another agent on the same ticket
+  has its own.
+- Before you report, delete every one you made, by its path, and stop what you
+  started in it. Only your own: a folder you did not make stays.
+
+`reap.sh` removes the session's scratch folder after the merge; that can be days
+away, and it never looks into `~/.cache/jaira-probes`.
+
 ### Heavy runs go through the queue
 
 A heavy run goes through `jaira queue run --as <kind> <command>`, in testing
@@ -394,7 +413,13 @@ beside you.
 
 ```bash
 { test "${HERDR_ENV:-}" = 1 || test -n "${HC_TERMINAL_ID:-}"; } && echo herdr
+test -n "${CLAUDE_JOB_DIR:-}" && echo background
 ```
+
+`background` means jaira started you without Herdr, as a background session of
+Claude Code: take 1 below as well, whatever the first line said. `run-lane.sh`
+then starts the agent as a background session too, and every "tab" below is
+that session: a person opens it with `claude attach <id>`.
 
 The scripts are the dispatcher's, not copies: `jaira roles install` writes
 every role into one skills directory, so from this file they are
