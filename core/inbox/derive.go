@@ -204,8 +204,10 @@ func ReadGone(s *ticket.Store, read map[string]time.Time, derived []Entry, ticke
 		id, _, _ := strings.Cut(rest, ":")
 		isGone := false
 		if kind == "milestone_done" {
-			if m := milestones[id]; m != nil {
-				isGone = m.Filed() || slices.ContainsFunc(m.Members(), func(id string) bool {
+			if m := milestones[id]; m == nil {
+				isGone = milestoneFiled(s, id)
+			} else {
+				isGone = slices.ContainsFunc(m.Members(), func(id string) bool {
 					t := onBoard[id]
 					return t != nil && !terminal(t) && t.UpdatedAt.After(at)
 				})
@@ -220,6 +222,20 @@ func ReadGone(s *ticket.Store, read map[string]time.Time, derived []Entry, ticke
 		}
 	}
 	return gone
+}
+
+// milestoneFiled says whether a milestone that is not on the board is filed away:
+// its file is in the logbook, or lies marked beside the board's.
+func milestoneFiled(s *ticket.Store, id string) bool {
+	_, _, ok := s.FiledMilestone(func(base string) bool {
+		_, fileID, _ := milestone.FileIdentity(base)
+		return fileID == id
+	})
+	if ok {
+		return true
+	}
+	m, err := milestone.Load(s.Root, id)
+	return err == nil && m.Filed()
 }
 
 // boardTerminal says whether a ticket is in the terminal lane of its own board.

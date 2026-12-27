@@ -258,10 +258,9 @@ func TestReadGoneNeedsTheBoardToSaySo(t *testing.T) {
 	ready := "pr_ready:" + id
 	done := "milestone_done:ABC234"
 	later := t0.Add(time.Hour)
-	ms := func(status string) []*milestone.Milestone {
+	ms := func() []*milestone.Milestone {
 		m := milestone.New("q4", 1, t0)
 		m.ID = "ABC234"
-		m.Status = status
 		m.Add(id)
 		return []*milestone.Milestone{m}
 	}
@@ -283,11 +282,10 @@ func TestReadGoneNeedsTheBoardToSaySo(t *testing.T) {
 		{"done, then sent back", ready, asked("in-progress", "", later), nil, false, true},
 		{"done, a pull request is known", ready, asked("done", "", later), nil, false, false},
 		{"done, its lanes cannot be read", ready, otherBoard(asked("done", "", later)), nil, false, false},
-		{"a ticket of the milestone is open again", done, asked("in-progress", "", later), ms("open"), false, true},
-		{"the milestone was read with an older ticket", done, asked("in-progress", "", t0.Add(-time.Hour)), ms("open"), false, false},
-		{"the milestone's ticket was not read", done, nil, ms("open"), false, false},
+		{"a ticket of the milestone is open again", done, asked("in-progress", "", later), ms(), false, true},
+		{"the milestone was read with an older ticket", done, asked("in-progress", "", t0.Add(-time.Hour)), ms(), false, false},
+		{"the milestone's ticket was not read", done, nil, ms(), false, false},
 		{"the milestone was not read", done, nil, nil, false, false},
-		{"the milestone is filed", done, nil, ms(milestone.StatusFiled), false, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if c.filed {
@@ -310,6 +308,47 @@ func TestReadGoneNeedsTheBoardToSaySo(t *testing.T) {
 			}
 			if gone := ReadGone(s, map[string]time.Time{c.key: t0}, []Entry{{Key: c.key}}, tickets, c.ms); len(gone) != 0 {
 				t.Errorf("an entry that waits is gone: %v", gone)
+			}
+		})
+	}
+}
+
+// A filed milestone is not among those the board reads, so its mark goes by the
+// file: in the logbook, where filing puts it, or marked beside the board's, where
+// a fetch leaves it.
+func TestTheReadMarkOfAFiledMilestoneGoes(t *testing.T) {
+	for _, dir := range []string{"logbook", "milestones"} {
+		t.Run(dir, func(t *testing.T) {
+			root := t.TempDir()
+			t.Setenv("JAIRA_HOME", filepath.Join(root, "home"))
+			s, err := ticket.At(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.Init(); err != nil {
+				t.Fatal(err)
+			}
+			m := milestone.New("q4", 1, t0)
+			m.ID = "ABC234"
+			read := map[string]time.Time{"milestone_done:ABC234": t0}
+			if gone := ReadGone(s, read, nil, nil, nil); len(gone) != 0 {
+				t.Fatalf("gone %v while nothing is filed", gone)
+			}
+			m.SetStatus(milestone.StatusFiled)
+			if err := m.Save(root); err != nil {
+				t.Fatal(err)
+			}
+			if dir == "logbook" {
+				if _, err := s.LogbookMilestone(m.FileName(), "berk-20261201"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			all, err := milestone.LoadAll(root)
+			if err != nil || len(all) != 0 {
+				t.Fatalf("the board reads %d milestones, %v; want none", len(all), err)
+			}
+			if gone := ReadGone(s, read, nil, nil, all); len(gone) != 1 {
+				t.Errorf("gone %v, want the milestone's mark", gone)
 			}
 		})
 	}

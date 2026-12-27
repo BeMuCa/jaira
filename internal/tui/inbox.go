@@ -91,7 +91,11 @@ func (m *Model) loadInbox() {
 	} else {
 		m.commsGone = selected
 	}
-	m.commsIdx = min(m.commsIdx, max(0, len(m.inboxEntries)-1))
+	last := len(m.inboxEntries) - 1
+	if m.commsGone != "" {
+		last++ // the place of an entry that left may be below the last row
+	}
+	m.commsIdx = min(m.commsIdx, max(0, last))
 	if gone := inbox.ReadGone(m.store, st.Read, derived, m.allTickets, m.milestones); len(gone) > 0 {
 		if err := inbox.ForgetRead(m.store.RepoStateDir(), gone); err != nil {
 			m.inboxStuck = true
@@ -101,10 +105,13 @@ func (m *Model) loadInbox() {
 	// A message for the conversation on screen belongs into it; the selected
 	// message stays selected, or the newest one when that was.
 	if m.mode == modeComms && m.commsTab == commsChat && m.chatIdx < len(m.chatPartners) && m.unreadFrom(m.chatPartners[m.chatIdx]) > 0 {
-		at, newest := m.chatMsgIdx, m.chatMsgIdx >= len(m.chatLines)-1
+		var selected inbox.ChatLine
+		if m.chatMsgIdx < len(m.chatLines)-1 {
+			selected = m.chatLines[m.chatMsgIdx]
+		}
 		m.loadChat()
-		if !newest {
-			m.chatMsgIdx = min(at, max(0, len(m.chatLines)-1))
+		if i := slices.IndexFunc(m.chatLines, func(l inbox.ChatLine) bool { return sameMail(l.Mail, selected.Mail) }); i >= 0 {
+			m.chatMsgIdx = i
 		}
 	}
 	m.readShown()
@@ -161,9 +168,14 @@ func (m *Model) readShown() {
 		}
 		// A message that could not be read has no line and no time.
 		return e.At.IsZero() && sentBy(e, partner) || slices.ContainsFunc(m.chatLines, func(l inbox.ChatLine) bool {
-			return !l.Out && l.From == e.From && l.Text == e.Text && l.At.Equal(e.At)
+			return !l.Out && sameMail(l.Mail, inbox.Mail{From: e.From, Text: e.Text, At: e.At})
 		})
 	})
+}
+
+// sameMail says whether two messages are the same one, by who wrote what when.
+func sameMail(a, b inbox.Mail) bool {
+	return a.From == b.From && a.Text == b.Text && a.At.Equal(b.At)
 }
 
 // sentBy says whether e is a message on the inbox ref of the chat partner with
@@ -518,6 +530,7 @@ func (m *Model) ackEntry(e inbox.Entry) bool {
 	}
 	m.loadInbox()
 	m.commsGone = ""
+	m.commsIdx = min(m.commsIdx, max(0, len(m.inboxEntries)-1))
 	return true
 }
 
@@ -648,7 +661,7 @@ func (m *Model) renderNotifications(rows int) string {
 			costs[i]++
 		}
 	}
-	start, end := fitWindow(m.commsIdx, costs, rows)
+	start, end := fitWindow(min(m.commsIdx, len(costs)-1), costs, rows)
 	now := time.Now()
 	var list []string
 	for i := start; i < end; i++ {

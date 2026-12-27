@@ -241,6 +241,38 @@ func TestAMessageForTheOpenConversationAppearsAndIsRead(t *testing.T) {
 	}
 }
 
+// The selected message stays selected when one from before it arrives late.
+func TestALateMessageDoesNotMoveTheSelectedOne(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 150, 40)
+	repo := mailRepo(t)
+	send := func(text string, ago time.Duration) inbox.Entry {
+		t.Helper()
+		e := inbox.Entry{Key: "msg:" + text, Kind: inbox.Message, From: "bob", Text: text, At: time.Now().Add(-ago).UTC()}
+		if err := inbox.Send(repo, inbox.Slug("ada"), inbox.Slug("bob"), inbox.Mail{At: e.At, From: e.From, Text: e.Text}); err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	send("one", 3*time.Hour)
+	send("two", 2*time.Hour)
+	send("three", time.Hour)
+	m.refSync = &refsync.Syncer{Repo: repo}
+	press(m, "i")
+	press(m, "C")
+	press(m, "enter")
+	pressKey(m, "up")
+	for _, late := range []inbox.Entry{send("late", 150*time.Minute), send("newest", 0)} {
+		if _, err := inbox.Record(m.store.RepoStateDir(), late); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m.loadInbox()
+	if got := m.chatLines[m.chatMsgIdx].Text; len(m.chatLines) != 5 || got != "two" {
+		t.Errorf("%q of %d messages is selected, want two of 5", got, len(m.chatLines))
+	}
+}
+
 // The selection stays on its entry when entries arrive above it or leave; when
 // its own entry leaves by itself, nothing is selected until the reader moves, so
 // x and enter hit no other row. x itself goes on to the next row.
@@ -286,6 +318,11 @@ func TestTheSelectionStaysOnItsEntry(t *testing.T) {
 	wantCounts(t, m, "nothing selected", 2, 0)
 	pressKey(m, "down")
 	selected("down", "d")
+	recordInbox(t, m, takenEntry("e", 5))
+	pressKey(m, "down")
+	leave("e")
+	pressKey(m, "up")
+	selected("up from the last row, which left", "d")
 	leave("d")
 	pressKey(m, "up")
 	selected("up", "newest")

@@ -20,7 +20,7 @@ related: []
 follows: 01M8MATJVWTNTWS8075FVX6N7V
 commits: []
 created-at: 2026-12-26T16:52:50Z
-updated-at: 2026-12-27T01:56:59Z
+updated-at: 2026-12-27T02:03:02Z
 updated-by: Berk
 claimed-by: 571PM3-worker
 claimed-at: 2026-12-27T01:47:39Z
@@ -29,12 +29,12 @@ outcome-what: "The head counts Notifications and Chat apart (Nn Cn when narrow).
 outcome-why: "The person sent the first version back on 2026-12-27: opening the view must not count everything as seen, and what has been seen must not come back after 30 days."
 outcome-resolves: "Items 3, 4, 5, 7, 9, 10 and 11 by the tests named in their proofs; 1, 2 and 6 unchanged. Checked: two writers, failed and partial reads, a failed write, too small windows, several names of one person. Open for the person: item 8."
 review-summary: "none"
-review-gaps: "inboxFresh and the 30 day rule removed, one readShown for every place; list and people widths shared by drawing and the on-screen check; nothing else to remove"
-test-verdict: "pass: round 3: core/inbox and internal/tui green (RC=0), vet clean; a failed mark is tried once and again after a reload (TestAFailedReadMarkIsNotRetriedOnEveryKey). Items 1-7 and 9 hold as in round 2. Left for the person: item 8. Whole suite not run (tests: affected)"
-hunt-verdict: "pass: stop-after-fix, no hunt in round 3; last hunt at e86d0c345, no blocker"
-round: 4
-back-from: signoff
-back-by: person
+review-gaps: "inboxFresh and the 30 day rule removed, one readShown for every place; list and people widths shared by drawing and the on-screen check; sameMail shared by the read check and the kept selection; nothing else to remove"
+test-verdict: "pass: core/inbox and internal/tui green (RC=0), vet clean; items 1-7 and 9-11 checked by their tests, new ones for a filed milestone, up after the last row left, a late message. Throwaway board 120x32 at 01365a2de: Notifications 3 Chat 3; i 2/3; down 1/3; C (on bob) 1/2; down (grace) 1/0; restart 1/0; narrow N1 C0. Failure paths: unreadable and unwritable inbox file, tickets missing from a read. Two writers at once: TestMarkReadBesideARecordLosesNothing. Left for the person: item 8. Whole suite not run (tests: affected)"
+hunt-verdict: "pass: bughunt done at 01365a2de, 4 change: the blocker and two edges fixed, one kept as a limit (same key while no board is open); no hunt after the fix (stop-after-fix)"
+round: 5
+back-from: testing
+back-by: lane
 back-count: 1
 review-verdict: "accept: the fix-now edge is closed (one warning, no retry until the next reload, tested); items 1-7 and 9 hold, counters checked in a real run on a throwaway board. Open for the person: item 8. Whole suite not run (tests: affected)"
 review-round: 3
@@ -43,7 +43,7 @@ review-verdict-gaps: |-
   note: elsewhere: internal/tui/inbox.go commsIdx - the notification cursor is a list index, so an entry that arrives above it while Comms is open moves the selection, and x or enter then act on another row; there before this ticket, new ticket
   note: limit: an older installed jaira that writes the same clone's inbox.json does not know the read marks and drops them, so looked-at entries count again until looked at once more; no entry is lost
 review-check: "1. cd ~/code/X_General/jaira-571PM3 && go build -o /tmp/jaira-571 ./cmd/jaira && eval \"$(bash /tmp/claude-1000/s/072678183298/scratchpad/demo-571.sh /tmp/jaira-571 2>/dev/null | tail -1)\" (builds this change and starts it on a throwaway board; press enter on the start screen)  2. look top right: Notifications 3 and Chat 3, both highlighted  3. press i: headings HANDED TO YOU 2, CHAT MESSAGES 3, MILESTONES AND EPICS 1, each row says new; Notifications is now 0, Chat still 3  4. press C, arrow down to grace, enter: '2 new' beside her name goes and Chat is 1  5. press esc twice, then i: all entries are still listed, none of the notifications says new  6. press esc, make the window narrow (about 35 columns): the head shows N0 C1"
-stop-after-fix: ""
+stop-after-fix: "true"
 given-back: 0 before round 3
 ---
 
@@ -139,3 +139,17 @@ given-back: 0 before round 3
 - **2026-12-27 01:56 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-27 01:56 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-27 01:56 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-27 01:57 · Berk** — waiting: bug hunt after the rework (agent) since 02:57
+- **2026-12-27 01:57 · Berk** — for the review-check: demo moved to ~/jaira-demo (demo-571.sh, jaira-571 is built from 01365a2de; rebuild with go build -o ~/jaira-demo/jaira-571 ./cmd/jaira). Start: eval "$(bash ~/jaira-demo/demo-571.sh ~/jaira-demo/jaira-571 2>/dev/null | tail -1)", enter on the start screen. Expect Notifications 3 Chat 3; i -> 2 3; down -> 1 3; C (selection on bob) -> 1 2; down to grace -> 1 0; q out and the same start line again keeps 1 0. The earlier steps with /tmp and 'i -> 0' are out of date.
+- **2026-12-27 01:57 · Berk** — correction to the note above: the script builds a NEW board each time, so keep its line: L=$(bash ~/jaira-demo/demo-571.sh ~/jaira-demo/jaira-571 2>/dev/null | tail -1); eval "$L" starts it, and eval "$L" again after quitting is the restart that keeps the numbers.
+- **2026-12-27 02:00 · Berk** — bughunt: change: blocker: core/inbox/derive.go:208 (ReadGone), fed by internal/tui/model.go reload (milestone.LoadAll) - class: the read mark of a milestone_done entry is never dropped when its milestone is filed, because LoadAll leaves filed milestones out, so ReadGone gets no milestone for the key and its m.Filed() branch is never reached from the board. Effects: one mark stays in inbox.json for every milestone that was looked at and then filed, without limit; each such mark also makes every reload list the archive and logbook folders again; and a milestone restored and finished again counts as already seen. Marked blocker only because the definition of done asks for a bounded set; the practical harm is a few bytes per milestone. TestReadGoneNeedsTheBoardToSaySo passes a filed milestone in by hand, which the real caller never does, so it does not catch this. ran: scratch test in internal/tui: milestone done, i, esc, then the real jaira logbook q4 and three reloads: 0 entries, 0 milestones, read still holds milestone_done:ABC234
+- **2026-12-27 02:00 · Berk** — bughunt: change: core/inbox/derive.go:175 (ReadGone) with internal/tui/inbox.go:81 (loadInbox) - class: a derived entry that goes away and comes back under the same key between two reloads of a board stays read, because only the board view calls ReadGone and only for keys missing at that moment; the time in the mark is not compared with the entry. Reached when the board is closed meanwhile, or one fetch brings both moves. Keys: pr_ready:<id>, milestone_done:<id>, and a question or acceptance with the same text. Example: ticket done and looked at, board closed, sent back and done again, board opened: Notifications does not rise. Not a blocker: the entry is listed, and a newer time alone cannot tell this from a mere note on the ticket. ran: scratch test in internal/tui: N1, looked N0, in-progress and done again, reload: N0
+- **2026-12-27 02:00 · Berk** — bughunt: change: internal/tui/inbox.go:94 and :462 (loadInbox, moveComms) - class: when the selected notification was the last row and leaves by itself, commsIdx is clamped onto the row above it, but moveComms treats it as the row after the gone one; up then skips the row directly above. Example: a b c, on c, c leaves, up lands on a, not b. Not a blocker: only the cursor. ran: scratch test in internal/tui
+- **2026-12-27 02:00 · Berk** — bughunt: change: internal/tui/inbox.go:104 (loadInbox) - class: in the open conversation the selected message is kept by its index, not by the message, so a message with an earlier time than the selected one (sent from another machine and pushed later, clocks that differ) moves the selection to another message, and m then opens what that one mentions. Example: one two three, on two, late arrives with a time between one and two: late is selected. Not a blocker: rare, nothing is written. ran: scratch test in internal/tui
+- **2026-12-27 02:00 · Berk** — hunt report: 4 findings, all change, 1 blocker, as notes on 571PM3 | follow-up hunt since e86d0c345: core/inbox/derive.go read whole (new to the change), of derive_test.go only the new ReadGone test; core/inbox/inbox.go, internal/tui/inbox.go, model.go, view.go and tests as the diff with the code around it | not blind: the whole ticket was printed with jaira show in the same step that loaded the skill, so goal, dod, outcome and earlier notes were seen, and the blocker mark leans on a dod item. Ran on a copy of HEAD in the scratchpad: go test ./core/inbox and the Comms, chat, notification and read tests of internal/tui, green. Not checked: the full internal/tui suite, Windows, a real terminal, two worktrees with different copies of one ticket
+- **2026-12-27 02:00 · Berk** — bughunt: done at 01365a2de - 4 findings (4 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/derive.go core/inbox/derive_test.go core/inbox/inbox.go core/inbox/inbox_test.go core/release/notes/571PM3.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
+- **2026-12-27 02:00 · Berk** — worked: testing on opus-5-6 low (by jaira move)
+- **2026-12-27 02:02 · Berk** — round after the hunt at 01365a2de: fixed the filed milestone (ReadGone asks the logbook and the marked file), up after the last row left, and the selected chat message when one arrives late. Left as it is: an entry that goes and comes back under the same key while no board is open stays read, the identity rule x has too; the entry is listed. stop-after-fix set by the worker: the main session asked for one hunt, the fix is small and touches no lock and no parser.
+- **2026-12-27 02:02 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-27 02:02 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-27 02:02 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
