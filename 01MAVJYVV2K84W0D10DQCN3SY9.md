@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T23:08:05Z
+updated-at: 2026-12-27T23:08:07Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -75,3 +75,4 @@ review-gaps: "Optimize by the worker: enter-on-a-message path, its helper openCh
 - **2026-12-27 23:00 · Berk** — A finished milestone whose tickets are all filed away had the time of the read (Now): it would have jumped to the top on every reload. It has its creation time now. The other derived entries use the ticket's updated-at, which only changes with the ticket.
 - **2026-12-27 23:08 · Berk** — worked: critique on opus-5-6 (by jaira move)
 - **2026-12-27 23:08 · Berk** — worked: optimize on opus-5-6 (by jaira move)
+- **2026-12-27 23:08 · Berk** — waiting: one bug hunt over feat/cn3sy9 for CN3SY9, BKHK32 and JAS3WT together (background agent) since 00:08
