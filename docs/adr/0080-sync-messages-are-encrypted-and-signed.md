@@ -33,9 +33,13 @@ A signature of our own is needed.
    or moved to another inbox. The signer is named inside the ciphertext as well, so nobody can
    sign somebody else's ciphertext as their own.
 3. **Trust.** A machine remembers the first keys it sees for a person, and they count. It says
-   so once in the inbox, with the fingerprint, and that somebody of that name who had a key here
-   before is somebody else; what a clone finds on the list at first is one entry. A first key
-   under the user's own name is named as well, unless it is this computer's. A later key of the same
+   so once in the inbox, with the fingerprint, and whether the name was on the list before without
+   a key or is a new one; what a clone finds on the list at first is one entry. On the user's own
+   line only this computer's key counts by itself, and what it has signed: any other is named in
+   the inbox and waits, the first one too, or whoever writes one there early would read what the
+   user writes. So two computers of one person are confirmed once on each. The user id on a line
+   (`id=`) says which line a computer takes for its user's and proves nothing: no key counts
+   because of it. A later key of the same
    person gives a warning, and nothing is encrypted to it until somebody confirms it with
    `jaira people trust <name> <fingerprint>`. One exception: a key that an already known key of
    the same person has signed counts at once. Confirming your own second computer on the first
@@ -64,11 +68,11 @@ A signature of our own is needed.
 - Whoever steals a secret key reads every message encrypted to it that was kept anywhere.
 - An old message can be pushed again into another repository in which the same two people write
   to each other. It is still a message its sender wrote.
-- jaira 0.7.2 shipped `jaira msg` in plain text. A line it wrote is shown as unproven: the entry
+- jaira 0.7.2 and 0.7.3 have `jaira msg` in plain text. A line they wrote is shown as unproven: the entry
   has no text and names the ticket, and the text goes into the local copy with a mark. The line
   stays on the ref like any other, so it is readable there that long. The copy takes at most 4 MB
   of unproven text, since anybody who may push can write it; a line that is too long (128 KB) or
-  does not fit is not kept, and the entry says how to read it on the ref. 0.7.2 shows a sealed
+  does not fit is not kept, and the entry says how to read it on the ref. They show a sealed
   line as a fixed note to update, from two unsigned fields that the new code never reads.
 - The local copy keeps a message once per repository, and `--rm` deletes it in all of them for
   good. A repository is known by its remote's URL. So two clones that spell it differently each

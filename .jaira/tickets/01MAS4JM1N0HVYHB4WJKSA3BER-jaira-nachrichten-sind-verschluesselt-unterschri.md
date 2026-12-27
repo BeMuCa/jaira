@@ -1,7 +1,7 @@
 ---
 id: 01MAS4JM1N0HVYHB4WJKSA3BER
 title: "jaira-Nachrichten sind verschluesselt, unterschrieben und verschwinden nach dem Lesen wieder vom Ref"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "Ueber jaira kann man sich schreiben, ohne dass Fremde mitlesen, ohne dass jemand sich als ein anderer ausgibt und ohne dass die Refs wachsen."
@@ -25,15 +25,15 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:17:58Z
-updated-at: 2026-12-27T04:31:45Z
+updated-at: 2026-12-27T05:54:36Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-463
 claimed-at: 2026-12-27T00:35:29Z
 question: ""
-outcome-what: "jaira-Nachrichten werden mit age fuer die bestaetigten Rechner beider Seiten verschluesselt und mit ed25519 unterschrieben. Neu: Schluessel je Rechner, 'jaira people trust', 'jaira messages' (lokale Kopie), --kind/--about/--lang, Grenzen und Passwort-Pruefung. Der Inbox-Ref hat keine Historie; Gelesenes geht nach 7, alles nach 28 Tagen, auch Klartext von 0.7.2. Unbewiesene Texte belegen in der Kopie hoechstens 4 MB; ein nicht gesendeter Chat-Text bleibt bei seiner Person."
+outcome-what: "jaira-Nachrichten werden mit age fuer die bestaetigten Rechner beider Seiten verschluesselt und mit ed25519 unterschrieben. Neu: Schluessel je Rechner, 'jaira people trust', 'jaira messages' (lokale Kopie), --kind/--about/--lang, Grenzen und Passwort-Pruefung. Der Inbox-Ref hat keine Historie; Gelesenes geht nach 7, alles nach 28 Tagen, auch Klartext von 0.7.2 und 0.7.3. Jeder erste Schluessel wird einmal gemeldet; auf der eigenen Zeile zaehlt nur, was dieser Rechner ist oder bestaetigt hat. Mit 0.7.3 zusammengefuehrt."
 outcome-why: "Nachrichten lagen im Klartext auf einem Ref, den jeder mit dem Repo liest, und blieben fuer immer. age beweist den Absender nicht, darum die eigene Unterschrift."
-outcome-resolves: "DoD 1-11 und 13 mit Tests belegt (siehe proof). Offen fuer Menschen: DoD 12, in Comms (Taste i) senden und empfangen, Meldung ueber neuen Schluessel und Zeile beim ersten Start ansehen."
+outcome-resolves: "DoD 1-11, 13 und 14 mit Tests belegt (siehe proof). Offen fuer Menschen: DoD 12, in Comms (Taste i) senden und empfangen, Meldung ueber neuen Schluessel und Zeile beim ersten Start ansehen."
 executed-by: opus-5-6 medium
 review-summary: "none"
 round: 16
@@ -78,12 +78,12 @@ review-check: "1. cd ~/projects/.worktrees/jaira-sa3ber && go run ./cmd/jaira  2
 - [x] Ein Rechner traegt seinen Schluessel einmal je Rechner und Board selbst ein (Start des Boards, jaira inbox, jaira msg), nur wo die Refs schon geteilt sind, mit einer Zeile dazu; offline versucht er es spaeter ohne Fehler; Test (decision Teamlead 2026-12-26)
   proof: core/refsync/refsync.go PublishKey, internal/tui/refs.go fetchRefs, internal/cli/inbox.go; TestTheKeyIsPublishedOnceWhereRefsAreShared, TestAKeyThatCouldNotBePublishedOfflineIsTriedAgain
 - [x] An einen neuen, unbestaetigten Schluessel einer bekannten Person wird nicht verschluesselt, bis 'jaira people trust' ihn bestaetigt; ein neuer Schluessel, den ein schon bestaetigter Schluessel derselben Person unterschrieben hat, braucht keine Bestaetigung; Test (decision Teamlead 2026-12-26)
-  proof: core/inbox/trust.go counts/keysOf/doubtful/Confirm; TestNoEditOfNamesMakesAKeyCount, TestConfirmingAKeySaysNothingAboutOtherNames, TestANewKeyOfAKnownPersonWaitsForConfirmation, TestAKeySignedByAKnownKeyNeedsNoConfirmation, TestANameShownLikeAnotherWaitsForConfirmation, TestAnAliasWithHiddenCharactersChangesNothing
+  proof: core/inbox/trust.go counts/keysOf/isOwn/Confirm; TestNoEditOfNamesMakesAKeyCount, TestConfirmingAKeySaysNothingAboutOtherNames, TestANewKeyOfAKnownPersonWaitsForConfirmation, TestAKeySignedByAKnownKeyNeedsNoConfirmation, TestANameShownLikeAnotherWaitsForConfirmation, TestAnAliasWithHiddenCharactersChangesNothing, TestAForeignKeyOnTheOwnLineWaits (eigene Zeile, auch bei fremder id=)
 - [ ] seen by a person: in Comms (Taste i) eine Nachricht an einen Kollegen schicken und empfangen; Meldung ueber einen neuen Schluessel und die Zeile beim ersten Start ansehen
 - [x] Neben jaira 0.7.2 (jaira msg im Klartext) geht nichts verloren und nichts stuerzt ab, in beide Richtungen, auch bei ersetztem oder geloeschtem Inbox-Ref; Release-Notiz mit '- !'; Test (decision Teamlead 2026-12-26)
   proof: TestAPlainMessageOfAnOldJairaIsKeptAsUnproven, TestALineThatIsNotSealedLeavesTheRefLikeAnyOther, TestTheCopyTakesABoundedAmountOfUnprovenText, TestAnOldJairaIsToldToUpdate, core/release/notes/SA3BER.md; dazu von Hand mit dem 0.7.2-Binary (Notiz)
 - [x] Jede neue Person auf der Liste wird im Posteingang einmal gemeldet, bevor man ihr vertraut wie einer bekannten; Test, auch mit einem Namen, der wie ein bekannter aussieht (decision Teamlead 2026-12-27)
-  proof: core/inbox/trust.go roster/newPeople; TestANewPersonIsReportedOnce (erster Lauf eine Zeile, danach je Person, kyrillisches o und vollbreite Buchstaben, auch wenn jaira msg die Liste zuerst liest)
+  proof: core/inbox/trust.go roster/firstKeyEntries; TestAFirstKeyIsReportedOnce (erster Lauf eine Zeile, danach je Person, kyrillisches o und vollbreite Buchstaben, auch wenn jaira msg die Liste zuerst liest), TestAFirstKeyOfAKnownNameIsNamedAsSuch
 
 ## Options
 
@@ -325,3 +325,7 @@ Ursache: gespeichert wird je Nachricht, gelesen je Repository. Mein Rat zu Weg 1
 - **2026-12-27 04:25 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-27 04:30 · Sascha** — Teamlead 2026-12-27: Berk hat 0.7.3 veroeffentlicht (master 0a3549b25): Kennung je Rechner auf der Personenliste (XW8KMC), Chat mit allen Aktiven (4PGXHM), eigene Zaehler (571PM3); 7 Konflikte mit diesem Branch. Erst einmischen, dann die zwei Blocker. Regeln: Berks Verhalten bleibt, wo es die Verschluesselung nicht schwaecht; die Kennung beweist nichts und macht keinen Schluessel gueltig. Auf der eigenen Zeile zaehlt ungefragt nur der Schluessel dieses Rechners oder ein von ihm unterschriebener. Wer schon auf der Liste stand und erst jetzt einen Schluessel hat, wird nicht 'neu' genannt.
 - **2026-12-27 04:31 · Sascha** — decision (teamlead 2026-12-27): erst upstream/master (0.7.3) mergen. Berks Verhalten bleibt, wo es die Verschluesselung nicht schwaecht; seine id laesst nie einen Schluessel zaehlen. Blocker 2: danach entscheiden, ob der Name bekannt war, zwei Texte. Blocker 1: auf der eigenen Zeile zaehlt ungefragt nur der Schluessel dieses Rechners oder ein von ihm unterschriebener, jeder andere wartet. Release-Notiz nennt 0.7.2 und 0.7.3. Widerspruch zu einem Kriterium: Teamlead fragen.
+- **2026-12-27 05:22 · Sascha** — in-progress: master mit 0.7.3 gemerged (596b949bd). Von Berk bleibt alles: Name je Rechner, id=, Chat mit allen Aktiven, zwei Zaehler; der Chat liest weiter die lokale Kopie statt der Refs, wer noch keinen Schluessel hat, steht drin und die Sendung wird mit Grund abgelehnt. Schluessel und id-Eintraege wandern bei Join/Alias zusammen mit. decision (Teamlead 2026-12-27): auf der eigenen Zeile zaehlt nur der eigene Schluessel, was er unterschrieben hat und was die Person bestaetigt hat; jeder andere wartet, auch der erste und auch, wenn eine fremde id= den Rechner auf eine andere Zeile stellt. Zwei Rechner bestaetigen sich je einmal. Erster Schluessel: ob der Name schon ohne Schluessel auf der Liste stand, sagt jetzt der Text.
+- **2026-12-27 05:23 · Sascha** — waiting: betroffene Tests (b224hncnu, inbox/refsync/cli/tui-Auswahl) seit 05:23
+- **2026-12-27 05:54 · Sascha** — pre-existing: core/inbox TestMarkReadBesideARecordLosesNothing (0.7.3, 4PGXHM/571PM3) faellt mit TMPDIR auf der Platte (/var/tmp, so wie heavy) auch auf reinem upstream/master 0a3549b25: 6 von 6 Laeufen, 40 Schreiber warten laenger als die 5 s Sperrfrist. Auf tmpfs gruen, hier wie dort. Nicht aus diesem Ticket, nichts geaendert.
+- **2026-12-27 05:54 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

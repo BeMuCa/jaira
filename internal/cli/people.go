@@ -118,8 +118,10 @@ and then run this with the fingerprint. It confirms the key for the name you
 give and for no other: where the line has a second name with keys of its own, the
 answer names it, and the key counts once it is confirmed for that name too.
 
-For another computer of your own, run it on the computer you already used. It
-signs the new key as well, so nobody else has to confirm it.`,
+Under your own name no other computer's key counts by itself, not even the first
+one. For another computer of your own, run this on the computer you already used:
+it signs the new key as well, so nobody else has to confirm it. On the new one,
+run it once for the key of the old one.`,
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if _, err := peopleRepo(); err != nil {

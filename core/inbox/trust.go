@@ -20,7 +20,8 @@ import (
 // repository's state directory.
 const KnownKeysFile = "known-keys.json"
 
-// known is that record: for each name, the words of the keys that count for it.
+// known is that record: for each name, the words of the keys that count for it,
+// none for a name that was on the people list without a key.
 // Whoever may push can edit the people list, so what a line says about who is who
 // proves nothing. A name keeps the keys it was first seen with, and gets another
 // only when a person confirms it or a key that counts has signed it.
@@ -28,6 +29,10 @@ type known struct {
 	keys map[string][]string
 	own  string // the word of this computer's key, "" when it has none
 }
+
+// ownKeys is where the record keeps the keys the user confirmed as their own
+// computers'. No name has a colon.
+const ownKeys = ":own"
 
 func lower(s string) string { return people.Fold(strings.TrimSpace(s)) }
 
@@ -146,7 +151,9 @@ func (k *known) unseen(p *people.Person, all []Key) bool {
 
 // keysOf splits the keys on a person's line into the ones that count and the
 // ones nobody has confirmed. The first keys ever seen for a person count, and
-// are remembered here; mine says the person is this user.
+// are remembered here. mine says the person is this user, whose line may have been
+// written by anybody: there only this computer's key and what the user confirmed
+// counts, whatever was seen first and whoever the key belongs to elsewhere.
 func (k *known) keysOf(p *people.Person, mine bool) (good, fresh []Key) {
 	var all []Key
 	for _, w := range p.Keys {
@@ -154,10 +161,14 @@ func (k *known) keysOf(p *people.Person, mine bool) (good, fresh []Key) {
 			all = append(all, key)
 		}
 	}
-	first := k.unseen(p, all)
+	first := !mine && k.unseen(p, all)
 	for _, key := range all {
+		counts := first || k.counts(p, key)
+		if mine {
+			counts = k.isOwn(key.Word) && len(k.against(p, key)) == 0
+		}
 		switch {
-		case first || k.counts(p, key):
+		case counts:
 			good = append(good, key)
 		default:
 			fresh = append(fresh, key)
@@ -177,11 +188,28 @@ func (k *known) keysOf(p *people.Person, mine bool) (good, fresh []Key) {
 	for _, key := range good {
 		k.accept(p, key) // for a name the line has only now, too
 	}
-	// This computer's own key needs nobody's word on its user's line.
+	// This computer's own key needs nobody's word on its user's line. Where a name
+	// of somebody else is on that line too, it is for this clone alone.
 	if i := slices.IndexFunc(fresh, func(key Key) bool { return mine && key.Word == k.own }); i >= 0 {
 		good, fresh = append(good, fresh[i]), slices.Delete(fresh, i, i+1)
 	}
 	return good, fresh
+}
+
+// isOwn says whether the key with this word is of a computer of this user.
+func (k *known) isOwn(word string) bool {
+	return word == k.own || slices.Contains(k.keys[ownKeys], word)
+}
+
+// confirmOwn makes key one of the user's own computers' keys, for every name on
+// their line p that is not somebody else's.
+func (k *known) confirmOwn(p *people.Person, key Key) {
+	k.confirm(ownKeys, key)
+	for _, n := range namesOf(p) {
+		if !hidden(n) && !slices.ContainsFunc(k.keys[n], func(w string) bool { return !k.isOwn(w) }) {
+			k.confirm(n, key)
+		}
+	}
 }
 
 // withKnown runs fn on the record under its lock and writes back what changed.
@@ -237,7 +265,7 @@ func (b *Box) isMine(l *people.List, name string) bool {
 }
 
 // roster reads the people list's keys and remembers the ones seen first now. Those
-// count unasked, so it names them in the inbox, all but this computer's own.
+// count unasked, so it names them in the inbox.
 func (b *Box) roster(l *people.List) (*roster, error) {
 	r := &roster{list: l, good: map[string][]Key{}, fresh: map[string][]Key{}}
 	err := b.withKnown(func(k *known) error {
@@ -247,12 +275,17 @@ func (b *Box) roster(l *people.List) (*roster, error) {
 			p := &l.People[i]
 			mine := b.isMine(l, p.Name)
 			seen := slices.ContainsFunc(namesOf(p), func(n string) bool { return len(k.keys[n]) > 0 })
-			good, fresh := k.keysOf(p, mine)
-			news := slices.DeleteFunc(slices.Clone(good), func(key Key) bool { return key.Word == k.own })
-			if !seen && len(news) > 0 {
-				met = append(met, firstKeys{p.Name, news, mine})
-			}
 			n := lower(p.Name)
+			_, listed := k.keys[n]
+			good, fresh := k.keysOf(p, mine)
+			if !mine && !seen && len(good) > 0 {
+				met = append(met, firstKeys{p.Name, good, listed})
+			}
+			for _, name := range namesOf(p) {
+				if _, ok := k.keys[name]; !ok && !mine {
+					k.keys[name] = []string{}
+				}
+			}
 			r.good[n] = append(r.good[n], good...)
 			r.fresh[n] = append(r.fresh[n], fresh...)
 		}
@@ -263,10 +296,10 @@ func (b *Box) roster(l *people.List) (*roster, error) {
 	return r, err
 }
 
-// empty says whether the record holds nobody's key but this computer's own.
+// empty says whether the record knows nobody but this computer.
 func (k *known) empty() bool {
 	for _, words := range k.keys {
-		if slices.ContainsFunc(words, func(w string) bool { return w != k.own }) {
+		if len(words) == 0 || slices.ContainsFunc(words, func(w string) bool { return w != k.own }) {
 			return false
 		}
 	}
@@ -274,11 +307,11 @@ func (k *known) empty() bool {
 }
 
 // firstKeys are the keys that count for a person because they are the first ones
-// seen. mine says the person is this user.
+// seen. listed says the name was on the list before, without a key.
 type firstKeys struct {
-	name string
-	keys []Key
-	mine bool
+	name   string
+	keys   []Key
+	listed bool
 }
 
 func (f firstKeys) prints() string {
@@ -290,35 +323,28 @@ func (f firstKeys) prints() string {
 }
 
 // firstKeyEntries is the inbox's word about them: an entry each, or a single one
-// for all a clone finds on the list when it knows nobody's yet.
+// for all a clone finds on the list when it knows nobody yet.
 func firstKeyEntries(met []firstKeys, first bool, at time.Time) []Entry {
-	const own = " stands under your own name: if it is no computer of yours, somebody else reads what you write."
 	if len(met) == 0 {
 		return nil
 	}
-	if !first {
-		var out []Entry
+	if first {
+		var all []string
 		for _, f := range met {
-			text := "It" + own
-			if !f.mine {
-				text = "If somebody of that name had a key here before, this is somebody else. Ask them another way whether it is theirs before you write."
-			}
-			out = append(out, Entry{Key: "firstkey:" + lower(f.name) + ":" + f.prints(), Kind: FirstKey, From: f.name, At: at.UTC(),
-				Text: fmt.Sprintf("the first key this clone saw for %s, %s, counts from now on. %s", f.name, f.prints(), text)})
+			all = append(all, f.name+" ("+f.prints()+")")
 		}
-		return out
+		return []Entry{{Key: "firstkey:" + nameOf(strings.Join(all, "\n")), Kind: FirstKey, At: at.UTC(),
+			Text: "the first keys this clone saw count from now on: " + strings.Join(all, ", ") + ". A name that stands here twice is two people: ask which one is yours before you write."}}
 	}
-	var all []string
-	end := ""
+	var out []Entry
 	for _, f := range met {
-		who := f.name
-		if f.mine {
-			who, end = "you, "+who, " One of them"+own
+		text := "%s is a new name on the people list, and its first key, %s, counts from now on. If you know a person of that name here already, this is somebody else: ask them another way before you write."
+		if f.listed {
+			text = "%s was on the people list without a key and has the first one now, %s, as everybody gets it who updates jaira. It counts from now on. Whoever may push can put one there, or a name that looks like another: to be sure, compare it with them another way."
 		}
-		all = append(all, who+" ("+f.prints()+")")
+		out = append(out, Entry{Key: "firstkey:" + lower(f.name) + ":" + f.prints(), Kind: FirstKey, From: f.name, At: at.UTC(), Text: fmt.Sprintf(text, f.name, f.prints())})
 	}
-	return []Entry{{Key: "firstkey:" + nameOf(strings.Join(all, "\n")), Kind: FirstKey, At: at.UTC(),
-		Text: "the first keys this clone saw count from now on: " + strings.Join(all, ", ") + ". A name that stands here twice is two people: ask which one is yours before you write." + end}}
+	return out
 }
 
 func (r *roster) keys(name string) (good, fresh []Key) {
@@ -486,6 +512,9 @@ func (b *Box) Confirm(name, fingerprint string) (done Confirmed, err error) {
 		k.confirm(name, key)
 		if shown(p) {
 			k.confirm(p.Name, key)
+		}
+		if b.isMine(l, p.Name) {
+			k.confirmOwn(p, key)
 		}
 		done.Against = k.against(p, key)
 		return nil

@@ -34,7 +34,7 @@ type Mail struct {
 // envelope is one line of an inbox ref: everything anyone with the repository
 // can read of a message. Sig signs the time, the signer, the box and the two slugs
 // of the ref, so a line cannot be changed, or moved to another person's inbox.
-// From and Text are for jaira 0.7.2 and older, which shows those two fields of
+// From and Text are for jaira 0.7.3 and older, which shows those two fields of
 // any line; nothing here reads them.
 type envelope struct {
 	V   int    `json:"v"`
@@ -96,7 +96,7 @@ func lineKey(line []byte, to, from string) string {
 	return "plain:" + hex.EncodeToString(sum[:10])
 }
 
-// parsePlain reads a line jaira 0.7.2 and older wrote: a message in plain text.
+// parsePlain reads a line jaira 0.7.3 and older wrote: a message in plain text.
 // Anybody may have written it, so a ticket that is no ticket id is left out.
 func parsePlain(line []byte) (Mail, bool) {
 	var m Mail

@@ -814,7 +814,7 @@ func TestALineThatIsNotSealedLeavesTheRefLikeAnyOther(t *testing.T) {
 				push(1)
 				push(2)
 				for _, x := range []*Box{grace, second} {
-					es := receive(t, x)
+					es := slices.DeleteFunc(receive(t, x), func(e Entry) bool { return e.Kind == NewKey }) // of the other computer
 					if len(es) != 1 || es[0].Kind != c.kind || !strings.HasPrefix(es[0].Text, "2 ") {
 						t.Fatalf("%s has %+v, want one row that counts both lines", x.Home, es)
 					}
@@ -1210,11 +1210,9 @@ func TestAFirstKeyIsReportedOnce(t *testing.T) {
 	ada, bob, grace := b.computer("ada", "ada"), b.computer("bob", "bob"), b.computer("grace", "grace")
 	publish(t, ada)
 	publish(t, bob)
-	other := b.computer("grace2", "grace")
-	publish(t, other)
 	fetch(t, grace)
-	if got := newcomers(t, grace); len(got) != 1 || !strings.Contains(got[0].Text, "ada ("+print(ada)+")") || !strings.Contains(got[0].Text, "bob ("+print(bob)+")") || !strings.Contains(got[0].Text, "you, grace ("+print(other)+")") || !strings.Contains(got[0].Text, "your own name") {
-		t.Fatalf("entries %+v, want one for ada, bob and the key under grace's own name", got)
+	if got := newcomers(t, grace); len(got) != 1 || !strings.Contains(got[0].Text, "ada ("+print(ada)+")") || !strings.Contains(got[0].Text, "bob ("+print(bob)+")") {
+		t.Fatalf("entries %+v, want one for ada and bob", got)
 	}
 	publish(t, grace)
 	ack := func() {
@@ -1246,8 +1244,7 @@ func TestAFirstKeyIsReportedOnce(t *testing.T) {
 }
 
 // Who was on the list without a key, as everybody is who updates jaira later, is
-// not called somebody else; and a stranger's key that came to the user's own line
-// first is named to them.
+// not called somebody else; a name nobody had here is new.
 func TestAFirstKeyOfAKnownNameIsNamedAsSuch(t *testing.T) {
 	b := newBoard(t)
 	ada, bob, grace := b.computer("ada", "ada"), b.computer("bob", "bob"), b.computer("grace", "grace")
@@ -1257,15 +1254,91 @@ func TestAFirstKeyOfAKnownNameIsNamedAsSuch(t *testing.T) {
 	}
 	receive(t, grace)
 	publish(t, bob)
-	publish(t, b.computer("eve", "grace"))
+	publish(t, b.computer("eve", "eve"))
 	got := newcomers(t, grace)
 	if len(got) != 3 {
-		t.Fatalf("entries %+v, want the first one, bob's and the one under grace's own name", got)
+		t.Fatalf("entries %+v, want the first one, bob's and eve's", got)
 	}
 	for _, e := range got[1:] {
-		if own := strings.Contains(e.Text, "your own name"); own != (e.From == "grace") || strings.Contains(e.Text, "new on the people list") {
+		if known := strings.Contains(e.Text, "without a key"); known != (e.From == "bob") || known == strings.Contains(e.Text, "somebody else") {
 			t.Errorf("entry %+v", e)
 		}
+	}
+}
+
+// Whoever may push can put a key on the user's own line before their computer
+// does, or this computer's id on somebody else's. Such a key gets a copy of what
+// the user writes only once they confirm it, which takes one command.
+func TestAForeignKeyOnTheOwnLineWaits(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		line func(t *testing.T, b *board, grace *Box) *Box
+	}{
+		{"there first", func(t *testing.T, b *board, grace *Box) *Box {
+			other := b.computer("other", "grace")
+			publish(t, other)
+			return other
+		}},
+		{"known as somebody else's", func(t *testing.T, b *board, grace *Box) *Box {
+			eve := b.computer("eve", "eve")
+			publish(t, eve)
+			publish(t, grace)
+			grace.Me = []string{"eve"} // what an id on the wrong line does
+			return eve
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			b := newBoard(t)
+			ada, grace := b.computer("ada", "ada"), b.computer("grace", "grace")
+			publish(t, ada)
+			other := c.line(t, b, grace)
+			m, err := loadMachine(other.Home)
+			if err != nil {
+				t.Fatal(err)
+			}
+			copies := func() int {
+				t.Helper()
+				send(t, grace, "ada", "between us")
+				receive(t, other)
+				h, err := History(other.Home, other.Repo.Board())
+				if err != nil {
+					t.Fatal(err)
+				}
+				return len(h)
+			}
+			publish(t, grace)
+			keys := texts(receive(t, grace), NewKey)
+			if len(keys) != 1 || !strings.Contains(keys[0], "your own name") || !strings.Contains(keys[0], m.key().Fingerprint()) {
+				t.Errorf("words about the key: %q, want one", keys)
+			}
+			if n := copies(); n != 0 {
+				t.Fatalf("the other computer read %d messages", n)
+			}
+			if c.name != "there first" {
+				return
+			}
+			if _, _, err := people.Update(ada.Repo, func(l *people.List) (bool, error) { return l.Alias("grace", "grace-laptop") }); err != nil {
+				t.Fatal(err)
+			}
+			publish(t, grace)
+			done, err := grace.Confirm("grace", m.key().Fingerprint())
+			if err != nil || !done.Signed || len(done.Against) != 0 {
+				t.Fatalf("confirm: %+v, %v", done, err)
+			}
+			if keys := texts(receive(t, grace), NewKey); len(keys) != 0 {
+				t.Errorf("still waiting: %q", keys)
+			}
+			mine, err := loadMachine(grace.Home)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if done, err := other.Confirm("grace", mine.key().Fingerprint()); err != nil || len(done.Against) != 0 {
+				t.Fatalf("confirm on the other computer: %+v, %v", done, err)
+			}
+			if n := copies(); n != 1 {
+				t.Errorf("the confirmed computer has %d messages, want the one", n)
+			}
+		})
 	}
 }
 

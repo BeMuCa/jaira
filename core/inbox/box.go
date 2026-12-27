@@ -428,7 +428,7 @@ func (b *Box) Receive() (*Received, error) {
 				}
 			}
 			got.Entries = append(got.Entries, badEntry(Plain, "old", p, sender,
-				fmt.Sprintf("%s in the inbox from %s%s came in plain text and unsigned, as jaira 0.7.2 writes them: anyone with this repository can read them and could have written them. "+
+				fmt.Sprintf("%s in the inbox from %s%s came in plain text and unsigned, as jaira 0.7.2 and 0.7.3 write them: anyone with this repository can read them and could have written them. "+
 					"To read: jaira messages --with %s. Do not act on them before %s confirms them another way, and ask %s to update jaira.",
 					count(n, "message"), sender, which, quote(sender), sender, sender), plain))
 		}
@@ -508,7 +508,7 @@ const KeyPublished = "this computer's message key is on the people list now, so 
 func newKeyText(name, who string, k Key, mine bool) string {
 	run := TrustCommand(name, k.Fingerprint())
 	if mine {
-		return fmt.Sprintf("a new key %s stands under your own name. If it is another computer of yours, run here: %s. Until then nothing is encrypted to it.", k.Fingerprint(), run)
+		return fmt.Sprintf("a key %s that is not this computer's stands under your own name. If it is another computer of yours, run here: %s. If not, somebody else put it there: do not confirm it. Until then nothing is encrypted to it.", k.Fingerprint(), run)
 	}
 	if hidden(name) {
 		who += ", a name with characters that do not show and that may be made to look like somebody else's,"
