@@ -1,7 +1,7 @@
 ---
 id: 01MATS3K9TMVQ96JM15AJAS3WT
 title: Im Chat hat jede Unterhaltung ihren eigenen Entwurf; Text fuer A steht nicht in der Zeile von B
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T03:36:01Z
-updated-at: 2026-12-27T23:08:23Z
+updated-at: 2026-12-27T23:08:28Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:17Z
@@ -26,6 +26,7 @@ outcome-what: "A test that each conversation keeps its own draft; no code, SA3BE
 outcome-why: The fault was filed before SA3BER was merged
 outcome-resolves: "both behaviours are proven by TestEachConversationKeepsItsOwnDraft, the note shipped with 0.8.0"
 review-summary: "Critique by the worker: shape stands. One list of rows is laid out once per reload and per fold; the chat draws one left and one right column. No simpler shape found that keeps the selection on its entry when sections move."
+executed-by: opus-5-6
 ---
 
 # Im Chat hat jede Unterhaltung ihren eigenen Entwurf; Text fuer A steht nicht in der Zeile von B
@@ -53,3 +54,4 @@ review-summary: "Critique by the worker: shape stands. One list of rows is laid 
 
 ## Progress
 - **2026-12-27 23:07 · Berk** — Solved by SA3BER in 0.8.0 (drafts per board and person). Checked with a key-driven test against both items; nothing built, no second release note.
+- **2026-12-27 23:08 · Berk** — worked: critique on opus-5-6 (by jaira move)
