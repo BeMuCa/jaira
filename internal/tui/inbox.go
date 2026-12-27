@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/refsync"
@@ -51,6 +52,12 @@ type chatRef struct {
 
 // chatSentMsg is the end of a send from the Chat tab.
 type chatSentMsg struct{ err error }
+
+// chatAuthorsMsg is who committed lately to the repository of the board at root.
+type chatAuthorsMsg struct {
+	root    string
+	authors []gitrepo.Author
+}
 
 // loadInbox reads what waits for this person: the recorded entries and the ones
 // the board state implies, section by section (see inbox.Section), each newest
@@ -102,17 +109,8 @@ func (m *Model) loadInbox() {
 			m.warnings = append(m.warnings, "inbox: "+err.Error())
 		}
 	}
-	// A message for the conversation on screen belongs into it; the selected
-	// message stays selected, or the newest one when that was.
-	if m.mode == modeComms && m.commsTab == commsChat && m.chatIdx < len(m.chatPartners) && m.unreadFrom(m.chatPartners[m.chatIdx]) > 0 {
-		var selected inbox.ChatLine
-		if m.chatMsgIdx < len(m.chatLines)-1 {
-			selected = m.chatLines[m.chatMsgIdx]
-		}
-		m.loadChat()
-		if i := slices.IndexFunc(m.chatLines, func(l inbox.ChatLine) bool { return sameMail(l.Mail, selected.Mail) }); i >= 0 {
-			m.chatMsgIdx = i
-		}
+	if m.mode == modeComms && m.commsTab == commsChat {
+		m.refreshChat()
 	}
 	m.readShown()
 }
@@ -167,7 +165,7 @@ func (m *Model) readShown() {
 			return false
 		}
 		// A message that could not be read has no line and no time.
-		return e.At.IsZero() && sentBy(e, partner) || slices.ContainsFunc(m.chatLines, func(l inbox.ChatLine) bool {
+		return e.At.IsZero() && m.sentBy(e, partner) || slices.ContainsFunc(m.chatLines, func(l inbox.ChatLine) bool {
 			return !l.Out && sameMail(l.Mail, inbox.Mail{From: e.From, Text: e.Text, At: e.At})
 		})
 	})
@@ -178,17 +176,26 @@ func sameMail(a, b inbox.Mail) bool {
 	return a.From == b.From && a.Text == b.Text && a.At.Equal(b.At)
 }
 
-// sentBy says whether e is a message on the inbox ref of the chat partner with
-// this slug. An entry about a ref that cannot be read names the slug itself.
-func sentBy(e inbox.Entry, partner string) bool {
-	return e.Kind == inbox.Message && (e.From == partner || inbox.Slug(e.From) == partner)
+// sentBy says whether e is a message from this chat partner, under any of their
+// names. An entry about a ref that cannot be read names the slug itself.
+func (m *Model) sentBy(e inbox.Entry, partner string) bool {
+	return e.Kind == inbox.Message && (m.partnerOf(e.From) == partner || m.partnerOf(inbox.Slug(e.From)) == partner)
+}
+
+// partnerOf is the chat partner an inbox slug belongs to: the slug itself unless
+// it is made from another name of a listed person.
+func (m *Model) partnerOf(slug string) string {
+	if p, ok := m.chatPerson[slug]; ok {
+		return p
+	}
+	return slug
 }
 
 // unreadFrom is how many messages from one chat partner are unread.
 func (m *Model) unreadFrom(partner string) int {
 	n := 0
 	for _, e := range m.inboxEntries {
-		if !m.inboxRead[e.Key] && sentBy(e, partner) {
+		if !m.inboxRead[e.Key] && m.sentBy(e, partner) {
 			n++
 		}
 	}
@@ -239,8 +246,9 @@ func (m *Model) commsCounters(notifications, chat, sep string) string {
 
 // openComms opens Comms over the board on the Notification tab, with the
 // selection on its first entry, which reads that one. Opening it acks nothing: an
-// entry is acked only by x on it.
-func (m *Model) openComms() {
+// entry is acked only by x on it. The command it returns reads who committed
+// lately, for the Chat tab: the git history of a big repository takes a while.
+func (m *Model) openComms() tea.Cmd {
 	m.returnTo = m.mode
 	m.mode = modeComms
 	m.commsTab = commsNotification
@@ -248,6 +256,21 @@ func (m *Model) openComms() {
 	m.commsIdx, m.commsGone = 0, ""
 	m.loadChat()
 	m.readShown()
+	root := m.store.Root
+	return func() tea.Msg { return chatAuthorsMsg{root: root, authors: identity.RecentAuthors(root)} }
+}
+
+// chatAuthorsRead is the recent authors coming in: the ones with an email of the
+// reader are the reader, and the rest join the people of an open Chat tab.
+func (m *Model) chatAuthorsRead(msg chatAuthorsMsg) {
+	if msg.root != m.store.Root {
+		return
+	}
+	m.chatAuthors = slices.DeleteFunc(msg.authors, func(a gitrepo.Author) bool { return m.isMe(a.Email) })
+	if m.mode == modeComms && m.commsTab == commsChat {
+		m.refreshChat()
+		m.readShown()
+	}
 }
 
 // keyComms drives Comms. N and C switch tabs, and shift with the left or right
@@ -509,11 +532,11 @@ func (m *Model) openCommsEntry(e inbox.Entry) {
 }
 
 // openChatWith switches to the Chat tab inside the conversation with the person
-// who goes by name, or onto the people list when the reader has none with them.
+// who goes by name, or onto the people list when they are not in it.
 func (m *Model) openChatWith(name string) {
 	m.showCommsTab(commsChat)
-	for _, slug := range []string{name, inbox.Slug(name), inbox.Slug(boardPeople.Load().Canonical(name))} {
-		if i := slices.Index(m.chatPartners, slug); i >= 0 {
+	for _, slug := range []string{name, inbox.Slug(name)} {
+		if i := slices.Index(m.chatPartners, m.partnerOf(slug)); i >= 0 {
 			m.chatIdx, m.chatFocus = i, chatConversation
 			m.loadChat()
 			return
@@ -534,47 +557,122 @@ func (m *Model) ackEntry(e inbox.Entry) bool {
 	return true
 }
 
-// loadChat reads the people the reader has a conversation with and the
-// conversation with the one the cursor is on, with its newest message selected.
-// The cursor stays on its person when the list changes; when that person left it,
-// the keys go back to the people, so nothing is written to somebody else. It reads
-// the refs this clone has and fetches nothing.
+// loadChat reads the people of the Chat tab and the conversation with the one
+// the cursor is on, with its newest message selected. It reads the refs this
+// clone has and fetches nothing.
 func (m *Model) loadChat() {
-	current := ""
-	if m.chatIdx < len(m.chatPartners) {
-		current = m.chatPartners[m.chatIdx]
+	m.loadChatPeople()
+	m.loadConversation()
+}
+
+// refreshChat is loadChat for an open Chat tab no key was pressed in. The
+// conversation is read again when a message for it arrived or the cursor had to
+// move to another person; the selected message stays selected, or the newest one
+// when that was.
+func (m *Model) refreshChat() {
+	before := m.chatPartner()
+	m.loadChatPeople()
+	if now := m.chatPartner(); now == before && m.unreadFrom(now) == 0 {
+		return
 	}
-	m.chatLines, m.chatMsgIdx = nil, 0
+	var selected inbox.ChatLine
+	if m.chatMsgIdx < len(m.chatLines)-1 {
+		selected = m.chatLines[m.chatMsgIdx]
+	}
+	m.loadConversation()
+	if i := slices.IndexFunc(m.chatLines, func(l inbox.ChatLine) bool { return sameMail(l.Mail, selected.Mail) }); i >= 0 {
+		m.chatMsgIdx = i
+	}
+}
+
+// chatPartner is the person the cursor is on, "" with nobody in the list.
+func (m *Model) chatPartner() string {
+	if m.chatIdx >= len(m.chatPartners) {
+		return ""
+	}
+	return m.chatPartners[m.chatIdx]
+}
+
+// loadChatPeople reads who the reader can chat with: everybody they have
+// messages with, then everybody else active here (identity.Active), each group by
+// name. A person is there once, whichever of their names the messages are under,
+// and the reader is not. The cursor stays on its person, who stays in the list
+// until it leaves them: it never moves by itself onto somebody whose messages it
+// would read, or to whom a line is not addressed.
+func (m *Model) loadChatPeople() {
+	current := m.chatPartner()
 	if m.refSync == nil || m.refSync.Repo == nil {
-		m.chatPartners = nil
+		m.chatPartners, m.chatFocus = nil, chatPeople
 		return
 	}
 	var mine []string
 	for _, a := range identity.Aliases(m.store.Root) {
 		mine = append(mine, inbox.Slug(a))
 	}
-	partners, err := inbox.Partners(m.refSync.Repo, mine)
+	inboxes, err := inbox.Partners(m.refSync.Repo, mine)
 	if err != nil {
 		m.warnings = append(m.warnings, "chat: "+err.Error())
 		return
 	}
+	names, listed := map[string]string{}, boardPeople.Load()
+	m.chatMine, m.chatInboxes, m.chatPerson = mine, map[string][]string{}, map[string]string{}
+	for _, p := range listed.Sorted() {
+		for _, n := range listed.Names(p.Name) {
+			m.chatPerson[inbox.Slug(n)] = inbox.Slug(listed.Canonical(n))
+		}
+		names[inbox.Slug(p.Name)] = p.Name
+	}
+	current = m.partnerOf(current)
+	var partners []string
+	add := func(partner string) {
+		if partner != "" && !slices.Contains(mine, partner) && !slices.Contains(partners, partner) {
+			partners = append(partners, partner)
+		}
+	}
+	for _, slug := range inboxes {
+		partner := m.partnerOf(slug)
+		m.chatInboxes[partner] = append(m.chatInboxes[partner], slug)
+		add(partner)
+	}
+	for _, name := range identity.Active(m.allTickets, m.chatAuthors, listed) {
+		partner := inbox.Slug(name)
+		names[partner] = name
+		add(partner)
+	}
+	if name, ok := m.chatNames[current]; ok && names[current] == "" {
+		names[current] = name
+	}
+	add(current)
+	m.chatNames = names
+	sort.SliceStable(partners, func(i, j int) bool {
+		a, b := partners[i], partners[j]
+		if talkedA, talkedB := len(m.chatInboxes[a]) > 0, len(m.chatInboxes[b]) > 0; talkedA != talkedB {
+			return talkedA
+		}
+		return strings.ToLower(m.chatName(a)) < strings.ToLower(m.chatName(b))
+	})
 	m.chatPartners = partners
 	if i := slices.Index(partners, current); i >= 0 {
 		m.chatIdx = i
 	} else {
-		m.chatFocus = chatPeople
+		m.chatIdx, m.chatFocus = min(m.chatIdx, max(0, len(partners)-1)), chatPeople
 	}
-	m.chatIdx = min(m.chatIdx, max(0, len(partners)-1))
-	if len(partners) == 0 {
-		return
+}
+
+// loadConversation reads the messages between the reader and the person the
+// cursor is on, under all of their names, and selects the newest.
+func (m *Model) loadConversation() {
+	m.chatLines, m.chatMsgIdx = nil, 0
+	for _, slug := range m.chatInboxes[m.chatPartner()] {
+		lines, err := inbox.Chat(m.refSync.Repo, m.chatMine, slug)
+		if err != nil {
+			m.warnings = append(m.warnings, "chat: "+err.Error())
+			return
+		}
+		m.chatLines = append(m.chatLines, lines...)
 	}
-	lines, err := inbox.Chat(m.refSync.Repo, mine, partners[m.chatIdx])
-	if err != nil {
-		m.warnings = append(m.warnings, "chat: "+err.Error())
-		return
-	}
-	m.chatLines = lines
-	m.chatMsgIdx = max(0, len(lines)-1)
+	sort.SliceStable(m.chatLines, func(i, j int) bool { return m.chatLines[i].At.Before(m.chatLines[j].At) })
+	m.chatMsgIdx = max(0, len(m.chatLines)-1)
 }
 
 // renderComms is the Comms view: the two tabs, the active tab's panes and its
@@ -752,15 +850,13 @@ func (m *Model) commsDetail(e inbox.Entry, width int) string {
 	return b.String()
 }
 
-// chatName is the name a chat partner is shown by: the people-list name whose
-// slug it is, else the slug without the hash inbox.Slug adds.
-func chatName(slug string) string {
-	for _, p := range boardPeople.Load().Sorted() {
-		if inbox.Slug(p.Name) == slug {
-			return p.Name
-		}
+// chatName is the name a chat partner is shown by: the one the people list or
+// their tickets and commits give, else the slug without the hash inbox.Slug adds.
+func (m *Model) chatName(partner string) string {
+	if name := m.chatNames[partner]; name != "" {
+		return name
 	}
-	return inbox.Unslug(slug)
+	return inbox.Unslug(partner)
 }
 
 // chatHints are the Chat tab's keys where its focus is.
@@ -798,13 +894,14 @@ func (m *Model) chatComposer() string {
 }
 
 // chatLabel is a chat partner's name with the number of unread messages from
-// them, and chatPeopleWidth the width of the column of these.
+// them, and chatPeopleWidth the width of the column of these. A long name is cut:
+// the column takes no more than two fifths of the box.
 func (m *Model) chatLabel(partner string) string {
-	name := inbox.Clean(chatName(partner))
+	unread := ""
 	if n := m.unreadFrom(partner); n > 0 {
-		name += fmt.Sprintf("  %d new", n)
+		unread = fmt.Sprintf("  %d new", n)
 	}
-	return name
+	return truncate(inbox.Clean(m.chatName(partner)), max(1, m.commsInner()*2/5-2-lipgloss.Width(unread))) + unread
 }
 
 func (m *Model) chatPeopleWidth() int {
@@ -816,19 +913,22 @@ func (m *Model) chatPeopleWidth() int {
 }
 
 // renderChat is the Chat tab: the people on the left, each with the number of
-// unread messages from them, and on the right the conversation with the one
-// under the cursor, oldest first. A line the reader wrote starts with "> ". In rows lines the people scroll with the cursor and
+// unread messages from them and dimmed when there are no messages with them, and
+// on the right the conversation with the one under the cursor, oldest first. A
+// line the reader wrote starts with "> ". In rows lines the people scroll with the cursor and
 // the conversation keeps the selected message in view, the newest one until
 // the reader moves.
 func (m *Model) renderChat(rows int) string {
 	if len(m.chatPartners) == 0 {
-		return styMeta.Render("No messages yet.") + "\n"
+		return styMeta.Render("Nobody else is active in this repository yet.") + "\n"
 	}
 	start, end := fitWindow(m.chatIdx, rowCosts(len(m.chatPartners)), rows)
 	people := make([]string, 0, end-start)
 	for i := start; i < end; i++ {
 		name := m.chatLabel(m.chatPartners[i])
 		switch {
+		case i != m.chatIdx && len(m.chatInboxes[m.chatPartners[i]]) == 0:
+			people = append(people, styMeta.Render("  "+name))
 		case i != m.chatIdx:
 			people = append(people, "  "+name)
 		case m.chatFocus == chatPeople:

@@ -3,13 +3,12 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/BeMuCa/jaira/core/gitref"
-	"github.com/BeMuCa/jaira/core/gitrepo"
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -174,39 +173,14 @@ func updatePeople(change func(*people.List) (bool, error)) (*people.List, bool, 
 	return nil, false, fail(ExitError, "error", "%v", err)
 }
 
-// activePeople names who this board is working with now, as the list gives them:
-// whoever is assigned to or created a ticket here, and whoever committed to the
-// repository in the last 30 days. A name the list does not know is kept as it
-// is. A git author counts by email only when the list knows that email.
+// activePeople is identity.Active for this board: its tickets and the
+// repository's commits of the last 30 days.
 func activePeople(s *ticket.Store, l *people.List) ([]string, error) {
 	tickets, err := s.List()
 	if err != nil {
 		return nil, err
 	}
-	seen := map[string]bool{}
-	var names []string
-	add := func(name string) {
-		name = l.Canonical(name)
-		key := strings.ToLower(name)
-		if name == "" || seen[key] {
-			return
-		}
-		seen[key] = true
-		names = append(names, name)
-	}
-	for _, t := range tickets {
-		add(t.Assignee)
-		add(t.Creator)
-	}
-	repo := gitrepo.Repo{Dir: s.Root}
-	for _, a := range repo.RecentAuthors("30.days") {
-		add(a.Name)
-		if l.Find(a.Email) != nil {
-			add(a.Email)
-		}
-	}
-	sort.Slice(names, func(i, j int) bool { return strings.ToLower(names[i]) < strings.ToLower(names[j]) })
-	return names, nil
+	return coreidentity.Active(tickets, coreidentity.RecentAuthors(s.Root), l), nil
 }
 
 func printPeople(cmd *cobra.Command, l *people.List, active []string) error {

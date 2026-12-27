@@ -15,7 +15,9 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/inbox"
+	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -142,7 +144,7 @@ func TestWhatIsNotOnScreenIsNotRead(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		w, h int
-	}{{"no size yet", 0, 0}, {"too narrow", 45, 40}, {"too low", 150, 8}} {
+	}{{"no size yet", 0, 0}, {"too narrow", 26, 40}, {"too low", 150, 8}} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("JAIRA_USER", "ada")
 			m := newInboxModel(t, 150, 40)
@@ -434,7 +436,8 @@ func TestAFailedReadMarkIsNotRetriedOnEveryKey(t *testing.T) {
 }
 
 // Somebody new in the people list does not move the selection to another person,
-// and a person who leaves it takes the keys back to the people.
+// and the selected person stays in it, whatever happened to their tickets, until
+// the selection leaves them: what is being written is for nobody else.
 func TestTheChatSelectionStaysOnItsPerson(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 150, 40)
@@ -449,7 +452,7 @@ func TestTheChatSelectionStaysOnItsPerson(t *testing.T) {
 	}
 	m.loadInbox()
 	press(m, "enter")
-	if got := m.chatPartners[m.chatIdx]; got != inbox.Slug("grace") || len(m.chatPartners) != 2 {
+	if got := m.chatPartners[m.chatIdx]; got != inbox.Slug("grace") || !slices.Contains(m.chatPartners, inbox.Slug("bob")) {
 		t.Fatalf("enter opened the conversation with %s of %v, want grace", got, m.chatPartners)
 	}
 	if m.unreadFrom(inbox.Slug("bob")) != 1 {
@@ -457,9 +460,18 @@ func TestTheChatSelectionStaysOnItsPerson(t *testing.T) {
 	}
 	press(m, "enter")
 	m.chatPartners[m.chatIdx] = "somebody-who-left"
-	m.loadChat()
-	if m.chatFocus != chatPeople {
-		t.Errorf("focus %v after the person left, want the people", m.chatFocus)
+	m.loadInbox()
+	if got := m.chatPartner(); got != "somebody-who-left" || m.chatFocus != chatTyping {
+		t.Errorf("on %s with focus %v after the person left, want still writing to them", got, m.chatFocus)
+	}
+	if m.unreadFrom(inbox.Slug("bob")) != 1 {
+		t.Errorf("bob's message was read without a key")
+	}
+	press(m, "esc")
+	press(m, "esc")
+	pressKey(m, "up")
+	if slices.Contains(m.chatPartners, "somebody-who-left") {
+		t.Errorf("%v still lists the person who left after the selection moved on", m.chatPartners)
 	}
 }
 
@@ -641,7 +653,7 @@ func TestEnterOnAMessageOpensTheChatWithItsSender(t *testing.T) {
 	if len(m.inboxEntries) != 1 {
 		t.Errorf("enter on a message left %d entries waiting, want 1", len(m.inboxEntries))
 	}
-	if m.commsTab != commsChat || len(m.chatPartners) != 2 || m.chatPartners[m.chatIdx] != inbox.Slug("grace") {
+	if m.commsTab != commsChat || m.chatPartners[m.chatIdx] != inbox.Slug("grace") {
 		t.Errorf("enter on grace's message: tab %v, partner %d of %q, want the chat with grace", m.commsTab, m.chatIdx, m.chatPartners)
 	}
 }
@@ -1287,5 +1299,170 @@ func TestMOpensWhatAMessageMentions(t *testing.T) {
 	press(m, "esc")
 	if m.chatRefs != nil || m.mode != modeComms || m.chatFocus != chatConversation {
 		t.Errorf("esc in the list: refs %v mode %v focus %v, want back in the conversation", m.chatRefs, m.mode, m.chatFocus)
+	}
+}
+
+// withPeople makes content the people list the board shows names by.
+func withPeople(t *testing.T, content string) {
+	t.Helper()
+	before := boardPeople.Load()
+	boardPeople.Store(people.Parse([]byte(content)))
+	t.Cleanup(func() { boardPeople.Store(before) })
+}
+
+// openChat opens the Chat tab with these commits of the last 30 days.
+func openChat(t *testing.T, m *Model, authors ...gitrepo.Author) {
+	t.Helper()
+	press(m, "i")
+	press(m, "C")
+	m.Update(chatAuthorsMsg{root: m.store.Root, authors: authors})
+}
+
+// chatNamesShown is the people of the Chat tab in order.
+func chatNamesShown(m *Model) []string {
+	var out []string
+	for _, p := range m.chatPartners {
+		out = append(out, m.chatName(p))
+	}
+	return out
+}
+
+// The Chat tab lists everybody the board has messages with, then everybody
+// active, each under their people-list name and once whatever name a ticket, a
+// commit or a message carries; the reader and bots are not in it.
+func TestTheChatListsEverybodyActiveOnce(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 150, 40)
+	withPeople(t, "Sascha: alexander, sascha@example.test\nada: ada-laptop\n")
+	focusBacklog(t, m, "Rate limit the login endpoint").Assignee = "Alexander"
+	repo := mailRepo(t)
+	m.refSync = &refsync.Syncer{Repo: repo}
+	sentMessage(t, repo, "zoe", 1)
+	openChat(t, m,
+		gitrepo.Author{Name: "Mia Müller", Email: "mia@example.test"},
+		gitrepo.Author{Name: "Alexander", Email: "a@example.test"},
+		gitrepo.Author{Name: "Alex Web", Email: "a@example.test"},
+		gitrepo.Author{Name: "ada-laptop", Email: "x@example.test"},
+		gitrepo.Author{Name: "github-actions", Email: "41898282+github-actions[bot]@users.noreply.github.com"},
+		gitrepo.Author{Name: "ZOE", Email: "zoe@example.test"},
+	)
+	want := []string{"ZOE", "berk", "Mia Müller", "Sascha"}
+	if got := chatNamesShown(m); !slices.Equal(got, want) {
+		t.Fatalf("the chat lists %q, want %q", got, want)
+	}
+	out := stripANSI(m.render())
+	for _, name := range want {
+		if !strings.Contains(out, name) {
+			t.Errorf("%s is not on screen:\n%s", name, out)
+		}
+	}
+}
+
+// Messages under several names of one person are one conversation, counted
+// together, and the answer goes to the name on the people list.
+func TestTheNamesOfOnePersonAreOneConversation(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 150, 40)
+	withPeople(t, "Sascha: alexander, alsa\n")
+	repo := mailRepo(t)
+	recordInbox(t, m, sentMessage(t, repo, "alsa", 1), sentMessage(t, repo, "alexander", 2), sentMessage(t, repo, "aaron", 1))
+	m.refSync = &refsync.Syncer{Repo: repo}
+	openChat(t, m)
+	if out := stripANSI(m.render()); !strings.Contains(out, "Sascha  2 new") {
+		t.Errorf("Sascha's two messages are not counted at one name:\n%s", out)
+	}
+	pressKey(m, "down")
+	if m.chatPartner() != inbox.Slug("Sascha") || len(m.chatLines) != 2 || m.chatLines[0].Text != "message 1 from alsa" {
+		t.Fatalf("on %s with %+v, want both messages of Sascha in order", m.chatPartner(), m.chatLines)
+	}
+	wantCounts(t, m, "on Sascha", 0, 0)
+	press(m, "enter")
+	press(m, "enter")
+	typeText(m, "hi")
+	m.Update(press(m, "enter")())
+	if got, err := inbox.Chat(repo, []string{inbox.Slug("Sascha")}, inbox.Slug("ada")); err != nil || len(got) != 1 {
+		t.Errorf("Sascha's inbox: %+v, %v, want the answer", got, err)
+	}
+	if len(m.chatLines) != 3 {
+		t.Errorf("%d messages after the answer, want 3", len(m.chatLines))
+	}
+}
+
+// A person without any message can be chosen and written to, and the first
+// message arrives.
+func TestTheFirstMessageGoesOutFromTheChat(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 150, 40)
+	repo := mailRepo(t)
+	m.refSync = &refsync.Syncer{Repo: repo}
+	openChat(t, m, gitrepo.Author{Name: "Grace Hopper", Email: "grace@example.test"})
+	pressKey(m, "down")
+	if out := stripANSI(m.render()); !strings.Contains(out, "▌ Grace Hopper") || !strings.Contains(out, "No messages with this person yet.") {
+		t.Fatalf("grace cannot be chosen:\n%s", out)
+	}
+	press(m, "enter")
+	press(m, "enter")
+	typeText(m, "welcome")
+	m.Update(press(m, "enter")())
+	got, err := inbox.Chat(repo, []string{inbox.Slug("Grace Hopper")}, inbox.Slug("ada"))
+	if err != nil || len(got) != 1 || got[0].Text != "welcome" || got[0].From != "ada" {
+		t.Fatalf("grace's inbox: %+v, %v, want the message", got, err)
+	}
+	if m.chatPartner() != inbox.Slug("Grace Hopper") || len(m.chatLines) != 1 || m.chatStatus != "sent" {
+		t.Errorf("after the send: on %s, %+v, %q", m.chatPartner(), m.chatLines, m.chatStatus)
+	}
+}
+
+// Somebody new who writes appears in an open Chat tab with the reload that brings
+// the message, and it stays unread: the selection did not move.
+func TestSomebodyNewAppearsInTheOpenChat(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 150, 40)
+	repo := mailRepo(t)
+	m.refSync = &refsync.Syncer{Repo: repo}
+	openChat(t, m)
+	if _, err := inbox.Record(m.store.RepoStateDir(), sentMessage(t, repo, "aaron", 1)); err != nil {
+		t.Fatal(err)
+	}
+	m.loadInbox()
+	if out := stripANSI(m.render()); !strings.Contains(out, "aaron  1 new") || !strings.Contains(out, "▌ berk") {
+		t.Errorf("aaron is not listed with his message below the selection on berk:\n%s", out)
+	}
+	wantCounts(t, m, "aaron wrote", 0, 1)
+}
+
+// A long name leaves the conversation its room, and keeps its count.
+func TestALongNameDoesNotPushTheConversationOut(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 60, 30)
+	repo := mailRepo(t)
+	recordInbox(t, m, sentMessage(t, repo, strings.Repeat("long", 20), 1), sentMessage(t, repo, "bob", 1))
+	m.refSync = &refsync.Syncer{Repo: repo}
+	openChat(t, m)
+	if m.unreadFrom(inbox.Slug("bob")) != 0 {
+		t.Error("bob's conversation has no room beside the long name")
+	}
+	if out := stripANSI(m.render()); !strings.Contains(out, "…  1 new") {
+		t.Errorf("the long name lost its count:\n%s", out)
+	}
+}
+
+// The git history is read when Comms opens, off the key: neither the start of
+// the board nor a reload reads it.
+func TestTheHistoryIsReadWhenCommsOpens(t *testing.T) {
+	m := newInboxModel(t, 150, 40)
+	if m.chatAuthors != nil {
+		t.Errorf("the board read the authors before Comms opened: %v", m.chatAuthors)
+	}
+	cmd := press(m, "i")
+	if cmd == nil {
+		t.Fatal("opening Comms reads nothing")
+	}
+	if msg, ok := cmd().(chatAuthorsMsg); !ok || msg.root != m.store.Root {
+		t.Errorf("opening Comms returned %+v, want the authors of this board", msg)
+	}
+	m.Update(chatAuthorsMsg{root: "another board", authors: []gitrepo.Author{{Name: "eve"}}})
+	if m.chatAuthors != nil {
+		t.Errorf("the authors of another board were taken: %v", m.chatAuthors)
 	}
 }
