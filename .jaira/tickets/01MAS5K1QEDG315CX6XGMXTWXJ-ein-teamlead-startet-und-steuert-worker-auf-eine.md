@@ -1,7 +1,7 @@
 ---
 id: 01MAS5K1QEDG315CX6XGMXTWXJ
 title: "Ein Teamlead startet und steuert Worker auf einem anderen Rechner ueber jaira-Nachrichten, ohne ssh"
-status: critique
+status: optimize
 ready: true
 creator: Sascha
 goal: "Alex sagt am Laptop 'starte AB12CD auf dem Server'; der Worker laeuft dort, und Fragen und Ergebnis kommen von selbst zurueck."
@@ -23,7 +23,7 @@ related:
   - 01MAS4E8694595N3DHNJAHVD53
 commits: []
 created-at: 2026-12-26T12:35:41Z
-updated-at: 2026-12-27T13:59:11Z
+updated-at: 2026-12-27T14:02:10Z
 assignee: "Sascha"
 updated-by: Sascha
 claimed-by: NVV6MG-3303465
@@ -32,6 +32,11 @@ executed-by: opus-5-6 medium
 outcome-what: "jaira worker start|stop|ls|answer --on <computer>, worker watch, allow and listen: another computer of the same person starts and steers workers over signed, encrypted git refs. A Herdr tab whose claude is not up yet counts as running for three minutes."
 outcome-why: "Work could only be moved to another computer over ssh and Herdr. The two computers share the board's remote and have keys since SA3BER, so four fixed commands over refs of their own are enough, and none of them can run text."
 outcome-resolves: "On the laptop 'start AB12CD on the server' works without ssh; the question, the answer and the end travel by themselves."
+review-summary: none
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Ein Teamlead startet und steuert Worker auf einem anderen Rechner ueber jaira-Nachrichten, ohne ssh
@@ -60,7 +65,7 @@ outcome-resolves: "On the laptop 'start AB12CD on the server' works without ssh;
 - [x] Ein Befehl aus einem anderen Clone oder von einem anderen Ref wirkt nicht: Empfaenger, Absender und volle Ticket-ID sind unterschrieben, die gesehenen Befehle merkt sich der Rechner ueber alle Clones; Test
   proof: core/remote/remote_test.go TestACommandWorksOnce, TestAMessageIsNoCommand
 - [x] acceptance rule: ein Befehl, der zu Unrecht nicht startet und das meldet, ist besser als einer, der zu Unrecht startet
-  proof: core/remote/listener.go: the id is stored before the command runs; core/remote/remote_test.go TestAListenerEndedInTheMiddle, TestAStartIsForTheTicketThePersonSaw
+  proof: core/remote/listener.go accept/take: the id is stored before the command runs; core/remote/remote_test.go TestAListenerEndedInTheMiddle, TestAStartIsForTheTicketThePersonSaw
 
 ## Options
 
@@ -92,3 +97,11 @@ outcome-resolves: "On the laptop 'start AB12CD on the server' works without ssh;
 - Sender: events go into jaira inbox with every fetch, and 'jaira worker watch' waits and ends on the first new one, which wakes a teamlead without tokens.
 - **2026-12-27 13:51 · Sascha** — in-progress: core/remote, gitref control refs, internal/cli/workers_remote.go and their tests are written, not committed yet; open: cli tests for allow/room, docs, ADR 0081, roles, release note
 - **2026-12-27 13:59 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:00 · Sascha** — critique: core/remote/listener.go:~55 seenFor (24h) is shorter than the time a line stays on its ref (7 days): a day-old command is taken for a new one and refused again; ignore lines older than eventFor in Read, for commands as for events, and keep seen ids longer
+core/remote/listener.go tell: the text of an event has no bound, so a status or question too long to seal blocks every later event to that computer; cut it there
+core/remote/remote.go Command.Ticket on status: no caller sends it; let status take no ticket and drop the parameter from Host.Status
+core/inbox/control.go HasKey: MyKeys already says fs.ErrNotExist; use that and delete HasKey
+internal/cli/workers_remote.go listen --every: nobody asked for it, tests use --once; drop the flag
+- **2026-12-27 14:00 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:01 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 14:02 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)

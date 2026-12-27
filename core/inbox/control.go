@@ -5,8 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
-	"io/fs"
 	"slices"
 	"strings"
 	"time"
@@ -41,12 +39,6 @@ func (b *Box) MyKeys() (own Key, others []Key, err error) {
 	own = m.key()
 	good, _ := r.keys(b.me())
 	return own, slices.DeleteFunc(slices.Clone(good), func(k Key) bool { return k.Word == own.Word }), nil
-}
-
-// HasKey says whether this computer has a message key.
-func (b *Box) HasKey() bool {
-	_, err := loadMachine(b.Home)
-	return !errors.Is(err, fs.ErrNotExist)
 }
 
 type sealedControl struct {

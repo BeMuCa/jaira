@@ -56,7 +56,7 @@ const (
 // Command is one of the four. No field is ever run, or handed to a shell.
 type Command struct {
 	Op Op `json:"op"`
-	// Ticket is the full id; "" only for a Status of all workers.
+	// Ticket is the full id; "" for a Status, which is about all workers.
 	Ticket string `json:"ticket,omitempty"`
 	// Blob and Tip are the state a Start is for: the blob of the ticket on its ref as
 	// the sender saw it, and the commit its branch was at on origin, "" for none.
@@ -87,14 +87,16 @@ func (c Command) Check() error {
 		if n := utf8.RuneCountInString(c.Text); n > MaxText || !utf8.ValidString(c.Text) {
 			return fmt.Errorf("an answer has at most %d characters", MaxText)
 		}
-	case Stop, Status:
+	case Stop:
+	case Status:
+		only.Ticket = ""
 	default:
 		return fmt.Errorf("unknown command %q", inbox.Clean(cut(string(c.Op), 40)))
 	}
 	if c != only {
 		return fmt.Errorf("it carries more than %s takes", c.Op)
 	}
-	if !ticket.ValidID(c.Ticket) && (c.Op != Status || c.Ticket != "") {
+	if c.Op != Status && !ticket.ValidID(c.Ticket) {
 		return errors.New("it names no ticket")
 	}
 	return nil
@@ -402,6 +404,9 @@ func (n *Node) Read() (*Inbound, error) {
 				continue
 			}
 			g := Got{ID: c.ID, At: c.At, From: p}
+			if n.now().Sub(g.At) > eventFor {
+				continue // its sender takes it away with the next line it writes
+			}
 			var l line
 			dec := json.NewDecoder(bytes.NewReader(c.Body))
 			dec.DisallowUnknownFields()
@@ -409,9 +414,6 @@ func (n *Node) Read() (*Inbound, error) {
 			switch {
 			case err == nil && l.Event != nil && l.Command == nil:
 				g.Event = l.Event
-				if n.now().Sub(g.At) > eventFor {
-					continue
-				}
 				if l.Event.Host != "" && l.Event.Host != p.Name {
 					names[p.ID] = cut(l.Event.Host, 60)
 				}

@@ -102,6 +102,7 @@ type host struct {
 	blob    string
 	tip     string
 	full    bool
+	status  string
 	fail    error
 	looks   map[string]Look
 	atStart func()
@@ -126,7 +127,7 @@ func (h *host) Answer(_ context.Context, id, q, text string) error {
 	h.calls = append(h.calls, "answer "+id+" "+q+" "+text)
 	return h.fail
 }
-func (h *host) Status(context.Context, string) (string, error) { return "all is well", nil }
+func (h *host) Status(context.Context) (string, error) { return h.status, nil }
 func (h *host) Look(context.Context, []string) (map[string]Look, error) {
 	return h.looks, nil
 }
@@ -187,7 +188,7 @@ func know(t *testing.T, a, b *Node) {
 func newRig(t *testing.T) *rig {
 	t.Helper()
 	t.Parallel() // most of the time is waiting for the disk
-	r := &rig{t: t, hub: &hub{refs: map[string]string{}}, now: time.Now().UTC(), host: &host{blob: blob, looks: map[string]Look{}}}
+	r := &rig{t: t, hub: &hub{refs: map[string]string{}}, now: time.Now().UTC(), host: &host{blob: blob, status: "all is well", looks: map[string]Look{}}}
 	r.laptop = r.computer("laptop", "ada", t.TempDir())
 	r.server = r.computer("server", "ada", t.TempDir())
 	know(t, r.laptop, r.server)
@@ -529,7 +530,7 @@ func TestNewsOfAWorkerArrivesOnce(t *testing.T) {
 	r.send(r.laptop, start(one))
 	look(Look{Lane: "in-progress", Working: true}, Started)
 	look(Look{Lane: "critique", Working: true}, Lane)
-	if got := look(Look{Lane: "critique", Question: "red\nor blue?"}, Question); got[0].Text != "red\nor blue?" {
+	if got := look(Look{Lane: "critique", Question: "red\nor blue?"}, Question); got[0].Text != "red or blue?" {
 		t.Errorf("question %q", got[0].Text)
 	}
 	look(Look{Lane: "critique", Question: "red\nor blue?", Gone: true}) // closed while it waits
@@ -601,6 +602,7 @@ func TestCommandsThatAreNone(t *testing.T) {
 		"long answer":        {Op: Answer, Ticket: one, Question: "x", Text: long},
 		"answer to nothing":  {Op: Answer, Ticket: one, Text: "yes"},
 		"status with text":   {Op: Status, Text: "ls"},
+		"status of one":      {Op: Status, Ticket: one},
 		"text no utf-8":      {Op: Answer, Ticket: one, Question: "x", Text: "\xff"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -642,6 +644,30 @@ func TestLinesThatCannotBeRead(t *testing.T) {
 	if got := r.refusals(); len(got) != 1 {
 		t.Errorf("refusals %q, want one for all of them", got)
 	}
+}
+
+// A line stays on its ref for days, and is news only once.
+func TestAnOldLineIsNotTakenAgain(t *testing.T) {
+	r := newRig(t)
+	r.send(r.laptop, start(one))
+	r.tick()
+	r.told(Started)
+	for range 20 {
+		r.now = r.now.Add(26 * time.Hour)
+		r.tick()
+		r.told()
+	}
+	r.ran("start " + one)
+}
+
+// However much there is to tell, what comes after it still arrives.
+func TestALongEventHoldsNothingUp(t *testing.T) {
+	r := newRig(t)
+	r.host.status = strings.Repeat("<\x01", 1<<20)
+	r.send(r.laptop, Command{Op: Status})
+	r.send(r.laptop, Command{Op: Stop, Ticket: one})
+	r.tick()
+	r.told(Report, Stopped)
 }
 
 // A damaged record is not read as an empty one, which would carry old commands out.

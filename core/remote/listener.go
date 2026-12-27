@@ -37,8 +37,8 @@ type Host interface {
 	Stop(ctx context.Context, id string) error
 	// Answer hands an answer to the worker that asked the question with this ID.
 	Answer(ctx context.Context, id, question, text string) error
-	// Status is a line about the ticket's worker, or about all for "".
-	Status(ctx context.Context, id string) (string, error)
+	// Status is a line about all workers.
+	Status(ctx context.Context) (string, error)
 	// Look says how the workers of these tickets do. One it leaves out has no news.
 	Look(ctx context.Context, ids []string) (map[string]Look, error)
 }
@@ -51,8 +51,8 @@ const (
 	// seenFile lies in the user's directory, so that a command taken in one clone of
 	// this computer is not taken in another.
 	seenFile = inbox.PrivateDir + "/remote-seen.json"
-	// seenFor outlives every time at which a command could still be taken.
-	seenFor = 24 * CommandFor
+	// seenFor outlives the time for which Read still returns a command.
+	seenFor = 2 * eventFor
 	// maxOut bounds the events kept while the remote is away.
 	maxOut = 500
 )
@@ -155,6 +155,7 @@ func (l *Listener) Open() error {
 
 func (l *Listener) tell(to string, e Event) {
 	e.Host = l.Name
+	e.Text = inbox.Clean(cut(e.Text, MaxText)) // a line too long to seal would hold up all behind it
 	l.st.Out = append(l.st.Out, outgoing{to, e})
 	l.st.Out = l.st.Out[max(0, len(l.st.Out)-maxOut):]
 	if e.Kind != Hello {
@@ -378,13 +379,13 @@ func (l *Listener) do(ctx context.Context, j job) error {
 		}
 		l.reply(j, Answered, "")
 	case Status:
-		text, err := l.Host.Status(ctx, id)
+		text, err := l.Host.Status(ctx)
 		if err != nil {
 			return err
 		}
 		var waits []string
 		for _, o := range l.st.Jobs {
-			if o.Cmd.Op == Start && o.Told && (id == "" || o.Cmd.Ticket == id) {
+			if o.Cmd.Op == Start && o.Told {
 				waits = append(waits, ticket.Handle(o.Cmd.Ticket))
 			}
 		}

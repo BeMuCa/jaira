@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -71,7 +72,7 @@ func remoteNode() (*remote.Node, error) {
 		_ = refs.Repo.Fetch() // a clone nobody has opened yet; without one the key says why
 	}
 	publishedKey(refs.PublishKey())
-	if !node.Box.HasKey() {
+	if _, err := node.Peers(); errors.Is(err, fs.ErrNotExist) {
 		return nil, fail(ExitError, "no_key", "this computer has no message key on the people list yet. That needs a remote it may push to, and a board with a ticket on it that was sent there")
 	}
 	return node, nil
@@ -422,7 +423,6 @@ func eachChange(ctx context.Context, node *remote.Node, every time.Duration, std
 }
 
 func newWorkerListenCmd() *cobra.Command {
-	var every time.Duration
 	var once bool
 	cmd := &cobra.Command{
 		Use:   "listen",
@@ -509,12 +509,11 @@ One runs per clone. --once looks a single time and ends.`,
 				select {
 				case <-ctx.Done():
 					return nil
-				case <-time.After(max(every, time.Second)):
+				case <-time.After(lookEvery):
 				}
 			}
 		},
 	}
-	cmd.Flags().DurationVar(&every, "every", lookEvery, "how often to ask the remote")
 	cmd.Flags().BoolVar(&once, "once", false, "look once, carry out what is there, and end")
 	return cmd
 }
@@ -827,7 +826,7 @@ func remoteRows(ctx context.Context) ([]workerRow, error) {
 	return workerRows(ctx, s, recs, true)
 }
 
-func (remoteHost) Status(ctx context.Context, id string) (string, error) {
+func (remoteHost) Status(ctx context.Context) (string, error) {
 	rows, err := remoteRows(ctx)
 	if err != nil {
 		return "", err
@@ -835,7 +834,7 @@ func (remoteHost) Status(ctx context.Context, id string) (string, error) {
 	var out []string
 	seen := map[string]bool{}
 	for _, r := range rows {
-		if seen[r.Ticket] || id != "" && r.Ticket != ticket.Handle(id) || id == "" && r.State == "gone" {
+		if seen[r.Ticket] || r.State == "gone" {
 			continue
 		}
 		seen[r.Ticket] = true
