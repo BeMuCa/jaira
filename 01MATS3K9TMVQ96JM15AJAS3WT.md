@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T03:36:01Z
-updated-at: 2026-12-27T23:07:29Z
+updated-at: 2026-12-27T23:07:31Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:17Z
@@ -32,7 +32,8 @@ claimed-at: 2026-12-27T22:58:17Z
   proof: chatDrafts per chatKey, shipped with SA3BER in 0.8.0; TestEachConversationKeepsItsOwnDraft
 - [x] Ein Senden, das noch laeuft, leert nur die Zeile der Person, an die es ging; Test
   proof: sendChat empties the line of the person at the key press, chatSent touches only that person's; TestEachConversationKeepsItsOwnDraft, TestAnUnsentTextStaysWithItsPerson
-- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md
+  proof: told already with 0.8.0: core/release/notes/0.8.0/SA3BER.md, last line; this branch changes nothing a user sees for it
 
 ## Options
 
