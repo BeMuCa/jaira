@@ -113,6 +113,10 @@ changes. <name> may be their jaira name or any name they have.
 Tickets are not rewritten: one that carries the name as assignee or creator is
 nobody's on the list afterwards, and the answer says how many there are.
 
+Message keys stay on the line too, also one that came with the name when 'alias'
+took over a line of keys: the list does not say whose a key is. The answer says
+how many there are; whoever holds one can read what is sent to <name>.
+
 Either all the names go or none. The jaira name itself is refused with exit 3
 ('jaira people rename' changes it), a name the person does not have with exit 5,
 and the id or message key of a computer with exit 2.`,
@@ -135,15 +139,26 @@ and the id or message key of a computer with exit 2.`,
 			if countErr != nil {
 				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: not every ticket could be checked for these names: %v\n", countErr)
 			}
+			p := l.Find(person)
+			keys := 0
+			for _, k := range p.Keys {
+				if strings.HasPrefix(k, people.KeyPrefix) {
+					keys++
+				}
+			}
 			w := cmd.OutOrStdout()
 			if g.jsonOut {
-				return emit(w, map[string]any{"person": l.Find(person), "removed": gone, "tickets": carried, "changed": true})
+				return emit(w, map[string]any{"person": p, "removed": gone, "tickets": carried, "keys_left": keys, "changed": true})
 			}
 			fmt.Fprintf(w, "%s no longer goes by %s, on %s.\n", person, strings.Join(gone, ", "), gitref.PeopleRef)
 			for _, a := range gone {
 				if n := carried[a]; n > 0 {
 					fmt.Fprintf(w, "Tickets that still carry %s as assignee or creator: %d. They belong to nobody on the list now.\n", a, n)
 				}
+			}
+			if keys > 0 {
+				fmt.Fprintf(w, "Message keys still on the line of %s: %d. If one came with a name taken off, its computer can read messages to %s: "+
+					"'jaira people trust <name>' lists them, and only an edit of %s takes one off.\n", person, keys, person, gitref.PeopleRef)
 			}
 			return nil
 		},
@@ -152,18 +167,19 @@ and the id or message key of a computer with exit 2.`,
 
 // ticketsUnder counts, for each name, the tickets of the board that carry it as
 // assignee or creator. A name that still means somebody on the list counts none:
-// their tickets are not nobody's.
+// their tickets are not nobody's. With an error, a name that is missing was not
+// counted.
 func ticketsUnder(l *people.List, names []string) (map[string]int, error) {
+	n := map[string]int{}
 	s, err := openStore()
 	if err != nil {
-		return nil, err
+		return n, err
 	}
 	tickets, err := s.List()
 	var partial *ticket.PartialError
 	if err != nil && !errors.As(err, &partial) {
-		return nil, err
+		return n, err
 	}
-	n := map[string]int{}
 	for _, name := range names {
 		n[name] = 0
 		if l.Find(name) != nil {

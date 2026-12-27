@@ -297,7 +297,7 @@ func (l *List) Unalias(name string, aliases ...string) ([]string, error) {
 			return nil, fmt.Errorf("%w: %s does not go by %q", ErrNotTheirs, p.Name, a)
 		}
 	}
-	var gone, kept []string
+	gone, kept := []string{}, []string{}
 	for _, a := range p.Aliases {
 		if containsFold(aliases, a) {
 			gone = append(gone, a)
