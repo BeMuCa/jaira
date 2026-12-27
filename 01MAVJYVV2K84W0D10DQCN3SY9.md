@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-27T22:58:13Z
+updated-at: 2026-12-27T23:00:31Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -47,5 +47,13 @@ claimed-at: 2026-12-27T22:58:13Z
 
 <Steps, in order — filled in by the pre-process step, or by you.>
 
+- [ ] read inbox.go, box.go (acknowledge, sweep) and ADR 0080
+- [ ] rows of the Notification tab: headings and entries, sections ranked by their newest entry, folded by default
+- [ ] selection by row id, also when a section moves or its entry leaves
+- [ ] messages only in the chat: every waiting message has a place, x acknowledges the selected one
+- [ ] stable time for derived entries
+- [ ] tests, help, README, release note
+
 ## Progress
 - **2026-12-27 22:51 · Berk** — Berk 2026-12-27: Abschnitte dynamisch nach der neuesten Meldung sortieren, wenn es nicht zu viel Umbau ist; sonst feste Reihenfolge wie im DoD-Punkt. Rejected bleibt ein eigener Abschnitt.
+- **2026-12-27 23:00 · Berk** — Decisions: (1) ranking by newest entry is small, so it is built; the fixed order only breaks ties. (2) Kept the three 0.8.0 sections (workers, keys and unproven messages, messages not opened) as notifications, placed after PR CLOSED in the tie order. (3) Opening Comms selects the first unseen entry, which reads that one, as before; with nothing new it stands on the first heading and reads nothing. (4) Messages: x in the conversation acknowledges the selected received message only; reading never does. That is SA3BER's rule (ADR 0080: leaves the remote 7 days after x, 28 days at the latest, own copy stays) moved to the Chat tab. x on a person does nothing. (5) A waiting message this computer's copy does not hold, or from another name of the reader, is shown in the chat from its inbox entry, so nothing is counted without a place. (6) After x the selection stays in its section, although the section may move down: x x x must not hit another section.
