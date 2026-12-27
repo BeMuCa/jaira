@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-27T23:08:18Z
+updated-at: 2026-12-27T23:08:20Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
@@ -67,3 +67,4 @@ review-gaps: "Optimize by the worker: enter-on-a-message path, its helper openCh
 - **2026-12-27 23:00 · Berk** — Decisions: status line above the line one types in, each the full width of the conversation column (sharing one line left a refusal unreadable at 60 columns). The leading '> ' of own messages goes: the side says it, and it looked like the composer. The time column goes away when fewer than 10 columns would be left for the text. A date of another year names the year. Long messages take four fifths of the width, so that the sides stay visible.
 - **2026-12-27 23:08 · Berk** — worked: critique on opus-5-6 (by jaira move)
 - **2026-12-27 23:08 · Berk** — worked: optimize on opus-5-6 (by jaira move)
+- **2026-12-27 23:08 · Berk** — waiting: one bug hunt over feat/cn3sy9 for CN3SY9, BKHK32 and JAS3WT together (background agent) since 00:08
