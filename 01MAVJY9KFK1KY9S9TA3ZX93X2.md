@@ -1,0 +1,48 @@
+---
+id: 01MAVJY9KFK1KY9S9TA3ZX93X2
+title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
+status: backlog
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Schreiben kann man nur Personen, die auf diesem Board selbst ein Postfach angelegt haben; wer keins hat, sieht im Chat-Tab, was es ist, und legt es dort an."
+context: |-
+  Seit 0.7.3 listet der Chat jeden, der in den letzten 30 Tagen zugewiesen, angelegt oder committet hat, auch Leute, die jaira nie benutzt haben oder doppelt vorkommen.
+  Wunsch von Berk am 27.12.2026: jede Person legt ihr Postfach mit ihrem jaira selbst an, nicht erst ein Commit. Allein an einem Projekt braucht man keinen Chat, deshalb wird gefragt statt automatisch angelegt.
+  SA3BER (Verschluesselung) legt je Rechner einen Schluessel an und traegt ihn beim ersten Start selbst in die Personenliste ein; ohne Schluessel des Empfaengers wird nicht gesendet. Dieser Eintrag ist praktisch das Postfach: hier wird aus dem automatischen Eintrag eine Entscheidung der Person.
+  Wer ein Repo mit Board klont, fuehrt kein jaira init aus; fuer diese Personen ist der Chat-Tab der Weg.
+definition-of-done: "jaira init fragt im Terminal, ob ein Postfach angelegt werden soll, mit einem Satz, wofuer es gut ist (mehrere Personen oder mehrere PCs), und der Antwort 'spaeter'; ohne Terminal, mit --json und bei Agenten wird nie gefragt und nichts angelegt; Test"
+tags:
+  - tui
+blocked-by:
+  - 01MAS4JM1N0HVYHB4WJKSA3BER
+related: []
+follows: 01MASMA07SK7MJ3G0NR74PGXHM
+commits: []
+created-at: 2026-12-27T11:07:30Z
+updated-at: 2026-12-27T11:07:30Z
+---
+
+# Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an
+
+## Definition of Done
+
+- [ ] jaira init fragt im Terminal, ob ein Postfach angelegt werden soll, mit einem Satz, wofuer es gut ist (mehrere Personen oder mehrere PCs), und der Antwort 'spaeter'; ohne Terminal, mit --json und bei Agenten wird nie gefragt und nichts angelegt; Test
+- [ ] Ohne Postfach zeigt i > C statt der Personen eine Erklaerung, was ein Postfach ist und was man damit kann, und eine Taste, die es anlegt; Test
+- [ ] Der Chat listet nur Personen mit Postfach und solche, mit denen es schon Nachrichten gibt; jaira msg an jemanden ohne Postfach sagt das und sendet nicht; Test
+- [ ] Notifications (Zuweisungen, Fragen, Abnahmen) funktionieren auch ohne Postfach; Test
+- [ ] Ein Befehl legt das Postfach an und schaltet es wieder ab, auch fuer Agenten auf Anweisung der Person; Test
+- [ ] Wer den Chat schon benutzt, verliert beim Aktualisieren keine Nachricht; Test
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
