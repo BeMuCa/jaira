@@ -1,0 +1,1 @@
+- Open `Waiting for me` again if tickets were missing after you chose a name: it now lists every ticket assigned to any of your names, your git name and email included, as the board marks them.

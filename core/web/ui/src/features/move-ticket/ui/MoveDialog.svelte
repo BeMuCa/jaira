@@ -89,6 +89,7 @@
           {:else}
             <span class="muted">{r.moved ? 'moved' : 'already there'}</span>
             {#if r.trim_error}<p class="error">{r.trim_error}</p>{/if}
+            {#if r.fetch_error && !r.refusal}<p class="error">The branches could not be fetched: {r.fetch_error}</p>{/if}
             {#if r.overrode?.length}<p class="muted">Overrode: {r.overrode.map((v) => v.message).join('; ')}</p>{/if}
           {/if}
           {#if r.not_queued}<p class="error" role="status">{r.not_queued}</p>{/if}

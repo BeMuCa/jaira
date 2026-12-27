@@ -51,11 +51,15 @@ const told = async (t: FullTicket, to: string, sent: Promise<boolean>) => {
   return ok;
 };
 
-export function accept(repo: string, t: FullTicket) {
-  const seen = { version: t.version };
+// confirm are the criteria ticked in the Accept dialog, and from, shown and
+// seen what it opened on; without one, what the panel shows at the click.
+export function accept(
+  repo: string, t: FullTicket, confirm: { n: number; text: string }[] = [],
+  from = t.status, shown = t.question, seen: Seen = { version: t.version },
+) {
   return told(t, t.panel.accept_to, act(repo, t.id, 'accept', () => {
     drafts.requireSaved(repo, t.id);
-    return decide(repo, t.id, '/move', { to: t.panel.accept_to, from: t.status, shown: t.question }, seen);
+    return decide(repo, t.id, '/move', { to: t.panel.accept_to, from, shown, confirm }, seen);
   }));
 }
 

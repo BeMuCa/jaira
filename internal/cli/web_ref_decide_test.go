@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitref"
@@ -16,6 +19,7 @@ import (
 	"github.com/BeMuCa/jaira/core/move"
 	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/web"
 )
 
 // A ticket that waits for a person is decided from the page wherever its file
@@ -29,6 +33,8 @@ type decidable struct {
 	path string
 	old  []byte
 	b    *writeBoard
+	// assignee is set by a test that asks what a write left of it.
+	assignee string
 }
 
 const asked = "which one?"
@@ -320,7 +326,7 @@ func TestWebDecidesBesideAWorktreeThatCannotBeRead(t *testing.T) {
 						if err != nil {
 							t.Fatal(err)
 						}
-						if hunt := w.inOwnTree(gate.Env{}).Hunt(tk); hunt.CodeChanged != merged {
+						if hunt := w.inOwnTree(gate.Env{}, nil).Hunt(tk); hunt.CodeChanged != merged {
 							t.Errorf("hunt %+v", hunt)
 						}
 
@@ -350,6 +356,13 @@ func TestWebDecidesBesideAWorktreeThatCannotBeRead(t *testing.T) {
 	}
 }
 
+// onlyOnRemote pushes the ticket's branch and takes it off this clone.
+func onlyOnRemote(t *testing.T, d *decidable, tree string) {
+	gitRun(t, tree, "push", "--quiet", "origin", "HEAD")
+	gitRun(t, d.ada, "worktree", "remove", "--force", tree)
+	gitRun(t, d.ada, "branch", "-D", "feat/"+strings.ToLower(d.h))
+}
+
 // named merges the ticket's branch into the served checkout with a merge
 // commit that names the ticket.
 func named(t *testing.T, d *decidable) {
@@ -358,9 +371,10 @@ func named(t *testing.T, d *decidable) {
 }
 
 // The hunt is owed by every checkout that holds ticket work no other one has:
-// the served one and each readable worktree of the ticket.
+// the served one, each readable worktree of the ticket and the remote-tracking
+// branches.
 func TestWebHuntGateOverEveryPlaceOfTheTicket(t *testing.T) {
-	for _, place := range []string{"ref", "behind"} {
+	for _, place := range places {
 		for _, c := range []struct {
 			name string
 			code int
@@ -428,6 +442,31 @@ func TestWebHuntGateOverEveryPlaceOfTheTicket(t *testing.T) {
 					t.Fatal(err)
 				}
 			}},
+			{"unhunted code only on the remote", 409, func(t *testing.T, d *decidable, tree string, commit, _ func(string), _ func(string)) {
+				commit(tree)
+				onlyOnRemote(t, d, tree)
+			}},
+			{"hunted code only on the remote", 200, func(t *testing.T, d *decidable, tree string, commit, _ func(string), hunt func(string)) {
+				commit(tree)
+				hunt(tree)
+				onlyOnRemote(t, d, tree)
+			}},
+			{"rebased, hunted and not pushed, the old copy on the remote", 200, func(t *testing.T, d *decidable, tree string, commit, _ func(string), hunt func(string)) {
+				commit(tree)
+				gitRun(t, tree, "push", "--quiet", "origin", "HEAD")
+				gitRun(t, d.ada, "commit", "--quiet", "--allow-empty", "-m", "moved on")
+				gitRun(t, tree, "rebase", "--quiet", strings.TrimSpace(gitOut(t, d.ada, "rev-parse", "HEAD")))
+				hunt(tree)
+			}},
+			{"pushed, amended, hunted and not pushed", 409, func(t *testing.T, _ *decidable, tree string, commit, _ func(string), hunt func(string)) {
+				commit(tree)
+				gitRun(t, tree, "push", "--quiet", "origin", "HEAD")
+				if err := os.WriteFile(filepath.Join(tree, "code.go"), []byte("package x // amended\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				gitRun(t, tree, "commit", "--quiet", "--all", "--amend", "--no-edit")
+				hunt(tree)
+			}},
 		} {
 			t.Run(place+"/"+c.name, func(t *testing.T) {
 				d := newDecidable(t, place, "review", "grace", false)
@@ -443,8 +482,13 @@ func TestWebHuntGateOverEveryPlaceOfTheTicket(t *testing.T) {
 						t.Fatalf("%v: %v\n%s", args, err, out)
 					}
 				}
-				grace("set", d.id, "review-summary=s", "review-gaps=none", "review-verdict=accept", "review-check=c")
-				grace("set", d.id, "assignee=ada")
+				// A current file is written here, by ada who holds it.
+				writer := grace
+				if place == "file" {
+					writer = ada
+				}
+				writer("set", d.id, "review-summary=s", "review-gaps=none", "review-verdict=accept", "review-check=c")
+				writer("set", d.id, "assignee=ada")
 				ada("fetch")
 				ada("lanes", "add", "testing")
 				branch := "feat/" + strings.ToLower(d.h)
@@ -462,21 +506,26 @@ func TestWebHuntGateOverEveryPlaceOfTheTicket(t *testing.T) {
 				}
 				merge := func(string) { gitRun(t, d.ada, "merge", "--quiet", "--ff-only", branch) }
 				hunt := func(dir string) {
-					grace("note", d.id, "bughunt: done at "+strings.TrimSpace(gitOut(t, dir, "rev-parse", "HEAD"))+" - 0 findings; files: code.go")
+					writer("note", d.id, "bughunt: done at "+strings.TrimSpace(gitOut(t, dir, "rev-parse", "HEAD"))+" - 0 findings; files: code.go")
 					ada("fetch")
 				}
 				c.work(t, d, tree, commit, merge, hunt)
 
-				before := d.sha()
+				before := d.held()
 				code, ans := d.b.call("POST", "/"+d.id+"/move",
 					`{"to":"signoff","from":"review","shown":"","version":`+quote(d.shown()["version"].(string))+`}`)
 				if code != c.code || strings.Contains(fmt.Sprint(ans["refused"]), "needs_bughunt") != (c.code == 409) {
 					t.Errorf("%d %v; want %d", code, ans, c.code)
 				}
-				if (d.sha() != before) != (c.code == 200) {
-					t.Errorf("ref written: %v", d.sha() != before)
+				if strings.Contains(c.name, "amended") && !strings.Contains(fmt.Sprint(ans["refused"]), "push the hunted branch, then press again") {
+					t.Errorf("%v", ans["refused"])
 				}
-				d.untouched()
+				if (d.held() != before) != (c.code == 200) {
+					t.Errorf("written: %v", d.held() != before)
+				}
+				if place != "file" {
+					d.untouched()
+				}
 			})
 		}
 	}
@@ -749,5 +798,395 @@ func hookLog(t *testing.T) func() string {
 	return func() string {
 		raw, _ := os.ReadFile(log)
 		return string(raw)
+	}
+}
+
+// theirClaim is another session claiming the ticket, and the claim on its ref.
+func (d *decidable) theirClaim() {
+	d.t.Setenv("JAIRA_USER", "grace")
+	if out, err := runAndSend(d.t, d.grace, "claim", d.id, "--steal"); err != nil {
+		d.t.Fatalf("claim: %v\n%s", err, out)
+	}
+	d.t.Setenv("JAIRA_USER", "")
+}
+
+func (d *decidable) onRef() string {
+	return gitOut(d.t, d.bare, "show", gitref.RefName(d.id)+":"+d.id+".md")
+}
+
+func TestWebClaimsATicketWithoutACurrentFile(t *testing.T) {
+	for _, place := range []string{"ref", "behind", "file"} {
+		t.Run(place, func(t *testing.T) {
+			d := newDecidable(t, place, "in-progress", "grace", false)
+			// A pull for the "file" place takes the ticket over.
+			d.assignee = d.shown()["assignee"].(string)
+			for _, c := range []struct{ name, claimedBy string }{{"claim", "web:ada"}, {"release", ""}} {
+				was := d.shown()["version"]
+				ans := d.b.want(200, "POST", "/"+d.id+"/"+c.name, ``)
+				noted, _ := ans["noted"].(map[string]any)
+				if noted["from"] != was || noted["to"] != ans["version"] || noted["to"] == noted["from"] {
+					t.Errorf("%s: noted %v, page had %v, answer %v", c.name, noted, was, ans["version"])
+				}
+				got := d.shown()
+				claim := got["panel"].(map[string]any)["claim"].(map[string]any)
+				if claim["by"] != c.claimedBy || got["assignee"] != d.assignee {
+					t.Errorf("%s: claim %v, assignee %v", c.name, claim, got["assignee"])
+				}
+				if place != "file" {
+					if on := d.onRef(); strings.Contains(on, "web:ada") != (c.claimedBy != "") {
+						t.Errorf("%s: on the ref:\n%s", c.name, on)
+					}
+					d.untouched()
+				}
+			}
+		})
+	}
+	for _, place := range []string{"ref", "behind"} {
+		for _, c := range []struct {
+			name      string
+			code      int
+			says      string
+			meanwhile func(d *decidable)
+		}{
+			{"claimed meanwhile", 409, "claim", (*decidable).theirClaim},
+			{"rejected", 409, "rejected", func(d *decidable) {
+				if out, err := runAndSend(d.t, d.grace, "reject", d.id, "--why", "no", "--force"); err != nil {
+					d.t.Fatalf("%v\n%s", err, out)
+				}
+				if out, err := runCLI(d.t, d.ada, "fetch"); err != nil {
+					d.t.Fatalf("%v\n%s", err, out)
+				}
+			}},
+			{"push denied", 409, "you may only read here", func(d *decidable) { denyPushes(d.t, d.ada) }},
+			{"offline", 500, "nothing was written", func(d *decidable) { gitRun(d.t, d.ada, "remote", "set-url", "origin", d.bare+"-gone") }},
+			{"ref gone", 404, "no longer on the remote", func(d *decidable) { gitRun(d.t, d.bare, "update-ref", "-d", gitref.RefName(d.id)) }},
+		} {
+			for _, press := range []string{"claim", "release"} {
+				t.Run(place+"/"+press+"/"+c.name, func(t *testing.T) {
+					d := newDecidable(t, place, "in-progress", "grace", false)
+					c.meanwhile(d)
+					before := ""
+					if c.name != "ref gone" {
+						before = d.sha()
+					}
+					code, ans := d.b.call("POST", "/"+d.id+"/"+press, ``)
+					if code != c.code || !strings.Contains(fmt.Sprint(ans["error"]), c.says) {
+						t.Errorf("%d %v; want %d with %q", code, ans["error"], c.code, c.says)
+					}
+					if before != "" && d.sha() != before {
+						t.Error("the ref was written")
+					}
+					d.untouched()
+				})
+			}
+		}
+	}
+}
+
+// A write of ada's that waits to be sent, overtaken on the remote: a move is
+// refused, a claim goes into the file and is sent with the queue.
+func TestWebClaimAndMoveOnAnOvertakenQueuedWrite(t *testing.T) {
+	d := newDecidable(t, "file", "in-progress", "ada", false)
+	gitRun(t, d.ada, "remote", "set-url", "origin", d.bare+"-gone")
+	d.b.want(200, "POST", "/"+d.id+"/notes", `{"text":"queued here"}`)
+	gitRun(t, d.ada, "remote", "set-url", "origin", d.bare)
+	time.Sleep(1100 * time.Millisecond) // "older than its ref" is judged by updated-at, one second
+	for _, args := range [][]string{{"pull", d.id, "--steal"}, {"note", d.id, "theirs"}} {
+		if out, err := runAndSend(t, d.grace, args...); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+	ref := gitref.RefName(d.id)
+	gitRun(t, d.ada, "fetch", "--quiet", "origin", "+"+ref+":"+ref)
+	w := webSrc(t, d.ada)
+	res, err := w.MoveMany([]string{d.id}, web.MoveInput{To: "todo"}, nil, nil, nil)
+	if err != nil || len(res) != 1 || res[0].Status != 409 || res[0].Moved {
+		t.Errorf("move: %+v %v", res, err)
+	}
+	if _, err := w.Claim(d.id); err != nil && !errors.As(err, new(*web.RecordedError)) {
+		t.Fatalf("claim: %v", err)
+	}
+	tk, err := w.s.Load(d.id)
+	if err != nil || tk.ClaimedBy != "web:ada" || !strings.Contains(tk.Doc().String(), "queued here") {
+		t.Errorf("%v: claimed by %q", err, tk.ClaimedBy)
+	}
+}
+
+// Taking a card up claims it for the person on the page when it is nobody's; a
+// decision keeps the assignee. Gates and refusals are those of a file.
+func TestWebMovesACardWithoutACurrentFile(t *testing.T) {
+	for _, place := range []string{"ref", "behind"} {
+		for _, assignee := range []string{"ada", "", "grace"} {
+			for _, c := range []struct {
+				from, to, body string
+				decides        bool
+			}{
+				{"todo", "in-progress", ``, false},
+				{"in-progress", "todo", ``, false},
+				{"human", "in-progress", `,"shown":"` + asked + `","note":"this one","answers":"` + asked + `"`, true},
+				{"signoff", "in-progress", `,"note":"still open"`, true},
+			} {
+				t.Run(fmt.Sprintf("%s/%q/%s", place, assignee, c.from), func(t *testing.T) {
+					d := newDecidable(t, place, c.from, assignee, false)
+					heard := hookLog(t)
+					press := func(force bool) (int, map[string]any) {
+						return d.b.call("POST", "/"+d.id+"/move", fmt.Sprintf(`{"to":%q,"from":%q,"force":%t,"version":%s%s}`,
+							c.to, c.from, force, quote(d.shown()["version"].(string)), c.body))
+					}
+					before := d.sha()
+					code, ans := press(false)
+					forced := false
+					// A colleague's card moves outside the lanes of a person only forced.
+					if assignee == "grace" && !c.decides {
+						if code != 409 || !strings.Contains(fmt.Sprint(ans["refused"]), gate.CodeNotOwner) || d.sha() != before || heard() != "" {
+							t.Fatalf("%d %v", code, ans)
+						}
+						d.untouched()
+						code, ans = press(true)
+						forced = true
+					}
+					if code != 200 {
+						t.Fatalf("forced %v: %d %v", forced, code, ans)
+					}
+					want := assignee
+					if want == "" && !c.decides {
+						want = "ada"
+					}
+					got := d.shown()
+					if got["status"] != c.to || got["assignee"] != want {
+						t.Errorf("status %v, assignee %v; want %s, %q", got["status"], got["assignee"], c.to, want)
+					}
+					if want != assignee && !strings.Contains(d.onRef(), "\nassigned-by: ada\n") {
+						t.Errorf("assigned-by:\n%s", d.onRef())
+					}
+					if h := heard(); h != "move "+d.id+" "+c.to+" ada\n" {
+						t.Errorf("hook log %q", h)
+					}
+					d.untouched()
+				})
+			}
+		}
+	}
+}
+
+// manyPlaces is ada's board with tickets in todo that lie on their ref, in an
+// old file and in a current one.
+type manyPlaces struct {
+	*decidable
+	ids []string
+}
+
+func newManyPlaces(t *testing.T, places ...string) *manyPlaces {
+	t.Helper()
+	ada, grace := twoBoards(t)
+	m := &manyPlaces{decidable: &decidable{t: t, ada: ada, grace: grace}}
+	m.bare = strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin"))
+	for i, place := range places {
+		title := fmt.Sprintf("Card %d", i)
+		assignee := "ada"
+		if place == "theirs" {
+			assignee = "grace"
+		}
+		id := createTicket(t, ada, title, "--assignee", "ada")
+		flushRefs()
+		run := func(args ...string) {
+			if out, err := runAndSend(t, ada, args...); err != nil {
+				t.Fatalf("%v: %v\n%s", args, err, out)
+			}
+		}
+		run("pull", id)
+		path := filepath.Join(ada, ".jaira", "tickets", ticket.Filename(id, title))
+		first, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		run("move", id, "--to", "todo")
+		run("set", id, "assignee="+assignee)
+		switch place {
+		case "behind":
+			old := regexp.MustCompile(`(?m)^updated-at: .*\n`).ReplaceAllString(string(first), "")
+			old = strings.Replace(old, "\n---\n", "\nupdated-at: 2026-09-10T08:00:00Z\n---\n", 1)
+			if err := os.WriteFile(path, []byte(old), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		case "file":
+		default:
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+		}
+		m.ids = append(m.ids, id)
+	}
+	m.b = hubOver(t, ada)
+	return m
+}
+
+func (m *manyPlaces) versionOf(i int) string {
+	return m.b.want(200, "GET", "/"+m.ids[i], ``)["version"].(string)
+}
+
+// move is a bulk move to in-progress of all cards, naming versions.
+func (m *manyPlaces) move(versions map[string]string) []map[string]any {
+	raw, _ := json.Marshal(map[string]any{"ids": m.ids, "to": "in-progress", "version": versions})
+	var out []map[string]any
+	for _, r := range m.b.want(200, "POST", "/move", string(raw))["results"].([]any) {
+		out = append(out, r.(map[string]any))
+	}
+	return out
+}
+
+func TestWebBulkMoveOverFileRefAndBehind(t *testing.T) {
+	m := newManyPlaces(t, "file", "ref", "behind", "ref", "ref", "theirs")
+	versions := map[string]string{}
+	for _, i := range []int{1, 2, 3, 5} {
+		versions[m.ids[i]] = m.versionOf(i)
+	}
+	// Card 3 changes meanwhile, card 4 names no version, card 5 is a colleague's.
+	for _, args := range [][]string{{"fetch"}, {"pull", m.ids[3], "--steal"}, {"note", m.ids[3], "wait"}} {
+		if out, err := runAndSend(t, m.grace, args...); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+	for i, r := range m.move(versions) {
+		ok := i < 3
+		if r["moved"] != ok || !ok && r["status"] != float64(409) {
+			t.Errorf("card %d: %v", i, r)
+		}
+	}
+}
+
+func TestWebBulkMoveVersionSpellings(t *testing.T) {
+	m := newManyPlaces(t, "ref", "ref")
+	a, b := m.versionOf(0), m.versionOf(1)
+	res := m.move(map[string]string{
+		strings.ToLower(m.ids[0]): a,
+		m.ids[1]:                  b, ticket.Handle(m.ids[1]): "other",
+	})
+	if res[0]["moved"] != true || res[1]["moved"] != false || res[1]["status"] != float64(400) {
+		t.Errorf("%v", res)
+	}
+	m.b.want(400, "POST", "/move", `{"ids":[`+quote(m.ids[0])+`],"to":"todo","version":{"nobody":"x"}}`)
+}
+
+func TestWebBulkMoveOfflineAsksOnce(t *testing.T) {
+	m := newManyPlaces(t, "ref", "ref", "ref", "file")
+	versions := map[string]string{m.ids[0]: m.versionOf(0), m.ids[1]: m.versionOf(1), m.ids[2]: m.versionOf(2)}
+	gitRun(t, m.ada, "remote", "set-url", "origin", m.bare+"-gone")
+	w := webSrc(t, m.ada)
+	pressed := 0
+	w.beforeMove = func() {
+		// The remote is back after the first card: a second fetch would work.
+		if pressed++; pressed == 2 {
+			gitRun(t, m.ada, "remote", "set-url", "origin", m.bare)
+		}
+	}
+	res, err := w.MoveMany(m.ids, web.MoveInput{To: "in-progress"}, nil, nil, versions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res[0].Moved || res[1].Moved || res[2].Moved || !res[3].Moved {
+		t.Errorf("%+v", res)
+	}
+	// Each refusal names its own card and no other.
+	for i, r := range res[:3] {
+		if !strings.HasPrefix(r.Error, ticket.Handle(m.ids[i])) || !strings.Contains(r.Error, "nothing was written") || r.Status != 500 {
+			t.Errorf("card %d: %d %q", i, r.Status, r.Error)
+		}
+		for j, other := range m.ids {
+			if j != i && strings.Contains(r.Error, ticket.Handle(other)) {
+				t.Errorf("card %d names card %d: %q", i, j, r.Error)
+			}
+		}
+	}
+}
+
+// A gate refuses a card on its ref as it refuses a file, and a refused move
+// claims nothing.
+func TestWebRefusedMoveOfACardSetsNoAssignee(t *testing.T) {
+	said := map[string]string{}
+	for _, place := range []string{"file", "ref", "behind"} {
+		d := newDecidable(t, place, "in-progress", "", false)
+		if place == "file" {
+			d.b.want(200, "PATCH", "/"+d.id, `{"assignee":""}`) // the pull had taken it
+		}
+		was := d.shown()["assignee"]
+		before := d.sha()
+		ans := d.b.want(409, "POST", "/"+d.id+"/move",
+			fmt.Sprintf(`{"to":"done","from":"in-progress","version":%s}`, quote(d.shown()["version"].(string))))
+		var codes []string
+		for _, v := range ans["refused"].([]any) {
+			codes = append(codes, v.(map[string]any)["code"].(string))
+		}
+		said[place] = strings.Join(codes, ",")
+		if got := d.shown(); got["assignee"] != was || d.sha() != before {
+			t.Errorf("%s: assignee %v -> %v, ref moved %v", place, was, got["assignee"], d.sha() != before)
+		}
+	}
+	if said["ref"] != said["file"] || said["behind"] != said["file"] || said["file"] == "" {
+		t.Errorf("refusals differ: %v", said)
+	}
+}
+
+// Half failures of a move, single and bulk, write nothing and say why.
+func TestWebMoveThatCannotBeWrittenWritesNothing(t *testing.T) {
+	for _, place := range []string{"ref", "behind"} {
+		for _, c := range []struct {
+			name, says string
+			meanwhile  func(d *decidable)
+		}{
+			{"push denied", "you may only read here", func(d *decidable) { denyPushes(d.t, d.ada) }},
+			{"offline", "nothing was written", func(d *decidable) { gitRun(d.t, d.ada, "remote", "set-url", "origin", d.bare+"-gone") }},
+			{"ref gone", "no longer on the remote", func(d *decidable) { gitRun(d.t, d.bare, "update-ref", "-d", gitref.RefName(d.id)) }},
+		} {
+			for _, bulk := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s/%s/bulk %v", place, c.name, bulk), func(t *testing.T) {
+					d := newDecidable(t, place, "todo", "ada", false)
+					v := quote(d.shown()["version"].(string))
+					c.meanwhile(d)
+					before := ""
+					if c.name != "ref gone" {
+						before = d.sha()
+					}
+					var said string
+					if bulk {
+						ans := d.b.want(200, "POST", "/move", `{"ids":[`+quote(d.id)+`],"to":"in-progress","version":{`+quote(d.id)+`:`+v+`}}`)
+						r := ans["results"].([]any)[0].(map[string]any)
+						if r["moved"] != false {
+							t.Errorf("moved: %v", r)
+						}
+						said = fmt.Sprint(r["error"])
+					} else {
+						code, ans := d.b.call("POST", "/"+d.id+"/move", `{"to":"in-progress","version":`+v+`}`)
+						if code == 200 {
+							t.Errorf("moved: %v", ans)
+						}
+						said = fmt.Sprint(ans["error"])
+					}
+					if !strings.Contains(said, c.says) {
+						t.Errorf("said %q, want %q", said, c.says)
+					}
+					if before != "" && d.sha() != before {
+						t.Error("the ref was written")
+					}
+					d.untouched()
+				})
+			}
+		}
+	}
+}
+
+// A claim over a change of somebody else says so: noted.from is not what the
+// page showed, so the page does not count that change as its own.
+func TestWebClaimNamesTheVersionItWasAppliedTo(t *testing.T) {
+	d := newDecidable(t, "ref", "in-progress", "grace", false)
+	was := d.shown()["version"]
+	for _, args := range [][]string{{"pull", d.id, "--steal"}, {"note", d.id, "meanwhile"}} {
+		if out, err := runAndSend(t, d.grace, args...); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+	ans := d.b.want(200, "POST", "/"+d.id+"/claim", ``)
+	if from := ans["noted"].(map[string]any)["from"]; from == was {
+		t.Errorf("noted from %v, the version before the note", from)
 	}
 }

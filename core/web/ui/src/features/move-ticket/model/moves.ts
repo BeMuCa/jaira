@@ -13,6 +13,7 @@ export interface MoveResult {
   refusal?: Refusal;
   overrode?: { message: string }[];
   trim_error?: string;
+  fetch_error?: string;
   // Tickets this move wrote that could not be queued for the remote.
   not_queued?: string;
   error?: string;
@@ -34,6 +35,8 @@ export interface MoveInput {
   from: Record<string, string>;
   // The question each card showed then, '' for none.
   shown: Record<string, string>;
+  // The version each card without a current file showed.
+  version: Record<string, string>;
   force?: boolean;
   [field: string]: unknown;
 }
@@ -139,7 +142,7 @@ export function retries(
 }
 
 export const worthTelling = (results: MoveResult[], pushError = '') =>
-  !!pushError || results.some((r) => r.refusal || r.error || r.trim_error || r.not_queued);
+  !!pushError || results.some((r) => r.refusal || r.error || r.trim_error || r.fetch_error || r.not_queued);
 
 // Nothing to do for this card: it was in the lane when the person looked and
 // still is. from is what they saw, now what the board shows.
@@ -164,3 +167,7 @@ export function movedText(results: MoveResult[], lane: string, name: (id: string
   if (moved.length) return `${what} moved to ${lane}`;
   return `${what} ${list.length === 1 ? 'is' : 'are'} already in ${lane}`;
 }
+
+// The refusals a newer read gets past: the ticket was written since, or lost
+// its current file. A gate refusal wrote nothing and keeps the version.
+export const rereads = (results: MoveResult[]) => results.filter((r) => r.status === 409 && !r.elsewhere && !r.refusal).map((r) => r.id);

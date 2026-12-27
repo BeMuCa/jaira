@@ -25,6 +25,7 @@ package gitref
 
 import (
 	"bytes"
+	"context"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -242,10 +243,25 @@ func (r *Repo) author() (string, string) {
 // of a failed push lives in stderr and must not be mixed into the value a
 // successful call returns.
 func (r *Repo) run(stdin string, args ...string) (string, string, error) {
+	return r.runCtx(context.Background(), stdin, args...)
+}
+
+// killWait is how long a git past its deadline has to clean up its lock files.
+const killWait = 2 * time.Second
+
+// runCtx is run, and git with everything it started is gone once ctx ends.
+func (r *Repo) runCtx(ctx context.Context, stdin string, args ...string) (string, string, error) {
 	if _, err := exec.LookPath("git"); err != nil {
 		return "", "", ErrNoGit
 	}
-	cmd := exec.Command("git", append([]string{"-C", r.Dir}, args...)...)
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", r.Dir}, args...)...)
+	// Only with a deadline: a group of its own also takes git out of the reach
+	// of Ctrl-C and of a password prompt at the terminal.
+	stop := func() {}
+	if ctx.Done() != nil {
+		stop = ownTree(cmd)
+		cmd.WaitDelay = killWait
+	}
 	name, email := r.author()
 	cmd.Env = append(cmd.Environ(),
 		"GIT_AUTHOR_NAME="+name, "GIT_AUTHOR_EMAIL="+email,
@@ -264,6 +280,11 @@ func (r *Repo) run(stdin string, args ...string) (string, string, error) {
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()
+	if ctx.Err() != nil {
+		stop()
+		err = fmt.Errorf("git %s: %w", args[0], ctx.Err())
+		errb.Reset()
+	}
 	return out.String(), errb.String(), err
 }
 
@@ -1215,13 +1236,33 @@ func (r *Repo) Fetch() error {
 	// would mean a board that shows a group nobody here has the file for, or
 	// a file naming tickets that have not arrived — either way a half-state
 	// somebody has to explain.
+	if err := r.fetch(context.Background(), "--prune", r.remote(), "+"+Root+"*:"+Root+"*"); err != nil {
+		return err
+	}
+	if r.Fetched != nil {
+		r.Fetched()
+	}
+	return nil
+}
+
+// FetchBranches brings the remote-tracking branches of remote up to date and
+// writes no other ref: no local branch, no tag, no file. --refmap= keeps a
+// configured refspec from adding one. Nothing is pruned: a tracking branch may
+// be the last copy of somebody's work. A fetch still running when ctx ends is
+// killed, transport and all.
+func (r *Repo) FetchBranches(ctx context.Context, remote string) error {
+	return r.fetch(ctx, "--no-tags", "--no-prune", "--no-recurse-submodules", "--refmap=", "--", remote, "+refs/heads/*:refs/remotes/"+remote+"/*")
+}
+
+// fetch is one 'git fetch', redone while it meets another one.
+func (r *Repo) fetch(ctx context.Context, args ...string) error {
 	var errb string
 	var err error
 	// Two fetches in one clone, the board's and a command's, race for the same
 	// refs, and git fails the one that finds a ref moved, on Windows also the one
 	// that writes an object the other is writing. The next try sees it where it is.
 	for try := range fetchTries {
-		_, errb, err = r.run("", "fetch", "--quiet", "--prune", r.remote(), "+"+Root+"*:"+Root+"*")
+		_, errb, err = r.runCtx(ctx, "", append([]string{"fetch", "--quiet"}, args...)...)
 		if err == nil || !metAnother(errb) {
 			break
 		}
@@ -1232,9 +1273,6 @@ func (r *Repo) Fetch() error {
 			return err
 		}
 		return classify(errb, err)
-	}
-	if r.Fetched != nil {
-		r.Fetched()
 	}
 	return nil
 }
