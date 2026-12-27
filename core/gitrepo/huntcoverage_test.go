@@ -126,12 +126,23 @@ func TestHuntCoverage(t *testing.T) {
 		crlf := func(s string) string { return strings.ReplaceAll(s, "\n", "\r\n") }
 		for _, tc := range []struct {
 			name, file, before, now string
-			autocrlf                bool
+			autocrlf                string
+			link                    string // the file AGENTS.md leads to
 			want                    HuntState
 		}{
 			{name: "AGENTS.md, block only", file: "AGENTS.md", before: old, now: renewed, want: HuntCovers},
 			{name: "CLAUDE.md, block only", file: "CLAUDE.md", before: old, now: renewed, want: HuntCovers},
-			{name: "a CRLF checkout, block only", file: "CLAUDE.md", before: old, now: crlf(renewed), autocrlf: true, want: HuntCovers},
+			{name: "autocrlf=true, CRLF on disk", file: "CLAUDE.md", before: old, now: crlf(renewed), autocrlf: "true", want: HuntCovers},
+			{name: "autocrlf=true, LF on disk", file: "CLAUDE.md", before: old, now: renewed, autocrlf: "true", want: HuntCovers},
+			{name: "autocrlf=input, CRLF on disk", file: "CLAUDE.md", before: old, now: crlf(renewed), autocrlf: "input", want: HuntCovers},
+			{name: "autocrlf=true, mixed on disk", file: "CLAUDE.md", before: old, now: strings.Replace(crlf(renewed), "our rule\r\n", "our rule\n", 1), autocrlf: "true", want: HuntCovers},
+			{name: "autocrlf=true, outside too", file: "CLAUDE.md", before: old, now: crlf(renewed + "more\n"), autocrlf: "true", want: HuntUnknown},
+			{name: "line endings outside changed, git counts them", file: "CLAUDE.md", before: old, now: crlf(renewed), autocrlf: "false", want: HuntUnknown},
+			{name: "CRLF committed, block only", file: "CLAUDE.md", before: crlf(old), now: crlf(renewed), autocrlf: "false", want: HuntCovers},
+			{name: "no newline at the end, block only", file: "CLAUDE.md", before: strings.TrimSuffix(old, "\n"), now: strings.TrimSuffix(renewed, "\n"), want: HuntCovers},
+			{name: "the last newline taken out too", file: "CLAUDE.md", before: old, now: strings.TrimSuffix(renewed, "\n"), want: HuntUnknown},
+			{name: "a symlinked AGENTS.md, block only", file: "docs/agents.md", link: "docs/agents.md", before: old, now: renewed, want: HuntCovers},
+			{name: "a symlinked AGENTS.md, outside too", file: "docs/agents.md", link: "docs/agents.md", before: old, now: renewed + "more\n", want: HuntUnknown},
 			{name: "before the block too", file: "AGENTS.md", before: old, now: strings.Replace(renewed, "# Mine", "# Ours", 1), want: HuntUnknown},
 			{name: "after the block too", file: "CLAUDE.md", before: old, now: renewed + "more\n", want: HuntUnknown},
 			{name: "outside only", file: "CLAUDE.md", before: old, now: old + "more\n", want: HuntUnknown},
@@ -146,10 +157,17 @@ func TestHuntCoverage(t *testing.T) {
 				t.Run(tc.name+", board in "+strconv.Quote(board), func(t *testing.T) {
 					dir, _ := fixtureRepo(t)
 					hunt := fixtureCommit(t, dir, map[string]string{filepath.Join(board, tc.file): tc.before}, "feat(DF0YD6): start", at)
-					if tc.autocrlf {
-						git(t, dir, "config", "core.autocrlf", "true")
-					}
 					repo := &Repo{Dir: filepath.Join(dir, board)}
+					if tc.link != "" {
+						if err := os.Symlink(tc.link, filepath.Join(repo.Dir, "AGENTS.md")); err != nil {
+							t.Skip(err)
+						}
+						git(t, dir, "add", "-A")
+						git(t, dir, "commit", "-q", "-m", "link")
+					}
+					if tc.autocrlf != "" {
+						git(t, dir, "config", "core.autocrlf", tc.autocrlf)
+					}
 					if tc.now == "" {
 						if err := os.Remove(filepath.Join(repo.Dir, tc.file)); err != nil {
 							t.Fatal(err)
