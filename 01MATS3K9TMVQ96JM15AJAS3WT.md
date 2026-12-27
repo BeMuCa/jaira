@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T03:36:01Z
-updated-at: 2026-12-27T23:07:27Z
+updated-at: 2026-12-27T23:07:29Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:17Z
@@ -30,7 +30,8 @@ claimed-at: 2026-12-27T22:58:17Z
 
 - [x] Ein Entwurf gehoert zu seiner Person: wechselt man zu B, ist die Zeile dort leer oder zeigt den Entwurf fuer B; zurueck bei A steht der alte Text wieder; Test
   proof: chatDrafts per chatKey, shipped with SA3BER in 0.8.0; TestEachConversationKeepsItsOwnDraft
-- [ ] Ein Senden, das noch laeuft, leert nur die Zeile der Person, an die es ging; Test
+- [x] Ein Senden, das noch laeuft, leert nur die Zeile der Person, an die es ging; Test
+  proof: sendChat empties the line of the person at the key press, chatSent touches only that person's; TestEachConversationKeepsItsOwnDraft, TestAnUnsentTextStaysWithItsPerson
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 
 ## Options
