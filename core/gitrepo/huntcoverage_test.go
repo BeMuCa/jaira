@@ -140,6 +140,8 @@ func TestHuntCoverage(t *testing.T) {
 			{name: "autocrlf=true, outside too", file: "CLAUDE.md", before: old, now: crlf(renewed + "more\n"), autocrlf: "true", want: HuntUnknown},
 			{name: "line endings outside changed, git counts them", file: "CLAUDE.md", before: old, now: crlf(renewed), autocrlf: "false", want: HuntUnknown},
 			{name: "CRLF committed, block only", file: "CLAUDE.md", before: crlf(old), now: crlf(renewed), autocrlf: "false", want: HuntCovers},
+			{name: "CRLF committed, autocrlf=true since, block only", file: "CLAUDE.md", before: crlf(old), now: crlf(renewed), autocrlf: "true", want: HuntCovers},
+			{name: "CRLF committed, autocrlf=true since, outside too", file: "CLAUDE.md", before: crlf(old), now: crlf(renewed + "more\n"), autocrlf: "true", want: HuntUnknown},
 			{name: "no newline at the end, block only", file: "CLAUDE.md", before: strings.TrimSuffix(old, "\n"), now: strings.TrimSuffix(renewed, "\n"), want: HuntCovers},
 			{name: "the last newline taken out too", file: "CLAUDE.md", before: old, now: strings.TrimSuffix(renewed, "\n"), want: HuntUnknown},
 			{name: "diff.suppressBlankEmpty, block only", file: "CLAUDE.md", before: old, now: renewed, config: "diff.suppressBlankEmpty", want: HuntCovers},
@@ -161,6 +163,10 @@ func TestHuntCoverage(t *testing.T) {
 			for _, board := range []string{"", "sub"} {
 				t.Run(tc.name+", board in "+strconv.Quote(board), func(t *testing.T) {
 					dir, _ := fixtureRepo(t)
+					// Commits before as it is written here: under the
+					// core.autocrlf=true Git for Windows installs with, a CRLF
+					// file would be committed with LF.
+					git(t, dir, "config", "core.autocrlf", "false")
 					hunt := fixtureCommit(t, dir, map[string]string{filepath.Join(board, tc.file): tc.before}, "feat(DF0YD6): start", at)
 					repo := &Repo{Dir: filepath.Join(dir, board)}
 					if tc.link != "" {
