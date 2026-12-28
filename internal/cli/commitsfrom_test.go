@@ -48,6 +48,10 @@ func TestMoveToDoneWithCommitsFromASecondRepository(t *testing.T) {
 	if _, err := s.Init(); err != nil {
 		t.Fatal(err)
 	}
+	// Without a lane only a person leaves, so an agent's move reaches done.
+	if out, err := runCLI(t, board, "lanes", "remove", "signoff"); err != nil {
+		t.Fatalf("lanes remove signoff: %v\n%s", err, out)
+	}
 	id := ticket.NewID(time.Now())
 	if _, err := s.Create(map[string]string{
 		ticket.FieldID: id, ticket.FieldTitle: "t", ticket.FieldStatus: "todo",
