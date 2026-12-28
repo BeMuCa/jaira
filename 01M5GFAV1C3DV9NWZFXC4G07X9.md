@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:34:16Z
+updated-at: 2026-12-28T02:35:23Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -29,7 +29,7 @@ outcome-why: "The old review did not run two writers or a small window; the hunt
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency (12 parallel creates, saves, publishes under -race), error paths (failed write and failed replace), unusual input (empty --lanes, leftovers of a deleted board), permissions (lane ids are validated by Parse)."
 review-summary: "none"
 review-gaps: "none: clearDst and newBoardDir folded into writeBoardDir/createBoardDir, no caller left behind"
-test-verdict: "fail: two parallel 'boards create' of one name both exit 0, one board silently lost (note)"
+test-verdict: "pass: affected tests green, parallel create tells the second one (exit 3), broken lane refused, form fits its window by test"
 review-verdict: "Approve: all five DoD items are met by the diff, each with a test; go build, go vet and go test ./... pass; manual CLI run of create --lanes/types/publish/shared/adopt behaves as documented. No defects found; only minor notes."
 review-round: 1
 review-check: "1. cd into a scratch git repo, run 'git init' and 'jaira init', and 'export JAIRA_HOME=/tmp/jh' so your real ~/.jaira is untouched  2. jaira boards create video --lanes backlog,review,done --description \"Video work\"  -> says board created in .jaira/boards/video/lanes and 'Saved to your catalogue in /tmp/jh/boards/video'  3. jaira boards types -> a row 'video  catalogue  Video work' under 'code  shipped'  4. in a second scratch repo (same JAIRA_HOME): jaira boards create clips --type video --description Clips -> board with backlog → review → done  5. back in the first repo: jaira boards publish video -> path .jaira/shared/<you>/boards/video; run it again -> refused, exit 3  6. jaira boards shared -> lists video with its lanes and path  7. export JAIRA_HOME=/tmp/jh2; jaira boards adopt <that path> -> 'adopted /tmp/jh2/boards/video'  8. jaira (TUI) -> open the lane settings screen, press B -> 'New board' form; type a name, tab, a description, tab, space to untick a lane, enter -> message 'board <name> created with N lanes; saved to your catalogue, ...'  9. jaira boards -> the new board is listed with its description"
@@ -38,7 +38,7 @@ back-from: testing
 back-by: lane
 back-count: 1
 executed-by: opus-5-6
-hunt-verdict: "fail: bughunt done at 1f9e4ae9f, 8 change, 3 of them blockers, 0 pre-existing"
+hunt-verdict: "fail: bughunt done at e6b5b21e7, 3 change, 1 blocker (create removes leftovers before it can write)"
 ---
 
 # Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern
