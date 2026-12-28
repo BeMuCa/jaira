@@ -1023,9 +1023,8 @@ its end. Review fields keep their history across loop rounds that way.`,
 				}
 			}
 
-			// landed says where the change put the ticket: a new board that does
-			// not have its lane, or the short path taken off after it walked past
-			// a lane. Empty when it stayed where it was.
+			// landed says where a board change put a ticket whose lane the new
+			// board does not have; empty when its lane came along.
 			landed := ""
 			t, err := s.Mutate(id, fieldChange(s, peopleList(), assignments, appendVal, &landed))
 			if err != nil {
@@ -1054,9 +1053,7 @@ its end. Review fields keep their history across loop rounds that way.`,
 				return emit(cmd.OutOrStdout(), j)
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Updated %s\n", ticket.Handle(t.ID))
-			if landed != "" && !changesBoard {
-				fmt.Fprintf(cmd.OutOrStdout(), "%s is on the full path and in %s now, the first lane the short path went past\n", ticket.Handle(t.ID), landed)
-			} else if landed != "" {
+			if landed != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "Board %s has no lane %q; %s is now in %s, its first lane\n",
 					cmp.Or(t.Board, lane.DefaultBoardName), cur.Status, ticket.Handle(t.ID), landed)
 			}

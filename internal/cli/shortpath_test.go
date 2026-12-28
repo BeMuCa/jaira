@@ -216,36 +216,43 @@ func dropBugfixSkips(t *testing.T, lanesDir string) {
 	}
 }
 
-// Taken off by hand, the path leaves no lane unchecked without a word.
-func TestTakingTheShortPathOffGoesBackToTheFirstLaneItSkipped(t *testing.T) {
+// Taken off by hand, the path leaves no lane unchecked without a word: past a
+// lane it left out it stays on, whatever board the same write names.
+func TestTheShortPathStaysOnPastALaneItSkipped(t *testing.T) {
 	dir, s := shortPathBoard(t)
-	for _, c := range []struct{ from, lands string }{
-		{"in-progress", "in-progress"}, {"testing", "critique"}, {"review", "critique"}, {"signoff", "critique"},
-		{"human", ""}, {"blocked", ""}, {"done", ""},
+	mustRun(t, dir, "boards", "create", "old", "--description", "x")
+	dropBugfixSkips(t, filepath.Join(dir, ".jaira", "boards", "old", "lanes"))
+	mustRun(t, dir, "boards", "create", "less", "--description", "x") // leaves out the planning only
+	for _, c := range []struct {
+		from, parked string
+		off          bool
+	}{
+		{"todo", "", true}, {"in-progress", "", true}, {"blocked", "in-progress", true},
+		{"testing", "", false}, {"review", "", false}, {"signoff", "", false}, {"done", "", false}, {"blocked", "testing", false},
 	} {
-		t.Run(c.from, func(t *testing.T) {
-			tk, err := s.Create(map[string]string{
-				"id": ticket.NewID(time.Now()), "title": "typo", "status": c.from, "goal": "g", "context": "c", "definition-of-done": "d", "assignee": "berk",
-				"short-path": "bugfix", "short-path-why": "one word",
-			}, nil, "")
-			if err != nil {
-				t.Fatal(err)
-			}
-			id := ticket.Handle(tk.ID)
-			out, err := runCLI(t, dir, "set", id, "short-path=")
-			got := shownJSON(t, dir, id)
-			if c.lands == "" {
-				if err == nil || got["status"] != c.from || got["short_path"] != "bugfix" {
-					t.Errorf("err %v, in %v, short path %v; want it refused\n%s", err, got["status"], got["short_path"], out)
+		for _, more := range [][]string{nil, {"board=old"}} {
+			t.Run(strings.Join(append([]string{c.from, c.parked}, more...), " "), func(t *testing.T) {
+				fields := map[string]string{
+					"id": ticket.NewID(time.Now()), "title": "typo", "status": c.from, "goal": "g", "context": "c",
+					"definition-of-done": "d", "assignee": "berk", "short-path": "bugfix", "short-path-why": "one word",
 				}
-				return
-			}
-			if err != nil || got["status"] != c.lands || got["short_path"] != "" {
-				t.Errorf("err %v, in %v, short path %v; want %s\n%s", err, got["status"], got["short_path"], c.lands, out)
-			}
-			if said := strings.Contains(got["body"].(string), "full path: it was taken off by hand in "+c.from); said != (c.lands != c.from) {
-				t.Errorf("note on the ticket: %v", said)
-			}
-		})
+				if c.parked != "" {
+					fields["parked-from"] = c.parked
+				}
+				tk, err := s.Create(fields, nil, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				id := ticket.Handle(tk.ID)
+				out, err := runCLI(t, dir, append([]string{"set", id, "short-path="}, more...)...)
+				got := shownJSON(t, dir, id)
+				if out, err := runCLI(t, dir, "set", id, "board=less"); !c.off && err == nil {
+					t.Errorf("took it to a board that leaves out less: %s", out)
+				}
+				if (err == nil) != c.off || (got["short_path"] == "") != c.off || got["status"] != c.from {
+					t.Errorf("err %v, in %v, short path %q; want it off: %v\n%s", err, got["status"], got["short_path"], c.off, out)
+				}
+			})
+		}
 	}
 }

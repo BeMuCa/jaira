@@ -336,9 +336,10 @@ seen from another checkout. One that does not fit puts the
 ticket in the first lane it would have gone past, whatever lane was asked for, and
 takes it off the short path; a review that sends the work back with a blocker takes
 it off as well. The reason is a note on the ticket (`full path: ...`), on stderr,
-and `left_short_path` under `--json`. `jaira set <id> short-path=` does the same by
-hand: a ticket already past a lane it left out goes back to that lane (`landed_in`),
-and one in a parking, question or terminal lane is refused (exit 3, `short_path_walked`).
+and `left_short_path` under `--json`. `jaira set <id> short-path=` takes a ticket
+off by hand. One that already went past a lane it left out is refused (exit 3,
+`short_path_walked`), and so is a change of its board: move it back before that lane
+first.
 
 ### Which model the agents start on
 

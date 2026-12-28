@@ -7,7 +7,6 @@ import (
 
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/lane"
-	"github.com/BeMuCa/jaira/core/move"
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/shortpath"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -57,10 +56,8 @@ func checkShortPath(lanes *lane.Set, path, why string) error {
 // committed against the board's limit. reason is the one written now; without a
 // path it is refused. t still holds the fields as they were before.
 //
-// Taking the path off takes its reason along, and a ticket that already went
-// past a lane it left out goes back to that lane, as it does when a move ends
-// the path: else nothing would say any more that the lane never ran.
-func settleShortPath(s *ticket.Store, t *ticket.Ticket, reason string, landed *string) error {
+// Taking the path off takes its reason along.
+func settleShortPath(s *ticket.Store, t *ticket.Ticket, reason string) error {
 	now, err := ticket.Decode(t.Doc(), t.Path)
 	if err != nil {
 		return err
@@ -74,27 +71,7 @@ func settleShortPath(s *ticket.Store, t *ticket.Ticket, reason string, landed *s
 				return err
 			}
 		}
-		if !t.Bugfix() {
-			return nil
-		}
-		lanes, err := boardLanes(s, now.Board)
-		if err != nil {
-			return err
-		}
-		back := lanes.FullPathFrom(now)
-		if back == nil || lanes.Index(now.Status) <= lanes.Index(back.ID) {
-			return nil
-		}
-		if cur, _ := lanes.Get(now.Status); cur.RequiresBlockedReason || cur.RequiresQuestion || cur.Terminal {
-			return fail(ExitValidation, "short_path_walked",
-				"%s went past %q on the short path and is in %q now: move it back to a lane before %q first, then take the short path off",
-				ticket.Handle(now.ID), back.ID, now.Status, back.ID)
-		}
-		*landed = back.ID
-		if err := t.Doc().SetScalar(ticket.FieldStatus, back.ID); err != nil {
-			return err
-		}
-		return move.ClearShortPath(t, "it was taken off by hand in "+now.Status, identity())
+		return mayLeaveShortPath(s, t)
 	}
 	lanes, err := boardLanes(s, now.Board)
 	if err != nil {
@@ -115,10 +92,35 @@ func settleShortPath(s *ticket.Store, t *ticket.Ticket, reason string, landed *s
 	return nil
 }
 
+// mayLeaveShortPath refuses to take the short path, or its board, off t, as it was before
+// this write, once t went past a lane left out for it: nothing would say any more that
+// the lane never ran. Moving it back is 'jaira move's, which counts the round and
+// takes back approvals; from there the lane lies ahead and the path may go.
+func mayLeaveShortPath(s *ticket.Store, t *ticket.Ticket) error {
+	if !t.Bugfix() {
+		return nil
+	}
+	lanes, err := boardLanes(s, t.Board) // the board it walked, not one named in this write
+	if err != nil {
+		return err
+	}
+	at := t.Status
+	if cur, ok := lanes.Get(at); ok && cur.RequiresBlockedReason {
+		if from, _, err := t.Doc().Scalar(ticket.FieldParkedFrom); err == nil && from != "" {
+			at = from
+		}
+	}
+	if skipped := lanes.FullPathFrom(t); skipped != nil && lanes.Index(at) > lanes.Index(skipped.ID) {
+		return fail(ExitValidation, "short_path_walked",
+			"%s already went past %q on the short path, and nothing would say so any more: move it back to a lane before %q first, then change its short path or its board",
+			ticket.Handle(t.ID), skipped.ID, skipped.ID)
+	}
+	return nil
+}
+
 // fieldChange is the change 'jaira set' and 'jaira web' make to a ticket, each
 // of assignments a field=value, to be run under the ticket's lock. landed is set
-// when a board change, or taking the short path off, put the ticket into another
-// lane.
+// when a board change put the ticket into another lane.
 func fieldChange(s *ticket.Store, who *people.List, assignments []string, appendVal bool, landed *string) func(*ticket.Ticket) error {
 	listFields := map[string]bool{ticket.FieldBlockedBy: true, ticket.FieldCommits: true, ticket.FieldTags: true, ticket.FieldRelated: true}
 	return func(t *ticket.Ticket) error {
@@ -246,7 +248,11 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 				}
 			}
 			if k == ticket.FieldBoard && t.Bugfix() {
-				pathWritten = true // the new board may have no short path
+				// The new board may leave out less, or have no short path.
+				if err := mayLeaveShortPath(s, t); err != nil {
+					return err
+				}
+				pathWritten = true
 			}
 			if k == ticket.FieldShortPath || k == ticket.FieldShortPathWhy {
 				pathWritten = true
@@ -259,7 +265,7 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 			}
 		}
 		if pathWritten {
-			if err := settleShortPath(s, t, pathWhy, landed); err != nil {
+			if err := settleShortPath(s, t, pathWhy); err != nil {
 				return err
 			}
 		}

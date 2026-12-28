@@ -207,7 +207,7 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 			return err
 		}
 		if left != "" {
-			if err := ClearShortPath(t, left, req.Actor); err != nil {
+			if err := clearShortPath(t, left, req.Actor); err != nil {
 				return err
 			}
 		}
@@ -316,8 +316,8 @@ func foundBlocker(l *lane.Lane, t *ticket.Ticket) bool {
 	return false
 }
 
-// ClearShortPath puts the ticket on the full path and says why on it.
-func ClearShortPath(t *ticket.Ticket, why, actor string) error {
+// clearShortPath puts the ticket on the full path and says why on it.
+func clearShortPath(t *ticket.Ticket, why, actor string) error {
 	note := fmt.Sprintf("full path: %s, so %s=%s is off and every lane counts again (it was set because: %s)",
 		why, ticket.FieldShortPath, t.ShortPath, t.ShortPathWhy)
 	for _, f := range []string{ticket.FieldShortPath, ticket.FieldShortPathWhy} {
