@@ -20,11 +20,11 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T03:04:17Z
+updated-at: 2026-12-28T03:04:21Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
-outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, and B in the lane settings opens a create form. After the merge of origin/master: copies carry a board's new-tickets file, every board directory is written beside its place and swapped in whole, creates run under the store lock, a board with a lane that does not load or that its order does not name is not copied, picked lanes stand where 'lanes add' puts them, the form fits windows from 30x8 up."
+outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, and B in the lane settings opens a create form. After the merge of origin/master: copies carry a board's new-tickets file, every board directory is written beside its place and swapped in whole with leftover files and their modes kept, creates run under the store lock, a board with a lane that does not load or that its order does not name is not copied, picked lanes stand where 'lanes add' puts them, the form fits windows from 30x8 up with any refusal."
 outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. The hunts and the review after the merge found ways to lose a board or half of one."
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
 review-summary: "none"
