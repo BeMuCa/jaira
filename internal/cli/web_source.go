@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -54,6 +55,14 @@ type webSource struct {
 	// prFile is the PR cache the cards' pr# flag reads, resolved on first Scan:
 	// RepoStateDir asks git, and Scan runs every 2 s.
 	prFile string
+	// fetching is the branch fetch of the last press, guarded by fetchMu.
+	// fetchBranches, fetchWait and fetchDeadline stand in for the fetch, its
+	// wait and its end in a test.
+	fetchMu       sync.Mutex
+	fetching      *branchFetch
+	fetchBranches func(ctx context.Context, remote string) error
+	fetchWait     time.Duration
+	fetchDeadline time.Duration
 	// beforeMove runs inside the lock at the start of each move; a test sets it
 	// to panic.
 	beforeMove func()

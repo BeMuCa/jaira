@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agentLane, answerLanes, answerNote, firstTab, giveBackLanes, nextState, startLane, tabOf } from './panel.ts';
+import { agentLane, answerLanes, answerNote, confirms, firstTab, giveBackLanes, nextState, startLane, tabOf } from './panel.ts';
 import { itemSlot } from './drafts.ts';
 import type { FullTicket } from '../../../entities/ticket/model/full.ts';
 
@@ -71,4 +71,12 @@ test('the lane an agent line is judged by: only on the board and not rejected, a
     { filed_away: '.jaira/logbook/a-2026-12-01/x.md' }, { filed_away: '.jaira\\logbook\\archive\\x.md' }, { 'on-ref-only': true },
     { rejected: { kind: 'wontfix', why: '', by: '', at: '' } },
   ]) assert.equal(agentLane(t(off)), undefined, JSON.stringify(off));
+});
+
+test('Accept asks about the open criteria only, and only where the lane demands them', () => {
+  const item = (n: number, state: string) => ({ n, text: `c${n}`, state, done: state === 'done', proof: '' });
+  const dod_items = ['todo', 'doing', 'done', 'superseded'].map((s, i) => item(i + 1, s));
+  const of = (accept_confirms: boolean) => confirms({ dod_items, panel: { accept_confirms } } as unknown as FullTicket).map((i) => i.n);
+  assert.deepEqual(of(true), [1, 2]);
+  assert.deepEqual(of(false), []);
 });

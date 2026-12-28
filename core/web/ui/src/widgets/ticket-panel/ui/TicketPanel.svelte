@@ -3,7 +3,7 @@
   import { firstBlocker, workOf, type FullTicket } from '@/entities/ticket';
   import { ticketState, type BoardData, type BoardSession, type BoardTicket } from '@/entities/board';
   import {
-    Ask, Decide, FollowUp, SavedText, TABS, Unqueued, Unsaved, accept, agentLane, draftsOf, firstTab, itemsOf, noticeOf,
+    Ask, Decide, FollowUp, SavedText, TABS, Unqueued, Unsaved, accept, agentLane, confirms, draftsOf, firstTab, itemsOf, noticeOf,
     readOnly, refusalOf, showing, shownInRow, signsOff, asks, tabOf, takes, type Draft, type Tab,
   } from '@/features/edit-ticket';
   import { panelKey } from '@/shared/lib/keys';
@@ -36,7 +36,7 @@
 
   let tab = $state<Tab>('overview');
   // The open dialog, with the lane, question and version shown when it opened.
-  let asked = $state<{ kind: 'give-back' | 'reject' | 'delete'; from: string; question: string; version: string } | null>(null);
+  let asked = $state<{ kind: 'accept' | 'give-back' | 'reject' | 'delete'; from: string; question: string; version: string } | null>(null);
   let menu = $state(false);
   let list: HTMLElement | undefined = $state();
 
@@ -116,7 +116,9 @@
     list?.querySelector<HTMLElement>(`#tab-${tab}`)?.focus();
   }
 
-  const ask = (kind: 'give-back' | 'reject' | 'delete') => ticket && (asked = { kind, from: ticket.status, question: ticket.question, version: ticket.version });
+  // Open criteria are confirmed in the dialog; else Accept goes at once.
+  const pressAccept = () => ticket && (confirms(ticket).length ? ask('accept') : void accept(repo, ticket));
+  const ask = (kind: 'accept' | 'give-back' | 'reject' | 'delete') => ticket && (asked = { kind, from: ticket.status, question: ticket.question, version: ticket.version });
 
   // Where the person is after an await: `id` is the address, an id or a handle,
   // '' once the panel is closed. `ticket` may be gone by then.
@@ -134,7 +136,7 @@
       if (b) onopen(b);
     } else if (k === 'l') tab = 'links';
     else if (k === 'accept') {
-      if (signsOff(ticket)) void accept(repo, ticket);
+      if (signsOff(ticket)) pressAccept();
     } else if (takes(ticket, k)) ask(k);
   }
 </script>
@@ -155,7 +157,7 @@
       {#if ticket.rejected?.kind}
         <p class="flag err">Rejected: {ticket.rejected.kind}{ticket.rejected.why ? ` - ${ticket.rejected.why}` : ''}</p>
       {/if}
-      <Decide {repo} {ticket} ongiveback={() => ask('give-back')} />
+      <Decide {repo} {ticket} onaccept={pressAccept} ongiveback={() => ask('give-back')} />
       <!-- Where no box stands: an empty question, or a ticket that takes no move. -->
       {#if p?.waiting && !signsOff(ticket) && !asks(ticket)}<p class="flag">waiting on your {p.waiting}</p>{/if}
       {#if stop}<p class="stop"><span class="badge red">blocked</span> {stop}</p>{/if}
