@@ -75,8 +75,8 @@ func twoComputers(t *testing.T, starter string) (server, laptop *workerRig) {
 		return got.Computers[0].Fingerprint
 	}
 	onLaptop, onServer := print(laptop), print(server)
-	laptop.must(t, "people", "trust", "t", onServer)
-	server.must(t, "people", "trust", "t", onLaptop)
+	laptop.must(t, "people", "trust", "--own", "t", onServer)
+	server.must(t, "people", "trust", "--own", "t", onLaptop)
 
 	// Allowing is a person's, at a terminal; here the test writes what it would.
 	if _, errOut, code := server.run("worker", "allow", onLaptop); code != 3 || !strings.Contains(errOut, "at a terminal") {

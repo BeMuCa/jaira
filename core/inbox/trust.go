@@ -12,7 +12,6 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -35,7 +34,10 @@ type known struct {
 	// shown are those of mine the user has confirmed as their own computer's or was
 	// told of, see unshown.
 	shown []string
-	own   string // the word of this computer's key, "" when it has none
+	// refused are the keys the user said are of no computer of theirs. None of them
+	// becomes one by a signature; only confirmOwn takes that back.
+	refused []string
+	own     string // the word of this computer's key, "" when it has none
 }
 
 // knownFile is the record as it is stored.
@@ -43,6 +45,8 @@ type knownFile struct {
 	Names map[string][]string `json:"names"`
 	Mine  []string            `json:"mine"`
 	Shown []string            `json:"mine_shown,omitempty"`
+	// Refused is known.refused.
+	Refused []string `json:"not_mine,omitempty"`
 }
 
 func lower(s string) string { return people.Fold(strings.TrimSpace(s)) }
@@ -228,7 +232,7 @@ func (k *known) keysOf(p *people.Person, mine bool) (good, fresh []Key) {
 	for again := true; again; {
 		again = false
 		for i, key := range fresh {
-			if endorsed(key, p.Keys, good) {
+			if endorsed(key, p.Keys, good) && !(mine && slices.Contains(k.refused, key.Word)) {
 				good, fresh = append(good, key), slices.Delete(fresh, i, i+1)
 				again = true
 				break
@@ -263,6 +267,7 @@ func (k *known) addMine(key Key) {
 // confirmOwn makes key one of the user's own computers' keys, for every name on
 // their line p that is not somebody else's.
 func (k *known) confirmOwn(p *people.Person, key Key) {
+	k.refused = without(k.refused, key.Word)
 	k.addMine(key)
 	if !slices.Contains(k.shown, key.Word) {
 		k.shown = append(k.shown, key.Word)
@@ -272,6 +277,24 @@ func (k *known) confirmOwn(p *people.Person, key Key) {
 			k.confirm(n, key)
 		}
 	}
+}
+
+// disown takes the key with this word out of the user's own computers' and off the
+// given names of theirs.
+func (k *known) disown(word string, names []string) {
+	k.mine, k.shown = without(k.mine, word), without(k.shown, word)
+	if !slices.Contains(k.refused, word) {
+		k.refused = append(k.refused, word)
+	}
+	for _, n := range names {
+		if k.keys[n] = without(k.keys[n], word); len(k.keys[n]) == 0 {
+			delete(k.keys, n) // an empty one would say that the name is somebody else's
+		}
+	}
+}
+
+func without(words []string, word string) []string {
+	return slices.DeleteFunc(words, func(w string) bool { return w == word })
 }
 
 // withKnown runs fn on the record under its lock and writes back what changed.
@@ -295,6 +318,7 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 			return fmt.Errorf("%s does not parse; repair it, or delete it to trust the keys on the people list as they are now", path)
 		}
 		k.keys, k.mine, k.shown = f.Names, f.Mine, f.Shown
+		k.refused = f.Refused
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -307,7 +331,7 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 	if err := fn(k); err != nil {
 		return err
 	}
-	next, err := json.MarshalIndent(knownFile{k.keys, k.mine, k.shown}, "", "  ")
+	next, err := json.MarshalIndent(knownFile{k.keys, k.mine, k.shown, k.refused}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -333,28 +357,38 @@ func (b *Box) isMe(l *people.List, name string) bool {
 }
 
 // owned says whether p, a line of l, is the user's own. A name this computer holds
-// itself has to lead to it, and then either the line is called that, or no name on it
-// has a key that is not one of the user's computers'. An id says nothing here. That
+// itself has to lead to it, and then either the line is called that, or the record knows
+// no other name on it as somebody else's: with a key that is not one of the user's
+// computers', or without any. An id says nothing here. That
 // the list has to agree who the user is can only take a line away: a git name may be
 // one several people share.
 func (b *Box) owned(l *people.List, k *known, p *people.Person) bool {
 	if !b.isMe(l, p.Name) {
 		return false
 	}
-	held := b.Me
+	held := b.held()
+	if slices.Contains(held, lower(p.Name)) {
+		return true
+	}
+	return slices.ContainsFunc(held, func(n string) bool { return l.Find(n) == p }) &&
+		!slices.ContainsFunc(namesOf(standing(l, p)), func(n string) bool {
+			words, met := k.keys[n]
+			return met && !slices.Contains(held, n) &&
+				(len(words) == 0 || slices.ContainsFunc(words, func(w string) bool { return !k.isOwn(w) }))
+		})
+}
+
+// held is Held, or Me without it, as lower gives them.
+func (b *Box) held() []string {
+	names := b.Me
 	if b.Held != nil {
-		held = b.Held()
+		names = b.Held()
 	}
-	leads := false
-	for _, n := range held {
-		if lower(n) == lower(p.Name) {
-			return true
-		}
-		leads = leads || l.Find(n) == p
+	out := make([]string, 0, len(names))
+	for _, n := range names {
+		out = append(out, lower(n))
 	}
-	return leads && !slices.ContainsFunc(namesOf(standing(l, p)), func(n string) bool {
-		return slices.ContainsFunc(k.keys[n], func(w string) bool { return !k.isOwn(w) })
-	})
+	return out
 }
 
 // roster reads the people list's keys and remembers the ones seen first now. Those
@@ -390,7 +424,11 @@ func (b *Box) roster(l *people.List) (*roster, error) {
 			}
 			if mine {
 				r.owned[n] = true
-				r.mine = append(r.mine, good...)
+				for _, key := range good {
+					if !slices.ContainsFunc(r.mine, func(have Key) bool { return have.Word == key.Word }) {
+						r.mine = append(r.mine, key)
+					}
+				}
 			}
 			r.good[n] = append(r.good[n], good...)
 			r.fresh[n] = append(r.fresh[n], fresh...)
@@ -419,7 +457,7 @@ func (b *Box) unshown(k *known) []Entry {
 	all := strings.Join(prints, ", ")
 	return []Entry{{Key: "ownkeys:" + nameOf(all), Kind: FirstKey, At: b.now().UTC(),
 		Text: fmt.Sprintf("these keys count here as other computers of yours: %s. Compare each with what 'jaira people trust <your name>' shows on that computer. "+
-			"If one is not yours, take it out of \"mine\" in %s and off your line on the people list (%s).", all, filepath.Join(b.Dir, KnownKeysFile), gitref.PeopleRef)}}
+			"If one is not yours, run here: jaira people distrust <fingerprint>.", all)}}
 }
 
 // empty says whether the record knows nobody but this computer.
@@ -607,6 +645,8 @@ var (
 	// ErrNotOwnLine means a key was called one of the user's computers', and stands
 	// on a line that is not theirs.
 	ErrNotOwnLine = errors.New("this line is not your own")
+	// ErrThisComputer means the key is this computer's.
+	ErrThisComputer = errors.New("that is the key of this computer")
 )
 
 // ErrNotSigned means a confirmed key counts here, but this computer's signature
@@ -718,6 +758,73 @@ func (b *Box) Confirm(name, fingerprint string, own bool, before func(person str
 	}
 	done.Signed = true
 	return done, nil
+}
+
+// Disown is the user's word that the key with this fingerprint is of no computer of
+// theirs: it stops counting as one here, whatever signed it, and goes off their lines
+// of the people list with the signatures of it. With ErrNotSigned the list was not
+// reached, and the rest is done. It reports whether the list changed.
+func (b *Box) Disown(fingerprint string) (bool, error) {
+	l, err := people.Load(b.Repo)
+	if err != nil {
+		return false, err
+	}
+	m, err := loadMachine(b.Home)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return false, err
+	}
+	if m != nil && sameFingerprint(m.key().Fingerprint(), fingerprint) {
+		return false, ErrThisComputer
+	}
+	if _, err := b.roster(l); err != nil {
+		return false, err
+	}
+	var key Key
+	lines := map[string]bool{}
+	if err := b.withKnown(func(k *known) error {
+		words := slices.Concat(k.mine, k.refused)
+		names := b.held()
+		for i := range l.People {
+			if p := &l.People[i]; b.owned(l, k, p) {
+				words = append(words, p.Keys...)
+				names = append(names, namesOf(standing(l, p))...)
+				lines[lower(p.Name)] = true
+			}
+		}
+		if key = keyWith(&people.Person{Keys: words}, fingerprint); key.Word == "" {
+			return fmt.Errorf("%w: %s, among your computers", ErrNoSuchKey, fingerprint)
+		}
+		k.disown(key.Word, names)
+		return nil
+	}); err != nil {
+		return false, err
+	}
+	if !slices.ContainsFunc(l.People, func(p people.Person) bool { return lines[lower(p.Name)] && slices.Contains(p.Keys, key.Word) }) {
+		return false, nil
+	}
+	_, did, err := people.Update(b.Repo, func(l *people.List) (bool, error) {
+		did := false
+		for i := range l.People {
+			p := &l.People[i]
+			if !lines[lower(p.Name)] {
+				continue
+			}
+			var all []Key
+			for _, w := range p.Keys {
+				if k, ok := parseKey(w); ok {
+					all = append(all, k)
+				}
+			}
+			n := len(p.Keys)
+			p.Keys = slices.DeleteFunc(p.Keys, func(w string) bool { return w == key.Word || endorsed(key, []string{w}, all) })
+			did = did || len(p.Keys) != n
+		}
+		return did, nil
+	})
+	if err != nil {
+		return false, fmt.Errorf("%w: %w", ErrNotSigned, err)
+	}
+	return did, nil
 }
 
 // keyWith is the key on p's line with this fingerprint, the zero Key for none.

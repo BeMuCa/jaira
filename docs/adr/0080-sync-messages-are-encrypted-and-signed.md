@@ -40,7 +40,8 @@ A signature of our own is needed.
    user writes. So two computers of one person are confirmed once on each, with `--own`: without
    it no key is taken as one of the user's computers' or signed. Which line is the user's own is
    decided by the names the computer holds itself (the chosen name, git's, the alias file), not by
-   the user id on a line (`id=`): no key counts because of it. A later key of the same
+   the user id on a line (`id=`): no key counts because of it. `jaira people distrust <fingerprint>`
+   takes a key out of the user's computers' again, whatever signed it. A later key of the same
    person gives a warning, and nothing is encrypted to it until somebody confirms it with
    `jaira people trust <name> <fingerprint>`. One exception: a key that an already known key of
    the same person has signed counts at once. Confirming your own second computer on the first
@@ -90,8 +91,8 @@ A signature of our own is needed.
   that no wrong clock deletes an unread message. A message may therefore stay longer.
 - jaira lists a computer's git name with its key by itself. `jaira people alias` joins such a
   line to its person; the others must then confirm the keys once.
-- A key stays on the list until somebody takes it off by hand; there is no command for a lost
-  computer yet.
+- A key stays on the list until somebody takes it off: `jaira people distrust` on the user's own
+  line, by hand on another.
 - Whoever may push can delete messages, and can put a key in the list before anybody has seen
   that person's first one.
 - An inbox ref is named by a slug, and a second name with the same slug can be made. While the

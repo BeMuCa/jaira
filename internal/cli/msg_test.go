@@ -340,6 +340,17 @@ func TestPeopleTrustSaysWhomItConfirms(t *testing.T) {
 	}
 }
 
+func TestPeopleDistrustRefusesWhatIsNotAComputerOfYours(t *testing.T) {
+	ada, _ := writers(t)
+	for name, want := range map[string]int{"ada": ExitValidation, "grace": ExitNotFound} {
+		keys := jsonOf(t, on(t, ada), "people", "trust", name)["keys"].([]any)
+		fp := keys[0].(map[string]any)["fingerprint"].(string)
+		if out, err := runCLI(t, on(t, ada), "people", "distrust", fp); exitCode(err) != want {
+			t.Errorf("distrust %s: exit %d, want %d\n%s", name, exitCode(err), want, out)
+		}
+	}
+}
+
 func TestMsgRefusesEmptyTextAndWritesNothing(t *testing.T) {
 	t.Setenv("JAIRA_USER", "")
 	ada, grace := twoBoards(t)

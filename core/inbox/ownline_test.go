@@ -62,7 +62,7 @@ func TestAnOwnComputerTakesTheSwitchAndTheOwnLine(t *testing.T) {
 		edit func(l *people.List)
 		me   []string // the names the list gives the user after the edit
 		line string   // the one the key is on
-		met  bool     // eve's first key was seen before the edit
+		met  bool     // eve's line was seen before the edit
 		// what a Confirm says without the switch and with it
 		without, with error
 	}{
@@ -76,13 +76,21 @@ func TestAnOwnComputerTakesTheSwitchAndTheOwnLine(t *testing.T) {
 			l.Find("eve").Aliases = []string{"grace"}
 		}, []string{"eve", "grace"}, "eve", true, nil, ErrNotOwnLine},
 		{"with her name, hers there", func(l *people.List) { l.Find("eve").Aliases = []string{"grace"} }, []string{"grace"}, "eve", true, nil, ErrNotOwnLine},
+		{"with her name, known without a key", func(l *people.List) {
+			l.People = slices.DeleteFunc(l.People, func(p people.Person) bool { return p.Name == "grace" })
+			l.Find("eve").Aliases = []string{"grace"}
+		}, []string{"eve", "grace"}, "eve", true, nil, ErrNotOwnLine},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			b := newMemBoard(t)
 			eve, grace := b.computer("eve", "eve"), b.computer("grace", "grace")
 			grace.Held = func() []string { return []string{"grace"} }
 			publish(t, grace)
-			publish(t, eve)
+			if strings.HasSuffix(c.name, "without a key") {
+				editList(t, eve, func(l *people.List) { l.People = append(l.People, people.Person{Name: "eve"}) })
+			} else {
+				publish(t, eve)
+			}
 			if c.met {
 				receive(t, grace)
 			}
@@ -161,5 +169,64 @@ func TestKeysThatCountAsOwnAreShownOnce(t *testing.T) {
 	}
 	if es := newcomers(t, one); len(es) != 0 {
 		t.Errorf("entries %+v, want it said once", es)
+	}
+}
+
+// A key the user says is not theirs stops counting as their computer's, on every line
+// of theirs and under every name, and only the switch brings it back.
+func TestADisownedKeyStaysOut(t *testing.T) {
+	b := newMemBoard(t)
+	one, two := b.computer("one", "ada"), b.computer("two", "ada")
+	publish(t, one)
+	publish(t, two)
+	fetch(t, one)
+	fp := fingerprintOf(t, two)
+	mine := func() int {
+		t.Helper()
+		fetch(t, one)
+		_, others, err := one.MyKeys()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(others)
+	}
+	if _, err := one.Confirm("ada", fp, true, nil); err != nil {
+		t.Fatal(err)
+	}
+	// The same computer on a second line of hers is one computer.
+	one.Me = []string{"ada", "ada-work"}
+	var before people.Person
+	editList(t, one, func(l *people.List) {
+		before = *l.Find("ada")
+		before.Keys = slices.Clone(before.Keys)
+		l.People = append(l.People, people.Person{Name: "ada-work", Keys: slices.Clone(before.Keys)})
+	})
+	if n := mine(); n != 1 {
+		t.Fatalf("%d other computers, want the one", n)
+	}
+
+	if off, err := one.Disown(fp); err != nil || !off {
+		t.Fatalf("Disown: %v, %v", off, err)
+	}
+	if n, s := mine(), signatures(t, one); n != 0 || s != 0 {
+		t.Errorf("%d other computers and %d signatures left", n, s)
+	}
+	for name, edit := range map[string]func(l *people.List){
+		"its words are back":      func(l *people.List) { l.Find("ada").Keys = slices.Clone(before.Keys) },
+		"and the line is renamed": func(l *people.List) { _ = l.Rename("ada", "lovelace") },
+	} {
+		editList(t, one, edit)
+		if n := mine(); n != 0 {
+			t.Errorf("%s: it counts again", name)
+		}
+	}
+	if _, err := one.Confirm("ada", fp, true, nil); err != nil || mine() != 1 {
+		t.Errorf("confirmed again with the switch: %v", err)
+	}
+	if _, err := one.Disown(fingerprintOf(t, one)); !errors.Is(err, ErrThisComputer) {
+		t.Errorf("this computer's key: %v", err)
+	}
+	if _, err := one.Disown("0000"); !errors.Is(err, ErrNoSuchKey) {
+		t.Errorf("a key nobody has: %v", err)
 	}
 }

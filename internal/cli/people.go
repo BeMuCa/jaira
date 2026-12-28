@@ -11,6 +11,7 @@ import (
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/remote"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -55,7 +56,7 @@ once, so it needs the board's remote; two people writing at once both arrive.`,
 			return printPeople(cmd, l, active)
 		},
 	}
-	cmd.AddCommand(newPeopleAliasCmd(), newPeopleUnaliasCmd(), newPeopleRenameCmd(), newPeopleTrustCmd())
+	cmd.AddCommand(newPeopleAliasCmd(), newPeopleUnaliasCmd(), newPeopleRenameCmd(), newPeopleTrustCmd(), newPeopleDistrustCmd())
 	return cmd
 }
 
@@ -310,6 +311,56 @@ whoami --set', git's, or one in ~/.jaira/identity.`,
 	}
 	cmd.Flags().BoolVar(&own, "own", false, "the key is of another computer of your own: this one signs it")
 	return cmd
+}
+
+func newPeopleDistrustCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "distrust <fingerprint>",
+		Short: "Say that a key is of no computer of yours",
+		Long: `Takes a key out of the ones that count as your own computers': here, off your
+line of the people list, and out of 'jaira worker allow'. No signature brings it
+back; only 'jaira people trust --own' does.
+
+Run it on each of your computers, and in each clone, where the key counts: each
+keeps its own record. Somebody else's key on their own line is left alone. A key
+that is not among yours is refused with exit 5, this computer's with exit 3.`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if _, err := peopleRepo(); err != nil {
+				return err
+			}
+			box := refs.Mail()
+			if box == nil {
+				return fail(ExitError, "no_home", "there is no home directory to keep message keys in")
+			}
+			if err := refs.Repo.Fetch(); err != nil && !errors.Is(err, gitref.ErrOffline) && !errors.Is(err, gitref.ErrNoRepo) {
+				return fail(ExitError, "error", "%v", err)
+			}
+			peopleCache = nil
+			off, err := box.Disown(args[0])
+			if err == nil || errors.Is(err, inbox.ErrNotSigned) {
+				if _, err := refs.Remote().Allow(args[0], false); err != nil && !errors.Is(err, remote.ErrNoPeer) {
+					return fail(ExitError, "error", "the key counts as yours no more, but it may still start workers here: %v - run it again", err)
+				}
+			}
+			switch {
+			case errors.Is(err, inbox.ErrThisComputer):
+				return fail(ExitValidation, "this_computer", "%v", err)
+			case errors.Is(err, inbox.ErrNoSuchKey):
+				return fail(ExitNotFound, "no_such_key", "%v - 'jaira people trust <your name>' lists them", err)
+			case errors.Is(err, inbox.ErrNotSigned):
+				return fail(ExitError, "error", "the key counts as yours no more here, but it is still on the people list: %v - run it again", errors.Unwrap(err))
+			case err != nil:
+				return fail(ExitError, "error", "%v", err)
+			}
+			w := cmd.OutOrStdout()
+			if g.jsonOut {
+				return emit(w, map[string]any{"fingerprint": args[0], "off_the_list": off})
+			}
+			fmt.Fprintf(w, "Key %s is no computer of yours any more, here. Run the same on your other computers and clones.\n", args[0])
+			return nil
+		},
+	}
 }
 
 func newPeopleRenameCmd() *cobra.Command {
