@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T05:17:52Z
+updated-at: 2026-12-28T05:17:56Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
@@ -186,3 +186,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-12-28 05:09 · Berk** — bughunt: done at 2451433ee - 2 findings (1 change, 1 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/merge/handovers_test.go core/merge/merge.go core/move/handover_test.go core/move/move.go core/release/notes/YA7KW7.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 core/ticket/handover.go core/ticket/handover_test.go docs/COMMANDS.md internal/cli/flow.go internal/cli/handover_test.go internal/cli/resume.go internal/cli/root.go internal/cli/tell_test.go
 - **2026-12-28 05:10 · Berk** — limit: a clone up to 0.8.2 as git merge driver parks two different handovers-seen lists as a conflict (exit 1), where the old time value merged. 'jaira resolve --take-ours' settles it; --take-theirs refuses a list, in every build.
 - **2026-12-28 05:17 · Berk** — review: done at 2451433ee
+- **2026-12-28 05:17 · Berk** — review: DoD 7 says a receiver only on its ref is refused with the 'jaira pull <id>' line and nothing written; since the merge of master tell writes there and exits 0 (internal/cli/resume.go:314). Reword item 7 and its proof if that is wanted, or bring the refusal back. Left in review as the caller asked, not moved to in-progress.
