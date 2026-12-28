@@ -145,7 +145,7 @@ func (m *Model) giveAnswer() {
 	// Its row is gone by the reader's own doing, as after x.
 	m.commsGone = ""
 	m.commsIdx = min(m.commsIdx, max(0, len(m.inboxEntries)-1))
-	m.answerStatus = "answered; an open cockpit of this project passes it on within ten seconds, or else the next one that opens"
+	m.answerStatus = "answered; an open cockpit of this project passes it on within a minute, or else the next one that opens"
 }
 
 // pickAnswer chooses line i and scrolls it into view.

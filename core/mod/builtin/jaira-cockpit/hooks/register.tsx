@@ -2847,12 +2847,13 @@ async function answerFromPhone($: EngineInterface, { text }: PhoneAsk): Promise<
 // ── what the person answered on the board (BDA5BZ) ───────────────────────
 
 // Comms leaves an answer in a file, and any cockpit of the project carries it
-// out as a pick in its own pane. Which of several does is decided by the list,
-// so each answer counts once. dealt: when jaira was last told to forget one.
-// broken: those whose last try stopped halfway, maybe filed and not passed on.
+// out as a pick in its own pane. Which of several does is decided by the list:
+// the settled question is marked as sending until the answer went out, so that
+// another cockpit takes over where one ended in between. Better twice, rarely,
+// than never. dealt: when jaira was last told to forget one.
 const FORGET_AGAIN_MS = 60_000
+const SENDING_MS = 30_000
 const dealt = new Map<string, number>()
-const broken = new Set<string>()
 let takingAnswers = false
 
 async function boardAnswers($: EngineInterface): Promise<void> {
@@ -2866,18 +2867,8 @@ async function boardAnswers($: EngineInterface): Promise<void> {
       const now = await $.clock.now()
       const told = dealt.get(key)
       if (told !== undefined && now - told < FORGET_AGAIN_MS) continue
+      if (told === undefined && !(await passOn($, b).catch(() => false))) continue
       dealt.set(key, now)
-      try {
-        for (const a of told === undefined ? await answerFromBoard($, b, broken.has(key)) : []) {
-          const went = await reachOne($, a, answerLine(a, b.answer), true)
-          if (went.to === 'nobody') await say($, `${answerLine(a, b.answer)}\n${t.phoneAskNowhere}`)
-        }
-        broken.delete(key)
-      } catch {
-        dealt.delete(key)
-        broken.add(key)
-        continue
-      }
       await run($, ['jaira', 'inbox', 'answer-taken', b.file], board.dir)
     }
   } finally {
@@ -2885,8 +2876,23 @@ async function boardAnswers($: EngineInterface): Promise<void> {
   }
 }
 
-// Files the answer, and answers with the question it is to be passed on for.
-async function answerFromBoard($: EngineInterface, b: BoardAnswer, wasBroken: boolean): Promise<Ask[]> {
+// Whether the answer is dealt with; if not, it is looked at again.
+async function passOn($: EngineInterface, b: BoardAnswer): Promise<boolean> {
+  const over = await answerFromBoard($, b)
+  if (over === 'later') return false
+  for (const a of over) {
+    const went = await reachOne($, a, answerLine(a, b.answer), true)
+    if (went.to === 'nobody') await say($, `${answerLine(a, b.answer)}\n${t.phoneAskNowhere}`)
+  }
+  if (over.length > 0) {
+    await commit($, l => ({ ...l, done: l.done.map(({ sending, ...a }) => (sending === undefined || isRecordedAt(a, b) ? a : { ...a, sending })) }))
+  }
+  return true
+}
+
+// Files the answer, and answers with the question it is to be passed on for;
+// 'later' while another cockpit is passing it on.
+async function answerFromBoard($: EngineInterface, b: BoardAnswer): Promise<Ask[] | 'later'> {
   const not = async (why: string) => {
     await say($, why)
     return []
@@ -2896,31 +2902,38 @@ async function answerFromBoard($: EngineInterface, b: BoardAnswer, wasBroken: bo
     answers.clear()
     for (const a of asksOf(ts)) if (isRecordedAt(a, b) && readsAs(a, b)) answers.set(askKey(a), b.answer)
     return answers.size === 0 ? ts : answerThread(ts, answers, turn)
-  }, 'answered', answers, true)
+  }, 'answered', answers, true, true)
   if (over.length > 0) return over
   if (asksOf(threads).some(a => isRecordedAt(a, b))) return not(t.phoneAskChanged)
   const before = done.find(a => isRecordedAt(a, b))
-  // The same answer: another cockpit took it a moment ago, or this one before it broke off.
-  if (before?.answer === b.answer) return wasBroken ? [before] : []
+  // Another cockpit took the same answer.
+  if (before?.answer === b.answer) return before.sending === undefined ? [] : fileUnsent($, b)
   if (before !== undefined) return not(before.answer === undefined ? t.askGone : t.askAnswered(before.answer))
   const text = await $.fs.read(`${await questionsDir($)}/${b.file}`).catch(() => '')
   const open = askOfRecord(text, b)
-  return open === undefined ? not(t.askGone) : answerUnlisted($, b, open)
+  return open === undefined ? not(t.askGone) : fileUnsent($, b, open)
 }
 
-// A question open in its file alone: the list of settled ones says which
-// cockpit answers it.
-async function answerUnlisted($: EngineInterface, b: BoardAnswer, open: Ask): Promise<Ask[]> {
-  let a: Ask | undefined
+// Marks the settled question as being passed on by this cockpit: one that
+// another left unsent, or one open in its file alone (open). The record and the
+// note are written anew too: the other may have ended before them.
+async function fileUnsent($: EngineInterface, b: BoardAnswer, open?: Ask): Promise<Ask[] | 'later'> {
+  let mine: Ask | undefined
+  let isSent = false
   await commit($, (l, now) => {
-    a = l.done.some(x => isRecordedAt(x, b)) ? undefined : { ...open, answeredAt: now, settled: 'answered', answer: b.answer }
-    return a === undefined ? l : { ...l, done: recent([a, ...l.done], now) }
+    const x = l.done.find(a => isRecordedAt(a, b))
+    mine = undefined
+    isSent = x !== undefined && x.sending === undefined
+    if (isSent || (x?.sending !== undefined && now - x.sending < SENDING_MS)) return l
+    if (x !== undefined) mine = { ...x, sending: now }
+    else if (open !== undefined) mine = { ...open, answeredAt: now, settled: 'answered', answer: b.answer, sending: now }
+    return mine === undefined ? l : { ...l, done: recent([mine, ...l.done.filter(a => a !== x)], now) }
   })
-  if (a === undefined) return []
+  if (mine === undefined) return isSent ? [] : 'later'
   await showThreads($)
-  await record($, a)
-  noteAnswers($, [a])
-  return [a]
+  await record($, mine)
+  noteAnswers($, [mine])
+  return [mine]
 }
 
 // Explain or Discuss on the whole ticket: the chat the button here opens.
@@ -3753,15 +3766,15 @@ async function commit($: EngineInterface, f: (l: List, now: number) => List): Pr
 // The threads after a change, and every question it settled moved to the
 // pane's 'Answered' (CSQXKR): a pick, a filing, x, or its ticket moving on.
 // how: what settled them; answers: the person's words, by askKey. A question
-// asked or settled is recorded, and an answer noted on its ticket. Answers
-// what it settled.
-async function change($: EngineInterface, f: (ts: Thread[], now: number) => Thread[], how?: Settled, answers?: ReadonlyMap<string, string>, isAsWritten = false): Promise<Ask[]> {
+// asked or settled is recorded, and an answer noted on its ticket. isSending:
+// an answered one is marked as not passed on yet. Answers what it settled.
+async function change($: EngineInterface, f: (ts: Thread[], now: number) => Thread[], how?: Settled, answers?: ReadonlyMap<string, string>, isAsWritten = false, isSending = false): Promise<Ask[]> {
   let over: Ask[] = []
   const { before, after } = await commit($, (l, now) => {
     const next = f(l.threads, now)
     over = []
     if (next.length === l.threads.length && next.every((x, i) => x === l.threads[i])) return l
-    over = settled(l.threads, next, now, how, answers, isAsWritten)
+    over = settled(l.threads, next, now, how, answers, isAsWritten).map(a => (isSending && a.settled === 'answered' ? { ...a, sending: now } : a))
     return { threads: next, done: recent([...over, ...l.done], now) }
   })
   if (after === before) return over
@@ -4229,6 +4242,8 @@ export const register: Register = (on, options) => {
     // The board moves while nobody types; the countdown moves with the clock.
     $.clock.every(60_000, () => {
       void eachMinute($, threshold, nudgeLimit)
+      // A question open in its file alone is on no list here.
+      void boardAnswers($).catch(() => undefined)
       void phoneDecisions($, share).catch(() => undefined)
       void refreshHeld($)
       void readShown($)
@@ -4238,7 +4253,7 @@ export const register: Register = (on, options) => {
       void update($, minuteAtom, n => n + 1)
     })
     $.clock.every(PHONE_EVERY_MS, () => {
-      void boardAnswers($).catch(() => undefined)
+      if (asksOf(threads).length > 0 || done.some(a => a.sending !== undefined)) void boardAnswers($).catch(() => undefined)
       if (hasPhones) void phoneDecisions($, share).catch(() => undefined)
     })
     return started

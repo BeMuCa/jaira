@@ -279,12 +279,17 @@ export type Ask = {
   answeredAt?: number
   settled?: Settled
   answer?: string
+  // Since when a cockpit is passing on an answer given on the board; gone once
+  // it went out (BDA5BZ).
+  sending?: number
 }
 // replaced: another question took its place on its thread.
 export type Settled = 'answered' | 'dismissed' | 'moved' | 'replaced'
 
 // How long a settled question stays in the pane, dimmed.
 export const ANSWERED_MS = 24 * 60 * 60 * 1000
+// One whose answer did not go out yet waits longer for a cockpit to open.
+const UNSENT_MS = 14 * ANSWERED_MS
 
 // Every open question, the one asked last first.
 export function asksOf(threads: readonly Thread[]): Ask[] {
@@ -386,7 +391,7 @@ export function answeredLate(done: readonly Ask[], answers: ReadonlyMap<string, 
 
 // The settled questions still shown: the last 24 hours, settled last first.
 export function recent(done: readonly Ask[], now: number): Ask[] {
-  return done.filter(a => a.answeredAt !== undefined && now - a.answeredAt < ANSWERED_MS).sort((a, b) => b.answeredAt! - a.answeredAt!)
+  return done.filter(a => a.answeredAt !== undefined && now - a.answeredAt < (a.sending === undefined ? ANSWERED_MS : UNSENT_MS)).sort((a, b) => b.answeredAt! - a.answeredAt!)
 }
 
 const two = (n: number) => String(n).padStart(2, '0')

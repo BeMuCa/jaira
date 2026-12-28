@@ -283,7 +283,7 @@ func changeAnswers(home string, change func([]Answer) ([]Answer, error)) error {
 	}
 	path := filepath.Join(home, answersFile)
 	if len(all) == 0 {
-		// Gone, so that a cockpit has nothing to read every ten seconds.
+		// Gone, so that a cockpit has nothing to read at every look.
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}

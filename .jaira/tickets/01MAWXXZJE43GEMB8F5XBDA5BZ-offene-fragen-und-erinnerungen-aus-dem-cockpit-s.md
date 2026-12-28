@@ -24,35 +24,34 @@ related:
   - 01M8AF7J4NW1AXQGMSDVB2GKN7
 commits: []
 created-at: 2026-12-27T23:38:48Z
-updated-at: 2026-12-28T02:52:09Z
+updated-at: 2026-12-28T03:30:06Z
 updated-by: alex
-claimed-by: NVV6MG-3959723
-claimed-at: 2026-12-28T02:49:51Z
+claimed-by: NVV6MG-4128805
+claimed-at: 2026-12-28T02:59:14Z
 executed-by: opus-5-6 medium
 outcome-what: "Comms und 'jaira inbox' zeigen offene Chat-Fragen (neues Paket core/question, Art chat_question) und offene after-done-Schritte (after_done). Enter in Comms beantwortet eine Frage (internal/tui/inboxanswer.go); die Antwort liegt in ~/.jaira/questions/answers.json, bis ein Cockpit sie im 10-s-Takt abholt und wie einen Klick im Pane ausfuehrt (boardAnswers in register.tsx)."
 outcome-why: "Die Fragen aus dem Chat standen nur im Cockpit; wer das Board offen hatte, sah sie nicht und konnte sie dort nicht beantworten."
 outcome-resolves: "DoD 1-6 mit Tests belegt; Punkt 7 sieht ein Mensch an. Geprueft: zwei Boards und zwei Cockpits zugleich (Lock, versionierter Store), Fehler mitten im Abholen (Antwort bleibt), kaputte und fremde Dateien, .gitignore im Fragenordner. Die ganze Suite lief nicht (tests: affected)."
-review-summary: "Full review. Comms and 'jaira inbox' now also list the open questions the cockpit filed for this project under ~/.jaira/questions, each with its text and numbered options (the recommended one is marked in its own text), and the steps still owed after done on your own finished tickets. In Comms, enter opens such a question; you pick an option by arrow or number, or type your own words, and enter keeps the answer in ~/.jaira/questions/answers.json. An open cockpit of the project looks there every ten seconds, settles the question on the shared list, sends the answer to the session that asked, notes it on the ticket and forgets the file entry; without a cockpit the answer waits. A question that also stands in the ticket's question field is listed once, and stays away after the answer until the ticket changes again. Nothing of a question is written to a ref: a test searches every git object on both sides."
+review-summary: "Delta review from eadbe86aa (2 files, 9 lines); the change as a whole was read by the review before. While a chat's question is answered in Comms, backspace now takes back one typed digit and picks again as if the digits left had just been typed: with 3 options, 1, 2, 3, backspace, enter sends option 2 and no longer the words '12'. The digits left stay kept, so typing on ('23 d') still makes own words of them. Three cases were added to the test. This answers the one fix-now note of the previous review."
 review-gaps: |-
-  note: edge: fix-now: internal/tui/inboxanswer.go:87 (keyAnswering, backspace) - after three digits, taking one back does not return to the option picked before: with 3 options the keys 1, 2, 3, backspace, enter send "12" as own words instead of option 2 (ran it). Fix: when the digits left name no option together, fall back to the one their last digit names, as typing them does; add the case to TestAnOptionIsPickedByItsNumberAndTheNumberTakenBack
   note: edge: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2902 (answerFromBoard) - with two cockpits open, one that stops between settling the question and sending the answer loses it: the other sees the same answer as already settled, passes nothing on and forgets it, so the asker never hears it. Only a retry in the same session is covered (broken). Read, not run; closing it needs a delivered mark in the list
-  note: edge: core/mod/builtin/jaira-cockpit/hooks/register.tsx:4241 - the look for answers every ten seconds makes clock-heavy mod tests slower: "a pull request that never appears is looked for twenty times" took 3.3 to 5.0 s against 2.3 to 3.3 s before, with a limit of 5 s, so it can time out on a loaded machine
+  note: edge: core/mod/builtin/jaira-cockpit/hooks/register.tsx:4241 - the look for answers every ten seconds makes clock-heavy mod tests slower: "a pull request that never appears is looked for twenty times" took 3.3 to 5.0 s against 2.3 to 3.3 s before, with a limit of 5 s, so it can time out on a loaded machine (measured by the previous review, not again here)
   note: limit: a question answered in the chat comes back from the ticket's question field when the ticket changes more than a minute later with the question still set; the code prefers one shown twice over one nobody sees
-test-verdict: "pass: round 3 affected tests green (question, inbox, tui, cli, wintrap, role); live: answered just now is hidden, changed ticket shows it again; item 7 left for the person; whole suite: not run yet"
-hunt-verdict: "pass: bughunt done at eadbe86aa, 1 change, no blocker (note for the review and the person), 0 pre-existing"
-round: 4
-back-from: review
-back-by: lane
+test-verdict: "pass: round 4, only the fix: TestAnOptionIsPickedByItsNumberAndTheNumberTakenBack and its neighbours, wintrap, role green; live in the terminal: 1 2 5 backspace shows and sends 12 where 5 is no option; item 7 left for the person; whole suite: not run yet"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 4"
+round: 5
+back-from: signoff
+back-by: person
 back-count: 1
-review-verdict: "accept: no blocker; DoD 1 to 6 hold in the code and its tests, DoD 7 is the person's. One small edge is to be closed first (fix-now). Go tests of the touched packages are green; the cockpit's board tests ran in parts on a loaded machine, every failure was the 5 s limit of a single test and each passed in a rerun; the whole suite is still to run before acceptance"
-review-round: 3
+review-verdict: "accept: the fix-now note is closed and tested, no new defect in the delta; DoD 1 to 6 were judged by the previous review and their code is unchanged except this key, DoD 7 is the person's. Run green here: the Comms, inbox and answer tests of internal/tui, internal/wintrap and the shipped-version test. The cockpit tests were not run again (no change there); the whole suite is still to run before acceptance"
+review-round: 4
 review-check: "1. cd ~/projects/.worktrees/jaira-bda5bz && go run ./cmd/jaira - the board opens  2. In a second terminal: cd ~/projects/.worktrees/jaira-bda5bz && go build -o ~/.cache/bda5bz/jaira ./cmd/jaira && PATH=~/.cache/bda5bz:$PATH claude --plugin-dir core/mod/builtin/jaira-cockpit - a session with this build's cockpit starts  3. Tell that session: end your answer with the lines 'needs you: BDA5BZ | Which way?', '1. Left (Recommended)', '2. Right' - the question appears in its Waiting for you pane  4. On the board press i - within seconds '? BDA5BZ  Which way?' stands under QUESTIONS with both options  5. Press enter, 2, enter - the row goes and the line says 'answered; an open cockpit of this project passes it on'  6. Look at the session - within about ten seconds it receives 'BDA5BZ Which way?: Right', and the question is under Answered in the pane and gone from Comms"
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/tui/inboxanswer.go:87 (keyAnswering, backspace) - after three digits, taking one back does not return to the option picked before: with 3 options the keys 1, 2, 3, backspace, enter send "12" as own words instead of option 2 (ran it). Fix: when the digits left name no option together, fall back to the one their last digit names, as typing them does; add the case to TestAnOptionIsPickedByItsNumberAndTheNumberTakenBack
   note: edge: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2902 (answerFromBoard) - with two cockpits open, one that stops between settling the question and sending the answer loses it: the other sees the same answer as already settled, passes nothing on and forgets it, so the asker never hears it. Only a retry in the same session is covered (broken). Read, not run; closing it needs a delivered mark in the list
-  note: edge: core/mod/builtin/jaira-cockpit/hooks/register.tsx:4241 - the look for answers every ten seconds makes clock-heavy mod tests slower: "a pull request that never appears is looked for twenty times" took 3.3 to 5.0 s against 2.3 to 3.3 s before, with a limit of 5 s, so it can time out on a loaded machine
+  note: edge: core/mod/builtin/jaira-cockpit/hooks/register.tsx:4241 - the look for answers every ten seconds makes clock-heavy mod tests slower: "a pull request that never appears is looked for twenty times" took 3.3 to 5.0 s against 2.3 to 3.3 s before, with a limit of 5 s, so it can time out on a loaded machine (measured by the previous review, not again here)
   note: limit: a question answered in the chat comes back from the ticket's question field when the ticket changes more than a minute later with the question still set; the code prefers one shown twice over one nobody sees
-stop-after-fix: "true"
+stop-after-fix: ""
+given-back: 0 before round 4
 ---
 
 # Offene Fragen und Erinnerungen aus dem Cockpit stehen auch in den Notifications (Comms, jaira inbox) und lassen sich dort beantworten
@@ -138,3 +137,15 @@ stop-after-fix: "true"
 - **2026-12-28 02:49 · alex** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-28 02:50 · alex** — stop-after-fix gesetzt (worker): eine fix-now-Notiz der review, wenige Zeilen, kein Lock, kein Parser
 - **2026-12-28 02:52 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:52 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:52 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:53 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:53 · alex** — waiting: review der Korrektur durch einen neuen Agenten (Herdr-Tab) since 02:53
+- **2026-12-28 02:55 · alex** — review: done at 4b75b66ef
+- **2026-12-28 02:55 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:57 · alex** — report: offene Chat-Fragen und after-done-Schritte stehen in Comms und 'jaira inbox', eine Chat-Frage wird in Comms beantwortet und vom Cockpit an die Session gegeben | signoff, context 228k of 1000k, cache warm 60 min | offen: Punkt 7 (Mensch) auf https://claude.ai/artifact/8o2drBnGRW8mNduo9qcepD; whole suite: not run yet; 3 note-Zeilen der review; die answer-Notiz des Cockpits am Ticket nennt den Fragetext wie bisher und geht mit dem Ticket auf den Ref
+- **2026-12-28 02:58 · alex** — Given back from signoff (teamlead 2026-12-28), eine Runde, solange Alex schlaeft: (1) edge register.tsx:2902: die Antwort eines Menschen darf nicht verloren gehen, auch wenn bei zwei offenen Cockpits eines zwischen Erledigen und Senden endet; Zustellung erst als erledigt merken, wenn sie gesendet ist, sonst uebernimmt sie das andere; lieber selten zweimal als nie, mit Test. (2) edge register.tsx:4241: der Blick alle 10 s darf die Mod-Tests nicht an ihre 5-s-Grenze bringen; z.B. nur nachsehen, wenn eine Frage dieses Projekts offen ist. Danach Bughunt ueber den Kopf des Branches (der letzte deckt 4b75b66ef nicht). DoD 7 bleibt Alex' Sache; die Abnahmeseite danach auf den neuen Stand bringen.
+- **2026-12-28 02:59 · alex** — Plan der Runde: (1) der beantwortete Eintrag in der gemeinsamen Liste traegt 'sending' bis nach dem Senden; ein anderes Cockpit laesst die Antwort so lange liegen und uebernimmt sie nach 30 s. (2) alle 10 s nur bei offener Frage dieses Projekts oder offener Zustellung, sonst einmal je Minute (Fragen, die nur als Datei offen sind).
+- **2026-12-28 03:00 · alex** — waiting: Messung gegen master und gezielte Tests (heavy --small) since 03:00
+- **2026-12-28 03:29 · alex** — Messung 'a pull request that never appears', Median aus 6 im Wechsel: master 2,85 s, dieser Stand 2,79 s, der vorige Stand 3,14 s (CPU 3,76 / 3,63 / 3,74 s). Unter Last reissen die Uhr-Tests ihre 5 s auch auf master.
+- **2026-12-28 03:30 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
