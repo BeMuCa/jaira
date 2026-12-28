@@ -1,7 +1,7 @@
 ---
 id: 01MAY64PBSS7M7BM6VXAE38458
 title: "jaira away: dem Teamlead sagen, dass man nicht am Rechner ist"
-status: testing
+status: critique
 ready: true
 creator: alex
 assignee: alex
@@ -27,7 +27,7 @@ related:
   - 01MAY03HHNGAB0YECHYXDTC767
 commits: []
 created-at: 2026-12-28T11:21:31Z
-updated-at: 2026-12-28T16:09:08Z
+updated-at: 2026-12-28T16:17:50Z
 updated-by: alex
 claimed-by: NVV6MG-1351608
 claimed-at: 2026-12-28T15:57:18Z
@@ -37,6 +37,12 @@ outcome-why: "Somebody who is away got answers nobody read, and the teamlead had
 outcome-resolves: "The teamlead goes on working, collects questions and gives a short summary on return; away is no consent"
 review-summary: none
 review-gaps: "folded parseUntil and parseTimeSince (internal/cli/journal.go) into typedTime; removed AwayProjects.At, which nobody read, and the exported ErrNoHome of core/away; left the German chat openings in hooks/presence.ts, which copy the first words of spawn.sh's prompts"
+test-verdict: "pass: affected tests green (core/away with -race, core/shipped, core/web, internal/wintrap, TestEveryInstalledFileIsAShippedVersion, the away, journal and web tests of internal/cli, the page's 192 tests, the cockpit blocks this touches); whole suite: not run yet, left to CI. DoD 1-10 checked in the tree. Run live: away --all, writing in one project ends it there only and tells it once, the other stays away; --until runs out by itself; a damaged file and a read-only home exit 1 and are left as they were; 20 writers on 10 projects at once lose nothing. The page's switch was pressed in a headless browser."
+hunt-verdict: "fail: bughunt done at 91076334f, 4 change, 1 of them a blocker: events after the end of an absence are told as part of it"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # jaira away: dem Teamlead sagen, dass man nicht am Rechner ist
@@ -58,7 +64,7 @@ review-gaps: "folded parseUntil and parseTimeSince (internal/cli/journal.go) int
 - [x] Eine Mitteilung ans Telefon gibt es nur, wenn ohne die Person alles steht oder etwas kaputt ist
   proof: jaira-teamlead SKILL.md 'A notification to the phone'; jaira itself sends none
 - [x] Bei der Rueckkehr kommt eine kurze Zusammenfassung: erledigt, ohne die Person entschieden, wartet auf sie
-  proof: internal/cli/away_test.go TestBackTellsWhatHappenedOnce; hooks/texts.ts isBack; jaira-teamlead SKILL.md 'When they are back'
+  proof: internal/cli/away_test.go TestBackTellsWhatHappenedOnce, TestBackTellsOnlyWhatFellIntoTheAbsence; hooks/texts.ts isBack; jaira-teamlead SKILL.md 'When they are back'
 - [x] Nach langer Stille bietet das Cockpit den Knopf 'weg' nur an und schaltet nie selbst um
   proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts 'where the person is (E38458)': 'after a long silence away is offered and never set by itself'
 - [x] core/shipped/shipped.sha256 stimmt; docs/COMMANDS.md und core/release/notes/<ID>.md
@@ -88,3 +94,13 @@ review-gaps: "folded parseUntil and parseTimeSince (internal/cli/journal.go) int
 - **2026-12-28 16:03 · alex** — critique: read whole. Let stand: a second time parser beside parseTimeSince (internal/cli/journal.go) - that one reads the past, '18:30' means the next one here; a package of its own, since CLI and web both write the file; the German chat openings in hooks/presence.ts, for spawn.sh types them with a person's origin.
 - **2026-12-28 16:04 · alex** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 16:09 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 16:10 · alex** — waiting: bug hunt (subagent) since 16:10
+- **2026-12-28 16:12 · alex** — bughunt: change: blocker: internal/cli/away.go:217 - class: `jaira back` tells everything since the absence began and never cuts at its end (j.Since(r.From), r.To is not used), so every absence that ended before it is told - by --until, `back --all` run in another project, a switch on the web, away followed by phone - lists later entries under "You were away from X to Y", among them decisions made with the person under "Decided without you"; example: away until 07:30, a decision written with the person at 14:00, `back` at 17:00 says "away ... to 07:30 / Decided without you: 14:00 ..."; ran: jaira away --until 2s; sleep 3; jaira journal add decided "with the person, after the return"; jaira back (listed under Decided without you)
+- **2026-12-28 16:12 · alex** — bughunt: change: internal/cli/away.go:128 - class: the absence is taken off the file (away.Back) before the summary is read and handed over, so any end in between loses it for good and nothing says so: the 15 s limit of personWrote (register.tsx) or the 30 s of jaira(), a killed session, a closed terminal; example: `jaira back` killed while it reads, the next one says "Nothing to tell: you were not away"; ran: timeout -s KILL 0.15 jaira back --if-away --json; jaira back. Edge: a normal run took 0.2 s on a clone of this board
+- **2026-12-28 16:12 · alex** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:4159 - class: a time of day shown without its date although it can be on another day; also internal/cli/away.go:254 (eventLine, every line of an absence over days) and internal/cli/away.go:259-262 (the date is left out by the length of the absence, not by how long ago it was, and it is told up to 7 days later); examples: `jaira away --until 3d` reaches band and model as "away until 16:11", which reads as today (read); an absence of 23./24.12. told on 28.12. says "You were away from 21:00 to 07:30" (ran: jaira back on an away.json with those dates)
+- **2026-12-28 16:12 · alex** — bughunt: change: internal/cli/away.go:156-161 - class: a repository without a board is keyed by each worktree own path, for project.Board reduces to the main checkout only where that holds a board, while the help says "All worktrees of a repository are one project" and that no board is needed; example: away in the main checkout, a session in a linked worktree reads "here" and goes on reporting; ran: git init b; git worktree add b2; (cd b; jaira away); (cd b2; jaira away --json) -> state here. With a board, also one that is not shared, it is right
+- **2026-12-28 16:12 · alex** — hunt report: 4 findings, all change, 1 of them a blocker (events after the end of the absence told as part of it), as notes on E38458 | read whole: core/away, internal/cli/away.go, web_away.go, core/web/away.go, phone.go, features/set-away, presence.ts; only the changed parts and what they call: register.tsx, overview-pane.tsx, texts.ts, web.go, journal.go, root.go, cli/web.go, WaitingPage.svelte, the teamlead role, docs; not read: built dist files, shipped.sha256, most of board.test.ts | not checked: the cockpit in a running Claude Code session and the web panel in a browser or on a phone, both only read; no test suite run, that is the testing lane
+- **2026-12-28 16:12 · alex** — bughunt: done at 91076334f - 4 findings (4 change, 0 pre-existing) in 8 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/away/away.go core/away/away_test.go core/away/main_test.go core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/presence.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/E38458.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 core/web/away.go core/web/phone.go core/web/ui/dist/assets/index-DcLWQMmw.js core/web/ui/dist/assets/index-N0UPuexR.css core/web/ui/dist/assets/index-eD06cyKf.css core/web/ui/dist/index.html core/web/ui/src/entities/phone/api/change.ts core/web/ui/src/features/set-away/api/away.ts core/web/ui/src/features/set-away/index.ts core/web/ui/src/features/set-away/model/away.test.ts core/web/ui/src/features/set-away/model/away.ts core/web/ui/src/features/set-away/model/types.ts core/web/ui/src/features/set-away/ui/AwayPanel.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/web.go docs/COMMANDS.md docs/PHONE.md internal/cli/away.go internal/cli/away_test.go internal/cli/journal.go internal/cli/root.go internal/cli/web.go internal/cli/web_away.go internal/cli/web_away_test.go
+- **2026-12-28 16:13 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 16:17 · alex** — in-progress: the hunt's four fixed. What came after the end of an absence is not told; the absence stays on file until it was printed (away.Back ends it, away.Told takes it off), so a cut-off return tells it next time - two returns at the same moment may tell it twice, which loses nothing; a time names its day when that is not today; a worktree of a repository without a board counts as its main checkout.
+- **2026-12-28 16:17 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)

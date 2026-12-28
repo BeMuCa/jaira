@@ -11463,6 +11463,15 @@ describe('where the person is (E38458)', () => {
     expect(w.where?.state).toBe('here')
   })
 
+  test('until is said with its day: one that is not today reads so', async ($, on) => {
+    const w = world(on)
+    setWhere(w, { ...AWAY, until: new Date(w.clock.now() + 3 * 24 * 60 * 60_000).toISOString() })
+    await startSession($)
+    await $.prompt.submit(says('Ticket T8QS1Y: green.', 'peer'))
+    expect(last(w)).toMatch(/the person is away until \d\d\.\d\d\. \d\d:\d\d: write/)
+    expect(await drawn($)).toMatch(/Where you are: away until \d\d\.\d\d\. \d\d:\d\d/)
+  })
+
   test('after a long silence away is offered and never set by itself', { timeoutMs: 20_000 }, async ($, on) => {
     const w = world(on)
     await startSession($)

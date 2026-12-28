@@ -95,7 +95,8 @@ func (f file) of(project string, now time.Time) Stand {
 	return Stand{State: Here}
 }
 
-// turned is the entry that takes a stand to state.
+// turned is the entry that takes a stand to state. Away again before an absence was
+// told continues that one: nobody wrote in the project in between, or it was told.
 func turned(s Stand, state State, until, now time.Time, isAll bool) entry {
 	e := entry{State: state, Since: now, Until: until, IsAll: isAll, From: s.From, To: s.To}
 	if state == s.State {
@@ -209,30 +210,35 @@ func Set(home, project string, state State, until time.Time) error {
 	})
 }
 
-// Back brings the person back to project and hands out the absence nobody was told
-// about yet, each one once. With isWriting only Away ends: writing is what one does
-// on the phone too.
+// Back brings the person back to project and returns the absence nobody was told
+// about yet. That stays on file until Told, so a return cut off before it was read
+// loses nothing. With isWriting only Away ends: writing is what one does on the
+// phone too.
 func Back(home, project string, isWriting bool) (Absence, error) {
 	var was Absence
 	err := change(home, func(f *file, now time.Time) {
 		s := f.of(project, now)
-		if s.isNothing() || isWriting && s.State == Phone && s.From.IsZero() {
-			return
+		if s.State != Here && !(isWriting && s.State == Phone) {
+			e := turned(s, Here, time.Time{}, now, false)
+			f.Projects[project] = e
+			s = e.at(now)
 		}
-		e := entry{State: Here, Since: now}
-		if s.State == Here || isWriting && s.State == Phone {
-			e = entry{State: s.State, Since: s.Since, Until: s.Until, IsAll: s.IsAll}
-		}
-		if !s.From.IsZero() {
-			was = Absence{From: s.From, To: s.To}
-			if was.To.IsZero() {
-				was.To = now
-			}
-		}
-		f.Projects[project] = e
+		was = Absence{From: s.From, To: s.To}
 	})
 	if err != nil {
 		return Absence{}, err
 	}
 	return was, nil
+}
+
+// Told takes an absence that Back returned off the file, once it was told. One that
+// has begun or changed since stays.
+func Told(home, project string, was Absence) error {
+	return change(home, func(f *file, now time.Time) {
+		s := f.of(project, now)
+		if s.From.IsZero() || !s.From.Equal(was.From) || !s.To.Equal(was.To) {
+			return
+		}
+		f.Projects[project] = entry{State: s.State, Since: s.Since, Until: s.Until, IsAll: s.IsAll}
+	})
 }

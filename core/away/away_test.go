@@ -31,6 +31,12 @@ func back(t *testing.T, home, project string, isWriting bool) Absence {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if again, err := Back(home, project, isWriting); err != nil || again != was {
+		t.Errorf("not told yet, and gone: %+v, then %+v, %v", was, again, err)
+	}
+	if err := Told(home, project, was); err != nil {
+		t.Fatal(err)
+	}
 	return was
 }
 
@@ -164,6 +170,22 @@ func TestSetForAllKeepsWhatIsNotToldYet(t *testing.T) {
 	}
 	if was := back(t, home, "/c", true); was.From.IsZero() || was.To.Sub(was.From) > time.Minute {
 		t.Errorf("/c was away only while all were: %+v", was)
+	}
+}
+
+func TestToldLeavesAnAbsenceThatWentOn(t *testing.T) {
+	home := t.TempDir()
+	set(t, home, "/a", Away, time.Time{})
+	was, err := Back(home, "/a", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set(t, home, "/a", Away, time.Time{})
+	if err := Told(home, "/a", was); err != nil {
+		t.Fatal(err)
+	}
+	if s := state(t, home, "/a"); s.State != Away || s.From.IsZero() {
+		t.Errorf("the absence under way was taken off: %+v", s)
 	}
 }
 

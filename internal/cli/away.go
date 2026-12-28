@@ -132,18 +132,21 @@ when the person writes again; where nobody was away it changes and prints nothin
 			out := returned{Project: root, Absence: was, Done: []string{}, Decided: []string{}, Stuck: []string{}, Waiting: []string{}, Problems: []string{}}
 			if !was.From.IsZero() {
 				out.read()
-				out.Text = out.text()
+				out.Text = out.text(time.Now())
 			}
 			w := cmd.OutOrStdout()
 			switch {
 			case g.jsonOut:
-				return emit(w, out)
+				err = emit(w, out)
 			case out.Text != "":
-				fmt.Fprint(w, out.Text)
+				_, err = fmt.Fprint(w, out.Text)
 			case !isWriting:
-				fmt.Fprintln(w, "You are at the computer. Nothing to tell: you were not away.")
+				_, err = fmt.Fprintln(w, "You are at the computer. Nothing to tell: you were not away.")
 			}
-			return nil
+			if err != nil || was.From.IsZero() {
+				return err
+			}
+			return away.Told(settings.Home(), root, was)
 		},
 	}
 	cmd.Flags().BoolVar(&isAll, "all", false, "for every project on this computer")
@@ -158,7 +161,8 @@ func awayProject() string {
 		return project.Board(s.Root)
 	}
 	dir := project.Canonical(g.dir)
-	return project.Board(cmp.Or(gitwt.Top(dir), dir))
+	top := cmp.Or(gitwt.Top(dir), dir)
+	return project.Board(cmp.Or(gitwt.MainCheckout(top), top))
 }
 
 // standLine is s for a person.
@@ -219,8 +223,13 @@ func (r *returned) read() {
 		kinds, _ := src.laneKinds()
 		events, _ := eventsOf(all, kinds)
 		slices.Reverse(events) // oldest first, as it happened
+		now := time.Now()
 		for _, e := range events {
-			line := eventLine(e.Entry)
+			// What came after it was done or decided with the person there.
+			if e.At.After(r.To) {
+				continue
+			}
+			line := eventLine(e.Entry, now)
 			switch {
 			case e.Kind == journal.Decided:
 				r.Decided = append(r.Decided, line)
@@ -248,19 +257,24 @@ func (r *returned) read() {
 	}
 }
 
-// eventLine is e with its time of day and without its kind, which the heading says.
-func eventLine(e journal.Entry) string {
-	line := strings.TrimSpace(strings.TrimPrefix(e.Line(), string(e.Kind)))
-	return e.At.Local().Format("15:04") + " " + line
+// clock is at as a time of day, with its date unless that is today.
+func clock(at, now time.Time) string {
+	at, now = at.Local(), now.Local()
+	if at.Format(time.DateOnly) == now.Format(time.DateOnly) {
+		return at.Format("15:04")
+	}
+	return at.Format("2006-01-02 15:04")
 }
 
-func (r *returned) text() string {
+// eventLine is e with its time and without its kind, which the heading says.
+func eventLine(e journal.Entry, now time.Time) string {
+	line := strings.TrimSpace(strings.TrimPrefix(e.Line(), string(e.Kind)))
+	return clock(e.At, now) + " " + line
+}
+
+func (r *returned) text(now time.Time) string {
 	var b strings.Builder
-	day := "15:04"
-	if r.To.Sub(r.From) >= 24*time.Hour {
-		day = "2006-01-02 15:04"
-	}
-	fmt.Fprintf(&b, "You were away from %s to %s.\n", r.From.Local().Format(day), r.To.Local().Format(day))
+	fmt.Fprintf(&b, "You were away from %s to %s.\n", clock(r.From, now), clock(r.To, now))
 	section := func(head string, lines []string, isNewestLast bool) {
 		more := len(lines) - awayShown
 		if more > 0 {

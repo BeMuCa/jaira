@@ -4156,16 +4156,16 @@ async function readPresence($: EngineInterface): Promise<Presence> {
   return now
 }
 
-const clockAt = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-const untilOf = (p: Presence) => (p.until === undefined ? '' : t.until(clockAt(p.until)))
+const untilOf = (p: Presence, now: number) => (p.until === undefined ? '' : t.until(whenOf(p.until, now)))
 
 // The line a message takes along: with each one while the person is not at the
 // computer, for a compaction forgets it, and once when they are again.
 async function presenceLine($: EngineInterface): Promise<{ line?: string; told: string }> {
   const session = await sessionId($)
   const now = await readPresence($)
-  if (now.state === 'away') return { line: t.isAway(untilOf(now)), told: session }
-  if (now.state === 'phone') return { line: t.isOnPhone(untilOf(now)), told: session }
+  const until = untilOf(now, await $.clock.now())
+  if (now.state === 'away') return { line: t.isAway(until), told: session }
+  if (now.state === 'phone') return { line: t.isOnPhone(until), told: session }
   return { ...(toldAway === session && session !== '' ? { line: t.isAtComputer } : {}), told: '' }
 }
 
@@ -4194,11 +4194,11 @@ async function setPresence($: EngineInterface, state: Presence['state'], isAll: 
   const now = await readPresence($)
   const what = state === 'here' ? returnOf(done.out) : ''
   if (what !== '') await show($, t.awayTitle, what)
-  return what !== '' ? what : whereLine(now)
+  return what !== '' ? what : whereLine(now, wroteAt)
 }
 
-const whereLine = (p: Presence) =>
-  `${t.whereYouAre} ${p.state === 'away' ? t.away : p.state === 'phone' ? t.onPhone : t.atComputer}${untilOf(p)}${p.isAll ? ` (${t.allProjects})` : ''}`
+const whereLine = (p: Presence, now: number) =>
+  `${t.whereYouAre} ${p.state === 'away' ? t.away : p.state === 'phone' ? t.onPhone : t.atComputer}${untilOf(p, now)}${p.isAll ? ` (${t.allProjects})` : ''}`
 
 // The buttons to anywhere the person is not, here and in all projects.
 function presenceButtons($: EngineInterface, { Button }: Pick<ElementTable, 'Button'>, at: string, states: readonly Presence['state'][]) {
@@ -4577,7 +4577,7 @@ export const register: Register = (on, options) => {
             the Overview. */}
         {notice !== null ? <Text dimColor wrap="truncate-end">{notice}</Text> : null}
         {presence.state !== 'here'
-          ? <Box key="presence" flexDirection="row" flexWrap="wrap"><Text bold color="warning">{whereLine(presence)} </Text>{presenceButtons($, table, 'presence', ['here'])}</Box>
+          ? <Box key="presence" flexDirection="row" flexWrap="wrap"><Text bold color="warning">{whereLine(presence, now)} </Text>{presenceButtons($, table, 'presence', ['here'])}</Box>
           : isOffered
             ? <Box key="presence-offer" flexDirection="row" flexWrap="wrap"><Text dimColor>{t.silentFor(Math.floor(silent / 60_000))} </Text>{presenceButtons($, table, 'presence', ['away'])}</Box>
             : null}
@@ -5054,7 +5054,7 @@ export const register: Register = (on, options) => {
     const reports = { unread: await read($, unreadReportsAtom), body: tab === 'reports' ? await reportsTab($, elements) : null }
     const presence = await read($, presenceAtom)
     const { Box, Text } = elements
-    const where = <Box key="overview-where" flexDirection="row" flexWrap="nowrap"><Text wrap="truncate-end">{whereLine(presence)} </Text>{presenceButtons($, elements, 'where', (['here', 'phone', 'away'] as const).filter(s => s !== presence.state))}</Box>
+    const where = <Box key="overview-where" flexDirection="row" flexWrap="nowrap"><Text wrap="truncate-end">{whereLine(presence, await $.clock.now())} </Text>{presenceButtons($, elements, 'where', (['here', 'phone', 'away'] as const).filter(s => s !== presence.state))}</Box>
     const unread = await read($, overviewReadingAtom) ? overviewWords.reading : overviewDir === undefined ? t.workersNoBoard : overviewWords.unread
     return drawOverview(elements, where, await read($, overviewAtom) ?? unread, reports, await read($, overviewPrsAtom), { rows: (await read($, overviewAtom))?.theirs ?? [], open: await read($, theirsOpenAtom) }, { tab, folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom), kinds: await read($, overviewKindsAtom) }, {
       close: () => {

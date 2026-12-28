@@ -131,6 +131,45 @@ func TestBackTellsWhatHappenedOnce(t *testing.T) {
 	}
 }
 
+// An absence that ended by itself is told later: what came after its end was not
+// without the person, and its times name their day.
+func TestBackTellsOnlyWhatFellIntoTheAbsence(t *testing.T) {
+	dir := awayBoard(t)
+	if _, err := runCLI(t, dir, "away", "--until", "1h"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runCLI(t, dir, "journal", "add", "decided", "With the person"); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(os.Getenv("JAIRA_HOME"), "away.json")
+	from, to := time.Now().AddDate(0, 0, -2), time.Now().Add(-26*time.Hour)
+	b, _ := json.Marshal(map[string]any{"all": map[string]any{"state": "here", "since": to, "from": from, "to": to}})
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runCLI(t, dir, "back", "--if-away")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "You were away from " + from.Format("2006-01-02 15:04") + " to " + to.Format("2006-01-02 15:04"); !strings.Contains(out, want) || strings.Contains(out, "With the person") {
+		t.Errorf("want %q and nothing from after it:\n%s", want, out)
+	}
+}
+
+func TestAwayInAWorktreeWithoutABoard(t *testing.T) {
+	base := webHome(t)
+	dir, tree := filepath.Join(base, "plain"), filepath.Join(base, "tree")
+	gitRun(t, base, "init", "--quiet", dir)
+	gitRun(t, dir, "-c", "user.name=a", "-c", "user.email=a@example.test", "commit", "--allow-empty", "-m", "first")
+	gitRun(t, dir, "worktree", "add", tree)
+	if _, err := runCLI(t, dir, "away"); err != nil {
+		t.Fatal(err)
+	}
+	if got := readAway(t, tree); got.State != "away" {
+		t.Errorf("in the worktree: %+v", got)
+	}
+}
+
 func TestAwayRefusesWhatItCannotRead(t *testing.T) {
 	dir := awayBoard(t)
 	for _, args := range [][]string{{"away", "lunch"}, {"away", "--until", "soon"}, {"away", "--until", "-2h"}, {"away", "--until", "2020-01-01"}, {"away", "--until", ""}, {"back", "--all", "--if-away"}} {
