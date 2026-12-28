@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T03:53:32Z
+updated-at: 2026-12-28T03:53:34Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
@@ -30,7 +30,7 @@ outcome-resolves: "Every item, proofs on the items; merge tried on a scratch boa
 review-summary: "none"
 review-gaps: none
 test-verdict: "pass: at 4acf67deb gofmt, vet clean; core/gate, core/move, core/release, core/lane, internal/wintrap ok; internal/cli ProjectIdea ok, red without the gate change; TestAgentCannotStepOverAHumanExitLaneByParking red without it for all six refused cases. Built binary in a scratch repo: blocked -> done exit 3, -> signoff, -> in-progress, -> todo allowed, --force allowed. Full race suite runs before the push."
-hunt-verdict: "pass: bughunt done at d6f4944f0, 3 change findings. The hunter marks one a blocker: parking and then done steps over signoff on the shipped board; left open because the step-over rule is Berk's decision (see note). 2 edges: a finished idea reads 'pull request ready' in the inbox, a ticket template without Options leaves value unticked"
+hunt-verdict: "pass: bughunt done at 4acf67deb, 1 change edge: 'jaira set <id> parked-from=done' forges the way round the gate; left, closing it is a second place (internal/cli/setfields.go) outside the agreed scope"
 review-verdict: "send-back: DoD 6 - an agent can take an idea into done past signoff by way of blocked on the default board (core/gate/gate.go:484); the other five items hold"
 review-round: 4
 review-verdict-gaps: |-
