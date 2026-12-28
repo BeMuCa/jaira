@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:32:13Z
+updated-at: 2026-12-28T02:32:15Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -104,3 +104,4 @@ hunt-verdict: "fail: bughunt done at 1f9e4ae9f, 8 change, 3 of them blockers, 0 
 - **2026-12-28 02:28 · Berk** — bughunt: done at 1f9e4ae9f - 8 findings (8 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/tui/newboard.go
 - **2026-12-28 02:29 · Berk** — testing: class: two creates of one board name at the same time both report success (newBoardDir checks, then writes, without a lock) - same cause as the hunt's first blocker; example: two parallel 'boards create p --lanes backlog,done' with descriptions A and B in one repo: both exit 0, B stays. fix: create under the store lock, put the finished directory in place with one rename.
 - **2026-12-28 02:31 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 02:32 · Berk** — critique round 2: the 8 hunt findings and the parallel create are answered at their cause in e6b5b21e7 (one write path, writeBoardDir, for create/save/publish/adopt). Left: a plain rename and no fsync, as elsewhere for directories.
