@@ -106,8 +106,8 @@ func TestLockFileGivesUpOnADeadHolder(t *testing.T) {
 	}
 	start := time.Now()
 	_, err := lockFile(path)
-	if err != ErrLockTimeout {
-		t.Fatalf("got %v, want ErrLockTimeout", err)
+	if err != errLockTimeout {
+		t.Fatalf("got %v, want errLockTimeout", err)
 	}
 	if d := time.Since(start); d < lockTimeout || d > 2*lockTimeout {
 		t.Errorf("gave up after %v, want about %v", d, lockTimeout)

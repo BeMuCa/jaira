@@ -75,8 +75,10 @@ const (
 
 	// lockGrace is how long a waiter watches a lock that looks dead before it
 	// breaks it. After the laptop slept or the clock jumped, a living holder's
-	// lock looks dead too, until its next renewal.
+	// lock looks dead too, until its next renewal. lockLook is the most one look
+	// counts: a waiter that slept beside the holder has not watched meanwhile.
 	lockGrace = 3 * lockBeat
+	lockLook  = lockBeat / 4
 
 	// A holder renews its lock file every lockBeat, so that neither a waiter nor
 	// breakStale takes one that is slow, or waits for a second lock inside this
@@ -95,6 +97,8 @@ const (
 var (
 	// ErrNotFound means no ticket matched.
 	ErrNotFound = errors.New("ticket: not found")
+	// ErrNotLocked means RestoreFrom found the file and could not lock its ticket.
+	ErrNotLocked = errors.New("ticket: not restored")
 	// ErrAmbiguous means an ID prefix matched more than one ticket.
 	ErrAmbiguous = errors.New("ticket: ambiguous id prefix")
 	// ErrNoStore means no .jaira directory was found.
@@ -1098,7 +1102,7 @@ func (s *Store) RestoreFrom(name string) (src, dst string, err error) {
 	if home == s.TicketsDir() {
 		unlock, err := s.LockTicket(s.lockID(src))
 		if err != nil {
-			return "", "", err
+			return "", "", fmt.Errorf("%w: %w", ErrNotLocked, err)
 		}
 		defer unlock()
 	}
@@ -2159,8 +2163,8 @@ func (s *Store) lock(id string) (func(), error) {
 		return nil, err
 	}
 	unlock, err := lockFile(filepath.Join(s.locksDir(), id+".lock"))
-	if err == ErrLockTimeout {
-		return nil, fmt.Errorf("%w on %s", err, id)
+	if err == errLockTimeout {
+		return nil, fmt.Errorf("ticket: timed out waiting for lock on %s", id)
 	}
 	return unlock, err
 }
@@ -2205,8 +2209,9 @@ func LockIn(dir, id string) (func(), error) {
 	return LockFile(filepath.Join(dir, id+".lock"))
 }
 
-// ErrLockTimeout means a lock stayed taken; the error that wraps it names which.
-var ErrLockTimeout = errors.New("ticket: timed out waiting for lock")
+// errLockTimeout is lockFile's answer when the lock stayed taken; each caller
+// names what it was waiting for.
+var errLockTimeout = errors.New("ticket: timed out waiting for lock")
 
 // LockFile takes the advisory lock file at path — created with O_EXCL, waited
 // for with backoff, broken when its holder died — the one the store's own
@@ -2215,8 +2220,8 @@ var ErrLockTimeout = errors.New("ticket: timed out waiting for lock")
 // must exist. The caller must call the returned function, normally with defer.
 func LockFile(path string) (func(), error) {
 	unlock, err := lockFile(path)
-	if err == ErrLockTimeout {
-		return nil, fmt.Errorf("%w %s", err, path)
+	if err == errLockTimeout {
+		return nil, fmt.Errorf("ticket: timed out waiting for lock %s", path)
 	}
 	return unlock, err
 }
@@ -2242,16 +2247,21 @@ func lockFile(path string) (func(), error) {
 	if markFresh(mark) {
 		time.Sleep(lockYield)
 	}
-	progress := time.Now() // when the lock last showed a sign of life
+	// quiet is how long this has watched the lock without a sign of life.
+	var quiet time.Duration
+	last := time.Now()
 	var holder time.Time
 	backoff := 2 * time.Millisecond
 
 	for {
+		now := time.Now()
+		quiet += min(now.Sub(last), lockLook)
+		last = now
 		fi, err := os.Lstat(path)
 		if err == nil {
 			err = os.ErrExist
 			if !fi.ModTime().Equal(holder) {
-				holder, progress = fi.ModTime(), time.Now()
+				holder, quiet = fi.ModTime(), 0
 			}
 		} else {
 			var token string
@@ -2268,15 +2278,15 @@ func lockFile(path string) (func(), error) {
 		if !busy {
 			return nil, err
 		}
-		if time.Since(progress) > lockGrace && breakStale(path) {
+		if quiet > lockGrace && breakStale(path) {
 			continue
 		}
 		waited := time.Since(start)
-		if time.Since(progress) > lockTimeout || waited > lockMaxWait {
+		if quiet > lockTimeout || waited > lockMaxWait {
 			if !os.IsExist(err) {
 				return nil, err
 			}
-			return nil, ErrLockTimeout
+			return nil, errLockTimeout
 		}
 		if waited >= lockYield && !markFresh(mark) {
 			marked = setMark(mark) || marked

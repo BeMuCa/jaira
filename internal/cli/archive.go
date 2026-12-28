@@ -142,7 +142,7 @@ restore fails with it rather than reporting a milestone nobody can see.`,
 				}
 			}
 			src, dst, err := s.RestoreFrom(args[0])
-			if errors.Is(err, ticket.ErrLockTimeout) {
+			if errors.Is(err, ticket.ErrNotLocked) {
 				return err
 			}
 			if err != nil {

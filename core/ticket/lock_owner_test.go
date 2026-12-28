@@ -1,10 +1,8 @@
 package ticket
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
@@ -195,17 +193,5 @@ func TestLockIDFallsBackToTheFileName(t *testing.T) {
 		if got := s.lockID(path); got != "my" {
 			t.Errorf("%s: %q", name, got)
 		}
-	}
-}
-
-// Both kinds of timeout can be told from other errors, and name what was locked.
-func TestLockTimeoutIsRecognisable(t *testing.T) {
-	t.Parallel()
-	path := filepath.Join(t.TempDir(), "x.lock")
-	if err := os.WriteFile(path, []byte("1\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := LockFile(path); !errors.Is(err, ErrLockTimeout) || !strings.Contains(err.Error(), path) {
-		t.Errorf("got %v", err)
 	}
 }
