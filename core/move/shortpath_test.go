@@ -115,19 +115,26 @@ func TestABlockerEndsTheShortPath(t *testing.T) {
 		{"blocker line", "", "note: edge: x\n- Blocker: wrong total", false},
 		{"fix-now only", "accept: fine", "note: edge: fix-now: a guard", true},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			s, env, tk := shortPathFixture(t, "review", map[string]string{"review-verdict": c.verdict, "review-gaps": c.gaps})
-			res, err := Move(s, env, tk.ID, Request{To: "in-progress", Actor: "me"})
-			if err != nil || len(res.Refused) > 0 {
-				t.Fatal(err, res)
-			}
-			got, _ := s.Load(tk.ID)
-			if got.Status != "in-progress" || got.Bugfix() != c.stays {
-				t.Errorf("in %s, short path %v, want %v", got.Status, got.Bugfix(), c.stays)
-			}
-			if !c.stays && env.Lanes.Next(got).ID != "critique" {
-				t.Errorf("next is %s, want critique", env.Lanes.Next(got).ID)
-			}
-		})
+		for _, way := range [][]string{{"in-progress"}, {"blocked", "in-progress"}, {"blocked", "review", "in-progress"}, {"blocked", "todo", "in-progress"}} {
+			t.Run(c.name+" "+strings.Join(way, " "), func(t *testing.T) {
+				s, env, tk := shortPathFixture(t, "review", map[string]string{"review-verdict": c.verdict, "review-gaps": c.gaps})
+				for _, to := range way {
+					res, err := Move(s, env, tk.ID, Request{To: to, Actor: "me", Reason: "r"})
+					if err != nil || len(res.Refused) > 0 {
+						t.Fatal(to, err, res)
+					}
+				}
+				got, _ := s.Load(tk.ID)
+				if got.Status != "in-progress" || got.Bugfix() != c.stays {
+					t.Errorf("in %s, short path %v, want %v", got.Status, got.Bugfix(), c.stays)
+				}
+				if said := strings.Contains(got.Body, "full path: the review found a blocker"); said == c.stays {
+					t.Errorf("note on the ticket: %v", said)
+				}
+				if !c.stays && env.Lanes.Next(got).ID != "critique" {
+					t.Errorf("next is %s, want critique", env.Lanes.Next(got).ID)
+				}
+			})
+		}
 	}
 }

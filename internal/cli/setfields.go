@@ -104,13 +104,7 @@ func mayLeaveShortPath(s *ticket.Store, t *ticket.Ticket) error {
 	if err != nil {
 		return err
 	}
-	at := t.Status
-	if cur, ok := lanes.Get(at); ok && cur.RequiresBlockedReason {
-		if from, _, err := t.Doc().Scalar(ticket.FieldParkedFrom); err == nil && from != "" {
-			at = from
-		}
-	}
-	if skipped := lanes.FullPathFrom(t); skipped != nil && lanes.Index(at) > lanes.Index(skipped.ID) {
+	if skipped := lanes.FullPathFrom(t); skipped != nil && lanes.Index(lanes.CameTo(t)) > lanes.Index(skipped.ID) {
 		return fail(ExitValidation, "short_path_walked",
 			"%s already went past %q on the short path, and nothing would say so any more: move it back to a lane before %q first, then change its short path or its board",
 			ticket.Handle(t.ID), skipped.ID, skipped.ID)

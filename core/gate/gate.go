@@ -671,11 +671,7 @@ func HasReceipt(t *ticket.Ticket, laneID string) bool {
 // never jumped, not even on the verdict of an earlier round.
 func shortPathOwes(set *lane.Set, t *ticket.Ticket, target *lane.Lane) Violations {
 	judges := target.Context == lane.ContextFresh || target.RequiresHumanExit
-	from, to := set.Index(t.Status), set.Index(target.ID)
-	// A parked ticket goes on from the lane it parked from.
-	if cur, ok := set.Get(t.Status); ok && cur.RequiresBlockedReason {
-		from = set.Index(docScalar(t, ticket.FieldParkedFrom))
-	}
+	from, to := set.Index(set.CameTo(t)), set.Index(target.ID)
 	if !judges || target.RequiresQuestion || to <= from {
 		return nil
 	}

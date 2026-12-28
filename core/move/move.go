@@ -280,8 +280,10 @@ func LeavesShortPath(env gate.Env, t *ticket.Ticket, req Request) (why, to strin
 	if !t.Bugfix() || !ok || !known {
 		return "", req.To, nil
 	}
-	if env.Lanes.SendsBack(t.Status, req.To) {
-		if cur.Context == lane.ContextFresh && foundBlocker(cur, t) {
+	// Parked in between, a send-back is one all the same.
+	came, ok := env.Lanes.Get(env.Lanes.CameTo(t))
+	if ok && env.Lanes.SendsBack(came.ID, req.To) {
+		if came.Context == lane.ContextFresh && foundBlocker(came, t) {
 			return "the review found a blocker", req.To, nil
 		}
 		return "", req.To, nil

@@ -3,6 +3,7 @@ package lane
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -92,6 +93,18 @@ func (s *Set) FullPathFrom(t *ticket.Ticket) *Lane {
 		}
 	}
 	return nil
+}
+
+// CameTo is the lane t has come to: the one it is in, or for a parked ticket the
+// one it parked from, since the parking lane's place on the board says nothing
+// about what t went through.
+func (s *Set) CameTo(t *ticket.Ticket) string {
+	if cur, ok := s.Get(t.Status); ok && cur.RequiresBlockedReason && t.Doc() != nil {
+		if from, _, err := t.Doc().Scalar(ticket.FieldParkedFrom); err == nil && strings.TrimSpace(from) != "" {
+			return strings.TrimSpace(from)
+		}
+	}
+	return t.Status
 }
 
 // PastWork reports a lane after the one the work is done in.
