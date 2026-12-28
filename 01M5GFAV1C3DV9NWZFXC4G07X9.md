@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T03:49:58Z
+updated-at: 2026-12-28T03:50:01Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -156,3 +156,4 @@ review-verdict-gaps: |-
 - **2026-12-28 03:41 · Berk** — Answer to the review at 5d2279a41: a picked lane whose file on today's board does not load is refused by id and file (also when the file is named differently, by its id: line), the CLI and the B form alike; an order file that names no lane is refused; a board without a terminal lane gets the catalogue lanes before the offered done; the cursor stays behind double-width text. Left: placeOver when the rename back fails too (two failures in a row) loses the old directory.
 - **2026-12-28 03:41 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 03:49 · Berk** — bughunt: change: core/lane/boardtypes.go:300-303 (PickableLanes, edge) - class: a lane without an anchor is placed before the first terminal lane of the whole offer, also one that is not on the board and not ticked; example: board backlog,in-progress,qa,fertig (fertig terminal) plus catalogue lane script: ticking script gives in-progress,script,qa,fertig, jaira lanes add gives in-progress,qa,script,fertig; ran: go test -overlay comparing old and new placement and Add
+- **2026-12-28 03:50 · Berk** — bughunt: change: core/lane/boardtypes.go:236 and 255-262 (edge) - class: a broken lane file named differently from its id is still replaced by the built-in lane without a word when laneIDLine cannot read the id; examples: mine.md with "id : review" or a quoted id key and max-rounds: zero, or mine.md with mode 000: boards create --lanes backlog,review,done exits 0 with the built-in Review; ran: scratch binary, quoted key through go test -overlay
