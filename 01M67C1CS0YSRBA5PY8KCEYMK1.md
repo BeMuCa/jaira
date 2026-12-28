@@ -1,7 +1,7 @@
 ---
 id: 01M67C1CS0YSRBA5PY8KCEYMK1
 title: "Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: Berk
@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T03:04:42Z
+updated-at: 2026-12-28T03:04:44Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
@@ -226,3 +226,4 @@ Offene Fragen an berkc:
 - **2026-12-28 02:59 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 02:59 · Berk** — critique after the merge: read the union resolutions and the text change only; the rest stands as reviewed at 8a7f3b93e.
 - **2026-12-28 03:04 · Berk** — The step-over rule refuses what master's TestMoveToDoneWithCommitsFromASecondRepository does: an agent moving todo -> done on the shipped board. The test now removes signoff from its board first, so it still proves --commits-from. If the rule is narrowed or dropped, that line can go.
+- **2026-12-28 03:04 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
