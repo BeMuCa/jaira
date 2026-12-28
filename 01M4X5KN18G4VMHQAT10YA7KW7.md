@@ -20,14 +20,14 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T05:20:52Z
+updated-at: 2026-12-28T05:20:56Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
 outcome-what: "A ticket can hand another what it needs: 'jaira tell <from> --to <id> <text>' (was 'jaira handover' until the merge of origin/master) writes one cleaned note on the receiver; show --for-lane lists handovers, new ones marked; jaira move names those that came in mid-lane; the teamlead skill says how one request becomes two linked tickets with a touch point."
 outcome-why: "A request over two boards was one ticket or two loose ones without an agreed interface. Renamed because 0.7.2 shipped another 'jaira handover', which gives a ticket to a person."
 outcome-resolves: "DoD 1-7, proofs on the items. Checked after the merge: concurrency (Mutate lock, unchanged), error paths and unusual input (tests), permissions (a hand-typed sender is marked unverified)."
-review-summary: "'jaira tell <from> --to <id> <text>' writes one cleaned line as a note on the other ticket. 'jaira show --for-lane' lists these handovers and marks the ones no move had in front of it yet; 'jaira move' names those once. New since 8502a226d: the ticket now remembers which handovers a move had in front of it, by an id made from the entry, instead of the time of the move. So a handover that arrives late from another clone is still marked new, and two clones' lists are united on a merge. The merges from master also let tell write to a ticket that has no file here (it was refused before), and the teamlead skill now says clearly when to ask for a board and when to make two tickets."
+review-summary: "none"
 round: 11
 back-from: review
 back-by: lane
