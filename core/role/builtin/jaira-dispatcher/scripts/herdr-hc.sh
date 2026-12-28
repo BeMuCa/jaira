@@ -56,8 +56,11 @@ bounded() {
   "$hc" "$@" >"$o" 2>"$e" &
   p=$!
   # The watchdog: a TERM, once hc has answered, ends its sleep and it.
+  # Before its own KILL it stops listening to that TERM: the script sees hc end
+  # at once, and its TERM came before the message was written on a full machine.
   ( s=""; trap '[ -z "$s" ] || kill "$s" 2>/dev/null; exit 0' TERM
     sleep "$left" >/dev/null 2>&1 & s=$!; wait "$s"
+    trap '' TERM
     kill -KILL "$p" 2>/dev/null && echo "herdr-hc.sh: hc $1 gave no answer before the ${secs}s were up" >&2 ) >/dev/null &
   w=$!
   wait "$p" || rc=$?

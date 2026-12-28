@@ -59,6 +59,10 @@ const (
 	PRReady       Kind = "pr_ready"
 	MilestoneDone Kind = "milestone_done"
 
+	// ChatQuestion is a question a chat with an agent put to the person. The
+	// cockpit keeps it; only the page of 'jaira web' lists it here.
+	ChatQuestion Kind = "chat_question"
+
 	// Recorded from someone else's change.
 	GaveBack     Kind = "gave_back"
 	Rejected     Kind = "rejected"
@@ -96,6 +100,8 @@ func Label(k Kind) string {
 		return "worker on another computer"
 	case RefusedCommand:
 		return "command for this computer refused"
+	case ChatQuestion:
+		return "question from a chat"
 	case Question:
 		return "question for you"
 	case RejectRequest:
@@ -135,7 +141,7 @@ func Label(k Kind) string {
 // or a pull request that waits on them. The rest is for their information.
 func YourMove(k Kind) bool {
 	switch k {
-	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Message, Forged, Plain, NewKey, FirstKey, WorkerNews, RefusedCommand,
+	case ChatQuestion, Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Message, Forged, Plain, NewKey, FirstKey, WorkerNews, RefusedCommand,
 		PRReady, PRComment, PRAssigned, PRReview:
 		return true
 	}
@@ -148,6 +154,7 @@ var sections = []struct {
 	title string
 	kinds []Kind
 }{
+	{"QUESTIONS FROM CHATS", []Kind{ChatQuestion}},
 	{"QUESTIONS", []Kind{Question, RejectRequest}},
 	{"ACCEPTANCE", []Kind{Acceptance}},
 	{"HANDED TO YOU", []Kind{Assigned, GaveBack}},

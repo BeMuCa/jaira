@@ -269,9 +269,13 @@ func mineTicket(t *ticket.Ticket, mine func(string) bool) bool {
 	return t.Creator != "" && mine(t.Creator)
 }
 
-// derivedKeyPrefixes are the key prefixes Derive gives its kinds. An acked
-// derived key is kept past pruneAfter: it is what keeps a still-true entry hidden.
-var derivedKeyPrefixes = []string{"question:", "acceptance:", "pr_ready:", "milestone_done:"}
+// derivedKeyPrefixes are the key prefixes Derive gives its kinds, and those of the
+// entries a caller of Look adds. An acked derived key is kept past pruneAfter: it
+// is what keeps a still-true entry hidden.
+var derivedKeyPrefixes = []string{"question:", "acceptance:", "pr_ready:", "milestone_done:", ChatQuestionKey}
+
+// ChatQuestionKey starts the key of a ChatQuestion; what names the question follows.
+const ChatQuestionKey = "asked:"
 
 func isDerivedKey(k string) bool {
 	for _, p := range derivedKeyPrefixes {

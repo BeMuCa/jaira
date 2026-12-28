@@ -2,7 +2,7 @@
   import { tick, untrack } from 'svelte';
   import XIcon from '@lucide/svelte/icons/x';
   import { LaneBadge } from '@/entities/lane';
-  import { newId } from '@/entities/phone';
+  import { newId, UnlockButton, useWriter } from '@/entities/phone';
   import { projectKey, Refused } from '@/shared/api';
   import { Button } from '@/shared/ui/button';
   import * as Card from '@/shared/ui/card';
@@ -13,8 +13,6 @@
   import { draftFrom, keeper, keptAs, newDraft, offeredOnly } from '../model/draft';
   import { outcome } from '../model/ticket';
   import type { Created, TicketForm } from '../model/types';
-  import { useWriter } from '../model/writer.svelte';
-  import UnlockButton from './UnlockButton.svelte';
 
   let { board, isShown, oncreated, onopen }: {
     // The board the ticket goes on, '' with all of them shown.

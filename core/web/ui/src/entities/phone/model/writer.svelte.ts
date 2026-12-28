@@ -1,7 +1,6 @@
-import { usePhone } from '@/entities/phone';
 import { Refused } from '@/shared/api';
-import type { Signing } from '../api/write';
-import type { TicketForm } from './types';
+import type { Signing } from '../api/change';
+import { usePhone } from './phone.svelte';
 
 // What stands between this page and a write. open: nothing. locked: the passkey.
 // unregistered: this computer knows no device. never: nobody can sign here.
@@ -28,12 +27,12 @@ export function useWriter() {
     unlock: phone.unlock,
     // Asked again each time the page is looked at: the session may have ended,
     // or been opened on another page.
-    async look(form: TicketForm) {
-      if (form.read_only) {
+    async look({ read_only }: { read_only?: boolean }) {
+      if (read_only) {
         await phone.load();
         await phone.read();
       }
-      isSigned = !!form.read_only;
+      isSigned = !!read_only;
     },
     // How the write under this number is signed, undefined where it needs none.
     async signing(id: string): Promise<Signing | undefined> {
