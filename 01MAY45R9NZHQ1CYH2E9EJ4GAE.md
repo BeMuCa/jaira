@@ -34,7 +34,7 @@ related:
   - 01M9DDKYDRX4GEBNNARDVB4JGA
 commits: []
 created-at: 2026-12-28T10:47:09Z
-updated-at: 2026-12-28T10:52:58Z
+updated-at: 2026-12-28T10:53:03Z
 claimed-by: NVV6MG-708462
 claimed-at: 2026-12-28T10:48:16Z
 updated-by: alex
@@ -53,6 +53,7 @@ updated-by: alex
 - [ ] Der Probelauf ist gefahren: 8 Arme (Opus und Sonnet, je ohne alles, mit jaira, mit SDD, mit beiden) x 2 Aufgaben x 1 Lauf; Ergebnis und Grenzen stehen als Seite fuer Alex und als Notiz hier (decision Alex 2026-12-28)
 - [ ] docs/LANE-EVAL.md sagt, wie man ihn wiederholt
 - [ ] Alle Arme bekommen denselben Startprompt und dieselben Antworten; Arme und Modelle stehen in einer Konfiguration, ein weiteres Modell braucht keinen Code
+- [ ] SDD kommt ueber einen Pfad beim Aufruf herein; weder sein Inhalt noch sein Ort steht in diesem oeffentlichen Repo
 
 ## Options
 
