@@ -71,7 +71,7 @@ type Request struct {
 	// Check refuses a ticket the caller's screen no longer matches, as From
 	// does: inside each write, ahead of Stage and the gate.
 	Check func(*ticket.Ticket) error
-	// Write, when set, is the whole write of a ticket with no current file here
+	// Write, when set, is the whole write of a ticket with no file here
 	// (edit.Write): it runs change on the ticket it writes and writes nothing
 	// when change returns an error. From, Check, Stage, the gate, the commits
 	// and the move then all run on that ticket in this one write, so a refused
@@ -189,24 +189,12 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 	if err != nil {
 		return nil, err
 	}
-	// Asked here so nothing is judged from the wrong lane, and again inside
-	// each write below, which is the answer that counts.
-	if err := req.check(t); err != nil {
-		return nil, err
-	}
 	asked := req.asked(t)
-	// The staged fields of a checked move are applied to what was read, for the
-	// gate to judge, and written only by a write that has checked the ticket.
+	// The staged fields of a checked move are written only by a write that has
+	// checked the ticket.
 	later := (req.From != "" || req.Check != nil) && req.Stage != nil
-	if later {
-		if err := req.stage(t); err != nil {
-			return nil, err
-		}
-	} else if req.Stage != nil {
+	if req.Stage != nil && !later {
 		if _, err := s.Mutate(t.ID, req.Stage); err != nil {
-			return nil, err
-		}
-		if t, err = s.Load(t.ID); err != nil {
 			return nil, err
 		}
 		if req.Reload != nil {
@@ -216,11 +204,34 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 		}
 	}
 
-	// Before the gate, not only in the write: the gate would otherwise judge
-	// the stale file and list its gaps as the ticket's — gaps --force then
-	// overrides, writing the stale file onto the ref after all.
-	if err := s.CheckFresh(t); err != nil {
+	// Somebody else can write the ticket between the gate and the move. What the
+	// gate said holds for the state it was asked about, so it is asked again.
+	for tries := 1; ; tries++ {
+		res, err := judgeAndMove(s, env, t.ID, req, asked, later)
+		if !errors.Is(err, ticket.ErrChanged) || tries == 5 {
+			return res, err
+		}
+	}
+}
+
+// judgeAndMove asks the gate and writes the move on the very state the gate was
+// asked about, or fails with ticket.ErrChanged and has written nothing. later says
+// that what Stage sets is written by the move, or with its refusal.
+func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request, asked string, later bool) (*Result, error) {
+	// A ticket no write may go to has no gaps to list.
+	t, err := s.Writable(id)
+	if err != nil {
 		return nil, err
+	}
+	unchanged := ticket.Unchanged(t)
+	// Asked before anything is judged from the wrong lane.
+	if err := req.check(t); err != nil {
+		return nil, err
+	}
+	if later {
+		if err := req.stage(t); err != nil {
+			return nil, err
+		}
 	}
 
 	j := judge(env, t, req)
@@ -241,7 +252,7 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 
 	from := t.Status
 	t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
-		if err := req.check(t); err != nil {
+		if err := unchanged(t); err != nil {
 			return err
 		}
 		if later {

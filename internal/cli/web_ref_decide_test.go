@@ -29,6 +29,7 @@ type decidable struct {
 	ada, grace string
 	id, h      string
 	bare       string
+	place      string
 	// path is ada's old file, "" where she has none; old is what it held.
 	path string
 	old  []byte
@@ -43,7 +44,7 @@ const asked = "which one?"
 func newDecidable(t *testing.T, place, inLane, assignee string, commit bool) *decidable {
 	t.Helper()
 	ada, grace := twoBoards(t)
-	d := &decidable{t: t, ada: ada, grace: grace}
+	d := &decidable{t: t, ada: ada, grace: grace, place: place}
 	d.id = createTicket(t, ada, "Decide me", "--assignee", "grace")
 	d.h = ticket.Handle(d.id)
 	d.bare = strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin"))
@@ -90,7 +91,18 @@ func newDecidable(t *testing.T, place, inLane, assignee string, commit bool) *de
 	return d
 }
 
-func (d *decidable) sha() string { return gitOut(d.t, d.bare, "rev-parse", gitref.RefName(d.id)) }
+// arrive sends what waits here: a write on an old file is made on the file and
+// queued, as any file's.
+func (d *decidable) arrive() {
+	if d.place == "behind" {
+		_ = webSrc(d.t, d.ada).push()
+	}
+}
+
+func (d *decidable) sha() string {
+	d.arrive()
+	return gitOut(d.t, d.bare, "rev-parse", gitref.RefName(d.id))
+}
 
 func (d *decidable) shown() map[string]any { return d.b.want(200, "GET", "/"+d.id, ``) }
 
@@ -109,6 +121,26 @@ func (d *decidable) untouched() {
 	}
 	if now, _ := os.ReadFile(d.path); string(now) != string(d.old) {
 		d.t.Errorf("the old file was written:\n%s", now)
+	}
+}
+
+// written says a write made no file where there was none, and brought an old one
+// up to the ref with a copy of what only it held.
+func (d *decidable) written() {
+	d.t.Helper()
+	if d.path == "" {
+		d.untouched()
+		return
+	}
+	files := ticketFiles(d.t, d.ada)
+	if len(files) != 1 {
+		d.t.Fatalf("files %v", files)
+	}
+	if now, _ := os.ReadFile(files[0]); strings.TrimSpace(string(now)) != strings.TrimSpace(d.onRef()) {
+		d.t.Errorf("the file:\n%s\nthe ref:\n%s", now, d.onRef())
+	}
+	if kept := d.kept(); !slices.Contains(kept, string(d.old)) {
+		d.t.Errorf("no copy of the old file among %q", kept)
 	}
 }
 
@@ -186,7 +218,7 @@ func TestWebDecidesATicketWithoutACurrentFile(t *testing.T) {
 				if got := heard(); got != hooked {
 					t.Errorf("hook log %q, want %q", got, hooked)
 				}
-				d.untouched()
+				d.written()
 
 				// The same press again, its answer lost: nothing twice.
 				code, ans := d.b.call("POST", path, body)
@@ -196,7 +228,7 @@ func TestWebDecidesATicketWithoutACurrentFile(t *testing.T) {
 				if got := heard(); got != hooked {
 					t.Errorf("hook ran for a refused press: %q", got)
 				}
-				d.untouched()
+				d.written()
 			})
 		}
 	}
@@ -225,6 +257,12 @@ var halfFailures = []halfFailure{
 	}},
 }
 
+// waits says a failed push is no refusal: a write on an old file is on the file
+// and waits, see TestWebWriteOnAnOldFileWaits.
+func waits(place, failure string) bool {
+	return place == "behind" && (failure == "push denied" || failure == "lost race")
+}
+
 // Whatever refuses or fails a decision leaves the ref and the file as they were
 // and says why.
 func TestWebDecisionThatCannotBeWrittenWritesNothing(t *testing.T) {
@@ -238,6 +276,9 @@ func TestWebDecisionThatCannotBeWrittenWritesNothing(t *testing.T) {
 				}
 			}},
 		}, halfFailures...) {
+			if waits(place, c.name) {
+				continue
+			}
 			t.Run(place+"/"+c.name, func(t *testing.T) {
 				d := newDecidable(t, place, "signoff", "grace", c.name != "gate")
 				path, body := d.decision("accept")
@@ -291,7 +332,7 @@ func TestWebAcceptReadsTheTicketsOwnWorktree(t *testing.T) {
 			if got := d.shown(); got["status"] != "done" || !strings.Contains(fmt.Sprint(got["commits"]), sha) {
 				t.Errorf("status %v, commits %v, want %s", got["status"], got["commits"], sha)
 			}
-			d.untouched()
+			d.written()
 		})
 	}
 }
@@ -337,7 +378,7 @@ func TestWebDecidesBesideAWorktreeThatCannotBeRead(t *testing.T) {
 						before := d.sha()
 						if press == "reject" {
 							d.b.want(200, "POST", "/"+d.id+"/reject", `{"why":"no","from":"signoff","version":`+quote(d.shown()["version"].(string))+`}`)
-							on := gitOut(t, d.bare, "show", gitref.RefName(d.id)+":"+d.id+".md")
+							on := d.onRef()
 							if !strings.Contains(on, "rejected-kind: wontfix") || strings.Contains(on, sha) != merged {
 								t.Errorf("merged %v, sha %s:\n%s", merged, sha, on)
 							}
@@ -352,7 +393,14 @@ func TestWebDecidesBesideAWorktreeThatCannotBeRead(t *testing.T) {
 								t.Errorf("%v", ans["refused"])
 							}
 						}
-						d.untouched()
+						switch {
+						case press == "reject":
+							d.gone()
+						case merged:
+							d.written()
+						default:
+							d.untouched()
+						}
 					})
 				}
 			}
@@ -367,9 +415,9 @@ func onlyOnRemote(t *testing.T, d *decidable, tree string) {
 	gitRun(t, d.ada, "branch", "-D", "feat/"+strings.ToLower(d.h))
 }
 
-// named merges the ticket's branch into the served checkout with a merge
+// mergeNaming merges the ticket's branch into the served checkout with a merge
 // commit that names the ticket.
-func named(t *testing.T, d *decidable) {
+func mergeNaming(t *testing.T, d *decidable) {
 	branch := "feat/" + strings.ToLower(d.h)
 	gitRun(t, d.ada, "merge", "--quiet", "--no-ff", "-m", "merge: "+branch+" into the milestone", branch)
 }
@@ -415,14 +463,14 @@ func TestWebHuntGateOverEveryPlaceOfTheTicket(t *testing.T) {
 			{"named merge, then a hunted fix on the branch", 200, func(t *testing.T, d *decidable, tree string, commit, _ func(string), hunt func(string)) {
 				commit(tree)
 				hunt(tree)
-				named(t, d)
+				mergeNaming(t, d)
 				commit(tree)
 				hunt(tree)
 			}},
 			{"named merge, then an unhunted fix on the branch", 409, func(t *testing.T, d *decidable, tree string, commit, _ func(string), hunt func(string)) {
 				commit(tree)
 				hunt(tree)
-				named(t, d)
+				mergeNaming(t, d)
 				commit(tree)
 			}},
 			{"tree without the ticket file, unhunted", 409, func(_ *testing.T, _ *decidable, tree string, commit, _ func(string), _ func(string)) {
@@ -527,7 +575,9 @@ func TestWebHuntGateOverEveryPlaceOfTheTicket(t *testing.T) {
 				if (d.held() != before) != (c.code == 200) {
 					t.Errorf("written: %v", d.held() != before)
 				}
-				if place != "file" {
+				if place != "file" && c.code == 200 {
+					d.written()
+				} else if place != "file" {
 					d.untouched()
 				}
 			})
@@ -535,8 +585,8 @@ func TestWebHuntGateOverEveryPlaceOfTheTicket(t *testing.T) {
 	}
 }
 
-// A file whose write lost a race holds what the ref does not: a decision goes
-// past it. One with a write still queued that the ref has moved past decides
+// A file whose write lost a race holds what the ref does not: a decision is made
+// on the ref's state, and the refused version stays kept. One with a write still queued that the ref has moved past decides
 // nothing and says so.
 func TestWebDecisionLeavesALostOrQueuedWriteAlone(t *testing.T) {
 	for _, place := range []string{"queued, move", "queued, answer", "queued, reject", "lost race"} {
@@ -576,10 +626,11 @@ func TestWebDecisionLeavesALostOrQueuedWriteAlone(t *testing.T) {
 			}
 			if place == "lost race" {
 				d.b.want(200, "POST", "/"+d.id+"/notes", `{"text":"mine","from":"human"}`)
+				flushRefs()
 				if d.sha() == before {
 					t.Error("the ref was not written")
 				}
-				d.untouched()
+				d.written()
 				return
 			}
 			path, body := "/move", `{"to":"done","from":"signoff"}`
@@ -714,8 +765,8 @@ func TestWebDecisionWithoutAVersionOnATicketThatWentStale(t *testing.T) {
 	}
 }
 
-// A file that went old under an open Reject dialog: the rejection goes onto the
-// ref, on the version shown, and the old file is left alone.
+// A file that went old under an open Reject dialog: the rejection is made on the
+// version shown, and the ticket archived with it.
 func TestWebRejectsATicketWhoseFileIsBehind(t *testing.T) {
 	d := newDecidable(t, "behind", "signoff", "ada", true)
 	v := d.shown()
@@ -723,10 +774,13 @@ func TestWebRejectsATicketWhoseFileIsBehind(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("%d %v", code, ans)
 	}
-	if ref := gitOut(t, d.ada, "show", gitref.RefName(d.id)+":"+d.id+".md"); !strings.Contains(ref, "not wanted") {
+	if ref := d.onRef(); !strings.Contains(ref, "not wanted") {
 		t.Errorf("the ref carries no rejection:\n%s", ref)
 	}
-	d.untouched()
+	d.gone()
+	if files := d.filed(); len(files) != 1 {
+		t.Errorf("filed %v", files)
+	}
 }
 
 // A rejection on a ref records the commits as Accept does: found in the
@@ -745,15 +799,15 @@ func TestWebRejectOnARefRecordsTheCommits(t *testing.T) {
 			before := writes()
 
 			d.b.want(200, "POST", "/"+d.id+"/reject", `{"why":"no","from":"signoff","version":`+quote(d.shown()["version"].(string))+`}`)
-			on := gitOut(t, d.bare, "show", gitref.RefName(d.id)+":"+d.id+".md")
+			on := d.onRef()
 			if !strings.Contains(on, sha) || !strings.Contains(on, "rejected-kind: wontfix") {
 				t.Errorf("want the rejection and %s:\n%s", sha, on)
 			}
 			was, _ := strconv.Atoi(strings.TrimSpace(before))
-			if now, _ := strconv.Atoi(strings.TrimSpace(writes())); now != was+1 {
+			if now, _ := strconv.Atoi(strings.TrimSpace(writes())); place == "ref" && now != was+1 {
 				t.Errorf("ref writes %d -> %d, want one", was, now)
 			}
-			d.untouched()
+			d.gone()
 		})
 	}
 }
@@ -815,6 +869,7 @@ func (d *decidable) theirClaim() {
 }
 
 func (d *decidable) onRef() string {
+	d.arrive()
 	return gitOut(d.t, d.bare, "show", gitref.RefName(d.id)+":"+d.id+".md")
 }
 
@@ -840,13 +895,16 @@ func TestWebClaimsATicketWithoutACurrentFile(t *testing.T) {
 					if on := d.onRef(); strings.Contains(on, "web:ada") != (c.claimedBy != "") {
 						t.Errorf("%s: on the ref:\n%s", c.name, on)
 					}
-					d.untouched()
+					d.written()
 				}
 			}
 		})
 	}
 	for _, place := range []string{"ref", "behind"} {
 		for _, c := range append([]halfFailure{{"claimed meanwhile", 409, "claim", (*decidable).theirClaim}}, halfFailures...) {
+			if waits(place, c.name) {
+				continue
+			}
 			for _, press := range []string{"claim", "release"} {
 				t.Run(place+"/"+press+"/"+c.name, func(t *testing.T) {
 					d := newDecidable(t, place, "in-progress", "grace", false)
@@ -952,7 +1010,7 @@ func TestWebMovesACardWithoutACurrentFile(t *testing.T) {
 					if h := heard(); h != "move "+d.id+" "+c.to+" ada\n" {
 						t.Errorf("hook log %q", h)
 					}
-					d.untouched()
+					d.written()
 				})
 			}
 		}
@@ -1121,6 +1179,9 @@ func TestWebRefusedMoveOfACardSetsNoAssignee(t *testing.T) {
 func TestWebMoveThatCannotBeWrittenWritesNothing(t *testing.T) {
 	for _, place := range []string{"ref", "behind"} {
 		for _, c := range halfFailures {
+			if waits(place, c.name) {
+				continue
+			}
 			for _, bulk := range []bool{false, true} {
 				t.Run(fmt.Sprintf("%s/%s/bulk %v", place, c.name, bulk), func(t *testing.T) {
 					d := newDecidable(t, place, "todo", "ada", false)

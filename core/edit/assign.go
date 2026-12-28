@@ -12,7 +12,7 @@ import (
 // Assign gives a ticket to name, or to nobody, wherever it lies (see Write).
 // was is who the caller was shown; somebody else by now is refused.
 func Assign(s *ticket.Store, y *refsync.Syncer, who *people.List, id, name, was string) error {
-	_, _, err := Write(s, y, id, "", "assigned", "open it again", func(t *ticket.Ticket) error {
+	_, err := Write(s, y, id, "", "assigned", "open it again", func(t *ticket.Ticket) error {
 		if _, err := Writable(s, t); err != nil {
 			return err
 		}

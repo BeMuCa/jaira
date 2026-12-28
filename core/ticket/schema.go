@@ -406,15 +406,12 @@ type Ticket struct {
 	// never interprets it; a value that is not a single scalar reads as "".
 	External string
 
-	// ReadOnly means this board can see the ticket but has no file for it: it
-	// is still travelling on its own git ref and nobody here has pulled it into
-	// work. It is shown like any other ticket and refused by every write, so a
-	// reader never has half a board and a writer never half-applies a change.
-	ReadOnly bool
-	// BehindRef means the file here is older than the ticket's ref, and what
-	// this ticket says is the ref's state, not the file's. Readers show the
-	// newest state; every write still reads the file and is refused until
-	// 'jaira pull' brings it up.
+	// RefOnly means there is no file of the ticket here: it lies on its git ref
+	// alone. It is read and written like any other ticket.
+	RefOnly bool
+	// BehindRef means there is a file here that is older than the ticket's ref.
+	// What this ticket says is the ref's state, not the file's, and a write is
+	// made on it.
 	BehindRef bool
 	// ReviewVerdict is the reviewer's conclusion, distinct from the
 	// implementer's own account in Outcome.

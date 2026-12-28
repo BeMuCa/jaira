@@ -22,20 +22,22 @@ labelof() {
 # a t-address. Quotes and backslashes are escaped all the same.
 js() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 
-# hc with a deadline. hc get waits for the terminal it asks, and one that never
-# answered hung 'tab list' and every caller with it: reap.sh under its lock, so
-# no later round ran, and the cockpit, which gives up after 15 s and then sees
-# no tab at all. JAIRA_HC_TIMEOUT seconds (5) are the budget of this whole call,
+# hc with a deadline, and the only way this script calls hc. hc get waits for
+# the terminal it asks, and one that never answered hung every caller with it:
+# reap.sh under its lock, so no later round ran, and the cockpit, which gives
+# up after 15 s and then sees no tab at all. JAIRA_HC_TIMEOUT seconds (5) are the budget of this whole call,
 # not of each hc in it: 'tab list' asks one terminal after the other, and five
 # mute ones at 3 s each took the cockpit's 15 s again. Once the budget is spent
 # hc is killed, or not started, and the call fails like any refusal. Plain
 # bash, not timeout(1): macOS ships none, and Git Bash may find Windows'
 # timeout.exe first (see reap.sh). hc writes into files, not into the caller's
 # pipes: what a killed hc left running would hold those open, and the caller
-# would wait for it all the same.
-# 10#: $(( )) reads a leading 0 as octal, and 08 is no number there. The +1:
-# SECONDS counts whole seconds, and without it the budget fell up to a second
-# short of secs; one hc still waits no longer than secs, the call at most secs+1.
+# would wait for it all the same. trap -: bash starts a background command with
+# Ctrl-C ignored, and a program hc starts would inherit that.
+# 10#: $(( )) reads a leading 0 as octal, and 08 is no number there.
+# SECONDS counts whole seconds: an hc started late in one still gets that whole
+# second, so the call ends at most at secs+1. Now and then the budget is up to a
+# second short of secs instead.
 secs="${JAIRA_HC_TIMEOUT:-5}"
 case "$secs" in
   ''|*[!0-9]*) secs=0 ;;
@@ -44,26 +46,46 @@ esac
 if [ "$secs" -eq 0 ]; then
   echo "herdr-hc.sh: JAIRA_HC_TIMEOUT must be seconds above 0, not '${JAIRA_HC_TIMEOUT:-}'" >&2; exit 2
 fi
-end=$((SECONDS + secs + 1))
+end=$((SECONDS + secs))
 bounded() {
   local o e p w rc=0 left=$((end - SECONDS))
   [ "$left" -le "$secs" ] || left=$secs
   if [ "$left" -le 0 ]; then
     echo "herdr-hc.sh: hc $1 not asked: the ${secs}s were up" >&2
-    return 1
+    return 124
   fi
   o="$(mktemp)"; e="$(mktemp)"
-  "$hc" "$@" >"$o" 2>"$e" &
+  ( trap - INT QUIT; exec "$hc" "$@" ) >"$o" 2>"$e" &
   p=$!
-  # The watchdog: a TERM, once hc has answered, ends its sleep and it.
-  ( s=""; trap '[ -z "$s" ] || kill "$s" 2>/dev/null; exit 0' TERM
+  # The watchdog: a USR1, once hc has answered, ends its sleep and it. Not a
+  # TERM: server.sh's undo ignores that one, everything it starts inherits so,
+  # and bash cannot trap it again - each hc then took the whole budget.
+  # Before its own KILL it stops listening to that USR1: the script sees hc end
+  # at once, and its USR1 came before the message was written on a full machine.
+  ( s=""; trap '[ -z "$s" ] || kill -KILL "$s" 2>/dev/null; exit 0' USR1
     sleep "$left" >/dev/null 2>&1 & s=$!; wait "$s"
+    trap '' USR1
     kill -KILL "$p" 2>/dev/null && echo "herdr-hc.sh: hc $1 gave no answer before the ${secs}s were up" >&2 ) >/dev/null &
   w=$!
-  wait "$p" || rc=$?
-  kill "$w" 2>/dev/null || true
-  wait "$w" 2>/dev/null || true
+  # bash's own 'Killed' line goes: callers show the last line of stderr.
+  { wait "$p"; } 2>/dev/null || rc=$?
+  kill -USR1 "$w" 2>/dev/null || true
+  { wait "$w"; } 2>/dev/null || true
+  # hc names every refusal. None at all: it could not write one, or crashed.
+  if [ "$rc" != 0 ] && [ "$rc" != 137 ] && [ ! -s "$o" ] && [ ! -s "$e" ]; then
+    echo "herdr-hc.sh: hc $1 failed without a word (exit $rc) and may have worked all the same: is ${TMPDIR:-/tmp} full?" >&2
+  fi
   cat "$o"; cat "$e" >&2; rm -f "$o" "$e"
+  return "$rc"
+}
+# The same for an hc that changes something. Killed at the deadline (137) it may
+# have done its work already, so it is never tried again here, and stderr says so.
+# hc send also waits, longer than this, while a person's unfinished draft stands
+# in the terminal.
+once() {
+  local rc=0
+  bounded "$@" || rc=$?
+  [ "$rc" != 137 ] || echo "herdr-hc.sh: hc $1 may have worked all the same, or a person's unfinished draft holds it up: look before you repeat it" >&2
   return "$rc"
 }
 
@@ -92,7 +114,9 @@ case "$cmd" in
     if [ -n "${JAIRA_HERDR_SPACE:-}" ]; then
       args+=(--label "herdr.space=$JAIRA_HERDR_SPACE")
     elif [ -n "${HC_TERMINAL_ID:-}" ]; then
-      space="$(labelof "$(bounded get "$HC_TERMINAL_ID" --json 2>/dev/null || true)" herdr.space)"
+      # Half the budget at most: a mute terminal here costs the new tab its
+      # space, not the time hc run needs.
+      space="$(labelof "$(secs=$(((secs + 1) / 2)) bounded get "$HC_TERMINAL_ID" --json || true)" herdr.space)"
       [ -z "$space" ] || args+=(--label "herdr.space=$space")
     fi
     # The app's agent list shows a terminal by its hc name and nothing else:
@@ -117,10 +141,13 @@ case "$cmd" in
       if [ -n "$name" ] && [ "$n" != none ]; then
         try+=(--name "${name:0:$((32 - ${#n}))}$n")
       fi
-      if out="$("$hc" "${try[@]}" 2>"$err")"; then break; fi
-      # Only a taken name is worth another try; any other refusal is the error.
-      if [ -z "$name" ] || [ "$n" = none ] || ! grep -q '"name_taken"' "$err"; then
-        cat "$err" >&2
+      rc=0; out="$(once "${try[@]}" 2>"$err")" || rc=$?
+      [ "$rc" != 0 ] || break
+      # Only a taken name is worth another try; any other refusal is the error,
+      # and so is an hc run cut off: its tab may be open.
+      if [ "$rc" = 137 ] || [ -z "$name" ] || [ "$n" = none ] || ! grep -q '"name_taken"' "$err"; then
+        if [ -s "$err" ]; then cat "$err" >&2
+        else echo "herdr-hc.sh: hc run failed (exit $rc), its word could not be written: is ${TMPDIR:-/tmp} full? Its tab may be open" >&2; fi
         exit 1
       fi
     done
@@ -159,20 +186,30 @@ case "$cmd" in
     fi
     ;;
   "tab get")
-    j="$("$hc" get "$1" --json)"
+    j="$(bounded get "$1" --json)"
     printf '{"result":{"tab":{"tab_id":"%s","label":"%s"}}}\n' \
       "$(js "$1")" "$(js "$(labelof "$j" jaira.tab)")"
     ;;
   "tab close")
-    "$hc" kill "$1" >/dev/null 2>&1 || true
-    for _ in 1 2 3 4 5; do
-      "$hc" rm "$1" >/dev/null 2>&1 && exit 0
+    # Tried again while the program is still ending. not_found ends it: the tab
+    # is gone, and worker.go reads that word so. Of any other refusal the last is
+    # shown, not that the time was up after it (124). In a $( ), not in a file an EXIT trap
+    # removes: bounded's watchdog, ended early, ran that trap too.
+    said=""
+    bounded kill "$1" >/dev/null 2>&1 || true
+    for n in 1 2 3 4 5 6; do
+      rc=0; now="$(bounded rm "$1" 2>&1 >/dev/null)" || rc=$?
+      [ "$rc" != 0 ] || exit 0
+      if [ "$rc" != 124 ] || [ -z "$said" ]; then said="$now"; fi
+      case "$now" in *'"not_found"'*) break ;; esac
+      if [ "$n" = 6 ] || [ $((end - SECONDS)) -le 1 ]; then break; fi
       sleep 1
     done
-    "$hc" rm "$1" >/dev/null
+    printf '%s\n' "$said" >&2
+    exit 1
     ;;
   "pane get")
-    j="$("$hc" get "$1" --json)"
+    j="$(bounded get "$1" --json)"
     app="$(jaira json get status.app --default - <<<"$j")"
     [ "$app" = claude-code ] && app=claude
     # status_ms: since when it is in that state, which only hc knows.
@@ -192,13 +229,13 @@ case "$cmd" in
   "pane run"|"pane send-text")
     # hc send pastes and presses Enter in one step, and refuses to type into a
     # program blocked at a dialog.
-    "$hc" send "$1" "$2" >/dev/null
+    once send "$1" "$2" >/dev/null
     ;;
   "pane send-keys")
     p="$1"; shift
     # The Enter spawn.sh presses after send-text: hc send pressed it already,
     # and a second one is not what spawn.sh meant.
-    [ "$*" = enter ] || "$hc" keys "$p" "$@" >/dev/null
+    [ "$*" = enter ] || once keys "$p" "$@" >/dev/null
     ;;
   *)
     echo "herdr-hc.sh: '$cmd' is not one of the herdr calls it carries out" >&2

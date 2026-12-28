@@ -58,7 +58,7 @@ func TestAWriteWithAnUnknownBaseNeverRecreatesOrOverwritesTheRef(t *testing.T) {
 				_, err := ada.store.Mutate(id, setting("external", "ADA"))
 				restore()
 				if err != nil {
-					if ref == "there" {
+					if ref == "there" || c.fail == "show" {
 						return // refused outright: nothing was sent
 					}
 					t.Fatal(err)

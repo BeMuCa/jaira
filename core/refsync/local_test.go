@@ -89,7 +89,7 @@ func TestAMoveMadeOfflineShowsInEveryTreeAtOnce(t *testing.T) {
 		if onBoard(t, main, created) == nil {
 			t.Errorf("file %v: a ticket created offline does not show", file)
 		}
-		if _, err := wt.store.Delete(id, nil); err != nil {
+		if _, err := wt.store.Delete(id); err != nil {
 			t.Fatal(err)
 		}
 		if !file && onBoard(t, main, id) != nil {
@@ -285,7 +285,7 @@ func TestALocalRefWithoutAnOutboxEntryThatLosesIsKept(t *testing.T) {
 
 // A second tree took over the unsent state before it lost. Its file has the later
 // stamp, and no outbox entry says anything about it.
-func TestAStateThatLostIsRefusedInEveryTreeThatHasIt(t *testing.T) {
+func TestAStateThatLostIsNoBaseInAnyTreeThatHasIt(t *testing.T) {
 	main, wt, id, remote := twoTrees(t)
 	setGoal(t, wt, id, "bob's")
 	if _, err := main.syncer.Pull(id, false); err != nil {
@@ -295,14 +295,12 @@ func TestAStateThatLostIsRefusedInEveryTreeThatHasIt(t *testing.T) {
 	if got, err := wt.syncer.Flush(); err != nil || len(got) != 1 || got[0].Outcome != outbox.Held {
 		t.Fatalf("want it held, got %+v, %v", got, err)
 	}
-	if _, err := main.store.Mutate(id, func(*ticket.Ticket) error { return nil }); !errors.Is(err, ticket.ErrStale) {
-		t.Fatalf("want the write refused, got %v", err)
-	}
-	p, err := main.syncer.Pull(id, false)
-	if err != nil || p.Kept == "" {
-		t.Fatalf("want ada's version taken and bob's kept: %+v, %v", p, err)
-	}
+	told := ""
+	main.syncer.Kept = func(_, path string) { told = path }
 	setGoal(t, main, id, "after")
+	if b, err := os.ReadFile(told); err != nil || !strings.Contains(string(b), "bob's") {
+		t.Errorf("bob's version is not kept: %v", err)
+	}
 	flushSent(t, main)
 	hasAdas(t, remote, id)
 }
@@ -400,7 +398,7 @@ func TestALocalRefWhoseTicketIsGoneFromTheRemote(t *testing.T) {
 func TestADeletionThatWaitsIsNotWrittenOver(t *testing.T) {
 	main, wt, id, remote := twoTrees(t)
 	online := goOffline(t, wt, remote)
-	if _, err := wt.store.Delete(id, nil); err != nil {
+	if _, err := wt.store.Delete(id); err != nil {
 		t.Fatal(err)
 	}
 	_, err := main.store.Mutate(id, func(tk *ticket.Ticket) error { return tk.Doc().SetScalar(ticket.FieldGoal, "over it") })
@@ -567,7 +565,7 @@ func TestAFiledTicketIsToldWhatItLacks(t *testing.T) {
 				if err := wt.syncer.RecordFiled(id, b); err != nil {
 					t.Fatal(err)
 				}
-			} else if _, err := wt.store.Logbook(id, "bob-20261226", nil); err != nil {
+			} else if _, err := wt.store.Logbook(id, "bob-20261226"); err != nil {
 				t.Fatal(err)
 			}
 			if marked {
@@ -670,7 +668,7 @@ func TestAFiledTicketIsToldByAPullOrARelease(t *testing.T) {
 func TestAFiledTicketNobodyElseWroteIsSentSilently(t *testing.T) {
 	main, wt, id, remote := twoTrees(t)
 	setLane(t, wt, id, "done")
-	if _, err := wt.store.Logbook(id, "bob-20261226", nil); err != nil {
+	if _, err := wt.store.Logbook(id, "bob-20261226"); err != nil {
 		t.Fatal(err)
 	}
 	flushSent(t, main)
@@ -856,7 +854,7 @@ func TestEveryWriteOfARefusedChainIsRefused(t *testing.T) {
 			}
 		},
 		"delete": func(t *testing.T, s side, id string) {
-			if _, err := s.store.Delete(id, nil); err != nil {
+			if _, err := s.store.Delete(id); err != nil {
 				t.Fatal(err)
 			}
 		},
@@ -919,7 +917,7 @@ func TestEverySendThatMetARefusedEntrySaysSo(t *testing.T) {
 			}
 			online := goOffline(t, wt, remote)
 			if c.del {
-				if _, err := wt.store.Delete(id, nil); err != nil {
+				if _, err := wt.store.Delete(id); err != nil {
 					t.Fatal(err)
 				}
 			} else {
@@ -986,7 +984,7 @@ func TestADeleteReplacedByAWriteOfOnesOwnIsNotLost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := wt.store.Delete(id, nil); err != nil {
+	if _, err := wt.store.Delete(id); err != nil {
 		t.Fatal(err)
 	}
 	e, _ := wt.syncer.Pending(id)

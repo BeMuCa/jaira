@@ -71,9 +71,6 @@ type Ticket struct {
 	Board string `json:"board,omitzero"`
 	// Question says the ticket waits for an answer.
 	Question bool `json:"question,omitzero"`
-	// BehindRef says the ticket file in this checkout is older than the
-	// ticket's ref, and what the page shows is the ref.
-	BehindRef bool `json:"behind_ref,omitzero"`
 }
 
 // Rejection is why nobody will do a ticket, as 'jaira reject' wrote it.
@@ -210,6 +207,17 @@ type Source interface {
 	Waiting() (Waiting, error)
 	// Summary is where the project stands for somebody who was away.
 	Summary() (Summary, error)
+	// Messages is the notifications and the chat, with the conversation with one
+	// ChatPerson where with names them.
+	Messages(with string) (Messages, error)
+	// Unread is how many notices are not read.
+	Unread() (int, error)
+	// SendMessage is 'jaira msg': an error means nothing was sent.
+	SendMessage(Outgoing) (SentMessage, error)
+	// MarkNotices marks the notices with these keys read, or done, which takes
+	// them off the list. A key nothing waits under is passed over.
+	MarkNotices(keys []string, done bool) error
+	Milestone(id string) (Milestone, error)
 	CreateEpic(name, title, description string) error
 	SetEpic(name string, edit EpicEdit) error
 	// Assign puts a ticket into epic; with from set it takes it out of that
@@ -395,6 +403,13 @@ func (s *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /api/changes", s.signed(s.handleChange))
 	mux.HandleFunc("POST /api/summary", s.signed(s.handleSummary))
 	mux.HandleFunc("POST /api/workers", s.signed(s.handleWorkers))
+	mux.HandleFunc("GET /api/messages", s.handleMessages)
+	mux.HandleFunc("POST /api/messages", s.signed(s.handleMessages))
+	mux.HandleFunc("GET /api/messages/unread", s.handleUnread)
+	mux.HandleFunc("POST /api/messages/send", messageWrite(s.sendMessage))
+	mux.HandleFunc("POST /api/messages/read", messageWrite(s.markRead))
+	mux.HandleFunc("POST /api/messages/done", messageWrite(s.markDone))
+	mux.HandleFunc("GET /api/milestones/{id}", s.handleMilestone)
 	return mux
 }
 
@@ -416,8 +431,8 @@ func pageHandler() http.Handler {
 	}
 	files := http.FileServerFS(dist)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// One build serves both pages; it picks by the path.
-		if r.URL.Path == "/waiting" {
+		// One build serves every page; it picks by the path.
+		if r.URL.Path == "/waiting" || r.URL.Path == "/messages" {
 			http.ServeFileFS(w, r, dist, "index.html")
 			return
 		}

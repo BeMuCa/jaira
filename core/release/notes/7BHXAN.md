@@ -1,6 +1,6 @@
-- In the web board, drag, move (also several cards at once) and claim a ticket that is only on its ref or older than it; no 'jaira pull' is needed, and the move is written on the ref at once.
+- In the web board, drag, move (also several cards at once) and claim a ticket that is only on its ref or older than it; no 'jaira pull' is needed; a ticket without a file is written on the ref at once, and an older file is brought up to the ref and sent.
 - A move in the web board that takes up such a card claims it for you when nobody has it; a move out of a lane a person or a question holds, or an answer, keeps the assignee.
 - ! If a script calls POST tickets/move, send version as a map {ticket id: version} with an entry for every ticket that is only on its ref or older than it, or that ticket is refused with 409.
-- The web board's card badges 'Read-only' and 'Pull' now read 'On ref' and 'Old file'.
+- The web board's card badge 'Read-only' now reads 'On ref', and 'Pull' is gone.
 - 'jaira release' and 'jaira reject' now refuse a ticket ref that carries another ticket or none, as 'jaira pull' does.
 - When the web board says a refused card changed since the page read it, press 'Move it' first: 'Move anyway' comes back once the current refusals are listed.

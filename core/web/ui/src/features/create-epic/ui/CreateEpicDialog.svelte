@@ -17,10 +17,10 @@
   let error = $state('');
   let busy = $state(false);
 
-  const derived = $derived(shortName(name));
-  const asks = $derived(!derived && name.trim() !== '');
+  const fromName = $derived(shortName(name));
+  const asks = $derived(!fromName && name.trim() !== '');
   // A typed name is repaired the same way; one that cannot be goes as typed, and the server says why not.
-  const short = $derived(derived || shortName(typed) || typed.trim());
+  const short = $derived(fromName || shortName(typed) || typed.trim());
   const ready = $derived(name.trim() !== '' && goal.trim() !== '' && short !== '');
 
   async function submit() {

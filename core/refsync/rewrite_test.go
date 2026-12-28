@@ -13,9 +13,9 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-// Rewrite takes a ticket with no current file here, leaves an old file byte for
-// byte as it is, and writes what a write of a file writes.
-func TestRewriteTakesARefOnlyAndABehindTicket(t *testing.T) {
+// Rewrite takes a ticket with no file here and writes what a write of a file
+// writes. One with a file, also an older one, goes through the store.
+func TestRewriteTakesARefOnlyTicket(t *testing.T) {
 	note := func(t *ticket.Ticket) error {
 		t.Doc().SetBody(t.Doc().Body() + "\nsee /home/someone/x\n")
 		if err := t.Doc().SetScalar(ticket.FieldHandoverMessage, "old"); err != nil {
@@ -58,8 +58,8 @@ func TestRewriteTakesARefOnlyAndABehindTicket(t *testing.T) {
 				t.Errorf("the file was written:\n%s", now)
 			}
 			switch place {
-			case "current", "queued":
-				want := refsync.ErrFileCurrent
+			case "behind", "current", "queued":
+				want := refsync.ErrHasFile
 				if place == "queued" {
 					want = refsync.ErrUnsent
 				}
@@ -71,8 +71,8 @@ func TestRewriteTakesARefOnlyAndABehindTicket(t *testing.T) {
 			if err != nil || after == before {
 				t.Fatalf("%v, ref moved %v", err, after != before)
 			}
-			if got.ReadOnly != (place == "ref") || got.BehindRef != (place == "behind") || (got.Path == "") != (place == "ref") {
-				t.Errorf("says it lies: read only %v, behind %v, path %q", got.ReadOnly, got.BehindRef, got.Path)
+			if !got.RefOnly || got.BehindRef || got.Path != "" {
+				t.Errorf("says it lies: ref only %v, behind %v, path %q", got.RefOnly, got.BehindRef, got.Path)
 			}
 			checkAmended(t, got)
 		})

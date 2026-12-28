@@ -3,8 +3,10 @@
 export interface KeyLike {
   key: string;
   defaultPrevented: boolean;
-  target: { closest?(sel: string): unknown } | null;
+  target: object | null; // the browser says EventTarget
 }
+
+const within = (e: KeyLike, sel: string) => !!(e.target as { closest?(sel: string): unknown } | null)?.closest?.(sel);
 
 const EDITABLE = 'input, textarea, select, dialog, [role="dialog"], [contenteditable]';
 
@@ -12,14 +14,14 @@ const EDITABLE = 'input, textarea, select, dialog, [role="dialog"], [contentedit
 // box disabled while it writes drops the focus to the page.
 const modal = () => !!globalThis.document?.querySelector('dialog:modal');
 // The key belongs to a field or a dialog, not to the page.
-const owned = (e: KeyLike) => !!e.target?.closest?.(EDITABLE) || modal();
+const owned = (e: KeyLike) => within(e, EDITABLE) || modal();
 
 export const closesPanel = (e: KeyLike) => e.key === 'Escape' && !e.defaultPrevented && !owned(e);
 
 // A repeating Enter would press a button or submit a field of a dialog the
 // person has not read: the press that opened it is still down.
 export const heldPress = (e: KeyLike & { repeat?: boolean }) =>
-  e.key === 'Enter' && !!e.repeat && !!e.target?.closest?.('dialog :is(button, input)');
+  e.key === 'Enter' && !!e.repeat && within(e, 'dialog :is(button, input)');
 
 // The board's own keys, the terminal board's: z widens the empty lanes, c
 // turns the band round a worked card off, b goes to the next board, m moves a
@@ -96,7 +98,7 @@ const named = <S extends Scope>(scope: S, key: string) =>
 export const boardKey = (e: BoardKeyLike) => {
   if (keyTaken(e)) return null;
   const name = named('board', e.key);
-  return name !== 'move' && e.target?.closest?.('[data-ticket-panel]') ? null : name;
+  return name !== 'move' && within(e, '[data-ticket-panel]') ? null : name;
 };
 
 // The keys that work on every page, the terminal board's. Never while typing,
@@ -107,13 +109,13 @@ export const globalKey = (e: BoardKeyLike) => (keyTaken(e) ? null : named('globa
 // field (the filter box), but never over a dialog.
 export const searchKey = (e: BoardKeyLike) =>
   (e.ctrlKey || e.metaKey) && !e.altKey && !(e as { shiftKey?: boolean }).shiftKey && !e.defaultPrevented &&
-  e.key.toLowerCase() === 'k' && !e.target?.closest?.('dialog, [role="dialog"]') && !modal();
+  e.key.toLowerCase() === 'k' && !within(e, 'dialog, [role="dialog"]') && !modal();
 
 // Enter on a focused button or link presses it, and an arrow in a list scrolls
 // it: a page's own key for either must leave the key to the control.
 export const controlOwns = (e: KeyLike) =>
-  (e.key === 'Enter' && !!e.target?.closest?.('button, a[href], summary, [role="button"]')) ||
-  (e.key.startsWith('Arrow') && !!e.target?.closest?.('ul, ol, select, [data-scroll]'));
+  (e.key === 'Enter' && within(e, 'button, a[href], summary, [role="button"]')) ||
+  (e.key.startsWith('Arrow') && within(e, 'ul, ol, select, [data-scroll]'));
 
 // The panel's own keys. Typing in a field or holding a modifier is never one of
 // them.

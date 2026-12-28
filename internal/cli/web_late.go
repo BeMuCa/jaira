@@ -20,6 +20,16 @@ import (
 type lateRecorder struct {
 	*refsync.Syncer
 	wrote []lateWrite
+	aside []lateWrite // see setAside
+}
+
+// begin forgets the outcomes of the request before.
+func (r *lateRecorder) begin() { r.wrote, r.aside = nil, nil }
+
+// setAside is refsync.Syncer's Kept: a write brought an old file up to the ref,
+// or a delete took it, and what only that file held is in path.
+func (r *lateRecorder) setAside(id, path string) {
+	r.aside = append(r.aside, lateWrite{id, fmt.Sprintf("%s: its file here held changes the ticket on the remote never had; a copy is in %s.", ticket.Handle(id), path)})
 }
 
 // lateWrite is one outcome, the last per ID; lost is empty when it was queued.
@@ -42,29 +52,40 @@ func (r *lateRecorder) RecordMilestone(key, file string, content []byte) error {
 // sends it later.
 const msAdvice = ". Fix that and wait for the next fetch: if the change is gone then, make it again."
 
-// CheckFresh also refuses a ticket in two files whose newer file is not the one
+// Base also refuses a ticket in two files whose newer file is not the one
 // a write goes to: the page shows the newer one, so the write would land where
 // it is not seen and turn the older file into the ticket.
-func (r *lateRecorder) CheckFresh(t *ticket.Ticket) error {
-	if err := r.Syncer.CheckFresh(t); err != nil {
-		return err
+func (r *lateRecorder) Base(id string, file *ticket.Ticket) (*ticket.Ticket, error) {
+	base, err := r.Syncer.Base(id, file)
+	if err != nil || file == nil || base != nil {
+		return base, err
 	}
 	all, err := r.Syncer.Store.List()
 	if _, err := partial(err); err != nil {
-		return err
+		return nil, err
 	}
 	for _, x := range oncePerTicket(all) {
-		if x.ID == t.ID && !x.ReadOnly && !x.BehindRef && x.Path != t.Path && x.UpdatedAt.After(t.UpdatedAt) {
-			return fmt.Errorf("%s is in two files, %s and the newer %s: remove the older one by hand, then change it again: %w",
-				ticket.Handle(t.ID), filepath.Base(t.Path), filepath.Base(x.Path), web.ErrConflict)
+		if x.ID == id && !x.RefOnly && !x.BehindRef && x.Path != file.Path && x.UpdatedAt.After(file.UpdatedAt) {
+			return nil, fmt.Errorf("%s is in two files, %s and the newer %s: remove the older one by hand, then change it again: %w",
+				ticket.Handle(id), filepath.Base(file.Path), filepath.Base(x.Path), web.ErrConflict)
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 func (r *lateRecorder) Record(id string, content []byte) error {
 	return r.keep(id, r.Syncer.Record(id, content),
 		"%[1]s is saved here but could not be queued for the remote: %[2]v. Fix that, then change the ticket once more: that queues all of it. It is then sent or held, and it can be held although nobody else wrote. If it is held then, 'jaira resolve %[1]s' shows both sides and 'jaira resolve %[1]s --take-ours' keeps this one and sends it.")
+}
+
+// RecordRef keeps what a write on the local ref could not queue, as Record does;
+// one that was not made at all is an error.
+func (r *lateRecorder) RecordRef(id string, content []byte) error {
+	err := r.Syncer.RecordRef(id, content)
+	if err != nil && !errors.Is(err, ticket.ErrNotRecorded) {
+		return err
+	}
+	return r.keep(id, err, "%[1]s is saved here but could not be queued for the remote: %[2]v. It is sent with the next write that goes out.")
 }
 
 func (r *lateRecorder) RecordFiled(id string, content []byte) error {
@@ -108,7 +129,7 @@ func (r *lateRecorder) warn(id, text string) {
 func (r *lateRecorder) recorded() web.Recorded {
 	var rec web.Recorded
 	var lost []string
-	for _, w := range r.wrote {
+	for _, w := range slices.Concat(r.wrote, r.aside) {
 		if w.lost == "" {
 			rec.Queued = append(rec.Queued, w.id)
 			continue
@@ -116,7 +137,7 @@ func (r *lateRecorder) recorded() web.Recorded {
 		if rec.Unqueued == nil {
 			rec.Unqueued = map[string]string{}
 		}
-		rec.Unqueued[w.id] = w.lost
+		rec.Unqueued[w.id] = strings.TrimSpace(rec.Unqueued[w.id] + " " + w.lost)
 		lost = append(lost, w.lost)
 	}
 	rec.NotQueued = strings.Join(lost, " ")

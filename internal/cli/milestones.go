@@ -509,8 +509,7 @@ func newMilestoneAssignCmd() *cobra.Command {
 command: the same write as 'jaira set <id> assignee=<person>', once per ticket.
 
 A done ticket is left alone, and one already assigned to that person is not
-written again. A ticket on its ref and not on this disk stops the command before
-anything is written: pull it first.
+written again. A ticket needs no file here.
 
 The person's next 'jaira fetch' brings all of these assignments at once, so
 'jaira inbox' shows them as one row for the milestone.`,
@@ -547,6 +546,9 @@ The person's next 'jaira fetch' brings all of these assignments at once, so
 				if err != nil {
 					return err
 				}
+				if t.Rejected.Kind != "" {
+					continue // off the board
+				}
 				lanes, ok := boards[t.Board]
 				if !ok {
 					if lanes, err = boardLanes(s, t.Board); err != nil {
@@ -556,10 +558,6 @@ The person's next 'jaira fetch' brings all of these assignments at once, so
 				}
 				if term := lanes.Terminal(); term != nil && t.Status == term.ID {
 					continue
-				}
-				if t.ReadOnly {
-					return fail(ExitValidation, "on_ref_only",
-						"%s is on its ref and not on your disk; pull it first, nothing was assigned", ticket.Handle(t.ID))
 				}
 				if peopleList().Same(t.Assignee, who) {
 					continue

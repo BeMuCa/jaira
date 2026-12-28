@@ -1,0 +1,190 @@
+package inbox
+
+import (
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/gitrepo"
+	"github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/milestone"
+	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/question"
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// Looked is the notifications as a person sees them, in Comms and on the page of
+// 'jaira web' alike.
+type Looked struct {
+	// Entries are section by section (see Section), each newest first.
+	Entries []Entry
+	// Read are the keys of the entries looked at before.
+	Read map[string]bool
+	// Gone are the read marks to drop with ForgetRead.
+	Gone map[string]time.Time
+}
+
+// Look reads the notifications of the clone s is in: the recorded entries and the
+// ones the board state and the questions of the chats imply. asked is what
+// question.Reader found, the other arguments are DeriveBoard's.
+func Look(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Milestone, mine func(string) bool, hasPR func(id string) bool, now time.Time, asked []question.Question) (Looked, error) {
+	st, err := Load(s.RepoStateDir())
+	if err != nil {
+		return Looked{}, err
+	}
+	derived := WithChat(DeriveBoard(s, tickets, ms, mine, hasPR, now), asked, tickets)
+	out := Looked{Entries: Visible(*st, derived), Read: map[string]bool{}, Gone: ReadGone(s, st.Read, derived, tickets, ms)}
+	sort.SliceStable(out.Entries, func(i, j int) bool {
+		a, _ := Section(out.Entries[i].Kind)
+		b, _ := Section(out.Entries[j].Kind)
+		return a < b
+	})
+	for k := range st.Read {
+		out.Read[k] = true
+	}
+	return out, nil
+}
+
+// Slugs is the chat partner each inbox slug belongs to, for every name on the
+// people list: a person has one inbox per name and is one partner.
+type Slugs map[string]string
+
+// Partner is who slug belongs to: the slug itself unless it is made from another
+// name of a listed person.
+func (s Slugs) Partner(slug string) string {
+	if p, ok := s[slug]; ok {
+		return p
+	}
+	return slug
+}
+
+// Wrote says whether e is a message from this partner, under any of their names.
+// An entry about a ref that cannot be read names the slug itself.
+func (s Slugs) Wrote(e Entry, partner string) bool {
+	return e.Kind == Message && (s.Partner(e.From) == partner || s.Partner(Slug(e.From)) == partner)
+}
+
+// Circle is who a person can chat with.
+type Circle struct {
+	// Partners are inbox slugs: everybody there are messages with, then everybody
+	// else active here (identity.Active), each group by name. A person is there
+	// once, whichever of their names on the people list the messages are under, and
+	// the reader is not.
+	Partners []string
+	// Names is what a partner is called, and Talks the messages with them.
+	Names map[string]string
+	Talks map[string][]ChatLine
+	Slugs Slugs
+}
+
+// Name is what a partner is shown as: the name the people list has now, else the
+// one on their tickets and commits, else the slug without the hash Slug adds.
+func (c Circle) Name(l *people.List, partner string) string {
+	if p := BySlug(l, partner); p != nil {
+		return p.Name
+	}
+	if name := c.Names[partner]; name != "" {
+		return name
+	}
+	return Unslug(partner)
+}
+
+// Circle reads who the reader, known by the names me, can chat with. Nothing but
+// the people list joins two names: the other side reads its inboxes by it, and an
+// answer to a name it does not have would be lost. open is the partner whose chat
+// is open, who stays in the list whatever became of them, called as names has it.
+func (b *Box) Circle(l *people.List, me []string, tickets []*ticket.Ticket, authors []gitrepo.Author, open string, names map[string]string) (Circle, error) {
+	chats, err := b.Chats(l)
+	if err != nil {
+		return Circle{}, err
+	}
+	c := Circle{Names: map[string]string{}, Talks: chats, Slugs: Slugs{}}
+	for _, p := range l.Sorted() {
+		for _, n := range l.Names(p.Name) {
+			slug, partner := Slug(n), Slug(l.Canonical(n))
+			if was, ok := c.Slugs[slug]; ok && was != partner {
+				partner = slug // a name of two people with one slug is neither's
+			}
+			c.Slugs[slug] = partner
+		}
+		c.Names[Slug(p.Name)] = p.Name
+	}
+	seen := map[string]bool{"": true}
+	for _, a := range me {
+		seen[Slug(a)] = true
+	}
+	add := func(partner string) {
+		if !seen[partner] {
+			seen[partner] = true
+			c.Partners = append(c.Partners, partner)
+		}
+	}
+	for partner := range chats {
+		add(partner)
+	}
+	// A name the people list does not know under an email of the reader is the
+	// reader, on another computer; a listed one is who the list says, whichever
+	// email a shared computer commits with.
+	isMe := identity.MatcherOf(me)
+	var others []gitrepo.Author
+	for _, a := range authors {
+		if !isMe(a.Email) || l.Find(a.Name) != nil {
+			others = append(others, a)
+		}
+	}
+	for _, name := range identity.Active(tickets, others, l) {
+		partner := Slug(name)
+		c.Names[partner] = name
+		add(partner)
+	}
+	open = c.Slugs.Partner(open)
+	if name, ok := names[open]; ok && c.Names[open] == "" {
+		c.Names[open] = name
+	}
+	add(open)
+	sort.Slice(c.Partners, func(i, j int) bool {
+		a, b := c.Partners[i], c.Partners[j]
+		if talkedA, talkedB := len(chats[a]) > 0, len(chats[b]) > 0; talkedA != talkedB {
+			return talkedA
+		}
+		if nameA, nameB := strings.ToLower(c.Name(l, a)), strings.ToLower(c.Name(l, b)); nameA != nameB {
+			return nameA < nameB
+		}
+		return a < b
+	})
+	return c, nil
+}
+
+// Ref is a ticket, a milestone or a person a message points at with @: one of the
+// three ids is set, a person's being their inbox slug. Name is how the message writes it.
+type Ref struct {
+	Name      string `json:"name"`
+	Ticket    string `json:"ticket,omitempty"`
+	Milestone string `json:"milestone,omitempty"`
+	Person    string `json:"person,omitempty"`
+	// Label is what the board calls it, cleaned.
+	Label string `json:"label"`
+}
+
+// Refs are the tickets and milestones a message names with @: a ticket by its
+// handle, a milestone by its name or ID. A name that is neither points at nothing.
+// The text is someone else's, so only what exists on this board comes back.
+func Refs(text string, tickets []*ticket.Ticket, ms []*milestone.Milestone) []Ref {
+	var out []Ref
+names:
+	for _, name := range Mentions(text) {
+		for _, t := range tickets {
+			if h := ticket.Handle(t.ID); strings.EqualFold(h, name) {
+				out = append(out, Ref{Name: name, Ticket: t.ID, Label: h + "  " + Clean(t.Title)})
+				continue names
+			}
+		}
+		for _, m := range ms {
+			if m.Name == name || strings.EqualFold(m.ID, name) {
+				out = append(out, Ref{Name: name, Milestone: m.ID, Label: "milestone " + Clean(m.Name)})
+				break
+			}
+		}
+	}
+	return out
+}

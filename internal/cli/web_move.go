@@ -172,12 +172,15 @@ func (w *webSource) inOwnTree(env gate.Env, at *pageAt) gate.Env {
 // unseen refuses a decision on a file whose queued write the ref has moved
 // past: the page shows the file, and the person has not seen what the ref says.
 func (w *webSource) unseen(t *ticket.Ticket) error {
-	if t.ReadOnly || !w.y.Overtaken(t) {
+	if offRef(t) || !w.y.Overtaken(t) {
 		return nil
 	}
 	return fmt.Errorf("%s: a write here has not been sent and the ticket changed on the remote since; nothing was written — it is being sent now; read the ticket and press again: %w",
 		ticket.Handle(t.ID), web.ErrConflict)
 }
+
+// offRef says the page shows t as its ref has it: no file here, or an older one.
+func offRef(t *ticket.Ticket) bool { return t.RefOnly || t.BehindRef }
 
 // unread refuses a decision that names no version for a ticket with no current
 // file here: the page names one for what it shows from a ref, so it showed an
@@ -192,7 +195,7 @@ func unread(t *ticket.Ticket) error {
 // gone.
 func (w *webSource) moveOne(id string, in web.MoveInput, fetched fetchOutcome, landed *[]*ticket.Ticket) (res web.MoveResult, err error) {
 	res.ID = id
-	w.late.wrote = nil
+	w.late.begin()
 	defer func() { res.Recorded = w.late.recorded() }()
 	if w.beforeMove != nil {
 		w.beforeMove()
@@ -229,13 +232,11 @@ func (w *webSource) moveOne(id string, in web.MoveInput, fetched fetchOutcome, l
 	if err != nil {
 		return res, webErr(err)
 	}
-	// A ticket with no file here, or an old one, is judged as the page shows it
-	// and written on its ref.
 	if err := w.unseen(t); err != nil {
 		return res, webErr(err)
 	}
-	t = w.s.Newest(t)
-	onRef := t.ReadOnly || t.BehindRef
+	// Judged as the page shows it, and written where edit.Write writes it.
+	onRef := offRef(t)
 	res.ID = t.ID
 	// Before anything is judged by the lane the ticket is in now; move.Move
 	// asks again inside the write.
@@ -262,7 +263,7 @@ func (w *webSource) moveOne(id string, in web.MoveInput, fetched fetchOutcome, l
 		return res, fmt.Errorf("%s can only be written on its ref here, and the remote could not be reached for a card before it, so it was not asked again\n  nothing was written; try again when the remote is reachable", ticket.Handle(t.ID))
 	}
 	if onRef && fetched.noAnswer {
-		return res, fmt.Errorf("%s: the branches got %s, and the ticket is only on its ref here, so nothing was written — press again: %w",
+		return res, fmt.Errorf("%s: the branches got %s, and the ticket is written on its ref here, so nothing was written — press again: %w",
 			ticket.Handle(t.ID), fetched.problem, web.ErrConflict)
 	}
 	res.FetchError = fetched.problem
@@ -324,7 +325,7 @@ func (w *webSource) moveOne(id string, in web.MoveInput, fetched fetchOutcome, l
 		Stage:  stage,
 		Folder: coreidentity.LogbookFolder(w.s.Actor, time.Now()),
 		Prepare: func(tk *ticket.Ticket) error {
-			_, err := w.s.StampCommits(tk, env.DeriveCommits)
+			_, err := w.s.StampCommits(tk, env.DeriveCommits, ticket.StillIn(tk.Status))
 			return err
 		},
 	}
@@ -350,8 +351,7 @@ func (w *webSource) moveOne(id string, in web.MoveInput, fetched fetchOutcome, l
 	// was staged.
 	if onRef || len(in.Confirm) > 0 {
 		req.Write = func(id string, change func(*ticket.Ticket) error) (*ticket.Ticket, error) {
-			tk, _, err := edit.Write(w.s, w.y, id, "", "moved", "press again", change)
-			return tk, err
+			return edit.Write(w.s, w.y, id, "", "moved", "press again", change)
 		}
 	}
 	at := pageAt{onRef: onRef}

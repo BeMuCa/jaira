@@ -15,7 +15,7 @@ import (
 
 // signedPaths take a POST through the proxy: each answers only to a signature
 // or a one-time code, never to whoever merely reached the page.
-var signedPaths = map[string]bool{"/api/phone": true, "/api/phone/code": true, "/api/decisions": true, "/api/asks": true, "/api/asks/answers": true, "/api/changes": true, "/api/summary": true, "/api/workers": true}
+var signedPaths = map[string]bool{"/api/phone": true, "/api/phone/code": true, "/api/decisions": true, "/api/asks": true, "/api/asks/answers": true, "/api/changes": true, "/api/summary": true, "/api/workers": true, "/api/messages": true}
 
 var errPhoneOnly = errors.New("only a page opened through --allow-host over HTTPS signs what it writes")
 
@@ -178,24 +178,19 @@ type newTicket struct {
 }
 
 // handleChange is what a phone writes itself, with no cockpit: the assignee of
-// a ticket, and a new ticket. Nothing else.
+// a ticket, a new ticket, and what the page Messages sends. Nothing else.
 func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
 	var signed phone.Signed
 	if !readBody(w, r, &signed) {
 		return
 	}
 	var notQueued string
+	ticketWrite := true // a message sends itself, and what is read stays here
 	made, err := s.Phones.Carry(signed, func(c phone.Change) (func() (any, error), error) {
-		// A field this version would drop was signed too, so it is refused.
-		read := func(v any) bool {
-			dec := json.NewDecoder(bytes.NewReader(c.Body))
-			dec.DisallowUnknownFields()
-			return dec.Decode(v) == nil
-		}
 		switch c.Kind {
 		case "assign":
 			var in assignment
-			if !read(&in) || in.Ticket == "" || in.Assignee == nil || in.Was == nil {
+			if strictly(c.Body, &in) != nil || in.Ticket == "" || in.Assignee == nil || in.Was == nil {
 				break
 			}
 			return func() (any, error) {
@@ -209,7 +204,7 @@ func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
 			// A lane or a follows would get past what the computer's route asks of
 			// a new ticket.
 			var in newTicket
-			if !read(&in) || in.Lane != "" || in.Follows != "" {
+			if strictly(c.Body, &in) != nil || in.Lane != "" || in.Follows != "" {
 				break
 			}
 			// Before the number is used up.
@@ -234,6 +229,15 @@ func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
 				}
 				return ans, nil
 			}, nil
+		case "message":
+			ticketWrite = false
+			return carried(c.Body, s.sendMessage)
+		case "read":
+			ticketWrite = false
+			return carried(c.Body, s.markRead)
+		case "done":
+			ticketWrite = false
+			return carried(c.Body, s.markDone)
 		}
 		return nil, errBody
 	})
@@ -256,11 +260,33 @@ func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, err)
 			return
 		}
-		if msg := pushError(notQueued, s.pushNow()); msg != "" {
-			ans["push_error"] = msg
+		if ticketWrite {
+			if msg := pushError(notQueued, s.pushNow()); msg != "" {
+				ans["push_error"] = msg
+			}
 		}
 		writeJSON(w, http.StatusOK, ans)
 	}
+}
+
+// carried reads the body of a signed write to the messages.
+func carried[T interface{ check() error }](body []byte, do func(T) (any, error)) (func() (any, error), error) {
+	var in T
+	if err := strictly(body, &in); err != nil {
+		return nil, err
+	}
+	return func() (any, error) { return do(in) }, in.check()
+}
+
+// strictly reads a signed body: a field this version would drop was signed too,
+// so it is refused.
+func strictly(raw []byte, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if dec.Decode(v) != nil {
+		return errBody
+	}
+	return nil
 }
 
 func readBody(w http.ResponseWriter, r *http.Request, v any) bool {

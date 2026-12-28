@@ -345,8 +345,8 @@ func TestWebAcceptRefusedTicksNothing(t *testing.T) {
 			{"a lost race", true, false, []string{tick2, tick3, tick4}, "read here", func(d *decidable) { denyPushes(d.t, d.ada) }},
 			{"offline", false, false, []string{tick2, tick3, tick4}, "nothing was written", func(d *decidable) { gitRun(d.t, d.ada, "remote", "set-url", "origin", d.bare+"-gone") }},
 		} {
-			if c.name == "a lost race" && place == "file" {
-				continue // a current file is written here and sent later
+			if c.name == "a lost race" && place != "ref" {
+				continue // a file is written here and sent later
 			}
 			t.Run(place+"/"+c.name, func(t *testing.T) {
 				d := newDecidable(t, place, "signoff", "ada", c.commit)
@@ -515,7 +515,7 @@ func TestWebRefusalPanelStepsWork(t *testing.T) {
 			step("pre-process", gate.CodeStepNotChosen, "tick the option in the panel under Edit body", func() {
 				body(func(b string) string { return strings.Replace(b, "- [ ] planning", "- [x] planning", 1) })
 			})
-			d.untouched()
+			d.written()
 		})
 		// Work committed without the handle: the named override moves the card.
 		t.Run(place+" without commits", func(t *testing.T) {
@@ -534,7 +534,7 @@ func TestWebRefusalPanelStepsWork(t *testing.T) {
 			if now := d.shown(); now["status"] != "done" || len(fmt.Sprint(now["commits"])) > len("<nil>") {
 				t.Errorf("status %v, commits %v", now["status"], now["commits"])
 			}
-			d.untouched()
+			d.written()
 		})
 	}
 }

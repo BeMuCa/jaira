@@ -43,36 +43,54 @@ func (m *Model) startEdit() {
 // commitEdit writes the field being edited and reloads, so what the pane shows
 // afterwards is what is on disk rather than what was typed. A draft has no disk
 // to write to yet — it collects the values and is written whole when it is saved.
-func (m *Model) commitEdit() {
-	// What a ticket file cannot hold is dropped, not refused: a refusal here
-	// would end the edit and lose the buffer with it.
+//
+// It is false when the value was not written: the reason is on the screen then,
+// and what was typed is still in the editor behind it.
+func (m *Model) commitEdit() bool {
+	// What a ticket file cannot hold is dropped, not refused.
 	m.editBuf = edit.StripControl(m.editBuf)
 	if d := m.editDraft(); d != nil {
 		d.fields[editableFields[m.editIdx].field] = m.editBuf
-		return
+		return true
 	}
 	if m.detail == nil {
-		return
+		return true
 	}
 	f := editableFields[m.editIdx]
 	if f.get(m.detail) == m.editBuf {
-		return
+		return true
+	}
+	refuse := func(why string) bool {
+		m.notify(why, true)
+		m.returnTo = modeEdit
+		return false
 	}
 	// The same write 'jaira set' makes: a mode the worker does not recognise
 	// reads as autonomous, so it is refused rather than stored; readiness is
 	// derived from the gate and recomputed after any field that feeds it.
-	id := m.detail.ID
-	if _, err := edit.Set(m.store, identity.People(m.store.Root), id, []edit.Assignment{{Key: f.field, Value: m.editBuf}}, false); err != nil {
-		m.notify(err.Error(), true)
-		return
+	change, err := edit.PatchChange(m.store, identity.People(m.store.Root), []edit.Assignment{{Key: f.field, Value: m.editBuf}}, nil)
+	if err != nil {
+		return refuse(err.Error())
+	}
+	id, shown := m.detail.ID, f.get(m.detail)
+	if _, err := m.store.Mutate(id, func(t *ticket.Ticket) error {
+		if now := f.get(t); now != shown {
+			// The next save goes over it, now that it has been seen.
+			m.detail = t.Clone()
+			return fmt.Errorf("somebody else changed %s of %s while you typed; nothing was written. It is now:\n\n  %s\n\nSave again to put yours in its place",
+				f.name, ticket.Handle(id), now)
+		}
+		return change(t)
+	}); err != nil {
+		return refuse(err.Error())
 	}
 	if err := m.reload(); err != nil {
-		m.notify(err.Error(), true)
-		return
+		return refuse(err.Error())
 	}
 	if t, err := m.store.Load(id); err == nil {
 		m.detail = t
 	}
+	return true
 }
 
 // editKey handles a keypress while a field is being edited.
@@ -84,7 +102,9 @@ func (m *Model) editKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.editBuf += "\n"
 		return m, nil
 	case "ctrl+s", "ctrl+d":
-		m.commitEdit()
+		if !m.commitEdit() {
+			return m, nil
+		}
 		if m.editDraft() != nil {
 			// The draft becomes a ticket here and nowhere else.
 			m.saveFollowUp()
@@ -104,12 +124,16 @@ func (m *Model) editKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.editBuf = ""
 		return m, nil
 	case "tab":
-		m.commitEdit()
+		if !m.commitEdit() {
+			return m, nil
+		}
 		m.editIdx = (m.editIdx + 1) % len(editableFields)
 		m.editBuf = m.editValue(m.editIdx)
 		return m, nil
 	case "shift+tab":
-		m.commitEdit()
+		if !m.commitEdit() {
+			return m, nil
+		}
 		m.editIdx = (m.editIdx - 1 + len(editableFields)) % len(editableFields)
 		m.editBuf = m.editValue(m.editIdx)
 		return m, nil

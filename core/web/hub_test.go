@@ -235,6 +235,7 @@ func TestHubAllowHostReadsEveryProjectAndNeverWrites(t *testing.T) {
 		want         int
 	}{
 		{"GET", "/waiting", 200},
+		{"GET", "/messages", 200},
 		{"GET", "/api/projects", 200},
 		{"GET", "/p/" + alpha + "/api/waiting", 200},
 		{"GET", "/p/" + beta + "/api/sync", 200},

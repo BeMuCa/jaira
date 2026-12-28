@@ -211,7 +211,7 @@
     const w = await dialogWrite(key, what, () => (mode === 'create' ? createMilestone(repo, sent) : editMilestone(repo, id, sent)));
     if (!w) return;
     const made = mode === 'create' ? w.id : id;
-    if (byId[made]?.placed) sel = { kind: 'bubble', id: made };
+    if (made && byId[made]?.placed) sel = { kind: 'bubble', id: made };
     close();
     if (mode === 'create') focusNew();
   }

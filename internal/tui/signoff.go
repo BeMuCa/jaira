@@ -186,6 +186,9 @@ func (m *Model) accept() {
 		m.notify("no terminal lane is installed, so there is nowhere to accept this to", true)
 		return
 	}
+	if m.unseen(m.detail) {
+		return
+	}
 	env := m.gateEnv()
 	if vs := gate.CheckAdvance(env, m.detail, gate.Request{
 		To: next.ID, Actor: identity.Current(m.store.Root),

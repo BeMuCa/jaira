@@ -4,6 +4,13 @@ import { emptyRoute, format, parse, pushes, step, stripRepo, type Route } from '
 // the search, so the portal's own filter query (?q=...) is not clobbered.
 
 function fromAddress(): Route {
+  // 'jaira web' answers /messages?project=<key>#chat/<person> too.
+  if (location.pathname === '/messages') {
+    const project = new URLSearchParams(location.search).get('project') ?? '';
+    const r = parse(`#/${encodeURIComponent(project)}/messages?at=${location.hash.slice(1)}`);
+    history.replaceState(null, '', '/' + format(r));
+    return r;
+  }
   const r = parse(location.hash, location.search);
   if (new URLSearchParams(location.search).has('repo')) {
     const hash = r.repo ? format(r) : location.hash;
@@ -22,6 +29,7 @@ function sync(r: Route) {
   route.wide = r.wide;
   route.q = r.q;
   route.me = r.me;
+  route.at = r.at;
 }
 
 // A step the back button should return to (repo, board, view) pushes; opening

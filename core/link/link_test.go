@@ -76,7 +76,7 @@ func kinds(entries []Entry, k Kind) []string {
 func TestBlockerInTheLogbookIsSatisfied(t *testing.T) {
 	s := store(t)
 	blocker := make1(t, s, "the blocker", "done", nil, nil)
-	if _, err := s.Logbook(blocker, "as-20260911", nil); err != nil {
+	if _, err := s.Logbook(blocker, "as-20260911"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -160,7 +160,7 @@ func TestAFiledChildIsStillAChild(t *testing.T) {
 	s := store(t)
 	root := make1(t, s, "epic", "todo", nil, nil)
 	child := make1(t, s, "shipped", "done", map[string]string{ticket.FieldParent: root}, nil)
-	if _, err := s.Logbook(child, "as-20260911", nil); err != nil {
+	if _, err := s.Logbook(child, "as-20260911"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -251,10 +251,10 @@ func TestDanglingLinkIsStillListed(t *testing.T) {
 func TestATicketOnlyOnARefIsNamedAsSuch(t *testing.T) {
 	s := store(t)
 	onRef := &ticket.Ticket{
-		ID:       ticket.NewID(time.Now()),
-		Title:    "only on a ref",
-		Status:   "todo",
-		ReadOnly: true,
+		ID:      ticket.NewID(time.Now()),
+		Title:   "only on a ref",
+		Status:  "todo",
+		RefOnly: true,
 	}
 	ix := Build(s, lanes(t), []*ticket.Ticket{onRef})
 
@@ -274,10 +274,10 @@ func TestATicketOnlyOnARefIsNamedAsSuch(t *testing.T) {
 func TestTheFiledCopyBeatsTheRefCopy(t *testing.T) {
 	s := store(t)
 	id := make1(t, s, "finished here", "done", nil, nil)
-	if _, err := s.Logbook(id, "as-20260911", nil); err != nil {
+	if _, err := s.Logbook(id, "as-20260911"); err != nil {
 		t.Fatal(err)
 	}
-	stale := &ticket.Ticket{ID: id, Title: "finished here", Status: "in-progress", ReadOnly: true}
+	stale := &ticket.Ticket{ID: id, Title: "finished here", Status: "in-progress", RefOnly: true}
 
 	ix := Build(s, lanes(t), []*ticket.Ticket{stale})
 

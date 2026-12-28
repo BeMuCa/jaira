@@ -763,6 +763,15 @@ func Path() string {
 	return filepath.Join(home, ".jaira", "settings.json")
 }
 
+// Home is jaira's per-user directory, the one Path lies in, or "" when the home
+// directory cannot be determined.
+func Home() string {
+	if file := Path(); file != "" {
+		return filepath.Dir(file)
+	}
+	return ""
+}
+
 // Load returns the settings, or the defaults for anything missing.
 //
 // An unreadable or malformed file is deliberately not an error: it is one

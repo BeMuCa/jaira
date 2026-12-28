@@ -931,21 +931,6 @@ func (m *Model) renderCard(t *ticket.Ticket, w int, selected bool) string {
 	if !m.isMe(t.UpdatedBy) && strings.TrimSpace(t.UpdatedBy) != "" {
 		flags = append(flags, styAsks.Render("✎ "+truncate(boardPeople.Load().Canonical(t.UpdatedBy), 10)))
 	}
-	// On its ref and not on this disk. It is shown like any other card, and
-	// deliberately so — hiding a ticket somebody assigned you would make the
-	// board the last place to learn about it — but nothing here can be changed
-	// until it is pulled, so the card says which command does that.
-	if t.ReadOnly {
-		flags = append(flags, styAsks.Render("⇢ pull"))
-	}
-	// The file here is older than its ref, so the card shows the ref's state
-	// — a move made in another worktree or by a teammate — and says the file
-	// needs a pull before anything here can write it. First, because it says
-	// whose state every other flag on the card describes, and a narrow column
-	// truncates from the end.
-	if t.BehindRef {
-		flags = append([]string{styAsks.Render("⇣ pull")}, flags...)
-	}
 	// Written here, not yet on the remote. It is not an error and not a
 	// conflict: the ticket is correct on this machine and has not left it, and
 	// the next command with a route sends it. Saying so is what keeps the

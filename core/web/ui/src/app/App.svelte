@@ -6,6 +6,7 @@
   import { BoardPage } from '@/pages/board';
   import { MoveHost } from '@/features/move-ticket';
   import { LogbookPage } from '@/pages/logbook';
+  import { MessagesPage } from '@/pages/messages';
   import { askFileAway, fileAway, FileAwayDialog } from '@/features/file-away';
   import { RoadmapPage, withMilestone } from '@/pages/roadmap';
   import { SettingsPage } from '@/pages/settings';
@@ -15,6 +16,7 @@
   import { TicketPanel } from '@/widgets/ticket-panel';
   import { AgentsMenu } from '@/widgets/agents-menu';
   import { badgeLane, isOpen, loadPanel, panel, placeOf, stateBadge, workOf } from '@/entities/ticket';
+  import { watchUnread } from '@/entities/message';
   import { columns, cursor, needsMe, ticketState } from '@/entities/board';
   import { ChooseName } from '@/features/choose-name';
   import { CreateTicketDialog } from '@/features/create-ticket';
@@ -75,7 +77,17 @@
     untrack(() => watchNotify(repo, board, data, (r, b, id) => go({ repo: r, board: b, ticket: id })));
   });
 
+  // What is not read in Messages; undefined while nobody knows.
+  let unread = $state<number>();
+  $effect(() => {
+    const project = messagesOf;
+    unread = undefined;
+    if (project) return watchUnread(project, (n) => (unread = n));
+  });
+
   const repoInfo = $derived(live.repos.find((r) => r.key === live.repo));
+  // Messages belong to the project, whichever of its worktrees is shown.
+  const messagesOf = $derived(repoInfo && !repoInfo.error ? repoInfo.project : '');
   const listState = $derived(repoListState(live));
   // The store follows the address only after the page is drawn, so the settings
   // page takes the repo the address names; an absent or unknown one is the store's.
@@ -131,7 +143,7 @@
   // The board and epics views show what is wrong themselves while they have
   // nothing else to show; beside data, and on every other view, the notice does.
   const hollow = $derived(
-    route.view === 'board' ? !opens || !live.data : (route.view === 'epics' || route.view === 'logbook') && !!repoInfo?.error,
+    route.view === 'board' ? !opens || !live.data : (route.view === 'epics' || route.view === 'logbook' || route.view === 'messages') && !!repoInfo?.error,
   );
   const readError = $derived(hollow ? '' : live.reposError || live.boardError);
   // "Run jaira init there" only for what it mends: no board, as opening says it
@@ -226,6 +238,7 @@
       page('epics', 'Go to Epics', keyOf('global', 'epics')),
       page('roadmap', 'Go to the roadmap', keyOf('global', 'roadmap')),
       page('logbook', 'Go to the logbook'),
+      page('messages', 'Go to Messages'),
       page('settings', 'Go to Settings', keyOf('global', 'settings')),
       page('notes', 'Go to the release notes'),
       { text: 'Show only what needs me', key: keyOf('board', 'needs-me'), run: () => to({ view: 'board', ticket: '', me: true }) },
@@ -286,6 +299,7 @@
     drawer={layout.drawer}
     mode={theme.mode}
     {needs}
+    {unread}
     waiting={live.repos.length > 0}
     version={release.info?.current}
     oninstall={install.prompt ? installApp : null}
@@ -416,6 +430,17 @@
             <LogbookPage repo={live.repo} refresh={live.data} onopen={(b, id) => to({ view: 'board', board: b, ticket: id, q: '', me: false })} />
           {/key}
         {:else if repoInfo}
+          {@render cannotOpen()}
+        {:else}
+          <div class="state"><p class="muted">Select a repository.</p></div>
+        {/if}
+      {:else if route.view === 'messages'}
+        {#if messagesOf}
+          <!-- Keyed on the project, as the Epics view on the repo. -->
+          {#key messagesOf}
+            <MessagesPage project={messagesOf} at={route.at} onat={(at, replace) => go({ at }, replace)} onopen={(id) => go({ ticket: id })} onunread={(n) => (unread = n)} />
+          {/key}
+        {:else if repoInfo?.error}
           {@render cannotOpen()}
         {:else}
           <div class="state"><p class="muted">Select a repository.</p></div>

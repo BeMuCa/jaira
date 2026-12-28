@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/BeMuCa/jaira/core/edit"
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -52,6 +53,9 @@ Claims exist so parallel sessions do not pick up the same ticket. They are lease
 not locks: a claim that is not renewed within 30 minutes is treated as abandoned,
 so a crashed session never leaves work permanently unreachable and there is
 nothing to unlock by hand.
+
+It does not touch the assignee: a ticket that belongs to somebody else stays
+theirs, and the claim says whose it is. 'jaira take <id>' takes it over.
 
 Claiming is advisory. It keeps 'jaira next' from handing the same work to two
 sessions; it does not prevent a deliberate move.
@@ -108,6 +112,7 @@ another session is actively renewing is refused.`,
 			}
 			fireHook("claim", s, t)
 			firePlugins("claim", s, t, "", nil, shownName)
+			others := t.Assignee != "" && !coreidentity.IsMe(s.Root, t.Assignee)
 			if g.jsonOut {
 				out := map[string]any{
 					"claimed": true, "id": t.ID, "session": sessionID,
@@ -116,12 +121,19 @@ another session is actively renewing is refused.`,
 				if tookOver != "" {
 					out["took_over"] = tookOver
 				}
+				if others {
+					out["assigned_to"] = t.Assignee
+				}
 				return emit(cmd.OutOrStdout(), out)
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Claimed %s until %s\n",
 				ticket.Handle(t.ID), now.Add(ClaimTTL).Format("15:04"))
 			if tookOver != "" {
 				fmt.Fprintf(cmd.ErrOrStderr(), "%s\n", tookOver)
+			}
+			if others {
+				h := ticket.Handle(t.ID)
+				fmt.Fprintf(cmd.ErrOrStderr(), "%s is assigned to %s and stays so; 'jaira take %s' takes it over\n", h, shownName(t.Assignee), h)
 			}
 			return nil
 		},

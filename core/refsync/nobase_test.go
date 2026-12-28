@@ -48,7 +48,7 @@ func TestADeleteAfterAWriteOfUnknownBaseIsSent(t *testing.T) {
 				setField(t, grace, id, "context", "TEAM")
 				sent(t, grace)
 			}
-			if _, err := ada.store.Delete(id, nil); err != nil {
+			if _, err := ada.store.Delete(id); err != nil {
 				t.Fatal(err)
 			}
 			online()
@@ -121,11 +121,11 @@ var entryOps = map[string]func(s side, id string) (string, error){
 		return "", err
 	},
 	"delete": func(s side, id string) (string, error) {
-		_, err := s.store.Delete(id, nil)
+		_, err := s.store.Delete(id)
 		return "", err
 	},
 	"archive": func(s side, id string) (string, error) { return s.store.Archive(id) },
-	"logbook": func(s side, id string) (string, error) { return s.store.Logbook(id, "as-20261222", nil) },
+	"logbook": func(s side, id string) (string, error) { return s.store.Logbook(id, "as-20261222") },
 	"reject": func(s side, id string) (string, error) {
 		return s.store.Reject(id, ticket.RejectWontfix, "no", "", time.Now())
 	},
@@ -394,7 +394,7 @@ func TestADeleteOverAnUnknownBaseTakesNoLaterWriteAlong(t *testing.T) {
 			if team == "wrote between two edits" {
 				setField(t, ada, id, "goal", "MINE AGAIN")
 			}
-			if _, err := ada.store.Delete(id, nil); err != nil {
+			if _, err := ada.store.Delete(id); err != nil {
 				t.Fatal(err)
 			}
 			got := flush(t, ada)

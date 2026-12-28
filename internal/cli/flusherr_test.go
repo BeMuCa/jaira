@@ -42,7 +42,7 @@ func failingFlush(t *testing.T) (*refsync.Syncer, string) {
 	if err := os.WriteFile(filepath.Join(remote, "hooks", "pre-receive"), []byte(hook), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	return y, "to delete it all the same, take it first: 'jaira pull " + ticket.Handle(id)
+	return y, "to delete it all the same, run 'jaira delete " + ticket.Handle(id)
 }
 
 func stderrOf(t *testing.T, f func()) string {

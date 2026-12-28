@@ -26,8 +26,8 @@ export interface Ticket {
   rejected_why?: string;
   // The board it runs on, when that is not the one the page's lanes are of.
   board?: string;
-  // The ticket file in this checkout is older than the ref; this is the ref.
-  behind_ref?: boolean;
+  // It waits for an answer.
+  question?: boolean;
 }
 
 export type Place = 'board' | 'ref' | 'logbook' | 'archive' | 'unknown';

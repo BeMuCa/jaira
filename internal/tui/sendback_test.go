@@ -166,7 +166,12 @@ func TestTerminalMoveKeepsAQuestionNotShown(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.Status != c.to || got.Question != "new?" || strings.Contains(got.Body, "Question was: new?") {
+			// A move on is refused on a ticket changed since it was shown.
+			to := c.to
+			if c.name != "send-back" {
+				to = "human"
+			}
+			if got.Status != to || got.Question != "new?" || strings.Contains(got.Body, "Question was: new?") {
 				t.Errorf("%s, shown %q: status %q, question %q, message %q\n%s", c.name, shown, got.Status, got.Question, m.message, got.Body)
 			}
 		}

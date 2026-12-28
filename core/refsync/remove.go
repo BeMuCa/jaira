@@ -13,9 +13,9 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-// keepAside writes content into the state directory's replaced/ folder, outside
+// KeepAside writes content into the state directory's replaced/ folder, outside
 // the repository, and returns the file.
-func (y *Syncer) keepAside(id string, content []byte) (string, error) {
+func (y *Syncer) KeepAside(id string, content []byte) (string, error) {
 	dir := filepath.Join(y.Store.StateDir(), "replaced")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
@@ -24,168 +24,40 @@ func (y *Syncer) keepAside(id string, content []byte) (string, error) {
 	return path, ticket.WriteAtomic(path, content)
 }
 
-// OldFile is a ticket file that was older than its ref and left tickets/.
-type OldFile struct {
-	// Path is where it was, "" where there was none; Kept the copy of it.
-	Path, Kept string
-	// Unsent says it held something the ref never had.
-	Unsent bool
-}
-
-// keepOld keeps a copy of the old file at path. ref is the ticket's text on its
-// ref and sha the commit it is from, which say whether the file holds more.
-func (y *Syncer) keepOld(id, path string, ref []byte, sha string) (OldFile, error) {
-	out := OldFile{Path: path}
-	if path == "" {
-		return out, nil
-	}
-	have, err := os.ReadFile(path)
-	if err != nil {
-		return out, err
-	}
-	out.Unsent = !sameText(have, ref) && !y.hadBefore(id, have, ref, sha)
-	out.Kept, err = y.keepAside(id, have)
-	return out, err
-}
-
-// dropOld removes an old file whose copy is kept. A refusal recorded for it
-// goes with it. The push or the write since the copy was made takes a while, so
-// a file that no longer equals its copy stays.
-func (y *Syncer) dropOld(id string, old OldFile) error {
-	if old.Path == "" {
-		return nil
-	}
-	have, err := os.ReadFile(old.Path)
-	if err != nil {
-		return err
-	}
-	kept, err := os.ReadFile(old.Kept)
-	if err != nil {
-		return err
-	}
-	if !bytes.Equal(have, kept) {
-		return fmt.Errorf("%s was written to meanwhile and differs from the copy in %s, so it is kept", old.Path, old.Kept)
-	}
-	if err := ticket.RemoveFile(old.Path); err != nil {
-		return err
-	}
-	return y.Box.ClearRefused(id)
-}
-
-// Removed is what Remove took away.
-type Removed struct {
-	// Ticket is the ticket as its ref held it, Kept the copy of that text.
-	Ticket *ticket.Ticket
-	Kept   string
-	Old    OldFile
-}
-
-// Remove deletes a ticket that has no current file here: its ref, and an old
-// file of it, which would otherwise be a card again. Both are kept in replaced/
-// first. Like Rewrite it is synchronous and takes the same tickets; check is
-// asked of the ticket as it is on the ref, and the ref is deleted only while it
-// still is that one. A refusal removes nothing.
-func (y *Syncer) Remove(id string, check func(*ticket.Ticket) error) (*Removed, error) {
+// Remove deletes a ticket that lives only on its ref: the ref's last text is kept
+// in replaced/ first, and kept is that copy. Like Rewrite it is synchronous and
+// takes the same tickets; check is asked of the ticket as it is on the ref, and
+// the ref is deleted only while it still is that one. A refusal removes nothing.
+func (y *Syncer) Remove(id string, check func(*ticket.Ticket) error) (kept string, err error) {
 	if err := y.fetchUnqueued(id); err != nil {
-		return nil, err
+		return "", err
 	}
 	unlock, err := y.Store.LockTicket(id)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	defer unlock()
-	path, err := y.oldFile(id)
-	if err != nil {
-		return nil, err
+	if err := y.noFile(id); err != nil {
+		return "", err
 	}
 	t, lease, err := y.readTicket(id)
 	if errors.Is(err, gitref.ErrNoRef) {
-		return nil, fmt.Errorf("%s: %w", ticket.Handle(id), ticket.ErrNotFound)
+		return "", fmt.Errorf("%s: %w", ticket.Handle(id), ticket.ErrNotFound)
 	}
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	if err := check(t); err != nil {
-		return nil, err
+		return "", err
 	}
-	content := t.Doc().Bytes()
-	out := &Removed{Ticket: t}
-	if out.Kept, err = y.keepAside(id, content); err != nil {
-		return nil, err
-	}
-	if out.Old, err = y.keepOld(id, path, content, lease); err != nil {
-		return nil, err
+	if kept, err = y.KeepAside(id, t.Doc().Bytes()); err != nil {
+		return "", err
 	}
 	if err := y.Repo.Delete(id, lease); err != nil {
-		return nil, y.pushRefused(id, lease, err)
+		return "", y.pushRefused(id, lease, err)
 	}
 	y.ForgetDeparted(id)
-	if err := y.dropOld(id, out.Old); err != nil {
-		return out, fmt.Errorf("its ref is deleted, but the old file is not removed: %w", err)
-	}
-	return out, nil
-}
-
-// FileCopy is filing for a ticket that was just written on its ref (Rewrite):
-// the bytes the ref took become a new file in dir, the archive or a logbook
-// folder, and an old file here leaves tickets/, kept in replaced/. The ref
-// stays, as it does for a filed file. No existing file is written over.
-func (y *Syncer) FileCopy(t *ticket.Ticket, dir string) (dst string, old OldFile, err error) {
-	unlock, err := y.Store.LockTicket(t.ID)
-	if err != nil {
-		return "", old, err
-	}
-	defer unlock()
-	// Under the lock: a pull since the write may have made the file current.
-	path, err := y.oldFile(t.ID)
-	if err != nil {
-		return "", old, err
-	}
-	sha, err := y.Repo.SHA(t.ID)
-	if err != nil {
-		return "", old, err
-	}
-	content := t.Doc().Bytes()
-	// Kept before the copy is made: filed beside an old file that could not be
-	// kept, that file could never leave.
-	if old, err = y.keepOld(t.ID, path, content, sha); err != nil {
-		return "", old, err
-	}
-	dst = filepath.Join(dir, ticket.Filename(t.ID, t.Title))
-	board := dir
-	for filepath.Base(board) != ticket.DirName && board != filepath.Dir(board) {
-		board = filepath.Dir(board)
-	}
-	if err := ticket.InBoard(filepath.Dir(board), dst); err != nil {
-		return "", old, err
-	}
-	if err := writeNew(dst, content); err != nil {
-		return "", old, err
-	}
-	if err := y.dropOld(t.ID, old); err != nil {
-		return dst, old, fmt.Errorf("it is filed, but the old file is not removed: %w", err)
-	}
-	return dst, old, nil
-}
-
-// writeNew writes a file that must not be there yet, and leaves none behind
-// where it fails.
-func writeNew(path string, content []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-	if err != nil {
-		return err
-	}
-	_, err = f.Write(content)
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		os.Remove(path)
-	}
-	return err
+	return kept, nil
 }
 
 // DropCopy removes the filed copy at path where it was made off the ref alone:

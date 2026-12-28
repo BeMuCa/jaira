@@ -112,7 +112,7 @@ func TestWebEditsATicketWithoutACurrentFile(t *testing.T) {
 				if d.sha() == ref {
 					t.Errorf("%s: the ref was not written", e.name)
 				}
-				d.untouched()
+				d.written()
 			}
 			if !strings.Contains(tagList(t, d.ada), "web") {
 				t.Errorf("tag list: %q", tagList(t, d.ada))
@@ -132,7 +132,7 @@ func TestWebAnswerOfARefWriteIsThatWrite(t *testing.T) {
 			if ans["goal"] != "mine" || ans["context"] != "theirs" || ans["version"] != d.shown()["version"] {
 				t.Errorf("answered goal %v, context %v, version %v", ans["goal"], ans["context"], ans["version"])
 			}
-			d.untouched()
+			d.written()
 		})
 	}
 }
@@ -181,6 +181,9 @@ func TestWebEditThatCannotBeWrittenWritesNothing(t *testing.T) {
 				}
 			}},
 		} {
+			if waits(place, c.name) {
+				continue
+			}
 			for name, w := range writes {
 				if c.only != nil && !slices.Contains(c.only, name) {
 					continue

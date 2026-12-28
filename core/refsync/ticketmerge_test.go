@@ -261,9 +261,11 @@ func TestATeammatesSlowClockDoesNotMakeAnOldFileCurrent(t *testing.T) {
 	}
 	if _, err := ada.store.Mutate(id, func(tk *ticket.Ticket) error {
 		return tk.Doc().SetScalar("goal", "X")
-	}); err == nil {
-		t.Fatal("a file the ref has moved past was written")
+	}); err != nil {
+		t.Fatal(err)
 	}
+	// Written on the ref's state, not on the file it has moved past.
+	has(t, "the file", fileOf(t, ada, id), "goal: X", "# shared, as grace has it")
 }
 
 func TestAWriteOnAFileThatCameByGitPullIsSent(t *testing.T) {
@@ -301,7 +303,7 @@ func TestADeleteTheRemoteRefusesLeavesTheTicket(t *testing.T) {
 	ada, grace, id, remote := bothHold(t)
 	setField(t, grace, id, "context", "TEAM")
 	sent(t, grace)
-	if _, err := ada.store.Delete(id, nil); err != nil {
+	if _, err := ada.store.Delete(id); err != nil {
 		t.Fatal(err)
 	}
 	if r := one(t, ada); r.Outcome != outbox.Rejected {
@@ -318,7 +320,7 @@ func TestAFiledTicketIsMergedWhereItLies(t *testing.T) {
 	setField(t, grace, id, "goal", "THEIRS")
 	sent(t, grace)
 	setField(t, ada, id, "goal", "OURS")
-	dst, err := ada.store.Logbook(id, "ada", nil)
+	dst, err := ada.store.Logbook(id, "ada")
 	if err != nil {
 		t.Fatal(err)
 	}

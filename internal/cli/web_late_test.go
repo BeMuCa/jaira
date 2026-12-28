@@ -387,11 +387,11 @@ type staleAt struct {
 	n, checks int
 }
 
-func (f *staleAt) CheckFresh(*ticket.Ticket) error {
+func (f *staleAt) Base(string, *ticket.Ticket) (*ticket.Ticket, error) {
 	if f.checks++; f.checks == f.n {
-		return errors.New("late")
+		return nil, errors.New("late")
 	}
-	return nil
+	return nil, nil
 }
 
 func TestWebItemAndPatchWritesAreOneStep(t *testing.T) {

@@ -46,7 +46,7 @@ repair those first, or pass --force and accept the board it leaves.`,
 				fmt.Fprintf(cmd.ErrOrStderr(), "Delete %s — %s\nThis cannot be undone. Type the handle to confirm: ", ticket.Handle(t.ID), t.Title)
 				line, _ := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
 				return line
-			}, nil)
+			})
 			if err != nil {
 				// Only the command has --force, so only it offers it.
 				var r *edit.Refusal
@@ -61,7 +61,10 @@ repair those first, or pass --force and accept the board it leaves.`,
 					"deleted": true, "id": t.ID, "handle": handle, "path": path, "title": t.Title,
 				})
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Deleted %s  %s\n%s is gone.\n", handle, t.Title, path)
+			fmt.Fprintf(cmd.OutOrStdout(), "Deleted %s  %s\n", handle, t.Title)
+			if path != "" {
+				fmt.Fprintf(cmd.OutOrStdout(), "%s is gone.\n", path)
+			}
 			return nil
 		},
 	}

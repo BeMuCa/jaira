@@ -5,16 +5,17 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-// Write changes a ticket wherever it can be written from here: its file when
-// that is current, else its ref alone - no file here, or one older than the
-// ref - which brings no file, leaves an old one as it is and sends at once;
-// onRef says which. A rejected ticket and, with ifVersion set, another version
-// than that are refused inside the write, on the ticket that is written; every
-// other rule is change's. A change that returns an error writes nothing.
+// Write changes a ticket for the web page. One with a file here goes through the
+// store, which brings an older file up with the write. One that lives only on its
+// ref is written there at once (refsync.Syncer.Rewrite), so that the page answers
+// with what the remote said and not with a write that waits; no file is made. A
+// rejected ticket and, with ifVersion set, another version than that are refused
+// inside the write, on the ticket that is written; every other rule is change's.
+// A change that returns an error writes nothing.
 //
 // doing and again word a write the ref refused: "<handle> changed on the remote
 // while it was being <doing>; nothing was written - <again>".
-func Write(s *ticket.Store, y *refsync.Syncer, id, ifVersion, doing, again string, change func(*ticket.Ticket) error) (t *ticket.Ticket, onRef bool, err error) {
+func Write(s *ticket.Store, y *refsync.Syncer, id, ifVersion, doing, again string, change func(*ticket.Ticket) error) (*ticket.Ticket, error) {
 	// Every check is in here, because the ticket this runs on is the one that
 	// is written: what the caller read may be from before the last fetch.
 	checked := func(t *ticket.Ticket) error {
@@ -26,30 +27,31 @@ func Write(s *ticket.Store, y *refsync.Syncer, id, ifVersion, doing, again strin
 		}
 		return change(t)
 	}
-	cur, current, err := hasCurrentFile(s, id)
+	cur, err := LoadFresh(s, y, id, doing, again)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
-	if current {
-		t, err = s.Mutate(cur.ID, checked)
-		return t, false, err
+	if !cur.RefOnly {
+		return s.Mutate(cur.ID, checked)
 	}
-	if t, err = y.Rewrite(cur.ID, checked); err != nil {
-		return nil, true, refWriteErr(ticket.Handle(cur.ID), doing, again, err)
+	t, err := y.Rewrite(cur.ID, checked)
+	if err != nil {
+		return nil, refWriteErr(ticket.Handle(cur.ID), doing, again, err)
 	}
-	return t, true, nil
+	return t, nil
 }
 
-// hasCurrentFile is the ticket id names, and whether it is written in a file
-// here: not so with no file, or one older than the ref.
-func hasCurrentFile(s *ticket.Store, id string) (*ticket.Ticket, bool, error) {
-	cur, err := s.Load(id)
-	if err != nil || cur.ReadOnly {
-		return cur, false, err
+// LoadFresh is the ticket id names, for a write that is judged by what the person
+// was shown. A file older than its ref was shown as the ref had it, so the remote
+// is asked first: a teammate's write since then has to refuse this one. doing and
+// again are as for Write.
+func LoadFresh(s *ticket.Store, y *refsync.Syncer, id, doing, again string) (*ticket.Ticket, error) {
+	t, err := s.Load(id)
+	if err != nil || !t.BehindRef {
+		return t, err
 	}
-	// A copy left beside its filed one must not reach the ref either.
-	if err := s.LeftBehind(cur); err != nil {
-		return nil, false, err
+	if err := y.FetchBehind(t.ID); err != nil {
+		return nil, refWriteErr(ticket.Handle(t.ID), doing, again, err)
 	}
-	return cur, !s.Newest(cur).BehindRef, nil
+	return s.Load(t.ID)
 }

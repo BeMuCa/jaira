@@ -34,11 +34,11 @@ var (
 	ErrGone = errors.New("refsync: the ticket was taken off its ref by somebody else, and a change that was never sent is still here")
 )
 
-// judge takes what CheckFresh found for id, or reads the refs as they are for a
-// write nothing was checked for.
+// judge takes what Base found for id, or reads the refs as they are for a write
+// nothing was checked for.
 func (y *Syncer) judge(id string) (approval, error) {
-	if a, ok := y.approvedState(id); ok {
-		return a, nil
+	if j, ok := y.judged.LoadAndDelete(id); ok {
+		return j.(approval), nil
 	}
 	l, err := y.Repo.Local(id)
 	j := approval{lease: l.Confirmed, refs: l, newest: true}
@@ -75,24 +75,30 @@ func (j approval) leaseOf(known bool) string {
 }
 
 // writeLocal puts a write on the local ref; nil content is a deletion. known
-// says that a ticket gone from the remote is put back knowingly.
+// says that a ticket gone from the remote is put back knowingly. A write somebody
+// got in ahead of is no error: the outbox entry has it, and its send judges it.
 func (y *Syncer) writeLocal(id string, content []byte, was gitref.Local, known bool) error {
+	err := y.putLocal(id, content, was, known)
+	if errors.Is(err, gitref.ErrMoved) {
+		return nil
+	}
+	return err
+}
+
+// putLocal is writeLocal that says gitref.ErrMoved when somebody else wrote first.
+func (y *Syncer) putLocal(id string, content []byte, was gitref.Local, known bool) error {
 	_, err := y.Repo.WriteLocal(id, content, was, baseOf(was, known))
 	if !errors.Is(err, gitref.ErrMoved) {
 		return err
 	}
-	now, err := y.Repo.Local(id)
-	if err != nil {
-		return err
+	now, lerr := y.Repo.Local(id)
+	if lerr != nil {
+		return lerr
 	}
 	if on := was.Newest(); now.Tip == "" && y.Repo.Contains(now.Confirmed, on) {
 		// What this write was made on has been sent in the meantime.
 		_, err = y.Repo.WriteLocal(id, content, gitref.Local{Confirmed: on, Base: now.Base}, on)
 	}
-	if errors.Is(err, gitref.ErrMoved) {
-		err = nil
-	}
-	// Anything else: the outbox entry has the write, and its send judges it.
 	return err
 }
 

@@ -1,4 +1,4 @@
-<script lang="ts">
+<script module lang="ts">
   // 24px stroke icons, drawn for this page.
   const PATHS = {
     board: 'M4 4h3a1 1 0 011 1v14a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1zM11 4h3a1 1 0 011 1v8a1 1 0 01-1 1h-3a1 1 0 01-1-1V5a1 1 0 011-1zM18 4h2a1 1 0 011 1v11a1 1 0 01-1 1h-2a1 1 0 01-1-1V5a1 1 0 011-1z',
@@ -28,12 +28,16 @@
     warn: 'M12 4l9 16H3zM12 10v4.5M12 17.2h0',
     file: 'M6 4h8l4 4v12H6zM14 4v4h4M9 13h6M9 16h4',
     bot: 'M6 8h12a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2v-8a2 2 0 012-2zM12 4v4M12 3.5h0M9 13h0M15 13h0M9 17h6',
+    chat: 'M5 5h14a1 1 0 011 1v9a1 1 0 01-1 1h-8l-5 4v-4H5a1 1 0 01-1-1V6a1 1 0 011-1z',
+    back: 'M15 6l-6 6 6 6',
     inbox: 'M4 13l3-8h10l3 8v6H4zM4 13h5l1.5 3h3L15 13h5',
     user: 'M12 4a4 4 0 100 8 4 4 0 000-8zM5 20a7 7 0 0114 0',
     filter: 'M4 5h16l-6 7.5V19l-4-2v-4.5z',
   } as const;
   export type IconName = keyof typeof PATHS;
+</script>
 
+<script lang="ts">
   let { name, size = 16, label }: { name: IconName; size?: number; label?: string } = $props();
 </script>
 

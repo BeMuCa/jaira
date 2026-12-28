@@ -6,7 +6,7 @@ import { CREATES, createLabel, createOf } from './create.ts';
 test('every page creates what it shows, or nothing', () => {
   assert.deepEqual(
     VIEWS.map((v) => [v, createLabel(CREATES[v])]),
-    [['board', 'Create ticket'], ['epics', 'Create epic'], ['roadmap', 'Create milestone'], ['logbook', ''], ['settings', ''], ['notes', '']],
+    [['board', 'Create ticket'], ['epics', 'Create epic'], ['roadmap', 'Create milestone'], ['logbook', ''], ['messages', ''], ['settings', ''], ['notes', '']],
   );
 });
 

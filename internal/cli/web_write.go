@@ -12,7 +12,6 @@ import (
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/move"
-	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
@@ -25,8 +24,7 @@ import (
 
 // webErr answers a core refusal as the status it deserves: a malformed request
 // is 400, a ticket or milestone that is not there 404, a rule of the board 409,
-// and a ticket the file layer says is behind its ref, on its ref only or named
-// by an ambiguous prefix 409 as well.
+// and a write the ticket store refuses, or an ambiguous prefix, 409 as well.
 func webErr(err error) error {
 	var r *edit.Refusal
 	var no *gate.NotCreated
@@ -52,8 +50,8 @@ func webErr(err error) error {
 	case errors.Is(err, ticket.ErrNotFound):
 		return fmt.Errorf("%w: %w", err, web.ErrNotFound)
 	case errors.Is(err, gitref.ErrDenied), errors.Is(err, gitref.ErrRefused),
-		errors.Is(err, ticket.ErrStale), errors.Is(err, ticket.ErrOnRefOnly), errors.Is(err, ticket.ErrAmbiguous),
-		errors.Is(err, ticket.ErrLeftBehind),
+		errors.Is(err, ticket.ErrStale), errors.Is(err, ticket.ErrRejected), errors.Is(err, ticket.ErrMoved),
+		errors.Is(err, ticket.ErrChanged), errors.Is(err, ticket.ErrAmbiguous), errors.Is(err, ticket.ErrLeftBehind),
 		errors.As(err, &fe), errors.As(err, &amb):
 		return fmt.Errorf("%w: %w", err, web.ErrConflict)
 	}
@@ -68,7 +66,7 @@ func invalid(format string, args ...any) error {
 func (w *webSource) begin() func() {
 	w.mu.Lock()
 	w.actAsNow()
-	w.late.wrote = nil
+	w.late.begin()
 	return w.mu.Unlock
 }
 
@@ -138,9 +136,8 @@ func (w *webSource) AddNote(id string, n web.NoteInput) (*web.Noted, error) {
 		if err := move.CheckFrom(t, n.From); err != nil {
 			return err
 		}
-		// An answer is a decision. Path is "" only on a ticket read off its
-		// ref to be written there.
-		if n.Answers != "" && n.Version == "" && t.Path == "" {
+		// An answer is a decision.
+		if n.Answers != "" && n.Version == "" && offRef(t) {
 			return unread(t)
 		}
 		if err := edit.CheckVersion(t, n.Version); err != nil {
@@ -161,11 +158,9 @@ func (w *webSource) AddNote(id string, n web.NoteInput) (*web.Noted, error) {
 	return w.noted(id, "noted", change)
 }
 
-// write is a write on the file or, where that is missing or old, on the ref,
-// answering the ticket it left. ifVersion is Write's; a refusal is worded for
-// the page.
+// write is edit.Write, a refusal worded for the page.
 func (w *webSource) write(id, ifVersion, doing string, change func(*ticket.Ticket) error) (*ticket.Ticket, error) {
-	t, _, err := edit.Write(w.s, w.y, id, ifVersion, doing, "press again", change)
+	t, err := edit.Write(w.s, w.y, id, ifVersion, doing, "press again", change)
 	if err != nil {
 		if was, lerr := w.s.Load(id); lerr == nil {
 			err = pageErr(was, err)
@@ -337,30 +332,22 @@ func (w *webSource) Reject(id string, r web.Reject) error {
 	if err := w.unseen(t); err != nil {
 		return w.saved(err)
 	}
-	// A file older than its ref is judged as the page shows it and rejected on
-	// the ref, like a ticket with no file here.
-	if n := w.s.Newest(t); n.BehindRef {
-		n.ReadOnly = true
-		t = n
+	if offRef(t) && r.Version == "" {
+		return webErr(unread(t))
 	}
-	// shortcut: a file is checked before the write, not inside it, so a command
-	// run in the milliseconds between still wins; give Store.Reject a check if
-	// that bites.
+	if t, err = edit.LoadFresh(w.s, w.y, t.ID, "rejected", "press again"); err != nil {
+		return webErr(err)
+	}
 	check := func(t *ticket.Ticket) error {
 		if err := move.CheckFrom(t, r.From); err != nil {
 			return err
 		}
 		return edit.CheckVersion(t, r.Version)
 	}
-	if err := check(t); err != nil {
-		return webErr(err)
-	}
-	// On a ref it is asked again of the ticket that is written, after the fetch,
-	// and the commits go into that same write: the store stamps them on a file.
+	// Asked before the write that rejects a file, not inside it.
+	// shortcut: a command run in the milliseconds between still wins; give
+	// Store.Reject a check if that bites.
 	_, err = edit.Reject(w.s, w.y, t, kind, why, r.DuplicateOf, time.Now(), func(cur *ticket.Ticket) error {
-		if r.Version == "" {
-			return unread(cur)
-		}
 		if err := check(cur); err != nil {
 			return err
 		}
@@ -371,14 +358,14 @@ func (w *webSource) Reject(id string, r web.Reject) error {
 }
 
 // filing judges the ticket an Archive, File away or Delete takes: it has to be
-// the one the person was shown. Path is "" only on a ticket read off its ref,
-// where a version has to be named.
+// the one the person was shown. Of one shown as its ref has it a version has to
+// be named.
 func (w *webSource) filing(f web.Filing) func(*ticket.Ticket) error {
 	return func(t *ticket.Ticket) error {
 		if err := move.CheckFrom(t, f.From); err != nil {
 			return err
 		}
-		if t.Path == "" {
+		if offRef(t) {
 			if f.Version == "" {
 				return unread(t)
 			}
@@ -389,37 +376,19 @@ func (w *webSource) filing(f web.Filing) func(*ticket.Ticket) error {
 	}
 }
 
-// leftOld says where the copy of an old file is that held more than its ref
-// ever did.
-func (w *webSource) leftOld(id string, old refsync.OldFile) {
-	if old.Unsent {
-		w.late.warn(id, fmt.Sprintf("%s: its file here held changes the ticket on the remote never had; a copy is in %s.", ticket.Handle(id), old.Kept))
-	}
-}
-
 func (w *webSource) Archive(id string, f web.Filing) error {
 	defer w.begin()()
-	res, err := edit.ArchiveAnywhere(w.s, w.y, id, w.inOwnTree(gate.Env{}, nil).DeriveCommits, w.filing(f))
-	return w.filed(id, res, err)
+	return w.filed(id, edit.ArchiveAnywhere(w.s, w.y, id, w.inOwnTree(gate.Env{}, nil).DeriveCommits, w.filing(f)))
 }
 
 // filed is what an Archive or File away answers.
-func (w *webSource) filed(id string, res *edit.FiledRef, err error) error {
-	if res != nil && res.Ticket != nil {
-		w.leftOld(res.Ticket.ID, res.Old)
-		// Filed all the same: a warning on a write that stands, not a refusal.
-		if err != nil {
-			w.late.warn(res.Ticket.ID, err.Error())
-			err = nil
-		}
-	}
+func (w *webSource) filed(id string, err error) error {
 	if err != nil {
 		if t, lerr := w.s.Load(id); lerr == nil {
 			err = pageErr(t, err)
 		}
-		return w.saved(webErr(err))
 	}
-	return w.saved(nil)
+	return w.saved(webErr(err))
 }
 
 func (w *webSource) Restore(id string) error {
@@ -429,18 +398,14 @@ func (w *webSource) Restore(id string) error {
 
 func (w *webSource) Logbook(id string, f web.Filing) error {
 	defer w.begin()()
-	res, err := edit.LogbookAnywhere(w.s, w.y, id, coreidentity.LogbookFolder(w.s.Actor, time.Now()), w.inOwnTree(gate.Env{}, nil).DeriveCommits, w.filing(f))
-	return w.filed(id, res, err)
+	return w.filed(id, edit.LogbookAnywhere(w.s, w.y, id, coreidentity.LogbookFolder(w.s.Actor, time.Now()), w.inOwnTree(gate.Env{}, nil).DeriveCommits, w.filing(f)))
 }
 
 func (w *webSource) Delete(id, confirm string, f web.Filing) error {
 	defer w.begin()()
 	// Loaded first: after the delete there is nothing left to word it from.
 	t, lerr := w.s.Load(id)
-	res, err := edit.DeleteAnywhere(w.s, w.y, id, confirm, w.filing(f))
-	if res != nil && res.Ticket != nil {
-		w.leftOld(res.Ticket.ID, res.Old)
-	}
+	err := edit.DeleteAnywhere(w.s, w.y, id, confirm, w.filing(f))
 	if err != nil && lerr == nil {
 		err = pageErr(t, err)
 	}

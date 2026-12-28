@@ -129,7 +129,7 @@ func pageErr(t *ticket.Ticket, err error) error {
 	case errors.As(err, &r) && r.Reason == "after_done_open":
 		head, _, _ := strings.Cut(r.Message, " — tick each")
 		return &edit.Refusal{Reason: r.Reason, Kind: r.Kind, Message: head + " — tick each step in the panel"}
-	case errors.Is(err, ticket.ErrStale), errors.Is(err, ticket.ErrOnRefOnly):
+	case errors.Is(err, ticket.ErrStale), errors.Is(err, ticket.ErrMoved), errors.Is(err, ticket.ErrChanged):
 		return fmt.Errorf("%s changed on the remote meanwhile; nothing was written — press again: %w", h, ticket.ErrStale)
 	case errors.Is(err, ticket.ErrLeftBehind):
 		return fmt.Errorf("%s is filed away, and this card is a copy left behind; nothing was written — remove the file %s by hand: %w", h, t.Path, ticket.ErrLeftBehind)

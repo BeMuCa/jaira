@@ -31,7 +31,7 @@ func Claim(s *ticket.Store, id, sessionID string, steal bool, now time.Time) (*C
 		// A ticket rejected only on its ref has no file here to delete.
 		h := ticket.Handle(t.ID)
 		way := "delete its file here and 'jaira pull " + h + "'"
-		if t.ReadOnly {
+		if t.RefOnly {
 			way = "'jaira pull " + h + "'"
 		}
 		return nil, refuse(Invalid, "rejected",
@@ -42,8 +42,12 @@ func Claim(s *ticket.Store, id, sessionID string, steal bool, now time.Time) (*C
 		return nil, err
 	}
 	res := &ClaimResult{Now: now}
-	res.Holder, res.Since, res.Stale = session.StaleClaim(t, sessionID)
-	res.Ticket, err = s.Mutate(t.ID, ClaimChange(sessionID, steal, now))
+	claim := ClaimChange(sessionID, steal, now)
+	res.Ticket, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
+		// Asked under the lock and before the write, which overwrites it.
+		res.Holder, res.Since, res.Stale = session.StaleClaim(t, sessionID)
+		return claim(t)
+	})
 	if err != nil {
 		return nil, err
 	}

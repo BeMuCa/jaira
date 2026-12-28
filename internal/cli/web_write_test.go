@@ -322,8 +322,8 @@ func TestWebRefusesWritesToAnUnknownLane(t *testing.T) {
 	}
 }
 
-// A ticket on its ref only has no file to write, and a file behind its ref
-// would overwrite it: both are written on the ref.
+// A ticket on its ref only is written there; a file behind its ref is brought up
+// with the write.
 func TestWebWritesARefOnlyAndAStaleTicketOnItsRef(t *testing.T) {
 	ada, _ := twoBoards(t)
 	id := createTicket(t, ada, "On the ref")
@@ -334,7 +334,7 @@ func TestWebWritesARefOnlyAndAStaleTicketOnItsRef(t *testing.T) {
 
 	clone, h, _, _ := staleOnDisk(t)
 	s := hubOver(t, clone)
-	if ans := s.want(200, "PATCH", "/"+h, `{"goal":"kept"}`); ans["behind-ref"] != true || ans["goal"] != "kept" {
+	if ans := s.want(200, "PATCH", "/"+h, `{"goal":"kept"}`); ans["behind-ref"] == true || ans["goal"] != "kept" {
 		t.Errorf("behind: %v", ans)
 	}
 }
@@ -1157,7 +1157,7 @@ func TestWebAssigneeThatCannotBeWrittenSaysSo(t *testing.T) {
 	}
 }
 
-// A file behind its ref takes an assignee on the ref, a ticket filed away none, and a phone
+// A file behind its ref takes an assignee on the ref's state, a ticket filed away none, and a phone
 // that was shown an alias matches the name stored.
 func TestWebAssigneeForAPhoneAndAFileThatCannotTakeOne(t *testing.T) {
 	ada, _ := twoBoards(t)
@@ -1192,13 +1192,9 @@ func TestWebAssigneeForAPhoneAndAFileThatCannotTakeOne(t *testing.T) {
 	b.want(404, "PATCH", "/"+id, `{"assignee":"ada"}`)
 
 	clone, h, path, _ := staleOnDisk(t)
-	before, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
 	hubOver(t, clone).want(200, "PATCH", "/"+h, `{"assignee":"ada"}`)
-	if now, _ := os.ReadFile(path); string(now) != string(before) {
-		t.Errorf("a file behind its ref was written:\n%s", now)
+	if now, _ := os.ReadFile(path); !strings.Contains(string(now), "\nassignee: ada\n") {
+		t.Errorf("the file was not brought up:\n%s", now)
 	}
 }
 
@@ -1207,5 +1203,15 @@ func TestCreateSaysTheRemoteDeniedIt(t *testing.T) {
 	refusePushes(t, ada, "You are not allowed to push code to this project.")
 	if got := jsonOf(t, ada, "create", "x")["file-only-reason"]; got != "the remote does not let you write" {
 		t.Errorf("file-only-reason = %v", got)
+	}
+}
+
+// J1ZPNG: a write the store refuses is an answer for the person on the page, not
+// a failure of the server.
+func TestThePageHearsEveryRefusalOfAWriteAsAConflict(t *testing.T) {
+	for _, refusal := range []error{ticket.ErrStale, ticket.ErrRejected, ticket.ErrMoved, ticket.ErrChanged} {
+		if err := webErr(fmt.Errorf("A3K9QP: %w", refusal)); !errors.Is(err, web.ErrConflict) {
+			t.Errorf("%v: not a conflict: %v", refusal, err)
+		}
 	}
 }

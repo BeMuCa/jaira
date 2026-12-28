@@ -55,7 +55,7 @@ func ReadyToFile(set *Set, tickets []*ticket.Ticket) int {
 	}
 	n := 0
 	for _, t := range tickets {
-		if t.Status == terminal.ID && !t.ReadOnly {
+		if t.Status == terminal.ID && !t.RefOnly {
 			n++
 		}
 	}

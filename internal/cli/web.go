@@ -130,6 +130,22 @@ change. It only reads, until a device is registered (below). Its Overview shows
 the cockpit's Overview, and under "Workers" every worker of yours: all
 projects, all your computers, as 'jaira worker overview' does.
 
+Messages, at /messages, is what key i opens in 'jaira board', in two tabs. The
+number beside it in the navigation is how much is not read. "Notifications" lists the
+same entries in the same order, and before them the questions the cockpit holds
+open for you. Click one to open its ticket or its conversation, or to unfold it;
+the check mark takes it off the list, as x does in 'jaira board'. For a question of a
+chat that hides it here only: it stays open until somebody answers it, under
+Waiting or in the chat. "Chat" lists the people of the project with their unread
+messages. What you write goes out as 'jaira msg' sends it, encrypted; when
+somebody has no message key yet, the page says what they have to do. A text you
+have not sent stays in the browser with the person it is for. @ and a ticket or a
+milestone in a message is a link to it. Opening the page puts this computer's
+message key on the people list, as opening the board does.
+Messages and questions are for you alone: on this computer the page gives them to
+your own user only (checked on Linux), and through --allow-host only to an
+unlocked device (below); the number is all that others see there.
+
 Every answer with an error, every failed fetch or push and every crash is
 written with its time and cause to a log outside the repository; the command
 prints its path when it starts.
@@ -145,7 +161,7 @@ proxy on the same machine can pass the page on to a phone or another computer:
 Everybody who reaches that proxy can read every repository this server serves,
 their settings and lane files included; every change that comes through it is
 refused, unless a registered device signed it: a decision, an answer, a new
-ticket, an assignee.
+ticket, an assignee, a message.
 
 A phone or a computer may decide there as well, once 'jaira web device add'
 registered it, for every repository: ok, fix or ticket on each note, a text, and
@@ -155,8 +171,8 @@ or until "Lock", in all repositories; every Execute is signed on the device, for
 that ticket of that repository as it was shown and once only. An open cockpit in
 that repository checks the signature again, carries the decision out and answers
 on the page; without one the decision waits. Once unlocked, the device also
-creates a ticket and changes the assignee of one, under Board: it signs the whole
-content, 'jaira web' checks that and writes it itself, without a cockpit. Known limit: a
+reads and writes Messages, creates a ticket and changes the assignee of one: it
+signs the whole content, 'jaira web' checks that and writes it itself, without a cockpit. Known limit: a
 program running as your user can still call 'jaira move --force'; the signature
 protects the page, not the machine.
 docs/PHONE.md walks through it.

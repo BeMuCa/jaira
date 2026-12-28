@@ -47,6 +47,7 @@ export interface BoardTicket {
   tags?: string[] | null;
   goal?: string;
   assignee?: string;
+  updated_at?: string;
   ready?: boolean;
   'on-ref-only'?: boolean;
   'behind-ref'?: boolean;

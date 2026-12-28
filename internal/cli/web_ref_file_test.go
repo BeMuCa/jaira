@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -56,7 +55,8 @@ func (d *decidable) standing() bool {
 	return gitOut(d.t, d.bare, "for-each-ref", gitref.RefName(d.id)) != ""
 }
 
-// kept are the texts in replaced/.
+// kept are the texts put aside: the last one of a deleted ref in replaced/, that
+// of an old file in the outbox's refused/.
 func (d *decidable) kept() []string {
 	d.t.Helper()
 	s, err := ticket.At(d.ada)
@@ -64,6 +64,8 @@ func (d *decidable) kept() []string {
 		d.t.Fatal(err)
 	}
 	files, _ := filepath.Glob(filepath.Join(s.StateDir(), "replaced", d.id+"-*.md"))
+	old, _ := filepath.Glob(filepath.Join(s.StateDir(), "outbox", "refused", d.id+"-*.md"))
+	files = append(files, old...)
 	var out []string
 	for _, f := range files {
 		b, _ := os.ReadFile(f)
@@ -72,7 +74,7 @@ func (d *decidable) kept() []string {
 	return out
 }
 
-// gone says the old file left tickets/ and a copy of it lies in replaced/.
+// gone says the old file left tickets/ and a copy of it is kept.
 func (d *decidable) gone() {
 	d.t.Helper()
 	if files := ticketFiles(d.t, d.ada); len(files) != 0 {
@@ -105,7 +107,7 @@ func TestWebFilesATicketWithoutACurrentFile(t *testing.T) {
 					t.Errorf("commit %s or the assignee is missing:\n%s", head, got)
 				}
 				// A hand edit nobody sent is named, with where it went.
-				if warned := fmt.Sprint(ans["not_queued"]); (place == "behind") != strings.Contains(warned, "replaced") {
+				if warned := fmt.Sprint(ans["not_queued"]); (place == "behind") != strings.Contains(warned, "a copy is in") {
 					t.Errorf("warning %q", warned)
 				}
 				if code, _ := d.b.call("GET", "/"+d.id, ``); code != 200 {
@@ -168,21 +170,6 @@ func TestWebRestoreOfAHandNamedCopy(t *testing.T) {
 	}
 	if _, err := os.Stat(hand); err != nil || len(ticketFiles(t, d.ada)) != 0 {
 		t.Errorf("copy %v, ticket files %v", err, ticketFiles(t, d.ada))
-	}
-}
-
-func TestWebDeleteKeepsAnOldFileWrittenDuringThePush(t *testing.T) {
-	d := newDecidable(t, "behind", "in-progress", "grace", false)
-	hook := "#!/bin/sh\necho 'late line' >> '" + d.path + "'\n"
-	if err := os.WriteFile(filepath.Join(d.bare, "hooks", "pre-receive"), []byte(hook), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	code, ans := filings[2].press(d)
-	if said := fmt.Sprint(ans["error"]); code == 200 || !strings.Contains(said, "written to meanwhile") || !strings.Contains(said, d.path) {
-		t.Errorf("%d %v", code, ans)
-	}
-	if got, err := os.ReadFile(d.path); err != nil || string(got) != string(d.old)+"late line\n" {
-		t.Errorf("old file: %v\n%s", err, got)
 	}
 }
 
@@ -348,16 +335,20 @@ func TestWebFilingHalfFailures(t *testing.T) {
 							d.t.Fatal(err)
 						}
 					}
-					os.RemoveAll(filepath.Join(s.StateDir(), "replaced"))
-					if err := os.MkdirAll(s.StateDir(), 0o755); err != nil {
-						d.t.Fatal(err)
-					}
-					if err := os.WriteFile(filepath.Join(s.StateDir(), "replaced"), nil, 0o644); err != nil {
-						d.t.Fatal(err)
+					// Where a copy of the old file goes, and the last text of a deleted ref.
+					for _, dir := range []string{filepath.Join("outbox", "refused"), "replaced"} {
+						dir = filepath.Join(s.StateDir(), dir)
+						os.RemoveAll(dir)
+						if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+							d.t.Fatal(err)
+						}
+						if err := os.WriteFile(dir, nil, 0o644); err != nil {
+							d.t.Fatal(err)
+						}
 					}
 				}},
 			} {
-				if c.only != "" && c.only != f.name || c.name == "copy not writable" && (f.name == "file away" || place == "ref" && f.name == "delete") {
+				if waits(place, c.name) || c.only != "" && c.only != f.name || c.name == "copy not writable" && (f.name == "file away" || place == "ref" && f.name == "delete") {
 					continue
 				}
 				t.Run(place+"/"+f.name+"/"+c.name, func(t *testing.T) {
@@ -386,6 +377,35 @@ func TestWebFilingHalfFailures(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+// A write on an old file is made on the ref's state in the file. When the push
+// fails it waits there like any file's write, and the answer names what is kept
+// of the old file.
+func TestWebWriteOnAnOldFileWaits(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		meanwhile func(d *decidable)
+		arrives   bool
+	}{
+		{"push denied", func(d *decidable) { denyPushes(d.t, d.ada) }, false},
+		{"lost race", raceOnPush, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d := newDecidable(t, "behind", "in-progress", "grace", false)
+			c.meanwhile(d)
+			ans := d.b.want(200, "PATCH", "/"+d.id, `{"goal":"mine","version":`+quote(d.shown()["version"].(string))+`}`)
+			if said := fmt.Sprint(ans["not_queued"]); !strings.Contains(said, "a copy is in") {
+				t.Errorf("said %q", said)
+			}
+			if on := d.onRef(); strings.Contains(on, "goal: mine") != c.arrives {
+				t.Errorf("on the ref:\n%s", on)
+			}
+			if got := d.shown(); got["goal"] != "mine" || !slices.Contains(d.kept(), string(d.old)) {
+				t.Errorf("goal %v, kept %q", got["goal"], d.kept())
+			}
+		})
 	}
 }
 
@@ -421,39 +441,8 @@ func TestWebInputsOnARefAsOnAFile(t *testing.T) {
 			if got := patch(200, "title", "Renamed")["title"]; got != "Renamed" {
 				t.Errorf("title %v", got)
 			}
-			if d.path != "" {
-				d.untouched()
-			}
-		})
-	}
-}
-
-// Filed, but the old file stays: the answer says so, names the file and keeps
-// the hint where its unsent text lies.
-func TestWebFilingNamesAnOldFileItCannotRemove(t *testing.T) {
-	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
-		t.Skip("needs a folder that refuses a removal")
-	}
-	for _, f := range filings[:2] {
-		t.Run(f.name, func(t *testing.T) {
-			d := newDecidable(t, "behind", f.lane, "grace", true)
-			dir := filepath.Dir(d.path)
-			if err := os.Chmod(dir, 0o555); err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
-			code, ans := f.press(d)
-			said := fmt.Sprint(ans["not_queued"])
-			if code != 200 || len(d.filed()) != 1 {
-				t.Fatalf("%d %v, filed %v", code, ans, d.filed())
-			}
-			for _, want := range []string{"is " + map[string]string{"archive": "archived", "file away": "filed away"}[f.name], "by hand", d.path, "replaced"} {
-				if !strings.Contains(said, want) {
-					t.Errorf("want %q in %q", want, said)
-				}
-			}
-			if strings.Contains(said, "is not ") {
-				t.Error(said)
+			if place == "behind" {
+				d.written()
 			}
 		})
 	}
@@ -497,7 +486,7 @@ func TestWebRestoreAfterArchive(t *testing.T) {
 		meanwhile   func(d *decidable)
 	}{
 		{name: "ref only", place: "ref"},
-		{name: "behind", place: "behind"},
+		{name: "behind", place: "behind", file: true},
 		{name: "CRLF copy", place: "ref", meanwhile: func(d *decidable) {
 			p := d.filed()[0]
 			b, _ := os.ReadFile(p)

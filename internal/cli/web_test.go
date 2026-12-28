@@ -530,21 +530,18 @@ func TestWebShowsTheNewerOfFileAndRef(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if behind, _ := d["behind-ref"].(bool); loose[0].BehindRef != behind {
-			t.Errorf("behind_ref: card %v, detail %v; want the same", loose[0].BehindRef, behind)
-		}
 		return loose[0].Lane, fmt.Sprint(d["status"]), loose[0]
 	}
 
 	fileSays(t, tk.Path, "in-progress", "2026-09-10T08:00:00Z")
-	if c, d, card := lanes(); c != "signoff" || d != "signoff" || !card.BehindRef {
-		t.Errorf("file older than its ref: card %q, detail %q, behind_ref %v; want signoff from the ref, marked", c, d, card.BehindRef)
+	if c, d, _ := lanes(); c != "signoff" || d != "signoff" {
+		t.Errorf("file older than its ref: card %q, detail %q; want signoff from the ref", c, d)
 	}
 
 	fileSays(t, tk.Path, "in-progress", "2099-01-01T00:00:00Z")
 	c, d, card := lanes()
-	if c != "in-progress" || d != "in-progress" || card.BehindRef {
-		t.Errorf("file newer than its ref: card %q, detail %q, behind_ref %v; want in-progress from the file, unmarked", c, d, card.BehindRef)
+	if c != "in-progress" || d != "in-progress" {
+		t.Errorf("file newer than its ref: card %q, detail %q; want in-progress from the file", c, d)
 	}
 	if card.CreatedAt.IsZero() || !card.CreatedAt.Equal(tk.CreatedAt) {
 		t.Errorf("card created_at = %v; want %v", card.CreatedAt, tk.CreatedAt)

@@ -86,7 +86,7 @@ func TestApplyExternalEditWritesThroughTheStore(t *testing.T) {
 	}
 	tmp.Close()
 
-	if err := m.applyExternalEdit(id, tmp.Name()); err != nil {
+	if err := m.applyExternalEdit(id, tmp.Name(), original); err != nil {
 		t.Fatalf("applyExternalEdit: %v", err)
 	}
 
@@ -124,7 +124,7 @@ func TestEmptyExternalEditIsRefused(t *testing.T) {
 	}
 	empty.Close()
 
-	if err := m.applyExternalEdit(id, empty.Name()); err == nil {
+	if err := m.applyExternalEdit(id, empty.Name(), before.Doc().Body()); err == nil {
 		t.Error("an empty edit was accepted")
 	}
 	after, err := m.store.Load(id)
@@ -149,7 +149,7 @@ func TestExternalEditHoldingAControlCharacterIsWrittenWithoutIt(t *testing.T) {
 	if err := os.WriteFile(path, []byte(m.detail.Doc().Body()+"\nran \x1b[31mred\x1b[0m and\x0c a page\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.applyExternalEdit(id, path); err != nil {
+	if err := m.applyExternalEdit(id, path, m.detail.Doc().Body()); err != nil {
 		t.Fatalf("applyExternalEdit: %v", err)
 	}
 	got, err := m.store.Load(id)
@@ -172,7 +172,7 @@ func TestFailedExternalEditKeepsItsFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte("   \n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	m.Update(editorDoneMsg{id: m.detail.ID, path: path, dir: dir})
+	m.Update(editorDoneMsg{id: m.detail.ID, path: path, dir: dir, body: m.detail.Doc().Body()})
 	if _, err := os.Stat(path); err != nil {
 		t.Errorf("the refused edit's file is gone: %v", err)
 	}

@@ -206,14 +206,13 @@ func TestPullChecksOutTheHandedBranchBesideTheClone(t *testing.T) {
 	}
 }
 
-// A ticket on its ref that somebody else holds is not written without a pull,
-// and a plain pull does not take it: the refusal names --steal.
+// A plain pull does not take a ticket on its ref that somebody else holds: the
+// refusal names --steal.
 func TestPlainPullOfSomebodyElsesTicketIsRefused(t *testing.T) {
 	t.Setenv("JAIRA_USER", "")
 	ada, _ := twoBoards(t)
 	id := createTicket(t, ada, "Held by grace", "--assignee", "grace")
 	for says, args := range map[string][]string{
-		"pull it first":        {"dod", id, "--add", "another"},
 		"pass --steal to take": {"pull", id},
 	} {
 		out, err := runAndSend(t, ada, args...)

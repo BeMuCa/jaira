@@ -72,13 +72,15 @@ mixes committed content with scratch state.
   teamlead splits it into tickets) or a milestone.
   Its page `/waiting` is made for a phone: the tickets of every board of the
   project shown that wait for you, with the cockpit's light and the review's notes.
+  `/messages` has the notifications and the chat of `jaira board`, and the open
+  questions of your chats.
   `--allow-host <name>` lets a private proxy on the same machine, such as
   `tailscale serve`, pass the whole page on, every project of it, to read only —
   until you register the phone or another computer with `jaira web device add`:
   then Face ID, Touch ID, Windows Hello or a security key opens Execute,
   Translate, Explain and the open questions of your chats there, and the open
-  cockpit carries them out. A registered device also creates a ticket and
-  changes the assignee of one, without a cockpit ([docs/PHONE.md](docs/PHONE.md)).
+  cockpit carries them out. A registered device also creates a ticket,
+  changes the assignee of one, and reads and writes messages, without a cockpit ([docs/PHONE.md](docs/PHONE.md)).
   - Use case: sort a backlog into features with the mouse, then see how far
     each feature is.
 - **Lanes are agent steps.** A lane can carry a prompt, a model tier and the
@@ -759,7 +761,7 @@ at the board because she felt like it, decides to take it, and pulls. Ada looks
 again and the board tells her. Not a word was exchanged.
 
 A ticket nobody is working lives on its ref and nowhere else. Pulling it is
-what puts it on your disk, and that pull is a compare-and-swap, so exactly one
+what makes it yours and puts it on your disk, and that pull is a compare-and-swap, so exactly one
 person can be holding it:
 
 ```mermaid
@@ -786,11 +788,11 @@ sequenceDiagram
     Note over B: assignee cleared, file removed:<br/>anybody can pull it again
 ```
 
-Reading the board needs no pull: `jaira list`, `jaira next` and `jaira show`
-include tickets that are still on their refs and mark them `[pull it]`. Every
-write refuses them with exit 3 and says which command changes that — a ticket
-you have not pulled is one you are not holding, and half-writing it is the one
-thing this rules out.
+Reading and changing a ticket needs no pull: `jaira list` and `jaira show` give
+the newest state from any checkout, and `jaira note`, `set`, `dod`, `claim` and
+`move` write it onto the ref, with a file here or without one. An older file
+here is brought up to the ref by the write; a line only that file had is kept
+aside first, and the command says where. Pulling is for taking a ticket over.
 
 **What each step buys**
 
@@ -1186,7 +1188,8 @@ changes for anybody.
   block with numbered options, or asked with `AskUserQuestion`, stands there
   word for word, copied without a model. Your answer is noted on the ticket as
   `answer:`, and every question with its answer is kept on this machine under
-  `~/.jaira/questions/`.
+  `~/.jaira/questions/`. The board lists them too, in Comms (`i`), and an
+  answer given there goes the same way.
 - `/cockpit ticket <id>` opens the same tab on a ticket: its reports and what its
   agents used (`~/.jaira/metrics.csv`, one row per session, in the columns of
   `scripts/lane-eval/metrics.sh`).
@@ -1263,7 +1266,7 @@ grows by one with every send-back (parking in blocked does not count);
 ```
 jaira                      open the home screen: your boards, and what each needs
 jaira board                open the board here directly
-jaira web                  the board in the browser, every repository: Board, Epics (sort tickets into epics), Roadmap, Logbook, Release notes, Settings; /waiting: what waits for you
+jaira web                  the board in the browser, every repository: Board, Epics (sort tickets into epics), Roadmap, Logbook, Messages, Release notes, Settings; /waiting: what waits for you
 jaira web --install-service    keep the board running in the background from every login (--uninstall-service removes it)
 jaira web device add       let a phone or a computer decide on /waiting (Face ID, Windows Hello, a security key) in every project; ls and rm list and remove phones
 jaira worker               the agents jaira started here and how each is doing; start <id>, logs <id>, stop <id> - in a Herdr tab, or as a background session of Claude Code
@@ -1362,7 +1365,7 @@ g G       first / last    m       move ticket      ?   help
 v         compact view    x       archive          r   reload
 z         hide empty lanes        q   quit
 u         only some people's tickets (space ticks, enter applies)
-i         Comms: what was handed to you and the chat with everybody active in the repository, counted in the head until the selection is on them (enter opens it, x deletes it, ↑ ↓ move)
+i         Comms: what was handed to you and the chat with everybody active in the repository, counted in the head until the selection is on them, a chat's question until it is answered (enter opens it or answers a chat's question, x deletes it, ↑ ↓ move)
 M         only some milestones' tickets (space ticks, enter applies)
 l         every ticket linked to the selected one (l or esc closes it)
 L         Milestone Roadmap: bubbles filled by done/total, arrows for what comes after what

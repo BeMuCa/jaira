@@ -59,7 +59,7 @@ func (w *webSource) Filed() ([]web.LogbookEntry, error) {
 		// Read-only is a ticket with no file here; any other still has one
 		// among the tickets, left there by a pull.
 		place := link.PlaceBoard
-		if t.ReadOnly {
+		if t.RefOnly {
 			place = link.PlaceRef
 		}
 		out = append(out, logbookEntry(t, place, who))

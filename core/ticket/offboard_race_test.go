@@ -19,12 +19,12 @@ type operation struct {
 // The four ways a ticket file leaves tickets/.
 var offboard = []operation{
 	{"archive", true, func(s *Store, id string) error { _, err := s.Archive(id); return err }},
-	{"logbook", true, func(s *Store, id string) error { _, err := s.Logbook(id, "as-20261222", nil); return err }},
+	{"logbook", true, func(s *Store, id string) error { _, err := s.Logbook(id, "as-20261222"); return err }},
 	{"reject", true, func(s *Store, id string) error {
 		_, err := s.Reject(id, RejectWontfix, "no", "", time.Now())
 		return err
 	}},
-	{"delete", false, func(s *Store, id string) error { _, err := s.Delete(id, nil); return err }},
+	{"delete", false, func(s *Store, id string) error { _, err := s.Delete(id); return err }},
 }
 
 func note(tk *Ticket) error { return AppendNote(tk.Doc(), "beside", time.Now(), "as") }
@@ -72,43 +72,37 @@ func TestAWriteBeforeLeavingTheBoard(t *testing.T) {
 	}
 }
 
-// atCheck runs hook once, the first time a ticket passing when is asked about:
-// after the operation has read it and before it has moved it.
+// atCheck runs hook once, under the ticket's lock: after an operation has read
+// the ticket and before it has moved it. written waits for the operation's own
+// write, which a rejection makes before it moves the file.
 type atCheck struct {
-	when  func(*Ticket) bool
-	fired atomic.Bool
-	hook  func()
+	written bool
+	fired   atomic.Bool
+	hook    func()
 }
 
-func (r *atCheck) Record(string, []byte) error      { return nil }
-func (r *atCheck) RecordFiled(string, []byte) error { return nil }
-func (r *atCheck) RecordDelete(string) error        { return nil }
-func (r *atCheck) CheckFresh(t *Ticket) error {
-	if r.when(t) && r.fired.CompareAndSwap(false, true) {
+func (r *atCheck) fire(at bool) {
+	if at && r.fired.CompareAndSwap(false, true) {
 		r.hook()
 	}
-	return nil
 }
 
+func (r *atCheck) Record(string, []byte) error           { r.fire(r.written); return nil }
+func (r *atCheck) RecordFiled(string, []byte) error      { return nil }
+func (r *atCheck) RecordDelete(string) error             { return nil }
+func (r *atCheck) Base(string, *Ticket) (*Ticket, error) { r.fire(!r.written); return nil, nil }
+func (r *atCheck) RecordRef(string, []byte) error        { return nil }
+func (r *atCheck) Replacing(*Ticket) error               { return nil }
+
 func TestAWriteWhileLeavingTheBoard(t *testing.T) {
-	// delete asks no CheckFresh: its moment is the check it takes.
 	for _, op := range offboard {
 		t.Run(op.name, func(t *testing.T) {
 			s, ts := trimStore(t, 1)
 			var got <-chan error
-			r := &atCheck{when: func(tk *Ticket) bool { return op.name != "reject" || tk.Rejected.Kind != "" }}
-			r.hook = func() {
+			s.Recorder = &atCheck{written: op.name == "reject", hook: func() {
 				got = beside(func() error { _, err := s.Mutate(ts[0].ID, note); return err })
-			}
-			s.Recorder = r
-			run := op.run
-			if op.name == "delete" {
-				run = func(s *Store, id string) error {
-					_, err := s.Delete(id, func(*Ticket) error { r.hook(); return nil })
-					return err
-				}
-			}
-			if err := run(s, ts[0].ID); err != nil {
+			}}
+			if err := op.run(s, ts[0].ID); err != nil {
 				t.Fatalf("%s: %v", op.name, err)
 			}
 			if got == nil {

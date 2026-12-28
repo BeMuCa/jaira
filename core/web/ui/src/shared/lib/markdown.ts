@@ -39,7 +39,7 @@ function unfetch(body: HTMLElement) {
 // javascript: links and event attributes that markdown itself can produce.
 export function renderMarkdown(text: string): string {
   // RETURN_DOM: a body in an inert document, where no picture is loaded.
-  const body = DOMPurify.sanitize(md.parse(text, { async: false }) as string, { RETURN_DOM: true });
+  const body = DOMPurify.sanitize(md.parse(text, { async: false }) as string, { RETURN_DOM: true }) as HTMLElement;
   unfetch(body);
   // A link in a note opens beside the page instead of replacing it.
   for (const a of body.querySelectorAll('a[href]')) {

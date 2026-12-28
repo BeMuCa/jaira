@@ -2,13 +2,13 @@
 
 The page `/waiting` of `jaira web` shows what waits for you, one project at a
 time; the choice at the top names every project jaira knows and how much waits
-in each, below it stand **Waiting** and **Overview**, and **Board** leads to the
-board. A registered device, a phone or a computer, can also press Execute there:
+in each, below it stand **Waiting**, **Overview** and **Messages**, and **Board**
+leads to the board. A registered device, a phone or a computer, can also press Execute there:
 ok, fix or ticket on each review note, a text, and the cockpit on your computer
 carries it out as if you had pressed it there. It can also translate a ticket,
 explain a note, answer the open questions of your chats, start Explain or Discuss
-on a ticket, and show the cockpit's Overview; on the board it creates a ticket
-and changes an assignee.
+on a ticket, and show the cockpit's Overview; on the board it creates a ticket,
+changes an assignee, and reads and writes messages.
 
 ## Set it up
 
@@ -141,6 +141,27 @@ Two boards in one git repository show the same tickets, epics and counts, as
   twice. Lost a device? Remove it: what it signed and nobody carried out is
   refused, in every project.
 
+## Messages
+
+**Messages** at the top of `/waiting`, and in the menu of the board, carries the
+number of what you have not read, on a locked page too. Press **Unlock to read**
+there; then it has two tabs. No cockpit has to be open.
+
+- **Notifications**: the same entries in the same order as `i` in `jaira board`,
+  the open questions of your chats first. Tap one to open its ticket or its
+  conversation, or to unfold it. The check mark takes it off the list here and in
+  `jaira board`. A question of a chat stays open all the same: answer it under
+  **Waiting**, or in `jaira board`.
+- **Chat**: the people of the project with their unread messages. Tap one to read
+  and write; the messages are then read, in `jaira board` too. **Send** goes the way of
+  `jaira msg`: encrypted, from the person `jaira web` runs as.
+- When somebody has no message key yet, or a new one you have not confirmed, the page
+  says who has to do what, and sends nothing.
+- What you type stays in this browser with the person it is for, through an error, a
+  Lock and a reload, until it is sent. If the answer got lost on the way, press again:
+  the same text is not sent twice.
+- `@` and a ticket, a milestone or a person in a message opens it.
+
 ## The Overview
 
 **Overview** at the top shows, once the page is unlocked, first a Summary and then
@@ -199,12 +220,15 @@ no worker changes.
   answers go only to a page that is unlocked: while it is locked nobody makes your
   cockpit ask a model, reads the questions of your chats or answers one, or sees
   the Overview, its Summary and its last state included.
+- Messages are read only by an unlocked device: each reading is signed. A message, a
+  read mark and a done mark are signed with their whole content and count once.
 - An answer is signed together with the question as you saw it, and counts once.
 - A change of an assignee is signed with the ticket, the new name and the name you
   saw, a new ticket with every field of the form, the board and the epic. Both
   are for one project and written once, also when a lost answer makes you press
   again; `jaira web` remembers that for 30 days. A new ticket takes no lane and
-  follows no other. `jaira web` takes no other kind of change from a phone.
+  follows no other. But for the messages above, `jaira web` takes no other kind
+  of change from a phone.
 
 ## What does not
 

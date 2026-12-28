@@ -1,7 +1,6 @@
 <script lang="ts">
   import { age, date } from '@/shared/lib';
   import Icon from '@/shared/ui/Icon.svelte';
-  import { BEHIND } from '../model/behind';
   import type { Ticket } from '../model/types';
   import { placeLabel, badgeLane, fate } from '../model/place';
   import { shortAssignee } from '../model/assignee';
@@ -37,7 +36,6 @@
       how === 'rejected' && `rejected: ${ticket.rejected}${ticket.rejected_why ? ` – ${ticket.rejected_why}` : ''}`,
       ticket.created_at && `created ${date(ticket.created_at)}`,
       ticket.updated_at && `untouched ${age(ticket.updated_at)}`,
-      ticket.behind_ref && BEHIND,
       !ticket.direct && `counted through ${ticket.via ? handleOf(ticket.via) : 'follows/parent'}: take that one out to remove this`,
     ].filter(Boolean) as string[],
   );
@@ -76,7 +74,6 @@
   {#if place}<span class="mark" class:where={how === 'rejected' || how === 'left'}>{MARKS[ticket.place] ?? place}</span>{/if}
   {#if how === 'left'}<span class="mark">unfinished</span>{/if}
   {#if how === 'rejected'}<span class="mark bad">rejected</span>{/if}
-  {#if ticket.behind_ref}<span class="mark warn">file behind ref</span>{/if}
   {#if ticket.assignee}<span class="who">{shortAssignee(ticket.assignee)}</span>{/if}
   <span class="lane" class:off={place !== '' && ticket.place !== 'ref'}><LaneBadge lane={badgeLane(ticket)} /></span>
   {#if onremove}

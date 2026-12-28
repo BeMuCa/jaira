@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -44,13 +43,6 @@ const (
 	commsMinRows   = 3
 )
 
-// chatRef is a ticket or a milestone a message points at with @.
-type chatRef struct {
-	ticketID    string
-	milestoneID string
-	label       string
-}
-
 // chatKey is a chat: the board it is on and the slug of the other person.
 type chatKey struct{ board, slug string }
 
@@ -77,7 +69,7 @@ type chatAuthorsMsg struct {
 // it was.
 func (m *Model) loadInbox() {
 	m.inboxStuck = false
-	st, err := inbox.Load(m.store.RepoStateDir())
+	looked, err := inbox.Look(m.store, m.allTickets, m.milestones, m.isMe, refsync.PRKnown(m.store.RepoStateDir()), time.Now(), m.chatQuestions())
 	if err != nil {
 		m.warnings = append(m.warnings, "inbox: "+err.Error())
 		return
@@ -86,17 +78,7 @@ func (m *Model) loadInbox() {
 	if e, ok := m.selectedEntry(); ok {
 		selected = e.Key
 	}
-	m.inboxEntries, m.inboxMarked, m.inboxRead = nil, map[string]bool{}, map[string]bool{}
-	derived := inbox.DeriveBoard(m.store, m.allTickets, m.milestones, m.isMe, refsync.PRKnown(m.store.RepoStateDir()), time.Now())
-	m.inboxEntries = inbox.Visible(*st, derived)
-	sort.SliceStable(m.inboxEntries, func(i, j int) bool {
-		a, _ := inbox.Section(m.inboxEntries[i].Kind)
-		b, _ := inbox.Section(m.inboxEntries[j].Kind)
-		return a < b
-	})
-	for k := range st.Read {
-		m.inboxRead[k] = true
-	}
+	m.inboxEntries, m.inboxMarked, m.inboxRead = looked.Entries, map[string]bool{}, looked.Read
 	for _, e := range m.inboxEntries {
 		if e.ID != "" {
 			m.inboxMarked[e.ID] = true
@@ -113,8 +95,8 @@ func (m *Model) loadInbox() {
 		last++ // the place of an entry that left may be below the last row
 	}
 	m.commsIdx = min(m.commsIdx, max(0, last))
-	if gone := inbox.ReadGone(m.store, st.Read, derived, m.allTickets, m.milestones); len(gone) > 0 {
-		if err := inbox.ForgetRead(m.store.RepoStateDir(), gone); err != nil {
+	if len(looked.Gone) > 0 {
+		if err := inbox.ForgetRead(m.store.RepoStateDir(), looked.Gone); err != nil {
 			m.inboxStuck = true
 			m.warnings = append(m.warnings, "inbox: "+err.Error())
 		}
@@ -122,6 +104,7 @@ func (m *Model) loadInbox() {
 	if m.mode == modeComms && m.commsTab == commsChat {
 		m.refreshChat()
 	}
+	m.checkAnswering()
 	m.readShown()
 }
 
@@ -134,7 +117,7 @@ func (m *Model) markRead(match func(inbox.Entry) bool) {
 	}
 	var entries []inbox.Entry
 	for _, e := range m.inboxEntries {
-		if !m.inboxRead[e.Key] && match(e) {
+		if !m.inboxRead[e.Key] && e.Kind != inbox.ChatQuestion && match(e) {
 			entries = append(entries, e)
 		}
 	}
@@ -175,7 +158,7 @@ func (m *Model) readShown() {
 			return false
 		}
 		// A message that could not be read has no line and no time.
-		return e.At.IsZero() && m.sentBy(e, partner) || slices.ContainsFunc(m.chatLines, func(l inbox.ChatLine) bool {
+		return e.At.IsZero() && m.chatPerson.Wrote(e, partner) || slices.ContainsFunc(m.chatLines, func(l inbox.ChatLine) bool {
 			return !l.Out && sameMail(l.Mail, inbox.Mail{From: e.From, Text: e.Text, At: e.At})
 		})
 	})
@@ -186,26 +169,11 @@ func sameMail(a, b inbox.Mail) bool {
 	return a.From == b.From && a.Text == b.Text && a.At.Equal(b.At)
 }
 
-// sentBy says whether e is a message from this chat partner, under any of their
-// names. An entry about a ref that cannot be read names the slug itself.
-func (m *Model) sentBy(e inbox.Entry, partner string) bool {
-	return e.Kind == inbox.Message && (m.partnerOf(e.From) == partner || m.partnerOf(inbox.Slug(e.From)) == partner)
-}
-
-// partnerOf is the chat partner an inbox slug belongs to: the slug itself unless
-// it is made from another name of a listed person.
-func (m *Model) partnerOf(slug string) string {
-	if p, ok := m.chatPerson[slug]; ok {
-		return p
-	}
-	return slug
-}
-
 // unreadFrom is how many messages from one chat partner are unread.
 func (m *Model) unreadFrom(partner string) int {
 	n := 0
 	for _, e := range m.inboxEntries {
-		if !m.inboxRead[e.Key] && m.sentBy(e, partner) {
+		if !m.inboxRead[e.Key] && m.chatPerson.Wrote(e, partner) {
 			n++
 		}
 	}
@@ -300,6 +268,11 @@ func (m *Model) keyComms(k tea.KeyPressMsg) tea.Cmd {
 	s := cmdKey(k)
 	if m.chatRefs != nil {
 		m.keyChatRefs(s)
+		return nil
+	}
+	m.answerStatus = ""
+	if m.answering != nil {
+		m.keyAnswering(k, s)
 		return nil
 	}
 	chat := m.commsTab == commsChat
@@ -401,6 +374,10 @@ func (m *Model) moveDrafts() {
 // keyChatTyping is a key while writing a message: enter sends, esc stops
 // writing and keeps what was written, and the rest is text.
 func (m *Model) keyChatTyping(k tea.KeyPressMsg, s string) tea.Cmd {
+	if m.keySuggest(s) {
+		return nil
+	}
+	defer m.typedOn()
 	switch s {
 	case "esc":
 		m.chatFocus, m.chatStatus = chatConversation, ""
@@ -489,10 +466,11 @@ func (m *Model) openMention() {
 	if m.chatMsgIdx < 0 || m.chatMsgIdx >= len(m.chatLines) {
 		return
 	}
-	refs := m.chatMentions(m.chatLines[m.chatMsgIdx].Text)
+	text := m.chatLines[m.chatMsgIdx].Text
+	refs := onePerPerson(append(inbox.Refs(text, m.allTickets, m.milestones), m.peopleIn(text)...))
 	switch len(refs) {
 	case 0:
-		m.chatStatus = "this message points at no ticket or milestone"
+		m.chatStatus = "this message points at no ticket or milestone and at nobody to write to"
 	case 1:
 		m.openChatRef(refs[0])
 	default:
@@ -500,38 +478,20 @@ func (m *Model) openMention() {
 	}
 }
 
-// chatMentions are the tickets and milestones a message names with @: a
-// ticket by its handle, a milestone by its name or ID. A name that is neither
-// points at nothing. The text is someone else's, so only what it names that
-// exists on this board comes back, labelled from the board, cleaned.
-func (m *Model) chatMentions(text string) []chatRef {
-	var out []chatRef
-	for _, name := range inbox.Mentions(text) {
-		if i := slices.IndexFunc(m.allTickets, func(t *ticket.Ticket) bool { return strings.EqualFold(ticket.Handle(t.ID), name) }); i >= 0 {
-			t := m.allTickets[i]
-			out = append(out, chatRef{ticketID: t.ID, label: ticket.Handle(t.ID) + "  " + inbox.Clean(t.Title)})
-			continue
-		}
-		for _, ms := range m.milestones {
-			if ms.Name == name || strings.EqualFold(ms.ID, name) {
-				out = append(out, chatRef{milestoneID: ms.ID, label: "milestone " + inbox.Clean(ms.Name)})
-				break
-			}
-		}
-	}
-	return out
-}
-
-// openChatRef opens a ticket's detail, from which esc comes back to Comms, or a
-// milestone in the roadmap.
-func (m *Model) openChatRef(r chatRef) {
+// openChatRef opens a ticket's detail, from which esc comes back to Comms, a
+// milestone in the roadmap, or the conversation with a person.
+func (m *Model) openChatRef(r inbox.Ref) {
 	m.chatRefs = nil
-	if r.milestoneID != "" {
-		m.openLayer()
-		m.openMilestoneDetail(r.milestoneID)
+	if r.Person != "" {
+		m.openChatPartner(r.Person)
 		return
 	}
-	t, err := m.store.Load(r.ticketID)
+	if r.Milestone != "" {
+		m.openLayer()
+		m.openMilestoneDetail(r.Milestone)
+		return
+	}
+	t, err := m.store.Load(r.Ticket)
 	if err != nil {
 		m.notify(err.Error(), true)
 		return
@@ -587,11 +547,19 @@ func (m *Model) selectedEntry() (inbox.Entry, bool) {
 }
 
 // openCommsEntry is enter on an entry. It removes nothing: only x does. A
-// message opens the chat with the person who wrote it; an entry about a ticket
-// opens the ticket's detail, without acking the ticket's entries.
+// message opens the chat with the person who wrote it; a chat's question is
+// answered (keyAnswering); an entry about a ticket opens the ticket's detail,
+// without acking the ticket's entries.
 func (m *Model) openCommsEntry(e inbox.Entry) {
 	if e.Kind == inbox.Message {
 		m.openChatWith(e.From)
+		return
+	}
+	if e.Chat != nil {
+		m.answering = &answering{key: e.Key, question: *e.Chat, pick: -1}
+		if len(e.Chat.Options) == 0 {
+			m.answering.pick = 0
+		}
 		return
 	}
 	if e.ID == "" {
@@ -611,7 +579,7 @@ func (m *Model) openCommsEntry(e inbox.Entry) {
 func (m *Model) openChatWith(name string) {
 	m.showCommsTab(commsChat)
 	for _, slug := range []string{name, inbox.Slug(name)} {
-		if i := slices.Index(m.chatPartners, m.partnerOf(slug)); i >= 0 {
+		if i := slices.Index(m.chatPartners, m.chatPerson.Partner(slug)); i >= 0 {
 			m.chatIdx, m.chatFocus = i, chatConversation
 			m.loadChat()
 			return
@@ -661,14 +629,10 @@ func (m *Model) chatPartner() string {
 	return m.chatPartners[m.chatIdx]
 }
 
-// loadChatPeople reads who the reader can chat with: everybody they have
-// messages with, then everybody else active here (identity.Active), each group by
-// name. A person is there once, whichever of their names on the people list the
-// messages are under, and the reader is not. Nothing but that list joins two
-// names: the other side reads its inboxes by it, and an answer to a name it does
-// not have would be lost. The cursor stays on its person, who stays in the list
-// until it leaves them: it never moves by itself onto somebody whose messages it
-// would read, or to whom a line is not addressed.
+// loadChatPeople reads who the reader can chat with (inbox.Circle). The cursor
+// stays on its person, who stays in the list until it leaves them: it never moves
+// by itself onto somebody whose messages it would read, or to whom a line is not
+// addressed.
 func (m *Model) loadChatPeople() {
 	current := m.chatPartner()
 	box, listed := m.refSync.Mail(), boardPeople.Load()
@@ -677,67 +641,17 @@ func (m *Model) loadChatPeople() {
 		m.chatPartners, m.chatFocus = nil, chatPeople
 		return
 	}
-	chats, err := box.Chats(listed)
+	c, err := box.Circle(listed, append(identity.Aliases(m.store.Root), m.myAliases...), m.allTickets, m.chatAuthors, current, m.chatNames)
 	if err != nil {
 		m.warnings = append(m.warnings, "chat: "+err.Error())
 		return
 	}
-	var mine []string
-	for _, a := range identity.Aliases(m.store.Root) {
-		mine = append(mine, inbox.Slug(a))
-	}
 	m.moveDrafts()
-	names := map[string]string{}
-	m.chatMail, m.chatPerson = chats, map[string]string{}
-	for _, p := range listed.Sorted() {
-		for _, n := range listed.Names(p.Name) {
-			slug, partner := inbox.Slug(n), inbox.Slug(listed.Canonical(n))
-			if was, ok := m.chatPerson[slug]; ok && was != partner {
-				partner = slug // a name of two people with one slug is neither's
-			}
-			m.chatPerson[slug] = partner
-		}
-		names[inbox.Slug(p.Name)] = p.Name
-	}
-	current = m.partnerOf(current)
-	var partners []string
-	add := func(partner string) {
-		if partner != "" && !slices.Contains(mine, partner) && !slices.Contains(partners, partner) {
-			partners = append(partners, partner)
-		}
-	}
-	for partner := range chats {
-		add(partner)
-	}
-	// A name the people list does not know under an email of the reader is the
-	// reader, on another computer; a listed one is who the list says, whichever
-	// email a shared computer commits with.
-	others := slices.DeleteFunc(slices.Clone(m.chatAuthors), func(a gitrepo.Author) bool { return m.isMe(a.Email) && listed.Find(a.Name) == nil })
-	for _, name := range identity.Active(m.allTickets, others, listed) {
-		partner := inbox.Slug(name)
-		names[partner] = name
-		add(partner)
-	}
-	if name, ok := m.chatNames[current]; ok && names[current] == "" {
-		names[current] = name
-	}
-	add(current)
-	m.chatNames = names
-	sort.SliceStable(partners, func(i, j int) bool {
-		a, b := partners[i], partners[j]
-		if talkedA, talkedB := len(chats[a]) > 0, len(chats[b]) > 0; talkedA != talkedB {
-			return talkedA
-		}
-		if nameA, nameB := strings.ToLower(m.chatName(a)), strings.ToLower(m.chatName(b)); nameA != nameB {
-			return nameA < nameB
-		}
-		return a < b
-	})
-	m.chatPartners = partners
-	if i := slices.Index(partners, current); i >= 0 {
+	m.chatPartners, m.chatNames, m.chatMail, m.chatPerson = c.Partners, c.Names, c.Talks, c.Slugs
+	if i := slices.Index(m.chatPartners, c.Slugs.Partner(current)); i >= 0 {
 		m.chatIdx = i
 	} else {
-		m.chatIdx, m.chatFocus = min(m.chatIdx, max(0, len(partners)-1)), chatPeople
+		m.chatIdx, m.chatFocus = min(m.chatIdx, max(0, len(m.chatPartners)-1)), chatPeople
 	}
 }
 
@@ -768,6 +682,8 @@ func (m *Model) renderComms() string {
 		chat := m.renderChat(rows)
 		if m.chatRefs != nil {
 			chat = m.overChatRefs(chat, rows)
+		} else if list := m.suggestions(); len(list) > 0 {
+			chat = m.overSuggestions(chat, rows, list)
 		}
 		b.WriteString(chat + strings.Repeat("\n", max(0, rows-strings.Count(chat, "\n"))))
 		b.WriteString("\n" + m.chatComposer())
@@ -777,7 +693,11 @@ func (m *Model) renderComms() string {
 		return b.String()
 	}
 	hints := m.commsHints()
-	b.WriteString(m.renderNotifications(m.commsRows(1 + len(hints))))
+	if m.answering != nil {
+		b.WriteString(m.renderAnswering(m.commsRows(1 + len(hints))))
+	} else {
+		b.WriteString(m.renderNotifications(m.commsRows(1 + len(hints))))
+	}
 	for _, l := range hints {
 		b.WriteString("\n" + styMeta.Render(l))
 	}
@@ -787,10 +707,17 @@ func (m *Model) renderComms() string {
 // commsHints are the footer lines of the tab shown.
 func (m *Model) commsHints() []string {
 	hints := []string{"enter open", "x del", "↑ ↓ move", "N C or shift+← → tabs", "esc close"}
-	if m.commsTab == commsChat {
+	switch {
+	case m.commsTab == commsChat:
 		hints = m.chatHints()
+	case m.answering != nil:
+		hints = m.answerHints()
 	}
-	return wrapHints(hints, max(1, m.commsInner()))
+	lines := wrapHints(hints, max(1, m.commsInner()))
+	if m.commsTab == commsNotification && m.answerStatus != "" {
+		lines = append(strings.Split(wrap(m.answerStatus, max(1, m.commsInner()), 0), "\n"), lines...)
+	}
+	return lines
 }
 
 // commsListWidth is the width of the notification list, left of the detail.
@@ -872,6 +799,8 @@ func commsRowText(e inbox.Entry) string {
 		return inbox.Clean(boardPeople.Load().Canonical(e.From)) + "  " + inbox.Clean(e.Text)
 	case e.Kind == inbox.WorkerNews:
 		return inbox.Clean(cmp.Or(ticket.Handle(e.ID), "workers")) + "  " + inbox.Clean(e.Text)
+	case e.Chat != nil:
+		return strings.TrimSpace(inbox.Clean(e.About) + "  " + inbox.Clean(e.Title))
 	case e.ID != "":
 		return inbox.Clean(ticket.Handle(e.ID)) + "  " + inbox.Clean(e.Title)
 	case inbox.AboutMessages(e.Kind):
@@ -910,6 +839,14 @@ func (m *Model) commsDetail(e inbox.Entry, width int) string {
 		}
 	}
 	b.WriteString(styLaneTitle.Render(truncate(inbox.Clean(inbox.Label(e.Kind)), width)) + "\n")
+	if e.Chat != nil {
+		field("about", e.About)
+		if !e.At.IsZero() {
+			field("at", e.At.Local().Format("2006-01-02 15:04"))
+		}
+		b.WriteString("\n" + strings.Join(questionLines(*e.Chat, width), "\n") + "\n")
+		return b.String()
+	}
 	if e.ID != "" {
 		field("ticket", ticket.Handle(e.ID)+"  "+e.Title)
 	} else {
@@ -930,17 +867,9 @@ func (m *Model) commsDetail(e inbox.Entry, width int) string {
 	return b.String()
 }
 
-// chatName is the name a chat partner is shown by: the one the people list has
-// now, else their tickets and commits, else the slug without the hash inbox.Slug
-// adds.
+// chatName is the name a chat partner is shown by.
 func (m *Model) chatName(partner string) string {
-	if p := inbox.BySlug(boardPeople.Load(), partner); p != nil {
-		return p.Name
-	}
-	if name := m.chatNames[partner]; name != "" {
-		return name
-	}
-	return inbox.Unslug(partner)
+	return inbox.Circle{Names: m.chatNames}.Name(boardPeople.Load(), partner)
 }
 
 // chatHints are the Chat tab's keys where its focus is.
@@ -948,8 +877,10 @@ func (m *Model) chatHints() []string {
 	switch {
 	case m.chatRefs != nil:
 		return []string{"↑ ↓ pick", "enter open", "esc back"}
+	case len(m.suggestions()) > 0:
+		return []string{"↑ ↓ pick", "enter take", "esc close the list"}
 	case m.chatFocus == chatTyping:
-		return []string{"enter send", "esc stop writing"}
+		return []string{"enter send", "@ name somebody, a ticket, a milestone", "esc stop writing"}
 	case m.chatFocus == chatConversation:
 		return []string{"enter write", "m open @ mention", "↑ ↓ message", "esc back"}
 	}
@@ -1031,7 +962,9 @@ func (m *Model) renderChat(rows int) string {
 		if !l.Out {
 			prefix = "  " + inbox.Clean(boardPeople.Load().Canonical(l.From)) + ": "
 		}
-		lines := strings.Split(wrap(inbox.Clean(l.Text), max(10, convW-lipgloss.Width(prefix)), lipgloss.Width(prefix)), "\n")
+		text := inbox.Clean(l.Text)
+		lines := strings.Split(wrap(text, max(10, convW-lipgloss.Width(prefix)), lipgloss.Width(prefix)), "\n")
+		markPeople(lines, text, m.peopleIn(l.Text))
 		lines[0] = prefix + lines[0]
 		msgs = append(msgs, lines)
 	}
@@ -1067,18 +1000,28 @@ func (m *Model) renderChat(rows int) string {
 // overChatRefs draws the list m opens over the chat: one line per ticket or
 // milestone the message points at, the chosen one marked.
 func (m *Model) overChatRefs(chat string, rows int) string {
-	w := min(m.commsInner()-4, 60)
-	lines := []string{styLaneTitle.Render("open which?")}
+	labels := make([]string, len(m.chatRefs))
 	for i, r := range m.chatRefs {
-		if i == m.chatRefIdx {
-			lines = append(lines, stySelected.Render("▌ "+truncate(r.label, w-2)))
+		labels[i] = r.Label
+	}
+	return m.overChatList(chat, rows, rows/2, "open which?", labels, m.chatRefIdx)
+}
+
+// overChatList draws a list over the chat, the chosen line marked: around the row
+// mid where it fits, else as near to it as it does.
+func (m *Model) overChatList(chat string, rows, mid int, title string, labels []string, chosen int) string {
+	w := min(m.commsInner()-4, 60)
+	lines := []string{styLaneTitle.Render(title)}
+	for i, label := range labels {
+		if i == chosen {
+			lines = append(lines, stySelected.Render("▌ "+truncate(label, w-2)))
 		} else {
-			lines = append(lines, "  "+truncate(r.label, w-2))
+			lines = append(lines, "  "+truncate(label, w-2))
 		}
 	}
 	box := styModal.Render(strings.Join(lines, "\n"))
 	x := max(0, (m.commsInner()-lipgloss.Width(box))/2)
-	y := max(0, (rows-lipgloss.Height(box))/2)
+	y := max(0, min(mid-lipgloss.Height(box)/2, rows-lipgloss.Height(box)))
 	return lipgloss.NewCanvas(m.commsInner(), rows).Compose(
 		lipgloss.NewCompositor(
 			lipgloss.NewLayer(fitCanvas(chat, m.commsInner(), rows)),

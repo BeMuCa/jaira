@@ -2,7 +2,6 @@ package cli
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -118,7 +117,7 @@ func TestATicketWithCarriageReturnsCanBeChanged(t *testing.T) {
 
 // Its carriage returns do not hide that a file is older than its ref: the
 // history is asked for the file as it is, not as it was mended.
-func TestAStaleFileWithCarriageReturnsIsStillStale(t *testing.T) {
+func TestAWriteOnAnOldFileWithCarriageReturnsStartsFromItsRef(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	clone := cloneWithRemotes(t, "origin")
 	h := ticketIn(t, clone, "T")
@@ -143,7 +142,9 @@ func TestAStaleFileWithCarriageReturnsIsStillStale(t *testing.T) {
 		t.Fatalf("pull: %v\n%s", err, out)
 	}
 	write("\nstatus: backlog\n", "\nstatus: todo\n") // in the same second, elsewhere
-	if _, err := runCLI(t, clone, "note", h, "lost"); !errors.Is(err, ticket.ErrStale) {
-		t.Fatalf("a note on the older file was not refused as stale: %v", err)
+	mustCLI(t, clone, "note", h, "on top")
+	flushRefs()
+	if r := remoteTicket(t, clone, id); r.Status != "todo" {
+		t.Errorf("the note put the old lane back on the ref: %s", r.Status)
 	}
 }

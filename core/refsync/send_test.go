@@ -307,7 +307,7 @@ func beaten(r refsync.Report) bool {
 }
 
 // The refusal holds for the file, not for the bytes it had when it lost.
-func TestARefusedFileStaysRefusedWhateverIsDoneToItsBytes(t *testing.T) {
+func TestARefusedFileIsNoBaseWhateverIsDoneToItsBytes(t *testing.T) {
 	for name, change := range map[string]func([]byte) []byte{
 		"a line added": func(b []byte) []byte { return append(b, "by hand\n"...) },
 		"CRLF":         func(b []byte) []byte { return []byte(strings.ReplaceAll(string(b), "\n", "\r\n")) },
@@ -329,15 +329,16 @@ func TestARefusedFileStaysRefusedWhateverIsDoneToItsBytes(t *testing.T) {
 			}
 			if _, err := wt.store.Mutate(id, func(tk *ticket.Ticket) error {
 				return tk.Doc().SetScalar(ticket.FieldGoal, "over it")
-			}); err == nil {
-				t.Fatal("the write went over ada's version")
+			}); err != nil {
+				t.Fatal(err)
 			}
-			taken, err := wt.syncer.TakeRefused()
-			if err != nil || len(taken) != 1 {
-				t.Fatalf("taken: %+v, %v", taken, err)
+			flushSent(t, wt)
+			hasAdas(t, remote, id)
+			if name == "a line added" && !kept(t, wt.syncer.Box, id, "by hand") {
+				t.Error("what was added by hand is not kept")
 			}
-			if kept, err := os.ReadFile(taken[0].Kept); err != nil || string(kept) != string(want) {
-				t.Errorf("what was in the file is not kept: %v", err)
+			if !kept(t, wt.syncer.Box, id, "bob's second") {
+				t.Error("the version that lost is not kept")
 			}
 		})
 	}
@@ -431,7 +432,7 @@ func TestARefusedWriteDoesNotBringARemovedTicketBackUnasked(t *testing.T) {
 }
 
 // A refused file whose stamp is missing cannot be compared by time.
-func TestARefusedFileWithoutAStampIsStillRefused(t *testing.T) {
+func TestARefusedFileWithoutAStampIsStillNoBase(t *testing.T) {
 	_, wt, id, remote := twoTrees(t)
 	conflict(t, remote, wt, id)
 	f, err := wt.store.Load(id)
@@ -453,9 +454,11 @@ func TestARefusedFileWithoutAStampIsStillRefused(t *testing.T) {
 	}
 	if _, err := wt.store.Mutate(id, func(tk *ticket.Ticket) error {
 		return tk.Doc().SetScalar(ticket.FieldGoal, "over it")
-	}); err == nil {
-		t.Fatal("the write went over ada's version")
+	}); err != nil {
+		t.Fatal(err)
 	}
+	flushSent(t, wt)
+	hasAdas(t, remote, id)
 }
 
 // The refusal ends with the file that lost: once the file holds the ref's

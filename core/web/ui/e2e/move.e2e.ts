@@ -354,11 +354,10 @@ test('a retry on a file older than its ref keeps the note and lands on the next 
   await button('Move it').click();
   await dialog().getByText('read it again').waitFor();
   assert.equal(await note.inputValue(), 'a long note');
-  const old = readFileSync(file(id), 'utf8');
   await button('Move it').click();
   await onDisk(id, 'todo');
-  assert.match(run('git', 'show', `refs/jaira/tickets/${id}:${id}.md`), /a long note/);
-  assert.equal(readFileSync(file(id), 'utf8'), old);
+  await until(() => /a long note/.test(run('git', '-C', bare, 'show', `refs/jaira/tickets/${id}:${id}.md`)), 'the note never reached the ref');
+  assertSettled(id, 'behind');
 });
 
 test('in a bulk retry one ticket is rejected for its text while the other moves', async () => {
@@ -2372,7 +2371,9 @@ async function registered(t: TestContext, before: (r: Route) => Promise<boolean>
       });
       r.on('error', fail);
       r.end(body);
-    });
+    }).catch(() => undefined);
+    // The server is gone: the test is over, and the page asks once more.
+    if (!got) return void route.abort().catch(() => undefined);
     if (to.pathname.endsWith('/api/changes') && loses()) return route.abort();
     await route.fulfill(got);
   });
@@ -3702,7 +3703,7 @@ async function roadmaps() {
     add: (name: string, after: string[]) => add(one, name, after),
     toTwo: () => go(two, `two-${n}`),
     // Repo two's graph stands, with nothing of repo one, no dialog, drawer or notice.
-    async untouched() {
+    async settled() {
       await page.waitForTimeout(500);
       assert.deepEqual(
         [await bubble(`two-${n}`).count(), await bubble(`one-a${n}`).count(), await modal().count(), await page.locator('aside.detail').count(), await page.locator('.mark').allInnerTexts()],
@@ -3776,7 +3777,7 @@ for (const refuse of [false, true]) {
     await press('Next colour');
     await m.toTwo();
     await release();
-    await m.untouched();
+    await m.settled();
   });
 
   test(`a late [+] ${how} of a repo left behind opens nothing`, async () => {
@@ -3785,7 +3786,7 @@ for (const refuse of [false, true]) {
     await plusButton();
     await m.toTwo();
     await release();
-    await m.untouched();
+    await m.settled();
   });
 
   for (const [name, method, path, send] of WRITES) {
@@ -3796,7 +3797,7 @@ for (const refuse of [false, true]) {
       await m.back();
       await until(async () => (await modal().count()) === 0, 'the dialog stayed over the other repo');
       await release();
-      await m.untouched();
+      await m.settled();
     });
   }
 }
@@ -3973,7 +3974,7 @@ test('a roadmap warning belongs to its repo', async () => {
   const answered = page.waitForResponse((r) => r.url().endsWith('/colour'));
   open();
   await answered;
-  await m.untouched();
+  await m.settled();
   await page.goBack();
   await m.bubble(m.a).waitFor();
   assert.deepEqual(await warned(), ['late could not be queued']);
@@ -4178,7 +4179,7 @@ test('a repo switch clears the roadmap notice', async () => {
   await release();
   assert.deepEqual(await page.locator('p.mark').allInnerTexts(), ['refused']);
   await m.toTwo();
-  await m.untouched();
+  await m.settled();
 });
 
 test('a late [+] answer does not replace a form opened meanwhile', async () => {
@@ -5529,7 +5530,7 @@ test('File away stays on the thin last lane when Needs me hides all its cards', 
   await page.keyboard.press('h');
 });
 
-test('a card says old file, on ref and unsent, and leaves the panel its other facts', async () => {
+test('a card says on ref and unsent, and leaves the panel its other facts', async () => {
   await home();
   const id = ticket('facts on a card');
   await page.route('**/api/repos/*/board?*', async (r) => {
@@ -5541,7 +5542,7 @@ test('a card says old file, on ref and unsent, and leaves the panel its other fa
     await r.fulfill({ response: res, json: { ...json, unsent: [id] } });
   });
   await page.reload();
-  for (const badge of ['Old file', 'On ref', 'Unsent']) await card(id).getByText(badge, { exact: true }).waitFor();
+  for (const badge of ['On ref', 'Unsent']) await card(id).getByText(badge, { exact: true }).waitFor();
   assert.doesNotMatch(await card(id).innerText(), /somebody|some-model|some-epic|Plan \d|✓/);
 });
 
@@ -5772,11 +5773,10 @@ test('no combination of marks and lane id takes an epic ticket row out of its fr
   for (const lane of lanes) for (const direct of [true, false])
     for (const via of direct ? [''] : ['', '01ABCDEFGHJKMNPQRSTVWXYZ12'])
       for (const [place, done, rejected] of [['board', false, ''], ['ref', false, ''], ['logbook', false, ''], ['logbook', true, ''], ['archive', false, ''], ['archive', false, 'duplicate']] as const)
-        for (const behind_ref of [false, true])
-          for (const [title, assignee] of [['Short', 'e2e'], ['Short', 'Somebody With A Long Name'], ['A ticket with a title long enough to be cut', 'Somebody With A Long Name']]) {
-            const n = String(tickets.length).padStart(3, '0');
-            tickets.push({ id: `01ZZZZZZZZZZZZZZZZZZZ${n}AB`, handle: `T${n}AB`, title, lane, done, direct, via: via || undefined, place, rejected: rejected || undefined, behind_ref, assignee });
-          }
+        for (const [title, assignee] of [['Short', 'e2e'], ['Short', 'Somebody With A Long Name'], ['A ticket with a title long enough to be cut', 'Somebody With A Long Name']]) {
+          const n = String(tickets.length).padStart(3, '0');
+          tickets.push({ id: `01ZZZZZZZZZZZZZZZZZZZ${n}AB`, handle: `T${n}AB`, title, lane, done, direct, via: via || undefined, place, rejected: rejected || undefined, assignee });
+        }
   await epicsAnswer(t, { tickets, total: tickets.length }, 390);
   await page.getByRole('button', { name: 'Expand all' }).click();
   await page.locator('article li.mini').nth(tickets.length - 1).waitFor();
@@ -6406,7 +6406,158 @@ test('in the list a card dragged onto a folded lane moves there', async (t) => {
   await isOpen(p, 'backlog', false);
 });
 
+// Somebody on a computer of their own, whom the page's person can write to. A
+// name of its own in each test: a new key under a known one is asked about.
+async function withPerson(t: TestContext, name: string) {
+  const at = await withRemote(t);
+  const bare = run('git', 'remote', 'get-url', 'origin').trim();
+  const dir = mkdtempSync(join(root, `${name}-`));
+  const theirs = { ...env, HOME: `${dir}-home`, JAIRA_HOME: join(`${dir}-home`, '.jaira') };
+  mkdirSync(theirs.JAIRA_HOME, { recursive: true });
+  writeFileSync(join(theirs.JAIRA_HOME, 'name'), `${name}\n`);
+  const there = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { cwd: dir, env: theirs, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  there('git', 'clone', '-q', bare, '.');
+  there('git', 'config', 'user.name', name);
+  there('git', 'config', 'user.email', `${name}@example.invalid`);
+  there(bin, 'init');
+  const id = ticket('theirs to do');
+  jaira('set', id, `assignee=${name}`);
+  // Each makes the key the other one's messages are encrypted for, and reads
+  // what the others made.
+  const people = () => run('git', 'ls-remote', 'origin', 'refs/jaira/people');
+  for (const read of [() => jaira('inbox'), () => there(bin, 'inbox')]) {
+    const was = people();
+    read();
+    await until(() => people() !== was, 'the key never reached the remote');
+  }
+  jaira('inbox');
+  // A question a chat asks on this computer, filed as the cockpit does.
+  const asked = join(env.JAIRA_HOME!, 'questions', '2026-12');
+  mkdirSync(asked, { recursive: true });
+  const question = join(asked, `20261227T100000000Z-repo-${randomBytes(4).toString('hex')}.json`);
+  writeFileSync(question, JSON.stringify({ asked: '2026-12-27T10:00:00Z', project: repo, ticket: null, title: 'chat', question: 'Blue or green here?', options: ['Blue it is', 'Green it is'], answered: null, settled: null }));
+  t.after(() => rmSync(question, { force: true }));
+  return { at, id, there };
+}
+const inboxOf = (there: (cmd: string, ...args: string[]) => string) => there(bin, 'inbox', '--json');
+
+test('Messages shows the open questions and the chat, writes back, and keeps an unsent text', async (t) => {
+  const { at, id, there } = await withPerson(t, 'grace');
+  const { handle } = show(id);
+  jaira('milestone', 'create', 'runde-mail', id);
+  there(bin, 'msg', 'e2e', `is @${handle} in @runde-mail? <img src=x onerror="window.pwned=1">`);
+  jaira('fetch');
+  await page.goto(at);
+  const nav = page.getByRole('complementary', { name: 'Navigation' });
+  const entry = nav.getByRole('button', { name: /^Messages/ });
+  await until(async () => /Messages, \d+ unread/.test((await entry.getAttribute('aria-label')) ?? ''), 'no number beside Messages');
+  const count = async () => Number(/\d+/.exec((await entry.getAttribute('aria-label')) ?? '0')![0]);
+  const before = await count();
+  assert.ok(before >= 2, `unread ${before}`);
+  await entry.click();
+
+  const messages = page.getByRole('region', { name: 'Messages' });
+  const question = messages.getByRole('button', { name: /^question from a chat/ });
+  await question.click();
+  await messages.getByText('Green it is').waitFor();
+  await messages.getByText('Answer it in the chat on the computer').waitFor();
+  assert.equal(await question.getAttribute('aria-expanded'), 'true');
+
+  await messages.getByRole('button', { name: /^(?!Done).*is @/s }).first().click();
+  const talk = messages.getByRole('region', { name: 'Conversation' });
+  await talk.getByRole('heading', { name: 'grace' }).waitFor();
+  await page.waitForURL(/\/messages\?at=chat/);
+  await talk.getByText('<img src=x').waitFor();
+  assert.equal(await page.evaluate(() => (window as { pwned?: number }).pwned), undefined);
+  await until(async () => (await count()) < before, 'the message stays unread');
+
+  // What it names opens.
+  await talk.getByRole('button', { name: `@${handle}` }).click();
+  await panel().getByRole('heading', { name: 'theirs to do' }).waitFor();
+  await page.keyboard.press('Escape');
+  await panel().waitFor({ state: 'detached' });
+  await talk.getByRole('button', { name: '@runde-mail' }).click();
+  const milestone = page.getByRole('dialog', { name: 'runde-mail' });
+  await milestone.getByText('0 of 1 done').waitFor();
+  await milestone.getByRole('button', { name: new RegExp(handle) }).click();
+  await panel().getByRole('heading', { name: 'theirs to do' }).waitFor();
+  await page.keyboard.press('Escape');
+
+  const box = talk.getByRole('textbox', { name: 'Message to grace' });
+  await box.fill('kept over a reload');
+  await page.reload();
+  assert.equal(await box.inputValue(), 'kept over a reload');
+  // Not sent: the text stays.
+  await page.route('**/api/messages/send', (r) => r.fulfill({ status: 409, json: { error: 'the remote said no' } }));
+  await talk.getByRole('button', { name: 'Send' }).click();
+  await talk.getByRole('alert').filter({ hasText: 'the remote said no What you typed is kept.' }).waitFor();
+  assert.equal(await box.inputValue(), 'kept over a reload');
+  await page.unrouteAll();
+  await talk.getByRole('button', { name: 'Send' }).click();
+  await talk.getByText('Sent.').waitFor();
+  assert.equal(await box.inputValue(), '');
+  await talk.getByRole('listitem').filter({ hasText: 'kept over a reload' }).waitFor();
+  there(bin, 'fetch');
+  assert.match(inboxOf(there), /kept over a reload/);
+
+  // Back leads to the notifications, and Done takes one off.
+  await messages.getByRole('button', { name: /^Notifications/ }).click();
+  await question.waitFor();
+  await page.goBack();
+  await talk.waitFor();
+  await page.goForward();
+  await messages.getByRole('button', { name: /^Done:/ }).first().click();
+  await question.waitFor({ state: 'detached' });
+  // The address the terminal's readers know.
+  await page.goto(`${at}messages#chat`);
+  await messages.getByRole('list', { name: 'People' }).waitFor();
+  await page.waitForURL(/#\/.*\/messages\?at=chat$/);
+});
+
+test('Messages on a phone: locked until unlocked, one column, and a message sent with its signature', { skip: process.env.JAIRA_E2E_BROWSER === 'firefox' }, async (t) => {
+  const { there } = await withPerson(t, 'linus');
+  there(bin, 'msg', 'e2e', 'are you there?');
+  jaira('fetch');
+  const { phone, carried } = await registered(t);
+  await phone.goto('https://board.test/waiting');
+  await phone.getByRole('link', { name: /^Messages, \d+ unread$/ }).click();
+  const messages = phone.getByRole('region', { name: 'Messages' });
+  await messages.getByText('Messages are shown only while the page is unlocked').waitFor();
+  assert.equal(await phone.getByText('are you there?').count(), 0);
+  const unlock = messages.getByRole('button', { name: 'Unlock to read' });
+  await until(() => unlock.isEnabled(), 'Unlock stays off');
+  await unlock.click();
+
+  await messages.getByRole('button', { name: /^question from a chat/ }).click();
+  assert.match((await messages.getByRole('link', { name: 'Answer under Waiting' }).getAttribute('href'))!, /^\/waiting\?project=.+#waiting$/);
+  const fits = () => phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.view *')].every((e) => e.getBoundingClientRect().right <= innerWidth + 0.5));
+  assert.ok(await fits(), 'the notifications are wider than the phone');
+  await messages.getByRole('button', { name: /^Chat/ }).click();
+  const people = messages.getByRole('list', { name: 'People' });
+  await people.getByRole('button', { name: /^linus/ }).click();
+  const talk = messages.getByRole('region', { name: 'Conversation' });
+  await talk.getByText('are you there?').waitFor();
+  assert.equal(await people.isVisible(), false);
+  await talk.getByRole('textbox', { name: 'Message to linus' }).fill('from the phone, signed');
+  await talk.getByRole('button', { name: 'Send' }).click();
+  await talk.getByText('Sent.').waitFor();
+  assert.ok(await fits(), 'the conversation is wider than the phone');
+  assert.ok(carried.some((c) => c.includes('/api/changes')) && !carried.some((c) => c.includes('/api/messages/send')), 'not sent as a signed change');
+  there(bin, 'fetch');
+  assert.match(inboxOf(there), /from the phone, signed/);
+  await talk.getByRole('button', { name: 'Back to the people' }).click();
+  await people.getByRole('button', { name: /^linus/ }).waitFor();
+});
+
 test('no page error in any of it', () => assert.deepEqual(errors, []));
+
+// What this checkout holds of a ticket after a write of the page: nothing where it
+// lay only on its ref, else one file, brought up to the ref.
+function assertSettled(id: string, place: string) {
+  const files = readdirSync(join(repo, '.jaira', 'tickets')).filter((f) => f.startsWith(id));
+  assert.equal(files.length, place === 'ref' ? 0 : 1, `${place}: ${files}`);
+  if (place !== 'ref') assert.equal(show(id)['behind-ref'], false, `${place}: the file here is still old`);
+}
 
 // A board with a remote and a server of its own, and tickets that have no
 // current file in the served checkout: the panel decides them on their ref.
@@ -6437,10 +6588,7 @@ async function decidingBoard(t: TestContext) {
     }
     if (place === 'ref') rmSync(path);
     else if (place === 'behind') writeFileSync(path, before);
-    // What the checkout holds of the ticket; a decision must not change it.
-    const held = () => readdirSync(join(repo, '.jaira', 'tickets')).filter((f) => f.startsWith(id)).map((f) => readFileSync(join(repo, '.jaira', 'tickets', f), 'utf8'));
-    const was = held();
-    return { id, untouched: () => assert.deepEqual(held(), was) };
+    return { id, settled: () => assertSettled(id, place) };
   };
   const open = async (id: string) => {
     await page.goto(at);
@@ -6477,9 +6625,7 @@ test('a card on its ref or behind it is dragged, moved, bulk moved and claimed l
     jaira('move', id, '--to', 'todo');
     if (place === 'ref') rmSync(path);
     else if (place === 'behind') writeFileSync(path, before);
-    const held = () => readdirSync(join(repo, '.jaira', 'tickets')).filter((f) => f.startsWith(id)).map((f) => readFileSync(join(repo, '.jaira', 'tickets', f), 'utf8'));
-    const was = held();
-    return { id, untouched: () => assert.deepEqual(held(), was, `${place}: the file here changed`) };
+    return { id, settled: () => assertSettled(id, place) };
   };
   const onRef = make('ref', 'dragged on its ref');
   const behind = make('behind', 'picked behind');
@@ -6505,6 +6651,9 @@ test('a card on its ref or behind it is dragged, moved, bulk moved and claimed l
   await page.keyboard.press('m');
   await picker().getByRole('button', { name: 'Backlog', exact: true }).click();
   await onDisk(behind.id, 'backlog');
+  // Its old file held something the ref never had: the page says where it is kept.
+  await dialog().getByText('a copy is in').waitFor();
+  await button('Close').click();
 
   // Another clone writes one of the cards while it is in the air.
   for (const id of [onRef.id, changed.id, plain.id]) await pick(id);
@@ -6518,7 +6667,7 @@ test('a card on its ref or behind it is dragged, moved, bulk moved and claimed l
   await page.reload();
   await drag(changed.id, 'backlog');
   await onDisk(changed.id, 'backlog');
-  for (const c of [onRef, behind, changed]) c.untouched();
+  for (const c of [onRef, behind, changed]) c.settled();
 });
 
 // The refusals on screen are of the ticket before another clone wrote it: no
@@ -6550,7 +6699,7 @@ for (const bulk of [false, true]) test(`after "changed since" no override before
   await button('Move anyway').click();
   await override().click();
   await onDisk(changed.id, 'done');
-  changed.untouched();
+  changed.settled();
 });
 
 for (const place of ['ref', 'behind'] as const) {
@@ -6560,7 +6709,7 @@ for (const place of ['ref', 'behind'] as const) {
     await b.open(accepted.id);
     await signoffBox().getByRole('button', { name: 'Accept', exact: true }).click();
     await onDisk(accepted.id, 'done');
-    accepted.untouched();
+    accepted.settled();
 
     const given = b.lies(place, `give back ${place}`, 'signoff');
     await b.open(given.id);
@@ -6569,7 +6718,7 @@ for (const place of ['ref', 'behind'] as const) {
     await asked('Give back').getByRole('button', { name: 'Give back' }).click();
     await onDisk(given.id, 'in-progress');
     assert.match(jaira('show', given.id), new RegExp(`edge of ${place}`));
-    given.untouched();
+    given.settled();
 
     const answered = b.lies(place, `answer ${place}`, 'human');
     await b.open(answered.id);
@@ -6577,14 +6726,14 @@ for (const place of ['ref', 'behind'] as const) {
     await answerButton().click();
     await onDisk(answered.id, 'in-progress');
     assert.equal(show(answered.id).question, '');
-    answered.untouched();
+    answered.settled();
   });
 }
 
 // 'file': the page shows a current file, which goes old under it.
 for (const place of ['ref', 'file'] as const) test(`a decision on a ${place} ticket another clone wrote meanwhile keeps the text, and the next press lands`, async (t) => {
   const b = await decidingBoard(t);
-  const { id, untouched } = b.lies(place, `meanwhile ${place}`, 'human');
+  const { id, settled } = b.lies(place, `meanwhile ${place}`, 'human');
   // No live updates: the panel keeps what it showed.
   await page.route('**/api/events', (r) => r.abort());
   await b.open(id);
@@ -6602,7 +6751,7 @@ for (const place of ['ref', 'file'] as const) test(`a decision on a ${place} tic
   await panel().getByText('written elsewhere').waitFor();
   await answerButton().click();
   await onDisk(id, 'in-progress');
-  untouched();
+  settled();
 });
 
 // The page is live here: a teammate's write reaches the panel behind the dialog
@@ -6661,7 +6810,7 @@ for (const place of ['ref', 'file'] as const) for (const [name, way] of Object.e
 // with it, unread. No fetch and no show in between, or the page would have it.
 for (const place of ['ref', 'behind'] as const) test(`an own note on a ${place} ticket carries no unfetched write of a teammate into the answer`, async (t) => {
   const b = await decidingBoard(t);
-  const { id, untouched } = b.lies(place, `own note ${place}`, 'human');
+  const { id, settled } = b.lies(place, `own note ${place}`, 'human');
   await b.open(id);
   await answerField().fill('my typed text');
   b.teammate(id, 'STOP do not touch this');
@@ -6677,7 +6826,7 @@ for (const place of ['ref', 'behind'] as const) test(`an own note on a ${place} 
   assert.equal(show(id).status, 'human');
   await answerButton().click();
   await onDisk(id, 'in-progress');
-  untouched();
+  settled();
 });
 
 test('closing the dialog or clearing the answer begins anew', async (t) => {
@@ -6821,9 +6970,8 @@ function lying(place: 'ref' | 'behind', title: string, l = 'todo') {
   if (l !== 'backlog') jaira('move', id, '--to', l, '--force', '--what', 'w', '--why', 'y', '--resolves', 'r');
   if (place === 'ref') rmSync(path);
   else writeFileSync(path, before);
-  const held = () => readdirSync(join(repo, '.jaira', 'tickets')).filter((f) => f.startsWith(id)).map((f) => readFileSync(join(repo, '.jaira', 'tickets', f), 'utf8'));
-  const was = held();
-  return { id, held, untouched: () => assert.deepEqual(held(), was, `${place}: the file here changed`) };
+  const held = () => readdirSync(join(repo, '.jaira', 'tickets')).filter((f) => f.startsWith(id));
+  return { id, held, settled: () => assertSettled(id, place) };
 }
 
 const slotBox = (label: string) => panel().getByLabel(label, { exact: true });
@@ -6836,11 +6984,11 @@ async function saveBox(label: string, text: string) {
 for (const place of ['ref', 'behind'] as const) {
   test(`fields, checklist and tags of a ticket on its ${place} are edited in the panel`, async (t) => {
     const b = await decidingBoard(t);
-    const { id, untouched } = lying(place, `edit ${place}`);
+    const { id, settled } = lying(place, `edit ${place}`);
     await b.open(id);
     const written = async (check: (s: ReturnType<typeof show>) => boolean, what: string) => {
       await until(() => check(show(id)), what);
-      untouched();
+      settled();
     };
     await saveBox('Goal', `goal of ${place}`);
     await written((s) => s.goal === `goal of ${place}`, 'goal');
@@ -6861,7 +7009,7 @@ for (const place of ['ref', 'behind'] as const) {
 
   test(`a teammate writes a ticket on its ${place} while it is edited`, async (t) => {
     const b = await decidingBoard(t);
-    const { id } = lying(place, `edit meanwhile ${place}`);
+    let { id } = lying(place, `edit meanwhile ${place}`);
     // No live updates: the panel keeps what it showed.
     await page.route('**/api/events', (r) => r.abort());
     await b.open(id);
@@ -6871,7 +7019,9 @@ for (const place of ['ref', 'behind'] as const) {
     await saveBox('Goal', 'mine');
     await until(() => show(id).goal === 'mine' && show(id).context === 'theirs', 'goal beside their context');
 
-    // The same field: both texts.
+    // The same field: both texts. On another ticket: the save above brought an
+    // old file up, and a current one is merged when it is sent.
+    ({ id } = lying(place, `edit both ${place}`));
     await b.open(id);
     b.teammate(id, 'goal=their goal', ['set', id]);
     await saveBox('Goal', 'my second goal');
@@ -6904,7 +7054,7 @@ for (const place of ['ref', 'behind'] as const) {
     assert.deepEqual(held(), []);
     await toast().getByRole('button', { name: 'Restore', exact: true }).click();
     await inLane(id, 'todo');
-    assert.deepEqual(held(), []);
+    assert.equal(held().length, place === 'ref' ? 0 : 1);
 
     const done = lying(place, `file away ${place}`, 'done');
     await b.open(done.id);
@@ -6926,7 +7076,7 @@ for (const place of ['ref', 'behind'] as const) {
 
   test(`text typed on a ticket on its ${place} survives an unreachable remote and lands on the next press`, async (t) => {
     const b = await decidingBoard(t);
-    const { id, untouched } = lying(place, `offline ${place}`);
+    const { id, settled } = lying(place, `offline ${place}`);
     await b.open(id);
     run('git', 'remote', 'set-url', 'origin', `${b.bare}-gone`);
     await saveBox('Goal', 'typed while away');
@@ -6941,6 +7091,6 @@ for (const place of ['ref', 'behind'] as const) {
     await until(() => show(id).goal === 'typed while away', 'goal');
     await panel().getByLabel('New Done when item').press('Enter');
     await until(() => show(id).dod_items.length === 2, 'item');
-    untouched();
+    settled();
   });
 }

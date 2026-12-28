@@ -111,16 +111,12 @@ func TestAWriteWaitsInOneOutboxUnderBothSpellings(t *testing.T) {
 	}
 }
 
-func TestARefusedWriteDoesNotGoOutUnderTheOtherSpelling(t *testing.T) {
+func TestAWriteAfterARefusalUnderTheOtherSpellingGoesOnTop(t *testing.T) {
 	_, wt, id, remote := twoTrees(t)
 	link := linked(t, wt)
 	conflict(t, remote, link, id)
-	if _, err := wt.store.Mutate(id, func(tk *ticket.Ticket) error {
-		return tk.Doc().SetScalar(ticket.FieldGoal, "repeated")
-	}); err == nil {
-		_, _ = wt.syncer.Flush()
-		t.Error("the repeated write was taken")
-	}
+	setGoal(t, wt, id, "repeated")
+	flushSent(t, wt)
 	hasAdas(t, remote, id)
 }
 

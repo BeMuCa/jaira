@@ -369,7 +369,7 @@ func (r *Repo) ReadMilestone(key string) (file string, content []byte, sha strin
 	if err != nil {
 		return "", nil, "", err
 	}
-	out, errb, runErr := r.run("", "ls-tree", "-z", sha)
+	out, errb, runErr := r.run("", "ls-tree", "--full-tree", "-z", sha)
 	if runErr != nil {
 		if errors.Is(runErr, ErrNoGit) {
 			return "", nil, "", runErr
@@ -458,7 +458,7 @@ func soleMarkdown(out string) (file, blob string, ok bool) {
 // the name it carries it under: the state a write was leased on, which is what
 // a refused write is merged from.
 func (r *Repo) ReadMilestoneFileAt(sha string) (string, []byte, error) {
-	out, errb, err := r.run("", "ls-tree", "-z", sha)
+	out, errb, err := r.run("", "ls-tree", "--full-tree", "-z", sha)
 	if err != nil {
 		if errors.Is(err, ErrNoGit) {
 			return "", nil, err
@@ -1222,9 +1222,10 @@ func (r *Repo) SetRemoteHead() error {
 	return nil
 }
 
-// LsTree lists the file names directly under dir in a revision.
+// LsTree lists the file names directly under dir in a revision. --full-tree, here
+// and above: without it git run in a subfolder looks for that subfolder in the tree.
 func (r *Repo) LsTree(rev, dir string) ([]string, error) {
-	out, err := r.value("ls-tree", "--name-only", rev+":"+dir)
+	out, err := r.value("ls-tree", "--full-tree", "--name-only", rev+":"+dir)
 	if err != nil {
 		return nil, err
 	}

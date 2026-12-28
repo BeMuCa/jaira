@@ -20,12 +20,12 @@ func (a aheadOf) Ahead(ts []*Ticket) map[string]*Ticket {
 	return out
 }
 
-// A file older than its ref is nothing a lane rule can write: a doorway and a
-// cap pass over it in silence, while a chosen File away still names it.
-func TestALaneRulePassesOverAFileBehindItsRef(t *testing.T) {
+// A file older than its ref is written and filed on the ref's state, so no lane
+// rule passes over it: not a doorway, not a cap, not a chosen File away.
+func TestALaneRuleTakesAFileBehindItsRef(t *testing.T) {
 	for name, run := range map[string]func(s *Store) ([]Trimmed, error){
 		"doorway": func(s *Store) ([]Trimmed, error) {
-			out, _, err := s.EnterDoorway("done", "al-20261001", nil)
+			out, _, err := s.FileLane("done", "al-20261001", "", nil, nil)
 			return out, err
 		},
 		"cap": func(s *Store) ([]Trimmed, error) {
@@ -33,7 +33,7 @@ func TestALaneRulePassesOverAFileBehindItsRef(t *testing.T) {
 			return out, err
 		},
 		"chosen": func(s *Store) ([]Trimmed, error) {
-			out, _, err := s.FileLane("done", "al-20261001", nil, func(*Ticket) bool { return true })
+			out, _, err := s.FileLane("done", "al-20261001", "", nil, func(*Ticket) bool { return true })
 			return out, err
 		},
 	} {
@@ -55,7 +55,7 @@ func TestALaneRulePassesOverAFileBehindItsRef(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := map[string]int{"doorway": 2, "cap": 1, "chosen": 3}[name]
+			want := map[string]int{"doorway": 3, "cap": 2, "chosen": 3}[name]
 			if len(out) != want {
 				t.Errorf("filed %v, want %d", out, want)
 			}

@@ -6,7 +6,7 @@
   import Icon, { type IconName } from '@/shared/ui/Icon.svelte';
 
   let {
-    repos, failed = false, repo, boards, board, view, rail, drawer, mode, needs, waiting, version, oninstall = null,
+    repos, failed = false, repo, boards, board, view, rail, drawer, mode, needs, unread, waiting, version, oninstall = null,
     onrepo, onboard, onsearch, onview, onmode, onrail, onclose,
   }: {
     repos: RepoInfo[];
@@ -19,6 +19,7 @@
     drawer: boolean;
     mode: Mode;
     needs: number; // tickets of the shown board that wait for a person
+    unread?: number; // messages, undefined while that is not known
     waiting: boolean; // the repo list is there, so /waiting has a project to show
     version?: string; // of jaira, once the server said
     oninstall?: (() => void) | null; // set while the browser offers to install the page
@@ -36,6 +37,7 @@
     { id: 'epics', label: 'Epics', icon: 'epics' },
     { id: 'roadmap', label: 'Roadmap', icon: 'roadmap' },
     { id: 'logbook', label: 'Logbook', icon: 'logbook' },
+    { id: 'messages', label: 'Messages', icon: 'chat' },
   ];
   const NEXT: Record<Mode, Mode> = { system: 'dark', dark: 'light', light: 'system' };
   const MODE_ICON: Record<Mode, IconName> = { system: 'system', dark: 'moon', light: 'sun' };
@@ -68,10 +70,11 @@
   <nav class="scroll">
     <div class="group">
       {#each VIEWS as v (v.id)}
-        {@const name = v.id === 'board' && needs ? `Board, ${needs} ${needs === 1 ? 'needs' : 'need'} a person` : undefined}
+        {@const count = v.id === 'board' ? needs : v.id === 'messages' ? unread : 0}
+        {@const name = !count ? undefined : v.id === 'board' ? `Board, ${count} ${count === 1 ? 'needs' : 'need'} a person` : `Messages, ${count} unread`}
         <button class="nav" class:on={view === v.id} onclick={() => onview(v.id)} title={name ?? v.label} aria-label={name} aria-current={view === v.id ? 'page' : undefined}>
           <Icon name={v.icon} /><span class="label">{v.label}</span>
-          {#if name}<span class="cnt">{needs}</span>{/if}
+          {#if name}<span class="cnt">{count! > 99 ? '99+' : count}</span>{/if}
         </button>
       {/each}
       {#if waiting}

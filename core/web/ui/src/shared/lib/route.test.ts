@@ -3,17 +3,25 @@ import assert from 'node:assert/strict';
 import { DEFAULT_VIEW, format, parse, pushes, step, stripRepo, type Route } from './route.ts';
 
 const cases: Route[] = [
-  { repo: 'jaira-3f9a1c', view: 'board', board: '', ticket: '', wide: false, q: '', me: false },
-  { repo: 'jaira-3f9a1c', view: 'board', board: 'my board', ticket: 'ABC123', wide: true, q: 'tag:ui "a b" x&y=#%', me: true },
-  { repo: 'jaira-3f9a1c', view: 'logbook', board: 'Überprüfung 日本語', ticket: '', wide: false, q: '', me: false },
-  { repo: 'repo with space', view: 'roadmap', board: 'a&b=c?d#e/f%g', ticket: 'X', wide: false, q: '', me: false },
-  { repo: '', view: DEFAULT_VIEW, board: '', ticket: '', wide: false, q: '', me: false },
-  { repo: 'k', view: 'settings', board: '+', ticket: '', wide: false, q: '', me: false },
-  { repo: 'k', view: 'notes', board: '', ticket: 'T1', wide: false, q: '', me: false },
+  { repo: 'jaira-3f9a1c', view: 'board', board: '', ticket: '', wide: false, q: '', me: false, at: '' },
+  { repo: 'jaira-3f9a1c', view: 'board', board: 'my board', ticket: 'ABC123', wide: true, q: 'tag:ui "a b" x&y=#%', me: true, at: '' },
+  { repo: 'jaira-3f9a1c', view: 'logbook', board: 'Überprüfung 日本語', ticket: '', wide: false, q: '', me: false, at: '' },
+  { repo: 'repo with space', view: 'roadmap', board: 'a&b=c?d#e/f%g', ticket: 'X', wide: false, q: '', me: false, at: '' },
+  { repo: '', view: DEFAULT_VIEW, board: '', ticket: '', wide: false, q: '', me: false, at: '' },
+  { repo: 'k', view: 'settings', board: '+', ticket: '', wide: false, q: '', me: false, at: '' },
+  { repo: 'k', view: 'notes', board: '', ticket: 'T1', wide: false, q: '', me: false, at: '' },
 ];
 
 test('format then parse round-trips every field', () => {
   for (const r of cases) assert.deepEqual(parse(format(r)), r, format(r));
+});
+
+test('a conversation is in the address, on the messages page only', () => {
+  const r: Route = { ...cases[0], view: 'messages', at: 'chat/grace-0a1b' };
+  assert.deepEqual(parse(format(r)), r);
+  assert.equal(format({ ...r, view: 'board' }), format(cases[0]));
+  assert.equal(pushes({ ...r, at: '' }, r), true);
+  assert.equal(step(r, { repo: 'z' }).at, '');
 });
 
 test('the browser percent-encodes the hash itself: still the same route', () => {
@@ -23,8 +31,8 @@ test('the browser percent-encodes the hash itself: still the same route', () => 
 
 test('unknown view, junk and empty hashes fall back to defaults', () => {
   assert.equal(parse('#/k/nonsense').view, DEFAULT_VIEW);
-  assert.deepEqual(parse(''), { repo: '', view: DEFAULT_VIEW, board: '', ticket: '', wide: false, q: '', me: false });
-  assert.deepEqual(parse('#'), { repo: '', view: DEFAULT_VIEW, board: '', ticket: '', wide: false, q: '', me: false });
+  assert.deepEqual(parse(''), { repo: '', view: DEFAULT_VIEW, board: '', ticket: '', wide: false, q: '', me: false, at: '' });
+  assert.deepEqual(parse('#'), { repo: '', view: DEFAULT_VIEW, board: '', ticket: '', wide: false, q: '', me: false, at: '' });
   assert.equal(parse('#/%E0%A4%A/board').repo, '%E0%A4%A'); // malformed escape does not throw
 });
 
@@ -42,7 +50,7 @@ test('stripRepo keeps the rest of the query', () => {
 
 test('only repo, board and view changes push history', () => {
   const a = cases[0];
-  assert.equal(pushes(a, { ...a, ticket: 'X', wide: false, q: '', me: false }), false);
+  assert.equal(pushes(a, { ...a, ticket: 'X', wide: false, q: '', me: false, at: '' }), false);
   assert.equal(pushes(a, { ...a, board: 'b' }), true);
   assert.equal(pushes(a, { ...a, view: 'epics' }), true);
   assert.equal(pushes(a, { ...a, repo: 'z' }), true);
@@ -58,12 +66,12 @@ test('wide rides with an open ticket only, and opening it does not push history'
 });
 
 test('another repo drops the filter, another board keeps it, a q change replaces the entry', () => {
-  const a = { ...cases[0], q: 'tag:ui', me: true };
+  const a = { ...cases[0], q: 'tag:ui', me: true, at: '' };
   assert.deepEqual([step(a, { repo: 'z' }).q, step(a, { repo: 'z' }).me], ['', false]);
   assert.equal(step(a, { repo: 'z', q: 'x' }).q, 'x');
   assert.equal(step(a, { board: 'b' }).q, 'tag:ui');
   assert.equal(step(a, { repo: a.repo }).me, true);
-  assert.equal(pushes(a, { ...a, q: 'other', me: false }), false);
+  assert.equal(pushes(a, { ...a, q: 'other', me: false, at: '' }), false);
 });
 
 test('an address without a repository keeps its filter when the first one is picked', () => {

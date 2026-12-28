@@ -197,7 +197,7 @@ func TestFileLaneSkipsWhatItCannotFileAndFilesTheRest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out, _, err := s.FileLane("done", "bc-20260904", nil, nil)
+	out, _, err := s.FileLane("done", "bc-20260904", "", nil, nil)
 	if err == nil {
 		t.Fatal("a sweep with a broken ticket and a collision reported no problem")
 	}
@@ -241,7 +241,7 @@ func TestFileLaneLeavesRefOnlyTicketsWhereTheyAre(t *testing.T) {
 		UpdatedAt: stamp,
 	}}}
 
-	out, _, err := s.FileLane("done", "bc-20260904", nil, nil)
+	out, _, err := s.FileLane("done", "bc-20260904", "", nil, nil)
 	if err != nil {
 		t.Fatalf("a ref-only ticket in the lane made the cut report a problem: %v", err)
 	}
@@ -349,7 +349,7 @@ func toTodo(t *testing.T, s *Store, id string) {
 func TestASweepLeavesATicketThatLeftTheLane(t *testing.T) {
 	t.Run("FileLane", func(t *testing.T) {
 		s, ts := trimStore(t, 1)
-		out, kept, err := s.FileLane("done", "bc-20261222", func(tk *Ticket) error {
+		out, kept, err := s.FileLane("done", "bc-20261222", "", func(tk *Ticket) error {
 			toTodo(t, s, tk.ID)
 			return nil
 		}, nil)
@@ -375,4 +375,36 @@ func TestASweepLeavesATicketThatLeftTheLane(t *testing.T) {
 			t.Errorf("the moved ticket left the board: %v", err)
 		}
 	})
+}
+
+// A ticket sent back while its commits are derived is not filed, and not stamped
+// on the way past either.
+func TestFileLaneLeavesATicketAloneThatMovedOnMeanwhile(t *testing.T) {
+	s, ts := trimStore(t, 1)
+	id := ts[0].ID
+	var moved []byte
+	derive := func(*Ticket) []string {
+		now, err := s.Mutate(id, func(o *Ticket) error { return o.Doc().SetScalar(FieldStatus, "todo") })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if moved, err = os.ReadFile(now.Path); err != nil {
+			t.Fatal(err)
+		}
+		return []string{"abc1234"}
+	}
+	out, kept, err := s.FileLane("done", "bc-20261228", "", func(tk *Ticket) error {
+		_, err := s.StampCommits(tk, derive, StillIn("done"))
+		return err
+	}, nil)
+	if err != nil || len(out) != 0 || len(kept) != 0 {
+		t.Errorf("filed %v, kept %v, %v; want nothing", out, kept, err)
+	}
+	now, err := s.Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(now.Path); string(got) != string(moved) || len(moved) == 0 {
+		t.Errorf("the ticket was written after the move:\n%s", got)
+	}
 }

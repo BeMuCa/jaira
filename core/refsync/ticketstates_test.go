@@ -179,7 +179,7 @@ func TestPullPutsTheQueuedWriteBack(t *testing.T) {
 	}
 
 	// Filed away here: the logbook has it, 'restore' is the way.
-	if _, err := ada.store.Logbook(id, "ada", nil); err != nil {
+	if _, err := ada.store.Logbook(id, "ada"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ada.syncer.Pull(id, false); err == nil || !strings.Contains(err.Error(), "jaira restore") {

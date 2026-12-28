@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/epic"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/link"
@@ -67,6 +69,15 @@ type webSource struct {
 	// beforeMove runs inside the lock at the start of each move; a test sets it
 	// to panic.
 	beforeMove func()
+
+	// Of the page Messages: who committed lately, as of authorsAt; whether this
+	// computer's message key is being put on the people list, and whether that
+	// was done and nobody was told yet.
+	authorsMu    sync.Mutex
+	authorsAt    time.Time
+	recent       []gitrepo.Author
+	keyGoing     atomic.Bool
+	keyPublished atomic.Bool
 }
 
 // newWebSource opens the board at root for the page. The syncer is built as
@@ -92,6 +103,7 @@ func newWebSource(root string) (*webSource, error) {
 	w.cfgSig = fileSig(cfg)
 	w.y = newSyncer(s, me, func(name string) string { return coreidentity.People(s.Root).Canonical(name) })
 	w.late = &lateRecorder{Syncer: w.y}
+	w.y.Kept = w.late.setAside
 	s.Recorder = w.late
 	s.EnableCache()
 	return w, nil
@@ -127,14 +139,15 @@ func (w *webSource) remoteMoved() bool {
 // the ref syncer, the author of its ref commits included, follow, so one
 // write never carries two names. Called with w.mu held.
 func (w *webSource) actAsNow() {
-	who := coreidentity.Current(w.root)
-	if who == w.s.Actor {
+	me := coreidentity.Aliases(w.root)
+	who := me[0]
+	if who == w.s.Actor && slices.Equal(me, w.y.Me) {
 		return // nobody renamed: no need to wait for a push that may be slow
 	}
 	w.pushing.Lock()
 	defer w.pushing.Unlock()
 	w.s.Actor = who
-	w.y.Actor = who
+	w.y.Actor, w.y.Me = who, me
 	w.y.Repo.AuthorName = who
 }
 
@@ -272,7 +285,7 @@ func boardName(t *ticket.Ticket) string {
 
 // boardPlace is where a ticket the board lists lies.
 func boardPlace(t *ticket.Ticket) link.Place {
-	if t.ReadOnly {
+	if t.RefOnly {
 		return link.PlaceRef
 	}
 	return link.PlaceBoard
@@ -319,7 +332,7 @@ func card(t *ticket.Ticket, place link.Place, who *people.List) web.Ticket {
 		ID: t.ID, Handle: ticket.Handle(t.ID), Title: t.Title, Lane: t.Status, Direct: true,
 		Place: string(place), Goal: t.Goal, Tags: t.Tags,
 		Creator: who.Canonical(t.Creator), Assignee: who.Canonical(t.Assignee), UpdatedBy: who.Canonical(t.UpdatedBy),
-		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, BehindRef: t.BehindRef,
+		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
 		Board:    boardName(t),
 		Question: strings.TrimSpace(t.Question) != "",
 	}
@@ -363,7 +376,7 @@ func (w *webSource) shown(t *ticket.Ticket, path string) (*ticket.Ticket, string
 		return nil, "", err
 	}
 	for _, x := range oncePerTicket(all) {
-		if x.ID != t.ID || x.ReadOnly || x.BehindRef || x.Path == path {
+		if x.ID != t.ID || x.RefOnly || x.BehindRef || x.Path == path {
 			continue
 		}
 		raw, err := os.ReadFile(x.Path)
@@ -379,7 +392,7 @@ func (w *webSource) shown(t *ticket.Ticket, path string) (*ticket.Ticket, string
 		}
 		path = x.Path
 	}
-	return w.s.Newest(t), path, nil
+	return t, path, nil
 }
 
 // Boards is every board 'jaira boards' lists, each with its lanes in its order

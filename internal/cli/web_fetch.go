@@ -41,7 +41,6 @@ func (w *webSource) needsBranches(ids []string, to string) (*gitref.Repo, []stri
 		if err != nil {
 			return false // the move says what is wrong with it
 		}
-		t = w.s.Newest(t) // the version moveOne judges: the file may be behind
 		env, err := w.moveGateEnv(t)
 		if err != nil {
 			return false

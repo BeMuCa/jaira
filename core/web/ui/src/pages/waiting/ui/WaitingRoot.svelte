@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { elsewhereText, fetchProjects, projectHref, projectIn, withProject, type Project, type Projects } from '@/entities/project';
+  import { watchUnread } from '@/entities/message';
   import { useProject } from '@/shared/api';
+  import { emptyRoute, format } from '@/shared/lib/route';
   import WaitingPage from './WaitingPage.svelte';
 
   const REFRESH_MS = 60_000;
@@ -20,6 +22,9 @@
   const current = $derived(projects.find((p) => p.key === key));
   const elsewhere = $derived(elsewhereText(projects, key));
   const counted = (p: Project) => (p.waiting === null ? 'not counted' : `${p.waiting} waiting`);
+  // What is not read in Messages; undefined while nobody knows.
+  let unread = $state<number>();
+  $effect(() => { if (shown) return watchUnread(shown.key, (n) => (unread = n)); });
   const title = $derived(isOverview ? 'Overview' : 'Waiting for me');
 
   async function load() {
@@ -84,6 +89,9 @@
     <nav class="tabs" aria-label="Pages">
       <a class="btn" href="#waiting" aria-current={isOverview ? undefined : 'page'}>Waiting</a>
       <a class="btn" href="#overview" aria-current={isOverview ? 'page' : undefined}>Overview</a>
+      <a class="btn" href={'/' + format({ ...emptyRoute, repo: shown.key, view: 'messages' })} aria-label={unread ? `Messages, ${unread} unread` : undefined}>
+        Messages{#if unread}<span class="badge orange">{unread > 99 ? '99+' : unread}</span>{/if}
+      </a>
     </nav>
   {/if}
 

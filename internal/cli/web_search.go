@@ -56,7 +56,7 @@ func (w *webSource) Search(ctx context.Context, q string, limit int) ([]web.Sear
 	filed := w.s.FiledAwayIDs()
 	for _, t := range all {
 		place := link.PlaceBoard
-		if t.ReadOnly {
+		if t.RefOnly {
 			if _, ok := filed[t.ID]; ok {
 				continue // filing keeps the ref; the filed copy is the finished one
 			}

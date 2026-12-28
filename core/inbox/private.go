@@ -14,20 +14,9 @@ import (
 // the repository is the home directory or JAIRA_HOME names it.
 const PrivateDir = "private"
 
-// keepOutOfGit makes dir and has git ignore all that is in it, whichever
-// repository it lies in.
-func keepOutOfGit(dir string, mode os.FileMode) error {
-	if err := os.MkdirAll(dir, mode); err != nil {
-		return err
-	}
-	path := filepath.Join(dir, ".gitignore")
-	if _, err := os.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	return ticket.WriteAtomic(path, []byte("*\n"))
+func makePrivate(home string) error {
+	return ticket.KeepOutOfGit(filepath.Join(home, PrivateDir), 0o700)
 }
-
-func makePrivate(home string) error { return keepOutOfGit(filepath.Join(home, PrivateDir), 0o700) }
 
 // private is the path of a file in PrivateDir. One that still lies where it was
 // kept before that directory is moved there.

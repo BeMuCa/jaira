@@ -95,7 +95,7 @@ func TestLogbookWaitsForTheAfterDoneChecklist(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = s.Logbook(id, "as-20261214", nil)
+			_, err = s.Logbook(id, "as-20261214")
 			var owes *AfterDoneOpenError
 			if c.refuse {
 				if !errors.As(err, &owes) {
@@ -127,7 +127,7 @@ func TestLogbookWaitsForABoxInASubheadingBelowAfterDone(t *testing.T) {
 		t.Fatal(err)
 	}
 	var owes *AfterDoneOpenError
-	if _, err := s.Logbook(id, "as-20261214", nil); !errors.As(err, &owes) {
+	if _, err := s.Logbook(id, "as-20261214"); !errors.As(err, &owes) {
 		t.Fatalf("Logbook = %v, want an AfterDoneOpenError", err)
 	}
 }
@@ -140,7 +140,7 @@ func TestSweepsLeaveTicketsThatStillOweSomething(t *testing.T) {
 		s, ts := trimStore(t, 3)
 		withAfterDone(t, s, ts[1].ID, StateTodo, false)
 		prepared := map[string]bool{}
-		out, kept, err := s.FileLane("done", "as-20261214", func(tk *Ticket) error {
+		out, kept, err := s.FileLane("done", "as-20261214", "", func(tk *Ticket) error {
 			prepared[tk.ID] = true
 			return nil
 		}, nil)
@@ -164,7 +164,7 @@ func TestSweepsLeaveTicketsThatStillOweSomething(t *testing.T) {
 		s, ts := trimStore(t, 2)
 		// prepare runs between the lane read and Logbook: adding the step
 		// there is the race a parallel 'dod --after-done --add' makes.
-		out, kept, err := s.FileLane("done", "as-20261214", func(tk *Ticket) error {
+		out, kept, err := s.FileLane("done", "as-20261214", "", func(tk *Ticket) error {
 			if tk.ID == ts[0].ID {
 				withAfterDone(t, s, tk.ID, StateTodo, false)
 			}
@@ -246,8 +246,8 @@ func TestFileLaneForChosenTicketsReportsNothingElse(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, stampFails := range []bool{true, false} {
-		out, kept, err := s.FileLane("done", "as-20261214", func(*Ticket) error {
-			if _, err := s.Logbook(tk.ID, "other-20261214", nil); err != nil {
+		out, kept, err := s.FileLane("done", "as-20261214", "", func(*Ticket) error {
+			if _, err := s.Logbook(tk.ID, "other-20261214"); err != nil {
 				t.Fatal(err)
 			}
 			if !stampFails {

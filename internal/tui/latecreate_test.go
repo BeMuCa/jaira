@@ -17,12 +17,14 @@ func (f *failingWrite) Record(string, []byte) error {
 	}
 	return nil
 }
-func (f *failingWrite) CheckFresh(*ticket.Ticket) error {
+func (f *failingWrite) Base(string, *ticket.Ticket) (*ticket.Ticket, error) {
 	if f.checks++; f.checks == f.checkAt {
-		return errors.New("disk full")
+		return nil, errors.New("disk full")
 	}
-	return nil
+	return nil, nil
 }
+func (f *failingWrite) RecordRef(string, []byte) error   { return nil }
+func (f *failingWrite) Replacing(*ticket.Ticket) error   { return nil }
 func (f *failingWrite) RecordFiled(string, []byte) error { return nil }
 func (f *failingWrite) RecordDelete(string) error        { return nil }
 
