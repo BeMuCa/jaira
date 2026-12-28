@@ -201,9 +201,10 @@ func (r *Reader) Open() ([]Question, error) {
 // board in s; one that is in none of its places is not known, and its question
 // stays.
 //
-// Where tickets travel on refs, their lane is everybody's. Without them each
-// checkout has a copy of its own, which may be behind: there only a move in the
-// journal, which all checkouts share, says that the lane was left.
+// A move in the journal says that the lane was left, also of a ticket that came
+// back to it. Where tickets travel on refs, another lane now says it too: the
+// journal hears of a move only with the next fetch. Without refs it does not: the
+// copy in this checkout may be behind.
 func Current(s *ticket.Store, all []*ticket.Ticket, asked []Question) []Question {
 	refs, ok := s.Recorder.(interface{ Usable() error })
 	isShared := ok && refs.Usable() == nil
@@ -238,11 +239,8 @@ func Current(s *ticket.Store, all []*ticket.Ticket, asked []Question) []Question
 				now = t
 			}
 		}
-		switch {
-		case now == nil:
-			return gone()[strings.ToUpper(q.Ticket)]
-		case isShared:
-			return now.Status != q.Lane
+		if now == nil && gone()[strings.ToUpper(q.Ticket)] || now != nil && isShared && now.Status != q.Lane {
+			return true
 		}
 		return slices.ContainsFunc(lines(), func(e journal.Entry) bool {
 			// A line keeps whole seconds.

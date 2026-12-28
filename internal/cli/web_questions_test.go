@@ -155,6 +155,13 @@ func TestAQuestionWhoseTicketLeftItsLaneIsSettled(t *testing.T) {
 	if got := openEverywhere(t, ada, src); !slices.Equal(got, []string{"No lane written?", "Of a ticket nobody knows?", "Stays?"}) {
 		t.Errorf("after the move: %q", got)
 	}
+	// Back in the lane it waited in, it still has its answer.
+	if out, err := runAndSend(t, ada, "move", id, "--to", "backlog"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got := openEverywhere(t, ada, src); !slices.Equal(got, []string{"No lane written?", "Of a ticket nobody knows?", "Stays?"}) {
+		t.Errorf("back in its lane: %q", got)
+	}
 	// Off the board is out of its lane too.
 	if out, err := runAndSend(t, ada, "reject", other, "--why", "no", "--force"); err != nil {
 		t.Fatalf("%v\n%s", err, out)
@@ -240,4 +247,6 @@ func TestABehindCopyOfATicketSettlesNoQuestion(t *testing.T) {
 	is("written since", "Open?")
 	run(tree, "move", id, "--to", "backlog", "--force")
 	is("left there")
+	run(tree, "move", id, "--to", "todo", "--force")
+	is("back in its lane")
 }
