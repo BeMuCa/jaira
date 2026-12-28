@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -78,6 +79,9 @@ not locks: a claim that is not renewed within 30 minutes is treated as abandoned
 so a crashed session never leaves work permanently unreachable and there is
 nothing to unlock by hand.
 
+It does not touch the assignee: a ticket that belongs to somebody else stays
+theirs, and the claim says whose it is. 'jaira take <id>' takes it over.
+
 Claiming is advisory. It keeps 'jaira next' from handing the same work to two
 sessions; it does not prevent a deliberate move.
 
@@ -107,7 +111,7 @@ another session is actively renewing is refused.`,
 				// A ticket rejected only on its ref has no file here to delete.
 				h := ticket.Handle(t.ID)
 				way := "delete its file here and 'jaira pull " + h + "'"
-				if t.ReadOnly {
+				if t.RefOnly {
 					way = "'jaira pull " + h + "'"
 				}
 				return &codedError{code: ExitValidation, reason: "rejected",
@@ -120,16 +124,16 @@ another session is actively renewing is refused.`,
 				// expired. A live claim is another session mid-work — releasing
 				// it from outside would invite exactly the double-work claims
 				// exist to prevent.
-				if holder, active := ClaimActive(t, sessionID); active {
-					return &codedError{
-						code:   ExitValidation,
-						reason: "claimed",
-						message: fmt.Sprintf(
-							"%s is claimed by %s and the claim is still live (renewed %s ago); only an expired claim may be released by someone else",
-							ticket.Handle(t.ID), holder, rough(time.Since(t.ClaimedAt))),
-					}
-				}
 				t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
+					if holder, active := ClaimActive(t, sessionID); active {
+						return &codedError{
+							code:   ExitValidation,
+							reason: "claimed",
+							message: fmt.Sprintf(
+								"%s is claimed by %s and the claim is still live (renewed %s ago); only an expired claim may be released by someone else",
+								ticket.Handle(t.ID), holder, rough(time.Since(t.ClaimedAt))),
+						}
+					}
 					if err := t.Doc().SetScalar(ticket.FieldClaimedBy, ""); err != nil {
 						return err
 					}
@@ -148,26 +152,9 @@ another session is actively renewing is refused.`,
 				return nil
 			}
 
-			if holder, active := ClaimActive(t, sessionID); active && !steal {
-				return &codedError{
-					code:   ExitValidation,
-					reason: "claimed",
-					message: fmt.Sprintf(
-						"%s is claimed by %s (%s ago); pass --steal to take it anyway",
-						ticket.Handle(t.ID), holder, rough(time.Since(t.ClaimedAt))),
-				}
-			}
-
-			// Read before the write, since claiming overwrites the evidence.
-			tookOver := staleClaimLine(t, sessionID)
-
 			now := time.Now()
-			t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
-				if err := t.Doc().SetScalar(ticket.FieldClaimedBy, sessionID); err != nil {
-					return err
-				}
-				return t.Doc().SetRaw(ticket.FieldClaimedAt, ticket.FormatTime(now))
-			})
+			var tookOver string
+			t, tookOver, err = claimTicket(s, t.ID, sessionID, steal, now)
 			if err != nil {
 				return err
 			}
@@ -178,6 +165,7 @@ another session is actively renewing is refused.`,
 			}
 			fireHook("claim", s, t)
 			firePlugins("claim", s, t, "", nil, shownName)
+			others := t.Assignee != "" && !coreidentity.IsMe(s.Root, t.Assignee)
 			if g.jsonOut {
 				out := map[string]any{
 					"claimed": true, "id": t.ID, "session": sessionID,
@@ -186,12 +174,19 @@ another session is actively renewing is refused.`,
 				if tookOver != "" {
 					out["took_over"] = tookOver
 				}
+				if others {
+					out["assigned_to"] = t.Assignee
+				}
 				return emit(cmd.OutOrStdout(), out)
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Claimed %s until %s\n",
 				ticket.Handle(t.ID), now.Add(ClaimTTL).Format("15:04"))
 			if tookOver != "" {
 				fmt.Fprintf(cmd.ErrOrStderr(), "%s\n", tookOver)
+			}
+			if others {
+				h := ticket.Handle(t.ID)
+				fmt.Fprintf(cmd.ErrOrStderr(), "%s is assigned to %s and stays so; 'jaira take %s' takes it over\n", h, shownName(t.Assignee), h)
 			}
 			return nil
 		},
@@ -201,6 +196,29 @@ another session is actively renewing is refused.`,
 	f.BoolVar(&steal, "steal", false, "take a claim held by another live session")
 	f.StringVar(&sessionID, "session", "", "session identifier (defaults to a stable per-shell value)")
 	return cmd
+}
+
+// claimTicket writes the claim and returns the line about an abandoned one it
+// stepped over. Whether the ticket is free is asked under its lock: of two
+// sessions that claim at once, the second has to see the first.
+func claimTicket(s *ticket.Store, id, sessionID string, steal bool, now time.Time) (t *ticket.Ticket, tookOver string, err error) {
+	t, err = s.Mutate(id, func(t *ticket.Ticket) error {
+		if holder, active := ClaimActive(t, sessionID); active && !steal {
+			return &codedError{
+				code:   ExitValidation,
+				reason: "claimed",
+				message: fmt.Sprintf(
+					"%s is claimed by %s (%s ago); pass --steal to take it anyway",
+					ticket.Handle(t.ID), holder, rough(time.Since(t.ClaimedAt))),
+			}
+		}
+		tookOver = staleClaimLine(t, sessionID)
+		if err := t.Doc().SetScalar(ticket.FieldClaimedBy, sessionID); err != nil {
+			return err
+		}
+		return t.Doc().SetRaw(ticket.FieldClaimedAt, ticket.FormatTime(now))
+	})
+	return t, tookOver, err
 }
 
 func rough(d time.Duration) string {

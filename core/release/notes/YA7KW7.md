@@ -3,4 +3,3 @@
 - Read the `new handover from ...` lines `jaira move` prints on stderr, or `new_handovers` in `jaira move --json`: a handover that came in while the lane was worked, which the lane's input never showed.
 - Expect a `handovers-seen` field on tickets that received a handover; `jaira move` stamps it, and handovers after it count as new. A move made in the board (TUI) does not stamp it, so the worker's next move still names them.
 - Check `known` on each handover (and `[unverified: no such ticket here]` in plain text): a sender this checkout cannot find - deleted, unreadable, typed by hand - is still listed but not vouched for; one on its ref only counts as known.
-- Pull the receiving ticket first when `jaira tell` says `run 'jaira pull <id>' first`: the receiver is written, so it must be a file here; the sender may stay on its ref.

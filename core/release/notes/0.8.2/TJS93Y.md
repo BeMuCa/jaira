@@ -1,0 +1,1 @@
+- Expect no more "timed out waiting for lock" when many jaira processes write at once on a busy Windows machine: a process now waits up to 60 seconds, not 10, as long as the lock changes hands or its holder is still at work, and a lock file another program holds open is removed as soon as it is let go. A lock left by a process that died is still reported after 5 seconds.

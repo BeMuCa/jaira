@@ -289,19 +289,19 @@ every `jaira create`:
   and the reason in one line, quoting the description the subject matched:
   "on video, because it is a film made from a demo, and video is 'Videos made
   from demos'". The quote is what lets the person see the match and object.
-- **None fits, two fit, or a board has no description**: do not guess — a
-  ticket on the wrong board runs through the wrong lanes. Ask the person as a
-  choice, one option per board with its description, your best guess first
-  with `(Recommended)`, and `jaira note` the answer onto the ticket you then
-  create.
+- **None fits, two fit the same piece of work, or a board has no
+  description**: do not guess — a ticket on the wrong board runs through the
+  wrong lanes. Ask the person as a choice, one option per board with its
+  description, your best guess first with `(Recommended)`, and `jaira note`
+  the answer onto the ticket you then create.
 
 A ticket already on the wrong board moves across with `jaira set <id>
 board=<name>`. The dispatcher you start on it needs nothing more from you: it
 reads the board off the ticket.
 
-**A request that two boards fit is two tickets, not a guess.** "An import
-button in the frontend that stores the file in S3" is one ticket on the ui
-board and one on the backend board:
+**A request with a part of its own for each of two boards is two tickets; do
+not ask which board.** "An import button in the frontend that stores the file
+in S3" is one ticket on the ui board and one on the backend board:
 
 1. Create one on each board, the second with `--related <first>`.
 2. Settle the touch point — where the two meet: an endpoint, a data format,

@@ -85,7 +85,7 @@ func TestApplyExternalEditWritesThroughTheStore(t *testing.T) {
 	}
 	tmp.Close()
 
-	if err := m.applyExternalEdit(id, tmp.Name()); err != nil {
+	if err := m.applyExternalEdit(id, tmp.Name(), original); err != nil {
 		t.Fatalf("applyExternalEdit: %v", err)
 	}
 
@@ -123,7 +123,7 @@ func TestEmptyExternalEditIsRefused(t *testing.T) {
 	}
 	empty.Close()
 
-	if err := m.applyExternalEdit(id, empty.Name()); err == nil {
+	if err := m.applyExternalEdit(id, empty.Name(), before.Doc().Body()); err == nil {
 		t.Error("an empty edit was accepted")
 	}
 	after, err := m.store.Load(id)

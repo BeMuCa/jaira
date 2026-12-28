@@ -132,10 +132,9 @@ func TicketsOnBoards(ts []*ticket.Ticket, lanesOf func(*ticket.Ticket) *lane.Set
 		add := func(code, severity, field, format string, args ...any) {
 			where := t.Path
 			if where == "" {
-				// A ticket the board can see but has no file for. Naming that
-				// instead of leaving the path blank is the difference between
-				// "go and fix this file" and "this is not yours to fix here".
-				where = "(on its ref; pull it to work on it)"
+				// A ticket the board can see but has no file for: there is
+				// none to open and fix.
+				where = "(on its ref, no file here)"
 			}
 			ps = append(ps, Problem{
 				Code: code, Severity: severity, Field: field,

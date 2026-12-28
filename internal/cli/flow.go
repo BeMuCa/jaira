@@ -248,7 +248,7 @@ one the real move would have returned.`,
 				ClaimOnPull:   false,
 				Folder:        logbookFolder(),
 				Prepare: func(tk *ticket.Ticket) error {
-					_, err := s.StampCommits(tk, env.DeriveCommits)
+					_, err := s.StampCommits(tk, env.DeriveCommits, ticket.StillIn(tk.Status))
 					return err
 				},
 			})

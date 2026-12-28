@@ -1,6 +1,6 @@
 <script lang="ts">
   import XIcon from '@lucide/svelte/icons/x';
-  import { NoteItem, PLACE_LABELS, badgeLane, behindRef, isFiled, type TicketDetail } from '@/entities/ticket';
+  import { NoteItem, PLACE_LABELS, badgeLane, isFiled, type TicketDetail } from '@/entities/ticket';
   import { LaneBadge } from '@/entities/lane';
   import { AssigneeSelect } from '@/features/write-ticket';
   import { Button } from '@/shared/ui/button';
@@ -25,7 +25,6 @@
     <Button variant="ghost" size="icon-sm" class="ml-auto" onclick={onclose} aria-label="Close"><XIcon /></Button>
   </header>
   <Dialog.Title class="mb-1 text-lg leading-snug font-semibold">{ticket.title}</Dialog.Title>
-  {#if ticket.behind_ref}<p class="text-look text-sm">{behindRef(ticket.handle)}</p>{/if}
   {#if ticket.rejected}
     <section class="border-destructive grid gap-0.5 rounded-lg border px-3 py-2" aria-label="Rejected">
       <strong>Rejected: {ticket.rejected.kind}</strong>

@@ -368,3 +368,21 @@ func TestHandoverKeepsOrdinaryFormatCharacters(t *testing.T) {
 		t.Fatalf("want exactly the ordinary handover, unchanged; got %+v", p)
 	}
 }
+
+// Both tickets may live on their refs alone, with no file in this checkout:
+// the handover goes onto the receiver's ref and its worker reads it there.
+func TestHandoverReachesATicketThatIsOnlyOnItsRef(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	dir := cloneWithRemotes(t, "origin")
+	a := ticketIn(t, dir, "api")
+	b := jsonCLI(t, dir, "create", "ui", "--context", "c")["handle"].(string)
+	mustCLI(t, dir, "tell", a, "--to", b, "POST /x")
+	flushRefs()
+	if files := ticketFiles(t, dir); len(files) != 0 {
+		t.Errorf("tell wrote files into the checkout: %v", files)
+	}
+	p := forLaneHandovers(t, dir, b)
+	if len(p.Handovers) != 1 || p.Handovers[0].Text != "POST /x" || !p.Handovers[0].New || !p.Handovers[0].Known {
+		t.Errorf("handovers = %+v, want the one told, new, from a known ticket", p.Handovers)
+	}
+}
