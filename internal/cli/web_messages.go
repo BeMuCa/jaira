@@ -13,6 +13,7 @@ import (
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/question"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
@@ -37,7 +38,7 @@ type mailboard struct {
 func (w *webSource) mailboard() (mailboard, error) {
 	b := mailboard{who: coreidentity.People(w.s.Root), me: coreidentity.Aliases(w.s.Root)}
 	missing := func(what string, err error) { b.problems = append(b.problems, fmt.Sprintf("%s: %v", what, err)) }
-	asked, err := w.asked()
+	filed, err := w.filed()
 	if err != nil {
 		missing("not every question could be read", err)
 	}
@@ -56,7 +57,7 @@ func (w *webSource) mailboard() (mailboard, error) {
 		missing("the milestones could not be read", err)
 	}
 	dir := w.s.RepoStateDir()
-	if b.looked, err = inbox.Look(w.s, b.tickets, b.milestones, coreidentity.MatcherOf(b.me), refsync.PRKnown(dir), time.Now(), asked); err != nil {
+	if b.looked, err = inbox.Look(w.s, b.tickets, b.milestones, coreidentity.MatcherOf(b.me), refsync.PRKnown(dir), time.Now(), question.Current(w.s, b.tickets, filed)); err != nil {
 		return b, err
 	}
 	if len(b.looked.Gone) > 0 {
@@ -141,6 +142,8 @@ func (w *webSource) Messages(with string) (web.Messages, error) {
 			About: inbox.Clean(e.About), Branch: inbox.Clean(e.Branch), Commit: inbox.Clean(e.Commit), Text: cleanLines(e.Text)}
 		if q := e.Chat; q != nil {
 			// Not its ticket: the page opens that instead of the question.
+			chat := closableQuestion(*q)
+			n.Chat = &chat
 			for _, o := range q.Options {
 				n.Options = append(n.Options, cleanLines(o))
 			}

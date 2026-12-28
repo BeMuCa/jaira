@@ -2,6 +2,8 @@ package question
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -89,7 +91,7 @@ func TestAQuestionAboutATicketIsReadAsAnsweredForADay(t *testing.T) {
 	settled("1", "A3K9QP", time.Minute, nil)
 	settled("2", "A3K9QQ", 25*time.Hour, nil)
 	settled("3", "", time.Minute, nil)
-	settled("4", "A3K9QR", time.Minute, map[string]any{"answer": nil, "settled": "dismissed"})
+	settled("4", "A3K9QR", time.Minute, map[string]any{"answer": nil, "settled": "moved"})
 	r := NewReader(home, root)
 	for range 2 {
 		if q := one(t, r); q.Ticket != "A3K9QP" || !q.IsAnswered {
@@ -230,5 +232,130 @@ func TestAnUnreadableAnswersFileIsLeftAlone(t *testing.T) {
 	}
 	if all, err := NewReader(home, root).Open(); len(all) != 1 || err == nil {
 		t.Errorf("open = %+v, %v", all, err)
+	}
+}
+
+func TestAClosedQuestionIsSettledInItsRecordAndForTheCockpit(t *testing.T) {
+	home, root := t.TempDir(), filepath.Join(t.TempDir(), "ada")
+	const name = "20261226T100000000Z-ada-1.json"
+	file(t, home, name, map[string]any{"project": root, "question": "a < b?", "options": []string{"Yes"}, "asked_by": "s1", "a_later_field": 7})
+	path := filepath.Join(home, recordsDir, "2026-12", name)
+	was, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// As JavaScript writes it.
+	if err := os.WriteFile(path, []byte(strings.ReplaceAll(string(was), `\u003c`, "<")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := NewReader(home, root)
+	q := one(t, r)
+	// The second time as from a page that was not read again, and once more when a
+	// cockpit has taken it.
+	for i := range 3 {
+		if n, bad := Close(home, []Question{q}); n != 1 || bad != nil {
+			t.Fatalf("closed %d, %v", n, bad)
+		}
+		if all, err := r.Open(); err != nil || len(all) != 0 {
+			t.Fatalf("still listed: %+v, %v", all, err)
+		}
+		answers, err := readAnswers(home)
+		if err != nil || i < 2 && len(answers) != 1 || i < 2 && (!answers[0].Closed || answers[0].Answer != "" || answers[0].Text != "a < b?" || answers[0].Project != root) {
+			t.Fatalf("for the cockpit: %+v, %v", answers, err)
+		}
+		if i == 1 {
+			if err := Taken(home, q.File); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rec map[string]any
+	if err := json.Unmarshal(b, &rec); err != nil || rec["settled"] != "dismissed" || rec["answered"] == nil || rec["answer"] != nil || rec["a_later_field"] != 7.0 || rec["asked_by"] != "s1" ||
+		!strings.Contains(string(b), "\n  \"question\": \"a < b?\",\n") {
+		t.Errorf("record = %s, %v", b, err)
+	}
+	if err := Give(home, q, "Yes"); err == nil {
+		t.Error("a closed question took an answer")
+	}
+}
+
+func TestClosingSeveralClosesWhatItCanAndNamesTheRest(t *testing.T) {
+	home, root := t.TempDir(), filepath.Join(t.TempDir(), "ada")
+	put := func(n string, fields map[string]any) {
+		rec := map[string]any{"project": root, "question": "Q" + n + "?"}
+		for k, v := range fields {
+			rec[k] = v
+		}
+		file(t, home, "20261226T100000000Z-ada-"+n+".json", rec)
+	}
+	for _, n := range []string{"1", "2", "3", "4", "5"} {
+		put(n, nil)
+	}
+	all, err := NewReader(home, root).Open()
+	if err != nil || len(all) != 5 {
+		t.Fatal(all, err)
+	}
+	put("1", map[string]any{"question": "Q1, and CI is red?"})
+	put("2", map[string]any{"answer": "Yes", "answered": "2026-12-26T12:01:00.000Z", "settled": "answered"})
+	for _, q := range all {
+		if q.Text == "Q3?" {
+			if err := Give(home, q, "Yes"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := os.WriteFile(filepath.Join(home, recordsDir, "2026-12", "20261226T100000000Z-ada-4.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	n, bad := Close(home, all)
+	said := errors.Join(bad...).Error()
+	if n != 2 || len(bad) != 3 || !strings.Contains(said, "Q1?: it reads differently") || !strings.Contains(said, "Q3?: it already has an answer") || !strings.Contains(said, "Q4?: it could not be read") {
+		t.Errorf("closed %d: %s", n, said)
+	}
+	answers, err := readAnswers(home)
+	if err != nil || len(answers) != 2 || answers[0].Answer != "Yes" || !answers[1].Closed || answers[1].Text != "Q5?" {
+		t.Errorf("answers = %+v, %v", answers, err)
+	}
+}
+
+// Two pages, or a page and Comms, at once: neither loses what the other wrote.
+func TestClosingAtOnceLosesNothing(t *testing.T) {
+	home, root := t.TempDir(), filepath.Join(t.TempDir(), "ada")
+	const n = 8
+	for i := range n {
+		file(t, home, fmt.Sprintf("20261226T100000000Z-ada-%d.json", i), map[string]any{"project": root})
+	}
+	all, err := NewReader(home, root).Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for _, q := range all {
+		wg.Go(func() {
+			if n, bad := Close(home, []Question{q}); n != 1 || bad != nil {
+				t.Error(n, bad)
+			}
+		})
+	}
+	wg.Wait()
+	if answers, err := readAnswers(home); err != nil || len(answers) != n {
+		t.Errorf("%d entries, %v", len(answers), err)
+	}
+}
+
+// No session heard of it, so its ticket's question field may hold it for good.
+func TestAClosedQuestionAboutATicketIsReadAsSettledWithoutEnd(t *testing.T) {
+	home, root := t.TempDir(), filepath.Join(t.TempDir(), "ada")
+	file(t, home, "20261226T100000000Z-ada-1.json", map[string]any{"project": root, "ticket": "A3K9QP", "answered": "2020-01-01T00:00:00Z", "settled": "dismissed"})
+	file(t, home, "20261226T100000000Z-ada-2.json", map[string]any{"project": root, "ticket": "A3K9QP", "answered": "2020-01-01T00:00:00Z", "settled": "moved"})
+	r := NewReader(home, root)
+	for range 2 {
+		if q := one(t, r); !q.IsAnswered || q.Answered.IsZero() {
+			t.Errorf("%+v", q)
+		}
 	}
 }

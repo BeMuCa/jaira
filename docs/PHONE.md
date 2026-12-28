@@ -109,6 +109,15 @@ Two boards in one git repository show the same tickets, epics and counts, as
   have looked**. What you typed outlives a Lock.
   If the question goes away or is asked in other words, your answer stays on the
   page, to copy, until you press **Discard it**.
+- **Close without an answer** under a question settles it: it leaves this page,
+  Messages, `jaira board`, `jaira inbox` and the cockpit, and no session gets an
+  answer. **Close several questions…** lists every open one, also those no cockpit
+  shows any more; those older than a day are ticked, and nothing is closed before you
+  confirm. It works without an open cockpit.
+- A question says when the session that asked has ended: nobody waits for that
+  answer any more. For a question an older cockpit filed this is not known, and the
+  page says that. A question about a ticket goes by itself once the ticket has left
+  the lane it waited in.
 - **Explain all** on a ticket, and **Discuss** on one with an open question, start
   the chat the same button starts at the computer. The chat itself runs there,
   not on the device.
@@ -144,8 +153,8 @@ on a locked page too. Once unlocked it has two tabs. No cockpit has to be open.
 - **Notifications**: the same entries in the same order as `i` in `jaira board`,
   the open questions of your chats first. Tap one to open its ticket or its
   conversation, or to unfold it. The check mark takes it off the list here and in
-  `jaira board`. A question of a chat stays open all the same: answer it under
-  **Waiting**, or in `jaira board`.
+  `jaira board`. A question of a chat has **Close without an answer** instead, as
+  under **Waiting**; answer it there, or in `jaira board`.
 - **Chat**: the people of the project with their unread messages. Tap one to read
   and write; the messages are then read, in `jaira board` too. **Send** goes the way of
   `jaira msg`: encrypted, from the person `jaira web` runs as.
@@ -216,7 +225,8 @@ on the board and no worker changes.
   minutes after it was signed, nothing is written.
 - Messages are read only by an unlocked device: each reading is signed. A message, a
   read mark and a done mark are signed with their whole content and count once.
-- An answer is signed together with the question as you saw it, and counts once.
+- An answer is signed together with the question as you saw it, and counts once. So
+  is closing questions: one that reads differently by now stays open.
 
 ## What does not
 

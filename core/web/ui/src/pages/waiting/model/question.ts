@@ -1,7 +1,8 @@
 // The open questions of the project's chats, as the cockpit's 'Waiting for
 // you' pane has them, and what the phone signs to answer one: the question as
 // it stands on the page, with the answer.
-import { recommendedOf, type ListedAsk } from '../../../../../../mod/builtin/jaira-cockpit/hooks/asks.ts';
+import type { OpenQuestion } from '@/entities/message';
+import { isKeptIn, recommendedOf, type ListedAsk } from '../../../../../../mod/builtin/jaira-cockpit/hooks/asks.ts';
 import { askKey } from '../../../../../../mod/builtin/jaira-cockpit/hooks/threads.ts';
 
 export type Question = ListedAsk;
@@ -10,6 +11,11 @@ export const NO_TICKET = 'no ticket';
 
 export const questionsIn = (answer: string) => JSON.parse(answer) as Question[];
 export const questionKey = (q: Question) => askKey(q.ask);
+
+// The record of a question the cockpit listed, among those jaira web read.
+export const recordIn = (q: Question, records: readonly OpenQuestion[]) => records.find((r) => isKeptIn(q.ask, r.file));
+// The list without what was closed here: the cockpit takes a moment to hear of it.
+export const stillOpen = (questions: readonly Question[], closed: readonly string[]) => questions.filter((q) => !closed.some((file) => isKeptIn(q.ask, file)));
 
 // The person's answer before it is sent. on is the question as it stood when
 // they began: a list read anew may put other words under it.

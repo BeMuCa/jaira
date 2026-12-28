@@ -7,6 +7,7 @@
 package question
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,12 +29,15 @@ const (
 	answersFile = recordsDir + "/answers.json"
 )
 
+// dismissed is a question settled without an answer (Settled in the cockpit's threads.ts).
+const dismissed = "dismissed"
+
 // answeredFor is how long an answered question about a ticket is still read, so
 // that the ticket's own question field does not ask it again while the session
 // that asked has yet to clear it. As long as the cockpit lists it (ANSWERED_MS).
 const answeredFor = 24 * time.Hour
 
-// Question is one open question, or one answered just now.
+// Question is one open question, or one answered just now or closed.
 type Question struct {
 	// File is its record, relative to the directory of records, with slashes.
 	File    string
@@ -45,10 +49,17 @@ type Question struct {
 	Text        string
 	Options     []string
 	Recommended string
-	// IsAnswered says that the person answered it: the answer waits for a cockpit,
-	// or one took it less than answeredFor ago.
+	// Lane is where its ticket waited for the person when it was asked, "" where
+	// it did not or the cockpit wrote no lane.
+	Lane string
+	// AskedBy is the Claude Code session that asked, "" where it is not known.
+	AskedBy string
+	// IsAnswered says that nobody is to answer it any more: the answer waits for a
+	// cockpit, one took it less than answeredFor ago, or the question about a
+	// ticket was closed without one.
 	IsAnswered bool
-	// Answered is when a cockpit took the answer, zero before that.
+	// Answered is when a cockpit took the answer or the question was closed, zero
+	// before that.
 	Answered time.Time
 }
 
@@ -74,10 +85,21 @@ type record struct {
 	Answer      *string    `json:"answer"`
 	Answered    *time.Time `json:"answered"`
 	Settled     *string    `json:"settled"`
+	Lane        string     `json:"lane"`
+	AskedBy     string     `json:"asked_by"`
 }
 
-func (r record) isJustAnswered() bool {
-	return r.Answer != nil && r.Answered != nil && r.Ticket != "" && time.Since(*r.Answered) < answeredFor
+// isOver says that it is still read though it is settled, so that its ticket's
+// question field does not ask it again. One that was closed is so without end:
+// no session heard of it, and nobody clears the field.
+func (r record) isOver() bool {
+	if r.Answered == nil || r.Ticket == "" {
+		return false
+	}
+	if r.Answer == nil {
+		return r.Settled != nil && *r.Settled == dismissed
+	}
+	return time.Since(*r.Answered) < answeredFor
 }
 
 func (r record) isOpen() bool { return r.Answered == nil && r.Settled == nil }
@@ -111,7 +133,7 @@ func NewReader(home, root string) *Reader {
 var notInName = regexp.MustCompile(`[^\w.-]`)
 
 // Open is what the cockpit filed for the project and nobody settled, and what
-// was answered just now (IsAnswered), the one asked last first. A file that
+// was answered just now or closed (IsAnswered), the one asked last first. A file that
 // cannot be read is in the error, and the others are still answered.
 func (r *Reader) Open() ([]Question, error) {
 	if r.home == "" {
@@ -144,8 +166,9 @@ func (r *Reader) Open() ([]Question, error) {
 			bad = append(bad, fmt.Errorf("%s: %w", f.Name(), err))
 			return nil
 		}
-		if !rec.isOpen() && !rec.isJustAnswered() {
-			r.settled[path] = true
+		if !rec.isOpen() && !rec.isOver() {
+			// The cockpit asks again in the file of one that was closed.
+			r.settled[path] = rec.Settled == nil || *rec.Settled != dismissed
 			return nil
 		}
 		if !sameDir(rec.Project, r.project) {
@@ -157,7 +180,7 @@ func (r *Reader) Open() ([]Question, error) {
 		}
 		q := Question{
 			File: filepath.ToSlash(rel), Asked: rec.Asked, Project: rec.Project, Ticket: rec.Ticket,
-			Text: rec.Question, Options: rec.Options, Recommended: rec.Recommended,
+			Text: rec.Question, Options: rec.Options, Recommended: rec.Recommended, Lane: rec.Lane, AskedBy: rec.AskedBy,
 		}
 		if rec.Answered != nil {
 			q.Answered = *rec.Answered
@@ -168,6 +191,40 @@ func (r *Reader) Open() ([]Question, error) {
 	})
 	slices.SortStableFunc(out, func(a, b Question) int { return b.Asked.Compare(a.Asked) })
 	return out, errors.Join(append(bad, err)...)
+}
+
+// Current is asked without the open questions whose ticket has left the lane it
+// waited in since: the move was the answer. The cockpit settles them too (moved
+// in its threads.ts), but only while one is open. all are the tickets of the
+// board in s; one that is in none of its places is not known, and its question
+// stays.
+func Current(s *ticket.Store, all []*ticket.Ticket, asked []Question) []Question {
+	var gone map[string]bool
+	return slices.DeleteFunc(slices.Clone(asked), func(q Question) bool {
+		if q.IsAnswered || q.Ticket == "" || q.Lane == "" {
+			return false
+		}
+		var now *ticket.Ticket
+		for _, t := range all {
+			// Of a ticket in two files the one written last counts.
+			if strings.EqualFold(ticket.Handle(t.ID), q.Ticket) && (now == nil || t.UpdatedAt.After(now.UpdatedAt)) {
+				now = t
+			}
+		}
+		if now != nil {
+			return now.Status != q.Lane
+		}
+		if gone == nil {
+			gone = map[string]bool{}
+			for id := range s.FiledAwayIDs() {
+				gone[ticket.Handle(id)] = true
+			}
+			for _, t := range s.RejectedOffBoard() {
+				gone[ticket.Handle(t.ID)] = true
+			}
+		}
+		return gone[strings.ToUpper(q.Ticket)]
+	})
 }
 
 func readRecord(path string) (record, error) {
@@ -197,12 +254,14 @@ func sameDir(a, b string) bool {
 // (boardAnswersIn in its asks.ts). Text and Options are the question as they saw
 // it: one that reads differently by now is not the question they answered.
 type Answer struct {
-	File    string    `json:"file"`
-	Project string    `json:"project"`
-	Text    string    `json:"question"`
-	Options []string  `json:"options"`
-	Answer  string    `json:"answer"`
-	At      time.Time `json:"at"`
+	File    string   `json:"file"`
+	Project string   `json:"project"`
+	Text    string   `json:"question"`
+	Options []string `json:"options"`
+	Answer  string   `json:"answer"`
+	// Closed says that the question was closed: Answer is "" and nobody gets one.
+	Closed bool      `json:"closed,omitempty"`
+	At     time.Time `json:"at"`
 }
 
 // Give keeps the person's answer to q for the next look of a cockpit of its
@@ -228,12 +287,88 @@ func Give(home string, q Question, answer string) error {
 		case rec.Question != q.Text || !slices.Equal(rec.Options, q.Options):
 			return nil, errors.New("that question reads differently now; look at it again")
 		}
-		options := q.Options
-		if options == nil {
-			options = []string{}
-		}
-		return append(all, Answer{File: q.File, Project: q.Project, Text: q.Text, Options: options, Answer: answer, At: time.Now().UTC()}), nil
+		return append(all, answerTo(q, answer)), nil
 	})
+}
+
+func answerTo(q Question, answer string) Answer {
+	options := q.Options
+	if options == nil {
+		options = []string{}
+	}
+	return Answer{File: q.File, Project: q.Project, Text: q.Text, Options: options, Answer: answer, At: time.Now().UTC()}
+}
+
+// Close settles the questions without an answer, each as it was read, and says how
+// many are closed now; one that was settled meanwhile counts. What could not be
+// closed is in bad, and the others are closed all the same. It writes the
+// record itself, for where no cockpit runs any more, and leaves word for one that
+// does: that has the question on a list of its own.
+func Close(home string, qs []Question) (closed int, bad []error) {
+	err := changeAnswers(home, func(all []Answer) ([]Answer, error) {
+		for _, q := range qs {
+			if i := slices.IndexFunc(all, func(a Answer) bool { return a.File == q.File }); i >= 0 {
+				if all[i].Closed {
+					closed++
+				} else {
+					bad = append(bad, fmt.Errorf("%s: it already has an answer, which waits for a cockpit", q.Head()))
+				}
+				continue
+			}
+			path := filepath.Join(home, recordsDir, filepath.FromSlash(q.File))
+			rec, err := readRecord(path)
+			switch {
+			case err != nil:
+				bad = append(bad, fmt.Errorf("%s: it could not be read again: %w", q.Head(), err))
+				continue
+			case !rec.isOpen():
+				closed++
+				continue
+			case rec.Question != q.Text:
+				bad = append(bad, fmt.Errorf("%s: it reads differently now; look at it again", q.Head()))
+				continue
+			}
+			if err := dismiss(path); err != nil {
+				bad = append(bad, fmt.Errorf("%s: %w", q.Head(), err))
+				continue
+			}
+			a := answerTo(q, "")
+			a.Closed = true
+			all = append(all, a)
+			closed++
+		}
+		return all, nil
+	})
+	if err != nil {
+		bad = append(bad, err)
+	}
+	return closed, bad
+}
+
+// dismiss writes into the record what the cockpit writes for its x. What else is in
+// there stays, whichever version wrote it.
+func dismiss(path string) error {
+	b, err := ticket.ReadAtomic(path)
+	if err != nil {
+		return err
+	}
+	var rec map[string]json.RawMessage
+	if err := json.Unmarshal(b, &rec); err != nil {
+		return err
+	}
+	now, err := json.Marshal(time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	rec["answered"], rec["settled"] = now, json.RawMessage(`"`+dismissed+`"`)
+	var out bytes.Buffer
+	enc := json.NewEncoder(&out)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(rec); err != nil {
+		return err
+	}
+	return ticket.WriteAtomicPrivate(path, out.Bytes())
 }
 
 // Taken forgets the answer to the question in file: a cockpit has dealt with it.

@@ -2878,6 +2878,10 @@ async function boardAnswers($: EngineInterface): Promise<void> {
 
 // Whether the answer is dealt with; if not, it is looked at again.
 async function passOn($: EngineInterface, b: BoardAnswer): Promise<boolean> {
+  if (b.closed === true) {
+    await closeFromBoard($, b)
+    return true
+  }
   const over = await answerFromBoard($, b)
   if (over === 'later') return false
   for (const a of over) {
@@ -2888,6 +2892,12 @@ async function passOn($: EngineInterface, b: BoardAnswer): Promise<boolean> {
     await commit($, l => ({ ...l, done: l.done.map(({ sending, ...a }) => (sending === undefined || isRecordedAt(a, b) ? a : { ...a, sending })) }))
   }
   return true
+}
+
+// One the person closed there goes off the list as x takes it off, and no session
+// hears of it. jaira wrote its record already, and one on no list is done.
+async function closeFromBoard($: EngineInterface, b: BoardAnswer): Promise<void> {
+  await change($, ts => answerThread(ts, new Set(asksOf(ts).filter(a => isRecordedAt(a, b) && readsAs(a, b)).map(askKey)), turn), 'dismissed')
 }
 
 // Files the answer, and answers with the question it is to be passed on for;

@@ -150,7 +150,7 @@ func waiting(s *ticket.Store, warn io.Writer) ([]inbox.Entry, error) {
 	}
 	mine := func(name string) bool { return coreidentity.IsMe(s.Root, name) }
 	derived := inbox.DeriveBoard(s, all, ms, mine, refsync.PRKnown(s.RepoStateDir()), time.Now())
-	return inbox.Visible(*st, inbox.WithChat(derived, asked, all)), nil
+	return inbox.Visible(*st, inbox.WithChat(derived, question.Current(s, all, asked), all)), nil
 }
 
 // inboxGroups names the milestone or epic each ticket belongs to, for the rows

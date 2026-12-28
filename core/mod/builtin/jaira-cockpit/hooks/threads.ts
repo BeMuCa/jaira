@@ -275,6 +275,8 @@ export type Ask = {
   body?: string
   written?: true
   askedBy?: string
+  // The lane its ticket waits in (aboutLane of its thread).
+  lane?: string
   // Set once it is settled, with how; answer: what the person said.
   answeredAt?: number
   settled?: Settled
@@ -310,6 +312,7 @@ export function asksOf(threads: readonly Thread[]): Ask[] {
         ...(t.written ? { written: true as const } : {}),
         ...(t.body !== undefined ? { body: t.body } : {}),
         ...(t.askedBy !== undefined ? { askedBy: t.askedBy } : {}),
+        ...(t.about !== undefined && t.aboutLane !== undefined ? { lane: t.aboutLane } : {}),
       }
     })
 }

@@ -46,6 +46,8 @@ type Notice struct {
 	Text   string `json:"text,omitzero"`
 	// Options are what a question of a chat offers to answer.
 	Options []string `json:"options,omitempty"`
+	// Chat is, for a question of a chat, what closing it takes.
+	Chat *ChatQuestion `json:"chat,omitempty"`
 	// Person is, for a message, the ChatPerson who wrote it.
 	Person string `json:"person,omitzero"`
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import CheckIcon from '@lucide/svelte/icons/check';
   import { CHAT_QUESTION, type Notice } from '@/entities/message';
+  import { AskerNote } from '@/features/close-questions';
   import { age, dateTime } from '@/shared/lib';
   import { Badge } from '@/shared/ui/badge';
   import { Button } from '@/shared/ui/button';
@@ -8,8 +9,9 @@
   import { sectionsOf } from '../model/text';
 
   // answerAt: where a question of a chat is answered, undefined where this
-  // address cannot.
-  let { notices, answerAt, onopen, ondone }: { notices: Notice[]; answerAt?: string; onopen: (n: Notice) => void; ondone: (n: Notice) => void } = $props();
+  // address cannot. onclose settles one without an answer, for every session: done
+  // would take it off this list alone.
+  let { notices, answerAt, isClosing, onopen, ondone, onclose }: { notices: Notice[]; answerAt?: string; isClosing: boolean; onopen: (n: Notice) => void; ondone: (n: Notice) => void; onclose: (n: Notice) => void } = $props();
 
   // What leads nowhere else unfolds here.
   let unfolded = $state('');
@@ -42,8 +44,14 @@
               {#if n.commit}<span class="font-mono text-sm">{n.commit}</span>{/if}
             {/if}
           </button>
-          <Button variant="ghost" size="icon" aria-label="Done: {headOf(n) || `${n.label} from ${n.from}`}" title="Done: takes it off this list" onclick={() => ondone(n)}><CheckIcon /></Button>
+          {#if !n.chat}<Button variant="ghost" size="icon" aria-label="Done: {headOf(n) || `${n.label} from ${n.from}`}" title="Done: takes it off this list" onclick={() => ondone(n)}><CheckIcon /></Button>{/if}
         </Card.Root>
+        {#if n.chat}
+          <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 px-(--card-spacing,1rem)">
+            <Button variant="outline" size="sm" disabled={isClosing} aria-label="Close without an answer: {headOf(n)}" onclick={() => onclose(n)}>Close without an answer</Button>
+            <AskerNote question={n.chat} />
+          </div>
+        {/if}
         {#if isOpen && n.kind === CHAT_QUESTION}
           <div class="mt-1 mb-2 grid gap-1 px-(--card-spacing,1rem)">
             {#if n.options?.length}<ul class="list-disc pl-5">{#each n.options as o, i (i)}<li class="whitespace-pre-line">{o}</li>{/each}</ul>{/if}

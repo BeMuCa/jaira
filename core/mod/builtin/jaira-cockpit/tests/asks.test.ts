@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'claude-code/testing'
-import { answerNote, chosen, dialogAnswers, dialogQuestions, openLine, questionsIn, recordOf } from '../hooks/asks.ts'
+import { isKeptIn, answerNote, chosen, dialogAnswers, dialogQuestions, openLine, questionsIn, recordOf } from '../hooks/asks.ts'
 import { answeredBy, askKey, asksOf, file, filed, moved, parseFiling, seenBy, settled, titled, type Ask, type Thread } from '../hooks/threads.ts'
 
 const BLOCK = [
@@ -111,8 +111,11 @@ describe('the answer, the reminder and the record', () => {
     expect(open.path).toBe('2026-12/20261222T100000000Z-my_repo-3.json')
     expect(JSON.parse(open.text)).toEqual({
       asked: '2026-12-22T10:00:00.000Z', project: '/home/a/my repo', ticket: 'MG677R', title: 'Cache', question: 'Merge?\nCI is green.', options: a.options,
-      recommended: a.options[0], answer: null, followed: null, answered: null, waited_min: null, settled: null, asked_by: null,
+      recommended: a.options[0], answer: null, followed: null, answered: null, waited_min: null, settled: null, asked_by: null, lane: null,
     })
+    expect(isKeptIn(a, open.path)).toBe(true)
+    for (const other of [{ ...a, thread: 13 }, { ...a, thread: 1 }, { ...a, askedAt: a.askedAt! + 1 }]) expect(isKeptIn(other, open.path)).toBe(false)
+    expect(JSON.parse(recordOf({ ...a, lane: 'signoff' }, '/r').text).lane).toBe('signoff')
     const over = recordOf({ ...a, answer: 'No', answeredAt: a.askedAt! + 90 * 60_000, settled: 'answered' }, '/home/a/my repo')
     expect(over.path).toBe(open.path)
     expect(JSON.parse(over.text)).toMatchObject({ answer: 'No', followed: false, waited_min: 90, settled: 'answered' })

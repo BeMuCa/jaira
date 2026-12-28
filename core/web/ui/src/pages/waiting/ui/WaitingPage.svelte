@@ -1,8 +1,10 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import type { OpenQuestion } from '@/entities/message';
   import { newId, sign, usePhone, type PhoneInfo } from '@/entities/phone';
   import type { Project } from '@/entities/project';
   import { fetchSync } from '@/entities/sync';
+  import { closeQuestions, CloseSeveral, fetchQuestions } from '@/features/close-questions';
   import { Refused } from '@/shared/api';
   import { clock } from '@/shared/lib';
   import { fetchAnswers, sendAsk, sendDecision } from '../api/phone';
@@ -14,7 +16,7 @@
   import { listFailed, messageOf } from '../model/message';
   import { isFresh, isView, withAnswer, type OverviewKind, type Stands, type Tab, VIEWS } from '../model/overview';
   import { reasonOn, translationOf, type Prepared } from '../model/prepared';
-  import { draftOf, leftOver, NO_TICKET, questionKey, questionsIn, replyText, type Draft, type Question } from '../model/question';
+  import { draftOf, leftOver, NO_TICKET, questionKey, questionsIn, recordIn, replyText, stillOpen, type Draft, type Question } from '../model/question';
   import type { Summary } from '../model/summary';
   import { visit, type Seen } from '../model/visit';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
@@ -90,6 +92,7 @@
     // Not behind a locked screen: nobody would fetch the answer.
     if (until !== undefined && document.visibilityState === 'visible') {
       askAhead();
+      void readRecords();
       void readSummary();
       void readWorkers();
     }
@@ -135,7 +138,7 @@
   async function readSession() {
     const o = await phone.read();
     // What the cockpit answered is read only while the page is unlocked.
-    if (!o) { asks = {}; questions = undefined; sentAnswers = {}; prepared = {}; stands = {}; hasLast = false; summary = undefined; workers = undefined; }
+    if (!o) { asks = {}; questions = undefined; records = []; recordsError = ''; closeError = ''; sentAnswers = {}; prepared = {}; stands = {}; hasLast = false; summary = undefined; workers = undefined; }
     return o;
   }
 
@@ -239,6 +242,61 @@
   function send(q: Question, answer: string) {
     sentAnswers[answerKey(q)] = q;
     void ask('answer', '', questionKey(q), replyText(q, answer));
+  }
+
+  // The same questions as jaira web reads them from their records, with those no
+  // cockpit lists any more: what Close works on.
+  let records = $state.raw<OpenQuestion[]>([]);
+  let recordsError = $state('');
+  // The files of what was closed here, until its record is open again.
+  let closedHere = $state.raw<string[]>([]);
+  const listed = $derived(questions && stillOpen(questions, closedHere));
+  let recordReads = 0;
+  async function readRecords() {
+    if (isOverview) return;
+    const n = ++recordReads;
+    try {
+      const o = await readSession();
+      if (!o) return;
+      const got = await fetchQuestions({ open: o, id: '', at: phone.here() });
+      // As for the Summary, nor over what was closed meanwhile.
+      if (n !== recordReads || until === undefined) return;
+      records = got.questions;
+      recordsError = got.problem;
+      closedHere = closedHere.filter((file) => !records.some((r) => r.file === file));
+    } catch (e) {
+      if (n === recordReads) recordsError = (e as Error).message;
+    }
+  }
+  $effect(() => {
+    if (until !== undefined && !isOverview) untrack(() => void readRecords());
+  });
+
+  let isClosing = $state(false);
+  let closeError = $state('');
+  async function close(all: OpenQuestion[]) {
+    if (isClosing) return;
+    isClosing = true;
+    closeError = '';
+    try {
+      const o = await readSession();
+      if (!o) { isLockedOut = true; return; }
+      const { problems: left } = await closeQuestions(all, { open: o, id: newId(), at: phone.here() });
+      recordReads++;
+      // Which ones were not is in words alone: the records say it below.
+      if (left.length === 0) {
+        const files = all.map((q) => q.file);
+        for (const q of questions ?? []) if (recordIn(q, all)) drafts[questionKey(q)] = draftOf(q);
+        closedHere = [...closedHere, ...files];
+        records = records.filter((r) => !files.includes(r.file));
+      } else closeError = left.join('\n');
+    } catch (e) {
+      closeError = (e as Error).message;
+    } finally {
+      isClosing = false;
+    }
+    await readRecords();
+    void askQuestions();
   }
 
   // What the cockpit last said of each view; raw, for the lists are long.
@@ -445,10 +503,13 @@
       {#if asks[QUESTIONS]?.state === 'failed'}
         <MessageCard message={messageOf({ kind: 'questionsUnread' }, `${questions ? 'The questions below may be out of date.' : 'The open questions of the chats are not known.'} ${asks[QUESTIONS].answer}`, { at: new Date(asks[QUESTIONS].at * 1000).toISOString() })} isAlert />
         <Button variant="outline" class="mb-3" onclick={askQuestions}>Read the questions again</Button>
-      {:else if questions === undefined}<p class="text-muted-foreground">Asking the cockpit for the open questions of the chats…</p>
-      {:else if questions.length === 0}<p class="text-muted-foreground">No question from the chats is open.</p>{/if}
-      {#each questions ?? [] as q (questionKey(q))}
-        <QuestionCard question={q} {now} asked={asks[answerKey(q)]} bind:draft={drafts[questionKey(q)]!} onsend={(answer) => send(q, answer)} />
+      {:else if listed === undefined}<p class="text-muted-foreground">Asking the cockpit for the open questions of the chats…</p>
+      {:else if listed.length === 0}<p class="text-muted-foreground">No question from the chats is open.</p>{/if}
+      {#if closeError}<p class="text-destructive my-2 whitespace-pre-line" role="alert">Not closed: {closeError}</p>{/if}
+      {#if recordsError}<p class="text-destructive my-2" role="alert">Not every question can be closed here: {recordsError}</p>{/if}
+      {#if records.length > 0}<div class="my-3"><CloseSeveral questions={records} now={now + phone.ahead * 1000} isBusy={isClosing} onclose={close} /></div>{/if}
+      {#each listed ?? [] as q (questionKey(q))}
+        <QuestionCard question={q} record={recordIn(q, records)} {isClosing} onclose={(r) => close([r])} {now} asked={asks[answerKey(q)]} bind:draft={drafts[questionKey(q)]!} onsend={(answer) => send(q, answer)} />
       {/each}
     </section>
   {/if}
