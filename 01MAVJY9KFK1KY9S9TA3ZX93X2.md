@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-28T00:21:37Z
+updated-at: 2026-12-28T00:21:39Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -85,3 +85,4 @@ review-gaps: "none left: the reading of the recent authors in the TUI went with 
 - **2026-12-28 00:21 · Berk** — bughunt: change: core/refsync/refsync.go:1635 with core/inbox/mailbox.go:157 - class: the error of a kept yes is dropped: any error that is not offline, no repo or busy deletes the yes, and Syncer.PublishKey returns only a bool, so neither 'jaira inbox' nor the board says it; example: 'mailbox on' offline answers 'is created with the first fetch that can', the remote then refuses the push (pre-receive hook), 'jaira inbox' exits 0 without a word, the mailbox is none, and stays none once the remote accepts again; ran: throwaway board with such a hook
 - **2026-12-28 00:21 · Berk** — bughunt: change: core/inbox/mailbox.go:33 (MailboxLater), internal/cli/fetch.go:131, internal/cli/mailbox.go:67 - class: 'the first fetch that can' creates the mailbox only where PublishKey is called, which is the board, 'jaira inbox' and the worker commands for another computer ('jaira msg' does it itself); example: a yes given offline, then online 'jaira fetch', 'jaira list' and 'jaira mailbox': still pending, and 'jaira mailbox' has just fetched and repeats the sentence; 'jaira inbox' creates it; ran: throwaway board
 - **2026-12-28 00:21 · Berk** — bughunt: change: internal/cli/mailbox.go:114 with core/inbox/mailbox.go:85 - class: ErrNoGitRepo wraps ErrNoRepo, so a check for ErrNoRepo alone takes 'no git repository' for 'no remote yet'; example: 'jaira init' at a terminal in a directory without git offers a mailbox (the comment there says it returns), and yes, like 'jaira mailbox on', answers with exit 0 that it comes with the first fetch, which cannot happen there; ran: script -qec 'jaira init' in a directory without git
+- **2026-12-28 00:21 · Berk** — bughunt: change: internal/tui/inbox.go:388 - class: mailboxBusy is one flag for all boards and switchBoard does not clear it; example: o on board A with a slow remote, switch to board B, o there does nothing and says nothing until A has answered; read
