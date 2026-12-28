@@ -128,6 +128,36 @@ func TestAStartOfATicketThatWasNotSentIsRefused(t *testing.T) {
 	}
 }
 
+// A write without a network leaves the file a copy of an older state, or no file at
+// all: what is not sent yet is refused all the same.
+func TestAStartAfterAnUnsentWriteIsRefused(t *testing.T) {
+	for _, pulled := range []bool{true, false} {
+		laptop, _, _, onServer := twoOfOnePerson(t)
+		on(t, laptop)
+		id := createTicket(t, laptop, "Ask me")
+		flushRefs()
+		if pulled {
+			if out, err := runAndSend(t, laptop, "pull", id); err != nil {
+				t.Fatalf("pull: %v\n%s", err, out)
+			}
+		}
+		offline(t, laptop, func() {
+			if out, err := runAndSend(t, laptop, "note", id, "written on the train"); err != nil {
+				t.Fatalf("note: %v\n%s", err, out)
+			}
+		})
+		if _, err := runCLI(t, laptop, "worker", "start", id, "--on", onServer); err == nil || !strings.Contains(err.Error(), "not what is on its ref") {
+			t.Errorf("pulled %v: start: %v", pulled, err)
+		}
+		if out, err := runAndSend(t, laptop, "fetch"); err != nil {
+			t.Fatalf("fetch: %v\n%s", err, out)
+		}
+		if _, err := runCLI(t, laptop, "worker", "start", id, "--on", onServer); err != nil && strings.Contains(err.Error(), "not what is on its ref") {
+			t.Errorf("pulled %v: refused after the fetch: %v", pulled, err)
+		}
+	}
+}
+
 func TestNoStartOnAFullDisk(t *testing.T) {
 	old := freeKB
 	defer func() { freeKB = old }()
