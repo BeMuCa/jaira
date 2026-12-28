@@ -33,7 +33,7 @@ related:
   - 01M6EYADS6Z2KGYE03T8Q9F9W4
 commits: []
 created-at: 2026-11-30T11:45:02Z
-updated-at: 2026-12-28T01:15:59Z
+updated-at: 2026-12-28T01:16:01Z
 updated-by: Berk
 ---
 
@@ -43,7 +43,7 @@ updated-by: Berk
 
 - [ ] Berk hat den Bauweg aus providers.md bestaetigt (jaira startet ein fremdes Tool, ruft keine KI-API selbst); die Antwort steht als Notiz am Ticket
 - [-] Die Lane-Datei kann Anbieter und Modell pro Lane nennen; eine Lane ohne Angabe laeuft wie heute
-- [ ] API-Schluessel liegen ausserhalb des Repos; ein Test zeigt, dass kein Schluessel in .jaira/ oder einem Commit landet
+- [-] API-Schluessel liegen ausserhalb des Repos; ein Test zeigt, dass kein Schluessel in .jaira/ oder einem Commit landet
 
 ## Options
 
