@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T02:58:15Z
+updated-at: 2026-12-28T03:02:51Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T02:48:08Z
@@ -33,7 +33,7 @@ back-from: signoff
 back-by: person
 back-count: 1
 review-gaps: none
-test-verdict: "pass at 126ac1d3b (round 6, review fix-now): no full suite per teamlead brief; go vet core/ticket internal/cli RC=0; go test core/ticket core/move RC=0; internal/cli -race -run 'TestHandover|ForLane|Move|Note|TestEveryCommandIsDocumented' RC=0; TestSendersMarksButNeverDrops now pins full id and lower case under the handle (full-id case fails without the fix). Scratch board: a hand-typed 'handover from <full id>: ...' lists as from=0S757B known=true beside the command's own. Not run: TUI by hand."
+test-verdict: "pass: at 8502a226d build, vet, gofmt clean; core/ticket, core/move, core/role, core/shipped, internal/wintrap ok; internal/cli Handover|Take|Receipt|Tell|ForLane|Move|Command|Doc|Readme ok. Built binary in a scratch repo without a remote, two boards: tell shows under Handovers and as new in the lane input, the next move names it, two parallel tells both arrive, missing --to / itself / empty text exit 2, master's 'jaira handover <id> <person>' still runs its own code (exit 1: no remote). Not run: the full race suite (before the push)."
 hunt-verdict: "pass: bughunt done at 126ac1d3b, 0 findings; full-id and lowercase hand notes now named by the handle (ran on scratch board)"
 review-verdict: "accept: DoD 1-7 met and their tests green at 126ac1d3b; the fix-now edge is closed (ran: full-id and lowercase hand notes listed as from=<HANDLE>); no blocker. Limits for the later gates and a pre-existing ref-sync write loss (elsewhere) stay for the person."
 review-round: 7
