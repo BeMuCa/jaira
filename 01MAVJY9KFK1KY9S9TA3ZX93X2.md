@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-28T00:08:41Z
+updated-at: 2026-12-28T00:14:57Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -69,3 +69,4 @@ executed-by: opus-5-6 medium
 5. While off, messages that arrived stay readable in the chat; the explanation takes the place of the people where there are no messages.
 6. The commands between one's own computers (jaira worker listen, --on) use the same key, so they ask for the mailbox instead of publishing the key.
 - **2026-12-28 00:08 · Berk** — checked by hand with a built v0.8.1 beside this build: 0.8.1 keeps the token mailbox=off, still sends to a mailbox that is off (the message arrives and can be read, the help says so), and its own key joining the line does not switch the mailbox on. The Chat tab no longer reads the git history: who only commits is not listed. The names of people who are not on the list come from their messages now.
+- **2026-12-28 00:14 · Berk** — waiting: go test internal/cli, refsync, remote (own background run) since 01:14
