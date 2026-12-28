@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-28T00:08:37Z
+updated-at: 2026-12-28T00:08:39Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -46,7 +46,8 @@ executed-by: opus-5-6 medium
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md
   proof: core/release/notes/ZX93X2.md
 - [ ] seen by a person: i, then C on a board without a mailbox (the explanation, the key o), and the question of jaira init in a terminal
-- [ ] Ein zweiter Rechner derselben Person wird nicht gefragt und bekommt seinen Schluessel wie bisher; abgeschaltet bleibt abgeschaltet, auf jedem Rechner; Test
+- [x] Ein zweiter Rechner derselben Person wird nicht gefragt und bekommt seinen Schluessel wie bisher; abgeschaltet bleibt abgeschaltet, auf jedem Rechner; Test
+  proof: core/inbox/mailbox.go PublishKey, core/people/people.go MailboxOff; TestAnotherComputerJoinsTheMailbox, TestAMailboxSwitchedOffLosesNoMessage
 
 ## Options
 
