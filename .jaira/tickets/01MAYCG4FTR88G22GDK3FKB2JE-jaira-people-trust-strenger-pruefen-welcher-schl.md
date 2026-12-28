@@ -17,29 +17,31 @@ related:
   - 01MAS4JM1N0HVYHB4WJKSA3BER
 commits: []
 created-at: 2026-12-28T13:12:38Z
-updated-at: 2026-12-28T14:37:47Z
-claimed-by: NVV6MG-3648188
-claimed-at: 2026-12-28T13:58:05Z
+updated-at: 2026-12-28T14:56:02Z
+claimed-by: NVV6MG-40565
+claimed-at: 2026-12-28T14:39:29Z
 updated-by: alex
 outcome-what: "jaira people trust hat den Schalter --own fuer einen weiteren eigenen Computer; ohne ihn wird ein Schluessel nur als der einer anderen Person bestaetigt. Passt der Schalter nicht zur Zeile, wird mit Exit 3 abgelehnt und nichts gemerkt. Vor der Unterschrift steht, wen man bestaetigt. Schluessel, die schon als eigene gelten, stehen einmal in der Inbox."
 outcome-why: "Als eigenen Computer bestaetigt jaira nur, was die Person ausdruecklich so nennt."
 outcome-resolves: "Alle fuenf Punkte. Geprueft: gleichzeitige Schreiber (Verzeichnis unter Sperre), Fehlerwege (Ablehnung vor jedem Schreiben, Eintrag vor dem Verzeichnis), ungewoehnliche Namen, Rechte."
 executed-by: opus-5-6 medium
-review-summary: "Volle Pruefung bei cd9b27cf9 (mehr als 50 Zeilen seit der letzten). Einen weiteren eigenen Computer bestaetigt jetzt nur 'jaira people trust --own'; ohne den Schalter gilt ein Schluessel als der einer anderen Person, und passt der Schalter nicht zur Zeile, wird mit Exit 3 abgelehnt. Welche Zeile die eigene ist, folgt aus den Namen, die dieser Computer selbst haelt, und aus seinem Verzeichnis. 'jaira people distrust' nimmt einen Schluessel wieder heraus. Neu in dieser Runde: ein Name, der als fremd ohne Schluessel bekannt ist, bekommt keinen Schluessel der eigenen Computer; der eigene Schluessel wird auf einer anderen Zeile nicht mehr als neuer gemeldet."
+review-summary: "Volles Review bei 641e4b26c. jaira people trust kennt --own: nur damit und nur auf der eigenen Zeile wird ein Schluessel als weiterer eigener Computer aufgenommen und unterschrieben. Welche Zeile die eigene ist, folgt aus den Namen, die dieser Computer selbst haelt, und aus seinem Verzeichnis. Vor der Unterschrift steht, wen man bestaetigt. Schon geltende eigene Schluessel stehen einmal in der Inbox. Neu ist jaira people distrust, das einen Schluessel wieder herausnimmt. Der Punkt der letzten Runde (Reihenfolge in keysOf) ist geschlossen."
 review-gaps: |-
-  blocker: DoD 2 und falsches Ergebnis - core/inbox/trust.go:261-264 (keysOf): Reihenfolge; addMine muss vor accept laufen, damit die neue Regel in confirm auch fuer einen Schluessel gilt, der durch eine Unterschrift zaehlt; Test mit drei eigenen Computern fehlt
-  note: edge: core/inbox/trust.go:303 (disown): distrust soll auch die Schluessel nennen, die mit dem herausgenommenen zusammenhaengen
-test-verdict: "pass: at cd9b27cf9 affected tests green (RC=0): core/inbox, remote, wintrap, remote-worker and shipped-version tests of core/role, message and key tests of core/refsync and internal/tui, 126 tests of internal/cli; go vet clean; the new cases fail on the code before. DoD 1-5 verified. Whole suite not run yet, left to CI."
+  blocker: DoD 2 und falsches Ergebnis - core/inbox/trust.go:311-326 (disown, Namen aus Disown :822): ein Name, den das Verzeichnis als fremd kennt, muss beim Herausnehmen eines Schluessels unveraendert bleiben; Test fehlt
+  note: edge: core/inbox/trust.go:282-292 (addMine) mit :625 (publishKey): dieselbe Regel auch dann einhalten, wenn der Name schon den Schluessel dieses Computers hat; der Zufallstest soll auch publishKey, confirmOwn und disown durchlaufen
+  note: edge: core/inbox/trust.go:311 (disown): distrust soll auch die Schluessel nennen, die mit dem herausgenommenen zusammenhaengen
+test-verdict: "pass: at 641e4b26c affected tests green (RC=0): core/inbox, remote, wintrap, remote-worker and shipped-version tests of core/role, message and key tests of core/refsync and internal/tui, 126 tests of internal/cli; go vet clean on core and internal/cli; a seeded run over random orders of list edits holds and fails on the code before. DoD 1-5 verified. Whole suite not run yet, left to CI."
 hunt-verdict: "pass: bughunt done at ce833c375, 3 change, all fixed with tests; no further hunt, decided by the teamlead - the fresh review reads the fixes"
-round: 5
+round: 6
 back-from: review
 back-by: lane
-back-count: "0"
-review-verdict: "send-back: DoD 2 - die Regel fuer fremde Namen gilt noch nicht fuer Schluessel, die durch eine Unterschrift zaehlen (core/inbox/trust.go, keysOf)"
-review-round: 4
+back-count: 1
+review-verdict: "send-back: DoD 2 - people distrust muss fremde Namen im Verzeichnis unveraendert lassen (core/inbox/trust.go, disown)"
+review-round: 5
 review-verdict-gaps: |-
-  blocker: DoD 2 und falsches Ergebnis - core/inbox/trust.go:261-264 (keysOf): Reihenfolge; addMine muss vor accept laufen, damit die neue Regel in confirm auch fuer einen Schluessel gilt, der durch eine Unterschrift zaehlt; Test mit drei eigenen Computern fehlt
-  note: edge: core/inbox/trust.go:303 (disown): distrust soll auch die Schluessel nennen, die mit dem herausgenommenen zusammenhaengen
+  blocker: DoD 2 und falsches Ergebnis - core/inbox/trust.go:311-326 (disown, Namen aus Disown :822): ein Name, den das Verzeichnis als fremd kennt, muss beim Herausnehmen eines Schluessels unveraendert bleiben; Test fehlt
+  note: edge: core/inbox/trust.go:282-292 (addMine) mit :625 (publishKey): dieselbe Regel auch dann einhalten, wenn der Name schon den Schluessel dieses Computers hat; der Zufallstest soll auch publishKey, confirmOwn und disown durchlaufen
+  note: edge: core/inbox/trust.go:311 (disown): distrust soll auch die Schluessel nennen, die mit dem herausgenommenen zusammenhaengen
 review-check: "1. cd ~/projects/.worktrees/jaira-fkb2je && go run ./cmd/jaira people trust <dein Name> - deine Schluessel erscheinen, einer mit \"this computer\"  2. go run ./cmd/jaira people trust <dein Name> <Fingerprint dieses Computers> - abgelehnt mit Exit 3, die Meldung nennt den Befehl mit --own  3. go run ./cmd/jaira people trust --own <Name eines Kollegen> <sein Fingerprint> - abgelehnt mit Exit 3, nichts bestaetigt  4. go run ./cmd/jaira people distrust <Fingerprint dieses Computers> - abgelehnt mit Exit 3  5. go run ./cmd/jaira inbox - gelten schon andere Computer als deine, stehen ihre Fingerprints dort genau einmal"
 ---
 
@@ -114,3 +116,13 @@ review-check: "1. cd ~/projects/.worktrees/jaira-fkb2je && go run ./cmd/jaira pe
 - **2026-12-28 14:30 · alex** — waiting: affected tests in the queue since 14:30
 - **2026-12-28 14:37 · alex** — Dritte Runde nach dem Review: Reihenfolge in keysOf berichtigt; der Zufallslauf fand noch einen Weg derselben Klasse, geschlossen in known.addMine. TestNoOrderOfEditsMakesAForeignNameOwn prueft die Klasse (3000 Folgen einmal gelaufen, 300 im Repo). trust.go disown bleibt Notiz.
 - **2026-12-28 14:37 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:37 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:38 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:38 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:38 · alex** — waiting: fresh review of the fix (subagent) since 14:38
+- **2026-12-28 14:47 · alex** — review: done at 641e4b26c
+- **2026-12-28 14:47 · alex** — review: blocker: DoD 2 - core/inbox/trust.go:311-326 (disown): Namen, die das Verzeichnis vor dem Aufruf als fremd kennt, auslassen; Regressionstest ergaenzen. In derselben Runde sinnvoll: addMine (:282-292) und der Zufallstest. Beide Aenderungen probiert, ./core/inbox gruen, nicht eingecheckt. Einzelheiten: ~/.cache/jaira-security/FKB2JE-review4.md (lokal)
+- **2026-12-28 14:47 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:48 · alex** — Ansatz dieser Runde: wessen Name es ist, wird nicht mehr aus den Schluesseln abgeleitet, die jeder Befehl aendert, sondern einmal gemerkt (known.theirs) und nie wieder geaendert. Die Sonderregeln in addMine und disown fallen weg. Der Zufallstest nimmt publishKey, confirmOwn und disown dazu.
+- **2026-12-28 14:49 · alex** — waiting: affected tests in the queue since 14:49
+- **2026-12-28 14:56 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)

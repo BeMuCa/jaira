@@ -39,6 +39,10 @@ type known struct {
 	// becomes one by a signature; only confirmOwn takes that back.
 	refused []string
 	own     string // the word of this computer's key, "" when it has none
+	// theirs are the names, as lower gives them, once read on a line that was not the
+	// user's. Nothing takes one out: keys come and go with every command, and with what
+	// the list says, but whose name it is does not.
+	theirs []string
 	// held is Box.held, asked once; nil is no name.
 	held func() []string
 }
@@ -50,6 +54,8 @@ type knownFile struct {
 	Shown []string            `json:"mine_shown,omitempty"`
 	// Refused is known.refused.
 	Refused []string `json:"not_mine,omitempty"`
+	// Theirs is known.theirs, nil in a record of jaira 0.8.4 and older.
+	Theirs []string `json:"names_of_others"`
 }
 
 func lower(s string) string { return people.Fold(strings.TrimSpace(s)) }
@@ -78,10 +84,9 @@ func (k *known) counts(p *people.Person, key Key) bool {
 		slices.ContainsFunc(namesOf(p), func(n string) bool { return slices.Contains(k.keys[n], key.Word) })
 }
 
-// confirm makes key one of the keys of name, and of no other name. A key of the user's
-// computers never goes to a name known as somebody else's without a key: that is what
-// owned knows them by, and which names stand on the user's line is up to the list. The
-// key counts there all the same.
+// confirm makes key one of the keys of name, and of no other name. A name of somebody
+// else that has no key gets none of the user's computers': it would stand against the
+// first one of its own.
 func (k *known) confirm(name string, key Key) {
 	n := lower(name)
 	if !slices.Contains(k.keys[n], key.Word) && !(len(k.keys[n]) == 0 && k.isOwn(key.Word) && k.others(n)) {
@@ -89,13 +94,19 @@ func (k *known) confirm(name string, key Key) {
 	}
 }
 
-// others says whether the record knows name, as lower gives it, as somebody else's: with
-// a key that is not one of the user's computers', or without any. A name this computer
-// holds itself is not.
+// others says whether the record knows name, as lower gives it, as somebody else's. One
+// this computer holds itself is not.
 func (k *known) others(name string) bool {
-	words, met := k.keys[name]
-	return met && (len(words) == 0 || slices.ContainsFunc(words, func(w string) bool { return !k.isOwn(w) })) &&
-		(k.held == nil || !slices.Contains(k.held(), name))
+	return slices.Contains(k.theirs, name) && (k.held == nil || !slices.Contains(k.held(), name))
+}
+
+// meet records the names of a line that is not the user's.
+func (k *known) meet(names []string) {
+	for _, n := range names {
+		if !slices.Contains(k.theirs, n) {
+			k.theirs = append(k.theirs, n)
+		}
+	}
 }
 
 // accept makes a key that counts for p one of every name's.
@@ -277,18 +288,10 @@ func (k *known) isOwn(word string) bool {
 	return word == k.own || slices.Contains(k.mine, word)
 }
 
-// addMine makes key one of the user's computers'. A name known as somebody else's that
-// had it stays theirs, without it.
 func (k *known) addMine(key Key) {
-	if k.isOwn(key.Word) {
-		return
+	if !k.isOwn(key.Word) {
+		k.mine = append(k.mine, key.Word)
 	}
-	for n, words := range k.keys {
-		if slices.Contains(words, key.Word) && !slices.ContainsFunc(words, k.isOwn) && k.others(n) {
-			k.keys[n] = without(words, key.Word)
-		}
-	}
-	k.mine = append(k.mine, key.Word)
 }
 
 // confirmOwn makes key one of the user's own computers' keys, for every name on
@@ -314,11 +317,8 @@ func (k *known) disown(word string, names []string) {
 		k.refused = append(k.refused, word)
 	}
 	for _, n := range names {
-		if !slices.Contains(k.keys[n], word) {
-			continue
-		}
-		if k.keys[n] = without(k.keys[n], word); len(k.keys[n]) == 0 {
-			delete(k.keys, n) // an empty one would say that the name is somebody else's
+		if words, met := k.keys[n]; met {
+			k.keys[n] = without(words, word)
 		}
 	}
 }
@@ -348,7 +348,7 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 			return fmt.Errorf("%s does not parse; repair it, or delete it to trust the keys on the people list as they are now", path)
 		}
 		k.keys, k.mine, k.shown = f.Names, f.Mine, f.Shown
-		k.refused = f.Refused
+		k.refused, k.theirs = f.Refused, f.Theirs
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -358,10 +358,19 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 	case !errors.Is(err, fs.ErrNotExist):
 		return err
 	}
+	if k.theirs == nil { // an older jaira wrote it: all it tells is the keys
+		k.theirs = []string{}
+		for n, words := range k.keys {
+			if len(words) == 0 || slices.ContainsFunc(words, func(w string) bool { return !k.isOwn(w) }) {
+				k.theirs = append(k.theirs, n)
+			}
+		}
+		slices.Sort(k.theirs)
+	}
 	if err := fn(k); err != nil {
 		return err
 	}
-	next, err := json.MarshalIndent(knownFile{k.keys, k.mine, k.shown, k.refused}, "", "  ")
+	next, err := json.MarshalIndent(knownFile{k.keys, k.mine, k.shown, k.refused, k.theirs}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -388,8 +397,7 @@ func (b *Box) isMe(l *people.List, name string) bool {
 
 // owned says whether p, a line of l, is the user's own. A name this computer holds
 // itself has to lead to it, and then either the line is called that, or the record knows
-// no other name on it as somebody else's: with a key that is not one of the user's
-// computers', or without any. An id says nothing here. That
+// no other name on it as somebody else's. An id says nothing here. That
 // the list has to agree who the user is can only take a line away: a git name may be
 // one several people share.
 func (b *Box) owned(l *people.List, k *known, p *people.Person) bool {
@@ -427,6 +435,9 @@ func (b *Box) roster(l *people.List) (*roster, error) {
 		for i := range l.People {
 			p := standing(l, &l.People[i])
 			mine := b.owned(l, k, &l.People[i])
+			if !mine {
+				k.meet(namesOf(p))
+			}
 			n := lower(p.Name)
 			var one firstKeys
 			_, one.listed = k.keys[n]

@@ -288,12 +288,15 @@ func TestNoOrderOfEditsMakesAForeignNameOwn(t *testing.T) {
 	for story := range 300 {
 		b := &Box{Me: names, Held: func() []string { return []string{"grace"} }}
 		eve := lower("eve")
-		k := &known{keys: map[string][]string{eve: {}}, own: one.key().Word, held: b.held}
+		k := &known{keys: map[string][]string{eve: {}}, theirs: []string{eve}, own: one.key().Word, held: b.held}
 		k.confirmOwn(&people.Person{Name: "grace"}, two.key())
 		read := func(l *people.List) (counts int) {
 			for i := range l.People {
 				p := &l.People[i]
 				mine := b.owned(l, k, p)
+				if !mine {
+					k.meet(namesOf(standing(l, p)))
+				}
 				good, _ := k.keysOf(standing(l, p), mine)
 				if mine {
 					counts = max(counts, len(good))
@@ -316,12 +319,87 @@ func TestNoOrderOfEditsMakesAForeignNameOwn(t *testing.T) {
 				l.People, left = append(l.People, p), left[n:]
 			}
 			read(l)
+			// What the commands do on the user's own lines, in between.
+			for i := range l.People {
+				p := standing(l, &l.People[i])
+				if !b.owned(l, k, &l.People[i]) {
+					continue
+				}
+				key := []*machine{two, three}[rnd.IntN(2)].key()
+				switch rnd.IntN(4) {
+				case 0:
+					k.accept(p, one.key()) // publishKey
+				case 1:
+					k.confirmOwn(p, key)
+				case 2:
+					k.disown(key.Word, namesOf(p))
+				}
+			}
+			if slices.ContainsFunc(l.People, func(p people.Person) bool { return p.Name == "eve" && b.owned(l, k, l.Find("eve")) }) {
+				t.Fatalf("story %d: the line of eve is the user's: %+v", story, l.People)
+			}
 			if !k.others(eve) {
 				t.Fatalf("story %d: eve is not somebody else's any more: %q after %+v", story, k.keys[eve], l.People)
 			}
 		}
+		for _, x := range []*machine{two, three} {
+			k.confirmOwn(&people.Person{Name: "grace"}, x.key())
+			k.confirm("grace", x.key())
+		}
 		if n := read(&people.List{People: []people.Person{{Name: "grace", Keys: keys}}}); n != 3 {
 			t.Fatalf("story %d: %d of her 3 computers count on her own line, record %q", story, n, k.keys)
 		}
+	}
+}
+
+// A record of jaira 0.8.4 has no word about whose the names are; the keys tell.
+func TestAnOlderRecordTellsWhoseTheNamesAre(t *testing.T) {
+	b := newMemBoard(t)
+	eve, grace := b.computer("eve", "eve"), b.computer("grace", "grace")
+	grace.Held = func() []string { return []string{"grace"} }
+	publish(t, grace)
+	publish(t, eve)
+	editList(t, eve, func(l *people.List) { l.People = append(l.People, people.Person{Name: "zoe"}) })
+	receive(t, grace)
+	path := filepath.Join(grace.Dir, KnownKeysFile)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var old map[string]any
+	if err := json.Unmarshal(raw, &old); err != nil {
+		t.Fatal(err)
+	}
+	before := old["names_of_others"]
+	delete(old, "names_of_others")
+	if raw, err = json.Marshal(old); err == nil {
+		err = os.WriteFile(path, raw, 0o600)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	editList(t, eve, func(l *people.List) {
+		l.People = slices.DeleteFunc(l.People, func(p people.Person) bool { return p.Name != "zoe" })
+		l.People[0].Aliases = []string{"grace"}
+	})
+	grace.Me = []string{"zoe", "grace"}
+	receive(t, grace)
+	if raw, err = os.ReadFile(path); err != nil {
+		t.Fatal(err)
+	}
+	var now knownFile
+	if err := json.Unmarshal(raw, &now); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"eve", "zoe"} {
+		if !slices.Contains(now.Theirs, lower(n)) {
+			t.Errorf("%s is not somebody else's: %q, before %v", n, now.Theirs, before)
+		}
+	}
+	next := b.computer("next", "zoe")
+	publish(t, next)
+	fetch(t, grace)
+	if _, err := grace.Confirm("zoe", fingerprintOf(t, next), true, nil); !errors.Is(err, ErrNotOwnLine) {
+		t.Errorf("--own on the line of zoe: %v", err)
 	}
 }
