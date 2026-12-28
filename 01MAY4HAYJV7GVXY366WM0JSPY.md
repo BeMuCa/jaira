@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T11:20:14Z
+updated-at: 2026-12-28T11:27:09Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -32,7 +32,8 @@ claimed-at: 2026-12-28T10:54:43Z
 
 ## Definition of Done
 
-- [ ] bench/ enthaelt Startprojekt, Aufgaben SD und SD2, Pruefungen, Referenzen, Arme und Harness; bench/ ist ein eigenes Go-Modul, sodass go build, go vet und go test ./... des Repos unveraendert laufen
+- [x] bench/ enthaelt Startprojekt, Aufgaben SD und SD2, Pruefungen, Referenzen, Arme und Harness; bench/ ist ein eigenes Go-Modul, sodass go build, go vet und go test ./... des Repos unveraendert laufen
+  proof: bench/go.mod; go list ./... names no bench package; go build and go vet ./... exit 0; internal/wintrap TestRepositoryIsClean passes with bench/runs filled (nested modules skipped in wintrap_scan_test.go)
 - [ ] bench/README.md (English) explains in this order: what toolshed is and the features per category; what a run is; what an agent sees and does not see in the sandbox; prerequisites; the exact commands from a clone to a graded comparison; how to add a board as an arm; what a run costs in money and time
 - [ ] The grading list stands in the docs with every part and its points (hidden tests 40, function 20, defects 10, S1-S5 10, E1-E4 10, T1-T5 8, docs 2), the judges' instructions and the rule for 'better than the baseline'
 - [ ] One results table with a row per run: arm, exact models and lanes, grade per category, tokens, cost, minutes, and exploratory or confirmed; the grade of every row can be recomputed from files in bench/results
