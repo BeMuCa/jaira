@@ -6,6 +6,7 @@ package shortpath
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -86,13 +87,15 @@ func Load(root string) (Rules, error) {
 func compile(value string) (pattern, error) {
 	p := strings.TrimSuffix(filepath.ToSlash(value), "/")
 	anchored := strings.Contains(p, "/")
-	p = strings.TrimPrefix(strings.TrimPrefix(p, "./"), "/")
-	if p == "" {
+	if p = strings.TrimPrefix(path.Clean("/"+p), "/"); p == "" {
 		return pattern{}, fmt.Errorf("a path is missing")
 	}
+	if strings.Contains(value, "..") {
+		return pattern{}, fmt.Errorf("a path counts from the repository root and has no .. in it")
+	}
 	// Left as it stands, such a line would match nothing and nobody would know.
-	if strings.ContainsAny(p, "[]{}\\!\"'`, \t") {
-		return pattern{}, fmt.Errorf("one path a line, with *, ** and ? only: no brackets, quotes, commas, spaces (write ? for one) and no comment behind it")
+	if strings.ContainsAny(p, "[]{}\\!\"'`,; \t") {
+		return pattern{}, fmt.Errorf("one path a line, with *, ** and ? only: no brackets, quotes, commas, semicolons, spaces (write ? for one) and no comment behind it")
 	}
 	var re strings.Builder
 	re.WriteString("^")
@@ -145,9 +148,9 @@ var notCounted = func() []pattern {
 	return out
 }()
 
-func matching(ps []pattern, path string) (string, bool) {
+func matching(ps []pattern, file string) (string, bool) {
 	for _, p := range ps {
-		if p.re.MatchString(path) {
+		if p.re.MatchString(file) {
 			return p.text, true
 		}
 	}

@@ -44,6 +44,8 @@ func TestJudge(t *testing.T) {
 		{"the board's generated file", rules, []gitrepo.ChangedFile{file("api/client.ts", 900)}, ""},
 		{"a named folder", rules, []gitrepo.ChangedFile{file("core/ticket/x/y.go", 1)}, "never: core/ticket/"},
 		{"a named folder's test", rules, []gitrepo.ChangedFile{file("core/ticket/y_test.go", 1)}, "core/ticket/y_test.go"},
+		{"a doubled slash", "never: core//ticket/", []gitrepo.ChangedFile{file("core/ticket/a.go", 1)}, "core/ticket/a.go"},
+		{"a dot in the path", "never: ./core/./ticket", []gitrepo.ChangedFile{file("core/ticket/a.go", 1)}, "core/ticket/a.go"},
 		{"the folder elsewhere", rules, []gitrepo.ChangedFile{file("old/core/ticket/y.go", 1), file("core/tickets.go", 1)}, ""},
 		{"a name at any depth", rules, []gitrepo.ChangedFile{file("a/b/lock_unix.go", 1)}, "lock_*.go"},
 		{"** across folders", rules, []gitrepo.ChangedFile{file("db/a/b/schema.sql", 1)}, "schema.sql"},
@@ -63,7 +65,7 @@ func TestJudge(t *testing.T) {
 
 // A line nobody can read may be the one that names a path.
 func TestAnUnreadableRuleIsAnError(t *testing.T) {
-	for _, rules := range []string{"max-lines: many", "max-lines: 0", "never:", "never: /", "nevr: core/", "never: lock_[a-z]*.go", "never: \"core/ticket/\"", "never: core/ticket/ # data", "never: !core/", "never: core/ticket/\t# data", "never: core/ticket/, core/gate/", "never: core/ticket/ core/gate/", "core/ticket/"} {
+	for _, rules := range []string{"max-lines: many", "max-lines: 0", "never:", "never: /", "nevr: core/", "never: lock_[a-z]*.go", "never: \"core/ticket/\"", "never: core/ticket/ # data", "never: !core/", "never: ../core/", "never: ./", "never: core/ticket/;core/gate/", "never: core/ticket/\t# data", "never: core/ticket/, core/gate/", "never: core/ticket/ core/gate/", "core/ticket/"} {
 		if _, err := Load(board(t, rules)); err == nil || !strings.Contains(err.Error(), "line 1") {
 			t.Errorf("%q: %v", rules, err)
 		}
@@ -178,7 +180,15 @@ func TestOutgrownMeasuresTheTicketsChange(t *testing.T) {
 	if err := os.Remove(filepath.Join(root, "dirty.go")); err != nil {
 		t.Fatal(err)
 	}
+	// Named after it, but behind another branch that is as well.
+	git("checkout", "-qb", "feat/52p4mz-old", "master")
+	write("small.go", 1)
+	refused("behind another copy", "feat/52p4mz-huge has commits this checkout does not")
+	if err := os.Remove(filepath.Join(root, "small.go")); err != nil {
+		t.Fatal(err)
+	}
 	git("checkout", "-q", "feat/52p4mz-huge")
+	expect("ahead of the older one", true, "506 lines")
 
 	// A commit that does not name the ticket but is recorded on it counts.
 	write("silent.go", 300)

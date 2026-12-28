@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -111,17 +110,25 @@ func (r *Repo) ChangeOf(t *ticket.Ticket, uncommitted bool) ([]ChangedFile, erro
 	return files, nil
 }
 
-// onOwnBranch refuses a checkout that is not on the branch named after t, where
-// there is one: its work is there, committed or not, and measured anywhere else
-// a large change would look small. Without such a branch the work is taken to
-// be here.
+// onOwnBranch refuses a checkout that may lack work of t: where branches are
+// named after it, local or remote, the checked-out one has to be one of them and
+// hold the tip of every other. Measured elsewhere, or behind one of them, a large
+// change would look small. Without such a branch the work is taken to be here.
 func (r *Repo) onOwnBranch(t *ticket.Ticket) error {
 	h := ticket.Handle(t.ID)
-	own := r.BranchFor(h)
-	if own == "" || slices.ContainsFunc(BranchSegments(r.Branch()), func(s string) bool { return strings.EqualFold(s, h) }) {
-		return nil
+	own, err := r.branchesNamed(h)
+	if err != nil || len(own) == 0 {
+		return err
 	}
-	return fmt.Errorf("its work is on branch %s, which is not checked out here: run it where that branch is", own)
+	if !namesHandle(r.Branch(), h) {
+		return fmt.Errorf("its work is on branch %s, which is not checked out here: run it where that branch is", own[0])
+	}
+	for _, b := range own {
+		if _, err := r.run("merge-base", "--is-ancestor", b, "HEAD"); err != nil {
+			return fmt.Errorf("branch %s has commits this checkout does not: bring them in, or put the ticket on the full path", b)
+		}
+	}
+	return nil
 }
 
 // lineCount counts a new file's lines as git would, 0 for a binary one and

@@ -330,7 +330,9 @@ A line nobody can read refuses the move, and `jaira validate` names it
 
 Every move past the work lane measures the change, so run it where the ticket's code
 is. Where a branch is named after the ticket (`feat/a3k9qp`) it is refused on any other,
-and so is a checkout with no change at all. One that does not fit puts the
+on one that lacks commits of another branch so named (a fetched copy that is ahead), and
+where there is no change at all. Work on a branch without the ticket's name cannot be
+seen from another checkout. One that does not fit puts the
 ticket in the first lane it would have gone past, whatever lane was asked for, and
 takes it off the short path; a review that sends the work back with a blocker takes
 it off as well. The reason is a note on the ticket (`full path: ...`), on stderr,

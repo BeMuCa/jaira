@@ -23,7 +23,7 @@ related:
   - 01M55VN02AXPN8W084A3VW1WB1
 commits: []
 created-at: 2026-12-28T12:09:47Z
-updated-at: 2026-12-28T19:14:00Z
+updated-at: 2026-12-28T19:22:35Z
 claimed-by: NVV6MG-1997986
 claimed-at: 2026-12-28T16:43:26Z
 updated-by: Sascha
@@ -32,13 +32,13 @@ outcome-what: "Tickets carry short-path: bugfix with a reason; lane files say wi
 outcome-why: A three-line fix went through as many steps as a large one
 outcome-resolves: "A small fix goes in-progress, testing without hunt, fresh review, signoff; it shows what was not checked and returns to the full path when it outgrows the limit or the review finds a blocker"
 review-summary: "none"
-round: 4
+round: 5
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 3
 review-gaps: none
 test-verdict: "pass: affected tests"
-hunt-verdict: "6 change findings, 3 blockers"
+hunt-verdict: "2 change findings, 1 blocker"
 ---
 
 # Kurzer Weg 'bugfix': kleine Tickets lassen critique, optimize und die Fehlersuche aus
@@ -125,3 +125,14 @@ hunt-verdict: "6 change findings, 3 blockers"
 - **2026-12-28 19:11 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 19:13 · Sascha** — hunt round 2: the guess 'does this checkout hold every commit' is gone (it made findings 2 and 4). Now: where a branch is named after the ticket, the change is measured only there; else here, and an empty change is refused. commits entries must be commit ids; one path a line in .jaira/bugfix. Left as limits, all but the last erring towards the full path: a recorded commit that was amended counts twice; lane files changed and not committed (jaira update --lanes) end a short path, commit them first; a testdata/.jaira/lanes file counts as a lane file; work on a branch not named after the ticket, with the move run from another, dirty checkout, is not noticed
 - **2026-12-28 19:14 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:14 · Sascha** — critique+optimize: the fix round replaces a heuristic by a lookup that already existed (BranchFor); nothing left over
+- **2026-12-28 19:14 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:14 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:14 · Sascha** — waiting: bug hunt round 3 (subagent) since 19:14
+- **2026-12-28 19:17 · Sascha** — bughunt: change: blocker: core/gitrepo/change.go:118 - class: onOwnBranch compares only the branch NAME, so a checkout that lacks ticket commits another ref has is measured as the whole change and the size gate lets it through (holdsAllOf, removed in 6ba058910, looked at the commits); example 1: local feat/52p4mz is one commit behind the fetched origin/feat/52p4mz, which has 503 lines: Outgrown says "" (fits, limit 100); example 2: feat/52p4mz-old checked out while feat/52p4mz-new holds the 500 lines: BranchFor returns the newer one, but any branch with the handle in it passes; same with the work on a branch without the handle ("work") and a first small commit on master, checked out on master: also passes (docs/COMMANDS.md names that case as "taken to be here" only in the code comment); a never: path in the missing commit is missed the same way; ran: scratch go test on Outgrown with uncommitted=true, all three gave why="" err=nil, the full branch gave "503 lines"
+- **2026-12-28 19:17 · Sascha** — bughunt: change: core/shortpath/shortpath.go:94 - class: a never:/generated: path that can match no file is still accepted, although the check there exists to refuse exactly that, so the path is silently unprotected; not normalised or refused: a doubled slash, a "." or ".." segment, ";" as separator; example: "never: core//ticket/", "never: core/./ticket/", "never: ../core/", "never: ./" and "never: core/ticket/;core/gate/" all load without an error and none matches core/ticket/a.go; edge, needs a mistyped rule; ran: scratch go test on compile (5 of 5 accepted, 0 matches)
+- **2026-12-28 19:17 · Sascha** — hunt report: 2 findings, both change (1 blocker, 1 edge), notes on 52P4MZ | read whole: none; read as a diff since 8c188e909: core/gitrepo/change.go, core/shortpath/shortpath.go, core/shortpath/shortpath_test.go, docs/COMMANDS.md, with their callers in core/move, internal/cli and the git helpers | not checked: the refusal through a full jaira move, only Outgrown itself was run; the hunter saw the goal, the context and the first done-when items of the ticket by mistake (jaira show at the start), so the eyes were not fully fresh
+- **2026-12-28 19:17 · Sascha** — bughunt: done at 6ba058910 - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/bugfix .jaira/lanes/brainstorm.md .jaira/lanes/critique.md .jaira/lanes/in-progress.md .jaira/lanes/optimize.md .jaira/lanes/pre-process.md .jaira/lanes/review.md .jaira/lanes/testing.md core/gate/gate.go core/gate/shortpath_test.go core/gitrepo/change.go core/gitrepo/git.go core/gitrepo/hunt.go core/lane/builtin/05-brainstorm.md core/lane/builtin/15-pre-process.md core/lane/builtin/20-in-progress.md core/lane/builtin/25-critique.md core/lane/builtin/26-optimize.md core/lane/builtin/27-testing.md core/lane/builtin/40-review.md core/lane/lane.go core/lane/next.go core/lane/shortpath.go core/lane/shortpath_test.go core/lane/template.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/move/move.go core/move/shortpath_test.go core/release/notes/52P4MZ.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-acceptance/SKILL.md core/role/builtin/jaira-role-signoff/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/lanes/brainstorm.5419215fa0adef37.md.gz core/shipped/lanes/critique.161e707df2eeb719.md.gz core/shipped/lanes/in-progress.54d9c8297e490d41.md.gz core/shipped/lanes/optimize.6b3a59bd24432adb.md.gz core/shipped/lanes/pre-process.7a1213634ea089e7.md.gz core/shipped/lanes/review.bd62b12d55d13cbf.md.gz core/shipped/lanes/testing.948ff47b31a95c7d.md.gz core/shipped/shipped.sha256 core/shortpath/shortpath.go core/shortpath/shortpath_test.go core/ticket/decode_once_test.go core/ticket/schema.go core/validate/validate.go core/web/ui/dist/assets/index-Beh2GgcR.js core/web/ui/dist/assets/index-Xn9Z-CpN.js core/web/ui/dist/index.html core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/entities/ticket/ui/TicketCard.svelte core/web/ui/src/pages/waiting/model/waiting.test.ts core/web/ui/src/pages/waiting/model/waiting.ts core/web/ui/src/pages/waiting/ui/WaitingCard.svelte core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go docs/COMMANDS.md internal/cli/create.go internal/cli/flow.go internal/cli/root.go internal/cli/setfields.go internal/cli/shortpath_test.go internal/cli/tickets.go internal/cli/validate.go internal/cli/web_source.go internal/cli/web_waiting.go internal/cli/web_waiting_test.go internal/tui/helpmarks_test.go internal/tui/lanefocus.go internal/tui/model.go internal/tui/shortpath_test.go internal/tui/signoff.go internal/tui/view.go
+- **2026-12-28 19:20 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:20 · Sascha** — decision (worker 2026-12-28): the size check asks what git can answer: the checked-out branch is named after the ticket and holds the tip of every branch so named, local or remote; else the move is refused. Boundary, in docs/COMMANDS.md: work on a branch without the ticket's name cannot be seen from another checkout; the check catches a change that grew, the fresh review still reads the whole diff. testing has sent it back 3 times now; the round count is left as it is, so another send-back is the teamlead's to decide
+- **2026-12-28 19:22 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
