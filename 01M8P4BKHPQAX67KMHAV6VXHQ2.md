@@ -27,7 +27,8 @@ related:
   - 01M6EYADS6Z2KGYE03T8Q9F9W4
 commits: []
 created-at: 2026-11-30T11:45:02Z
-updated-at: 2026-11-30T11:45:02Z
+updated-at: 2026-12-28T01:15:50Z
+updated-by: Berk
 ---
 
 # Lanes laufen auf verschiedenen LLM-Anbietern: API-Schluessel fuer OpenAI, Gemini, Grok oder OpenRouter hinterlegen und pro Lane den Anbieter waehlen
