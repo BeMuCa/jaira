@@ -22,7 +22,7 @@ related: []
 follows: 01M5GFAV1C3DV9NWZFXC4G07X9
 commits: []
 created-at: 2026-12-28T04:51:52Z
-updated-at: 2026-12-28T05:37:03Z
+updated-at: 2026-12-28T05:42:32Z
 updated-by: Berk
 ---
 
@@ -33,6 +33,7 @@ updated-by: Berk
 - [ ] The B form names every lane file of today's board that did not load, with the fault, when it opens; Test
 - [ ] At 80x24 the message after creating a board is on screen, the failed catalogue save too; Test
 - [ ] A repository path with [ in it loads its lanes, and publish and create copy them; Test
+- [ ] A board's own order, description and corrections are not written through a link that leads out of .jaira; the file behind it stays as it was; Test
 
 ## Options
 
