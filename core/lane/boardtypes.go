@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -378,24 +379,29 @@ func placeOver(tmp, dst string) error {
 	return err
 }
 
-// placeInto moves the files of the finished board tmp into the directory dst,
-// which holds no lane file. What an earlier board of that name left there,
-// its order, description and rule for new tickets, gives way; any other file
-// is somebody's and stays.
+// placeInto is placeOver for a directory dst that holds no lane file. What an
+// earlier board of that name left there, its order, description and rule for
+// new tickets, gives way; any other file is somebody's and comes along.
+// Something other than a file is refused before anything changes.
 func placeInto(tmp, dst string) error {
-	files, err := os.ReadDir(tmp)
+	entries, err := os.ReadDir(dst)
 	if err != nil {
 		return err
 	}
-	if _, err := os.Stat(filepath.Join(tmp, newTicketsFileName)); os.IsNotExist(err) {
-		if err := os.Remove(filepath.Join(dst, newTicketsFileName)); err != nil && !os.IsNotExist(err) {
+	for _, e := range entries {
+		if !e.Type().IsRegular() {
+			return fmt.Errorf("%s is not a file of a board; move it away first", filepath.Join(dst, e.Name()))
+		}
+		if slices.Contains([]string{orderFileName, descriptionFileName, newTicketsFileName}, e.Name()) {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(dst, e.Name()))
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(tmp, e.Name()), b, 0o644); err != nil {
 			return err
 		}
 	}
-	for _, f := range files {
-		if err := os.Rename(filepath.Join(tmp, f.Name()), filepath.Join(dst, f.Name())); err != nil {
-			return err
-		}
-	}
-	return nil
+	return placeOver(tmp, dst)
 }

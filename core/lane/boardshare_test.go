@@ -365,6 +365,20 @@ func TestANewBoardInADirectoryThatHoldsNoBoard(t *testing.T) {
 	if err := writeBoardDir(dir, []string{"no-such-dir/lane"}, [][]byte{nil}, "x", nil, placeInto); err == nil || Description(root, "video") != "old" {
 		t.Errorf("a create that failed (%v) changed the description to %q", err, Description(root, "video"))
 	}
+	// So is one that finds a directory where a board has a file.
+	odd := filepath.Join(dir, orderFileName)
+	if err := os.Mkdir(odd, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := CreateBoard(root, "video", "code", "Video"); err == nil || Boards(root) != nil || Description(root, "video") != "old" {
+		t.Errorf("a refused create (%v) left boards %v, description %q", err, Boards(root), Description(root, "video"))
+	}
+	if _, err := os.Stat(filepath.Join(dir, newTicketsFileName)); err != nil {
+		t.Errorf("a refused create removed the old rule: %v", err)
+	}
+	if err := os.Remove(odd); err != nil {
+		t.Fatal(err)
+	}
 	if _, _, err := CreateBoard(root, "video", "code", "Video"); err != nil {
 		t.Fatal(err)
 	}

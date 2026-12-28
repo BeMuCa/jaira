@@ -20,25 +20,25 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:36:29Z
+updated-at: 2026-12-28T02:40:26Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
-outcome-what: "Fix of the 3 findings at e6b5b21e7: a create removes nothing before the new files are complete and keeps foreign files (placeInto); colliding forced replaces retry, the last one stands (placeOver); only a bad lane choice is a usage error (ErrLanePick)."
-outcome-why: "The first fix cleared leftovers of a deleted board before it knew it could write."
-outcome-resolves: "DoD 1-9, proofs on the items; the rest as in the notes of the earlier rounds."
+outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, and B in the lane settings opens a create form. After the merge of origin/master: copies carry a board's new-tickets file, every board directory is written beside its place and swapped in whole (also into a leftover directory, whose foreign files come along), creates run under the store lock, a board with an unloadable lane is not copied, picked lanes stand where 'lanes add' puts them, the form fits its window."
+outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. Three hunts after the merge found ways to lose a board or half of one."
+outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency (parallel creates, saves, publishes under -race), error paths (failed write, failed replace, refused create), unusual input (empty --lanes, leftovers), permissions (lane ids validated by Parse)."
 review-summary: "none"
-review-gaps: "none: clearDst and newBoardDir folded into writeBoardDir/createBoardDir, no caller left behind"
-test-verdict: "pass: affected tests green, parallel create tells the second one (exit 3), broken lane refused, form fits its window by test"
+review-gaps: "none"
+test-verdict: "pass: affected tests green"
 review-verdict: "Approve: all five DoD items are met by the diff, each with a test; go build, go vet and go test ./... pass; manual CLI run of create --lanes/types/publish/shared/adopt behaves as documented. No defects found; only minor notes."
 review-round: 1
 review-check: "1. cd into a scratch git repo, run 'git init' and 'jaira init', and 'export JAIRA_HOME=/tmp/jh' so your real ~/.jaira is untouched  2. jaira boards create video --lanes backlog,review,done --description \"Video work\"  -> says board created in .jaira/boards/video/lanes and 'Saved to your catalogue in /tmp/jh/boards/video'  3. jaira boards types -> a row 'video  catalogue  Video work' under 'code  shipped'  4. in a second scratch repo (same JAIRA_HOME): jaira boards create clips --type video --description Clips -> board with backlog → review → done  5. back in the first repo: jaira boards publish video -> path .jaira/shared/<you>/boards/video; run it again -> refused, exit 3  6. jaira boards shared -> lists video with its lanes and path  7. export JAIRA_HOME=/tmp/jh2; jaira boards adopt <that path> -> 'adopted /tmp/jh2/boards/video'  8. jaira (TUI) -> open the lane settings screen, press B -> 'New board' form; type a name, tab, a description, tab, space to untick a lane, enter -> message 'board <name> created with N lanes; saved to your catalogue, ...'  9. jaira boards -> the new board is listed with its description"
-round: 4
+round: 5
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 3
 executed-by: opus-5-6
-hunt-verdict: "fail: bughunt done at e6b5b21e7, 3 change, 1 blocker (create removes leftovers before it can write)"
+hunt-verdict: "fail: bughunt done at ca1d5542a, 1 change (placeInto is not all or nothing)"
 ---
 
 # Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern
@@ -111,3 +111,8 @@ hunt-verdict: "fail: bughunt done at e6b5b21e7, 3 change, 1 blocker (create remo
 - **2026-12-28 02:34 · Berk** — hunt report: 3 findings, all change (1 blocker), as notes on 4G07X9 | read whole: internal/tui/lanes.go; read as a diff since 1f9e4ae9f: core/lane/boardshare.go, core/lane/boardtypes.go, internal/cli/boards.go, internal/tui/newboard.go, docs/COMMANDS.md | not read whole although new to the list: internal/tui/model.go (2883 lines; only the ticket's lines and the key dispatch down to the lane screen); of the changed test files only the test names; the TUI form was read, not run; no Windows or macOS run
 - **2026-12-28 02:34 · Berk** — bughunt: done at e6b5b21e7 - 3 findings (3 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 02:36 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 02:36 · Berk** — critique round 3: the three findings at e6b5b21e7 are answered; three small place functions instead of one with flags, because create, save and replace differ in what may be there already.
+- **2026-12-28 02:37 · Berk** — bughunt: change: blocker: core/lane/boardtypes.go:385-401 (placeInto, chosen in createBoardDir:303) - class: into a lanes directory that exists but holds no lane file, the new files are moved one by one with no undo, and the old new-tickets file is removed first, so any rename that fails leaves a half board or loses the old rule although create reports failure; example 1: .jaira/boards/dd/lanes/ holds a directory named description: 'boards create dd --lanes backlog,todo,done' exits 1, backlog.md stays, new-tickets is gone, 'jaira boards' lists dd, and the retry is refused as already exists (exit 3); the same with a directory named order (all lanes there, no order file); example 2: lanes is a symlink to another file system: exit 1 (cross-device link), new-tickets is gone; by reading also a process killed between two renames. Blocker by the letter of the rule (a failed create leaves a listed half board, a file is lost); the triggers are rare, an ordinary leftover directory (.gitkeep, old description) works; ran: both examples
+- **2026-12-28 02:37 · Berk** — hunt report: 1 finding, change (blocker by the rule, rare trigger), as a note on 4G07X9 | read whole: none, no file is new to the list; read as a diff since e6b5b21e7 with the functions around it: core/lane/boardshare.go, core/lane/boardtypes.go, internal/cli/boards.go and their two test files; the other listed files are unchanged since | held when run: 15 rounds of 4 parallel creates into a leftover directory (one winner each), 96 parallel publish --force (none failed), publish --force beside a plain publish, creates into unwritable directories | not checked: Windows and macOS, adopt --force in parallel (same function as publish, read only), no go test run. The hunter saw the ticket story (jaira show ran before the role text was read), so this was not a blind hunt
+- **2026-12-28 02:37 · Berk** — bughunt: done at ca1d5542a - 1 finding (1 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
+- **2026-12-28 02:40 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
