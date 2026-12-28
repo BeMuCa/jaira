@@ -9,33 +9,67 @@ import (
 )
 
 // noLinks refuses a lane file or board directory to copy that is not itself a
-// regular file or a directory, and one below .jaira or the catalogue that is
-// reached through a link. A link in a repository is a colleague's to point
-// anywhere, and a copy made through it would put a private file where it gets
-// committed. The catalogue directory itself may be a link: its owner made it.
+// regular file or a directory, or that is reached through a link. A link in a
+// repository is a colleague's to point anywhere, and a copy made through it
+// would put a private file where it gets committed.
 func noLinks(p string) error {
-	abs, err := filepath.Abs(p)
+	fi, err := os.Lstat(p)
 	if err != nil {
 		return err
 	}
-	chain := []string{abs}
-	for q := filepath.Dir(abs); q != UserLanesDir() && q != UserBoardsDir() && filepath.Base(q) != ticket.DirName; q = filepath.Dir(q) {
-		if q == filepath.Dir(q) {
-			chain = chain[:1] // neither a repository's nor the catalogue's
+	if !fi.IsDir() && !fi.Mode().IsRegular() {
+		return linkError(p)
+	}
+	return noLinkedDirs(filepath.Dir(p))
+}
+
+// noLinkedDirs refuses dir when it or a directory above it is a link, up to
+// the repository's .jaira or the catalogue. Those two may be links themselves:
+// their owner made them. The .jaira furthest up counts, for a colleague can
+// commit another one below it. A directory not there yet is none.
+func noLinkedDirs(dir string) error {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return err
+	}
+	catalogue := func(q string) bool {
+		for _, c := range []string{UserLanesDir(), UserBoardsDir()} {
+			// Empty without a home directory, which Abs would make the working one.
+			if abs, err := filepath.Abs(c); c != "" && err == nil && abs == q {
+				return true
+			}
+		}
+		return false
+	}
+	var chain []string
+	end := 0 // how much of chain is below a .jaira
+	for q := abs; q != filepath.Dir(q); q = filepath.Dir(q) {
+		if catalogue(q) {
+			end = len(chain)
 			break
+		}
+		if filepath.Base(q) == ticket.DirName {
+			end = len(chain)
 		}
 		chain = append(chain, q)
 	}
-	for i, q := range chain {
+	for _, q := range chain[:end] {
 		fi, err := os.Lstat(q)
+		if os.IsNotExist(err) {
+			continue
+		}
 		if err != nil {
 			return err
 		}
-		if !fi.IsDir() && (i > 0 || !fi.Mode().IsRegular()) {
-			return fmt.Errorf("%s is a link or another special file, not a regular one; jaira does not copy it", q)
+		if !fi.IsDir() {
+			return linkError(q)
 		}
 	}
 	return nil
+}
+
+func linkError(p string) error {
+	return fmt.Errorf("%s is a link or another special file, not a regular one; jaira does not copy it", p)
 }
 
 // noLinksInBoard is noLinks for a board directory and every file of it that

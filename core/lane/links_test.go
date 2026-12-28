@@ -177,3 +177,75 @@ func TestALinkIsStillReadInPlace(t *testing.T) {
 		t.Errorf("a lane from a catalogue directory that is a link: %v", err)
 	}
 }
+
+// Where a board is written counts as well: a directory of it that is a link
+// would have the files behind it copied into the repository, or replaced.
+func TestABoardIsNotWrittenThroughALink(t *testing.T) {
+	for name, c := range map[string]struct {
+		link  string // below .jaira, holding file
+		file  string
+		write func(root string) error
+	}{
+		"create, the lanes": {"boards/video/lanes", "private.txt", func(root string) error {
+			_, _, err := CreateBoard(root, "video", DefaultBoardType, "d")
+			return err
+		}},
+		"create, the board": {"boards/video", "lanes/private.txt", func(root string) error {
+			_, _, err := CreateBoard(root, "video", DefaultBoardType, "d")
+			return err
+		}},
+		"publish over": {"shared/ada/boards", "default/private.txt", func(root string) error {
+			_, err := PublishBoard(root, "default", filepath.Join(root, ".jaira", "shared"), "ada", true)
+			return err
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("JAIRA_HOME", t.TempDir())
+			root := t.TempDir()
+			writeBoard(t, ProjectLanesDir(root))
+			link := filepath.Join(root, ".jaira", filepath.FromSlash(c.link))
+			file := filepath.Join(link, filepath.FromSlash(c.file))
+			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(file, []byte("private"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			linked(t, link)
+			if err := c.write(root); err == nil || !strings.Contains(err.Error(), link) {
+				t.Errorf("not refused by path: %v", err)
+			}
+			if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+				t.Errorf("the link was replaced: %v", err)
+			}
+			if b, err := os.ReadFile(file); err != nil || string(b) != "private" {
+				t.Errorf("the file behind the link is gone: %v", err)
+			}
+		})
+	}
+}
+
+// A directory named .jaira further down does not end the check, and the
+// catalogue may be a link however its path is written.
+func TestTheLinkCheckGoesUpToTheRepositorysOwnJaira(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	root := t.TempDir()
+	src := filepath.Join(root, ".jaira", "shared", ".jaira", "boards", "video")
+	writeBoard(t, src)
+	link := filepath.Join(root, ".jaira", "shared", ".jaira")
+	linked(t, link)
+	if _, _, err := AdoptBoard(src, false); err == nil || !strings.Contains(err.Error(), link) {
+		t.Errorf("a board behind a linked .jaira: %v", err)
+	}
+	if _, _, err := Adopt(filepath.Join(src, "script.md"), t.TempDir(), false); err == nil || !strings.Contains(err.Error(), link) {
+		t.Errorf("a lane behind a linked .jaira: %v", err)
+	}
+
+	cat := filepath.Join(t.TempDir(), ".jaira", "lanes")
+	writeBoard(t, cat)
+	linked(t, cat)
+	t.Setenv("JAIRA_LANES_DIR", cat+string(filepath.Separator))
+	if err := noLinks(filepath.Join(cat, "script.md")); err != nil {
+		t.Errorf("the owner's own linked catalogue: %v", err)
+	}
+}

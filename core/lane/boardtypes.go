@@ -343,6 +343,9 @@ func createBoardDir(root, name string, ids []string, raws [][]byte, description 
 // that fails leaves dst as it was.
 func writeBoardDir(dst string, ids []string, raws [][]byte, description string, newTickets []byte, place func(tmp, dst string) error) error {
 	parent := filepath.Dir(dst)
+	if err := noLinkedDirs(parent); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
 	}
@@ -414,6 +417,9 @@ func placeOver(tmp, dst string) error {
 // new tickets, gives way; any other file is somebody's and comes along.
 // Something other than a file is refused before anything changes.
 func placeInto(tmp, dst string) error {
+	if err := noLinks(dst); err != nil {
+		return err
+	}
 	entries, err := os.ReadDir(dst)
 	if err != nil {
 		return err
