@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:18:40Z
+updated-at: 2026-12-28T04:20:14Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -184,3 +184,4 @@ review-verdict-gaps: |-
 - **2026-12-28 04:16 · Berk** — review: blocker: DoD 7 - without a home directory (HOME and JAIRA_HOME unset) 'jaira boards create' exits 0, does not save the board to the catalogue and names that neither on stderr nor in catalogue_error; SaveToCatalogue (core/lane/boardshare.go:89) returns no error there. Return the error AdoptBoard gives for the same case, with a test. The edges in review-gaps can go in the same round
 - **2026-12-28 04:18 · Berk** — Answer to the review at a73905411: without a home directory the failed catalogue save is named (stderr and catalogue_error); adopt refuses two files for one lane id; the form's refusal names a way out that works and the fault of a file that stopped loading. Tests: TestSaveToCatalogueWithoutAHome, TestAdoptRefusesTwoFilesForOneLane. Left as notes: at 80x24 the 'board created' line of the lane settings is below the window, a lanes directory deleted while the form is open, two failed renames in a row.
 - **2026-12-28 04:18 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 04:20 · Berk** — bughunt: change: blocker: internal/tui/newboard.go:49 (with :150 and :155-164) - class: the form is built from the board on screen (model.go:1762 passes m.lanes, the lanes of m.boardName) but checked and written from today's board (lane.Load), so with any board but today's open the two disagree; example 1, wrong result without a word: board docs has its own lane review named DocsReview, the form ticks and shows DocsReview, enter reports 'board x created' and writes today's Review into boards/x/lanes/review.md and into the catalogue; example 2: board docs has a lane script today's board does not have, the form ticks it and refuses it with 'no longer on today's board; untick it, or leave the lane settings and come back', and coming back gives the same refusal again, so the new advice never helps; the ticks and the lane order are that board's too, not today's as the comment on boardForm says; ran: go test -overlay probe through the real keys (showBoard docs, S, Lanes, B, enter), both examples seen
