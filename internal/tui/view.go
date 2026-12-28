@@ -1055,6 +1055,10 @@ func renderBodySections(b *strings.Builder, body string, width int) {
 			}
 		}
 		if !filled {
+			// A heading saying more than a section's name is text of its own.
+			if label != "" && !ticket.BareSectionName(label) {
+				b.WriteString("\n" + styleLines(styMeta, wrap(strings.ToLower(label), width, 0)) + "\n")
+			}
 			label, content = "", nil
 			return
 		}
@@ -1070,7 +1074,12 @@ func renderBodySections(b *strings.Builder, body string, width int) {
 			l = strings.TrimPrefix(l, "- ")
 			lead := strings.Repeat(" ", 13)
 			if first {
-				lead = styMeta.Render(fmt.Sprintf("%-12s", strings.ToLower(label))) + " "
+				name := strings.ToLower(label)
+				lead = styMeta.Render(fmt.Sprintf("%-12s", name)) + " "
+				if lipgloss.Width(name) > 12 {
+					// Wider than its column: a line of its own, or the text beside it overflows.
+					lead = styleLines(styMeta, wrap(name, width, 0)) + "\n" + strings.Repeat(" ", 13)
+				}
 				first = false
 			}
 			b.WriteString(lead + wrap(l, max(10, width-14), 13) + "\n")
@@ -1078,9 +1087,9 @@ func renderBodySections(b *strings.Builder, body string, width int) {
 		label, content = "", nil
 	}
 	for _, line := range strings.Split(body, "\n") {
-		if text, ok := ticket.HeadingText(line); ok {
+		if heading, ok := ticket.HeadingText(line); ok {
 			flush()
-			label = text
+			label = heading
 			continue
 		}
 		content = append(content, line)

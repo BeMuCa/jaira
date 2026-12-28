@@ -9,6 +9,7 @@ import (
 // sectionLine is what the walk over a body knows about one of its lines.
 type sectionLine struct {
 	heading bool       // the line is a heading
+	sub     bool       // a subheading that stays in the section it stands in
 	in      sectionSet // the checklists the line stands in
 }
 
@@ -43,8 +44,13 @@ const held = sectionSet(1<<SectionDoD | 1<<SectionPlan)
 // that passes the last lane is not.
 //
 // An indented line among the notes is text of a note (see AppendNote), whatever
-// it says, and opens nothing. Text of a list item is no heading either, unless it
-// names a checklist: "  # install" below a criterion must not hide the next one.
+// it says, and opens nothing.
+//
+// A '#' line in a code block, a comment or the text of a list item is quoted:
+// "  # install" below a criterion must not hide the next one, and
+// "# clean up after done" must not carry it off to another section. Inside Plan
+// and Definition of Done a quoted line ends nothing, except that a bare
+// "## Definition of Done" still opens that: a stray fence sign may stand above it.
 func scanSections(lines []string) []sectionLine {
 	type open struct {
 		level int
@@ -56,8 +62,15 @@ func scanSections(lines []string) []sectionLine {
 	fenceEnd := -1             // the line that closes the code fence being walked
 	unclosed := map[byte]int{} // per sign, the shortest fence nothing below closes
 	first := true
-	notes := false    // the line stands below NoteHeading, up to the next "## "
-	item := -1        // how far the list item being walked is indented, -1 outside one
+	notes := false   // the line stands below NoteHeading, up to the next "## "
+	item := -1       // how far the list item being walked is indented, -1 outside one
+	commentEnd := -1 // the line that closes the HTML comment being walked
+	lastClose := -1  // below it no comment is closed, so none is open: plain text
+	for i, line := range lines {
+		if strings.Contains(line, "-->") {
+			lastClose = i
+		}
+	}
 	var in sectionSet // the checklists open here
 	for i, line := range lines {
 		text, ok := HeadingText(line)
@@ -66,7 +79,13 @@ func scanSections(lines []string) []sectionLine {
 				fenceEnd = end
 			}
 		}
-		notesHeading := strings.HasPrefix(line, NoteHeading) && noteHeadingLine.MatchString(line)
+		if i > commentEnd && i < lastClose && opensComment(line) {
+			commentEnd = i + 1
+			for !strings.Contains(lines[commentEnd], "-->") {
+				commentEnd++
+			}
+		}
+		notesHeading := strings.HasPrefix(line, "## ") && noteHeadingLine.MatchString(line)
 		notes = notesHeading || notes && !strings.HasPrefix(line, "## ")
 		if notes && (strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t")) {
 			out[i].in = in
@@ -77,20 +96,31 @@ func scanSections(lines []string) []sectionLine {
 		if strings.HasPrefix(trimmed, "#") {
 			named = sectionsNamed(trimmed)
 		}
-		// A '#' line in a code fence is no heading, unless it names a gate: a
-		// stray fence sign that pairs with a later one must not hide such a section.
-		isHeading := ok && (i > fenceEnd || named&gates != 0)
-		if indent := len(leadingWhitespace(line)); trimmed != "" && indent <= item {
+		indent := indentOf(line)
+		if trimmed != "" && indent <= item {
 			item = -1
-		} else if item >= 0 && named == 0 {
-			isHeading = false
 		}
+		quoted := i <= fenceEnd || i <= commentEnd || item >= 0 || indent >= 4
 		if item < 0 && isListItem(trimmed) {
-			item = len(leadingWhitespace(line))
+			item = indent
+		}
+		level := len(trimmed) - len(strings.TrimLeft(trimmed, "#"))
+		isHeading := ok
+		switch {
+		case quoted && in&held == 0:
+			isHeading = ok && named&gates != 0
+		case quoted:
+			isHeading = ok && named.has(SectionDoD) && level >= 2 && BareSectionName(text)
+		case level == 1 && in&held != 0 && stack[len(stack)-1].level > 1:
+			// Below a "## " section level one is a comment in a block nobody closed
+			// far more often than a heading.
+			isHeading = ok && (named.has(SectionDoD) || BareSectionName(text))
 		}
 		opensHeld := in&held == 0 && named&held != 0
+		if in.has(SectionOptions) && (quoted || !ok) {
+			opensHeld = false // "#12 see the plan" must not untick the options below it
+		}
 		if isHeading || opensHeld {
-			level := len(trimmed) - len(strings.TrimLeft(trimmed, "#"))
 			for len(stack) > 0 && stack[len(stack)-1].level >= level {
 				stack = stack[:len(stack)-1]
 			}
@@ -107,6 +137,7 @@ func scanSections(lines []string) []sectionLine {
 			n := len(stack)
 			stays := !own && n > 0 && !stack[n-1].title && named&gates == 0 &&
 				(stack[n-1].in&(held|gates) != 0 || stack[n-1].in != 0 && named&held == 0)
+			out[i].sub = stays
 			if !stays {
 				// The first heading, saying more than a section name, is a title: it holds no subheadings.
 				stack = append(stack, open{level, named, level == 1 && !own && first})
@@ -119,6 +150,29 @@ func scanSections(lines []string) []sectionLine {
 		out[i].in = in
 	}
 	return out
+}
+
+// indentOf is how many columns a line is indented; a tab goes to the next
+// multiple of four, as markdown has it.
+func indentOf(line string) (n int) {
+	for _, c := range line {
+		switch c {
+		case ' ':
+			n++
+		case '\t':
+			n += 4 - n%4
+		default:
+			return n
+		}
+	}
+	return n
+}
+
+// opensComment reports whether an HTML comment starts a line and stays open. One
+// named in the middle of a text opens nothing, as in markdown.
+func opensComment(line string) bool {
+	line = strings.TrimSpace(line)
+	return strings.HasPrefix(line, "<!--") && !strings.Contains(line, "-->")
 }
 
 // closingFence is the line that closes the code fence opening at line i, or -1

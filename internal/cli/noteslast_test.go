@@ -130,7 +130,7 @@ func TestListShowsTheDoDCounter(t *testing.T) {
 // A line of a note that only starts with '#' hides none of the notes after it.
 func TestNotesAreReadPastALineThatIsNoSection(t *testing.T) {
 	for _, line := range []string{"#79 is the cause", "# Prompt", "  ## Indented"} {
-		body := "## Progress\n\n- first\n" + line + "\n- second\n\n## Else\n\n- no note\n"
+		body := "## progress\n\n- first\n" + line + "\n- second\n\n## Else\n\n- no note\n"
 		if got := progressNotes(body); !slices.Equal(got, []string{"first", "second"}) {
 			t.Errorf("%q: progressNotes = %q", line, got)
 		}

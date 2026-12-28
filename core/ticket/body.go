@@ -64,7 +64,7 @@ func NewBody(title string, dod []string, options []BodyOption) string {
 	// item would count as a plan, which would make the pre-process lane's
 	// promise to produce one satisfied by every ticket the moment it is created.
 	b.WriteString("\n## Plan\n\n")
-	b.WriteString("<Steps, in order — filled in by the pre-process step, or by you.>\n")
+	b.WriteString(planPlaceholder + "\n")
 	// "Progress", not "Notes": this is where 'jaira note' appends its
 	// timestamped entries, and seeding the same heading the writer targets is
 	// what keeps them landing here instead of in a second section at the end
@@ -72,6 +72,10 @@ func NewBody(title string, dod []string, options []BodyOption) string {
 	b.WriteString("\n## Progress\n\n")
 	return b.String()
 }
+
+// planPlaceholder is the line a new ticket carries under Plan. The views leave
+// it out; it stays in the file after steps are added.
+const planPlaceholder = "<Steps, in order — filled in by the pre-process step, or by you.>"
 
 // NoteHeading is the body section progress notes live under.
 //
@@ -120,7 +124,7 @@ func AppendNote(d *Doc, text string, now time.Time, who string) error {
 // NoteSpan finds the Progress section of a body: the text after the heading
 // is body[start:end], and end is where the next "## " section begins (or the
 // end of the body). ok is false when there is no Progress heading. The heading
-// is a whole line, trailing blanks aside: "### Progress so far" and
+// is a whole line in any case, trailing blanks aside: "### Progress so far" and
 // "## Progress notes" are other sections.
 func NoteSpan(body string) (start, end int, ok bool) {
 	loc := noteHeadingLine.FindStringIndex(body)
@@ -135,7 +139,7 @@ func NoteSpan(body string) (start, end int, ok bool) {
 	return start, end, true
 }
 
-var noteHeadingLine = regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(NoteHeading) + `[ \t\r]*$`)
+var noteHeadingLine = regexp.MustCompile(`(?mi)^` + regexp.QuoteMeta(NoteHeading) + `[ \t\r]*$`)
 
 // noteBreak is what ends a note where it starts a line (see Notes).
 var noteBreak = regexp.MustCompile(`(?m)^## |` + noteStart.String())
