@@ -24,7 +24,7 @@ related:
   - 01M5659DPY9FK72XVMZFY2C9QN
 commits: []
 created-at: 2026-10-30T21:39:13Z
-updated-at: 2026-12-28T01:06:42Z
+updated-at: 2026-12-28T01:06:44Z
 updated-by: Berk
 claimed-by: worker-1z6mry
 claimed-at: 2026-11-30T04:00:39Z
@@ -42,6 +42,7 @@ question: "Board anlegen 'leer erlaubt': (A, empfohlen) Checkliste startet ohne 
 - [ ] 'jaira boards' zeigt je Board aktiv/inaktiv und '--json' gibt es aus (aus 57TDND uebernommen, Teamlead 2026-11-30); Test
 - [ ] jaira-teamlead ordnet neue Tickets nur aktiven Boards zu; ein Test pinnt den Skill-Text (aus 57TDND uebernommen, Teamlead 2026-11-30)
 - [ ] Ein Board mit 0 Lanes laesst sich anlegen, auswaehlen, in den Katalog legen und wieder oeffnen, ohne Fehler; Test
+- [ ] Nach Auswahl eines Boards zeigt die Seite dessen Graph-Ansicht statt einer eigenen Lane-Liste, sobald T00F1K auf master ist; Test
 
 ## Options
 
