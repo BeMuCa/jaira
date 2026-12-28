@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T05:34:15Z
+updated-at: 2026-12-28T05:35:52Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -217,3 +217,4 @@ given-back: 0 before round 14
 - **2026-12-28 05:32 · Berk** — review: blocker: DoD 10 - copyLane, Adopt and RefreshDrift (core/lane/share.go) write a single lane through a link at the target file or directory; ran for lanes add, lanes publish and lanes publish --force, all exit 0. Refuse it by path before writing, with a test, or have a person narrow the item to what is read. Left in review for the coordinator to move
 - **2026-12-28 05:33 · Berk** — Back from review: DoD 10 held for what a copy reads, not for where a single lane is written. lanes add, publish, adopt, a refresh from the catalogue and the first set-up now refuse a link there too, file or directory, before anything is written (noLinkTarget in core/lane/links.go). TestALaneIsNotWrittenThroughALink: 16 cases red before, green after. limit: a repository whose .jaira/lanes is a link to an empty directory cannot be set up until the link is gone; the message names it. A linked .jaira itself still works.
 - **2026-12-28 05:34 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 05:35 · Berk** — bughunt: change: internal/tui/lanes.go:782 (laneScreen.adopt) - class: every error of the first 'a' press is shown as a name collision, and since this ticket Adopt also fails for links at the source or the destination; example: .jaira/shared/sam is a link, the catalogue has no hitl, pressing a says 'hitl already exists in your catalogue; press a again to overwrite'; the second press names the link and copies nothing. The message line is older, the input that reaches it is new. Edge: wrong message, nothing lost or leaked; ran: overlay test calling adopt twice
