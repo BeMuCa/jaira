@@ -164,7 +164,7 @@ func TestAWaitingOperationNeverTakesAnotherTicketForAHandNamedFile(t *testing.T)
 			if err != nil {
 				t.Fatal(err)
 			}
-			unlock, err := s.Lock("1")
+			unlock, err := s.Lock(mine.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
