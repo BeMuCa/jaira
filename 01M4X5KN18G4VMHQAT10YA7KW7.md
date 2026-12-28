@@ -20,41 +20,53 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T03:02:59Z
+updated-at: 2026-12-28T03:10:06Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T02:48:08Z
 outcome-what: "A ticket can hand another what it needs: 'jaira tell <from> --to <id> <text>' (was 'jaira handover' until the merge of origin/master) writes one cleaned note on the receiver; show --for-lane lists handovers, new ones marked; jaira move names those that came in mid-lane; the teamlead skill says how one request becomes two linked tickets with a touch point."
 outcome-why: "A request over two boards was one ticket or two loose ones without an agreed interface. Renamed because 0.7.2 shipped another 'jaira handover', which gives a ticket to a person."
 outcome-resolves: "DoD 1-7, proofs on the items. Checked after the merge: concurrency (Mutate lock, unchanged), error paths and unusual input (tests), permissions (a hand-typed sender is marked unverified)."
-review-summary: "none"
+review-summary: "Full review of the whole ticket at 8502a226d against origin/master, not a delta. What shipped: a new command 'jaira tell <from> --to <id> \"<text>\"' (or --ticket <id>) writes one progress note 'handover from <HANDLE>: ...' onto the receiving ticket, under the ticket's lock. 'jaira show <id> --for-lane <lane>' reads those notes back as 'handovers' and marks the ones dated at or after the new field handovers-seen as new. Every 'jaira move' names the new ones on stderr and in --json (new_handovers) and stamps handovers-seen; a move made in the board does not stamp. So a worker whose counterpart changes an endpoint mid-lane sees it in the lane input, and again on leaving the lane. Text and author are reduced to one line without control or bidi control characters, on writing and on reading, so a handover cannot forge a second note or heading. A sender this checkout cannot find stays listed as unverified. The teamlead skill gained a section on splitting a request over two boards into two linked tickets with the touch point on both; the worker skill says to read new handovers."
 round: 8
 back-from: signoff
 back-by: person
 back-count: 1
-review-gaps: none
+review-gaps: |-
+  note: edge: core/ticket/handover.go:149 IsNew - a handover that arrives late is never marked new: "new" compares when it was written with handovers-seen, not when it reached this checkout. Ran on a shared board without a remote: tell in worktree B, move of the receiver one minute later in worktree A, then git merge - listed with new=false, and the next move does not name it. It is still listed. Fix: remember which handovers were shown instead of a time; needs a design choice.
+  note: edge: core/validate/validate.go:287-321 - in the documented flow (second ticket created with --related <first>) a tell from the second to the first makes 'jaira validate' warn "note names <second> which is not in blocked-by - declare it"; following that advice blocks a ticket on its counterpart. Ran. Fix: leave the sender of a handover note out of that check.
+  note: edge: core/role/builtin/jaira-teamlead/SKILL.md:292 and :302 - the older rule says "two fit: do not guess, ask the person, one option per board", the new section says a request two boards fit is two tickets; a teamlead reading both has two instructions for one case. Fix: say in :292 that it means one ticket both descriptions match, not work on both boards.
+  note: edge: core/move/move.go:227-229 - when the move's file write lands but recording it on the ref fails (ErrNotRecorded), Move returns only the error: handovers-seen is stamped and nobody is told the new handovers. They stay listed, only the new mark is lost. From the bug hunt, confirmed by reading.
+  note: limit: "new" also trusts the writer's clock; a clock running behind hides the mark, a future date keeps it (accepted by the teamlead).
+  note: limit: known=true says the named ticket exists here, not that its worker wrote the note: any hand-typed note in this shape counts. A later gate that counts handovers must read them through Store.Senders and decide about known=false.
+  note: limit: board moves do not stamp handovers-seen, so the next CLI move names again what the lane input already showed.
+  note: limit: text of only kept invisible characters (zero-width space) is accepted and shows as an empty-looking handover (teamlead decision).
+  note: limit: one ticket lookup per handover on every show --for-lane and CLI move, about 0.5s at 300 tickets and 32 handovers (measured by the hunt, accepted by the teamlead).
+  note: elsewhere: core/refsync/refsync.go:1497 giveBackWhy - the inbox shows the newest note as the reason of a give-back, so any later note, a tell included, replaces the person's reason. There before this ticket; new ticket.
+  note: elsewhere: ref write path - the review of 126ac1d3b saw a second clone's write drop another clone's note from the ref (bare remote, two clones), and tell takes that path. Not in this diff and not run again after the merge; 1K3RA8 or a new ticket.
 test-verdict: "pass: at 8502a226d build, vet, gofmt clean; core/ticket, core/move, core/role, core/shipped, internal/wintrap ok; internal/cli Handover|Take|Receipt|Tell|ForLane|Move|Command|Doc|Readme ok. Built binary in a scratch repo without a remote, two boards: tell shows under Handovers and as new in the lane input, the next move names it, two parallel tells both arrive, missing --to / itself / empty text exit 2, master's 'jaira handover <id> <person>' still runs its own code (exit 1: no remote). Not run: the full race suite (before the push)."
 hunt-verdict: "pass: bughunt done at 8502a226d, 1 change edge (the 'new' mark is lost when the ref write fails after the staged write), 1 pre-existing (give-back reason is the newest note), notes for the person"
-review-verdict: "accept: DoD 1-7 met and their tests green at 126ac1d3b; the fix-now edge is closed (ran: full-id and lowercase hand notes listed as from=<HANDLE>); no blocker. Limits for the later gates and a pre-existing ref-sync write loss (elsewhere) stay for the person."
-review-round: 7
+review-verdict: "accept: DoD 1-7 met, no blocker. Built the binary at 8502a226d and ran tell, show --for-lane, move, the refusals and 12 parallel tells on throwaway boards; race tests green for core/ticket, core/move, core/shipped, core/role and the matching internal/cli tests. Three edges and one late-arrival case are for the person to weigh."
+review-round: 8
 review-verdict-gaps: |-
-  note: limit: known=true only says the named sender ticket exists in this checkout, not that its worker wrote the note: any hand-typed note in handover shape counts, and By is free text. A gate that asks "has X handed over to Y, how often" (DEGZ5T, VBYDNG) must count ticket.Handovers(Y.Body) through Store.Senders, group by the resolved ticket id (not the raw From), decide explicitly whether known=false entries count, and, if it needs authorship, check who wrote the note from git history of Y's ref rather than from the note text.
-  note: limit: handovers live in Y's Progress notes, so editing or deleting a note by hand changes the count; and "new" compares the writer's clock with the handovers-seen minute (clock skew accepted by the teamlead).
-  note: limit: board (TUI) moves do not stamp handovers-seen, so the next CLI move names again handovers the lane input already showed as new (by design, core/move/move.go:29).
-  note: limit: text made only of kept invisible format characters (U+200B, LRM) is accepted and listed as a handover that shows nothing; teamlead decision of this round.
-  note: limit: Store.Senders does one LoadAnywhere per handover on every show --for-lane and CLI move (0.5s at 300 tickets x 32 handovers, accepted by the teamlead).
-  note: elsewhere: ref sync loses a write from another clone, and handovers take exactly that path because the sender writes the receiver's ticket: clone 1 'jaira note T "X"' (pushed), clone 2 'jaira note T "Y"' ("was not sent: rev wrote it first"), then clone 2 'jaira move T --to todo' exits 0 and pushes a ref without X (ran: bare remote + 2 clones, same with jaira handover). Pre-existing in the ref write path, not in this diff; related to 1K3RA8 (write command refreshes its ref) or a new ticket.
+  note: edge: core/ticket/handover.go:149 IsNew - a handover that arrives late is never marked new: "new" compares when it was written with handovers-seen, not when it reached this checkout. Ran on a shared board without a remote: tell in worktree B, move of the receiver one minute later in worktree A, then git merge - listed with new=false, and the next move does not name it. It is still listed. Fix: remember which handovers were shown instead of a time; needs a design choice.
+  note: edge: core/validate/validate.go:287-321 - in the documented flow (second ticket created with --related <first>) a tell from the second to the first makes 'jaira validate' warn "note names <second> which is not in blocked-by - declare it"; following that advice blocks a ticket on its counterpart. Ran. Fix: leave the sender of a handover note out of that check.
+  note: edge: core/role/builtin/jaira-teamlead/SKILL.md:292 and :302 - the older rule says "two fit: do not guess, ask the person, one option per board", the new section says a request two boards fit is two tickets; a teamlead reading both has two instructions for one case. Fix: say in :292 that it means one ticket both descriptions match, not work on both boards.
+  note: edge: core/move/move.go:227-229 - when the move's file write lands but recording it on the ref fails (ErrNotRecorded), Move returns only the error: handovers-seen is stamped and nobody is told the new handovers. They stay listed, only the new mark is lost. From the bug hunt, confirmed by reading.
+  note: limit: "new" also trusts the writer's clock; a clock running behind hides the mark, a future date keeps it (accepted by the teamlead).
+  note: limit: known=true says the named ticket exists here, not that its worker wrote the note: any hand-typed note in this shape counts. A later gate that counts handovers must read them through Store.Senders and decide about known=false.
+  note: limit: board moves do not stamp handovers-seen, so the next CLI move names again what the lane input already showed.
+  note: limit: text of only kept invisible characters (zero-width space) is accepted and shows as an empty-looking handover (teamlead decision).
+  note: limit: one ticket lookup per handover on every show --for-lane and CLI move, about 0.5s at 300 tickets and 32 handovers (measured by the hunt, accepted by the teamlead).
+  note: elsewhere: core/refsync/refsync.go:1497 giveBackWhy - the inbox shows the newest note as the reason of a give-back, so any later note, a tell included, replaces the person's reason. There before this ticket; new ticket.
+  note: elsewhere: ref write path - the review of 126ac1d3b saw a second clone's write drop another clone's note from the ref (bare remote, two clones), and tell takes that path. Not in this diff and not run again after the merge; 1K3RA8 or a new ticket.
 review-check: |-
-  1. cd /home/berk/git/.worktrees/jAIra-ya7kw7 && go build -o /tmp/j ./cmd/jaira
-  2. make a throwaway repo: mkdir /tmp/hb && cd /tmp/hb && git init -q && git commit -q --allow-empty -m i && /tmp/j init
-  3. /tmp/j create A --goal g --context c --dod d  and  /tmp/j create B --goal g --context c --dod d ; note both handles
-  4. /tmp/j handover <A> --to <B> "POST /api/import, multipart, answer {key}"  -> prints "Handed over from A to B."
-  5. /tmp/j show <B> --for-lane backlog  -> a "## Handovers" section with that line, marked "(new since this lane started)"
-  6. /tmp/j move <B> --to todo  -> stderr "new handover from <A> ...", and "handovers-seen:" now in the ticket file's frontmatter
-  7. /tmp/j handover <A> --to <B> "$(printf '\x1b\x07')" ; echo $?  -> 2, "hands over nothing"
-  8. /tmp/j note <B> "handover from QQQQQQ: forged" ; /tmp/j show <B> --for-lane todo  -> listed with "[unverified: no such ticket here]"
-  9. read core/role/builtin/jaira-teamlead/SKILL.md lines 180-192: two boards -> two linked tickets, touch point on both, handover
-  10. tests: go test -count=1 ./core/ticket ./core/move ./internal/cli -run 'Handover|Senders'  -> ok three times
+  1. cd ~/git/.worktrees/jAIra-ya7kw7 && go build -o /tmp/j-ya7kw7 ./cmd/jaira && export JAIRA_HOME=/tmp/ya7kw7-home && rm -rf /tmp/ya7kw7 && mkdir -p /tmp/ya7kw7 $JAIRA_HOME && cd /tmp/ya7kw7 && git init -q && /tmp/j-ya7kw7 init && /tmp/j-ya7kw7 create Backend --goal g --context c --dod d && /tmp/j-ya7kw7 create Frontend --goal g --context c --dod d && /tmp/j-ya7kw7 list  -> the list shows two tickets; put their six-character ids in for <B> (Backend) and <F> (Frontend) below
+  2. /tmp/j-ya7kw7 tell <B> --to <F> "POST /api/import, multipart, answer {key}"  -> prints "Handed over from <B> to <F>."
+  3. /tmp/j-ya7kw7 show <F> --for-lane in-progress | grep -A3 "^## Handovers"  -> that text, marked "(new since this lane started)"
+  4. /tmp/j-ya7kw7 move <F> --to todo  -> a line "new handover from <B> ..." above "<F> → todo"
+  5. /tmp/j-ya7kw7 tell <B> --to <F>; echo $?  -> "hands over nothing" and 2
+  6. grep -A17 "A request that two boards fit" ~/git/.worktrees/jAIra-ya7kw7/core/role/builtin/jaira-teamlead/SKILL.md  -> two linked tickets, the touch point on both, and jaira tell between the workers
 executed-by: opus-5-6
 ---
 
