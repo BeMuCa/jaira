@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: review
+status: signoff
 ready: true
 creator: berkc
 assignee: berkc
@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:29:49Z
+updated-at: 2026-12-28T04:29:50Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -66,6 +66,7 @@ review-verdict-gaps: |-
   note: limit: a leftover lanes directory that is a symlink is replaced by a real directory; left for the person by the ticket's notes
   note: elsewhere: Installable (core/lane/order.go:197) offers the built-in lane before your own catalogue lane of the same id, so --lanes critique writes the shipped Critique although ~/.jaira/lanes/critique.md exists; 'jaira lanes add' has always done the same
   note: elsewhere: core/lane/boards.go:119 and core/lane/lane.go (ProjectLanesActive, readLaneDir) pass the repository path to filepath.Glob, so in a path with [ jaira finds no lanes at all; 'boards publish default' there exits 0 and writes a board without lanes. Ran
+given-back: 0 before round 14
 ---
 
 # Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern
