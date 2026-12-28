@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T11:52:17Z
+updated-at: 2026-12-28T11:52:20Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -31,6 +31,7 @@ outcome-why: "The benchmark lay on one computer without a remote, so no colleagu
 outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. The four categories: concurrency - the queue was not changed, two queues at once are not guarded; error paths - missing go, claude, jaira and a clone in a visible folder stop with a message; unusual input - a path with a space is refused; permissions - README says what the sandbox does not protect."
 executed-by: opus-5-6 medium
 review-summary: none
+review-gaps: "README names queues/ now, nothing pointed to it; removed before this lane: commit.sh, lanes-from-shipped.py, hidden/_lib/READY, the BASE and CACHE overrides. Left: the dense style of the harness scripts, ported as they are"
 ---
 
 # Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten
