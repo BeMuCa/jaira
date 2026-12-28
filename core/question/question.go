@@ -21,7 +21,6 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gitwt"
-	"github.com/BeMuCa/jaira/core/journal"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -201,10 +200,9 @@ func (r *Reader) Open() ([]Question, error) {
 // board in s; one that is in none of its places is not known, and its question
 // stays.
 //
-// A move in the journal says that the lane was left, also of a ticket that came
-// back to it. Where tickets travel on refs, another lane now says it too: the
-// journal hears of a move only with the next fetch. Without refs it does not: the
-// copy in this checkout may be behind.
+// Only where tickets travel on refs is the lane read here everybody's. Without
+// them the copy in this checkout may be behind, and would hide an open question:
+// there it stays until a cockpit settles it or somebody closes it.
 func Current(s *ticket.Store, all []*ticket.Ticket, asked []Question) []Question {
 	refs, ok := s.Recorder.(interface{ Usable() error })
 	isShared := ok && refs.Usable() == nil
@@ -219,15 +217,6 @@ func Current(s *ticket.Store, all []*ticket.Ticket, asked []Question) []Question
 		}
 		return out
 	})
-	lines := sync.OnceValue(func() []journal.Entry {
-		j, err := journal.Of(s)
-		if err != nil {
-			return nil
-		}
-		// Unread, nothing is known to have moved.
-		all, _ := j.All()
-		return all
-	})
 	return slices.DeleteFunc(slices.Clone(asked), func(q Question) bool {
 		if q.IsAnswered || q.Ticket == "" || q.Lane == "" {
 			return false
@@ -239,14 +228,10 @@ func Current(s *ticket.Store, all []*ticket.Ticket, asked []Question) []Question
 				now = t
 			}
 		}
-		if now == nil && gone()[strings.ToUpper(q.Ticket)] || now != nil && isShared && now.Status != q.Lane {
-			return true
+		if now == nil {
+			return gone()[strings.ToUpper(q.Ticket)]
 		}
-		return slices.ContainsFunc(lines(), func(e journal.Entry) bool {
-			// A line keeps whole seconds.
-			return e.Kind == journal.Lane && e.From == q.Lane && !e.At.Before(q.Asked.Truncate(time.Second)) &&
-				slices.ContainsFunc(e.Tickets, func(h string) bool { return strings.EqualFold(h, q.Ticket) })
-		})
+		return isShared && now.Status != q.Lane
 	})
 }
 

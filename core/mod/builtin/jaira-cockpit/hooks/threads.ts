@@ -175,13 +175,15 @@ export function file(threads: readonly Thread[], f: Filing, turn: number, now?: 
   // A new question brings its own ticket and choices; none keeps the open one
   // as it was, unless this very turn answered it.
   const kept = f.answered.includes(base.id) ? answered(base, turn) : base
+  // The same question asked again on its thread keeps the moment it was
+  // first asked.
+  const askedAt = base.question === f.question && base.askedAt !== undefined ? base.askedAt : now
   const asked: Thread = f.question === null
     ? kept
     : {
       ...answered(base, turn),
       question: f.question,
-      // Now, also in the same words: what its ticket did before is no answer.
-      ...(now !== undefined ? { askedAt: now } : {}),
+      ...(askedAt !== undefined ? { askedAt } : {}),
       ...(asker !== undefined ? { askedBy: asker } : {}),
       ...(f.about !== null ? { about: f.about } : {}),
       ...(f.options.length > 0 ? { options: f.options } : {}),
@@ -207,8 +209,7 @@ export const isSame = (t: Thread, a: Written) => t.written === true && t.questio
 
 // The threads with these questions, each on a thread of its own. One that is
 // open already - the same title on the same ticket - takes the new wording
-// and is asked now: what its ticket did before is no answer to it, and the lane
-// it waits in is read anew.
+// and keeps the moment it was first asked; the lane it waits in is read anew.
 export function filed(threads: readonly Thread[], asks: readonly Written[], turn: number, now: number, session: string, asker?: string): Thread[] {
   let next = [...threads]
   for (const a of asks) {
@@ -216,8 +217,7 @@ export function filed(threads: readonly Thread[], asks: readonly Written[], turn
     const old = next[at]
     const { body: _b, aboutTitle: _t, aboutLane: _l, ...kept } = old ?? {} as Partial<Thread>
     const thread: Thread = {
-      ...(old !== undefined ? kept as Thread : { id: Math.max(0, ...next.map(t => t.id)) + 1, title: clip(a.title, 80), lines: [], question: a.title }),
-      askedAt: now,
+      ...(old !== undefined ? kept as Thread : { id: Math.max(0, ...next.map(t => t.id)) + 1, title: clip(a.title, 80), lines: [], question: a.title, askedAt: now }),
       written: true,
       ...(asker !== undefined ? { askedBy: asker } : {}),
       ...(a.ticket !== undefined ? { about: a.ticket } : {}),
@@ -366,18 +366,15 @@ export function moved(threads: readonly Thread[], lanes: ReadonlyMap<string, str
 // how, or by the person's words in answers (by askKey), which may name an
 // option by its number or label unless isAsWritten.
 // A thread missing from after was dropped to keep the list short, not
-// answered: its question settles nothing. One asked again meanwhile is replaced:
-// each asking has a record of its own.
+// answered: its question settles nothing.
 export function settled(before: readonly Thread[], after: readonly Thread[], now: number, how?: Settled, answers?: ReadonlyMap<string, string>, isAsWritten = false): Ask[] {
   const kept = new Set(after.map(t => t.id))
-  const open = asksOf(after)
-  const still = new Set(open.map(askKey))
-  const again = new Set(open.map(a => `${a.thread}\n${a.question}`))
+  const still = new Set(after.filter(t => t.question !== undefined).map(t => `${t.id}\n${t.question}`))
   return asksOf(before)
-    .filter(a => kept.has(a.thread) && !still.has(askKey(a)))
+    .filter(a => kept.has(a.thread) && !still.has(`${a.thread}\n${a.question}`))
     .map(a => {
       const said = answers?.get(askKey(a))
-      const by = said !== undefined ? 'answered' : again.has(`${a.thread}\n${a.question}`) ? 'replaced' : how
+      const by = said !== undefined ? 'answered' : how
       return { ...a, answeredAt: now, ...(by !== undefined ? { settled: by } : {}), ...(said !== undefined ? { answer: isAsWritten ? said : chosen(a.options, said) } : {}) }
     })
 }

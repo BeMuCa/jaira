@@ -155,13 +155,6 @@ func TestAQuestionWhoseTicketLeftItsLaneIsSettled(t *testing.T) {
 	if got := openEverywhere(t, ada, src); !slices.Equal(got, []string{"No lane written?", "Of a ticket nobody knows?", "Stays?"}) {
 		t.Errorf("after the move: %q", got)
 	}
-	// Back in the lane it waited in, it still has its answer.
-	if out, err := runAndSend(t, ada, "move", id, "--to", "backlog"); err != nil {
-		t.Fatalf("%v\n%s", err, out)
-	}
-	if got := openEverywhere(t, ada, src); !slices.Equal(got, []string{"No lane written?", "Of a ticket nobody knows?", "Stays?"}) {
-		t.Errorf("back in its lane: %q", got)
-	}
 	// Off the board is out of its lane too.
 	if out, err := runAndSend(t, ada, "reject", other, "--why", "no", "--force"); err != nil {
 		t.Fatalf("%v\n%s", err, out)
@@ -214,8 +207,8 @@ func TestThePageSaysWhetherAnybodyWaitsForTheAnswer(t *testing.T) {
 	}
 }
 
-// Without a remote each checkout has a copy of the ticket of its own, and only a
-// move says that its lane was left.
+// Without a remote each checkout has a copy of the ticket of its own: one that is
+// behind must not hide an open question.
 func TestABehindCopyOfATicketSettlesNoQuestion(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	main := repoWithCommit(t)
@@ -245,8 +238,4 @@ func TestABehindCopyOfATicketSettlesNoQuestion(t *testing.T) {
 	is("behind", "Open?")
 	run(main, "note", id, "a write that is no move")
 	is("written since", "Open?")
-	run(tree, "move", id, "--to", "backlog", "--force")
-	is("left there")
-	run(tree, "move", id, "--to", "todo", "--force")
-	is("back in its lane")
 }

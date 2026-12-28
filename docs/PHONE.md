@@ -117,7 +117,7 @@ Two boards in one git repository show the same tickets, epics and counts, as
 - A question says when the session that asked has ended: nobody waits for that
   answer any more. For a question an older cockpit filed this is not known, and the
   page says that. A question about a ticket goes by itself once the ticket has left
-  the lane it waited in.
+  the lane it waited in; without a remote only an open cockpit sees that.
 - **Explain all** on a ticket, and **Discuss** on one with an open question, start
   the chat the same button starts at the computer. The chat itself runs there,
   not on the device.
