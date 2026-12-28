@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T02:48:31Z
+updated-at: 2026-12-28T02:48:33Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T02:48:08Z
@@ -70,7 +70,7 @@ review-check: |-
 - [x] Der Teamlead legt fuer eine Bitte ueber zwei Boards zwei Tickets an, verlinkt sie und schreibt den Beruehrungspunkt (z.B. Endpunkt, Datenformat) auf beide
   proof: core/role/builtin/jaira-teamlead/SKILL.md 'A request that two boards fit is two tickets' (--related, touch point note on both, jaira tell)
 - [x] Ein Worker kann dem verlinkten Ticket eine Uebergabe schreiben (z.B. 'POST /api/import, multipart, Antwort {key}'), die der andere Worker beim naechsten Lane-Input sieht; Test
-  proof: internal/cli/resume.go:69 newHandoverCmd; internal/cli/flow.go:756 read once, :798 handovers in --for-lane; test TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
+  proof: internal/cli/resume.go newTellCmd; internal/cli/flow.go showForLane handovers; internal/cli/tell_test.go TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
 - [x] Aendert sich der Beruehrungspunkt, sieht der andere Worker das, bevor er weiterarbeitet; Test
   proof: core/move/move.go:190 StampHandoversSeen + internal/cli/flow.go:249 move stderr 'new handover from'; test TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
 - [x] Edges: handover refuses the same ticket on both ends, no text, text that is empty after the cleanup (control, bidi or BOM only), and an unknown id - nothing written; a hand-written note in the same shape ('handover from <HANDLE>: ...') counts as a handover, one that cleans to nothing does not; Test
