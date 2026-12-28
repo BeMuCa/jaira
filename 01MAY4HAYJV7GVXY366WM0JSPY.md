@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T12:23:48Z
+updated-at: 2026-12-28T12:23:50Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -75,3 +75,4 @@ review-gaps: "README names queues/ now, nothing pointed to it; removed before th
 - **2026-12-28 12:23 · Berk** — bughunt: change: bench/harness/sandbox.sh:26 - class: /etc/hostname is taken as a search pattern without a look at it; example: the name "localhost" (default on some systems) turns "127.0.0.1 localhost" into "127.0.0.1 sandbox", so localhost has no address in the hosts file; a missing or empty /etc/hostname gives "no previous regular expression" and stops the sandbox. Confirmed: ran the sed line alone with both values; the mount on a missing file: read
 - **2026-12-28 12:23 · Berk** — bughunt: change: bench/harness/collect.py:104 - class: a missing or old result of the hidden checks is taken as success. (a) collect.py ignores the exit code of hidden.sh: without hidden.json it writes a summary.json with hidden_error, exits 0, series.py logs "done" and skips the job for ever, report.py shows 0/0 and "-", brief.py ends with KeyError hidden_task. (b) hidden.sh:11 does not remove an old hidden.json in the out folder, so a failed check run returns 0 with the old result. (c) report.py:21 and brief.py:6 read the copy in summary.json, so checking a run again with hidden.sh, as GRADING.md demands after a corrected check, changes no grade. Confirmed: ran collect.py, hidden.sh, series.py --dry and brief.py with an inner/hidden.py that ends with 3; (c) read
 - **2026-12-28 12:23 · Berk** — bughunt: change: bench/harness/series.py:44-48 - class: a job that can never start makes the queue wait for ever without a word; example: harness/agent-limit 1 (README: "the number of agents that may run at once") and any board with AGENTS=2: no line, no end; the same with less than 20 GB free disk or 2.5 GB memory (line 45). Confirmed: ran series.py with limit 1 and "B4 TINY z1": no output in 40 s; disk and memory: read
+- **2026-12-28 12:23 · Berk** — bughunt: change: bench/harness/series.py:16 - class: queue lines are not checked against what is on the disk. (a) ready() looks for results/<run>/summary.json, but a judge needs runs/<run>/final: queues/sd2-exploration.txt, whose first line says "Run it with", has A0 SD2 1 and 2 as done in a clone, so it pays for the boards and then all judges of the groups fail. (b) an arm that does not exist ends the queue with a traceback from weight() instead of failing this one job. Confirmed: ran series.py --dry in a fresh copy and judge.py on A0__SD2__1 and 2 (FileNotFoundError runs/.../final), series.py with "B9 TINY a"
