@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-28T00:15:09Z
+updated-at: 2026-12-28T00:15:21Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -28,6 +28,7 @@ executed-by: opus-5-6 medium
 outcome-what: "A mailbox is created by its person: 'jaira init' asks at a terminal, the Chat tab (i, then C) explains it and o creates it, 'jaira mailbox on|off' does both. A fetch, 'jaira inbox' and 'jaira msg' no longer put a message key on the people list by themselves; only another computer of somebody with a mailbox still joins. The chat lists people with a mailbox and people there are messages with. 'jaira msg' to somebody without one, or with it off, says so and sends nothing."
 outcome-why: "The chat listed everybody who was active in 30 days, also people who never used jaira, and the key was published without asking. Alone on a project nobody needs a chat."
 outcome-resolves: "All items but the one a person sees. Class: every path that wrote the key unasked (board start, inbox, msg, worker commands) goes through Box.PublishKey, which asks for a mailbox first. Checked: concurrency (the off switch is read again on the newest list inside the leased write), error paths (offline and unshared boards keep the yes, a refusal drops it and is told), input (joined lines, token twice, two people in one clone), permissions (a key a stranger puts on a line can make that person's computer add its public key too; it is told)."
+review-summary: none
 ---
 
 # Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an
