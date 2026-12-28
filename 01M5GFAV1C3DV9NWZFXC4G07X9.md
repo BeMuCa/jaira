@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T03:36:33Z
+updated-at: 2026-12-28T03:36:37Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -38,8 +38,8 @@ review-gaps: |-
   note: limit: a refusal longer than the window is cut with an ellipsis; one row stays for the focused field and the key hints stay whole
   note: elsewhere: core/lane/boards.go:119 and core/lane/lane.go (ProjectLanesActive, readLaneDir) pass the repository path to filepath.Glob, so a path with [ finds no lanes; there before this ticket, the new globs in boardshare.go follow the same pattern
 test-verdict: "pass: at 5d2279a41 gofmt, vet, build (also GOOS=windows) clean; core/lane and internal/wintrap ok; internal/tui Board tests ok at c52ba8a13. Built binary at earlier commits of this round in scratch repos: create --lanes, --type from the catalogue, publish/shared/adopt, refusals, parallel creates (one 0, one 3); B form driven in tmux at 80x24. Full race suite runs before the push."
-review-verdict: "send-back: DoD 9 - at 40x10 and smaller the create form loses its key hints, at 30x8 the refusal too, though the item says any window size; the other eight items hold in code, tests and by hand"
-review-round: 5
+review-verdict: "send-back: DoD 8 - boards create --lanes silently takes the built-in lane where today's own lane file does not load, instead of refusing it by name"
+review-round: 8
 review-check: "1. mkdir -p /tmp/rv4g/home && cd ~/git/.worktrees/jAIra-4g07x9 && go build -o /tmp/rv4g/jaira ./cmd/jaira && export JAIRA_HOME=/tmp/rv4g/home J=/tmp/rv4g/jaira && git init -q /tmp/rv4g/a && git init -q /tmp/rv4g/b && cd /tmp/rv4g/b && $J init && cd /tmp/rv4g/a && $J init  -> two boards are set up; your own ~/.jaira is not touched  2. $J boards create video --lanes backlog,todo,in-progress,review,done --description \"Video work\" && $J boards types  -> \"Saved to your catalogue in /tmp/rv4g/home/boards/video\", and the list has a row \"video  catalogue  Video work\"  3. cd /tmp/rv4g/b && $J boards create clips --type video --description \"Clips\" && $J boards  -> clips is built in the other repository with the five lanes and is listed  4. cd /tmp/rv4g/a && $J boards publish video; $J boards publish video; $J boards shared  -> the first publish prints a path, the second is refused with \"use --force\", shared lists video with its lanes  5. JAIRA_HOME=/tmp/rv4g/home2 $J boards adopt .jaira/shared/*/boards/video  -> \"adopted /tmp/rv4g/home2/boards/video\"  6. $J, then enter on a project, S, enter on Lanes, B; type quick, tab, a description, tab, space on Critique, enter in a 40x10 window as well as a large one  -> Critique stands right after Implementing in the list; enter creates the board (q out, $J boards in that project lists quick); doing it again with the same name shows \"board already exists\" and the key hints stay visible"
 round: 8
 back-from: review
@@ -48,14 +48,14 @@ back-count: 1
 executed-by: opus-5-6
 hunt-verdict: "pass: bughunt done at c52ba8a13, 1 change edge (a cut double-width name can hide the cursor), 0 blockers; the only change since is a Windows branch around one chmod"
 review-verdict-gaps: |-
-  blocker: DoD 9 - at a small window the create form does not keep refusal and key hints on screen, though the item says "at any window size": 5 header rows are always drawn (internal/tui/newboard.go:169-201) and the overflow falls off the bottom. ran in tmux: 40x10 with a "board already exists" refusal shows no key hints; 30x8 with a bad name cuts the refusal itself too. 40x12 and larger is fine. Fix: give up header rows, then checklist rows, before the footer; add a size like 40x10 with a long refusal to TestBoardFormFitsItsWindow (smallest today 60x14, short refusal)
-  note: edge: fix-now: placeInto (core/lane/boardtypes.go:402) rewrites leftover files with mode 0644, so a 0755 script in the lanes directory loses its executable bit; pass the mode of the original file. ran: run.sh was -rw-r--r-- after boards create
-  note: edge: a lane file that is not named in order is dropped without a word by boards adopt and create --type (dirLanes, core/lane/boardtypes.go:191), while a board in a repository shows such a lane; ran: a shared board with an extra review.md was adopted without it, exit 0. Only a folder edited by hand gets there; refuse it or append it, a design choice
-  note: edge: .jaira/boards/<name>/lanes that is a symlink to a directory without lane files is replaced by a real directory without a word (placeInto, found by the bug hunt, by reading); what it pointed to stays
-  note: limit: --lanes and the form accept a board without a terminal lane (boards create x --lanes todo works), as "jaira lanes remove done" also does
-  note: limit: the B form is replaced by the Boards settings page of 1Z6MRY; there is no reordering of lanes in it
-  note: elsewhere: at 80x24 the lane settings screen cuts off its last rows, so the message after a created board (saved, or not saved to the catalogue) and the "B new board" hint are not visible (internal/tui/lanes.go render, there before this change; 1Z6MRY replaces the form)
-  note: elsewhere: a repository path with [ ] is read as a glob pattern (core/lane/boards.go:119, lane.go:844, there before; same pattern in boardshare.go:69 and :136); ran: in a folder r[1] beside r1, "boards publish default" published the lanes of r1. New ticket
+  blocker: DoD 8 - a lane file of today's board that does not load is not refused when lanes are picked: CreateBoardWithLanes (core/lane/boardtypes.go, through PickableLanes) never checks it, Installable then offers the built-in lane of the same id, and the board gets that one without a word. Ran: own review.md with 'max-rounds: zero', 'boards create x --lanes backlog,review,done' exits 0, writes the shipped review lane and saves it to the catalogue; 'boards publish default' refuses the same file by name. The B form calls the same function. Fix: refuse a picked id whose file on today's board did not load, naming the file (allLanesLoaded already finds it), with a test
+  note: edge: a shared or catalogue board with an empty order file is accepted (core/lane/boardtypes.go boardType/dirLanes): 'boards adopt' exits 0 and 'boards create y --type <it>' says Board y created, exit 0, although 'jaira boards' does not list y. Fix: refuse a type that names no lane
+  note: edge: PickableLanes (core/lane/boardtypes.go) looks for the terminal lane only among today's lanes, so a catalogue lane without after: is offered behind a terminal lane that is itself only on offer: on a board without done the order is ... done blocked bb. Fix: place against today's lanes plus the ones already inserted, with a test
+  note: edge: the create form loses the typing cursor and the last character when a text of double-width characters is cut at the left (internal/tui/newboard.go:176); the saved text is whole. Fix: cut one more cell where the cut leaves the line too wide
+  note: edge: placeOver (core/lane/boardtypes.go) ignores a failed rename back; the board that was there then lies in the work directory that writeBoardDir removes. Read, not run; needs two failing renames in a row. Fix: keep the work directory and name it in the error
+  note: limit: a leftover lanes directory that is a symlink is replaced by a real directory; left for the person by the ticket's notes
+  note: limit: a refusal longer than the window is cut with an ellipsis; one row stays for the focused field and the key hints stay whole
+  note: elsewhere: core/lane/boards.go:119 and core/lane/lane.go (ProjectLanesActive, readLaneDir) pass the repository path to filepath.Glob, so a path with [ finds no lanes; there before this ticket, the new globs in boardshare.go follow the same pattern
 ---
 
 # Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern
