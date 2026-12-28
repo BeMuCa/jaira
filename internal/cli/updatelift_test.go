@@ -114,7 +114,8 @@ func TestUpdateLiftsWhatOnlyTheFileHolds(t *testing.T) {
 		{"typed into the state of the ref", nil, everything, true, nil},
 		{"written by an older jaira on the state of the ref", nil,
 			func(s string) string { return later(everything(s)) }, true, nil},
-		{"typed into the state of the ref, which is not committed", [][]string{{"note", "", "on the ref"}, {"export", ""}}, everything, true, nil},
+		{"typed into the state of the ref, which is not committed", [][]string{{"note", "", "on the ref"}, {"export", ""}}, everything, false,
+			[]string{"  > +goal: file goal", "on the ref"}},
 		{"with the line endings of Windows", nil,
 			func(s string) string { return strings.ReplaceAll(everything(s), "\n", "\r\n") }, true, nil},
 		{"typed into an old state", [][]string{{"note", "", "on the ref"}}, everything, false,
@@ -232,6 +233,31 @@ func TestUpdateTakesNoFileFromBeforeAMerge(t *testing.T) {
 	edit(t, file, func(s string) string { return s + "typed line\n" })
 	wantAll(t, "update", update(t, clone), "Left "+h+" as it is")
 	wantAll(t, "the ref", refState(t, clone, id), "\ngoal: her goal", "written here", "  > +typed line")
+}
+
+// A change by hand leaves the stamp: two files with one stamp say nothing of each other.
+func TestUpdateKeepsWhatWasTypedIntoOneOfTwoFiles(t *testing.T) {
+	for _, typed := range [][]string{{"main"}, {"tree"}, {"main", "tree"}} {
+		t.Run(strings.Join(typed, "+"), func(t *testing.T) {
+			clone, _, _, file := liftBoard(t)
+			path, id := strange(t, clone, file)
+			gitRun(t, clone, "add", ".jaira/tickets")
+			gitRun(t, clone, "commit", "--quiet", "-m", "the file")
+			tree := filepath.Join(t.TempDir(), "tree")
+			gitRun(t, clone, "worktree", "add", "--quiet", "-b", "tree", tree)
+			files := map[string]string{"main": path, "tree": filepath.Join(tree, ".jaira", "tickets", filepath.Base(path))}
+			var want []string
+			for _, where := range typed {
+				edit(t, files[where], func(s string) string { return s + "typed in " + where + "\n" })
+				want = append(want, "typed in "+where)
+			}
+			update(t, clone)
+			wantAll(t, "the ref", refState(t, clone, id), want...)
+			if !strings.Contains(refState(t, clone, id), "\ntyped in ") {
+				t.Errorf("neither is in the ticket itself:\n%s", refState(t, clone, id))
+			}
+		})
+	}
 }
 
 // The newest file makes the ref, whichever checkout it lies in.

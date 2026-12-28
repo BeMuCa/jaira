@@ -157,12 +157,6 @@ func (r *Repo) IsDeletion(sha string) bool {
 	return err == nil && strings.TrimSpace(out) == "0"
 }
 
-// IsMerge reports whether a state was made of more than one.
-func (r *Repo) IsMerge(sha string) (bool, error) {
-	parents, err := r.value("rev-list", "--parents", "-1", sha)
-	return len(strings.Fields(parents)) > 2, err
-}
-
 // ErrMoved means a ref under LocalRoot is no longer where the caller read it.
 var ErrMoved = errors.New("gitref: another process wrote the ticket here in between")
 

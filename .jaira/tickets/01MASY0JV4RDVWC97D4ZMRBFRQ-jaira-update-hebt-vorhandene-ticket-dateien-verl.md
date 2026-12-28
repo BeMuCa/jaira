@@ -26,7 +26,7 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:30Z
-updated-at: 2026-12-28T15:33:34Z
+updated-at: 2026-12-28T15:59:51Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
@@ -37,13 +37,13 @@ outcome-what: "jaira update compares every ticket file of every worktree with it
 outcome-why: "since CFN1YW the file is a copy of the ref, and the next export would write over what only the file holds; merging fields guessed, so whole states are compared"
 outcome-resolves: "each case has a test in internal/cli/updatelift_test.go; a copy is kept and named; filed or deleted tickets stay off the board; the second update writes nothing; jaira restore no longer waits for its own lock"
 review-summary: none
-review-gaps: "after the rebuild: reuses gitrepo.TextDiff, Box.Keep, recordRef, HideHomeIn; core/merge/body.go and every per-value rule removed; nothing dead"
-hunt-verdict: "fail: 2 at 7d1591c61: the stamp of a state jaira merged itself taken as proof; a ticket without a ref gets the first file, not the newest"
-test-verdict: "pass: tests and gates green at 7d1591c61"
-round: 5
+review-gaps: "fix of two hunt findings, read with both lists: nothing to remove; IsMerge stands beside IsDeletion in core/gitref/local.go"
+hunt-verdict: "fail: 1 blocker at 8d2706252: equal stamps of two files taken as proof of an ancestor"
+test-verdict: "pass: tests and gates green at 8d2706252"
+round: 6
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 3
 question: ""
 ---
 
@@ -52,18 +52,18 @@ question: ""
 ## Definition of Done
 
 - [x] Eine Datei, die neuer oder anders ist als ihr Ref, geht nicht verloren: steht der Ref noch auf dem gemeinsamen Vorfahren, wird sie ganz uebernommen; sonst bleibt der Ref und eine Notiz am Ticket zeigt den ganzen Unterschied als Diff mit dem Pfad der Kopie; ein Test je Fall (decision teamlead 2026-12-28)
-  proof: core/refsync/lift.go takes, noted; internal/cli/updatelift_test.go:99 TestUpdateLiftsWhatOnlyTheFileHolds (taken over, noted), :202 TestUpdateTakesNoFileWhoseStampTwoStatesHave, :219 TestUpdateTakesNoFileFromBeforeAMerge, :257 TestUpdateNotesFilesFromBeforeTheRef, :238 TestUpdatePutsTheNewestFileOnTheRef, :311 TestUpdateLeavesACopyOfTheRefAlone (known state), :338 TestUpdateGivesATicketWithoutARefOne, :466 TestUpdateSendsWhatWaitsFirst
+  proof: core/refsync/lift.go takes, noted; internal/cli/updatelift_test.go:99 TestUpdateLiftsWhatOnlyTheFileHolds (taken over, noted), :203 TestUpdateTakesNoFileWhoseStampTwoStatesHave, :220 TestUpdateTakesNoFileFromBeforeAMerge, :239 TestUpdateKeepsWhatWasTypedIntoOneOfTwoFiles, :283 TestUpdateNotesFilesFromBeforeTheRef, :264 TestUpdatePutsTheNewestFileOnTheRef, :337 TestUpdateLeavesACopyOfTheRefAlone (known state), :364 TestUpdateGivesATicketWithoutARefOne, :492 TestUpdateSendsWhatWaitsFirst
 - [x] Vor jeder Zusammenfuehrung bleibt eine Kopie der Datei, und update nennt ihren Pfad
   proof: core/refsync/lift.go once: Box.Keep before recordRef; internal/cli/updatelift_test.go:99 compares the copy with the file and finds its path in the output
 - [x] Ein gelandetes oder abgelegtes Ticket kommt durch update nicht zurueck aufs Board; Test
-  proof: internal/cli/updatelift_test.go:358 TestUpdateBringsNoTicketBack, :450 TestUpdateKeepsAFiledTicketInItsLane
+  proof: internal/cli/updatelift_test.go:384 TestUpdateBringsNoTicketBack, :476 TestUpdateKeepsAFiledTicketInItsLane
 - [x] Zweimal update hintereinander aendert beim zweiten Mal nichts; --dry-run zeigt, was passieren wuerde, und schreibt nichts; Test
   proof: internal/cli/updatelift_test.go:99: for-each-ref equal after --dry-run and after the second update, no further copy
 - [x] Kommt im selben Release wie CFN1YW
   proof: the branch stands on feat/cfn1yw (c74c29a69 is an ancestor); both notes lie unreleased in core/release/notes/
 - [ ] go test fuer die beruehrten Pakete gruen, mit -race; Release-Notiz unter core/release/notes/<ID>.md
 - [x] update sieht die Dateien aller Worktrees des Klons, auch auf einem Board im Unterordner; Test
-  proof: internal/cli/updatelift_test.go:500 TestUpdateLiftsTheFilesOfEveryWorktree, for a board at the top and in sub
+  proof: internal/cli/updatelift_test.go:526 TestUpdateLiftsTheFilesOfEveryWorktree, for a board at the top and in sub
 - [x] Nach dem Einmischen von 3VFAH9: jaira restore eines abgelehnten Tickets wartet nicht auf die eigene Sperre (unrejectRef nimmt keine eigene); Test
   proof: core/ticket/store.go unrejectRef; internal/cli/export_test.go:523 TestARestoredRejectionIsOffTheRef, red with the old lock put back
 
@@ -163,3 +163,17 @@ waiting: internal/cli TestUpdate* (own background runs) since 14:29
 - **2026-12-28 15:16 · alex** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 15:17 · alex** — a state jaira made of two no longer proves where a file came from (IsMerge); files go newest first, so a ticket without a ref gets its newest file.
 waiting: internal/cli TestUpdate* in two halves (own background run) since 15:17
+- **2026-12-28 15:33 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:34 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:34 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:34 · alex** — waiting: bug hunter over the fix since 7d1591c61 (own background agent) since 15:34
+- **2026-12-28 15:49 · alex** — bughunt: change: blocker: core/refsync/lift.go:204 (with takes, lift.go:280-296) - class: a ticket without a ref whose files in two checkouts carry the same updated-at/updated-by, which every edit by hand leaves as it was. LiftCreated records the first file with its old stamp, so for the second file the ref has exactly one state with that stamp and takes() says it was made from it: the second file replaces the first whole, with no note, and which one wins is the order of the checkouts. Example: 'typed in main' added by hand to the file in the main checkout, the other worktree has the committed original: update prints 'Put ... on a ref', then 'Took over the file' for the original; the ref's newest state lacks 'typed in main', and 'jaira export' then writes over the file in main too. Both edited: only the second edit is on the ref. The kept copy is of the winner, the loser is only in the ref's git history. The dry run says 'Would leave ... and note' for the same file. ran: a scratch test in internal/cli on a copy of 8d2706252 (cases main edited, both edited)
+- **2026-12-28 15:49 · alex** — bughunt: change: core/refsync/lift.go:283 - class: IsMerge(tip) counts parents, and a state Lift itself wrote has two as well (recordRef(id, now, was) at lift.go:261 puts the file Beside it), though it has a stamp of its own. A file made from such a state, not committed, is noted and never taken over until something else writes the ticket. Example: update takes over a file, 'jaira export', a line typed by hand into the file, update: 'Left ... as it is, a note on it shows how its file differs' instead of 'Took over'; no loss, the line is in the note. ran: a scratch test on a copy of 8d2706252
+- **2026-12-28 15:49 · alex** — bughunt: change: core/refsync/lift.go:197 - class: the dry run answers 'noted' for every further file of a ticket it would have put on a ref, without comparing it with the file that would be there. Example: two checkouts hold files that differ only in updated-at: the dry run says 'Would leave ... and note on it how its file differs', the real run says and writes nothing about it (stampless at lift.go:230). ran: a scratch test on a copy of 8d2706252 (case stamps only)
+- **2026-12-28 15:49 · alex** — bughunt: change: CLAUDE.md:137 and AGENTS.md:110 (not committed) - class: the jaira block generated by another jaira than this branch's. Example: the working tree puts the block back to 'git add the changed file under .jaira/tickets/' (version 0.8.1), while HEAD and core/board/announce.go say that a hook writes that file and nobody stages it; 'git add -A' or 'commit -a' would ship the old instruction. Unclear who wrote it, so marked change. read: git diff HEAD -- CLAUDE.md AGENTS.md
+- **2026-12-28 15:49 · alex** — hunt report: 4 findings, all change, 1 blocker, as notes on MRBFRQ | read whole: none, follow-up hunt; read as a diff since 7d1591c61 with the code around it: core/refsync/lift.go, core/gitref/local.go, internal/cli/updatelift_test.go, AGENTS.md, CLAUDE.md; the other files did not change | not checked: the full test suite was not run, only scratch tests; two updates running at the same time were only read, not run
+- **2026-12-28 15:49 · alex** — bughunt: done at 8d2706252 - 4 findings (4 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/gitref/gitref.go core/gitref/local.go core/merge/body.go core/merge/body_test.go core/refsync/lift.go core/refsync/lift_test.go core/refsync/local.go core/refsync/refsync.go core/release/notes/MRBFRQ.md docs/COMMANDS.md internal/cli/update.go internal/cli/updatelift.go internal/cli/updatelift_test.go
+- **2026-12-28 15:50 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:51 · alex** — stamps prove nothing any more: takes() is only 'the ref is the state committed beside the file'. The ancestor of a file typed into an exported, uncommitted copy is not sure, so that goes into the note. IsMerge and the search for the same stamp are gone.
+The hunter's third finding (dry run against equal files) is fixed too; the fourth, AGENTS.md/CLAUDE.md, is known and never committed.
+waiting: internal/cli TestUpdate* in two halves (own background run) since 15:51

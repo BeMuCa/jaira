@@ -60,7 +60,7 @@ func (y *Syncer) Lift(trees []string, dry bool) ([]Lifted, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := lifting{Syncer: y, dry: dry, filed: map[string]string{}, off: map[string]bool{}, made: map[string]bool{}}
+	l := lifting{Syncer: y, dry: dry, filed: map[string]string{}, off: map[string]bool{}, made: map[string]string{}}
 	hashes := map[string]string{}
 	for id, s := range states {
 		hashes[id] = s.Newest()
@@ -155,7 +155,7 @@ type lifting struct {
 	// off are the handles the journal saw leave the board, read once.
 	off     map[string]bool
 	offRead bool
-	made    map[string]bool // the tickets a dry run would have put on a ref by now
+	made    map[string]string // what a dry run would have put on a ref by now
 	// branchesAsked says that the remote's branches were asked for, and what came of it.
 	branchesAsked bool
 	branchErr     error
@@ -194,11 +194,14 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 		if err != nil || why != "" {
 			return &Lifted{Action: LiftOff, Why: why}, err
 		}
-		if l.made[id] {
+		if have, ok := l.made[id]; ok {
+			if have == stampless(content) {
+				return nil, nil
+			}
 			return &Lifted{Action: LiftNoted}, nil
 		}
 		if l.dry {
-			l.made[id] = true
+			l.made[id] = stampless(content)
 		} else {
 			l.judged.Store(id, judgement{refs.Confirmed, refs})
 			err = l.recordRef(id, content)
@@ -230,7 +233,7 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 	if stampless(content) == stampless(ref) {
 		return nil, nil
 	}
-	takes, err := l.takes(o, id, path, tip, ref, content)
+	takes, err := l.takes(o, id, path, ref, content)
 	if err != nil {
 		return nil, err
 	}
@@ -261,11 +264,11 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 	return out, l.recordRef(id, now, was)
 }
 
-// takes reports whether file was surely made from the state its ref is in, ref at tip.
-// Either git says so: that state is the one committed where the file lies, and the
-// file was written later. Or the file has its stamp, as after a change by hand, and no
-// other state of the ref has it too. A state made of two has the stamp of one of them.
-func (l *lifting) takes(o *Syncer, id, path, tip string, ref, file []byte) (bool, error) {
+// takes reports whether file was surely made from the state its ref is in: that state is
+// the one committed where the file lies, and the file was not written before it. The
+// stamps prove nothing: a change by hand leaves them, and so do two of them, and a state
+// made of two has the stamp of one.
+func (l *lifting) takes(o *Syncer, id, path string, ref, file []byte) (bool, error) {
 	r, f := ticketOf(id, ref), ticketOf(id, file)
 	if l.filed[id] != "" && r.Status != f.Status {
 		return false, nil // it is off the board, and no file left behind puts it back
@@ -274,26 +277,8 @@ func (l *lifting) takes(o *Syncer, id, path, tip string, ref, file []byte) (bool
 	if err != nil {
 		return false, err
 	}
-	if head := (&gitref.Repo{Dir: o.Store.Root}).AtHead(filepath.ToSlash(rel)); sameText(ref, head) && !f.UpdatedAt.Before(r.UpdatedAt) {
-		return true, nil
-	}
-	if !f.UpdatedAt.Equal(r.UpdatedAt) || f.UpdatedBy != r.UpdatedBy {
-		return false, nil
-	}
-	if merged, err := l.Repo.IsMerge(tip); err != nil || merged {
-		return false, err
-	}
-	chains, err := l.Repo.Chains(map[string]string{id: tip}, nil)
-	if err != nil {
-		return false, err
-	}
-	same := 0
-	for _, state := range chains[id] {
-		if t := ticketOf(id, state); t == nil || t.UpdatedAt.Equal(f.UpdatedAt) {
-			same++
-		}
-	}
-	return same == 1, nil
+	head := (&gitref.Repo{Dir: o.Store.Root}).AtHead(filepath.ToSlash(rel))
+	return sameText(ref, head) && !f.UpdatedAt.Before(r.UpdatedAt), nil
 }
 
 const notedHead = "jaira update found a ticket file in the checkout "
