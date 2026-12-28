@@ -10,7 +10,7 @@ import (
 )
 
 // The tickets folder is followed when it is missing at first, and when a checkout
-// removes it and makes it again.
+// removes it and makes it again, or it is moved away and replaced.
 func TestWatchFollowsAFolderThatComesAndGoes(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("JAIRA_HOME", filepath.Join(root, "home"))
@@ -37,7 +37,7 @@ func TestWatchFollowsAFolderThatComesAndGoes(t *testing.T) {
 			}
 		}
 	}
-	for _, when := range []string{"missing at first", "made again"} {
+	for i, when := range []string{"missing at first", "made again", "replaced"} {
 		if err := os.MkdirAll(s.TicketsDir(), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -53,7 +53,15 @@ func TestWatchFollowsAFolderThatComesAndGoes(t *testing.T) {
 		case <-time.After(10 * time.Second):
 			t.Fatalf("%s: a write in it was not told", when)
 		}
-		if err := os.RemoveAll(filepath.Dir(s.TicketsDir())); err != nil {
+		board := filepath.Dir(s.TicketsDir())
+		if i == 1 {
+			// At once, so that no look sees it missing.
+			if err := os.Rename(board, board+".old"); err != nil {
+				t.Skipf("a watched folder cannot be moved here: %v", err)
+			}
+			continue
+		}
+		if err := os.RemoveAll(board); err != nil {
 			t.Fatal(err)
 		}
 		quiet()

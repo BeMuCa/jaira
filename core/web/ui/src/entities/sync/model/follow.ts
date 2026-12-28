@@ -8,9 +8,6 @@ export const RETRY_MS = 3_000;
 // Everything is read again this often without a change: the net under the
 // events, for a file system that tells of no change.
 export const REREAD_MS = 60_000;
-// A read that takes longer holds up the next one no more: the answer may never
-// come, after a sleep or on another network.
-export const HELD_MS = 10_000;
 
 export interface Heard {
   sync: (state: SyncState) => void;
@@ -109,9 +106,8 @@ export function follow(url: string, heard: Heard, world: World = browser): () =>
 
 // Runs read one at a time: asked for meanwhile, it runs once more afterwards.
 // Reads that overtook each other would all be thrown away while an agent writes.
-// One that takes longer than HELD_MS is overtaken all the same, so read has to
-// drop an answer that comes after a newer one.
-export function oneAtATime(read: () => Promise<void>, after = browser.after): () => Promise<void> {
+// read has to end: every request it makes needs a time limit (READ_MS in http.ts).
+export function oneAtATime(read: () => Promise<void>): () => Promise<void> {
   let isReading = false;
   let isAsked = false;
   return async () => {
@@ -121,10 +117,7 @@ export function oneAtATime(read: () => Promise<void>, after = browser.after): ()
     try {
       while (isAsked) {
         isAsked = false;
-        await new Promise<void>((done) => {
-          const stop = after(HELD_MS, done);
-          void read().catch(() => {}).then(() => { stop(); done(); });
-        });
+        await read();
       }
     } finally {
       isReading = false;

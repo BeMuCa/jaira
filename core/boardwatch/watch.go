@@ -6,6 +6,7 @@
 package boardwatch
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"time"
@@ -20,8 +21,9 @@ import (
 // and is one logical change.
 const settle = 200 * time.Millisecond
 
-// rearmEvery is how often a folder that is not watched is tried again: it was
-// missing, or a checkout removed it and made it anew.
+// rearmEvery is how often a look finds that there is another folder than the one
+// watched: it was missing, was removed and made anew, or a folder above it was
+// moved away.
 const rearmEvery = 2 * time.Second
 
 // Watch sends the names of the files that changed, a burst as one list, until
@@ -50,6 +52,10 @@ func collect(w *fsnotify.Watcher, dirs []string, refs *refWatcher, ch chan<- []s
 	pending := map[string]struct{}{}
 	debounce := time.NewTimer(time.Hour)
 	defer debounce.Stop()
+	folders := map[string]os.FileInfo{}
+	for _, d := range dirs {
+		folders[d] = folder(d)
+	}
 	rearm := time.NewTicker(rearmEvery)
 	defer rearm.Stop()
 	for {
@@ -68,9 +74,18 @@ func collect(w *fsnotify.Watcher, dirs []string, refs *refWatcher, ch chan<- []s
 		case <-rearm.C:
 			watched := w.WatchList()
 			for _, d := range dirs {
-				if slices.Contains(watched, d) || w.Add(d) != nil {
+				now := folder(d)
+				isWatched := slices.Contains(watched, d)
+				if isWatched && os.SameFile(folders[d], now) {
 					continue
 				}
+				if isWatched {
+					_ = w.Remove(d) // it is on the old one
+				}
+				if w.Add(d) != nil {
+					continue
+				}
+				folders[d] = now
 				// What happened in it until now had no event.
 				if len(pending) == 0 {
 					debounce.Reset(settle)
@@ -104,4 +119,15 @@ func collect(w *fsnotify.Watcher, dirs []string, refs *refWatcher, ch chan<- []s
 			pending[""] = struct{}{}
 		}
 	}
+}
+
+// folder is what lies at dir now, nil for nothing.
+func folder(dir string) os.FileInfo {
+	fi, err := os.Stat(dir)
+	if err != nil {
+		return nil
+	}
+	// Windows looks up which file it is only when asked, by its path.
+	os.SameFile(fi, fi)
+	return fi
 }

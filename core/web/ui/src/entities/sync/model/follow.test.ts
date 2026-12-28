@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { follow, HELD_MS, oneAtATime, REREAD_MS, RETRY_MS, SILENCE_MS, type Stream, type World } from './follow.ts';
+import { follow, oneAtATime, REREAD_MS, RETRY_MS, SILENCE_MS, type Stream, type World } from './follow.ts';
 
 // A browser by hand: what was opened, one clock, and whether the page is on screen.
 function world() {
@@ -145,21 +145,4 @@ test('reads run one at a time, and once more for all that was asked meanwhile', 
   finish();
   await all;
   assert.equal(runs, 2);
-});
-
-test('a read that never answers, or fails, does not hold up the next one', async () => {
-  const b = world();
-  let runs = 0;
-  const read = oneAtATime(() => (++runs === 1 ? new Promise(() => {}) : Promise.reject(new Error('no'))), b.w.after);
-  void read();
-  void read();
-  b.pass(HELD_MS - 1);
-  await new Promise((r) => setTimeout(r));
-  assert.equal(runs, 1);
-  b.pass(1);
-  await new Promise((r) => setTimeout(r));
-  assert.equal(runs, 2);
-  await read();
-  assert.equal(runs, 3);
-  assert.equal(b.pending(), 0);
 });

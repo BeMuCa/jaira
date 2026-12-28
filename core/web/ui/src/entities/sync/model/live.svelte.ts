@@ -21,7 +21,7 @@ export const goLive = () =>
   });
 
 // Reads again on every change from here on, and once a minute; the first read is
-// the caller's. read has to drop an answer that a newer one overtook.
+// the caller's.
 export function onChange(read: () => Promise<void>) {
   const again = oneAtATime(read);
   let seen = live.changes;
