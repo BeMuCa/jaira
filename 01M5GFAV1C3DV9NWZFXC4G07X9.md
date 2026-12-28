@@ -20,13 +20,13 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:38:51Z
+updated-at: 2026-12-28T02:40:25Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
-outcome-what: "Fix of the 3 findings at e6b5b21e7: a create removes nothing before the new files are complete and keeps foreign files (placeInto); colliding forced replaces retry, the last one stands (placeOver); only a bad lane choice is a usage error (ErrLanePick)."
-outcome-why: "The first fix cleared leftovers of a deleted board before it knew it could write."
-outcome-resolves: "DoD 1-9, proofs on the items; the rest as in the notes of the earlier rounds."
+outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, and B in the lane settings opens a create form. After the merge of origin/master: copies carry a board's new-tickets file, every board directory is written beside its place and swapped in whole (also into a leftover directory, whose foreign files come along), creates run under the store lock, a board with an unloadable lane is not copied, picked lanes stand where 'lanes add' puts them, the form fits its window."
+outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. Three hunts after the merge found ways to lose a board or half of one."
+outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency (parallel creates, saves, publishes under -race), error paths (failed write, failed replace, refused create), unusual input (empty --lanes, leftovers), permissions (lane ids validated by Parse)."
 review-summary: "none"
 review-gaps: "none"
 test-verdict: "pass: affected tests green"
