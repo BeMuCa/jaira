@@ -1,7 +1,7 @@
 ---
 id: 01MAY4HAYJV7GVXY366WM0JSPY
 title: "Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 goal: "Ein Kollege klont das Repo, liest bench/README.md und faehrt damit einen eigenen Arm (ein Board) gegen die Baseline, ohne jemanden zu fragen."
@@ -66,3 +66,4 @@ review-gaps: "README names queues/ now, nothing pointed to it; removed before th
 - **2026-12-28 11:51 · Berk** — Found by the fresh clone and closed: harness/lanes.py was not executable; proxy.golang.org still resolved over IPv6 inside the sandbox; the sandbox left an empty folder per start in /dev/shm; hidden.sh hid a missing Go toolchain in its log; BASE and CACHE from a user's shell would have silently changed the start project (option removed). The judge path was run with a stand-in for claude, not with a model. The real TINY run is not in the results, its name try1 is the README's example and a job with a result is skipped.
 - **2026-12-28 11:52 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:52 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:52 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
