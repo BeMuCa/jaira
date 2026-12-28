@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:49:37Z
+updated-at: 2026-12-28T04:56:40Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -197,3 +197,4 @@ given-back: 0 before round 14
 - **2026-12-28 04:29 · Berk** — review: done at 673a2fcff
 - **2026-12-28 04:48 · Berk** — The coordinator ruled the symlink point a blocker. All copies now go through one check in core/lane/links.go: adopt, publish, save to catalogue, create --type, create --lanes, and for single lanes adopt, publish, export, add, refresh from the catalogue and a board's first set-up. The catalogue directories themselves may still be links, their owner made them; a single lane file linked from dotfiles is refused when it is copied. README lists the new commands. Merged origin/master a4585cead, no conflicts.
 - **2026-12-28 04:49 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 04:56 · Berk** — bughunt: change: blocker: core/lane/boardtypes.go:416 (placeInto, reached from :334 os.Stat(dir)) - class: a copy reads a directory through a symbolic link that noLinks never sees, because placeInto carries the leftover files of an existing board directory along without checking the directory itself; example: a colleague commits .jaira/boards/video/lanes as a link to a private directory that holds only regular files and no *.md; 'jaira boards create video --lanes backlog,in-progress,done --description d' exits 0, replaces the link by a real directory and puts every private file into .jaira/boards/video/lanes, where git add takes it; 'jaira boards' does not list the name beforehand and no output mentions the files. The same createBoardDir serves --type and the B form (read, not run); ran: that command in a throwaway repo (id_key with its content in the repo, staged by git add -f .jaira/boards)
