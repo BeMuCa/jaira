@@ -466,7 +466,8 @@ func (m *Model) openMention() {
 	if m.chatMsgIdx < 0 || m.chatMsgIdx >= len(m.chatLines) {
 		return
 	}
-	refs := onePerPerson(m.chatRefsOf(m.chatLines[m.chatMsgIdx].Text))
+	text := m.chatLines[m.chatMsgIdx].Text
+	refs := onePerPerson(append(inbox.Refs(text, m.allTickets, m.milestones), m.peopleIn(text)...))
 	switch len(refs) {
 	case 0:
 		m.chatStatus = "this message points at no ticket or milestone and at nobody to write to"
@@ -963,7 +964,7 @@ func (m *Model) renderChat(rows int) string {
 		}
 		text := inbox.Clean(l.Text)
 		lines := strings.Split(wrap(text, max(10, convW-lipgloss.Width(prefix)), lipgloss.Width(prefix)), "\n")
-		markPeople(lines, text, m.chatRefsOf(l.Text))
+		markPeople(lines, text, m.peopleIn(l.Text))
 		lines[0] = prefix + lines[0]
 		msgs = append(msgs, lines)
 	}

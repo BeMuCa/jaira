@@ -20,13 +20,12 @@ const suggestRows = 6
 // it, and how the list shows it.
 type suggestion struct{ insert, label string }
 
-// chatRefsOf are the tickets, milestones and people a message points at with @.
-func (m *Model) chatRefsOf(text string) []inbox.Ref {
+// peopleIn are the people a message points at with @.
+func (m *Model) peopleIn(text string) []inbox.Ref {
 	if !strings.Contains(text, "@") {
 		return nil
 	}
-	circle := inbox.Circle{Names: m.chatNames, Slugs: m.chatPerson}
-	return append(inbox.Refs(text, m.allTickets, m.milestones), circle.PersonRefs(boardPeople.Load(), text, m.isMe)...)
+	return inbox.Circle{Names: m.chatNames, Slugs: m.chatPerson}.PersonRefs(boardPeople.Load(), text, m.isMe)
 }
 
 // onePerPerson drops the refs to a person an earlier one already leads to.
@@ -52,16 +51,14 @@ func (m *Model) openChatPartner(slug string) {
 }
 
 // markPeople colours in lines, which is clean wrapped, every @ and name of the
-// people in refs. Wrapping moves only spaces, so the n-th letter stays the n-th.
+// refs to people. Wrapping moves only spaces, so the n-th letter stays the n-th.
 func markPeople(lines []string, clean string, refs []inbox.Ref) {
-	var names []string
-	for _, r := range refs {
-		if r.Person != "" {
-			names = append(names, r.Name)
-		}
-	}
-	if len(names) == 0 {
+	if len(refs) == 0 {
 		return
+	}
+	names := make([]string, len(refs))
+	for i, r := range refs {
+		names[i] = r.Name
 	}
 	var marked []bool
 	spans, at := inbox.PeopleSpans(clean, names), 0

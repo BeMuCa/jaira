@@ -1,7 +1,7 @@
 ---
 id: 01MAWY4WK88Y5STWGG9KT81WNT
 title: "@Name in einer Ticket-Notiz oder Nachricht benachrichtigt die Person"
-status: critique
+status: testing
 ready: true
 creator: alex
 assignee: alex
@@ -23,7 +23,7 @@ related:
   - 01MAWXY73RWAJD8WH1M33RYR2E
 commits: []
 created-at: 2026-12-27T23:42:35Z
-updated-at: 2026-12-28T06:47:06Z
+updated-at: 2026-12-28T06:49:24Z
 updated-by: alex
 claimed-by: NVV6MG-3990300
 claimed-at: 2026-12-28T06:18:19Z
@@ -31,6 +31,12 @@ executed-by: opus-5-6 medium
 outcome-what: "@Name in einer Ticket-Notiz gibt der Person beim naechsten Fetch genau einen Eintrag (Kind mentioned, Abschnitt MENTIONS), der das Ticket oeffnet. In einer Nachricht ist @Name farbig und m (im Web ein Klick) oeffnet die Unterhaltung. Beim Tippen schlaegt der Chat im Terminal nach @ Personen, Milestones und Tickets vor."
 outcome-why: "Der Genannte erkennt sich selbst beim Fetch: kein neuer Ref, kein Text an Dritte. Verglichen wird mit dem zuletzt gesehenen Stand des Tickets, darum bleiben alte Notizen still. Geprueft: Nebenlaeufigkeit (Schluessel aus der Notiz, Schreiben unter der Inbox-Sperre), Fehlerpfade (People-Liste oder alter Stand nicht lesbar), ungewoehnliche Eingaben (Leerzeichen, CRLF, offene Code-Bloecke, Adressen, URLs), Rechte (im Web oeffnet nur eine gelistete Person eine Unterhaltung)."
 outcome-resolves: "Wer mit @Name genannt wird, sieht es in Comms, jaira inbox und jaira web und springt zum Ticket."
+review-summary: "none"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
+review-gaps: "Nichts entfernt. Gesucht nach vorhandenem Erkennen von Code-Bloecken und Namen: es gibt keins; inbox.Mentions bleibt fuer Tickets und Milestones, weil es keine Namen mit Leerzeichen kennt. personAt in text.ts wiederholt nameAt aus mention.go wie schon piecesOf die Regel von Mentions: die Seite schneidet den Text selbst. overChatList wird von beiden Listen benutzt."
 ---
 
 # @Name in einer Ticket-Notiz oder Nachricht benachrichtigt die Person
@@ -65,3 +71,8 @@ outcome-resolves: "Wer mit @Name genannt wird, sieht es in Comms, jaira inbox un
 - **2026-12-28 06:18 · alex** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
 - **2026-12-28 06:22 · alex** — Keine offene Frage an eine Person. Selbst entschieden: (1) Erwaehnt wird, wer auf der People-Liste steht (Name oder Alias, auch mit Leerzeichen, laengster Name gewinnt) oder ein eigener Alias des Lesers ist. (2) Erkannt wird beim Fetch auf dem Rechner des Genannten (refsync), nicht beim Schreiben: kein neuer Ref, kein Text an Dritte. (3) Alte Notizen: verglichen wird mit dem Stand, den der Klon zuletzt sah; ohne diesen Stand gilt der Zeitpunkt des ersten Fetch nach dem Update (Seen-Schluessel mentions:since). (4) Quittierte Erwaehnungen werden nie vergessen, sonst meldet ein zurueckgeholtes Ticket sie nach 30 Tagen erneut. (5) @Name in einer Nachricht wird auch in jaira web zum Link; die Vorschlaege beim Tippen nur im Terminal (Teamlead).
 - **2026-12-28 06:47 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 06:47 · alex** — critique: internal/tui/chatmention.go chatRefsOf: das Einfaerben in renderChat sucht bei jedem Tastendruck fuer jede Nachricht mit @ auch alle Tickets und Milestones ab und wirft sie weg; nur die Personen suchen, Tickets und Milestones erst in openMention dazunehmen
+- **2026-12-28 06:47 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 06:48 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 06:49 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 06:49 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
