@@ -20,30 +20,42 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T05:22:24Z
+updated-at: 2026-12-28T05:23:37Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
 outcome-what: "A ticket can hand another what it needs: 'jaira tell <from> --to <id> <text>' (was 'jaira handover' until the merge of origin/master) writes one cleaned note on the receiver; show --for-lane lists handovers, new ones marked; jaira move names those that came in mid-lane; the teamlead skill says how one request becomes two linked tickets with a touch point."
 outcome-why: "A request over two boards was one ticket or two loose ones without an agreed interface. Renamed because 0.7.2 shipped another 'jaira handover', which gives a ticket to a person."
 outcome-resolves: "DoD 1-7, proofs on the items. Checked after the merge: concurrency (Mutate lock, unchanged), error paths and unusual input (tests), permissions (a hand-typed sender is marked unverified)."
-review-summary: "none"
+review-summary: "Delta review from 2451433ee; that review read the whole change. What ships: 'jaira tell <from> --to <id> <text>' writes one cleaned line as a note on the other ticket, also when that ticket is only on its ref. 'jaira show --for-lane' lists these handovers and marks the ones no move had in front of it yet; 'jaira move' names those once. The ticket remembers the handovers by id, so one that arrives late from another clone is still marked new. The teamlead skill says how one request over two boards becomes two linked tickets with a touch point. New in this delta: only the help text of tell, which now explains 'new' the way the code decides it, and the wording of DoD 7."
 round: 11
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: none
-test-verdict: "pass: at 7aaae6689 gofmt and vet clean, handover, tell, two-clone, command and doc tests in internal/cli ok; union, old time value and same-text tests ok since 781ff8ea1; full race suite runs at 7aaae6689"
-hunt-verdict: "pass: bughunt done at 7aaae6689, 0 blockers from this change; one edge (older builds as merge driver park two handovers-seen lists) and one older data loss on master filed as AEZAPJ"
-review-verdict: "send-back: DoD 7 - a receiver only on its ref is written to instead of refused, against the wording of the ticked item. No other blocker: the late-handover fix (DoD 8) holds in a two-clone run with the built binary. Rewording item 7 and its proof is enough if the new behaviour is wanted."
-review-round: 10
-review-verdict-gaps: |-
-  blocker: DoD 7 - the item says a receiver only on its ref is refused with the exact 'jaira pull <id>' line and nothing written; internal/cli/resume.go:315 (Mutate) writes it and exits 0, and TestHandoverReachesATicketThatIsOnlyOnItsRef demands that. Ran: tell to a ref-only ticket prints "Handed over", exit 0, and the handover is listed. The item is ticked with a proof (resume.go:122 pull line) that no longer exists. The new behaviour works and fits master; what is needed is a decision: reword the item and its proof, or bring the refusal back
-  note: edge: core/validate/validate.go:287 - after a tell 'jaira validate' warns that the note names the sender, which is not in blocked-by, and offers a command that would block the receiver on it. Ran. Fix: leave the sender of a handover note out of that check
+review-gaps: |-
+  note: edge: core/validate/validate.go:287 - after a tell 'jaira validate' warns that the note names the sender, which is not in blocked-by, and offers a command that would block the receiver on it. Ran at 2451433ee. Fix: leave the sender of a handover note out of that check
   note: edge: core/move/move.go:227 - when the move is written but recording it on the ref fails, Move returns only the error: the handovers are stored as seen and nobody was told. They stay listed, only the new mark is lost. By reading. Fix: return the new handovers beside the error
-  note: limit: the help of jaira tell (internal/cli/resume.go:280) still says new means written since the ticket entered its lane; the release note has the right wording
+  note: limit: DoD 7 was reworded after the last send-back: it asked that a receiver only on its ref is refused, now it says tell writes there, as other writes do since J1ZPNG. An agent changed the wording, so the person accepts that change with the ticket
   note: limit: a clone up to 0.8.2 as git merge driver parks two different handovers-seen lists as a conflict; 'jaira resolve --take-ours' settles it (from the notes, not run again)
   note: limit: board moves do not store handovers as seen, so the next CLI move names again what the lane input already showed
+  note: limit: known=true says the named ticket exists here, not that its worker wrote the note
+  note: limit: text of only kept invisible characters (zero-width space) is accepted and shows as an empty-looking handover (teamlead decision)
+  note: limit: one ticket lookup per handover on every show --for-lane and CLI move, about 0.5s at 300 tickets and 32 handovers (measured by the hunt)
+  note: elsewhere: AEZAPJ - after a git merge where both sides changed a ticket's text, 'jaira resolve --take-theirs' reports success while the file keeps ours; core/merge/merge.go:214, on master before this branch
+  note: elsewhere: core/refsync/refsync.go:1553 giveBackWhy - the inbox shows the newest note as the reason of a give-back, so any later note, a tell included, replaces it; there before this ticket, new ticket
+test-verdict: "pass: at 7aaae6689 gofmt and vet clean, handover, tell, two-clone, command and doc tests in internal/cli ok; union, old time value and same-text tests ok since 781ff8ea1; full race suite runs at 7aaae6689"
+hunt-verdict: "pass: bughunt done at 7aaae6689, 0 blockers from this change; one edge (older builds as merge driver park two handovers-seen lists) and one older data loss on master filed as AEZAPJ"
+review-verdict: "accept: DoD 1-8 met as worded at 7aaae6689, no blocker. The earlier blocker is closed by rewording DoD 7, and tell to a ref-only ticket does what the item now says (ran again with the built binary). The full race suite was still running and is not part of this verdict."
+review-round: 11
+review-verdict-gaps: |-
+  note: edge: core/validate/validate.go:287 - after a tell 'jaira validate' warns that the note names the sender, which is not in blocked-by, and offers a command that would block the receiver on it. Ran at 2451433ee. Fix: leave the sender of a handover note out of that check
+  note: edge: core/move/move.go:227 - when the move is written but recording it on the ref fails, Move returns only the error: the handovers are stored as seen and nobody was told. They stay listed, only the new mark is lost. By reading. Fix: return the new handovers beside the error
+  note: limit: DoD 7 was reworded after the last send-back: it asked that a receiver only on its ref is refused, now it says tell writes there, as other writes do since J1ZPNG. An agent changed the wording, so the person accepts that change with the ticket
+  note: limit: a clone up to 0.8.2 as git merge driver parks two different handovers-seen lists as a conflict; 'jaira resolve --take-ours' settles it (from the notes, not run again)
+  note: limit: board moves do not store handovers as seen, so the next CLI move names again what the lane input already showed
+  note: limit: known=true says the named ticket exists here, not that its worker wrote the note
+  note: limit: text of only kept invisible characters (zero-width space) is accepted and shows as an empty-looking handover (teamlead decision)
+  note: limit: one ticket lookup per handover on every show --for-lane and CLI move, about 0.5s at 300 tickets and 32 handovers (measured by the hunt)
   note: elsewhere: AEZAPJ - after a git merge where both sides changed a ticket's text, 'jaira resolve --take-theirs' reports success while the file keeps ours; core/merge/merge.go:214, on master before this branch
   note: elsewhere: core/refsync/refsync.go:1553 giveBackWhy - the inbox shows the newest note as the reason of a give-back, so any later note, a tell included, replaces it; there before this ticket, new ticket
 review-check: |-
