@@ -48,7 +48,7 @@ related:
   - 01M8N517284M0V6Z1YY8DEGZ5T
 commits: []
 created-at: 2026-12-28T02:19:51Z
-updated-at: 2026-12-28T02:20:12Z
+updated-at: 2026-12-28T02:20:14Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -102,3 +102,10 @@ Orchestratoren und Agenten-Boards:
 Quer gelesen: fast alle lassen einen frischen Agenten pruefen; vier Fabriken schreiben Checks vor dem Code; drei messen die Fabrik selbst; Release-Planung und Ops hat nur genai-jerry.
 Suchbegriffe, die trugen: spec-driven development, agent harness, compound engineering, software factory. Unergiebig: ai software engineer agent, multi-agent software development.
 Volle Berichte nur auf Berks Rechner: ~/jaira-reports/jaira/2026-12-28/factory-research/factories-A.md bis -D.md. Fruehere Sammlung: Ticket 3347W4.
+- **2026-12-28 02:20 · Berk** — Am 28.12.2026 mit jaira 0.8.1 in einem Wegwerf-Repo nachgestellt, wichtig fuer jedes neue Board:
+- Nach dem Zurueckgeben bleiben review-summary und review-gaps gefuellt; Runde 2 laeuft durch critique, optimize und testing, ohne dass etwas neu geschrieben wird.
+- jaira move <id> --to testing aus in-progress ueberspringt critique und optimize ohne Hinweis (dazu D28H7V).
+- jaira show <id> --for-lane review --json liefert im Haupt-Checkout 0 commits und leeren diff, wenn der Code im Worktree liegt; kein Fehler.
+- jaira claim nimmt in einer Session zwei Tickets an.
+- Ein frisches Board hat critique, optimize und testing nicht; jaira lanes add bringt sie.
+Offene Fragen: bestehende Repos weiterentwickeln oder neue Produkte von null? Wie viele Menschen-Tore je Durchlauf? Soll die Fabrik sich selbst messen?
