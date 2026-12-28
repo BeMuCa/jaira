@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T12:41:44Z
+updated-at: 2026-12-28T12:41:46Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -31,7 +31,7 @@ outcome-why: "The benchmark lay on one computer without a remote, so no colleagu
 outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. The 13 findings of the first hunt are closed. Checked: concurrency (two queues on one cell), error paths (stop, kill, hang, missing programs), unusual input (names with spaces, links, unknown arms), permissions (what the login folder exposes)."
 executed-by: opus-5-6 medium
 review-summary: none
-review-gaps: "README names queues/ now, nothing pointed to it; removed before this lane: commit.sh, lanes-from-shipped.py, hidden/_lib/READY, the BASE and CACHE overrides. Left: the dense style of the harness scripts, ported as they are"
+review-gaps: "Round 2 read the hunt's fixes: brief.py lost its second place to look for hidden.json, an rm the sandbox did not need is gone; nothing else to remove. Left: the check counting stands in collect.py, report.py and brief.py, one line each, because the scripts share no module"
 test-verdict: "fail: a stopped, cut off or hanging run gives a wrong number (see the hunt)"
 hunt-verdict: "fail: bughunt done at bf58a3ec7, 13 change, blockers among them"
 round: 2
