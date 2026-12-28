@@ -83,6 +83,7 @@ func (m *Model) signOffBody(w int) string {
 	if t.Bugfix() {
 		section("short path", t.ShortPath+": "+t.ShortPathWhy)
 		section("not checked", strings.Join(m.lanesShown(t).NotChecked(t), ", "))
+		section("red test", t.RedTest)
 	}
 	// Before the seven questions, not among them: a tag says which subject the
 	// work belongs to, which is context for every answer below rather than one

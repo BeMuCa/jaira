@@ -305,8 +305,8 @@ What stays: `red-test`, the test and how it failed without the change, owed befo
 the review (`needs_red_test`); the review by a fresh agent, which cannot be jumped
 (`short_path_jump`); the definition of done; sign-off.
 
-`jaira show <id> --json` carries `short_path`, `short_path_why` and `not_checked`,
-the list of what nobody checks. The board, `jaira web`, the cockpit and sign-off
+`jaira show <id> --json` and `--for-lane` carry `short_path`, `short_path_why`,
+`red_test` and `not_checked`, the list of what nobody checks. The board, `jaira web`, the cockpit and sign-off
 show the same; a bug hunt left out is no fault there.
 
 `.jaira/bugfix` says what fits, one rule per line, committed with the board:

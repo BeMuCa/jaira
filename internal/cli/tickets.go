@@ -851,6 +851,7 @@ func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, kid
 	if t.Bugfix() {
 		row("short path", t.ShortPath+": "+t.ShortPathWhy)
 		row("unchecked", strings.Join(env.Lanes.NotChecked(t), ", "))
+		row("red test", t.RedTest)
 	}
 	if t.BackFrom != "" {
 		row("back", fmt.Sprintf("from %s (%s), %d in a row", t.BackFrom, dash(t.BackBy), t.BackCount))
@@ -1642,7 +1643,9 @@ func ticketJSONAs(t *ticket.Ticket, lanes *lane.Set, name func(string) string) m
 		// is acceptable, and what nobody checks on it.
 		"short_path":     shortPathJSON(t),
 		"short_path_why": t.ShortPathWhy,
-		"not_checked":    lanes.NotChecked(t),
+		// The test that fails without the change, which the short path owes.
+		"red_test":    t.RedTest,
+		"not_checked": lanes.NotChecked(t),
 		// The last send-back as jaira recorded it: the lane it came from,
 		// "person" or "lane", and how many in a row came from that lane.
 		// Empty and 0 until a ticket is first sent back.

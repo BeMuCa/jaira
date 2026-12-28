@@ -473,6 +473,8 @@ type Ticket struct {
 	StopAfterFixRaw string
 	// ShortPath and ShortPathWhy as written; Bugfix reads them together.
 	ShortPath, ShortPathWhy string
+	// RedTest is the test that fails without the change; see FieldRedTest.
+	RedTest string
 	// BackFrom, BackBy and BackCount describe the last send-back; empty and 0
 	// when none was recorded.
 	BackFrom  string
@@ -926,6 +928,7 @@ func decodeFields(d *Doc, f *Fields, path string) (*Ticket, error) {
 	t.StopAfterFix = stopAfterFix == "true"
 	t.ShortPath = str(FieldShortPath)
 	t.ShortPathWhy = str(FieldShortPathWhy)
+	t.RedTest = str(FieldRedTest)
 	t.BackFrom = str(FieldBackFrom)
 	t.BackBy = str(FieldBackBy)
 	t.BackCount = count(str(FieldBackCount))

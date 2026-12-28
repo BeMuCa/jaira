@@ -914,6 +914,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			// ticket is on, and what nobody checks on it.
 			"short_path":     shortPathJSON(t),
 			"short_path_why": t.ShortPathWhy,
+			"red_test":       t.RedTest,
 			"not_checked":    env.Lanes.NotChecked(t),
 			"missing":        missing,
 			"complete":       len(missing) == 0,
@@ -1010,6 +1011,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	}
 	if t.Bugfix() {
 		fmt.Fprintf(w, "short path: %s, because %s; not checked: %s\n", t.ShortPath, t.ShortPathWhy, strings.Join(env.Lanes.NotChecked(t), ", "))
+		fmt.Fprintf(w, "red test: %s\n", dash(t.RedTest))
 	}
 	if t.BackFrom != "" {
 		fmt.Fprintf(w, "round %d, sent back from %s (%s), %d in a row from that lane\n", ticket.CurrentRound(t), t.BackFrom, t.BackBy, t.BackCount)

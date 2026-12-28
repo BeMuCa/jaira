@@ -23,7 +23,7 @@ related:
   - 01M55VN02AXPN8W084A3VW1WB1
 commits: []
 created-at: 2026-12-28T12:09:47Z
-updated-at: 2026-12-28T18:35:40Z
+updated-at: 2026-12-28T18:41:34Z
 claimed-by: NVV6MG-1997986
 claimed-at: 2026-12-28T16:43:26Z
 updated-by: Sascha
@@ -31,6 +31,11 @@ executed-by: opus-5-6 medium
 outcome-what: "Tickets carry short-path: bugfix with a reason; lane files say with bugfix-skips what it leaves out; next_lane, move, gate, board, TUI, web, cockpit and roles follow it. .jaira/bugfix holds the limit and the forbidden paths"
 outcome-why: A three-line fix went through as many steps as a large one
 outcome-resolves: "A small fix goes in-progress, testing without hunt, fresh review, signoff; it shows what was not checked and returns to the full path when it outgrows the limit or the review finds a blocker"
+review-summary: "internal/cli/flow.go showForLane hands no lane red-test, and show, --json and the TUI sign-off do not print it: put it into the lane input on the short path and beside the short path rows"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Kurzer Weg 'bugfix': kleine Tickets lassen critique, optimize und die Fehlersuche aus
@@ -82,3 +87,6 @@ outcome-resolves: "A small fix goes in-progress, testing without hunt, fresh rev
 - **2026-12-28 17:49 · Sascha** — waiting: internal/cli tests in the shared queue and the cockpit's board.test.ts, rerun with a longer timeout (load 22, its 5 s and 600 s limits run out) since 17:49
 - **2026-12-28 18:35 · Sascha** — in-progress: the cli test found two faults, both fixed: --short-path-why alone was silently accepted, and .jaira/lanes/corrections (jaira's own record) counted as lines of the change
 - **2026-12-28 18:35 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 18:36 · Sascha** — critique: red-test is demanded but shown nowhere; hand it to the lanes (input), show and sign-off. Rest of the diff read, nothing else
+- **2026-12-28 18:36 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 18:41 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

@@ -110,6 +110,14 @@ func TestTheShortPathThroughTheCommands(t *testing.T) {
 		t.Errorf("testing's brief: produces %v, short_path %v", p["produces"], p["short_path"])
 	}
 
+	mustRun(t, dir, "set", id, "red-test=TestX: got 1")
+	if p := shownJSON(t, dir, id, "--for-lane", "review"); p["red_test"] != "TestX: got 1" {
+		t.Errorf("the review is not handed the red test: %v", p["red_test"])
+	}
+	if out := mustRun(t, dir, "show", id); !strings.Contains(out, "TestX: got 1") {
+		t.Errorf("show does not print the red test:\n%s", out)
+	}
+
 	// The reason cannot go alone; the path takes it along, and back again.
 	if out, err := runCLI(t, dir, "set", id, "short-path-why="); err == nil {
 		t.Errorf("the reason was taken away alone: %s", out)

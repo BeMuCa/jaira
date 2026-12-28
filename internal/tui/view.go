@@ -1542,6 +1542,7 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	if t.Bugfix() {
 		row("short path", t.ShortPath+": "+t.ShortPathWhy)
 		row("unchecked", strings.Join(lanes.NotChecked(t), ", "))
+		row("red test", t.RedTest)
 	}
 	// A base row, shown whenever the ticket carries tags: what subject a ticket
 	// belongs to is read as often as who owns it, and a tag nothing displays is
