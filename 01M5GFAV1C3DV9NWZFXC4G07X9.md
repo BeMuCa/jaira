@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:50:31Z
+updated-at: 2026-12-28T02:50:34Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -139,3 +139,4 @@ review-verdict-gaps: |-
 - **2026-12-28 02:42 · Berk** — bughunt: done at 07b2fa410 - 2 findings (1 change, 1 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 02:50 · Berk** — review: fix-now: placeInto (core/lane/boardtypes.go:402) keeps the mode of a leftover file instead of writing 0644
 - **2026-12-28 02:50 · Berk** — review: done at 07b2fa410
+- **2026-12-28 02:50 · Berk** — review: blocker: DoD 9 - the create form drops its key hints at 40x10 and part of the refusal at 30x8 (internal/tui/newboard.go:169-201); shed header rows before the footer and test a small size with a long refusal
