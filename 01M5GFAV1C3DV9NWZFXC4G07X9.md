@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T05:26:38Z
+updated-at: 2026-12-28T05:26:43Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -44,7 +44,7 @@ back-from: testing
 back-by: lane
 back-count: 1
 executed-by: opus-5-6
-hunt-verdict: "pass: bughunt done at 673a2fcff, 0 blockers, 1 change edge: a lane file that does not load is missing from the B form without a word (shown unticked as the built-in lane)"
+hunt-verdict: "pass: bughunt done at e25234039, 0 blockers, 2 change edges: '..' behind a link typed by hand gets a lane into the personal catalogue; a repository reached through the owner's link below ~/.jaira is refused"
 review-verdict-gaps: |-
   note: edge: a shared board's files are read through symbolic links (core/lane/boardshare.go readBoardDir), and new-tickets is copied without being checked: a teammate's new-tickets that links to a private file is copied by 'boards adopt' into the catalogue and by 'boards create --type' into .jaira/boards/<name>/lanes/, where it can be committed. Ran: exactly that, the linked file's text stood in the new board. No blocker in my judgement: it needs somebody who can already commit to the repository, and so change the prompts agents run there, plus two commands by the victim. Fix: refuse a shared board that holds anything but regular files, as placeInto already does, with a test
   note: edge: B drops the warnings of the board it loads (internal/tui/newboard.go openBoardForm): with a broken review.md the form opens with 9 lanes ticked, Review stands there unticked as built-in, and nothing names the file; enter without ticking it makes a board without review. Ran. Ticking it is refused and names the file. Fix: show the load's warnings in the form's error line when it opens
