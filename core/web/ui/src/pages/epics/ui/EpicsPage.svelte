@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
+  import { BoardSwitch, fetchBoards, lanesOf, onBoard, settled, type BoardLanes } from '@/entities/board';
   import { fetchEpics, type Epic } from '@/entities/epic';
   import { fetchUnassigned, type Ticket } from '@/entities/ticket';
   import { fetchSync, type SyncState } from '@/entities/sync';
-  import { fetchLanes, setLanes } from '@/entities/lane';
+  import { setLanes } from '@/entities/lane';
   import { assignToEpic, removeFromEpic } from '@/features/assign-to-epic';
   import { closeEpic, reopenEpic } from '@/features/close-epic';
   import { forgetFresh, fresh } from '@/features/create-epic';
@@ -24,11 +25,16 @@
 
   // The repository of the sidebar: the page is keyed on it, so switching the
   // repo mounts a fresh page. rev changes whenever the live board data does (a
-  // ticket moved, a lane changed), which moves what an epic counts.
-  let { repo, rev, onopen }: { repo: string; rev: unknown; onopen: (id: string) => void } = $props();
+  // ticket moved, a lane changed), which moves what an epic counts. asked is
+  // the board in the address, '' for all of them.
+  let { repo, rev, board: asked, onboard, onopen }: {
+    repo: string; rev: unknown; board: string; onboard: (board: string) => void; onopen: (id: string) => void;
+  } = $props();
 
-  let epics = $state<Epic[]>([]);
-  let unassigned = $state<Ticket[]>([]);
+  // Of every board, as read.
+  let allEpics = $state<Epic[]>([]);
+  let allLoose = $state<Ticket[]>([]);
+  let known = $state.raw<BoardLanes[]>([]);
   let sync = $state<SyncState>({});
   let error = $state('');
   // When the page last failed to reach the command; null while it answers.
@@ -36,6 +42,21 @@
   // The filter starts from the address and is written back to it, so a link
   // opens the same list.
   let filter = $state(fromQuery(location.search));
+
+  // Of the board shown from here on. An epic belongs to the repository: it
+  // stays, and its progress counts all of it; only its list is the board's.
+  const names = $derived(known.map((b) => b.name));
+  const board = $derived(settled(asked, names));
+  $effect.pre(() => {
+    if (known.length) setLanes(lanesOf(known, board));
+  });
+  const unassigned = $derived(onBoard(allLoose, board));
+  const epics = $derived(
+    allEpics.map((e) => {
+      const tickets = onBoard(e.tickets, board);
+      return { ...e, tickets, elsewhere: e.tickets.length - tickets.length };
+    }),
+  );
 
   const options = $derived(choices([...unassigned, ...epics.flatMap((e) => e.tickets)]));
   // The keys a ticket carries are those of every epic counting it, closed
@@ -104,10 +125,9 @@
   async function load() {
     const n = ++loads;
     try {
-      const answers = await Promise.all([fetchEpics(repo), fetchUnassigned(repo, filed), fetchSync(repo), fetchLanes(repo)]);
+      const answers = await Promise.all([fetchEpics(repo), fetchUnassigned(repo, filed), fetchSync(repo), fetchBoards(repo)]);
       if (n !== loads || gone) return;
-      [epics, unassigned, sync] = answers;
-      setLanes(answers[3]);
+      [allEpics, allLoose, sync, known] = answers;
       error = '';
       if (fresh.scroll?.repo === repo) {
         const { name } = fresh.scroll;
@@ -197,7 +217,10 @@
 
 <div class="page">
   <div class="bar">
-    <FiltersMenu bind:filter lanes={options.lanes} tags={options.tags} people={options.people} keys={keyOptions} />
+    <div class="choose">
+      <BoardSwitch boards={names} {board} onpick={onboard} />
+      <FiltersMenu bind:filter lanes={options.lanes} tags={options.tags} people={options.people} keys={keyOptions} />
+    </div>
     <SyncStatus {sync} />
   </div>
   {#if lostSince}
@@ -209,7 +232,7 @@
   <div class="cols">
     <UnassignedList
       tickets={shown}
-      empty={narrows(filter) ? 'No ticket in no epic matches the filter.' : 'Every open ticket belongs to an epic.'}
+      empty={narrows(filter) ? 'No ticket in no epic matches the filter.' : `Every open ticket${board && ' of this board'} belongs to an epic.`}
       {onopen}
       onremove={(epic, id) => change(() => removeFromEpic(repo, epic, id))}
     />
@@ -230,6 +253,7 @@
 <style>
   .page { padding: 4px 20px 40px; }
   .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px; }
+  .choose { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
   @media (max-width: 1179px) { .cols { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 759px) { .page { padding: 4px 12px 24px; } }

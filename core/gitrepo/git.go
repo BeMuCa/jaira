@@ -15,8 +15,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
+	"github.com/BeMuCa/jaira/core/agentfile"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -392,7 +394,8 @@ const (
 // no ancestor of HEAD — the hunt ran on a branch this checkout does not have
 // — reads as stale. Board data — everything under .jaira/ but the lane
 // prompts — never counts: a tag, a milestone or a pulled ticket changes no
-// code. Paths are relative to the repository root; none, or one that is
+// code. Neither does an uncommitted AGENTS.md or CLAUDE.md in which only
+// jaira's own block differs: jaira rewrites it by itself after an update. Paths are relative to the repository root; none, or one that is
 // neither in commit nor on disk (a file list split at a space inside a
 // name), means all code (codeOnly).
 func (r *Repo) HuntCoverage(commit, ticketID string, paths []string) (HuntState, error) {
@@ -436,7 +439,8 @@ func (r *Repo) HuntCoverage(commit, ticketID string, paths []string) (HuntState,
 	if len(r.Revs) > 0 {
 		return HuntCovers, nil
 	}
-	changed, err := r.run(append([]string{"-c", "core.quotePath=false", "diff", "--name-only", "-z", "HEAD", "--"}, specs...)...)
+	// Named from the repository root whatever diff.relative says.
+	changed, err := r.run(append([]string{"-c", "core.quotePath=false", "-c", "diff.relative=false", "diff", "--name-only", "-z", "HEAD", "--"}, specs...)...)
 	if err != nil {
 		return HuntStale, err
 	}
@@ -444,10 +448,102 @@ func (r *Repo) HuntCoverage(commit, ticketID string, paths []string) (HuntState,
 	if err != nil {
 		return HuntStale, err
 	}
-	if r.anyCode(changed) || r.anyCode(others) {
+	if r.anyCode(r.withoutOwnBlocks(changed)) || r.anyCode(others) {
 		return HuntUnknown, nil
 	}
 	return HuntCovers, nil
+}
+
+// withoutOwnBlocks is git's NUL-separated list of changed files without the
+// board's agent instruction files in which only jaira's own block changed.
+func (r *Repo) withoutOwnBlocks(list string) string {
+	own := r.agentFilePaths()
+	var rest []string
+	for _, p := range strings.Split(list, "\x00") {
+		if !slices.Contains(own, p) || !r.onlyBlockChanged(p) {
+			rest = append(rest, p)
+		}
+	}
+	return strings.Join(rest, "\x00")
+}
+
+// agentFilePaths are the board's agent instruction files as git names them,
+// from the repository root. jaira writes the block through a symlink, and git
+// then lists the file the link leads to, so that is the one named here.
+func (r *Repo) agentFilePaths() []string {
+	root, err := r.Root()
+	if err != nil {
+		return nil
+	}
+	if root, err = filepath.EvalSymlinks(root); err != nil {
+		return nil
+	}
+	var paths []string
+	for _, name := range agentfile.Names {
+		file, err := filepath.EvalSymlinks(filepath.Join(r.Dir, name))
+		if err != nil {
+			continue
+		}
+		if file, err = filepath.Abs(file); err != nil {
+			continue
+		}
+		if rel, err := filepath.Rel(root, file); err == nil {
+			paths = append(paths, filepath.ToSlash(rel))
+		}
+	}
+	return paths
+}
+
+// onlyBlockChanged reports that path, from the repository root, differs from
+// HEAD in nothing but jaira's own block. Anything git cannot answer reads as
+// no.
+func (r *Repo) onlyBlockChanged(path string) bool {
+	spec := ":(top,literal)" + path
+	// Says something when the file was deleted, or its mode or type changed.
+	summary, err := r.run("-c", "diff.relative=false", "diff", "--summary", "HEAD", "--", spec)
+	if err != nil || strings.TrimSpace(summary) != "" {
+		return false
+	}
+	// Both sides are read off one diff that shows the whole file, not off the
+	// disk: git leaves out line endings that differ only by core.autocrlf or
+	// .gitattributes, and a comparison of its own would call those a change.
+	// patchSides needs the leading space diff.suppressBlankEmpty takes away.
+	patch, err := r.run("-c", "diff.relative=false", "-c", "diff.suppressBlankEmpty=false", "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--unified=1000000", "HEAD", "--", spec)
+	if err != nil {
+		return false
+	}
+	return agentfile.SameOutsideBlock(patchSides(patch))
+}
+
+// patchSides are the old and the new text of a one-file patch whose context
+// spans the whole file; both empty when it has no hunk, as for a binary file.
+func patchSides(patch string) (before, after string) {
+	_, hunk, _ := strings.Cut(patch, "\n@@ ")
+	_, hunk, _ = strings.Cut(hunk, "\n") // the rest of the hunk header
+	var last byte
+	for _, line := range strings.SplitAfter(hunk, "\n") {
+		if line == "" {
+			continue
+		}
+		mark, text := line[0], line[1:]
+		if mark == '\\' { // "\ No newline at end of file", of the line above
+			if last != '+' {
+				before = strings.TrimSuffix(before, "\n")
+			}
+			if last != '-' {
+				after = strings.TrimSuffix(after, "\n")
+			}
+			continue
+		}
+		if mark != '+' {
+			before += text
+		}
+		if mark != '-' {
+			after += text
+		}
+		last = mark
+	}
+	return before, after
 }
 
 // anyCode reports a path in git's NUL-separated list that is no board data.

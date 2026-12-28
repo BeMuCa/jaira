@@ -7,8 +7,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
-	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/lane"
@@ -25,10 +25,19 @@ import (
 func (y *Syncer) mergeRefusedTicket(rep *Report) {
 	id := rep.ID
 	fail := func(err error) { rep.Outcome, rep.Err = outbox.Failed, err }
-	// another flush dealt with it: sent where the ref holds what was pushed
+	// another flush dealt with it: sent where the ref holds what was pushed, held
+	// or refused where that one said so
 	later := func() {
 		rep.Outcome, rep.Err, rep.Winner = outbox.Unsent, nil, nil
-		if _, queued := y.Box.Pending(id); !queued && y.Repo.Had(id, []byte(rep.Content)) {
+		now, queued := y.Box.Pending(id)
+		switch {
+		case queued:
+			if fields := now.Held(); len(fields) > 0 {
+				rep.Outcome, rep.Fields, rep.OnFile = outbox.Held, fields, true
+			}
+		case y.Box.Lost(id, rep.Op, []byte(rep.Content)):
+			rep.Outcome, rep.OffBoard, rep.OnFile, rep.Kept = outbox.Rejected, true, true, y.Box.Refused(id)
+		case y.Repo.Had(id, []byte(rep.Content)):
 			rep.Outcome = outbox.Sent
 		}
 	}
@@ -55,6 +64,10 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 			sha, err = refNow()
 		}
 		if err == nil && sha == e.Lease {
+			if e.Content != rep.Content {
+				later() // held or merged since, on that very write
+				return
+			}
 			err = fmt.Errorf("the remote refused the push though nobody wrote the ticket: %w", rep.Err)
 		}
 	}
@@ -63,7 +76,7 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 		return
 	}
 
-	unlock, err := y.Store.Lock(id)
+	unlock, err := y.Store.LockTicket(id)
 	if err != nil {
 		fail(err)
 		return
@@ -84,14 +97,15 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 			return
 		}
 		rep.OffBoard, rep.Winner = true, nil
-		if err := y.fileLost(*rep); err != nil {
+		// Of two sends at once one tells it.
+		told, err := y.Box.SettleTold(e, true, func() error { return y.fileLost(*rep) })
+		if err != nil {
 			fail(fmt.Errorf("the ticket was taken off the board, and that could not be put on file: %w", err))
 			return
 		}
 		rep.OnFile = true
-		if err := y.Box.Settle(e); err != nil {
-			fail(err)
-			return
+		if !told {
+			later()
 		}
 		return
 	}
@@ -154,6 +168,12 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 			return
 		}
 	}
+	// A rule that picked our value would take back what the remote has accepted,
+	// as for two claims at once. That is the person's to say.
+	if err := holdTheirs(res, toLF(theirs)); err != nil {
+		fail(err)
+		return
+	}
 	merged, err := parseTicket(res.Merged)
 	if err != nil {
 		fail(err)
@@ -166,26 +186,12 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 	}
 	same := len(fields) == 0 && bytes.Equal(res.Merged, toLF(theirs))
 
-	// A result that changed ours is stamped newer than both sides: a file from
-	// before the merge, an old editor buffer included, is then older than it.
 	// Merging again to the same result leaves the stamp as it is.
-	if !same && !bytes.Equal(res.Merged, toLF(ours)) {
-		stamp := time.Now().Truncate(time.Second)
-		for _, side := range [][]byte{ours, theirs} {
-			t, err := parseTicket(side)
-			if err != nil {
-				fail(err)
-				return
-			}
-			if !t.UpdatedAt.Before(stamp) {
-				stamp = t.UpdatedAt.Add(time.Millisecond)
-			}
-		}
-		if err := merged.Doc().SetRaw(ticket.FieldUpdatedAt, ticket.FormatStamp(stamp)); err != nil {
+	if !same {
+		if res.Merged, err = stampAfter(res.Merged, toLF(ours), toLF(theirs)); err != nil {
 			fail(err)
 			return
 		}
-		res.Merged = merged.Doc().Bytes()
 	}
 	out := res.Merged
 	if bytes.Contains(ours, []byte("\r\n")) {
@@ -310,6 +316,45 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 	}
 }
 
+// holdTheirs opens a conflict for every single-value field both sides changed
+// where the merge kept ours, with theirs parked beside it.
+func holdTheirs(res *merge.Result, theirs []byte) error {
+	td, err := ticket.ParseDoc(theirs)
+	if err != nil {
+		return err
+	}
+	d, err := ticket.ParseDoc(res.Merged)
+	if err != nil {
+		return err
+	}
+	open, err := d.List(merge.FieldConflicts)
+	if err != nil {
+		return err
+	}
+	was := len(open)
+	for _, key := range res.Contested {
+		ours, _, oerr := d.Scalar(key)
+		t, _, terr := td.Scalar(key)
+		if oerr != nil || terr != nil || ours == t || slices.Contains(open, key) {
+			continue // a list is united, which loses neither side's additions
+		}
+		if err := d.SetScalar(merge.TheirsKey(key), t); err != nil {
+			return err
+		}
+		open = append(open, key)
+		res.Notes = slices.DeleteFunc(res.Notes, func(n string) bool { return strings.HasPrefix(n, key+":") })
+	}
+	if len(open) == was {
+		return nil
+	}
+	slices.Sort(open)
+	if err := d.SetList(merge.FieldConflicts, open); err != nil {
+		return err
+	}
+	res.Merged = d.Bytes()
+	return nil
+}
+
 // mergeBase is the state both sides of a refused write started from: the newest
 // state on the ref that is the write or one it superseded (a push landed and the
 // entry was never settled), else the file before the first unsent write where
@@ -318,7 +363,7 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 // every differing text a conflict. A contested write's lease says nothing: it
 // may be the write that won. sha is the ref's commit.
 func (y *Syncer) mergeBase(e outbox.Entry, sha string) []byte {
-	states, err := y.Repo.States(e.ID, sha)
+	states, err := y.Repo.History(e.ID, sha)
 	if err == nil {
 		for i := len(states) - 1; i >= 0 && states[i].SHA != e.Lease; i-- {
 			if e.Continues(states[i].Content) {

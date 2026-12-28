@@ -467,6 +467,33 @@ $S/server.sh answer <ticket-id> "<the answer>"
   one there, and says which. One you send back yourself: move it, then `answer`
   while the tab lives; once the tab is gone, `spawn.sh --on` again.
 
+### Without ssh: over jaira messages
+
+Where the other computer is the person's own and cannot be reached by ssh,
+`jaira worker` does the same over the board's remote. `jaira worker allow` lists
+their computers by name; one takes starts while `jaira worker listen` runs on it.
+
+```bash
+jaira worker start <ticket-id> --on <computer>
+jaira worker watch                                     # with run_in_background
+jaira worker answer <ticket-id> "<the answer>" --on <computer>
+jaira worker ls --on <computer>
+jaira worker stop <ticket-id> --on <computer>
+```
+
+- `watch` ends with the first news: started, waiting for room, refused, a new
+  lane, a question, a dialog, done, gone. Act on its lines, then start it again.
+  The same lines are in `jaira inbox`.
+- `not started, the ticket is not what you saw`: `jaira fetch`, read the ticket,
+  ask the person when what changed matters, then start it again.
+- `jaira worker overview --json` lists every worker of the person, of all projects
+  and computers, those that wait for the person first. `quiet: true` means nobody
+  knows whether it still runs: say when it was last heard, never that it runs.
+- `answer` puts the text on the ticket there and clears the question. Do neither
+  here as well.
+- `jaira worker allow <fingerprint>`, `jaira people trust` and `jaira worker
+  listen` are the person's, on that computer: name the command, never run it.
+
 ## No code reaches signoff without a bug hunt
 
 Before a ticket that changed code goes to its review and on to a person, a

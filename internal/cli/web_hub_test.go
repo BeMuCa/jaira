@@ -114,8 +114,8 @@ func TestWebHubServesTwoReposWithoutTouchingTheCLIsGlobals(t *testing.T) {
 				if d["title"] != want.title || d["creator"] != want.who {
 					t.Errorf("ticket of %s: title %v creator %v", want.who, d["title"], d["creator"])
 				}
-				var lanes []web.Lane
-				webGet(t, h, "/api/repos/"+key+"/lanes", &lanes)
+				var boards []web.BoardLanes
+				webGet(t, h, "/api/repos/"+key+"/boards", &boards)
 				// a write through the mounted API, one epic per goroutine
 				name := fmt.Sprintf("epic-%s-%d", want.who, i)
 				if w := webDo(t, h, "POST", "/api/repos/"+key+"/epics", `{"name":"`+name+`"}`); w.Code != 200 {

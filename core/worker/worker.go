@@ -106,8 +106,15 @@ const (
 	Working Agent = "working"
 	Idle    Agent = "idle"
 	Blocked Agent = "blocked" // at a dialog only a person answers
-	Gone    Agent = ""        // closed, ended, or the pane is somebody else's now
+	// Starting is a tab opened less than StartFor ago in which claude is not up yet: it
+	// may still come.
+	Starting Agent = "starting"
+	Gone     Agent = "" // closed, ended, or the pane is somebody else's now
 )
+
+// StartFor is how long a tab without claude counts as one that is starting. spawn.sh
+// itself waits forty seconds and leaves the tab open then.
+const StartFor = 3 * time.Minute
 
 // herdrHere is the Herdr this process runs in, for a record written before
 // herdr= was: the rule of spawn.sh and reap.sh.
@@ -210,6 +217,9 @@ func (s Scripts) Look(ctx context.Context, r Record) (state Agent, tab string, e
 		}
 	}
 	if pane.Agent == "" || pane.Agent == "-" {
+		if age := time.Since(r.Since); age >= 0 && age < StartFor && r.Herdr != ClaudeBG {
+			return Starting, pane.Tab, nil
+		}
 		return Gone, pane.Tab, nil // the tab is open, claude in it has ended
 	}
 	switch pane.Status {
@@ -238,5 +248,19 @@ func (s Scripts) Stop(ctx context.Context, r Record, tab string) error {
 	if errors.Is(err, ErrGone) {
 		return nil
 	}
+	return err
+}
+
+// Type types one line into the agent's terminal and presses Enter. A background session
+// takes none.
+func (s Scripts) Type(ctx context.Context, r Record, line string) error {
+	if r.Herdr == ClaudeBG {
+		return errors.New("nothing can be typed into a background session")
+	}
+	if _, err := s.Call(ctx, r, "pane", "send-text", r.Pane, line); err != nil {
+		return err
+	}
+	time.Sleep(time.Second) // as spawn.sh: an Enter that comes too soon is lost
+	_, err := s.Call(ctx, r, "pane", "send-keys", r.Pane, "enter")
 	return err
 }

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -78,7 +79,8 @@ func newWebSource(root string) (*webSource, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.Actor = coreidentity.Current(s.Root)
+	me := coreidentity.Aliases(s.Root)
+	s.Actor = me[0]
 	// The config is looked at before the syncer reads the remote from it, so a
 	// remote added in between still shows as a change.
 	gitDir := ticket.CommonGitDir(s.Root)
@@ -88,7 +90,7 @@ func newWebSource(root string) (*webSource, error) {
 	cfg := filepath.Join(gitDir, "config")
 	w := &webSource{root: s.Root, s: s, cfgPath: cfg}
 	w.cfgSig = fileSig(cfg)
-	w.y = newRefSyncer(s, func(name string) string { return coreidentity.People(s.Root).Canonical(name) })
+	w.y = newSyncer(s, me, func(name string) string { return coreidentity.People(s.Root).Canonical(name) })
 	w.late = &lateRecorder{Syncer: w.y}
 	s.Recorder = w.late
 	s.EnableCache()
@@ -380,16 +382,23 @@ func (w *webSource) shown(t *ticket.Ticket, path string) (*ticket.Ticket, string
 	return w.s.Newest(t), path, nil
 }
 
-// Lanes is the board's lanes in its order, each with the kind the page
-// colours it by.
-func (w *webSource) Lanes() ([]web.Lane, error) {
+// Boards is every board 'jaira boards' lists, each with its lanes in its order
+// and the kind the page colours a lane by.
+func (w *webSource) Boards() ([]web.BoardLanes, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	set, err := lane.Load(w.s.Root)
-	if err != nil {
-		return nil, err
+	var out []web.BoardLanes
+	for _, name := range lane.AllBoards(w.s.Root) {
+		set, err := lane.LoadBoard(w.s.Root, name)
+		if errors.Is(err, lane.ErrNoSuchBoard) {
+			continue // gone since it was listed
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, web.BoardLanes{Name: cmp.Or(name, lane.DefaultBoardName), Lanes: webLanes(set)})
 	}
-	return webLanes(set), nil
+	return out, nil
 }
 
 func webLanes(set *lane.Set) []web.Lane {

@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -72,10 +71,9 @@ func (m *Model) refuseLogged(t *ticket.Ticket) bool {
 
 // loadLogbook reads the window of the logbook the board shows. It is called on
 // every reload, which is cheap enough: only folders inside the window are
-// opened, and the window is days, not the history. The setting is read here
-// too, so a hand edit of settings.json lands like any other change.
-func (m *Model) loadLogbook() {
-	m.logged = m.store.LoggedSince(time.Now(), settings.Load().LogbookWindow())
+// opened, and the window is days, not the history.
+func (m *Model) loadLogbook(days int) {
+	m.logged = m.store.LoggedSince(time.Now(), days)
 	m.loggedDay = make(map[*ticket.Ticket]time.Time, len(m.logged))
 	for _, l := range m.logged {
 		m.loggedDay[l.Ticket] = l.Day

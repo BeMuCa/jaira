@@ -76,7 +76,7 @@ func (y *Syncer) Remove(id string, check func(*ticket.Ticket) error) (*Removed, 
 	if err := y.fetchUnqueued(id); err != nil {
 		return nil, err
 	}
-	unlock, err := y.Store.Lock(id)
+	unlock, err := y.Store.LockTicket(id)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +118,7 @@ func (y *Syncer) Remove(id string, check func(*ticket.Ticket) error) (*Removed, 
 // folder, and an old file here leaves tickets/, kept in replaced/. The ref
 // stays, as it does for a filed file. No existing file is written over.
 func (y *Syncer) FileCopy(t *ticket.Ticket, dir string) (dst string, old OldFile, err error) {
-	unlock, err := y.Store.Lock(t.ID)
+	unlock, err := y.Store.LockTicket(t.ID)
 	if err != nil {
 		return "", old, err
 	}
@@ -192,12 +192,18 @@ func (y *Syncer) DropCopy(id, path string) (bool, error) {
 	if err := y.fetch(); err != nil {
 		return false, nil
 	}
-	unlock, err := y.Store.Lock(id)
+	unlock, err := y.Store.LockTicket(id)
 	if err != nil {
 		return false, err
 	}
 	defer unlock()
-	ref, _, sha := y.refTicket(id)
+	l, err := y.Repo.Local(id)
+	// A state that waits here is not what the remote has.
+	if err != nil || l.Tip != "" {
+		return false, nil
+	}
+	ref, _ := y.ticketAt(id, l.Confirmed)
+	sha := l.Confirmed
 	// A rejection on the ref is taken off a file, as it always is.
 	if ref == nil || ref.Rejected.Kind != "" {
 		return false, nil

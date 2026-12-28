@@ -162,16 +162,65 @@ func (y *Syncer) FiledHere(l LostRace) bool {
 	return ok
 }
 
+// lostError is a sender's answer for a ticket write somebody else beat, with
+// what was put on file about it.
+type lostError struct{ Report }
+
+func (e lostError) Error() string { return gitref.ErrRaceLost.Error() + ": somebody else wrote it" }
+
+func (e lostError) Unwrap() error { return gitref.ErrRaceLost }
+
 // lost is what a sender answers for a ticket write somebody else beat: filed,
 // and only then given up. When filing fails the entry stays queued and is
-// judged again.
-func (s sender) lost(id string, op outbox.Op) error {
-	r := Report{Result: outbox.Result{ID: id, Kind: outbox.KindTicket, Op: op}, Kept: s.y.Box.Refused(id)}
-	if w, err := s.y.winner(id); err == nil {
+// judged again. ours is the commit the write stands on here, or was leased on.
+func (s sender) lost(id string, op outbox.Op, content []byte, ours string) error {
+	e, ok := s.y.Box.Pending(id)
+	if !ok || e.Op != op || e.Content != string(content) {
+		return s.elsewhere(id, op, content)
+	}
+	r := Report{Result: outbox.Result{ID: id, Kind: outbox.KindTicket, Op: op}}
+	if op == outbox.OpWrite {
+		var err error
+		if r.Kept, err = s.y.Box.Refuse(id, content); err != nil {
+			return err
+		}
+	}
+	if w, err := s.y.beatenBy(id, ours); err == nil {
 		r.Winner = w
 	}
-	if err := s.y.fileLost(r); err != nil {
+	told, err := s.y.Box.SettleTold(e, true, func() error { return s.y.fileLost(r) })
+	switch {
+	case err != nil:
 		return fmt.Errorf("somebody else wrote it, and that could not be put on file: %w", err)
+	case !told:
+		return s.elsewhere(id, op, content)
 	}
-	return fmt.Errorf("%w: somebody else wrote it", gitref.ErrRaceLost)
+	return lostError{r}
+}
+
+// tellFiled tells what the file of a ticket filed away here lacks, once the
+// remote has taken its write as sha. That file lands in a branch as it is and has
+// no next write, so anything else the remote has, merged or written on top,
+// whichever tree sent it, is told. It leaves no refused mark: that is for a file
+// on the board, and the filed one is not.
+func (y *Syncer) tellFiled(id, sha string, content []byte) error {
+	e, ok := y.Box.Pending(id)
+	if !ok || !e.Filed || e.Content != string(content) || sha == "" { // "": deleted since, here
+		return nil
+	}
+	now, err := y.Repo.ReadAt(id, sha)
+	if err != nil || sameText(now, content) {
+		return err
+	}
+	r := Report{Result: outbox.Result{ID: id, Kind: outbox.KindTicket, Op: e.Op}, Taken: true}
+	if r.Winner, err = y.beatenBy(id, y.Repo.Holding(id, sha, content)); err != nil {
+		return err
+	}
+	_, err = y.Box.SettleTold(e, false, func() error {
+		if r.Kept, err = y.Box.Keep(id, content); err != nil {
+			return err
+		}
+		return y.fileLost(r)
+	})
+	return err
 }

@@ -146,7 +146,8 @@ func nextSecond() {
 }
 
 // Several writes in one second carry a fraction. A teammate who writes the same
-// field a moment later, with a correct clock, is not taken for the older side.
+// field a moment later, with a correct clock, is not taken for the older side. One
+// who had not seen them is asked: her write would take the accepted one back.
 func TestAWriteAfterABurstIsNotTakenForTheOlderOne(t *testing.T) {
 	for _, fetched := range []bool{true, false} {
 		for _, later := range []string{"same-second", "next-second"} {
@@ -169,10 +170,14 @@ func TestAWriteAfterABurstIsNotTakenForTheOlderOne(t *testing.T) {
 					nextSecond()
 				}
 				setField(t, grace, id, "assignee", "LATER")
-				if settle(t, grace, id) {
-					t.Fatal("held")
+				if held := settle(t, grace, id); held == fetched {
+					t.Fatalf("held: %v", held)
 				}
-				has(t, "the remote", remoteOf(t, remote, id), "assignee: LATER")
+				want := "assignee: burst"
+				if fetched {
+					want = "assignee: LATER"
+				}
+				has(t, "the remote", remoteOf(t, remote, id), want)
 			})
 		}
 	}
@@ -194,7 +199,8 @@ func sharedStamp(t *testing.T, key string, edit func(file string) string) (s sid
 	return ada, id, remote
 }
 
-// A plain hand edit on the current state of such a history is sent.
+// A plain hand edit on the current state of such a history is sent. One of the
+// very field the states differ in may be of either, so it is asked about.
 func TestAHandEditOnASharedStampHistoryIsSent(t *testing.T) {
 	for _, c := range []struct {
 		name, differs, want string
@@ -206,8 +212,13 @@ func TestAHandEditOnASharedStampHistoryIsSent(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			ada, id, remote := sharedStamp(t, c.differs, c.edit)
-			if settle(t, ada, id) {
-				t.Fatal("held")
+			held := settle(t, ada, id)
+			if held != (c.name == "differing-scalar") {
+				t.Fatalf("held: %v", held)
+			}
+			if held {
+				has(t, "ada's file", fileOf(t, ada, id), c.want, "conflict-theirs-assignee: B")
+				return
 			}
 			has(t, "the remote", remoteOf(t, remote, id), c.want, "ADA")
 		})

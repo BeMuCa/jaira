@@ -34,7 +34,7 @@ func put(t *testing.T, path, content string) {
 // The teammate writes first, so the file from before the merge carries the
 // same stamp as the merged one would without a newer one of its own.
 func TestNoFileStateLosesTheTeammatesTextOrSticks(t *testing.T) {
-	for _, entry := range []string{"none", "queued", "held"} {
+	for _, entry := range []string{"none", "queued", "held", "sent on the chain"} {
 		for _, file := range []string{"current", "before-merge", "before-write", "old-buffer", "missing", "hand-edited", "crlf"} {
 			for _, ref := range []string{"unchanged", "moved", "gone"} {
 				t.Run(entry+"/"+file+"/"+ref, func(t *testing.T) {
@@ -48,6 +48,9 @@ func TestNoFileStateLosesTheTeammatesTextOrSticks(t *testing.T) {
 					sent(t, grace)
 					setField(t, ada, id, "goal", "OURS")
 					beforeMerge := fileOf(t, ada, id)
+					if entry == "none" || entry == "queued" {
+						offChain(t, ada, id)
+					}
 					one(t, ada) // merged, or held
 					if entry == "none" {
 						sent(t, ada)
@@ -107,7 +110,7 @@ func TestNoFileStateLosesTheTeammatesTextOrSticks(t *testing.T) {
 						return err
 					}
 					if err := mutate(); err != nil {
-						if file == "missing" && entry == "none" && ref == "gone" {
+						if file == "missing" && (entry == "none" || entry == "sent on the chain") && ref == "gone" {
 							return // the ticket is deleted
 						}
 						if _, err := ada.syncer.Pull(id, false); err != nil {

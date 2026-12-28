@@ -237,7 +237,7 @@ func TestAChangeOverTheLimitSaysSo(t *testing.T) {
 
 // From outside only a registered phone writes, and only once it knew who held
 // it: a page that made its session itself has nothing to show.
-func TestOnlyARegisteredPhoneAfterFaceIDWrites(t *testing.T) {
+func TestOnlyARegisteredDeviceThatCheckedThePersonWrites(t *testing.T) {
 	src := &fakeSource{}
 	send, sign, d := signing(t, src)
 	stranger := phonetest.New(t, phoneHost)
@@ -253,8 +253,8 @@ func TestOnlyARegisteredPhoneAfterFaceIDWrites(t *testing.T) {
 		by         *phonetest.Device
 	}{
 		{"a phone nobody registered", "not registered", stranger},
-		{"a page that names a registered phone", "not signed by the phone", posing},
-		{"a touch without Face ID", "did not check who holds it", &touched},
+		{"a page that names a registered phone", "not signed by the device", posing},
+		{"a touch that checked nobody", "did not check who holds it", &touched},
 		{"a passkey used on another site", "not on " + phoneHost, &elsewhere},
 	} {
 		for kind, body := range map[string]string{"assign": toGrace, "create": wholeTicket} {

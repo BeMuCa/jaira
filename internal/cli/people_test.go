@@ -196,6 +196,118 @@ func TestAssigneeIsStoredUnderTheJairaName(t *testing.T) {
 	}
 }
 
+// A mistyped alias comes off again on the shared list, the ids and keys of the
+// line stay, and the tickets left without an owner are counted.
+func TestUnaliasTakesANameOffAndCountsItsTickets(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	ada, grace := twoBoards(t)
+	for _, args := range [][]string{
+		{"create", "assigned", "--assignee", "tpyo"},
+		{"create", "also assigned", "--assignee", "TPYO"},
+		{"create", "somebody else's", "--assignee", "grace"},
+	} {
+		if out, err := runAndSend(t, ada, args...); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+	const id, key, signed = "id=u1", people.KeyPrefix + "v1.k", people.EndorsePrefix + "v1.s"
+	if _, _, err := people.Update(&gitref.Repo{Dir: ada, Remote: "origin"}, func(l *people.List) (bool, error) {
+		l.People = append(l.People, people.Person{Name: "Zoe", Aliases: []string{"tpyo", "unused", "zoe-git"}, Tokens: []string{id}, Keys: []string{key, signed}})
+		return true, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	line := func() string {
+		for _, l := range strings.Split(gitOut(t, ada, "show", gitref.PeopleRef+":"+gitref.PeopleFile), "\n") {
+			if strings.HasPrefix(l, "Zoe:") {
+				return l
+			}
+		}
+		return ""
+	}
+
+	before := gitOut(t, ada, "rev-parse", gitref.PeopleRef)
+	for _, c := range []struct {
+		bad  string
+		code int
+		says string
+	}{
+		{"zoe", ExitValidation, "jaira people rename"},
+		{"nobody", ExitNotFound, "does not go by"},
+		{key, ExitUsage, "message key"},
+		{signed, ExitUsage, "message key"},
+		{id, ExitUsage, "token"},
+	} {
+		_, err := runCLI(t, ada, "people", "unalias", "Zoe", "tpyo", c.bad)
+		if code := exitCode(err); code != c.code || !strings.Contains(err.Error(), c.says) {
+			t.Errorf("unalias %s: exit %d, want %d and %q (%v)", c.bad, code, c.code, c.says, err)
+		}
+	}
+	if gitOut(t, ada, "rev-parse", gitref.PeopleRef) != before {
+		t.Error("a refused write changed the list")
+	}
+
+	// From the other clone, which has not fetched the list or the tickets.
+	out, err := runCLI(t, grace, "people", "unalias", "Zoe", "tpyo", "unused")
+	if err != nil {
+		t.Fatalf("unalias: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "carry tpyo as assignee or creator: 2.") || strings.Contains(out, "carry unused") {
+		t.Errorf("the answer does not count the tickets:\n%s", out)
+	}
+	if out, err := runCLI(t, ada, "fetch"); err != nil {
+		t.Fatalf("fetch: %v\n%s", err, out)
+	}
+	if got, want := line(), "Zoe: zoe-git, "+id+", "+key+", "+signed; got != want {
+		t.Errorf("the line is %q, want %q", got, want)
+	}
+
+	if !strings.Contains(out, "Message keys still on the line of Zoe: 1.") {
+		t.Errorf("the answer does not name the key that stays:\n%s", out)
+	}
+
+	// The last name goes: lists are empty then, not null.
+	got := jsonCLI(t, ada, "people", "unalias", "zoe-git", "zoe-git")
+	n, _ := got["tickets"].(map[string]any)
+	p, _ := got["person"].(map[string]any)
+	if left, ok := p["aliases"].([]any); !ok || len(left) != 0 || got["changed"] != true || n["zoe-git"] != 0.0 || got["keys_left"] != 1.0 {
+		t.Errorf("json = %v", got)
+	}
+
+	// A name that took over a line of keys leaves its key behind, and that is said.
+	if _, _, err := people.Update(&gitref.Repo{Dir: ada, Remote: "origin"}, func(l *people.List) (bool, error) {
+		return l.AddKey("lone", people.KeyPrefix+"v1.lone")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range [][2]string{{"alias", ""}, {"unalias", "Message keys still on the line of Zoe: 2."}} {
+		if out, err := runCLI(t, ada, "people", c[0], "Zoe", "lone"); err != nil || !strings.Contains(out, c[1]) {
+			t.Errorf("%s: %v\n%s", c[0], err, out)
+		}
+	}
+	// Two lines of one name, as a hand edit can leave them: the answer is about
+	// the line that was changed.
+	if _, _, err := people.Update(&gitref.Repo{Dir: ada, Remote: "origin"}, func(l *people.List) (bool, error) {
+		l.People = append(l.People, people.Person{Name: "Eve", Aliases: []string{"e1"}},
+			people.Person{Name: "Eve", Aliases: []string{"e2", "e3"}, Keys: []string{people.KeyPrefix + "v1.eve"}})
+		return true, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got = jsonCLI(t, ada, "people", "unalias", "e2", "e3")
+	p, _ = got["person"].(map[string]any)
+	if left := strList(p["aliases"]); got["keys_left"] != 1.0 || len(left) != 1 || left[0] != "e2" {
+		t.Errorf("the answer is about another line of the same name: %v", got)
+	}
+	// A line without keys has nothing to say about them.
+	if out, err := runCLI(t, ada, "people", "alias", "bea", "bae"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := runCLI(t, ada, "people", "unalias", "bea", "bae"); err != nil || strings.Contains(out, "Message keys") {
+		t.Errorf("unalias without keys: %v\n%s", err, out)
+	}
+}
+
 func containsName(list []string, v string) bool {
 	for _, x := range list {
 		if strings.EqualFold(x, v) {

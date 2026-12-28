@@ -29,9 +29,11 @@ func (h *Hub) hidePaths(next http.Handler) http.Handler {
 		next.ServeHTTP(buf, r)
 		body, hide := buf.body.Bytes(), h.pathHider()
 		var parts map[string]json.RawMessage
-		if strings.HasSuffix(r.URL.Path, "/api/asks/answers") && buf.status == http.StatusOK {
-			// Only a signed phone reads these, and what it signs next must be the
-			// words as they stand. A refusal is hidden like any other.
+		signedRead := strings.HasSuffix(r.URL.Path, "/api/asks/answers") || strings.HasSuffix(r.URL.Path, "/api/workers")
+		if signedRead && buf.status == http.StatusOK {
+			// Only a signed device reads these. What it signs next must be the words
+			// as they stand, and only the path tells two projects of one name apart.
+			// A refusal is hidden like any other.
 		} else if strings.HasSuffix(r.URL.Path, "/api/waiting") && json.Unmarshal(body, &parts) == nil && parts["tickets"] != nil {
 			// The phone signs the words of a ticket as they stand: they stay.
 			for k, v := range parts {

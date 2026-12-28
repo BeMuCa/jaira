@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -385,8 +386,17 @@ func TestWebListsLanesInBoardOrderWithKind(t *testing.T) {
 		t.Fatalf("init: %v\n%s", err, out)
 	}
 	src := webSrc(t, dir)
-	var lanes []web.Lane
-	webGet(t, (&web.Server{Source: src}).Handler(), "/api/lanes", &lanes)
+	bugsLanes(t, filepath.Join(dir, ticket.DirName, "boards", "bugs", "lanes"))
+	if err := os.MkdirAll(filepath.Join(dir, ticket.DirName, "boards", "empty", "lanes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var boards []web.BoardLanes
+	webGet(t, (&web.Server{Source: src}).Handler(), "/api/boards", &boards)
+	bugs := []web.Lane{{ID: "found", Name: "Found", Kind: "work"}, {ID: "done", Name: "Checking", Kind: "work"}, {ID: "fixed", Name: "Fixed", Kind: "terminal"}}
+	if len(boards) != 2 || boards[0].Name != "default" || boards[1].Name != "bugs" || !slices.Equal(boards[1].Lanes, bugs) {
+		t.Fatalf("boards = %+v; want today's, then bugs with %+v", boards, bugs)
+	}
+	lanes := boards[0].Lanes
 	kind := map[string]string{}
 	agentic := map[string]bool{}
 	var order []string
@@ -722,5 +732,24 @@ func TestWebScanSeesAHandEditOnARef(t *testing.T) {
 	}
 	if after.Fingerprint == before.Fingerprint {
 		t.Error("the edit went unseen")
+	}
+}
+
+// bugsLanes fills dir with the lanes of a second board: found, done (which is
+// not its terminal lane) and fixed.
+func bugsLanes(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{
+		"found.md": "---\nid: found\nname: Found\n---\n",
+		"done.md":  "---\nid: done\nname: Checking\n---\n",
+		"fixed.md": "---\nid: fixed\nname: Fixed\nterminal: true\n---\n",
+		"order":    "found\ndone\nfixed\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

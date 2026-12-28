@@ -473,6 +473,7 @@ func TestAMergeOfARefusedWriteStaysInTheBoard(t *testing.T) {
 		t.Fatal(err)
 	}
 	setField(t, ada, id, "goal", "X")
+	offChain(t, ada, id)
 	was := fileOf(t, ada, id)
 	if r := one(t, ada); r.Outcome != outbox.Failed || r.Merged || fileOf(t, ada, id) != was {
 		t.Errorf("another ticket's content: %+v", r)

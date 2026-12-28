@@ -1,0 +1,4 @@
+- Register a computer or an Android phone to decide on `/waiting` as you do an iPhone: type `jaira web device add <name>` at a terminal and its code on the device; Windows Hello, Touch ID and a FIDO2 security key work, the key only once it has a PIN.
+- Type `jaira web device` from now on; `jaira web phone` goes on as the same command, and every registered phone stays registered. Without a name `add` now calls the device `device`, not `phone`.
+- Restart a running `jaira web` after the update and reload the page: its buttons say "Unlock" and "Register this device" instead of Face ID.
+- Do not register a computer on which agents you do not trust run as your user: once you unlocked the page there, such a program can decide as you for up to 12 hours, also after Lock; `jaira web device rm <name>` ends it at once (docs/PHONE.md).

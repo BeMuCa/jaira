@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { open, readyToOpen, register, registerChallenge, sessionOf, type Open } from './passkey.ts';
 
-test('Face ID is asked for before anything is waited for, as Safari wants it', async () => {
+test('the passkey is asked for before anything is waited for, as Safari wants it', async () => {
   const asked: { kind: string; challenge: ArrayBuffer }[] = [];
   const ask = (kind: string) => ({ publicKey }: { publicKey: { challenge: ArrayBuffer } }) => {
     asked.push({ kind, challenge: publicKey.challenge });
@@ -20,6 +20,42 @@ test('Face ID is asked for before anything is waited for, as Safari wants it', a
   assert.deepEqual(asked.slice(1), [{ kind: 'create', challenge }]);
   await assert.rejects(opening, /gave no answer/);
   await assert.rejects(registering, /no passkey/);
+});
+
+const answering = (get: () => Promise<unknown>, create = get) => Object.defineProperty(navigator, 'credentials', { configurable: true, value: { get, create } });
+const kindIs = (kind: string, text: RegExp) => (e: Error & { kind?: string }) => e.kind === kind && text.test(e.message);
+
+test('ES256 and RS256 are offered, and always with the person checked', async () => {
+  const asked: any[] = [];
+  answering((async (o: unknown) => { asked.push(o); return null; }) as () => Promise<unknown>);
+  await assert.rejects(register('phone.test', 'ABCDEFGH', await registerChallenge('ABCDEFGH')));
+  await assert.rejects(open('phone.test', [], await readyToOpen(100)));
+  assert.deepEqual(asked[0].publicKey.pubKeyCredParams.map((p: { alg: number }) => p.alg), [-7, -257]);
+  assert.deepEqual([asked[0].publicKey.authenticatorSelection.userVerification, asked[1].publicKey.userVerification], ['required', 'required']);
+});
+
+test('a key without a PIN is told what to do, whoever notices it', async () => {
+  const [ready, challenge] = [await readyToOpen(100), await registerChallenge('ABCDEFGH')];
+  const both = async (check: (e: Error) => boolean) => {
+    await assert.rejects(open('phone.test', [], ready), check);
+    await assert.rejects(register('phone.test', 'ABCDEFGH', challenge), check);
+  };
+  for (const name of ['NotAllowedError', 'ConstraintError']) {
+    answering(async () => { throw new DOMException('no', name); });
+    await both(kindIs('notVerified', /security key needs a PIN: set one/));
+  }
+  // Another failure keeps its own words.
+  answering(async () => { throw new DOMException('bad site', 'SecurityError'); });
+  await both((e) => e.name === 'SecurityError');
+  // Touched only: present (1), key data (0x40), but not verified (4).
+  const authenticatorData = new Uint8Array(37).fill(0x41, 32, 33).buffer;
+  const some = new ArrayBuffer(1);
+  const response = { authenticatorData, getAuthenticatorData: () => authenticatorData, getPublicKey: () => some, clientDataJSON: some, signature: some };
+  answering(async () => ({ rawId: some, response }));
+  await both(kindIs('notVerified', /did not check who holds it/));
+  new Uint8Array(authenticatorData)[32] = 0x45;
+  assert.equal((await open('phone.test', [], ready)).session.expires, 100);
+  assert.equal((await register('phone.test', 'ABCDEFGH', challenge)).code, 'ABCDEFGH');
 });
 
 const held = (key: string) => ({ session: { key } }) as Open;

@@ -1,0 +1,2 @@
+- + Take a mistyped name off a person again with `jaira people unalias <name> <other-name>...`; it also says how many tickets still carry that name, since they belong to nobody on the list afterwards.
+- Read what `jaira people unalias` says about message keys: one that came with the name stays on the line, and its computer can read messages to that person until the key is edited out of `refs/jaira/people`.

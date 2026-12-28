@@ -92,6 +92,11 @@ var (
 	ErrTaken = errors.New("name belongs to another person")
 	// ErrUnknown means no person goes by that name.
 	ErrUnknown = errors.New("no person of that name")
+	// ErrJairaName means the name is the one the person is shown under, which
+	// can be changed but not taken away.
+	ErrJairaName = errors.New("name is the jaira name")
+	// ErrNotTheirs means the person has no such other name.
+	ErrNotTheirs = errors.New("not a name of that person")
 )
 
 // Parse reads the file. A line it cannot read — no colon, or nothing before
@@ -269,6 +274,39 @@ func (l *List) Alias(person, alias string) (bool, error) {
 	}
 	p.Aliases = append(p.Aliases, alias)
 	return true, nil
+}
+
+// Unalias takes other names off the person name means and returns them as they
+// stood on the line. All of them go or, with an error, none: their jaira name,
+// a name they do not have, and the ids and keys of their computers are refused.
+func (l *List) Unalias(name string, aliases ...string) ([]string, error) {
+	p := l.Find(name)
+	if p == nil {
+		return nil, fmt.Errorf("%w: %q", ErrUnknown, strings.TrimSpace(name))
+	}
+	for _, a := range aliases {
+		a = strings.TrimSpace(a)
+		switch {
+		case isKeyWord(a):
+			return nil, fmt.Errorf("%w: %q is a message key of a computer", ErrBadName, a)
+		case isToken(a):
+			return nil, fmt.Errorf("%w: %q is a token of the people file", ErrBadName, a)
+		case same(a, p.Name):
+			return nil, fmt.Errorf("%w: %q is what %s is shown as", ErrJairaName, a, p.Name)
+		case !containsFold(p.Aliases, a):
+			return nil, fmt.Errorf("%w: %s does not go by %q", ErrNotTheirs, p.Name, a)
+		}
+	}
+	gone, kept := []string{}, []string{}
+	for _, a := range p.Aliases {
+		if containsFold(aliases, a) {
+			gone = append(gone, a)
+		} else {
+			kept = append(kept, a)
+		}
+	}
+	p.Aliases = kept
+	return gone, nil
 }
 
 // AddKey puts a key word on the line of the person name means, adding the

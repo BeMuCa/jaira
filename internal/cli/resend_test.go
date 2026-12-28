@@ -94,6 +94,7 @@ func TestAWriteTheRefDidNotTakeIsToldOnceAndResentFromAnotherWorktree(t *testing
 	ok("ada", main, "pull", h)
 	gitRun(t, main, "remote", "set-url", "origin", "http://127.0.0.1:1/none")
 	ok("bob", wt, "note", h, "bob's note")
+	offChain(t, main, id)
 	gitRun(t, main, "remote", "set-url", "origin", bare)
 	f := remoteTicketFile(t, bare, id)
 	secondWriter(t, bare, root, id, strings.Replace(f, "goal: g", "goal: grace's goal", 1))

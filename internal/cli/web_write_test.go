@@ -936,6 +936,32 @@ func TestWebCreateWithoutFollowsNeedsAllFields(t *testing.T) {
 	b.want(200, "POST", "", `{`+b.follows()+`,"title":"x"}`)
 }
 
+// A ticket goes into the first lane of the board the page chose, and one for a
+// board that is not there is refused before anything is written.
+func TestThePageCreatesOnTheChosenBoard(t *testing.T) {
+	b := newWriteBoard(t)
+	bugsLanes(t, filepath.Join(b.dir, ".jaira", "boards", "bugs", "lanes"))
+	form := func(board string) string {
+		return `{"title":"t","goal":"g","context":"c","dod":["d"],"assignee":"ada","board":` + quote(board) + `}`
+	}
+	for _, c := range []struct{ board, wantBoard, wantLane string }{{"", "", "backlog"}, {"default", "", "backlog"}, {"bugs", "bugs", "found"}} {
+		ans := b.want(200, "POST", "", form(c.board))
+		got := jsonOf(t, b.dir, "show", ans["id"].(string))
+		if board, _ := got["board"].(string); board != c.wantBoard || got["status"] != c.wantLane {
+			t.Errorf("board %q: the ticket is in %v on %q; want %s on %q", c.board, got["status"], board, c.wantLane, c.wantBoard)
+		}
+	}
+	files := len(ticketFiles(t, b.dir))
+	for _, board := range []string{"gone", "No Board"} {
+		if code, ans := b.call("POST", "", form(board)); code < 400 || code >= 500 {
+			t.Errorf("ticket on %q: %d %v", board, code, ans)
+		}
+	}
+	if now := len(ticketFiles(t, b.dir)); now != files {
+		t.Errorf("%d ticket files, %d before: a refused one was written", now, files)
+	}
+}
+
 // A board template neither fills a gap nor moves the ticket to another board.
 func TestWebCreateIgnoresWhatATemplateNames(t *testing.T) {
 	b := newWriteBoard(t)

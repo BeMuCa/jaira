@@ -115,6 +115,7 @@ func TestTypedFetchReportsAMergeAndAHeldTicket(t *testing.T) {
 		}
 	}
 
+	offChain(t, ada, ids[0])
 	stderr := typedFetch(t, ada)
 	for _, want := range []string{
 		merged + ": someone else wrote it first; your change was merged into theirs",

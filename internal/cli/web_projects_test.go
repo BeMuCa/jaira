@@ -32,16 +32,7 @@ func webHome(t *testing.T) string {
 
 func testWebHub(t *testing.T, start string) http.Handler {
 	t.Helper()
-	hub := webHubFor(start)
-	hub.Start, hub.AllowHost = start, phoneHost
-	// The project list, as 'jaira web' reads it.
-	hub.Roots = func() []string {
-		roots := []string{start}
-		for _, p := range project.Load() {
-			roots = append(roots, p.Root)
-		}
-		return roots
-	}
+	hub := newWebHub(start, phoneHost, nil)
 	// A fetch is a child of this very binary, which here is the test.
 	open := hub.Open
 	hub.Open = func(root string) (*web.Handle, error) {

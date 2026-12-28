@@ -280,7 +280,7 @@
     failed={listState === 'error'}
     repo={live.repo}
     boards={live.data?.boards ?? []}
-    board={live.board}
+    board={route.view === 'epics' && !route.board ? null : live.board}
     view={route.view}
     {rail}
     drawer={layout.drawer}
@@ -357,7 +357,7 @@
         {#if live.repo && !repoInfo?.error}
           <!-- Keyed on the repo: switching it in the sidebar mounts a fresh page. -->
           {#key live.repo}
-            <EpicsPage repo={live.repo} rev={live.data} onopen={(id) => go({ ticket: id })} />
+            <EpicsPage repo={live.repo} rev={live.data} board={route.board} onboard={(b) => go({ board: b })} onopen={(id) => go({ ticket: id })} />
           {/key}
         {:else if repoInfo}
           {@render cannotOpen()}

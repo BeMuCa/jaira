@@ -1,24 +1,28 @@
-// Package phone lets a person decide about a ticket from a phone, and nobody
-// else: which phones may, whether a decision really was signed by one, and the
+// Package phone lets a person decide about a ticket from a phone or another
+// computer, and nobody else: which devices may (each is a Phone here, whatever
+// it is), whether a decision really was signed by one, and the
 // queue the cockpit takes decisions from. Beside it a second queue, ask.go: what
 // the page asks the cockpit for, and its answers. And change.go: what the page
 // writes itself, with no cockpit.
 //
-// Two signatures carry a decision. The phone's passkey, which the phone uses
-// only after Face ID, signs a session key and the hour it ends; that key,
-// which the browser never hands out, signs each decision. So the person looks
-// at the phone once, for every project of this computer, and every press after
-// that is still theirs, for the one project it names: a program on
-// this machine can read everything stored here and still sign nothing.
+// Two signatures carry a decision. The device's passkey, which it uses only
+// after it checked the person (Face ID, Touch ID, Windows Hello, a PIN), signs a
+// session key and the hour it ends; that key, which the browser hands to no
+// page, signs each decision. So the person is checked once, for every project of
+// this computer, and every press after that is for the one project it names: a
+// program can read everything this package stores and still sign nothing.
 //
 // What it does not stop: a program running as the same user can call
-// 'jaira move --force', or rewrite the files this package reads.
+// 'jaira move --force', or rewrite the files this package reads. One running as
+// the user of the browser can use an open session (docs/PHONE.md).
 package phone
 
 import (
 	"bytes"
+	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
@@ -35,7 +39,8 @@ import (
 )
 
 const (
-	// SessionFor is how long a phone stays open after Face ID.
+	// SessionFor is how long a device stays open once it checked the person, a
+	// computer as long as a phone: docs/PHONE.md says why.
 	SessionFor = 12 * time.Hour
 	// signedFor is how long after it was signed a decision may arrive.
 	signedFor = 2 * time.Minute
@@ -202,11 +207,11 @@ func open(s Signed, prefix, project string, phones []Phone, now time.Time, v any
 		}
 	}
 	if by == nil {
-		return refuse("phoneUnknown", "this phone is not registered (any more)")
+		return refuse("phoneUnknown", "this device is not registered (any more)")
 	}
 	ends := time.Unix(s.Session.Expires, 0)
 	if !now.Before(ends) {
-		return refuse("locked", "the page was opened more than %d hours ago; open it with Face ID again", int(SessionFor.Hours()))
+		return refuse("locked", "the page was opened more than %d hours ago; unlock it again", int(SessionFor.Hours()))
 	}
 	if ends.After(now.Add(SessionFor + time.Minute)) {
 		return refuse("locked", "the session is longer than %d hours", int(SessionFor.Hours()))
@@ -217,14 +222,14 @@ func open(s Signed, prefix, project string, phones []Phone, now time.Time, v any
 	if err := checkAuth(s.Session.AuthData, by.Host); err != nil {
 		return err
 	}
-	passkey, err := parseKey(by.Key)
+	client := sha256.Sum256(s.Session.ClientData)
+	signed := sha256.Sum256(append(bytes.Clone(s.Session.AuthData), client[:]...))
+	isSigned, err := passkey(by.Key)
 	if err != nil {
 		return err
 	}
-	client := sha256.Sum256(s.Session.ClientData)
-	signed := sha256.Sum256(append(bytes.Clone(s.Session.AuthData), client[:]...))
-	if !ecdsa.VerifyASN1(passkey, signed[:], s.Session.Signature) {
-		return refuse("locked", "the session was not signed by the phone %q", by.Name)
+	if !isSigned(signed[:], s.Session.Signature) {
+		return refuse("locked", "the session was not signed by the device %q", by.Name)
 	}
 	session, err := parseKey(s.Session.Key)
 	if err != nil {
@@ -242,6 +247,31 @@ func open(s Signed, prefix, project string, phones []Phone, now time.Time, v any
 	return nil
 }
 
+// minRSABits is what an RSA passkey has at least; Windows Hello makes 2048.
+const minRSABits = 2048
+
+// passkey reads a passkey's public key and returns its check of a signature
+// over a SHA-256 sum. The kind of key alone decides how: ES256, or RS256, the
+// only one some TPMs behind Windows Hello have. passkey.ts offers these two.
+func passkey(spki []byte) (isSigned func(sum, signature []byte) bool, err error) {
+	k, err := x509.ParsePKIXPublicKey(spki)
+	if err != nil {
+		return nil, refuse("again", "the passkey's key cannot be read")
+	}
+	switch k := k.(type) {
+	case *ecdsa.PublicKey:
+		if k.Curve == elliptic.P256() {
+			return func(sum, signature []byte) bool { return ecdsa.VerifyASN1(k, sum, signature) }, nil
+		}
+	case *rsa.PublicKey:
+		if k.N.BitLen() >= minRSABits {
+			return func(sum, signature []byte) bool { return rsa.VerifyPKCS1v15(k, crypto.SHA256, sum, signature) == nil }, nil
+		}
+	}
+	return nil, refuse("again", "the passkey's key is neither an ES256 one nor an RS256 one of at least %d bits; use another device or security key", minRSABits)
+}
+
+// parseKey reads a session key, which the page always makes as ES256.
 func parseKey(spki []byte) (*ecdsa.PublicKey, error) {
 	k, err := x509.ParsePKIXPublicKey(spki)
 	if err != nil {
@@ -298,7 +328,7 @@ func checkAuth(data []byte, host string) error {
 		return refuse("again", "the passkey belongs to another address than %s", host)
 	}
 	if data[32]&flagPresent == 0 || data[32]&flagVerified == 0 {
-		return refuse("again", "the phone did not check who holds it (Face ID, fingerprint or its code)")
+		return refuse("notVerified", "the device did not check who holds it (face, fingerprint or PIN); a security key needs a PIN: set one in the security key settings of your system or browser, then press again")
 	}
 	return nil
 }

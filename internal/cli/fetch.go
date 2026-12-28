@@ -355,6 +355,11 @@ func printDeparted(w io.Writer, departed []refsync.Departure) {
 	}
 	fmt.Fprintln(w)
 	for _, d := range departed {
+		if h := ticket.Handle(d.ID); d.Unsent {
+			fmt.Fprintf(w, "%-8s was taken off the remote, but a change that was never sent is still here: %s\n", h, d.Title)
+			fmt.Fprintf(w, "         put the ticket back with 'jaira pull %s' (with its file here, with the next write), or throw the change away with 'jaira snapshot --drop %s'\n", h, h)
+			continue
+		}
 		fmt.Fprintf(w, "%-8s left the board elsewhere, but is still here: %s\n", ticket.Handle(d.ID), d.Title)
 		fmt.Fprintf(w, "         file it too with 'jaira logbook %s', or 'jaira archive %s' — or put it back with 'jaira pull %s'\n",
 			ticket.Handle(d.ID), ticket.Handle(d.ID), ticket.Handle(d.ID))

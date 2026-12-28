@@ -17,9 +17,23 @@ func ProjectKey(canonicalPath string) string {
 	return slug(baseName(canonicalPath)) + "-" + hex.EncodeToString(sum[:])[:6]
 }
 
-// baseName is the last element of a path in either spelling: the registry
-// holds the paths of the machine jaira runs on, but a test or a copied
-// projects.json may carry the other kind, and filepath.Base only knows its own.
+// ProjectNames is what each of these projects is called to a person: its directory,
+// with the whole path where two have the same.
+func ProjectNames(roots []string) []string {
+	out, count := make([]string, len(roots)), map[string]int{}
+	for _, root := range roots {
+		count[baseName(root)]++
+	}
+	for i, root := range roots {
+		if out[i] = baseName(root); count[out[i]] > 1 {
+			out[i] += " (" + root + ")"
+		}
+	}
+	return out
+}
+
+// baseName is the last element of a path in either spelling: a copied
+// projects.json may carry another system's, and filepath.Base only knows its own.
 func baseName(p string) string {
 	p = strings.TrimRight(p, `/\`)
 	if i := strings.LastIndexAny(p, `/\`); i >= 0 {

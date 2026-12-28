@@ -7,7 +7,7 @@
   import { kindOf, messageOf, type HeadKind, type Message } from '../model/message';
 
   // until is when the open session ends, undefined while the page is locked.
-  // isReady: Face ID can be asked for at once.
+  // isReady: the passkey can be asked for at once.
   let { project, info, until, isReady, onunlock, onlock, onregistered }: {
     project: string; info: PhoneInfo; until?: number; isReady: boolean; onunlock: () => Promise<void>; onlock: () => Promise<void>; onregistered: () => void;
   } = $props();
@@ -30,7 +30,7 @@
 
   // The code once the computer took it. Checked before the passkey is made, so
   // a wrong one leaves none behind, and by a tap of its own: Safari asks for
-  // Face ID only when nothing was waited for since the tap.
+  // a passkey only when nothing was waited for since the tap.
   let checked = $state.raw<{ code: string; challenge: ArrayBuffer }>();
   // A code that is over leaves its button with it: the next one is typed anew.
   $effect(() => { if (!info.enrolling) checked = undefined; });
@@ -53,7 +53,7 @@
 {#if info.phones.length > 0}
   <section>
     {#if until === undefined}
-      <button class="btn primary grow" disabled={busy || !isReady} onclick={() => press(onunlock)}>Unlock with Face ID to decide</button>
+      <button class="btn primary grow" disabled={busy || !isReady} onclick={() => press(onunlock)}>Unlock to decide</button>
     {:else}
       <p>Open until {clock(new Date(until * 1000).toISOString())}</p>
       <button class="btn" disabled={busy} onclick={() => press(onlock, 'keyKept')}>Lock</button>
@@ -64,15 +64,16 @@
   {/if}
 {/if}
 {#if info.phones.length === 0 && !info.enrolling}
-  <MessageCard message={messageOf({ kind: 'notRegistered' }, "This phone cannot decide yet, only read. To register it for every project, run 'jaira web phone add' on the computer.")} />
+  <MessageCard message={messageOf({ kind: 'notRegistered' }, "This device cannot decide yet, only read. To register it for every project, run 'jaira web device add' on the computer.")} />
 {/if}
 {#if info.enrolling && checked}
-  <section>
-    <button class="btn primary grow" disabled={busy} onclick={() => press(enrol)}>Register with Face ID</button>
+  <section class="enrol">
+    <button class="btn primary" disabled={busy} onclick={() => press(enrol)}>Register this device</button>
+    <p class="muted">It asks for your face, your finger or a PIN: Face ID, Touch ID, Windows Hello, Android, or a security key with a PIN.</p>
   </section>
 {:else if info.enrolling}
   <form onsubmit={check}>
-    <label for="code">Register this phone for every project: the code from the computer</label>
+    <label for="code">Register this device for every project: the code from the computer</label>
     <div>
       <input id="code" class="field mono" bind:value={code} required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" />
       <button type="submit" class="btn primary" disabled={busy}>Check code</button>
@@ -87,4 +88,5 @@
   label { display: block; margin-bottom: 0.3rem; }
   input { flex: 1 1 auto; min-width: 0; }
   .grow { flex: 1 1 auto; }
+  .enrol { flex-direction: column; align-items: stretch; }
 </style>

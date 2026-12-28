@@ -1,3 +1,4 @@
+import type { Lane } from '@/entities/lane';
 import type { RepoInfo } from '@/shared/lib/live';
 import type { Mark } from '@/shared/lib/marks';
 
@@ -96,4 +97,11 @@ export interface BoardData {
   marks?: Mark[];
   logbook: BoardTicket[];
   to_file: number;
+}
+
+// One board of the project, as GET /api/boards lists them: today's first, which
+// is called 'default'.
+export interface BoardLanes {
+  name: string;
+  lanes: Lane[];
 }

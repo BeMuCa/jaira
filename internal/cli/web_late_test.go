@@ -285,7 +285,7 @@ func TestWebUnqueuedTicketWriteReachesTheOtherCloneAsAdvised(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ref, _, err := newRefSyncer(s, nil).Repo.Read(id)
+		ref, _, err := newSyncer(s, nil, nil).Repo.Read(id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -458,7 +458,17 @@ func waitsAs(t *testing.T, b *writeBoard, grace, id, state string) {
 	jsonOf(t, grace, "pull", id)
 	field := map[string]string{"merged": "context", "held": "goal"}[state]
 	say(t, grace, "set", id, field+"=TEAM")
-	b.want(200, "PATCH", "/"+id, `{"goal":"MINE"}`)
+	if state == "held" {
+		b.want(200, "PATCH", "/"+id, `{"goal":"MINE"}`)
+	} else {
+		// On the local ref it would be merged and sent in one go.
+		bare := strings.TrimSpace(gitOut(t, b.dir, "remote", "get-url", "origin"))
+		gitRun(t, b.dir, "remote", "set-url", "origin", "http://127.0.0.1:1/none")
+		b.want(200, "PATCH", "/"+id, `{"goal":"MINE"}`)
+		offChain(t, b.dir, id)
+		gitRun(t, b.dir, "remote", "set-url", "origin", bare)
+		say(t, b.dir, "fetch")
+	}
 	s, err := ticket.At(b.dir)
 	if err != nil {
 		t.Fatal(err)

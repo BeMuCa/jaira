@@ -110,13 +110,8 @@ func parsePlain(line []byte) (Mail, bool) {
 	return out, true
 }
 
-// seal encrypts m to the keys and signs it as this computer.
-func (m *machine) seal(mail Mail, to []Key) ([]byte, envelope, error) {
-	by := m.key().by()
-	plain, err := json.Marshal(sealed{By: by, Mail: mail})
-	if err != nil {
-		return nil, envelope{}, err
-	}
+// encrypt is plain for whoever holds one of the keys.
+func encrypt(plain []byte, to []Key) (string, error) {
 	var rcpt []age.Recipient
 	seen := map[string]bool{}
 	for _, k := range to {
@@ -128,15 +123,51 @@ func (m *machine) seal(mail Mail, to []Key) ([]byte, envelope, error) {
 	var buf bytes.Buffer
 	w, err := age.Encrypt(&buf, rcpt...)
 	if err != nil {
-		return nil, envelope{}, err
+		return "", err
 	}
 	if _, err := w.Write(plain); err != nil {
-		return nil, envelope{}, err
+		return "", err
 	}
 	if err := w.Close(); err != nil {
+		return "", err
+	}
+	return b64.EncodeToString(buf.Bytes()), nil
+}
+
+// decrypt opens what encrypt made for this computer: errNotForMe when it was made
+// for others, errForged when it is damaged.
+func (m *machine) decrypt(box string) ([]byte, error) {
+	raw, err := b64.DecodeString(box)
+	if err != nil {
+		return nil, errForged
+	}
+	r, err := age.Decrypt(bytes.NewReader(raw), m.box)
+	if err != nil {
+		var none *age.NoIdentityMatchError
+		if errors.As(err, &none) {
+			return nil, errNotForMe
+		}
+		return nil, errForged
+	}
+	plain, err := io.ReadAll(io.LimitReader(r, maxLine))
+	if err != nil {
+		return nil, errForged
+	}
+	return plain, nil
+}
+
+// seal encrypts m to the keys and signs it as this computer.
+func (m *machine) seal(mail Mail, to []Key) ([]byte, envelope, error) {
+	by := m.key().by()
+	plain, err := json.Marshal(sealed{By: by, Mail: mail})
+	if err != nil {
 		return nil, envelope{}, err
 	}
-	e := envelope{V: 1, At: mail.At.Format(time.RFC3339Nano), By: by, Box: b64.EncodeToString(buf.Bytes()), From: mail.From, Text: oldReader}
+	box, err := encrypt(plain, to)
+	if err != nil {
+		return nil, envelope{}, err
+	}
+	e := envelope{V: 1, At: mail.At.Format(time.RFC3339Nano), By: by, Box: box, From: mail.From, Text: oldReader}
 	e.Sig = b64.EncodeToString(ed25519.Sign(m.sign, e.payload(Slug(mail.To), Slug(mail.From))))
 	line, err := json.Marshal(e)
 	return line, e, err
@@ -169,21 +200,9 @@ func (m *machine) open(e envelope, to, from string, good, fresh []Key) (Mail, Ke
 	if m == nil {
 		return Mail{}, Key{}, errNotForMe
 	}
-	raw, err := b64.DecodeString(e.Box)
+	plain, err := m.decrypt(e.Box)
 	if err != nil {
-		return Mail{}, Key{}, errForged
-	}
-	r, err := age.Decrypt(bytes.NewReader(raw), m.box)
-	if err != nil {
-		var none *age.NoIdentityMatchError
-		if errors.As(err, &none) {
-			return Mail{}, Key{}, errNotForMe
-		}
-		return Mail{}, Key{}, errForged
-	}
-	plain, err := io.ReadAll(io.LimitReader(r, maxLine))
-	if err != nil {
-		return Mail{}, Key{}, errForged
+		return Mail{}, Key{}, err
 	}
 	var s sealed
 	if json.Unmarshal(plain, &s) != nil || s.By != e.By || !s.At.Equal(e.at()) ||

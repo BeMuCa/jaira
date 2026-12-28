@@ -15,6 +15,7 @@
 package web
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -66,7 +67,7 @@ type Ticket struct {
 	Rejected string `json:"rejected,omitzero"`
 	// RejectedWhy is the reason 'jaira reject' gave, shown on the card.
 	RejectedWhy string `json:"rejected_why,omitzero"`
-	// Board is the board it runs on, empty for the one Lanes answers.
+	// Board is the board it runs on, empty for today's.
 	Board string `json:"board,omitzero"`
 	// Question says the ticket waits for an answer.
 	Question bool `json:"question,omitzero"`
@@ -172,6 +173,13 @@ type Card struct {
 	Hidden bool `json:"hidden,omitempty"`
 }
 
+// BoardLanes is one board of the repository with its lanes, in its order. Name
+// is what 'jaira boards' calls it, "default" for today's.
+type BoardLanes struct {
+	Name  string `json:"name"`
+	Lanes []Lane `json:"lanes"`
+}
+
 // The kinds a Lane has.
 const (
 	LaneWork     = "work"
@@ -196,7 +204,8 @@ type Source interface {
 	// Unassigned is the open tickets in no epic; with all set, every ticket
 	// in no epic that ever was — finished, logged and archived ones too.
 	Unassigned(all bool) ([]Ticket, error)
-	Lanes() ([]Lane, error)
+	// Boards is every board of the repository, today's first.
+	Boards() ([]BoardLanes, error)
 	// Waiting is what waits for the person this command runs as.
 	Waiting() (Waiting, error)
 	// Summary is where the project stands for somebody who was away.
@@ -251,6 +260,8 @@ type Server struct {
 	// A name of somebody else is ErrConflict. nil: nobody is asked.
 	Name       func() any
 	AnswerName func(NameAnswer) error
+	// Workers looks at every worker of the person, whatever the project.
+	Workers func(context.Context) Workers
 	// Log records every error answer, failed fetch or push, and panic, with
 	// its time and cause. nil records nothing.
 	Log *log.Logger
@@ -364,7 +375,7 @@ func (s *Server) apiMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/epics", s.handleEpics)
 	mux.HandleFunc("GET /api/unassigned", s.handleUnassigned)
-	mux.HandleFunc("GET /api/lanes", s.handleLanes)
+	mux.HandleFunc("GET /api/boards", s.handleBoards)
 	mux.HandleFunc("POST /api/epics", s.handleCreateEpic)
 	mux.HandleFunc("PATCH /api/epics/{name}", s.handleSetEpic)
 	mux.HandleFunc("POST /api/epics/{name}/tickets", s.handleAssign)
@@ -383,6 +394,7 @@ func (s *Server) apiMux() *http.ServeMux {
 	mux.HandleFunc("POST /api/asks/answers", s.signed(s.handleAnswers))
 	mux.HandleFunc("POST /api/changes", s.signed(s.handleChange))
 	mux.HandleFunc("POST /api/summary", s.signed(s.handleSummary))
+	mux.HandleFunc("POST /api/workers", s.signed(s.handleWorkers))
 	return mux
 }
 
@@ -573,16 +585,21 @@ func statusOf(err error) int {
 	return http.StatusInternalServerError
 }
 
-func (s *Server) handleLanes(w http.ResponseWriter, _ *http.Request) {
-	lanes, err := s.Source.Lanes()
+func (s *Server) handleBoards(w http.ResponseWriter, _ *http.Request) {
+	boards, err := s.Source.Boards()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	if lanes == nil {
-		lanes = []Lane{}
+	if boards == nil {
+		boards = []BoardLanes{}
 	}
-	writeJSON(w, http.StatusOK, lanes)
+	for i := range boards {
+		if boards[i].Lanes == nil {
+			boards[i].Lanes = []Lane{}
+		}
+	}
+	writeJSON(w, http.StatusOK, boards)
 }
 
 func (s *Server) handleCreateEpic(w http.ResponseWriter, r *http.Request) {

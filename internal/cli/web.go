@@ -7,11 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -57,9 +59,18 @@ Besides the page the server answers a JSON API: /api/repos lists the
 repositories, /api/repos/{repo}/board the lanes and tickets of one,
 /api/repos/{repo}/tickets/{id} one ticket as 'jaira show --json' prints it, and
 /api/events is a live event stream that fires within a second of a change made
-by the CLI in another terminal. The epic endpoints (epics, unassigned, lanes,
+by the CLI in another terminal. The epic endpoints (epics, unassigned, boards,
 sync and the writes that sort tickets) answer under /api/repos/{repo}/ only;
 the root /api/epics and its siblings of earlier versions are gone.
+
+A repository with more than one board (see 'jaira boards') lists them under its
+name in the sidebar, "default" for today's. The Board shows the one chosen: its
+tickets in its lanes and their order, and "Create ticket" writes the ticket
+there. The Epics page has the same choice beside its filters, and "All boards":
+one board shows only its own tickets there, while every epic stays listed and
+its progress counts all its tickets. The choice stands in the address as
+board=<name>. A repository with one board has no such choice. Waiting and
+Overview always cover every board.
 
 The Epics view shows the epics of the repository selected in the sidebar and
 switches with it. On the right are the epics, each with its description, a
@@ -115,8 +126,9 @@ moves on, the longest waiting first. Each shows what the cockpit's Acceptance
 pane shows: the light with its first reason, goal, what was done and why, the
 definition of done, the review's notes by class, the recommendation of its
 explanation and the question it waits on. "Waits" counts from the ticket's last
-change. It only reads, until a phone is registered (below). Its Overview shows
-the cockpit's Overview.
+change. It only reads, until a device is registered (below). Its Overview shows
+the cockpit's Overview, and under "Workers" every worker of yours: all
+projects, all your computers, as 'jaira worker overview' does.
 
 Every answer with an error, every failed fetch or push and every crash is
 written with its time and cause to a log outside the repository; the command
@@ -124,26 +136,29 @@ prints its path when it starts.
 
 The page listens only on loopback and answers only requests that name a
 loopback host, so neither another machine nor another web site can reach it.
---allow-host <name> answers one more name, for reading only, so that a private
-proxy on the same machine can pass the page on to a phone:
+--allow-host <name> answers one more name, to read, so that a private
+proxy on the same machine can pass the page on to a phone or another computer:
 
   jaira web --no-open --port 7420 --allow-host board.example.ts.net
   tailscale serve --bg 7420
 
 Everybody who reaches that proxy can read every repository this server serves,
 their settings and lane files included; every change that comes through it is
-refused, but for what a registered phone signed.
+refused, unless a registered device signed it: a decision, an answer, a new
+ticket, an assignee.
 
-A phone may decide there as well, once 'jaira web phone add' registered it, for
-every repository: ok, fix or ticket on each note, a text, and Execute, as in the
-cockpit's Acceptance pane. The phone asks for Face ID (or its fingerprint or
-code) once and stays open for 12 hours or until "Lock", in all repositories;
-every Execute is signed on the phone, for that ticket of that repository as it
-was shown and once only. An open cockpit in that repository checks the
-signature again, carries the decision out and answers on the page; without one
-the decision waits. Such a phone also creates a ticket and changes the assignee
-of one, under Board, without a cockpit. Known limit: a program running as your user can still call
-'jaira move --force'; the signature protects the page, not the machine.
+A phone or a computer may decide there as well, once 'jaira web device add'
+registered it, for every repository: ok, fix or ticket on each note, a text, and
+Execute, as in the cockpit's Acceptance pane. The device checks you (Face ID,
+Touch ID, Windows Hello, a security key's PIN) once and stays open for 12 hours
+or until "Lock", in all repositories; every Execute is signed on the device, for
+that ticket of that repository as it was shown and once only. An open cockpit in
+that repository checks the signature again, carries the decision out and answers
+on the page; without one the decision waits. Once unlocked, the device also
+creates a ticket and changes the assignee of one, under Board: it signs the whole
+content, 'jaira web' checks that and writes it itself, without a cockpit. Known limit: a
+program running as your user can still call 'jaira move --force'; the signature
+protects the page, not the machine.
 docs/PHONE.md walks through it.
 
 Stop it with Ctrl-C.
@@ -212,33 +227,12 @@ every repository the project list knows. 'jaira self upgrade' restarts it.
 				defer logFile.Close()
 				logger = web.NewLogger(logFile)
 			}
-			hub := &web.Hub{
-				Roots: func() []string {
-					var roots []string
-					for _, p := range project.Load() {
-						roots = append(roots, p.Root)
-					}
-					// A start repository the list does not hold - a board nobody
-					// remembered, as in a temporary directory - is listed too,
-					// unless it is a linked worktree of one the list names.
-					if startRoot != "" && project.Board(startRoot) == project.Canonical(startRoot) {
-						roots = append(roots, startRoot)
-					}
-					return roots
-				},
-				Start:      startRoot,
-				AllowHost:  allowHost,
-				Open:       openWebRepo,
-				Version:    release.Current,
-				Latest:     selfupdate.PollCache,
-				FetchEvery: webFetchEvery,
-				Log:        logger,
-			}
+			hub := newWebHub(startRoot, allowHost, logger)
 			hub.Reconcile()
 			url := "http://" + l.Addr().String() + "/"
 			fmt.Fprintf(cmd.OutOrStdout(), "jaira web: %s  (Ctrl-C to stop)\n", url)
 			if allowHost != "" {
-				fmt.Fprintf(cmd.OutOrStdout(), "jaira web: also answers requests for %s, read only; what waits for you: /waiting; to decide there too: jaira web phone add\n", allowHost)
+				fmt.Fprintf(cmd.OutOrStdout(), "jaira web: also answers requests for %s, read only; what waits for you: /waiting; to decide and write tickets there too: jaira web device add\n", allowHost)
 			}
 			if logPath != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "jaira web: log %s\n", logPath)
@@ -289,7 +283,7 @@ every repository the project list knows. 'jaira self upgrade' restarts it.
 	cmd.Flags().BoolVar(&installSvc, "install-service", false, "run the board in the background from every login on (systemd user unit, launchd agent or scheduled task) and start it now")
 	cmd.Flags().BoolVar(&uninstallSvc, "uninstall-service", false, "stop the background service and remove it")
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "print the address but do not open a browser")
-	cmd.Flags().StringVar(&allowHost, "allow-host", "", "one more host name to answer, for reading only: the name a private proxy on this machine passes on")
+	cmd.Flags().StringVar(&allowHost, "allow-host", "", "one more host name to answer, for reading and for what a registered device signs: the name a private proxy on this machine passes on")
 	cmd.AddCommand(newWebPhoneCmd(), newWebDecisionsCmd(), newWebAsksCmd())
 	return cmd
 }
@@ -301,6 +295,48 @@ var openBrowser = web.OpenBrowser
 // address, so a bookmark, an installed page and a second 'jaira web' all find
 // the running one. 4242 is Kanzo's.
 const webDefaultPort = 4747
+
+// projectRoots are the boards jaira knows on this computer, and the one at start,
+// which may be one the list leaves out; "" for none.
+func projectRoots(start string) []string {
+	var roots []string
+	for _, p := range project.Load() {
+		roots = append(roots, p.Root)
+	}
+	if start != "" && !slices.Contains(roots, start) {
+		roots = append(roots, start)
+	}
+	return roots
+}
+
+// newWebHub serves the projects jaira knows and the one at start. One the list
+// does not hold - a board nobody remembered, as in a temporary directory - is
+// listed too, unless it is a linked worktree of one the list names.
+func newWebHub(start, allowHost string, logger *log.Logger) *web.Hub {
+	roots := func() []string {
+		if start == "" || project.Board(start) != project.Canonical(start) {
+			return projectRoots("")
+		}
+		return projectRoots(project.Canonical(start))
+	}
+	all := &overview{} // without a fetch: the hub fetches every project itself
+	return &web.Hub{
+		Roots:     roots,
+		Start:     start,
+		AllowHost: allowHost,
+		Open: func(root string) (*web.Handle, error) {
+			h, err := openWebRepo(root)
+			if err == nil {
+				h.Server.Workers = func(ctx context.Context) web.Workers { return all.workers(ctx, roots()) }
+			}
+			return h, err
+		},
+		Version:    release.Current,
+		Latest:     selfupdate.PollCache,
+		FetchEvery: webFetchEvery,
+		Log:        logger,
+	}
+}
 
 // webLogPath is where the log of 'jaira web' goes: beside the other state of
 // the repository it was started in, else in the jaira home.
@@ -454,6 +490,16 @@ func webRefused(y *refsync.Syncer, here *ticket.Store) []string {
 		out = append(out, r.TicketLine())
 	}
 	return out
+}
+
+// boardReadable says why a store opened with ticket.At holds no board. Not
+// ticket.Discover: it would go up and open a board above this one.
+func boardReadable(s *ticket.Store) error {
+	_, err := os.ReadDir(s.TicketsDir())
+	if os.IsNotExist(err) && ticket.Shared(s.Root) {
+		return nil // a clone of a shared board that holds no ticket yet
+	}
+	return err
 }
 
 // fetchInChild runs 'jaira fetch' as its own process, exactly as the

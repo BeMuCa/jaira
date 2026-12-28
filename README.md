@@ -74,9 +74,10 @@ mixes committed content with scratch state.
   project shown that wait for you, with the cockpit's light and the review's notes.
   `--allow-host <name>` lets a private proxy on the same machine, such as
   `tailscale serve`, pass the whole page on, every project of it, to read only —
-  until you register the phone with `jaira web phone add`: then Face ID opens
-  Execute, Translate, Explain and the open questions of your chats there, and the
-  open cockpit carries them out. A registered phone also creates a ticket and
+  until you register the phone or another computer with `jaira web device add`:
+  then Face ID, Touch ID, Windows Hello or a security key opens Execute,
+  Translate, Explain and the open questions of your chats there, and the open
+  cockpit carries them out. A registered device also creates a ticket and
   changes the assignee of one, without a cockpit ([docs/PHONE.md](docs/PHONE.md)).
   - Use case: sort a backlog into features with the mouse, then see how far
     each feature is.
@@ -606,6 +607,13 @@ refs/jaira/tickets/<id>         one ref per ticket, its tree carries <id>.md
 refs/jaira/milestones/<ID>      one ref per milestone, its tree carries <name>-<ID>.md
 ```
 
+A ticket written here is on `refs/jaira-local/tickets/<id>` until the remote has
+taken it, and every worktree of the clone reads that first: a move made in one
+shows on the board of all of them at once, without a network. The send leases on
+the state the change was made on. If somebody else wrote the ticket meanwhile,
+changes to different fields are brought together; where both changed the same
+field or the text, the first one on the remote stands and yours is kept and named.
+
 Those refs belong to no branch. The default refspec does not fetch them, so a
 teammate who does not use jaira sees none of it, and they never show up as a
 branch or in a hosting provider's web UI. The tree carries the whole file
@@ -1027,6 +1035,26 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
   clone there is recognised by its remotes, over https or ssh alike. The
   cockpit's Give back hands such a ticket to its worker there, or starts a new
   one there; while the machine does not answer, the ticket stays where it is.
+- Without ssh and without Herdr on both ends, two computers of yours can do the
+  same over the board's remote. On the one that is to run the workers, confirm
+  the other's key, allow it, and leave the listener running:
+
+  ```
+  jaira people trust <you> <fingerprint>     # on both, for the other's key
+  jaira worker allow <fingerprint>           # on the server, for the laptop
+  jaira worker listen                        # on the server, stays open
+  ```
+
+  Then, on the laptop, `jaira worker start <id> --on <server>` starts the ticket
+  as you see it, and its question and its end arrive in `jaira inbox`.
+  `jaira worker answer <id> <text> --on <server>` answers it. Only starting,
+  stopping, asking for the state and answering exist, and nothing you write is
+  run there. Allowing a computer lets whoever holds it run an agent on the other
+  one: allow only your own, and `jaira worker allow --rm <fingerprint>` when one
+  is lost.
+  `jaira worker overview` shows the workers of all your projects on all your
+  computers, those that wait for you first; so does the Workers tab of the
+  Overview in `jaira web`, on a phone too.
 - Several teamleads, one per project, can share a computer without agreeing
   on anything. `"max-workers": 3` in `~/.jaira/settings.json` lets at most three
   tickets have an agent open at once, over all repositories; the next start is
@@ -1237,7 +1265,7 @@ jaira                      open the home screen: your boards, and what each need
 jaira board                open the board here directly
 jaira web                  the board in the browser, every repository: Board, Epics (sort tickets into epics), Roadmap, Logbook, Release notes, Settings; /waiting: what waits for you
 jaira web --install-service    keep the board running in the background from every login (--uninstall-service removes it)
-jaira web phone add        let a phone decide on /waiting (Face ID) in every project; ls and rm list and remove phones
+jaira web device add       let a phone or a computer decide on /waiting (Face ID, Windows Hello, a security key) in every project; ls and rm list and remove phones
 jaira worker               the agents jaira started here and how each is doing; start <id>, logs <id>, stop <id> - in a Herdr tab, or as a background session of Claude Code
 jaira queue                which heavy commands run on this machine, what they take and who waits; queue run --as <kind> <command> joins the line
 jaira pr [<branch>]        where the branch's pull request stands (threads, CI, reviews); --watch follows it line by line
@@ -1338,7 +1366,7 @@ i         Comms: what was handed to you and the chat with everybody active in th
 M         only some milestones' tickets (space ticks, enter applies)
 l         every ticket linked to the selected one (l or esc closes it)
 L         Milestone Roadmap: bubbles filled by done/total, arrows for what comes after what
-S         settings: lanes, the default board, days of logbook shown
+S         settings: lanes, the default board, days of logbook shown, folding empty lanes
 
 Compact view (v): the whole flow as steps with arrows, agents counted per step,
 an arrow lit when work just moved. ad/←→ pick a step, enter opens it full width,
@@ -1414,6 +1442,12 @@ rather than grey. Those cards are read-only: `enter` opens one, and `m`, `x`, `R
 many days is `"logbook-days"` in `~/.jaira/settings.json`, editable on the
 settings screen (`S`); `0` takes them off the board. The same number is the
 window `jaira logbook` lists without `--since`.
+
+Every lane without tickets is a thin strip of its own. With
+`"fold-empty-lanes": true` in `~/.jaira/settings.json`, or "Fold empty lanes" on
+the settings screen (`S`), neighbouring ones share one strip: on top how many
+they are (`x3`), below it their names, or their initials where the height is
+short. `z` still widens every lane.
 
 `✎` comes from `updated-by`, written on every change. It marks somebody else's
 change, never your own, and "you" means any name you go by — the alias list, not

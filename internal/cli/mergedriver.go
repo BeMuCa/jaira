@@ -288,7 +288,7 @@ conflict is open the ticket is not sent to the remote; settling it releases it.`
 						if takeTheirs && ok {
 							if f == "body" {
 								d.SetBody(theirs)
-							} else if f == ticket.FieldExternal {
+							} else if merge.ParkedEntry(d, f, theirs) {
 								// Parked as the whole entry, not its value.
 								if err := d.SetEntry(f, theirs); err != nil {
 									return err

@@ -1,2 +1,2 @@
-- Create a ticket from a registered phone in three steps: open the board, tap "Create ticket" and then "Unlock with Face ID to create", fill the form in and press "Create ticket"; if no answer comes, press it again, the ticket is made once.
+- Create a ticket from a registered device in three steps: open the board, tap "Create ticket" and then "Unlock to create", fill the form in and press "Create ticket"; if no answer comes, press it again, the ticket is made once.
 - Close or reload "Create ticket" in `jaira web` without retyping: the form keeps what you typed, per repository, until the ticket is created or you empty every field.

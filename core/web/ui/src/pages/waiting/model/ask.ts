@@ -37,7 +37,7 @@ const LOST_S = 20;
 const ANSWERED_S = 120;
 // Opening a chat may take spawn.sh two minutes, after the ticket was pulled.
 const ACT_ANSWERED_S = 180;
-const notTaken = (project: string) => `No cockpit took it. Open a Claude Code session with the jaira cockpit in ${project}, or run jaira update there if one is open. Right after a phone was registered it may need a minute. Then press again.`;
+const notTaken = (project: string) => `No cockpit took it. Open a Claude Code session with the jaira cockpit in ${project}, or run jaira update there if one is open. Right after a device was registered it may need a minute. Then press again.`;
 
 // The press without the time jaira web was out of reach: it answered, or the
 // page was not looking meanwhile, behind a locked screen.

@@ -203,8 +203,10 @@ func userFile(name string) string {
 // for it. git's email and the alias file belong to whoever configured this
 // checkout and machine; under JAIRA_USER the one acting may be somebody else,
 // whose list --mine must not show the owner's tickets.
-func Aliases(dir string) []string {
-	list, git := Lookup(dir)
+func Aliases(dir string) []string { return AliasesIn(Lookup(dir)) }
+
+// AliasesIn is Aliases from what Lookup already read.
+func AliasesIn(list *people.List, git people.Me) []string {
 	rawName := raw(git.Git)
 	me := currentIn(list, git)
 	out := []string{me}
@@ -264,8 +266,10 @@ func IsMe(dir, who string) bool { return Matcher(dir)(who) }
 
 // Matcher is IsMe for many names: it reads who is acting once, here, and the
 // function it returns runs no git.
-func Matcher(dir string) func(who string) bool {
-	aliases := Aliases(dir)
+func Matcher(dir string) func(who string) bool { return MatcherOf(Aliases(dir)) }
+
+// MatcherOf is Matcher for names Aliases already found.
+func MatcherOf(aliases []string) func(who string) bool {
 	return func(who string) bool {
 		return slices.ContainsFunc(aliases, func(a string) bool { return Same(a, who) })
 	}

@@ -104,7 +104,7 @@ func TestKnownHandlesHoldRejectedOnes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	newRefSyncer(s, nil)
+	newSyncer(s, nil, nil)
 	if known := handlesOf(s); !known(h) || known("ZZZZZZ") {
 		t.Errorf("known: %v, a made-up one: %v", known(h), known("ZZZZZZ"))
 	}

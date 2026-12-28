@@ -11,8 +11,9 @@
   let { repo, epics, expanded = false, onassign, onremove, onclose, onreopen, onedit, onopen }: {
     // What is unfolded is remembered for each repository on its own.
     repo: string;
-    // hidden counts the tickets of an epic the filter keeps out of the list.
-    epics: (Epic & { hidden: number })[];
+    // hidden counts the tickets of an epic the filter keeps out of the list,
+    // elsewhere those on another board than the one shown.
+    epics: (Epic & { hidden: number; elsewhere: number })[];
     // Open every epic's ticket list: a filter's matches must not hide folded.
     // Unset again, each epic is back as the person left it. Nothing folds meanwhile.
     expanded?: boolean;
@@ -136,7 +137,7 @@
         <EpicProgress done={epic.done} signoff={epic.signoff} total={epic.total} />
         {#if epic.tickets.length === 0}
           <p class="drophint">
-            {#if epic.hidden > 0}No ticket of this epic matches the filter.{:else if epic.closed}No tickets.{:else}No tickets yet. Your teamlead proposes them.{/if}
+            {#if epic.hidden > 0}No ticket of this epic matches the filter.{:else if epic.elsewhere > 0}No ticket of this epic is on this board.{:else if epic.closed}No tickets.{:else}No tickets yet. Your teamlead proposes them.{/if}
           </p>
         {:else}
           <!-- toggle also fires when the page opens or closes the list itself: the

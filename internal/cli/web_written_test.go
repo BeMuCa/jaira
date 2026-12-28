@@ -37,7 +37,7 @@ func TestWebAnswersWhatTheWriteLeftNotWhatCameAfter(t *testing.T) {
 
 	// Wired as every jaira writer is: its writes are queued for the ref.
 	agent := &ticket.Store{Root: b.dir, Actor: "agent"}
-	newRefSyncer(agent, nil)
+	newSyncer(agent, nil, nil)
 	set := func(t *testing.T, id string, assignments ...string) {
 		if _, err := edit.Set(agent, nil, id, edit.ParseAssignments(assignments), false); err != nil {
 			t.Error(err)

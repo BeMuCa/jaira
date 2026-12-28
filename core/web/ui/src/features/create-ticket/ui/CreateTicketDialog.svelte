@@ -118,7 +118,7 @@
     try {
       const open = await phone.read();
       if (!open) {
-        tell('The page is locked. Unlock it with Face ID and press Create ticket again.');
+        tell('The page is locked. Unlock it and press Create ticket again.');
         return;
       }
       t = await createByPhone(repo, open, { ...body($state.snapshot(draft), board), epic }, draft.id, phone.here());
@@ -162,14 +162,14 @@
   onsubmit={submit} {onclose}
 >
   {#if access === 'unregistered'}
-    <p class="hint">To create a ticket here: run 'jaira web phone add' on the computer, and type the code at /waiting over HTTPS.</p>
+    <p class="hint">To create a ticket here: run 'jaira web device add' on the computer, and type the code at /waiting over HTTPS.</p>
   {:else if access === 'worktree'}
     <p class="hint">To create a ticket here: open the board of the main checkout.</p>
   {:else if access === ''}
     <p class="hint">Loading…</p>
   {:else}
     {#if access === 'locked'}
-      <button class="btn" type="button" onclick={signing!.unlock} disabled={!signing!.phone.isReady}>Unlock with Face ID to create</button>
+      <button class="btn" type="button" onclick={signing!.unlock} disabled={!signing!.phone.isReady}>Unlock to create</button>
     {/if}
     <label>Title <input class="field" bind:value={draft.title} autocomplete="off" /></label>
     <label>Goal <textarea class="field" rows="2" bind:value={draft.goal}></textarea></label>

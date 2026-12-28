@@ -297,6 +297,9 @@ func TestPhonesAreListedAndRemoved(t *testing.T) {
 	if w := b.decide(b.shown()); w.Code != 200 {
 		t.Fatalf("decide: %d %s", w.Code, w.Body)
 	}
+	if as, was := b.cli("web", "device", "ls"), b.cli("web", "phone", "ls"); as != was {
+		t.Fatalf("web device ls = %s, web phone ls = %s", as, was)
+	}
 	b.cli("web", "phone", "rm", "iPhone")
 	if got := b.take(); got != nil {
 		t.Fatalf("a removed phone decided: %v", got)
@@ -364,12 +367,12 @@ func TestAnAskReachesTheCockpitAndItsAnswerOnlyAnUnlockedPage(t *testing.T) {
 	w := httptest.NewRecorder()
 	b.page.ServeHTTP(w, r)
 	if w.Code != 200 || strings.Contains(w.Body.String(), "Meins") {
-		t.Fatalf("read without Face ID: %d %s", w.Code, w.Body)
+		t.Fatalf("read while locked: %d %s", w.Code, w.Body)
 	}
 }
 
 // What the Overview showed last is there for a page opened later without a
-// cockpit, and for nobody without Face ID.
+// cockpit, and for nobody while it is locked.
 func TestTheLastOverviewGoesOnlyToAnUnlockedPage(t *testing.T) {
 	b := newPhoneBoard(t)
 	id := strings.Repeat("a", 32)
@@ -403,7 +406,7 @@ func TestTheLastOverviewGoesOnlyToAnUnlockedPage(t *testing.T) {
 		w := httptest.NewRecorder()
 		b.page.ServeHTTP(w, r)
 		if strings.Contains(w.Body.String(), "secret") {
-			t.Fatalf("%s without Face ID: %d %s", path, w.Code, w.Body)
+			t.Fatalf("%s while locked: %d %s", path, w.Code, w.Body)
 		}
 	}
 }

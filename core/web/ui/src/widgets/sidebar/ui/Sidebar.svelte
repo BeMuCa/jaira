@@ -13,7 +13,7 @@
     failed?: boolean; // the repo list could not be loaded
     repo: string;
     boards: string[];
-    board: string; // '' is the default board
+    board: string | null; // '' is the default board, null all of them
     view: View;
     rail: boolean;
     drawer: boolean;
@@ -40,7 +40,7 @@
   const NEXT: Record<Mode, Mode> = { system: 'dark', dark: 'light', light: 'system' };
   const MODE_ICON: Record<Mode, IconName> = { system: 'system', dark: 'moon', light: 'sun' };
 
-  const isBoard = (b: string) => (b === 'default' ? board === '' : b === board);
+  const isBoard = (b: string) => board !== null && b === (board || 'default');
   const MOD_K = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
   const railName = $derived(rail ? 'Expand sidebar' : 'Collapse sidebar');
   const nested = $derived(boards.length > 1);

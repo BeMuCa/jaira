@@ -74,16 +74,6 @@ func queueEdit(t *testing.T, s side, id, old, text string) {
 	}
 }
 
-func adaWrites(t *testing.T, main side, id string) {
-	t.Helper()
-	if _, err := main.store.Mutate(id, func(tk *ticket.Ticket) error {
-		return tk.Doc().SetScalar(ticket.FieldContext, "ada's context")
-	}); err != nil {
-		t.Fatal(err)
-	}
-	flushSent(t, main)
-}
-
 func hasAdas(t *testing.T, remote, id string) {
 	t.Helper()
 	if !strings.Contains(remoteOf(t, remote, id), "ada's context") {
@@ -122,9 +112,9 @@ func TestAWriteWaitsInOneOutboxUnderBothSpellings(t *testing.T) {
 }
 
 func TestARefusedWriteDoesNotGoOutUnderTheOtherSpelling(t *testing.T) {
-	main, wt, id, remote := twoTrees(t)
+	_, wt, id, remote := twoTrees(t)
 	link := linked(t, wt)
-	conflict(t, main, link, id)
+	conflict(t, remote, link, id)
 	if _, err := wt.store.Mutate(id, func(tk *ticket.Ticket) error {
 		return tk.Doc().SetScalar(ticket.FieldGoal, "repeated")
 	}); err == nil {
@@ -138,13 +128,13 @@ func TestARefusedWriteDoesNotGoOutUnderTheOtherSpelling(t *testing.T) {
 // waits in the other, whichever way round: it is judged, not sent.
 func TestARefusalInOneOutboxHoldsTheWriteWaitingInTheOther(t *testing.T) {
 	for _, refusedInOld := range []bool{true, false} {
-		main, wt, id, remote := twoTrees(t)
+		_, wt, id, remote := twoTrees(t)
 		link := olderBuild(t, linked(t, wt))
 		first, second := link, wt
 		if !refusedInOld {
 			first, second = wt, link
 		}
-		conflict(t, main, first, id)
+		conflict(t, remote, first, id)
 		// Queued past the freshness check, which lets the write through only
 		// while both writes fall into one second.
 		queueEdit(t, second, id, "bob's second", "repeated")
@@ -195,7 +185,7 @@ func TestAnOldOutboxIsTakenOver(t *testing.T) {
 func TestTwoWritesOfOneTicketBecomeOne(t *testing.T) {
 	for _, oldFirst := range []bool{true, false} {
 		for _, raced := range []bool{false, true} {
-			main, wt, id, remote := twoTrees(t)
+			_, wt, id, remote := twoTrees(t)
 			link := olderBuild(t, linked(t, wt))
 			first, second := link, wt
 			if !oldFirst {
@@ -203,7 +193,7 @@ func TestTwoWritesOfOneTicketBecomeOne(t *testing.T) {
 			}
 			setGoal(t, first, id, "earlier")
 			if raced {
-				adaWrites(t, main, id)
+				elsewhere(t, remote, id)
 			}
 			queueEdit(t, second, id, "earlier", "later")
 
@@ -522,9 +512,9 @@ func TestAnUnreadableCollectionIsLeftForTheNextRun(t *testing.T) {
 func TestAnUnreadableOldOutboxHoldsEveryWrite(t *testing.T) {
 	for _, part := range []string{"", "tracks", "tracks/%s.json"} {
 		t.Run(part, func(t *testing.T) {
-			main, wt, id, remote := twoTrees(t)
+			_, wt, id, remote := twoTrees(t)
 			link := olderBuild(t, linked(t, wt))
-			conflict(t, main, link, id)
+			conflict(t, remote, link, id)
 			queueEdit(t, wt, id, "bob's second", "repeated")
 			path := filepath.Join(link.syncer.Box.Dir, filepath.FromSlash(strings.Replace(part, "%s", id, 1)))
 			locked(t, path)
@@ -603,7 +593,7 @@ func TestATreeMarkedUnderBothKeysIsTakenOverBeforeItIsSent(t *testing.T) {
 						t.Skipf("no symlinks here: %v", err)
 					}
 					link := olderBuild(t, at(t, path))
-					conflict(t, main, link, id)
+					conflict(t, remote, link, id)
 					queueEdit(t, wt, id, "bob's second", "repeated")
 					markWaiting(t, main, link.store.OldStateDir(), link.dir)
 					markWaiting(t, main, wt.store.StateDir(), wt.dir)

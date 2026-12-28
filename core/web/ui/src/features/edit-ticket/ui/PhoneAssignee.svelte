@@ -29,7 +29,7 @@
     const body = { ticket: id, assignee: edit.text, was: edit.was };
     await act(repo, id, 'assignee', async () => {
       const open = await phone.read();
-      if (!open) throw new Refused('The page is locked. Unlock it with Face ID and press Save again.', 'locked');
+      if (!open) throw new Refused('The page is locked. Unlock it and press Save again.', 'locked');
       if (pending?.body !== JSON.stringify(body)) pending = { body: JSON.stringify(body), id: newId() };
       const read = () => server.read(repo, id).then((t) => (putPanel(repo, t), t), () => undefined);
       try {
@@ -70,9 +70,9 @@
   {:else}
     <span>{ticket.assignee || 'nobody'}</span>
     {#if access === 'locked'}
-      <button class="btn sm" onclick={signing.unlock} disabled={!phone.isReady}>Unlock with Face ID to change it</button>
+      <button class="btn sm" onclick={signing.unlock} disabled={!phone.isReady}>Unlock to change it</button>
     {:else if access === 'unregistered'}
-      <span class="hint">To change it here: run 'jaira web phone add' on the computer, and type the code at /waiting over HTTPS.</span>
+      <span class="hint">To change it here: run 'jaira web device add' on the computer, and type the code at /waiting over HTTPS.</span>
     {:else if access === 'worktree'}
       <span class="hint">To change it here: open the board of the main checkout.</span>
     {/if}

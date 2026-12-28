@@ -22,6 +22,10 @@ type track struct {
 	// Refused is the file holding the version a teammate's write beat, while
 	// the ticket's file here still is that version.
 	Refused string `json:"refused,omitempty"`
+	// Lost is the digest of the last entry that left the queue refused, until the
+	// next one is queued. Another send that had listed it reads its fate here:
+	// neither the ref nor the mark above can say it, both move on.
+	Lost string `json:"lost,omitempty"`
 }
 
 // heldMax is how many states are kept. The ref can only be behind by the
@@ -137,6 +141,16 @@ func (b *Box) RefusedIDs() []string {
 		}
 	}
 	return ids
+}
+
+// Lost reports whether the last entry of the ticket to leave the queue was this
+// one, refused.
+func (b *Box) Lost(id string, op Op, content []byte) bool {
+	return b.track(id).Lost == lostDigest(op, content)
+}
+
+func lostDigest(op Op, content []byte) string {
+	return digest(append([]byte(op+"\n"), content...))
 }
 
 // ClearRefused ends a refusal of a ticket whose file has no version to take

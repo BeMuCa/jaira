@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"sort"
@@ -869,6 +870,8 @@ func commsRowText(e inbox.Entry) string {
 	switch {
 	case e.Kind == inbox.Message:
 		return inbox.Clean(boardPeople.Load().Canonical(e.From)) + "  " + inbox.Clean(e.Text)
+	case e.Kind == inbox.WorkerNews:
+		return inbox.Clean(cmp.Or(ticket.Handle(e.ID), "workers")) + "  " + inbox.Clean(e.Text)
 	case e.ID != "":
 		return inbox.Clean(ticket.Handle(e.ID)) + "  " + inbox.Clean(e.Title)
 	case inbox.AboutMessages(e.Kind):

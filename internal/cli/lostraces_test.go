@@ -47,12 +47,21 @@ func filedConflict(t *testing.T, args func(h string) []string, theirs func(bare,
 	return clone, id
 }
 
+// offChain takes a queued write off the local ref, as one queued by a jaira from
+// before that ref existed: it is merged in the file and told, where one on the
+// ref goes out merged without a word.
+func offChain(t *testing.T, dir, id string) {
+	t.Helper()
+	gitRun(t, dir, "update-ref", "-d", gitref.LocalRoot+"tickets/"+id)
+}
+
 // refusedBefore is what jaira 0.6.16 left where a background send met a
 // conflict: the note kept in a file, the ticket marked, the refusal on file and
 // nothing queued. This build merges the note instead.
 func refusedBefore(t *testing.T) (clone, id string) {
 	t.Helper()
 	clone, id = waitingConflict(t, note, graceWrites(t))
+	offChain(t, clone, id)
 	e, ok := refs.Pending(id)
 	if !ok {
 		t.Fatal("nothing queued")
@@ -283,6 +292,7 @@ func TestAConflictMetByAnotherTicketsCommandIsTold(t *testing.T) {
 		t.Run(cmd, func(t *testing.T) {
 			var other string
 			clone, id := waitingConflict(t, note, graceWrites(t))
+			offChain(t, clone, id)
 			args := []string{"create", "Other", "--goal", "g", "--context", "c", "--dod", "d"}
 			if cmd == "note" {
 				bare := strings.TrimSpace(gitOut(t, clone, "remote", "get-url", "origin"))
@@ -379,6 +389,7 @@ func TestAConflictMetInTheForegroundSurvivesAClosedOutput(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			// The write waits, and a second command's send meets the conflict.
 			clone, id := waitingConflict(t, tc.args, graceWrites(t))
+			offChain(t, clone, id)
 			r, w, err := os.Pipe()
 			if err != nil {
 				t.Fatal(err)
@@ -396,19 +407,19 @@ func TestAConflictMetInTheForegroundSurvivesAClosedOutput(t *testing.T) {
 		})
 	}
 	t.Run("the writing command", func(t *testing.T) {
-		clone, id := waitingConflict(t, note, graceWrites(t))
+		clone, id := waitingConflict(t, func(h string) []string { return []string{"set", h, "title=mine"} }, graceWrites(t))
 		r, w, err := os.Pipe()
 		if err != nil {
 			t.Fatal(err)
 		}
 		r.Close()
-		_ = binCmd(bin, clone, w, "note", ticket.Handle(id), "second").Run()
+		_ = binCmd(bin, clone, w, "set", ticket.Handle(id), "title=mine again").Run()
 		w.Close()
 		var next strings.Builder
 		if err := binCmd(bin, clone, &next, "list").Run(); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(next.String(), mergedLine(id)) {
+		if !strings.Contains(next.String(), ticket.Handle(id)+" is held, not sent: title changed on both sides") {
 			t.Errorf("the next command does not tell it: %q", next.String())
 		}
 	})
@@ -526,5 +537,26 @@ func TestAFetchSurvivesAnotherWorktreeThatCannotSend(t *testing.T) {
 	}
 	if out, err := runCLI(t, wt, "fetch"); err == nil {
 		t.Errorf("the broken tree's own fetch says nothing:\n%s", out)
+	}
+}
+
+// A filed ticket the remote took is told in words of its own: nothing was refused
+// and nothing is to be repeated.
+func TestAFiledTicketThatWasSentIsToldAsSent(t *testing.T) {
+	id := "01MASY05X6P152ZGE0N8MHERA9"
+	payload, text := lostLine(refsync.Report{Taken: true, Kept: "kept.md", Winner: &refsync.Winner{UpdatedBy: "ada"},
+		Result: outbox.Result{ID: id, Kind: outbox.KindTicket, Op: outbox.OpWrite}}, nil)
+	if payload["outcome"] != "filed" {
+		t.Errorf("payload: %v", payload)
+	}
+	for _, want := range []string{"MHERA9 was sent", "ada wrote it as well", "git show refs/jaira/tickets/" + id + ":" + id + ".md", "kept.md"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %q in %q", want, text)
+		}
+	}
+	for _, not := range []string{"not sent", "repeat", "first"} {
+		if strings.Contains(text, not) {
+			t.Errorf("%q in %q", not, text)
+		}
 	}
 }

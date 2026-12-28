@@ -26,14 +26,29 @@ import (
 // silently stops carrying tickets to the team.
 var refs *refsync.Syncer
 
-// newRefSyncer is the one place a store's ref syncer is wired: the settings'
+// attachRefs makes every write through this store also queue the ticket for its
+// ref. me is every name of this user in s, the first the one they act under.
+func attachRefs(s *ticket.Store, me []string) {
+	refs = newSyncer(s, me, shownName)
+	// Asked right after a fetch, which may have brought a new people list: the
+	// names shown from here on come from the same reading of it.
+	refs.WhoIsMe = func() func(string) bool {
+		list, git := coreidentity.Lookup(s.Root)
+		peopleCache = list
+		return coreidentity.MatcherOf(coreidentity.AliasesIn(list, git))
+	}
+	refs.PR = &refsync.PRPoll{Run: prRun, Look: prLook}
+	openedStore = s
+}
+
+// newSyncer is the one place a store's ref syncer is wired: the settings'
 // remote for this repository, "mine" through core/identity (aliases included,
 // so this package holds no second opinion about who someone is), and the name
 // func a refusal prints people by. The store records its writes through it and
 // reads the tickets that have no file here from it, so list, next and show are
-// never half a board. The CLI and the web server both build theirs here; what
-// differs is only the name func, because the CLI's lives on process state.
-func newRefSyncer(s *ticket.Store, name func(string) string) *refsync.Syncer {
+// never half a board. It touches nothing of the process: 'jaira web' has one per
+// board. me is as for attachRefs, name is what the syncer prints a person as.
+func newSyncer(s *ticket.Store, me []string, name func(string) string) *refsync.Syncer {
 	// The machine-wide setting in settings.json is only a default, and this
 	// resolves it against the repository actually in front of us. Everything
 	// downstream reads the answer off Repo.Remote rather than resolving it again,
@@ -42,20 +57,12 @@ func newRefSyncer(s *ticket.Store, name func(string) string) *refsync.Syncer {
 	y.IsMine = func(assignee string) bool {
 		return assignee != "" && coreidentity.IsMe(s.Root, assignee)
 	}
-	y.Me = coreidentity.Aliases(s.Root)
+	y.Me = me
 	y.WhoIsMe = func() func(string) bool { return coreidentity.Matcher(s.Root) }
 	y.Name = name
 	s.Recorder = y
 	s.Source = y
 	return y
-}
-
-// attachRefs makes every write through this store also queue the ticket for its
-// ref.
-func attachRefs(s *ticket.Store) {
-	refs = newRefSyncer(s, shownName)
-	refs.PR = &refsync.PRPoll{Run: prRun, Look: prLook}
-	openedStore = s
 }
 
 // fireHook calls the user's script for a move or a claim, for delivery that
@@ -464,6 +471,16 @@ func lostLine(r refsync.Report, here *ticket.Store) (payload map[string]any, tex
 		return map[string]any{key: r.ID, "outcome": "merged", "conflicts": r.Conflicts},
 			fmt.Sprintf("jaira: %s: someone else wrote it first; your edit was merged into their version and goes out with the next send%s",
 				name, mergedClashes(r.Conflicts))
+	}
+	if r.Taken {
+		who := "somebody else wrote it as well"
+		if r.Winner != nil {
+			who = r.Winner.Beside()
+		}
+		return map[string]any{key: r.ID, "outcome": "filed", "winner": r.Winner, "root": r.Root, "kept": r.Kept},
+			// 'jaira show' would print the filed file, where this tree has it.
+			fmt.Sprintf("jaira: %s was sent, but the file you filed away lacks a change: %s\n  'git show %s:%s.md' prints what the remote has; the filed version is kept in %s",
+				ticket.Handle(r.ID), who, gitref.RefName(r.ID), r.ID, r.Kept)
 	}
 	line := "someone else wrote it first"
 	if r.Winner != nil {

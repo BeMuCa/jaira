@@ -61,6 +61,16 @@ func setField(t *testing.T, s side, id, key, val string) {
 	write(t, s, id, func(tk *ticket.Ticket) error { return tk.Doc().SetScalar(key, val) })
 }
 
+// offChain takes a queued write off the local ref, as one queued by a jaira from
+// before that ref existed: a refusal is then merged in the file instead.
+func offChain(t *testing.T, s side, id string) {
+	t.Helper()
+	l := local(t, s, id)
+	if err := s.syncer.Repo.DropLocal(id, l); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func flush(t *testing.T, s side) []refsync.Report {
 	t.Helper()
 	r, err := s.syncer.Flush()
@@ -121,6 +131,7 @@ func TestAWriteAfterARejectedPushKeepsTheTeammatesField(t *testing.T) {
 	sent(t, grace)
 
 	setField(t, ada, id, "goal", "X")
+	offChain(t, ada, id)
 	r := one(t, ada)
 	if !r.Merged || len(r.Fields) != 0 {
 		t.Fatalf("want a clean merge, got %+v", r)
@@ -139,6 +150,7 @@ func TestTheMergeBaseIsRightAfterSeveralCommits(t *testing.T) {
 		sent(t, grace)
 	}
 	setField(t, ada, id, "goal", "X")
+	offChain(t, ada, id)
 	if r := one(t, ada); !r.Merged || len(r.Fields) != 0 {
 		t.Fatalf("want a clean merge, got %+v", r)
 	}
@@ -230,9 +242,6 @@ func TestAFetchDuringAWriteDoesNotMoveTheLease(t *testing.T) {
 		}
 		return tk.Doc().SetScalar("goal", "X")
 	})
-	if r := one(t, ada); !r.Merged {
-		t.Fatalf("want a merge, got %+v", r)
-	}
 	sent(t, ada)
 	has(t, "the remote", remoteOf(t, remote, id), "context: TEAM", "goal: X")
 }
@@ -367,6 +376,7 @@ func TestACRLFFileStaysCRLF(t *testing.T) {
 	setField(t, grace, id, "context", "TEAM")
 	sent(t, grace)
 	setField(t, ada, id, "goal", "X")
+	offChain(t, ada, id)
 	if r := one(t, ada); !r.Merged || len(r.Fields) != 0 {
 		t.Fatalf("want a clean merge, got %+v", r)
 	}
@@ -384,6 +394,7 @@ func TestAChangedTitleKeepsTheFilesPath(t *testing.T) {
 	setField(t, grace, id, "title", "renamed")
 	sent(t, grace)
 	setField(t, ada, id, "goal", "X")
+	offChain(t, ada, id)
 	one(t, ada)
 	paths, _ := filepath.Glob(filepath.Join(ada.store.TicketsDir(), id+"*.md"))
 	if len(paths) != 1 || !strings.HasSuffix(paths[0], "-shared.md") {
@@ -395,7 +406,7 @@ func TestAChangedTitleKeepsTheFilesPath(t *testing.T) {
 func TestNoFileOnThisBranch(t *testing.T) {
 	for _, field := range []string{"context", "goal"} {
 		t.Run(field, func(t *testing.T) {
-			ada, grace, id, _ := bothHold(t)
+			ada, grace, id, remote := bothHold(t)
 			setField(t, grace, id, "goal", "THEIRS")
 			sent(t, grace)
 			setField(t, ada, id, field, "OURS")
@@ -406,11 +417,10 @@ func TestNoFileOnThisBranch(t *testing.T) {
 			r := one(t, ada)
 			paths, _ = filepath.Glob(filepath.Join(ada.store.TicketsDir(), id+"*.md"))
 			if field == "context" {
-				if r.Outcome == outbox.Held || len(paths) != 0 {
-					t.Fatalf("want only a requeue, got %+v %v", r, paths)
+				if r.Outcome != outbox.Sent || len(paths) != 0 {
+					t.Fatalf("want it sent and no file made, got %+v %v", r, paths)
 				}
-				e, _ := ada.syncer.Pending(id)
-				has(t, "the queued write", e.Content, "context: OURS", "goal: THEIRS")
+				has(t, "the remote", remoteOf(t, remote, id), "context: OURS", "goal: THEIRS")
 				return
 			}
 			if r.Outcome != outbox.Held || len(paths) != 1 {
@@ -454,7 +464,7 @@ func TestAKilledFlushMergesAgainToTheSameFile(t *testing.T) {
 	if err := ada.syncer.Box.Drop(id); err != nil {
 		t.Fatal(err)
 	}
-	if err := ada.syncer.Box.QueueBased(id, []byte(old.Content), []byte(old.Base), old.Lease, old.Seen, old.By); err != nil {
+	if err := ada.syncer.Box.QueueBased(id, []byte(old.Content), []byte(old.Base), old.Lease, old.Seen, old.By, false); err != nil {
 		t.Fatal(err)
 	}
 	if r := one(t, ada); r.Outcome != outbox.Held {
@@ -488,6 +498,7 @@ func TestTwoFlushesAtOnce(t *testing.T) {
 func TestPullAndReleaseLeaveAQueuedWriteAlone(t *testing.T) {
 	ada, _, id, _ := bothHold(t)
 	setField(t, ada, id, "goal", "X")
+	offChain(t, ada, id)
 	if _, err := ada.syncer.Release(id, true); err == nil {
 		t.Error("release over an unsent write")
 	}
@@ -533,6 +544,9 @@ func entryIn(t *testing.T, state string) (ada, grace side, id string) {
 	setField(t, grace, id, map[string]string{"merged": "context", "held": "goal"}[state], "TEAM")
 	sent(t, grace)
 	setField(t, ada, id, "goal", "MINE")
+	if state == "merged" {
+		offChain(t, ada, id)
+	}
 	if r := one(t, ada); state == "merged" && (!r.Merged || r.Outcome == outbox.Held) || state == "held" && r.Outcome != outbox.Held {
 		t.Fatalf("%s: got %+v", state, r)
 	}
@@ -675,6 +689,7 @@ func sameOnBothSides(t *testing.T) (ada side, id string) {
 	t.Helper()
 	ada, grace, id, _ := bothHold(t)
 	setField(t, ada, id, "goal", "SAME")
+	offChain(t, ada, id)
 	setField(t, grace, id, "goal", "SAME")
 	setField(t, grace, id, "question", "more")
 	sent(t, grace)
@@ -749,6 +764,7 @@ func TestASentButUnsettledWriteUndoesNothing(t *testing.T) {
 						pull()
 						setField(t, grace, id, "context", "TEAM")
 						sent(t, grace)
+						offChain(t, ada, id)
 						if r := one(t, ada); !r.Merged {
 							t.Fatalf("want merged, got %+v", r)
 						}
@@ -806,6 +822,7 @@ func TestAMergeWaitsForTheQueueBeforeItWritesTheFile(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/timeout=%v", name, timeout), func(t *testing.T) {
 				ada, grace, id, remote := bothHold(t)
 				setField(t, ada, id, "question", "MINE")
+				offChain(t, ada, id)
 				if name == "settle" { // grace's text says it already
 					setField(t, grace, id, "question", "MINE")
 				}
@@ -871,6 +888,7 @@ func TestAMergeWhoseOldFileCannotBeRecordedSaysWhatHappened(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			ada, grace, id, _ := bothHold(t)
 			setField(t, ada, id, "goal", "SAME")
+			offChain(t, ada, id)
 			if field == "" {
 				setField(t, grace, id, "goal", "SAME")
 				setField(t, grace, id, "question", "more")

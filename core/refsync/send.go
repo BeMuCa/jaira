@@ -45,13 +45,16 @@ func (s sender) push(id string, op outbox.Op, content []byte, lease string) (str
 // happens to the entry (outbox.Flush): nil when the ref says what the entry
 // says; ErrRaceLost when somebody else beat it: a write stays queued and Flush
 // merges it into theirs (mergeRefusedTicket), a delete is on file and dropped;
-// errKept, which is an ErrRaceLost too, when a write cannot be merged and is
-// kept and on file instead; ErrSuperseded when it is no longer the queued one;
+// lostError, which is an ErrRaceLost too, says that it is on file, as for a
+// write that cannot be merged and is kept instead; ErrSuperseded when it is no longer the queued one;
 // any other error leaves it queued.
 func (s sender) send(id string, op outbox.Op, content []byte, lease string) (string, error) {
-	var sha, tip string
+	sha, done, err := s.sendLocal(id, op, content)
+	if done {
+		return sha, err
+	}
+	var tip string
 	var now []byte
-	var err error
 	e, ok := s.y.Box.Pending(id)
 	contested := ok && e.Contested
 	if contested {
@@ -75,7 +78,7 @@ func (s sender) send(id string, op outbox.Op, content []byte, lease string) (str
 		return tip, nil // the ref says exactly this already
 	}
 	if s.superseded(id, op, content) {
-		return "", outbox.ErrSuperseded
+		return "", s.elsewhere(id, op, content)
 	}
 	ours := !contested && s.y.Box.Held(id, now)
 	if op == outbox.OpWrite {
@@ -90,30 +93,26 @@ func (s sender) send(id string, op outbox.Op, content []byte, lease string) (str
 		}
 		return sha, err
 	}
-	if op == outbox.OpDelete {
-		return "", s.lost(id, op)
-	}
-	// Merged by Flush, except where there is no file to merge into, its tree
-	// being gone, and where the ref holds what this tree wrote after it (the
-	// write waited in a second outbox): merging would bring old values back.
-	if s.y.Store != nil && !s.y.Box.HeldBefore(id, content, now) {
-		return "", fmt.Errorf("%w: somebody else wrote it", gitref.ErrRaceLost)
-	}
-	if _, err := s.y.Box.Refuse(id, content); err != nil {
-		return "", err
-	}
-	if err := s.lost(id, op); !errors.Is(err, gitref.ErrRaceLost) {
-		return "", err
-	}
-	if err := s.y.Box.Settle(e); err != nil {
-		return "", err
-	}
-	return "", errKept
+	return "", s.beaten(id, op, content, lease)
 }
 
-// errKept is ErrRaceLost for a ticket write that is kept in a file and on file
-// (LostRaces) and has left the queue.
-var errKept = fmt.Errorf("%w: somebody else wrote it, your version is kept", gitref.ErrRaceLost)
+// beaten is the answer for a write or a delete somebody else beat. A write is
+// merged by Flush, except where there is no file to merge into, its tree being
+// gone, and where the ref holds what this tree wrote after it (the write waited
+// in a second outbox): merging would bring old values back. That one, and a
+// delete, is told and dropped (lost).
+func (s sender) beaten(id string, op outbox.Op, content []byte, ours string) error {
+	if op == outbox.OpWrite && s.y.Store != nil {
+		now, _, err := s.Repo.Read(id)
+		if err != nil && !errors.Is(err, gitref.ErrNoRef) {
+			return err
+		}
+		if !s.y.Box.HeldBefore(id, content, now) {
+			return fmt.Errorf("%w: somebody else wrote it", gitref.ErrRaceLost)
+		}
+	}
+	return s.lost(id, op, content, ours)
+}
 
 // builtOn reports whether the entry was made on top of the state now, so that
 // it may go over it: now is the file it was first written from or a write it
@@ -133,6 +132,20 @@ func (s sender) builtOn(e outbox.Entry, now []byte) bool {
 func (s sender) superseded(id string, op outbox.Op, content []byte) bool {
 	e, ok := s.y.Box.Pending(id)
 	return !ok || e.Op != op || e.Content != string(content)
+}
+
+// elsewhere is the answer for an entry that is superseded. One that another send
+// had refused is on file, and no less refused for this one, whose caller may be
+// waiting to say what became of the write.
+func (s sender) elsewhere(id string, op outbox.Op, content []byte) error {
+	if !s.y.Box.Lost(id, op, content) {
+		return outbox.ErrSuperseded
+	}
+	r := Report{Kept: s.y.Box.Refused(id)}
+	if w, err := s.y.winner(id); err == nil {
+		r.Winner = w
+	}
+	return lostError{r}
 }
 
 // reason is what git said about a refused push.
@@ -190,20 +203,11 @@ func (y *Syncer) RepoState() string {
 func (y *Syncer) markName() string { return filepath.Base(filepath.Dir(y.Box.Dir)) }
 
 // noteWaiting brings this tree's file in waitingDir in line with its outbox.
-func (y *Syncer) noteWaiting() {
-	dir := y.waitingDir()
-	mark := filepath.Join(dir, y.markName())
-	entries, err := y.Box.List()
-	if err != nil {
-		return
-	}
-	if len(entries) == 0 {
-		_ = os.Remove(mark)
-		return
-	}
-	if os.MkdirAll(dir, 0o755) == nil {
-		_ = ticket.WriteAtomic(mark, []byte(y.realRoot+"\n"))
-	}
+func (y *Syncer) noteWaiting() { y.Box.NoteWaiting(y.waitingMark()) }
+
+// waitingMark is that file and what is in it.
+func (y *Syncer) waitingMark() (file, text string) {
+	return filepath.Join(y.waitingDir(), y.markName()), y.realRoot + "\n"
 }
 
 // Waiting reports whether any working tree of this clone has a write that has

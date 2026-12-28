@@ -176,7 +176,7 @@ func TestNoAnswerThroughTheProxyNamesALocalPath(t *testing.T) {
 	phonePage := "/p/" + repos[0].Key + "/api"
 	local := 0
 	for _, path := range []string{"/api/repos", phonePage + "/sync", phonePage + "/waiting", phonePage + "/phone", "/api/search?q=shared",
-		at + "/board", at + "/sync", at + "/tickets/" + id, at + "/tickets/nope", at + "/epics", at + "/unassigned", at + "/lanes",
+		at + "/board", at + "/sync", at + "/tickets/" + id, at + "/tickets/nope", at + "/epics", at + "/unassigned", at + "/boards",
 		at + "/roadmap", at + "/logbook", at + "/release"} {
 		got := ask(phone, path)
 		if named(got) {

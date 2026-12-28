@@ -30,6 +30,7 @@
   const more = $derived(
     [
       `lane ${badgeLane(ticket)}`,
+      ticket.board && `board ${ticket.board}`,
       ticket.assignee && `assignee ${ticket.assignee}`,
       place,
       how === 'left' && 'left unfinished',

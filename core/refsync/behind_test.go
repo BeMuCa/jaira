@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -153,8 +152,11 @@ func TestAnUnsentWriteIsNotShownAsBehind(t *testing.T) {
 	if got := ada.syncer.Ahead([]*ticket.Ticket{tk}); got[id] != nil {
 		t.Error("an unsent write is shown as behind its ref, though pull will refuse it")
 	}
-	if _, err := ada.syncer.Pull(id, false); !errors.Is(err, refsync.ErrUnsent) {
-		t.Errorf("pull over the unsent write: %v, want ErrUnsent", err)
+	if _, err := ada.syncer.Pull(id, false); err != nil {
+		t.Error(err)
+	}
+	if now, err := ada.store.Load(id); err != nil || !strings.Contains(string(now.Doc().Bytes()), "not sent yet") {
+		t.Errorf("the pull took the unsent write off the file: %v", err)
 	}
 }
 

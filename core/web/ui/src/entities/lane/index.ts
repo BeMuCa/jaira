@@ -1,4 +1,3 @@
-export { fetchLanes } from './api/lanes';
 export {
   addLane, adoptLane, fetchLaneEditor, fetchLaneFile, moveLane, newLane, publishLane, refreshLane, removeLane, saveLaneFile,
 } from './api/editor';

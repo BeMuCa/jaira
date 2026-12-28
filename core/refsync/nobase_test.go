@@ -253,6 +253,9 @@ func pairRow(t *testing.T, root, id, queued, next, by, team, when string) {
 			return fm(t, fm(t, c, field, "GRACE1"), ticket.FieldUpdatedBy, "grace")
 		})
 		setField(t, ada, id, "goal", "ADA1")
+		if first == "merged" {
+			offChain(t, ada, id)
+		}
 		flush(t, ada)
 		if e, ok := ada.syncer.Pending(id); !ok || (first == "held") != (len(e.Held()) > 0) {
 			t.Fatalf("no %s entry waits: %v %+v", first, ok, e)

@@ -81,6 +81,11 @@ type Result struct {
 	Conflicts []Conflict
 	// Notes explains automatic resolutions, for the caller to log.
 	Notes []string
+	// Contested names the fields both sides changed to different values and a
+	// rule settled, so one side's change is not in Merged. A caller that must
+	// not lose either looks here as well as at Conflicts. updated-at and
+	// updated-by are left out: every write changes them.
+	Contested []string
 }
 
 // Clean reports whether the merge needs no human attention.
@@ -143,6 +148,12 @@ func Merge(base, ours, theirs []byte, lanes *lane.Set) (*Result, error) {
 			if err := mergeParked(key, bd, od, td); err != nil {
 				return nil, err
 			}
+		case (listFields[key] || key == ticket.FieldApproved) && !isList(key, bd, od, td):
+			// Edited by hand into something else: read as a list it is empty,
+			// and that would take the good side's values away.
+			if err := mergeOpaque(key, bd, od, td, res); err != nil {
+				return nil, err
+			}
 		case key == ticket.FieldApproved:
 			if err := mergeApproved(bd, od, td, theirsIsNewer); err != nil {
 				return nil, err
@@ -167,7 +178,7 @@ func Merge(base, ours, theirs []byte, lanes *lane.Set) (*Result, error) {
 					return nil, err
 				}
 			}
-		case key == ticket.FieldExternal:
+		case key == ticket.FieldExternal, isCollection(key, bd, od, td):
 			// Never interpreted, so never merged: whichever side changed it wins,
 			// and if both did it is a conflict the tool has no basis to resolve.
 			if err := mergeOpaque(key, bd, od, td, res); err != nil {
@@ -209,7 +220,7 @@ func Merge(base, ours, theirs []byte, lanes *lane.Set) (*Result, error) {
 	}
 	for _, c := range res.Conflicts {
 		names = append(names, c.Field)
-		if err := od.SetScalar(theirsKey(c.Field), c.Theirs); err != nil {
+		if err := od.SetScalar(TheirsKey(c.Field), c.Theirs); err != nil {
 			return nil, err
 		}
 	}
@@ -233,9 +244,9 @@ func Merge(base, ours, theirs []byte, lanes *lane.Set) (*Result, error) {
 // FieldConflicts names the frontmatter key listing fields left unresolved.
 const FieldConflicts = "merge-conflicts"
 
-// theirsKey is where the losing side of a conflict is parked so nothing is lost
+// TheirsKey is where the losing side of a conflict is parked so nothing is lost
 // and a human can see both versions.
-func theirsKey(field string) string { return theirsPrefix + field }
+func TheirsKey(field string) string { return theirsPrefix + field }
 
 const theirsPrefix = "conflict-theirs-"
 
@@ -298,6 +309,27 @@ func unionKeys(bd, od, td *ticket.Doc) []string {
 	return out
 }
 
+// isCollection reports whether any side holds a list or a mapping under a key
+// no rule here knows.
+func isCollection(key string, docs ...*ticket.Doc) bool {
+	return slices.ContainsFunc(docs, func(d *ticket.Doc) bool {
+		_, _, err := d.Scalar(key)
+		return err != nil
+	})
+}
+
+// isList reports whether every side that has the key holds a list under it, or
+// nothing.
+func isList(key string, docs ...*ticket.Doc) bool {
+	return !slices.ContainsFunc(docs, func(d *ticket.Doc) bool {
+		if _, err := d.List(key); err == nil {
+			return false
+		}
+		v, _, err := d.Scalar(key)
+		return err != nil || v != ""
+	})
+}
+
 func scalarOf(d *ticket.Doc, key string) string {
 	v, _, err := d.Scalar(key)
 	if err != nil {
@@ -322,6 +354,9 @@ func mergeScalar(key string, bd, od, td *ticket.Doc, res *Result, theirsIsNewer 
 	if proseFields[key] {
 		res.Conflicts = append(res.Conflicts, Conflict{Field: key, Ours: o, Theirs: t, Base: b})
 		return nil
+	}
+	if key != ticket.FieldUpdatedBy {
+		res.Contested = append(res.Contested, key)
 	}
 	if theirsIsNewer {
 		res.Notes = append(res.Notes, fmt.Sprintf("%s: took the newer side (%q over %q)", key, t, o))
@@ -349,14 +384,40 @@ func mergeOpaque(key string, bd, od, td *ticket.Doc, res *Result) error {
 	return nil
 }
 
+// ParkedEntry reports whether theirs, parked in d for key, is mergeOpaque's: the
+// whole entry and not its value. ticket.Doc.SetEntry takes it.
+func ParkedEntry(d *ticket.Doc, key, theirs string) bool {
+	if key == ticket.FieldExternal || key == ticket.FieldApproved || listFields[key] || isCollection(key, d) {
+		return true
+	}
+	// Plain text is no YAML mapping, and asked for a key it fails like a list does.
+	if !strings.HasPrefix(theirs, key+":") {
+		return false
+	}
+	t, err := ticket.ParseDoc([]byte("---\n" + theirs + "\n---\n"))
+	return err == nil && isCollection(key, t)
+}
+
 func mergeList(key string, bd, od, td *ticket.Doc, res *Result) error {
 	o, _ := od.List(key)
 	t, _ := td.List(key)
 	b, _ := bd.List(key)
 
-	// Union, minus anything deliberately removed on exactly one side. A removal
-	// is only honoured when the other side did not also change the list, so a
-	// concurrent addition is never silently discarded.
+	// Changed on one side only: that side's list is the answer, removals
+	// included.
+	switch {
+	case equal(o, t), equal(t, b):
+		return nil
+	case equal(o, b):
+		if td.Entry(key) == "" {
+			return od.Remove(key)
+		}
+		return od.SetList(key, t)
+	}
+
+	// Changed on both: union, so a concurrent addition is never silently
+	// discarded. What only one side removed comes back with that, and is
+	// reported.
 	removedByUs := diff(b, o)
 	removedByThem := diff(b, t)
 
@@ -380,6 +441,12 @@ func mergeList(key string, bd, od, td *ticket.Doc, res *Result) error {
 		out = append(out, v)
 	}
 	sort.Strings(out)
+	for _, v := range append(removedByUs, removedByThem...) {
+		if set[v] {
+			res.Contested = append(res.Contested, key)
+			break
+		}
+	}
 
 	if equal(out, o) {
 		return nil
@@ -441,6 +508,7 @@ func mergeStatus(bd, od, td *ticket.Doc, lanes *lane.Set, res *Result) error {
 	if t == b {
 		return nil
 	}
+	res.Contested = append(res.Contested, ticket.FieldStatus)
 	po, pt := lanes.Precedence(o), lanes.Precedence(t)
 	if pt > po {
 		res.Notes = append(res.Notes, fmt.Sprintf("status: %q is further along than %q", t, o))

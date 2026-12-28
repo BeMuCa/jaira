@@ -7,15 +7,17 @@
   import { fetchAnswers, sendAsk, sendDecision } from '../api/phone';
   import { fetchSummary } from '../api/summary';
   import { fetchSync, fetchWaiting } from '../api/waiting';
+  import { fetchWorkers } from '../api/workers';
   import { answered, askedMessage, askPayload, inReach, keyOf, lookPayload, ofKey, readerOf, settled, unsent, type Answer, type Asked, type Kind } from '../model/ask';
   import { carried, decidedMessage, isCockpitGone, isMovedSince, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked } from '../model/decide';
   import { listFailed, messageOf } from '../model/message';
-  import { isFresh, isView, withAnswer, type OverviewKind, type Stands, VIEWS } from '../model/overview';
+  import { isFresh, isView, withAnswer, type OverviewKind, type Stands, type Tab, VIEWS } from '../model/overview';
   import { reasonOn, translationOf, type Prepared } from '../model/prepared';
   import { draftOf, leftOver, NO_TICKET, questionKey, questionsIn, replyText, type Draft, type Question } from '../model/question';
   import type { Summary } from '../model/summary';
   import { visit, type Seen } from '../model/visit';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
+  import type { Workers } from '../model/workers';
   import DecideForm from './DecideForm.svelte';
   import MessageCard from './MessageCard.svelte';
   import OverviewView from './OverviewView.svelte';
@@ -23,6 +25,7 @@
   import QuestionCard from './QuestionCard.svelte';
   import SummaryView from './SummaryView.svelte';
   import WaitingCard from './WaitingCard.svelte';
+  import WorkersView from './WorkersView.svelte';
 
   // isOverview: the cockpit's Overview, under #overview: a bookmark opens it,
   // and Back leaves it.
@@ -83,10 +86,11 @@
     if (until !== undefined && document.visibilityState === 'visible') {
       askAhead();
       void readSummary();
+      void readWorkers();
     }
   }
 
-  // Deciding on this phone.
+  // Deciding on this device.
   const phone = usePhone();
   const until = $derived(phone.until);
   // When the list on screen was asked for, on the computer's clock.
@@ -125,8 +129,8 @@
 
   async function readSession() {
     const o = await phone.read();
-    // What the cockpit answered is read only with Face ID.
-    if (!o) { asks = {}; questions = undefined; sentAnswers = {}; prepared = {}; stands = {}; hasLast = false; summary = undefined; }
+    // What the cockpit answered is read only while the page is unlocked.
+    if (!o) { asks = {}; questions = undefined; sentAnswers = {}; prepared = {}; stands = {}; hasLast = false; summary = undefined; workers = undefined; }
     return o;
   }
 
@@ -150,7 +154,7 @@
     const o = await readSession();
     if (!o) {
       void readPhone();
-      throw new Refused('The page is locked; unlock it with Face ID and press Execute again.', 'locked');
+      throw new Refused('The page is locked; unlock it and press Execute again.', 'locked');
     }
     try {
       await sendDecision(await sign(o, 'decision', project.key, payload));
@@ -257,7 +261,9 @@
   let summary = $state.raw<Summary>();
   let summaryError = $state('');
   let before = $state.raw<Seen>();
-  let isSummaryShown = $state(false);
+  // The tab of the Overview on screen.
+  let tab = $state<Tab>();
+  const isSummaryShown = $derived(tab === 'summary');
   let summaryReads = 0;
   async function readSummary() {
     if (!isOverview || !isSummaryShown) return;
@@ -278,6 +284,30 @@
   }
   $effect(() => {
     if (until !== undefined && isOverview && isSummaryShown) untrack(() => void readSummary());
+  });
+
+  // The workers everywhere, read while their tab is on screen.
+  let workers = $state.raw<Workers>();
+  let workersError = $state('');
+  let workerReads = 0;
+  async function readWorkers() {
+    if (!isOverview || tab !== 'workers') return;
+    const n = ++workerReads;
+    try {
+      const o = await readSession();
+      if (!o) return;
+      const got = await fetchWorkers(await sign(o, 'look', project.key, lookPayload([], phone.here())));
+      // As for the Summary.
+      if (n !== workerReads || until === undefined) return;
+      workers = got;
+      workersError = '';
+      now = Date.now();
+    } catch (e) {
+      if (n === workerReads) workersError = (e as Error).message;
+    }
+  }
+  $effect(() => {
+    if (until !== undefined && isOverview && tab === 'workers') untrack(() => void readWorkers());
   });
 
   const translate = (card: Card) => {
@@ -378,7 +408,7 @@
   {/if}
   {#if problems.length > 0 && !isOverview}<MessageCard message={messageOf({ kind: 'incomplete' }, ['This list may be incomplete:', ...problems].join('\n'))} isAlert />{/if}
 
-  {#if phoneError}<MessageCard message={messageOf({ kind: 'cannotDecide' }, `Deciding on this phone does not work right now: ${phoneError}`)} isAlert />{/if}
+  {#if phoneError}<MessageCard message={messageOf({ kind: 'cannotDecide' }, `Deciding on this device does not work right now: ${phoneError}`)} isAlert />{/if}
   {#if phone.info}
     <PhoneBar project={project.name} info={phone.info} {until} isReady={phone.isReady} onunlock={phone.unlock} onlock={lock} onregistered={readPhone} />
     {#each isOverview ? [] : decided.slice(0, DECIDED_SHOWN) as d (d.ticket + d.received)}
@@ -388,13 +418,14 @@
 
   {#if isOverview}
     {#if until !== undefined}
-      <OverviewView {stands} now={now + phone.ahead * 1000} askOf={(kind, before) => asks[viewKey(kind, before)]} onread={readView} onopen={openView} onsummary={(isShown) => (isSummaryShown = isShown)}>
+      <OverviewView {stands} now={now + phone.ahead * 1000} askOf={(kind, before) => asks[viewKey(kind, before)]} onread={readView} onopen={openView} ontab={(shown) => (tab = shown)}>
         {#snippet summaryTab()}<SummaryView {summary} tickets={readAt ? cards : undefined} unread={problems} now={now + phone.ahead * 1000} {before} error={summaryError} />{/snippet}
+        {#snippet workersTab()}<WorkersView all={workers} now={now + phone.ahead * 1000} error={workersError} />{/snippet}
       </OverviewView>
-    {:else if phone.info}<p class="empty">Unlock with Face ID to see what runs on the computer.</p>
-    {:else if readAt}<p class="empty">The Overview is shown only on a registered phone, under the name jaira web was given with --allow-host.</p>{/if}
+    {:else if phone.info}<p class="empty">Unlock the page to see what runs on the computer.</p>
+    {:else if readAt}<p class="empty">The Overview is shown only on a registered device, under the name jaira web was given with --allow-host.</p>{/if}
   {:else}
-  {#if isLockedOut}<MessageCard message={messageOf({ kind: 'locked' }, 'Nothing was sent: the page is locked. Unlock it with Face ID and press again; what you typed is kept.')} isAlert />{/if}
+  {#if isLockedOut}<MessageCard message={messageOf({ kind: 'locked' }, 'Nothing was sent: the page is locked. Unlock it and press again; what you typed is kept.')} isAlert />{/if}
   {#if until !== undefined}
     <section aria-label="Questions from the chats">
       {#each gone.slice(0, DECIDED_SHOWN) as [key, q] (key)}

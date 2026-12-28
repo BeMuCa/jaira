@@ -23,7 +23,7 @@ func failingFlush(t *testing.T) (*refsync.Syncer, string) {
 		t.Fatal(err)
 	}
 	s.Actor = "ada"
-	y := newRefSyncer(s, func(w string) string { return w })
+	y := newSyncer(s, nil, func(w string) string { return w })
 	lease, err := y.Repo.SHA(id)
 	if err != nil {
 		t.Fatal(err)

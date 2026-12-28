@@ -41,6 +41,7 @@ import (
 	"github.com/BeMuCa/jaira/core/release"
 	"github.com/BeMuCa/jaira/core/road"
 	"github.com/BeMuCa/jaira/core/session"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/watch"
@@ -393,13 +394,17 @@ type Model struct {
 
 	// thinEmpty is whether lanes holding no tickets are drawn thin on the
 	// multi-column board. On by default; z turns it off for the session.
-	// Session-only, reset on every launch: nothing about
+	// Session-only, reset on every launch: next to nothing about
 	// the board's *view* is persisted today — the filter, the cursor and the
 	// per-lane scroll all start fresh — and the only saved per-user state
 	// (lane.SaveDefaultBoard) is a workflow definition rather than a view
 	// preference. A new file, or a new key in someone else's file, for one
 	// boolean would be a second write path bought for nothing.
 	thinEmpty bool
+
+	// foldEmpty is whether neighbouring thin lanes share one strip:
+	// fold-empty-lanes in settings.json, read again on every reload.
+	foldEmpty bool
 
 	// laneStart is the first rendered column: the window, stored rather than
 	// recomputed from the cursor every frame, which is what lets the columns
@@ -620,7 +625,10 @@ func (m *Model) reload() error {
 			m.tickets = append(m.tickets, t)
 		}
 	}
-	m.loadLogbook()
+	// Read here, so a hand edit of settings.json lands like any other change.
+	cur := settings.Load()
+	m.foldEmpty = cur.FoldEmptyLanes
+	m.loadLogbook(cur.LogbookWindow())
 	if sess, err := session.Load(m.store); err == nil {
 		m.sessions = sess
 	}
@@ -1564,7 +1572,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.laneScreen = newLaneScreen(m.store, m.lanes)
 			m.mode = modeLanes
 		case settingsActionSaved:
-			// The terminal lane shows a different window from now on.
+			// The board draws by the new value from now on.
 			if err := m.reload(); err != nil {
 				m.notify(err.Error(), true)
 			}

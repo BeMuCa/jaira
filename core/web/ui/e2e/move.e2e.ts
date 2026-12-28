@@ -2233,7 +2233,7 @@ test('through --allow-host only the board offers to create', { skip: process.env
     if (offers) {
       // No phone is registered: what to do, and no field to type into.
       const dlg = seen.getByRole('dialog', { name: 'Create ticket' });
-      await dlg.getByText("run 'jaira web phone add' on the computer").waitFor();
+      await dlg.getByText("run 'jaira web device add' on the computer").waitFor();
       assert.equal(await dlg.locator('.field').count(), 0);
       assert.ok(await dlg.getByRole('button', { name: 'Create ticket' }).isDisabled());
       await seen.keyboard.press('Escape');
@@ -2337,8 +2337,10 @@ test('what was typed into Create ticket survives until it is created or emptied'
   assert.deepEqual(await page.evaluate(() => Object.entries(localStorage).filter(([k, v]) => k.startsWith('jaira.new-ticket:') && v)), []);
 });
 
-test('a registered phone creates a ticket, once, whatever became of the answer', { skip: process.env.JAIRA_E2E_BROWSER === 'firefox' }, async (t) => {
-  // The passkey is the test's: 'jaira web phone add' wants a person at a terminal.
+// A registered device on 'jaira web' behind a proxy with HTTPS. The passkey is the
+// test's: 'jaira web device add' wants a person at a terminal. before answers a
+// change instead of the server, loses drops the server's answer to one.
+async function registered(t: TestContext, before: (r: Route) => Promise<boolean> = async () => false, loses = () => false) {
   const passkey = generateKeyPairSync('ec', { namedCurve: 'P-256' });
   const id = randomBytes(16).toString('base64');
   const registry = join(env.JAIRA_HOME!, 'phone');
@@ -2354,17 +2356,11 @@ test('a registered phone creates a ticket, once, whatever became of the answer',
   t.after(() => chrome.close());
   const context = await chrome.newContext({ viewport: { width: 390, height: 844 } });
   const carried: string[] = [];
-  let lose = false;
-  let unclear = false;
-  let refuse = false;
-  let offline = false;
   await context.route('https://board.test/**', async (route) => {
     const asked = route.request();
     const to = new URL(asked.url());
     if (to.pathname.endsWith('/events')) return route.abort();
-    if (unclear && to.pathname.endsWith('/api/changes')) return route.fulfill({ status: 409, json: { error: 'nobody knows how it ended', kind: 'unclear' } });
-    if (refuse && to.pathname.endsWith('/api/changes')) return route.fulfill({ status: 400, json: { error: 'no such thing' } });
-    if (offline && to.pathname.endsWith('/api/changes')) return route.abort();
+    if (to.pathname.endsWith('/api/changes') && (await before(route))) return;
     const headers = Object.fromEntries(Object.entries(await asked.allHeaders()).filter(([k]) => !k.startsWith(':') && k !== 'accept-encoding'));
     const body = asked.postDataBuffer() ?? undefined;
     carried.push(`${asked.url()} ${body ?? ''}`);
@@ -2377,7 +2373,7 @@ test('a registered phone creates a ticket, once, whatever became of the answer',
       r.on('error', fail);
       r.end(body);
     });
-    if (lose && to.pathname.endsWith('/api/changes')) return route.abort();
+    if (to.pathname.endsWith('/api/changes') && loses()) return route.abort();
     await route.fulfill(got);
   });
   const phone = await context.newPage();
@@ -2391,6 +2387,60 @@ test('a registered phone creates a ticket, once, whatever became of the answer',
     authenticatorId,
     credential: { credentialId: id, isResidentCredential: false, rpId: 'board.test', privateKey: passkey.privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'), signCount: 0 },
   });
+  return { phone, carried };
+}
+
+test('an unlocked device sees every worker in the Overview, and nobody else does', { skip: process.env.JAIRA_E2E_BROWSER === 'firefox' }, async (t) => {
+  const handle = show(ticket('has a worker', 'in-progress')).handle as string;
+  // As spawn.sh writes one down, run by a program that says it waits at a dialog.
+  const herdr = join(root, 'herdr');
+  writeFileSync(herdr, `#!/bin/sh
+case "$1" in
+pane) echo '{"result":{"pane":{"agent":"claude","agent_status":"blocked","tab_id":"t1"}}}' ;;
+tab) echo '{"result":{"tab":{"label":"${handle}/worker"}}}' ;;
+esac
+`, { mode: 0o755 });
+  const panes = join(repo, '.git', 'jaira', 'panes');
+  mkdirSync(panes, { recursive: true });
+  writeFileSync(join(panes, 'p-e2e'), `pane=p-e2e\nticket=${handle}\nlane=worker\nherdr=${herdr}\nsince=1798300000\n`);
+  t.after(() => rmSync(panes, { recursive: true, force: true }));
+
+  const { phone } = await registered(t);
+  await phone.goto('https://board.test/waiting#overview');
+  await phone.getByText('Unlock the page to see what runs on the computer.').waitFor();
+  const unlock = phone.getByRole('button', { name: 'Unlock to decide' });
+  await until(() => unlock.isEnabled(), 'Unlock stays off');
+  await unlock.click();
+  await phone.getByRole('group', { name: 'Overview' }).getByRole('button', { name: 'Workers' }).click();
+  const row = phone.locator('li.wait-card', { hasText: handle });
+  await row.getByText('has a worker').waitFor();
+  await row.getByText('waits at a dialog, on its computer').waitFor();
+  await phone.getByRole('heading', { name: 'Waiting for you (1)' }).waitFor();
+  assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page is wider than the phone');
+});
+
+test('a device is registered and unlocked without Face ID in any word of it', async (t) => {
+  await page.route('**/api/phone', (r) => r.fulfill({ json: { host: new URL(url).hostname, now: Date.now() / 1000, session_seconds: 43200, enrolling: false, phones: [], decisions: [] } }));
+  await page.goto(`${url}waiting`);
+  await page.getByText("run 'jaira web device add' on the computer").waitFor({ state: 'attached' });
+  assert.equal(await page.getByText(/Face ID|jaira web phone/).count(), 0);
+  await page.unroute('**/api/phone');
+  await page.route('**/api/phone', (r) => r.fulfill({ json: { host: new URL(url).hostname, now: Date.now() / 1000, session_seconds: 43200, enrolling: true, phones: [], decisions: [] } }));
+  await page.reload();
+  await page.getByLabel('Register this device for every project: the code from the computer').waitFor();
+});
+
+test('a registered phone creates a ticket, once, whatever became of the answer', { skip: process.env.JAIRA_E2E_BROWSER === 'firefox' }, async (t) => {
+  let lose = false;
+  let unclear = false;
+  let refuse = false;
+  let offline = false;
+  const { phone, carried } = await registered(t, async (route) => {
+    if (unclear) await route.fulfill({ status: 409, json: { error: 'nobody knows how it ended', kind: 'unclear' } });
+    else if (refuse) await route.fulfill({ status: 400, json: { error: 'no such thing' } });
+    else if (offline) await route.abort();
+    return unclear || refuse || offline;
+  }, () => lose);
 
   await phone.goto('https://board.test/');
   await phone.locator('section.lane').first().waitFor({ state: 'attached' });
@@ -2412,7 +2462,7 @@ test('a registered phone creates a ticket, once, whatever became of the answer',
   const fill = (title: string) => typeTicket(title, box);
 
   await open();
-  const unlock = dlg.getByRole('button', { name: 'Unlock with Face ID to create' });
+  const unlock = dlg.getByRole('button', { name: 'Unlock to create' });
   await unlock.waitFor();
   assert.ok(await create.isDisabled());
   await fill('from the phone');
@@ -4416,6 +4466,67 @@ test('boards nest under the open repository and switch, wide and in the rail', a
   await rail();
 });
 
+// The choice of the sidebar and the one of the Epics page are one: the address's.
+test('one board of several is chosen under Epics too, on a phone as well, and a new ticket goes there', async (t) => {
+  boardTwo(t);
+  const at = await withRemote(t);
+  const here = ticket('on the first board', 'backlog');
+  const there = JSON.parse(jaira('create', 'on the second board', '--goal', 'g', '--context', 'c', '--dod', 'd', '--assignee', 'e2e', '--board', 'two', '--json')).id as string;
+  const loose = JSON.parse(jaira('create', 'loose on the second', '--goal', 'g', '--context', 'c', '--dod', 'd', '--assignee', 'e2e', '--board', 'two', '--json')).id as string;
+  jaira('epic', 'create', 'spans', '--description', 'd');
+  for (const id of [here, there]) jaira('epic', 'add', 'spans', id);
+  jaira('epic', 'create', 'only-first', '--description', 'd');
+  jaira('epic', 'add', 'only-first', here);
+  const key = new URL(page.url()).hash.split('/')[1];
+  const row = (id: string) => page.locator('li.mini', { hasText: show(id).handle });
+  const choice = page.getByRole('combobox', { name: 'Board', exact: true });
+
+  for (const width of [4200, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${at}#/${key}/epics`);
+    await sheet('spans').waitFor();
+    if (width === 4200) await page.getByRole('button', { name: 'Expand all' }).click();
+    assert.deepEqual(await choice.locator('option').allInnerTexts(), ['All boards', 'default', 'two']);
+    await row(here).first().waitFor();
+    await row(there).waitFor();
+
+    await choice.selectOption('two');
+    await until(() => page.url().includes('board=two'), 'the address names no board');
+    await row(loose).waitFor();
+    await row(there).waitFor();
+    await until(async () => (await row(here).count()) === 0, 'a ticket of the other board stays');
+    await sheet('only-first').getByText('No ticket of this epic is on this board.').waitFor();
+    await sheet('spans').getByText('0 of 2 done').waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page is wider than the window');
+
+    await page.reload();
+    await row(there).waitFor();
+    assert.equal(await choice.inputValue(), 'two');
+    await choice.selectOption('default');
+    await row(here).first().waitFor();
+    await until(async () => (await row(there).count()) === 0, 'the second board stays under default');
+    await openStart('board');
+    await card(here).waitFor({ state: 'attached' });
+    assert.equal(await card(there).count(), 0);
+  }
+  await page.setViewportSize({ width: 4200, height: 1000 });
+
+  await page.goto(`${at}#/${key}/epics?board=gone`);
+  await row(there).waitFor();
+  assert.equal(await choice.inputValue(), '');
+
+  await page.goto(`${at}#/${key}/board?board=two`);
+  await card(loose).waitFor();
+  assert.equal(await sidebar().locator('.nav.in[title="two"]').getAttribute('aria-current'), 'true');
+  await page.locator('header').getByRole('button', { name: 'Create ticket' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Create ticket' });
+  await typeTicket('written to the second', (name) => dlg.getByRole('textbox', { name }));
+  await dlg.getByRole('button', { name: 'Create ticket' }).click();
+  await dlg.waitFor({ state: 'detached' });
+  const made = (JSON.parse(jaira('list', '--board', 'two', '--json')).tickets as { title: string }[]).filter((x) => x.title === 'written to the second');
+  assert.equal(made.length, 1);
+});
+
 test('Install app shows when the browser offers it, and asks', async () => {
   const install = sidebar().getByRole('button', { name: 'Install app' });
   assert.equal(await install.count(), 0);
@@ -6143,13 +6254,13 @@ test('the assignee of a ticket on its ref is changed without a pull, and from ou
   await phone.route('**/p/*/api/phone', (r) => r.fulfill({ json: { host: 'board.test', now: Date.now() / 1000, session_seconds: 3600, enrolling: false, phones, decisions: [] } }));
   await phone.goto(`${outside}#?ticket=${id}`);
   const side = phone.locator('aside.panel');
-  await side.getByRole('button', { name: 'Unlock with Face ID to change it' }).waitFor();
+  await side.getByRole('button', { name: 'Unlock to change it' }).waitFor();
   await side.getByText('grace', { exact: true }).waitFor();
   assert.equal(await side.getByRole('textbox', { name: 'Assignee' }).count() + await side.getByRole('combobox', { name: 'Assignee' }).count(), 0);
   phones = [];
   await phone.reload();
-  await side.getByText('jaira web phone add').waitFor();
-  assert.equal(await side.getByRole('button', { name: 'Unlock with Face ID to change it' }).count(), 0);
+  await side.getByText('jaira web device add').waitFor();
+  assert.equal(await side.getByRole('button', { name: 'Unlock to change it' }).count(), 0);
 
   // A linked worktree takes no write from a phone, and says where to make it.
   phones = ['cGhvbmU='];
@@ -6163,7 +6274,7 @@ test('the assignee of a ticket on its ref is changed without a pull, and from ou
   const { key } = ((await (await fetch(`${loopback}api/repos`)).json()) as { key: string; name: string }[]).find((r) => r.name === 'tree')!;
   await phone.goto(`${outside}#/${key}/board?ticket=${id}`);
   await side.getByText('open the board of the main checkout').waitFor();
-  assert.equal(await side.getByRole('button', { name: 'Unlock with Face ID to change it' }).count(), 0);
+  assert.equal(await side.getByRole('button', { name: 'Unlock to change it' }).count(), 0);
 });
 
 // A phone with a storage of its own, on the board at address.
