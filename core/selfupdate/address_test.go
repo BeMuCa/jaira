@@ -150,6 +150,7 @@ func TestShownAddressHidesSecrets(t *testing.T) {
 		"https://mirror.invalid/a/b?token=s3cr#f": "https://mirror.invalid/a/b",
 		"http://[::1]:8080/x":                     "http://[::1]:8080/x",
 		"https://mirror.invalid/a@b":              "(address not shown)",
+		"https://us3r:12?s3cr%40mirror.invalid":   "(address not shown)",
 		"https://mirror.invalid/%zz":              "(address not shown)",
 		"us3r:s3cr":                               "(address not shown)",
 		"/relative":                               "(address not shown)",
