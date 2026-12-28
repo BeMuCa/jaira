@@ -99,7 +99,7 @@ func TestLockFileReportsAPersistentDenialAtTheDeadline(t *testing.T) {
 	if waited := time.Since(start); waited < lockTimeout {
 		t.Errorf("lockFile gave up after %v, before lockTimeout (%v)", waited, lockTimeout)
 	}
-	if errors.Is(err, errLockTimeout) || !os.IsPermission(err) {
+	if errors.Is(err, ErrLockTimeout) || !os.IsPermission(err) {
 		t.Errorf("want the Access is denied error, got %v", err)
 	}
 }

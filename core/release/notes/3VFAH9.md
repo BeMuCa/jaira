@@ -1,0 +1,2 @@
+- Expect a command that finds the lock of a crashed jaira to wait about three seconds before it takes over, even after the clock was set back; a jaira that was only asleep with the laptop keeps its lock.
+- Expect `jaira restore` to wait while another command is writing the same ticket, and to fail with a lock timeout when that one does not finish; run it again then.

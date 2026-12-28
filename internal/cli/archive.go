@@ -142,6 +142,9 @@ restore fails with it rather than reporting a milestone nobody can see.`,
 				}
 			}
 			src, dst, err := s.RestoreFrom(args[0])
+			if errors.Is(err, ticket.ErrLockTimeout) {
+				return err
+			}
 			if err != nil {
 				return &codedError{code: ExitNotFound, reason: "not_archived", message: err.Error()}
 			}
