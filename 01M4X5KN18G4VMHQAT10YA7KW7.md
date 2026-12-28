@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T04:47:43Z
+updated-at: 2026-12-28T04:52:25Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
@@ -164,3 +164,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-12-28 03:10 · Berk** — review: done at 8502a226d
 - **2026-12-28 04:47 · Berk** — Merged origin/master a4585cead (0.8.2). By hand: docs/COMMANDS.md (both rows kept); 'jaira tell' lost its refusal for a receiver that is only on its ref, because master writes there now (J1ZPNG), with test TestHandoverReachesATicketThatIsOnlyOnItsRef and the release line about pulling first dropped; the teamlead skill no longer says 'two fit: ask' beside 'two boards: two tickets' - ask only when two boards fit the same piece of work; shipped.sha256 regenerated with scripts/shipped-history.sh --write.
 - **2026-12-28 04:47 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 04:52 · Berk** — bughunt: change: blocker: core/ticket/handover.go:151 (IsNew) + core/ticket/handover.go:158-170 (StampHandoversSeen) + core/move/move.go:227-233 - class: 'new' is decided by comparing the sender's clock with the time of the receiver's last move, not by which handovers that move had in front of it; a handover written before the move but arriving after it (another clone, offline sender, a sender clock that runs behind) is taken as seen although no lane input and no move ever showed it as new. Example: receiver R is ref-only and already carries one handover; clone B runs 'jaira tell S --to R "POST /v3 (changed)"' at 04:49; clone A, not fetched since, runs 'jaira move R --to todo --force' at 04:50 and stamps handovers-seen 04:50; the two refs merge cleanly; from then on 'show --for-lane' lists v3 with new=false and handovers_new=0, and the next move out names nothing. The text is not lost, it stays in the list as an old one. Both writes report success, nothing on stderr. Needs a prior handover on R (without one no stamp is written and it comes out as new). Reached in ordinary use since master made tell and move write a ref-only ticket from any clone. Blame: a4a91f028, 25da8e367, both this ticket. ran: two clones with a local bare remote, tell in B, sleep 62, move in A without a fetch, then fetch and show in A
