@@ -28,16 +28,8 @@ func assign(t *testing.T, s side, id, who string) {
 	flush(t, s)
 }
 
-// flush pushes what this side queued, as the CLI does after a write.
-func flush(t *testing.T, s side) {
-	t.Helper()
-	if _, err := s.syncer.Flush(); err != nil {
-		t.Fatalf("flush: %v", err)
-	}
-}
-
-// sent creates a ticket on this side and pushes it, so the other side can see it.
-func sent(t *testing.T, s side, title string) string {
+// createSent creates a ticket on this side and pushes it, so the other side can see it.
+func createSent(t *testing.T, s side, title string) string {
 	t.Helper()
 	id := create(t, s, title)
 	flush(t, s)
@@ -58,7 +50,7 @@ func entriesOf(t *testing.T, s side) []inbox.Entry {
 func TestTheFirstFetchIsABaseline(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "already handed over")
+	id := createSent(t, ada, "already handed over")
 	assign(t, ada, id, "grace")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
@@ -73,7 +65,7 @@ func TestTheFirstFetchIsABaseline(t *testing.T) {
 func TestAnAssignmentByAnotherRecordsAnEntry(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "handed over")
+	id := createSent(t, ada, "handed over")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +94,7 @@ func TestAnAssignmentByAnotherRecordsAnEntry(t *testing.T) {
 func TestAReassignmentAwayRecordsATakenEntry(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "taken away")
+	id := createSent(t, ada, "taken away")
 	assign(t, ada, id, "grace")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
@@ -130,9 +122,9 @@ func TestNotesAndSelfAssignmentsRecordNothing(t *testing.T) {
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
 	}
-	mine := sent(t, grace, "mine already")
+	mine := createSent(t, grace, "mine already")
 	assign(t, grace, mine, "grace")
-	handed := sent(t, ada, "handed over")
+	handed := createSent(t, ada, "handed over")
 	assign(t, ada, handed, "grace")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
@@ -156,7 +148,7 @@ func TestNotesAndSelfAssignmentsRecordNothing(t *testing.T) {
 func TestAnAckedAssignmentDoesNotComeBack(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "handed over")
+	id := createSent(t, ada, "handed over")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
 	}
@@ -188,8 +180,8 @@ func TestAnAckedAssignmentDoesNotComeBack(t *testing.T) {
 func TestOneFetchGivesItsEntriesOneBatch(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	first := sent(t, ada, "first handed over")
-	second := sent(t, ada, "second handed over")
+	first := createSent(t, ada, "first handed over")
+	second := createSent(t, ada, "second handed over")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +210,7 @@ func TestOneFetchGivesItsEntriesOneBatch(t *testing.T) {
 func TestOnlyTheFetchThatRecordsAnAssignmentFlagsIt(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "handed over")
+	id := createSent(t, ada, "handed over")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +236,7 @@ func TestOnlyTheFetchThatRecordsAnAssignmentFlagsIt(t *testing.T) {
 func TestAHandoverToTheSameHolderRecordsAnEntry(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "handed over again")
+	id := createSent(t, ada, "handed over again")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +301,7 @@ func handOver(t *testing.T, s side, id, who, branch, commit, note string) {
 func TestASecondHandoverNoteAtTheSameCommitRecordsANewEntry(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "handed over with two notes")
+	id := createSent(t, ada, "handed over with two notes")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
 	}
@@ -333,7 +325,7 @@ func TestASecondHandoverNoteAtTheSameCommitRecordsANewEntry(t *testing.T) {
 func TestAHandoverWithTheSameNoteAtTheSameCommitCarriesItsNote(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "handed to alice, then to grace")
+	id := createSent(t, ada, "handed to alice, then to grace")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
 	}
@@ -358,7 +350,7 @@ func TestAHandoverWithTheSameNoteAtTheSameCommitCarriesItsNote(t *testing.T) {
 func TestAPlainAssignmentDoesNotCarryAnOldHandoverNote(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "handed over then moved")
+	id := createSent(t, ada, "handed over then moved")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
 	}
@@ -387,7 +379,7 @@ func TestAPlainAssignmentDoesNotCarryAnOldHandoverNote(t *testing.T) {
 func TestAnAssignmentAfterAHandoverDoesNotCarryItsNoteWhenNoFetchCameBetween(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "handed over, then reassigned unseen")
+	id := createSent(t, ada, "handed over, then reassigned unseen")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
 	}
@@ -406,7 +398,7 @@ func TestAnAssignmentAfterAHandoverDoesNotCarryItsNoteWhenNoFetchCameBetween(t *
 // ticket to, so the note the holder was handed with does not come along.
 func TestATakeDoesNotCarryTheHandoverNoteOfTheHolder(t *testing.T) {
 	ada, grace, _ := twoSides(t)
-	id := sent(t, ada, "taken over from carol")
+	id := createSent(t, ada, "taken over from carol")
 	handOver(t, ada, id, "carol", "feat/handed", "abc1234", "FOR CAROL")
 	if err := grace.syncer.Repo.Fetch(); err != nil {
 		t.Fatalf("grace fetch: %v", err)
@@ -437,7 +429,7 @@ func removeInbox(t *testing.T, s side) {
 func TestARefsSeenWithoutAnInboxStillRecordsWhatChangedSinceIt(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "known before grace's first fetch")
+	id := createSent(t, ada, "known before grace's first fetch")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
 	}
@@ -457,7 +449,7 @@ func TestARefsSeenWithoutAnInboxStillRecordsWhatChangedSinceIt(t *testing.T) {
 func TestAnInboxWithoutARefsSeenRecordClassifiesFromItsSeen(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "known before grace's first fetch")
+	id := createSent(t, ada, "known before grace's first fetch")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
 	}
@@ -479,7 +471,7 @@ func TestAnInboxWithoutARefsSeenRecordClassifiesFromItsSeen(t *testing.T) {
 func TestWithNeitherFileTheFetchIsABaseline(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "known before grace's first fetch")
+	id := createSent(t, ada, "known before grace's first fetch")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
 	}
@@ -501,7 +493,7 @@ func TestWithNeitherFileTheFetchIsABaseline(t *testing.T) {
 func TestAnUnreadableInboxIsMovedAsideAndTheFetchStillRecords(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "known before grace's first fetch")
+	id := createSent(t, ada, "known before grace's first fetch")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
 	}
@@ -529,7 +521,7 @@ func TestAnUnreadableInboxIsMovedAsideAndTheFetchStillRecords(t *testing.T) {
 func TestAnAckBeforeTheFirstFetchLeavesItABaseline(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "assigned before grace's first fetch")
+	id := createSent(t, ada, "assigned before grace's first fetch")
 	assign(t, ada, id, "grace")
 	if err := inbox.Ack(grace.store.RepoStateDir(), "some-key"); err != nil {
 		t.Fatal(err)

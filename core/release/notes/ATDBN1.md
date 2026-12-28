@@ -1,0 +1,3 @@
+- ! Give `jaira web --allow-host <name>` only to a proxy whose users may read everything: the board, settings and lane files of every repository jaira knows on this computer are reachable through it, whatever folder you started it in; writing through it stays refused, except what a registered phone signs.
+- ! Give `jaira web --allow-host <name>` a port no other `jaira web` listens on (`--port 7420`, say): it no longer joins a server that already runs, which would not have the flag, but exits non-zero; it does not go with `--install-service` either.
+- Look for a file's place on the computer itself: what a reader sees through `--allow-host` names no directory of this machine any more, only the last part of the path.

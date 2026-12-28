@@ -17,14 +17,17 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
-	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
 	"github.com/fsnotify/fsnotify"
 
+	"github.com/BeMuCa/jaira/core/edit"
+	"github.com/BeMuCa/jaira/core/epic"
+	"github.com/BeMuCa/jaira/core/filter"
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/gitwt"
@@ -39,6 +42,7 @@ import (
 	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/question"
 	"github.com/BeMuCa/jaira/core/refsync"
+	"github.com/BeMuCa/jaira/core/release"
 	"github.com/BeMuCa/jaira/core/road"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/settings"
@@ -392,22 +396,21 @@ type Model struct {
 	answering    *answering
 	answerStatus string
 
-	// flashMsg is a line about something that arrived on its own, shown on the
-	// board itself rather than as a screen to dismiss, and forgotten after
-	// flashFor. It is deliberately not the message screen: that one belongs to
-	// what the person just did, this one to what happened while they were
-	// doing it.
-	flashMsg string
+	// news is what arrived on its own, shown on the board itself rather than
+	// as a screen to dismiss, and forgotten flashFor after the board drew it.
+	// It is deliberately not the message screen: that one belongs to what the
+	// person just did, this one to what happened while they were doing it.
+	// Held tickets come first.
+	news []newsItem
 	// twinned is the twins the board last flashed about, so a reload that
 	// finds the same ones does not say it again.
 	twinned string
-	flashAt time.Time
 
 	// watch carries filesystem events. A watcher is more responsive than the
 	// timer, but the timer stays as a backstop because change notifications are
 	// unreliable on some filesystems, notably Windows drives mounted into WSL2.
 	// Each event names the files that changed, so only those are read again.
-	watch  chan []string
+	watch  <-chan []string
 	closer func()
 
 	// fullAt is when every ticket was last decoded from scratch; see
@@ -473,6 +476,7 @@ type pendingMove struct {
 	refusals gate.Violations
 	confirm  bool
 	note     string // the send-back reason, written with the forced move
+	asked    string // the question the screen showed
 }
 
 // sendBack is a move out of a person's lane waiting for its reason: which
@@ -483,6 +487,7 @@ type sendBack struct {
 	from   string
 	target *lane.Lane
 	back   mode
+	shown  string // the question the screen showed
 }
 
 // New builds a board model.
@@ -648,6 +653,8 @@ func (m *Model) rescan() error {
 	// The relation index is built from the tickets this reload is about to
 	// read, so it goes with them rather than outliving them.
 	m.index = nil
+	look := m.epicLookup()
+	boardEpics.Store(&look)
 	m.otherLanes = nil
 	m.prCheck = nil
 
@@ -930,190 +937,40 @@ func (m *Model) currentLane() *lane.Lane {
 // while the update loop may be reading the list again.
 var boardPeople atomic.Pointer[people.List]
 
-// matches reports whether t passes the board filter q. Each word of q is a
-// condition of its own and all of them must hold: "user:berk 7mg5gb" is
-// berk's ticket 7MG5GB, not a ticket whose assignee is called "berk 7mg5gb".
-// A plain phrase therefore finds the tickets that hold each of its words,
-// which is never fewer than held it whole; a phrase or a field value that
-// has to stay whole goes in double quotes.
+// boardEpics says which epics count a ticket, by ticket id: the lookup the
+// epic: filter key reads. Like boardPeople it sits outside the Model because
+// the filter is a free function. It is set on every reload and does its work
+// the first time a filter names an epic, so a board nobody filters by epic
+// never reads the epic refs; nil, or a board with nowhere to keep epics,
+// counts no ticket in any epic.
+var boardEpics atomic.Pointer[func() map[string][]string]
+
+// epicLookup is the lookup boardEpics holds for this reload.
+func (m *Model) epicLookup() func() map[string][]string {
+	return sync.OnceValue(func() map[string][]string {
+		names := map[string][]string{}
+		if m.refSync == nil {
+			return names
+		}
+		return epic.Names(m.refSync, m.linkIndex())
+	})
+}
+
+// matches reports whether t passes the board filter q, as core/filter reads it.
 func matches(t *ticket.Ticket, q string, ms milestone.Index) bool {
-	for _, term := range filterTerms(strings.ToLower(q)) {
-		if !matchesTerm(t, term, ms) {
-			return false
-		}
+	env := filter.Env{People: boardPeople.Load(), Milestones: ms}
+	if look := boardEpics.Load(); look != nil {
+		env.Epics = *look
 	}
-	return true
-}
-
-// filterTerms splits a filter into its conditions at whitespace outside
-// double quotes — user:"Alexander Sacharov" is one person, not a person and
-// a word — keeping the quotes, so a filter put back together from its terms
-// reads as it was typed. A key left waiting for its value takes the next
-// word: "tag: ui" stays one condition.
-func filterTerms(q string) []string {
-	var out []string
-	for _, part := range splitOutsideQuotes(q, unicode.IsSpace) {
-		if n := len(out); n > 0 && strings.HasSuffix(out[n-1], ":") {
-			// With the space: a known key trims its value, and a word that
-			// only looks like one — "fix: crash" — is searched as written.
-			out[n-1] += " " + part
-			continue
-		}
-		out = append(out, part)
-	}
-	return out
-}
-
-// filterValues is the alternatives of one field's value: split at commas
-// outside quotes, unquoted, and with the empty ones dropped — "user:sam,"
-// while the next name is being typed is sam alone, not sam and nobody.
-func filterValues(val string) []string {
-	var out []string
-	for _, v := range splitOutsideQuotes(val, func(r rune) bool { return r == ',' }) {
-		if v = strings.TrimSpace(strings.ReplaceAll(v, `"`, "")); v != "" {
-			out = append(out, v)
-		}
-	}
-	return out
-}
-
-// splitOutsideQuotes cuts s at every rune sep matches outside double quotes,
-// keeping the quotes on the parts and dropping empty ones.
-func splitOutsideQuotes(s string, sep func(rune) bool) []string {
-	var out []string
-	start, quoted := -1, false
-	for i, r := range s {
-		switch {
-		case r == '"':
-			quoted = !quoted
-		case sep(r) && !quoted:
-			if start >= 0 {
-				out = append(out, s[start:i])
-				start = -1
-			}
-			continue
-		}
-		if start < 0 {
-			start = i
-		}
-	}
-	if start >= 0 {
-		out = append(out, s[start:])
-	}
-	return out
-}
-
-// splitTerm takes one key's condition out of a filter: the other conditions
-// as they were typed, and the values it held, lower-cased. The pickers use
-// it to own their key of the filter and leave the rest alone.
-func splitTerm(filter, key string) (rest, values []string) {
-	for _, term := range filterTerms(filter) {
-		k, val, ok := strings.Cut(term, ":")
-		if !ok || !strings.EqualFold(k, key) {
-			rest = append(rest, term)
-			continue
-		}
-		for _, v := range filterValues(val) {
-			values = append(values, strings.ToLower(v))
-		}
-	}
-	return rest, values
+	return filter.Match(t, q, env)
 }
 
 // setFilterTerm puts key's condition into the board filter with values as
-// its alternatives, or takes it out when there are none, and keeps every
-// other condition as typed.
+// its alternatives (filter.Set).
 func (m *Model) setFilterTerm(key string, values ...string) {
-	rest, _ := splitTerm(m.filter, key)
-	if len(values) > 0 {
-		rest = append(rest, key+":"+strings.Join(values, ","))
-	}
-	m.filter = strings.Join(rest, " ")
+	m.filter = filter.Set(m.filter, key, values...)
 	m.input = m.filter
 	m.rebuild()
-}
-
-// matchesTerm is one condition of the filter, already lower-cased.
-func matchesTerm(t *ticket.Ticket, q string, ms milestone.Index) bool {
-	// A "key:value" query narrows the search to one field — "assignee:berk"
-	// finds berk's tickets without also matching every ticket whose prose
-	// mentions them. An unrecognized key is not an error: "http:" in a pasted
-	// URL is a search term, not a field, so it falls through to full text.
-	if key, val, ok := strings.Cut(q, ":"); ok {
-		if _, known := matchField(t, key, "", ms); known {
-			vals := filterValues(val)
-			// A key with no value yet leaves the board as it is, the way an
-			// empty filter does.
-			if len(vals) == 0 {
-				return true
-			}
-			// A comma lists alternatives for one field: "user:berk,sam" is
-			// either of them.
-			return slices.ContainsFunc(vals, func(v string) bool {
-				hit, _ := matchField(t, key, v, ms)
-				return hit
-			})
-		}
-	}
-	q = strings.ReplaceAll(q, `"`, "")
-
-	// The body is included because half of what a ticket says lives there — the
-	// description and both checklists — and searching only the frontmatter meant
-	// the thing you remembered reading was the thing you could not find.
-	fields := []string{t.ID, t.Title, t.Goal, t.Context, t.DoD, t.Assignee, t.Status, t.ModelTier, t.Body}
-	fields = append(fields, t.Tags...)
-	for _, it := range append(append([]ticket.DoDItem{}, t.DoDItems...), t.PlanItems...) {
-		fields = append(fields, it.Text)
-	}
-	for _, f := range fields {
-		if strings.Contains(strings.ToLower(f), q) {
-			return true
-		}
-	}
-	return false
-}
-
-// matchField answers one "key:value" condition. known is false for a key
-// that names no field.
-func matchField(t *ticket.Ticket, key, val string, ms milestone.Index) (hit, known bool) {
-	var field string
-	switch key {
-	case "id", "ticket":
-		field = t.ID
-	case "title":
-		field = t.Title
-	case "goal":
-		field = t.Goal
-	case "context":
-		field = t.Context
-	case "assignee":
-		field = boardPeople.Load().Canonical(t.Assignee)
-	case "user":
-		// A person, so exact like tag below — "user:be" is nobody — and
-		// either end of the ticket: the one it is assigned to and the one
-		// who wrote it. The board's user picker writes this key.
-		return boardPeople.Load().Same(t.Assignee, val) || boardPeople.Load().Same(t.Creator, val), true
-	case "tag", "tags":
-		// Exact, unlike every other key here, and deliberately: a tag is a
-		// name from a closed vocabulary, not prose. Substring matching made
-		// "tag:cur" answer with every ticket tagged "security", which is a
-		// wrong answer rather than a loose one — and it would have made the
-		// board filter disagree with 'jaira list --tag', which is exact.
-		return tag.Matches(t.Tags, val), true
-	case "milestone":
-		// Exact on the name, like tag above and for the same reason: a
-		// milestone is a name from a closed set, and this is the key the
-		// board's own gesture writes into the filter, so a loose match
-		// would quietly widen a filter nobody typed.
-		return ms.Matches(t.ID, val), true
-	case "lane", "status":
-		field = t.Status
-	case "body":
-		field = t.Body
-	default:
-		return false, false
-	}
-	return strings.Contains(strings.ToLower(field), val), true
 }
 
 // Init satisfies tea.Model.
@@ -1211,7 +1068,7 @@ func (m *Model) Close() {
 // and those of git that carry refs.
 type changeMsg struct{ paths []string }
 
-func waitForChange(ch chan []string) tea.Cmd {
+func waitForChange(ch <-chan []string) tea.Cmd {
 	if ch == nil {
 		return nil
 	}
@@ -1225,13 +1082,7 @@ func waitForChange(ch chan []string) tea.Cmd {
 // before it becomes part of the furniture.
 const flashFor = 30 * time.Second
 
-// fileReminder is how many finished tickets may sit in the terminal lane before
-// the board mentions them.
-//
-// A number, not a rule: nothing happens at the threshold except a line in the
-// hint bar. Ten is enough that a normal day does not trip it and a forgotten
-// fortnight does.
-const fileReminder = 10
+const fileReminder = lane.FileReminder
 
 // fileCommand is the cut itself, spelled out on the board. A count alone tells
 // a reader that something has piled up and leaves them no way to act on it —
@@ -1241,28 +1092,10 @@ const fileCommand = "jaira logbook --all"
 
 // readyToFile counts what is waiting in the terminal lane, or 0 when there is
 // not enough of it to be worth a word.
-func (m *Model) readyToFile() int {
-	if m.lanes == nil {
-		return 0
-	}
-	terminal := m.lanes.Terminal()
-	if terminal == nil {
-		return 0
-	}
-	n := 0
-	for _, t := range m.tickets {
-		if t.Status == terminal.ID && !t.RefOnly {
-			n++
-		}
-	}
-	if n < fileReminder {
-		return 0
-	}
-	return n
-}
+func (m *Model) readyToFile() int { return lane.ReadyToFile(m.lanes, m.tickets) }
 
 // flash puts a line on the board without taking the screen.
-func (m *Model) flash(msg string) { m.flashMsg, m.flashAt = msg, time.Now() }
+func (m *Model) flash(msg string) { m.addNews(false, msg) }
 
 // keptFile names where a file that a write brought up to its ref was put aside,
 // because it held something the ref never had.
@@ -1292,12 +1125,54 @@ func (m *Model) flashTwins() {
 	}
 }
 
-// flashLine returns what to show, or "" once it has been up long enough.
-func (m *Model) flashLine() string {
-	if m.flashMsg == "" || time.Since(m.flashAt) > flashFor {
-		return ""
+// newsItem is one piece of news. at is when the board drew it in full, zero
+// until then: news nobody has seen does not age out.
+type newsItem struct {
+	text string
+	held bool
+	at   time.Time
+}
+
+func (n newsItem) expired() bool { return !n.at.IsZero() && time.Since(n.at) > flashFor }
+
+// addNews queues what is not already there: a held ticket is reported by every
+// fetch.
+func (m *Model) addNews(held bool, texts ...string) {
+	m.news = slices.DeleteFunc(m.news, newsItem.expired)
+	for _, text := range texts {
+		if slices.ContainsFunc(m.news, func(n newsItem) bool { return n.text == text }) {
+			continue
+		}
+		at := len(m.news)
+		if held {
+			for at = 0; at < len(m.news) && m.news[at].held; at++ {
+			}
+		}
+		m.news = slices.Insert(m.news, at, newsItem{text: text, held: held})
 	}
-	return m.flashMsg
+}
+
+// flashLine returns all the news that is still current, drawn or waiting.
+func (m *Model) flashLine() string {
+	var lines []string
+	for _, n := range m.news {
+		if !n.expired() {
+			lines = append(lines, n.text)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// Unseen is the news the board never drew, for the caller to print once the
+// program has ended.
+func (m *Model) Unseen() []string {
+	var lines []string
+	for _, n := range m.news {
+		if n.at.IsZero() {
+			lines = append(lines, n.text)
+		}
+	}
+	return lines
 }
 
 type tickMsg time.Time
@@ -1393,38 +1268,26 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.refRejected(msg)
 		return m, nil
 	case refFetchedMsg:
-		if msg.err != nil {
-			if msg.keyed {
-				m.flash(inbox.KeyPublished) // said once, whatever failed after it
-			}
-			// A remote that cannot be reached is the normal state the outbox
-			// exists for, and a board that said so every minute would be
-			// noise. Anything else is worth one line.
-			m.notify(msg.err.Error(), true)
-			return m, nil
-		}
-		before := m.flashAt
-		m.announceMilestones(msg.milestones, msg.merged)
+		m.addNews(true, msg.held...)
+		m.addNews(false, slices.Concat(msg.tickets, milestoneNews(msg.milestones, msg.merged))...)
 		m.announceArrivals(msg.arrivals)
 		if msg.keyed {
-			news := inbox.KeyPublished
-			if m.flashAt != before {
-				news = m.flashMsg + "; " + news
-			}
-			m.flash(news)
+			m.flash(inbox.KeyPublished)
 		}
 		if re := msg.warn; re != nil {
 			// The same words as 'jaira fetch': without them the board retries
 			// every few minutes in silence while the person believes the
-			// milestone reaches their teammates. On the status line beside the
-			// fetch's other news, not as a message: this arrives in the
-			// background, and a message would take the keys of whatever the
-			// person is typing.
-			news := re.Warning()
-			if m.flashAt != before {
-				news = m.flashMsg + "; " + news // this fetch's own news first
-			}
-			m.flash(news)
+			// milestone reaches their teammates. On the status line, not as a
+			// message: this arrives in the background, and a message would
+			// take the keys of whatever the person is typing.
+			m.addNews(false, re.Warning())
+		}
+		if msg.err != nil {
+			// A remote that cannot be reached is the normal state the outbox
+			// exists for, and a board that said so every minute would be
+			// noise. Anything else is worth one line. What the flush did
+			// before it failed is news on the board, not part of the error.
+			m.notify(msg.err.Error(), true)
 		}
 		// A teammate's 'jaira people alias' or 'rename' arrives with this
 		// fetch: the names the board shows and filters by are read again.
@@ -1489,9 +1352,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		var isErr bool
 		switch {
 		case msg.path != "":
-			text, isErr = catalogueNewLane(msg.path)
+			text, isErr = lane.CatalogueNewLane(msg.path)
 		case msg.syncTo != "":
-			text, isErr = writeThrough(msg.edited, msg.syncTo, msg.syncFrom)
+			text, isErr = lane.WriteThrough(msg.edited, msg.syncTo, msg.syncFrom)
 		}
 		// The new file may parse to a fresh lane, or to a warning if it was
 		// left unedited (an id collision with the last skeleton, say) — either
@@ -1554,7 +1417,7 @@ func (m *Model) insertText(text string) {
 	case modeEdit:
 		// The field editor is the one multi-line buffer — enter inserts a line
 		// there — so a pasted paragraph keeps its shape.
-		m.editBuf += text
+		m.editBuf += edit.StripControl(text)
 
 	case modeFilter:
 		s := foldToOneLine(text)
@@ -1759,7 +1622,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	case modeReleaseNotes:
 		if m.notes.key(s) {
-			markSeen(m.store.StateDir())
+			_ = release.MarkNotesSeen(m.store.StateDir())
 			m.notes = nil
 			m.mode = modeBoard
 		}
@@ -2331,7 +2194,7 @@ func (m *Model) moveCard(d int) {
 func (m *Model) notify(msg string, isErr bool) {
 	m.message, m.isErr = msg, isErr
 	switch m.mode {
-	case modeBoard, modePipeline, modeLaneFocus, modeDetail, modeLinks, modeLayer,
+	case modeBoard, modePipeline, modeLaneFocus, modeDetail, modeEdit, modeLinks, modeLayer,
 		modeSettings, modeLanes, modeDefaultBoard, modeProjects:
 		m.returnTo = m.mode
 	case modeMove, modeMessage, modeComms:
@@ -2340,12 +2203,6 @@ func (m *Model) notify(msg string, isErr bool) {
 		// Back to the prompt with what was typed: the send-back keeps its
 		// own way back in sendingBack.
 		m.returnTo = modeSendBack
-	case modeEdit:
-		// A draft is on no disk: a refused save goes back to what was typed.
-		m.returnTo = modeBoard
-		if m.editDraft() != nil {
-			m.returnTo = modeEdit
-		}
 	default:
 		m.returnTo = modeBoard
 	}
@@ -2505,14 +2362,8 @@ func (m *Model) gateEnv() gate.Env {
 		Satisfied: m.linkIndex().Satisfied,
 		// The board reads what list and next last learned about a pull
 		// request and never asks the forge itself: it has to stay instant.
-		PR: m.prWait,
-		DeriveCommits: func(t *ticket.Ticket) []string {
-			shas, err := repo.CommitsForTicket(t.Path, t.ID)
-			if err != nil {
-				return nil
-			}
-			return shas
-		},
+		PR:            m.prWait,
+		DeriveCommits: edit.DeriveCommits(m.store),
 		// Asked only once DeriveCommits found nothing, at the same lane.
 		CommitsElsewhere: func(t *ticket.Ticket) []string {
 			branches, _ := repo.BranchesNamingTicket(t.ID)
@@ -2540,8 +2391,7 @@ func (m *Model) prWait(n int) gate.PRWait {
 		}
 		m.prCheck = &pr.Checker{File: m.prCacheFile, Offline: true}
 	}
-	a := m.prCheck.Ask(n)
-	return gate.PRWait{Merged: a.Merged(), Why: a.Why()}
+	return m.prCheck.Wait(n)
 }
 
 // applyMove moves the ticket the picker was opened for to the lane it points at.
@@ -2554,7 +2404,7 @@ func (m *Model) applyMove() {
 	if m.unseen(t) {
 		return
 	}
-	m.moveTo(t.ID, m.moveLanes.Lanes[m.moveTarget], "")
+	m.moveTo(t.ID, m.moveLanes.Lanes[m.moveTarget], "", t.Question)
 }
 
 // unseen refuses to act on t when the ticket has been written since t was put on
@@ -2607,7 +2457,7 @@ func (m *Model) confirmSendBack(why string) {
 			ticket.Handle(sb.id), sb.from, t.Status, why), true)
 		return
 	}
-	m.moveTo(sb.id, sb.target, why)
+	m.moveTo(sb.id, sb.target, why, sb.shown)
 }
 
 // leaveSendBack closes the reason prompt onto the page it was opened from.
@@ -2622,8 +2472,8 @@ func (m *Model) leaveSendBack() *sendBack {
 
 // moveTo runs the same gate checks and the same core mutation the CLI uses.
 // why is what a person typed for a send-back out of their own lane; empty
-// until the prompt has asked for it.
-func (m *Model) moveTo(id string, target *lane.Lane, why string) {
+// until the prompt has asked for it. shown is the question that was on screen.
+func (m *Model) moveTo(id string, target *lane.Lane, why, shown string) {
 	full, err := m.store.Load(id)
 	if err != nil {
 		m.notify(err.Error(), true)
@@ -2639,14 +2489,14 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 	// what was wrong with it — the loss fe5a979 kept the follow-up ticket for.
 	// An empty reason keeps the prompt open, as reject's does.
 	note := ""
-	if sendsBackFromPerson(env.Lanes, full.Status, target.ID) {
+	if env.Lanes.PersonSendBack(full.Status, target.ID) {
 		if why == "" {
-			m.sendingBack = &sendBack{id: full.ID, from: full.Status, target: target, back: m.returnTo}
+			m.sendingBack = &sendBack{id: full.ID, from: full.Status, target: target, back: m.returnTo, shown: shown}
 			m.input = ""
 			m.mode = modeSendBack
 			return
 		}
-		note = fmt.Sprintf("sent back to %s from %s: %s", target.ID, full.Status, why)
+		note = lane.SendBackNote(target.ID, full.Status, why)
 	}
 	// Moving an unassigned ticket claims it — the same rule the CLI's move
 	// applies. Set before the gate check so the promotion gate's assignee
@@ -2668,6 +2518,7 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 			claiming: claiming,
 			refusals: vs,
 			note:     note,
+			asked:    shown,
 		}
 		var b strings.Builder
 		fmt.Fprintf(&b, "Cannot move to %s:\n\n", target.Name)
@@ -2681,7 +2532,7 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 	// pre-check above and here, so it lands the same verdict and writes.
 	res, err := move.Move(m.store, env, full.ID, move.Request{
 		To: target.ID, Actor: me, ActorAliases: identity.Aliases(m.store.Root), ByPerson: true,
-		ClaimOnPull: true, Note: note, Folder: m.settleFolder(), Prepare: m.settlePrepare(),
+		ClaimOnPull: true, Note: note, Shown: &shown, Folder: m.settleFolder(), Prepare: m.settlePrepare(),
 	})
 	if err != nil {
 		m.notify(err.Error(), true)
@@ -2704,14 +2555,6 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 	if trimMsg != "" {
 		m.notify(trimMsg, false)
 	}
-}
-
-// sendsBackFromPerson reports a move from a lane a person decides in — one
-// only a person may move work on from, or one a question waits in — to an
-// earlier lane: the give-back that has to say why.
-func sendsBackFromPerson(lanes *lane.Set, from, to string) bool {
-	l, ok := lanes.Get(from)
-	return ok && (l.RequiresHumanExit || l.RequiresQuestion) && lanes.SendsBack(from, to)
 }
 
 // sendBackPrompt is the status line while a send-back waits for its reason.
@@ -2761,7 +2604,7 @@ func (m *Model) forceMove() {
 	}
 	res, err := move.Move(m.store, env, p.ticketID, move.Request{
 		To: p.target.ID, Actor: p.actor, ActorAliases: identity.Aliases(m.store.Root),
-		Force: true, ByPerson: true, ClaimOnPull: true, Note: p.note, Folder: m.settleFolder(), Prepare: m.settlePrepare(),
+		Force: true, ByPerson: true, ClaimOnPull: true, Note: p.note, Shown: &p.asked, Folder: m.settleFolder(), Prepare: m.settlePrepare(),
 	})
 	if err != nil {
 		m.notify(err.Error(), true)
@@ -2793,8 +2636,7 @@ func (m *Model) forceMove() {
 // settleFolder is the logbook folder (initials-date) a move's settle files
 // into, exactly as the CLI's move builds it.
 func (m *Model) settleFolder() string {
-	return fmt.Sprintf("%s-%s",
-		identity.Initials(identity.Current(m.store.Root)), time.Now().Format("20060102"))
+	return identity.LogbookFolder(identity.Current(m.store.Root), time.Now())
 }
 
 // settlePrepare stamps commits on each ticket a settle files into the
@@ -2859,56 +2701,26 @@ func (m *Model) finishMove(id string) {
 	m.detail = full
 }
 
-// createTicket adds a ticket to the lane new ones go to straight from the board.
+// createTicket adds a ticket to the lane new ones go to straight from the
+// board, through the create the CLI uses. Unassigned unless the board's
+// template says otherwise: capturing and claiming are two acts.
 func (m *Model) createTicket(title string) {
-	now := time.Now()
-	me := identity.Current(m.store.Root)
-	fields := map[string]string{
-		ticket.FieldID:      ticket.NewID(now),
-		ticket.FieldTitle:   title,
-		ticket.FieldStatus:  m.lanes.NewTicketLane(),
-		ticket.FieldReady:   "false",
-		ticket.FieldCreator: me,
-		// Unassigned on purpose, same as the CLI's create: capturing and
-		// claiming are two acts, and the claim happens when someone pulls the
-		// ticket into work.
-		ticket.FieldCreatedAt: ticket.FormatTime(now),
-		ticket.FieldUpdatedAt: ticket.FormatTime(now),
-	}
-	// On a board picked with b the ticket belongs to that board; today's
-	// board writes no board: line, as the CLI's create does not.
-	if m.boardName != "" {
-		fields[ticket.FieldBoard] = m.boardName
-	}
-	lists := map[string][]string{ticket.FieldBlockedBy: nil, ticket.FieldCommits: nil}
-	// NewBody is the one starting shape for a ticket, CLI or TUI: without this,
-	// a board-created ticket had no Options section at all, so a default
-	// board's "always brainstorm" setting silently did not apply to half the
-	// tickets created against it.
-	db, _ := lane.LoadDefaultBoard()
-	body := ticket.NewBody(title, nil, lane.ResolveOptions(m.lanes, db))
-	if gate.CheckNew(m.lanes, fields, lists, body) != nil {
-		m.openDraft(nil, fields, lists, body)
+	fields := map[string]string{ticket.FieldTitle: title}
+	t, err := m.createOnly(fields, "")
+	var no *gate.NotCreated
+	if errors.As(err, &no) {
+		m.openDraft(nil, fields, "")
 		return
 	}
-	t, err := gate.Create(m.store, m.lanes, fields, lists, body)
-	if err != nil {
+	if t == nil {
 		m.notify(err.Error(), true)
 		return
 	}
-	if err := m.reload(); err != nil {
-		m.notify(err.Error(), true)
-		return
-	}
-	m.selectByID(t.ID)
 	// Capture stays cheap — the prompt still asks only for a title — but a ticket
 	// with nothing but a title cannot leave the backlog, and sending the user to
 	// the CLI to fix that was the reason the board could capture work but not
 	// specify it. Hand straight over to the field editor instead.
-	if full, err := m.store.Load(t.ID); err == nil {
-		m.detail = full
-		m.startEdit()
-	}
+	m.openWritten(t, err, true)
 }
 
 // confirmDelete removes the open ticket if what was typed is its handle.
@@ -2924,17 +2736,14 @@ func (m *Model) confirmDelete() {
 		return
 	}
 	handle := ticket.Handle(t.ID)
-	typed := strings.TrimSpace(m.input)
+	typed := m.input
 	m.input = ""
-	if !strings.EqualFold(typed, handle) {
-		m.mode = modeDetail
-		m.notify(fmt.Sprintf("That is not %s. Nothing was deleted.", handle), true)
+	if strings.EqualFold(strings.TrimSpace(typed), handle) && m.unseen(t) {
 		return
 	}
-	if m.unseen(t) {
-		return
-	}
-	path, err := m.store.Delete(t.ID, ticket.Unchanged(t))
+	// Not forced: a ticket others point at is refused. The handle is already
+	// typed, so Delete checks that text instead of asking again.
+	_, path, err := edit.Delete(m.store, t.ID, false, func(*ticket.Ticket) string { return typed }, ticket.Unchanged(t))
 	if err != nil {
 		m.mode = modeDetail
 		m.notify(err.Error(), true)
@@ -2967,7 +2776,7 @@ func (m *Model) archiveSelected() {
 	if m.unseen(t) {
 		return
 	}
-	dst, err := m.store.Archive(t.ID)
+	_, dst, err := edit.Archive(m.store, t.ID)
 	if err != nil {
 		m.notify(err.Error(), true)
 		return
@@ -3005,8 +2814,13 @@ func (m *Model) startReject(t *ticket.Ticket) {
 // A card with no file here is rejected on its ref, which needs the network,
 // so that runs as a command and refRejected reports it.
 func (m *Model) confirmReject() tea.Cmd {
-	t, why := m.rejecting, strings.TrimSpace(m.input)
-	if why == "" {
+	t := m.rejecting
+	if strings.TrimSpace(m.input) == "" {
+		return nil
+	}
+	why, err := edit.RejectWhy(m.input)
+	if err != nil {
+		m.notify(err.Error(), true)
 		return nil
 	}
 	m.input, m.rejecting = "", nil
@@ -3016,16 +2830,15 @@ func (m *Model) confirmReject() tea.Cmd {
 	if t.RefOnly {
 		return m.rejectOnRef(t, why)
 	}
-	// Stamped before the ticket leaves the board, as 'jaira reject' does:
-	// a rejected ticket's commits are the record of what was tried.
-	// Best-effort, like there — finding none must not stop the rejection.
-	_, _ = m.store.StampCommits(t, m.gateEnv().DeriveCommits)
-	dst, err := m.store.Reject(t.ID, ticket.RejectWontfix, why, "", time.Now())
+	// The same write 'jaira reject' makes: the commits are stamped before the
+	// ticket leaves the board, the record of what was tried.
+	res, err := edit.Reject(m.store, m.refSync, t, ticket.RejectWontfix, why, "", time.Now())
 	if err != nil {
 		m.mode = m.returnTo
 		m.notify(err.Error(), true)
 		return nil
 	}
+	dst := res.Dst
 	m.mode = modeBoard
 	m.detail = nil
 	if err := m.reload(); err != nil {
@@ -3050,12 +2863,16 @@ type refRejectedMsg struct {
 // it after their next fetch. It fetches and pushes, so it runs off the update
 // loop.
 func (m *Model) rejectOnRef(t *ticket.Ticket, why string) tea.Cmd {
-	y := m.refSync
+	y, store := m.refSync, m.store
 	m.mode = modeBoard
 	m.detail = nil
 	m.notify(fmt.Sprintf("Rejecting %s on its ref …", ticket.Handle(t.ID)), false)
 	return func() tea.Msg {
-		_, heldBy, err := y.Reject(t.ID, ticket.RejectWontfix, why, "", time.Now())
+		res, err := edit.Reject(store, y, t, ticket.RejectWontfix, why, "", time.Now())
+		heldBy := ""
+		if res != nil {
+			heldBy = res.HeldBy
+		}
 		return refRejectedMsg{t: t, why: why, heldBy: heldBy, err: err}
 	}
 }

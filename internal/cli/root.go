@@ -18,11 +18,10 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/gate"
-	"github.com/BeMuCa/jaira/core/gitrepo"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
-	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/release"
@@ -297,11 +296,42 @@ Exit codes:
 		newQueueCmd(),
 		newWorkerCmd(),
 	)
+	codeRefusals(root)
 	// Usage errors must exit 2 rather than 1.
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return fail(ExitUsage, "usage", "%v", err)
 	})
 	return root
+}
+
+// codeRefusals makes every command answer a refusal from core/edit as a
+// codedError: the exit code and the reason it printed when the command held the
+// rule itself, so the rules can live in core without the contract moving.
+func codeRefusals(c *cobra.Command) {
+	for _, sub := range c.Commands() {
+		codeRefusals(sub)
+	}
+	run := c.RunE
+	if run == nil {
+		return
+	}
+	c.RunE = func(cmd *cobra.Command, args []string) error {
+		err := run(cmd, args)
+		var r *edit.Refusal
+		if !errors.As(err, &r) {
+			return err
+		}
+		code := ExitError
+		switch r.Kind {
+		case edit.Usage:
+			code = ExitUsage
+		case edit.Invalid:
+			code = ExitValidation
+		case edit.NotFound:
+			code = ExitNotFound
+		}
+		return &codedError{code: code, reason: r.Reason, message: r.Message}
+	}
 }
 
 // openStore finds the store for the current directory.
@@ -365,60 +395,16 @@ func envFor(s *ticket.Store, t *ticket.Ticket) (gate.Env, error) {
 // link index has to find it. Commands that show one board filter with
 // onBoard.
 func loadBoardEnv(s *ticket.Store, board string) (gate.Env, []*ticket.Ticket, error) {
-	lanes, err := boardLanes(s, board)
+	env, all, warnings, err := edit.GateEnv(s, board, peopleList(), prWaiter(s))
 	if err != nil {
 		return gate.Env{}, nil, err
 	}
-	all, err := s.List()
-	if err != nil {
-		var pe *ticket.PartialError
-		if !errors.As(err, &pe) {
-			return gate.Env{}, nil, err
-		}
-		// Unreadable tickets are surfaced but must not stop the command.
-		if !g.jsonOut {
-			fmt.Fprintf(os.Stderr, "jaira: warning: %v\n", pe)
-		}
-	}
-	for _, w := range lanes.Warnings {
+	for _, w := range warnings {
 		if !g.jsonOut {
 			fmt.Fprintf(os.Stderr, "jaira: warning: %s\n", w)
 		}
 	}
-	repo := &gitrepo.Repo{Dir: s.WorkTree()}
-	// The index knows the logbook and the archive as well as the board, which
-	// is what keeps a blocker from blocking forever once it is finished and
-	// filed.
-	ix := link.Build(s, lanes, all)
-	return gate.Env{
-		People:    peopleList(),
-		Lanes:     lanes,
-		All:       all,
-		Satisfied: ix.Satisfied,
-		// Reaches git only when the gate actually needs it: CheckAdvance calls
-		// this closure only for a ticket recording no commits of its own, at
-		// the requires-commits lane, never merely to render the board.
-		DeriveCommits: func(t *ticket.Ticket) []string {
-			shas, err := repo.CommitsForTicket(t.Path, t.ID)
-			if err != nil {
-				return nil
-			}
-			return shas
-		},
-		// Asked only once DeriveCommits found nothing, at the same lane.
-		CommitsElsewhere: func(t *ticket.Ticket) []string {
-			branches, _ := repo.BranchesNamingTicket(t.ID)
-			return branches
-		},
-		// Asks the forge only for a ticket whose blocked-by names a pull
-		// request, once per number and process, and not at all while the
-		// shared cache holds a fresh answer.
-		PR: prWaiter(s),
-		// Asks git only for a move into a lane a person releases.
-		Hunt: func(t *ticket.Ticket) gate.HuntReport {
-			return gate.HuntReport(repo.HuntCheck(t))
-		},
-	}, all, nil
+	return env, all, nil
 }
 
 // emit writes a value as JSON.
@@ -461,14 +447,7 @@ func identityAliases() []string {
 // boardLanes is lane.LoadBoard for a command: a board name that is malformed
 // or has nothing behind it is a usage error, exit 2.
 func boardLanes(s *ticket.Store, board string) (*lane.Set, error) {
-	if _, err := lane.NormalizeBoard(board); err != nil {
-		return nil, fail(ExitUsage, "usage", "%v", err)
-	}
-	lanes, err := lane.LoadBoard(s.Root, board)
-	if errors.Is(err, lane.ErrNoSuchBoard) {
-		return nil, fail(ExitUsage, "no_such_board", "%v", err)
-	}
-	return lanes, err
+	return edit.BoardLanes(s, board)
 }
 
 // onBoard keeps the tickets of board — "" or "default" for today's — so a

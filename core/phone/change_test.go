@@ -167,3 +167,19 @@ func TestAChangeWithoutAValidSignatureIsNotEvenRead(t *testing.T) {
 	d.Project = "other"
 	refusedWith(t, carry(s, d.Change(open, c.change("a")), nil), "not signed in this session")
 }
+
+func TestANumberIsKnownForDays(t *testing.T) {
+	s, d, c := registered(t)
+	n := 0
+	do := func() (any, error) { n++; return "x", nil }
+	send := func(id string) error { return carry(s, d.Change(d.Open(c.at.Add(time.Hour)), c.change(id)), do) }
+	if err := send("a"); err != nil {
+		t.Fatal(err)
+	}
+	c.at = c.at.Add(29 * 24 * time.Hour)
+	refusedWith(t, send("a"), "went through")
+	c.at = c.at.Add(2 * 24 * time.Hour)
+	if err := send("a"); err != nil || n != 2 {
+		t.Fatalf("after 31 days: %v, made %d times", err, n)
+	}
+}

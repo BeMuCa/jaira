@@ -35,6 +35,7 @@ one click away in the repository.
 Needs the network. Without it the command says so and nothing changes.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			warnSkippedMarket(cmd)
 			entries, warnings, err := market.New().List(context.Background())
 			if err != nil {
 				return fail(ExitError, "market_unreachable", "%v", err)
@@ -78,6 +79,13 @@ Needs the network. Without it the command says so and nothing changes.`,
 	return cmd
 }
 
+// warnSkippedMarket names a market address that is set but not used.
+func warnSkippedMarket(cmd *cobra.Command) {
+	if line := market.Skipped(); line != "" {
+		fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", line)
+	}
+}
+
 func newLanesMarketAdoptCmd() *cobra.Command {
 	var force bool
 	cmd := &cobra.Command{
@@ -89,6 +97,7 @@ a teammate's file. Refuses to overwrite an existing catalogue entry unless
 --force is given. Then 'jaira lanes add <id>' puts it on a board.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			warnSkippedMarket(cmd)
 			client := market.New()
 			entries, _, err := client.List(context.Background())
 			if err != nil {

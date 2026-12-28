@@ -9,13 +9,13 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/BeMuCa/jaira/core/board"
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/lane"
@@ -239,16 +239,43 @@ follows is on another one.`,
 			if title == "" {
 				title = strings.Join(args, " ")
 			}
-			c, err := makeTicket(s, peopleList(), newTicket{
-				Title: title, Goal: goalV, Context: contextV, Assignee: assignee, Mine: mine,
-				Lane: laneID, Board: board, BoardGiven: cmd.Flags().Changed("board"), Tier: tier, Body: body,
-				Follows: follows, Parent: parent, DoD: dods, BlockedBy: blockedBy, Related: related, Tags: tags,
-			}, time.Now())
+			// A follows: link is only worth writing if it resolves, and an
+			// unnamed one follows the ticket the branch is named after.
+			followsRef, fromBranch := "", ""
+			switch strings.TrimSpace(follows) {
+			case followsNone:
+			case "":
+				followsRef, fromBranch = gitrepo.BranchTicket(s)
+			default:
+				followsRef = follows
+			}
+			now := time.Now()
+			me := identity()
+			// A new ticket belongs to nobody. --mine is the opt-in: it says "I am
+			// taking this one", which is a claim, and a claim is exactly what
+			// capture is not. An explicit --assignee still wins, since naming
+			// someone is more specific than naming yourself.
+			fallback := ""
+			if mine {
+				fallback = me
+			}
+			// --board names one even where it says today's: the template's
+			// board: line stands in only for a flag that was not given.
+			if cmd.Flags().Changed("board") {
+				board = cmp.Or(strings.TrimSpace(board), lane.DefaultBoardName)
+			}
+			made, err := edit.Create(s, peopleList(), edit.Spec{
+				Title: title, Goal: goalV, Context: contextV, Assignee: assignee, Creator: me, Fallback: fallback,
+				Lane: laneID, Board: board, Tier: tier, Body: body, Follows: followsRef, Parent: parent,
+				DoD: dods, BlockedBy: blockedBy, Related: related, Tags: tags,
+			}, now)
+			if made == nil {
+				return createRefused(err)
+			}
 			if err != nil {
 				return err
 			}
-			t, lanes, target, board := c.Ticket, c.Lanes, c.Target, c.Board
-			followsID, fromBranch, tagNotes, added := c.FollowsID, c.FromBranch, c.TagNotes, c.TagsNew
+			t, lanes, target, followsID, tagNotes, added := made.Ticket, made.Lanes, made.Target, made.FollowID, made.TagNotes, made.TagNew
 			// On a board with a remote the ticket travels on its ref and the
 			// file stays away until somebody pulls it into work. See
 			// fileOnRefOnly for why.
@@ -287,7 +314,7 @@ follows is on another one.`,
 			}
 			onBoard := ""
 			if len(lane.Boards(s.Root)) > 0 {
-				onBoard = "  [board " + cmp.Or(board, lane.DefaultBoardName) + "]"
+				onBoard = "  [board " + cmp.Or(lane.BoardOf(t), lane.DefaultBoardName) + "]"
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Created %s  %s%s\n", ticket.Handle(t.ID), t.Title, onBoard)
 			if fromBranch != "" {
@@ -359,80 +386,6 @@ follows is on another one.`,
 	f.BoolVar(&ready, "ready", false, "unused; readiness is derived from the gate")
 	_ = f.MarkHidden("ready")
 	return cmd
-}
-
-// templateBody returns the board's own ticket template if it has one.
-//
-// A board that already has a house style for tickets — a Jira export, a team
-// convention, a different language — should keep it. jaira only requires the
-// frontmatter it manages and a recognisable definition-of-done heading, so the
-// rest of the shape is the board's business, not the tool's.
-//
-// The title placeholder is the first level-one heading, which is also what jaira
-// falls back to when a ticket has no title field.
-func templateBody(s *ticket.Store, title string) (string, map[string]string, map[string][]string, bool) {
-	for _, name := range []string{"template.md", "TEMPLATE.md"} {
-		raw, err := os.ReadFile(filepath.Join(s.Root, ticket.DirName, name))
-		if err != nil {
-			continue
-		}
-		body := string(raw)
-		// A template's frontmatter is the board's defaults — a Jira export's
-		// type, labels and epic link, say. Keys jaira manages itself are ignored;
-		// everything else is copied onto the new ticket, which is the only reason
-		// a template with frontmatter is worth having.
-		defaults := map[string]string{}
-		listDefaults := map[string][]string{}
-		if d, err := ticket.ParseDoc(raw); err == nil {
-			body = d.Body()
-			for _, k := range d.Keys() {
-				if managedField(k) {
-					continue
-				}
-				if v, ok, err := d.Scalar(k); err == nil && ok && strings.TrimSpace(v) != "" {
-					defaults[k] = v
-					continue
-				}
-				// Labels and similar collections are as much a board default as
-				// a scalar is, and dropping them would lose exactly the fields a
-				// Jira export exists to carry.
-				if items, err := d.List(k); err == nil && len(items) > 0 {
-					listDefaults[k] = items
-				}
-			}
-		}
-		out := make([]string, 0, 32)
-		replaced := false
-		for _, line := range strings.Split(body, "\n") {
-			if !replaced && strings.HasPrefix(line, "# ") {
-				out = append(out, "# "+title)
-				replaced = true
-				continue
-			}
-			out = append(out, line)
-		}
-		if !replaced {
-			out = append([]string{"# " + title, ""}, out...)
-		}
-		return strings.TrimLeft(strings.Join(out, "\n"), "\n"), defaults, listDefaults, true
-	}
-	return "", nil, nil, false
-}
-
-// managedField reports whether jaira writes this key itself, in which case a
-// template must not be able to preset it — an id or a status from a template
-// would be wrong on every ticket made from it.
-func managedField(k string) bool {
-	switch k {
-	case ticket.FieldID, ticket.FieldStatus, ticket.FieldReady,
-		ticket.FieldCreatedAt, ticket.FieldUpdatedAt, ticket.FieldTitle,
-		ticket.FieldCreator, ticket.FieldClaimedBy, ticket.FieldClaimedAt,
-		// An approval preset by a template would let every new ticket
-		// through a requires-approval gate no person opened.
-		ticket.FieldApproved:
-		return true
-	}
-	return false
 }
 
 // skippedByCreate reports what creating a ticket straight into a later lane
@@ -726,7 +679,7 @@ there are as notes_total.`,
 				return nil
 			}
 			if g.jsonOut {
-				return emit(cmd.OutOrStdout(), showJSON(t, env.Lanes, path, shownName))
+				return emit(cmd.OutOrStdout(), showJSON(t, env.Lanes, path))
 			}
 			if where := filedAway(t, path); where != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "off the board: %s\n", where)
@@ -743,7 +696,14 @@ there are as notes_total.`,
 
 // showJSON is what 'show --json' prints for t, loaded from path: the ticket,
 // its body, and where it lives. A plugin's event gets the same object.
-func showJSON(t *ticket.Ticket, lanes *lane.Set, path string, name func(string) string) map[string]any {
+func showJSON(t *ticket.Ticket, lanes *lane.Set, path string) map[string]any {
+	return showJSONAs(t, lanes, path, shownName)
+}
+
+// showJSONAs is showJSON with the people's names taken from name rather than
+// from the command's own board: the web server answers for several
+// repositories in one process, and each has its own people list.
+func showJSONAs(t *ticket.Ticket, lanes *lane.Set, path string, name func(string) string) map[string]any {
 	j := ticketJSONAs(t, lanes, name)
 	j["body"] = t.Body
 	j["path"] = path
@@ -975,49 +935,20 @@ List fields take a comma-separated value, for example blocked-by=01AAA,01BBB.
 
 --append keeps what is already there instead of overwriting it: a scalar gains
 the new value on its own line below the old one, a list gains the new items at
-its end. Review fields keep their history across loop rounds that way.`,
+its end. Review fields keep their history across loop rounds that way. The
+one-line fields title, assignee, creator, model-tier, executed-by and external
+gain it after a space instead.`,
 		Args: minArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
 			if err != nil {
 				return err
 			}
-			id := args[0]
-			assignments := args[1:]
-
-			// A ticket in a lane this installation does not have is read-only, and
-			// that has to hold for every mutation path. Enforcing it only in `move`
-			// would leave the rule true in name and false in practice.
-			cur, err := s.Load(id)
+			res, err := edit.Set(s, peopleList(), args[0], edit.ParseAssignments(args[1:]), appendVal)
 			if err != nil {
 				return err
 			}
-			// A board change is exempt: it is how a ticket whose board went
-			// away, or whose lane its board lacks, gets back onto a board.
-			changesBoard := false
-			for _, a := range assignments {
-				if k, _, _ := strings.Cut(a, "="); strings.TrimSpace(k) == ticket.FieldBoard {
-					changesBoard = true
-				}
-			}
-			if !changesBoard {
-				if _, err := writableLanes(s, cur); err != nil {
-					return err
-				}
-			}
-
-			// landed says where a board change put a ticket whose lane the new
-			// board does not have; empty when its lane came along.
-			landed := ""
-			t, err := s.Mutate(id, fieldChange(s, peopleList(), assignments, appendVal, &landed))
-			if err != nil {
-				return err
-			}
-			// Keep the derived readiness flag honest after any edit.
-			t, err = s.Mutate(t.ID, refreshReady)
-			if err != nil {
-				return err
-			}
+			t, cur, landed := res.Ticket, res.Before, res.Landed
 			env, err := envFor(s, t)
 			if err != nil {
 				return err
@@ -1633,7 +1564,7 @@ func nonZero(t time.Time) any {
 	if t.IsZero() {
 		return nil
 	}
-	return ticket.FormatTime(t)
+	return ticket.FormatStamp(t)
 }
 
 func truncate(s string, n int) string {
@@ -1676,54 +1607,10 @@ func filedAway(t *ticket.Ticket, path string) string {
 	if t == nil || path == "" {
 		return ""
 	}
-	dir := filepath.Base(filepath.Dir(path))
-	switch {
-	case strings.Contains(filepath.ToSlash(path), "/"+ticket.ArchiveSubdir+"/"):
-		return path
-	case strings.Contains(filepath.ToSlash(path), "/"+ticket.LogbookSubdir+"/"+dir+"/"):
+	if ticket.InArchive(path) || ticket.InLogbook(path) {
 		return path
 	}
 	return ""
-}
-
-// linkFields are the fields whose value is another ticket. What is typed at
-// the command line is a handle — that is what every other command prints —
-// but what has to be stored is the full id, because that is what the other
-// end of the link is matched on. Storing the handle wrote a link that looked
-// right in the file and resolved to nothing forever after.
-var linkFields = map[string]bool{
-	ticket.FieldBlockedBy: true,
-	ticket.FieldParent:    true,
-	ticket.FieldRelated:   true,
-	ticket.FieldFollows:   true,
-}
-
-// resolveRef turns a handle, a prefix, or a full id into the full id of a
-// ticket that exists — on the board, on a ref, or filed away. A reference
-// that resolves to nothing is refused rather than written: a dead link is
-// worse than no link, because it looks like a trail exists.
-// resolveBlocker is resolveRef for a blocked-by entry, which may also be a
-// pull request: pr#12, any case, is written as pr#12 and waits for that pull
-// request's merge. A malformed one is refused rather than looked up as a
-// ticket, so "pr#12a" says what is wrong with it instead of "no such ticket".
-func resolveBlocker(s *ticket.Store, ref string) (string, error) {
-	n, isPR, err := ticket.ParsePRRef(ref)
-	if isPR {
-		if err != nil {
-			return "", fail(ExitValidation, "bad_pr_ref", "%v", err)
-		}
-		return ticket.FormatPRRef(n), nil
-	}
-	return resolveRef(s, ref)
-}
-
-func resolveRef(s *ticket.Store, ref string) (string, error) {
-	t, _, err := s.LoadAnywhere(ref)
-	if err != nil {
-		return "", fail(ExitValidation, "no_such_ticket",
-			"%q does not name a ticket here, so the link would point at nothing", ref)
-	}
-	return t.ID, nil
 }
 
 // rejectionLine is a rejection on one line — "wontfix: why (by, date)" — the
@@ -1755,19 +1642,4 @@ func rejectionJSON(r ticket.Rejection) map[string]string {
 		at = r.At.UTC().Format(time.RFC3339)
 	}
 	return map[string]string{"kind": r.Kind, "why": r.Why, "by": r.By, "at": at, "duplicate_of": r.DuplicateOf}
-}
-
-// keepVerdictGaps copies review-gaps beside the verdict while both belong to
-// the verdict's round: written in either order, in one call or two, the copy
-// is the review's own findings. From the next round on a loop lane rewrites
-// review-gaps and the copy stays as the review left it.
-func keepVerdictGaps(t *ticket.Ticket) error {
-	d := t.Doc()
-	verdict, _, _ := d.Scalar(ticket.FieldReviewVerdict)
-	round, _, _ := d.Scalar(ticket.FieldReviewRound)
-	if strings.TrimSpace(verdict) == "" || strings.TrimSpace(round) != strconv.Itoa(ticket.CurrentRound(t)) {
-		return nil
-	}
-	gaps, _, _ := d.Scalar(ticket.FieldReviewGaps)
-	return d.SetScalar(ticket.FieldReviewVerdictGaps, gaps)
 }

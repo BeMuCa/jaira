@@ -120,9 +120,9 @@ check() {
 # empty one is a failed read like any other, and taken as the start it would
 # make the first status before the lane look like a worker that moved past it.
 until start="$(status)"; [ -n "$start" ]; do check; sleep 5; done
-# jaira move never clears the question field: a ticket back from human still
-# carries the question answered there. Only a question other than this one is
-# the worker's own.
+# A question can already stand on the ticket: set in a work lane, or answered
+# under a jaira that left it there. Only a question other than this one is the
+# worker's own.
 q0="$(question)"
 
 # The lane is finished once the ticket has been in it and left it. A worker is

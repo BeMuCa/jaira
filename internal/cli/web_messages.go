@@ -86,9 +86,9 @@ func (w *webSource) Unread() (int, error) {
 func (w *webSource) mail(me []string) *inbox.Box {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	box := w.refs.Mail()
+	box := w.y.Mail()
 	if box != nil {
-		repo := *w.refs.Repo
+		repo := *w.y.Repo
 		repo.AuthorName = me[0]
 		box.Repo, box.Me = &repo, me
 	}
@@ -240,7 +240,7 @@ func (w *webSource) publishKey(box *inbox.Box) {
 		w.mu.Unlock()
 		w.pushing.Lock()
 		defer w.pushing.Unlock()
-		if w.refs.PublishKey() {
+		if w.y.PublishKey() {
 			w.keyPublished.Store(true)
 		}
 	}()

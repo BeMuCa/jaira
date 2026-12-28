@@ -2,7 +2,8 @@ package tui
 
 import (
 	"strings"
-	"unicode"
+
+	"github.com/BeMuCa/jaira/core/filter"
 )
 
 // tickPicker is the open ticking picker — u over people, M over milestones —
@@ -21,7 +22,7 @@ type tickPicker struct {
 // enter would then wipe out.
 func (m *Model) openTicks(in mode, key string) {
 	m.pick = tickPicker{key: key, picked: map[string]bool{}}
-	_, picked := splitTerm(m.filter, key)
+	_, picked := filter.Split(m.filter, key)
 	for _, name := range picked {
 		m.pick.picked[name] = true
 	}
@@ -72,11 +73,6 @@ func (m *Model) applyTicks(names []string) {
 	for _, name := range names {
 		if !m.pick.picked[strings.ToLower(name)] {
 			continue
-		}
-		// Quoted where the filter would otherwise cut the name apart: at a
-		// space between words, or at a comma between alternatives.
-		if strings.ContainsFunc(name, func(r rune) bool { return unicode.IsSpace(r) || r == ',' }) {
-			name = `"` + name + `"`
 		}
 		picked = append(picked, name)
 	}

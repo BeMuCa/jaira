@@ -19,16 +19,20 @@
 package outbox
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/merge"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -106,10 +110,29 @@ type Entry struct {
 	// replaced Content in the meantime.
 	Migration *Migration `json:"migration,omitempty"`
 
+	// Base is a ticket file's bytes before the first unsent write: the state
+	// a refused write is merged from, where the ref's history has it. Like
+	// Lease it survives being superseded.
+	Base string `json:"base,omitempty"`
+
+	// Seen is the commit the ref was at when the first unsent ticket write was
+	// made: what a delete queued over a write without a known base
+	// (gitref.NoBase) leases, so it takes no teammate's later write along.
+	Seen string `json:"seen,omitempty"`
+
+	// Over is the digests of the ticket contents this write superseded. A
+	// push can land without the entry being settled, and the ref then holds
+	// one of them: the state to merge from. Goes wherever Base goes.
+	Over []string `json:"over,omitempty"`
+
+	// Merged marks a ticket write that carries a teammate's text merged in: a
+	// later write has to be built on it. It survives being superseded.
+	Merged bool `json:"merged,omitempty"`
 	// Contested is set on a write that waited in one of a tree's two outboxes
 	// while the other held a refusal of the same ticket, or for a delete anything
 	// about it (Adopt). Its lease may be the very write that won, so it is judged
-	// before it is pushed, and a delete is not pushed at all.
+	// before it is pushed, and a delete is not pushed at all. It survives being
+	// superseded, and ends with the merge.
 	Contested bool `json:"contested,omitempty"`
 
 	// Filed is set on the write of a ticket that has been logged or archived:
@@ -132,6 +155,13 @@ type Migration struct {
 
 // Age is how long this write has been waiting to be sent.
 func (e Entry) Age() time.Duration { return time.Since(e.QueuedAt) }
+
+// Continues reports whether state is this write's content or one it
+// superseded. Line endings do not count.
+func (e Entry) Continues(state []byte) bool {
+	d := digest(state)
+	return d == digest([]byte(e.Content)) || slices.Contains(e.Over, d)
+}
 
 // Box is the queue for one working tree.
 type Box struct {
@@ -208,9 +238,11 @@ func (b *Box) Queue(id string, op Op, content []byte, lease, by string) error {
 	return b.queueKind(KindTicket, id, "", op, content, lease, by, nil)
 }
 
-// QueueFiled is Queue for the final state of a ticket that has been filed away.
-func (b *Box) QueueFiled(id string, content []byte, lease, by string) error {
-	return b.queue(Entry{ID: id, Kind: KindTicket, Op: OpWrite, Content: string(content), Lease: lease, By: by, Filed: true})
+// QueueBased is Queue for a ticket write whose file held base before it, while
+// the ref was at the commit seen. filed says it is the final state of a ticket
+// that has been filed away.
+func (b *Box) QueueBased(id string, content, base []byte, lease, seen, by string, filed bool) error {
+	return b.queue(Entry{ID: id, Kind: KindTicket, Op: OpWrite, Content: string(content), Lease: lease, By: by, Base: string(base), Seen: seen, Filed: filed})
 }
 
 // QueueMilestone files a pending write of a milestone file, under the same
@@ -277,8 +309,27 @@ func (b *Box) queue(e Entry) error {
 	}
 	defer unlock()
 	if old, ok := b.pendingKind(e.Kind, e.ID); ok {
-		e.Lease = old.Lease
-		e.QueuedAt = old.QueuedAt
+		// Which lease wins: the queued one, the newer entry carries on from it.
+		// One case keeps its own. A ticket write over a delete has a file that
+		// came back from elsewhere, so its own check knows what it was built on;
+		// not where that found no ref (the write would bring a removed one back),
+		// nor after a merge (the merged file keeps the teammate's updated-by and
+		// can pass for their write).
+		ownLease := e.Kind == KindTicket && e.Op == OpWrite && old.Op == OpDelete && e.Lease != "" && !old.Merged
+		if !ownLease {
+			e.Lease, e.Base, e.Seen = old.Lease, old.Base, old.Seen
+			if e.Op == OpDelete && old.Lease == gitref.NoBase && old.Seen != "" {
+				e.Lease = old.Seen
+			}
+			if e.Kind == KindTicket && e.Op == OpWrite && old.Op == OpWrite {
+				e.Over = old.Over
+				if d := digest([]byte(old.Content)); d != digest([]byte(e.Content)) && !slices.Contains(e.Over, d) {
+					e.Over = append(e.Over, d)
+					e.Over = e.Over[max(0, len(e.Over)-pastKept):]
+				}
+			}
+		}
+		e.QueuedAt, e.Merged, e.Contested = old.QueuedAt, old.Merged, old.Contested
 		if e.Migration == nil && e.Lease == "" {
 			e.Migration = old.Migration
 		}
@@ -493,7 +544,7 @@ func (b *Box) settle(seen Entry, lease *string) error {
 		return nil
 	}
 	// The migration rode on the write just sent; leased, it is not sent again.
-	now.Lease, now.Migration = *lease, nil
+	now.Lease, now.Migration, now.Base, now.Over, now.Merged, now.Contested = *lease, nil, "", nil, false, false
 	return b.writeEntry(now)
 }
 
@@ -539,10 +590,41 @@ func (b *Box) Replace(seen Entry, content []byte, lease, by string) error {
 	if ok && !sameWrite(now, seen) {
 		return nil
 	}
+	return b.writeEntry(replacing(seen, content, lease, by))
+}
+
+// replacing is the entry Replace and Exchange put in the place of seen.
+func replacing(seen Entry, content []byte, lease, by string) Entry {
 	e := seen
-	e.Kind, e.Content, e.Lease, e.By, e.Migration = kind, string(content), lease, by, nil
+	e.Kind, e.Content, e.Lease, e.By, e.Migration, e.Base, e.Over = seen.Kind.or(KindTicket), string(content), lease, by, nil, "", nil
+	e.Merged, e.Contested = true, false
 	e.UpdatedAt = time.Now().UTC()
-	return b.writeEntry(e)
+	return e
+}
+
+// Exchange runs fn with the box's lock held, so that a file fn writes and the
+// entry change together, and reports whether the entry was still the one the
+// caller read as seen; if not, fn does not run. The change fn is handed puts
+// content, leased on lease, in the entry's place as Replace does, or drops the
+// entry where content is nil. fn does local file work only and calls nothing
+// else of the box, whose lock is not reentrant, and takes no ticket's lock: a
+// ticket's lock is always taken before this one.
+func (b *Box) Exchange(seen Entry, content []byte, lease string, fn func(change func() error) error) (bool, error) {
+	unlock, err := b.lock()
+	if err != nil {
+		return false, err
+	}
+	defer unlock()
+	kind := seen.Kind.or(KindTicket)
+	if now, ok := b.pendingKind(kind, seen.ID); !ok || !sameWrite(now, seen) {
+		return false, nil
+	}
+	return true, fn(func() error {
+		if content == nil {
+			return b.dropKind(kind, seen.ID)
+		}
+		return b.writeEntry(replacing(seen, content, lease, seen.By))
+	})
 }
 
 // sameWrite reports whether two entries for one key would send the same
@@ -607,6 +689,63 @@ func (b *Box) dropKind(kind Kind, key string) error {
 	return nil
 }
 
+// pastKept caps the states remembered per ticket; the oldest go first.
+const pastKept = 500
+
+// Remember records the ticket file states this working tree moves on from to
+// next, so one that turns up again (a checkout, a reset, an editor's old
+// buffer) is known as old whatever its stamp says. Empty states and next itself
+// are skipped. Line endings do not count.
+func (b *Box) Remember(id string, next []byte, states ...[]byte) error {
+	unlock, err := b.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	have, current := b.past(id), digest(next)
+	known := len(have)
+	for _, s := range states {
+		if d := digest(s); len(s) > 0 && d != current && !slices.Contains(have, d) {
+			have = append(have, d)
+		}
+	}
+	if len(have) == known {
+		return nil
+	}
+	return b.writePast(id, have)
+}
+
+// writePast replaces the list of a ticket's past states. The caller holds the
+// lock.
+func (b *Box) writePast(id string, have []string) error {
+	if len(have) > pastKept {
+		have = have[len(have)-pastKept:]
+	}
+	if err := os.MkdirAll(filepath.Join(b.Dir, pastDir), 0o755); err != nil {
+		return err
+	}
+	return ticket.WriteAtomic(filepath.Join(b.Dir, pastDir, id), []byte(strings.Join(have, "\n")+"\n"))
+}
+
+// Past reports whether state was remembered for this ticket.
+func (b *Box) Past(id string, state []byte) bool {
+	return slices.Contains(b.past(id), digest(state))
+}
+
+const pastDir = "past"
+
+func (b *Box) past(id string) []string {
+	data, err := os.ReadFile(filepath.Join(b.Dir, pastDir, id))
+	if err != nil {
+		return nil
+	}
+	return strings.Fields(string(data))
+}
+
+func digest(s []byte) string {
+	return fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(s, []byte("\r\n"), []byte("\n"))))
+}
+
 // Sender is the transport a flush pushes through. It is an interface so the
 // queue's behaviour — what it keeps, what it drops, when it stops — can be
 // tested without a remote, and so nothing in here depends on a network being
@@ -631,9 +770,9 @@ type Outcome string
 const (
 	// Sent means the remote accepted it and the entry is gone.
 	Sent Outcome = "sent"
-	// Rejected means someone else wrote the ticket first. The entry is
-	// dropped: replaying it would only lose again, and the local file is still
-	// there for the board to merge the ref into.
+	// Rejected means someone else wrote the ticket first. A refused write
+	// stays queued for its caller to merge into the winner; a refused delete
+	// is dropped.
 	Rejected Outcome = "rejected"
 	// Unsent means the remote could not be reached. The entry stays.
 	Unsent Outcome = "unsent"
@@ -641,6 +780,9 @@ const (
 	// the cause is unknown and discarding a write on an unknown error is the
 	// one outcome that loses work.
 	Failed Outcome = "failed"
+	// Held means the ticket still carries unresolved merge conflicts: it is
+	// not sent, and stays until a later write without them replaces it.
+	Held Outcome = "held"
 )
 
 // Result reports one entry's fate.
@@ -650,6 +792,10 @@ type Result struct {
 	Op      Op
 	Outcome Outcome
 	Err     error
+	// Fields are the conflicted fields of a held ticket.
+	Fields []string
+	// Content is what a refused write tried to send.
+	Content string
 	// File is the file a milestone entry was to be committed under, which is
 	// what carries the name a person knows it by; empty for a ticket.
 	File string
@@ -678,29 +824,39 @@ func (b *Box) Flush(s Sender) ([]Result, error) {
 	var results []Result
 	for _, e := range entries {
 		kind := e.Kind.or(KindTicket)
+		if fields := e.Held(); len(fields) > 0 {
+			results = append(results, Result{ID: e.ID, Kind: kind, Op: e.Op, Outcome: Held, Fields: fields})
+			continue
+		}
 		sha, sendErr := send(s, kind, e)
 
 		switch {
 		case sendErr == nil:
+			// Collected before the entry is touched: what is returned with an
+			// error is still reported.
+			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Sent})
 			if err := b.settle(e, &sha); err != nil {
 				return results, err
 			}
-			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Sent})
 		case errors.Is(sendErr, ErrSuperseded):
 			// Not this one's to settle: what is queued now, if anything is, keeps
-			// its lease and goes out by itself.
-			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Sent})
+			// its lease and goes out by itself, or is held.
+			r := Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Sent}
+			if now, ok := b.pendingKind(kind, e.ID); ok && len(now.Held()) > 0 {
+				r.Outcome, r.Fields = Held, now.Held()
+			}
+			results = append(results, r)
 		case errors.Is(sendErr, gitref.ErrRaceLost):
-			// A refused milestone or epic write stays queued: its caller merges
-			// it into the winner and replaces it, and a failure on the way must
-			// not lose the edit — for an epic, which has no file on disk, the
-			// entry is the only copy of it.
-			if kind != KindMilestone && kind != KindEpic && kind != KindRoad {
+			// A refused write stays queued: its caller merges it into the
+			// winner and replaces it, and a failure on the way must not lose
+			// the edit — for an epic, which has no file on disk, the entry is
+			// the only copy of it. A refused delete is dropped.
+			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Rejected, Err: sendErr, Content: e.Content})
+			if e.Op == OpDelete {
 				if err := b.Settle(e); err != nil {
 					return results, err
 				}
 			}
-			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Rejected, Err: sendErr})
 		case errors.Is(sendErr, gitref.ErrOffline), errors.Is(sendErr, gitref.ErrNoGit):
 			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Unsent, Err: sendErr})
 			return results, nil
@@ -713,6 +869,24 @@ func (b *Box) Flush(s Sender) ([]Result, error) {
 		}
 	}
 	return results, nil
+}
+
+// Held is what a ticket write still lists as unresolved. The content is the
+// only state there is: every later write keeps the list until 'jaira resolve'
+// removes it.
+func (e Entry) Held() []string {
+	if e.Kind.or(KindTicket) != KindTicket || e.Op != OpWrite {
+		return nil
+	}
+	d, err := ticket.ParseDoc([]byte(e.Content))
+	if err != nil {
+		return nil
+	}
+	fields, err := d.List(merge.FieldConflicts)
+	if err != nil {
+		return []string{merge.FieldConflicts} // there, but not readable: hold
+	}
+	return fields
 }
 
 // send picks the transport call for one entry. An op nothing recognises comes

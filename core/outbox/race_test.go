@@ -132,8 +132,8 @@ func TestAWriteQueuedDuringItsDeleteIsLeasedOnNoRef(t *testing.T) {
 	}
 }
 
-// A ticket write the remote refused is dropped, but only that one: a write
-// queued during the refused push is a newer edit and stays queued.
+// A ticket write the remote refused stays queued, and a write
+// queued during the refused push is the newer edit that stays.
 func TestALostRaceDropsOnlyTheRefusedWrite(t *testing.T) {
 	b := box(t)
 	if err := b.Queue("01AAA", outbox.OpWrite, []byte("first"), "lease", "ada"); err != nil {

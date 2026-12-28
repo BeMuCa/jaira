@@ -368,6 +368,9 @@ plus `blocked`.
 - **human** — you need a decision only the user can make. Move the ticket here
   with the question attached rather than guessing:
   `jaira move <handle> --to human --question "Should expired sessions redirect or 401?"`
+  Moving it on out of that lane empties the question and keeps its text as a
+  note. A question set in any other lane stays until you clear it with
+  `jaira set <handle> question=`.
 - **review** — a second model judges the diff. Write, in this order:
   `jaira set <handle> review-summary="..."` (what the change does, from the
   diff), `jaira set <handle> review-gaps="..."` (what is missing — write

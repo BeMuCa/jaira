@@ -30,47 +30,11 @@ export interface Ticket {
   question?: boolean;
 }
 
-// Every open ticket; problems names the files that could not be read.
-export interface OpenTickets {
-  tickets: Ticket[];
-  problems: string[];
-}
-
-export type Place = 'board' | 'ref' | 'logbook' | 'archive';
-
-// Why nobody will do a ticket, as 'jaira reject' wrote it.
-export interface Rejection {
-  kind: string;
-  why: string;
-  by?: string;
-  at?: string;
-}
-
-// One item of the definition of done.
-export interface Check {
-  text: string;
-  done: boolean;
-}
+export type Place = 'board' | 'ref' | 'logbook' | 'archive' | 'unknown';
 
 // One progress note; text is markdown as its author wrote it.
 export interface Note {
   at: string;
   author: string;
   text: string;
-}
-
-// A ticket opened on the page: what 'jaira show' says about it.
-export interface TicketDetail {
-  id: string;
-  handle: string;
-  title: string;
-  lane: string;
-  place: Place;
-  goal: string;
-  context: string;
-  // Empty for nobody.
-  assignee: string;
-  dod: Check[];
-  notes: Note[];
-  rejected?: Rejection;
 }

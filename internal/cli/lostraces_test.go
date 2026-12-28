@@ -20,25 +20,6 @@ import (
 	"github.com/BeMuCa/jaira/core/web"
 )
 
-// stderrOf is what fn writes to stderr, where every line about a ref goes.
-func stderrOf(t *testing.T, fn func()) string {
-	t.Helper()
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	old := os.Stderr
-	os.Stderr = w
-	defer func() { os.Stderr = old }()
-	fn()
-	w.Close()
-	b, err := io.ReadAll(r)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
 // waitingConflict is a clone in which args ran without a network and theirs has
 // happened on the remote since: the next send meets the conflict.
 func waitingConflict(t *testing.T, args func(h string) []string, theirs func(bare, id string)) (clone, id string) {
@@ -66,6 +47,53 @@ func filedConflict(t *testing.T, args func(h string) []string, theirs func(bare,
 	return clone, id
 }
 
+// offChain takes a queued write off the local ref, as one queued by a jaira from
+// before that ref existed: it is merged in the file and told, where one on the
+// ref goes out merged without a word.
+func offChain(t *testing.T, dir, id string) {
+	t.Helper()
+	gitRun(t, dir, "update-ref", "-d", gitref.LocalRoot+"tickets/"+id)
+}
+
+// refusedBefore is what jaira 0.6.16 left where a background send met a
+// conflict: the note kept in a file, the ticket marked, the refusal on file and
+// nothing queued. This build merges the note instead.
+func refusedBefore(t *testing.T) (clone, id string) {
+	t.Helper()
+	clone, id = waitingConflict(t, note, graceWrites(t))
+	offChain(t, clone, id)
+	e, ok := refs.Pending(id)
+	if !ok {
+		t.Fatal("nothing queued")
+	}
+	kept, err := refs.Box.Refuse(id, []byte(e.Content))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := refs.Box.Settle(e); err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(refsync.Report{Kept: kept, Root: clone,
+		Result: outbox.Result{ID: id, Kind: outbox.KindTicket, Op: outbox.OpWrite, Outcome: outbox.Rejected}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(refs.RepoState(), "lost-races")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "1.json"), b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mustCLI(t, clone, "fetch", "--background")
+	return clone, id
+}
+
+// mergedLine starts what is told about a note merged into somebody else's write.
+func mergedLine(id string) string {
+	return ticket.Handle(id) + ": someone else wrote it first; your change was merged into theirs"
+}
+
 func mustCLI(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	if out, err := runCLI(t, dir, args...); err != nil {
@@ -73,13 +101,12 @@ func mustCLI(t *testing.T, dir string, args ...string) {
 	}
 }
 
-// graceWrites puts another version of the ticket on its ref. Its text is another
-// one as well, so a note made here cannot be merged with it.
+// graceWrites puts another version of the ticket on its ref.
 func graceWrites(t *testing.T) func(bare, id string) {
 	return func(bare, id string) {
 		t.Helper()
 		f := remoteTicketFile(t, bare, id)
-		secondWriter(t, bare, t.TempDir(), id, strings.Replace(f, "title: shared", "title: shared by grace", 1)+"\ngrace's line\n")
+		secondWriter(t, bare, t.TempDir(), id, strings.Replace(f, "title: shared", "title: shared by grace", 1))
 	}
 }
 
@@ -154,7 +181,7 @@ func TestADeleteOnAnOldFileTakesTheTicketTheBoardShows(t *testing.T) {
 			return clone, id
 		},
 		"after a refused note": func(t *testing.T) (string, string) {
-			return filedConflict(t, note, graceWrites(t))
+			return refusedBefore(t)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -179,7 +206,7 @@ func TestADeleteOnAnOldFileTakesTheTicketTheBoardShows(t *testing.T) {
 func TestAFetchOrPullTellsFirstAndRemovesOnlyWhatItTold(t *testing.T) {
 	for _, cmd := range []string{"fetch", "pull"} {
 		t.Run(cmd, func(t *testing.T) {
-			clone, id := filedConflict(t, note, graceWrites(t))
+			clone, id := refusedBefore(t)
 			first := filed(t)[0]
 			b, err := os.ReadFile(first)
 			if err != nil {
@@ -255,34 +282,32 @@ func TestAPullSaysThatTheTicketWasTakenOffItsRef(t *testing.T) {
 }
 
 // A send meets whatever is queued, not only what its command wrote: 'create' and
-// 'release' look at their own ticket alone, and the other one's refusal still
+// 'note' look at their own ticket alone, and the other one's conflict still
 // has to reach a person.
 func TestAConflictMetByAnotherTicketsCommandIsTold(t *testing.T) {
-	for _, cmd := range []string{"create", "release"} {
+	for _, cmd := range []string{"create", "note"} {
 		t.Run(cmd, func(t *testing.T) {
 			var other string
 			clone, id := waitingConflict(t, note, graceWrites(t))
+			offChain(t, clone, id)
 			args := []string{"create", "Other", "--goal", "g", "--context", "c", "--dod", "d"}
-			if cmd == "release" {
+			if cmd == "note" {
 				bare := strings.TrimSpace(gitOut(t, clone, "remote", "get-url", "origin"))
 				gitRun(t, clone, "remote", "set-url", "origin", "http://127.0.0.1:1/none")
-				mustCLI(t, clone, args...) // no network: it stays a file, and release is what sends it
+				mustCLI(t, clone, args...) // no network: it stays a file, and note is what sends it
 				gitRun(t, clone, "remote", "set-url", "origin", bare)
 				for _, tk := range mustList(t, clone) {
 					if tk.ID != id {
 						other = tk.ID
 					}
 				}
-				// Created by an older jaira, which keeps it in the outbox alone:
-				// with a local ref, release sends this one ticket and no other.
-				gitRun(t, clone, "update-ref", "-d", gitref.LocalRoot+"tickets/"+other)
-				args = []string{"release", other}
+				args = []string{"note", other, "on its own ticket alone"}
 			}
 			got := stderrOf(t, func() {
 				mustCLI(t, clone, args...)
 				afterCommand()
 			})
-			if !strings.Contains(got, ticket.Handle(id)+" was not sent: ") || !strings.Contains(got, "run 'jaira fetch'") {
+			if !strings.Contains(got, mergedLine(id)) {
 				t.Errorf("%s met the conflict and nobody was told: %q", cmd, got)
 			}
 			if n := len(filed(t)); n != 0 {
@@ -304,14 +329,17 @@ func mustList(t *testing.T, dir string) []*ticket.Ticket {
 // The page shows a refused write with its next step, for as long as it is on
 // file, and takes nothing off: a page nobody looks at has told nobody.
 func TestTheWebPageShowsARefusedWrite(t *testing.T) {
-	clone, id := waitingConflict(t, note, graceWrites(t))
+	clone, id := refusedBefore(t)
 	g.dir = clone
 	s, err := openStore()
 	if err != nil {
 		t.Fatal(err)
 	}
-	src := newWebSource(s, refs)
-	h := (&web.Server{Source: src, Push: src.push, Refused: src.refused}).Handler()
+	src, err := newWebSource(s.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := (&web.Server{Source: src, Push: src.push, Refused: func() []string { return webRefused(src.y, src.s) }}).Handler()
 	if w := webDo(t, h, "POST", "/api/epics", `{"name":"later"}`); w.Code != 200 || strings.Contains(w.Body.String(), "push_error") {
 		t.Fatalf("create an epic: %d %s", w.Code, w.Body)
 	}
@@ -348,10 +376,17 @@ func TestAConflictMetInTheForegroundSurvivesAClosedOutput(t *testing.T) {
 		t.Skip("builds the binary")
 	}
 	bin := buildJaira(t, t.TempDir())
-	for name, args := range map[string]func(h string) []string{"note": note, "delete": deleteIt} {
+	for name, tc := range map[string]struct {
+		args func(h string) []string
+		told func(id string) string
+	}{
+		"note":   {note, mergedLine},
+		"delete": {deleteIt, func(id string) string { return ticket.Handle(id) + " was not sent: " }},
+	} {
 		t.Run(name, func(t *testing.T) {
 			// The write waits, and a second command's send meets the conflict.
-			clone, id := waitingConflict(t, args, graceWrites(t))
+			clone, id := waitingConflict(t, tc.args, graceWrites(t))
+			offChain(t, clone, id)
 			r, w, err := os.Pipe()
 			if err != nil {
 				t.Fatal(err)
@@ -363,25 +398,25 @@ func TestAConflictMetInTheForegroundSurvivesAClosedOutput(t *testing.T) {
 			if err := binCmd(bin, clone, &next, "list").Run(); err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(next.String(), ticket.Handle(id)+" was not sent: ") {
+			if !strings.Contains(next.String(), tc.told(id)) {
 				t.Errorf("the next command does not tell it: %q", next.String())
 			}
 		})
 	}
 	t.Run("the writing command", func(t *testing.T) {
-		clone, id := waitingConflict(t, note, graceWrites(t))
+		clone, id := waitingConflict(t, func(h string) []string { return []string{"set", h, "title=mine"} }, graceWrites(t))
 		r, w, err := os.Pipe()
 		if err != nil {
 			t.Fatal(err)
 		}
 		r.Close()
-		_ = binCmd(bin, clone, w, "note", ticket.Handle(id), "second").Run()
+		_ = binCmd(bin, clone, w, "set", ticket.Handle(id), "title=mine again").Run()
 		w.Close()
 		var next strings.Builder
 		if err := binCmd(bin, clone, &next, "list").Run(); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(next.String(), ticket.Handle(id)+" was not sent: ") {
+		if !strings.Contains(next.String(), ticket.Handle(id)+" is held, not sent: title changed on both sides") {
 			t.Errorf("the next command does not tell it: %q", next.String())
 		}
 	})
@@ -396,7 +431,7 @@ func TestNoFiledConflictIsLostToAnOutputThatBreaksOffOrStandsStill(t *testing.T)
 	}
 	bin := buildJaira(t, t.TempDir())
 	for _, breaks := range []bool{true, false} {
-		clone, id := waitingConflict(t, note, graceWrites(t))
+		clone, id := waitingConflict(t, deleteIt, graceWrites(t))
 		dir := filepath.Join(refs.RepoState(), "lost-races")
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)

@@ -115,6 +115,9 @@ func TestDeleteRefusesAReferencedTicket(t *testing.T) {
 	if !strings.Contains(err.Error(), ticket.Handle(dependent.ID)) {
 		t.Errorf("the refusal does not name what still points at it: %v", err)
 	}
+	if !strings.Contains(err.Error(), "or pass --force") {
+		t.Errorf("the command's refusal does not offer --force: %v", err)
+	}
 	if len(ticketFiles(t, dir)) != 2 {
 		t.Error("something was deleted despite the refusal")
 	}

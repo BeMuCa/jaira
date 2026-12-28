@@ -94,9 +94,10 @@ func TestAWriteTheRefDidNotTakeIsToldOnceAndResentFromAnotherWorktree(t *testing
 	ok("ada", main, "pull", h)
 	gitRun(t, main, "remote", "set-url", "origin", "http://127.0.0.1:1/none")
 	ok("bob", wt, "note", h, "bob's note")
+	offChain(t, main, id)
 	gitRun(t, main, "remote", "set-url", "origin", bare)
 	f := remoteTicketFile(t, bare, id)
-	secondWriter(t, bare, root, id, strings.Replace(f, "goal: g", "goal: grace's goal", 1)+"\ngrace's line\n")
+	secondWriter(t, bare, root, id, strings.Replace(f, "goal: g", "goal: grace's goal", 1))
 	ok("ada", main, "fetch", "--background")
 	_, stderr = ok("ada", main, "list")
 	// jaira names the resolved path; the temp dir is a symlink on macOS and a
@@ -105,17 +106,15 @@ func TestAWriteTheRefDidNotTakeIsToldOnceAndResentFromAnotherWorktree(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(stderr, h+" was not sent: ") || !strings.Contains(stderr, "run 'jaira fetch' in "+realWT) ||
-		!strings.Contains(stderr, "then repeat your command") {
-		t.Errorf("the conflict is not told with the next step:\n%s", stderr)
+	if !strings.Contains(stderr, mergedLine(id)) || !strings.Contains(stderr, realWT) || !strings.Contains(stderr, "your version is kept in ") {
+		t.Errorf("the merge is not told with the worktree it is about and the kept version:\n%s", stderr)
 	}
 	if _, stderr = ok("ada", main, "list"); strings.Contains(stderr, h) {
 		t.Errorf("the conflict is told twice:\n%s", stderr)
 	}
 
-	// The advice is true: fetch, then repeat, and both changes are there.
-	ok("bob", wt, "fetch")
-	ok("bob", wt, "note", h, "bob's note")
+	// Nothing to repeat: the next send takes both changes there.
+	ok("ada", main, "fetch")
 	if got := remoteTicketFile(t, bare, id); !strings.Contains(got, "grace's goal") || !strings.Contains(got, "bob's note") {
 		t.Errorf("one of the two changes is gone:\n%s", got)
 	}

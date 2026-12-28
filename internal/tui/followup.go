@@ -1,13 +1,16 @@
 package tui
 
 import (
+	"cmp"
+	"fmt"
 	"strings"
 	"time"
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -26,7 +29,6 @@ const splitMinHeight = 20
 // memory and becomes a file only when it is saved.
 type draft struct {
 	fields map[string]string
-	lists  map[string][]string
 	body   string
 }
 
@@ -54,19 +56,19 @@ func (m *Model) startFollowUp() {
 	if src == nil {
 		return
 	}
-	fields, lists, body := m.followUpFields(src, "Follows on from "+ticket.Handle(src.ID)+".")
-	m.openDraft(src, fields, lists, body)
+	fields, body := m.followUpFields(src, "Follows on from "+ticket.Handle(src.ID)+".")
+	m.openDraft(src, fields, body)
 }
 
 // openDraft opens the field editor on a ticket not written yet, beside src
 // where it follows from one. A new ticket the board refuses with only a title
 // starts here too, with src nil: the editor is where the missing fields go.
-func (m *Model) openDraft(src *ticket.Ticket, fields map[string]string, lists map[string][]string, body string) {
+func (m *Model) openDraft(src *ticket.Ticket, fields map[string]string, body string) {
 	m.follow = &follow{
 		src: src,
 		// The predecessor keeps the position it was being read at.
 		srcScroll: m.detailScroll,
-		draft:     &draft{fields: fields, lists: lists, body: body},
+		draft:     &draft{fields: fields, body: body},
 	}
 	m.detail = nil
 	m.detailScroll = 0
@@ -75,47 +77,52 @@ func (m *Model) openDraft(src *ticket.Ticket, fields map[string]string, lists ma
 	m.editBuf = m.editValue(0)
 }
 
-// saveFollowUp writes the draft. Readiness is recomputed straight after, the way
-// the on-disk editor recomputes it after every field, so a saved follow-up is
-// not left claiming a readiness nobody derived.
+// saveFollowUp writes the draft through the same create the CLI uses, which
+// derives readiness, so a saved follow-up is not left claiming one nobody derived.
 func (m *Model) saveFollowUp() {
 	f := m.follow
 	if f == nil || f.draft == nil {
 		return
 	}
-	d := f.draft
-	t, err := gate.Create(m.store, m.lanes, d.fields, d.lists, d.body)
+	t, err := m.createOnly(f.draft.fields, f.draft.body)
 	if t == nil {
 		m.notify(err.Error(), true)
 		return
 	}
-	// The file is written from here on, whatever err says about handing it
-	// on: going back into the draft would write the same ticket twice.
-	if err == nil {
-		_, err = m.store.Mutate(t.ID, func(x *ticket.Ticket) error {
-			return ticket.SetReady(x.Doc(), gate.Ready(x))
-		})
-	}
-	if rerr := m.reload(); err == nil {
-		err = rerr
-	}
-	var full *ticket.Ticket
-	if err == nil {
-		full, err = m.store.Load(t.ID)
-	}
-	if err != nil {
-		m.closeFollowUp()
-		m.notify(err.Error(), true)
-		return
-	}
+	// The ticket is written, so the draft is closed before anything else can
+	// fail: a draft left open would be saved as a second ticket.
 	f.draft = nil
 	if f.src == nil {
 		m.follow = nil
 	}
-	m.detail = full
+	m.openWritten(t, err, false)
+}
+
+// openWritten shows a ticket whose file has just been written, in the detail
+// view or the field editor. What failed, in the create or in reading the board
+// again, is said over it.
+func (m *Model) openWritten(t *ticket.Ticket, failed error, editor bool) {
+	m.detail = t
 	m.detailScroll = 0
 	m.editBuf = ""
 	m.mode = modeDetail
+	err := m.reload()
+	if err == nil {
+		m.selectByID(t.ID)
+		var full *ticket.Ticket
+		if full, err = m.store.Load(t.ID); err == nil {
+			m.detail = full
+		}
+	}
+	if editor {
+		m.startEdit()
+	}
+	if failed == nil {
+		failed = err
+	}
+	if failed != nil {
+		m.notify(fmt.Sprintf("%s is written, but:\n%v", ticket.Handle(t.ID), failed), true)
+	}
 }
 
 // closeFollowUp leaves the split, whether the follow-up was written or not, and
@@ -130,10 +137,13 @@ func (m *Model) closeFollowUp() {
 	m.detail = f.src
 	m.detailScroll = f.srcScroll
 	m.editBuf = ""
-	m.mode = modeDetail
 	if f.src == nil {
 		m.mode = modeBoard
+		return
 	}
+	// A save moved the cursor to the follow-up; the keys act on the card under it.
+	m.selectByID(f.src.ID)
+	m.mode = modeDetail
 }
 
 // scrollFocused moves whichever pane tab has focused, or the open ticket when
@@ -195,30 +205,38 @@ func (m *Model) editDraft() *draft {
 // carries. The sign-off path and the split writer share it so the two cannot
 // drift apart. lead is the first sentence of the context: only the sign-off path
 // may claim a review happened.
-func (m *Model) followUpFields(src *ticket.Ticket, lead string) (map[string]string, map[string][]string, string) {
-	now := time.Now()
-	me := identity.Current(m.store.Root)
+func (m *Model) followUpFields(src *ticket.Ticket, lead string) (map[string]string, string) {
+	title, context, assignee := edit.FollowUp(src, lead, identity.Current(m.store.Root))
 	fields := map[string]string{
-		ticket.FieldID:        ticket.NewID(now),
-		ticket.FieldTitle:     "Follow-up: " + src.Title,
-		ticket.FieldStatus:    m.lanes.NewTicketLane(),
-		ticket.FieldReady:     "false",
-		ticket.FieldCreator:   me,
-		ticket.FieldAssignee:  firstNonEmpty(src.Assignee, me),
-		ticket.FieldContext:   followUpContext(src, lead),
-		ticket.FieldFollows:   src.ID,
-		ticket.FieldCreatedAt: ticket.FormatTime(now),
-		ticket.FieldUpdatedAt: ticket.FormatTime(now),
+		ticket.FieldTitle:    title,
+		ticket.FieldAssignee: assignee,
+		ticket.FieldContext:  context,
+		ticket.FieldFollows:  src.ID,
 	}
-	// A follow-up stays on the board its ticket is shown on; today's board
-	// writes no board: line, as the CLI's create does not.
-	if m.boardName != "" {
-		fields[ticket.FieldBoard] = m.boardName
-	}
-	lists := map[string][]string{ticket.FieldBlockedBy: nil, ticket.FieldCommits: nil}
-	body := "# Follow-up: " + src.Title + "\n\n" +
+	body := "# " + title + "\n\n" +
 		"## Definition of Done\n\n- [ ] <What must be true that is not true yet>\n\n## Progress\n\n"
-	return fields, lists, body
+	return fields, body
+}
+
+// createOnly writes a new ticket from the scalar fields a draft or a sign-off
+// follow-up holds, through edit.Create: the one create the CLI and the web
+// board use, so a title is checked, a text cleaned, an assignee stored under
+// its jaira name and readiness derived here as there. A follow-up stays on the
+// board its ticket is shown on; today's board writes no board: line.
+func (m *Model) createOnly(f map[string]string, body string) (*ticket.Ticket, error) {
+	c, err := edit.Create(m.store, identity.People(m.store.Root), edit.Spec{
+		Title: f[ticket.FieldTitle], Goal: f[ticket.FieldGoal], Context: f[ticket.FieldContext],
+		Assignee: f[ticket.FieldAssignee], Creator: identity.Current(m.store.Root),
+		Tier: f[ticket.FieldModelTier], Follows: f[ticket.FieldFollows], Body: body,
+		// Named even where it is today's: the ticket belongs on the board on
+		// screen, whatever board the template names.
+		Board:    cmp.Or(m.boardName, lane.DefaultBoardName),
+		Question: f[ticket.FieldQuestion], Mode: f[ticket.FieldMode], BlockedReason: f[ticket.FieldBlockedReason],
+	}, time.Now())
+	if c == nil {
+		return nil, err
+	}
+	return c.Ticket, err
 }
 
 // renderSplit draws the follow-up beside the ticket it follows.

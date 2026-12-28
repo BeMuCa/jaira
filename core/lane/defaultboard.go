@@ -66,6 +66,35 @@ func LoadDefaultBoard() (*DefaultBoard, error) {
 	return b, nil
 }
 
+// Selected says, for each lane of set and each option it declares, whether the
+// default board selects it. An absent or empty lane selection means the
+// built-ins (see DefaultBoard), so a first visit shows every default lane
+// already ticked — saving straight away must not narrow the board to nothing.
+func (b *DefaultBoard) Selected(set *Set) (lanes, options map[string]bool) {
+	lanes, options = map[string]bool{}, map[string]bool{}
+	if len(b.Lanes) == 0 {
+		for _, l := range set.Lanes {
+			lanes[l.ID] = l.Default
+		}
+	} else {
+		in := make(map[string]bool, len(b.Lanes))
+		for _, id := range b.Lanes {
+			in[id] = true
+		}
+		for _, l := range set.Lanes {
+			lanes[l.ID] = in[l.ID]
+		}
+	}
+	opted := make(map[string]bool, len(b.Options))
+	for _, o := range b.Options {
+		opted[o] = true
+	}
+	for _, o := range set.Options() {
+		options[o] = opted[o]
+	}
+	return lanes, options
+}
+
 // defaultBoardBody is the prose a freshly saved default board gets when it
 // has none of its own yet — a file with an empty body reads as broken rather
 // than as "nothing to say here".

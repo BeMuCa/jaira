@@ -100,6 +100,94 @@ func TestSendBackFromSignoffWritesTheReason(t *testing.T) {
 	}
 }
 
+// askingModel is signoffModel's ticket in human, open on a screen that shows q.
+func askingModel(t *testing.T, q string) (*Model, *ticket.Ticket) {
+	t.Helper()
+	m, tk := signoffModel(t)
+	setTicket(t, m, tk.ID, ticket.FieldStatus, "human")
+	setTicket(t, m, tk.ID, ticket.FieldQuestion, q)
+	for li, c := range m.cols {
+		for ci, x := range c.tickets {
+			if x.ID == tk.ID {
+				m.laneIdx, m.cardIdx = li, ci
+			}
+		}
+	}
+	m.openDetail()
+	return m, tk
+}
+
+func setTicket(t *testing.T, m *Model, id, field, value string) {
+	t.Helper()
+	if _, err := m.store.Mutate(id, func(x *ticket.Ticket) error {
+		return x.Doc().SetScalar(field, value)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Every move of the terminal board empties only the question its screen showed.
+// One another session set since, or one where none was shown, stays.
+func TestTerminalMoveKeepsAQuestionNotShown(t *testing.T) {
+	enter := tea.KeyPressMsg{Code: tea.KeyEnter}
+	f := tea.KeyPressMsg{Code: 'f', Text: "f"}
+	y := tea.KeyPressMsg{Code: 'y', Text: "y"}
+	for _, c := range []struct {
+		name, to string
+		// act runs the move; meanwhile is called between screen and write.
+		act func(m *Model, to string, meanwhile func())
+	}{
+		{"send-back", "in-progress", func(m *Model, to string, meanwhile func()) {
+			pickLane(t, m, to)
+			typeInto(m, "why")
+			meanwhile()
+			m.Update(enter)
+		}},
+		{"move", "review", func(m *Model, to string, meanwhile func()) {
+			m.Update(tea.KeyPressMsg{Code: 'm', Text: "m"})
+			m.moveTarget = m.lanes.Index(to)
+			meanwhile()
+			m.Update(enter)
+		}},
+		{"forced move", "done", func(m *Model, to string, meanwhile func()) {
+			pickLane(t, m, to)
+			meanwhile()
+			m.Update(f)
+			m.Update(y)
+		}},
+	} {
+		for _, shown := range []string{"old?", ""} {
+			m, tk := askingModel(t, shown)
+			c.act(m, c.to, func() { setTicket(t, m, tk.ID, ticket.FieldQuestion, "new?") })
+			got, err := m.store.Load(tk.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// A move on is refused on a ticket changed since it was shown.
+			to := c.to
+			if c.name != "send-back" {
+				to = "human"
+			}
+			if got.Status != to || got.Question != "new?" || strings.Contains(got.Body, "Question was: new?") {
+				t.Errorf("%s, shown %q: status %q, question %q, message %q\n%s", c.name, shown, got.Status, got.Question, m.message, got.Body)
+			}
+		}
+		// The question that was shown is emptied and kept as a note.
+		m, tk := askingModel(t, "old?")
+		c.act(m, c.to, func() {})
+		got, err := m.store.Load(tk.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Status != c.to || got.Question != "" || strings.Count(got.Body, "Question was: old?") != 1 {
+			t.Errorf("%s: status %q, question %q, message %q\n%s", c.name, got.Status, got.Question, m.message, got.Body)
+		}
+	}
+}
+
 // esc on the reason prompt moves nothing.
 func TestSendBackCanBeCancelled(t *testing.T) {
 	m, tk := signoffModel(t)

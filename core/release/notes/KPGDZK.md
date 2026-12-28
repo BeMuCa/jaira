@@ -1,0 +1,1 @@
+- Expect 'jaira lanes remove' to delete the file that holds the lane whatever its name is; where two files hold the same lane id it now refuses, so delete the copy you do not want and remove the lane again.

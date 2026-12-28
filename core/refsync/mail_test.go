@@ -35,7 +35,7 @@ func twoWriters(t *testing.T) (ada, grace side) {
 	ada, grace, _ = twoSides(t)
 	ada.syncer.Me, grace.syncer.Me = []string{"ada"}, []string{"grace"}
 	grace.syncer.IsMine = me("grace")
-	sent(t, onHome(t, ada), "makes the board a shared one")
+	createSent(t, onHome(t, ada), "makes the board a shared one")
 	for _, s := range []side{ada, grace, ada} {
 		mailIn(t, s)
 		s.syncer.PublishKey()
@@ -50,7 +50,7 @@ func twoWriters(t *testing.T) (ada, grace side) {
 	return ada, grace
 }
 
-func write(t *testing.T, s side, to, text string) {
+func sendMail(t *testing.T, s side, to, text string) {
 	t.Helper()
 	onHome(t, s)
 	m := inbox.Mail{To: to, Text: text, Ask: inbox.AskInfo, About: "master", Lang: "en"}
@@ -62,7 +62,7 @@ func write(t *testing.T, s side, to, text string) {
 // A message reaches its person with a fetch, once.
 func TestAMessageArrivesInTheRecipientsInbox(t *testing.T) {
 	ada, grace := twoWriters(t)
-	write(t, ada, "grace", "look at this")
+	sendMail(t, ada, "grace", "look at this")
 	for range 2 {
 		got := mailIn(t, grace)
 		if len(got) != 1 || got[0].Kind != inbox.Message || got[0].Text != "look at this" || got[0].From != "ada" {
@@ -96,7 +96,7 @@ func TestBrokenMessagesDoNotStopAFetch(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			ada, grace := twoWriters(t)
-			id := sent(t, onHome(t, ada), "assigned afterwards")
+			id := createSent(t, onHome(t, ada), "assigned afterwards")
 			c.spoil(t, ada, grace)
 			for range 2 {
 				if got := mailIn(t, grace); len(got) != 1 || got[0].Kind != c.kind {
@@ -120,7 +120,7 @@ func TestBrokenMessagesDoNotStopAFetch(t *testing.T) {
 func TestAKeyThatCouldNotBePublishedOfflineIsTriedAgain(t *testing.T) {
 	ada, _, remote := twoSides(t)
 	ada.syncer.Me = []string{"ada"}
-	sent(t, onHome(t, ada), "makes the board a shared one")
+	createSent(t, onHome(t, ada), "makes the board a shared one")
 	if err := os.Rename(remote, remote+".away"); err != nil {
 		t.Fatal(err)
 	}

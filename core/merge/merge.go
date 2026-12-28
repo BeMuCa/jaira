@@ -132,10 +132,22 @@ func Merge(base, ours, theirs []byte, lanes *lane.Set) (*Result, error) {
 	// a mix of both sides.
 	ourTime := stampOf(od)
 	theirTime := stampOf(td)
-	theirsIsNewer := theirTime.After(ourTime)
+	// The fraction counts writes on one copy and says nothing between two copies.
+	theirsIsNewer := theirTime.Truncate(time.Second).After(ourTime.Truncate(time.Second))
+
+	// Read before the loop writes into od: which conflicts were already open.
+	bo, _ := bd.List(FieldConflicts)
+	oo, _ := od.List(FieldConflicts)
+	to, _ := td.List(FieldConflicts)
 
 	for _, key := range unionKeys(bd, od, td) {
 		switch {
+		case key == FieldConflicts:
+			// Settled below, together with what this merge adds.
+		case strings.HasPrefix(key, theirsPrefix):
+			if err := mergeParked(key, bd, od, td); err != nil {
+				return nil, err
+			}
 		case (listFields[key] || key == ticket.FieldApproved) && !isList(key, bd, od, td):
 			// Edited by hand into something else: read as a list it is empty,
 			// and that would take the good side's values away.
@@ -162,7 +174,7 @@ func Merge(base, ours, theirs []byte, lanes *lane.Set) (*Result, error) {
 				newest = theirTime
 			}
 			if !newest.IsZero() {
-				if err := od.SetRaw(ticket.FieldUpdatedAt, ticket.FormatTime(newest)); err != nil {
+				if err := od.SetRaw(ticket.FieldUpdatedAt, ticket.FormatStamp(newest)); err != nil {
 					return nil, err
 				}
 			}
@@ -197,22 +209,31 @@ func Merge(base, ours, theirs []byte, lanes *lane.Set) (*Result, error) {
 	// which would blank the ticket on everyone's board until someone resolved it
 	// — a worse outcome than a parseable ticket carrying a visible note that two
 	// versions of one field are outstanding.
-	if len(res.Conflicts) > 0 {
-		var names []string
-		for _, c := range res.Conflicts {
-			names = append(names, c.Field)
+	// A conflict stays listed while both sides have it, or one side opened it;
+	// one a side has settled (in base, gone there) stays settled. So a second
+	// merge never orphans an open conflict.
+	var names []string
+	for _, n := range append(slices.Clone(oo), to...) {
+		if contains(oo, n) && contains(to, n) || !contains(bo, n) {
+			names = append(names, n)
 		}
-		sort.Strings(names)
-		if err := od.SetList(FieldConflicts, names); err != nil {
+	}
+	for _, c := range res.Conflicts {
+		names = append(names, c.Field)
+		if err := od.SetScalar(TheirsKey(c.Field), c.Theirs); err != nil {
 			return nil, err
 		}
-		for _, c := range res.Conflicts {
-			if c.Field == "body" {
-				continue
-			}
-			if err := od.SetScalar(theirsKey(c.Field), c.Theirs); err != nil {
-				return nil, err
-			}
+	}
+	sort.Strings(names)
+	names = slices.Compact(names)
+	if !slices.Equal(names, oo) {
+		if len(names) == 0 {
+			err = od.Remove(FieldConflicts)
+		} else {
+			err = od.SetList(FieldConflicts, names)
+		}
+		if err != nil {
+			return nil, err
 		}
 	}
 
@@ -223,9 +244,41 @@ func Merge(base, ours, theirs []byte, lanes *lane.Set) (*Result, error) {
 // FieldConflicts names the frontmatter key listing fields left unresolved.
 const FieldConflicts = "merge-conflicts"
 
-// theirsKey is where the losing side of a conflict is parked so nothing is lost
+// TheirsKey is where the losing side of a conflict is parked so nothing is lost
 // and a human can see both versions.
-func theirsKey(field string) string { return "conflict-theirs-" + field }
+func TheirsKey(field string) string { return theirsPrefix + field }
+
+const theirsPrefix = "conflict-theirs-"
+
+// mergeParked merges a parked losing value. It is not an ordinary scalar:
+// settling a conflict removes the key, and that removal must carry over
+// rather than leave an empty one behind.
+func mergeParked(key string, bd, od, td *ticket.Doc) error {
+	b, inBase, _ := bd.Scalar(key)
+	o, inOurs, _ := od.Scalar(key)
+	t, inTheirs, _ := td.Scalar(key)
+	switch {
+	case inOurs == inBase && o == b: // only they can have changed it
+		if !inTheirs {
+			return od.Remove(key)
+		}
+	case inOurs || !inTheirs || t == b: // ours stands
+		return nil
+	}
+	return od.SetScalar(key, t)
+}
+
+// BoardOf is the board a ticket runs on, read from our side. When the other
+// side moved it to another board the two disagree, and ours is used: there is
+// no one order to measure progress across two boards in.
+func BoardOf(ours []byte) string {
+	d, err := ticket.ParseDoc(ours)
+	if err != nil {
+		return ""
+	}
+	b, _, _ := d.Scalar(ticket.FieldBoard)
+	return b
+}
 
 func stampOf(d *ticket.Doc) time.Time {
 	v, _, err := d.Scalar(ticket.FieldUpdatedAt)
@@ -329,6 +382,20 @@ func mergeOpaque(key string, bd, od, td *ticket.Doc, res *Result) error {
 	}
 	res.Conflicts = append(res.Conflicts, Conflict{Field: key, Ours: o, Theirs: t, Base: b})
 	return nil
+}
+
+// ParkedEntry reports whether theirs, parked in d for key, is mergeOpaque's: the
+// whole entry and not its value. ticket.Doc.SetEntry takes it.
+func ParkedEntry(d *ticket.Doc, key, theirs string) bool {
+	if key == ticket.FieldExternal || key == ticket.FieldApproved || listFields[key] || isCollection(key, d) {
+		return true
+	}
+	// Plain text is no YAML mapping, and asked for a key it fails like a list does.
+	if !strings.HasPrefix(theirs, key+":") {
+		return false
+	}
+	t, err := ticket.ParseDoc([]byte("---\n" + theirs + "\n---\n"))
+	return err == nil && isCollection(key, t)
 }
 
 func mergeList(key string, bd, od, td *ticket.Doc, res *Result) error {

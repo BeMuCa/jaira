@@ -1,0 +1,4 @@
+- ! In 'jaira web' the header button makes what the page shows: create epics on the Epics page and let the teamlead split an epic into tickets, or write a ticket yourself on the Board; `POST /api/repos/{repo}/tickets` without `follows` needs goal, context, dod and assignee.
+- Run `jaira update --roles` so your teamlead proposes tickets for an epic that has none.
+- When `jaira epic` says the board has no remote, run `git remote add origin <url>` first, then `jaira share`: `jaira share` alone adds no remote.
+- In the web board, Cancel on the New epic form is inactive while the epic is being written; wait for the answer.

@@ -1,0 +1,7 @@
+- The web board filter box now takes the terminal board's filter (words, `key:value`, comma alternatives, quotes): cards that do not match are hidden, matching words are marked, and the filter stays in the address.
+- Use `u`, `M` and `t` in the web board to pick people, milestones and tags, and `h` or "Needs me" to see only what waits for a person.
+- Press Ctrl-K (Cmd-K on a Mac) in the web board to search every repository, logbook and archive included.
+- Drive the web board from the keyboard: `j` `k` and the arrows move, `g` `G` first and last, Enter opens, `/` filters, `r` reloads, `?` shows the key map.
+- Type a filter as before: picking a person, milestone or tag while a `key:` or an open quote is unfinished now puts the pick in front of it, on the terminal board too.
+- A one-line value with a tab in it, or one starting with `- ` or `? ` (or just `-` or `?`), is now kept exactly as you type it, in `jaira set`, `jaira create` and the web board: the tab is no longer silently dropped and these no longer fail with a YAML error.
+- Type `epic:<name>` in the web board filter box or the Ctrl/Cmd-K search to see only that epic's tickets, follow-ups included, as `/` does in the terminal board.

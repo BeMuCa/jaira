@@ -49,7 +49,7 @@ func recordMilestone(t *testing.T, s side, id, body string) {
 func TestAGiveBackOfMyTicketRecordsAnEntry(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "to sign off")
+	id := createSent(t, ada, "to sign off")
 	assign(t, ada, id, "grace")
 	mutate(t, ada, id, func(tk *ticket.Ticket) error {
 		return tk.Doc().SetScalar(ticket.FieldStatus, "signoff")
@@ -83,7 +83,7 @@ func TestAGiveBackOfMyTicketRecordsAnEntry(t *testing.T) {
 func TestMyOwnGiveBackRecordsNothing(t *testing.T) {
 	ada, _, _ := twoSides(t)
 	ada.syncer.IsMine = me("ada")
-	id := sent(t, ada, "mine to return")
+	id := createSent(t, ada, "mine to return")
 	mutate(t, ada, id, func(tk *ticket.Ticket) error {
 		return tk.Doc().SetScalar(ticket.FieldStatus, "signoff")
 	})
@@ -109,7 +109,7 @@ func TestMyOwnGiveBackRecordsNothing(t *testing.T) {
 func TestARejectionOfMyTicketRecordsAnEntry(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	id := sent(t, ada, "not wanted")
+	id := createSent(t, ada, "not wanted")
 	assign(t, ada, id, "grace")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)

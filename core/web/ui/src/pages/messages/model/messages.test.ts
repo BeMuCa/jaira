@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Notice } from '@/entities/message';
 import { draftsOf, pressOf } from './draft.ts';
-import { hashOf, placeOf } from './place.ts';
+import { atOf, placeOf } from './place.ts';
 import { piecesOf, sectionsOf } from './text.ts';
 
 function memory() {
@@ -11,9 +11,9 @@ function memory() {
 }
 
 test('the address says the tab and the conversation', () => {
-  for (const [tab, person] of [['notifications', ''], ['chat', ''], ['chat', 'grace-0a1b2c3d']] as const) assert.deepEqual(placeOf(hashOf(tab, person)), { tab, person });
-  assert.deepEqual(placeOf(''), { tab: 'notifications', person: '' });
-  assert.deepEqual(placeOf('#else/x'), { tab: 'notifications', person: '' });
+  for (const [tab, person] of [['notifications', ''], ['chat', ''], ['chat', 'grace-0a1b2c3d']] as const) assert.deepEqual(placeOf(atOf(tab, person)), { tab, person });
+  assert.equal(atOf('notifications'), '');
+  assert.deepEqual(placeOf('else/x'), { tab: 'notifications', person: '' });
 });
 
 test('a message is cut at what it names, and nothing of it is lost', () => {

@@ -1,8 +1,6 @@
 <script lang="ts">
   import { register, registerChallenge, type PhoneInfo } from '@/entities/phone';
   import { clock } from '@/shared/lib';
-  import { Button } from '@/shared/ui/button';
-  import { Input } from '@/shared/ui/input';
   import MessageCard from './MessageCard.svelte';
   import { checkCode, sendPhone } from '../api/phone';
   import { isCockpitGone } from '../model/decide';
@@ -53,12 +51,12 @@
 </script>
 
 {#if info.phones.length > 0}
-  <section class="my-3 flex items-center justify-between gap-3">
+  <section>
     {#if until === undefined}
-      <Button size="lg" class="flex-1" disabled={busy || !isReady} onclick={() => press(onunlock)}>Unlock to decide</Button>
+      <button class="btn primary grow" disabled={busy || !isReady} onclick={() => press(onunlock)}>Unlock to decide</button>
     {:else}
       <p>Open until {clock(new Date(until * 1000).toISOString())}</p>
-      <Button variant="outline" disabled={busy} onclick={() => press(onlock, 'keyKept')}>Lock</Button>
+      <button class="btn" disabled={busy} onclick={() => press(onlock, 'keyKept')}>Lock</button>
     {/if}
   </section>
   {#if until !== undefined && isCockpitGone(info)}
@@ -69,17 +67,26 @@
   <MessageCard message={messageOf({ kind: 'notRegistered' }, "This device cannot decide yet, only read. To register it for every project, run 'jaira web device add' on the computer.")} />
 {/if}
 {#if info.enrolling && checked}
-  <section class="my-3 flex flex-col gap-2">
-    <Button size="lg" disabled={busy} onclick={() => press(enrol)}>Register this device</Button>
-    <p class="text-muted-foreground text-sm">It asks for your face, your finger or a PIN: Face ID, Touch ID, Windows Hello, Android, or a security key with a PIN.</p>
+  <section class="enrol">
+    <button class="btn primary" disabled={busy} onclick={() => press(enrol)}>Register this device</button>
+    <p class="muted">It asks for your face, your finger or a PIN: Face ID, Touch ID, Windows Hello, Android, or a security key with a PIN.</p>
   </section>
 {:else if info.enrolling}
-  <form class="my-3" onsubmit={check}>
-    <label class="mb-1 block" for="code">Register this device for every project: the code from the computer</label>
-    <div class="flex gap-2">
-      <Input class="font-mono" id="code" bind:value={code} required autocomplete="one-time-code" autocapitalize="characters" spellcheck={false} placeholder="ABCD-EFGH" />
-      <Button type="submit" disabled={busy}>Check code</Button>
+  <form onsubmit={check}>
+    <label for="code">Register this device for every project: the code from the computer</label>
+    <div>
+      <input id="code" class="field mono" bind:value={code} required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" />
+      <button type="submit" class="btn primary" disabled={busy}>Check code</button>
     </div>
   </form>
 {/if}
 {#if error}<MessageCard message={error} isAlert />{/if}
+
+<style>
+  section, form div { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+  section, form { margin: 0.75rem 0; }
+  label { display: block; margin-bottom: 0.3rem; }
+  input { flex: 1 1 auto; min-width: 0; }
+  .grow { flex: 1 1 auto; }
+  .enrol { flex-direction: column; align-items: stretch; }
+</style>

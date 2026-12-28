@@ -1,0 +1,1 @@
+- Switch repositories on the web roadmap while a change is still being saved: the page now shows only the new repository, closes an open dialog and drawer, and drops the late answer.

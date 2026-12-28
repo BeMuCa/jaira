@@ -10,6 +10,9 @@ func SetListBox(f func(*outbox.Box) ([]outbox.Entry, error)) (restore func()) {
 	return func() { listBox = old }
 }
 
+// MergeRefused is what Flush does with a refused ticket write.
+func MergeRefused(y *Syncer, rep *Report) { y.mergeRefusedTicket(rep) }
+
 // SendForTest sends one ticket write as a flush that listed it earlier would.
 func SendForTest(y *Syncer, id string, content []byte, lease string) (string, error) {
 	return sender{y.Repo, y}.Write(id, content, lease)

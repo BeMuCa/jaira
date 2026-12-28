@@ -1,0 +1,4 @@
+- Expect a new look in the web board: near-black and white accent, grey page, and the Figtree font, which the binary carries.
+- Look for search and the views at the top of the web board sidebar, and for boards under their repository; the number beside Board is how many tickets wait for a person.
+- ! In the web board, a picture from an address in a note, ticket body or epic text is now a link: click it to see the picture, the page no longer loads it (a data: picture written into the text still shows).
+- Narrow the window below 760 pixels (it was 700) to get the phone layout of the web board.

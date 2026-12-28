@@ -9,9 +9,9 @@ import (
 )
 
 // changeKept is how long the number of a change stays on file. The page keeps
-// a form's number until it hears what became of it, so this is how long a
-// press repeated after a lost answer finds what the first one made.
-const changeKept = 24 * time.Hour
+// a new ticket's number with its draft, over days, and a number forgotten
+// would make that ticket a second time.
+const changeKept = 30 * 24 * time.Hour
 
 // Change is a write jaira web makes itself, with no cockpit: this package
 // knows neither its kinds nor what is in its Body.

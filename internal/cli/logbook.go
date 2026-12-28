@@ -21,6 +21,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/settings"
@@ -128,26 +129,15 @@ func logbookAll(s *ticket.Store, w, errw io.Writer) error {
 	if err != nil {
 		return err
 	}
-	terminal := env.Lanes.Terminal()
-	if terminal == nil {
-		return fail(ExitValidation, "not_terminal", "this board has no terminal lane, so nothing can be finished into the logbook")
-	}
-	var skipped string
-	filed, kept, err := s.FileLane(terminal.ID, logbookFolder(), "", func(t *ticket.Ticket) error {
-		_, err := s.StampCommits(t, env.DeriveCommits, ticket.StillIn(terminal.ID))
-		return err
-	})
+	res, err := edit.LogbookLane(s, env.Lanes, logbookFolder(), nil)
 	if err != nil {
-		// One unreadable file must not hold the rest of the cut hostage: the
-		// readable tickets still leave, and the problem is reported rather
-		// than swallowed. Refusing the whole cut would leave somebody entering
-		// hours with no way through but 'git mv'.
-		var pe *ticket.PartialError
-		if !errors.As(err, &pe) {
-			return err
-		}
-		skipped = pe.Error()
-		fmt.Fprintf(errw, "jaira: warning: %v\n", pe)
+		return err
+	}
+	filed, kept := res.Filed, res.Kept
+	var skipped string
+	if res.Left != nil {
+		skipped = res.Left.Error()
+		fmt.Fprintf(errw, "jaira: warning: %v\n", res.Left)
 	}
 	if g.jsonOut {
 		// One rendering of a filed ticket, shared with the sweep 'move' reports
@@ -156,27 +146,27 @@ func logbookAll(s *ticket.Store, w, errw io.Writer) error {
 		// The handle it carries is why the reader wants it — the next thing an
 		// agent does after a cut is name what it filed in a commit message,
 		// which is written by handle.
-		res := map[string]any{"filed": trimmedJSON(filed), "count": len(filed), "lane": terminal.ID}
+		ans := map[string]any{"filed": trimmedJSON(filed), "count": len(filed), "lane": res.Lane}
 		// A cut that skipped something is still a successful cut, so the
 		// skipping rides along with the result rather than replacing it.
 		// 'move' carries its sweep failure the same way (flow.go, trim_error),
 		// and prose on stderr is the one channel a --json reader does not read.
 		if len(kept) > 0 {
-			res["kept"] = kept
+			ans["kept"] = kept
 		}
 		if skipped != "" {
-			res["trim_error"] = skipped
+			ans["trim_error"] = skipped
 		}
-		return emit(w, res)
+		return emit(w, ans)
 	}
 	for _, k := range kept {
-		fmt.Fprintf(w, "kept in %s: %s\n", terminal.ID, k)
+		fmt.Fprintf(w, "kept in %s: %s\n", res.Lane, k)
 	}
 	if len(filed) == 0 {
-		fmt.Fprintf(w, "nothing in %s to file\n", terminal.ID)
+		fmt.Fprintf(w, "nothing in %s to file\n", res.Lane)
 		return nil
 	}
-	fmt.Fprintf(w, "filed %d ticket(s) from %s:\n", len(filed), terminal.ID)
+	fmt.Fprintf(w, "filed %d ticket(s) from %s:\n", len(filed), res.Lane)
 	for _, f := range filed {
 		fmt.Fprintf(w, "  %-8s %s\n", ticket.Handle(f.ID), filepath.Base(f.Path))
 	}
@@ -286,47 +276,12 @@ func logbookOut(s *ticket.Store, idArg string, w io.Writer) error {
 		}
 		return err
 	}
-	// A copy left behind beside its filed copy is not the ticket: its lane
-	// is not the ticket's, and the move a not_terminal refusal advises is
-	// refused as well.
-	if err := s.LeftBehind(t); err != nil {
-		return err
-	}
-	env, err := envFor(s, t)
-	if err != nil {
-		return err
-	}
-
-	term := env.Lanes.Terminal()
-	if term == nil {
-		return fail(ExitValidation, "not_terminal",
-			"no terminal lane is installed, so there is nowhere for %s to be logged from", ticket.Handle(t.ID))
-	}
-	if t.Status != term.ID {
-		return fail(ExitValidation, "not_terminal",
-			"%s is in %q, not the terminal lane %q — move it there first with 'jaira move %s --to %s'",
-			ticket.Handle(t.ID), t.Status, term.ID, ticket.Handle(t.ID), term.ID)
-	}
-
-	// Before the stamp, which writes the ticket: a refused ticket stays on
-	// the board unchanged. Store.Logbook asks the same, for every other path.
-	if owes := t.AfterDoneRefusal(); owes != nil {
-		return fail(ExitValidation, "after_done_open", "%v", owes)
-	}
-
-	// Stamp before moving: this is the moment every commit is finally known,
-	// and the commits belong to the ticket record whether or not the move
-	// that follows succeeds.
-	merged, err := s.StampCommits(t, env.DeriveCommits, ticket.StillIn(term.ID))
-	if err != nil {
-		return err
-	}
-
 	folder := logbookFolder()
-	dst, err := s.Logbook(t.ID, folder, ticket.StillIn(term.ID))
+	res, err := edit.Logbook(s, t.ID, folder)
 	if err != nil {
 		return err
 	}
+	dst, merged := res.Dst, res.Commits
 
 	if g.jsonOut {
 		return emit(w, map[string]any{
@@ -464,11 +419,8 @@ func logbookMilestone(s *ticket.Store, key, name string, w io.Writer) error {
 	return nil
 }
 
-// logbookFolder names the dated folder a ticket lands in: who took the ticket
-// off and when, so the folder is a readable record of one person's sweep
-// rather than a bare filename nobody can attribute.
 func logbookFolder() string {
-	return fmt.Sprintf("%s-%s", coreidentity.Initials(identity()), time.Now().Format("20060102"))
+	return coreidentity.LogbookFolder(identity(), time.Now())
 }
 
 func logbookNames(s *ticket.Store) ([]string, error) {

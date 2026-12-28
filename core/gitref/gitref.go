@@ -25,6 +25,7 @@ package gitref
 
 import (
 	"bytes"
+	"context"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -183,6 +184,12 @@ func (r *Repo) Usable() error {
 	return nil
 }
 
+// URL is where the board's remote points.
+func (r *Repo) URL() (string, error) {
+	out, _, err := r.run("", "remote", "get-url", r.remote())
+	return strings.TrimSpace(out), err
+}
+
 // NoRemoteHint explains a missing remote the way somebody can act on it.
 //
 // It is exported for the same reason RemoteName is: a command that has to tell
@@ -236,10 +243,25 @@ func (r *Repo) author() (string, string) {
 // of a failed push lives in stderr and must not be mixed into the value a
 // successful call returns.
 func (r *Repo) run(stdin string, args ...string) (string, string, error) {
+	return r.runCtx(context.Background(), stdin, args...)
+}
+
+// killWait is how long a git past its deadline has to clean up its lock files.
+const killWait = 2 * time.Second
+
+// runCtx is run, and git with everything it started is gone once ctx ends.
+func (r *Repo) runCtx(ctx context.Context, stdin string, args ...string) (string, string, error) {
 	if _, err := exec.LookPath("git"); err != nil {
 		return "", "", ErrNoGit
 	}
-	cmd := exec.Command("git", append([]string{"-C", r.Dir}, args...)...)
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", r.Dir}, args...)...)
+	// Only with a deadline: a group of its own also takes git out of the reach
+	// of Ctrl-C and of a password prompt at the terminal.
+	stop := func() {}
+	if ctx.Done() != nil {
+		stop = ownTree(cmd)
+		cmd.WaitDelay = killWait
+	}
 	name, email := r.author()
 	cmd.Env = append(cmd.Environ(),
 		"GIT_AUTHOR_NAME="+name, "GIT_AUTHOR_EMAIL="+email,
@@ -258,6 +280,11 @@ func (r *Repo) run(stdin string, args ...string) (string, string, error) {
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()
+	if ctx.Err() != nil {
+		stop()
+		err = fmt.Errorf("git %s: %w", args[0], ctx.Err())
+		errb.Reset()
+	}
 	return out.String(), errb.String(), err
 }
 
@@ -309,6 +336,14 @@ func (r *Repo) refSHA(ref string) (string, error) {
 	}
 	return "", ErrNoRef
 }
+
+// NoBase is the lease of a ticket write whose ref existed while nothing says
+// which of its states the write was made from. It matches no ref, and unlike
+// the empty lease it does not mean "no ref yet": the write is refused without a
+// push, so it neither replaces the ref nor brings a removed one back.
+const NoBase = "no-base"
+
+var errNoBase = fmt.Errorf("%w: the state this write was made from is unknown", ErrRaceLost)
 
 // Read returns the ticket file carried by the local ref.
 func (r *Repo) Read(id string) ([]byte, string, error) {
@@ -538,6 +573,9 @@ func (r *Repo) ReadParent(id string) ([]byte, error) {
 // An empty lease means "no ref yet" and requires the remote to have none
 // either.
 func (r *Repo) Write(id string, content []byte, lease string) (string, error) {
+	if lease == NoBase {
+		return "", errNoBase
+	}
 	return r.refWrite(RefName(id), id+".md", content, lease)
 }
 
@@ -824,7 +862,12 @@ func (r *Repo) publish(ref, commit, lease string) (string, error) {
 // Delete removes the ticket's ref, locally and on the remote. A logged or
 // archived ticket is off the board, and leaving its ref behind would keep it on
 // everybody else's.
-func (r *Repo) Delete(id, lease string) error { return r.deleteRef(RefName(id), lease) }
+func (r *Repo) Delete(id, lease string) error {
+	if lease == NoBase {
+		return errNoBase
+	}
+	return r.deleteRef(RefName(id), lease)
+}
 
 func (r *Repo) deleteRef(ref, lease string) error {
 	if err := r.pushRefspec(ref, ":"+ref, lease); err != nil {
@@ -856,6 +899,37 @@ func (r *Repo) ReadMany(ids []string, hashes map[string]string) (map[string][]by
 	for i, id := range ids {
 		if contents[i] != nil {
 			out[id] = contents[i]
+		}
+	}
+	return out, nil
+}
+
+// State is one commit of a ticket's ref and the file it carries.
+type State struct {
+	SHA     string
+	Content []byte
+}
+
+// History returns the ticket file of every state behind commit sha, itself
+// included, oldest first.
+func (r *Repo) History(id, sha string) ([]State, error) {
+	list, _, err := r.run("", "rev-list", "--reverse", sha)
+	if err != nil {
+		return nil, fmt.Errorf("gitref: rev-list: %w", err)
+	}
+	shas := strings.Fields(list)
+	specs := make([]string, len(shas))
+	for i, c := range shas {
+		specs[i] = c + ":" + id + ".md"
+	}
+	blobs, err := r.catFile(specs)
+	if err != nil {
+		return nil, err
+	}
+	var out []State
+	for i, b := range blobs {
+		if b != nil {
+			out = append(out, State{SHA: shas[i], Content: b})
 		}
 	}
 	return out, nil
@@ -910,7 +984,7 @@ func (r *Repo) ListHashes() (map[string]string, error) { return r.listHashes(Pre
 // MilestoneHashes is ListHashes for the milestone refs: name to commit.
 func (r *Repo) MilestoneHashes() (map[string]string, error) { return r.listHashes(MilestonePrefix) }
 
-// EpicHashes is ListHashes for the epic refs: name to commit.
+// EpicHashes is ListHashes for the epics: epic name to the commit its ref points at.
 func (r *Repo) EpicHashes() (map[string]string, error) { return r.listHashes(EpicPrefix) }
 
 func (r *Repo) listHashes(prefix string) (map[string]string, error) {
@@ -1218,13 +1292,36 @@ func (r *Repo) Fetch() error {
 	// a file naming tickets that have not arrived — either way a half-state
 	// somebody has to explain.
 	local := r.tidyLocal()
+	if err := r.fetch(context.Background(), "--prune", r.remote(), "+"+Root+"*:"+Root+"*"); err != nil {
+		return err
+	}
+	if local {
+		r.tidyLocal()
+	}
+	if r.Fetched != nil {
+		r.Fetched()
+	}
+	return nil
+}
+
+// FetchBranches brings the remote-tracking branches of remote up to date and
+// writes no other ref: no local branch, no tag, no file. --refmap= keeps a
+// configured refspec from adding one. Nothing is pruned: a tracking branch may
+// be the last copy of somebody's work. A fetch still running when ctx ends is
+// killed, transport and all.
+func (r *Repo) FetchBranches(ctx context.Context, remote string) error {
+	return r.fetch(ctx, "--no-tags", "--no-prune", "--no-recurse-submodules", "--refmap=", "--", remote, "+refs/heads/*:refs/remotes/"+remote+"/*")
+}
+
+// fetch is one 'git fetch', redone while it meets another one.
+func (r *Repo) fetch(ctx context.Context, args ...string) error {
 	var errb string
 	var err error
 	// Two fetches in one clone, the board's and a command's, race for the same
 	// refs, and git fails the one that finds a ref moved, on Windows also the one
 	// that writes an object the other is writing. The next try sees it where it is.
 	for try := range fetchTries {
-		_, errb, err = r.run("", "fetch", "--quiet", "--prune", r.remote(), "+"+Root+"*:"+Root+"*")
+		_, errb, err = r.runCtx(ctx, "", append([]string{"fetch", "--quiet"}, args...)...)
 		if err == nil || !metAnother(errb) {
 			break
 		}
@@ -1235,12 +1332,6 @@ func (r *Repo) Fetch() error {
 			return err
 		}
 		return classify(errb, err)
-	}
-	if local {
-		r.tidyLocal()
-	}
-	if r.Fetched != nil {
-		r.Fetched()
 	}
 	return nil
 }

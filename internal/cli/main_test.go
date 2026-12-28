@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"os"
 	"testing"
 
@@ -20,6 +21,13 @@ import (
 // Set here rather than in each test because the leak is the default: a test
 // that forgets is silently wrong in a place nobody looks, and there is no
 // reason for any test in this package to want the real home.
+//
+// No test reaches the real systemd, launchd or Task Scheduler either: the
+// command runner of the service manager refuses everything unless a test
+// swaps in a fake.
 func TestMain(m *testing.M) {
+	serviceRunner = func(string, ...string) ([]byte, error) {
+		return nil, errors.New("no service manager in tests")
+	}
 	os.Exit(testhome.Run(m))
 }

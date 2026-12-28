@@ -1,0 +1,1 @@
+- Web board: click or tap beside the search, people, tags, milestones, lane or key map popup to close it, as Esc does.

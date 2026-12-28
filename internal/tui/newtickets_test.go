@@ -121,9 +121,9 @@ func TestNewTicketGoesToTheLaneTheBoardOpened(t *testing.T) {
 	if m.detail == nil || m.detail.Status != "todo" {
 		t.Fatalf("detail = %+v, want a ticket in todo", m.detail)
 	}
-	fields, _, _ := m.followUpFields(m.detail, "")
-	if fields["status"] != "todo" {
-		t.Errorf("a follow-up goes to %q, want todo", fields["status"])
+	fields, body := m.followUpFields(m.detail, "")
+	if next, err := m.createOnly(fields, body); err != nil || next.Status != "todo" {
+		t.Errorf("a follow-up is %+v, %v; want it in todo", next, err)
 	}
 }
 

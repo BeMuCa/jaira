@@ -295,7 +295,7 @@ func TestTheBoardFetchBringsInThePeopleList(t *testing.T) {
 func TestAFiledTicketThatWasSentIsNotToldAsUnsent(t *testing.T) {
 	r := refsync.Report{Taken: true, Winner: &refsync.Winner{UpdatedBy: "ada"},
 		Result: outbox.Result{ID: "01MASY05X6P152ZGE0N8MHERA9", Kind: outbox.KindTicket, Op: outbox.OpWrite}}
-	got := refusedLine([]refsync.LostRace{{Report: r}})
+	got := refusedLine([]refsync.LostRace{{Report: r}}, nil)
 	if !strings.Contains(got, "MHERA9 (ada)") || strings.Contains(got, "not sent") || strings.Contains(got, "first") {
 		t.Errorf("got %q", got)
 	}
@@ -307,9 +307,9 @@ func TestThePublishedKeyIsToldBesideAFailure(t *testing.T) {
 	for _, err := range []error{nil, errors.New("later")} {
 		for _, w := range []int{40, 80, 100} {
 			m := newTestModel(t, w, 30)
-			hints := strings.Count(m.statusBar(), "\n")
+			hints := strings.Count(m.statusBar(m.height), "\n")
 			m.Update(refFetchedMsg{keyed: true, err: err})
-			bar := stripANSI(m.statusBar())
+			bar := stripANSI(m.statusBar(m.height))
 			if words := strings.Join(strings.Fields(bar), " "); !strings.Contains(words, inbox.KeyPublished) {
 				t.Errorf("%d wide, %v: the bar says\n%s", w, err, bar)
 			}

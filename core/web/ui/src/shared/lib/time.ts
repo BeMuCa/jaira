@@ -15,6 +15,12 @@ export function date(iso: string | undefined): string {
   return new Date(iso).toLocaleDateString(undefined, { dateStyle: 'short' });
 }
 
+// The local day of d as yyyy-mm-dd, comparable as a string.
+export function localDay(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 // How long ago iso was, coarse: "3d" from a day on, "5h" below that, "<1h"
 // under an hour. Empty when the server sent no date.
 export function age(iso: string | undefined, now: number = Date.now()): string {

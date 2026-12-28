@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/filter"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -163,10 +164,10 @@ func TestEscOnTheBoardClearsTheUserFilter(t *testing.T) {
 	}
 }
 
-// splitTerm takes one key's condition out of a filter, its values unquoted
+// filter.Split takes one key's condition out of a filter, its values unquoted
 // and lower-cased, and leaves the rest as typed.
 func TestSplitTermKeepsQuotedCommas(t *testing.T) {
-	rest, vals := splitTerm(`"export csv" user:"Doe, John",sam tag:ui`, "user")
+	rest, vals := filter.Split(`"export csv" user:"Doe, John",sam tag:ui`, "user")
 	if strings.Join(rest, " ") != `"export csv" tag:ui` {
 		t.Errorf("rest = %q", rest)
 	}

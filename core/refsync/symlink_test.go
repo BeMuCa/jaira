@@ -76,7 +76,7 @@ func queueEdit(t *testing.T, s side, id, old, text string) {
 
 func hasAdas(t *testing.T, remote, id string) {
 	t.Helper()
-	if !strings.Contains(onRemote(t, remote, id), "ada's context") {
+	if !strings.Contains(remoteOf(t, remote, id), "ada's context") {
 		t.Error("ada's change is gone from the remote")
 	}
 }
@@ -137,8 +137,8 @@ func TestARefusalInOneOutboxHoldsTheWriteWaitingInTheOther(t *testing.T) {
 
 		now := at(t, link.dir)
 		got, err := now.syncer.Flush()
-		if err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
-			t.Fatalf("refused in old %v: want a refusal, got %+v, %v", refusedInOld, got, err)
+		if err != nil || len(got) != 1 || !beaten(got[0]) {
+			t.Fatalf("refused in old %v: want it merged or held, got %+v, %v", refusedInOld, got, err)
 		}
 		hasAdas(t, remote, id)
 		if !kept(t, now.syncer.Box, id, "repeated") {
@@ -170,13 +170,13 @@ func TestAnOldOutboxIsTakenOver(t *testing.T) {
 		t.Error("the write is still in the old outbox")
 	}
 	flushSent(t, now)
-	if !strings.Contains(onRemote(t, remote, id), "waiting") {
+	if !strings.Contains(remoteOf(t, remote, id), "waiting") {
 		t.Error("the waiting write was not sent")
 	}
 }
 
 // Both outboxes hold a write of the one file: the newer goes out and carries the
-// older. After a teammate's write it is refused, although only the older one's
+// older. After a teammate's write it is merged, although only the older one's
 // lease says so.
 func TestTwoWritesOfOneTicketBecomeOne(t *testing.T) {
 	for _, oldFirst := range []bool{true, false} {
@@ -194,17 +194,13 @@ func TestTwoWritesOfOneTicketBecomeOne(t *testing.T) {
 			queueEdit(t, second, id, "earlier", "later")
 
 			now := at(t, link.dir)
-			want := outbox.Sent
-			if raced {
-				want = outbox.Rejected
-			}
 			got, err := now.syncer.Flush()
-			if err != nil || len(got) != 1 || got[0].Outcome != want {
+			if err != nil || len(got) != 1 || beaten(got[0]) != raced || !raced && got[0].Outcome != outbox.Sent {
 				t.Fatalf("old first %v, raced %v: got %+v, %v", oldFirst, raced, got, err)
 			}
 			if raced {
 				hasAdas(t, remote, id)
-			} else if !strings.Contains(onRemote(t, remote, id), "later") {
+			} else if !strings.Contains(remoteOf(t, remote, id), "later") {
 				t.Error("the older write went out")
 			}
 			if !kept(t, now.syncer.Box, id, "earlier") {
@@ -238,7 +234,7 @@ func TestAWriteTheTreeHasMovedOnFromIsNotSentOverTheNewerOne(t *testing.T) {
 			setGoal(t, sent, id, "later")
 			// Sent past Flush, which would take the other outbox over first.
 			e, _ := sent.syncer.Pending(id)
-			if _, err := sent.syncer.Repo.Write(id, []byte(e.Content), e.Lease); err != nil {
+			if _, err := sent.syncer.Repo.Write(id, []byte(e.Content), tip); err != nil {
 				t.Fatal(err)
 			}
 			if err := sent.syncer.Box.Drop(id); err != nil {
@@ -249,7 +245,7 @@ func TestAWriteTheTreeHasMovedOnFromIsNotSentOverTheNewerOne(t *testing.T) {
 			if got, err := now.syncer.Flush(); err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
 				t.Fatalf("%s, in old %v: want it told as refused, got %+v, %v", op, waitsInOld, got, err)
 			}
-			if !strings.Contains(onRemote(t, remote, id), "later") {
+			if !strings.Contains(remoteOf(t, remote, id), "later") {
 				t.Errorf("%s, in old %v: the older write went over the newer one", op, waitsInOld)
 			}
 			if op == outbox.OpWrite && !kept(t, now.syncer.Box, id, "earlier") {
@@ -300,7 +296,7 @@ func TestAMarkUnderTheOldKeyIsFollowedAndRemoved(t *testing.T) {
 	if _, others, err := main.syncer.FlushAll(); err != nil || others != nil {
 		t.Fatal(err, others)
 	}
-	if !strings.Contains(onRemote(t, remote, id), "waiting") {
+	if !strings.Contains(remoteOf(t, remote, id), "waiting") {
 		t.Error("the waiting write was not sent")
 	}
 	if main.syncer.Waiting() {
@@ -324,7 +320,7 @@ func TestAWriteOfARemovedTreeIsFoundWhateverItWasEnteredThrough(t *testing.T) {
 	if _, others, err := main.syncer.FlushAll(); err != nil || others != nil {
 		t.Fatal(err, others)
 	}
-	if !strings.Contains(onRemote(t, remote, id), "waiting") {
+	if !strings.Contains(remoteOf(t, remote, id), "waiting") {
 		t.Error("the waiting write was not sent")
 	}
 }
@@ -527,8 +523,8 @@ func TestAnUnreadableOldOutboxHoldsEveryWrite(t *testing.T) {
 			if err := os.Chmod(path, 0o755); err != nil {
 				t.Fatal(err)
 			}
-			if got, err := now.syncer.Flush(); err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
-				t.Errorf("readable again: want a refusal, got %+v, %v", got, err)
+			if got, err := now.syncer.Flush(); err != nil || len(got) != 1 || !beaten(got[0]) {
+				t.Errorf("readable again: want it merged or held, got %+v, %v", got, err)
 			}
 			hasAdas(t, remote, id)
 		})
@@ -564,7 +560,7 @@ func TestATreeThatCannotSendHoldsNoOtherOne(t *testing.T) {
 			if len(got) != 1 || got[0].ID != theirs || got[0].Outcome != outbox.Sent {
 				t.Errorf("want the third tree's write sent, got %+v", got)
 			}
-			onRemote(t, remote, theirs)
+			remoteOf(t, remote, theirs)
 			failed, quiet := others, err
 			if from != "main" {
 				failed, quiet = err, others
@@ -610,8 +606,8 @@ func TestATreeMarkedUnderBothKeysIsTakenOverBeforeItIsSent(t *testing.T) {
 					if failed := errors.Join(others, err); broken != (failed != nil) || (broken && strings.Count(failed.Error(), "taking over") != 1) {
 						t.Errorf("want the tree named once if broken, got others %v, own %v", others, err)
 					}
-					if !broken && (len(got) != 1 || got[0].Outcome != outbox.Rejected) {
-						t.Errorf("want one refusal, got %+v", got)
+					if !broken && (len(got) != 1 || !beaten(got[0])) {
+						t.Errorf("want one merged or held, got %+v", got)
 					}
 				})
 			}

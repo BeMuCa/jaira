@@ -1,0 +1,3 @@
+- Do not clear a question by hand after moving a ticket out of the lane that asked it (human): the move now empties the question your board showed and keeps its text as a note, "Question was: ...", while one asked since stays; on a custom lane that lists question as input or output, do not rely on the field after that move, read the note.
+- Read "Asks you" on a web board card in any lane but the last as a question that is open now: it has the ring, the flow map mark, the count beside Board and the needs-me filter (h); a parked ticket offers the answer box with its parked lane preselected.
+- ! Empty a question that was answered before this release with 'jaira set <id> question=': on a ticket that is not finished it now shows as open until you do.

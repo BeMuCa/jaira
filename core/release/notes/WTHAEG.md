@@ -1,0 +1,18 @@
+- Expect a ticket write that a teammate beat to the remote to be merged into their version, in your file, and sent at once and without a word where you changed different fields; only a write made on an older state of the ticket is announced as merged and goes out with the next send.
+- ! Run 'jaira resolve <id> --take-ours' or '--take-theirs' on a ticket reported as held (without a flag it shows both sides): it has a merge conflict (also one left by a git merge) and is not sent until you settle it. This replaces the refusal of earlier versions for a field both sides changed; for a lane, an assignee or a claim it holds only where yours would win, while a teammate's further lane or newer assignee or claim is taken and the message names yours, kept in a copy.
+- ! Look at both versions before you resolve a body conflict: the teammate's body is kept in conflict-theirs-body, and 'jaira resolve <id> --take-theirs' replaces yours with it.
+- Run 'jaira fetch' before the next write to a ticket reported as taken off the board: until then the write is refused, after it the write puts the ticket back.
+- Read "off-board": true in the --json lines for a ticket somebody took off the board; "gone" still means that the working tree the write was made in was removed.
+- Read "outcome": "merged" or "held", with "fields" and "notes", in the --json lines on stderr where a refused ticket write used to say "rejected".
+- Resolve a held ticket before 'jaira release' on it: it refuses while a write is held, or waits on an older state of the ticket; any other unsent write it sends first.
+- ! Run 'jaira pull <id>' when a write says the ticket file is not the one your unsent write was made from (a checkout, reset or old editor buffer): it puts the queued write back and keeps the replaced file under .jaira's state directory.
+- Run 'jaira resolve <id>' after removing conflict marks by hand: it releases the held ticket.
+- Read the message after a send that says their version already says the rest: it names the value of yours that was dropped.
+- Read the board's news above the key hints: held tickets first; where it does not fit, a line says how many more follow and they are shown in turn, and news the board never showed is printed when you quit.
+- Do not run 'jaira fetch' and repeat your command after somebody else wrote first, as jaira 0.6.16 asked: your write is merged into theirs or held, by the background fetch as well, and where the next command names it your version as it was is kept in the file that line names.
+- ! Pass only one of --take-ours and --take-theirs to 'jaira resolve': both together are now a usage error, exit code 2.
+- Run 'jaira resolve <id> --take-ours' or '--take-theirs' when 'merge-conflicts' was hand-edited into something that is not a list: it settles the parked fields instead of reporting a release that did not happen.
+- Expect a write to be merged or held, never put over the ref, when 'updated-at' is missing or unreadable in the ticket file or on its ref and the file is not the ref's own bytes.
+- Read "sent" when two sends run at once: a write the other one delivered is no longer reported as waiting or as a failed push.
+- Look at the warnings of the web board and at the line under the terminal board for a held ticket: both name it until 'jaira resolve' settles it, also when a fetch in the background met the conflict; the web board names a ticket that could not be sent there too.
+- Read 'jaira show <id>' and run 'jaira delete <id>' again when a delete is refused because a teammate wrote the ticket after your unsent edit: the delete no longer takes their write along unseen.

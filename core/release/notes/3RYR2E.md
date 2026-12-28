@@ -1,0 +1,1 @@
+- Open Messages from the sidebar of `jaira web` or with Ctrl-K, with the unread number beside it; `/messages` and the link on `/waiting` lead to the same page, a ticket it names opens in the panel, and a conversation has an address of its own.

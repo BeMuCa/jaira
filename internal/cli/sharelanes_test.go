@@ -352,7 +352,17 @@ func TestWebOpensACloneWithoutTickets(t *testing.T) {
 	}
 	commitBoard(t, origin)
 	clone := cloneOf(t, origin)
-	if _, err := openWebProject(clone, "", nil); err != nil {
-		t.Fatalf("openWebProject: %v", err)
+	h, err := openWebRepo(clone)
+	if err != nil {
+		t.Fatalf("openWebRepo: %v", err)
+	}
+	if _, err := h.Board.Board("", ""); err != nil {
+		t.Errorf("board: %v", err)
+	}
+	if _, err := h.Board.Scan(); err != nil {
+		t.Errorf("scan: %v", err)
+	}
+	if n, problem, err := h.Waiting(); n != 0 || problem != "" || err != nil {
+		t.Errorf("waiting = %d %q %v", n, problem, err)
 	}
 }

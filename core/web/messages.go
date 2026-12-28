@@ -2,6 +2,7 @@ package web
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -213,14 +214,14 @@ func (s *Server) handleMilestone(w http.ResponseWriter, r *http.Request) {
 
 func (o Outgoing) check() error {
 	if o.To == "" || strings.TrimSpace(o.Text) == "" {
-		return badForm{text: "a message needs somebody it goes to and a text"}
+		return fmt.Errorf("a message needs somebody it goes to and a text: %w", ErrInvalid)
 	}
 	return nil
 }
 
 func (m Marked) check() error {
 	if len(m.Keys) == 0 {
-		return badForm{text: `want {"keys": ["<key of a notice>", ...]}`}
+		return fmt.Errorf(`want {"keys": ["<key of a notice>", ...]}: %w`, ErrInvalid)
 	}
 	return nil
 }
@@ -243,7 +244,7 @@ func messageWrite[T interface{ check() error }](do func(T) (any, error)) http.Ha
 			out, err = do(in)
 		}
 		if err != nil {
-			writeFailure(w, err)
+			writeFailure(w, err, Recorded{})
 			return
 		}
 		writeJSON(w, http.StatusOK, out)

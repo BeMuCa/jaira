@@ -148,11 +148,6 @@ type Store struct {
 	// (core/refsync) fills this in.
 	Source TicketSource
 
-	// dupIDs accumulates tickets that declare an id another file already claimed.
-	// Two files with one id is an ambiguity a person has to settle, so it is
-	// surfaced rather than resolved by read order.
-	dupIDs []string
-
 	// cache, when EnableCache was called, remembers each ticket file's decoded
 	// header between listings. A pointer, so a copied Store does not copy a mutex.
 	cache *headerCache
@@ -350,6 +345,14 @@ func (s *Store) hold(idOrPrefix string) (t, file *Ticket, unlock func(), err err
 	} else {
 		return nil, nil, nil, err
 	}
+	// The id the file declares. The one in a hand-given name can be a fragment
+	// that matches another ticket.
+	declared := id
+	if path != "" {
+		if d, err := s.idOf(path); err == nil && d != "" {
+			declared = d
+		}
+	}
 	release, err := s.LockTicket(id)
 	if err != nil {
 		return nil, nil, nil, err
@@ -359,20 +362,26 @@ func (s *Store) hold(idOrPrefix string) (t, file *Ticket, unlock func(), err err
 			release()
 		}
 	}()
-	if path == "" {
-		// Pulled or filed here while this waited for the lock.
-		if path, err = s.resolve(id); errors.Is(err, ErrNotFound) {
-			if _, ok := s.fromSource(id); !ok {
-				return nil, nil, nil, err
-			}
-		} else if err != nil {
+	if path != "" {
+		file, err = LoadFile(path)
+	}
+	if path == "" || errors.Is(err, fs.ErrNotExist) {
+		// Pulled, filed or renamed here while this waited for the lock.
+		ids, _, ierr := s.idIndex()
+		if err = ierr; err != nil {
 			return nil, nil, nil, err
+		}
+		if path = ids[declared]; path != "" {
+			file, err = LoadFile(path)
+		} else if _, ok := s.fromSource(declared); !ok {
+			err = fmt.Errorf("%s: %w", Handle(declared), ErrNotFound)
 		}
 	}
-	if path != "" {
-		if file, err = loadFile(path); err != nil {
-			return nil, nil, nil, err
-		}
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	id = declared
+	if file != nil {
 		if err = s.LeftBehind(file); err != nil {
 			return nil, nil, nil, err
 		}
@@ -420,10 +429,6 @@ func (s *Store) record(id string, content []byte) error {
 	}
 	return nil
 }
-
-// DuplicateIDs reports ids claimed by more than one file, discovered during the
-// most recent lookup.
-func (s *Store) DuplicateIDs() []string { return s.dupIDs }
 
 // Discover walks up from dir looking for an existing .jaira directory.
 //
@@ -538,6 +543,19 @@ func (s *Store) TicketsDir() string { return filepath.Join(s.dir(), TicketsSubdi
 // ArchiveDir is where archived tickets live.
 func (s *Store) ArchiveDir() string { return filepath.Join(s.dir(), ArchiveSubdir) }
 
+// InArchive reports whether path is a file in a board's archive.
+func InArchive(path string) bool {
+	dir := filepath.Dir(path)
+	return filepath.Base(dir) == ArchiveSubdir && filepath.Base(filepath.Dir(dir)) == DirName
+}
+
+// InLogbook reports whether path is a file in a day's folder of a board's
+// logbook.
+func InLogbook(path string) bool {
+	dir := filepath.Dir(filepath.Dir(path))
+	return filepath.Base(dir) == LogbookSubdir && filepath.Base(filepath.Dir(dir)) == DirName
+}
+
 // SharedDir is where lanes published to teammates live. Nothing creates this
 // directory at init: an empty shared/ folder committed to every board that
 // never publishes a lane would be its own kind of confusion.
@@ -597,6 +615,12 @@ func (s *Store) Archive(id string) (string, error) {
 		return "", err
 	}
 	defer unlock()
+	return s.archive(t, file)
+}
+
+// archive is Archive for a caller that holds the ticket's lock; t and file are
+// as hold gives them.
+func (s *Store) archive(t, file *Ticket) (string, error) {
 	if err := os.MkdirAll(s.ArchiveDir(), 0o755); err != nil {
 		return "", err
 	}
@@ -664,28 +688,40 @@ func (s *Store) archiveTarget(t *Ticket) (src, dst string, err error) {
 // marking FieldRejectedLinked when that link is new, so restore takes off only
 // what the rejection put there.
 //
-// It archives through Archive rather than a second move of its own: a rejected
+// It archives through archive rather than a second move of its own: a rejected
 // ticket lies where an archived one lies, and 'jaira restore' brings both back
 // the same way. Whether the caller may reject at all is decided above this
 // line, as it is for delete.
-func (s *Store) Reject(id, kind, why, duplicateOf string, now time.Time) (string, error) {
-	// Archive refuses a name the archive already holds, and by then the
-	// rejection would be written onto a ticket still on the board. Asked
-	// first, the refusal leaves the ticket as it was.
-	t, err := s.Load(id)
+func (s *Store) Reject(id, kind, why, duplicateOf string, now time.Time) (path string, err error) {
+	for range writeTries {
+		if path, err = s.reject(id, kind, why, duplicateOf, now); !errors.Is(err, ErrMoved) {
+			break
+		}
+	}
+	return path, err
+}
+
+func (s *Store) reject(id, kind, why, duplicateOf string, now time.Time) (string, error) {
+	// One lock over the write and the move: between two, a timeout or an
+	// archive would leave a rejected ticket in tickets/, which no board lists.
+	t, file, unlock, err := s.hold(id)
 	if err != nil {
 		return "", err
 	}
+	defer unlock()
+	// archive refuses a name the archive already holds, and by then the
+	// rejection would be written onto a ticket still on the board. Asked
+	// first, the refusal leaves the ticket as it was.
 	if _, _, err := s.archiveTarget(t); err != nil {
 		return "", err
 	}
-	t, err = s.Mutate(id, func(t *Ticket) error {
+	t, err = s.write(t, file, func(t *Ticket) error {
 		return StampRejection(t, kind, why, s.Actor, duplicateOf, now)
 	})
 	if err != nil && !errors.Is(err, ErrNotRecorded) {
 		return "", err
 	}
-	return s.Archive(t.ID)
+	return s.archive(t, t)
 }
 
 // StampRejection writes the rejection fields onto t's document: kind, the
@@ -752,7 +788,7 @@ func StampRejection(t *Ticket, kind, why, by, duplicateOf string, now time.Time)
 //
 // still is asked about the ticket under its lock, and an error leaves it alone.
 func (s *Store) Delete(id string, still ...func(*Ticket) error) (string, error) {
-	t, _, unlock, err := s.hold(id)
+	t, file, unlock, err := s.hold(id)
 	if err != nil {
 		return "", err
 	}
@@ -763,17 +799,30 @@ func (s *Store) Delete(id string, still ...func(*Ticket) error) (string, error) 
 	if t.RefOnly {
 		return "", s.recordDelete(t.ID)
 	}
-	real, err := filepath.EvalSymlinks(t.Path)
-	if err != nil {
-		real = t.Path
+	if t.BehindRef { // still judged the ref's state; what only the file has is kept
+		if err := s.Recorder.(RefStore).Replacing(file); err != nil {
+			return "", err
+		}
 	}
-	if err := os.Remove(real); err != nil {
+	if err := RemoveFile(t.Path); err != nil {
 		return "", err
 	}
-	if real != t.Path {
-		os.Remove(t.Path)
-	}
 	return t.Path, s.recordDelete(t.ID)
+}
+
+// RemoveFile removes a ticket file: a symlink and what it points at.
+func RemoveFile(path string) error {
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		real = path
+	}
+	if err := os.Remove(real); err != nil {
+		return err
+	}
+	if real != path {
+		os.Remove(path)
+	}
+	return nil
 }
 
 // AfterDoneOpenError refuses filing a ticket whose after-done checklist still
@@ -967,6 +1016,11 @@ type Logged struct {
 // no day has no "recently". Filed milestones, one level deeper, are not
 // tickets and are not read. A file that does not parse is skipped rather than
 // reported — the board's warnings are about the board, and this is history.
+//
+// A ticket is listed once however many files hold it: the web board keys its
+// cards by id and draws nothing on a repeat. The file shown is the one
+// FiledAwayIDs picks, so card and ticket panel agree — unless that one lies
+// outside the window or does not parse: an older copy beats a lost ticket.
 func (s *Store) LoggedSince(now time.Time, days int) []Logged {
 	if days <= 0 {
 		return nil
@@ -977,6 +1031,7 @@ func (s *Store) LoggedSince(now time.Time, days int) []Logged {
 	}
 	start := LogbookWindowStart(now, days)
 	var out []Logged
+	at := map[string]int{} // ticket id to its index in out
 	for _, folder := range folders {
 		day, ok := LogbookFolderDay(filepath.Base(folder), now.Location())
 		if !ok || day.Before(start) {
@@ -994,7 +1049,14 @@ func (s *Store) LoggedSince(now time.Time, days int) []Logged {
 			if err != nil {
 				continue
 			}
-			out = append(out, Logged{Ticket: t, Day: day})
+			// Same order as FiledAwayIDs: the later file wins, except that one
+			// named otherwise never replaces one named for the id.
+			if i, ok := at[t.ID]; !ok {
+				at[t.ID] = len(out)
+				out = append(out, Logged{Ticket: t, Day: day})
+			} else if IDFromFilename(e.Name()) == t.ID || IDFromFilename(filepath.Base(out[i].Ticket.Path)) != t.ID {
+				out[i] = Logged{Ticket: t, Day: day}
+			}
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -1417,8 +1479,8 @@ func (s *Store) ListFrom(src TicketSource) ([]*Ticket, error) {
 	}
 	// Duplicate ids are found by the id index, so build it here to surface them
 	// alongside unreadable files.
-	if _, err := s.idIndex(); err == nil {
-		problems = append(problems, s.dupIDs...)
+	if _, dupes, err := s.idIndex(); err == nil {
+		problems = append(problems, dupes...)
 	}
 	dupes, leftovers := s.offBoardDuplicates(out)
 	problems = append(problems, dupes...)
@@ -1741,15 +1803,7 @@ func (s *Store) loadHeader(path string) (*Ticket, error) {
 		}
 		return e.t.Clone(), nil
 	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	d, err := ParseDoc(raw)
-	if err != nil {
-		return nil, err
-	}
-	return Decode(d, path)
+	return LoadFile(path)
 }
 
 func hasClosingDelim(b []byte) bool {
@@ -1824,10 +1878,11 @@ func (s *Store) LoadFile(idOrPrefix string) (*Ticket, error) {
 	if err != nil {
 		return nil, err
 	}
-	return loadFile(path)
+	return LoadFile(path)
 }
 
-func loadFile(path string) (*Ticket, error) {
+// LoadFile reads one ticket file in full, wherever it lies.
+func LoadFile(path string) (*Ticket, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -1890,17 +1945,9 @@ func (s *Store) LoadAnywhere(idOrPrefix string) (*Ticket, string, error) {
 			return nil, "", err
 		}
 	}
-	raw, rerr := os.ReadFile(path)
-	if rerr != nil {
-		return nil, "", rerr
-	}
-	d, derr := ParseDoc(raw)
-	if derr != nil {
-		return nil, "", derr
-	}
-	filed, derr := Decode(d, path)
-	if derr != nil {
-		return nil, "", derr
+	filed, err := LoadFile(path)
+	if err != nil {
+		return nil, "", err
 	}
 	return filed, path, nil
 }
@@ -1970,7 +2017,7 @@ func (s *Store) resolve(ref string) (string, error) {
 	if want == "" {
 		return "", ErrNotFound
 	}
-	ids, err := s.idIndex()
+	ids, _, err := s.idIndex()
 	if err != nil {
 		return "", err
 	}
@@ -2002,14 +2049,16 @@ func (s *Store) resolve(ref string) (string, error) {
 }
 
 // idIndex maps each ticket's declared id to its path. Built by reading only the
-// frontmatter of each file, so it stays cheap as ticket bodies grow.
-func (s *Store) idIndex() (map[string]string, error) {
+// frontmatter of each file, so it stays cheap as ticket bodies grow. dupes names
+// each id two files declare: an ambiguity a person has to settle, so it is
+// surfaced rather than resolved by read order. It is returned and not kept on the
+// store, which 'jaira web' reads from several goroutines at once.
+func (s *Store) idIndex() (out map[string]string, dupes []string, err error) {
 	paths, err := s.Paths()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	s.dupIDs = nil
-	out := make(map[string]string, len(paths))
+	out = make(map[string]string, len(paths))
 	for _, p := range paths {
 		id, err := s.idOf(p)
 		if err != nil || id == "" {
@@ -2020,13 +2069,13 @@ func (s *Store) idIndex() (map[string]string, error) {
 		// the duplicate be reported rather than silently shadowed.
 		if prev, dup := out[id]; dup {
 			out[id] = prev // first wins, deterministically
-			s.dupIDs = append(s.dupIDs, fmt.Sprintf("%s is declared by both %s and %s",
+			dupes = append(dupes, fmt.Sprintf("%s is declared by both %s and %s",
 				Handle(id), filepath.Base(prev), filepath.Base(p)))
 			continue
 		}
 		out[id] = p
 	}
-	return out, nil
+	return out, dupes, nil
 }
 
 // idOf reads just the id from a ticket file.
@@ -2046,7 +2095,8 @@ func (s *Store) idOf(path string) (string, error) {
 	return NormalizeIDPrefix(v), err
 }
 
-// Create writes a new ticket file and returns it.
+// Create writes a new ticket file and returns it. A returned ticket means the
+// file is written, also beside an error from recording it.
 func (s *Store) Create(fields map[string]string, lists map[string][]string, body string) (*Ticket, error) {
 	if err := os.MkdirAll(s.TicketsDir(), 0o755); err != nil {
 		return nil, err
@@ -2068,11 +2118,12 @@ func (s *Store) Create(fields map[string]string, lists map[string][]string, body
 	if err := hideHome(nil, d); err != nil {
 		return nil, err
 	}
-	if err := WriteAtomic(path, d.Bytes()); err != nil {
-		return nil, err
-	}
+	// Read back before writing, so no file is left that cannot be read.
 	t, err := Decode(d, path)
 	if err != nil {
+		return nil, err
+	}
+	if err := WriteAtomic(path, d.Bytes()); err != nil {
 		return nil, err
 	}
 	return t, s.record(id, d.Bytes())
@@ -2089,7 +2140,7 @@ func (s *Store) Create(fields map[string]string, lists map[string][]string, body
 // it. A fetch can move the ref in between without the lock, and then fn runs
 // again on the state that is there now.
 func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (t *Ticket, err error) {
-	for range 5 {
+	for range writeTries {
 		if t, err = s.mutate(idOrPrefix, fn); !errors.Is(err, ErrMoved) {
 			break
 		}
@@ -2097,50 +2148,24 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (t *Ticket, er
 	return t, err
 }
 
+// writeTries is how often a write is made again after ErrMoved.
+const writeTries = 5
+
 func (s *Store) mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, error) {
 	t, file, unlock, err := s.hold(idOrPrefix)
 	if err != nil {
 		return nil, err
 	}
 	defer unlock()
+	return s.write(t, file, fn)
+}
 
+// write applies fn to the ticket hold returned and writes it back. The caller
+// holds the lock.
+func (s *Store) write(t, file *Ticket, fn func(*Ticket) error) (*Ticket, error) {
 	id, path, behind := t.ID, t.Path, t.BehindRef
-	raw := t.doc.Bytes()
 	from := t.Status
-	before, _, _ := t.doc.Scalar(FieldAssignee)
-	if err := fn(t); err != nil {
-		return nil, err
-	}
-	// A change of assignee that wrote no handover fields ends the ones the last
-	// handover left: the note was for the previous assignee, and the branch and
-	// commit are where that assignee left the work. A fn that writes one keeps
-	// it: 'jaira take' (internal/cli/handover.go) writes branch and commit back,
-	// because the taker continues the work where it was left.
-	after, _, _ := t.doc.Scalar(FieldAssignee)
-	if after != before {
-		for _, f := range []string{FieldHandoverMessage, FieldHandoverBranch, FieldHandoverCommit} {
-			if t.doc.Written(f) {
-				continue
-			}
-			if err := t.doc.Remove(f); err != nil {
-				return nil, err
-			}
-		}
-	}
-	// A name newly put in the assignee is recorded with who put it there, so
-	// the receiver reads "from -> to" and not just "to".
-	if after != before && after != "" && s.Actor != "" {
-		if err := t.doc.SetScalar(FieldAssignedBy, s.Actor); err != nil {
-			return nil, err
-		}
-	}
-	if err := hideHome(raw, t.doc); err != nil {
-		return nil, err
-	}
-	if err := Touch(t.doc, time.Now()); err != nil {
-		return nil, err
-	}
-	if err := TouchBy(t.doc, s.Actor); err != nil {
+	if err := Amend(t, s.Actor, fn); err != nil {
 		return nil, err
 	}
 	out, err := Decode(t.doc, path)
@@ -2175,6 +2200,50 @@ func (s *Store) mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 		return out, unsent
 	}
 	return out, s.record(id, t.doc.Bytes())
+}
+
+// Amend runs fn on t's document and keeps what every write of a ticket keeps,
+// whether it lands in a file or on a ref (refsync.Syncer.Rewrite): a new
+// assignee ends the last handover and records actor as who set it, the home
+// directory is hidden, and updated-at and updated-by are stamped. It writes
+// nothing.
+func Amend(t *Ticket, actor string, fn func(*Ticket) error) error {
+	// Bytes is the document's own buffer until the first edit rebuilds it.
+	raw := bytes.Clone(t.doc.Bytes())
+	before, _, _ := t.doc.Scalar(FieldAssignee)
+	if err := fn(t); err != nil {
+		return err
+	}
+	// A change of assignee that wrote no handover fields ends the ones the last
+	// handover left: the note was for the previous assignee, and the branch and
+	// commit are where that assignee left the work. A fn that writes one keeps
+	// it: 'jaira take' (internal/cli/handover.go) writes branch and commit back,
+	// because the taker continues the work where it was left.
+	after, _, _ := t.doc.Scalar(FieldAssignee)
+	if after != before {
+		for _, f := range []string{FieldHandoverMessage, FieldHandoverBranch, FieldHandoverCommit} {
+			if t.doc.Written(f) {
+				continue
+			}
+			if err := t.doc.Remove(f); err != nil {
+				return err
+			}
+		}
+	}
+	// A name newly put in the assignee is recorded with who put it there, so
+	// the receiver reads "from -> to" and not just "to".
+	if after != before && after != "" && actor != "" {
+		if err := t.doc.SetScalar(FieldAssignedBy, actor); err != nil {
+			return err
+		}
+	}
+	if err := hideHome(raw, t.doc); err != nil {
+		return err
+	}
+	if err := Touch(t.doc, time.Now()); err != nil {
+		return err
+	}
+	return TouchBy(t.doc, actor)
 }
 
 // lock takes an advisory per-ticket lock. A lock file is used rather than flock

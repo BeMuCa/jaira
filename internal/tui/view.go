@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image/color"
 	"os"
-	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +18,7 @@ import (
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/validate"
 )
 
 // Colours are chosen from the 256-colour cube rather than truecolour so the
@@ -329,7 +329,8 @@ func (m *Model) renderBoard() string {
 	headLines := strings.Count(head, "\n") + 1
 	// The status bar is rendered first because it may wrap onto several lines
 	// on a narrow terminal, and the columns get whatever height remains.
-	sb := m.statusBar()
+	// One row is kept for the link legend, which may need a line of its own.
+	sb := m.statusBar(m.height - 4 - tabsLine - headLines - sessionPanelHeight(m.sessions) - 1)
 	sbLines := strings.Count(sb, "\n") + 1
 	// The cursor card's links are drawn only on the board itself, not under
 	// a dialog or while a move is being picked. Their legend goes flush right
@@ -896,7 +897,7 @@ func (m *Model) renderCard(t *ticket.Ticket, w int, selected bool) string {
 	if !gate.Ready(t) {
 		flags = append(flags, styWarn.Render("○ spec"))
 	}
-	if len(t.BlockedBy) > 0 && !gate.Actionable(env, t) {
+	if len(gate.Waiting(env, t)) > 0 {
 		flags = append(flags, styErr.Render("■ blocked"))
 	}
 	// Two lanes both mean "waiting on you", but they ask for different things —
@@ -1041,8 +1042,8 @@ func renderChecklist(b *strings.Builder, label string, items []ticket.DoDItem, w
 // and whatever headings a hand edit added — in the same two-column shape as
 // every other field: the heading as the left label, its lines in the content
 // column. Raw "## Heading" markdown between styled fields read as a second
-// document glued below the ticket. A heading with nothing under it is skipped
-// entirely; the seeded empty Progress section says nothing yet.
+// document glued below the ticket. A bare section name with nothing under it is
+// skipped; the seeded empty Progress section says nothing yet.
 func renderBodySections(b *strings.Builder, body string, width int) {
 	label := ""
 	var content []string
@@ -1055,6 +1056,10 @@ func renderBodySections(b *strings.Builder, body string, width int) {
 			}
 		}
 		if !filled {
+			// A heading saying more than a section's name is text of its own.
+			if label != "" && !ticket.BareSectionName(label) {
+				b.WriteString("\n" + styleLines(styMeta, wrap(strings.ToLower(label), width, 0)) + "\n")
+			}
 			label, content = "", nil
 			return
 		}
@@ -1070,7 +1075,12 @@ func renderBodySections(b *strings.Builder, body string, width int) {
 			l = strings.TrimPrefix(l, "- ")
 			lead := strings.Repeat(" ", 13)
 			if first {
-				lead = styMeta.Render(fmt.Sprintf("%-12s", strings.ToLower(label))) + " "
+				name := strings.ToLower(label)
+				lead = styMeta.Render(fmt.Sprintf("%-12s", name)) + " "
+				if lipgloss.Width(name) > 12 {
+					// Wider than its column: a line of its own, or the text beside it overflows.
+					lead = styleLines(styMeta, wrap(name, width, 0)) + "\n" + strings.Repeat(" ", 13)
+				}
 				first = false
 			}
 			b.WriteString(lead + wrap(l, max(10, width-14), 13) + "\n")
@@ -1078,61 +1088,14 @@ func renderBodySections(b *strings.Builder, body string, width int) {
 		label, content = "", nil
 	}
 	for _, line := range strings.Split(body, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
+		if heading, ok := ticket.HeadingText(line); ok {
 			flush()
-			label = strings.TrimSpace(strings.TrimLeft(trimmed, "# "))
+			label = heading
 			continue
 		}
 		content = append(content, line)
 	}
 	flush()
-}
-
-// dropLeadingTitle removes the body's opening "# <title>" heading. Every new
-// ticket's body starts with one (see ticket.NewBody), but the pane already
-// names the ticket in its header — rendered raw it reads as a mystery section
-// between the checklists and the notes.
-func dropLeadingTitle(rest string) string {
-	lines := strings.Split(rest, "\n")
-	for i, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
-			continue
-		}
-		if strings.HasPrefix(trimmed, "# ") {
-			return strings.TrimLeft(strings.Join(lines[i+1:], "\n"), "\n")
-		}
-		break
-	}
-	return rest
-}
-
-// stripChecklistSections removes the sections rendered above, so the remaining
-// body can be shown without printing the same checklists twice in two formats.
-func stripChecklistSections(body string) string {
-	var out []string
-	skipping := false
-	for _, line := range strings.Split(body, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
-			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
-			skipping = false
-			for _, hs := range [][]string{ticket.PlanHeadings(), ticket.DoDHeadings(), ticket.AfterDoneHeadings()} {
-				if ticket.HeadingIn(heading, hs) {
-					skipping = true
-					break
-				}
-			}
-			if skipping {
-				continue
-			}
-		}
-		if !skipping {
-			out = append(out, line)
-		}
-	}
-	return strings.TrimSpace(strings.Join(out, "\n"))
 }
 
 // boardProjectLine is a single line of numbered board names above the
@@ -1193,7 +1156,9 @@ func (m *Model) header() string {
 	return left + strings.Repeat(" ", gap) + right
 }
 
-func (m *Model) statusBar() string {
+// statusBar draws the foot of the board into room rows: the news, then the key
+// hints or the prompt.
+func (m *Model) statusBar(room int) string {
 	if m.mode == modeMove {
 		var parts []string
 		for i, l := range m.moveLanes.Lanes {
@@ -1234,14 +1199,6 @@ func (m *Model) statusBar() string {
 	if len(m.warnings) > 0 {
 		prefix += styWarn.Render(fmt.Sprintf("⚠ %d ", len(m.warnings)))
 	}
-	// Something arrived while you were looking at something else.
-	var news []string
-	if line := m.flashLine(); lipgloss.Width(line) > m.width/2 {
-		// Lines of its own: beside it the hints would wrap into a narrow column.
-		news = strings.Split(styledWrap(styAsks, "● "+line, max(1, m.width-2), 2), "\n")
-	} else if line != "" {
-		prefix += styAsks.Render("● " + line + " ")
-	}
 	// Finished tickets waiting to be filed. The board says how many and which
 	// command cuts them; it never files anything itself, because filing is a
 	// statement about bookkeeping that somebody makes days after the work — and
@@ -1266,7 +1223,69 @@ func (m *Model) statusBar() string {
 		// A line of its own: it stays until it is dealt with.
 		lines = append([]string{truncate(styWarn.Render("⚠ "+m.refused), m.width)}, lines...)
 	}
-	return strings.Join(append(news, lines...), "\n")
+	// Something arrived while you were looking at something else. On lines of
+	// its own, wrapped: beside the hints it was cut at the right edge and
+	// pushed the keys into a column.
+	if above := m.newsBlock(room - len(lines) - minColumnRows); len(above) > 0 {
+		lines = append(above, lines...)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// minColumnRows is what the news leaves the columns, so the board stays usable.
+const minColumnRows = 8
+
+// newsBlock draws as much of the news as fits into rows, saying how much more
+// there is. Only what is drawn in full while the board is the screen counts as
+// seen; the rest is drawn once that has aged out. A piece too long to ever fit
+// is split, so every word of it gets its turn.
+func (m *Model) newsBlock(rows int) []string {
+	rows = max(2, rows) // one line of news and the line saying there is more
+	onBoard := m.mode == modeBoard
+	wrapNews := func(text string) []string {
+		// wrap indents continuation lines on top of its width; the screen clips
+		// what is wider than it.
+		return strings.Split(wrap("● "+text, max(1, m.width-2), 2), "\n")
+	}
+	unwrap := func(lines []string) string {
+		return strings.TrimPrefix(strings.Join(strings.Fields(strings.Join(lines, " ")), " "), "● ")
+	}
+	if onBoard {
+		m.news = slices.DeleteFunc(m.news, newsItem.expired)
+	}
+	var block []string
+	for i := 0; i < len(m.news); i++ {
+		if m.news[i].expired() {
+			continue
+		}
+		free := rows - len(block)
+		if i < len(m.news)-1 {
+			free-- // the "more follow" line
+		}
+		wrapped := wrapNews(m.news[i].text)
+		if len(wrapped) > free && len(block) == 0 {
+			// Too long for the block: its head goes now, the rest waits.
+			free = rows - 1
+			if onBoard {
+				tail := newsItem{text: "… " + unwrap(wrapped[free:]), held: m.news[i].held}
+				m.news[i].text = unwrap(wrapped[:free])
+				m.news = slices.Insert(m.news, i+1, tail)
+			}
+			wrapped = wrapped[:free]
+		}
+		if len(wrapped) > free {
+			block = append(block, fmt.Sprintf("● … %d more follow", len(m.news)-i))
+			break
+		}
+		block = append(block, wrapped...)
+		if onBoard && m.news[i].at.IsZero() {
+			m.news[i].at = time.Now()
+		}
+	}
+	for i := range block {
+		block[i] = styAsks.Render(block[i])
+	}
+	return block
 }
 
 // renderDetail draws the open ticket at the full width of the terminal.
@@ -1362,74 +1381,6 @@ func owedRow(b *strings.Builder, label, lane string, width int) {
 	pad, indent := labelPad(label)
 	fmt.Fprintf(b, "%s %s\n", styMeta.Render(pad),
 		styleLines(styMeta, wrap("— owed by "+lane, max(10, width-indent-1), indent)))
-}
-
-// fieldsWithTheirOwnRow are the fields this pane already has a place for: the
-// base rows, the Outcome and Review groups, the checklists, the commit list.
-// The catch-all below skips them rather than printing a second copy.
-//
-// plan and diff are in here for a different reason than the rest: they are not
-// frontmatter values at all — plan is a body checklist and diff is assembled
-// from the commit list — so a label-and-value row could only ever be a worse
-// version of what the checklist and the Commits block already show.
-var fieldsWithTheirOwnRow = map[string]bool{
-	ticket.FieldID: true, ticket.FieldTitle: true, ticket.FieldStatus: true,
-	ticket.FieldReady: true, ticket.FieldCreator: true, ticket.FieldAssignee: true,
-	ticket.FieldExecutedBy: true, ticket.FieldModelTier: true,
-	ticket.FieldCreatedAt: true, ticket.FieldUpdatedAt: true, ticket.FieldUpdatedBy: true,
-	ticket.FieldClaimedBy: true, ticket.FieldClaimedAt: true,
-	ticket.FieldGoal: true, ticket.FieldContext: true, ticket.FieldDoD: true,
-	ticket.FieldBlockedBy: true, ticket.FieldBlockedReason: true, ticket.FieldTags: true,
-	ticket.FieldFollows: true, ticket.FieldCommits: true, ticket.FieldQuestion: true,
-	ticket.FieldMode:        true,
-	ticket.FieldExternal:    true,
-	ticket.FieldOutcomeWhat: true, ticket.FieldOutcomeWhy: true, ticket.FieldOutcomeResolves: true,
-	ticket.FieldReviewSummary: true, ticket.FieldReviewGaps: true,
-	ticket.FieldReviewVerdict: true, ticket.FieldReviewCheck: true,
-	"plan": true, "diff": true,
-}
-
-// laneFields lists the fields installed lanes declare that no row above
-// accounts for — a board that installs a lane producing a field of its own
-// (a secrets scan, a changelog writer) would otherwise have a debt the gate
-// enforces and no screen shows, which is the whole gap this pane closes.
-//
-// The order is the board's: lanes in display order, each lane's own
-// output-produces order within that, never the owed map's iteration order,
-// so the pane does not reshuffle itself between renders. A field is listed
-// when the ticket carries a value for it or a lane still owes it; a field
-// every declaring lane has been opted out of is listed by neither, the same
-// way the gate does not ask for it.
-//
-// The label is the key itself. Turning keys into prose labels is the schema
-// grammar's job, not this pane's, and a wrong guess at a label is worse here
-// than a key a reader can grep for.
-func (m *Model) laneFields(t *ticket.Ticket, owed map[string]string) []declaredField {
-	var out []declaredField
-	emitted := map[string]bool{}
-	for _, l := range m.lanesShown(t).Lanes {
-		for _, f := range l.OutputProduces {
-			if fieldsWithTheirOwnRow[f] || emitted[f] {
-				continue
-			}
-			v := ""
-			// An unmodelled field lives only in the document, and a ticket
-			// built in memory rather than loaded from disk has none.
-			if d := t.Doc(); d != nil {
-				if got, _, err := d.Scalar(f); err == nil {
-					v = got
-				}
-			}
-			// Empty and owed by a lane further along: leave it to that lane's
-			// turn, so the row appears where the board puts the debt.
-			if strings.TrimSpace(v) == "" && owed[f] != l.ID {
-				continue
-			}
-			emitted[f] = true
-			out = append(out, declaredField{f, f, v})
-		}
-	}
-	return out
 }
 
 // wrapField wraps one field value for the label-column layout, keeping the
@@ -1631,32 +1582,32 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 			declared(f)
 		}
 	}
-	if fs := m.laneFields(t, owed); len(fs) > 0 {
+	if fs := gate.LaneFields(lanes, t, owed); len(fs) > 0 {
 		b.WriteString("\n" + styLaneTitle.Render("Lane fields") + "\n")
 		for _, f := range fs {
-			if strings.TrimSpace(f.value) != "" {
-				fieldRow(&b, f.label, sourced(srcs, f.field, f.value), width)
+			if strings.TrimSpace(f.Value) != "" {
+				fieldRow(&b, f.Field, sourced(srcs, f.Field, f.Value), width)
 				continue
 			}
-			owedRow(&b, f.label, owed[f.field], width)
+			owedRow(&b, f.Field, owed[f.Field], width)
 		}
 	}
 	if len(t.Commits) > 0 {
 		b.WriteString("\n" + styLaneTitle.Render("Commits") + "\n")
-		if stat, err := (&gitStat{root: m.store.Root}).of(t.Commits); err == nil && stat != "" {
+		if stat, err := gitrepo.Stat(m.store.Root, t.Commits); err == nil && stat != "" {
 			b.WriteString(styMeta.Render(wrapLines(stat, max(10, width))) + "\n")
 		} else {
 			row("commits", strings.Join(t.Commits, " "))
 		}
 	}
-	if miss := missing(t); len(miss) > 0 {
+	if miss := validate.Missing(t); len(miss) > 0 {
 		b.WriteString("\n" + styWarn.Render(wrap("Before this can start: "+strings.Join(miss, ", "), max(10, width), 0)) + "\n")
 	}
 	renderChecklist(&b, "plan", t.PlanItems, width)
 	renderChecklist(&b, "done when", t.DoDItems, width)
 	renderChecklist(&b, "after done", t.AfterDoneItems, width)
 
-	renderBodySections(&b, dropLeadingTitle(stripChecklistSections(t.Body)), width)
+	renderBodySections(&b, ticket.DropLeadingTitle(ticket.StripChecklistSections(t.Body)), width)
 	return b.String()
 }
 
@@ -1777,38 +1728,6 @@ func wrapHints(items []string, width int) []string {
 	return lines
 }
 
-type gitStat struct{ root string }
-
-func (g *gitStat) of(shas []string) (string, error) {
-	// Every sha, not the first: the heading over this block says "Commits",
-	// and a five-commit ticket whose stat shows one misrepresents the change
-	// more politely than the plain sha list ever would.
-	// Only commit ids reach git: commits: is hand-editable, and an entry such
-	// as "--output=<path>" would be read as an option (see gitrepo.IsSHA).
-	// A commit recorded from a second repository ("<repo>@<sha>") is not in
-	// this git; it is named after the stat, so a ticket with local commits too
-	// does not show it as having none there.
-	args := []string{"-C", g.root, "show", "--stat=120", "--format=%h %s"}
-	n := len(args)
-	var elsewhere []string
-	for _, sha := range shas {
-		if gitrepo.IsSHA(sha) {
-			args = append(args, sha)
-		} else if name, _, ok := gitrepo.ForeignCommit(sha); ok {
-			elsewhere = append(elsewhere, sha+"  (in repository "+name+")")
-		}
-	}
-	var stat string
-	if len(args) > n {
-		out, err := exec.Command("git", args...).Output()
-		if err != nil {
-			return "", err
-		}
-		stat = strings.TrimRight(string(out), "\n")
-	}
-	return strings.Join(slices.DeleteFunc(append([]string{stat}, elsewhere...), func(s string) bool { return s == "" }), "\n"), nil
-}
-
 // colorizeDiff highlights a patch without pulling in a syntax-highlighting
 // dependency: for a diff, the leading character carries all the meaning.
 
@@ -1820,7 +1739,13 @@ func (m *Model) renderMessage() string {
 	}
 	var b strings.Builder
 	b.WriteString(style.Render(strings.ToUpper(label)) + "\n\n")
-	b.WriteString(wrapLines(m.message, max(10, m.width-2)) + "\n\n")
+	// As wide as the box's inside and as tall as it leaves beside the label
+	// and the hint: a long git error would otherwise push the hint out.
+	body := strings.Split(wrapLines(m.message, max(20, m.width-8)-4), "\n")
+	if rows := max(1, m.modalContent()-4); m.height > 0 && len(body) > rows {
+		body = append(body[:rows-1], "…")
+	}
+	b.WriteString(strings.Join(body, "\n") + "\n\n")
 	switch {
 	case m.pending == nil:
 		b.WriteString(styMeta.Render("esc dismiss"))
@@ -2054,26 +1979,6 @@ func (m *Model) renderHelp() string {
 	// has scrolled out of reach, taking its own "esc back" with it, is the one
 	// screen where being unreadable is unforgivable.
 	return m.clipToWindow(b.String(), "↓ ↑ scroll · esc back")
-}
-
-func missing(t *ticket.Ticket) []string {
-	var out []string
-	if strings.TrimSpace(t.Goal) == "" {
-		out = append(out, "goal")
-	}
-	// A checklist in the body counts, exactly as it does for the gate. Checking
-	// only the scalar told a ticket carrying a full checklist that it still
-	// needed a definition of done — the board contradicting the rules it renders.
-	if !t.HasDoD() {
-		out = append(out, "definition-of-done")
-	}
-	if strings.TrimSpace(t.Context) == "" {
-		out = append(out, "context")
-	}
-	if strings.TrimSpace(t.Assignee) == "" {
-		out = append(out, "assignee")
-	}
-	return out
 }
 
 // padDisplay right-pads to a display width, counting what the terminal shows

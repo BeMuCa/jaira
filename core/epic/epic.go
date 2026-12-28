@@ -807,6 +807,23 @@ type Progress struct {
 	Tickets []Ticket `json:"tickets"`
 }
 
+// Names says which epics count each ticket, by ticket id, as 'epic show'
+// counts them: members and what follows or hangs under them. A ticket no epic
+// counts has no key; epics that cannot be read give an empty map.
+func Names(r Refs, ix *link.Index) map[string][]string {
+	names := map[string][]string{}
+	epics, err := LoadAll(r)
+	if err != nil {
+		return names
+	}
+	for _, e := range epics {
+		for _, t := range Count(e, ix).Tickets {
+			names[t.ID] = append(names[t.ID], e.Name)
+		}
+	}
+	return names
+}
+
 // Count says how far an epic is: its members, plus every ticket that follows
 // on from one of them through follows: or parent:, however many steps down,
 // wherever it is filed. Done is the index's Satisfied — a terminal lane or the

@@ -100,7 +100,7 @@ func prSetup(t *testing.T) (ada, grace side, id, handle string) {
 	t.Helper()
 	ada, grace, _ = twoSides(t)
 	grace.syncer.IsMine = me("grace")
-	id = sent(t, ada, "my pull request")
+	id = createSent(t, ada, "my pull request")
 	assign(t, ada, id, "grace")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)

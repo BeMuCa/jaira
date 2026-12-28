@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/BeMuCa/jaira/core/phone"
@@ -41,7 +42,7 @@ type ClosedQuestions struct {
 
 func (c CloseQuestions) check() error {
 	if len(c.Questions) == 0 {
-		return badForm{text: `want {"questions": [{"file": "<its record>", "text": "<as it was shown>"}, ...]}`}
+		return fmt.Errorf(`want {"questions": [{"file": "<its record>", "text": "<as it was shown>"}, ...]}: %w`, ErrInvalid)
 	}
 	return nil
 }

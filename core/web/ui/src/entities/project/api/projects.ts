@@ -1,4 +1,4 @@
-import { requestAny } from '@/shared/api';
+import { request } from '@/shared/api';
 import type { Projects } from '../model/types';
 
-export const fetchProjects = () => requestAny<Projects>('/api/projects');
+export const fetchProjects = () => request<Projects>('/api/projects');

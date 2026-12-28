@@ -73,6 +73,10 @@ of the binary you are running.
 This is not 'jaira update', which re-applies this repository's board setup
 and downloads nothing — this replaces the jaira executable itself.
 
+A jaira web service installed with 'jaira web --install-service' is restarted
+on the new binary and checked through /api/hello; when it does not come back
+this only warns, the upgrade itself has succeeded.
+
 Refuses to touch a Homebrew or 'go install' build, or an install directory
 it cannot write to, naming the right way to upgrade that install instead.
 --check reports what is available without installing anything; --version
@@ -114,6 +118,11 @@ pins (or downgrades to) an exact release.`,
 			}
 
 			ctx := context.Background()
+			// Before the first request, so it also shows when GitHub then
+			// fails; on stderr, so it does not disturb --json.
+			for _, line := range selfupdate.Skipped() {
+				fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", line)
+			}
 			client := selfupdate.New()
 
 			var rel selfupdate.Release
@@ -196,6 +205,12 @@ pins (or downgrades to) an exact release.`,
 				return err
 			}
 			_ = selfupdate.Write(selfupdate.Check{CheckedAt: now, Latest: rel.Version})
+			// A running service keeps the old binary until it is started again.
+			svcOut := w
+			if g.jsonOut {
+				svcOut = io.Discard
+			}
+			serviceRestarted := restartService(svcOut, cmd.ErrOrStderr(), rel.Version)
 
 			// Exit 3 from the child means it skipped edited files and already
 			// said which; only a child that did not run at all, or failed
@@ -207,6 +222,7 @@ pins (or downgrades to) an exact release.`,
 			downgrade := !release.Newer(rel.Version, release.Current)
 			if g.jsonOut {
 				p := payload(true)
+				p["service_restarted"] = serviceRestarted
 				if downgrade {
 					return emit(w, p)
 				}

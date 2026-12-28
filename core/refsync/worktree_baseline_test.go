@@ -18,7 +18,7 @@ func TestASecondWorktreesFirstFetchRecordsAnAssignmentMadeAfterTheFirst(t *testi
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
 	}
-	id := sent(t, ada, "assigned after grace's first fetch")
+	id := createSent(t, ada, "assigned after grace's first fetch")
 	assign(t, ada, id, "grace")
 
 	w := worktreeOf(t, grace, "grace-second")
@@ -48,7 +48,7 @@ func TestASecondWorktreesFirstFetchDoesNotReplayAnAssignmentBeforeTheLastFetch(t
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
 	}
-	id := sent(t, ada, "assigned before the last fetch")
+	id := createSent(t, ada, "assigned before the last fetch")
 	assign(t, ada, id, "grace")
 	pastTheSecond()
 	if _, err := grace.syncer.Incoming(); err != nil {
@@ -82,7 +82,7 @@ func TestASecondWorktreesFirstFetchReplaysNothingAnEarlierWorktreeSaw(t *testing
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)
 	}
-	id := sent(t, ada, "assigned, then renamed")
+	id := createSent(t, ada, "assigned, then renamed")
 	assign(t, ada, id, "grace")
 	if _, err := grace.syncer.Incoming(); err != nil {
 		t.Fatal(err)

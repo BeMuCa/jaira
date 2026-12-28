@@ -8,7 +8,8 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/edit"
+	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -104,21 +105,18 @@ func (m *Model) applyExternalEdit(id, path, was string) error {
 	if strings.TrimSpace(string(b)) == "" {
 		return fmt.Errorf("the edited body was empty, so nothing was written")
 	}
-	body := string(b)
+	// An escape code in pasted test output is no reason to lose the edit.
+	body := edit.StripControl(string(b))
+	change, err := edit.PatchChange(m.store, identity.People(m.store.Root), nil, &body)
+	if err != nil {
+		return err
+	}
 	if _, err := m.store.Mutate(id, func(t *ticket.Ticket) error {
 		if t.Doc().Body() != was {
 			m.detail = t.Clone()
 			return fmt.Errorf("somebody else changed the text of %s while you edited it; nothing was written", ticket.Handle(id))
 		}
-		t.Doc().SetBody(body)
-		return nil
-	}); err != nil {
-		return err
-	}
-	// The definition of done lives in the body, and readiness depends on whether
-	// there is one, so it has to be recomputed after an edit.
-	if _, err := m.store.Mutate(id, func(t *ticket.Ticket) error {
-		return ticket.SetReady(t.Doc(), gate.Ready(t))
+		return change(t)
 	}); err != nil {
 		return err
 	}

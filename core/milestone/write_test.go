@@ -2,6 +2,7 @@ package milestone
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -411,5 +412,92 @@ func TestEveryWriteRefusesOneIDInTwoFiles(t *testing.T) {
 				t.Error("create wrote a file despite the refusal")
 			}
 		})
+	}
+}
+
+// A name checked outside the lock can be filed or removed by the time the lock
+// is held: EditAll looks every name up under the lock, so the one that went
+// bad refuses the request before the first file is written.
+func TestEditAllChecksEveryNameUnderTheLock(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "a", "---\ncolor: 45\n---\n")
+	write(t, root, "b", "---\ncolor: 46\n---\n")
+	rec := &fakeRec{}
+	lk := &rivalLock{onLock: func() { write(t, root, "b", "---\ncolor: 46\nstatus: filed\n---\n") }}
+
+	err := EditAll(root, lk, rec, []string{"a", "b"}, func(_ int, m *Milestone) error { m.Add(idA); return nil })
+	var fe *FiledError
+	if !errors.As(err, &fe) || fe.Name != "b" {
+		t.Fatalf("err = %v; want a FiledError for b", err)
+	}
+	if got, _ := Load(root, "a"); len(got.Members()) != 0 || len(rec.names) != 0 {
+		t.Errorf("a was written although b could not be: members=%v recorded=%v", got.Members(), rec.names)
+	}
+	if err := EditAll(root, &fakeLock{}, rec, []string{"a", "gone"}, func(int, *Milestone) error { return nil }); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("missing name: err = %v; want os.ErrNotExist", err)
+	}
+}
+
+// rivalLock runs a write of somebody else as the lock is taken.
+type rivalLock struct{ onLock func() }
+
+func (r *rivalLock) Lock(string) (func(), error) {
+	r.onLock()
+	return func() {}, nil
+}
+
+// A removal writes the successors too: a queue that fails names every
+// milestone it lost, in the Warning and in Name plus Err, which is all the
+// terminal roadmap prints.
+func TestRecordErrorNamesEveryMilestoneNotQueued(t *testing.T) {
+	late := errors.New("late")
+	board := func() string {
+		root := t.TempDir()
+		write(t, root, "a", "---\ncolor: 45\nafter: []\n---\n")
+		write(t, root, "b", "---\ncolor: 46\nafter: [a]\n---\n")
+		write(t, root, "c", "---\ncolor: 47\nafter: [a]\n---\n")
+		return root
+	}
+	unplace := func(root string, rec Recorder) error {
+		_, err := Edit(root, &fakeLock{}, rec, "a", func(m *Milestone) error { m.Unplace(); return nil })
+		return err
+	}
+	editAll := func(root string, rec Recorder) error {
+		return EditAll(root, &fakeLock{}, rec, []string{"b", "c"}, func(_ int, m *Milestone) error { m.SetGoal("g"); return nil })
+	}
+	for _, tc := range []struct {
+		what  string
+		write func(string, Recorder) error
+		names []string
+	}{
+		{"edit", unplace, []string{"a", "b", "c"}},
+		{"edit all", editAll, []string{"b", "c"}},
+	} {
+		if err := tc.write(board(), &fakeRec{}); err != nil {
+			t.Errorf("%s, all queued: %v", tc.what, err)
+		}
+		rec := &fakeRec{err: late}
+		err := tc.write(board(), rec)
+		var re *RecordError
+		if !errors.As(err, &re) || !errors.Is(err, late) || len(rec.names) != len(tc.names) {
+			t.Fatalf("%s: err = %v, recorded %v", tc.what, err, rec.names)
+		}
+		for _, text := range []string{re.Warning(), fmt.Sprintf("%q %v", re.Name, re.Err)} {
+			for _, n := range tc.names {
+				if strings.Count(text, fmt.Sprintf("milestone %q", n))+strings.Count(text, fmt.Sprintf("%q late", n)) == 0 {
+					t.Errorf("%s: %q lacks %s", tc.what, text, n)
+				}
+			}
+		}
+	}
+	// One milestone alone reads as before.
+	err := unplace(func() string {
+		root := t.TempDir()
+		write(t, root, "a", "---\ncolor: 45\nafter: []\n---\n")
+		return root
+	}(), &fakeRec{err: late})
+	var re *RecordError
+	if !errors.As(err, &re) || re.Warning() != `milestone "a" was written here but could not be queued for the remote: late` {
+		t.Errorf("one milestone: %v", err)
 	}
 }

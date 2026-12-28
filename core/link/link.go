@@ -23,7 +23,6 @@
 package link
 
 import (
-	"path/filepath"
 	"sort"
 	"strings"
 
@@ -204,9 +203,10 @@ func (ix *Index) terminal(laneID string) bool {
 	return ok && l.Terminal
 }
 
-// PlaceOf reads the place out of a filed ticket's path.
+// PlaceOf reads the place out of a filed ticket's path: the folder that holds
+// the file, not what the repository itself happens to lie under.
 func PlaceOf(path string) Place {
-	if strings.Contains(filepath.ToSlash(path), "/"+ticket.ArchiveSubdir+"/") {
+	if ticket.InArchive(path) {
 		return PlaceArchive
 	}
 	return PlaceLogbook
@@ -429,7 +429,22 @@ func (ix *Index) Relations(id string) []Entry {
 			add(KindFollowedBy, other.ID, 0)
 		}
 	}
-	return out
+	// A list that names one id twice (blocked-by: [A, A]) is one connection:
+	// a view keyed on the ticket would otherwise get the same key twice.
+	type seenKey struct {
+		k     Kind
+		id    string
+		depth int
+	}
+	seen := make(map[seenKey]bool, len(out))
+	uniq := out[:0]
+	for _, e := range out {
+		if key := (seenKey{e.Kind, e.Ref.ID, e.Ref.Depth}); !seen[key] {
+			seen[key] = true
+			uniq = append(uniq, e)
+		}
+	}
+	return uniq
 }
 
 // childrenOf groups every ticket by the parent it names, in one pass. Asking

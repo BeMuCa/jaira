@@ -1,4 +1,4 @@
-import { request } from '@/shared/api';
+import { projectRequest as request } from '@/shared/api';
 import type { Answer } from '../model/ask';
 
 const post = (path: string, body: unknown) => request<{ ok: boolean }>(path, { method: 'POST', body: JSON.stringify(body) });

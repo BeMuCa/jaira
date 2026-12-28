@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/milestone"
-	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -21,17 +20,7 @@ func worktreeOf(t *testing.T, s side, name string) side {
 	t.Helper()
 	dir := filepath.Join(filepath.Dir(s.dir), name)
 	run(t, s.dir, "git", "worktree", "add", "--quiet", "--detach", dir)
-	st, err := ticket.At(dir)
-	if err != nil {
-		t.Fatalf("store at %s: %v", dir, err)
-	}
-	if _, err := st.Init(); err != nil {
-		t.Fatalf("init %s: %v", dir, err)
-	}
-	st.Actor = s.store.Actor
-	y := refsync.New(st, "origin", s.store.Actor)
-	st.Recorder = y
-	return side{store: st, syncer: y, dir: dir}
+	return sideAt(t, dir, s.store.Actor)
 }
 
 // Four ticket ids in the order they are added.

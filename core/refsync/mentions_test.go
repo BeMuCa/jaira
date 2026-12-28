@@ -37,7 +37,7 @@ func TestANoteThatNamesMeIsOneEntry(t *testing.T) {
 	for _, name := range []string{"@grace", "@Grace Hopper", "@GRACE"} {
 		t.Run(name, func(t *testing.T) {
 			ada, grace, _ := twoSides(t)
-			id := sent(t, ada, "look at this")
+			id := createSent(t, ada, "look at this")
 			graceWithAlias(t, ada, grace)
 			fetched(t, grace)
 			noted(t, ada, id, "ada", "please look, "+name+". Thanks "+name, time.Now())
@@ -62,7 +62,7 @@ func TestANoteThatNamesMeIsOneEntry(t *testing.T) {
 // A heading in a note does not end it, nor what follows it.
 func TestANoteWithAHeadingIsReadToItsEnd(t *testing.T) {
 	ada, grace, _ := twoSides(t)
-	id := sent(t, ada, "headed")
+	id := createSent(t, ada, "headed")
 	graceWithAlias(t, ada, grace)
 	fetched(t, grace)
 	noted(t, ada, id, "ada", "status\n\n## Question\n@grace which one?", time.Now())
@@ -76,7 +76,7 @@ func TestANoteWithAHeadingIsReadToItsEnd(t *testing.T) {
 // first line opens, and what is only indented is a paragraph.
 func TestTheTextOfANoteIsReadAsTyped(t *testing.T) {
 	ada, grace, _ := twoSides(t)
-	id := sent(t, ada, "indented")
+	id := createSent(t, ada, "indented")
 	graceWithAlias(t, ada, grace)
 	fetched(t, grace)
 	noted(t, ada, id, "ada", "```\nping @grace\n```", time.Now())
@@ -94,7 +94,7 @@ func TestTheTextOfANoteIsReadAsTyped(t *testing.T) {
 
 func TestWhatIsNoMentionRecordsNothing(t *testing.T) {
 	ada, grace, _ := twoSides(t)
-	id := sent(t, ada, "quiet")
+	id := createSent(t, ada, "quiet")
 	graceWithAlias(t, ada, grace)
 	fetched(t, grace)
 	for _, n := range [][2]string{
@@ -118,7 +118,7 @@ func TestANoteFromBeforeTheUpdateStaysSilent(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	graceWithAlias(t, ada, grace)
 	old := time.Now().Add(-48 * time.Hour)
-	seen := sent(t, ada, "fetched before the update")
+	seen := createSent(t, ada, "fetched before the update")
 	noted(t, ada, seen, "ada", "@grace long ago", old)
 	fetched(t, grace)
 	st, err := inbox.Load(grace.store.RepoStateDir())
@@ -130,7 +130,7 @@ func TestANoteFromBeforeTheUpdateStaysSilent(t *testing.T) {
 		t.Fatal(err)
 	}
 	// One ticket the clone never saw, as after a restore, and a change to the other.
-	unseen := sent(t, ada, "not seen here")
+	unseen := createSent(t, ada, "not seen here")
 	noted(t, ada, unseen, "ada", "@grace long ago too", old)
 	noted(t, ada, seen, "ada", "nothing new", time.Now())
 	if got := fetched(t, grace); len(got) != 0 {
@@ -141,7 +141,7 @@ func TestANoteFromBeforeTheUpdateStaysSilent(t *testing.T) {
 		t.Errorf("entry %+v, want the new note", e)
 	}
 	// A new ticket that names me from the start.
-	fresh := sent(t, ada, "fresh")
+	fresh := createSent(t, ada, "fresh")
 	noted(t, ada, fresh, "ada", "@grace yours?", time.Now())
 	if got := fetched(t, grace); len(got) != 2 {
 		t.Errorf("%d entries, want the one of the new ticket as well", len(got))
@@ -152,7 +152,7 @@ func TestANoteFromBeforeTheUpdateStaysSilent(t *testing.T) {
 // is told all the same.
 func TestAPullKeepsTheMentionItOvertakes(t *testing.T) {
 	ada, grace, _ := twoSides(t)
-	id := sent(t, ada, "pulled")
+	id := createSent(t, ada, "pulled")
 	graceWithAlias(t, ada, grace)
 	fetched(t, grace)
 	noted(t, ada, id, "ada", "@grace take it", time.Now())

@@ -119,7 +119,7 @@ func TestAnOlderFetchLosesNothingUnsent(t *testing.T) {
 		t.Errorf("the change is gone: %v\n%s", err, b)
 	}
 	flushSent(t, wt)
-	if !strings.Contains(onRemote(t, remote, id), "unsent") || onRemote(t, remote, created) == "" {
+	if !strings.Contains(remoteOf(t, remote, id), "unsent") || remoteOf(t, remote, created) == "" {
 		t.Error("not everything reached the remote")
 	}
 }
@@ -142,7 +142,7 @@ func TestChangesToDifferentFieldsAreBroughtTogether(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for where, b := range map[string]string{"remote": onRemote(t, remote, id), "file": string(f.Doc().Bytes())} {
+		for where, b := range map[string]string{"remote": remoteOf(t, remote, id), "file": string(f.Doc().Bytes())} {
 			if !strings.Contains(b, "ada's context") || !strings.Contains(b, "bob's") {
 				t.Errorf("fetched %v: a change is missing on the %s:\n%s", fetched, where, b)
 			}
@@ -205,7 +205,7 @@ func TestWritersInTwoTreesLoseNothing(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	now := onRemote(t, remote, id)
+	now := remoteOf(t, remote, id)
 	for i := range 4 {
 		for n := range each {
 			if note := fmt.Sprintf("note %d-%d.", i, n); !strings.Contains(now, note) {
@@ -242,7 +242,7 @@ func TestAReleaseTakesTheUnsentWriteAlong(t *testing.T) {
 	if _, err := wt.syncer.Release(id, true); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(onRemote(t, remote, id), "unsent") {
+	if !strings.Contains(remoteOf(t, remote, id), "unsent") {
 		t.Error("the write is not on the remote")
 	}
 	if _, ok := wt.syncer.Pending(id); ok || wt.syncer.Waiting() {
@@ -258,7 +258,7 @@ func TestALocalRefWithoutAnOutboxEntryIsSent(t *testing.T) {
 		t.Fatal(err)
 	}
 	flushSent(t, main)
-	if !strings.Contains(onRemote(t, remote, id), "orphan") {
+	if !strings.Contains(remoteOf(t, remote, id), "orphan") {
 		t.Error("it did not go out")
 	}
 }
@@ -292,8 +292,8 @@ func TestAStateThatLostIsNoBaseInAnyTreeThatHasIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	elsewhere(t, remote, id)
-	if got, err := wt.syncer.Flush(); err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
-		t.Fatalf("want one refusal, got %+v, %v", got, err)
+	if got, err := wt.syncer.Flush(); err != nil || len(got) != 1 || got[0].Outcome != outbox.Held {
+		t.Fatalf("want it held, got %+v, %v", got, err)
 	}
 	told := ""
 	main.syncer.Kept = func(_, path string) { told = path }
@@ -376,7 +376,7 @@ func TestALocalRefWhoseTicketIsGoneFromTheRemote(t *testing.T) {
 		if _, err := main.syncer.Pull(id, false); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(onRemote(t, remote, id), "never sent") {
+		if !strings.Contains(remoteOf(t, remote, id), "never sent") {
 			t.Error("the change did not come along")
 		}
 	})
@@ -387,7 +387,7 @@ func TestALocalRefWhoseTicketIsGoneFromTheRemote(t *testing.T) {
 		}
 		setGoal(t, wt, id, "wanted after all")
 		flushSent(t, wt)
-		if !strings.Contains(onRemote(t, remote, id), "wanted after all") {
+		if !strings.Contains(remoteOf(t, remote, id), "wanted after all") {
 			t.Error("it is not back")
 		}
 	})
@@ -412,7 +412,7 @@ func TestADeletionThatWaitsIsNotWrittenOver(t *testing.T) {
 	}
 	setGoal(t, main, id, "wanted after all")
 	flushSent(t, main)
-	if !strings.Contains(onRemote(t, remote, id), "wanted after all") {
+	if !strings.Contains(remoteOf(t, remote, id), "wanted after all") {
 		t.Error("the write after that does not put it back")
 	}
 }
@@ -517,21 +517,21 @@ func TestADeletedTicketNeverSentStaysOffTheRemote(t *testing.T) {
 }
 
 // The board of a tree that took over a state before it lost shows what won.
-func TestAStateThatLostIsShownNowhere(t *testing.T) {
+func TestAStateThatLostIsShownOnlyWhereItIsHeld(t *testing.T) {
 	main, wt, id, remote := twoTrees(t)
 	setLane(t, wt, id, "in-progress")
 	if _, err := main.syncer.Pull(id, false); err != nil {
 		t.Fatal(err)
 	}
 	elsewhereSets(t, remote, id, map[string]string{ticket.FieldStatus: "blocked"})
-	if got, err := wt.syncer.Flush(); err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
-		t.Fatalf("want one refusal, got %+v, %v", got, err)
+	if got, err := wt.syncer.Flush(); err != nil || len(got) != 1 || got[0].Outcome != outbox.Held {
+		t.Fatalf("want it held, got %+v, %v", got, err)
 	}
-	for name, s := range map[string]side{"main": main, "wt": wt} {
-		if tk := onBoard(t, s, id); tk.Status != "blocked" {
-			t.Errorf("%s shows %s", name, tk.Status)
-		}
+	if tk := onBoard(t, main, id); tk.Status != "blocked" {
+		t.Errorf("main shows %s", tk.Status)
 	}
+	// The tree that wrote it keeps its own until it says which one stands.
+	has(t, "wt's file", fileOf(t, wt, id), "status: in-progress", "conflict-theirs-status: blocked")
 }
 
 // The filed file lands in a branch as it is and has no next write. What somebody
@@ -584,7 +584,7 @@ func TestAFiledTicketIsToldWhatItLacks(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if now := onRemote(t, remote, id); !strings.Contains(now, value) {
+			if now := remoteOf(t, remote, id); !strings.Contains(now, value) {
 				t.Errorf("her change is gone:\n%s", now)
 			}
 			lost := main.syncer.LostRaces()
@@ -634,7 +634,7 @@ func TestAFiledTicketIsToldByAPullOrARelease(t *testing.T) {
 					if b, err := os.ReadFile(lost[0].Kept); err != nil || strings.Contains(string(b), "ada's context") {
 						t.Errorf("the filed version is not kept: %v\n%s", err, b)
 					}
-					if !strings.Contains(onRemote(t, remote, id), "ada's context") {
+					if !strings.Contains(remoteOf(t, remote, id), "ada's context") {
 						t.Error("her change is gone")
 					}
 				}
@@ -655,7 +655,7 @@ func TestAFiledTicketIsToldByAPullOrARelease(t *testing.T) {
 					}
 					setGoal(t, wt, id, "after")
 					flushSent(t, wt)
-					if now := onRemote(t, remote, id); !strings.Contains(now, "by hand") || !strings.Contains(now, "after") {
+					if now := remoteOf(t, remote, id); !strings.Contains(now, "by hand") || !strings.Contains(now, "after") {
 						t.Errorf("a later change did not go out:\n%s", now)
 					}
 				}
@@ -673,7 +673,7 @@ func TestAFiledTicketNobodyElseWroteIsSentSilently(t *testing.T) {
 	}
 	flushSent(t, main)
 	flushSent(t, wt)
-	if !strings.Contains(onRemote(t, remote, id), "status: done") || len(main.syncer.LostRaces()) != 0 {
+	if !strings.Contains(remoteOf(t, remote, id), "status: done") || len(main.syncer.LostRaces()) != 0 {
 		t.Errorf("want it there and nothing told: %+v", main.syncer.LostRaces())
 	}
 }
@@ -692,7 +692,7 @@ func TestARemovedTagStaysRemoved(t *testing.T) {
 	tags("right")
 	elsewhereSets(t, remote, id, map[string]string{ticket.FieldContext: "ada's context"})
 	flushSent(t, wt)
-	if now := onRemote(t, remote, id); strings.Contains(now, "wrong") || !strings.Contains(now, "ada's context") {
+	if now := remoteOf(t, remote, id); strings.Contains(now, "wrong") || !strings.Contains(now, "ada's context") {
 		t.Errorf("one of the two changes is gone:\n%s", now)
 	}
 }
@@ -708,7 +708,7 @@ func TestTheOtherWriterIsNamedWhenTheWriteHereIsTheLaterOne(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			_, wt, id, remote := twoTrees(t)
 			elsewhereSets(t, remote, id, map[string]string{ticket.FieldContext: "ada's context"})
-			theirs, err := ticket.ParseDoc([]byte(onRemote(t, remote, id)))
+			theirs, err := ticket.ParseDoc([]byte(remoteOf(t, remote, id)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -747,7 +747,7 @@ func TestARefusalNamesTheOtherWriterThroughAMerge(t *testing.T) {
 		t.Fatal(err)
 	}
 	l := local(t, wt, id)
-	d, err := ticket.ParseDoc([]byte(onRemote(t, remote, id)))
+	d, err := ticket.ParseDoc([]byte(remoteOf(t, remote, id)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -767,8 +767,8 @@ func TestARefusalNamesTheOtherWriterThroughAMerge(t *testing.T) {
 	merge := strings.TrimSpace(run(t, wt.dir, "git", "commit-tree", tree, "-m", "merge", "-p", l.Base, "-p", l.Confirmed))
 	run(t, wt.dir, "git", "push", "--quiet", "--force", "origin", merge+":"+gitref.RefName(id))
 	got, err := wt.syncer.Flush()
-	if err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
-		t.Fatalf("want one refusal, got %+v, %v", got, err)
+	if err != nil || len(got) != 1 || got[0].Outcome != outbox.Held {
+		t.Fatalf("want it held, got %+v, %v", got, err)
 	}
 	if w := got[0].Winner; w == nil || w.UpdatedBy != "ada" || got[0].Kept == "" {
 		t.Errorf("want ada named and the version kept: %+v", got[0])
@@ -785,7 +785,7 @@ func TestTwoSendsAtOnceTellOnce(t *testing.T) {
 		want   outbox.Outcome
 	}{
 		"filed, taken":           {ticket.FieldContext, true, false, outbox.Sent},
-		"refused":                {ticket.FieldGoal, false, false, outbox.Rejected},
+		"refused":                {ticket.FieldGoal, false, false, outbox.Held},
 		"refused, without entry": {ticket.FieldGoal, false, true, outbox.Rejected},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -829,7 +829,13 @@ func TestTwoSendsAtOnceTellOnce(t *testing.T) {
 				if c.filed {
 					break // it has no file here any more
 				}
-				if _, err := wt.syncer.Pull(id, true); err != nil {
+				if !c.orphan {
+					resolve(t, wt, id)
+					if settle(t, wt, id) {
+						t.Fatal("still held")
+					}
+					main.syncer.Told(main.syncer.LostRaces())
+				} else if _, err := wt.syncer.Pull(id, true); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -876,14 +882,14 @@ func TestEveryWriteOfARefusedChainIsRefused(t *testing.T) {
 					t.Fatal(err)
 				}
 				for _, r := range got {
-					if r.Outcome != outbox.Rejected {
+					if r.Outcome != outbox.Rejected && (r.Op != outbox.OpWrite || r.Outcome != outbox.Held) {
 						t.Errorf("%s of %s is %s: %v", r.Op, r.Root, r.Outcome, r.Err)
 					}
 				}
 				if refs := run(t, remote, "git", "for-each-ref", gitref.Prefix); !strings.Contains(refs, id) {
 					t.Fatal("the ticket is off the remote")
 				}
-				if now := onRemote(t, remote, id); !strings.Contains(now, "ada's goal") {
+				if now := remoteOf(t, remote, id); !strings.Contains(now, "ada's goal") {
 					t.Errorf("her write is gone:\n%s", now)
 				}
 				if n := len(main.syncer.LostRaces()); n != 2 {
@@ -897,7 +903,7 @@ func TestEveryWriteOfARefusedChainIsRefused(t *testing.T) {
 // A refusal is one for every send that met the entry, whatever the ref says by
 // then: somebody else's write, or nothing any more.
 func TestEverySendThatMetARefusedEntrySaysSo(t *testing.T) {
-	for name, c := range map[string]struct{ del, gone, taken bool }{
+	for name, c := range map[string]struct{ del, gone, taken bool }{ // a write that somebody wrote over is held
 		"delete, written elsewhere":        {del: true},
 		"write, written elsewhere":         {},
 		"write, taken off the remote":      {gone: true},
@@ -905,6 +911,10 @@ func TestEverySendThatMetARefusedEntrySaysSo(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, wt, id, remote := twoTrees(t)
+			want, lateErr := outbox.Rejected, gitref.ErrRaceLost
+			if !c.del && !c.gone {
+				want, lateErr = outbox.Held, outbox.ErrSuperseded
+			}
 			online := goOffline(t, wt, remote)
 			if c.del {
 				if _, err := wt.store.Delete(id); err != nil {
@@ -932,7 +942,7 @@ func TestEverySendThatMetARefusedEntrySaysSo(t *testing.T) {
 						t.Error(err)
 					}
 					for _, r := range got {
-						if r.Outcome != outbox.Rejected {
+						if r.Outcome != want {
 							t.Errorf("one send says %s: %v", r.Outcome, r.Err)
 						}
 					}
@@ -954,7 +964,7 @@ func TestEverySendThatMetARefusedEntrySaysSo(t *testing.T) {
 			} else {
 				_, err = refsync.SendForTest(late, id, []byte(e.Content), e.Lease)
 			}
-			if !errors.Is(err, gitref.ErrRaceLost) {
+			if !errors.Is(err, lateErr) {
 				t.Errorf("a late send says %v", err)
 			}
 		})
@@ -986,7 +996,7 @@ func TestADeleteReplacedByAWriteOfOnesOwnIsNotLost(t *testing.T) {
 	if err := refsync.DeleteForTest(refsync.New(wt.store, "origin", "bob"), id, e.Lease); !errors.Is(err, outbox.ErrSuperseded) {
 		t.Errorf("the send that had listed the delete says %v", err)
 	}
-	if !strings.Contains(onRemote(t, remote, id), "again") {
+	if !strings.Contains(remoteOf(t, remote, id), "again") {
 		t.Error("the write is gone")
 	}
 }
@@ -997,7 +1007,7 @@ func TestAQueuedWriteIsFoundWithoutItsCommandEnding(t *testing.T) {
 	for name, queue := range map[string]func(b *outbox.Box) error{
 		"ticket": func(b *outbox.Box) error { return b.Queue("01A", outbox.OpWrite, []byte("x"), "", "bob") },
 		"delete": func(b *outbox.Box) error { return b.Queue("01A", outbox.OpDelete, nil, "abc", "bob") },
-		"filed":  func(b *outbox.Box) error { return b.QueueFiled("01A", []byte("x"), "", "bob") },
+		"filed":  func(b *outbox.Box) error { return b.QueueBased("01A", []byte("x"), nil, "", "", "bob", true) },
 		"milestone": func(b *outbox.Box) error {
 			return b.QueueMilestone("m", "m.md", outbox.OpWrite, []byte("x"), "", "bob")
 		},

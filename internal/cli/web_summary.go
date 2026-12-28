@@ -30,7 +30,7 @@ func (w *webSource) Summary() (web.Summary, error) {
 	for _, why := range remarks {
 		missing("the lanes of a board have a problem", errors.New(why))
 	}
-	if j, err := journal.In(w.s, w.refs.RepoState()); err != nil {
+	if j, err := journal.In(w.s, w.y.RepoState()); err != nil {
 		missing("the journal could not be read", err)
 	} else {
 		if out.Written, err = j.Summary(); err != nil {

@@ -419,7 +419,7 @@ func TestTheWebPageAsksWhatIsOpen(t *testing.T) {
 	typed(t, grace, "", "whoami", "--set", "Grace")
 	onComputer(t, home)
 	typed(t, ada, "", "fetch")
-	hd, err := openWebProject(ada, "", nil)
+	hd, err := openWebRepo(ada)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -459,6 +459,10 @@ func TestTheWebPageAsksWhatIsOpen(t *testing.T) {
 		t.Fatal(w.Body)
 	}
 	wantCurrent(t, ada, "Ada L")
+	// The board that is open says so too, without a write in between.
+	if b, err := hd.Board.Board("", ""); err != nil || b.Me != "Ada L" {
+		t.Fatalf("%+v, %v", b, err)
+	}
 }
 
 // Every fetch passes the journal, also one made only for the people list: a

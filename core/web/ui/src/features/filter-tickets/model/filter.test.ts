@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addChip, countSet, emptyFilter, epicPasses, fromQuery, matches, narrows, openOnly, removeChip, toggleChip, toQuery, wantsFiled, whereOf } from './filter.ts';
+import { addChip, emptyFilter, conditions, epicPasses, fromQuery, matches, narrows, removeChip, toggleChip, toQuery, wantsFiled, whereOf } from './filter.ts';
 
 const ticket = (lane: string, tags: string[], assignee?: string) => ({
   id: lane + tags.join(),
@@ -122,11 +122,18 @@ test('the key filter matches the keys of the epics a ticket counts towards', () 
   assert.ok(epicPasses([], emptyFilter()));
 });
 
-test('among open tickets a place in the address filters nothing and is not counted', () => {
-  const f = fromQuery('?where=logbook&not-where=board&tag=web&not-tag=cli&from=2026-01-01&to=2026-12-31&q=x');
-  assert.equal(countSet(f), 5);
-  assert.equal(countSet(openOnly(f)), 3);
-  assert.ok(!narrows(openOnly(fromQuery('?where=logbook'))));
-  assert.ok(matches(ticket('review', []), openOnly(fromQuery('?where=logbook'))));
-  assert.equal(toQuery(f).includes('where=logbook'), true, 'the other tab still has it');
+test('conditions lists what narrows the page, and each can be taken away alone', () => {
+  assert.deepEqual(conditions(emptyFilter()), []);
+  const f = fromQuery('?q=pay&lane=todo&not-tag=web&person=me&where=logbook&key=AB-1&date=updated&from=2027-01-01');
+  const all = conditions(f);
+  assert.deepEqual(all.map((c) => c.text), [
+    'search: pay', 'lane: todo', 'not tag: web', 'person: me', 'where: logbook', 'key: AB-1', 'last changed: from 2027-01-01',
+  ]);
+  for (const c of all) {
+    assert.deepEqual(conditions(c.without).map((x) => x.text), all.map((x) => x.text).filter((t) => t !== c.text), c.text);
+  }
+  assert.equal(conditions(fromQuery('?to=2027-02-01'))[0].text, 'created: to 2027-02-01');
+  for (const q of ['', '?q=a', '?from=2027-01-01', '?all=1', '?not-lane=x']) {
+    assert.equal(conditions(fromQuery(q)).length > 0, narrows(fromQuery(q)), q);
+  }
 });

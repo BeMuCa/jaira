@@ -19,7 +19,7 @@ import (
 // behind the remote by a write of this very tree — two jaira commands at once,
 // a command killed between its push and its bookkeeping, a fetch that put an
 // older tip back. Told as somebody else's write, that taught everyone to ignore
-// the line. Milestones and epics pass through: Flush merges those.
+// the line. Milestones and epics pass through: Flush merges those itself.
 type sender struct {
 	*gitref.Repo
 	y *Syncer
@@ -43,9 +43,11 @@ func (s sender) push(id string, op outbox.Op, content []byte, lease string) (str
 
 // send pushes one ticket entry and judges a refusal. Its answer decides what
 // happens to the entry (outbox.Flush): nil when the ref says what the entry
-// says; ErrRaceLost when somebody else beat it, and then it is on file;
-// ErrSuperseded when it is no longer the queued one; any other error leaves it
-// queued.
+// says; ErrRaceLost when somebody else beat it: a write stays queued and Flush
+// merges it into theirs (mergeRefusedTicket), a delete is on file and dropped;
+// lostError, which is an ErrRaceLost too, says that it is on file, as for a
+// write that cannot be merged and is kept instead; ErrSuperseded when it is no longer the queued one;
+// any other error leaves it queued.
 func (s sender) send(id string, op outbox.Op, content []byte, lease string) (string, error) {
 	sha, done, err := s.sendLocal(id, op, content)
 	if done {
@@ -80,7 +82,7 @@ func (s sender) send(id string, op outbox.Op, content []byte, lease string) (str
 	}
 	ours := !contested && s.y.Box.Held(id, now)
 	if op == outbox.OpWrite {
-		ours = s.y.Box.HeldBefore(id, now, content)
+		ours = s.builtOn(e, now)
 	}
 	if tip != "" && ours {
 		// The ref holds an earlier state of this tree's own file. Lost again,
@@ -91,7 +93,36 @@ func (s sender) send(id string, op outbox.Op, content []byte, lease string) (str
 		}
 		return sha, err
 	}
-	return "", s.lost(id, op, content, lease)
+	return "", s.beaten(id, op, content, lease)
+}
+
+// beaten is the answer for a write or a delete somebody else beat. A write is
+// merged by Flush, except where there is no file to merge into, its tree being
+// gone, and where the ref holds what this tree wrote after it (the write waited
+// in a second outbox): merging would bring old values back. That one, and a
+// delete, is told and dropped (lost).
+func (s sender) beaten(id string, op outbox.Op, content []byte, ours string) error {
+	if op == outbox.OpWrite && s.y.Store != nil {
+		now, _, err := s.Repo.Read(id)
+		if err != nil && !errors.Is(err, gitref.ErrNoRef) {
+			return err
+		}
+		if !s.y.Box.HeldBefore(id, content, now) {
+			return fmt.Errorf("%w: somebody else wrote it", gitref.ErrRaceLost)
+		}
+	}
+	return s.lost(id, op, content, ours)
+}
+
+// builtOn reports whether the entry was made on top of the state now, so that
+// it may go over it: now is the file it was first written from or a write it
+// superseded. An entry whose base is unknown never is; one an older build
+// queued names none, and there the states the file has been in decide.
+func (s sender) builtOn(e outbox.Entry, now []byte) bool {
+	if e.Base == "" && len(e.Over) == 0 {
+		return e.Lease != gitref.NoBase && s.y.Box.HeldBefore(e.ID, now, []byte(e.Content))
+	}
+	return e.Continues(now) || sameText([]byte(e.Base), now)
 }
 
 // superseded reports whether the entry being sent is no longer the one that is

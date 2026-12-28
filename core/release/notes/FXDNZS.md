@@ -1,0 +1,1 @@
+- When the web Settings page says the default board changed elsewhere, check the boxes and press Save default board again; a save no longer undoes a change made in another tab, the terminal or the file.

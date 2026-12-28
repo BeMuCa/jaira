@@ -51,20 +51,21 @@ func Adopt(from, to string, mergeEpic func(older, newer Entry) []byte) error {
 	return nil
 }
 
-// boxDirs are the folders of a box Adopt empties.
+// boxDirs are the folders of a box Adopt empties, beside pastDir, whose files
+// have no extension.
 var boxDirs = []string{string(KindTicket), milestoneDir, string(KindMilestone), string(KindEpic), string(KindRoad), trackDir}
 
-// files lists every write and track of the box.
+// files lists every write, track and list of past states of the box.
 func (b *Box) files() ([]string, error) {
 	var out []string
-	for _, d := range append([]string{""}, boxDirs...) {
+	for _, d := range append([]string{"", pastDir}, boxDirs...) {
 		dir := filepath.Join(b.Dir, d)
 		entries, err := os.ReadDir(dir)
 		if err != nil && !os.IsNotExist(err) {
 			return nil, err
 		}
 		for _, e := range entries {
-			if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
+			if !e.IsDir() && (d == pastDir || strings.HasSuffix(e.Name(), ".json")) {
 				out = append(out, filepath.Join(dir, e.Name()))
 			}
 		}
@@ -151,8 +152,34 @@ func (b *Box) adopt(old *Box, mergeEpic func(older, newer Entry) []byte) error {
 			}
 		}
 	}
-	for _, d := range boxDirs {
+	if err := b.adoptPast(old); err != nil {
+		return err
+	}
+	for _, d := range append([]string{pastDir}, boxDirs...) {
 		_ = os.Remove(filepath.Join(old.Dir, d)) // only when empty
+	}
+	return nil
+}
+
+// adoptPast unites the states the tree has moved on from (Remember): each is as
+// old whichever box was told. The caller holds both locks.
+func (b *Box) adoptPast(old *Box) error {
+	files, err := os.ReadDir(filepath.Join(old.Dir, pastDir))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	for _, f := range files {
+		was, now := old.past(f.Name()), b.past(f.Name())
+		was = slices.DeleteFunc(was, func(d string) bool { return slices.Contains(now, d) })
+		if err := b.writePast(f.Name(), append(was, now...)); err != nil {
+			return err
+		}
+		if err := os.Remove(filepath.Join(old.Dir, pastDir, f.Name())); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -193,7 +220,10 @@ func (b *Box) adoptEntry(e Entry, mergeEpic func(older, newer Entry) []byte) err
 	if newer.QueuedAt.Before(older.QueuedAt) {
 		first = newer
 	}
-	newer.Lease, newer.QueuedAt = first.Lease, first.QueuedAt
+	newer.Lease, newer.Base, newer.QueuedAt = first.Lease, first.Base, first.QueuedAt
+	// The older text is not put into Over: whether the newer write was built on
+	// it is not known, and taken for its base it would undo what only it holds.
+	newer.Merged = newer.Merged || older.Merged
 	if newer.Migration == nil && newer.Lease == "" {
 		newer.Migration = older.Migration
 	}

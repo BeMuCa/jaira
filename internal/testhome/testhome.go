@@ -40,7 +40,7 @@ func Run(m *testing.M) int {
 	for _, k := range []string{"HOME", "USERPROFILE", "JAIRA_HOME"} {
 		os.Setenv(k, home)
 	}
-	for _, k := range []string{"JAIRA_DEFAULT_BOARD", "JAIRA_LANES_DIR"} {
+	for _, k := range []string{"JAIRA_DEFAULT_BOARD", "JAIRA_LANES_DIR", "XDG_CONFIG_HOME"} {
 		os.Unsetenv(k)
 	}
 	isolateGit()

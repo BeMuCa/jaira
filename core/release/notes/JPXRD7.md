@@ -1,0 +1,1 @@
+- Find the licence texts of every library inside jaira in `THIRD_PARTY_NOTICES`, which each release archive now carries beside `LICENSE`; keep it with the binary when you pass jaira on.

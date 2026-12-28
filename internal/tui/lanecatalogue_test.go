@@ -113,7 +113,7 @@ func TestNewLaneUneditedSkeletonStaysOutOfCatalogue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if msg, _ := catalogueNewLane(path); msg != "" {
+	if msg, _ := lane.CatalogueNewLane(path); msg != "" {
 		t.Errorf("message = %q, want none", msg)
 	}
 	if matches, _ := filepath.Glob(filepath.Join(catalogue, "*.md")); len(matches) != 0 {
@@ -131,7 +131,7 @@ func TestNewLaneNeverOverwritesCatalogue(t *testing.T) {
 	path := filepath.Join(lane.ProjectLanesDir(s.Root), "new-lane.md")
 	writeLaneFile(t, lane.ProjectLanesDir(s.Root), "new-lane.md", deployLane)
 
-	msg, isErr := catalogueNewLane(path)
+	msg, isErr := lane.CatalogueNewLane(path)
 	if !isErr || !strings.Contains(msg, "this board only") {
 		t.Errorf("message = %q (err %v), want an error saying it stayed on this board", msg, isErr)
 	}
@@ -195,7 +195,7 @@ func TestNewLaneWithBuiltinIDStaysOutOfCatalogue(t *testing.T) {
 	dir := t.TempDir()
 	writeLaneFile(t, dir, "new-lane.md", strings.Replace(deployLane, "id: deploy-check", "id: review", 1))
 	path := filepath.Join(dir, "new-lane.md")
-	msg, isErr := catalogueNewLane(path)
+	msg, isErr := lane.CatalogueNewLane(path)
 	if !isErr || !strings.Contains(msg, "built-in") {
 		t.Errorf("message = %q (err %v), want a refusal naming the built-in", msg, isErr)
 	}
@@ -212,14 +212,14 @@ func TestEditOfCataloguedLaneWritesThrough(t *testing.T) {
 	s := initBoard(t)
 	boardDir := lane.ProjectLanesDir(s.Root)
 	writeLaneFile(t, boardDir, "new-lane.md", deployLane)
-	if _, isErr := catalogueNewLane(filepath.Join(boardDir, "new-lane.md")); isErr {
-		t.Fatal("setup: catalogueNewLane failed")
+	if _, isErr := lane.CatalogueNewLane(filepath.Join(boardDir, "new-lane.md")); isErr {
+		t.Fatal("setup: CatalogueNewLane failed")
 	}
 
 	edited := filepath.Join(boardDir, "new-lane.md")
-	syncTo, syncFrom := catalogueTwin(edited, "deploy-check")
+	syncTo, syncFrom := lane.CatalogueTwin(edited, "deploy-check")
 	if syncTo != filepath.Join(catalogue, "deploy-check.md") {
-		t.Fatalf("catalogueTwin = %q, want the catalogue copy", syncTo)
+		t.Fatalf("CatalogueTwin = %q, want the catalogue copy", syncTo)
 	}
 	changed := strings.Replace(deployLane, "Check the deploy.", "Check the deploy twice.", 1)
 	writeLaneFile(t, boardDir, "new-lane.md", changed)
@@ -249,8 +249,8 @@ func TestEditDoesNotWriteThroughAnAlreadyDifferentCatalogue(t *testing.T) {
 	writeLaneFile(t, boardDir, "deploy-check.md", deployLane)
 	other := strings.Replace(deployLane, "Check the deploy.", "Another board's version.", 1)
 	writeLaneFile(t, catalogue, "deploy-check.md", other)
-	if to, _ := catalogueTwin(filepath.Join(boardDir, "deploy-check.md"), "deploy-check"); to != "" {
-		t.Errorf("catalogueTwin = %q, want none for copies that already differ", to)
+	if to, _ := lane.CatalogueTwin(filepath.Join(boardDir, "deploy-check.md"), "deploy-check"); to != "" {
+		t.Errorf("CatalogueTwin = %q, want none for copies that already differ", to)
 	}
 }
 
@@ -263,7 +263,7 @@ func TestWriteThroughLeavesACatalogueChangedMeanwhile(t *testing.T) {
 	meanwhile := strings.Replace(deployLane, "deploy.", "deploy, from elsewhere.", 1)
 	writeLaneFile(t, catalogue, "deploy-check.md", meanwhile)
 
-	msg, isErr := writeThrough(filepath.Join(board, "deploy-check.md"), filepath.Join(catalogue, "deploy-check.md"), []byte(deployLane))
+	msg, isErr := lane.WriteThrough(filepath.Join(board, "deploy-check.md"), filepath.Join(catalogue, "deploy-check.md"), []byte(deployLane))
 	if !isErr || !strings.Contains(msg, "meanwhile") {
 		t.Errorf("message = %q (err %v), want it to say the catalogue changed meanwhile", msg, isErr)
 	}
@@ -281,7 +281,7 @@ func TestWriteThroughKeepsCatalogueWhenIDChanged(t *testing.T) {
 	writeLaneFile(t, catalogue, "deploy-check.md", deployLane)
 	writeLaneFile(t, board, "deploy-check.md", strings.Replace(deployLane, "id: deploy-check", "id: deploy-gate", 1))
 
-	msg, isErr := writeThrough(filepath.Join(board, "deploy-check.md"), filepath.Join(catalogue, "deploy-check.md"), []byte(deployLane))
+	msg, isErr := lane.WriteThrough(filepath.Join(board, "deploy-check.md"), filepath.Join(catalogue, "deploy-check.md"), []byte(deployLane))
 	if !isErr || !strings.Contains(msg, "deploy-gate") {
 		t.Errorf("message = %q (err %v), want it to name the new id", msg, isErr)
 	}
@@ -301,8 +301,8 @@ func TestEditOfBuiltinIDDoesNotWriteThrough(t *testing.T) {
 	review := strings.Replace(deployLane, "id: deploy-check", "id: review", 1)
 	writeLaneFile(t, boardDir, "review.md", review)
 	writeLaneFile(t, catalogue, "review.md", review)
-	if to, _ := catalogueTwin(filepath.Join(boardDir, "review.md"), "review"); to != "" {
-		t.Errorf("catalogueTwin = %q, want none for a built-in id", to)
+	if to, _ := lane.CatalogueTwin(filepath.Join(boardDir, "review.md"), "review"); to != "" {
+		t.Errorf("CatalogueTwin = %q, want none for a built-in id", to)
 	}
 }
 
@@ -320,7 +320,7 @@ func TestNewLaneEditedSkeletonWithPlaceholderIDStaysOutOfCatalogue(t *testing.T)
 	if err := os.WriteFile(path, []byte(lane.Template+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	msg, isErr := catalogueNewLane(path)
+	msg, isErr := lane.CatalogueNewLane(path)
 	if !isErr || !strings.Contains(msg, "placeholder") {
 		t.Errorf("message = %q (err %v), want an error naming the placeholder id", msg, isErr)
 	}

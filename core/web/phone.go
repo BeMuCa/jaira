@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/phone"
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // signedPaths take a POST through the proxy: each answers only to a signature
@@ -158,35 +160,87 @@ func (s *Server) handleAnswers(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"answers": out})
 }
 
-// handleChange is what the form of a new ticket, the choice of an assignee and the
-// pages Messages and Waiting send from outside this computer: the same writes,
-// signed by a phone.
+// assignment gives a ticket to somebody, or with "" to nobody. Was is who the
+// page showed.
+type assignment struct {
+	Ticket   string  `json:"ticket"`
+	Assignee *string `json:"assignee"`
+	Was      *string `json:"was"`
+}
+
+var errBody = phone.Refuse("textChanged", "this jaira web does not know what the page sent; reload the page")
+
+// newTicket is a ticket a phone creates, and the epic it goes into, "" for
+// none: the computer's page sends that in a second request, which is not signed.
+type newTicket struct {
+	TicketInput
+	Epic string `json:"epic"`
+}
+
+// handleChange is what a phone writes itself, with no cockpit: the assignee of
+// a ticket, a new ticket, and what the pages Messages and Waiting send. Nothing
+// else.
 func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
 	var signed phone.Signed
 	if !readBody(w, r, &signed) {
 		return
 	}
+	var notQueued string
+	ticketWrite := true // a message sends itself, and what is read stays here
 	made, err := s.Phones.Carry(signed, func(c phone.Change) (func() (any, error), error) {
 		switch c.Kind {
-		case "create":
-			var in NewTicket
-			if err := strictly(c.Body, &in); err != nil {
-				return nil, err
-			}
-			return func() (any, error) { return s.create(in) }, in.tidy()
 		case "assign":
 			var in assignment
-			if err := strictly(c.Body, &in); err != nil {
+			if strictly(c.Body, &in) != nil || in.Ticket == "" || in.Assignee == nil || in.Was == nil {
+				break
+			}
+			return func() (any, error) {
+				rec, err := takeRecorded(s.Source.SetAssignee(in.Ticket, *in.Assignee, *in.Was))
+				notQueued = rec.NotQueued
+				ans := map[string]any{}
+				rec.into(ans)
+				return ans, err
+			}, nil
+		case "create":
+			// A lane or a follows would get past what the computer's route asks of
+			// a new ticket.
+			var in newTicket
+			if strictly(c.Body, &in) != nil || in.Lane != "" || in.Follows != "" {
+				break
+			}
+			// Before the number is used up.
+			if err := complete(&in.TicketInput); err != nil {
 				return nil, err
 			}
-			return func() (any, error) { return s.assign(in) }, in.check()
+			return func() (any, error) {
+				id, _, err := s.Source.CreateTicket(in.TicketInput)
+				rec, err := takeRecorded(err)
+				if err != nil {
+					return nil, err
+				}
+				notQueued = rec.NotQueued
+				ans := map[string]any{"id": id, "handle": ticket.Handle(id)}
+				rec.into(ans)
+				// The ticket exists: an error from here would free the number, and
+				// the next press would make it a second time.
+				if in.Epic != "" {
+					if err := s.Source.Assign(in.Epic, "", id, false); err != nil {
+						ans["epic_error"] = err.Error()
+					}
+				}
+				return ans, nil
+			}, nil
 		case "message":
+			ticketWrite = false
 			return carried(c.Body, s.sendMessage)
 		case "read":
+			ticketWrite = false
 			return carried(c.Body, s.markRead)
 		case "done":
+			ticketWrite = false
 			return carried(c.Body, s.markDone)
 		case "close":
+			ticketWrite = false
 			return carried(c.Body, s.closeQuestions)
 		}
 		return nil, errBody
@@ -200,10 +254,22 @@ func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
 			key = "made"
 		}
 		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "kind": phone.KindOf(err), key: before.Made})
+	case errors.Is(err, phone.ErrRefused):
+		answerPhone(w, err)
 	case err != nil:
-		writeFailure(w, err)
+		writeError(w, statusOf(err), err)
 	default:
-		writeJSON(w, http.StatusOK, made)
+		ans := map[string]any{}
+		if err := json.Unmarshal(made, &ans); err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		if ticketWrite {
+			if msg := pushError(notQueued, s.pushNow()); msg != "" {
+				ans["push_error"] = msg
+			}
+		}
+		writeJSON(w, http.StatusOK, ans)
 	}
 }
 
@@ -215,8 +281,6 @@ func carried[T interface{ check() error }](body []byte, do func(T) (any, error))
 	}
 	return func() (any, error) { return do(in) }, in.check()
 }
-
-var errBody = phone.Refuse("textChanged", "this jaira web does not know what the page sent; reload the page")
 
 // strictly reads a signed body: a field this version would drop was signed too,
 // so it is refused.
@@ -231,7 +295,12 @@ func strictly(raw []byte, v any) error {
 
 func readBody(w http.ResponseWriter, r *http.Request, v any) bool {
 	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("the request cannot be read; reload the page"))
+		msg := errors.New("the request cannot be read; reload the page")
+		// A reload does not make a long text shorter: name the limit.
+		if big := new(*http.MaxBytesError); errors.As(err, big) {
+			msg = fmt.Errorf("the request is over %d bytes", (*big).Limit)
+		}
+		writeError(w, http.StatusBadRequest, msg)
 		return false
 	}
 	return true

@@ -1,14 +1,14 @@
 # Deciding on a phone or another computer
 
 The page `/waiting` of `jaira web` shows what waits for you, one project at a
-time; the switcher at the top names every project jaira knows and how much waits
-in each, and the bar at the bottom leads to Waiting, Messages, Overview and Board (on a
-computer both stand in one bar on the left). A registered device, a phone or a
-computer, can also press Execute there: ok, fix or ticket on each review note, a
-text, and the cockpit on your computer carries it out as if you had pressed it
-there. It can also translate a ticket, explain a note, answer the open questions
-of your chats, start Explain or Discuss on a ticket, show the cockpit's
-Overview, write a new ticket, and read and write messages.
+time; the choice at the top names every project jaira knows and how much waits
+in each, below it stand **Waiting**, **Overview** and **Messages**, and **Board**
+leads to the board. A registered device, a phone or a computer, can also press Execute there:
+ok, fix or ticket on each review note, a text, and the cockpit on your computer
+carries it out as if you had pressed it there. It can also translate a ticket,
+explain a note, answer the open questions of your chats, start Explain or Discuss
+on a ticket, and show the cockpit's Overview; on the board it creates a ticket,
+changes an assignee, and reads and writes messages.
 
 ## Set it up
 
@@ -46,8 +46,8 @@ check a PIN or a fingerprint (U2F only) cannot decide.
 `jaira web phone` is the older name of `jaira web device` and does the same;
 what was registered with it stays registered.
 
-That is once for this computer: the device decides in every project of the
-switcher, also in one that joins it later. A device registered for a single
+That is once for this computer: the device decides in every project of that
+choice, also in one that joins it later. A device registered for a single
 project by an older jaira goes on without a new registration, and from the update
 on decides in all of them too. If you do not want that, remove it:
 `jaira web device rm <name>`.
@@ -59,6 +59,28 @@ Two boards in one git repository show the same tickets, epics and counts, as
 
 ## Use it
 
+- Through the proxy every repository jaira knows is reachable to read, the board
+  page and its settings included; writing stays refused, but for what a
+  registered device signs.
+- **Change an assignee:** open the ticket under **Board**, tap **Unlock to
+  change it**, type the name and press **Save**. `jaira web` writes it
+  itself, no cockpit needed, also on a ticket that is only on its ref. It is the
+  one field of an existing ticket a device changes. If the ticket got somebody else
+  since you opened it, nothing is written and the box shows who has it now. A
+  board that is a linked git worktree takes the change under its main checkout.
+- **Create a ticket:** open the board under **Board**, tap **Create ticket** at
+  the top, then **Unlock to create**, fill in the form and press
+  **Create ticket**. It is the same form as on the computer, under the same rules,
+  and `jaira web` writes it itself, no cockpit needed; the creator is you, the
+  person `jaira web` runs as. Epic and milestone are created on the computer only.
+  - What you typed stays in the browser, per repository, until the ticket is
+    created or you empty every field. **Lock** does not remove it: whoever uses
+    the same browser later can read it.
+  - No answer? Press **Create ticket** again, also after a reload: it is made
+    once, and the ticket opens. If you changed the text meanwhile, the page says
+    that the ticket is there already, opens it and keeps your text.
+  - If the page says that nobody knows how it ended, look at the board before you
+    press again.
 - One unlock opens every project, for 12 hours or until you press **Lock** in
   any of them; both end it in all.
 - The project stands in the address: a bookmark or a shared link opens the same
@@ -128,27 +150,11 @@ Two boards in one git repository show the same tickets, epics and counts, as
   twice. Lost a device? Remove it: what it signed and nobody carried out is
   refused, in every project.
 
-## Write a ticket
-
-**Board**, tab **New ticket**, is the form of the computer: title, goal, context,
-definition of done, assignee, tags. It works the same on a laptop that opens the
-page over Tailscale and was registered.
-
-- Press **Unlock to create** if the page is locked, then **Create
-  ticket**. The page says which ticket it made. `jaira web` writes it itself: no
-  cockpit has to be open. Its creator is the person `jaira web` runs as.
-- What you type stays in this browser, per project, through an error, a Lock and
-  a reload, until the ticket is there or you empty the form.
-- If the answer got lost on the way, press again: within a day the same form makes
-  no second ticket. If you changed the text meanwhile, the page names the ticket
-  the first press made, and only another press makes a second one.
-- Open a ticket on the board to change its **Assignee**. If somebody else changed
-  it since you opened it, nothing is written, and the page says so.
-
 ## Messages
 
-**Messages** in the bar at the bottom carries the number of what you have not read,
-on a locked page too. Once unlocked it has two tabs. No cockpit has to be open.
+**Messages** at the top of `/waiting`, and in the menu of the board, carries the
+number of what you have not read, on a locked page too. Press **Unlock to read**
+there; then it has two tabs. No cockpit has to be open.
 
 - **Notifications**: the same entries in the same order as `i` in `jaira board`,
   the open questions of your chats first. Tap one to open its ticket or its
@@ -163,13 +169,13 @@ on a locked page too. Once unlocked it has two tabs. No cockpit has to be open.
 - What you type stays in this browser with the person it is for, through an error, a
   Lock and a reload, until it is sent. If the answer got lost on the way, press again:
   the same text is not sent twice.
-- `@` and a ticket or a milestone in a message opens it.
+- `@` and a ticket, a milestone or a person in a message opens it.
 
 ## The Overview
 
-**Overview** in the bar at the bottom shows, once the page is unlocked, first a
-Summary and then what the cockpit's Overview window shows. It only reads: nothing
-on the board and no worker changes.
+**Overview** at the top shows, once the page is unlocked, first a Summary and then
+what the cockpit's Overview window shows. It only reads: nothing on the board and
+no worker changes.
 
 - **Summary** says where the project stands when you come back after hours, in four
   parts. It needs no Claude Code session on the computer, only `jaira web`.
@@ -186,7 +192,10 @@ on the board and no worker changes.
   - *Next*: what the teamlead wrote comes next.
   - It is read anew every minute from the journal (`jaira journal`), the board and
     `~/.jaira/questions`. What could not be read is named at the end.
-- **Workers**: every agent on the board with its ticket, lane, state and how long
+- **Workers** starts with every worker of yours, in all projects and on all your
+  computers, those that wait for you first, as `jaira worker overview` lists them;
+  that part needs no cockpit. Below it stands this project as its cockpit sees it:
+  every agent on the board with its ticket, lane, state and how long
   this cockpit has seen it. For the agent that carries the ticket also its
   context, its prompt cache and who gets the next round, as `/cockpit workers`
   says it. Whoever waits for an approval or an answer stands first, marked.
@@ -220,13 +229,16 @@ on the board and no worker changes.
   answers go only to a page that is unlocked: while it is locked nobody makes your
   cockpit ask a model, reads the questions of your chats or answers one, or sees
   the Overview, its Summary and its last state included.
-- A new ticket and an assignee are signed with their whole content, for one project,
-  and count once. Unsigned, changed on the way, sent a second time or more than two
-  minutes after it was signed, nothing is written.
 - Messages are read only by an unlocked device: each reading is signed. A message, a
   read mark and a done mark are signed with their whole content and count once.
 - An answer is signed together with the question as you saw it, and counts once. So
   is closing questions: one that reads differently by now stays open.
+- A change of an assignee is signed with the ticket, the new name and the name you
+  saw, a new ticket with every field of the form, the board and the epic. Both
+  are for one project and written once, also when a lost answer makes you press
+  again; `jaira web` remembers that for 30 days. A new ticket takes no lane and
+  follows no other. But for the messages and the closing above, `jaira web` takes
+  no other kind of change from a phone.
 
 ## What does not
 
@@ -256,5 +268,5 @@ on the board and no worker changes.
   What stands before that is the one-time code: `jaira web device add` wants a
   terminal, which keeps an agent from calling it by accident, not one that fakes a
   terminal. `jaira web device ls` shows every device; remove what you do not know.
-- **Reading.** Whoever reaches the proxy can read the boards of every project in the
-  switcher, without a passkey.
+- **Reading.** Whoever reaches the proxy can read the boards of every repository jaira
+  knows on this computer, board and settings pages included, without a passkey.

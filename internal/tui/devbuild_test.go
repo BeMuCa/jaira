@@ -22,14 +22,17 @@ func TestVersionLineNamesADevBuildWithoutAnUpgradeClaim(t *testing.T) {
 	setReleaseCurrent(t, "dev")
 	t.Setenv("JAIRA_HOME", t.TempDir())
 	t.Setenv("JAIRA_NO_UPDATE_CHECK", "")
-	// A cache dated far ahead, so staleness cannot make this test reach the
-	// network, and so a cache that does hold a published release cannot leak
-	// into a dev build's line.
-	if err := selfupdate.Write(selfupdate.Check{CheckedAt: time.Now().UTC().AddDate(100, 0, 0), Latest: "0.1.0"}); err != nil {
+	// A stale cache that holds a published release: a dev build must neither ask
+	// for a new one, which would restamp the file first, nor show this one.
+	stale := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	if err := selfupdate.Write(selfupdate.Check{CheckedAt: stale, Latest: "0.1.0"}); err != nil {
 		t.Fatal(err)
 	}
 
 	line, pill := versionLine()
+	if c, _ := selfupdate.Read(); !c.CheckedAt.Equal(stale) {
+		t.Errorf("checked_at = %v: a dev build asked for a release", c.CheckedAt)
+	}
 	if pill != "" {
 		t.Errorf("pill = %q on a dev build, want none", pill)
 	}
@@ -87,7 +90,7 @@ func TestBoardHeadNamesADevBuild(t *testing.T) {
 	if !strings.Contains(first, "jaira dev") {
 		t.Errorf("board first line = %q, want it to name the dev build", first)
 	}
-	sb := m.statusBar()
+	sb := m.statusBar(m.height)
 	if strings.Contains(sb, "jaira dev") {
 		t.Errorf("status bar = %q, the version moved to the top left and must not be here", sb)
 	}

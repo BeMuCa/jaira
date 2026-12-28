@@ -13,17 +13,38 @@ const md = new Marked({
   renderer: { html: ({ text }) => escapeHTML(text) },
 });
 
-// A link in a note opens beside the page instead of replacing it.
-DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-  if (node.tagName === 'A' && node.hasAttribute('href')) {
-    node.setAttribute('target', '_blank');
-    node.setAttribute('rel', 'noopener noreferrer');
+// The page fetches nothing from outside: a picture from an address becomes a
+// link the reader may follow. Done on the parsed page, so address and alt text
+// are exactly what marked's own renderer made of them. A data: picture is in
+// the note itself and stays.
+function unfetch(body: HTMLElement) {
+  for (const img of body.querySelectorAll('img')) {
+    const src = img.getAttribute('src') ?? '';
+    if (/^data:image\//i.test(src)) continue;
+    // A link cannot hold a link, and the link must pass what any link passes.
+    let link = img.closest('a');
+    if (src && !link && DOMPurify.isValidAttribute('a', 'href', src)) {
+      link = body.ownerDocument.createElement('a');
+      link.href = src;
+      link.textContent = img.alt || src;
+      img.replaceWith(link);
+    } else img.replaceWith(img.alt || (link ? src : ''));
+    // The picture's title stays on hover, unless the link brought its own.
+    if (link && img.title) link.title ||= img.title;
   }
-});
+}
 
 // renderMarkdown turns a note into HTML that is safe to insert. Escaping the
 // raw HTML above is the first wall; DOMPurify is the second and also strips
 // javascript: links and event attributes that markdown itself can produce.
 export function renderMarkdown(text: string): string {
-  return DOMPurify.sanitize(md.parse(text, { async: false }) as string);
+  // RETURN_DOM: a body in an inert document, where no picture is loaded.
+  const body = DOMPurify.sanitize(md.parse(text, { async: false }) as string, { RETURN_DOM: true }) as HTMLElement;
+  unfetch(body);
+  // A link in a note opens beside the page instead of replacing it.
+  for (const a of body.querySelectorAll('a[href]')) {
+    a.setAttribute('target', '_blank');
+    a.setAttribute('rel', 'noopener noreferrer');
+  }
+  return body.innerHTML;
 }

@@ -66,10 +66,11 @@ nothing to merge. Refs are outside refs/heads, so the default refspec does not
 carry them and a teammate who does not use jaira sees none of this.
 
 It sends before it fetches: a write that found no network, made in any worktree
-of this repository, goes out here. And where the remote refused a write because
-somebody else had written the ticket first, it takes their version into the
-ticket file in this worktree, so that the command repeated afterwards adds to
-their change instead of undoing it.
+of this repository, goes out here, and what was merged or held is said on
+stderr. Where a write could not be merged, because a removed worktree or an
+older jaira made it, it takes the version that won into the ticket file in this
+worktree, so that the command repeated afterwards adds to that change instead
+of undoing it.
 
 Two milestones that share a name are warned about on stderr, with the rename
 that ends it (--json: milestones_twins); nothing is refused for it.

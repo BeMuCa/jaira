@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -168,17 +169,17 @@ func TestOfTwoClaimsAtOnceOneIsRefused(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, _, errs[i] = claimTicket(s, id, fmt.Sprintf("session-%d", i), false, time.Now())
+			_, errs[i] = edit.Claim(s, id, fmt.Sprintf("session-%d", i), false, time.Now())
 		}()
 	}
 	wg.Wait()
 	won := 0
 	for _, err := range errs {
-		var coded *codedError
+		var no *edit.Refusal
 		switch {
 		case err == nil:
 			won++
-		case !errors.As(err, &coded) || coded.reason != "claimed":
+		case !errors.As(err, &no) || no.Reason != "claimed":
 			t.Error(err)
 		}
 	}

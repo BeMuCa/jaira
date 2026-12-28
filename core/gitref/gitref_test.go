@@ -1,6 +1,7 @@
 package gitref_test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -432,5 +433,42 @@ func TestALocalRefThatStaysLockedIsStillAnError(t *testing.T) {
 	lockRef(t, ada.Dir, gitref.RefName("01TEST"))
 	if _, err := ada.Write("01TEST", []byte(ticket), ""); err == nil {
 		t.Fatal("a local ref git could not move came back as a clean write")
+	}
+}
+
+// A branch fetch writes remote-tracking branches and nothing else, whatever the
+// clone's configured refspec says.
+func TestFetchBranchesTouchesOnlyTrackingBranches(t *testing.T) {
+	ada, grace := twoClones(t)
+	git(t, grace.Dir, "commit", "--allow-empty", "-m", "base")
+	git(t, grace.Dir, "push", "-q", "origin", "HEAD:refs/heads/main")
+	git(t, ada.Dir, "fetch", "-q", "origin")
+	git(t, ada.Dir, "checkout", "-q", "-b", "main", "origin/main")
+	git(t, ada.Dir, "update-ref", "refs/remotes/origin/gone", "HEAD")
+	git(t, ada.Dir, "config", "--add", "remote.origin.fetch", "+refs/heads/*:refs/heads/*")
+	git(t, ada.Dir, "config", "fetch.prune", "true")
+	git(t, grace.Dir, "commit", "--allow-empty", "-m", "more")
+	git(t, grace.Dir, "tag", "v1")
+	git(t, grace.Dir, "push", "-q", "origin", "HEAD:refs/heads/main", "HEAD:refs/heads/feat", "v1")
+
+	state := func() string {
+		return git(t, ada.Dir, "for-each-ref", "refs/heads", "refs/tags") + git(t, ada.Dir, "rev-parse", "HEAD") + git(t, ada.Dir, "status", "--porcelain")
+	}
+	before := state()
+	if err := ada.FetchBranches(context.Background(), "origin"); err != nil {
+		t.Fatal(err)
+	}
+	if got := state(); got != before {
+		t.Errorf("changed:\n%s\nwas:\n%s", got, before)
+	}
+	want := git(t, grace.Dir, "rev-parse", "HEAD")
+	for _, b := range []string{"main", "feat"} {
+		if got := git(t, ada.Dir, "rev-parse", "refs/remotes/origin/"+b); got != want {
+			t.Errorf("origin/%s = %s, want %s", b, got, want)
+		}
+	}
+	git(t, ada.Dir, "rev-parse", "--verify", "refs/remotes/origin/gone") // not pruned
+	if err := ada.FetchBranches(context.Background(), "nowhere"); err == nil {
+		t.Error("a missing remote is no error")
 	}
 }

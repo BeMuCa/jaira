@@ -4,4 +4,5 @@ export interface Lane {
   id: string;
   name: string;
   kind: 'work' | 'human' | 'terminal' | 'parking';
+  agentic?: boolean;
 }

@@ -48,6 +48,7 @@ func TestMessagesAreForThePersonAlone(t *testing.T) {
 			ask := func(method, path, body string) *httptest.ResponseRecorder {
 				r := httptest.NewRequest(method, path, strings.NewReader(body))
 				r.Host = c.host
+				r.Header.Set("Content-Type", "application/json")
 				for i := 0; i+1 < len(c.hdr); i += 2 {
 					r.Header.Set(c.hdr[i], c.hdr[i+1])
 				}

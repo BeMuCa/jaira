@@ -1,4 +1,4 @@
-import { request } from '@/shared/api';
-import type { Board } from '../model/types';
+import { repoApi, request } from '@/shared/api';
+import type { BoardLanes } from '../model/types';
 
-export const fetchBoards = () => request<Board[]>('/api/boards');
+export const fetchBoards = (repo: string) => request<BoardLanes[]>(repoApi(repo, '/boards'));

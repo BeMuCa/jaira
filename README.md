@@ -66,17 +66,21 @@ mixes committed content with scratch state.
   - Use case: see what runs, what is next and what was parked, in one place.
 - **Epics and `jaira web`.** `jaira epic create`, `add`, `ls` and `show` group
   tickets into features and count done X of Y, follow-ups included. `jaira web`
-  opens a page on 127.0.0.1: see every open ticket in the column of its lane, or
-  drag tickets onto epics; click one to read its goal, context, definition of done and notes, or to
-  change its assignee; write a new one in a form. Epics need a repository with a
-  remote. It starts in any folder and shows every project jaira knows, one at a
-  time: the switcher in the bar on the left (on a phone at the top) says how much waits for you in each. Its page
-  `/waiting` is made for a phone: the tickets of every board that wait for you, with the cockpit's light and the review's notes.
-  `/messages` has the notifications and the chat of `jaira board`, and the open questions of your chats.
+  opens the board on 127.0.0.1:4747; its Epics view drags tickets onto epics and
+  shows each epic's progress. Epics need a repository with a remote. The
+  button at the top right makes what the page shows: a ticket, an epic (the
+  teamlead splits it into tickets) or a milestone.
+  Its page `/waiting` is made for a phone: the tickets of every board of the
+  project shown that wait for you, with the cockpit's light and the review's notes.
+  `/messages` has the notifications and the chat of `jaira board`, and the open
+  questions of your chats.
   `--allow-host <name>` lets a private proxy on the same machine, such as
-  `tailscale serve`, pass it on, to read only — until you register the phone or
-  another computer with `jaira web device add`: then Face ID, Touch ID, Windows Hello or a security key opens Execute, Translate,
-  Explain and the open questions of your chats there, and the open cockpit carries them out; a new ticket you write there needs no cockpit ([docs/PHONE.md](docs/PHONE.md)).
+  `tailscale serve`, pass the whole page on, every project of it, to read only —
+  until you register the phone or another computer with `jaira web device add`:
+  then Face ID, Touch ID, Windows Hello or a security key opens Execute,
+  Translate, Explain and the open questions of your chats there, and the open
+  cockpit carries them out. A registered device also creates a ticket,
+  changes the assignee of one, and reads and writes messages, without a cockpit ([docs/PHONE.md](docs/PHONE.md)).
   - Use case: sort a backlog into features with the mouse, then see how far
     each feature is.
 - **Lanes are agent steps.** A lane can carry a prompt, a model tier and the
@@ -100,8 +104,8 @@ mixes committed content with scratch state.
   and says what makes it true.
   - Use case: months later, read what a ticket was for and what proved it done.
 - **Board filter.** `/` filters the board. `key:value` narrows to one field,
-  such as `lane:`, `assignee:`, `tag:` or `milestone:`; spaces combine, a comma
-  means or.
+  such as `lane:`, `assignee:`, `tag:`, `milestone:` or `epic:`; spaces combine,
+  a comma means or.
   - Use case: `lane:done milestone:webhooks` lists what is finished in one
     milestone.
 - **Tags with colours.** `jaira tags` lists the tags the board already uses;
@@ -217,6 +221,45 @@ If `jaira --version` does not show the version you just installed, you have
 two copies: the install script writes `~/.local/bin`, `go install` writes
 `~/go/bin` (or `$GOBIN`), and whichever comes first on your `PATH` runs.
 `which -a jaira` lists them; keep one.
+
+### Install as an app and run in the background
+
+`jaira web` serves the board at `http://127.0.0.1:4747`. Two things make it
+always there:
+
+**As an app.** Open the address in Chrome or Edge and press Install in the
+address bar, or "Install app" at the bottom of the sidebar. The board then opens
+in a window of its own with the jAIra icon. Firefox and Safari do not offer this.
+
+**As a background service.** `jaira web --install-service` starts the board at
+every login with no terminal:
+
+| OS | What is installed | Where |
+| --- | --- | --- |
+| Linux | a systemd user unit, `jaira-web.service` | `~/.config/systemd/user/` |
+| macOS | a launchd agent, `dev.jaira.web` | `~/Library/LaunchAgents/` |
+| Windows | a scheduled task, `jaira-web`, run without a console window | Task Scheduler |
+
+It runs `jaira web --no-open --port 4747`; `--port` picks another port (`0` is
+refused: the service needs an address that stays put). It needs no administrator
+rights. The service has no start repository: it serves every repository the
+project list knows, and a later `jaira web` in a repository adds that one to the
+running board. Its log is `~/.jaira/web.log`.
+
+- **Linux** starts the unit at login. For boot, without logging in, run
+  `loginctl enable-linger $USER` once.
+- **PATH and git.** A service starts with a thin environment, so install writes
+  the `PATH` of the shell you ran it from (and `JAIRA_HOME`, if set) into the
+  unit or plist. Install from a shell where `git` is found. An SSH agent is
+  usually not there for a systemd user unit: a fetch or push that needs one
+  fails, is logged and shows in the page's sync state, and nothing is lost.
+- **Upgrading.** `jaira self upgrade` restarts an installed service and checks
+  through `/api/hello` that the new version answers; if it does not, you get a
+  warning and the exit code stays 0. A Homebrew or `go install` build is not
+  upgraded by `self upgrade`: after `brew upgrade` or `go install`, run
+  `jaira web --install-service` again, which always restarts the service.
+- **Removing.** `jaira web --uninstall-service` stops and removes it; with none
+  installed it says so.
 
 ### Bringing a board up to date
 
@@ -606,8 +649,9 @@ after the command, and only in a process that actually wrote something, so
 correct locally, the card says `unsent`, the command says so once, and it goes
 out with the next jaira command in any worktree of the repository — a command
 that only reads sends it from a detached `jaira fetch`. If somebody else wrote
-the ticket first, the command names them: run `jaira fetch`, which takes their
-version into your file, then repeat your command. This is also why the board and the git merge driver can write tickets
+the ticket first, your change is merged into theirs and sent; a field you both
+changed holds it back until `jaira resolve`. The next command says which, and
+where your version is kept. This is also why the board and the git merge driver can write tickets
 at all — neither may block on a network.
 
 **The ticket file stays in the code commit as well**, and the two answer
@@ -856,6 +900,12 @@ A conflicted ticket stays valid YAML: the contested value is parked in a
 file being filled with markers. Conflict markers would make the frontmatter
 unparseable and blank the ticket on everyone's board until someone resolved it.
 `jaira resolve` shows both sides and can take either.
+
+The same merge runs when the remote refuses a ticket push because a teammate
+wrote first: their version and yours are merged into your file and queued again.
+A ticket with an open conflict, from this or from a git merge, is **held**: it is
+not sent until `jaira resolve <id> --take-ours` or `--take-theirs` settles it. Their body is parked in
+`conflict-theirs-body`.
 
 Registration writes to `.git/config`, because git deliberately does not let a
 clone configure an executable on your behalf. jaira says so when it does it rather
@@ -1216,7 +1266,8 @@ grows by one with every send-back (parking in blocked does not count);
 ```
 jaira                      open the home screen: your boards, and what each needs
 jaira board                open the board here directly
-jaira web                  the page in the browser, for every project jaira knows: sort tickets into epics, read a ticket and its notes, write one and assign it; /waiting: what waits for you; /messages: notifications and chat
+jaira web                  the board in the browser, every repository: Board, Epics (sort tickets into epics), Roadmap, Logbook, Messages, Release notes, Settings; /waiting: what waits for you
+jaira web --install-service    keep the board running in the background from every login (--uninstall-service removes it)
 jaira web device add       let a phone or a computer decide on /waiting (Face ID, Windows Hello, a security key) in every project; ls and rm list and remove phones
 jaira worker               the agents jaira started here and how each is doing; start <id>, logs <id>, stop <id> - in a Herdr tab, or as a background session of Claude Code
 jaira queue                which heavy commands run on this machine, what they take and who waits; queue run --as <kind> <command> joins the line
@@ -1264,7 +1315,7 @@ jaira checkpoint           record what this session is doing
 jaira sessions             sessions working this tree
 jaira sync-tasks           mirror an agent task list into the backlog
 jaira tasks                emit the board as a task list
-jaira resolve <id>         settle the fields a merge could not resolve
+jaira resolve <id>         show the fields a merge could not resolve; --take-ours or --take-theirs settles
 jaira projects             boards you have opened
 jaira projects add <path>  register a board (--scan searches two levels down)
 jaira whoami               the identity jaira acts as, and the state of this board; --set <name> chooses your name on this computer
@@ -1513,3 +1564,10 @@ there too.
 Layering is enforced by the module graph: `core/` imports nothing from `cmd/` or
 `internal/`. The CLI and the TUI are peers over the same core, which is the only
 reason "both interfaces enforce the same rules" is true rather than aspirational.
+
+## Licence
+
+jaira is [MIT licensed](LICENSE). The libraries inside the binary and the web
+board keep their own licences; [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) has
+their texts and is part of every release archive. After changing a dependency,
+run `npm ci` in `core/web/ui`, then `node scripts/third-party-notices.mjs --write`.

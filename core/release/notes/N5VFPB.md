@@ -1,0 +1,1 @@
+- Read "List" on a phone in `jaira web` as the lanes that hold tickets: empty lanes are left out, and a filter unfolds every lane with a match.

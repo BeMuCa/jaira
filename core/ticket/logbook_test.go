@@ -310,6 +310,84 @@ func TestLoggedSinceReadsTheWindowNewestFirst(t *testing.T) {
 	}
 }
 
+// One ticket can lie in the logbook twice: two people filed it and merged, or
+// a file was copied by hand. The window shows it once, and as the file
+// LoadAnywhere opens, unless that one is not shown at all.
+func TestLoggedSinceShowsATicketFiledTwiceOnce(t *testing.T) {
+	now := time.Now()
+	day := func(ago int) string { return now.AddDate(0, 0, -ago).Format("20060102") }
+	// IDs start with a digit, so "#" sorts before the named file, "copy" after.
+	const named, before, after = "", "# copy of ", "copy of "
+	// hand: a name no reference resolves, so LoadAnywhere cannot say.
+	const hand = "my-"
+	// anywhere: the file LoadAnywhere gives is shown, else copies[want].
+	const anywhere = -1
+	type copyOf struct {
+		sub, folder, prefix string
+		broken              bool
+	}
+	log := func(folder, prefix string) copyOf { return copyOf{LogbookSubdir, folder, prefix, false} }
+	cases := []struct {
+		name   string
+		copies []copyOf
+		want   int
+	}{
+		{"two folders", []copyOf{log("aa-"+day(1), named), log("bb-"+day(0), named)}, anywhere},
+		{"later folder, earlier day", []copyOf{log("aa-"+day(0), named), log("zz-"+day(1), named)}, anywhere},
+		{"hand copy read first", []copyOf{log("aa-"+day(0), before), log("aa-"+day(0), named)}, anywhere},
+		{"hand copy read last", []copyOf{log("aa-"+day(0), named), log("aa-"+day(0), after)}, anywhere},
+		{"hand copy in a later folder", []copyOf{log("aa-"+day(1), named), log("bb-"+day(0), after)}, anywhere},
+		{"old folder name", []copyOf{log("zz-"+day(0), named), {legacyLogbookSubdir, "aa-" + day(0), named, false}}, anywhere},
+		{"other copy too old", []copyOf{log("aa-"+day(0), named), log("zz-"+day(40), named)}, 0},
+		{"other copy undated", []copyOf{log("aa-"+day(0), named), log("nodate", named)}, 0},
+		{"other copy broken", []copyOf{log("aa-"+day(0), named), {LogbookSubdir, "zz-" + day(0), named, true}}, 0},
+		{"only hand copies, two folders", []copyOf{log("aa-"+day(0), after), log("zz-"+day(0), after)}, anywhere},
+		{"hand-named, two folders", []copyOf{log("aa-"+day(0), hand), log("zz-"+day(0), hand)}, 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s, _ := syncTestStore(t)
+			id := NewID(now)
+			var paths []string
+			for _, f := range c.copies {
+				dir := filepath.Join(s.dir(), f.sub, f.folder)
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				body := "---\nid: " + id + "\ntitle: t\nstatus: done\n---\n"
+				if f.broken {
+					body = "---\nid: [\n"
+				}
+				path := filepath.Join(dir, f.prefix+id+"-t.md")
+				if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				paths = append(paths, path)
+			}
+			var want string
+			if c.want != anywhere {
+				want = paths[c.want]
+			} else {
+				var err error
+				if _, want, err = s.LoadAnywhere(id); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			got := s.LoggedSince(now, 28)
+			if len(got) != 1 {
+				t.Fatalf("LoggedSince read %d entries, want the ticket once", len(got))
+			}
+			if got[0].Ticket.Path != want {
+				t.Errorf("LoggedSince shows %s, want %s", got[0].Ticket.Path, want)
+			}
+			if wantDay, _ := LogbookFolderDay(filepath.Base(filepath.Dir(want)), now.Location()); !got[0].Day.Equal(wantDay) {
+				t.Errorf("Day = %v, want the shown file's folder day %v", got[0].Day, wantDay)
+			}
+		})
+	}
+}
+
 // FiledMilestone answers "is a milestone of this name filed", and it has to
 // look wherever Restore looks: a milestone in the folder the logbook had before
 // it was called one can still be brought back. A walk over LogbookDir alone

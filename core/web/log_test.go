@@ -36,13 +36,13 @@ func TestErrorAnswersAreLogged(t *testing.T) {
 	var buf bytes.Buffer
 	h := (&Server{Source: &fakeSource{}, Log: NewLogger(&buf)}).Handler()
 
-	do(t, h, "GET", "/api/tickets/Z", "")
+	do(t, h, "POST", "/api/epics/nope/tickets", `{"id":"B"}`)
 	do(t, h, "GET", "/api/epics", "")
 	got := buf.String()
-	if !strings.Contains(got, `GET /api/tickets/Z: 404 {"error":"ticket Z: not found"}`) {
+	if !strings.Contains(got, `POST /api/epics/nope/tickets: 404 {"error":"epic \"nope\": not found"}`) {
 		t.Fatalf("404 not logged with its cause:\n%s", got)
 	}
-	if strings.Contains(got, "/api/epics") {
+	if strings.Contains(got, "GET /api/epics") {
 		t.Fatalf("a 200 was logged:\n%s", got)
 	}
 }

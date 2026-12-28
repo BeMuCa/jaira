@@ -1,10 +1,12 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/move"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -98,13 +100,13 @@ func (m *Model) signOffBody(w int) string {
 	// slotted into it without guessing where it belongs. Appended, it is still
 	// on the screen — which is the point, because the gate refuses the move on
 	// it and the person accepting the work would otherwise never see it.
-	for _, f := range m.laneFields(t, owed) {
+	for _, f := range gate.LaneFields(m.lanesShown(t), t, owed) {
 		b.WriteString("\n")
-		if strings.TrimSpace(f.value) != "" {
-			fieldRow(&b, f.label, sourced(srcs, f.field, f.value), min(w, paneWidth))
+		if strings.TrimSpace(f.Value) != "" {
+			fieldRow(&b, f.Field, sourced(srcs, f.Field, f.Value), min(w, paneWidth))
 			continue
 		}
-		owedRow(&b, f.label, owed[f.field], min(w, paneWidth))
+		owedRow(&b, f.Field, owed[f.Field], min(w, paneWidth))
 	}
 
 	// What is being accepted: the same Commits block the detail pane shows.
@@ -131,7 +133,7 @@ func (m *Model) signOffBody(w int) string {
 			b.WriteString(styMeta.Render("  " + label))
 		}
 		b.WriteString("\n")
-		if stat, err := (&gitStat{root: m.store.Root}).of(shas); err == nil && stat != "" {
+		if stat, err := gitrepo.Stat(m.store.Root, shas); err == nil && stat != "" {
 			b.WriteString(styMeta.Render(wrapLines(stat, max(10, min(w, paneWidth)))) + "\n")
 		} else {
 			fieldRow(&b, "commits", strings.Join(shas, " "), min(w, paneWidth))
@@ -204,7 +206,7 @@ func (m *Model) accept() {
 	// as the other three move write-sites do.
 	res, err := move.Move(m.store, env, id, move.Request{
 		To: next.ID, Actor: identity.Current(m.store.Root),
-		ActorAliases: identity.Aliases(m.store.Root), Interactive: true,
+		ActorAliases: identity.Aliases(m.store.Root), Interactive: true, Shown: &m.detail.Question,
 		Folder: m.settleFolder(), Prepare: m.settlePrepare(),
 	})
 	if err != nil {
@@ -231,29 +233,6 @@ func (m *Model) accept() {
 	m.notify(msg, false)
 }
 
-// followUpContext builds the new ticket's "why", replacing the previous body
-// prose so the reason for the ticket lives only in context, not split between
-// a frontmatter field and a body heading. It is naturally multi-line, which is
-// the end-to-end proof that a block scalar is readable in the file and in a
-// diff, not just in a unit test.
-// lead is the first sentence: only the sign-off path may claim a review happened.
-func followUpContext(src *ticket.Ticket, lead string) string {
-	parts := []string{lead}
-	// The commits are written into the prose as well as being reachable through
-	// follows:, because the context has to still answer "what was already done"
-	// after the predecessor has been archived off the board.
-	if len(src.Commits) > 0 {
-		parts = append(parts, "That work shipped in "+strings.Join(src.Commits, ", ")+".")
-	}
-	if why := firstNonEmpty(src.Context, src.Goal); strings.TrimSpace(why) != "" {
-		parts = append(parts, why)
-	}
-	if strings.TrimSpace(src.ReviewVerdict) != "" {
-		parts = append(parts, "The reviewer said:\n\n> "+strings.ReplaceAll(src.ReviewVerdict, "\n", "\n> "))
-	}
-	return strings.Join(parts, "\n\n")
-}
-
 // followUp creates a new backlog ticket carrying the reviewed ticket's context,
 // and links back to it. Rejecting work without recording what is left undone is
 // how the reason for a ticket gets lost, which is the failure this board exists
@@ -263,26 +242,20 @@ func (m *Model) followUp() {
 		return
 	}
 	src := m.detail
-	fields, lists, body := m.followUpFields(src, "Raised from the review of "+ticket.Handle(src.ID)+".")
+	fields, body := m.followUpFields(src, "Raised from the review of "+ticket.Handle(src.ID)+".")
 
-	if gate.CheckNew(m.lanes, fields, lists, body) != nil {
+	t, err := m.createOnly(fields, body)
+	var no *gate.NotCreated
+	if errors.As(err, &no) {
 		// The board asks for more than a follow-up starts with.
-		m.openDraft(src, fields, lists, body)
+		m.openDraft(src, fields, body)
 		return
 	}
-	t, err := gate.Create(m.store, m.lanes, fields, lists, body)
-	if err != nil {
+	if t == nil {
 		m.notify(err.Error(), true)
 		return
 	}
-	if err := m.reload(); err != nil {
-		m.notify(err.Error(), true)
-		return
-	}
-	if full, err := m.store.Load(t.ID); err == nil {
-		m.detail = full
-		m.startEdit()
-	}
+	m.openWritten(t, err, true)
 }
 
 // atHumanCheckpoint reports whether the open ticket is parked in a lane that

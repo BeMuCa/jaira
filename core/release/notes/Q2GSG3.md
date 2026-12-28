@@ -1,0 +1,1 @@
+- If jaira never told you about a newer release after your computer clock had been wrong, just run it again: a check dated in the future no longer counts as done.

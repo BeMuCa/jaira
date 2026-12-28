@@ -1,0 +1,4 @@
+- The web board's API now lists every filed, archived and rejected ticket at `GET /api/repos/{repo}/logbook`, and `POST /api/repos/{repo}/logbook` with `{"board": "<board>", "ids": [...]}` (send it as application/json) files those tickets of that board's last lane and answers which ones it kept.
+- Open the new Logbook page in the web board (`jaira web`) to see finished and rejected tickets by day and to bring one back with Restore.
+- File finished tickets from the web board with File away on the last lane or the "N to file" chip instead of running `jaira logbook --all` in a terminal; it asks first, because there is no undo.
+- `jaira show`, search and the web board no longer report a ticket as archived or filed away because the repository lies in a folder named `archive` or `logbook`; nothing to do if yours does not.

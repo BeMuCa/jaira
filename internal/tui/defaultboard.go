@@ -39,33 +39,8 @@ type defaultBoardScreen struct {
 }
 
 func newDefaultBoardScreen(set *lane.Set, board *lane.DefaultBoard) *defaultBoardScreen {
-	d := &defaultBoardScreen{set: set, board: board, lanes: map[string]bool{}, options: map[string]bool{}}
-
-	// An absent or empty selection means the built-ins (see DefaultBoard's own
-	// doc comment), so a first visit to this screen must show every built-in
-	// already ticked — otherwise saving straight away would narrow the board
-	// down to nothing instead of leaving it unchanged.
-	if len(board.Lanes) == 0 {
-		for _, l := range set.Lanes {
-			d.lanes[l.ID] = l.Default
-		}
-	} else {
-		selected := make(map[string]bool, len(board.Lanes))
-		for _, id := range board.Lanes {
-			selected[id] = true
-		}
-		for _, l := range set.Lanes {
-			d.lanes[l.ID] = selected[l.ID]
-		}
-	}
-
-	optedIn := make(map[string]bool, len(board.Options))
-	for _, o := range board.Options {
-		optedIn[o] = true
-	}
-	for _, o := range set.Options() {
-		d.options[o] = optedIn[o]
-	}
+	d := &defaultBoardScreen{set: set, board: board}
+	d.lanes, d.options = board.Selected(set)
 	return d
 }
 

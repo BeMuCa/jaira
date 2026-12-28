@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -112,12 +113,6 @@ func flushSent(t *testing.T, s side) {
 	}
 }
 
-// onRemote is the goal the remote's own ref carries, not a local copy of it.
-func onRemote(t *testing.T, remote, id string) string {
-	t.Helper()
-	return run(t, remote, "git", "show", gitref.RefName(id)+":"+id+".md")
-}
-
 func rewindRef(t *testing.T, s side, id, sha string) {
 	t.Helper()
 	run(t, s.dir, "git", "update-ref", gitref.RefName(id), sha)
@@ -139,7 +134,7 @@ func TestAWriteTheRefAlreadyCarriesIsSentSilently(t *testing.T) {
 	if _, ok := wt.syncer.Pending(id); ok {
 		t.Error("the write is still queued")
 	}
-	if !strings.Contains(onRemote(t, remote, id), "same") {
+	if !strings.Contains(remoteOf(t, remote, id), "same") {
 		t.Error("the remote lost the content")
 	}
 }
@@ -157,16 +152,16 @@ func TestAWriteOnTopOfThisTreesOwnWriteIsNotAConflict(t *testing.T) {
 	rewindRef(t, wt, id, old)
 	setGoal(t, wt, id, "second")
 	flushSent(t, wt)
-	if !strings.Contains(onRemote(t, remote, id), "second") {
+	if !strings.Contains(remoteOf(t, remote, id), "second") {
 		t.Error("the second write did not reach the remote")
 	}
 }
 
-// Two machines write the ticket from the same state. The second is told once, by
-// name, his version is kept, and repeating it lands on top of the other version,
-// not over it.
-func TestAConflictWithAnotherMachineIsToldOnceAndRepeatingLosesNothing(t *testing.T) {
-	_, wt, id, remote := twoTrees(t)
+// Two machines change the same field from the same state. The second is held
+// against the first, told once, by name, and keeps the version it was; nothing of
+// it goes out until somebody resolved it, and then both changes are there.
+func TestAConflictWithAnotherMachineIsToldOnceAndLosesNothing(t *testing.T) {
+	main, wt, id, remote := twoTrees(t)
 	setGoal(t, wt, id, "bob's")
 	elsewhere(t, remote, id)
 
@@ -174,21 +169,46 @@ func TestAConflictWithAnotherMachineIsToldOnceAndRepeatingLosesNothing(t *testin
 	if err != nil || len(got) != 1 {
 		t.Fatalf("flush: %+v, %v", got, err)
 	}
-	if got[0].Outcome != outbox.Rejected || got[0].Winner == nil || got[0].Winner.UpdatedBy != "ada" {
-		t.Fatalf("want a refusal naming ada, got %+v (%+v)", got[0], got[0].Winner)
+	if got[0].Outcome != outbox.Held || got[0].Winner == nil || got[0].Winner.UpdatedBy != "ada" {
+		t.Fatalf("want it held and ada named, got %+v (%+v)", got[0], got[0].Winner)
 	}
-	if again, err := wt.syncer.Flush(); err != nil || len(again) != 0 {
-		t.Fatalf("told twice: %+v, %v", again, err)
-	}
-
 	if kept, err := os.ReadFile(got[0].Kept); err != nil || !strings.Contains(string(kept), "bob's") {
 		t.Errorf("bob's version is not kept: %v\n%s", err, kept)
 	}
-	// Bob's file carries the later stamp, and is no base for a write all the same.
-	setGoal(t, wt, id, "bob's")
+	if lost := main.syncer.LostRaces(); len(lost) != 1 || lost[0].TicketLine() == "" {
+		t.Errorf("want it on file once, for any tree to tell, got %+v", lost)
+	}
+	hasAdas(t, remote, id)
+	if l := local(t, main, id); l.Tip != "" {
+		t.Errorf("the state that lost is still shown to every tree: %+v", l)
+	}
+	resolve(t, wt, id)
 	flushSent(t, wt)
-	if now := onRemote(t, remote, id); !strings.Contains(now, "ada's context") || !strings.Contains(now, "bob's") {
+	if now := remoteOf(t, remote, id); !strings.Contains(now, "ada's context") || !strings.Contains(now, "bob's") {
 		t.Errorf("one of the two writes is gone:\n%s", now)
+	}
+}
+
+// Two claims at once: the later one does not take the ticket back from the one
+// the remote has accepted, whatever the clocks say. It is held.
+func TestALaterClaimDoesNotTakeAnAcceptedOneBack(t *testing.T) {
+	_, wt, id, remote := twoTrees(t)
+	elsewhereSets(t, remote, id, map[string]string{ticket.FieldAssignee: "ada"})
+	time.Sleep(1100 * time.Millisecond) // updated-at counts seconds
+	if _, err := wt.store.Mutate(id, func(tk *ticket.Ticket) error {
+		return tk.Doc().SetScalar(ticket.FieldAssignee, "bob")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := wt.syncer.Flush()
+	if err != nil || len(got) != 1 || got[0].Outcome != outbox.Held || !slices.Contains(got[0].Fields, ticket.FieldAssignee) {
+		t.Fatalf("want it held on the assignee, got %+v, %v", got, err)
+	}
+	if again, err := wt.syncer.Flush(); err != nil || len(again) != 1 || again[0].Outcome != outbox.Held {
+		t.Fatalf("want it still held, got %+v, %v", again, err)
+	}
+	if now := remoteOf(t, remote, id); !strings.Contains(now, "assignee: ada") {
+		t.Errorf("the accepted claim is gone:\n%s", now)
 	}
 }
 
@@ -245,7 +265,7 @@ func TestAnUnsentWriteGoesOutFromAnotherTree(t *testing.T) {
 		if err != nil || len(got) != 1 || got[0].Outcome != outbox.Sent {
 			t.Fatalf("want it sent from the main checkout, got %+v, %v", got, err)
 		}
-		if !strings.Contains(onRemote(t, remote, id), "offline") {
+		if !strings.Contains(remoteOf(t, remote, id), "offline") {
 			t.Error("the write did not reach the remote")
 		}
 		if main.syncer.Waiting() {
@@ -254,18 +274,36 @@ func TestAnUnsentWriteGoesOutFromAnotherTree(t *testing.T) {
 	}
 }
 
-// conflict makes bob's write in wt lose against one of ada's, several writes
-// deep, with the later stamp on bob's side.
-func conflict(t *testing.T, remote string, wt side, id string) refsync.Report {
+// conflict is what jaira up to 0.8.1 left after bob's write in wt lost against one
+// of ada's, several writes deep, with the later stamp on bob's side: his version
+// kept, the ticket marked, nothing queued. This build merges or holds the write.
+func conflict(t *testing.T, remote string, wt side, id string) {
 	t.Helper()
 	setGoal(t, wt, id, "bob's first")
 	setGoal(t, wt, id, "bob's second")
 	elsewhere(t, remote, id)
-	got, err := wt.syncer.Flush()
-	if err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
-		t.Fatalf("want one refusal, got %+v, %v", got, err)
+	if err := wt.syncer.Repo.Fetch(); err != nil {
+		t.Fatal(err)
 	}
-	return got[0]
+	if err := wt.syncer.Repo.RefuseLocal(id, local(t, wt, id)); err != nil {
+		t.Fatal(err)
+	}
+	e, ok := wt.syncer.Pending(id)
+	if !ok {
+		t.Fatal("nothing queued")
+	}
+	if _, err := wt.syncer.Box.Refuse(id, []byte(e.Content)); err != nil {
+		t.Fatal(err)
+	}
+	if err := wt.syncer.Box.Settle(e); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// beaten reports whether a write was judged as losing to somebody else: merged
+// into theirs or held against it, and not sent as it was.
+func beaten(r refsync.Report) bool {
+	return r.Merged && (r.Outcome == outbox.Rejected || r.Outcome == outbox.Held)
 }
 
 // The refusal holds for the file, not for the bytes it had when it lost.
@@ -317,7 +355,7 @@ func TestAnOlderSendDoesNotGoOverANewerWrite(t *testing.T) {
 	if _, err := refsync.SendForTest(wt.syncer, id, []byte(old.Content), old.Lease); !errors.Is(err, outbox.ErrSuperseded) {
 		t.Fatalf("a superseded send is reported: %v", err)
 	}
-	if now := onRemote(t, remote, id); !strings.Contains(now, "newer") {
+	if now := remoteOf(t, remote, id); !strings.Contains(now, "newer") {
 		t.Errorf("the older write went over the newer:\n%s", now)
 	}
 }
@@ -491,8 +529,10 @@ func TestARefThatMovesDuringAWriteIsNotOverwritten(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
+				// It merges under the ticket's lock, which the write holds, so
+				// the waiting one stays queued.
 				got, err := other.Flush()
-				if err != nil || (len(got) == 1) != tc.waiting {
+				if err != nil || (len(got) == 1) != tc.waiting || tc.waiting && got[0].Outcome != outbox.Failed {
 					t.Fatalf("the send beside the write: %+v, %v", got, err)
 				}
 				return tk.Doc().SetScalar(ticket.FieldGoal, "bob's second")
@@ -500,14 +540,17 @@ func TestARefThatMovesDuringAWriteIsNotOverwritten(t *testing.T) {
 				t.Fatal(err)
 			}
 			got, err := wt.syncer.Flush()
-			if err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
-				t.Fatalf("want the write refused, got %+v, %v", got, err)
+			if err != nil || len(got) != 1 || !beaten(got[0]) {
+				t.Fatalf("want the write merged, got %+v, %v", got, err)
 			}
-			if now := onRemote(t, remote, id); !strings.Contains(now, "ada's context") {
+			if got[0].Outcome == outbox.Rejected {
+				flushSent(t, wt)
+			}
+			if now := remoteOf(t, remote, id); !strings.Contains(now, "ada's context") {
 				t.Errorf("ada's change is gone:\n%s", now)
 			}
-			if wt.syncer.Box.Refused(id) == "" {
-				t.Error("the refusal is not on record")
+			if len(wt.syncer.LostRaces()) != 1 {
+				t.Error("the merge is not on file")
 			}
 		})
 	}
@@ -558,9 +601,16 @@ func TestAnEntryRefusedAtItsSecondPushIsJudgedAgain(t *testing.T) {
 					t.Fatal(err)
 				}
 				got, err := wt.syncer.Flush()
+				if by == "a teammate" && op == outbox.OpWrite && err == nil {
+					got, err = wt.syncer.Flush() // the file was not on the newest state, so not the ref's own send
+				}
 				if by == "a teammate" {
-					// Judged at once: what the teammate put there is read again.
-					if err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected || len(wt.syncer.LostRaces()) != 1 {
+					// What the teammate put there is read again.
+					want := outbox.Rejected
+					if op == outbox.OpWrite {
+						want = outbox.Held // both changed the goal
+					}
+					if err != nil || len(got) != 1 || got[0].Outcome != want || len(wt.syncer.LostRaces()) != 1 {
 						t.Fatalf("want it refused and on file, got %+v, %v", got, err)
 					}
 					return
@@ -602,14 +652,15 @@ func TestASupersededDeleteLeavesTheNewerWriteAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	setGoal(t, wt, id, "newer")
+	was, _ := wt.syncer.Pending(id)
 	if err := refsync.DeleteForTest(wt.syncer, id, old); !errors.Is(err, outbox.ErrSuperseded) {
 		t.Fatalf("want superseded, got %v", err)
 	}
-	if e, ok := wt.syncer.Pending(id); !ok || e.Lease != old || !strings.Contains(e.Content, "newer") {
+	if e, ok := wt.syncer.Pending(id); !ok || e.Lease != was.Lease || e.Content != was.Content {
 		t.Fatalf("the newer write changed: %+v", e)
 	}
 	flushSent(t, wt)
-	if !strings.Contains(onRemote(t, remote, id), "newer") {
+	if !strings.Contains(remoteOf(t, remote, id), "newer") {
 		t.Error("the newer write did not arrive")
 	}
 }

@@ -1,6 +1,6 @@
-// Package web is the review portal 'jaira web' serves: a page in the browser
-// for a person who wants to see and sort the work without an agent and without
-// the terminal board.
+// Package web is the board 'jaira web' serves: a page in the browser for a
+// person who wants to see and sort the work, epics included, without an agent
+// and without the terminal board.
 //
 // There is no server in the deployment sense. The binary listens on loopback
 // for as long as the command runs, and everything it shows comes from the same
@@ -16,10 +16,13 @@ package web
 
 import (
 	"context"
+	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
+	"mime"
 	"net"
 	"net/http"
 	"regexp"
@@ -29,6 +32,9 @@ import (
 
 	"github.com/BeMuCa/jaira/core/phone"
 )
+
+//go:embed all:ui/dist
+var distFS embed.FS
 
 // Ticket is one card on the page.
 type Ticket struct {
@@ -65,13 +71,6 @@ type Ticket struct {
 	Board string `json:"board,omitzero"`
 	// Question says the ticket waits for an answer.
 	Question bool `json:"question,omitzero"`
-}
-
-// OpenTickets is every open ticket. Problems names the files that could not be
-// read: the list is short of them.
-type OpenTickets struct {
-	Tickets  []Ticket `json:"tickets"`
-	Problems []string `json:"problems"`
 }
 
 // Rejection is why nobody will do a ticket, as 'jaira reject' wrote it.
@@ -144,11 +143,36 @@ type Lane struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Kind string `json:"kind"`
+	// What a card flags by its lane, as the terminal board does: the lane
+	// waits for an answer or a sign-off. Unknown is a
+	// lane the board has no file for, shown read-only after the others.
+	RequiresQuestion  bool `json:"requires_question,omitempty"`
+	RequiresHumanExit bool `json:"requires_human_exit,omitempty"`
+	Unknown           bool `json:"unknown,omitempty"`
+	// An agent runs the lane; the page draws it with another icon.
+	Agentic bool `json:"agentic,omitempty"`
 }
 
-// Board is one board of the project with its lanes, in its order. Name is what
-// 'jaira boards' calls it, "default" for today's.
-type Board struct {
+// Card is what a card says that needs a rule the page must not repeat: the
+// gate's, the lane's, the claim's and the identity's. Band is a lane.Band.
+type Card struct {
+	Blocked     bool   `json:"blocked"`
+	Unworked    bool   `json:"unworked"`
+	Band        string `json:"band"`
+	AssigneeMe  bool   `json:"assignee_me"`
+	UpdatedByMe bool   `json:"updated_by_me"`
+	PlanDone    int    `json:"plan_done"`
+	PlanTotal   int    `json:"plan_total"`
+	DoDDone     int    `json:"dod_done"`
+	DoDTotal    int    `json:"dod_total"`
+	// Hidden says the board filter does not match this ticket. It stays in the
+	// answer: what needs a person, the open panel and the pickers read it.
+	Hidden bool `json:"hidden,omitempty"`
+}
+
+// BoardLanes is one board of the repository with its lanes, in its order. Name
+// is what 'jaira boards' calls it, "default" for today's.
+type BoardLanes struct {
 	Name  string `json:"name"`
 	Lanes []Lane `json:"lanes"`
 }
@@ -161,34 +185,11 @@ const (
 	LaneParking  = "parking"
 )
 
-// Check is one item of a ticket's definition of done.
-type Check struct {
-	Text string `json:"text"`
-	Done bool   `json:"done"`
-}
-
 // Note is one progress note; Text is markdown as its author wrote it.
 type Note struct {
 	At     time.Time `json:"at"`
 	Author string    `json:"author"`
 	Text   string    `json:"text"`
-}
-
-// TicketDetail is what the page shows of one ticket when it is opened.
-type TicketDetail struct {
-	ID      string `json:"id"`
-	Handle  string `json:"handle"`
-	Title   string `json:"title"`
-	Lane    string `json:"lane"`
-	Place   string `json:"place"`
-	Goal    string `json:"goal"`
-	Context string `json:"context"`
-	// Assignee is under the name the people list gives, empty for nobody.
-	Assignee string  `json:"assignee"`
-	DoD      []Check `json:"dod"`
-	Notes    []Note  `json:"notes"`
-	// Rejected is nil for a ticket that was never rejected.
-	Rejected *Rejection `json:"rejected,omitempty"`
 }
 
 // Source is where the page's data comes from and where a change goes.
@@ -200,11 +201,8 @@ type Source interface {
 	// Unassigned is the open tickets in no epic; with all set, every ticket
 	// in no epic that ever was — finished, logged and archived ones too.
 	Unassigned(all bool) ([]Ticket, error)
-	// Open is every open ticket of every board, in an epic or not, each once.
-	Open() (OpenTickets, error)
-	Ticket(id string) (TicketDetail, error)
-	// Boards is every board of the project, today's first.
-	Boards() ([]Board, error)
+	// Boards is every board of the repository, today's first.
+	Boards() ([]BoardLanes, error)
 	// Waiting is what waits for the person this command runs as.
 	Waiting() (Waiting, error)
 	// Summary is where the project stands for somebody who was away.
@@ -226,15 +224,6 @@ type Source interface {
 	// more counts as closed.
 	CloseQuestions([]SeenQuestion) ClosedQuestions
 	Milestone(id string) (Milestone, error)
-	// Form is what a ticket written for board needs; "" as in NewTicket.
-	Form(board string) (Form, error)
-	// CreateTicket is 'jaira create'. It and SetAssignee send by themselves,
-	// because the person is told what became of this very write. An error means
-	// there is no ticket.
-	CreateTicket(NewTicket) (Created, error)
-	// SetAssignee gives a ticket to somebody, or to nobody. was is who the
-	// page showed; somebody else by now is refused with ErrConflict.
-	SetAssignee(ticketID, assignee, was string) (Sending, error)
 	CreateEpic(name, title, description string) error
 	SetEpic(name string, edit EpicEdit) error
 	// Assign puts a ticket into epic; with from set it takes it out of that
@@ -246,6 +235,12 @@ type Source interface {
 	// counts an unfinished ticket is refused with ErrConflict unless force
 	// is set.
 	SetClosed(epic string, closed, force bool) error
+	// SetAssignee gives a ticket to assignee, or with "" to nobody, for a
+	// phone. was is who its page showed; somebody else by now is ErrConflict.
+	// A *RecordedError is no refusal (see Writer).
+	SetAssignee(ticketID, assignee, was string) error
+	// CreateTicket is Writer's, for a phone.
+	CreateTicket(in TicketInput) (id string, wrote Written, err error)
 }
 
 // Sync is what the page says about the last round trip to the remote.
@@ -312,6 +307,10 @@ func (s *Server) FetchNow() {
 	err := recovered(s.Fetch)
 	if err != nil {
 		s.logf("fetch failed: %v", err)
+	} else {
+		// The fetch sends too, and nobody reads what it met: what it left in the
+		// queue is sent once more here, and the push error says what is true now.
+		_ = s.pushNow()
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -326,19 +325,14 @@ func (s *Server) pushNow() error {
 	s.pushing.Lock()
 	defer s.pushing.Unlock()
 	err := recovered(s.Push)
-	s.pushed(err)
-	return err
-}
-
-// pushed puts what a push came to into the log and on the sync record.
-func (s *Server) pushed(err error) {
-	if err != nil {
-		s.logf("push failed: %v", err)
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err != nil && err.Error() != s.sync.PushError { // not every minute anew
+		s.logf("push failed: %v", err)
+	}
 	s.sync.LastPush = time.Now()
 	s.sync.PushError = errText(err)
+	return err
 }
 
 // Loop fetches every interval until stop is closed, but skips one that due says
@@ -370,7 +364,10 @@ func errText(err error) string {
 	return err.Error()
 }
 
-// Handler returns the routes of the JSON API under /api/.
+// Handler returns the routes of one repository on its own: the JSON API under
+// /api/ and the page for everything else. 'jaira web' serves a Hub instead,
+// which mounts the same API under /api/repos/{repo}/ and /p/{key}/api/; this
+// is what a test or an embedder uses to talk to one Source.
 //
 // Every request must name a loopback host. Binding to 127.0.0.1 keeps other
 // machines out, but not a web page in the same browser: through DNS
@@ -381,14 +378,17 @@ func errText(err error) string {
 // here, so nothing that comes through it may write — but for what a phone
 // proves by a signature or a one-time code (signedPaths).
 func (s *Server) Handler() http.Handler {
+	mux := s.apiMux()
+	mux.Handle("GET /", pageHandler())
+	return s.logged(guard(s.AllowHost, mux))
+}
+
+// apiMux is the API of this repository a Server answers on its own, without the
+// page and without the loopback check: the caller adds both.
+func (s *Server) apiMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/epics", s.handleEpics)
 	mux.HandleFunc("GET /api/unassigned", s.handleUnassigned)
-	mux.HandleFunc("GET /api/tickets", s.handleOpen)
-	mux.HandleFunc("GET /api/tickets/{id}", s.handleTicket)
-	mux.HandleFunc("GET /api/form", s.handleForm)
-	mux.HandleFunc("POST /api/tickets", s.handleCreateTicket)
-	mux.HandleFunc("PATCH /api/tickets/{id}", s.handleSetAssignee)
 	mux.HandleFunc("GET /api/boards", s.handleBoards)
 	mux.HandleFunc("POST /api/epics", s.handleCreateEpic)
 	mux.HandleFunc("PATCH /api/epics/{name}", s.handleSetEpic)
@@ -401,41 +401,69 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/sync", s.handleSync)
 	mux.HandleFunc("GET /api/waiting", s.handleWaiting)
 	mux.HandleFunc("GET /api/phone", s.handlePhone)
-	mux.HandleFunc("POST /api/phone/code", s.handlePhoneCode)
-	mux.HandleFunc("POST /api/phone", s.handleRegisterPhone)
-	mux.HandleFunc("POST /api/decisions", s.handleDecide)
-	mux.HandleFunc("POST /api/asks", s.handleAsk)
-	mux.HandleFunc("POST /api/asks/answers", s.handleAnswers)
-	mux.HandleFunc("POST /api/changes", s.handleChange)
-	mux.HandleFunc("POST /api/summary", s.handleSummary)
-	mux.HandleFunc("POST /api/workers", s.handleWorkers)
+	mux.HandleFunc("POST /api/phone/code", s.signed(s.handlePhoneCode))
+	mux.HandleFunc("POST /api/phone", s.signed(s.handleRegisterPhone))
+	mux.HandleFunc("POST /api/decisions", s.signed(s.handleDecide))
+	mux.HandleFunc("POST /api/asks", s.signed(s.handleAsk))
+	mux.HandleFunc("POST /api/asks/answers", s.signed(s.handleAnswers))
+	mux.HandleFunc("POST /api/changes", s.signed(s.handleChange))
+	mux.HandleFunc("POST /api/summary", s.signed(s.handleSummary))
+	mux.HandleFunc("POST /api/workers", s.signed(s.handleWorkers))
 	mux.HandleFunc("GET /api/messages", s.handleMessages)
-	mux.HandleFunc("POST /api/messages", s.handleMessages)
+	mux.HandleFunc("POST /api/messages", s.signed(s.handleMessages))
 	mux.HandleFunc("GET /api/messages/unread", s.handleUnread)
 	mux.HandleFunc("POST /api/messages/send", messageWrite(s.sendMessage))
 	mux.HandleFunc("POST /api/messages/read", messageWrite(s.markRead))
 	mux.HandleFunc("POST /api/messages/done", messageWrite(s.markDone))
-	mux.HandleFunc("POST /api/questions", s.handleQuestions)
+	mux.HandleFunc("POST /api/questions", s.signed(s.handleQuestions))
 	mux.HandleFunc("POST /api/questions/close", messageWrite(s.closeQuestions))
 	mux.HandleFunc("GET /api/milestones/{id}", s.handleMilestone)
-	return s.logged(s.guard(mux))
+	return mux
 }
 
-func (s *Server) guard(next http.Handler) http.Handler {
+// signed refuses what only a phone does where no phone is registered for.
+func (s *Server) signed(f http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if s.Phones == nil {
+			writeError(w, http.StatusForbidden, errPhoneOnly)
+			return
+		}
+		f(w, r)
+	}
+}
+
+func pageHandler() http.Handler {
+	dist, err := fs.Sub(distFS, "ui/dist")
+	if err != nil {
+		panic(err)
+	}
+	files := http.FileServerFS(dist)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// One build serves every page; it picks by the path.
+		if r.URL.Path == "/waiting" || r.URL.Path == "/messages" {
+			http.ServeFileFS(w, r, dist, "index.html")
+			return
+		}
+		files.ServeHTTP(w, r)
+	})
+}
+
+// guard is the check in front of every route; allowHost is Server.AllowHost.
+func guard(allowHost string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reads := r.Method == http.MethodGet || r.Method == http.MethodHead
 		if !loopbackHost(r.Host) {
-			if !s.allowedHost(r.Host) {
+			if !allowedHost(allowHost, r.Host) {
 				http.Error(w, "jaira web answers only on 127.0.0.1", http.StatusForbidden)
 				return
 			}
-			if !reads && !signedPaths[r.URL.Path] {
+			if !reads && !signed(r.URL.Path) {
 				writeError(w, http.StatusForbidden, errReadOnlyHost)
 				return
 			}
 		}
-		if !reads && signedPaths[r.URL.Path] {
-			if s.Phones == nil || !phone.OriginOf(r.Header.Get("Origin"), s.AllowHost) {
+		if !reads && signed(r.URL.Path) {
+			if !phone.OriginOf(r.Header.Get("Origin"), allowHost) {
 				writeError(w, http.StatusForbidden, errPhoneOnly)
 				return
 			}
@@ -445,9 +473,16 @@ func (s *Server) guard(next http.Handler) http.Handler {
 				http.Error(w, "cross-origin write refused", http.StatusForbidden)
 				return
 			}
+			// A form on another site can post text/plain or a form body to
+			// loopback without a preflight; a page cannot send application/json
+			// across sites unasked. So a write names its type.
+			if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+				http.Error(w, "writes accept only application/json", http.StatusUnsupportedMediaType)
+				return
+			}
 			// A proxy may put its upstream's name, 127.0.0.1, into Host. What
 			// it adds beside it still says the request came through one.
-			if s.readOnly(r) {
+			if allowHost != "" && proxied(r) {
 				writeError(w, http.StatusForbidden, errReadOnlyHost)
 				return
 			}
@@ -456,12 +491,18 @@ func (s *Server) guard(next http.Handler) http.Handler {
 	})
 }
 
-var errReadOnlyHost = errors.New("this address only reads; change the board where 'jaira web' runs")
-
-// readOnly reports whether r came in through the proxy AllowHost is for.
-func (s *Server) readOnly(r *http.Request) bool {
-	return !loopbackHost(r.Host) || s.AllowHost != "" && proxied(r)
+// signed says path is one of signedPaths, of the start repository or, behind
+// /p/{key}, of a project.
+func signed(path string) bool {
+	if rest, ok := strings.CutPrefix(path, "/p/"); ok {
+		if i := strings.IndexByte(rest, '/'); i > 0 {
+			path = rest[i:]
+		}
+	}
+	return signedPaths[path]
 }
+
+var errReadOnlyHost = errors.New("this address only reads; change the board where 'jaira web' runs")
 
 func proxied(r *http.Request) bool {
 	for _, h := range []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Real-Ip"} {
@@ -472,12 +513,17 @@ func proxied(r *http.Request) bool {
 	return false
 }
 
-func (s *Server) allowedHost(hostport string) bool {
+// fromOutside says a request came through the proxy AllowHost is for.
+func fromOutside(allowHost string, r *http.Request) bool {
+	return allowHost != "" && (!loopbackHost(r.Host) || proxied(r))
+}
+
+func allowedHost(allowHost, hostport string) bool {
 	host, _, err := net.SplitHostPort(hostport)
 	if err != nil {
 		host = hostport
 	}
-	return s.AllowHost != "" && strings.EqualFold(strings.TrimSuffix(host, "."), s.AllowHost)
+	return allowHost != "" && strings.EqualFold(strings.TrimSuffix(host, "."), allowHost)
 }
 
 // ParseAllowHost checks the name for Server.AllowHost: a bare host name or IP
@@ -536,21 +582,6 @@ func (s *Server) handleUnassigned(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, tickets)
 }
 
-func (s *Server) handleOpen(w http.ResponseWriter, _ *http.Request) {
-	open, err := s.Source.Open()
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	if open.Tickets == nil {
-		open.Tickets = []Ticket{}
-	}
-	if open.Problems == nil {
-		open.Problems = []string{}
-	}
-	writeJSON(w, http.StatusOK, open)
-}
-
 // The errors a Source wraps so the handler answers with what went wrong
 // rather than 500: no such epic or ticket, a name already taken or not
 // usable, and a change that does not apply (a follow-up has no member line
@@ -560,6 +591,9 @@ var (
 	ErrExists   = errors.New("exists already")
 	ErrInvalid  = errors.New("invalid")
 	ErrConflict = errors.New("does not apply")
+	// ErrStale is the conflict of a file that changed on disk since it was
+	// read: the answer says "stale": true, and only then does a reload help.
+	ErrStale = fmt.Errorf("%w", ErrConflict)
 )
 
 func statusOf(err error) int {
@@ -570,25 +604,8 @@ func statusOf(err error) int {
 		return http.StatusConflict
 	case errors.Is(err, ErrInvalid):
 		return http.StatusBadRequest
-	case errors.Is(err, ErrRemote):
-		return http.StatusBadGateway
 	}
 	return http.StatusInternalServerError
-}
-
-func (s *Server) handleTicket(w http.ResponseWriter, r *http.Request) {
-	t, err := s.Source.Ticket(r.PathValue("id"))
-	if err != nil {
-		writeError(w, statusOf(err), err)
-		return
-	}
-	if t.DoD == nil {
-		t.DoD = []Check{}
-	}
-	if t.Notes == nil {
-		t.Notes = []Note{}
-	}
-	writeJSON(w, http.StatusOK, t)
 }
 
 func (s *Server) handleBoards(w http.ResponseWriter, _ *http.Request) {
@@ -598,7 +615,7 @@ func (s *Server) handleBoards(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	if boards == nil {
-		boards = []Board{}
+		boards = []BoardLanes{}
 	}
 	for i := range boards {
 		if boards[i].Lanes == nil {
@@ -722,7 +739,11 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 func writeError(w http.ResponseWriter, status int, err error) {
-	writeJSON(w, status, map[string]string{"error": err.Error()})
+	body := map[string]any{"error": err.Error()}
+	if errors.Is(err, ErrStale) {
+		body["stale"] = true
+	}
+	writeJSON(w, status, body)
 }
 
 // Listen opens a listener on loopback. port 0 picks a free one.

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/lane"
@@ -33,21 +34,22 @@ var (
 	ErrGone = errors.New("refsync: the ticket was taken off its ref by somebody else, and a change that was never sent is still here")
 )
 
-// judgement is what Base found for a ticket: the lease and the refs the write is
-// made on.
-type judgement struct {
-	lease string
-	refs  gitref.Local
-}
-
-// judge takes the judgement Base left for id, or reads the refs as they
-// are for a write nothing was checked for.
-func (y *Syncer) judge(id string) (judgement, error) {
+// judge takes what Base found for id, or reads the refs as they are for a write
+// nothing was checked for.
+func (y *Syncer) judge(id string) (approval, error) {
 	if j, ok := y.judged.LoadAndDelete(id); ok {
-		return j.(judgement), nil
+		return j.(approval), nil
 	}
 	l, err := y.Repo.Local(id)
-	return judgement{lease: l.Confirmed, refs: l}, err
+	j := approval{lease: l.Confirmed, refs: l, newest: true}
+	if e, waits := y.Box.Pending(id); err == nil && waits {
+		content, rerr := y.Repo.ReadAt(id, l.Newest())
+		if rerr != nil {
+			content = nil
+		}
+		j.newest = y.onTop(e, l, content)
+	}
+	return j, err
 }
 
 // baseOf is the state of the remote a write made now stands on. known says that a
@@ -65,8 +67,8 @@ func baseOf(was gitref.Local, known bool) string {
 // leaseOf is the lease of a write's outbox entry. On a chain that waits here it is
 // the state the chain stands on: the ref may have moved on to somebody else's write
 // since, and once the chain has lost to that, an entry leased on it would go over it.
-func (j judgement) leaseOf(known bool) string {
-	if j.refs.Tip == "" {
+func (j approval) leaseOf(known bool) string {
+	if !j.newest || j.refs.Tip == "" {
 		return j.lease
 	}
 	return baseOf(j.refs, known)
@@ -161,6 +163,9 @@ func (y *Syncer) mergeLocal(id string, was gitref.Local) error {
 		_, err := y.Repo.MergeLocal(id, nil, was)
 		return err
 	}
+	if ticketOf(id, theirs) == nil {
+		return errors.New("the ref does not carry that ticket, nothing was merged")
+	}
 	ours, err := y.Repo.ReadAt(id, was.Tip)
 	if err != nil {
 		return err
@@ -179,6 +184,9 @@ func (y *Syncer) mergeLocal(id string, was gitref.Local) error {
 		}
 		if !bytes.Equal(base, theirs) {
 			if merged, err = mergeApart(y.Repo.Dir, base, ours, theirs); err != nil {
+				return err
+			}
+			if merged, err = stampAfter(merged, ours, theirs); err != nil {
 				return err
 			}
 		}
@@ -207,6 +215,33 @@ func mergeApart(root string, base, ours, theirs []byte) ([]byte, error) {
 	return res.Merged, nil
 }
 
+// stampAfter stamps a merged ticket newer than the sides it differs from: a
+// file from before the merge, an old editor buffer included, is then older than
+// it. One that is a side as it was stays as it is.
+func stampAfter(merged []byte, sides ...[]byte) ([]byte, error) {
+	stamp := time.Now().Truncate(time.Second)
+	for _, side := range sides {
+		if sameText(merged, side) {
+			return merged, nil
+		}
+		t, err := parseTicket(side)
+		if err != nil {
+			return nil, err
+		}
+		if !t.UpdatedAt.Before(stamp) {
+			stamp = t.UpdatedAt.Add(time.Millisecond)
+		}
+	}
+	m, err := parseTicket(merged)
+	if err != nil {
+		return nil, err
+	}
+	if err := m.Doc().SetRaw(ticket.FieldUpdatedAt, ticket.FormatStamp(stamp)); err != nil {
+		return nil, err
+	}
+	return m.Doc().Bytes(), nil
+}
+
 // takeMerged puts the merged state into this tree's file while the file still is
 // the state that was merged. Any other file is behind the ref now, and the next
 // write says so. The caller holds the ticket's lock.
@@ -224,6 +259,15 @@ func (y *Syncer) takeMerged(id string, ours, merged []byte) error {
 		return nil
 	}
 	dst := filepath.Join(filepath.Dir(path), ticket.Filename(id, t.Title))
+	if err := ticket.InBoard(y.Store.Root, dst); err != nil {
+		return err
+	}
+	if err := y.Box.Remember(id, merged, have); err != nil {
+		return err
+	}
+	if bytes.Contains(have, []byte("\r\n")) {
+		merged = bytes.ReplaceAll(toLF(merged), []byte("\n"), []byte("\r\n"))
+	}
 	if err := ticket.WriteAtomic(dst, merged); err != nil {
 		return err
 	}
@@ -279,7 +323,8 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 	if op == outbox.OpWrite && !s.Repo.HadAt(l.Tip, content) {
 		// An older jaira in this tree may have written on from the state here.
 		tip, err := s.Repo.ReadAt(id, l.Tip)
-		if err != nil || !s.y.Box.HeldBefore(id, tip, content) {
+		e, _ := s.y.Box.Pending(id)
+		if err != nil || !s.builtOn(e, tip) && (e.Lease == gitref.NoBase || !s.y.Box.HeldBefore(id, tip, content)) {
 			return "", false, nil
 		}
 		if err := s.y.writeLocal(id, content, l, false); err != nil {
@@ -324,7 +369,7 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 	case !errors.Is(err, ErrGone):
 		return sha, true, err
 	}
-	return "", true, s.lost(id, op, content, l.Tip)
+	return "", true, s.beaten(id, op, content, l.Tip)
 }
 
 // sendOrphans sends the local refs no working tree has an outbox entry for: an

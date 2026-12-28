@@ -188,7 +188,10 @@ func newWebDecisionsCmd() *cobra.Command {
 			if err := st.Look(); err != nil {
 				return err
 			}
-			src := newWebSource(s, refs)
+			src, err := newWebSource(s.Root)
+			if err != nil {
+				return err
+			}
 			d, err := st.Take(func(d phone.Decision) error {
 				now, err := src.Waiting()
 				if err != nil {

@@ -64,24 +64,29 @@ func TestEveryWayInStoresLF(t *testing.T) {
 func TestThePageStoresLF(t *testing.T) {
 	for name, eol := range map[string]string{"CRLF": "\r\n", "CR": "\r"} {
 		t.Run(name, func(t *testing.T) {
-			ada, _ := twoBoards(t)
-			_, h := pageOn(t, ada)
+			b := newWriteBoard(t)
 			body, err := json.Marshal(map[string]any{"title": "T", "goal": "one" + eol + "two", "context": "a" + eol + "b", "dod": []string{"d"}, "assignee": "grace"})
 			if err != nil {
 				t.Fatal(err)
 			}
-			c := createOn(t, h, string(body))
-			raw := gitOut(t, ada, "show", gitref.RefName(c.ID)+":"+c.ID+".md")
-			if strings.Contains(raw, "\r") {
-				t.Errorf("a carriage return is left:\n%q", raw)
+			id := b.want(200, "POST", "", "{"+b.follows()+","+string(body[1:]))["id"].(string)
+			stored := func(step string) {
+				for _, file := range ticketFiles(t, b.dir) {
+					raw, err := os.ReadFile(file)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if strings.Contains(string(raw), "\r") {
+						t.Errorf("after %s a carriage return is left:\n%q", step, raw)
+					}
+				}
 			}
-			if w := webDo(t, h, "PATCH", "/api/tickets/"+c.ID, `{"assignee":"ada","was":"grace"}`); w.Code != 200 {
-				t.Fatalf("assignee: %d %s", w.Code, w.Body)
-			}
-			got := jsonOf(t, ada, "show", c.ID)
-			if got["goal"] != "one\ntwo" || got["context"] != "a\nb" || got["assignee"] != "ada" {
-				t.Errorf("goal = %q, context = %q, assignee = %q", got["goal"], got["context"], got["assignee"])
-			}
+			stored("create")
+			text := quote("x" + eol + "y")
+			b.want(200, "PATCH", "/"+id, `{"goal":`+text+`}`)
+			b.want(200, "POST", "/"+id+"/notes", `{"text":`+text+`}`)
+			b.want(200, "POST", "/"+id+"/dod", `{"section":"dod","items":[`+text+`]}`)
+			stored("the edits")
 		})
 	}
 }

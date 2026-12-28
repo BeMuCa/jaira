@@ -54,7 +54,7 @@ func TestAWriteWithoutAFileGoesOntoTheRefAlone(t *testing.T) {
 	}
 	online()
 	flushSent(t, wt)
-	if !strings.Contains(onRemote(t, remote, id), "without a file") {
+	if !strings.Contains(remoteOf(t, remote, id), "without a file") {
 		t.Error("the write did not reach the remote")
 	}
 	noFile(t, main)
@@ -86,7 +86,7 @@ func TestWritersWithoutAFileLoseNothing(t *testing.T) {
 	if _, _, err := main.syncer.FlushAll(); err != nil {
 		t.Fatal(err)
 	}
-	if now := onRemote(t, remote, id); !strings.Contains(now, strings.Repeat("x", 2*each)) {
+	if now := remoteOf(t, remote, id); !strings.Contains(now, strings.Repeat("x", 2*each)) {
 		t.Errorf("a write is gone:\n%s", now)
 	}
 }
@@ -115,7 +115,7 @@ func TestAWriteWithoutAFileIsMadeAgainWhenTheRefMoved(t *testing.T) {
 	}
 	flushSent(t, wt)
 	hasAdas(t, remote, id)
-	if !strings.Contains(onRemote(t, remote, id), "on top") {
+	if !strings.Contains(remoteOf(t, remote, id), "on top") {
 		t.Error("the write is not on the remote")
 	}
 }
@@ -155,7 +155,7 @@ func TestAnOldFileIsBroughtUpAndWhatOnlyItHasIsKept(t *testing.T) {
 				t.Fatal(err)
 			}
 			flushSent(t, wt)
-			now := onRemote(t, remote, id)
+			now := remoteOf(t, remote, id)
 			if !strings.Contains(now, "newer") || !strings.Contains(now, "added") || strings.Contains(now, "only here") {
 				t.Errorf("the write was not made on the ref's state:\n%s", now)
 			}
@@ -217,7 +217,7 @@ func TestFilingATicketTakesTheRefsState(t *testing.T) {
 			if _, err := wt.syncer.Flush(); err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(onRemote(t, remote, id), "final") {
+			if !strings.Contains(remoteOf(t, remote, id), "final") {
 				t.Error("the ref lost its state")
 			}
 		})
@@ -263,7 +263,7 @@ func TestAWriteBesideAFilingIsNeverLost(t *testing.T) {
 						t.Fatal(err)
 					}
 					// Written after the filing, from the other tree, it is on the ref.
-					if wrote == nil && !strings.Contains(string(b), "beside") && !strings.Contains(onRemote(t, remote, id), "beside") {
+					if wrote == nil && !strings.Contains(string(b), "beside") && !strings.Contains(remoteOf(t, remote, id), "beside") {
 						t.Fatal("the write is gone")
 					}
 				}
@@ -304,7 +304,7 @@ func TestAFileWithASentWriteIsNotFiledOverTheRef(t *testing.T) {
 			if _, err := wt.syncer.Flush(); err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(onRemote(t, remote, id), "on top") {
+			if !strings.Contains(remoteOf(t, remote, id), "on top") {
 				t.Error("the other tree's write is gone from the remote")
 			}
 		})

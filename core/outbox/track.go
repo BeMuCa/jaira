@@ -1,8 +1,6 @@
 package outbox
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -159,9 +157,4 @@ func lostDigest(op Op, content []byte) string {
 // over. The kept version stays where it is.
 func (b *Box) ClearRefused(id string) error {
 	return b.editTrack(id, func(t *track) { t.Refused = "" })
-}
-
-func digest(content []byte) string {
-	sum := sha256.Sum256(content)
-	return hex.EncodeToString(sum[:])
 }

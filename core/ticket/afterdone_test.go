@@ -3,6 +3,8 @@ package ticket
 import (
 	"errors"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -114,6 +116,22 @@ func TestLogbookWaitsForTheAfterDoneChecklist(t *testing.T) {
 	}
 }
 
+// A box in a subheading below After done does not hold the move to done, so the
+// logbook has to.
+func TestLogbookWaitsForABoxInASubheadingBelowAfterDone(t *testing.T) {
+	s, id := syncTestStore(t)
+	if _, err := s.Mutate(id, func(tk *Ticket) error {
+		tk.Doc().SetBody(tk.Doc().Body() + "\n## After done\n### Migration plan\n- [ ] x\n")
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var owes *AfterDoneOpenError
+	if _, err := s.Logbook(id, "as-20261214"); !errors.As(err, &owes) {
+		t.Fatalf("Logbook = %v, want an AfterDoneOpenError", err)
+	}
+}
+
 // The sweeps that file without a person naming the ticket — a doorway lane,
 // logbook --all, a lane cap — leave a ticket with open after-done steps where
 // it is, file the rest, and never write to the one they leave behind.
@@ -125,7 +143,7 @@ func TestSweepsLeaveTicketsThatStillOweSomething(t *testing.T) {
 		out, kept, err := s.FileLane("done", "as-20261214", "", func(tk *Ticket) error {
 			prepared[tk.ID] = true
 			return nil
-		})
+		}, nil)
 		if err != nil {
 			t.Fatalf("FileLane error = %v, want none: a ticket kept on purpose is no failure", err)
 		}
@@ -151,7 +169,7 @@ func TestSweepsLeaveTicketsThatStillOweSomething(t *testing.T) {
 				withAfterDone(t, s, tk.ID, StateTodo, false)
 			}
 			return nil
-		})
+		}, nil)
 		if err != nil {
 			t.Fatalf("FileLane error = %v, want none: the late step is a keep, not a failure", err)
 		}
@@ -215,5 +233,36 @@ func TestTrimLaneNamesWhatItKeeps(t *testing.T) {
 	}
 	if len(kept) != 1 || !strings.Contains(kept[0], Handle(ts[0].ID)) || !strings.Contains(kept[0], "after-done") {
 		t.Fatalf("kept = %v, want it to name %s and the step it owes", kept, Handle(ts[0].ID))
+	}
+}
+
+// A sweep told which tickets to take speaks of those only: a file it cannot
+// read is none of them, and one somebody else filed meanwhile has simply left,
+// whether the stamp or the move is what finds it gone.
+func TestFileLaneForChosenTicketsReportsNothingElse(t *testing.T) {
+	s, ts := trimStore(t, 1)
+	tk := ts[0]
+	if err := os.WriteFile(filepath.Join(s.TicketsDir(), "01ARZ3NDEKTSV4RRFFQ69G5FAV-junk.md"), []byte("junk"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, stampFails := range []bool{true, false} {
+		out, kept, err := s.FileLane("done", "as-20261214", "", func(*Ticket) error {
+			if _, err := s.Logbook(tk.ID, "other-20261214"); err != nil {
+				t.Fatal(err)
+			}
+			if !stampFails {
+				return nil
+			}
+			_, err := s.Load(tk.ID)
+			return err
+		}, func(*Ticket) bool { return true })
+		var perr *PartialError
+		want := []string{Handle(tk.ID) + " is no longer in done"}
+		if len(out) != 0 || len(kept) != 0 || !errors.As(err, &perr) || !slices.Equal(perr.Problems, want) {
+			t.Errorf("stampFails %v: out %v kept %v err %v; want only %q", stampFails, out, kept, err, want)
+		}
+		if _, err := s.Restore(filepath.Base(tk.Path)); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

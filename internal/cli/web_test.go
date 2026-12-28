@@ -2,7 +2,8 @@ package cli
 
 import (
 	"encoding/json"
-	"maps"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,10 +18,20 @@ import (
 	"github.com/BeMuCa/jaira/core/web"
 )
 
+func webSrc(t *testing.T, dir string) *webSource {
+	t.Helper()
+	src, err := newWebSource(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return src
+}
+
 func webGet(t *testing.T, h http.Handler, path string, v any) {
 	t.Helper()
 	r := httptest.NewRequest("GET", path, nil)
 	r.Host = "127.0.0.1:1"
+	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	if w.Code != 200 {
@@ -42,12 +53,8 @@ func TestWebShowsEpicsAndADropTravels(t *testing.T) {
 	jsonOf(t, ada, "epic", "create", "magic-login", "--title", "Anmeldung per Link", "--description", "ohne Passwort")
 	jsonOf(t, ada, "epic", "add", "magic-login", a)
 
-	g.dir = ada
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv := &web.Server{Source: newWebSource(s, refs), Push: func() error { _, err := refs.Flush(); return err }}
+	src := webSrc(t, ada)
+	srv := &web.Server{Source: src, Push: src.push}
 	h := srv.Handler()
 
 	var epics []web.Epic
@@ -63,6 +70,7 @@ func TestWebShowsEpicsAndADropTravels(t *testing.T) {
 
 	r := httptest.NewRequest("POST", "/api/epics/magic-login/tickets", strings.NewReader(`{"id":"`+c+`"}`))
 	r.Host = "127.0.0.1:1"
+	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	if w.Code != 200 || strings.Contains(w.Body.String(), "push_error") {
@@ -82,6 +90,7 @@ func TestWebShowsEpicsAndADropTravels(t *testing.T) {
 
 	r = httptest.NewRequest("POST", "/api/epics/no-such/tickets", strings.NewReader(`{"id":"`+c+`"}`))
 	r.Host = "127.0.0.1:1"
+	r.Header.Set("Content-Type", "application/json")
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	if w.Code != http.StatusNotFound {
@@ -90,7 +99,7 @@ func TestWebShowsEpicsAndADropTravels(t *testing.T) {
 }
 
 // A drop that does not reach the remote has to say so: the outbox keeps it,
-// Flush reports nothing wrong, and without its own push the page would show the
+// Flush reports nothing wrong, and without webPush the page would show the
 // change as done while nobody else can see it.
 func TestWebPushReportsAQueuedDrop(t *testing.T) {
 	ada, _ := twoBoards(t)
@@ -99,15 +108,11 @@ func TestWebPushReportsAQueuedDrop(t *testing.T) {
 	// Port 1 on loopback refuses at once: unreachable, without DNS or a timeout.
 	gitRun(t, ada, "remote", "set-url", "origin", "http://127.0.0.1:1/board.git")
 
-	g.dir = ada
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := newWebSource(s, refs)
+	src := webSrc(t, ada)
 	h := (&web.Server{Source: src, Push: src.push}).Handler()
 	r := httptest.NewRequest("POST", "/api/epics/auth/tickets", strings.NewReader(`{"id":"`+c+`"}`))
 	r.Host = "127.0.0.1:1"
+	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	var st web.Sync
@@ -123,6 +128,7 @@ func webDo(t *testing.T, h http.Handler, method, path, body string) *httptest.Re
 	t.Helper()
 	r := httptest.NewRequest(method, path, strings.NewReader(body))
 	r.Host = "127.0.0.1:1"
+	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	return w
@@ -144,12 +150,7 @@ func TestWebCreatesMovesRemovesAndOpens(t *testing.T) {
 		t.Fatalf("note: %v\n%s", err, out)
 	}
 
-	g.dir = ada
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := newWebSource(s, refs)
+	src := webSrc(t, ada)
 	h := (&web.Server{Source: src, Push: src.push}).Handler()
 
 	if w := webDo(t, h, "POST", "/api/epics", `{"name":"Pay Later","title":"Später zahlen","description":"Rechnung"}`); w.Code != 200 {
@@ -199,142 +200,65 @@ func TestWebCreatesMovesRemovesAndOpens(t *testing.T) {
 		t.Fatalf("after the remove unassigned = %+v; want the ticket and its follow-up", loose)
 	}
 
-	var d web.TicketDetail
-	webGet(t, h, "/api/tickets/"+a, &d)
-	if d.Title != "Login form" || d.Goal != "g" || len(d.DoD) != 1 || len(d.Notes) == 0 {
-		t.Fatalf("detail = %+v", d)
+	d, err := src.Detail(a)
+	if err != nil {
+		t.Fatalf("detail: %v", err)
 	}
-	if last := d.Notes[len(d.Notes)-1]; last.Text != "**bold** and <script>alert(1)</script>" || last.Author == "" || last.At.IsZero() {
-		t.Fatalf("last note = %+v; want the text verbatim with its author and time", last)
+	if d["title"] != "Login form" || d["goal"] != "g" {
+		t.Fatalf("detail = %v", d)
 	}
 }
 
-// The board tab lists every open ticket once: in an epic or in none, in a lane
-// this board does not have, on its ref only and in two files; what is finished
-// or filed away is not open.
-func TestWebListsEveryOpenTicketOnce(t *testing.T) {
-	ada, grace := twoBoards(t)
-	inEpic := createTicket(t, ada, "In an epic")
-	jsonOf(t, ada, "epic", "create", "magic-login", "--title", "Login")
-	jsonOf(t, ada, "epic", "add", "magic-login", inEpic)
-	strange := createTicket(t, ada, "In a lane nobody has")
-	twice := createTicket(t, ada, "In two files")
-	finished := createTicket(t, ada, "Finished")
-	filed := createTicket(t, ada, "Filed away")
-	onRef := createTicket(t, grace, "Only on its ref")
-	filedOnRef := createTicket(t, grace, "Filed here, its ref still open")
-	if out, err := runCLI(t, ada, "fetch"); err != nil {
-		t.Fatalf("fetch: %v\n%s", err, out)
-	}
-
-	g.dir = ada
+// A ticket in two files is one card on the board, and it is opened in the
+// state that card shows.
+func TestWebShowsATicketInTwoFilesOnce(t *testing.T) {
+	dir := emptyStore(t)
+	id := createTicket(t, dir, "In two files")
+	g.dir = dir
 	s, err := openStore()
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := func(id string) string {
-		if out, err := runCLI(t, ada, "pull", id); err != nil && !strings.Contains(out, "already") {
-			t.Fatalf("pull: %v\n%s", err, out)
-		}
-		tk, err := s.Load(id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return tk.Path
-	}
-	path(strange)
-	jsonOf(t, ada, "set", strange, "question=Which one?")
-	fileSays(t, path(strange), "no-such-lane", "2099-01-01T00:00:00Z")
-	fileSays(t, path(finished), "done", "2099-01-01T00:00:00Z")
-	path(filed)
-	fileAway(t, s, filed, filepath.Join(ticket.LogbookSubdir, "al-20261001"), "")
-	path(filedOnRef)
-	fileAway(t, s, filedOnRef, filepath.Join(ticket.LogbookSubdir, "al-20261001"), "")
-	old := path(twice)
-	raw, err := os.ReadFile(old)
+	tk, err := s.Load(id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second := strings.TrimSuffix(old, ".md") + "-again.md"
+	raw, err := os.ReadFile(tk.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := strings.TrimSuffix(tk.Path, ".md") + "-again.md"
 	if err := os.WriteFile(second, raw, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	fileSays(t, old, "todo", "2098-01-01T00:00:00Z")
-	fileSays(t, second, "in-progress", "2099-01-01T00:00:00Z")
-
-	h := (&web.Server{Source: newWebSource(s, refs)}).Handler()
-	var answer web.OpenTickets
-	webGet(t, h, "/api/tickets", &answer)
-	open := answer.Tickets
-	got := map[string]web.Ticket{}
-	for _, c := range open {
-		got[c.ID] = c
-	}
-	if len(open) != 4 || len(got) != 4 {
-		t.Fatalf("open = %+v; want 4 tickets, each once", open)
-	}
-	for id, want := range map[string]string{inEpic: "backlog", strange: "no-such-lane", twice: "in-progress", onRef: "backlog"} {
-		if got[id].Lane != want {
-			t.Errorf("%s is in %q, want %q", got[id].Title, got[id].Lane, want)
+	for _, newer := range []string{tk.Path, second} {
+		older := map[string]string{tk.Path: second, second: tk.Path}[newer]
+		fileSays(t, older, "todo", "2098-01-01T00:00:00Z")
+		fileSays(t, newer, "in-progress", "2099-01-01T00:00:00Z")
+		w, err := newWebSource(dir)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if !got[strange].Question || got[inEpic].Question {
-		t.Errorf("question: %v and %v, want only the one that asks", got[strange].Question, got[inEpic].Question)
-	}
-	if got[onRef].Place != "ref" || got[strange].Place != "board" {
-		t.Errorf("places: %q and %q, want ref and board", got[onRef].Place, got[strange].Place)
-	}
-	if len(answer.Problems) == 0 {
-		t.Error("nothing says that a ticket lies in two files")
-	}
-	var loose []web.Ticket
-	webGet(t, h, "/api/unassigned", &loose)
-	n := 0
-	for _, c := range loose {
-		if c.ID == twice {
-			n++
+		b, err := w.Board("", "")
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if n != 1 {
-		t.Errorf("the ticket in two files is listed %d times in no epic, want once", n)
-	}
-
-	// Whichever of its files List reads last, the one shown says if it is open.
-	for _, c := range []struct {
-		first, second string
-		open          bool
-	}{{"done", "todo", true}, {"todo", "done", false}} {
-		for _, newer := range []string{old, second} {
-			older := map[string]string{old: second, second: old}[newer]
-			fileSays(t, older, c.first, "2098-01-01T00:00:00Z")
-			fileSays(t, newer, c.second, "2099-01-01T00:00:00Z")
-			webGet(t, h, "/api/tickets", &answer)
-			if shown := slices.ContainsFunc(answer.Tickets, func(x web.Ticket) bool { return x.ID == twice }); shown != c.open {
-				t.Errorf("older file %s, newer %s (%s): shown = %v, want %v", c.first, c.second, filepath.Base(newer), shown, c.open)
-			}
-			// In no epic, in an epic and opened, it is the same ticket.
-			webGet(t, h, "/api/unassigned", &loose)
-			if listed := slices.ContainsFunc(loose, func(x web.Ticket) bool { return x.ID == twice }); listed != c.open {
-				t.Errorf("newer file %s (%s): in no epic = %v, want %v", c.second, filepath.Base(newer), listed, c.open)
-			}
-			var d web.TicketDetail
-			webGet(t, h, "/api/tickets/"+twice, &d)
-			if d.Lane != c.second || d.Place != "board" {
-				t.Errorf("newer file %s (%s): opened it says %s, %s", c.second, filepath.Base(newer), d.Lane, d.Place)
-			}
-			if out, err := runCLI(t, ada, "epic", "add", "magic-login", twice); err != nil {
-				t.Fatalf("epic add: %v\n%s", err, out)
-			}
-			var epics []web.Epic
-			webGet(t, h, "/api/epics", &epics)
-			for _, x := range epics[0].Tickets {
-				if x.ID == twice && (x.Lane != c.second || x.Done == c.open) {
-					t.Errorf("newer file %s (%s): in its epic lane %s, done %v", c.second, filepath.Base(newer), x.Lane, x.Done)
-				}
-			}
-			if out, err := runCLI(t, ada, "epic", "rm", "magic-login", twice); err != nil {
-				t.Fatalf("epic rm: %v\n%s", err, out)
-			}
+		if len(b.Tickets["in-progress"]) != 1 || len(b.Tickets["todo"]) != 0 {
+			t.Errorf("newer %s: in-progress %d, todo %d; want the one card", filepath.Base(newer), len(b.Tickets["in-progress"]), len(b.Tickets["todo"]))
+		}
+		d, err := w.Detail(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d["status"] != "in-progress" {
+			t.Errorf("newer %s: opened it says %v", filepath.Base(newer), d["status"])
+		}
+		// A write goes to the first file by name; it is refused when that is
+		// not the one shown.
+		first := min(tk.Path, second)
+		_, err = w.AddNote(id, web.NoteInput{Text: "seen"})
+		if refused := errors.Is(err, web.ErrConflict); refused != (newer != first) {
+			t.Errorf("newer %s: note: %v", filepath.Base(newer), err)
 		}
 	}
 }
@@ -370,71 +294,6 @@ func fileAway(t *testing.T, s *ticket.Store, id, dir, extra string) {
 	}
 }
 
-// Every ticket is judged by the lanes of its own board and names it, and a file
-// that cannot be read is named instead of missing in silence.
-func TestWebListsOpenTicketsOfEveryBoard(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("JAIRA_HOME", filepath.Join(dir, "home"))
-	if out, err := runCLI(t, dir, "init"); err != nil {
-		t.Fatalf("init: %v\n%s", err, out)
-	}
-	bugsLanes(t, filepath.Join(dir, ticket.DirName, "boards", "bugs", "lanes"))
-	g.dir = dir
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := map[string]string{}
-	add := func(title, board, status string, open bool) {
-		id := createTicket(t, dir, title)
-		tk, err := s.Load(id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		raw, err := os.ReadFile(tk.Path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		d, err := ticket.ParseDoc(raw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for k, v := range map[string]string{"board": board, "status": status} {
-			if err := d.SetScalar(k, v); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if err := os.WriteFile(tk.Path, d.Bytes(), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if open {
-			want[title] = board + "/" + status
-		}
-	}
-	add("open here", "", "todo", true)
-	add("finished here", "", "done", false)
-	add("open there", "bugs", "found", true)
-	add("in a lane that is terminal only here", "bugs", "done", true)
-	add("finished there", "bugs", "fixed", false)
-	add("on a board that is gone", "gone", "done", true)
-	if err := os.WriteFile(filepath.Join(s.TicketsDir(), "01MAZZZZZZZZZZZZZZZZZZZZZZ-broken.md"), []byte("---\nid: [\n---\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	var got web.OpenTickets
-	webGet(t, (&web.Server{Source: newWebSource(s, refs)}).Handler(), "/api/tickets", &got)
-	have := map[string]string{}
-	for _, c := range got.Tickets {
-		have[c.Title] = c.Board + "/" + c.Lane
-	}
-	if !maps.Equal(have, want) {
-		t.Errorf("open = %v\nwant   %v", have, want)
-	}
-	if len(got.Problems) != 1 || !strings.Contains(got.Problems[0], "broken") {
-		t.Errorf("problems = %q; want the broken file named", got.Problems)
-	}
-}
-
 // all=1 lists every ticket that ever was: the logbook and the archive beside
 // the board, each saying where it lies, the logbook's with the day it was
 // filed and a rejected one with its kind and reason; each of them opens, and the opened
@@ -450,15 +309,11 @@ func TestWebListsFiledTicketsAndOpensThem(t *testing.T) {
 	logged := createTicket(t, dir, "Long done")
 	rejected := createTicket(t, dir, "Never")
 
-	g.dir = dir
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	fileAway(t, s, logged, filepath.Join(ticket.LogbookSubdir, "al-20261001"), "")
-	fileAway(t, s, rejected, ticket.ArchiveSubdir,
+	src := webSrc(t, dir)
+	fileAway(t, src.s, logged, filepath.Join(ticket.LogbookSubdir, "al-20261001"), "")
+	fileAway(t, src.s, rejected, ticket.ArchiveSubdir,
 		"rejected-kind: wontfix\nrejected-why: nobody needs it\nrejected-by: Ada Lovelace\nrejected-at: 2026-10-02T09:00:00Z\n")
-	h := (&web.Server{Source: newWebSource(s, refs)}).Handler()
+	h := (&web.Server{Source: src}).Handler()
 
 	var loose []web.Ticket
 	webGet(t, h, "/api/unassigned", &loose)
@@ -481,18 +336,14 @@ func TestWebListsFiledTicketsAndOpensThem(t *testing.T) {
 		t.Errorf("rejected = %+v; want place archive, rejected wontfix for nobody needs it, filed 2026-10-02", c)
 	}
 
-	var d web.TicketDetail
-	webGet(t, h, "/api/tickets/"+logged, &d)
-	if d.Place != "logbook" || d.Rejected != nil {
-		t.Errorf("logged detail = %+v", d)
-	}
-	webGet(t, h, "/api/tickets/"+rejected, &d)
-	if d.Place != "archive" || d.Rejected == nil || d.Rejected.Kind != "wontfix" || d.Rejected.Why != "nobody needs it" {
-		t.Errorf("rejected detail = %+v; want its rejection", d)
-	}
-	webGet(t, h, "/api/tickets/"+open, &d)
-	if d.Place != "board" {
-		t.Errorf("open detail place = %q", d.Place)
+	for id, want := range map[string]bool{logged: true, rejected: true, open: false} {
+		d, err := src.Detail(id)
+		if err != nil {
+			t.Fatalf("detail %s: %v", id, err)
+		}
+		if filed := d["filed_away"] != ""; filed != want {
+			t.Errorf("detail of %s: filed_away = %v; want filed %v", id, d["filed_away"], want)
+		}
 	}
 }
 
@@ -511,14 +362,9 @@ func TestWebRemovesAFiledTicketFromAnEpic(t *testing.T) {
 		}
 	}
 
-	g.dir = ada
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	fileAway(t, s, logged, filepath.Join(ticket.LogbookSubdir, "al-20261001"), "")
-	fileAway(t, s, rejected, ticket.ArchiveSubdir, "rejected-kind: wontfix\nrejected-why: nobody needs it\n")
-	src := newWebSource(s, refs)
+	src := webSrc(t, ada)
+	fileAway(t, src.s, logged, filepath.Join(ticket.LogbookSubdir, "al-20261001"), "")
+	fileAway(t, src.s, rejected, ticket.ArchiveSubdir, "rejected-kind: wontfix\nrejected-why: nobody needs it\n")
 	h := (&web.Server{Source: src, Push: src.push}).Handler()
 
 	for _, id := range []string{logged, rejected} {
@@ -539,26 +385,24 @@ func TestWebListsLanesInBoardOrderWithKind(t *testing.T) {
 	if out, err := runCLI(t, dir, "init"); err != nil {
 		t.Fatalf("init: %v\n%s", err, out)
 	}
-	g.dir = dir
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
+	src := webSrc(t, dir)
 	bugsLanes(t, filepath.Join(dir, ticket.DirName, "boards", "bugs", "lanes"))
 	if err := os.MkdirAll(filepath.Join(dir, ticket.DirName, "boards", "empty", "lanes"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	var boards []web.Board
-	webGet(t, (&web.Server{Source: newWebSource(s, refs)}).Handler(), "/api/boards", &boards)
+	var boards []web.BoardLanes
+	webGet(t, (&web.Server{Source: src}).Handler(), "/api/boards", &boards)
 	bugs := []web.Lane{{ID: "found", Name: "Found", Kind: "work"}, {ID: "done", Name: "Checking", Kind: "work"}, {ID: "fixed", Name: "Fixed", Kind: "terminal"}}
 	if len(boards) != 2 || boards[0].Name != "default" || boards[1].Name != "bugs" || !slices.Equal(boards[1].Lanes, bugs) {
 		t.Fatalf("boards = %+v; want today's, then bugs with %+v", boards, bugs)
 	}
 	lanes := boards[0].Lanes
 	kind := map[string]string{}
+	agentic := map[string]bool{}
 	var order []string
 	for _, l := range lanes {
 		kind[l.ID] = l.Kind
+		agentic[l.ID] = l.Agentic
 		order = append(order, l.ID)
 	}
 	if len(order) == 0 || order[0] != "backlog" {
@@ -567,6 +411,20 @@ func TestWebListsLanesInBoardOrderWithKind(t *testing.T) {
 	for id, want := range map[string]string{"backlog": "work", "human": "human", "signoff": "human", "done": "terminal", "blocked": "parking"} {
 		if kind[id] != want {
 			t.Errorf("%s is %q, want %q", id, kind[id], want)
+		}
+	}
+	// The page draws agent and manual lanes with different icons, on the board
+	// answer too.
+	board, err := src.Board("", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range board.Lanes {
+		agentic["board:"+l.ID] = l.Agentic
+	}
+	for id, want := range map[string]bool{"in-progress": true, "backlog": false, "todo": false, "human": false, "done": false, "blocked": false} {
+		if agentic[id] != want || agentic["board:"+id] != want {
+			t.Errorf("%s agentic = %v, on the board %v, want %v", id, agentic[id], agentic["board:"+id], want)
 		}
 	}
 }
@@ -580,12 +438,7 @@ func TestWebRewritesAnEpicAndRefusesAStaleEditor(t *testing.T) {
 	a := createTicket(t, ada, "Login form")
 	jsonOf(t, ada, "epic", "create", "magic-login", a, "--title", "Login")
 
-	g.dir = ada
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := newWebSource(s, refs)
+	src := webSrc(t, ada)
 	h := (&web.Server{Source: src, Push: src.push}).Handler()
 	var epics []web.Epic
 	webGet(t, h, "/api/epics", &epics)
@@ -661,25 +514,23 @@ func TestWebShowsTheNewerOfFileAndRef(t *testing.T) {
 	}
 	flushRefs()
 
-	g.dir = clone
-	s, err := openStore()
+	src := webSrc(t, clone)
+	tk, err := src.s.Load(h)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tk, err := s.Load(h)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h2 := (&web.Server{Source: newWebSource(s, refs)}).Handler()
+	h2 := (&web.Server{Source: src}).Handler()
 	lanes := func() (string, string, web.Ticket) {
 		var loose []web.Ticket
 		webGet(t, h2, "/api/unassigned", &loose)
 		if len(loose) != 1 {
 			t.Fatalf("unassigned = %+v; want the one ticket", loose)
 		}
-		var d web.TicketDetail
-		webGet(t, h2, "/api/tickets/"+tk.ID, &d)
-		return loose[0].Lane, d.Lane, loose[0]
+		d, err := src.Detail(tk.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return loose[0].Lane, fmt.Sprint(d["status"]), loose[0]
 	}
 
 	fileSays(t, tk.Path, "in-progress", "2026-09-10T08:00:00Z")
@@ -715,13 +566,9 @@ func TestWebCountsSignoffApartFromDone(t *testing.T) {
 		t.Fatalf("move: %v\n%s", err, out)
 	}
 
-	g.dir = ada
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
+	src := webSrc(t, ada)
 	var epics []web.Epic
-	webGet(t, (&web.Server{Source: newWebSource(s, refs)}).Handler(), "/api/epics", &epics)
+	webGet(t, (&web.Server{Source: src}).Handler(), "/api/epics", &epics)
 	if len(epics) != 1 || epics[0].Signoff != 1 || epics[0].Done != 0 || epics[0].Total != 2 {
 		t.Fatalf("epics = %+v; want 1 in signoff, 0 done, of 2", epics)
 	}
@@ -737,12 +584,7 @@ func TestWebClosesReopensAndForcesIntoAClosedEpic(t *testing.T) {
 	b := createTicket(t, ada, "Straggler")
 	jsonOf(t, ada, "epic", "create", "magic-login", a)
 
-	g.dir = ada
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := newWebSource(s, refs)
+	src := webSrc(t, ada)
 	h := (&web.Server{Source: src, Push: src.push}).Handler()
 	if w := webDo(t, h, "POST", "/api/epics/magic-login/close", ""); w.Code != http.StatusConflict {
 		t.Fatalf("close with an open ticket: %d %s; want 409", w.Code, w.Body)
@@ -790,12 +632,7 @@ func TestWebEditsAnEpicsExternalKeys(t *testing.T) {
 	a := createTicket(t, ada, "Login form")
 	jsonOf(t, ada, "epic", "create", "login", a, "--external", "OLD-1")
 
-	g.dir = ada
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := newWebSource(s, refs)
+	src := webSrc(t, ada)
 	h := (&web.Server{Source: src, Push: src.push}).Handler()
 	edit := `{"add_external":["JIRA-1 https://jira.example/browse/JIRA-1"],"drop_external":["old-1"]}`
 	if w := webDo(t, h, "PATCH", "/api/epics/login", edit); w.Code != 200 {
@@ -833,31 +670,65 @@ func TestWebEditsAnEpicsExternalKeys(t *testing.T) {
 func TestWebWritesUnderTheNameThePeopleListGivesNow(t *testing.T) {
 	t.Setenv("JAIRA_USER", "")
 	ada, _ := twoBoards(t)
-	g.dir = ada
-	s, err := openStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := newWebSource(s, refs)
+	src := webSrc(t, ada)
 	h := (&web.Server{Source: src, Push: src.push}).Handler()
-	if s.Actor != "ada" {
-		t.Fatalf("before the alias the page acts as %q, want ada", s.Actor)
+	if src.s.Actor != "ada" {
+		t.Fatalf("before the alias the page acts as %q, want ada", src.s.Actor)
 	}
-	syncer := refs // runCLI below opens a store of its own and replaces refs
 
 	if out, err := runCLI(t, ada, "people", "alias", "Ada Lovelace", "ada"); err != nil {
 		t.Fatalf("alias: %v\n%s", err, out)
 	}
-	refs = syncer
-	g.dir = ada
 	if w := webDo(t, h, "POST", "/api/epics", `{"name":"later"}`); w.Code != 200 {
 		t.Fatalf("create: %d %s", w.Code, w.Body)
 	}
-	if s.Actor != "Ada Lovelace" || refs.Actor != "Ada Lovelace" {
-		t.Errorf("after the alias the page writes as store %q, syncer %q; want Ada Lovelace for both", s.Actor, refs.Actor)
+	if src.s.Actor != "Ada Lovelace" || src.y.Actor != "Ada Lovelace" {
+		t.Errorf("after the alias the page writes as store %q, syncer %q; want Ada Lovelace for both", src.s.Actor, src.y.Actor)
 	}
 	if author := gitOut(t, ada, "log", "-1", "--format=%an", "refs/jaira/epics/later"); strings.TrimSpace(author) != "Ada Lovelace" {
 		t.Errorf("the epic's ref commit is authored by %q, want Ada Lovelace", author)
+	}
+}
+
+// A card without a current file carries the version a move of it names.
+func TestWebCardOnARefCarriesItsVersion(t *testing.T) {
+	for _, place := range []string{"ref", "behind", "file"} {
+		t.Run(place, func(t *testing.T) {
+			d := newDecidable(t, place, "in-progress", "ada", false)
+			var board web.Board
+			webGet(t, d.b.h, strings.TrimSuffix(d.b.base, "/tickets")+"/board", &board)
+			want := any(nil)
+			if place != "file" {
+				want = d.shown()["version"]
+			}
+			if cards := board.Tickets["in-progress"]; len(cards) != 1 || cards[0]["version"] != want {
+				t.Errorf("cards %v; want version %v", cards, want)
+			}
+		})
+	}
+}
+
+// A hand edit somebody sent changes the ref under the updated-at it had.
+func TestWebScanSeesAHandEditOnARef(t *testing.T) {
+	d := newDecidable(t, "ref", "in-progress", "ada", false)
+	w := webSrc(t, d.ada)
+	before, err := w.Scan()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, lease, err := w.y.Repo.Read(d.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.y.Repo.Write(d.id, append(raw, "by hand\n"...), lease); err != nil {
+		t.Fatal(err)
+	}
+	after, err := w.Scan()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Fingerprint == before.Fingerprint {
+		t.Error("the edit went unseen")
 	}
 }
 

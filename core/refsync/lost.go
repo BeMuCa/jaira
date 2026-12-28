@@ -1,6 +1,7 @@
 package refsync
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -19,9 +20,14 @@ type LostRace struct {
 	file string
 }
 
-// Unsent reports whether something of the write is not on its way any more: a
-// milestone or an epic is merged and stays queued, a ticket has left the queue.
-func (l LostRace) Unsent() bool { return l.Kind == outbox.KindTicket || l.Kept != "" }
+// Unsent reports whether something of the write is not on its way any more. What
+// was merged stays queued, or the ref says all of it.
+func (l LostRace) Unsent() bool {
+	if l.Kind == outbox.KindTicket {
+		return !l.Merged && l.Outcome != outbox.Sent
+	}
+	return l.Kept != ""
+}
 
 // lostDir holds the refused writes of every working tree of this clone, each in
 // a file of its own. Filed by the send that met them, whoever runs it — a
@@ -35,9 +41,10 @@ func (y *Syncer) lostDir() string { return filepath.Join(y.RepoState(), "lost-ra
 var lostSeq atomic.Int64
 
 // fileLost files one refusal. It runs before the entry leaves the queue, so a
-// process that dies in between tells it twice rather than never.
+// process that dies in between tells it twice rather than never. A merged ticket
+// write keeps its outcome (Report.TicketLine words it), and is filed once merged.
 func (y *Syncer) fileLost(r Report) error {
-	r.Outcome, r.Root, r.Gone = outbox.Rejected, y.root, y.Store == nil
+	r.Outcome, r.Root, r.Gone = cmp.Or(r.Outcome, outbox.Rejected), y.root, y.Store == nil
 	r.Err = nil // an error does not survive JSON, and Winner says it
 	b, err := json.Marshal(r)
 	if err != nil {
@@ -88,6 +95,55 @@ func (y *Syncer) LostRaces() []LostRace {
 		}
 	}
 	return out
+}
+
+// HeldTickets are the queued ticket writes that wait for 'jaira resolve', as
+// Flush reports them, without asking the remote.
+func (y *Syncer) HeldTickets() []Report {
+	if y == nil || y.Usable() != nil {
+		return nil
+	}
+	entries, err := y.Box.List()
+	if err != nil {
+		return nil // the next flush says why
+	}
+	var out []Report
+	for _, e := range entries {
+		if fields := e.Held(); len(fields) > 0 {
+			out = append(out, Report{Filed: y.filedAs(e.ID),
+				Result: outbox.Result{ID: e.ID, Kind: outbox.KindTicket, Op: e.Op, Outcome: outbox.Held, Fields: fields}})
+		}
+	}
+	return out
+}
+
+// filedAs is the file name of a ticket that is filed away and not on the board,
+// "" for any other.
+func (y *Syncer) filedAs(id string) string {
+	if y.Store == nil {
+		return ""
+	}
+	if _, here := y.localPath(id); here {
+		return ""
+	}
+	if p, ok := y.Store.FiledAwayIDs()[id]; ok {
+		return filepath.Base(p)
+	}
+	return ""
+}
+
+// Settled reports that a hold on file is over: the ticket is no longer held in
+// the working tree that met it, so telling people to resolve it would be wrong.
+func (y *Syncer) Settled(l LostRace) bool {
+	if l.Kind != outbox.KindTicket || l.Outcome != outbox.Held {
+		return false
+	}
+	tree := y
+	if l.Root != "" {
+		tree = y.inTree(l.Root)
+	}
+	e, queued := tree.Box.Pending(l.ID)
+	return !queued || len(e.Held()) == 0
 }
 
 // Told removes refused writes from file. It is called after they were shown.

@@ -1,9 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Button } from '@/shared/ui/button';
-  import * as Card from '@/shared/ui/card';
-  import { Input } from '@/shared/ui/input';
   import { answerName, fetchName, type NameAnswer, type NameQuestion } from '../api/name';
+
+  let { repo, onanswered }: { repo: string; onanswered: () => void } = $props();
 
   let q = $state.raw<NameQuestion>();
   let name = $state('');
@@ -21,14 +20,15 @@
 
   onMount(async () => {
     try {
-      show(await fetchName());
+      show(await fetchName(repo));
     } catch { /* a page without the question is still the page */ }
   });
 
   async function answer(a: NameAnswer) {
     busy = true;
     try {
-      show(await answerName(a));
+      show(await answerName(repo, a));
+      onanswered();
     } catch (err) {
       error = (err as Error).message;
     } finally {
@@ -38,29 +38,39 @@
 </script>
 
 {#if q && q.ask !== ''}
-  <Card.Root size="sm" class="mb-4 max-w-prose"><form class="grid gap-3 px-(--card-spacing)" onsubmit={(e) => { e.preventDefault(); void answer({ do: q?.ask === 'name' ? 'set' : 'here', name: name.trim() }); }}>
+  <form class="choose-name" aria-label="Your name" onsubmit={(e) => { e.preventDefault(); void answer({ do: q?.ask === 'name' ? 'set' : 'here', name: name.trim() }); }}>
     {#if q.ask === 'name'}
-      <label class="grid gap-1">What should jaira call you? <Input bind:value={name} required autocomplete="nickname" /></label>
-      <p class="text-muted-foreground text-sm">The name stands on your tickets, in the chat and in <code>jaira people</code>, on every board of this computer.</p>
+      <label>What should jaira call you? <input class="field" bind:value={name} required autocomplete="nickname" /></label>
+      <p class="hint">The name stands on your tickets, in the chat and in <code>jaira people</code>, on every board of this computer.</p>
     {:else if q.ask === 'rename'}
       <p>On this board you are {q.here}. Rename to {q.name}? {q.here} stays yours as an alias.</p>
     {:else if other}
-      <label class="grid gap-1">Your name on this board <Input bind:value={name} required autocomplete="nickname" /></label>
-      <p class="text-muted-foreground text-sm">Elsewhere you stay {q.name}.</p>
+      <label>Your name on this board <input class="field" bind:value={name} required autocomplete="nickname" /></label>
+      <p class="hint">Elsewhere you stay {q.name}.</p>
     {:else}
       <p>{q.here} is already on this board's people list. Is that you?</p>
     {/if}
-    {#if error}<p class="text-destructive" role="alert">{error}</p>{/if}
-    <div class="flex gap-2">
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    <div class="actions">
       {#if q.ask === 'name' || other}
-        <Button type="submit" disabled={busy}>Save</Button>
+        <button class="btn sm primary" type="submit" disabled={busy}>Save</button>
       {:else if q.ask === 'rename'}
-        <Button disabled={busy} onclick={() => answer({ do: 'rename' })}>Rename</Button>
-        <Button variant="outline" disabled={busy} onclick={() => answer({ do: 'keep' })}>Keep {q.here}</Button>
+        <button class="btn sm primary" type="button" disabled={busy} onclick={() => answer({ do: 'rename' })}>Rename</button>
+        <button class="btn sm" type="button" disabled={busy} onclick={() => answer({ do: 'keep' })}>Keep {q.here}</button>
       {:else}
-        <Button disabled={busy} onclick={() => answer({ do: 'join' })}>That is me</Button>
-        <Button variant="outline" disabled={busy} onclick={() => { other = true; }}>Somebody else</Button>
+        <button class="btn sm primary" type="button" disabled={busy} onclick={() => answer({ do: 'join' })}>That is me</button>
+        <button class="btn sm" type="button" disabled={busy} onclick={() => { other = true; }}>Somebody else</button>
       {/if}
     </div>
-  </form></Card.Root>
+  </form>
 {/if}
+
+<style>
+  .choose-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 20px 8px; padding: 8px 12px; border-radius: var(--r-el); background: var(--neutral); }
+  label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  p { margin: 0; overflow-wrap: anywhere; }
+  .hint { font-size: 12px; color: var(--text2); }
+  .error { color: var(--err-t); }
+  .actions { display: flex; gap: 8px; }
+  @media (max-width: 759px) { .choose-name { margin: 0 12px 8px; } }
+</style>

@@ -3,6 +3,7 @@ package ticket
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestNewBodyMatchesRegressionBaseline asserts NewBody with the two options
@@ -108,5 +109,37 @@ func TestNotesReadsBackWhatAppendNoteWrote(t *testing.T) {
 	}
 	if Notes("# no progress\n") != nil {
 		t.Error("a body without Progress has notes")
+	}
+}
+
+// The Progress heading is a whole line: a deeper heading or a longer name that
+// merely starts with it is another section. Notes, StripNotes and AppendNote
+// all read it through noteSpan, so they must agree.
+func TestProgressHeadingIsAWholeLine(t *testing.T) {
+	note := "- **2026-10-14 08:00 · me** — real\n"
+	for name, tc := range map[string]struct {
+		body  string
+		notes int
+		strip string
+	}{
+		"deeper heading is no Progress":  {"# T\n\n### Progress so far\n\ntext\n", 0, "# T\n\n### Progress so far\n\ntext\n"},
+		"longer name is no Progress":     {"# T\n\n## Progress notes\n\ntext\n", 0, "# T\n\n## Progress notes\n\ntext\n"},
+		"trailing blanks still match":    {"# T\n\n## Progress  \t\n\n" + note + "\n## After\n\nx\n", 1, "# T\n\n\n## After\n\nx"},
+		"real heading after a lookalike": {"# T\n\n### Progress so far\n\ntext\n\n## Progress\n\n" + note, 1, "# T\n\n### Progress so far\n\ntext"},
+	} {
+		if got := len(Notes(tc.body)); got != tc.notes {
+			t.Errorf("%s: %d notes, want %d", name, got, tc.notes)
+		}
+		if got := StripNotes(tc.body); got != tc.strip {
+			t.Errorf("%s: StripNotes = %q, want %q", name, got, tc.strip)
+		}
+	}
+	d := NewDoc(nil, nil, "")
+	d.SetBody("# T\n\n### Progress so far\n\ntext\n")
+	if err := AppendNote(d, "n", time.Now(), "me"); err != nil {
+		t.Fatal(err)
+	}
+	if got := Notes(d.Body()); len(got) != 1 || !strings.Contains(d.Body(), "\n## Progress\n") {
+		t.Errorf("AppendNote under a lookalike must add its own heading, body:\n%s", d.Body())
 	}
 }

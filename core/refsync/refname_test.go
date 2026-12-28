@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/milestone"
+	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -456,6 +457,42 @@ func TestARefThatCarriesAnotherIDIsNoTicket(t *testing.T) {
 	if _, err := grace.syncer.Pull(id, true); err == nil {
 		t.Error("it was pulled")
 	}
+}
+
+// A refused write is merged with what the ref carries, and that result obeys the
+// same two rules: another ticket's content is not taken in, and no link is
+// followed out of the board.
+func TestAMergeOfARefusedWriteStaysInTheBoard(t *testing.T) {
+	ada, grace, id, _ := bothHold(t)
+	content, lease, err := grace.syncer.Repo.Read(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := strings.Replace(string(content), id, "elsewhere/x", 1)
+	if lease, err = grace.syncer.Repo.Write(id, []byte(other), lease); err != nil {
+		t.Fatal(err)
+	}
+	setField(t, ada, id, "goal", "X")
+	offChain(t, ada, id)
+	was := fileOf(t, ada, id)
+	if r := one(t, ada); r.Outcome != outbox.Failed || r.Merged || fileOf(t, ada, id) != was {
+		t.Errorf("another ticket's content: %+v", r)
+	}
+
+	theirs := strings.Replace(string(content), "\n---\n", "\ncontext: TEAM\n---\n", 1)
+	if _, err = grace.syncer.Repo.Write(id, []byte(theirs), lease); err != nil {
+		t.Fatal(err)
+	}
+	dir, outside := ada.store.TicketsDir(), filepath.Join(t.TempDir(), "tickets")
+	if err := os.Rename(dir, outside); err != nil {
+		t.Fatal(err)
+	}
+	symlink(t, outside, dir)
+	before := tree(t, outside)
+	if r := one(t, ada); !errors.Is(r.Err, ticket.ErrOutsideBoard) || r.Merged {
+		t.Errorf("through a link: %+v", r)
+	}
+	sameTree(t, before, tree(t, outside))
 }
 
 // Names a person gave a file by hand arrive byte for byte, and so does a rename.

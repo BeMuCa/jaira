@@ -1,4 +1,5 @@
 import type { Ticket } from '@/entities/ticket';
+import { localDay } from '../../../shared/lib/time.ts';
 
 // Where the place filter puts a ticket. A ticket only on its ref is on the
 // board for everybody who fetches; a rejected one is apart from the archive
@@ -91,13 +92,6 @@ export function toQuery(f: Filter): string {
 export const narrows = (f: Filter) =>
   !!(f.q || f.lane.length || f.tag.length || f.person.length || f.where.length || f.key.length || f.from || f.to);
 
-// The filter where only open tickets are listed: a place picked for the filed
-// ones, whose control is not shown there, does not count.
-export const openOnly = (f: Filter): Filter => ({ ...f, where: [] });
-
-// How many filters are set beside the search: what a folded bar has to say.
-export const countSet = (f: Filter) => CHIPPED.reduce((n, k) => n + f[k].length, f.from || f.to ? 1 : 0);
-
 // Whether the page has to ask the server for the filed tickets too: a place
 // is picked that is not the board, or one is excluded, which leaves others.
 export const wantsFiled = (f: Filter) => f.where.some((c) => c.not || c.value !== 'board');
@@ -124,9 +118,7 @@ function passes(chips: Chip[], carried: (string | undefined)[]): boolean {
 function day(iso: string | undefined): string {
   if (!iso) return '';
   const d = new Date(iso);
-  if (isNaN(d.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return isNaN(d.getTime()) ? '' : localDay(d);
 }
 
 const dateOf = (t: Ticket, f: DateField) => day(f === 'created' ? t.created_at : f === 'updated' ? t.updated_at : t.filed_at);
@@ -175,4 +167,29 @@ export function choices(tickets: Ticket[]) {
   }
   const sorted = (s: Set<string>) => [...s].sort((a, b) => a.localeCompare(b));
   return { lanes: sorted(lanes), tags: sorted(tags), people: sorted(people) };
+}
+
+export const DATE_WORDS: Record<DateField, string> = { created: 'created', updated: 'last changed', filed: 'filed away' };
+
+// One thing that narrows the page, and the filter without it: what the chips
+// beside the closed Filters menu show and take away.
+export interface Condition {
+  id: string;
+  text: string;
+  without: Filter;
+}
+
+export function conditions(f: Filter): Condition[] {
+  const out: Condition[] = [];
+  if (f.q) out.push({ id: 'q', text: `search: ${f.q}`, without: { ...f, q: '' } });
+  for (const k of CHIPPED) {
+    for (const c of f[k]) {
+      out.push({ id: `${k}=${c.value}`, text: `${c.not ? 'not ' : ''}${k}: ${c.value}`, without: { ...f, [k]: removeChip(f[k], c.value) } });
+    }
+  }
+  if (f.from || f.to) {
+    const range = [f.from && `from ${f.from}`, f.to && `to ${f.to}`].filter(Boolean).join(' ');
+    out.push({ id: 'date', text: `${DATE_WORDS[f.date]}: ${range}`, without: { ...f, date: 'created', from: '', to: '' } });
+  }
+  return out;
 }

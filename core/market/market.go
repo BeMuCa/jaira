@@ -18,7 +18,6 @@ import (
 	"net/url"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/release"
@@ -65,6 +64,13 @@ func apiBase() string {
 	if err != nil {
 		return base
 	}
+	// An @ or %40 in the query may be the end of a password with an unescaped ? in
+	// it. Re-encoding can drop that part whole, and ShownAddress would then
+	// show the rest, so such a query is only appended to.
+	if strings.Contains(u.RawQuery, "@") || strings.Contains(u.RawQuery, "%40") {
+		u.RawQuery += "&ref=" + url.QueryEscape(ref)
+		return u.String()
+	}
 	q := u.Query()
 	q.Set("ref", ref)
 	u.RawQuery = q.Encode()
@@ -85,10 +91,14 @@ func pinnedRef() string {
 // installing a prompt that host served.
 func Overridden() string {
 	if v := selfupdate.OverrideOf("JAIRA_MARKET_API"); v != "" {
-		return "JAIRA_MARKET_API=" + v
+		return "JAIRA_MARKET_API=" + selfupdate.ShownAddress(v)
 	}
 	return ""
 }
+
+// Skipped names a JAIRA_MARKET_API that is set but not used, and why; see
+// selfupdate.SkippedOverride.
+func Skipped() string { return selfupdate.SkippedOverride("JAIRA_MARKET_API") }
 
 // Unpinned reports that this build fetches the catalogue unpinned, empty when
 // it is pinned to its own tag. The text is returned rather than printed, like
@@ -123,9 +133,8 @@ type Client struct {
 	HTTP *http.Client
 }
 
-// New returns a Client with an explicit timeout — the zero-value http.Client
-// has none, and a hung TLS handshake would hang the command forever.
-func New() *Client { return &Client{HTTP: &http.Client{Timeout: 30 * time.Second}} }
+// New returns a Client with the release host's timeout and redirect rule.
+func New() *Client { return &Client{HTTP: selfupdate.NewHTTPClient()} }
 
 func (c *Client) client() *http.Client {
 	if c.HTTP != nil {
@@ -191,23 +200,32 @@ func (c *Client) Fetch(ctx context.Context, e Entry) ([]byte, error) {
 // errNotFound distinguishes a missing file from any other failure.
 var errNotFound = errors.New("not found")
 
-func (c *Client) fetch(ctx context.Context, url string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+// fetch checks every address it is given: one the listing names is no redirect,
+// so the client's CheckRedirect never sees it.
+func (c *Client) fetch(ctx context.Context, address string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
+		return nil, selfupdate.CleanError(err)
+	}
+	from, err := url.Parse(apiBase())
+	if err != nil {
+		return nil, selfupdate.CleanError(err)
+	}
+	if err := selfupdate.CheckStep(from, req.URL); err != nil {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json, text/plain;q=0.9, */*;q=0.8")
 	req.Header.Set("User-Agent", "jaira")
 	resp, err := c.client().Do(req)
 	if err != nil {
-		return nil, err
+		return nil, selfupdate.CleanError(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
 		return nil, errNotFound
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: HTTP %d", url, resp.StatusCode)
+		return nil, fmt.Errorf("%s: HTTP %d", selfupdate.ShownAddress(address), resp.StatusCode)
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, maxBody))
 }

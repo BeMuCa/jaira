@@ -175,10 +175,9 @@ func TestNoNetworkStopsTheFlushAndKeepsEverything(t *testing.T) {
 	}
 }
 
-// A lost race is about one ticket and stops nothing. The entry goes, because
-// replaying it would lose again; the local file stays, and the board merges the
-// ref in.
-func TestALostRaceDropsThatEntryAndCarriesOn(t *testing.T) {
+// A lost race is about one ticket and stops nothing. A refused write stays
+// queued for its caller to merge; a refused delete goes.
+func TestALostRaceKeepsTheWriteDropsTheDeleteAndCarriesOn(t *testing.T) {
 	b := box(t)
 	for _, id := range []string{"01AAA", "01BBB"} {
 		if err := b.Queue(id, outbox.OpWrite, []byte(id), "lease", "ada"); err != nil {
@@ -198,11 +197,26 @@ func TestALostRaceDropsThatEntryAndCarriesOn(t *testing.T) {
 	if res[0].Outcome != outbox.Rejected || !errors.Is(res[0].Err, gitref.ErrRaceLost) {
 		t.Errorf("first entry is %+v, want rejected as a lost race", res[0])
 	}
-	if _, ok := b.Pending("01AAA"); ok {
-		t.Error("a rejected write is still queued and would lose again")
+	if _, ok := b.Pending("01AAA"); !ok {
+		t.Error("a refused write is gone before anything merged it")
 	}
 	if res[1].Outcome != outbox.Sent {
 		t.Errorf("second entry is %q; one ticket's race must not stop the queue", res[1].Outcome)
+	}
+}
+
+func TestARefusedDeleteIsDropped(t *testing.T) {
+	b := box(t)
+	if err := b.Queue("01AAA", outbox.OpDelete, nil, "lease", "ada"); err != nil {
+		t.Fatal(err)
+	}
+	f := newFake()
+	f.err["01AAA"] = fmt.Errorf("%w: stale info", gitref.ErrRaceLost)
+	if _, err := b.Flush(f); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := b.Pending("01AAA"); ok {
+		t.Error("a refused delete stays queued and would lose again")
 	}
 }
 
@@ -536,5 +550,29 @@ func TestABrieflyLockedLocalRefNeitherFailsTheFlushNorTheNextWrite(t *testing.T)
 	}
 	if len(res) != 1 || res[0].Outcome != outbox.Sent {
 		t.Fatalf("the next write lost against the first: %+v", res)
+	}
+}
+
+// The states a ticket file has been in move with a taken-over outbox: without
+// them a write from before the takeover would count as somebody else's.
+func TestAdoptTakesThePastStatesOver(t *testing.T) {
+	from, to := t.TempDir(), t.TempDir()
+	old, box := &outbox.Box{Dir: filepath.Join(from, "outbox")}, &outbox.Box{Dir: filepath.Join(to, "outbox")}
+	if err := old.Remember("A", []byte("two"), []byte("one")); err != nil {
+		t.Fatal(err)
+	}
+	if err := box.Remember("A", []byte("four"), []byte("three")); err != nil {
+		t.Fatal(err)
+	}
+	if !old.Past("A", []byte("one")) {
+		t.Fatal("the old outbox does not know its own state")
+	}
+	if err := outbox.Adopt(from, to, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{"one", "three"} {
+		if !box.Past("A", []byte(s)) {
+			t.Errorf("state %q is forgotten", s)
+		}
 	}
 }

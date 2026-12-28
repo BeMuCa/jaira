@@ -14,10 +14,10 @@ import (
 )
 
 type fakeSource struct {
+	waiting    *Waiting
 	epics      []Epic
 	unassigned []Ticket
 	assigned   []string
-	open       OpenTickets
 	err        error
 	// all is what the last Unassigned call was asked for.
 	all bool
@@ -69,18 +69,7 @@ func (f *fakeSource) SetEpic(name string, edit EpicEdit) error {
 	f.assigned = append(f.assigned, "="+name+"/"+*edit.Title)
 	return nil
 }
-func (f *fakeSource) Form(string) (Form, error) { return Form{}, f.err }
-func (f *fakeSource) CreateTicket(n NewTicket) (Created, error) {
-	f.assigned = append(f.assigned, fmt.Sprintf("ticket:%+v", n))
-	return Created{ID: "N", Handle: "N", Sending: Sending{Local: true}}, f.err
-}
-func (f *fakeSource) SetAssignee(id, assignee, was string) (Sending, error) {
-	f.assigned = append(f.assigned, was+">"+assignee+"@"+id)
-	return Sending{Local: true}, f.err
-}
-func (f *fakeSource) Open() (OpenTickets, error) { return f.open, f.err }
-func (f *fakeSource) Boards() ([]Board, error)   { return nil, f.err }
-func (f *fakeSource) Waiting() (Waiting, error)  { return Waiting{Me: "ada"}, f.err }
+func (f *fakeSource) Unread() (int, error) { return 3, f.err }
 func (f *fakeSource) Questions() ([]SummaryQuestion, error) {
 	return []SummaryQuestion{{Question: "Which one?"}}, f.err
 }
@@ -88,8 +77,6 @@ func (f *fakeSource) CloseQuestions(seen []SeenQuestion) ClosedQuestions {
 	f.assigned = append(f.assigned, fmt.Sprintf("close:%v", seen))
 	return ClosedQuestions{Closed: len(seen), Problems: []string{}}
 }
-func (f *fakeSource) Summary() (Summary, error) { return Summary{}, f.err }
-func (f *fakeSource) Unread() (int, error)      { return 3, f.err }
 func (f *fakeSource) Messages(with string) (Messages, error) {
 	return Messages{Notices: []Notice{{Key: "k", Text: secretText}}, Talk: &Talk{With: with}}, f.err
 }
@@ -102,17 +89,46 @@ func (f *fakeSource) MarkNotices(keys []string, done bool) error {
 	return f.err
 }
 func (f *fakeSource) Milestone(id string) (Milestone, error) { return Milestone{ID: id}, f.err }
-func (f *fakeSource) Ticket(id string) (TicketDetail, error) {
-	if id != "A" {
-		return TicketDetail{}, fmt.Errorf("ticket %s: %w", id, ErrNotFound)
+func (f *fakeSource) SetAssignee(id, assignee, was string) error {
+	switch assignee {
+	case "taken":
+		return fmt.Errorf("%s belongs to grace: %w", id, ErrConflict)
+	case "unqueued":
+		f.assigned = append(f.assigned, was+">"+assignee+"@"+id)
+		return &RecordedError{Recorded{Unqueued: map[string]string{id: "not queued"}, NotQueued: "not queued"}}
 	}
-	return TicketDetail{ID: "A", Title: "Login", Notes: []Note{{Author: "ada", Text: "<script>x</script>"}}}, nil
+	f.assigned = append(f.assigned, was+">"+assignee+"@"+id)
+	return f.err
+}
+
+// The new ticket's id is N; a title "unqueued" is made and not queued, "full"
+// is not made at all.
+func (f *fakeSource) CreateTicket(in TicketInput) (string, Written, error) {
+	if in.Title == "full" {
+		return "", nil, errors.New("disk full")
+	}
+	f.assigned = append(f.assigned, fmt.Sprintf("ticket:{Title:%s Goal:%s Context:%s DoD:%v Tags:%v Assignee:%s Board:%s}", in.Title, in.Goal, in.Context, in.DoD, in.Tags, in.Assignee, in.Board))
+	if in.Title == "unqueued" {
+		return "N", nil, &RecordedError{Recorded{Unqueued: map[string]string{"N": "not queued"}, NotQueued: "not queued"}}
+	}
+	return "N", nil, f.err
+}
+func (f *fakeSource) Boards() ([]BoardLanes, error) { return nil, f.err }
+func (f *fakeSource) Summary() (Summary, error)     { return Summary{}, f.err }
+func (f *fakeSource) Waiting() (Waiting, error) {
+	if f.waiting != nil {
+		return *f.waiting, f.err
+	}
+	return Waiting{Me: "ada"}, f.err
 }
 
 func do(t *testing.T, h http.Handler, method, target, body string, hdr ...string) *httptest.ResponseRecorder {
 	t.Helper()
 	r := httptest.NewRequest(method, target, strings.NewReader(body))
 	r.Host = "127.0.0.1:7420"
+	if method != "GET" {
+		r.Header.Set("Content-Type", "application/json")
+	}
 	for i := 0; i+1 < len(hdr); i += 2 {
 		r.Header.Set(hdr[i], hdr[i+1])
 	}
@@ -163,25 +179,6 @@ func TestEmptyListsAreArrays(t *testing.T) {
 	}
 	if got := do(t, h, "GET", "/api/epics", "").Body.String(); !strings.Contains(got, `"tickets":[]`) {
 		t.Fatalf("epics = %s", got)
-	}
-}
-
-// The open tickets have a path of their own beside the single ticket's.
-func TestOpenTickets(t *testing.T) {
-	src := &fakeSource{open: OpenTickets{Tickets: []Ticket{{ID: "B", Handle: "BBBBBB", Title: "loose", Lane: "todo"}}, Problems: []string{"x.md: broken"}}}
-	h := (&Server{Source: src}).Handler()
-	var got OpenTickets
-	w := do(t, h, "GET", "/api/tickets", "")
-	if err := json.Unmarshal(w.Body.Bytes(), &got); w.Code != 200 || err != nil || len(got.Tickets) != 1 || got.Tickets[0].Lane != "todo" || len(got.Problems) != 1 {
-		t.Fatalf("tickets: %d %s (%v)", w.Code, w.Body, err)
-	}
-	src.open = OpenTickets{}
-	if got := strings.TrimSpace(do(t, h, "GET", "/api/tickets", "").Body.String()); got != `{"tickets":[],"problems":[]}` {
-		t.Fatalf("no open ticket = %s, want empty lists", got)
-	}
-	src.err = errors.New("no board")
-	if w := do(t, h, "GET", "/api/tickets", ""); w.Code != 500 || !strings.Contains(w.Body.String(), "no board") {
-		t.Fatalf("a source that fails: %d %s", w.Code, w.Body)
 	}
 }
 
@@ -271,19 +268,6 @@ func TestMoveRemoveCreate(t *testing.T) {
 	}
 }
 
-// An opened ticket answers with its notes as written; rendering them safely
-// is the page's job, and the API must not alter the text.
-func TestTicketDetail(t *testing.T) {
-	h := (&Server{Source: &fakeSource{}}).Handler()
-	w := do(t, h, "GET", "/api/tickets/A", "")
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"dod":[]`) || !strings.Contains(w.Body.String(), `\u003cscript\u003ex`) {
-		t.Fatalf("ticket: %d %s", w.Code, w.Body)
-	}
-	if w := do(t, h, "GET", "/api/tickets/Z", ""); w.Code != 404 {
-		t.Fatalf("unknown ticket: %d", w.Code)
-	}
-}
-
 // A foreign site can reach a loopback port by rebinding its own name to
 // 127.0.0.1, or post a form to it; both carry a host that is not loopback.
 func TestForeignHostAndOriginRefused(t *testing.T) {
@@ -305,6 +289,22 @@ func TestForeignHostAndOriginRefused(t *testing.T) {
 	w = do(t, h, "POST", "/api/epics/login/tickets", `{"id":"B"}`, "Origin", "http://127.0.0.1:7420")
 	if w.Code != 200 {
 		t.Fatalf("same-origin write: %d %s", w.Code, w.Body)
+	}
+}
+
+// A form post from another site cannot say application/json without a
+// preflight, so a write that names another type is refused before any handler.
+func TestWritesAcceptOnlyJSON(t *testing.T) {
+	src := &fakeSource{}
+	h := (&Server{Source: src}).Handler()
+	for _, ct := range []string{"text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x", ""} {
+		w := do(t, h, "POST", "/api/epics/login/tickets", `{"id":"B"}`, "Content-Type", ct)
+		if w.Code != http.StatusUnsupportedMediaType || len(src.assigned) != 0 {
+			t.Errorf("Content-Type %q: %d, assigned %v; want 415 and no write", ct, w.Code, src.assigned)
+		}
+	}
+	if w := do(t, h, "POST", "/api/epics/login/tickets", `{"id":"B"}`, "Content-Type", "application/json; charset=utf-8"); w.Code != 200 {
+		t.Errorf("json with a charset: %d %s", w.Code, w.Body)
 	}
 }
 
@@ -360,6 +360,56 @@ func TestLoopFetchesAtOnceThenWhenDueAndStops(t *testing.T) {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("loop did not stop")
+	}
+}
+
+// The page itself is embedded: 'go install' has no Node and must still ship it.
+func TestServesEmbeddedPage(t *testing.T) {
+	h := (&Server{Source: &fakeSource{}}).Handler()
+	w := do(t, h, "GET", "/", "")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `<div id="app">`) {
+		t.Fatalf("index: %d %.200s", w.Code, w.Body)
+	}
+}
+
+// The page installs as an app: the manifest, a worker and the icons it names
+// are served with types a browser accepts. The worker must not intercept
+// requests (no fetch handler), or the live stream and every write would go
+// through it.
+func TestServesInstallFiles(t *testing.T) {
+	h := (&Server{Source: &fakeSource{}}).Handler()
+	for path, want := range map[string]string{
+		"/manifest.json":        "application/json",
+		"/sw.js":                "javascript",
+		"/icon-192.png":         "image/png",
+		"/icon-512.png":         "image/png",
+		"/apple-touch-icon.png": "image/png",
+	} {
+		w := do(t, h, "GET", path, "")
+		if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Type"), want) {
+			t.Errorf("%s: %d %q; want 200 %s", path, w.Code, w.Header().Get("Content-Type"), want)
+		}
+	}
+	var m struct {
+		Display string `json:"display"`
+		Start   string `json:"start_url"`
+		Icons   []struct {
+			Src, Sizes string
+		} `json:"icons"`
+	}
+	if err := json.Unmarshal(do(t, h, "GET", "/manifest.json", "").Body.Bytes(), &m); err != nil {
+		t.Fatal(err)
+	}
+	if m.Display != "standalone" || m.Start != "/" || len(m.Icons) < 2 {
+		t.Errorf("manifest = %+v", m)
+	}
+	for _, ic := range m.Icons {
+		if w := do(t, h, "GET", "/"+ic.Src, ""); w.Code != 200 {
+			t.Errorf("manifest icon %s: %d", ic.Src, w.Code)
+		}
+	}
+	if sw := do(t, h, "GET", "/sw.js", "").Body.String(); strings.Contains(sw, `addEventListener('fetch'`) || strings.Contains(sw, `addEventListener("fetch"`) {
+		t.Error("sw.js has a fetch handler")
 	}
 }
 
@@ -433,10 +483,11 @@ func TestAllowHostReadsAndNeverWrites(t *testing.T) {
 		{"write, own origin", phone, "POST", "/api/epics/login/tickets", phone, []string{"Origin", "https://" + phone}, 403},
 		{"write, no origin", phone, "POST", "/api/epics/login/tickets", phone, nil, 403},
 		{"write, loopback origin", phone, "POST", "/api/epics/login/tickets", phone, []string{"Origin", "http://127.0.0.1:7420"}, 403},
+		{"a decision's move", phone, "POST", "/api/repos/r/tickets/B/move", phone, nil, 403},
+		{"a decision's note", phone, "POST", "/api/repos/r/tickets/B/notes", phone, nil, 403},
 		{"delete", phone, "DELETE", "/api/epics/login/tickets/B", phone, nil, 403},
+		{"create a ticket", phone, "POST", "/api/repos/r/tickets", phone, []string{"Origin", "https://" + phone}, 403},
 		{"patch", phone, "PATCH", "/api/epics/login", phone, nil, 403},
-		{"a new ticket", phone, "POST", "/api/tickets", phone, []string{"Origin", "https://" + phone}, 403},
-		{"an assignee", phone, "PATCH", "/api/tickets/A", phone, []string{"Origin", "https://" + phone}, 403},
 		{"write through a proxy that rewrites Host", phone, "POST", "/api/epics/login/tickets", "127.0.0.1:7420", forwarded, 403},
 		{"read through such a proxy", phone, "GET", "/api/waiting", "127.0.0.1:7420", forwarded, 200},
 		{"local write stays, flag set", phone, "POST", "/api/epics/login/tickets", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 200},
@@ -447,6 +498,7 @@ func TestAllowHostReadsAndNeverWrites(t *testing.T) {
 			src := &fakeSource{}
 			r := httptest.NewRequest(c.method, c.target, strings.NewReader(`{"id":"B"}`))
 			r.Host = c.host
+			r.Header.Set("Content-Type", "application/json")
 			for i := 0; i+1 < len(c.hdr); i += 2 {
 				r.Header.Set(c.hdr[i], c.hdr[i+1])
 			}
@@ -504,10 +556,10 @@ func TestThePhonesPathsAnswerToAProofOnly(t *testing.T) {
 		{"no signature", name, "/api/decisions", name, origin, 409},
 		{"an ask without signature", name, "/api/asks", name, origin, 409},
 		{"a look without signature", name, "/api/asks/answers", name, origin, 409},
-		{"a change without signature", name, "/api/changes", name, origin, 409},
-		{"a change from another origin", name, "/api/changes", name, []string{"Origin", "https://evil.example"}, 403},
-		{"a change from the page on loopback", name, "/api/changes", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},
 		{"the Summary without signature", name, "/api/summary", name, origin, 409},
+		{"a change without signature", name, "/api/changes", name, origin, 409},
+		{"a change from the page on loopback", name, "/api/changes", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},
+		{"a change from another origin", name, "/api/changes", name, []string{"Origin", "https://evil.example"}, 403},
 		{"the Summary from the page on loopback", name, "/api/summary", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},
 		{"the workers without signature", name, "/api/workers", name, origin, 409},
 		{"the workers from the page on loopback", name, "/api/workers", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},

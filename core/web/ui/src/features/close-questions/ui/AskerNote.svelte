@@ -6,4 +6,9 @@
   const text = $derived(askerText(question));
 </script>
 
-{#if text}<p class={['text-sm', question.asker === 'gone' ? 'text-look' : 'text-muted-foreground']}>{text}</p>{/if}
+{#if text}<p class:gone={question.asker === 'gone'}>{text}</p>{/if}
+
+<style>
+  p { margin: 0; font-size: 12px; color: var(--text2); }
+  .gone { color: var(--t-orange); }
+</style>

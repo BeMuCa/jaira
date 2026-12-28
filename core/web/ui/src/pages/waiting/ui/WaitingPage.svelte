@@ -3,13 +3,12 @@
   import type { OpenQuestion } from '@/entities/message';
   import { newId, sign, usePhone, type PhoneInfo } from '@/entities/phone';
   import type { Project } from '@/entities/project';
-  import { fetchSync } from '@/entities/sync';
   import { closeQuestions, CloseSeveral, fetchQuestions } from '@/features/close-questions';
   import { Refused } from '@/shared/api';
   import { clock } from '@/shared/lib';
   import { fetchAnswers, sendAsk, sendDecision } from '../api/phone';
   import { fetchSummary } from '../api/summary';
-  import { fetchWaiting } from '../api/waiting';
+  import { fetchSync, fetchWaiting } from '../api/waiting';
   import { fetchWorkers } from '../api/workers';
   import { answered, askedMessage, askPayload, inReach, keyOf, lookPayload, ofKey, readerOf, settled, unsent, type Answer, type Asked, type Kind } from '../model/ask';
   import { carried, decidedMessage, isCockpitGone, isMovedSince, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked } from '../model/decide';
@@ -21,8 +20,6 @@
   import { visit, type Seen } from '../model/visit';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
   import type { Workers } from '../model/workers';
-  import { Button } from '@/shared/ui/button';
-  import * as Tabs from '@/shared/ui/tabs';
   import DecideForm from './DecideForm.svelte';
   import MessageCard from './MessageCard.svelte';
   import OverviewView from './OverviewView.svelte';
@@ -33,9 +30,8 @@
   import WorkersView from './WorkersView.svelte';
 
   // isOverview: the cockpit's Overview, under #overview: a bookmark opens it,
-  // and Back leaves it. oncounted hears how many tickets the list holds
-  // and whether all of it was read.
-  let { project, isOverview, oncounted }: { project: Project; isOverview: boolean; oncounted: (counted: { n: number; isWhole: boolean }) => void } = $props();
+  // and Back leaves it.
+  let { project, isOverview }: { project: Project; isOverview: boolean } = $props();
 
   const REFRESH_MS = 60_000;
   // While a decision is on its way, what became of it is asked for sooner.
@@ -75,7 +71,6 @@
       // sit under a finger on its way to Execute.
       if (open !== undefined) chosen = open;
       cards = cardsOf(answer);
-      oncounted({ n: cards.length, isWhole: answer.problems.length === 0 });
       listedAt = from + phone.ahead;
       for (const c of cards) marks[c.key] = carried(marks[c.key], c, open === c.key || !!typed[c.key]?.trim());
       // Marks and words stay through a refusal and a change, and go with the ticket.
@@ -258,7 +253,7 @@
     try {
       const o = await readSession();
       if (!o) return;
-      const got = await fetchQuestions({ open: o, id: '', at: phone.here() });
+      const got = await fetchQuestions(project.key, { open: o, id: '', at: phone.here() });
       // As for the Summary, nor over what was closed meanwhile.
       if (n !== recordReads || until === undefined) return;
       records = got.questions;
@@ -281,7 +276,7 @@
     try {
       const o = await readSession();
       if (!o) { isLockedOut = true; return; }
-      const { problems: left } = await closeQuestions(all, { open: o, id: newId(), at: phone.here() });
+      const { problems: left } = await closeQuestions(project.key, all, { open: o, id: newId(), at: phone.here() });
       recordReads++;
       // Which ones were not is in words alone: the records say it below.
       if (left.length === 0) {
@@ -462,9 +457,7 @@
   });
 </script>
 
-<div class="mx-auto max-w-3xl">
-  <h1>{isOverview ? 'Overview' : 'Waiting for me'}</h1>
-  {#if readAt && !isOverview}<p class="text-muted-foreground">{me} · read {clock(readAt)}</p>{/if}
+  {#if readAt && !isOverview}<p class="muted">{me} · read {clock(readAt)}</p>{/if}
   {#if error}
     <MessageCard message={listFailed(error, isAnswer, !!readAt, new Date(now).toISOString())} isAlert />
   {/if}
@@ -487,41 +480,39 @@
         {#snippet summaryTab()}<SummaryView {summary} tickets={readAt ? cards : undefined} unread={problems} now={now + phone.ahead * 1000} {before} error={summaryError} />{/snippet}
         {#snippet workersTab()}<WorkersView all={workers} now={now + phone.ahead * 1000} error={workersError} />{/snippet}
       </OverviewView>
-    {:else if phone.info}<p class="text-muted-foreground px-4 py-12 text-center">Unlock the page to see what runs on the computer.</p>
-    {:else if readAt}<p class="text-muted-foreground px-4 py-12 text-center">The Overview is shown only on a registered device, under the name jaira web was given with --allow-host.</p>{/if}
+    {:else if phone.info}<p class="empty">Unlock the page to see what runs on the computer.</p>
+    {:else if readAt}<p class="empty">The Overview is shown only on a registered device, under the name jaira web was given with --allow-host.</p>{/if}
   {:else}
   {#if isLockedOut}<MessageCard message={messageOf({ kind: 'locked' }, 'Nothing was sent: the page is locked. Unlock it and press again; what you typed is kept.')} isAlert />{/if}
   {#if until !== undefined}
-    <section class="mt-3" aria-label="Questions from the chats">
+    <section aria-label="Questions from the chats">
       {#each gone.slice(0, DECIDED_SHOWN) as [key, q] (key)}
         <MessageCard message={askedMessage(asks[key]!, q.ask.ticket ?? NO_TICKET, q.ask.question)} />
       {/each}
       {#each left as { key, ask, kept } (key)}
         <MessageCard message={messageOf({ kind: 'answerLeft' }, `${ask.question}\nThis question is no longer open in these words. Your answer to it is not known to have arrived:\n${kept.join('\n')}`, { ticket: ask.ticket ?? NO_TICKET })} />
-        <Button variant="outline" class="mb-3" onclick={() => delete drafts[key]}>Discard my answer</Button>
+        <button class="btn" onclick={() => delete drafts[key]}>Discard my answer</button>
       {/each}
       {#if asks[QUESTIONS]?.state === 'failed'}
         <MessageCard message={messageOf({ kind: 'questionsUnread' }, `${questions ? 'The questions below may be out of date.' : 'The open questions of the chats are not known.'} ${asks[QUESTIONS].answer}`, { at: new Date(asks[QUESTIONS].at * 1000).toISOString() })} isAlert />
-        <Button variant="outline" class="mb-3" onclick={askQuestions}>Read the questions again</Button>
-      {:else if listed === undefined}<p class="text-muted-foreground">Asking the cockpit for the open questions of the chats…</p>
-      {:else if listed.length === 0}<p class="text-muted-foreground">{records.length === 0 ? 'No question from the chats is open.' : 'The cockpit lists no open question. Those still on record can be closed here:'}</p>{/if}
-      {#if closeError}<p class="text-destructive my-2 whitespace-pre-line" role="alert">Not closed: {closeError}</p>{/if}
-      {#if recordsError}<p class="text-destructive my-2" role="alert">Not every question can be closed here: {recordsError}</p>{/if}
-      {#if records.length > 0}<div class="my-3"><CloseSeveral questions={records} now={now + phone.ahead * 1000} isBusy={isClosing} onclose={close} /></div>{/if}
+        <button class="btn" onclick={askQuestions}>Read the questions again</button>
+      {:else if listed === undefined}<p class="muted">Asking the cockpit for the open questions of the chats…</p>
+      {:else if listed.length === 0}<p class="muted">{records.length === 0 ? 'No question from the chats is open.' : 'The cockpit lists no open question. Those still on record can be closed here:'}</p>{/if}
+      {#if closeError}<MessageCard message={messageOf({ kind: 'again' }, `Not closed: ${closeError}`)} isAlert />{/if}
+      {#if recordsError}<MessageCard message={messageOf({ kind: 'questionsUnread' }, `Not every question can be closed here: ${recordsError}`)} isAlert />{/if}
+      {#if records.length > 0}<CloseSeveral questions={records} now={now + phone.ahead * 1000} isBusy={isClosing} onclose={close} />{/if}
       {#each listed ?? [] as q (questionKey(q))}
         <QuestionCard question={q} record={recordIn(q, records)} {isClosing} onclose={(r) => close([r])} {now} asked={asks[answerKey(q)]} bind:draft={drafts[questionKey(q)]!} onsend={(answer) => send(q, answer)} />
       {/each}
     </section>
   {/if}
 
-  <Tabs.Root bind:value={() => show, (v) => { show = v as Show; chosen = undefined; }} class="mt-4 gap-3">
-  <Tabs.List aria-label="Filter" class="w-full">
+  <div class="tabs" role="group" aria-label="Filter">
     {#each TABS as [key, label] (key)}
-      <Tabs.Trigger value={key}>{label} {cards.filter((c) => passes(c, key)).length}</Tabs.Trigger>
+      <button class="btn" aria-pressed={show === key} onclick={() => { show = key; chosen = undefined; }}>{label} {cards.filter((c) => passes(c, key)).length}</button>
     {/each}
-  </Tabs.List>
+  </div>
 
-  <Tabs.Content tabindex={-1} value={show} class="text-[length:inherit]">
     {#each shown as card (card.key)}
       {@const translation = asks[keyOf('translate', card.key, card.stand)]}
       {@const tr = readerOf(translation)}
@@ -536,9 +527,6 @@
           {tr} explained={(note) => asks[keyOf('explain', card.key, note)]} onexplain={(note) => explain(card, note)} />
       {/snippet}
     {:else}
-      {#if readAt}<p class="text-muted-foreground px-4 py-12 text-center">{cards.length === 0 ? 'Nothing waits for you.' : 'Nothing of this kind.'}</p>{:else if !error}<p class="text-muted-foreground px-4 py-12 text-center">Loading…</p>{/if}
+      {#if readAt}<p class="empty">{cards.length === 0 ? 'Nothing waits for you.' : 'Nothing of this kind.'}</p>{:else if !error}<p class="empty">Loading…</p>{/if}
     {/each}
-  </Tabs.Content>
-  </Tabs.Root>
   {/if}
-</div>

@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -107,5 +108,46 @@ func TestDeleteCanBeCancelledAndXStillArchives(t *testing.T) {
 		if o.ID == sel.ID {
 			t.Error("x left the ticket on the board")
 		}
+	}
+}
+
+// A ticket another one points at is refused as in the CLI and the web: a
+// dangling link is an error validate reports and a blocker that never clears.
+func TestDeleteRefusesAReferencedTicketInTheBoard(t *testing.T) {
+	for _, field := range []string{ticket.FieldBlockedBy, ticket.FieldFollows} {
+		t.Run(field, func(t *testing.T) {
+			m := newTestModel(t, 150, 32)
+			tk := openFirstTicket(t, m)
+			fields := map[string]string{
+				ticket.FieldID:     ticket.NewID(time.Now()),
+				ticket.FieldTitle:  "points at the other",
+				ticket.FieldStatus: "backlog",
+			}
+			lists := map[string][]string{}
+			if field == ticket.FieldFollows {
+				fields[field] = tk.ID
+			} else {
+				lists[field] = []string{tk.ID}
+			}
+			dependent, err := m.store.Create(fields, lists, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			m.Update(tea.KeyPressMsg{Code: 'X', Text: "X"})
+			typeInto(m, ticket.Handle(tk.ID))
+			m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+
+			if _, err := m.store.Load(tk.ID); err != nil {
+				t.Fatalf("a referenced ticket was deleted: %v", err)
+			}
+			if !strings.Contains(m.message, ticket.Handle(dependent.ID)) || strings.Contains(m.message, "--force") {
+				t.Errorf("message = %q, want it to name %s and not offer --force", m.message, ticket.Handle(dependent.ID))
+			}
+			m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
+			if m.mode != modeDetail || m.detail == nil || m.detail.ID != tk.ID {
+				t.Errorf("closing the message left mode %v, want the ticket still open", m.mode)
+			}
+		})
 	}
 }

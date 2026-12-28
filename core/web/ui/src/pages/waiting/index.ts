@@ -1,1 +1,1 @@
-export { default as WaitingPage } from './ui/WaitingPage.svelte';
+export { default as WaitingPage } from './ui/WaitingRoot.svelte';

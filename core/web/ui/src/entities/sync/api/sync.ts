@@ -1,4 +1,4 @@
-import { request } from '@/shared/api';
+import { repoApi, request } from '@/shared/api';
 import type { SyncState } from '../model/types';
 
-export const fetchSync = () => request<SyncState>('/api/sync');
+export const fetchSync = (repo: string) => request<SyncState>(repoApi(repo, '/sync'));

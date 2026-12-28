@@ -98,7 +98,7 @@ func TestMMovesTheOpenTicketWhateverOpenedIt(t *testing.T) {
 				t.Fatalf("mode %v, detail %v; want %s open", m.mode, m.detail, ticket.Handle(id))
 			}
 			press(m, "m")
-			if bar := stripANSI(m.statusBar()); m.mode != modeMove || !strings.Contains(bar, "move "+ticket.Handle(id)+" to:") {
+			if bar := stripANSI(m.statusBar(m.height)); m.mode != modeMove || !strings.Contains(bar, "move "+ticket.Handle(id)+" to:") {
 				t.Fatalf("mode %v, the picker does not name %s: %q", m.mode, ticket.Handle(id), bar)
 			}
 			m.moveTarget = laneOrder(t, m, "todo")
@@ -242,7 +242,7 @@ func TestATicketOfAnotherBoardGoesByItsOwnLanes(t *testing.T) {
 	}{
 		{"move", "draft", "", "proof", func(m *Model) {
 			press(m, "m")
-			if bar := stripANSI(m.statusBar()); !strings.HasSuffix(bar, "[Draft] Proof Published") || strings.Contains(bar, "Backlog") {
+			if bar := stripANSI(m.statusBar(m.height)); !strings.HasSuffix(bar, "[Draft] Proof Published") || strings.Contains(bar, "Backlog") {
 				t.Errorf("the picker offers %q, want the lanes of docs", bar)
 			}
 			press(m, "j")
@@ -332,7 +332,7 @@ func TestTheMovePickerAlwaysShowsThePickedLane(t *testing.T) {
 		press(m, "m")
 		for i, l := range m.lanes.Lanes {
 			m.moveTarget = i
-			bar := stripANSI(m.statusBar())
+			bar := stripANSI(m.statusBar(m.height))
 			if !strings.Contains(bar, "["+l.Name+"]") || !strings.HasPrefix(bar, "move "+ticket.Handle(m.moving.ID)+" to: ") || lipgloss.Width(bar) > w {
 				t.Errorf("w=%d, %s picked: %q", w, l.ID, bar)
 			}

@@ -1,9 +1,6 @@
 <script lang="ts">
   import type { OpenQuestion } from '@/entities/message';
   import { AskerNote } from '@/features/close-questions';
-  import { Button } from '@/shared/ui/button';
-  import * as Card from '@/shared/ui/card';
-  import { Textarea } from '@/shared/ui/textarea';
   import MessageCard from './MessageCard.svelte';
   import { askedMessage, stepText, type Asked } from '../model/ask';
   import { messageOf } from '../model/message';
@@ -24,27 +21,37 @@
   const id = $props.id();
 </script>
 
-<Card.Root size="sm" class="tone-look mb-3 gap-2 border-l-4 border-l-(--tone) px-(--card-spacing)">
-  <p class="text-xl"><b class="font-mono">{ask.ticket ?? NO_TICKET}</b></p>
-  <p class="text-muted-foreground flex flex-wrap gap-x-3 text-sm"><span>{question.title}</span>{#if ask.askedAt} <span>asked {waited(new Date(ask.askedAt).toISOString(), now)} ago</span>{/if}</p>
-  <h3 class="text-lg leading-snug" id="{id}-question">{ask.question}</h3>
-  {#if ask.body}<p class="whitespace-pre-line">{ask.body}</p>{/if}
+<article class="wait-card tone-look">
+  <p class="num"><b class="mono">{ask.ticket ?? NO_TICKET}</b></p>
+  <p class="meta muted"><span>{question.title}</span>{#if ask.askedAt} <span>asked {waited(new Date(ask.askedAt).toISOString(), now)} ago</span>{/if}</p>
+  <h3 id="{id}-question">{ask.question}</h3>
+  {#if ask.body}<p class="pre">{ask.body}</p>{/if}
   {#if record}<AskerNote question={record} />{/if}
   {#if ask.options.length > 0}
-    <div class="grid gap-2" role="group" aria-labelledby="{id}-question">
+    <div class="options" role="group" aria-labelledby="{id}-question">
       {#each ask.options as option, i (i)}
-        <Button variant="outline" class={['h-auto min-h-9 touch:h-auto touch:min-h-11 justify-start py-2 text-left text-[length:inherit] whitespace-pre-line shrink', option === recommended && 'border-good dark:border-good']} aria-pressed={draft.picked === option} disabled={isOver} onclick={() => (draft = drafted(question, draft, { picked: draft.picked === option ? undefined : option, typed: draft.typed }))}>{option}</Button>
+        <button class={['btn', option === recommended && 'recommended']} aria-pressed={draft.picked === option} disabled={isOver} onclick={() => (draft = drafted(question, draft, { picked: draft.picked === option ? undefined : option, typed: draft.typed }))}>{option}</button>
       {/each}
     </div>
   {/if}
   <label for="{id}-typed">{ask.options.length > 0 ? 'Or in your own words' : 'Your answer'}</label>
-  <Textarea id="{id}-typed" rows={2} disabled={isOver} value={draft.typed} oninput={(e) => (draft = drafted(question, draft, { typed: e.currentTarget.value }))} />
-  {#if answer}<p class="whitespace-pre-line"><b>Sends:</b> {answer}</p>{/if}
+  <textarea id="{id}-typed" class="field" rows="2" disabled={isOver} value={draft.typed} oninput={(e) => (draft = drafted(question, draft, { typed: e.currentTarget.value }))}></textarea>
+  {#if answer}<p class="pre"><b>Sends:</b> {answer}</p>{/if}
   {#if changed && !isOver}
     <MessageCard message={messageOf({ kind: 'lookAgain' }, 'This question changed while you were answering it. Your answer is kept; read the question again before you send it.')} isAlert />
-    <Button variant="outline" onclick={() => (draft = looked(question, draft))}>I have looked</Button>
+    <button class="btn" onclick={() => (draft = looked(question, draft))}>I have looked</button>
   {/if}
-  <Button size="lg" disabled={isOver || changed || answer === ''} onclick={() => onsend(answer)}>{asked?.state === 'asking' ? stepText(asked, 'passing it on…') : 'Send answer'}</Button>
-  {#if record}<Button variant="outline" disabled={isOver || isClosing} onclick={() => onclose(record)}>Close without an answer</Button>{/if}
+  <button class="btn primary" disabled={isOver || changed || answer === ''} onclick={() => onsend(answer)}>{asked?.state === 'asking' ? stepText(asked, 'passing it on…') : 'Send answer'}</button>
+  {#if record}<button class="btn" disabled={isOver || isClosing} onclick={() => onclose(record)}>Close without an answer</button>{/if}
   {#if asked && asked.state !== 'asking'}<MessageCard message={askedMessage(asked, ask.ticket)} />{/if}
-</Card.Root>
+</article>
+
+<style>
+  .num { font-size: 1.25rem; }
+  .meta { display: flex; flex-wrap: wrap; gap: 0.1rem 0.75rem; font-size: 0.95rem; }
+  h3 { margin: 0; font-size: 1.1rem; line-height: 1.3; }
+  .pre { white-space: pre-line; }
+  .options { display: grid; gap: 0.5rem; }
+  .options button { justify-content: flex-start; padding: 0.5rem 0.75rem; text-align: start; white-space: pre-line; }
+  .recommended { border: 1px solid var(--ok); }
+</style>

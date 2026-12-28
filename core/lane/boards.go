@@ -74,6 +74,17 @@ func Boards(root string) []string {
 	return out
 }
 
+// BoardLaneDirs are the lanes/ directories of the named boards, for a caller
+// that watches or stats the lane files. A board created after the call is not
+// in it.
+func BoardLaneDirs(root string) []string {
+	var out []string
+	for _, n := range Boards(root) {
+		out = append(out, boardLanesDir(root, n))
+	}
+	return out
+}
+
 // LoadBoard resolves the lanes of board name in root; "" or "default" is
 // today's board and goes through Load unchanged.
 //
@@ -116,7 +127,7 @@ func BoardOf(t *ticket.Ticket) string {
 // hasLaneFiles reports whether dir holds a lane file: what makes a directory
 // under .jaira/boards/ a board.
 func hasLaneFiles(dir string) bool {
-	m, _ := filepath.Glob(filepath.Join(dir, "*.md"))
+	m, _ := laneFilePaths(dir)
 	return len(m) > 0
 }
 

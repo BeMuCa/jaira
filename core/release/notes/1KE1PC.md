@@ -1,0 +1,1 @@
+- On the web board, a change made while the page is still loading now shows up by itself; you no longer have to wait for another change or reload the page.

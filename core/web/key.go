@@ -6,8 +6,9 @@ import (
 	"strings"
 )
 
-// ProjectKey is the name a project has in an address: a slug of its directory
-// name and the first six hex digits of a hash of its canonical path
+// ProjectKey is the name a project has in an address, /api/repos/{key}/ and
+// /p/{key}/: a slug of its
+// directory name and the first six hex digits of a hash of its canonical path
 // (core/project.Canonical), as in "jaira-3f9a1c". The slug is for the person
 // reading the address; the hash is what keeps two checkouts called "app" apart
 // and the key the same after a restart.

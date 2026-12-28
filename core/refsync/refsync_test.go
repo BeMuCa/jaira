@@ -43,19 +43,25 @@ func twoSides(t *testing.T) (ada, grace side, remote string) {
 		run(t, root, "git", "clone", "--quiet", bare, dir)
 		run(t, dir, "git", "config", "user.name", name)
 		run(t, dir, "git", "config", "user.email", name+"@example.test")
-		s, err := ticket.At(dir)
-		if err != nil {
-			t.Fatalf("store at %s: %v", dir, err)
-		}
-		if _, err := s.Init(); err != nil {
-			t.Fatalf("init %s: %v", dir, err)
-		}
-		s.Actor = name
-		y := refsync.New(s, "origin", name)
-		s.Recorder = y
-		return side{store: s, syncer: y, dir: dir}
+		return sideAt(t, dir, name)
 	}
 	return mk("ada"), mk("grace"), bare
+}
+
+// sideAt opens the clone in dir as the board of the person name.
+func sideAt(t *testing.T, dir, name string) side {
+	t.Helper()
+	s, err := ticket.At(dir)
+	if err != nil {
+		t.Fatalf("store at %s: %v", dir, err)
+	}
+	if _, err := s.Init(); err != nil {
+		t.Fatalf("init %s: %v", dir, err)
+	}
+	s.Actor = name
+	y := refsync.New(s, "origin", name)
+	s.Recorder = y
+	return side{store: s, syncer: y, dir: dir}
 }
 
 // create files a ticket the way capture works: nobody owns it. A captured
@@ -150,8 +156,8 @@ func TestARejectedWriteNamesWhoWasQuicker(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ada flush: %v", err)
 	}
-	if len(reports) != 1 || reports[0].Outcome != outbox.Rejected {
-		t.Fatalf("want one rejected, got %+v", reports)
+	if len(reports) != 1 || !reports[0].Merged {
+		t.Fatalf("want one merged, got %+v", reports)
 	}
 	w := reports[0].Winner
 	if w == nil {
@@ -167,14 +173,14 @@ func TestARejectedWriteNamesWhoWasQuicker(t *testing.T) {
 		t.Errorf("the line shown to the user is %q", line)
 	}
 
-	// Ada's local file is untouched by the rejection: the board reconciles it
-	// with the ref, and nothing about that belongs to the queue.
+	// The refused write is merged into grace's version: her lane is further
+	// along and her assignee is kept, in Ada's file too.
 	tk, err := ada.store.Load(id)
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if tk.Status != "in-progress" {
-		t.Errorf("the local file was changed by a rejection: %q", tk.Status)
+	if tk.Status != "review" || tk.Assignee != "grace" {
+		t.Errorf("the local file is %q / %q, want grace's version merged in", tk.Status, tk.Assignee)
 	}
 }
 
@@ -700,7 +706,7 @@ func TestStealingRecordsWhoItWasTakenFrom(t *testing.T) {
 // who handed it over alone: the assignee did not change.
 func TestAPullByTheHolderKeepsWhoHandedItOver(t *testing.T) {
 	ada, grace, _ := twoSides(t)
-	id := sent(t, ada, "handed to grace")
+	id := createSent(t, ada, "handed to grace")
 	assign(t, ada, id, "grace")
 	if _, err := grace.syncer.Pull(id, false); err != nil {
 		t.Fatalf("grace pull: %v", err)
@@ -715,7 +721,7 @@ func TestAPullByTheHolderKeepsWhoHandedItOver(t *testing.T) {
 
 	// The holder is stored under an alias of the puller's name: the same
 	// person, so the pull must not restamp who handed the ticket over.
-	aliased := sent(t, ada, "handed to gracie")
+	aliased := createSent(t, ada, "handed to gracie")
 	assign(t, ada, aliased, "gracie")
 	grace.syncer.IsMine = func(who string) bool { return who == "grace" || who == "gracie" }
 	if _, err := grace.syncer.Pull(aliased, false); err != nil {
@@ -923,9 +929,10 @@ func listed(ts []*ticket.Ticket, id string) bool {
 	return false
 }
 
-// A file behind its newest state here is brought up to it by a pull. A write that
-// has not been sent is part of that state, so it is in the file afterwards.
-func TestPullBringsAStaleFileUpToTheUnsentWrite(t *testing.T) {
+// A file behind its ref is brought up to it by a pull. With a write that has
+// not been sent, the ref cannot contain it: the pull puts the queued write back
+// instead, and keeps what the file held.
+func TestPullPutsAnUnsentWriteBackOverAnOldFile(t *testing.T) {
 	ada, _, _ := twoSides(t)
 	id := create(t, ada, "unsent and stale")
 	// A write stamps updated-at, which create leaves out; the ref needs one
@@ -950,11 +957,15 @@ func TestPullBringsAStaleFileUpToTheUnsentWrite(t *testing.T) {
 	if err := os.WriteFile(tk.Path, []byte(stale), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ada.syncer.Pull(id, false); err != nil {
-		t.Fatal(err)
+	got, err := ada.syncer.Pull(id, false)
+	if err != nil || !got.Restored {
+		t.Fatalf("pull did not restore the unsent write: %+v %v", got, err)
 	}
-	if got, _ := os.ReadFile(tk.Path); string(got) != string(raw) {
-		t.Errorf("want the file at the unsent write:\n%s", got)
+	if now, _ := os.ReadFile(tk.Path); string(now) != string(raw) {
+		t.Errorf("not the unsent write:\n%s", now)
+	}
+	if kept, _ := os.ReadFile(got.Kept); string(kept) != stale {
+		t.Errorf("the replaced file was not kept: %q", kept)
 	}
 }
 

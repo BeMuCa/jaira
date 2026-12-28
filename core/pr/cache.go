@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -19,6 +20,13 @@ const CacheFile = "pr-state.json"
 // that a merge shows up on the next pass. A merged pull request stays merged,
 // and that answer is kept for good.
 const OpenFor = 2 * time.Minute
+
+// Wait is Ask as the gates read it: the one place an Answer becomes a PRWait,
+// shared by the command line, the terminal board and the web page.
+func (c *Checker) Wait(n int) gate.PRWait {
+	a := c.Ask(n)
+	return gate.PRWait{Merged: a.Merged(), Why: a.Why()}
+}
 
 // Checker answers what a blocked-by entry pr#<n> waits on, asking the forge
 // at most once per number and process, and not at all while the cache file

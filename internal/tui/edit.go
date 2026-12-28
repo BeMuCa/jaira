@@ -6,7 +6,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/edit"
+	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -46,6 +47,8 @@ func (m *Model) startEdit() {
 // It is false when the value was not written: the reason is on the screen then,
 // and what was typed is still in the editor behind it.
 func (m *Model) commitEdit() bool {
+	// What a ticket file cannot hold is dropped, not refused.
+	m.editBuf = edit.StripControl(m.editBuf)
 	if d := m.editDraft(); d != nil {
 		d.fields[editableFields[m.editIdx].field] = m.editBuf
 		return true
@@ -62,16 +65,12 @@ func (m *Model) commitEdit() bool {
 		m.returnTo = modeEdit
 		return false
 	}
-	// The same closed set 'jaira set' enforces, storing the value it hands
-	// back. A mode the worker does not recognise reads as autonomous, so
-	// typing one here has to be refused rather than stored.
-	val := m.editBuf
-	if f.field == ticket.FieldMode {
-		canon, ok := ticket.CanonicalMode(val)
-		if !ok {
-			return refuse(fmt.Sprintf("mode is %q or empty", ticket.ModeConversational))
-		}
-		val = canon
+	// The same write 'jaira set' makes: a mode the worker does not recognise
+	// reads as autonomous, so it is refused rather than stored; readiness is
+	// derived from the gate and recomputed after any field that feeds it.
+	change, err := edit.PatchChange(m.store, identity.People(m.store.Root), []edit.Assignment{{Key: f.field, Value: m.editBuf}}, nil)
+	if err != nil {
+		return refuse(err.Error())
 	}
 	id, shown := m.detail.ID, f.get(m.detail)
 	if _, err := m.store.Mutate(id, func(t *ticket.Ticket) error {
@@ -81,14 +80,7 @@ func (m *Model) commitEdit() bool {
 			return fmt.Errorf("somebody else changed %s of %s while you typed; nothing was written. It is now:\n\n  %s\n\nSave again to put yours in its place",
 				f.name, ticket.Handle(id), now)
 		}
-		return t.Doc().SetScalar(f.field, val)
-	}); err != nil {
-		return refuse(err.Error())
-	}
-	// Readiness is derived from the gate, so it has to be recomputed after any
-	// field that feeds it changes.
-	if _, err := m.store.Mutate(id, func(t *ticket.Ticket) error {
-		return ticket.SetReady(t.Doc(), gate.Ready(t))
+		return change(t)
 	}); err != nil {
 		return refuse(err.Error())
 	}
@@ -193,7 +185,12 @@ func (m *Model) editBody(w, height int) string {
 	}
 	var b strings.Builder
 
-	fmt.Fprintf(&b, "%s  %s\n", m.handleStyle().Render(ticket.Handle(id)),
+	// A draft has no id until it is written.
+	handle := ticket.Handle(id)
+	if id == "" {
+		handle = "new"
+	}
+	fmt.Fprintf(&b, "%s  %s\n", m.handleStyle().Render(handle),
 		styLaneTitle.Render(truncate(title, max(1, w-10))))
 	b.WriteString(styBar.Render(strings.Repeat("─", w)) + "\n")
 

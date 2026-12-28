@@ -6,6 +6,5 @@ export const ASSIGNEE_MAX = 20;
 // the middle of a character.
 export function shortAssignee(name: string): string {
   const chars = Array.from(name);
-  if (chars.length <= ASSIGNEE_MAX) return name;
-  return chars.slice(0, ASSIGNEE_MAX - 1).join('') + '…';
+  return chars.length <= ASSIGNEE_MAX ? name : chars.slice(0, ASSIGNEE_MAX - 1).join('') + '…';
 }

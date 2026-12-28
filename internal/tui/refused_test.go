@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -84,11 +85,28 @@ func twoWriters(t *testing.T, fields map[string]string) (m *Model, y *refsync.Sy
 	return m, y, bare
 }
 
-// The board's own send loses to a teammate who changed the same field. It says
-// so on the board itself, on every reload until somebody deals with it, and
-// leaves the refusal on file.
+// The board's own send meets a teammate who changed the same field. The board
+// names the ticket and what settles it, until somebody does.
 func TestTheBoardShowsAWriteATeammateBeat(t *testing.T) {
 	m, y, _ := twoWriters(t, map[string]string{ticket.FieldGoal: "grace's goal"})
+	m.Update(fetchRefs(y)())
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	if out := m.render(); !strings.Contains(out, "held, 'jaira resolve <id>' settles what both sides changed: AAAAAB (goal)") {
+		t.Fatalf("the board does not say it:\n%s", out)
+	}
+	if lost := y.LostRaces(); len(lost) != 1 {
+		t.Fatalf("%d on file, want 1: the board only shows it", len(lost))
+	}
+}
+
+// A teammate took the ticket off the board before this board's own send. It says
+// so on the board itself, on every reload until somebody deals with it, and
+// leaves the refusal on file.
+func TestTheBoardShowsAWriteThatWasNotSent(t *testing.T) {
+	m, y, bare := twoWriters(t, nil)
+	run(t, bare, "git", "update-ref", "-d", gitref.RefName(sharedID))
 	m.Update(fetchRefs(y)())
 	for _, width := range []int{100, 60} {
 		m.width = width
@@ -109,6 +127,16 @@ func TestTheBoardShowsAWriteATeammateBeat(t *testing.T) {
 	}
 	if m.refused != "" {
 		t.Errorf("dealt with and still shown: %q", m.refused)
+	}
+}
+
+// A fetch in the background may have met the conflict; the board says so even
+// where its own send reaches nothing, and until it is settled.
+func TestTheBoardNamesAHeldTicketWithoutARemote(t *testing.T) {
+	held := []refsync.Report{{Result: outbox.Result{ID: "01AAAAAAAAAAAAAAAAAAAAAAAB", Kind: outbox.KindTicket, Outcome: outbox.Held, Fields: []string{"goal"}}}}
+	got := refusedLine(nil, held)
+	if !strings.Contains(got, "AAAAAB (goal)") || !strings.Contains(got, "jaira resolve") || strings.Contains(got, "jaira fetch") {
+		t.Errorf("the board says %q", got)
 	}
 }
 

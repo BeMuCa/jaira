@@ -18,6 +18,12 @@ import (
 	"github.com/BeMuCa/jaira/core/web"
 )
 
+func pageOn(t *testing.T, dir string) (*webSource, http.Handler) {
+	t.Helper()
+	src := webSrc(t, dir)
+	return src, (&web.Server{Source: src, Push: src.push}).Handler()
+}
+
 func messagesOf(t *testing.T, src *webSource, with string) web.Messages {
 	t.Helper()
 	m, err := src.Messages(with)
@@ -300,7 +306,7 @@ func TestTheProxyGetsNoTextUnsigned(t *testing.T) {
 		t.Fatalf("the test's texts are not there: %s", raw)
 	}
 	h := (&web.Server{Source: src, AllowHost: phoneHost, Phones: phonesOf(src.s)}).Handler()
-	for _, path := range []string{"epics", "unassigned?all=1", "tickets", "form", "boards", "name", "sync", "waiting", "phone", "messages", "messages?with=" + inbox.Slug("grace"), "messages/unread"} {
+	for _, path := range []string{"epics", "unassigned?all=1", "boards", "name", "sync", "waiting", "phone", "messages", "messages?with=" + inbox.Slug("grace"), "messages/unread"} {
 		for _, host := range []string{phoneHost, "127.0.0.1:7420"} {
 			r := httptest.NewRequest(http.MethodGet, "/api/"+path, nil)
 			r.Host = host
@@ -417,7 +423,7 @@ func TestMessagesAreReadAndSentBesideARename(t *testing.T) {
 	}
 	for left := cap(done); left > 0; {
 		src.mu.Lock()
-		src.refs.Me = nil // as before a rename
+		src.y.Me = nil // as before a rename
 		src.actAsNow()
 		src.mu.Unlock()
 		select {

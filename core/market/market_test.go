@@ -3,6 +3,7 @@ package market
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -217,5 +218,194 @@ func TestBlankVersionStillReadsAsASentence(t *testing.T) {
 	}
 	if !strings.Contains(u, "no version") {
 		t.Errorf("the sentence must say there is no version to name: %q", u)
+	}
+}
+
+// TestListRefusesARedirectToPlainHTTP: the lane host follows the release host's
+// redirect rule.
+func TestListRefusesARedirectToPlainHTTP(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://mirror.invalid/x", http.StatusFound)
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("JAIRA_MARKET_API", srv.URL+"/contents/lanes")
+	c := New()
+	c.HTTP.Transport = srv.Client().Transport
+	_, _, err := c.List(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "refused to go from ") || !strings.Contains(err.Error(), "to http://mirror.invalid/x") {
+		t.Fatalf("err = %v, want a refusal naming the target", err)
+	}
+}
+
+// TestListSkipsAPlainHTTPDownloadAddress: a download_url is no redirect, so it
+// is checked on its own. The bad file is a warning, the rest is listed.
+func TestListSkipsAPlainHTTPDownloadAddress(t *testing.T) {
+	var srv *httptest.Server
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/contents/lanes" {
+			_, _ = w.Write([]byte(critique))
+			return
+		}
+		var items []map[string]any
+		for name, addr := range map[string]string{
+			"good.md":   srv.URL + "/raw/good.md",
+			"plain.md":  "http://us3r:s3cr@mirror.invalid/plain.md",
+			"local.md":  strings.Replace(srv.URL, "https:", "http:", 1) + "/raw/local.md",
+			"broken.md": "https://us3r:s3cr@mirror.invalid/%zz",
+		} {
+			items = append(items, map[string]any{"name": name, "path": "lanes/" + name, "type": "file", "download_url": addr})
+		}
+		_ = json.NewEncoder(w).Encode(items)
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("JAIRA_MARKET_API", srv.URL+"/contents/lanes")
+	c := New()
+	c.HTTP.Transport = srv.Client().Transport
+	entries, warnings, err := c.List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Path != "lanes/good.md" || len(warnings) != 3 {
+		t.Fatalf("entries = %+v, warnings = %v", entries, warnings)
+	}
+	all := strings.Join(warnings, "\n")
+	if strings.Contains(all, "us3r") || strings.Contains(all, "s3cr") {
+		t.Errorf("warnings show the secret: %s", all)
+	}
+	// A failed connection warns too, so the count alone does not prove the check.
+	if n := strings.Count(all, "refused to go from "); n != 2 {
+		t.Errorf("refused %d addresses, want plain.md and local.md: %s", n, all)
+	}
+}
+
+// TestListStatusErrorHidesSecrets: a host that answers with an error status is
+// named without the user part of its address.
+func TestListStatusErrorHidesSecrets(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	t.Cleanup(srv.Close)
+	for _, version := range []string{"dev", "0.3.6"} {
+		setVersion(t, version)
+		for _, info := range []string{"us3r", "us3r:s3cr", "us3r:s3%40cr"} {
+			t.Setenv("JAIRA_MARKET_API", strings.Replace(srv.URL, "://", "://"+info+"@", 1)+"/contents/lanes?t=s3cr")
+			c := New()
+			c.HTTP.Transport = srv.Client().Transport
+			_, _, err := c.List(context.Background())
+			if err == nil || !strings.Contains(err.Error(), "HTTP 403") {
+				t.Fatalf("err = %v, want the status", err)
+			}
+			if strings.Contains(err.Error(), "us3r") || strings.Contains(err.Error(), "s3") {
+				t.Errorf("err shows the secret: %v", err)
+			}
+		}
+	}
+}
+
+// TestMarketSkippedOverrideIsNamed: a refused catalogue address is named.
+func TestMarketSkippedOverrideIsNamed(t *testing.T) {
+	t.Setenv("JAIRA_MARKET_API", "http://us3r:s3cr@example.com/contents/lanes")
+	got := Skipped()
+	if !strings.HasPrefix(got, "JAIRA_MARKET_API is set but not used: ") || strings.Contains(got, "s3cr") || strings.Contains(got, "example.com") {
+		t.Errorf("Skipped() = %q", got)
+	}
+	t.Setenv("JAIRA_MARKET_API", "")
+	if got := Skipped(); got != "" {
+		t.Errorf("Skipped() = %q, want nothing for an unset variable", got)
+	}
+}
+
+// TestMarketOverriddenHidesTheUserInfo: the note names the host, never the user
+// part or the query.
+func TestMarketOverriddenHidesTheUserInfo(t *testing.T) {
+	for _, version := range []string{"dev", "0.3.6"} {
+		setVersion(t, version)
+		for _, info := range []string{"us3r", "us3r:s3cr", "us3r:s3%40cr", "us3r:s3cr@x", "us3r:12/s3cr", "us3r:12#s3cr", "us3r:12?s3cr", "us3r:s3cr:x"} {
+			t.Setenv("JAIRA_MARKET_API", "https://"+info+"@mirror.invalid/lanes?sig=s3cr")
+			got := Overridden() + Skipped()
+			if got == "" || strings.Contains(got, "us3r") || strings.Contains(got, "s3") {
+				t.Errorf("%q: line = %q", info, got)
+			}
+		}
+	}
+	t.Setenv("JAIRA_MARKET_API", "https://us3r:s3cr@mirror.invalid/lanes")
+	if got := Overridden(); got != "JAIRA_MARKET_API=https://mirror.invalid/lanes" {
+		t.Errorf("Overridden() = %q, want the host and path", got)
+	}
+}
+
+// TestFetchRefusesAPlainHTTPAddress: Fetch does not rely on List having
+// checked the entry's address.
+func TestFetchRefusesAPlainHTTPAddress(t *testing.T) {
+	t.Setenv("JAIRA_MARKET_API", "")
+	_, err := New().Fetch(context.Background(), Entry{Path: "lanes/x.md", URL: "http://us3r:s3cr@mirror.invalid/x.md"})
+	if err == nil || !strings.Contains(err.Error(), "refused to go from ") {
+		t.Fatalf("err = %v, want a refusal", err)
+	}
+	if strings.Contains(err.Error(), "us3r") || strings.Contains(err.Error(), "s3cr") {
+		t.Errorf("err shows the secret: %v", err)
+	}
+}
+
+func setVersion(t *testing.T, v string) {
+	t.Helper()
+	old := release.Current
+	t.Cleanup(func() { release.Current = old })
+	release.Current = v
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// TestReleasedBuildHidesAMisreadUserPart: a released build adds ref= to the
+// address, and that must not hide the @ of a password read as host and query.
+func TestReleasedBuildHidesAMisreadUserPart(t *testing.T) {
+	setVersion(t, "0.3.6")
+	answer := func(status int, location string) roundTrip {
+		return func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: status, Header: http.Header{"Location": {location}}, Body: http.NoBody, Request: r}, nil
+		}
+	}
+	transports := map[string]roundTrip{
+		"failed connection": func(r *http.Request) (*http.Response, error) {
+			return nil, errors.New("cannot reach " + r.URL.Host)
+		},
+		"refused redirect": answer(http.StatusFound, "http://mirror.invalid/x"),
+		"error status":     answer(http.StatusForbidden, ""),
+	}
+	var infos []string
+	for _, sep := range []string{"?", "#", "/"} {
+		infos = append(infos, "us3r:12"+sep+"s3cr", "us3r"+sep+"s3cr", "us3r:"+sep+"s3cr")
+	}
+	// Query parts that re-encoding drops whole, the @ with them.
+	infos = append(infos, "us3r:12?s3;cr", "us3r:12?s3cr%zz", "us3r:12?ref=s3cr", "us3r:12?x&s3cr")
+	// The @ as the address has it, and typed encoded.
+	var starts []string
+	for _, info := range infos {
+		starts = append(starts, info+"@", info+"%40")
+	}
+	for _, info := range starts {
+		for name, transport := range transports {
+			t.Setenv("JAIRA_MARKET_API", "https://"+info+"mirror.invalid/lanes")
+			c := New()
+			c.HTTP.Transport = transport
+			_, _, err := c.List(context.Background())
+			if err == nil {
+				t.Fatalf("%q, %s: no error", info, name)
+			}
+			if got := err.Error() + Overridden(); strings.Contains(got, "us3r") || strings.Contains(got, "s3") {
+				t.Errorf("%q, %s: shows the secret: %s", info, name, got)
+			}
+		}
+	}
+
+	// A harmless query does not hide the address.
+	t.Setenv("JAIRA_MARKET_API", "https://mirror.invalid/lanes?token=abc")
+	c := New()
+	c.HTTP.Transport = transports["failed connection"]
+	_, _, err := c.List(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "https://mirror.invalid/lanes") {
+		t.Errorf("err = %v, want the address", err)
 	}
 }

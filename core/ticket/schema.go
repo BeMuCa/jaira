@@ -1,6 +1,8 @@
 package ticket
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"slices"
 	"sort"
@@ -608,20 +610,20 @@ func AfterDoneHeadings() []string { return afterDoneHeadings }
 //
 // Only that section is read: checkboxes elsewhere in a ticket (an open-questions
 // list, say) are not acceptance criteria and must not be mistaken for them.
-func ParseDoDItems(body string) []DoDItem { return checklistUnder(body, dodHeadings) }
+func ParseDoDItems(body string) []DoDItem { return checklistUnder(body, SectionDoD) }
 
 // ParsePlanItems extracts the checkboxes under a Plan heading.
 //
 // The Plan is how the work is being done — write the spec, design it, implement
 // it — and carries the in-progress marker. It deliberately does not gate the
 // terminal lane: following a method is not the same as having met the criteria.
-func ParsePlanItems(body string) []DoDItem { return checklistUnder(body, planHeadings) }
+func ParsePlanItems(body string) []DoDItem { return checklistUnder(body, SectionPlan) }
 
 // ParseOptions extracts the checkboxes under an Options heading.
-func ParseOptions(body string) []DoDItem { return checklistUnder(body, optionHeadings) }
+func ParseOptions(body string) []DoDItem { return checklistUnder(body, SectionOptions) }
 
 // ParseAfterDoneItems extracts the checkboxes under an "After done" heading.
-func ParseAfterDoneItems(body string) []DoDItem { return checklistUnder(body, afterDoneHeadings) }
+func ParseAfterDoneItems(body string) []DoDItem { return checklistUnder(body, SectionAfterDone) }
 
 // AfterDoneRefusal is why this ticket may not go into the logbook yet: its
 // after-done items neither done nor superseded, or nil when there are none.
@@ -638,24 +640,26 @@ func (t *Ticket) AfterDoneRefusal() *AfterDoneOpenError {
 	return &AfterDoneOpenError{Handle: Handle(t.ID), Open: open}
 }
 
-func checklistUnder(body string, headings []string) []DoDItem {
+func checklistUnder(body string, sec Section) []DoDItem {
 	lines := strings.Split(body, "\n")
-	inSection := false
+	walk := scanSections(lines)
 	var out []DoDItem
-	for _, line := range lines {
+	open := false // a proof line here belongs to the last item
+	for i, line := range lines {
+		// A heading or a note's dated line ends the item above it, so a
+		// "proof:" line further down is not its proof.
+		if walk[i].heading || noteStart.MatchString(line) {
+			open = false
+			continue
+		}
+		if !walk[i].in.has(sec) {
+			continue
+		}
 		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
-			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
-			inSection = false
-			inSection = HeadingIn(heading, headings)
-			continue
-		}
-		if !inSection {
-			continue
-		}
 		item, ok := parseCheckbox(trimmed)
 		if ok {
 			out = append(out, item)
+			open = true
 			continue
 		}
 		// A proof line is evidence for the item directly above it, not a
@@ -664,7 +668,7 @@ func checklistUnder(body string, headings []string) []DoDItem {
 		// "[x]"/"[~]" marker, so this can never be mistaken for another
 		// criterion. Last one wins if a hand-edited file somehow carries two;
 		// the writer guarantees one.
-		if len(out) > 0 && isProofLine(trimmed) {
+		if open && isProofLine(trimmed) {
 			out[len(out)-1].Proof = proofText(trimmed)
 		}
 	}
@@ -782,6 +786,14 @@ type Rejection struct {
 
 // Doc exposes the underlying document for mutation.
 func (t *Ticket) Doc() *Doc { return t.doc }
+
+// Version is an opaque token for the file as it is: it changes with every
+// write, however close together, a hand edit included, which updated_at does not.
+// A client hands back the one it read to say what its change was made against.
+func (t *Ticket) Version() string {
+	sum := sha256.Sum256(t.doc.Bytes())
+	return hex.EncodeToString(sum[:6])
+}
 
 // Clone returns a copy that shares nothing mutable with t: every slice and the
 // document are copied, so a caller that edits the copy cannot reach the
@@ -944,6 +956,11 @@ func parseTime(s string) time.Time {
 // FormatTime renders a timestamp the way tickets store it.
 func FormatTime(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 
+// FormatStamp renders updated-at, the one time that may carry a fraction of a
+// second (Touch). Every place that writes or hands it on uses this, so two
+// states of one second do not look alike.
+func FormatStamp(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
+
 // NewDoc builds a fresh ticket document with fields in canonical order. Only
 // non-empty fields are written, so a new ticket file stays readable rather than
 // being padded with empty keys.
@@ -1016,8 +1033,18 @@ func NewDoc(fields map[string]string, lists map[string][]string, body string) *D
 
 // Touch stamps updated-at. Every mutation path calls this so recency-based
 // conflict resolution has something to work with.
+//
+// A stamp names one state: two writes in one second, or one by a clock behind
+// the last writer's, still move it forward, by a millisecond so it does not run
+// ahead of the clock. A stamp an hour or more ahead is a wrong clock or a typo
+// and is not carried on.
 func Touch(d *Doc, now time.Time) error {
-	return d.SetRaw(FieldUpdatedAt, FormatTime(now))
+	now = now.Truncate(time.Second)
+	v, _, _ := d.Scalar(FieldUpdatedAt)
+	if last := parseTime(v); !last.Before(now) && last.Sub(now) < time.Hour {
+		now = last.Add(time.Millisecond)
+	}
+	return d.SetRaw(FieldUpdatedAt, FormatStamp(now))
 }
 
 // TouchBy records who made a change, beside when Touch records that it

@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -162,25 +164,26 @@ pipeline would route around the gate that makes the pipeline worth having.`,
 			now := time.Now()
 
 			for _, task := range p.Tasks {
-				if strings.TrimSpace(task.Subject) == "" {
+				title := storedLine(task.Subject)
+				if title == "" {
 					continue
 				}
 				id := m.resolve(s, task)
 
 				if id == "" {
 					if dryRun {
-						created = append(created, task.Subject)
+						created = append(created, title)
 						continue
 					}
 					tid := ticket.NewID(now)
 					now = now.Add(time.Millisecond) // keep ULIDs ordered within a burst
-					owner := strings.TrimSpace(task.Owner)
+					owner := storedLine(task.Owner)
 					if owner == "" {
 						owner = me
 					}
 					fields := map[string]string{
 						ticket.FieldID:        tid,
-						ticket.FieldTitle:     task.Subject,
+						ticket.FieldTitle:     title,
 						ticket.FieldStatus:    lanes.NewTicketLane(),
 						ticket.FieldReady:     "false",
 						ticket.FieldCreator:   me,
@@ -206,6 +209,12 @@ pipeline would route around the gate that makes the pipeline worth having.`,
 					}
 					t, err := gate.Create(s, lanes, fields, lists, "")
 					if err != nil {
+						// The file can be there all the same. Kept in the map,
+						// the next run finds it instead of writing another.
+						if t != nil {
+							m.remember(task, t.ID)
+							err = errors.Join(err, m.save(mapPath))
+						}
 						return err
 					}
 					m.remember(task, t.ID)
@@ -263,7 +272,7 @@ func (t Task) text() string {
 	if d := strings.TrimSpace(t.Description); d != "" {
 		return d
 	}
-	return strings.TrimSpace(t.Subject)
+	return storedLine(t.Subject)
 }
 
 func digestOf(tasks []Task) string {
@@ -294,6 +303,16 @@ const sourceAgentTask = "agent-task"
 func syncOwned(t *ticket.Ticket) bool {
 	v, _, err := t.Doc().Scalar(sourceField)
 	return err == nil && v == sourceAgentTask
+}
+
+// storedLine is a title or an owner as a ticket holds it: one line. A control
+// character is dropped rather than refused: a refusal in the middle of a list
+// would stop the sync before the task map is saved, and the next run would
+// create the earlier tickets again.
+func storedLine(text string) string {
+	// CleanLine refuses only what StripControl has already removed.
+	line, _ := edit.CleanLine("a task field", edit.StripControl(text))
+	return line
 }
 
 // resolve finds the ticket already mirroring a task.
@@ -381,13 +400,13 @@ func (task Task) changes(t *ticket.Ticket) map[string]string {
 	// Compared as the store writes it: a subject with a home path in it would
 	// otherwise differ from its own ticket on every sync.
 	same := func(have, want string) bool { return have == want || have == ticket.HideHomeIn(want) }
-	subject := strings.TrimSpace(task.Subject)
+	subject := storedLine(task.Subject)
 	standsIn := func(v string) bool {
 		return v != "" && (v == strings.TrimSpace(t.Title) || same(v, subject))
 	}
 	out := map[string]string{}
-	if !same(t.Title, task.Subject) {
-		out[ticket.FieldTitle] = task.Subject
+	if !same(t.Title, subject) {
+		out[ticket.FieldTitle] = subject
 	}
 	if desc := strings.TrimSpace(task.Description); t.Goal == "" && desc != "" {
 		out[ticket.FieldGoal] = desc
