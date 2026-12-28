@@ -1,13 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { newId } from '@/entities/phone';
+  import { newId, UnlockButton, useWriter } from '@/entities/phone';
   import { Refused } from '@/shared/api';
   import * as NativeSelect from '@/shared/ui/native-select';
   import { fetchForm, setAssignee } from '../api/write';
   import { choicesFor } from '../model/ticket';
   import type { TicketForm } from '../model/types';
-  import { useWriter } from '../model/writer.svelte';
-  import UnlockButton from './UnlockButton.svelte';
 
   let { id, assignee, onchanged }: {
     id: string;

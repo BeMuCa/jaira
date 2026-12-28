@@ -13,7 +13,7 @@ import (
 
 // signedPaths take a POST through the proxy: each answers only to a signature
 // or a one-time code, never to whoever merely reached the page.
-var signedPaths = map[string]bool{"/api/phone": true, "/api/phone/code": true, "/api/decisions": true, "/api/asks": true, "/api/asks/answers": true, "/api/changes": true, "/api/summary": true, "/api/workers": true}
+var signedPaths = map[string]bool{"/api/phone": true, "/api/phone/code": true, "/api/decisions": true, "/api/asks": true, "/api/asks/answers": true, "/api/changes": true, "/api/summary": true, "/api/workers": true, "/api/messages": true}
 
 var errPhoneOnly = errors.New("only a page opened through --allow-host over HTTPS signs what it writes")
 
@@ -158,8 +158,8 @@ func (s *Server) handleAnswers(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"answers": out})
 }
 
-// handleChange is what the form of a new ticket and the choice of an assignee
-// send from outside this computer: the same writes, signed by a phone.
+// handleChange is what the form of a new ticket, the choice of an assignee and the
+// page Messages send from outside this computer: the same writes, signed by a phone.
 func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
 	var signed phone.Signed
 	if !readBody(w, r, &signed) {
@@ -179,6 +179,12 @@ func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
 				return nil, err
 			}
 			return func() (any, error) { return s.assign(in) }, in.check()
+		case "message":
+			return carried(c.Body, s.sendMessage)
+		case "read":
+			return carried(c.Body, s.markRead)
+		case "done":
+			return carried(c.Body, s.markDone)
 		}
 		return nil, errBody
 	})
@@ -196,6 +202,15 @@ func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, http.StatusOK, made)
 	}
+}
+
+// carried reads the body of a signed write to the messages.
+func carried[T interface{ check() error }](body []byte, do func(T) (any, error)) (func() (any, error), error) {
+	var in T
+	if err := strictly(body, &in); err != nil {
+		return nil, err
+	}
+	return func() (any, error) { return do(in) }, in.check()
 }
 
 var errBody = phone.Refuse("textChanged", "this jaira web does not know what the page sent; reload the page")

@@ -214,6 +214,17 @@ type Source interface {
 	Waiting() (Waiting, error)
 	// Summary is where the project stands for somebody who was away.
 	Summary() (Summary, error)
+	// Messages is the notifications and the chat, with the conversation with one
+	// ChatPerson where with names them.
+	Messages(with string) (Messages, error)
+	// Unread is how many notices are not read.
+	Unread() (int, error)
+	// SendMessage is 'jaira msg': an error means nothing was sent.
+	SendMessage(Outgoing) (SentMessage, error)
+	// MarkNotices marks the notices with these keys read, or done, which takes
+	// them off the list. A key nothing waits under is passed over.
+	MarkNotices(keys []string, done bool) error
+	Milestone(id string) (Milestone, error)
 	// Form is what a ticket written for board needs; "" as in NewTicket.
 	Form(board string) (Form, error)
 	// CreateTicket is 'jaira create'. It and SetAssignee send by themselves,
@@ -397,6 +408,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/changes", s.handleChange)
 	mux.HandleFunc("POST /api/summary", s.handleSummary)
 	mux.HandleFunc("POST /api/workers", s.handleWorkers)
+	mux.HandleFunc("GET /api/messages", s.handleMessages)
+	mux.HandleFunc("POST /api/messages", s.handleMessages)
+	mux.HandleFunc("GET /api/messages/unread", s.handleUnread)
+	mux.HandleFunc("POST /api/messages/send", messageWrite(s.sendMessage))
+	mux.HandleFunc("POST /api/messages/read", messageWrite(s.markRead))
+	mux.HandleFunc("POST /api/messages/done", messageWrite(s.markDone))
+	mux.HandleFunc("GET /api/milestones/{id}", s.handleMilestone)
 	return s.logged(s.guard(mux))
 }
 

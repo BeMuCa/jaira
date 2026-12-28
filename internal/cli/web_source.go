@@ -9,10 +9,12 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/epic"
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/link"
@@ -36,6 +38,15 @@ type webSource struct {
 	// pushing is held by a push, which runs outside mu, and by actAsNow while
 	// it renames who acts: the syncer reads Actor while it flushes.
 	pushing sync.Mutex
+
+	// Of the page Messages: who committed lately, as of authorsAt; whether this
+	// computer's message key was looked after in this process, and whether that
+	// put it on the people list and nobody was told yet.
+	authorsMu    sync.Mutex
+	authorsAt    time.Time
+	recent       []gitrepo.Author
+	keyAsked     atomic.Bool
+	keyPublished atomic.Bool
 }
 
 // newWebSource serves the board of s, whose refs y writes.
