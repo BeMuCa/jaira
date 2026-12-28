@@ -1,7 +1,7 @@
 ---
 id: 01M9TAXW3XK6BGRK5M300EJH1J
 title: "Taste A öffnet 'Active Agents': Agenten mit Ticket, Session-ID, Board und Hierarchie"
-status: signoff
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -38,10 +38,10 @@ review-gaps: |-
   note: limit: nothing sets --parent/--role yet - the skills (jaira-worker, dispatcher, teamlead) do not call checkpoint --parent, so on a real board every session is top level until they do; DoD 3 asks only for the field
   note: elsewhere: stale sessions are listed until their file is removed - same as the old panel, not introduced here
 hunt-verdict: "hunt 3 at 4c727aa8: 1 edge (old uncleaned --session files), accepted as limit (note); hunts 1-2 findings fixed in 1b53e597 and 4c727aa8"
-round: 3
-back-from: testing
-back-by: lane
-back-count: 2
+round: 4
+back-from: signoff
+back-by: person
+back-count: 1
 test-verdict: "pass at 4c727aa8: go build ./..., go vet on touched packages, go test -race -p 1 ./internal/tui ./core/session ./internal/cli ./core/role ./core/shipped all ok; demo board captures in /home/berk/jaira-reports/2026-12-15/0ejh1j/ show the window at 120x35 and 80x24 with a 3-level hierarchy, an old-format session at top level and all three balls"
 review-verdict: "accept: DoD 1-5 met in the diff and its tests (agents_test.go, checkpoint_parent_test.go, hints_test.go); hierarchy handles missing, gone, self and looping parents; build and vet clean; recorded race run at 4c727aa8 green. Two edges (cross-worktree ticket shown as done, old uncleaned session ids) are not blockers. DoD 6 is the person's."
 review-round: 3
