@@ -47,7 +47,6 @@ export function draftsOf(project: string, store: () => Store) {
     },
   };
 }
-export type Drafts = ReturnType<typeof draftsOf>;
 
 // The press that sends d. The same text pressed again keeps its number, by which
 // jaira sends it once.

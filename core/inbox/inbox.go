@@ -184,7 +184,7 @@ func Section(k Kind) (order int, title string) {
 // unknown kind has a blank.
 func Marker(k Kind) string {
 	switch k {
-	case ChatQuestion, Question, RejectRequest:
+	case Question, RejectRequest:
 		return "?"
 	case Acceptance:
 		return "*"
