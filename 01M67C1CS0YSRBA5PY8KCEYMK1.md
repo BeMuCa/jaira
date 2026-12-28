@@ -1,7 +1,7 @@
 ---
 id: 01M67C1CS0YSRBA5PY8KCEYMK1
 title: "Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte"
-status: testing
+status: review
 ready: true
 creator: berkc
 assignee: Berk
