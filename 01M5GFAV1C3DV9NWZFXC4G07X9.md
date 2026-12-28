@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:28:42Z
+updated-at: 2026-12-28T02:28:45Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -93,3 +93,4 @@ executed-by: opus-5-6
 - **2026-12-28 02:28 · Berk** — bughunt: change: core/lane/boardshare.go:44 and :176 (SaveBoard, AdoptBoard; clearDst + writeBoardDir) - class: a replace that removes the old directory before the new one is written, and no cleanup when the write fails. Examples: publish --force or adopt --force with a failing write: the old copy is gone, a truncated one without order is left, exit 2; a first publish that fails leaves a partial directory, and the retry is refused as already exists (exit 3) until --force. ran: the commands under ulimit -f 2 with a 10 KB lane file. Not marked blocker because it needs a failing disk write; with --force it does lose the old copy
 - **2026-12-28 02:28 · Berk** — bughunt: change: internal/tui/newboard.go:160 (renderBoardForm), internal/tui/lanes.go:912 - class: the form is drawn below the full lane board and never scrolls or uses the height, so whatever does not fit is cut off. Example: 80x24 with the shipped lanes shows only the first checklist row; the cursor, the error line and the key hints are off screen, so enter with a bad name looks like nothing happened. ran: tmux 80x24, 14 x j, then enter
 - **2026-12-28 02:28 · Berk** — bughunt: change: core/lane/boardtypes.go:293 (writeBoardDir) with newBoardDir:276 - class: files left in a lanes directory that has no *.md are taken over by the new board; nil newTickets writes nothing and does not remove an old new-tickets file. Example: .jaira/boards/st/lanes/ holds only new-tickets "todo: goal"; "boards create st --lanes backlog,done" exits 0 and keeps that rule, for a lane the board does not have. ran: exactly that
+- **2026-12-28 02:28 · Berk** — bughunt: change: internal/cli/boards.go:302 (boards adopt) - class: every ErrBoardExists gets the hint "use --force to overwrite", also the refusal of a shipped type name, which --force never lifts. Example: adopt of a published board named code says use --force; with --force the same message, exit 3. ran: both
