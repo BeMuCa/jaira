@@ -34,7 +34,7 @@ related:
   - 01M9DDKYDRX4GEBNNARDVB4JGA
 commits: []
 created-at: 2026-12-28T10:47:09Z
-updated-at: 2026-12-28T10:58:15Z
+updated-at: 2026-12-28T14:30:46Z
 claimed-by: NVV6MG-708462
 claimed-at: 2026-12-28T10:48:16Z
 updated-by: alex
@@ -150,3 +150,4 @@ AFTERWARDS: a page for Alex in Russian (private artifact) and a note here: resul
 What falls off for Berk's tickets, only to name: TGZQRJ pass/fail by withheld checks and cost per passed ticket; VB4JGA a fixed task set with kept results; SESS6P nothing decided.
 Existing scripts/lane-eval needs jq, which this server lacks; it stays untouched.
 Edges: concurrency = flock and one run; failure half way = set aside; unusual input = none from people; permissions = login masked but not copied; Windows and macOS do not apply (bwrap).
+- **2026-12-28 14:30 · alex** — Teamlead 2026-12-28: der Worker ist geschlossen, um einen Platz frei zu machen; der Plan steht in den Notizen PLAN 1/4 bis 4/4, ein Entwurf im lokalen Commit 589cdb013. Ein neuer Worker faengt bei Planschritt 1 an, wenn der Server wenig Last hat.
