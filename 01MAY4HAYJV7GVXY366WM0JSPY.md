@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T10:54:27Z
+updated-at: 2026-12-28T10:54:30Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -35,6 +35,7 @@ updated-by: Berk
 - [ ] The grading list stands in the docs with every part and its points (hidden tests 40, function 20, defects 10, S1-S5 10, E1-E4 10, T1-T5 8, docs 2), the judges' instructions and the rule for 'better than the baseline'
 - [ ] One results table with a row per run: arm, exact models and lanes, grade per category, tokens, cost, minutes, and exploratory or confirmed; the grade of every row can be recomputed from files in bench/results
 - [ ] No path, account or name of one computer is in bench/: every path comes from the clone or a documented variable; no transcript, no employer or client name, no email address
+- [ ] From a fresh clone in another directory the documented commands run the hidden checks on the reference solution with all checks passed, and one tiny set runs through the sandbox to a result
 
 ## Options
 
