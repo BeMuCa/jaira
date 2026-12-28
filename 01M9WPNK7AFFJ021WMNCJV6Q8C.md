@@ -12,6 +12,10 @@ context: |-
   Schleifen stehen heute in der Lane-Datei (loop-Ziel, max-rounds). Join-Lanes sind Ticket VBYDNG (join-from), Übergabe-Lanes DEGZ5T (handover-to) - beide noch im Backlog.
   Offen vor dem Bau: welche Tasten (a add lane, l link?), wo eine neue Lane eingefügt wird, wie eine Schleife gezeichnet wird, solange man sie zieht.
   Erst nach T00F1K bauen; Join-Verbindungen erst, wenn VBYDNG steht.
+  Berk am 28.12.2026, geht vor, wo es dem Text oben widerspricht:
+  - G zeigt nur das Board als Graph, nichts daran ist aenderbar. Heute (T00F1K) aendern t und +/- direkt in der Ansicht.
+  - a schaltet das Anpassen ein. Dann erscheinen die aenderbaren Punkte: Modell, Tier, Anbieter, Agentenzahl (Fan-out), und x loescht die gewaehlte Lane. s speichert, esc verwirft.
+  - Lanes hinzufuegen (l) ist ein eigenes Folgeticket: RBHAX8. Den Anbieter gibt es erst mit dem Milestone fuer andere Anbieter; bis dahin fehlt der Punkt.
 definition-of-done: In der Graph-Ansicht legt eine Taste eine neue Lane hinter der gewählten an; die Datei unter .jaira/lanes entsteht (Test)
 tags:
   - tui
@@ -20,7 +24,7 @@ related: []
 follows: 01M9RRWJ76YQMT7AQRXYT00F1K
 commits: []
 created-at: 2026-12-15T11:16:12Z
-updated-at: 2026-12-28T01:10:57Z
+updated-at: 2026-12-28T01:11:00Z
 updated-by: Berk
 ---
 
