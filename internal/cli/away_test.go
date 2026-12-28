@@ -40,7 +40,7 @@ func begunEarlier(t *testing.T, d time.Duration) {
 		t.Fatal(err)
 	}
 	for _, e := range f["projects"].(map[string]any) {
-		e := e.(map[string]any)
+		e := e.(map[string]any)["untold"].([]any)[0].(map[string]any)
 		at, err := time.Parse(time.RFC3339, e["from"].(string))
 		if err != nil {
 			t.Fatal(err)
@@ -143,7 +143,7 @@ func TestBackTellsOnlyWhatFellIntoTheAbsence(t *testing.T) {
 	}
 	path := filepath.Join(os.Getenv("JAIRA_HOME"), "away.json")
 	from, to := time.Now().AddDate(0, 0, -2), time.Now().Add(-26*time.Hour)
-	b, _ := json.Marshal(map[string]any{"all": map[string]any{"state": "here", "since": to, "from": from, "to": to}})
+	b, _ := json.Marshal(map[string]any{"all": map[string]any{"state": "here", "since": to, "untold": []any{map[string]any{"from": from, "to": to}}}})
 	if err := os.WriteFile(path, b, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -153,6 +153,36 @@ func TestBackTellsOnlyWhatFellIntoTheAbsence(t *testing.T) {
 	}
 	if want := "You were away from " + from.Format("2006-01-02 15:04") + " to " + to.Format("2006-01-02 15:04"); !strings.Contains(out, want) || strings.Contains(out, "With the person") {
 		t.Errorf("want %q and nothing from after it:\n%s", want, out)
+	}
+}
+
+// Two absences are told at once, without the time between them.
+func TestBackLeavesOutTheTimeBetweenTwoAbsences(t *testing.T) {
+	dir := awayBoard(t)
+	do := func(args ...string) string {
+		t.Helper()
+		out, err := runCLI(t, dir, args...)
+		if err != nil {
+			t.Fatalf("%v: %v %s", args, err, out)
+		}
+		return out
+	}
+	// The journal knows seconds: what is to differ has to be one apart.
+	next := func() { time.Sleep(time.Until(time.Now().Truncate(time.Second).Add(1010 * time.Millisecond))) }
+	do("away")
+	do("journal", "add", "decided", "First time away")
+	do("away", "phone")
+	next()
+	do("journal", "add", "decided", "With the person")
+	next()
+	do("away")
+	do("journal", "add", "decided", "Second time away")
+	out := do("back")
+	if !strings.Contains(out, "First time away") || !strings.Contains(out, "Second time away") || strings.Contains(out, "With the person") {
+		t.Errorf("told:\n%s", out)
+	}
+	if head, _, _ := strings.Cut(out, "\n"); strings.Count(head, "from ") != 2 {
+		t.Errorf("head %q names not both", head)
 	}
 }
 

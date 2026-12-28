@@ -151,7 +151,7 @@ type World = {
   // What rode along with each message that entered, and whether one is refused.
   contexts: string[][]
   // Where the person is, once somebody set it.
-  where?: { state: string; all?: boolean; until?: string; away_from?: string }
+  where?: { state: string; all?: boolean; until?: string; untold?: { from: string }[] }
   drops: boolean
   // The panes the plugin opened, and closed, by id and title.
   opened: { id: string; title?: string; focus?: boolean }[]
@@ -286,7 +286,7 @@ const WORKTREES = 'worktree /repo\nHEAD 1\nbranch refs/heads/master\n\nworktree 
 // `jaira away` and `jaira back` on a machine that keeps the state in w.where: what
 // internal/cli/away_test.go holds them to, as far as the cockpit reads it.
 const AWAY_FILE = '/home/a/.jaira/away.json'
-type Where = { state: string; all?: boolean; until?: string; away_from?: string }
+type Where = { state: string; all?: boolean; until?: string; untold?: { from: string }[] }
 function setWhere(w: World, to: Where) {
   w.where = to
   w.files.set(AWAY_FILE, '{}')
@@ -295,12 +295,12 @@ function whereabouts(w: World, args: string[]) {
   const ok = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
   const was = w.where ?? { state: 'here' }
   if (args[0] === 'away') {
-    if (args[1] !== '--json') setWhere(w, { state: args[1] === 'phone' ? 'phone' : 'away', all: args.includes('--all'), ...(args[1] === 'phone' ? {} : { away_from: '2026-12-28T10:00:00Z' }) })
+    if (args[1] !== '--json') setWhere(w, { state: args[1] === 'phone' ? 'phone' : 'away', all: args.includes('--all'), ...(args[1] === 'phone' ? {} : { untold: [{ from: '2026-12-28T10:00:00Z' }] }) })
     return ok(JSON.stringify(w.where ?? { state: 'here', all: false }))
   }
   const stays = args.includes('--if-away') && was.state === 'phone'
   setWhere(w, { state: stays ? 'phone' : 'here' })
-  return ok(JSON.stringify({ text: was.away_from === undefined ? '' : 'You were away from 11:00 to 15:00.\nDone:\n  12:00 T8QS1Y The export works\n' }))
+  return ok(JSON.stringify({ text: was.untold === undefined ? '' : 'You were away from 11:00 to 15:00.\nDone:\n  12:00 T8QS1Y The export works\n' }))
 }
 const SPAWN = '/repo/.claude/skills/jaira-dispatcher/scripts/spawn.sh'
 const SERVER = SPAWN.replace('spawn.sh', 'server.sh')
@@ -11331,7 +11331,7 @@ describe('a report belongs to the ticket of its sender (WNVF8M)', () => {
 
 describe('where the person is (E38458)', () => {
   const says = (text: string, kind = 'composer') => ({ text, origin: { kind }, wait: false }) as never
-  const AWAY = { state: 'away', away_from: '2026-12-28T10:00:00Z' }
+  const AWAY = { state: 'away', untold: [{ from: '2026-12-28T10:00:00Z' }] }
   const last = (w: World) => (w.contexts.at(-1) ?? []).join('\n')
 
   test('nothing is asked of jaira while nobody ever set it', async ($, on) => {
@@ -11382,7 +11382,7 @@ describe('where the person is (E38458)', () => {
 
   test('an absence that ended by itself is still told, and a message that did not go through keeps it', async ($, on) => {
     const w = world(on)
-    setWhere(w, { state: 'here', away_from: '2026-12-28T10:00:00Z' })
+    setWhere(w, { state: 'here', untold: [{ from: '2026-12-28T10:00:00Z' }] })
     await startSession($)
     w.drops = true
     await $.prompt.submit(says('hello'))

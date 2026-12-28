@@ -223,8 +223,8 @@ ticket, a question beside other work and a failed test are none.
 
 **When they are back**, begin with a short summary: done, decided without them,
 waiting for them. The cockpit puts it into your context with their first
-message; without a cockpit, when `jaira away --json` says `away` or has an
-`away_from`, run `jaira back --if-away` as they write and use what it prints.
+message; without a cockpit, when `jaira away --json` says `away` or has
+`untold`, run `jaira back --if-away` as they write and use what it prints.
 Five lines or so, then answer what they wrote.
 
 ## What the questions so far say

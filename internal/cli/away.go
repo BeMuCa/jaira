@@ -129,8 +129,8 @@ when the person writes again; where nobody was away it changes and prints nothin
 			if err != nil {
 				return err
 			}
-			out := returned{Project: root, Absence: was, Done: []string{}, Decided: []string{}, Stuck: []string{}, Waiting: []string{}, Problems: []string{}}
-			if !was.From.IsZero() {
+			out := returned{Project: root, Away: append([]away.Absence{}, was...), Done: []string{}, Decided: []string{}, Stuck: []string{}, Waiting: []string{}, Problems: []string{}}
+			if len(was) > 0 {
 				out.read()
 				out.Text = out.text(time.Now())
 			}
@@ -143,7 +143,7 @@ when the person writes again; where nobody was away it changes and prints nothin
 			case !isWriting:
 				_, err = fmt.Fprintln(w, "You are at the computer. Nothing to tell: you were not away.")
 			}
-			if err != nil || was.From.IsZero() {
+			if err != nil || len(was) == 0 {
 				return err
 			}
 			return away.Told(settings.Home(), root, was)
@@ -185,14 +185,15 @@ func standLine(s away.Stand, name string) string {
 	return text + "."
 }
 
-// returned is what happened in a project during an absence.
+// returned is what happened in a project while the person was away.
 type returned struct {
 	Project string `json:"project"`
-	away.Absence
-	Done    []string `json:"done"`
-	Decided []string `json:"decided"`
-	Stuck   []string `json:"stuck"`
-	Waiting []string `json:"waiting"`
+	// Away are the absences this tells about, oldest first.
+	Away    []away.Absence `json:"away"`
+	Done    []string       `json:"done"`
+	Decided []string       `json:"decided"`
+	Stuck   []string       `json:"stuck"`
+	Waiting []string       `json:"waiting"`
 	// Problems are what could not be read, a line each.
 	Problems []string `json:"problems"`
 	Text     string   `json:"text"`
@@ -218,15 +219,15 @@ func (r *returned) read() {
 	}
 	src := newWebSource(s, refs)
 	if j != nil {
-		all, err := j.Since(r.From)
+		all, err := j.Since(r.Away[0].From)
 		missing(err)
 		kinds, _ := src.laneKinds()
 		events, _ := eventsOf(all, kinds)
 		slices.Reverse(events) // oldest first, as it happened
 		now := time.Now()
 		for _, e := range events {
-			// What came after it was done or decided with the person there.
-			if e.At.After(r.To) {
+			// What came between or after them was done or decided with the person there.
+			if !slices.ContainsFunc(r.Away, func(a away.Absence) bool { return !e.At.Before(a.From) && !e.At.After(a.To) }) {
 				continue
 			}
 			line := eventLine(e.Entry, now)
@@ -274,7 +275,11 @@ func eventLine(e journal.Entry, now time.Time) string {
 
 func (r *returned) text(now time.Time) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "You were away from %s to %s.\n", clock(r.From, now), clock(r.To, now))
+	spans := make([]string, len(r.Away))
+	for i, a := range r.Away {
+		spans[i] = fmt.Sprintf("from %s to %s", clock(a.From, now), clock(a.To, now))
+	}
+	fmt.Fprintf(&b, "You were away %s.\n", strings.Join(spans, " and "))
 	section := func(head string, lines []string, isNewestLast bool) {
 		more := len(lines) - awayShown
 		if more > 0 {
@@ -298,7 +303,7 @@ func (r *returned) text(now time.Time) string {
 	if len(r.Problems) > 0 {
 		section("Not everything could be read", r.Problems, false)
 	}
-	fmt.Fprintf(&b, "All of it: jaira journal --since %s\n", r.From.Format(time.RFC3339))
+	fmt.Fprintf(&b, "All of it: jaira journal --since %s\n", r.Away[0].From.Format(time.RFC3339))
 	return b.String()
 }
 

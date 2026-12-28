@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -37,28 +38,26 @@ type Stand struct {
 	Until time.Time `json:"until,omitzero"`
 	// IsAll says that it was set for all projects at once.
 	IsAll bool `json:"all"`
-	// From is when the absence began that no session has told about yet: the one
-	// that goes on, or one that is over. Zero for none.
-	From time.Time `json:"away_from,omitzero"`
-	// To is when it ended, zero while it goes on.
-	To time.Time `json:"away_to,omitzero"`
+	// Untold are the absences no session has told about yet, oldest first. While
+	// the person is away the last is the one that goes on.
+	Untold []Absence `json:"untold,omitempty"`
 }
 
-// Absence is one the person came back from; the zero value is none.
+// Absence is one time the person was away; To is zero while it goes on.
 type Absence struct {
-	From time.Time `json:"from,omitzero"`
+	From time.Time `json:"from"`
 	To   time.Time `json:"to,omitzero"`
 }
 
-// entry is a state as it was set. From is as in Stand; To is when an absence ended
-// that was followed by another state than Here.
+func (a Absence) equal(b Absence) bool { return a.From.Equal(b.From) && a.To.Equal(b.To) }
+
+// entry is a state as it was set; Untold is as in Stand.
 type entry struct {
-	State State     `json:"state"`
-	Since time.Time `json:"since"`
-	Until time.Time `json:"until,omitzero"`
-	IsAll bool      `json:"all,omitempty"`
-	From  time.Time `json:"from,omitzero"`
-	To    time.Time `json:"to,omitzero"`
+	State  State     `json:"state"`
+	Since  time.Time `json:"since"`
+	Until  time.Time `json:"until,omitzero"`
+	IsAll  bool      `json:"all,omitempty"`
+	Untold []Absence `json:"untold,omitempty"`
 }
 
 // file is away.json. A project's own entry stands before All.
@@ -69,21 +68,25 @@ type file struct {
 
 // at is e as it stands now.
 func (e entry) at(now time.Time) Stand {
-	s := Stand{State: e.State, Since: e.Since, Until: e.Until, IsAll: e.IsAll, From: e.From, To: e.To}
+	s := Stand{State: e.State, Since: e.Since, Until: e.Until, IsAll: e.IsAll, Untold: slices.Clone(e.Untold)}
 	if !e.Until.IsZero() && !now.Before(e.Until) {
 		if e.State == Away {
-			s.To = e.Until
+			s.endAbsence(e.Until)
 		}
 		s.State, s.Since, s.Until = Here, e.Until, time.Time{}
 	}
-	if !s.To.IsZero() && now.Sub(s.To) > toldFor {
-		s.From, s.To = time.Time{}, time.Time{}
-	}
+	s.Untold = slices.DeleteFunc(s.Untold, func(a Absence) bool { return !a.To.IsZero() && now.Sub(a.To) > toldFor })
 	return s
 }
 
+func (s *Stand) endAbsence(at time.Time) {
+	if n := len(s.Untold); n > 0 && s.Untold[n-1].To.IsZero() {
+		s.Untold[n-1].To = at
+	}
+}
+
 // isNothing says that e says no more than no entry would.
-func (s Stand) isNothing() bool { return s.State == Here && s.From.IsZero() }
+func (s Stand) isNothing() bool { return s.State == Here && len(s.Untold) == 0 }
 
 func (f file) of(project string, now time.Time) Stand {
 	if e, ok := f.Projects[project]; ok {
@@ -95,23 +98,18 @@ func (f file) of(project string, now time.Time) Stand {
 	return Stand{State: Here}
 }
 
-// turned is the entry that takes a stand to state. Away again before an absence was
-// told continues that one: nobody wrote in the project in between, or it was told.
+// turned is the entry that takes a stand to state.
 func turned(s Stand, state State, until, now time.Time, isAll bool) entry {
-	e := entry{State: state, Since: now, Until: until, IsAll: isAll, From: s.From, To: s.To}
-	if state == s.State {
-		e.Since = s.Since
-	}
+	since := now
 	switch {
+	case state == s.State:
+		since = s.Since
 	case state == Away:
-		e.To = time.Time{}
-		if e.From.IsZero() {
-			e.From = now
-		}
+		s.Untold = append(s.Untold, Absence{From: now})
 	case s.State == Away:
-		e.To = now
+		s.endAbsence(now)
 	}
-	return e
+	return entry{State: state, Since: since, Until: until, IsAll: isAll, Untold: s.Untold}
 }
 
 func path(home string) string { return filepath.Join(home, "away.json") }
@@ -199,8 +197,8 @@ func Set(home, project string, state State, until time.Time) error {
 		all := turned(f.of("", now), state, until, now, true)
 		for p, e := range f.Projects {
 			own := turned(e.at(now), state, until, now, true)
-			// One that has another absence to tell about than the rest.
-			if own.From.Equal(all.From) {
+			// One that has other absences to tell about than the rest stays.
+			if slices.EqualFunc(own.Untold, all.Untold, Absence.equal) {
 				delete(f.Projects, p)
 			} else {
 				f.Projects[p] = own
@@ -210,12 +208,12 @@ func Set(home, project string, state State, until time.Time) error {
 	})
 }
 
-// Back brings the person back to project and returns the absence nobody was told
-// about yet. That stays on file until Told, so a return cut off before it was read
-// loses nothing. With isWriting only Away ends: writing is what one does on the
+// Back brings the person back to project and returns the absences nobody was
+// told about yet. They stay on file until Told, so a return cut off before it was
+// read loses nothing. With isWriting only Away ends: writing is what one does on the
 // phone too.
-func Back(home, project string, isWriting bool) (Absence, error) {
-	var was Absence
+func Back(home, project string, isWriting bool) ([]Absence, error) {
+	var was []Absence
 	err := change(home, func(f *file, now time.Time) {
 		s := f.of(project, now)
 		if s.State != Here && !(isWriting && s.State == Phone) {
@@ -223,22 +221,20 @@ func Back(home, project string, isWriting bool) (Absence, error) {
 			f.Projects[project] = e
 			s = e.at(now)
 		}
-		was = Absence{From: s.From, To: s.To}
+		was = s.Untold
 	})
 	if err != nil {
-		return Absence{}, err
+		return nil, err
 	}
 	return was, nil
 }
 
-// Told takes an absence that Back returned off the file, once it was told. One that
-// has begun or changed since stays.
-func Told(home, project string, was Absence) error {
+// Told takes the absences that Back returned off the file, once they were told. One
+// that has begun since stays.
+func Told(home, project string, was []Absence) error {
 	return change(home, func(f *file, now time.Time) {
 		s := f.of(project, now)
-		if s.From.IsZero() || !s.From.Equal(was.From) || !s.To.Equal(was.To) {
-			return
-		}
-		f.Projects[project] = entry{State: s.State, Since: s.Since, Until: s.Until, IsAll: s.IsAll}
+		s.Untold = slices.DeleteFunc(s.Untold, func(a Absence) bool { return slices.ContainsFunc(was, a.equal) })
+		f.Projects[project] = entry{State: s.State, Since: s.Since, Until: s.Until, IsAll: s.IsAll, Untold: s.Untold}
 	})
 }

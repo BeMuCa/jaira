@@ -27,7 +27,7 @@ related:
   - 01MAY03HHNGAB0YECHYXDTC767
 commits: []
 created-at: 2026-12-28T11:21:31Z
-updated-at: 2026-12-28T16:17:50Z
+updated-at: 2026-12-28T16:26:34Z
 updated-by: alex
 claimed-by: NVV6MG-1351608
 claimed-at: 2026-12-28T15:57:18Z
@@ -36,13 +36,13 @@ outcome-what: "jaira away [phone] and jaira back, a state per project in ~/.jair
 outcome-why: "Somebody who is away got answers nobody read, and the teamlead had no way to know"
 outcome-resolves: "The teamlead goes on working, collects questions and gives a short summary on return; away is no consent"
 review-summary: none
-review-gaps: "folded parseUntil and parseTimeSince (internal/cli/journal.go) into typedTime; removed AwayProjects.At, which nobody read, and the exported ErrNoHome of core/away; left the German chat openings in hooks/presence.ts, which copy the first words of spawn.sh's prompts"
+review-gaps: "none new in the fix of the hunt's findings; the cockpit now uses threads.ts whenOf instead of a clock of its own. From the first pass: parseUntil and parseTimeSince folded into typedTime, AwayProjects.At and ErrNoHome removed"
 test-verdict: "pass: affected tests green (core/away with -race, core/shipped, core/web, internal/wintrap, TestEveryInstalledFileIsAShippedVersion, the away, journal and web tests of internal/cli, the page's 192 tests, the cockpit blocks this touches); whole suite: not run yet, left to CI. DoD 1-10 checked in the tree. Run live: away --all, writing in one project ends it there only and tells it once, the other stays away; --until runs out by itself; a damaged file and a read-only home exit 1 and are left as they were; 20 writers on 10 projects at once lose nothing. The page's switch was pressed in a headless browser."
-hunt-verdict: "fail: bughunt done at 91076334f, 4 change, 1 of them a blocker: events after the end of an absence are told as part of it"
-round: 2
+hunt-verdict: "fail: bughunt done at c24dc8f4a, 1 change, a blocker: a second absence is told as one with the first"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # jaira away: dem Teamlead sagen, dass man nicht am Rechner ist
@@ -58,7 +58,7 @@ back-count: 1
 - [x] Die Teamlead-Rolle sagt je Zustand, wie geantwortet wird; schreibt die Person 'ich bin weg' oder 'am Telefon', setzt der Teamlead den Zustand selbst
   proof: core/role/builtin/jaira-teamlead/SKILL.md 'When the person is away': the three states, and 'Say it for them'
 - [x] Schreibt die Person selbst wieder in einem Projekt, endet 'weg' nur dort, auch wenn es mit --all gesetzt war; die anderen Projekte bleiben still; Meldungen von Workern, Cockpit, Zeitplan und Hintergrundlaeufen beenden es nicht; Test (decision Alex 2026-12-28)
-  proof: core/away/away_test.go TestWritingEndsAwayInOneProjectOnly; core/mod/builtin/jaira-cockpit/tests/board.test.ts 'where the person is (E38458)': 'away goes to the model with every message that is not the person's, and none of those ends it', 'the person writing ends away here'
+  proof: core/away/away_test.go TestWritingEndsAwayInOneProjectOnly, TestAnEarlierEndSurvivesBackForAll; board.test.ts 'where the person is (E38458)': 'away goes to the model with every message that is not the person's, and none of those ends it', 'the person writing ends away here'
 - [x] 'weg' allein heisst nicht einverstanden und gibt kein neues Recht; was ein Ja der Person braucht, wartet in der Fragenliste, die uebrige Arbeit geht weiter. Rechte gibt nur die getrennte Vollmacht (eigenes Ticket, decision Alex 2026-12-28)
   proof: jaira-teamlead SKILL.md 'Away is no consent'; the line hooks/texts.ts isAway; nothing in the change reads the state to allow anything
 - [x] Eine Mitteilung ans Telefon gibt es nur, wenn ohne die Person alles steht oder etwas kaputt ist
@@ -104,3 +104,12 @@ back-count: 1
 - **2026-12-28 16:13 · alex** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 16:17 · alex** — in-progress: the hunt's four fixed. What came after the end of an absence is not told; the absence stays on file until it was printed (away.Back ends it, away.Told takes it off), so a cut-off return tells it next time - two returns at the same moment may tell it twice, which loses nothing; a time names its day when that is not today; a worktree of a repository without a board counts as its main checkout.
 - **2026-12-28 16:17 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 16:18 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 16:18 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 16:18 · alex** — waiting: bug hunt round 2 (subagent) since 16:18
+- **2026-12-28 16:20 · alex** — bughunt: change: blocker: core/away/away.go:107 - class: an absence that is over but not told yet is stretched over the time the person was back, so what was done or decided with them there is told under "Decided without you"/"Done"; the return now cuts at the end of the absence, but that end is thrown away. Places: turned() clears To and keeps the old From on the next away (line 107; the comment at 98-99 "nobody wrote in the project in between, or it was told" does not hold where they worked in a terminal, the TUI or the web, or wrote in a session without the cockpit; the same after away - phone - away); Set for all (line 203) compares only From, so an own entry that ended earlier is dropped for the later end of --all. Examples, all ran with the binary of this commit: jaira away --until 2s; sleep 3; jaira journal add decided "with the person"; jaira away; jaira back -> listed under Decided without you. jaira away --all; project A set to here earlier (own entry with its To written into away.json as Set leaves it, what the web does); decision in A; jaira back --all in B; jaira back in A -> the decision is listed as without the person
+- **2026-12-28 16:20 · alex** — hunt report: 1 finding, change and blocker, as a note on E38458 | read only as a diff since 91076334f with the functions around it: core/away/away.go, internal/cli/away.go, register.tsx and their tests; no file new to the change, none read whole; the four findings of the first hunt no longer reproduce by reading | not checked: the cockpit in a running session and the web panel, only read; no test suite run; this hunter was shown the ticket's text and notes before the skill's rule against it was read, so the eyes were not fully fresh
+- **2026-12-28 16:20 · alex** — bughunt: done at c24dc8f4a - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/away/away.go core/away/away_test.go core/away/main_test.go core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/presence.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/E38458.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 core/web/away.go core/web/phone.go core/web/ui/dist/assets/index-DcLWQMmw.js core/web/ui/dist/assets/index-N0UPuexR.css core/web/ui/dist/assets/index-eD06cyKf.css core/web/ui/dist/index.html core/web/ui/src/entities/phone/api/change.ts core/web/ui/src/features/set-away/api/away.ts core/web/ui/src/features/set-away/index.ts core/web/ui/src/features/set-away/model/away.test.ts core/web/ui/src/features/set-away/model/away.ts core/web/ui/src/features/set-away/model/types.ts core/web/ui/src/features/set-away/ui/AwayPanel.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/web.go docs/COMMANDS.md docs/PHONE.md internal/cli/away.go internal/cli/away_test.go internal/cli/journal.go internal/cli/root.go internal/cli/web.go internal/cli/web_away.go internal/cli/web_away_test.go
+- **2026-12-28 16:21 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 16:26 · alex** — in-progress: away.json keeps a list of the absences not told yet instead of one span (core/away: Untold, Absence). A second one no longer swallows the time between, whatever ended the first (TestTwoAbsencesStayTwo); 'back --all' no longer moves the earlier end of one project (TestAnEarlierEndSurvivesBackForAll). 'jaira away --json' says 'untold', 'jaira back --json' says 'away', both lists.
+- **2026-12-28 16:26 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)

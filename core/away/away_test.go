@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"runtime"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -27,11 +28,24 @@ func set(t *testing.T, home, project string, s State, until time.Time) {
 
 func back(t *testing.T, home, project string, isWriting bool) Absence {
 	t.Helper()
+	was := backAll(t, home, project, isWriting)
+	switch len(was) {
+	case 0:
+		return Absence{}
+	case 1:
+		return was[0]
+	}
+	t.Fatalf("more than one absence: %+v", was)
+	return Absence{}
+}
+
+func backAll(t *testing.T, home, project string, isWriting bool) []Absence {
+	t.Helper()
 	was, err := Back(home, project, isWriting)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if again, err := Back(home, project, isWriting); err != nil || again != was {
+	if again, err := Back(home, project, isWriting); err != nil || !slices.EqualFunc(again, was, Absence.equal) {
 		t.Errorf("not told yet, and gone: %+v, then %+v, %v", was, again, err)
 	}
 	if err := Told(home, project, was); err != nil {
@@ -48,7 +62,11 @@ func shift(t *testing.T, home string, d time.Duration) {
 		t.Fatal(err)
 	}
 	move := func(e *entry) {
-		for _, at := range []*time.Time{&e.Since, &e.Until, &e.From, &e.To} {
+		at := []*time.Time{&e.Since, &e.Until}
+		for i := range e.Untold {
+			at = append(at, &e.Untold[i].From, &e.Untold[i].To)
+		}
+		for _, at := range at {
 			if !at.IsZero() {
 				*at = at.Add(-d)
 			}
@@ -94,7 +112,7 @@ func TestWritingEndsAwayInOneProjectOnly(t *testing.T) {
 	if was := back(t, home, "/a", true); was.From.IsZero() || was.To.Sub(was.From) < 59*time.Minute {
 		t.Errorf("the absence handed out is %+v", was)
 	}
-	if s := state(t, home, "/a"); s.State != Here || !s.From.IsZero() {
+	if s := state(t, home, "/a"); s.State != Here || len(s.Untold) != 0 {
 		t.Errorf("/a after writing: %+v", s)
 	}
 	if s := state(t, home, "/b"); s.State != Away || !s.IsAll {
@@ -140,7 +158,7 @@ func TestUntilEndsItByItselfAndTheAbsenceIsStillTold(t *testing.T) {
 			t.Fatal("not away before its time is over")
 		}
 		shift(t, home, 2*time.Hour)
-		if s := state(t, home, "/a"); s.State != Here || s.From.IsZero() {
+		if s := state(t, home, "/a"); s.State != Here || len(s.Untold) != 1 {
 			t.Errorf("after its time: %+v", s)
 		}
 		if was := back(t, home, "/a", true); was.To.Sub(was.From).Round(time.Minute) != time.Hour {
@@ -173,6 +191,56 @@ func TestSetForAllKeepsWhatIsNotToldYet(t *testing.T) {
 	}
 }
 
+// What happened between two absences happened with the person there: they are never
+// told as one, whatever ended the first and whatever began the second.
+func TestTwoAbsencesStayTwo(t *testing.T) {
+	ends := map[string]func(t *testing.T, home string){
+		"until": func(t *testing.T, home string) {},
+		"here":  func(t *testing.T, home string) { set(t, home, "/a", Here, time.Time{}) },
+		"phone": func(t *testing.T, home string) { set(t, home, "/a", Phone, time.Time{}) },
+		"all":   func(t *testing.T, home string) { set(t, home, "", Here, time.Time{}) },
+	}
+	for name, end := range ends {
+		for _, second := range []string{"/a", ""} {
+			home := t.TempDir()
+			until := time.Time{}
+			if name == "until" {
+				until = time.Now().Add(time.Hour)
+			}
+			set(t, home, "/a", Away, until)
+			shift(t, home, time.Hour)
+			end(t, home)
+			shift(t, home, time.Hour)
+			set(t, home, second, Away, time.Time{})
+			shift(t, home, time.Hour)
+			set(t, home, second, Here, time.Time{})
+			was := backAll(t, home, "/a", true)
+			if len(was) != 2 {
+				t.Fatalf("%s, then away for %q: %+v", name, second, was)
+			}
+			if gap := was[1].From.Sub(was[0].To).Round(time.Minute); gap != time.Hour {
+				t.Errorf("%s, then away for %q: the hour between them is %s", name, second, gap)
+			}
+		}
+	}
+}
+
+// The end of a project's own absence is not moved to that of the rest.
+func TestAnEarlierEndSurvivesBackForAll(t *testing.T) {
+	home := t.TempDir()
+	set(t, home, "", Away, time.Time{})
+	shift(t, home, time.Hour)
+	set(t, home, "/a", Here, time.Time{})
+	shift(t, home, time.Hour)
+	set(t, home, "", Here, time.Time{})
+	if was := back(t, home, "/a", true); was.To.Sub(was.From).Round(time.Minute) != time.Hour {
+		t.Errorf("/a was away for an hour, not %+v", was)
+	}
+	if was := back(t, home, "/b", true); was.To.Sub(was.From).Round(time.Minute) != 2*time.Hour {
+		t.Errorf("/b was away for two: %+v", was)
+	}
+}
+
 func TestToldLeavesAnAbsenceThatWentOn(t *testing.T) {
 	home := t.TempDir()
 	set(t, home, "/a", Away, time.Time{})
@@ -184,7 +252,7 @@ func TestToldLeavesAnAbsenceThatWentOn(t *testing.T) {
 	if err := Told(home, "/a", was); err != nil {
 		t.Fatal(err)
 	}
-	if s := state(t, home, "/a"); s.State != Away || s.From.IsZero() {
+	if s := state(t, home, "/a"); s.State != Away || len(s.Untold) != 1 {
 		t.Errorf("the absence under way was taken off: %+v", s)
 	}
 }

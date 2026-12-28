@@ -12,10 +12,11 @@ export const AT_COMPUTER: Presence = { state: 'here' }
 export const SILENT_MS = 45 * 60_000
 
 export function presenceOf(json: string): Presence {
-  const got = parse<{ state?: string; until?: string; all?: boolean; away_from?: string }>(json)
-  if (got?.state !== 'phone' && got?.state !== 'away') return { state: 'here', ...(got?.away_from ? { isUntold: true as const } : {}) }
+  const got = parse<{ state?: string; until?: string; all?: boolean; untold?: unknown[] }>(json)
+  const untold = (got?.untold?.length ?? 0) > 0 ? { isUntold: true as const } : {}
+  if (got?.state !== 'phone' && got?.state !== 'away') return { state: 'here', ...untold }
   const until = Date.parse(got.until ?? '')
-  return { state: got.state, ...(Number.isNaN(until) ? {} : { until }), ...(got.all === true ? { isAll: true as const } : {}), ...(got.away_from ? { isUntold: true as const } : {}) }
+  return { state: got.state, ...(Number.isNaN(until) ? {} : { until }), ...(got.all === true ? { isAll: true as const } : {}), ...untold }
 }
 
 // The summary `jaira back --json` made of an absence, '' for none.
