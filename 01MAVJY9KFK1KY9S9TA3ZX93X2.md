@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-28T00:16:27Z
+updated-at: 2026-12-28T00:21:23Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -80,3 +80,4 @@ review-gaps: "none left: the reading of the recent authors in the TUI went with 
 - **2026-12-28 00:15 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-28 00:16 · Berk** — testing: class: ErrNoGitRepo wraps ErrNoRepo, so 'no git repository at all' is taken for 'no remote yet'; example: 'jaira mailbox on' in a directory without git answers pending, exit 0, and jaira init asks there; fix: ask for ErrNoGitRepo first in inbox.later and in cli offerMailbox, with a test. Everything else tried by hand held: private board sends nothing, three parallel 'on' all land, on and off at once ends in one state both computers show, off with the remote gone changes nothing.
 - **2026-12-28 00:16 · Berk** — waiting: bug hunt (own subagent) and go test internal/cli since 01:16
+- **2026-12-28 00:21 · Berk** — bughunt: change: blocker: core/inbox/mailbox.go:184 (publishKey, AddKey) - class: a mailbox is opened under a jaira name that is not linked on the people list yet, so the line gets a key and no id, and identity.currentIn then takes the person's own name for somebody else's and falls back to git's; every way in: 'jaira mailbox on' before the first 'jaira fetch' of a clone, a kept yes done by 'jaira inbox' after 'whoami --set' offline, by reading also o in the Chat tab where the name was not linked; example: jaira name igor, git name igorgit, fresh clone, first command 'jaira mailbox on' says on; the next 'jaira mailbox' says none, 'jaira msg' is refused with no_mailbox, 'jaira mailbox off' does nothing while others still send to igor, and their messages do not show in 'jaira inbox', also after 'jaira init' without a terminal and 'jaira fetch'. Only 'jaira whoami --join' repairs it. With 'jaira fetch' first it is right (line has the id). The same AddKey without an id was there before for 'jaira inbox' (base build does it too); marked change because the new command and the kept yes reach it, and now the mailbox hangs on it; ran: both builds on a throwaway board
