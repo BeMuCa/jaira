@@ -1155,6 +1155,237 @@ fi
 	}
 }
 
+// Every herdr-hc.sh call ends within JAIRA_HC_TIMEOUT when hc does not answer:
+// pane get, tab get, tab close, send and keys called hc without a limit, and
+// reap.sh and close-tab.sh hung with them (1YAR2C). An hc cut off may have done
+// its work already, so the one that types or opens a tab is asked once only.
+func TestHerdrHcCutsOffAnHcThatDoesNotAnswer(t *testing.T) {
+	t.Parallel()
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skipf("no bash on this machine: %v", err)
+	}
+	path := jairaPath(t)
+	dir := t.TempDir()
+	if _, err := install(dir, false, true, false); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(dir, "jaira-dispatcher", "scripts", "herdr-hc.sh")
+	for _, c := range []struct {
+		name, hang string // hang: the hc commands that never return
+		args       []string
+		said       string
+		once       bool // the hanging command changes something
+		ok         bool // the call works all the same
+	}{
+		{name: "tab create", hang: "run", args: []string{"tab", "create", "--label", "AB12CD/worker"}, said: "hc run gave no answer", once: true},
+		// The refusal is out, then hc hangs: still no second run.
+		{name: "tab create, name taken", hang: "run-taken", args: []string{"tab", "create", "--label", "AB12CD/worker"}, said: "hc run gave no answer", once: true},
+		// The caller's own terminal is mute: the tab opens, without the space.
+		{name: "tab create, label", hang: "get", args: []string{"tab", "create", "--label", "AB12CD/worker"}, said: "hc get gave no answer", ok: true},
+		{name: "tab get", hang: "get", args: []string{"tab", "get", "t1"}, said: "hc get gave no answer"},
+		{name: "tab close, kill and rm", hang: "kill rm", args: []string{"tab", "close", "t1"}, said: "herdr-hc.sh: hc rm "},
+		{name: "tab close, rm", hang: "rm", args: []string{"tab", "close", "t1"}, said: "hc rm gave no answer"},
+		{name: "pane get", hang: "get", args: []string{"pane", "get", "t1"}, said: "hc get gave no answer"},
+		{name: "pane read", hang: "read", args: []string{"pane", "read", "t1", "--lines", "5"}, said: "hc read gave no answer"},
+		{name: "pane run", hang: "send", args: []string{"pane", "run", "t1", "x"}, said: "hc send gave no answer", once: true},
+		{name: "pane send-text", hang: "send", args: []string{"pane", "send-text", "t1", "x"}, said: "hc send gave no answer", once: true},
+		{name: "pane send-keys", hang: "keys", args: []string{"pane", "send-keys", "t1", "esc"}, said: "hc keys gave no answer", once: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			bin := t.TempDir()
+			calls := filepath.Join(bin, "calls")
+			hc := `#!/usr/bin/env bash
+printf '%s\n' "$1" >> '` + calls + `'
+hang=' ` + c.hang + ` '
+if [ "$1" = run ] && [[ "$hang" == *" run-taken "* ]]; then echo '{"error":{"kind":"name_taken"}}' >&2; sleep 12; fi
+if [[ "$hang" == *" $1 "* ]]; then sleep 12; fi
+echo '{"address":"t9","labels":{},"status":{"state":"idle"}}'
+`
+			if err := os.WriteFile(filepath.Join(bin, "hc"), []byte(hc), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			const timeout = 4
+			// Without the limit the script waits for hc's 12 s and works.
+			cmd := exec.Command(bash, append([]string{script}, c.args...)...)
+			cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=t1", "JAIRA_HERDR_SPACE=", "HC_BIN=", "JAIRA_HC_TIMEOUT="+strconv.Itoa(timeout), "PATH="+bin+string(os.PathListSeparator)+path)
+			var stderr strings.Builder
+			cmd.Stderr = &stderr
+			start := time.Now()
+			out, err := cmd.Output()
+			// secs+1 is the promise; the rest is for a full machine's process starts.
+			if took := time.Since(start); took > (timeout+4)*time.Second {
+				t.Errorf("took %s of a %d s budget", took, timeout)
+			}
+			if c.ok != (err == nil) {
+				t.Errorf("err %v, want success %v\nstdout %s\nstderr %s", err, c.ok, out, stderr.String())
+			}
+			if !strings.Contains(stderr.String(), c.said) {
+				t.Errorf("stderr %q does not say %q", stderr.String(), c.said)
+			}
+			if strings.Contains(stderr.String(), "Killed") {
+				t.Errorf("bash's own word on the killed hc is on stderr: %q", stderr.String())
+			}
+			if c.once {
+				b, _ := os.ReadFile(calls)
+				if want := strings.TrimSuffix(c.hang, "-taken"); strings.Count(string(b), want+"\n") != 1 {
+					t.Errorf("hc %s was not asked exactly once:\n%s", want, b)
+				}
+				if !strings.Contains(stderr.String(), "may have worked all the same") {
+					t.Errorf("stderr does not say that it may have worked: %q", stderr.String())
+				}
+			}
+		})
+	}
+}
+
+// What hc says last reaches the caller: worker.go reads not_found from 'tab
+// close' as a closed tab, and lost it reads as a failure. Two things lost it on
+// a full machine. An EXIT trap set around an hc call: the watchdog, ended early,
+// ran it too and removed the file the word was in. No delay makes that moment
+// longer, so the trap itself is looked for, through BASH_ENV. And a pause
+// between two tries that ate the budget. An hc that fails without a word, as with a full TMPDIR, is named (1YAR2C).
+func TestHerdrHcPassesOnWhatHcSaidLast(t *testing.T) {
+	t.Parallel()
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skipf("no bash on this machine: %v", err)
+	}
+	path := jairaPath(t)
+	script := filepath.Join("builtin", "jaira-dispatcher", "scripts", "herdr-hc.sh")
+	refuse := `echo '{"error":{"kind":"not_found"}}' >&2; exit 3`
+	for _, c := range []struct {
+		name, hc, slow, said string
+		args                 []string
+	}{
+		{"watchdog ended early", refuse, `kill() { [ -z "$(trap -p EXIT)" ] || echo set >"$BASH_ENV.trap"; builtin kill "$@"; }`, `"not_found"`, []string{"tab", "close", "t1"}},
+		{"long pause", `echo '{"error":{"kind":"running"}}' >&2; exit 3`, `sleep() { [ "$1" != 1 ] || set -- 5; command sleep "$@"; }`, `"running"`, []string{"tab", "close", "t1"}},
+		// Mute from its second rm on: not_found is the answer, nobody asks again.
+		{"mute after not_found", `[ "$1" = rm ] || exit 0; [ ! -e "$0.asked" ] || exec sleep 9; : >"$0.asked"; ` + refuse, "", `"not_found"`, []string{"tab", "close", "t1"}},
+		{"silent pane get", "exit 1", "", "hc get failed without a word", []string{"pane", "get", "t1"}},
+		{"silent tab close", "exit 1", "", "hc rm failed without a word", []string{"tab", "close", "t1"}},
+		{"silent tab create", "exit 1", "", "hc run failed without a word", []string{"tab", "create"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			bin := t.TempDir()
+			env := filepath.Join(bin, "slow.sh")
+			for f, text := range map[string]string{filepath.Join(bin, "hc"): "#!/bin/sh\n" + c.hc + "\n", env: c.slow + "\n"} {
+				if err := os.WriteFile(f, []byte(text), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cmd := exec.Command(bash, append([]string{script}, c.args...)...)
+			cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT=3", "BASH_ENV="+env, "PATH="+bin+string(os.PathListSeparator)+path)
+			out, err := cmd.CombinedOutput()
+			if err == nil || !strings.Contains(string(out), c.said) || strings.Contains(string(out), "not asked") {
+				t.Errorf("err %v, output %q; want a failure that says %q", err, out, c.said)
+			}
+			if _, err := os.Stat(env + ".trap"); err == nil {
+				t.Error("an EXIT trap was set while hc was called")
+			}
+		})
+	}
+}
+
+// The limit is for an hc that does not answer; one that does is not waited for
+// any longer. server.sh's undo ignores TERM, HUP and INT, and herdr-hc.sh
+// inherits that: its watchdog then slept through the whole limit after every
+// answer, and the tab of a failed start stayed open (1YAR2C).
+func TestHerdrHcIsQuickWhereSignalsAreIgnored(t *testing.T) {
+	t.Parallel()
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skipf("no bash on this machine: %v", err)
+	}
+	path := jairaPath(t)
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "hc"), []byte("#!/bin/sh\necho '{}'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join("builtin", "jaira-dispatcher", "scripts", "herdr-hc.sh")
+	const timeout = 20
+	cmd := exec.Command(bash, "-c", `trap '' TERM INT HUP; exec "$BASH" "$@"`, "undo", script, "tab", "close", "t1")
+	cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT="+strconv.Itoa(timeout), "PATH="+bin+string(os.PathListSeparator)+path)
+	start := time.Now()
+	out, err := cmd.CombinedOutput()
+	if err != nil || len(out) > 0 {
+		t.Errorf("tab close: %v, said %q", err, out)
+	}
+	if took := time.Since(start); took > timeout*time.Second/2 {
+		t.Errorf("took %s although hc answered at once", took)
+	}
+}
+
+// The limit is the whole call's, however often it asks hc: no hc may be given
+// time past it. SECONDS counts whole seconds, so what counts is the second an hc
+// starts in plus the time it is given.
+func TestHerdrHcGivesNoHcTimePastTheLimit(t *testing.T) {
+	t.Parallel()
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skipf("no bash on this machine: %v", err)
+	}
+	path := jairaPath(t)
+	bin := t.TempDir()
+	env, given := filepath.Join(bin, "log.sh"), filepath.Join(bin, "given")
+	for f, text := range map[string]string{
+		filepath.Join(bin, "hc"): "#!/bin/sh\necho '{\"error\":{\"kind\":\"running\"}}' >&2; exit 3\n",
+		// Only the watchdog sleeps in a subshell; the pause between tries does not.
+		env: `sleep() { [ "$BASH_SUBSHELL" = 0 ] || echo "$SECONDS $1" >>'` + given + `'; command sleep "$@"; }` + "\n",
+	} {
+		if err := os.WriteFile(f, []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const timeout = 5
+	cmd := exec.Command(bash, filepath.Join("builtin", "jaira-dispatcher", "scripts", "herdr-hc.sh"), "tab", "close", "t1")
+	cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT="+strconv.Itoa(timeout), "BASH_ENV="+env, "PATH="+bin+string(os.PathListSeparator)+path)
+	if out, err := cmd.CombinedOutput(); err == nil {
+		t.Fatalf("a refused tab close passed: %s", out)
+	}
+	b, _ := os.ReadFile(given)
+	past := 0
+	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		at, left, _ := strings.Cut(line, " ")
+		a, err1 := strconv.Atoi(at)
+		l, err2 := strconv.Atoi(left)
+		if err1 != nil || err2 != nil {
+			t.Fatalf("no hc call was seen: %q", b)
+		}
+		if a+l > timeout {
+			past++
+		}
+	}
+	// One may be off: a second can pass between the sum and the sleep.
+	if past > 1 {
+		t.Errorf("%d hc calls were given time past %d s (second, time given):\n%s", past, timeout, b)
+	}
+}
+
+// bash starts a background command with Ctrl-C ignored, and what hc run starts
+// would inherit that: a worker's tab in which Ctrl-C ends nothing (1YAR2C).
+func TestHerdrHcLeavesCtrlCToWhatItStarts(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skipf("no bash on this machine: %v", err)
+	}
+	path := jairaPath(t)
+	bin := t.TempDir()
+	ignored := filepath.Join(bin, "ignored")
+	hc := "#!/usr/bin/env bash\nkill -INT $$; echo yes >'" + ignored + "'\necho '{\"address\":\"t9\"}'\n"
+	if err := os.WriteFile(filepath.Join(bin, "hc"), []byte(hc), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(bash, filepath.Join("builtin", "jaira-dispatcher", "scripts", "herdr-hc.sh"), "tab", "create")
+	cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "PATH="+bin+string(os.PathListSeparator)+path)
+	out, _ := cmd.CombinedOutput() // this hc ends itself, unless it cannot
+	if _, err := os.Stat(ignored); err == nil {
+		t.Errorf("hc was started with Ctrl-C ignored: %s", out)
+	}
+}
+
 // A JAIRA_HC_TIMEOUT sleep refuses killed every hc at once: tab list read every
 // terminal as mute and tab create lost the herdr.space label without a word.
 // It is refused up front instead, the way reap.sh refuses a bad
