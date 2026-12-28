@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:26:01Z
+updated-at: 2026-12-28T02:28:30Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -87,3 +87,4 @@ executed-by: opus-5-6
 - **2026-12-28 02:23 · Berk** — Merged origin/master (745dbba29), sent back to in-progress. Y2C9QN is on master with identical code; its ticket file and release note were dropped from this branch. Everything else of this ticket is still missing on master and stays. New on master since the old review: a board has a file new-tickets (ZTP6AP: which lanes take new tickets). SaveBoard, publish, adopt and create --type write only lanes, order and description, so a shared board silently loses that rule. Fixing that here.
 - **2026-12-28 02:25 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 02:25 · Berk** — critique round after the merge (merge-4g07x9): read the merge resolution and 1f9e4ae9f. Rejected as findings: a lock on the catalogue (lanes have none either); core/lane/defaultboard.go does not save boards, it only names lanes for init, so SaveBoard duplicates nothing on master.
+- **2026-12-28 02:28 · Berk** — bughunt: change: blocker: core/lane/boardshare.go:87 (SaveToCatalogue) - class: cleanup deletes a directory this call did not write; os.RemoveAll(dst) runs on every SaveBoard error, also when SaveBoard refused with ErrBoardExists because another process created dst after the os.Stat above. Example: two parallel "jaira boards create r1 --description x" in two repositories with the same JAIRA_HOME: one prints "Saved to your catalogue", the other deletes that copy, both exit 0. ran: 60 parallel pairs, catalogue copy gone in 30, "not saved" warning in 38
