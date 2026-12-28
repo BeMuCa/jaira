@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // A board type is what 'jaira boards create --type' builds a board from: a
@@ -48,6 +50,10 @@ func UserBoardsDir() string {
 // ErrNoSuchBoardType is returned for a type name that is neither shipped nor
 // in the catalogue.
 var ErrNoSuchBoardType = errors.New("no such board type")
+
+// ErrShippedBoardType is returned for a board to adopt that is named like a
+// type jaira ships: the shipped type would always win over it.
+var ErrShippedBoardType = errors.New("jaira ships a board type of that name; rename the shared folder to adopt it")
 
 // ErrBoardExists is returned when the board to create already has lanes.
 var ErrBoardExists = errors.New("board already exists")
@@ -200,15 +206,15 @@ func dirLanes(fsys fs.FS, dir string, bt BoardType) ([][]byte, error) {
 // a board that already has lane files, with ErrBoardExists, and writes
 // nothing then. It returns the lanes directory it wrote.
 func CreateBoard(root, name, typ, description string) (string, []string, error) {
-	dir, err := newBoardDir(root, name)
-	if err != nil {
-		return "", nil, err
-	}
 	bt, raws, err := typeLanes(typ)
 	if err != nil {
 		return "", nil, err
 	}
-	return dir, bt.Lanes, writeBoardDir(dir, bt.Lanes, raws, description, bt.newTickets)
+	dir, err := createBoardDir(root, name, bt.Lanes, raws, description, bt.newTickets)
+	if err != nil {
+		return "", nil, err
+	}
+	return dir, bt.Lanes, nil
 }
 
 // CreateBoardWithLanes is CreateBoard with the lanes picked one by one
@@ -216,10 +222,6 @@ func CreateBoard(root, name, typ, description string) (string, []string, error) 
 // board) or one Installable offers — the same lanes the lane settings
 // screen shows. An id that is neither is refused before anything is written.
 func CreateBoardWithLanes(root, name string, set *Set, ids []string, description string) (string, error) {
-	dir, err := newBoardDir(root, name)
-	if err != nil {
-		return "", err
-	}
 	if len(ids) == 0 {
 		return "", errors.New("a board needs at least one lane")
 	}
@@ -249,22 +251,34 @@ func CreateBoardWithLanes(root, name string, set *Set, ids []string, description
 		}
 		raws = append(raws, raw)
 	}
-	return dir, writeBoardDir(dir, ids, raws, description, nil)
+	return createBoardDir(root, name, ids, raws, description, nil)
 }
 
-// PickableLanes is every lane a new board can be built from: set's own,
-// then each built-in and catalogue lane set does not have (Installable).
+// PickableLanes is every lane a new board can be built from: set's own, and
+// each built-in and catalogue lane set does not have (Installable), placed
+// where 'jaira lanes add' would put it — behind the terminal lane no ticket
+// would ever reach it.
 func PickableLanes(set *Set) ([]*Lane, error) {
 	more, err := Installable(set)
 	if err != nil {
 		return nil, err
 	}
-	return append(append([]*Lane{}, set.Lanes...), more...), nil
+	byID := indexByID(append(append([]*Lane{}, set.Lanes...), more...))
+	ids := set.IDs()
+	for _, l := range more {
+		ids, _ = insertAfterAnchor(ids, l, set, more)
+	}
+	out := make([]*Lane, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, byID[id])
+	}
+	return out, nil
 }
 
-// newBoardDir checks that board name can be created in root and returns its
-// lanes directory.
-func newBoardDir(root, name string) (string, error) {
+// createBoardDir checks that board name can be created in root and writes it
+// there, returning its lanes directory. Both happen under one lock, so of two
+// processes creating one name at the same time the second is refused.
+func createBoardDir(root, name string, ids []string, raws [][]byte, description string, newTickets []byte) (string, error) {
 	norm, err := NormalizeBoard(name)
 	if err != nil {
 		return "", err
@@ -272,31 +286,81 @@ func newBoardDir(root, name string) (string, error) {
 	if norm == "" {
 		return "", fmt.Errorf("%w: %q is today's board, in %s", ErrBoardExists, DefaultBoardName, ProjectLanesDir(root))
 	}
+	unlock, err := (&ticket.Store{Root: root}).Lock("boards")
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
 	dir := boardLanesDir(root, norm)
 	if hasLaneFiles(dir) {
 		return "", fmt.Errorf("%w: %s already has lanes in %s", ErrBoardExists, norm, dir)
 	}
-	return dir, nil
+	// Without a lane file there is no board, and what an earlier one of this
+	// name left behind says nothing about the new one.
+	for _, f := range []string{orderFileName, descriptionFileName, newTicketsFileName} {
+		if err := os.Remove(filepath.Join(dir, f)); err != nil && !os.IsNotExist(err) {
+			return "", err
+		}
+	}
+	return dir, writeBoardDir(dir, ids, raws, description, newTickets, false)
 }
 
 // writeBoardDir writes a board-type-shaped directory: one file per lane,
-// the order file, the description and, unless nil, the new-tickets file.
-func writeBoardDir(dir string, ids []string, raws [][]byte, description string, newTickets []byte) error {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+// the order file, the description and, unless nil, the new-tickets file. It
+// is written beside dst and renamed into place whole, so a write that fails
+// leaves dst as it was. A dst that holds anything is refused with
+// ErrBoardExists unless overwrite, which replaces it.
+func writeBoardDir(dst string, ids []string, raws [][]byte, description string, newTickets []byte, overwrite bool) error {
+	parent := filepath.Dir(dst)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
 	}
-	for i, id := range ids {
-		if err := os.WriteFile(filepath.Join(dir, id+".md"), raws[i], 0o644); err != nil {
-			return err
-		}
+	work, err := os.MkdirTemp(parent, ".new-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(work)
+	tmp := filepath.Join(work, "board")
+	if err := os.Mkdir(tmp, 0o755); err != nil {
+		return err
+	}
+	files := map[string][]byte{
+		orderFileName:       []byte(strings.Join(ids, "\n") + "\n"),
+		descriptionFileName: []byte(strings.TrimSpace(description) + "\n"),
 	}
 	if newTickets != nil {
-		if err := os.WriteFile(filepath.Join(dir, newTicketsFileName), newTickets, 0o644); err != nil {
+		files[newTicketsFileName] = newTickets
+	}
+	for i, id := range ids {
+		files[id+".md"] = raws[i]
+	}
+	for name, b := range files {
+		if err := os.WriteFile(filepath.Join(tmp, name), b, 0o644); err != nil {
 			return err
 		}
 	}
-	if err := os.WriteFile(filepath.Join(dir, orderFileName), []byte(strings.Join(ids, "\n")+"\n"), 0o644); err != nil {
+
+	if !overwrite {
+		// An empty directory is nobody's board. Remove fails on any other, and
+		// so does the rename when another process was faster.
+		if fi, err := os.Lstat(dst); err == nil && fi.IsDir() {
+			os.Remove(dst)
+		}
+		if err := os.Rename(tmp, dst); err != nil {
+			if _, statErr := os.Lstat(dst); statErr == nil {
+				return fmt.Errorf("%w: %s already exists; refusing to overwrite", ErrBoardExists, dst)
+			}
+			return err
+		}
+		return nil
+	}
+	old := filepath.Join(work, "old")
+	if err := os.Rename(dst, old); err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, descriptionFileName), []byte(strings.TrimSpace(description)+"\n"), 0o644)
+	if err := os.Rename(tmp, dst); err != nil {
+		os.Rename(old, dst) // back to what was there
+		return err
+	}
+	return nil
 }

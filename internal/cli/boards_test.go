@@ -547,3 +547,23 @@ func TestBoardsCreateSurvivesACatalogueItCannotWrite(t *testing.T) {
 		t.Errorf("--json: %v, stderr %q", v, stderr.String())
 	}
 }
+
+// --lanes counts as given even when it is empty, as an unset shell variable
+// makes it; and a refusal --force cannot lift does not advise it.
+func TestBoardsRefusalsSayWhatHelps(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	t.Setenv("JAIRA_USER", "berk")
+	dir := newBoardRepo(t)
+	for _, empty := range []string{"", ",", " "} {
+		if _, err := runCLI(t, dir, "boards", "create", "em", "--lanes", empty, "--description", "d"); exitCode(err) != ExitUsage {
+			t.Errorf("--lanes %q: exit %d (%v), want %d", empty, exitCode(err), err, ExitUsage)
+		}
+	}
+	jsonCLI(t, dir, "boards", "create", "code", "--description", "d")
+	path := jsonCLI(t, dir, "boards", "publish", "code")["path"].(string)
+	for _, args := range [][]string{{"boards", "adopt", path}, {"boards", "adopt", path, "--force"}} {
+		if _, err := runCLI(t, dir, args...); exitCode(err) != ExitValidation || strings.Contains(err.Error(), "--force") {
+			t.Errorf("%v: exit %d, %v; want %d and no word of --force", args, exitCode(err), err, ExitValidation)
+		}
+	}
+}

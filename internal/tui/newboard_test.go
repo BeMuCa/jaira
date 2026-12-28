@@ -67,3 +67,35 @@ func TestLaneScreenCreatesABoardFromTheForm(t *testing.T) {
 		t.Errorf("message = %q (err %v)", ls.msg, ls.isErr)
 	}
 }
+
+// On a window of any size the form shows the lane under the cursor, what
+// stopped the board and the key hints, and never more lines than there are.
+func TestBoardFormFitsItsWindow(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	for _, size := range [][2]int{{150, 40}, {80, 24}, {60, 14}} {
+		m := newTestModel(t, size[0], size[1])
+		m.mode, m.laneScreen = modeLanes, newLaneScreen(m.store, m.lanes)
+		press(m, "B")
+		f := m.laneScreen.form
+		press(m, "tab")
+		pasteInto(m, strings.Repeat("long words ", 30)+"THE END")
+		if out := stripANSI(m.render()); !strings.Contains(out, "THE END") {
+			t.Errorf("%v: the end of a long description is off screen:\n%s", size, out)
+		}
+		press(m, "tab")
+		for i := range f.lanes {
+			if out := stripANSI(m.render()); !strings.Contains(out, f.lanes[i].Name+" (") {
+				t.Errorf("%v: lane %d under the cursor is off screen:\n%s", size, i, out)
+			}
+			press(m, "j")
+		}
+		press(m, "enter") // no name yet
+		out := stripANSI(m.laneScreen.render(size[0], size[1]))
+		if !strings.Contains(out, "a board needs a name") || !strings.Contains(out, "esc cancel") {
+			t.Errorf("%v: refusal or hints are off screen:\n%s", size, out)
+		}
+		if n := strings.Count(out, "\n") + 1; n > size[1] {
+			t.Errorf("%v: %d lines", size, n)
+		}
+	}
+}

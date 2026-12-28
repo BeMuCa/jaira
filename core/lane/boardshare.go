@@ -1,10 +1,13 @@
 package lane
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strings"
 
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -30,6 +33,9 @@ func SaveBoard(root, name, dst string, overwrite bool) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := allLanesLoaded(root, name, set); err != nil {
+		return nil, err
+	}
 	ids := make([]string, 0, len(set.Lanes))
 	raws := make([][]byte, 0, len(set.Lanes))
 	for _, l := range set.Lanes {
@@ -44,21 +50,19 @@ func SaveBoard(root, name, dst string, overwrite bool) ([]string, error) {
 	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
-	if err := clearDst(dst, overwrite); err != nil {
-		return nil, err
-	}
-	return ids, writeBoardDir(dst, ids, raws, Description(root, name), newTickets)
+	return ids, writeBoardDir(dst, ids, raws, Description(root, name), newTickets, overwrite)
 }
 
-// clearDst refuses an existing dst unless overwrite, and removes it then.
-func clearDst(dst string, overwrite bool) error {
-	if _, err := os.Stat(dst); err == nil {
-		if !overwrite {
-			return fmt.Errorf("%w: %s already exists; refusing to overwrite", ErrBoardExists, dst)
+// allLanesLoaded refuses a board one of whose lane files is not in set. A
+// load only warns about a file it cannot read and goes on without that lane;
+// a copy made from it would be a shorter board that says nothing of it.
+func allLanesLoaded(root, name string, set *Set) error {
+	dir := filepath.Dir(DescriptionPath(root, name))
+	files, _ := filepath.Glob(filepath.Join(dir, "*.md"))
+	for _, f := range files {
+		if !slices.ContainsFunc(set.Lanes, func(l *Lane) bool { return l.Source == f }) {
+			return fmt.Errorf("lane file %s could not be loaded, so the board was not copied: %s", f, strings.Join(set.Warnings, "; "))
 		}
-		return os.RemoveAll(dst)
-	} else if !os.IsNotExist(err) {
-		return err
 	}
 	return nil
 }
@@ -76,9 +80,11 @@ func SaveToCatalogue(root, name string) (string, bool, error) {
 	if _, err := os.Stat(dst); err == nil {
 		return dst, false, nil
 	}
-	if _, err := SaveBoard(root, norm, dst, false); err != nil {
-		// A half-written copy would keep the next save out for good.
-		os.RemoveAll(dst)
+	_, err = SaveBoard(root, norm, dst, false)
+	if errors.Is(err, ErrBoardExists) {
+		return dst, false, nil // another process was faster
+	}
+	if err != nil {
 		return "", false, err
 	}
 	return dst, true, nil
@@ -125,7 +131,8 @@ func SharedBoards(root string) (boards []SharedBoard, warnings []string, err err
 	}
 	sort.Strings(matches)
 	for _, p := range matches {
-		if fi, err := os.Stat(p); err != nil || !fi.IsDir() {
+		// A dot name is a board still being written (writeBoardDir).
+		if fi, err := os.Stat(p); err != nil || !fi.IsDir() || strings.HasPrefix(filepath.Base(p), ".") {
 			continue
 		}
 		bt, _, err := readBoardDir(p)
@@ -163,15 +170,12 @@ func AdoptBoard(srcDir string, overwrite bool) (BoardType, string, error) {
 		return BoardType{}, "", fmt.Errorf("board name %q: use lower-case letters, digits and dashes", bt.Name)
 	}
 	if isShippedType(bt.Name) {
-		return BoardType{}, "", fmt.Errorf("%w: jaira ships a board type called %s", ErrBoardExists, bt.Name)
+		return BoardType{}, "", fmt.Errorf("%w: %s", ErrShippedBoardType, bt.Name)
 	}
 	if UserBoardsDir() == "" {
 		return BoardType{}, "", fmt.Errorf("no home directory for the board catalogue")
 	}
 	dst := filepath.Join(UserBoardsDir(), bt.Name)
-	if err := clearDst(dst, overwrite); err != nil {
-		return BoardType{}, "", err
-	}
 	bt.Catalogue = true
-	return bt, dst, writeBoardDir(dst, bt.Lanes, raws, bt.Description, bt.newTickets)
+	return bt, dst, writeBoardDir(dst, bt.Lanes, raws, bt.Description, bt.newTickets, overwrite)
 }

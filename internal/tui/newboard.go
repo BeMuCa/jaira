@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"strings"
 
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/BeMuCa/jaira/core/lane"
 )
 
@@ -107,6 +110,17 @@ func (f *boardForm) buffer() *string {
 	return &f.name
 }
 
+// pickedIDs is the ticked lanes, in the order the board gets them.
+func (f *boardForm) pickedIDs() []string {
+	var ids []string
+	for _, l := range f.lanes {
+		if f.picked[l.ID] {
+			ids = append(ids, l.ID)
+		}
+	}
+	return ids
+}
+
 // insert types or pastes text into the text field with focus.
 func (f *boardForm) insert(text string) {
 	if f.field == formLanes {
@@ -131,12 +145,7 @@ func (ls *laneScreen) createBoard() {
 		f.err = "a board needs a description: which tickets belong on it"
 		return
 	}
-	var ids []string
-	for _, l := range f.lanes {
-		if f.picked[l.ID] {
-			ids = append(ids, l.ID)
-		}
-	}
+	ids := f.pickedIDs()
 	if _, err := lane.CreateBoardWithLanes(ls.store.Root, name, ls.set, ids, f.desc); err != nil {
 		f.err = err.Error()
 		return
@@ -152,38 +161,55 @@ func (ls *laneScreen) createBoard() {
 	}
 }
 
-// renderBoardForm draws the form in place of the screen's lower half.
-func (ls *laneScreen) renderBoardForm(w int) string {
+// renderBoardForm draws the form in place of the whole screen: the title, the
+// two text fields and the lanes, as many of them around the cursor as height
+// leaves beside what stopped the board and the key hints.
+func (ls *laneScreen) renderBoardForm(w, height int) string {
 	f := ls.form
-	var sb strings.Builder
-	sb.WriteString(styLaneTitle.Render("New board") + "\n")
+	head := []string{styLaneTitle.Render("New board"), styBar.Render(strings.Repeat("─", w))}
 	field := func(i int, label, val string) {
 		lead := "  "
 		if f.field == i {
 			lead = stySelected.Render("▌ ")
+			// The end is where the typing happens, so that is what stays.
+			if over := lipgloss.Width(label+": "+val) + 3 - w; over > 0 {
+				val = ansi.TruncateLeft(val, over+1, "…")
+			}
 			val += "▏"
 		}
-		sb.WriteString(truncate(lead+label+": "+val, w) + "\n")
+		head = append(head, truncate(lead+label+": "+val, w))
 	}
 	field(formName, "name", f.name)
 	field(formDesc, "description", f.desc)
-	sb.WriteString(styMeta.Render("  lanes, in this order:") + "\n")
-	for i, l := range f.lanes {
+	head = append(head, styMeta.Render(truncate(fmt.Sprintf("  lanes, in this order (%d of %d ticked):", len(f.pickedIDs()), len(f.lanes)), w)))
+
+	var foot []string
+	if f.err != "" {
+		for _, l := range strings.Split(wrap(f.err, w, 0), "\n") {
+			foot = append(foot, styErr.Render(l))
+		}
+	}
+	for _, l := range wrapHints([]string{"tab next field", "space tick", "enter create", "esc cancel"}, max(1, w)) {
+		foot = append(foot, styMeta.Render(l))
+	}
+
+	costs := make([]int, len(f.lanes))
+	for i := range costs {
+		costs[i] = 1
+	}
+	start, end := fitWindow(f.idx, costs, height-len(head)-len(foot))
+	rows := head
+	for i := start; i < end; i++ {
+		l := f.lanes[i]
 		box := "[ ]"
 		if f.picked[l.ID] {
 			box = "[x]"
 		}
-		row := fmt.Sprintf("    %s %s (%s)", box, l.Name, ls.sourceLabel(l))
+		row := truncate(fmt.Sprintf("    %s %s (%s)", box, l.Name, ls.sourceLabel(l)), w)
 		if f.field == formLanes && i == f.idx {
 			row = stySelected.Render(row)
 		}
-		sb.WriteString(truncate(row, w) + "\n")
+		rows = append(rows, row)
 	}
-	if f.err != "" {
-		sb.WriteString("\n" + styErr.Render(truncate(f.err, w)) + "\n")
-	}
-	for _, l := range wrapHints([]string{"tab next field", "space tick", "enter create", "esc cancel"}, max(1, w)) {
-		sb.WriteString("\n" + styMeta.Render(l))
-	}
-	return sb.String()
+	return strings.Join(append(rows, foot...), "\n")
 }

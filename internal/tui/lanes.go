@@ -902,18 +902,15 @@ func (ls *laneScreen) renderCatalogue(w int) string {
 
 func (ls *laneScreen) render(width, height int) string {
 	w := max(20, width)
+	if ls.form != nil {
+		return ls.renderBoardForm(w, height)
+	}
 	var sb strings.Builder
 	sb.WriteString(styLaneTitle.Render("Lanes") + "\n")
 	sb.WriteString(styBar.Render(strings.Repeat("─", w)) + "\n")
 
 	sb.WriteString(ls.renderBoard(w))
 	sb.WriteString("\n")
-
-	if ls.form != nil {
-		sb.WriteString(styBar.Render(strings.Repeat("─", w)) + "\n")
-		sb.WriteString(ls.renderBoardForm(w))
-		return sb.String()
-	}
 
 	if ls.catalogueOpen {
 		sb.WriteString(styBar.Render(strings.Repeat("─", w)) + "\n")

@@ -224,3 +224,142 @@ func TestABoardKeepsItsRuleForNewTicketsOnEveryCopy(t *testing.T) {
 		})
 	}
 }
+
+// Boards created, saved or published under one name at the same time: one
+// wins whole, the others are told, and nobody deletes the winner's copy.
+func TestOneOfManyParallelBoardsWins(t *testing.T) {
+	newCatalogueHome(t)
+	const n = 12
+	run := func(f func(i int) error) (won int) {
+		errs := make(chan error, n)
+		for i := range n {
+			go func() { errs <- f(i) }()
+		}
+		for range n {
+			switch err := <-errs; {
+			case err == nil:
+				won++
+			case !errors.Is(err, ErrBoardExists):
+				t.Errorf("unexpected error: %v", err)
+			}
+		}
+		return won
+	}
+	root := newBoardRoot(t)
+	if won := run(func(int) error { _, _, err := CreateBoard(root, "video", "code", "Video"); return err }); won != 1 {
+		t.Errorf("%d parallel creates succeeded, want 1", won)
+	}
+	won := run(func(int) error {
+		_, saved, err := SaveToCatalogue(root, "video")
+		if err == nil && !saved {
+			return ErrBoardExists
+		}
+		return err
+	})
+	if bt, ok := typeNamed(t, "video"); won != 1 || !ok || bt.Description != "Video" {
+		t.Errorf("%d parallel saves succeeded, want 1; the catalogue has %+v", won, bt)
+	}
+	shared := filepath.Join(root, ".jaira", "shared")
+	if won := run(func(int) error { _, err := PublishBoard(root, "video", shared, "berk", false); return err }); won != 1 {
+		t.Errorf("%d parallel publishes succeeded, want 1", won)
+	}
+	if left, _ := filepath.Glob(filepath.Join(shared, "berk", "boards", ".*")); left != nil {
+		t.Errorf("working directories left behind: %v", left)
+	}
+}
+
+// A lane file that does not load is a lane the copy would lose without a
+// word: nothing is copied, and what an earlier publish holds stays.
+func TestABoardWithABrokenLaneIsNotCopied(t *testing.T) {
+	newCatalogueHome(t)
+	root := newBoardRoot(t)
+	shared := filepath.Join(root, ".jaira", "shared")
+	for _, board := range []string{"", "video"} {
+		dir := ProjectLanesDir(root)
+		if board != "" {
+			if _, _, err := CreateBoard(root, board, "code", "Video"); err != nil {
+				t.Fatal(err)
+			}
+			dir = boardLanesDir(root, board)
+		}
+		dst, err := PublishBoard(root, board, shared, "berk", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "review.md"), []byte("---\nid: review\nagentic: true\n---\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := PublishBoard(root, board, shared, "berk", true); err == nil || !strings.Contains(err.Error(), "review.md") {
+			t.Errorf("board %q: publish of a broken lane: %v, want it refused by file name", board, err)
+		}
+		if _, err := os.Stat(filepath.Join(dst, "review.md")); err != nil {
+			t.Errorf("board %q: the earlier publish lost its lane: %v", board, err)
+		}
+	}
+}
+
+// A replace whose write fails leaves the board that was there, and a first
+// write that fails leaves nothing that would keep the next one out.
+func TestAFailedWriteLeavesTheBoardThatWasThere(t *testing.T) {
+	dst := filepath.Join(t.TempDir(), "video")
+	bad := []string{"no-such-dir/lane"} // cannot be written as a file
+	if err := writeBoardDir(dst, bad, [][]byte{nil}, "x", nil, false); err == nil {
+		t.Fatal("the bad write succeeded")
+	}
+	if err := writeBoardDir(dst, []string{"a"}, [][]byte{[]byte("A")}, "first", nil, false); err != nil {
+		t.Fatalf("a failed write kept the next one out: %v", err)
+	}
+	if err := writeBoardDir(dst, bad, [][]byte{nil}, "x", nil, true); err == nil {
+		t.Fatal("the bad replace succeeded")
+	}
+	if b, _ := os.ReadFile(filepath.Join(dst, "a.md")); string(b) != "A" {
+		t.Errorf("the failed replace changed the board: %q", b)
+	}
+	if left, _ := os.ReadDir(filepath.Dir(dst)); len(left) != 1 {
+		t.Errorf("left behind: %v", left)
+	}
+}
+
+// A lane today's board does not have is offered where 'jaira lanes add' puts
+// it, before the terminal lane, so ticking it makes a lane tickets reach.
+func TestPickableLanesStandWhereTicketsReachThem(t *testing.T) {
+	newCatalogueHome(t)
+	set, err := Load(newBoardRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lanes, err := PickableLanes(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, l := range lanes {
+		ids = append(ids, l.ID)
+	}
+	if at := slices.Index(ids, "in-progress"); at < 0 || !slices.Equal(ids[at:at+4], []string{"in-progress", "critique", "optimize", "testing"}) {
+		t.Errorf("lanes = %v, want the review loop after in-progress", ids)
+	}
+	if slices.Index(ids, "script") > slices.Index(ids, "done") {
+		t.Errorf("lanes = %v, want the catalogue lane without an anchor before done", ids)
+	}
+}
+
+// What a deleted board of the same name left in its directory is not the new
+// board's.
+func TestANewBoardInheritsNothingFromADeletedOne(t *testing.T) {
+	newCatalogueHome(t)
+	root := newBoardRoot(t)
+	path := NewTicketsPath(root, "video")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("todo: goal\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := CreateBoard(root, "video", "code", "Video"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("the old rule for new tickets is still there (%v)", err)
+	}
+}

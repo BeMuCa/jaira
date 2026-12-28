@@ -129,7 +129,8 @@ File tickets on it with 'jaira create --board <name>'.`,
 			if err != nil {
 				return fail(ExitUsage, "usage", "%v", err)
 			}
-			if lanesFlag != "" && cmd.Flags().Changed("type") {
+			picked := cmd.Flags().Changed("lanes")
+			if picked && cmd.Flags().Changed("type") {
 				return fail(ExitUsage, "usage", "--type and --lanes each say which lanes the board gets; give one")
 			}
 			s, err := openStore()
@@ -138,7 +139,7 @@ File tickets on it with 'jaira create --board <name>'.`,
 			}
 			var dir string
 			var ids []string
-			if lanesFlag != "" {
+			if picked {
 				typ = ""
 				set, lerr := lane.Load(s.Root)
 				if lerr != nil {
@@ -300,6 +301,8 @@ board unless --force is given.`,
 			switch {
 			case errors.Is(err, lane.ErrBoardExists):
 				return fail(ExitValidation, "exists", "%v — use --force to overwrite", err)
+			case errors.Is(err, lane.ErrShippedBoardType):
+				return fail(ExitValidation, "shipped_type", "%v", err)
 			case err != nil:
 				return fail(ExitUsage, "usage", "%v", err)
 			}
