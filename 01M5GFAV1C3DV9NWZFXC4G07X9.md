@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: berkc
@@ -103,3 +103,4 @@ hunt-verdict: "fail: bughunt done at 1f9e4ae9f, 8 change, 3 of them blockers, 0 
 - **2026-12-28 02:28 · Berk** — hunt report: 8 findings, all change, 3 of them blockers, 0 pre-existing, all notes on 4G07X9 | read whole: core/lane/boardshare.go, core/lane/boardtypes.go, core/lane/boards.go, internal/cli/boards.go, internal/tui/newboard.go; read only as a diff plus the called functions: internal/tui/lanes.go, internal/tui/model.go; test files not read | not checked: Windows; the two large TUI files as a whole and the tests, so they are left out of the files list below and a next hunt reads them. The hunter saw the ticket story (jaira show ran before the role text was read), so this was not a fully blind hunt; every finding was reproduced by running it
 - **2026-12-28 02:28 · Berk** — bughunt: done at 1f9e4ae9f - 8 findings (8 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/tui/newboard.go
 - **2026-12-28 02:29 · Berk** — testing: class: two creates of one board name at the same time both report success (newBoardDir checks, then writes, without a lock) - same cause as the hunt's first blocker; example: two parallel 'boards create p --lanes backlog,done' with descriptions A and B in one repo: both exit 0, B stays. fix: create under the store lock, put the finished directory in place with one rename.
+- **2026-12-28 02:31 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
