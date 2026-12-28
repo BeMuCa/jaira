@@ -48,7 +48,7 @@ related:
   - 01M8N517284M0V6Z1YY8DEGZ5T
 commits: []
 created-at: 2026-12-28T02:19:51Z
-updated-at: 2026-12-28T02:20:10Z
+updated-at: 2026-12-28T02:20:12Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -85,3 +85,20 @@ Orchestratoren und Agenten-Boards:
 - https://github.com/gastownhall/gastown (19.169) + https://github.com/gastownhall/beads (29.763) - feste Rollen: mayor (Koordinator), deacon und witness (Waechter), refinery (Merge-Queue), polecat (Worker). Braucht einen Dauerlaeufer, das hat jaira bewusst nicht.
 - https://github.com/saltbo/agent-kanban (510) - Todo, In Progress, In Review, Done; wer baut, nimmt nicht ab.
 - https://github.com/cline/kanban (1.403), https://github.com/smtg-ai/claude-squad (9.009) - nur Worktree-Verwalter. https://github.com/BloopAI/vibe-kanban (29.068) - wird laut README eingestellt*. https://github.com/ruvnet/ruflo (84.891) - Schwarm-Topologien, Rollen nicht verifiziert.
+- **2026-12-28 02:20 · Berk** — Recherche 22.12.2026, Teil 2: Methoden und Frameworks (* = in der Quelldatei nachgelesen).
+- https://github.com/bmad-code-org/BMAD-METHOD (57.147) - Analyst, PM, PO, UX, Architekt, Dev; Retrospektive; kurzer Weg bis etwa 100 Zeilen. Nur Docs gelesen.
+- https://github.com/github/spec-kit (156.485) - constitution, specify, clarify, plan, tasks, analyze (Abgleich, schreibt nichts), implement, converge (was fehlt noch, Schleife).
+- https://github.com/Fission-AI/OpenSpec (77.550) - explore, propose, apply, archive; Aenderung = Delta, wird in eine Gesamt-Spec gemischt.
+- https://github.com/buildermethods/agent-os (5.707) - Mission, Roadmap, Tech-Stack, Standards aus bestehendem Code ziehen. Kein Bauen.
+- https://github.com/obra/superpowers (341.850) - brainstorming, writing-plans, worktrees, executing, TDD, review, finish. Haeufigste Klagen: zu viele Fragen, langsam, teuer.
+- https://github.com/EveryInc/compound-engineering-plugin (26.537) - brainstorm, plan, work, compound: nach jeder Arbeit die billigste Form festhalten, die eine Wiederholung verhindert (Test/Lint, dann Regel, dann Notiz). Vorbild fuer Fabrik-Verbesserung.
+- https://github.com/coleam00/Archon (24.177) - am aehnlichsten zu jaira: Workflow als Graph aus Agent, Schleife mit Check, Warten auf Mensch, Unter-Workflow. Stufen: intake, triage, plan, investigate, implement, review, simplify, ship, pr, merge-queue, discoveries, split, metrics. sdlc-Paket abgekuendigt*.
+- https://github.com/automazeio/ccpm (8.519) - PRD, Epic, Aufgaben mit depends_on/parallel, GitHub-Unter-Issues; Fortschrittsbalken je Epic*.
+- https://github.com/eyaltoledano/claude-task-master (28.642) - PRD einlesen, Komplexitaet bewerten, zu grosse Aufgaben teilen, naechste nach Abhaengigkeit.
+- https://github.com/humanlayer/humanlayer (13.069) - research, prd, structure-outline, plan, implement, je mit iterate-Gegenstueck.
+- https://github.com/FoundationAgents/MetaGPT (71.834) - Uebergabe nach Dokumenttyp: PRD, Design, Aufgaben, Code, Test.
+- get-shit-done: https://github.com/gsd-build/get-shit-done (64.020, archiviert), Nachfolger https://github.com/gsd-build/gsd-2 und https://github.com/open-gsd/gsd-pi. Nicht im Quelltext gelesen, lokal als gsd-* Skills installiert.
+- Ungelesen: https://github.com/OpenHands/OpenHands, https://github.com/OpenBMB/ChatDev, https://github.com/SuperClaude-Org/SuperClaude_Framework, https://github.com/garrytan/gstack und https://github.com/wshobson/agents (die beiden letzten am 13.10. gelesen, siehe 3347W4).
+Quer gelesen: fast alle lassen einen frischen Agenten pruefen; vier Fabriken schreiben Checks vor dem Code; drei messen die Fabrik selbst; Release-Planung und Ops hat nur genai-jerry.
+Suchbegriffe, die trugen: spec-driven development, agent harness, compound engineering, software factory. Unergiebig: ai software engineer agent, multi-agent software development.
+Volle Berichte nur auf Berks Rechner: ~/jaira-reports/jaira/2026-12-28/factory-research/factories-A.md bis -D.md. Fruehere Sammlung: Ticket 3347W4.
