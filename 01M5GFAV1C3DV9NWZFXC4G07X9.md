@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: berkc
@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:40:25Z
+updated-at: 2026-12-28T02:40:26Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -115,3 +115,4 @@ hunt-verdict: "fail: bughunt done at ca1d5542a, 1 change (placeInto is not all o
 - **2026-12-28 02:37 · Berk** — bughunt: change: blocker: core/lane/boardtypes.go:385-401 (placeInto, chosen in createBoardDir:303) - class: into a lanes directory that exists but holds no lane file, the new files are moved one by one with no undo, and the old new-tickets file is removed first, so any rename that fails leaves a half board or loses the old rule although create reports failure; example 1: .jaira/boards/dd/lanes/ holds a directory named description: 'boards create dd --lanes backlog,todo,done' exits 1, backlog.md stays, new-tickets is gone, 'jaira boards' lists dd, and the retry is refused as already exists (exit 3); the same with a directory named order (all lanes there, no order file); example 2: lanes is a symlink to another file system: exit 1 (cross-device link), new-tickets is gone; by reading also a process killed between two renames. Blocker by the letter of the rule (a failed create leaves a listed half board, a file is lost); the triggers are rare, an ordinary leftover directory (.gitkeep, old description) works; ran: both examples
 - **2026-12-28 02:37 · Berk** — hunt report: 1 finding, change (blocker by the rule, rare trigger), as a note on 4G07X9 | read whole: none, no file is new to the list; read as a diff since e6b5b21e7 with the functions around it: core/lane/boardshare.go, core/lane/boardtypes.go, internal/cli/boards.go and their two test files; the other listed files are unchanged since | held when run: 15 rounds of 4 parallel creates into a leftover directory (one winner each), 96 parallel publish --force (none failed), publish --force beside a plain publish, creates into unwritable directories | not checked: Windows and macOS, adopt --force in parallel (same function as publish, read only), no go test run. The hunter saw the ticket story (jaira show ran before the role text was read), so this was not a blind hunt
 - **2026-12-28 02:37 · Berk** — bughunt: done at ca1d5542a - 1 finding (1 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
+- **2026-12-28 02:40 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
