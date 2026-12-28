@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:32:18Z
+updated-at: 2026-12-28T02:32:20Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -28,7 +28,7 @@ outcome-what: "Fix of the 8 hunt findings and the parallel-create loss: a board 
 outcome-why: "The old review did not run two writers or a small window; the hunt after the merge did."
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency (12 parallel creates, saves, publishes under -race), error paths (failed write and failed replace), unusual input (empty --lanes, leftovers of a deleted board), permissions (lane ids are validated by Parse)."
 review-summary: "none"
-review-gaps: "none: no duplicate of SaveBoard/PublishBoard on master (searched core/lane, core/board), nothing orphaned by the merge"
+review-gaps: "none: clearDst and newBoardDir folded into writeBoardDir/createBoardDir, no caller left behind"
 test-verdict: "fail: two parallel 'boards create' of one name both exit 0, one board silently lost (note)"
 review-verdict: "Approve: all five DoD items are met by the diff, each with a test; go build, go vet and go test ./... pass; manual CLI run of create --lanes/types/publish/shared/adopt behaves as documented. No defects found; only minor notes."
 review-round: 1
