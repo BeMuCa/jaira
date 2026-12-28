@@ -597,13 +597,6 @@ func HeadingIn(heading string, headings []string) bool {
 	return in(headings) && (slices.Equal(headings, afterDoneHeadings) || !in(afterDoneHeadings))
 }
 
-// DoDHeadings and PlanHeadings expose the recognised section names so a renderer
-// can tell which parts of a body it has already displayed as a checklist.
-func DoDHeadings() []string       { return dodHeadings }
-func OptionHeadings() []string    { return optionHeadings }
-func PlanHeadings() []string      { return planHeadings }
-func AfterDoneHeadings() []string { return afterDoneHeadings }
-
 // ParseDoDItems extracts the checkboxes under a Definition of Done heading.
 //
 // Only that section is read: checkboxes elsewhere in a ticket (an open-questions

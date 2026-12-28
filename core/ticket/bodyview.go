@@ -24,8 +24,8 @@ func HeadingText(line string) (string, bool) {
 // BareSectionName reports whether a heading's text is only the name of a section
 // jaira itself writes: with nothing under it, it says nothing.
 func BareSectionName(heading string) bool {
-	return isOneOf(heading, slices.Concat(PlanHeadings(), DoDHeadings(), AfterDoneHeadings(),
-		OptionHeadings(), []string{strings.TrimLeft(NoteHeading, "# "), "notes"}))
+	return isOneOf(heading, slices.Concat(planHeadings, dodHeadings, afterDoneHeadings,
+		optionHeadings, []string{strings.TrimLeft(NoteHeading, "# "), "notes"}))
 }
 
 // isOneOf matches a heading whole, in any case, a dash or underscore as a space.

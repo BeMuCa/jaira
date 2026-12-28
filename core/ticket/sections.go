@@ -9,7 +9,6 @@ import (
 // sectionLine is what the walk over a body knows about one of its lines.
 type sectionLine struct {
 	heading bool       // the line is a heading
-	sub     bool       // a subheading that stays in the section it stands in
 	in      sectionSet // the checklists the line stands in
 }
 
@@ -105,10 +104,10 @@ func scanSections(lines []string) []sectionLine {
 			// Any other heading below a section is a subheading of it and stays
 			// there, unless it names a gate, or names Plan below Options: nothing
 			// waits for an option.
-			if n := len(stack); !own && n > 0 && !stack[n-1].title && named&gates == 0 &&
-				(stack[n-1].in&(held|gates) != 0 || stack[n-1].in != 0 && named&held == 0) {
-				out[i].sub = true
-			} else {
+			n := len(stack)
+			stays := !own && n > 0 && !stack[n-1].title && named&gates == 0 &&
+				(stack[n-1].in&(held|gates) != 0 || stack[n-1].in != 0 && named&held == 0)
+			if !stays {
 				// The first heading, saying more than a section name, is a title: it holds no subheadings.
 				stack = append(stack, open{level, named, level == 1 && !own && first})
 			}
@@ -169,7 +168,7 @@ func isListItem(s string) bool {
 // startsWithGateName reports whether a text begins with the name of a gate section.
 func startsWithGateName(s string) bool {
 	s = dashAsSpace.Replace(strings.ToLower(strings.TrimSpace(s)))
-	return slices.ContainsFunc(slices.Concat(DoDHeadings(), AfterDoneHeadings()), func(n string) bool {
+	return slices.ContainsFunc(slices.Concat(dodHeadings, afterDoneHeadings), func(n string) bool {
 		return strings.HasPrefix(s, dashAsSpace.Replace(n))
 	})
 }

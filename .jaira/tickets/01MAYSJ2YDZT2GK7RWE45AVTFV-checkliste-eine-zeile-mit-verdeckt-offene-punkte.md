@@ -1,7 +1,7 @@
 ---
 id: 01MAYSJ2YDZT2GK7RWE45AVTFV
 title: "Checkliste: eine Zeile mit # verdeckt offene Punkte vor dem Tor"
-status: critique
+status: testing
 ready: true
 creator: alex
 assignee: Sascha
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:00:53Z
-updated-at: 2026-12-28T18:25:48Z
+updated-at: 2026-12-28T18:27:28Z
 updated-by: Sascha
 claimed-by: NVV6MG-2771529
 claimed-at: 2026-12-28T17:30:07Z
@@ -25,6 +25,8 @@ executed-by: opus-5-6 medium
 outcome-what: "The checklist walk of PR 392 (kinan9011) decides which section a line stands in, for every reader and writer in core/ticket. On top: a proof counts only right below its item, indented text of an item is no heading, and resume, show --notes-last and the cockpit read notes to the next '## '."
 outcome-why: "Any line starting with # ended a checklist, so open items below '#79 is the cause' were not counted and the ticket passed the gate; a proof: line in a later remark replaced the evidence."
 outcome-resolves: "Open items below such a line, a subheading, a code comment or an item's own text are counted. Checked: unusual input (CRLF, fences, 200k fence lines, glued names), old against new on 986 real tickets without a difference; error paths, concurrency and permissions: nothing changed, the code is pure string work inside the existing lock."
+review-summary: none
+review-gaps: "removed sectionLine.sub (written, never read) and the four exported heading lists nothing outside core/ticket used any more; the body walk already runs once per ticket. Left: ParsePlanItems and its siblings, used by tests and the CLI"
 ---
 
 # Checkliste: eine Zeile mit # verdeckt offene Punkte vor dem Tor
@@ -58,3 +60,6 @@ outcome-resolves: "Open items below such a line, a subheading, a code comment or
 - **2026-12-28 18:06 · Sascha** — waiting: go tests in three small parts, cockpit and page tests (all queued behind other repositories) since 18:06. Before: internal/cli ran into go test's 10 minute limit with no failing test; now -timeout 40m as in CI.
 - **2026-12-28 18:15 · Sascha** — testing scope (teamlead 2026-12-28): the machine is full, so run here only the tests written or changed plus core/ticket, core/gate, core/move. NOT run here: the wide internal/cli, cockpit and page runs; the pull request's CI runs the whole suite on three systems, and the teamlead merges only when it is green.
 - **2026-12-28 18:25 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 18:26 · Sascha** — critique: nothing to send back. Weighed: the walk is larger than a one-line heading rule, but the person chose the PR's version and its tests hold the cases; the note reader is one function (ticket.NoteSpan) for core and CLI.
+- **2026-12-28 18:26 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 18:27 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
