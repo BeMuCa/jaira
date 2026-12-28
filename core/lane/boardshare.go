@@ -50,7 +50,15 @@ func SaveBoard(root, name, dst string, overwrite bool) ([]string, error) {
 	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
-	return ids, writeBoardDir(dst, ids, raws, Description(root, name), newTickets, overwrite)
+	return ids, writeBoardDir(dst, ids, raws, Description(root, name), newTickets, placing(overwrite))
+}
+
+// placing is how a finished board gets to where a board may be already.
+func placing(overwrite bool) func(tmp, dst string) error {
+	if overwrite {
+		return placeOver
+	}
+	return placeNew
 }
 
 // allLanesLoaded refuses a board one of whose lane files is not in set. A
@@ -177,5 +185,5 @@ func AdoptBoard(srcDir string, overwrite bool) (BoardType, string, error) {
 	}
 	dst := filepath.Join(UserBoardsDir(), bt.Name)
 	bt.Catalogue = true
-	return bt, dst, writeBoardDir(dst, bt.Lanes, raws, bt.Description, bt.newTickets, overwrite)
+	return bt, dst, writeBoardDir(dst, bt.Lanes, raws, bt.Description, bt.newTickets, placing(overwrite))
 }

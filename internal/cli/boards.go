@@ -147,7 +147,7 @@ File tickets on it with 'jaira create --board <name>'.`,
 				}
 				ids = splitCSV(lanesFlag)
 				dir, err = lane.CreateBoardWithLanes(s.Root, name, set, ids, description)
-				if err != nil && !errors.Is(err, lane.ErrBoardExists) {
+				if errors.Is(err, lane.ErrLanePick) {
 					return fail(ExitUsage, "unknown_lane", "%v", err)
 				}
 			} else {

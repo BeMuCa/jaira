@@ -559,6 +559,16 @@ func TestBoardsRefusalsSayWhatHelps(t *testing.T) {
 			t.Errorf("--lanes %q: exit %d (%v), want %d", empty, exitCode(err), err, ExitUsage)
 		}
 	}
+	// A board that cannot be written is no usage error about its lanes.
+	if err := os.WriteFile(filepath.Join(dir, ticket.DirName, "boards"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runCLI(t, dir, "boards", "create", "em", "--lanes", "backlog,done", "--description", "d"); exitCode(err) == ExitUsage || err == nil {
+		t.Errorf("a failed write: exit %d (%v), want no usage error", exitCode(err), err)
+	}
+	if err := os.Remove(filepath.Join(dir, ticket.DirName, "boards")); err != nil {
+		t.Fatal(err)
+	}
 	jsonCLI(t, dir, "boards", "create", "code", "--description", "d")
 	path := jsonCLI(t, dir, "boards", "publish", "code")["path"].(string)
 	for _, args := range [][]string{{"boards", "adopt", path}, {"boards", "adopt", path, "--force"}} {

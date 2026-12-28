@@ -20,25 +20,25 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:31:55Z
+updated-at: 2026-12-28T02:36:29Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
-outcome-what: "Fix of the 8 hunt findings and the parallel-create loss: a board directory is written beside its place and renamed in whole (writeBoardDir), creates run under the store lock, the catalogue save no longer deletes anything, a board with an unloadable lane file is not copied, picked lanes are placed as 'lanes add' places them, the create form uses the whole window, an empty --lanes is refused, adopt of a shipped type name no longer advises --force. Before that: merge of origin/master, new-tickets carried along."
-outcome-why: "The old review did not run two writers or a small window; the hunt after the merge did."
-outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency (12 parallel creates, saves, publishes under -race), error paths (failed write and failed replace), unusual input (empty --lanes, leftovers of a deleted board), permissions (lane ids are validated by Parse)."
+outcome-what: "Fix of the 3 findings at e6b5b21e7: a create removes nothing before the new files are complete and keeps foreign files (placeInto); colliding forced replaces retry, the last one stands (placeOver); only a bad lane choice is a usage error (ErrLanePick)."
+outcome-why: "The first fix cleared leftovers of a deleted board before it knew it could write."
+outcome-resolves: "DoD 1-9, proofs on the items; the rest as in the notes of the earlier rounds."
 review-summary: "none"
-review-gaps: "none: no duplicate of SaveBoard/PublishBoard on master (searched core/lane, core/board), nothing orphaned by the merge"
-test-verdict: "fail: two parallel 'boards create' of one name both exit 0, one board silently lost (note)"
+review-gaps: "none: clearDst and newBoardDir folded into writeBoardDir/createBoardDir, no caller left behind"
+test-verdict: "pass: affected tests green, parallel create tells the second one (exit 3), broken lane refused, form fits its window by test"
 review-verdict: "Approve: all five DoD items are met by the diff, each with a test; go build, go vet and go test ./... pass; manual CLI run of create --lanes/types/publish/shared/adopt behaves as documented. No defects found; only minor notes."
 review-round: 1
 review-check: "1. cd into a scratch git repo, run 'git init' and 'jaira init', and 'export JAIRA_HOME=/tmp/jh' so your real ~/.jaira is untouched  2. jaira boards create video --lanes backlog,review,done --description \"Video work\"  -> says board created in .jaira/boards/video/lanes and 'Saved to your catalogue in /tmp/jh/boards/video'  3. jaira boards types -> a row 'video  catalogue  Video work' under 'code  shipped'  4. in a second scratch repo (same JAIRA_HOME): jaira boards create clips --type video --description Clips -> board with backlog → review → done  5. back in the first repo: jaira boards publish video -> path .jaira/shared/<you>/boards/video; run it again -> refused, exit 3  6. jaira boards shared -> lists video with its lanes and path  7. export JAIRA_HOME=/tmp/jh2; jaira boards adopt <that path> -> 'adopted /tmp/jh2/boards/video'  8. jaira (TUI) -> open the lane settings screen, press B -> 'New board' form; type a name, tab, a description, tab, space to untick a lane, enter -> message 'board <name> created with N lanes; saved to your catalogue, ...'  9. jaira boards -> the new board is listed with its description"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 executed-by: opus-5-6
-hunt-verdict: "fail: bughunt done at 1f9e4ae9f, 8 change, 3 of them blockers, 0 pre-existing"
+hunt-verdict: "fail: bughunt done at e6b5b21e7, 3 change, 1 blocker (create removes leftovers before it can write)"
 ---
 
 # Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern
@@ -60,7 +60,7 @@ hunt-verdict: "fail: bughunt done at 1f9e4ae9f, 8 change, 3 of them blockers, 0 
 - [x] When the board was created but could not be saved to the catalogue, 'jaira boards create' succeeds (exit 0) and names the failed save on stderr and in --json; Test
   proof: internal/cli/boards.go newBoardsCreateCmd; TestBoardsCreateSurvivesACatalogueItCannotWrite
 - [x] Creating, saving, publishing and adopting a board is all or nothing: of two at once one wins whole and the other is told, a failed write leaves what was there, a lane file that does not load is refused by name; Test
-  proof: core/lane/boardtypes.go createBoardDir/writeBoardDir, core/lane/boardshare.go allLanesLoaded; TestOneOfManyParallelBoardsWins, TestAFailedWriteLeavesTheBoardThatWasThere, TestABoardWithABrokenLaneIsNotCopied, TestANewBoardInheritsNothingFromADeletedOne
+  proof: core/lane/boardtypes.go createBoardDir/writeBoardDir/placeNew/placeOver/placeInto, core/lane/boardshare.go allLanesLoaded; TestOneOfManyParallelBoardsWins, TestAFailedWriteLeavesTheBoardThatWasThere, TestABoardWithABrokenLaneIsNotCopied, TestANewBoardInADirectoryThatHoldsNoBoard
 - [x] The create form offers every lane where 'jaira lanes add' would place it (never behind the terminal lane) and keeps cursor, refusal and key hints on screen at any window size; Test
   proof: core/lane/boardtypes.go PickableLanes, internal/tui/newboard.go renderBoardForm; TestPickableLanesStandWhereTicketsReachThem, TestBoardFormFitsItsWindow
 
@@ -104,3 +104,10 @@ hunt-verdict: "fail: bughunt done at 1f9e4ae9f, 8 change, 3 of them blockers, 0 
 - **2026-12-28 02:28 · Berk** — bughunt: done at 1f9e4ae9f - 8 findings (8 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/tui/newboard.go
 - **2026-12-28 02:29 · Berk** — testing: class: two creates of one board name at the same time both report success (newBoardDir checks, then writes, without a lock) - same cause as the hunt's first blocker; example: two parallel 'boards create p --lanes backlog,done' with descriptions A and B in one repo: both exit 0, B stays. fix: create under the store lock, put the finished directory in place with one rename.
 - **2026-12-28 02:31 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 02:32 · Berk** — critique round 2: the 8 hunt findings and the parallel create are answered at their cause in e6b5b21e7 (one write path, writeBoardDir, for create/save/publish/adopt). Left: a plain rename and no fsync, as elsewhere for directories.
+- **2026-12-28 02:34 · Berk** — bughunt: change: blocker: core/lane/boardtypes.go:300 (with :346-351) - class: a lanes directory that holds no lane file but anything else (.gitkeep, .DS_Store, an editor backup; by reading also a lanes directory that is a symlink) can never become a board, and create deletes files before it knows it can write; example: .jaira/boards/docs/lanes/ with .gitkeep, description and order: 'boards create docs' answers 'board already exists' with exit 3 although 'jaira boards' does not list docs, and description and order are gone afterwards. Same loss on any other failed write: with .jaira/boards/ww not writable, create exits 1 and the description in ww/lanes is deleted; ran: jaira boards create docs --description d (exit 3, only .gitkeep left)
+- **2026-12-28 02:34 · Berk** — bughunt: change: core/lane/boardtypes.go:357-364 - class: replacing a board directory (overwrite) takes no lock, unlike createBoardDir, so of several forced writes to one destination some fail with a raw rename error; reached by boards publish --force and, by reading, boards adopt --force; example: two 'boards publish p1 --force' at once, one exits 2 with 'rename ... directory not empty' although --force was given; the published board stayed whole; ran: 8 parallel 'jaira boards publish p1 --force', 12 rounds (7 of 96 exit 2)
+- **2026-12-28 02:34 · Berk** — bughunt: change: internal/cli/boards.go:150 - class: every error of CreateBoardWithLanes other than ErrBoardExists is reported as a wrong lane, also a failed write and, by reading, a lock timeout; example: .jaira/boards/ro not writable: 'boards create ro --lanes backlog,done --json' gives reason unknown_lane, exit 2, for 'permission denied', while the same create without --lanes gives reason error, exit 1; ran: both commands
+- **2026-12-28 02:34 · Berk** — hunt report: 3 findings, all change (1 blocker), as notes on 4G07X9 | read whole: internal/tui/lanes.go; read as a diff since 1f9e4ae9f: core/lane/boardshare.go, core/lane/boardtypes.go, internal/cli/boards.go, internal/tui/newboard.go, docs/COMMANDS.md | not read whole although new to the list: internal/tui/model.go (2883 lines; only the ticket's lines and the key dispatch down to the lane screen); of the changed test files only the test names; the TUI form was read, not run; no Windows or macOS run
+- **2026-12-28 02:34 · Berk** — bughunt: done at e6b5b21e7 - 3 findings (3 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
+- **2026-12-28 02:36 · Berk** — worked: in-progress on opus-5-6 (by jaira move)

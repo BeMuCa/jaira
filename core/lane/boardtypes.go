@@ -51,6 +51,10 @@ func UserBoardsDir() string {
 // in the catalogue.
 var ErrNoSuchBoardType = errors.New("no such board type")
 
+// ErrLanePick is returned for lanes no board can be built from: none, one
+// that does not exist, or one twice.
+var ErrLanePick = errors.New("cannot build a board from these lanes")
+
 // ErrShippedBoardType is returned for a board to adopt that is named like a
 // type jaira ships: the shipped type would always win over it.
 var ErrShippedBoardType = errors.New("jaira ships a board type of that name; rename the shared folder to adopt it")
@@ -223,7 +227,7 @@ func CreateBoard(root, name, typ, description string) (string, []string, error) 
 // screen shows. An id that is neither is refused before anything is written.
 func CreateBoardWithLanes(root, name string, set *Set, ids []string, description string) (string, error) {
 	if len(ids) == 0 {
-		return "", errors.New("a board needs at least one lane")
+		return "", fmt.Errorf("%w: a board needs at least one lane", ErrLanePick)
 	}
 	pickable, err := PickableLanes(set)
 	if err != nil {
@@ -239,10 +243,10 @@ func CreateBoardWithLanes(root, name string, set *Set, ids []string, description
 			for _, p := range pickable {
 				known = append(known, p.ID)
 			}
-			return "", fmt.Errorf("no lane %q to put on the board; lanes there are: %s", id, strings.Join(known, ", "))
+			return "", fmt.Errorf("%w: there is no lane %q; lanes there are: %s", ErrLanePick, id, strings.Join(known, ", "))
 		}
 		if seen[id] {
-			return "", fmt.Errorf("lane %q is named twice", id)
+			return "", fmt.Errorf("%w: lane %q is named twice", ErrLanePick, id)
 		}
 		seen[id] = true
 		raw, err := Bytes(l)
@@ -295,22 +299,18 @@ func createBoardDir(root, name string, ids []string, raws [][]byte, description 
 	if hasLaneFiles(dir) {
 		return "", fmt.Errorf("%w: %s already has lanes in %s", ErrBoardExists, norm, dir)
 	}
-	// Without a lane file there is no board, and what an earlier one of this
-	// name left behind says nothing about the new one.
-	for _, f := range []string{orderFileName, descriptionFileName, newTicketsFileName} {
-		if err := os.Remove(filepath.Join(dir, f)); err != nil && !os.IsNotExist(err) {
-			return "", err
-		}
+	place := placeNew
+	if _, err := os.Stat(dir); err == nil {
+		place = placeInto
 	}
-	return dir, writeBoardDir(dir, ids, raws, description, newTickets, false)
+	return dir, writeBoardDir(dir, ids, raws, description, newTickets, place)
 }
 
 // writeBoardDir writes a board-type-shaped directory: one file per lane,
 // the order file, the description and, unless nil, the new-tickets file. It
-// is written beside dst and renamed into place whole, so a write that fails
-// leaves dst as it was. A dst that holds anything is refused with
-// ErrBoardExists unless overwrite, which replaces it.
-func writeBoardDir(dst string, ids []string, raws [][]byte, description string, newTickets []byte, overwrite bool) error {
+// is written beside dst first and only then put there by place, so a write
+// that fails leaves dst as it was.
+func writeBoardDir(dst string, ids []string, raws [][]byte, description string, newTickets []byte, place func(tmp, dst string) error) error {
 	parent := filepath.Dir(dst)
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
@@ -340,27 +340,62 @@ func writeBoardDir(dst string, ids []string, raws [][]byte, description string, 
 		}
 	}
 
-	if !overwrite {
-		// An empty directory is nobody's board. Remove fails on any other, and
-		// so does the rename when another process was faster.
-		if fi, err := os.Lstat(dst); err == nil && fi.IsDir() {
-			os.Remove(dst)
-		}
-		if err := os.Rename(tmp, dst); err != nil {
-			if _, statErr := os.Lstat(dst); statErr == nil {
-				return fmt.Errorf("%w: %s already exists; refusing to overwrite", ErrBoardExists, dst)
-			}
-			return err
-		}
-		return nil
-	}
-	old := filepath.Join(work, "old")
-	if err := os.Rename(dst, old); err != nil && !os.IsNotExist(err) {
-		return err
+	return place(tmp, dst)
+}
+
+// placeNew moves the finished board tmp to dst, and refuses a dst that holds
+// anything with ErrBoardExists.
+func placeNew(tmp, dst string) error {
+	// An empty directory is nobody's board. Remove fails on any other, and so
+	// does the rename when another process was faster.
+	if fi, err := os.Lstat(dst); err == nil && fi.IsDir() {
+		os.Remove(dst)
 	}
 	if err := os.Rename(tmp, dst); err != nil {
-		os.Rename(old, dst) // back to what was there
+		if _, statErr := os.Lstat(dst); statErr == nil {
+			return fmt.Errorf("%w: %s already exists; refusing to overwrite", ErrBoardExists, dst)
+		}
 		return err
+	}
+	return nil
+}
+
+// placeOver moves the finished board tmp to dst in place of what is there.
+// Another process may do the same between the two renames; then what it put
+// there is replaced in turn, and the last one stands.
+func placeOver(tmp, dst string) error {
+	var err error
+	for i := range 20 {
+		old := fmt.Sprintf("%s.old%d", tmp, i)
+		if err = os.Rename(dst, old); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		if err = os.Rename(tmp, dst); err == nil {
+			return nil
+		}
+		os.Rename(old, dst) // back to what was there, unless somebody replaced it
+	}
+	return err
+}
+
+// placeInto moves the files of the finished board tmp into the directory dst,
+// which holds no lane file. What an earlier board of that name left there,
+// its order, description and rule for new tickets, gives way; any other file
+// is somebody's and stays.
+func placeInto(tmp, dst string) error {
+	files, err := os.ReadDir(tmp)
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(filepath.Join(tmp, newTicketsFileName)); os.IsNotExist(err) {
+		if err := os.Remove(filepath.Join(dst, newTicketsFileName)); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	for _, f := range files {
+		if err := os.Rename(filepath.Join(tmp, f.Name()), filepath.Join(dst, f.Name())); err != nil {
+			return err
+		}
 	}
 	return nil
 }

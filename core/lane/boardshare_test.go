@@ -263,6 +263,9 @@ func TestOneOfManyParallelBoardsWins(t *testing.T) {
 	if won := run(func(int) error { _, err := PublishBoard(root, "video", shared, "berk", false); return err }); won != 1 {
 		t.Errorf("%d parallel publishes succeeded, want 1", won)
 	}
+	if won := run(func(int) error { _, err := PublishBoard(root, "video", shared, "berk", true); return err }); won != n {
+		t.Errorf("%d parallel publishes with overwrite succeeded, want all %d", won, n)
+	}
 	if left, _ := filepath.Glob(filepath.Join(shared, "berk", "boards", ".*")); left != nil {
 		t.Errorf("working directories left behind: %v", left)
 	}
@@ -303,13 +306,13 @@ func TestABoardWithABrokenLaneIsNotCopied(t *testing.T) {
 func TestAFailedWriteLeavesTheBoardThatWasThere(t *testing.T) {
 	dst := filepath.Join(t.TempDir(), "video")
 	bad := []string{"no-such-dir/lane"} // cannot be written as a file
-	if err := writeBoardDir(dst, bad, [][]byte{nil}, "x", nil, false); err == nil {
+	if err := writeBoardDir(dst, bad, [][]byte{nil}, "x", nil, placeNew); err == nil {
 		t.Fatal("the bad write succeeded")
 	}
-	if err := writeBoardDir(dst, []string{"a"}, [][]byte{[]byte("A")}, "first", nil, false); err != nil {
+	if err := writeBoardDir(dst, []string{"a"}, [][]byte{[]byte("A")}, "first", nil, placeNew); err != nil {
 		t.Fatalf("a failed write kept the next one out: %v", err)
 	}
-	if err := writeBoardDir(dst, bad, [][]byte{nil}, "x", nil, true); err == nil {
+	if err := writeBoardDir(dst, bad, [][]byte{nil}, "x", nil, placeOver); err == nil {
 		t.Fatal("the bad replace succeeded")
 	}
 	if b, _ := os.ReadFile(filepath.Join(dst, "a.md")); string(b) != "A" {
@@ -344,22 +347,31 @@ func TestPickableLanesStandWhereTicketsReachThem(t *testing.T) {
 	}
 }
 
-// What a deleted board of the same name left in its directory is not the new
-// board's.
-func TestANewBoardInheritsNothingFromADeletedOne(t *testing.T) {
+// A directory without a lane file is no board, whatever else is in it: a new
+// board takes the place of what a deleted one left, keeps files that are
+// somebody's, and touches nothing when it cannot be written.
+func TestANewBoardInADirectoryThatHoldsNoBoard(t *testing.T) {
 	newCatalogueHome(t)
 	root := newBoardRoot(t)
-	path := NewTicketsPath(root, "video")
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	dir := boardLanesDir(root, "video")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("todo: goal\n"), 0o644); err != nil {
-		t.Fatal(err)
+	for name, text := range map[string]string{".gitkeep": "", "notes.txt": "mine", newTicketsFileName: "todo: goal\n", descriptionFileName: "old"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writeBoardDir(dir, []string{"no-such-dir/lane"}, [][]byte{nil}, "x", nil, placeInto); err == nil || Description(root, "video") != "old" {
+		t.Errorf("a create that failed (%v) changed the description to %q", err, Description(root, "video"))
 	}
 	if _, _, err := CreateBoard(root, "video", "code", "Video"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, newTicketsFileName)); !os.IsNotExist(err) {
 		t.Errorf("the old rule for new tickets is still there (%v)", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "notes.txt")); string(b) != "mine" || Description(root, "video") != "Video" {
+		t.Errorf("notes.txt = %q, description = %q", b, Description(root, "video"))
 	}
 }
