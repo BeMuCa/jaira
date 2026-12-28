@@ -20,14 +20,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T03:41:52Z
+updated-at: 2026-12-28T03:41:55Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
 outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, and B in the lane settings opens a create form. After the merge of origin/master: copies carry a board's new-tickets file, every board directory is written beside its place and swapped in whole with leftover files and their modes kept, creates run under the store lock, a board with a lane that does not load or that its order does not name is not copied, picked lanes stand where 'lanes add' puts them, the form fits windows from 30x8 up with any refusal."
 outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. The hunts and the review after the merge found ways to lose a board or half of one."
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
-review-summary: "Full review of the whole ticket at 5d2279a41. Boards now travel like lanes. 'jaira boards create' takes --lanes a,b as well as --type, and saves the new board into the personal catalogue ~/.jaira/boards, which 'boards types' lists and '--type' builds from in every repository. 'boards publish' copies a board to .jaira/shared/<you>/boards/<name>, 'boards shared' lists those, 'boards adopt' takes one into the catalogue. B on the lane settings screen opens a form with name, description and a lane checklist that does the same as create --lanes. Every copy goes through one function that writes the board beside its destination and renames it into place, and carries the new-tickets file along. Creating runs under a lock, so one of several parallel creates wins."
+review-summary: "none"
 review-gaps: |-
   blocker: DoD 8 - a lane file of today's board that does not load is not refused when lanes are picked: CreateBoardWithLanes (core/lane/boardtypes.go, through PickableLanes) never checks it, Installable then offers the built-in lane of the same id, and the board gets that one without a word. Ran: own review.md with 'max-rounds: zero', 'boards create x --lanes backlog,review,done' exits 0, writes the shipped review lane and saves it to the catalogue; 'boards publish default' refuses the same file by name. The B form calls the same function. Fix: refuse a picked id whose file on today's board did not load, naming the file (allLanesLoaded already finds it), with a test
   note: edge: a shared or catalogue board with an empty order file is accepted (core/lane/boardtypes.go boardType/dirLanes): 'boards adopt' exits 0 and 'boards create y --type <it>' says Board y created, exit 0, although 'jaira boards' does not list y. Fix: refuse a type that names no lane
