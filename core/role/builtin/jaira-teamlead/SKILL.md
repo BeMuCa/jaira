@@ -569,10 +569,10 @@ fine to accept. The shape is the one `/jaira-role-signoff <id>...` produces;
 run it, or write the same yourself:
 
 1. one status line, ✅, ❌ or `?` per check — the checks and how to read each are
-   the role's, so the two lists cannot drift: DoD x/y, tests, bug hunt on the
-   branch head, blockers, review verdict, returns from signoff — each bound to
-   the branch's head commit; a CI run for an older commit is `?`, a hunt for
-   one is ❌, never ✅
+   the role's, so the two lists cannot drift: DoD x/y, tests, bug hunt,
+   blockers, review verdict, returns from signoff — for the branch's head
+   commit: a CI run for an older one is `?`, and whether the hunt covers it
+   says `jaira hunt <id>`, never the commit in its note
 2. one table, a row per open note — the note in one plain sentence and one
    mark, in the four words the review lane writes and the cockpit colours
    by: 🔴 blocker (`blocker:` — wrong result, lost data, crash, security),

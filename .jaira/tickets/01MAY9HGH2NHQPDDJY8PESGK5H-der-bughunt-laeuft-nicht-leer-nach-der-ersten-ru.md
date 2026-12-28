@@ -1,7 +1,7 @@
 ---
 id: 01MAY9HGH2NHQPDDJY8PESGK5H
 title: "Der Bughunt laeuft nicht leer: nach der ersten Runde nur noch die Korrektur pruefen"
-status: critique
+status: in-progress
 ready: true
 creator: alex
 assignee: alex
@@ -20,7 +20,7 @@ related:
   - 01MAY8X26VZYCYV52FXF52P4MZ
 commits: []
 created-at: 2026-12-28T12:20:57Z
-updated-at: 2026-12-28T23:15:30Z
+updated-at: 2026-12-28T23:57:26Z
 updated-by: Sascha
 claimed-by: NVV6MG-2594155
 claimed-at: 2026-12-28T21:59:34Z
@@ -30,13 +30,13 @@ outcome-why: Bisher begann jede Korrektur eine neue ganze Runde; 127 von 204 Tic
 outcome-resolves: "Nach dem Beheben der Funde wird nur noch die Korrektur gelesen, dann kommt das Ticket weiter."
 executed-by: opus-5-6 medium
 review-summary: "none"
-review-gaps: "none: the three roles lost their own sha comparison, jaira hunt answers for all"
+review-gaps: "none: three one-line corrections"
 test-verdict: "pass: nach der letzten Korrektur go test core/gitrepo (Hunt), core/gate, core/shipped, internal/cli (Hunt, Documented) und alle core/role-Tests, die Rollentexte lesen, gruen; ganze Suite: not run yet"
-hunt-verdict: "pass: bughunt done at d2382a08a, 0 blocker, 3 Raender als Notiz auf ESGK5H; Abschlussjagd lief bei 8ac15a5a1"
-round: 5
-back-from: review
+hunt-verdict: "fail: bughunt done at 8001be3a0, 1 blocker (jaira-teamlead SKILL.md:572), Grenze der Lesungen erreicht"
+round: 6
+back-from: testing
 back-by: lane
-back-count: 2
+back-count: 1
 review-verdict: "send-back: DoD 2 - nach einem Merge von master verlangen signoff- und Teamlead-Rolle eine Jagd auf HEAD, die jaira hunt nicht mehr faellig nennt und der Jaeger nicht schreibt"
 review-round: 3
 review-check: "1. cd ~/projects/.worktrees/jaira-esgk5h && go run ./cmd/jaira hunt ESGK5H  2. nach 'read:' steht ein Wort (nothing, wenn alles gelesen ist, fix nach einer neuen Korrektur), darunter die Zahl der Lesungen, die Blocker-Regel und die Commits; Titel, Ziel und Notizen stehen nicht da  3. go run ./cmd/jaira hunt N3KZX0 im selben Ordner: ein anderes Ticket, dessen letzte Lesung einen Blocker fand - es steht 'read: blocker' da und keine Schlusszeile fuer einen Jaeger  4. go run ./cmd/jaira hunt --help: jedes der acht Woerter ist mit einem Satz erklaert"
@@ -189,3 +189,18 @@ Der Jaeger fuer Rechte und Geheimnisse gehoert zur Abschlussjagd; ob die Aenderu
 - **2026-12-28 23:08 · Sascha** — Vor dem zweiten Review zurueckgenommen, noch kein Review gelaufen: die drei Raender aus d2382a08a sind je eine Zeile und beruehren DoD 2 (alter HEAD-Satz in der signoff-Rolle) und PX0WQ0 (git log -p zeigt die Commit-Nachricht).
 - **2026-12-28 23:08 · Sascha** — waiting: Tests internal/cli, core/shipped, core/role nach den drei Einzeilern since 23:08
 - **2026-12-28 23:15 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 23:15 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 23:15 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 23:16 · Sascha** — waiting: Bughunter (Subagent, Pruefung der drei Einzeiler) since 23:16
+- **2026-12-28 23:29 · Sascha** — bughunt: change: blocker: core/role/builtin/jaira-teamlead/SKILL.md:572-575 - class: a role judges the hunt by comparing its commit with the branch head instead of asking `jaira hunt`; example: master is merged in after a clean hunt, `jaira hunt` says `read: nothing`, but this status-line rule ("each bound to the branch head commit ... a hunt for one [an older commit] is ❌, never ✅") makes the teamlead write ❌, and return rule 0 of jaira-role-signoff turns any ❌ into "give back" - a covered ticket goes back for a hunt that has nothing to read. The other way round, a hunt that names the head while a closing hunt is due reads as covered. It contradicts lines 497-500 of the same file and jaira-role-signoff/SKILL.md:126-133. No other place found (searched core/role/builtin and core/lane/builtin). Mark unclear: the lines themselves are from 558c820530, older than the change; marked change because the contradiction comes from d2382a08a, which rewrote the rule in the other places and left this one. Fix at the cause: drop the hunt from "bound to the head commit" and leave how to read it to the role. ran: heavy go test -p 1 ./core/gitrepo -run Hunt (ok; its merge-from-master case expects "nothing"); the role text itself: read
+- **2026-12-28 23:30 · Sascha** — hunt report: 1 finding, 1 of them change (a blocker), as a note on ESGK5H | read as a diff since d2382a08a with what it touches: jaira-role-signoff and jaira-teamlead SKILL.md, shipped.sha256 (both new hashes match the files), internal/cli/hunt.go with core/gitrepo/hunt.go; every other role and lane text searched for the same comparison; the new `git log -p --format=%H` tried in a scratch repo, it shows no commit message | not checked: core/role tests, my run hit the 600 s go test timeout under load, no failing assertion seen in the part of the output I read. Fresh eyes not complete: my session start showed the last five commit subjects and the two ticket file names. While I read, .jaira/lanes/brainstorm.md, critique.md, optimize.md and review.md were changed at 23:25 by somebody else, not committed; I did not touch or review them
+- **2026-12-28 23:30 · Sascha** — bughunt: done at 8001be3a0 - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md .jaira/lanes/pre-process.md .jaira/lanes/testing.md README.md core/gate/bughunt_test.go core/gate/gate.go core/gitrepo/git.go core/gitrepo/hunt.go core/gitrepo/huntplan_test.go core/lane/builtin/15-pre-process.md core/lane/builtin/20-in-progress.md core/lane/builtin/27-testing.md core/release/notes/ESGK5H.md core/release/notes/PX0WQ0.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-acceptance/SKILL.md core/role/builtin/jaira-role-bughunt/SKILL.md core/role/builtin/jaira-role-signoff/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/lanes/in-progress.cbcb1a094e1c9855.md.gz core/shipped/lanes/pre-process.9f28ce0bf2dd1bd5.md.gz core/shipped/lanes/testing.137c29b644e72cde.md.gz core/shipped/lanes/testing.7a4cc019c3f90a1f.md.gz core/shipped/lanes/testing.c4cd9cfe4ba2c2e0.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/hunt.go internal/cli/hunt_test.go internal/cli/root.go internal/cli/tickets.go
+- **2026-12-28 23:30 · Sascha** — Frage an den Teamlead (Grenze: 6 Lesungen, noch ein Blocker). core/role/builtin/jaira-teamlead/SKILL.md:572 sagt weiter, eine Jagd auf einem aelteren Commit sei rot; nach einem Merge von master waere ein gedeckter Tickets damit rot. Sonst keine Stelle gefunden.
+1. (Recommended) Diese eine Korrektur erlauben: die Jagd aus 'bound to the head commit' herausnehmen, 'jaira hunt' entscheidet. Danach eine Pruefung der Korrektur und das Review.
+2. Als bekannte Grenze stehen lassen: spart eine Runde, aber die Teamlead-Rolle widerspricht sich selbst.
+Zum Weitergehen braucht es eine Notiz 'decision (teamlead 2026-12-28): hunt: ...'.
+Nebenbei: um 23:25 hat jemand anders .jaira/lanes/brainstorm, critique, optimize und review.md in diesem Worktree geaendert (bugfix-skips, tests: ci; sieht nach 'jaira update --lanes' einer neueren jaira aus). Nicht angefasst, wird nicht mitcommittet.
+- **2026-12-28 23:30 · Sascha** — needs you: Grenze der Lesungen - eine Korrektur in jaira-teamlead SKILL.md:572 erlauben? Der Teamlead (uds:/run/user/1001/cc-socks/1916361.sock) war um 23:30 nicht erreichbar (ECONNREFUSED); keine andere Sitzung angeschrieben. Die Frage steht im Feld question und in der Notiz davor. ESGK5H und PX0WQ0 bleiben in testing, alles ist bis 8001be3a0 committet, nichts gepusht.
+- **2026-12-28 23:56 · Sascha** — decision (teamlead 2026-12-28): one correction allowed for jaira-teamlead SKILL.md:572, because DoD 2 names that role; then one check of the changed lines, no further hunt, then review.
+- **2026-12-28 23:57 · Sascha** — parent session: uds:/run/user/1001/cc-socks/2189739.sock (neue Adresse)
+- **2026-12-28 23:57 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)

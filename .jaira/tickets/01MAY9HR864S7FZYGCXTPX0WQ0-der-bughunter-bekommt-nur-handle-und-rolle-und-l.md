@@ -1,7 +1,7 @@
 ---
 id: 01MAY9HR864S7FZYGCXTPX0WQ0
 title: Der Bughunter bekommt nur Handle und Rolle und liest das Ticket nicht vorher
-status: critique
+status: in-progress
 ready: true
 creator: alex
 assignee: alex
@@ -14,7 +14,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T12:21:05Z
-updated-at: 2026-12-28T23:15:36Z
+updated-at: 2026-12-28T23:57:32Z
 updated-by: Sascha
 claimed-by: NVV6MG-2594346
 claimed-at: 2026-12-28T21:59:35Z
@@ -23,13 +23,13 @@ outcome-why: "Der Jaeger las oft das ganze Ticket, bevor seine Rolle es ihm verb
 outcome-resolves: Der Jaeger beginnt am Code und kennt die Absicht der Aenderung nicht.
 executed-by: opus-5-6 medium
 review-summary: "none"
-review-gaps: "none: the three roles lost their own sha comparison, jaira hunt answers for all"
+review-gaps: "none: three one-line corrections"
 test-verdict: "pass: nach der letzten Korrektur go test core/gitrepo (Hunt), core/gate, core/shipped, internal/cli (Hunt, Documented) und alle core/role-Tests, die Rollentexte lesen, gruen; ganze Suite: not run yet"
 hunt-verdict: "pass: bughunt done at d2382a08a, 0 blocker, 3 Raender als Notiz auf ESGK5H; Abschlussjagd lief bei 8ac15a5a1"
-round: 5
-back-from: review
+round: 6
+back-from: testing
 back-by: lane
-back-count: 2
+back-count: 1
 review-verdict: "accept: alle drei Kriterien erfuellt, kein Blocker; eine fix-now-Kante geht vorher einmal zurueck. Tests der betroffenen Pakete gruen, die ganze Suite laeuft noch vor der Abnahme"
 review-round: 3
 review-verdict-gaps: |-
@@ -86,3 +86,6 @@ review-check: "1. cd ~/projects/.worktrees/jaira-esgk5h && go run ./cmd/jaira hu
 - **2026-12-28 23:08 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 23:08 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-28 23:15 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 23:16 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 23:16 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 23:57 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
