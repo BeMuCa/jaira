@@ -206,17 +206,19 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 	if ticketOf(id, ref) == nil {
 		return &Lifted{Action: LiftLeft, Why: "its ref does not hold a ticket"}, nil
 	}
-	base, err := l.ancestor(id, tip, content)
+	rel, err := filepath.Rel(o.Store.Root, path)
 	if err != nil {
 		return nil, err
 	}
-	if base == nil {
-		rel, err := filepath.Rel(o.Store.Root, path)
-		if err == nil && (&gitref.Repo{Dir: o.Store.Root}).Committed(filepath.ToSlash(rel), content) {
-			return nil, nil // a state from before the ticket had a ref, and git has it
-		}
+	head := toLF((&gitref.Repo{Dir: o.Store.Root}).AtHead(filepath.ToSlash(rel)))
+	base, sure, err := l.ancestor(id, tip, content, head)
+	if err != nil {
+		return nil, err
 	}
-	merged, beside, err := l.bring(id, o.Store.Root, base, ref, content)
+	if base == nil && string(head) == string(content) {
+		return nil, nil // a state from before the ticket had a ref, and git has it
+	}
+	merged, beside, err := l.bring(id, o.Store.Root, base, sure, ref, content)
 	if err != nil || merged == nil {
 		return nil, err
 	}
@@ -235,49 +237,63 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 	return out, l.recordRef(id, merged, was)
 }
 
-// ancestor is the state of the ref a file was made from: of those written no later
-// than the file the one it differs from least, nil when there is none. The newest of
-// them would be wrong: where a teammate wrote and whoever wrote the file did not know
-// yet, the file would look like the one that took their write back.
-func (l *lifting) ancestor(id, tip string, file []byte) ([]byte, error) {
+// ancestor is the state of the ref a file was made from, nil when there is none. head
+// is the file as committed where it lies.
+//
+// A change made by hand leaves the stamp of the state it was made in. Otherwise it is,
+// of the states written no later than the file, the one that differs least. The newest
+// of them would be wrong: where a teammate wrote and whoever wrote the file did not
+// know yet, the file would look like the one that took their write back. Of two as
+// near the older one is taken for the same reason: too old a base only means that a
+// change is taken for one both made, and nothing is lost then. sure is false for a state
+// found by likeness.
+func (l *lifting) ancestor(id, tip string, file, head []byte) (best []byte, sure bool, err error) {
 	chains, err := l.Repo.Chains(map[string]string{id: tip}, nil)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	of := ticketOf(id, file)
-	var best []byte
 	least := 0
 	for _, state := range chains[id] {
 		t := ticketOf(id, state)
 		if t == nil || t.UpdatedAt.After(of.UpdatedAt) {
 			continue
 		}
-		if d := apart(t.Doc(), of.Doc()); best == nil || d < least {
-			best, least = state, d
+		if sameText(state, head) {
+			best = nil // the file was in this state, so it was made from it or a later one
+		}
+		same := t.UpdatedAt.Equal(of.UpdatedAt)
+		if sure && !same && best != nil {
+			continue
+		}
+		if d := apart(t.Doc(), of.Doc()); best == nil || same && !sure || d < least {
+			best, least, sure = state, d, same
 		}
 	}
-	return best, nil
+	return best, sure, nil
 }
 
-// apart is how far two states of a ticket are from each other. A field or a checklist
-// item both have, with another value, counts less than one only one of them has:
-// otherwise the state before it was there would seem the nearer one.
+// apart is how far two states of a ticket are from each other. A checklist item both
+// have, ticked in one, counts less than one only one of them has: otherwise the state
+// before the item was there would seem the nearer one. A field with another value counts
+// as much as one that is missing: that both have some value says nothing.
 func apart(a, b *ticket.Doc) (n int) {
-	parts := func(d *ticket.Doc) (named map[string]string, lines map[string]int) {
-		named, lines = map[string]string{}, map[string]int{}
-		for _, k := range d.Keys() {
-			if k != ticket.FieldUpdatedAt && k != ticket.FieldUpdatedBy { // every write changes them
-				named[k] = d.Entry(k)
-			}
-		}
+	parts := func(d *ticket.Doc) (items map[string]string, lines map[string]int) {
+		items, lines = map[string]string{}, map[string]int{}
 		for _, l := range strings.Split(d.Body(), "\n") {
 			if text, _ := merge.ItemOf(l); text != "" {
-				named["- "+text] = l
+				items[text] = l
 			} else {
 				lines[l]++
 			}
 		}
-		return named, lines
+		return items, lines
+	}
+	for _, k := range slices.Compact(slices.Sorted(slices.Values(append(a.Keys(), b.Keys()...)))) {
+		// Every write changes the stamp.
+		if k != ticket.FieldUpdatedAt && k != ticket.FieldUpdatedBy && a.Entry(k) != b.Entry(k) {
+			n++
+		}
 	}
 	an, al := parts(a)
 	bn, bl := parts(b)
@@ -306,7 +322,7 @@ func apart(a, b *ticket.Doc) (n int) {
 
 // bring merges a file into the ref's state. beside names what both had changed: one
 // value stands, and a note carries the other. nil when the ref has it all.
-func (l *lifting) bring(id, root string, base, ref, file []byte) (merged []byte, beside []string, err error) {
+func (l *lifting) bring(id, root string, base []byte, sure bool, ref, file []byte) (merged []byte, beside []string, err error) {
 	t := ticketOf(id, ref)
 	lanes, err := lane.LoadBoard(l.Store.Root, t.Board)
 	if err != nil {
@@ -347,6 +363,15 @@ func (l *lifting) bring(id, root string, base, ref, file []byte) (merged []byte,
 	if len(res.Conflicts) > 0 {
 		if err := put(merge.FieldConflicts); err != nil {
 			return nil, nil, err
+		}
+	}
+	if base != nil && !sure {
+		// The base may be too new, and a value the file replaces somebody else's.
+		for _, key := range rd.Keys() {
+			v, ok, err := rd.Scalar(key)
+			if ok && err == nil && v != "" && rd.Entry(key) != d.Entry(key) && key != ticket.FieldUpdatedAt && key != ticket.FieldUpdatedBy {
+				keys = append(keys, key)
+			}
 		}
 	}
 	if l.filed[id] != "" && d.Entry(ticket.FieldStatus) != rd.Entry(ticket.FieldStatus) {

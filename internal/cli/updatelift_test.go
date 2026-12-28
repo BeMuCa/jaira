@@ -110,6 +110,11 @@ func TestUpdateLiftsWhatOnlyTheFileHolds(t *testing.T) {
 				return later(set("goal", "file goal")(strings.Replace(s, "- [ ] first", "- [x] first\n  proof: file proof", 1)))
 			},
 			[]string{"goal: ref goal", "  > goal: file goal", "proof: ref proof", "  >   proof: file proof"}, []string{"conflict-theirs", "merge-conflicts"}},
+		{"both ticked the same and wrote another goal", [][]string{{"set", "", "goal=ref goal"}, {"dod", "", "2", "--done"}},
+			func(s string) string {
+				return later(set("goal", "file goal")(strings.Replace(s, "- [ ] first", "- [x] first", 1)))
+			},
+			[]string{"ref goal", "file goal", "- [x] first"}, nil},
 		{"with the line endings of Windows", [][]string{{"note", "", "on the ref"}},
 			func(s string) string { return strings.ReplaceAll(s+"typed line\n", "\n", "\r\n") },
 			[]string{"typed line", "on the ref"}, []string{"\r"}},

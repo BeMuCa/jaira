@@ -1236,11 +1236,14 @@ func (r *Repo) FetchBranches() error {
 	return err
 }
 
-// Committed reports whether the commit checked out here holds exactly this content
-// at path, seen from Dir.
-func (r *Repo) Committed(path string, content []byte) bool {
-	want, _, err := r.run(string(content), "hash-object", "--stdin")
-	return err == nil && strings.TrimSpace(want) == r.Rev("HEAD:./"+path)
+// AtHead is the file at path, seen from Dir, in the commit checked out here, nil when
+// it has none.
+func (r *Repo) AtHead(path string) []byte {
+	out, _, err := r.run("", "cat-file", "blob", "HEAD:./"+path)
+	if err != nil {
+		return nil
+	}
+	return []byte(out)
 }
 
 // fetchTries bounds how often a fetch that met another one is redone.
