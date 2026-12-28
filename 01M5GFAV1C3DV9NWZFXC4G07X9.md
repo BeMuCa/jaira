@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T05:32:16Z
+updated-at: 2026-12-28T05:32:18Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -46,11 +46,11 @@ review-verdict: "send-back: DoD 10 - copying a single lane still writes through 
 review-round: 16
 review-check: |-
   1. cd ~/git/.worktrees/jAIra-4g07x9 && go build -o /tmp/j4g ./cmd/jaira && export JAIRA_USER=tester JAIRA_HOME=$(mktemp -d) && cd $(mktemp -d) && git init -q && /tmp/j4g init && /tmp/j4g - in a window of at least 30 rows the project list opens with one throwaway project
-  2. press enter, S, enter, B - the form New board shows name, description and a lane list with 10 of 13 ticked; Critique, Optimize and Testing stand unticked behind Implementing
+  2. press enter, S, enter, B - the form New board shows name, description and a lane list with 10 of 13 ticked
   3. type quick, tab, type small fixes, tab, enter - the form closes and a line says: board quick created with 10 lanes; saved to your catalogue
-  4. quit with esc and q, then run /tmp/j4g boards types - quick is listed as catalogue
-  5. run /tmp/j4g boards publish quick && /tmp/j4g boards shared - quick is listed with its lanes and its path
-  6. run env -u HOME -u JAIRA_HOME /tmp/j4g boards create nohome --lanes backlog,done --description x - the board is created and a warning says it was not saved to your catalogue: no home directory
+  4. quit with esc and q, then run /tmp/j4g boards types && /tmp/j4g boards publish quick && /tmp/j4g boards shared - quick is listed as catalogue, then as a shared board with its path
+  5. run ln -s /etc/hostname .jaira/shared/tester/boards/quick/new-tickets; /tmp/j4g boards adopt .jaira/shared/tester/boards/quick --force - it is refused and names the new-tickets link
+  6. run ln -s /tmp/j4g-outside.md .jaira/shared/tester/review.md; /tmp/j4g lanes publish review; ls /tmp/j4g-outside.md - today the file outside appears (the open blocker); once fixed, publish is refused and ls finds nothing
 round: 16
 back-from: testing
 back-by: lane
