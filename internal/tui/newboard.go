@@ -23,6 +23,7 @@ type boardForm struct {
 	picked map[string]bool
 	idx    int
 	err    string
+	set    *lane.Set // today's board as it was when the form opened
 }
 
 const (
@@ -37,16 +38,21 @@ func newBoardForm(set *lane.Set) (*boardForm, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := &boardForm{lanes: lanes, picked: map[string]bool{}}
+	f := &boardForm{lanes: lanes, picked: map[string]bool{}, set: set}
 	for _, l := range set.Lanes {
 		f.picked[l.ID] = true
 	}
 	return f, nil
 }
 
-// openBoardForm is B on the lane settings screen.
+// openBoardForm is B on the lane settings screen. The form is about today's
+// board as it is now, not about the board on screen, which may be another.
 func (ls *laneScreen) openBoardForm() {
-	f, err := newBoardForm(ls.set)
+	set, err := lane.Load(ls.store.Root)
+	var f *boardForm
+	if err == nil {
+		f, err = newBoardForm(set)
+	}
 	if err != nil {
 		ls.msg, ls.isErr = err.Error(), true
 		return
@@ -146,16 +152,16 @@ func (ls *laneScreen) createBoard() {
 		return
 	}
 	ids := f.pickedIDs()
-	// Loaded afresh: a lane file repaired or added since the screen opened counts.
+	// Loaded afresh: a lane file repaired or added since the form opened counts.
 	set, err := lane.Load(ls.store.Root)
 	if err != nil {
 		f.err = err.Error()
 		return
 	}
 	for _, id := range ids {
-		_, shown := ls.set.Get(id)
+		_, shown := f.set.Get(id)
 		if _, ok := set.Get(id); shown && !ok {
-			f.err = fmt.Sprintf("lane %q is no longer on today's board; untick it, or leave the lane settings and come back", id)
+			f.err = fmt.Sprintf("lane %q is no longer on today's board; untick it, or esc and open the form again", id)
 			if len(set.Warnings) > 0 {
 				f.err += ": " + strings.Join(set.Warnings, "; ")
 			}

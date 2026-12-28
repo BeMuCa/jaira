@@ -173,7 +173,52 @@ func TestBoardFormRefusesALaneThatIsGone(t *testing.T) {
 	if m.laneScreen.form == nil || !strings.Contains(f.err, `"review" is no longer on today's board`) {
 		t.Errorf("form says %q, want a refusal naming review", f.err)
 	}
+	// Opened again, the form shows the board as it is now.
+	press(m, "esc")
+	press(m, "B")
+	if slices.Contains(m.laneScreen.form.pickedIDs(), "review") {
+		t.Error("the form opened again still ticks the lane that is gone")
+	}
 	if _, err := os.Stat(filepath.Join(m.store.Root, ".jaira", "boards", "x")); err == nil {
 		t.Error("the refused board was written")
+	}
+}
+
+// The form is about today's board, whichever board is on screen: it offers
+// and writes today's lanes, and a lane only the other board has is not in it.
+func TestBoardFormIsBuiltFromTodaysBoard(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	m := newTestModel(t, 120, 40)
+	if _, err := lane.CreateBoardWithLanes(m.store.Root, "docs", m.lanes, []string{"backlog", "review", "done"}, "d"); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(m.store.Root, ".jaira", "boards", "docs", "lanes")
+	for name, text := range map[string]string{
+		"review.md": "---\nid: review\nname: DocsReview\n---\n",
+		"script.md": "---\nid: script\nname: Script\n---\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	docs, err := lane.LoadBoard(m.store.Root, "docs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.mode, m.laneScreen = modeLanes, newLaneScreen(m.store, docs)
+	press(m, "B")
+	f := m.laneScreen.form
+	if got := f.pickedIDs(); !slices.Equal(got, m.lanes.IDs()) {
+		t.Errorf("ticked %v, want today's board %v", got, m.lanes.IDs())
+	}
+	for _, l := range f.lanes {
+		if l.ID == "script" || l.Name == "DocsReview" {
+			t.Errorf("the form offers %s (%s) of the board on screen", l.ID, l.Name)
+		}
+	}
+	f.name, f.desc, f.field = "x", "d", formLanes
+	press(m, "enter")
+	if m.laneScreen.form != nil {
+		t.Errorf("the board was not created: %s", f.err)
 	}
 }

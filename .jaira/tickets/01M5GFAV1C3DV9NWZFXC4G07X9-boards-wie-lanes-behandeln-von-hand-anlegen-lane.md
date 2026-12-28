@@ -20,26 +20,15 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:18:25Z
+updated-at: 2026-12-28T04:21:47Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
 outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, and B in the lane settings opens a create form. After the merge of origin/master: copies carry a board's new-tickets file, every board directory is written beside its place and swapped in whole with leftover files and their modes kept, creates run under the store lock, a board with a lane that does not load or that its order does not name is not copied, picked lanes stand where 'lanes add' puts them, the form fits windows from 30x8 up with any refusal."
 outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. The hunts and the review after the merge found ways to lose a board or half of one."
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
-review-summary: "Full review at a73905411 (210 lines changed since the last one). A board can now be made and passed on like a lane. 'jaira boards create --lanes a,b' picks single lanes from today's board, the catalogue and the built-ins; B in the lane settings opens a form that does the same with a name, a required description and a tick list. Every new board is also copied into ~/.jaira/boards, and 'boards types' and 'boards create --type' read that folder, so any repository can build it. 'boards publish' copies a board into .jaira/shared/<you>/boards, 'boards shared' lists those, 'boards adopt' takes one into the catalogue. Each copy is written beside its place and swapped in whole, creates run under a lock, and the file new-tickets travels along. A lane file that does not load stops the copy and is named; while one is broken, no lane from outside today's board can be picked. The form loads the board afresh on enter and refuses a lane that is gone."
-review-gaps: |-
-  blocker: DoD 7 - a board that is created but not saved to the catalogue is not always told: SaveToCatalogue (core/lane/boardshare.go:89) returns no error when there is no home directory (HOME and JAIRA_HOME unset, as in a cron job or a bare container). Ran: env -u HOME -u JAIRA_HOME jaira boards create nohome --lanes backlog,done --description d --json exits 0 with catalogue_saved false, catalogue_error empty and nothing on stderr. The board itself is right and nothing is lost. Fix: return the error AdoptBoard already gives for this ("no home directory for the board catalogue"), with a test
-  note: edge: at 80x24 with the ten default lanes the line "board quick created ..." is below the window after enter, so the form just closes; a failed catalogue save is shown on the same line (internal/tui/lanes.go:963). It is visible from about 27 rows. Fix: show the outcome where it fits, for example with m.notify
-  note: edge: a shared or catalogue board with two files of one lane id is taken without a word and the last file wins (core/lane/boardtypes.go dirLanes), while a board of the repository refuses the same thing by name. Ran: adopt of a board with done.md and zz.md, both id done, exits 0 and writes zz.md as done.md. Fix: refuse a second file of an id in dirLanes, with a test
-  note: edge: the refusal "esc and open the form again" does not help: the form is built again from the lanes the settings screen was opened with (internal/tui/newboard.go openBoardForm), so the gone lane is ticked and refused again. Fix: load the board when B is pressed
-  note: edge: a lane file that breaks while the form is open is called "no longer on today's board" instead of being named with what is wrong in it (internal/tui/newboard.go createBoard). Refused either way
-  note: edge: createBoard checks only that a ticked id is still on the board; when every lane file disappears while the form is open, the board is set up again from the built-ins and the new board gets those. It matches today's board by then
-  note: edge: placeOver (core/lane/boardtypes.go) ignores a failed rename back, and writeBoardDir then removes the work directory with the old board in it. Read, not run; needs two failing renames in a row. Fix: keep the work directory and name it in the error
-  note: limit: while any lane file of today's board does not load, a README.md or a second file of one id included, no lane from outside that board can be picked; on purpose, the message names the file
-  note: limit: a leftover lanes directory that is a symlink is replaced by a real directory; left for the person by the ticket's notes
-  note: elsewhere: Installable (core/lane/order.go:212) offers the built-in lane before your own catalogue lane of the same id, so --lanes critique writes the shipped Critique although ~/.jaira/lanes/critique.md exists; 'jaira lanes add' has always done the same
-  note: elsewhere: core/lane/boards.go:119 and core/lane/lane.go (ProjectLanesActive, readLaneDir) pass the repository path to filepath.Glob, so a path with [ finds no lanes; through it 'boards publish default' there exits 0 and writes a board without lanes
+review-summary: "none"
+review-gaps: none
 test-verdict: "pass: at a73905411 gofmt, vet, build (also GOOS=windows) clean; core/lane, internal/wintrap, internal/tui Board tests ok; internal/cli Board tests ok at 10546262b. New tests red without their fix. Built binary in scratch repos during this round: create --lanes, --type from the catalogue, publish/shared/adopt, refusals (broken lane exit 2), parallel creates (one 0, one 3); B form driven in tmux at 80x24 before the last fixes. Full race suite runs before the push."
 review-verdict: "send-back: DoD 7 - without a home directory 'jaira boards create' exits 0, does not save the board to the catalogue and names that neither on stderr nor in --json; small fix, everything else holds"
 review-round: 12
@@ -50,8 +39,8 @@ review-check: |-
   4. quit with esc and q, then run /tmp/j4g boards types - quick is listed as catalogue
   5. run /tmp/j4g boards publish quick && /tmp/j4g boards shared - quick is listed with its lanes and its path
   6. run env -u HOME -u JAIRA_HOME /tmp/j4g boards create nohome --lanes backlog,done --description x - it must say on stderr that the board was not saved to your catalogue; at a73905411 it says nothing
-round: 13
-back-from: review
+round: 14
+back-from: testing
 back-by: lane
 back-count: 1
 executed-by: opus-5-6
@@ -195,3 +184,8 @@ review-verdict-gaps: |-
 - **2026-12-28 04:16 · Berk** — review: blocker: DoD 7 - without a home directory (HOME and JAIRA_HOME unset) 'jaira boards create' exits 0, does not save the board to the catalogue and names that neither on stderr nor in catalogue_error; SaveToCatalogue (core/lane/boardshare.go:89) returns no error there. Return the error AdoptBoard gives for the same case, with a test. The edges in review-gaps can go in the same round
 - **2026-12-28 04:18 · Berk** — Answer to the review at a73905411: without a home directory the failed catalogue save is named (stderr and catalogue_error); adopt refuses two files for one lane id; the form's refusal names a way out that works and the fault of a file that stopped loading. Tests: TestSaveToCatalogueWithoutAHome, TestAdoptRefusesTwoFilesForOneLane. Left as notes: at 80x24 the 'board created' line of the lane settings is below the window, a lanes directory deleted while the form is open, two failed renames in a row.
 - **2026-12-28 04:18 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 04:20 · Berk** — bughunt: change: blocker: internal/tui/newboard.go:49 (with :150 and :155-164) - class: the form is built from the board on screen (model.go:1762 passes m.lanes, the lanes of m.boardName) but checked and written from today's board (lane.Load), so with any board but today's open the two disagree; example 1, wrong result without a word: board docs has its own lane review named DocsReview, the form ticks and shows DocsReview, enter reports 'board x created' and writes today's Review into boards/x/lanes/review.md and into the catalogue; example 2: board docs has a lane script today's board does not have, the form ticks it and refuses it with 'no longer on today's board; untick it, or leave the lane settings and come back', and coming back gives the same refusal again, so the new advice never helps; the ticks and the lane order are that board's too, not today's as the comment on boardForm says; ran: go test -overlay probe through the real keys (showBoard docs, S, Lanes, B, enter), both examples seen
+- **2026-12-28 04:20 · Berk** — hunt report: 1 finding, 1 change (blocker), noted on 4G07X9 | read as a diff since a73905411: core/lane/boardshare.go, core/lane/boardtypes.go, internal/tui/newboard.go and boardshare_test.go, with their callers; no module read whole | not checked: Windows and macOS, the full test suite (runs elsewhere), a catalogue directory that cannot be written
+- **2026-12-28 04:20 · Berk** — bughunt: done at f09fc0e31 - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
+- **2026-12-28 04:21 · Berk** — Answer to the hunt at f09fc0e31: B loads today's board when the form opens and the form keeps that board, so it no longer mixes the board on screen with today's; esc and B again shows the board as it is now. Test TestBoardFormIsBuiltFromTodaysBoard.
+- **2026-12-28 04:21 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
