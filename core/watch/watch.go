@@ -1,6 +1,6 @@
-// Package watch is the file watcher the terminal board and the web board
-// share: it names the files that changed in a few directories, a burst at a
-// time.
+// Package watch is the file watcher of the web board: it names the files that
+// changed in a few directories, a burst at a time. The terminal board has its
+// own in internal/tui, which also watches the refs.
 package watch
 
 import (

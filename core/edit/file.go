@@ -199,6 +199,9 @@ func confirmHandle(t *ticket.Ticket, typed string) error {
 // file name.
 func RestoreFile(s *ticket.Store, name string) (src, dst string, err error) {
 	src, dst, err = s.RestoreFrom(name)
+	if errors.Is(err, ticket.ErrNotLocked) {
+		return "", "", err // the file is there, and a second try may get the lock
+	}
 	if err != nil {
 		return "", "", refuse(NotFound, "not_archived", "%s", err.Error())
 	}

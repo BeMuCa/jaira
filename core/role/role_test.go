@@ -1364,6 +1364,31 @@ func TestHerdrHcGivesNoHcTimePastTheLimit(t *testing.T) {
 	}
 }
 
+// An hc killed by somebody else (out of memory, kill -9) exits 137 as one the
+// watchdog cut off does. The call then sat out the whole limit (RNZ0DZ).
+func TestHerdrHcDoesNotWaitForAnHcSomebodyElseKilled(t *testing.T) {
+	t.Parallel()
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skipf("no bash on this machine: %v", err)
+	}
+	path := jairaPath(t)
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "hc"), []byte("#!/usr/bin/env bash\nkill -KILL $$\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const timeout = 20
+	cmd := exec.Command(bash, filepath.Join("builtin", "jaira-dispatcher", "scripts", "herdr-hc.sh"), "tab", "get", "t1")
+	cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT="+strconv.Itoa(timeout), "PATH="+bin+string(os.PathListSeparator)+path)
+	start := time.Now()
+	if out, err := cmd.CombinedOutput(); err == nil {
+		t.Errorf("tab get worked although hc was killed: %q", out)
+	}
+	if took := time.Since(start); took > timeout*time.Second/2 {
+		t.Errorf("took %s although hc ended at once", took)
+	}
+}
+
 // bash starts a background command with Ctrl-C ignored, and what hc run starts
 // would inherit that: a worker's tab in which Ctrl-C ends nothing (1YAR2C).
 func TestHerdrHcLeavesCtrlCToWhatItStarts(t *testing.T) {

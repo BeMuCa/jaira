@@ -23,12 +23,14 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
+	"github.com/fsnotify/fsnotify"
 
 	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/epic"
 	"github.com/BeMuCa/jaira/core/filter"
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
+	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/lane"
@@ -46,7 +48,6 @@ import (
 	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
-	"github.com/BeMuCa/jaira/core/watch"
 )
 
 type mode int
@@ -327,6 +328,11 @@ type Model struct {
 	// without asking the remote.
 	refSync *refsync.Syncer
 
+	// refs is the ticket refs as the board last read them, and refsAt when that
+	// was; see rescan. Only a listing uses it, never a write.
+	refs   *refsync.Refs
+	refsAt time.Time
+
 	// unsent holds the ids whose write has not reached the remote yet,
 	// refreshed from disk on every reload, never from the network.
 	unsent map[string]bool
@@ -529,6 +535,7 @@ func (m *Model) switchBoard(root string) tea.Cmd {
 	// Mutations from the board record who made them, the same as the CLI's.
 	m.refreshPeople()
 	m.refSync = newSyncer(s, m.me)
+	m.refs, m.roads = nil, nil // of the board left behind
 	m.refSync.Kept = m.keptFile
 	s.Recorder = m.refSync
 	s.EnableCache()
@@ -555,6 +562,9 @@ func (m *Model) switchBoard(root string) tea.Cmd {
 
 // reload rebuilds the whole view from disk.
 //
+// It asks git for the refs. The tick does without for as long as nothing says a
+// ref moved; see rescan.
+//
 // Every list is read again, but a ticket file is only decoded again when its
 // modification time or size moved, its ref moved, or the file watcher named it
 // (see Store.EnableCache). Decoding every ticket every 2 seconds was what kept
@@ -573,6 +583,42 @@ func (m *Model) refreshPeople() {
 }
 
 func (m *Model) reload() error {
+	refs, err := m.refSync.ReadRefs()
+	if err == nil {
+		m.refs, m.refsAt = refs, time.Now()
+	} else {
+		// A passing git hiccup must not take every ticket without a file off the
+		// board: the last reading stays, and the next tick asks again.
+		m.refsAt = time.Time{}
+	}
+	if m.refSync != nil {
+		roads, err := road.LoadAll(m.refSync)
+		switch {
+		case errors.Is(err, road.ErrNoRefs):
+			m.roads = nil
+		case err != nil:
+			m.flash("roads could not be read: " + err.Error())
+			m.refsAt = time.Time{}
+		default:
+			m.roads = roads
+		}
+	}
+	// A reload is exactly the moment the git state behind a derived commit
+	// list may have changed — a teammate's commit naming the handle arrives,
+	// the board refreshes, and a stale memo would keep the sign-off screen
+	// on yesterday's answer (or on "no commits" forever).
+	m.derivedFor = ""
+	// The same reasoning holds for the diff of the open ticket: a push to its
+	// branch changes it, so the next render asks git again. The scroll stays.
+	m.diffFor = ""
+	return m.rescan()
+}
+
+// rescan is reload without git: the files are looked at again, and what comes
+// from the refs — tickets without a file, roads, the open ticket's commits and
+// diff — stays as the last reload read it. An idle board runs only this, every
+// two seconds.
+func (m *Model) rescan() error {
 	lanes, err := lane.LoadBoard(m.store.Root, m.boardName)
 	if errors.Is(err, lane.ErrNoSuchBoard) {
 		// Its lanes went away under the open board: today's board is what
@@ -597,17 +643,6 @@ func (m *Model) reload() error {
 	}
 	m.milestones = all
 	m.mstones = milestone.Build(all)
-	m.roads = nil
-	if m.refSync != nil {
-		roads, err := road.LoadAll(m.refSync)
-		switch {
-		case errors.Is(err, road.ErrNoRefs):
-		case err != nil:
-			m.flash("roads could not be read: " + err.Error())
-		default:
-			m.roads = roads
-		}
-	}
 	m.flashTwins()
 	// The relation index is built from the tickets this reload is about to
 	// read, so it goes with them rather than outliving them.
@@ -615,16 +650,8 @@ func (m *Model) reload() error {
 	look := m.epicLookup()
 	boardEpics.Store(&look)
 	m.prCheck = nil
-	// A reload is exactly the moment the git state behind a derived commit
-	// list may have changed — a teammate's commit naming the handle arrives,
-	// the board refreshes, and a stale memo would keep the sign-off screen
-	// on yesterday's answer (or on "no commits" forever).
-	m.derivedFor = ""
-	// The same reasoning holds for the diff of the open ticket: a push to its
-	// branch changes it, so the next render asks git again. The scroll stays.
-	m.diffFor = ""
 
-	tickets, err := m.store.List()
+	tickets, err := m.store.ListFrom(m.refs)
 	if err != nil {
 		var pe *ticket.PartialError
 		if ok := asPartial(err, &pe); !ok {
@@ -951,12 +978,76 @@ func (m *Model) Init() tea.Cmd {
 	return tea.Batch(tick(), waitForChange(m.watch), fetchRefs(m.refSync), refTick(), tea.RequestBackgroundColor, m.animKick())
 }
 
-// startWatching subscribes to changes in the ticket and session directories.
+// startWatching subscribes to changes in the ticket and session directories and
+// of the refs of the clone.
 // Failure is not fatal: the periodic rescan already keeps the board correct, so a
 // platform without working notifications is merely less immediate.
 func (m *Model) startWatching() {
-	// An error leaves a channel that never fires: the rescan carries on alone.
-	m.watch, m.closer, _ = watch.Watch(m.store.TicketsDir(), m.store.SessionsDir())
+	ch := make(chan []string, 1)
+	m.watch = ch
+	// Buffered, because the loop below adds watches itself, and on Windows an Add
+	// waits for the goroutine that delivers the events.
+	w, err := fsnotify.NewBufferedWatcher(4096)
+	if err != nil {
+		return
+	}
+	dirs := []string{m.store.TicketsDir(), m.store.SessionsDir()}
+	for _, d := range dirs {
+		_ = w.Add(d)
+	}
+	refs := watchRefs(w, m.store.CommonGitDir(), gitwt.Dir(m.store.WorkTree()))
+	// A ref that moved between the first read and these watches has no event.
+	m.refsAt = time.Time{}
+	m.closer = func() { _ = w.Close() }
+
+	go func() {
+		// Coalesce bursts: a git pull touches many files at once, and re-rendering
+		// per event would thrash the screen for one logical change. The names
+		// collect meanwhile, so the burst arrives as one list of files.
+		pending := map[string]struct{}{}
+		debounce := time.NewTimer(time.Hour)
+		defer debounce.Stop()
+		for {
+			select {
+			case ev, ok := <-w.Events:
+				if !ok {
+					return
+				}
+				if !slices.Contains(dirs, filepath.Dir(ev.Name)) && !refs.moved(ev) {
+					continue
+				}
+				if len(pending) == 0 {
+					debounce.Reset(200 * time.Millisecond)
+				}
+				pending[ev.Name] = struct{}{}
+			case <-debounce.C:
+				if len(pending) == 0 {
+					continue
+				}
+				paths := make([]string, 0, len(pending))
+				for p := range pending {
+					paths = append(paths, p)
+				}
+				select {
+				case ch <- paths:
+					pending = map[string]struct{}{}
+				default:
+					// The board has not taken the last list yet. Keep these names
+					// and try again, rather than dropping the change.
+					debounce.Reset(200 * time.Millisecond)
+				}
+			case _, ok := <-w.Errors:
+				if !ok {
+					return
+				}
+				// Events were lost, and nobody knows of which files.
+				if len(pending) == 0 {
+					debounce.Reset(200 * time.Millisecond)
+				}
+				pending[""] = struct{}{}
+			}
+		}
+	}()
 }
 
 // Close releases the watcher.
@@ -966,7 +1057,8 @@ func (m *Model) Close() {
 	}
 }
 
-// changeMsg says which files the watcher saw change.
+// changeMsg says which files the watcher saw change: ticket and session files,
+// and those of git that carry refs.
 type changeMsg struct{ paths []string }
 
 func waitForChange(ch <-chan []string) tea.Cmd {
@@ -1078,6 +1170,9 @@ func (m *Model) Unseen() []string {
 
 type tickMsg time.Time
 
+// tickEvery is how often the board looks at its files again.
+const tickEvery = 2 * time.Second
+
 // fullReparseEvery is how often the tick throws the ticket cache away and
 // decodes everything. The 2-second tick already sees a changed size or
 // modification time and a moved ref, and the watcher names the files it saw
@@ -1092,9 +1187,9 @@ const fullReparseEvery = 15 * time.Minute
 // is the backstop that keeps the board correct on filesystems where change
 // notifications are unreliable — notably Windows drives mounted into WSL2,
 // where a git pull would otherwise stay invisible. Each tick stats every ticket
-// file and decodes only what changed.
+// file and decodes only what changed. It asks git only every refReadEvery.
 func tick() tea.Cmd {
-	return tea.Tick(2*time.Second, func(t time.Time) tea.Msg { return tickMsg(t) })
+	return tea.Tick(tickEvery, func(t time.Time) tea.Msg { return tickMsg(t) })
 }
 
 // Update satisfies tea.Model.
@@ -1141,7 +1236,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.versionAt = time.Now()
 		}
 		// Preserve the cursor and any open pane across a background refresh.
-		_ = m.reload()
+		if time.Since(m.refsAt) >= refReadEvery {
+			_ = m.reload()
+		} else {
+			_ = m.rescan()
+		}
 		return m, tea.Batch(tick(), m.animKick())
 
 	case animFrameMsg:
