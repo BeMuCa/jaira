@@ -52,20 +52,10 @@ func (w *webSource) Summary() (web.Summary, error) {
 	if out.Working, err = w.working(kinds); err != nil {
 		missing("not every ticket could be read", err)
 	}
-	asked, err := w.asked()
-	if err != nil {
+	if out.Questions, err = w.Questions(); err != nil {
 		missing("not every question could be read", err)
 	}
-	for _, q := range asked {
-		if !q.IsAnswered {
-			out.Questions = append(out.Questions, summaryQuestion(q))
-		}
-	}
 	return out, nil
-}
-
-func summaryQuestion(q question.Question) web.SummaryQuestion {
-	return web.SummaryQuestion{Ticket: q.Ticket, Question: journal.OneLine(q.Head()), Asked: q.Asked, ChatQuestion: closableQuestion(q)}
 }
 
 // laneKinds is the kind of each lane by its id, over all boards. A journal line

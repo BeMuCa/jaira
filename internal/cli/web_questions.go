@@ -4,18 +4,20 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/BeMuCa/jaira/core/journal"
 	"github.com/BeMuCa/jaira/core/question"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/web"
 )
 
-func closableQuestion(q question.Question) web.ChatQuestion {
+// running is session.RunningAgents.
+func closableQuestion(q question.Question, running map[string]bool) web.ChatQuestion {
 	out := web.ChatQuestion{SeenQuestion: web.SeenQuestion{File: q.File, Text: q.Text}}
-	switch isRunning, isKnown := session.AgentRunning(q.AskedBy); {
-	case !isKnown:
+	switch {
+	case q.AskedBy == "" || running == nil:
 		out.Asker = web.AskerUnknown
-	case !isRunning:
+	case !running[q.AskedBy]:
 		out.Asker = web.AskerGone
 	}
 	return out
@@ -24,10 +26,11 @@ func closableQuestion(q question.Question) web.ChatQuestion {
 // Questions are the open questions of the chats.
 func (w *webSource) Questions() ([]web.SummaryQuestion, error) {
 	asked, err := w.asked()
+	running := session.RunningAgents()
 	out := []web.SummaryQuestion{}
 	for _, q := range asked {
 		if !q.IsAnswered {
-			out = append(out, summaryQuestion(q))
+			out = append(out, web.SummaryQuestion{Ticket: q.Ticket, Question: journal.OneLine(q.Head()), Asked: q.Asked, ChatQuestion: closableQuestion(q, running)})
 		}
 	}
 	return out, err

@@ -504,7 +504,7 @@
         <MessageCard message={messageOf({ kind: 'questionsUnread' }, `${questions ? 'The questions below may be out of date.' : 'The open questions of the chats are not known.'} ${asks[QUESTIONS].answer}`, { at: new Date(asks[QUESTIONS].at * 1000).toISOString() })} isAlert />
         <Button variant="outline" class="mb-3" onclick={askQuestions}>Read the questions again</Button>
       {:else if listed === undefined}<p class="text-muted-foreground">Asking the cockpit for the open questions of the chats…</p>
-      {:else if listed.length === 0}<p class="text-muted-foreground">No question from the chats is open.</p>{/if}
+      {:else if listed.length === 0}<p class="text-muted-foreground">{records.length === 0 ? 'No question from the chats is open.' : 'The cockpit lists no open question. Those still on record can be closed here:'}</p>{/if}
       {#if closeError}<p class="text-destructive my-2 whitespace-pre-line" role="alert">Not closed: {closeError}</p>{/if}
       {#if recordsError}<p class="text-destructive my-2" role="alert">Not every question can be closed here: {recordsError}</p>{/if}
       {#if records.length > 0}<div class="my-3"><CloseSeveral questions={records} now={now + phone.ahead * 1000} isBusy={isClosing} onclose={close} /></div>{/if}

@@ -15,6 +15,7 @@ import (
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/question"
 	"github.com/BeMuCa/jaira/core/refsync"
+	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
@@ -134,7 +135,7 @@ func (w *webSource) Messages(with string) (web.Messages, error) {
 	} else if c, err = w.circle(box, b); err != nil {
 		out.Problems = append(out.Problems, fmt.Sprintf("the messages could not be read: %v", err))
 	}
-	unread := map[string][]inbox.Entry{}
+	unread, running := map[string][]inbox.Entry{}, session.RunningAgents()
 	for _, e := range b.looked.Entries {
 		_, section := inbox.Section(e.Kind)
 		n := web.Notice{Key: e.Key, Kind: string(e.Kind), Label: inbox.Label(e.Kind), Section: section, YourMove: inbox.YourMove(e.Kind),
@@ -142,7 +143,7 @@ func (w *webSource) Messages(with string) (web.Messages, error) {
 			About: inbox.Clean(e.About), Branch: inbox.Clean(e.Branch), Commit: inbox.Clean(e.Commit), Text: cleanLines(e.Text)}
 		if q := e.Chat; q != nil {
 			// Not its ticket: the page opens that instead of the question.
-			chat := closableQuestion(*q)
+			chat := closableQuestion(*q, running)
 			n.Chat = &chat
 			for _, o := range q.Options {
 				n.Options = append(n.Options, cleanLines(o))

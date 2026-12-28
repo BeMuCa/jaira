@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestAgentRunning(t *testing.T) {
+func TestRunningAgents(t *testing.T) {
 	home, other := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
@@ -24,8 +24,8 @@ func TestAgentRunning(t *testing.T) {
 	}
 	is := func(id string, running, known bool) {
 		t.Helper()
-		if r, k := AgentRunning(id); r != running || k != known {
-			t.Errorf("%q: running %v, known %v; want %v, %v", id, r, k, running, known)
+		if all := RunningAgents(); all[id] != running || (all != nil) != known {
+			t.Errorf("%q: %v; want running %v, known %v", id, all, running, known)
 		}
 	}
 	is("here", false, false) // no Claude Code here at all
@@ -38,7 +38,6 @@ func TestAgentRunning(t *testing.T) {
 	is("here", true, true)
 	is("killed", false, true)
 	is("never seen", false, true)
-	is("", false, false)
 	is("elsewhere", false, true)
 	t.Setenv("CLAUDE_CONFIG_DIR", other)
 	is("elsewhere", true, true)

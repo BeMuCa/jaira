@@ -7,13 +7,11 @@ import (
 	"strings"
 )
 
-// AgentRunning says whether the Claude Code session with this id runs on this
-// machine: Claude Code keeps a file for each that does. isKnown is false where that
-// cannot be told, for an empty id or without such files.
-func AgentRunning(id string) (isRunning, isKnown bool) {
-	if id == "" {
-		return false, false
-	}
+// RunningAgents are the ids of the Claude Code sessions that run on this machine:
+// Claude Code keeps a file for each. nil where there are no such files, and nothing
+// is known.
+func RunningAgents() map[string]bool {
+	var running map[string]bool
 	dirs := []string{os.Getenv("CLAUDE_CONFIG_DIR")}
 	if home, err := os.UserHomeDir(); err == nil {
 		dirs = append(dirs, filepath.Join(home, ".claude"))
@@ -35,12 +33,14 @@ func AgentRunning(id string) (isRunning, isKnown bool) {
 			if err != nil || json.Unmarshal(b, &s) != nil {
 				continue
 			}
-			isKnown = true
+			if running == nil {
+				running = map[string]bool{}
+			}
 			isElsewhere := here != "" && s.Domain != "" && !strings.HasSuffix(s.Domain, here)
-			if s.ID == id && (isElsewhere || s.PID > 0 && processRunning(s.PID)) {
-				return true, true
+			if isElsewhere || s.PID > 0 && processRunning(s.PID) {
+				running[s.ID] = true
 			}
 		}
 	}
-	return false, isKnown
+	return running
 }
