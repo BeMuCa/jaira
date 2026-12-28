@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-27T23:50:06Z
+updated-at: 2026-12-28T00:08:22Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -31,7 +31,8 @@ executed-by: opus-5-6 medium
 
 ## Definition of Done
 
-- [ ] jaira init fragt im Terminal, ob ein Postfach angelegt werden soll, mit einem Satz, wofuer es gut ist (mehrere Personen oder mehrere PCs), und der Antwort 'spaeter'; ohne Terminal, mit --json und bei Agenten wird nie gefragt und nichts angelegt; Test
+- [x] jaira init fragt im Terminal, ob ein Postfach angelegt werden soll, mit einem Satz, wofuer es gut ist (mehrere Personen oder mehrere PCs), und der Antwort 'spaeter'; ohne Terminal, mit --json und bei Agenten wird nie gefragt und nichts angelegt; Test
+  proof: internal/cli/mailbox.go offerMailbox; TestInitOffersAMailbox, TestNobodyElseIsOfferedAMailbox
 - [ ] Ohne Postfach zeigt i > C statt der Personen eine Erklaerung, was ein Postfach ist und was man damit kann, und eine Taste, die es anlegt; Test
 - [ ] Der Chat listet nur Personen mit Postfach und solche, mit denen es schon Nachrichten gibt; jaira msg an jemanden ohne Postfach sagt das und sendet nicht; Test
 - [ ] Notifications (Zuweisungen, Fragen, Abnahmen) funktionieren auch ohne Postfach; Test
