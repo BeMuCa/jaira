@@ -5849,7 +5849,7 @@ test('the assignee of a ticket on its ref is changed without a pull, and from ou
   await page.reload();
   const box = panel().getByLabel('Assignee', { exact: true });
   await box.waitFor();
-  assert.equal(await panel().getByLabel('Goal', { exact: true }).getAttribute('readonly'), '');
+  assert.equal(await panel().getByLabel('Goal', { exact: true }).getAttribute('readonly'), null);
   const names = await box.evaluate((i: HTMLInputElement) => [...(i.list?.options ?? [])].map((o) => o.value));
   assert.ok(names.includes('e2e'), `proposed: ${names}`);
   await box.fill('grace');

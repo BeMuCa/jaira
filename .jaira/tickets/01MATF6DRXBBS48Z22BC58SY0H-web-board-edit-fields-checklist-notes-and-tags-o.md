@@ -19,7 +19,7 @@ related: []
 follows: 01MATF134C8BDF9YPMRZ6WAKAA
 commits: []
 created-at: 2026-12-27T00:42:47Z
-updated-at: 2026-12-27T21:52:58Z
+updated-at: 2026-12-27T23:56:29Z
 updated-by: Kinan
 claimed-by: DZQ75T-144325
 claimed-at: 2026-12-27T21:30:56Z
@@ -29,21 +29,36 @@ claimed-at: 2026-12-27T21:30:56Z
 
 ## Definition of Done
 
-- [ ] Title, goal, context and the other fields, checklist items, notes and tags can be edited on a ref-only ticket
-- [ ] Archive and delete work on a ref-only ticket, with the same confirmation as for one with a file
-- [ ] The same works for a ticket whose file here is older than its ref, and no unsent change in that file is lost
-- [ ] No ticket file is left in the served checkout, and the assignee changes only when the person edits it
-- [ ] Remote not reachable, or changed by somebody else meanwhile: the page says so, writes nothing and keeps the typed text
-- [ ] The panel and the card no longer call such a ticket read only or name 'jaira pull'
-- [ ] Go tests, an e2e test, release note and design spec cover it
-- [ ] File away works on such a ticket too, as the panel offers it for one with a file: only from the last lane and with no open after-done step
-- [ ] After Archive or File away the only new file is the filed copy in .jaira/archive or .jaira/logbook, as for a ticket with a file; .jaira/tickets has none, and Undo leaves none there either
-- [ ] Archive, File away and Delete write only on the version the person was shown: a ticket that changed since, also one not fetched yet, is refused with 409, nothing is filed and the ref still stands
-- [ ] Delete keeps the last text of the ref, and of an old file here, in a copy outside the repository; Archive and File away keep the old file the same way. The release note names the folder
-- [ ] Half failures, one table test: offline, push denied, lost race, ref gone, name taken in the archive, copy not writable; no ref is lost, no text is lost, the page says what happened
-- [ ] Input classes on a ref as on a file, one table test: empty value, CRLF, NUL refused, umlauts and quotes, very long, two items with the same text, a new title (the old file keeps its name)
-- [ ] Permissions: through --allow-host every one of these writes answers 403; a ticket of a colleague can be edited and filed as one with a file can, and stays theirs
-- [ ] acceptance rule: refusing a write the person has to repeat is better than writing, filing or deleting a text they did not see
+- [x] Title, goal, context and the other fields, checklist items, notes and tags can be edited on a ref-only ticket
+  proof: internal/cli/web_ref_edit_test.go TestWebEditsATicketWithoutACurrentFile; e2e 'fields, checklist and tags of a ticket on its ref|behind are edited in the panel'
+- [x] Archive and delete work on a ref-only ticket, with the same confirmation as for one with a file
+  proof: web_ref_file_test.go TestWebFilesATicketWithoutACurrentFile, TestWebDeletesATicketWithoutACurrentFile; e2e 'archive, Undo, file away and delete a ticket on its ref'
+- [x] The same works for a ticket whose file here is older than its ref, and no unsent change in that file is lost
+  proof: same tests, place behind; core/refsync/remove_test.go TestFileCopyKeepsTheOldFileAside and TestRemoveTakesTheRefThatWasRead
+- [x] No ticket file is left in the served checkout, and the assignee changes only when the person edits it
+  proof: TestWebEditsATicketWithoutACurrentFile checks the file here and assignee/assigned_by after every write; e2e held() unchanged
+- [x] Remote not reachable, or changed by somebody else meanwhile: the page says so, writes nothing and keeps the typed text
+  proof: TestWebEditThatCannotBeWrittenWritesNothing, TestWebFilingHalfFailures; e2e 'survives an unreachable remote' and 'a teammate writes a ticket ... while it is edited'
+- [x] The panel and the card no longer call such a ticket read only or name 'jaira pull'
+  proof: core/web/ui/src entities/ticket/model/behind.ts, features/edit-ticket/model/places.ts, wording.test.ts; TestWebNoAnswerNamesJairaPull
+- [x] Go tests, an e2e test, release note and design spec cover it
+  proof: web_ref_edit_test.go, web_ref_file_test.go, move.e2e.ts, core/release/notes/58SY0H.md, docs/superpowers/specs/2026-12-19-web-board-design.md
+- [x] File away works on such a ticket too, as the panel offers it for one with a file: only from the last lane and with no open after-done step
+  proof: TestWebFilesATicketWithoutACurrentFile 'file away/not in the last lane' and 'open after-done step'; core/edit/file.go fileableIn
+- [x] After Archive or File away the only new file is the filed copy in .jaira/archive or .jaira/logbook, as for a ticket with a file; .jaira/tickets has none, and Undo leaves none there either
+  proof: TestWebFilesATicketWithoutACurrentFile, TestWebRestoreAfterArchive; e2e 'archive, Undo, file away and delete'
+- [x] Archive, File away and Delete write only on the version the person was shown: a ticket that changed since, also one not fetched yet, is refused with 409, nothing is filed and the ref still stands
+  proof: TestWebFilingAndDeletingNameTheVersion (none, old, teammate wrote without a fetch, current)
+- [x] Delete keeps the last text of the ref, and of an old file here, in a copy outside the repository; Archive and File away keep the old file the same way. The release note names the folder
+  proof: TestRemoveTakesTheRefThatWasRead, TestFileCopyKeepsTheOldFileAside, TestWebDeletesATicketWithoutACurrentFile; release note names ~/.jaira/state/<tree>/replaced/
+- [x] Half failures, one table test: offline, push denied, lost race, ref gone, name taken in the archive, copy not writable; no ref is lost, no text is lost, the page says what happened
+  proof: TestWebFilingHalfFailures (offline, push denied, lost race, ref gone, name taken, copy not writable)
+- [x] Input classes on a ref as on a file, one table test: empty value, CRLF, NUL refused, umlauts and quotes, very long, two items with the same text, a new title (the old file keeps its name)
+  proof: TestWebInputsOnARefAsOnAFile
+- [x] Permissions: through --allow-host every one of these writes answers 403; a ticket of a colleague can be edited and filed as one with a file can, and stays theirs
+  proof: TestWebFilingAndDeletingNameTheVersion 'through the allowed host' (403 each); colleague grace stays assignee in TestWebFilesATicketWithoutACurrentFile and TestWebEditsATicketWithoutACurrentFile
+- [x] acceptance rule: refusing a write the person has to repeat is better than writing, filing or deleting a text they did not see
+  proof: TestWebFilingAndDeletingNameTheVersion and TestWebEditThatCannotBeWrittenWritesNothing: refused writes leave ref and files
 
 ## Options
 
@@ -66,9 +81,9 @@ claimed-at: 2026-12-27T21:30:56Z
 - [x] web page: places.json rows ref and behind get what board has; whereOf asks for the unknown lane before ref and behind. Test: TestWebPlacesTableMatchesTheAPI with the unknown lane on a ref as one more placement, places.test.ts
 - [x] web page: drafts.ts no longer refuses a behind ticket; api/write.ts loses EDITS and its extra read (new items and tags take noted from the answer); actions.svelte.ts sends archive, logbook and delete through decide() with the version seen at the click or when the dialog opened, a 409 reads the ticket again. Test: drafts.test.ts (a behind ticket saves; refusal, no answer and a teammate write of the same and of another field keep the text), seen.test.ts
 - [x] texts: replace each place of the note "every text that names jaira pull". places.ts says where a change goes instead of "read only"; card.ts and behind.ts follow; web_late.go; pageErr on all ticket writes, claim and the kept list of File away; pageWords loses onRef, the page can tick there now. Test: TestWebNoAnswerNamesJairaPull (every write x stale, on a ref, left behind, queued, rejected, not queued), TestWebNotQueuedAdvice... follows the new words without a pull, card.test.ts, and a test that no string in core/web/ui/src names it
-- [~] e2e in core/web/ui/e2e/move.e2e.ts on decidingBoard, ref and behind: edit goal, context, one item, a proof, a new item and a tag; archive and Undo; file away; delete with the handle typed. A teammate writes meanwhile: other field lands, same field shows both texts, delete is refused, the typed handle stays and the panel shows the new text. Remote moved away: the goal and the new item keep their text and land on the next press. held() is unchanged after every edit
-- [ ] core/release/notes/58SY0H.md: edit, archive, file away, delete without a pull; who still sees an archived card; where the kept copies lie; "- !" for the version that archive, logbook and DELETE need. Design spec: intro line of the writes, rows PATCH, dod, tags, archive, logbook, restore, DELETE, the badges, "What a decision names", Dialogs
-- [ ] npm run build and commit core/web/ui/dist; npm test, the e2e tests touched, Go tests of core/edit, core/refsync, core/web, internal/cli -run TestWeb and the CLI tests of set, dod, tag, archive, logbook, delete, restore, and .jaira/tests-always (Go in docker, first note of 6WAKAA)
+- [x] e2e in core/web/ui/e2e/move.e2e.ts on decidingBoard, ref and behind: edit goal, context, one item, a proof, a new item and a tag; archive and Undo; file away; delete with the handle typed. A teammate writes meanwhile: other field lands, same field shows both texts, delete is refused, the typed handle stays and the panel shows the new text. Remote moved away: the goal and the new item keep their text and land on the next press. held() is unchanged after every edit
+- [x] core/release/notes/58SY0H.md: edit, archive, file away, delete without a pull; who still sees an archived card; where the kept copies lie; "- !" for the version that archive, logbook and DELETE need. Design spec: intro line of the writes, rows PATCH, dod, tags, archive, logbook, restore, DELETE, the badges, "What a decision names", Dialogs
+- [x] npm run build and commit core/web/ui/dist; npm test, the e2e tests touched, Go tests of core/edit, core/refsync, core/web, internal/cli -run TestWeb and the CLI tests of set, dod, tag, archive, logbook, delete, restore, and .jaira/tests-always (Go in docker, first note of 6WAKAA)
 
 ## Progress
 - **2026-12-27 16:38 · Kinan** — Kinan, 2026-12-27: goes into the web board pull request, together with 7BHXAN and 2YEXWV.
@@ -106,3 +121,4 @@ Not on the page: core/link Whereabouts, jaira show, jaira fetch, the agent block
 - Archive, logbook, delete, set, dod and tag in the CLI and the terminal board: unchanged, they still ask for a pull.
 - Restore of a filed copy whose ref is gone puts the file into .jaira/tickets, as today: it is the only copy.
 - **2026-12-27 21:52 · Kinan** — Steps 1-12 done and committed. Left: e2e in move.e2e.ts (step 13), release note + design spec, npm run build + dist, final Go runs. edit.Claim's 'jaira pull' text is unreachable from the page (Write refuses a rejected ticket first), left as it is. web_words keeps pageAt.onRef only to drop the 'jaira set commits=' advice, which refuses on a ref-only ticket.
+- **2026-12-27 23:29 · Kinan** — From coordinator: feat/7bhxan moved past efaf38aca (up to 7a8657d41, feat/2yexwv merged in). Do NOT merge yet, you will be told when final. After that merge: web_words.go refusal texts there still say 'jaira pull <id>' before editing a criterion, adding a checklist, ticking a plan step or choosing a step; this ticket makes checklists editable on such cards, so those texts must name the panel instead (Kinan wants no terminal when the page can do it). af6a03888 folded tests in web_ref_decide_test.go into table halfFailures: expect a conflict there. No shared signature changed. On this branch TestWebNoAnswerNamesJairaPull and core/web/ui wording.test.ts guard the wording; extend the former to those texts after the merge.
