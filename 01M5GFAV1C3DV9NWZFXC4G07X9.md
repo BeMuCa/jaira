@@ -20,14 +20,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T05:38:29Z
+updated-at: 2026-12-28T05:41:49Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
 outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, and B in the lane settings opens a create form. Copies carry a board's new-tickets file, are written beside their place and swapped in whole, run under the store lock, refuse a lane that does not load and refuse symbolic links by path; the form is built from today's board and fits windows from 30x8 up."
 outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. The hunts and the review after the merge found ways to lose a board or half of one."
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
-review-summary: "none"
+review-summary: "Boards now travel like lanes. 'jaira boards create' builds one from a type or from picked lanes (--lanes), the B form in the lane settings does the same, and each new board is also saved to the personal catalogue ~/.jaira/boards, where every repository can use it as a type. 'boards publish', 'boards shared' and 'boards adopt' pass a board between teammates. A board is written beside its place and moved in whole, so a failed write leaves the old one. New since the review at e25234039: a single lane is no longer written through a symbolic link either. lanes add, use, publish, adopt, the refresh from the catalogue and the first set-up of a board refuse a linked target file or directory by path before they write. This was a review of everything since e25234039, with the tests of the touched packages and the lane and board commands run again; the rest was judged in the two reviews before."
 review-gaps: none
 test-verdict: "pass: at 99945d0ba core/release ok; at d3deabfbd, the last code change, gofmt, vet, windows build and all core/lane tests ok, 16 cases of writing a lane through a link red before and green after, tried with a real build; full race suite runs at 99945d0ba"
 review-verdict: "send-back: DoD 10 - copying a single lane still writes through a symbolic link: lanes add and lanes publish follow a linked lane file or directory out of the repository, and publish --force overwrites the file behind it. Items 1 to 9 hold, and so does item 10 for boards and for everything a copy reads"
