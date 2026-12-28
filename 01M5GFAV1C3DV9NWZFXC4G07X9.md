@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T11:19:26Z
+updated-at: 2026-12-28T11:19:31Z
 updated-by: Berk
 claimed-by: H96YNB-3769517
 claimed-at: 2026-12-28T10:55:11Z
@@ -239,3 +239,4 @@ given-back: 0 before round 18
 - **2026-12-28 11:16 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:16 · Berk** — waiting: bug hunt (subagent) and the race suite since 12:16
 - **2026-12-28 11:19 · Berk** — bughunt: change: internal/cli/boards.go:156 - class: 'boards create --catalogue-only --lanes' reads today's lanes with lane.Load, which also writes (setUp, migrateLegacy, applyCorrections, core/lane/lane.go:689-698), and the command drops set.Warnings, so the write is not said; help, docs/COMMANDS.md and the release note promise no file in this repository; example: a repository with .jaira but without .jaira/lanes gets .jaira/lanes/ with 13 entries, exit 0, nothing on stderr (jaira boards on the same repository does the same set-up but warns). --type --catalogue-only writes nothing. Not marked a blocker: any other command that loads the lanes does the same set-up, once, and nothing is overwritten; the new board is in the catalogue only. blame: 88f2328ea; ran: rm -rf .jaira/lanes && jaira boards create f3 --lanes backlog,done --catalogue-only --description x (exit 0, 13 entries in .jaira/lanes)
+- **2026-12-28 11:19 · Berk** — hunt report: 1 finding, 1 change, 0 blockers, noted on 4G07X9 | read as a diff since 99945d0ba: README.md, core/lane/boardshare.go, core/lane/boardtypes.go, core/release/notes/4G07X9.md, docs/COMMANDS.md, internal/cli/boards.go, internal/cli/boards_test.go, internal/tui/newboard.go, internal/tui/newboard_test.go; the other listed files are unchanged since; no module new to the change | not checked: Windows (rename and link behaviour), and the form by hand in a real terminal, only through its tests
