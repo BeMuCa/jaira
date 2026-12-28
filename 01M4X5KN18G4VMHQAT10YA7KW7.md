@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T05:18:26Z
+updated-at: 2026-12-28T05:19:06Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
@@ -187,3 +187,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-12-28 05:10 · Berk** — limit: a clone up to 0.8.2 as git merge driver parks two different handovers-seen lists as a conflict (exit 1), where the old time value merged. 'jaira resolve --take-ours' settles it; --take-theirs refuses a list, in every build.
 - **2026-12-28 05:17 · Berk** — review: done at 2451433ee
 - **2026-12-28 05:17 · Berk** — review: DoD 7 says a receiver only on its ref is refused with the 'jaira pull <id>' line and nothing written; since the merge of master tell writes there and exits 0 (internal/cli/resume.go:314). Reword item 7 and its proof if that is wanted, or bring the refusal back. Left in review as the caller asked, not moved to in-progress.
+- **2026-12-28 05:19 · Berk** — Back from review: DoD 7 still asked for the refusal of a receiver that is only on its ref. Master (J1ZPNG) lets a write reach such a ticket, so 'jaira tell' does too since the merge; the item is reworded to that, and the help of tell says what new means now.
