@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:23:51Z
+updated-at: 2026-12-28T04:23:54Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -44,7 +44,7 @@ back-from: testing
 back-by: lane
 back-count: 1
 executed-by: opus-5-6
-hunt-verdict: "pass: bughunt done at a73905411, 0 blockers, 3 change edges in the B form when lane files change while it is open: 'esc and open the form again' does not reload the lanes (leave the settings screen or untick the lane), a file that stopped loading is called gone, all lane files gone means built-in lanes"
+hunt-verdict: "pass: bughunt done at 673a2fcff, 0 blockers, 1 change edge: a lane file that does not load is missing from the B form without a word (shown unticked as the built-in lane)"
 review-verdict-gaps: |-
   blocker: DoD 7 - a board that is created but not saved to the catalogue is not always told: SaveToCatalogue (core/lane/boardshare.go:89) returns no error when there is no home directory (HOME and JAIRA_HOME unset, as in a cron job or a bare container). Ran: env -u HOME -u JAIRA_HOME jaira boards create nohome --lanes backlog,done --description d --json exits 0 with catalogue_saved false, catalogue_error empty and nothing on stderr. The board itself is right and nothing is lost. Fix: return the error AdoptBoard already gives for this ("no home directory for the board catalogue"), with a test
   note: edge: at 80x24 with the ten default lanes the line "board quick created ..." is below the window after enter, so the form just closes; a failed catalogue save is shown on the same line (internal/tui/lanes.go:963). It is visible from about 27 rows. Fix: show the outcome where it fits, for example with m.notify
