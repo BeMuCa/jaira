@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KN18G4VMHQAT10YA7KW7
 title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
-status: review
+status: signoff
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T05:23:48Z
+updated-at: 2026-12-28T05:23:49Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
@@ -68,7 +68,7 @@ review-check: |-
   Late arrival from a second clone: go test ./internal/cli -run TestHandoverThatArrivesAfterAMoveIsNew covers it.
   Known older defect on master, not caused by this branch: AEZAPJ - after a git merge where both sides changed a ticket's text, "jaira resolve --take-theirs" reports success while the file keeps ours.
 executed-by: opus-5-6
-given-back: 0 before round 8
+given-back: 0 before round 11
 ---
 
 # Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus
