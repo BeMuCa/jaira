@@ -132,7 +132,7 @@ func TestComposeNotesWithoutNotesShowsOnlyHistory(t *testing.T) {
 // notes/ into notes/<version>/, and afterwards those changes read as that
 // release while a note added later is Unreleased again.
 func TestCutMovesEveryNoteIntoTheVersionFolder(t *testing.T) {
-	pkg := t.TempDir()
+	pkg := filepath.Join(t.TempDir(), "app [new]") // a name, not a pattern
 	if err := os.MkdirAll(filepath.Join(pkg, notesDir, "0.1.0"), 0o755); err != nil {
 		t.Fatal(err)
 	}
