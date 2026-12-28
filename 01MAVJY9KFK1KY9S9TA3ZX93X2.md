@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-28T00:08:29Z
+updated-at: 2026-12-28T00:08:32Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -39,7 +39,8 @@ executed-by: opus-5-6 medium
   proof: internal/tui/inbox.go loadChatPeople, core/inbox/box.go Send; TestTheChatListsWhoHasAMailboxOnce, TestMsgToAPersonWithoutAKeyIsRefused, TestMailboxOnAndOff
 - [x] Notifications (Zuweisungen, Fragen, Abnahmen) funktionieren auch ohne Postfach; Test
   proof: TestNotificationsNeedNoMailbox, TestAnAssignmentArrivesWithoutAMailbox
-- [ ] Ein Befehl legt das Postfach an und schaltet es wieder ab, auch fuer Agenten auf Anweisung der Person; Test
+- [x] Ein Befehl legt das Postfach an und schaltet es wieder ab, auch fuer Agenten auf Anweisung der Person; Test
+  proof: internal/cli/mailbox.go newMailboxCmd; TestMailboxOnAndOff, TestAMailboxSwitchedOffLosesNoMessage
 - [ ] Wer den Chat schon benutzt, verliert beim Aktualisieren keine Nachricht; Test
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 - [ ] seen by a person: i, then C on a board without a mailbox (the explanation, the key o), and the question of jaira init in a terminal
