@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T05:37:23Z
+updated-at: 2026-12-28T05:38:00Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -224,3 +224,4 @@ given-back: 0 before round 14
 - **2026-12-28 05:36 · Berk** — bughunt: done at d3deabfbd - 3 findings (2 change, 1 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/lane/defaultboard.go core/lane/links.go core/lane/links_test.go core/lane/share.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 05:37 · Berk** — elsewhere: a board's own order, description and corrections are written through a link, which can overwrite a file outside the repository. Older than this ticket and on master; filed on DD66WZ with the steps. The release note is corrected: the command is 'lanes use', and the first set-up refuses linked lane files, not a linked order.
 - **2026-12-28 05:37 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 05:38 · Berk** — hunt report: 0 findings; the release note line about links is true, each command it names was run against a linked source | read as a diff since d3deabfbd: core/release/notes/4G07X9.md, the only file changed besides the ticket | nuance, not a finding: 'boards publish --force' onto a board directory that is itself a link replaces the link and leaves what is behind it alone, instead of refusing; not checked: real macOS and Windows
