@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -514,5 +515,35 @@ func TestCreateReadsTheFollowedTicketsBoardFromItsRef(t *testing.T) {
 	out, err := runAndSend(t, dir, "create", "found", "--follows", parent)
 	if err != nil || !strings.Contains(out, "which it follows, is on video") {
 		t.Errorf("err %v; create read the board off the stale file:\n%s", err, out)
+	}
+}
+
+// The board is written before it is saved to the catalogue, so a catalogue
+// that cannot be written is a warning beside a board that is there.
+func TestBoardsCreateSurvivesACatalogueItCannotWrite(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("JAIRA_HOME", home)
+	if err := os.WriteFile(filepath.Join(home, "boards"), []byte("not a directory"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := newBoardRepo(t)
+	out, err := runCLI(t, dir, "boards", "create", "video", "--description", "Video work")
+	if err != nil || !strings.Contains(out, "not saved to your catalogue") {
+		t.Errorf("err %v, output:\n%s", err, out)
+	}
+	var stdout, stderr strings.Builder
+	root := newRoot("test")
+	root.SetOut(&stdout)
+	root.SetErr(&stderr)
+	root.SetArgs([]string{"-C", dir, "--json", "boards", "create", "clips", "--description", "Clips"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	var v map[string]any
+	if err := json.Unmarshal([]byte(stdout.String()), &v); err != nil {
+		t.Fatalf("%v in %s", err, stdout.String())
+	}
+	if v["catalogue_saved"] != false || v["catalogue_error"] == "" || !strings.Contains(stderr.String(), "warning") {
+		t.Errorf("--json: %v, stderr %q", v, stderr.String())
 	}
 }

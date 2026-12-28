@@ -59,6 +59,9 @@ type BoardType struct {
 	Description string
 	Lanes       []string
 	Catalogue   bool
+
+	// newTickets is the content of its new-tickets file, nil without one.
+	newTickets []byte
 }
 
 // BoardTypes lists the shipped types and the catalogue's boards, sorted by
@@ -102,8 +105,8 @@ func BoardTypes() ([]BoardType, error) {
 	return out, nil
 }
 
-// boardType reads the type in directory dir of fsys: its description and
-// its order.
+// boardType reads the type in directory dir of fsys: its description, its
+// order and, where it has one, its rule for new tickets.
 func boardType(fsys fs.FS, dir, name string) (BoardType, error) {
 	desc, err := fs.ReadFile(fsys, path.Join(dir, descriptionFileName))
 	if err != nil {
@@ -113,10 +116,15 @@ func boardType(fsys fs.FS, dir, name string) (BoardType, error) {
 	if err != nil {
 		return BoardType{}, fmt.Errorf("board type %s: %w", name, err)
 	}
+	newTickets, err := fs.ReadFile(fsys, path.Join(dir, newTicketsFileName))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return BoardType{}, fmt.Errorf("board type %s: %w", name, err)
+	}
 	return BoardType{
 		Name:        name,
 		Description: strings.Join(strings.Fields(string(desc)), " "),
 		Lanes:       strings.Fields(string(order)),
+		newTickets:  newTickets,
 	}, nil
 }
 
@@ -126,11 +134,11 @@ func isShippedType(name string) bool {
 	return err == nil
 }
 
-// typeLanes resolves the lane ids of type typ, in its order, with each
+// typeLanes resolves type typ and, for each of its lanes in order, the
 // lane's file content: the type's own file for an id it has one for, the
 // built-in lane's otherwise. A shipped type is looked up first, then the
 // catalogue.
-func typeLanes(typ string) ([]string, [][]byte, error) {
+func typeLanes(typ string) (BoardType, [][]byte, error) {
 	fsys, dir := fs.FS(boardTypesFS), path.Join(boardTypesDir, typ)
 	if !isShippedType(typ) && boardNameRe.MatchString(typ) && UserBoardsDir() != "" {
 		fsys, dir = os.DirFS(UserBoardsDir()), typ
@@ -138,12 +146,12 @@ func typeLanes(typ string) ([]string, [][]byte, error) {
 	bt, err := boardType(fsys, dir, typ)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return nil, nil, fmt.Errorf("%w %q; 'jaira boards types' lists them", ErrNoSuchBoardType, typ)
+			return BoardType{}, nil, fmt.Errorf("%w %q; 'jaira boards types' lists them", ErrNoSuchBoardType, typ)
 		}
-		return nil, nil, err
+		return BoardType{}, nil, err
 	}
 	raws, err := dirLanes(fsys, dir, bt)
-	return bt.Lanes, raws, err
+	return bt, raws, err
 }
 
 // dirLanes is the file content of each lane of bt, whose files are in dir
@@ -196,11 +204,11 @@ func CreateBoard(root, name, typ, description string) (string, []string, error) 
 	if err != nil {
 		return "", nil, err
 	}
-	ids, raws, err := typeLanes(typ)
+	bt, raws, err := typeLanes(typ)
 	if err != nil {
 		return "", nil, err
 	}
-	return dir, ids, writeBoardDir(dir, ids, raws, description)
+	return dir, bt.Lanes, writeBoardDir(dir, bt.Lanes, raws, description, bt.newTickets)
 }
 
 // CreateBoardWithLanes is CreateBoard with the lanes picked one by one
@@ -241,7 +249,7 @@ func CreateBoardWithLanes(root, name string, set *Set, ids []string, description
 		}
 		raws = append(raws, raw)
 	}
-	return dir, writeBoardDir(dir, ids, raws, description)
+	return dir, writeBoardDir(dir, ids, raws, description, nil)
 }
 
 // PickableLanes is every lane a new board can be built from: set's own,
@@ -272,13 +280,18 @@ func newBoardDir(root, name string) (string, error) {
 }
 
 // writeBoardDir writes a board-type-shaped directory: one file per lane,
-// the order file and the description.
-func writeBoardDir(dir string, ids []string, raws [][]byte, description string) error {
+// the order file, the description and, unless nil, the new-tickets file.
+func writeBoardDir(dir string, ids []string, raws [][]byte, description string, newTickets []byte) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	for i, id := range ids {
 		if err := os.WriteFile(filepath.Join(dir, id+".md"), raws[i], 0o644); err != nil {
+			return err
+		}
+	}
+	if newTickets != nil {
+		if err := os.WriteFile(filepath.Join(dir, newTicketsFileName), newTickets, 0o644); err != nil {
 			return err
 		}
 	}

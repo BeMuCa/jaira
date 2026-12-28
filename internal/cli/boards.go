@@ -160,16 +160,20 @@ File tickets on it with 'jaira create --board <name>'.`,
 			case err != nil:
 				return err
 			}
-			catalogue, saved, err := lane.SaveToCatalogue(s.Root, name)
-			if err != nil {
-				return err
+			// The board is there by now, so a save that fails is said, not
+			// reported as a create that failed.
+			catalogue, saved, saveErr := lane.SaveToCatalogue(s.Root, name)
+			catalogueError := ""
+			if saveErr != nil {
+				catalogueError = saveErr.Error()
+				fmt.Fprintf(cmd.ErrOrStderr(), "warning: board %s was created, but not saved to your catalogue: %v\n", name, saveErr)
 			}
 			w := cmd.OutOrStdout()
 			if g.jsonOut {
 				return emit(w, map[string]any{
 					"name": name, "type": typ, "lanes": ids,
 					"description": strings.TrimSpace(description), "lanes_dir": dir,
-					"catalogue": catalogue, "catalogue_saved": saved,
+					"catalogue": catalogue, "catalogue_saved": saved, "catalogue_error": catalogueError,
 				})
 			}
 			rel, _ := filepath.Rel(s.Root, dir)

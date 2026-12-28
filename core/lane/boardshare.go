@@ -22,8 +22,8 @@ import (
 const sharedBoardsSubdir = "boards"
 
 // SaveBoard copies board name of root, as it loads, into dst as a
-// board-type directory: every lane's file, the order file and the
-// description. An existing dst is refused with ErrBoardExists unless
+// board-type directory: every lane's file, the order file, the description
+// and its rule for new tickets, if it has one. An existing dst is refused with ErrBoardExists unless
 // overwrite, which replaces it whole.
 func SaveBoard(root, name, dst string, overwrite bool) ([]string, error) {
 	set, err := LoadBoard(root, name)
@@ -40,10 +40,14 @@ func SaveBoard(root, name, dst string, overwrite bool) ([]string, error) {
 		ids = append(ids, l.ID)
 		raws = append(raws, raw)
 	}
+	newTickets, err := os.ReadFile(NewTicketsPath(root, name))
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
 	if err := clearDst(dst, overwrite); err != nil {
 		return nil, err
 	}
-	return ids, writeBoardDir(dst, ids, raws, Description(root, name))
+	return ids, writeBoardDir(dst, ids, raws, Description(root, name), newTickets)
 }
 
 // clearDst refuses an existing dst unless overwrite, and removes it then.
@@ -73,6 +77,8 @@ func SaveToCatalogue(root, name string) (string, bool, error) {
 		return dst, false, nil
 	}
 	if _, err := SaveBoard(root, norm, dst, false); err != nil {
+		// A half-written copy would keep the next save out for good.
+		os.RemoveAll(dst)
 		return "", false, err
 	}
 	return dst, true, nil
@@ -167,5 +173,5 @@ func AdoptBoard(srcDir string, overwrite bool) (BoardType, string, error) {
 		return BoardType{}, "", err
 	}
 	bt.Catalogue = true
-	return bt, dst, writeBoardDir(dst, bt.Lanes, raws, bt.Description)
+	return bt, dst, writeBoardDir(dst, bt.Lanes, raws, bt.Description, bt.newTickets)
 }

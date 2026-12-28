@@ -173,3 +173,54 @@ func TestPublishAndAdoptBoard(t *testing.T) {
 		t.Errorf("adopt with overwrite: %v", err)
 	}
 }
+
+// Which lanes take new tickets is part of a board: every way of copying one
+// carries the rule, and a board that has none does not get one.
+func TestABoardKeepsItsRuleForNewTicketsOnEveryCopy(t *testing.T) {
+	const rule = "# ours\nscript: goal, context\n"
+	for _, tc := range []struct{ name, rule string }{{"with a rule", rule}, {"without one", ""}} {
+		t.Run(tc.name, func(t *testing.T) {
+			newCatalogueHome(t)
+			root := newBoardRoot(t)
+			set, err := Load(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := CreateBoardWithLanes(root, "video", set, []string{"script", "backlog", "done"}, "Video work"); err != nil {
+				t.Fatal(err)
+			}
+			if tc.rule != "" {
+				if err := os.WriteFile(NewTicketsPath(root, "video"), []byte(tc.rule), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			check := func(how, path string) {
+				t.Helper()
+				b, err := os.ReadFile(path)
+				if tc.rule == "" && !os.IsNotExist(err) || tc.rule != "" && string(b) != tc.rule {
+					t.Errorf("%s: new-tickets = %q, %v; want %q", how, b, err, tc.rule)
+				}
+			}
+			saved, _, err := SaveToCatalogue(root, "video")
+			if err != nil {
+				t.Fatal(err)
+			}
+			check("save", filepath.Join(saved, newTicketsFileName))
+			if _, _, err := CreateBoard(root, "clips", "video", "Clips"); err != nil {
+				t.Fatal(err)
+			}
+			check("create --type", NewTicketsPath(root, "clips"))
+			published, err := PublishBoard(root, "video", filepath.Join(root, ".jaira", "shared"), "berk", false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			check("publish", filepath.Join(published, newTicketsFileName))
+			newCatalogueHome(t)
+			_, adopted, err := AdoptBoard(published, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			check("adopt", filepath.Join(adopted, newTicketsFileName))
+		})
+	}
+}

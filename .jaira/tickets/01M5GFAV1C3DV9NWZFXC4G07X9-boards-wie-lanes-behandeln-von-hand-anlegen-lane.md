@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: testing
+status: critique
 ready: true
 creator: berkc
 assignee: berkc
@@ -20,15 +20,29 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-10-30T02:17:46Z
-updated-by: berkc
-claimed-by: berk-ca-1397571
-claimed-at: 2026-10-30T01:57:35Z
-outcome-what: "Boards get a personal catalogue ~/.jaira/boards (core/lane/boardtypes.go UserBoardsDir; boards types/create --type read it), boards create --lanes picks lanes, a created board is saved to the catalogue, boards publish/shared/adopt share boards via .jaira/shared/<you>/boards/ (core/lane/boardshare.go), and B in the TUI lane settings screen opens a create-board form (internal/tui/newboard.go)."
-outcome-why: "Boards could only be made by hand in one repo; berkc wants them handled like lanes: created with picked lanes and a description, kept globally in the personal catalogue so every repo can use them, and shared/adopted with the team."
-outcome-resolves: "DoD 1 TUI form (TestLaneScreenCreatesABoardFromTheForm); 2 catalogue + every repo (TestBoardInTheCatalogueIsATypeInEveryRepository, JAIRA_HOME); 3 publish/adopt (TestPublishAndAdoptBoard); 4 core/release/notes/4G07X9.md; 5 CLI --json (TestBoardsPickSaveShareAndAdoptFromTheCLI). go vet and go test ./... green."
-review-summary: none
-review-gaps: "inlined the one-use typ alias in core/lane/boardtypes.go dirLanes; dropped an impossible bounds guard in internal/tui/newboard.go formKey (PickableLanes always holds the built-ins). Checked for duplication: clearDst vs share.go copyLane (file vs directory, kept), PickableLanes vs Installable (adds today's lanes, kept). No dead code found."
+updated-at: 2026-12-28T02:25:20Z
+updated-by: Berk
+claimed-by: merge-4g07x9
+claimed-at: 2026-12-28T02:23:15Z
+outcome-what: "Merged origin/master and dropped the Y2C9QN copies master already has. New: publish, adopt, catalogue save and create --type carry a board's new-tickets file; a failed catalogue save after a created board is a warning (stderr, --json catalogue_error), and a half-written catalogue copy is removed. The rest is unchanged: personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, B in the lane settings opens the create form."
+outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. The new-tickets file came to master after this branch was written, so copying a board lost that rule silently."
+outcome-resolves: "DoD 1-7, proofs on the items. Checked: concurrency (no lock on the catalogue, as for lanes), error paths (half-written save removed, failed save reported), unusual input (missing new-tickets file), permissions (a lane id with ../ in a shared board is refused by Parse)."
+review-summary: "Boards now work like lanes. (1) Personal catalogue ~/.jaira/boards/<name>/ (honours JAIRA_HOME): each entry is a full board-type-shaped dir (order, description, every lane file); 'jaira boards types' lists it beside the shipped types (source column, shipped wins on a name clash) and 'boards create --type <name>' builds from it in any repo (core/lane/boardtypes.go UserBoardsDir, typeLanes/dirLanes generalised over an fs.FS). (2) 'boards create --lanes a,b,c' picks lanes from today's board, catalogue lanes and built-ins (CreateBoardWithLanes/PickableLanes; unknown/duplicate lane or --lanes with --type exit 2). (3) Every create (CLI and TUI) also saves the board into the catalogue unless a catalogue board or shipped type of that name exists (SaveToCatalogue; JSON gains catalogue, catalogue_saved). (4) 'boards publish|shared|adopt' copy a board to .jaira/shared/<you>/boards/<name>/, list those, and copy one into the catalogue, refusing overwrite without --force (exit 3) and refusing shipped type names (core/lane/boardshare.go). (5) TUI: B on the lane settings screen opens a form (name, required description, lane checklist with today's lanes ticked) that calls the same core functions (internal/tui/newboard.go, key routing in model.go). Release note core/release/notes/4G07X9.md and docs/COMMANDS.md updated."
+review-gaps: |-
+  note: if the board is created but SaveToCatalogue then fails (e.g. unwritable ~/.jaira), boards create returns a plain error (exit 1) although the board was written - the TUI reports the same case as a partial success; the CLI could warn instead of failing
+  note: with --lanes every CreateBoardWithLanes error except ErrBoardExists is reported as code unknown_lane, including an invalid board name and I/O errors
+  note: publishing today's board as "default" and adopting it puts a catalogue type literally called default (boards types lists it, --type default builds it) - works, but the name says nothing
+  note: the TUI form keeps lane order as listed (today's, then catalogue/built-ins); there is no way to reorder picked lanes in the form - not asked by the DoD
+  note: branch is based on feat/Y2C9QN-boards-create (not merged); origin/HEAD..HEAD shows the 2 Y2C9QN commits too - the PR must land after Y2C9QN's
+test-verdict: "pass: go vet + go test -count=1 ./... green (RC=0); DoD 1-5 tests run; built binary exercised on two scratch repos with scratch JAIRA_HOME: create --lanes saved to catalogue, unknown lane exit 2, other repo lists catalogue type and builds clips from it, ticket filed on it, publish/shared/adopt onto a second home all with --json. TUI form verified only through TestLaneScreenCreatesABoardFromTheForm (real key dispatch), not by eye."
+review-verdict: "Approve: all five DoD items are met by the diff, each with a test; go build, go vet and go test ./... pass; manual CLI run of create --lanes/types/publish/shared/adopt behaves as documented. No defects found; only minor notes."
+review-round: 1
+review-check: "1. cd into a scratch git repo, run 'git init' and 'jaira init', and 'export JAIRA_HOME=/tmp/jh' so your real ~/.jaira is untouched  2. jaira boards create video --lanes backlog,review,done --description \"Video work\"  -> says board created in .jaira/boards/video/lanes and 'Saved to your catalogue in /tmp/jh/boards/video'  3. jaira boards types -> a row 'video  catalogue  Video work' under 'code  shipped'  4. in a second scratch repo (same JAIRA_HOME): jaira boards create clips --type video --description Clips -> board with backlog → review → done  5. back in the first repo: jaira boards publish video -> path .jaira/shared/<you>/boards/video; run it again -> refused, exit 3  6. jaira boards shared -> lists video with its lanes and path  7. export JAIRA_HOME=/tmp/jh2; jaira boards adopt <that path> -> 'adopted /tmp/jh2/boards/video'  8. jaira (TUI) -> open the lane settings screen, press B -> 'New board' form; type a name, tab, a description, tab, space to untick a lane, enter -> message 'board <name> created with N lanes; saved to your catalogue, ...'  9. jaira boards -> the new board is listed with its description"
+round: 2
+back-from: signoff
+back-by: person
+back-count: 1
+executed-by: opus-5-6
 ---
 
 # Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern
@@ -45,6 +59,10 @@ review-gaps: "inlined the one-use typ alias in core/lane/boardtypes.go dirLanes;
   proof: core/release/notes/4G07X9.md
 - [x] Per CLI ohne TUI: 'jaira boards create --lanes a,b' waehlt Lanes, 'boards publish|shared|adopt' teilen und uebernehmen, alles mit --json; Test
   proof: internal/cli/boards.go create --lanes, publish/shared/adopt; TestBoardsPickSaveShareAndAdoptFromTheCLI
+- [x] A board keeps its rule for new tickets (the file new-tickets) on every way it is copied: publish, adopt, saving to the catalogue, create --type; a board without the file gets none; Test
+  proof: core/lane/boardtypes.go writeBoardDir/boardType, core/lane/boardshare.go SaveBoard; TestABoardKeepsItsRuleForNewTicketsOnEveryCopy
+- [x] When the board was created but could not be saved to the catalogue, 'jaira boards create' succeeds (exit 0) and names the failed save on stderr and in --json; Test
+  proof: internal/cli/boards.go newBoardsCreateCmd; TestBoardsCreateSurvivesACatalogueItCannotWrite
 
 ## Options
 
@@ -69,3 +87,7 @@ review-gaps: "inlined the one-use typ alias in core/lane/boardtypes.go dirLanes;
 - **2026-10-30 02:00 · berkc** — Moved ideas -> brainstorm with --force: the ideas lane exists on master (.jaira/lanes/ideas.md) but not on the Y2C9QN base this worktree is on, so jaira here reads the ticket as in an unknown lane. No gate other than that was overridden.
 - **2026-10-30 02:04 · berkc** — Found out: lane.Shared globs .jaira/shared/*/*.md, so published boards go one level deeper (shared/<who>/boards/<name>/) and are never read as shared lanes (asserted in TestPublishAndAdoptBoard). Catalogue boards hold every lane file (built-ins materialised), so a published/adopted board needs nothing else. Installable lists built-ins before catalogue lanes, so for a picked id the built-in wins over a catalogue lane of the same id - same as 'jaira lanes add'.
 - **2026-10-30 02:13 · berkc** — critique pass 1: read whole diff. Let stand: catalogue save on every create (DoD 2 asks for it; a board built from catalogue type X under name Y adds Y - accepted, it is a copy the person named); clearDst in boardshare.go is the directory counterpart of copyLane's file-level overwrite refusal in share.go, not a duplicate; I/O errors from CreateBoardWithLanes reported as exit 2 - accepted, minor.
+- **2026-10-30 02:29 · berkc** — review (fresh context): approve, no blockers. go build/vet/test ./... green; manual CLI run of boards create --lanes, types, publish/shared/adopt in a scratch repo with JAIRA_HOME matched the docs. Notes in review-gaps (CLI exit 1 when catalogue save fails after the board was written; unknown_lane code covers non-lane errors; adoptable catalogue type named default; no reorder in TUI form; PR must land after Y2C9QN).
+- **2026-10-30 21:39 · berkc** — berkc 30.10.2026: Die Taste B auf der Lane-Seite ist nicht gewuenscht - Boards bekommen eine eigene Settings-Seite unter 'Lanes' (Ticket 1Z6MRY). CLI-Teil (boards create mit Katalog, publish/shared/adopt) bleibt wie gebaut; der B-Form-Teil wird von 1Z6MRY ersetzt.
+- **2026-12-28 02:23 · Berk** — Merged origin/master (745dbba29), sent back to in-progress. Y2C9QN is on master with identical code; its ticket file and release note were dropped from this branch. Everything else of this ticket is still missing on master and stays. New on master since the old review: a board has a file new-tickets (ZTP6AP: which lanes take new tickets). SaveBoard, publish, adopt and create --type write only lanes, order and description, so a shared board silently loses that rule. Fixing that here.
+- **2026-12-28 02:25 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
