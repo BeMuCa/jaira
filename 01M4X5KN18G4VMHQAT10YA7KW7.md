@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T05:17:48Z
+updated-at: 2026-12-28T05:17:52Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
@@ -185,3 +185,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-12-28 05:09 · Berk** — hunt report: 2 findings, 1 change (edge), 1 pre-existing (data loss), both as notes here | read whole: core/merge/merge.go, core/merge/handovers_test.go; read as a diff since f06e538a9: the other files, and the merge 2451433ee for where master meets the branch (no conflict resolution in it, no shared code with handovers) | not checked: Windows, the full suite with -race (runs elsewhere), the web and TUI code master brought in, refsync of a ticket between 0.8.1 and this build
 - **2026-12-28 05:09 · Berk** — bughunt: done at 2451433ee - 2 findings (1 change, 1 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/merge/handovers_test.go core/merge/merge.go core/move/handover_test.go core/move/move.go core/release/notes/YA7KW7.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 core/ticket/handover.go core/ticket/handover_test.go docs/COMMANDS.md internal/cli/flow.go internal/cli/handover_test.go internal/cli/resume.go internal/cli/root.go internal/cli/tell_test.go
 - **2026-12-28 05:10 · Berk** — limit: a clone up to 0.8.2 as git merge driver parks two different handovers-seen lists as a conflict (exit 1), where the old time value merged. 'jaira resolve --take-ours' settles it; --take-theirs refuses a list, in every build.
+- **2026-12-28 05:17 · Berk** — review: done at 2451433ee
