@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-28T00:08:32Z
+updated-at: 2026-12-28T00:08:34Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -41,7 +41,8 @@ executed-by: opus-5-6 medium
   proof: TestNotificationsNeedNoMailbox, TestAnAssignmentArrivesWithoutAMailbox
 - [x] Ein Befehl legt das Postfach an und schaltet es wieder ab, auch fuer Agenten auf Anweisung der Person; Test
   proof: internal/cli/mailbox.go newMailboxCmd; TestMailboxOnAndOff, TestAMailboxSwitchedOffLosesNoMessage
-- [ ] Wer den Chat schon benutzt, verliert beim Aktualisieren keine Nachricht; Test
+- [x] Wer den Chat schon benutzt, verliert beim Aktualisieren keine Nachricht; Test
+  proof: TestAnOldKeyIsAMailbox, TestAMailboxSwitchedOffLosesNoMessage; by hand from a built v0.8.1: the unread message was there after the update
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 - [ ] seen by a person: i, then C on a board without a mailbox (the explanation, the key o), and the question of jaira init in a terminal
 - [ ] Ein zweiter Rechner derselben Person wird nicht gefragt und bekommt seinen Schluessel wie bisher; abgeschaltet bleibt abgeschaltet, auf jedem Rechner; Test
