@@ -178,11 +178,12 @@ if [ -z "$dry" ]; then
     [ "$rc" != 1 ] || { echo "skipped: reap.sh runs already"; exit 0; }
   fi
 fi
-# Everything below runs with fd 9 closed: bash keeps the lock in a copy no
-# child inherits. An inherited fd 9 would keep the lock held by whatever
-# outlives this run — 'jaira' starts a detached fetch and snapshot when they
-# are due — and the next run would skip with nobody reaping.
-{
+# Everything below runs in a subshell without fd 9. An inherited one would keep
+# the lock held by whatever outlives this run — 'jaira' starts a detached fetch
+# and snapshot when they are due — and the next run would skip with nobody
+# reaping. A subshell and not '{ ...; } 9>&-': there bash saves fd 9 in a copy,
+# which bash 3.2, the one macOS ships, hands to every program it starts.
+(
 # A herdr that does not answer cannot tell a closed tab from an open one; read
 # as closed, it would cost the worktree and the record of a tab still open.
 herdr_up=""; "$herdr" tab list >/dev/null 2>&1 && herdr_up=1
@@ -732,6 +733,9 @@ scratch_used() {
 }
 
 for t in $tickets; do
+  # $$ is the shell with the lock: killed, it has let go of it, and the next
+  # run may be at work already.
+  kill -0 $$ 2>/dev/null || exit 1
   scan_ticket "$t"
 
   if [ -n "$prwhy" ]; then
@@ -991,7 +995,10 @@ for t in $tickets; do
   # failed, where a record gone first left the worktree standing for good.
   [ -n "$dry$failed" ] || rm -f "${gone[@]+"${gone[@]}"}"
 done
-} 9>&-
+) 9>&-
+# set -e does not see a failed subshell in bash 3.2; '||' on it would switch
+# set -e off inside.
+rc=$?; [ "$rc" = 0 ] || exit "$rc"
 [ -n "$dry" ] || exec 9>&-
 elsewhere
 exit 0
