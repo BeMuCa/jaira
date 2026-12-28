@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: testing
+status: in-progress
 ready: true
 creator: berkc
 assignee: berkc
@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T03:03:15Z
+updated-at: 2026-12-28T03:03:17Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -33,8 +33,8 @@ test-verdict: "pass at 07b2fa410: affected tests green; built binary on scratch 
 review-verdict: "send-back: DoD 9 - at 40x10 and smaller the create form loses its key hints, at 30x8 the refusal too, though the item says any window size; the other eight items hold in code, tests and by hand"
 review-round: 5
 review-check: "1. mkdir -p /tmp/rv4g/home && cd ~/git/.worktrees/jAIra-4g07x9 && go build -o /tmp/rv4g/jaira ./cmd/jaira && export JAIRA_HOME=/tmp/rv4g/home J=/tmp/rv4g/jaira && git init -q /tmp/rv4g/a && git init -q /tmp/rv4g/b && cd /tmp/rv4g/b && $J init && cd /tmp/rv4g/a && $J init  -> two boards are set up; your own ~/.jaira is not touched  2. $J boards create video --lanes backlog,todo,in-progress,review,done --description \"Video work\" && $J boards types  -> \"Saved to your catalogue in /tmp/rv4g/home/boards/video\", and the list has a row \"video  catalogue  Video work\"  3. cd /tmp/rv4g/b && $J boards create clips --type video --description \"Clips\" && $J boards  -> clips is built in the other repository with the five lanes and is listed  4. cd /tmp/rv4g/a && $J boards publish video; $J boards publish video; $J boards shared  -> the first publish prints a path, the second is refused with \"use --force\", shared lists video with its lanes  5. JAIRA_HOME=/tmp/rv4g/home2 $J boards adopt .jaira/shared/*/boards/video  -> \"adopted /tmp/rv4g/home2/boards/video\"  6. $J, then enter on a project, S, enter on Lanes, B; type quick, tab, a description, tab, space on Critique, enter in a 40x10 window as well as a large one  -> Critique stands right after Implementing in the list; enter creates the board (q out, $J boards in that project lists quick); doing it again with the same name shows \"board already exists\" and the key hints stay visible"
-round: 6
-back-from: review
+round: 7
+back-from: testing
 back-by: lane
 back-count: 1
 executed-by: opus-5-6
