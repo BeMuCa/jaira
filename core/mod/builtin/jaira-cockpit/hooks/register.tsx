@@ -4159,14 +4159,20 @@ async function readPresence($: EngineInterface): Promise<Presence> {
 const untilOf = (p: Presence, now: number) => (p.until === undefined ? '' : t.until(whenOf(p.until, now)))
 
 // The line a message takes along: with each one while the person is not at the
-// computer, for a compaction forgets it, and once when they are again.
-async function presenceLine($: EngineInterface): Promise<{ line?: string; told: string }> {
-  const session = await sessionId($)
-  const now = await readPresence($)
-  const until = untilOf(now, await $.clock.now())
-  if (now.state === 'away') return { line: t.isAway(until), told: session }
-  if (now.state === 'phone') return { line: t.isOnPhone(until), told: session }
-  return { ...(toldAway === session && session !== '' ? { line: t.isAtComputer } : {}), told: '' }
+// computer, for a compaction forgets it, and once when they are again. A read that
+// fails costs the line alone, never the message.
+async function presenceLine($: EngineInterface, isWorker = false): Promise<{ line?: string; told: string }> {
+  try {
+    const session = await sessionId($)
+    const now = await readPresence($)
+    if (now.state === 'here') return { ...(toldAway === session && session !== '' ? { line: t.isAtComputer } : {}), told: '' }
+    const until = untilOf(now, await $.clock.now())
+    // The report of one that carries a ticket is the teamlead's to read.
+    if (isWorker) return { line: t.isNotHere(until), told: session }
+    return { line: now.state === 'away' ? t.isAway(until) : t.isOnPhone(until), told: session }
+  } catch {
+    return { told: toldAway }
+  }
 }
 
 // The person wrote here: 'away' is over in this project, and only here. What
@@ -4273,7 +4279,7 @@ async function reportsTab($: EngineInterface, { Box, Button, Text }: Pick<Elemen
 // A session that carries a ticket hears where the person is, and nothing else. A
 // line typed there ends no 'away': Herdr types the teamlead's exactly so.
 async function withPresence($: EngineInterface, e: PromptSubmitInput, next: (e: PromptSubmitInput) => Promise<PromptSubmitResult>): Promise<PromptSubmitResult> {
-  const { line, told } = await presenceLine($).catch(() => ({ line: undefined, told: '' }))
+  const { line, told } = await presenceLine($, true)
   if (line === undefined) return next(e)
   const r = await next({ ...e, context: [...(e.context ?? []), line] })
   if (r.drop === undefined) toldAway = told

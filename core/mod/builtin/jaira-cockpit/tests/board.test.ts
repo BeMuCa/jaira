@@ -11411,9 +11411,9 @@ describe('where the person is (E38458)', () => {
     setWhere(w, AWAY)
     await startSession($)
     expect((await $.prompt.submit(says('/jaira-worker MG677R'))).text).toBe('/jaira-worker MG677R')
-    expect(last(w)).toContain('the person is away')
+    expect(last(w)).toContain('the person is not at the computer: questions to them wait; your report to the teamlead')
     expect((await $.prompt.submit(says('answer MG677R: take the first'))).text).toBe('answer MG677R: take the first')
-    expect(last(w)).toContain('the person is away')
+    expect(last(w)).toContain('the person is not at the computer: questions to them wait; your report to the teamlead')
     expect(ran(w, 'jaira', 'back')).toEqual([])
   })
 

@@ -1,7 +1,7 @@
 ---
 id: 01MAY64PBSS7M7BM6VXAE38458
 title: "jaira away: dem Teamlead sagen, dass man nicht am Rechner ist"
-status: critique
+status: in-progress
 ready: true
 creator: alex
 assignee: alex
@@ -27,22 +27,34 @@ related:
   - 01MAY03HHNGAB0YECHYXDTC767
 commits: []
 created-at: 2026-12-28T11:21:31Z
-updated-at: 2026-12-28T16:26:34Z
+updated-at: 2026-12-28T17:26:12Z
 updated-by: alex
-claimed-by: NVV6MG-1351608
-claimed-at: 2026-12-28T15:57:18Z
+claimed-by: NVV6MG-2693271
+claimed-at: 2026-12-28T17:26:12Z
 executed-by: opus-5-6 medium
 outcome-what: "jaira away [phone] and jaira back, a state per project in ~/.jaira/away.json; the cockpit tells every session, switches it and ends 'away' when the person writes; jaira web switches it for all projects; the teamlead role says how to answer in each state"
 outcome-why: "Somebody who is away got answers nobody read, and the teamlead had no way to know"
 outcome-resolves: "The teamlead goes on working, collects questions and gives a short summary on return; away is no consent"
-review-summary: none
-review-gaps: "none new in the fix of the hunt's findings; the cockpit now uses threads.ts whenOf instead of a clock of its own. From the first pass: parseUntil and parseTimeSince folded into typedTime, AwayProjects.At and ErrNoHome removed"
-test-verdict: "pass: affected tests green (core/away with -race, core/shipped, core/web, internal/wintrap, TestEveryInstalledFileIsAShippedVersion, the away, journal and web tests of internal/cli, the page's 192 tests, the cockpit blocks this touches); whole suite: not run yet, left to CI. DoD 1-10 checked in the tree. Run live: away --all, writing in one project ends it there only and tells it once, the other stays away; --until runs out by itself; a damaged file and a read-only home exit 1 and are left as they were; 20 writers on 10 projects at once lose nothing. The page's switch was pressed in a headless browser."
-hunt-verdict: "fail: bughunt done at c24dc8f4a, 1 change, a blocker: a second absence is told as one with the first"
-round: 3
-back-from: testing
+review-summary: "Adds 'jaira away [phone]' and 'jaira back', which record per project, on this computer only (~/.jaira/away.json), whether the person is at the computer, on the phone or away; --all covers every project, --until ends it by itself. The jaira-cockpit reads that state for every message and hands the model one line on how to answer, shows and switches it in the band, the Overview and /cockpit, offers 'away' after 45 silent minutes, and ends 'away' in this project alone when the person writes. Each absence stays on file until it was told, and 'jaira back' then lists what was done, decided, stuck and is waiting within exactly those times. 'jaira web' shows and switches all projects in one panel, from outside only on an unlocked device. The teamlead role gets a section on the three states: away gives no consent and no right, questions wait, work goes on. So nobody writes reports to an empty chair, and the person gets one short summary on return."
+review-gaps: |-
+  blocker: a failed gate: two cockpit tests that are green on master are red on this branch, every time, so the pull request's CI goes red - tests/cockpit.test.ts prompt.submit 'this session's own task notification is shortened, its wrapper kept' and 'a subagent's SendMessage reaches the conversation shortened, not only the store'. Cause: enter() (hooks/register.tsx) calls presenceLine() without a catch, and that asks $.clock.now() also while the person is at the computer; when it throws, the hook's own catch passes the message on unshortened and without the open questions. Fix: ask the clock only for 'away' and 'phone', and let a failed read of the presence cost its line alone, as withPresence already does
+  note: edge: fix-now: hooks/register.tsx withPresence gives a worker, lane or dispatcher the teamlead's line, 'write no reports' (texts.ts isAway) or 'answer in one or two lines, ask only as a choice' (isOnPhone); their report goes to the teamlead, who needs its status line. Give a session that carries a ticket a line of its own that says the report to the teamlead goes on as always
+  note: edge: a slash command the person types (/jaira-role-signoff, /compact) does not end 'away' and does not count as a sign of life, for isWriting takes over isPersonsPrompt's rule that a leading / is spawn.sh; DoD 5 says writing ends it. In a session that carries no ticket it could count; needs a decision, as board.test.ts asserts today's behaviour for /jaira-teamlead
+  note: elsewhere: scripts/shipped-history.sh --check misses 93dc707ea959 (jaira-teamlead/SKILL.md), shipped with v0.8.5 after this branch was cut; upstream/master has the line, merging it brings it
+test-verdict: "pass: affected tests green after the fixes (core/away, core/shipped, core/web, internal/wintrap, TestEveryInstalledFileIsAShippedVersion, the away and web tests of internal/cli, TestEveryCommandIsDocumented, the cockpit's 'overview' and 'where the person is' blocks: 42 pass); whole suite: not run yet, left to CI. DoD 1-10 checked in the tree. Run live in the first rounds: a damaged file and a read-only home exit 1 and stay as they were; 20 writers on 10 projects at once lose nothing; a return killed half-way is told by the next one. The page's switch was pressed in a headless browser."
+hunt-verdict: "pass: bughunt done at 9815f91f2, 0 findings in round 3; rounds 1 and 2 found 5, all of this change, all fixed"
+round: 4
+back-from: review
 back-by: lane
-back-count: 2
+back-count: 1
+review-verdict: "send-back: two cockpit tests that pass on master fail on this branch every time (prompt.submit in tests/cockpit.test.ts), because enter() lets a failed read of the presence cost the whole message its shortening"
+review-round: 3
+review-verdict-gaps: |-
+  blocker: a failed gate: two cockpit tests that are green on master are red on this branch, every time, so the pull request's CI goes red - tests/cockpit.test.ts prompt.submit 'this session's own task notification is shortened, its wrapper kept' and 'a subagent's SendMessage reaches the conversation shortened, not only the store'. Cause: enter() (hooks/register.tsx) calls presenceLine() without a catch, and that asks $.clock.now() also while the person is at the computer; when it throws, the hook's own catch passes the message on unshortened and without the open questions. Fix: ask the clock only for 'away' and 'phone', and let a failed read of the presence cost its line alone, as withPresence already does
+  note: edge: fix-now: hooks/register.tsx withPresence gives a worker, lane or dispatcher the teamlead's line, 'write no reports' (texts.ts isAway) or 'answer in one or two lines, ask only as a choice' (isOnPhone); their report goes to the teamlead, who needs its status line. Give a session that carries a ticket a line of its own that says the report to the teamlead goes on as always
+  note: edge: a slash command the person types (/jaira-role-signoff, /compact) does not end 'away' and does not count as a sign of life, for isWriting takes over isPersonsPrompt's rule that a leading / is spawn.sh; DoD 5 says writing ends it. In a session that carries no ticket it could count; needs a decision, as board.test.ts asserts today's behaviour for /jaira-teamlead
+  note: elsewhere: scripts/shipped-history.sh --check misses 93dc707ea959 (jaira-teamlead/SKILL.md), shipped with v0.8.5 after this branch was cut; upstream/master has the line, merging it brings it
+review-check: "1. cd ~/projects/.worktrees/jaira-e38458 && go build -o ~/.cache/jaira-e38458 ./cmd/jaira && ~/.cache/jaira-e38458 away --until 90m - it says you are away, with the time it ends  2. ~/.cache/jaira-e38458 journal add decided 'a test decision' - the line is added  3. ~/.cache/jaira-e38458 back - it says from when to when you were away and lists the test decision under Decided without you  4. ~/.cache/jaira-e38458 back - it says there is nothing to tell  5. ~/.cache/jaira-e38458 web, then open Overview and unfold Where you are - every project has three buttons; press Away under All projects and the head says Away, all projects  6. press At the computer under All projects - the head says At the computer"
 ---
 
 # jaira away: dem Teamlead sagen, dass man nicht am Rechner ist
@@ -113,3 +125,15 @@ back-count: 2
 - **2026-12-28 16:21 · alex** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 16:26 · alex** — in-progress: away.json keeps a list of the absences not told yet instead of one span (core/away: Untold, Absence). A second one no longer swallows the time between, whatever ended the first (TestTwoAbsencesStayTwo); 'back --all' no longer moves the earlier end of one project (TestAnEarlierEndSurvivesBackForAll). 'jaira away --json' says 'untold', 'jaira back --json' says 'away', both lists.
 - **2026-12-28 16:26 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 16:27 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 16:27 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 16:27 · alex** — waiting: bug hunt round 3 (subagent) since 16:27
+- **2026-12-28 16:50 · alex** — hunt report: no findings | read only as a diff since c24dc8f4a, with the functions around it: core/away/away.go, internal/cli/away.go, presence.ts and personWrote in register.tsx, the teamlead role, docs/COMMANDS.md, the tests; no file new to the change, none read whole; ran: 400 random sequences of set, back and time passing over three projects and --all against a simple model of each project (scratch test, removed), state, until and untold absences agree in all | not checked: the cockpit in a running session and the web panel; only this scratch test and go vet were run, no test suite; this hunter saw the ticket's text and notes before the skill's rule against it was read, so the eyes were not fully fresh
+- **2026-12-28 16:50 · alex** — bughunt: done at 9815f91f2 - 0 findings (0 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/away/away.go core/away/away_test.go core/away/main_test.go core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/presence.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/E38458.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 core/web/away.go core/web/phone.go core/web/ui/dist/assets/index-DcLWQMmw.js core/web/ui/dist/assets/index-N0UPuexR.css core/web/ui/dist/assets/index-eD06cyKf.css core/web/ui/dist/index.html core/web/ui/src/entities/phone/api/change.ts core/web/ui/src/features/set-away/api/away.ts core/web/ui/src/features/set-away/index.ts core/web/ui/src/features/set-away/model/away.test.ts core/web/ui/src/features/set-away/model/away.ts core/web/ui/src/features/set-away/model/types.ts core/web/ui/src/features/set-away/ui/AwayPanel.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/web.go docs/COMMANDS.md docs/PHONE.md internal/cli/away.go internal/cli/away_test.go internal/cli/journal.go internal/cli/root.go internal/cli/web.go internal/cli/web_away.go internal/cli/web_away_test.go
+- **2026-12-28 16:50 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 16:50 · alex** — waiting: review (fresh agent, run-lane.sh) since 16:50
+- **2026-12-28 16:51 · alex** — waiting: review (fresh agent in tab review-e38458, started although run-lane.sh lost its answer) since 16:50
+- **2026-12-28 17:25 · alex** — review: ran on 9815f91f2: core/away, core/web, internal/wintrap, the affected tests of internal/cli and the manifest test are green; core/web/ui/dist rebuilt is the same as committed, its type check is clean; 'where the person is (E38458)' 12 of 12. The whole cockpit suite in parts at load 20: besides the two of the blocker about 35 other tests failed, nearly all by the 5 s limit and 'a huge text is read in time' by its time bound; those in 'the overview' passed on another run, the rest were not run again. Not tried: the cockpit in a running session, the web panel on a phone.
+- **2026-12-28 17:25 · alex** — review: done at 9815f91f2
+- **2026-12-28 17:25 · alex** — review: blocker: a failed gate: two cockpit tests that are green on master are red on this branch, every time, so the pull request's CI goes red - tests/cockpit.test.ts prompt.submit 'this session's own task notification is shortened, its wrapper kept' and 'a subagent's SendMessage reaches the conversation shortened, not only the store'. Cause: enter() (hooks/register.tsx) calls presenceLine() without a catch, and that asks $.clock.now() also while the person is at the computer; when it throws, the hook's own catch passes the message on unshortened and without the open questions. Fix: ask the clock only for 'away' and 'phone', and let a failed read of the presence cost its line alone, as withPresence already does
+- **2026-12-28 17:25 · alex** — worked: review on opus-5-6 medium (by jaira move)

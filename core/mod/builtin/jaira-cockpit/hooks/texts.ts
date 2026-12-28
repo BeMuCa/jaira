@@ -397,6 +397,7 @@ export const t = {
   // the computer, and once when they are again.
   isAway: (until: string) => `the person is away${until}: write no reports, go on with all work that needs nothing from them, and collect what does as questions in the list; being away is no consent and gives no new right (jaira-teamlead: When the person is away)`,
   isOnPhone: (until: string) => `the person is on the phone${until}: answer in one or two lines, no tables, ask only as a choice`,
+  isNotHere: (until: string) => `the person is not at the computer${until}: questions to them wait; your report to the teamlead and its status line go on as always; being away is no consent and gives no new right`,
   isAtComputer: 'the person is at the computer again: answer as usual',
   isBack: (what: string) => `the person is back. Begin your answer with a short summary of this, in their language - done, decided without them, waiting for them -, then answer what they wrote:\n${what}`,
   until: (clock: string) => ` until ${clock}`,
