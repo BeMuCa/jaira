@@ -1,7 +1,7 @@
 ---
 id: 01MAY8X26VZYCYV52FXF52P4MZ
 title: "Kurzer Weg 'bugfix': kleine Tickets lassen critique, optimize und die Fehlersuche aus"
-status: critique
+status: signoff
 ready: true
 creator: alex
 assignee: alex
@@ -23,32 +23,39 @@ related:
   - 01M55VN02AXPN8W084A3VW1WB1
 commits: []
 created-at: 2026-12-28T12:09:47Z
-updated-at: 2026-12-28T20:49:31Z
-claimed-by: NVV6MG-859123
-claimed-at: 2026-12-28T20:20:09Z
+updated-at: 2026-12-28T21:29:54Z
+claimed-by: NVV6MG-1873090
+claimed-at: 2026-12-28T21:10:09Z
 updated-by: Sascha
 executed-by: opus-5-6 medium
 outcome-what: "Tickets carry short-path: bugfix with a reason; lane files say with bugfix-skips what it leaves out; next_lane, move, gate, board, TUI, web, cockpit and roles follow it. .jaira/bugfix holds the limit and the forbidden paths"
 outcome-why: A three-line fix went through as many steps as a large one
 outcome-resolves: "A small fix goes in-progress, testing without hunt, fresh review, signoff; it shows what was not checked and returns to the full path when it outgrows the limit or the review finds a blocker"
-review-summary: "none"
+review-summary: "A ticket can carry short-path=bugfix with a one-sentence reason; without the reason create and set refuse it. The board's lane files say under bugfix-skips what such a ticket goes past: brainstorm, pre-process, critique, optimize and the bug hunt. next_lane, move, the gates, the board, web, cockpit, sign-off and the roles follow that and name what was not checked. A test that fails without the change, the fresh review, the definition of done and sign-off stay and cannot be jumped, also not by way of the blocked lane. jaira measures the change on every move past the work; over 100 lines, in a path .jaira/bugfix names, or after a review blocker the ticket is on the full path again, with a note why. Full review of the whole change, since 103 lines changed after the last one; its blocker (a parked ticket kept the short path) is fixed, tried on a probe board."
 round: 9
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: none
-test-verdict: "pass: affected tests"
-hunt-verdict: "fail: a parked ticket without parked-from owes nothing on the way to signoff"
-review-verdict: "send-back: DoD 6 - a review blocker does not take the ticket off the short path when it is parked before it goes back to in-progress"
-review-round: 7
-review-verdict-gaps: |-
-  blocker: DoD 6 - core/move/move.go LeavesShortPath reads only the lane the ticket stands in, so a review blocker is forgotten when the ticket is parked in between: review with "send-back: x" and "blocker: x", move --to blocked, move --to in-progress leaves short_path=bugfix, next_lane testing, no note (run on a probe board; review -> in-progress and review -> human take it off as they should). Class: a parked ticket has to be judged by its parked-from lane, as shortPathOwes in core/gate/gate.go does; add that row to core/move/shortpath_test.go
+review-gaps: |-
   note: edge: internal/cli/setfields.go:103 - a bugfix ticket whose board folder is gone cannot be moved to another board (exit 2), though set allows that rescue for every other ticket; jaira boards create <name> first is a way out
   note: edge: internal/cli/setfields.go:107 - short_path_walked refuses by the position of the lane: also after a question asked from in-progress, for a path put on by mistake late, and for board= with the same board; errs to the safe side, moving back first works
   note: edge: core/gitrepo/change.go:126 - any branch named after the ticket that is no ancestor of HEAD refuses the move, also a pushed copy after a local rebase or a follow-up branch that names both handles; loud, and a push gets past the first
+  note: limit: every uncommitted file in the checkout counts, whoever it belongs to: right after jaira init its own new files (389 lines on a probe board) put a one-line fix on the full path until they are committed
+  note: limit: an amended commit that was recorded counts twice, a commit that only carries the ticket file along counts whole, and uncommitted lane files end a short path; all three err towards the full path
+  note: limit: work on a branch without the ticket's name is not seen from another checkout; docs/COMMANDS.md says so
+test-verdict: "pass: core gate, move, lane, shortpath, gitrepo, ticket, validate, web, shipped, wintrap; the short-path, set and documentation tests of cli, the new tui tests; web npm check, test, build; the new cockpit test"
+hunt-verdict: "pass: bughunt done at af0c198f8, 0 change, 0 pre-existing"
+review-verdict: "accept: definition of done met, no blocker; three edges that err to the safe side stay as notes; the whole suite and the cockpit's board.test.ts have not run here, item 10 is the person's"
+review-round: 9
+review-verdict-gaps: |-
+  note: edge: internal/cli/setfields.go:103 - a bugfix ticket whose board folder is gone cannot be moved to another board (exit 2), though set allows that rescue for every other ticket; jaira boards create <name> first is a way out
+  note: edge: internal/cli/setfields.go:107 - short_path_walked refuses by the position of the lane: also after a question asked from in-progress, for a path put on by mistake late, and for board= with the same board; errs to the safe side, moving back first works
+  note: edge: core/gitrepo/change.go:126 - any branch named after the ticket that is no ancestor of HEAD refuses the move, also a pushed copy after a local rebase or a follow-up branch that names both handles; loud, and a push gets past the first
+  note: limit: every uncommitted file in the checkout counts, whoever it belongs to: right after jaira init its own new files (389 lines on a probe board) put a one-line fix on the full path until they are committed
   note: limit: an amended commit that was recorded counts twice, a commit that only carries the ticket file along counts whole, and uncommitted lane files end a short path; all three err towards the full path
   note: limit: work on a branch without the ticket's name is not seen from another checkout; docs/COMMANDS.md says so
 review-check: "1. cd ~/projects/.worktrees/jaira-52p4mz && go build -o ~/.cache/j52p4mz ./cmd/jaira && mkdir -p ~/.cache/j52-board && git -C ~/.cache/j52-board init && ~/.cache/j52p4mz -C ~/.cache/j52-board init && cp -r .jaira/lanes ~/.cache/j52-board/.jaira/ && cd ~/.cache/j52-board && ~/.cache/j52p4mz create \"typo\" --goal g --context c --dod d --mine --short-path bugfix --short-path-why \"one word\"  2. run ~/.cache/j52p4mz there: the card says \"» bugfix\"  3. open the ticket: the details show \"short path\" with the reason and \"unchecked: critique, optimize, bug hunt\"  4. leave the board, run ~/.cache/j52p4mz set <id> red-test=\"TestTypo: failed\" && ~/.cache/j52p4mz move <id> --to signoff --force and open its sign-off: it shows \"short path\", \"not checked\" and \"red test\"  5. run ~/.cache/j52p4mz roles install --project there, start claude in that folder: the cockpit band says \"bugfix\" on the ticket  6. open its Acceptance pane: it says \"bugfix: not checked: critique, optimize, bug hunt\" and the reason"
+given-back: 0 before round 9
 ---
 
 # Kurzer Weg 'bugfix': kleine Tickets lassen critique, optimize und die Fehlersuche aus
@@ -202,3 +209,17 @@ review-check: "1. cd ~/projects/.worktrees/jaira-52p4mz && go build -o ~/.cache/
 - **2026-12-28 20:46 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 20:49 · Sascha** — hunt round 7: a parked ticket that does not say where it was parked from (older jaira, emptied field, lane gone) is held to everything: every step is owed, a review blocker ends the short path, 'jaira set' does not take the path off
 - **2026-12-28 20:49 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:49 · Sascha** — critique+optimize: fix round read; nothing to remove
+- **2026-12-28 20:49 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:49 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:49 · Sascha** — waiting: bug hunt round 8 (subagent) since 20:49
+- **2026-12-28 21:06 · Sascha** — hunt report: 0 findings | read whole: none, no new file since 77ce3aeb5; read as a diff with the callers around it: core/lane/shortpath.go core/move/move.go core/move/shortpath_test.go internal/cli/setfields.go internal/cli/shortpath_test.go; ran: go test ./core/lane ./core/move ./core/gate (ok), go test ./internal/cli -run 'ShortPath|Bugfix' (ok) | not checked: the rest of the internal/cli tests and the TUI tests were not run; no probe on a real board, only the fixtures
+- **2026-12-28 21:06 · Sascha** — bughunt: done at af0c198f8 - 0 findings (0 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/bugfix .jaira/lanes/brainstorm.md .jaira/lanes/critique.md .jaira/lanes/in-progress.md .jaira/lanes/optimize.md .jaira/lanes/pre-process.md .jaira/lanes/review.md .jaira/lanes/testing.md core/gate/gate.go core/gate/shortpath_test.go core/gitrepo/branchdiff.go core/gitrepo/change.go core/gitrepo/git.go core/gitrepo/hunt.go core/lane/builtin/05-brainstorm.md core/lane/builtin/15-pre-process.md core/lane/builtin/20-in-progress.md core/lane/builtin/25-critique.md core/lane/builtin/26-optimize.md core/lane/builtin/27-testing.md core/lane/builtin/40-review.md core/lane/lane.go core/lane/next.go core/lane/shortpath.go core/lane/shortpath_test.go core/lane/template.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/move/move.go core/move/shortpath_test.go core/release/notes/52P4MZ.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-acceptance/SKILL.md core/role/builtin/jaira-role-signoff/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/lanes/brainstorm.5419215fa0adef37.md.gz core/shipped/lanes/critique.161e707df2eeb719.md.gz core/shipped/lanes/in-progress.54d9c8297e490d41.md.gz core/shipped/lanes/optimize.6b3a59bd24432adb.md.gz core/shipped/lanes/pre-process.7a1213634ea089e7.md.gz core/shipped/lanes/review.bd62b12d55d13cbf.md.gz core/shipped/lanes/testing.948ff47b31a95c7d.md.gz core/shipped/shipped.sha256 core/shortpath/shortpath.go core/shortpath/shortpath_test.go core/ticket/decode_once_test.go core/ticket/schema.go core/validate/validate.go core/web/ui/dist/assets/index-Beh2GgcR.js core/web/ui/dist/assets/index-Xn9Z-CpN.js core/web/ui/dist/index.html core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/entities/ticket/ui/TicketCard.svelte core/web/ui/src/pages/waiting/model/waiting.test.ts core/web/ui/src/pages/waiting/model/waiting.ts core/web/ui/src/pages/waiting/ui/WaitingCard.svelte core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go docs/COMMANDS.md internal/cli/create.go internal/cli/flow.go internal/cli/root.go internal/cli/setfields.go internal/cli/shortpath_test.go internal/cli/tickets.go internal/cli/validate.go internal/cli/web_source.go internal/cli/web_waiting.go internal/cli/web_waiting_test.go internal/tui/helpmarks_test.go internal/tui/lanefocus.go internal/tui/model.go internal/tui/shortpath_test.go internal/tui/signoff.go internal/tui/view.go
+- **2026-12-28 21:07 · Sascha** — testing: only the tests of what changed ran here, on the teamlead's word (machine full). Not run: the wide internal/cli, internal/tui and core/role runs, and the cockpit's whole board.test.ts (168 tests have no green run here, 5 s limit under load). whole suite: not run yet, the pull request's CI decides
+- **2026-12-28 21:07 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 21:07 · Sascha** — waiting: fresh review (run-lane.sh review) since 21:07
+- **2026-12-28 21:28 · Sascha** — review: tests at af0c198f8: green core/shortpath core/lane core/gate core/move core/validate core/gitrepo core/ticket core/shipped core/release core/web internal/wintrap, core/role TestEveryInstalledFileIsAShippedVersion, internal/cli (ShortPath, BugfixSkips, Waiting, Hunt), web waiting.test.ts. Probe board: refusals, parked with a blocker, parked without parked-from. Not run: the cockpit's board.test.ts, the whole suite, the screens
+- **2026-12-28 21:28 · Sascha** — review: internal/tui (ShortPath, Help, SignOff) green as well
+- **2026-12-28 21:28 · Sascha** — review: done at af0c198f8
+- **2026-12-28 21:28 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 21:29 · Sascha** — after the review, on the teamlead's word: core/shortpath/main_test.go added, the TestMain every package that runs git in tests has; test scaffolding only, no product code. go test ./internal/testhome ./core/shortpath green
