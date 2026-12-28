@@ -24,11 +24,11 @@ related:
   - 01M5659DPY9FK72XVMZFY2C9QN
 commits: []
 created-at: 2026-10-30T21:39:13Z
-updated-at: 2026-12-28T01:06:44Z
+updated-at: 2026-12-28T01:11:39Z
 updated-by: Berk
 claimed-by: worker-1z6mry
 claimed-at: 2026-11-30T04:00:39Z
-question: "Board anlegen 'leer erlaubt': (A, empfohlen) Checkliste startet ohne Haken, anlegen braucht mindestens eine Lane - klein, kein Formatwechsel; (B) echtes Board mit 0 Lanes - aendert was ein Board auf Platte ist (order-Datei statt Lane-Datei), alle Board-Leser muessen 0 Lanes vertragen, Lanes nur per Hand nachtraeglich; (C) 0 Haken = Lanes des heutigen Boards. Details in der Notiz."
+question: ""
 ---
 
 # Settings bekommt eine Seite Boards: Liste wie im b-Fenster, Zweck, Lane-Ansicht mit Prompts, und Board anlegen mit Lane-Schnellauswahl
