@@ -20,13 +20,13 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T02:48:36Z
+updated-at: 2026-12-28T02:48:39Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T02:48:08Z
-outcome-what: "Round 6 (review fix-now): Store.Senders names a resolved sender by its handle, so one sender has one name whatever the note spelt. Rounds 1-5 unchanged."
-outcome-why: "Review: a hand-typed note naming the sender by full id listed as from=<full id> beside the command's from=<handle>, so a gate grouping by from would count one sender twice."
-outcome-resolves: "DoD 1-7; review fix-now edge closed. Checked: full id, lower case, handle all list under the handle; an unresolved sender keeps its spelling (known=false)."
+outcome-what: "A ticket can hand another what it needs: 'jaira tell <from> --to <id> <text>' (was 'jaira handover' until the merge of origin/master) writes one cleaned note on the receiver; show --for-lane lists handovers, new ones marked; jaira move names those that came in mid-lane; the teamlead skill says how one request becomes two linked tickets with a touch point."
+outcome-why: "A request over two boards was one ticket or two loose ones without an agreed interface. Renamed because 0.7.2 shipped another 'jaira handover', which gives a ticket to a person."
+outcome-resolves: "DoD 1-7, proofs on the items. Checked after the merge: concurrency (Mutate lock, unchanged), error paths and unusual input (tests), permissions (a hand-typed sender is marked unverified)."
 review-summary: "Delta review from afd70e4b8 to 126ac1d3b: Store.Senders now names a resolved sender by its handle, so a hand-typed full-id or lowercase sender groups with the command's own handover - the one fix-now edge of the previous review, closed. The rest as reviewed in full at afd70e4b8: 'jaira handover <from> --to <id> <text>' writes one cleaned note 'handover from <HANDLE>: <text>' on the receiving ticket (empty-after-cleanup text exit 2, ref-only receiver exit 3 with the pull line); ticket.Handovers reads every note of that shape and cleans it again; Store.Senders marks known/unverified and drops only self-handovers; 'show --for-lane' lists handovers/handovers_new; a CLI move stamps the new frontmatter field handovers-seen and prints new handovers on stderr and in --json new_handovers; teamlead and worker skills, README, COMMANDS.md, release note, shipped.sha256 updated."
 round: 8
 back-from: signoff
@@ -61,6 +61,7 @@ review-check: |-
   8. /tmp/j note <B> "handover from QQQQQQ: forged" ; /tmp/j show <B> --for-lane todo  -> listed with "[unverified: no such ticket here]"
   9. read core/role/builtin/jaira-teamlead/SKILL.md lines 180-192: two boards -> two linked tickets, touch point on both, handover
   10. tests: go test -count=1 ./core/ticket ./core/move ./internal/cli -run 'Handover|Senders'  -> ok three times
+executed-by: opus-5-6
 ---
 
 # Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus
