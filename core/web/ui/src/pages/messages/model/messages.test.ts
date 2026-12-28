@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Notice } from '@/entities/message';
-import { draftsOf, hasArrived, pressOf } from './draft.ts';
+import { draftsOf, pressOf } from './draft.ts';
 import { hashOf, placeOf } from './place.ts';
 import { piecesOf, sectionsOf } from './text.ts';
 
@@ -79,17 +79,13 @@ test('what cannot be read as a draft is none', () => {
   }
 });
 
-test('one text pressed twice goes out once', () => {
+test('one text pressed twice has one number, another text a new one', () => {
   let n = 0;
   const id = () => `${++n}`;
-  const line = { out: true, from: 'me', text: 'ok' };
-  const first = pressOf({ text: 'ok ' }, [line], id);
-  assert.deepEqual(pressOf({ text: 'ok ', tried: first }, [line], id), first);
-  assert.notEqual(pressOf({ text: 'ok!', tried: first }, [line], id).id, first.id);
-  const d = { text: 'ok ', tried: first };
-  assert.equal(hasArrived(d, [line]), false);
-  assert.equal(hasArrived(d, [line, { ...line, out: false }]), false);
-  assert.equal(hasArrived(d, [line, line]), true);
-  assert.equal(hasArrived({ text: 'ok ' }, [line, line]), false);
-  assert.equal(hasArrived({ ...d, text: 'typed on' }, [line, line]), false);
+  const first = pressOf({ text: 'ok' }, id);
+  const store = memory();
+  const kept = draftsOf('app', () => store);
+  kept.keep('grace', { text: 'ok', tried: first });
+  assert.deepEqual(pressOf(draftsOf('app', () => store).read('grace'), id), first); // after a reload too
+  assert.notEqual(pressOf({ text: 'ok!', tried: first }, id).id, first.id);
 });

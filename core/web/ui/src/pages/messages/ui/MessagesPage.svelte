@@ -11,7 +11,7 @@
   import * as Dialog from '@/shared/ui/dialog';
   import * as Tabs from '@/shared/ui/tabs';
   import { TicketDetails } from '@/widgets/ticket-details';
-  import { draftsOf, hasArrived, pressOf } from '../model/draft';
+  import { draftsOf, pressOf } from '../model/draft';
   import { hashOf, placeOf } from '../model/place';
   import ChatView from './ChatView.svelte';
   import MilestoneView from './MilestoneView.svelte';
@@ -77,8 +77,7 @@
   }
 
   // What follows from a fresh answer: a person renamed meanwhile keeps their draft
-  // and their conversation, a text that went out unheard is no draft any more, and
-  // the conversation on screen is read.
+  // and their conversation, and the conversation on screen is read.
   function settle(got: Messages) {
     for (const p of got.people) {
       drafts.adopt(p);
@@ -86,11 +85,6 @@
     }
     const t = got.talk;
     if (!t || t.with !== place.person) return;
-    const d = drafts.read(t.with);
-    if (!sending[t.with] && hasArrived(d, t.lines)) {
-      drafts.sent(t.with, d.text);
-      outcome[t.with] = { text: 'Sent.', isProblem: false };
-    }
     // Not over what is being typed: every letter is in the store already.
     typed = drafts.read(t.with).text;
     if (t.unread.length > 0 && document.visibilityState === 'visible') void mark(t.unread, 'read');
@@ -135,7 +129,7 @@
     const to = place.person;
     const d = drafts.read(to);
     if (!talk || sending[to] || d.text.trim() === '') return;
-    const press = pressOf(d, talk.lines, newId);
+    const press = pressOf(d, newId);
     drafts.keep(to, { ...d, tried: press });
     sending[to] = true;
     delete outcome[to];

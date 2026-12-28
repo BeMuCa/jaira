@@ -1,8 +1,8 @@
-import type { Line, Person } from '@/entities/message';
+import type { Person } from '@/entities/message';
 
 // What is written to one person and not sent. tried is the last press of Send: its
-// number, its text, and how many messages of that text there were before it.
-export interface Draft { text: string; tried?: { id: string; text: string; before: number } }
+// number and its text.
+export interface Draft { text: string; tried?: { id: string; text: string } }
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -18,7 +18,7 @@ export function draftsOf(project: string, store: () => Store) {
   function read(person: string): Draft {
     try {
       const { text, tried } = JSON.parse(raw(keyOf(person)) ?? '') as Draft;
-      if (typeof text === 'string') return typeof tried?.id === 'string' && typeof tried.text === 'string' && typeof tried.before === 'number' ? { text, tried } : { text };
+      if (typeof text === 'string') return typeof tried?.id === 'string' && typeof tried.text === 'string' ? { text, tried } : { text };
     } catch { /* nothing kept, or nothing that can be read */ }
     return { text: '' };
   }
@@ -49,15 +49,6 @@ export function draftsOf(project: string, store: () => Store) {
 }
 export type Drafts = ReturnType<typeof draftsOf>;
 
-// jaira cleans what it shows, so only the words are compared.
-const words = (s: string) => s.split(/\s+/).filter(Boolean).join(' ');
-export const sentAlready = (text: string, lines: readonly Line[]) => lines.filter((l) => l.out && words(l.text) === words(text)).length;
-
 // The press that sends d. The same text pressed again keeps its number, by which
 // jaira sends it once.
-export const pressOf = (d: Draft, lines: readonly Line[], newId: () => string): NonNullable<Draft['tried']> =>
-  d.tried?.text === d.text ? d.tried : { id: newId(), text: d.text, before: sentAlready(d.text, lines) };
-
-// Whether the text of d went out although nobody heard so: the answer was lost, or
-// the page was reloaded meanwhile.
-export const hasArrived = (d: Draft, lines: readonly Line[]) => d.tried !== undefined && d.tried.text === d.text && sentAlready(d.text, lines) > d.tried.before;
+export const pressOf = (d: Draft, newId: () => string): NonNullable<Draft['tried']> => (d.tried?.text === d.text ? d.tried : { id: newId(), text: d.text });

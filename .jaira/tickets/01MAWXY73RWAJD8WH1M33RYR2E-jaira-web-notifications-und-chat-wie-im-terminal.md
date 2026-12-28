@@ -24,7 +24,7 @@ related:
   - 01M6H737KDSDZK78K4KRPB664F
 commits: []
 created-at: 2026-12-27T23:38:56Z
-updated-at: 2026-12-28T02:31:12Z
+updated-at: 2026-12-28T02:34:21Z
 updated-by: alex
 claimed-by: NVV6MG-3123662
 claimed-at: 2026-12-28T02:00:57Z
@@ -32,6 +32,11 @@ executed-by: opus-5-6 medium
 outcome-what: "'jaira web' has a page Messages (/messages) with the tabs Notifications and Chat and the unread number in the bar. Notifications are Comms' own list (inbox.Look, now shared by both) with the cockpit's open questions on top; Chat sends through inbox.Box.Send like 'jaira msg'. Through --allow-host only an unlocked device reads or writes, signed; on Linux 127.0.0.1 answers only the same user. Drafts stay in the browser per person."
 outcome-why: "Notifications, questions and chat could be seen only in the terminal, not on a phone or in the browser."
 outcome-resolves: "One reads the same notifications as in the terminal and writes with the people of the project, on a phone and in the browser."
+review-summary: "core/web/ui/src/pages/messages/model/draft.ts: hasArrived/sentAlready and tried.before guess from equal texts whether a lost send arrived. Drop them: the press number already keeps a signed send from going out twice, and on the computer the error says to look above. The guess also throws away a draft when the same words were sent from the terminal."
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # jaira web: Notifications und Chat wie im Terminal, mit den Fragen aus dem Cockpit
@@ -70,3 +75,6 @@ outcome-resolves: "One reads the same notifications as in the terminal and write
 - **2026-12-28 02:27 · alex** — Changing an assignee in jaira web has failed since R20N86 (GET /api/form?board=undefined, 400). Not from this ticket, filed as BT6ECP.
 - **2026-12-28 02:27 · alex** — waiting: go test ./internal/cli (message tests), ./core/inbox, ./internal/tui (heavy queue on this machine, other projects run first) since 02:27
 - **2026-12-28 02:31 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:32 · alex** — critique: core/web/ui/src/pages/messages/model/draft.ts: hasArrived/sentAlready and tried.before guess from equal texts whether a lost send arrived. Drop them: the press number already keeps a signed send from going out twice, and on the computer the error says to look above. The guess also throws away a draft when the same words were sent from the terminal. Let stand: polling reads the list twice (unread, then messages), 0.2 s each on a copy of this board with 298 tickets.
+- **2026-12-28 02:32 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:34 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
