@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T03:04:59Z
+updated-at: 2026-12-28T03:23:31Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
@@ -227,3 +227,4 @@ Offene Fragen an berkc:
 - **2026-12-28 02:59 · Berk** — critique after the merge: read the union resolutions and the text change only; the rest stands as reviewed at 8a7f3b93e.
 - **2026-12-28 03:04 · Berk** — The step-over rule refuses what master's TestMoveToDoneWithCommitsFromASecondRepository does: an agent moving todo -> done on the shipped board. The test now removes signoff from its board first, so it still proves --commits-from. If the rule is narrowed or dropped, that line can go.
 - **2026-12-28 03:04 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 03:23 · Berk** — bughunt: change: blocker: core/gate/gate.go:484 - class: the step-over check only looks at the lanes between the current lane and the target, so a move by way of a parking lane that stands after the terminal lane goes backwards (to < from) and is never checked; example: on the shipped board an agent runs move --to blocked --reason waiting, then move --to done from in-progress, and the ticket is done without a person having seen it in signoff; the receipt check in line 575 closes the same route by reading parked-from, this one does not; ran: move in-progress to blocked to done, no --force (exit 0, status done), while in-progress straight to done is refused (exit 3)
