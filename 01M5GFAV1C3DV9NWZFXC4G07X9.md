@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T05:25:52Z
+updated-at: 2026-12-28T05:26:37Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -29,7 +29,7 @@ outcome-why: "Boards could only be made by hand in one repo; Berk wants them han
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
 review-summary: "none"
 review-gaps: none
-test-verdict: "pass: at 673a2fcff gofmt, vet, build (also GOOS=windows) clean; core/lane, internal/wintrap, internal/tui Board and Lane tests ok; internal/cli Board tests ok at f09fc0e31. New tests red without their fix. Built binary in scratch repos during this round: create --lanes, --type from the catalogue, publish/shared/adopt, refusals, no home directory named on stderr and in --json, parallel creates (one 0, one 3). Full race suite runs before the push."
+test-verdict: "pass: at e25234039 gofmt, vet and the windows build clean; core/lane, core/release, core/shipped, wintrap ok; the link tests were red before the fixes and are green after; tried with a real build: linked lanes directory, linked shared/<you>/boards with --force and a nested .jaira are refused, normal create, publish and adopt work; full race suite follows at e25234039"
 review-verdict: "accept: all nine definition-of-done items hold in the code and in a run of the built binary, no blocker. The one to look at is the first note, a shared board read through symbolic links: I class it as an edge because it needs a colleague who can already commit here"
 review-round: 14
 review-check: |-
