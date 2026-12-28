@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -130,5 +131,25 @@ func TestLaneFolderLinksFoldersAndAbsence(t *testing.T) {
 	shared, warnings, err := Shared(root)
 	if err != nil || len(warnings) > 0 || len(shared) != 1 || shared[0].Folder != "ada" {
 		t.Errorf("linked shared folder: %+v, %q, %v", shared, warnings, err)
+	}
+}
+
+// A file in place of the shared folder cannot be listed, on any system and for
+// any user. That is a warning, and the board's own lanes still load.
+func TestSharedFolderThatCannotBeListedIsAWarning(t *testing.T) {
+	root := t.TempDir()
+	writeLane(t, ProjectLanesDir(root), "mine.md", laneText("mine"))
+	writeLane(t, ProjectLanesDir(root), orderFileName, "mine\n")
+	sharedDir := writeLane(t, filepath.Join(root, ticket.DirName), ticket.SharedSubdir, "not a folder\n")
+	shared, warnings, err := Shared(root)
+	if err != nil || len(shared) > 0 || len(warnings) != 1 || !strings.Contains(warnings[0], sharedDir) {
+		t.Errorf("Shared = %+v, %q, %v; want one warning naming %s", shared, warnings, err, sharedDir)
+	}
+	set, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ownLanes(set.Lanes); !slices.Equal(got, []string{"mine"}) {
+		t.Errorf("lanes %q, want mine alone", got)
 	}
 }
