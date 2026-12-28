@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T05:23:38Z
+updated-at: 2026-12-28T05:23:44Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
@@ -194,3 +194,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-12-28 05:19 · Berk** — Back from review: DoD 7 still asked for the refusal of a receiver that is only on its ref. Master (J1ZPNG) lets a write reach such a ticket, so 'jaira tell' does too since the merge; the item is reworded to that, and the help of tell says what new means now.
 - **2026-12-28 05:20 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 05:21 · Berk** — bughunt: done at 7aaae6689 - 0 new findings in 1 module, follow-up hunt (only the help text of jaira tell changed since 2451433ee); concurrency, error paths, input, permissions checked; files: README.md core/merge/handovers_test.go core/merge/merge.go core/move/handover_test.go core/move/move.go core/release/notes/YA7KW7.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 core/ticket/handover.go core/ticket/handover_test.go docs/COMMANDS.md internal/cli/flow.go internal/cli/handover_test.go internal/cli/resume.go internal/cli/root.go internal/cli/tell_test.go
+- **2026-12-28 05:23 · Berk** — review: done at 7aaae6689
