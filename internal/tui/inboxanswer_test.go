@@ -132,6 +132,9 @@ func TestAnOptionIsPickedByItsNumberAndTheNumberTakenBack(t *testing.T) {
 		{[]string{"1", "2", back}, "a"},
 		{[]string{"1", back, "3", " ", "d"}, "3 d"},
 		{[]string{"1", "3", back, back, "7"}, "g"},
+		{[]string{"2", "3", "4", back}, "c"},
+		{[]string{"2", "3", "4", back, back, back, "5"}, "e"},
+		{[]string{"2", "3", "4", back, " ", "d"}, "23 d"},
 	} {
 		m := newInboxModel(t, 120, 35)
 		askInChat(t, m, "1", map[string]any{"options": []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"}})

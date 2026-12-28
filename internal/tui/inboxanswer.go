@@ -85,10 +85,12 @@ func (m *Model) keyAnswering(k tea.KeyPressMsg, s string) {
 		a.top = max(0, a.top-m.answerRows())
 	case "backspace":
 		if n := len(a.digits); n > 0 {
+			// As if the digits left had just been typed.
 			left := a.digits[:n-1]
 			a.pick, a.digits = -1, ""
-			if left != "" && !m.pickNumber(left) {
-				a.typed(left)
+			if n > 1 {
+				a.digits = left[:n-2]
+				m.pickNumber(left[n-2:])
 			}
 		} else if r := []rune(a.words); a.pick == own && len(r) > 0 {
 			a.words = string(r[:len(r)-1])

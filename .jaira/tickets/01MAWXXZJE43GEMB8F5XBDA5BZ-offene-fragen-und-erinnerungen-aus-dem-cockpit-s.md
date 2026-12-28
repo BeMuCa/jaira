@@ -24,22 +24,35 @@ related:
   - 01M8AF7J4NW1AXQGMSDVB2GKN7
 commits: []
 created-at: 2026-12-27T23:38:48Z
-updated-at: 2026-12-28T01:58:34Z
+updated-at: 2026-12-28T02:52:09Z
 updated-by: alex
-claimed-by: NVV6MG-1616744
-claimed-at: 2026-12-28T00:49:00Z
+claimed-by: NVV6MG-3959723
+claimed-at: 2026-12-28T02:49:51Z
 executed-by: opus-5-6 medium
 outcome-what: "Comms und 'jaira inbox' zeigen offene Chat-Fragen (neues Paket core/question, Art chat_question) und offene after-done-Schritte (after_done). Enter in Comms beantwortet eine Frage (internal/tui/inboxanswer.go); die Antwort liegt in ~/.jaira/questions/answers.json, bis ein Cockpit sie im 10-s-Takt abholt und wie einen Klick im Pane ausfuehrt (boardAnswers in register.tsx)."
 outcome-why: "Die Fragen aus dem Chat standen nur im Cockpit; wer das Board offen hatte, sah sie nicht und konnte sie dort nicht beantworten."
 outcome-resolves: "DoD 1-6 mit Tests belegt; Punkt 7 sieht ein Mensch an. Geprueft: zwei Boards und zwei Cockpits zugleich (Lock, versionierter Store), Fehler mitten im Abholen (Antwort bleibt), kaputte und fremde Dateien, .gitignore im Fragenordner. Die ganze Suite lief nicht (tests: affected)."
-review-summary: none
-review-gaps: "Runde 2: nur zwei Kommentare neu umbrochen; sonst nichts zu entfernen. Runde 1: ein Leser der Fragen statt zwei, ein KeepOutOfGit fuer inbox und question"
-test-verdict: "pass: round 2 affected tests green (cockpit 126+58, tui, cli, question, inbox); live: open once, answered gone, damaged record named; item 7 left for the person; whole suite: not run yet"
-hunt-verdict: "fail: bughunt done at 370c6050b, 2 change (1 blocker: a question asked again within 24 h is hidden)"
-round: 3
-back-from: testing
+review-summary: "Full review. Comms and 'jaira inbox' now also list the open questions the cockpit filed for this project under ~/.jaira/questions, each with its text and numbered options (the recommended one is marked in its own text), and the steps still owed after done on your own finished tickets. In Comms, enter opens such a question; you pick an option by arrow or number, or type your own words, and enter keeps the answer in ~/.jaira/questions/answers.json. An open cockpit of the project looks there every ten seconds, settles the question on the shared list, sends the answer to the session that asked, notes it on the ticket and forgets the file entry; without a cockpit the answer waits. A question that also stands in the ticket's question field is listed once, and stays away after the answer until the ticket changes again. Nothing of a question is written to a ref: a test searches every git object on both sides."
+review-gaps: |-
+  note: edge: fix-now: internal/tui/inboxanswer.go:87 (keyAnswering, backspace) - after three digits, taking one back does not return to the option picked before: with 3 options the keys 1, 2, 3, backspace, enter send "12" as own words instead of option 2 (ran it). Fix: when the digits left name no option together, fall back to the one their last digit names, as typing them does; add the case to TestAnOptionIsPickedByItsNumberAndTheNumberTakenBack
+  note: edge: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2902 (answerFromBoard) - with two cockpits open, one that stops between settling the question and sending the answer loses it: the other sees the same answer as already settled, passes nothing on and forgets it, so the asker never hears it. Only a retry in the same session is covered (broken). Read, not run; closing it needs a delivered mark in the list
+  note: edge: core/mod/builtin/jaira-cockpit/hooks/register.tsx:4241 - the look for answers every ten seconds makes clock-heavy mod tests slower: "a pull request that never appears is looked for twenty times" took 3.3 to 5.0 s against 2.3 to 3.3 s before, with a limit of 5 s, so it can time out on a loaded machine
+  note: limit: a question answered in the chat comes back from the ticket's question field when the ticket changes more than a minute later with the question still set; the code prefers one shown twice over one nobody sees
+test-verdict: "pass: round 3 affected tests green (question, inbox, tui, cli, wintrap, role); live: answered just now is hidden, changed ticket shows it again; item 7 left for the person; whole suite: not run yet"
+hunt-verdict: "pass: bughunt done at eadbe86aa, 1 change, no blocker (note for the review and the person), 0 pre-existing"
+round: 4
+back-from: review
 back-by: lane
-back-count: 2
+back-count: 1
+review-verdict: "accept: no blocker; DoD 1 to 6 hold in the code and its tests, DoD 7 is the person's. One small edge is to be closed first (fix-now). Go tests of the touched packages are green; the cockpit's board tests ran in parts on a loaded machine, every failure was the 5 s limit of a single test and each passed in a rerun; the whole suite is still to run before acceptance"
+review-round: 3
+review-check: "1. cd ~/projects/.worktrees/jaira-bda5bz && go run ./cmd/jaira - the board opens  2. In a second terminal: cd ~/projects/.worktrees/jaira-bda5bz && go build -o ~/.cache/bda5bz/jaira ./cmd/jaira && PATH=~/.cache/bda5bz:$PATH claude --plugin-dir core/mod/builtin/jaira-cockpit - a session with this build's cockpit starts  3. Tell that session: end your answer with the lines 'needs you: BDA5BZ | Which way?', '1. Left (Recommended)', '2. Right' - the question appears in its Waiting for you pane  4. On the board press i - within seconds '? BDA5BZ  Which way?' stands under QUESTIONS with both options  5. Press enter, 2, enter - the row goes and the line says 'answered; an open cockpit of this project passes it on'  6. Look at the session - within about ten seconds it receives 'BDA5BZ Which way?: Right', and the question is under Answered in the pane and gone from Comms"
+review-verdict-gaps: |-
+  note: edge: fix-now: internal/tui/inboxanswer.go:87 (keyAnswering, backspace) - after three digits, taking one back does not return to the option picked before: with 3 options the keys 1, 2, 3, backspace, enter send "12" as own words instead of option 2 (ran it). Fix: when the digits left name no option together, fall back to the one their last digit names, as typing them does; add the case to TestAnOptionIsPickedByItsNumberAndTheNumberTakenBack
+  note: edge: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2902 (answerFromBoard) - with two cockpits open, one that stops between settling the question and sending the answer loses it: the other sees the same answer as already settled, passes nothing on and forgets it, so the asker never hears it. Only a retry in the same session is covered (broken). Read, not run; closing it needs a delivered mark in the list
+  note: edge: core/mod/builtin/jaira-cockpit/hooks/register.tsx:4241 - the look for answers every ten seconds makes clock-heavy mod tests slower: "a pull request that never appears is looked for twenty times" took 3.3 to 5.0 s against 2.3 to 3.3 s before, with a limit of 5 s, so it can time out on a loaded machine
+  note: limit: a question answered in the chat comes back from the ticket's question field when the ticket changes more than a minute later with the question still set; the code prefers one shown twice over one nobody sees
+stop-after-fix: "true"
 ---
 
 # Offene Fragen und Erinnerungen aus dem Cockpit stehen auch in den Notifications (Comms, jaira inbox) und lassen sich dort beantworten
@@ -112,3 +125,16 @@ back-count: 2
 - **2026-12-28 01:50 · alex** — Runde 3: eine beantwortete Frage bleibt nur verborgen, bis sich ihr Ticket mehr als 1 min nach der Antwort wieder aendert - das Ticket sagt nicht, wann seine Frage gesetzt wurde, und eine doppelt gezeigte ist besser als eine neue, die niemand sieht. Folge: notiert die Session etwas, ohne das Feld zu leeren, steht die alte Frage wieder in Comms. Backspace nimmt eine getippte Optionsziffer zurueck.
 - **2026-12-28 01:51 · alex** — waiting: gezielte Go-Tests (heavy --small) since 01:51
 - **2026-12-28 01:58 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 01:58 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 01:58 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 01:59 · alex** — waiting: dritte bug hunt ueber 370c6050b..HEAD (Hintergrund-Agent) since 01:59
+- **2026-12-28 02:00 · alex** — bughunt: change: internal/tui/inboxanswer.go:87 (keyAnswering, backspace) - class: taking back a digit does not restore the pick from before it when the digits left name no option as one number: pickNumber(left) falls back only to the last digit when it gets that digit alone, here it gets the whole rest, so the rest becomes the reader's own words; needs 3 digits typed, the first two together above the number of options; example: 3 options, keys 1, 2 pick option 2, but 1, 2, 3, backspace, enter sends '12' in own words instead of option 2; going on with backspace, backspace, 2 sends '2' as own words, not option 2. Not marked a blocker: 'your own words: 12' stands on the screen before enter, and up/down picks again; ran: heavy --small go test -overlay (scratch test) ./internal/tui -run TestHunt3Back
+- **2026-12-28 02:00 · alex** — hunt report: 1 finding, change, no blocker, as a note on BDA5BZ; reproduced | read as a diff since 370c6050b with the functions around it: core/inbox/chatquestion.go, core/question/question.go, internal/tui/inboxanswer.go and their tests; no new file | the cockpit tests were not run (no change there). This hunter printed the whole ticket with jaira show before reading the role, so it was not blind to the notes of the earlier rounds
+- **2026-12-28 02:00 · alex** — bughunt: done at eadbe86aa - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/chatquestion.go core/inbox/chatquestion_test.go core/inbox/derive.go core/inbox/inbox.go core/inbox/private.go core/inbox/rows.go core/mod/builtin/jaira-cockpit/hooks/asks.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/asks.test.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/question/question.go core/question/question_test.go core/release/notes/BDA5BZ.md core/settings/settings.go core/shipped/shipped.sha256 core/ticket/store.go docs/COMMANDS.md internal/cli/inbox.go internal/cli/inboxchat_test.go internal/cli/web_summary.go internal/cli/web_summary_test.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/inboxanswer.go internal/tui/inboxanswer_test.go internal/tui/model.go
+- **2026-12-28 02:00 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:00 · alex** — waiting: review durch einen neuen Agenten (Herdr-Tab BDA5BZ/review) since 02:00
+- **2026-12-28 02:49 · alex** — review: done at eadbe86aa
+- **2026-12-28 02:49 · alex** — review: fix-now: internal/tui/inboxanswer.go:87 - backspace after three digits: with 3 options 1, 2, 3, backspace, enter sends "12" as own words instead of option 2. When the digits left name no option together, pick the one their last digit names; add the case to TestAnOptionIsPickedByItsNumberAndTheNumberTakenBack
+- **2026-12-28 02:49 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:50 · alex** — stop-after-fix gesetzt (worker): eine fix-now-Notiz der review, wenige Zeilen, kein Lock, kein Parser
+- **2026-12-28 02:52 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
