@@ -1,7 +1,7 @@
 ---
 id: 01MAWXXZJE43GEMB8F5XBDA5BZ
 title: "Offene Fragen und Erinnerungen aus dem Cockpit stehen auch in den Notifications (Comms, jaira inbox) und lassen sich dort beantworten"
-status: critique
+status: done
 ready: true
 creator: alex
 assignee: alex
@@ -22,38 +22,46 @@ related:
   - 01M8MATJVWTNTWS8075FVX6N7V
   - 01MAVJYVV2K84W0D10DQCN3SY9
   - 01M8AF7J4NW1AXQGMSDVB2GKN7
-commits: []
+commits:
+  - 7f96a4c26b40672572f5ed2a93ac7520b53bcdfc
+  - 132c2c1cf287f849a59446059ab1c48e78a45de8
+  - 370c6050b4e8f823c1aeb3ce0efc19d2368a7325
+  - eadbe86aa131f84df97f38807cafead337afa5c6
+  - 4b75b66ef67f719b2ab1dfdd99ec5a9e8e63f3e4
+  - 7184844a9e3947f8f1c51fce3de968e6fdc92861
+  - 72ead247b990bbbe50497f84918a154838233556
+  - 3e833df8731358469f9a84f10db757b094e2f258
 created-at: 2026-12-27T23:38:48Z
-updated-at: 2026-12-28T05:23:28Z
+updated-at: 2026-12-28T09:55:56Z
 updated-by: alex
-claimed-by: NVV6MG-1686292
-claimed-at: 2026-12-28T04:42:47Z
+claimed-by: NVV6MG-3855898
+claimed-at: 2026-12-28T06:15:18Z
 executed-by: opus-5-6 medium
 outcome-what: "Comms und 'jaira inbox' zeigen offene Chat-Fragen (neues Paket core/question, Art chat_question) und offene after-done-Schritte (after_done). Enter in Comms beantwortet eine Frage (internal/tui/inboxanswer.go); die Antwort liegt in ~/.jaira/questions/answers.json, bis ein Cockpit sie im 10-s-Takt abholt und wie einen Klick im Pane ausfuehrt (boardAnswers in register.tsx)."
 outcome-why: "Die Fragen aus dem Chat standen nur im Cockpit; wer das Board offen hatte, sah sie nicht und konnte sie dort nicht beantworten."
 outcome-resolves: "DoD 1-6 mit Tests belegt; Punkt 7 sieht ein Mensch an. Geprueft: zwei Boards und zwei Cockpits zugleich (Lock, versionierter Store), Fehler mitten im Abholen (Antwort bleibt), kaputte und fremde Dateien, .gitignore im Fragenordner. Die ganze Suite lief nicht (tests: affected)."
-review-summary: "Full review of the whole change at 7184844a9 (the last round is over 50 changed lines). Comms (key i) and 'jaira inbox' now read the question files the cockpit leaves in ~/.jaira/questions and list the open ones of this project with text and options; a question that also stands on its ticket is shown once, as the chat's. Enter on one in Comms opens it: arrows or a number pick an option, typing gives own words, enter keeps the answer in ~/.jaira/questions/answers.json. An open cockpit of the project looks for that file (every 10 s while a question is open, else once a minute), settles the question in the shared list, writes the record and the answer note on the ticket, and sends the answer to the session that asked. New since the last review: the settled question stays marked as 'sending' until the answer went out, so another cockpit takes over after 30 s when the first one ended in between. Steps still owed after done on one's own tickets are listed too. The web summary reads the questions through the same code as before, now shared."
+review-summary: "The board now shows the questions an agent put to you in a chat, not only the cockpit does. One reader (core/question) takes them from ~/.jaira/questions on this computer, only those of this project, and one function (inbox.WithChat) lists them for Comms, 'jaira inbox' and the page Messages of 'jaira web'; a question that also stands on its ticket is there once. In Comms, enter opens a question; a number, the arrows or your own words choose the answer. The answer waits in a file until an open cockpit passes it to the session that asked, notes it on the ticket and settles the question; if that cockpit ends before sending, another takes over. Steps still owed after done on your own tickets are listed too. This round merged upstream/master: the second reader and the second kind of entry that the web page had brought are gone, and the cockpit code is unchanged since 7184844a9. Full review, not a delta."
 review-gaps: |-
   note: limit: a cockpit that ends after sending the answer but before it clears the sending mark lets another send it a second time, with a second answer note on the ticket; chosen on purpose in the give-back (rarely twice rather than never)
   note: limit: a question answered in the chat comes back from the ticket's question field when the ticket changes more than a minute later with the question still set; the code prefers one shown twice over one nobody sees
   note: limit: the takeover between two cockpits is tested with one cockpit and a prepared list, not with two real processes on one store
-  note: elsewhere: core/mod/builtin/jaira-cockpit/tests/board.test.ts - clock-heavy tests reach their 5 s limit on a loaded machine (3 timed out here at load 11 with four runs side by side, all 3 passed when their blocks ran alone; "looked for twenty times" 2.5 s here, 2.2 s on master)
-test-verdict: "pass: round 5: 'an answer given on the board' 16/16 (a cockpit that ended before sending: another waits, then passes it on once), questions/dialogs/phone 113 and 58, question, tui, wintrap, role, web 172 green; clock-heavy test as fast as master (2.79 s against 2.85 s); in runs under foreign load some clock tests hit their 5 s, on master too; item 7 left for the person; whole suite: not run yet"
-hunt-verdict: "pass: bughunt done at 7184844a9, 0 change, 0 pre-existing"
+  note: elsewhere: core/mod/builtin/jaira-cockpit/tests/board.test.ts - clock-heavy tests reach their 5 s limit on a loaded machine (at load 20 to 26 the block "an answer given on the board" timed out in most tests, at load 9 all 16 passed, most in about 1 s)
+test-verdict: "pass: at 72ead247b - core/inbox, core/question, core/web, internal/wintrap whole, the shipped-version test, the Comms/inbox/chat/answer tests of internal/tui and the web/messages/summary/inbox/question tests of internal/cli ok, go vet of the touched packages ok for windows too; core/web/ui: npm ci, build (dist unchanged), check, 185 of 185 tests. core/mod is not changed by the merge, so its tests did not run again. Exercised with the binary on a scratch board: two chat questions, one also on its ticket, stand once each on the page Messages and in 'jaira inbox'; looking in Comms leaves them counted (2), an answer in Comms takes one off the page (1); two boards answering the same question at once keep one answer; a broken question file is named and the rest is listed; done on the page takes it off 'jaira inbox' too. DoD 1-6 hold; 7 is left for the person; whole suite: not run yet"
+hunt-verdict: "pass: bughunt done at 72ead247b, 0 change, 0 pre-existing"
 round: 6
 back-from: signoff
 back-by: person
 back-count: 1
-review-verdict: "accept: DoD 1 to 6 hold in the code and in their tests, both points of the give-back are fixed, no blocker found. Run here: question, inbox and wintrap packages, the shipped-version test, the Comms/inbox/web-summary tests of internal/tui and internal/cli, the web UI tests, and the cockpit blocks on questions, answers, phone, workers and pull requests; green, except 3 cockpit timeouts under load that passed when run again alone. The web build is unchanged. DoD 7 is the person's; the whole suite has still to run before acceptance"
-review-round: 5
-review-check: "1. cd ~/projects/.worktrees/jaira-bda5bz && go run ./cmd/jaira - the board opens  2. In a second terminal: cd ~/projects/.worktrees/jaira-bda5bz && go build -o ~/.cache/bda5bz/jaira ./cmd/jaira && PATH=~/.cache/bda5bz:$PATH claude --plugin-dir core/mod/builtin/jaira-cockpit - a session with this build's cockpit starts  3. Tell that session: end your answer with the lines 'needs you: BDA5BZ | Which way?', '1. Left (Recommended)', '2. Right' - the question appears in its Waiting for you pane  4. On the board press i - within seconds '? BDA5BZ  Which way?' stands under QUESTIONS, and its text shows both options  5. Press enter, 2, enter - the row goes and a line starting 'answered; an open cockpit of this project passes it on' appears  6. Look at the session (DoD 7, seen by a person) - within about ten seconds it receives 'BDA5BZ Which way?: Right', and the question is under Answered in the pane and gone from Comms"
+review-verdict: "accept: DoD 1 to 6 hold in the code and in their tests, also after the merge, no blocker found. Green here: core/question, core/inbox, wintrap, the shipped-version test, the inbox, chat, summary, message and answer tests of internal/cli and internal/tui, the web page's type check, its 185 tests and its build (same as the committed one), the cockpit tests on asks and three cockpit blocks on questions and answers; the rest of the cockpit tests was not run, its code is unchanged since the last review. DoD 7 is the person's; the whole suite has still to run before acceptance"
+review-round: 6
+review-check: "1. cd ~/projects/.worktrees/jaira-bda5bz && go run ./cmd/jaira - the board opens  2. In a second terminal: cd ~/projects/.worktrees/jaira-bda5bz && mkdir -p ~/.cache/bda5bz && go build -o ~/.cache/bda5bz/jaira ./cmd/jaira && PATH=~/.cache/bda5bz:$PATH claude --plugin-dir core/mod/builtin/jaira-cockpit - a session with this build's cockpit starts  3. Tell that session: end your answer with the lines 'needs you: BDA5BZ | Which way?', '1. Left (Recommended)', '2. Right' - the question appears in its Waiting for you pane  4. On the board press i - within seconds '? BDA5BZ  Which way?' stands under QUESTIONS FROM CHATS, and its text shows both options  5. Press enter, 2, enter - the row goes and a line starting 'answered; an open cockpit of this project passes it on' appears  6. Look at the session (DoD 7, seen by a person) - within about ten seconds it receives 'BDA5BZ Which way?: Right', and the question is under Answered in the pane and gone from Comms"
 review-verdict-gaps: |-
   note: limit: a cockpit that ends after sending the answer but before it clears the sending mark lets another send it a second time, with a second answer note on the ticket; chosen on purpose in the give-back (rarely twice rather than never)
   note: limit: a question answered in the chat comes back from the ticket's question field when the ticket changes more than a minute later with the question still set; the code prefers one shown twice over one nobody sees
   note: limit: the takeover between two cockpits is tested with one cockpit and a prepared list, not with two real processes on one store
-  note: elsewhere: core/mod/builtin/jaira-cockpit/tests/board.test.ts - clock-heavy tests reach their 5 s limit on a loaded machine (3 timed out here at load 11 with four runs side by side, all 3 passed when their blocks ran alone; "looked for twenty times" 2.5 s here, 2.2 s on master)
+  note: elsewhere: core/mod/builtin/jaira-cockpit/tests/board.test.ts - clock-heavy tests reach their 5 s limit on a loaded machine (at load 20 to 26 the block "an answer given on the board" timed out in most tests, at load 9 all 16 passed, most in about 1 s)
 stop-after-fix: ""
-given-back: 1 before round 5
+given-back: 1 before round 6
 ---
 
 # Offene Fragen und Erinnerungen aus dem Cockpit stehen auch in den Notifications (Comms, jaira inbox) und lassen sich dort beantworten
@@ -65,14 +73,15 @@ given-back: 1 before round 5
 - [x] Eine Antwort in Comms kommt beim Cockpit genauso an wie eine dort gegebene: die Frage ist ueberall erledigt, die Session bekommt die Antwort einmal, am Ticket steht die answer-Notiz; Test
   proof: board.test.ts 'an answer given on the board' > goes once to the session that asked, onto the ticket, into the record and off the list; TestAnAnswerWaitsUntilItIsTaken (core/question)
 - [x] Eine im Cockpit beantwortete Frage verschwindet aus Comms, und eine Frage, die auch im Feld 'question' des Tickets steht, erscheint nur einmal; Test
-  proof: TestAQuestionSettledInTheCockpitLeavesComms (internal/tui), TestAQuestionInTheChatAndOnItsTicketIsListedOnce (core/inbox)
+  proof: TestAQuestionSettledInTheCockpitLeavesComms (internal/tui), TestAQuestionInTheChatAndOnItsTicketIsListedOnce (core/inbox), TestAChatsQuestionIsOnThePageOnce (internal/cli, Seite Messages)
 - [x] Offene after-done-Schritte ('Owed after done') der eigenen Tickets stehen dort auch; Test
   proof: TestStepsOwedAfterDoneAreListed (core/inbox)
 - [x] Kein Text einer Frage geht auf einen Ref oder ins Netz; Test
   proof: TestAChatQuestionLeavesThisComputerNowhere (internal/cli); die answer-Notiz des Cockpits aus DoD 2 nennt die Frage wie bisher am Ticket
 - [x] core/release/notes/<ID>.md
   proof: core/release/notes/BDA5BZ.md
-- [ ] seen by a person: in Comms (i) eine offene Chat-Frage oeffnen, mit enter beantworten; die Antwort kommt in der Session an und die Frage verschwindet in Comms und im Cockpit
+- [x] seen by a person: in Comms (i) eine offene Chat-Frage oeffnen, mit enter beantworten; die Antwort kommt in der Session an und die Frage verschwindet in Comms und im Cockpit
+  proof: seen by alex in the cockpit
 
 ## Options
 
@@ -166,3 +175,21 @@ given-back: 1 before round 5
 - **2026-12-28 04:55 · alex** — waiting: gezielte Tests nach dem Merge (heavy --small, core/inbox, internal/tui, internal/cli) since 04:55
 - **2026-12-28 05:19 · alex** — waiting: kleine Testlaeufe core/role und core/web in der Warteschlange since 05:19
 - **2026-12-28 05:23 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:24 · alex** — critique: Merge gelesen, nichts offen. Entscheidungen im Merge: (1) inbox.Look nimmt die Fragen selbst (question.Reader), der zweite Leser und die Schluessel 'asked:' von 3RYR2E sind weg (nie veroeffentlicht). (2) eigener Abschnitt QUESTIONS FROM CHATS wie auf master, jetzt auch in Comms. (3) Ansehen macht eine Chat-Frage nirgends gelesen, wie auf master fuer die Seite: Comms und Seite teilen die Marken, sonst zaehlte die Seite sie nach einem Blick in Comms nicht mehr. (4) Die Seite zeigt den Titel des Chats nicht mehr, sondern die Frage als Titel und das Ticket unter 'about'.
+- **2026-12-28 05:24 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:24 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:24 · alex** — waiting: bug hunt ueber den Merge (Hintergrund-Agent) since 05:24
+- **2026-12-28 05:37 · alex** — hunt report: 0 findings | read whole: core/inbox/look.go, internal/cli/web_messages.go (new to the change through the merge), core/question/question.go, internal/tui/inboxanswer.go; read as a diff since 7184844a9 or against master: the other Go files, the cockpit hooks (unchanged since the last hunt), and of the web page NoticeList and MessagesPage, which show the questions; ran, green: heavy --small go test ./core/question ./core/inbox, and the inbox, chat, summary, message and answer tests of ./internal/cli and ./internal/tui | not checked: the cockpit tests and the web page in a browser were not run; what master itself brought (store.go, refsync, the rest of core/web) was not hunted; which path the cockpit files a question under in a worktree of a bare repository. Not fully fresh eyes: this hunter printed the ticket with its goal, outcome and notes before reading the skill that forbids it
+- **2026-12-28 05:37 · alex** — bughunt: done at 72ead247b - 0 findings (0 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/chatquestion.go core/inbox/chatquestion_test.go core/inbox/derive.go core/inbox/inbox.go core/inbox/inbox_test.go core/inbox/look.go core/inbox/private.go core/inbox/rows.go core/mod/builtin/jaira-cockpit/hooks/asks.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/asks.test.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/question/question.go core/question/question_test.go core/release/notes/BDA5BZ.md core/settings/settings.go core/shipped/shipped.sha256 core/ticket/store.go docs/COMMANDS.md docs/PHONE.md internal/cli/inbox.go internal/cli/inboxchat_test.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/cli/web_summary.go internal/cli/web_summary_test.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/inboxanswer.go internal/tui/inboxanswer_test.go internal/tui/model.go
+- **2026-12-28 05:38 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:38 · alex** — waiting: review durch einen neuen Agenten (Herdr-Tab) since 05:38
+- **2026-12-28 06:15 · alex** — review: give-back of 02:58, in free words, no numbered points: both still fixed, core/mod is identical to 7184844a9 and the block 'an answer given on the board' passes 16 of 16. Return of 04:42: done - upstream/master is merged, question.Reader is the one reader and inbox.WithChat the one kind of entry for Comms, 'jaira inbox' and Messages; TestAChatsQuestionIsOnThePageOnce
+- **2026-12-28 06:15 · alex** — review: done at 72ead247b
+- **2026-12-28 06:16 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 06:17 · alex** — report: upstream/master (3RYR2E) hineingenommen; ein Leser (core/question) und eine Art Eintrag fuer Comms, jaira inbox und die Seite Messages, nichts doppelt; in Comms eigener Abschnitt QUESTIONS FROM CHATS, eine Chat-Frage zaehlt bis zur Antwort | signoff, context 225k of 1000k, cache warm 60 min | offen: Punkt 7 (Mensch) auf https://claude.ai/artifact/8o2drBnGRW8mNduo9qcepD, Seite und ~/.cache/bda5bz auf 72ead247b; whole suite: not run yet; 4 note-Zeilen
+- **2026-12-28 09:34 · alex** — Accepted from signoff: angenommen:
+- note: limit: a cockpit that ends after sending the answer but before it clears the sending mark lets another send it a second time, with a second answer note on the ticket; chosen on purpose in the give-back (rarely twice rather than never)
+- note: limit: a question answered in the chat comes back from the ticket's question field when the ticket changes more than a minute later with the question still set; the code prefers one shown twice over one nobody sees
+- note: limit: the takeover between two cockpits is tested with one cockpit and a prepared list, not with two real processes on one store
+- note: elsewhere: core/mod/builtin/jaira-cockpit/tests/board.test.ts - clock-heavy tests reach their 5 s limit on a loaded machine (at load 20 to 26 the block "an answer given on the board" timed out in most tests, at load 9 all 16 passed, most in about 1 s)
+- **2026-12-28 09:34 · alex** — cockpit: accepted by the person, signoff -> done
