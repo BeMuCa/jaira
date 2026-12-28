@@ -66,8 +66,8 @@ func TestLockFileWaiterIsNotStarved(t *testing.T) {
 	}
 }
 
-// A long line of holders is not a stuck one: whoever is last waits longer than
-// lockTimeout and still gets the lock, as long as it keeps changing hands.
+// A long line of holders is not a stuck one: whoever is last waits far longer
+// than lockTimeout, forty writers on a busy Windows need over 10s (TJS93Y), and still gets the lock, as long as it keeps changing hands.
 func TestLockFileWaitsOnWhileTheLockChangesHands(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "x.lock")
@@ -80,7 +80,7 @@ func TestLockFileWaitsOnWhileTheLockChangesHands(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		for start := time.Now(); time.Since(start) < lockTimeout+time.Second; {
+		for start := time.Now(); time.Since(start) < 2*lockTimeout+time.Second; {
 			time.Sleep(200 * time.Millisecond)
 			hold() // the next holder, with no gap for the waiter
 		}
@@ -176,12 +176,67 @@ func TestLockFileAndAnOlderJairaExcludeEachOther(t *testing.T) {
 	wg.Wait()
 }
 
-// Mutate holds the ticket's lock while it waits for the outbox's and the
-// journal's. Together they leave time for the work itself before the ticket's
-// lock counts as a dead holder's.
-func TestLockWaitsInsideALockEndBeforeItIsStale(t *testing.T) {
-	if left := lockStale - 2*lockMaxWait; left < lockTimeout {
-		t.Errorf("two waits of %v leave %v of %v", lockMaxWait, left, lockStale)
+// A holder that works or waits for long, Mutate waits for two more locks inside
+// the ticket's, renews its lock, so that nobody takes it for a dead one's.
+func TestLockFileStaysFreshWhileHeld(t *testing.T) {
+	t.Parallel()
+	if lockBeat <= lockTimeout || lockStale < 2*lockBeat || lockHold < 2*lockMaxWait {
+		t.Errorf("beat %v, timeout %v, stale %v, hold %v, longest wait %v", lockBeat, lockTimeout, lockStale, lockHold, lockMaxWait)
+	}
+	path := filepath.Join(t.TempDir(), "x.lock")
+	unlock, err := lockFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(path, old, old); err != nil {
+		t.Fatal(err)
+	}
+	for start := time.Now(); time.Since(start) < 2*lockBeat; time.Sleep(50 * time.Millisecond) {
+		if fi, err := os.Stat(path); err == nil && time.Since(fi.ModTime()) < lockStale {
+			break
+		}
+	}
+	if breakStale(path) {
+		t.Error("the lock of a living holder was broken")
+	}
+	unlock()
+	if exists(path) {
+		t.Error("lock left behind")
+	}
+	// A second call does not take the next holder's lock away.
+	next, err := lockFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer next()
+	unlock()
+	if !exists(path) {
+		t.Error("the second unlock removed somebody else's lock")
+	}
+}
+
+// A lock file that cannot be removed at once is removed as soon as it can be.
+// On Windows an open handle is the cause: TestUnlockWaitsForAnOpenHandle.
+func TestUnlockTriesAgain(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a directory that refuses the removal")
+	}
+	t.Parallel()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "x.lock")
+	unlock, err := lockFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	time.AfterFunc(300*time.Millisecond, func() { os.Chmod(dir, 0o755) })
+	unlock()
+	if exists(path) {
+		os.Chmod(dir, 0o755)
+		t.Error("lock left behind")
 	}
 }
 
