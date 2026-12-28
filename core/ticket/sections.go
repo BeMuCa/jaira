@@ -116,7 +116,8 @@ func scanSections(lines []string) []sectionLine {
 		case quoted && in == 0:
 			isHeading = ok && named&gates != 0
 		case quoted:
-			isHeading = false
+			// Except below Options, for the reason given at the level-one case.
+			isHeading = ok && level >= 2 && in.has(SectionOptions) && named&(held|gates) != 0
 		case level == 1 && in != 0 && stack[len(stack)-1].level > 1:
 			// Below a "## " section level one is a comment in a block nobody closed
 			// far more often than a heading. Below Options one that names a checklist
@@ -179,13 +180,10 @@ func isNoteHeading(line string) bool {
 }
 
 // isSectionLine reports whether a line is a section heading as jaira writes it:
-// two signs at the start of the line and nothing but the name.
+// two signs at the start of the line, a space and nothing but the name.
 func isSectionLine(line string) bool {
-	if !strings.HasPrefix(line, "##") || strings.HasPrefix(line, "###") {
-		return false
-	}
-	text, ok := HeadingText(line)
-	return ok && BareSectionName(text)
+	text, ok := strings.CutPrefix(line, "## ")
+	return ok && BareSectionName(strings.TrimSpace(text))
 }
 
 // opensComment reports whether an HTML comment starts a line and stays open. One

@@ -86,6 +86,8 @@ var sectionBodies = map[string]struct {
 	"level one below the options":                  {"## Options\n- [x] o\n# After done (release)\n- [ ] a\n## Options\n# Implementation plan\n- [ ] b\n", [4]string{"", "b", "o", "a"}},
 	"fence closed in a later section":              {"## Definition of Done\n- [ ] a\n```sh\nmake\n## Options\n- [x] o\n## Plan\n- [ ] p\n```\nx\n```\n", [4]string{"a", "p", "o"}},
 	"comment closed in a later section":            {"## Options\n- [x] o\n<!-- todo\n## Plan\n- [ ] p\n<!-- steps -->\n", [4]string{"", "p", "o"}},
+	"glued name in a fence":                        {"## Definition of Done\n- [x] a\n```sh\n##notes\n##options\n```\n- [ ] b\n<!--\n##plan\n-->\n- [ ] c\n", [4]string{"a b c"}},
+	"longer names in a stray fence":                {"## Options\n- [x] o\n```\n## Implementation plan\n- [ ] p\n## Options\n```\n## Definition of Done (must)\n- [ ] a\n```sh\nx\n```\n", [4]string{"a", "p", "o"}},
 	"level-one sections":                           {"# Definition of Done\n- [ ] a\n# After done\n- [ ] b\n", [4]string{"a", "", "", "b"}},
 	"proof below a remark":                         {"## Definition of Done\n- [ ] a\n  proof: x\n- [ ] b\nremark\nproof: no\n- [ ] c\n\nproof: no\n", [4]string{"a(x) b c"}},
 	"second proof":                                 {"## Definition of Done\n- [ ] a\n  proof: x\n  proof: y\n", [4]string{"a(x)"}},

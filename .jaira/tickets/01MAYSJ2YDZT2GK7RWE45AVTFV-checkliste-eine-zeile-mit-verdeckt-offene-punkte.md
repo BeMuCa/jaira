@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:00:53Z
-updated-at: 2026-12-28T19:08:15Z
+updated-at: 2026-12-28T19:13:38Z
 updated-by: Sascha
 claimed-by: NVV6MG-2771529
 claimed-at: 2026-12-28T17:30:07Z
@@ -26,13 +26,13 @@ outcome-what: "The checklist walk of PR 392 (kinan9011) decides which section a 
 outcome-why: "Any line starting with # ended a checklist, so open items below '#79 is the cause' were not counted and the ticket passed the gate; a proof: line in a later remark replaced the evidence."
 outcome-resolves: "Open items below such a line, a subheading, a code comment or an item's own text are counted. Checked: unusual input (CRLF, fences, 200k fence lines, glued names), old against new on 986 real tickets without a difference; error paths, concurrency and permissions: nothing changed, the code is pure string work inside the existing lock."
 review-summary: none
-review-gaps: "round 3: nothing to remove. Round 1: removed four exported heading lists without a user outside core/ticket"
+review-gaps: "round 4: nothing to remove. Round 1: removed four exported heading lists without a user outside core/ticket"
 test-verdict: "pass: core/ticket, core/gate, core/move, the changed tests in internal/cli and internal/tui, wintrap and the shipped-file check green at 744f250de; DoD 1-4 verified in the tree. Scratch board: '#79' line and a later 'proof:' line - before, one item, complete; now two items, first proof kept, move to done refused with exit 3 naming the open item; unknown item exits 3; a parallel dod and note both land. Not run here (machine full, teamlead's decision): whole suite, wide internal/cli, cockpit and page tests - CI of the pull request runs them; the two new cockpit assertions were run directly against board.ts and hold"
-hunt-verdict: "fail: bughunt done at 57685323d, 3 change, all blockers: a block reaches over real section lines; a level-one After done or Plan below Options no longer opens"
-round: 4
+hunt-verdict: "fail: bughunt done at e908606be, 2 change: a glued '##notes' in a fence ends a section; a longer Plan heading below Options is swallowed by a stray fence"
+round: 5
 back-from: testing
 back-by: lane
-back-count: "0"
+back-count: 1
 ---
 
 # Checkliste: eine Zeile mit # verdeckt offene Punkte vor dem Tor
@@ -103,3 +103,13 @@ back-count: "0"
 - **2026-12-28 19:06 · Sascha** — decision (worker 2026-12-28): third send-back from testing. The findings all come from one thing: a fence or comment may reach over a real section line, and each round added a special case for it. That goes. One rule instead: a line '## <bare section name>' at the start of a line, the form jaira writes, is always a heading; no block reaches over it, wherever its closing sign stands. This replaces the cut at Progress and the exception for a quoted Definition of Done. Below Options a level-one heading naming a checklist opens it again, because nothing waits for an option. Knowingly left: a ticket sample pasted at column 0 with a bare '## Progress' or '## Plan' line ends the section, fenced or not; jaira note writes below such a line too, and the old parser did the same. No criterion is touched.
 - **2026-12-28 19:06 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 19:08 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:08 · Sascha** — critique round 4: read the third hunt's findings and the answer. One rule in place of two special cases, the walk got shorter in rules. Nothing to send back.
+- **2026-12-28 19:08 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:08 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:11 · Sascha** — bughunt: change: blocker: core/ticket/sections.go:109 with isSectionLine :183 - class: a section heading that is not the bare '## <name>' form (more words, a colon, or level one) is still swallowed by a fence or comment that nobody closed above it and that a later sign closes; its open boxes then become options, which no gate reads. Example: '## Options', '- [x] o', a lone fence sign, '## Implementation plan', '- [ ] open', then a complete sh fence: the open step is an option and the move to done has no plan_incomplete. Same for '## Definition of Done (must)', '## Definition of Done:' and '# Options' / '# Definition of Done': 0 criteria. Master reads all four correctly, 57685323d and e908606be do not, so the ticket brought it in. Only hand-written headings reach it; markdown itself also reads those lines as code. ran: jaira move --to done --dry-run --json on a scratch board (control without the lone fence sign gives plan_incomplete), ParseDoDItems-level scratch test on master, 57685323d and e908606be
+- **2026-12-28 19:11 · Sascha** — bughunt: change: blocker: core/ticket/sections.go:183 (isSectionLine), used at :109 - class: a bare section name behind two signs inside a properly closed fence or comment ends the Definition of Done, and the open boxes below it pass the move to done. isSectionLine is wider than its comment ('as jaira writes it'): it also takes the glued form, so a shell comment '##notes' or '##options' counts, which jaira never writes and the decision note of 19:06 does not name. Example: '- [x] a', an sh fence holding '##notes' and 'make', '- [ ] open' gives 1 criterion instead of 2; '## Options' in an md fence and '## Notes' in an HTML comment do the same. The spaced form is what that decision knowingly leaves; the glued one is not covered by it. 57685323d counted all of these, master did not; marked change because e908606be wrote the line. ran: jaira move --to done --dry-run --json on a scratch board (no needs_nonmodel_signal for '##notes' and '## Options'; control with the plain fence has it), scratch test on all three versions
+- **2026-12-28 19:11 · Sascha** — hunt report: 2 findings, both change and blockers, as notes on 5AVTFV; the second is partly the knowingly left case, new in it is the glued form | read as a diff since 57685323d: core/ticket/sections.go (whole again, the walk is one function) and sections_test.go; checklist.go, body.go, bodyview.go read again as callers; the other files have no change since | not checked: the full test suites (core/ticket, CLI, TUI, cockpit) were not run; before reading the skill this hunter printed the whole ticket with jaira show, so it knew goal, outcome, decisions and the earlier findings and was not a fresh reader
+- **2026-12-28 19:12 · Sascha** — bughunt: done at e908606be - 2 findings (2 change, 0 pre-existing) in 2 changed files, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/gate/plan_test.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/5AVTFV.md core/shipped/shipped.sha256 core/ticket/afterdone_test.go core/ticket/body.go core/ticket/bodyview.go core/ticket/bodyview_test.go core/ticket/checklist.go core/ticket/notebreak_test.go core/ticket/schema.go core/ticket/sections.go core/ticket/sections_test.go core/web/ui/dist/assets/index-BHR-6F7B.js core/web/ui/dist/index.html internal/cli/noteslast_test.go internal/cli/resume.go internal/cli/tickets.go internal/tui/checklist_test.go internal/tui/view.go
+- **2026-12-28 19:12 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:13 · Sascha** — round 5 answers the fourth hunt: a section line needs the space jaira writes ('##notes' in a fence is text), and below Options a quoted heading of level two or more that names a checklist opens it, as level one does unquoted. Rule behind both: what is ambiguous is counted where a gate waits for it. After this, by the decision of 19:06, a finding that needs a stray fence sign plus a hand-written heading is an edge for a note, not a new round.
+- **2026-12-28 19:13 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
