@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-28T00:21:54Z
+updated-at: 2026-12-28T00:22:49Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -30,6 +30,8 @@ outcome-why: "The chat listed everybody who was active in 30 days, also people w
 outcome-resolves: "All items but the one a person sees. Class: every path that wrote the key unasked (board start, inbox, msg, worker commands) goes through Box.PublishKey, which asks for a mailbox first. Checked: concurrency (the off switch is read again on the newest list inside the leased write), error paths (offline and unshared boards keep the yes, a refusal drops it and is told), input (joined lines, token twice, two people in one clone), permissions (a key a stranger puts on a line can make that person's computer add its public key too; it is told)."
 review-summary: none
 review-gaps: "none left: the reading of the recent authors in the TUI went with its last caller; identity.Active stays, 'jaira people' and 'jaira msg' use it"
+test-verdict: "fail: no git repository is taken for no remote yet"
+hunt-verdict: "fail: bughunt done at 5d747f973, 6 change, 2 blockers (a mailbox under an unlinked name, a kept yes overrules a later off)"
 ---
 
 # Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an
