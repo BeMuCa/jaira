@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T05:11:42Z
+updated-at: 2026-12-28T05:25:44Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -207,3 +207,4 @@ given-back: 0 before round 14
 - **2026-12-28 05:07 · Berk** — Back from testing: three blockers of the hunt at 4374bb226, all through links. Fixed: (1) boards create read private files through a linked, lane-less .jaira/boards/<name>/lanes; (2) the check stopped at any directory named .jaira, now at the topmost one; (3) boards publish --force replaced files behind a linked shared/<you>/boards. Also the edge: catalogue paths are compared as absolute ones. Tests red before, green after: TestABoardIsNotWrittenThroughALink, TestTheLinkCheckGoesUpToTheRepositorysOwnJaira.
 - **2026-12-28 05:07 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 05:11 · Berk** — elsewhere: 'jaira lanes publish' without --force writes through a dangling link and creates the file outside the repository (core/lane/share.go copyLane; Adopt and RefreshDrift write the same way, read but not run). Older than this ticket (0a15748b6). Belongs to DD66WZ, which could not be amended here: the installed jaira does not write a ticket that is only on its ref.
+- **2026-12-28 05:25 · Berk** — bughunt: change: core/lane/links.go:16 (noLinks) - class: the link itself is looked at through the path as typed, the directories above it through the cleaned path, so a '..' behind a link is resolved differently by the two and the link drops out of the check; example: .jaira/shared/filmlink links outside, 'jaira lanes adopt .jaira/shared/filmlink/../../review.md' exits 0 and copies the lane from outside into the personal catalogue. Edge: jaira never prints such a path, a person has to type it, only a file that parses as a lane is copied, and nothing is lost; ran: that command. filmlink/, filmlink/. and a shell standing inside the link are refused
