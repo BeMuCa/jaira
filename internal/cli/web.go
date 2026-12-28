@@ -141,8 +141,8 @@ code) once and stays open for 12 hours or until "Lock", in all repositories;
 every Execute is signed on the phone, for that ticket of that repository as it
 was shown and once only. An open cockpit in that repository checks the
 signature again, carries the decision out and answers on the page; without one
-the decision waits. Such a phone also changes the assignee of a ticket, under
-Board, without a cockpit. Known limit: a program running as your user can still call
+the decision waits. Such a phone also creates a ticket and changes the assignee
+of one, under Board, without a cockpit. Known limit: a program running as your user can still call
 'jaira move --force'; the signature protects the page, not the machine.
 docs/PHONE.md walks through it.
 

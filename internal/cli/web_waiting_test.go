@@ -246,3 +246,61 @@ func TestWebRefusesABadAllowHost(t *testing.T) {
 		}
 	}
 }
+
+// A name chosen on a board without a remote is in no people list, so the git
+// name is only one of the person's names: the waiting page counts every one of
+// them, as the board's cards do, and nothing that merely looks like one.
+func TestWebWaitingKnowsEveryNameOfMine(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not on PATH")
+	}
+	home := t.TempDir()
+	t.Setenv("JAIRA_HOME", home)
+	t.Setenv("JAIRA_LANES_DIR", filepath.Join(home, "no-lanes"))
+	t.Setenv("JAIRA_USER", "")
+	mustWrite(t, filepath.Join(home, "identity"), []byte("ada@old.example\n"))
+	dir := t.TempDir()
+	gitRun(t, dir, "init", "--quiet")
+	gitRun(t, dir, "config", "user.name", "gitada")
+	gitRun(t, dir, "config", "user.email", "gitada@example.test")
+	cliOK(t, dir, "init")
+	mine := map[string]bool{}
+	for assignee, is := range map[string]bool{
+		"gitada": true, "GitAda": true, "gitada@example.test": true, "ada@old.example": true, "Ada L": true,
+		"gitad": false, "gitada2": false, "Ada": false, "Ada Lovelace": false, "gitada@example.org": false,
+	} {
+		id := createTicket(t, dir, "For "+assignee, "--assignee", assignee)
+		cliOK(t, dir, "move", id, "--to", "signoff", "--force")
+		mine[id] = is
+	}
+	if err := answerFromPage(dir, web.NameAnswer{Do: "set", Name: "Ada L"}); err != nil {
+		t.Fatal(err)
+	}
+
+	src, err := newWebSource(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := src.Waiting()
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]bool{}
+	for _, x := range got.Tickets {
+		listed[x.Ticket["id"].(string)] = true
+	}
+	board, err := src.Board("", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Me != "Ada L" || len(board.Tickets["signoff"]) != len(mine) {
+		t.Fatalf("me %q, %d cards in signoff", got.Me, len(board.Tickets["signoff"]))
+	}
+	for _, x := range board.Tickets["signoff"] {
+		id, title := x["id"].(string), x["title"]
+		card := x["card"].(web.Card)
+		if listed[id] != mine[id] || got.Gone[id] == mine[id] || card.AssigneeMe != mine[id] {
+			t.Errorf("%s: listed %v, gone %v, card mine %v; want mine %v", title, listed[id], got.Gone[id], card.AssigneeMe, mine[id])
+		}
+	}
+}
