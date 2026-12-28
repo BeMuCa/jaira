@@ -1,7 +1,7 @@
 ---
 id: 01MASY0EJRATMDH2TF73CFN1YW
 title: "Die Ticket-Datei im Repo ist ein Abzug des Refs: jaira schreibt sie beim Commit, die CI prueft sie"
-status: signoff
+status: done
 ready: true
 creator: Sascha
 goal: "Commits und PRs zeigen das Ticket neben dem Code, ohne dass jemand die Datei pflegt oder sie vom Ref abweicht."
@@ -34,11 +34,15 @@ commits:
   - 8da150002a59d5bb9061a6b10377acab5350bd98
   - 98cba1f178728b89e524e972cd43e284bf8f2d81
   - ce7058f535a8a815f1d64ca20f63376a8630dfcc
+  - 12f53c769b745946d5f5415cd9f7697240b7f7a7
+  - 24baf145426ca980083396a0ebe4c7a6a4414b26
+  - 3bd196da7c84e4bbcc6da228ee4c56c57211cb58
+  - c74c29a69ddbb5709c7366d9e3885502d35e6634
 created-at: 2026-12-26T19:42:26Z
-updated-at: 2026-12-28T08:54:55Z
+updated-at: 2026-12-28T19:05:58Z
 assignee: alex
 assigned-by: alex
-updated-by: alex
+updated-by: Sascha
 claimed-by: NVV6MG-2309794
 claimed-at: 2026-12-28T08:31:32Z
 executed-by: opus-5-6 medium
@@ -216,3 +220,17 @@ given-back: 0 before round 8
 - **2026-12-28 08:51 · alex** — review: done at c74c29a69
 - **2026-12-28 08:51 · alex** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-28 08:54 · alex** — report: ein Commit mit Code traegt die Ticket-Datei aus dem Ref (Hooks von claim/pull/take/share, jaira export), Schreibbefehle fassen die Datei nicht mehr an, CI prueft sie; seit der ersten Review: worker start --on lehnt Ungesendetes ab, ein von Hand geaenderter Hook bleibt liegen | signoff, context 158k of 1000k, cache warm 60 min | offen: Mensch: Abnahme https://claude.ai/artifact/CsAneCnVLLHV7JSEUmY7aJ ; whole suite: not run yet; master mergen, sobald 2XBQ9C gelandet ist; nicht ohne MRBFRQ ausliefern; KWD5WJ ist doppelt zu 2XBQ9C; Uhr-Kante nach jaira restore (aelter) ohne Ticket; Branch nicht gepusht; jaira 0.8.2 ist da, Update nicht gemacht
+- **2026-12-28 19:03 · Sascha** — Accepted from signoff: angenommen:
+- note: limit: in einem von Hand geaenderten Hook prueft jaira nur, ob seine Zeile woertlich dasteht, nicht ob sie erreicht wird; eine andere Schreibweise wird weiter angemahnt (Entscheidung Teamlead 2026-12-28)
+- note: limit: liegt jairas eigener Hook unveraendert in einem Ordner, auf den core.hooksPath zeigt, sagt jeder claim, die Zeile fehle, obwohl der Commit das Ticket traegt; nur die Meldung ist falsch
+- note: limit: Nicht ohne das folgende Migrations-Ticket ausliefern, so steht es im Kontext des Tickets
+- note: elsewhere: core/ticket/store.go (RestoreFrom) mit core/refsync/refsync.go (isStale) - nach jaira restore eines abgelehnten Tickets kann bei vorgehender Uhr der naechste Schreibbefehl neuere Aenderungen anderer verwerfen; laut Bug-Hunt auch schon auf der Merge-Basis so, im Code nachgelesen, nicht selbst nachgestellt; neues Ticket
+- note: elsewhere: core/gitref/local.go:173 (IsDeletion) - auf einem Board in einem Unterordner des Repos loescht jaira create das neue Ticket; war vor diesem Ticket da, Tickets KWD5WJ und 2XBQ9C
+- **2026-12-28 19:03 · Sascha** — cockpit: accepted by the person, signoff -> done
+- **2026-12-28 19:05 · Sascha** — PR von CFN1YW steht: nichts gepusht, kein PR offen. Zwei Punkte brauchen eine Antwort.
+A. Konflikt mit upstream/master in core/ticket/store.go, eine Stelle: beide Seiten haben dort eine neue Funktion angefuegt (hier WriteAtomicExecutable, in master KeepOutOfGit). Sie schliessen sich nicht aus.
+B. AGENTS.md und CLAUDE.md sind geaendert und nicht committet: der jaira-Block steht dort wieder im Text von 0.8.3 und nimmt den neuen Text dieses Tickets zurueck. Ausserhalb des Blocks ist nichts geaendert.
+1. (Empfehlung) Beide Funktionen behalten, AGENTS.md und CLAUDE.md auf den Commit-Stand zuruecksetzen, dann ganze Suite, Push und PR.
+2. Nur den Konflikt so loesen; die beiden Dateien bleiben uncommittet liegen und kommen nicht in den PR.
+3. Nichts tun; ein Mensch oder der Worker des Tickets loest beides, danach laeuft diese Rolle neu.
+- **2026-12-28 19:05 · Sascha** — decision (teamlead 2026-12-28): kein eigener Pull Request. Der Branch steckt ganz in feat/mrbfrq und geht mit MRBFRQ in einem Pull Request auf master; allein ausgeliefert fehlt die Migration.

@@ -1,7 +1,7 @@
 ---
 id: 01MASY0JV4RDVWC97D4ZMRBFRQ
 title: jaira update hebt vorhandene Ticket-Dateien verlustfrei auf ihren Ref
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 goal: "Wer sein Board aktualisiert, verliert keine Aenderung, die nur in einer Ticket-Datei steht."
@@ -26,7 +26,7 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:30Z
-updated-at: 2026-12-28T18:31:37Z
+updated-at: 2026-12-28T19:26:18Z
 assignee: alex
 assigned-by: alex
 updated-by: Sascha
@@ -37,7 +37,7 @@ outcome-what: "jaira update compares every ticket file of every worktree with it
 outcome-why: "since CFN1YW the file is a copy of the ref, and the next export would write over what only the file holds; merging fields guessed, so whole states are compared"
 outcome-resolves: "each case has a test in internal/cli/updatelift_test.go; a copy is kept and named; filed or deleted tickets stay off the board; the second update writes nothing; jaira restore no longer waits for its own lock"
 review-summary: "none"
-review-gaps: "foresight gone, the dry run uses noted itself; one compare form for both sides; nothing dead"
+review-gaps: "spaced and withoutNotes are two short steps of one compare; nothing dead"
 hunt-verdict: "pass: bughunt done at fbb2ca0a0, 2 change (edges, no blocker: text under update's own note, a second file that differs only in stamps), 0 pre-existing"
 test-verdict: "pass: at fbb2ca0a0 TestUpdate* of internal/cli, core/merge, gitref, refsync, wintrap and core/role green (RC=0), vet and the CI gates for commits, refs and the shipped list RC=0; by hand on a scratch board at 006e3f689: two updates at once keep both changes, no copy possible exits 1 with the ref untouched. DoD 6 open: -race of internal/cli runs in the pull request's CI (teamlead)"
 round: 9
@@ -231,3 +231,8 @@ waiting: TestUpdate(NotesNo|Shows|TakesThe) of internal/cli (own background run)
 - **2026-12-28 18:29 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 18:31 · Sascha** — nothing is left out of the file's side any more; of the ref only a note of update the file has not word for word, and the note says so.
 waiting: TestUpdate*, core/refsync and the small packages (own background run) since 18:31
+- **2026-12-28 19:25 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:25 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:26 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:26 · Sascha** — core/refsync whole hit its 40 min limit on a machine at load 28 (no hang: the running test was 13 s old, no failed test); runs again in parts.
+waiting: bug hunter over the fix since 2090a5b55, core/refsync in parts and the small packages (own background runs) since 19:26
