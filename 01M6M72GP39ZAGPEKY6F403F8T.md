@@ -17,7 +17,7 @@ related:
   - 01M67K72RDJY2N2R2KQGATDG74
 commits: []
 created-at: 2026-11-04T21:22:37Z
-updated-at: 2026-12-28T01:11:19Z
+updated-at: 2026-12-28T01:11:21Z
 updated-by: Berk
 question: ""
 ---
@@ -27,6 +27,7 @@ question: ""
 ## Definition of Done
 
 - [ ] Ein Board-Typ fuer den Schwarm ist mit 'jaira boards create --type' anlegbar; Test
+- [ ] Je Agent der Schwarm-Lane sind Level, Modell und Anbieter einstellbar (haengt am Milestone fuer andere Anbieter)
 
 ## Options
 
