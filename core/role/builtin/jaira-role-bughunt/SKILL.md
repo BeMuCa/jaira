@@ -36,7 +36,8 @@ You change nothing: no source file, no commit, no `jaira move`, no `dod`, no
   **modules whole**: where a file is one part of a unit (a Go package, a class
   split over files, a service with its store), the unit. A lost update or a
   swallowed error is rarely visible in the lines that changed; it is visible in
-  how they meet the rest.
+  how they meet the rest. Under `deleted by the change:` ask what each file did,
+  and who still relies on it.
 - **`fix`** — the files were read whole already, and reading them whole again
   only finds the next old defect, round after round. Read the correction with
   the `git diff` it prints, and what the correction touches: the function
@@ -193,16 +194,18 @@ places carry it.
 Mark every finding as one of two, and check it — do not guess:
 
 - **`change`** — this change brought the defect in: a line on the path that
-  triggers it was written by a commit that names the ticket id, or is not
-  committed yet.
+  triggers it was written by a commit under `commits of the change:` in
+  `jaira hunt <id>`, or is not committed yet.
 - **`pre-existing`** — the defect was there before: every line on that path,
   and the call that reaches it, is older than the ticket's commits, and the
   input that triggers it reached it before this change, too.
 
 ```bash
-git blame -L <from>,<to> -- <file>               # who wrote the lines the defect rests on
-git log -1 --format=%B <commit> | grep -i <id>  # does that commit name the ticket id?
+git blame -l -s -L <from>,<to> -- <file>   # the commit of each line the defect rests on
 ```
+
+Look each commit up in that list; its message would tell you what the change is
+for.
 
 A line shown as `Not Committed Yet` belongs to the change. Look at the caller
 too: old code that a new call now reaches with input it never got before is a

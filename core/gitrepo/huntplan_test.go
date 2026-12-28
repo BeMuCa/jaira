@@ -118,6 +118,9 @@ func TestHuntPlanRebased(t *testing.T) {
 		if p.Read != want || !slices.Equal(p.Whole, []string{"a.go"}) {
 			t.Errorf("%s: read %s %v, want %s [a.go]", note, p.Read, p.Whole, want)
 		}
+		if !slices.Equal(p.Deleted, []string{"gone.go"}) {
+			t.Errorf("deleted %v, want [gone.go]", p.Deleted)
+		}
 	}
 }
 
@@ -196,6 +199,14 @@ func TestHuntPlanCountsWhatTheGateCounts(t *testing.T) {
 			tk.Body += "\n- **2026-12-28 08:00 · t** — bughunt: done at " + p.Head + " - first hunt, 0 findings; files: f.go\n"
 			if p, err = repo.HuntPlan(tk); err != nil || p.Read != ReadNothing {
 				t.Errorf("after the hunt: %s, %v; want nothing", p.Read, err)
+			}
+			// Master merged in moves HEAD and makes nothing due.
+			git(t, dir, "checkout", "-q", "-b", "master2", "HEAD~1")
+			fixtureCommit(t, dir, map[string]string{"up.go": "u"}, "feat(YYYYYY): up", at)
+			git(t, dir, "checkout", "-q", "-")
+			git(t, dir, "merge", "-q", "--no-ff", "-m", "chore(ESGK5H): merge master", "master2")
+			if p, err = repo.HuntPlan(tk); err != nil || p.Read != ReadNothing {
+				t.Errorf("after a merge from master: %s, %v; want nothing", p.Read, err)
 			}
 		})
 	}

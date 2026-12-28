@@ -1460,6 +1460,7 @@ a5e85fe6229c6ac419240ce9eb4ba56a7ace38e7d160cd7100145c165b3f02a5  core/role/buil
 7cf17ba6f6dc9d1fed3d340ccf7dc6fad1bb704731f5b9f1eae0fa24fd483149  core/role/builtin/jaira-role-acceptance/SKILL.md
 8c4d47991516043b0da885e3c969fce9e11508796f4f5e5b35336bcbb1591b7c  core/role/builtin/jaira-role-acceptance/SKILL.md
 a7a39adfbc0b1c84be3f830c01e940e1735c0bd9456430f5fcfb34c7b0add15b  core/role/builtin/jaira-role-acceptance/SKILL.md
+c28691743a929aea47e036e8cc6816489d9e366b97325796ce3cb5c8dac0c2bc  core/role/builtin/jaira-role-acceptance/SKILL.md
 ee1cfbedad113f835506bc395766bccc0b87d06495b500fe151bec3c18c25abd  core/role/builtin/jaira-role-acceptance/SKILL.md
 fd5a41aeee713af8ffa28ec84f6d3228f18381843fb33c8a4138adc296680e07  core/role/builtin/jaira-role-acceptance/SKILL.md
 17335440dc3747adc817bce85fb9c658bdea28f687f05b861454a304a15a27ce  core/role/builtin/jaira-role-acceptance/build.py
@@ -1499,6 +1500,7 @@ f9e5c23048b1ff886d0f0238ece3c2aa8fe3364b68a3b53b4ac76c4a389234a1  core/role/buil
 7e70e78546474c586fcd8cab9815187cc37501aeaababf68c59bdfe5ba1d406b  core/role/builtin/jaira-role-bughunt/SKILL.md
 9ac0051310f3e8d14979935d019287a583cc0e3bbcfbc6a153a056dedbc8c800  core/role/builtin/jaira-role-bughunt/SKILL.md
 cea19a2aec991b52fd7e4bcba9d50d7b13a887f6d0fd509ed2dbadeb5f4f1cd4  core/role/builtin/jaira-role-bughunt/SKILL.md
+f40e27fb014a7dcc6fdc47984096d77f94426f72b37ad7b2ec58b70fafc0ba1a  core/role/builtin/jaira-role-bughunt/SKILL.md
 03cbcc9efdc00a59c6e33a930b9c1edcb59125d89dcc9133954ada57bd22c25c  core/role/builtin/jaira-role-lane/SKILL.md
 064f0156b7ed5dc8ad5ec117c3f723ddeaf24b9f319e041bc33a907ac34d17b8  core/role/builtin/jaira-role-lane/SKILL.md
 071dd62697eb72657c2acd1deb338a042541cb67d95bc8e9e3b056e9e4a3dddd  core/role/builtin/jaira-role-lane/SKILL.md
@@ -1689,6 +1691,7 @@ f1f33fda30d3e4eaaa703e82d36f862e239ead8e45e2b3f8f6aad4c998b6e47b  core/role/buil
 5a4b2bcb7e203dd0155d7a8de57bcfff0590d5d5acfdf9c75cf27c7264910b7c  core/role/builtin/jaira-role-signoff/SKILL.md
 5b5608171c4ab0411fdff93016e2df78a918007f9d35abaa38eb36aab68222c9  core/role/builtin/jaira-role-signoff/SKILL.md
 6cf8b85e6294048775c19d0ebeab182de1b6443b249ed72594f0d6c6cd76d7ce  core/role/builtin/jaira-role-signoff/SKILL.md
+7a810b916ee61398872b22fa19bc86ea4c1e5d2d9d417fb99eb4af5304017c85  core/role/builtin/jaira-role-signoff/SKILL.md
 81470998f6e9932a4becc49fcbb555f5f3b71f2057ec35ea8eaa6a8a8c78bfeb  core/role/builtin/jaira-role-signoff/SKILL.md
 86bfdc935aa3d2a38bd8e1189e863c3835d7b22475bb4ac2ad36b0b2e07c2125  core/role/builtin/jaira-role-signoff/SKILL.md
 90df183afb288c83d3ac8d0cd3ba302404e14315c2dbd65caa522b7b5bea0e02  core/role/builtin/jaira-role-signoff/SKILL.md
@@ -1756,6 +1759,7 @@ f42d7a89bc153e3d1f01cf3d12773b970146dbba25e2c5f264f9e29a3f9a8a2d  core/role/buil
 717dfb5128ec2dd11e2b7530de470627f517a704e7bdbe639c10db29ffca5a69  core/role/builtin/jaira-teamlead/SKILL.md
 71bc2436e68edb1d0b969b021f627ead8fc6cd9943dcdd5ae90108dd5944bd9c  core/role/builtin/jaira-teamlead/SKILL.md
 71fb9bf97c73b608479bc36f2914b60fa5cd6d4e0f62bc10687e1d38ac04dea5  core/role/builtin/jaira-teamlead/SKILL.md
+7329e5588ec6f579bfd4ae6f2ca659386c11f952c18ac677710691b7921e3556  core/role/builtin/jaira-teamlead/SKILL.md
 746b50272d176a9415f1cadd2e7fb7542a46a1641f69a5143241da0f4b832003  core/role/builtin/jaira-teamlead/SKILL.md
 772b2740a74817f32ff9ba8a31ec8ec2c07784d890bbcfc7184f4fc10e55a656  core/role/builtin/jaira-teamlead/SKILL.md
 7ab0b4c91ad1b9058ab9bdb156ff140a36747cf984520ac0d01d77c07bbc129b  core/role/builtin/jaira-teamlead/SKILL.md

@@ -487,34 +487,23 @@ which owes `hunt-verdict` for it. That reader has no ticket in its head; the lan
 and the review all read the change through one, and miss what came along with
 copied or moved code.
 
-So when a ticket you dispatched arrives in signoff or a human lane, look for its
-closing line before you report it. The line names the commit it hunted, and
-that has to be the head of the ticket's branch now — a line from an earlier
-round does not cover code a later round changed. It need not be a whole hunt:
-the change is read whole once, after that a fresh agent reads only each
-correction (`fix check` in the line), and the newest line covers the head
-together with the ones before it. Do not ask for another whole hunt because the
-last line is a check. One thing more is owed when any hunt found a blocker: a
-line that says `closing hunt`, the whole change read once more. `closing_due`
-is true in the brief until it ran, and jaira refuses signoff without it:
+So when a ticket you dispatched arrives in signoff or a human lane, ask before
+you report it, in the ticket's worktree or on its branch:
 
 ```bash
-jaira show <id> | grep -E -- "— bughunt: done at [0-9a-f]{7,} " | tail -n 1   # the hunt's closing note
-git rev-parse <the ticket's branch>                       # the commit that ships
-jaira show <id> --brief | jaira json get bughunt.closing_due   # true: the closing hunt is missing
+jaira hunt <id>
 ```
 
-The note's sha covers the commit when it is a prefix of that full sha — two
-clones abbreviate to different lengths, so never compare two short forms.
+`read: nothing` means the change is covered: it was read whole once, after that a
+fresh agent read each correction, and after a blocker the whole change once
+more. Do not ask for another hunt because the commit in the last note is not the
+head: a merge from master moves the head and changes nothing the hunt read.
+`read: fix` is enough on a ticket with `stop-after-fix`. `read: missing` says
+that no code of the ticket is in this checkout: go to its branch — not
+necessarily `feat/<id>`; `jaira-role-signoff` holds the lookup — or, where the
+ticket changed nothing outside `.jaira/`, there is nothing to hunt.
 
-The ticket's branch is the one whose name carries its handle as a segment —
-not necessarily `feat/<id>`; `jaira-role-signoff` holds the lookup, which
-takes the copy every other local and remote copy leads up to. No such branch,
-or copies that diverged with none leading on from the rest: the commit is
-unknown, and so is the hunt's cover.
-
-No such line naming that commit, on a ticket whose diff touches anything
-outside `.jaira/`: the hunt was skipped. Do not report the ticket as ready. Start the hunt yourself —
+`first`, `fix` or `closing`: a hunt was skipped. Do not report the ticket as ready. Start the hunt yourself —
 `Agent(subagent_type: "claude", prompt: "jaira-role-bughunt for <id>. Read that skill first and nothing before it: it says what to read.")`
 with the id and nothing else — and tell the human what it
 found beside the review: a finding is work to give back, which is their call

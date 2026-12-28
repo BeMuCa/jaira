@@ -117,14 +117,17 @@ const (
 // Plan is what a bug hunter reads next: files, commits and the kind of
 // reading, and nothing of what the ticket says.
 type Plan struct {
-	Read    string   `json:"read"`
-	Reads   int      `json:"reads"` // how many are done
-	Max     int      `json:"max"`
-	Head    string   `json:"head"`
-	Since   string   `json:"since,omitempty"` // Diff is read from here
-	Whole   []string `json:"whole"`
-	Diff    []string `json:"diff"`
-	Files   []string `json:"files"` // every file of the change, for the closing line
+	Read  string   `json:"read"`
+	Reads int      `json:"reads"` // how many are done
+	Max   int      `json:"max"`
+	Head  string   `json:"head"`
+	Since string   `json:"since,omitempty"` // Diff is read from here
+	Whole []string `json:"whole"`
+	Diff  []string `json:"diff"`
+	Files []string `json:"files"` // every file of the change, for the closing line
+	// Deleted names, for a reading of the whole change, what is no longer
+	// there to read: a check that went away is on no other list.
+	Deleted []string `json:"deleted"`
 	Commits []string `json:"commits"`
 	// Uncommitted is every changed or new file no commit has yet, whoever it
 	// belongs to. No reading covers it.
@@ -143,7 +146,7 @@ type Plan struct {
 // never one that is not due here. Only commits are read: a closing line names
 // a commit, and nothing would tell whether a hunter saw an edit made beside it.
 func (r *Repo) HuntPlan(t *ticket.Ticket) (Plan, error) {
-	p := Plan{Max: MaxHuntReads, Whole: []string{}, Diff: []string{}, Files: []string{}, Commits: []string{}, Uncommitted: []string{}}
+	p := Plan{Max: MaxHuntReads, Whole: []string{}, Diff: []string{}, Files: []string{}, Deleted: []string{}, Commits: []string{}, Uncommitted: []string{}}
 	head, err := r.HeadSHA()
 	if err != nil {
 		return p, err
@@ -166,9 +169,12 @@ func (r *Repo) HuntPlan(t *ticket.Ticket) (Plan, error) {
 		_, err := os.Lstat(filepath.Join(root, filepath.FromSlash(f)))
 		return err == nil
 	}
+	var gone []string
 	for _, f := range all {
 		if onDisk(f) {
 			p.Files = append(p.Files, f)
+		} else {
+			gone = append(gone, f)
 		}
 	}
 	uncommitted, err := r.uncommittedCode()
@@ -224,6 +230,7 @@ func (r *Repo) HuntPlan(t *ticket.Ticket) (Plan, error) {
 	switch p.Read {
 	case ReadFirst, ReadClosing:
 		p.Whole = p.Files
+		p.Deleted = append(p.Deleted, gone...)
 	case ReadFix:
 		p.Since = log.at
 		for _, f := range since {
