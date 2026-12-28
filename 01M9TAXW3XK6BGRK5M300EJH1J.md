@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-28T01:11:47Z
+updated-at: 2026-12-28T01:11:50Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-28T01:11:36Z
@@ -31,12 +31,7 @@ outcome-what: Active Agents hat eine Spalte lane zwischen ticket und board.
 outcome-why: "Berk 28.12.: man soll sehen, in welcher Lane ein Worker steht. Name aus dem Board des Tickets, bei einer fehlenden Lane deren id, ohne Ticket ein Strich."
 outcome-resolves: "DoD 7"
 review-summary: "none"
-review-gaps: |-
-  note: edge: agentStateOf/ticketByID look the ticket up only in this checkout's files (m.allTickets <- store.List reads .jaira/tickets on disk), so a live worker in another worktree whose ticket is only on its ref or in its own worktree shows ○ done with board '-' (internal/tui/agents.go agentStateOf "t == nil -> agentDone"); fix: fall back to the ticket at w.Root before calling it gone
-  note: edge: --session is now cleaned (internal/cli/session.go), so a session file written earlier under an uncleaned id such as lead.one.json can no longer be cleared with --clear --session lead.one and stays listed as a grey row; the release note tells the user the new form but not about the old file
-  note: limit: --role is free text, not checked against teamlead|worker|subagent; the window shows whatever was given
-  note: limit: nothing sets --parent/--role yet - the skills (jaira-worker, dispatcher, teamlead) do not call checkpoint --parent, so on a real board every session is top level until they do; DoD 3 asks only for the field
-  note: elsewhere: stale sessions are listed until their file is removed - same as the old panel, not introduced here
+review-gaps: "lane column: the hand-written padding in renderAgents was a copy of padDisplay (view.go:1936) - now calls it. Left: wLane by display width beside len() for the other columns, because a lane name is free text and may hold non-ASCII letters."
 hunt-verdict: "hunt 3 at 4c727aa8: 1 edge (old uncleaned --session files), accepted as limit (note); hunts 1-2 findings fixed in 1b53e597 and 4c727aa8"
 round: 4
 back-from: signoff
