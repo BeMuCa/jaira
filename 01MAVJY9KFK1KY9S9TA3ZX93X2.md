@@ -1,7 +1,7 @@
 ---
 id: 01MAVJY9KFK1KY9S9TA3ZX93X2
 title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-28T00:22:49Z
+updated-at: 2026-12-28T00:22:58Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -32,6 +32,10 @@ review-summary: none
 review-gaps: "none left: the reading of the recent authors in the TUI went with its last caller; identity.Active stays, 'jaira people' and 'jaira msg' use it"
 test-verdict: "fail: no git repository is taken for no remote yet"
 hunt-verdict: "fail: bughunt done at 5d747f973, 6 change, 2 blockers (a mailbox under an unlinked name, a kept yes overrules a later off)"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an
@@ -90,3 +94,4 @@ hunt-verdict: "fail: bughunt done at 5d747f973, 6 change, 2 blockers (a mailbox 
 - **2026-12-28 00:21 · Berk** — bughunt: change: internal/tui/inbox.go:388 - class: mailboxBusy is one flag for all boards and switchBoard does not clear it; example: o on board A with a slow remote, switch to board B, o there does nothing and says nothing until A has answered; read
 - **2026-12-28 00:21 · Berk** — hunt report: 6 findings, all change, 2 of them blockers, 0 pre-existing, as notes here | read whole: core/inbox mailbox.go, trust.go, box.go, control.go, chat.go, core/people people.go and store.go, internal/cli mailbox, msg, inbox, name, people, home, board, workers_remote, internal/tui/inbox.go; in part, around the change and its callers: refsync.go, tickets.go (init), tui/model.go, view.go, refs.go, root.go, the rest of core/inbox, core/identity, core/gitref; test files and docs not hunted, except mailbox_test.go of internal/cli | not confirmed: a mailbox switched off between the two fetches of one Send (publishKey returns no error and Send goes on), read only, not run. No Go tests were run. The hunter saw the ticket's story before reading the skill, so the eyes were not fully fresh
 - **2026-12-28 00:21 · Berk** — bughunt: done at 5d747f973 - 6 findings (6 change, 0 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/box.go core/inbox/box_test.go core/inbox/control.go core/inbox/mailbox.go core/inbox/mailbox_test.go core/inbox/trust.go core/inbox/trustmodel_test.go core/people/people.go core/people/people_test.go core/refsync/mail_test.go core/refsync/refsync.go core/release/notes/ZX93X2.md core/remote/remote_test.go docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/board.go internal/cli/home.go internal/cli/inbox.go internal/cli/mailbox.go internal/cli/mailbox_test.go internal/cli/msg.go internal/cli/msg_test.go internal/cli/name.go internal/cli/name_test.go internal/cli/people.go internal/cli/root.go internal/cli/tickets.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/mailbox_test.go internal/tui/model.go internal/tui/view.go
+- **2026-12-28 00:22 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
