@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T03:53:06Z
+updated-at: 2026-12-28T03:53:09Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
@@ -238,3 +238,4 @@ Offene Fragen an berkc:
 - **2026-12-28 03:49 · Berk** — Gate gap closed, narrow, as the coordinator approved: the way out of a parking lane is judged from parked-from, that lane included (parkedFrom in core/gate/gate.go, shared with the receipt check). No parked-from, or a lane this board does not have: judged from the front of the board, so done is refused and everything up to signoff is open. The board round trip needs no rule of its own: 'set board=default' puts the idea in backlog, from there -> done was refused already, and only the detour through blocked got past. Which boards the rule covers is unchanged and Berk's decision. Limit: 'jaira set <id> parked-from=done' would still talk the gate round; the field is not protected.
 - **2026-12-28 03:49 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 03:53 · Berk** — bughunt: change: core/gate/gate.go:232 (used at :502) - class: the checkpoint guard trusts parked-from, a field an agent can write itself: internal/cli/setfields.go:50-61 refuses status and approved but not parked-from, so any recorded lane behind the person's lane lets a parked ticket past it; example: ticket parked from in-progress, 'jaira set <id> parked-from=done', then 'jaira move <id> --to done' lands in done without a person and without --force; edge, not a blocker: it takes a deliberate write of an internal field, no normal command leaves that value behind; ran: scratch build of 4acf67deb in a throwaway repo - forged move rc 0, status done; same ticket with parked-from=in-progress rc 3 'human checkpoint on the way'; 'jaira set approved=x' rc 2
+- **2026-12-28 03:53 · Berk** — hunt report: 1 finding, 1 change (edge, no blocker), noted on CEYMK1 | read whole: none; read as a diff since d6f4944f0: core/gate/gate.go core/gate/humanexit_test.go core/release/notes/CEYMK1.md internal/cli/boards_test.go, with CheckAdvance, move.go and setfields.go around them; the other 17 listed files are unchanged since | not checked: the TUI, cockpit and web by hand (only the callers read), a merge of two versions of a parked ticket, custom boards with a parking lane in the middle or a person's lane before the work (read, not run), no full suite
