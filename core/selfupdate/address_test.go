@@ -178,8 +178,17 @@ func TestCleanErrorHidesSecrets(t *testing.T) {
 	noDial.HTTP.Transport = &http.Transport{DialContext: func(_ context.Context, _, addr string) (net.Conn, error) {
 		return nil, errors.New("cannot reach " + addr)
 	}}
+	// Some Locations parse to a host named us3r: only the test server is dialled,
+	// so the test never waits for a real lookup.
+	reach := srv.Client().Transport.(*http.Transport).Clone()
+	reach.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if addr != srv.Listener.Addr().String() {
+			return nil, errors.New("cannot reach " + addr)
+		}
+		return (&net.Dialer{}).DialContext(ctx, network, addr)
+	}
 	served := New()
-	served.HTTP.Transport = srv.Client().Transport
+	served.HTTP.Transport = reach
 
 	for _, info := range secretInfos {
 		for _, raw := range []string{
