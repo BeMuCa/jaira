@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T11:41:26Z
+updated-at: 2026-12-28T11:41:35Z
 updated-by: Berk
 claimed-by: H96YNB-231370
 claimed-at: 2026-12-28T11:37:21Z
@@ -270,3 +270,4 @@ stop-after-fix: "true"
 - **2026-12-28 11:21 · Berk** — waiting: full race suite at 507ad8641 since 12:21
 - **2026-12-28 11:36 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:36 · Berk** — waiting: review (fresh subagent) since 12:36
+- **2026-12-28 11:41 · Berk** — review: done at 507ad8641
