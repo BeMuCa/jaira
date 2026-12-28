@@ -22,7 +22,7 @@ related: []
 follows: 01M5GFAV1C3DV9NWZFXC4G07X9
 commits: []
 created-at: 2026-12-28T04:51:52Z
-updated-at: 2026-12-28T05:12:47Z
+updated-at: 2026-12-28T05:33:53Z
 updated-by: Berk
 ---
 
@@ -45,3 +45,4 @@ updated-by: Berk
 
 ## Progress
 - **2026-12-28 05:12 · Berk** — From the hunt on 4G07X9: the lane commands check what they read, not where they write. 'jaira lanes publish' without --force writes through a dangling link and creates the file outside the repository (core/lane/share.go copyLane; Adopt and RefreshDrift write the same way, read but not run). Older than 4G07X9 (0a15748b6). Boards already refuse it: noLinkedDirs in core/lane/links.go.
+- **2026-12-28 05:33 · Berk** — The point about lane commands writing through a link is done in 4G07X9 after all; nothing left to do here for it.
