@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T12:41:51Z
+updated-at: 2026-12-28T12:57:13Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -95,3 +95,4 @@ back-count: 1
 - **2026-12-28 12:41 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 12:41 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-28 12:41 · Berk** — waiting: bug hunt round 2 (background agent) since 13:41
+- **2026-12-28 12:57 · Berk** — bughunt: change: blocker: bench/harness/hidden.sh:10 - class: a run whose code hangs never gets a result, because the steps inside may take longer together than the outer 1800 s (inner/hidden.py: go test and go test -race up to 600 s each by Go's own limit, then 700 s for the old functions and 700 s for the set) and hidden.json is only written at the very end; collect.py then exits, the queue says FAILED on every retry and the run is missing from the table, so the worst runs of an arm drop out and its mean is too high. Example: a server that never answers a request. ran: harness/hidden.sh <base2 with ServeHTTP blocking> SD2 <out>, all time limits at one tenth: rc=137 while still in the old-function checks, no hidden.json, exit 1
