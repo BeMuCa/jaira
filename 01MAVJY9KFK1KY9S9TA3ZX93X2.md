@@ -1,7 +1,7 @@
 ---
 id: 01MAVJY9KFK1KY9S9TA3ZX93X2
 title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-28T00:15:21Z
+updated-at: 2026-12-28T00:15:26Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -75,3 +75,4 @@ review-summary: none
 - **2026-12-28 00:08 · Berk** — checked by hand with a built v0.8.1 beside this build: 0.8.1 keeps the token mailbox=off, still sends to a mailbox that is off (the message arrives and can be read, the help says so), and its own key joining the line does not switch the mailbox on. The Chat tab no longer reads the git history: who only commits is not listed. The names of people who are not on the list come from their messages now.
 - **2026-12-28 00:14 · Berk** — waiting: go test internal/cli, refsync, remote (own background run) since 01:14
 - **2026-12-28 00:15 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 00:15 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
