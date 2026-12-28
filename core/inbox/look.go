@@ -9,6 +9,7 @@ import (
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/question"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -24,14 +25,14 @@ type Looked struct {
 }
 
 // Look reads the notifications of the clone s is in: the recorded entries and the
-// ones the board state implies. The arguments are DeriveBoard's; more are entries
-// of the caller's own, listed until they are acked.
-func Look(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Milestone, mine func(string) bool, hasPR func(id string) bool, now time.Time, more ...Entry) (Looked, error) {
+// ones the board state and the questions of the chats imply. asked is what
+// question.Reader found, the other arguments are DeriveBoard's.
+func Look(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Milestone, mine func(string) bool, hasPR func(id string) bool, now time.Time, asked []question.Question) (Looked, error) {
 	st, err := Load(s.RepoStateDir())
 	if err != nil {
 		return Looked{}, err
 	}
-	derived := append(DeriveBoard(s, tickets, ms, mine, hasPR, now), more...)
+	derived := WithChat(DeriveBoard(s, tickets, ms, mine, hasPR, now), asked, tickets)
 	out := Looked{Entries: Visible(*st, derived), Read: map[string]bool{}, Gone: ReadGone(s, st.Read, derived, tickets, ms)}
 	sort.SliceStable(out.Entries, func(i, j int) bool {
 		a, _ := Section(out.Entries[i].Kind)

@@ -146,6 +146,8 @@ type World = {
   contains: Record<string, string[]>
   // What the plugin submitted to this session's conversation itself.
   submitted: string[]
+  // How often the board's answers were looked for.
+  looks: number
   // What rode along with each message that entered, and whether one is refused.
   contexts: string[][]
   drops: boolean
@@ -327,6 +329,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     hunts: {},
     contains: {},
     submitted: [],
+    looks: 0,
     sent: [],
     contexts: [],
     drops: false,
@@ -451,7 +454,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     const promptCache = { isWarm: !isCold && expiresAt !== undefined && expiresAt > w.clock.now(), ttl, ...(expiresAt === undefined ? {} : { expiresAt }) }
     return { value: { startedAt: 0, context: { tokens: w.usage.tokens, window: 1_000_000 }, rateLimits: w.usage.rateLimits, ...(isUnsaid ? {} : { promptCache }) } }
   })
-  on('fs.exists', ($, e) => ({ value: (hasBoard && e.path === '/repo/.jaira') || (e.path === SPAWN && opts.spawn !== false) || (e.path === SOCKET && opts.socket !== false) || w.files.has(e.path) }))
+  on('fs.exists', ($, e) => (e.path.endsWith('/answers.json') && w.looks++, { value: (hasBoard && e.path === '/repo/.jaira') || (e.path === SPAWN && opts.spawn !== false) || (e.path === SOCKET && opts.socket !== false) || w.files.has(e.path) }))
   on('fs.read', ($, e) => (w.files.has(e.path) ? { value: w.files.get(e.path)! } : { deny: 'no such file' }))
   on('fs.write', ($, e) => {
     w.files.set(e.path, e.text)
@@ -10851,6 +10854,167 @@ describe('answering and chats from a phone', () => {
     await press(w, ask('discuss', { ticket: 'MG677R' }), ask('discuss', { ticket: 'ZZZZZZ' }))
     expect(told(w).slice(1).map(x => x.came)).toEqual(['decided', 'decided'])
     expect(told(w).slice(1).map(x => [x.ok, x.answer])).toEqual([[false, 'MG677R has no open question any more; nothing was started'], [false, 'ZZZZZZ is not on the list of what waits for you in the cockpit']])
+  })
+})
+
+// BDA5BZ: an answer given on the board, in Comms, taken as a pick in the pane.
+describe('an answer given on the board', () => {
+  const LIST = 'questions:/repo'
+  const ANSWERS = '/home/a/.jaira/questions/answers.json'
+  const MERGE = { id: 1, title: 'Merge today?', lines: [], question: 'Merge today?', written: true, body: 'CI is green.', about: 'MG677R', aboutTitle: 'cache key', options: ['Yes (Recommended)', 'No'], askedAt: 900_000, lastTurn: 1, session: 'other123', askedBy: 'other123-full' }
+  const FILE = '1970-01/19700101T001500000Z-repo-1.json'
+  const RECORD = `/home/a/.jaira/questions/${FILE}`
+  const GIVEN = { file: FILE, project: '/repo', question: 'Merge today?\nCI is green.', options: ['Yes (Recommended)', 'No'], answer: 'No', at: '2026-12-28T01:00:00Z' }
+  const OPEN = { asked: '1970-01-01T00:15:00.000Z', project: '/repo', ticket: 'MG677R', title: 'cache key', question: GIVEN.question, options: GIVEN.options, recommended: 'Yes (Recommended)', answer: null, followed: null, answered: null, waited_min: null, settled: null }
+  const notes = (w: World) => ran(w, 'jaira', 'note').map(r => r.slice(2, 4))
+  const forgotten = (w: World) => ran(w, 'jaira', 'inbox', 'answer-taken').map(r => r[3])
+  const listed = (w: World) => (w.store.get(LIST) as { done: object[] }).done
+  const recorded = (w: World) => JSON.parse(w.files.get(RECORD)!) as Record<string, unknown>
+  async function open($: Test$, on: On, threads: object[] = [MERGE], store: Record<string, unknown> = {}) {
+    const w = world(on, { store: { [LIST]: { threads, done: [] }, ...store } })
+    await startSession($)
+    await w.clock.settle()
+    return w
+  }
+  // jaira answer-taken is played by the test: the file stays until it is told to go.
+  const give = (w: World, ...answers: object[]) => giveFor(w, 60_000, ...answers)
+  async function giveFor(w: World, ms: number, ...answers: object[]) {
+    w.files.set(ANSWERS, JSON.stringify(answers))
+    await w.clock.advance(ms)
+    await w.clock.settle()
+  }
+
+  test('goes once to the session that asked, onto the ticket, into the record and off the list', async ($, on) => {
+    const w = await open($, on)
+    await giveFor(w, 10_000, GIVEN)
+    expect(w.sent).toHaveLength(1)
+    expect(listed(w)[0]).not.toHaveProperty('sending')
+    await w.clock.advance(30_000)
+    await w.clock.settle()
+    expect(w.sent.map(x => x.text)).toEqual(['jaira-cockpit: the person answered your question in another session: MG677R Merge today?: No'])
+    expect(w.submitted).toEqual([])
+    expect(notes(w)).toEqual([['MG677R', 'answer: Merge today? -> No']])
+    expect(recorded(w)).toMatchObject({ answer: 'No', settled: 'answered', followed: false })
+    expect((w.store.get(LIST) as { threads: { question?: string }[] }).threads.filter(x => x.question !== undefined)).toEqual([])
+    expect(forgotten(w)).toEqual([FILE])
+  })
+
+  test('own words go as written, a number is no option', async ($, on) => {
+    const w = await open($, on)
+    await give(w, { ...GIVEN, answer: '2' })
+    expect(w.sent.map(x => x.text)).toEqual(['jaira-cockpit: the person answered your question in another session: MG677R Merge today?: 2'])
+  })
+
+  // The records a list dropped, and those of a worker's own dialog.
+  test('a question open in its file alone is answered into this session, once over all cockpits', async ($, on) => {
+    const w = await open($, on, [])
+    w.files.set(RECORD, JSON.stringify(OPEN))
+    await give(w, GIVEN)
+    expect(w.submitted).toEqual(['MG677R Merge today?: No'])
+    expect(notes(w)).toEqual([['MG677R', 'answer: Merge today? -> No']])
+    expect(recorded(w)).toMatchObject({ asked: OPEN.asked, question: OPEN.question, answer: 'No', settled: 'answered' })
+    expect(forgotten(w)).toEqual([FILE])
+    // Read before the first one forgot it, under another time: a second look.
+    w.files.set(RECORD, JSON.stringify(OPEN))
+    await give(w, { ...GIVEN, at: '2026-12-28T01:00:01Z' })
+    expect(w.submitted).toHaveLength(1)
+    expect(notes(w)).toHaveLength(1)
+  })
+
+  test('a question open in its file alone goes to the session the file names', async ($, on) => {
+    const w = await open($, on, [])
+    w.files.set(RECORD, JSON.stringify({ ...OPEN, asked_by: 'worker12-full' }))
+    await give(w, GIVEN)
+    expect(w.sent.map(x => x.to)).toEqual(['worker12-full'])
+    expect(w.submitted).toEqual([])
+    expect(recorded(w)).toMatchObject({ settled: 'answered', asked_by: 'worker12-full' })
+  })
+
+  test('an asker that is gone: the answer goes into this session, and that is said', async ($, on) => {
+    const w = await open($, on)
+    w.sendFails = 'no session other123-full is running'
+    await give(w, GIVEN)
+    expect(w.submitted).toEqual(['MG677R Merge today?: No'])
+    expect(w.toasts.join()).toContain('no session other123-full is running')
+  })
+
+  test('taken by no session at all: the person is told, with the answer', async ($, on) => {
+    const w = await open($, on)
+    w.sendFails = 'gone'
+    w.drops = true
+    await give(w, GIVEN)
+    expect(w.toasts.join()).toContain('MG677R Merge today?: No\nNo session took your answer.')
+    expect(forgotten(w)).toEqual([FILE])
+  })
+
+  // Settled by a cockpit that ended before it sent the answer.
+  const UNSENT = { thread: 1, title: 'cache key', ticket: 'MG677R', question: 'Merge today?', body: 'CI is green.', options: GIVEN.options, askedAt: 900_000, settled: 'answered', answer: 'No', askedBy: 'other123-full' }
+  const unsent = (w: World) => w.store.set(LIST, { threads: [], done: [{ ...UNSENT, answeredAt: w.clock.now(), sending: w.clock.now() }] })
+
+  test('settled by a cockpit that ended before it sent it: another waits for it, then passes it on once', async ($, on) => {
+    const w = await open($, on, [])
+    unsent(w)
+    await w.clock.advance(50_000)
+    unsent(w)
+    await giveFor(w, 10_000, GIVEN)
+    expect([w.sent, forgotten(w)]).toEqual([[], []])
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    expect(w.sent.map(x => x.to)).toEqual(['other123-full'])
+    expect(notes(w)).toEqual([['MG677R', 'answer: Merge today? -> No']])
+    expect(recorded(w)).toMatchObject({ answer: 'No', settled: 'answered' })
+    expect(listed(w)[0]).not.toHaveProperty('sending')
+    expect(forgotten(w)).toEqual([FILE])
+  })
+
+  test('one never sent waits past the day the pane lists an answer for', async ($, on) => {
+    const w = await open($, on, [])
+    w.store.set(LIST, { threads: [], done: [{ ...UNSENT, answeredAt: w.clock.now() - 3 * 86_400_000, sending: w.clock.now() - 3 * 86_400_000 }] })
+    await give(w, GIVEN)
+    expect(w.sent.map(x => x.to)).toEqual(['other123-full'])
+  })
+
+  test('with no question open the file is looked for once a minute', async ($, on) => {
+    const w = await open($, on, [])
+    w.looks = 0
+    await w.clock.advance(5 * 60_000)
+    expect(w.looks).toBe(5)
+  })
+
+  const NOT_TAKEN: [string, object, object[], unknown, string][] = [
+    ['answered in the cockpit first', GIVEN, [], [{ thread: 1, title: 'cache key', ticket: 'MG677R', question: 'Merge today?', body: 'CI is green.', options: GIVEN.options, askedAt: 900_000, answeredAt: 990_000, settled: 'answered', answer: 'Yes (Recommended)' }], 'already has an answer: Yes (Recommended)'],
+    ['settled there without a word', GIVEN, [], [{ thread: 1, title: 'cache key', question: 'Merge today?', options: [], askedAt: 900_000, answeredAt: 990_000, settled: 'dismissed' }], 'no longer open'],
+    ['taken by another cockpit a moment ago', GIVEN, [], [{ thread: 1, title: 'cache key', question: 'Merge today?', options: [], askedAt: 900_000, answeredAt: 990_000, settled: 'answered', answer: 'No' }], ''],
+    ['asked again in other words', GIVEN, [{ ...MERGE, body: 'CI is red.' }], [], 'reads differently now'],
+    ['on no list and without a record', GIVEN, [], [], 'no longer open'],
+  ]
+  for (const [name, given, threads, over, why] of NOT_TAKEN) {
+    test(`changes nothing, says why and is forgotten: ${name}`, async ($, on) => {
+      const w = await open($, on, threads)
+      w.store.set(LIST, { threads, done: (over as { answeredAt: number }[]).map(a => ({ ...a, answeredAt: w.clock.now() })) })
+      const before = w.toasts.length
+      await give(w, given)
+      expect([w.sent, w.submitted, notes(w)]).toEqual([[], [], []])
+      expect(forgotten(w)).toEqual([FILE])
+      const said = w.toasts.slice(before).join()
+      if (why === '') expect(said).toBe('')
+      else expect(said).toContain(why)
+    })
+  }
+
+  test('of another project, or in a file that cannot be read, is left alone', async ($, on) => {
+    const w = await open($, on)
+    await give(w, { ...GIVEN, project: '/other/repo' }, { file: FILE, project: '/repo' })
+    w.files.set(ANSWERS, '{"half')
+    await w.clock.advance(10_000)
+    await w.clock.settle()
+    expect([w.sent, w.submitted, notes(w), forgotten(w)]).toEqual([[], [], [], []])
+  })
+
+  test('is none of a worker\'s business', async ($, on) => {
+    const w = await open($, on, [MERGE], { 'carrying:abcdef12': { ticket: 'MG677R', role: 'worker' } })
+    await give(w, GIVEN)
+    expect([w.sent, w.submitted, notes(w), forgotten(w)]).toEqual([[], [], [], []])
   })
 })
 

@@ -25,7 +25,6 @@ const authorsFor = 10 * time.Minute
 // mailboard is what the page Messages is read from at one moment.
 type mailboard struct {
 	looked     inbox.Looked
-	asked      map[string]askedQuestion // by the key of their entry
 	tickets    []*ticket.Ticket
 	milestones []*milestone.Milestone
 	who        *people.List
@@ -33,20 +32,14 @@ type mailboard struct {
 	problems   []string
 }
 
-// mailboard reads the notifications as Comms does, and beside them the questions
-// the cockpit holds open. What cannot be read is named, and the rest still shown.
+// mailboard reads the notifications as Comms does. What cannot be read is named,
+// and the rest still shown.
 func (w *webSource) mailboard() (mailboard, error) {
-	b := mailboard{asked: map[string]askedQuestion{}, who: coreidentity.People(w.s.Root), me: coreidentity.Aliases(w.s.Root)}
+	b := mailboard{who: coreidentity.People(w.s.Root), me: coreidentity.Aliases(w.s.Root)}
 	missing := func(what string, err error) { b.problems = append(b.problems, fmt.Sprintf("%s: %v", what, err)) }
-	asked, err := askedQuestions(questionsDir(), w.mainRoot())
+	asked, err := w.asked()
 	if err != nil {
 		missing("not every question could be read", err)
-	}
-	var questions []inbox.Entry
-	for _, q := range asked {
-		e := inbox.Entry{Key: inbox.ChatQuestionKey + q.File, Kind: inbox.ChatQuestion, At: q.Asked, Title: q.Title, About: q.Ticket, Text: q.Question}
-		b.asked[e.Key] = q
-		questions = append(questions, e)
 	}
 
 	w.mu.Lock()
@@ -63,7 +56,7 @@ func (w *webSource) mailboard() (mailboard, error) {
 		missing("the milestones could not be read", err)
 	}
 	dir := w.s.RepoStateDir()
-	if b.looked, err = inbox.Look(w.s, b.tickets, b.milestones, coreidentity.MatcherOf(b.me), refsync.PRKnown(dir), time.Now(), questions...); err != nil {
+	if b.looked, err = inbox.Look(w.s, b.tickets, b.milestones, coreidentity.MatcherOf(b.me), refsync.PRKnown(dir), time.Now(), asked); err != nil {
 		return b, err
 	}
 	if len(b.looked.Gone) > 0 {
@@ -146,11 +139,13 @@ func (w *webSource) Messages(with string) (web.Messages, error) {
 		n := web.Notice{Key: e.Key, Kind: string(e.Kind), Label: inbox.Label(e.Kind), Section: section, YourMove: inbox.YourMove(e.Kind),
 			Read: b.looked.Read[e.Key], At: e.At, From: inbox.Clean(b.who.Canonical(e.From)), Title: inbox.Clean(e.Title),
 			About: inbox.Clean(e.About), Branch: inbox.Clean(e.Branch), Commit: inbox.Clean(e.Commit), Text: cleanLines(e.Text)}
-		if e.ID != "" {
+		if q := e.Chat; q != nil {
+			// Not its ticket: the page opens that instead of the question.
+			for _, o := range q.Options {
+				n.Options = append(n.Options, cleanLines(o))
+			}
+		} else if e.ID != "" {
 			n.Ticket, n.Handle = e.ID, ticket.Handle(e.ID)
-		}
-		for _, o := range b.asked[e.Key].Options {
-			n.Options = append(n.Options, cleanLines(o))
 		}
 		if i := slices.IndexFunc(c.Partners, func(p string) bool { return c.Slugs.Wrote(e, p) }); i >= 0 {
 			n.Person = c.Partners[i]
