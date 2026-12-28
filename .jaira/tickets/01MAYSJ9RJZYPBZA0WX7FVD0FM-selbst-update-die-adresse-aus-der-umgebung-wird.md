@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:01:00Z
-updated-at: 2026-12-28T17:47:09Z
+updated-at: 2026-12-28T17:48:34Z
 updated-by: Sascha
 claimed-by: NVV6MG-2799231
 claimed-at: 2026-12-28T17:33:44Z
@@ -49,3 +49,4 @@ claimed-at: 2026-12-28T17:33:44Z
 - **2026-12-28 17:33 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
 - **2026-12-28 17:46 · Sascha** — Uebernahme PR 392: alle sechs Commits mit Autor Kinan. Weggelassen: Tickets und Notizen des PRs; TestSpawnRefreshDoesNothingFromATestBinary (SpawnRefresh-Test, auf master schon entfernt/verschoben); TestFetchRefusesAPlainHTTPAddress (gehoert zu einem nicht genannten Commit, Market.Fetch prueft die Adresse nicht selbst - sein einziger Aufrufer nimmt nur Eintraege, die List schon geprueft hat). 'override' in lanes market --json zeigt die Adresse jetzt ohne Benutzerteil und Query. Co-Authored-By-Zeilen der Originale nicht uebernommen (Regel des Repos-Eigentuemers).
 - **2026-12-28 17:47 · Sascha** — Dazu 16c90ccd5 aus PR 392 uebernommen, obwohl nicht in der Liste: derselbe Gegenstand, die Pruefung der Adresse sitzt damit an der einen Stelle fetch, und 8637c2915 baut darauf auf. Berichtigt die Notiz davor: TestFetchRefusesAPlainHTTPAddress ist jetzt dabei.
+- **2026-12-28 17:48 · Sascha** — Aus PR 392 zusaetzlich zur Liste: 16c90ccd5, 598bdd402, 56b8a2f7b, 954bdd999. Grund fuer 954bdd999: ohne ihn zeigt ein freigegebener Build bei einem als Query gelesenen Passwort mit getipptem %40 Benutzer und Passwortanfang (nachgestellt, der Test des PRs schlaegt ohne die Zeile fehl).
