@@ -56,8 +56,15 @@ func collect(w *fsnotify.Watcher, dirs []string, refs *refWatcher, ch chan<- []s
 	for _, d := range dirs {
 		folders[d] = folder(d)
 	}
+	folders[refs.common] = folder(refs.common)
 	rearm := time.NewTicker(rearmEvery)
 	defer rearm.Stop()
+	note := func(name string) {
+		if len(pending) == 0 {
+			debounce.Reset(settle)
+		}
+		pending[name] = struct{}{}
+	}
 	for {
 		select {
 		case ev, ok := <-w.Events:
@@ -67,10 +74,7 @@ func collect(w *fsnotify.Watcher, dirs []string, refs *refWatcher, ch chan<- []s
 			if !slices.Contains(dirs, filepath.Dir(ev.Name)) && !refs.moved(ev) {
 				continue
 			}
-			if len(pending) == 0 {
-				debounce.Reset(settle)
-			}
-			pending[ev.Name] = struct{}{}
+			note(ev.Name)
 		case <-rearm.C:
 			watched := w.WatchList()
 			for _, d := range dirs {
@@ -87,11 +91,24 @@ func collect(w *fsnotify.Watcher, dirs []string, refs *refWatcher, ch chan<- []s
 				}
 				folders[d] = now
 				// What happened in it until now had no event.
-				if len(pending) == 0 {
-					debounce.Reset(settle)
-				}
-				pending[""] = struct{}{}
+				note("")
 			}
+			now := folder(refs.common)
+			if now == nil || slices.Contains(watched, refs.common) && os.SameFile(folders[refs.common], now) {
+				continue
+			}
+			// Another project lies there, and every watch in it is on the old one.
+			for _, d := range watched {
+				if !slices.Contains(dirs, d) {
+					_ = w.Remove(d)
+				}
+			}
+			if w.Add(refs.common) != nil {
+				continue // no watch to be had: telling of it each time would never end
+			}
+			refs = watchRefs(w, refs.common, refs.own)
+			folders[refs.common] = now
+			note("")
 		case <-debounce.C:
 			if len(pending) == 0 {
 				continue
@@ -113,10 +130,7 @@ func collect(w *fsnotify.Watcher, dirs []string, refs *refWatcher, ch chan<- []s
 				return
 			}
 			// Events were lost, and nobody knows of which files.
-			if len(pending) == 0 {
-				debounce.Reset(settle)
-			}
-			pending[""] = struct{}{}
+			note("")
 		}
 	}
 }

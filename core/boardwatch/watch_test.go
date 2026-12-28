@@ -2,6 +2,7 @@ package boardwatch
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -69,4 +70,58 @@ func TestWatchFollowsAFolderThatComesAndGoes(t *testing.T) {
 	stop()
 	for range changes {
 	}
+}
+
+// Another clone put in the place of the project is followed as well, its refs
+// included.
+func TestWatchFollowsAReplacedProject(t *testing.T) {
+	base := t.TempDir()
+	t.Setenv("JAIRA_HOME", filepath.Join(base, "home"))
+	root := filepath.Join(base, "p")
+	git := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	for _, dir := range []string{root, root + "2"} {
+		git("init", "--quiet", dir)
+		git("-C", dir, "-c", "user.name=ada", "-c", "user.email=ada@example.test", "commit", "--quiet", "--allow-empty", "-m", "init")
+	}
+	s, err := ticket.At(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changes, stop, err := Watch(s)
+	if err != nil {
+		t.Skip("no file watcher on this platform")
+	}
+	defer stop()
+	told := func(what string) {
+		t.Helper()
+		select {
+		case <-changes:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("%s was not told", what)
+		}
+		for {
+			select {
+			case <-changes:
+			case <-time.After(3 * settle):
+				return
+			}
+		}
+	}
+	git("-C", root, "update-ref", "refs/jaira/tickets/a", "HEAD")
+	told("a ref")
+	if err := os.Rename(root, root+".old"); err != nil {
+		t.Skipf("a watched folder cannot be moved here: %v", err)
+	}
+	if err := os.Rename(root+"2", root); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(rearmEvery + settle)
+	told("the other project")
+	git("-C", root, "update-ref", "refs/jaira/tickets/b", "HEAD")
+	told("a ref of the other project")
 }
