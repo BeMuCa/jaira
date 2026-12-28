@@ -1,7 +1,7 @@
 ---
 id: 01M67C1CS0YSRBA5PY8KCEYMK1
 title: "Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte"
-status: signoff
+status: testing
 ready: true
 creator: berkc
 assignee: Berk
@@ -20,23 +20,15 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-11-30T03:59:01Z
+updated-at: 2026-12-28T02:59:38Z
 updated-by: Berk
-claimed-by: worker-ceymk1
-claimed-at: 2026-11-30T03:34:29Z
-outcome-what: "Ships board type project-idea (core/lane/boardtypes/project-idea: ideas, sharpen, research, value, cut of its own; built-in human and signoff; done without requires-commits), each lane its own rank. A type may carry an 'options' file that pre-ticks ticket Options on its boards. update --lanes counts a type's own lane file as unchanged. The gate refuses an agent's forward move that steps over a requires-human-exit lane, on every board."
-outcome-why: "Ideas need their own route to a go/no-go that a person takes in signoff; the built-in done demands commits an idea never has; jaira had no per-board default for ticket Options; and signoff only stopped moves out of it, not past it. Checked: unusual input (existing board exit 3, Project-Idea exit 2, unknown option names filtered), error paths (missing options file = none), parking exempt from the step-over rule, permissions (options can only tick options a lane requires)."
-outcome-resolves: "CEYMK1: 'jaira boards create <name> --type project-idea' builds the idea board; value on by default and deselectable; an idea reaches done without commits"
-review-summary: "Full review at 8a7f3b93e (round 2; the merged Y2C9QN commit not judged). Ships board type project-idea as a folder core/lane/boardtypes/project-idea: lanes ideas, sharpen, research, value, cut (own files, English prompts), then the built-in human and signoff unchanged, and its own done.md = built-in done without requires-commits. value has requires-option: value; a type's optional 'options' file is copied by 'boards create' and pre-ticks value on every new ticket of that board only (CLI and TUI create). cut now ranks 35 and a test keeps every lane of a shipped type on its own rank. cut hands the go/no-go to signoff, where only a person moves it on; a person's accept takes an idea to done without commits. 'update --lanes' counts a type's untouched lane as unchanged, a hand-edited one still as edited. New and wider than the ticket: core/gate/gate.go:459 refuses any non-interactive forward move that steps over a requires-human-exit lane, on every board - on the shipped board in-progress/review/human -> done now has to go through signoff."
-review-gaps: |-
-  note: edge: the step-over rule (core/gate/gate.go:459) is a rule for every board inside an idea-board ticket. What changes for existing boards: an agent can no longer move in-progress, review or human straight to done on the shipped board (it must stop in signoff), and a person is refused too when moving with the TUI move key or typing jaira move at a terminal (only the a-key accept and --force/f pass), with a message saying "an agent". Accepting roles (acceptance, signoff) use --force and logbook/reject/restore never call the gate, so they are unaffected. To keep it: say "person" in the message or exempt ByPerson, and fix the release line. To narrow it: no lane field limits it to one type today, so the cheapest narrowing is moving gate.go:459-474 and its default-board test lines to a ticket of their own; DoD 6 (an agent cannot move an idea into done) then rests on the cut prompt alone again. The rule itself matches the board's rule that a model never certifies its own work, so keeping it is defensible - the person decides
-  note: edge: core/gate/gate.go:462 measures from the lane the ticket is in, so leaving a parking lane ordered after done is "backward": an agent goes in-progress -> blocked -> done past signoff (ran on a scratch default board). Not on a project-idea board (no parking lane), so DoD 6 holds. Fix: record the lane a ticket was parked from and check the return from there - also closes the older skip of review outputs via blocked -> signoff (gate.go:534)
-  note: edge: a typo in .jaira/boards/<name>/lanes/options is dropped silently by ResolveOptions; jaira lanes --board / validate could name an option no lane requires, as Validate does for the per-user default board
-  note: limit: DoD 2 still names the lanes without signoff; the order now has signoff before done (teamlead decision of 2026-11-30, proof says so)
-  note: limit: isTypeLane (core/lane/boardtypes.go:184) compares with the current type file only; once a release changes a type lane, boards made from the old version read as "edited here"
-  note: limit: the options file acts only on tickets created on the board; a ticket moved there with "jaira set <id> board=" keeps its Options
-  note: elsewhere: core/validate/validate.go:342 says "cannot leave the backlog yet" for a ticket on a board without a backlog lane - Y2C9QN or new ticket
-  note: elsewhere: "jaira lanes show <id>" has no --board ("unknown flag: --board") - new ticket
+claimed-by: merge-ceymk1
+claimed-at: 2026-12-28T02:58:52Z
+outcome-what: "Board type project-idea (ideas, sharpen, research, value, cut, human, signoff, done), an options file that pre-ticks value on its new tickets, a done lane without commits, and the gate rule that an agent cannot step over a lane only a person leaves. After the merge of origin/master the ideas lane says that a new idea needs a context."
+outcome-why: "Ideas need their own route to a go/no-go a person takes; the shipped done lane asks for commits an idea never has."
+outcome-resolves: "Every item, proofs on the items; merge tried on a scratch board. Checked: concurrency (create writes file by file as on master; 4G07X9 makes it atomic), error paths, unusual input, permissions (the gate rule, unchanged)."
+review-summary: "none"
+review-gaps: none
 test-verdict: "pass (round 2, at 8a7f3b93e): go build ./..., gofmt, go vet core/gate core/lane internal/cli; full package tests core/move, core/gate, core/lane, internal/tui, internal/cli all ok (no -race; suite before PR is the teamlead's). New tests TestBoardTypesRankEveryLaneOnce and TestAgentCannotStepOverAHumanExitLane each fail with their fix reverted (checked). Scratch board repo3 (HOME/JAIRA_HOME under bin-ceymk1, no remote): ideas board lists ...human -> signoff -> done; one idea with value on (next after research: value), one unticked (next: cut); both: cut->done exit 3 'human checkpoint on the way to done', cut->signoff ok, signoff->done exit 3; git log 1 commit (init); update --lanes: 0 updated, 13 unchanged, 0 skipped. Not verified: a person's TUI acceptance signoff->done on that board (gate-level only, Interactive=true in the test); the TUI new-ticket dialog with value pre-ticked. hunt-verdict and review fields untouched."
 hunt-verdict: "pass: bughunt done at 8a7f3b93e, 0 change blockers, 2 change edges (park-and-return steps over signoff on the default board; a person's TUI/terminal move past signoff refused too), notes for the person"
 review-verdict: "accept: every definition-of-done item holds at 8a7f3b93e (TestProjectIdeaType, TestBoardTypesRankEveryLaneOnce, TestProjectIdeaRunsToSignoffWithoutCommits, TestAgentCannotStepOverAHumanExitLane pass; scratch walk confirms); the open decision is the board-wide step-over rule, for the person"
@@ -59,10 +51,11 @@ review-check: |-
   6. Decide: is that refusal on your normal board what you want? Also try it in the TUI: move a ticket from review to done with the move key - it is refused now; you must move it into signoff and press a
   7. Optional: the same ticket via jaira move <id> --to blocked --reason x, then jaira move <id> --to done  -> it lands in done (the known gap)
   8. Walk an idea to signoff (cut -> signoff with --what/--why/--resolves), open the TUI on board ideas, press a on it  -> it lands in done without any commits
-round: 2
-back-from: review
-back-by: lane
+round: 3
+back-from: signoff
+back-by: person
 back-count: 1
+executed-by: opus-5-6
 ---
 
 # Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte
@@ -229,3 +222,6 @@ Offene Fragen an berkc:
 - **2026-11-30 03:58 · Berk** — hunt report: 2 findings, both change edges (park-and-return bypass, persons refused too), notes on CEYMK1, nothing filed | follow-up hunt from cc497726e: read as a diff core/gate/gate.go (+ CheckAdvance whole around it, skipped(), move.go gate call, TUI move/accept sites, flow.go), core/lane/boardtypes/project-idea/{cut.md,order,done.md,description}, boardtypes_test.go, humanexit_test.go | ran on scratch boards: agent in-progress->done and review->done refused, review->signoff path ok, parking allowed, signoff exit still refused, idea board cut->done and human->done refused, cut->signoff ok, next_lane cut=signoff, signoff=done; 'set status=' refused; set board= keeps lane; tests: gate/move whole-package test lists, internal/cli donecommits/holdcap/stalefile, 84 TUI tests with done, all pass. Not checked: a person's TUI move live (no TTY; read only); signoff->done by a person run live (no --force allowed here; covered by TestAgentCannotStepOverAHumanExitLane Interactive case); full suite
 - **2026-11-30 03:58 · Berk** — bughunt: done at 8a7f3b93e - 2 findings (2 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boards.go core/lane/boardtypes.go core/lane/defaultboard.go core/lane/lane.go core/lane/refresh.go core/lane/boardtypes/project-idea core/gate/gate.go
 - **2026-11-30 03:58 · Berk** — review: done at 8a7f3b93e
+- **2026-12-28 02:59 · Berk** — Merged origin/master (9b5c96c22): unions only, Y2C9QN's duplicate files dropped. Two things of master act on this type now: a new ticket in 'ideas' needs a context (ZTP6AP, exit 3 without), so ideas.md says so; and 'cut' runs fresh, as the last agentic lane before a person's (16XR9K). The step-over rule in core/gate/gate.go is unchanged and still Berk's decision; on the shipped board it refuses in-progress -> done, allows -> signoff, and blocked -> done still passes it.
+- **2026-12-28 02:59 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 02:59 · Berk** — critique after the merge: read the union resolutions and the text change only; the rest stands as reviewed at 8a7f3b93e.
