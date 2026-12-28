@@ -266,15 +266,22 @@ func TestAConflictMetByAnotherTicketsCommandIsTold(t *testing.T) {
 			if cmd == "release" {
 				bare := strings.TrimSpace(gitOut(t, clone, "remote", "get-url", "origin"))
 				gitRun(t, clone, "remote", "set-url", "origin", "http://127.0.0.1:1/none")
-				mustCLI(t, clone, args...) // no network: it stays a file, and release is what sends it
+				mustCLI(t, clone, args...)
 				gitRun(t, clone, "remote", "set-url", "origin", bare)
-				for _, tk := range mustList(t, clone) {
-					if tk.ID != id {
-						other = tk.ID
+				refs, err := (&gitref.Repo{Dir: clone}).States() // unsent ones too
+				if err != nil {
+					t.Fatal(err)
+				}
+				for x := range refs {
+					if x != id {
+						other = x
 					}
 				}
-				// Created by an older jaira, which keeps it in the outbox alone:
-				// with a local ref, release sends this one ticket and no other.
+				// Created by an older jaira, which keeps a file and the outbox
+				// alone: with a local ref, release sends this one ticket and no other.
+				if _, err := refsync.New(ticketStore(t, clone), "origin", "ada").Export(other); err != nil {
+					t.Fatal(err)
+				}
 				gitRun(t, clone, "update-ref", "-d", gitref.LocalRoot+"tickets/"+other)
 				args = []string{"release", other}
 			}
@@ -290,15 +297,6 @@ func TestAConflictMetByAnotherTicketsCommandIsTold(t *testing.T) {
 			}
 		})
 	}
-}
-
-func mustList(t *testing.T, dir string) []*ticket.Ticket {
-	t.Helper()
-	all, err := ticketStore(t, dir).List()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return all
 }
 
 // The page shows a refused write with its next step, for as long as it is on

@@ -66,6 +66,9 @@ and stderr says where.`,
 			if err := refs.Usable(); err != nil {
 				return fail(ExitError, "no_remote", "this board does not carry tickets on refs, the files are the tickets: %v", err)
 			}
+			if by, err := board.GitIgnores(s.Root, ticketsRel+"/"); err == nil && by != "" {
+				return fail(ExitValidation, "private_board", "git ignores this board, so no commit carries its tickets: 'jaira share' publishes it")
+			}
 			var ids []string
 			for _, a := range args {
 				t, err := s.Load(a)
@@ -210,14 +213,29 @@ var hookExe = func() string {
 	return exe
 }
 
-func hookScript(hook, exe, dir string) string {
+// hookCall starts the line of a hook that serves one board of the repository.
+const hookCall = "\"$j\" -C "
+
+// hookScript is the hook for the board in dir, and for those the hook that is
+// there serves already: a repository can hold several, and has one place for it.
+func hookScript(hook, exe, dir, have string) string {
+	call := hookCall + shQuote("./"+dir) + " export --hook " + hook
+	calls := []string{}
+	for _, l := range strings.Split(have, "\n") {
+		if strings.HasPrefix(l, hookCall) {
+			calls = append(calls, l)
+		}
+	}
+	if !slices.Contains(calls, call) {
+		calls = append(calls, call)
+	}
 	return "#!/bin/sh\n" + hookMark + ": a commit that carries code carries its ticket file, as the\n" +
 		"# ticket's ref has it. It never stops a commit. A " + hook + " hook of your own in\n" +
 		"# this place, an empty one too, is left alone.\n" +
 		"j=" + shQuote(filepath.ToSlash(exe)) + "\n" +
 		"[ -x \"$j\" ] || j=jaira\n" +
 		"command -v \"$j\" >/dev/null 2>&1 || exit 0\n" +
-		"\"$j\" -C " + shQuote("./"+dir) + " export --hook " + hook + "\n" +
+		strings.Join(calls, "\n") + "\n" +
 		"exit 0\n"
 }
 
@@ -241,6 +259,11 @@ func ensureCommitHooks(s *ticket.Store, errw io.Writer) {
 	if err != nil {
 		return
 	}
+	if !own && filepath.Base(dir) == "_" {
+		// husky writes the hooks in .husky/_ anew at every install. The person's
+		// own, which those call, are beside it.
+		dir = filepath.Dir(dir)
+	}
 	rel, err := repo.Prefix()
 	if err != nil {
 		return
@@ -251,9 +274,13 @@ func ensureCommitHooks(s *ticket.Store, errw io.Writer) {
 	}
 	var installed []string
 	for _, hook := range []string{hookPreCommit, hookPostCommit} {
-		path, want := filepath.Join(dir, hook), hookScript(hook, exe, rel)
+		path := filepath.Join(dir, hook)
 		have, err := os.ReadFile(path)
 		_, lerr := os.Lstat(path)
+		want := ""
+		if strings.Contains(string(have), hookMark) || err != nil {
+			want = hookScript(hook, exe, rel, string(have))
+		}
 		switch {
 		case strings.Contains(string(have), "export --hook "+hook) && !strings.Contains(string(have), hookMark):
 			continue // called from a hook of their own

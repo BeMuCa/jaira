@@ -35,6 +35,8 @@ func TestCheckTicketRefs(t *testing.T) {
 	}{
 		{"the ref's state", map[string]string{file: "two\n"}, true, ""},
 		{"an older state, the ref went on", map[string]string{file: "one\n"}, true, ""},
+		{"CRLF", map[string]string{file: "one\r\n"}, true, ""},
+		{"edited by hand, CRLF", map[string]string{file: "two\r\nby hand\r\n"}, true, file},
 		{"edited by hand", map[string]string{file: "two\nby hand\n"}, true, file},
 		{"edited by hand, the ref is deleted", map[string]string{file: "two\nby hand\n"}, false, ""},
 		{"filed as the ref has it", map[string]string{".jaira/logbook/as-20261228/" + id + "-x.md": "two\n"}, true, ""},

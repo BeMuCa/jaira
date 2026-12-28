@@ -424,3 +424,98 @@ func TestCreateWithoutANetworkLeavesNoFile(t *testing.T) {
 		remoteTicket(t, clone, id)
 	}
 }
+
+// The clock of whoever wrote the file ran ahead: it is a copy all the same, and
+// no write is made on it.
+func TestACopyStampedAheadIsNoBase(t *testing.T) {
+	clone, h, id := exportBoard(t)
+	repo := &gitref.Repo{Dir: clone}
+	b, sha, err := repo.ReadNewest(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := ticket.ParseDoc(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ticket.Touch(d, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.Write(id, d.Bytes(), sha); err != nil {
+		t.Fatal(err)
+	}
+	mustCLI(t, clone, "export", h)
+	for _, n := range []string{"ALPHA", "BETA", "GAMMA"} {
+		mustCLI(t, clone, "note", h, n)
+	}
+	b, _, err = repo.ReadNewest(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := runCLI(t, clone, "show", h)
+	for _, n := range []string{"ALPHA", "BETA", "GAMMA"} {
+		if !strings.Contains(string(b), n) || !strings.Contains(out, n) {
+			t.Errorf("%s is gone (%v); the ref:\n%s\nshown:\n%s", n, err, b, out)
+		}
+	}
+}
+
+func TestARestoredRejectionIsOffTheRef(t *testing.T) {
+	clone, h, id := exportBoard(t)
+	mustCLI(t, clone, "export", h)
+	mustCLI(t, clone, "reject", h, "--why", "no", "--force")
+	files, _ := filepath.Glob(filepath.Join(clone, ".jaira", "archive", "*.md"))
+	if len(files) != 1 {
+		t.Fatalf("archived: %v", files)
+	}
+	mustCLI(t, clone, "restore", filepath.Base(files[0]))
+	b, _, err := (&gitref.Repo{Dir: clone}).ReadNewest(id)
+	if err != nil || strings.Contains(string(b), "rejected-kind") {
+		t.Errorf("the ref (%v):\n%s", err, b)
+	}
+	mustCLI(t, clone, "export", h)
+}
+
+// One hook place, several boards in the repository: each keeps its line.
+func TestTheHookServesEveryBoardOfTheRepository(t *testing.T) {
+	one := hookScript(hookPreCommit, "/bin/jaira", "one/", "")
+	both := hookScript(hookPreCommit, "/bin/jaira", "two/", one)
+	for _, dir := range []string{"'./one/'", "'./two/'"} {
+		if strings.Count(both, hookCall+dir+" export --hook pre-commit\n") != 1 {
+			t.Errorf("%s is not served once:\n%s", dir, both)
+		}
+	}
+	if again := hookScript(hookPreCommit, "/bin/jaira", "one/", both); again != both {
+		t.Errorf("not stable:\n%s", again)
+	}
+}
+
+func TestHuskysOwnFolderIsNotNamed(t *testing.T) {
+	hookBin(t)
+	clone, h, _ := exportBoard(t)
+	gitRun(t, clone, "config", "core.hooksPath", ".husky/_")
+	out, err := runCLI(t, clone, "claim", h)
+	if err != nil || !strings.Contains(out, filepath.Join(clone, ".husky", "pre-commit")+":") {
+		t.Errorf("claim (%v):\n%s", err, out)
+	}
+	if err := os.MkdirAll(filepath.Join(clone, ".husky"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{hookPreCommit, hookPostCommit} {
+		code(t, clone, ".husky/"+k, "jaira export --hook "+k+" || true\n")
+	}
+	if out, _ := runCLI(t, clone, "claim", h); strings.Contains(out, "is not jaira's") {
+		t.Errorf("claim still asks for the line:\n%s", out)
+	}
+}
+
+func TestExportOnAPrivateBoardLeavesNoFile(t *testing.T) {
+	clone, h, _ := exportBoard(t)
+	mustCLI(t, clone, "share", "--undo")
+	if out, err := runCLI(t, clone, "export", h); err == nil || !strings.Contains(err.Error()+out, "jaira share") {
+		t.Errorf("want a refusal that names share, got %v\n%s", err, out)
+	}
+	if fs := ticketFiles(t, clone); len(fs) != 0 {
+		t.Errorf("files: %v", fs)
+	}
+}

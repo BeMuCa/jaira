@@ -53,12 +53,25 @@ for id in $(printf '%s\n' "${ids[@]}" | sort -u); do
 done
 [ ${#specs[@]} -eq 0 ] || git fetch --quiet --no-tags "$remote" "${specs[@]}"
 
+# Whether the ref had the file but for its line endings, which core.autocrlf and
+# editors change and jaira does not count either.
+had_text() {
+	local want
+	want=$(git cat-file blob "$1" | tr -d '\r' | git hash-object --stdin)
+	while read -r type sha; do
+		[ "$type" = blob ] || continue
+		[ "$(git cat-file blob "$sha" | tr -d '\r' | git hash-object --stdin)" != "$want" ] || return 0
+	done < <(git cat-file --batch-check='%(objecttype) %(objectname)' <<<"$2")
+	return 1
+}
+
 bad=0
 for i in "${!ids[@]}"; do
 	ref=refs/jaira-check/${ids[$i]}
 	grep -q "refs/jaira/tickets/${ids[$i]}\$" <<<"$there" || continue
 	had=$(git rev-list --objects "$ref" | cut -d' ' -f1)
 	grep -qx "${blobs[$i]}" <<<"$had" && continue
+	had_text "${blobs[$i]}" "$had" && continue
 	echo "::error::${paths[$i]} was never a state of its ref refs/jaira/tickets/${ids[$i]}"
 	bad=1
 done

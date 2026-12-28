@@ -2147,14 +2147,14 @@ func ticketOf(id string, content []byte) *ticket.Ticket {
 }
 
 // isStale is the one definition of "older than its ref": the ref was written
-// strictly after the file.
+// strictly after the file, or has carried the file's state before.
 //
-// The stamp has second resolution, so two writes in one second — a pull here
-// and a move in another worktree right after — tie, and a tie used to read as
-// current: the next write here put the older state back on the ref. On a tie
-// the history decides instead: a file whose bytes differ from the ref's and
-// are a state the ref has carried before is behind it. So it does for a side
-// without a stamp, which a ticket has none of until its first change.
+// The stamp alone does not say it. It has second resolution, so two writes in
+// one second tie, and it comes from the clock of whoever wrote: a copy written on
+// a machine whose clock runs ahead is stamped later than the write made here
+// after it, which would then be dropped by the next one. A ticket has none
+// before its first change. So a file that is not stamped earlier is looked up in
+// the history, whatever its stamp says.
 // refContent is the ref's bytes.
 func (y *Syncer) isStale(file, ref *ticket.Ticket, refContent []byte) bool {
 	if ref == nil {
@@ -2165,9 +2165,8 @@ func (y *Syncer) isStale(file, ref *ticket.Ticket, refContent []byte) bool {
 	if file.Doc() != nil && y.Box.Refused(file.ID) != "" {
 		return !sameText(file.Doc().Bytes(), refContent)
 	}
-	stamped := !file.UpdatedAt.IsZero() && !ref.UpdatedAt.IsZero()
-	if stamped && !ref.UpdatedAt.Equal(file.UpdatedAt) {
-		return ref.UpdatedAt.After(file.UpdatedAt)
+	if !file.UpdatedAt.IsZero() && ref.UpdatedAt.After(file.UpdatedAt) {
+		return true
 	}
 	if file.Doc() == nil {
 		return false

@@ -1119,11 +1119,20 @@ func (s *Store) RestoreFrom(name string) (src, dst string, err error) {
 	if _, err := os.Stat(dst); err == nil {
 		return "", "", fmt.Errorf("%s is already on the board", base)
 	}
-	if err := unreject(src); err != nil {
+	unrejected, err := unreject(src)
+	if err != nil {
 		return "", "", err
 	}
 	if err := os.Rename(src, dst); err != nil {
 		return "", "", err
+	}
+	if id := IDFromFilename(base); unrejected && id != "" {
+		// Onto the ref as well, which else goes on saying that nobody will do it.
+		// The ticket is back either way: a write that fails here is made up for by
+		// the next one, which starts from this file.
+		if raw, err := os.ReadFile(dst); err == nil {
+			_ = s.record(id, raw)
+		}
 	}
 	return src, dst, nil
 }
@@ -1149,23 +1158,24 @@ func (s *Store) RestoresMilestone(name string) bool {
 // ticket somebody restored is a ticket somebody wants after all, and a
 // rejection left on it would say the opposite. The link a duplicate rejection
 // added to related goes with it; one that was there before the rejection
-// stays. A file that carries none is left byte for byte as it is.
-func unreject(path string) error {
+// stays. A file that carries none is left byte for byte as it is, and changed is
+// false.
+func unreject(path string) (changed bool, err error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return err
+		return false, err
 	}
 	d, err := ParseDoc(raw)
 	if err != nil {
 		// Not a ticket this code can rewrite; restoring it as it is beats
 		// refusing to restore it at all.
-		return nil
+		return false, nil
 	}
-	changed, err := Unreject(d)
+	changed, err = Unreject(d)
 	if err != nil || !changed {
-		return err
+		return false, err
 	}
-	return WriteAtomic(path, d.Bytes())
+	return true, WriteAtomic(path, d.Bytes())
 }
 
 // Unreject takes the rejection off a ticket document — every rejected-* field,
