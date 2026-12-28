@@ -1013,7 +1013,8 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
   refused and names who holds the places. Without it there is no limit. And
   `jaira queue run --as <kind> <command>` runs a heavy command - a test suite, a
   build, a video - once the computer has the cores and the memory that kind took
-  before; small runs, without `--as`, go past it. `jaira queue` shows who runs,
+  before; small runs, without `--as`, go past it, until it has waited for five
+  minutes and fits beside the heavy ones that run. `jaira queue` shows who runs,
   who waits and why.
 - Every question either of them puts to you comes as a choice of two to four
   options, the recommended one first, rather than a paragraph to answer.
@@ -1140,13 +1141,18 @@ changes for anybody.
   `answer:`, and every question with its answer is kept on this machine under
   `~/.jaira/questions/`. The board lists them too, in Comms (`i`), and an
   answer given there goes the same way.
+- Away or on the phone: switch it in the Overview or with `/cockpit
+  away|phone|back [all]`, as `jaira away` does. Every session hears it with each
+  message until you write in the project again, and then gets a short summary of
+  what happened to tell you. After 45 minutes without a word from you the frame
+  offers it; it never sets it by itself.
 - `/cockpit ticket <id>` opens the same tab on a ticket: its reports and what its
   agents used (`~/.jaira/metrics.csv`, one row per session, in the columns of
   `scripts/lane-eval/metrics.sh`).
 - In a session that carries a ticket — the worker, lane or dispatcher a
   `spawn.sh` tab starts — the mod only writes the session's record and
-  metrics: messages to it arrive as written, and it has no frame, threads or
-  cache guard.
+  metrics: messages to it arrive as written, with one line beside them while you
+  are away or on the phone, and it has no frame, threads or cache guard.
 
 Every text is in English, whatever Claude Code's `language` setting. In a project without a board, or without `jaira` on `PATH`, the
 board parts stay out of sight and the rest works as usual — so the mod is
@@ -1253,6 +1259,8 @@ jaira delete <id>          remove a ticket's file for good (type the handle back
 jaira move <id> --to ...   move lanes, applying the gates
 jaira next                 the next actionable ticket
 jaira resume               work left in progress, with everything recorded about it
+jaira away [phone]         say you are not at the computer, so nobody writes you reports
+jaira back                 you are again: what happened meanwhile, once
 jaira journal              what happened in this project, and a summary of where it stands
 jaira fetch                fetch the tickets travelling on their own git refs
 jaira pull <id>            take a ticket over and put it on your disk

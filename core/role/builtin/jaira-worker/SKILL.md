@@ -296,11 +296,16 @@ command's. The tests of one package or file are small: `jaira queue run
 <command>` without `--as` starts them at once, unless the machine is full.
 `jaira queue` shows what each kind took here, who runs, and why somebody waits.
 
+What takes seconds does not belong in the queue at all: run a formatter, a
+linter of one file or a single quick test directly, never as `build` or `suite`. When `jaira queue run` says that a command has waited
+for much longer than its kind takes, check that: one of these you stop and run
+directly, a heavy one stays.
+
 Start a heavy run in the background: it says at which place it waits and about
 how long. While it waits, leave it in the queue and go on with work that does
 not depend on it and does not change what it tests. Move the ticket on only
-with its result. Never leave tests out, and never go around the queue, because
-it is slow.
+with its result. Never leave tests out, and never take a heavy run around the
+queue because it is slow.
 
 ### Which tests you run
 
@@ -309,6 +314,13 @@ it is slow.
 in testing and not before a push. An item that asks for it stays open; your
 report says `whole suite: not run yet` in its "what is open" part, and you call
 nothing finished.
+
+Under `tests: ci` you never start it either, and never wait for it: it runs in
+the CI of the pull request, and the merge waits for that. A package that alone
+takes longer than the limit in `tests_rule` is the CI's too: stop it there and
+name it. An item that asks for the whole suite is ticked with the proof
+`whole suite: runs in CI`, and your report says the same words. This holds for
+the gates of "Before you push" as well.
 
 ### Before you push
 

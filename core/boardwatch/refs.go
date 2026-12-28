@@ -1,19 +1,12 @@
-package tui
+package boardwatch
 
 import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/fsnotify/fsnotify"
 )
-
-// refReadEvery is how long the board goes without asking git for the refs when
-// no event says one moved: the net under the watcher, which sees nothing on some
-// file systems (a Windows drive mounted into WSL2, a network drive). The tick
-// before the 30th second asks, so a change shows after 30 seconds at the latest.
-const refReadEvery = 30*time.Second - tickEvery
 
 // refWatcher tells from file events that a ref of the clone or the HEAD of this
 // working tree moved, whichever program moved it.
@@ -32,7 +25,7 @@ type refWatcher struct {
 
 // watchRefs subscribes to the refs under the shared .git folder and to the HEAD
 // in the working tree's own: the open ticket's commits are looked up from it. A folder that
-// cannot be watched is left out: refReadEvery covers it.
+// cannot be watched is left out: whoever watches rereads now and then as well.
 func watchRefs(w *fsnotify.Watcher, common, own string) *refWatcher {
 	r := &refWatcher{w: w, common: common, own: own}
 	if common == "" {

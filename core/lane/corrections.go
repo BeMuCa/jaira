@@ -9,7 +9,7 @@ import (
 
 // correctionsFileName lists the corrections that have already run against this
 // board, one id per line, beside the order file (ProjectLanesDir). It is plain
-// text, not markdown, so ProjectLanesActive's "*.md" glob never mistakes it for
+// text, not markdown, so ProjectLanesActive's "*.md" listing never mistakes it for
 // a lane, and it is a fact about the board rather than about any one lane.
 //
 // A correction writes its id here whether it edited the file, skipped it or
