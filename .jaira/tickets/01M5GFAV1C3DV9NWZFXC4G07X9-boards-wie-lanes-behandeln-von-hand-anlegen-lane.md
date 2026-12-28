@@ -20,23 +20,15 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T03:41:52Z
+updated-at: 2026-12-28T03:51:32Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
 outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, and B in the lane settings opens a create form. After the merge of origin/master: copies carry a board's new-tickets file, every board directory is written beside its place and swapped in whole with leftover files and their modes kept, creates run under the store lock, a board with a lane that does not load or that its order does not name is not copied, picked lanes stand where 'lanes add' puts them, the form fits windows from 30x8 up with any refusal."
 outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. The hunts and the review after the merge found ways to lose a board or half of one."
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
-review-summary: "Full review of the whole ticket at 5d2279a41. Boards now travel like lanes. 'jaira boards create' takes --lanes a,b as well as --type, and saves the new board into the personal catalogue ~/.jaira/boards, which 'boards types' lists and '--type' builds from in every repository. 'boards publish' copies a board to .jaira/shared/<you>/boards/<name>, 'boards shared' lists those, 'boards adopt' takes one into the catalogue. B on the lane settings screen opens a form with name, description and a lane checklist that does the same as create --lanes. Every copy goes through one function that writes the board beside its destination and renames it into place, and carries the new-tickets file along. Creating runs under a lock, so one of several parallel creates wins."
-review-gaps: |-
-  blocker: DoD 8 - a lane file of today's board that does not load is not refused when lanes are picked: CreateBoardWithLanes (core/lane/boardtypes.go, through PickableLanes) never checks it, Installable then offers the built-in lane of the same id, and the board gets that one without a word. Ran: own review.md with 'max-rounds: zero', 'boards create x --lanes backlog,review,done' exits 0, writes the shipped review lane and saves it to the catalogue; 'boards publish default' refuses the same file by name. The B form calls the same function. Fix: refuse a picked id whose file on today's board did not load, naming the file (allLanesLoaded already finds it), with a test
-  note: edge: a shared or catalogue board with an empty order file is accepted (core/lane/boardtypes.go boardType/dirLanes): 'boards adopt' exits 0 and 'boards create y --type <it>' says Board y created, exit 0, although 'jaira boards' does not list y. Fix: refuse a type that names no lane
-  note: edge: PickableLanes (core/lane/boardtypes.go) looks for the terminal lane only among today's lanes, so a catalogue lane without after: is offered behind a terminal lane that is itself only on offer: on a board without done the order is ... done blocked bb. Fix: place against today's lanes plus the ones already inserted, with a test
-  note: edge: the create form loses the typing cursor and the last character when a text of double-width characters is cut at the left (internal/tui/newboard.go:176); the saved text is whole. Fix: cut one more cell where the cut leaves the line too wide
-  note: edge: placeOver (core/lane/boardtypes.go) ignores a failed rename back; the board that was there then lies in the work directory that writeBoardDir removes. Read, not run; needs two failing renames in a row. Fix: keep the work directory and name it in the error
-  note: limit: a leftover lanes directory that is a symlink is replaced by a real directory; left for the person by the ticket's notes
-  note: limit: a refusal longer than the window is cut with an ellipsis; one row stays for the focused field and the key hints stay whole
-  note: elsewhere: core/lane/boards.go:119 and core/lane/lane.go (ProjectLanesActive, readLaneDir) pass the repository path to filepath.Glob, so a path with [ finds no lanes; there before this ticket, the new globs in boardshare.go follow the same pattern
+review-summary: "none"
+review-gaps: none
 test-verdict: "pass: at 5d2279a41 gofmt, vet, build (also GOOS=windows) clean; core/lane and internal/wintrap ok; internal/tui Board tests ok at c52ba8a13. Built binary at earlier commits of this round in scratch repos: create --lanes, --type from the catalogue, publish/shared/adopt, refusals, parallel creates (one 0, one 3); B form driven in tmux at 80x24. Full race suite runs before the push."
 review-verdict: "send-back: DoD 8 - boards create --lanes silently takes the built-in lane where today's own lane file does not load, instead of refusing it by name"
 review-round: 8
@@ -47,10 +39,10 @@ review-check: |-
   4. quit with esc and q, then run /tmp/j4g boards types - quick is listed with the source catalogue
   5. run /tmp/j4g boards publish quick && /tmp/j4g boards shared - quick is listed with its lanes and its path
   6. run sed -i '2i max-rounds: zero' .jaira/lanes/review.md && /tmp/j4g boards create broken --lanes backlog,review,done --description x - it must refuse and name review.md; at 5d2279a41 it wrongly creates the board
-round: 9
-back-from: review
+round: 10
+back-from: testing
 back-by: lane
-back-count: 2
+back-count: 1
 executed-by: opus-5-6
 hunt-verdict: "pass: bughunt done at c52ba8a13, 1 change edge (a cut double-width name can hide the cursor), 0 blockers; the only change since is a Windows branch around one chmod"
 review-verdict-gaps: |-
@@ -163,3 +155,9 @@ review-verdict-gaps: |-
 - **2026-12-28 03:36 · Berk** — review: blocker: DoD 8 - 'boards create --lanes' (CreateBoardWithLanes, core/lane/boardtypes.go; the B form too) silently takes the built-in lane where today's own lane file does not load; refuse the picked lane and name its file, with a test. The four edges in review-gaps can go in the same round
 - **2026-12-28 03:41 · Berk** — Answer to the review at 5d2279a41: a picked lane whose file on today's board does not load is refused by id and file (also when the file is named differently, by its id: line), the CLI and the B form alike; an order file that names no lane is refused; a board without a terminal lane gets the catalogue lanes before the offered done; the cursor stays behind double-width text. Left: placeOver when the rename back fails too (two failures in a row) loses the old directory.
 - **2026-12-28 03:41 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 03:49 · Berk** — bughunt: change: core/lane/boardtypes.go:300-303 (PickableLanes, edge) - class: a lane without an anchor is placed before the first terminal lane of the whole offer, also one that is not on the board and not ticked; example: board backlog,in-progress,qa,fertig (fertig terminal) plus catalogue lane script: ticking script gives in-progress,script,qa,fertig, jaira lanes add gives in-progress,qa,script,fertig; ran: go test -overlay comparing old and new placement and Add
+- **2026-12-28 03:50 · Berk** — bughunt: change: core/lane/boardtypes.go:236 and 255-262 (edge) - class: a broken lane file named differently from its id is still replaced by the built-in lane without a word when laneIDLine cannot read the id; examples: mine.md with "id : review" or a quoted id key and max-rounds: zero, or mine.md with mode 000: boards create --lanes backlog,review,done exits 0 with the built-in Review; ran: scratch binary, quoted key through go test -overlay
+- **2026-12-28 03:50 · Berk** — bughunt: change: core/lane/boardtypes.go:256 and 266-267, core/lane/boardshare.go:76-81 (edge) - class: every file missing from the loaded set counts as broken, and its file name counts as an id; examples: a lane another session added while the lane settings screen is open is refused as "could not be loaded" with an empty reason; a broken critique.md with id my-crit blocks picking the built-in critique; nothing is written; ran: go test -overlay with a stale set, scratch binary for my-crit
+- **2026-12-28 03:50 · Berk** — bughunt: done at 03de7f337 - 3 findings (3 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
+- **2026-12-28 03:51 · Berk** — Answer to the hunt at 03de7f337: only a file that does not parse or cannot be read counts as broken, under the id it names, else its file name; an id line with spaces or quotes is read too; lanes are placed by today's own terminal lane when it has one. Left: an unreadable file named differently from its id. Tests: TestPickingALaneThatDoesNotLoad, TestPickableLanesKeepToTheBoardsOwnTerminalLane.
+- **2026-12-28 03:51 · Berk** — worked: in-progress on opus-5-6 (by jaira move)

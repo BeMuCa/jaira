@@ -233,7 +233,7 @@ func CreateBoard(root, name, typ, description string) (string, []string, error) 
 
 // laneIDLine finds the id a lane file names, also where the file as a whole
 // does not parse.
-var laneIDLine = regexp.MustCompile(`(?m)^id:[ \t]*["']?([^"'\s#]+)`)
+var laneIDLine = regexp.MustCompile(`(?m)^["']?id["']?[ \t]*:[ \t]*["']?([^"'\s#]+)`)
 
 // CreateBoardWithLanes is CreateBoard with the lanes picked one by one
 // instead of a type: ids, in that order, each one a lane of set (today's
@@ -253,12 +253,16 @@ func CreateBoardWithLanes(root, name string, set *Set, ids []string, description
 	// built-in lane of its id must not stand in for it unsaid.
 	broken := map[string]string{}
 	for _, f := range unloadedFiles(root, "", set) {
-		broken[strings.TrimSuffix(filepath.Base(f), ".md")] = f
+		id := strings.TrimSuffix(filepath.Base(f), ".md")
 		if raw, err := os.ReadFile(f); err == nil {
+			if _, err := parse(raw, f, false); err == nil {
+				continue // a duplicate, or added since set was loaded
+			}
 			if m := laneIDLine.FindSubmatch(raw); m != nil {
-				broken[string(m[1])] = f
+				id = string(m[1])
 			}
 		}
+		broken[id] = f
 	}
 	seen := map[string]bool{}
 	raws := make([][]byte, 0, len(ids))
@@ -297,10 +301,13 @@ func PickableLanes(set *Set) ([]*Lane, error) {
 		return nil, err
 	}
 	byID := indexByID(append(append([]*Lane{}, set.Lanes...), more...))
-	all := &Set{byID: byID}
+	board := set
+	if set.Terminal() == nil {
+		board = &Set{byID: byID} // the offered terminal lane is the one to stay before
+	}
 	ids := set.IDs()
 	for _, l := range more {
-		ids, _ = insertAfterAnchor(ids, l, all, more)
+		ids, _ = insertAfterAnchor(ids, l, board, more)
 	}
 	out := make([]*Lane, 0, len(ids))
 	for _, id := range ids {

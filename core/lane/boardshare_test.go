@@ -379,6 +379,27 @@ func TestPickableLanesOnABoardWithoutATerminalLane(t *testing.T) {
 	}
 }
 
+// The place is counted from today's board alone while it has a terminal lane:
+// one that is only on offer, further forward, does not pull a lane with it.
+func TestPickableLanesKeepToTheBoardsOwnTerminalLane(t *testing.T) {
+	home := newCatalogueHome(t)
+	if err := os.WriteFile(filepath.Join(home, "lanes", "early.md"), []byte("---\nid: early\nname: Early\nafter: todo\nterminal: true\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	set, err := Load(newBoardRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lanes, err := PickableLanes(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(id string) int { return slices.IndexFunc(lanes, func(l *Lane) bool { return l.ID == id }) }
+	if at("early") < 0 || at("script") != at("done")-1 {
+		t.Errorf("early at %d, script at %d, done at %d, want script right before done", at("early"), at("script"), at("done"))
+	}
+}
+
 // A lane of today's board whose file does not load is refused when picked,
 // not replaced by the built-in lane of its id; the other lanes still make a
 // board.
@@ -388,10 +409,10 @@ func TestPickingALaneThatDoesNotLoad(t *testing.T) {
 	if _, err := Load(root); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"review.md", "mine.md"} {
+	for name, id := range map[string]string{"review.md": "id: review", "mine.md": "id: review", "spaced.md": "id : review", "quoted.md": `"id": "review"`} {
 		file := filepath.Join(ProjectLanesDir(root), name)
 		os.Remove(filepath.Join(ProjectLanesDir(root), "review.md"))
-		if err := os.WriteFile(file, []byte("---\nid: review\nname: Review\nmax-rounds: zero\n---\n"), 0o644); err != nil {
+		if err := os.WriteFile(file, []byte("---\n"+id+"\nname: Review\nmax-rounds: zero\n---\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		set, err := Load(root)
@@ -404,12 +425,23 @@ func TestPickingALaneThatDoesNotLoad(t *testing.T) {
 		if _, err := os.Stat(boardLanesDir(root, "x")); err == nil {
 			t.Errorf("%s: the refused board was written", name)
 		}
+		if err := os.Remove(file); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Broken, but under another id than its name: critique itself is fine.
+	if err := os.WriteFile(filepath.Join(ProjectLanesDir(root), "critique.md"), []byte("---\nid: my-crit\nmax-rounds: zero\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
 	}
 	set, err := Load(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := CreateBoardWithLanes(root, "y", set, []string{"backlog", "done"}, "d"); err != nil {
+	// Added by another session after set was loaded: it loads, so it is no reason to refuse.
+	if err := os.WriteFile(filepath.Join(ProjectLanesDir(root), "optimize.md"), []byte("---\nid: optimize\nname: Optimize\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := CreateBoardWithLanes(root, "y", set, []string{"backlog", "critique", "optimize", "done"}, "d"); err != nil {
 		t.Errorf("a board without the broken lane: %v", err)
 	}
 }
