@@ -72,7 +72,7 @@ jobs:
   # The page 'jaira web' serves is committed as a build (core/web/ui/dist):
   # go:embed reads the disk and 'go install' has no Node. This rebuilds it from
   # the Svelte sources and fails when the committed build is not what they make,
-  # and runs the page's own unit tests (npm test).
+  # and runs the page's own type check and unit tests (npm run check, npm test).
   web-dist:
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
@@ -87,6 +87,8 @@ jobs:
       - run: npm ci
         working-directory: core/web/ui
       - run: npm run build
+        working-directory: core/web/ui
+      - run: npm run check
         working-directory: core/web/ui
       - run: npm test
         working-directory: core/web/ui
