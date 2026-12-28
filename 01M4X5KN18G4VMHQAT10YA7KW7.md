@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T04:47:25Z
+updated-at: 2026-12-28T04:47:27Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
@@ -173,3 +173,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-12-28 02:58 · Berk** — hunt report: 2 findings (1 change, an edge, no blocker; 1 pre-existing), both notes on YA7KW7 | read as a diff since 126ac1d3b: core/move/move.go internal/cli/flow.go internal/cli/resume.go internal/cli/root.go internal/cli/tell_test.go (the renamed handover_test.go) and the texts; core/ticket/handover.go is unchanged and was read again, with the readers of ticket.Notes that came with master | not blind: I ran jaira show on the ticket before reading the hunt rules, so goal, outcome and part of the notes were seen; the edge was shown with a failing recorder in a test, not with the real binary; TUI not run; no full suite, only -run 'Handover|Senders|Tell' in core/ticket core/move internal/cli, green
 - **2026-12-28 02:58 · Berk** — bughunt: done at 8502a226d - 2 findings (1 change, 1 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/move/handover_test.go core/move/move.go core/release/notes/YA7KW7.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 core/ticket/handover.go core/ticket/handover_test.go docs/COMMANDS.md internal/cli/flow.go internal/cli/handover_test.go internal/cli/tell_test.go internal/cli/resume.go internal/cli/root.go
 - **2026-12-28 03:10 · Berk** — review: done at 8502a226d
+- **2026-12-28 04:47 · Berk** — Merged origin/master a4585cead (0.8.2). By hand: docs/COMMANDS.md (both rows kept); 'jaira tell' lost its refusal for a receiver that is only on its ref, because master writes there now (J1ZPNG), with test TestHandoverReachesATicketThatIsOnlyOnItsRef and the release line about pulling first dropped; the teamlead skill no longer says 'two fit: ask' beside 'two boards: two tickets' - ask only when two boards fit the same piece of work; shipped.sha256 regenerated with scripts/shipped-history.sh --write.
