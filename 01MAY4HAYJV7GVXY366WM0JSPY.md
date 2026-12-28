@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T11:52:00Z
+updated-at: 2026-12-28T11:52:15Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -30,6 +30,7 @@ outcome-what: "bench/ holds the board benchmark: start project, sets TINY, SD an
 outcome-why: "The benchmark lay on one computer without a remote, so no colleague could run or compare a board."
 outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. The four categories: concurrency - the queue was not changed, two queues at once are not guarded; error paths - missing go, claude, jaira and a clone in a visible folder stop with a message; unusual input - a path with a space is refused; permissions - README says what the sandbox does not protect."
 executed-by: opus-5-6 medium
+review-summary: none
 ---
 
 # Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten
