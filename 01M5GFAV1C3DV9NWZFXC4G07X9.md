@@ -20,8 +20,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-10-30T21:39:51Z
-updated-by: berkc
+updated-at: 2026-12-28T02:23:13Z
+updated-by: Berk
 claimed-by: berk-ca-1397571
 claimed-at: 2026-10-30T01:57:35Z
 outcome-what: "Boards get a personal catalogue ~/.jaira/boards (core/lane/boardtypes.go UserBoardsDir; boards types/create --type read it), boards create --lanes picks lanes, a created board is saved to the catalogue, boards publish/shared/adopt share boards via .jaira/shared/<you>/boards/ (core/lane/boardshare.go), and B in the TUI lane settings screen opens a create-board form (internal/tui/newboard.go)."
