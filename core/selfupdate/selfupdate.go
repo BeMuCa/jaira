@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -74,20 +75,22 @@ func downloadBase() string {
 //
 // Overriding is also reported by the commands that act on it, so a value set in
 // a shell profile or a CI job cannot redirect an upgrade silently.
+//
+// The host is read by the parser http.Client uses, so the host checked here is
+// the host that gets dialled.
 func OverrideOf(name string) string {
 	v := strings.TrimSpace(os.Getenv(name))
-	if v == "" {
+	u, err := url.Parse(v)
+	if err != nil || u.Hostname() == "" {
 		return ""
 	}
-	if strings.HasPrefix(v, "https://") {
+	switch {
+	case u.Scheme == "https":
 		return v
-	}
-	if rest, ok := strings.CutPrefix(v, "http://"); ok {
-		host, _, _ := strings.Cut(rest, "/")
-		if h, _, found := strings.Cut(host, ":"); found || h == host {
-			if h == "localhost" || h == "127.0.0.1" || h == "[::1]" || h == "::1" {
-				return v
-			}
+	case u.Scheme == "http" && u.User == nil:
+		switch u.Hostname() {
+		case "localhost", "127.0.0.1", "::1":
+			return v
 		}
 	}
 	return ""
