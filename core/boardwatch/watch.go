@@ -1,0 +1,87 @@
+// Package boardwatch tells from file events that a board changed, whichever
+// program changed it: a ticket file, or a ref of the clone.
+//
+// It sees nothing on some file systems (a Windows drive mounted into WSL2, a
+// network drive), so whoever uses it also rereads the board now and then.
+package boardwatch
+
+import (
+	"path/filepath"
+	"slices"
+	"time"
+
+	"github.com/fsnotify/fsnotify"
+
+	"github.com/BeMuCa/jaira/core/gitwt"
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// settle is how long a burst collects: a git pull touches many files at once,
+// and is one logical change.
+const settle = 200 * time.Millisecond
+
+// Watch sends the names of the files that changed, a burst as one list, until
+// stop is called. An empty name in it stands for files nobody knows: events were
+// lost. It watches the tickets and the refs of s, and the files right in dirs.
+func Watch(s *ticket.Store, dirs ...string) (changes <-chan []string, stop func(), err error) {
+	// Buffered, because the loop below adds watches itself, and on Windows an Add
+	// waits for the goroutine that delivers the events.
+	w, err := fsnotify.NewBufferedWatcher(4096)
+	if err != nil {
+		return nil, nil, err
+	}
+	dirs = append([]string{s.TicketsDir()}, dirs...)
+	for _, d := range dirs {
+		_ = w.Add(d)
+	}
+	refs := watchRefs(w, s.CommonGitDir(), gitwt.Dir(s.WorkTree()))
+	ch := make(chan []string, 1)
+	go collect(w, dirs, refs, ch)
+	return ch, func() { _ = w.Close() }, nil
+}
+
+func collect(w *fsnotify.Watcher, dirs []string, refs *refWatcher, ch chan<- []string) {
+	pending := map[string]struct{}{}
+	debounce := time.NewTimer(time.Hour)
+	defer debounce.Stop()
+	for {
+		select {
+		case ev, ok := <-w.Events:
+			if !ok {
+				return
+			}
+			if !slices.Contains(dirs, filepath.Dir(ev.Name)) && !refs.moved(ev) {
+				continue
+			}
+			if len(pending) == 0 {
+				debounce.Reset(settle)
+			}
+			pending[ev.Name] = struct{}{}
+		case <-debounce.C:
+			if len(pending) == 0 {
+				continue
+			}
+			paths := make([]string, 0, len(pending))
+			for p := range pending {
+				paths = append(paths, p)
+			}
+			select {
+			case ch <- paths:
+				pending = map[string]struct{}{}
+			default:
+				// The last list has not been taken yet. Keep these names and try
+				// again, rather than dropping the change.
+				debounce.Reset(settle)
+			}
+		case _, ok := <-w.Errors:
+			if !ok {
+				return
+			}
+			// Events were lost, and nobody knows of which files.
+			if len(pending) == 0 {
+				debounce.Reset(settle)
+			}
+			pending[""] = struct{}{}
+		}
+	}
+}

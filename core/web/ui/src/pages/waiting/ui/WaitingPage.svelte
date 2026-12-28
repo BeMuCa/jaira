@@ -3,7 +3,7 @@
   import type { OpenQuestion } from '@/entities/message';
   import { newId, sign, usePhone, type PhoneInfo } from '@/entities/phone';
   import type { Project } from '@/entities/project';
-  import { fetchSync } from '@/entities/sync';
+  import { live, onChange } from '@/entities/sync';
   import { closeQuestions, CloseSeveral, fetchQuestions } from '@/features/close-questions';
   import { Refused } from '@/shared/api';
   import { clock } from '@/shared/lib';
@@ -49,7 +49,7 @@
   let error = $state('');
   // Why the command last failed to fetch: the list is then only as new as
   // this clone, however often it is read.
-  let fetchError = $state('');
+  const fetchError = $derived(live.sync.fetch_error ?? '');
   // When the list on screen was read; undefined until the first answer.
   let readAt = $state<string>();
   let now = $state(Date.now());
@@ -69,7 +69,7 @@
     const n = ++loads;
     const from = Date.now() / 1000;
     try {
-      const [answer, sync] = await Promise.all([fetchWaiting(), fetchSync(), readPhone()]);
+      const [answer] = await Promise.all([fetchWaiting(), readPhone()]);
       if (n !== loads) return;
       // The open card stays the open one: another sliding into its place would
       // sit under a finger on its way to Execute.
@@ -82,7 +82,6 @@
       for (const key of Object.keys(marks)) if (!cards.some((c) => c.key === key)) { delete marks[key]; delete typed[key]; }
       me = answer.me;
       problems = answer.problems;
-      fetchError = sync.fetch_error ?? '';
       readAt = new Date().toISOString();
       error = '';
     } catch (e) {
@@ -91,10 +90,7 @@
     now = Date.now();
     // Not behind a locked screen: nobody would fetch the answer.
     if (until !== undefined && document.visibilityState === 'visible') {
-      askAhead();
-      void readRecords();
-      void readSummary();
-      void readWorkers();
+      await Promise.all([readRecords(), readSummary(), readWorkers()]);
     }
   }
 
@@ -435,15 +431,25 @@
   $effect(() => {
     if (!decided.some(isOnItsWay)) return;
     const t = setInterval(async () => {
+      if (document.visibilityState !== 'visible') return;
       await readPhone();
-      if (!decided.some(isOnItsWay)) void load();
+      if (!decided.some(isOnItsWay)) beat();
     }, DECIDED_MS);
     return () => clearInterval(t);
   });
 
+  onChange(load);
+  // By the minute the cockpit is asked again as well, not for each change on the
+  // board.
+  function beat() {
+    if (document.visibilityState !== 'visible') return;
+    void load();
+    if (until !== undefined) askAhead();
+  }
+
   onMount(() => {
     void load();
-    const t = setInterval(load, REFRESH_MS);
+    const t = setInterval(beat, REFRESH_MS);
     // A phone stops the timer while the page is in the background.
     const back = () => {
       if (document.visibilityState !== 'visible') return;
@@ -452,7 +458,8 @@
       for (const [key, a] of Object.entries(asks)) if (isView(a.kind) && a.state === 'asking') { delete asks[key]; readView(a.kind, beforeOf(key)); }
       // What was asked before the screen went dark is too old for a cockpit.
       for (const key of [QUESTIONS, PREPARED]) if (asks[key]?.state === 'asking') delete asks[key];
-      void load();
+      // The list comes with the connection.
+      if (until !== undefined) askAhead();
     };
     document.addEventListener('visibilitychange', back);
     return () => {

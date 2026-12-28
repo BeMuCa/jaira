@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import XIcon from '@lucide/svelte/icons/x';
   import { NoteItem, PLACE_LABELS, badgeLane, isFiled, type TicketDetail } from '@/entities/ticket';
   import { LaneBadge } from '@/entities/lane';
@@ -13,7 +14,10 @@
   // ones say where it stands, so the older ones fold away until asked for.
   const SHOWN = 5;
   let all = $state(false);
-  const hidden = $derived(all ? 0 : Math.max(0, ticket.notes.length - SHOWN));
+  // Counted once: a note that comes in while the ticket is open must not fold
+  // away the one being read.
+  const older = untrack(() => Math.max(0, ticket.notes.length - SHOWN));
+  const hidden = $derived(all ? 0 : older);
   const notes = $derived(ticket.notes.slice(hidden));
 </script>
 

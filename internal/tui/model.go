@@ -23,11 +23,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
-	"github.com/fsnotify/fsnotify"
 
+	"github.com/BeMuCa/jaira/core/boardwatch"
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
-	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/lane"
@@ -407,7 +406,7 @@ type Model struct {
 	// timer, but the timer stays as a backstop because change notifications are
 	// unreliable on some filesystems, notably Windows drives mounted into WSL2.
 	// Each event names the files that changed, so only those are read again.
-	watch  chan []string
+	watch  <-chan []string
 	closer func()
 
 	// fullAt is when every ticket was last decoded from scratch; see
@@ -1133,72 +1132,21 @@ func (m *Model) Init() tea.Cmd {
 // Failure is not fatal: the periodic rescan already keeps the board correct, so a
 // platform without working notifications is merely less immediate.
 func (m *Model) startWatching() {
-	ch := make(chan []string, 1)
-	m.watch = ch
-	// Buffered, because the loop below adds watches itself, and on Windows an Add
-	// waits for the goroutine that delivers the events.
-	w, err := fsnotify.NewBufferedWatcher(4096)
+	changes, stop, err := boardwatch.Watch(m.store, m.store.SessionsDir())
 	if err != nil {
+		m.watch = nil
 		return
 	}
-	dirs := []string{m.store.TicketsDir(), m.store.SessionsDir()}
-	for _, d := range dirs {
-		_ = w.Add(d)
-	}
-	refs := watchRefs(w, m.store.CommonGitDir(), gitwt.Dir(m.store.WorkTree()))
+	m.watch, m.closer = changes, stop
 	// A ref that moved between the first read and these watches has no event.
 	m.refsAt = time.Time{}
-	m.closer = func() { _ = w.Close() }
-
-	go func() {
-		// Coalesce bursts: a git pull touches many files at once, and re-rendering
-		// per event would thrash the screen for one logical change. The names
-		// collect meanwhile, so the burst arrives as one list of files.
-		pending := map[string]struct{}{}
-		debounce := time.NewTimer(time.Hour)
-		defer debounce.Stop()
-		for {
-			select {
-			case ev, ok := <-w.Events:
-				if !ok {
-					return
-				}
-				if !slices.Contains(dirs, filepath.Dir(ev.Name)) && !refs.moved(ev) {
-					continue
-				}
-				if len(pending) == 0 {
-					debounce.Reset(200 * time.Millisecond)
-				}
-				pending[ev.Name] = struct{}{}
-			case <-debounce.C:
-				if len(pending) == 0 {
-					continue
-				}
-				paths := make([]string, 0, len(pending))
-				for p := range pending {
-					paths = append(paths, p)
-				}
-				select {
-				case ch <- paths:
-					pending = map[string]struct{}{}
-				default:
-					// The board has not taken the last list yet. Keep these names
-					// and try again, rather than dropping the change.
-					debounce.Reset(200 * time.Millisecond)
-				}
-			case _, ok := <-w.Errors:
-				if !ok {
-					return
-				}
-				// Events were lost, and nobody knows of which files.
-				if len(pending) == 0 {
-					debounce.Reset(200 * time.Millisecond)
-				}
-				pending[""] = struct{}{}
-			}
-		}
-	}()
 }
+
+// refReadEvery is how long the board goes without asking git for the refs when
+// no event says one moved: the net under the watcher, which sees nothing on some
+// file systems (a Windows drive mounted into WSL2, a network drive). The tick
+// before the 30th second asks, so a change shows after 30 seconds at the latest.
+const refReadEvery = 30*time.Second - tickEvery
 
 // Close releases the watcher.
 func (m *Model) Close() {
@@ -1211,7 +1159,7 @@ func (m *Model) Close() {
 // and those of git that carry refs.
 type changeMsg struct{ paths []string }
 
-func waitForChange(ch chan []string) tea.Cmd {
+func waitForChange(ch <-chan []string) tea.Cmd {
 	if ch == nil {
 		return nil
 	}

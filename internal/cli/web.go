@@ -20,6 +20,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/boardwatch"
 	"github.com/BeMuCa/jaira/core/gitref"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/project"
@@ -124,9 +125,15 @@ and the parking lane red.
 There is no server: the page lives as long as this command runs, and it reads
 and writes the same refs the CLI does. A drop writes the epic's ref and pushes
 it at once; every minute the command fetches the project you look at, every ten
-minutes the others, so what a teammate sorted arrives without a reload. The
-page shows when it last synchronised. A push that fails stays queued and goes
-out with the next change.
+minutes the others. The page shows when it last synchronised. A push that fails
+stays queued and goes out with the next change.
+
+An open page shows a change within a second, whoever made it: an agent, the
+terminal or a fetch. What you typed, what is open and where you scrolled stay.
+On a file system that reports no changes (a Windows drive in WSL2) it takes up
+to a minute. When this command stops, the page says "Offline", and connects again
+by itself once the command runs on the same port. A tab in the background asks
+for nothing until you look at it.
 
 While no name is set on this computer the page asks what jaira should call you,
 and it asks when a project's people list already has that name or knows you by
@@ -343,6 +350,24 @@ func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, er
 	s.Actor = me[0]
 	src := newWebSource(s, newSyncer(s, me, nil))
 	srv := &web.Server{Source: src, AllowHost: allowHost, Phones: phonesOf(s)}
+	srv.Watch = func(changed func()) (func(), error) {
+		changes, stop, err := boardwatch.Watch(s)
+		if err != nil {
+			return nil, err
+		}
+		gone := make(chan struct{})
+		go func() {
+			for {
+				select {
+				case <-changes:
+					changed()
+				case <-gone:
+					return
+				}
+			}
+		}()
+		return func() { stop(); close(gone) }, nil
+	}
 	srv.Name = func() any { return openQuestion(root) }
 	srv.AnswerName = func(a web.NameAnswer) error { return answerFromPage(root, a) }
 	if logger != nil {
