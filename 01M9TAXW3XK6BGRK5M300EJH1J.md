@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-28T01:11:40Z
+updated-at: 2026-12-28T01:11:45Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-28T01:11:36Z
@@ -101,3 +101,4 @@ review-check: "1. tmux new -s ag -x 80 -y 24  2. cd /home/berk/jaira-reports/tes
 - **2026-12-15 12:55 · Berk** — note: limit: (third hunt, 4c727aa8) a session file an older build wrote under an uncleaned explicit --session id (e.g. lead.one.json) is no longer reached by checkpoint --session lead.one, which now means lead-one: --clear leaves the old file, an update starts a second record. Kept on purpose: local, never-committed state; default ids were always clean; the release note tells the reader to use the cleaned form; the old file can be deleted by hand. teamlead 2026-12-15.
 - **2026-12-15 12:57 · Berk** — review: done at 4c727aa8
 - **2026-12-28 01:07 · Berk** — Berk 28.12.2026, beim Ansehen von agents-120x35.png: 'We should also see the lane the worker is at.' Zurueck nach in-progress fuer eine Spalte lane.
+- **2026-12-28 01:11 · Berk** — critique: 9e7d49ec only (lane column); earlier parts stand on the notes up to 4c727aa8. The lookup reuses ticketByID and lanesOfBoard, so the name comes from the ticket's own board. Under 50 lines, critique and optimize read in one pass.
