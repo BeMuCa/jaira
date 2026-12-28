@@ -349,6 +349,12 @@ func TestUpdateShowsWhatWasTypedIntoItsNote(t *testing.T) {
 	update(t, clone)
 	mustCLI(t, clone, "export", h)
 	noted, _ := os.ReadFile(file)
+	if err := os.WriteFile(file, []byte(strings.TrimRight(string(noted), "\n")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out := update(t, clone); strings.Contains(out, h) {
+		t.Errorf("a last newline is no difference:\n%s", out)
+	}
 	for i, change := range []func(string) string{
 		func(s string) string { return s + "  > reply\n" },
 		func(s string) string {

@@ -327,8 +327,9 @@ var ownNote = regexp.MustCompile(`(?m)^- \*\*.*\*\* — ` + notedHead + `.*\n  A
 // ticket. Of file nothing is left out: what looks like such a note there and is none the
 // ref has was changed by somebody.
 func withoutNotes(ref, file []byte) []byte {
+	has := string(spaced(file))
 	return []byte(ownNote.ReplaceAllStringFunc(string(spaced(ref)), func(n string) string {
-		if strings.Contains(string(file), n) {
+		if strings.Contains(has, n) {
 			return n
 		}
 		return ""
