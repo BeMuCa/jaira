@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T03:42:54Z
+updated-at: 2026-12-28T03:49:13Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
@@ -245,3 +245,4 @@ Offene Fragen an berkc:
 - **2026-12-28 03:24 · Berk** — The hunt at d6f4944f0 calls in-progress -> blocked -> done past signoff a blocker (core/gate/gate.go:484). Not fixed on purpose: the step-over rule as a whole waits for Berk's decision, and the gap was on the ticket before the merge. If he keeps the rule, close it by reading parked-from, as the receipt check at gate.go:584 does. A project-idea board has no parking lane, so DoD 6 holds there.
 - **2026-12-28 03:42 · Berk** — review: done at d6f4944f0
 - **2026-12-28 03:42 · Berk** — review: DoD 6 - an agent gets an idea into done past signoff without --force: set board=default, blocked, done, set board=ideas; the default board alone has the same hole (in-progress -> blocked -> done). Close it in core/gate/gate.go:484 by measuring from parked-from when the ticket leaves a parking lane, with a test for both routes. Which boards the rule applies to stays the maintainer's decision: do not change that in this round.
+- **2026-12-28 03:49 · Berk** — Gate gap closed, narrow, as the coordinator approved: the way out of a parking lane is judged from parked-from, that lane included (parkedFrom in core/gate/gate.go, shared with the receipt check). No parked-from, or a lane this board does not have: judged from the front of the board, so done is refused and everything up to signoff is open. The board round trip needs no rule of its own: 'set board=default' puts the idea in backlog, from there -> done was refused already, and only the detour through blocked got past. Which boards the rule covers is unchanged and Berk's decision. Limit: 'jaira set <id> parked-from=done' would still talk the gate round; the field is not protected.
