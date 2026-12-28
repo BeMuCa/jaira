@@ -1,14 +1,23 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import XIcon from '@lucide/svelte/icons/x';
-  import { NoteItem, PLACE_LABELS, badgeLane, isFiled, type TicketDetail } from '@/entities/ticket';
+  import { onChange } from '@/entities/sync';
+  import { NoteItem, PLACE_LABELS, badgeLane, fetchTicket, isFiled, type TicketDetail } from '@/entities/ticket';
   import { LaneBadge } from '@/entities/lane';
   import { AssigneeSelect } from '@/features/write-ticket';
   import { Button } from '@/shared/ui/button';
   import * as Dialog from '@/shared/ui/dialog';
   import { dateTime } from '@/shared/lib';
 
-  let { ticket, onclose, onchanged }: { ticket: TicketDetail; onclose: () => void; onchanged: () => void } = $props();
+  let { ticket: opened, onclose, onchanged }: { ticket: TicketDetail; onclose: () => void; onchanged: () => void } = $props();
+
+  // As opened, and then as it stands after each change. One that cannot be read
+  // stays as it was: the list behind says why.
+  let ticket = $state.raw(untrack(() => opened));
+  async function reread() {
+    ticket = await fetchTicket(ticket.id).catch(() => ticket);
+  }
+  onChange(reread);
 
   // A ticket worked over several rounds carries dozens of notes; the newest
   // ones say where it stands, so the older ones fold away until asked for.
@@ -39,7 +48,7 @@
     </section>
   {/if}
   {#if !isFiled(ticket.place)}
-    <AssigneeSelect id={ticket.id} assignee={ticket.assignee} {onchanged} />
+    <AssigneeSelect id={ticket.id} assignee={ticket.assignee} onchanged={() => { void reread(); onchanged(); }} />
   {:else if ticket.assignee}
     <p class="text-muted-foreground">Assignee <span class="text-foreground">{ticket.assignee}</span></p>
   {/if}

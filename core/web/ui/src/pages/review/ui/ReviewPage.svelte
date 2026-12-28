@@ -160,13 +160,7 @@
     }
   }
 
-  // What changed shows in the open ticket too, where the person is reading it.
-  async function reread() {
-    const id = isOpen ? opened?.id : undefined;
-    const [now] = await Promise.all([id && fetchTicket(id).catch(() => undefined), load()]);
-    if (now && isOpen && opened?.id === now.id) opened = now;
-  }
-  onChange(reread);
+  onChange(load);
 
   onMount(() => {
     const t = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, REFRESH_MS);
@@ -231,7 +225,7 @@
 <Dialog.Root bind:open={isOpen}>
   {#if opened}
     <Dialog.Content showCloseButton={false} class="grid-cols-1 pt-0 sm:max-w-3xl">
-      {#key opened.id}<TicketDetails ticket={opened} onclose={() => (isOpen = false)} onchanged={reread} />{/key}
+      {#key opened}<TicketDetails ticket={opened} onclose={() => (isOpen = false)} onchanged={load} />{/key}
     </Dialog.Content>
   {/if}
 </Dialog.Root>

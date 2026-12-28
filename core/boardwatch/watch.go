@@ -21,8 +21,9 @@ import (
 const settle = 200 * time.Millisecond
 
 // Watch sends the names of the files that changed, a burst as one list, until
-// stop is called. An empty name in it stands for files nobody knows: events were
-// lost. It watches the tickets and the refs of s, and the files right in dirs.
+// stop is called; then it closes the channel. An empty name stands for files
+// nobody knows: events were lost. It watches the tickets and the refs of s, and
+// the files right in dirs.
 func Watch(s *ticket.Store, dirs ...string) (changes <-chan []string, stop func(), err error) {
 	// Buffered, because the loop below adds watches itself, and on Windows an Add
 	// waits for the goroutine that delivers the events.
@@ -41,6 +42,7 @@ func Watch(s *ticket.Store, dirs ...string) (changes <-chan []string, stop func(
 }
 
 func collect(w *fsnotify.Watcher, dirs []string, refs *refWatcher, ch chan<- []string) {
+	defer close(ch)
 	pending := map[string]struct{}{}
 	debounce := time.NewTimer(time.Hour)
 	defer debounce.Stop()

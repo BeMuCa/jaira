@@ -1164,7 +1164,11 @@ func waitForChange(ch <-chan []string) tea.Cmd {
 		return nil
 	}
 	return func() tea.Msg {
-		return changeMsg{paths: <-ch}
+		paths, ok := <-ch
+		if !ok {
+			return nil // of a board left behind
+		}
+		return changeMsg{paths: paths}
 	}
 }
 

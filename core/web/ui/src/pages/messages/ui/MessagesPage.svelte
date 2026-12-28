@@ -190,13 +190,7 @@
     if (!n.read && n.kind !== CHAT_QUESTION) void mark([n.key], 'read');
   }
 
-  // As on the page Board.
-  async function reread() {
-    const id = isOpen ? ticket?.id : undefined;
-    const [now] = await Promise.all([id && fetchTicket(id).catch(() => undefined), load()]);
-    if (now && isOpen && ticket?.id === now.id) ticket = now;
-  }
-  onChange(reread);
+  onChange(load);
 
   onMount(() => {
     void load();
@@ -253,7 +247,7 @@
 <Dialog.Root bind:open={isOpen}>
   {#if ticket}
     <Dialog.Content showCloseButton={false} class="grid-cols-1 pt-0 sm:max-w-3xl">
-      {#key ticket.id}<TicketDetails {ticket} onclose={() => (isOpen = false)} onchanged={reread} />{/key}
+      {#key ticket}<TicketDetails {ticket} onclose={() => (isOpen = false)} onchanged={load} />{/key}
     </Dialog.Content>
   {:else if milestone}
     <Dialog.Content class="grid-cols-1 sm:max-w-xl"><MilestoneView {milestone} onopen={(id) => show({ ticket: id })} /></Dialog.Content>

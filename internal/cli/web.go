@@ -355,18 +355,12 @@ func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, er
 		if err != nil {
 			return nil, err
 		}
-		gone := make(chan struct{})
 		go func() {
-			for {
-				select {
-				case <-changes:
-					changed()
-				case <-gone:
-					return
-				}
+			for range changes {
+				changed()
 			}
 		}()
-		return func() { stop(); close(gone) }, nil
+		return stop, nil
 	}
 	srv.Name = func() any { return openQuestion(root) }
 	srv.AnswerName = func(a web.NameAnswer) error { return answerFromPage(root, a) }
