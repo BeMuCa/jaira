@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T12:57:24Z
+updated-at: 2026-12-28T12:57:27Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -99,3 +99,4 @@ back-count: 1
 - **2026-12-28 12:57 · Berk** — bughunt: change: blocker: bench/harness/series.py:31 - class: the queue ends without its steps ending, because each step has a session of its own and only a completed stop() kills them; the paid agents go on although the queue is gone. (a) stop() logs before it kills: with a broken output pipe print raises BrokenPipeError and nothing is killed. Example: 'harness/series.py q | tee log' and one Ctrl-C, tee dies first. ran: 1 of 4 real tries left queue and agent running; with the pipe already closed also after a second Ctrl-C. (b) SIGHUP is not handled: closing the terminal ends the queue only. ran: kill -HUP <queue>, cell.sh and the agent stay. Read, not run: a queue started again then meets a prepare.sh or collect.py that is still running on the same folder; only cell.sh takes the lock
 - **2026-12-28 12:57 · Berk** — bughunt: change: bench/harness/series.py:61 - class: a passing state is treated as 'can never run'; problem() is asked again before every start and its answer goes into failed for good. Example: agent-limit lowered for a while to pause the queue (the file is read again before every start): all waiting jobs become FAILED, raising it again does not bring them back, they need a new start of the queue. ran: 3 jobs, limit 1 -> 0 -> 1: 'FAILED A0 TINY 8 needs 1 agents at once, harness/agent-limit allows 0', same for 9
 - **2026-12-28 12:57 · Berk** — bughunt: change: bench/harness/series.py:23 - class: names and fields that a later step cannot take apart pass the check that is meant to speak before anything is paid for. Examples: 'A0 SD2 my__run' (collect.py:9 splits at __ and raises ValueError after the paid run); 'judge SD2 e1 A0__SD2__1 B4__SD2__1' with a|b forgotten (a run is taken as the order, one run is judged, and report.py:16 then raises ValueError for every table); 'A0 TINY 7 x' (same folder as 'A0 TINY 7'). ran: series.py <queue> --dry calls all three open without a word; report.py all with such a judge folder: ValueError
+- **2026-12-28 12:57 · Berk** — bughunt: change: bench/harness/hidden.sh:10 - class: the old result is removed before the new one exists. Example: checking a run again as GRADING.md says, and it is cut off or stopped: hidden.json is gone, summary.json still there, and report.py:22 and brief.py stop with FileNotFoundError, report.py all for the whole table. ran: report.py all with one hidden.json missing: FileNotFoundError
