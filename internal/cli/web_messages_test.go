@@ -331,12 +331,20 @@ func TestAMessageIsWrittenAsWhoThePersonIsNow(t *testing.T) {
 	personOf(t, messagesOf(t, src, ""), "Ada Lovelace")
 }
 
-// Many tabs read while a rename changes who the board acts as; for go test -race.
-func TestMessagesAreReadBesideARename(t *testing.T) {
+// Many tabs read and write while a rename changes who the board acts as; for go
+// test -race.
+func TestMessagesAreReadAndSentBesideARename(t *testing.T) {
 	ada, _ := writers(t)
-	src, _ := pageOn(t, named(t, ada))
-	done := make(chan error, 3)
-	for range cap(done) {
+	id := createTicket(t, named(t, ada), "Hers", "--assignee", "grace")
+	src, _ := pageOn(t, ada)
+	// The branch names a ticket, so sending looks it up.
+	gitRun(t, ada, "checkout", "--quiet", "--orphan", "feat/"+strings.ToLower(id[len(id)-6:]))
+	done := make(chan error, 4)
+	go func() {
+		_, err := src.SendMessage(web.Outgoing{To: inbox.Slug("grace"), Text: "beside it"})
+		done <- err
+	}()
+	for range cap(done) - 1 {
 		go func() {
 			_, err := src.Messages(inbox.Slug("grace"))
 			done <- err

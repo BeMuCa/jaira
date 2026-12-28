@@ -269,7 +269,13 @@ func (w *webSource) SendMessage(o web.Outgoing) (web.SentMessage, error) {
 	}
 	text := strings.TrimSpace(o.Text)
 	mail := inbox.Mail{To: c.Name(b.who, partner), Text: text, Ask: inbox.GuessAsk(text), Lang: inbox.GuessLang(text)}
+	// The store reads through the syncer actAsNow changes, and so does the journal
+	// after the fetch in Send.
+	w.mu.Lock()
 	mail.About, mail.Ticket = gitrepo.WorkingOn(w.s)
+	w.mu.Unlock()
+	w.pushing.Lock()
+	defer w.pushing.Unlock()
 	sent, err := box.Send(mail)
 	if err != nil {
 		return web.SentMessage{}, web.NotSent(sendFailure(mail.To, sent, err).Error())
