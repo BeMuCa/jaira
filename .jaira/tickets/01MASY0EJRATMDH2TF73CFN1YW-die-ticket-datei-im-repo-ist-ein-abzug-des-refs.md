@@ -1,7 +1,7 @@
 ---
 id: 01MASY0EJRATMDH2TF73CFN1YW
 title: "Die Ticket-Datei im Repo ist ein Abzug des Refs: jaira schreibt sie beim Commit, die CI prueft sie"
-status: optimize
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Commits und PRs zeigen das Ticket neben dem Code, ohne dass jemand die Datei pflegt oder sie vom Ref abweicht."
@@ -32,25 +32,26 @@ commits:
   - 2a3c70d7cd673a652e273745908a3298a4493aea
   - c277aa221004704abc45e898a983ecc40d322a01
   - 8da150002a59d5bb9061a6b10377acab5350bd98
+  - 98cba1f178728b89e524e972cd43e284bf8f2d81
 created-at: 2026-12-26T19:42:26Z
-updated-at: 2026-12-28T05:39:54Z
+updated-at: 2026-12-28T05:47:33Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
-claimed-by: NVV6MG-1682294
-claimed-at: 2026-12-28T04:43:05Z
+claimed-by: NVV6MG-3136959
+claimed-at: 2026-12-28T05:41:11Z
 executed-by: opus-5-6 medium
 outcome-what: "Schreibbefehle schreiben das Ticket auf seinen Ref und lassen die Datei im Checkout liegen. Ein pre-commit- und ein post-commit-Hook, die claim, pull, take und share je Klon einrichten, legen die Ticket-Datei im Stand des Refs in jeden Commit mit Code; 'jaira export <id>' tut es von Hand. logbook, archive und reject schreiben aus dem Ref. Die CI (scripts/check-ticket-refs.sh) lehnt eine Ticket-Datei ab, die nie ein Stand ihres Refs war."
 outcome-why: "Datei und Ref waren zwei Stellen fuer dasselbe Ticket und liefen auseinander; jemand musste die Datei pflegen und mitcommitten. Jetzt gibt es eine Stelle, und die Datei ist ein Abzug davon."
 outcome-resolves: "Ein PR zeigt das Ticket neben dem Code, ohne dass jemand die Datei anfasst, und git status bleibt nach jaira-Befehlen sauber."
 review-summary: "none"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "Zusammengelegt: die dreifache Frage 'hatte der Ref diese Datei' in refsync.hadText; der eigene atomare Schreiber des Hooks durch ticket.WriteAtomicExecutable; Pfadrechnung durch git rev-parse --show-prefix. Gelassen: gitrepo.sameDir (kein passender Helfer vorhanden)."
-test-verdict: "fail: lostraces_test.go:270 erwartet nach 'create' ohne Netz noch eine Datei"
-hunt-verdict: "fail: bughunt done at c277aa221, 5 change (1 Blocker: Schreiben geht bei vorgehender Uhr verloren), 1 pre-existing als eigenes Ticket"
+back-count: 2
+review-gaps: "Runde 1: hadText, WriteAtomicExecutable, --show-prefix zusammengelegt. Runde 2: doppelte Bedingung beim Hook-Text entfernt. Gelassen: gitrepo.sameDir (kein passender Helfer vorhanden)."
+test-verdict: "fail: Lauf fuer den Fix abgebrochen"
+hunt-verdict: "fail: bughunt done at 98cba1f17, 1 change (Blocker: restore ueberschreibt neuere Staende), 1 Rest der Uhrzeit-Klasse mit CRLF"
 ---
 
 # Die Ticket-Datei im Repo ist ein Abzug des Refs: jaira schreibt sie beim Commit, die CI prueft sie
@@ -119,3 +120,10 @@ hunt-verdict: "fail: bughunt done at c277aa221, 5 change (1 Blocker: Schreiben g
 - **2026-12-28 05:39 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 05:39 · alex** — critique (Runde 2, nur der Fix): alle Funde beantwortet, keine neuen.
 - **2026-12-28 05:39 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:41 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:41 · alex** — waiting: zweiter Bug-Hunt (Agent) und Tests der beruehrten Pakete since 05:41
+- **2026-12-28 05:46 · alex** — bughunt: change: blocker: core/ticket/store.go:1134 (RestoreFrom) - class: restore of a rejected ticket records the archived file on the ref without asking whether the ref has gone on since (no Base/isStale, no ticket lock, lease on whatever the ref is now), so every write made after the rejection is dropped; exit 0, nothing said, nothing kept. example: clone A has the file, rejects and archives it; clone B pulls the ticket (takes the rejection off), adds a note and sets a new goal; A fetches and runs jaira restore <file>: the ref on the remote has the old goal again and B's note is gone. Without the fetch in A the note survived. New in 8da150002: the same steps with c277aa221 and with the merge base b43a09bb4 keep the ref as B left it; ran: two scratch clones, git show refs/jaira/tickets/<id> on the remote, with all three builds
+- **2026-12-28 05:46 · alex** — bughunt: pre-existing: core/refsync/refsync.go:2214 (hadText, asked by isStale) - DATA LOSS, rest of the clock-skew class. class: the history is asked for the file's bytes and for its LF form, never for a CRLF state that differs from an LF file only in line endings; so an LF copy of a state the ref held as CRLF counts as never had, and stamped ahead it is the base of the next write. example: the ref holds a CRLF state stamped 10 min ahead, clone A has the same text with LF, clone B writes a note, A fetches (show does not have B's note) and writes a note: B's note is gone from the remote, exit 0. The same steps with LF on the ref keep it. CRLF gets onto the ref by jaira note after a hand edit saved with CRLF. In one checkout alone nothing is lost, only the false message 'held something the ref never had'. Marked pre-existing because the merge base b43a09bb4 loses the note in the same steps; but the lines are this ticket's (c277aa221, 8da150002) and its fix for a file stamped ahead does not cover this; scripts/check-ticket-refs.sh had_text compares both sides without CR and is right; ran: two scratch clones, builds of HEAD, c277aa221 and b43a09bb4
+- **2026-12-28 05:46 · alex** — hunt report: 2 findings, 1 change (blocker: restore overwrites newer writes on the ref) and 1 pre-existing (data loss with CRLF on the ref and a clock ahead), both as notes here | read as a diff since c277aa221 with callers: core/refsync/refsync.go, core/ticket/store.go, internal/cli/export.go, scripts/check-ticket-refs.sh, docs/COMMANDS.md, the tests; read whole: internal/cli/lostraces_test.go (new in the list) | not checked: Windows, a real husky, a real CI run, go test
+- **2026-12-28 05:46 · alex** — bughunt: done at 98cba1f17 - 2 findings (1 change, 1 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .github/workflows/ci.yaml AGENTS.md CLAUDE.md README.md core/board/announce.go core/board/announce_test.go core/gitrepo/index.go core/refsync/base_test.go core/refsync/local.go core/refsync/local_test.go core/refsync/refsync.go core/refsync/refsync_test.go core/refsync/send.go core/refsync/send_test.go core/refsync/symlink_test.go core/release/notes/CFN1YW.md core/role/builtin/jaira-dispatcher/scripts/uncommitted.sh core/role/builtin/jaira-role-acceptance/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/schema.go core/ticket/store.go docs/AGENTS.md docs/COMMANDS.md internal/cli/claim.go internal/cli/export.go internal/cli/export_test.go internal/cli/handover.go internal/cli/handover_test.go internal/cli/lostraces_test.go internal/cli/pull.go internal/cli/refs.go internal/cli/root.go internal/cli/share.go internal/cli/stalefile_test.go internal/cli/tickets.go internal/cli/web_phone_test.go internal/cli/web_waiting_test.go internal/cli/web_write.go scripts/check-ticket-refs.sh scripts/check_ticket_refs_test.go
+- **2026-12-28 05:47 · alex** — worked: testing on opus-5-6 medium (by jaira move)

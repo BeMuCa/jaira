@@ -1127,14 +1127,34 @@ func (s *Store) RestoreFrom(name string) (src, dst string, err error) {
 		return "", "", err
 	}
 	if id := IDFromFilename(base); unrejected && id != "" {
-		// Onto the ref as well, which else goes on saying that nobody will do it.
 		// The ticket is back either way: a write that fails here is made up for by
 		// the next one, which starts from this file.
-		if raw, err := os.ReadFile(dst); err == nil {
-			_ = s.record(id, raw)
-		}
+		_ = s.unrejectRef(id)
 	}
 	return src, dst, nil
+}
+
+// unrejectRef takes the rejection off the ticket's ref, which else goes on saying
+// that nobody will do it. It is done on what the ref says now: somebody may have
+// taken the ticket up again and written on since.
+func (s *Store) unrejectRef(id string) error {
+	refs, ok := s.Recorder.(RefStore)
+	if !ok {
+		return nil
+	}
+	unlock, err := s.LockTicket(id)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	t, err := s.writeBase(id, nil)
+	if !errors.Is(err, ErrRejected) {
+		return err
+	}
+	if changed, err := Unreject(t.doc); err != nil || !changed {
+		return err
+	}
+	return refs.RecordRef(id, t.doc.Bytes())
 }
 
 // RestoresMilestone reports whether RestoreFrom would bring name back as a

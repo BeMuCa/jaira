@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -161,7 +162,7 @@ func sendFile(y *refsync.Syncer, t *ticket.Ticket) error {
 	}
 	// Another flush of this board may have taken it along: two tickets created at
 	// once, and the first to send sends both.
-	if y.Repo.Had(t.ID, t.Doc().Bytes()) {
+	if y.Repo.Had(t.ID, bytes.ReplaceAll(t.Doc().Bytes(), []byte("\r\n"), []byte("\n"))) {
 		return nil
 	}
 	if y.Box.Refused(t.ID) != "" {

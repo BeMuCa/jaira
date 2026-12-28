@@ -239,6 +239,9 @@ func (y *Syncer) adopted() error {
 // ref has by now: a fetch or a refusal in another process can move the ref in
 // between, and leased on that, a write that never saw the teammate's version
 // would go over it. Leased on the older SHA it is refused and judged instead.
+//
+// A ref holds LF whatever the file here has: the history is searched by bytes, and
+// a state that differs in line endings alone would not be found again.
 func (y *Syncer) Record(id string, content []byte) error {
 	return y.record(id, content, false)
 }
@@ -251,6 +254,7 @@ func (y *Syncer) record(id string, content []byte, filed bool) error {
 		// would show "unsent" forever.
 		return nil
 	}
+	content = toLF(content)
 	j, err := y.judge(id)
 	if err != nil {
 		return err
@@ -278,6 +282,7 @@ func (y *Syncer) record(id string, content []byte, filed bool) error {
 // it. A process that dies before the queue entry is there loses nothing, a state
 // without one is sent as well (sendOrphans).
 func (y *Syncer) RecordRef(id string, content []byte) error {
+	content = toLF(content)
 	j, err := y.judge(id)
 	if err != nil {
 		return err

@@ -519,3 +519,66 @@ func TestExportOnAPrivateBoardLeavesNoFile(t *testing.T) {
 		t.Errorf("files: %v", fs)
 	}
 }
+
+// Somebody took the rejected ticket up again and wrote on. A restore of the file
+// here changes nothing of that.
+func TestARestoreLeavesWhatTheRefHasSince(t *testing.T) {
+	clone, h, id := exportBoard(t)
+	mustCLI(t, clone, "export", h)
+	mustCLI(t, clone, "reject", h, "--why", "no", "--force")
+	repo := &gitref.Repo{Dir: clone}
+	b, _, err := repo.ReadNewest(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := ticket.ParseDoc(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ticket.Unreject(d); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetScalar(ticket.FieldGoal, "grace's goal"); err != nil {
+		t.Fatal(err)
+	}
+	if err := ticket.Touch(d, time.Now().Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	flushRefs()
+	sha, err := repo.SHA(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.Write(id, d.Bytes(), sha); err != nil {
+		t.Fatal(err)
+	}
+	files, _ := filepath.Glob(filepath.Join(clone, ".jaira", "archive", "*.md"))
+	if len(files) != 1 {
+		t.Fatalf("archived: %v", files)
+	}
+	mustCLI(t, clone, "restore", filepath.Base(files[0]))
+	mustCLI(t, clone, "note", h, "after it")
+	b, _, err = repo.ReadNewest(id)
+	if err != nil || !strings.Contains(string(b), "grace's goal") || !strings.Contains(string(b), "after it") {
+		t.Errorf("the ref (%v):\n%s", err, b)
+	}
+}
+
+// A file saved with CRLF reaches the ref with LF, so its copies are found again.
+func TestTheRefHoldsLF(t *testing.T) {
+	clone, h, id := exportBoard(t)
+	mustCLI(t, clone, "export", h)
+	file := ticketFiles(t, clone)[0]
+	b, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(strings.ReplaceAll(string(b)+"typed\n", "\n", "\r\n")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mustCLI(t, clone, "note", h, "n")
+	got, _, err := (&gitref.Repo{Dir: clone}).ReadNewest(id)
+	if err != nil || strings.Contains(string(got), "\r") || !strings.Contains(string(got), "typed") {
+		t.Errorf("the ref (%v):\n%q", err, got)
+	}
+}
