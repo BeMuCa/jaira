@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: berkc
@@ -144,3 +144,4 @@ review-verdict-gaps: |-
 - **2026-12-28 03:23 · Berk** — hunt report: 1 finding, 1 change, 0 blockers, note on 4G07X9 | read whole: none, read as a diff since b24f7680d: core/lane/boardtypes.go internal/tui/newboard.go and their tests | not checked: the kept file mode on Windows, the form in a real terminal, windows with fewer rows than the key hints plus two
 - **2026-12-28 03:23 · Berk** — bughunt: done at c52ba8a13 - 1 finding (1 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 03:26 · Berk** — The full race suite at c52ba8a13 failed in internal/wintrap (TestRepositoryIsClean): the chmod of leftover files had no Windows branch. It has one now. internal/cli hit go's default 10 minutes under -race; CI allows 20, so the suite is run with -timeout 30m.
+- **2026-12-28 03:26 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
