@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T11:20:28Z
+updated-at: 2026-12-28T11:20:31Z
 updated-by: Berk
 claimed-by: H96YNB-3769517
 claimed-at: 2026-12-28T10:55:11Z
@@ -29,7 +29,7 @@ outcome-why: "Berk: as with lanes, a person decides whether a board stays in the
 outcome-resolves: "DoD 1-11, proofs on the items. For item 11 checked: six creates of one name at once (one wins, five exit 3), no home directory, a link at the target, a shipped name; the repository's files are the same before and after."
 review-summary: "none"
 review-gaps: "read the catalogue-only change since 99945d0ba. The shipped-name and no-home checks are shared with adopt (cataloguePath), the lane pick with the old create (pickedLanes). Left: SaveToCatalogue keeps its own checks, because it skips a shipped name instead of refusing it"
-test-verdict: "pass: at 99945d0ba core/release ok; at d3deabfbd, the last code change, gofmt, vet, windows build and all core/lane tests ok, 16 cases of writing a lane through a link red before and green after, tried with a real build; full race suite runs at 99945d0ba"
+test-verdict: "fail: see hunt-verdict; the tests of the touched packages pass"
 review-verdict: "accept: all ten definition-of-done items hold, no blocker; the open one, a single lane written through a link, is fixed and was run again. Look at the first note: a linked order file can still overwrite a file outside the repository, as it does on master"
 review-round: 18
 review-check: |-
