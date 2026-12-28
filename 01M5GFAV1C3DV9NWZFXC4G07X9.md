@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:50:36Z
+updated-at: 2026-12-28T02:53:00Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -78,7 +78,7 @@ review-verdict-gaps: |-
   proof: internal/cli/boards.go newBoardsCreateCmd; TestBoardsCreateSurvivesACatalogueItCannotWrite
 - [x] Creating, saving, publishing and adopting a board is all or nothing: of two at once one wins whole and the other is told, a failed write leaves what was there, a lane file that does not load is refused by name; Test
   proof: core/lane/boardtypes.go createBoardDir/writeBoardDir/placeNew/placeOver/placeInto, core/lane/boardshare.go allLanesLoaded; TestOneOfManyParallelBoardsWins, TestAFailedWriteLeavesTheBoardThatWasThere, TestABoardWithABrokenLaneIsNotCopied, TestANewBoardInADirectoryThatHoldsNoBoard
-- [x] The create form offers every lane where 'jaira lanes add' would place it (never behind the terminal lane) and keeps cursor, refusal and key hints on screen at any window size; Test
+- [x] The create form offers every lane where 'jaira lanes add' would place it (never behind the terminal lane) and keeps cursor, refusal and key hints on screen at any window size from 30x8 up; Test
   proof: core/lane/boardtypes.go PickableLanes, internal/tui/newboard.go renderBoardForm; TestPickableLanesStandWhereTicketsReachThem, TestBoardFormFitsItsWindow
 
 ## Options
