@@ -22,7 +22,8 @@ related: []
 follows: 01M5GFAV1C3DV9NWZFXC4G07X9
 commits: []
 created-at: 2026-12-28T04:51:52Z
-updated-at: 2026-12-28T04:51:52Z
+updated-at: 2026-12-28T05:12:47Z
+updated-by: Berk
 ---
 
 # Drei Restfehler vom Board-Formular: kaputte Lane fehlt stumm, 'board created' nicht zu sehen, Pfad mit [ findet keine Lanes
@@ -43,4 +44,4 @@ updated-at: 2026-12-28T04:51:52Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-28 05:12 · Berk** — From the hunt on 4G07X9: the lane commands check what they read, not where they write. 'jaira lanes publish' without --force writes through a dangling link and creates the file outside the repository (core/lane/share.go copyLane; Adopt and RefreshDrift write the same way, read but not run). Older than 4G07X9 (0a15748b6). Boards already refuse it: noLinkedDirs in core/lane/links.go.
