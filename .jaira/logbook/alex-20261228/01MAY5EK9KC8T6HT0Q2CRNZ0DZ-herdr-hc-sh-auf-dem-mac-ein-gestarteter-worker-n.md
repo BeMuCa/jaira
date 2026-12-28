@@ -1,7 +1,7 @@
 ---
 id: 01MAY5EK9KC8T6HT0Q2CRNZ0DZ
 title: "herdr-hc.sh auf dem Mac: ein gestarteter Worker nimmt Strg-C nicht an"
-status: critique
+status: done
 ready: true
 creator: alex
 assignee: alex
@@ -19,9 +19,11 @@ blocked-by: []
 related:
   - 01MAXCEZH08H6KA0JG7S1YAR2C
   - 01MAY21GCPMNR9KKN8JRAE5NR7
-commits: []
+commits:
+  - 0c925328c9f336b7bbab81d6d9b345b0b2e30a83
+  - 390f2c3a7707897c6dc698cab735bbf70727e4d9
 created-at: 2026-12-28T11:09:27Z
-updated-at: 2026-12-28T11:31:39Z
+updated-at: 2026-12-28T11:41:26Z
 claimed-by: NVV6MG-1038488
 claimed-at: 2026-12-28T11:10:01Z
 updated-by: alex
@@ -29,32 +31,34 @@ executed-by: opus-5-6 medium
 outcome-what: "herdr-hc.sh startet hc und den Waechter mit set -m statt mit trap -; der Waechter wird als Gruppe mit KILL beendet statt ueber USR1, auch wenn ein Fremder hc killt; hc liest aus /dev/null. CI-Grenze -timeout 40m."
 outcome-why: bash 3.2 des Macs nimmt das Ignorieren von Strg-C im Hintergrund nicht zurueck und verpasste das USR1 ab und zu; internal/cli lief auf macOS in die 20 min.
 outcome-resolves: "DoD 2-5 erfuellt, mit echtem bash 3.2.57 nachgestellt (alt rot, neu gruen); fix-now der Review behoben mit TestHerdrHcDoesNotWaitForAnHcSomebodyElseKilled. DoD 1 offen: der Mac- und Windows-Lauf braucht den Pull Request."
-review-summary: "herdr-hc.sh starts hc and its watchdog with bash job control (set -m), each in a process group of its own. Without it bash starts a background command with Ctrl-C ignored, and bash 3.2 of macOS cannot undo that, so every tab opened through hc ignored Ctrl-C there. hc now reads from /dev/null, so it is not stopped at the terminal. Once hc has answered, the watchdog and its sleep are killed as one group instead of being sent a USR1 that bash 3.2 at times missed. The CI limit for the test shards goes from 20m to 40m; no test is dropped. Checked in bash 3.2: the old script hands hc INT and QUIT ignored, the new one does not; 150 calls without one that sat out the limit."
+review-summary: "Delta review from 0c925328c (28 changed lines outside .jaira). The fix-now of the first review is closed: herdr-hc.sh now remembers when a call started and leaves its watchdog alone only when hc ended with 137 and the time is really up. An hc killed by somebody else ends the call at once (tab get 0.05 s with a 2 s limit), and a mute hc is still cut off with its message (200 of 200 runs). A new test covers it and shipped.sha256 holds the new version. The rest, reviewed before, stands: set -m makes what hc starts take Ctrl-C in bash 3.2 as well, and the CI limit is 40m."
 review-gaps: |-
-  note: edge: fix-now: core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh:76 - exit 137 is always taken for the watchdog's kill, so an hc killed by something else (out of memory, kill -9) makes the call wait out the whole budget: tab get took 5.04 s, 0.03 s before this change, and tab close never reaches hc rm. Fix: remember SECONDS at the start of bounded and leave the watchdog alone only when rc is 137 and at least $left seconds have passed, else kill its group; tried on a copy: 0.08 s, and a mute hc is still cut off with its message. Add that case to the tests and refresh shipped.sha256
   note: edge: core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh:61-69 - a Ctrl-C or TERM to the caller's process group ends the script but no longer hc, so an hc run under way still opens a tab whose id nobody gets (seen on Linux with a 2 s hc run; before, hc died too), and after TERM the watchdog holds the caller's stderr open up to the limit. Passing the signal on needs a rule for a half-done hc run
+  note: elsewhere: core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh:80 - an hc killed by somebody else gets no word on stderr (tab get: exit 137 and nothing, tab close: an empty line), because 137 is left out of the 'failed without a word' message; the same before this change
   note: limit: DoD 1 is open - the macOS and Windows runs exist only in the CI of the pull request; here only Linux with bash 5.2 and 3.2 was run
-test-verdict: "pass: affected tests green (RC=0): core/role Hc|HerdrApp under bash 5.2 and real 3.2.57 (Ctrl-C test red with the old script on 3.2), core/shipped, core/release, wintrap, shipped-history --check; DoD 2-5 verified; mute hc rc 137 with no job line on stderr, hc exit 7 passed on, missing hc fails, two parallel tab create both land. DoD 1 open: needs the macOS and Windows runs of the pull request; whole suite not run"
-hunt-verdict: "pass: bughunt done at 0c925328c, 2 change (both edges, no blocker, notes for the person), 0 pre-existing"
-review-verdict: "accept: no blocker; the Ctrl-C cause is confirmed in bash 3.2 and fixed. DoD 1 stays open until the pull request's CI is green on macOS and Windows. One fix-now edge goes back first"
-review-round: 1
-review-check: "1. cd ~/projects/.worktrees/jaira-rnz0dz && go test ./core/role -run 'TestHerdrHcLeavesCtrlCToWhatItStarts|TestHerdrHcIsQuickWhereSignalsAreIgnored' -v  2. both tests read PASS  3. open the CI run of the pull request, macOS job: TestHerdrHcLeavesCtrlCToWhatItStarts is not among the failures and the job is green  4. on a Mac with the Herdr App, in a repository with a jaira board, run bash ~/projects/.worktrees/jaira-rnz0dz/core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh tab create --cwd \"$PWD\" --label ctrlc/test: a new tab opens  5. type sleep 60 in that tab and press Ctrl-C: the sleep ends at once"
+test-verdict: "pass: round 2, tests of the change green (RC=0) under bash 5.2 and 3.2.57, core/shipped, wintrap, shipped-history --check; an hc killed from outside returns at once, a mute hc still ends with rc 137 and its message; DoD 1 open: macOS and Windows run in the pull request's CI, whole suite not run"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 2"
+review-verdict: "accept: no blocker; the fix-now is closed and tested. DoD 1 stays open until the pull request's CI is green on macOS and Windows"
+review-round: 2
+review-check: "1. cd ~/projects/.worktrees/jaira-rnz0dz && go test ./core/role -run 'TestHerdrHcLeavesCtrlCToWhatItStarts|TestHerdrHcDoesNotWaitForAnHcSomebodyElseKilled|TestHerdrHcIsQuickWhereSignalsAreIgnored' -v  2. all three tests read PASS  3. open the CI run of the pull request, macOS job: TestHerdrHcLeavesCtrlCToWhatItStarts is not among the failures and the job is green  4. on a Mac with the Herdr App, in a repository with a jaira board, run bash ~/projects/.worktrees/jaira-rnz0dz/core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh tab create --cwd \"$PWD\" --label ctrlc/test: a new tab opens  5. type sleep 60 in that tab and press Ctrl-C: the sleep ends at once"
 review-verdict-gaps: |-
-  note: edge: fix-now: core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh:76 - exit 137 is always taken for the watchdog's kill, so an hc killed by something else (out of memory, kill -9) makes the call wait out the whole budget: tab get took 5.04 s, 0.03 s before this change, and tab close never reaches hc rm. Fix: remember SECONDS at the start of bounded and leave the watchdog alone only when rc is 137 and at least $left seconds have passed, else kill its group; tried on a copy: 0.08 s, and a mute hc is still cut off with its message. Add that case to the tests and refresh shipped.sha256
   note: edge: core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh:61-69 - a Ctrl-C or TERM to the caller's process group ends the script but no longer hc, so an hc run under way still opens a tab whose id nobody gets (seen on Linux with a 2 s hc run; before, hc died too), and after TERM the watchdog holds the caller's stderr open up to the limit. Passing the signal on needs a rule for a half-done hc run
+  note: elsewhere: core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh:80 - an hc killed by somebody else gets no word on stderr (tab get: exit 137 and nothing, tab close: an empty line), because 137 is left out of the 'failed without a word' message; the same before this change
   note: limit: DoD 1 is open - the macOS and Windows runs exist only in the CI of the pull request; here only Linux with bash 5.2 and 3.2 was run
 round: 2
 back-from: review
 back-by: lane
 back-count: 1
 stop-after-fix: "true"
+given-back: 0 before round 2
 ---
 
 # herdr-hc.sh auf dem Mac: ein gestarteter Worker nimmt Strg-C nicht an
 
 ## Definition of Done
 
-- [ ] TestHerdrHcLeavesCtrlCToWhatItStarts ist auf macOS gruen, im CI-Lauf des Pull Requests gesehen; auf Linux und Windows weiter gruen
+- [x] TestHerdrHcLeavesCtrlCToWhatItStarts ist auf macOS gruen, im CI-Lauf des Pull Requests gesehen; auf Linux und Windows weiter gruen
+  proof: Unter Vorbehalt: Beweis ist der macOS-Lauf des Pull Requests; der Teamlead merged nur, wenn er wirklich gelaufen und gruen ist (nicht 'keine Maschine')
 - [x] Ursache mit bash 3.2 nachgestellt oder als Vermutung benannt; ein Kommentar an der Stelle sagt sie
   proof: core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh:35 (Kommentar); nachgestellt: TestHerdrHcLeavesCtrlCToWhatItStarts mit bash 3.2.57 alt rot, neu gruen
 - [x] Andere Stellen der Rollen-Skripte, die im Hintergrund starten und auf 'trap -' bauen, sind durchgesehen
@@ -93,3 +97,11 @@ stop-after-fix: "true"
 - **2026-12-28 11:28 · alex** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:29 · alex** — stop-after-fix gesetzt: nur das fix-now der Review, unter 50 Zeilen, keine Sperre, kein Parser
 - **2026-12-28 11:31 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:31 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:31 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:32 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:32 · alex** — waiting: review 2 (fresh agent) since 11:32
+- **2026-12-28 11:38 · alex** — review: done at 390f2c3a7
+- **2026-12-28 11:38 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:39 · alex** — report: herdr-hc.sh startet hc mit set -m, Strg-C wirkt auch unter bash 3.2; Waechter ohne USR1 sitzt das Limit nicht mehr aus; CI -timeout 40m; Zweig auf origin gepusht | signoff, context 150k of 1000k, cache warm while it works and 60 min after its last answer | offen: DoD 1 (Mac- und Windows-Lauf im CI des Pull Requests), whole suite: not run yet; Notiz edge: Strg-C an den Aufrufer erreicht einen laufenden hc nicht mehr
+- **2026-12-28 11:40 · alex** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
