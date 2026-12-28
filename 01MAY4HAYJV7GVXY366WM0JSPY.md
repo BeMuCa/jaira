@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T12:23:57Z
+updated-at: 2026-12-28T12:24:00Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -79,3 +79,4 @@ review-gaps: "README names queues/ now, nothing pointed to it; removed before th
 - **2026-12-28 12:23 · Berk** — bughunt: change: bench/harness/state.py:32 - class: stderr.log is never emptied and its last 2000 characters are searched for a usage limit, so an old limit text makes a later, other failure look like a limit; it then waits 900 s and tries again without an end, because only cuts are counted (cell.sh:22). Example: one limit, then a claude or Go that is not found any more. Confirmed: ran state.py with two streams without a result and an old limit line in stderr.log: "limit abc 900"
 - **2026-12-28 12:23 · Berk** — bughunt: change: bench/harness/cell.sh:19 - class: a limit per ticket is counted over the whole run; README section 2 says at most four pushes per ticket, but the check is 4 x ticket number against all pushes so far; example: ticket 5 gets up to 20 when tickets 1 to 4 needed none. Confirmed: ran the expression with i=5
 - **2026-12-28 12:23 · Berk** — bughunt: change: bench/harness/judge.py:44 - class: grades of a judge are checked for being numbers, not for their range 0 to 10; example: F1 = 95 is accepted, stored and counted by report.py. Confirmed: read
+- **2026-12-28 12:24 · Berk** — bughunt: change: bench/harness/hidden.sh:10 - class: an outer time limit that does not end the box; timeout sends TERM, unshare and the first process in its own process namespace ignore it, so "timeout 1800" waits until the box ends by itself. Confirmed: ran timeout 3 testbox.sh <dir> sleep 25: rc 124 after 25 s
