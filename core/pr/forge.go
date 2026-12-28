@@ -56,7 +56,9 @@ func ForgeOf(run Run, dir, fallback string) (Forge, error) {
 		if noOrigin != nil {
 			return Forge{}, errNoOrigin
 		}
-		return Forge{}, fmt.Errorf("%w: origin %s is neither GitHub nor GitLab — set git config jaira.forge github|gitlab", ErrNoForge, origin)
+		// Without what stands before the @: a token in the URL must not reach a
+		// screen, a CI log or an agent's transcript.
+		return Forge{}, fmt.Errorf("%w: origin %s is neither GitHub nor GitLab — set git config jaira.forge github|gitlab", ErrNoForge, origin[strings.LastIndexByte(origin, '@')+1:])
 	}
 	if forge == "github" {
 		repo, host := ghRepo(url)

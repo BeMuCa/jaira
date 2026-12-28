@@ -1,0 +1,5 @@
+- ! Use https, or plain http to localhost, 127.0.0.1 or [::1] without a user name, in JAIRA_RELEASE_API, JAIRA_RELEASE_DOWNLOADS and JAIRA_MARKET_API: any other address is ignored now, also one that only looks like localhost, such as http://localhost:80@other.host.
+- Let a release mirror or lane host redirect to https addresses only: jaira self upgrade and jaira lanes market now refuse a redirect from https to plain http, and skip a lane whose download address is plain http.
+- Read the warning on stderr when you set JAIRA_RELEASE_API, JAIRA_RELEASE_DOWNLOADS or JAIRA_MARKET_API: jaira self upgrade and jaira lanes market now say when they do not use the address, and why.
+- Change the password of a private release or lane mirror if it stands in an old log: jaira self upgrade and jaira lanes market no longer print the user name, password or query of the address they were pointed at.
+- Look on stderr when jaira lanes market adopt does not find a lane: it now names every lane it had to skip, and why.

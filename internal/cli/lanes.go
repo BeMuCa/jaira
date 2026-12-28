@@ -181,6 +181,9 @@ lane that vanishes under a ticket would leave it in a lane nothing knows.`,
 				if strings.Contains(err.Error(), "cannot be removed") {
 					return fail(ExitValidation, "lane_occupied", "%v", err)
 				}
+				if errors.Is(err, lane.ErrManyLaneFiles) {
+					return fail(ExitValidation, "lane_ambiguous", "%v", err)
+				}
 				if strings.Contains(err.Error(), "is part of this project") {
 					return fail(ExitUsage, "no_such_lane", "%v", err)
 				}

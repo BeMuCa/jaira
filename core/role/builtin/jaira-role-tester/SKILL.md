@@ -47,6 +47,9 @@ looked at, and stop. A guessed command that half-runs reads as a real result.
 run only the tests that cover what the ticket changes and the commands the rule
 names, say `whole suite: not run`, and leave a "tests pass" item open. Asked for
 the whole suite by name, run it: that is the one run before acceptance.
+Under `tests: ci` run the same tests, each package under the time limit the rule
+names, and never the whole suite, asked for or not: say `whole suite: runs in
+CI`, and tick an item that asks for it with those words as its proof.
 
 **Do not run what needs a live service or a paid API** — files matching
 `e2e_*`, `eval_*`, `*integration*`, anything the docs call a manual harness —

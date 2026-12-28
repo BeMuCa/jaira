@@ -122,7 +122,10 @@ work, so a hunt that does not name the head was not done there, and that is ❌.
   `.jaira/` changed between that commit and the head — of the stack's top
   branch, where `$head` is an ancestor of it. An open DoD item that asks for the whole
   suite is named as waiting for that run, not as missing work. For the last
-  ticket of a branch or stack, never recommend accept before the run is green
+  ticket of a branch or stack, never recommend accept before the run is green.
+  Under `tests: ci` this check reads `whole suite: runs in CI` as long as no run
+  for the head has ended: it is neither `?` nor a reason to wait, because the merge
+  waits for it. A red run for the head is ❌ all the same, a green one ✅
 - **bug hunt on HEAD** — the last `— bughunt: done at <sha> ` note names
   `$head` — the note's sha is a prefix of the full `$head`, whatever length
   either clone abbreviates to. An older sha does not cover what a later
