@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T14:11:33Z
+updated-at: 2026-12-28T14:11:36Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -32,8 +32,8 @@ outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. 
 executed-by: opus-5-6 medium
 review-summary: "none"
 review-gaps: "none: read the delta f1b4b7726..cd53b8cda again; no second implementation, nothing unused left"
-test-verdict: "pass: go build, go vet, wintrap and the shipped-version test rc=0; go test -p 2 ./... rc=0 at the first commit, no Go file changed since; DoD 1-6 verified in the tree and from a fresh clone; reference 234/234 and 15/15 on the final harness; stop, kill, hang, two queues and wrong queue lines run with a stand-in for claude. Not run: a real model on the final harness (the one allowed TINY run was at c1bbb73ec), real judges, another computer"
-hunt-verdict: "pass: bughunt done at f1b4b7726, 3 change, none a blocker (SIGHUP under nohup, a damaged arm.env or agent-limit, stops counted as crashes in two rare places), left as notes"
+test-verdict: "pass: on cd53b8cda go build, go vet, wintrap and the shipped-version test rc=0; go test -p 2 ./... rc=0 at the first commit, no Go file of jaira changed since; DoD 1-6 verified in the tree and from a fresh clone; reference 234/234 and 15/15; the eight fixes each run with a stand-in for claude. Not run: a real model on the final harness (the one allowed TINY run was at c1bbb73ec), real judges, another computer"
+hunt-verdict: "pass: bughunt done at cd53b8cda, 1 change, no blocker (gcc missing in the README's list), closed in one line"
 round: 4
 back-from: review
 back-by: lane
