@@ -34,7 +34,7 @@ related:
   - 01M9DDKYDRX4GEBNNARDVB4JGA
 commits: []
 created-at: 2026-12-28T10:47:09Z
-updated-at: 2026-12-28T10:53:53Z
+updated-at: 2026-12-28T10:55:22Z
 claimed-by: NVV6MG-708462
 claimed-at: 2026-12-28T10:48:16Z
 updated-by: alex
@@ -55,6 +55,7 @@ updated-by: alex
 - [ ] Alle Arme bekommen denselben Startprompt und dieselben Antworten; Arme und Modelle stehen in einer Konfiguration, ein weiteres Modell braucht keinen Code
 - [ ] SDD kommt ueber einen Pfad beim Aufruf herein; weder sein Inhalt noch sein Ort steht in diesem oeffentlichen Repo
 - [ ] Gemessen wird Arbeit, nicht Warten: immer nur ein Lauf zur Zeit; er startet erst, wenn die Last des Rechners unter einer festen Grenze liegt; Last und freier Speicher werden waehrend des Laufs mitgeschrieben; Warteschlangen und Wartezeit auf Antworten stehen getrennt und zaehlen nicht zur Arbeitszeit; ein Lauf auf ueberlastetem Rechner wird markiert und wiederholt (decision Alex 2026-12-28)
+- [ ] Der Bench laeuft auf jedem Linux-Rechner: eine Anleitung sagt, was dort noetig ist und mit welchem Befehl es losgeht; Ergebnisse von zwei Rechnern werden nicht in einer Zeitspalte gemischt (decision Alex 2026-12-28)
 
 ## Options
 
