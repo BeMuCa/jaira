@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:23:56Z
+updated-at: 2026-12-28T02:25:12Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -58,7 +58,8 @@ back-count: 1
   proof: core/release/notes/4G07X9.md
 - [x] Per CLI ohne TUI: 'jaira boards create --lanes a,b' waehlt Lanes, 'boards publish|shared|adopt' teilen und uebernehmen, alles mit --json; Test
   proof: internal/cli/boards.go create --lanes, publish/shared/adopt; TestBoardsPickSaveShareAndAdoptFromTheCLI
-- [ ] A board keeps its rule for new tickets (the file new-tickets) on every way it is copied: publish, adopt, saving to the catalogue, create --type; a board without the file gets none; Test
+- [x] A board keeps its rule for new tickets (the file new-tickets) on every way it is copied: publish, adopt, saving to the catalogue, create --type; a board without the file gets none; Test
+  proof: core/lane/boardtypes.go writeBoardDir/boardType, core/lane/boardshare.go SaveBoard; TestABoardKeepsItsRuleForNewTicketsOnEveryCopy
 - [ ] When the board was created but could not be saved to the catalogue, 'jaira boards create' succeeds (exit 0) and names the failed save on stderr and in --json; Test
 
 ## Options
