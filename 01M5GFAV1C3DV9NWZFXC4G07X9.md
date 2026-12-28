@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T05:32:18Z
+updated-at: 2026-12-28T05:32:21Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -225,3 +225,4 @@ given-back: 0 before round 14
 - **2026-12-28 05:25 · Berk** — bughunt: change: core/lane/links.go:47 (noLinkedDirs) - class: the outermost directory named .jaira counts, also when it is not the repository's own, so links between it and the repository are refused although no colleague made them; example: ~/.jaira/src/work is the owner's link and the repository lies in ~/.jaira/src/work/r: 'jaira boards create --lanes' and 'jaira lanes publish' exit 1 there. Edge: rare place for a checkout, the refusal names the link, nothing lost or leaked; ran: both commands
 - **2026-12-28 05:25 · Berk** — hunt report: 2 findings, both change, both edges, no blocker, as notes on 4G07X9; the four findings of the round at 4374bb226 on this change (placeInto, .jaira-named link, publish --force, unclean catalogue path) no longer reproduce | read as a diff since 4374bb226: core/lane/links.go, links_test.go, boardtypes.go, release note | works as before with: repository below a linked directory, linked home, linked ~/.jaira, linked ~/.jaira/lanes and boards, linked .jaira of the repository, no HOME; not checked: real macOS and Windows, case-insensitive file systems, a link swapped in between check and write, the B form in the TUI (read only); tests of core/lane matching Link|Copy|Drift pass
 - **2026-12-28 05:25 · Berk** — bughunt: done at e25234039 - 2 findings (2 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/lane/defaultboard.go core/lane/links.go core/lane/links_test.go core/lane/share.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
+- **2026-12-28 05:32 · Berk** — review: done at e25234039
