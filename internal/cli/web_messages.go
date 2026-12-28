@@ -86,15 +86,26 @@ func (w *webSource) Unread() (int, error) {
 }
 
 // mail is the person's message box under the names they have now, nil where there
-// is none.
+// is none. It is the caller's own, down to the author of its ref commits: what
+// actAsNow changes meanwhile does not reach it.
 func (w *webSource) mail(me []string) *inbox.Box {
-	w.mu.Lock() // actAsNow writes the names Mail reads
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	box := w.refs.Mail()
-	w.mu.Unlock()
 	if box != nil {
-		box.Me = me
+		repo := *w.refs.Repo
+		repo.AuthorName = me[0]
+		box.Repo, box.Me = &repo, me
 	}
 	return box
+}
+
+// unnamed says that the page still asks who the person is. Until they said it no
+// key of theirs may go out: the people list would have it under a guessed name,
+// or under somebody else's.
+func (w *webSource) unnamed() bool {
+	ask := openQuestion(w.s.Root).Ask
+	return ask == askForName || ask == askIfYou
 }
 
 func (w *webSource) circle(box *inbox.Box, b mailboard) (inbox.Circle, error) {
@@ -208,14 +219,14 @@ func (w *webSource) blocked(box *inbox.Box, c inbox.Circle, who *people.List, pa
 // publishKey puts this computer's message key on the people list, as opening the
 // board does: without it nobody can write to somebody who only uses the page. As
 // long as the key is not there under the name the person has now, each look at the
-// page tries again; not while the page still asks for that name. It asks the
-// remote, so it runs beside the page.
+// page tries again; not while they are unnamed. It asks the remote, so it runs
+// beside the page.
 func (w *webSource) publishKey(box *inbox.Box) {
 	if box == nil || box.Me[0] == coreidentity.Unknown || box.Repo.Usable() != nil {
 		return
 	}
 	keys, err := box.Keys(box.Me[0])
-	if err != nil || slices.ContainsFunc(keys, func(k inbox.PersonKey) bool { return k.Here }) || openQuestion(w.s.Root).Ask != "" || w.keyGoing.Swap(true) {
+	if err != nil || slices.ContainsFunc(keys, func(k inbox.PersonKey) bool { return k.Here }) || w.unnamed() || w.keyGoing.Swap(true) {
 		return
 	}
 	go func() {
@@ -242,6 +253,9 @@ func (w *webSource) SendMessage(o web.Outgoing) (web.SentMessage, error) {
 	if box == nil {
 		return web.SentMessage{}, web.NotSent("Not sent: " + noMail)
 	}
+	if w.unnamed() {
+		return web.SentMessage{}, web.NotSent("Not sent: jaira does not know yet what to call you. Open this page on the computer where 'jaira web' runs, answer the question about your name, and send again.")
+	}
 	c, err := w.circle(box, b)
 	if err != nil {
 		return web.SentMessage{}, err
@@ -256,11 +270,6 @@ func (w *webSource) SendMessage(o web.Outgoing) (web.SentMessage, error) {
 	text := strings.TrimSpace(o.Text)
 	mail := inbox.Mail{To: c.Name(b.who, partner), Text: text, Ask: inbox.GuessAsk(text), Lang: inbox.GuessLang(text)}
 	mail.About, mail.Ticket = gitrepo.WorkingOn(w.s)
-	w.mu.Lock()
-	w.actAsNow()
-	w.mu.Unlock()
-	w.pushing.Lock()
-	defer w.pushing.Unlock()
 	sent, err := box.Send(mail)
 	if err != nil {
 		return web.SentMessage{}, web.NotSent(sendFailure(mail.To, sent, err).Error())

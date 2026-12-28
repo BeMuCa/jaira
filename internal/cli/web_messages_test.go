@@ -25,6 +25,16 @@ func messagesOf(t *testing.T, src *webSource, with string) web.Messages {
 	return m
 }
 
+// named makes the next commands and the page run on this person's own computer,
+// where they said what jaira should call them.
+func named(t *testing.T, dir string) string {
+	t.Helper()
+	if err := coreidentity.SetMachineName(filepath.Base(on(t, dir))); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
 func personOf(t *testing.T, m web.Messages, name string) web.ChatPerson {
 	t.Helper()
 	for _, p := range m.People {
@@ -58,7 +68,7 @@ func fileQuestion(t *testing.T, project, thread, question string, more map[strin
 
 func TestAMessageGoesThereAndBackThroughThePage(t *testing.T) {
 	ada, grace := writers(t)
-	createTicket(t, on(t, ada), "Hers", "--assignee", "grace") // as in Comms: who is on no ticket and wrote nothing is not offered
+	createTicket(t, named(t, ada), "Hers", "--assignee", "grace") // as in Comms: who is on no ticket and wrote nothing is not offered
 	src, _ := pageOn(t, ada)
 	if p := personOf(t, messagesOf(t, src, ""), "grace"); p.Talked || p.Unread != 0 {
 		t.Errorf("before: %+v", p)
@@ -108,7 +118,7 @@ func TestAMessageGoesThereAndBackThroughThePage(t *testing.T) {
 
 func TestThePageSaysWhatSomebodyWithoutAKeyHasToDo(t *testing.T) {
 	ada, _ := writers(t)
-	knowPerson(t, on(t, ada), "linus")
+	knowPerson(t, named(t, ada), "linus")
 	createTicket(t, ada, "His", "--assignee", "linus")
 	src, _ := pageOn(t, ada)
 	talk := messagesOf(t, src, inbox.Slug("linus")).Talk
@@ -256,7 +266,7 @@ func TestThePagePublishesTheKeyUnderTodaysName(t *testing.T) {
 	ada, _ := twoBoards(t)
 	atKeyboard(t)
 	onComputer(t, t.TempDir())
-	createTicket(t, ada, "Makes the board a shared one")
+	createTicket(t, ada, "Makes the board a shared one", "--assignee", "grace")
 	src, _ := pageOn(t, ada)
 	hasKey := func(name string) bool {
 		keys, err := src.mail([]string{name}).Keys(name)
@@ -266,6 +276,10 @@ func TestThePagePublishesTheKeyUnderTodaysName(t *testing.T) {
 
 	messagesOf(t, src, "")
 	idle()
+	_, err := src.SendMessage(web.Outgoing{To: inbox.Slug("grace"), Text: "too early"})
+	if err == nil || !strings.Contains(err.Error(), "what to call you") {
+		t.Errorf("sent while the page asks for the name: %v", err)
+	}
 	if hasKey("ada") {
 		t.Fatal("published while the page asks for the name")
 	}
@@ -299,7 +313,7 @@ func TestThePagePublishesTheKeyUnderTodaysName(t *testing.T) {
 
 func TestAMessageIsWrittenAsWhoThePersonIsNow(t *testing.T) {
 	ada, grace := writers(t)
-	createTicket(t, on(t, ada), "Hers", "--assignee", "grace")
+	createTicket(t, named(t, ada), "Hers", "--assignee", "grace")
 	src, _ := pageOn(t, ada)
 	if out, err := runAndSend(t, ada, "people", "rename", "ada", "Ada Lovelace"); err != nil {
 		t.Fatalf("%v\n%s", err, out)
@@ -315,6 +329,32 @@ func TestAMessageIsWrittenAsWhoThePersonIsNow(t *testing.T) {
 		t.Fatal(err)
 	}
 	personOf(t, messagesOf(t, src, ""), "Ada Lovelace")
+}
+
+// Many tabs read while a rename changes who the board acts as; for go test -race.
+func TestMessagesAreReadBesideARename(t *testing.T) {
+	ada, _ := writers(t)
+	src, _ := pageOn(t, named(t, ada))
+	done := make(chan error, 3)
+	for range cap(done) {
+		go func() {
+			_, err := src.Messages(inbox.Slug("grace"))
+			done <- err
+		}()
+	}
+	for left := cap(done); left > 0; {
+		src.mu.Lock()
+		src.refs.Me = nil // as before a rename
+		src.actAsNow()
+		src.mu.Unlock()
+		select {
+		case err := <-done:
+			if left--; err != nil {
+				t.Error(err)
+			}
+		case <-time.After(time.Millisecond):
+		}
+	}
 }
 
 func TestATextKeepsItsLinesAndTheirIndentation(t *testing.T) {
