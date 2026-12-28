@@ -767,6 +767,12 @@ runs the suite — or run it yourself and `jaira note` it on every ticket of the
 branch or stack: `whole suite: green at <sha>`, and tick the items that waited
 for it, as `/jaira-role-pr` does in its step 4. Only then put that last ticket
 to the person; until that or CI is green, tell nobody the work is finished.
+Under `tests: ci` nobody runs it here, you neither, and no acceptance waits for
+it: it runs in the CI of the pull request. `land.sh` refuses to merge (exit 1)
+until that CI is green for the last commit and names the failed test, which is
+a worker's job. A pull request you merge by hand needs the same: `jaira roles
+pr-gate --merge <base>` says it. `jaira roles tests ci` sets the mode for the
+board; do that only when the person asks for it.
 
 **Stacking follow-up work on an accepted branch.** A ticket that builds on one
 already accepted but not yet merged does not wait for its CI and its merge.

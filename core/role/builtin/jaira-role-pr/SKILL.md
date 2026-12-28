@@ -369,6 +369,9 @@ stops stops the push: report what stopped it and push nothing.
    branch of a stack, the top branch in place of `HEAD`, and only where `HEAD`
    is an ancestor of it), it has run already. Never report the branch as
    ready without this run, or a CI run of the same commit, green.
+   Under `tests: ci` never run the full suite, and do not wait for it: run the
+   tests `tests_rule` names and the other quick gates, then push. The CI of the
+   pull request runs it, and the merge waits for that.
    Stops on: a non-zero exit of any of them. Read `$?`, never a grep for
    `FAIL` — a run whose command aborted prints no `FAIL` either. Name the
    first failing test or gate.
@@ -380,6 +383,7 @@ stops stops the push: report what stopped it and push nothing.
    `jaira dod <ID> <n> --done --proof "<the command of step 3> exit 0 at <the commit it ran on>"`
    Under `tests: affected` also `jaira note <ID> "whole suite: green at <that
    commit>"` on every ticket of the branch or stack: signoff reads it.
+   Under `tests: ci` the proof is `whole suite: runs in CI`, and no such note.
    Without this the ticket reaches done only with `--force`, which hides
    every other open item along with it.
    Stops on: nothing. An unticked item that is not about the suite is not
