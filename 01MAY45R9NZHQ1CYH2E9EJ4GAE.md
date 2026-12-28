@@ -34,7 +34,7 @@ related:
   - 01M9DDKYDRX4GEBNNARDVB4JGA
 commits: []
 created-at: 2026-12-28T10:47:09Z
-updated-at: 2026-12-28T10:52:43Z
+updated-at: 2026-12-28T10:52:48Z
 claimed-by: NVV6MG-708462
 claimed-at: 2026-12-28T10:48:16Z
 updated-by: alex
@@ -44,7 +44,7 @@ updated-by: alex
 
 ## Definition of Done
 
-- [ ] Arm A und B laufen ohne jede Anweisung von aussen: kein CLAUDE.md/AGENTS.md-Block, kein .claude/, kein .jaira/, keine Skills, Mods oder Nutzer-Anweisungen; im Protokoll nachgewiesen
+- [ ] Die Arme ohne alles laufen ohne jede Anweisung von aussen: kein CLAUDE.md/AGENTS.md-Block, kein .claude/, kein .jaira/, keine Skills, Mods oder Nutzer-Anweisungen; jeder andere Arm hat nur sein Werkzeug (jaira, SDD oder beide); im Protokoll nachgewiesen
 - [ ] Eine Datei je Aufgabe haelt fest: Basis-Commit, kurzer Prompt, Tickettext, Antworten auf erwartbare Fragen, feste Antwort auf jede andere Frage, fester Satz zum Weiterschieben und wie oft hoechstens
 - [ ] Ein Befehl faehrt Aufgaben, Arme und Zahl der Laeufe; jeder Lauf hebt Prompt, jede Frage und Antwort, Modell-ID, Versionen, Verlauf und Diff auf
 - [ ] Bewertet wird nur das Ergebnis: Pruefungen am gebauten Programm, die kein Arm sieht und die an der angenommenen Loesung gruen und an der Basis rot sind; dazu ein blinder Richter fuer den Code, zweimal mit vertauschter Reihenfolge
