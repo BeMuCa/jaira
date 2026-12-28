@@ -1,11 +1,11 @@
 ---
 id: 01M8P4BKHPQAX67KMHAV6VXHQ2
-title: "Lanes laufen auf verschiedenen LLM-Anbietern: API-Schluessel fuer OpenAI, Gemini, Grok oder OpenRouter hinterlegen und pro Lane den Anbieter waehlen"
+title: "jaira ask lässt eine lesende Lane einmal auf Codex laufen"
 status: ideas
 ready: true
 creator: Berk
 assignee: Berk
-goal: "Eine Lane kann auf einem anderen LLM-Anbieter als Claude laufen, und man waehlt pro Lane, welcher Anbieter und welches Modell sie bearbeitet."
+goal: "critique oder review bekommt eine zweite Meinung von OpenAI, ohne dass jemand etwas kopiert."
 context: |-
   Heute laeuft jede Lane ueber Claude; die Lane-Datei kennt nur eine Stufe (tier: cheap/strong), keinen Anbieter.
   Berks Idee vom 30.11.: in einer Session API-Schluessel hinterlegen, direkt fuer OpenAI, Gemini, Grok usw., oder allgemein eine OpenRouter-Schnittstelle, ueber die man dann Modelle auswaehlt.
@@ -27,7 +27,7 @@ related:
   - 01M6EYADS6Z2KGYE03T8Q9F9W4
 commits: []
 created-at: 2026-11-30T11:45:02Z
-updated-at: 2026-12-28T01:15:50Z
+updated-at: 2026-12-28T01:15:52Z
 updated-by: Berk
 ---
 
