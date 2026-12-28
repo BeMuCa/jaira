@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-28T00:15:52Z
+updated-at: 2026-12-28T00:16:27Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -78,3 +78,5 @@ review-gaps: "none left: the reading of the recent authors in the TUI went with 
 - **2026-12-28 00:15 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 00:15 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 00:15 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 00:16 · Berk** — testing: class: ErrNoGitRepo wraps ErrNoRepo, so 'no git repository at all' is taken for 'no remote yet'; example: 'jaira mailbox on' in a directory without git answers pending, exit 0, and jaira init asks there; fix: ask for ErrNoGitRepo first in inbox.later and in cli offerMailbox, with a test. Everything else tried by hand held: private board sends nothing, three parallel 'on' all land, on and off at once ends in one state both computers show, off with the remote gone changes nothing.
+- **2026-12-28 00:16 · Berk** — waiting: bug hunt (own subagent) and go test internal/cli since 01:16
