@@ -141,6 +141,11 @@ export function retries(
   return [...groups.values()];
 }
 
+// A refusal kept over a re-read that found another version lists the rules of a
+// ticket that is gone: no override of it, the next press lists them anew.
+export const reread = (r: MoveResult, before?: string, now?: string): MoveResult =>
+  before === now || !r.refusal ? r : { ...r, refusal: { ...r.refusal, force_allowed: false } };
+
 export const worthTelling = (results: MoveResult[], pushError = '') =>
   !!pushError || results.some((r) => r.refusal || r.error || r.trim_error || r.fetch_error || r.not_queued);
 
