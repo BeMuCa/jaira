@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T05:10:32Z
+updated-at: 2026-12-28T05:12:09Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
@@ -33,7 +33,7 @@ back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: none
-test-verdict: "pass: at 8502a226d build, vet, gofmt clean; core/ticket, core/move, core/role, core/shipped, internal/wintrap ok; internal/cli Handover|Take|Receipt|Tell|ForLane|Move|Command|Doc|Readme ok. Built binary in a scratch repo without a remote, two boards: tell shows under Handovers and as new in the lane input, the next move names it, two parallel tells both arrive, missing --to / itself / empty text exit 2, master's 'jaira handover <id> <person>' still runs its own code (exit 1: no remote). Not run: the full race suite (before the push)."
+test-verdict: "pass: gofmt, go vet, go build also for windows clean at 2451433ee; the two-clone late handover test was red before the change and is green after it, so are the union, old time value and same-text tests; full race suite runs at 2451433ee"
 hunt-verdict: "pass: bughunt done at 8502a226d, 1 change edge (the 'new' mark is lost when the ref write fails after the staged write), 1 pre-existing (give-back reason is the newest note), notes for the person"
 review-verdict: "accept: DoD 1-7 met, no blocker. Built the binary at 8502a226d and ran tell, show --for-lane, move, the refusals and 12 parallel tells on throwaway boards; race tests green for core/ticket, core/move, core/shipped, core/role and the matching internal/cli tests. Three edges and one late-arrival case are for the person to weigh."
 review-round: 8
