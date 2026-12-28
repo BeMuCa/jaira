@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T03:23:34Z
+updated-at: 2026-12-28T03:23:37Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
@@ -229,3 +229,4 @@ Offene Fragen an berkc:
 - **2026-12-28 03:04 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 03:23 · Berk** — bughunt: change: blocker: core/gate/gate.go:484 - class: the step-over check only looks at the lanes between the current lane and the target, so a move by way of a parking lane that stands after the terminal lane goes backwards (to < from) and is never checked; example: on the shipped board an agent runs move --to blocked --reason waiting, then move --to done from in-progress, and the ticket is done without a person having seen it in signoff; the receipt check in line 575 closes the same route by reading parked-from, this one does not; ran: move in-progress to blocked to done, no --force (exit 0, status done), while in-progress straight to done is refused (exit 3)
 - **2026-12-28 03:23 · Berk** — bughunt: change: core/inbox/derive.go:92 - class: code that takes every finished ticket for one that carries code, on a board whose done asks for no commits; also internal/cli/logbook.go:340; example: an idea in done on a project-idea board stands in the inbox as "pull request ready" until it is acked or filed, and jaira logbook then tells the reader to record its commits by hand; the inbox line is older, but only this change ships a board whose done has requires-commits off; edge; ran: idea without commits to done, jaira inbox --json (kind pr_ready), jaira logbook
+- **2026-12-28 03:23 · Berk** — bughunt: change: core/lane/defaultboard.go:190 - class: a ticket whose body comes from .jaira/template.md never passes ResolveOptions (internal/cli/create.go:207), so the options file of the board is not applied; example: in a repository with a template that has no Options section, a new idea has value unticked and next_lane after research is cut, while the release note says every new ticket starts with it ticked; edge; ran: jaira create --board pi with a template, show --json (next_lane cut)
