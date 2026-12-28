@@ -2,11 +2,16 @@ package cli
 
 import (
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
+	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -138,5 +143,79 @@ func TestAHandoverOfARejectedTicketPushesNothing(t *testing.T) {
 	}
 	if out := gitOut(t, clone, "ls-remote", "--heads", "origin", "feat/x"); out != "" {
 		t.Errorf("the branch was pushed: %s", out)
+	}
+}
+
+// Two sessions in two worktrees claim one ticket at once: one gets it.
+func TestOfTwoClaimsAtOnceOneIsRefused(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	clone := cloneWithRemotes(t, "origin")
+	ticketIn(t, clone, "wanted twice")
+	id := onlyRefID(t, clone)
+	gitRun(t, clone, "commit", "--quiet", "--allow-empty", "-m", "start")
+	gitRun(t, clone, "worktree", "add", "--quiet", "-b", "x", clone+"-wt")
+	mustCLI(t, clone+"-wt", "init")
+	var wg sync.WaitGroup
+	errs := make([]error, 6)
+	for i := range errs {
+		// A store of its own for each, as each command has one.
+		s, err := ticket.At([]string{clone, clone + "-wt"}[i%2])
+		if err != nil {
+			t.Fatal(err)
+		}
+		y := refsync.New(s, "origin", "ada")
+		s.Recorder, s.Source = y, y
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _, errs[i] = claimTicket(s, id, fmt.Sprintf("session-%d", i), false, time.Now())
+		}()
+	}
+	wg.Wait()
+	won := 0
+	for _, err := range errs {
+		var coded *codedError
+		switch {
+		case err == nil:
+			won++
+		case !errors.As(err, &coded) || coded.reason != "claimed":
+			t.Error(err)
+		}
+	}
+	if won != 1 {
+		t.Errorf("%d sessions hold the ticket", won)
+	}
+}
+
+// typing answers a prompt and lets somebody else write while it is typed.
+type typing struct {
+	meanwhile func()
+	text      *strings.Reader
+}
+
+func (r *typing) Read(p []byte) (int, error) {
+	if r.meanwhile != nil {
+		r.meanwhile()
+		r.meanwhile = nil
+	}
+	return r.text.Read(p)
+}
+
+// The handle is typed for the ticket as it was shown. A note that came in
+// meanwhile is not deleted with it.
+func TestADeleteConfirmedForAnOlderStateIsRefused(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	clone := cloneWithRemotes(t, "origin")
+	h := ticketIn(t, clone, "a probe")
+	root := newRoot("test")
+	root.SetOut(io.Discard)
+	root.SetErr(io.Discard)
+	root.SetIn(&typing{text: strings.NewReader(h + "\n"), meanwhile: func() { mustCLI(t, clone, "note", h, "meanwhile") }})
+	root.SetArgs([]string{"-C", clone, "delete", h})
+	if err := root.Execute(); !errors.Is(err, ticket.ErrChanged) {
+		t.Errorf("the delete was not refused as changed: %v", err)
+	}
+	if out, err := runCLI(t, clone, "show", h); err != nil || !strings.Contains(out, "meanwhile") {
+		t.Errorf("the note is gone: %v\n%s", err, out)
 	}
 }

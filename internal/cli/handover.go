@@ -162,8 +162,8 @@ Taking a ticket you already hold does nothing.`,
 					fmt.Fprintf(cmd.OutOrStdout(), "%s is already yours\n", ticket.Handle(id))
 					return nil
 				}
-				prev = t.Assignee
 				if _, err := s.Mutate(id, func(tk *ticket.Ticket) error {
+					prev = tk.Assignee
 					if err := tk.Doc().SetScalar(ticket.FieldAssignee, me); err != nil {
 						return err
 					}

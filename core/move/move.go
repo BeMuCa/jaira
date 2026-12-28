@@ -8,6 +8,7 @@
 package move
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -116,11 +117,25 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 		}
 	}
 
-	// The gate judges the state the move is written on, and a ticket no write may
-	// go to has no gaps to list.
-	if t, err = s.Writable(t.ID); err != nil {
+	// Somebody else can write the ticket between the gate and the move. What the
+	// gate said holds for the state it was asked about, so it is asked again.
+	for tries := 1; ; tries++ {
+		res, err := judgeAndMove(s, env, t.ID, req)
+		if !errors.Is(err, ticket.ErrChanged) || tries == 5 {
+			return res, err
+		}
+	}
+}
+
+// judgeAndMove asks the gate and writes the move on the very state the gate was
+// asked about, or fails with ticket.ErrChanged and has written nothing.
+func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error) {
+	// A ticket no write may go to has no gaps to list.
+	t, err := s.Writable(id)
+	if err != nil {
 		return nil, err
 	}
+	unchanged := ticket.Unchanged(t)
 
 	claiming := req.ClaimOnPull && strings.TrimSpace(t.Assignee) == ""
 	gated := t
@@ -154,6 +169,9 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 	from := t.Status
 	note := strings.TrimSpace(req.Note)
 	t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
+		if err := unchanged(t); err != nil {
+			return err
+		}
 		if len(derived) > 0 {
 			merged := ticket.MergeCommits(derived, t.Commits)
 			if err := t.Doc().SetList(ticket.FieldCommits, merged); err != nil {

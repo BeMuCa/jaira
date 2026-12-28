@@ -494,7 +494,7 @@ func TestCreateSaysTheRemoteDeniedIt(t *testing.T) {
 // J1ZPNG: a write the store refuses is an answer for the person on the page, not
 // a failure of the server.
 func TestThePageHearsEveryRefusalOfAWriteAsAConflict(t *testing.T) {
-	for _, refusal := range []error{ticket.ErrStale, ticket.ErrRejected, ticket.ErrMoved} {
+	for _, refusal := range []error{ticket.ErrStale, ticket.ErrRejected, ticket.ErrMoved, ticket.ErrChanged} {
 		if err := webRefusal(fmt.Errorf("A3K9QP: %w", refusal)); !errors.Is(err, web.ErrConflict) {
 			t.Errorf("%v: not a conflict: %v", refusal, err)
 		}

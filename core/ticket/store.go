@@ -242,6 +242,43 @@ var ErrMoved = errors.New("ticket: somebody else wrote the ticket at the same mo
 // the way to clean it up; restoring the filed copy brings the ticket back.
 var ErrLeftBehind = errors.New("ticket: this file is a copy left behind; the ticket is filed away")
 
+// ErrChanged means the ticket is not in the state any more that a decision was
+// made on. Nothing is written then.
+var ErrChanged = errors.New("ticket: changed since it was read; look at it again")
+
+// Unchanged asks whether a ticket still is what seen was, byte for byte. A
+// decision made on seen asks it of the state under the lock: inside the change it
+// gives Mutate, or handed to Delete.
+func Unchanged(seen *Ticket) func(*Ticket) error {
+	was := seen.doc.Bytes()
+	return func(t *Ticket) error {
+		if !bytes.Equal(t.doc.Bytes(), was) {
+			return fmt.Errorf("%s: %w", Handle(t.ID), ErrChanged)
+		}
+		return nil
+	}
+}
+
+// StillIn is Unchanged for a decision that only the ticket's lane was asked for.
+func StillIn(lane string) func(*Ticket) error {
+	return func(t *Ticket) error {
+		if t.Status != lane {
+			return fmt.Errorf("%s: %w (it is in %s now, not in %s)", Handle(t.ID), ErrChanged, t.Status, lane)
+		}
+		return nil
+	}
+}
+
+// ask puts every check to t.
+func ask(t *Ticket, still []func(*Ticket) error) error {
+	for _, check := range still {
+		if err := check(t); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // RefStore is what a Recorder implements when tickets live on refs. The ref is
 // then what a write is made on, and a file here only a copy of it.
 type RefStore interface {
@@ -694,12 +731,17 @@ func StampRejection(t *Ticket, kind, why, by, duplicateOf string, now time.Time)
 // Symlinks are resolved for the same reason Archive resolves them: deleting the
 // link alone would leave the ticket on disk but off the board. Both go, since a
 // half-deleted ticket is worse than either outcome.
-func (s *Store) Delete(id string) (string, error) {
+//
+// still is asked about the ticket under its lock, and an error leaves it alone.
+func (s *Store) Delete(id string, still ...func(*Ticket) error) (string, error) {
 	t, _, unlock, err := s.hold(id)
 	if err != nil {
 		return "", err
 	}
 	defer unlock()
+	if err := ask(t, still); err != nil {
+		return "", err
+	}
 	if t.RefOnly {
 		return "", s.recordDelete(t.ID)
 	}
@@ -733,13 +775,16 @@ func (e *AfterDoneOpenError) Error() string {
 // and a name collision inside the destination folder is refused by name rather
 // than silently overwritten — this only happens if the same ticket is logged
 // into the same folder twice, which a caller should treat as a bug to look
-// into, not a state to paper over.
-func (s *Store) Logbook(id, folder string) (string, error) {
+// into, not a state to paper over. still is as for Delete.
+func (s *Store) Logbook(id, folder string, still ...func(*Ticket) error) (string, error) {
 	t, file, unlock, err := s.hold(id)
 	if err != nil {
 		return "", err
 	}
 	defer unlock()
+	if err := ask(t, still); err != nil {
+		return "", err
+	}
 	// Checked here, where every way off the board passes — logbook <id>,
 	// logbook --all, a doorway lane, a lane cap — so none of them can file
 	// away a ticket that still owes something after acceptance.

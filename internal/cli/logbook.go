@@ -323,7 +323,7 @@ func logbookOut(s *ticket.Store, idArg string, w io.Writer) error {
 	}
 
 	folder := logbookFolder()
-	dst, err := s.Logbook(t.ID, folder)
+	dst, err := s.Logbook(t.ID, folder, ticket.StillIn(term.ID))
 	if err != nil {
 		return err
 	}

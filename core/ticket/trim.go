@@ -90,11 +90,14 @@ func (s *Store) TrimLane(lane string, keep int, folder, newest string) (out []Tr
 		return nil, nil, err
 	}
 	for _, t := range over {
-		dst, err := s.Logbook(t.ID, folder)
+		dst, err := s.Logbook(t.ID, folder, StillIn(lane))
 		var owes *AfterDoneOpenError
 		if errors.As(err, &owes) {
 			kept = append(kept, owes.Error())
 			continue
+		}
+		if errors.Is(err, ErrChanged) {
+			continue // moved on since the lane was read
 		}
 		if err != nil {
 			return out, kept, err
@@ -112,8 +115,9 @@ func (s *Store) StampCommits(t *Ticket, derive func(*Ticket) []string) ([]string
 	if derive != nil {
 		derived = derive(t)
 	}
-	merged := MergeCommits(derived, t.Commits)
+	var merged []string
 	if _, err := s.Mutate(t.ID, func(t *Ticket) error {
+		merged = MergeCommits(derived, t.Commits)
 		return t.Doc().SetList(FieldCommits, merged)
 	}); err != nil {
 		return nil, err
@@ -193,13 +197,16 @@ func (s *Store) FileLane(lane, folder, moved string, prepare func(*Ticket) error
 				continue
 			}
 		}
-		dst, err := s.Logbook(t.ID, folder)
+		dst, err := s.Logbook(t.ID, folder, StillIn(lane))
 		// Logbook asks again on the file as it is now: a step added since
 		// List read the lane is a keep as well, not a failure.
 		var owes *AfterDoneOpenError
 		if errors.As(err, &owes) {
 			kept = append(kept, owes.Error())
 			continue
+		}
+		if errors.Is(err, ErrChanged) {
+			continue // moved on since the lane was read
 		}
 		if err != nil {
 			problems = append(problems, fmt.Sprintf("%s: %v", Handle(t.ID), err))

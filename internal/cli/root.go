@@ -149,6 +149,8 @@ func classify(err error) (code int, reason string) {
 		return ExitNotFound, "not_found"
 	case errors.Is(err, ticket.ErrRejected):
 		return ExitValidation, "rejected"
+	case errors.Is(err, ticket.ErrChanged):
+		return ExitValidation, "changed"
 	case errors.Is(err, ticket.ErrLeftBehind):
 		// Refused the same way: the ticket is filed away, and the copy here
 		// is not what the board shows.

@@ -200,7 +200,7 @@ func webRefusal(err error) error {
 	case errors.As(err, &coded) && coded.code == ExitUsage:
 		return fmt.Errorf("%w: %w", err, web.ErrInvalid)
 	case errors.As(err, &coded), errors.Is(err, ticket.ErrStale), errors.Is(err, refsync.ErrUnsent),
-		errors.Is(err, ticket.ErrRejected), errors.Is(err, ticket.ErrMoved):
+		errors.Is(err, ticket.ErrRejected), errors.Is(err, ticket.ErrMoved), errors.Is(err, ticket.ErrChanged):
 		return fmt.Errorf("%w: %w", err, web.ErrConflict)
 	case errors.Is(err, gitref.ErrRaceLost):
 		return fmt.Errorf("somebody else changed the ticket at the same moment; open it again: %w", web.ErrConflict)
