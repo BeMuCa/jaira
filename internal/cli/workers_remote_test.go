@@ -48,7 +48,7 @@ func TestDistrustTakesAComputerOffTheAllowedOnes(t *testing.T) {
 	_, server, onLaptop, _ := twoOfOnePerson(t)
 	on(t, server)
 	typedAtTerminal(t, true)
-	for _, args := range [][]string{{"worker", "allow", onLaptop}, {"people", "distrust", onLaptop}} {
+	for _, args := range [][]string{{"worker", "allow", onLaptop}, {"people", "distrust", strings.ReplaceAll(onLaptop, "-", " ")}} {
 		if out, err := runAndSend(t, server, args...); err != nil {
 			t.Fatalf("%v: %v\n%s", args, err, out)
 		}

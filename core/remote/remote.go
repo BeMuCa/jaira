@@ -234,7 +234,7 @@ func (n *Node) Find(name string) (Peer, error) {
 	if err != nil {
 		return Peer{}, err
 	}
-	id := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(name), "-", ""))
+	id := inbox.TypedID(name)
 	var found []Peer
 	for _, p := range peers {
 		if p.Here {
@@ -265,7 +265,7 @@ func (n *Node) Allow(fingerprint string, yes bool) (Peer, error) {
 			return p, err
 		}
 		// A key that is off the people list can still be taken off this one.
-		p = Peer{ID: strings.ToLower(strings.ReplaceAll(strings.TrimSpace(fingerprint), "-", "")), Fingerprint: fingerprint}
+		p = Peer{ID: inbox.TypedID(fingerprint), Fingerprint: fingerprint}
 	}
 	allowed, had := map[string]string{}, false
 	err = change(filepath.Join(n.Box.Dir, allowedFile), &allowed, func() {

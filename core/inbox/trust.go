@@ -40,8 +40,8 @@ type known struct {
 	refused []string
 	own     string // the word of this computer's key, "" when it has none
 	// theirs are the names, as lower gives them, once read on a line that was not the
-	// user's. Nothing takes one out: keys come and go with every command, and with what
-	// the list says, but whose name it is does not.
+	// user's, whoever acts here now. Nothing takes one out: keys come and go with every
+	// command, and with what the list says, but whose name it is does not.
 	theirs []string
 	// held is Box.held, asked once; nil is no name.
 	held func() []string
@@ -54,8 +54,10 @@ type knownFile struct {
 	Shown []string            `json:"mine_shown,omitempty"`
 	// Refused is known.refused.
 	Refused []string `json:"not_mine,omitempty"`
-	// Theirs is known.theirs, nil in a record of jaira 0.8.4 and older.
-	Theirs []string `json:"names_of_others"`
+	// Theirs is known.theirs for each who acted in this clone, by the first name of
+	// Box.held: an agent under JAIRA_USER sees other names as somebody else's than the
+	// person does. nil in a record of jaira 0.8.4 and older.
+	Theirs map[string][]string `json:"names_of_others"`
 }
 
 func lower(s string) string { return people.Fold(strings.TrimSpace(s)) }
@@ -341,6 +343,7 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 	}
 	defer unlock()
 	k := &known{keys: map[string][]string{}, held: sync.OnceValue(b.held)}
+	var theirs map[string][]string
 	raw, err := ticket.ReadAtomic(path)
 	if err == nil {
 		var f knownFile
@@ -348,7 +351,7 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 			return fmt.Errorf("%s does not parse; repair it, or delete it to trust the keys on the people list as they are now", path)
 		}
 		k.keys, k.mine, k.shown = f.Names, f.Mine, f.Shown
-		k.refused, k.theirs = f.Refused, f.Theirs
+		k.refused, theirs = f.Refused, f.Theirs
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -358,8 +361,13 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 	case !errors.Is(err, fs.ErrNotExist):
 		return err
 	}
-	if k.theirs == nil { // an older jaira wrote it: all it tells is the keys
-		k.theirs = []string{}
+	who := ""
+	if held := k.held(); len(held) > 0 {
+		who = held[0]
+	}
+	k.theirs = theirs[who]
+	if theirs == nil { // an older jaira wrote it: all it tells is the keys
+		theirs = map[string][]string{}
 		for n, words := range k.keys {
 			if len(words) == 0 || slices.ContainsFunc(words, func(w string) bool { return !k.isOwn(w) }) {
 				k.theirs = append(k.theirs, n)
@@ -370,7 +378,8 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 	if err := fn(k); err != nil {
 		return err
 	}
-	next, err := json.MarshalIndent(knownFile{k.keys, k.mine, k.shown, k.refused, k.theirs}, "", "  ")
+	theirs[who] = k.theirs
+	next, err := json.MarshalIndent(knownFile{k.keys, k.mine, k.shown, k.refused, theirs}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -387,6 +396,7 @@ type roster struct {
 	fresh map[string][]Key
 	owned map[string]bool // the user's own lines, by lower(Person.Name)
 	mine  []Key           // the keys of the user's computers that stand there and count
+	ours  []string        // the words of all keys that are of the user's computers
 }
 
 // isMe says whether name is one the user goes by on the list now. The list decides
@@ -470,6 +480,7 @@ func (b *Box) roster(l *people.List) (*roster, error) {
 			r.good[n] = append(r.good[n], good...)
 			r.fresh[n] = append(r.fresh[n], fresh...)
 		}
+		r.ours = append(slices.Clone(k.mine), k.own)
 		// Before the record is written: a failure in between says it again.
 		_, err := Record(b.Dir, append(firstKeyEntries(met, first, b.now()), b.unshown(k)...)...)
 		return err
@@ -688,6 +699,9 @@ var (
 	// ErrNotOwnLine means a key was called one of the user's computers', and stands
 	// on a line that is not theirs.
 	ErrNotOwnLine = errors.New("this line is not your own")
+	// ErrOwnKey means a key was to be confirmed as another person's, and is one of the
+	// user's computers'.
+	ErrOwnKey = errors.New("this key is of a computer of your own")
 	// ErrThisComputer means the key is this computer's.
 	ErrThisComputer = errors.New("that is the key of this computer")
 )
@@ -751,6 +765,8 @@ func (b *Box) Confirm(name, fingerprint string, own bool, before func(person str
 		return done, fmt.Errorf("%w: %s", ErrOwnLine, Written(p.Name))
 	case own && !owned:
 		return done, fmt.Errorf("%w: %s", ErrNotOwnLine, Written(p.Name))
+	case !own && slices.Contains(r.ours, key.Word):
+		return done, fmt.Errorf("%w: %s", ErrOwnKey, key.Fingerprint())
 	}
 	if before != nil {
 		before(p.Name)

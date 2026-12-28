@@ -17,30 +17,30 @@ related:
   - 01MAS4JM1N0HVYHB4WJKSA3BER
 commits: []
 created-at: 2026-12-28T13:12:38Z
-updated-at: 2026-12-28T15:06:19Z
-claimed-by: NVV6MG-40565
-claimed-at: 2026-12-28T14:39:29Z
+updated-at: 2026-12-28T15:17:49Z
+claimed-by: NVV6MG-650024
+claimed-at: 2026-12-28T15:10:24Z
 updated-by: alex
 outcome-what: "jaira people trust hat den Schalter --own fuer einen weiteren eigenen Computer; ohne ihn wird ein Schluessel nur als der einer anderen Person bestaetigt. Passt der Schalter nicht zur Zeile, wird mit Exit 3 abgelehnt und nichts gemerkt. Vor der Unterschrift steht, wen man bestaetigt. Schluessel, die schon als eigene gelten, stehen einmal in der Inbox."
 outcome-why: "Als eigenen Computer bestaetigt jaira nur, was die Person ausdruecklich so nennt."
 outcome-resolves: "Alle fuenf Punkte. Geprueft: gleichzeitige Schreiber (Verzeichnis unter Sperre), Fehlerwege (Ablehnung vor jedem Schreiben, Eintrag vor dem Verzeichnis), ungewoehnliche Namen, Rechte."
 executed-by: opus-5-6 medium
-review-summary: "Volles Review bei 4a1414af1. Ein Schluessel wird nur mit --own als eigener Computer aufgenommen und unterschrieben, und nur auf einer Zeile, zu der ein auf diesem Computer gehaltener Name fuehrt. Wem ein Name gehoert, wird jetzt einmal gemerkt (names_of_others) und nicht mehr aus den Schluesseln abgeleitet; ein Verzeichnis von 0.8.4 wird dabei uebernommen. people distrust nimmt einen Schluessel wieder heraus, und schon geltende eigene Schluessel nennt die Inbox einmal. Offen ist noch eine Stelle in distrust."
+review-summary: "Delta-Review ab 4a1414af1. 'jaira people distrust' aendert jetzt nur noch, was zu den eigenen Computern gehoert: die gemerkten Schluessel eines Namens, den dieser Klon als fremd kennt, bleiben unveraendert, und ein spaeterer Schluessel dieses Namens wartet auf eine Bestaetigung. Der Zufallstest prueft das bei jedem distrust mit; ohne die Aenderung schlaegt er fehl. Damit ist der Blocker des vorigen Reviews geschlossen. Der Rest der Aenderung (Schalter --own, eigene Zeile aus lokalem Wissen, einmaliger Hinweis, distrust) wurde im vorigen Review ganz gelesen."
 review-gaps: |-
-  blocker: falsches Ergebnis - core/inbox/trust.go:319-323 (disown): people distrust muss auch die gemerkten Schluessel eines Namens unveraendert lassen, den das Verzeichnis als fremd kennt; der zweite Teil des vorigen Blockers, Test fehlt
-  note: edge: core/inbox/trust.go:311 (disown): distrust soll auch die Schluessel nennen, die mit dem herausgenommenen zusammenhaengen
+  note: edge: core/inbox/trust.go:314 (disown): distrust soll auch die Schluessel nennen, die mit dem herausgenommenen zusammenhaengen
+  note: edge: core/inbox/trust.go:319 (disown): distrust soll in der Ausgabe nennen, unter welchen anderen Namen der Schluessel hier noch gemerkt ist
   note: limit: known-keys.json: die neuen Felder erhaelt nur diese Version; jaira 0.8.4 im selben Klon schreibt sie nicht mit
-test-verdict: "pass: at 4a1414af1 affected tests green (RC=0): core/inbox, remote, wintrap, remote-worker and shipped-version tests of core/role, message and key tests of core/refsync and internal/tui, 126 tests of internal/cli; go vet clean on core and internal/cli; a seeded run over random orders of list edits, publishing, confirming and distrusting holds (3000 once, 300 in the repo); a record of 0.8.4 is read. DoD 1-5 verified. Whole suite not run yet, left to CI."
-hunt-verdict: "pass: bughunt done at ce833c375, 3 change, all fixed with tests; no further hunt, decided by the teamlead - the fresh review reads the fixes"
-round: 7
+test-verdict: "pass: at 015806c8f affected tests green (RC=0): core/inbox, remote, wintrap, remote-worker and shipped-version tests of core/role, message and key tests of core/refsync and internal/tui, 126 tests of internal/cli; go vet clean on core and internal/cli; the seeded run checks distrust on both sides and fails on the code before. DoD 1-5 verified. Whole suite not run yet, left to CI."
+hunt-verdict: "fail: bughunt at 015806c8f, 3 change: a confirmation that does not count, whose names under another identity, a fingerprint read two ways"
+round: 8
 back-from: review
 back-by: lane
-back-count: 2
-review-verdict: "send-back: people distrust muss die gemerkten Schluessel fremder Namen unveraendert lassen (core/inbox/trust.go:319-323)"
-review-round: 6
+back-count: 3
+review-verdict: "accept: der Blocker des vorigen Reviews ist geschlossen, kein neuer gefunden; betroffene Tests gruen, die ganze Suite laeuft in der CI"
+review-round: 7
 review-verdict-gaps: |-
-  blocker: falsches Ergebnis - core/inbox/trust.go:319-323 (disown): people distrust muss auch die gemerkten Schluessel eines Namens unveraendert lassen, den das Verzeichnis als fremd kennt; der zweite Teil des vorigen Blockers, Test fehlt
-  note: edge: core/inbox/trust.go:311 (disown): distrust soll auch die Schluessel nennen, die mit dem herausgenommenen zusammenhaengen
+  note: edge: core/inbox/trust.go:314 (disown): distrust soll auch die Schluessel nennen, die mit dem herausgenommenen zusammenhaengen
+  note: edge: core/inbox/trust.go:319 (disown): distrust soll in der Ausgabe nennen, unter welchen anderen Namen der Schluessel hier noch gemerkt ist
   note: limit: known-keys.json: die neuen Felder erhaelt nur diese Version; jaira 0.8.4 im selben Klon schreibt sie nicht mit
 review-check: "1. cd ~/projects/.worktrees/jaira-fkb2je && go run ./cmd/jaira people trust <dein Name> - deine Schluessel erscheinen, einer mit \"this computer\"  2. go run ./cmd/jaira people trust <dein Name> <Fingerprint dieses Computers> - abgelehnt mit Exit 3, die Meldung nennt den Befehl mit --own  3. go run ./cmd/jaira people trust --own <Name eines Kollegen> <sein Fingerprint> - abgelehnt mit Exit 3, nichts bestaetigt  4. go run ./cmd/jaira people distrust <Fingerprint dieses Computers> - abgelehnt mit Exit 3  5. go run ./cmd/jaira inbox - gelten schon andere Computer als deine, stehen ihre Fingerprints dort genau einmal"
 ---
@@ -135,3 +135,18 @@ review-check: "1. cd ~/projects/.worktrees/jaira-fkb2je && go run ./cmd/jaira pe
 - **2026-12-28 15:02 · alex** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-28 15:02 · alex** — people distrust laesst die gemerkten Schluessel fremder Namen unveraendert (known.disown), der Zufallstest prueft beide Seiten. waiting: affected tests in the queue since 15:02
 - **2026-12-28 15:06 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:06 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:06 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:06 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:06 · alex** — waiting: fresh review of the fix (subagent) since 15:06
+- **2026-12-28 15:10 · alex** — review: kein Blocker, zwei Edges als Notiz. Einzelheiten: ~/.cache/jaira-security/FKB2JE-review6.md (lokal)
+- **2026-12-28 15:10 · alex** — review: done at 015806c8f
+- **2026-12-28 15:11 · alex** — review fertig (accept), der Schritt nach signoff wartet: das Gate verlangt eine Jagd, die 015806c8f abdeckt, die letzte war an ce833c375. Naechster Schritt: /jaira-role-bughunt FKB2JE, dann jaira move FKB2JE --to signoff; oder ein Mensch entscheidet anders.
+- **2026-12-28 15:11 · alex** — waiting: bug hunt over the fixes since ce833c375 (subagent), the signoff gate asks for it, since 15:11
+- **2026-12-28 15:15 · alex** — bughunt: change: blocker: core/inbox/trust.go:98 (confirm) with :125 (trust) and Confirm - class: people trust must report a key as confirmed only when it counts afterwards, else refuse with a reason; to correct for a key of the user's own computer on a line that is not theirs; ran: package test in core/inbox, at ce833c375 the answer was right; details: ~/.cache/jaira-security/FKB2JE-hunt2.md (local), J1
+- **2026-12-28 15:15 · alex** — bughunt: change: blocker: core/inbox/trust.go (roster, meet, owned) - class: whose a name is must not be recorded for good from a reading made under other names than this computer's usual ones (JAIRA_USER); the own line and the own computers must count again afterwards; narrow, way out today: jaira whoami --set <name>; ran: package test in core/inbox, at ce833c375 it was right; details: ~/.cache/jaira-security/FKB2JE-hunt2.md (local), J2
+- **2026-12-28 15:15 · alex** — bughunt: change: internal/cli/people.go:342 with core/remote/remote.go:268 - class: people distrust and worker allow must read a typed fingerprint the same way, spaces included; hand on the key that was found, not the text; edge, no blocker; ran: command test in internal/cli; details: ~/.cache/jaira-security/FKB2JE-hunt2.md (local), J3
+- **2026-12-28 15:15 · alex** — hunt report: 3 findings, all change (2 blockers, 1 edge), notes on FKB2JE | read as a diff since ce833c375 with the functions around it: core/inbox/trust.go, ownline_test.go, internal/cli/people.go and its tests, docs, release note; new to the list, read as a diff only: core/role/remoteworker_test.go, internal/cli/workers_remote_test.go | not checked: two real clones end to end, Windows; the caller's brief and the ticket notes were seen, so the hunt was not blind; the two known edges of the last review are not repeated
+- **2026-12-28 15:15 · alex** — bughunt: done at 015806c8f - 3 findings (3 change, 0 pre-existing) in 3 modules, follow-up hunt since ce833c375; concurrency, error paths, input, permissions checked; files: README.md core/identity/held_test.go core/identity/identity.go core/inbox/box.go core/inbox/box_test.go core/inbox/chat.go core/inbox/control.go core/inbox/ownline_test.go core/inbox/trust.go core/inbox/trustmodel_test.go core/refsync/refsync.go core/release/notes/FKB2JE.md core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/role/remoteworker_test.go core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md docs/adr/0081-sync-workers-on-another-computer-over-signed-commands.md internal/cli/msg_test.go internal/cli/people.go internal/cli/workers_overview.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go
+- **2026-12-28 15:17 · alex** — Runde nach der zweiten Jagd: people trust lehnt den Schluessel eines eigenen Computers fuer eine andere Person ab (Exit 3), statt etwas zu melden, das nicht gilt; fremde Namen merkt der Klon je Handelndem (JAIRA_USER oder git-Name), beim ersten Lesen einer alten Datei fuer den, der gerade handelt; ein Fingerprint wird ueberall gleich gelesen (inbox.TypedID).
+- **2026-12-28 15:17 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)

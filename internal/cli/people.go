@@ -277,9 +277,11 @@ whoami --set', git's, or one in ~/.jaira/identity.`,
 			case errors.Is(err, inbox.ErrOwnLine):
 				return fail(ExitValidation, "own_line", "%v; nothing was confirmed. If the key is of another computer of yours, run: %s. "+
 					"If not, do not confirm it: somebody put it, or your name, there ('jaira people' shows the names, 'jaira people unalias' takes one off)", err, inbox.TrustOwnCommand(args[0], args[1]))
+			case errors.Is(err, inbox.ErrOwnKey):
+				return fail(ExitValidation, "own_key", "%v; nothing was confirmed. If it is not, say so first: jaira people distrust <fingerprint>", err)
 			case errors.Is(err, inbox.ErrNotOwnLine):
 				return fail(ExitValidation, "not_own_line", "%v; nothing was confirmed. For another person's key leave --own out. "+
-					"If the line is yours, tell this computer your name first: jaira whoami --set <name>", err)
+					"If the line is yours, tell this computer the name of the line first: jaira whoami --set <name>, or add it to ~/.jaira/identity", err)
 			case errors.Is(err, people.ErrUnknown):
 				return fail(ExitNotFound, "no_such_person", "%v - 'jaira people' lists them", err)
 			case errors.Is(err, inbox.ErrNoSuchKey):

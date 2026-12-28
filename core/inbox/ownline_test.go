@@ -396,7 +396,7 @@ func TestAnOlderRecordTellsWhoseTheNamesAre(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, n := range []string{"eve", "zoe"} {
-		if !slices.Contains(now.Theirs, lower(n)) {
+		if !slices.Contains(now.Theirs[lower("grace")], lower(n)) {
 			t.Errorf("%s is not somebody else's: %q, before %v", n, now.Theirs, before)
 		}
 	}
@@ -405,5 +405,76 @@ func TestAnOlderRecordTellsWhoseTheNamesAre(t *testing.T) {
 	fetch(t, grace)
 	if _, err := grace.Confirm("zoe", fingerprintOf(t, next), true, nil); !errors.Is(err, ErrNotOwnLine) {
 		t.Errorf("--own on the line of zoe: %v", err)
+	}
+}
+
+// Who acts in the clone changes, as with JAIRA_USER for an agent: what one reads as
+// somebody else's name is not so for the other, and each keeps what they know.
+func TestWhoseANameIsHoldsForWhoReadsIt(t *testing.T) {
+	b := newMemBoard(t)
+	eve, one, two := b.computer("eve", "eve"), b.computer("one", "ada"), b.computer("two", "ada")
+	one.Me, one.Held = []string{"ada", "Ada L"}, func() []string { return []string{"Ada L"} }
+	editList(t, one, func(l *people.List) {
+		l.People = append(l.People, people.Person{Name: "ada", Aliases: []string{"Ada L"}}, people.Person{Name: "zoe"})
+	})
+	publish(t, one)
+	publish(t, two)
+	publish(t, eve)
+	bot := *one
+	bot.Me, bot.Held = []string{"bot"}, func() []string { return []string{"bot"} }
+	receive(t, &bot)
+	fetch(t, one)
+	fp := fingerprintOf(t, two)
+	if _, err := one.Confirm("ada", fp, true, nil); err != nil {
+		t.Fatal(err)
+	}
+	receive(t, &bot)
+	if _, others, err := one.MyKeys(); err != nil || len(others) != 1 {
+		t.Errorf("after the agent read the list: %v, %v; want one other computer", others, err)
+	}
+	// What she knew before the agent came still holds.
+	editList(t, eve, func(l *people.List) {
+		l.People = slices.DeleteFunc(l.People, func(p people.Person) bool { return p.Name == "ada" })
+		l.Find("zoe").Aliases = []string{"Ada L"}
+	})
+	one.Me = []string{"zoe", "Ada L"}
+	next := b.computer("next", "zoe")
+	publish(t, next)
+	fetch(t, one)
+	if _, err := one.Confirm("zoe", fingerprintOf(t, next), true, nil); !errors.Is(err, ErrNotOwnLine) {
+		t.Errorf("--own on the line of zoe: %v", err)
+	}
+}
+
+// The key of a computer of the user's is not confirmed as somebody else's: that would
+// be said and not hold.
+func TestAnOwnKeyIsNotConfirmedForSomebodyElse(t *testing.T) {
+	b := newMemBoard(t)
+	one, two := b.computer("one", "ada"), b.computer("two", "ada")
+	publish(t, one)
+	publish(t, two)
+	fetch(t, one)
+	fp := fingerprintOf(t, two)
+	if _, err := one.Confirm("ada", fp, true, nil); err != nil {
+		t.Fatal(err)
+	}
+	editList(t, one, func(l *people.List) {
+		l.People = append(l.People, people.Person{Name: "work", Keys: slices.Clone(l.Find("ada").Keys)})
+	})
+	receive(t, one)
+	for _, x := range []*Box{one, two} {
+		if _, err := one.Confirm("work", fingerprintOf(t, x), false, func(string) { t.Error("told as if it were done") }); !errors.Is(err, ErrOwnKey) {
+			t.Errorf("confirm for work: %v, want ErrOwnKey", err)
+		}
+	}
+	if _, err := one.Disown(fp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := one.Confirm("work", fp, false, nil); err != nil {
+		t.Errorf("after it was disowned: %v", err)
+	}
+	keys, err := one.Keys("work")
+	if err != nil || !slices.ContainsFunc(keys, func(k PersonKey) bool { return k.Fingerprint == fp && k.Confirmed }) {
+		t.Errorf("keys %+v, %v; want it confirmed", keys, err)
 	}
 }
