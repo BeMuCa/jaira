@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T11:20:57Z
+updated-at: 2026-12-28T11:21:00Z
 updated-by: Berk
 claimed-by: H96YNB-3769517
 claimed-at: 2026-12-28T10:55:11Z
@@ -28,7 +28,7 @@ outcome-what: "New: boards create --catalogue-only and the row 'save in' in the 
 outcome-why: "Berk: as with lanes, a person decides whether a board stays in their own jaira, goes onto a repository or is shared; create always wrote both places."
 outcome-resolves: "DoD 1-11, proofs on the items. For item 11 checked: six creates of one name at once (one wins, five exit 3), no home directory, a link at the target, a shipped name; the board writes no repository file, and where --lanes sets up a repository without lanes, that is said."
 review-summary: "none"
-review-gaps: "read the catalogue-only change since 99945d0ba. The shipped-name and no-home checks are shared with adopt (cataloguePath), the lane pick with the old create (pickedLanes). Left: SaveToCatalogue keeps its own checks, because it skips a shipped name instead of refusing it"
+review-gaps: "read the catalogue-only change since 99945d0ba and the fix after the hunt; nothing to remove. SaveToCatalogue keeps its own checks, because it skips a shipped name instead of refusing it"
 test-verdict: "fail: see hunt-verdict; the tests of the touched packages pass"
 review-verdict: "accept: all ten definition-of-done items hold, no blocker; the open one, a single lane written through a link, is fixed and was run again. Look at the first note: a linked order file can still overwrite a file outside the repository, as it does on master"
 review-round: 18
