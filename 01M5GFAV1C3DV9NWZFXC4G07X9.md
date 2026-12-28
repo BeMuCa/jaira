@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T03:26:36Z
+updated-at: 2026-12-28T03:26:39Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -38,7 +38,7 @@ back-from: review
 back-by: lane
 back-count: 1
 executed-by: opus-5-6
-hunt-verdict: "pass: bughunt done at c52ba8a13, 1 change edge (a cut double-width name can hide the cursor), 0 blockers; earlier edges are notes on the ticket"
+hunt-verdict: "pass: bughunt done at c52ba8a13, 1 change edge (a cut double-width name can hide the cursor), 0 blockers; the only change since is a Windows branch around one chmod"
 review-verdict-gaps: |-
   blocker: DoD 9 - at a small window the create form does not keep refusal and key hints on screen, though the item says "at any window size": 5 header rows are always drawn (internal/tui/newboard.go:169-201) and the overflow falls off the bottom. ran in tmux: 40x10 with a "board already exists" refusal shows no key hints; 30x8 with a bad name cuts the refusal itself too. 40x12 and larger is fine. Fix: give up header rows, then checklist rows, before the footer; add a size like 40x10 with a long refusal to TestBoardFormFitsItsWindow (smallest today 60x14, short refusal)
   note: edge: fix-now: placeInto (core/lane/boardtypes.go:402) rewrites leftover files with mode 0644, so a 0755 script in the lanes directory loses its executable bit; pass the mode of the original file. ran: run.sh was -rw-r--r-- after boards create
