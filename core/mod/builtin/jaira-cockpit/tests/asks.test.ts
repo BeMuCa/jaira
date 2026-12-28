@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 import { isKeptIn, answerNote, chosen, dialogAnswers, dialogQuestions, openLine, questionsIn, recordOf } from '../hooks/asks.ts'
-import { answeredBy, askKey, asksOf, file, filed, moved, parseFiling, seenBy, settled, titled, type Ask, type Thread } from '../hooks/threads.ts'
+import { answeredBy, askKey, asksOf, file, filed, moved, parseFiling, seenBy, settled, titled, untitled, type Ask, type Thread } from '../hooks/threads.ts'
 
 const BLOCK = [
   'needs you: 2AYQY0 | Where do open questions live?',
@@ -132,10 +132,18 @@ describe('written questions among the threads', () => {
       [2, 'MG677R', 'Merge?', undefined, ['yes', 'no']], [1, '2AYQY0', ASK.title, ASK.body, ASK.options],
     ])
   })
-  test('asked again it takes the new wording and keeps when it was first asked', () => {
-    const again = filed(ts, [{ ...ASK, body: 'new' }], 2, NOW + 5, 'me')
+  test('asked again it takes the new wording, is asked now, and waits in the lane its ticket has now', () => {
+    const before = titled(ts, ASK.ticket!, 'cache key', 'human', true)
+    expect(before[0]).toMatchObject({ aboutLane: 'human' })
+    const again = filed(before, [{ ...ASK, body: 'new' }], 2, NOW + 5, 'me')
     expect(again).toHaveLength(2)
-    expect(again[0]).toMatchObject({ id: 1, body: 'new', askedAt: NOW })
+    expect(again[0]).toMatchObject({ id: 1, body: 'new', askedAt: NOW + 5 })
+    expect(again[0]!.aboutLane).toBeUndefined()
+    expect(untitled(again)).toContain(ASK.ticket)
+    // The record of the first asking is closed, or it would stay open for good.
+    const over = settled(before, again, NOW + 5)
+    expect(over).toMatchObject([{ thread: 1, askedAt: NOW, answeredAt: NOW + 5, settled: 'replaced' }])
+    expect(recordOf(over[0]!, '/p').path).not.toBe(recordOf(asksOf(again).find(a => a.thread === 1)!, '/p').path)
     const { body: _, ...bare } = ASK
     expect(filed(ts, [bare], 2, NOW + 5, 'me')[0]!.body).toBeUndefined()
   })

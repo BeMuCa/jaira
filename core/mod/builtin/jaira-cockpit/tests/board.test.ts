@@ -5874,11 +5874,11 @@ describe('settling questions, their times and Translate (CSQXKR)', () => {
     expect(settled(before, [], NOW)).toEqual([])
   })
 
-  test('the same question asked again keeps when it was first asked; another question is asked now', () => {
+  test('a question asked again is asked now, in the same words too, and the first asking is replaced', () => {
     const before = file([], f({ question: 'a?' }), 1, NOW - 60_000)
-    expect(file(before, f({ thread: 1, question: 'a?' }), 2, NOW)[0]!.askedAt).toBe(NOW - 60_000)
+    expect(file(before, f({ thread: 1, question: 'a?' }), 2, NOW)[0]!.askedAt).toBe(NOW)
     expect(file(before, f({ thread: 1, question: 'b?' }), 2, NOW)[0]!.askedAt).toBe(NOW)
-    expect(settled(before, file(before, f({ thread: 1, question: 'a?' }), 2, NOW), NOW)).toEqual([])
+    expect(settled(before, file(before, f({ thread: 1, question: 'a?' }), 2, NOW), NOW)).toMatchObject([{ askedAt: NOW - 60_000, settled: 'replaced' }])
   })
 
   test('times: today by the clock, another day with its date', () => {
