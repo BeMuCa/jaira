@@ -208,18 +208,13 @@ func (w *webSource) moveOne(id string, in web.MoveInput, fetched fetchOutcome, l
 		what string
 		in   string
 		out  string
-		note bool
 	}{
 		{what: "the question", in: in.Question}, {what: "the reason", in: in.Reason},
-		{what: "the note", in: in.Note, note: true}, {what: "the outcome (what)", in: in.What},
+		{what: "the note", in: in.Note}, {what: "the outcome (what)", in: in.What},
 		{what: "the outcome (why)", in: in.Why}, {what: "the outcome (resolves)", in: in.Resolves},
 	}
 	for i := range texts {
-		clean := edit.CleanText
-		if texts[i].note {
-			clean = edit.CleanNote
-		}
-		c, err := clean(texts[i].what, texts[i].in)
+		c, err := edit.CleanText(texts[i].what, texts[i].in)
 		if err != nil {
 			return res, webErr(err)
 		}

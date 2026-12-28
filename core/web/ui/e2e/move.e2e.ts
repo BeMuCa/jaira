@@ -239,17 +239,17 @@ test('out of signoff asks what is still open and stores it as a note', async () 
   assert.match(readFileSync(file(id), 'utf8'), /the edge case/);
 });
 
-// The server answers these with 400: the text stays, to be rephrased.
+// The server answers a control character with 400: the text stays, to be put right.
 test('a retried note the server rejects keeps its field and text', async () => {
   const id = ticket('bad note', 'signoff');
   await drag(id, 'in-progress');
   const note = dialog().getByLabel('What is still open');
-  for (const bad of ['still open:\n- [ ] the empty case', 'still open:\n# the empty case']) {
+  for (const bad of ['still open:\u0007 the empty case', 'still open:\nthe empty\u001b case']) {
     await note.fill(bad);
     await beside();
     assert.equal(await note.inputValue(), bad, 'a click beside the move dialog lost the text');
     await button('Move it').click();
-    await dialog().getByText('rephrase it').waitFor();
+    await dialog().getByText('which a ticket file cannot hold').waitFor();
     assert.equal(await note.inputValue(), bad);
     assert.equal(show(id).status, 'signoff');
   }
@@ -367,12 +367,12 @@ test('in a bulk retry one ticket is rejected for its text while the other moves'
   for (const id of ids) await pick(id);
   await drag(ids[0], 'human');
   const note = dialog().getByLabel('What is still open');
-  await note.fill('open:\n# heading');
+  await note.fill('open:\u0007 heading');
   await dialog().getByLabel('Question for the person').fill('which?');
   await button('Move it').click();
   await onDisk(ids[1], 'human');
-  await dialog().getByText('rephrase it').waitFor();
-  assert.equal(await note.inputValue(), 'open:\n# heading');
+  await dialog().getByText('which a ticket file cannot hold').waitFor();
+  assert.equal(await note.inputValue(), 'open:\u0007 heading');
   assert.equal(show(ids[0]).status, 'signoff');
   await note.fill('open');
   await button('Move it').click();

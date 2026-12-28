@@ -152,7 +152,7 @@ func Note(s *ticket.Store, id, text, who string, now time.Time, also ...func(*ti
 // NoteChange is Note's write, for a caller that makes it elsewhere than in the
 // file (Write).
 func NoteChange(text, who string, now time.Time, also ...func(*ticket.Ticket) error) (func(*ticket.Ticket) error, error) {
-	text, err := CleanNote("the note", strings.TrimSpace(text))
+	text, err := CleanText("the note", strings.TrimSpace(text))
 	if err != nil {
 		return nil, err
 	}

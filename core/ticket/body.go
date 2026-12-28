@@ -98,7 +98,15 @@ func AppendNote(d *Doc, text string, now time.Time, who string) error {
 	}
 	// A "## " at the start of a line would end the Progress section, and the head of
 	// a pasted note would start one of its own, by whoever it names. Indented, both
-	// are text of this note.
+	// are text of this note. So is a '#' line naming a checklist: scanSections
+	// passes over what is indented among the notes.
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		if i > 0 && strings.HasPrefix(line, "#") && sectionsNamed(line) != 0 {
+			lines[i] = "  " + line
+		}
+	}
+	text = strings.Join(lines, "\n")
 	text = noteBreak.ReplaceAllString(text, "  $0")
 	entry := fmt.Sprintf("- **%s · %s** — %s", now.UTC().Format("2006-01-02 15:04"), who, text)
 	body := d.Body()
@@ -152,21 +160,6 @@ type Note struct {
 // to the next one belongs to it, whatever it starts with — a continuation
 // line reading "#79 ..." or "- a list" is still the same note.
 var noteStart = regexp.MustCompile(`(?m)^- \*\*\d{4}-\d\d-\d\d \d\d:\d\d `)
-
-// ReadsAsStructure reports whether the parser would take a line of a note for
-// structure of the ticket: a section heading, a checklist item (any bracketed
-// mark) or another note's heading. It is built on the parser's own steps — the
-// section walk trims the line, asks HeadingText, and can also open Plan or
-// Definition of Done on any '#' line naming one. So a line indented four spaces
-// counts, "#plan" too, and "#79 is the cause" stays a plain line.
-func ReadsAsStructure(line string) bool {
-	line = strings.TrimSpace(line)
-	if _, ok := parseCheckbox(line); ok || noteStart.MatchString(line) {
-		return true
-	}
-	_, heading := HeadingText(line)
-	return heading || strings.HasPrefix(line, "#") && sectionsNamed(line)&held != 0
-}
 
 // noteHead is the heading AppendNote writes: "- **<date> <time> · <who>** — ".
 var noteHead = regexp.MustCompile(`^- \*\*(\d{4}-\d\d-\d\d \d\d:\d\d) · (.*?)\*\* — `)

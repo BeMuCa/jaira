@@ -51,8 +51,7 @@ export const confirms = (t: FullTicket) =>
 // meanwhile loses it.
 export const tickKey = (i: { n: number; text: string }) => `${i.n} ${i.text}`;
 
-// The question on one line: the server refuses a note whose later line reads
-// like a heading or a checklist item.
+// The question on one line, so that it reads as one behind the answer.
 export function answerNote(answer: string, question: string): string {
   const asked = question.replace(/\s+/g, ' ').trim();
   const said = norm(answer).split('\n').map((l) => l.trimEnd()).join('\n').trim();

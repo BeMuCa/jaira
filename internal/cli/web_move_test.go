@@ -236,7 +236,7 @@ func TestWebMoveRefusesWhatCannotBeForced(t *testing.T) {
 	for _, body := range []string{
 		`{}`, `{"to":""}`, `{"to":"nowhere"}`, `{"to":"nowhere","force":true}`,
 		`{"to":"todo","nope":1}`, `{"to":"todo","question":"a\u0000b"}`, `{"to":"todo","note":"x\u001b[2J"}`,
-		"{\"to\":\"todo\",\"note\":\"first\\n- [x] forged\"}",
+		"{\"to\":\"todo\",\"note\":\"first\u0007 forged\"}",
 	} {
 		b.want(400, "POST", "/"+id+"/move", body)
 	}

@@ -137,25 +137,6 @@ func CleanLine(what, text string) (string, error) {
 
 func foldLine(text string) string { return lineBreak.ReplaceAllString(strings.TrimSpace(text), " ") }
 
-// CleanNote is CleanText for a note. A note may run over several lines, but
-// none after the first may read as a heading, a checklist item or another note: that
-// would rewrite the ticket's structure, and the gate counts such an item.
-func CleanNote(what, text string) (string, error) {
-	text, err := CleanText(what, text)
-	if err != nil {
-		return "", err
-	}
-	// The first line follows the note's head on the same line, where it can
-	// never start one; only the continuation lines can forge structure.
-	_, rest, _ := strings.Cut(text, "\n")
-	for _, line := range strings.Split(rest, "\n") {
-		if ticket.ReadsAsStructure(line) {
-			return "", refuse(Usage, "bad_text", "%s holds a line that starts like a heading, a checklist item or a note (%q); rephrase it", what, strings.TrimSpace(line))
-		}
-	}
-	return text, nil
-}
-
 // ResolveRef turns a handle, a prefix, or a full id into the full id of a
 // ticket that exists — on the board, on a ref, or filed away. A reference
 // that resolves to nothing is refused rather than written: a dead link is

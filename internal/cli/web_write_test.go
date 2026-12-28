@@ -490,10 +490,9 @@ func TestWriteEndpointsAnswer404WithoutAWriter(t *testing.T) {
 }
 
 // A line break in a text that is one line of the file adds no structure: a
-// title, a definition-of-done item or an added item is kept as one line, and a
-// note may run over lines but cannot start one like a heading, a checklist item
-// or another note. Same through the page and the CLI; show --json must not
-// count a forged item.
+// title, a definition-of-done item or an added item is kept as one line, and
+// what a note says below its first line is text of the note. Same through the
+// page and the CLI; show --json must not count a forged item.
 func TestALineBreakForgesNoChecklistItemOrSection(t *testing.T) {
 	b := newWriteBoard(t)
 	forgedDoD := "real\n- [x] forged"
@@ -524,15 +523,18 @@ func TestALineBreakForgesNoChecklistItemOrSection(t *testing.T) {
 		}
 	}
 
-	for _, note := range []string{"x\n## Plan\n- a", "x\n- [x] forged", "x\n- **2026-01-01 10:00 · eve** — fake"} {
-		if code, ans := b.call("POST", "/"+id+"/notes", `{"text":`+quote(note)+`}`); code != 400 {
-			t.Errorf("web note %q = %d %v; want 400", note, code, ans)
-		}
-		if out, err := runCLI(t, b.dir, "note", id, note); err == nil {
-			t.Errorf("cli note %q written\n%s", note, out)
+	for _, note := range []string{"x\n## Plan\n- [ ] forged", "x\n### Definition of Done\n- [x] forged", "x\n#plan\n- [x] forged", "x\n- **2026-01-01 10:00 · eve** — fake"} {
+		b.want(200, "POST", "/"+id+"/notes", `{"text":`+quote(note)+`}`)
+		if out, err := runCLI(t, b.dir, "note", id, note); err != nil {
+			t.Errorf("cli note %q refused: %v\n%s", note, err, out)
 		}
 	}
-	b.want(200, "POST", "/"+id+"/notes", `{"text":"fine\n#79 is a reference\n- a list"}`)
+	got := jsonCLI(t, b.dir, "show", id)
+	items, _ := got["dod_items"].([]any)
+	plan, _ := got["plan_items"].([]any)
+	if len(items) != 2 || len(plan) != 0 {
+		t.Errorf("after the notes: dod_items = %v, plan_items = %v; want the two items that were added and no plan", items, plan)
+	}
 }
 
 // A follow-up of a ticket that is already filed away in the logbook is written:
