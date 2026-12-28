@@ -20,13 +20,13 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T02:59:12Z
+updated-at: 2026-12-28T02:59:17Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
-outcome-what: "Ships board type project-idea (core/lane/boardtypes/project-idea: ideas, sharpen, research, value, cut of its own; built-in human and signoff; done without requires-commits), each lane its own rank. A type may carry an 'options' file that pre-ticks ticket Options on its boards. update --lanes counts a type's own lane file as unchanged. The gate refuses an agent's forward move that steps over a requires-human-exit lane, on every board."
-outcome-why: "Ideas need their own route to a go/no-go that a person takes in signoff; the built-in done demands commits an idea never has; jaira had no per-board default for ticket Options; and signoff only stopped moves out of it, not past it. Checked: unusual input (existing board exit 3, Project-Idea exit 2, unknown option names filtered), error paths (missing options file = none), parking exempt from the step-over rule, permissions (options can only tick options a lane requires)."
-outcome-resolves: "CEYMK1: 'jaira boards create <name> --type project-idea' builds the idea board; value on by default and deselectable; an idea reaches done without commits"
+outcome-what: "Board type project-idea (ideas, sharpen, research, value, cut, human, signoff, done), an options file that pre-ticks value on its new tickets, a done lane without commits, and the gate rule that an agent cannot step over a lane only a person leaves. After the merge of origin/master the ideas lane says that a new idea needs a context."
+outcome-why: "Ideas need their own route to a go/no-go a person takes; the shipped done lane asks for commits an idea never has."
+outcome-resolves: "Every item, proofs on the items; merge tried on a scratch board. Checked: concurrency (create writes file by file as on master; 4G07X9 makes it atomic), error paths, unusual input, permissions (the gate rule, unchanged)."
 review-summary: "Full review at 8a7f3b93e (round 2; the merged Y2C9QN commit not judged). Ships board type project-idea as a folder core/lane/boardtypes/project-idea: lanes ideas, sharpen, research, value, cut (own files, English prompts), then the built-in human and signoff unchanged, and its own done.md = built-in done without requires-commits. value has requires-option: value; a type's optional 'options' file is copied by 'boards create' and pre-ticks value on every new ticket of that board only (CLI and TUI create). cut now ranks 35 and a test keeps every lane of a shipped type on its own rank. cut hands the go/no-go to signoff, where only a person moves it on; a person's accept takes an idea to done without commits. 'update --lanes' counts a type's untouched lane as unchanged, a hand-edited one still as edited. New and wider than the ticket: core/gate/gate.go:459 refuses any non-interactive forward move that steps over a requires-human-exit lane, on every board - on the shipped board in-progress/review/human -> done now has to go through signoff."
 review-gaps: |-
   note: edge: the step-over rule (core/gate/gate.go:459) is a rule for every board inside an idea-board ticket. What changes for existing boards: an agent can no longer move in-progress, review or human straight to done on the shipped board (it must stop in signoff), and a person is refused too when moving with the TUI move key or typing jaira move at a terminal (only the a-key accept and --force/f pass), with a message saying "an agent". Accepting roles (acceptance, signoff) use --force and logbook/reject/restore never call the gate, so they are unaffected. To keep it: say "person" in the message or exempt ByPerson, and fix the release line. To narrow it: no lane field limits it to one type today, so the cheapest narrowing is moving gate.go:459-474 and its default-board test lines to a ticket of their own; DoD 6 (an agent cannot move an idea into done) then rests on the cut prompt alone again. The rule itself matches the board's rule that a model never certifies its own work, so keeping it is defensible - the person decides
@@ -63,6 +63,7 @@ round: 3
 back-from: signoff
 back-by: person
 back-count: 1
+executed-by: opus-5-6
 ---
 
 # Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte
