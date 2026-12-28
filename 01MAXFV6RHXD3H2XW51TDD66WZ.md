@@ -22,7 +22,7 @@ related: []
 follows: 01M5GFAV1C3DV9NWZFXC4G07X9
 commits: []
 created-at: 2026-12-28T04:51:52Z
-updated-at: 2026-12-28T05:37:00Z
+updated-at: 2026-12-28T05:37:03Z
 updated-by: Berk
 ---
 
@@ -47,3 +47,4 @@ updated-by: Berk
 - **2026-12-28 05:12 · Berk** — From the hunt on 4G07X9: the lane commands check what they read, not where they write. 'jaira lanes publish' without --force writes through a dangling link and creates the file outside the repository (core/lane/share.go copyLane; Adopt and RefreshDrift write the same way, read but not run). Older than 4G07X9 (0a15748b6). Boards already refuse it: noLinkedDirs in core/lane/links.go.
 - **2026-12-28 05:33 · Berk** — The point about lane commands writing through a link is done in 4G07X9 after all; nothing left to do here for it.
 - **2026-12-28 05:37 · Berk** — DATA LOSS, older than 4G07X9 (order.go writeIDList, fb9cf7d0b): a board's own files are still written through a link. Repro: a repository with .jaira/tickets, no lane files and .jaira/lanes/order as a link to a file outside; the first plain 'jaira list' exits 0 and overwrites that file with lane ids. 'lanes add' on a board in use does the same, 'corrections' gets a line appended, and 'description' through a dangling link creates the file outside (core/lane/boards.go:140). Fix: noLinkTarget from core/lane/links.go (on 4G07X9's branch) before these writes.
+- **2026-12-28 05:37 · Berk** — From 4G07X9's last hunt, edge: in the lane settings the first press of a on a shared lane shows every adopt error as 'already exists in your catalogue; press a again to overwrite', a refused link too (internal/tui/lanes.go:782). The second press names the link and copies nothing.
