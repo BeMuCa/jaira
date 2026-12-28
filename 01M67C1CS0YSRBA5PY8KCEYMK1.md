@@ -1,7 +1,7 @@
 ---
 id: 01M67C1CS0YSRBA5PY8KCEYMK1
 title: "Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: Berk
@@ -246,3 +246,4 @@ Offene Fragen an berkc:
 - **2026-12-28 03:42 · Berk** — review: done at d6f4944f0
 - **2026-12-28 03:42 · Berk** — review: DoD 6 - an agent gets an idea into done past signoff without --force: set board=default, blocked, done, set board=ideas; the default board alone has the same hole (in-progress -> blocked -> done). Close it in core/gate/gate.go:484 by measuring from parked-from when the ticket leaves a parking lane, with a test for both routes. Which boards the rule applies to stays the maintainer's decision: do not change that in this round.
 - **2026-12-28 03:49 · Berk** — Gate gap closed, narrow, as the coordinator approved: the way out of a parking lane is judged from parked-from, that lane included (parkedFrom in core/gate/gate.go, shared with the receipt check). No parked-from, or a lane this board does not have: judged from the front of the board, so done is refused and everything up to signoff is open. The board round trip needs no rule of its own: 'set board=default' puts the idea in backlog, from there -> done was refused already, and only the detour through blocked got past. Which boards the rule covers is unchanged and Berk's decision. Limit: 'jaira set <id> parked-from=done' would still talk the gate round; the field is not protected.
+- **2026-12-28 03:49 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
