@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T03:42:46Z
+updated-at: 2026-12-28T03:42:50Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
@@ -244,3 +244,4 @@ Offene Fragen an berkc:
 - **2026-12-28 03:23 · Berk** — bughunt: done at d6f4944f0 - 3 findings (3 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/gate/gate.go core/gate/humanexit_test.go core/lane/boards.go core/lane/boardtypes.go core/lane/boardtypes/project-idea/cut.md core/lane/boardtypes/project-idea/description core/lane/boardtypes/project-idea/done.md core/lane/boardtypes/project-idea/ideas.md core/lane/boardtypes/project-idea/options core/lane/boardtypes/project-idea/order core/lane/boardtypes/project-idea/research.md core/lane/boardtypes/project-idea/sharpen.md core/lane/boardtypes/project-idea/value.md core/lane/boardtypes_test.go core/lane/defaultboard.go core/lane/lane.go core/lane/refresh.go core/release/notes/CEYMK1.md docs/COMMANDS.md internal/cli/boards_test.go internal/cli/commitsfrom_test.go
 - **2026-12-28 03:24 · Berk** — The hunt at d6f4944f0 calls in-progress -> blocked -> done past signoff a blocker (core/gate/gate.go:484). Not fixed on purpose: the step-over rule as a whole waits for Berk's decision, and the gap was on the ticket before the merge. If he keeps the rule, close it by reading parked-from, as the receipt check at gate.go:584 does. A project-idea board has no parking lane, so DoD 6 holds there.
 - **2026-12-28 03:42 · Berk** — review: done at d6f4944f0
+- **2026-12-28 03:42 · Berk** — review: DoD 6 - an agent gets an idea into done past signoff without --force: set board=default, blocked, done, set board=ideas; the default board alone has the same hole (in-progress -> blocked -> done). Close it in core/gate/gate.go:484 by measuring from parked-from when the ticket leaves a parking lane, with a test for both routes. Which boards the rule applies to stays the maintainer's decision: do not change that in this round.
