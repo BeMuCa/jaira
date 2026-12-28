@@ -33,7 +33,7 @@ related:
   - 01M6EYADS6Z2KGYE03T8Q9F9W4
 commits: []
 created-at: 2026-11-30T11:45:02Z
-updated-at: 2026-12-28T01:16:03Z
+updated-at: 2026-12-28T01:16:06Z
 updated-by: Berk
 ---
 
@@ -45,6 +45,7 @@ updated-by: Berk
 - [-] Die Lane-Datei kann Anbieter und Modell pro Lane nennen; eine Lane ohne Angabe laeuft wie heute
 - [-] API-Schluessel liegen ausserhalb des Repos; ein Test zeigt, dass kein Schluessel in .jaira/ oder einem Commit landet
 - [ ] `jaira ask <id> critique --on codex` startet `codex exec --sandbox read-only`, Prompt über stdin. Test mit einem Ersatz-Programm.
+- [ ] Nur Felder aus `produces` werden geschrieben. Fehlt eines oder ist die Antwort kein JSON: Exit ungleich 0, Ticket unverändert. Test.
 
 ## Options
 
