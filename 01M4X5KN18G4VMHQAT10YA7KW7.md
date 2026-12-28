@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T05:09:43Z
+updated-at: 2026-12-28T05:09:47Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
@@ -174,3 +174,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-12-28 05:03 · Berk** — Back from testing: the hunt found that a handover written before a move but arriving after it read as seen; fixed in in-progress.
 - **2026-12-28 05:03 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 05:09 · Berk** — bughunt: change: core/ticket/handover.go:181 - edge, no blocker, nothing lost; class: a teammate whose installed jaira is older than this field runs it as git merge driver on two handovers-seen lists that both grew; example: 0.8.1 with base [aa], ours [aa bb], theirs [aa cc] parks handovers-seen as a conflict and exits 1, so git merge stops, where the time value of f06e538a9 merged clean; this build then refuses resolve --take-theirs on it ("holds a collection", internal/cli/mergedriver.go:236, older code), --take-ours works; the new build unites the lists itself; ran: jaira 0.8.1 merge-driver b o t (rc 1 for lists, rc 0 for times), new build rc 0
+- **2026-12-28 05:09 · Berk** — bughunt: pre-existing: core/merge/merge.go:214 with internal/cli/mergedriver.go:235 - class: a body changed on both sides is listed in merge-conflicts, but its losing side is parked nowhere, and resolve takes a missing parked value for settled; example: both branches add a note or handover, the merge driver exits 1 and keeps ours, then jaira resolve <id> --take-theirs says "Resolved 1 field(s) in favour of theirs" with exit 0 while the file still holds ours and the other note is gone from it (still in the other commit in git); blame: 8081e7daf, bf665b541 (before the ticket); ran: merge-driver b o t, then resolve --take-theirs in a scratch board
