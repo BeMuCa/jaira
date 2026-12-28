@@ -141,7 +141,7 @@ func Acquire(dir string, e Entry, joined func(Entry), waiting func(e Entry, ahea
 
 // admit says what line[me] has to wait for, "" when it can start. waited is
 // for how long only the machine has been in its way; blocked is true while it
-// is another heavy run instead.
+// is a heavy run instead.
 func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, blocked bool) {
 	e := line[me]
 	ours, taken, mem, heavies := 0.0, 0.0, m.FreeMB-m.MemMB/20, 0
@@ -186,10 +186,10 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 			return fmt.Sprintf("needs %.1f cores, %.1f of %d are free", need, free, m.Cores), heavies > 0
 		}
 	} else {
-		// Small ones that run for longer than patience do not end soon: to wait
-		// on would not help the heavy one.
-		if h := starved(m, line); h != nil && waited < patience {
-			return h.name() + " has waited long and goes first", false
+		// Not for longer than patience: the small ones in its way then do not end
+		// soon. blocked, because this is no waiting for the machine.
+		if h := starved(m, line); h != nil && time.Since(e.Queued) < patience {
+			return h.name() + " has waited long and goes first", true
 		}
 		if waited >= patienceSmall {
 			return "", false
@@ -219,7 +219,7 @@ func starved(m Machine, line []Entry) *Entry {
 		if l.Started == nil {
 			next = len(heavies)
 		}
-		m.FreeMB -= l.Used.MemMB
+		l.Used = Load{}
 		heavies = append(heavies, l)
 	}
 	if next < 0 || time.Since(heavies[next].Queued) < overdue {

@@ -1014,7 +1014,7 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
   `jaira queue run --as <kind> <command>` runs a heavy command - a test suite, a
   build, a video - once the computer has the cores and the memory that kind took
   before; small runs, without `--as`, go past it, until it has waited for five
-  minutes and only they are in its way. `jaira queue` shows who runs,
+  minutes and fits beside the heavy ones that run. `jaira queue` shows who runs,
   who waits and why.
 - Every question either of them puts to you comes as a choice of two to four
   options, the recommended one first, rather than a paragraph to answer.

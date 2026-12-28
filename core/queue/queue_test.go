@@ -86,15 +86,16 @@ func TestSmallRunsLetAnOverdueHeavyOneGoFirst(t *testing.T) {
 	full := box
 	full.Busy, full.FreeMB = 8, 100
 	for name, c := range map[string]struct {
-		m      Machine
-		line   []Entry // the last one asks
-		waited time.Duration
-		held   bool
+		m    Machine
+		line []Entry // the last one asks
+		here time.Duration
+		held bool
 	}{
 		"not long enough":                       {box, []Entry{video, running, since(cockpit, overdue-time.Minute), little}, 0, false},
 		"overdue beside a video":                {box, []Entry{video, running, since(cockpit, overdue), little}, 0, true},
 		"overdue with small ones only":          {box, []Entry{running, since(cockpit, overdue), little}, 0, true},
 		"whatever the machine does just now":    {full, []Entry{video, running, since(cockpit, overdue), little}, patienceSmall, true},
+		"however much the video takes just now": {box, []Entry{func() Entry { e := video; e.Used = load(6, 9000, 9); return e }(), running, since(cockpit, overdue), little}, 0, true},
 		"a command remembered as heavy":         {box, []Entry{video, running, since(script, overdue), little}, 0, true},
 		"one inside a small run":                {box, []Entry{video, running, since(inside, overdue), little}, 0, true},
 		"no cores even without small ones":      {box, []Entry{video, running, since(run("suite", 4, 1000, false), overdue), little}, 0, false},
@@ -104,11 +105,46 @@ func TestSmallRunsLetAnOverdueHeavyOneGoFirst(t *testing.T) {
 		"small ones do not wait for ever":       {box, []Entry{video, running, since(cockpit, time.Hour), little}, patience, false},
 		"a platform that tells no memory":       {Machine{Cores: 8}, []Entry{video, running, since(cockpit, overdue), little}, 0, true},
 	} {
-		why, _ := admit(c.m, c.line, len(c.line)-1, c.waited)
+		me := len(c.line) - 1
+		c.line[me] = since(c.line[me], c.here)
+		why, blocked := admit(c.m, c.line, me, 0)
+		if blocked != c.held {
+			t.Errorf("%s: blocked %v", name, blocked)
+		}
 		if held := strings.HasSuffix(why, "has waited long and goes first"); held != c.held || !held && why != "" {
 			t.Errorf("%s: %q, held should be %v", name, why, c.held)
 		}
 	}
+}
+
+// The time a small run was held for a heavy one is no patience with the machine:
+// the heavy one fills it, and all those held would start on top at once.
+func TestSmallRunsHeldBackStillWaitForTheMachine(t *testing.T) {
+	t.Setenv(machineEnv, "8 0 16000 15000")
+	dir := t.TempDir()
+	ago := time.Now().Add(-overdue)
+	heavy := &Slot{dir: dir, e: Entry{PID: 1, Kind: "suite", Queued: ago, Expect: load(6, 100, 100)}}
+	small := &Slot{dir: dir, e: Entry{PID: 2, Queued: ago.Add(time.Minute)}, next: ago.Add(time.Minute)}
+	for _, s := range []*Slot{heavy, small} {
+		if err := s.join(s.e); err != nil {
+			t.Fatal(err)
+		}
+		defer s.Release()
+	}
+	try := func(what, why string) {
+		t.Helper()
+		if _, _, err := small.try(); err != nil || !strings.Contains(small.e.Why, why) || (small.e.Started != nil) != (why == "") {
+			t.Errorf("%s: %q, started %v, %v", what, small.e.Why, small.e.Started, err)
+		}
+	}
+	try("the heavy one is overdue", "goes first")
+	now := time.Now()
+	heavy.e.Started = &now
+	heavy.report(load(1, 100, 9))
+	t.Setenv(machineEnv, "8 8 16000 100")
+	try("it runs and has filled the machine", "of memory")
+	t.Setenv(machineEnv, "8 0 16000 15000")
+	try("there is room", "")
 }
 
 func TestTooLong(t *testing.T) {
