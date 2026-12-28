@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T05:32:13Z
+updated-at: 2026-12-28T05:32:15Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -42,8 +42,8 @@ review-gaps: |-
   note: elsewhere: a repository path with [ in it finds no lanes, because filepath.Glob reads it as a pattern; DD66WZ item 3
   note: elsewhere: new ticket - a copy of review.md in ~/.jaira/lanes without a default-board line makes 'jaira init' set up a new board with no review lane at all and not say so (core/lane/lane.go:384 and :898, 9 lanes instead of 10). Ran on this branch and on master, same result
 test-verdict: "pass: at e25234039 gofmt, vet and the windows build clean; core/lane, core/release, core/shipped, wintrap ok; the link tests were red before the fixes and are green after; tried with a real build: linked lanes directory, linked shared/<you>/boards with --force and a nested .jaira are refused, normal create, publish and adopt work; full race suite follows at e25234039"
-review-verdict: "accept: all nine definition-of-done items hold in the code and in a run of the built binary, no blocker. The one to look at is the first note, a shared board read through symbolic links: I class it as an edge because it needs a colleague who can already commit here"
-review-round: 14
+review-verdict: "send-back: DoD 10 - copying a single lane still writes through a symbolic link: lanes add and lanes publish follow a linked lane file or directory out of the repository, and publish --force overwrites the file behind it. Items 1 to 9 hold, and so does item 10 for boards and for everything a copy reads"
+review-round: 16
 review-check: |-
   1. cd ~/git/.worktrees/jAIra-4g07x9 && go build -o /tmp/j4g ./cmd/jaira && export JAIRA_USER=tester JAIRA_HOME=$(mktemp -d) && cd $(mktemp -d) && git init -q && /tmp/j4g init && /tmp/j4g - in a window of at least 30 rows the project list opens with one throwaway project
   2. press enter, S, enter, B - the form New board shows name, description and a lane list with 10 of 13 ticked; Critique, Optimize and Testing stand unticked behind Implementing
@@ -58,16 +58,18 @@ back-count: 1
 executed-by: opus-5-6
 hunt-verdict: "pass: bughunt done at e25234039, 0 blockers, 2 change edges: '..' behind a link typed by hand gets a lane into the personal catalogue; a repository reached through the owner's link below ~/.jaira is refused"
 review-verdict-gaps: |-
-  note: edge: a shared board's files are read through symbolic links (core/lane/boardshare.go readBoardDir), and new-tickets is copied without being checked: a teammate's new-tickets that links to a private file is copied by 'boards adopt' into the catalogue and by 'boards create --type' into .jaira/boards/<name>/lanes/, where it can be committed. Ran: exactly that, the linked file's text stood in the new board. No blocker in my judgement: it needs somebody who can already commit to the repository, and so change the prompts agents run there, plus two commands by the victim. Fix: refuse a shared board that holds anything but regular files, as placeInto already does, with a test
-  note: edge: B drops the warnings of the board it loads (internal/tui/newboard.go openBoardForm): with a broken review.md the form opens with 9 lanes ticked, Review stands there unticked as built-in, and nothing names the file; enter without ticking it makes a board without review. Ran. Ticking it is refused and names the file. Fix: show the load's warnings in the form's error line when it opens
-  note: edge: at 80x24 with the ten default lanes the line "board ... created" is below the window after enter, so the form just closes; a failed catalogue save is shown on the same line (internal/tui/lanes.go render). Read again, ran only at 100x34, where it shows. Fix: show the outcome where it fits, for example with m.notify
-  note: edge: createBoard (internal/tui/newboard.go) checks only that a ticked id is still on the board; when every lane file disappears while the form is open, the board is set up again from the built-ins and the new board gets those. It matches today's board by then. Read, not run
-  note: edge: placeOver (core/lane/boardtypes.go) ignores a failed rename back, and writeBoardDir then removes the work directory with the old board in it. Read, not run; needs two failing renames in a row. Fix: keep the work directory and name it in the error
-  note: edge: the command list in README.md (line 1232) knows neither --lanes nor boards publish, shared and adopt; docs/COMMANDS.md and --help do. Fix: add them there
-  note: limit: while any lane file of today's board does not load, a README.md or a second file of one id included, no lane from outside that board can be picked; on purpose, the message names the file
-  note: limit: a leftover lanes directory that is a symlink is replaced by a real directory; left for the person by the ticket's notes
-  note: elsewhere: Installable (core/lane/order.go:197) offers the built-in lane before your own catalogue lane of the same id, so --lanes critique writes the shipped Critique although ~/.jaira/lanes/critique.md exists; 'jaira lanes add' has always done the same
-  note: elsewhere: core/lane/boards.go:119 and core/lane/lane.go (ProjectLanesActive, readLaneDir) pass the repository path to filepath.Glob, so in a path with [ jaira finds no lanes at all; 'boards publish default' there exits 0 and writes a board without lanes. Ran
+  blocker: DoD 10 - copying a single lane does not refuse a link where it writes (core/lane/share.go:46-54 copyLane; Adopt:111-119 and RefreshDrift:180 write the same way, read only). Ran at e25234039, all exit 0: 'jaira lanes add script' with .jaira/lanes/script.md a dangling link creates the file outside the repository; the same with .jaira/lanes itself a link; 'jaira lanes publish review' with .jaira/shared/<you> a link writes outside; 'jaira lanes publish review --force' with review.md there a link overwrites the file behind it, its text is gone. Master does the same, but the item names lanes, the lane file and the lane directory, and is ticked. Fix: check the target directory with noLinkedDirs and the target file with Lstat before writing, with a test. If the item was meant only for what is read, a person should say so in its text; then this is an elsewhere for DD66WZ, which has it as a note but not in its definition of done
+  note: edge: core/lane/links.go:16 noLinks looks at the file through the path as typed but at the directories through the cleaned path, so a '..' behind a link gets past it: 'jaira lanes adopt .jaira/shared/<link>/../review.md' exits 0 and copies a lane from outside into the catalogue. Ran. jaira never prints such a path. Fix: clean the path once, first
+  note: edge: core/lane/links.go:47 noLinkedDirs counts the outermost directory named .jaira, so a repository reached through the owner's own link below ~/.jaira is refused for boards create --lanes and lanes publish. From the hunt, read here, not run
+  note: edge: B drops the warnings of the board it loads (internal/tui/newboard.go:51 openBoardForm), so a lane file that does not load is missing from the form without a word. Read, unchanged since the last review; DD66WZ item 1
+  note: edge: at 80x24 the line 'board ... created', a failed catalogue save included, is below the window (internal/tui/lanes.go). Not run again, unchanged since the last review; DD66WZ item 2
+  note: edge: createBoard (internal/tui/newboard.go:155-172) checks only that a ticked id is still on the board; when every lane file disappears while the form is open, the new board gets the built-in lanes. Read, not run
+  note: edge: placeOver (core/lane/boardtypes.go:410) ignores a failed rename back, and writeBoardDir then removes the work directory with the old board in it. Read, not run; needs two failing renames in a row. Fix: keep the work directory and name it in the error
+  note: limit: while any lane file of today's board does not load, no lane from outside that board can be picked; on purpose, the message names the file
+  note: limit: a default board that names a catalogue lane which is a link stops every command in a repository without lanes yet, jaira list too, until the link is replaced by the file; the message names it and the release note says so. Ran
+  note: elsewhere: Installable (core/lane/order.go) offers the built-in lane before your own catalogue lane of the same id; 'jaira lanes add' has always done the same
+  note: elsewhere: a repository path with [ in it finds no lanes, because filepath.Glob reads it as a pattern; DD66WZ item 3
+  note: elsewhere: new ticket - a copy of review.md in ~/.jaira/lanes without a default-board line makes 'jaira init' set up a new board with no review lane at all and not say so (core/lane/lane.go:384 and :898, 9 lanes instead of 10). Ran on this branch and on master, same result
 given-back: 0 before round 14
 ---
 
