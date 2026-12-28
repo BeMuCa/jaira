@@ -72,6 +72,7 @@ mixes committed content with scratch state.
   remote. It starts in any folder and shows every project jaira knows, one at a
   time: the switcher in the bar on the left (on a phone at the top) says how much waits for you in each. Its page
   `/waiting` is made for a phone: the tickets of every board that wait for you, with the cockpit's light and the review's notes.
+  `/messages` has the notifications and the chat of `jaira board`, and the open questions of your chats.
   `--allow-host <name>` lets a private proxy on the same machine, such as
   `tailscale serve`, pass it on, to read only — until you register the phone or
   another computer with `jaira web device add`: then Face ID, Touch ID, Windows Hello or a security key opens Execute, Translate,
@@ -1230,7 +1231,7 @@ grows by one with every send-back (parking in blocked does not count);
 ```
 jaira                      open the home screen: your boards, and what each needs
 jaira board                open the board here directly
-jaira web                  the page in the browser, for every project jaira knows: sort tickets into epics, read a ticket and its notes, write one and assign it; /waiting: what waits for you
+jaira web                  the page in the browser, for every project jaira knows: sort tickets into epics, read a ticket and its notes, write one and assign it; /waiting: what waits for you; /messages: notifications and chat
 jaira web device add       let a phone or a computer decide on /waiting (Face ID, Windows Hello, a security key) in every project; ls and rm list and remove phones
 jaira worker               the agents jaira started here and how each is doing; start <id>, logs <id>, stop <id> - in a Herdr tab, or as a background session of Claude Code
 jaira queue                which heavy commands run on this machine, what they take and who waits; queue run --as <kind> <command> joins the line

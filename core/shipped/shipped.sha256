@@ -1208,6 +1208,7 @@ f772671b5cf587ad3e20a4c491a08067920c589cbae6f107462e7bf9b51af26c  core/role/buil
 1d1d794b7183f00bd39b0d3c61be8c091ceb4ec352489c44e86ab8bc7fab87c8  core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh
 21597cd658019827c5b57a07a6b0e5503694c3b800982b7b01a7f6da63987f24  core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh
 23fb16aaf098ef24abef2faacfa04c66c59c53602a9646c48060e14053c85c02  core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh
+3494422c437906c14a361f0601aa88d7047c647be1c782382810f7334e1288dc  core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh
 3597e65b7383591287df3c51bbf2fd77e232ab0f036f0fedc15653e76489f948  core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh
 3ad1dbe09fcb499aa1046a0341c5e1e9db9fc59fe829067c4cb0873a72f947cc  core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh
 648e4c30cb223d2e9341c645a351f6a7a7ac4570c7c6245dccbb69d10187ab6d  core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh
@@ -1220,6 +1221,10 @@ f772671b5cf587ad3e20a4c491a08067920c589cbae6f107462e7bf9b51af26c  core/role/buil
 9154a8e9c8261cbde48d7feee70b88397ffbed83d73a2d6c7d40ba13e8891809  core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh
 9a77ffd43e45a931b75b4c218a731b16ac5ef63c45c33e9255864755fa91123c  core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh
 c2118bf128f19fe75f6357f20937e559172755ee253dd71ccafa5ebaaf908001  core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh
+c8d3022ffaa7dff5e47b998e93d1f0bddf346462a469d31532a543156f8e8351  core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh
+eb8eaac30ee4e2179ff466c0036577c31d21409817edcfc03d2ab1327a5b7d3c  core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh
+f1a056e49b5e6d7503f30d48ae96fd74f5c1af99cadda981889225fdbee5c62d  core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh
+f8e9ca83611a75f7835f89059c116aee80f1e0ea167d7b6bd0dfe3e740d9be7b  core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh
 2314d8331fcc67eb86fc27ef4d4d1592d402e62463ca07b40aecefa0fc16c86e  core/role/builtin/jaira-dispatcher/scripts/person-lane.sh
 031c3e0422fc20d73cd693d7ca3c67af98cc39ec07b5dfd4830d5f0e38e2e2b0  core/role/builtin/jaira-dispatcher/scripts/reap.sh
 03e02f19d27aa143df7e6926cd0a98a83ba46d93c34f537eb0a6192666fe1e1c  core/role/builtin/jaira-dispatcher/scripts/reap.sh

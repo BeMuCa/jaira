@@ -1,0 +1,3 @@
+- + Open Messages in `jaira web`, at `/messages`, to read the notifications of `jaira board` and the open questions of your chats, open one or mark it done, and to chat with the people of the project; the number in the bar says how much you have not read.
+- Unlock a registered device to read and write Messages through `--allow-host`; until then it shows the number only.
+- Expect this computer's message key on the people list once you open Messages in `jaira web`, as after opening `jaira board`: others can then write to you.

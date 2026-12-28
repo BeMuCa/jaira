@@ -82,6 +82,19 @@ func (f *fakeSource) Open() (OpenTickets, error) { return f.open, f.err }
 func (f *fakeSource) Boards() ([]Board, error)   { return nil, f.err }
 func (f *fakeSource) Waiting() (Waiting, error)  { return Waiting{Me: "ada"}, f.err }
 func (f *fakeSource) Summary() (Summary, error)  { return Summary{}, f.err }
+func (f *fakeSource) Unread() (int, error)       { return 3, f.err }
+func (f *fakeSource) Messages(with string) (Messages, error) {
+	return Messages{Notices: []Notice{{Key: "k", Text: secretText}}, Talk: &Talk{With: with}}, f.err
+}
+func (f *fakeSource) SendMessage(o Outgoing) (SentMessage, error) {
+	f.assigned = append(f.assigned, "message:"+o.To+":"+o.Text)
+	return SentMessage{Sent: true}, f.err
+}
+func (f *fakeSource) MarkNotices(keys []string, done bool) error {
+	f.assigned = append(f.assigned, fmt.Sprintf("done=%v:%v", done, keys))
+	return f.err
+}
+func (f *fakeSource) Milestone(id string) (Milestone, error) { return Milestone{ID: id}, f.err }
 func (f *fakeSource) Ticket(id string) (TicketDetail, error) {
 	if id != "A" {
 		return TicketDetail{}, fmt.Errorf("ticket %s: %w", id, ErrNotFound)
@@ -491,6 +504,8 @@ func TestThePhonesPathsAnswerToAProofOnly(t *testing.T) {
 		{"the Summary from the page on loopback", name, "/api/summary", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},
 		{"the workers without signature", name, "/api/workers", name, origin, 409},
 		{"the workers from the page on loopback", name, "/api/workers", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},
+		{"the messages without signature", name, "/api/messages", name, origin, 409},
+		{"a message past the signature", name, "/api/messages/send", name, origin, 403},
 		{"an ask from another origin", name, "/api/asks", name, []string{"Origin", "https://evil.example"}, 403},
 		{"a look from the page on loopback", name, "/api/asks/answers", "127.0.0.1:7420", []string{"Origin", "http://127.0.0.1:7420"}, 403},
 		{"no code", name, "/api/phone/code", name, origin, 409},

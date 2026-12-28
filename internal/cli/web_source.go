@@ -6,13 +6,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/epic"
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/link"
@@ -36,6 +39,15 @@ type webSource struct {
 	// pushing is held by a push, which runs outside mu, and by actAsNow while
 	// it renames who acts: the syncer reads Actor while it flushes.
 	pushing sync.Mutex
+
+	// Of the page Messages: who committed lately, as of authorsAt; whether this
+	// computer's message key is being put on the people list, and whether that
+	// was done and nobody was told yet.
+	authorsMu    sync.Mutex
+	authorsAt    time.Time
+	recent       []gitrepo.Author
+	keyGoing     atomic.Bool
+	keyPublished atomic.Bool
 }
 
 // newWebSource serves the board of s, whose refs y writes.
@@ -54,14 +66,15 @@ func newWebSource(s *ticket.Store, y *refsync.Syncer) *webSource {
 // the ref syncer, the author of its ref commits included, follow, so one
 // write never carries two names. Called with w.mu held.
 func (w *webSource) actAsNow() {
-	who := coreidentity.Current(w.s.Root)
-	if who == w.s.Actor {
+	me := coreidentity.Aliases(w.s.Root)
+	who := me[0]
+	if who == w.s.Actor && slices.Equal(me, w.refs.Me) {
 		return // nobody renamed: no need to wait for a push that may be slow
 	}
 	w.pushing.Lock()
 	defer w.pushing.Unlock()
 	w.s.Actor = who
-	w.refs.Actor = who
+	w.refs.Actor, w.refs.Me = who, me
 	w.refs.Repo.AuthorName = who
 }
 

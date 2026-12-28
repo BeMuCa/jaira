@@ -149,6 +149,7 @@ func TestHubGuardsEveryPath(t *testing.T) {
 		{"GET", "/waiting", "127.0.0.1:1", nil, 200},
 		{"GET", "/", allowed, nil, 200},
 		{"GET", "/waiting", allowed, nil, 200},
+		{"GET", "/messages", allowed, nil, 200},
 		{"GET", "/api/projects", allowed, nil, 200},
 		{"GET", app + "/api/waiting", allowed, nil, 200},
 		{"GET", broken + "/api/waiting", allowed, nil, 503},
@@ -177,7 +178,7 @@ func TestHubGuardsEveryPath(t *testing.T) {
 		if w.Code != c.want {
 			t.Errorf("%s %s as %s: %d %.120s; want %d", c.method, c.path, c.host, w.Code, w.Body, c.want)
 		}
-		if page := c.path == "/" || c.path == "/waiting"; page && c.want == 200 && !strings.Contains(w.Body.String(), `<div id="app">`) {
+		if page := c.path == "/" || c.path == "/waiting" || c.path == "/messages"; page && c.want == 200 && !strings.Contains(w.Body.String(), `<div id="app">`) {
 			t.Errorf("%s is not the page: %.120s", c.path, w.Body)
 		}
 	}

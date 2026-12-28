@@ -1,22 +1,23 @@
 <script lang="ts">
   import type { Component, Snippet } from 'svelte';
   import InboxIcon from '@lucide/svelte/icons/inbox';
+  import MessageSquareIcon from '@lucide/svelte/icons/message-square';
   import SquareKanbanIcon from '@lucide/svelte/icons/square-kanban';
   import LayoutDashboardIcon from '@lucide/svelte/icons/layout-dashboard';
   import { BoardSwitch, withBoard } from '@/entities/board';
   import { ProjectSwitch, withProject, type Project } from '@/entities/project';
   import { Badge } from '@/shared/ui/badge';
-  import { countOf, PAGES, type Counted, type Page } from '../model/pages';
+  import { countOf, PAGES, unreadOf, type Counted, type Page } from '../model/pages';
 
-  // project is the key in the address; counted is countOf's; boards are the
+  // project is the key in the address; counted is countOf's, unread unreadOf's; boards are the
   // names of the project's and board the one chosen.
-  let { projects, project, page, counted, boards, board = $bindable(), children }: { projects: Project[]; project: string; page: Page; counted?: Counted; boards: string[]; board: string; children: Snippet } = $props();
+  let { projects, project, page, counted, unread, boards, board = $bindable(), children }: { projects: Project[]; project: string; page: Page; counted?: Counted; unread?: number; boards: string[]; board: string; children: Snippet } = $props();
 
-  const ICONS: Record<Page, Component> = { waiting: InboxIcon, overview: LayoutDashboardIcon, board: SquareKanbanIcon };
+  const ICONS: Record<Page, Component> = { waiting: InboxIcon, messages: MessageSquareIcon, overview: LayoutDashboardIcon, board: SquareKanbanIcon };
   // The entry of the open page loads nothing: a load would drop what was typed.
   // With a modifier key it still opens a tab of its own.
   const stay = (e: MouseEvent) => { if (!(e.ctrlKey || e.metaKey || e.shiftKey)) e.preventDefault(); };
-  const count = $derived(countOf(projects.find((p) => p.key === project), counted));
+  const counts = $derived<Partial<Record<Page, { text: string; label: string }>>>({ waiting: countOf(projects.find((p) => p.key === project), counted), messages: unreadOf(unread) });
 </script>
 
 <!-- One bar in the page: at the left of a computer's screen; on a phone the
@@ -32,9 +33,10 @@
         {#if page === 'board'}<BoardSwitch {boards} bind:board class="w-2/5 shrink-0 md:w-full" />{/if}
       </div>
       {#if project !== ''}
-        <nav aria-label="Pages" class="bg-background fixed inset-x-0 bottom-0 grid grid-cols-3 border-t px-2 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] md:static md:flex md:flex-col md:gap-0.5 md:border-0 md:bg-transparent md:p-0">
+        <nav aria-label="Pages" class="bg-background fixed inset-x-0 bottom-0 grid grid-cols-4 border-t px-2 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] md:static md:flex md:flex-col md:gap-0.5 md:border-0 md:bg-transparent md:p-0">
           {#each PAGES as p (p.page)}
             {@const Icon = ICONS[p.page]}
+            {@const count = counts[p.page]}
             <a
               href={p.path + withProject(withBoard('', board), project) + p.hash}
               aria-current={p.page === page ? 'page' : undefined}
@@ -43,7 +45,7 @@
             >
               <Icon class="size-5 md:size-4" aria-hidden="true" />
               {p.label}
-              {#if p.page === 'waiting' && count}
+              {#if count}
                 <Badge class="absolute top-0.5 left-[calc(50%+0.4rem)] h-4.5 px-1.5 md:static md:ml-auto md:h-5"><span aria-hidden="true">{count.text}</span><span class="sr-only">{count.label}</span></Badge>
               {/if}
             </a>
