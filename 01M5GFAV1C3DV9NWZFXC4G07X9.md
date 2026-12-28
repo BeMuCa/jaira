@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:34:07Z
+updated-at: 2026-12-28T02:34:09Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -106,3 +106,4 @@ hunt-verdict: "fail: bughunt done at 1f9e4ae9f, 8 change, 3 of them blockers, 0 
 - **2026-12-28 02:31 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 02:32 · Berk** — critique round 2: the 8 hunt findings and the parallel create are answered at their cause in e6b5b21e7 (one write path, writeBoardDir, for create/save/publish/adopt). Left: a plain rename and no fsync, as elsewhere for directories.
 - **2026-12-28 02:34 · Berk** — bughunt: change: blocker: core/lane/boardtypes.go:300 (with :346-351) - class: a lanes directory that holds no lane file but anything else (.gitkeep, .DS_Store, an editor backup; by reading also a lanes directory that is a symlink) can never become a board, and create deletes files before it knows it can write; example: .jaira/boards/docs/lanes/ with .gitkeep, description and order: 'boards create docs' answers 'board already exists' with exit 3 although 'jaira boards' does not list docs, and description and order are gone afterwards. Same loss on any other failed write: with .jaira/boards/ww not writable, create exits 1 and the description in ww/lanes is deleted; ran: jaira boards create docs --description d (exit 3, only .gitkeep left)
+- **2026-12-28 02:34 · Berk** — bughunt: change: core/lane/boardtypes.go:357-364 - class: replacing a board directory (overwrite) takes no lock, unlike createBoardDir, so of several forced writes to one destination some fail with a raw rename error; reached by boards publish --force and, by reading, boards adopt --force; example: two 'boards publish p1 --force' at once, one exits 2 with 'rename ... directory not empty' although --force was given; the published board stayed whole; ran: 8 parallel 'jaira boards publish p1 --force', 12 rounds (7 of 96 exit 2)
