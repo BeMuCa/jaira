@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-28T01:13:45Z
+updated-at: 2026-12-28T01:13:48Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-28T01:11:36Z
@@ -44,14 +44,15 @@ back-from: signoff
 back-by: person
 back-count: 1
 test-verdict: "pass at 048e85b5: go build ./..., go vet and gofmt on internal/tui clean; go test -race -count=1 -run 'Agent|Hint|Help' ./internal/tui ok (full suite not run, left to the run before the PR); DoD 7 checked in the tree and in the running binary on the demo board at 120x35 and 80x24: Todo, Implementing, Human Review, Done, and a dash without a ticket; a lane gone from its board shows its id; esc closes. The change writes nothing, so no two-writer check. DoD 6 is left for the person."
-review-verdict: "accept: DoD 1-5 met in the diff and its tests (agents_test.go, checkpoint_parent_test.go, hints_test.go); hierarchy handles missing, gone, self and looping parents; build and vet clean; recorded race run at 4c727aa8 green. Two edges (cross-worktree ticket shown as done, old uncleaned session ids) are not blockers. DoD 6 is the person's."
-review-round: 3
+review-verdict: "accept: DoD 7 is met in the code, its test and the running window; no blocker in the delta. DoD 1-5 stand from the review at 4c727aa8. DoD 6 is the person's."
+review-round: 4
 review-verdict-gaps: |-
-  note: edge: agentStateOf/ticketByID look the ticket up only in this checkout's files (m.allTickets <- store.List reads .jaira/tickets on disk), so a live worker in another worktree whose ticket is only on its ref or in its own worktree shows ○ done with board '-' (internal/tui/agents.go agentStateOf "t == nil -> agentDone"); fix: fall back to the ticket at w.Root before calling it gone
-  note: edge: --session is now cleaned (internal/cli/session.go), so a session file written earlier under an uncleaned id such as lead.one.json can no longer be cleared with --clear --session lead.one and stays listed as a grey row; the release note tells the user the new form but not about the old file
-  note: limit: --role is free text, not checked against teamlead|worker|subagent; the window shows whatever was given
-  note: limit: nothing sets --parent/--role yet - the skills (jaira-worker, dispatcher, teamlead) do not call checkpoint --parent, so on a real board every session is top level until they do; DoD 3 asks only for the field
-  note: elsewhere: stale sessions are listed until their file is removed - same as the old panel, not introduced here
+  note: edge: at 80 columns the new lane column leaves the model only a few letters when session ids or lane names are long (internal/tui/agents.go renderAgents, "cla…"); at 120 columns it fits; fix: decide which column gives way on a narrow terminal
+  note: limit: on a board without a usable remote the lane comes from the ticket file in this checkout, so a move made in another worktree is not seen, and a ticket that is only there shows a dash and ○; with a remote the newer ref is read (core/ticket/store.go newest, extra), so the earlier note that ref-only tickets show as done was wrong
+  note: edge: a session file written before the change under an uncleaned id such as lead.one.json can no longer be cleared with --clear --session lead.one and stays listed as a grey row (internal/cli/session.go); fix: delete the file by hand, or let --clear try the raw id too
+  note: limit: --role is free text, not checked against teamlead|worker|subagent
+  note: limit: nothing sets --parent/--role yet - the skills do not call checkpoint --parent, so on a real board every session is top level until they do; DoD 3 asks only for the field
+  note: elsewhere: stale sessions are listed until their file is removed - same as the old panel
 review-check: "1. tmux new -s ag -x 80 -y 24  2. cd /home/berk/jaira-reports/testboards/0ejh1j && JAIRA_HOME=/home/berk/jaira-reports/testboards/0ejh1j-home /home/berk/jaira-reports/bin/jaira-0ejh1j  3. look under the header: there is no list of sessions any more, the lanes start right below  4. press A: a window 'Active Agents' opens with the legend ● active ◐ waiting ○ done and a table session/role/ticket/board/model  5. check the tree: tl-main (teamlead) at the top, worker-a/-b/-c indented under it, sub-a1 (subagent) indented under worker-a; old-session and quiet-one, which carry no parent, are at the top level  6. check the balls: worker-b is ◐ (its ticket waits for a person), worker-c ○ (its ticket is finished), quiet-one ○ (silent too long), the others ●  7. press esc: the window closes and the board is back; press ? and find the line 'A Active Agents'  8. (DoD 6) do the same on your own board with several agents running, each started with jaira checkpoint --parent <id> --role <role>, and tick DoD 6 if it reads right  9. tmux kill-session -t ag"
 ---
 
