@@ -299,10 +299,17 @@ code (anything outside `.jaira/`) and the next lane is the fresh one, or a
 lane a person owns, start one more agent before you move it there, with the id
 and nothing else:
 
-    Agent(subagent_type: "claude", prompt: "Read the jaira-role-bughunt skill and hunt ticket <id>.")
+    Agent(subagent_type: "claude", prompt: "jaira-role-bughunt for <id>. Read that skill first and nothing before it: it says what to read.")
 
-A `change` finding sends the ticket back to `in-progress` and the loop runs to
-silence again, with a new hunt before it leaves; a `pre-existing` one goes to
+Which reading is due says `jaira hunt <id>`, not you: the whole change once, then
+only each correction, and one closing hunt over everything if any hunt found a
+blocker. Start one while it says `first`, `fix` or `closing`; at `limit` ask the
+teamlead, without one the person. The closing hunt of a change that touches
+permissions, secrets, or what leaves the repository or the machine has a second
+hunter, started before it and alone: the same line with `<id>, secrets only`.
+
+A `change` finding that is a blocker sends the ticket back to `in-progress`, and
+its correction is read before the ticket leaves; a `pre-existing` one goes to
 the person as a note when it is the ticket's own subject, or into a ticket of
 its own with `--follows <id>` when it is not. Where `jaira boards` lists more
 than one board, pass `--board <name>` too: the board its subject belongs to, not

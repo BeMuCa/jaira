@@ -23,28 +23,52 @@ it reads the code without the ticket, and so sees what everyone reading through
 the ticket misses.
 
 **First, start the bug hunt** — before you run anything, so that it runs while
-you test. Where the change touches code (anything outside `.jaira/`), start a
-new agent in the background with the ticket id and nothing else — no summary,
-no hint where to look:
+you test. Ask jaira what is due, `jaira hunt <handle>`, and act on its `read:`
+line; never count the rounds yourself:
 
-    Agent(subagent_type: "claude", run_in_background: true,
-          prompt: "Read the jaira-role-bughunt skill and hunt ticket <handle>.")
+- **`first`, `fix` or `closing`** — start a new agent in the background, with the
+  handle and nothing else: no summary, no hint where to look. It asks the same
+  command and reads what that names:
 
-**Except after a fix on a ticket that opts out.** `stop_after_fix: true` in
-this lane's payload (`jaira show <handle> --for-lane testing --json`) and
-`round` above 1: start no hunt this round, run your passes over what changed
-since the last hunt, and write
+      Agent(subagent_type: "claude", run_in_background: true,
+            prompt: "jaira-role-bughunt for <handle>. Read that skill first and nothing before it: it says what to read.")
+
+  `first` is the whole change, once. `fix` is only the correction and what it
+  touches. `closing` is the whole change once more, because a hunt found a
+  blocker: the readings after it saw only corrections.
+- **`nothing`** — the change is read, or touches nothing outside `.jaira/`: start
+  none and say so in `hunt-verdict`.
+- **`blocker`** — the last reading found a blocker and nothing was corrected:
+  send the ticket back, or write down why it is none, as a note
+  `decision (<who> <date>): ...`, and ask again.
+- **`limit`** — blockers are still found after four readings. Start none and
+  correct nothing more: ask as "The limit" below says.
+
+**A closing hunt has a second hunter where the change touches permissions,
+secrets, or what leaves the repository or the machine** — a key, a token, a
+password, a file's mode, a check of who may do something, what is committed,
+pushed, sent or uploaded, a path built from input. Start it first, alone, and
+the closing hunt only once it is back, so that its findings belong to that
+reading:
+
+      Agent(subagent_type: "claude", run_in_background: true,
+            prompt: "jaira-role-bughunt for <handle>, secrets only. Read that skill first and nothing before it: it says what to read.")
+
+Say in `hunt-verdict` that it ran, or that the change touches none of these.
+
+**A ticket that opts out skips the check of a correction.** `stop_after_fix:
+true` in this lane's payload (`jaira show <handle> --for-lane testing --json`)
+and `read: fix`: start no hunt, run your passes over what changed since the
+last one, and write
 `hunt-verdict="pass: stop-after-fix, no hunt in round <n>"` — unless that
 change touches locking or a parser (file locks, reading a file format,
-parsing command output): there the hunt runs, opt-out or not, because a
-small fix in either is where a new defect hides. Off — the default
-— the hunt runs every round, over the diff since the last one.
+parsing command output): there it is read, opt-out or not, because a
+small fix in either is where a new defect hides. The closing hunt is never
+skipped.
 
 It changes nothing and moves nothing; it leaves one `bughunt:` note per
 verified finding and a closing `bughunt: done at <commit>` line. Do not wait for
-it: run your own passes now, yourself. Where the change touches nothing outside
-`.jaira/`, there is nothing to hunt — skip it and say so in `hunt-verdict`.
-Where your harness cannot start a background agent, run the hunt yourself
+it: run your own passes now, yourself. Where your harness cannot start a background agent, run the hunt yourself
 after your passes, from that skill, as a reader who has not seen the ticket.
 
 Then your three passes, in this order:
@@ -110,9 +134,11 @@ Then write `hunt-verdict`:
 
     jaira set <handle> hunt-verdict="pass: bughunt done at 3f2a91c, 0 change, 1 pre-existing (note for the person), 1 filed as K7Q2MX"
 
-No closing line naming the commit you tested
-(`git rev-parse --short HEAD`) means this round was not hunted: a line from an
-earlier round covers older code. That is no pass — start a new hunt. Both
+Then ask `jaira hunt <handle>` again. A clean check of a correction can make the
+closing hunt due: start it now, in this round, and wait for it. Pass only when
+it says `nothing`, or `fix` on a ticket that opts out. The first hunt and the
+checked corrections after it cover the last commit together; a correction
+nobody read does not pass. Both
 fields are owed: the gate refuses the move out of this lane while either is
 empty. A red suite does not cancel the hunt either: wait for it, so the next
 round fixes both at once.
@@ -149,17 +175,26 @@ alone never starts a round.
   The hunter's `change` notes are already the brief for whoever fixes them;
   do not copy them. The ticket runs the loop again — implementing, critique,
   optimize, and back here — until you have nothing left to find. A round after
-  a fix tests and hunts only what changed since the last hunt — the commit in
+  a fix tests only what changed since the last hunt — the commit in
   its `bughunt: done at <commit>` line: pass 1 runs the tests that cover the files
   `git diff --name-only <commit>` touches and the new files
   `git ls-files --others --exclude-standard` lists (a diff does not show a
-  file nobody added yet), and passes 2 and 3 and the hunt read only those, so the loop ends; the whole suite ran in the first
+  file nobody added yet), and passes 2 and 3 cover only those, so the loop ends; the whole suite ran in the first
   round (under `tests: affected` it runs before the last ticket is accepted) and runs
   again in CI. When that commit is not an ancestor of `HEAD`
   (`git merge-base --is-ancestor <commit> HEAD` exits non-zero — the branch
   was rebased; the old commit may still exist, but a diff against it lists
   upstream's files, not the change's), run what the first round
-  runs, the same test the hunt uses. Then the ticket goes on to review.
+  runs. Then the ticket goes on to review.
+- **The limit.** `read: limit` means that agents read this change four times or
+  more and the last one still found a blocker. The next correction is not yours
+  to start. Leave the ticket in this lane, write down the open blockers and what
+  you would do — take the cause out, correct once more, or keep it as a known
+  limit — and ask the teamlead, without one a person:
+  `jaira set <handle> question="limit of four readings: <blocker>. I would <...>"`.
+  The answer is a note `decision (teamlead <date>): ...`; one signed by a worker
+  or dispatcher does not count. With it `jaira hunt` goes on: a correction it
+  allows is read like any other, a known limit is named in `hunt-verdict`.
 - **Pass.** Both fields start with `pass:`. Say what you ran and what you
   saw, and move the ticket on. Never certify what you did not run: "the tests
   probably cover it" is a finding about the tests, not a pass.

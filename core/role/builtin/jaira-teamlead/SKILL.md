@@ -489,11 +489,18 @@ copied or moved code.
 So when a ticket you dispatched arrives in signoff or a human lane, look for its
 closing line before you report it. The line names the commit it hunted, and
 that has to be the head of the ticket's branch now — a line from an earlier
-round does not cover code a later round changed:
+round does not cover code a later round changed. It need not be a whole hunt:
+the change is read whole once, after that a fresh agent reads only each
+correction (`fix check` in the line), and the newest line covers the head
+together with the ones before it. Do not ask for another whole hunt because the
+last line is a check. One thing more is owed when any hunt found a blocker: a
+line that says `closing hunt`, the whole change read once more. `closing_due`
+is true in the brief until it ran, and jaira refuses signoff without it:
 
 ```bash
 jaira show <id> | grep -E -- "— bughunt: done at [0-9a-f]{7,} " | tail -n 1   # the hunt's closing note
 git rev-parse <the ticket's branch>                       # the commit that ships
+jaira show <id> --brief | jaira json get bughunt.closing_due   # true: the closing hunt is missing
 ```
 
 The note's sha covers the commit when it is a prefix of that full sha — two
@@ -507,10 +514,19 @@ unknown, and so is the hunt's cover.
 
 No such line naming that commit, on a ticket whose diff touches anything
 outside `.jaira/`: the hunt was skipped. Do not report the ticket as ready. Start the hunt yourself —
-`Agent(subagent_type: "claude", prompt: "Read the jaira-role-bughunt skill and
-hunt ticket <id>.")` with the id and nothing else — and tell the human what it
+`Agent(subagent_type: "claude", prompt: "jaira-role-bughunt for <id>. Read that skill first and nothing before it: it says what to read.")`
+with the id and nothing else — and tell the human what it
 found beside the review: a finding is work to give back, which is their call
 in that lane.
+
+**The limit is yours to decide.** Four readings and still a blocker: `jaira hunt
+<id>` says `limit`, and the worker asks you before it corrects anything more.
+Read the open blockers and choose one: take the cause out or make the change
+smaller, allow this one correction, or keep the blocker as a known limit that
+the person reads at signoff. Write it down as
+`jaira note <id> "decision (teamlead <date>): ..."` — that note is what lets the
+hunts go on, once — then clear the question and tell the worker. A security hole
+or lost data is never a known limit on your word: that goes to the person.
 
 ## Report to the human
 

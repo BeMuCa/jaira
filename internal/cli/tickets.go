@@ -695,7 +695,9 @@ the files it read, fail when one did, unknown when a file it read is changed
 and not committed - committing the hunted work after the hunt turns it fail
 until the next hunt - and skipped on a stop-after-fix
 ticket whose hunt does not cover HEAD; null without a finished hunt, except
-on a stop-after-fix ticket, where it is skipped with an empty at), the newest four notes as notes_last (without the "worked:" notes of a move) and how many
+on a stop-after-fix ticket, where it is skipped with an empty at; closing_due:
+a hunt found a blocker and the whole change was not read once more since, see
+'jaira hunt'), the newest four notes as notes_last (without the "worked:" notes of a move) and how many
 there are as notes_total.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {

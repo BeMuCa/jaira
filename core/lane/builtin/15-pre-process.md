@@ -117,10 +117,11 @@ costs a sentence:
   data loss, a crash, a security hole. Set it where this ticket needs a
   narrower or a wider line, in one sentence a later lane can apply:
   `jaira set <id> blocker-rule="a wrong total or a lost row; layout is never one"`.
-- **`stop-after-fix`** — off by default: every round after a fix hunts the
-  diff since the last hunt, and that hunt finds defects in the fix itself.
-  Turn it on only where a further hunt cannot find anything worth a round — a
-  ticket that changes prompts or docs and no code:
+- **`stop-after-fix`** — off by default: after a fix a fresh agent reads
+  the correction, and that reading finds defects in the fix itself.
+  Turn it on only where it cannot find anything worth a round — a
+  ticket that changes prompts or docs and no code. It does not skip the closing
+  hunt after a blocker:
   `jaira set <id> stop-after-fix=true`.
 
 A person can change either later; say in a note why you set one.

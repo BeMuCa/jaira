@@ -1240,6 +1240,7 @@ jaira epic <cmd>           create, add, rm, show — an epic lives on its own re
 jaira road ls              the roadmap swimlanes and the milestones each lists
 jaira road <cmd>           create, add, rm, set — a road is a swimlane, kept on its own ref
 jaira dod <id> <n>         mark a checklist item --doing / --done / --todo / --superseded
+jaira hunt <id>            what a bug hunter reads next: files and commits of the change, not the ticket
 jaira note <id> <text>     record what you worked out, so a later session can pick it up
 jaira receipt <id> <result> record that a receipt-required lane's side effect happened, once per round
 jaira validate             check every ticket on the board for damage

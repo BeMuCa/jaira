@@ -260,6 +260,7 @@ Exit codes:
 		newRejectCmd(),
 		newLogbookCmd(),
 		newNoteCmd(),
+		newHuntCmd(),
 		newReceiptCmd(),
 		newResumeCmd(),
 		newJournalCmd(),

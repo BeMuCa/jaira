@@ -82,6 +82,13 @@ verbatim and without the prefix: a review note is a candidate for a ticket,
 and the person decides which, if any, becomes one. A `blocker:` line never
 reaches you — the review sent that ticket back.
 
+A ticket whose last commit no bug hunt covers is not ready for a person. In its
+worktree, `bughunt` in `jaira show <id> --brief` has to read `ok` or `skipped`
+with `closing_due` false; a hunt plus the checked corrections after it is
+enough. Anything else: leave the ticket off the page and report what
+`jaira hunt <id>` says is due. A ticket that changed nothing outside `.jaira/`
+needs none.
+
 A ticket without a `review-check` cannot be accepted by hand. Do not invent one
 from the diff — report it as "needs review-check" and leave it off the page.
 

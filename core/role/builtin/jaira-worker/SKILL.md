@@ -346,11 +346,18 @@ code (anything outside `.jaira/`) and `next_lane` is the fresh lane, or a lane
 a person owns, start one before you move it there, with the id and nothing
 else:
 
-    Agent(subagent_type: "claude", prompt: "Read the jaira-role-bughunt skill and hunt ticket <id>.")
+    Agent(subagent_type: "claude", prompt: "jaira-role-bughunt for <id>. Read that skill first and nothing before it: it says what to read.")
+
+Which reading is due says `jaira hunt <id>`, not you: the whole change once, then
+only each correction, and one closing hunt over everything if any hunt found a
+blocker. Start one while it says `first`, `fix` or `closing`; at `limit` ask the
+teamlead, without one the person. The closing hunt of a change that touches
+permissions, secrets, or what leaves the repository or the machine has a second
+hunter, started before it and alone: the same line with `<id>, secrets only`.
 
 It runs in your directory; while it runs you write nothing. A `change` finding
-sends the ticket back to `in-progress`, and the loop runs to silence with a
-new hunt before it leaves again; a `pre-existing` one you sort the way the
+that is a blocker sends the ticket back to `in-progress`, and its correction is
+read before the ticket leaves again; a `pre-existing` one you sort the way the
 testing lane does — same subject as the goal, a note for the person; another
 subject, `jaira create ... --follows <id>`. Where `jaira boards` lists more than
 one board, pass `--board <name>` too: the board its subject belongs to, not the
@@ -604,8 +611,8 @@ with the standard answer:
    jaira set <id> back-count=0
    ```
 
-3. Make that one correction and run the lanes on as usual; testing hunts only
-   what changed since the last hunt. What is found after it and is no blocker
+3. Make that one correction and run the lanes on as usual; the hunt reads only
+   the correction, as `jaira hunt <id>` says. What is found after it and is no blocker
    stays a note.
 
 **Ask instead** when any of these holds:
