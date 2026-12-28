@@ -3,6 +3,7 @@ package inbox
 import (
 	"encoding/json"
 	"errors"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"slices"
@@ -264,5 +265,63 @@ func TestADisownedKeyStaysOut(t *testing.T) {
 	}
 	if _, err := one.Disown("0000"); !errors.Is(err, ErrNoSuchKey) {
 		t.Errorf("a key nobody has: %v", err)
+	}
+}
+
+// Whatever the list says in between, in any order: a name known as somebody else's
+// without a key never becomes the user's, and a computer the user confirmed, or one that
+// signed another, counts whenever their honest line stands there. steps are drawn from a
+// fixed seed.
+func TestNoOrderOfEditsMakesAForeignNameOwn(t *testing.T) {
+	m := func() *machine {
+		t.Helper()
+		x, err := ensureMachine(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return x
+	}
+	one, two, three := m(), m(), m()
+	keys := []string{one.key().Word, two.key().Word, three.key().Word, one.endorse(two.key()), two.endorse(three.key())}
+	names := []string{"grace", "eve", "work", "zoe"}
+	rnd := rand.New(rand.NewPCG(1, 2))
+	for story := range 300 {
+		b := &Box{Me: names, Held: func() []string { return []string{"grace"} }}
+		eve := lower("eve")
+		k := &known{keys: map[string][]string{eve: {}}, own: one.key().Word, held: b.held}
+		k.confirmOwn(&people.Person{Name: "grace"}, two.key())
+		read := func(l *people.List) (counts int) {
+			for i := range l.People {
+				p := &l.People[i]
+				mine := b.owned(l, k, p)
+				good, _ := k.keysOf(standing(l, p), mine)
+				if mine {
+					counts = max(counts, len(good))
+				}
+			}
+			return counts
+		}
+		for range 6 {
+			l := &people.List{}
+			left := slices.Clone(names)
+			rnd.Shuffle(len(left), func(i, j int) { left[i], left[j] = left[j], left[i] })
+			for len(left) > 0 {
+				n := 1 + rnd.IntN(len(left))
+				p := people.Person{Name: left[0], Aliases: left[1:n]}
+				for _, w := range keys {
+					if rnd.IntN(3) > 0 {
+						p.Keys = append(p.Keys, w)
+					}
+				}
+				l.People, left = append(l.People, p), left[n:]
+			}
+			read(l)
+			if !k.others(eve) {
+				t.Fatalf("story %d: eve is not somebody else's any more: %q after %+v", story, k.keys[eve], l.People)
+			}
+		}
+		if n := read(&people.List{People: []people.Person{{Name: "grace", Keys: keys}}}); n != 3 {
+			t.Fatalf("story %d: %d of her 3 computers count on her own line, record %q", story, n, k.keys)
+		}
 	}
 }

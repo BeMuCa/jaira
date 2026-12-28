@@ -256,13 +256,12 @@ func (k *known) keysOf(p *people.Person, mine bool) (good, fresh []Key) {
 		}
 	}
 	for _, key := range good {
-		if !mine && k.isOwn(key.Word) {
+		if mine {
+			k.addMine(key) // before accept: confirm asks whose key it is
+		} else if k.isOwn(key.Word) {
 			continue // a key of the user's on a line that is not theirs makes no name theirs
 		}
 		k.accept(p, key) // for a name the line has only now, too
-		if mine {
-			k.addMine(key)
-		}
 	}
 	// This computer's own key needs nobody's word on its user's line. Where a name
 	// of somebody else is on that line too, it is for this clone alone.
@@ -278,10 +277,18 @@ func (k *known) isOwn(word string) bool {
 	return word == k.own || slices.Contains(k.mine, word)
 }
 
+// addMine makes key one of the user's computers'. A name known as somebody else's that
+// had it stays theirs, without it.
 func (k *known) addMine(key Key) {
-	if !k.isOwn(key.Word) {
-		k.mine = append(k.mine, key.Word)
+	if k.isOwn(key.Word) {
+		return
 	}
+	for n, words := range k.keys {
+		if slices.Contains(words, key.Word) && !slices.ContainsFunc(words, k.isOwn) && k.others(n) {
+			k.keys[n] = without(words, key.Word)
+		}
+	}
+	k.mine = append(k.mine, key.Word)
 }
 
 // confirmOwn makes key one of the user's own computers' keys, for every name on
