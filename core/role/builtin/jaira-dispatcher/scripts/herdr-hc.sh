@@ -51,7 +51,7 @@ bounded() {
   [ "$left" -le "$secs" ] || left=$secs
   if [ "$left" -le 0 ]; then
     echo "herdr-hc.sh: hc $1 not asked: the ${secs}s were up" >&2
-    return 1
+    return 124
   fi
   o="$(mktemp)"; e="$(mktemp)"
   ( trap - INT QUIT; exec "$hc" "$@" ) >"$o" 2>"$e" &
@@ -68,15 +68,21 @@ bounded() {
   { wait "$p"; } 2>/dev/null || rc=$?
   kill "$w" 2>/dev/null || true
   wait "$w" 2>/dev/null || true
+  # hc names every refusal. None at all: it could not write one, or crashed.
+  if [ "$rc" != 0 ] && [ "$rc" != 137 ] && [ ! -s "$o" ] && [ ! -s "$e" ]; then
+    echo "herdr-hc.sh: hc $1 failed without a word (exit $rc) and may have worked all the same: is ${TMPDIR:-/tmp} full?" >&2
+  fi
   cat "$o"; cat "$e" >&2; rm -f "$o" "$e"
   return "$rc"
 }
 # The same for an hc that changes something. Killed at the deadline (137) it may
 # have done its work already, so it is never tried again here, and stderr says so.
+# hc send also waits, longer than this, while a person's unfinished draft stands
+# in the terminal.
 once() {
   local rc=0
   bounded "$@" || rc=$?
-  [ "$rc" != 137 ] || echo "herdr-hc.sh: hc $1 may have worked all the same: look before you repeat it" >&2
+  [ "$rc" != 137 ] || echo "herdr-hc.sh: hc $1 may have worked all the same, or a person's unfinished draft holds it up: look before you repeat it" >&2
   return "$rc"
 }
 
@@ -137,7 +143,8 @@ case "$cmd" in
       # Only a taken name is worth another try; any other refusal is the error,
       # and so is an hc run cut off: its tab may be open.
       if [ "$rc" = 137 ] || [ -z "$name" ] || [ "$n" = none ] || ! grep -q '"name_taken"' "$err"; then
-        cat "$err" >&2
+        if [ -s "$err" ]; then cat "$err" >&2
+        else echo "herdr-hc.sh: hc run failed (exit $rc), its word could not be written: is ${TMPDIR:-/tmp} full? Its tab may be open" >&2; fi
         exit 1
       fi
     done
@@ -181,19 +188,21 @@ case "$cmd" in
       "$(js "$1")" "$(js "$(labelof "$j" jaira.tab)")"
     ;;
   "tab close")
-    # Tried again while the program is still ending. The last refusal is the
-    # one shown: worker.go reads not_found there as a closed tab.
-    err="$(mktemp)"
-    trap 'rm -f "$err"' EXIT
+    # Tried again while the program is still ending. hc's last refusal is the
+    # one shown, not that the time was up after it (124): worker.go reads
+    # not_found there as a closed tab. In a $( ), not in a file an EXIT trap
+    # removes: bounded's watchdog, ended early, ran that trap too.
+    said=""
     bounded kill "$1" >/dev/null 2>&1 || true
     for n in 1 2 3 4 5 6; do
-      rc=0; bounded rm "$1" >/dev/null 2>"$err" || rc=$?
+      rc=0; now="$(bounded rm "$1" 2>&1 >/dev/null)" || rc=$?
       [ "$rc" != 0 ] || exit 0
-      if [ "$n" = 6 ] || [ $((end - SECONDS)) -le 1 ]; then break; fi
+      if [ "$rc" != 124 ] || [ -z "$said" ]; then said="$now"; fi
+      if [ "$rc" = 124 ] || [ "$n" = 6 ]; then break; fi
       sleep 1
     done
-    cat "$err" >&2
-    exit "$rc"
+    printf '%s\n' "$said" >&2
+    exit 1
     ;;
   "pane get")
     j="$(bounded get "$1" --json)"

@@ -1240,6 +1240,53 @@ echo '{"address":"t9","labels":{},"status":{"state":"idle"}}'
 	}
 }
 
+// What hc says last reaches the caller: worker.go reads not_found from 'tab
+// close' as a closed tab, and lost it reads as a failure. Two things lost it on
+// a full machine. An EXIT trap set around an hc call: the watchdog, ended early,
+// ran it too and removed the file the word was in. No delay makes that moment
+// longer, so the trap itself is looked for, through BASH_ENV. And a pause
+// between two tries that ate the budget. An hc that fails without a word, as with a full TMPDIR, is named (1YAR2C).
+func TestHerdrHcPassesOnWhatHcSaidLast(t *testing.T) {
+	t.Parallel()
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skipf("no bash on this machine: %v", err)
+	}
+	path := jairaPath(t)
+	script := filepath.Join("builtin", "jaira-dispatcher", "scripts", "herdr-hc.sh")
+	refuse := `echo '{"error":{"kind":"not_found"}}' >&2; exit 3`
+	for _, c := range []struct {
+		name, hc, slow, said string
+		args                 []string
+	}{
+		{"watchdog ended early", refuse, `kill() { [ -z "$(trap -p EXIT)" ] || echo set >"$BASH_ENV.trap"; builtin kill "$@"; }`, `"not_found"`, []string{"tab", "close", "t1"}},
+		{"long pause", refuse, `sleep() { [ "$1" != 1 ] || set -- 5; command sleep "$@"; }`, `"not_found"`, []string{"tab", "close", "t1"}},
+		{"silent pane get", "exit 1", "", "hc get failed without a word", []string{"pane", "get", "t1"}},
+		{"silent tab close", "exit 1", "", "hc rm failed without a word", []string{"tab", "close", "t1"}},
+		{"silent tab create", "exit 1", "", "hc run failed without a word", []string{"tab", "create"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			bin := t.TempDir()
+			env := filepath.Join(bin, "slow.sh")
+			for f, text := range map[string]string{filepath.Join(bin, "hc"): "#!/bin/sh\n" + c.hc + "\n", env: c.slow + "\n"} {
+				if err := os.WriteFile(f, []byte(text), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cmd := exec.Command(bash, append([]string{script}, c.args...)...)
+			cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT=3", "BASH_ENV="+env, "PATH="+bin+string(os.PathListSeparator)+path)
+			out, err := cmd.CombinedOutput()
+			if err == nil || !strings.Contains(string(out), c.said) || strings.Contains(string(out), "not asked") {
+				t.Errorf("err %v, output %q; want a failure that says %q", err, out, c.said)
+			}
+			if _, err := os.Stat(env + ".trap"); err == nil {
+				t.Error("an EXIT trap was set while hc was called")
+			}
+		})
+	}
+}
+
 // bash starts a background command with Ctrl-C ignored, and what hc run starts
 // would inherit that: a worker's tab in which Ctrl-C ends nothing (1YAR2C).
 func TestHerdrHcLeavesCtrlCToWhatItStarts(t *testing.T) {
