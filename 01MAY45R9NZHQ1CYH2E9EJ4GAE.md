@@ -34,7 +34,7 @@ related:
   - 01M9DDKYDRX4GEBNNARDVB4JGA
 commits: []
 created-at: 2026-12-28T10:47:09Z
-updated-at: 2026-12-28T10:58:08Z
+updated-at: 2026-12-28T10:58:14Z
 claimed-by: NVV6MG-708462
 claimed-at: 2026-12-28T10:48:16Z
 updated-by: alex
@@ -65,6 +65,17 @@ updated-by: alex
 ## Plan
 
 <Steps, in order — filled in by the pre-process step, or by you.>
+
+- [ ] arms.toml, tasks/*.toml, prices.json for the 8 arms (notes PLAN 1, 2, 3)
+- [ ] sandbox.py: whole ~/projects per run, local origin, masks, --sdd folder; escape test
+- [ ] prepare the four tools (none, jaira, sdd, both) and prove with the InstructionsLoaded hook what each loads
+- [ ] drive.py: turn rule, waits, limit pause; find the result in worktree or branch; tests per branch
+- [ ] load gate, cgroup, load.csv, overloaded runs repeated; resume, conditions.json, --until; tests
+- [ ] usage.py and the hidden checks; 'validate' red at the base and green at the accepted commit for both tasks
+- [ ] blind judge in two orders, table, 'doctor'
+- [ ] docs/LANE-EVAL.md: repeat it, set up another machine
+- [ ] dry run of opus/none and a look at one jaira arm; show the teamlead proof, prompts and answers, wait for the word
+- [ ] trial 8 x 2 x 1 on the teamlead's word, page for Alex, note with result and limits
 
 ## Progress
 - **2026-12-28 10:48 · alex** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
