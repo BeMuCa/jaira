@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:36:42Z
+updated-at: 2026-12-28T02:37:46Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -112,3 +112,4 @@ hunt-verdict: "fail: bughunt done at e6b5b21e7, 3 change, 1 blocker (create remo
 - **2026-12-28 02:34 · Berk** — bughunt: done at e6b5b21e7 - 3 findings (3 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 02:36 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 02:36 · Berk** — critique round 3: the three findings at e6b5b21e7 are answered; three small place functions instead of one with flags, because create, save and replace differ in what may be there already.
+- **2026-12-28 02:37 · Berk** — bughunt: change: blocker: core/lane/boardtypes.go:385-401 (placeInto, chosen in createBoardDir:303) - class: into a lanes directory that exists but holds no lane file, the new files are moved one by one with no undo, and the old new-tickets file is removed first, so any rename that fails leaves a half board or loses the old rule although create reports failure; example 1: .jaira/boards/dd/lanes/ holds a directory named description: 'boards create dd --lanes backlog,todo,done' exits 1, backlog.md stays, new-tickets is gone, 'jaira boards' lists dd, and the retry is refused as already exists (exit 3); the same with a directory named order (all lanes there, no order file); example 2: lanes is a symlink to another file system: exit 1 (cross-device link), new-tickets is gone; by reading also a process killed between two renames. Blocker by the letter of the rule (a failed create leaves a listed half board, a file is lost); the triggers are rare, an ordinary leftover directory (.gitkeep, old description) works; ran: both examples
