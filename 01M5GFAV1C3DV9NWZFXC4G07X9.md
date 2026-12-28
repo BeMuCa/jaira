@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T03:23:21Z
+updated-at: 2026-12-28T03:23:25Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -141,3 +141,4 @@ review-verdict-gaps: |-
 - **2026-12-28 03:04 · Berk** — Answer to the hunt at b24f7680d: a refusal longer than the window is cut with an ellipsis, one row stays for the focused field and the hints stay whole; leftover files get their mode by chmod, so the umask no longer takes bits away. Tests: TestBoardFormFitsItsWindow (510-character refusal at every size), the leftover test with mode 0666.
 - **2026-12-28 03:04 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 03:23 · Berk** — bughunt: change: internal/tui/newboard.go:176 - class: a field text of double-width characters that is cut at the left to fit; TruncateLeft drops over+1 cells only where a character ends there, else one fewer, and truncate in line 181 then cuts the right end; example: a description of repeated 漢字 on a 22-column window loses the cursor and the last character typed; edge, display only, the saved text is whole; ran: go test -overlay with a render probe over widths 20-130 and heights up to 45 (no cursor for wide text, never for plain text)
+- **2026-12-28 03:23 · Berk** — hunt report: 1 finding, 1 change, 0 blockers, note on 4G07X9 | read whole: none, read as a diff since b24f7680d: core/lane/boardtypes.go internal/tui/newboard.go and their tests | not checked: the kept file mode on Windows, the form in a real terminal, windows with fewer rows than the key hints plus two
