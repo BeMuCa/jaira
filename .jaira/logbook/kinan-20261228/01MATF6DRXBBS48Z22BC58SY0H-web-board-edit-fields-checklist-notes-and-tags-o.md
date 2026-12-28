@@ -1,7 +1,7 @@
 ---
 id: 01MATF6DRXBBS48Z22BC58SY0H
 title: "Web board: edit fields, checklist, notes and tags of a ticket that is only on its ref, and archive or delete it"
-status: critique
+status: done
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -18,43 +18,53 @@ blocked-by:
 related: []
 follows: 01MATF134C8BDF9YPMRZ6WAKAA
 commits:
-  - 179138ac3c30f374c4cd730727cfbcf6f9d55d1e
-  - b3d4fef39a3df08d132be784ee4b5ca8f4c79db2
-  - 5492b97b925862055c318e07af796cb8c4fc68c2
-  - a9ca3401414735f4d29f990dcc70c7cc183816e3
-  - c0eb651c290f3236b9198b15fc8ddf568e27667f
-  - 4814ac3dd9b42a5fdf11e3bc88fa9ff64c841f80
-  - ae9b929837e116245bd61c2ca7f6977502a21c67
-  - e2fa348a797921a5547a31fbcff9e1f38c90c91c
-  - aaf4ec02f4035224207760993936ec1bf9258614
-  - 14ac4d97575502a92e7b337545eead6857d36ba2
-  - bb19d69513c486a34bdb9c9970838bb1ade3eafa
   - 16de8a20446615d9a2b29baae0b2d553bff6f691
+  - bb19d69513c486a34bdb9c9970838bb1ade3eafa
+  - 14ac4d97575502a92e7b337545eead6857d36ba2
+  - aaf4ec02f4035224207760993936ec1bf9258614
+  - e2fa348a797921a5547a31fbcff9e1f38c90c91c
+  - ae9b929837e116245bd61c2ca7f6977502a21c67
+  - 4814ac3dd9b42a5fdf11e3bc88fa9ff64c841f80
+  - c0eb651c290f3236b9198b15fc8ddf568e27667f
+  - a9ca3401414735f4d29f990dcc70c7cc183816e3
+  - 5492b97b925862055c318e07af796cb8c4fc68c2
+  - b3d4fef39a3df08d132be784ee4b5ca8f4c79db2
+  - 179138ac3c30f374c4cd730727cfbcf6f9d55d1e
+  - 29168a4b3388306568367f14eb6c3b4727d5589e
+  - 64736a6689bcc319a9501221e6930450d880fd61
+  - 9ebb6283f17bc8a6b03c51ae02a31562a380a593
+  - e232456995a848f900ccb61d0edd77f14e68b726
+  - ca908edb914530cd0f8593c1a68aef73c8ed7450
+  - 150e3925b25e91d482ae230f15bcff4cf87978c2
+  - efd54bad9f8a33b215c1d0898c4d9e4592bdbff1
+  - 33af9ffd9e38e91dd5406ea25b9c1be2d68cfed3
+  - aa5f8041ba56866829c07ba11b9588b03b2d070c
+  - 4af0e74382b61adffe03d66ddbebedd937b0d813
 created-at: 2026-12-27T00:42:47Z
-updated-at: 2026-12-28T05:30:35.001Z
+updated-at: 2026-12-28T10:54:25Z
 updated-by: Kinan
-claimed-by: DZQ75T-2787946
-claimed-at: 2026-12-28T04:30:21Z
+claimed-by: DZQ75T-1251393
+claimed-at: 2026-12-28T05:46:36Z
 outcome-what: "The web board edits fields, checklist, notes and tags of a ticket with no current file here, and archives, files away and deletes it, all on its ref. No answer of the page sends the person to jaira pull. Archive, File away and Delete need the version shown. A refusal for missing commits names Move anyway. An old file or filed copy written to while the action runs is kept and the page says so. File away with an open after-done step says to tick it in the panel. Restore of a card whose filed copy was renamed by hand says it is not filed away."
 outcome-why: "A ticket that is only on its ref was read only in the web board."
 outcome-resolves: "All 15 DoD items as proven before. Testing's regression fixed: Restore of a card with no filed copy to restore answers 404 again (ref only, hand-named copy), a card still on the board keeps 409; TestWebListsATicketRejectedOnItsRef, TestWebRestoreOfAHandNamedCopy and TestWebFilesAndRemovesATicket pass."
-review-summary: "none"
+review-summary: "On the web board a ticket without a current file in the checkout (only on its ref, or with an older file) now takes every action of the panel. Edits of fields, checklist items, notes and tags go straight to the ref: fetch, check, push only if the ref is still that one; no file appears and an old one stays as it is. Archive and File away first add the commits on the ref, then write the same text as a new file into .jaira/archive or .jaira/logbook. Delete removes the ref. All three need the version the person was shown. Before an old file leaves .jaira/tickets or a ref is deleted, a copy goes into the state folder replaced/. Restore removes the filed copy instead of making a ticket file, and in doubt moves it back. No text of the page names jaira pull. New since the review at 150e3925b, read in full: before an old file or a filed copy is removed it is read once more, and one written to meanwhile stays, with a message that names the file and its copy; File away with an open after-done step says to tick it in the panel; Restore of a card with no filed copy under its name answers 'is not filed away'."
 round: 6
 back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: |-
-  optimize round 3, judged only efd54bad9. Removed: the hand-built git wrapper in TestDropCopyKeepsACopyWrittenMeanwhile (now wrapGit from flushrace_test.go). Corrected: the comment above the after_done_open case in internal/cli/web_words.go; the kept-file text says 'differs from the copy' instead of 'holds more than the copy'. Left: every check, copy and re-read before a delete, also the empty-path check in both Restore functions. The two fix-now notes and the Restore edge of the review are fixed in efd54bad9.
   note: elsewhere: core/web/web.go:558 (ErrConflict) - refusals end in ": does not apply", and a changed ticket says "read it again" although the page has already done so. The words are older and stand on every 409 of the page; this ticket only adds Archive, File away and Delete to the places where the changed-ticket one shows. New ticket
-test-verdict: "fail: at 33af9ffd9 internal/cli TestWebListsATicketRejectedOnItsRef is red (restore answers 409, test wants 404; from efd54bad9); 880 other internal/cli tests, refsync/edit/web/release/wintrap/shipped-version and 22 e2e green; browser checks as expected"
-hunt-verdict: "pass: bughunt done at 33af9ffd9, 0 change, 1 pre-existing (lane File away shows the 'jaira dod' command for open after-done steps, core/ticket/trim.go:251; left as note for the person)"
-review-verdict: "accept: the definition of done is met and no blocker was found; two small edges are closed before the merge (text written into an old file during a delete, a File away refusal that names a command which fails)"
-review-round: 4
+  note: elsewhere: core/ticket/trim.go:242 and :256 (shown by internal/cli/web_logbook.go FileAway) - File away for a whole lane on the page still says "tick each with 'jaira dod ...'" for a ticket with an open after-done step; only the panel's File away has the new words. Older than this ticket. New ticket
+  note: elsewhere: core/refsync/refsync.go:2692 (Release) - 'jaira release' removes the ticket file after its push without reading it again and without a copy, so a line written into it during the push is lost. Older than this ticket, read in the code and not reproduced. New ticket
+test-verdict: "pass: at aa5f8041b build and vet ok; ^TestWeb 795 pass, core/edit, core/refsync, wintrap, shipped-version green; core/ticket only the known red TestDecodeParsesOnceAndMatchesBefore (AssignedBy); e2e Restore/Undo 8/8; browser on a scratch repo: rejected-on-ref restore 404 with clear page text, Undo after renamed copy says not filed away, nothing lost; two parallel restores (ref and file): one 200, one refused. Not run: whole suite, full e2e, race detector"
+hunt-verdict: "pass: bughunt done at aa5f8041b, 0 change, 0 pre-existing"
+review-verdict: "accept: the definition of done is met, both fix-now notes and the Restore edge of the last review are closed and tried on a scratch board, no blocker found"
+review-round: 6
 review-verdict-gaps: |-
-  note: edge: fix-now: core/refsync/remove.go:103-110 (Remove, dropOld) - text lost: the old file is copied to replaced/ before the push that deletes the ref and removed after it without another look. A line written into that file while the push runs is in no place afterwards; reproduced with a pre-push hook that appends a line: Delete answers 200, the line is gone from the checkout and from replaced/. Class: check before a network trip, delete after it. Fix: in dropOld read the file again and, when it differs from the kept copy, keep it once more before removing it; that covers FileCopy too. Test: a write into the old file during the push is found in replaced/
-  note: edge: fix-now: core/edit/file.go:540 with internal/cli/web_words.go:122 (pageErr) - File away of a ticket on its ref in the last lane with an open after-done step says "tick each with 'jaira dod <id> <n> --after-done --done'". That command refuses there with "on its ref and not on your disk; pull it first"; ticking the step in the panel works and File away then lands (both tried). Class: a refusal names a step that fails for a ticket without a current file; new on the page for such tickets. Fix: the page's wording for this refusal says to tick the step in the panel under After done. TestWebNoAnswerNamesJairaPull does not see it, because the text itself names no pull
-  note: edge: core/edit/file.go:665 (RestoreAnywhere) - a filed copy renamed by hand, then Undo in the message or the restore route: 500 "open : no such file or directory" when the folder the server was started in has untracked files, else the older 404 with the name ".". Nothing is lost. The panel of such a card offers no Restore, so only an Undo pressed after the rename shows it. Fix: refuse when the path is empty
   note: elsewhere: core/web/web.go:558 (ErrConflict) - refusals end in ": does not apply", and a changed ticket says "read it again" although the page has already done so. The words are older and stand on every 409 of the page; this ticket only adds Archive, File away and Delete to the places where the changed-ticket one shows. New ticket
+  note: elsewhere: core/ticket/trim.go:242 and :256 (shown by internal/cli/web_logbook.go FileAway) - File away for a whole lane on the page still says "tick each with 'jaira dod ...'" for a ticket with an open after-done step; only the panel's File away has the new words. Older than this ticket. New ticket
+  note: elsewhere: core/refsync/refsync.go:2692 (Release) - 'jaira release' removes the ticket file after its push without reading it again and without a copy, so a line written into it during the push is lost. Older than this ticket, read in the code and not reproduced. New ticket
 review-check: |-
   1. Paste this one line into a terminal; it builds this change and opens a practice board in /tmp/jaira-58sy0h, your real board is not touched: (D=/tmp/jaira-58sy0h; rm -rf $D; mkdir -p $D/home $D/home-other && echo Kinan > $D/home/name && echo Grace > $D/home-other/name && cd ~/orca/workspaces/jaira/.worktrees/web-board-58SY0H && docker run --rm -u $(id -u):$(id -g) -v $HOME:$HOME -v $D:$D -e HOME=$D/home -e GOPATH=$HOME/.cache/jaira-go-home/go -e GOCACHE=$HOME/.cache/jaira-go-home/.cache/go-build -e GOFLAGS=-buildvcs=false -e CGO_ENABLED=0 -w $PWD golang:1.27 go build -o $D/jaira ./cmd/jaira && unset JAIRA_USER; export JAIRA_HOME=$D/home J=$D/jaira && git init -q --bare $D/origin.git && git clone -q $D/origin.git $D/board && cd $D/board && git commit -q --allow-empty -m init && git push -q origin HEAD && $J init && for t in Edit Old Delete; do $J create "$t me" --goal "first text" --context c --dod d --json > $D/$t.json; done && O=$($J json get id < $D/Old.json) && X=$($J json get id < $D/Delete.json) && $J pull $O && $J fetch && echo 'my own line' >> .jaira/tickets/$O-old-me.md && git clone -q $D/origin.git $D/other && cd $D/other && export JAIRA_HOME=$D/home-other && $J init && $J pull $O --steal && $J set $O goal='newer text from Grace' && $J fetch && printf 'cd %s/other && export JAIRA_HOME=%s/home-other && %s pull %s --steal && %s set %s goal="changed by Grace" && %s fetch\n' $D $D $J $X $J $X $J > $D/other.sh && cd $D/board && export JAIRA_HOME=$D/home && $J fetch && $J web --no-open --port 4758)
   2. Open http://127.0.0.1:4758/ and click the card 'Edit me' (badge On ref): the panel says 'No file in this checkout: changes go to the ticket on its ref and are sent at once.' Change the Goal, click beside it and reload the page: your text is still there.
@@ -63,6 +73,7 @@ review-check: |-
   5. Click 'Delete me', three dots, Delete..., and leave the dialog open. In a second terminal run: sh /tmp/jaira-58sy0h/other.sh (a teammate changes the ticket). Now type the ID and press Delete for good: the dialog refuses, the typed ID stays, and the panel behind it shows the goal 'changed by Grace'. Press Delete for good again: the card is gone.
   6. In the second terminal run: ls /tmp/jaira-58sy0h/board/.jaira/tickets; grep goal: /tmp/jaira-58sy0h/home/state/*/replaced/* - the first prints nothing (no ticket file was left), the second shows the kept texts, among them 'changed by Grace'.
 executed-by: opus-5-6
+given-back: 0 before round 6
 ---
 
 # Web board: edit fields, checklist, notes and tags of a ticket that is only on its ref, and archive or delete it
@@ -238,3 +249,11 @@ Optimize was not done in the same pass: the lane allows that under 50 changed li
 - **2026-12-28 04:29 · Kinan** — testing: note: at 33af9ffd9, real browser: a line written into the old file while Archive pushes is taken into the replaced/ copy (copy is made after the push), the old file leaves and the page names the copy; nothing lost. "The file stays" happens only for Delete (copy made before the push). Delete race, after-done text then filing, hand-named Restore (ref-only and file card), Restore under normal name, Delete with remote gone: all as expected.
 - **2026-12-28 04:39 · Kinan** — in-progress after testing: the Restore guard (core/edit/file.go) now answers not found (404), as before efd54bad9 for a ticket only on its ref, and also for a hand-renamed copy; text stays 'is not filed away'. No release note: a released build answered 404 too. No page change: the page shows the error text whatever the status. Test run waits for the heavy lock.
 - **2026-12-28 05:30 · Kinan** — Restore guard: 404 only for a card with no board file and no filed copy under its name (ref only, hand-named copy too). A card still on the board keeps 409: the older TestWebFilesAndRemovesATicket (web_write_test.go:277) expects it, and 404 for both broke it. Page shows the text '<ID> is not filed away: not found' beside Restore and in the Undo toast ('Not restored: <ID> (...)'), whatever the status. Green: ^TestWeb all, core/edit, refsync, web, wintrap, shipped-version, go vet.
+- **2026-12-28 05:31 · Kinan** — critique round 6: judged only aa5f8041b, no finding. Read: Restore is called only by RestoreAnywhere, and that only by the web page's Restore; webErr maps NotFound to 404 and Invalid to 409. RestoreAnywhere returns Restore's error unchanged and skips DropCopy when there is no path. The command's restore uses RestoreFile, which already answered not found with the same reason. The page's restore reads the error text, never the status. No tests run: no code changed.
+- **2026-12-28 05:32 · Kinan** — optimize round 4: aa5f8041b read for duplication, dead code, fluff and cost; no change, no commit, so no tests run in this lane. Earlier review-gaps text kept below the new line.
+- **2026-12-28 05:33 · Kinan** — hunt report: 0 findings on git diff 33af9ffd9..aa5f8041b, no bughunt notes | read as a diff: core/edit/file.go (Restore, RestoreAnywhere, its only web caller and client error handling), internal/cli/web_ref_file_test.go; no module read whole | not checked: no tests run (by reading only); files of this ticket's commits that neither earlier closing line names (among them core/refsync/refsync.go, core/ticket/store.go, core/web/write.go, internal/cli/web_words.go) were outside the assigned focus and not read, none changed since 33af9ffd9 except web_ref_file_test.go
+- **2026-12-28 05:33 · Kinan** — bughunt: done at aa5f8041b - 0 findings (0 change, 0 pre-existing) in 1 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/refsync/remove.go core/edit/file.go core/edit/write.go core/edit/checklist.go core/edit/tags.go core/edit/assign.go core/edit/set.go internal/cli/web_write.go internal/cli/web_late.go internal/cli/web_logbook.go core/web/ui/src/features/edit-ticket/model/drafts.ts core/web/ui/src/features/edit-ticket/model/actions.svelte.ts core/web/ui/src/features/edit-ticket/model/places.ts core/web/ui/src/features/edit-ticket/api/write.ts
+- **2026-12-28 05:46 · Kinan** — testing: at aa5f8041b, round 6: restore of a ticket rejected on its ref: the Logbook row says it cannot be restored here and has no Restore button; a direct POST answers 404. Undo after renaming the filed copy (ref-only and file card): 'Not restored: <ID> (<ID> is not filed away: not found)', the copy stays. The ': not found' tail is the same internal-chain wording as the earlier edge note.
+- **2026-12-28 05:50 · Kinan** — review: done at aa5f8041b. Read: git diff 150e3925b..aa5f8041b in full, core/refsync/remove.go and core/edit/write.go whole, core/edit/file.go, internal/cli/web_write.go, web_words.go, web_logbook.go and refsync.go in the parts this change uses. Tried over HTTP on a scratch board with two clones, built by step 1 of review-check: edit, archive (409 without a version), Undo, Restore of a card that is not filed (404), Delete with a line written into the old file during the push (ref gone, file and line kept, also after a fetch, second Delete works), Delete of a ticket a teammate changed (409, then deleted, copy kept). Green: vet, core/edit, wintrap, shipped-version, core/refsync and internal/cli tests for removing, filing, restoring and refusals. Not checked: the page in a browser, e2e, race detector, whole suite, Windows, macOS.
+- **2026-12-28 05:51 · Kinan** — worked: review on opus-5-6 (by jaira move)
+- **2026-12-28 10:54 · Kinan** — Kinan accepted this ticket on 2026-12-28 in the conversation; the agent carried out the move.
