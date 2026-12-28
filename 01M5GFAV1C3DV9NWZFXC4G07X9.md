@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: berkc
@@ -206,3 +206,4 @@ given-back: 0 before round 14
 - **2026-12-28 04:23 · Berk** — bughunt: done at 673a2fcff - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 04:29 · Berk** — review: done at 673a2fcff
 - **2026-12-28 04:48 · Berk** — The coordinator ruled the symlink point a blocker. All copies now go through one check in core/lane/links.go: adopt, publish, save to catalogue, create --type, create --lanes, and for single lanes adopt, publish, export, add, refresh from the catalogue and a board's first set-up. The catalogue directories themselves may still be links, their owner made them; a single lane file linked from dotfiles is refused when it is copied. README lists the new commands. Merged origin/master a4585cead, no conflicts.
+- **2026-12-28 04:49 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
