@@ -1024,6 +1024,30 @@ func TestLanesRemoveTakesLaneOutOfProjectOnly(t *testing.T) {
 	}
 }
 
+// TestLanesRemoveDropsALaneHeldByAnotherFileName: the lane file is found by
+// the id inside it, so the lane does not come back on the next command.
+func TestLanesRemoveDropsALaneHeldByAnotherFileName(t *testing.T) {
+	lanesTestCatalogue(t)
+	root := lanesTestProject(t)
+	if _, err := lane.Load(root); err != nil {
+		t.Fatal(err)
+	}
+	dir := lane.ProjectLanesDir(root)
+	if err := os.Rename(filepath.Join(dir, "blocked.md"), filepath.Join(dir, "my.md")); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runLanes(t, root, "remove", "blocked"); err != nil {
+		t.Fatalf("remove: %v\n%s", err, out)
+	}
+	set, err := lane.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := set.Get("blocked"); ok {
+		t.Error("blocked is back on the board")
+	}
+}
+
 // TestLanesRemoveRefusesWhenTicketPresentNamingIt asserts a lane holding a
 // ticket cannot be removed, and the refusal names the ticket.
 func TestLanesRemoveRefusesWhenTicketPresentNamingIt(t *testing.T) {
