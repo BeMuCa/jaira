@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: optimize
+status: testing
 ready: true
 creator: berkc
 assignee: berkc
@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T11:16:45Z
+updated-at: 2026-12-28T11:16:46Z
 updated-by: Berk
 claimed-by: H96YNB-3769517
 claimed-at: 2026-12-28T10:55:11Z
@@ -236,3 +236,4 @@ given-back: 0 before round 18
 - **2026-12-28 11:16 · Berk** — catalogue-only: refused a separate boolean on CreateBoard (20 callers) and a repository write followed by a delete; the new pair shares pickedLanes and writeBoardDir with the old one. limit: --lanes reads today's board, so in a repository without lanes yet the usual first set-up still writes .jaira/lanes, as every command does; the board itself is not written there.
 - **2026-12-28 11:16 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:16 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:16 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
