@@ -565,16 +565,17 @@ func TestsFor(root string) (mode, source string, invalid bool) {
 	}
 	source = "from .jaira/tests, shared with the board"
 	if mode == TestsCI {
-		switch {
-		case board.PRModeFor(root) == PRNone:
-			mode, invalid = TestsAffected, true
-			source = ".jaira/tests says ci, but .jaira/pr says none: without pull requests no CI runs before the work lands, so affected applies"
-		case !checkoutHasPullRequestCI(root):
-			mode, invalid = TestsAffected, true
-			source = ".jaira/tests says ci, but this repository has no CI for pull requests (no workflow in " + workflowsDir +
-				" that runs on pull_request for every change to the default branch, or no " + gitlabCI + " on GitLab), so affected applies"
-		default:
+		why := ""
+		if board.PRModeFor(root) == PRNone {
+			why = ".jaira/pr says none: without pull requests no CI runs before the work lands"
+		} else {
+			why = noPullRequestCI(root)
+		}
+		if why == "" {
 			source += "; at most " + limit + " per package here"
+		} else {
+			mode, invalid = TestsAffected, true
+			source = ".jaira/tests says ci, but " + why + ", so affected applies"
 		}
 	}
 	if _, err := TestsAlways(root); err != nil && mode != TestsAll {

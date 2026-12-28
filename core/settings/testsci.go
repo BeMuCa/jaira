@@ -24,17 +24,13 @@ const (
 
 // PullRequestCI reports whether a repository on forge tests every pull request
 // to branch: a GitHub workflow that runs on each push to one, or a GitLab
-// pipeline. An empty forge or branch is not known, and then either forge's
-// files count and any branch filter matches. list names the files directly in a
-// directory and read returns a file's content, "" without one, both relative to
-// the top of the repository, so the caller decides whether a checkout or a
-// commit is asked.
+// pipeline. branch is "" where it is not known, and any branch filter matches
+// then. list names the files directly in a directory and read returns a file's
+// content, "" without one, both relative to the top of the repository, so the
+// caller decides whether a checkout or a commit is asked.
 func PullRequestCI(forge, branch string, list func(dir string) []string, read func(file string) string) bool {
-	if forge != "github" && strings.TrimSpace(read(gitlabCI)) != "" {
-		return true
-	}
 	if forge == "gitlab" {
-		return false
+		return strings.TrimSpace(read(gitlabCI)) != ""
 	}
 	for _, name := range list(workflowsDir) {
 		if ext := path.Ext(name); ext != ".yml" && ext != ".yaml" {
@@ -80,9 +76,11 @@ func onPullRequest(workflow, branch string) bool {
 		return true
 	}
 	if in := filter["branches"]; in != nil {
-		return branchMatches(words(in), branch)
+		matched, ok := branchMatches(words(in), branch)
+		return ok && matched
 	}
-	return !branchMatches(words(filter["branches-ignore"]), branch)
+	matched, ok := branchMatches(words(filter["branches-ignore"]), branch)
+	return ok && !matched
 }
 
 // words is a YAML value that may be one string or a list of them.
@@ -102,32 +100,46 @@ func words(v any) []string {
 	return nil
 }
 
+// branchPattern turns GitHub's branch pattern, quoted by regexp.QuoteMeta, into
+// a regular expression: * stops at a slash and ** does not; ?, + and [] mean
+// what they mean in one, and a backslash takes the meaning away.
+var branchPattern = strings.NewReplacer(`\\`, `\`, `\*\*`, `.*`, `\*`, `[^/]*`, `\?`, `?`, `\+`, `+`, `\[`, `[`, `\]`, `]`)
+
 // branchMatches applies a workflow's branch patterns in their order, the last
-// match deciding: * stops at a slash, ** does not, and ! takes back.
-func branchMatches(patterns []string, branch string) bool {
-	matched := false
+// match deciding; ! takes back. ok is false for a pattern that is none.
+func branchMatches(patterns []string, branch string) (matched, ok bool) {
 	for _, p := range patterns {
 		p, not := strings.CutPrefix(p, "!")
-		re := regexp.QuoteMeta(p)
-		re = strings.ReplaceAll(re, `\*\*`, `.*`)
-		re = strings.ReplaceAll(re, `\*`, `[^/]*`)
-		if ok, err := regexp.MatchString("^(?:"+re+")$", branch); err == nil && ok {
+		m, err := regexp.MatchString("^(?:"+branchPattern.Replace(regexp.QuoteMeta(p))+")$", branch)
+		if err != nil {
+			return false, false
+		}
+		if m {
 			matched = !not
 		}
 	}
-	return matched
+	return matched, true
 }
 
-// checkoutHasPullRequestCI asks PullRequestCI of the working tree root is in,
-// for pull requests to origin's default branch.
-func checkoutHasPullRequestCI(root string) bool {
+// DefaultBranch is the name of origin's default branch in the working tree at
+// top, "" when it is not known here: the branch whose pull requests decide
+// whether TestsCI applies, to the lanes and to the merge gate alike.
+func DefaultBranch(top string) string {
+	return strings.TrimPrefix((&gitrepo.Repo{Dir: top}).OriginDefault(), "refs/remotes/origin/")
+}
+
+// noPullRequestCI says why the working tree root is in has no CI jaira can
+// leave the whole suite to, "" when it has one.
+func noPullRequestCI(root string) string {
 	top := gitwt.Top(root)
 	if top == "" {
 		top = root
 	}
-	forge, _ := pr.ForgeOf(pr.Exec, top, "") // unknown: either forge's files count
-	branch := strings.TrimPrefix((&gitrepo.Repo{Dir: top}).OriginDefault(), "refs/remotes/origin/")
-	return PullRequestCI(forge.Forge, branch, func(dir string) []string {
+	forge, err := pr.ForgeOf(pr.Exec, top, "")
+	if err != nil {
+		return "the CI of a pull request cannot be asked (" + err.Error() + ")"
+	}
+	if PullRequestCI(forge.Forge, DefaultBranch(top), func(dir string) []string {
 		entries, _ := os.ReadDir(filepath.Join(top, filepath.FromSlash(dir)))
 		var names []string
 		for _, e := range entries {
@@ -137,5 +149,11 @@ func checkoutHasPullRequestCI(root string) bool {
 	}, func(file string) string {
 		b, _ := os.ReadFile(filepath.Join(top, filepath.FromSlash(file)))
 		return string(b)
-	})
+	}) {
+		return ""
+	}
+	if forge.Forge == "gitlab" {
+		return "this repository has no CI for pull requests (no " + gitlabCI + ")"
+	}
+	return "this repository has no CI for pull requests (no workflow in " + workflowsDir + " that runs on pull_request for every change to the default branch)"
 }

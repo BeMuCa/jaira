@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -745,7 +746,7 @@ func TestTestsForReadsTheBoardAndNamesAWrongValue(t *testing.T) {
 		{"", settings.TestsAll, "says nothing", true},
 		{"ci soon\n", settings.TestsAll, `says "ci soon"`, true},
 		{"ci -5m\n", settings.TestsAll, `says "ci -5m"`, true},
-		{"ci\n", settings.TestsAffected, "no CI for pull requests", true},
+		{"ci\n", settings.TestsAffected, "cannot be asked", true},
 	} {
 		if err := os.WriteFile(settings.BoardTestsPath(root), []byte(c.in), 0o644); err != nil {
 			t.Fatal(err)
@@ -797,19 +798,21 @@ func TestTestsCINeedsACIForPullRequests(t *testing.T) {
 	for _, c := range []struct {
 		name, file, body, pr string
 		want                 bool
+		origin               string
 	}{
-		{"map", ".github/workflows/ci.yaml", always, "", true},
-		{"string", ".github/workflows/my ci.yml", "on: pull_request\n", "", true},
-		{"list", ".github/workflows/ci.yml", "on: [push, pull_request]\n", "", true},
-		{"types with synchronize", ".github/workflows/ci.yml", "on:\n  pull_request:\n    types: [opened, synchronize]\n", "", true},
-		{"gitlab", ".gitlab-ci.yml", "test:\n  script: make test\n", "", true},
-		{"only on closed", ".github/workflows/tag.yml", "on:\n  pull_request:\n    types: [closed]\n", "", false},
-		{"only on push", ".github/workflows/ci.yml", "on: push\njobs: {pull_request: {}}\n", "", false},
-		{"target alone runs the base", ".github/workflows/label.yml", "on: pull_request_target\n", "", false},
-		{"only some paths", ".github/workflows/ci.yml", "on:\n  pull_request:\n    paths: [docs/**]\n", "", false},
-		{"not a workflow", ".github/workflows/README.md", "on: pull_request\n", "", false},
-		{"broken", ".github/workflows/ci.yml", "on: [pull_request\n", "", false},
-		{"no pull requests on this board", ".github/workflows/ci.yml", always, "none\n", false},
+		{"map", ".github/workflows/ci.yaml", always, "", true, ""},
+		{"string", ".github/workflows/my ci.yml", "on: pull_request\n", "", true, ""},
+		{"list", ".github/workflows/ci.yml", "on: [push, pull_request]\n", "", true, ""},
+		{"types with synchronize", ".github/workflows/ci.yml", "on:\n  pull_request:\n    types: [opened, synchronize]\n", "", true, ""},
+		{"gitlab", ".gitlab-ci.yml", "test:\n  script: make test\n", "", true, ""},
+		{"only on closed", ".github/workflows/tag.yml", "on:\n  pull_request:\n    types: [closed]\n", "", false, ""},
+		{"only on push", ".github/workflows/ci.yml", "on: push\njobs: {pull_request: {}}\n", "", false, ""},
+		{"target alone runs the base", ".github/workflows/label.yml", "on: pull_request_target\n", "", false, ""},
+		{"only some paths", ".github/workflows/ci.yml", "on:\n  pull_request:\n    paths: [docs/**]\n", "", false, ""},
+		{"not a workflow", ".github/workflows/README.md", "on: pull_request\n", "", false, ""},
+		{"broken", ".github/workflows/ci.yml", "on: [pull_request\n", "", false, ""},
+		{"no pull requests on this board", ".github/workflows/ci.yml", always, "none\n", false, ""},
+		{"a forge jaira cannot ask", ".github/workflows/ci.yml", always, "", false, "https://bitbucket.org/o/r.git"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			// The board in a subfolder: the CI is the repository's.
@@ -824,7 +827,18 @@ func TestTestsCINeedsACIForPullRequests(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			write(filepath.Join(top, ".git", "HEAD"), "ref: refs/heads/x\n")
+			origin := "https://github.com/o/r.git"
+			if c.file == ".gitlab-ci.yml" {
+				origin = "https://gitlab.com/o/r.git"
+			}
+			if c.origin != "" {
+				origin = c.origin
+			}
+			for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", origin}} {
+				if out, err := exec.Command("git", append([]string{"-C", top}, args...)...).CombinedOutput(); err != nil {
+					t.Fatalf("git %v: %v\n%s", args, err, out)
+				}
+			}
 			write(filepath.Join(top, filepath.FromSlash(c.file)), c.body)
 			write(settings.BoardTestsPath(root), "ci 10m\n")
 			if c.pr != "" {
@@ -868,6 +882,12 @@ func TestPullRequestCIAsksForTheForgeAndTheBranch(t *testing.T) {
 		{"github", "main", gh("branches-ignore: [main]"), false},
 		{"github", "main", gh("branches-ignore: [old]"), true},
 		{"github", "", gh("branches: [main]"), true},
+		{"github", "main", gh("branches: ['[lm]ain']"), true},
+		{"github", "main", gh("branches: ['mai+n']"), true},
+		{"github", "main", gh("branches: ['maix?n']"), true},
+		{"github", "main", gh("branches-ignore: ['[lm]ain']"), false},
+		{"github", "main", gh("branches-ignore: ['[ain']"), false},
+		{"github", "v1.0", gh("branches: ['v1x0']"), false},
 	} {
 		got := settings.PullRequestCI(c.forge, c.branch, func(dir string) []string {
 			var names []string

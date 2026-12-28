@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -32,7 +31,8 @@ everybody on it: the value is written to .jaira/tests, which is committed.
 
 A repository needs a CI that tests every pull request: on GitHub a workflow on
 pull_request — not pull_request_target, not one limited by paths or to other
-branches — and on GitLab a .gitlab-ci.yml. Without one, or with .jaira/pr saying
+branches — and on GitLab a .gitlab-ci.yml. Without one, with an origin that is
+neither (git config jaira.forge names it for a host of your own), or with .jaira/pr saying
 none, ci applies as affected, and this command says so.
 
 --json carries tests (what applies), tests_set (what the file asks for),
@@ -122,21 +122,18 @@ func ciHoldsMerge(root string, repo *gitrepo.Repo, base string) error {
 }
 
 // baseLeavesTestsToCI reports whether tests ci applies as base holds the board
-// and the CI, for pull requests to base's own branch.
+// and the CI. An unknown forge holds the merge: pr.Read then says so.
 func baseLeavesTestsToCI(repo *gitrepo.Repo, base string) bool {
 	mode, _, _ := settings.TestsIn(repo.FileAt(base, settings.BoardTestsPath(".")))
 	if mode != settings.TestsCI || settings.PRIn(repo.FileAt(base, settings.BoardPRPath("."))) == settings.PRNone {
 		return false
 	}
-	branch := base
-	if remotes, err := prRun(repo.Dir, "git", "remote"); err == nil {
-		if remote, rest, ok := strings.Cut(base, "/"); ok && slices.Contains(strings.Fields(string(remotes)), remote) {
-			branch = rest
-		}
+	forge, err := pr.ForgeOf(prRun, repo.Dir, "")
+	if err != nil {
+		return true
 	}
-	forge, _ := pr.ForgeOf(prRun, repo.Dir, "") // unknown: pr.Read says so
 	top := &gitrepo.Repo{Dir: gitwt.Top(repo.Dir)}
-	return settings.PullRequestCI(forge.Forge, branch,
+	return settings.PullRequestCI(forge.Forge, settings.DefaultBranch(top.Dir),
 		func(dir string) []string { return top.FilesAt(base, dir) },
 		func(file string) string { return top.FileAt(base, file) })
 }

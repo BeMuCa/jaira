@@ -20,7 +20,7 @@ related:
   - 01MAY8X26VZYCYV52FXF52P4MZ
 commits: []
 created-at: 2026-12-28T12:15:02Z
-updated-at: 2026-12-28T19:28:29Z
+updated-at: 2026-12-28T19:33:51Z
 updated-by: Sascha
 claimed-by: NX2CFP-15785
 claimed-at: 2026-12-28T19:14:50Z
@@ -29,13 +29,13 @@ outcome-what: "New value 'ci' for .jaira/tests ('ci 10m' sets the time per packa
 outcome-why: The whole suite ran here and again in the CI; workers and reviewers waited up to 50 minutes in the queue for a run the CI makes anyway
 outcome-resolves: "A board with a CI leaves the whole suite to it, and only the tests of the change run on the own machine"
 review-summary: none
-review-gaps: "folded the three copies of 'mode, tests-always, limit, rule' (show --for-lane, roles list, roles tests) into settings.TestsHere; left: the settings screen writes 'ci' without the time, so stepping round resets a 'ci 10m' to 5m"
+review-gaps: "none new in the fix; round 1: three copies of the rule lookup folded into settings.TestsHere"
 test-verdict: "pass: vet and the affected packages green (settings, pr, gitrepo, lane, shipped, release, wintrap, tui Settings, cli Roles|PRGate|LanePayload|Validate|PR|Update|Lanes with -race; core/role whole), RC=0 each; scratch board: ci without a CI applies as affected and says so, with one it applies, wrong value exits 2, read-only .jaira exits 1 with the file unchanged, two writers leave one whole value and no temp file; pr-gate --merge without origin exits 3. whole suite: not run yet. Not tried: a real pull request on a forge (gh and glab are stubs in the tests)"
-hunt-verdict: "fail: 4 change findings at 10937666b, 2 blockers: GitLab CI state not tied to the commit; a CI file that cannot test this pull request counts as one"
-round: 2
+hunt-verdict: "fail: 3 change findings at a5a6b0dfe, 1 blocker: a base not written as remote/branch opens the gate without asking the CI"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Tests-Modus 'ci': die ganze Suite laeuft nur in der CI des Pull Requests
@@ -51,7 +51,7 @@ back-count: 1
 - [x] Gemergt wird unter 'ci' nur, wenn die CI fuer genau den letzten Commit gruen ist; rot haelt den Merge auf und nennt den Test; Test
   proof: internal/cli/roles_tests.go ciHoldsMerge; TestPRGateMergeWaitsForTheCIUnderTestsCI, TestGitLabCIIsTheHeadCommitsOwn, TestFailedTestsNamesTheRedJobsAndTheirTests, TestLandMergesOnlyWhereTheBoardLetsIt/tests_ci_*
 - [x] Hat das Repo keine CI fuer Pull Requests, sagt jaira das und nimmt 'affected'; Test
-  proof: core/settings/testsci.go PullRequestCI (forge, branch, filters), TestsFor; TestTestsCINeedsACIForPullRequests, TestPullRequestCIAsksForTheForgeAndTheBranch; validate: TestRolesTestsSetsTheMode
+  proof: core/settings/testsci.go noPullRequestCI, PullRequestCI (forge, default branch, filters), TestsFor; TestTestsCINeedsACIForPullRequests, TestPullRequestCIAsksForTheForgeAndTheBranch; validate: TestRolesTestsSetsTheMode
 - [x] Der Modus ist auf der Settings-Seite des Boards und mit einem Befehl zu setzen, nicht nur in der Datei
   proof: jaira roles tests ci: TestRolesTestsSetsTheMode; settings row 'Tests in the lanes': TestSettingsEnterSwitchesTheTests
 - [x] core/shipped/shipped.sha256 stimmt; docs/COMMANDS.md und core/release/notes/<ID>.md
@@ -84,3 +84,14 @@ back-count: 1
 - **2026-12-28 19:26 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 19:28 · Sascha** — round 2 fixes: (1) GitLab: a pipeline counts only when its sha is the head or a merge commit with the head as parent, else pending; 'jaira pr' reads it the same way. (2) a CI counts only when it is the forge's own and runs on pull_request for every change to the default branch: pull_request_target, 'paths' and other branches fall back to affected; paths-ignore counts, and ci_none names the way out. (3) the gate asks the CI when the base OR this checkout's board says ci. (4) the settings screen keeps 'ci 10m' over a whole round
 - **2026-12-28 19:28 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:28 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:29 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:29 · Sascha** — waiting: bug hunt round 2 (background agent) since 20:29
+- **2026-12-28 19:31 · Sascha** — bughunt: change: blocker: internal/cli/roles_tests.go:125-141 (baseLeavesTestsToCI) - class: a <base> not written as <remote>/<branch> or <branch> is taken whole as the branch name, matches no branches filter of the workflow, and the gate then opens without asking the CI (fails open); an unknown branch should be passed as "", which matches any filter. A remote whose name holds a slash is cut wrong the same way (read). Example: base has .jaira/tests ci and a workflow with "branches: [master]", the branch being judged does not say ci (it removed the file, or was cut before the mode came in): pr-gate --merge with refs/remotes/origin/master, refs/heads/master, remotes/origin/master or the commit id goes past the CI check to the ticket check; origin/master and master ask the forge. Reach: land.sh passes <remote>/<branch> and is not hit, a base typed by hand or by another script is. Before the last fix no branch was compared, so this came with it. ran: scratch repository, reason "pending" (CI never asked) against "not_signed_in" (CI asked)
+- **2026-12-28 19:31 · Sascha** — bughunt: change: core/settings/testsci.go:119-138 (checkoutHasPullRequestCI drops the error of pr.ForgeOf) - class: a repository whose forge is not known counts any CI file of either forge, also where there certainly is no pull request CI jaira can ask. Example: no origin at all, or origin on bitbucket.org, with a .github/workflows file on pull_request: roles list says "tests: ci", validate reports nothing, the lanes skip the whole suite and tick "whole suite: runs in CI", and only pr-gate --merge says no_forge at the end. For a self-hosted host that is right after git config jaira.forge; nobody is told so before the merge. No blocker in my view: the gate stays shut and names the reason. ran: scratch repository with both origins
+- **2026-12-28 19:31 · Sascha** — bughunt: change: core/settings/testsci.go:105-117 (branchMatches) - class: GitHub branch patterns also know ?, + and [ ], here they are quoted and match only themselves. In branches the error is on the safe side (affected applies, with the wrong reason "no CI"); in branches-ignore, and in a ! pattern, it is not: "branches-ignore: [\"[lm]aster\"]" with default branch master gives ci although no workflow runs, and every merge ends in ci_none. ran: scratch repository, roles list says ci; also branches "[lm]aster", "ma+ster", "mas?ter" give affected
+- **2026-12-28 19:31 · Sascha** — hunt report: 3 findings, all change (1 blocker), as notes on 8TC0RA | read whole: core/pr/gitlab.go (new in the list); read as a diff since 10937666b with the functions around it: core/gitrepo/named.go, core/settings (settings, testsci), internal/cli (roles, roles_tests), internal/tui/settings.go, tests, docs, release note | not checked: a live GitLab - whether a merged-results or merge-train pipeline of a merge request with squash on has the head among its parents; if not, the new check in gitlab.go:113 reads it as pending for ever. The ticket's story and the worker's notes were seen by mistake (jaira show ran before the role was loaded), so this hunt was not blind; the findings rest on the code
+- **2026-12-28 19:31 · Sascha** — bughunt: done at a5a6b0dfe - 3 findings (3 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/optimize.md .jaira/lanes/review.md .jaira/lanes/testing.md core/gitrepo/named.go core/lane/builtin/26-optimize.md core/lane/builtin/27-testing.md core/lane/builtin/40-review.md core/pr/failed.go core/pr/failed_test.go core/pr/gitlab.go core/release/notes/8TC0RA.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-role-signoff/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-teamlead/scripts/land.sh core/role/builtin/jaira-worker/SKILL.md core/role/land_test.go core/role/testsrule_test.go core/settings/settings.go core/settings/settings_test.go core/settings/testsci.go core/shipped/lanes/optimize.c71146764fa923e2.md.gz core/shipped/lanes/review.cf56ab8f359384b4.md.gz core/shipped/lanes/testing.f8ad38aa71ad2b64.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/flow.go internal/cli/roles.go internal/cli/roles_tests.go internal/cli/roles_tests_test.go internal/cli/testsrule_test.go internal/cli/validate.go internal/tui/settings.go internal/tui/settings_test.go
+- **2026-12-28 19:32 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:33 · Sascha** — round 3 fixes: (1) the gate no longer reads a branch name out of <base>; lanes and gate both judge the CI by origin's default branch, unknown matches any filter. (2) an origin on neither GitHub nor GitLab, or none, falls back to affected and says so (git config jaira.forge names an own host); the gate still holds there. (3) GitHub's ?, + and [] in branch patterns; a broken pattern counts as no CI
+- **2026-12-28 19:33 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

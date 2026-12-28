@@ -30,6 +30,16 @@ func TestRolesTestsSetsTheMode(t *testing.T) {
 	dir := lanesTestProject(t)
 	h := fmt.Sprint(jsonCLI(t, dir, "create", "Export", "--goal", "g", "--context", "c", "--dod", "d")["handle"])
 
+	origin := func(url string) {
+		t.Helper()
+		if out, err := exec.Command("git", "-C", dir, "remote", "add", "origin", url).CombinedOutput(); err != nil {
+			t.Fatalf("git remote add: %v\n%s", err, out)
+		}
+	}
+	if out, err := exec.Command("git", "-C", dir, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	origin("https://github.com/o/r.git")
 	p := jsonCLI(t, dir, "roles", "tests", "ci")
 	if p["tests"] != settings.TestsAffected || p["tests_set"] != settings.TestsCI || !strings.Contains(fmt.Sprint(p["tests_source"]), "no CI for pull requests") {
 		t.Errorf("ci without a CI: %v", p)
@@ -72,6 +82,7 @@ func TestPRGateMergeWaitsForTheCIUnderTestsCI(t *testing.T) {
 		}
 		return strings.TrimSpace(string(out))
 	}
+	git("remote", "add", "origin", "https://github.com/me/jaira.git")
 	onBase(t, dir, settings.BoardLandPath(dir), "agent")
 	onBase(t, dir, settings.BoardTestsPath(dir), "ci")
 	git("rebase", "-q", "master")
@@ -117,8 +128,12 @@ func TestPRGateMergeWaitsForTheCIUnderTestsCI(t *testing.T) {
 	}
 	git("checkout", "-q", "master")
 	writeWorkflow(t, dir)
+	if err := os.WriteFile(filepath.Join(dir, ".github", "workflows", "ci.yml"), []byte("on:\n  pull_request:\n    branches: [master]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	git("add", ".github")
 	git("commit", "-qm", "chore: ci")
+	git("update-ref", "refs/remotes/origin/master", "HEAD")
 	git("checkout", "-q", "feat/x")
 	git("rebase", "-q", "master")
 	// The base says all, the board here ci: the lanes went by ci.
@@ -138,6 +153,15 @@ func TestPRGateMergeWaitsForTheCIUnderTestsCI(t *testing.T) {
 	git("rm", "-q", "-r", ".github", ".jaira/tests")
 	commit("fix(" + ticketIn("done") + "): no more CI")
 	head := git("rev-parse", "HEAD")
+
+	// However the base is written, the CI is asked.
+	open = false
+	for _, base := range []string{"master", "origin/master", "refs/heads/master", "refs/remotes/origin/master", git("rev-parse", "master")} {
+		_, err := runCLI(t, dir, "roles", "pr-gate", "--merge", base)
+		if _, reason := classify(err); reason != "ci_no_pull_request" {
+			t.Errorf("base %s: reason %q, want ci_no_pull_request", base, reason)
+		}
+	}
 
 	for _, c := range []struct {
 		state, sha   string

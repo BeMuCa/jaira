@@ -290,9 +290,10 @@ field per ticket.
 `ci` needs a CI that tests every pull request to the default branch: on GitHub a
 workflow in `.github/workflows` on `pull_request` (not `pull_request_target`, not
 one limited by `paths` or to other branches), on GitLab a `.gitlab-ci.yml`.
-Whether that CI really holds the tests jaira cannot tell. Without one, or where `.jaira/pr` says
-`none`, `affected` applies; `tests_source` and `jaira validate` say so. A jaira
-older than this mode reads `ci` as `all`.
+Whether that CI really holds the tests jaira cannot tell. A host of your own is
+named with `git config jaira.forge github|gitlab`. Without a CI, on another
+forge, or where `.jaira/pr` says `none`, `affected` applies; `tests_source` and
+`jaira validate` say so. A jaira older than this mode reads `ci` as `all`.
 
 `jaira roles tests <mode>` sets it, and so does `S` on the board, then "Tests in
 the lanes". `jaira show <id>
