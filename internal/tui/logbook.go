@@ -30,11 +30,12 @@ const (
 )
 
 // isLogged reports whether a card on the board is one of the logbook's rather
-// than a ticket on the board. By pointer, not by id: a ticket that is on the
+// than a ticket on the board. By file, not by id: a ticket that is on the
 // board and in the logbook at once is a known merge outcome, and the board copy
-// must stay workable while its filed twin stays read-only.
+// must stay workable while its filed twin stays read-only. Not by pointer
+// either: a reload reads the logbook anew while an open ticket stays as it was.
 func (m *Model) isLogged(t *ticket.Ticket) bool {
-	_, ok := m.loggedDay[t]
+	_, ok := m.loggedDay[t.Path]
 	return ok
 }
 
@@ -54,7 +55,7 @@ func (m *Model) logbookShade(alt bool) string {
 // logbookFlag is the marker a logbook card carries first among its flags, so
 // a narrow column truncates everything else before it.
 func (m *Model) logbookFlag(t *ticket.Ticket) string {
-	return styOK.Render("⎙ filed " + m.loggedDay[t].Format("2 Jan"))
+	return styOK.Render("⎙ filed " + m.loggedDay[t.Path].Format("2 Jan"))
 }
 
 // refuseLogged answers a gesture that would change a logbook card, and
@@ -65,7 +66,7 @@ func (m *Model) refuseLogged(t *ticket.Ticket) bool {
 		return false
 	}
 	m.notify(fmt.Sprintf("%s is in the logbook, filed %s — the board only shows it.\n\nTo work on it again, bring it back with:\n\n  jaira restore %s",
-		ticket.Handle(t.ID), m.loggedDay[t].Format("2006-01-02"), filepath.Base(t.Path)), false)
+		ticket.Handle(t.ID), m.loggedDay[t.Path].Format("2006-01-02"), filepath.Base(t.Path)), false)
 	return true
 }
 
@@ -74,8 +75,8 @@ func (m *Model) refuseLogged(t *ticket.Ticket) bool {
 // opened, and the window is days, not the history.
 func (m *Model) loadLogbook(days int) {
 	m.logged = m.store.LoggedSince(time.Now(), days)
-	m.loggedDay = make(map[*ticket.Ticket]time.Time, len(m.logged))
+	m.loggedDay = make(map[string]time.Time, len(m.logged))
 	for _, l := range m.logged {
-		m.loggedDay[l.Ticket] = l.Day
+		m.loggedDay[l.Ticket.Path] = l.Day
 	}
 }

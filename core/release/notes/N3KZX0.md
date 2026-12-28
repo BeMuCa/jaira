@@ -1,0 +1,4 @@
+- Press `m` in a ticket's details to move the ticket you are reading, also when you opened it from Comms, a chat message or with `b`: until now it moved the card under the board's cursor, and could assign that one to you. Check the board for a ticket that changed lanes this way.
+- Read which ticket you are about to move in the lane picker: it now starts with `move <ID> to:`.
+- Press esc in a ticket you opened from Comms to go back to Comms, and esc there to be on the board, also after you pressed `m`: until now the board did not take your keys then.
+- Expect a logbook ticket you hold open to stay read-only: `m`, `e`, `E`, `X` and `R` name `jaira restore` however long it has been open.

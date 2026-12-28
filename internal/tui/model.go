@@ -107,10 +107,10 @@ type Model struct {
 	cols    []column
 
 	// logged is the logbook of the last logbook-days days, newest first, and
-	// loggedDay marks its cards — by pointer — with the day they were filed.
+	// loggedDay marks its cards — by file path — with the day they were filed.
 	// See logbook.go.
 	logged    []ticket.Logged
-	loggedDay map[*ticket.Ticket]time.Time
+	loggedDay map[string]time.Time
 
 	laneIdx int
 	cardIdx int
@@ -232,6 +232,9 @@ type Model struct {
 	copied bool
 
 	moveTarget int // lane index highlighted in the move picker
+	// moving is the ticket the move picker was opened for, pinned for the
+	// same reason as rejecting.
+	moving *ticket.Ticket
 
 	// index answers what is linked to what, across the board, the logbook
 	// and the archive. Built once per reload rather than per render: every
@@ -1926,8 +1929,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				m.closeFollowUp()
 				return m, nil
 			}
-			m.mode = m.detailFrom
-			m.detail = nil
+			m.leaveDetail()
 		case "n":
 			m.startFollowUp()
 		case "l":
@@ -2397,11 +2399,21 @@ func (m *Model) isMe(who string) bool {
 	return identity.Same(m.me, who)
 }
 
+// subject is the ticket a key acts on: the open one in the details, which the
+// board cursor need not be on, and the card under the cursor everywhere else.
+func (m *Model) subject() *ticket.Ticket {
+	if m.mode == modeDetail {
+		return m.detail
+	}
+	return m.selected()
+}
+
 func (m *Model) openMove() {
-	t := m.selected()
+	t := m.subject()
 	if t == nil || m.refuseLogged(t) {
 		return
 	}
+	m.moving = t
 	m.moveTarget = 0
 	for i, l := range m.lanes.Lanes {
 		if l.ID == t.Status {
@@ -2479,9 +2491,9 @@ func (m *Model) prWait(n int) gate.PRWait {
 	return gate.PRWait{Merged: a.Merged(), Why: a.Why()}
 }
 
-// applyMove moves the selected ticket to the lane the picker points at.
+// applyMove moves the ticket the picker was opened for to the lane it points at.
 func (m *Model) applyMove() {
-	t := m.selected()
+	t := m.moving
 	if t == nil || m.moveTarget >= len(m.lanes.Lanes) {
 		m.mode = m.returnTo
 		return
@@ -2780,8 +2792,7 @@ func (m *Model) finishMove(id string) {
 	full, err := m.store.Load(id)
 	if err != nil {
 		// Closing the ticket is better than leaving a stale one on screen.
-		m.detail = nil
-		m.mode = m.detailFrom
+		m.leaveDetail()
 		return
 	}
 	m.detail = full

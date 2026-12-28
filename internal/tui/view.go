@@ -1205,7 +1205,11 @@ func (m *Model) statusBar() string {
 			}
 			parts = append(parts, label)
 		}
-		return truncate("move to: "+strings.Join(parts, " "), m.width)
+		what := ""
+		if m.moving != nil {
+			what = ticket.Handle(m.moving.ID) + " "
+		}
+		return truncate("move "+what+"to: "+strings.Join(parts, " "), m.width)
 	}
 	if m.mode == modeFilter {
 		return truncate(styHelpKey.Render("/")+m.input+stySelected.Render("▏"), m.width)
