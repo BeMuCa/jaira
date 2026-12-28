@@ -111,6 +111,7 @@ func TestAReportWaitsUnderEveryOtherView(t *testing.T) {
 	} {
 		m := newsBoard(t, 80, 24)
 		m.notes = &notesView{}
+		m.moving, m.moveLanes = &ticket.Ticket{}, m.lanes
 		m.mode = md
 		m.Update(refFetchedMsg{tickets: []string{line}})
 		shown(m)

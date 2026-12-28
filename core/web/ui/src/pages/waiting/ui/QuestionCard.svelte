@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { OpenQuestion } from '@/entities/message';
+  import { AskerNote } from '@/features/close-questions';
   import MessageCard from './MessageCard.svelte';
   import { askedMessage, stepText, type Asked } from '../model/ask';
   import { messageOf } from '../model/message';
@@ -7,8 +9,9 @@
 
   // asked is what became of the answer last sent. An option is picked first and
   // sent by Send: a finger that scrolls must not start an agent. The draft is the
-  // page's, which keeps it while it is locked.
-  let { question, now, asked, draft = $bindable(), onsend }: { question: Question; now: number; asked?: Asked; draft: Draft; onsend: (answer: string) => void } = $props();
+  // page's, which keeps it while it is locked. record is undefined until it was read:
+  // closing takes it.
+  let { question, record, now, asked, draft = $bindable(), isClosing, onsend, onclose }: { question: Question; record?: OpenQuestion; now: number; asked?: Asked; draft: Draft; isClosing: boolean; onsend: (answer: string) => void; onclose: (record: OpenQuestion) => void } = $props();
 
   const ask = $derived(question.ask);
   const recommended = $derived(recommendedOf(ask.options));
@@ -23,6 +26,7 @@
   <p class="meta muted"><span>{question.title}</span>{#if ask.askedAt} <span>asked {waited(new Date(ask.askedAt).toISOString(), now)} ago</span>{/if}</p>
   <h3 id="{id}-question">{ask.question}</h3>
   {#if ask.body}<p class="pre">{ask.body}</p>{/if}
+  {#if record}<AskerNote question={record} />{/if}
   {#if ask.options.length > 0}
     <div class="options" role="group" aria-labelledby="{id}-question">
       {#each ask.options as option, i (i)}
@@ -38,6 +42,7 @@
     <button class="btn" onclick={() => (draft = looked(question, draft))}>I have looked</button>
   {/if}
   <button class="btn primary" disabled={isOver || changed || answer === ''} onclick={() => onsend(answer)}>{asked?.state === 'asking' ? stepText(asked, 'passing it on…') : 'Send answer'}</button>
+  {#if record}<button class="btn" disabled={isOver || isClosing} onclick={() => onclose(record)}>Close without an answer</button>{/if}
   {#if asked && asked.state !== 'asking'}<MessageCard message={askedMessage(asked, ask.ticket)} />{/if}
 </article>
 

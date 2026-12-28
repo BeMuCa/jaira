@@ -70,6 +70,13 @@ func (f *fakeSource) SetEpic(name string, edit EpicEdit) error {
 	return nil
 }
 func (f *fakeSource) Unread() (int, error) { return 3, f.err }
+func (f *fakeSource) Questions() ([]SummaryQuestion, error) {
+	return []SummaryQuestion{{Question: "Which one?"}}, f.err
+}
+func (f *fakeSource) CloseQuestions(seen []SeenQuestion) ClosedQuestions {
+	f.assigned = append(f.assigned, fmt.Sprintf("close:%v", seen))
+	return ClosedQuestions{Closed: len(seen), Problems: []string{}}
+}
 func (f *fakeSource) Messages(with string) (Messages, error) {
 	return Messages{Notices: []Notice{{Key: "k", Text: secretText}}, Talk: &Talk{With: with}}, f.err
 }

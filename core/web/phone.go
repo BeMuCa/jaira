@@ -15,7 +15,7 @@ import (
 
 // signedPaths take a POST through the proxy: each answers only to a signature
 // or a one-time code, never to whoever merely reached the page.
-var signedPaths = map[string]bool{"/api/phone": true, "/api/phone/code": true, "/api/decisions": true, "/api/asks": true, "/api/asks/answers": true, "/api/changes": true, "/api/summary": true, "/api/workers": true, "/api/messages": true}
+var signedPaths = map[string]bool{"/api/phone": true, "/api/phone/code": true, "/api/decisions": true, "/api/asks": true, "/api/asks/answers": true, "/api/changes": true, "/api/summary": true, "/api/workers": true, "/api/messages": true, "/api/questions": true}
 
 var errPhoneOnly = errors.New("only a page opened through --allow-host over HTTPS signs what it writes")
 
@@ -178,7 +178,8 @@ type newTicket struct {
 }
 
 // handleChange is what a phone writes itself, with no cockpit: the assignee of
-// a ticket, a new ticket, and what the page Messages sends. Nothing else.
+// a ticket, a new ticket, and what the pages Messages and Waiting send. Nothing
+// else.
 func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
 	var signed phone.Signed
 	if !readBody(w, r, &signed) {
@@ -238,6 +239,9 @@ func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
 		case "done":
 			ticketWrite = false
 			return carried(c.Body, s.markDone)
+		case "close":
+			ticketWrite = false
+			return carried(c.Body, s.closeQuestions)
 		}
 		return nil, errBody
 	})

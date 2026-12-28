@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { fetchMessages, fetchMilestone, markNotices, sendMessage, CHAT_QUESTION, type Messages, type Milestone, type Notice, type Ref } from '@/entities/message';
+  import { fetchMessages, fetchMilestone, markNotices, sendMessage, CHAT_QUESTION, type Messages, type Milestone, type Notice, type Ref, type SeenQuestion } from '@/entities/message';
   import { newId, usePhoneAccess, type Signing } from '@/entities/phone';
   import { projectHref } from '@/entities/project';
+  import { closeQuestions, CloseSeveral } from '@/features/close-questions';
   import { Refused } from '@/shared/api';
   import { clock } from '@/shared/lib';
   import { isLocalHost } from '@/shared/lib/host';
@@ -63,6 +64,7 @@
   const talk = $derived(data?.talk?.with === place.person ? data.talk : undefined);
   const unreadOf = (m: Messages) => m.notices.filter((n) => !n.read).length;
   const chats = $derived(data?.people.reduce((n, p) => n + p.unread, 0) ?? 0);
+  const questions = $derived((data?.notices ?? []).flatMap((n) => (n.chat ? [{ ...n.chat, ticket: n.about, question: n.title ?? '', asked: n.at }] : [])));
   const others = $derived(data ? unreadOf(data) - chats : 0);
 
   // Only the load started last may write the page: a slower one is older, or of
@@ -113,6 +115,22 @@
       return;
     }
     await load();
+  }
+
+  let isClosing = $state(false);
+  async function close(all: SeenQuestion[]) {
+    if (isClosing) return;
+    isClosing = true;
+    failure = '';
+    let why = '';
+    try {
+      why = (await closeQuestions(project, all, await byFor(newId()))).problems.join('\n');
+    } catch (e) {
+      why = message(e);
+    }
+    await load();
+    isClosing = false;
+    if (why) failure = `Not closed: ${why}`;
   }
 
   const go = (tab: Tab, person = '') => onat(atOf(tab, person));
@@ -193,7 +211,7 @@
 <section class="messages" aria-label="Messages">
   {#if error}<p class="error" role="alert">{data ? `Not read again, so this may be out of date: ${error}` : error}</p>{/if}
   {#if signing?.unread}<p class="error" role="alert">{signing.unread}</p>{/if}
-  {#if failure}<p class="error" role="alert">{failure}</p>{/if}
+  {#if failure}<p class="error lines" role="alert">{failure}</p>{/if}
   {#if said}<p class="muted" role="status">{said}</p>{/if}
 
   {#if access === 'unregistered'}
@@ -216,7 +234,8 @@
       <ChatView people={data.people} person={place.person} {talk} {typed} isSending={!!sending[place.person]} outcome={outcome[place.person]}
         onchoose={(id) => go('chat', id)} ontype={type} onsend={send} onref={show} />
     {:else}
-      <NoticeList notices={data.notices} answerAt={signing ? `${projectHref('/waiting', project)}#waiting` : undefined} onopen={open} ondone={(n) => mark([n.key], 'done')} />
+      {#if questions.length > 1}<CloseSeveral {questions} now={Date.now()} isBusy={isClosing} onclose={close} />{/if}
+      <NoticeList notices={data.notices} {isClosing} onclose={(n) => n.chat && close([n.chat])} answerAt={signing ? `${projectHref('/waiting', project)}#waiting` : undefined} onopen={open} ondone={(n) => mark([n.key], 'done')} />
     {/if}
   {:else if !error && !signing?.unread}<p class="muted">Loading…</p>{/if}
 </section>
@@ -231,6 +250,7 @@
   .messages :global(p) { margin: 0; }
   .messages :global(.muted) { color: var(--text2); }
   .messages :global(.error) { color: var(--err-t); }
+  .lines { white-space: pre-line; }
   .top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   @media (max-width: 759px) {
     .messages { padding: 4px 12px 32px; }

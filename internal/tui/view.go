@@ -1161,7 +1161,7 @@ func (m *Model) header() string {
 func (m *Model) statusBar(room int) string {
 	if m.mode == modeMove {
 		var parts []string
-		for i, l := range m.lanes.Lanes {
+		for i, l := range m.moveLanes.Lanes {
 			label := l.Name
 			if i == m.moveTarget {
 				label = stySelected.Render("[" + label + "]")
@@ -1170,7 +1170,12 @@ func (m *Model) statusBar(room int) string {
 			}
 			parts = append(parts, label)
 		}
-		return truncate("move to: "+strings.Join(parts, " "), m.width)
+		// The picked lane stays on the line, whatever has to go in front of it.
+		what, first := "move "+ticket.Handle(m.moving.ID)+" to: ", 0
+		for first < m.moveTarget && lipgloss.Width(what+strings.Join(parts[first:m.moveTarget+1], " ")) >= m.width {
+			first++
+		}
+		return truncate(what+strings.Join(parts[first:], " "), m.width)
 	}
 	if m.mode == modeFilter {
 		return truncate(styHelpKey.Render("/")+m.input+stySelected.Render("▏"), m.width)
@@ -1432,8 +1437,9 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 		}
 		fmt.Fprintf(&b, "%s %s\n", styMeta.Render(fmt.Sprintf("%-12s", k)), wrapField(v, max(10, width-14), 13))
 	}
-	owed := gate.OwedBy(m.lanes, t)
-	srcs := gate.DeclaredBy(m.lanes)
+	lanes := m.lanesShown(t)
+	owed := gate.OwedBy(lanes, t)
+	srcs := gate.DeclaredBy(lanes)
 	declared := func(f declaredField) {
 		if strings.TrimSpace(f.value) != "" {
 			row(f.label, sourced(srcs, f.field, f.value))
@@ -1446,7 +1452,7 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	// On a ticket waiting on a person, the check is what they do first, so it
 	// opens the pane, above the identity rows. Only there: on other lanes the
 	// check stays in the Review group after the verdict.
-	l, onHuman := m.lanes.Get(t.Status)
+	l, onHuman := lanes.Get(t.Status)
 	onHuman = onHuman && (l.RequiresQuestion || l.RequiresHumanExit)
 	if onHuman {
 		declared(declaredField{"try it", ticket.FieldReviewCheck, oneStepPerLine(t.ReviewCheck)})
@@ -1456,7 +1462,7 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	} else {
 		row("id", t.ID)
 	}
-	if l, ok := m.lanes.Get(t.Status); ok && l.RequiresQuestion {
+	if l, ok := lanes.Get(t.Status); ok && l.RequiresQuestion {
 		row("lane", t.Status+styAsks.Render("  ▲ waiting on your answer"))
 	} else if ok && l.RequiresHumanExit {
 		row("lane", t.Status+styReview.Render("  ◆ waiting on your sign-off"))
@@ -1546,7 +1552,7 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	}
 	// Shown only while the ticket is parked, same as the CLI: a stale reason
 	// rendered on an active ticket reads as its current state.
-	if l, ok := m.lanes.Get(t.Status); ok && l.RequiresBlockedReason {
+	if l, ok := lanes.Get(t.Status); ok && l.RequiresBlockedReason {
 		prose("waiting on", t.BlockedReason)
 	}
 	prose("question", t.Question)
@@ -1576,7 +1582,7 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 			declared(f)
 		}
 	}
-	if fs := gate.LaneFields(m.lanes, t, owed); len(fs) > 0 {
+	if fs := gate.LaneFields(lanes, t, owed); len(fs) > 0 {
 		b.WriteString("\n" + styLaneTitle.Render("Lane fields") + "\n")
 		for _, f := range fs {
 			if strings.TrimSpace(f.Value) != "" {

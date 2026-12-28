@@ -52,14 +52,8 @@ func (w *webSource) Summary() (web.Summary, error) {
 	if out.Working, err = w.working(kinds); err != nil {
 		missing("not every ticket could be read", err)
 	}
-	asked, err := w.asked()
-	if err != nil {
+	if out.Questions, err = w.Questions(); err != nil {
 		missing("not every question could be read", err)
-	}
-	for _, q := range asked {
-		if !q.IsAnswered {
-			out.Questions = append(out.Questions, web.SummaryQuestion{Ticket: q.Ticket, Question: journal.OneLine(q.Head()), Asked: q.Asked})
-		}
 	}
 	return out, nil
 }
@@ -164,8 +158,20 @@ func eventsOf(all []journal.Entry, kinds map[string]string) (events []web.Summar
 	return events, isCut
 }
 
-// asked is what the cockpit filed for the board's project, those answered just now
-// among them.
-func (w *webSource) asked() ([]question.Question, error) {
+// filed is what the cockpit filed for the board's project, those answered just now
+// or closed among them.
+func (w *webSource) filed() ([]question.Question, error) {
 	return question.NewReader(settings.Home(), w.s.Root).Open()
+}
+
+// asked is filed without the questions a move of their ticket settled.
+func (w *webSource) asked() ([]question.Question, error) {
+	asked, err := w.filed()
+	if !slices.ContainsFunc(asked, func(q question.Question) bool { return q.Lane != "" }) {
+		return asked, err
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	all, listed := w.s.List()
+	return question.Current(w.s, all, asked), errors.Join(err, listed)
 }

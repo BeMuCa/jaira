@@ -5442,6 +5442,18 @@ describe('questions the teamlead writes, kept for the board (2AYQY0)', () => {
     ])
   })
 
+  // DTC767: with the lane jaira tells, once the session is over, that the ticket moved on.
+  for (const [where, status, lane] of [['in a person\'s lane', 'signoff', 'signoff'], ['an agent works', 'in-progress', null]] as const) {
+    test(`the record says the lane of a ticket ${where}: ${lane}`, async ($, on) => {
+      const w = world(on)
+      w.shows['MG677R'] = { title: 'cache key', status }
+      await startSession($)
+      await answer($, Q)
+      await w.clock.settle()
+      expect(records(w).map(r => [r.ticket, r.lane])).toEqual([['MG677R', lane]])
+    })
+  }
+
   test('the cheap model reads only the rest of the answer, and still finds a question in another form', async ($, on) => {
     const w = world(on)
     await startSession($)
@@ -10999,6 +11011,27 @@ describe('an answer given on the board', () => {
       const said = w.toasts.slice(before).join()
       if (why === '') expect(said).toBe('')
       else expect(said).toContain(why)
+    })
+  }
+
+  // DTC767: closed without an answer in jaira web.
+  const CLOSED = { ...GIVEN, answer: '', closed: true }
+  test('a question closed there goes off the list, and no session and no ticket hears of it', async ($, on) => {
+    const w = await open($, on, [MERGE, { ...MERGE, id: 2, title: 'Other?', question: 'Other?' }])
+    const before = w.toasts.length
+    await give(w, CLOSED)
+    expect([w.sent, w.submitted, notes(w), w.toasts.slice(before)]).toEqual([[], [], [], []])
+    expect((w.store.get(LIST) as { threads: { question?: string }[] }).threads.flatMap(x => x.question ?? [])).toEqual(['Other?'])
+    expect(recorded(w)).toMatchObject({ answer: null, settled: 'dismissed' })
+    expect(forgotten(w)).toEqual([FILE])
+  })
+  for (const [name, threads] of [['on no list any more', []], ['asked again in other words', [{ ...MERGE, body: 'CI is red.' }]]] as [string, object[]][]) {
+    test(`a question closed there and ${name} is forgotten without a word`, async ($, on) => {
+      const w = await open($, on, threads)
+      const before = w.toasts.length
+      await give(w, CLOSED)
+      expect([w.sent, w.submitted, notes(w), w.toasts.slice(before), forgotten(w)]).toEqual([[], [], [], [], [FILE]])
+      expect((w.store.get(LIST) as { threads: { question?: string }[] }).threads.filter(x => x.question !== undefined)).toHaveLength(threads.length)
     })
   }
 

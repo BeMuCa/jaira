@@ -111,10 +111,10 @@ type Model struct {
 	cols    []column
 
 	// logged is the logbook of the last logbook-days days, newest first, and
-	// loggedDay marks its cards — by pointer — with the day they were filed.
+	// loggedDay marks its cards — by file path — with the day they were filed.
 	// See logbook.go.
 	logged    []ticket.Logged
-	loggedDay map[*ticket.Ticket]time.Time
+	loggedDay map[string]time.Time
 
 	laneIdx int
 	cardIdx int
@@ -236,14 +236,20 @@ type Model struct {
 	copied bool
 
 	moveTarget int // lane index highlighted in the move picker
-	// The ticket and question on screen when the picker opened.
-	moveID, moveShown string
+	// moving is the ticket the move picker was opened for, and moveLanes the
+	// lanes of its own board, which moveTarget counts in. Both are pinned for
+	// the same reason as rejecting.
+	moving    *ticket.Ticket
+	moveLanes *lane.Set
 
 	// index answers what is linked to what, across the board, the logbook
 	// and the archive. Built once per reload rather than per render: every
 	// card on screen asks the gate whether it is blocked, and rebuilding
 	// this for each of them would list the logbook once per card.
 	index *link.Index
+	// otherLanes keeps the lanes of the boards not on the screen until the
+	// next reload, for an open ticket of one of them (see lanesOf).
+	otherLanes map[string]*lane.Set
 
 	// prCheck answers blocked-by pr#<n> from the pull request cache, read
 	// once per reload like index. prCacheFile is where the cache of the
@@ -649,6 +655,7 @@ func (m *Model) rescan() error {
 	m.index = nil
 	look := m.epicLookup()
 	boardEpics.Store(&look)
+	m.otherLanes = nil
 	m.prCheck = nil
 
 	tickets, err := m.store.ListFrom(m.refs)
@@ -1559,7 +1566,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case "esc", "q":
 			m.mode = m.returnTo
 		case "j", "down", "l", "right":
-			if m.moveTarget < len(m.lanes.Lanes)-1 {
+			if m.moveTarget < len(m.moveLanes.Lanes)-1 {
 				m.moveTarget++
 			}
 		case "k", "up", "h", "left":
@@ -1791,8 +1798,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				m.closeFollowUp()
 				return m, nil
 			}
-			m.mode = m.detailFrom
-			m.detail = nil
+			m.leaveDetail()
 		case "n":
 			m.startFollowUp()
 		case "l":
@@ -2256,24 +2262,76 @@ func (m *Model) isMe(who string) bool {
 	return identity.Same(m.me, who)
 }
 
+// subject is the ticket a key acts on: the open one in the details, which the
+// board cursor need not be on, and the card under the cursor everywhere else.
+func (m *Model) subject() *ticket.Ticket {
+	if m.mode == modeDetail {
+		return m.detail
+	}
+	return m.selected()
+}
+
 func (m *Model) openMove() {
-	t := m.selected()
+	t := m.subject()
 	if t == nil || m.refuseLogged(t) {
 		return
 	}
+	lanes, err := m.lanesOf(t)
+	if err != nil {
+		m.notify(err.Error(), true)
+		return
+	}
+	m.moving, m.moveLanes = t, lanes
 	m.moveTarget = 0
-	for i, l := range m.lanes.Lanes {
+	for i, l := range lanes.Lanes {
 		if l.ID == t.Status {
 			m.moveTarget = i
 		}
 	}
-	m.moveID, m.moveShown = t.ID, t.Question
-	// The open ticket is what the person reads, not the board's newer copy.
-	if m.mode == modeDetail && m.detail != nil && m.detail.ID == t.ID {
-		m.moveShown = m.detail.Question
-	}
 	m.returnTo = m.mode
 	m.mode = modeMove
+}
+
+// lanesOf is the lanes of the board t runs on. The details can show a ticket of
+// another board than the one on the screen.
+func (m *Model) lanesOf(t *ticket.Ticket) (*lane.Set, error) {
+	b := lane.BoardOf(t)
+	if b == m.boardName {
+		return m.lanes, nil
+	}
+	if set := m.otherLanes[b]; set != nil {
+		return set, nil
+	}
+	set, err := lane.LoadBoard(m.store.Root, b)
+	if err != nil {
+		return nil, err
+	}
+	if m.otherLanes == nil {
+		m.otherLanes = map[string]*lane.Set{}
+	}
+	m.otherLanes[b] = set
+	return set, nil
+}
+
+// lanesShown is lanesOf for drawing t: a board that cannot be read leaves the
+// lanes on the screen, and the key that needs its own says why it cannot.
+func (m *Model) lanesShown(t *ticket.Ticket) *lane.Set {
+	if set, err := m.lanesOf(t); err == nil {
+		return set
+	}
+	return m.lanes
+}
+
+// gateEnvFor is gateEnv against the board t runs on, as the CLI's envFor is.
+func (m *Model) gateEnvFor(t *ticket.Ticket) (gate.Env, error) {
+	lanes, err := m.lanesOf(t)
+	env := m.gateEnv()
+	if lanes != m.lanes && err == nil {
+		env.Lanes = lanes
+		// Which lane finishes a blocker is the board's own as well.
+		env.Satisfied = link.Build(m.store, lanes, m.allTickets).Satisfied
+	}
+	return env, err
 }
 
 // linkIndex is this reload's relation index, built on first use so a board
@@ -2336,21 +2394,17 @@ func (m *Model) prWait(n int) gate.PRWait {
 	return m.prCheck.Wait(n)
 }
 
-// applyMove moves the selected ticket to the lane the picker points at.
+// applyMove moves the ticket the picker was opened for to the lane it points at.
 func (m *Model) applyMove() {
-	t := m.selected()
-	if t == nil || m.moveTarget >= len(m.lanes.Lanes) {
+	t := m.moving
+	if t == nil || m.moveTarget >= len(m.moveLanes.Lanes) {
 		m.mode = m.returnTo
 		return
 	}
 	if m.unseen(t) {
 		return
 	}
-	shown := m.moveShown
-	if t.ID != m.moveID {
-		shown = "" // a reload put another card here: empty nothing
-	}
-	m.moveTo(t.ID, m.lanes.Lanes[m.moveTarget], "", shown)
+	m.moveTo(t.ID, m.moveLanes.Lanes[m.moveTarget], "", t.Question)
 }
 
 // unseen refuses to act on t when the ticket has been written since t was put on
@@ -2420,9 +2474,12 @@ func (m *Model) leaveSendBack() *sendBack {
 // why is what a person typed for a send-back out of their own lane; empty
 // until the prompt has asked for it. shown is the question that was on screen.
 func (m *Model) moveTo(id string, target *lane.Lane, why, shown string) {
-	env := m.gateEnv()
-
 	full, err := m.store.Load(id)
+	if err != nil {
+		m.notify(err.Error(), true)
+		return
+	}
+	env, err := m.gateEnvFor(full)
 	if err != nil {
 		m.notify(err.Error(), true)
 		return
@@ -2432,7 +2489,7 @@ func (m *Model) moveTo(id string, target *lane.Lane, why, shown string) {
 	// what was wrong with it — the loss fe5a979 kept the follow-up ticket for.
 	// An empty reason keeps the prompt open, as reject's does.
 	note := ""
-	if m.lanes.PersonSendBack(full.Status, target.ID) {
+	if env.Lanes.PersonSendBack(full.Status, target.ID) {
 		if why == "" {
 			m.sendingBack = &sendBack{id: full.ID, from: full.Status, target: target, back: m.returnTo, shown: shown}
 			m.input = ""
@@ -2540,7 +2597,12 @@ func (m *Model) forceMove() {
 	if m.unseen(p.shown) {
 		return
 	}
-	res, err := move.Move(m.store, m.gateEnv(), p.ticketID, move.Request{
+	env, err := m.gateEnvFor(p.shown)
+	if err != nil {
+		m.notify(err.Error(), true)
+		return
+	}
+	res, err := move.Move(m.store, env, p.ticketID, move.Request{
 		To: p.target.ID, Actor: p.actor, ActorAliases: identity.Aliases(m.store.Root),
 		Force: true, ByPerson: true, ClaimOnPull: true, Note: p.note, Shown: &p.asked, Folder: m.settleFolder(), Prepare: m.settlePrepare(),
 	})
@@ -2633,8 +2695,7 @@ func (m *Model) finishMove(id string) {
 	full, err := m.store.Load(id)
 	if err != nil {
 		// Closing the ticket is better than leaving a stale one on screen.
-		m.detail = nil
-		m.mode = m.detailFrom
+		m.leaveDetail()
 		return
 	}
 	m.detail = full

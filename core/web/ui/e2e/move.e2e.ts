@@ -6437,12 +6437,14 @@ async function withPerson(t: TestContext, name: string) {
   const question = join(asked, `20261227T100000000Z-repo-${randomBytes(4).toString('hex')}.json`);
   writeFileSync(question, JSON.stringify({ asked: '2026-12-27T10:00:00Z', project: repo, ticket: null, title: 'chat', question: 'Blue or green here?', options: ['Blue it is', 'Green it is'], answered: null, settled: null }));
   t.after(() => rmSync(question, { force: true }));
-  return { at, id, there };
+  return { at, id, there, question };
 }
+// closed: settled without an answer, as the record says it.
+const isClosed = (question: string) => JSON.parse(readFileSync(question, 'utf8')).settled === 'dismissed';
 const inboxOf = (there: (cmd: string, ...args: string[]) => string) => there(bin, 'inbox', '--json');
 
 test('Messages shows the open questions and the chat, writes back, and keeps an unsent text', async (t) => {
-  const { at, id, there } = await withPerson(t, 'grace');
+  const { at, id, there, question: record } = await withPerson(t, 'grace');
   const { handle } = show(id);
   jaira('milestone', 'create', 'runde-mail', id);
   there(bin, 'msg', 'e2e', `is @${handle} in @runde-mail? <img src=x onerror="window.pwned=1">`);
@@ -6500,14 +6502,17 @@ test('Messages shows the open questions and the chat, writes back, and keeps an 
   there(bin, 'fetch');
   assert.match(inboxOf(there), /kept over a reload/);
 
-  // Back leads to the notifications, and Done takes one off.
+  // Back leads to the notifications, and a question is closed, not marked done.
   await messages.getByRole('button', { name: /^Notifications/ }).click();
   await question.waitFor();
   await page.goBack();
   await talk.waitFor();
   await page.goForward();
-  await messages.getByRole('button', { name: /^Done:/ }).first().click();
+  await messages.getByText('It is not known which session asked').waitFor();
+  assert.equal(await messages.getByRole('button', { name: /^Done:.*Blue or green/ }).count(), 0);
+  await messages.getByRole('button', { name: /^Close without an answer: Blue or green here/ }).click();
   await question.waitFor({ state: 'detached' });
+  assert.ok(isClosed(record), readFileSync(record, 'utf8'));
   // The address the terminal's readers know.
   await page.goto(`${at}messages#chat`);
   await messages.getByRole('list', { name: 'People' }).waitFor();
@@ -6515,7 +6520,10 @@ test('Messages shows the open questions and the chat, writes back, and keeps an 
 });
 
 test('Messages on a phone: locked until unlocked, one column, and a message sent with its signature', { skip: process.env.JAIRA_E2E_BROWSER === 'firefox' }, async (t) => {
-  const { there } = await withPerson(t, 'linus');
+  const { there, question } = await withPerson(t, 'linus');
+  const fresh = question.replace('20261227T100000000Z', '20261227T110000000Z');
+  writeFileSync(fresh, JSON.stringify({ ...JSON.parse(readFileSync(question, 'utf8')), asked: new Date().toISOString(), question: 'Round or square?' }));
+  t.after(() => rmSync(fresh, { force: true }));
   there(bin, 'msg', 'e2e', 'are you there?');
   jaira('fetch');
   const { phone, carried } = await registered(t);
@@ -6528,7 +6536,7 @@ test('Messages on a phone: locked until unlocked, one column, and a message sent
   await until(() => unlock.isEnabled(), 'Unlock stays off');
   await unlock.click();
 
-  await messages.getByRole('button', { name: /^question from a chat/ }).click();
+  await messages.getByRole('button', { name: /^question from a chat.*Blue or green/s }).click();
   assert.match((await messages.getByRole('link', { name: 'Answer under Waiting' }).getAttribute('href'))!, /^\/waiting\?project=.+#waiting$/);
   const fits = () => phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.view *')].every((e) => e.getBoundingClientRect().right <= innerWidth + 0.5));
   assert.ok(await fits(), 'the notifications are wider than the phone');
@@ -6547,6 +6555,18 @@ test('Messages on a phone: locked until unlocked, one column, and a message sent
   assert.match(inboxOf(there), /from the phone, signed/);
   await talk.getByRole('button', { name: 'Back to the people' }).click();
   await people.getByRole('button', { name: /^linus/ }).waitFor();
+
+  // Waiting closes several: ticked beforehand is only what is older than a day.
+  await phone.goto('https://board.test/waiting');
+  await phone.getByRole('button', { name: 'Close several questions… (2 open)' }).click();
+  const several = phone.getByRole('dialog', { name: 'Close questions without an answer?' });
+  assert.deepEqual([await several.getByRole('checkbox', { name: /Blue or green/ }).isChecked(), await several.getByRole('checkbox', { name: /Round or square/ }).isChecked()], [true, false]);
+  assert.ok(await several.evaluate((e) => e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth), 'the dialog is wider than the phone');
+  const writes = () => carried.filter((c) => c.includes('/api/changes')).length;
+  const before = writes();
+  await several.getByRole('button', { name: 'Close 1 question' }).click();
+  await phone.getByRole('button', { name: 'Close several questions… (1 open)' }).waitFor();
+  assert.deepEqual([isClosed(question), isClosed(fresh), writes()], [true, false, before + 1]);
 });
 
 test('no page error in any of it', () => assert.deepEqual(errors, []));

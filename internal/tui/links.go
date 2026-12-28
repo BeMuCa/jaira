@@ -46,12 +46,7 @@ func (r linkRow) selectable() bool { return r.heading == "" }
 
 // openLinks builds the link window for the selected card.
 func (m *Model) openLinks() {
-	// The open ticket when there is one: in the detail pane the card the
-	// board cursor sits on is not necessarily what the reader is looking at.
-	t := m.detail
-	if m.mode != modeDetail || t == nil {
-		t = m.selected()
-	}
+	t := m.subject()
 	if t == nil {
 		return
 	}

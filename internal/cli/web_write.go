@@ -378,11 +378,11 @@ func (w *webSource) filing(f web.Filing) func(*ticket.Ticket) error {
 
 func (w *webSource) Archive(id string, f web.Filing) error {
 	defer w.begin()()
-	return w.filed(id, edit.ArchiveAnywhere(w.s, w.y, id, w.inOwnTree(gate.Env{}, nil).DeriveCommits, w.filing(f)))
+	return w.filedAway(id, edit.ArchiveAnywhere(w.s, w.y, id, w.inOwnTree(gate.Env{}, nil).DeriveCommits, w.filing(f)))
 }
 
-// filed is what an Archive or File away answers.
-func (w *webSource) filed(id string, err error) error {
+// filedAway is what an Archive or File away answers.
+func (w *webSource) filedAway(id string, err error) error {
 	if err != nil {
 		if t, lerr := w.s.Load(id); lerr == nil {
 			err = pageErr(t, err)
@@ -398,7 +398,7 @@ func (w *webSource) Restore(id string) error {
 
 func (w *webSource) Logbook(id string, f web.Filing) error {
 	defer w.begin()()
-	return w.filed(id, edit.LogbookAnywhere(w.s, w.y, id, coreidentity.LogbookFolder(w.s.Actor, time.Now()), w.inOwnTree(gate.Env{}, nil).DeriveCommits, w.filing(f)))
+	return w.filedAway(id, edit.LogbookAnywhere(w.s, w.y, id, coreidentity.LogbookFolder(w.s.Actor, time.Now()), w.inOwnTree(gate.Env{}, nil).DeriveCommits, w.filing(f)))
 }
 
 func (w *webSource) Delete(id, confirm string, f web.Filing) error {

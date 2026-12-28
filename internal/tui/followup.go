@@ -166,6 +166,11 @@ func (m *Model) leaveDetail() {
 	m.follow = nil
 	m.mode = m.detailFrom
 	m.detail = nil
+	if m.mode == modeComms {
+		// Comms keeps its own way back in returnTo, and a dialog over the
+		// ticket pointed that at the ticket just closed.
+		m.returnTo = modeBoard
+	}
 }
 
 // scrollSrc moves the left pane, which stays readable in both states — while the

@@ -47,6 +47,9 @@ const (
 	NewKey   Kind = "new_key"
 	// FirstKey is about a key that counts unasked: this clone knew none of theirs.
 	FirstKey Kind = "first_key"
+	// OwnLine is about the user's line on the people list under a name this computer
+	// does not hold.
+	OwnLine Kind = "own_line"
 
 	// Recorded about another computer of this user (core/remote): what a worker there
 	// did, and a command for this one that was not carried out.
@@ -101,6 +104,8 @@ func Label(k Kind) string {
 		return "new key, not confirmed"
 	case FirstKey:
 		return "first key of a person"
+	case OwnLine:
+		return "your name on the people list"
 	case WorkerNews:
 		return "worker on another computer"
 	case RefusedCommand:
@@ -150,7 +155,7 @@ func Label(k Kind) string {
 // rejection, a mention, a message, or a pull request that waits on them. The rest is for their information.
 func YourMove(k Kind) bool {
 	switch k {
-	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Mentioned, Message, Forged, Plain, NewKey, FirstKey, WorkerNews, RefusedCommand,
+	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Mentioned, Message, Forged, Plain, NewKey, FirstKey, OwnLine, WorkerNews, RefusedCommand,
 		PRReady, PRComment, PRAssigned, PRReview, ChatQuestion, AfterDone:
 		return true
 	}
@@ -173,7 +178,7 @@ var sections = []struct {
 	{"PULL REQUESTS", []Kind{PRReady, PRComment, PRAssigned, PRReview}},
 	{"WORKERS ON OTHER COMPUTERS", []Kind{WorkerNews, RefusedCommand}},
 	{"CHAT MESSAGES", []Kind{Message}},
-	{"KEYS AND UNPROVEN MESSAGES", []Kind{Forged, Plain, NewKey, FirstKey}},
+	{"KEYS AND UNPROVEN MESSAGES", []Kind{Forged, Plain, NewKey, FirstKey, OwnLine}},
 	{"TAKEN OVER", []Kind{Taken}},
 	{"MESSAGES NOT OPENED", []Kind{Unopened}},
 	{"PULL REQUESTS CLOSED", []Kind{PRMerged, PRClosed}},
@@ -205,7 +210,7 @@ func Marker(k Kind) string {
 		return "<"
 	case Assigned:
 		return ">"
-	case Rejected, Forged, Plain, NewKey, FirstKey, RefusedCommand:
+	case Rejected, Forged, Plain, NewKey, FirstKey, OwnLine, RefusedCommand:
 		return "!"
 	case Taken:
 		return "~"

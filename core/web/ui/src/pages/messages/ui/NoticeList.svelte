@@ -1,12 +1,14 @@
 <script lang="ts">
   import { CHAT_QUESTION, type Notice } from '@/entities/message';
+  import { AskerNote } from '@/features/close-questions';
   import { age, dateTime } from '@/shared/lib';
   import Icon from '@/shared/ui/Icon.svelte';
   import { sectionsOf } from '../model/text';
 
   // answerAt: where a question of a chat is answered, undefined where this
-  // address cannot.
-  let { notices, answerAt, onopen, ondone }: { notices: Notice[]; answerAt?: string; onopen: (n: Notice) => void; ondone: (n: Notice) => void } = $props();
+  // address cannot. onclose settles one without an answer, for every session: done
+  // would take it off this list alone.
+  let { notices, answerAt, isClosing, onopen, ondone, onclose }: { notices: Notice[]; answerAt?: string; isClosing: boolean; onopen: (n: Notice) => void; ondone: (n: Notice) => void; onclose: (n: Notice) => void } = $props();
 
   // What leads nowhere else unfolds here.
   let unfolded = $state('');
@@ -39,7 +41,13 @@
               {#if n.commit}<span class="sub mono">{n.commit}</span>{/if}
             {/if}
           </button>
-          <button class="btn ghost ico" aria-label="Done: {headOf(n) || `${n.label} from ${n.from}`}" title="Done: takes it off this list" onclick={() => ondone(n)}><Icon name="check" /></button>
+          {#if !n.chat}<button class="btn ghost ico" aria-label="Done: {headOf(n) || `${n.label} from ${n.from}`}" title="Done: takes it off this list" onclick={() => ondone(n)}><Icon name="check" /></button>{/if}
+          {#if n.chat}
+            <div class="close">
+              <button class="btn" disabled={isClosing} aria-label="Close without an answer: {headOf(n)}" onclick={() => onclose(n)}>Close without an answer</button>
+              <AskerNote question={n.chat} />
+            </div>
+          {/if}
           {#if isOpen && n.kind === CHAT_QUESTION}
             <div class="answer">
               {#if n.options?.length}<ul class="options">{#each n.options as o, i (i)}<li>{o}</li>{/each}</ul>{/if}
@@ -72,6 +80,7 @@
   .text.cut { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
   .answer .btn { text-decoration: none; }
   .answer { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .close { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
   .options { margin: 0; padding-left: 20px; }
   .options li { white-space: pre-line; }
 </style>

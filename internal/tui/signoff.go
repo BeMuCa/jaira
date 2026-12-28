@@ -61,8 +61,8 @@ func (m *Model) signOffBody(w int) string {
 	// possible answer: the person is being asked to accept work, and a lane
 	// that never ran left no trace at all. A field an installed lane declares
 	// it produces keeps its place and names the lane that owes it.
-	owed := gate.OwedBy(m.lanes, t)
-	srcs := gate.DeclaredBy(m.lanes)
+	owed := gate.OwedBy(m.lanesShown(t), t)
+	srcs := gate.DeclaredBy(m.lanesShown(t))
 	// 78 is the pane width that leaves a debt row the 64 columns of text
 	// section() gives a value, beside the 13-column label — so the rows line
 	// up with the sections around them.
@@ -100,7 +100,7 @@ func (m *Model) signOffBody(w int) string {
 	// slotted into it without guessing where it belongs. Appended, it is still
 	// on the screen — which is the point, because the gate refuses the move on
 	// it and the person accepting the work would otherwise never see it.
-	for _, f := range gate.LaneFields(m.lanes, t, owed) {
+	for _, f := range gate.LaneFields(m.lanesShown(t), t, owed) {
 		b.WriteString("\n")
 		if strings.TrimSpace(f.Value) != "" {
 			fieldRow(&b, f.Field, sourced(srcs, f.Field, f.Value), min(w, paneWidth))
@@ -181,7 +181,12 @@ func (m *Model) accept() {
 		return
 	}
 	id := m.detail.ID
-	next := m.lanes.Terminal()
+	env, err := m.gateEnvFor(m.detail)
+	if err != nil {
+		m.notify(err.Error(), true)
+		return
+	}
+	next := env.Lanes.Terminal()
 	if next == nil {
 		m.notify("no terminal lane is installed, so there is nowhere to accept this to", true)
 		return
@@ -189,7 +194,6 @@ func (m *Model) accept() {
 	if m.unseen(m.detail) {
 		return
 	}
-	env := m.gateEnv()
 	if vs := gate.CheckAdvance(env, m.detail, gate.Request{
 		To: next.ID, Actor: identity.Current(m.store.Root),
 		ActorAliases: identity.Aliases(m.store.Root), Interactive: true,
@@ -260,7 +264,7 @@ func (m *Model) atHumanCheckpoint() bool {
 	if m.detail == nil {
 		return false
 	}
-	l, ok := m.lanes.Get(m.detail.Status)
+	l, ok := m.lanesShown(m.detail).Get(m.detail.Status)
 	return ok && l.RequiresHumanExit
 }
 
